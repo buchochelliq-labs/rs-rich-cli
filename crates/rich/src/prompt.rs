@@ -60,30 +60,59 @@ impl InputSource for StdinInput {
 mod hidden {
     use std::io;
 
+    /// `unix_getpass`: the controlling terminal (`/dev/tty`), read and
+    /// written; failing that, standard input if it is a terminal, with the
+    /// newline on standard error (getpass's `fd = sys.stdin.fileno()`,
+    /// `stream = sys.stderr`). A process can have a terminal on its standard
+    /// input and no controlling terminal (started under `setsid` with an
+    /// inherited PTY), and its password is hidden too.
     #[cfg(unix)]
     pub(super) fn read_line() -> io::Result<Option<Option<String>>> {
-        use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
         use std::io::{BufRead, Write};
-        let Ok(tty) = std::fs::OpenOptions::new()
+        if let Ok(tty) = std::fs::OpenOptions::new()
             .read(true)
             .write(true)
             .open("/dev/tty")
-        else {
-            return Ok(None);
-        };
-        let Ok(saved) = tcgetattr(&tty) else {
-            return Ok(None);
-        };
+            && let Some(read) = quietly(&tty, || {
+                let mut line = String::new();
+                io::BufReader::new(&tty)
+                    .read_line(&mut line)
+                    .map(|n| (n, line))
+            })
+        {
+            let _ = (&tty).write_all(b"\n").and_then(|()| (&tty).flush());
+            return read.map(Some);
+        }
+        let stdin = io::stdin();
+        if let Some(read) = quietly(&stdin, || {
+            let mut line = String::new();
+            stdin.lock().read_line(&mut line).map(|n| (n, line))
+        }) {
+            let mut err = io::stderr();
+            let _ = err.write_all(b"\n").and_then(|()| err.flush());
+            return read.map(Some);
+        }
+        Ok(None)
+    }
+
+    /// Runs `read` with `fd`'s echo off, and turns it back on whatever the
+    /// read did, as getpass's `finally`. `None`: `fd` is not a terminal
+    /// whose echo can be turned off (getpass's `termios.error`), and nothing
+    /// was read.
+    #[cfg(unix)]
+    fn quietly(
+        fd: impl rustix::fd::AsFd,
+        read: impl FnOnce() -> io::Result<(usize, String)>,
+    ) -> Option<io::Result<Option<String>>> {
+        use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
+        let saved = tcgetattr(&fd).ok()?;
         let mut quiet = saved.clone();
         quiet.local_modes.remove(LocalModes::ECHO);
         // `termios.TCSAFLUSH | TCSASOFT`, as getpass sets it.
-        tcsetattr(&tty, OptionalActions::Flush, &quiet).map_err(io::Error::from)?;
-        let mut line = String::new();
-        let read = io::BufReader::new(&tty).read_line(&mut line);
-        // Echo comes back whatever the read did, as getpass's `finally`.
-        let _ = tcsetattr(&tty, OptionalActions::Flush, &saved);
-        let _ = (&tty).write_all(b"\n").and_then(|()| (&tty).flush());
-        Ok(Some(match read? {
+        tcsetattr(&fd, OptionalActions::Flush, &quiet).ok()?;
+        let read = read();
+        let _ = tcsetattr(&fd, OptionalActions::Flush, &saved);
+        Some(read.map(|(n, line)| match n {
             0 => None,
             _ => Some(line.trim_end_matches(['\r', '\n']).to_string()),
         }))

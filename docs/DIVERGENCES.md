@@ -783,7 +783,8 @@ open ones are **permanent**, each for the reason in its entry:
   `Prompt::password` (and `Confirm`, `IntPrompt`, `FloatPrompt`'s) and
   `Console::input_hidden` read through `InputSource::read_hidden`.
   `StdinInput` reads as `getpass` does: the controlling terminal
-  (`/dev/tty`) with echo off through rustix's termios on Unix, the console
+  (`/dev/tty`) with echo off through rustix's termios on Unix, or standard
+  input when it is a terminal and there is no controlling one, the console
   with `ENABLE_ECHO_INPUT` off on Windows (one `unsafe` block, allowed
   there), then a newline on the terminal; with no terminal, it says
   "Warning: Password input may be echoed." on standard error and reads
