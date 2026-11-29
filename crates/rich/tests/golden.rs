@@ -1965,7 +1965,7 @@ fn prompt_ask_parity() {
                 .collect();
             let input = &mut ScriptedInput::new(answers);
             let question = case["question"].as_str().unwrap();
-            let password = case.get("password").and_then(Value::as_bool) == Some(true);
+            let hidden = case.get("password").and_then(Value::as_bool) == Some(true);
             match case["kind"].as_str().unwrap() {
                 // The capture's `Prompt` subclass: six characters, upper-cased.
                 "validate" => Value::from(
@@ -1980,7 +1980,7 @@ fn prompt_ask_parity() {
                         .unwrap(),
                 ),
                 "prompt" => {
-                    let mut prompt = Prompt::new(question).password(password);
+                    let mut prompt = Prompt::new(question).hidden(hidden);
                     if let Some(choices) = case.get("choices").and_then(Value::as_array) {
                         prompt = prompt.choices(choices.iter().map(|c| c.as_str().unwrap()));
                     }

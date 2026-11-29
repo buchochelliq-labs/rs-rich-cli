@@ -11,14 +11,17 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Core: password prompts and your own checks (upstream parity)
 
-- **Hidden input (#912).** `Prompt::password(true)` (and on `Confirm`,
+- **Hidden input (#912).** `Prompt::hidden(true)` (and on `Confirm`,
   `IntPrompt` and `FloatPrompt`) and `Console::input_hidden` /
   `input_hidden_from` read the answer without echo, as upstream's
   `password=True` does with `getpass`: from the controlling terminal with
   echo off (termios on Unix, the console mode on Windows), then a newline;
   with no terminal, a warning on standard error and standard input.
   `InputSource` gains `read_hidden`, which defaults to `read_line`, so
-  existing sources keep working. DIVERGENCES §46 is resolved.
+  existing sources keep working. DIVERGENCES §46 is resolved. The
+  builder is `hidden`, not `password`, which CodeQL's hard-coded
+  credential rule reads as a password set to `true` (`password` is a
+  doc alias).
 - **Your own checks (#913).** `Prompt::validate(|answer| …)` is the Rust
   form of overriding `process_response`: it runs on the trimmed answer
   after the choices accept it, its `Ok` is the value returned, and its

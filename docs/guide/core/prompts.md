@@ -80,8 +80,9 @@ To test only the validation, call `process_response`, which does no I/O at all:
 
 ## Passwords and tokens
 
-`password(true)` reads the answer without showing it, as upstream's
-`password=True` does with `getpass`: from the terminal with its echo off,
+`hidden(true)` reads the answer without showing it, as upstream's
+`password=True` does with `getpass` (the method is not named `password`:
+code scanners take a call to one as a hard-coded password): from the terminal with its echo off,
 then a newline, since the Enter was not shown either.
 `console.input_hidden("Token: ")` does the same without a prompt type. With
 no terminal (a pipe, a service), it prints "Warning: Password input may be

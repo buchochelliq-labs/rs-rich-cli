@@ -127,7 +127,7 @@ fn hidden() {
     let console = Console::new();
     let mut typed = ScriptedInput::new(["hunter2"]);
     let secret = Prompt::new("Password")
-        .password(true)
+        .hidden(true)
         .ask_from(&console, &mut typed, None)
         .unwrap();
     assert_eq!(secret, "hunter2");

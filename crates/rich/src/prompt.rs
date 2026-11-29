@@ -198,7 +198,7 @@ struct PromptBase {
     show_default: bool,
     show_choices: bool,
     case_sensitive: bool,
-    password: bool,
+    hidden: bool,
 }
 
 impl PromptBase {
@@ -210,7 +210,7 @@ impl PromptBase {
             show_default: true,
             show_choices: true,
             case_sensitive: true,
-            password: false,
+            hidden: false,
         }
     }
 
@@ -284,7 +284,7 @@ impl PromptBase {
         // stream=…)`: the question goes through the console (`end=""`, so
         // the answer is typed on the same line), where capture and export
         // see it.
-        if self.password {
+        if self.hidden {
             console.input_hidden_from(&prompt, input)
         } else {
             console.input_from(&prompt, input)
@@ -337,10 +337,11 @@ impl Prompt {
     /// ```no_run
     /// # use rich::{Console, prompt::Prompt};
     /// let console = Console::new();
-    /// let secret = Prompt::new("Password").password(true).ask(&console, None).unwrap();
+    /// let secret = Prompt::new("Password").hidden(true).ask(&console, None).unwrap();
     /// ```
-    pub fn password(mut self, password: bool) -> Self {
-        self.base.password = password;
+    #[doc(alias = "password")]
+    pub fn hidden(mut self, hidden: bool) -> Self {
+        self.base.hidden = hidden;
         self
     }
 
@@ -467,9 +468,10 @@ impl Confirm {
         }
     }
 
-    /// Read the answer without echo, as [`Prompt::password`].
-    pub fn password(mut self, password: bool) -> Self {
-        self.base.password = password;
+    /// Read the answer without echo, as [`Prompt::hidden`].
+    #[doc(alias = "password")]
+    pub fn hidden(mut self, hidden: bool) -> Self {
+        self.base.hidden = hidden;
         self
     }
 
@@ -602,9 +604,10 @@ macro_rules! numeric_prompt {
                 self
             }
 
-            /// Read the answer without echo, as [`Prompt::password`].
-            pub fn password(mut self, password: bool) -> Self {
-                self.base.password = password;
+            /// Read the answer without echo, as [`Prompt::hidden`].
+            #[doc(alias = "password")]
+            pub fn hidden(mut self, hidden: bool) -> Self {
+                self.base.hidden = hidden;
                 self
             }
 
@@ -724,12 +727,12 @@ mod tests {
     }
 
     #[test]
-    fn a_password_prompt_reads_every_answer_hidden() {
+    fn a_hidden_prompt_reads_every_answer_hidden() {
         let console = console();
         let mut input = Reads::new(vec!["9", "0000"]);
         let answer = Prompt::new("PIN")
             .choices(["1234", "0000"])
-            .password(true)
+            .hidden(true)
             .ask_from(&console, &mut input, None)
             .unwrap();
         assert_eq!(answer, "0000");
@@ -744,20 +747,20 @@ mod tests {
         let mut input = Reads::new(vec!["y", "4", "2.5"]);
         assert!(
             Confirm::new("Sure")
-                .password(true)
+                .hidden(true)
                 .ask_from(&console, &mut input, None)
                 .unwrap()
         );
         assert_eq!(
             IntPrompt::new("N")
-                .password(true)
+                .hidden(true)
                 .ask_from(&console, &mut input, None)
                 .unwrap(),
             4
         );
         assert_eq!(
             FloatPrompt::new("F")
-                .password(true)
+                .hidden(true)
                 .ask_from(&console, &mut input, None)
                 .unwrap(),
             2.5

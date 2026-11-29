@@ -2319,9 +2319,9 @@ pub struct rich::prompt::Confirm
 impl rich::prompt::Confirm
 pub fn rich::prompt::Confirm::ask(&self, &rich::console::Console, core::option::Option<bool>) -> std::io::error::Result<bool>
 pub fn rich::prompt::Confirm::ask_from(&self, &rich::console::Console, &mut dyn rich::prompt::InputSource, core::option::Option<bool>) -> std::io::error::Result<bool>
+pub fn rich::prompt::Confirm::hidden(self, bool) -> Self
 pub fn rich::prompt::Confirm::make_prompt(&self, &rich::console::Console, core::option::Option<bool>) -> rich::text::Text
 pub fn rich::prompt::Confirm::new(impl core::convert::Into<alloc::string::String>) -> Self
-pub fn rich::prompt::Confirm::password(self, bool) -> Self
 pub fn rich::prompt::Confirm::process_response(&self, &str) -> core::result::Result<bool, rich::prompt::InvalidResponse>
 pub fn rich::prompt::Confirm::show_choices(self, bool) -> Self
 pub fn rich::prompt::Confirm::show_default(self, bool) -> Self
@@ -2340,9 +2340,9 @@ pub struct rich::prompt::FloatPrompt
 impl rich::prompt::FloatPrompt
 pub fn rich::prompt::FloatPrompt::ask(&self, &rich::console::Console, core::option::Option<f64>) -> std::io::error::Result<f64>
 pub fn rich::prompt::FloatPrompt::ask_from(&self, &rich::console::Console, &mut dyn rich::prompt::InputSource, core::option::Option<f64>) -> std::io::error::Result<f64>
+pub fn rich::prompt::FloatPrompt::hidden(self, bool) -> Self
 pub fn rich::prompt::FloatPrompt::make_prompt(&self, &rich::console::Console, core::option::Option<f64>) -> rich::text::Text
 pub fn rich::prompt::FloatPrompt::new(impl core::convert::Into<alloc::string::String>) -> Self
-pub fn rich::prompt::FloatPrompt::password(self, bool) -> Self
 pub fn rich::prompt::FloatPrompt::process_response(&self, &str) -> core::result::Result<f64, rich::prompt::InvalidResponse>
 pub fn rich::prompt::FloatPrompt::show_default(self, bool) -> Self
 impl core::clone::Clone for rich::prompt::FloatPrompt
@@ -2360,9 +2360,9 @@ pub struct rich::prompt::IntPrompt
 impl rich::prompt::IntPrompt
 pub fn rich::prompt::IntPrompt::ask(&self, &rich::console::Console, core::option::Option<i64>) -> std::io::error::Result<i64>
 pub fn rich::prompt::IntPrompt::ask_from(&self, &rich::console::Console, &mut dyn rich::prompt::InputSource, core::option::Option<i64>) -> std::io::error::Result<i64>
+pub fn rich::prompt::IntPrompt::hidden(self, bool) -> Self
 pub fn rich::prompt::IntPrompt::make_prompt(&self, &rich::console::Console, core::option::Option<i64>) -> rich::text::Text
 pub fn rich::prompt::IntPrompt::new(impl core::convert::Into<alloc::string::String>) -> Self
-pub fn rich::prompt::IntPrompt::password(self, bool) -> Self
 pub fn rich::prompt::IntPrompt::process_response(&self, &str) -> core::result::Result<i64, rich::prompt::InvalidResponse>
 pub fn rich::prompt::IntPrompt::show_default(self, bool) -> Self
 impl core::clone::Clone for rich::prompt::IntPrompt
@@ -2398,9 +2398,9 @@ pub fn rich::prompt::Prompt::ask(&self, &rich::console::Console, core::option::O
 pub fn rich::prompt::Prompt::ask_from(&self, &rich::console::Console, &mut dyn rich::prompt::InputSource, core::option::Option<&str>) -> std::io::error::Result<alloc::string::String>
 pub fn rich::prompt::Prompt::case_sensitive(self, bool) -> Self
 pub fn rich::prompt::Prompt::choices(self, impl core::iter::traits::collect::IntoIterator<Item = impl core::convert::Into<alloc::string::String>>) -> Self
+pub fn rich::prompt::Prompt::hidden(self, bool) -> Self
 pub fn rich::prompt::Prompt::make_prompt(&self, &rich::console::Console, core::option::Option<&str>) -> rich::text::Text
 pub fn rich::prompt::Prompt::new(impl core::convert::Into<alloc::string::String>) -> Self
-pub fn rich::prompt::Prompt::password(self, bool) -> Self
 pub fn rich::prompt::Prompt::process_response(&self, &str) -> core::result::Result<alloc::string::String, rich::prompt::InvalidResponse>
 pub fn rich::prompt::Prompt::show_choices(self, bool) -> Self
 pub fn rich::prompt::Prompt::show_default(self, bool) -> Self

@@ -780,7 +780,9 @@ open ones are **permanent**, each for the reason in its entry:
   `getpass`, which turns the terminal's echo off; the port's prompts had no
   `password` option, because echo needs terminal-mode calls.
 - **Resolved (#912):** the maintainer took them into core.
-  `Prompt::password` (and `Confirm`, `IntPrompt`, `FloatPrompt`'s) and
+  `Prompt::hidden` (and `Confirm`, `IntPrompt`, `FloatPrompt`'s; upstream's
+  `password=`, renamed because code scanners read a `password(true)` call
+  as a hard-coded password) and
   `Console::input_hidden` read through `InputSource::read_hidden`.
   `StdinInput` reads as `getpass` does: the controlling terminal
   (`/dev/tty`) with echo off through rustix's termios on Unix, or standard
