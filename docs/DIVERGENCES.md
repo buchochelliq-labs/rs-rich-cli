@@ -14,11 +14,12 @@ open ones are **permanent**, each for the reason in its entry:
 
 | Kind | Entries |
 |---|---|
+| Resolved in 0.1.0 | §46 (`password`) |
 | Resolved in 0.0.22 | §5's residual, §7, §12, §24, §28, §29, §33 (one list-marker edge stays, see the entry) |
 | Resolved earlier | §1 (table), §8, §10, §11, §13, §14 (stack), §27 |
 | Permanent: the language or platform | §1 (`UNICODE_VERSION`), §3, §3a, §6, §14 (per console), §14a, §15, §19 (reflection), §20, §25, §30, §38, §41, §42, §43, §44, §45, §47, §52 (`--inspect`) |
 | Permanent: another engine | §9 and §18 (syntect, not Pygments), §21 (pulldown-cmark's emphasis), §54 (markdown-it's backtick cache) |
-| Permanent: an API or CLI choice | §2, §16 (`f64` counts, byte reads), §17 (a `Live` owns its console; proxy writers, not the process's stdout; nested displays drawn from their last rendering), §31, §32, §34, §40, §46, §48, §49, §50 (`rich URL`'s downgrade refusal and sanitizing, 0.0.24), §51 (`--theme`), §53 (no arguments) |
+| Permanent: an API or CLI choice | §2, §16 (`f64` counts, byte reads), §17 (a `Live` owns its console; proxy writers, not the process's stdout; nested displays drawn from their last rendering), §31, §32, §34, §40, §48, §49, §50 (`rich URL`'s downgrade refusal and sanitizing, 0.0.24), §51 (`--theme`), §53 (no arguments) |
 | Permanent: ours, opt-in or additive | §22, §23, §26, §35, §36, §37, §39 |
 
 ## Current divergences
@@ -774,18 +775,25 @@ open ones are **permanent**, each for the reason in its entry:
 - **Remove:** not planned.
 - **Verdict (0.0.22): permanent** (decided for 1.0.0).
 
-### 46. Prompts have no `password` option
-- **Differs:** upstream's `Prompt(password=True)` reads the answer with
-  `getpass`, which turns the terminal's echo off. The port's prompts read
-  through an `InputSource` and have no `password` option: the standard one
-  echoes what is typed.
-- **Why:** turning echo off needs terminal-mode calls (termios, the Win32
-  console), that is platform code or `unsafe` in a core that denies it, or a
-  new dependency for one option. An application that needs it passes its own
-  `InputSource` that reads without echo (for example over the `rpassword`
-  crate); rich-interact's input component masks what is typed.
-- **Verdict (0.0.22): permanent** unless core takes a dependency for it
-  (a decision for the maintainer).
+### 46. ~~Prompts have no `password` option~~ (resolved in 0.1.0)
+- **Was:** upstream's `Prompt(password=True)` reads the answer with
+  `getpass`, which turns the terminal's echo off; the port's prompts had no
+  `password` option, because echo needs terminal-mode calls.
+- **Resolved (#912):** the maintainer took them into core.
+  `Prompt::password` (and `Confirm`, `IntPrompt`, `FloatPrompt`'s) and
+  `Console::input_hidden` read through `InputSource::read_hidden`.
+  `StdinInput` reads as `getpass` does: the controlling terminal
+  (`/dev/tty`) with echo off through rustix's termios on Unix, the console
+  with `ENABLE_ECHO_INPUT` off on Windows (one `unsafe` block, allowed
+  there), then a newline on the terminal; with no terminal, it says
+  "Warning: Password input may be echoed." on standard error and reads
+  standard input. `prompt_ask.tsv` holds two password cases.
+- **What stays different:** upstream's `stream=` only redirects where
+  `getpass` writes its (empty) prompt, and the answer still comes from the
+  terminal. Here an `InputSource` is where the answer comes from, so a
+  scripted source answers a password prompt as it does any other. The
+  `GetPassWarning` of Python's `warnings` module has no Rust form; only its
+  printed line is kept.
 
 ### 40. `Layout` has only the row and column splitters
 

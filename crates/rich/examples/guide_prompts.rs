@@ -10,7 +10,7 @@ mod guide_support;
 use guide_support::Shots;
 
 // --8<-- [start:imports]
-use rich::prompt::{Confirm, FloatPrompt, IntPrompt, Prompt, ScriptedInput};
+use rich::prompt::{Confirm, FloatPrompt, IntPrompt, InvalidResponse, Prompt, ScriptedInput};
 use rich::{Console, Text};
 // --8<-- [end:imports]
 
@@ -19,6 +19,8 @@ fn main() {
     shots.shot("questions", 60, questions);
     shots.shot("session", 60, session);
     validation();
+    checked();
+    hidden();
     if !shots.is_svg() {
         scripted();
     }
@@ -96,6 +98,42 @@ fn validation() {
     assert_eq!(Confirm::new("ok?").process_response("Y"), Ok(true));
 }
 // --8<-- [end:validate]
+
+// --8<-- [start:checked]
+fn checked() {
+    // Your own check, after the choices: Ok gives the value back, Err's
+    // markup is printed and the question asked again.
+    let issuer = Prompt::new("Issuer ID").validate(|s| {
+        let hex = s.chars().filter(char::is_ascii_hexdigit).count();
+        if s.len() == 36 && hex == 32 {
+            Ok(s.to_lowercase())
+        } else {
+            Err(InvalidResponse(
+                "[prompt.invalid]Enter the Issuer ID, a UUID".into(),
+            ))
+        }
+    });
+    let console = Console::new();
+    let mut typed = ScriptedInput::new(["not-a-uuid", "6F9619FF-8B86-D011-B42D-00C04FC964FF"]);
+    let id = issuer.ask_from(&console, &mut typed, None).unwrap();
+    assert_eq!(id, "6f9619ff-8b86-d011-b42d-00c04fc964ff");
+}
+// --8<-- [end:checked]
+
+// --8<-- [start:hidden]
+fn hidden() {
+    // On a terminal, what is typed is not shown; a scripted source just
+    // answers, so the same code runs in a test.
+    let console = Console::new();
+    let mut typed = ScriptedInput::new(["hunter2"]);
+    let secret = Prompt::new("Password")
+        .password(true)
+        .ask_from(&console, &mut typed, None)
+        .unwrap();
+    assert_eq!(secret, "hunter2");
+    // Without a prompt type: `console.input_hidden("Token: ")`.
+}
+// --8<-- [end:hidden]
 
 // --8<-- [start:questions]
 fn questions(console: &Console) {

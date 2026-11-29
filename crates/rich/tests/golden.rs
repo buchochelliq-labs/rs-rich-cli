@@ -1943,7 +1943,7 @@ fn no_color_parity() {
 /// to the re-ask messages.
 #[test]
 fn prompt_ask_parity() {
-    use rich::prompt::{Confirm, IntPrompt, Prompt, ScriptedInput};
+    use rich::prompt::{Confirm, IntPrompt, InvalidResponse, Prompt, ScriptedInput};
     use serde_json::Value;
 
     let data = include_str!("golden/prompt_ask.tsv");
@@ -1965,9 +1965,22 @@ fn prompt_ask_parity() {
                 .collect();
             let input = &mut ScriptedInput::new(answers);
             let question = case["question"].as_str().unwrap();
+            let password = case.get("password").and_then(Value::as_bool) == Some(true);
             match case["kind"].as_str().unwrap() {
+                // The capture's `Prompt` subclass: six characters, upper-cased.
+                "validate" => Value::from(
+                    Prompt::new(question)
+                        .validate(|s| match s.len() {
+                            6 => Ok(s.to_uppercase()),
+                            _ => Err(InvalidResponse(
+                                "[prompt.invalid]Six characters, please".into(),
+                            )),
+                        })
+                        .ask_from(c, input, None)
+                        .unwrap(),
+                ),
                 "prompt" => {
-                    let mut prompt = Prompt::new(question);
+                    let mut prompt = Prompt::new(question).password(password);
                     if let Some(choices) = case.get("choices").and_then(Value::as_array) {
                         prompt = prompt.choices(choices.iter().map(|c| c.as_str().unwrap()));
                     }
@@ -2002,7 +2015,7 @@ fn prompt_ask_parity() {
         );
         checked += 1;
     }
-    assert_eq!(checked, 4);
+    assert_eq!(checked, 7);
 }
 
 /// `Measurement.get` of `Syntax` and `JSON` (#149). The inputs travel in the

@@ -17,6 +17,14 @@ use crate::text::Text;
 pub trait InputSource {
     /// Read one line, without its trailing newline. `None` means end of input.
     fn read_line(&mut self) -> std::io::Result<Option<String>>;
+
+    /// Read one line without showing what is typed: a password, a token, a
+    /// one-time code. Upstream's `password=True`, which reads with
+    /// `getpass`. A source with no echo to hide (a file, a script) reads
+    /// its next line, as this default does.
+    fn read_hidden(&mut self) -> std::io::Result<Option<String>> {
+        self.read_line()
+    }
 }
 
 /// Reads from standard input — the default for [`Prompt::ask`].
@@ -30,6 +38,93 @@ impl InputSource for StdinInput {
             return Ok(None);
         }
         Ok(Some(buffer.trim_end_matches(['\r', '\n']).to_string()))
+    }
+
+    /// As `getpass.getpass`: from the terminal with echo off, then a newline
+    /// on the terminal, since the Enter that ended the line was not shown.
+    /// With no terminal to turn echo off on, it says the input may be
+    /// echoed (on standard error, as `getpass` does) and reads standard
+    /// input.
+    fn read_hidden(&mut self) -> std::io::Result<Option<String>> {
+        if let Some(line) = hidden::read_line()? {
+            return Ok(line);
+        }
+        eprintln!("Warning: Password input may be echoed.");
+        self.read_line()
+    }
+}
+
+/// Reading a line with the terminal's echo off: `getpass`'s `unix_getpass`
+/// (the controlling terminal, `/dev/tty`) and `win_getpass` (the console).
+/// `Ok(None)` means there is no terminal whose echo can be turned off.
+mod hidden {
+    use std::io;
+
+    #[cfg(unix)]
+    pub(super) fn read_line() -> io::Result<Option<Option<String>>> {
+        use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
+        use std::io::{BufRead, Write};
+        let Ok(tty) = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open("/dev/tty")
+        else {
+            return Ok(None);
+        };
+        let Ok(saved) = tcgetattr(&tty) else {
+            return Ok(None);
+        };
+        let mut quiet = saved.clone();
+        quiet.local_modes.remove(LocalModes::ECHO);
+        // `termios.TCSAFLUSH | TCSASOFT`, as getpass sets it.
+        tcsetattr(&tty, OptionalActions::Flush, &quiet).map_err(io::Error::from)?;
+        let mut line = String::new();
+        let read = io::BufReader::new(&tty).read_line(&mut line);
+        // Echo comes back whatever the read did, as getpass's `finally`.
+        let _ = tcsetattr(&tty, OptionalActions::Flush, &saved);
+        let _ = (&tty).write_all(b"\n").and_then(|()| (&tty).flush());
+        Ok(Some(match read? {
+            0 => None,
+            _ => Some(line.trim_end_matches(['\r', '\n']).to_string()),
+        }))
+    }
+
+    // Core denies `unsafe_code`; the console mode calls are Win32's only way
+    // to turn echo off, which the maintainer took into core for #912.
+    #[cfg(windows)]
+    #[allow(unsafe_code)]
+    pub(super) fn read_line() -> io::Result<Option<Option<String>>> {
+        use std::io::{BufRead, Write};
+        use windows_sys::Win32::System::Console::{
+            CONSOLE_MODE, ENABLE_ECHO_INPUT, GetConsoleMode, GetStdHandle, STD_INPUT_HANDLE,
+            SetConsoleMode,
+        };
+        // SAFETY: the standard input handle is the process's own; the mode
+        // calls only read and set its console mode.
+        let handle = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
+        let mut saved: CONSOLE_MODE = 0;
+        if unsafe { GetConsoleMode(handle, &mut saved) } == 0 {
+            return Ok(None);
+        }
+        if unsafe { SetConsoleMode(handle, saved & !ENABLE_ECHO_INPUT) } == 0 {
+            return Ok(None);
+        }
+        let mut line = String::new();
+        let read = io::stdin().lock().read_line(&mut line);
+        // SAFETY: as above.
+        unsafe { SetConsoleMode(handle, saved) };
+        // `win_getpass` ends with `msvcrt.putwch('\r')`, `putwch('\n')`.
+        let mut err = io::stderr();
+        let _ = err.write_all(b"\r\n").and_then(|()| err.flush());
+        Ok(Some(match read? {
+            0 => None,
+            _ => Some(line.trim_end_matches(['\r', '\n']).to_string()),
+        }))
+    }
+
+    #[cfg(not(any(unix, windows)))]
+    pub(super) fn read_line() -> io::Result<Option<Option<String>>> {
+        Ok(None)
     }
 }
 
@@ -74,6 +169,7 @@ struct PromptBase {
     show_default: bool,
     show_choices: bool,
     case_sensitive: bool,
+    password: bool,
 }
 
 impl PromptBase {
@@ -85,6 +181,7 @@ impl PromptBase {
             show_default: true,
             show_choices: true,
             case_sensitive: true,
+            password: false,
         }
     }
 
@@ -154,10 +251,15 @@ impl PromptBase {
         default: Option<&str>,
     ) -> std::io::Result<Option<String>> {
         let prompt = self.make_prompt(console, default);
-        // `PromptBase.get_input` → `console.input(prompt, stream=…)`: the
-        // question goes through the console (`end=""`, so the answer is typed
-        // on the same line), where capture and export see it.
-        console.input_from(&prompt, input)
+        // `PromptBase.get_input` → `console.input(prompt, password=…,
+        // stream=…)`: the question goes through the console (`end=""`, so
+        // the answer is typed on the same line), where capture and export
+        // see it.
+        if self.password {
+            console.input_hidden_from(&prompt, input)
+        } else {
+            console.input_from(&prompt, input)
+        }
     }
 
     /// Report a rejected answer. Port of `PromptBase.on_validate_error`.
@@ -173,16 +275,74 @@ impl PromptBase {
 /// let console = Console::new();
 /// let name = Prompt::new("What is your name").ask(&console, Some("World")).unwrap();
 /// ```
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Prompt {
     base: PromptBase,
+    validate: Option<Validator>,
+}
+
+/// A prompt's own check of an answer: upstream's subclass that overrides
+/// `process_response`.
+type Validator = std::sync::Arc<dyn Fn(&str) -> Result<String, InvalidResponse> + Send + Sync>;
+
+impl std::fmt::Debug for Prompt {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Prompt")
+            .field("base", &self.base)
+            .field("validate", &self.validate.as_ref().map(|_| ".."))
+            .finish()
+    }
 }
 
 impl Prompt {
     pub fn new(prompt: impl Into<String>) -> Self {
         Prompt {
             base: PromptBase::new(prompt, None),
+            validate: None,
         }
+    }
+
+    /// Read the answer without showing it as it is typed (upstream's
+    /// `password=True`): see [`InputSource::read_hidden`].
+    ///
+    /// ```no_run
+    /// # use rich::{Console, prompt::Prompt};
+    /// let console = Console::new();
+    /// let secret = Prompt::new("Password").password(true).ask(&console, None).unwrap();
+    /// ```
+    pub fn password(mut self, password: bool) -> Self {
+        self.base.password = password;
+        self
+    }
+
+    /// Check each answer with `check`, as upstream does by subclassing
+    /// `Prompt` and overriding `process_response`. `check` gets the answer
+    /// trimmed, after the choices (if any) have accepted it, and returns
+    /// the value to give back, or an [`InvalidResponse`] whose console
+    /// markup is printed before the question is asked again.
+    ///
+    /// ```
+    /// # use rich::{Console, prompt::{InvalidResponse, Prompt, ScriptedInput}};
+    /// let console = Console::builder().width(40).build();
+    /// let mut code = String::new();
+    /// let shown = console.export_text(|console| {
+    ///     code = Prompt::new("Code")
+    ///         .validate(|s| match s.len() {
+    ///             6 => Ok(s.to_uppercase()),
+    ///             _ => Err(InvalidResponse("[prompt.invalid]Six characters, please".into())),
+    ///         })
+    ///         .ask_from(console, &mut ScriptedInput::new(["abc", "abc123"]), None)
+    ///         .unwrap();
+    /// });
+    /// assert_eq!(code, "ABC123");
+    /// assert_eq!(shown, "Code: Six characters, please\nCode: ");
+    /// ```
+    pub fn validate(
+        mut self,
+        check: impl Fn(&str) -> Result<String, InvalidResponse> + Send + Sync + 'static,
+    ) -> Self {
+        self.validate = Some(std::sync::Arc::new(check));
+        self
     }
 
     /// Restrict answers to `choices`, shown as `[a/b/c]`.
@@ -223,10 +383,14 @@ impl Prompt {
                 "[prompt.invalid.choice]Please select one of the available options".to_string(),
             ));
         }
-        Ok(self
+        let value = self
             .base
             .canonical_choice(value)
-            .unwrap_or_else(|| value.to_string()))
+            .unwrap_or_else(|| value.to_string());
+        match &self.validate {
+            Some(check) => check(&value),
+            None => Ok(value),
+        }
     }
 
     /// Ask on standard input, re-asking until the answer validates.
@@ -272,6 +436,12 @@ impl Confirm {
         Confirm {
             base: PromptBase::new(prompt, Some(vec!["y".to_string(), "n".to_string()])),
         }
+    }
+
+    /// Read the answer without echo, as [`Prompt::password`].
+    pub fn password(mut self, password: bool) -> Self {
+        self.base.password = password;
+        self
     }
 
     pub fn show_default(mut self, show: bool) -> Self {
@@ -403,6 +573,12 @@ macro_rules! numeric_prompt {
                 self
             }
 
+            /// Read the answer without echo, as [`Prompt::password`].
+            pub fn password(mut self, password: bool) -> Self {
+                self.base.password = password;
+                self
+            }
+
             /// The rendered question, as [`ask`](Self::ask) would print it.
             pub fn make_prompt(&self, console: &Console, default: Option<$ty>) -> Text {
                 self.base
@@ -491,6 +667,127 @@ mod tests {
     }
 
     /// A rejected answer is re-asked rather than returned.
+    /// An input source that says which read each answer came from.
+    struct Reads {
+        answers: std::vec::IntoIter<&'static str>,
+        hidden: Vec<bool>,
+    }
+
+    impl Reads {
+        fn new(answers: Vec<&'static str>) -> Self {
+            Reads {
+                answers: answers.into_iter(),
+                hidden: Vec::new(),
+            }
+        }
+    }
+
+    impl InputSource for Reads {
+        fn read_line(&mut self) -> std::io::Result<Option<String>> {
+            self.hidden.push(false);
+            Ok(self.answers.next().map(str::to_string))
+        }
+
+        fn read_hidden(&mut self) -> std::io::Result<Option<String>> {
+            self.hidden.push(true);
+            Ok(self.answers.next().map(str::to_string))
+        }
+    }
+
+    #[test]
+    fn a_password_prompt_reads_every_answer_hidden() {
+        let console = console();
+        let mut input = Reads::new(vec!["9", "0000"]);
+        let answer = Prompt::new("PIN")
+            .choices(["1234", "0000"])
+            .password(true)
+            .ask_from(&console, &mut input, None)
+            .unwrap();
+        assert_eq!(answer, "0000");
+        assert_eq!(input.hidden, [true, true]);
+        // Without it, answers are read as typed lines.
+        let mut input = Reads::new(vec!["x"]);
+        Prompt::new("Name")
+            .ask_from(&console, &mut input, None)
+            .unwrap();
+        assert_eq!(input.hidden, [false]);
+        // And for the other prompts.
+        let mut input = Reads::new(vec!["y", "4", "2.5"]);
+        assert!(
+            Confirm::new("Sure")
+                .password(true)
+                .ask_from(&console, &mut input, None)
+                .unwrap()
+        );
+        assert_eq!(
+            IntPrompt::new("N")
+                .password(true)
+                .ask_from(&console, &mut input, None)
+                .unwrap(),
+            4
+        );
+        assert_eq!(
+            FloatPrompt::new("F")
+                .password(true)
+                .ask_from(&console, &mut input, None)
+                .unwrap(),
+            2.5
+        );
+        assert_eq!(input.hidden, [true, true, true]);
+    }
+
+    #[test]
+    fn console_input_hidden_prints_the_prompt_and_reads_hidden() {
+        let console = console();
+        let mut input = Reads::new(vec!["s3cret"]);
+        let mut read = None;
+        let shown = console.export_text(|c| {
+            read = c
+                .input_hidden_from(&c.build_text("Token: "), &mut input)
+                .unwrap();
+        });
+        assert_eq!(read.as_deref(), Some("s3cret"));
+        assert_eq!(shown, "Token: ");
+        assert_eq!(input.hidden, [true]);
+    }
+
+    #[test]
+    fn validation_runs_after_the_choices_and_re_asks() {
+        let console = console();
+        let checked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen = checked.clone();
+        let prompt = Prompt::new("Pick")
+            .choices(["Alpha", "Beta"])
+            .case_sensitive(false)
+            .validate(move |s| {
+                seen.lock().unwrap().push(s.to_string());
+                if s == "Alpha" {
+                    Err(InvalidResponse("[prompt.invalid]Not that one".into()))
+                } else {
+                    Ok(format!("<{s}>"))
+                }
+            });
+        let mut input = ScriptedInput::new(["gamma", " alpha ", "beta"]);
+        let shown = console.export_text(|c| {
+            assert_eq!(prompt.ask_from(c, &mut input, None).unwrap(), "<Beta>");
+        });
+        // `gamma` failed the choices and never reached the check; the check
+        // saw the canonical, trimmed spellings.
+        assert_eq!(*checked.lock().unwrap(), ["Alpha", "Beta"]);
+        assert_eq!(shown.matches("Not that one").count(), 1);
+        assert_eq!(
+            shown
+                .matches("Please select one of the available options")
+                .count(),
+            1
+        );
+        // A clone shares the check.
+        assert_eq!(
+            prompt.clone().process_response("beta"),
+            Ok("<Beta>".to_string())
+        );
+    }
+
     #[test]
     fn invalid_choice_is_re_asked() {
         let console = console();
