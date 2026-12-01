@@ -329,6 +329,7 @@ pub fn cornacai::terminals::AgentTerminals::kill_all(&self)
 pub fn cornacai::terminals::AgentTerminals::new(rich_acp::workspace::Workspace, bool) -> cornacai::terminals::AgentTerminals
 pub fn cornacai::terminals::AgentTerminals::output(&self, &rich_acp::schema::TerminalRequest) -> core::result::Result<rich_acp::schema::TerminalOutputResponse, rich_acp::error::RpcError>
 pub fn cornacai::terminals::AgentTerminals::release(&self, &rich_acp::schema::TerminalRequest) -> core::result::Result<(), rich_acp::error::RpcError>
+pub fn cornacai::terminals::AgentTerminals::runtime(self, u64) -> cornacai::terminals::AgentTerminals
 pub fn cornacai::terminals::AgentTerminals::uses_pty(&self) -> bool
 pub fn cornacai::terminals::AgentTerminals::wait_for_exit(&self, &rich_acp::schema::TerminalRequest) -> core::result::Result<rich_acp::schema::TerminalExitStatus, rich_acp::error::RpcError>
 impl core::ops::drop::Drop for cornacai::terminals::AgentTerminals

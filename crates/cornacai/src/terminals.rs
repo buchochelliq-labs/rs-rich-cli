@@ -51,7 +51,12 @@ fn open_local(request: &CreateTerminalRequest, cwd: &Path) -> io::Result<Box<dyn
 }
 
 /// The agent's terminals: pipes, or PTYs falling back to pipes.
+///
+/// Their ids carry the runtime that made them (`r2-term_1`): a restarted
+/// agent's counters start again, and a retained conversation must not
+/// take a new command's output for an old one's.
 pub struct AgentTerminals {
+    runtime: u64,
     workspace: Workspace,
     pipes: Terminals,
     pty: bool,
@@ -61,13 +66,23 @@ pub struct AgentTerminals {
 }
 
 impl AgentTerminals {
-    /// Terminals inside `workspace`, on PTYs when `pty` is on.
+    /// Terminals inside `workspace`, on PTYs when `pty` is on, for the
+    /// agent's runtime 0 ([`AgentTerminals::runtime`] sets another).
     pub fn new(workspace: Workspace, pty: bool) -> AgentTerminals {
         AgentTerminals::with_opener(workspace, pty, open_local)
     }
 
+    /// For the agent's runtime `runtime`: its terminals' ids say so, and
+    /// another runtime's are not found.
+    #[must_use]
+    pub fn runtime(mut self, runtime: u64) -> AgentTerminals {
+        self.runtime = runtime;
+        self
+    }
+
     fn with_opener(workspace: Workspace, pty: bool, opener: Opener) -> AgentTerminals {
         AgentTerminals {
+            runtime: 0,
             pipes: Terminals::new(workspace.clone()),
             workspace,
             pty,
@@ -90,7 +105,7 @@ impl AgentTerminals {
         request: &CreateTerminalRequest,
     ) -> Result<CreateTerminalResponse, RpcError> {
         if !self.pty {
-            return self.pipes.create(request);
+            return self.pipes.create(request).map(|r| self.outward(r));
         }
         let cwd = match &request.cwd {
             Some(cwd) => self.workspace.check(cwd)?,
@@ -99,7 +114,7 @@ impl AgentTerminals {
         let host = match (self.opener)(request, &cwd) {
             Ok(host) => host,
             // No PTY here (none left, or none on this system): pipes.
-            Err(_) => return self.pipes.create(request),
+            Err(_) => return self.pipes.create(request).map(|r| self.outward(r)),
         };
         let limit = request
             .output_byte_limit
@@ -121,7 +136,29 @@ impl AgentTerminals {
             .map_err(|e| RpcError::internal(format!("cannot watch the command: {e}")))?;
         let id = TerminalId(format!("pty_{}", self.next.fetch_add(1, Ordering::SeqCst)));
         lock(&self.ptys).insert(id.clone(), terminal);
-        Ok(CreateTerminalResponse { terminal_id: id })
+        Ok(self.outward(CreateTerminalResponse { terminal_id: id }))
+    }
+
+    /// A terminal made here, with its id as the agent sees it.
+    fn outward(&self, mut made: CreateTerminalResponse) -> CreateTerminalResponse {
+        made.terminal_id = TerminalId(format!("r{}-{}", self.runtime, made.terminal_id.0));
+        made
+    }
+
+    /// `request` with the id this runtime made it under; an id from
+    /// another runtime, or none of ours, is not found.
+    fn inward(&self, request: &TerminalRequest) -> Result<TerminalRequest, RpcError> {
+        let prefix = format!("r{}-", self.runtime);
+        match request.terminal_id.0.strip_prefix(&prefix) {
+            Some(inner) => Ok(TerminalRequest {
+                session_id: request.session_id.clone(),
+                terminal_id: TerminalId(inner.to_owned()),
+            }),
+            None => Err(RpcError::not_found(format!(
+                "no terminal {}",
+                request.terminal_id
+            ))),
+        }
     }
 
     fn pty(&self, id: &TerminalId) -> Option<Arc<PtyTerminal>> {
@@ -130,6 +167,7 @@ impl AgentTerminals {
 
     /// `terminal/output`.
     pub fn output(&self, request: &TerminalRequest) -> Result<TerminalOutputResponse, RpcError> {
+        let request = &self.inward(request)?;
         let Some(terminal) = self.pty(&request.terminal_id) else {
             return self.pipes.output(request);
         };
@@ -143,6 +181,7 @@ impl AgentTerminals {
 
     /// `terminal/wait_for_exit`.
     pub fn wait_for_exit(&self, request: &TerminalRequest) -> Result<TerminalExitStatus, RpcError> {
+        let request = &self.inward(request)?;
         let Some(terminal) = self.pty(&request.terminal_id) else {
             return self.pipes.wait_for_exit(request);
         };
@@ -160,6 +199,7 @@ impl AgentTerminals {
 
     /// `terminal/kill`: ends the command; the terminal stays readable.
     pub fn kill(&self, request: &TerminalRequest) -> Result<(), RpcError> {
+        let request = &self.inward(request)?;
         let Some(terminal) = self.pty(&request.terminal_id) else {
             return self.pipes.kill(request);
         };
@@ -170,6 +210,7 @@ impl AgentTerminals {
     /// `terminal/release`: ends the command if it still runs and forgets
     /// the terminal.
     pub fn release(&self, request: &TerminalRequest) -> Result<(), RpcError> {
+        let request = &self.inward(request)?;
         let Some(terminal) = lock(&self.ptys).remove(&request.terminal_id) else {
             return self.pipes.release(request);
         };
@@ -474,7 +515,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_command_runs_on_a_pty_when_asked() {
-        let terminals = AgentTerminals::new(workspace("pty"), true);
+        let terminals = AgentTerminals::new(workspace("pty"), true).runtime(1);
         let mut request = echo("x");
         request.command = "sh".into();
         request.args = vec![
@@ -482,22 +523,22 @@ mod tests {
             "[ -t 1 ] && printf 'on a tty\\033[31m!\\033[0m\\n' || echo 'on pipes'".into(),
         ];
         let (id, out) = run(&terminals, &request);
-        assert!(id.0.starts_with("pty_"), "{id}");
+        assert!(id.0.starts_with("r1-pty_"), "{id}");
         assert_eq!(out.trim_end(), "on a tty!");
     }
 
     #[test]
     fn without_the_setting_or_a_pty_commands_run_on_pipes() {
-        let terminals = AgentTerminals::new(workspace("pipes"), false);
+        let terminals = AgentTerminals::new(workspace("pipes"), false).runtime(1);
         let (id, out) = run(&terminals, &echo("piped"));
-        assert!(id.0.starts_with("term_"), "{id}");
+        assert!(id.0.starts_with("r1-term_"), "{id}");
         assert_eq!(out.trim_end(), "piped");
         fn no_pty(_: &CreateTerminalRequest, _: &Path) -> io::Result<Box<dyn PtyHost + Send>> {
             Err(io::Error::other("no PTY here"))
         }
-        let terminals = AgentTerminals::with_opener(workspace("fallback"), true, no_pty);
+        let terminals = AgentTerminals::with_opener(workspace("fallback"), true, no_pty).runtime(1);
         let (id, out) = run(&terminals, &echo("fell back"));
-        assert!(id.0.starts_with("term_"), "{id}");
+        assert!(id.0.starts_with("r1-term_"), "{id}");
         assert_eq!(out.trim_end(), "fell back");
     }
 
@@ -507,5 +548,22 @@ mod tests {
         let mut request = echo("x");
         request.cwd = Some(std::env::temp_dir().canonicalize().unwrap());
         assert!(terminals.create(&request).is_err());
+    }
+
+    #[test]
+    fn a_restarted_runtime_never_reuses_an_id() {
+        let first = AgentTerminals::new(workspace("first"), false).runtime(1);
+        let second = AgentTerminals::new(workspace("second"), false).runtime(2);
+        let old = first.create(&echo("old")).unwrap().terminal_id;
+        let new = second.create(&echo("new")).unwrap().terminal_id;
+        assert_ne!(old, new);
+        // The old runtime's id names nothing in the new one.
+        let stale = TerminalRequest {
+            session_id: "s".into(),
+            terminal_id: old,
+        };
+        assert!(second.output(&stale).is_err());
+        let (_, out) = run(&second, &echo("again"));
+        assert_eq!(out.trim_end(), "again");
     }
 }

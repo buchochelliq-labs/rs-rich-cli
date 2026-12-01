@@ -1290,7 +1290,7 @@ fn connect(hub: Arc<Hub>, proxy: Proxy, ui: Ui, generation: u64, begin: Begin) {
     let bridge = Bridge {
         proxy: proxy.clone(),
         ui,
-        terminals: AgentTerminals::new(workspace.clone(), hub.pty),
+        terminals: AgentTerminals::new(workspace.clone(), hub.pty).runtime(generation),
         workspace,
         hub: Arc::downgrade(&hub),
         generation,
@@ -1626,6 +1626,7 @@ fn open_session(
                 }
                 Ok(response) => {
                     hub.touch(&response.session_id, None);
+                    let (weak, again) = (Arc::downgrade(hub), proxy.clone());
                     on_current(hub, proxy, generation, move || {
                         ui.session_ready(session, response);
                         if restored {
@@ -1635,6 +1636,11 @@ fn open_session(
                                  reopen sessions (it does not offer session/load), so it does \
                                  not remember the conversation above.",
                             );
+                        }
+                        // What was queued while it opened goes now: no
+                        // turn's end comes first to send it.
+                        if let Some(hub) = weak.upgrade() {
+                            dispatch_next(&hub, &again, session);
                         }
                     });
                 }
@@ -1698,6 +1704,7 @@ fn open_session(
                 }
                 Ok(response) => {
                     hub.touch(&id, None);
+                    let (weak, again) = (Arc::downgrade(hub), proxy.clone());
                     on_current(hub, proxy, generation, move || {
                         session.busy.set(false);
                         session.replaying.set(false);
@@ -1715,6 +1722,10 @@ fn open_session(
                             session.notice(
                                 "[dim]Reopened: the conversation so far, as the agent kept it.[/]",
                             );
+                        }
+                        // Queued, or resumed, while it reopened: goes now.
+                        if let Some(hub) = weak.upgrade() {
+                            dispatch_next(&hub, &again, session);
                         }
                     });
                 }
@@ -3282,12 +3293,12 @@ fn inspect(cx: &mut Ctx, s: Session, i: usize) {
                 )
             })
         });
-        // Built again when the content or a terminal's output changes.
+        // Built again when anything `detail_rows` shows changes.
         let key = move || {
-            let terminals = s
-                .terminals
-                .with(|t| t.values().map(String::len).sum::<usize>());
-            (call.with(fingerprint), terminals, s.cut.with(|c| c.len()))
+            call.with(|c| {
+                s.terminals
+                    .with(|t| s.cut.with(|cut| detail_key(c, t, cut)))
+            })
         };
         let body = rich_intuituive::keyed(key, move |_| {
             let rows = Rc::new(call.with_untracked(|c| detail_rows(s, c)));
@@ -3418,6 +3429,43 @@ fn tool_view(s: Session, i: usize, call: Signal<ToolCall>, open: Signal<bool>) -
             None => line,
         }
     })
+}
+
+/// A hash of everything [`detail_rows`] shows of `call`: its arguments,
+/// each content block whole, its terminals' output as last read and
+/// whether it was cut, and its raw output. Not its status or title, which
+/// the view's head follows by itself.
+fn detail_key(
+    call: &ToolCall,
+    terminals: &HashMap<String, String>,
+    cut: &std::collections::HashSet<String>,
+) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    call.raw_input
+        .as_ref()
+        .map(ToString::to_string)
+        .hash(&mut h);
+    for content in &call.content {
+        match content {
+            ToolCallContent::Content(wrapped) => {
+                (0u8, crate::session::chunk_text(&wrapped.content)).hash(&mut h);
+            }
+            ToolCallContent::Diff(diff) => {
+                (1u8, &diff.path, &diff.old_text, &diff.new_text).hash(&mut h);
+            }
+            ToolCallContent::Terminal(terminal) => {
+                let id = &terminal.terminal_id.0;
+                (2u8, id, terminals.get(id), cut.contains(id)).hash(&mut h);
+            }
+            other => (3u8, other.kind()).hash(&mut h),
+        }
+    }
+    call.raw_output
+        .as_ref()
+        .map(ToString::to_string)
+        .hash(&mut h);
+    h.finish()
 }
 
 /// What a tool call's body is built from, cheaply: how many blocks of
@@ -3617,6 +3665,32 @@ mod tests {
         assert_eq!(say_keys("]/n"), "]/n");
         assert_eq!(say_keys("A"), "A");
         assert_eq!(say_keys("ctrl++"), "Ctrl++");
+    }
+
+    #[test]
+    fn the_detail_view_rebuilds_for_whatever_it_shows() {
+        let call = ToolCall {
+            raw_input: Some(serde_json::json!({"pattern": "a"})),
+            ..ToolCall::default()
+        };
+        let (terminals, cut) = (HashMap::new(), std::collections::HashSet::new());
+        let key = |c: &ToolCall| detail_key(c, &terminals, &cut);
+        let base = key(&call);
+        // A raw output arriving, a non-command argument changing, an
+        // output replaced by one of equal length: each shows, so rebuilds.
+        let mut out = call.clone();
+        out.raw_output = Some(serde_json::json!({"matches": 3}));
+        assert_ne!(key(&out), base);
+        let mut args = call.clone();
+        args.raw_input = Some(serde_json::json!({"pattern": "b"}));
+        assert_ne!(key(&args), base);
+        let mut again = out.clone();
+        again.raw_output = Some(serde_json::json!({"matches": 4}));
+        assert_ne!(key(&again), key(&out));
+        // A status change alone is the head's: no rebuild.
+        let mut done = call.clone();
+        done.status = ToolCallStatus::Completed;
+        assert_eq!(key(&done), base);
     }
 
     #[test]

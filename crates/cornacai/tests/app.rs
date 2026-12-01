@@ -1230,6 +1230,18 @@ fn queued_follow_ups_are_edited_then_sent_in_order_to_their_session() {
 }
 
 #[test]
+fn a_prompt_queued_while_the_session_opens_goes_once_it_is_ready() {
+    let dir = workspace("queue-opening");
+    let (mut driver, handle) = start("queue_opening.jsonl", &dir);
+    driver.settle();
+    queue(&mut driver, "A");
+    wait_for(&mut driver, "1. A", WAIT);
+    // No turn ends before it: the session's opening sends it.
+    wait_for(&mut driver, "Did A", WAIT);
+    finish(&mut driver, &handle);
+}
+
+#[test]
 fn a_cancelled_turn_pauses_the_queue_until_resumed() {
     let dir = workspace("queue-pause");
     let (mut driver, handle) = start("queue_pause.jsonl", &dir);

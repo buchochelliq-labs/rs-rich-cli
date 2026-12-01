@@ -22,6 +22,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **F5** reorders (`K`/`J`), removes (`d`), takes back to edit (`e`) and
   resumes (`r`). The prompt's caret now goes to the end of a text set
   from outside.
+- A follow-up queued while the agent starts or a session opens or
+  reopens is sent once the session is ready, not left waiting for a turn
+  to end.
 
 ### Cornacai: reading a long conversation, activity and tool output (#871)
 
@@ -39,6 +42,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   its last 40 lines), every hunk of each diff, terminal output, raw
   output; each part says how much is there, and a terminal cut to its
   byte limit says so.
+  It rebuilds whenever anything it shows changes (a raw output arriving,
+  any argument, an output of the same length). A restarted agent's
+  terminals get ids of their own (`r1-term_1`), so a command run before
+  Ctrl+R keeps its own output.
 - Card summaries give a change's size (`diff a.txt (+1 −1)`); a card's
   body is rebuilt only when its content changes, not on each status
   update.
