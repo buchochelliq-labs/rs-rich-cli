@@ -9,6 +9,26 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Noctiluca: a code editor's lines stay lines
+
+- **A code editor reads as its lines.** An editable box whose lines are
+  blocks (CodeMirror's, as in MDN's *Try it* examples) read as one face cut
+  to a row (`2 const array = [1, 4, 9, 16];// Pass a fu…]`): its accessible
+  value runs the lines together. Its value now keeps a line break at each
+  block-level element and `<br>` in it, and a text box of several lines
+  (a code editor, a textarea) laid out more than two rows tall is drawn as
+  them, one a row, under its first line's place, as wide as its longest
+  line, keeping its link for hints and clicks.
+- **A grid item that spans the grid keeps a row of its own.** Snapped
+  grids flowed every item into their columns in order, so an example's
+  header and its editor, each as wide as the grid, went side by side and
+  pushed the editor half a screen right at 120 columns (its lines cut at
+  the edge). An item alone on its row in Chrome and about as wide as the
+  grid now keeps its row, as wide as the grid, with Chrome's gap above it;
+  the other items flow as before.
+- Tested with a fixture page (`tests/fixtures/editor.html`) in
+  `tests/layout.rs`.
+
 ### Noctiluca: a sticky sidebar's text stays in the sidebar (#786)
 
 - With `collapse-gaps`, a sticky sidebar's text whose words need more

@@ -2964,6 +2964,13 @@ impl Walker<'_> {
                 .get(&i)
                 .or_else(|| dom.text_value.get(&i))
                 .map(|v| truncate(&clean_pre(v), MAX_TEXT))
+                .or_else(|| {
+                    // An editable box's lines (a code editor's, one block
+                    // each) stay lines: its accessible value runs them
+                    // together.
+                    let lines = editable_lines(dom, i)?;
+                    Some(truncate(&clean_pre(&lines), MAX_TEXT))
+                })
                 .or_else(|| ax.and_then(|n| ax_string(n, "value")))
         };
         let checked = ax
@@ -3353,6 +3360,54 @@ pub fn live_runs(value: &Value, base: &str) -> Vec<Run> {
 
 /// Whether node `i` shows text of its own: a laid-out, visible text node
 /// under it with words. A drawing's `<title>` is never laid out.
+/// The text of an editable element (`contenteditable`: a code editor such
+/// as CodeMirror, one block per line) as a browser lays it out: a line
+/// break at each block-level element's edges and at each `<br>`. `None`
+/// unless it is editable and has more than one line.
+fn editable_lines(dom: &Dom, i: usize) -> Option<String> {
+    if dom
+        .attr(i, "contenteditable")
+        .is_none_or(|v| v.eq_ignore_ascii_case("false"))
+    {
+        return None;
+    }
+    fn walk(dom: &Dom, n: usize, out: &mut String) {
+        let end_line = |out: &mut String| {
+            if !out.is_empty() && !out.ends_with('\n') {
+                out.push('\n');
+            }
+        };
+        for &c in &dom.children[n] {
+            if dom.kind[c] == 3 {
+                if dom.layout[c].is_some() {
+                    out.push_str(&dom.value[c]);
+                }
+                continue;
+            }
+            if dom.name[c] == "BR" {
+                out.push('\n');
+                continue;
+            }
+            let display = dom.style(c, 0);
+            if dom.layout[c].is_none() || display == "none" {
+                continue;
+            }
+            let block = !display.starts_with("inline") && display != "contents";
+            if block {
+                end_line(out);
+            }
+            walk(dom, c, out);
+            if block {
+                end_line(out);
+            }
+        }
+    }
+    let mut out = String::new();
+    walk(dom, i, &mut out);
+    let text = out.trim_end_matches('\n');
+    text.contains('\n').then(|| text.to_string())
+}
+
 fn shows_text(dom: &Dom, i: usize) -> bool {
     dom.descendants(i).into_iter().any(|d| {
         dom.kind[d] == 3

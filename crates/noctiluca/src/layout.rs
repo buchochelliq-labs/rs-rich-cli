@@ -985,6 +985,14 @@ pub fn face(control: &Control) -> String {
     }
 }
 
+/// A text box of more than one line, laid out more than two rows tall
+/// (a textarea, a code editor): drawn as its lines, not as a face.
+fn multi_line(control: &Control, ch: f64) -> bool {
+    matches!(control.role, Role::TextBox | Role::SearchBox)
+        && control.rect.height > 2.0 * ch
+        && control.value.as_deref().is_some_and(|v| v.contains('\n'))
+}
+
 /// The most blank rows the projection keeps between two boxes.
 const MAX_GAP_ROWS: usize = 200;
 /// The play mark on a video that is not playing, as the PoC drew it: a
@@ -1878,6 +1886,59 @@ fn project_part(
                     let (o0, o1) = snap(media.rect.x, media.rect.right());
                     shrunk.push((items.len() - 1, media.rect.height, o0, o1));
                 }
+            }
+            BlockKind::Control(index) if multi_line(&page.controls[*index], ch) => {
+                // A text box of several lines (a textarea, a code editor)
+                // shows them, one a row, as Chrome draws them; not a face
+                // cut to one row.
+                let control = &page.controls[*index];
+                let (c0, c1) = snap(control.rect.x, control.rect.right());
+                let mut first = Vec::new();
+                if let Some(label) = marks.hints.get(index) {
+                    first.push(Span {
+                        text: format!("[{label}]"),
+                        style: "bold black on yellow".into(),
+                        control: Some(*index),
+                        picture: None,
+                    });
+                }
+                let style = if control.disabled { "dim" } else { "" };
+                let value = control.value.as_deref().unwrap_or_default();
+                let mut lines: Vec<Line> = Vec::new();
+                for (k, row) in value.split('\n').enumerate() {
+                    let lead = if k == 0 { first.as_slice() } else { &[] };
+                    for mut line in wrap_chars(&Span::new(row, style), c1 - c0, lead, &[]) {
+                        for span in &mut line.spans {
+                            span.control = Some(*index);
+                        }
+                        lines.push(line);
+                    }
+                }
+                items.push(Item {
+                    source: None,
+                    anchor: None,
+                    allocation: None,
+                    // Its first line is under its border and padding (a
+                    // few pixels, a quarter row taken): on the row of what
+                    // Chrome put beside it (the editor's line numbers).
+                    top: control.rect.y + ch / 4.0,
+                    bottom: control.rect.bottom(),
+                    left: control.rect.x,
+                    source_x: source_snap(control.rect.x, control.rect.right()),
+                    x0: c0,
+                    // As wide as its longest line: a button over its top
+                    // right (an editor's Reset) is beside its lines.
+                    x1: (c0 + lines.iter().map(Line::width).max().unwrap_or(1)).clamp(c0 + 1, c1),
+                    wrap: None,
+                    code: None,
+                    lines,
+                    node: control.node,
+                    log: None,
+                    media: None,
+                    one_line: false,
+                    row: None,
+                    caption: None,
+                });
             }
             BlockKind::Control(index) => {
                 let control = &page.controls[*index];
@@ -3255,18 +3316,59 @@ fn snap_grid<T>(
         _ => 0.0,
     };
     // Each item's new place: (dy in pixels, first column, end column).
-    let mut places = Vec::with_capacity(grid.items.len());
-    let mut top = grid.items[0].y;
-    for row in grid.items.chunks(fit) {
-        let height = row.iter().map(|r| r.height).fold(0.0, f64::max);
-        for (col, rect) in row.iter().enumerate() {
-            let x0 = g0 + col * (cell + 1);
-            places.push((top - rect.y, x0, (x0 + cell).min(g1)));
+    // The items flow into `fit` columns, but one that spans the grid's
+    // width (a demo's header and editor over its buttons and console) is
+    // not a card: it keeps a row of its own, as wide as the grid.
+    let alone: Vec<bool> = {
+        let mut alone = vec![false; grid.items.len()];
+        for row in &chrome_rows {
+            if let [n] = row.as_slice() {
+                alone[*n] = true;
+            }
         }
-        top += height + gap;
+        alone
+    };
+    let spans = |n: usize| alone[n] && grid.items[n].width >= 0.9 * grid.rect.width;
+    let mut places = vec![(0.0, g0, g1); grid.items.len()];
+    let mut top = grid.items[0].y;
+    // The lowest bottom Chrome gave the items so far: a spanning item, or
+    // the run after it, keeps Chrome's gap above it.
+    let mut above = top;
+    let mut run: Vec<usize> = Vec::new();
+    let flow = |run: &mut Vec<usize>, top: &mut f64, places: &mut [(f64, usize, usize)]| {
+        for (k, row) in run.chunks(fit).enumerate() {
+            if k > 0 {
+                *top += gap;
+            }
+            let height = row
+                .iter()
+                .map(|&n| grid.items[n].height)
+                .fold(0.0, f64::max);
+            for (col, &n) in row.iter().enumerate() {
+                let x0 = g0 + col * (cell + 1);
+                places[n] = (*top - grid.items[n].y, x0, (x0 + cell).min(g1));
+            }
+            *top += height;
+        }
+        run.clear();
+    };
+    for (n, rect) in grid.items.iter().enumerate() {
+        if spans(n) {
+            flow(&mut run, &mut top, &mut places);
+            top += (rect.y - above).max(0.0);
+            places[n] = (top - rect.y, g0, g1);
+            top += rect.height;
+        } else {
+            if run.is_empty() {
+                top += (rect.y - above).max(0.0);
+            }
+            run.push(n);
+        }
+        above = above.max(rect.bottom());
     }
+    flow(&mut run, &mut top, &mut places);
     let old_bottom = grid.items.iter().map(|r| r.bottom()).fold(0.0, f64::max);
-    let grown = ((top - gap - old_bottom) / ch).round() * ch;
+    let grown = ((top - old_bottom) / ch).round() * ch;
     for item in items.iter_mut() {
         let (item_top, item_bottom, x0, x1, left, source_x) = parts(item);
         let inside = grid.items.iter().position(|r| {

@@ -2392,3 +2392,50 @@ fn a_line_too_long_for_its_row_moves_left_or_flows_onto_the_next_in_order() {
         "{lines:#?}"
     );
 }
+
+#[test]
+fn a_code_editors_lines_stay_lines() {
+    // editor.html: a contenteditable box whose lines are blocks
+    // (CodeMirror's), one empty, beside a gutter of line numbers, in a grid
+    // whose header and editor each span its width.
+    let page = page("editor");
+    let editor = page
+        .controls
+        .iter()
+        .find(|c| c.name == "Code")
+        .expect("the editor");
+    assert_eq!(
+        editor.value.as_deref(),
+        Some(
+            "const items = [1, 4, 9];\n\nconst total = items.reduce((a, b) => a + b);\nconsole.log(total);"
+        )
+    );
+    let lines: Vec<String> = projection(&page, 100, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(Line::plain)
+        .collect();
+    let at = |text: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(text))
+            .unwrap_or_else(|| panic!("{text}: {lines:#?}"))
+    };
+    // One a row, as Chrome draws them, beside their numbers; not one face
+    // cut to a row (`Code [const items = [1, 4, 9]; const total…]`).
+    let first = at("const items = [1, 4, 9];");
+    assert!(lines[first].trim_start().starts_with('1'), "{lines:#?}");
+    assert_eq!(at("const total"), first + 2, "{lines:#?}");
+    assert_eq!(at("console.log(total);"), first + 3, "{lines:#?}");
+    assert!(!lines.iter().any(|l| l.contains("Code [")), "{lines:#?}");
+    // Under the example's header, in its column, not beside it; then the
+    // buttons in order, then what follows the example.
+    assert!(at("Try it") < first, "{lines:#?}");
+    let column = |row: usize, text: &str| lines[row].find(text).unwrap();
+    assert!(
+        column(first, "const") < column(at("Try it"), "Try it") + 8,
+        "{lines:#?}"
+    );
+    assert!(first < at("[ Run ]"), "{lines:#?}");
+    assert!(at("[ Run ]") < at("[Reset]"), "{lines:#?}");
+    assert!(at("[Reset]") < at("Syntax"), "{lines:#?}");
+}
