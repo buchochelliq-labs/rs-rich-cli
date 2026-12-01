@@ -906,8 +906,8 @@ EXPECTED: dict = {'adjust_brightness': {'out': {'len': 11812,
                         'sha256': '9b08ac5116ad12fa6ce1ace48d906ca2c84d48a6286a1d394d8ad06215f5e44a'}},
  'mode_sixel_ansi16': {'out': {'len': 1636,
                                'sha256': '112d56f9dbbb363770b7d994e873a45a428e5ed25c62c30cf1fd6226a1cbda08'}},
- 'mode_sixel_file': {'error': 'Sixel graphics require a terminal destination; use ASCII, Braille, or blocks '
-                              'when redirecting output'},
+ 'mode_sixel_file': {'error': 'Sixel, Kitty and iTerm2 graphics require a terminal destination; use ASCII, '
+                              'Braille, or blocks when redirecting output'},
  'mode_sixel_grayscale': {'out': {'len': 926,
                                   'sha256': '131e58150850256ecab217c20e1f1c0b436bd334fa7b00e5087660434459592f'}},
  'native_grid_ascii': {'out': [24, 8]},
