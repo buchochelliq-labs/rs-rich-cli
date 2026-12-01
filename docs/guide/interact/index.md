@@ -343,6 +343,32 @@ there is nothing to show (a binary file, a FIFO, which is never opened).
 - **Names that are not UTF-8** show with each such byte as `\xNN`, as the
   `rich` command spells such paths; the path returned is the real one.
 - **Without a terminal:** the `default` path, or no answer.
+- **Several paths** (`FilePicker::multiple()`, a `MultiFilePicker`; `rich
+  file --multi`): `MultiSelect`'s keys mark entries (Tab marks and moves
+  down, Shift+Tab marks and moves up, Ctrl+A marks every match). Marks are
+  kept by path, so they stay while the picker moves between directories,
+  and the footer counts them all. Enter returns every marked path in the
+  order marked, or the focused file when none is. Only what the mode lets
+  be picked is marked: never `..`, and a directory only with
+  `FileMode::Directory` or `Both`. `marked(paths)` marks paths to begin
+  with; they are the answer without a terminal, unless `defaults(paths)`
+  gives another.
+
+```rust
+use rich_interact::{FilePicker, Outcome, RunOptions, run};
+
+let picker = FilePicker::new("Attach", ".").extensions(["md"]).multiple();
+if let Ok(Outcome::Done(paths)) = run(picker, &RunOptions::default()) {
+    for path in paths {
+        println!("{}", path.display());
+    }
+}
+```
+
+intuiTUIve's `files` plugin keeps its file manager's selection the same
+way, by path across directories (`files::selection`, with Yazi's keys),
+but its modal picker, `files::pick_file`, still picks one file: a
+several-file `pick_files` is not there yet.
 
 ### ColorPicker
 

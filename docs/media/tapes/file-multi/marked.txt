@@ -1,0 +1,20 @@
+❯ rich file --multi --header Review
+? Review ›
+    src
+  ○ ..                                        │ //! Rendering the status page.
+  ○ event_loop.rs                             │
+  ◉ lib.rs                                    │ /// One worker's line: its number, job and time.
+  ○ main.rs                                   │ pub fn worker_line(number: usize, job: &str, seconds
+❯ ◉ render.rs                                 │     let slow = if seconds > 60 { " (slow)" } else {
+                                              │     format!("worker {number}: {job} for {seconds}s{s
+                                              │ }
+                                              │
+                                              │
+                                              │
+  5/5 · 3 marked · tab mark · ↑↓ move · enter pick · → open · ← up · ctrl+t hidden · esc cancel
+
+
+
+
+
+

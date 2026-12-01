@@ -9,6 +9,19 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Interact: several files from one picker (#455)
+
+- **`MultiFilePicker`** (`FilePicker::multiple()`): marks entries with
+  `MultiSelect`'s keys (Tab, Shift+Tab, Ctrl+A) and returns every marked
+  path, in the order marked, as a `Vec<PathBuf>`; the focused file when
+  none is marked. Marks are kept by path, so they stay while the picker
+  moves between directories, and the footer counts them all. Only what the
+  mode lets be picked is marked (never `..`). `marked(paths)` marks paths
+  to begin with and `defaults(paths)` sets the answer without a terminal.
+- **`rich file --multi`** prints the marked paths, one per line, byte for
+  byte; `--selected PATH` may be repeated with it. New tape:
+  `docs/tapes/file-multi.tape`.
+
 ### ACP: the write guard matches names as the file system does
 
 - `rs-rich-acp`'s `controls_execution` compares names case-insensitively

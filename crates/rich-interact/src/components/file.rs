@@ -13,6 +13,15 @@
 //! whose target is outside it is left out. Names that are not valid UTF-8
 //! show with each such byte as `\xNN`, as the `rich` command spells such
 //! paths; the path returned is the real one.
+//!
+//! [`MultiFilePicker`] (#455) picks several paths in one session, with
+//! [`MultiSelect`](crate::MultiSelect)'s marking keys: Tab marks the
+//! focused entry and moves down, Shift+Tab marks and moves up, Ctrl+A marks
+//! every match. Marks are kept by path, so they stay while the picker moves
+//! between directories, and Enter returns every marked path in the order
+//! marked (the focused entry, as a [`FilePicker`] picks it, when none is).
+//! Only what the mode lets be picked is marked: never `..`, and a directory
+//! only when directories may be picked.
 
 use std::ffi::{OsStr, OsString};
 use std::io::Read;
@@ -121,6 +130,38 @@ pub struct FilePicker {
     wake: Arc<PreviewWake>,
     /// Keys rebound on this picker's own actions ([`FilePicker::rebind`]).
     rebound: Keymap,
+    /// Marking several paths ([`MultiFilePicker`]).
+    multi: bool,
+    /// The marked paths, in the order marked, across directories.
+    marked: Vec<Mark>,
+}
+
+/// A marked path: as returned, and resolved, so a file reached another
+/// way (`a/..` and back down) is still the same mark.
+#[derive(Clone, Debug)]
+struct Mark {
+    path: PathBuf,
+    real: Option<PathBuf>,
+}
+
+impl Mark {
+    fn new(path: PathBuf) -> Mark {
+        let real = path.canonicalize().ok();
+        Mark { path, real }
+    }
+
+    /// Whether `path` (whose resolved form `real` gives when asked) is
+    /// this mark. Names are compared first, so most entries cost no
+    /// system call.
+    fn is(&self, path: &Path, real: impl FnOnce() -> Option<PathBuf>) -> bool {
+        if self.path == path {
+            return true;
+        }
+        if self.path.file_name() != path.file_name() {
+            return false;
+        }
+        self.real.is_some() && self.real == real()
+    }
 }
 
 /// Shared by a picker and its previews: a read that outlasts
@@ -163,6 +204,8 @@ impl FilePicker {
             theme: Theme::default(),
             wake: Arc::default(),
             rebound: Keymap::new("file"),
+            multi: false,
+            marked: Vec::new(),
         };
         picker.load();
         picker
@@ -446,6 +489,78 @@ impl FilePicker {
             hints.push_str(&format!(" · {note}"));
         }
         self.select.hints = Some(hints);
+        self.show_marks();
+    }
+
+    /// Whether `entry` may be picked in this mode: never `..`.
+    fn pickable(&self, entry: &Entry) -> bool {
+        entry.name.is_some()
+            && match self.mode {
+                FileMode::File => !entry.dir,
+                FileMode::Directory => entry.dir,
+                FileMode::Both => true,
+            }
+    }
+
+    /// Where `path` is among the marks.
+    fn mark_of(&self, path: &Path) -> Option<usize> {
+        let mut real = None;
+        self.marked.iter().position(|mark| {
+            mark.is(path, || {
+                real.get_or_insert_with(|| path.canonicalize().ok()).clone()
+            })
+        })
+    }
+
+    /// Mark the entries listed that are marked: after a directory loads.
+    fn show_marks(&mut self) {
+        if !self.multi {
+            return;
+        }
+        for index in 0..self.select.items().len() {
+            let entry = self.entry(index);
+            if let Some(name) = entry.name.as_deref().filter(|_| self.pickable(&entry)) {
+                let path = self.path_of(Some(name));
+                let on = self.mark_of(&path).is_some();
+                self.select.set_marked(index, on);
+            }
+        }
+        self.select.marked_total = Some(self.marked.len());
+    }
+
+    /// Take the list's marks into the picker's, after an event: a new mark
+    /// is added at the end, an unmarked one removed, and a mark on what
+    /// may not be picked (`..`, a directory picking files) undone.
+    fn take_marks(&mut self) {
+        if !self.multi {
+            return;
+        }
+        for index in 0..self.select.items().len() {
+            let entry = self.entry(index);
+            let on = self.select.list().is_selected(index);
+            let Some(name) = entry.name.as_deref().filter(|_| self.pickable(&entry)) else {
+                if on {
+                    self.select.set_marked(index, false);
+                }
+                continue;
+            };
+            let path = self.path_of(Some(name));
+            match (on, self.mark_of(&path)) {
+                (true, None) => self.marked.push(Mark::new(path)),
+                (false, Some(at)) => {
+                    self.marked.remove(at);
+                }
+                _ => {}
+            }
+        }
+        self.select.marked_total = Some(self.marked.len());
+    }
+
+    /// Pick several paths ([`MultiFilePicker`]).
+    fn set_multi(&mut self) {
+        self.multi = true;
+        self.select.set_multi(true);
+        self.show_marks();
     }
 
     fn file_listed(&self, name: &OsStr) -> bool {
@@ -507,13 +622,21 @@ impl FilePicker {
         self.select.reopen();
     }
 
-    fn finish(&mut self, path: PathBuf) -> Flow<PathBuf> {
+    fn finish(&mut self, path: PathBuf) -> Flow<Vec<PathBuf>> {
         self.select.set_answer(Some(display_path(&path)));
-        Flow::Done(path)
+        Flow::Done(vec![path])
+    }
+
+    /// Finish with every marked path.
+    fn finish_marked(&mut self) -> Flow<Vec<PathBuf>> {
+        let paths: Vec<PathBuf> = self.marked.iter().map(|mark| mark.path.clone()).collect();
+        let shown: Vec<String> = paths.iter().map(|path| display_path(path)).collect();
+        self.select.set_answer(Some(shown.join(", ")));
+        Flow::Done(paths)
     }
 
     /// Enter (or a second click) on entry `index`.
-    fn activate(&mut self, index: usize) -> Flow<PathBuf> {
+    fn activate(&mut self, index: usize) -> Flow<Vec<PathBuf>> {
         let entry = self.entry(index);
         self.select.reopen();
         match entry.name {
@@ -582,19 +705,22 @@ impl FilePicker {
     }
 }
 
-impl Component for FilePicker {
-    type Output = PathBuf;
-
-    fn handle(&mut self, event: &Event, context: &Context<'_>) -> Flow<PathBuf> {
+impl FilePicker {
+    /// Handle an event, finishing with the paths picked: one, or with
+    /// [`MultiFilePicker`] every marked path.
+    fn handle_paths(&mut self, event: &Event, context: &Context<'_>) -> Flow<Vec<PathBuf>> {
         if let Some(key) = event.key()
             && !self.select.menu_open()
             && self.key(key)
         {
             return Flow::Continue;
         }
-        match self.select.event(event, context) {
+        let flow = self.select.event(event, context);
+        self.take_marks();
+        match flow {
             Some(Flow::Done(indices)) => {
-                let index = indices[0];
+                // The focused entry: a marked list's indices are its marks.
+                let index = self.select.focused().unwrap_or(indices[0]);
                 if self.select.action().is_some() {
                     let entry = self.entry(index);
                     let path = match entry.name {
@@ -603,11 +729,28 @@ impl Component for FilePicker {
                     };
                     return self.finish(path);
                 }
+                if !self.marked.is_empty() {
+                    return self.finish_marked();
+                }
                 self.activate(index)
             }
             Some(Flow::Cancel) => Flow::Cancel,
             Some(Flow::Ignored) => Flow::Ignored,
             _ => Flow::Continue,
+        }
+    }
+}
+
+impl Component for FilePicker {
+    type Output = PathBuf;
+
+    fn handle(&mut self, event: &Event, context: &Context<'_>) -> Flow<PathBuf> {
+        match self.handle_paths(event, context) {
+            Flow::Done(mut paths) => Flow::Done(paths.swap_remove(0)),
+            Flow::Continue => Flow::Continue,
+            Flow::Cancel => Flow::Cancel,
+            Flow::Ignored => Flow::Ignored,
+            Flow::Handoff(command) => Flow::Handoff(command),
         }
     }
 
@@ -636,6 +779,114 @@ impl Component for FilePicker {
     }
 
     fn prompt(&mut self, _: &mut dyn LineIo) -> Result<Option<PathBuf>, NotInteractive> {
+        Err(NotInteractive::NoPrompt)
+    }
+}
+
+/// A [`FilePicker`] that picks several paths (#455): Tab marks (Shift+Tab
+/// marks and moves up, Ctrl+A marks every match), in any directory the
+/// picker opens, and Enter returns the marked paths in the order marked,
+/// or the focused file when none is marked. Made from a configured picker
+/// with [`FilePicker::multiple`].
+#[must_use = "a component does nothing until it is run or mounted"]
+pub struct MultiFilePicker(FilePicker, Option<Vec<PathBuf>>);
+
+impl FilePicker {
+    /// Pick several paths, marked with
+    /// [`MultiSelect`](crate::MultiSelect)'s keys: see [`MultiFilePicker`].
+    pub fn multiple(mut self) -> MultiFilePicker {
+        self.set_multi();
+        MultiFilePicker(self, None)
+    }
+}
+
+impl MultiFilePicker {
+    pub fn new(prompt: impl Into<String>, root: impl Into<PathBuf>) -> MultiFilePicker {
+        FilePicker::new(prompt, root).multiple()
+    }
+
+    /// Mark these paths to begin with (as the picker returns them: joined
+    /// to the root as given); they are also the answer without a terminal.
+    /// A path that is not there, or may not be picked, is left out.
+    pub fn marked<I: IntoIterator<Item = P>, P: Into<PathBuf>>(mut self, paths: I) -> Self {
+        for path in paths {
+            let path: PathBuf = path.into();
+            let pickable = match std::fs::metadata(&path) {
+                Ok(metadata) => match self.0.mode {
+                    FileMode::File => !metadata.is_dir(),
+                    FileMode::Directory => metadata.is_dir(),
+                    FileMode::Both => true,
+                },
+                Err(_) => false,
+            };
+            if pickable && self.0.allowed(&path) && self.0.mark_of(&path).is_none() {
+                self.0.marked.push(Mark::new(path));
+            }
+        }
+        self.0.show_marks();
+        self
+    }
+
+    /// The answer without a terminal when the policy asks for defaults, as
+    /// given (in place of the marks, which are otherwise the default).
+    pub fn defaults<I: IntoIterator<Item = P>, P: Into<PathBuf>>(mut self, paths: I) -> Self {
+        self.1 = Some(paths.into_iter().map(Into::into).collect());
+        self
+    }
+
+    /// The paths marked, in the order marked.
+    pub fn marks(&self) -> Vec<PathBuf> {
+        self.0.marked.iter().map(|mark| mark.path.clone()).collect()
+    }
+
+    /// The picker, to read what it shows ([`FilePicker::directory`],
+    /// [`FilePicker::labels`], [`FilePicker::action`]).
+    pub fn picker(&self) -> &FilePicker {
+        &self.0
+    }
+
+    /// See [`FilePicker::reopen`].
+    pub fn reopen(&mut self) {
+        self.0.reopen();
+    }
+}
+
+impl Component for MultiFilePicker {
+    type Output = Vec<PathBuf>;
+
+    fn handle(&mut self, event: &Event, context: &Context<'_>) -> Flow<Vec<PathBuf>> {
+        self.0.handle_paths(event, context)
+    }
+
+    fn keymap(&self) -> Keymap {
+        Component::keymap(&self.0)
+    }
+
+    fn render(&self, context: &Context<'_>) -> View {
+        Component::render(&self.0, context)
+    }
+
+    fn mouse(&self) -> bool {
+        Component::mouse(&self.0)
+    }
+
+    fn tick(&self) -> Option<Duration> {
+        Component::tick(&self.0)
+    }
+
+    /// The [`defaults`](MultiFilePicker::defaults), the marked paths, or
+    /// the picker's [`default`](FilePicker::default).
+    fn default_value(&self) -> Option<Vec<PathBuf>> {
+        if let Some(defaults) = &self.1 {
+            return Some(defaults.clone());
+        }
+        if self.0.marked.is_empty() {
+            return self.0.default.clone().map(|path| vec![path]);
+        }
+        Some(self.marks())
+    }
+
+    fn prompt(&mut self, _: &mut dyn LineIo) -> Result<Option<Vec<PathBuf>>, NotInteractive> {
         Err(NotInteractive::NoPrompt)
     }
 }

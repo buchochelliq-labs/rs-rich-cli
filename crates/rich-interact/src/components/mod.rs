@@ -30,7 +30,7 @@ pub use confirm::{Choice, Confirm};
 pub use date::{DatePicker, DateTimePicker, TimePicker, date_keymap};
 #[cfg(feature = "data")]
 pub use explore::{DataExplorer, explore_keymap, json_path};
-pub use file::{FileMode, FilePicker, display_name, display_path};
+pub use file::{FileMode, FilePicker, MultiFilePicker, display_name, display_path};
 pub use form::{Answers, Form, Value};
 pub use input::{Input, Provider, Suggestion, input_keymap};
 pub use jump::{Jump, JumpGroup, JumpHit, JumpIndex, JumpSource, Jumped, jump_keymap};

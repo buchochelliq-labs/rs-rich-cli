@@ -130,9 +130,9 @@ pub use components::DataExplorer;
 pub use components::{
     Answers, ApprovalQueue, ApprovalReport, AssetKind, AssetPicker, Choice, ColorFormat,
     ColorPicker, Confirm, DatePicker, DateTimePicker, Decision, FileMode, FilePicker, Form, Input,
-    Jump, JumpIndex, JumpSource, Jumped, LogEvent, LogView, MultiSelect, Pager, PreviewLayout,
-    Reorder, Select, Suggestion, TableSelect, TextArea, Theme, ThemePicker, TimePicker, TreeSelect,
-    Value, Verdict,
+    Jump, JumpIndex, JumpSource, Jumped, LogEvent, LogView, MultiFilePicker, MultiSelect, Pager,
+    PreviewLayout, Reorder, Select, Suggestion, TableSelect, TextArea, Theme, ThemePicker,
+    TimePicker, TreeSelect, Value, Verdict,
 };
 pub use components::{Paginator, PaginatorStyle};
 pub use compose::{

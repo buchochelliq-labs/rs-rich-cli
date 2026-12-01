@@ -157,6 +157,9 @@ pub struct Select<T> {
     /// A wide table's horizontal scroll (#717), set by the table before
     /// each render: which cells of each label and of the heading show.
     pub(crate) pan: Cell<Option<crate::components::views::Pan>>,
+    /// The marks counted in the footer when they are not all in this list:
+    /// a file picker's, kept across directories.
+    pub(crate) marked_total: Option<usize>,
 }
 
 impl<T> Select<T> {
@@ -198,6 +201,7 @@ impl<T> Select<T> {
             hints: None,
             steady: false,
             mouse: false,
+            marked_total: None,
             clicked: None,
             space: Cell::new(usize::MAX),
             divider: Divider::new(3).min(MIN_PANE),
@@ -364,6 +368,19 @@ impl<T> Select<T> {
     /// Whether this is the list of a [`MultiSelect`].
     pub fn is_multi(&self) -> bool {
         self.multi
+    }
+
+    /// Mark with Tab, as a [`MultiSelect`] does: for a view built round a
+    /// select that returns several of its items.
+    pub(crate) fn set_multi(&mut self, on: bool) {
+        self.multi = on;
+    }
+
+    /// Mark or unmark item `index`.
+    pub(crate) fn set_marked(&mut self, index: usize, on: bool) {
+        if index < self.items.len() {
+            self.list.set_selected(index, on);
+        }
     }
 
     /// What an action is done to: an item, a row, a node, a file.
@@ -933,7 +950,9 @@ impl<T> Select<T> {
     pub fn footer(&self, width: usize) -> Vec<Segment> {
         let mut hint = format!("{}/{}", self.filter.len(), self.items.len());
         if self.multi {
-            let marked = self.list.selected_count();
+            let marked = self
+                .marked_total
+                .unwrap_or_else(|| self.list.selected_count());
             hint.push_str(&format!(" · {marked} marked · tab mark"));
         }
         hint.push_str(" · ↑↓ move · enter pick");
