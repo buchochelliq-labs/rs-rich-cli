@@ -493,9 +493,11 @@ dependencies = [
  "compact_str",
  "fancy-regex 0.19.2",
  "pulldown-cmark",
+ "rustix",
  "serde_json",
  "syntect",
  "terminal_size",
+ "windows-sys",
 ]
 
 [[package]]

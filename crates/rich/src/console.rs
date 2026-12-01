@@ -1092,6 +1092,29 @@ impl Console {
         stream.read_line()
     }
 
+    /// [`input`](Self::input) without showing what is typed: upstream's
+    /// `Console.input(prompt, password=True)`, for passwords, tokens and
+    /// one-time codes. The prompt is printed as for `input`; the line is
+    /// read with [`InputSource::read_hidden`](crate::prompt::InputSource::read_hidden).
+    pub fn input_hidden(&self, prompt: &str) -> std::io::Result<Option<String>> {
+        let prompt = self.build_text(prompt);
+        self.input_hidden_from(&prompt, &mut crate::prompt::StdinInput)
+    }
+
+    /// [`input_hidden`](Self::input_hidden) with a renderable prompt and an
+    /// explicit input source, as [`input_from`](Self::input_from).
+    pub fn input_hidden_from(
+        &self,
+        prompt: &dyn Renderable,
+        stream: &mut dyn crate::prompt::InputSource,
+    ) -> std::io::Result<Option<String>> {
+        let segments = self.render_segments(prompt);
+        if segments.iter().any(|segment| !segment.text.is_empty()) {
+            self.emit_end(segments, false);
+        }
+        stream.read_hidden()
+    }
+
     /// Render a value into a list of lines, each a list of [`Segment`]s.
     ///
     /// Port of `Console.render_lines`. When `pad` is true, every line is padded
