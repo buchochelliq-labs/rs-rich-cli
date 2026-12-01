@@ -5194,6 +5194,39 @@ mod update_measurements {
     }
 
     #[test]
+    fn a_paused_log_stays_on_its_entry_when_the_page_renders_it_anew() {
+        // #892: paused on a chat whose list the page renders again (new
+        // nodes, new keys) with a line more: the pause moves to the entry
+        // of the same words, and the screen shows the lines it showed.
+        let (mut d, b, mut p, proxy) = setup();
+        let node = p.logs[0].node;
+        let lines = |base: u64, n: u64| -> Vec<Entry> {
+            (1..=n)
+                .map(|i| Entry {
+                    key: base + i,
+                    runs: vec![Run::plain(format!("chat line number {i}"))],
+                })
+                .collect()
+        };
+        p.logs[0].entries = lines(0, 60);
+        put(&mut d, &proxy, b, p.clone());
+        proxy.run(move || {
+            b.logs.update(|logs| {
+                logs.insert(node, LogScroll::Paused(40));
+            })
+        });
+        d.settle();
+        let held = d.screen().plain().join("\n");
+        assert!(held.contains("chat line number 40"), "{held}");
+        assert!(!held.contains("chat line number 41"), "{held}");
+        p.logs[0].entries = lines(1000, 61);
+        put(&mut d, &proxy, b, p.clone());
+        d.settle();
+        proxy.run(move || assert_eq!(b.logs.get()[&node], LogScroll::Paused(1040)));
+        assert_eq!(d.screen().plain().join("\n"), held);
+    }
+
+    #[test]
     fn log_follow_inline_edits_and_geometry_match_full_composition() {
         let (_d, _b, mut p, _proxy) = setup();
         let mut retained = crate::presentation::Presentation::default();

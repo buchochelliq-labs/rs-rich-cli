@@ -3379,6 +3379,59 @@ mod tests {
         assert_eq!(lines, ["message 0", "message 1", "message 2", "message 3"]);
     }
     #[test]
+    fn a_paused_log_holds_its_lines_when_the_page_makes_them_again() {
+        // #892: paused on a chat, its list rendered anew (new nodes, new
+        // keys) with more lines below and its oldest dropped: the same
+        // lines show, and the pause sits on the entry of the same words
+        // whose lines before it match, not the first of equal words.
+        let page = log_fixture();
+        let entries = |keys: std::ops::Range<u64>, words: &[&str]| -> Vec<crate::model::Entry> {
+            keys.zip(words)
+                .map(|(key, w)| crate::model::Entry {
+                    key,
+                    runs: vec![Run::plain(*w)],
+                })
+                .collect()
+        };
+        let mut before = page.logs[0].clone();
+        let said = [
+            "ada: gg", "bea: hi", "ada: gg", "cy: wow", "ada: gg", "bea: ok",
+        ];
+        before.entries = entries(0..6, &said);
+        let paused = LogScroll::Paused(4);
+        let mut marks = Marks::default();
+        marks.logs.insert(before.node, paused);
+        let shown = |log: &Log, marks: &Marks| -> Vec<String> {
+            log_lines(log, 20, 3, &page, marks)
+                .iter()
+                .map(Line::plain)
+                .collect()
+        };
+        let held = shown(&before, &marks);
+        assert_eq!(held, ["ada: gg", "cy: wow", "ada: gg"]);
+        let mut after = before.clone();
+        after.entries = entries(
+            100..107,
+            &[&said[1..], &["dee: new", "eve: newer"]].concat(),
+        );
+        // As it was: the key is gone, and the log shows from its start.
+        assert_ne!(shown(&after, &marks), held);
+        let now = hold_log(&before, &after, paused);
+        assert_eq!(now, LogScroll::Paused(103));
+        marks.logs.insert(after.node, now);
+        assert_eq!(shown(&after, &marks), held);
+        // Following, or paused on an entry still there, is left as it is.
+        assert_eq!(
+            hold_log(&before, &after, LogScroll::Follow),
+            LogScroll::Follow
+        );
+        assert_eq!(hold_log(&after, &after, now), now);
+        // Words no longer anywhere: nothing to hold on to.
+        let mut gone = after.clone();
+        gone.entries.truncate(1);
+        assert_eq!(hold_log(&before, &gone, paused), paused);
+    }
+    #[test]
     fn bounded_log_lines_match_full_wrapping_with_inline_styles_and_unicode() {
         let page = log_fixture();
         let mut log = page.logs[0].clone();
