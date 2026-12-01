@@ -14,7 +14,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for cornacai::app::Launch
 impl core::panic::unwind_safe::UnwindSafe for cornacai::app::Launch
 pub struct cornacai::app::Handle
 impl cornacai::app::Handle
-pub fn cornacai::app::Handle::connection(&self) -> core::option::Option<&rich_acp::connection::Connection>
+pub fn cornacai::app::Handle::connection(&self) -> core::option::Option<alloc::sync::Arc<rich_acp::connection::Connection>>
 pub fn cornacai::app::Handle::finish_replay(&self) -> core::option::Option<core::result::Result<(), rich_acp::replay::ReplayError>>
 pub fn cornacai::app::Handle::replay_finished(&self) -> bool
 impl core::clone::Clone for cornacai::app::Handle
@@ -24,13 +24,15 @@ impl core::marker::Send for cornacai::app::Handle
 impl core::marker::Sync for cornacai::app::Handle
 impl core::marker::Unpin for cornacai::app::Handle
 impl core::marker::UnsafeUnpin for cornacai::app::Handle
-impl !core::panic::unwind_safe::RefUnwindSafe for cornacai::app::Handle
-impl !core::panic::unwind_safe::UnwindSafe for cornacai::app::Handle
+impl core::panic::unwind_safe::RefUnwindSafe for cornacai::app::Handle
+impl core::panic::unwind_safe::UnwindSafe for cornacai::app::Handle
 pub struct cornacai::app::Options
+pub cornacai::app::Options::cancel_grace: core::time::Duration
 pub cornacai::app::Options::cwd: std::path::PathBuf
 pub cornacai::app::Options::launch: cornacai::app::Launch
 pub cornacai::app::Options::pty: bool
 pub cornacai::app::Options::read: bool
+pub cornacai::app::Options::replays: alloc::vec::Vec<rich_acp::replay::Transcript>
 pub cornacai::app::Options::resume: core::option::Option<alloc::string::String>
 pub cornacai::app::Options::shell: core::option::Option<cornacai::app::ShellPane>
 pub cornacai::app::Options::sign_in_command: core::option::Option<alloc::vec::Vec<alloc::string::String>>
@@ -38,6 +40,7 @@ pub cornacai::app::Options::store: core::option::Option<cornacai::store::Session
 pub cornacai::app::Options::terminal: bool
 pub cornacai::app::Options::write: bool
 impl cornacai::app::Options
+pub fn cornacai::app::Options::cancel_grace(self, core::time::Duration) -> cornacai::app::Options
 pub fn cornacai::app::Options::new(cornacai::app::Launch, impl core::convert::Into<std::path::PathBuf>) -> cornacai::app::Options
 pub fn cornacai::app::Options::pty(self, bool) -> cornacai::app::Options
 pub fn cornacai::app::Options::resume(self, impl core::convert::Into<alloc::string::String>) -> cornacai::app::Options
@@ -45,6 +48,7 @@ pub fn cornacai::app::Options::session_store(self, cornacai::store::SessionStore
 pub fn cornacai::app::Options::shell_command(self, alloc::vec::Vec<alloc::string::String>) -> cornacai::app::Options
 pub fn cornacai::app::Options::shell_pane(self, impl core::ops::function::FnOnce() -> rich_embed::pane::TerminalPane + 'static) -> cornacai::app::Options
 pub fn cornacai::app::Options::sign_in_command(self, core::option::Option<alloc::vec::Vec<alloc::string::String>>) -> cornacai::app::Options
+pub fn cornacai::app::Options::then_replay(self, rich_acp::replay::Transcript) -> cornacai::app::Options
 impl core::marker::Freeze for cornacai::app::Options
 impl !core::marker::Send for cornacai::app::Options
 impl !core::marker::Sync for cornacai::app::Options
@@ -52,6 +56,7 @@ impl core::marker::Unpin for cornacai::app::Options
 impl core::marker::UnsafeUnpin for cornacai::app::Options
 impl !core::panic::unwind_safe::RefUnwindSafe for cornacai::app::Options
 impl !core::panic::unwind_safe::UnwindSafe for cornacai::app::Options
+pub const cornacai::app::CANCEL_GRACE: core::time::Duration
 pub fn cornacai::app::app(cornacai::app::Options) -> (intuituive::app::App, cornacai::app::Handle)
 pub fn cornacai::app::wait_for(&mut intuituive::app::Driver, &str, core::time::Duration)
 pub type cornacai::app::ShellPane = alloc::boxed::Box<dyn core::ops::function::FnOnce() -> rich_embed::pane::TerminalPane>
@@ -106,6 +111,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for cornacai::config::AgentChoice
 impl core::panic::unwind_safe::UnwindSafe for cornacai::config::AgentChoice
 pub struct cornacai::config::Config
 pub cornacai::config::Config::agent: core::option::Option<alloc::vec::Vec<alloc::string::String>>
+pub cornacai::config::Config::cancel_grace: core::time::Duration
 pub cornacai::config::Config::pty: bool
 pub cornacai::config::Config::read: bool
 pub cornacai::config::Config::shell: core::option::Option<alloc::vec::Vec<alloc::string::String>>
@@ -319,6 +325,7 @@ pub struct cornacai::terminals::AgentTerminals
 impl cornacai::terminals::AgentTerminals
 pub fn cornacai::terminals::AgentTerminals::create(&self, &rich_acp::schema::CreateTerminalRequest) -> core::result::Result<rich_acp::schema::CreateTerminalResponse, rich_acp::error::RpcError>
 pub fn cornacai::terminals::AgentTerminals::kill(&self, &rich_acp::schema::TerminalRequest) -> core::result::Result<(), rich_acp::error::RpcError>
+pub fn cornacai::terminals::AgentTerminals::kill_all(&self)
 pub fn cornacai::terminals::AgentTerminals::new(rich_acp::workspace::Workspace, bool) -> cornacai::terminals::AgentTerminals
 pub fn cornacai::terminals::AgentTerminals::output(&self, &rich_acp::schema::TerminalRequest) -> core::result::Result<rich_acp::schema::TerminalOutputResponse, rich_acp::error::RpcError>
 pub fn cornacai::terminals::AgentTerminals::release(&self, &rich_acp::schema::TerminalRequest) -> core::result::Result<(), rich_acp::error::RpcError>
