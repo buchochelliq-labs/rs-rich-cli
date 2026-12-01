@@ -5643,10 +5643,14 @@ mod tests {
         }
         worker.read().unwrap();
         assert_eq!(said(&worker), ["one", "two", "three", "four", "five"]);
-        // Rendered anew (new nodes, new keys): nothing to line up with, so
-        // the log is the page's.
+        // Rendered anew (new nodes, new keys) with its oldest dropped: its
+        // words line up, and the lines above stay.
         chat.lock().unwrap().entries = vec![(10, 0, "four".into()), (11, 0, "five".into())];
         worker.read_live();
-        assert_eq!(said(&worker), ["four", "five"]);
+        assert_eq!(said(&worker), ["one", "two", "three", "four", "five"]);
+        // Other lines altogether: the page's.
+        chat.lock().unwrap().entries = vec![(20, 0, "six".into()), (21, 0, "seven".into())];
+        worker.read_live();
+        assert_eq!(said(&worker), ["six", "seven"]);
     }
 }
