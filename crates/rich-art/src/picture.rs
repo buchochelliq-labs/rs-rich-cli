@@ -67,35 +67,30 @@ impl Pixels {
     /// guesses it works, else cells. `RICH_GRAPHICS` and `RICH_SIXEL`
     /// override detection; unknown tmux/screen transport falls back to cells.
     pub fn detect() -> Pixels {
-        let var = |name: &str| std::env::var(name).unwrap_or_default();
-        match var("RICH_GRAPHICS").to_ascii_lowercase().as_str() {
-            "none" => return Pixels::Cells,
-            "kitty" => return Pixels::Kitty,
-            "iterm" => return Pixels::Iterm,
-            "sixel" => return Pixels::Sixel,
-            _ => {}
-        }
-        match var("RICH_SIXEL").to_ascii_lowercase().as_str() {
-            "1" | "true" | "yes" | "on" => return Pixels::Sixel,
-            "0" | "false" | "no" | "off" => return Pixels::Cells,
-            _ => {}
-        }
-        if !var("TMUX").is_empty() || !var("STY").is_empty() {
-            return Pixels::Cells;
-        }
-        let (term, program) = (var("TERM"), var("TERM_PROGRAM"));
-        if std::env::var_os("KITTY_WINDOW_ID").is_some()
-            || term.contains("kitty")
-            || program.eq_ignore_ascii_case("ghostty")
-            || term.contains("ghostty")
-        {
-            Pixels::Kitty
-        } else if program == "iTerm.app" || program.eq_ignore_ascii_case("WezTerm") {
-            Pixels::Iterm
-        } else if crate::sixel::is_probably_supported() {
-            Pixels::Sixel
-        } else {
-            Pixels::Cells
+        let var = |name: &str| std::env::var(name).ok();
+        let off = |value: Option<String>| {
+            value.is_some_and(|v| {
+                matches!(
+                    v.trim().to_ascii_lowercase().as_str(),
+                    "none" | "0" | "no" | "off" | "false"
+                )
+            })
+        };
+        match crate::image_art::guess_graphics(&var) {
+            crate::image_art::Guess::Kitty => Pixels::Kitty,
+            crate::image_art::Guess::Iterm => Pixels::Iterm,
+            crate::image_art::Guess::Sixel => Pixels::Sixel,
+            // RICH_GRAPHICS=none, RICH_SIXEL=0, or tmux/screen.
+            crate::image_art::Guess::None
+                if off(var("RICH_GRAPHICS"))
+                    || off(var("RICH_SIXEL"))
+                    || var("TMUX").is_some_and(|v| !v.is_empty())
+                    || var("STY").is_some_and(|v| !v.is_empty()) =>
+            {
+                Pixels::Cells
+            }
+            crate::image_art::Guess::None if crate::sixel::is_probably_supported() => Pixels::Sixel,
+            crate::image_art::Guess::None => Pixels::Cells,
         }
     }
 
@@ -744,7 +739,9 @@ impl Picture {
         let cell = CellPixels::new(cell.width, cell.height);
         let mode = match view.mode {
             // Pixel protocols cannot reach the terminal through cells.
-            ImageMode::Auto | ImageMode::Sixel => ImageMode::Blocks,
+            ImageMode::Auto | ImageMode::Sixel | ImageMode::Kitty | ImageMode::Iterm => {
+                ImageMode::Blocks
+            }
             mode => mode,
         };
         // Cell renderers assume a cell is twice as tall as it is wide.

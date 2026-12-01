@@ -1,4 +1,4 @@
-//! Guide: Images — run: cargo run -p rs-rich-art --features image --example guide_images [-- --svg docs/media/guide] [--sixel]
+//! Guide: Images — run: cargo run -p rs-rich-art --features image,kitty,iterm --example guide_images [-- --svg docs/media/guide] [--sixel]
 //!
 //! Every snippet on the `docs/guide/art/images.md` page comes from this file,
 //! and every screenshot on it is this file's own SVG export. The test picture
@@ -346,7 +346,7 @@ fn programmatic(console: &Console) {
             "colour",
             RenderCapabilities {
                 color: true,
-                sixel_supported: false,
+                ..Default::default()
             },
         ),
         (
@@ -354,6 +354,16 @@ fn programmatic(console: &Console) {
             RenderCapabilities {
                 color: true,
                 sixel_supported: true,
+                ..Default::default()
+            },
+        ),
+        (
+            "colour + Kitty",
+            RenderCapabilities {
+                color: true,
+                sixel_supported: true,
+                kitty_supported: true,
+                ..Default::default()
             },
         ),
         ("this console", RenderCapabilities::from_console(console)),
