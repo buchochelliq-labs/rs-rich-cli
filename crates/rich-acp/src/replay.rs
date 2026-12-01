@@ -10,7 +10,13 @@
 //! - `{"raw": "..."}`: the agent writes this text as a line, as is (for
 //!   messages that are not JSON);
 //! - `{"quiet": ms}`: the client must send nothing for this long;
+//! - `{"close": "input"}`: the agent stops reading, as one that closed
+//!   its standard input: whatever the client sends from then on fails to
+//!   write;
 //! - `{"note": "..."}`: ignored.
+//!
+//! When the transcript ends, the agent closes its output, as one that
+//! exited: the client sees the connection close.
 //!
 //! [`Transcript::var`] replaces a placeholder (`$WORKSPACE`, say) in every
 //! string of the transcript, so a recording can name the test's own
@@ -47,6 +53,8 @@
 
 use std::fmt;
 use std::io::{BufRead, BufReader, Write};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -189,11 +197,47 @@ pub fn connect_with(
             }
         })?;
     let steps = transcript.steps;
+    let closed = Arc::new(AtomicBool::new(false));
+    let input = Input {
+        pipe: to_agent,
+        closed: Arc::clone(&closed),
+    };
     let replay = thread::Builder::new()
         .name("acp-replay".into())
-        .spawn(move || replay(steps, to_client, received, timeout))?;
-    let connection = Connection::from_streams(from_agent, to_agent, client)?;
+        .spawn(move || replay(steps, to_client, received, timeout, &closed))?;
+    let connection = Connection::from_streams(from_agent, input, client)?;
     Ok((connection, FakeAgent { replay }))
+}
+
+/// The fake agent's standard input, as the client writes it: it fails
+/// once a `close` step has closed it.
+struct Input<W> {
+    pipe: W,
+    closed: Arc<AtomicBool>,
+}
+
+impl<W: Write> Input<W> {
+    fn open(&self) -> std::io::Result<()> {
+        if self.closed.load(Ordering::SeqCst) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::BrokenPipe,
+                "the agent closed its input",
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl<W: Write> Write for Input<W> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.open()?;
+        self.pipe.write(buf)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.open()?;
+        self.pipe.flush()
+    }
 }
 
 fn replay(
@@ -201,6 +245,7 @@ fn replay(
     mut out: impl Write,
     received: Receiver<String>,
     timeout: Option<Duration>,
+    closed: &AtomicBool,
 ) -> Result<(), ReplayError> {
     for (n, step) in steps.into_iter().enumerate() {
         let n = n + 1;
@@ -234,6 +279,11 @@ fn replay(
             if let Ok(line) = received.recv_timeout(Duration::from_millis(ms)) {
                 return Err(fail(format!("expected nothing, got {}", line.trim())));
             }
+        } else if let Some(what) = step.get("close") {
+            if what != "input" {
+                return Err(fail(format!("only the input closes, not {what}")));
+            }
+            closed.store(true, Ordering::SeqCst);
         } else if step.get("note").is_none() {
             return Err(fail(format!("unknown step {step}")));
         }
