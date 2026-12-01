@@ -658,7 +658,9 @@ pub const MAX_ENTRIES: usize = 500;
 /// `previous` had after the dropped ones: the same entry, or, the list
 /// made anew (new nodes, new keys), the same words for three entries in
 /// a row (as many as there are, if fewer), the newest place they match.
-/// At most [`MAX_ENTRIES`], the newest.
+/// At most [`MAX_ENTRIES`], the newest. A kept entry binds no control:
+/// its [`Run::control`] indexed the page it was read with, and the next
+/// page's controls are counted anew.
 pub(crate) fn keep_scrollback(previous: &Log, next: &mut Log) {
     if previous.node != next.node {
         return;
@@ -692,7 +694,13 @@ pub(crate) fn keep_scrollback(previous: &Log, next: &mut Log) {
     let mut kept: Vec<Entry> = previous.entries[..at]
         .iter()
         .filter(|e| !present.contains(&e.key))
-        .cloned()
+        .map(|e| {
+            let mut e = e.clone();
+            for run in &mut e.runs {
+                run.control = None;
+            }
+            e
+        })
         .collect();
     kept.append(&mut next.entries);
     if kept.len() > MAX_ENTRIES {
@@ -4300,6 +4308,32 @@ mod tests {
         assert_eq!(next.entries.len(), MAX_ENTRIES);
         assert_eq!(next.entries.last().unwrap().key, 9999);
         assert_eq!(next.entries[0].key, 1);
+    }
+
+    #[test]
+    fn scrollback_kept_binds_no_control_of_the_new_page() {
+        let entry = |key: u64, control: usize| Entry {
+            key,
+            runs: vec![Run {
+                control: Some(control),
+                ..Run::plain(format!("link {key}"))
+            }],
+        };
+        let log = |entries: Vec<Entry>| Log {
+            node: 7,
+            kind: LogKind::Log,
+            rect: Rect::default(),
+            label: String::new(),
+            entries,
+            first_shown: None,
+        };
+        // Two linked messages; the first leaves the page, and the second's
+        // link is control 0 of the new snapshot.
+        let before = log(vec![entry(1, 0), entry(2, 1)]);
+        let mut next = log(vec![entry(2, 0)]);
+        keep_scrollback(&before, &mut next);
+        let controls: Vec<_> = next.entries.iter().map(|e| e.runs[0].control).collect();
+        assert_eq!(controls, [None, Some(0)]);
     }
 
     /// A snapshot as Chrome shapes one, from a list of nodes: (parent,

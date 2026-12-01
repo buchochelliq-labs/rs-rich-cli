@@ -24,7 +24,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   newest lines in the page; the paused entry was dropped with them, and
   the log jumped to its oldest lines. Lines dropped from a log's start
   now stay (up to 500 entries), and a paused log whose list the page
-  renders anew stays on the entry of the same words.
+  renders anew stays on the entry of the same words. A kept line's links
+  are text: they pointed into the page as it was, and acted on another
+  control once the page counted its controls anew.
 - **The media keys stay on the video that played** (#889): after the
   page's own button pauses a video, the status line and `p` stay on it,
   not on the first video of the page; an element with no source found
