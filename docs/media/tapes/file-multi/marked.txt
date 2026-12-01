@@ -1,7 +1,7 @@
 ❯ rich file --multi --header Review
 ? Review ›
     src
-  ○ ..                                        │ //! Rendering the status page.
+    ..                                        │ //! Rendering the status page.
   ○ event_loop.rs                             │
   ◉ lib.rs                                    │ /// One worker's line: its number, job and time.
   ○ main.rs                                   │ pub fn worker_line(number: usize, job: &str, seconds

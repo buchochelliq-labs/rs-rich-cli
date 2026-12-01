@@ -48,6 +48,12 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   moves between directories, and the footer counts them all. Only what the
   mode lets be picked is marked (never `..`). `marked(paths)` marks paths
   to begin with and `defaults(paths)` sets the answer without a terminal.
+- **intuiTUIve's `files::pick_files`**, `pick_file`'s modal with a
+  `files::selection`: Space or Tab marks, Enter gives every marked file.
+- **Python:** `FilePicker(multiple=True, marked=[...])` answers a list of
+  `pathlib.Path`s; a `Form`'s file field refuses one.
+- A row a multi-select cannot mark (the picker's `..`, a directory while
+  picking files) has no checkbox.
 - **`rich file --multi`** prints the marked paths, one per line, byte for
   byte; `--selected PATH` may be repeated with it. New tape:
   `docs/tapes/file-multi.tape`.

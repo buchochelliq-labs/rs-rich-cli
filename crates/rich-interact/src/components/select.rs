@@ -168,6 +168,9 @@ pub struct Select<T> {
     /// The marks counted in the footer when they are not all in this list:
     /// a file picker's, kept across directories.
     pub(crate) marked_total: Option<usize>,
+    /// Items a multi-select cannot mark, by index: drawn without a
+    /// checkbox (a file picker's `..`).
+    pub(crate) unmarkable: Vec<bool>,
     /// A table's columns in view (#432), set by the table before each
     /// render: the cell ranges of each label and of the heading kept, in
     /// order; `None` keeps everything.
@@ -224,6 +227,7 @@ impl<T> Select<T> {
             steady: false,
             mouse: false,
             marked_total: None,
+            unmarkable: Vec::new(),
             columns: RefCell::new(None),
             note: RefCell::new(None),
             more: false,
@@ -403,6 +407,11 @@ impl<T> Select<T> {
         self.multi = on;
     }
 
+    /// Whether a multi-select may mark item `index`.
+    fn markable(&self, index: usize) -> bool {
+        !self.unmarkable.get(index).copied().unwrap_or(false)
+    }
+
     /// Mark or unmark item `index`.
     pub(crate) fn set_marked(&mut self, index: usize, on: bool) {
         if index < self.items.len() {
@@ -490,6 +499,7 @@ impl<T> Select<T> {
         self.prefixes.clear();
         self.icons.clear();
         self.hidden.clear();
+        self.unmarkable.clear();
         if self.default.is_some_and(|index| index >= self.items.len()) {
             self.default = None;
         }
@@ -564,6 +574,7 @@ impl<T> Select<T> {
         self.prefixes.clear();
         self.icons.clear();
         self.hidden.clear();
+        self.unmarkable.clear();
         self.filter.query_mut().clear();
         self.default = None;
         self.menu = None;
@@ -787,12 +798,20 @@ impl<T> Select<T> {
             Some(mark @ ("mark" | "mark-up")) => {
                 let down = mark == "mark";
                 if let Some(index) = self.focused() {
-                    self.list.toggle(index);
+                    if self.markable(index) {
+                        self.list.toggle(index);
+                    }
                     self.step(if down { 1 } else { -1 });
                 }
             }
             Some("mark-all") => {
-                let matches: Vec<usize> = self.filter.matches().iter().map(|(i, _)| *i).collect();
+                let matches: Vec<usize> = self
+                    .filter
+                    .matches()
+                    .iter()
+                    .map(|(i, _)| *i)
+                    .filter(|&i| self.markable(i))
+                    .collect();
                 let all = matches.iter().all(|&index| self.list.is_selected(index));
                 for index in matches {
                     self.list.set_selected(index, !all);
@@ -980,7 +999,10 @@ impl<T> Select<T> {
         } else {
             vec![plain("  ")]
         };
-        if self.multi {
+        if self.multi && !self.markable(*index) {
+            let cells = rich::cells::cell_len(&theme.unchecked) + 1;
+            line.push(plain(" ".repeat(cells)));
+        } else if self.multi {
             line.push(if self.list.is_selected(*index) {
                 text(format!("{} ", theme.checked), &theme.checked_style)
             } else {

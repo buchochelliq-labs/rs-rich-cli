@@ -203,6 +203,11 @@ fn a_multi_file_picker_marks_across_directories_in_order() {
     let shown = before_answer(&record);
     assert!(shown.contains("2 marked · tab mark"), "{shown}");
     assert!(shown.contains("◉ b.txt"), "{shown}");
+    // `..` cannot be marked, so it has no checkbox.
+    assert!(
+        shown.contains("    ..") && !shown.contains("○ .."),
+        "{shown}"
+    );
     assert!(
         record.last_frame().contains("b.txt, "),
         "{}",

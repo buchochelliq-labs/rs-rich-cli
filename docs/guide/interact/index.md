@@ -398,10 +398,12 @@ if let Ok(Outcome::Done(paths)) = run(picker, &RunOptions::default()) {
 }
 ```
 
-intuiTUIve's `files` plugin keeps its file manager's selection the same
-way, by path across directories (`files::selection`, with Yazi's keys),
-but its modal picker, `files::pick_file`, still picks one file: a
-several-file `pick_files` is not there yet.
+intuiTUIve's `files` plugin has the same picker as
+`files::pick_files`, marks kept by path across directories (a
+`files::selection`). Space marks there, as in its file manager, and Tab
+too, as here. It returns the marks in the directory shown in list order,
+then the others in the order marked, where `MultiFilePicker` returns
+them all in the order marked.
 
 ### ColorPicker
 

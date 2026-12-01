@@ -2107,6 +2107,7 @@ pub fn intuituive::files::path_crumb(impl core::ops::function::Fn() -> std::path
 pub fn intuituive::files::path_crumb_at(impl core::ops::function::Fn() -> std::path::PathBuf + 'static, core::option::Option<std::path::PathBuf>) -> intuituive::node::Node
 pub fn intuituive::files::path_parts(&std::path::Path, core::option::Option<&std::path::Path>) -> alloc::vec::Vec<alloc::string::String>
 pub fn intuituive::files::pick_file(&mut intuituive::app::Ctx, impl core::convert::Into<std::path::PathBuf>, impl core::ops::function::Fn(&std::path::Path) -> bool + 'static, impl core::ops::function::FnOnce(std::path::PathBuf, &mut intuituive::app::Ctx) + 'static)
+pub fn intuituive::files::pick_files(&mut intuituive::app::Ctx, impl core::convert::Into<std::path::PathBuf>, impl core::ops::function::Fn(&std::path::Path) -> bool + 'static, impl core::ops::function::FnOnce(alloc::vec::Vec<std::path::PathBuf>, &mut intuituive::app::Ctx) + 'static)
 pub fn intuituive::files::preview(impl core::ops::function::Fn() -> core::option::Option<std::path::PathBuf> + 'static, intuituive::files::PreviewOptions) -> intuituive::node::Node
 pub fn intuituive::files::search(impl core::convert::AsRef<std::path::Path>, &str, intuituive::files::SearchKind) -> intuituive::files::Search
 pub fn intuituive::files::selection(intuituive::files::Miller) -> intuituive::select::MultiSelect<std::path::PathBuf>

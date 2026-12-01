@@ -517,6 +517,10 @@ impl FilePicker {
         if !self.multi {
             return;
         }
+        // `..`, and what this mode does not pick, show no checkbox.
+        self.select.unmarkable = (0..self.select.items().len())
+            .map(|index| !self.pickable(&self.entry(index)))
+            .collect();
         for index in 0..self.select.items().len() {
             let entry = self.entry(index);
             if let Some(name) = entry.name.as_deref().filter(|_| self.pickable(&entry)) {
