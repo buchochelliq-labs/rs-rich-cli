@@ -20,8 +20,16 @@ pub struct Mention {
 /// `cwd`, in order, each once. An `@` counts at the start or after
 /// whitespace; the path runs to the next whitespace, less trailing
 /// punctuation that is not part of an existing path (`see @a.rs.`). Paths
-/// that leave `cwd` (`@../x`, `@/etc/passwd`) are not mentions.
+/// that leave `cwd` (`@../x`, `@/etc/passwd`, `@C:x`) are not mentions.
+/// "Once" is per file, not per spelling: `@SRC/a.rs` and `@src/a.rs` are
+/// one mention where the file system ignores case.
 pub fn mentions(prompt: &str, cwd: &Path) -> Vec<Mention> {
+    mentions_as(prompt, cwd, cfg!(windows))
+}
+
+/// [`mentions`], reading names as Windows does when `windows`.
+fn mentions_as(prompt: &str, cwd: &Path, windows: bool) -> Vec<Mention> {
+    let mut seen: Vec<PathBuf> = Vec::new();
     let mut found: Vec<Mention> = Vec::new();
     let mut previous = ' ';
     for (at, c) in prompt.char_indices() {
@@ -34,8 +42,11 @@ pub fn mentions(prompt: &str, cwd: &Path) -> Vec<Mention> {
         let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
         let mut text = &rest[..end];
         loop {
-            if let Some(path) = resolve(text, cwd) {
-                if !found.iter().any(|m| m.path == path) {
+            if let Some(path) = resolve(text, cwd, windows) {
+                // The file itself, so that two spellings of it are one.
+                let identity = path.canonicalize().unwrap_or_else(|_| path.clone());
+                if !seen.contains(&identity) {
+                    seen.push(identity);
                     found.push(Mention {
                         text: text.trim_end_matches('/').to_string(),
                         path,
@@ -53,20 +64,32 @@ pub fn mentions(prompt: &str, cwd: &Path) -> Vec<Mention> {
 }
 
 /// `text` under `cwd`, when it exists there and stays there.
-fn resolve(text: &str, cwd: &Path) -> Option<PathBuf> {
+fn resolve(text: &str, cwd: &Path, windows: bool) -> Option<PathBuf> {
+    use std::path::Component;
     if text.is_empty() {
         return None;
     }
     let relative = Path::new(text);
-    if relative.is_absolute()
-        || relative
-            .components()
-            .any(|c| matches!(c, std::path::Component::ParentDir))
-    {
+    // Only names below `cwd`: no root, no drive (`C:x` is relative on
+    // Windows, but `join` would leave `cwd` for it), no `..`.
+    let below = relative.components().all(|c| match c {
+        Component::CurDir => true,
+        Component::Normal(name) => !windows || windows_name(&name.to_string_lossy()),
+        _ => false,
+    });
+    if !below {
         return None;
     }
     let path = cwd.join(relative);
     path.exists().then_some(path)
+}
+
+/// Whether Windows would open a file by exactly this name. It drops a
+/// name's trailing dots and spaces (`a.rs.` opens `a.rs`) and reads a `:`
+/// as a stream (`a.rs:x`), so such a spelling of a mention is punctuation,
+/// not part of the name, even though the file "exists".
+fn windows_name(name: &str) -> bool {
+    !name.ends_with(['.', ' ']) && !name.contains(':')
 }
 
 /// A `file://` URI for an absolute path, percent-encoding what a URI
@@ -132,6 +155,40 @@ mod tests {
         let texts: Vec<&str> = found.iter().map(|m| m.text.as_str()).collect();
         assert_eq!(texts, ["src/main.rs", "src"]);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn on_windows_a_trailing_dot_is_punctuation_not_part_of_the_name() {
+        // Windows opens `main.rs.` as `main.rs`, so without reading names
+        // as it does, `@src/main.rs.` would be a second spelling of the
+        // file and be mentioned twice.
+        let dir = std::env::temp_dir().join(format!("cornacai-mention-w-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        std::fs::write(dir.join("src/main.rs"), "fn main() {}").unwrap();
+        let texts = |windows| -> Vec<String> {
+            mentions_as("@src/main.rs. then @src/main.rs", &dir, windows)
+                .into_iter()
+                .map(|m| m.text)
+                .collect()
+        };
+        assert_eq!(texts(true), ["src/main.rs"]);
+        assert_eq!(texts(false), ["src/main.rs"]);
+        assert!(resolve("src/main.rs", &dir, true).is_some());
+        for name in ["main.rs.", "main.rs ", "main.rs:x", "main.rs::$DATA"] {
+            assert!(!windows_name(name), "{name}");
+        }
+        for name in ["main.rs", ".git", "a.b.c"] {
+            assert!(windows_name(name), "{name}");
+        }
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn paths_that_leave_the_workspace_are_not_mentions() {
+        let dir = std::env::temp_dir();
+        for text in ["../x", "/etc", "C:x", "C:\\x", "\\\\server\\share"] {
+            assert!(resolve(text, &dir, cfg!(windows)).is_none(), "{text}");
+        }
     }
 
     #[test]

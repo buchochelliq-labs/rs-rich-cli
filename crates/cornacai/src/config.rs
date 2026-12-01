@@ -423,8 +423,10 @@ pub fn installed_agents() -> Vec<KnownAgent> {
 mod tests {
     use super::*;
 
-    /// [`find_in`] over a fake file system holding `files`.
-    fn find(program: &str, path: &[&str], windows: bool, files: &[&str]) -> Option<String> {
+    /// [`find_in`] over a fake file system holding `files`, as a path: a
+    /// string would read `/npm\x.cmd` on Windows, where `join` puts a
+    /// backslash, and never equal the `/npm/x.cmd` it names.
+    fn find(program: &str, path: &[&str], windows: bool, files: &[&str]) -> Option<PathBuf> {
         let path = std::env::join_paths(path).unwrap();
         find_in(
             program,
@@ -433,7 +435,6 @@ mod tests {
             windows,
             |p: &Path| files.iter().any(|f| Path::new(f) == p),
         )
-        .map(|p| p.display().to_string())
     }
 
     #[test]
@@ -463,7 +464,7 @@ mod tests {
         ];
         assert_eq!(
             find("claude-code-acp", &["/bin", "/npm"], true, &npm).as_deref(),
-            Some("/npm/claude-code-acp.cmd")
+            Some(Path::new("/npm/claude-code-acp.cmd"))
         );
         assert_eq!(
             find(
@@ -476,11 +477,11 @@ mod tests {
         );
         assert_eq!(
             find("claude-code-acp", &["/npm"], false, &npm).as_deref(),
-            Some("/npm/claude-code-acp")
+            Some(Path::new("/npm/claude-code-acp"))
         );
         assert_eq!(
             find("gemini.exe", &["/bin"], true, &["/bin/gemini.exe"]).as_deref(),
-            Some("/bin/gemini.exe")
+            Some(Path::new("/bin/gemini.exe"))
         );
     }
 
