@@ -244,6 +244,7 @@ and explicit overrides, not a materialized list of built-in defaults.
 | Python bindings, first slice (0.0.12 WS7, #197): `rs-rich` on PyPI, `import rs_rich` with `Console`, `Text`, `Style`, markup, `Table`, `Panel`, `box` | `crates/rich-py` (PyO3, outside the workspace) | converts Python arguments to core types and writes core's output; byte-compared with Python rich 15.0.0 in `tests/test_compat.py`; no core change |
 | `--image-fit native` and `image_fit = "native"` (0.0.12 WS6, #519) | CLI routing; art `image_art.rs` | `ImageFit::Native` and `ImageArt::native_grid`: the image's pixels at the backend's cell density, unscaled onto whole cells, capped (never enlarged) by width and the max-size options |
 | `--image-dither atkinson`, `--image-color-distance`, Sixel and `--gif` colour modes (#498) | CLI routing; art `image_color.rs`, `sixel.rs`, `gif.rs` | `Dither::Atkinson`, `ColorDistance::{Rgb, Oklab}`, a fixed-palette indexed Sixel encoder, `AnimatedArt::color_mode`/`dither`/`color_distance`; Braille keeps a documented rejection |
+| `--image-mode kitty\|iterm`, and `auto` choosing them (#707) | CLI routing; art `image_art.rs`, `image_graphics.rs` | `ImageMode::{Kitty, Iterm}` on the `kitty`/`iterm` encoders; `RenderCapabilities::{kitty_supported, iterm_supported, detect}`, `ImageArt::{capabilities, cell_pixels}`; the CLI feeds rs-rich-ext's `GraphicsEnvironment`; cells off a terminal, on a recording console and in tmux/screen (no passthrough) |
 | `--image-background default\|checkerboard` (#126) | CLI routing; art `image_art.rs` and the text backends | `ImageBackground::{Color, TerminalDefault, Checkerboard}`; alpha kept through fitting; unpainted cells for pixels under half opacity |
 | `--theme-file`, `theme_file` (#499) | CLI main + config | Reads upstream theme files with the public `rich::Theme::from_file`; layered under config themes and `--theme-style`; no core theme-stack change |
 | Python `rs_rich.interact` and `rs_rich.ext.frame` (0.0.13 WS5) | `crates/rich-py` (`src/interact.rs`, `src/ext/frame.rs`) | binds the public `rich_interact` components, drivers and `fuzzy` API and `rich_ext::frame::Frame`; values stay Python objects (items chosen by index); tested headless against the Rust crate's frames; no core change |
@@ -455,7 +456,7 @@ Each area has its page in [the guide](guide/ext/index.md).
 | area | what it offers | status | tests |
 |---|---|:---:|---|
 | banners | FIGlet fonts, `animate` effects (0.0.24) | 🟢 | `tests/figlet_parity.rs` (byte parity with pyfiglet 1.0.4, `tests/golden/figlet.tsv`) |
-| images | ASCII, Braille, half blocks, quadrants, Sixel, Kitty, iTerm2; colour, transforms, AVIF and WebP | 🟢 | `image_modes.rs`, `image_color.rs`, `transforms.rs`, `alpha_backgrounds.rs`, `native_sizing_edges.rs`, `raster_acceptance.rs`, `avif.rs`, `webp.rs` |
+| images | ASCII, Braille, half blocks, quadrants, Sixel, Kitty, iTerm2; colour, transforms, AVIF and WebP | 🟢 | `image_modes.rs`, `kitty_iterm.rs`, `image_color.rs`, `transforms.rs`, `alpha_backgrounds.rs`, `native_sizing_edges.rs`, `raster_acceptance.rs`, `avif.rs`, `webp.rs` |
 | GIFs and image diffs | animated GIFs, perceptual image diffs | 🟢 | `imagediff_parity.rs` (against the Python oracle) |
 
 ### rs-rich-micro

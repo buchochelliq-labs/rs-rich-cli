@@ -1,4 +1,4 @@
-//! Guide: Images — run: cargo run -p rs-rich-art --features image,kitty,iterm --example guide_images [-- --svg docs/media/guide] [--sixel]
+//! Guide: Images — run: cargo run -p rs-rich-art --features image,kitty,iterm --example guide_images [-- --svg docs/media/guide] [--sixel] [--pixels]
 //!
 //! Every snippet on the `docs/guide/art/images.md` page comes from this file,
 //! and every screenshot on it is this file's own SVG export. The test picture
@@ -407,6 +407,25 @@ fn sixel_direct(console: &Console) {
     // --8<-- [end:sixel-direct]
 }
 
+/// Real pixels with whatever the terminal speaks; run the example with
+/// `--pixels` in kitty, Ghostty, iTerm2 or WezTerm to see them.
+fn pixels(console: &Console) {
+    // --8<-- [start:pixels]
+    use rich_art::graphics::CellPixels;
+    // Auto picks Kitty, then iTerm2, then Sixel, where the terminal looks
+    // able to show one (RICH_GRAPHICS overrides the guess); cells anywhere
+    // else, a pipe or an export included.
+    let art = ImageArt::new(test_card())
+        .width(40)
+        // The terminal's cell size, if you know it (8×16 otherwise), so the
+        // picture keeps its shape.
+        .cell_pixels(CellPixels::new(9, 18));
+    let caps = RenderCapabilities::from_console(console);
+    console.print_str(&format!("Auto draws with {:?}", art.resolve_mode(caps)));
+    console.print(&art);
+    // --8<-- [end:pixels]
+}
+
 type Shot = (&'static str, &'static str, usize, fn(&Console));
 
 const SHOTS: &[Shot] = &[
@@ -435,6 +454,10 @@ fn main() {
     if std::env::args().any(|a| a == "--sixel") {
         console.print(&Rule::new("Sixel"));
         sixel(&console);
+    }
+    if std::env::args().any(|a| a == "--pixels") {
+        console.print(&Rule::new("Kitty, iTerm2 or Sixel"));
+        pixels(&console);
     }
 }
 

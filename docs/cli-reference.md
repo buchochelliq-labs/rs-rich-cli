@@ -182,7 +182,7 @@ Choose at most one; the default auto-detects .md/.rst/.json/.csv/.tsv/.ipynb, .m
 
 | Option | Description |
 | --- | --- |
-| `--image-mode <M>` | With --diff/--image, how to draw the picture: sixel draws real pixels; blocks, quadrants, braille and ascii draw characters (--image rejects none: there would be nothing to draw) Default: `auto`. Possible values: `auto`, `sixel`, `blocks`, `quadrants`, `braille`, `ascii`, `none`. |
+| `--image-mode <M>` | With --diff/--image, how to draw the picture: kitty, iterm and sixel draw real pixels (auto picks one only where the terminal looks able to show it); blocks, quadrants, braille and ascii draw characters (--image rejects none: there would be nothing to draw) Default: `auto`. Possible values: `auto`, `kitty`, `iterm`, `sixel`, `blocks`, `quadrants`, `braille`, `ascii`, `none`. |
 | `--height <N>` | With --image, render this many rows instead of the backend's default. Config: `height`. |
 | `--image-fit <M>` | With --image and --height: contain letterboxes, cover crops at --image-anchor, stretch fills ignoring aspect. native needs no --height: it renders the image at its own pixel size (never enlarged), capped by --width, the terminal and --image-max-width/--image-max-height. Config: `image_fit`. Possible values: `contain`, `cover`, `stretch`, `native`. |
 | `--image-anchor <A>` | Cover crop anchor. Default: `center`. Config: `image_anchor`. Possible values: `center`, `top`, `bottom`, `left`, `right`, `top-left`, `top-right`, `bottom-left`, `bottom-right`. |
@@ -348,7 +348,7 @@ Self-contained examples; ignores config; accepts --no-color.
 | `log`, `logs` | Stream log records (`--log`): JSON Lines, logfmt and common text formats; filter with --level and --where, follow a file with -f, group with --group |
 | `gif` | Animate GIFs and animated WebPs (`--gif`) |
 | `diff` | Compare two images, two text files, or render one patch (`--diff`) |
-| `image` | Render a still image (PNG, JPEG, GIF or WebP) as ASCII/Braille/blocks/quadrants/Sixel (`--image`) |
+| `image` | Render a still image (PNG, JPEG, GIF or WebP) as ASCII/Braille/blocks/quadrants, or real pixels (Kitty/iTerm2/Sixel) (`--image`) |
 | `rule` | Draw a horizontal rule (`--rule`) |
 | `inspect` | Explore structured data (JSON, YAML, TOML, XML, INI, dotenv) as a tree (`--inspect`) |
 | `ansi`, `ansi-explain` | Decode escape sequences: `rich ansi explain FILE` (`--ansi-explain`) |
@@ -707,7 +707,7 @@ rich diff [OPTIONS] [RESOURCE]
 
 ### rich image
 
-Render a still image (PNG, JPEG, GIF or WebP) as ASCII/Braille/blocks/quadrants/Sixel (`--image`)
+Render a still image (PNG, JPEG, GIF or WebP) as ASCII/Braille/blocks/quadrants, or real pixels (Kitty/iTerm2/Sixel) (`--image`)
 
 #### Usage
 
