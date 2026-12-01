@@ -375,3 +375,53 @@ fn numbers_without_dots_need_a_run() {
         "1. a\n2. b"
     );
 }
+
+#[test]
+fn a_code_block_keeps_lines_that_look_like_structure() {
+    let code = |text: &str| vec![styled(text, "on black")];
+    let lines = vec![
+        code(" x = 1     "),
+        code(" - item    "),
+        code(" ---       "),
+        code(" 1. first  "),
+    ];
+    assert_eq!(
+        CopyAs::Markdown.lines(&lines),
+        "```text\nx = 1\n- item\n---\n1. first\n```"
+    );
+    assert_eq!(
+        CopyAs::Html.lines(&lines),
+        "<pre>x = 1\n- item\n---\n1. first</pre>"
+    );
+}
+
+#[cfg(feature = "markdown")]
+#[test]
+fn a_rendered_code_block_with_markers_stays_one_block() {
+    let source = "```yaml\nname: x\n- item\n---\n```";
+    let markdown = rich::markdown::Markdown::new(source);
+    let copied = CopyAs::Markdown.renderable(&console(), &markdown, 40);
+    assert_eq!(copied, "```text\nname: x\n- item\n---\n```");
+}
+
+#[test]
+fn entity_like_text_is_escaped_in_markdown() {
+    let lines = plain_lines("&copy; and &#65; but a & b");
+    assert_eq!(
+        CopyAs::Markdown.lines(&lines),
+        "\\&copy; and \\&#65; but a & b"
+    );
+}
+
+#[test]
+fn ordered_lists_keep_their_numbers_in_html() {
+    let lines = plain_lines(" 5. fifth\n 6. sixth\n 9. ninth");
+    assert_eq!(
+        CopyAs::Markdown.lines(&lines),
+        "5. fifth\n6. sixth\n9. ninth"
+    );
+    assert_eq!(
+        CopyAs::Html.lines(&lines),
+        "<ol start=\"5\">\n<li>fifth</li>\n<li>sixth</li>\n<li value=\"9\">ninth</li>\n</ol>"
+    );
+}

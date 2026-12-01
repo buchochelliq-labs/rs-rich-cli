@@ -458,7 +458,14 @@ fn parse<'a>(lines: &[Line<'a>]) -> Vec<Block<'a>> {
         .map(|line| line.trim_end().width())
         .max()
         .unwrap_or(0);
-    let structure = |i: usize| structure(lines, i, widest);
+    // A code block's lines are its text, never a list, rule or heading.
+    let structure = |i: usize| {
+        if code(&lines[i]) {
+            None
+        } else {
+            structure(lines, i, widest)
+        }
+    };
     let mut blocks = Vec::new();
     let mut i = 0;
     while i < lines.len() {
@@ -501,6 +508,13 @@ fn structure<'a>(lines: &[Line<'a>], i: usize, widest: usize) -> Option<(Block<'
         .or_else(|| rule(&lines[i]).filter(|_| ruled).map(|rule| (rule, i + 1)))
         .or_else(|| list(lines, i))
         .or_else(|| heading(lines, i).map(|heading| (heading, i + 1)))
+}
+
+/// A line of a code block: its background painted from the first column
+/// to the last.
+fn code(line: &Line<'_>) -> bool {
+    let painted = |g: Option<&Glyph<'_>>| g.and_then(|g| g.style?.bgcolor()).is_some();
+    !line.is_blank() && painted(line.glyphs.first()) && painted(line.glyphs.last())
 }
 
 /// Box drawing, block elements, or columns lined up with spaces.
@@ -1056,13 +1070,21 @@ fn safe_url(url: &str) -> Option<&str> {
 /// `text` with whatever would be read as Markdown escaped.
 fn md_escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        if "\\`*_[]<>|~".contains(c) {
+    for (at, c) in text.char_indices() {
+        if "\\`*_[]<>|~".contains(c) || (c == '&' && entity(&text[at + 1..])) {
             out.push('\\');
         }
         out.push(c);
     }
     out
+}
+
+/// Whether text after an `&` would be read as a character reference
+/// (`copy;`, `#65;`, `#x41;`).
+fn entity(after: &str) -> bool {
+    let name = after.strip_prefix('#').unwrap_or(after);
+    let len = name.chars().take_while(char::is_ascii_alphanumeric).count();
+    len > 0 && name[len..].starts_with(';')
 }
 
 /// A line that would start a heading, quote or list escaped.
@@ -1401,19 +1423,39 @@ fn html_block(block: &Block<'_>) -> String {
 /// The items from `at` on at `depth`, as lists, children nested.
 fn html_list(items: &[Item<'_>], at: &mut usize, depth: usize, out: &mut String) {
     let mut open: Option<&'static str> = None;
+    // The number an `<ol>` would give the next item.
+    let mut next = 1;
     while let Some(item) = items.get(*at) {
         if item.depth < depth {
             break;
         }
         let tag = if item.number.is_some() { "ol" } else { "ul" };
+        let number = item.number.as_deref().and_then(|n| n.parse::<u64>().ok());
         if open != Some(tag) {
             if let Some(previous) = open {
                 let _ = writeln!(out, "</{previous}>");
             }
-            let _ = writeln!(out, "<{tag}>");
+            match number.filter(|&n| n != 1) {
+                Some(start) => {
+                    let _ = writeln!(out, "<{tag} start=\"{start}\">");
+                    next = start;
+                }
+                None => {
+                    let _ = writeln!(out, "<{tag}>");
+                    next = 1;
+                }
+            }
             open = Some(tag);
         }
-        let _ = write!(out, "<li>{}", html_inline(&item.line, false));
+        match number.filter(|&n| n != next) {
+            Some(n) => {
+                let _ = write!(out, "<li value=\"{n}\">");
+                next = n;
+            }
+            None => out.push_str("<li>"),
+        }
+        next += 1;
+        let _ = write!(out, "{}", html_inline(&item.line, false));
         *at += 1;
         if items.get(*at).is_some_and(|next| next.depth > depth) {
             out.push('\n');
