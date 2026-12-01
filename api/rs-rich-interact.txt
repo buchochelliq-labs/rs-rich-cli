@@ -373,6 +373,19 @@ pub fn rich_interact::LogView::prompt(&mut self, &mut dyn rich_interact::policy:
 pub fn rich_interact::LogView::render(&self, &rich_interact::component::Context<'_>) -> rich_interact::component::View
 pub fn rich_interact::LogView::start(&mut self, &rich_interact::component::Context<'_>) -> rich_interact::component::Flow<()>
 pub fn rich_interact::LogView::tick(&self) -> core::option::Option<core::time::Duration>
+impl rich_interact::component::Component for rich_interact::MultiFilePicker
+pub type rich_interact::MultiFilePicker::Output = alloc::vec::Vec<std::path::PathBuf>
+pub fn rich_interact::MultiFilePicker::default_value(&self) -> core::option::Option<alloc::vec::Vec<std::path::PathBuf>>
+pub fn rich_interact::MultiFilePicker::focus_enter(&mut self, bool) -> bool
+pub fn rich_interact::MultiFilePicker::focus_step(&mut self, bool) -> bool
+pub fn rich_interact::MultiFilePicker::focusable(&self) -> bool
+pub fn rich_interact::MultiFilePicker::handle(&mut self, &rich_interact::event::Event, &rich_interact::component::Context<'_>) -> rich_interact::component::Flow<alloc::vec::Vec<std::path::PathBuf>>
+pub fn rich_interact::MultiFilePicker::keymap(&self) -> rich_interact::keymap::Keymap
+pub fn rich_interact::MultiFilePicker::mouse(&self) -> bool
+pub fn rich_interact::MultiFilePicker::prompt(&mut self, &mut dyn rich_interact::policy::LineIo) -> core::result::Result<core::option::Option<alloc::vec::Vec<std::path::PathBuf>>, rich_interact::policy::NotInteractive>
+pub fn rich_interact::MultiFilePicker::render(&self, &rich_interact::component::Context<'_>) -> rich_interact::component::View
+pub fn rich_interact::MultiFilePicker::start(&mut self, &rich_interact::component::Context<'_>) -> rich_interact::component::Flow<Self::Output>
+pub fn rich_interact::MultiFilePicker::tick(&self) -> core::option::Option<core::time::Duration>
 impl rich_interact::component::Component for rich_interact::Pager
 pub type rich_interact::Pager::Output = ()
 pub fn rich_interact::Pager::default_value(&self) -> core::option::Option<()>
@@ -1332,6 +1345,8 @@ pub fn rich_interact::FilePicker::reopen(&mut self)
 pub fn rich_interact::FilePicker::show_hidden(self, bool) -> Self
 pub fn rich_interact::FilePicker::theme(self, rich_interact::components::Theme) -> Self
 pub fn rich_interact::FilePicker::with_mouse(self, bool) -> Self
+impl rich_interact::FilePicker
+pub fn rich_interact::FilePicker::multiple(self) -> rich_interact::MultiFilePicker
 impl rich_interact::component::Component for rich_interact::FilePicker
 pub type rich_interact::FilePicker::Output = std::path::PathBuf
 pub fn rich_interact::FilePicker::default_value(&self) -> core::option::Option<std::path::PathBuf>
@@ -1621,6 +1636,34 @@ impl core::marker::Unpin for rich_interact::LogView
 impl core::marker::UnsafeUnpin for rich_interact::LogView
 impl core::panic::unwind_safe::RefUnwindSafe for rich_interact::LogView
 impl core::panic::unwind_safe::UnwindSafe for rich_interact::LogView
+pub struct rich_interact::components::MultiFilePicker(_, _)
+impl rich_interact::MultiFilePicker
+pub fn rich_interact::MultiFilePicker::defaults<I: core::iter::traits::collect::IntoIterator<Item = P>, P: core::convert::Into<std::path::PathBuf>>(self, I) -> Self
+pub fn rich_interact::MultiFilePicker::marked<I: core::iter::traits::collect::IntoIterator<Item = P>, P: core::convert::Into<std::path::PathBuf>>(self, I) -> Self
+pub fn rich_interact::MultiFilePicker::marks(&self) -> alloc::vec::Vec<std::path::PathBuf>
+pub fn rich_interact::MultiFilePicker::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<std::path::PathBuf>) -> rich_interact::MultiFilePicker
+pub fn rich_interact::MultiFilePicker::picker(&self) -> &rich_interact::FilePicker
+pub fn rich_interact::MultiFilePicker::reopen(&mut self)
+impl rich_interact::component::Component for rich_interact::MultiFilePicker
+pub type rich_interact::MultiFilePicker::Output = alloc::vec::Vec<std::path::PathBuf>
+pub fn rich_interact::MultiFilePicker::default_value(&self) -> core::option::Option<alloc::vec::Vec<std::path::PathBuf>>
+pub fn rich_interact::MultiFilePicker::focus_enter(&mut self, bool) -> bool
+pub fn rich_interact::MultiFilePicker::focus_step(&mut self, bool) -> bool
+pub fn rich_interact::MultiFilePicker::focusable(&self) -> bool
+pub fn rich_interact::MultiFilePicker::handle(&mut self, &rich_interact::event::Event, &rich_interact::component::Context<'_>) -> rich_interact::component::Flow<alloc::vec::Vec<std::path::PathBuf>>
+pub fn rich_interact::MultiFilePicker::keymap(&self) -> rich_interact::keymap::Keymap
+pub fn rich_interact::MultiFilePicker::mouse(&self) -> bool
+pub fn rich_interact::MultiFilePicker::prompt(&mut self, &mut dyn rich_interact::policy::LineIo) -> core::result::Result<core::option::Option<alloc::vec::Vec<std::path::PathBuf>>, rich_interact::policy::NotInteractive>
+pub fn rich_interact::MultiFilePicker::render(&self, &rich_interact::component::Context<'_>) -> rich_interact::component::View
+pub fn rich_interact::MultiFilePicker::start(&mut self, &rich_interact::component::Context<'_>) -> rich_interact::component::Flow<Self::Output>
+pub fn rich_interact::MultiFilePicker::tick(&self) -> core::option::Option<core::time::Duration>
+impl !core::marker::Freeze for rich_interact::MultiFilePicker
+impl core::marker::Send for rich_interact::MultiFilePicker
+impl !core::marker::Sync for rich_interact::MultiFilePicker
+impl core::marker::Unpin for rich_interact::MultiFilePicker
+impl core::marker::UnsafeUnpin for rich_interact::MultiFilePicker
+impl !core::panic::unwind_safe::RefUnwindSafe for rich_interact::MultiFilePicker
+impl !core::panic::unwind_safe::UnwindSafe for rich_interact::MultiFilePicker
 pub struct rich_interact::components::MultiSelect<T>(_)
 impl<T> rich_interact::MultiSelect<T>
 pub fn rich_interact::MultiSelect<T>::action(&self) -> core::option::Option<&str>
@@ -1867,22 +1910,32 @@ pub struct rich_interact::components::TableSelect<T>
 impl<T> rich_interact::TableSelect<T>
 pub fn rich_interact::TableSelect<T>::action(&self) -> core::option::Option<&str>
 pub fn rich_interact::TableSelect<T>::actions(self, rich_interact::item::Actions) -> Self
+pub fn rich_interact::TableSelect<T>::auto_hide(self, bool) -> Self
 pub fn rich_interact::TableSelect<T>::column(&self) -> core::option::Option<usize>
+pub fn rich_interact::TableSelect<T>::columns_in_view(&self) -> alloc::vec::Vec<usize>
 pub fn rich_interact::TableSelect<T>::copy_format(self, rich_ext::clipboard::CopyFormat) -> Self
+pub fn rich_interact::TableSelect<T>::current_preset(&self) -> core::option::Option<&str>
 pub fn rich_interact::TableSelect<T>::default(self, usize) -> Self
 pub fn rich_interact::TableSelect<T>::first_column(&self) -> usize
 pub fn rich_interact::TableSelect<T>::freeze_columns(self, usize) -> Self
 pub fn rich_interact::TableSelect<T>::height(self, usize) -> Self
+pub fn rich_interact::TableSelect<T>::hide_columns(self, impl core::iter::traits::collect::IntoIterator<Item = usize>) -> Self
+pub fn rich_interact::TableSelect<T>::is_column_hidden(&self, usize) -> bool
 pub fn rich_interact::TableSelect<T>::items(&self) -> &[rich_interact::item::Item<T>]
 pub fn rich_interact::TableSelect<T>::menu_key(self, rich_interact::event::Key) -> Self
 pub fn rich_interact::TableSelect<T>::new<H, S, R, V>(impl core::convert::Into<alloc::string::String>, H, R) -> rich_interact::TableSelect<T> where H: core::iter::traits::collect::IntoIterator<Item = S>, S: core::convert::Into<alloc::string::String>, R: core::iter::traits::collect::IntoIterator<Item = (V, alloc::vec::Vec<alloc::string::String>)>, V: core::convert::Into<rich_interact::item::Item<T>>
+pub fn rich_interact::TableSelect<T>::preset(self, &str) -> Self
+pub fn rich_interact::TableSelect<T>::presets<I, S, C>(self, I) -> Self where I: core::iter::traits::collect::IntoIterator<Item = (S, C)>, S: core::convert::Into<alloc::string::String>, C: core::iter::traits::collect::IntoIterator<Item = usize>
 pub fn rich_interact::TableSelect<T>::preview(self, rich_interact::PreviewLayout) -> Self
+pub fn rich_interact::TableSelect<T>::priorities(self, impl core::iter::traits::collect::IntoIterator<Item = usize>) -> Self
 pub fn rich_interact::TableSelect<T>::query(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich_interact::TableSelect<T>::rebind(self, &str, impl core::iter::traits::collect::IntoIterator<Item = rich_interact::event::Key>) -> Self
 pub fn rich_interact::TableSelect<T>::scroll_x(self, bool) -> Self
 pub fn rich_interact::TableSelect<T>::select(&self) -> &rich_interact::Select<T>
+pub fn rich_interact::TableSelect<T>::set_column_hidden(&mut self, usize, bool)
 pub fn rich_interact::TableSelect<T>::set_icons(&mut self, alloc::vec::Vec<core::option::Option<rich::text::Text>>)
 pub fn rich_interact::TableSelect<T>::theme(self, rich_interact::components::Theme) -> Self
+pub fn rich_interact::TableSelect<T>::visible_columns(&self) -> alloc::vec::Vec<usize>
 pub fn rich_interact::TableSelect<T>::with_mouse(self, bool) -> Self
 impl<T: core::clone::Clone> rich_interact::component::Component for rich_interact::TableSelect<T>
 pub type rich_interact::TableSelect<T>::Output = T
@@ -4336,6 +4389,32 @@ impl core::marker::Unpin for rich_interact::kit::Divider
 impl core::marker::UnsafeUnpin for rich_interact::kit::Divider
 impl core::panic::unwind_safe::RefUnwindSafe for rich_interact::kit::Divider
 impl core::panic::unwind_safe::UnwindSafe for rich_interact::kit::Divider
+pub struct rich_interact::kit::Expansion
+impl rich_interact::kit::Expansion
+pub fn rich_interact::kit::Expansion::all(&self) -> bool
+pub fn rich_interact::kit::Expansion::clear(&mut self)
+pub fn rich_interact::kit::Expansion::is_open(&self, usize) -> bool
+pub fn rich_interact::kit::Expansion::new() -> rich_interact::kit::Expansion
+pub fn rich_interact::kit::Expansion::retain(&mut self, impl core::ops::function::FnMut(&usize) -> bool)
+pub fn rich_interact::kit::Expansion::set_all(&mut self, bool)
+pub fn rich_interact::kit::Expansion::toggle(&mut self, usize)
+impl core::clone::Clone for rich_interact::kit::Expansion
+pub fn rich_interact::kit::Expansion::clone(&self) -> rich_interact::kit::Expansion
+impl core::cmp::Eq for rich_interact::kit::Expansion
+impl core::cmp::PartialEq for rich_interact::kit::Expansion
+pub fn rich_interact::kit::Expansion::eq(&self, &rich_interact::kit::Expansion) -> bool
+impl core::default::Default for rich_interact::kit::Expansion
+pub fn rich_interact::kit::Expansion::default() -> rich_interact::kit::Expansion
+impl core::fmt::Debug for rich_interact::kit::Expansion
+pub fn rich_interact::kit::Expansion::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for rich_interact::kit::Expansion
+impl core::marker::Freeze for rich_interact::kit::Expansion
+impl core::marker::Send for rich_interact::kit::Expansion
+impl core::marker::Sync for rich_interact::kit::Expansion
+impl core::marker::Unpin for rich_interact::kit::Expansion
+impl core::marker::UnsafeUnpin for rich_interact::kit::Expansion
+impl core::panic::unwind_safe::RefUnwindSafe for rich_interact::kit::Expansion
+impl core::panic::unwind_safe::UnwindSafe for rich_interact::kit::Expansion
 pub struct rich_interact::kit::FilterState
 impl rich_interact::kit::FilterState
 pub fn rich_interact::kit::FilterState::best(&self) -> core::option::Option<usize>
@@ -4520,12 +4599,15 @@ impl core::marker::Unpin for rich_interact::components::Theme
 impl core::marker::UnsafeUnpin for rich_interact::components::Theme
 impl core::panic::unwind_safe::RefUnwindSafe for rich_interact::components::Theme
 impl core::panic::unwind_safe::UnwindSafe for rich_interact::components::Theme
+pub const rich_interact::kit::ELLIPSIS: &str
 pub fn rich_interact::kit::ancestors(&[core::option::Option<usize>], usize) -> impl core::iter::traits::iterator::Iterator<Item = usize> + '_
+pub fn rich_interact::kit::clip(alloc::vec::Vec<rich::segment::Segment>, usize) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich_interact::kit::fit(alloc::vec::Vec<rich::segment::Segment>, usize) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich_interact::kit::frame(alloc::vec::Vec<alloc::vec::Vec<rich::segment::Segment>>, usize, core::option::Option<&str>, &rich::style::Style) -> alloc::vec::Vec<alloc::vec::Vec<rich::segment::Segment>>
 pub fn rich_interact::kit::highlight(&str, &[usize], core::option::Option<&rich::style::Style>, &rich::style::Style) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich_interact::kit::icon(&rich::text::Text) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich_interact::kit::keep_ancestors(alloc::vec::Vec<(usize, alloc::vec::Vec<usize>)>, &[core::option::Option<usize>]) -> (alloc::vec::Vec<(usize, alloc::vec::Vec<usize>)>, alloc::vec::Vec<bool>)
+pub fn rich_interact::kit::more(usize, &str) -> alloc::string::String
 pub fn rich_interact::kit::overlay(&[rich::segment::Segment], usize, &[rich::segment::Segment]) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich_interact::kit::pad(alloc::vec::Vec<rich::segment::Segment>, usize) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich_interact::kit::pasted(&str, &str) -> alloc::string::String
@@ -6575,6 +6657,8 @@ pub fn rich_interact::FilePicker::reopen(&mut self)
 pub fn rich_interact::FilePicker::show_hidden(self, bool) -> Self
 pub fn rich_interact::FilePicker::theme(self, rich_interact::components::Theme) -> Self
 pub fn rich_interact::FilePicker::with_mouse(self, bool) -> Self
+impl rich_interact::FilePicker
+pub fn rich_interact::FilePicker::multiple(self) -> rich_interact::MultiFilePicker
 impl rich_interact::component::Component for rich_interact::FilePicker
 pub type rich_interact::FilePicker::Output = std::path::PathBuf
 pub fn rich_interact::FilePicker::default_value(&self) -> core::option::Option<std::path::PathBuf>
@@ -7188,6 +7272,34 @@ impl core::marker::Unpin for rich_interact::event::Mouse
 impl core::marker::UnsafeUnpin for rich_interact::event::Mouse
 impl core::panic::unwind_safe::RefUnwindSafe for rich_interact::event::Mouse
 impl core::panic::unwind_safe::UnwindSafe for rich_interact::event::Mouse
+pub struct rich_interact::MultiFilePicker(_, _)
+impl rich_interact::MultiFilePicker
+pub fn rich_interact::MultiFilePicker::defaults<I: core::iter::traits::collect::IntoIterator<Item = P>, P: core::convert::Into<std::path::PathBuf>>(self, I) -> Self
+pub fn rich_interact::MultiFilePicker::marked<I: core::iter::traits::collect::IntoIterator<Item = P>, P: core::convert::Into<std::path::PathBuf>>(self, I) -> Self
+pub fn rich_interact::MultiFilePicker::marks(&self) -> alloc::vec::Vec<std::path::PathBuf>
+pub fn rich_interact::MultiFilePicker::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<std::path::PathBuf>) -> rich_interact::MultiFilePicker
+pub fn rich_interact::MultiFilePicker::picker(&self) -> &rich_interact::FilePicker
+pub fn rich_interact::MultiFilePicker::reopen(&mut self)
+impl rich_interact::component::Component for rich_interact::MultiFilePicker
+pub type rich_interact::MultiFilePicker::Output = alloc::vec::Vec<std::path::PathBuf>
+pub fn rich_interact::MultiFilePicker::default_value(&self) -> core::option::Option<alloc::vec::Vec<std::path::PathBuf>>
+pub fn rich_interact::MultiFilePicker::focus_enter(&mut self, bool) -> bool
+pub fn rich_interact::MultiFilePicker::focus_step(&mut self, bool) -> bool
+pub fn rich_interact::MultiFilePicker::focusable(&self) -> bool
+pub fn rich_interact::MultiFilePicker::handle(&mut self, &rich_interact::event::Event, &rich_interact::component::Context<'_>) -> rich_interact::component::Flow<alloc::vec::Vec<std::path::PathBuf>>
+pub fn rich_interact::MultiFilePicker::keymap(&self) -> rich_interact::keymap::Keymap
+pub fn rich_interact::MultiFilePicker::mouse(&self) -> bool
+pub fn rich_interact::MultiFilePicker::prompt(&mut self, &mut dyn rich_interact::policy::LineIo) -> core::result::Result<core::option::Option<alloc::vec::Vec<std::path::PathBuf>>, rich_interact::policy::NotInteractive>
+pub fn rich_interact::MultiFilePicker::render(&self, &rich_interact::component::Context<'_>) -> rich_interact::component::View
+pub fn rich_interact::MultiFilePicker::start(&mut self, &rich_interact::component::Context<'_>) -> rich_interact::component::Flow<Self::Output>
+pub fn rich_interact::MultiFilePicker::tick(&self) -> core::option::Option<core::time::Duration>
+impl !core::marker::Freeze for rich_interact::MultiFilePicker
+impl core::marker::Send for rich_interact::MultiFilePicker
+impl !core::marker::Sync for rich_interact::MultiFilePicker
+impl core::marker::Unpin for rich_interact::MultiFilePicker
+impl core::marker::UnsafeUnpin for rich_interact::MultiFilePicker
+impl !core::panic::unwind_safe::RefUnwindSafe for rich_interact::MultiFilePicker
+impl !core::panic::unwind_safe::UnwindSafe for rich_interact::MultiFilePicker
 pub struct rich_interact::MultiSelect<T>(_)
 impl<T> rich_interact::MultiSelect<T>
 pub fn rich_interact::MultiSelect<T>::action(&self) -> core::option::Option<&str>
@@ -7927,22 +8039,32 @@ pub struct rich_interact::TableSelect<T>
 impl<T> rich_interact::TableSelect<T>
 pub fn rich_interact::TableSelect<T>::action(&self) -> core::option::Option<&str>
 pub fn rich_interact::TableSelect<T>::actions(self, rich_interact::item::Actions) -> Self
+pub fn rich_interact::TableSelect<T>::auto_hide(self, bool) -> Self
 pub fn rich_interact::TableSelect<T>::column(&self) -> core::option::Option<usize>
+pub fn rich_interact::TableSelect<T>::columns_in_view(&self) -> alloc::vec::Vec<usize>
 pub fn rich_interact::TableSelect<T>::copy_format(self, rich_ext::clipboard::CopyFormat) -> Self
+pub fn rich_interact::TableSelect<T>::current_preset(&self) -> core::option::Option<&str>
 pub fn rich_interact::TableSelect<T>::default(self, usize) -> Self
 pub fn rich_interact::TableSelect<T>::first_column(&self) -> usize
 pub fn rich_interact::TableSelect<T>::freeze_columns(self, usize) -> Self
 pub fn rich_interact::TableSelect<T>::height(self, usize) -> Self
+pub fn rich_interact::TableSelect<T>::hide_columns(self, impl core::iter::traits::collect::IntoIterator<Item = usize>) -> Self
+pub fn rich_interact::TableSelect<T>::is_column_hidden(&self, usize) -> bool
 pub fn rich_interact::TableSelect<T>::items(&self) -> &[rich_interact::item::Item<T>]
 pub fn rich_interact::TableSelect<T>::menu_key(self, rich_interact::event::Key) -> Self
 pub fn rich_interact::TableSelect<T>::new<H, S, R, V>(impl core::convert::Into<alloc::string::String>, H, R) -> rich_interact::TableSelect<T> where H: core::iter::traits::collect::IntoIterator<Item = S>, S: core::convert::Into<alloc::string::String>, R: core::iter::traits::collect::IntoIterator<Item = (V, alloc::vec::Vec<alloc::string::String>)>, V: core::convert::Into<rich_interact::item::Item<T>>
+pub fn rich_interact::TableSelect<T>::preset(self, &str) -> Self
+pub fn rich_interact::TableSelect<T>::presets<I, S, C>(self, I) -> Self where I: core::iter::traits::collect::IntoIterator<Item = (S, C)>, S: core::convert::Into<alloc::string::String>, C: core::iter::traits::collect::IntoIterator<Item = usize>
 pub fn rich_interact::TableSelect<T>::preview(self, rich_interact::PreviewLayout) -> Self
+pub fn rich_interact::TableSelect<T>::priorities(self, impl core::iter::traits::collect::IntoIterator<Item = usize>) -> Self
 pub fn rich_interact::TableSelect<T>::query(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich_interact::TableSelect<T>::rebind(self, &str, impl core::iter::traits::collect::IntoIterator<Item = rich_interact::event::Key>) -> Self
 pub fn rich_interact::TableSelect<T>::scroll_x(self, bool) -> Self
 pub fn rich_interact::TableSelect<T>::select(&self) -> &rich_interact::Select<T>
+pub fn rich_interact::TableSelect<T>::set_column_hidden(&mut self, usize, bool)
 pub fn rich_interact::TableSelect<T>::set_icons(&mut self, alloc::vec::Vec<core::option::Option<rich::text::Text>>)
 pub fn rich_interact::TableSelect<T>::theme(self, rich_interact::components::Theme) -> Self
+pub fn rich_interact::TableSelect<T>::visible_columns(&self) -> alloc::vec::Vec<usize>
 pub fn rich_interact::TableSelect<T>::with_mouse(self, bool) -> Self
 impl<T: core::clone::Clone> rich_interact::component::Component for rich_interact::TableSelect<T>
 pub type rich_interact::TableSelect<T>::Output = T
@@ -8492,6 +8614,19 @@ pub fn rich_interact::LogView::prompt(&mut self, &mut dyn rich_interact::policy:
 pub fn rich_interact::LogView::render(&self, &rich_interact::component::Context<'_>) -> rich_interact::component::View
 pub fn rich_interact::LogView::start(&mut self, &rich_interact::component::Context<'_>) -> rich_interact::component::Flow<()>
 pub fn rich_interact::LogView::tick(&self) -> core::option::Option<core::time::Duration>
+impl rich_interact::component::Component for rich_interact::MultiFilePicker
+pub type rich_interact::MultiFilePicker::Output = alloc::vec::Vec<std::path::PathBuf>
+pub fn rich_interact::MultiFilePicker::default_value(&self) -> core::option::Option<alloc::vec::Vec<std::path::PathBuf>>
+pub fn rich_interact::MultiFilePicker::focus_enter(&mut self, bool) -> bool
+pub fn rich_interact::MultiFilePicker::focus_step(&mut self, bool) -> bool
+pub fn rich_interact::MultiFilePicker::focusable(&self) -> bool
+pub fn rich_interact::MultiFilePicker::handle(&mut self, &rich_interact::event::Event, &rich_interact::component::Context<'_>) -> rich_interact::component::Flow<alloc::vec::Vec<std::path::PathBuf>>
+pub fn rich_interact::MultiFilePicker::keymap(&self) -> rich_interact::keymap::Keymap
+pub fn rich_interact::MultiFilePicker::mouse(&self) -> bool
+pub fn rich_interact::MultiFilePicker::prompt(&mut self, &mut dyn rich_interact::policy::LineIo) -> core::result::Result<core::option::Option<alloc::vec::Vec<std::path::PathBuf>>, rich_interact::policy::NotInteractive>
+pub fn rich_interact::MultiFilePicker::render(&self, &rich_interact::component::Context<'_>) -> rich_interact::component::View
+pub fn rich_interact::MultiFilePicker::start(&mut self, &rich_interact::component::Context<'_>) -> rich_interact::component::Flow<Self::Output>
+pub fn rich_interact::MultiFilePicker::tick(&self) -> core::option::Option<core::time::Duration>
 impl rich_interact::component::Component for rich_interact::Pager
 pub type rich_interact::Pager::Output = ()
 pub fn rich_interact::Pager::default_value(&self) -> core::option::Option<()>
