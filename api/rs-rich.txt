@@ -522,6 +522,8 @@ pub fn rich::console::Console::height(&self) -> usize
 pub fn rich::console::Console::highlight(&self) -> bool
 pub fn rich::console::Console::input(&self, &str) -> std::io::error::Result<core::option::Option<alloc::string::String>>
 pub fn rich::console::Console::input_from(&self, &dyn rich::protocol::Renderable, &mut dyn rich::prompt::InputSource) -> std::io::error::Result<core::option::Option<alloc::string::String>>
+pub fn rich::console::Console::input_hidden(&self, &str) -> std::io::error::Result<core::option::Option<alloc::string::String>>
+pub fn rich::console::Console::input_hidden_from(&self, &dyn rich::protocol::Renderable, &mut dyn rich::prompt::InputSource) -> std::io::error::Result<core::option::Option<alloc::string::String>>
 pub fn rich::console::Console::is_alt_screen(&self) -> bool
 pub fn rich::console::Console::is_dumb_terminal(&self) -> bool
 pub fn rich::console::Console::is_terminal(&self) -> bool
@@ -2317,6 +2319,7 @@ pub struct rich::prompt::Confirm
 impl rich::prompt::Confirm
 pub fn rich::prompt::Confirm::ask(&self, &rich::console::Console, core::option::Option<bool>) -> std::io::error::Result<bool>
 pub fn rich::prompt::Confirm::ask_from(&self, &rich::console::Console, &mut dyn rich::prompt::InputSource, core::option::Option<bool>) -> std::io::error::Result<bool>
+pub fn rich::prompt::Confirm::hidden(self, bool) -> Self
 pub fn rich::prompt::Confirm::make_prompt(&self, &rich::console::Console, core::option::Option<bool>) -> rich::text::Text
 pub fn rich::prompt::Confirm::new(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich::prompt::Confirm::process_response(&self, &str) -> core::result::Result<bool, rich::prompt::InvalidResponse>
@@ -2337,6 +2340,7 @@ pub struct rich::prompt::FloatPrompt
 impl rich::prompt::FloatPrompt
 pub fn rich::prompt::FloatPrompt::ask(&self, &rich::console::Console, core::option::Option<f64>) -> std::io::error::Result<f64>
 pub fn rich::prompt::FloatPrompt::ask_from(&self, &rich::console::Console, &mut dyn rich::prompt::InputSource, core::option::Option<f64>) -> std::io::error::Result<f64>
+pub fn rich::prompt::FloatPrompt::hidden(self, bool) -> Self
 pub fn rich::prompt::FloatPrompt::make_prompt(&self, &rich::console::Console, core::option::Option<f64>) -> rich::text::Text
 pub fn rich::prompt::FloatPrompt::new(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich::prompt::FloatPrompt::process_response(&self, &str) -> core::result::Result<f64, rich::prompt::InvalidResponse>
@@ -2356,6 +2360,7 @@ pub struct rich::prompt::IntPrompt
 impl rich::prompt::IntPrompt
 pub fn rich::prompt::IntPrompt::ask(&self, &rich::console::Console, core::option::Option<i64>) -> std::io::error::Result<i64>
 pub fn rich::prompt::IntPrompt::ask_from(&self, &rich::console::Console, &mut dyn rich::prompt::InputSource, core::option::Option<i64>) -> std::io::error::Result<i64>
+pub fn rich::prompt::IntPrompt::hidden(self, bool) -> Self
 pub fn rich::prompt::IntPrompt::make_prompt(&self, &rich::console::Console, core::option::Option<i64>) -> rich::text::Text
 pub fn rich::prompt::IntPrompt::new(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich::prompt::IntPrompt::process_response(&self, &str) -> core::result::Result<i64, rich::prompt::InvalidResponse>
@@ -2393,11 +2398,13 @@ pub fn rich::prompt::Prompt::ask(&self, &rich::console::Console, core::option::O
 pub fn rich::prompt::Prompt::ask_from(&self, &rich::console::Console, &mut dyn rich::prompt::InputSource, core::option::Option<&str>) -> std::io::error::Result<alloc::string::String>
 pub fn rich::prompt::Prompt::case_sensitive(self, bool) -> Self
 pub fn rich::prompt::Prompt::choices(self, impl core::iter::traits::collect::IntoIterator<Item = impl core::convert::Into<alloc::string::String>>) -> Self
+pub fn rich::prompt::Prompt::hidden(self, bool) -> Self
 pub fn rich::prompt::Prompt::make_prompt(&self, &rich::console::Console, core::option::Option<&str>) -> rich::text::Text
 pub fn rich::prompt::Prompt::new(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich::prompt::Prompt::process_response(&self, &str) -> core::result::Result<alloc::string::String, rich::prompt::InvalidResponse>
 pub fn rich::prompt::Prompt::show_choices(self, bool) -> Self
 pub fn rich::prompt::Prompt::show_default(self, bool) -> Self
+pub fn rich::prompt::Prompt::validate(self, impl core::ops::function::Fn(&str) -> core::result::Result<alloc::string::String, rich::prompt::InvalidResponse> + core::marker::Send + core::marker::Sync + 'static) -> Self
 impl core::clone::Clone for rich::prompt::Prompt
 pub fn rich::prompt::Prompt::clone(&self) -> rich::prompt::Prompt
 impl core::fmt::Debug for rich::prompt::Prompt
@@ -2407,12 +2414,13 @@ impl core::marker::Send for rich::prompt::Prompt
 impl core::marker::Sync for rich::prompt::Prompt
 impl core::marker::Unpin for rich::prompt::Prompt
 impl core::marker::UnsafeUnpin for rich::prompt::Prompt
-impl core::panic::unwind_safe::RefUnwindSafe for rich::prompt::Prompt
-impl core::panic::unwind_safe::UnwindSafe for rich::prompt::Prompt
+impl !core::panic::unwind_safe::RefUnwindSafe for rich::prompt::Prompt
+impl !core::panic::unwind_safe::UnwindSafe for rich::prompt::Prompt
 pub struct rich::prompt::ScriptedInput
 impl rich::prompt::ScriptedInput
 pub fn rich::prompt::ScriptedInput::new(impl core::iter::traits::collect::IntoIterator<Item = impl core::convert::Into<alloc::string::String>>) -> Self
 impl rich::prompt::InputSource for rich::prompt::ScriptedInput
+pub fn rich::prompt::ScriptedInput::read_hidden(&mut self) -> std::io::error::Result<core::option::Option<alloc::string::String>>
 pub fn rich::prompt::ScriptedInput::read_line(&mut self) -> std::io::error::Result<core::option::Option<alloc::string::String>>
 impl core::marker::Freeze for rich::prompt::ScriptedInput
 impl core::marker::Send for rich::prompt::ScriptedInput
@@ -2423,6 +2431,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for rich::prompt::ScriptedInput
 impl core::panic::unwind_safe::UnwindSafe for rich::prompt::ScriptedInput
 pub struct rich::prompt::StdinInput
 impl rich::prompt::InputSource for rich::prompt::StdinInput
+pub fn rich::prompt::StdinInput::read_hidden(&mut self) -> std::io::error::Result<core::option::Option<alloc::string::String>>
 pub fn rich::prompt::StdinInput::read_line(&mut self) -> std::io::error::Result<core::option::Option<alloc::string::String>>
 impl core::marker::Freeze for rich::prompt::StdinInput
 impl core::marker::Send for rich::prompt::StdinInput
@@ -2432,10 +2441,13 @@ impl core::marker::UnsafeUnpin for rich::prompt::StdinInput
 impl core::panic::unwind_safe::RefUnwindSafe for rich::prompt::StdinInput
 impl core::panic::unwind_safe::UnwindSafe for rich::prompt::StdinInput
 pub trait rich::prompt::InputSource
+pub fn rich::prompt::InputSource::read_hidden(&mut self) -> std::io::error::Result<core::option::Option<alloc::string::String>>
 pub fn rich::prompt::InputSource::read_line(&mut self) -> std::io::error::Result<core::option::Option<alloc::string::String>>
 impl rich::prompt::InputSource for rich::prompt::ScriptedInput
+pub fn rich::prompt::ScriptedInput::read_hidden(&mut self) -> std::io::error::Result<core::option::Option<alloc::string::String>>
 pub fn rich::prompt::ScriptedInput::read_line(&mut self) -> std::io::error::Result<core::option::Option<alloc::string::String>>
 impl rich::prompt::InputSource for rich::prompt::StdinInput
+pub fn rich::prompt::StdinInput::read_hidden(&mut self) -> std::io::error::Result<core::option::Option<alloc::string::String>>
 pub fn rich::prompt::StdinInput::read_line(&mut self) -> std::io::error::Result<core::option::Option<alloc::string::String>>
 pub mod rich::protocol
 pub enum rich::protocol::HighlightError
@@ -4744,6 +4756,8 @@ pub fn rich::console::Console::height(&self) -> usize
 pub fn rich::console::Console::highlight(&self) -> bool
 pub fn rich::console::Console::input(&self, &str) -> std::io::error::Result<core::option::Option<alloc::string::String>>
 pub fn rich::console::Console::input_from(&self, &dyn rich::protocol::Renderable, &mut dyn rich::prompt::InputSource) -> std::io::error::Result<core::option::Option<alloc::string::String>>
+pub fn rich::console::Console::input_hidden(&self, &str) -> std::io::error::Result<core::option::Option<alloc::string::String>>
+pub fn rich::console::Console::input_hidden_from(&self, &dyn rich::protocol::Renderable, &mut dyn rich::prompt::InputSource) -> std::io::error::Result<core::option::Option<alloc::string::String>>
 pub fn rich::console::Console::is_alt_screen(&self) -> bool
 pub fn rich::console::Console::is_dumb_terminal(&self) -> bool
 pub fn rich::console::Console::is_terminal(&self) -> bool
