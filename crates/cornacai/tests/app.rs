@@ -950,7 +950,12 @@ fn a_disconnection_reaches_every_tab_and_keeps_drafts_and_transcripts() {
     driver.press("alt+2");
     send(&mut driver, "Two");
     wait_for(&mut driver, "Partial two", WAIT);
+    // A follow-up queued in a working tab waits once the agent is gone.
+    driver.type_text("Then this");
+    driver.press("alt+q");
     wait_for(&mut driver, "The agent disconnected during this turn", WAIT);
+    wait_for(&mut driver, "Queued, paused", WAIT);
+    assert!(screen(&driver).contains("(the agent disconnected;"));
     let text = screen(&driver);
     assert!(text.contains("What it finished is not known"), "{text}");
     assert!(
@@ -979,6 +984,11 @@ fn a_disconnection_reaches_every_tab_and_keeps_drafts_and_transcripts() {
     driver.press("alt+1");
     wait_for(&mut driver, "Partial one", WAIT);
     assert!(screen(&driver).contains("Reconnected in a new session"));
+    // The queued follow-up is still there, still paused: not sent again
+    // on its own (the transcript's last quiet step checks).
+    driver.press("alt+2");
+    wait_for(&mut driver, "1. Then this", WAIT);
+    assert!(screen(&driver).contains("Queued, paused"));
     finish(&mut driver, &handle);
 }
 
@@ -1153,5 +1163,89 @@ fn a_long_conversation_shows_its_end() {
     send(&mut driver, "Read everything");
     wait_for(&mut driver, "Call 2500", Duration::from_secs(30));
     assert!(screen(&driver).contains("result 2500"));
+    finish(&mut driver, &handle);
+}
+
+// Queued follow-ups (#870).
+
+/// Alt+Q types and queues `text`.
+fn queue(driver: &mut Driver, text: &str) {
+    driver.type_text(text);
+    driver.press("alt+q");
+}
+
+#[test]
+fn queued_follow_ups_are_edited_then_sent_in_order_to_their_session() {
+    let dir = workspace("queue");
+    let (mut driver, handle) = start("queue.jsonl", &dir);
+    wait_for(&mut driver, "Prompt", WAIT);
+    driver.press("ctrl+n");
+    wait_for(&mut driver, "2 Session 2", WAIT);
+    wait_for(&mut driver, "Prompt", WAIT);
+    driver.press("alt+1");
+    send(&mut driver, "A");
+    wait_for(&mut driver, "Working on A", WAIT);
+    // Enter while busy does not queue: it says how to.
+    send(&mut driver, "B");
+    wait_for(&mut driver, "Alt+Q queues this prompt", WAIT);
+    driver.press("alt+q");
+    queue(&mut driver, "C");
+    queue(&mut driver, "D");
+    wait_for(&mut driver, "3. D", WAIT);
+    // Edit C: back in the prompt, changed, queued again (now last).
+    driver.press("f5");
+    wait_for(&mut driver, "Queued · Session 1", WAIT);
+    driver.press("down");
+    driver.press("e");
+    wait_for(&mut driver, "│C ", WAIT);
+    queue(&mut driver, " edited");
+    wait_for(&mut driver, "3. C edited", WAIT);
+    // Reorder and remove: C edited up twice, D out.
+    driver.press("f5");
+    wait_for(&mut driver, "Queued · Session 1", WAIT);
+    driver.press("down");
+    driver.press("down");
+    driver.press("K");
+    driver.press("K");
+    driver.settle();
+    driver.press("end");
+    driver.press("d");
+    driver.press("escape");
+    wait_for(&mut driver, "2. B", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("1. C edited"), "{text}");
+    assert!(!text.contains(". D"), "{text}");
+    // The second tab is in front when A ends: the follow-ups still go to
+    // the first session (the transcript checks), one turn at a time.
+    driver.press("alt+2");
+    driver.settle();
+    driver.press("alt+1");
+    wait_for(&mut driver, "Did B", WAIT);
+    let text = screen(&driver);
+    let c = text.find("❯ C edited").expect(&text);
+    let b = text.find("❯ B").expect(&text);
+    assert!(c < b, "{text}");
+    assert!(!text.contains("Queued"), "{text}");
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn a_cancelled_turn_pauses_the_queue_until_resumed() {
+    let dir = workspace("queue-pause");
+    let (mut driver, handle) = start("queue_pause.jsonl", &dir);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "A");
+    wait_for(&mut driver, "Working", WAIT);
+    queue(&mut driver, "B");
+    driver.press("escape");
+    wait_for(&mut driver, "The turn was cancelled.", WAIT);
+    wait_for(&mut driver, "Queued, paused", WAIT);
+    assert!(screen(&driver).contains("the turn was cancelled; Alt+Q or r in F5 resumes"));
+    // The transcript's quiet step fails if B goes now.
+    std::thread::sleep(Duration::from_millis(1000));
+    driver.settle();
+    assert!(!screen(&driver).contains("❯ B"));
+    driver.press("alt+q");
+    wait_for(&mut driver, "Did B", WAIT);
     finish(&mut driver, &handle);
 }

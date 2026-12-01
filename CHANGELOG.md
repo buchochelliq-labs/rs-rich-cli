@@ -9,6 +9,20 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Cornacai: queued follow-ups (#870)
+
+- **Alt+Q queues the draft** as a follow-up while the agent works (Enter
+  still refuses, and says so), shown above the prompt. Each is sent to the
+  session it was queued in, one turn at a time, only after the one before
+  ends with `end_turn`; its `@` links are taken when it is queued.
+- The queue **pauses**, with its reason, after a cancelled, failed or
+  otherwise ended turn, a prompt that may not have been delivered, a
+  disconnection or a restart; Alt+Q with nothing typed, or `r` in F5,
+  resumes it. A late or stale turn end cannot advance it.
+- **F5** reorders (`K`/`J`), removes (`d`), takes back to edit (`e`) and
+  resumes (`r`). The prompt's caret now goes to the end of a text set
+  from outside.
+
 ### Cornacai: reading a long conversation, activity and tool output (#871)
 
 - **The transcript keeps your place.** Scrolled up, the view stays put

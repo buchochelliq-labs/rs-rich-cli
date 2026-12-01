@@ -73,6 +73,16 @@ pub(crate) enum Turn {
     Stalled,
 }
 
+/// A follow-up prompt queued for a session, not sent yet.
+#[derive(Clone, Debug)]
+pub(crate) struct Queued {
+    /// The prompt as typed.
+    pub text: String,
+    /// The `@` mentions it had when queued, as resource links: the files
+    /// are named then; the agent reads them when it gets the prompt.
+    pub links: Vec<ContentBlock>,
+}
+
 /// One session: its id (once `session/new` answers), its title and its
 /// conversation. `Copy`: every field is a signal.
 #[derive(Clone, Copy)]
@@ -133,6 +143,11 @@ pub struct Session {
     pub(crate) selected: Signal<Option<usize>>,
     /// The tool calls a permission prompt is open for now.
     pub(crate) asking: Signal<HashSet<String>>,
+    /// Follow-ups to send, in order, one turn at a time.
+    pub(crate) queue: Signal<Vec<Queued>>,
+    /// Why the queue waits for the user, when it does: a turn that did
+    /// not end normally, or the agent gone.
+    pub(crate) paused: Signal<Option<String>>,
 }
 
 /// What the user was asked in a session, and what they chose.
@@ -178,6 +193,8 @@ impl Session {
             reveal: signal(None),
             selected: signal(None),
             asking: signal(HashSet::new()),
+            queue: signal(Vec::new()),
+            paused: signal(None),
         }
         .watched()
     }
@@ -195,6 +212,14 @@ impl Session {
             },
         );
         self
+    }
+
+    /// Stops the queue, `why`, when it holds anything; an earlier reason
+    /// stands.
+    pub(crate) fn pause_queue(&self, why: &str) {
+        if self.queue.with_untracked(|q| !q.is_empty()) && self.paused.get_untracked().is_none() {
+            self.paused.set(Some(why.to_string()));
+        }
     }
 
     /// How many entries arrived since the reader left the end: none while

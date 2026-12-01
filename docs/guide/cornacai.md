@@ -110,6 +110,8 @@ Cornacai are kept inside.
 | Up, Down on the prompt's first or last line | Earlier prompts, this session's |
 | `@` | Complete a file or directory of the workspace |
 | Esc | Ask the agent to cancel the running turn (again, if it has not stopped) |
+| Alt+Q | Queue the prompt as a follow-up; with none typed, resume a paused queue |
+| F5 | The session's queued follow-ups: reorder, remove, edit, resume |
 | Shift+Tab | The session's next mode |
 | Alt+M | Choose the session's mode from a list |
 | Ctrl+N | A new session |
@@ -140,6 +142,8 @@ log.show = "f2"
 app.quit = "ctrl+q"
 agent.restart = "ctrl+r"
 activity.show = "f3"
+prompt.queue = "alt+q"
+queue.show = "f5"
 tool.inspect = "f4"
 transcript.latest = "alt+l"
 turn.cancel = "escape"
@@ -268,6 +272,28 @@ already): the agent replays the conversation into it, and you go on from
 there. `cornacai --resume ID` starts with one, and `cornacai --sessions`
 lists them all. An agent without `session/load` says so, and `--resume`
 opens a new session instead.
+
+## Follow-ups
+
+While the agent works, Enter does not send: it says the agent is still
+working and keeps your draft. **Alt+Q** queues the draft as a follow-up of
+this session instead, shown above the prompt, and you can write the next.
+With nothing running or queued, Alt+Q just sends.
+
+Queued prompts go to the session they were queued in, whichever tab is
+in front, one at a time: the next goes only when the turn before it has
+ended normally (`end_turn`). Their `@` files are named when you queue
+them; the agent reads them when it gets the prompt.
+
+The queue **pauses**, and says why, after a turn that was cancelled,
+failed, ended any other way, or may not have reached the agent, and when
+the agent disconnects or restarts. Nothing more is sent until you resume
+it (Alt+Q with nothing typed, or `r` in F5). A restart keeps the queue.
+
+**F5** lists the session's queue: `K`/`J` move a prompt up or down, `d`
+removes it, `e` takes it back into the prompt to edit (Alt+Q queues it
+again, last), `r` resumes. The queue lasts while Cornacai runs; it is
+not kept for the next start.
 
 ## Activity and tool output
 

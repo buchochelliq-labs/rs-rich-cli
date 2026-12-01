@@ -9,3 +9,4 @@
 {"agent": {"jsonrpc": "2.0", "id": 3, "result": {"sessionId": "new_3"}}}
 {"client": {"id": 4, "method": "session/prompt", "params": {"sessionId": "new_3", "prompt": [{"type": "text", "text": "unsent draft"}]}}}
 {"agent": {"jsonrpc": "2.0", "id": 4, "result": {"stopReason": "end_turn"}}}
+{"quiet": 500}

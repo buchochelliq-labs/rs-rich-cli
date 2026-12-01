@@ -39,7 +39,7 @@ use crate::ask;
 use crate::bridge::{Bridge, Review, display};
 use crate::clean::{clean, markup, reveal};
 use crate::mention::prompt_request;
-use crate::session::{Entry, Session, Turn};
+use crate::session::{Entry, Queued, Session, Turn};
 use crate::store::{SessionStore, StoredSession, ago, now};
 use crate::terminals::AgentTerminals;
 
@@ -520,6 +520,7 @@ impl Ui {
         self.link.set(Link::Lost(why.clone()));
         invalidate_dialogs(|d| d.generation == generation, "the agent disconnected");
         for s in self.all() {
+            s.pause_queue("the agent disconnected");
             let what = if self.abandon_turn(s) {
                 "The agent disconnected during this turn"
             } else {
@@ -1485,6 +1486,7 @@ fn restart_now(cx: &mut Ctx, hub: &Arc<Hub>, ui: Ui) {
     ui.orphans.set(Vec::new());
     invalidate_dialogs(|d| d.generation == old, "the agent was restarted");
     for s in ui.all() {
+        s.pause_queue("the agent was restarted");
         if ui.abandon_turn(s) && !was_lost {
             s.notice(
                 "[yellow]The agent was restarted during this turn:[/] what it finished is not \
@@ -2278,6 +2280,8 @@ fn session_view(
         .skip_dir("node_modules");
     let send_hub = hub.clone();
     let prompt = text_area(s.prompt)
+        // A queued prompt taken back to edit goes on from its end.
+        .caret(rich_intuituive::Caret::End)
         .grow(1, 6)
         .submit_on("enter")
         .placeholder("Ask the agent…  @ names a file")
@@ -2304,8 +2308,45 @@ fn session_view(
             None => status,
         }
     });
+    // The follow-ups waiting, and whether they wait for the user.
+    let queued = text(move || {
+        let items = s.queue.with(|q| {
+            q.iter()
+                .map(|item| markup(&first_line(&item.text)))
+                .collect::<Vec<_>>()
+        });
+        let head = match s.paused.get() {
+            Some(why) => format!(
+                "[b yellow]Queued, paused[/] [dim]({}; Alt+Q or r in F5 resumes)[/]",
+                markup(&why)
+            ),
+            None => "[b]Queued[/] [dim](sent one at a time; F5 edits)[/]".to_string(),
+        };
+        let list: Vec<String> = items
+            .iter()
+            .enumerate()
+            .take(3)
+            .map(|(i, line)| format!("  {}. {line}", i + 1))
+            .collect();
+        let more = match items.len() {
+            n if n > 3 => format!("\n  [dim]and {} more[/]", n - 3),
+            _ => String::new(),
+        };
+        format!("{head}\n{}{more}", list.join("\n"))
+    })
+    .auto()
+    .shown_when(move || s.queue.with(|q| !q.is_empty()));
     let mode_hub = hub.clone();
-    column([transcript, below, plan, prompt.auto()])
+    let queue_hub = hub.clone();
+    let list_hub = hub.clone();
+    column([transcript, below, plan, queued, prompt.auto()])
+        .bind("alt+q", "queue", move |cx| enqueue(&queue_hub, ui, s, cx))
+        .binding_id("prompt.queue")
+        // Named where it helps: the busy prompt's title and notice.
+        .unlisted()
+        .bind("f5", "queued", move |cx| queue_list(cx, &list_hub, ui, s))
+        .binding_id("queue.show")
+        .unlisted()
         .bind("alt+l", "latest", move |_| s.follow.set(true))
         .binding_id("transcript.latest")
         .unlisted()
@@ -2353,7 +2394,8 @@ fn prompt_status(link: Link, s: Session) -> String {
     match (s.id.get(), s.turn.get(), s.busy.get()) {
         (None, ..) => "[dim]waiting for the agent…[/]".to_string(),
         (Some(_), Turn::Running, _) => {
-            "[yellow]the agent is working[/] [dim](Esc cancels)[/]".to_string()
+            "[yellow]the agent is working[/] [dim](Esc cancels · Alt+Q queues a follow-up)[/]"
+                .to_string()
         }
         (Some(_), Turn::Cancelling, _) => {
             "[yellow]cancelling…[/] [dim](until the agent ends the turn)[/]".to_string()
@@ -2440,7 +2482,10 @@ fn send(hub: &Arc<Hub>, ui: Ui, s: Session, text: &str, cx: &mut Ctx) {
             Turn::Cancelling | Turn::Stalled => {
                 "[yellow]The turn is still ending:[/] the agent has not answered the cancel yet."
             }
-            _ => "[yellow]The agent is still working:[/] Esc cancels the turn.",
+            _ => {
+                "[yellow]The agent is still working:[/] Alt+Q queues this prompt for after the \
+                  turn, Esc cancels the turn."
+            }
         };
         s.notice(what);
         return;
@@ -2450,6 +2495,12 @@ fn send(hub: &Arc<Hub>, ui: Ui, s: Session, text: &str, cx: &mut Ctx) {
         return;
     };
     let request = prompt_request(id, &text, &hub.cwd);
+    s.prompt.set(String::new());
+    start_turn(hub, &cx.proxy(), s, text, request);
+}
+
+/// Starts a prompt turn of `s` with `request`, whose text is `text`.
+fn start_turn(hub: &Arc<Hub>, proxy: &Proxy, s: Session, text: String, request: PromptRequest) {
     let mentions = request
         .prompt
         .iter()
@@ -2462,13 +2513,12 @@ fn send(hub: &Arc<Hub>, ui: Ui, s: Session, text: &str, cx: &mut Ctx) {
         text: text.clone(),
         mentions,
     });
-    s.prompt.set(String::new());
     let turn = hub.turns.fetch_add(1, Ordering::SeqCst) + 1;
     s.turn_id.set(turn);
     s.turn.set(Turn::Running);
     s.busy.set(true);
     s.asks.update(|a| a.reviewed.clear());
-    let (hub, proxy) = (hub.clone(), cx.proxy());
+    let (hub, proxy) = (hub.clone(), proxy.clone());
     let generation = hub.generation();
     thread::spawn(move || {
         hub.touch(&request.session_id, Some(&text));
@@ -2498,11 +2548,21 @@ fn run_prompt(
     {
         return sign_in(hub, proxy, generation, Retry::Prompt(s, turn, request));
     }
-    on_current(hub, proxy, generation, move || end_turn(s, turn, result));
+    let (owner, by) = (hub.clone(), proxy.clone());
+    on_current(hub, proxy, generation, move || {
+        end_turn(&owner, &by, s, turn, result)
+    });
 }
 
-/// Turn `turn` of `s` has ended as `result` says.
-fn end_turn(s: Session, turn: u64, result: Result<rich_acp::PromptResponse, rich_acp::Error>) {
+/// Turn `turn` of `s` has ended as `result` says; the queue goes on after
+/// a turn that ended normally, and waits for the user after any other.
+fn end_turn(
+    hub: &Arc<Hub>,
+    proxy: &Proxy,
+    s: Session,
+    turn: u64,
+    result: Result<rich_acp::PromptResponse, rich_acp::Error>,
+) {
     if s.turn_id.get_untracked() != turn || s.turn.get_untracked() == Turn::Idle {
         return;
     }
@@ -2514,6 +2574,17 @@ fn end_turn(s: Session, turn: u64, result: Result<rich_acp::PromptResponse, rich
     let asked_to_cancel = s.turn.get_untracked() != Turn::Running;
     s.busy.set(false);
     s.turn.set(Turn::Idle);
+    match &result {
+        Ok(done) if done.stop_reason == StopReason::EndTurn => {}
+        Ok(done) if done.stop_reason == StopReason::Cancelled => {
+            s.pause_queue("the turn was cancelled")
+        }
+        Ok(done) => s.pause_queue(&format!("the turn ended: {}", done.stop_reason.as_str())),
+        Err(rich_acp::Error::Io(_)) => {
+            s.pause_queue("the last prompt may not have reached the agent")
+        }
+        Err(_) => s.pause_queue("the last prompt failed"),
+    }
     match result {
         Ok(done) if done.stop_reason == StopReason::EndTurn && asked_to_cancel => {
             s.notice("[dim]The turn ended before the cancel took effect.[/]")
@@ -2536,6 +2607,173 @@ fn end_turn(s: Session, turn: u64, result: Result<rich_acp::PromptResponse, rich
             markup(&e.to_string())
         )),
     }
+    dispatch_next(hub, proxy, s);
+}
+
+/// Sends `s`'s next queued prompt, if the session is open and idle under
+/// the current agent and its queue is not paused.
+fn dispatch_next(hub: &Arc<Hub>, proxy: &Proxy, s: Session) {
+    if s.paused.get_untracked().is_some()
+        || s.busy.get_untracked()
+        || s.restoring.get_untracked()
+        || hub.current().is_none()
+    {
+        return;
+    }
+    let Some(id) = s.id.get_untracked() else {
+        return;
+    };
+    let Some(next) = s.queue.with_untracked(|q| q.first().cloned()) else {
+        return;
+    };
+    s.queue.update(|q| drop(q.remove(0)));
+    let mut prompt = vec![rich_acp::ContentBlock::text(&next.text)];
+    prompt.extend(next.links);
+    let request = PromptRequest {
+        session_id: id,
+        prompt,
+    };
+    hub.touch(&request.session_id, Some(&next.text));
+    start_turn(hub, proxy, s, next.text, request);
+}
+
+/// Alt+Q: queue the draft as a follow-up of `s`, sent once the turns
+/// before it end normally. With nothing typed, resume a paused queue.
+/// With nothing running or queued, it is sent at once.
+fn enqueue(hub: &Arc<Hub>, ui: Ui, s: Session, cx: &mut Ctx) {
+    let text = s.prompt.get_untracked().trim_end().to_string();
+    if text.trim().is_empty() {
+        if s.queue.with_untracked(Vec::is_empty) {
+            s.notice("[dim]Nothing to queue: write a prompt, then Alt+Q.[/]");
+        } else {
+            resume_queue(hub, ui, s, cx);
+        }
+        return;
+    }
+    let idle = !s.busy.get_untracked() && s.id.with_untracked(Option::is_some);
+    let nothing_waits = s.queue.with_untracked(Vec::is_empty) && s.paused.get_untracked().is_none();
+    if idle && nothing_waits && ui.link.get_untracked() == Link::Ready {
+        return send(hub, ui, s, &text, cx);
+    }
+    // The files are named now, as the prompt would name them now.
+    let links = prompt_request(SessionId::from(""), &text, &hub.cwd).prompt[1..].to_vec();
+    s.queue.update(|q| q.push(Queued { text, links }));
+    s.prompt.set(String::new());
+}
+
+/// Resumes `s`'s paused queue: its next prompt goes when the session is
+/// ready.
+fn resume_queue(hub: &Arc<Hub>, ui: Ui, s: Session, cx: &mut Ctx) {
+    if ui.link.get_untracked() != Link::Ready {
+        s.notice("[yellow]The agent is not connected:[/] the queue waits. Ctrl+R restarts it.");
+        return;
+    }
+    s.paused.set(None);
+    dispatch_next(hub, &cx.proxy(), s);
+}
+
+/// F5: `s`'s queue, to reorder, remove, edit (back in the prompt) or
+/// resume.
+fn queue_list(cx: &mut Ctx, hub: &Arc<Hub>, ui: Ui, s: Session) {
+    if s.queue.with_untracked(Vec::is_empty) {
+        s.notice("[dim]Nothing queued: Alt+Q queues the prompt you are writing.[/]");
+        return;
+    }
+    let picked = signal(0usize);
+    let hub = hub.clone();
+    cx.modal(Size::Percent(80), Size::Percent(60), move || {
+        let state = text(move || match s.paused.get() {
+            Some(why) => format!(
+                "[b yellow]Paused:[/] {}. [dim]r resumes; nothing is sent until then.[/]",
+                markup(&why)
+            ),
+            None if s.busy.get() => {
+                "[dim]Sent one at a time, after the running turn.[/]".to_string()
+            }
+            None => "[dim]Sent one at a time.[/]".to_string(),
+        });
+        let rows = list(
+            move || {
+                s.queue.with(|q| {
+                    q.iter()
+                        .enumerate()
+                        .map(|(i, item)| format!("{}. {}", i + 1, markup(&first_line(&item.text))))
+                        .collect()
+                })
+            },
+            picked,
+        )
+        .autofocus()
+        .flex(1);
+        let shift = move |by: isize| {
+            let at = picked.get_untracked();
+            let len = s.queue.with_untracked(Vec::len);
+            let to = at as isize + by;
+            if to < 0 || to as usize >= len {
+                return;
+            }
+            s.queue.update(|q| q.swap(at, to as usize));
+            picked.set(to as usize);
+        };
+        let hub = hub.clone();
+        column([
+            state.auto(),
+            rows,
+            label(
+                "[dim]K/J move up or down · d remove · e edit (back in the prompt) · r resume · \
+                 Esc close[/]",
+            )
+            .fixed(1),
+        ])
+        .padding(0, 1)
+        .panel(&format!("Queued · {}", markup(&s.title.get_untracked())))
+        .on_key("K shift+up alt+up", move |_| shift(-1))
+        .on_key("J shift+down alt+down", move |_| shift(1))
+        .on_key("d delete", move |cx| {
+            let at = picked.get_untracked();
+            s.queue.update(|q| {
+                if at < q.len() {
+                    q.remove(at);
+                }
+            });
+            let len = s.queue.with_untracked(Vec::len);
+            if len == 0 {
+                s.paused.set(None);
+                return cx.pop();
+            }
+            picked.set(at.min(len - 1));
+        })
+        .on_key("e", move |cx| {
+            if !s.prompt.with_untracked(|p| p.trim().is_empty()) {
+                s.notice(
+                    "[yellow]The prompt holds a draft:[/] send or clear it to edit a queued one.",
+                );
+                return cx.pop();
+            }
+            let at = picked.get_untracked();
+            let Some(item) = s.queue.with_untracked(|q| q.get(at).cloned()) else {
+                return;
+            };
+            s.queue.update(|q| drop(q.remove(at)));
+            s.prompt.set(item.text);
+            cx.pop();
+        })
+        .on_key("r", move |cx| {
+            cx.pop();
+            resume_queue(&hub, ui, s, cx);
+        })
+        .on_key("escape q f5", |cx| cx.pop())
+    });
+}
+
+/// The first line of `text`, cut to 80 characters.
+fn first_line(text: &str) -> String {
+    let line = text.lines().next().unwrap_or("");
+    let mut cut: String = line.chars().take(80).collect();
+    if line.chars().count() > 80 || text.lines().count() > 1 {
+        cut.push('…');
+    }
+    reveal(&cut)
 }
 
 /// Whether `mode` is a planning mode: its id or name is "plan".
