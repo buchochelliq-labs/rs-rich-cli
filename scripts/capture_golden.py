@@ -16,6 +16,7 @@ theme conveniences) are NOT upstream and must not be captured here.
 
 from __future__ import annotations
 
+import getpass
 import io
 import json
 import importlib.metadata
@@ -57,6 +58,7 @@ from rich.prompt import Confirm as RichConfirm
 from rich.prompt import FloatPrompt as RichFloatPrompt
 from rich.prompt import IntPrompt as RichIntPrompt
 from rich.prompt import Prompt as RichPrompt
+from rich.prompt import InvalidResponse
 from rich.text import Text
 from rich.theme import Theme as RichTheme
 from rich.tree import Tree
@@ -2286,6 +2288,14 @@ PROMPT_ASK_HEADER = """\
 # → `print(prompt, end="")`, so it is in the terminal output and the recording
 # alongside any re-ask messages. Answers are never empty: read from a stream
 # an empty line is "\\n", not "", so upstream would not take the default.
+#
+# "password": true asks with `password=True`. Upstream reads that line with
+# `getpass.getpass("", stream=stream)`, which reads the terminal, not the
+# stream; the capture stands `getpass` in for one that reads the stream, so the
+# console's side (the question, no echo, the re-asks) is what is compared.
+# "kind": "validate" is upstream's documented way to check an answer: a
+# `Prompt` subclass whose `process_response` takes six characters and gives
+# them back upper-cased (the Rust test's `Prompt::validate` does the same).
 """
 
 PROMPT_ASK_CASES = [
@@ -2294,21 +2304,44 @@ PROMPT_ASK_CASES = [
                               "default": "a", "answers": ["z", "b"]}),
     ("confirm_reask", {"kind": "confirm", "question": "Sure", "answers": ["maybe", "y"]}),
     ("int_reask", {"kind": "int", "question": "Age", "default": 3, "answers": ["x", "42"]}),
+    ("prompt_password", {"kind": "prompt", "question": "Password", "password": True,
+                         "answers": ["hunter2"]}),
+    ("prompt_password_choices_reask", {"kind": "prompt", "question": "PIN", "password": True,
+                                       "choices": ["1234", "0000"], "answers": ["9", "0000"]}),
+    ("validate_reask", {"kind": "validate", "question": "Code", "answers": ["abc", "abc123"]}),
 ]
+
+
+class _SixCharacters(RichPrompt):
+    """Upstream's pattern for checking an answer: override `process_response`."""
+
+    def process_response(self, value: str) -> str:
+        value = super().process_response(value)
+        if len(value) != 6:
+            raise InvalidResponse("[prompt.invalid]Six characters, please")
+        return value.upper()
 
 
 def run_prompt_ask_case(case) -> dict:
     file = io.StringIO()
     console = Console(file=file, force_terminal=True, color_system="truecolor", width=80,
                       highlight=False, legacy_windows=False, record=True, no_color=False)
-    prompt_type = {"prompt": RichPrompt, "confirm": RichConfirm, "int": RichIntPrompt}[case["kind"]]
+    prompt_type = {"prompt": RichPrompt, "confirm": RichConfirm, "int": RichIntPrompt,
+                   "validate": _SixCharacters}[case["kind"]]
     stream = io.StringIO("".join(f"{answer}\n" for answer in case["answers"]))
     kwargs = {"console": console, "stream": stream}
     if "choices" in case:
         kwargs["choices"] = case["choices"]
     if "default" in case:
         kwargs["default"] = case["default"]
-    result = prompt_type.ask(case["question"], **kwargs)
+    if case.get("password"):
+        kwargs["password"] = True
+    real_getpass = getpass.getpass
+    getpass.getpass = lambda prompt="", stream=None: stream.readline().rstrip("\n")
+    try:
+        result = prompt_type.ask(case["question"], **kwargs)
+    finally:
+        getpass.getpass = real_getpass
     return {"terminal": file.getvalue(), "text": console.export_text(clear=False), "result": result}
 
 
