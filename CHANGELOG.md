@@ -9,6 +9,26 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Noctiluca: short lines keep their words across sites (#880)
+
+- **A short text wider than its box moves what follows it on its line.**
+  A time in small type before its section's name (`3 hrs ago` in six
+  cells, BBC News) wrapped its last word onto a row of its own (`3 hrs` /
+  `ago`). A one-line text whose words need more cells than Chrome's
+  glyphs took now moves the boxes after it on its line a cell past its
+  end, as an icon button's wide face already did.
+- **A line too long for its row moves left, or flows onto the next row in
+  order.** A top bar's links flush with the right edge (Wikipedia's
+  `Create account`) split their words; they now move left into cells
+  nothing on their row claims. With no such room, the line's boxes flow
+  onto the next row from its first box's column, in Chrome's order: at
+  80 columns MDN's breadcrumbs no longer go under the sidebar button and
+  read after its theme and language buttons. A run of controls alone
+  keeps shortening its faces to fit, as before.
+- Tested with a fixture page (`tests/fixtures/reflow.html`, its snapshot
+  read 80 columns wide) in `tests/layout.rs`; both tests fail without the
+  change.
+
 ### ACP: the write guard matches names as the file system does
 
 - `rs-rich-acp`'s `controls_execution` compares names case-insensitively

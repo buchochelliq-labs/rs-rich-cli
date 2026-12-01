@@ -2243,3 +2243,73 @@ fn only_a_shelfs_paging_buttons_give_way_to_its_strip() {
     next.name = "Next".into();
     assert!(!noctiluca::shelf::pages_a_shelf(&page.shelves, &next, cell));
 }
+
+/// reflow.html read 80 columns wide: lines of short boxes whose words need
+/// more cells than Chrome's glyphs take (#880).
+fn reflowed() -> Vec<String> {
+    projection(&page("reflow"), 80, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(Line::plain)
+        .collect()
+}
+
+#[test]
+fn a_short_text_wider_than_its_box_moves_what_follows_it_on_its_line() {
+    let lines = reflowed();
+    // A time in small type before its section's name: one line, not
+    // `3 hrs` over `ago` (BBC News).
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("3 hrs ago Coast & Weather")),
+        "{lines:#?}"
+    );
+    assert!(!lines.iter().any(|l| l.trim() == "ago"), "{lines:#?}");
+    // A footer's links keep their words (Wikipedia's `Discla` / `imers`).
+    for link in [
+        "Privacy policy",
+        "About the site",
+        "Disclaimers",
+        "Developers",
+    ] {
+        assert!(lines.iter().any(|l| l.contains(link)), "{link}: {lines:#?}");
+    }
+}
+
+#[test]
+fn a_line_too_long_for_its_row_moves_left_or_flows_onto_the_next_in_order() {
+    let lines = reflowed();
+    let at = |text: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(text))
+            .unwrap_or_else(|| panic!("{text}: {lines:#?}"))
+    };
+    // A header's icon buttons named in words and the trail between them
+    // read in Chrome's order, onto a second row where the screen is too
+    // narrow for the rest, never under the trail (MDN at 80 columns).
+    let header = &lines[at("[Toggle sidebar]")];
+    let order = ["[Toggle sidebar]", "Web", "HTML", "Reference", "Elements"];
+    let places: Vec<usize> = order
+        .iter()
+        .map(|t| header.find(t).unwrap_or_else(|| panic!("{t}: {lines:#?}")))
+        .collect();
+    assert!(places.windows(2).all(|w| w[0] < w[1]), "{lines:#?}");
+    assert!(
+        at("[Switch color theme]") <= at("[Choose a language]"),
+        "{lines:#?}"
+    );
+    assert!(
+        at("[Choose a language]") <= at("[Toggle sidebar]") + 1,
+        "{lines:#?}"
+    );
+    // A top bar's links flush with its right edge move left into the
+    // cells free beside them, on one row (Wikipedia's `Create` /
+    // `account`).
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("Donate Create account Log in")),
+        "{lines:#?}"
+    );
+}

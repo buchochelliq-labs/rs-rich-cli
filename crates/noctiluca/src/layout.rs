@@ -2435,68 +2435,156 @@ fn project_part(
             .max(need_of(item))
             .max(item.x1 - item.x0)
     };
-    let mut faces: Vec<usize> = one_row
-        .iter()
-        .copied()
-        .filter(|&n| on_a_line(n, &items[n]))
+    // A short text Chrome fit on one line in a box narrower than its
+    // cells (a time, `3 hrs ago`, in six cells before its section's
+    // name) is such a face too: it would wrap a word onto a row of its
+    // own (#880). It moves what follows it a cell past its end, so its
+    // words do not run into the next.
+    let short_text = |n: usize, item: &Item| {
+        !one_row.contains(&n)
+            && item.wrap.is_some()
+            && on_a_line(n, item)
+            && need_of(item) > item.x1 - item.x0
+            && need_of(item) < columns
+    };
+    let mut faces: Vec<usize> = (0..items.len())
+        .filter(|&n| (one_row.contains(&n) && on_a_line(n, &items[n])) || short_text(n, &items[n]))
         .collect();
     faces.sort_by_key(|&n| items[n].x0);
     for face in faces {
         let (x0, middle) = (items[face].x0, (items[face].top + items[face].bottom) / 2.0);
+        let text = !one_row.contains(&face);
         let reach = x0 + drawn_len(&items[face]);
-        // What Chrome put on the face's line after it, in order.
+        // What Chrome put on the face's line after it, in order: after a
+        // text's box, not under it (a moved box can come level with it).
+        let after = if text { items[face].x1 } else { x0 };
         let mut row: Vec<usize> = (0..items.len())
             .filter(|&m| {
                 let it = &items[m];
                 m != face
                     && on_a_line(m, it)
-                    && it.x0 >= x0
+                    && it.x0 >= after
                     && ((it.top + it.bottom) / 2.0 - middle).abs() < ch / 2.0
             })
             .collect();
-        row.sort_by_key(|&m| (items[m].x0, items[m].x1));
-        if row.first().is_none_or(|&m| items[m].x0 >= reach) {
+        // In Chrome's order along the line: a run moved before (icon
+        // buttons whose faces pushed them left, over the trail) has its
+        // place back.
+        row.sort_by(|&a, &b| {
+            items[a]
+                .left
+                .total_cmp(&items[b].left)
+                .then(items[a].x0.cmp(&items[b].x0))
+        });
+        // A text needs a cell between it and the next; a face has its
+        // brackets.
+        // A text past the right edge with nothing after it moves left too,
+        // rather than wrap (a top bar's links flush with its edge).
+        let collides = !row
+            .iter()
+            .all(|&m| items[m].x0 >= reach + usize::from(text));
+        if !collides && !(text && reach > columns) {
             continue;
         }
-        let mut end = reach;
-        let mut moved: Vec<(usize, usize, usize)> = Vec::new();
+        // The boxes flow along the row as a line's words do: each a cell
+        // past the one before, and onto the next row, from the face's
+        // column, when the screen is too narrow for the rest (#880: MDN's
+        // trail and its theme and language buttons at 80 columns).
+        // Too long for the row from where the face is, the run moves left
+        // first, packed a cell apart, into cells nothing on its row
+        // claims (a header's links Chrome put flush with the right
+        // edge); only with no such room does it go onto more rows.
+        let packed = reach + row.iter().map(|&m| 1 + drawn_len(&items[m])).sum::<usize>();
+        // Whether two boxes share a terminal row: boxes whose pixels
+        // overlap can round to rows apart (a search icon's tall box beside
+        // a line of links).
+        let rows_at = |it: &Item| {
+            let first = (it.top / ch).round() as i64;
+            (first, ((it.bottom / ch).round() as i64).max(first + 1))
+        };
+        let share = |a: &Item, b: &Item| {
+            let ((a0, a1), (b0, b1)) = (rows_at(a), rows_at(b));
+            a0 < b1 && b0 < a1
+        };
+        let floor = items
+            .iter()
+            .enumerate()
+            .filter(|&(o, it)| {
+                o != face && !row.contains(&o) && share(it, &items[face]) && it.x1 <= x0
+            })
+            .map(|(_, it)| it.x1 + 1)
+            .max()
+            .unwrap_or(0);
+        let shift = match packed.checked_sub(columns) {
+            Some(over) if over > 0 && x0 >= floor + over => over,
+            _ => 0,
+        };
+        // A run of controls alone has its faces shortened to fit already;
+        // a line with text in it flows.
+        let flows = text || row.iter().any(|m| !one_row.contains(m));
+        let start = x0 - shift;
+        let mut end = reach - shift;
+        let mut line = 0usize;
+        // (item, first column, end column, its line).
+        let mut moved: Vec<(usize, usize, usize, usize)> = Vec::new();
+        if shift > 0 {
+            moved.push((face, start, items[face].x1 - shift, 0));
+        }
         for &m in &row {
             let it = &items[m];
-            let (mut a, mut b) = (it.x0, it.x1);
-            if a <= end {
-                let shift = end + 1 - a;
-                a += shift;
-                b += shift;
-                moved.push((m, a, b));
+            let (mut a, width, drawn) = (it.x0, it.x1 - it.x0, drawn_len(it));
+            let overflows = a > end + 1 && a + drawn > columns;
+            if shift > 0 || a <= end || line > 0 || !moved.is_empty() && overflows {
+                a = end + 1;
+                if flows && a + drawn > columns && a > start + 1 {
+                    line += 1;
+                    a = start;
+                }
+                moved.push((m, a, a + width, line));
             }
-            end = end.max(if one_row.contains(&m) {
-                a + drawn_len(it)
+            end = if line > 0 && a == start {
+                a + drawn
             } else {
-                b
-            });
+                end.max(a + drawn)
+            };
         }
-        let fits = moved.iter().all(|&(_, _, b)| b <= columns);
-        let clear = moved.iter().all(|&(m, a, b)| {
-            let (top, bottom) = (items[m].top, items[m].bottom);
-            !items.iter().enumerate().any(|(o, it)| {
-                o != face
-                    && !row.contains(&o)
-                    && it.top < bottom - 0.5
-                    && top < it.bottom - 0.5
-                    && it.x0 < b
-                    && a < it.x1
-            })
-        });
+        let fits = moved.iter().all(|&(_, _, b, _)| b <= columns);
+        // Only a box the move runs into on the face's row counts: one
+        // over the box where it was already (a picture whose rows
+        // Chrome's columns share) is where it was. On the rows after, what
+        // is there goes under them.
+        let clear = moved
+            .iter()
+            .filter(|&&(_, _, _, l)| l == 0)
+            .all(|&(m, a, b, _)| {
+                let mut placed = &items[m];
+                let (was0, was1) = (placed.x0, placed.x1);
+                if m != face {
+                    placed = &items[face];
+                }
+                !items.iter().enumerate().any(|(o, it)| {
+                    o != face
+                        && !row.contains(&o)
+                        && share(it, placed)
+                        && it.x0 < b
+                        && a < it.x1
+                        && !(it.x0 < was1 && was0 < it.x1)
+                })
+            });
         if fits && clear {
-            // On the face's row, as Chrome has them on its line.
+            // On the face's row, as Chrome has them on its line; the rest
+            // on the rows under it, first on theirs: they continue it.
             let row_top = (items[face].top / ch).round() * ch;
-            for (m, a, b) in moved {
+            for (m, a, b, line) in moved {
                 let item = &mut items[m];
                 item.x0 = a;
                 item.x1 = b;
                 let height = item.bottom - item.top;
-                item.top = row_top;
-                item.bottom = row_top + height;
+                item.top = row_top + line as f64 * ch;
+                item.bottom = item.top + height;
+                if line > 0 {
+                    item.left = f64::NEG_INFINITY;
+                }
             }
         }
     }
