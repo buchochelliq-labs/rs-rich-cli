@@ -78,12 +78,39 @@ To test only the validation, call `process_response`, which does no I/O at all:
 --8<-- "crates/rich/examples/guide_prompts.rs:validate"
 ```
 
+## Passwords and tokens
+
+`hidden(true)` reads the answer without showing it, as upstream's
+`password=True` does with `getpass` (the method is not named `password`:
+code scanners take a call to one as a hard-coded password): from the terminal with its echo off,
+then a newline, since the Enter was not shown either.
+`console.input_hidden("Token: ")` does the same without a prompt type. With
+no terminal (a pipe, a service), it prints "Warning: Password input may be
+echoed." on standard error and reads standard input. An `InputSource` reads
+hidden lines with `read_hidden`, whose default is `read_line`, so
+`ScriptedInput` answers a password prompt as it does any other:
+
+```rust
+--8<-- "crates/rich/examples/guide_prompts.rs:hidden"
+```
+
+## Your own checks
+
+Upstream checks a format by subclassing `Prompt` and overriding
+`process_response`. Here, `validate` takes a closure. It gets the answer
+trimmed, once the choices (if any) have accepted it, and returns the value
+to give back, or an `InvalidResponse` whose markup is printed before the
+question is asked again:
+
+```rust
+--8<-- "crates/rich/examples/guide_prompts.rs:checked"
+```
+
 ## Gotchas
 
-- **No hidden input.** Upstream's `password=True` (no echo) is not ported;
-  read secrets with a crate such as `rpassword`.
 - **`IntPrompt` is `i64`, `FloatPrompt` is `f64`.** Convert and range-check
-  after asking; there is no custom validator hook.
+  after asking; `validate` is on `Prompt`, so for a checked number, ask a
+  `Prompt` and parse in its check.
 
 ## See also
 
