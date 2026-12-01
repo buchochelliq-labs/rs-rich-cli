@@ -28,7 +28,7 @@ Plan
  ✓ Read src/main.rs
  ✓ Take the name from the arguments
  ▸ Run the tests
-╭─ the agent is working (Esc cancels) · mode Ask (Shift+Tab, Alt+M · Plan mode too) ─────────────────────────╮
+╭─ the agent is working (Esc cancels · Alt+Q queues) · mode Ask (Shift+Tab, Alt+M · Plan mode too) ──────────╮
 │Ask the agent…  @ names a file                                                                              │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 

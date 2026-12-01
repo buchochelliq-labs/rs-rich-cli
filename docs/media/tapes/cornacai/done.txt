@@ -14,7 +14,7 @@ main prints a fixed Hello. I will read the name from the first argument, with wo
                                                                                                              ┃
                                                                                                              ┃
 ▸ edit Edit src/main.rs                                                                                     ✓┃
-  diff src/main.rs                                                                                           ┃
+  diff src/main.rs (+2 −1)                                                                                   ┃
 Wrote src/main.rs                                                                                            ┃
                                                                                                              ┃
 Now the tests, to check both greetings.                                                                      ┃

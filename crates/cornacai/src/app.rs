@@ -2394,8 +2394,7 @@ fn prompt_status(link: Link, s: Session) -> String {
     match (s.id.get(), s.turn.get(), s.busy.get()) {
         (None, ..) => "[dim]waiting for the agent…[/]".to_string(),
         (Some(_), Turn::Running, _) => {
-            "[yellow]the agent is working[/] [dim](Esc cancels · Alt+Q queues a follow-up)[/]"
-                .to_string()
+            "[yellow]the agent is working[/] [dim](Esc cancels · Alt+Q queues)[/]".to_string()
         }
         (Some(_), Turn::Cancelling, _) => {
             "[yellow]cancelling…[/] [dim](until the agent ends the turn)[/]".to_string()
