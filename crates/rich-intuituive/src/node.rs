@@ -395,6 +395,20 @@ impl OwnStyle {
 }
 
 impl Node {
+    /// The text and background colours its style (code's over the
+    /// stylesheet's) gives what is inside it.
+    fn ink(&self, console: &Console) -> Ink {
+        let sheet = self.sheet.borrow();
+        let own = self.own_style.as_ref().map(|own| own.resolve(console));
+        let pick = |get: fn(&Style) -> Option<&rich::Color>| {
+            own.as_ref()
+                .and_then(get)
+                .or_else(|| sheet.style.as_ref().and_then(get))
+                .and_then(|color| rgb(Some(color)))
+        };
+        (pick(Style::color), pick(Style::bgcolor))
+    }
+
     /// Whether its style (code's or the stylesheet's) sets a background.
     fn has_background(&self, console: &Console) -> bool {
         let own = self
@@ -3239,7 +3253,15 @@ impl Node {
         if parts.is_empty() {
             return;
         }
-        let ground = Ground::of(console, theme);
+        // Behind it: the nearest colours a node around it gives, which go
+        // under its cells after this, else the screen's.
+        let mut ground = Ground::of(console, theme);
+        if let Some(fg) = frame.inks.iter().rev().find_map(|ink| ink.0) {
+            ground.fg = fg;
+        }
+        if let Some(bg) = frame.inks.iter().rev().find_map(|ink| ink.1) {
+            ground.bg = bg;
+        }
         if let Some((symbol, color, alpha)) = hatch {
             for part in &parts {
                 for y in part.y..part.bottom() {
@@ -3682,6 +3704,12 @@ impl Node {
                 }
             }
         }
+        // The colours its style gives what is inside, which go under its
+        // children only once they have drawn: their effects blend with them.
+        if styled {
+            let ink = self.ink(console);
+            frame.inks.push(ink);
+        }
         // A viewport's children draw offscreen before it decides where to
         // look; it draws itself after, so its scrollbar matches.
         let mut window = None;
@@ -3926,6 +3954,9 @@ impl Node {
                 }
                 frame.damage.push(area);
             }
+        }
+        if styled {
+            frame.inks.pop();
         }
         self.sheet_effects(frame, screen, console, theme, rect, mark, repaint);
         // The theme's error look goes under what the stylesheet left, the
@@ -4329,6 +4360,9 @@ pub(crate) struct FrameState<'a> {
     pub sheet: Option<SheetCx<'a>>,
     /// The nodes being drawn, outermost first, as selectors see them.
     pub chain: Vec<Element>,
+    /// The colours the styles of the nodes being drawn give what is inside
+    /// them, outermost first: what a stylesheet's effects blend with.
+    pub inks: Vec<Ink>,
     /// What [live](Node::live) nodes now say.
     pub announcements: Vec<crate::a11y::Announcement>,
     /// How many [hidden](Node::access_hidden) nodes hold the one drawing,
@@ -5177,6 +5211,9 @@ pub(crate) fn with_node(root: &Node, id: NodeId, f: &mut dyn FnMut(&Node)) {
         }
     });
 }
+
+/// A text and a background colour, either unset.
+pub(crate) type Ink = (Option<rich::ColorTriplet>, Option<rich::ColorTriplet>);
 
 /// The colours behind everything: the theme's `screen` style's, else
 /// the usual dark or light terminal's.

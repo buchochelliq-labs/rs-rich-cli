@@ -699,6 +699,25 @@ fn text_opacity_fades_the_text_but_not_its_ground() {
 }
 
 #[test]
+fn text_opacity_blends_with_the_colours_a_node_around_it_gives() {
+    // The column's colours go under the label's cells only after the
+    // label's effects: the fade still reaches them.
+    let app = App::new(|| column([label("hi").name("quiet")]).name("box"))
+        .stylesheet("#box { color: #ffffff; background: #204060; } #quiet { text-opacity: 0%; }");
+    let mut driver = app.driver(4, 1);
+    frame(&mut driver, None);
+    let cell = style_at(&driver, 0, 0);
+    assert_eq!(rgb(cell.color()), Some((32, 64, 96)));
+    assert_eq!(rgb(cell.bgcolor()), Some((32, 64, 96)));
+    // Fully opaque, it keeps the text colour it inherits.
+    let app = App::new(|| column([label("hi").name("quiet")]).name("box"))
+        .stylesheet("#box { color: #ffffff; background: #204060; } #quiet { text-opacity: 100%; }");
+    let mut driver = app.driver(4, 1);
+    frame(&mut driver, None);
+    assert_eq!(rgb(style_at(&driver, 0, 0).color()), Some((255, 255, 255)));
+}
+
+#[test]
 fn an_outline_draws_over_the_edge_and_takes_no_room() {
     let app = App::new(|| column([label("hi").name("x").fixed(3), label("next")]))
         .stylesheet("#x { outline: round red; }");

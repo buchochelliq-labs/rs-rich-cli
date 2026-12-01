@@ -14,6 +14,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **`text-opacity`** in stylesheets: a node's text faded that far into the
   ground under it (`text-opacity: 50%`), its background left as it is.
   Applied with `tint` and before `opacity`, as Textual does.
+- **A stylesheet's effects blend with the colours around them.** A node's
+  `text-opacity`, `opacity`, `tint` and `hatch` now fade into the text and
+  background colours a node around it gives, not the screen's, and keep the
+  text colour it inherits.
 - **Style resolution looks only at a node's own rules.** Once per node and
   sheet (and `@media` change), the rules with colours that could ever match
   the node are kept; working out its style when it draws looks at those
