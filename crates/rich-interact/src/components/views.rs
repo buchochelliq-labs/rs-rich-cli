@@ -117,6 +117,9 @@ pub fn table_keymap() -> Keymap {
             "scroll to the first column",
         )
         .bind("scroll-end", keys("shift+end"), "scroll to the last column")
+        .bind("hide-column", keys("alt+h"), "hide the focused column")
+        .bind("show-columns", keys("alt+s"), "show every column")
+        .bind("next-preset", keys("alt+p"), "the next set of columns")
 }
 
 /// The `table` actions that scroll across, live only with
@@ -187,6 +190,18 @@ impl Pan {
 /// follows the focused column. `‹` and `›` at the ends of the headings say
 /// that columns are out of view on that side.
 /// [`freeze_columns`](Self::freeze_columns) keeps leading columns in place.
+///
+/// Columns can be hidden (#432): Alt+H hides the focused column, Alt+S
+/// shows them all again, and Alt+P steps through the named sets of columns
+/// given with [`presets`](Self::presets) (and back to every column).
+/// [`hide_columns`](Self::hide_columns) hides some to begin with. With
+/// [`auto_hide`](Self::auto_hide), a table wider than its list drops
+/// columns until it fits, the least important first
+/// ([`priorities`](Self::priorities); without them, from the right),
+/// never a frozen column or the focused one, so focusing a column brings it
+/// back. The footer counts what is hidden. Typing still filters by every
+/// cell, hidden or not; a copied row carries the columns not hidden by
+/// hand.
 #[must_use = "a component does nothing until it is run or mounted"]
 pub struct TableSelect<T> {
     select: Select<T>,
@@ -208,6 +223,66 @@ pub struct TableSelect<T> {
     left: usize,
     /// The width of the list's labels at the last render.
     span: Cell<usize>,
+    /// Columns hidden by hand, or by a preset (#432).
+    hidden: Vec<bool>,
+    /// Drop columns that do not fit, least important first.
+    auto_hide: bool,
+    /// Each column's importance: the lowest is dropped first.
+    priority: Vec<usize>,
+    /// Named sets of columns to show, and which one is (if any).
+    presets: Vec<(String, Vec<usize>)>,
+    preset: Option<usize>,
+}
+
+/// The columns in view in labels of some width, in order: their indices,
+/// their widths, and how many lead and stay while the rest scroll.
+/// Positions here count the columns in view only.
+struct Layout {
+    columns: Vec<usize>,
+    widths: Vec<usize>,
+    frozen: usize,
+}
+
+impl Layout {
+    /// Where each column in view starts.
+    fn starts(&self) -> Vec<usize> {
+        let mut at = 0;
+        self.widths
+            .iter()
+            .map(|width| {
+                let start = at;
+                at += width + 2;
+                start
+            })
+            .collect()
+    }
+
+    /// How wide a row is at most.
+    fn total(&self) -> usize {
+        match (self.starts().last(), self.widths.last()) {
+            (Some(start), Some(width)) => start + width,
+            _ => 0,
+        }
+    }
+
+    /// The cells the frozen columns take, the gap after them included.
+    fn frozen_cells(&self) -> usize {
+        match self.frozen {
+            0 => 0,
+            n if n >= self.widths.len() => self.total(),
+            n => self.starts()[n],
+        }
+    }
+
+    /// The furthest the view scrolls in labels `span` wide: the first
+    /// position from which the rest of the table fits.
+    fn last_left(&self, span: usize) -> usize {
+        let first = self.frozen;
+        let (starts, total, frozen) = (self.starts(), self.total(), self.frozen_cells());
+        (first..self.widths.len())
+            .find(|&left| total - (starts[left] - frozen) <= span)
+            .unwrap_or_else(|| self.widths.len().saturating_sub(1).max(first))
+    }
 }
 
 impl<T> TableSelect<T> {
@@ -281,7 +356,13 @@ impl<T> TableSelect<T> {
             freeze: 0,
             left: 0,
             span: Cell::new(usize::MAX),
+            hidden: Vec::new(),
+            auto_hide: false,
+            priority: Vec::new(),
+            presets: Vec::new(),
+            preset: None,
         };
+        view.hidden = vec![false; view.widths.len()];
         view.heading();
         view
     }
@@ -314,68 +395,206 @@ impl<T> TableSelect<T> {
         self.scroll_x(true)
     }
 
-    /// The first column in view after the frozen ones, as of the last
-    /// render.
-    pub fn first_column(&self) -> usize {
-        self.left
-            .clamp(self.frozen_columns(), self.last_left(self.span.get()))
+    /// Hide these columns to begin with (#432); Alt+S shows them again.
+    /// The last column in view is never hidden.
+    pub fn hide_columns(mut self, columns: impl IntoIterator<Item = usize>) -> Self {
+        for column in columns {
+            self.set_column_hidden(column, true);
+        }
+        self
     }
 
-    /// Where each column starts in a row's label.
-    fn starts(&self) -> Vec<usize> {
-        let mut at = 0;
-        self.widths
-            .iter()
-            .map(|width| {
-                let start = at;
-                at += width + 2;
-                start
+    /// Hide or show `column`. Hiding the last column in view does nothing.
+    pub fn set_column_hidden(&mut self, column: usize, hidden: bool) {
+        if column >= self.widths.len() || (hidden && self.shown_by_hand().len() <= 1) {
+            return;
+        }
+        self.hidden[column] = hidden;
+        self.preset = None;
+        if hidden && self.column == Some(column) {
+            self.column = self.neighbour(column);
+        }
+        self.heading();
+    }
+
+    /// Whether `column` is hidden by hand or by a preset (not by
+    /// [`auto_hide`](Self::auto_hide)).
+    pub fn is_column_hidden(&self, column: usize) -> bool {
+        self.hidden.get(column).copied().unwrap_or(false)
+    }
+
+    /// The columns not hidden by hand or by a preset, in order.
+    pub fn visible_columns(&self) -> Vec<usize> {
+        self.shown_by_hand()
+    }
+
+    /// The columns shown in labels as wide as at the last render: less
+    /// those [`auto_hide`](Self::auto_hide) dropped.
+    pub fn columns_in_view(&self) -> Vec<usize> {
+        self.layout(self.span.get()).columns
+    }
+
+    /// Drop columns that do not fit when the table is wider than its list
+    /// (#432), the least important first: see [`priorities`](Self::priorities).
+    /// With [`scroll_x`](Self::scroll_x) too, what is left still scrolls.
+    pub fn auto_hide(mut self, on: bool) -> Self {
+        self.auto_hide = on;
+        self
+    }
+
+    /// Each column's importance for [`auto_hide`](Self::auto_hide), in
+    /// column order: a column with a lower number is dropped first, and of
+    /// two with the same, the one further right. Columns not given count
+    /// as 0.
+    pub fn priorities(mut self, priorities: impl IntoIterator<Item = usize>) -> Self {
+        self.priority = priorities.into_iter().collect();
+        self
+    }
+
+    /// Named sets of columns (#432), stepped through with Alt+P after every
+    /// column: each shows its columns and hides the rest. Columns past the
+    /// table's are left out, and a set with none is skipped.
+    pub fn presets<I, S, C>(mut self, presets: I) -> Self
+    where
+        I: IntoIterator<Item = (S, C)>,
+        S: Into<String>,
+        C: IntoIterator<Item = usize>,
+    {
+        let count = self.widths.len();
+        self.presets = presets
+            .into_iter()
+            .map(|(name, columns)| {
+                let columns: Vec<usize> = columns.into_iter().filter(|&c| c < count).collect();
+                (name.into(), columns)
             })
+            .filter(|(_, columns)| !columns.is_empty())
+            .collect();
+        self
+    }
+
+    /// Start with the preset called `name`, if there is one.
+    pub fn preset(mut self, name: &str) -> Self {
+        if let Some(at) = self.presets.iter().position(|(n, _)| n == name) {
+            self.apply_preset(Some(at));
+        }
+        self
+    }
+
+    /// The preset shown, if one is and nothing was hidden or shown since.
+    pub fn current_preset(&self) -> Option<&str> {
+        self.preset.map(|at| self.presets[at].0.as_str())
+    }
+
+    /// Show preset `at`, or every column.
+    fn apply_preset(&mut self, at: Option<usize>) {
+        let count = self.widths.len();
+        self.hidden = match at {
+            Some(at) => {
+                let shown = &self.presets[at].1;
+                (0..count).map(|c| !shown.contains(&c)).collect()
+            }
+            None => vec![false; count],
+        };
+        self.preset = at;
+        if let Some(column) = self.column.filter(|&c| self.hidden[c]) {
+            self.column = self.neighbour(column);
+        }
+        self.left = 0;
+        self.heading();
+    }
+
+    /// The columns not hidden by hand.
+    fn shown_by_hand(&self) -> Vec<usize> {
+        (0..self.widths.len())
+            .filter(|&c| !self.hidden[c])
             .collect()
     }
 
-    /// How wide a row's label is at most.
-    fn total(&self) -> usize {
-        let starts = self.starts();
-        match (starts.last(), self.widths.last()) {
-            (Some(start), Some(width)) => start + width,
-            _ => 0,
+    /// The column to focus in place of hidden `column`: the next shown,
+    /// else the one before.
+    fn neighbour(&self, column: usize) -> Option<usize> {
+        let shown = self.shown_by_hand();
+        shown
+            .iter()
+            .find(|&&c| c > column)
+            .or_else(|| shown.iter().rev().find(|&&c| c < column))
+            .copied()
+    }
+
+    /// The columns in view in labels `span` wide.
+    fn layout(&self, span: usize) -> Layout {
+        let mut columns = self.shown_by_hand();
+        let frozen = columns.iter().filter(|&&c| c < self.freeze).count();
+        let width = |columns: &[usize]| -> usize {
+            let cells: usize = columns.iter().map(|&c| self.widths[c]).sum();
+            cells + 2 * columns.len().saturating_sub(1)
+        };
+        if self.auto_hide {
+            while width(&columns) > span && columns.len() > 1 {
+                // The least important column that may go: not frozen and
+                // not focused; the rightmost of equals.
+                let drop = (frozen..columns.len())
+                    .filter(|&at| Some(columns[at]) != self.column)
+                    .min_by_key(|&at| {
+                        let priority = self.priority.get(columns[at]).copied().unwrap_or(0);
+                        (priority, usize::MAX - at)
+                    });
+                match drop {
+                    Some(at) => {
+                        columns.remove(at);
+                    }
+                    None => break,
+                }
+            }
+        }
+        let widths = columns.iter().map(|&c| self.widths[c]).collect();
+        Layout {
+            columns,
+            widths,
+            frozen,
         }
     }
 
-    /// The frozen columns there are.
-    fn frozen_columns(&self) -> usize {
-        self.freeze.min(self.widths.len())
-    }
-
-    /// The cells the frozen columns take, the gap after them included.
-    fn frozen_cells(&self) -> usize {
-        match self.frozen_columns() {
-            0 => 0,
-            n if n == self.widths.len() => self.total(),
-            n => self.starts()[n],
+    /// The cell ranges of a whole row's label that `layout` keeps, or
+    /// `None` when it keeps every column.
+    fn ranges(&self, layout: &Layout) -> Option<Vec<(usize, usize)>> {
+        if layout.columns.len() == self.widths.len() {
+            return None;
         }
+        let mut starts = Vec::with_capacity(self.widths.len());
+        let mut at = 0;
+        for width in &self.widths {
+            starts.push(at);
+            at += width + 2;
+        }
+        Some(
+            layout
+                .columns
+                .iter()
+                .map(|&c| (starts[c], starts[c] + self.widths[c] + 2))
+                .collect(),
+        )
     }
 
-    /// The furthest the view scrolls in labels `span` wide: the first
-    /// column from which the rest of the table fits.
-    fn last_left(&self, span: usize) -> usize {
-        let first = self.frozen_columns();
-        let (starts, total, frozen) = (self.starts(), self.total(), self.frozen_cells());
-        (first..self.widths.len())
-            .find(|&left| total - (starts[left] - frozen) <= span)
-            .unwrap_or_else(|| self.widths.len().saturating_sub(1).max(first))
+    /// The first column in view after the frozen ones, as of the last
+    /// render.
+    pub fn first_column(&self) -> usize {
+        let layout = self.layout(self.span.get());
+        let at = self
+            .left
+            .clamp(layout.frozen, layout.last_left(self.span.get()));
+        layout.columns.get(at).copied().unwrap_or(0)
     }
 
-    /// What of each label shows in labels `span` wide.
-    fn pan(&self, span: usize) -> Option<Pan> {
+    /// What of each label shows in labels `span` wide, of `layout`.
+    fn pan(&self, layout: &Layout, span: usize) -> Option<Pan> {
         if !self.scroll {
             return None;
         }
-        let first = self.frozen_columns();
-        let left = self.left.clamp(first, self.last_left(span));
-        let frozen = self.frozen_cells();
-        let offset = match self.starts().get(left) {
+        let first = layout.frozen;
+        let left = self.left.clamp(first, layout.last_left(span));
+        let frozen = layout.frozen_cells();
+        let offset = match layout.starts().get(left) {
             Some(start) if left > first => start - frozen,
             _ => 0,
         };
@@ -383,22 +602,27 @@ impl<T> TableSelect<T> {
             frozen,
             offset,
             left: offset > 0,
-            right: self.total() - offset > span,
+            right: layout.total() - offset > span,
         })
     }
 
     /// Scroll so that `column` is in view in labels `span` wide.
     fn follow(&mut self, column: usize, span: usize) {
-        let first = self.frozen_columns();
+        let layout = self.layout(span);
+        let Some(column) = layout.columns.iter().position(|&c| c == column) else {
+            return;
+        };
+        let first = layout.frozen;
         if column < first {
             return;
         }
-        let (starts, frozen) = (self.starts(), self.frozen_cells());
-        let mut left = self.left.clamp(first, self.last_left(span));
+        let (starts, frozen) = (layout.starts(), layout.frozen_cells());
+        let mut left = self.left.clamp(first, layout.last_left(span));
         if column < left {
             left = column;
         }
-        while left < column && starts[column] + self.widths[column] - (starts[left] - frozen) > span
+        while left < column
+            && starts[column] + layout.widths[column] - (starts[left] - frozen) > span
         {
             left += 1;
         }
@@ -407,8 +631,9 @@ impl<T> TableSelect<T> {
 
     /// Scroll across for `action` in labels `span` wide.
     fn scroll_by(&mut self, action: &str, span: usize) {
-        let first = self.frozen_columns();
-        let last = self.last_left(span);
+        let layout = self.layout(span);
+        let first = layout.frozen;
+        let last = layout.last_left(span);
         let left = self.left.clamp(first, last);
         self.left = match action {
             "scroll-left" => left.saturating_sub(1).max(first),
@@ -478,7 +703,20 @@ impl<T> TableSelect<T> {
             let value = row.get(column).map_or("", String::as_str);
             ("cell", self.format.cell(value))
         } else {
-            ("row", self.format.row(&self.raw_headers, row))
+            // What is hidden by hand is left out of the copy too.
+            let shown = self.shown_by_hand();
+            let pick = |values: &[String]| -> Vec<String> {
+                shown
+                    .iter()
+                    .filter_map(|&c| values.get(c).cloned())
+                    .collect()
+            };
+            let (headers, row) = if shown.len() == self.widths.len() {
+                (self.raw_headers.clone(), row.clone())
+            } else {
+                (pick(&self.raw_headers), pick(row))
+            };
+            ("row", self.format.row(&headers, &row))
         };
         let result = clipboard::copy(copied);
         let what = format!("{what} as {}", self.format.name());
@@ -493,13 +731,17 @@ impl<T> TableSelect<T> {
             Some("copy-row") => self.copy(false),
             Some("copy-cell") => self.copy(true),
             Some(step @ ("next-column" | "previous-column")) => {
-                let columns = self.widths.len().max(1);
-                let at = self.column.unwrap_or(0);
-                let column = if step == "next-column" {
-                    (at + 1).min(columns - 1)
+                // Columns hidden by hand are passed over.
+                let shown = self.shown_by_hand();
+                let at = self
+                    .column
+                    .unwrap_or_else(|| shown.first().copied().unwrap_or(0));
+                let next = if step == "next-column" {
+                    shown.iter().find(|&&c| c > at).copied()
                 } else {
-                    at.saturating_sub(1)
+                    shown.iter().rev().find(|&&c| c < at).copied()
                 };
+                let column = next.unwrap_or(at);
                 self.column = Some(column);
                 if self.scroll {
                     self.follow(column, span);
@@ -515,6 +757,34 @@ impl<T> TableSelect<T> {
                 self.select
                     .set_status(Some(format!("copy as {}", self.format.name())));
             }
+            Some("hide-column") => {
+                let shown = self.shown_by_hand();
+                let column = self
+                    .column
+                    .unwrap_or_else(|| shown.first().copied().unwrap_or(0));
+                let status = if shown.len() <= 1 {
+                    "the last column stays".to_string()
+                } else {
+                    self.set_column_hidden(column, true);
+                    let heading = self.headers.get(column).map_or("", String::as_str);
+                    format!("hid {heading}")
+                };
+                self.select.set_status(Some(status));
+            }
+            Some("show-columns") => {
+                self.apply_preset(None);
+                self.select.set_status(Some("every column".into()));
+            }
+            Some("next-preset") if !self.presets.is_empty() => {
+                let next = match self.preset {
+                    None => Some(0),
+                    Some(at) if at + 1 < self.presets.len() => Some(at + 1),
+                    Some(_) => None,
+                };
+                self.apply_preset(next);
+                let name = self.current_preset().unwrap_or("every column");
+                self.select.set_status(Some(format!("columns: {name}")));
+            }
             _ => return false,
         }
         true
@@ -527,12 +797,13 @@ impl<T: Clone> Component for TableSelect<T> {
     fn keymap(&self) -> Keymap {
         let mut keymap = if self.select.menu_open() {
             Keymap::default()
-        } else if self.scroll {
-            self.keymap.clone()
         } else {
             let mut keymap = Keymap::new("table");
             for binding in self.keymap.bindings() {
-                if !SCROLLING.contains(&binding.action.as_str()) {
+                let action = binding.action.as_str();
+                let live = (self.scroll || !SCROLLING.contains(&action))
+                    && (!self.presets.is_empty() || action != "next-preset");
+                if live {
                     keymap.add(binding);
                 }
             }
@@ -572,7 +843,23 @@ impl<T: Clone> Component for TableSelect<T> {
     fn render(&self, context: &Context<'_>) -> View {
         let span = self.select.list_width(context.width).saturating_sub(2);
         self.span.set(span);
-        self.select.pan.set(self.pan(span));
+        let layout = self.layout(span);
+        self.select.pan.set(self.pan(&layout, span));
+        *self.select.columns.borrow_mut() = self.ranges(&layout);
+        // What is hidden by hand (shown again with a key), and to fit.
+        let shown = self.shown_by_hand().len();
+        let (by_hand, to_fit) = (self.widths.len() - shown, shown - layout.columns.len());
+        let mut note = Vec::new();
+        if by_hand > 0 {
+            note.push(match self.keymap.key("show-columns") {
+                Some(key) => format!("{by_hand} hidden · {key} show"),
+                None => format!("{by_hand} hidden"),
+            });
+        }
+        if to_fit > 0 {
+            note.push(format!("{to_fit} hidden to fit"));
+        }
+        *self.select.note.borrow_mut() = (!note.is_empty()).then(|| note.join(" · "));
         self.select.render(context)
     }
 

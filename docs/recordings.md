@@ -149,6 +149,19 @@ See [Interactive components](guide/interact/index.md#ready-made-components).
 
 [Tape](tapes/components.tape) · [Cast](media/tapes/components/components.cast) · [GIF](media/tapes/components/components.gif) · [Page](media/tapes/components/components.html)
 
+### A table's columns
+
+A `TableSelect` whose columns hide (#432): at 60 columns the least
+important are dropped to fit, Alt+P shows a preset, Alt+S every column, and
+Alt+H hides the focused one. See
+[Showing and hiding columns](guide/interact/explorers.md#showing-and-hiding-columns).
+
+| Dropped to fit | A preset | One hidden by hand |
+|---|---|---|
+| ![Only crate and what shown, two columns hidden to fit](media/tapes/table-columns/fit.png) | ![The names preset: crate and kind](media/tapes/table-columns/preset.png) | ![kind hidden, path focused](media/tapes/table-columns/hidden.png) |
+
+[Tape](tapes/table-columns.tape) · [Cast](media/tapes/table-columns/table-columns.cast) · [GIF](media/tapes/table-columns/table-columns.gif) · [Page](media/tapes/table-columns/table-columns.html)
+
 ## Ask for more in a script
 
 `rich write`, `rich file`, `rich color` and `rich asset`, each captured into

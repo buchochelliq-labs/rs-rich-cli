@@ -6,7 +6,9 @@
 //! - `input`: a crate name, with suggestions and validation;
 //! - `confirm`: a change to apply, with a diff, a warning and four choices;
 //! - `form`: a new service's settings;
-//! - `pager [FILE]`: page a file, `/` to search.
+//! - `pager [FILE]`: page a file, `/` to search;
+//! - `table`: pick a crate from a table whose columns hide (#432): Alt+H,
+//!   Alt+S, Alt+P for presets, and dropped to fit a narrow terminal.
 //!
 //! Each prints its answer. Piped or under CI, each asks line by line.
 
@@ -16,7 +18,7 @@ use std::sync::Arc;
 use rich::syntax::Syntax;
 use rich_interact::{
     Choice, Confirm, Form, Input, Item, MultiSelect, Outcome, Pager, Preview, RunOptions, Select,
-    Suggestion, run,
+    Suggestion, TableSelect, run,
 };
 
 const CRATES: [(&str, &str); 8] = [
@@ -82,6 +84,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .preview(preview)
             });
             answer(run(Select::new("Open", items), &options)?);
+        }
+        "table" => {
+            let kinds = [
+                "mirror", "library", "binary", "plugin", "tool", "library", "plugin", "plugin",
+            ];
+            let rows = CRATES.iter().zip(kinds).map(|((name, about), kind)| {
+                let path = format!("crates/{}", name.trim_start_matches("rs-"));
+                let cells = [*name, kind, &path, *about].map(String::from).to_vec();
+                (*name, cells)
+            });
+            let table = TableSelect::new("Crate", ["crate", "kind", "path", "what"], rows)
+                .auto_hide(true)
+                .priorities([9, 3, 1, 5])
+                .presets([("names", vec![0, 1]), ("where", vec![0, 2])])
+                .height(8);
+            answer(run(table, &options)?);
         }
         "multi" => {
             let items = CRATES

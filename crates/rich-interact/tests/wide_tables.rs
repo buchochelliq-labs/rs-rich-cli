@@ -392,3 +392,124 @@ fn a_viewport_keeps_its_sticky_lines() {
     let frame = record.last_frame();
     assert!(frame.starts_with("line 1\nline 6\n"), "{frame}");
 }
+
+// ---- Column visibility (#432) ----
+
+/// The frame before the answer after `keys`, `width` columns wide.
+fn shown(table: TableSelect<usize>, keys: &str, width: u16) -> (String, headless::Record) {
+    let script = Script::new().keys(keys).keys("escape");
+    let (outcome, record) = headless::run(table, script, width, 8);
+    assert_eq!(outcome.unwrap(), Outcome::Cancelled);
+    (record.frames[record.frames.len() - 2].clone(), record)
+}
+
+#[test]
+fn hidden_columns_leave_the_heading_and_the_rows() {
+    let table = people().hide_columns([2, 4]);
+    assert_eq!(table.visible_columns(), [0, 1, 3]);
+    let (frame, _) = shown(table, "", 80);
+    let heading = line_with(&frame, "name");
+    assert_eq!(heading.trim_end(), "  id  name          country");
+    let row = line_with(&frame, "Ada");
+    assert!(row.contains("Ada Lovelace  United Kingdom"), "{frame}");
+    assert!(
+        !frame.contains("London") && !frame.contains("COBOL"),
+        "{frame}"
+    );
+    assert!(frame.contains("2 hidden · alt+s show"), "{frame}");
+    // The last column in view is never hidden.
+    let table = people().hide_columns([0, 1, 2, 3, 4]);
+    assert_eq!(table.visible_columns(), [4]);
+}
+
+#[test]
+fn alt_h_hides_the_focused_column_and_alt_s_shows_them_all() {
+    // Focus `name`, hide it: the focus moves on to `city`.
+    let (frame, _) = shown(people(), "ctrl+right alt+h", 80);
+    let heading = line_with(&frame, "city");
+    assert_eq!(heading.trim_end(), "  id  city      country         notes");
+    assert!(frame.contains("hid name"), "{frame}");
+    assert!(!frame.contains("Ada Lovelace"), "{frame}");
+    let (frame, _) = shown(people(), "ctrl+right alt+h alt+s", 80);
+    assert!(frame.contains("Ada Lovelace"), "{frame}");
+    assert!(frame.contains("every column"), "{frame}");
+    // Moving the focus passes over a hidden column.
+    let (_, record) = shown(people().hide_columns([1]), "ctrl+right alt+y", 80);
+    assert_eq!(record.copies, ["London"]);
+}
+
+#[test]
+fn a_hidden_column_still_filters_and_is_left_out_of_a_copied_row() {
+    let (frame, record) = shown(people().hide_columns([4]), "ctrl+y", 80);
+    assert_eq!(record.copies, ["1\tAda Lovelace\tLondon\tUnited Kingdom"]);
+    assert!(!frame.contains("first programmer"), "{frame}");
+    // `COBOL` is in the hidden column: Grace's row still matches.
+    let (frame, _) = shown(people().hide_columns([4]), "C O B O L", 80);
+    assert!(frame.contains("Grace Hopper"), "{frame}");
+    assert!(!frame.contains("Ada Lovelace"), "{frame}");
+}
+
+#[test]
+fn alt_p_steps_through_presets_and_back_to_every_column() {
+    let table = || people().presets([("who", vec![0, 1]), ("where", vec![1, 2, 3, 99])]);
+    let (frame, _) = shown(table(), "alt+p", 80);
+    assert_eq!(line_with(&frame, "name").trim_end(), "  id  name");
+    assert!(frame.contains("columns: who"), "{frame}");
+    let (frame, _) = shown(table(), "alt+p alt+p", 80);
+    assert_eq!(
+        line_with(&frame, "name").trim_end(),
+        "  name          city      country"
+    );
+    let (frame, _) = shown(table(), "alt+p alt+p alt+p", 80);
+    assert!(frame.contains("columns: every column"), "{frame}");
+    assert!(frame.contains("notes"), "{frame}");
+    // A table may start on one; hiding a column leaves it.
+    let mut start = table().preset("where");
+    assert_eq!(start.current_preset(), Some("where"));
+    assert_eq!(start.visible_columns(), [1, 2, 3]);
+    start.set_column_hidden(2, true);
+    assert_eq!(start.current_preset(), None);
+    // Without presets the key is not offered.
+    use rich_interact::Component;
+    assert!(people().keymap().key("next-preset").is_none());
+    assert!(table().keymap().key("next-preset").is_some());
+}
+
+#[test]
+fn auto_hide_drops_columns_that_do_not_fit_least_important_first() {
+    // 28 cells of label: `notes` and then `country` go, from the right.
+    let (frame, _) = shown(people().auto_hide(true), "", 30);
+    assert_eq!(
+        line_with(&frame, "name").trim_end(),
+        "  id  name          city"
+    );
+    let (frame, _) = shown(people().auto_hide(true), "", 100);
+    assert!(frame.contains("notes"), "{frame}");
+    assert!(!frame.contains("hidden"), "{frame}");
+    // With priorities, `city` and `notes` go first, then `name` (the
+    // rightmost of the two at 5); `country` is kept.
+    let table = people().auto_hide(true).priorities([5, 5, 0, 9, 1]);
+    let (frame, _) = shown(table, "", 30);
+    assert_eq!(line_with(&frame, "id").trim_end(), "  id  country");
+    // Wide enough for the footer, the count shows.
+    let table = people().auto_hide(true).priorities([5, 5, 0, 9, 1]);
+    let wide = shown(table, "", 60).0;
+    assert!(wide.contains("hidden to fit"), "{wide}");
+}
+
+#[test]
+fn a_focused_column_is_never_auto_hidden_nor_a_frozen_one() {
+    // Focusing `notes` brings it back; the others make room, from the
+    // right.
+    let keys = "ctrl+right ctrl+right ctrl+right ctrl+right";
+    let (frame, _) = shown(people().auto_hide(true), keys, 30);
+    assert_eq!(line_with(&frame, "notes").trim_end(), "  id  notes");
+    assert!(frame.contains("first programmer"), "{frame}");
+    // A frozen `name` stays however unimportant.
+    let table = people()
+        .auto_hide(true)
+        .priorities([5, 0, 5, 5, 5])
+        .freeze_columns(2);
+    let (frame, _) = shown(table, "", 30);
+    assert!(line_with(&frame, "id").contains("name"), "{frame}");
+}

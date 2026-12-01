@@ -233,6 +233,49 @@ across (#717). `scroll_x(true)` turns that on:
 let table = TableSelect::new("Host", headers, rows).freeze_columns(1);
 ```
 
+## Showing and hiding columns
+
+A table's columns can be hidden (#432), by the user, by a named set of
+columns, or to fit the terminal:
+
+- **Keys:** Alt+H hides the focused column (the focus moves to the next
+  one) and Alt+S shows every column again. Alt+P steps through the
+  presets, then back to every column; it is offered only when there are
+  presets. The keys are `hide-column`, `show-columns` and `next-preset` in
+  context `table`.
+- **From code:** `hide_columns([..])` hides some to begin with,
+  `set_column_hidden(column, hidden)` hides or shows one, and
+  `visible_columns()` says which are shown. The last column in view is
+  never hidden.
+- **Presets:** `presets([("names", vec![0, 3]), ..])` names sets of
+  columns, and `preset("names")` starts on one; `current_preset()` says
+  which is shown, until a column is hidden or shown by hand.
+- **To fit:** with `auto_hide(true)`, a table wider than its list drops
+  columns until it fits, the least important first: `priorities([..])`
+  gives each column's importance (lowest goes first; of equals, the one
+  further right), and without it columns go from the right. A frozen
+  column and the focused one are never dropped, so Ctrl+Right to a dropped
+  column brings it back and others make room. `columns_in_view()` says
+  what is shown at the last width drawn. With `scroll_x` too, what is left
+  still scrolls.
+- **What shows:** the footer counts what is hidden, by hand (`2 hidden ·
+  alt+s show`) and to fit (`1 hidden to fit`). Typing still filters by
+  every cell, hidden or not, and Ctrl+Y copies the columns not hidden by
+  hand.
+
+```rust
+--8<-- "crates/rich-interact/examples/guide_explorers.rs:columns"
+```
+
+At 48 columns, `licence` and then `version` go, and `what` stays:
+
+![The crate table at 48 columns: only crate and what are shown, and the footer says two columns are hidden to fit](../../media/guide/guide_explorers-table-columns.svg)
+
+rs-rich-ext's `VirtualTable` shows a window of columns but hides none, and
+intuiTUIve's `table` and `virtual_table` scroll across (`TableOptions`'s
+`scroll_x`, as `TableSelect` does) but do not hide columns yet: hiding,
+presets and dropping to fit are `TableSelect`'s only, for now.
+
 ## Reloading a list
 
 A list can be refilled without losing the user's place (#485), as `fzf

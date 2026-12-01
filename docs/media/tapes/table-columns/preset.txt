@@ -1,0 +1,16 @@
+❯ c table
+? Crate ›
+  crate             kind
+❯ rs-rich           mirror
+  rs-rich-ext       library
+  rs-rich-cli       binary
+  rs-rich-art       plugin
+  rs-rich-record    tool
+  rs-rich-interact  library
+  rs-rich-mermaid   plugin
+  rs-rich-lumis     plugin
+  columns: names
+
+
+
+

@@ -20,7 +20,7 @@
 //! border and an [`ActionMenu`] is the Ctrl+K menu. Its keys are declared in
 //! a [`Keymap`] (context `select`), so they can be rebound and listed.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
 
@@ -160,6 +160,13 @@ pub struct Select<T> {
     /// The marks counted in the footer when they are not all in this list:
     /// a file picker's, kept across directories.
     pub(crate) marked_total: Option<usize>,
+    /// A table's columns in view (#432), set by the table before each
+    /// render: the cell ranges of each label and of the heading kept, in
+    /// order; `None` keeps everything.
+    pub(crate) columns: RefCell<Option<Vec<(usize, usize)>>>,
+    /// A note set before each render, added to the footer's hints: how
+    /// many of a table's columns are hidden.
+    pub(crate) note: RefCell<Option<String>>,
 }
 
 impl<T> Select<T> {
@@ -202,6 +209,8 @@ impl<T> Select<T> {
             steady: false,
             mouse: false,
             marked_total: None,
+            columns: RefCell::new(None),
+            note: RefCell::new(None),
             clicked: None,
             space: Cell::new(usize::MAX),
             divider: Divider::new(3).min(MIN_PANE),
@@ -919,7 +928,7 @@ impl<T> Select<T> {
         } else {
             focused.then_some(&theme.focused)
         };
-        let label = highlight(&item.label, positions, base, &theme.matched);
+        let label = self.in_view(highlight(&item.label, positions, base, &theme.matched));
         match self.pan.get() {
             Some(pan) => line.extend(pan.window(&label)),
             None => line.extend(label),
@@ -928,6 +937,18 @@ impl<T> Select<T> {
             line.push(text(format!("  {description}"), &theme.hint));
         }
         fit(line, width)
+    }
+
+    /// `line` (a label or the heading) with only a table's columns in view
+    /// (#432), when some are hidden.
+    fn in_view(&self, line: Vec<Segment>) -> Vec<Segment> {
+        match self.columns.borrow().as_deref() {
+            None => line,
+            Some(ranges) => ranges
+                .iter()
+                .flat_map(|&(from, to)| crate::kit::slice(&line, from, to))
+                .collect(),
+        }
     }
 
     /// The list's rows at `width`: the matches shown, or "no matches", kept
@@ -959,6 +980,9 @@ impl<T> Select<T> {
         if let Some(extra) = &self.hints {
             hint.push_str(&format!(" · {extra}"));
         }
+        if let Some(note) = self.note.borrow().as_deref() {
+            hint.push_str(&format!(" · {note}"));
+        }
         if self
             .focused()
             .is_some_and(|index| !self.actions_for(index).is_empty())
@@ -987,6 +1011,7 @@ impl<T> Select<T> {
         let mut lines = vec![fit(header, width)];
         if let Some(heading) = &self.heading {
             let indent = if self.multi { "    " } else { "  " };
+            let heading = &self.in_view(heading.clone());
             match self.pan.get() {
                 Some(pan) => lines.push(pan.heading(indent, heading, self.list_width(width))),
                 None => {

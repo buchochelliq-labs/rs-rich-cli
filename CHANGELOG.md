@@ -9,6 +9,20 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Interact: showing and hiding a table's columns (#432)
+
+- **`TableSelect`** hides columns: Alt+H hides the focused column, Alt+S
+  shows every column again, and Alt+P steps through named sets of columns
+  (`presets`, `preset`); `hide_columns`, `set_column_hidden`,
+  `visible_columns` and `current_preset` do the same from code. With
+  `auto_hide(true)` a table wider than its list drops columns until it
+  fits, the least important first (`priorities`), never a frozen or the
+  focused column; `columns_in_view` says what is shown. The footer counts
+  what is hidden. Typing still filters by every cell; Ctrl+Y copies the
+  columns not hidden by hand. New keys `hide-column`, `show-columns` and
+  `next-preset` in context `table`; a `table` subcommand in the components
+  example, and a tape, `docs/tapes/table-columns.tape`.
+
 ### Interact: several files from one picker (#455)
 
 - **`MultiFilePicker`** (`FilePicker::multiple()`): marks entries with
