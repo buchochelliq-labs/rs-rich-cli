@@ -31,8 +31,8 @@ use rich_intuituive::widgets::{
     Decision, DiffOptions, KeyHintsOptions, accepted_text, diff_view_with, key_hints_with, tabs,
 };
 use rich_intuituive::{
-    Driver, Origin, Status, StepState, button, collapsible_with, history_session, markdown, steps,
-    switch,
+    Driver, Origin, Status, StepState, button, collapsible_with, history_session, markdown,
+    scroll_virtual_with, steps, switch,
 };
 
 use crate::ask;
@@ -553,11 +553,16 @@ impl Ui {
         }
     }
 
-    pub fn terminal_output(&self, session: &SessionId, terminal: &str, output: String) {
+    pub fn terminal_output(&self, session: &SessionId, terminal: &str, output: String, cut: bool) {
         if let Some(session) = self.session(session) {
             session
                 .terminals
                 .update(|t| drop(t.insert(terminal.to_string(), clean(&output))));
+            if cut && !session.cut.with_untracked(|c| c.contains(terminal)) {
+                session.cut.update(|c| {
+                    c.insert(terminal.to_string());
+                });
+            }
         }
     }
 
@@ -610,7 +615,20 @@ impl Ui {
                 call
             });
         let answer = Rc::new(RefCell::new(Some(tx)));
-        let (dialog, gone) = open_dialog(generation, &request.session_id, &answer);
+        let asked = request.tool_call.tool_call_id.0.clone();
+        if let Some(session) = session {
+            let asked = asked.clone();
+            session.asking.update(|a| {
+                a.insert(asked);
+            });
+        }
+        let (dialog, gone) = open_dialog(generation, &request.session_id, &answer, move || {
+            if let Some(session) = session {
+                session.asking.update(|a| {
+                    a.remove(&asked);
+                });
+            }
+        });
         let options = request.options.clone();
         let reject = options
             .iter()
@@ -859,7 +877,7 @@ impl Ui {
         let fresh = old.is_none();
         let old = old.unwrap_or_default();
         let answer = Rc::new(RefCell::new(Some(tx)));
-        let (dialog, gone) = open_dialog(generation, session, &answer);
+        let (dialog, gone) = open_dialog(generation, session, &answer, || {});
         cx.modal(Size::Percent(90), Size::Percent(85), move || {
             let decisions = signal(Vec::<Decision>::new());
             let finish = {
@@ -956,7 +974,7 @@ impl Ui {
             .collect::<Vec<_>>()
             .join(" ");
         let answer = Rc::new(RefCell::new(Some(tx)));
-        let (dialog, gone) = open_dialog(generation, &request.session_id, &answer);
+        let (dialog, gone) = open_dialog(generation, &request.session_id, &answer, || {});
         cx.modal(Size::Percent(80), Size::Auto, move || {
             let say = {
                 let answer = answer.clone();
@@ -1029,15 +1047,18 @@ struct OpenDialog {
     gone: Signal<Option<String>>,
     /// Drops the answer's sender.
     drop_answer: Box<dyn Fn()>,
+    /// Runs once it is answered or no longer applies.
+    cleanup: Box<dyn Fn()>,
 }
 
 /// Registers a prompt of runtime `generation` for `session`, whose answer
 /// `answer` holds: its id, and the signal saying when it no longer
-/// applies.
+/// applies. `cleanup` runs once it is answered or no longer applies.
 fn open_dialog<T: 'static>(
     generation: u64,
     session: &SessionId,
     answer: &Rc<RefCell<Option<Sender<T>>>>,
+    cleanup: impl Fn() + 'static,
 ) -> (u64, Signal<Option<String>>) {
     let id = NEXT_DIALOG.with(|n| {
         n.set(n.get() + 1);
@@ -1052,6 +1073,7 @@ fn open_dialog<T: 'static>(
             session: session.clone(),
             gone,
             drop_answer: Box::new(move || drop(held.borrow_mut().take())),
+            cleanup: Box::new(cleanup),
         })
     });
     (id, gone)
@@ -1059,7 +1081,17 @@ fn open_dialog<T: 'static>(
 
 /// The prompt `id` was answered.
 fn close_dialog(id: u64) {
-    DIALOGS.with(|d| d.borrow_mut().retain(|o| o.id != id));
+    let closed: Vec<OpenDialog> = DIALOGS.with(|d| {
+        let mut all = d.borrow_mut();
+        let (closed, kept) = std::mem::take(&mut *all)
+            .into_iter()
+            .partition(|o| o.id == id);
+        *all = kept;
+        closed
+    });
+    for dialog in closed {
+        (dialog.cleanup)();
+    }
 }
 
 /// Every prompt `which` picks no longer applies, `why`.
@@ -1074,6 +1106,7 @@ fn invalidate_dialogs(which: impl Fn(&OpenDialog) -> bool, why: &str) {
     });
     for dialog in gone {
         (dialog.drop_answer)();
+        (dialog.cleanup)();
         dialog.gone.set(Some(why.to_string()));
     }
 }
@@ -2113,8 +2146,18 @@ fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
             })
         })
         .bind_id("app.quit", "ctrl+q", "quit", |cx| cx.quit())
-        // Last, so the hints row drops it first when narrow: the prompt's
-        // title and the notices name it whenever it is the way out.
+        // Last, so the hints row drops them first when narrow: the
+        // prompt's title and the notices name them where they help.
+        .bind_id("activity.show", "f3", "activity", move |cx| {
+            activity(cx, ui.current())
+        })
+        .bind_id("tool.inspect", "f4", "inspect", move |cx| {
+            let s = ui.current();
+            match s.selected.get_untracked().or_else(|| last_tool(s)) {
+                Some(i) => inspect(cx, s, i),
+                None => s.notice("[dim]No tool call to inspect yet.[/]"),
+            }
+        })
         .bind_id("agent.restart", "ctrl+r", "restart agent", move |cx| {
             restart(cx, &hub, ui)
         })
@@ -2189,15 +2232,27 @@ fn session_view(
 ) -> Node {
     let s = session;
     let cwd = hub.cwd.clone();
-    let transcript = scroll(
-        each(
-            move || (0..s.entries.with(Vec::len)).collect::<Vec<usize>>(),
-            move |i| entry_view(s, i).auto(),
-        )
-        .auto(),
+    // Built only near the view, so a long conversation costs a screenful;
+    // the entry at the top keeps its row as those above it grow, and the
+    // position and whether it follows the end are the session's, kept
+    // across tab switches.
+    let transcript = scroll_virtual_with(
+        move || s.entries.with(Vec::len),
+        |_| 3,
+        move |i| entry_view(s, i),
+        s.offset,
     )
-    .follow_end()
+    .follow_end_with(s.follow)
+    .reveal_item(s.reveal)
     .flex(1);
+    // Away from the end: what has arrived below, and the way back.
+    let below = text(move || match s.unseen() {
+        0 => "[dim]↑ reading back · Alt+L returns to the latest[/]".to_string(),
+        1 => "[b yellow]↓ 1 new entry below[/] [dim]· Alt+L jumps to the latest[/]".to_string(),
+        n => format!("[b yellow]↓ {n} new entries below[/] [dim]· Alt+L jumps to the latest[/]"),
+    })
+    .fixed(1)
+    .shown_when(move || !s.follow.get());
     // The plan as intuiTUIve's checklist: done, current, pending.
     let plan = column([
         label("[b]Plan[/]"),
@@ -2250,7 +2305,10 @@ fn session_view(
         }
     });
     let mode_hub = hub.clone();
-    column([transcript, plan, prompt.auto()])
+    column([transcript, below, plan, prompt.auto()])
+        .bind("alt+l", "latest", move |_| s.follow.set(true))
+        .binding_id("transcript.latest")
+        .unlisted()
         // One hint for the pair, `Shift+Tab/Alt+M mode`, when the agent
         // has modes to change between.
         .bind_when(
@@ -2666,6 +2724,367 @@ fn reopen_list(
     });
 }
 
+/// Which tool calls the activity list shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Show {
+    All,
+    Running,
+    Failed,
+    Asking,
+}
+
+/// The activity list's filters, in order, with their keys' words.
+const SHOWS: [(Show, &str); 4] = [
+    (Show::All, "all"),
+    (Show::Running, "running"),
+    (Show::Failed, "failed"),
+    (Show::Asking, "asking you"),
+];
+
+impl Show {
+    fn takes(self, call: &ToolCall, asking: &std::collections::HashSet<String>) -> bool {
+        match self {
+            Show::All => true,
+            Show::Running => matches!(
+                call.status,
+                ToolCallStatus::Pending | ToolCallStatus::InProgress
+            ),
+            Show::Failed => call.status == ToolCallStatus::Failed,
+            Show::Asking => asking.contains(&call.tool_call_id.0),
+        }
+    }
+}
+
+/// `s`'s tool calls, by entry, as they are now (subscribing).
+fn tools_of(s: Session) -> Vec<(usize, ToolCall)> {
+    s.entries.with(|entries| {
+        entries
+            .iter()
+            .enumerate()
+            .filter_map(|(i, entry)| match entry {
+                Entry::Tool { call, .. } => Some((i, call.get())),
+                _ => None,
+            })
+            .collect()
+    })
+}
+
+/// The entry of `s`'s last tool call.
+fn last_tool(s: Session) -> Option<usize> {
+    s.entries.with_untracked(|entries| {
+        entries
+            .iter()
+            .rposition(|entry| matches!(entry, Entry::Tool { .. }))
+    })
+}
+
+/// A tool call's status, as a mark and as words.
+fn status_of(status: &ToolCallStatus) -> (&'static str, &'static str) {
+    match status {
+        ToolCallStatus::Pending => ("[dim]○[/]", "pending"),
+        ToolCallStatus::InProgress => ("[yellow]◌[/]", "running"),
+        ToolCallStatus::Completed => ("[green]✓[/]", "done"),
+        ToolCallStatus::Failed => ("[red]✗[/]", "failed"),
+        _ => ("[dim]?[/]", "status unknown"),
+    }
+}
+
+/// F3: the session's tool calls, live, filtered by status, without
+/// opening a card or moving the transcript. Enter goes to the one picked
+/// (it is selected, and brought to the top), `i` inspects it.
+fn activity(cx: &mut Ctx, s: Session) {
+    let show = signal(Show::All);
+    let picked = signal(0usize);
+    let shown = move || -> Vec<(usize, ToolCall)> {
+        let asking = s.asking.get();
+        let show = show.get();
+        tools_of(s)
+            .into_iter()
+            .filter(|(_, call)| show.takes(call, &asking))
+            .collect()
+    };
+    let title = format!("Activity · {}", markup(&s.title.get_untracked()));
+    cx.modal(Size::Percent(85), Size::Percent(70), move || {
+        let filters = text(move || {
+            let asking = s.asking.get();
+            let tools = tools_of(s);
+            SHOWS
+                .iter()
+                .enumerate()
+                .map(|(n, (which, word))| {
+                    let count = tools
+                        .iter()
+                        .filter(|(_, c)| which.takes(c, &asking))
+                        .count();
+                    let face = format!("{} {word} ({count})", n + 1);
+                    if *which == show.get() {
+                        format!("[reverse] {face} [/]")
+                    } else {
+                        format!(" {face} ")
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(" ")
+        });
+        let rows = list(
+            move || {
+                let asking = s.asking.get();
+                let rows: Vec<String> = shown()
+                    .iter()
+                    .map(|(_, call)| {
+                        let (mark, _) = status_of(&call.status);
+                        let mut row = format!(
+                            "{mark} [dim]{}[/] {}",
+                            markup(call.kind.as_str()),
+                            markup(&call.title.replace('\n', " "))
+                        );
+                        let line = summary(call);
+                        if !line.is_empty() {
+                            row.push_str(&format!(" [dim]· {}[/]", markup(&line)));
+                        }
+                        if asking.contains(&call.tool_call_id.0) {
+                            row.push_str(" [b yellow]asking you[/]");
+                        }
+                        row
+                    })
+                    .collect();
+                if rows.is_empty() {
+                    vec!["[dim]No tool call here.[/]".to_string()]
+                } else {
+                    rows
+                }
+            },
+            picked,
+        )
+        .autofocus()
+        .flex(1);
+        let go = move |cx: &mut Ctx, look: bool| {
+            let rows = shown();
+            let Some((entry, _)) = rows.get(picked.get_untracked()) else {
+                return;
+            };
+            let entry = *entry;
+            s.selected.set(Some(entry));
+            cx.pop();
+            if look {
+                inspect(cx, s, entry);
+            } else {
+                s.reveal.set(Some(entry));
+            }
+        };
+        let mut root = column([
+            filters.fixed(1),
+            rows,
+            label("[dim]1–4 or Tab filter · Enter go to it · i inspect it · Esc close[/]").fixed(1),
+        ])
+        .padding(0, 1)
+        .panel(&title)
+        .on_key("enter", move |cx| go(cx, false))
+        .on_key("i", move |cx| go(cx, true))
+        .on_key("tab", move |_| {
+            let at = SHOWS
+                .iter()
+                .position(|(w, _)| *w == show.get_untracked())
+                .unwrap_or(0);
+            show.set(SHOWS[(at + 1) % SHOWS.len()].0);
+            picked.set(0);
+        })
+        .on_key("escape q f3", |cx| cx.pop());
+        for (n, (which, _)) in SHOWS.iter().enumerate() {
+            let which = *which;
+            root = root.on_key(&(n + 1).to_string(), move |_| {
+                show.set(which);
+                picked.set(0);
+            });
+        }
+        root
+    });
+}
+
+/// A row of a tool call's detail view.
+enum Detail {
+    /// One line of markup.
+    Line(String),
+    /// A diff, its old and new text, and its height.
+    Diff(String, String, u16),
+}
+
+/// Pretty JSON's lines, escaped.
+fn json_lines(value: &serde_json::Value) -> Vec<Detail> {
+    serde_json::to_string_pretty(value)
+        .unwrap_or_default()
+        .lines()
+        .map(|line| Detail::Line(markup(&reveal(&clean(line)))))
+        .collect()
+}
+
+/// Everything Cornacai holds of tool call `call`, row by row: its
+/// arguments, each content block whole (text, every hunk of each diff,
+/// terminal output as last read), and its raw output, each headed by what
+/// it is and how much of it is here.
+fn detail_rows(s: Session, call: &ToolCall) -> Vec<Detail> {
+    let cwd = CWD.with(|c| c.borrow().clone());
+    let mut rows = Vec::new();
+    let head = |rows: &mut Vec<Detail>, text: String| {
+        if !rows.is_empty() {
+            rows.push(Detail::Line(String::new()));
+        }
+        rows.push(Detail::Line(text));
+    };
+    let lines = |rows: &mut Vec<Detail>, text: &str| {
+        rows.extend(
+            reveal(text)
+                .lines()
+                .map(|line| Detail::Line(rich_intuituive::rich::markup::escape(line))),
+        );
+    };
+    if let Some(input) = &call.raw_input {
+        head(
+            &mut rows,
+            "[b]Arguments[/] [dim]· as the agent sent them[/]".into(),
+        );
+        rows.extend(json_lines(input));
+    }
+    for content in &call.content {
+        match content {
+            ToolCallContent::Content(wrapped) => {
+                let text = crate::session::chunk_text(&wrapped.content);
+                head(
+                    &mut rows,
+                    format!(
+                        "[b]Output[/] [dim]· {} lines: all the agent sent (it may have shortened \
+                         it itself; the protocol does not say)[/]",
+                        text.lines().count()
+                    ),
+                );
+                lines(&mut rows, &text);
+            }
+            ToolCallContent::Diff(diff) => {
+                let old = diff.old_text.clone().unwrap_or_default();
+                let (added, removed) = diff_size(&old, &diff.new_text);
+                let what = if diff.old_text.is_none() {
+                    "a new file"
+                } else {
+                    "every hunk"
+                };
+                head(
+                    &mut rows,
+                    format!(
+                        "[b]{}[/] [dim]· {what}, +{added} −{removed}[/]",
+                        markup(&display(&diff.path, &cwd))
+                    ),
+                );
+                let height = (old.lines().count() + diff.new_text.lines().count()).clamp(3, 40) + 1;
+                rows.push(Detail::Diff(old, diff.new_text.clone(), height as u16));
+            }
+            ToolCallContent::Terminal(terminal) => {
+                let id = &terminal.terminal_id.0;
+                let out = s.terminals.with(|t| t.get(id).cloned());
+                let cut = s.cut.with(|c| c.contains(id));
+                match out {
+                    None => head(
+                        &mut rows,
+                        "[b]Terminal[/] [dim]· running, no output read yet[/]".into(),
+                    ),
+                    Some(out) => {
+                        head(
+                            &mut rows,
+                            format!(
+                                "[b]Terminal[/] [dim]· {} lines, as the agent last read them[/]",
+                                out.lines().count()
+                            ),
+                        );
+                        if cut {
+                            rows.push(Detail::Line(
+                                "[yellow]Its start is gone:[/] the terminal kept only its last \
+                                 bytes (the agent's output limit), so no fuller output exists."
+                                    .into(),
+                            ));
+                        }
+                        lines(&mut rows, &out);
+                    }
+                }
+            }
+            other => head(
+                &mut rows,
+                format!("[dim]{} content: not shown here[/]", markup(other.kind())),
+            ),
+        }
+    }
+    if let Some(output) = &call.raw_output {
+        head(
+            &mut rows,
+            "[b]Raw output[/] [dim]· as the agent sent it[/]".into(),
+        );
+        rows.extend(json_lines(output));
+    }
+    if rows.is_empty() {
+        rows.push(Detail::Line("[dim](nothing yet)[/]".into()));
+    }
+    rows
+}
+
+/// F4, or `i` in the activity list: entry `i`'s tool call, whole, in a
+/// view that builds only the rows it shows, so a long output costs a
+/// screenful. It follows the call as it updates.
+fn inspect(cx: &mut Ctx, s: Session, i: usize) {
+    let Some(call) = s.entries.with_untracked(|e| match e.get(i) {
+        Some(Entry::Tool { call, .. }) => Some(*call),
+        _ => None,
+    }) else {
+        return;
+    };
+    cx.modal(Size::Percent(90), Size::Percent(85), move || {
+        let head = text(move || {
+            call.with(|c| {
+                let (mark, words) = status_of(&c.status);
+                format!(
+                    "{mark} [dim]{}[/] [b]{}[/] [dim]· {words}[/]",
+                    markup(c.kind.as_str()),
+                    markup(&c.title.replace('\n', " "))
+                )
+            })
+        });
+        // Built again when the content or a terminal's output changes.
+        let key = move || {
+            let terminals = s
+                .terminals
+                .with(|t| t.values().map(String::len).sum::<usize>());
+            (call.with(fingerprint), terminals, s.cut.with(|c| c.len()))
+        };
+        let body = rich_intuituive::keyed(key, move |_| {
+            let rows = Rc::new(call.with_untracked(|c| detail_rows(s, c)));
+            let (count, heights, build) = (rows.clone(), rows.clone(), rows);
+            scroll_virtual(
+                move || count.len(),
+                move |i| match &heights[i] {
+                    Detail::Line(_) => 1,
+                    Detail::Diff(_, _, h) => *h,
+                },
+                move |i| match &build[i] {
+                    Detail::Line(line) => label(line.clone()),
+                    Detail::Diff(old, new, h) => diff_view_with(
+                        signal(old.clone()),
+                        signal(new.clone()),
+                        DiffOptions::new().context(3),
+                    )
+                    .fixed(*h),
+                },
+            )
+            .autofocus()
+        })
+        .flex(1);
+        column([
+            head.auto(),
+            body,
+            label("[dim]↑↓ PgUp/PgDn Home/End scroll · Esc close[/]").fixed(1),
+        ])
+        .padding(0, 1)
+        .panel("Tool call")
+        .on_key("escape q f4", |cx| cx.pop())
+    });
+}
+
 /// A plan entry's state as a step of the checklist.
 fn step_state(status: &PlanEntryStatus) -> StepState {
     match status {
@@ -2702,7 +3121,7 @@ fn entry_view(s: Session, i: usize) -> Node {
             markdown(doc).style("dim"),
         )
         .summary(move || doc.with(|d| last_line(d, 60))),
-        Entry::Tool { call, open } => tool_view(s, call, open),
+        Entry::Tool { call, open } => tool_view(s, i, call, open),
         Entry::Notice(markup) => label(markup).style("dim"),
     }
 }
@@ -2723,17 +3142,21 @@ fn last_line(text: &str, width: usize) -> String {
 }
 
 /// A tool call: a folded card, its title and status following updates.
-fn tool_view(s: Session, call: Signal<ToolCall>, open: Signal<bool>) -> Node {
-    let body = rich_intuituive::keyed(
-        move || call.with(|c| serde_json::to_string(&c.content).unwrap_or_default()),
-        move |_| tool_body(s, call),
-    )
-    .auto();
+fn tool_view(s: Session, i: usize, call: Signal<ToolCall>, open: Signal<bool>) -> Node {
+    // Built again only when its content changes: a status or title update
+    // leaves the body as it is.
+    let body =
+        rich_intuituive::keyed(move || call.with(fingerprint), move |_| tool_body(s, call)).auto();
     collapsible_with(
         move || {
+            let mark = if s.selected.get() == Some(i) {
+                "[b reverse]▶[/] "
+            } else {
+                ""
+            };
             call.with(|c| {
                 format!(
-                    "[dim]{}[/] {}",
+                    "{mark}[dim]{}[/] {}",
                     markup(c.kind.as_str()),
                     markup(&c.title.replace('\n', " "))
                 )
@@ -2760,14 +3183,62 @@ fn tool_view(s: Session, call: Signal<ToolCall>, open: Signal<bool>) -> Node {
     })
 }
 
-/// A closed tool call's one line (plain text): its file, or its output's
-/// last line.
+/// What a tool call's body is built from, cheaply: how many blocks of
+/// each kind, and how long their text. Equal for a status or title update.
+fn fingerprint(call: &ToolCall) -> Vec<(u8, usize)> {
+    call.content
+        .iter()
+        .map(|content| match content {
+            ToolCallContent::Content(wrapped) => (0, wrapped.content.as_text().map_or(0, str::len)),
+            ToolCallContent::Diff(diff) => (
+                1,
+                diff.new_text.len() + diff.old_text.as_ref().map_or(0, String::len),
+            ),
+            ToolCallContent::Terminal(terminal) => (2, terminal.terminal_id.0.len()),
+            _ => (3, 0),
+        })
+        .chain(
+            call.raw_input
+                .as_ref()
+                .and_then(|i| i.get("command"))
+                .and_then(|c| c.as_str())
+                .map(|c| (4, c.len())),
+        )
+        .collect()
+}
+
+/// The lines a diff adds and removes, counted line by line from its
+/// texts' differing middle: a summary's size, not the hunks.
+fn diff_size(old: &str, new: &str) -> (usize, usize) {
+    let (old, new): (Vec<&str>, Vec<&str>) = (old.lines().collect(), new.lines().collect());
+    let head = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+    let tail = old[head..]
+        .iter()
+        .rev()
+        .zip(new[head..].iter().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    (new.len() - head - tail, old.len() - head - tail)
+}
+
+/// A closed tool call's one line (plain text): its file and the size of
+/// its change, or its output's last line.
 fn summary(call: &ToolCall) -> String {
     let cwd = CWD.with(|c| c.borrow().clone());
     for content in call.content.iter().rev() {
         match content {
             ToolCallContent::Diff(diff) => {
-                return format!("diff {}", reveal(&display(&diff.path, &cwd)));
+                let (added, removed) =
+                    diff_size(diff.old_text.as_deref().unwrap_or(""), &diff.new_text);
+                let what = if diff.old_text.is_none() {
+                    "new file"
+                } else {
+                    "diff"
+                };
+                return format!(
+                    "{what} {} (+{added} −{removed})",
+                    reveal(&display(&diff.path, &cwd))
+                );
             }
             ToolCallContent::Content(wrapped) => {
                 if let Some(text) = wrapped.content.as_text() {
@@ -2872,7 +3343,7 @@ fn tail(text: &str) -> String {
     }
     let skipped = lines.len() - OUTPUT_LINES;
     format!(
-        "[dim]… {skipped} lines above[/]\n{}",
+        "[dim]… {skipped} lines above (F4 shows them all)[/]\n{}",
         rich_intuituive::rich::markup::escape(&lines[skipped..].join("\n"))
     )
 }
@@ -2909,6 +3380,14 @@ mod tests {
         assert_eq!(say_keys("]/n"), "]/n");
         assert_eq!(say_keys("A"), "A");
         assert_eq!(say_keys("ctrl++"), "Ctrl++");
+    }
+
+    #[test]
+    fn a_changes_size_counts_the_lines_between_what_stayed() {
+        assert_eq!(diff_size("a\nb\nc\n", "a\nX\nc\n"), (1, 1));
+        assert_eq!(diff_size("", "a\nb\n"), (2, 0));
+        assert_eq!(diff_size("a\nb\n", "a\nb\n"), (0, 0));
+        assert_eq!(diff_size("a\nb\nc\n", "a\nc\n"), (0, 1));
     }
 
     #[test]

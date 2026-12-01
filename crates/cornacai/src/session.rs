@@ -116,6 +116,23 @@ pub struct Session {
     pub prompt: Signal<String>,
     /// Terminal output by terminal id, as the agent last read it.
     pub terminals: Signal<HashMap<String, String>>,
+    /// The terminals whose output was cut to their byte limit before
+    /// Cornacai read it: their start is gone.
+    pub(crate) cut: Signal<HashSet<String>>,
+    /// Whether the transcript follows its end; when not, how many entries
+    /// had arrived when the reader last saw the end.
+    pub(crate) follow: Signal<bool>,
+    pub(crate) seen: Signal<usize>,
+    /// The transcript's first row in view, kept across tab switches.
+    pub(crate) offset: Signal<u64>,
+    /// An entry to bring to the top of the transcript.
+    pub(crate) reveal: Signal<Option<usize>>,
+    /// The tool call chosen in the activity list, by entry: entries are
+    /// only ever added, so an index keeps naming the same one as it
+    /// updates.
+    pub(crate) selected: Signal<Option<usize>>,
+    /// The tool calls a permission prompt is open for now.
+    pub(crate) asking: Signal<HashSet<String>>,
 }
 
 /// What the user was asked in a session, and what they chose.
@@ -154,7 +171,39 @@ impl Session {
             restoring: signal(false),
             prompt: signal(String::new()),
             terminals: signal(HashMap::new()),
+            cut: signal(HashSet::new()),
+            follow: signal(true),
+            seen: signal(0),
+            offset: signal(0),
+            reveal: signal(None),
+            selected: signal(None),
+            asking: signal(HashSet::new()),
         }
+        .watched()
+    }
+
+    /// While the transcript follows its end, everything in it has been
+    /// seen.
+    fn watched(self) -> Session {
+        let (follow, seen, entries) = (self.follow, self.seen, self.entries);
+        watch(
+            move || (follow.get(), entries.with(Vec::len)),
+            move |(follow, len), _| {
+                if follow {
+                    seen.set(len);
+                }
+            },
+        );
+        self
+    }
+
+    /// How many entries arrived since the reader left the end: none while
+    /// it follows. Streaming into an answer already there is not counted.
+    pub(crate) fn unseen(&self) -> usize {
+        if self.follow.get() {
+            return 0;
+        }
+        self.entries.with(Vec::len).saturating_sub(self.seen.get())
     }
 
     /// Add an entry at the end.

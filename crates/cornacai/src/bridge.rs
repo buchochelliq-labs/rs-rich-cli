@@ -115,7 +115,12 @@ impl Bridge {
         if let Ok(out) = self.terminals.output(request) {
             let (ui, request) = (self.ui, request.clone());
             self.run(move || {
-                ui.terminal_output(&request.session_id, &request.terminal_id.0, out.output)
+                ui.terminal_output(
+                    &request.session_id,
+                    &request.terminal_id.0,
+                    out.output,
+                    out.truncated,
+                )
             });
         }
     }
@@ -264,8 +269,8 @@ impl rich_acp::Client for Bridge {
     ) -> Result<TerminalOutputResponse, RpcError> {
         let out = self.terminals.output(&request)?;
         let (ui, shown) = (self.ui, request.clone());
-        let text = out.output.clone();
-        self.run(move || ui.terminal_output(&shown.session_id, &shown.terminal_id.0, text));
+        let (text, cut) = (out.output.clone(), out.truncated);
+        self.run(move || ui.terminal_output(&shown.session_id, &shown.terminal_id.0, text, cut));
         Ok(out)
     }
 

@@ -229,21 +229,22 @@ fn a_change_in_a_permission_prompt_is_shown_as_a_diff_to_accept_or_reject() {
     // Changes applied without a prompt say why: the mode, or the
     // "always" chosen.
     assert!(
-        text.contains("diff a.txt · applied without asking, in Accept edits mode"),
+        text.contains("diff a.txt (+1 −1) · applied without asking, in Accept edits mode"),
         "{text}"
     );
     assert!(
         text.contains(
-            "diff e.txt · applied without asking: you chose “Yes, allow all edits during"
+            "diff e.txt (+1 −1) · applied without asking: you chose “Yes, allow all edits during"
         ),
         "{text}"
     );
     // Those asked about say nothing of the kind.
     for asked in ["b.txt", "c.txt", "d.txt"] {
-        assert!(
-            !text.contains(&format!("diff {asked} · applied")),
-            "{asked}: {text}"
-        );
+        let line = text
+            .lines()
+            .find(|l| l.contains(&format!("diff {asked} (")))
+            .unwrap_or_else(|| panic!("{asked}: {text}"));
+        assert!(!line.contains("applied"), "{asked}: {text}");
     }
     finish(&mut driver, &handle);
 }
@@ -1014,5 +1015,143 @@ fn a_write_under_review_when_the_agent_goes_is_not_written() {
         std::fs::read_to_string(dir.join("notes.txt")).unwrap(),
         "old text\n"
     );
+    finish(&mut driver, &handle);
+}
+
+// Transcript navigation, activity and inspection (#871).
+
+#[test]
+fn reading_back_keeps_its_place_and_the_activity_list_goes_to_a_call() {
+    let dir = workspace("activity");
+    let (mut driver, handle) = start("activity.jsonl", &dir);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Do the work");
+    wait_for(&mut driver, "Meanwhile 20", WAIT);
+    // At the end, nothing waits below.
+    assert!(!screen(&driver).contains("reading back"));
+    // The reader scrolls up while the agent is still working.
+    driver.wheel(10, 10, -3);
+    wait_for(
+        &mut driver,
+        "↑ reading back · Alt+L returns to the latest",
+        WAIT,
+    );
+    // The activity list counts the calls by status, live, and goes to the
+    // running one without opening it.
+    driver.press("f3");
+    wait_for(&mut driver, "Activity · Session 1", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("1 all (38)"), "{text}");
+    assert!(text.contains("2 running (1)"), "{text}");
+    assert!(text.contains("3 failed (1)"), "{text}");
+    assert!(text.contains("4 asking you (0)"), "{text}");
+    driver.press("3");
+    driver.settle();
+    let text = screen(&driver);
+    assert!(text.contains("Broken build"), "{text}");
+    assert!(!text.contains("Quick look 1 "), "{text}");
+    driver.press("2");
+    driver.settle();
+    driver.press("enter");
+    wait_for(&mut driver, "▶ execute Slow tests", WAIT);
+    let top = |driver: &Driver| {
+        driver
+            .screen()
+            .plain()
+            .iter()
+            .skip(1)
+            .find(|l| !l.trim().is_empty())
+            .cloned()
+            .unwrap_or_default()
+    };
+    assert!(top(&driver).contains("Slow tests"), "{}", screen(&driver));
+    // The rest arrives: the call finishes, new entries are counted, and
+    // the view and the selection stay where they were.
+    wait_for(&mut driver, "↓ 4 new entries below", WAIT);
+    wait_for(&mut driver, "slow finished", WAIT);
+    let text = screen(&driver);
+    assert!(top(&driver).contains("▶ execute Slow tests"), "{text}");
+    assert!(!text.contains("Batch two."), "{text}");
+    // Alt+L follows the end again.
+    driver.press("alt+l");
+    wait_for(&mut driver, "Batch two.", WAIT);
+    assert!(!screen(&driver).contains("new entries below"));
+    // F4 shows the selected call whole.
+    driver.press("f4");
+    wait_for(&mut driver, "─ Tool call ─", WAIT);
+    assert!(screen(&driver).contains("slow finished"));
+    driver.press("escape");
+    // The long output: its card shows the last 40 lines; inspected, all
+    // 60, from the first.
+    driver.press("f3");
+    wait_for(&mut driver, "Activity", WAIT);
+    driver.press("1");
+    for _ in 0..15 {
+        driver.press("down");
+    }
+    driver.press("i");
+    wait_for(&mut driver, "60 lines: all the agent sent", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("Long listing"), "{text}");
+    assert!(text.contains("│ out 1 "), "{text}");
+    assert!(text.contains("\"command\": \"ls -R\""), "{text}");
+    driver.press("escape");
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn each_tab_keeps_its_own_reading_place() {
+    let dir = workspace("tabs-place");
+    let (mut driver, handle) = start("activity.jsonl", &dir);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Do the work");
+    wait_for(&mut driver, "Meanwhile 20", WAIT);
+    driver.wheel(10, 10, -5);
+    wait_for(&mut driver, "reading back", WAIT);
+    let before = screen(&driver);
+    // A second tab, then back: the first is where it was left.
+    driver.press("ctrl+n");
+    wait_for(&mut driver, "2 Session 2", WAIT);
+    driver.press("alt+1");
+    driver.settle();
+    let after = screen(&driver);
+    let body = |s: &str| s.lines().skip(1).take(20).collect::<Vec<_>>().join("\n");
+    assert_eq!(body(&before), body(&after));
+    let _ = handle;
+}
+
+/// Past what a plain scroll view holds (4000 rows): the end still shows,
+/// and the start is still there to scroll to.
+#[test]
+fn a_long_conversation_shows_its_end() {
+    let dir = workspace("long");
+    let mut steps = vec![
+        r#"{"client": {"id": 0, "method": "initialize"}}"#.to_string(),
+        r#"{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}"#.into(),
+        r#"{"client": {"id": 1, "method": "session/new"}}"#.into(),
+        r#"{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "s"}}}"#.into(),
+        r#"{"client": {"id": 2, "method": "session/prompt"}}"#.into(),
+    ];
+    for n in 1..=2500 {
+        steps.push(format!(
+            r#"{{"agent": {{"jsonrpc": "2.0", "method": "session/update", "params": {{"sessionId": "s", "update": {{"sessionUpdate": "tool_call", "toolCallId": "c{n}", "title": "Call {n}", "kind": "read", "status": "completed", "content": [{{"type": "content", "content": {{"type": "text", "text": "result {n}"}}}}]}}}}}}}}"#
+        ));
+    }
+    steps.push(
+        r#"{"agent": {"jsonrpc": "2.0", "id": 2, "result": {"stopReason": "end_turn"}}}"#.into(),
+    );
+    let transcript = Transcript::parse(&steps.join("\n")).unwrap();
+    let options = Options::new(
+        Launch::Replay {
+            transcript,
+            timeout: Some(WAIT),
+        },
+        &dir,
+    );
+    let (mut driver, handle) = start_with(options);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Read everything");
+    wait_for(&mut driver, "Call 2500", Duration::from_secs(30));
+    assert!(screen(&driver).contains("result 2500"));
     finish(&mut driver, &handle);
 }

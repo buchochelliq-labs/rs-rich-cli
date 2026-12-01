@@ -81,12 +81,19 @@ Cornacai are kept inside.
 - **The conversation.** Your prompts, the agent's answers as Markdown,
   streaming in, and its thoughts folded under **Thinking**. The view
   follows the end while the agent writes; scroll up and it stays where you
-  are, and End (or scrolling back down) follows again.
+  are, however the answers above or below it grow, and a line under it
+  counts what has arrived since (`↓ 3 new entries below`: messages, tool
+  calls and notices, not each streamed word). Alt+L, or scrolling back to
+  the end, follows again. Each tab keeps its own place, and its cards
+  stay folded or open as you left them. Only the entries near the view
+  are built, so a long conversation costs a screenful.
 - **Tool calls** are folded cards: the kind and the agent's title, a
   status at the right (pending, a spinner while it runs, `✓` or
-  `✗ failed`), and a one-line summary while folded: the file, or the
-  output's last line. Enter or a click unfolds one: its command, its
-  output, its diffs and its terminals' output.
+  `✗ failed`), and a one-line summary while folded: the file and the size
+  of its change (`diff src/main.rs (+3 −1)`), or the output's last line.
+  Enter or a click unfolds one: its command, its output (its last 40
+  lines), its diffs and its terminals' output. The summary describes what
+  the agent sent; only the status says whether it succeeded.
 - **The plan,** when the agent has one, above the prompt: `✓` done, `▸`
   under way, `○` to do. Each plan update replaces it whole.
 - **The prompt,** which grows to six rows, then scrolls; its title says
@@ -110,6 +117,9 @@ Cornacai are kept inside.
 | Alt+N, Alt+P, Alt+1 … Alt+9 | The next, the previous, or the numbered session |
 | Ctrl+T | Open or close the shell pane (and move into or out of it) |
 | F2 | The agent's log (what it wrote to its standard error) |
+| F3 | The session's activity: its tool calls, by status |
+| F4 | Inspect a tool call whole: the one chosen in F3, else the last |
+| Alt+L | Back to the latest, following the end again |
 | Ctrl+R | Restart the agent, for every tab; at once when it has disconnected |
 | Ctrl+Q | Quit |
 
@@ -129,6 +139,9 @@ shell.toggle = "ctrl+t"
 log.show = "f2"
 app.quit = "ctrl+q"
 agent.restart = "ctrl+r"
+activity.show = "f3"
+tool.inspect = "f4"
+transcript.latest = "alt+l"
 turn.cancel = "escape"
 ```
 
@@ -255,6 +268,23 @@ already): the agent replays the conversation into it, and you go on from
 there. `cornacai --resume ID` starts with one, and `cornacai --sessions`
 lists them all. An agent without `session/load` says so, and `--resume`
 opens a new session instead.
+
+## Activity and tool output
+
+**F3** lists the session's tool calls as they are now, with their status
+and summary, and counts them by filter: `1` all, `2` running (pending or
+under way), `3` failed, `4` asking you (a permission prompt is open for
+it); Tab cycles. It opens no card and moves nothing. Enter goes to the
+one picked: it is marked `▶` and brought to the top of the conversation,
+and stays marked as it updates. `i` inspects it.
+
+**F4** shows a tool call whole (the one marked, else the last): its
+arguments as the agent sent them, its output whole (not the card's last
+40 lines), every hunk of each diff, its terminals' output, and its raw
+output. Each part says how much of it is there: an output is all the
+agent sent (an agent may shorten one itself, and the protocol does not
+say when); a terminal that dropped its start for its byte limit says
+that no fuller output exists. Only the rows in view are built.
 
 ## When a turn will not stop, or the agent goes
 

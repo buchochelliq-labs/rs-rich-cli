@@ -9,6 +9,28 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Cornacai: reading a long conversation, activity and tool output (#871)
+
+- **The transcript keeps your place.** Scrolled up, the view stays put
+  however entries above or below it grow, and a line counts the entries
+  that arrived since (not each streamed chunk); Alt+L follows the end
+  again. Each tab keeps its own place. Only the entries near the view are
+  built (intuiTUIve's `scroll_virtual`), so a conversation past the 4000
+  rows a plain scroll view holds still shows its end.
+- **F3, the activity list:** the session's tool calls, live, filtered by
+  all, running, failed and asking you, with counts; Enter marks one `▶`
+  and brings it to the top without opening it, and the mark stays as it
+  updates; `i` inspects it.
+- **F4, a tool call whole:** arguments, the full output (the card shows
+  its last 40 lines), every hunk of each diff, terminal output, raw
+  output; each part says how much is there, and a terminal cut to its
+  byte limit says so.
+- Card summaries give a change's size (`diff a.txt (+1 −1)`); a card's
+  body is rebuilt only when its content changes, not on each status
+  update.
+- **intuiTUIve:** `Node::reveal_item` on `scroll_virtual` brings an item to
+  the top of the view from code.
+
 ### Cornacai: cancellation, disconnection and recovery you can see (#869)
 
 - **A turn ends when the agent says so.** The prompt's title reads
