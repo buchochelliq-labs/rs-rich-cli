@@ -335,7 +335,10 @@ fn a_screen_keeps_wide_characters_and_links() {
     );
 }
 
-#[cfg(feature = "markdown")]
+// Code blocks read back as code only when they are drawn with a background,
+// which rich's Markdown gives them with `syntax`; without it they are plain
+// text and nothing tells them from prose.
+#[cfg(all(feature = "markdown", feature = "syntax"))]
 #[test]
 fn a_rendered_markdown_document_reads_back() {
     let source = "# Report\n\nSee [the docs](https://example.com) for **more**.\n\n\
@@ -395,7 +398,10 @@ fn a_code_block_keeps_lines_that_look_like_structure() {
     );
 }
 
-#[cfg(feature = "markdown")]
+// Code blocks read back as code only when they are drawn with a background,
+// which rich's Markdown gives them with `syntax`; without it they are plain
+// text and nothing tells them from prose.
+#[cfg(all(feature = "markdown", feature = "syntax"))]
 #[test]
 fn a_rendered_code_block_with_markers_stays_one_block() {
     let source = "```yaml\nname: x\n- item\n---\n```";
