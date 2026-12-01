@@ -69,5 +69,9 @@ polars = { version = "0.52", default-features = false, optional = true }
 serde = { version = "1", features = ["derive"] }
 
 [[example]]
+name = "guide_polars"
+required-features = ["polars-lazy"]
+
+[[example]]
 name = "guide_schemas"
 required-features = ["er"]
