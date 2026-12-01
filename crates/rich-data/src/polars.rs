@@ -540,6 +540,10 @@ fn integer(value: &AnyValue<'_>) -> Option<i128> {
 
 /// A plain value: numbers as numbers, the rest as text.
 fn plain(value: &AnyValue<'_>) -> Value {
+    // Above `i128::MAX`, `integer` saturates, so read unsigned 128-bit values whole.
+    if let AnyValue::UInt128(n) = *value {
+        return i64::try_from(n).map_or(Value::Float(n as f64), Value::Int);
+    }
     if let Some(n) = integer(value) {
         return i64::try_from(n).map_or(Value::Float(n as f64), Value::Int);
     }
@@ -563,6 +567,19 @@ mod tests {
 
     fn frame(columns: Vec<Column>) -> DataFrame {
         DataFrame::new(columns).unwrap()
+    }
+
+    #[test]
+    fn large_unsigned_128_bit_values_are_not_clamped() {
+        assert_eq!(
+            plain(&AnyValue::UInt128(u128::MAX)),
+            Value::Float(u128::MAX as f64)
+        );
+        assert_eq!(
+            plain(&AnyValue::UInt128(1 << 127)),
+            Value::Float((1u128 << 127) as f64)
+        );
+        assert_eq!(plain(&AnyValue::UInt128(7)), Value::Int(7));
     }
 
     #[test]
