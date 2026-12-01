@@ -485,7 +485,7 @@ impl<T> Select<T> {
             .into_iter()
             .map(|index| self.items[index].label.clone())
             .collect();
-        let offset = self.list.offset();
+        let offset = self.offset();
         self.list.clear_selection(items.len());
         for (index, item) in items.iter().enumerate() {
             if marked.contains(&item.label) {
@@ -668,6 +668,21 @@ impl<T> Select<T> {
         self.list.follow(self.shown());
     }
 
+    /// The first row shown: the list's offset, scrolled just enough that
+    /// the focused row is among the rows shown now. Show-more's block takes
+    /// rows from the list after the cursor last moved, so the page can be
+    /// shorter than when the offset was set.
+    fn offset(&self) -> usize {
+        let (cursor, offset, page) = (self.list.cursor(), self.list.offset(), self.shown());
+        if cursor < offset {
+            cursor
+        } else if cursor >= offset + page {
+            cursor + 1 - page
+        } else {
+            offset
+        }
+    }
+
     fn step(&mut self, delta: isize) {
         self.list.step(delta, self.shown());
     }
@@ -683,6 +698,8 @@ impl<T> Select<T> {
         if matches!(event, Event::Key(_) | Event::Paste(_) | Event::Mouse(_)) {
             self.status = None;
         }
+        // The page as last drawn, which show-more may have shortened.
+        self.list.set_offset(self.offset());
         let flow = self.event_inner(event, context.width);
         match &flow {
             Some(Flow::Done(indices)) => {
@@ -910,7 +927,7 @@ impl<T> Select<T> {
                 if border && in_list {
                     self.divider.press(column, left);
                 } else if in_list && (layout != PreviewLayout::Right || column < left) {
-                    let position = self.list.offset() + row - top;
+                    let position = self.offset() + row - top;
                     if position < self.filter.len() {
                         if self.clicked == Some(position) && position == self.list.cursor() {
                             return self.pick_focused();
@@ -1057,7 +1074,7 @@ impl<T> Select<T> {
     /// at a steady height.
     pub fn list_lines(&self, width: usize) -> Vec<Vec<Segment>> {
         let rows = self.rows();
-        let mut lines: Vec<Vec<Segment>> = (self.list.offset()..self.filter.len())
+        let mut lines: Vec<Vec<Segment>> = (self.offset()..self.filter.len())
             .take(rows)
             .map(|position| self.row(position, width))
             .collect();

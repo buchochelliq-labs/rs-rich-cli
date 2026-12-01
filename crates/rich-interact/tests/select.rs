@@ -385,3 +385,22 @@ fn show_more_takes_rows_from_the_list_not_the_footer() {
         "{frame}"
     );
 }
+
+#[test]
+fn show_more_keeps_the_focused_row_in_view() {
+    // Down the list, then ctrl+e: the block takes rows from the list, and
+    // the list scrolls so the focused row and its pointer stay on screen.
+    let long = "word ".repeat(80);
+    let items: Vec<Item<String>> = (0..20)
+        .map(|n| Item::new(n.to_string(), format!("{n} {long}")))
+        .collect();
+    let select = Select::new("Pick", items).preview(PreviewLayout::Hidden);
+    let script = Script::new().keys("down down down down down ctrl+e enter");
+    let (outcome, record) = headless::run(select, script, 60, 12);
+    assert_eq!(outcome.unwrap(), Outcome::Done("5".to_string()));
+    let frame = before_answer(&record);
+    assert!(
+        frame.lines().any(|line| line.starts_with("❯ 5 word")),
+        "{frame}"
+    );
+}
