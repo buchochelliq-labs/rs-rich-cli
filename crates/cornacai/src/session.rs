@@ -57,6 +57,22 @@ pub enum Entry {
     Notice(String),
 }
 
+/// Where a session's prompt turn is. A turn ends only when the agent
+/// answers its `session/prompt` (or the agent goes): asking it to cancel,
+/// and the time that passes after, do not end it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Turn {
+    /// No prompt is running.
+    #[default]
+    Idle,
+    /// A prompt is running.
+    Running,
+    /// `session/cancel` was sent; the turn has not ended yet.
+    Cancelling,
+    /// The cancel's grace period passed and the turn has still not ended.
+    Stalled,
+}
+
 /// One session: its id (once `session/new` answers), its title and its
 /// conversation. `Copy`: every field is a signal.
 #[derive(Clone, Copy)]
@@ -82,8 +98,20 @@ pub struct Session {
     /// Whether `session/load` is replaying its history: what arrives then
     /// was decided before.
     pub(crate) replaying: Signal<bool>,
-    /// Whether a turn is running.
+    /// Whether a turn is running (or the session is being opened).
     pub busy: Signal<bool>,
+    /// The prompt turn's state.
+    pub(crate) turn: Signal<Turn>,
+    /// The running turn's number, unique in the app: what a turn's end is
+    /// checked against, so an old turn's end cannot end a newer one.
+    pub(crate) turn_id: Signal<u64>,
+    /// The session's id under an agent that has since gone, kept to reopen
+    /// it when the agent restarts.
+    pub(crate) previous: Signal<Option<SessionId>>,
+    /// Whether the agent is replaying the history of a session reopened
+    /// after a restart: the conversation is on screen already, so what
+    /// arrives is not shown again.
+    pub(crate) restoring: Signal<bool>,
     /// The prompt being written.
     pub prompt: Signal<String>,
     /// Terminal output by terminal id, as the agent last read it.
@@ -120,6 +148,10 @@ impl Session {
             asks: signal(Asks::default()),
             replaying: signal(false),
             busy: signal(false),
+            turn: signal(Turn::Idle),
+            turn_id: signal(0),
+            previous: signal(None),
+            restoring: signal(false),
             prompt: signal(String::new()),
             terminals: signal(HashMap::new()),
         }

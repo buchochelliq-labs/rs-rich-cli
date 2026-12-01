@@ -11,6 +11,7 @@
 //!   messages that are not JSON);
 //! - `{"quiet": ms}`: the client must send nothing for this long;
 //! - `{"close": "input"}`: the agent stops reading its input;
+//! - `{"close": "output"}`: the agent closes its output (exits);
 //! - `{"note": "..."}`: ignored.
 //!
 //! `$WORKSPACE` in a transcript is replaced by the test's workspace.

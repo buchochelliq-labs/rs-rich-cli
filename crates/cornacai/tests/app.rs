@@ -843,3 +843,176 @@ fn the_tab_line_and_hints_row_are_intuituives_tabs_and_key_hints() {
     wait_for(&mut driver, "Answer from one.", WAIT);
     finish(&mut driver, &handle);
 }
+
+// Cancellation, disconnection and recovery (#869).
+
+#[test]
+fn a_cancelled_turn_ends_when_the_agent_says_so() {
+    let dir = workspace("cancel");
+    let (mut driver, handle) = start("cancel.jsonl", &dir);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Take your time");
+    wait_for(&mut driver, "Working on it", WAIT);
+    driver.press("escape");
+    wait_for(&mut driver, "The turn was cancelled.", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("Cancelling…"), "{text}");
+    assert!(text.contains("╭─ Prompt"), "{text}");
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn a_cancel_that_cannot_be_sent_says_so_and_the_turn_goes_on() {
+    let dir = workspace("cancel-unsent");
+    let (mut driver, handle) = start("cancel_unsent.jsonl", &dir);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Go");
+    wait_for(&mut driver, "Working on it", WAIT);
+    driver.press("escape");
+    wait_for(&mut driver, "The cancel was not sent:", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("the agent is working"), "{text}");
+    assert!(!text.contains("Cancelling…"), "{text}");
+    // The agent ends the turn itself.
+    wait_for(&mut driver, "and done.", WAIT);
+    wait_for(&mut driver, "╭─ Prompt", WAIT);
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn an_ignored_cancel_stalls_without_a_second_prompt_and_a_restart_recovers() {
+    let dir = workspace("cancel-ignored");
+    let options = replay("cancel_ignored.jsonl", &dir)
+        .cancel_grace(Duration::from_millis(500))
+        .then_replay(fixture("restart_load.jsonl"));
+    let (mut driver, handle) = start_with(options);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Do it");
+    wait_for(&mut driver, "Working on it", WAIT);
+    driver.press("escape");
+    wait_for(&mut driver, "cancelling…", WAIT);
+    // The grace passes: the tab says so, and the turn stays open.
+    driver.advance(Duration::from_secs(1));
+    wait_for(&mut driver, "The agent has not stopped", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("the agent has not stopped"), "{text}");
+    assert!(text.contains("Ctrl+R restarts the agent"), "{text}");
+    // No second prompt starts: the draft stays (and the transcript's
+    // quiet step would fail on one).
+    send(&mut driver, "And now?");
+    wait_for(&mut driver, "The turn is still ending", WAIT);
+    assert!(screen(&driver).contains("And now?"));
+    // Restarting asks first, and says what it affects.
+    driver.press("ctrl+r");
+    wait_for(&mut driver, "Restart the agent?", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("this tab uses it"), "{text}");
+    assert!(text.contains("(cancelling: interrupted)"), "{text}");
+    assert!(text.contains("Each tab's session is reopened"), "{text}");
+    driver.press("y");
+    wait_for(&mut driver, "Reconnected:", WAIT);
+    wait_for(&mut driver, "stubborn 2", WAIT);
+    let text = screen(&driver);
+    // The conversation stays; the agent's replay of it is not shown again,
+    // nor what the old agent sent after it was replaced.
+    assert!(text.contains("Working on it"), "{text}");
+    assert!(
+        text.contains("The agent was restarted during this turn"),
+        "{text}"
+    );
+    assert!(!text.contains("REPLAYED history"), "{text}");
+    assert!(!text.contains("LATE from the old agent"), "{text}");
+    assert!(!text.contains("before the cancel took effect"), "{text}");
+    // The draft kept through it all is sent to the reopened session.
+    driver.press("enter");
+    wait_for(&mut driver, "Fresh answer.", WAIT);
+    wait_for(&mut driver, "╭─ Prompt", WAIT);
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn a_disconnection_reaches_every_tab_and_keeps_drafts_and_transcripts() {
+    let dir = workspace("disconnect");
+    let options = replay("disconnect.jsonl", &dir).then_replay(fixture("restart_new.jsonl"));
+    let (mut driver, handle) = start_with(options);
+    wait_for(&mut driver, "Prompt", WAIT);
+    driver.press("ctrl+n");
+    wait_for(&mut driver, "2 Session 2", WAIT);
+    wait_for(&mut driver, "Prompt", WAIT);
+    driver.press("ctrl+n");
+    wait_for(&mut driver, "3 Session 3", WAIT);
+    wait_for(&mut driver, "Prompt", WAIT);
+    driver.type_text("unsent draft");
+    driver.press("alt+1");
+    send(&mut driver, "One");
+    wait_for(&mut driver, "Partial one", WAIT);
+    driver.press("alt+2");
+    send(&mut driver, "Two");
+    wait_for(&mut driver, "Partial two", WAIT);
+    wait_for(&mut driver, "The agent disconnected during this turn", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("What it finished is not known"), "{text}");
+    assert!(
+        text.contains("the agent disconnected (Ctrl+R restarts it)"),
+        "{text}"
+    );
+    driver.press("alt+1");
+    wait_for(&mut driver, "Partial one", WAIT);
+    assert!(screen(&driver).contains("The agent disconnected during this turn"));
+    // The idle tab is told too, and its draft stays, even when sent.
+    driver.press("alt+3");
+    wait_for(&mut driver, "unsent draft", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("The agent disconnected:"), "{text}");
+    assert!(!text.contains("during this turn"), "{text}");
+    driver.press("enter");
+    wait_for(&mut driver, "Your prompt is kept", WAIT);
+    assert!(screen(&driver).contains("unsent draft"));
+    // Once gone, Ctrl+R restarts at once. This agent cannot reopen
+    // sessions: each tab goes on in a new one, and says so.
+    driver.press("ctrl+r");
+    wait_for(&mut driver, "Reconnected in a new session", WAIT);
+    wait_for(&mut driver, "╭─ Prompt", WAIT);
+    driver.press("enter");
+    wait_for(&mut driver, "❯ unsent draft", WAIT);
+    driver.press("alt+1");
+    wait_for(&mut driver, "Partial one", WAIT);
+    assert!(screen(&driver).contains("Reconnected in a new session"));
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn a_permission_prompt_open_when_the_agent_goes_asks_nothing_more() {
+    let dir = workspace("perm-gone");
+    let (mut driver, handle) = start("permission_disconnect.jsonl", &dir);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Edit it");
+    wait_for(&mut driver, "1 Allow once", WAIT);
+    wait_for(&mut driver, "This no longer asks anything", WAIT);
+    assert!(screen(&driver).contains("the agent disconnected"));
+    // Choosing sends nothing (the transcript is over); Esc closes it.
+    driver.press("1");
+    driver.settle();
+    assert!(!screen(&driver).contains("1 Allow once"));
+    wait_for(&mut driver, "The agent disconnected during this turn", WAIT);
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn a_write_under_review_when_the_agent_goes_is_not_written() {
+    let dir = workspace("write-gone");
+    std::fs::write(dir.join("notes.txt"), "old text\n").unwrap();
+    let (mut driver, handle) = start("write_disconnect.jsonl", &dir);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Edit notes");
+    wait_for(&mut driver, "Review the edit", WAIT);
+    wait_for(&mut driver, "This no longer asks anything", WAIT);
+    driver.press("y");
+    driver.settle();
+    assert!(!screen(&driver).contains("Review the edit"));
+    assert_eq!(
+        std::fs::read_to_string(dir.join("notes.txt")).unwrap(),
+        "old text\n"
+    );
+    finish(&mut driver, &handle);
+}

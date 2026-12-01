@@ -35,7 +35,8 @@ Options:
 Keys: Enter sends, Alt+Enter adds a line, @ names a file, Esc cancels the
 turn, Ctrl+N opens a session, Ctrl+O reopens an earlier one, Alt+N and
 Alt+P switch sessions (Alt+1…9 picks one), Ctrl+T the shell pane, F2 the
-agent's log, Ctrl+Q quits.
+agent's log, Ctrl+R restarts the agent (every tab keeps its conversation
+and draft), Ctrl+Q quits.
 
 The configuration is cornacai/config.toml in $XDG_CONFIG_HOME (else
 ~/.config); the sessions kept are cornacai/sessions.jsonl in
@@ -195,9 +196,12 @@ fn start(args: Args) -> Result<(), String> {
     let cwd = cwd
         .canonicalize()
         .map_err(|e| format!("{}: {e}", cwd.display()))?;
-    let launch = match fake_agent() {
-        Some(launch) => launch,
-        None => Launch::Command(choose_agent(args.agent, &config, path.as_deref())?),
+    let (launch, restarts) = match fake_agent() {
+        Some(fake) => fake,
+        None => (
+            Launch::Command(choose_agent(args.agent, &config, path.as_deref())?),
+            Vec::new(),
+        ),
     };
     let shell = args.shell.or(config.shell).unwrap_or_else(|| {
         vec![
@@ -209,7 +213,9 @@ fn start(args: Args) -> Result<(), String> {
     });
     let mut options = Options::new(launch, cwd)
         .shell_command(shell)
-        .pty(args.pty || config.pty);
+        .pty(args.pty || config.pty)
+        .cancel_grace(config.cancel_grace);
+    options.replays = restarts;
     if let Some(path) = SessionStore::default_path() {
         options = options.session_store(SessionStore::new(path));
     }
@@ -286,19 +292,24 @@ fn choose_agent(
 }
 
 /// With the test-only `fake-agent` feature: the transcript
-/// `CORNACAI_FAKE_AGENT` names, replayed instead of an agent.
+/// The recordings `CORNACAI_FAKE_AGENT` names (a list, as `PATH` is),
+/// replayed instead of an agent: the first, then one per restart.
 #[cfg(feature = "fake-agent")]
-fn fake_agent() -> Option<Launch> {
-    let path = std::env::var_os("CORNACAI_FAKE_AGENT")?;
-    let transcript = rich_acp::replay::Transcript::read(&path)
-        .unwrap_or_else(|e| panic!("{}: {e}", PathBuf::from(&path).display()));
-    Some(Launch::Replay {
+fn fake_agent() -> Option<(Launch, Vec<rich_acp::replay::Transcript>)> {
+    let paths = std::env::var_os("CORNACAI_FAKE_AGENT")?;
+    let mut transcripts = std::env::split_paths(&paths).map(|path| {
+        rich_acp::replay::Transcript::read(&path)
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    });
+    let transcript = transcripts.next()?;
+    let launch = Launch::Replay {
         transcript,
         timeout: None,
-    })
+    };
+    Some((launch, transcripts.collect()))
 }
 
 #[cfg(not(feature = "fake-agent"))]
-fn fake_agent() -> Option<Launch> {
+fn fake_agent() -> Option<(Launch, Vec<rich_acp::replay::Transcript>)> {
     None
 }

@@ -9,6 +9,43 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Cornacai: cancellation, disconnection and recovery you can see (#869)
+
+- **A turn ends when the agent says so.** The prompt's title reads
+  *working*, *cancelling…* after Esc, then *the agent has not stopped* once
+  the grace period passes (10 s, `[turn] cancel_grace`), which says how to
+  ask again or restart. The turn stays open meanwhile, and no other prompt
+  is sent in that session. A cancel that cannot be sent says so.
+- **When the agent exits or closes its connection,** every tab says so,
+  with its exit code and last words; running turns are marked interrupted
+  and not sent again; prompts still open for it say they no longer ask
+  anything, and choosing in them sends and writes nothing; its commands
+  are ended.
+- **Ctrl+R restarts the agent** (asked first while connected, as every tab
+  uses it). Conversations and drafts stay; each tab's session is reopened
+  with `session/load` when offered (its replay not shown again), else
+  continues in a new session that says the agent will not remember.
+  Late updates, turn ends and requests from a replaced agent reach no
+  tab.
+- Starting, signing in, opening, reopening and mode changes wait two
+  minutes for the agent; prompts are never bounded.
+- Library: `Handle::connection` returns an `Arc<Connection>` (a restart
+  replaces it); `Options::cancel_grace` and `Options::then_replay`;
+  `CORNACAI_FAKE_AGENT` takes a list of recordings, one per restart.
+- **rs-rich-acp:** `Client::disconnected`, `Connection::exit_status`,
+  `Connection::set_control_timeout`, `Terminals::kill_all`; the fake
+  agent's output stays open after its last step, as a live agent's does,
+  and the `{"close": "input"}` and `{"close": "output"}` steps make it
+  stop reading or exit.
+
+### Cornacai: two tests that failed on Windows
+
+- `@src/main.rs.` mentioned the file twice on Windows, which opens
+  `main.rs.` as `main.rs`: a mention now reads names as Windows does (no
+  trailing dot or space, no `:` stream), is counted once per file rather
+  than per spelling, and cannot leave the workspace by a drive prefix
+  (`@C:x`). The npm shim test compared paths as strings.
+
 ### ACP: the write guard matches names as the file system does
 
 - `rs-rich-acp`'s `controls_execution` compares names case-insensitively

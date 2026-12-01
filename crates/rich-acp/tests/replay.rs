@@ -500,7 +500,8 @@ fn a_disconnection_is_told_once_after_the_last_update() {
     let transcript = r#"{"client": {"id": 0, "method": "initialize"}}
 {"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}
 {"client": {"id": 1, "method": "session/prompt"}}
-{"agent": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "s", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Half"}}}}}"#;
+{"agent": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "s", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Half"}}}}}
+{"close": "output"}"#;
     let recorder = Arc::new(Recorder::new(Answer::Choose("unused")));
     let (agent, replay) = start(transcript, None, Arc::clone(&recorder));
     init(&agent, ClientCapabilities::none());

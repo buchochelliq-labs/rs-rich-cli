@@ -27,6 +27,10 @@ cornacai --agent "gemini --experimental-acp"
   the agent offers it, from a store of the sessions opened.
 - **Sign-in** with the agent's own methods when it asks, then the request
   goes again.
+- **Turns end when the agent says so:** Esc asks it to cancel, and the
+  tab shows a cancel the agent ignores; when the agent exits every tab
+  says so, and Ctrl+R restarts it, keeping every conversation and draft
+  and sending nothing again.
 - **A shell pane** (Ctrl+T), your own: nothing in it reaches the agent.
   With `--pty`, the agent's commands run on a terminal of their own too.
 - **Agents from the marketplace:** `rich plugin install` records an

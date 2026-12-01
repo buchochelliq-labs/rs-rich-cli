@@ -1,0 +1,11 @@
+{"note": "An agent that stops reading mid-turn: the cancel cannot be written, which the tab says; the turn goes on and ends as the agent says."}
+{"client": {"id": 0, "method": "initialize"}}
+{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}
+{"client": {"id": 1, "method": "session/new"}}
+{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "sess_u"}}}
+{"client": {"id": 2, "method": "session/prompt", "params": {"sessionId": "sess_u"}}}
+{"close": "input"}
+{"agent": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "sess_u", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Working on it"}}}}}
+{"quiet": 1500}
+{"agent": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "sess_u", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": " and done."}}}}}
+{"agent": {"jsonrpc": "2.0", "id": 2, "result": {"stopReason": "end_turn"}}}

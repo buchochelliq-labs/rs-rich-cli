@@ -77,7 +77,7 @@ Cornacai are kept inside.
 
 - **The tabs,** at the top: one per session, titled by the agent when it
   names the session, with `…` while a turn runs; then the agent's name and
-  version as it reports them.
+  version as it reports them, or that it has disconnected.
 - **The conversation.** Your prompts, the agent's answers as Markdown,
   streaming in, and its thoughts folded under **Thinking**. The view
   follows the end while the agent writes; scroll up and it stays where you
@@ -90,8 +90,9 @@ Cornacai are kept inside.
 - **The plan,** when the agent has one, above the prompt: `✓` done, `▸`
   under way, `○` to do. Each plan update replaces it whole.
 - **The prompt,** which grows to six rows, then scrolls; its title says
-  whether the agent is working and the session's mode, by the name the
-  agent gives it, with the keys that change it.
+  whether the agent is working, cancelling, has not stopped, or has
+  disconnected, and the session's mode, by the name the agent gives it,
+  with the keys that change it.
 
 ## Keys
 
@@ -101,7 +102,7 @@ Cornacai are kept inside.
 | Alt+Enter, Shift+Enter | A new line in the prompt |
 | Up, Down on the prompt's first or last line | Earlier prompts, this session's |
 | `@` | Complete a file or directory of the workspace |
-| Esc | Cancel the running turn |
+| Esc | Ask the agent to cancel the running turn (again, if it has not stopped) |
 | Shift+Tab | The session's next mode |
 | Alt+M | Choose the session's mode from a list |
 | Ctrl+N | A new session |
@@ -109,6 +110,7 @@ Cornacai are kept inside.
 | Alt+N, Alt+P, Alt+1 … Alt+9 | The next, the previous, or the numbered session |
 | Ctrl+T | Open or close the shell pane (and move into or out of it) |
 | F2 | The agent's log (what it wrote to its standard error) |
+| Ctrl+R | Restart the agent, for every tab; at once when it has disconnected |
 | Ctrl+Q | Quit |
 
 A click on a tab opens its session too. The row of hints at the bottom
@@ -126,6 +128,7 @@ tab.previous = "alt+p"
 shell.toggle = "ctrl+t"
 log.show = "f2"
 app.quit = "ctrl+q"
+agent.restart = "ctrl+r"
 turn.cancel = "escape"
 ```
 
@@ -253,6 +256,43 @@ there. `cornacai --resume ID` starts with one, and `cornacai --sessions`
 lists them all. An agent without `session/load` says so, and `--resume`
 opens a new session instead.
 
+## When a turn will not stop, or the agent goes
+
+A turn ends only when the agent says it has, so the prompt's title says
+where it is, and nothing claims a turn is over before the agent does:
+
+- **Esc** sends the agent `session/cancel`, and the title reads
+  *cancelling…* until the agent ends the turn. If the cancel cannot be
+  sent (the agent stopped reading), the tab says so, and the turn goes
+  on.
+- **After the grace period** (10 seconds; `[turn] cancel_grace` in the
+  configuration), a turn still open reads *the agent has not stopped*,
+  and the tab says what you can do: wait, press Esc to ask again, or
+  restart the agent. The turn stays open meanwhile, and no other prompt
+  is sent in that session: Enter keeps your draft and says why. A long
+  turn that was never cancelled is never cut short.
+- **When the agent exits or closes its connection,** every tab says so,
+  with how it ended (its exit code) and its last words on standard error.
+  A turn that was running is marked interrupted: what it finished is not
+  known, and Cornacai does not send it again. Prompts still open for it
+  (a permission, a write to review, a command) say they no longer ask
+  anything; what you choose in them is not sent, and a write under review
+  is not written. Commands it started are ended.
+- **Ctrl+R restarts the agent.** It is one process for every tab, so
+  while it is connected Cornacai asks first, listing the tabs and which
+  turns would be interrupted; once it has gone, Ctrl+R starts it again
+  at once. Your conversations and drafts stay as they are. An agent that
+  offers `session/load` reopens each tab's session (what it replays is
+  not shown again, as the tab holds the conversation); one that does not
+  gives each tab a new session, and the tab says the agent will not
+  remember the conversation above it. Nothing is resent: the prompt you
+  were writing is still yours to send.
+
+Answers that arrive late from an agent that was replaced (an update, a
+turn's end, a request) reach no tab. Starting, signing in, opening and
+reopening a session, and changing a mode wait two minutes for the agent;
+a prompt waits as long as it takes.
+
 ## Signing in
 
 Some agents need you to sign in before they open a session or answer.
@@ -299,6 +339,9 @@ terminal = true   # ask about each command
 
 [terminal]
 pty = true        # the agent's commands on a terminal (default: pipes)
+
+[turn]
+cancel_grace = 10 # seconds after Esc before "the agent has not stopped"
 ```
 
 ## As a library
@@ -308,7 +351,10 @@ intuiTUIve `App` and a handle on its connection. With `Launch::Replay`,
 rs-rich-acp's fake agent plays a recorded transcript, which is how the
 crate's tests drive it on intuiTUIve's `Driver` (no agent, no network) and
 how the tape above runs (the binary's test-only `fake-agent` feature reads
-the transcript named by `CORNACAI_FAKE_AGENT`).
+the transcripts named by `CORNACAI_FAKE_AGENT`, a list as `PATH` is: the
+first is the agent, each next one a restart's, as `Options::then_replay`
+gives them). A transcript's `{"close": "output"}` step is the agent
+exiting.
 
 ```rust
 use std::time::Duration;

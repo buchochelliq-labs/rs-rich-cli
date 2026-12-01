@@ -176,13 +176,20 @@ impl AgentTerminals {
         let _ = lock(&terminal.host).kill();
         Ok(())
     }
+
+    /// Ends every command still running, on pipes or a PTY: the agent
+    /// that asked for them has gone, and no one is left to release them.
+    pub fn kill_all(&self) {
+        for terminal in lock(&self.ptys).values() {
+            let _ = lock(&terminal.host).kill();
+        }
+        self.pipes.kill_all();
+    }
 }
 
 impl Drop for AgentTerminals {
     fn drop(&mut self) {
-        for terminal in lock(&self.ptys).values() {
-            let _ = lock(&terminal.host).kill();
-        }
+        self.kill_all();
     }
 }
 

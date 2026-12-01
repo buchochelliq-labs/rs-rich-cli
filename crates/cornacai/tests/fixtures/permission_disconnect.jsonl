@@ -1,0 +1,9 @@
+{"note": "The agent exits while its permission prompt is open: the prompt says it no longer asks anything, and choosing sends nothing."}
+{"client": {"id": 0, "method": "initialize"}}
+{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}
+{"client": {"id": 1, "method": "session/new"}}
+{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "sess_p"}}}
+{"client": {"id": 2, "method": "session/prompt", "params": {"sessionId": "sess_p"}}}
+{"agent": {"jsonrpc": "2.0", "id": "perm-1", "method": "session/request_permission", "params": {"sessionId": "sess_p", "toolCall": {"toolCallId": "call_1", "title": "Editing config.json", "kind": "edit"}, "options": [{"optionId": "allow-once", "name": "Allow once", "kind": "allow_once"}, {"optionId": "reject-once", "name": "Reject", "kind": "reject_once"}]}}}
+{"quiet": 300}
+{"close": "output"}

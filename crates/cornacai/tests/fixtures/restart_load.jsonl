@@ -1,0 +1,9 @@
+{"note": "The agent restarted: it offers session/load, so the tab's session is reopened; its replay is not shown again. The draft kept through the restart is then sent."}
+{"client": {"id": 0, "method": "initialize"}}
+{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1, "agentCapabilities": {"loadSession": true}, "agentInfo": {"name": "stubborn", "version": "2"}}}}
+{"client": {"id": 1, "method": "session/load", "params": {"sessionId": "sess_a"}}}
+{"agent": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "sess_a", "update": {"sessionUpdate": "user_message_chunk", "content": {"type": "text", "text": "REPLAYED history"}}}}}
+{"agent": {"jsonrpc": "2.0", "id": 1, "result": {}}}
+{"client": {"id": 2, "method": "session/prompt", "params": {"sessionId": "sess_a", "prompt": [{"type": "text", "text": "And now?"}]}}}
+{"agent": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "sess_a", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Fresh answer."}}}}}
+{"agent": {"jsonrpc": "2.0", "id": 2, "result": {"stopReason": "end_turn"}}}
