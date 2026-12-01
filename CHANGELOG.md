@@ -30,6 +30,26 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   not on the first video of the page; an element with no source found
   (`NETWORK_NO_SOURCE`) counts as having nothing to play, as an empty one
   does. A new page forgets the element.
+### Core: password prompts and your own checks (upstream parity)
+
+- **Hidden input (#912).** `Prompt::hidden(true)` (and on `Confirm`,
+  `IntPrompt` and `FloatPrompt`) and `Console::input_hidden` /
+  `input_hidden_from` read the answer without echo, as upstream's
+  `password=True` does with `getpass`: from the controlling terminal with
+  echo off (termios on Unix, the console mode on Windows), then a newline;
+  with no terminal, a warning on standard error and standard input.
+  `InputSource` gains `read_hidden`, which defaults to `read_line`, so
+  existing sources keep working. DIVERGENCES §46 is resolved. The
+  builder is `hidden`, not `password`, which CodeQL's hard-coded
+  credential rule reads as a password set to `true` (`password` is a
+  doc alias).
+- **Your own checks (#913).** `Prompt::validate(|answer| …)` is the Rust
+  form of overriding `process_response`: it runs on the trimmed answer
+  after the choices accept it, its `Ok` is the value returned, and its
+  `InvalidResponse` is printed before asking again.
+- Golden cases from rich 15.0.0 for both (`prompt_ask.tsv`); core now
+  depends on rustix (termios) on Unix and windows-sys on Windows, both
+  already in the tree through `terminal_size`.
 
 ### ACP: the write guard matches names as the file system does
 
