@@ -7,9 +7,11 @@
 //!   row of Unicode placeholder cells per row, in the foreground colour
 //!   that names the id. The picture is real cells: it composes inside a
 //!   panel or a table, scrolls with the text, and the next picture printed
-//!   leaves it alone. Ids are random 24-bit numbers, so two runs in one
-//!   terminal (whose earlier picture is still in the scrollback) rarely
-//!   meet; a 256-colour console gets an id from 16 to 255.
+//!   leaves it alone. A process takes its ids in turn from a random start,
+//!   so its pictures never share one until the range is used up (2²⁴ − 1
+//!   ids, or 240 on a 256-colour console, ids 16 to 255), and two runs in
+//!   one terminal (whose earlier picture is still in the scrollback)
+//!   rarely meet.
 //! - **iTerm2** writes `OSC 1337 ; File=` with the picture's width and
 //!   height in cells, then ends the line, as `imgcat` does: the terminal
 //!   draws at the cursor and moves it below the picture. The picture takes
@@ -62,7 +64,7 @@ fn kitty(picture: GraphicsPicture, console: &Console) -> Result<Vec<Segment>, Im
         Some(ColorSystem::EightBit) => false,
         _ => return Err(ImageArtError::GraphicsNeedColor),
     };
-    let id = fresh_id(truecolor, seed());
+    let id = next_id(truecolor);
     let color = crate::kitty::id_color(id, truecolor).ok_or(ImageArtError::GraphicsNeedColor)?;
     let png = crate::graphics::encode_png(&picture.raster).ok_or(ImageArtError::EncodeFailed {
         mode: ImageMode::Kitty,
@@ -125,6 +127,31 @@ fn seed() -> u64 {
     u64::from(std::process::id()) << 40 ^ nanos ^ count.wrapping_mul(0x9E37_79B9_7F4A_7C15)
 }
 
+/// This process's next Kitty image id: ids are handed out in turn from a
+/// random start, so no id is reused (and no earlier picture, still on
+/// screen, replaced) until every id in the range has been.
+#[cfg_attr(not(feature = "kitty"), allow(dead_code))]
+fn next_id(truecolor: bool) -> u32 {
+    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static START: OnceLock<u64> = OnceLock::new();
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let start = *START.get_or_init(seed);
+    nth_id(truecolor, start, NEXT.fetch_add(1, Ordering::Relaxed))
+}
+
+/// The `n`th id after the one `start` picks, wrapping within the range.
+#[cfg_attr(not(feature = "kitty"), allow(dead_code))]
+pub(crate) fn nth_id(truecolor: bool, start: u64, n: u64) -> u32 {
+    let (low, size) = if truecolor {
+        (1u64, (1u64 << 24) - 1)
+    } else {
+        (16, 240)
+    };
+    let first = u64::from(fresh_id(truecolor, start)) - low;
+    ((first + n % size) % size + low) as u32
+}
+
 /// A Kitty image id from `seed`: 1 to 2²⁴ − 1 for a truecolour console,
 /// 16 to 255 for a 256-colour one (the ids a placeholder's colour can
 /// name).
@@ -155,5 +182,23 @@ mod tests {
             assert!((16..=255).contains(&id), "{id}");
         }
         assert_ne!(fresh_id(true, 1), fresh_id(true, 2));
+    }
+
+    #[test]
+    fn a_process_never_reuses_an_id_before_the_range_runs_out() {
+        use std::collections::HashSet;
+        for start in [0u64, 7, u64::MAX] {
+            let ids: HashSet<u32> = (0..240).map(|n| nth_id(false, start, n)).collect();
+            assert_eq!(ids.len(), 240);
+            assert!(ids.iter().all(|id| (16..=255).contains(id)));
+            assert_eq!(nth_id(false, start, 240), nth_id(false, start, 0));
+            let ids: HashSet<u32> = (0..5000).map(|n| nth_id(true, start, n)).collect();
+            assert_eq!(ids.len(), 5000);
+            assert!(ids.iter().all(|id| (1..1 << 24).contains(id)));
+        }
+        // Wrapping at the top of the truecolour range stays in it.
+        let top = u64::from((1 << 24) - 1 - fresh_id(true, 0));
+        assert_eq!(nth_id(true, 0, top), (1 << 24) - 1);
+        assert_eq!(nth_id(true, 0, top + 1), 1);
     }
 }

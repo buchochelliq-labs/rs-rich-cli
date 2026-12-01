@@ -13,8 +13,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 - **rs-rich-art: `ImageMode::Kitty` and `ImageMode::Iterm`** (behind the
   `kitty` and `iterm` features) draw full-size images in real pixels.
-  Kitty sends the picture once as a PNG under a fresh random id (chunks of
-  4096 base64 bytes, `q=2`) and prints Unicode placeholder cells in the
+  Kitty sends the picture once as a PNG under a fresh id (taken in turn
+  from a random start, so a process reuses none, and so replaces no
+  picture still on screen, until the range runs out; chunks of 4096
+  base64 bytes, `q=2`) and prints Unicode placeholder cells in the
   id's colour, so the picture is real cells: it sits in a panel, scrolls
   with the text and is never exported as junk. iTerm2 (also WezTerm)
   writes one `OSC 1337 ; File=` sized in cells and ends the line, as
