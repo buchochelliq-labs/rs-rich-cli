@@ -1,6 +1,6 @@
 # Copy as Markdown, HTML or plain text (#370)
 
-**Status:** proposed. This note records what exists, what is missing and the
+**Status:** implemented (rs-rich-ext `copy_as`, rs-rich-interact's pager). This note records what exists, what is missing and the
 smallest API that fills the gap.
 
 ## What exists
@@ -53,10 +53,13 @@ structure.
 | `Style.link` | `[text](url)` | `<a href>` |
 | bold, italic, strike | `**`, `*`, `~~` | `<strong>`, `<em>`, `<s>` |
 | a boxed table (top corner, column dividers on the top edge, rows between vertical bars) | a GFM table, the rows above the first divider line as its header | `<table>` with `<thead>` |
+| a header, a rule under it, columns with blank columns between (`SIMPLE_HEAD`, rich's Markdown tables) | a GFM table | `<table>` |
 | a box without dividers (a panel), title in the top edge | a blockquote, the title in bold, the body read again | `<blockquote>` |
+| rich's quote bar (`▌ `) | a blockquote | `<blockquote>` |
 | tree guides (`├── `, `└── `, `│   `, the bold, double and ASCII sets) | a nested list | nested `<ul>` |
-| bullets (`•`, `-`, `*`) and numbers (`1.`) | list items, nested by indent | `<ul>` / `<ol>` |
-| a line of `─`, `━`, `═` or `-`, alone or around a title | `---` (and the title in bold) | `<hr>` |
+| bullets (`•`, `-`, `*`) and numbers (`1.`, or rich's ` 1 ` when they count up) | list items, nested by indent | `<ul>` / `<ol>` |
+| a line of `─`, `━`, `═` or `-`, alone or around a title, on its own or across everything | `---` (and the title in bold) | `<hr>` |
+| a code block (background from the first column) | a ```` ```text ```` fence | `<pre>` |
 | a line alone that is all underlined (rich's Markdown h1 is bold underline, h2 underline) | `#` / `##` | `<h1>` / `<h2>` |
 | a block of prose lines | a paragraph, lines kept | `<p>` |
 | a block with box drawing or aligned columns (two spaces inside a line) | a ```` ```text ```` fence, its links listed after it | `<pre>` with links and emphasis |
@@ -95,6 +98,9 @@ upstream's, and a flag would duplicate `markdown_export` for renderables.
 ## Out of scope
 
 - Alignment of table columns (could be read from cell padding later).
+- A table cell wrapped onto more lines is joined back when its first column
+  is blank on the lines after; a table whose first column is legitimately
+  blank on some rows will have those rows joined to the row above.
 - Headings other than rich's default h1 and h2 styles.
 - Mouse selection in intuiTUIve; `CopyAs::screen` with `Selection` is the
   piece such a feature would call.
