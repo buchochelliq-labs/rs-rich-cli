@@ -719,6 +719,16 @@ impl FilePicker {
         {
             return Flow::Continue;
         }
+        // The marks are picked whatever is focused: with a filter that
+        // matches nothing, or in an empty directory, nothing is.
+        if let Some(key) = event.key()
+            && !self.marked.is_empty()
+            && !self.select.menu_open()
+            && self.select.focused().is_none()
+            && self.select.picks(key)
+        {
+            return self.finish_marked();
+        }
         let flow = self.select.event(event, context);
         self.take_marks();
         match flow {

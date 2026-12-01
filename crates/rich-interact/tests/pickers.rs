@@ -229,6 +229,23 @@ fn a_multi_file_picker_unmarks_and_falls_back_to_the_focused_file() {
 }
 
 #[test]
+fn a_multi_file_picker_submits_its_marks_with_nothing_focused() {
+    let dir = tree();
+    // Mark a.rs, then filter to no matches: nothing is focused, and Enter
+    // still finishes with the marks.
+    let script = Script::new()
+        .text("a.rs")
+        .keys("tab ctrl+u")
+        .text("zzz")
+        .keys("enter");
+    let (outcome, _) = headless::run(MultiFilePicker::new("Files", dir.path()), script, 80, 16);
+    assert_eq!(
+        outcome.unwrap(),
+        Outcome::Done(vec![dir.path().join("a.rs")])
+    );
+}
+
+#[test]
 fn a_multi_file_picker_marks_only_what_may_be_picked() {
     let dir = tree();
     // Ctrl+A marks every match; `..` and src/ are not files, so only the

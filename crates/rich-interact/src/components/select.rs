@@ -767,6 +767,11 @@ impl<T> Select<T> {
         (self.multi || !MARKING.contains(&action)).then_some(action)
     }
 
+    /// Whether `key` picks here (Enter, unless rebound).
+    pub(crate) fn picks(&self, key: Key) -> bool {
+        self.key_action(key) == Some("pick")
+    }
+
     fn event_inner(&mut self, event: &Event, width: usize) -> Option<Flow<Vec<usize>>> {
         if self.menu.is_some() {
             return self.menu_event(event, width);

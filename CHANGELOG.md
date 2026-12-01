@@ -23,6 +23,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   `explore` commands; a `TableSelect` lists every cell of the row under its
   heading, hidden columns too. The footer offers it when the focused row is
   cut. A `LogView` row keeps its `(+N lines)` count in view after the `…`.
+  The list scrolls to keep the focused row in view as the block takes rows.
   New tape: `docs/tapes/show-more.tape`.
 
 ### Interact: showing and hiding a table's columns (#432)
@@ -46,8 +47,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   path, in the order marked, as a `Vec<PathBuf>`; the focused file when
   none is marked. Marks are kept by path, so they stay while the picker
   moves between directories, and the footer counts them all. Only what the
-  mode lets be picked is marked (never `..`). `marked(paths)` marks paths
-  to begin with and `defaults(paths)` sets the answer without a terminal.
+  mode lets be picked is marked (never `..`). Enter gives the marks even
+  with nothing focused (a filter with no matches, an empty directory).
+  `marked(paths)` marks paths to begin with and `defaults(paths)` sets the
+  answer without a terminal.
 - **intuiTUIve's `files::pick_files`**, `pick_file`'s modal with a
   `files::selection`: Space or Tab marks, Enter gives every marked file
   in the order marked, as `MultiFilePicker` does (`MultiSelect::in_order`,
