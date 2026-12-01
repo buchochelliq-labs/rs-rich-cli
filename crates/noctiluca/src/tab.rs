@@ -1299,7 +1299,11 @@ impl Worker<'_> {
         let base = page.url.clone();
         let mut controls = false;
         for log in &mut page.logs {
+            // A read that failed may have been taken in the page all the
+            // same, its entries marked as sent: the next read is a whole
+            // one, or an entry changed in it would never come.
             let Ok(mut read) = self.engine.read_live(TabId(0), log.node, false) else {
+                self.live.remove(&log.node);
                 continue;
             };
             if read.interactive {
@@ -1317,7 +1321,10 @@ impl Worker<'_> {
                 // Out of step (a new reading of ours, say): all of it again.
                 match self.engine.read_live(TabId(0), log.node, true) {
                     Ok(again) => read = again,
-                    Err(_) => continue,
+                    Err(_) => {
+                        self.live.remove(&log.node);
+                        continue;
+                    }
                 }
             }
             let cache = self.live.entry(log.node).or_default();
@@ -1342,6 +1349,15 @@ impl Worker<'_> {
                     .drain(..log.entries.len() - crate::model::MAX_ENTRIES);
             }
             log.first_shown = read.first_shown;
+        }
+        // What the page dropped from a log's start since it was last
+        // published stays (#892).
+        if let Some(previous) = self.page.as_ref().filter(|p| p.document == page.document) {
+            for log in &mut page.logs {
+                if let Some(before) = previous.logs.iter().find(|l| l.node == log.node) {
+                    crate::model::keep_scrollback(before, log);
+                }
+            }
         }
         controls
     }
@@ -2802,12 +2818,19 @@ fn run_with_source(
 mod tests {
     use super::*;
     use crate::testing::FakeEngine;
+    use std::io;
 
     fn recovery_worker<'a>(
         engine: FakeEngine,
         update: &'a dyn Fn(Update),
     ) -> (Worker<'a>, Receiver<Job>, Sender<StillCompletion>) {
-        let engine: Box<dyn Engine> = Box::new(engine);
+        worker_of(Box::new(engine), update)
+    }
+
+    fn worker_of<'a>(
+        engine: Box<dyn Engine>,
+        update: &'a dyn Fn(Update),
+    ) -> (Worker<'a>, Receiver<Job>, Sender<StillCompletion>) {
         let (decode, jobs) = mpsc::channel();
         let (done, decoded) = mpsc::channel();
         let (decode_inline, _inline_jobs) = mpsc::channel();
@@ -5469,5 +5492,161 @@ mod tests {
             thread::sleep(Duration::from_millis(20));
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A chat as the isolated world reads it: each entry's key, revision
+    /// and words; a read marks what it sends as sent, in the page, before
+    /// its answer reaches the tab, and that answer can be lost (a call
+    /// with no answer in time).
+    #[derive(Default)]
+    struct Chat {
+        entries: Vec<(u64, u64, String)>,
+        sent: HashMap<u64, u64>,
+        /// The next read is taken in the page, and its answer lost.
+        lose: bool,
+        snapshot: Option<crate::engine::PageSnapshot>,
+    }
+
+    struct ChatEngine(Arc<Mutex<Chat>>);
+
+    impl Engine for ChatEngine {
+        fn resize(&mut self, _: u16, _: u16) -> io::Result<()> {
+            Ok(())
+        }
+        fn open(&mut self, _: TabId, _: &str) -> io::Result<()> {
+            Ok(())
+        }
+        fn history(&mut self, _: TabId, _: HistoryStep) -> io::Result<()> {
+            Ok(())
+        }
+        fn state(&self, _: TabId) -> PageState {
+            PageState::default()
+        }
+        fn snapshot(&mut self, _: TabId) -> io::Result<crate::engine::PageSnapshot> {
+            Ok(self.0.lock().unwrap().snapshot.clone().unwrap())
+        }
+        fn capture(&mut self, _: TabId, _: Rect, _: Format) -> io::Result<crate::engine::Frame> {
+            Err(io::Error::other("no capture"))
+        }
+        fn act(&mut self, _: TabId, _: &PageAction) -> io::Result<()> {
+            Ok(())
+        }
+        fn events(&mut self) -> Vec<EngineEvent> {
+            Vec::new()
+        }
+        fn read_live(
+            &mut self,
+            _: TabId,
+            _: NodeId,
+            full: bool,
+        ) -> io::Result<crate::engine::LiveRead> {
+            let mut chat = self.0.lock().unwrap();
+            if full {
+                chat.sent.clear();
+            }
+            let mut read = crate::engine::LiveRead::default();
+            let mut sent = HashMap::new();
+            for (key, rev, words) in &chat.entries {
+                read.order.push(*key);
+                if chat.sent.get(key) != Some(rev) {
+                    read.fresh.push((*key, serde_json::json!([{ "t": words }])));
+                }
+                sent.insert(*key, *rev);
+            }
+            chat.sent = sent;
+            if std::mem::take(&mut chat.lose) {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "Runtime.callFunctionOn: no answer in time",
+                ));
+            }
+            Ok(read)
+        }
+    }
+
+    fn chat_worker<'a>(
+        update: &'a dyn Fn(Update),
+        words: &[&str],
+    ) -> (Worker<'a>, Arc<Mutex<Chat>>) {
+        use crate::testing::PageBuilder;
+        let mut builder = PageBuilder::new("https://example.test/chat", "chat", 400.0, 400.0);
+        let log = builder.element(
+            builder.body(),
+            "DIV",
+            &[("role", "log")],
+            &[],
+            Some(Rect::new(0.0, 0.0, 300.0, 200.0)),
+        );
+        let entry = builder.element(log, "DIV", &[], &[], Some(Rect::new(0.0, 0.0, 300.0, 18.0)));
+        builder.text(entry, "from the snapshot", Rect::new(0.0, 0.0, 300.0, 18.0));
+        let chat = Arc::new(Mutex::new(Chat {
+            entries: words
+                .iter()
+                .enumerate()
+                .map(|(i, w)| (i as u64 + 1, 0, w.to_string()))
+                .collect(),
+            snapshot: Some(builder.snapshot()),
+            ..Chat::default()
+        }));
+        let (worker, _jobs, _done) = worker_of(Box::new(ChatEngine(chat.clone())), update);
+        (worker, chat)
+    }
+
+    fn said(worker: &Worker) -> Vec<String> {
+        worker.page.as_ref().unwrap().logs[0]
+            .entries
+            .iter()
+            .map(crate::model::Entry::text)
+            .collect()
+    }
+
+    #[test]
+    fn an_edit_in_a_live_read_whose_answer_was_lost_still_comes() {
+        // A read the page took but whose answer never came marked its
+        // entries as sent: the tab reads the log whole next, so the line
+        // edited meanwhile (a chat's "message deleted") comes, with no
+        // new line to show the tab it was behind.
+        let update = |_| {};
+        let (mut worker, chat) = chat_worker(&update, &["ada: hi", "bea: hello"]);
+        worker.read().unwrap();
+        assert_eq!(said(&worker), ["ada: hi", "bea: hello"]);
+        {
+            let mut chat = chat.lock().unwrap();
+            chat.entries[0] = (1, 1, "ada: <deleted>".into());
+            chat.lose = true;
+        }
+        worker.read_live();
+        assert_eq!(said(&worker), ["ada: hi", "bea: hello"]);
+        worker.read_live();
+        assert_eq!(said(&worker), ["ada: <deleted>", "bea: hello"]);
+    }
+
+    #[test]
+    fn a_log_keeps_the_lines_the_page_drops_from_its_start() {
+        // #892: a chat keeps its newest lines only in the page. Those it
+        // drops stay in the log, to scroll up to and to hold a pause on,
+        // through live reads and snapshots alike.
+        let update = |_| {};
+        let (mut worker, chat) = chat_worker(&update, &["one", "two", "three"]);
+        worker.read().unwrap();
+        {
+            let mut chat = chat.lock().unwrap();
+            chat.entries.remove(0);
+            chat.entries.push((4, 0, "four".into()));
+        }
+        worker.read_live();
+        assert_eq!(said(&worker), ["one", "two", "three", "four"]);
+        {
+            let mut chat = chat.lock().unwrap();
+            chat.entries.drain(..2);
+            chat.entries.push((5, 0, "five".into()));
+        }
+        worker.read().unwrap();
+        assert_eq!(said(&worker), ["one", "two", "three", "four", "five"]);
+        // Rendered anew (new nodes, new keys): nothing to line up with, so
+        // the log is the page's.
+        chat.lock().unwrap().entries = vec![(10, 0, "four".into()), (11, 0, "five".into())];
+        worker.read_live();
+        assert_eq!(said(&worker), ["four", "five"]);
     }
 }

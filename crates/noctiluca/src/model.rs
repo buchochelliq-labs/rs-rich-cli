@@ -651,6 +651,38 @@ pub struct Log {
 /// At most this many entries of a live log are kept: the newest.
 pub const MAX_ENTRIES: usize = 500;
 
+/// `next`, the log `previous` read again, keeps the entries the page
+/// dropped from its start since: a chat keeps only its newest lines in
+/// the page, and those above them stay to scroll up to, and a log paused
+/// on one holds it (#892). Only when the entries left start with one
+/// `previous` had after the dropped ones; at most [`MAX_ENTRIES`], the
+/// newest.
+pub(crate) fn keep_scrollback(previous: &Log, next: &mut Log) {
+    if previous.node != next.node {
+        return;
+    }
+    let Some(first) = next.entries.first() else {
+        return;
+    };
+    let Some(at) = previous.entries.iter().position(|e| e.key == first.key) else {
+        return;
+    };
+    if at == 0 {
+        return;
+    }
+    let present: HashSet<u64> = next.entries.iter().map(|e| e.key).collect();
+    let mut kept: Vec<Entry> = previous.entries[..at]
+        .iter()
+        .filter(|e| !present.contains(&e.key))
+        .cloned()
+        .collect();
+    kept.append(&mut next.entries);
+    if kept.len() > MAX_ENTRIES {
+        kept.drain(..kept.len() - MAX_ENTRIES);
+    }
+    next.entries = kept;
+}
+
 /// What a landmark is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RegionKind {

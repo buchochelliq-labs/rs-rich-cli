@@ -130,6 +130,38 @@ pub fn scroll_log(log: &Log, state: LogScroll, by: isize) -> LogScroll {
     }
 }
 
+/// `state` of a log as `previous` was, kept for `next`, the log read
+/// again: a log paused on an entry the page made again (a framework
+/// rendering its list anew, or the log read another way, so its entries'
+/// keys changed) stays paused on the entry of the same words, the one
+/// whose entries before it match most, the newest of equals (#892).
+pub(crate) fn hold_log(previous: &Log, next: &Log, state: LogScroll) -> LogScroll {
+    let LogScroll::Paused(key) = state else {
+        return state;
+    };
+    if next.entries.iter().any(|e| e.key == key) {
+        return state;
+    }
+    let Some(at) = previous.entries.iter().position(|e| e.key == key) else {
+        return state;
+    };
+    let words = |log: &Log, i: usize| log.entries[i].text();
+    let said = words(previous, at);
+    let mut best: Option<(usize, usize)> = None;
+    for (j, entry) in next.entries.iter().enumerate() {
+        if entry.text() != said {
+            continue;
+        }
+        let score = (1..=3)
+            .take_while(|&k| k <= at && k <= j && words(previous, at - k) == words(next, j - k))
+            .count();
+        if best.is_none_or(|(s, _)| score >= s) {
+            best = Some((score, j));
+        }
+    }
+    best.map_or(state, |(_, j)| LogScroll::Paused(next.entries[j].key))
+}
+
 #[cfg(test)]
 thread_local! { static TEST_LOG_ENTRY_WRAPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
 fn entry_lines(entry: &crate::model::Entry, width: usize, page: &Page, marks: &Marks) -> Vec<Line> {
