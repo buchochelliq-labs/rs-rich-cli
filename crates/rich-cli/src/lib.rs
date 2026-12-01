@@ -449,10 +449,15 @@ impl ExitClass {
 /// picks.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum ImageMode {
-    /// Sixel where it looks supported, else half-blocks, else ASCII.
+    /// Kitty, iTerm2 or Sixel where the terminal looks able to show it, else
+    /// half-blocks, else ASCII.
     Auto,
     /// Real pixels via the Sixel graphics protocol.
     Sixel,
+    /// Real pixels via the Kitty graphics protocol (Unicode placeholders).
+    Kitty,
+    /// Real pixels via iTerm2's inline images (iTerm2, WezTerm).
+    Iterm,
     /// Half-block characters — works in any truecolour terminal.
     Blocks,
     /// Unicode Braille cells.
@@ -472,13 +477,15 @@ impl std::str::FromStr for ImageMode {
         match value.to_ascii_lowercase().as_str() {
             "auto" => Ok(Self::Auto),
             "sixel" => Ok(Self::Sixel),
+            "kitty" => Ok(Self::Kitty),
+            "iterm" | "iterm2" => Ok(Self::Iterm),
             "blocks" | "block" | "half-block" | "half-blocks" => Ok(Self::Blocks),
             "braille" => Ok(Self::Braille),
             "quadrants" | "quadrant" => Ok(Self::Quadrants),
             "ascii" | "art" => Ok(Self::Ascii),
             "none" | "off" => Ok(Self::None),
             other => Err(format!(
-                "unknown image mode {other:?} (auto, sixel, blocks, quadrants, braille, ascii, none)"
+                "unknown image mode {other:?} (auto, kitty, iterm, sixel, blocks, quadrants, braille, ascii, none)"
             )),
         }
     }
@@ -2319,7 +2326,7 @@ fn parse_inner(args: &[String]) -> Result<Option<Cli>, String> {
             }
             "--image-mode" => {
                 let value = iter.next().ok_or(
-                    "--image-mode requires one of: auto, sixel, blocks, quadrants, braille, ascii, none",
+                    "--image-mode requires one of: auto, kitty, iterm, sixel, blocks, quadrants, braille, ascii, none",
                 )?;
                 image_mode = value.parse()?;
             }
@@ -2770,7 +2777,7 @@ fn parse_inner(args: &[String]) -> Result<Option<Cli>, String> {
         }
         if image_mode == ImageMode::None {
             return Err(
-                "--image-mode none has no effect with --image; use auto, ascii, blocks, or sixel"
+                "--image-mode none has no effect with --image; use auto, ascii, blocks, kitty, iterm or sixel"
                     .into(),
             );
         }
@@ -6102,12 +6109,67 @@ fn to_art_image_mode(mode: ImageMode) -> rich_art::ImageMode {
     match mode {
         ImageMode::Auto => rich_art::ImageMode::Auto,
         ImageMode::Sixel => rich_art::ImageMode::Sixel,
+        ImageMode::Kitty => rich_art::ImageMode::Kitty,
+        ImageMode::Iterm => rich_art::ImageMode::Iterm,
         ImageMode::Blocks => rich_art::ImageMode::Blocks,
         ImageMode::Braille => rich_art::ImageMode::Braille,
         ImageMode::Quadrants => rich_art::ImageMode::Quadrants,
         ImageMode::Ascii => rich_art::ImageMode::Ascii,
         ImageMode::None => unreachable!("--image-mode none is rejected during argument parsing"),
     }
+}
+
+/// What `--image-mode auto` may draw with on this console, and the cell
+/// size the Kitty and iTerm2 modes fit to: rs-rich-ext's
+/// [`GraphicsEnvironment`](rich_ext::graphics::GraphicsEnvironment) (the
+/// protocol found or set with `RICH_GRAPHICS`, the cell size from the
+/// window, `RICH_CELL_PIXELS` or a `CSI 16 t` query), with Sixel from the
+/// heuristic `--image` has always used. `None` off a terminal or with
+/// `--image-mode` naming a character mode: nothing to detect, and no query.
+///
+/// An explicit `--image-mode kitty` or `iterm` inside tmux or GNU screen
+/// says on stderr that passthrough is not attempted.
+#[cfg(feature = "art")]
+fn image_graphics(
+    cli: &Cli,
+    console: &Console,
+) -> Option<(rich_art::RenderCapabilities, rich_art::graphics::CellPixels)> {
+    use rich_ext::capabilities::Graphics;
+    if !console.is_terminal()
+        || !matches!(
+            cli.image_mode,
+            ImageMode::Auto | ImageMode::Kitty | ImageMode::Iterm
+        )
+    {
+        return None;
+    }
+    let multiplexed = ["TMUX", "STY"]
+        .iter()
+        .any(|name| std::env::var_os(name).is_some_and(|v| !v.is_empty()));
+    if multiplexed
+        && matches!(cli.image_mode, ImageMode::Kitty | ImageMode::Iterm)
+        && cli.report_format == ReportFormat::Human
+    {
+        eprintln!(
+            "rich: tmux and screen passthrough is not attempted; the image escapes are \
+             sent as they are and the multiplexer may drop them"
+        );
+    }
+    let environment = rich_ext::graphics::GraphicsEnvironment::system();
+    let capabilities = rich_art::RenderCapabilities {
+        color: console.color_system().is_some() && !console.no_color() && !cli.no_color,
+        sixel_supported: rich_art::sixel::is_probably_supported(),
+        kitty_supported: environment.graphics.value == Graphics::Kitty,
+        iterm_supported: environment.graphics.value == Graphics::Iterm,
+    };
+    let cell = environment
+        .cell_pixels
+        .value
+        .map(|cell| {
+            rich_art::graphics::CellPixels::new(u32::from(cell.width), u32::from(cell.height))
+        })
+        .unwrap_or_default();
+    Some((capabilities, cell))
 }
 
 /// Render one still image through rich-art's [`rich_art::ImageArt`] facade.
@@ -6169,6 +6231,9 @@ fn run_image(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
         .mode(to_art_image_mode(cli.image_mode))
         .width(width)
         .color(!cli.no_color);
+    if let Some((capabilities, cell)) = image_graphics(cli, console) {
+        art = art.capabilities(capabilities).cell_pixels(cell);
+    }
     if let Some(height) = cli.height {
         art = art.height(height);
     }
@@ -6227,12 +6292,16 @@ fn run_image(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
         // this covers a console that is a terminal where the art render
         // target decided it was not (e.g. a forced width on a pipe).
         let message = match err {
-            rich_art::ImageArtError::NonTerminalDestination if console.is_terminal() => format!(
-                "this terminal (TERM={}) is not known to support Sixel graphics; set \
+            rich_art::ImageArtError::NonTerminalDestination
+                if console.is_terminal() && cli.image_mode == ImageMode::Sixel =>
+            {
+                format!(
+                    "this terminal (TERM={}) is not known to support Sixel graphics; set \
                  RICH_SIXEL=1 or RICH_GRAPHICS=sixel to use Sixel anyway, or choose \
                  --image-mode blocks, braille or ascii",
-                std::env::var("TERM").unwrap_or_default()
-            ),
+                    std::env::var("TERM").unwrap_or_default()
+                )
+            }
             err => err.to_string(),
         };
         return fail(cli, ExitClass::Input, message);
@@ -6309,6 +6378,7 @@ fn run_diff(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
         .diff_threshold
         .is_some_and(|limit| diff_threshold_exceeded(changed, limit));
 
+    let graphics = image_graphics(cli, console);
     let render_report = |c: &Console, for_export: bool| {
         // Leave room for the summary, the table and the prompt, so the top of
         // the picture is not scrolled off before the reader sees it.
@@ -6329,8 +6399,13 @@ fn run_diff(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
                     "rich: auto image mode has no terminal colour, drawing the diff as ASCII instead"
                 );
             }
+            let found = graphics.map(|(caps, _)| caps).unwrap_or_default();
             mode = if !has_color {
                 ImageMode::Ascii
+            } else if is_terminal && found.kitty_supported {
+                ImageMode::Kitty
+            } else if is_terminal && found.iterm_supported {
+                ImageMode::Iterm
             } else if is_terminal && rich_art::sixel::is_probably_supported() {
                 ImageMode::Sixel
             } else {
@@ -6347,13 +6422,10 @@ fn run_diff(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
             }
             mode = ImageMode::Ascii;
         }
-        if mode == ImageMode::Sixel && !is_terminal {
-            if cli.image_mode != ImageMode::Sixel
-                && !for_export
-                && cli.report_format == ReportFormat::Human
-            {
+        if matches!(mode, ImageMode::Sixel | ImageMode::Kitty | ImageMode::Iterm) && !is_terminal {
+            if cli.image_mode != mode && !for_export && cli.report_format == ReportFormat::Human {
                 eprintln!(
-                    "rich: Sixel graphics need a terminal, drawing the diff as {} instead",
+                    "rich: terminal graphics need a terminal, drawing the diff as {} instead",
                     if has_color { "blocks" } else { "ASCII art" }
                 );
             }
@@ -6403,6 +6475,30 @@ fn run_diff(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
                             .width(width)
                             .height(rows_cap),
                     );
+                }
+            }
+            ImageMode::Kitty | ImageMode::Iterm => {
+                let mut art = rich_art::ImageArt::new(report.heatmap())
+                    .mode(to_art_image_mode(mode))
+                    .width(width)
+                    .max_height(rows_cap);
+                if let Some((capabilities, cell)) = graphics {
+                    art = art.capabilities(capabilities).cell_pixels(cell);
+                }
+                // As with Sixel: the report must stay useful when the
+                // picture cannot be drawn (a 16-colour console for Kitty).
+                match art.render(c, &c.options()) {
+                    Ok(_) => c.print(&art),
+                    Err(err) => {
+                        if cli.report_format == ReportFormat::Human {
+                            eprintln!("rich: {err}, drawing the diff as blocks");
+                        }
+                        c.print(
+                            &BlockArt::new(report.heatmap())
+                                .width(width)
+                                .height(rows_cap),
+                        );
+                    }
                 }
             }
             ImageMode::Auto => unreachable!("resolved above"),

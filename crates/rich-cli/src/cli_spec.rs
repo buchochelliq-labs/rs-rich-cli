@@ -1030,12 +1030,15 @@ fn image_options() -> Vec<ArgSpec> {
             "image-mode",
             "M",
             IMAGE,
-            "With --diff/--image, how to draw the picture: sixel draws real pixels; blocks, \
+            "With --diff/--image, how to draw the picture: kitty, iterm and sixel draw real \
+             pixels (auto picks one only where the terminal looks able to show it); blocks, \
              quadrants, braille and ascii draw characters (--image rejects none: there would \
              be nothing to draw)",
         )
         .choices([
             "auto",
+            "kitty",
+            "iterm",
             "sixel",
             "blocks",
             "quadrants",
@@ -1810,7 +1813,7 @@ pub(crate) fn spec() -> CommandSpec {
         (
             "image",
             &[][..],
-            "Render a still image (PNG, JPEG, GIF or WebP) as ASCII/Braille/blocks/quadrants/Sixel \
+            "Render a still image (PNG, JPEG, GIF or WebP) as ASCII/Braille/blocks/quadrants, or real pixels (Kitty/iTerm2/Sixel) \
              (`--image`)",
         ),
         ("rule", &[][..], "Draw a horizontal rule (`--rule`)"),
