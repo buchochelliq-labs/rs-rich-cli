@@ -36,6 +36,8 @@ cargo run -p rs-rich-interact --example custom_component
 | `text(s, &style)`, `plain(s)` | make one segment |
 | `width(&line)` | measure a line in cells |
 | `fit(line, n)` | crop a line to `n` cells |
+| `clip(line, n)` | crop a line to `n` cells, ending in `ELLIPSIS` (`…`) when it was cut |
+| `more(count, noun)` | count what was left out: `… 3 more lines` |
 | `pad(line, n)` | crop or pad a line to exactly `n` cells |
 | `slice(&line, from, to)` | the cells `from..to` of a line |
 | `overlay(&base, x, &top)` | draw `top` over `base` from cell `x` |
@@ -57,6 +59,7 @@ movement and editing rules, and none of them renders anything:
 | `TextBuffer` | one line and a caret that moves by grapheme cluster: insert, Backspace, Delete, Ctrl+U, Ctrl+W, and an undo point | `Input`, `Form` |
 | `Divider` | a border between two panes that the mouse drags and the keyboard nudges, with minimum sizes | `Split`, `Select`'s preview |
 | `ActionMenu` | the Ctrl+K menu of actions for one target | `Select`, `overlay::Menu` |
+| `Expansion` | which items are shown in full: keys toggled, and a flip for all of them | `LogView` |
 
 A checklist that filters as you type needs only three of these. This one
 is a shorter version of the example's, from

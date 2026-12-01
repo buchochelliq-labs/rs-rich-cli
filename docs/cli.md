@@ -1555,7 +1555,9 @@ due=$(rich date --header Due --min today)
 
 - `choose` and `filter` take ITEMs as arguments or one per line on stdin;
   `--multi` picks several (Tab marks), `--selected ITEM` focuses or marks one,
-  and `filter --value QUERY` starts with a query typed.
+  and `filter --value QUERY` starts with a query typed. An item too long
+  for the terminal ends in `…`, and Ctrl+E shows the focused one in full
+  under the list (as in `file` and `explore`).
 - `--preview COMMAND` shows COMMAND's output beside the list for the focused
   item. `{}` is the item, shell-quoted, and `$COLUMNS` is the pane's width;
   the command runs once per item, the first time it is focused, in the

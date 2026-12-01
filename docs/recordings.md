@@ -149,6 +149,19 @@ See [Interactive components](guide/interact/index.md#ready-made-components).
 
 [Tape](tapes/components.tape) · [Cast](media/tapes/components/components.cast) · [GIF](media/tapes/components/components.gif) · [Page](media/tapes/components/components.html)
 
+### Long lines: `…` and show more
+
+`rich choose` with lines longer than the terminal (#433): each cut row
+ends in `…`, the footer offers Ctrl+E, and Ctrl+E shows the focused row in
+full under the list, following the focus. See
+[Truncation and show more](guide/interact/index.md#truncation-and-show-more).
+
+| Cut | In full | Following the focus |
+|---|---|---|
+| ![Rows cut with an ellipsis](media/tapes/show-more/cut.png) | ![The focused row folded under the list](media/tapes/show-more/full.png) | ![The block follows the focus](media/tapes/show-more/follows.png) |
+
+[Tape](tapes/show-more.tape) · [Cast](media/tapes/show-more/show-more.cast) · [GIF](media/tapes/show-more/show-more.gif) · [Page](media/tapes/show-more/show-more.html)
+
 ### A table's columns
 
 A `TableSelect` whose columns hide (#432): at 60 columns the least

@@ -324,3 +324,64 @@ fn keep_ancestors_skips_a_parent_past_the_list() {
     let indices: Vec<usize> = filter.matches().iter().map(|(index, _)| *index).collect();
     assert_eq!(indices, [1, 2]);
 }
+
+// ---- Truncation and show-more (#433) ----
+
+#[test]
+fn a_cut_row_ends_in_an_ellipsis_and_ctrl_e_shows_it_in_full() {
+    let long = "a-very-long-file-name-that-does-not-fit-in-the-list-at-sixty-columns.rs";
+    let items = vec![Item::from(long), Item::from("short.rs")];
+    let select = || Select::new("Open", items.clone()).preview(PreviewLayout::Hidden);
+    // Cut: the row ends in `…` and the footer offers the key.
+    let (_, record) = headless::run(select(), Script::new().keys("escape"), 30, 8);
+    let first = &record.frames[0];
+    let row = first.lines().find(|line| line.contains("a-very")).unwrap();
+    assert!(row.ends_with('…'), "{first}");
+    assert_eq!(rich::cells::cell_len(row), 30);
+    // The footer is cut too, at 30 columns: wide enough, it says ctrl+e.
+    let (_, record) = headless::run(select(), Script::new().keys("escape"), 60, 8);
+    assert!(
+        record.frames[0].contains("ctrl+e more"),
+        "{}",
+        record.frames[0]
+    );
+    // Ctrl+E: the label folded under the list, in full.
+    let (outcome, record) = headless::run(select(), Script::new().keys("ctrl+e enter"), 30, 10);
+    assert_eq!(outcome.unwrap(), Outcome::Done(long));
+    let open = before_answer(&record);
+    let folded: String = open
+        .lines()
+        .filter_map(|line| line.strip_prefix("  │ "))
+        .collect();
+    assert_eq!(folded.trim_end(), long, "{open}");
+    // A short row is not cut, and ctrl+e is not offered for it.
+    let (_, record) = headless::run(select(), Script::new().keys("down escape"), 60, 8);
+    let frame = before_answer(&record);
+    assert!(!frame.contains("ctrl+e more"), "{frame}");
+    // Ctrl+E again hides the block.
+    let script = Script::new().keys("ctrl+e ctrl+e escape");
+    let (_, record) = headless::run(select(), script, 60, 10);
+    let frame = before_answer(&record);
+    assert!(!frame.contains("  │ "), "{frame}");
+}
+
+#[test]
+fn show_more_takes_rows_from_the_list_not_the_footer() {
+    let long = "word ".repeat(80);
+    let items: Vec<Item<String>> = (0..20)
+        .map(|n| Item::new(n.to_string(), format!("{n} {long}")))
+        .collect();
+    let select = Select::new("Pick", items).preview(PreviewLayout::Hidden);
+    let (_, record) = headless::run(select, Script::new().keys("ctrl+e escape"), 60, 12);
+    let frame = before_answer(&record);
+    assert_eq!(frame.lines().count(), 12, "{frame}");
+    // Three rows of the list stay; the block's last line says what is
+    // left out.
+    let rows = frame.lines().filter(|line| line.ends_with('…')).count();
+    assert_eq!(rows, 3, "{frame}");
+    assert!(frame.contains("more lines"), "{frame}");
+    assert!(
+        frame.lines().last().unwrap().contains("ctrl+e less"),
+        "{frame}"
+    );
+}

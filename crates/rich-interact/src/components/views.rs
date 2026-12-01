@@ -209,7 +209,8 @@ pub struct TableSelect<T> {
     headers: Vec<String>,
     /// The headings and every row's cells as given: what copies carry.
     raw_headers: Vec<String>,
-    cells: Vec<Vec<String>>,
+    /// Shared with the show-more block (#433).
+    cells: Arc<Vec<Vec<String>>>,
     widths: Vec<usize>,
     /// The focused column, once moved to.
     column: Option<usize>,
@@ -343,6 +344,19 @@ impl<T> TableSelect<T> {
         let mut select = Select::new(prompt, items);
         select.set_kind(TargetKind::Row);
         select.set_values(values);
+        let table = Arc::new(table);
+        // Show-more (#433): every cell of the row in full, under its
+        // heading, hidden columns too.
+        let (shared, names) = (Arc::clone(&table), raw_headers.clone());
+        select.details = Some(Arc::new(move |index: usize| {
+            let row = &shared[index];
+            (0..row.len().max(names.len()))
+                .map(|c| {
+                    let name = names.get(c).cloned().unwrap_or_default();
+                    (name, row.get(c).cloned().unwrap_or_default())
+                })
+                .collect()
+        }));
         let mut view = TableSelect {
             select,
             headers,

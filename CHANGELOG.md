@@ -9,6 +9,22 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Interact: `…` and show more (#433)
+
+- **One way to say something was cut**: a row too long for a list, a
+  tree, an explorer or a log ends in `…`, in the style of the cell it
+  replaces (as rich's `overflow="ellipsis"`), and what was left out is
+  counted as `… N more lines`. The kit has the pieces: `kit::clip`,
+  `kit::more`, `kit::ELLIPSIS` and `kit::Expansion` (which items are shown
+  in full, what `LogView` now expands with).
+- **Show more**: Ctrl+E (`select.more`) shows the focused row in full under
+  the list, folded to the width, in `Select`, `MultiSelect`, `TreeSelect`,
+  `DataExplorer`, `FilePicker` and the `rich choose`, `filter`, `file` and
+  `explore` commands; a `TableSelect` lists every cell of the row under its
+  heading, hidden columns too. The footer offers it when the focused row is
+  cut. A `LogView` row keeps its `(+N lines)` count in view after the `…`.
+  New tape: `docs/tapes/show-more.tape`.
+
 ### Interact: showing and hiding a table's columns (#432)
 
 - **`TableSelect`** hides columns: Alt+H hides the focused column, Alt+S

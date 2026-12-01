@@ -513,3 +513,20 @@ fn a_focused_column_is_never_auto_hidden_nor_a_frozen_one() {
     let (frame, _) = shown(table, "", 30);
     assert!(line_with(&frame, "id").contains("name"), "{frame}");
 }
+
+#[test]
+fn ctrl_e_shows_every_cell_of_the_focused_row_hidden_ones_too() {
+    let table = people().hide_columns([4]);
+    let script = Script::new().keys("ctrl+e escape");
+    let (_, record) = headless::run(table, script, 80, 12);
+    let frame = record.frames[record.frames.len() - 2].clone();
+    for line in [
+        "  │ id: 1",
+        "  │ name: Ada Lovelace",
+        "  │ country: United Kingdom",
+        "  │ notes: first programmer",
+    ] {
+        assert!(frame.contains(line), "{line:?} in:\n{frame}");
+    }
+    assert!(frame.contains("ctrl+e less"), "{frame}");
+}

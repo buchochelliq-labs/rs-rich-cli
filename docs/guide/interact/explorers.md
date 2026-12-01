@@ -261,7 +261,8 @@ columns, or to fit the terminal:
 - **What shows:** the footer counts what is hidden, by hand (`2 hidden ·
   alt+s show`) and to fit (`1 hidden to fit`). Typing still filters by
   every cell, hidden or not, and Ctrl+Y copies the columns not hidden by
-  hand.
+  hand. Ctrl+E shows every cell of the focused row, hidden ones too, under
+  the list ([show more](index.md#truncation-and-show-more)).
 
 ```rust
 --8<-- "crates/rich-interact/examples/guide_explorers.rs:columns"
