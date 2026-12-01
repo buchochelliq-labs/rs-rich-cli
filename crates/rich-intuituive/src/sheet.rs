@@ -29,9 +29,10 @@
 //! `scrollbar-color`, `scrollbar-background`, `scrollbar-color-hover` and
 //! `scrollbar-size`, `offset` (drawn moved, its neighbours staying put),
 //! `opacity` and `tint` (its colours faded into the ground, or moved
-//! towards a colour), `text-opacity` (its text faded into its ground), `outline` (a box over its edge, taking no room),
-//! `hatch` (its blank cells filled with a character) and `keyline` (lines
-//! round and between its children).
+//! towards a colour), `text-opacity` (its text faded into its ground),
+//! `outline` (a box over its edge, taking no room), `hatch` (its blank
+//! cells filled with a character) and `keyline` (lines round and between
+//! its children).
 //!
 //! Colours and text styles follow the states and
 //! [`class_when`](crate::Node::class_when); layout (sizes, padding, the

@@ -9,6 +9,20 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### intuiTUIve: `text-opacity`, and faster stylesheet styles (#812)
+
+- **`text-opacity`** in stylesheets: a node's text faded that far into the
+  ground under it (`text-opacity: 50%`), its background left as it is.
+  Applied with `tint` and before `opacity`, as Textual does.
+- **Style resolution looks only at a node's own rules.** Once per node and
+  sheet (and `@media` change), the rules with colours that could ever match
+  the node are kept; working out its style when it draws looks at those
+  alone, not the whole sheet. With 60 labels restyled each frame against
+  1,203 rules (`tests/sheet_bench.rs`, new), a frame takes about 190 µs
+  rather than 1.16 ms. Output is unchanged.
+- Sibling combinators (`+`, `~`) stay unsupported, as in Textual: matching
+  them needs each node's siblings, not just its ancestors.
+
 ### ACP: the write guard matches names as the file system does
 
 - `rs-rich-acp`'s `controls_execution` compares names case-insensitively
