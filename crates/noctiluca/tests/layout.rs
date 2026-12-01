@@ -731,6 +731,85 @@ fn rows_blank_beside_a_sticky_sidebar_collapse() {
     );
 }
 
+#[test]
+fn a_sticky_sidebars_text_wraps_in_it_and_holds_no_gap_open_beside_it() {
+    use noctiluca::engine::Rect;
+    use noctiluca::testing::PageBuilder;
+    // A sticky sidebar 25 cells wide: a picture, then an ad's line whose
+    // words need more cells than Chrome's glyphs took. Beside it, a
+    // heading and, further down the page, code (#786: MDN read scrolled,
+    // where the ad's text ran across the main column and the code went
+    // under it, a screen down).
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/sidebar-gaps.html",
+        "Sidebar gaps",
+        800.0,
+        900.0,
+    );
+    let body = p.body();
+    let aside = p.element(
+        body,
+        "ASIDE",
+        &[],
+        &[("position", "sticky")],
+        Some(Rect::new(0.0, 40.0, 200.0, 240.0)),
+    );
+    p.image(aside, "ad.png", "An ad", Rect::new(0.0, 40.0, 200.0, 180.0));
+    let ad = p.element(
+        aside,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(0.0, 230.0, 200.0, 18.0)),
+    );
+    p.text(
+        ad,
+        "Meet the open source control plane for your whole fleet.",
+        Rect::new(0.0, 230.0, 196.0, 18.0),
+    );
+    let heading = p.element(
+        body,
+        "H2",
+        &[],
+        &[],
+        Some(Rect::new(220.0, 40.0, 560.0, 18.0)),
+    );
+    p.text(heading, "Examples", Rect::new(220.0, 40.0, 80.0, 18.0));
+    let pre = p.element(
+        body,
+        "PRE",
+        &[],
+        &[("white-space", "pre")],
+        Some(Rect::new(220.0, 420.0, 560.0, 300.0)),
+    );
+    for (k, line) in ["let a = 1;", "let b = 2;", "a + b"].iter().enumerate() {
+        let y = 420.0 + 100.0 * k as f64;
+        p.text(pre, line, Rect::new(220.0, y, 90.0, 18.0));
+    }
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    let lines: Vec<String> = projection(&page, 100, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(Line::plain)
+        .collect();
+    let at = |text: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(text))
+            .unwrap_or_else(|| panic!("{text}: {lines:#?}"))
+    };
+    // The ad's words stay in the sidebar's columns.
+    let width = lines
+        .iter()
+        .filter(|l| l.contains("Meet") || l.contains("fleet"))
+        .map(|l| l.trim_end().chars().count())
+        .max()
+        .unwrap_or(0);
+    assert!(width <= 26, "{lines:#?}");
+    assert!(at("fleet") > at("Meet"), "{lines:#?}");
+    // The code follows the heading, beside the sidebar, not under it.
+    assert!(at("let a = 1;") <= at("Examples") + 2, "{lines:#?}");
+}
+
 /// The projection of a saved snapshot at `columns`: the page's lines, its
 /// pinned strip's and its docked strip's.
 fn strips(name: &str, columns: u16) -> (Vec<String>, Vec<String>, Vec<String>) {

@@ -9,6 +9,19 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Noctiluca: a sticky sidebar's text stays in the sidebar (#786)
+
+- With `collapse-gaps`, a sticky sidebar's text whose words need more
+  cells than Chrome's glyphs took wraps within the sidebar's columns
+  instead of growing across the main column. Beside a sticky sidebar is
+  whatever the page scrolls past, and the main column's rows are lifted
+  past its gaps, so an ad's line grown across MDN's main column (read
+  scrolled, at 120 columns) pushed the code beside it under it, a screen
+  of blank rows down. Read at seven scroll positions, MDN's
+  `Array.prototype.map()` has no run of more than two blank rows in its
+  main column beside the sidebar. Tested with a built page in
+  `tests/layout.rs`.
+
 ### Noctiluca: short lines keep their words across sites (#880)
 
 - **A short text wider than its box moves what follows it on its line.**

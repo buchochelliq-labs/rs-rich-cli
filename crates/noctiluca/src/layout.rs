@@ -2588,6 +2588,38 @@ fn project_part(
             }
         }
     }
+    let collapse = adapt.on(Rule::CollapseGaps);
+    // A sticky sidebar (a sticky box in the flow, narrower than half the
+    // page: a table of contents, an ad that stays in view) sits beside
+    // whatever the page scrolls past it, so it holds no gap open: rows
+    // blank in every column but its own collapse too (#786). Its extent
+    // is its box and its blocks' (one that scrolls within itself shows
+    // more than its box); a picture inside it is part of it.
+    let mut sidebars: Vec<(usize, crate::engine::Rect)> = page
+        .layers
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| !l.fixed && l.place == Place::Flow && l.rect.width < page.width / 2.0)
+        .map(|(k, l)| (k, l.rect))
+        .collect();
+    // Each block in one: the sidebar's index in `sidebars`.
+    let mut beside: HashMap<crate::engine::NodeId, usize> = HashMap::new();
+    for block in &page.blocks {
+        let Some((k, (_, extent))) = block
+            .stack
+            .layer
+            .and_then(|l| sidebars.iter_mut().enumerate().find(|(_, (k, _))| *k == l))
+        else {
+            continue;
+        };
+        beside.insert(block.node, k);
+        let (top, bottom) = (
+            extent.y.min(block.rect.y),
+            extent.bottom().max(block.rect.bottom()),
+        );
+        extent.y = top;
+        extent.height = bottom - top;
+    }
     // Terminal glyphs are not Chrome's: a box whose text needs more cells
     // than it has grows to the right, into cells no box beside it (on the
     // rows it spans) claims, before its text wraps.
@@ -2616,6 +2648,14 @@ fn project_part(
                 .min()
                 .unwrap_or(columns);
             let limit = item.allocation.map_or(limit, |(_, end)| end.min(limit));
+            // Not out of a sticky sidebar: what is beside it is whatever
+            // the page scrolls past, which the next row of the main column
+            // can be (#786: an ad's text across MDN's code pushed it down
+            // by a screen).
+            let limit = match beside.get(&item.node).filter(|_| collapse) {
+                Some(&k) => limit.min(snap(sidebars[k].1.x, sidebars[k].1.right()).1),
+                None => limit,
+            };
             item.x1 = needed.min(limit).max(item.x1);
         }
     }
@@ -2791,40 +2831,9 @@ fn project_part(
     let mut styles: Vec<(String, Option<usize>)> = Vec::new();
     // Rows taken out so far by collapsed gaps: every box after one moves
     // up by them, so what is beside it keeps its place.
-    let collapse = adapt.on(Rule::CollapseGaps);
     let mut lifted = 0usize;
-    // A sticky sidebar (a sticky box in the flow, narrower than half the
-    // page: a table of contents, an ad that stays in view) sits beside
-    // whatever the page scrolls past it, so it holds no gap open: rows
-    // blank in every column but its own collapse too (#786). Its extent
-    // is its box and its blocks' (one that scrolls within itself shows
-    // more than its box); a picture inside it is part of it.
-    let mut sidebars: Vec<(usize, crate::engine::Rect)> = page
-        .layers
-        .iter()
-        .enumerate()
-        .filter(|(_, l)| !l.fixed && l.place == Place::Flow && l.rect.width < page.width / 2.0)
-        .map(|(k, l)| (k, l.rect))
-        .collect();
-    let mut beside = std::collections::HashSet::new();
-    for block in &page.blocks {
-        let Some((_, extent)) = block
-            .stack
-            .layer
-            .and_then(|l| sidebars.iter_mut().find(|(k, _)| *k == l))
-        else {
-            continue;
-        };
-        beside.insert(block.node);
-        let (top, bottom) = (
-            extent.y.min(block.rect.y),
-            extent.bottom().max(block.rect.bottom()),
-        );
-        extent.y = top;
-        extent.height = bottom - top;
-    }
     let in_sidebar = |node: crate::engine::NodeId, media: Option<(usize, usize, usize)>| {
-        beside.contains(&node)
+        beside.contains_key(&node)
             || media
                 .and_then(|(index, _, _)| page.media.get(index))
                 .is_some_and(|m| {
