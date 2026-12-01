@@ -29,7 +29,7 @@
 //! `scrollbar-color`, `scrollbar-background`, `scrollbar-color-hover` and
 //! `scrollbar-size`, `offset` (drawn moved, its neighbours staying put),
 //! `opacity` and `tint` (its colours faded into the ground, or moved
-//! towards a colour), `outline` (a box over its edge, taking no room),
+//! towards a colour), `text-opacity` (its text faded into its ground), `outline` (a box over its edge, taking no room),
 //! `hatch` (its blank cells filled with a character) and `keyline` (lines
 //! round and between its children).
 //!
@@ -240,6 +240,7 @@ struct Decls {
     offset_y: Option<i16>,
     /// From 0 (gone) to 1.
     opacity: Option<f64>,
+    text_opacity: Option<f64>,
     tint: Option<(Paint, f64)>,
     /// `Some(None)`: `outline: none`.
     outline: Option<Option<(Border, Option<Paint>)>>,
@@ -276,6 +277,9 @@ pub(crate) struct Layout {
     /// `opacity`, from 0 to 1: its colours this far from the ground
     /// behind it to their own.
     pub opacity: Option<f64>,
+    /// `text-opacity`, from 0 to 1: its text's colour this far from the
+    /// ground under it to its own, the ground staying as it is.
+    pub text_opacity: Option<f64>,
     /// `tint`: its colours moved this far towards a colour.
     pub tint: Option<(Color, f64)>,
     /// `outline`: a line drawn over its edge, taking no room.
@@ -393,6 +397,18 @@ pub(crate) struct Element {
     pub children: usize,
 }
 
+/// What a node's colours and text style may follow, found once per sheet.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Watch {
+    /// The rules with colours or a text style that could ever match it
+    /// (states and conditional classes as if they held), in the sheet's
+    /// order; `None` when none could.
+    pub rules: Option<Rc<[u32]>>,
+    /// Whether one of them asks about the focus, or the pointer.
+    pub focus: bool,
+    pub hover: bool,
+}
+
 /// How strictly a selector is matched.
 #[derive(Clone, Copy)]
 enum Mode<'a> {
@@ -466,29 +482,35 @@ impl Stylesheet {
         self.rules.iter().any(|rule| rule.media.is_some())
     }
 
-    /// Whether a rule with colours or a text style could ever match the
-    /// last node of `chain`, and whether such a rule asks about the focus
-    /// and the pointer: what the node must draw again for.
-    pub(crate) fn watches(&self, chain: &[Element], viewport: (u16, u16)) -> (bool, bool, bool) {
-        let mut out = (false, false, false);
-        for rule in self.rules.iter().filter(|rule| rule.applies(viewport)) {
+    /// Which rules with colours or a text style could ever match the last
+    /// node of `chain`, and whether any of them asks about the focus and
+    /// the pointer: what the node must draw again for, and the only rules
+    /// [`style`](Self::style) need look at while the sheet's generation
+    /// holds.
+    pub(crate) fn watches(&self, chain: &[Element], viewport: (u16, u16)) -> Watch {
+        let mut out = Watch::default();
+        let mut rules = Vec::new();
+        for (index, rule) in self.rules.iter().enumerate() {
             let d = &rule.decls;
             if d.color.is_none() && d.background.is_none() && d.text_style.is_none() {
                 continue;
             }
-            if !rule.selector.matches(chain, Mode::Loose) {
+            if !rule.applies(viewport) || !rule.selector.matches(chain, Mode::Loose) {
                 continue;
             }
-            out.0 = true;
+            rules.push(index as u32);
             for part in &rule.selector.parts {
                 for state in &part.states {
                     match state {
-                        State::Hover => out.2 = true,
-                        State::Focus | State::FocusWithin | State::Blur => out.1 = true,
+                        State::Hover => out.hover = true,
+                        State::Focus | State::FocusWithin | State::Blur => out.focus = true,
                         _ => {}
                     }
                 }
             }
+        }
+        if !rules.is_empty() {
+            out.rules = Some(rules.into());
         }
         out
     }
@@ -529,6 +551,7 @@ impl Stylesheet {
             out.offset.0 = d.offset_x.unwrap_or(out.offset.0);
             out.offset.1 = d.offset_y.unwrap_or(out.offset.1);
             out.opacity = d.opacity.or(out.opacity);
+            out.text_opacity = d.text_opacity.or(out.text_opacity);
             if d.tint.is_some() {
                 tint = d.tint.clone();
             }
@@ -620,9 +643,12 @@ impl Stylesheet {
     }
 
     /// The colours and text style the rules give the last node of `chain`
-    /// in `states`, at `viewport`, if any do.
-    pub(crate) fn style(
+    /// in `states`, at `viewport`, if any do. Only `candidates` are
+    /// looked at: the rules [`watches`](Self::watches) found could match
+    /// it, in the sheet's order.
+    pub(crate) fn style_among(
         &self,
+        candidates: &[u32],
         chain: &[Element],
         states: &States,
         vars: Vars,
@@ -632,7 +658,10 @@ impl Stylesheet {
         let mut background = None;
         let mut text: Option<Style> = None;
         let mut any = false;
-        for rule in self.rules.iter().filter(|rule| rule.applies(viewport)) {
+        let rules = candidates
+            .iter()
+            .filter_map(|&index| self.rules.get(index as usize));
+        for rule in rules.filter(|rule| rule.applies(viewport)) {
             if !rule.selector.matches(chain, Mode::Exact(states)) {
                 continue;
             }
@@ -658,6 +687,22 @@ impl Stylesheet {
                 None => colors,
             }
         })
+    }
+}
+
+#[cfg(test)]
+impl Stylesheet {
+    /// [`style_among`](Self::style_among) the rules
+    /// [`watches`](Self::watches) finds, as a node draws with them.
+    fn style(
+        &self,
+        chain: &[Element],
+        states: &States,
+        vars: Vars,
+        viewport: (u16, u16),
+    ) -> Option<Style> {
+        let rules = self.watches(chain, viewport).rules?;
+        self.style_among(&rules, chain, states, vars, viewport)
     }
 }
 
@@ -1605,6 +1650,7 @@ fn declare(decls: &mut Decls, property: &str, value: &str) -> Result<(), String>
         "offset-x" => decls.offset_x = Some(offset(value)?),
         "offset-y" => decls.offset_y = Some(offset(value)?),
         "opacity" => decls.opacity = Some(fraction(value)?),
+        "text-opacity" => decls.text_opacity = Some(fraction(value)?),
         "tint" => {
             let (color, alpha) = color_and_alpha(value, "a tint")?;
             decls.tint = Some((color, alpha));
@@ -2415,6 +2461,19 @@ mod tests {
             let error = Stylesheet::parse(css).unwrap_err().to_string();
             assert!(error.contains(message), "{css}: {error}");
         }
+    }
+
+    #[test]
+    fn text_opacity_parses_and_a_bad_one_says_where() {
+        let sheet =
+            Stylesheet::parse("#a { text-opacity: 40%; } #a.half { text-opacity: 0.5; }").unwrap();
+        let a = sheet.layout(&[element("label", Some("a"), &[])], &no_vars, WIDE);
+        assert_eq!((a.text_opacity, a.opacity), (Some(0.4), None));
+        let half = sheet.layout(&[element("label", Some("a"), &["half"])], &no_vars, WIDE);
+        assert_eq!(half.text_opacity, Some(0.5));
+        let error = Stylesheet::parse("#a {\n  text-opacity: 150%;\n}").unwrap_err();
+        assert_eq!((error.line, error.column), (2, 3));
+        assert!(error.message.contains("percentage"), "{}", error.message);
     }
 
     #[test]

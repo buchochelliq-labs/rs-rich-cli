@@ -31,17 +31,18 @@ fn sheet() -> String {
         let _ = writeln!(
             css,
             ".pane{i} > .row:focus {{ color: #{:02x}{:02x}40; }} \
-             #item{i}:hover {{ background: grey{}; }} \
+             #item{i}:hover {{ background: #20{:02x}20; }} \
              panel .card{i} label {{ text-style: bold; }}",
             i % 256,
             (i * 7) % 256,
-            i % 100,
+            i % 256,
         );
     }
     css
 }
 
 fn app() -> App {
+    assert!(intuituive::Stylesheet::parse(&sheet()).is_ok());
     App::new(|| {
         column(
             (0..LABELS)
@@ -49,7 +50,7 @@ fn app() -> App {
                 .collect::<Vec<_>>(),
         )
     })
-    .stylesheet(sheet())
+    .stylesheet(&sheet())
 }
 
 fn tab(driver: &mut intuituive::Driver) {

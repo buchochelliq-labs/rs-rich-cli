@@ -683,6 +683,22 @@ fn opacity_fades_colours_into_the_ground_and_tint_moves_them_to_a_colour() {
 }
 
 #[test]
+fn text_opacity_fades_the_text_but_not_its_ground() {
+    let app = App::new(|| label("hi").name("quiet"))
+        .stylesheet("#quiet { color: #ffffff; background: #204060; text-opacity: 50%; }");
+    let mut driver = app.driver(4, 1);
+    frame(&mut driver, None);
+    let cell = style_at(&driver, 0, 0);
+    // White half way to the ground under it; the ground stays.
+    assert_eq!(rgb(cell.color()), Some((144, 160, 176)));
+    assert_eq!(rgb(cell.bgcolor()), Some((32, 64, 96)));
+    // Drawn again, the text is not faded twice.
+    driver.resize(5, 1);
+    frame(&mut driver, None);
+    assert_eq!(rgb(style_at(&driver, 0, 0).color()), Some((144, 160, 176)));
+}
+
+#[test]
 fn an_outline_draws_over_the_edge_and_takes_no_room() {
     let app = App::new(|| column([label("hi").name("x").fixed(3), label("next")]))
         .stylesheet("#x { outline: round red; }");
