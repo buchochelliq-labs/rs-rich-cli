@@ -109,9 +109,9 @@ pub fn pick_file(
 /// files`, with a [`selection`] over its columns. Space or Tab marks the
 /// hovered file (a file `filter` refuses is not marked, with a warning),
 /// in any directory: marks are kept by path, as rs-rich-interact's
-/// `MultiFilePicker` keeps them. Enter gives `picked` every marked file
-/// (those in the directory shown in its order, then the others in the
-/// order marked), or the hovered file when none is; on a directory with
+/// `MultiFilePicker` keeps them. Enter gives `picked` every marked file,
+/// in the order marked (as `MultiFilePicker` and `rich file --multi`
+/// give them), or the hovered file when none is; on a directory with
 /// nothing marked, it enters it. Esc closes it with nothing picked.
 ///
 /// ```
@@ -141,12 +141,13 @@ pub fn pick_file(
 /// let mut driver = app.driver(60, 12);
 /// driver.press("o");
 /// driver.settle();
-/// // Mark a.md, go down past b.md, mark c.md, pick.
-/// for key in ["space", "j", "j", "space", "enter"] {
+/// // Down to c.md and mark it, back up to a.md and mark it, pick: the
+/// // answer is in the order marked.
+/// for key in ["j", "j", "space", "k", "k", "space", "enter"] {
 ///     driver.press(key);
 ///     driver.settle();
 /// }
-/// assert_eq!(driver.screen().plain()[0].trim_end(), "picked a.md c.md");
+/// assert_eq!(driver.screen().plain()[0].trim_end(), "picked c.md a.md");
 /// # std::fs::remove_dir_all(&dir).ok();
 /// ```
 pub fn pick_files(
@@ -188,7 +189,7 @@ pub fn pick_files(
             .bind("space", "Mark", mark.clone())
             .bind("tab", "Mark", mark)
             .bind("enter", "Pick", move |cx| {
-                let mut paths = crate::reactive::untracked(|| marks.selected());
+                let mut paths = crate::reactive::untracked(|| marks.in_order());
                 if paths.is_empty() {
                     let Some(entry) = m.hovered.get_untracked() else {
                         return;

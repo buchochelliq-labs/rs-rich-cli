@@ -455,7 +455,8 @@ App::new(|| {
   `DirectoryTree` in a dialog. `pick_files(cx, start, |path| filter,
   |paths, cx| ..)` picks several (#455): Space or Tab marks the hovered
   file in any directory (a `files::selection`, kept by path), and Enter
-  gives every marked file, or the hovered one when none is.
+  gives every marked file in the order marked (`MultiSelect::in_order`),
+  or the hovered one when none is.
 - **The spotter, bulk rename, a shell:** `spot(path)` is the core's
   `facts` with a file's name, path, MIME type, size, mode, owner, times
   and link target. `bulk_rename(cx, paths, |renamed, cx| ..)` edits the

@@ -401,9 +401,7 @@ if let Ok(Outcome::Done(paths)) = run(picker, &RunOptions::default()) {
 intuiTUIve's `files` plugin has the same picker as
 `files::pick_files`, marks kept by path across directories (a
 `files::selection`). Space marks there, as in its file manager, and Tab
-too, as here. It returns the marks in the directory shown in list order,
-then the others in the order marked, where `MultiFilePicker` returns
-them all in the order marked.
+too, as here. Both return the marked paths in the order marked.
 
 ### ColorPicker
 

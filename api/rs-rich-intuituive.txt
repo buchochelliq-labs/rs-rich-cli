@@ -5233,6 +5233,7 @@ pub fn intuituive::select::MultiSelect<K>::cancel_visual(&self)
 pub fn intuituive::select::MultiSelect<K>::clear(&self)
 pub fn intuituive::select::MultiSelect<K>::contains(&self, &K) -> bool
 pub fn intuituive::select::MultiSelect<K>::end_visual(&self)
+pub fn intuituive::select::MultiSelect<K>::in_order(&self) -> alloc::vec::Vec<K>
 pub fn intuituive::select::MultiSelect<K>::in_visual(&self) -> bool
 pub fn intuituive::select::MultiSelect<K>::invert(&self)
 pub fn intuituive::select::MultiSelect<K>::is_empty(&self) -> bool
@@ -9009,6 +9010,7 @@ pub fn intuituive::select::MultiSelect<K>::cancel_visual(&self)
 pub fn intuituive::select::MultiSelect<K>::clear(&self)
 pub fn intuituive::select::MultiSelect<K>::contains(&self, &K) -> bool
 pub fn intuituive::select::MultiSelect<K>::end_visual(&self)
+pub fn intuituive::select::MultiSelect<K>::in_order(&self) -> alloc::vec::Vec<K>
 pub fn intuituive::select::MultiSelect<K>::in_visual(&self) -> bool
 pub fn intuituive::select::MultiSelect<K>::invert(&self)
 pub fn intuituive::select::MultiSelect<K>::is_empty(&self) -> bool
