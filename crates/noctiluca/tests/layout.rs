@@ -2439,3 +2439,24 @@ fn a_code_editors_lines_stay_lines() {
     assert!(at("[ Run ]") < at("[Reset]"), "{lines:#?}");
     assert!(at("[Reset]") < at("Syntax"), "{lines:#?}");
 }
+
+#[test]
+fn a_code_editor_narrowed_by_its_grid_wraps_its_lines() {
+    // editor.html, with a second item on the editor's grid row: the grid
+    // snaps the two to card columns, narrower than the editor's longest
+    // line, which wraps in its column rather than being cut at its edge.
+    let mut page = page("editor");
+    let mut beside = page.grids[0].items[1];
+    beside.x = 600.0;
+    beside.width = 16.0;
+    page.grids[0].items.insert(2, beside);
+    let lines: Vec<String> = projection(&page, 100, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(Line::plain)
+        .collect();
+    let text: String = lines.iter().map(|l| l.trim()).collect();
+    assert!(
+        text.contains("const total = items.reduce((a, b) =") && text.contains("> a + b);"),
+        "{lines:#?}"
+    );
+}

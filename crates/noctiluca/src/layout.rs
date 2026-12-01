@@ -800,6 +800,25 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
     pieces
 }
 
+/// A text box's lines (a textarea, a code editor), one a row as Chrome
+/// draws them, each cut by characters to `width` cells; the first after
+/// the box's hint.
+fn editor_lines(control: &Control, index: usize, first: &[Span], width: usize) -> Vec<Line> {
+    let style = if control.disabled { "dim" } else { "" };
+    let value = control.value.as_deref().unwrap_or_default();
+    let mut lines = Vec::new();
+    for (k, row) in value.split('\n').enumerate() {
+        let lead = if k == 0 { first } else { &[] };
+        for mut line in wrap_chars(&Span::new(row, style), width, lead, &[]) {
+            for span in &mut line.spans {
+                span.control = Some(index);
+            }
+            lines.push(line);
+        }
+    }
+    lines
+}
+
 /// One span cut into lines of `width` cells by characters.
 fn wrap_chars(span: &Span, width: usize, first: &[Span], rest: &[Span]) -> Vec<Line> {
     let prefix = |p: &[Span]| p.iter().map(|s| cell_len(&s.text)).sum::<usize>();
@@ -1371,6 +1390,10 @@ struct Item {
     /// width once the box has its final columns (a snapped grid can
     /// narrow it).
     caption: Option<Vec<Span>>,
+    /// A text box of several lines: its control and its hint, its lines
+    /// wrapped once the box has its final columns (a snapped grid or a
+    /// source allocation can narrow it).
+    editor: Option<(usize, Vec<Span>)>,
 }
 
 /// One part of the page projected ([`project`]).
@@ -1473,6 +1496,7 @@ fn project_part(
             one_line: false,
             row: None,
             caption: None,
+            editor: None,
         }
     };
     // Landmarks that collapse: on a narrow terminal, with the rule, in the
@@ -1587,6 +1611,7 @@ fn project_part(
             one_line: false,
             row: None,
             caption: None,
+            editor: None,
         });
         if !side {
             shrunk.push((items.len() - 1, region.rect.height, x0, x1));
@@ -1622,6 +1647,7 @@ fn project_part(
                 one_line: false,
                 row: None,
                 caption: None,
+                editor: None,
             });
         }
     }
@@ -1764,6 +1790,7 @@ fn project_part(
                     one_line: false,
                     row: None,
                     caption: None,
+                    editor: None,
                 });
             }
             BlockKind::Media(index)
@@ -1817,6 +1844,7 @@ fn project_part(
                         one_line: false,
                         row: None,
                         caption: None,
+                        editor: None,
                     });
                     if (full as f64) < (indicator.rect.height / ch).round() {
                         shrunk.push((items.len() - 1, indicator.rect.height, i0, i1));
@@ -1881,6 +1909,7 @@ fn project_part(
                     one_line: false,
                     row: None,
                     caption,
+                    editor: None,
                 });
                 if rows < full {
                     let (o0, o1) = snap(media.rect.x, media.rect.right());
@@ -1902,18 +1931,7 @@ fn project_part(
                         picture: None,
                     });
                 }
-                let style = if control.disabled { "dim" } else { "" };
-                let value = control.value.as_deref().unwrap_or_default();
-                let mut lines: Vec<Line> = Vec::new();
-                for (k, row) in value.split('\n').enumerate() {
-                    let lead = if k == 0 { first.as_slice() } else { &[] };
-                    for mut line in wrap_chars(&Span::new(row, style), c1 - c0, lead, &[]) {
-                        for span in &mut line.spans {
-                            span.control = Some(*index);
-                        }
-                        lines.push(line);
-                    }
-                }
+                let lines = editor_lines(control, *index, &first, c1 - c0);
                 items.push(Item {
                     source: None,
                     anchor: None,
@@ -1938,6 +1956,7 @@ fn project_part(
                     one_line: false,
                     row: None,
                     caption: None,
+                    editor: Some((*index, first)),
                 });
             }
             BlockKind::Control(index) => {
@@ -2018,6 +2037,7 @@ fn project_part(
                     one_line: false,
                     row: None,
                     caption: None,
+                    editor: None,
                 });
             }
             kind => {
@@ -2759,6 +2779,9 @@ fn project_part(
                 .split('\n')
                 .flat_map(|row| wrap_chars(&Span::new(row, "cyan"), item.x1 - item.x0, &[], &[]))
                 .collect();
+        }
+        if let Some((index, first)) = &item.editor {
+            item.lines = editor_lines(&page.controls[*index], *index, first, item.x1 - item.x0);
         }
         if let Some(node) = item.log {
             let log = page

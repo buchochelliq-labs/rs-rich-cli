@@ -18,7 +18,11 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   block-level element and `<br>` in it, and a text box of several lines
   (a code editor, a textarea) laid out more than two rows tall is drawn as
   them, one a row, under its first line's place, as wide as its longest
-  line, keeping its link for hints and clicks.
+  line, keeping its link for hints and clicks. Its lines wrap at its final
+  width, so a grid or source column that narrows it wraps them rather than
+  cutting them at its edge, and text in it that is laid out but not drawn
+  (`visibility: hidden`, a faded or clipped ancestor) is left out of its
+  value.
 - **A grid item that spans the grid keeps a row of its own.** Snapped
   grids flowed every item into their columns in order, so an example's
   header and its editor, each as wide as the grid, went side by side and

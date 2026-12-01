@@ -3379,7 +3379,9 @@ fn editable_lines(dom: &Dom, i: usize) -> Option<String> {
         };
         for &c in &dom.children[n] {
             if dom.kind[c] == 3 {
-                if dom.layout[c].is_some() {
+                // Laid out is not drawn: `visibility: hidden`, a faded or
+                // clipped ancestor, as `shows_text` reads it.
+                if dom.shows(c) && !dom.concealed[c] {
                     out.push_str(&dom.value[c]);
                 }
                 continue;
