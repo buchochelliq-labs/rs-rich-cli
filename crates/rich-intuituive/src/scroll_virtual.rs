@@ -97,6 +97,8 @@ pub(crate) struct VirtualScroll {
     rebar: bool,
     /// Whether it follows its end ([`Node::follow_end`]).
     pub(crate) follow: Option<Signal<bool>>,
+    /// An item to bring to the top of the view ([`Node::reveal_item`]).
+    reveal: Option<Signal<Option<usize>>>,
 }
 
 impl VirtualScroll {
@@ -321,7 +323,7 @@ impl Widget for VirtualScroll {
     fn layout(&mut self, cx: &MeasureCx, rect: Rect) -> Vec<Rect> {
         self.wake.get();
         let len = (self.len)();
-        let offset = self.offset.get();
+        let mut offset = self.offset.get();
         let runtime = Runtime::current();
         let now = runtime.now.get();
         let view_h = rect.height as u64;
@@ -390,6 +392,16 @@ impl Widget for VirtualScroll {
             self.anchor = self.anchor.min(len - 1);
         }
         self.total = self.chunks.iter().sum();
+        // An item asked for: its first row is the offset, set from code.
+        if let Some(reveal) = self.reveal
+            && let Some(index) = reveal.get()
+        {
+            runtime.untracked(|| reveal.set(None));
+            if index < len {
+                offset = self.top_of(index).min(self.max_top());
+                runtime.untracked(|| self.offset.set(offset));
+            }
+        }
         // An offset set from outside (a key, the wheel, code) moves the
         // view; otherwise the anchored item keeps its row.
         let moved_by = match self.derived {
@@ -705,6 +717,7 @@ pub fn scroll_virtual_with(
         last_move: None,
         rebar: false,
         follow: None,
+        reveal: None,
     };
     Node::from_widget(Box::new(view), "scroll_virtual").focusable()
 }
@@ -768,6 +781,32 @@ impl Node {
         if !done {
             self.widget_mut(|view: &mut VirtualScroll| view.follow = Some(follow));
         }
+        self
+    }
+
+    /// On a [`scroll_virtual`]: bring item `index` to the top of the view
+    /// (as near as the end allows) when `target` is set to `Some(index)`,
+    /// then set it back to `None`. A move from code: it stops
+    /// [following the end](Node::follow_end) unless it reaches it. Its
+    /// row comes from the heights measured so far and the estimates for
+    /// the rest, as the offset's does. "Go to the item": a search hit, a
+    /// bookmark, a message in a transcript.
+    ///
+    /// ```
+    /// use intuituive::prelude::*;
+    ///
+    /// let app = App::new(|| {
+    ///     let target = signal(None);
+    ///     scroll_virtual(|| 1000, |_| 1, |i| label(format!("item {i}")))
+    ///         .reveal_item(target)
+    ///         .on_key("g", move |_| target.set(Some(500)))
+    /// });
+    /// let mut driver = app.driver(12, 3);
+    /// driver.press("g");
+    /// assert!(driver.screen().plain()[0].starts_with("item 500"));
+    /// ```
+    pub fn reveal_item(self, target: Signal<Option<usize>>) -> Node {
+        self.widget_mut(|view: &mut VirtualScroll| view.reveal = Some(target));
         self
     }
 

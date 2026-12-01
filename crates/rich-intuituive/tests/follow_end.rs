@@ -183,3 +183,42 @@ fn without_follow_end_nothing_changes() {
     driver.settle();
     assert_eq!(rows(&driver)[0], "item 0");
 }
+
+/// `reveal_item` brings an item of varied height to the top and stops
+/// following; setting `follow` jumps back to the end.
+#[test]
+fn revealing_an_item_stops_following_until_asked_back() {
+    type Signals = (Signal<bool>, Signal<Option<usize>>, Signal<usize>);
+    let out: Rc<Cell<Option<Signals>>> = Rc::default();
+    let built = out.clone();
+    let app = App::new(move || {
+        let (follow, target, len) = (signal(true), signal(None), signal(200usize));
+        built.set(Some((follow, target, len)));
+        scroll_virtual(
+            move || len.get(),
+            |_| 1,
+            |i| {
+                let lines: Vec<String> = (0..1 + i % 3).map(|l| format!("item {i}.{l}")).collect();
+                label(lines.join("\n"))
+            },
+        )
+        .follow_end_with(follow)
+        .reveal_item(target)
+    });
+    let mut driver = app.driver(20, 5);
+    driver.settle();
+    let (follow, target, len) = out.get().unwrap();
+    assert!(rows(&driver)[4].starts_with("item 199"));
+    target.set(Some(50));
+    driver.settle();
+    assert_eq!(rows(&driver)[0], "item 50.0");
+    assert!(!follow.get_untracked());
+    assert_eq!(target.get_untracked(), None);
+    // New items do not move it.
+    len.set(210);
+    driver.settle();
+    assert_eq!(rows(&driver)[0], "item 50.0");
+    follow.set(true);
+    driver.settle();
+    assert!(rows(&driver)[4].starts_with("item 209"));
+}
