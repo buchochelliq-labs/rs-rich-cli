@@ -26,6 +26,15 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   rather than 1.16 ms. Output is unchanged.
 - Sibling combinators (`+`, `~`) stay unsupported, as in Textual: matching
   them needs each node's siblings, not just its ancestors.
+### Marketplace: deployed through rab, to Cloudflare and GitHub Pages
+
+- **`docs/marketplace-repo/` mirrors the marketplace's deploy.** Its new
+  `rab.yml` names one site, `marketplace`, with its cache rules, headers and
+  two targets: Cloudflare (`marketplace.buchochelliq-labs.com`) and GitHub
+  Pages. `pages.yml` deploys it through rab's `deploy-site` action, and
+  `rab-build.yml` is rab's own workflow. The vendored `.github/rab/` itself
+  is not mirrored: `release.py install` writes it.
+
 ### Core: password prompts and your own checks (upstream parity)
 
 - **Hidden input (#912).** `Prompt::hidden(true)` (and on `Confirm`,
