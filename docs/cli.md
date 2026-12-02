@@ -1142,11 +1142,35 @@ Renders a single picture instead of a comparison: `--diff` needs exactly two
 images, `--image` needs exactly one. PNG, JPEG, GIF and WebP are read
 (recognised by their content, whatever the name); an animated GIF or WebP
 draws its first frame. It shares the same `--image-mode`
-(auto/sixel/blocks/quadrants/braille/ascii) and capability auto-detection as `--diff`, plus a new
+(auto/kitty/iterm/sixel/blocks/quadrants/braille/ascii) and capability auto-detection as `--diff`, plus a new
 `--height N` to bound the rendered rows independently of `--width`. `none` is
 rejected for `--image`, because it means "draw nothing" and there is no
 comparison report to fall back on. See
 [Comparing images](image-diff.md) for how the renderer picks a mode.
+
+### Real pixels: Kitty, iTerm2 and Sixel
+
+```bash
+rich image photo.png                      # auto: kitty/Ghostty → Kitty, iTerm2/WezTerm → iTerm2
+rich image photo.png --image-mode kitty   # ask for it by name
+RICH_GRAPHICS=iterm rich image photo.png  # override the guess
+```
+
+`auto` picks Kitty, then iTerm2, then Sixel, from what rs-rich-ext's capability
+detection found (`rich doctor` shows it as `graphics_inferred` and the mode
+`--image` would pick), and only on a terminal: a pipe, a file, `--export-*`
+and `--pager` get cells. The picture fills the terminal's width (or `--width`)
+and keeps its shape on the terminal's real cells, whose size in pixels comes
+from the window, `RICH_CELL_PIXELS=WxH` or a `CSI 16 t` query; a picture
+taller than the screen is narrowed to fit it. Kitty pictures are placeholder
+cells, so they scroll with the text; iTerm2 pictures are drawn at the cursor
+as `imgcat` does.
+
+Inside tmux or GNU screen `auto` draws cells: passthrough is not attempted.
+`--image-mode kitty` or `iterm` there sends the escapes anyway, with a note on
+stderr. `--diff` draws its heatmap the same way. See
+[Images → Kitty and iTerm2](guide/art/images.md#which-terminal-gets-which) for
+which terminal gets which.
 
 ### Fit, crop and transparent backgrounds
 
@@ -1169,7 +1193,8 @@ to the terminal width and is capped by available columns.
 
 `--image-fit native` renders the image at its own pixel size instead, and needs
 no `--height`. The image's pixels go 1 × 2 to a cell in `ascii` and `blocks`,
-2 × 4 in `quadrants` and `braille`, and 8 × 16 for Sixel, rounded up to whole
+2 × 4 in `quadrants` and `braille`, 8 × 16 for Sixel, and the terminal's cell
+size for Kitty and iTerm2, rounded up to whole
 cells, so a 16×16 icon is 16×8 cells as blocks. It is never enlarged to fill the
 terminal. `--width`, the terminal width, `--image-max-width` and
 `--image-max-height` only shrink it, keeping the aspect ratio. Set

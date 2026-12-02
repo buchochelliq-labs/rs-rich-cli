@@ -9,6 +9,42 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### rs-rich-art and the CLI: Kitty and iTerm2 images (#707)
+
+- **rs-rich-art: `ImageMode::Kitty` and `ImageMode::Iterm`** (behind the
+  `kitty` and `iterm` features) draw full-size images in real pixels.
+  Kitty sends the picture once as a PNG under a fresh id (taken in turn
+  from a random start, so a process reuses none, and so replaces no
+  picture still on screen, until the range runs out; chunks of 4096
+  base64 bytes, `q=2`) and prints Unicode placeholder cells in the
+  id's colour, so the picture is real cells: it sits in a panel, scrolls
+  with the text and is never exported as junk. iTerm2 (also WezTerm)
+  writes one `OSC 1337 ; File=` sized in cells and ends the line, as
+  `imgcat` does. Both fit the image to the terminal's cells: the
+  console's width, a height keeping the shape and capped by the screen.
+  `ImageMode::is_graphics` names the three pixel modes.
+- **`ImageMode::Auto` prefers Kitty, then iTerm2, then Sixel, then cells**,
+  and picks Kitty or iTerm2 only on a terminal that looks able to show
+  it: kitty and Ghostty get Kitty, iTerm2 and WezTerm iTerm2. Off a
+  terminal, on a recording console and inside tmux or GNU screen
+  (passthrough is not attempted) it draws cells; a Kitty picture the
+  console cannot name by colour falls back to half blocks.
+  `RenderCapabilities` gains `kitty_supported`, `iterm_supported` and
+  `detect(color, terminal, var)` over a faked environment;
+  `ImageArt::capabilities` and `ImageArt::cell_pixels` take a caller's
+  detection and cell size. `ImageArtError` gains `GraphicsNeedColor` and
+  `EncodeFailed`. `picture::Pixels::detect` shares the detection.
+  **Breaking** for code that matches `ImageMode` or `ImageArtError`
+  exhaustively or builds `RenderCapabilities` without
+  `..Default::default()`: rs-rich-art needs a minor bump (0.2.0).
+- **rich-cli: `--image-mode kitty|iterm`** for `rich image`/`--image` and
+  `--diff`, and `auto` reading rs-rich-ext's `GraphicsEnvironment` (with
+  `RICH_GRAPHICS`, and the cell size from the window, `RICH_CELL_PIXELS`
+  or a `CSI 16 t` query). An explicit pixel mode on a pipe fails with exit
+  3, as `sixel` does; inside tmux or screen a note says passthrough is not
+  attempted. `rich doctor` reports `graphics_inferred` and the mode
+  `--image` would pick. A new tape, `image-pixels`, records the fallback,
+  Kitty and iTerm2 (the recorder draws both protocols into its PNG).
 ### Interact: `…` and show more (#433)
 
 - **One way to say something was cut**: a row too long for a list, a

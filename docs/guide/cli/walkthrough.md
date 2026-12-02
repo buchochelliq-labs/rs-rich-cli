@@ -425,12 +425,20 @@ rich image before.png --image-mode blocks --width 48
 
 | Mode | Draws with |
 |---|---|
-| `auto` | Sixel where it looks supported, else half blocks, else ASCII (default) |
+| `auto` | Kitty, iTerm2 or Sixel where the terminal looks able to show it, else half blocks, else ASCII (default) |
 | `blocks` | `▀` half blocks: two pixels per cell, needs colour |
 | `quadrants` | 2×2 pixels per cell in two colours |
 | `braille` | 2×4 dots per cell, monochrome |
 | `ascii` | a character ramp; works without colour |
 | `sixel` | real pixels, in terminals that support Sixel |
+| `kitty` | real pixels in Kitty's placeholder cells (kitty, Ghostty) |
+| `iterm` | real pixels with iTerm2's inline images (iTerm2, WezTerm) |
+
+The pixel modes need a real terminal: off one (a pipe, a file, an export),
+`auto` draws cells and an explicit `kitty`, `iterm` or `sixel` fails. Inside
+tmux or GNU screen `auto` draws cells too; see
+[Images → Kitty and iTerm2](../art/images.md#which-terminal-gets-which) for
+the full table, and `rich doctor` for what your terminal gets.
 
 ```bash { .rich-playground data-kind="cli" }
 rich image before.png --image-mode ascii --width 48

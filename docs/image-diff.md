@@ -48,7 +48,9 @@ rich --diff before.png after.png --image-mode sixel
 
 | mode | what it does |
 |---|---|
-| `auto` | Sixel where it looks supported, else `blocks`, else `ascii` (default) |
+| `auto` | Kitty, iTerm2 or Sixel where the terminal looks able to show it, else `blocks`, else `ascii` (default) |
+| `kitty` | Real pixels via the Kitty graphics protocol (kitty, Ghostty) |
+| `iterm` | Real pixels via iTerm2's inline images (iTerm2, WezTerm) |
 | `sixel` | Real pixels via the Sixel graphics protocol |
 | `blocks` | Half-block characters — any truecolour terminal |
 | `quadrants` | Quadrant blocks: 2×2 pixels per cell in two colours — finer edges than `blocks`, needs colour |
@@ -78,11 +80,13 @@ output is piped, and terminals that ignore the query leave you waiting. `auto`
 is therefore a **heuristic over environment variables** and will be wrong
 somewhere.
 
-So the guess is overridable at every level: `--image-mode` beats everything, and
-`RICH_SIXEL=0`/`1` beats the heuristic.
+So the guess is overridable at every level: `--image-mode` beats everything,
+`RICH_GRAPHICS=kitty|iterm|sixel|none` beats the heuristic, and `RICH_SIXEL=0`/`1`
+beats the Sixel part of it. Kitty and iTerm2 are recognised from `TERM`,
+`KITTY_WINDOW_ID` and `TERM_PROGRAM`; inside tmux or screen `auto` draws cells.
 
-**Every mode degrades rather than failing.** Sixel is a control sequence, so it
-only works on a terminal. Redirected output falls back to ASCII; exports use blocks (or
+**Every mode degrades rather than failing.** Sixel, Kitty and iTerm2 are control
+sequences, so they only work on a terminal. Redirected output falls back to ASCII; exports use blocks (or
 ASCII without colour). Blocks need colour, so without it they fall back to
 ASCII, since a half-block render with no colour is a rectangle of identical
 characters carrying no information. Each downgrade prints a line to **stderr**

@@ -278,6 +278,10 @@ pub(crate) fn image_mode_name(mode: ImageMode) -> &'static str {
         ImageMode::Braille => "braille",
         ImageMode::Quadrants => "quadrants",
         ImageMode::Sixel => "sixel",
+        // Not offered to Python (the wheel builds rs-rich-art without its
+        // `kitty` and `iterm` features), but named if one comes back.
+        ImageMode::Kitty => "kitty",
+        ImageMode::Iterm => "iterm",
     }
 }
 
@@ -494,6 +498,8 @@ pub(crate) fn image_art_error(py: Python<'_>, error: &rich_art::ImageArtError) -
         E::UnsupportedColorOptions => "unsupported_color_options",
         E::InvalidAdjustment => "invalid_adjustment",
         E::TooLarge => "too_large",
+        E::GraphicsNeedColor => "graphics_need_color",
+        E::EncodeFailed { .. } => "encode_failed",
     };
     kinded::<ImageArtError>(py, error.to_string(), kind)
 }
@@ -772,6 +778,7 @@ impl ImageArt {
         image_mode_name(self.built.resolve_mode(rich_art::RenderCapabilities {
             color: capabilities.color,
             sixel_supported: capabilities.sixel_supported,
+            ..Default::default()
         }))
     }
 

@@ -1034,6 +1034,17 @@ See [the diagrams guide](guide/diagram/index.md).
 
 [Tape](tapes/dot-fence.tape) · [Cast](media/tapes/dot-fence/dot-fence.cast) · [GIF](media/tapes/dot-fence/dot-fence.gif) · [Page](media/tapes/dot-fence/dot-fence.html)
 
+## Images in real pixels
+
+`rich image` on a terminal that names no graphics protocol (half blocks),
+then with `RICH_GRAPHICS` saying it speaks Kitty, then iTerm2. The recorder
+draws both protocols into its PNG, GIF and video; the text and SVG
+screenshots hold only the cells, as any export would.
+
+![rich image drawing a ball in real pixels through Kitty's placeholders](media/tapes/image-pixels/kitty.png)
+
+[Tape](tapes/image-pixels.tape) · [Cast](media/tapes/image-pixels/image-pixels.cast) · [GIF](media/tapes/image-pixels/image-pixels.gif) · [Page](media/tapes/image-pixels/image-pixels.html)
+
 ## Micro assets
 
 Emoji-sized images in text, `:micro:name:`. A pseudo-terminal speaks no

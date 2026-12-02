@@ -48,6 +48,9 @@ pub mod image_art;
 mod image_color;
 
 #[cfg(feature = "image")]
+mod image_graphics;
+
+#[cfg(feature = "image")]
 pub use image_color::{ColorDistance, Dither, ImageColorMode};
 
 #[cfg(feature = "image")]
