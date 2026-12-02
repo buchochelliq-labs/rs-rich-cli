@@ -16,6 +16,14 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   address. The GitHub Pages copy, <https://buchochelliq-labs.com/rs-rich-cli/>,
   stays the canonical address (`site_url`) for now.
 
+### Infrastructure: rab v2.4.2
+
+- The vendored release kit moves to rab v2.4.2: the GitHub Pages docs deploy
+  now waits up to 15 minutes (was 5) for Pages to serve the new site before
+  `verify` fails. Pages took 6–14 minutes to switch after `deploy-pages`
+  reported success, so both of 2 December's docs deploys failed verification
+  although the site was right minutes later.
+
 ### Infrastructure: CI runs only what a pull request affects (rs-trim-ci)
 
 - Pull requests plan their CI with rs-trim-ci (#934): the jobs, matrix entries
