@@ -1,7 +1,7 @@
 # rab, the Release Asset Bundle (formerly release-kit;
 # https://github.com/buchochelliq-labs/release-asset-bundle): every package
 # this repository publishes, its version, and the order to publish in. The kit
-# is installed under .github/rab/ (v2.4.1; reinstall from a rab release to
+# is installed under .github/rab/ (v2.4.2; reinstall from a rab release to
 # update it, never edit it)
 # and documented in docs/BRANCHING.md, the release skill and
 # https://buchochelliq-labs.github.io/release-asset-bundle/.
@@ -246,8 +246,8 @@ sites:
       # https://buchochelliq-labs.github.io/rs-rich-cli/ (mkdocs.yml's site_url).
       - kind: github-pages
         url: https://buchochelliq-labs.github.io/rs-rich-cli/
-      # An assets-only Worker on its workers.dev address until a domain is
-      # chosen; then add `domain: <host>` here (its zone on the same
-      # Cloudflare account, and the token's Zone permissions: docs/BRANCHING.md).
+      # An assets-only Worker on its custom domain (the zone is on the same
+      # Cloudflare account; the token's Zone permissions: docs/BRANCHING.md).
       - kind: cloudflare
         project: rs-rich-docs
+        domain: rs-rich.buchochelliq-labs.com

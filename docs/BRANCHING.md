@@ -669,22 +669,24 @@ python3 .github/rab/scripts/release.py site render --site docs --target cloudfla
 
 1. **An API token.** In the Cloudflare dashboard, *My Profile → API Tokens →
    Create Token → Create Custom Token*, with *Account → Workers Scripts →
-   Edit* for the one account, and an expiry you will renew. Not the Global
-   API Key. The first deploy creates the Worker `rs-rich-docs`.
+   Edit* for the one account, and *Zone → Workers Routes → Edit* and
+   *Zone → DNS → Edit* for the `buchochelliq-labs.com` zone, and an expiry
+   you will renew. Not the Global API Key. The first deploy creates the
+   Worker `rs-rich-docs` and its Custom Domain, with its DNS record.
 2. **The GitHub environment.** *Settings → Environments → New environment*,
    named `docs-deploy`; limit its deployment branches to `main`, add required
    reviewers if a person should approve each deploy, and add the environment
    secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (the account
    home in the dashboard shows the ID).
 3. **The next push to `main`** that touches the docs (or *Run workflow* on
-   `docs`) deploys it; the job's environment link is the workers.dev address.
+   `docs`) deploys it; the job's environment link is
+   <https://rs-rich.buchochelliq-labs.com/>.
 
-The site is served on its workers.dev address until a domain is chosen. Then
-add `domain: <host>` to the `cloudflare` target in `rab.yml` (the zone must be
-on the same Cloudflare account), give the token *Zone → Workers Routes →
-Edit* for that zone (and *Zone → DNS → Edit* if the first deploy is refused
-creating the record), and consider moving `mkdocs.yml`'s `site_url`, which
-both copies' canonical links follow.
+The `cloudflare` target in `rab.yml` names that domain (`domain:`; its zone is
+on the same Cloudflare account). The GitHub Pages copy stays at
+<https://buchochelliq-labs.com/rs-rich-cli/>, which `mkdocs.yml`'s `site_url`
+(both copies' canonical links) and the published crates still point at; moving
+`site_url` to the domain is a separate step, after which Pages can go.
 
 Cloudflare's Workers Free plan takes at most 20,000 files per Worker (paid
 plans 100,000), and 25 MiB per file. One version of the docs is about 2,500

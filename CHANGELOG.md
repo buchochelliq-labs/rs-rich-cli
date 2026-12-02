@@ -11,7 +11,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.0.28 cohort — to be published
 
-To be published from `main` by one `release.yml` run on rab v2.4.1 (tag
+To be published from `main` by one `release.yml` run on rab v2.4.2 (tag
 `release-0.0.28`): core 0.0.18 / macros 0.0.12 / plugin API 0.0.12 /
 art 0.0.21 / diagram 0.0.11 / mermaid 0.0.14 / lumis 0.0.12 / ext 0.0.25 /
 micro 0.0.14 / record 0.0.16 / interact 0.0.16 / ratatui 0.0.13 /
@@ -28,6 +28,21 @@ and `text-opacity`; Interact's show more, table columns and several files
 from one picker; copy as Markdown, HTML or text; Polars DataFrames;
 Noctiluca's busy live pages, code editors and sidebars. See
 [the release notes](docs/releases/0.0.28.md).
+
+### Infrastructure: the docs on their own domain
+
+- The docs' Cloudflare copy is served at <https://rs-rich.buchochelliq-labs.com/>
+  (a Custom Domain on the `rs-rich-docs` Worker) instead of its workers.dev
+  address. The GitHub Pages copy, <https://buchochelliq-labs.com/rs-rich-cli/>,
+  stays the canonical address (`site_url`) for now.
+
+### Infrastructure: rab v2.4.2
+
+- The vendored release kit moves to rab v2.4.2: the GitHub Pages docs deploy
+  now waits up to 15 minutes (was 5) for Pages to serve the new site before
+  `verify` fails. Pages took 6–14 minutes to switch after `deploy-pages`
+  reported success, so both of 2 December's docs deploys failed verification
+  although the site was right minutes later.
 
 ### Infrastructure: CI runs only what a pull request affects (rs-trim-ci)
 

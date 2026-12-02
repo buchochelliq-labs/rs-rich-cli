@@ -107,7 +107,9 @@ jobs:
     name: deploy to pages
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # rab's wait-artifact (2 min), deploy-pages with retries, then verify's
+    # 15-minute GitHub Pages window (rab v2.4.2).
+    timeout-minutes: 25
     permissions:
       contents: read
       actions: read     # rab's deploy-site waits until the run lists the Pages artifact before deploying it
