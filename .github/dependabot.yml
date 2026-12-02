@@ -34,6 +34,7 @@ updates:
     # own Dependabot.
     exclude-paths:
       - ".github/workflows/rab-build.yml"
+      - ".github/rab/**"
     schedule:
       interval: "weekly"
       day: "monday"

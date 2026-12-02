@@ -5362,11 +5362,13 @@ mod tests {
         assert!(delivered.get() > before, "no frame after the stall");
     }
 
-    /// The longest gap between frames handed on while the watch fixture's
-    /// video plays for three seconds and the page pings a change ten times
-    /// a second, each reading taking 200 ms; with the engine's reader, or
-    /// without (every reading on the tab's thread).
-    fn longest_frame_gap(with_reader: bool) -> Duration {
+    /// The frames handed on while the watch fixture's video plays and the
+    /// page pings a change ten times a second, each reading taking 1 s,
+    /// with the engine's reader or without (every reading on the tab's
+    /// thread); and when the first slow reading began and ended. It runs
+    /// until a frame has come after that reading, so the frames on both
+    /// sides of it are there to compare.
+    fn frames_around_a_slow_reading(with_reader: bool) -> (Vec<Instant>, (Instant, Instant)) {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots");
         let engine = FakeEngine::from_dir(&dir).unwrap();
         let state = engine.state.clone();
@@ -5402,66 +5404,80 @@ mod tests {
             intervals: Vec::new(),
             scale: 1.0,
         });
-        // The first reading, at the start, before the clock starts.
-        thread::sleep(Duration::from_millis(300));
-        // A reading far longer than a frame, so that what it holds up
-        // shows over a slow machine's scheduling (a loaded CI runner).
-        state.lock().unwrap().read_cost = Duration::from_millis(1000);
-        let start = Instant::now();
+        let push_frame = |k: u32| {
+            let mut state = state.lock().unwrap();
+            let (w, h) = (state.viewport_width as u32, state.viewport_height as u32);
+            state.frames.push(rich_embed::ScreencastFrame {
+                pixels: rich_embed::Pixels::new(w, h, vec![k as u8; (w * h * 3) as usize]).unwrap(),
+                meta: rich_embed::FrameMeta {
+                    page_scale: 1.0,
+                    device_width: f64::from(w),
+                    device_height: f64::from(h),
+                    ..rich_embed::FrameMeta::default()
+                },
+            });
+        };
+        let deadline = Instant::now() + Duration::from_secs(20);
+        let mut times: Vec<Instant> = Vec::new();
         let mut k = 0u32;
-        // Three seconds, and on until a slow reading has ended: on a loaded
-        // runner the first `Changed` can come late, and a window with no
-        // slow reading in it measures nothing.
-        let read = || state.lock().unwrap().slow_reads > 0;
-        while start.elapsed() < Duration::from_secs(3)
-            || (!read() && start.elapsed() < Duration::from_secs(15))
-        {
-            {
-                let mut state = state.lock().unwrap();
-                let (w, h) = (state.viewport_width as u32, state.viewport_height as u32);
-                let frame = rich_embed::ScreencastFrame {
-                    pixels: rich_embed::Pixels::new(w, h, vec![k as u8; (w * h * 3) as usize])
-                        .unwrap(),
-                    meta: rich_embed::FrameMeta {
-                        page_scale: 1.0,
-                        device_width: f64::from(w),
-                        device_height: f64::from(h),
-                        ..rich_embed::FrameMeta::default()
-                    },
-                };
-                state.frames.push(frame);
-                if k.is_multiple_of(3) {
-                    state.events.push(EngineEvent::Changed);
-                }
+        // Frames flow first, with readings still free: the first reading,
+        // at the start, is over once one is handed on.
+        while times.is_empty() {
+            assert!(Instant::now() < deadline, "no frame before the readings");
+            push_frame(k);
+            k += 1;
+            thread::sleep(Duration::from_millis(33));
+            times.extend(frames.try_iter());
+        }
+        // Then each reading takes far longer than a frame, so that what it
+        // holds up shows over a slow machine's scheduling, and the page
+        // pings changes until a frame has come after the first slow
+        // reading ended.
+        state.lock().unwrap().read_cost = Duration::from_millis(1000);
+        let span = loop {
+            assert!(Instant::now() < deadline, "no frame after a slow reading");
+            push_frame(k);
+            if k.is_multiple_of(3) {
+                state.lock().unwrap().events.push(EngineEvent::Changed);
             }
             k += 1;
             thread::sleep(Duration::from_millis(33));
-        }
-        assert!(read(), "no slow reading ran");
+            times.extend(frames.try_iter());
+            let first = state.lock().unwrap().slow_read_spans.first().copied();
+            if let Some((began, ended)) = first
+                && times.last().is_some_and(|t| *t > ended)
+            {
+                break (began, ended);
+            }
+        };
         drop(tab);
-        let times: Vec<Instant> = frames.try_iter().filter(|t| *t > start).collect();
-        assert!(times.len() > 10, "{} frames", times.len());
-        times
-            .windows(2)
-            .map(|w| w[1] - w[0])
-            .max()
-            .unwrap_or_default()
+        (times, span)
     }
 
     #[test]
     fn a_slow_reading_does_not_stop_the_frames() {
-        // On the reader's thread, a 1 s reading holds no frame: the longest
-        // gap is a few frames' at most.
-        let gap = longest_frame_gap(true);
-        assert!(gap < Duration::from_millis(500), "{gap:?}");
+        // On the reader's thread, a 1 s reading holds no frame: frames go
+        // on being handed on while it runs.
+        let (times, (began, ended)) = frames_around_a_slow_reading(true);
+        let during = times.iter().filter(|t| **t > began && **t < ended).count();
+        assert!(during >= 3, "{during} frames during the reading");
     }
 
     #[test]
     fn a_slow_reading_on_the_tabs_thread_stops_the_frames() {
         // Without a reader the same reading holds the frames for its length:
-        // what the reader's thread is for.
-        let gap = longest_frame_gap(false);
-        assert!(gap >= Duration::from_millis(900), "{gap:?}");
+        // what the reader's thread is for. Frames came before it and after
+        // it, and none while it ran.
+        let (times, (began, ended)) = frames_around_a_slow_reading(false);
+        let before = times.iter().rfind(|t| **t <= began);
+        let after = times.iter().find(|t| **t >= ended);
+        let during = times.iter().filter(|t| **t > began && **t < ended).count();
+        assert_eq!(during, 0, "frames during the reading");
+        let (Some(before), Some(after)) = (before, after) else {
+            panic!("no frame before or after the reading");
+        };
+        let gap = *after - *before;
+        assert!(gap >= Duration::from_millis(1000), "{gap:?}");
     }
 
     #[test]
