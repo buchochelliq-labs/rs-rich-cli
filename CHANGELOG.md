@@ -88,6 +88,27 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   trailing dot or space, no `:` stream), is counted once per file rather
   than per spelling, and cannot leave the workspace by a drive prefix
   (`@C:x`). The npm shim test compared paths as strings.
+### Infrastructure: the docs deploy through rab's `sites:`, to Cloudflare too
+
+- **One descriptor, two hosts.** `rab.yml` declares the documentation site
+  as rab's `docs` site: its root (`site`, the versioned build), a cache policy
+  (pages and the playground's modules revalidate, hashed bundles are kept a
+  year), `nosniff` and a referrer policy, and the files checked after a
+  deploy. Its targets are GitHub Pages, as before, and Cloudflare, an
+  assets-only Worker `rs-rich-docs` on its workers.dev address until a domain
+  is chosen.
+- **`docs.yml` deploys with rab's `deploy-site` action.** The Pages job does
+  what the hand-written one did (from `main` only, in `github-pages`) and
+  now checks that Pages serves what was built; a new `deploy-cloudflare` job,
+  in the protected `docs-deploy` environment with only `contents: read`,
+  skips with a notice until its `CLOUDFLARE_API_TOKEN` and
+  `CLOUDFLARE_ACCOUNT_ID` secrets exist. Pull requests still only build and
+  check. The maintainer's one-time set-up is in docs/BRANCHING.md, "The
+  documentation site".
+- **The 404 page works at either mount.** An unversioned link still moves to
+  the newest release when the site is served at the root (Cloudflare), not
+  only under `/rs-rich-cli/` (Pages), and `docs.yml` now runs when `rab.yml`
+  or the installed kit changes.
 ### Copy as Markdown, HTML or text (#370)
 
 - **`rich_ext::copy_as`**: `CopyAs::{Text, Markdown, Html}` turns rendered

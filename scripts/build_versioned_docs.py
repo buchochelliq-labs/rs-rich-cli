@@ -314,20 +314,27 @@ def aliases(out, latest):
 
 
 def not_found(out, url, versions, latest):
-    """A 404 page that moves an unversioned path under the newest release."""
+    """A 404 page that moves an unversioned path under the newest release.
+
+    The site is served under site_url's path on GitHub Pages (/rs-rich-cli/)
+    and at the root on Cloudflare (rab.yml's `docs` site), so the page works
+    out its mount when it runs: site_url's path when the address starts with
+    it, else /."""
     base = re.sub(r"^https?://[^/]+", "", url)
     known = json.dumps(sorted(set(versions) | {"latest"}))
     (out / "404.html").write_text(
         "<!doctype html><meta charset=utf-8><title>Not found</title>\n"
+        f'<p>This page does not exist. <a id="home" href="{html.escape(base)}">Go to the documentation.</a></p>\n'
         "<script>\n"
         f"const base = {json.dumps(base)}, known = {known}, latest = {json.dumps(latest)};\n"
-        "const path = location.pathname.startsWith(base) ? location.pathname.slice(base.length) : '';\n"
+        "const mount = location.pathname.startsWith(base) ? base : '/';\n"
+        "document.getElementById('home').href = mount;\n"
+        "const path = location.pathname.slice(mount.length);\n"
         "const first = path.split('/')[0];\n"
         "if (path && !known.includes(first)) {\n"
-        "  location.replace(base + latest + '/' + path + location.search + location.hash);\n"
+        "  location.replace(mount + latest + '/' + path + location.search + location.hash);\n"
         "}\n"
-        "</script>\n"
-        f'<p>This page does not exist. <a href="{html.escape(base)}">Go to the documentation.</a></p>\n',
+        "</script>\n",
         encoding="utf-8",
     )
 
