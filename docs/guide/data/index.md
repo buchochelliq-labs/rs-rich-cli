@@ -16,12 +16,12 @@ API is [`rs_rich.data`](https://buchochelliq-labs.github.io/rs-rich-cli/python/d
 rs-rich = "*"
 rs-rich-ext = "*"
 rs-rich-data = "*"                                     # adapters, inference, stats, profiles
-# rs-rich-data = { version = "*", features = ["arrow", "er"] }
+# rs-rich-data = { version = "*", features = ["arrow", "polars", "er"] }
 ```
 
 | Part | Module | What it gives you |
 |---|---|---|
-| [Row sources](#row-sources-and-adapters) | `RowSource`, `Rows`, `csv`, `jsonl`, `serialize`, `arrow` | Column names, an optional schema and rows of `Value`s, from CSV, TSV, JSON Lines, serde or Arrow |
+| [Row sources](#row-sources-and-adapters) | `RowSource`, `Rows`, `csv`, `jsonl`, `serialize`, `arrow`, `polars` | Column names, an optional schema and rows of `Value`s, from CSV, TSV, JSON Lines, serde, Arrow or Polars |
 | [Inference](#type-inference) | `infer` | Each column's type, with the evidence, on request |
 | [Statistics](#column-statistics) | `stats` | Count, nulls, distinct, min, max, mean, median, quantiles, top values |
 | [Conditional styles](#conditional-styles) | `rich_ext::table::rules` | Style a cell, row or column by value |
@@ -61,6 +61,7 @@ memory and becomes a `TableData` (`to_table_data()`) to
 | `jsonl` | JSON Lines | One object per line; columns are the keys in the order first seen (from the first 1,000 records), nested values their JSON text. |
 | `serialize` | any `serde::Serialize` rows | Structs and maps become columns. |
 | `arrow` (`arrow` feature) | Arrow `RecordBatch`es | Rows, a streaming `BatchSource`, and Arrow schemas in the model. |
+| `polars` (`polars` feature) | Polars `DataFrame`s | Rows, a `FrameSource`, Polars schemas in the model, and with `polars-lazy` a `LazySource` that collects a `LazyFrame` in chunks. [Below](#polars-dataframes). |
 
 ```rust
 --8<-- "crates/rich-data/examples/guide_tabular.rs:read"
@@ -72,6 +73,67 @@ Every cell a CSV adapter reads is text: `rich --csv` keeps rich-cli 1.8.1's
 behaviour, and types come only from [inference](#type-inference), when asked.
 A streamed record longer than 64 MiB is refused, and every adapter describes
 nested values to 32 levels.
+
+### Polars DataFrames
+
+With the `polars` feature, `rich_data::polars` reads a Polars `DataFrame`:
+`rows(&frame)` reads it whole, and `FrameSource::new(&frame)` yields its rows
+one at a time (the frame's columns are shared, not copied). Its schema maps
+into the [model](schemas.md#the-model) as the Arrow adapter's does: integers
+of every width are `integer`, floats `float`, `Date` is `date`, `Datetime` is
+`timestamp` with its time zone, `Decimal(p, s)` is `decimal(p,s)` and lists
+nest, and each field keeps Polars' own type name (`UInt32`,
+`Datetime('ms', 'UTC')`) as its native type. `polars::tree` draws a schema
+and `polars::diff` compares two.
+
+```rust
+--8<-- "crates/rich-data/examples/guide_polars.rs:frame"
+```
+
+![The schema tree (service String, p99 Float64, errors UInt32, up Boolean), then the table with p99 and errors aligned right and the missing p99 empty](../../media/guide/guide_polars-frame.svg)
+
+Nulls are `Value::Null`, and numbers stay `Int` and `Float`, so
+`to_table_data()` aligns numeric columns right with no inference. The rest
+is text written as the Arrow adapter writes it: booleans as `true`/`false`,
+dates as `YYYY-MM-DD`, datetimes as `YYYY-MM-DDTHH:MM:SS[.fff]` in UTC (a
+`Z` when the type has a zone), binary as `0x…` and lists as compact JSON;
+durations are their count of the type's unit. Decimals, categoricals and
+enums are their text. Polars columns carry no nullability, so every field
+is nullable.
+
+With `polars-lazy`, `LazySource::new(query, chunk)` reads a `LazyFrame`
+`chunk` rows at a time: each chunk is the query with a slice on the end,
+collected only when the rows before it have been read, so at most one chunk
+is in memory and a reader that stops early never runs the rest.
+
+```rust
+--8<-- "crates/rich-data/examples/guide_polars.rs:lazy"
+```
+
+![web has 3 errors, billing has 17 errors](../../media/guide/guide_polars-lazy.svg)
+
+A query that has to see every row before it gives any (a sort, a group-by)
+does that work again for each chunk: collect it once and read the frame
+with `FrameSource`.
+
+The snippets come from
+[`guide_polars.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-data/examples/guide_polars.rs),
+with these imports:
+
+```rust
+--8<-- "crates/rich-data/examples/guide_polars.rs:imports"
+```
+
+```bash
+cargo run -p rs-rich-data --features polars-lazy --example guide_polars
+```
+
+The feature uses Polars 0.52 with no default features and none of its
+`dtype-*` features (each of which also builds `polars-io`); dates, datetimes,
+durations and times are read through their physical values, so they work
+whenever your application enables them in Polars. Polars 0.54 and later need
+a newer Rust than this workspace's minimum (1.90), and 0.53 caps `chrono`
+below the version `rs-rich-ext` uses.
 
 ## Type inference
 
