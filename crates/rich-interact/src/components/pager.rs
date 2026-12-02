@@ -10,12 +10,19 @@
 //! (#716): the first lines given with [`Pager::sticky_header`], or a
 //! table's header found in the content with
 //! [`Pager::sticky_table_header`].
+//!
+//! Ctrl+Y copies the page on screen and Alt+Y all of the content to the
+//! terminal's [clipboard](crate::clipboard), as text, Markdown or HTML
+//! ([`CopyAs`]): Alt+F cycles the format, [`Pager::copy_as`] sets it
+//! (#370). Links and the structure the content draws (tables, lists,
+//! panels, headings) come along in Markdown and HTML.
 
 use std::sync::Arc;
 
 use rich::cells::cell_len;
 use rich::{Renderable, Segment, Style};
 
+use crate::clipboard::CopyAs;
 use crate::component::{Component, Context, Flow, View};
 use crate::components::{Theme, fit, plain, text};
 use crate::event::{Event, Key, KeyCode};
@@ -32,7 +39,8 @@ struct Hit {
 }
 
 /// The keys of a [`Pager`], in context `pager`: `quit`, `search`,
-/// `next-match`, `previous-match` and [`ScrollState::keymap`]'s.
+/// `next-match`, `previous-match`, `copy-page`, `copy-all`, `copy-format`
+/// and [`ScrollState::keymap`]'s.
 ///
 /// [`ScrollState::keymap`]: crate::kit::ScrollState::keymap
 pub fn pager_keymap() -> Keymap {
@@ -40,7 +48,14 @@ pub fn pager_keymap() -> Keymap {
         .bind("quit", keys("q escape"), "quit")
         .bind("search", keys("/"), "search")
         .bind("next-match", keys("n"), "next match")
-        .bind("previous-match", keys("N"), "previous match");
+        .bind("previous-match", keys("N"), "previous match")
+        .bind("copy-page", keys("ctrl+y"), "copy the page")
+        .bind("copy-all", keys("alt+y"), "copy everything")
+        .bind(
+            "copy-format",
+            keys("alt+f"),
+            "copy as text, Markdown or HTML",
+        );
     keymap.extend(crate::kit::ScrollState::keymap("pager"));
     keymap
 }
@@ -75,6 +90,10 @@ pub struct Pager {
     clicked: Vec<String>,
     /// Which first lines stay on top (#716).
     sticky: Sticky,
+    /// How Ctrl+Y and Alt+Y copy (#370).
+    format: CopyAs,
+    /// What the last key did, until the next one.
+    status: Option<String>,
 }
 
 /// Which of a pager's first lines stay on top.
@@ -110,6 +129,8 @@ impl Pager {
             mouse: false,
             clicked: Vec::new(),
             sticky: Sticky::Lines(0),
+            format: CopyAs::Text,
+            status: None,
         };
         pager.set(lines);
         pager
@@ -127,6 +148,33 @@ impl Pager {
     pub fn theme(mut self, theme: Theme) -> Self {
         self.theme = theme;
         self
+    }
+
+    /// How Ctrl+Y (the page) and Alt+Y (everything) copy: text (the
+    /// default), Markdown or HTML. Alt+F cycles it.
+    pub fn copy_as(mut self, format: CopyAs) -> Self {
+        self.format = format;
+        self
+    }
+
+    /// Copy the page on screen, or everything, in the current format.
+    fn copy(&mut self, all: bool, page: usize) {
+        let lines: Vec<Vec<Segment>> = if all {
+            self.viewport.lines().to_vec()
+        } else {
+            self.viewport
+                .rows(page)
+                .into_iter()
+                .map(|(_, line)| line.to_vec())
+                .collect()
+        };
+        let result = crate::clipboard::copy(self.format.lines(&lines));
+        let what = format!(
+            "{} as {}",
+            if all { "everything" } else { "page" },
+            self.format.name()
+        );
+        self.status = Some(crate::clipboard::report(&what, &result));
     }
 
     /// Report the mouse (#476): the wheel scrolls, and a click on a link
@@ -505,6 +553,7 @@ impl Component for Pager {
             self.viewport.handle_scroll(event, page);
             return Flow::Continue;
         };
+        self.status = None;
         match self.keymap.action(key).map(str::to_string).as_deref() {
             Some("quit") => Flow::Done(()),
             Some("search") => {
@@ -517,6 +566,15 @@ impl Component for Pager {
             }
             Some("previous-match") => {
                 self.jump(-1, page);
+                Flow::Continue
+            }
+            Some(copy @ ("copy-page" | "copy-all")) => {
+                self.copy(copy == "copy-all", page);
+                Flow::Continue
+            }
+            Some("copy-format") => {
+                self.format = self.format.next();
+                self.status = Some(format!("copy as {}", self.format.name()));
                 Flow::Continue
             }
             Some(action) if self.viewport.act(action, page) => Flow::Continue,
@@ -572,7 +630,11 @@ impl Component for Pager {
                 Some(url) => format!(" · link {url}"),
                 None => String::new(),
             };
-            format!("{viewport_status}{search}{link} · / search · q quit")
+            let copied = match &self.status {
+                Some(status) => format!(" · {status}"),
+                None => String::new(),
+            };
+            format!("{viewport_status}{search}{link}{copied} · / search · q quit")
         };
         out.push(fit(vec![text(status, &theme.hint)], width));
         View::new(out)

@@ -3680,6 +3680,61 @@ pub const rich_ext::clipboard::MAX_BYTES: usize
 pub fn rich_ext::clipboard::detect(&dyn rich_ext::capabilities::Environment) -> rich_ext::capabilities::Field<bool>
 pub fn rich_ext::clipboard::json_string(&str) -> alloc::string::String
 pub fn rich_ext::clipboard::osc52(&str) -> core::result::Result<alloc::string::String, rich_ext::clipboard::ClipboardError>
+pub mod rich_ext::copy_as
+pub enum rich_ext::copy_as::CopyAs
+pub rich_ext::copy_as::CopyAs::Html
+pub rich_ext::copy_as::CopyAs::Markdown
+pub rich_ext::copy_as::CopyAs::Text
+impl rich_ext::copy_as::CopyAs
+pub const rich_ext::copy_as::CopyAs::ALL: [rich_ext::copy_as::CopyAs; 3]
+pub fn rich_ext::copy_as::CopyAs::lines(self, &[alloc::vec::Vec<rich::segment::Segment>]) -> alloc::string::String
+pub fn rich_ext::copy_as::CopyAs::name(self) -> &'static str
+pub fn rich_ext::copy_as::CopyAs::next(self) -> rich_ext::copy_as::CopyAs
+pub fn rich_ext::copy_as::CopyAs::parse(&str) -> core::option::Option<rich_ext::copy_as::CopyAs>
+pub fn rich_ext::copy_as::CopyAs::renderable(self, &rich::console::Console, &dyn rich::protocol::Renderable, usize) -> alloc::string::String
+pub fn rich_ext::copy_as::CopyAs::screen(self, &rich_ext::surface::Screen, rich_ext::copy_as::Selection) -> alloc::string::String
+impl core::clone::Clone for rich_ext::copy_as::CopyAs
+pub fn rich_ext::copy_as::CopyAs::clone(&self) -> rich_ext::copy_as::CopyAs
+impl core::cmp::Eq for rich_ext::copy_as::CopyAs
+impl core::cmp::PartialEq for rich_ext::copy_as::CopyAs
+pub fn rich_ext::copy_as::CopyAs::eq(&self, &rich_ext::copy_as::CopyAs) -> bool
+impl core::default::Default for rich_ext::copy_as::CopyAs
+pub fn rich_ext::copy_as::CopyAs::default() -> rich_ext::copy_as::CopyAs
+impl core::fmt::Debug for rich_ext::copy_as::CopyAs
+pub fn rich_ext::copy_as::CopyAs::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_ext::copy_as::CopyAs
+pub fn rich_ext::copy_as::CopyAs::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for rich_ext::copy_as::CopyAs
+impl core::marker::StructuralPartialEq for rich_ext::copy_as::CopyAs
+impl core::marker::Freeze for rich_ext::copy_as::CopyAs
+impl core::marker::Send for rich_ext::copy_as::CopyAs
+impl core::marker::Sync for rich_ext::copy_as::CopyAs
+impl core::marker::Unpin for rich_ext::copy_as::CopyAs
+impl core::marker::UnsafeUnpin for rich_ext::copy_as::CopyAs
+impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::copy_as::CopyAs
+impl core::panic::unwind_safe::UnwindSafe for rich_ext::copy_as::CopyAs
+pub enum rich_ext::copy_as::Selection
+pub rich_ext::copy_as::Selection::All
+pub rich_ext::copy_as::Selection::Range
+pub rich_ext::copy_as::Selection::Range::end: (u16, u16)
+pub rich_ext::copy_as::Selection::Range::start: (u16, u16)
+pub rich_ext::copy_as::Selection::Rect(rich_ext::surface::Rect)
+impl core::clone::Clone for rich_ext::copy_as::Selection
+pub fn rich_ext::copy_as::Selection::clone(&self) -> rich_ext::copy_as::Selection
+impl core::cmp::Eq for rich_ext::copy_as::Selection
+impl core::cmp::PartialEq for rich_ext::copy_as::Selection
+pub fn rich_ext::copy_as::Selection::eq(&self, &rich_ext::copy_as::Selection) -> bool
+impl core::fmt::Debug for rich_ext::copy_as::Selection
+pub fn rich_ext::copy_as::Selection::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for rich_ext::copy_as::Selection
+impl core::marker::StructuralPartialEq for rich_ext::copy_as::Selection
+impl core::marker::Freeze for rich_ext::copy_as::Selection
+impl core::marker::Send for rich_ext::copy_as::Selection
+impl core::marker::Sync for rich_ext::copy_as::Selection
+impl core::marker::Unpin for rich_ext::copy_as::Selection
+impl core::marker::UnsafeUnpin for rich_ext::copy_as::Selection
+impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::copy_as::Selection
+impl core::panic::unwind_safe::UnwindSafe for rich_ext::copy_as::Selection
 pub mod rich_ext::countdown
 pub enum rich_ext::countdown::Motion
 pub rich_ext::countdown::Motion::Animated
