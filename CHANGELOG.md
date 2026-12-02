@@ -9,6 +9,13 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Infrastructure: the docs on their own domain
+
+- The docs' Cloudflare copy is served at <https://rs-rich.buchochelliq-labs.com/>
+  (a Custom Domain on the `rs-rich-docs` Worker) instead of its workers.dev
+  address. The GitHub Pages copy, <https://buchochelliq-labs.com/rs-rich-cli/>,
+  stays the canonical address (`site_url`) for now.
+
 ### Infrastructure: rab v2.4.2
 
 - The vendored release kit moves to rab v2.4.2: the GitHub Pages docs deploy

@@ -246,8 +246,8 @@ sites:
       # https://buchochelliq-labs.github.io/rs-rich-cli/ (mkdocs.yml's site_url).
       - kind: github-pages
         url: https://buchochelliq-labs.github.io/rs-rich-cli/
-      # An assets-only Worker on its workers.dev address until a domain is
-      # chosen; then add `domain: <host>` here (its zone on the same
-      # Cloudflare account, and the token's Zone permissions: docs/BRANCHING.md).
+      # An assets-only Worker on its custom domain (the zone is on the same
+      # Cloudflare account; the token's Zone permissions: docs/BRANCHING.md).
       - kind: cloudflare
         project: rs-rich-docs
+        domain: rs-rich.buchochelliq-labs.com
