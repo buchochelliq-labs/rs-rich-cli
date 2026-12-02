@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Reflow</title>
+<!-- A reference page for Noctiluca's tests, read 80 columns (640 px)
+     wide: lines of short boxes whose words need more cells than Chrome's
+     glyphs take (#880).
+     - A header: an icon button, a breadcrumb trail, and two icon buttons
+       named in words. Their faces do not fit on one row.
+     - A top bar's links flush with its right edge, in boxes narrower than
+       their words, beside a tall search icon.
+     - Story cards: a time in small type before its section's name.
+     - A footer: a row of links in small type, as wide as the page. -->
+<style>
+  body { margin: 0; font: 16px sans-serif }
+  .bar { display: flex; align-items: center; gap: 12px; padding: 4px 0 }
+  .bar button { width: 34px; height: 30px; padding: 0; border: 0; background: #eee }
+  .bar ol { display: flex; gap: 14px; margin: 0; padding: 0; list-style: none; flex: 1 }
+  .bar ol a { display: block }
+  .top { display: flex; align-items: center; height: 56px; font-size: 13px }
+  .top .logo { flex: 1; font-size: 20px; font-weight: bold }
+  .top .search { display: block; width: 44px; height: 44px; margin-right: 24px }
+  .top nav { display: flex; gap: 8px; margin-right: 8px }
+  .card { width: 300px; margin: 12px 0 }
+  .card .meta { display: flex; gap: 12px; font-size: 11px }
+  footer ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 11px }
+</style>
+<div class="bar">
+  <button type="button" aria-label="Toggle sidebar"><svg width="16" height="16" aria-hidden="true">
+    <rect x="2" y="3" width="12" height="2"/></svg></button>
+  <ol aria-label="Breadcrumbs">
+    <li><a href="#web">Web</a></li>
+    <li><a href="#html">HTML</a></li>
+    <li><a href="#reference">Reference</a></li>
+    <li><a href="#elements">Elements</a></li>
+  </ol>
+  <button type="button" aria-label="Switch color theme"><svg width="16" height="16" aria-hidden="true">
+    <circle cx="8" cy="8" r="6"/></svg></button>
+  <button type="button" aria-label="Choose a language"><svg width="16" height="16" aria-hidden="true">
+    <circle cx="8" cy="8" r="4"/></svg></button>
+</div>
+<div class="top">
+  <span class="logo">Encyclopedia</span>
+  <a class="search" href="#search"><svg width="20" height="20" aria-hidden="true">
+    <circle cx="9" cy="9" r="6"/></svg><span style="font-size: 10px">Search</span></a>
+  <nav aria-label="Personal tools">
+    <a href="#donate">Donate</a>
+    <a href="#create">Create account</a>
+    <a href="#login">Log in</a>
+  </nav>
+</div>
+<h1>Reflow</h1>
+<div class="card">
+  <h2>The tide turns early</h2>
+  <div class="meta"><span>3 hrs ago</span><span>Coast &amp; Weather</span></div>
+</div>
+<footer>
+  <ul>
+    <li><a href="#privacy">Privacy policy</a></li>
+    <li><a href="#about">About the site</a></li>
+    <li><a href="#disclaimers">Disclaimers</a></li>
+    <li><a href="#contact">Contact us</a></li>
+    <li><a href="#legal">Legal &amp; safety contacts</a></li>
+    <li><a href="#conduct">Code of Conduct</a></li>
+    <li><a href="#developers">Developers</a></li>
+    <li><a href="#statistics">Statistics</a></li>
+    <li><a href="#cookies">Cookie statement</a></li>
+  </ul>
+</footer>
+</html>

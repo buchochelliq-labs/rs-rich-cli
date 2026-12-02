@@ -1108,3 +1108,48 @@ fn links_laid_out_as_blocks_each_take_a_line() {
         "{texts:#?}"
     );
 }
+
+#[test]
+fn an_editors_value_leaves_out_its_invisible_text() {
+    // editor.html, its last line's text `visibility: hidden` (laid out,
+    // not drawn): the value is what the editor shows, without it.
+    let path = format!("{}/tests/snapshots/editor.json", env!("CARGO_MANIFEST_DIR"));
+    let mut all: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let dom = &mut all["dom"];
+    let strings = dom["strings"].as_array_mut().unwrap();
+    let line = strings
+        .iter()
+        .position(|s| s == "console.log(total);")
+        .unwrap();
+    strings.push("hidden".into());
+    let hidden = strings.len() - 1;
+    let document = &mut dom["documents"][0];
+    let node = document["nodes"]["nodeValue"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|v| v.as_u64() == Some(line as u64))
+        .unwrap();
+    let k = document["layout"]["nodeIndex"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|v| v.as_u64() == Some(node as u64))
+        .unwrap();
+    document["layout"]["styles"][k][1] = hidden.into();
+    let snapshot = PageSnapshot {
+        dom: all["dom"].clone(),
+        ax: all["ax"].clone(),
+    };
+    let page = build(&snapshot, &mut Revisions::new());
+    let editor = page
+        .controls
+        .iter()
+        .find(|c| c.name == "Code")
+        .expect("the editor");
+    assert_eq!(
+        editor.value.as_deref(),
+        Some("const items = [1, 4, 9];\n\nconst total = items.reduce((a, b) => a + b);")
+    );
+}
