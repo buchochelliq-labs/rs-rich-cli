@@ -29,6 +29,25 @@ rules are in [the demo gaps](intuituive-demo-gaps.md).
   tests, and the agent's exit code in the disconnection notice.
 - **Not done:** a tape of the recovery, activity and queue screens (the
   Cornacai tape was re-recorded for the changed screens only).
+- **Noctiluca's projection, on branch `claude/noctiluca-projection`**
+  (pushed, no PR yet; the live-log work, #889/#891/#892, is on
+  `claude/noctiluca-live-log`, another session's):
+  - **#880:** BBC's wrapped time labels, Wikipedia's header and MDN's
+    header at 80 columns: a one-line text wider than its box moves what
+    follows it on its line, and a line too long for its row moves left
+    into free cells or flows onto the next row in Chrome's order.
+  - **#786:** a sticky sidebar's text wraps in the sidebar; MDN read at
+    seven scroll positions has no run over two blank rows beside it.
+  - **CodeMirror:** an editable box keeps its lines (one block each) and
+    is drawn as them; a grid item that spans the grid keeps its own row.
+  - Tests on saved fixtures (`reflow.html`, `editor.html`, a built page);
+    the Chrome-backed live suite passes.
+- **Left:** a code editor's line numbers drift from its lines on MDN at
+  120 columns (Chrome's 1.24-row spacing) and sit a row above them at 80;
+  #879 (page dialogs) was not taken up: the Speedtest dialog could not be
+  reached from the container. MDN's parameter lists (`callbackFn` under
+  `Parameters`, `index` and its text) read out of order at 120 columns,
+  seen in passing, not yet filed. The real sites want a look by hand.
 
 ## Where things stood (2026-11-19)
 
@@ -57,9 +76,10 @@ rules are in [the demo gaps](intuituive-demo-gaps.md).
   same run again. The agent's change became #910 (the write guard reads
   names as the file system does).
 - **Left for 0.1.0:** the API review itself; #880's other defects (BBC's
-  wrapped time labels, Wikipedia's header, MDN at 80 columns); CodeMirror
-  examples as one line; two Cornacai tests and three clippy 1.95 lints
-  that fail on Windows only (seen on #910).
+  wrapped time labels, Wikipedia's header, MDN at 80 columns) and
+  CodeMirror examples as one line (both taken up on 2026-12-01, above);
+  two Cornacai tests and three clippy 1.95 lints that fail on Windows
+  only (seen on #910).
 
 ## Where things stood (2026-11-18)
 
