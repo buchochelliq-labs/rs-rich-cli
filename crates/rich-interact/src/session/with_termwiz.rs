@@ -83,6 +83,9 @@ impl Reader {
         notify.set_nonblocking(true)?;
         let resize_signal =
             signal_hook::low_level::pipe::register(signal_hook::consts::SIGWINCH, notify)?;
+        // After termwiz has its copy of the terminal: it sets the shared
+        // descriptor's blocking mode when it opens, never after.
+        let _ = super::read_without_waiting(&tty);
         Ok(Reader {
             tty,
             parser: InputParser::new(),
@@ -134,7 +137,18 @@ impl Reader {
                 self.parse(&buffer[..read]);
                 Ok(())
             }
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => Ok(()),
+            // Gone since the poll said it was there: a suspend's way back
+            // discards waiting input (termwiz's raw mode is set with
+            // TCSAFLUSH). Nothing, rather than a read that waits for the
+            // next key with the redraw held up behind it.
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::Interrupted | io::ErrorKind::WouldBlock
+                ) =>
+            {
+                Ok(())
+            }
             Err(e) => Err(e),
         }
     }
@@ -403,6 +417,34 @@ mod tests {
             .iter()
             .map(|event| format!("{event:?}"))
             .collect()
+    }
+
+    /// Input the poll saw, discarded before the read (as a resume from a
+    /// suspend does, setting raw mode with TCSAFLUSH): the read finds
+    /// nothing, and does not wait for the next key. It waited, and an app
+    /// resumed with `kill -CONT` drew nothing until a key came.
+    #[test]
+    #[allow(unsafe_code)] // tcflush, on the reader's own descriptor.
+    fn input_discarded_after_the_poll_is_nothing() {
+        use std::io::Write;
+        use std::os::unix::io::AsRawFd;
+        let (mut terminal, tty) = crate::session::test_pty();
+        let mut reader = Reader::open(tty).expect("a reader");
+        terminal.write_all(b"x\n").unwrap();
+        let until = Instant::now() + Duration::from_secs(5);
+        assert!(reader.readable(until).unwrap(), "the input never came");
+        // SAFETY: discards the terminal's waiting input; the descriptor is
+        // the reader's.
+        assert_eq!(
+            unsafe { libc::tcflush(reader.tty.as_raw_fd(), libc::TCIFLUSH) },
+            0
+        );
+        let read = crate::session::without_waiting(move || {
+            let filled = reader.fill().map_err(|e| e.to_string());
+            (filled, reader.events.len())
+        });
+        assert_eq!(read, Some((Ok(()), 0)), "the read waited for input");
+        drop(terminal);
     }
 
     /// A read can stop right after an ESC: held, it joins the rest as one

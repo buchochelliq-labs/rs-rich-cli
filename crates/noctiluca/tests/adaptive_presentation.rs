@@ -918,15 +918,31 @@ fn captured_native_figure_pixels_cover_broad_screen_cells_and_keep_action() {
         ),
     )
     .driver(40, 40);
-    wait(&mut d, |d| {
-        d.screen()
-            .lines()
-            .into_iter()
-            .flatten()
-            .filter_map(|s| s.style.as_ref().and_then(rich_art::picture::PictureTag::of))
-            .any(|tag| tag.cols == 20)
+    // Each figure's picture is decoded and drawn on its own schedule, so
+    // wait for the coverage of both rather than for the first to appear.
+    let expected = vec![(12, 3, 36), (20, 4, 80)];
+    wait(&mut d, |d| picture_coverage(d).0 == expected);
+    let (coverage, click) = picture_coverage(&d);
+    assert_eq!(coverage, expected);
+    let (x, y) = click.expect("image cell beyond the old one-column strip");
+    d.click(x, y);
+    wait(&mut d, |_| {
+        state
+            .lock()
+            .unwrap()
+            .actions
+            .iter()
+            .any(|a| matches!(a,noctiluca::engine::PageAction::Click(node) if *node==target))
     });
-    let mut seen = std::collections::HashMap::<u32, (usize, usize, usize)>::new();
+}
+
+/// A picture's columns, rows and the cells it covers on screen.
+type Coverage = (usize, usize, usize);
+
+/// The coverage of each picture on screen, sorted, and the last cell of
+/// the 20-column picture's first row.
+fn picture_coverage(d: &rich_intuituive::Driver) -> (Vec<Coverage>, Option<(u16, u16)>) {
+    let mut seen = std::collections::HashMap::<u32, Coverage>::new();
     let mut click = None;
     for (y, line) in d.screen().lines().iter().enumerate() {
         let mut x = 0;
@@ -951,15 +967,5 @@ fn captured_native_figure_pixels_cover_broad_screen_cells_and_keep_action() {
     }
     let mut coverage: Vec<_> = seen.into_values().collect();
     coverage.sort_unstable();
-    assert_eq!(coverage, vec![(12, 3, 36), (20, 4, 80)]);
-    let (x, y) = click.expect("image cell beyond the old one-column strip");
-    d.click(x, y);
-    wait(&mut d, |_| {
-        state
-            .lock()
-            .unwrap()
-            .actions
-            .iter()
-            .any(|a| matches!(a,noctiluca::engine::PageAction::Click(node) if *node==target))
-    });
+    (coverage, click)
 }

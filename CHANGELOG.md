@@ -17,6 +17,28 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   reported success, so both of 2 December's docs deploys failed verification
   although the site was right minutes later.
 
+### Infrastructure: CI runs only what a pull request affects (rs-trim-ci)
+
+- Pull requests plan their CI with rs-trim-ci (#934): the jobs, matrix entries
+  and Cargo packages a change needs, from `trim.yml`; `ci-ok` checks each job's
+  result against that plan. Pushes to `main`, release gates and any change to
+  `ci.yml` still run everything, and a run without the Trim CI App's token
+  falls back to a full run.
+- The pin moves to rs-trim-ci's `main` after its review fixes: a job triggered
+  by its `paths` builds its configured packages, and feature unification is
+  worked out per job.
+
+### rs-rich-interact: a resumed app no longer waits for a key to draw
+
+- With the termwiz backend, an app stopped from outside (`kill -TSTP`)
+  and continued sometimes took the terminal back but drew nothing until
+  a key came. Its reader had `poll`ed input that the resume then
+  discarded (termwiz sets raw mode with `TCSAFLUSH`), and the blocking
+  read that followed waited for the next key, holding up the redraw and
+  the loop. The termion and termwiz readers and the start-up query now
+  read the terminal without waiting, so input gone since the `poll` is
+  read as nothing.
+
 ### CLI: the marketplace's web address is its own domain
 
 - `rich plugin search` (when nothing matches) and `rich plugin --help`'s
@@ -117,6 +139,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   trailing dot or space, no `:` stream), is counted once per file rather
   than per spelling, and cannot leave the workspace by a drive prefix
   (`@C:x`). The npm shim test compared paths as strings.
+
 ### rs-rich-art and the CLI: Kitty and iTerm2 images (#707)
 
 - **rs-rich-art: `ImageMode::Kitty` and `ImageMode::Iterm`** (behind the
