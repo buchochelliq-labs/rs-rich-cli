@@ -40,18 +40,35 @@ jobs:
     name: plan the run (rs-trim-ci)
     runs-on: ubuntu-24.04
     outputs:
-      full: ${{ steps.trim.outputs.full }}
-      jobs: ${{ steps.trim.outputs.jobs }}
-      matrices: ${{ steps.trim.outputs.matrices }}
-      cargo_args: ${{ steps.trim.outputs.job-cargo-args }}
-      packages: ${{ steps.trim.outputs.packages }}
-      plan: ${{ steps.trim.outputs.plan }}
+      # The tool's plan, or the fallback's full run (one of the two is set).
+      full: ${{ steps.trim.outcome == 'success' && steps.trim.outputs.full || steps.fallback.outputs.full }}
+      jobs: ${{ steps.trim.outcome == 'success' && steps.trim.outputs.jobs || steps.fallback.outputs.jobs }}
+      matrices: ${{ steps.trim.outcome == 'success' && steps.trim.outputs.matrices || steps.fallback.outputs.matrices }}
+      cargo_args: ${{ steps.trim.outcome == 'success' && steps.trim.outputs.job-cargo-args || steps.fallback.outputs.job-cargo-args }}
+      packages: ${{ steps.trim.outcome == 'success' && steps.trim.outputs.packages || steps.fallback.outputs.packages }}
+      plan: ${{ steps.trim.outcome == 'success' && steps.trim.outputs.plan || '' }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.checkout_ref || github.ref }}
           # The merge base with the pull request's base.
           fetch-depth: 0
+
+      # rs-trim-ci is private while the org dogfoods it, and a public
+      # repository cannot use a private repository's action, so it is
+      # checked out with a read-only token (contents: read on
+      # buchochelliq-labs/rs-trim-ci). Runs without the secret (Dependabot
+      # and fork pull requests) fall back to a full run below.
+      - name: Check out rs-trim-ci
+        id: tool
+        continue-on-error: true
+        uses: actions/checkout@v7
+        with:
+          repository: buchochelliq-labs/rs-trim-ci
+          ref: 9a9df8a2ed0fc8a0a2bbe8d44d8e600c6289c7c4 # claude/initial
+          token: ${{ secrets.RS_TRIM_CI_TOKEN }}
+          path: .rs-trim-ci
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -61,11 +78,34 @@ jobs:
           key: trim
           cache-targets: false
 
+      # A planner error is a full run, never a skipped job.
       - id: trim
-        uses: buchochelliq-labs/rs-trim-ci@e1d3b176201741d6a167c04fbb821b778d5602cc # claude/initial
+        if: steps.tool.outcome == 'success'
+        continue-on-error: true
+        uses: ./.rs-trim-ci
         with:
           # A release re-runs this gate on its tagged commit: everything.
           full: ${{ inputs.checkout_ref && 'release gate (workflow_call)' || '' }}
+
+      # No planner: every job in trim.yml, every matrix entry, the whole
+      # workspace. ci-ok then requires every job to succeed.
+      - id: fallback
+        if: steps.trim.outcome != 'success'
+        name: Plan a full run without rs-trim-ci
+        run: |
+          echo "::warning::rs-trim-ci did not plan this run (no RS_TRIM_CI_TOKEN, or it failed): running everything."
+          python3 -m pip install --quiet pyyaml
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json, subprocess, yaml
+          jobs = yaml.safe_load(open("trim.yml"))["jobs"]
+          meta = json.loads(subprocess.check_output(["cargo", "metadata", "--no-deps", "--format-version", "1"]))
+          members = set(meta["workspace_members"])
+          print("full=true")
+          print("jobs=" + json.dumps({j: True for j in jobs}))
+          print("matrices=" + json.dumps({j: {"include": c["matrix"]["include"]} for j, c in jobs.items() if c.get("matrix")}))
+          print("job-cargo-args=" + json.dumps({j: "--workspace" for j in jobs}))
+          print("packages=" + json.dumps(sorted(p["name"] for p in meta["packages"] if p["id"] in members)))
+          PY
 
   release-tests:
     name: release workflow regressions
@@ -1128,14 +1168,48 @@ jobs:
     if: always()
     runs-on: ubuntu-24.04
     steps:
+      - name: Check out rs-trim-ci
+        id: tool
+        if: needs.trim.outputs.plan != ''
+        continue-on-error: true
+        uses: actions/checkout@v7
+        with:
+          repository: buchochelliq-labs/rs-trim-ci
+          ref: 9a9df8a2ed0fc8a0a2bbe8d44d8e600c6289c7c4 # claude/initial
+          token: ${{ secrets.RS_TRIM_CI_TOKEN }}
+          path: .rs-trim-ci
+          persist-credentials: false
+
       # Each job's result against trim's plan: a job the plan ran must have
       # succeeded; a job it did not need may be skipped; a trim.yml job
       # missing from `needs` fails (missing is not success), and so does a
       # failed or absent plan.
       - name: Every job the change needed succeeded
-        uses: buchochelliq-labs/rs-trim-ci@e1d3b176201741d6a167c04fbb821b778d5602cc # claude/initial
+        if: steps.tool.outcome == 'success'
+        uses: ./.rs-trim-ci
         with:
           command: verify
           workflow: ci.yml
           needs: ${{ toJSON(needs) }}
           plan: ${{ needs.trim.outputs.plan }}
+
+      # Without a plan (or without the tool), the run must have been full,
+      # and then every job must have succeeded.
+      - name: Every job succeeded (no plan)
+        if: steps.tool.outcome != 'success'
+        env:
+          FULL: ${{ needs.trim.outputs.full }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "dependency results: $RESULTS"
+          if [ "$FULL" != true ]; then
+            echo "::error::No usable plan, and the run was not full."
+            exit 1
+          fi
+          for r in $RESULTS; do
+            if [ "$r" != "success" ]; then
+              echo "::error::A required CI job did not succeed (got '$r')."
+              exit 1
+            fi
+          done
+          echo "All CI jobs succeeded."
