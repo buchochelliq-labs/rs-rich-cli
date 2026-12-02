@@ -450,6 +450,22 @@ class BuildSite(unittest.TestCase):
         self.assertIn("packages/a.json", problems[0])
 
 
+class DeployHeaders(unittest.TestCase):
+    """rab.yml's response headers say what the page's <meta> tags say."""
+
+    def test_the_csp_and_referrer_policy_match_the_page(self):
+        import re
+        repo = Path(__file__).resolve().parent.parent
+        rab = (repo / "rab.yml").read_text(encoding="utf-8")
+        csp = re.search(r'^\s*Content-Security-Policy: "([^"]+)"$', rab, re.M)
+        referrer = re.search(r"^\s*Referrer-Policy: (\S+)$", rab, re.M)
+        self.assertIsNotNone(csp, "rab.yml sets no Content-Security-Policy")
+        self.assertEqual(csp.group(1), build_site.page_csp(repo))
+        page = (repo / "site" / "index.html").read_text(encoding="utf-8")
+        meta = re.search(r'<meta name="referrer" content="([^"]+)">', page)
+        self.assertEqual(referrer.group(1), meta.group(1))
+
+
 class GitHubClient(unittest.TestCase):
     def test_requests_carry_the_token_and_a_generic_user_agent_only(self):
         seen = []
