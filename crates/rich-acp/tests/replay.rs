@@ -492,3 +492,111 @@ fn a_turn_recorded_from_a_real_agent_replays() {
     assert_eq!(recorder.message_text(), "pong");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The agent exits mid-turn: the waiting prompt wakes with `Closed`, and
+/// the client hears once, after the last update, that the agent is gone.
+#[test]
+fn a_disconnection_is_told_once_after_the_last_update() {
+    let transcript = r#"{"client": {"id": 0, "method": "initialize"}}
+{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}
+{"client": {"id": 1, "method": "session/prompt"}}
+{"agent": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "s", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Half"}}}}}
+{"close": "output"}"#;
+    let recorder = Arc::new(Recorder::new(Answer::Choose("unused")));
+    let (agent, replay) = start(transcript, None, Arc::clone(&recorder));
+    init(&agent, ClientCapabilities::none());
+    let turn = agent.prompt(PromptRequest::text(SessionId::from("s"), "Go"));
+    assert!(matches!(turn, Err(Error::Closed)), "{turn:?}");
+    replay.finish();
+    for _ in 0..200 {
+        if !recorder.disconnects.lock().unwrap().is_empty() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(*recorder.disconnects.lock().unwrap(), [1]);
+    assert!(agent.is_closed());
+    // Over streams there is no process to have exited.
+    assert_eq!(agent.exit_status(Duration::ZERO), None);
+}
+
+/// A control call is bounded when asked; a prompt never is.
+#[test]
+fn a_control_call_times_out_but_a_prompt_waits() {
+    let transcript = r#"{"client": {"id": 0, "method": "initialize"}}
+{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}
+{"client": {"id": 1, "method": "session/new"}}
+{"client": {"id": 2, "method": "session/prompt"}}
+{"quiet": 300}
+{"agent": {"jsonrpc": "2.0", "id": 2, "result": {"stopReason": "end_turn"}}}
+{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "late"}}}"#;
+    let recorder = Arc::new(Recorder::new(Answer::Choose("unused")));
+    let (agent, replay) = start(transcript, None, Arc::clone(&recorder));
+    init(&agent, ClientCapabilities::none());
+    agent.set_control_timeout(Some(Duration::from_millis(50)));
+    let new = agent.new_session(NewSessionRequest::new("/w"));
+    assert!(matches!(new, Err(Error::Timeout)), "{new:?}");
+    // Longer than the control timeout: the turn still ends as the agent
+    // says.
+    let done = agent
+        .prompt(PromptRequest::text(SessionId::from("s"), "Go"))
+        .unwrap();
+    assert_eq!(done.stop_reason, StopReason::EndTurn);
+    replay.finish();
+    // The late answer to `session/new` had no one waiting.
+    for _ in 0..200 {
+        if !recorder.errors.lock().unwrap().is_empty() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    let errors = recorder.errors.lock().unwrap();
+    assert!(
+        errors.iter().any(|e| e.contains("unknown request")),
+        "{errors:?}"
+    );
+}
+
+/// An agent that stops reading: cancelling fails, and says so, rather
+/// than seeming to have been sent.
+#[test]
+fn cancelling_an_agent_that_stopped_reading_fails() {
+    let transcript = r#"{"client": {"id": 0, "method": "initialize"}}
+{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}
+{"close": "input"}
+{"quiet": 100}"#;
+    let recorder = Arc::new(Recorder::new(Answer::Choose("unused")));
+    let (agent, replay) = start(transcript, None, Arc::clone(&recorder));
+    init(&agent, ClientCapabilities::none());
+    // The step that closes the input runs right after `initialize`'s
+    // answer; give it a moment.
+    let mut sent = Ok(());
+    for _ in 0..200 {
+        sent = agent.cancel(&SessionId::from("s"));
+        if sent.is_err() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert!(matches!(sent, Err(Error::Io(_))), "{sent:?}");
+    replay.finish();
+}
+
+/// A spawned agent that exits: how it ended is there to be told.
+#[cfg(unix)]
+#[test]
+fn a_spawned_agent_that_exits_says_how() {
+    let mut command = std::process::Command::new("sh");
+    command.arg("-c").arg("exit 3");
+    let recorder = Arc::new(Recorder::new(Answer::Choose("unused")));
+    let agent = Connection::spawn(command, Arc::clone(&recorder)).unwrap();
+    let status = agent.exit_status(Duration::from_secs(10)).unwrap();
+    assert_eq!(status.code(), Some(3));
+    for _ in 0..200 {
+        if !recorder.disconnects.lock().unwrap().is_empty() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(*recorder.disconnects.lock().unwrap(), [0]);
+}

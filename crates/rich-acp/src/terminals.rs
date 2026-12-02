@@ -204,13 +204,19 @@ impl Terminals {
         let _ = lock(&terminal.child).kill();
         Ok(())
     }
+
+    /// Stops every command still running, as for an agent that has gone:
+    /// no one is left to release its terminals. They stay readable.
+    pub fn kill_all(&self) {
+        for terminal in lock(&self.terminals).values() {
+            let _ = lock(&terminal.child).kill();
+        }
+    }
 }
 
 impl Drop for Terminals {
     fn drop(&mut self) {
-        for terminal in lock(&self.terminals).values() {
-            let _ = lock(&terminal.child).kill();
-        }
+        self.kill_all();
     }
 }
 

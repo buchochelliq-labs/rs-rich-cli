@@ -10,6 +10,8 @@
 //! - `{"raw": "..."}`: the agent writes this text as a line, as is (for
 //!   messages that are not JSON);
 //! - `{"quiet": ms}`: the client must send nothing for this long;
+//! - `{"close": "input"}`: the agent stops reading its input;
+//! - `{"close": "output"}`: the agent closes its output (exits);
 //! - `{"note": "..."}`: ignored.
 //!
 //! `$WORKSPACE` in a transcript is replaced by the test's workspace.
@@ -77,6 +79,9 @@ pub struct Recorder {
     pub permissions: Mutex<Vec<RequestPermissionRequest>>,
     pub errors: Mutex<Vec<String>>,
     pub logs: Mutex<Vec<String>>,
+    /// How many times the connection said it closed, and how many updates
+    /// had arrived by then.
+    pub disconnects: Mutex<Vec<usize>>,
     pub workspace: Option<Workspace>,
     pub terminals: Option<Terminals>,
     answer: Answer,
@@ -93,6 +98,7 @@ impl Recorder {
             permissions: Mutex::default(),
             errors: Mutex::default(),
             logs: Mutex::default(),
+            disconnects: Mutex::default(),
             workspace: None,
             terminals: None,
             answer,
@@ -233,6 +239,11 @@ impl Client for Recorder {
 
     fn protocol_error(&self, error: &Error) {
         self.errors.lock().unwrap().push(error.to_string());
+    }
+
+    fn disconnected(&self) {
+        let seen = self.updates.lock().unwrap().len();
+        self.disconnects.lock().unwrap().push(seen);
     }
 }
 

@@ -1,0 +1,9 @@
+{"note": "A normal cancellation: Esc sends session/cancel, and the agent ends the turn with stopReason cancelled."}
+{"client": {"id": 0, "method": "initialize"}}
+{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}
+{"client": {"id": 1, "method": "session/new"}}
+{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "sess_c"}}}
+{"client": {"id": 2, "method": "session/prompt", "params": {"sessionId": "sess_c"}}}
+{"agent": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "sess_c", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Working on it"}}}}}
+{"client": {"method": "session/cancel", "params": {"sessionId": "sess_c"}}}
+{"agent": {"jsonrpc": "2.0", "id": 2, "result": {"stopReason": "cancelled"}}}

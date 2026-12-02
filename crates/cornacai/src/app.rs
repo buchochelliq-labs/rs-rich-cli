@@ -7,11 +7,12 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -30,15 +31,15 @@ use rich_intuituive::widgets::{
     Decision, DiffOptions, KeyHintsOptions, accepted_text, diff_view_with, key_hints_with, tabs,
 };
 use rich_intuituive::{
-    Driver, Origin, Status, StepState, button, collapsible_with, history_session, markdown, steps,
-    switch,
+    Driver, Origin, Status, StepState, button, collapsible_with, history_session, markdown,
+    scroll_virtual_with, steps, switch,
 };
 
 use crate::ask;
 use crate::bridge::{Bridge, Review, display};
 use crate::clean::{clean, markup, reveal};
 use crate::mention::prompt_request;
-use crate::session::{Entry, Session};
+use crate::session::{Entry, Queued, Session, Turn};
 use crate::store::{SessionStore, StoredSession, ago, now};
 use crate::terminals::AgentTerminals;
 
@@ -91,7 +92,21 @@ pub struct Options {
     /// launch command by default. `None`: no terminal sign-in is offered,
     /// and the agent leaves those methods out.
     pub sign_in_command: Option<Vec<String>>,
+    /// How long after Esc asks the agent to cancel a turn Cornacai says
+    /// the agent has not stopped, and offers to restart it. The turn stays
+    /// open: only the agent's answer ends it.
+    pub cancel_grace: Duration,
+    /// For [`Launch::Replay`]: the recordings a restart (Ctrl+R) replays,
+    /// one per restart, in order. A command is started again as it was.
+    pub replays: Vec<Transcript>,
 }
+
+/// [`Options::cancel_grace`] by default.
+pub const CANCEL_GRACE: Duration = Duration::from_secs(10);
+
+/// How long a control call (initialise, sign in, open, reopen, change the
+/// mode) waits for the agent. A prompt is never bounded.
+const CONTROL_WAIT: Duration = Duration::from_secs(120);
 
 impl Options {
     /// `launch` in `cwd`, reads answered, writes and terminals asking, no
@@ -112,7 +127,23 @@ impl Options {
             pty: false,
             store: None,
             resume: None,
+            cancel_grace: CANCEL_GRACE,
+            replays: Vec::new(),
         }
+    }
+
+    /// Say the agent has not stopped `grace` after a cancel.
+    #[must_use]
+    pub fn cancel_grace(mut self, grace: Duration) -> Options {
+        self.cancel_grace = grace;
+        self
+    }
+
+    /// For a replay: what the next restart replays.
+    #[must_use]
+    pub fn then_replay(mut self, transcript: Transcript) -> Options {
+        self.replays.push(transcript);
+        self
     }
 
     /// Keep the sessions opened in `store`.
@@ -172,10 +203,48 @@ impl Options {
     }
 }
 
-/// What the app and the thread that connects share.
+/// How the agent is started, again on each restart.
+enum Relaunch {
+    Command(Vec<String>),
+    /// Each start takes the next recording.
+    Replays {
+        transcripts: VecDeque<Transcript>,
+        timeout: Option<Duration>,
+    },
+}
+
+/// Whether Cornacai is connected to its agent: the app's word for the
+/// connection, shared by every tab.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Link {
+    /// Starting the agent and initialising.
+    Starting,
+    /// Initialised: prompts can be sent.
+    Ready,
+    /// The agent is gone, or never started; why, in words (markup).
+    Lost(String),
+    /// Stopping the agent to start it again.
+    Restarting,
+}
+
+/// What the app and the threads that talk to the agent share.
+///
+/// The connection can be replaced (Ctrl+R): each one is a *runtime*,
+/// numbered by `generation`. Whatever a runtime's threads hand back to the
+/// app (updates, a turn's end, a prompt to show, a session opened) carries
+/// its number, and is dropped once a newer runtime has replaced it.
 pub(crate) struct Hub {
-    connection: OnceLock<Connection>,
-    fake: Mutex<Option<FakeAgent>>,
+    connection: Mutex<Option<Arc<Connection>>>,
+    /// The current runtime's number; changed on the app's thread only.
+    generation: AtomicU64,
+    /// Turns are numbered across the app.
+    turns: AtomicU64,
+    launch: Mutex<Relaunch>,
+    capabilities: ClientCapabilities,
+    pty: bool,
+    cancel_grace: Duration,
+    /// Every fake agent replayed, the current one last.
+    fake: Mutex<Vec<FakeAgent>>,
     cwd: PathBuf,
     /// The agent as the session store names it: its launch command.
     agent_key: String,
@@ -214,6 +283,31 @@ fn quoted_lines<'a>(lines: &[&'a str]) -> Vec<&'a str> {
 const ANSWER_WAIT: Duration = Duration::from_secs(20);
 
 impl Hub {
+    /// The current runtime's number.
+    pub(crate) fn generation(&self) -> u64 {
+        self.generation.load(Ordering::SeqCst)
+    }
+
+    /// Whether runtime `generation` is the current one.
+    pub(crate) fn is_current(&self, generation: u64) -> bool {
+        self.generation() == generation
+    }
+
+    /// Runtime `generation`'s connection, while it is the current one.
+    pub(crate) fn connection_at(&self, generation: u64) -> Option<Arc<Connection>> {
+        let connection = self.connection.lock().unwrap_or_else(|e| e.into_inner());
+        if !self.is_current(generation) {
+            return None;
+        }
+        connection.clone()
+    }
+
+    /// The current runtime's number and connection.
+    fn current(&self) -> Option<(u64, Arc<Connection>)> {
+        let generation = self.generation();
+        Some((generation, self.connection_at(generation)?))
+    }
+
     /// Keeps `line`, from the agent's stderr, among its last few.
     pub(crate) fn agent_said(&self, line: &str) {
         let line = line.trim();
@@ -228,7 +322,7 @@ impl Hub {
     }
 
     /// `what`, followed by what the agent last said on stderr, if anything.
-    fn with_agent_said(&self, what: String) -> String {
+    pub(crate) fn with_agent_said(&self, what: String) -> String {
         let said = self.agent_said.lock().unwrap_or_else(|e| e.into_inner());
         if said.is_empty() {
             return what;
@@ -308,25 +402,31 @@ pub struct Handle {
 }
 
 impl Handle {
-    /// The connection, once the agent has started.
-    pub fn connection(&self) -> Option<&Connection> {
-        self.hub.connection.get()
+    /// The current connection, once the agent has started (a restart
+    /// replaces it).
+    pub fn connection(&self) -> Option<Arc<Connection>> {
+        self.hub.current().map(|(_, connection)| connection)
     }
 
-    /// For [`Launch::Replay`]: waits for the transcript to end and says
-    /// whether every step replayed (once; `None` after, or for a command).
+    /// For [`Launch::Replay`]: waits for every transcript replayed so far
+    /// (the first, then each restart's) to end, and says whether every
+    /// step of each replayed: the first failure, if any (once; `None`
+    /// after, or for a command).
     pub fn finish_replay(&self) -> Option<Result<(), ReplayError>> {
-        let fake = self.hub.fake.lock().ok()?.take()?;
-        Some(fake.finish())
+        let fakes = std::mem::take(&mut *self.hub.fake.lock().ok()?);
+        if fakes.is_empty() {
+            return None;
+        }
+        Some(fakes.into_iter().try_for_each(FakeAgent::finish))
     }
 
-    /// For [`Launch::Replay`]: whether the transcript has ended.
+    /// For [`Launch::Replay`]: whether every transcript replayed so far
+    /// has ended.
     pub fn replay_finished(&self) -> bool {
         self.hub
             .fake
             .lock()
-            .ok()
-            .and_then(|f| f.as_ref().map(FakeAgent::is_finished))
+            .map(|f| f.iter().all(FakeAgent::is_finished))
             .unwrap_or(true)
     }
 }
@@ -343,7 +443,8 @@ pub(crate) struct Ui {
     /// Updates for a session whose id has not come back yet.
     pub orphans: Signal<Vec<SessionNotification>>,
     pub shell_open: Signal<bool>,
-    pub connected: Signal<bool>,
+    /// The connection to the agent, as every tab shows it.
+    pub link: Signal<Link>,
     pub next_key: Signal<u64>,
 }
 
@@ -359,7 +460,7 @@ impl Ui {
             logs: signal(Vec::new()),
             orphans: signal(Vec::new()),
             shell_open: signal(false),
-            connected: signal(false),
+            link: signal(Link::Starting),
             next_key: signal(1),
         }
     }
@@ -379,11 +480,62 @@ impl Ui {
             .with_untracked(|sessions| sessions[at.min(sessions.len() - 1)])
     }
 
-    /// Apply a `session/update` to its session.
+    /// Apply a `session/update` to its session. A session reopened after
+    /// a restart shows its conversation already: the agent's replay of it
+    /// is not shown again.
     pub fn route(&self, notification: SessionNotification) {
         match self.session(&notification.session_id) {
+            Some(session) if session.restoring.get_untracked() => {}
             Some(session) => session.apply(notification.update),
             None => self.orphans.update(|o| o.push(notification)),
+        }
+    }
+
+    fn all(&self) -> Vec<Session> {
+        self.sessions.get_untracked()
+    }
+
+    /// Ends `s`'s turn here, whatever the agent does after: for a turn
+    /// whose runtime is gone. Its number moves on, so the old turn's end,
+    /// if it comes, finds nothing to end.
+    fn abandon_turn(&self, s: Session) -> bool {
+        let running = s.turn.get_untracked() != Turn::Idle;
+        s.turn.set(Turn::Idle);
+        s.turn_id.update(|t| *t += 1);
+        s.busy.set(false);
+        s.replaying.set(false);
+        s.restoring.set(false);
+        running
+    }
+
+    /// The agent of runtime `generation` has gone: every tab says so, a
+    /// running turn ends as interrupted (what the agent finished is not
+    /// known, and nothing is sent again), and every prompt still open for
+    /// it no longer asks anything. Once per runtime; nothing for a runtime
+    /// already replaced.
+    pub fn lost(&self, hub: &Hub, generation: u64, why: String) {
+        if !hub.is_current(generation) || matches!(self.link.get_untracked(), Link::Lost(_)) {
+            return;
+        }
+        self.link.set(Link::Lost(why.clone()));
+        invalidate_dialogs(|d| d.generation == generation, "the agent disconnected");
+        for s in self.all() {
+            s.pause_queue("the agent disconnected");
+            let what = if self.abandon_turn(s) {
+                "The agent disconnected during this turn"
+            } else {
+                "The agent disconnected"
+            };
+            let during = if what.ends_with("turn") {
+                " What it finished is not known, and nothing is sent again."
+            } else {
+                ""
+            };
+            s.notice(format!(
+                "[red]{what}:[/] {}.{during} [b]Ctrl+R[/] restarts it; this conversation and \
+                 your draft stay.",
+                markup(&why)
+            ));
         }
     }
 
@@ -402,11 +554,16 @@ impl Ui {
         }
     }
 
-    pub fn terminal_output(&self, session: &SessionId, terminal: &str, output: String) {
+    pub fn terminal_output(&self, session: &SessionId, terminal: &str, output: String, cut: bool) {
         if let Some(session) = self.session(session) {
             session
                 .terminals
                 .update(|t| drop(t.insert(terminal.to_string(), clean(&output))));
+            if cut && !session.cut.with_untracked(|c| c.contains(terminal)) {
+                session.cut.update(|c| {
+                    c.insert(terminal.to_string());
+                });
+            }
         }
     }
 
@@ -438,6 +595,7 @@ impl Ui {
     pub fn ask_permission(
         &self,
         cx: &mut Ctx,
+        generation: u64,
         request: RequestPermissionRequest,
         tx: Sender<RequestPermissionResponse>,
     ) {
@@ -458,6 +616,20 @@ impl Ui {
                 call
             });
         let answer = Rc::new(RefCell::new(Some(tx)));
+        let asked = request.tool_call.tool_call_id.0.clone();
+        if let Some(session) = session {
+            let asked = asked.clone();
+            session.asking.update(|a| {
+                a.insert(asked);
+            });
+        }
+        let (dialog, gone) = open_dialog(generation, &request.session_id, &answer, move || {
+            if let Some(session) = session {
+                session.asking.update(|a| {
+                    a.remove(&asked);
+                });
+            }
+        });
         let options = request.options.clone();
         let reject = options
             .iter()
@@ -508,6 +680,10 @@ impl Ui {
                 let options = options.clone();
                 let kind = call.kind.clone();
                 move |cx: &mut Ctx, response: RequestPermissionResponse| {
+                    if gone.get_untracked().is_some() {
+                        return cx.pop();
+                    }
+                    close_dialog(dialog);
                     if let Some(session) = session
                         && let rich_acp::RequestPermissionOutcome::Selected { option_id } =
                             &response.outcome
@@ -553,7 +729,7 @@ impl Ui {
                     )
                 })
                 .collect();
-            let mut parts = vec![label(format!("[b]{intent}[/]")).auto()];
+            let mut parts = vec![gone_line(gone), label(format!("[b]{intent}[/]")).auto()];
             if let Some(reason) = &reason {
                 let quoted: Vec<String> = reason
                     .lines()
@@ -680,6 +856,7 @@ impl Ui {
     pub fn review_write(
         &self,
         cx: &mut Ctx,
+        generation: u64,
         session: &SessionId,
         path: &Path,
         old: Option<String>,
@@ -701,11 +878,16 @@ impl Ui {
         let fresh = old.is_none();
         let old = old.unwrap_or_default();
         let answer = Rc::new(RefCell::new(Some(tx)));
+        let (dialog, gone) = open_dialog(generation, session, &answer, || {});
         cx.modal(Size::Percent(90), Size::Percent(85), move || {
             let decisions = signal(Vec::<Decision>::new());
             let finish = {
                 let (answer, old, new) = (answer.clone(), old.clone(), new.clone());
                 move |cx: &mut Ctx, decided: Option<Vec<Decision>>| {
+                    if gone.get_untracked().is_some() {
+                        return cx.pop();
+                    }
+                    close_dialog(dialog);
                     let review = match decided {
                         None => Review::Reject,
                         // No decision at all: only a diff with no hunks
@@ -745,6 +927,7 @@ impl Ui {
             };
             let what = if fresh { "create" } else { "change" };
             column([
+                gone_line(gone),
                 label(format!(
                     "[b]The agent wants to {what}[/] {shown}{warning} [dim]· {}[/]",
                     markup(&title)
@@ -774,7 +957,13 @@ impl Ui {
 
     /// A terminal command the agent wants to run: shown in full, run only
     /// if the user says so.
-    pub fn ask_command(&self, cx: &mut Ctx, request: CreateTerminalRequest, tx: Sender<bool>) {
+    pub fn ask_command(
+        &self,
+        cx: &mut Ctx,
+        generation: u64,
+        request: CreateTerminalRequest,
+        tx: Sender<bool>,
+    ) {
         let cwd = self.cwd_of();
         let dir = request
             .cwd
@@ -786,10 +975,15 @@ impl Ui {
             .collect::<Vec<_>>()
             .join(" ");
         let answer = Rc::new(RefCell::new(Some(tx)));
+        let (dialog, gone) = open_dialog(generation, &request.session_id, &answer, || {});
         cx.modal(Size::Percent(80), Size::Auto, move || {
             let say = {
                 let answer = answer.clone();
                 move |cx: &mut Ctx, yes: bool| {
+                    if gone.get_untracked().is_some() {
+                        return cx.pop();
+                    }
+                    close_dialog(dialog);
                     if let Some(tx) = answer.borrow_mut().take() {
                         let _ = tx.send(yes);
                     }
@@ -797,6 +991,7 @@ impl Ui {
                 }
             };
             column([
+                gone_line(gone),
                 label("[b]The agent wants to run a command[/]").auto(),
                 label(format!("[b]$[/] {}", markup(&line))).auto(),
                 label(format!("[dim]in[/] {}", markup(&dir))).auto(),
@@ -835,6 +1030,103 @@ impl Ui {
 thread_local! {
     /// The workspace, on the app's thread (the views and prompts read it).
     static CWD: RefCell<PathBuf> = RefCell::new(PathBuf::new());
+    /// The prompts open for the agent, on the app's thread.
+    static DIALOGS: RefCell<Vec<OpenDialog>> = const { RefCell::new(Vec::new()) };
+    static NEXT_DIALOG: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// A prompt the agent is waiting on: a permission, a write to review, a
+/// command. When what it asks for no longer applies (the turn was
+/// cancelled, the agent went or was restarted), its answer is dropped at
+/// once, so the request ends unanswered (refused, or cancelled), and the
+/// prompt says why and only closes.
+struct OpenDialog {
+    id: u64,
+    generation: u64,
+    session: SessionId,
+    /// Why it no longer applies, once it does not.
+    gone: Signal<Option<String>>,
+    /// Drops the answer's sender.
+    drop_answer: Box<dyn Fn()>,
+    /// Runs once it is answered or no longer applies.
+    cleanup: Box<dyn Fn()>,
+}
+
+/// Registers a prompt of runtime `generation` for `session`, whose answer
+/// `answer` holds: its id, and the signal saying when it no longer
+/// applies. `cleanup` runs once it is answered or no longer applies.
+fn open_dialog<T: 'static>(
+    generation: u64,
+    session: &SessionId,
+    answer: &Rc<RefCell<Option<Sender<T>>>>,
+    cleanup: impl Fn() + 'static,
+) -> (u64, Signal<Option<String>>) {
+    let id = NEXT_DIALOG.with(|n| {
+        n.set(n.get() + 1);
+        n.get()
+    });
+    let gone = signal(None);
+    let held = answer.clone();
+    DIALOGS.with(|d| {
+        d.borrow_mut().push(OpenDialog {
+            id,
+            generation,
+            session: session.clone(),
+            gone,
+            drop_answer: Box::new(move || drop(held.borrow_mut().take())),
+            cleanup: Box::new(cleanup),
+        })
+    });
+    (id, gone)
+}
+
+/// The prompt `id` was answered.
+fn close_dialog(id: u64) {
+    let closed: Vec<OpenDialog> = DIALOGS.with(|d| {
+        let mut all = d.borrow_mut();
+        let (closed, kept) = std::mem::take(&mut *all)
+            .into_iter()
+            .partition(|o| o.id == id);
+        *all = kept;
+        closed
+    });
+    for dialog in closed {
+        (dialog.cleanup)();
+    }
+}
+
+/// Every prompt `which` picks no longer applies, `why`.
+fn invalidate_dialogs(which: impl Fn(&OpenDialog) -> bool, why: &str) {
+    let gone: Vec<OpenDialog> = DIALOGS.with(|d| {
+        let mut all = d.borrow_mut();
+        let (gone, kept) = std::mem::take(&mut *all)
+            .into_iter()
+            .partition(|o| which(o));
+        *all = kept;
+        gone
+    });
+    for dialog in gone {
+        (dialog.drop_answer)();
+        (dialog.cleanup)();
+        dialog.gone.set(Some(why.to_string()));
+    }
+}
+
+/// The line a prompt that no longer applies shows at its top.
+fn gone_line(gone: Signal<Option<String>>) -> Node {
+    text(move || {
+        gone.get()
+            .map(|why| {
+                format!(
+                    "[b red]This no longer asks anything:[/] {}. Nothing you choose is sent; \
+                     Esc closes it.",
+                    markup(&why)
+                )
+            })
+            .unwrap_or_default()
+    })
+    .auto()
+    .shown_when(move || gone.with(Option::is_some))
 }
 
 /// The words for a tool's kind, after "The agent asks to".
@@ -896,20 +1188,6 @@ pub fn app(options: Options) -> (App, Handle) {
         Launch::Command(argv) => argv.join(" "),
         Launch::Replay { .. } => "replay".to_string(),
     };
-    let hub = Arc::new(Hub {
-        connection: OnceLock::new(),
-        fake: Mutex::new(None),
-        cwd: options.cwd.clone(),
-        agent_key,
-        store: options.store.clone(),
-        store_lock: Mutex::new(()),
-        auth_methods: Mutex::new(Vec::new()),
-        sign_in_command: options.sign_in_command.clone(),
-        can_load: AtomicBool::new(false),
-        agent_said: Mutex::new(std::collections::VecDeque::new()),
-        answered: AtomicBool::new(false),
-    });
-    CWD.with(|cwd| *cwd.borrow_mut() = options.cwd.clone());
     let capabilities = options.capabilities();
     let Options {
         launch,
@@ -917,8 +1195,42 @@ pub fn app(options: Options) -> (App, Handle) {
         shell,
         pty,
         resume,
+        store,
+        sign_in_command,
+        cancel_grace,
+        replays,
         ..
     } = options;
+    let launch = match launch {
+        Launch::Command(argv) => Relaunch::Command(argv),
+        Launch::Replay {
+            transcript,
+            timeout,
+        } => Relaunch::Replays {
+            transcripts: std::iter::once(transcript).chain(replays).collect(),
+            timeout,
+        },
+    };
+    let hub = Arc::new(Hub {
+        connection: Mutex::new(None),
+        generation: AtomicU64::new(0),
+        turns: AtomicU64::new(0),
+        launch: Mutex::new(launch),
+        capabilities,
+        pty,
+        cancel_grace,
+        fake: Mutex::new(Vec::new()),
+        cwd: cwd.clone(),
+        agent_key,
+        store,
+        store_lock: Mutex::new(()),
+        auth_methods: Mutex::new(Vec::new()),
+        sign_in_command,
+        can_load: AtomicBool::new(false),
+        agent_said: Mutex::new(std::collections::VecDeque::new()),
+        answered: AtomicBool::new(false),
+    });
+    CWD.with(|c| *c.borrow_mut() = cwd);
     let out = Rc::new(RefCell::new(None));
     let built = out.clone();
     let view_hub = hub.clone();
@@ -932,46 +1244,45 @@ pub fn app(options: Options) -> (App, Handle) {
     let thread_hub = hub.clone();
     thread::Builder::new()
         .name("cornacai-connect".into())
-        .spawn(move || {
-            let start = Start {
-                launch,
-                cwd,
-                capabilities,
-                pty,
-                resume,
-            };
-            connect(thread_hub, start, proxy, ui)
-        })
+        .spawn(move || connect(thread_hub, proxy, ui, 0, Begin::First(resume)))
         .expect("a thread to start the agent");
     (app, Handle { hub })
 }
 
-/// What the thread that connects starts with.
-struct Start {
-    launch: Launch,
-    cwd: PathBuf,
-    capabilities: ClientCapabilities,
-    pty: bool,
-    resume: Option<String>,
+/// What a runtime does once the agent has initialised.
+enum Begin {
+    /// The app's first: open the first session, or reopen this one.
+    First(Option<String>),
+    /// After a restart: reopen every tab's session.
+    Restore,
 }
 
-/// Start the agent, initialise, and open the first session (or reopen
-/// the one asked for).
-fn connect(hub: Arc<Hub>, start: Start, proxy: Proxy, ui: Ui) {
-    let Start {
-        launch,
-        cwd,
-        capabilities,
-        pty,
-        resume,
-    } = start;
+/// Runs `job` on the app's thread, if runtime `generation` is still the
+/// current one when it gets there.
+fn on_current(hub: &Arc<Hub>, proxy: &Proxy, generation: u64, job: impl FnOnce() + Send + 'static) {
+    let hub = Arc::downgrade(hub);
+    proxy.run(move || {
+        if hub.upgrade().is_some_and(|hub| hub.is_current(generation)) {
+            job();
+        }
+    });
+}
+
+/// Start the agent as runtime `generation`, initialise, then open
+/// sessions as `begin` says.
+fn connect(hub: Arc<Hub>, proxy: Proxy, ui: Ui, generation: u64, begin: Begin) {
     let fail = |proxy: &Proxy, what: String| {
         let what = hub.with_agent_said(what);
-        proxy.run(move || {
+        on_current(&hub, proxy, generation, move || {
             ui.agent.set("no agent".into());
-            ui.current().notice(format!("[red]{}[/]", markup(&what)));
+            ui.link.set(Link::Lost(what.clone()));
+            ui.current().notice(format!(
+                "[red]{}[/] [dim]Ctrl+R tries again.[/]",
+                markup(&what)
+            ));
         });
     };
+    let cwd = hub.cwd.clone();
     let workspace = match Workspace::new(&cwd) {
         Ok(workspace) => workspace,
         Err(e) => return fail(&proxy, format!("The workspace {}: {e}", cwd.display())),
@@ -979,47 +1290,70 @@ fn connect(hub: Arc<Hub>, start: Start, proxy: Proxy, ui: Ui) {
     let bridge = Bridge {
         proxy: proxy.clone(),
         ui,
-        terminals: AgentTerminals::new(workspace.clone(), pty),
+        terminals: AgentTerminals::new(workspace.clone(), hub.pty).runtime(generation),
         workspace,
         hub: Arc::downgrade(&hub),
+        generation,
     };
-    let connection = match launch {
-        Launch::Command(argv) => {
-            let Some(mut command) = crate::config::agent_command(&argv) else {
-                return fail(&proxy, "No agent command.".into());
-            };
-            command.current_dir(&cwd);
-            Connection::spawn(command, bridge)
-                .map_err(|e| format!("Starting `{}` failed: {e}", argv.join(" ")))
-        }
-        Launch::Replay {
-            transcript,
-            timeout,
-        } => {
-            let transcript = transcript.var("$WORKSPACE", &cwd.display().to_string());
-            rich_acp::replay::connect_with(transcript, bridge, timeout)
-                .map(|(connection, fake)| {
-                    if let Ok(mut slot) = hub.fake.lock() {
-                        *slot = Some(fake);
-                    }
-                    connection
-                })
-                .map_err(|e| format!("The replay failed: {e}"))
+    hub.answered.store(false, Ordering::SeqCst);
+    let started = {
+        let mut launch = hub.launch.lock().unwrap_or_else(|e| e.into_inner());
+        match &mut *launch {
+            Relaunch::Command(argv) => match crate::config::agent_command(argv) {
+                None => Err("No agent command.".to_string()),
+                Some(mut command) => {
+                    command.current_dir(&cwd);
+                    Connection::spawn(command, bridge)
+                        .map_err(|e| format!("Starting `{}` failed: {e}", argv.join(" ")))
+                }
+            },
+            Relaunch::Replays {
+                transcripts,
+                timeout,
+            } => match transcripts.pop_front() {
+                None => Err("The replay has no recording left to start.".to_string()),
+                Some(transcript) => {
+                    let transcript = transcript.var("$WORKSPACE", &cwd.display().to_string());
+                    rich_acp::replay::connect_with(transcript, bridge, *timeout)
+                        .map(|(connection, fake)| {
+                            if let Ok(mut fakes) = hub.fake.lock() {
+                                fakes.push(fake);
+                            }
+                            connection
+                        })
+                        .map_err(|e| format!("The replay failed: {e}"))
+                }
+            },
         }
     };
-    let connection = match connection {
-        Ok(connection) => connection,
+    let connection = match started {
+        Ok(connection) => Arc::new(connection),
         Err(e) => return fail(&proxy, e),
     };
-    let connection = hub.connection.get_or_init(|| connection);
-    watch_for_an_answer(&hub, &proxy, ui);
+    connection.set_control_timeout(Some(CONTROL_WAIT));
+    {
+        let mut slot = hub.connection.lock().unwrap_or_else(|e| e.into_inner());
+        if !hub.is_current(generation) {
+            // Restarted again meanwhile: this one is not wanted.
+            return;
+        }
+        *slot = Some(connection.clone());
+    }
+    watch_for_an_answer(&hub, &proxy, ui, generation);
     let init = match connection.initialize(InitializeRequest::new(
-        capabilities,
+        hub.capabilities,
         Implementation::new("cornacai", env!("CARGO_PKG_VERSION")),
     )) {
         Ok(init) => init,
         Err(e) => {
             hub.answered.store(true, Ordering::SeqCst);
+            let e = match e {
+                rich_acp::Error::Timeout => format!(
+                    "no answer in {} s (it may still be starting)",
+                    CONTROL_WAIT.as_secs()
+                ),
+                e => e.to_string(),
+            };
             return fail(&proxy, format!("The agent did not initialise: {e}"));
         }
     };
@@ -1039,37 +1373,146 @@ fn connect(hub: Arc<Hub>, start: Start, proxy: Proxy, ui: Ui) {
     *hub.auth_methods.lock().unwrap_or_else(|e| e.into_inner()) = init.auth_methods.clone();
     let can_load = init.agent_capabilities.load_session;
     hub.can_load.store(can_load, Ordering::SeqCst);
-    let first = {
-        let (tx, rx) = std::sync::mpsc::channel();
-        proxy.run(move || {
-            ui.agent.set(name);
-            ui.connected.set(true);
-            let _ = tx.send(ui.current());
-        });
-        match rx.recv() {
-            Ok(session) => session,
-            Err(_) => return,
-        }
+    // The tabs to open, and how, read on the app's thread once it is
+    // ready.
+    let (tx, rx) = std::sync::mpsc::channel();
+    let restore = matches!(begin, Begin::Restore);
+    on_current(&hub, &proxy, generation, move || {
+        ui.agent.set(name);
+        ui.link.set(Link::Ready);
+        let tabs: Vec<(Session, Option<SessionId>)> = if restore {
+            ui.all()
+                .into_iter()
+                .map(|s| (s, s.previous.get_untracked()))
+                .collect()
+        } else {
+            vec![(ui.current(), None)]
+        };
+        let _ = tx.send(tabs);
+    });
+    let Ok(tabs) = rx.recv() else {
+        return;
     };
-    let open = match resume {
-        Some(id) if can_load => Open::Load(SessionId::from(id.as_str())),
-        Some(_) => {
-            first.notice_from(
-                &proxy,
-                "[yellow]This agent cannot reopen a session[/] (it does not offer \
-                 session/load): a new one is open instead.",
+    match begin {
+        Begin::First(resume) => {
+            let first = tabs[0].0;
+            let open = match resume {
+                Some(id) if can_load => Open::Load(SessionId::from(id.as_str())),
+                Some(_) => {
+                    first.notice_from(
+                        &proxy,
+                        "[yellow]This agent cannot reopen a session[/] (it does not offer \
+                         session/load): a new one is open instead.",
+                    );
+                    Open::New
+                }
+                None => Open::New,
+            };
+            open_session(&hub, &proxy, ui, generation, first, open);
+        }
+        Begin::Restore => {
+            for (session, previous) in tabs {
+                let open = match previous {
+                    Some(id) => Open::Restore(id),
+                    None => Open::New,
+                };
+                open_session(&hub, &proxy, ui, generation, session, open);
+            }
+        }
+    }
+}
+
+/// Ctrl+R: restart the agent. Asked first while it is connected, as a
+/// restart stops it for every tab; at once when it is gone.
+fn restart(cx: &mut Ctx, hub: &Arc<Hub>, ui: Ui) {
+    match ui.link.get_untracked() {
+        Link::Starting | Link::Restarting => {
+            ui.current()
+                .notice("[dim]The agent is starting; Ctrl+R waits for it.[/]");
+        }
+        Link::Lost(_) => restart_now(cx, hub, ui),
+        Link::Ready => {
+            let tabs: Vec<String> = ui
+                .all()
+                .iter()
+                .enumerate()
+                .map(|(i, s)| {
+                    // Plain text: a confirm's items are.
+                    let state = match s.turn.get_untracked() {
+                        Turn::Idle if s.busy.get_untracked() => " (opening)",
+                        Turn::Idle => "",
+                        Turn::Running => " (working: interrupted)",
+                        Turn::Cancelling | Turn::Stalled => " (cancelling: interrupted)",
+                    };
+                    format!("{} {}{state}", i + 1, s.title.get_untracked())
+                })
+                .collect();
+            let reopen = if hub.can_load.load(Ordering::SeqCst) {
+                "Each tab's session is reopened (session/load)."
+            } else {
+                "This agent cannot reopen sessions: each tab goes on in a new session, which \
+                 does not remember its conversation."
+            };
+            let body = format!(
+                "This stops the agent and starts it again; {}. A turn running is interrupted, \
+                 and nothing is sent again. The conversations and your drafts stay. {reopen}",
+                match tabs.len() {
+                    1 => "this tab uses it".to_string(),
+                    n => format!("all {n} tabs use it"),
+                }
             );
-            Open::New
+            let hub = hub.clone();
+            let size = rich_intuituive::ConfirmOptions::new().size(Size::Percent(70), Size::Auto);
+            cx.confirm_with("Restart the agent?", body, tabs, size, move |cx| {
+                restart_now(cx, &hub, ui)
+            });
         }
-        None => Open::New,
+    }
+}
+
+/// Replaces the agent: a new runtime, the old one's turns interrupted and
+/// its prompts dropped, each tab's session reopened under the new one.
+fn restart_now(cx: &mut Ctx, hub: &Arc<Hub>, ui: Ui) {
+    let old = hub.generation();
+    let generation = old + 1;
+    let gone = {
+        let mut slot = hub.connection.lock().unwrap_or_else(|e| e.into_inner());
+        hub.generation.store(generation, Ordering::SeqCst);
+        slot.take()
     };
-    open_session(&hub, &proxy, ui, first, open);
+    let was_lost = matches!(ui.link.get_untracked(), Link::Lost(_));
+    ui.link.set(Link::Restarting);
+    ui.agent.set("restarting the agent…".into());
+    ui.orphans.set(Vec::new());
+    invalidate_dialogs(|d| d.generation == old, "the agent was restarted");
+    for s in ui.all() {
+        s.pause_queue("the agent was restarted");
+        if ui.abandon_turn(s) && !was_lost {
+            s.notice(
+                "[yellow]The agent was restarted during this turn:[/] what it finished is not \
+                 known, and nothing is sent again.",
+            );
+        }
+        if let Some(id) = s.id.get_untracked() {
+            s.previous.set(Some(id));
+            s.id.set(None);
+        }
+    }
+    ui.current().notice("[dim]Restarting the agent…[/]");
+    let (hub, proxy) = (hub.clone(), cx.proxy());
+    thread::spawn(move || {
+        // Closing the old agent first: it may hold what the new one needs.
+        if let Some(gone) = gone {
+            let _ = gone.shutdown(Duration::from_secs(2));
+        }
+        connect(hub, proxy, ui, generation, Begin::Restore);
+    });
 }
 
 /// Tells the user, once, when the agent has not answered `initialize`
 /// within [`ANSWER_WAIT`], with what it last said on stderr: an agent that
 /// never answers otherwise leaves the screen waiting with no word.
-fn watch_for_an_answer(hub: &Arc<Hub>, proxy: &Proxy, ui: Ui) {
+fn watch_for_an_answer(hub: &Arc<Hub>, proxy: &Proxy, ui: Ui, generation: u64) {
     let (hub, proxy) = (Arc::downgrade(hub), proxy.clone());
     let _ = thread::Builder::new()
         .name("cornacai-answer-wait".into())
@@ -1078,7 +1521,8 @@ fn watch_for_an_answer(hub: &Arc<Hub>, proxy: &Proxy, ui: Ui) {
             while start.elapsed() < ANSWER_WAIT {
                 thread::sleep(Duration::from_millis(250));
                 match hub.upgrade() {
-                    Some(hub) if !hub.answered.load(Ordering::SeqCst) => {}
+                    Some(hub)
+                        if hub.is_current(generation) && !hub.answered.load(Ordering::SeqCst) => {}
                     _ => return,
                 }
             }
@@ -1090,7 +1534,9 @@ fn watch_for_an_answer(hub: &Arc<Hub>, proxy: &Proxy, ui: Ui) {
                  its log, Ctrl+Q quits.",
                 ANSWER_WAIT.as_secs()
             ));
-            proxy.run(move || ui.current().notice(format!("[yellow]{}[/]", markup(&what))));
+            on_current(&hub, &proxy, generation, move || {
+                ui.current().notice(format!("[yellow]{}[/]", markup(&what)))
+            });
         });
 }
 
@@ -1101,25 +1547,34 @@ enum Open {
     New,
     /// `session/load`: the agent replays the conversation.
     Load(SessionId),
+    /// After a restart: `session/load` when the agent offers it, its
+    /// replay not shown (the tab holds the conversation); else a new
+    /// session in the same tab, saying the agent will not remember.
+    Restore(SessionId),
 }
 
 /// What to do again once the user has signed in.
 enum Retry {
     Open(Ui, Session, Open),
-    Prompt(Session, PromptRequest),
+    /// A turn, by its number.
+    Prompt(Session, u64, PromptRequest),
 }
 
 impl Retry {
     fn session(&self) -> Session {
         match self {
-            Retry::Open(_, session, _) | Retry::Prompt(session, _) => *session,
+            Retry::Open(_, session, _) | Retry::Prompt(session, ..) => *session,
         }
     }
 
-    fn run(self, hub: &Arc<Hub>, proxy: &Proxy) {
+    fn run(self, hub: &Arc<Hub>, proxy: &Proxy, generation: u64) {
         match self {
-            Retry::Open(ui, session, open) => open_session(hub, proxy, ui, session, open),
-            Retry::Prompt(session, request) => run_prompt(hub, proxy, session, request),
+            Retry::Open(ui, session, open) => {
+                open_session(hub, proxy, ui, generation, session, open)
+            }
+            Retry::Prompt(session, turn, request) => {
+                run_prompt(hub, proxy, generation, session, turn, request)
+            }
         }
     }
 }
@@ -1137,42 +1592,67 @@ fn auth_required(error: &rich_acp::Error) -> bool {
     matches!(error, rich_acp::Error::Rpc(e) if e.is_auth_required())
 }
 
-/// Runs `job` on the app's thread and waits for it.
-fn on_app<T: Send + 'static>(proxy: &Proxy, job: impl FnOnce() -> T + Send + 'static) -> Option<T> {
-    let (tx, rx) = std::sync::mpsc::channel();
-    proxy.run(move || {
-        let _ = tx.send(job());
-    });
-    rx.recv().ok()
-}
-
-/// Opens `session` as `open` says, on the calling thread: `session/new`,
-/// or `session/load`, whose replayed history fills its conversation.
-fn open_session(hub: &Arc<Hub>, proxy: &Proxy, ui: Ui, session: Session, open: Open) {
-    let Some(connection) = hub.connection.get() else {
+/// Opens `session` as `open` says, on the calling thread, under runtime
+/// `generation`: `session/new`, or `session/load`, whose replayed history
+/// fills its conversation.
+fn open_session(
+    hub: &Arc<Hub>,
+    proxy: &Proxy,
+    ui: Ui,
+    generation: u64,
+    session: Session,
+    open: Open,
+) {
+    let Some(connection) = hub.connection_at(generation) else {
         return;
+    };
+    let restored = matches!(open, Open::Restore(_));
+    let open = match open {
+        Open::Restore(id) if hub.can_load.load(Ordering::SeqCst) => Open::Restore(id),
+        Open::Restore(_) => Open::New,
+        open => open,
     };
     match open {
         Open::New => {
             let result = connection.new_session(NewSessionRequest::new(hub.cwd.clone()));
             match result {
                 Err(e) if auth_required(&e) => {
-                    sign_in(hub, proxy, Retry::Open(ui, session, Open::New));
+                    let open = if restored {
+                        Open::Restore(session.previous.get_untracked().unwrap_or_default())
+                    } else {
+                        Open::New
+                    };
+                    sign_in(hub, proxy, generation, Retry::Open(ui, session, open));
                 }
                 Ok(response) => {
                     hub.touch(&response.session_id, None);
-                    proxy.run(move || ui.session_ready(session, response));
+                    let (weak, again) = (Arc::downgrade(hub), proxy.clone());
+                    on_current(hub, proxy, generation, move || {
+                        ui.session_ready(session, response);
+                        if restored {
+                            session.previous.set(None);
+                            session.notice(
+                                "[yellow]Reconnected in a new session:[/] this agent cannot \
+                                 reopen sessions (it does not offer session/load), so it does \
+                                 not remember the conversation above.",
+                            );
+                        }
+                        // What was queued while it opened goes now: no
+                        // turn's end comes first to send it.
+                        if let Some(hub) = weak.upgrade() {
+                            dispatch_next(&hub, &again, session);
+                        }
+                    });
                 }
-                Err(e) => session.notice_from(
-                    proxy,
-                    format!(
-                        "[red]The session did not open:[/] {}",
-                        markup(&hub.with_agent_said(e.to_string()))
-                    ),
-                ),
+                Err(e) => {
+                    let what = markup(&hub.with_agent_said(control_error(&e)));
+                    on_current(hub, proxy, generation, move || {
+                        session.notice(format!("[red]The session did not open:[/] {what}"))
+                    });
+                }
             }
         }
-        Open::Load(id) => {
+        Open::Load(id) | Open::Restore(id) => {
             // The history arrives as updates before the answer: the tab
             // takes the id first, so they land in it.
             let title = hub
@@ -1182,14 +1662,23 @@ fn open_session(hub: &Arc<Hub>, proxy: &Proxy, ui: Ui, session: Session, open: O
                 .map(|s| s.title)
                 .filter(|t| !t.is_empty());
             let shown = id.clone();
-            on_app(proxy, move || {
-                session.id.set(Some(shown));
-                session.busy.set(true);
-                session.replaying.set(true);
-                if let Some(title) = title {
-                    session.title.set(title);
-                }
-            });
+            let ready = {
+                let (tx, rx) = std::sync::mpsc::channel();
+                on_current(hub, proxy, generation, move || {
+                    session.id.set(Some(shown));
+                    session.busy.set(true);
+                    session.replaying.set(true);
+                    session.restoring.set(restored);
+                    if let Some(title) = title.filter(|_| !restored) {
+                        session.title.set(title);
+                    }
+                    let _ = tx.send(());
+                });
+                rx.recv().is_ok()
+            };
+            if !ready {
+                return;
+            }
             let request = LoadSessionRequest {
                 session_id: id.clone(),
                 cwd: hub.cwd.clone(),
@@ -1197,28 +1686,73 @@ fn open_session(hub: &Arc<Hub>, proxy: &Proxy, ui: Ui, session: Session, open: O
             };
             match connection.load_session(request) {
                 Err(e) if auth_required(&e) => {
-                    on_app(proxy, move || {
+                    let retry = if restored {
+                        Open::Restore(id)
+                    } else {
+                        Open::Load(id)
+                    };
+                    let (tx, rx) = std::sync::mpsc::channel();
+                    on_current(hub, proxy, generation, move || {
                         session.id.set(None);
                         session.replaying.set(false);
+                        session.restoring.set(false);
+                        let _ = tx.send(());
                     });
-                    sign_in(hub, proxy, Retry::Open(ui, session, Open::Load(id)));
+                    if rx.recv().is_ok() {
+                        sign_in(hub, proxy, generation, Retry::Open(ui, session, retry));
+                    }
                 }
                 Ok(response) => {
                     hub.touch(&id, None);
-                    proxy.run(move || {
+                    let (weak, again) = (Arc::downgrade(hub), proxy.clone());
+                    on_current(hub, proxy, generation, move || {
                         session.busy.set(false);
                         session.replaying.set(false);
+                        session.restoring.set(false);
                         if let Some(modes) = response.modes {
                             session.set_modes(modes);
                         }
-                        session.notice(
-                            "[dim]Reopened: the conversation so far, as the agent kept it.[/]",
-                        );
+                        if restored {
+                            session.previous.set(None);
+                            session.notice(
+                                "[green]Reconnected:[/] the agent reopened this session. What \
+                                 it replayed of it is not shown again.",
+                            );
+                        } else {
+                            session.notice(
+                                "[dim]Reopened: the conversation so far, as the agent kept it.[/]",
+                            );
+                        }
+                        // Queued, or resumed, while it reopened: goes now.
+                        if let Some(hub) = weak.upgrade() {
+                            dispatch_next(&hub, &again, session);
+                        }
                     });
                 }
+                Err(e) if restored => {
+                    // Not reopened: go on in a new session in this tab.
+                    let message = markup(&control_error(&e));
+                    let (tx, rx) = std::sync::mpsc::channel();
+                    on_current(hub, proxy, generation, move || {
+                        session.busy.set(false);
+                        session.replaying.set(false);
+                        session.restoring.set(false);
+                        session.id.set(None);
+                        session.previous.set(None);
+                        session.notice(format!(
+                            "[yellow]The agent did not reopen this session:[/] {message}. It \
+                             goes on in a new one, which does not remember the conversation \
+                             above."
+                        ));
+                        let _ = tx.send(());
+                    });
+                    if rx.recv().is_ok() {
+                        open_session(hub, proxy, ui, generation, session, Open::New);
+                    }
+                }
                 Err(e) => {
-                    let message = markup(&e.to_string());
-                    proxy.run(move || {
+                    let message = markup(&control_error(&e));
+                    on_current(hub, proxy, generation, move || {
                         session.busy.set(false);
                         session.replaying.set(false);
                         session.id.set(None);
@@ -1232,13 +1766,35 @@ fn open_session(hub: &Arc<Hub>, proxy: &Proxy, ui: Ui, session: Session, open: O
     }
 }
 
+/// A control call's error in words; a timeout says the agent may still
+/// be working on it, as nothing proves it stopped.
+fn control_error(error: &rich_acp::Error) -> String {
+    match error {
+        rich_acp::Error::Timeout => format!(
+            "the agent did not answer in {} s (it may still be working on it; Ctrl+R restarts \
+             it)",
+            CONTROL_WAIT.as_secs()
+        ),
+        error => error.to_string(),
+    }
+}
+
 /// The agent wants the user signed in: ask which of its methods, then
 /// sign in with it and do `retry` again. A method of the `terminal` type
 /// runs the agent's own command with its arguments, given the terminal
 /// ([`Options::sign_in_command`]); any other calls `authenticate`. With no
 /// method Cornacai can use, the user is told how to sign in instead.
-fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, retry: Retry) {
+fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, generation: u64, retry: Retry) {
     let session = retry.session();
+    // Not signed in: the session is idle again, and a turn waiting on it
+    // has ended, unsent.
+    let give_up = move |notice: String| {
+        move || {
+            session.busy.set(false);
+            session.turn.set(Turn::Idle);
+            session.notice(notice);
+        }
+    };
     let methods = hub
         .auth_methods
         .lock()
@@ -1255,15 +1811,12 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, retry: Retry) {
         })
         .cloned()
         .collect();
-    let Some(connection) = hub.connection.get() else {
+    let Some(connection) = hub.connection_at(generation) else {
         return;
     };
     if usable.is_empty() {
         let how = how_to_sign_in(hub, &methods);
-        proxy.run(move || {
-            session.busy.set(false);
-            session.notice(how);
-        });
+        on_current(hub, proxy, generation, give_up(how));
         return;
     }
     let (tx, rx) = std::sync::mpsc::channel();
@@ -1272,10 +1825,8 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, retry: Retry) {
         return;
     }
     let Ok(Some(method)) = rx.recv() else {
-        proxy.run(move || {
-            session.busy.set(false);
-            session.notice("[yellow]Not signed in.[/] Ctrl+N asks again.");
-        });
+        let notice = "[yellow]Not signed in.[/] Ctrl+N asks again.".to_string();
+        on_current(hub, proxy, generation, give_up(notice));
         return;
     };
     let name = markup(&clean(&method.name));
@@ -1303,7 +1854,7 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, retry: Retry) {
         match ended.recv() {
             Ok(Ok(Some(0))) => {
                 session.notice_from(proxy, format!("[green]Signed in[/] with {name}."));
-                retry.run(hub, proxy);
+                retry.run(hub, proxy, generation);
             }
             Ok(result) => {
                 let why = match result {
@@ -1311,13 +1862,10 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, retry: Retry) {
                     Ok(None) => "it was stopped".to_string(),
                     Err(e) => markup(&e.to_string()),
                 };
-                proxy.run(move || {
-                    session.busy.set(false);
-                    session.notice(format!(
-                        "[red]Signing in with {name} failed:[/] `{shown}`: {why}. \
-                         Ctrl+N tries again."
-                    ));
-                });
+                let notice = format!(
+                    "[red]Signing in with {name} failed:[/] `{shown}`: {why}. Ctrl+N tries again."
+                );
+                on_current(hub, proxy, generation, give_up(notice));
             }
             Err(_) => {}
         }
@@ -1327,14 +1875,12 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, retry: Retry) {
     match connection.authenticate(method.id.clone()) {
         Ok(()) => {
             session.notice_from(proxy, format!("[green]Signed in[/] with {name}."));
-            retry.run(hub, proxy);
+            retry.run(hub, proxy, generation);
         }
         Err(e) => {
-            let message = markup(&e.to_string());
-            proxy.run(move || {
-                session.busy.set(false);
-                session.notice(format!("[red]Signing in with {name} failed:[/] {message}"));
-            });
+            let message = markup(&control_error(&e));
+            let notice = format!("[red]Signing in with {name} failed:[/] {message}");
+            on_current(hub, proxy, generation, give_up(notice));
         }
     }
 }
@@ -1476,7 +2022,13 @@ fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
         }
     })
     .auto();
-    let agent = text(move || format!("  [dim]·[/] [b]{}[/]", markup(&ui.agent.get()))).flex(1);
+    let agent = text(move || match ui.link.get() {
+        Link::Lost(_) => {
+            "  [dim]·[/] [b red]the agent disconnected[/] [dim](Ctrl+R restarts it)[/]".to_string()
+        }
+        _ => format!("  [dim]·[/] [b]{}[/]", markup(&ui.agent.get())),
+    })
+    .flex(1);
     let tabs = row([strip, agent]).fixed(1);
     let views = {
         let (hub, prompts) = (hub.clone(), prompts.clone());
@@ -1490,7 +2042,7 @@ fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
                     .sessions
                     .with_untracked(|s| s.iter().find(|s| s.key == key).copied())
                     .expect("a session for its key");
-                session_view(hub.clone(), session, prompts.clone())
+                session_view(hub.clone(), ui, session, prompts.clone())
             },
         )
         .flex(1)
@@ -1529,7 +2081,7 @@ fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
             let hub = hub.clone();
             let focus_prompt = focus_prompt.clone();
             move |cx| {
-                if !ui.connected.get_untracked() {
+                if !ready(ui) {
                     return;
                 }
                 let key = ui.next_key.get_untracked();
@@ -1538,7 +2090,10 @@ fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
                 ui.sessions.update(|s| s.push(session));
                 ui.active.set(ui.sessions.with_untracked(Vec::len) - 1);
                 let (hub, proxy) = (hub.clone(), cx.proxy());
-                thread::spawn(move || open_session(&hub, &proxy, ui, session, Open::New));
+                let generation = hub.generation();
+                thread::spawn(move || {
+                    open_session(&hub, &proxy, ui, generation, session, Open::New)
+                });
                 let _ = cx.after(Duration::ZERO, focus_prompt.clone());
             }
         })
@@ -1546,7 +2101,7 @@ fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
             let hub = hub.clone();
             let focus_prompt = focus_prompt.clone();
             move |cx| {
-                if ui.connected.get_untracked() {
+                if ready(ui) {
                     reopen_list(cx, ui, &hub, focus_prompt.clone());
                 }
             }
@@ -1604,6 +2159,38 @@ fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
             })
         })
         .bind_id("app.quit", "ctrl+q", "quit", |cx| cx.quit())
+        // Last, so the hints row drops them first when narrow: the
+        // prompt's title and the notices name them where they help.
+        .bind_id("activity.show", "f3", "activity", move |cx| {
+            activity(cx, ui.current())
+        })
+        .bind_id("tool.inspect", "f4", "inspect", move |cx| {
+            let s = ui.current();
+            match s.selected.get_untracked().or_else(|| last_tool(s)) {
+                Some(i) => inspect(cx, s, i),
+                None => s.notice("[dim]No tool call to inspect yet.[/]"),
+            }
+        })
+        .bind_id("agent.restart", "ctrl+r", "restart agent", move |cx| {
+            restart(cx, &hub, ui)
+        })
+}
+
+/// Whether the agent is connected; when not, the current tab says why
+/// and what to do.
+fn ready(ui: Ui) -> bool {
+    match ui.link.get_untracked() {
+        Link::Ready => true,
+        Link::Lost(_) => {
+            ui.current()
+                .notice("[yellow]The agent is not connected:[/] Ctrl+R restarts it.");
+            false
+        }
+        Link::Starting | Link::Restarting => {
+            ui.current().notice("[dim]The agent is starting.[/]");
+            false
+        }
+    }
 }
 
 /// Keys as the hints row says them: `Ctrl+N`, `Enter`, `F2`, and a pair
@@ -1650,18 +2237,35 @@ fn say_keys(keys: &str) -> String {
 }
 
 /// One session's conversation, plan and prompt.
-fn session_view(hub: Arc<Hub>, session: Session, prompts: Rc<RefCell<HashMap<u64, u64>>>) -> Node {
+fn session_view(
+    hub: Arc<Hub>,
+    ui: Ui,
+    session: Session,
+    prompts: Rc<RefCell<HashMap<u64, u64>>>,
+) -> Node {
     let s = session;
     let cwd = hub.cwd.clone();
-    let transcript = scroll(
-        each(
-            move || (0..s.entries.with(Vec::len)).collect::<Vec<usize>>(),
-            move |i| entry_view(s, i).auto(),
-        )
-        .auto(),
+    // Built only near the view, so a long conversation costs a screenful;
+    // the entry at the top keeps its row as those above it grow, and the
+    // position and whether it follows the end are the session's, kept
+    // across tab switches.
+    let transcript = scroll_virtual_with(
+        move || s.entries.with(Vec::len),
+        |_| 3,
+        move |i| entry_view(s, i),
+        s.offset,
     )
-    .follow_end()
+    .follow_end_with(s.follow)
+    .reveal_item(s.reveal)
     .flex(1);
+    // Away from the end: what has arrived below, and the way back.
+    let below = text(move || match s.unseen() {
+        0 => "[dim]↑ reading back · Alt+L returns to the latest[/]".to_string(),
+        1 => "[b yellow]↓ 1 new entry below[/] [dim]· Alt+L jumps to the latest[/]".to_string(),
+        n => format!("[b yellow]↓ {n} new entries below[/] [dim]· Alt+L jumps to the latest[/]"),
+    })
+    .fixed(1)
+    .shown_when(move || !s.follow.get());
     // The plan as intuiTUIve's checklist: done, current, pending.
     let plan = column([
         label("[b]Plan[/]"),
@@ -1687,6 +2291,8 @@ fn session_view(hub: Arc<Hub>, session: Session, prompts: Rc<RefCell<HashMap<u64
         .skip_dir("node_modules");
     let send_hub = hub.clone();
     let prompt = text_area(s.prompt)
+        // A queued prompt taken back to edit goes on from its end.
+        .caret(rich_intuituive::Caret::End)
         .grow(1, 6)
         .submit_on("enter")
         .placeholder("Ask the agent…  @ names a file")
@@ -1694,7 +2300,7 @@ fn session_view(hub: Arc<Hub>, session: Session, prompts: Rc<RefCell<HashMap<u64
         .history(history_session())
         // Shift+Tab is the mode's key, as in other agents' prompts.
         .rebind_key("outdent", "")
-        .on_submit(move |text, cx| send(&send_hub, s, text, cx))
+        .on_submit(move |text, cx| send(&send_hub, ui, s, text, cx))
         // The text area's own keys, listed for the hints row: it takes
         // them before these bindings would run.
         .bind("enter", "send", |_| {})
@@ -1702,11 +2308,7 @@ fn session_view(hub: Arc<Hub>, session: Session, prompts: Rc<RefCell<HashMap<u64
         .autofocus();
     prompts.borrow_mut().insert(s.key, prompt.id());
     let prompt = prompt.panel_with(move || {
-        let status = match (s.id.get(), s.busy.get()) {
-            (None, _) => "[dim]waiting for the agent…[/]".to_string(),
-            (Some(_), true) => "[yellow]the agent is working[/] [dim](Esc cancels)[/]".to_string(),
-            (Some(_), false) => "Prompt".to_string(),
-        };
+        let status = prompt_status(ui.link.get(), s);
         match s.mode_name() {
             Some(mode) if s.modes.with(|m| m.len() > 1) => format!(
                 "{status} [dim]· mode[/] {} [dim]({})[/]",
@@ -1717,8 +2319,48 @@ fn session_view(hub: Arc<Hub>, session: Session, prompts: Rc<RefCell<HashMap<u64
             None => status,
         }
     });
+    // The follow-ups waiting, and whether they wait for the user.
+    let queued = text(move || {
+        let items = s.queue.with(|q| {
+            q.iter()
+                .map(|item| markup(&first_line(&item.text)))
+                .collect::<Vec<_>>()
+        });
+        let head = match s.paused.get() {
+            Some(why) => format!(
+                "[b yellow]Queued, paused[/] [dim]({}; Alt+Q or r in F5 resumes)[/]",
+                markup(&why)
+            ),
+            None => "[b]Queued[/] [dim](sent one at a time; F5 edits)[/]".to_string(),
+        };
+        let list: Vec<String> = items
+            .iter()
+            .enumerate()
+            .take(3)
+            .map(|(i, line)| format!("  {}. {line}", i + 1))
+            .collect();
+        let more = match items.len() {
+            n if n > 3 => format!("\n  [dim]and {} more[/]", n - 3),
+            _ => String::new(),
+        };
+        format!("{head}\n{}{more}", list.join("\n"))
+    })
+    .auto()
+    .shown_when(move || s.queue.with(|q| !q.is_empty()));
     let mode_hub = hub.clone();
-    column([transcript, plan, prompt.auto()])
+    let queue_hub = hub.clone();
+    let list_hub = hub.clone();
+    column([transcript, below, plan, queued, prompt.auto()])
+        .bind("alt+q", "queue", move |cx| enqueue(&queue_hub, ui, s, cx))
+        .binding_id("prompt.queue")
+        // Named where it helps: the busy prompt's title and notice.
+        .unlisted()
+        .bind("f5", "queued", move |cx| queue_list(cx, &list_hub, ui, s))
+        .binding_id("queue.show")
+        .unlisted()
+        .bind("alt+l", "latest", move |_| s.follow.set(true))
+        .binding_id("transcript.latest")
+        .unlisted()
         // One hint for the pair, `Shift+Tab/Alt+M mode`, when the agent
         // has modes to change between.
         .bind_when(
@@ -1740,27 +2382,122 @@ fn session_view(hub: Arc<Hub>, session: Session, prompts: Rc<RefCell<HashMap<u64
         )
         .binding_id("mode.choose")
         .bind_when(
-            move || s.busy.get_untracked(),
+            move || s.turn.get_untracked() != Turn::Idle,
             "escape",
             "cancel",
-            move |_| {
-                if let (Some(connection), Some(id)) = (hub.connection.get(), s.id.get_untracked()) {
-                    let _ = connection.cancel(&id);
-                    s.notice("[dim]Cancelling…[/]");
-                }
-            },
+            move |cx| cancel(&hub, ui, s, cx),
         )
         .binding_id("turn.cancel")
 }
 
-/// Send `text` as a prompt turn of `s`.
-fn send(hub: &Arc<Hub>, s: Session, text: &str, cx: &mut Ctx) {
+/// The prompt box's title: whether a prompt can be sent, and if not, why
+/// and what to do.
+fn prompt_status(link: Link, s: Session) -> String {
+    match link {
+        Link::Lost(_) => {
+            return "[b red]the agent disconnected[/] [dim](Ctrl+R restarts it; your draft \
+                    stays)[/]"
+                .to_string();
+        }
+        Link::Restarting => return "[dim]restarting the agent…[/]".to_string(),
+        Link::Starting | Link::Ready => {}
+    }
+    match (s.id.get(), s.turn.get(), s.busy.get()) {
+        (None, ..) => "[dim]waiting for the agent…[/]".to_string(),
+        (Some(_), Turn::Running, _) => {
+            "[yellow]the agent is working[/] [dim](Esc cancels · Alt+Q queues)[/]".to_string()
+        }
+        (Some(_), Turn::Cancelling, _) => {
+            "[yellow]cancelling…[/] [dim](until the agent ends the turn)[/]".to_string()
+        }
+        (Some(_), Turn::Stalled, _) => "[b red]the agent has not stopped[/] [dim](Esc asks \
+                                        again · Ctrl+R restarts it)[/]"
+            .to_string(),
+        (Some(_), Turn::Idle, true) => "[dim]opening…[/]".to_string(),
+        (Some(_), Turn::Idle, false) => "Prompt".to_string(),
+    }
+}
+
+/// Esc during a turn: ask the agent to cancel it. The turn goes on until
+/// the agent ends it; after the grace period, the tab says the agent has
+/// not stopped and how to restart it. A cancel that could not be sent
+/// says so, and leaves the turn running.
+fn cancel(hub: &Arc<Hub>, ui: Ui, s: Session, cx: &mut Ctx) {
+    let Some(id) = s.id.get_untracked() else {
+        return;
+    };
+    let sent = match hub.current() {
+        Some((_, connection)) => connection.cancel(&id),
+        None => Err(rich_acp::Error::Closed),
+    };
+    if let Err(e) = sent {
+        s.notice(format!(
+            "[red]The cancel was not sent:[/] {}. The turn goes on: Esc tries again, Ctrl+R \
+             restarts the agent.",
+            markup(&e.to_string())
+        ));
+        return;
+    }
+    let again = s.turn.get_untracked() != Turn::Running;
+    s.turn.set(Turn::Cancelling);
+    invalidate_dialogs(|d| d.session == id, "the turn was cancelled");
+    s.notice(if again {
+        "[dim]Asked the agent again to cancel…[/]"
+    } else {
+        "[dim]Cancelling…[/]"
+    });
+    let (turn, grace) = (s.turn_id.get_untracked(), hub.cancel_grace);
+    let _ = cx.after(grace, move |_| {
+        if s.turn_id.get_untracked() != turn || s.turn.get_untracked() != Turn::Cancelling {
+            return;
+        }
+        s.turn.set(Turn::Stalled);
+        let tabs = match ui.sessions.with_untracked(Vec::len) {
+            1 => "this tab".to_string(),
+            n => format!("all {n} tabs"),
+        };
+        s.notice(format!(
+            "[yellow]The agent has not stopped[/] {} s after the cancel. The turn stays open \
+             until it ends it: wait, Esc asks again, or Ctrl+R restarts the agent ({tabs} use \
+             it; nothing is sent again).",
+            grace.as_secs_f32()
+        ));
+    });
+}
+
+/// Send `text` as a prompt turn of `s`. Not while the agent is away or
+/// a turn of `s` is open (even one asked to cancel): the draft stays.
+fn send(hub: &Arc<Hub>, ui: Ui, s: Session, text: &str, cx: &mut Ctx) {
     let text = text.trim_end().to_string();
     if text.trim().is_empty() {
         return;
     }
+    match ui.link.get_untracked() {
+        Link::Ready => {}
+        Link::Lost(_) => {
+            s.notice(
+                "[yellow]The agent is not connected:[/] Ctrl+R restarts it. Your prompt is kept.",
+            );
+            return;
+        }
+        Link::Starting | Link::Restarting => {
+            s.notice(
+                "[yellow]The agent is starting:[/] your prompt is kept; send it once it is ready.",
+            );
+            return;
+        }
+    }
     if s.busy.get_untracked() {
-        s.notice("[yellow]The agent is still working:[/] Esc cancels the turn.");
+        let what = match s.turn.get_untracked() {
+            Turn::Cancelling | Turn::Stalled => {
+                "[yellow]The turn is still ending:[/] the agent has not answered the cancel yet."
+            }
+            _ => {
+                "[yellow]The agent is still working:[/] Alt+Q queues this prompt for after the \
+                  turn, Esc cancels the turn."
+            }
+        };
+        s.notice(what);
         return;
     }
     let Some(id) = s.id.get_untracked() else {
@@ -1768,6 +2505,12 @@ fn send(hub: &Arc<Hub>, s: Session, text: &str, cx: &mut Ctx) {
         return;
     };
     let request = prompt_request(id, &text, &hub.cwd);
+    s.prompt.set(String::new());
+    start_turn(hub, &cx.proxy(), s, text, request);
+}
+
+/// Starts a prompt turn of `s` with `request`, whose text is `text`.
+fn start_turn(hub: &Arc<Hub>, proxy: &Proxy, s: Session, text: String, request: PromptRequest) {
     let mentions = request
         .prompt
         .iter()
@@ -1780,45 +2523,267 @@ fn send(hub: &Arc<Hub>, s: Session, text: &str, cx: &mut Ctx) {
         text: text.clone(),
         mentions,
     });
-    s.prompt.set(String::new());
+    let turn = hub.turns.fetch_add(1, Ordering::SeqCst) + 1;
+    s.turn_id.set(turn);
+    s.turn.set(Turn::Running);
     s.busy.set(true);
     s.asks.update(|a| a.reviewed.clear());
-    let (hub, proxy) = (hub.clone(), cx.proxy());
+    let (hub, proxy) = (hub.clone(), proxy.clone());
+    let generation = hub.generation();
     thread::spawn(move || {
         hub.touch(&request.session_id, Some(&text));
-        run_prompt(&hub, &proxy, s, request);
+        run_prompt(&hub, &proxy, generation, s, turn, request);
     });
 }
 
-/// A prompt turn of `s`, on the calling thread; signs in first when the
-/// agent asks for it.
-fn run_prompt(hub: &Arc<Hub>, proxy: &Proxy, s: Session, request: PromptRequest) {
-    let result = match hub.connection.get() {
+/// Prompt turn `turn` of `s` under runtime `generation`, on the calling
+/// thread; signs in first when the agent asks for it. Its end is shown
+/// only while it is still `s`'s turn and the runtime the current one: a
+/// turn already ended here (the agent went, or was restarted) stays
+/// ended, and a newer one is not touched.
+fn run_prompt(
+    hub: &Arc<Hub>,
+    proxy: &Proxy,
+    generation: u64,
+    s: Session,
+    turn: u64,
+    request: PromptRequest,
+) {
+    let result = match hub.connection_at(generation) {
         Some(connection) => connection.prompt(request.clone()),
         None => Err(rich_acp::Error::Closed),
     };
     if let Err(e) = &result
         && auth_required(e)
     {
-        return sign_in(hub, proxy, Retry::Prompt(s, request));
+        return sign_in(hub, proxy, generation, Retry::Prompt(s, turn, request));
     }
-    proxy.run(move || {
-        s.busy.set(false);
-        match result {
-            Ok(done) if done.stop_reason == StopReason::EndTurn => {}
-            Ok(done) if done.stop_reason == StopReason::Cancelled => {
-                s.notice("[dim]The turn was cancelled.[/]")
-            }
-            Ok(done) => s.notice(format!(
-                "[yellow]The turn ended:[/] {}",
-                markup(done.stop_reason.as_str())
-            )),
-            Err(e) => s.notice(format!(
-                "[red]The prompt failed:[/] {}",
-                markup(&e.to_string())
-            )),
-        }
+    let (owner, by) = (hub.clone(), proxy.clone());
+    on_current(hub, proxy, generation, move || {
+        end_turn(&owner, &by, s, turn, result)
     });
+}
+
+/// Turn `turn` of `s` has ended as `result` says; the queue goes on after
+/// a turn that ended normally, and waits for the user after any other.
+fn end_turn(
+    hub: &Arc<Hub>,
+    proxy: &Proxy,
+    s: Session,
+    turn: u64,
+    result: Result<rich_acp::PromptResponse, rich_acp::Error>,
+) {
+    if s.turn_id.get_untracked() != turn || s.turn.get_untracked() == Turn::Idle {
+        return;
+    }
+    // The connection closed: the disconnection ends every turn, and says
+    // so in every tab.
+    if matches!(result, Err(rich_acp::Error::Closed)) {
+        return;
+    }
+    let asked_to_cancel = s.turn.get_untracked() != Turn::Running;
+    s.busy.set(false);
+    s.turn.set(Turn::Idle);
+    match &result {
+        Ok(done) if done.stop_reason == StopReason::EndTurn => {}
+        Ok(done) if done.stop_reason == StopReason::Cancelled => {
+            s.pause_queue("the turn was cancelled")
+        }
+        Ok(done) => s.pause_queue(&format!("the turn ended: {}", done.stop_reason.as_str())),
+        Err(rich_acp::Error::Io(_)) => {
+            s.pause_queue("the last prompt may not have reached the agent")
+        }
+        Err(_) => s.pause_queue("the last prompt failed"),
+    }
+    match result {
+        Ok(done) if done.stop_reason == StopReason::EndTurn && asked_to_cancel => {
+            s.notice("[dim]The turn ended before the cancel took effect.[/]")
+        }
+        Ok(done) if done.stop_reason == StopReason::EndTurn => {}
+        Ok(done) if done.stop_reason == StopReason::Cancelled => {
+            s.notice("[dim]The turn was cancelled.[/]")
+        }
+        Ok(done) => s.notice(format!(
+            "[yellow]The turn ended:[/] {}",
+            markup(done.stop_reason.as_str())
+        )),
+        Err(e @ rich_acp::Error::Io(_)) => s.notice(format!(
+            "[red]The prompt may not have reached the agent:[/] {}. It is not sent again; \
+             Ctrl+R restarts the agent.",
+            markup(&e.to_string())
+        )),
+        Err(e) => s.notice(format!(
+            "[red]The prompt failed:[/] {}",
+            markup(&e.to_string())
+        )),
+    }
+    dispatch_next(hub, proxy, s);
+}
+
+/// Sends `s`'s next queued prompt, if the session is open and idle under
+/// the current agent and its queue is not paused.
+fn dispatch_next(hub: &Arc<Hub>, proxy: &Proxy, s: Session) {
+    if s.paused.get_untracked().is_some()
+        || s.busy.get_untracked()
+        || s.restoring.get_untracked()
+        || hub.current().is_none()
+    {
+        return;
+    }
+    let Some(id) = s.id.get_untracked() else {
+        return;
+    };
+    let Some(next) = s.queue.with_untracked(|q| q.first().cloned()) else {
+        return;
+    };
+    s.queue.update(|q| drop(q.remove(0)));
+    let mut prompt = vec![rich_acp::ContentBlock::text(&next.text)];
+    prompt.extend(next.links);
+    let request = PromptRequest {
+        session_id: id,
+        prompt,
+    };
+    hub.touch(&request.session_id, Some(&next.text));
+    start_turn(hub, proxy, s, next.text, request);
+}
+
+/// Alt+Q: queue the draft as a follow-up of `s`, sent once the turns
+/// before it end normally. With nothing typed, resume a paused queue.
+/// With nothing running or queued, it is sent at once.
+fn enqueue(hub: &Arc<Hub>, ui: Ui, s: Session, cx: &mut Ctx) {
+    let text = s.prompt.get_untracked().trim_end().to_string();
+    if text.trim().is_empty() {
+        if s.queue.with_untracked(Vec::is_empty) {
+            s.notice("[dim]Nothing to queue: write a prompt, then Alt+Q.[/]");
+        } else {
+            resume_queue(hub, ui, s, cx);
+        }
+        return;
+    }
+    let idle = !s.busy.get_untracked() && s.id.with_untracked(Option::is_some);
+    let nothing_waits = s.queue.with_untracked(Vec::is_empty) && s.paused.get_untracked().is_none();
+    if idle && nothing_waits && ui.link.get_untracked() == Link::Ready {
+        return send(hub, ui, s, &text, cx);
+    }
+    // The files are named now, as the prompt would name them now.
+    let links = prompt_request(SessionId::from(""), &text, &hub.cwd).prompt[1..].to_vec();
+    s.queue.update(|q| q.push(Queued { text, links }));
+    s.prompt.set(String::new());
+}
+
+/// Resumes `s`'s paused queue: its next prompt goes when the session is
+/// ready.
+fn resume_queue(hub: &Arc<Hub>, ui: Ui, s: Session, cx: &mut Ctx) {
+    if ui.link.get_untracked() != Link::Ready {
+        s.notice("[yellow]The agent is not connected:[/] the queue waits. Ctrl+R restarts it.");
+        return;
+    }
+    s.paused.set(None);
+    dispatch_next(hub, &cx.proxy(), s);
+}
+
+/// F5: `s`'s queue, to reorder, remove, edit (back in the prompt) or
+/// resume.
+fn queue_list(cx: &mut Ctx, hub: &Arc<Hub>, ui: Ui, s: Session) {
+    if s.queue.with_untracked(Vec::is_empty) {
+        s.notice("[dim]Nothing queued: Alt+Q queues the prompt you are writing.[/]");
+        return;
+    }
+    let picked = signal(0usize);
+    let hub = hub.clone();
+    cx.modal(Size::Percent(80), Size::Percent(60), move || {
+        let state = text(move || match s.paused.get() {
+            Some(why) => format!(
+                "[b yellow]Paused:[/] {}. [dim]r resumes; nothing is sent until then.[/]",
+                markup(&why)
+            ),
+            None if s.busy.get() => {
+                "[dim]Sent one at a time, after the running turn.[/]".to_string()
+            }
+            None => "[dim]Sent one at a time.[/]".to_string(),
+        });
+        let rows = list(
+            move || {
+                s.queue.with(|q| {
+                    q.iter()
+                        .enumerate()
+                        .map(|(i, item)| format!("{}. {}", i + 1, markup(&first_line(&item.text))))
+                        .collect()
+                })
+            },
+            picked,
+        )
+        .autofocus()
+        .flex(1);
+        let shift = move |by: isize| {
+            let at = picked.get_untracked();
+            let len = s.queue.with_untracked(Vec::len);
+            let to = at as isize + by;
+            if to < 0 || to as usize >= len {
+                return;
+            }
+            s.queue.update(|q| q.swap(at, to as usize));
+            picked.set(to as usize);
+        };
+        let hub = hub.clone();
+        column([
+            state.auto(),
+            rows,
+            label(
+                "[dim]K/J move up or down · d remove · e edit (back in the prompt) · r resume · \
+                 Esc close[/]",
+            )
+            .fixed(1),
+        ])
+        .padding(0, 1)
+        .panel(&format!("Queued · {}", markup(&s.title.get_untracked())))
+        .on_key("K shift+up alt+up", move |_| shift(-1))
+        .on_key("J shift+down alt+down", move |_| shift(1))
+        .on_key("d delete", move |cx| {
+            let at = picked.get_untracked();
+            s.queue.update(|q| {
+                if at < q.len() {
+                    q.remove(at);
+                }
+            });
+            let len = s.queue.with_untracked(Vec::len);
+            if len == 0 {
+                s.paused.set(None);
+                return cx.pop();
+            }
+            picked.set(at.min(len - 1));
+        })
+        .on_key("e", move |cx| {
+            if !s.prompt.with_untracked(|p| p.trim().is_empty()) {
+                s.notice(
+                    "[yellow]The prompt holds a draft:[/] send or clear it to edit a queued one.",
+                );
+                return cx.pop();
+            }
+            let at = picked.get_untracked();
+            let Some(item) = s.queue.with_untracked(|q| q.get(at).cloned()) else {
+                return;
+            };
+            s.queue.update(|q| drop(q.remove(at)));
+            s.prompt.set(item.text);
+            cx.pop();
+        })
+        .on_key("r", move |cx| {
+            cx.pop();
+            resume_queue(&hub, ui, s, cx);
+        })
+        .on_key("escape q f5", |cx| cx.pop())
+    });
+}
+
+/// The first line of `text`, cut to 80 characters.
+fn first_line(text: &str) -> String {
+    let line = text.lines().next().unwrap_or("");
+    let mut cut: String = line.chars().take(80).collect();
+    if line.chars().count() > 80 || text.lines().count() > 1 {
+        cut.push('…');
+    }
+    reveal(&cut)
 }
 
 /// Whether `mode` is a planning mode: its id or name is "plan".
@@ -1910,22 +2875,25 @@ fn set_mode(hub: &Arc<Hub>, s: Session, id: rich_acp::SessionModeId, cx: &mut Ct
             .with_untracked(|m| crate::session::mode_name(m, &id.0)),
     );
     let (hub, proxy) = (hub.clone(), cx.proxy());
+    let generation = hub.generation();
     thread::spawn(move || {
-        let Some(connection) = hub.connection.get() else {
+        let Some(connection) = hub.connection_at(generation) else {
             return;
         };
-        let result = connection.set_session_mode(rich_acp::SetSessionModeRequest {
-            session_id,
-            mode_id: id.clone(),
-        });
-        proxy.run(move || match result {
+        let result = connection
+            .set_session_mode(rich_acp::SetSessionModeRequest {
+                session_id,
+                mode_id: id.clone(),
+            })
+            .map_err(|e| control_error(&e));
+        on_current(&hub, &proxy, generation, move || match result {
             Ok(()) => {
                 s.mode.set(Some(id.0));
                 s.notice(format!("[dim]Now in {name} mode.[/]"));
             }
             Err(e) => s.notice(format!(
                 "[red]The mode did not change to {name}:[/] {}",
-                markup(&e.to_string())
+                markup(&e)
             )),
         });
     });
@@ -1995,9 +2963,373 @@ fn reopen_list(
             ui.sessions.update(|s| s.push(session));
             ui.active.set(ui.sessions.with_untracked(Vec::len) - 1);
             let proxy = cx.proxy();
-            thread::spawn(move || open_session(&hub, &proxy, ui, session, Open::Load(id)));
+            let generation = hub.generation();
+            thread::spawn(move || {
+                open_session(&hub, &proxy, ui, generation, session, Open::Load(id))
+            });
         }
         let _ = cx.after(Duration::ZERO, focus_prompt.clone());
+    });
+}
+
+/// Which tool calls the activity list shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Show {
+    All,
+    Running,
+    Failed,
+    Asking,
+}
+
+/// The activity list's filters, in order, with their keys' words.
+const SHOWS: [(Show, &str); 4] = [
+    (Show::All, "all"),
+    (Show::Running, "running"),
+    (Show::Failed, "failed"),
+    (Show::Asking, "asking you"),
+];
+
+impl Show {
+    fn takes(self, call: &ToolCall, asking: &std::collections::HashSet<String>) -> bool {
+        match self {
+            Show::All => true,
+            Show::Running => matches!(
+                call.status,
+                ToolCallStatus::Pending | ToolCallStatus::InProgress
+            ),
+            Show::Failed => call.status == ToolCallStatus::Failed,
+            Show::Asking => asking.contains(&call.tool_call_id.0),
+        }
+    }
+}
+
+/// `s`'s tool calls, by entry, as they are now (subscribing).
+fn tools_of(s: Session) -> Vec<(usize, ToolCall)> {
+    s.entries.with(|entries| {
+        entries
+            .iter()
+            .enumerate()
+            .filter_map(|(i, entry)| match entry {
+                Entry::Tool { call, .. } => Some((i, call.get())),
+                _ => None,
+            })
+            .collect()
+    })
+}
+
+/// The entry of `s`'s last tool call.
+fn last_tool(s: Session) -> Option<usize> {
+    s.entries.with_untracked(|entries| {
+        entries
+            .iter()
+            .rposition(|entry| matches!(entry, Entry::Tool { .. }))
+    })
+}
+
+/// A tool call's status, as a mark and as words.
+fn status_of(status: &ToolCallStatus) -> (&'static str, &'static str) {
+    match status {
+        ToolCallStatus::Pending => ("[dim]○[/]", "pending"),
+        ToolCallStatus::InProgress => ("[yellow]◌[/]", "running"),
+        ToolCallStatus::Completed => ("[green]✓[/]", "done"),
+        ToolCallStatus::Failed => ("[red]✗[/]", "failed"),
+        _ => ("[dim]?[/]", "status unknown"),
+    }
+}
+
+/// F3: the session's tool calls, live, filtered by status, without
+/// opening a card or moving the transcript. Enter goes to the one picked
+/// (it is selected, and brought to the top), `i` inspects it.
+fn activity(cx: &mut Ctx, s: Session) {
+    let show = signal(Show::All);
+    let picked = signal(0usize);
+    let shown = move || -> Vec<(usize, ToolCall)> {
+        let asking = s.asking.get();
+        let show = show.get();
+        tools_of(s)
+            .into_iter()
+            .filter(|(_, call)| show.takes(call, &asking))
+            .collect()
+    };
+    let title = format!("Activity · {}", markup(&s.title.get_untracked()));
+    cx.modal(Size::Percent(85), Size::Percent(70), move || {
+        let filters = text(move || {
+            let asking = s.asking.get();
+            let tools = tools_of(s);
+            SHOWS
+                .iter()
+                .enumerate()
+                .map(|(n, (which, word))| {
+                    let count = tools
+                        .iter()
+                        .filter(|(_, c)| which.takes(c, &asking))
+                        .count();
+                    let face = format!("{} {word} ({count})", n + 1);
+                    if *which == show.get() {
+                        format!("[reverse] {face} [/]")
+                    } else {
+                        format!(" {face} ")
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(" ")
+        });
+        let rows = list(
+            move || {
+                let asking = s.asking.get();
+                let rows: Vec<String> = shown()
+                    .iter()
+                    .map(|(_, call)| {
+                        let (mark, _) = status_of(&call.status);
+                        let mut row = format!(
+                            "{mark} [dim]{}[/] {}",
+                            markup(call.kind.as_str()),
+                            markup(&call.title.replace('\n', " "))
+                        );
+                        let line = summary(call);
+                        if !line.is_empty() {
+                            row.push_str(&format!(" [dim]· {}[/]", markup(&line)));
+                        }
+                        if asking.contains(&call.tool_call_id.0) {
+                            row.push_str(" [b yellow]asking you[/]");
+                        }
+                        row
+                    })
+                    .collect();
+                if rows.is_empty() {
+                    vec!["[dim]No tool call here.[/]".to_string()]
+                } else {
+                    rows
+                }
+            },
+            picked,
+        )
+        .autofocus()
+        .flex(1);
+        let go = move |cx: &mut Ctx, look: bool| {
+            let rows = shown();
+            let Some((entry, _)) = rows.get(picked.get_untracked()) else {
+                return;
+            };
+            let entry = *entry;
+            s.selected.set(Some(entry));
+            cx.pop();
+            if look {
+                inspect(cx, s, entry);
+            } else {
+                s.reveal.set(Some(entry));
+            }
+        };
+        let mut root = column([
+            filters.fixed(1),
+            rows,
+            label("[dim]1–4 or Tab filter · Enter go to it · i inspect it · Esc close[/]").fixed(1),
+        ])
+        .padding(0, 1)
+        .panel(&title)
+        .on_key("enter", move |cx| go(cx, false))
+        .on_key("i", move |cx| go(cx, true))
+        .on_key("tab", move |_| {
+            let at = SHOWS
+                .iter()
+                .position(|(w, _)| *w == show.get_untracked())
+                .unwrap_or(0);
+            show.set(SHOWS[(at + 1) % SHOWS.len()].0);
+            picked.set(0);
+        })
+        .on_key("escape q f3", |cx| cx.pop());
+        for (n, (which, _)) in SHOWS.iter().enumerate() {
+            let which = *which;
+            root = root.on_key(&(n + 1).to_string(), move |_| {
+                show.set(which);
+                picked.set(0);
+            });
+        }
+        root
+    });
+}
+
+/// A row of a tool call's detail view.
+enum Detail {
+    /// One line of markup.
+    Line(String),
+    /// A diff, its old and new text, and its height.
+    Diff(String, String, u16),
+}
+
+/// Pretty JSON's lines, escaped.
+fn json_lines(value: &serde_json::Value) -> Vec<Detail> {
+    serde_json::to_string_pretty(value)
+        .unwrap_or_default()
+        .lines()
+        .map(|line| Detail::Line(markup(&reveal(&clean(line)))))
+        .collect()
+}
+
+/// Everything Cornacai holds of tool call `call`, row by row: its
+/// arguments, each content block whole (text, every hunk of each diff,
+/// terminal output as last read), and its raw output, each headed by what
+/// it is and how much of it is here.
+fn detail_rows(s: Session, call: &ToolCall) -> Vec<Detail> {
+    let cwd = CWD.with(|c| c.borrow().clone());
+    let mut rows = Vec::new();
+    let head = |rows: &mut Vec<Detail>, text: String| {
+        if !rows.is_empty() {
+            rows.push(Detail::Line(String::new()));
+        }
+        rows.push(Detail::Line(text));
+    };
+    let lines = |rows: &mut Vec<Detail>, text: &str| {
+        rows.extend(
+            reveal(text)
+                .lines()
+                .map(|line| Detail::Line(rich_intuituive::rich::markup::escape(line))),
+        );
+    };
+    if let Some(input) = &call.raw_input {
+        head(
+            &mut rows,
+            "[b]Arguments[/] [dim]· as the agent sent them[/]".into(),
+        );
+        rows.extend(json_lines(input));
+    }
+    for content in &call.content {
+        match content {
+            ToolCallContent::Content(wrapped) => {
+                let text = crate::session::chunk_text(&wrapped.content);
+                head(
+                    &mut rows,
+                    format!(
+                        "[b]Output[/] [dim]· {} lines: all the agent sent (it may have shortened \
+                         it itself; the protocol does not say)[/]",
+                        text.lines().count()
+                    ),
+                );
+                lines(&mut rows, &text);
+            }
+            ToolCallContent::Diff(diff) => {
+                let old = diff.old_text.clone().unwrap_or_default();
+                let (added, removed) = diff_size(&old, &diff.new_text);
+                let what = if diff.old_text.is_none() {
+                    "a new file"
+                } else {
+                    "every hunk"
+                };
+                head(
+                    &mut rows,
+                    format!(
+                        "[b]{}[/] [dim]· {what}, +{added} −{removed}[/]",
+                        markup(&display(&diff.path, &cwd))
+                    ),
+                );
+                let height = (old.lines().count() + diff.new_text.lines().count()).clamp(3, 40) + 1;
+                rows.push(Detail::Diff(old, diff.new_text.clone(), height as u16));
+            }
+            ToolCallContent::Terminal(terminal) => {
+                let id = &terminal.terminal_id.0;
+                let out = s.terminals.with(|t| t.get(id).cloned());
+                let cut = s.cut.with(|c| c.contains(id));
+                match out {
+                    None => head(
+                        &mut rows,
+                        "[b]Terminal[/] [dim]· running, no output read yet[/]".into(),
+                    ),
+                    Some(out) => {
+                        head(
+                            &mut rows,
+                            format!(
+                                "[b]Terminal[/] [dim]· {} lines, as the agent last read them[/]",
+                                out.lines().count()
+                            ),
+                        );
+                        if cut {
+                            rows.push(Detail::Line(
+                                "[yellow]Its start is gone:[/] the terminal kept only its last \
+                                 bytes (the agent's output limit), so no fuller output exists."
+                                    .into(),
+                            ));
+                        }
+                        lines(&mut rows, &out);
+                    }
+                }
+            }
+            other => head(
+                &mut rows,
+                format!("[dim]{} content: not shown here[/]", markup(other.kind())),
+            ),
+        }
+    }
+    if let Some(output) = &call.raw_output {
+        head(
+            &mut rows,
+            "[b]Raw output[/] [dim]· as the agent sent it[/]".into(),
+        );
+        rows.extend(json_lines(output));
+    }
+    if rows.is_empty() {
+        rows.push(Detail::Line("[dim](nothing yet)[/]".into()));
+    }
+    rows
+}
+
+/// F4, or `i` in the activity list: entry `i`'s tool call, whole, in a
+/// view that builds only the rows it shows, so a long output costs a
+/// screenful. It follows the call as it updates.
+fn inspect(cx: &mut Ctx, s: Session, i: usize) {
+    let Some(call) = s.entries.with_untracked(|e| match e.get(i) {
+        Some(Entry::Tool { call, .. }) => Some(*call),
+        _ => None,
+    }) else {
+        return;
+    };
+    cx.modal(Size::Percent(90), Size::Percent(85), move || {
+        let head = text(move || {
+            call.with(|c| {
+                let (mark, words) = status_of(&c.status);
+                format!(
+                    "{mark} [dim]{}[/] [b]{}[/] [dim]· {words}[/]",
+                    markup(c.kind.as_str()),
+                    markup(&c.title.replace('\n', " "))
+                )
+            })
+        });
+        // Built again when anything `detail_rows` shows changes.
+        let key = move || {
+            call.with(|c| {
+                s.terminals
+                    .with(|t| s.cut.with(|cut| detail_key(c, t, cut)))
+            })
+        };
+        let body = rich_intuituive::keyed(key, move |_| {
+            let rows = Rc::new(call.with_untracked(|c| detail_rows(s, c)));
+            let (count, heights, build) = (rows.clone(), rows.clone(), rows);
+            scroll_virtual(
+                move || count.len(),
+                move |i| match &heights[i] {
+                    Detail::Line(_) => 1,
+                    Detail::Diff(_, _, h) => *h,
+                },
+                move |i| match &build[i] {
+                    Detail::Line(line) => label(line.clone()),
+                    Detail::Diff(old, new, h) => diff_view_with(
+                        signal(old.clone()),
+                        signal(new.clone()),
+                        DiffOptions::new().context(3),
+                    )
+                    .fixed(*h),
+                },
+            )
+            .autofocus()
+        })
+        .flex(1);
+        column([
+            head.auto(),
+            body,
+            label("[dim]↑↓ PgUp/PgDn Home/End scroll · Esc close[/]").fixed(1),
+        ])
+        .padding(0, 1)
+        .panel("Tool call")
+        .on_key("escape q f4", |cx| cx.pop())
     });
 }
 
@@ -2037,7 +3369,7 @@ fn entry_view(s: Session, i: usize) -> Node {
             markdown(doc).style("dim"),
         )
         .summary(move || doc.with(|d| last_line(d, 60))),
-        Entry::Tool { call, open } => tool_view(s, call, open),
+        Entry::Tool { call, open } => tool_view(s, i, call, open),
         Entry::Notice(markup) => label(markup).style("dim"),
     }
 }
@@ -2058,17 +3390,21 @@ fn last_line(text: &str, width: usize) -> String {
 }
 
 /// A tool call: a folded card, its title and status following updates.
-fn tool_view(s: Session, call: Signal<ToolCall>, open: Signal<bool>) -> Node {
-    let body = rich_intuituive::keyed(
-        move || call.with(|c| serde_json::to_string(&c.content).unwrap_or_default()),
-        move |_| tool_body(s, call),
-    )
-    .auto();
+fn tool_view(s: Session, i: usize, call: Signal<ToolCall>, open: Signal<bool>) -> Node {
+    // Built again only when its content changes: a status or title update
+    // leaves the body as it is.
+    let body =
+        rich_intuituive::keyed(move || call.with(fingerprint), move |_| tool_body(s, call)).auto();
     collapsible_with(
         move || {
+            let mark = if s.selected.get() == Some(i) {
+                "[b reverse]▶[/] "
+            } else {
+                ""
+            };
             call.with(|c| {
                 format!(
-                    "[dim]{}[/] {}",
+                    "{mark}[dim]{}[/] {}",
                     markup(c.kind.as_str()),
                     markup(&c.title.replace('\n', " "))
                 )
@@ -2095,14 +3431,99 @@ fn tool_view(s: Session, call: Signal<ToolCall>, open: Signal<bool>) -> Node {
     })
 }
 
-/// A closed tool call's one line (plain text): its file, or its output's
-/// last line.
+/// A hash of everything [`detail_rows`] shows of `call`: its arguments,
+/// each content block whole, its terminals' output as last read and
+/// whether it was cut, and its raw output. Not its status or title, which
+/// the view's head follows by itself.
+fn detail_key(
+    call: &ToolCall,
+    terminals: &HashMap<String, String>,
+    cut: &std::collections::HashSet<String>,
+) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    call.raw_input
+        .as_ref()
+        .map(ToString::to_string)
+        .hash(&mut h);
+    for content in &call.content {
+        match content {
+            ToolCallContent::Content(wrapped) => {
+                (0u8, crate::session::chunk_text(&wrapped.content)).hash(&mut h);
+            }
+            ToolCallContent::Diff(diff) => {
+                (1u8, &diff.path, &diff.old_text, &diff.new_text).hash(&mut h);
+            }
+            ToolCallContent::Terminal(terminal) => {
+                let id = &terminal.terminal_id.0;
+                (2u8, id, terminals.get(id), cut.contains(id)).hash(&mut h);
+            }
+            other => (3u8, other.kind()).hash(&mut h),
+        }
+    }
+    call.raw_output
+        .as_ref()
+        .map(ToString::to_string)
+        .hash(&mut h);
+    h.finish()
+}
+
+/// What a tool call's body is built from, cheaply: how many blocks of
+/// each kind, and how long their text. Equal for a status or title update.
+fn fingerprint(call: &ToolCall) -> Vec<(u8, usize)> {
+    call.content
+        .iter()
+        .map(|content| match content {
+            ToolCallContent::Content(wrapped) => (0, wrapped.content.as_text().map_or(0, str::len)),
+            ToolCallContent::Diff(diff) => (
+                1,
+                diff.new_text.len() + diff.old_text.as_ref().map_or(0, String::len),
+            ),
+            ToolCallContent::Terminal(terminal) => (2, terminal.terminal_id.0.len()),
+            _ => (3, 0),
+        })
+        .chain(
+            call.raw_input
+                .as_ref()
+                .and_then(|i| i.get("command"))
+                .and_then(|c| c.as_str())
+                .map(|c| (4, c.len())),
+        )
+        .collect()
+}
+
+/// The lines a diff adds and removes, counted line by line from its
+/// texts' differing middle: a summary's size, not the hunks.
+fn diff_size(old: &str, new: &str) -> (usize, usize) {
+    let (old, new): (Vec<&str>, Vec<&str>) = (old.lines().collect(), new.lines().collect());
+    let head = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+    let tail = old[head..]
+        .iter()
+        .rev()
+        .zip(new[head..].iter().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    (new.len() - head - tail, old.len() - head - tail)
+}
+
+/// A closed tool call's one line (plain text): its file and the size of
+/// its change, or its output's last line.
 fn summary(call: &ToolCall) -> String {
     let cwd = CWD.with(|c| c.borrow().clone());
     for content in call.content.iter().rev() {
         match content {
             ToolCallContent::Diff(diff) => {
-                return format!("diff {}", reveal(&display(&diff.path, &cwd)));
+                let (added, removed) =
+                    diff_size(diff.old_text.as_deref().unwrap_or(""), &diff.new_text);
+                let what = if diff.old_text.is_none() {
+                    "new file"
+                } else {
+                    "diff"
+                };
+                return format!(
+                    "{what} {} (+{added} −{removed})",
+                    reveal(&display(&diff.path, &cwd))
+                );
             }
             ToolCallContent::Content(wrapped) => {
                 if let Some(text) = wrapped.content.as_text() {
@@ -2207,7 +3628,7 @@ fn tail(text: &str) -> String {
     }
     let skipped = lines.len() - OUTPUT_LINES;
     format!(
-        "[dim]… {skipped} lines above[/]\n{}",
+        "[dim]… {skipped} lines above (F4 shows them all)[/]\n{}",
         rich_intuituive::rich::markup::escape(&lines[skipped..].join("\n"))
     )
 }
@@ -2244,6 +3665,40 @@ mod tests {
         assert_eq!(say_keys("]/n"), "]/n");
         assert_eq!(say_keys("A"), "A");
         assert_eq!(say_keys("ctrl++"), "Ctrl++");
+    }
+
+    #[test]
+    fn the_detail_view_rebuilds_for_whatever_it_shows() {
+        let call = ToolCall {
+            raw_input: Some(serde_json::json!({"pattern": "a"})),
+            ..ToolCall::default()
+        };
+        let (terminals, cut) = (HashMap::new(), std::collections::HashSet::new());
+        let key = |c: &ToolCall| detail_key(c, &terminals, &cut);
+        let base = key(&call);
+        // A raw output arriving, a non-command argument changing, an
+        // output replaced by one of equal length: each shows, so rebuilds.
+        let mut out = call.clone();
+        out.raw_output = Some(serde_json::json!({"matches": 3}));
+        assert_ne!(key(&out), base);
+        let mut args = call.clone();
+        args.raw_input = Some(serde_json::json!({"pattern": "b"}));
+        assert_ne!(key(&args), base);
+        let mut again = out.clone();
+        again.raw_output = Some(serde_json::json!({"matches": 4}));
+        assert_ne!(key(&again), key(&out));
+        // A status change alone is the head's: no rebuild.
+        let mut done = call.clone();
+        done.status = ToolCallStatus::Completed;
+        assert_eq!(key(&done), base);
+    }
+
+    #[test]
+    fn a_changes_size_counts_the_lines_between_what_stayed() {
+        assert_eq!(diff_size("a\nb\nc\n", "a\nX\nc\n"), (1, 1));
+        assert_eq!(diff_size("", "a\nb\n"), (2, 0));
+        assert_eq!(diff_size("a\nb\n", "a\nb\n"), (0, 0));
+        assert_eq!(diff_size("a\nb\nc\n", "a\nc\n"), (0, 1));
     }
 
     #[test]

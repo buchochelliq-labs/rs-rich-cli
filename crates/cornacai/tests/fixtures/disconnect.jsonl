@@ -1,0 +1,15 @@
+{"note": "The agent exits with two tabs working and one idle: every tab says so, the working ones as interrupted; the transcripts and the idle tab's draft stay."}
+{"client": {"id": 0, "method": "initialize"}}
+{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}
+{"client": {"id": 1, "method": "session/new"}}
+{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "sess_1"}}}
+{"client": {"id": 2, "method": "session/new"}}
+{"agent": {"jsonrpc": "2.0", "id": 2, "result": {"sessionId": "sess_2"}}}
+{"client": {"id": 3, "method": "session/new"}}
+{"agent": {"jsonrpc": "2.0", "id": 3, "result": {"sessionId": "sess_3"}}}
+{"client": {"id": 4, "method": "session/prompt", "params": {"sessionId": "sess_1", "prompt": [{"type": "text", "text": "One"}]}}}
+{"agent": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "sess_1", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Partial one"}}}}}
+{"client": {"id": 5, "method": "session/prompt", "params": {"sessionId": "sess_2", "prompt": [{"type": "text", "text": "Two"}]}}}
+{"agent": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "sess_2", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Partial two"}}}}}
+{"quiet": 300}
+{"close": "output"}

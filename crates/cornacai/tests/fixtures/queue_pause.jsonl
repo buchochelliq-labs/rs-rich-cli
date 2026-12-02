@@ -1,0 +1,14 @@
+{"note": "A cancelled turn pauses the queue: the follow-up waits until the user resumes it."}
+{"client": {"id": 0, "method": "initialize"}}
+{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}
+{"client": {"id": 1, "method": "session/new"}}
+{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "sess_q"}}}
+{"client": {"id": 2, "method": "session/prompt", "params": {"sessionId": "sess_q", "prompt": [{"type": "text", "text": "A"}]}}}
+{"agent": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "sess_q", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Working"}}}}}
+{"client": {"method": "session/cancel", "params": {"sessionId": "sess_q"}}}
+{"agent": {"jsonrpc": "2.0", "id": 2, "result": {"stopReason": "cancelled"}}}
+{"note": "Paused: the follow-up is not sent until resumed."}
+{"quiet": 800}
+{"client": {"id": 3, "method": "session/prompt", "params": {"sessionId": "sess_q", "prompt": [{"type": "text", "text": "B"}]}}}
+{"agent": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "sess_q", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Did B"}}}}}
+{"agent": {"jsonrpc": "2.0", "id": 3, "result": {"stopReason": "end_turn"}}}

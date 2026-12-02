@@ -3235,6 +3235,7 @@ pub fn intuituive::node::Node::follow_end(self) -> intuituive::node::Node
 pub fn intuituive::node::Node::follow_end_with(self, intuituive::reactive::Signal<bool>) -> intuituive::node::Node
 pub fn intuituive::node::Node::item_key(self, impl core::ops::function::Fn(usize) -> u64 + 'static) -> intuituive::node::Node
 pub fn intuituive::node::Node::on_near_end(self, u64, impl core::ops::function::FnMut(&mut intuituive::app::Ctx) + 'static) -> intuituive::node::Node
+pub fn intuituive::node::Node::reveal_item(self, intuituive::reactive::Signal<core::option::Option<usize>>) -> intuituive::node::Node
 pub fn intuituive::node::Node::stand_in(self, impl core::ops::function::Fn(usize) -> intuituive::node::Node + 'static) -> intuituive::node::Node
 impl intuituive::node::Node
 pub fn intuituive::node::Node::hold(self, core::time::Duration) -> intuituive::node::Node
@@ -4623,6 +4624,7 @@ pub fn intuituive::node::Node::follow_end(self) -> intuituive::node::Node
 pub fn intuituive::node::Node::follow_end_with(self, intuituive::reactive::Signal<bool>) -> intuituive::node::Node
 pub fn intuituive::node::Node::item_key(self, impl core::ops::function::Fn(usize) -> u64 + 'static) -> intuituive::node::Node
 pub fn intuituive::node::Node::on_near_end(self, u64, impl core::ops::function::FnMut(&mut intuituive::app::Ctx) + 'static) -> intuituive::node::Node
+pub fn intuituive::node::Node::reveal_item(self, intuituive::reactive::Signal<core::option::Option<usize>>) -> intuituive::node::Node
 pub fn intuituive::node::Node::stand_in(self, impl core::ops::function::Fn(usize) -> intuituive::node::Node + 'static) -> intuituive::node::Node
 impl intuituive::node::Node
 pub fn intuituive::node::Node::hold(self, core::time::Duration) -> intuituive::node::Node
@@ -9274,6 +9276,7 @@ pub fn intuituive::node::Node::follow_end(self) -> intuituive::node::Node
 pub fn intuituive::node::Node::follow_end_with(self, intuituive::reactive::Signal<bool>) -> intuituive::node::Node
 pub fn intuituive::node::Node::item_key(self, impl core::ops::function::Fn(usize) -> u64 + 'static) -> intuituive::node::Node
 pub fn intuituive::node::Node::on_near_end(self, u64, impl core::ops::function::FnMut(&mut intuituive::app::Ctx) + 'static) -> intuituive::node::Node
+pub fn intuituive::node::Node::reveal_item(self, intuituive::reactive::Signal<core::option::Option<usize>>) -> intuituive::node::Node
 pub fn intuituive::node::Node::stand_in(self, impl core::ops::function::Fn(usize) -> intuituive::node::Node + 'static) -> intuituive::node::Node
 impl intuituive::node::Node
 pub fn intuituive::node::Node::hold(self, core::time::Duration) -> intuituive::node::Node

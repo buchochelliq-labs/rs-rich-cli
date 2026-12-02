@@ -57,6 +57,32 @@ pub enum Entry {
     Notice(String),
 }
 
+/// Where a session's prompt turn is. A turn ends only when the agent
+/// answers its `session/prompt` (or the agent goes): asking it to cancel,
+/// and the time that passes after, do not end it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Turn {
+    /// No prompt is running.
+    #[default]
+    Idle,
+    /// A prompt is running.
+    Running,
+    /// `session/cancel` was sent; the turn has not ended yet.
+    Cancelling,
+    /// The cancel's grace period passed and the turn has still not ended.
+    Stalled,
+}
+
+/// A follow-up prompt queued for a session, not sent yet.
+#[derive(Clone, Debug)]
+pub(crate) struct Queued {
+    /// The prompt as typed.
+    pub text: String,
+    /// The `@` mentions it had when queued, as resource links: the files
+    /// are named then; the agent reads them when it gets the prompt.
+    pub links: Vec<ContentBlock>,
+}
+
 /// One session: its id (once `session/new` answers), its title and its
 /// conversation. `Copy`: every field is a signal.
 #[derive(Clone, Copy)]
@@ -82,12 +108,46 @@ pub struct Session {
     /// Whether `session/load` is replaying its history: what arrives then
     /// was decided before.
     pub(crate) replaying: Signal<bool>,
-    /// Whether a turn is running.
+    /// Whether a turn is running (or the session is being opened).
     pub busy: Signal<bool>,
+    /// The prompt turn's state.
+    pub(crate) turn: Signal<Turn>,
+    /// The running turn's number, unique in the app: what a turn's end is
+    /// checked against, so an old turn's end cannot end a newer one.
+    pub(crate) turn_id: Signal<u64>,
+    /// The session's id under an agent that has since gone, kept to reopen
+    /// it when the agent restarts.
+    pub(crate) previous: Signal<Option<SessionId>>,
+    /// Whether the agent is replaying the history of a session reopened
+    /// after a restart: the conversation is on screen already, so what
+    /// arrives is not shown again.
+    pub(crate) restoring: Signal<bool>,
     /// The prompt being written.
     pub prompt: Signal<String>,
     /// Terminal output by terminal id, as the agent last read it.
     pub terminals: Signal<HashMap<String, String>>,
+    /// The terminals whose output was cut to their byte limit before
+    /// Cornacai read it: their start is gone.
+    pub(crate) cut: Signal<HashSet<String>>,
+    /// Whether the transcript follows its end; when not, how many entries
+    /// had arrived when the reader last saw the end.
+    pub(crate) follow: Signal<bool>,
+    pub(crate) seen: Signal<usize>,
+    /// The transcript's first row in view, kept across tab switches.
+    pub(crate) offset: Signal<u64>,
+    /// An entry to bring to the top of the transcript.
+    pub(crate) reveal: Signal<Option<usize>>,
+    /// The tool call chosen in the activity list, by entry: entries are
+    /// only ever added, so an index keeps naming the same one as it
+    /// updates.
+    pub(crate) selected: Signal<Option<usize>>,
+    /// The tool calls a permission prompt is open for now.
+    pub(crate) asking: Signal<HashSet<String>>,
+    /// Follow-ups to send, in order, one turn at a time.
+    pub(crate) queue: Signal<Vec<Queued>>,
+    /// Why the queue waits for the user, when it does: a turn that did
+    /// not end normally, or the agent gone.
+    pub(crate) paused: Signal<Option<String>>,
 }
 
 /// What the user was asked in a session, and what they chose.
@@ -120,9 +180,55 @@ impl Session {
             asks: signal(Asks::default()),
             replaying: signal(false),
             busy: signal(false),
+            turn: signal(Turn::Idle),
+            turn_id: signal(0),
+            previous: signal(None),
+            restoring: signal(false),
             prompt: signal(String::new()),
             terminals: signal(HashMap::new()),
+            cut: signal(HashSet::new()),
+            follow: signal(true),
+            seen: signal(0),
+            offset: signal(0),
+            reveal: signal(None),
+            selected: signal(None),
+            asking: signal(HashSet::new()),
+            queue: signal(Vec::new()),
+            paused: signal(None),
         }
+        .watched()
+    }
+
+    /// While the transcript follows its end, everything in it has been
+    /// seen.
+    fn watched(self) -> Session {
+        let (follow, seen, entries) = (self.follow, self.seen, self.entries);
+        watch(
+            move || (follow.get(), entries.with(Vec::len)),
+            move |(follow, len), _| {
+                if follow {
+                    seen.set(len);
+                }
+            },
+        );
+        self
+    }
+
+    /// Stops the queue, `why`, when it holds anything; an earlier reason
+    /// stands.
+    pub(crate) fn pause_queue(&self, why: &str) {
+        if self.queue.with_untracked(|q| !q.is_empty()) && self.paused.get_untracked().is_none() {
+            self.paused.set(Some(why.to_string()));
+        }
+    }
+
+    /// How many entries arrived since the reader left the end: none while
+    /// it follows. Streaming into an answer already there is not counted.
+    pub(crate) fn unseen(&self) -> usize {
+        if self.follow.get() {
+            return 0;
+        }
+        self.entries.with(Vec::len).saturating_sub(self.seen.get())
     }
 
     /// Add an entry at the end.

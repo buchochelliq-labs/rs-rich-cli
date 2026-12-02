@@ -229,21 +229,22 @@ fn a_change_in_a_permission_prompt_is_shown_as_a_diff_to_accept_or_reject() {
     // Changes applied without a prompt say why: the mode, or the
     // "always" chosen.
     assert!(
-        text.contains("diff a.txt · applied without asking, in Accept edits mode"),
+        text.contains("diff a.txt (+1 −1) · applied without asking, in Accept edits mode"),
         "{text}"
     );
     assert!(
         text.contains(
-            "diff e.txt · applied without asking: you chose “Yes, allow all edits during"
+            "diff e.txt (+1 −1) · applied without asking: you chose “Yes, allow all edits during"
         ),
         "{text}"
     );
     // Those asked about say nothing of the kind.
     for asked in ["b.txt", "c.txt", "d.txt"] {
-        assert!(
-            !text.contains(&format!("diff {asked} · applied")),
-            "{asked}: {text}"
-        );
+        let line = text
+            .lines()
+            .find(|l| l.contains(&format!("diff {asked} (")))
+            .unwrap_or_else(|| panic!("{asked}: {text}"));
+        assert!(!line.contains("applied"), "{asked}: {text}");
     }
     finish(&mut driver, &handle);
 }
@@ -841,5 +842,422 @@ fn the_tab_line_and_hints_row_are_intuituives_tabs_and_key_hints() {
     assert!(rows(&driver)[0].starts_with("[reverse] 1 Session 1 [/]"));
     send(&mut driver, "First");
     wait_for(&mut driver, "Answer from one.", WAIT);
+    finish(&mut driver, &handle);
+}
+
+// Cancellation, disconnection and recovery (#869).
+
+#[test]
+fn a_cancelled_turn_ends_when_the_agent_says_so() {
+    let dir = workspace("cancel");
+    let (mut driver, handle) = start("cancel.jsonl", &dir);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Take your time");
+    wait_for(&mut driver, "Working on it", WAIT);
+    driver.press("escape");
+    wait_for(&mut driver, "The turn was cancelled.", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("Cancelling…"), "{text}");
+    assert!(text.contains("╭─ Prompt"), "{text}");
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn a_cancel_that_cannot_be_sent_says_so_and_the_turn_goes_on() {
+    let dir = workspace("cancel-unsent");
+    let (mut driver, handle) = start("cancel_unsent.jsonl", &dir);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Go");
+    wait_for(&mut driver, "Working on it", WAIT);
+    driver.press("escape");
+    wait_for(&mut driver, "The cancel was not sent:", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("the agent is working"), "{text}");
+    assert!(!text.contains("Cancelling…"), "{text}");
+    // The agent ends the turn itself.
+    wait_for(&mut driver, "and done.", WAIT);
+    wait_for(&mut driver, "╭─ Prompt", WAIT);
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn an_ignored_cancel_stalls_without_a_second_prompt_and_a_restart_recovers() {
+    let dir = workspace("cancel-ignored");
+    let options = replay("cancel_ignored.jsonl", &dir)
+        .cancel_grace(Duration::from_millis(500))
+        .then_replay(fixture("restart_load.jsonl"));
+    let (mut driver, handle) = start_with(options);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Do it");
+    wait_for(&mut driver, "Working on it", WAIT);
+    driver.press("escape");
+    wait_for(&mut driver, "cancelling…", WAIT);
+    // The grace passes: the tab says so, and the turn stays open.
+    driver.advance(Duration::from_secs(1));
+    wait_for(&mut driver, "The agent has not stopped", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("the agent has not stopped"), "{text}");
+    assert!(text.contains("Ctrl+R restarts the agent"), "{text}");
+    // No second prompt starts: the draft stays (and the transcript's
+    // quiet step would fail on one).
+    send(&mut driver, "And now?");
+    wait_for(&mut driver, "The turn is still ending", WAIT);
+    assert!(screen(&driver).contains("And now?"));
+    // Restarting asks first, and says what it affects.
+    driver.press("ctrl+r");
+    wait_for(&mut driver, "Restart the agent?", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("this tab uses it"), "{text}");
+    assert!(text.contains("(cancelling: interrupted)"), "{text}");
+    assert!(text.contains("Each tab's session is reopened"), "{text}");
+    driver.press("y");
+    wait_for(&mut driver, "Reconnected:", WAIT);
+    wait_for(&mut driver, "stubborn 2", WAIT);
+    let text = screen(&driver);
+    // The conversation stays; the agent's replay of it is not shown again,
+    // nor what the old agent sent after it was replaced.
+    assert!(text.contains("Working on it"), "{text}");
+    assert!(
+        text.contains("The agent was restarted during this turn"),
+        "{text}"
+    );
+    assert!(!text.contains("REPLAYED history"), "{text}");
+    assert!(!text.contains("LATE from the old agent"), "{text}");
+    assert!(!text.contains("before the cancel took effect"), "{text}");
+    // The draft kept through it all is sent to the reopened session.
+    driver.press("enter");
+    wait_for(&mut driver, "Fresh answer.", WAIT);
+    wait_for(&mut driver, "╭─ Prompt", WAIT);
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn a_disconnection_reaches_every_tab_and_keeps_drafts_and_transcripts() {
+    let dir = workspace("disconnect");
+    let options = replay("disconnect.jsonl", &dir).then_replay(fixture("restart_new.jsonl"));
+    let (mut driver, handle) = start_with(options);
+    wait_for(&mut driver, "Prompt", WAIT);
+    driver.press("ctrl+n");
+    wait_for(&mut driver, "2 Session 2", WAIT);
+    wait_for(&mut driver, "Prompt", WAIT);
+    driver.press("ctrl+n");
+    wait_for(&mut driver, "3 Session 3", WAIT);
+    wait_for(&mut driver, "Prompt", WAIT);
+    driver.type_text("unsent draft");
+    driver.press("alt+1");
+    send(&mut driver, "One");
+    wait_for(&mut driver, "Partial one", WAIT);
+    driver.press("alt+2");
+    send(&mut driver, "Two");
+    wait_for(&mut driver, "Partial two", WAIT);
+    // A follow-up queued in a working tab waits once the agent is gone.
+    driver.type_text("Then this");
+    driver.press("alt+q");
+    wait_for(&mut driver, "The agent disconnected during this turn", WAIT);
+    wait_for(&mut driver, "Queued, paused", WAIT);
+    assert!(screen(&driver).contains("(the agent disconnected;"));
+    let text = screen(&driver);
+    assert!(text.contains("What it finished is not known"), "{text}");
+    assert!(
+        text.contains("the agent disconnected (Ctrl+R restarts it)"),
+        "{text}"
+    );
+    driver.press("alt+1");
+    wait_for(&mut driver, "Partial one", WAIT);
+    assert!(screen(&driver).contains("The agent disconnected during this turn"));
+    // The idle tab is told too, and its draft stays, even when sent.
+    driver.press("alt+3");
+    wait_for(&mut driver, "unsent draft", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("The agent disconnected:"), "{text}");
+    assert!(!text.contains("during this turn"), "{text}");
+    driver.press("enter");
+    wait_for(&mut driver, "Your prompt is kept", WAIT);
+    assert!(screen(&driver).contains("unsent draft"));
+    // Once gone, Ctrl+R restarts at once. This agent cannot reopen
+    // sessions: each tab goes on in a new one, and says so.
+    driver.press("ctrl+r");
+    wait_for(&mut driver, "Reconnected in a new session", WAIT);
+    wait_for(&mut driver, "╭─ Prompt", WAIT);
+    driver.press("enter");
+    wait_for(&mut driver, "❯ unsent draft", WAIT);
+    driver.press("alt+1");
+    wait_for(&mut driver, "Partial one", WAIT);
+    assert!(screen(&driver).contains("Reconnected in a new session"));
+    // The queued follow-up is still there, still paused: not sent again
+    // on its own (the transcript's last quiet step checks).
+    driver.press("alt+2");
+    wait_for(&mut driver, "1. Then this", WAIT);
+    assert!(screen(&driver).contains("Queued, paused"));
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn a_permission_prompt_open_when_the_agent_goes_asks_nothing_more() {
+    let dir = workspace("perm-gone");
+    let (mut driver, handle) = start("permission_disconnect.jsonl", &dir);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Edit it");
+    wait_for(&mut driver, "1 Allow once", WAIT);
+    wait_for(&mut driver, "This no longer asks anything", WAIT);
+    assert!(screen(&driver).contains("the agent disconnected"));
+    // Choosing sends nothing (the transcript is over); Esc closes it.
+    driver.press("1");
+    driver.settle();
+    assert!(!screen(&driver).contains("1 Allow once"));
+    wait_for(&mut driver, "The agent disconnected during this turn", WAIT);
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn a_write_under_review_when_the_agent_goes_is_not_written() {
+    let dir = workspace("write-gone");
+    std::fs::write(dir.join("notes.txt"), "old text\n").unwrap();
+    let (mut driver, handle) = start("write_disconnect.jsonl", &dir);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Edit notes");
+    wait_for(&mut driver, "Review the edit", WAIT);
+    wait_for(&mut driver, "This no longer asks anything", WAIT);
+    driver.press("y");
+    driver.settle();
+    assert!(!screen(&driver).contains("Review the edit"));
+    assert_eq!(
+        std::fs::read_to_string(dir.join("notes.txt")).unwrap(),
+        "old text\n"
+    );
+    finish(&mut driver, &handle);
+}
+
+// Transcript navigation, activity and inspection (#871).
+
+#[test]
+fn reading_back_keeps_its_place_and_the_activity_list_goes_to_a_call() {
+    let dir = workspace("activity");
+    let (mut driver, handle) = start("activity.jsonl", &dir);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Do the work");
+    wait_for(&mut driver, "Meanwhile 20", WAIT);
+    // At the end, nothing waits below.
+    assert!(!screen(&driver).contains("reading back"));
+    // The reader scrolls up while the agent is still working.
+    driver.wheel(10, 10, -3);
+    wait_for(
+        &mut driver,
+        "↑ reading back · Alt+L returns to the latest",
+        WAIT,
+    );
+    // The activity list counts the calls by status, live, and goes to the
+    // running one without opening it.
+    driver.press("f3");
+    wait_for(&mut driver, "Activity · Session 1", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("1 all (38)"), "{text}");
+    assert!(text.contains("2 running (1)"), "{text}");
+    assert!(text.contains("3 failed (1)"), "{text}");
+    assert!(text.contains("4 asking you (0)"), "{text}");
+    driver.press("3");
+    driver.settle();
+    let text = screen(&driver);
+    assert!(text.contains("Broken build"), "{text}");
+    assert!(!text.contains("Quick look 1 "), "{text}");
+    driver.press("2");
+    driver.settle();
+    driver.press("enter");
+    wait_for(&mut driver, "▶ execute Slow tests", WAIT);
+    let top = |driver: &Driver| {
+        driver
+            .screen()
+            .plain()
+            .iter()
+            .skip(1)
+            .find(|l| !l.trim().is_empty())
+            .cloned()
+            .unwrap_or_default()
+    };
+    assert!(top(&driver).contains("Slow tests"), "{}", screen(&driver));
+    // The rest arrives: the call finishes, new entries are counted, and
+    // the view and the selection stay where they were.
+    wait_for(&mut driver, "↓ 4 new entries below", WAIT);
+    wait_for(&mut driver, "slow finished", WAIT);
+    let text = screen(&driver);
+    assert!(top(&driver).contains("▶ execute Slow tests"), "{text}");
+    assert!(!text.contains("Batch two."), "{text}");
+    // Alt+L follows the end again.
+    driver.press("alt+l");
+    wait_for(&mut driver, "Batch two.", WAIT);
+    assert!(!screen(&driver).contains("new entries below"));
+    // F4 shows the selected call whole.
+    driver.press("f4");
+    wait_for(&mut driver, "─ Tool call ─", WAIT);
+    assert!(screen(&driver).contains("slow finished"));
+    driver.press("escape");
+    // The long output: its card shows the last 40 lines; inspected, all
+    // 60, from the first.
+    driver.press("f3");
+    wait_for(&mut driver, "Activity", WAIT);
+    driver.press("1");
+    for _ in 0..15 {
+        driver.press("down");
+    }
+    driver.press("i");
+    wait_for(&mut driver, "60 lines: all the agent sent", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("Long listing"), "{text}");
+    assert!(text.contains("│ out 1 "), "{text}");
+    assert!(text.contains("\"command\": \"ls -R\""), "{text}");
+    driver.press("escape");
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn each_tab_keeps_its_own_reading_place() {
+    let dir = workspace("tabs-place");
+    let (mut driver, handle) = start("activity.jsonl", &dir);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Do the work");
+    wait_for(&mut driver, "Meanwhile 20", WAIT);
+    driver.wheel(10, 10, -5);
+    wait_for(&mut driver, "reading back", WAIT);
+    let before = screen(&driver);
+    // A second tab, then back: the first is where it was left.
+    driver.press("ctrl+n");
+    wait_for(&mut driver, "2 Session 2", WAIT);
+    driver.press("alt+1");
+    driver.settle();
+    let after = screen(&driver);
+    let body = |s: &str| s.lines().skip(1).take(20).collect::<Vec<_>>().join("\n");
+    assert_eq!(body(&before), body(&after));
+    let _ = handle;
+}
+
+/// Past what a plain scroll view holds (4000 rows): the end still shows,
+/// and the start is still there to scroll to.
+#[test]
+fn a_long_conversation_shows_its_end() {
+    let dir = workspace("long");
+    let mut steps = vec![
+        r#"{"client": {"id": 0, "method": "initialize"}}"#.to_string(),
+        r#"{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}"#.into(),
+        r#"{"client": {"id": 1, "method": "session/new"}}"#.into(),
+        r#"{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "s"}}}"#.into(),
+        r#"{"client": {"id": 2, "method": "session/prompt"}}"#.into(),
+    ];
+    for n in 1..=2500 {
+        steps.push(format!(
+            r#"{{"agent": {{"jsonrpc": "2.0", "method": "session/update", "params": {{"sessionId": "s", "update": {{"sessionUpdate": "tool_call", "toolCallId": "c{n}", "title": "Call {n}", "kind": "read", "status": "completed", "content": [{{"type": "content", "content": {{"type": "text", "text": "result {n}"}}}}]}}}}}}}}"#
+        ));
+    }
+    steps.push(
+        r#"{"agent": {"jsonrpc": "2.0", "id": 2, "result": {"stopReason": "end_turn"}}}"#.into(),
+    );
+    let transcript = Transcript::parse(&steps.join("\n")).unwrap();
+    let options = Options::new(
+        Launch::Replay {
+            transcript,
+            timeout: Some(WAIT),
+        },
+        &dir,
+    );
+    let (mut driver, handle) = start_with(options);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Read everything");
+    wait_for(&mut driver, "Call 2500", Duration::from_secs(30));
+    assert!(screen(&driver).contains("result 2500"));
+    finish(&mut driver, &handle);
+}
+
+// Queued follow-ups (#870).
+
+/// Alt+Q types and queues `text`.
+fn queue(driver: &mut Driver, text: &str) {
+    driver.type_text(text);
+    driver.press("alt+q");
+}
+
+#[test]
+fn queued_follow_ups_are_edited_then_sent_in_order_to_their_session() {
+    let dir = workspace("queue");
+    let (mut driver, handle) = start("queue.jsonl", &dir);
+    wait_for(&mut driver, "Prompt", WAIT);
+    driver.press("ctrl+n");
+    wait_for(&mut driver, "2 Session 2", WAIT);
+    wait_for(&mut driver, "Prompt", WAIT);
+    driver.press("alt+1");
+    send(&mut driver, "A");
+    wait_for(&mut driver, "Working on A", WAIT);
+    // Enter while busy does not queue: it says how to.
+    send(&mut driver, "B");
+    wait_for(&mut driver, "Alt+Q queues this prompt", WAIT);
+    driver.press("alt+q");
+    queue(&mut driver, "C");
+    queue(&mut driver, "D");
+    wait_for(&mut driver, "3. D", WAIT);
+    // Edit C: back in the prompt, changed, queued again (now last).
+    driver.press("f5");
+    wait_for(&mut driver, "Queued · Session 1", WAIT);
+    driver.press("down");
+    driver.press("e");
+    wait_for(&mut driver, "│C ", WAIT);
+    queue(&mut driver, " edited");
+    wait_for(&mut driver, "3. C edited", WAIT);
+    // Reorder and remove: C edited up twice, D out.
+    driver.press("f5");
+    wait_for(&mut driver, "Queued · Session 1", WAIT);
+    driver.press("down");
+    driver.press("down");
+    driver.press("K");
+    driver.press("K");
+    driver.settle();
+    driver.press("end");
+    driver.press("d");
+    driver.press("escape");
+    wait_for(&mut driver, "2. B", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("1. C edited"), "{text}");
+    assert!(!text.contains(". D"), "{text}");
+    // The second tab is in front when A ends: the follow-ups still go to
+    // the first session (the transcript checks), one turn at a time.
+    driver.press("alt+2");
+    driver.settle();
+    driver.press("alt+1");
+    wait_for(&mut driver, "Did B", WAIT);
+    let text = screen(&driver);
+    let c = text.find("❯ C edited").expect(&text);
+    let b = text.find("❯ B").expect(&text);
+    assert!(c < b, "{text}");
+    assert!(!text.contains("Queued"), "{text}");
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn a_prompt_queued_while_the_session_opens_goes_once_it_is_ready() {
+    let dir = workspace("queue-opening");
+    let (mut driver, handle) = start("queue_opening.jsonl", &dir);
+    driver.settle();
+    queue(&mut driver, "A");
+    wait_for(&mut driver, "1. A", WAIT);
+    // No turn ends before it: the session's opening sends it.
+    wait_for(&mut driver, "Did A", WAIT);
+    finish(&mut driver, &handle);
+}
+
+#[test]
+fn a_cancelled_turn_pauses_the_queue_until_resumed() {
+    let dir = workspace("queue-pause");
+    let (mut driver, handle) = start("queue_pause.jsonl", &dir);
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "A");
+    wait_for(&mut driver, "Working", WAIT);
+    queue(&mut driver, "B");
+    driver.press("escape");
+    wait_for(&mut driver, "The turn was cancelled.", WAIT);
+    wait_for(&mut driver, "Queued, paused", WAIT);
+    assert!(screen(&driver).contains("the turn was cancelled; Alt+Q or r in F5 resumes"));
+    // The transcript's quiet step fails if B goes now.
+    std::thread::sleep(Duration::from_millis(1000));
+    driver.settle();
+    assert!(!screen(&driver).contains("❯ B"));
+    driver.press("alt+q");
+    wait_for(&mut driver, "Did B", WAIT);
     finish(&mut driver, &handle);
 }

@@ -5,6 +5,30 @@ rules are in [the demo gaps](intuituive-demo-gaps.md).
 
 ## Where things stand (2026-12-01)
 
+- **Cornacai's next round is on `claude/cornacai-next`** (not merged; no
+  PR opened):
+  - the two Windows-only test failures seen on #910: `@src/main.rs.` was
+    a real fault (Windows drops a trailing dot), the npm shim test
+    compared paths as strings. Checked on Linux and by `cargo check
+    --target x86_64-pc-windows-gnu`; **not yet run on Windows**.
+  - #869: a replaceable connection with runtime numbers, turn states
+    (cancelling, stalled after `[turn] cancel_grace`), every tab told when
+    the agent goes, Ctrl+R restart restoring tabs by `session/load` or a
+    new session, stale prompts invalidated. rs-rich-acp gained
+    `Client::disconnected`, `exit_status`, control timeouts and the
+    replay's `close` steps; the fake agent's output now stays open after
+    its last step.
+  - #871: the transcript on `scroll_virtual` (no 4000-row cap; per-tab
+    place), the new-entries line and Alt+L, F3 activity, F4 inspector;
+    intuiTUIve gained `Node::reveal_item`.
+  - #870: Alt+Q queue, F5 to edit it, paused on anything but `end_turn`.
+- **Wants a real agent:** a stalled cancel and a restart against
+  `claude-agent-acp` (does it answer `session/cancel`, and does
+  `session/load` after a restart replay what the tab already shows?),
+  and the queue across real turns. **Wants Windows:** the two fixed
+  tests, and the agent's exit code in the disconnection notice.
+- **Not done:** a tape of the recovery, activity and queue screens (the
+  Cornacai tape was re-recorded for the changed screens only).
 - **Noctiluca's projection, on branch `claude/noctiluca-projection`**
   (pushed, no PR yet; the live-log work, #889/#891/#892, is on
   `claude/noctiluca-live-log`, another session's):

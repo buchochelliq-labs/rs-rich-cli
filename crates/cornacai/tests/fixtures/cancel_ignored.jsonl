@@ -1,0 +1,12 @@
+{"note": "An agent that ignores session/cancel and stays connected: the turn stays open past the grace period, no second prompt is sent, and after the restart its late update and the old turn's end reach no one."}
+{"client": {"id": 0, "method": "initialize"}}
+{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1, "agentCapabilities": {"loadSession": true}, "agentInfo": {"name": "stubborn", "version": "1"}}}}
+{"client": {"id": 1, "method": "session/new"}}
+{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "sess_a"}}}
+{"client": {"id": 2, "method": "session/prompt", "params": {"sessionId": "sess_a"}}}
+{"agent": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "sess_a", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Working on it"}}}}}
+{"client": {"method": "session/cancel", "params": {"sessionId": "sess_a"}}}
+{"note": "Nothing more is sent until the restart closes this connection, which ends the quiet."}
+{"quiet": 8000}
+{"agent": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "sess_a", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "LATE from the old agent"}}}}}
+{"agent": {"jsonrpc": "2.0", "id": 2, "result": {"stopReason": "end_turn"}}}

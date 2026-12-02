@@ -1,0 +1,9 @@
+{"note": "The agent exits while its write is being reviewed: the review says it no longer asks anything, and nothing is written."}
+{"client": {"id": 0, "method": "initialize"}}
+{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}
+{"client": {"id": 1, "method": "session/new"}}
+{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "sess_w"}}}
+{"client": {"id": 2, "method": "session/prompt", "params": {"sessionId": "sess_w"}}}
+{"agent": {"jsonrpc": "2.0", "id": "w-1", "method": "fs/write_text_file", "params": {"sessionId": "sess_w", "path": "$WORKSPACE/notes.txt", "content": "new text\n"}}}
+{"quiet": 300}
+{"close": "output"}

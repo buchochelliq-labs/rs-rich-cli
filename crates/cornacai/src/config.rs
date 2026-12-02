@@ -20,6 +20,12 @@
 //! # terminal) instead of pipes; pipes when a PTY cannot be opened.
 //! [terminal]
 //! pty = true
+//!
+//! # Seconds after Esc asks the agent to cancel a turn before Cornacai
+//! # says it has not stopped and offers to restart it (Ctrl+R). The turn
+//! # stays open until the agent ends it.
+//! [turn]
+//! cancel_grace = 10
 //! ```
 
 use std::path::{Path, PathBuf};
@@ -41,6 +47,8 @@ pub struct Config {
     pub terminal: bool,
     /// Run the agent's commands on a PTY.
     pub pty: bool,
+    /// How long after a cancel the agent is said not to have stopped.
+    pub cancel_grace: std::time::Duration,
 }
 
 impl Default for Config {
@@ -54,6 +62,7 @@ impl Default for Config {
             write: true,
             terminal: true,
             pty: false,
+            cancel_grace: crate::app::CANCEL_GRACE,
         }
     }
 }
@@ -102,6 +111,19 @@ impl Config {
             && let Some(value) = terminal.get("pty")
         {
             config.pty = value.as_bool().ok_or("`terminal.pty`: true or false")?;
+        }
+        if let Some(turn) = table.get("turn").and_then(toml::Value::as_table)
+            && let Some(value) = turn.get("cancel_grace")
+        {
+            let seconds = match value {
+                toml::Value::Integer(n) => *n as f64,
+                toml::Value::Float(f) => *f,
+                _ => f64::NAN,
+            };
+            if !(seconds.is_finite() && seconds > 0.0 && seconds <= 3600.0) {
+                return Err("`turn.cancel_grace`: seconds, more than 0 and at most 3600".into());
+            }
+            config.cancel_grace = std::time::Duration::from_secs_f64(seconds);
         }
         Ok(config)
     }
@@ -423,8 +445,10 @@ pub fn installed_agents() -> Vec<KnownAgent> {
 mod tests {
     use super::*;
 
-    /// [`find_in`] over a fake file system holding `files`.
-    fn find(program: &str, path: &[&str], windows: bool, files: &[&str]) -> Option<String> {
+    /// [`find_in`] over a fake file system holding `files`, as a path: a
+    /// string would read `/npm\x.cmd` on Windows, where `join` puts a
+    /// backslash, and never equal the `/npm/x.cmd` it names.
+    fn find(program: &str, path: &[&str], windows: bool, files: &[&str]) -> Option<PathBuf> {
         let path = std::env::join_paths(path).unwrap();
         find_in(
             program,
@@ -433,7 +457,6 @@ mod tests {
             windows,
             |p: &Path| files.iter().any(|f| Path::new(f) == p),
         )
-        .map(|p| p.display().to_string())
     }
 
     #[test]
@@ -463,7 +486,7 @@ mod tests {
         ];
         assert_eq!(
             find("claude-code-acp", &["/bin", "/npm"], true, &npm).as_deref(),
-            Some("/npm/claude-code-acp.cmd")
+            Some(Path::new("/npm/claude-code-acp.cmd"))
         );
         assert_eq!(
             find(
@@ -476,11 +499,11 @@ mod tests {
         );
         assert_eq!(
             find("claude-code-acp", &["/npm"], false, &npm).as_deref(),
-            Some("/npm/claude-code-acp")
+            Some(Path::new("/npm/claude-code-acp"))
         );
         assert_eq!(
             find("gemini.exe", &["/bin"], true, &["/bin/gemini.exe"]).as_deref(),
-            Some("/bin/gemini.exe")
+            Some(Path::new("/bin/gemini.exe"))
         );
     }
 
@@ -534,6 +557,22 @@ mod tests {
         assert!(Config::parse("[terminal]\npty = true\n").unwrap().pty);
         assert!(Config::parse("[capabilities]\nread = 1\n").is_err());
         assert!(Config::parse("[terminal]\npty = \"yes\"\n").is_err());
+        assert_eq!(config.cancel_grace, crate::app::CANCEL_GRACE);
+        let grace = |text: &str| Config::parse(text).map(|c| c.cancel_grace);
+        assert_eq!(
+            grace("[turn]\ncancel_grace = 2.5\n"),
+            Ok(std::time::Duration::from_millis(2500))
+        );
+        assert_eq!(
+            grace("[turn]\ncancel_grace = 30\n"),
+            Ok(std::time::Duration::from_secs(30))
+        );
+        for bad in ["0", "-1", "\"10\"", "99999"] {
+            assert!(
+                grace(&format!("[turn]\ncancel_grace = {bad}\n")).is_err(),
+                "{bad}"
+            );
+        }
     }
 
     #[test]

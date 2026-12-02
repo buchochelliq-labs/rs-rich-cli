@@ -50,6 +50,8 @@ struct Shared {
     offered: Mutex<ClientCapabilities>,
     agent: Mutex<Option<AgentCapabilities>>,
     permissions: Mutex<HashMap<String, OpenPermission>>,
+    /// How long a control call (not a prompt) waits for its answer.
+    control_timeout: Mutex<Option<Duration>>,
     client: Arc<dyn Client>,
 }
 
@@ -150,6 +152,7 @@ impl Connection {
             offered: Mutex::new(ClientCapabilities::none()),
             agent: Mutex::new(None),
             permissions: Mutex::new(HashMap::new()),
+            control_timeout: Mutex::new(None),
             client,
         });
         let reading = Arc::clone(&shared);
@@ -171,7 +174,7 @@ impl Connection {
     pub fn initialize(&self, request: InitializeRequest) -> Result<InitializeResponse, Error> {
         *lock(&self.shared.offered) = request.client_capabilities;
         let offered = request.protocol_version;
-        let response: InitializeResponse = self.request("initialize", &request)?.wait()?;
+        let response: InitializeResponse = self.control(self.request("initialize", &request)?)?;
         if response.protocol_version != PROTOCOL_VERSION {
             return Err(Error::UnsupportedVersion {
                 offered,
@@ -187,14 +190,13 @@ impl Connection {
         let request = AuthenticateRequest {
             method_id: method_id.into(),
         };
-        self.request::<Value>("authenticate", &request)?
-            .wait()
+        self.control(self.request::<Value>("authenticate", &request)?)
             .map(drop)
     }
 
     /// `session/new`.
     pub fn new_session(&self, request: NewSessionRequest) -> Result<NewSessionResponse, Error> {
-        self.request("session/new", &request)?.wait()
+        self.control(self.request("session/new", &request)?)
     }
 
     /// `session/load`: the history arrives as `session/update`
@@ -209,13 +211,12 @@ impl Connection {
         {
             return Err(Error::Rpc(RpcError::method_not_found("session/load")));
         }
-        self.request("session/load", &request)?.wait()
+        self.control(self.request("session/load", &request)?)
     }
 
     /// `session/set_mode`.
     pub fn set_session_mode(&self, request: SetSessionModeRequest) -> Result<(), Error> {
-        self.request::<Value>("session/set_mode", &request)?
-            .wait()
+        self.control(self.request::<Value>("session/set_mode", &request)?)
             .map(drop)
     }
 
@@ -257,6 +258,36 @@ impl Connection {
             self.shared.respond(permission.id, Ok(answer));
         }
         Ok(())
+    }
+
+    /// Bounds the control calls ([`initialize`](Connection::initialize),
+    /// [`authenticate`](Connection::authenticate),
+    /// [`new_session`](Connection::new_session),
+    /// [`load_session`](Connection::load_session),
+    /// [`set_session_mode`](Connection::set_session_mode)): each waits
+    /// `timeout` for its answer, then fails with [`Error::Timeout`]
+    /// (`None`, the default: for ever). A prompt is never bounded, as a
+    /// valid turn may run for a long time. A timeout is not proof that the
+    /// agent stopped working on the call: a late answer is dropped, and
+    /// reported to [`Client::protocol_error`].
+    pub fn set_control_timeout(&self, timeout: Option<Duration>) {
+        *lock(&self.shared.control_timeout) = timeout;
+    }
+
+    /// Waits for a control call's answer, as
+    /// [`set_control_timeout`](Connection::set_control_timeout) says.
+    fn control<R: DeserializeOwned>(&self, pending: Pending<R>) -> Result<R, Error> {
+        let timeout = *lock(&self.shared.control_timeout);
+        match timeout {
+            None => pending.wait(),
+            Some(timeout) => {
+                let answer = pending.wait_timeout(timeout);
+                if matches!(answer, Err(Error::Timeout)) {
+                    lock(&self.shared.pending).remove(&pending.id);
+                }
+                answer
+            }
+        }
     }
 
     /// Sends a request and returns at once; [`Pending::wait`] reads the
@@ -313,6 +344,29 @@ impl Connection {
     /// Whether the agent has closed its output (or exited).
     pub fn is_closed(&self) -> bool {
         self.shared.closed.load(Ordering::SeqCst)
+    }
+
+    /// How a spawned agent ended: its exit status once it has exited,
+    /// waiting up to `wait` for it. `None` while it runs, after
+    /// [`shutdown`](Connection::shutdown), or for a connection over
+    /// streams. An agent that closes its output usually exits a moment
+    /// later, so a short wait tells the two apart.
+    pub fn exit_status(&self, wait: Duration) -> Option<ExitStatus> {
+        let deadline = Instant::now() + wait;
+        loop {
+            {
+                let mut child = lock(&self.child);
+                match child.as_mut()?.try_wait() {
+                    Ok(Some(status)) => return Some(status),
+                    Ok(None) => {}
+                    Err(_) => return None,
+                }
+            }
+            if Instant::now() >= deadline {
+                return None;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
     }
 
     /// Closes the agent's input and waits up to `grace` for a spawned agent
@@ -400,6 +454,7 @@ fn read_loop(reader: impl Read, shared: Arc<Shared>) {
         }
     }
     shared.close();
+    shared.client.disconnected();
 }
 
 fn route(shared: &Arc<Shared>, mut message: Value) {

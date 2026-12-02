@@ -9,6 +9,85 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Cornacai: queued follow-ups (#870)
+
+- **Alt+Q queues the draft** as a follow-up while the agent works (Enter
+  still refuses, and says so), shown above the prompt. Each is sent to the
+  session it was queued in, one turn at a time, only after the one before
+  ends with `end_turn`; its `@` links are taken when it is queued.
+- The queue **pauses**, with its reason, after a cancelled, failed or
+  otherwise ended turn, a prompt that may not have been delivered, a
+  disconnection or a restart; Alt+Q with nothing typed, or `r` in F5,
+  resumes it. A late or stale turn end cannot advance it.
+- **F5** reorders (`K`/`J`), removes (`d`), takes back to edit (`e`) and
+  resumes (`r`). The prompt's caret now goes to the end of a text set
+  from outside.
+- A follow-up queued while the agent starts or a session opens or
+  reopens is sent once the session is ready, not left waiting for a turn
+  to end.
+
+### Cornacai: reading a long conversation, activity and tool output (#871)
+
+- **The transcript keeps your place.** Scrolled up, the view stays put
+  however entries above or below it grow, and a line counts the entries
+  that arrived since (not each streamed chunk); Alt+L follows the end
+  again. Each tab keeps its own place. Only the entries near the view are
+  built (intuiTUIve's `scroll_virtual`), so a conversation past the 4000
+  rows a plain scroll view holds still shows its end.
+- **F3, the activity list:** the session's tool calls, live, filtered by
+  all, running, failed and asking you, with counts; Enter marks one `▶`
+  and brings it to the top without opening it, and the mark stays as it
+  updates; `i` inspects it.
+- **F4, a tool call whole:** arguments, the full output (the card shows
+  its last 40 lines), every hunk of each diff, terminal output, raw
+  output; each part says how much is there, and a terminal cut to its
+  byte limit says so.
+  It rebuilds whenever anything it shows changes (a raw output arriving,
+  any argument, an output of the same length). A restarted agent's
+  terminals get ids of their own (`r1-term_1`), so a command run before
+  Ctrl+R keeps its own output.
+- Card summaries give a change's size (`diff a.txt (+1 −1)`); a card's
+  body is rebuilt only when its content changes, not on each status
+  update.
+- **intuiTUIve:** `Node::reveal_item` on `scroll_virtual` brings an item to
+  the top of the view from code.
+
+### Cornacai: cancellation, disconnection and recovery you can see (#869)
+
+- **A turn ends when the agent says so.** The prompt's title reads
+  *working*, *cancelling…* after Esc, then *the agent has not stopped* once
+  the grace period passes (10 s, `[turn] cancel_grace`), which says how to
+  ask again or restart. The turn stays open meanwhile, and no other prompt
+  is sent in that session. A cancel that cannot be sent says so.
+- **When the agent exits or closes its connection,** every tab says so,
+  with its exit code and last words; running turns are marked interrupted
+  and not sent again; prompts still open for it say they no longer ask
+  anything, and choosing in them sends and writes nothing; its commands
+  are ended.
+- **Ctrl+R restarts the agent** (asked first while connected, as every tab
+  uses it). Conversations and drafts stay; each tab's session is reopened
+  with `session/load` when offered (its replay not shown again), else
+  continues in a new session that says the agent will not remember.
+  Late updates, turn ends and requests from a replaced agent reach no
+  tab.
+- Starting, signing in, opening, reopening and mode changes wait two
+  minutes for the agent; prompts are never bounded.
+- Library: `Handle::connection` returns an `Arc<Connection>` (a restart
+  replaces it); `Options::cancel_grace` and `Options::then_replay`;
+  `CORNACAI_FAKE_AGENT` takes a list of recordings, one per restart.
+- **rs-rich-acp:** `Client::disconnected`, `Connection::exit_status`,
+  `Connection::set_control_timeout`, `Terminals::kill_all`; the fake
+  agent's output stays open after its last step, as a live agent's does,
+  and the `{"close": "input"}` and `{"close": "output"}` steps make it
+  stop reading or exit.
+
+### Cornacai: two tests that failed on Windows
+
+- `@src/main.rs.` mentioned the file twice on Windows, which opens
+  `main.rs.` as `main.rs`: a mention now reads names as Windows does (no
+  trailing dot or space, no `:` stream), is counted once per file rather
+  than per spelling, and cannot leave the workspace by a drive prefix
+  (`@C:x`). The npm shim test compared paths as strings.
 ### rs-rich-art and the CLI: Kitty and iTerm2 images (#707)
 
 - **rs-rich-art: `ImageMode::Kitty` and `ImageMode::Iterm`** (behind the

@@ -1,0 +1,19 @@
+{"note": "Follow-ups queued while A runs, edited, reordered and one removed, in a tab left for another: the agent gets the result in order, each once, in the session they were queued for."}
+{"client": {"id": 0, "method": "initialize"}}
+{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}
+{"client": {"id": 1, "method": "session/new"}}
+{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "sess_1"}}}
+{"client": {"id": 2, "method": "session/new"}}
+{"agent": {"jsonrpc": "2.0", "id": 2, "result": {"sessionId": "sess_2"}}}
+{"client": {"id": 3, "method": "session/prompt", "params": {"sessionId": "sess_1", "prompt": [{"type": "text", "text": "A"}]}}}
+{"agent": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "sess_1", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Working on A"}}}}}
+{"note": "The test queues and edits meanwhile, then moves to the second tab; nothing is sent."}
+{"quiet": 3000}
+{"agent": {"jsonrpc": "2.0", "id": 3, "result": {"stopReason": "end_turn"}}}
+{"client": {"id": 4, "method": "session/prompt", "params": {"sessionId": "sess_1", "prompt": [{"type": "text", "text": "C edited"}]}}}
+{"agent": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "sess_1", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Did C"}}}}}
+{"agent": {"jsonrpc": "2.0", "id": 4, "result": {"stopReason": "end_turn"}}}
+{"client": {"id": 5, "method": "session/prompt", "params": {"sessionId": "sess_1", "prompt": [{"type": "text", "text": "B"}]}}}
+{"agent": {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "sess_1", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Did B"}}}}}
+{"agent": {"jsonrpc": "2.0", "id": 5, "result": {"stopReason": "end_turn"}}}
+{"quiet": 300}

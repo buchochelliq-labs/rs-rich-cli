@@ -1,0 +1,12 @@
+{"note": "The agent restarted without session/load: each tab goes on in a new session, in tab order."}
+{"client": {"id": 0, "method": "initialize"}}
+{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}
+{"client": {"id": 1, "method": "session/new"}}
+{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "new_1"}}}
+{"client": {"id": 2, "method": "session/new"}}
+{"agent": {"jsonrpc": "2.0", "id": 2, "result": {"sessionId": "new_2"}}}
+{"client": {"id": 3, "method": "session/new"}}
+{"agent": {"jsonrpc": "2.0", "id": 3, "result": {"sessionId": "new_3"}}}
+{"client": {"id": 4, "method": "session/prompt", "params": {"sessionId": "new_3", "prompt": [{"type": "text", "text": "unsent draft"}]}}}
+{"agent": {"jsonrpc": "2.0", "id": 4, "result": {"stopReason": "end_turn"}}}
+{"quiet": 500}

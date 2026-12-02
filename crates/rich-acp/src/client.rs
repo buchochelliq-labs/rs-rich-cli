@@ -125,6 +125,13 @@ pub trait Client: Send + Sync + 'static {
     fn protocol_error(&self, error: &Error) {
         let _ = error;
     }
+
+    /// The agent closed its output, or exited: called once, on the
+    /// reader thread, after every message before it was handled. Every
+    /// call still waiting has been woken with [`Error::Closed`]. A
+    /// handler still running on its own thread (a permission prompt, a
+    /// command) is the client's to end: its answer has no one to go to.
+    fn disconnected(&self) {}
 }
 
 impl<C: Client> Client for Arc<C> {
@@ -184,5 +191,8 @@ impl<C: Client> Client for Arc<C> {
     }
     fn protocol_error(&self, error: &Error) {
         (**self).protocol_error(error)
+    }
+    fn disconnected(&self) {
+        (**self).disconnected()
     }
 }

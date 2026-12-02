@@ -726,6 +726,7 @@ pub fn rich_acp::Connection::agent_capabilities(&self) -> core::option::Option<r
 pub fn rich_acp::Connection::authenticate(&self, impl core::convert::Into<rich_acp::AuthMethodId>) -> core::result::Result<(), rich_acp::Error>
 pub fn rich_acp::Connection::cancel(&self, &rich_acp::SessionId) -> core::result::Result<(), rich_acp::Error>
 pub fn rich_acp::Connection::client_capabilities(&self) -> rich_acp::ClientCapabilities
+pub fn rich_acp::Connection::exit_status(&self, core::time::Duration) -> core::option::Option<std::process::ExitStatus>
 pub fn rich_acp::Connection::from_streams(impl std::io::Read + core::marker::Send + 'static, impl std::io::Write + core::marker::Send + 'static, impl rich_acp::Client) -> core::result::Result<rich_acp::Connection, rich_acp::Error>
 pub fn rich_acp::Connection::initialize(&self, rich_acp::InitializeRequest) -> core::result::Result<rich_acp::InitializeResponse, rich_acp::Error>
 pub fn rich_acp::Connection::is_closed(&self) -> bool
@@ -734,6 +735,7 @@ pub fn rich_acp::Connection::new_session(&self, rich_acp::NewSessionRequest) -> 
 pub fn rich_acp::Connection::notify(&self, &str, &impl serde_core::ser::Serialize) -> core::result::Result<(), rich_acp::Error>
 pub fn rich_acp::Connection::prompt(&self, rich_acp::PromptRequest) -> core::result::Result<rich_acp::PromptResponse, rich_acp::Error>
 pub fn rich_acp::Connection::request<R: serde_core::de::DeserializeOwned>(&self, &str, &impl serde_core::ser::Serialize) -> core::result::Result<rich_acp::Pending<R>, rich_acp::Error>
+pub fn rich_acp::Connection::set_control_timeout(&self, core::option::Option<core::time::Duration>)
 pub fn rich_acp::Connection::set_session_mode(&self, rich_acp::SetSessionModeRequest) -> core::result::Result<(), rich_acp::Error>
 pub fn rich_acp::Connection::shutdown(&self, core::time::Duration) -> core::result::Result<core::option::Option<std::process::ExitStatus>, rich_acp::Error>
 pub fn rich_acp::Connection::spawn(std::process::Command, impl rich_acp::Client) -> core::result::Result<rich_acp::Connection, rich_acp::Error>
@@ -1863,6 +1865,7 @@ pub struct rich_acp::Terminals
 impl rich_acp::Terminals
 pub fn rich_acp::Terminals::create(&self, &rich_acp::CreateTerminalRequest) -> core::result::Result<rich_acp::CreateTerminalResponse, rich_acp::RpcError>
 pub fn rich_acp::Terminals::kill(&self, &rich_acp::TerminalRequest) -> core::result::Result<(), rich_acp::RpcError>
+pub fn rich_acp::Terminals::kill_all(&self)
 pub fn rich_acp::Terminals::new(rich_acp::Workspace) -> rich_acp::Terminals
 pub fn rich_acp::Terminals::output(&self, &rich_acp::TerminalRequest) -> core::result::Result<rich_acp::TerminalOutputResponse, rich_acp::RpcError>
 pub fn rich_acp::Terminals::release(&self, &rich_acp::TerminalRequest) -> core::result::Result<(), rich_acp::RpcError>
@@ -2161,6 +2164,7 @@ pub const rich_acp::PROTOCOL_VERSION: u16
 pub trait rich_acp::Client: core::marker::Send + core::marker::Sync + 'static
 pub fn rich_acp::Client::agent_log(&self, &str)
 pub fn rich_acp::Client::create_terminal(&self, rich_acp::CreateTerminalRequest) -> core::result::Result<rich_acp::CreateTerminalResponse, rich_acp::RpcError>
+pub fn rich_acp::Client::disconnected(&self)
 pub fn rich_acp::Client::ext_method(&self, &str, serde_json::value::Value) -> core::result::Result<serde_json::value::Value, rich_acp::RpcError>
 pub fn rich_acp::Client::ext_notification(&self, &str, serde_json::value::Value)
 pub fn rich_acp::Client::kill_terminal(&self, rich_acp::TerminalRequest) -> core::result::Result<(), rich_acp::RpcError>
@@ -2175,6 +2179,7 @@ pub fn rich_acp::Client::write_text_file(&self, rich_acp::WriteTextFileRequest) 
 impl<C: rich_acp::Client> rich_acp::Client for alloc::sync::Arc<C>
 pub fn alloc::sync::Arc<C>::agent_log(&self, &str)
 pub fn alloc::sync::Arc<C>::create_terminal(&self, rich_acp::CreateTerminalRequest) -> core::result::Result<rich_acp::CreateTerminalResponse, rich_acp::RpcError>
+pub fn alloc::sync::Arc<C>::disconnected(&self)
 pub fn alloc::sync::Arc<C>::ext_method(&self, &str, serde_json::value::Value) -> core::result::Result<serde_json::value::Value, rich_acp::RpcError>
 pub fn alloc::sync::Arc<C>::ext_notification(&self, &str, serde_json::value::Value)
 pub fn alloc::sync::Arc<C>::kill_terminal(&self, rich_acp::TerminalRequest) -> core::result::Result<(), rich_acp::RpcError>

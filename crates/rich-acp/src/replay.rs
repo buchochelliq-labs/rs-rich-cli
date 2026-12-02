@@ -10,7 +10,15 @@
 //! - `{"raw": "..."}`: the agent writes this text as a line, as is (for
 //!   messages that are not JSON);
 //! - `{"quiet": ms}`: the client must send nothing for this long;
+//! - `{"close": "input"}`: the agent stops reading, as one that closed
+//!   its standard input: whatever the client sends from then on fails to
+//!   write;
+//! - `{"close": "output"}`: the agent closes its output, as one that
+//!   exited: the client sees the connection close;
 //! - `{"note": "..."}`: ignored.
+//!
+//! After the last step the agent's output stays open, as a real agent's
+//! does between turns, until the [`FakeAgent`] is finished or dropped.
 //!
 //! [`Transcript::var`] replaces a placeholder (`$WORKSPACE`, say) in every
 //! string of the transcript, so a recording can name the test's own
@@ -47,6 +55,8 @@
 
 use std::fmt;
 use std::io::{BufRead, BufReader, Write};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -132,21 +142,30 @@ impl fmt::Display for ReplayError {
 
 impl std::error::Error for ReplayError {}
 
-/// A fake agent replaying a transcript on a thread of its own.
+/// What the replay thread hands back: how it went, and the agent's output
+/// while it is still open.
+type Replayed = (Result<(), ReplayError>, Option<Box<dyn Write + Send>>);
+
+/// A fake agent replaying a transcript on a thread of its own. Its output
+/// stays open after the last step until it is finished or dropped.
 pub struct FakeAgent {
-    replay: JoinHandle<Result<(), ReplayError>>,
+    replay: JoinHandle<Replayed>,
 }
 
 impl FakeAgent {
-    /// Waits for the transcript to end, and says whether every step
-    /// replayed.
+    /// Waits for the transcript to end, closes the agent's output, and
+    /// says whether every step replayed.
     pub fn finish(self) -> Result<(), ReplayError> {
-        self.replay.join().unwrap_or_else(|_| {
-            Err(ReplayError {
+        match self.replay.join() {
+            Ok((result, output)) => {
+                drop(output);
+                result
+            }
+            Err(_) => Err(ReplayError {
                 step: 0,
                 message: "the fake agent panicked".into(),
-            })
-        })
+            }),
+        }
     }
 
     /// Whether the transcript has ended (or failed).
@@ -189,27 +208,74 @@ pub fn connect_with(
             }
         })?;
     let steps = transcript.steps;
+    let closed = Arc::new(AtomicBool::new(false));
+    let input = Input {
+        pipe: to_agent,
+        closed: Arc::clone(&closed),
+    };
     let replay = thread::Builder::new()
         .name("acp-replay".into())
-        .spawn(move || replay(steps, to_client, received, timeout))?;
-    let connection = Connection::from_streams(from_agent, to_agent, client)?;
+        .spawn(move || {
+            let mut output: Option<Box<dyn Write + Send>> = Some(Box::new(to_client));
+            let result = replay(steps, &mut output, received, timeout, &closed);
+            (result, output)
+        })?;
+    let connection = Connection::from_streams(from_agent, input, client)?;
     Ok((connection, FakeAgent { replay }))
+}
+
+/// The fake agent's standard input, as the client writes it: it fails
+/// once a `close` step has closed it.
+struct Input<W> {
+    pipe: W,
+    closed: Arc<AtomicBool>,
+}
+
+impl<W: Write> Input<W> {
+    fn open(&self) -> std::io::Result<()> {
+        if self.closed.load(Ordering::SeqCst) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::BrokenPipe,
+                "the agent closed its input",
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl<W: Write> Write for Input<W> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.open()?;
+        self.pipe.write(buf)
+    }
+
+    // A pipe holds nothing back to flush: what was written is the
+    // agent's, closed or not.
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.pipe.flush()
+    }
 }
 
 fn replay(
     steps: Vec<Value>,
-    mut out: impl Write,
+    output: &mut Option<Box<dyn Write + Send>>,
     received: Receiver<String>,
     timeout: Option<Duration>,
+    closed: &AtomicBool,
 ) -> Result<(), ReplayError> {
     for (n, step) in steps.into_iter().enumerate() {
         let n = n + 1;
         let fail = |message: String| ReplayError { step: n, message };
-        if let Some(message) = step.get("agent") {
-            writeln!(out, "{message}").map_err(|e| fail(e.to_string()))?;
-            out.flush().map_err(|e| fail(e.to_string()))?;
-        } else if let Some(raw) = step.get("raw").and_then(Value::as_str) {
-            writeln!(out, "{raw}").map_err(|e| fail(e.to_string()))?;
+        let line = match (step.get("agent"), step.get("raw").and_then(Value::as_str)) {
+            (Some(message), _) => Some(message.to_string()),
+            (None, Some(raw)) => Some(raw.to_string()),
+            (None, None) => None,
+        };
+        if let Some(line) = line {
+            let out = output
+                .as_mut()
+                .ok_or_else(|| fail("the agent's output is closed".into()))?;
+            writeln!(out, "{line}").map_err(|e| fail(e.to_string()))?;
             out.flush().map_err(|e| fail(e.to_string()))?;
         } else if let Some(expected) = step.get("client") {
             let line = match timeout {
@@ -233,6 +299,12 @@ fn replay(
         } else if let Some(ms) = step.get("quiet").and_then(Value::as_u64) {
             if let Ok(line) = received.recv_timeout(Duration::from_millis(ms)) {
                 return Err(fail(format!("expected nothing, got {}", line.trim())));
+            }
+        } else if let Some(what) = step.get("close") {
+            match what.as_str() {
+                Some("input") => closed.store(true, Ordering::SeqCst),
+                Some("output") => drop(output.take()),
+                _ => return Err(fail(format!("close \"input\" or \"output\", not {what}"))),
             }
         } else if step.get("note").is_none() {
             return Err(fail(format!("unknown step {step}")));
