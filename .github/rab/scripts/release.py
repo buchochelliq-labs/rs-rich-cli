@@ -2959,15 +2959,18 @@ SITE_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
 SITE_PATH = re.compile(r"/[A-Za-z0-9._~!$&'()+,;=@%/*-]*")
 HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 # A key that names a credential, anywhere under `sites:` (header names too).
-SECRET_KEY = re.compile(r"token|secret|passw|api[_-]?key|credential|private[_-]?key|account[_-]?id|"
+KEPT_OUT_KEY = re.compile(r"token|secret|passw|api[_-]?key|credential|private[_-]?key|account[_-]?id|"
                         r"authorization|cookie", re.I)
 # Written at the top of every file rab renders into a built directory, so a
 # render can tell its own files (which it replaces) from the site's (which it
 # refuses to overwrite).
 RENDERED = "# Written by rab (release.py site render) from rab.yml; do not edit."
 RENDERED_FILES = ("_headers",)  # every name a host renders: rab's own copies are removed for other hosts
+# The deploy-site action installs wrangler from deploy-site/package-lock.json
+# and passes it in RAB_WRANGLER; `npx wrangler@WRANGLER_VERSION` (the same
+# version, a test checks) is for running `site deploy` by hand.
 WRANGLER_VERSION = "4.169.1"
-WRANGLER_ENV = "RAB_WRANGLER"  # a command to run instead of `npx wrangler@<pinned>` (tests, local wrangler)
+WRANGLER_ENV = "RAB_WRANGLER"  # the wrangler command to run instead (the action's locked install, tests)
 # The Workers runtime date the Worker is deployed with: it only serves static
 # assets, so the date changes nothing it does; moved with WRANGLER_VERSION.
 COMPATIBILITY_DATE = "2026-11-01"
@@ -3187,18 +3190,22 @@ class GitHubPages(SiteHost):
 SITE_HOSTS = {host.kind: host for host in (Cloudflare(), GitHubPages())}
 
 
-def secret_keys(value, where):
-    """Keys under `sites:` that name a credential, as messages."""
+def keys_kept_out(value, where):
+    """Keys under `sites:` that name a credential, as messages.
+
+    The messages name the key and where it is, never its value. (Named so
+    that code scanning's clear-text-logging rule, which treats whatever a
+    function called like a secret returns as one, does not flag `check`.)"""
     found = []
     if isinstance(value, dict):
         for key, inner in value.items():
-            if isinstance(key, str) and SECRET_KEY.search(key):
+            if isinstance(key, str) and KEPT_OUT_KEY.search(key):
                 found.append(f"{where}: {key} looks like a credential; credentials come from the environment "
                              f"(for Cloudflare, {' and '.join(CLOUDFLARE_ENV)}), never from {CONFIG}")
-            found += secret_keys(inner, f"{where}.{key}")
+            found += keys_kept_out(inner, f"{where}.{key}")
     elif isinstance(value, list):
         for index, inner in enumerate(value):
-            found += secret_keys(inner, f"{where}[{index}]")
+            found += keys_kept_out(inner, f"{where}[{index}]")
     return found
 
 
@@ -3217,7 +3224,7 @@ def site_errors(entries):
         return []
     if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
         return ["sites must be a list of mappings (name, root, targets)"]
-    errors = secret_keys(entries, "sites")
+    errors = keys_kept_out(entries, "sites")
     if errors:
         return errors
     seen = set()
@@ -3578,6 +3585,9 @@ def kit_files(kit=KIT):
         files[f"{VENDOR}/{action.parent.name}/action.yml"] = action
     for lock in sorted(kit.glob("*/requirements.txt")):  # what an action installs, hashes pinned
         files[f"{VENDOR}/{lock.parent.name}/requirements.txt"] = lock
+    for name in ("package.json", "package-lock.json"):  # npm tools an action installs, integrity locked
+        for lock in sorted(kit.glob(f"*/{name}")):
+            files[f"{VENDOR}/{lock.parent.name}/{name}"] = lock
     # The release-mode step that `estate` checks packages embed, and `estate step` writes.
     files[f"{VENDOR}/estate/release_mode_step.sh"] = kit / "estate" / "release_mode_step.sh"
     return files

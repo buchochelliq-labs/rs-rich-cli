@@ -65,13 +65,24 @@ runs:
           python3 "$GITHUB_ACTION_PATH/../scripts/release.py" site build --site "$SITE"
         fi
 
-    # Cloudflare: wrangler (pinned in release.py) runs with npx on Node 24.
-    # No cache, as in a release run.
+    # Cloudflare: wrangler from package-lock.json (every package's integrity
+    # hash locked), installed into a temporary directory without install
+    # scripts, on Node 24. No cache, as in a release run.
     - if: steps.kind.outputs.kind == 'cloudflare'
       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
         node-version: "24"
         package-manager-cache: false
+    - id: wrangler
+      if: steps.kind.outputs.kind == 'cloudflare'
+      shell: bash
+      run: |
+        set -euo pipefail
+        tools="$RUNNER_TEMP/rab-wrangler"
+        mkdir -p "$tools"
+        cp "$GITHUB_ACTION_PATH/package.json" "$GITHUB_ACTION_PATH/package-lock.json" "$tools/"
+        npm ci --prefix "$tools" --ignore-scripts --no-audit --no-fund
+        echo "command=$tools/node_modules/.bin/wrangler" >> "$GITHUB_OUTPUT"
     - id: cloudflare
       if: steps.kind.outputs.kind == 'cloudflare'
       shell: bash
@@ -80,6 +91,7 @@ runs:
         TARGET: ${{ inputs.target }}
         DIR: ${{ steps.built.outputs.dir }}
         VERIFY: ${{ inputs.verify }}
+        RAB_WRANGLER: ${{ steps.wrangler.outputs.command }}
         # The credentials reach wrangler through the environment only.
         CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}
         CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cloudflare-account-id }}
