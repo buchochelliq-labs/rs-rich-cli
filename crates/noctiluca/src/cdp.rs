@@ -105,7 +105,8 @@ pub const PING_SCRIPT: &str = r#"(function start(tries) {
     setTimeout(() => { liveQueued = false; if (!queued) try { ping('live'); } catch (e) {} }, 50);
   };
   const live = { known: new WeakSet(), appended: new Set(), ids: new WeakMap(),
-                 revs: new WeakMap(), sent: new WeakMap(), next: 1, count: 0 };
+                 revs: new WeakMap(), sent: new WeakMap(), roots: new WeakMap(),
+                 next: 1, count: 0 };
   globalThis.__noctilucaLive = live;
   const style = el => getComputedStyle(el);
   const shows = el => el.checkVisibility
@@ -148,8 +149,18 @@ pub const PING_SCRIPT: &str = r#"(function start(tries) {
     }
     return at;
   };
+  // The entry box, once found, stays while it is in the log: the counts
+  // above move as a chat grows and a banner comes and goes beside its
+  // list, and stepping back up made the whole list one entry (#891).
+  // Found deeper, it moves down; replaced, it is found again.
+  live.rootOf = box => {
+    const found = live.root(box), kept = live.roots.get(box);
+    const root = kept && kept !== found && found.contains(kept) ? kept : found;
+    live.roots.set(box, root);
+    return root;
+  };
   const entryOf = (box, node) => {
-    const root = live.root(box);
+    const root = live.rootOf(box);
     let at = node;
     while (at && at.parentNode !== root) at = at.parentNode;
     return at && at.nodeType === 1 ? at : null;
@@ -159,6 +170,8 @@ pub const PING_SCRIPT: &str = r#"(function start(tries) {
     if (!id) { id = live.next++; live.ids.set(el, id); }
     return id;
   };
+  // An entry's runs, at most 2,000 nodes of it: its last, the newest
+  // lines of an entry that holds many.
   const runs = entry => {
     const out = [];
     let budget = 2000;
@@ -181,10 +194,10 @@ pub const PING_SCRIPT: &str = r#"(function start(tries) {
         return;
       }
       if (n.tagName === 'BR') { out.push({ t: '\n' }); return; }
-      for (let c = n.firstChild; c; c = c.nextSibling) walk(c);
+      for (let c = n.lastChild; c; c = c.previousSibling) walk(c);
     };
     walk(entry);
-    return out;
+    return out.reverse();
   };
   // A link, a button or a field anywhere in the log: it has controls, which
   // only a snapshot reads with their bindings.
@@ -195,7 +208,8 @@ pub const PING_SCRIPT: &str = r#"(function start(tries) {
     live.known.add(box);
     let sent = live.sent.get(box);
     if (!sent || full) { sent = new Map(); live.sent.set(box, sent); }
-    const tail = elements(live.root(box)).slice(-500);
+    const root = live.rootOf(box);
+    const tail = elements(root).slice(-500);
     const top = box.getBoundingClientRect().top;
     const order = [], fresh = [], keep = new Map();
     let first = null;
@@ -207,7 +221,7 @@ pub const PING_SCRIPT: &str = r#"(function start(tries) {
       if (first === null && el.getBoundingClientRect().bottom > top + 1) first = id;
     }
     live.sent.set(box, keep);
-    return { order, fresh, first, interactive: !!live.root(box).querySelector(CONTROLS) };
+    return { order, fresh, first, interactive: !!root.querySelector(CONTROLS) };
   };
   live.boxes = () => [...live.appended].filter(el => el.isConnected);
   // Whether every change is inside a live log the tab has read; entries
@@ -726,7 +740,7 @@ fn snapshot_through(call: &dyn Fn(&str, Value) -> io::Result<Value>) -> io::Resu
 const PLAYBACK_READ: &str = "function() { return [this.paused, this.muted, this.volume, \
     this.currentTime, isFinite(this.duration) ? this.duration : -1, this.ended, \
     this.readyState, this.error !== null, this.duration === Infinity, \
-    this.networkState === 0 && !this.currentSrc]; }";
+    (this.networkState === 0 || this.networkState === 3) && !this.currentSrc && !this.srcObject]; }";
 
 /// The playback [`PLAYBACK_READ`] returned.
 fn playback_of(value: &Value) -> Playback {
