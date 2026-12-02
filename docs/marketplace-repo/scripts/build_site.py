@@ -8,8 +8,9 @@ check (scripts/check_site.mjs, through site-check.yml).
 
     python3 scripts/build_site.py --output _site
 
-The output is what GitHub Pages serves at
-https://buchochelliq-labs.github.io/rs-rich-marketplace/:
+The output is what the site serves, at https://marketplace.buchochelliq-labs.com/
+(Cloudflare) and its mirror https://buchochelliq-labs.github.io/rs-rich-marketplace/
+(GitHub Pages):
 
 - everything in site/ (the search page, its script, styles and fonts);
 - index.json and index.json.minisig as committed, and keys/;

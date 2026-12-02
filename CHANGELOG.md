@@ -31,6 +31,16 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   read the terminal without waiting, so input gone since the `poll` is
   read as nothing.
 
+### CLI: the marketplace's web address is its own domain
+
+- `rich plugin search` (when nothing matches) and `rich plugin --help`'s
+  "On the web" now point at the marketplace's own domain,
+  <https://marketplace.buchochelliq-labs.com/>, served from Cloudflare, instead
+  of its GitHub Pages mirror. The mirror,
+  <https://buchochelliq-labs.github.io/rs-rich-marketplace/>, stays up for
+  earlier releases. The README, the CLI guide, the plugin guide and the docs'
+  Marketplace page link the new address too.
+
 ### rs-rich-acp: a fake agent's closed input drops what it never read
 
 - **`replay`'s `{"close": "input"}` is deterministic.** A line the client
@@ -121,6 +131,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   trailing dot or space, no `:` stream), is counted once per file rather
   than per spelling, and cannot leave the workspace by a drive prefix
   (`@C:x`). The npm shim test compared paths as strings.
+
 ### rs-rich-art and the CLI: Kitty and iTerm2 images (#707)
 
 - **rs-rich-art: `ImageMode::Kitty` and `ImageMode::Iterm`** (behind the

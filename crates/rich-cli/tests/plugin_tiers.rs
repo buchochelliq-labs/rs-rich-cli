@@ -350,7 +350,7 @@ fn search_refuses_unknown_filters_and_hints_when_nothing_matches() {
     assert!(text.contains("rich plugin browse"), "{text}");
     // The marketplace's own site first, then the docs' Marketplace page.
     let site = text
-        .find("buchochelliq-labs.github.io/rs-rich-marketplace/")
+        .find("marketplace.buchochelliq-labs.com/")
         .expect(&text);
     let docs = text.find("rs-rich-cli/latest/marketplace/").expect(&text);
     assert!(site < docs, "{text}");
@@ -364,7 +364,7 @@ fn help_names_the_marketplace_site_then_the_docs_page() {
     let text = stdout(&out);
     assert!(text.contains("On the web"), "{text}");
     let site = text
-        .find("buchochelliq-labs.github.io/rs-rich-marketplace/")
+        .find("marketplace.buchochelliq-labs.com/")
         .expect(&text);
     let docs = text.find("rs-rich-cli/latest/marketplace/").expect(&text);
     assert!(site < docs, "{text}");
