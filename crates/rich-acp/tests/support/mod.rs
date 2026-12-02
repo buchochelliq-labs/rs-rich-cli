@@ -10,7 +10,8 @@
 //! - `{"raw": "..."}`: the agent writes this text as a line, as is (for
 //!   messages that are not JSON);
 //! - `{"quiet": ms}`: the client must send nothing for this long;
-//! - `{"close": "input"}`: the agent stops reading its input;
+//! - `{"close": "input"}`: the agent stops reading its input (what the
+//!   client sent that it had not read is dropped);
 //! - `{"close": "output"}`: the agent closes its output (exits);
 //! - `{"note": "..."}`: ignored.
 //!
