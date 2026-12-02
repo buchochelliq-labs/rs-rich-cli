@@ -17,6 +17,7 @@ them could not push there. Copy them across as they are laid out:
 | `scripts/github_api.py`, `publish_releases.py`, `stats.py`, `discussions.py` | the same |
 | `scripts/fixtures/` (the script tests' recorded responses and listings; `site/`, the web site's fixture marketplace) | the same |
 | `.github/workflows/pages.yml`, `site-check.yml` | the same |
+| `rab.yml` (the site's deployment descriptor), `.github/workflows/rab-build.yml` | the same |
 | `scripts/build_site.py`, `scripts/check_site.mjs` | the same |
 | `site/` (the web site's search page, its script, styles, fonts and their licences) | the same |
 | `schemas/stats.schema.json` | the same |
@@ -85,8 +86,16 @@ after it, with no secret:
   signature or `keys/` (the signer's commits included), and by hand:
   `scripts/build_site.py` assembles `site/` with the signed index as
   committed, its signature, `keys/` and each listing as the index signed
-  it, and the job publishes that to GitHub Pages (`pages: write`,
-  `id-token: write`, the `github-pages` environment).
+  it, and deploys that to each host `rab.yml` names, through the
+  [rab](https://github.com/buchochelliq-labs/release-asset-bundle) kit's
+  `deploy-site` action: Cloudflare (`marketplace.buchochelliq-labs.com`;
+  the `marketplace-deploy` environment holds its API token and account
+  id) and GitHub Pages (`pages: write`, `id-token: write`, the
+  `github-pages` environment). `rab.yml` also sets each path's cache
+  lifetime and the page's headers on Cloudflare; the one-time Cloudflare
+  setup is under "Deploying" in the marketplace's own README. The kit
+  itself (`.github/rab/`) is not copied here: rab's `release.py install`
+  writes it.
 - `site-check.yml`, on each pull request that changes the site:
   `scripts/check_site.mjs` tests the page in headless Chromium, against
   the fixture marketplace in `scripts/fixtures/site/` and the site as

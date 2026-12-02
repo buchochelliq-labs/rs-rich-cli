@@ -1,0 +1,20 @@
+❯ rich file --multi --header Review
+? Review › README.md, src/lib.rs, src/render.rs
+README.md
+src/lib.rs
+src/render.rs
+❯
+
+
+
+
+
+
+
+
+
+
+
+
+
+

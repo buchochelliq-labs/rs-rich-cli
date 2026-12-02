@@ -6,8 +6,8 @@ use rich_interact::headless::{self, Script};
 use rich_interact::policy::{Fallback, Reason, ScriptedLineIo};
 use rich_interact::{
     AssetKind, AssetPicker, ColorFormat, ColorPicker, Component, Confirm, Context, Error, Event,
-    FileMode, FilePicker, Input, Key, NotInteractive, Outcome, PreviewLayout, Select, TextArea,
-    degrade,
+    FileMode, FilePicker, Input, Key, MultiFilePicker, NotInteractive, Outcome, PreviewLayout,
+    Select, TextArea, degrade,
 };
 
 /// The last view before the component collapsed to its answer.
@@ -174,6 +174,142 @@ fn file_picker_lists_directories_first_and_picks_a_file() {
     let inside = before_answer(&record);
     // The file's preview is beside it.
     assert!(inside.contains("pub fn f() {}"), "{inside}");
+}
+
+// ---- MultiFilePicker (#455) ----
+
+#[test]
+fn a_multi_file_picker_marks_across_directories_in_order() {
+    let dir = tree();
+    // b.txt is marked at the root (Tab marks and moves down), then src/
+    // opens and lib.rs is marked there; back up, b.txt still shows marked.
+    let script = Script::new()
+        .text("b.txt")
+        .keys("tab ctrl+u")
+        .text("src")
+        .keys("right")
+        .text("lib")
+        .keys("tab left");
+    let picker = FilePicker::new("Files", dir.path()).multiple();
+    let script = script.keys("enter");
+    let (outcome, record) = headless::run(picker, script, 100, 16);
+    assert_eq!(
+        outcome.unwrap(),
+        Outcome::Done(vec![
+            dir.path().join("b.txt"),
+            dir.path().join("src").join("lib.rs"),
+        ])
+    );
+    let shown = before_answer(&record);
+    assert!(shown.contains("2 marked · tab mark"), "{shown}");
+    assert!(shown.contains("◉ b.txt"), "{shown}");
+    // `..` cannot be marked, so it has no checkbox.
+    assert!(
+        shown.contains("    ..") && !shown.contains("○ .."),
+        "{shown}"
+    );
+    assert!(
+        record.last_frame().contains("b.txt, "),
+        "{}",
+        record.last_frame()
+    );
+}
+
+#[test]
+fn a_multi_file_picker_unmarks_and_falls_back_to_the_focused_file() {
+    let dir = tree();
+    // Mark a.rs, then unmark it with Shift+Tab: nothing is marked, so
+    // Enter picks the focused file as a single picker does.
+    let script = Script::new().text("a.rs").keys("tab shift+tab enter");
+    let (outcome, _) = headless::run(MultiFilePicker::new("Files", dir.path()), script, 80, 16);
+    assert_eq!(
+        outcome.unwrap(),
+        Outcome::Done(vec![dir.path().join("a.rs")])
+    );
+}
+
+#[test]
+fn a_multi_file_picker_submits_its_marks_with_nothing_focused() {
+    let dir = tree();
+    // Mark a.rs, then filter to no matches: nothing is focused, and Enter
+    // still finishes with the marks.
+    let script = Script::new()
+        .text("a.rs")
+        .keys("tab ctrl+u")
+        .text("zzz")
+        .keys("enter");
+    let (outcome, _) = headless::run(MultiFilePicker::new("Files", dir.path()), script, 80, 16);
+    assert_eq!(
+        outcome.unwrap(),
+        Outcome::Done(vec![dir.path().join("a.rs")])
+    );
+}
+
+#[test]
+fn a_multi_file_picker_marks_only_what_may_be_picked() {
+    let dir = tree();
+    // Ctrl+A marks every match; `..` and src/ are not files, so only the
+    // two files are marked.
+    let picker = MultiFilePicker::new("Files", dir.path());
+    let script = Script::new().keys("ctrl+a enter");
+    let (outcome, _) = headless::run(picker, script, 80, 16);
+    assert_eq!(
+        outcome.unwrap(),
+        Outcome::Done(vec![dir.path().join("a.rs"), dir.path().join("b.txt")])
+    );
+    // Picking directories, src/ is marked and the files are not listed.
+    let picker = FilePicker::new("Dirs", dir.path())
+        .mode(FileMode::Directory)
+        .multiple();
+    let (outcome, _) = headless::run(picker, Script::new().keys("ctrl+a enter"), 80, 16);
+    assert_eq!(
+        outcome.unwrap(),
+        Outcome::Done(vec![dir.path().join("src")])
+    );
+}
+
+#[test]
+fn a_multi_file_picker_starts_marked_and_answers_its_marks_without_a_terminal() {
+    let dir = tree();
+    let picker = MultiFilePicker::new("Files", dir.path()).marked([
+        dir.path().join("src").join("lib.rs"),
+        dir.path().join("a.rs"),
+        // Not there, and a directory while picking files: left out.
+        dir.path().join("gone.rs"),
+        dir.path().join("src"),
+    ]);
+    assert_eq!(
+        picker.marks(),
+        [
+            dir.path().join("src").join("lib.rs"),
+            dir.path().join("a.rs")
+        ]
+    );
+    let mut picker = picker;
+    let mut io = ScriptedLineIo::new(Vec::<String>::new());
+    let outcome = degrade(
+        &mut picker,
+        Fallback::Default,
+        Reason::StdinNotTerminal,
+        &mut io,
+    );
+    assert_eq!(
+        outcome.unwrap(),
+        Outcome::Done(vec![
+            dir.path().join("src").join("lib.rs"),
+            dir.path().join("a.rs")
+        ])
+    );
+    // Reached through `..` and back, a marked file is still marked.
+    let picker =
+        MultiFilePicker::new("Files", dir.path().join("src")).marked([dir.path().join("a.rs")]);
+    let script = Script::new().keys("left").text("a.rs").keys("tab enter");
+    let (outcome, _) = headless::run(picker, script, 80, 16);
+    // Tab unmarked it (it was marked), so the focused file is picked.
+    assert_eq!(
+        outcome.unwrap(),
+        Outcome::Done(vec![dir.path().join("src").join("..").join("a.rs")])
+    );
 }
 
 #[test]

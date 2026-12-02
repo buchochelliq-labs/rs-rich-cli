@@ -246,8 +246,10 @@ fn a_program_that_asks_and_never_reads_blocks_nothing() {
     use std::time::{Duration, Instant};
     let dir = scratch("queries");
     std::fs::create_dir_all(&dir).unwrap();
-    // It gets its first answer; then it asks 100,000 times, reading none.
+    // It gets its first answer and waits for a key; then it asks 100,000
+    // times, reading none.
     let script = "stty raw -echo; printf '\\033[c'; dd bs=6 count=1 2>/dev/null | od -An -c; \
+                  dd bs=1 count=1 >/dev/null 2>&1; \
                   yes \"$(printf '\\033[c')\" | head -n 100000; echo DONE-QUERIES; exec sleep 30";
     let command = ["sh".to_string(), "-c".to_string(), script.to_string()];
     let env = [
@@ -255,12 +257,19 @@ fn a_program_that_asks_and_never_reads_blocks_nothing() {
         ("TERM".to_string(), "xterm-256color".to_string()),
     ];
     let mut session = Session::start(&command, &dir, 80, 24, &env, Default::default()).unwrap();
+    // The answer is checked before the flood: `seen` keeps a bounded
+    // history, and 100,000 lines can push the screen that showed it out.
+    let end = Instant::now() + Duration::from_secs(20);
+    while !session.seen(|screen| screen.contains("?   6   2   c")) {
+        assert!(Instant::now() < end, "no answer to the first query");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    session.send("g", None).unwrap();
     let end = Instant::now() + Duration::from_secs(20);
     while !session.seen(|screen| screen.contains("DONE-QUERIES")) {
         assert!(Instant::now() < end, "its output stopped being read");
         std::thread::sleep(Duration::from_millis(50));
     }
-    assert!(session.seen(|screen| screen.contains("?   6   2   c")));
     let (sent, done) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let _ = sent.send(session.send("x", None).is_ok());

@@ -926,6 +926,31 @@ def test_file_picker_returns_a_path(tmp_path):
         FilePicker(tmp_path, mode="socket")
 
 
+def test_file_picker_picks_several_paths(tmp_path):
+    import pathlib
+
+    from rs_rich.interact import FilePicker, Form
+
+    (tmp_path / "a.md").write_text("a")
+    (tmp_path / "b.md").write_text("b")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "c.md").write_text("c")
+    root = pathlib.Path(tmp_path)
+    # b.md, then into sub/ for c.md: the marks stay, in the order marked.
+    script = Script().text("b.md").keys("tab ctrl+u").text("sub").keys("right").text("c").keys("tab enter")
+    picked = FilePicker(tmp_path, multiple=True).headless(script).value
+    assert picked == [root / "b.md", root / "sub" / "c.md"]
+    # Nothing marked: the focused file, in a list.
+    assert FilePicker(tmp_path, multiple=True).headless(Script().text("a.md").keys("enter")).value == [root / "a.md"]
+    marked = FilePicker(tmp_path, multiple=True, marked=[root / "a.md"])
+    assert marked.marked == [root / "a.md"]
+    assert degrade(marked, fallback="default").value == [root / "a.md"]
+    with pytest.raises(ValueError):
+        FilePicker(tmp_path, marked=[root / "a.md"])
+    with pytest.raises(ValueError):
+        Form("Open").file("path", "File", FilePicker(tmp_path, multiple=True))
+
+
 def test_color_picker_formats_the_colour():
     from rs_rich.interact import ColorPicker
 

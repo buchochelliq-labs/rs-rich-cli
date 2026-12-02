@@ -50,7 +50,8 @@
 //!   whose results Miller lists ([`Miller::show_search`]).
 //! - [`spot`], [`bulk_rename`] and [`shell`]: a file's details, renaming
 //!   in `$EDITOR`, a command on the selection.
-//! - [`pick_file`]: a file picker, Miller's columns in a modal.
+//! - [`pick_file`]: a file picker, Miller's columns in a modal;
+//!   [`pick_files`] picks several, marked with Space or Tab.
 //! - [`path_crumb`]: a path as a header, the home directory as `~`.
 //! - [`git_status`]: `git status` per file, loaded in the background.
 //! - [`hex_view`]: the core's scrolling hex dump, re-exported.
@@ -111,7 +112,7 @@ pub use markdown::markdown_loader;
 pub use miller::{Miller, MillerOptions, miller};
 pub use model::{DirModel, dir_model, dir_model_with, git_status};
 pub use open::{open_with, open_with_tasks, opener_rules};
-pub use pick::pick_file;
+pub use pick::{pick_file, pick_files};
 pub use preview::{
     BinaryPreview, Preview, PreviewOptions, PreviewSettings, Previewer, load_preview, preview,
 };

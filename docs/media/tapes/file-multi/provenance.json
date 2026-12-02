@@ -1,0 +1,12 @@
+{
+  "tape": "docs/tapes/file-multi.tape",
+  "tape_fnv1a64": "6c57ea5c28ee7d89",
+  "recorder": "rs-rich-record 0.1.0",
+  "rich": null,
+  "commit": "e64d030f4a31cf2e1595e24182248ee7ee6d17f4",
+  "screenshots": [
+    "marked",
+    "answer"
+  ],
+  "note": "Every frame is real output of the program under test on a PTY."
+}

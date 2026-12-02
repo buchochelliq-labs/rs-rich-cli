@@ -35,7 +35,7 @@
 //! assert!(frames.last_frame().contains("ERROR failed"));
 //! ```
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
 
@@ -50,7 +50,7 @@ use crate::component::{Component, Context, Flow, View};
 use crate::components::{Theme, fit, plain, text};
 use crate::event::{Event, KeyCode};
 use crate::keymap::{Keymap, keys};
-use crate::kit::TextBuffer;
+use crate::kit::{Expansion, TextBuffer, clip, more};
 use crate::policy::{LineIo, NotInteractive};
 
 /// What a [`LogView`]'s source sends.
@@ -155,8 +155,8 @@ pub struct LogView {
     paused: bool,
     /// Rows that arrived while the view was not following.
     unseen: usize,
-    expanded: HashSet<usize>,
-    expand_all: bool,
+    /// The records shown with their fields (#433's [`Expansion`]).
+    expanded: Expansion,
     collapse: bool,
     time: TimeMode,
     origin: Option<i64>,
@@ -197,8 +197,7 @@ impl LogView {
             following: true,
             paused: false,
             unseen: 0,
-            expanded: HashSet::new(),
-            expand_all: false,
+            expanded: Expansion::new(),
             collapse: true,
             time: TimeMode::Absolute,
             origin: None,
@@ -241,7 +240,7 @@ impl LogView {
 
     /// Show every record's fields, as if Enter had been pressed on each.
     pub fn expand_all(mut self, on: bool) -> LogView {
-        self.expand_all = on;
+        self.expanded.set_all(on);
         self
     }
 
@@ -448,7 +447,7 @@ impl LogView {
     }
 
     fn is_expanded(&self, entry: usize) -> bool {
-        self.expand_all != self.expanded.contains(&entry)
+        self.expanded.is_open(entry)
     }
 
     /// The lines a row takes.
@@ -637,12 +636,22 @@ impl LogView {
             line.push(text(format!("{key}="), &field));
             line.push(plain(one_line(&value_text(value))));
         }
-        if !record.continuation.is_empty() && !self.is_expanded(row.entry) {
+        // A cut row ends in `…`, and the count of lines under a folded
+        // record stays in view after it (#433).
+        let folded = (!record.continuation.is_empty() && !self.is_expanded(row.entry)).then(|| {
             let lines = record.continuation.len() + self.entry(row.entry).more;
             let label = if lines == 1 { "line" } else { "lines" };
-            line.push(text(format!(" (+{lines} {label})"), &theme.hint));
+            text(format!(" (+{lines} {label})"), &theme.hint)
+        });
+        match folded {
+            Some(folded) => {
+                let room = width.saturating_sub(cell_len(&folded.text));
+                let mut line = clip(line, room);
+                line.push(folded);
+                fit(line, width)
+            }
+            None => clip(line, width),
         }
-        fit(line, width)
     }
 
     /// The lines under an expanded row, at most `room` of them: its
@@ -655,7 +664,7 @@ impl LogView {
         let mut lines = Vec::new();
         let field = style("cyan");
         for (key, value) in record.fields.iter().take(room) {
-            lines.push(fit(
+            lines.push(clip(
                 vec![
                     plain(" ".repeat(indent)),
                     text(format!("{key}: "), &field),
@@ -664,13 +673,13 @@ impl LogView {
                 width,
             ));
         }
-        let more = (entry.more > 0).then(|| format!("… {} more lines", entry.more));
+        let more = (entry.more > 0).then(|| more(entry.more, "line"));
         let continuations = record.continuation.iter().map(String::as_str);
         for continuation in continuations
             .chain(more.as_deref())
             .take(room.saturating_sub(lines.len()))
         {
-            lines.push(fit(
+            lines.push(clip(
                 vec![
                     plain(" ".repeat(indent)),
                     text("│ ", &theme.hint),
@@ -771,9 +780,7 @@ impl Component for LogView {
             Some("expand") => {
                 if let Some(row) = self.rows.get(self.cursor) {
                     let entry = row.entry;
-                    if !self.expanded.remove(&entry) {
-                        self.expanded.insert(entry);
-                    }
+                    self.expanded.toggle(entry);
                     if !self.following {
                         self.show_cursor(page);
                     }
@@ -1120,6 +1127,20 @@ mod tests {
         );
         let first = &frames.frames[0];
         assert!(first.contains("(+1 line)"), "{first}");
+    }
+
+    /// A row too long for the view ends in `…` (#433), and the count of
+    /// lines under a folded record stays in view after it.
+    #[test]
+    fn a_cut_row_ends_in_an_ellipsis_and_keeps_its_line_count() {
+        let long = "x".repeat(200);
+        let mut view = LogView::new().records([record("error", &long, 0)]);
+        view.push_continuation("  at main".into());
+        let frames = run(view, Script::new().keys("q"), 6);
+        let first = &frames.frames[0];
+        let row = first.lines().find(|line| line.contains("ERROR")).unwrap();
+        assert!(row.ends_with("x… (+1 line)"), "{first}");
+        assert_eq!(rich::cells::cell_len(row), 80);
     }
 
     #[test]

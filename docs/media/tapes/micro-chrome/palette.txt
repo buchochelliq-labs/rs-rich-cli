@@ -15,8 +15,8 @@
               │  💻 select clear the filter                                   ctrl+u │
               │  💻 select delete a character                              backspace │
               │  💻 select actions                                            ctrl+k │
-              │  overlays  help                                                   f1 │
-              │  15/15 · ↑↓ move · enter run · esc close                             │
+              │  💻 select show the focused row in full                       ctrl+e │
+              │  16/16 · ↑↓ move · enter run · esc close                             │
               ╰──────────────────────────────────────────────────────────────────────╯
 ⏳ deploying │ ✅ 3 checks passed                          ↑ move up · ↓ move down │ ctrl+o commands
 

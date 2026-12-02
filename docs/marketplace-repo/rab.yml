@@ -1,0 +1,52 @@
+# rab (the Release Asset Bundle, buchochelliq-labs/release-asset-bundle):
+# this repository releases no packages; it declares its web site once, in
+# terms that name no host, and lists the hosts it is deployed to. The
+# workflow .github/workflows/pages.yml builds it and deploys each target with
+# rab's deploy-site action. See the README, "Deploying".
+sites:
+  - name: marketplace
+    # What scripts/build_site.py writes: site/, the signed index and its
+    # signature, keys/, and each listing as the index signed it. The workflow
+    # builds it (it needs git history) and passes the directory as `dir`.
+    root: _site
+    # Cloudflare serves these; GitHub Pages ignores them (its own ten
+    # minutes). Patterns take one `*`; rules setting one header must not
+    # overlap, so the pages and assets are named, not matched by suffix.
+    cache:
+      # The signed index and its signature: a new signing is seen within a
+      # minute. Both change together; `rich` fetches both.
+      - { path: /index.json, max_age: 60 }
+      - { path: /index.json.minisig, max_age: 60 }
+      # The published keys change only on a rotation.
+      - { path: /keys/*, max_age: 300 }
+      # A listing's file changes in place when a version is added or yanked
+      # (only the versions in it never change), so it is revalidated soon,
+      # like the index that signs it.
+      - { path: /packages/*.json, max_age: 60 }
+      # The pages, script and styles: short, so a change shows at once.
+      - { path: /, max_age: 60 }
+      - { path: /index.html, max_age: 60 }
+      - { path: /packages/, max_age: 60 }
+      - { path: /packages/index.html, max_age: 60 }
+      - { path: /assets/*.js, max_age: 60 }
+      - { path: /assets/*.css, max_age: 60 }
+    # The page's own policy, as its <meta> tags set it today (site/index.html;
+    # build_site.py copies it into packages/index.html): kept identical, and
+    # scripts/test_scripts.py fails if the two drift apart.
+    headers:
+      - path: /*
+        set:
+          Content-Security-Policy: "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://raw.githubusercontent.com/buchochelliq-labs/rs-rich-marketplace/stats/stats.json; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'"
+          Referrer-Policy: no-referrer
+          X-Content-Type-Options: nosniff
+    # Fetched back after each deploy and compared with the build.
+    verify: [index.json, index.json.minisig]
+    targets:
+      # An assets-only Worker on its custom domain (the zone is on the same
+      # Cloudflare account). Secrets: the `marketplace-deploy` environment.
+      - kind: cloudflare
+        project: rs-rich-marketplace
+        domain: marketplace.buchochelliq-labs.com
+      # The mirror: https://buchochelliq-labs.github.io/rs-rich-marketplace/
+      - kind: github-pages
+        url: https://buchochelliq-labs.github.io/rs-rich-marketplace/

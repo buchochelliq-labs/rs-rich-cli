@@ -82,7 +82,10 @@ A fuzzy picker over [items](#items):
 - `MultiSelect` marks with Tab (Ctrl+A marks every match) and returns what was
   marked;
 - an item's actions pick it by their key, and `select.action()` says which one
-  was used.
+  was used;
+- a row too long for the list ends in `…`, and Ctrl+E (`select.more`) shows
+  the focused row in full under the list, folded to the width, until Ctrl+E
+  again (#433). The footer offers it when the focused row is cut.
 
 When the focused item has a preview, a pane shows it: beside the list from 72
 columns, below it on a narrower terminal. The preview can be text, markup, or
@@ -101,6 +104,36 @@ let picked = run(Select::new("Open", items), &RunOptions::default())?;
 ![A fuzzy file picker with a highlighted preview](../../media/tapes/components/select.png)
 
 ![Marking several crates](../../media/tapes/components/multi.png)
+
+#### Truncation and show more
+
+Every list says it cut something the same way (#433): the line ends in
+`…`, in the style of the cell it replaces, as rich's `overflow="ellipsis"`
+and rs-rich-ext's `OverflowPolicy::Ellipsis` draw it, and what was left
+out is counted as `… 3 more lines`. The [kit](custom-components.md#the-kit) has the pieces
+for your own components: `kit::clip(line, width)` cuts a line that way,
+`kit::more(count, "line")` counts, and `kit::Expansion` remembers which
+items are shown in full (what a `LogView`'s Enter toggles).
+
+- **Lists, trees and explorers** (`Select`, `MultiSelect`, `TreeSelect`,
+  `DataExplorer`, `FilePicker`, `rich choose`, `rich filter`, `rich file`,
+  `rich explore`): a cut row ends in `…`, and Ctrl+E shows the focused row
+  in full under the list. The block follows the focus, takes rows from the
+  list (three of them stay), and at most 12 lines, the last counting what
+  is left out.
+- **Tables** (`TableSelect`): Ctrl+E shows every cell of the focused row,
+  under its heading, hidden columns too. A table that scrolls across says
+  so with `‹` and `›` instead of `…`.
+- **Logs** (`LogView`): a cut row ends in `…` with the count of the lines
+  under a folded record, `(+3 lines)`, kept in view after it; Enter shows
+  the record's fields, each cut with `…`, and the lines that followed it,
+  then `… N more lines` past what was kept.
+- **Diagnostics** keep their own policy (`Diagnostic::overflow`, an
+  `OverflowPolicy`): `OverflowPolicy::Ellipsis` cuts with the same `…`.
+
+![rich choose with a long line shown in full under the list](../../media/tapes/show-more/full.png)
+
+intuiTUIve's lists cut with `…` as well, but have no show-more key yet.
 
 ### Input
 
@@ -348,6 +381,32 @@ there is nothing to show (a binary file, a FIFO, which is never opened).
 - **Names that are not UTF-8** show with each such byte as `\xNN`, as the
   `rich` command spells such paths; the path returned is the real one.
 - **Without a terminal:** the `default` path, or no answer.
+- **Several paths** (`FilePicker::multiple()`, a `MultiFilePicker`; `rich
+  file --multi`): `MultiSelect`'s keys mark entries (Tab marks and moves
+  down, Shift+Tab marks and moves up, Ctrl+A marks every match). Marks are
+  kept by path, so they stay while the picker moves between directories,
+  and the footer counts them all. Enter returns every marked path in the
+  order marked, or the focused file when none is. Only what the mode lets
+  be picked is marked: never `..`, and a directory only with
+  `FileMode::Directory` or `Both`. `marked(paths)` marks paths to begin
+  with; they are the answer without a terminal, unless `defaults(paths)`
+  gives another.
+
+```rust
+use rich_interact::{FilePicker, Outcome, RunOptions, run};
+
+let picker = FilePicker::new("Attach", ".").extensions(["md"]).multiple();
+if let Ok(Outcome::Done(paths)) = run(picker, &RunOptions::default()) {
+    for path in paths {
+        println!("{}", path.display());
+    }
+}
+```
+
+intuiTUIve's `files` plugin has the same picker as
+`files::pick_files`, marks kept by path across directories (a
+`files::selection`). Space marks there, as in its file manager, and Tab
+too, as here. Both return the marked paths in the order marked.
 
 ### ColorPicker
 

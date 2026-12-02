@@ -1580,7 +1580,9 @@ due=$(rich date --header Due --min today)
 
 - `choose` and `filter` take ITEMs as arguments or one per line on stdin;
   `--multi` picks several (Tab marks), `--selected ITEM` focuses or marks one,
-  and `filter --value QUERY` starts with a query typed.
+  and `filter --value QUERY` starts with a query typed. An item too long
+  for the terminal ends in `…`, and Ctrl+E shows the focused one in full
+  under the list (as in `file` and `explore`).
 - `--preview COMMAND` shows COMMAND's output beside the list for the focused
   item. `{}` is the item, shell-quoted, and `$COLUMNS` is the pane's width;
   the command runs once per item, the first time it is focused, in the
@@ -1610,8 +1612,12 @@ due=$(rich date --header Due --min today)
   → opens, ← goes up, Ctrl+T shows hidden files, and a preview shows the
   focused file. `--all` shows hidden files from the start, `--directory`
   picks directories (with `--file` too, either), `--extension EXT` keeps
-  only files whose name ends in `.EXT` (any case; `tar.gz` works). A path
-  that is not UTF-8 is printed byte for byte. A file is read for its preview
+  only files whose name ends in `.EXT` (any case; `tar.gz` works).
+  `--multi` picks several: Tab marks (Shift+Tab marks and moves up, Ctrl+A
+  marks every match), the marks stay while you move between directories,
+  and Enter prints every marked path, one per line, in the order marked
+  (the focused file when none is); `--selected PATH`, repeatable, marks
+  PATH. A path that is not UTF-8 is printed byte for byte. A file is read for its preview
   in the background: one whose read does not finish at once (a stalled
   network mount) shows as unavailable, and the keys keep working.
 - `color` picks one of rich's named colours, a colour from the 256 palette

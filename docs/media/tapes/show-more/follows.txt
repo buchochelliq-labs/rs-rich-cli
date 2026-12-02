@@ -1,0 +1,16 @@
+❯ rich choose --header Revert < commits.txt
+? Revert ›
+  fix(record): a tape that waits for text drawn across two rows…
+  docs: say which keys hide a column
+❯ feat(interact): ctrl+e shows the focused row in full, folded …
+  │ feat(interact): ctrl+e shows the focused row in full, folded
+  │ to the width, under the list
+  3/3 · ↑↓ move · enter pick · ctrl+e less · esc cancel
+
+
+
+
+
+
+
+

@@ -370,7 +370,7 @@ Self-contained examples; ignores config; accepts --no-color.
 | `confirm` | Ask a yes-or-no question; exits 0 for yes and 1 for no |
 | `pager` | Page FILE (or standard input), keeping its colours: arrows and Space scroll, / searches, q quits; without a terminal, write it out |
 | `write` | Write several lines and print them: Enter starts a line, Ctrl+D submits, Esc cancels; without a terminal, print standard input |
-| `file` | Browse from DIR (default .) and print the path picked: type to filter, → opens, ← goes up, Ctrl+T shows hidden files; without a terminal, print --selected |
+| `file` | Browse from DIR (default .) and print the path picked: type to filter, → opens, ← goes up, Ctrl+T shows hidden files, and with --multi Tab marks several; without a terminal, print --selected |
 | `color` | Pick a colour and print it: rich's named colours, the 256 palette (Tab), or hex and rgb typed in, with a live swatch |
 | `asset` | Pick an emoji, a box style or a spinner, with a preview, and print it |
 | `explore` | Explore a JSON, YAML, TOML, XML, INI or .env document: ← → fold, type to search, Ctrl+Y copies the path and Alt+Y the value (OSC 52), Enter prints the path; without a terminal, print the tree |
@@ -1472,7 +1472,7 @@ message=$(rich write --header 'Commit message')
 
 ### rich file
 
-Browse from DIR (default .) and print the path picked: type to filter, → opens, ← goes up, Ctrl+T shows hidden files; without a terminal, print --selected
+Browse from DIR (default .) and print the path picked: type to filter, → opens, ← goes up, Ctrl+T shows hidden files, and with --multi Tab marks several; without a terminal, print --selected
 
 #### Usage
 
@@ -1487,7 +1487,8 @@ rich file [OPTIONS] [DIR]
 | `--header <TEXT>` | The prompt above the list. |
 | `--height <ROWS>` | Show at most ROWS at once (default 10), fewer when the terminal is shorter. |
 | `--value <QUERY>` | Start with QUERY typed. |
-| `--selected <PATH>` | The answer without a terminal. |
+| `--multi` | Pick several: Tab marks in any directory, Enter prints the marked paths, one per line, in the order marked. |
+| `--selected <PATH>...` | The answer without a terminal (with --multi, mark PATH; repeatable) |
 | `--all` | Show hidden files to begin with. |
 | `--directory` | Pick directories (files are not listed, unless --file is given too: then either) |
 | `--file` | Pick files (the default) |
@@ -1512,6 +1513,12 @@ Pick a directory
 
 ```sh
 rich file --directory ~
+```
+
+Pick several Markdown files
+
+```sh
+rich file --multi --extension md docs | xargs wc -l
 ```
 
 ### rich color

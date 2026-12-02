@@ -45,6 +45,59 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   attempted. `rich doctor` reports `graphics_inferred` and the mode
   `--image` would pick. A new tape, `image-pixels`, records the fallback,
   Kitty and iTerm2 (the recorder draws both protocols into its PNG).
+### Interact: `…` and show more (#433)
+
+- **One way to say something was cut**: a row too long for a list, a
+  tree, an explorer or a log ends in `…`, in the style of the cell it
+  replaces (as rich's `overflow="ellipsis"`), and what was left out is
+  counted as `… N more lines`. The kit has the pieces: `kit::clip`,
+  `kit::more`, `kit::ELLIPSIS` and `kit::Expansion` (which items are shown
+  in full, what `LogView` now expands with).
+- **Show more**: Ctrl+E (`select.more`) shows the focused row in full under
+  the list, folded to the width, in `Select`, `MultiSelect`, `TreeSelect`,
+  `DataExplorer`, `FilePicker` and the `rich choose`, `filter`, `file` and
+  `explore` commands; a `TableSelect` lists every cell of the row under its
+  heading, hidden columns too. The footer offers it when the focused row is
+  cut. A `LogView` row keeps its `(+N lines)` count in view after the `…`.
+  The list scrolls to keep the focused row in view as the block takes rows.
+  New tape: `docs/tapes/show-more.tape`.
+
+### Interact: showing and hiding a table's columns (#432)
+
+- **`TableSelect`** hides columns: Alt+H hides the focused column, Alt+S
+  shows every column again, and Alt+P steps through named sets of columns
+  (`presets`, `preset`); `hide_columns`, `set_column_hidden`,
+  `visible_columns` and `current_preset` do the same from code. With
+  `auto_hide(true)` a table wider than its list drops columns until it
+  fits, the least important first (`priorities`), never a frozen or the
+  focused column; `columns_in_view` says what is shown. The footer counts
+  what is hidden. Typing still filters by every cell; Ctrl+Y copies the
+  columns not hidden by hand. New keys `hide-column`, `show-columns` and
+  `next-preset` in context `table`; a `table` subcommand in the components
+  example, and a tape, `docs/tapes/table-columns.tape`.
+
+### Interact: several files from one picker (#455)
+
+- **`MultiFilePicker`** (`FilePicker::multiple()`): marks entries with
+  `MultiSelect`'s keys (Tab, Shift+Tab, Ctrl+A) and returns every marked
+  path, in the order marked, as a `Vec<PathBuf>`; the focused file when
+  none is marked. Marks are kept by path, so they stay while the picker
+  moves between directories, and the footer counts them all. Only what the
+  mode lets be picked is marked (never `..`). Enter gives the marks even
+  with nothing focused (a filter with no matches, an empty directory).
+  `marked(paths)` marks paths to begin with and `defaults(paths)` sets the
+  answer without a terminal.
+- **intuiTUIve's `files::pick_files`**, `pick_file`'s modal with a
+  `files::selection`: Space or Tab marks, Enter gives every marked file
+  in the order marked, as `MultiFilePicker` does (`MultiSelect::in_order`,
+  new in the core's selection).
+- **Python:** `FilePicker(multiple=True, marked=[...])` answers a list of
+  `pathlib.Path`s; a `Form`'s file field refuses one.
+- A row a multi-select cannot mark (the picker's `..`, a directory while
+  picking files) has no checkbox.
+- **`rich file --multi`** prints the marked paths, one per line, byte for
+  byte; `--selected PATH` may be repeated with it. New tape:
+  `docs/tapes/file-multi.tape`.
 ### Infrastructure: the docs deploy through rab's `sites:`, to Cloudflare too
 
 - **One descriptor, two hosts.** `rab.yml` declares the documentation site
@@ -199,6 +252,16 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   rather than 1.16 ms. Output is unchanged.
 - Sibling combinators (`+`, `~`) stay unsupported, as in Textual: matching
   them needs each node's siblings, not just its ancestors.
+### Marketplace: deployed through rab, to Cloudflare and GitHub Pages
+
+- **`docs/marketplace-repo/` mirrors the marketplace's deploy.** Its new
+  `rab.yml` names one site, `marketplace`, with its cache rules, headers and
+  two targets: Cloudflare (`marketplace.buchochelliq-labs.com`) and GitHub
+  Pages. `pages.yml` deploys it through rab's `deploy-site` action, and
+  `rab-build.yml` is rab's own workflow. The listings (`packages/*.json`)
+  are revalidated within a minute, since each changes when a version is
+  added or yanked. The vendored `.github/rab/` itself is not mirrored:
+  `release.py install` writes it.
 
 ### Core: password prompts and your own checks (upstream parity)
 

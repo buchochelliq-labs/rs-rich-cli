@@ -94,9 +94,12 @@ on:
 permissions:
   contents: read
 
+# Deploys (pushes to main, release tags) queue one at a time in `pages`. A pull
+# request's build gets its own group: in the shared one, GitHub keeps a single
+# pending run, so every PR's build cancelled the one queued before it.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('docs-pr-{0}', github.event.pull_request.number) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # A new release's docs: rebuild and publish the site from main.

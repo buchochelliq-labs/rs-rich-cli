@@ -1,27 +1,42 @@
-# Publish the marketplace's web site to GitHub Pages:
-# https://buchochelliq-labs.github.io/rs-rich-marketplace/
+# Deploy the marketplace's web site: rab.yml's `marketplace` site, to
+# Cloudflare (https://marketplace.buchochelliq-labs.com/) and to GitHub Pages
+# as a mirror (https://buchochelliq-labs.github.io/rs-rich-marketplace/).
 #
 # This workflow belongs to the rs-rich-marketplace repository; rs-rich-cli
 # keeps a copy in docs/marketplace-repo/ (see the README there).
 #
-# scripts/build_site.py assembles the site: site/ (the search page), the
+# scripts/build_site.py assembles the site once: site/ (the search page), the
 # signed index.json and index.json.minisig as committed, keys/, and each
 # listing as the index signed it (from git history when packages/ has moved
 # on since the last signing), so the page reads everything from its own
-# origin. Only stats.json comes from elsewhere, at runtime, from the
-# `stats` branch. The page is a viewer: `rich plugin install` verifies the
+# origin. Only stats.json comes from elsewhere, at runtime, from the `stats`
+# branch. The page is a viewer: `rich plugin install` verifies the
 # signature, and nothing here signs anything.
 #
-# It runs on a push to main that touches the site, the index, its
-# signature or the keys, and by hand. The signer's commit to main
-# (sign-index.yml, pushed with its GitHub App's token) changes index.json, so it
-# starts this workflow and the site follows the new index: that is
-# intended. This workflow pushes nothing and makes no release, tag or
-# discussion, so it starts no other workflow; it needs no secret and no
-# environment but `github-pages`.
+# Each host's job deploys those same bytes with rab's deploy-site action
+# (installed in .github/rab/), which writes the host's own files from
+# rab.yml's cache and header rules (Cloudflare's _headers; Pages ignores
+# them), deploys, and fetches index.json and index.json.minisig back to check
+# the host serves what was built.
 #
-# One-time setup: Settings > Pages > Build and deployment > Source:
-# "GitHub Actions".
+# It runs:
+# - on a push to main that touches the site, the index, its signature, the
+#   keys or the deployment (the signer's commit, pushed with its GitHub
+#   App's token, starts it: that is intended);
+# - when "Sign the index" finishes successfully, so the served index is
+#   never older than the committed one even if the signer's push did not
+#   start a run (the duplicate deploy, when it did, is harmless);
+# - by hand.
+# This workflow pushes nothing and makes no release, tag or discussion, so
+# it starts no other workflow.
+#
+# Cloudflare's secrets live in the protected `marketplace-deploy`
+# environment; until the maintainer adds them (README, "Deploying"), its job
+# says so and skips. Pages needs no secret, only the `github-pages`
+# environment. One-time setup for Pages: Settings > Pages > Build and
+# deployment > Source: "GitHub Actions".
+#
+# Every action is pinned to a full commit SHA (the tag in the comment).
 name: Pages
 
 on:
@@ -34,14 +49,18 @@ on:
       - "keys/**"
       - "scripts/build_site.py"
       - ".github/workflows/pages.yml"
+      - "rab.yml"
+      - ".github/rab/**"
+  workflow_run:
+    workflows: ["Sign the index"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-# One deployment at a time; a newer push waits rather than cancelling one
+# One deployment at a time; a newer run waits rather than cancelling one
 # that is half done.
 concurrency:
   group: pages
@@ -50,41 +69,114 @@ concurrency:
 jobs:
   build:
     name: build the site
-    if: github.ref == 'refs/heads/main'
+    # From main only; after "Sign the index", only when it succeeded. A
+    # workflow_run checks out main's newest commit, the signer's included.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           # The history, so a listing changed since the last signing is
           # served as the index signed it.
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
       - name: Assemble the site and the signed index
-        run: python3 scripts/build_site.py --output "$RUNNER_TEMP/site"
+        run: python3 scripts/build_site.py --output _site
 
-      - uses: actions/upload-pages-artifact@v5
+      # Handed to every deploy job, so each host gets the same bytes.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: ${{ runner.temp }}/site
+          name: site-marketplace
+          path: _site
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
-  deploy:
+  deploy-pages:
     name: deploy to pages
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.url }}
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5
+      # rab.yml and the installed deploy-site action.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-marketplace
+          path: _site
+      # actions/upload-pages-artifact and actions/deploy-pages, then checks
+      # Pages serves the built index and signature.
+      - id: deploy
+        uses: ./.github/rab/deploy-site
+        with:
+          site: marketplace
+          target: github-pages
+          dir: _site
+
+  deploy-cloudflare:
+    name: deploy to cloudflare
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    environment:
+      name: marketplace-deploy
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      # Only whether each secret is set is read, never its value.
+      - id: secrets
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          if [ "$HAS_TOKEN" = true ] && [ "$HAS_ACCOUNT" = true ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Cloudflare deploy skipped::the marketplace-deploy environment has no CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID secret; add both to deploy the site to Cloudflare (README, Deploying)"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-marketplace
+          path: _site
+      # Writes _headers from rab.yml, deploys the assets-only Worker with
+      # the wrangler locked in deploy-site/package-lock.json, and checks
+      # marketplace.buchochelliq-labs.com serves the built index and
+      # signature. The credentials reach only the deploy step.
+      - id: deploy
+        if: steps.secrets.outputs.ready == 'true'
+        uses: ./.github/rab/deploy-site
+        with:
+          site: marketplace
+          target: cloudflare
+          dir: _site
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
