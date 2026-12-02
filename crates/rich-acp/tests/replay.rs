@@ -569,7 +569,8 @@ fn cancelling_an_agent_that_stopped_reading_fails() {
     let (agent, replay) = start(transcript, None, Arc::clone(&recorder));
     init(&agent, ClientCapabilities::none());
     // The step that closes the input runs right after `initialize`'s
-    // answer; give it a moment.
+    // answer; give it a moment. A cancel sent before it closes is written
+    // but never read, so the agent sees nothing either way.
     let mut sent = Ok(());
     for _ in 0..200 {
         sent = agent.cancel(&SessionId::from("s"));

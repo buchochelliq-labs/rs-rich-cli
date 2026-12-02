@@ -11,7 +11,8 @@
 //!   messages that are not JSON);
 //! - `{"quiet": ms}`: the client must send nothing for this long;
 //! - `{"close": "input"}`: the agent stops reading, as one that closed
-//!   its standard input: whatever the client sends from then on fails to
+//!   its standard input: what the client sent that the agent had not yet
+//!   read is dropped unread, and whatever it sends from then on fails to
 //!   write;
 //! - `{"close": "output"}`: the agent closes its output, as one that
 //!   exited: the client sees the connection close;
@@ -55,11 +56,10 @@
 
 use std::fmt;
 use std::io::{BufRead, BufReader, Write};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
@@ -208,45 +208,69 @@ pub fn connect_with(
             }
         })?;
     let steps = transcript.steps;
-    let closed = Arc::new(AtomicBool::new(false));
+    let gate = Arc::new(Mutex::new(Gate::default()));
     let input = Input {
         pipe: to_agent,
-        closed: Arc::clone(&closed),
+        gate: Arc::clone(&gate),
     };
     let replay = thread::Builder::new()
         .name("acp-replay".into())
         .spawn(move || {
             let mut output: Option<Box<dyn Write + Send>> = Some(Box::new(to_client));
-            let result = replay(steps, &mut output, received, timeout, &closed);
+            let mut inbox = Inbox {
+                received,
+                taken: 0,
+                unread: 0,
+            };
+            let result = replay(steps, &mut output, &mut inbox, timeout, &gate);
             (result, output)
         })?;
     let connection = Connection::from_streams(from_agent, input, client)?;
     Ok((connection, FakeAgent { replay }))
 }
 
+/// Whether the fake agent's input is closed, and how much the client had
+/// written to it. A client write and a `close` step each take it whole,
+/// so a line is either written before the close or refused after it,
+/// never half of each.
+#[derive(Default)]
+struct Gate {
+    closed: bool,
+    /// Lines written, each ended by a newline.
+    lines: u64,
+    /// Whether a line is half written (its newline not yet sent).
+    partial: bool,
+}
+
+impl Gate {
+    fn lock(gate: &Mutex<Gate>) -> std::sync::MutexGuard<'_, Gate> {
+        gate.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
 /// The fake agent's standard input, as the client writes it: it fails
 /// once a `close` step has closed it.
 struct Input<W> {
     pipe: W,
-    closed: Arc<AtomicBool>,
+    gate: Arc<Mutex<Gate>>,
 }
 
-impl<W: Write> Input<W> {
-    fn open(&self) -> std::io::Result<()> {
-        if self.closed.load(Ordering::SeqCst) {
+impl<W: Write> Write for Input<W> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        let mut gate = Gate::lock(&self.gate);
+        if gate.closed {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::BrokenPipe,
                 "the agent closed its input",
             ));
         }
-        Ok(())
-    }
-}
-
-impl<W: Write> Write for Input<W> {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.open()?;
-        self.pipe.write(buf)
+        let n = self.pipe.write(buf)?;
+        let written = &buf[..n];
+        gate.lines += written.iter().filter(|&&b| b == b'\n').count() as u64;
+        if let Some(&last) = written.last() {
+            gate.partial = last != b'\n';
+        }
+        Ok(n)
     }
 
     // A pipe holds nothing back to flush: what was written is the
@@ -256,12 +280,57 @@ impl<W: Write> Write for Input<W> {
     }
 }
 
+/// What the client sent, line by line, as the fake agent reads it.
+struct Inbox {
+    received: Receiver<String>,
+    /// Lines taken from `received` so far.
+    taken: u64,
+    /// Lines still to come that were written before the agent closed its
+    /// input: it never read them, so they are dropped.
+    unread: u64,
+}
+
+impl Inbox {
+    /// Closes the agent's input: from now on the client's writes fail,
+    /// and what it wrote that the agent has not read is dropped. Which of
+    /// the client's lines get in before the close is down to timing; once
+    /// closed, none reach a later step either way.
+    fn close(&mut self, gate: &Mutex<Gate>) {
+        let mut gate = Gate::lock(gate);
+        gate.closed = true;
+        let written = gate.lines + u64::from(gate.partial);
+        self.unread = written.saturating_sub(self.taken);
+    }
+
+    /// The next line the agent reads, waiting up to `timeout` (`None`:
+    /// for ever).
+    fn recv(&mut self, timeout: Option<Duration>) -> Result<String, RecvTimeoutError> {
+        let deadline = timeout.map(|timeout| Instant::now() + timeout);
+        loop {
+            let line = match deadline {
+                Some(deadline) => self
+                    .received
+                    .recv_timeout(deadline.saturating_duration_since(Instant::now())),
+                None => self
+                    .received
+                    .recv()
+                    .map_err(|_| RecvTimeoutError::Disconnected),
+            }?;
+            self.taken += 1;
+            if self.unread == 0 {
+                return Ok(line);
+            }
+            self.unread -= 1;
+        }
+    }
+}
+
 fn replay(
     steps: Vec<Value>,
     output: &mut Option<Box<dyn Write + Send>>,
-    received: Receiver<String>,
+    inbox: &mut Inbox,
     timeout: Option<Duration>,
-    closed: &AtomicBool,
+    gate: &Mutex<Gate>,
 ) -> Result<(), ReplayError> {
     for (n, step) in steps.into_iter().enumerate() {
         let n = n + 1;
@@ -278,11 +347,7 @@ fn replay(
             writeln!(out, "{line}").map_err(|e| fail(e.to_string()))?;
             out.flush().map_err(|e| fail(e.to_string()))?;
         } else if let Some(expected) = step.get("client") {
-            let line = match timeout {
-                Some(timeout) => received.recv_timeout(timeout),
-                None => received.recv().map_err(|_| RecvTimeoutError::Disconnected),
-            };
-            let line = match line {
+            let line = match inbox.recv(timeout) {
                 Ok(line) => line,
                 Err(RecvTimeoutError::Timeout) => {
                     return Err(fail(format!("nothing came, expected {expected}")));
@@ -297,12 +362,12 @@ fn replay(
                 return Err(fail(format!("\n expected {expected}\n      got {actual}")));
             }
         } else if let Some(ms) = step.get("quiet").and_then(Value::as_u64) {
-            if let Ok(line) = received.recv_timeout(Duration::from_millis(ms)) {
+            if let Ok(line) = inbox.recv(Some(Duration::from_millis(ms))) {
                 return Err(fail(format!("expected nothing, got {}", line.trim())));
             }
         } else if let Some(what) = step.get("close") {
             match what.as_str() {
-                Some("input") => closed.store(true, Ordering::SeqCst),
+                Some("input") => inbox.close(gate),
                 Some("output") => drop(output.take()),
                 _ => return Err(fail(format!("close \"input\" or \"output\", not {what}"))),
             }
@@ -325,5 +390,54 @@ pub fn matches(expected: &Value, actual: &Value) -> bool {
                 && expected.iter().zip(actual).all(|(e, a)| matches(e, a))
         }
         _ => expected == actual,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn inbox() -> (Inbox, mpsc::Sender<String>) {
+        let (tx, received) = mpsc::channel();
+        let inbox = Inbox {
+            received,
+            taken: 0,
+            unread: 0,
+        };
+        (inbox, tx)
+    }
+
+    /// What the client wrote before the agent closed its input, but the
+    /// agent had not read, is dropped however late it arrives; nothing
+    /// can be written after.
+    #[test]
+    fn closing_the_input_drops_what_was_not_read() {
+        let gate = Arc::new(Mutex::new(Gate::default()));
+        let mut input = Input {
+            pipe: Vec::new(),
+            gate: Arc::clone(&gate),
+        };
+        let (mut inbox, tx) = inbox();
+        input.write_all(b"read\n").unwrap();
+        tx.send("read\n".into()).unwrap();
+        assert_eq!(inbox.recv(Some(Duration::ZERO)).unwrap(), "read\n");
+        input.write_all(b"unread\nhalf").unwrap();
+        inbox.close(&gate);
+        let refused = input.write_all(b" a line\n").unwrap_err();
+        assert_eq!(refused.kind(), std::io::ErrorKind::BrokenPipe);
+        // The pipe's reader hands the lines over only now.
+        tx.send("unread\n".into()).unwrap();
+        tx.send("half".into()).unwrap();
+        let quiet = inbox.recv(Some(Duration::from_millis(10)));
+        assert_eq!(quiet, Err(RecvTimeoutError::Timeout));
+    }
+
+    #[test]
+    fn closing_with_nothing_unread_drops_nothing() {
+        let gate = Mutex::new(Gate::default());
+        let (mut inbox, tx) = inbox();
+        inbox.close(&gate);
+        tx.send("after\n".into()).unwrap();
+        assert_eq!(inbox.recv(None).unwrap(), "after\n");
     }
 }

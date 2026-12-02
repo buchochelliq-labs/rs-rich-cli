@@ -2015,8 +2015,7 @@ fn lockfile(dir: &Path) -> Outcome<Lockfile> {
 
 /// The marketplace's own web site: where `rich plugin search` points first
 /// when nothing matches, and `rich plugin --help`'s "On the web".
-pub(crate) const MARKETPLACE_SITE: &str =
-    "https://buchochelliq-labs.github.io/rs-rich-marketplace/";
+pub(crate) const MARKETPLACE_SITE: &str = "https://marketplace.buchochelliq-labs.com/";
 
 /// The docs site's Marketplace page, the second place on the web.
 pub(crate) const MARKETPLACE_PAGE: &str =
