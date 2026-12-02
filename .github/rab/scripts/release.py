@@ -190,7 +190,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
-VERSION = "2.4.0"
+VERSION = "2.4.1"
 CONFIG = "rab.yml"
 # release-kit 1.x's name for it: still read, with a warning, until rab 3.0.0.
 OLD_CONFIG = "release-kit.yml"
@@ -3007,6 +3007,12 @@ WRANGLER_ENV = "RAB_WRANGLER"  # the wrangler command to run instead (the action
 # assets, so the date changes nothing it does; moved with WRANGLER_VERSION.
 COMPATIBILITY_DATE = "2026-11-01"
 CLOUDFLARE_ENV = ("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID")
+# Fields every target takes, whatever its kind.
+TARGET_KEYS = {"kind", "name", "verify_timeout"}
+VERIFY_TIMEOUT_MAX = 1800  # seconds: half an hour is the longest a target may ask `verify` to wait
+# The artifact actions/upload-pages-artifact uploads and actions/deploy-pages
+# deploys (both actions' default name).
+PAGES_ARTIFACT = "github-pages"
 
 
 @dataclass(frozen=True)
@@ -3085,6 +3091,13 @@ class SiteHost:
     required = frozenset()    # target fields besides `kind` (and the optional `name`)
     optional = frozenset()
     applies_headers = True    # whether the host serves `cache` and `headers`
+    # How long `verify` waits for the host to serve a new deploy: the first
+    # retry `verify_delay` seconds after the first fetch, each later wait twice
+    # the one before up to `verify_max_delay`, `verify_timeout` seconds in all.
+    # A target's own `verify_timeout` replaces the default.
+    verify_timeout = 60
+    verify_delay = 6
+    verify_max_delay = 6
 
     def target_errors(self, where, target):
         """What is wrong with this target's own fields, as messages."""
@@ -3195,6 +3208,12 @@ class GitHubPages(SiteHost):
     kind = "github-pages"
     optional = frozenset({"url"})
     applies_headers = False
+    # Pages can take minutes to switch to a new deploy after deploy-pages
+    # reports success (rs-rich-cli's docs still served the old index.html a
+    # minute after one): wait up to five, backing off to 30 s between tries.
+    verify_timeout = 300
+    verify_delay = 5
+    verify_max_delay = 30
 
     def target_errors(self, where, target):
         url = target.get("url")
@@ -3355,8 +3374,14 @@ def site_errors(entries):
             names.add(tname)
             if missing := host.required - target.keys():
                 errors.append(f"{label}: {kind} needs {', '.join(sorted(missing))}")
-            if unknown := target.keys() - host.required - host.optional - {"kind", "name"}:
+            if unknown := target.keys() - host.required - host.optional - TARGET_KEYS:
                 errors.append(f"{label}: {kind} does not take {', '.join(sorted(map(str, unknown)))}")
+            timeout = target.get("verify_timeout")
+            if "verify_timeout" in target and (isinstance(timeout, bool) or not isinstance(timeout, int)
+                                               or not 0 <= timeout <= VERIFY_TIMEOUT_MAX):
+                errors.append(f"{label}: verify_timeout is how long `verify` waits for the host to serve the "
+                              f"deploy, in whole seconds, 0 to {VERIFY_TIMEOUT_MAX} ({kind}'s default: "
+                              f"{host.verify_timeout})")
             errors += host.target_errors(label, target)
     return errors
 
@@ -3400,6 +3425,7 @@ def site_plan(read, base, only_site=None, only_target=None):
             host = SITE_HOSTS[target["kind"]]
             entry["targets"].append({
                 "name": target_name(target), "kind": host.kind, "url": host.url(site, target),
+                "verify_timeout": target.get("verify_timeout", host.verify_timeout),
                 "files": host.files(site, target),
                 "ignored": [] if host.applies_headers else [k for k in ("cache", "headers") if getattr(site, k)],
                 **host.plan(site, target, directory)})
@@ -3457,11 +3483,35 @@ def site_fetch(url):
         return 0, str(error.reason).encode()
 
 
-def verify_site(site, directory, base_url, fetch=site_fetch, tries=10, delay=6, sleep=time.sleep):
+def verify_waits(timeout, delay, max_delay):
+    """The pauses between `verify`'s tries: `delay` first, each later one
+    twice the one before up to `max_delay`, the last cut short so they add up
+    to `timeout` exactly. A timeout of 0 is a single try."""
+    waits, total = [], 0
+    while total < timeout:
+        wait = min(delay, max_delay, timeout - total)
+        waits.append(wait)
+        total += wait
+        delay *= 2
+    return waits
+
+
+def target_verify_waits(target):
+    """`verify_waits` for a target: its host's schedule, over the target's
+    own `verify_timeout` when it has one."""
+    host = SITE_HOSTS[target["kind"]]
+    return verify_waits(target.get("verify_timeout", host.verify_timeout), host.verify_delay,
+                        host.verify_max_delay)
+
+
+def verify_site(site, directory, base_url, fetch=site_fetch, waits=None, sleep=time.sleep, progress=None):
     """Fetch each `verify` file back from `base_url` and compare its SHA-256
-    with the built file's, retrying while the host catches up. Returns the
-    lines to print; raises when a file still differs."""
+    with the built file's, retrying after each of `waits` (seconds; default:
+    about a minute, 6 s apart) while the host catches up. `progress` gets a
+    line before each wait. Returns the lines to print; raises when a file
+    still differs once the waits are spent."""
     directory = Path(directory)
+    waits = verify_waits(60, 6, 6) if waits is None else list(waits)
     want = {}
     for file in site.verify:
         local = directory / file
@@ -3473,6 +3523,7 @@ def verify_site(site, directory, base_url, fetch=site_fetch, tries=10, delay=6, 
         return [f"site {site.name}: nothing to verify (no `verify:` files)"]
     base = base_url.rstrip("/") + "/"
     pending, problems, lines = dict(want), {}, []
+    tries = len(waits) + 1
     for attempt in range(tries):
         bust = f"rab-verify={int(time.time())}-{attempt}"
         for file in list(pending):
@@ -3488,10 +3539,64 @@ def verify_site(site, directory, base_url, fetch=site_fetch, tries=10, delay=6, 
                     + f", built {pending[file]}"
         if not pending:
             return lines
-        if attempt + 1 < tries:
-            sleep(delay)
-    raise RuntimeError(f"site {site.name}: {base} does not serve what was built, after {tries} tries:\n"
-                       + "\n".join(f"  {file}: {problem}" for file, problem in sorted(problems.items())))
+        if attempt < len(waits):
+            if progress:
+                progress(f"{base}: {', '.join(sorted(pending))} not yet as built (try {attempt + 1} of {tries}); "
+                         f"trying again in {waits[attempt]} s")
+            sleep(waits[attempt])
+    raise RuntimeError(f"site {site.name}: {base} does not serve what was built, after {tries} tries over "
+                       f"{sum(waits)} s:\n"
+                       + "\n".join(f"  {file}: {problem}" for file, problem in sorted(problems.items()))
+                       + "\n(a host that is slow to switch to a new deploy needs a longer `verify_timeout` "
+                       f"on the target, at most {VERIFY_TIMEOUT_MAX} s)")
+
+
+def artifacts_fetch(url, timeout=30):
+    """(status, JSON or None) of a GET on the GitHub API, with GITHUB_TOKEN
+    (or GH_TOKEN) when set. Any failure to get an answer, a stalled response
+    included, is (0, None): the caller's check is best effort."""
+    headers = {"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json",
+               "X-GitHub-Api-Version": "2022-11-28"}
+    if token := os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN"):
+        headers["Authorization"] = f"Bearer {token}"
+    try:
+        with urlopen(Request(url, headers=headers), timeout=timeout) as response:
+            return response.status, json.loads(response.read())
+    except HTTPError as error:
+        return error.code, None
+    except (OSError, ValueError):  # URLError, TimeoutError, a reset connection, a body that is not JSON
+        return 0, None
+
+
+def wait_for_artifact(name, repository, run_id, api="https://api.github.com", fetch=artifacts_fetch,
+                      timeout=120, delay=5, sleep=time.sleep, clock=time.monotonic):
+    """Wait until the workflow run lists the artifact `name`, so that
+    deploy-pages, which looks it up right after upload-pages-artifact, finds
+    it (GitHub's listing can lag an upload by seconds). Returns (listed,
+    message). Best effort: a token that cannot list artifacts, or a listing
+    that stays empty, is reported and the deploy goes ahead. `timeout` bounds
+    the whole wait, requests included: each request gets at most what is left
+    of it, so a slow API cannot hold the deploy back longer."""
+    url = (f"{api.rstrip('/')}/repos/{repository}/actions/runs/{quote(str(run_id))}/artifacts"
+           f"?name={quote(name)}&per_page=100")
+    start = clock()
+
+    def left():
+        return timeout - (clock() - start)
+
+    while True:
+        status, data = fetch(url, timeout=max(1, min(30, left())))
+        waited = round(clock() - start)
+        if status in (401, 403, 404):
+            return False, (f"cannot list run {run_id}'s artifacts (HTTP {status}; the job needs `actions: read`): "
+                           f"deploying without waiting for {name}")
+        artifacts = data.get("artifacts", []) if status == 200 and isinstance(data, dict) else []
+        if any(a.get("name") == name and not a.get("expired") for a in artifacts if isinstance(a, dict)):
+            return True, f"run {run_id} lists artifact {name}" + (f" (after {waited} s)" if waited else "")
+        if left() <= 0:
+            problem = f"HTTP {status}" if status != 200 else "not listed"
+            return False, f"artifact {name}: {problem} after {waited} s; deploying anyway"
+        sleep(min(delay, left()))
 
 
 def deploy_site(site, target, base, directory=None, url=None, verify=True):
@@ -3502,7 +3607,8 @@ def deploy_site(site, target, base, directory=None, url=None, verify=True):
     render_site(site, target, directory)  # checks the directory and its verify files first
     served = host.deploy(site, target, directory)
     if verify:
-        for line in verify_site(site, directory, url or served):
+        for line in verify_site(site, directory, url or served, waits=target_verify_waits(target),
+                                progress=lambda line: print(line, flush=True)):
             print(line, flush=True)
     return url or served
 
@@ -3512,6 +3618,18 @@ def site_command(args):
     read, base = files_on_disk(), root()
     if args.site_command == "plan":
         print(json.dumps(site_plan(read, base, args.site, args.target), indent=2))
+        return
+    if args.site_command == "wait-artifact":
+        missing = [name for name in ("GITHUB_REPOSITORY", "GITHUB_RUN_ID") if not os.environ.get(name)]
+        if missing:
+            raise ValueError(f"site wait-artifact runs in a workflow: {' and '.join(missing)} not set")
+        listed, message = wait_for_artifact(args.name, os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_RUN_ID"],
+                                            os.environ.get("GITHUB_API_URL") or "https://api.github.com",
+                                            timeout=args.timeout)
+        print(message if listed else f"::warning::{message}")
+        if output := os.environ.get("GITHUB_OUTPUT"):
+            with open(output, "a", encoding="utf-8") as handle:
+                handle.write(f"listed={str(listed).lower()}\n")
         return
     site = find_site(read, args.site)
     if args.site_command == "build":
@@ -3549,8 +3667,13 @@ def site_command(args):
         if not url:
             raise ValueError(f"site {site.name} ({target_name(target)}): pass --url; the address is known only "
                              "once deployed")
-        for line in verify_site(site, Path(args.dir) if args.dir else base / site.root, url):
-            print(line)
+        if args.timeout is not None and not 0 <= args.timeout <= VERIFY_TIMEOUT_MAX:
+            raise ValueError(f"--timeout is whole seconds, 0 to {VERIFY_TIMEOUT_MAX}")
+        waits = target_verify_waits(target) if args.timeout is None else verify_waits(
+            args.timeout, host.verify_delay, host.verify_max_delay)
+        for line in verify_site(site, Path(args.dir) if args.dir else base / site.root, url, waits=waits,
+                                progress=lambda line: print(line, flush=True)):
+            print(line, flush=True)
 
 
 def site_parser(commands):
@@ -3580,6 +3703,12 @@ def site_parser(commands):
     verifier.add_argument("--target", required=True)
     verifier.add_argument("--dir", help="the built directory (default: the site's root)")
     verifier.add_argument("--url", help="the site's address (default: the target's domain or url)")
+    verifier.add_argument("--timeout", type=int, help="seconds to wait for the host to serve the build "
+                          "(default: the target's verify_timeout, else its kind's)")
+    waiter = sub.add_parser("wait-artifact", help="in a workflow: wait until this run lists an artifact "
+                            "(the deploy-site action, before actions/deploy-pages)")
+    waiter.add_argument("--name", default=PAGES_ARTIFACT)
+    waiter.add_argument("--timeout", type=int, default=120, help="seconds to wait (default: 120)")
 
 
 # ---------------------------------------------------------------------------
