@@ -58,17 +58,17 @@ jobs:
       # repository cannot use a private repository's action, so it is
       # checked out with a token from the Trim CI GitHub App:
       # installed on buchochelliq-labs/rs-trim-ci only, Contents: read, its
-      # client ID in the variable TRIM_CI_APP_CLIENT_ID and its key in
-      # the secret TRIM_CI_APP_PRIVATE_KEY. The token lasts an hour and
-      # is narrowed here to that one repository and permission. Runs
-      # without the secret (Dependabot unless it is also a Dependabot
-      # secret, fork pull requests) fall back to a full run below.
+      # client ID and key in the repository secrets TRIM_CI_APP_CLIENT_ID
+      # and TRIM_CI_APP_PRIVATE_KEY. The token lasts an hour and is
+      # narrowed here to that one repository and permission. Runs without
+      # the secrets (Dependabot unless both are also Dependabot secrets,
+      # fork pull requests) fall back to a full run below.
       - name: Mint a token to read rs-trim-ci
         id: app-token
         continue-on-error: true
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
-          client-id: ${{ vars.TRIM_CI_APP_CLIENT_ID }}
+          client-id: ${{ secrets.TRIM_CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.TRIM_CI_APP_PRIVATE_KEY }}
           owner: buchochelliq-labs
           repositories: rs-trim-ci
@@ -1191,7 +1191,7 @@ jobs:
         continue-on-error: true
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
-          client-id: ${{ vars.TRIM_CI_APP_CLIENT_ID }}
+          client-id: ${{ secrets.TRIM_CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.TRIM_CI_APP_PRIVATE_KEY }}
           owner: buchochelliq-labs
           repositories: rs-trim-ci
