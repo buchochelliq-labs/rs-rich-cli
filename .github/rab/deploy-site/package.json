@@ -1,0 +1,8 @@
+{
+  "name": "rab-deploy-site",
+  "private": true,
+  "description": "The wrangler the deploy-site action runs, locked with every dependency's integrity hash. Installed with `npm ci --ignore-scripts` into a temporary directory, never here.",
+  "dependencies": {
+    "wrangler": "4.169.1"
+  }
+}
