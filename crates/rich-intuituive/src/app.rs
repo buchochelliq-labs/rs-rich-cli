@@ -4856,6 +4856,7 @@ impl App {
                 inline: self.inline.is_some(),
             }),
             chain: Vec::new(),
+            inks: Vec::new(),
             announcements: Vec::new(),
             hidden: 0,
             hidden_rects: Vec::new(),

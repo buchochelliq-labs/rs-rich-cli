@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+<<<<<<< HEAD
 ### Infrastructure: the docs deploy through rab's `sites:`, to Cloudflare too
 
 - **One descriptor, two hosts.** `rab.yml` declares the documentation site
@@ -31,6 +32,25 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   only under `/rs-rich-cli/` (Pages), and `docs.yml` now runs when `rab.yml`
   or the installed kit changes.
 
+=======
+### intuiTUIve: `text-opacity`, and faster stylesheet styles (#812)
+
+- **`text-opacity`** in stylesheets: a node's text faded that far into the
+  ground under it (`text-opacity: 50%`), its background left as it is.
+  Applied with `tint` and before `opacity`, as Textual does.
+- **A stylesheet's effects blend with the colours around them.** A node's
+  `text-opacity`, `opacity`, `tint` and `hatch` now fade into the text and
+  background colours a node around it gives, not the screen's, and keep the
+  text colour it inherits.
+- **Style resolution looks only at a node's own rules.** Once per node and
+  sheet (and `@media` change), the rules with colours that could ever match
+  the node are kept; working out its style when it draws looks at those
+  alone, not the whole sheet. With 60 labels restyled each frame against
+  1,203 rules (`tests/sheet_bench.rs`, new), a frame takes about 190 µs
+  rather than 1.16 ms. Output is unchanged.
+- Sibling combinators (`+`, `~`) stay unsupported, as in Textual: matching
+  them needs each node's siblings, not just its ancestors.
+>>>>>>> origin/main
 ### Core: password prompts and your own checks (upstream parity)
 
 - **Hidden input (#912).** `Prompt::hidden(true)` (and on `Confirm`,
