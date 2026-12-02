@@ -172,7 +172,11 @@ pub(super) struct Reader {
 
 impl Reader {
     pub(super) fn open() -> io::Result<Reader> {
-        let tty = termion::get_tty()?;
+        Reader::with_tty(termion::get_tty()?)
+    }
+
+    fn with_tty(tty: File) -> io::Result<Reader> {
+        let _ = super::read_without_waiting(&tty);
         let (resized, notify) = UnixStream::pair()?;
         resized.set_nonblocking(true)?;
         notify.set_nonblocking(true)?;
@@ -230,7 +234,17 @@ impl Reader {
                 self.pending.extend_from_slice(&buffer[..read]);
                 Ok(())
             }
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => Ok(()),
+            // Gone since the poll said it was there (a suspend's way back
+            // can discard waiting input): nothing, rather than a read that
+            // waits for the next key with the redraw held up behind it.
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::Interrupted | io::ErrorKind::WouldBlock
+                ) =>
+            {
+                Ok(())
+            }
             Err(e) => Err(e),
         }
     }
@@ -373,6 +387,32 @@ mod tests {
             parse(b"\x1b[57399u"),
             Some(termion::event::Event::Unsupported(_)) | None
         ));
+    }
+
+    /// Input the poll saw, discarded before the read (as a resume from a
+    /// suspend can): the read finds nothing, and does not wait for the
+    /// next key.
+    #[test]
+    #[allow(unsafe_code)] // tcflush, on the reader's own descriptor.
+    fn input_discarded_after_the_poll_is_nothing() {
+        use std::io::Write;
+        let (mut terminal, tty) = crate::session::test_pty();
+        let mut reader = Reader::with_tty(tty).expect("a reader");
+        terminal.write_all(b"x\n").unwrap();
+        let (input, _) = reader.wait(Duration::from_secs(5), None).unwrap();
+        assert!(input, "the input never came");
+        // SAFETY: discards the terminal's waiting input; the descriptor is
+        // the reader's.
+        assert_eq!(
+            unsafe { libc::tcflush(reader.tty.as_raw_fd(), libc::TCIFLUSH) },
+            0
+        );
+        let read = crate::session::without_waiting(move || {
+            let filled = reader.fill().map_err(|e| e.to_string());
+            (filled, reader.pending.len())
+        });
+        assert_eq!(read, Some((Ok(()), 0)), "the read waited for input");
+        drop(terminal);
     }
 
     #[test]
