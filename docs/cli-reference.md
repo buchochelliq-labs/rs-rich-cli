@@ -2545,7 +2545,7 @@ rich plugin COMMAND [ARGS] [--marketplace LOCATION] [--marketplace-keys FILE] [-
 
 #### On the web
 
-The marketplace's own site, https://buchochelliq-labs.github.io/rs-rich-marketplace/, searches and filters the same signed index in a browser; so does the docs site's Marketplace page, https://buchochelliq-labs.github.io/rs-rich-cli/latest/marketplace/. Both only show it: `rich plugin install` checks the signature.
+The marketplace's own site, https://marketplace.buchochelliq-labs.com/, searches and filters the same signed index in a browser; so does the docs site's Marketplace page, https://buchochelliq-labs.github.io/rs-rich-cli/latest/marketplace/. Both only show it: `rich plugin install` checks the signature.
 
 #### Environment
 

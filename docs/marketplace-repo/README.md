@@ -77,7 +77,7 @@ maintainer adds the `name-approved` label. Adding, changing or removing a listin
 separate one from `tier-approved`.
 
 The marketplace also has its own web site,
-[buchochelliq-labs.github.io/rs-rich-marketplace](https://buchochelliq-labs.github.io/rs-rich-marketplace/),
+[marketplace.buchochelliq-labs.com](https://marketplace.buchochelliq-labs.com/),
 which searches and filters the index in the browser. It is only a viewer:
 `rich plugin install` verifies the index's signature. Two workflows look
 after it, with no secret:
