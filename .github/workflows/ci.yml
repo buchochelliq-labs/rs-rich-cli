@@ -31,8 +31,102 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # rs-trim-ci (trim.yml): which jobs this change needs. Pull requests run
+  # the jobs their changed crates (and everything depending on them) and
+  # changed paths feed; pushes to main, tags, manual runs and the release's
+  # workflow_call run everything. Every job below waits for this plan, and
+  # `ci-ok` checks each result against it.
+  trim:
+    name: plan the run (rs-trim-ci)
+    runs-on: ubuntu-24.04
+    outputs:
+      # The tool's plan, or the fallback's full run (one of the two is set).
+      full: ${{ steps.trim.outcome == 'success' && steps.trim.outputs.full || steps.fallback.outputs.full }}
+      jobs: ${{ steps.trim.outcome == 'success' && steps.trim.outputs.jobs || steps.fallback.outputs.jobs }}
+      matrices: ${{ steps.trim.outcome == 'success' && steps.trim.outputs.matrices || steps.fallback.outputs.matrices }}
+      cargo_args: ${{ steps.trim.outcome == 'success' && steps.trim.outputs.job-cargo-args || steps.fallback.outputs.job-cargo-args }}
+      packages: ${{ steps.trim.outcome == 'success' && steps.trim.outputs.packages || steps.fallback.outputs.packages }}
+      plan: ${{ steps.trim.outcome == 'success' && steps.trim.outputs.plan || '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.checkout_ref || github.ref }}
+          # The merge base with the pull request's base.
+          fetch-depth: 0
+
+      # rs-trim-ci is private while the org dogfoods it, and a public
+      # repository cannot use a private repository's action, so it is
+      # checked out with a token from the Trim CI GitHub App:
+      # installed on buchochelliq-labs/rs-trim-ci only, Contents: read, its
+      # client ID in the variable TRIM_CI_APP_CLIENT_ID and its key in
+      # the secret TRIM_CI_APP_PRIVATE_KEY. The token lasts an hour and
+      # is narrowed here to that one repository and permission. Runs
+      # without the secret (Dependabot unless it is also a Dependabot
+      # secret, fork pull requests) fall back to a full run below.
+      - name: Mint a token to read rs-trim-ci
+        id: app-token
+        continue-on-error: true
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.TRIM_CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TRIM_CI_APP_PRIVATE_KEY }}
+          owner: buchochelliq-labs
+          repositories: rs-trim-ci
+          permission-contents: read
+
+      - name: Check out rs-trim-ci
+        id: tool
+        if: steps.app-token.outcome == 'success'
+        continue-on-error: true
+        uses: actions/checkout@v7
+        with:
+          repository: buchochelliq-labs/rs-trim-ci
+          ref: 9a9df8a2ed0fc8a0a2bbe8d44d8e600c6289c7c4 # claude/initial
+          token: ${{ steps.app-token.outputs.token }}
+          path: .rs-trim-ci
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # `cargo metadata` resolves the whole dependency graph.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: trim
+          cache-targets: false
+
+      # A planner error is a full run, never a skipped job.
+      - id: trim
+        if: steps.tool.outcome == 'success'
+        continue-on-error: true
+        uses: ./.rs-trim-ci
+        with:
+          # A release re-runs this gate on its tagged commit: everything.
+          full: ${{ inputs.checkout_ref && 'release gate (workflow_call)' || '' }}
+
+      # No planner: every job in trim.yml, every matrix entry, the whole
+      # workspace. ci-ok then requires every job to succeed.
+      - id: fallback
+        if: steps.trim.outcome != 'success'
+        name: Plan a full run without rs-trim-ci
+        run: |
+          echo "::warning::rs-trim-ci did not plan this run (no Trim CI App token, or it failed): running everything."
+          python3 -m pip install --quiet pyyaml
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json, subprocess, yaml
+          jobs = yaml.safe_load(open("trim.yml"))["jobs"]
+          meta = json.loads(subprocess.check_output(["cargo", "metadata", "--no-deps", "--format-version", "1"]))
+          members = set(meta["workspace_members"])
+          print("full=true")
+          print("jobs=" + json.dumps({j: True for j in jobs}))
+          print("matrices=" + json.dumps({j: {"include": c["matrix"]["include"]} for j, c in jobs.items() if c.get("matrix")}))
+          print("job-cargo-args=" + json.dumps({j: "--workspace" for j in jobs}))
+          print("packages=" + json.dumps(sorted(p["name"] for p in meta["packages"] if p["id"] in members)))
+          PY
+
   release-tests:
     name: release workflow regressions
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['release-tests']
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -93,6 +187,8 @@ jobs:
 
   packages:
     name: registry source identity and staged packages
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['packages']
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -120,6 +216,8 @@ jobs:
 
   check:
     name: fmt · clippy · test
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['check']
     runs-on: ubuntu-24.04
     # The workspace's debug test binaries and doctests outgrew the runner's
     # disk ("No space left on device" while linking doctests, #825), so this
@@ -143,8 +241,12 @@ jobs:
       - name: Format
         run: cargo fmt --all --check
 
+      # The affected crates (with any trim.yml adds for feature
+      # unification), or `--workspace` on a full run.
       - name: Clippy
-        run: cargo clippy --all-targets -- -D warnings
+        env:
+          PACKAGES: ${{ fromJSON(needs.trim.outputs.cargo_args)['check'] }}
+        run: cargo clippy $PACKAGES --all-targets -- -D warnings
 
       # The fuzz targets (fuzz/, a workspace of their own) are formatted,
       # still build against the crates' APIs, and their lockfile is current.
@@ -161,9 +263,11 @@ jobs:
       # test's output at the end and in the job summary.
       - name: Test
         shell: bash
+        env:
+          PACKAGES: ${{ fromJSON(needs.trim.outputs.cargo_args)['check'] }}
         run: |
           set -o pipefail
-          cargo test --all 2>&1 | tee test.log
+          cargo test $PACKAGES 2>&1 | tee test.log
 
       - name: Show the failing tests
         if: failure()
@@ -173,9 +277,11 @@ jobs:
       # the default test run above has none of it: its unit tests (with the
       # spec/parser drift checks seeing its options) and its end-to-end test.
       - name: Test the CLI's serve feature
+        if: fromJSON(needs.trim.outputs.jobs)['check-cli']
         run: cargo test -p rs-rich-cli --features serve --locked --lib --test serve
 
       - name: Check generated CLI reference
+        if: fromJSON(needs.trim.outputs.jobs)['check-cli']
         run: |
           cargo build -p rs-rich-cli --locked
           python3 scripts/gen_cli_reference.py --binary target/debug/rich --check
@@ -206,25 +312,33 @@ jobs:
           fi
 
       - name: Verify interactive stdin and NO_COLOR in a terminal
+        if: fromJSON(needs.trim.outputs.jobs)['check-cli']
         run: python3 scripts/test_cli_terminal.py --binary target/debug/rich
 
       - name: Verify guided tour playback and interruption
+        if: fromJSON(needs.trim.outputs.jobs)['check-cli']
         run: python3 scripts/test_demo_pty.py --binary target/debug/rich
 
       - name: Verify coordinated Live resize and cleanup
+        if: fromJSON(needs.trim.outputs.jobs)['check-cli']
         run: python3 scripts/test_live_regions_pty.py
 
       - name: Verify batch cancellation and progress
+        if: fromJSON(needs.trim.outputs.jobs)['check-cli']
         run: python3 scripts/test_batch_v9.py target/debug/rich
 
       - name: Verify workflow output snapshots
+        if: fromJSON(needs.trim.outputs.jobs)['check-cli']
         run: python3 scripts/snapshot_cli.py --cases scripts/fixtures/workflow_snapshots.jsonl --snapshots scripts/fixtures/workflow_snapshots --command target/debug/rich
 
       - name: Verify watch recovery in a terminal
+        if: fromJSON(needs.trim.outputs.jobs)['check-cli']
         run: python3 scripts/test_watch_workflows.py --binary target/debug/rich -v
 
   features:
     name: feature matrix
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['features']
     runs-on: ubuntu-24.04
     # Without debug info, as the `check` job: rs-rich-intuituive's
     # all-features test binaries filled the runner's disk ("No space left on
@@ -234,131 +348,9 @@ jobs:
       CARGO_PROFILE_TEST_DEBUG: "0"
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - crate: rs-rich
-            args: "--all-features"
-          # Without syntect and pulldown-cmark: no `Syntax`, no `Markdown`.
-          - crate: rs-rich
-            args: "--no-default-features"
-          # `Syntax` and `Markdown` without syntect: code renders through a
-          # registered highlighter, or plain.
-          - crate: rs-rich
-            args: "--no-default-features --features code,markdown"
-          # rich-art is zero-dependency by default; its image/GIF support is
-          # opt-in, and each config compiles different code. `--all-features`
-          # rather than naming them, so new features are covered automatically.
-          - crate: rs-rich-plugin-api
-            args: ""
-          - crate: rs-rich-macros
-            args: ""
-          - crate: rs-rich-ext
-            args: "--all-features"
-          - crate: rs-rich-ext
-            args: "--no-default-features"
-          # QR codes on their own (qrcodegen), without syntect or Markdown;
-          # `--all-features` above covers them with everything else.
-          - crate: rs-rich-ext
-            args: "--no-default-features --features qr"
-          # The SQL highlighter on its own: no syntect, no `Syntax`.
-          - crate: rs-rich-ext
-            args: "--no-default-features --features sql"
-          # The SQL highlighter behind core's `Syntax` and Markdown fences,
-          # still without syntect (the `sql_without_syntect` test).
-          - crate: rs-rich-ext
-            args: "--no-default-features --features sql,markdown"
-          - crate: rs-rich-art
-            args: ""
-          - crate: rs-rich-art
-            args: "--all-features"
-          # Text flowcharts only, and with the mmdc backend compiled in (its
-          # real-mmdc test runs in the `mermaid-cli` job).
-          - crate: rs-rich-mermaid
-            args: ""
-          - crate: rs-rich-mermaid
-            args: "--all-features"
-          # The tape recorder (PTY, VT emulator, embedded font).
-          - crate: rs-rich-record
-            args: ""
-          # Interactive components: session, event loop, PTY restoration.
-          - crate: rs-rich-interact
-            args: ""
-          # The Vim preset for the text editors, off by default.
-          - crate: rs-rich-interact
-            args: "--features vim"
-          # Micro assets: model, packages, registry, markup (hostile-package
-          # conformance tests included).
-          - crate: rs-rich-micro
-            args: ""
-          # The graph model, layered layout and Diagram renderable (Mermaid's
-          # flowcharts draw through it; its snapshots are checked from both).
-          - crate: rs-rich-diagram
-            args: "--all-features"
-          # Tabular adapters, inference and statistics: the CSV/JSONL/serde
-          # default, and the Arrow and Polars adapters (and Polars' lazy
-          # frames) behind their off-by-default features.
-          - crate: rs-rich-data
-            args: ""
-          - crate: rs-rich-data
-            args: "--all-features"
-          # ratatui interop: rich renderables as ratatui widgets and the
-          # buffer conversions (rich + ratatui-core only), and with the
-          # off-by-default `interact` feature's `RatatuiComponent`.
-          - crate: rs-rich-ratatui
-            args: ""
-          - crate: rs-rich-ratatui
-            args: "--all-features"
-          # intuiTUIve, the TUI framework, with both of interact's extra
-          # backends (each alone, and on macOS, in `backends`) and its
-          # `art`, `audio` (ALSA headers installed below), `watch`, `files`,
-          # `archive`, `viz` and `tracing` features. Its benchmark against ratatui runs in release in
-          # `ratatui-gate`.
-          - crate: rs-rich-intuituive
-            args: "--all-features"
-          # Serving apps and programs to a browser (no features of its own):
-          # its tests open real sockets on 127.0.0.1 and run programs on a
-          # PTY, and build.rs checks the vendored xterm.js against its
-          # pinned hashes.
-          - crate: rs-rich-web
-            args: "--all-features"
-          # The terminal pane and the web view: the pane, ProgramEngine and
-          # the test hosts by default; with the Chrome (DevTools) and Browsh
-          # engines behind their off-by-default features. The test against a
-          # real Chrome runs only when RICH_EMBED_CHROME names one.
-          - crate: rs-rich-embed
-            args: ""
-          - crate: rs-rich-embed
-            args: "--all-features"
-          # The marketplace client: the signed index, key chain, listings,
-          # resolution and installs against a fixture marketplace signed
-          # with test keys (no network), with and without its `http`
-          # transport.
-          - crate: rs-rich-marketplace
-            args: ""
-          - crate: rs-rich-marketplace
-            args: "--no-default-features"
-          # The ACP client: transcripts replayed by a fake agent on in-process
-          # pipes, and a spawned `sh` agent (no agent installed, no network).
-          - crate: rs-rich-acp
-            args: ""
-          # Noctiluca, the terminal browser: its model, layout, config and
-          # app tests on Chrome's saved snapshots of its fixture pages, and
-          # its binary on a PTY (the test-only `fake-engine` feature; the
-          # default build is the workspace jobs'). Its live tests need a
-          # browser and a normal user: the `browser` job runs them.
-          - crate: noctiluca
-            args: "--features fake-engine"
-          # Every lumis language (its default); the bundles only select fewer.
-          - crate: rs-rich-lumis
-            args: ""
-          # The CLI must still build without network or image decoders.
-          - crate: rs-rich-cli
-            args: "--no-default-features"
-          # `rich serve` (rs-rich-web) on top of the defaults: off by default.
-          - crate: rs-rich-cli
-            args: "--features serve"
-          - crate: rs-rich-cli
-            args: "--all-features"
+      # The entries (and their comments) live in trim.yml's `jobs.features`;
+      # a pull request gets the entries of its affected crates.
+      matrix: ${{ fromJSON(needs.trim.outputs.matrices)['features'] }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -396,15 +388,14 @@ jobs:
   # pixels. The CLI's `avif` is in the `features` job's `--all-features`.
   avif:
     name: avif (${{ matrix.crate }})
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['avif']
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - crate: rs-rich-art
-            args: "--features avif"
-          - crate: noctiluca
-            args: "--features fake-engine,avif"
+      # The entries (and their comments) live in trim.yml's `jobs.avif`;
+      # a pull request gets the entries of its affected crates.
+      matrix: ${{ fromJSON(needs.trim.outputs.matrices)['avif'] }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -435,6 +426,8 @@ jobs:
   # suites are Unix only, as is termion).
   backends:
     name: interact backend (${{ matrix.feature }}, ${{ matrix.os }})
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['backends']
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -471,6 +464,8 @@ jobs:
 
   windows-pager:
     name: Windows system pager
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['windows-pager']
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -506,6 +501,8 @@ jobs:
   # Noctiluca's agent control), including another user's access refused.
   windows-web:
     name: Windows web sessions
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['windows-web']
     runs-on: windows-latest
     timeout-minutes: 50
     steps:
@@ -563,6 +560,8 @@ jobs:
   # paths differ enough from Linux to break on their own.
   macos:
     name: macOS
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['macos']
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -593,19 +592,24 @@ jobs:
       # test's output at the end and in the job summary.
       - name: Test
         shell: bash
+        env:
+          PACKAGES: ${{ fromJSON(needs.trim.outputs.cargo_args)['macos'] }}
         run: |
           set -o pipefail
-          cargo test --all --locked --no-fail-fast 2>&1 | tee test.log
+          cargo test $PACKAGES --locked --no-fail-fast 2>&1 | tee test.log
 
       - name: Show the failing tests
         if: failure()
         run: python3 scripts/test_failures.py test.log | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Test core without syntect and pulldown-cmark
+        if: contains(fromJSON(needs.trim.outputs.packages), 'rs-rich')
         run: cargo test -p rs-rich --no-default-features --locked
 
   msrv:
     name: minimum supported Rust version
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['msrv']
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -660,6 +664,8 @@ jobs:
 
   parity:
     name: golden parity vs upstream rich
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['parity']
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -706,6 +712,8 @@ jobs:
   # show as Sixel or blocks. Everywhere else its fallbacks are tested with fakes.
   mermaid-cli:
     name: Mermaid CLI backend
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['mermaid-cli']
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -751,6 +759,8 @@ jobs:
   # cannot drift from the CLI (#598).
   tapes:
     name: docs tapes up to date
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['tapes']
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -807,6 +817,8 @@ jobs:
   # needs; that restriction is lifted on this runner. Local pages only.
   browser:
     name: live browser tests (Chrome, as a normal user)
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['browser']
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -851,6 +863,8 @@ jobs:
   # catches a picture that no longer matches its code.
   guide-screenshots:
     name: guide screenshots up to date
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['guide-screenshots']
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -870,6 +884,8 @@ jobs:
   # move, more than 1.5x slower on a log append, or sends more bytes.
   ratatui-gate:
     name: intuiTUIve vs ratatui benchmark gate
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['ratatui-gate']
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -893,6 +909,8 @@ jobs:
   # than 5% worse, in bytes or time, than the best fixed strategy on a scene.
   paint-bench:
     name: Paint strategies benchmark
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['paint-bench']
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -919,6 +937,8 @@ jobs:
   # input decoder the playground uses; and the CLI for wasm32-wasip1.
   wasm:
     name: wasm32 build (playground crates)
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['wasm']
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -967,6 +987,8 @@ jobs:
   # test passes without the target, here it must have it.
   wasm-plugins-release:
     name: WASM plugins (release)
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['wasm-plugins-release']
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -1009,6 +1031,8 @@ jobs:
   # into micro's user layer.
   plugin-compatibility:
     name: plugin marketplace compatibility
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['plugin-compatibility']
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -1086,6 +1110,8 @@ jobs:
   # tools are pinned in api/tools.toml and cached once built.
   api:
     name: public API and SemVer
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['api']
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -1149,17 +1175,66 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    needs: [check, features, avif, macos, msrv, parity, release-tests, api, windows-pager, windows-web, packages, mermaid-cli, tapes, guide-screenshots, ratatui-gate, paint-bench, wasm, wasm-plugins-release, plugin-compatibility, browser]
+    # `trim` and every job trim.yml plans. `backends` was missing from this
+    # list before (its failures did not reach ci-ok); verify below now fails
+    # on any trim.yml job left out of `needs`.
+    needs: [trim, check, features, avif, backends, macos, msrv, parity, release-tests, api, windows-pager, windows-web, packages, mermaid-cli, tapes, guide-screenshots, ratatui-gate, paint-bench, wasm, wasm-plugins-release, plugin-compatibility, browser]
     # `always()` so this reports failure rather than being skipped when a
     # dependency fails — a skipped required check blocks the PR forever.
     if: always()
     runs-on: ubuntu-24.04
     steps:
-      - name: Fail if any job did not succeed
+      # The same App token as `trim` (see there).
+      - name: Mint a token to read rs-trim-ci
+        id: app-token
+        if: needs.trim.outputs.plan != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.TRIM_CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TRIM_CI_APP_PRIVATE_KEY }}
+          owner: buchochelliq-labs
+          repositories: rs-trim-ci
+          permission-contents: read
+
+      - name: Check out rs-trim-ci
+        id: tool
+        if: steps.app-token.outcome == 'success'
+        continue-on-error: true
+        uses: actions/checkout@v7
+        with:
+          repository: buchochelliq-labs/rs-trim-ci
+          ref: 9a9df8a2ed0fc8a0a2bbe8d44d8e600c6289c7c4 # claude/initial
+          token: ${{ steps.app-token.outputs.token }}
+          path: .rs-trim-ci
+          persist-credentials: false
+
+      # Each job's result against trim's plan: a job the plan ran must have
+      # succeeded; a job it did not need may be skipped; a trim.yml job
+      # missing from `needs` fails (missing is not success), and so does a
+      # failed or absent plan.
+      - name: Every job the change needed succeeded
+        if: steps.tool.outcome == 'success'
+        uses: ./.rs-trim-ci
+        with:
+          command: verify
+          workflow: ci.yml
+          needs: ${{ toJSON(needs) }}
+          plan: ${{ needs.trim.outputs.plan }}
+
+      # Without a plan (or without the tool), the run must have been full,
+      # and then every job must have succeeded.
+      - name: Every job succeeded (no plan)
+        if: steps.tool.outcome != 'success'
         env:
+          FULL: ${{ needs.trim.outputs.full }}
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "dependency results: $RESULTS"
+          if [ "$FULL" != true ]; then
+            echo "::error::No usable plan, and the run was not full."
+            exit 1
+          fi
           for r in $RESULTS; do
             if [ "$r" != "success" ]; then
               echo "::error::A required CI job did not succeed (got '$r')."

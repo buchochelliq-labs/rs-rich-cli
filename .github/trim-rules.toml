@@ -1,0 +1,48 @@
+# Determinator path rules for rs-trim-ci's Cargo provider (trim.yml's
+# `providers.cargo.rules`; format: https://docs.rs/determinator, "rules").
+#
+# Each rule maps a file outside a crate to the crate whose tests read it, so
+# a change to the file tests that crate (and everything depending on it).
+# Files inside a crate need no rule: they belong to it. Found with
+#   grep -rnoE '"(\.\./)+[^"]+"' crates/*/src crates/*/tests crates/*/build.rs
+# and kept to readers that do not already depend on the file's crate.
+
+# Cornacai's tests replay the docs tape's fixture.
+[[path-rule]]
+globs = ["docs/tapes/fixtures/cornacai/**"]
+mark-changed = ["cornacai"]
+post-rule = "fallthrough"
+
+# rs-rich-ext's WASM tests build the plugin template.
+[[path-rule]]
+globs = ["templates/wasm-plugin/**"]
+mark-changed = ["rs-rich-ext"]
+
+# intuiTUIve's template test reads the app template.
+[[path-rule]]
+globs = ["templates/intuituive-app/**"]
+mark-changed = ["rs-rich-intuituive"]
+
+# The marketplace client's tests validate the listing examples.
+[[path-rule]]
+globs = ["schemas/marketplace/**"]
+mark-changed = ["rs-rich-marketplace"]
+
+# The CLI's batch test runs this script.
+[[path-rule]]
+globs = ["scripts/test_batch_v9.py"]
+mark-changed = ["rs-rich-cli"]
+post-rule = "fallthrough"
+
+# rs-rich's docs-parity golden case highlights the repository's LICENSE.
+[[path-rule]]
+globs = ["LICENSE"]
+mark-changed = ["rs-rich"]
+
+# The dylib plugin fixture is built with a copy of the workspace lockfile.
+# `fallthrough`: the lockfile still goes on to rs-trim-ci's own rule, which
+# compares the base and head dependency graphs.
+[[path-rule]]
+globs = ["Cargo.lock"]
+mark-changed = ["rs-rich-plugin-api"]
+post-rule = "fallthrough"

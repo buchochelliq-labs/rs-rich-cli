@@ -1,0 +1,285 @@
+# rs-trim-ci (https://github.com/buchochelliq-labs/rs-trim-ci): which CI jobs
+# a pull request needs. `ci.yml`'s `trim` job plans the run from this file;
+# every other job runs only when its plan says so, and `ci-ok` checks each
+# job's result against the plan (skipped is not failure; missing is not
+# success).
+#
+# Pushes to main, tags, `workflow_dispatch` and the release's `workflow_call`
+# always run everything; so does the `ci-full` label on a pull request.
+#
+# The rule that keeps this safe: a changed file that no package, job path or
+# `ignore` glob claims makes the run full. So a new script or fixture that
+# some job reads must be added to that job's `paths` here, or every pull
+# request touching it runs everything. Never widen a job's `paths` to a
+# directory to make a full run go away: claiming a file for the wrong job is
+# how a needed job gets skipped.
+#
+#   python3 -m pip install ... (none); the action builds or downloads rs-trim-ci
+#   rs-trim-ci plan --base origin/main            what this branch would run
+#   rs-trim-ci check-config                       every package named here exists
+version: 1
+
+full-run:
+  paths:
+    # The workflow and the planner's own inputs.
+    - .github/workflows/ci.yml
+    - trim.yml
+    - .github/trim-rules.toml
+    # Cargo's and the toolchain's configuration reach every build (the Cargo
+    # provider also runs everything for the workspace Cargo.toml).
+    - .cargo/**
+    - rust-toolchain
+    - rust-toolchain.toml
+  labels: [ci-full]
+
+# Files that need no ci.yml job by themselves. Soft: a job below whose
+# `paths` match one still runs, and a file inside a crate still marks that
+# crate changed (crate READMEs are doctested).
+ignore:
+  - "docs/**"
+  - AGENTS.md
+  - CONTRIBUTING.md
+  - SECURITY.md
+  - threads.json
+  - mkdocs.yml
+  - mkdocs-python.yml
+  - requirements-docs.txt
+  - docs-versions.toml
+  - .claude/**
+  - .githooks/**
+  - .gitattributes
+  - .gitignore
+  - .github/ISSUE_TEMPLATE/**
+  - .github/pull_request_template.md
+  - .github/dependabot.yml
+  # Other workflows carry their own triggers (python.yml, docs.yml,
+  # pr-hygiene.yml, release.yml, ...); ci.yml itself is a full run above.
+  - .github/workflows/**
+  # The docs playground is docs.yml's (release-tests checks its lockfile).
+  - playground/**
+  # Used only by other workflows (docs.yml, python.yml), or by hand.
+  - scripts/build_versioned_docs.py
+  - scripts/test_build_versioned_docs.py
+  - scripts/docs_overrides/**
+  - scripts/check_marketplace_page.mjs
+  - scripts/check_playground_page.mjs
+  - scripts/check_site_links.py
+  - scripts/capture_python_docs.py
+  - scripts/check_python_stubs.py
+  - scripts/gen_python_api.py
+  - scripts/bench_*
+  - scripts/capture_rst_golden.py
+  - scripts/capture_screenshots.sh
+  - scripts/build_animation.py
+  - scripts/capture_textual_themes.py
+  - scripts/capture_web.mjs
+  - scripts/gen_cell_widths.py
+  - scripts/gen_interact_names.py
+  - scripts/gen_intuituive_hero.py
+  - scripts/gen_rs_rich_hero.py
+  - scripts/gen_parity_chart.py
+  - scripts/world_map.py
+  - scripts/test_snapshot_cli.py
+  - scripts/test_smoke_cli.py
+  - scripts/smoke_cli.py
+  # The Python bindings are outside the workspace; python.yml tests them.
+  - crates/rich-py/**
+
+providers:
+  cargo:
+    # Files outside a crate that a crate's tests read (found with
+    # `grep -rn '"\.\./'` over crates/*/{src,tests,build.rs}).
+    rules: .github/trim-rules.toml
+    # `cargo test -p <affected>` adds the fewest unaffected crates whose
+    # builds turn on the features the whole workspace would (Cargo unifies
+    # features across the packages it builds), so an affected crate is
+    # tested with the features `cargo test --all` gives it. The feature
+    # matrix below still tests each crate alone, as before.
+    unification: unify
+
+jobs:
+  # Cheap and reads release scripts, rab.yml, manifests and docs pages:
+  # always runs.
+  release-tests:
+    always: true
+    paths:
+      - scripts/gen_versions.py
+      - scripts/micro_gallery.py
+      - scripts/release*.py
+      - scripts/validate_release.py
+      - scripts/test_release*.py
+      - scripts/test_test_failures.py
+      - scripts/test_failures.py
+      - scripts/test_api_checks.py
+      - scripts/validate_marketplace.py
+      - scripts/test_validate_marketplace.py
+      - scripts/check_packages.py
+      - scripts/check_pr_base.sh
+      - scripts/fixtures/**
+      - rab.yml
+      - .github/rab/**
+      - .github/evidence/**
+      - .github/release-readiness.json
+      - playground/spike/**
+      - schemas/marketplace/**
+      - README.md
+      - CHANGELOG.md
+      - UPSTREAM.toml
+      - docs/index.md
+      - docs/guide/micro/**
+      - docs/media/micro/**
+
+  packages:
+    packages: all
+    paths: [scripts/check_packages.py, scripts/fixtures/**, rab.yml, Cargo.lock]
+
+  check:
+    packages: all
+    paths:
+      - fuzz/**
+      - scripts/test_failures.py
+  # A step group of `check` (not a job of its own: `workflow` keeps it out
+  # of ci-ok): the steps that build the `rich` binary and drive it.
+  check-cli:
+    workflow: ci.yml#check
+    packages: [rs-rich-cli]
+    paths:
+      - docs/cli-reference.md
+      - scripts/gen_cli_reference.py
+      - scripts/check_playground_blocks.mjs
+      - scripts/test_cli_terminal.py
+      - scripts/test_demo_pty.py
+      - scripts/test_live_regions_pty.py
+      - scripts/test_batch_v9.py
+      - scripts/snapshot_cli.py
+      - scripts/fixtures/**
+      - scripts/test_watch_workflows.py
+
+  # Each crate alone, in its feature configurations: an entry runs when its
+  # crate is affected. (Moved here from ci.yml; ci.yml reads the filtered
+  # matrix from the plan.)
+  features:
+    matrix:
+      key: crate
+      include:
+        - { crate: rs-rich, args: "--all-features" }
+        # Without syntect and pulldown-cmark: no `Syntax`, no `Markdown`.
+        - { crate: rs-rich, args: "--no-default-features" }
+        # `Syntax` and `Markdown` without syntect: code renders through a
+        # registered highlighter, or plain.
+        - { crate: rs-rich, args: "--no-default-features --features code,markdown" }
+        - { crate: rs-rich-plugin-api, args: "" }
+        - { crate: rs-rich-macros, args: "" }
+        - { crate: rs-rich-ext, args: "--all-features" }
+        - { crate: rs-rich-ext, args: "--no-default-features" }
+        # QR codes on their own (qrcodegen), without syntect or Markdown.
+        - { crate: rs-rich-ext, args: "--no-default-features --features qr" }
+        # The SQL highlighter on its own: no syntect, no `Syntax`.
+        - { crate: rs-rich-ext, args: "--no-default-features --features sql" }
+        # The SQL highlighter behind core's `Syntax` and Markdown fences,
+        # still without syntect (the `sql_without_syntect` test).
+        - { crate: rs-rich-ext, args: "--no-default-features --features sql,markdown" }
+        # rich-art is zero-dependency by default; its image/GIF support is
+        # opt-in, and each config compiles different code.
+        - { crate: rs-rich-art, args: "" }
+        - { crate: rs-rich-art, args: "--all-features" }
+        # Text flowcharts only, and with the mmdc backend compiled in.
+        - { crate: rs-rich-mermaid, args: "" }
+        - { crate: rs-rich-mermaid, args: "--all-features" }
+        # The tape recorder (PTY, VT emulator, embedded font).
+        - { crate: rs-rich-record, args: "" }
+        # Interactive components: session, event loop, PTY restoration.
+        - { crate: rs-rich-interact, args: "" }
+        # The Vim preset for the text editors, off by default.
+        - { crate: rs-rich-interact, args: "--features vim" }
+        # Micro assets (hostile-package conformance tests included).
+        - { crate: rs-rich-micro, args: "" }
+        # The graph model, layered layout and Diagram renderable.
+        - { crate: rs-rich-diagram, args: "--all-features" }
+        # Tabular adapters: the default, and Arrow and Polars.
+        - { crate: rs-rich-data, args: "" }
+        - { crate: rs-rich-data, args: "--all-features" }
+        # ratatui interop, alone and with `interact`.
+        - { crate: rs-rich-ratatui, args: "" }
+        - { crate: rs-rich-ratatui, args: "--all-features" }
+        # intuiTUIve with every feature (ALSA headers installed by ci.yml).
+        - { crate: rs-rich-intuituive, args: "--all-features" }
+        # Serving apps and programs to a browser.
+        - { crate: rs-rich-web, args: "--all-features" }
+        # The terminal pane and the web view.
+        - { crate: rs-rich-embed, args: "" }
+        - { crate: rs-rich-embed, args: "--all-features" }
+        # The marketplace client, with and without its `http` transport.
+        - { crate: rs-rich-marketplace, args: "" }
+        - { crate: rs-rich-marketplace, args: "--no-default-features" }
+        # The ACP client.
+        - { crate: rs-rich-acp, args: "" }
+        # Noctiluca on Chrome's saved snapshots (`fake-engine`).
+        - { crate: noctiluca, args: "--features fake-engine" }
+        # Every lumis language (its default).
+        - { crate: rs-rich-lumis, args: "" }
+        # The CLI without network or image decoders; with `serve`; with all.
+        - { crate: rs-rich-cli, args: "--no-default-features" }
+        - { crate: rs-rich-cli, args: "--features serve" }
+        - { crate: rs-rich-cli, args: "--all-features" }
+
+  avif:
+    matrix:
+      key: crate
+      include:
+        - { crate: rs-rich-art, args: "--features avif" }
+        - { crate: noctiluca, args: "--features fake-engine,avif" }
+
+  backends:
+    packages: [rs-rich-interact, rs-rich-intuituive]
+  windows-pager:
+    packages: [rs-rich, rs-rich-cli]
+  windows-web:
+    packages: [rs-rich, rs-rich-ext, rs-rich-interact, rs-rich-intuituive, rs-rich-web, rs-rich-cli, noctiluca]
+  macos:
+    packages: all
+    paths: [scripts/test_failures.py]
+  # The declared MSRV holds for the whole locked graph: any crate or
+  # dependency change.
+  msrv:
+    packages: all
+  parity:
+    packages: [rs-rich]
+    paths:
+      - UPSTREAM.toml
+      - scripts/capture_golden.py
+      - scripts/golden_*.py
+      - scripts/parity_docs.py
+      - scripts/read_upstream_version.py
+      - scripts/upstream-oracle-constraints.txt
+      - scripts/diff_rich.py
+      - scripts/test_diff*.py
+      - scripts/fixtures/diff_rich_*.jsonl
+  mermaid-cli:
+    packages: [rs-rich-mermaid]
+  tapes:
+    packages: [rs-rich-cli, rs-rich-record, rs-rich-ext, rs-rich-interact, rs-rich-intuituive, rs-rich-embed, noctiluca, cornacai]
+    # docs/guide/**: jump.tape copies the guide and screenshots its headings,
+    # so a guide-only change can stale or break that recording.
+    paths: [docs/tapes/**, docs/media/tapes/**, docs/guide/**]
+  browser:
+    packages: [rs-rich-embed, noctiluca]
+  guide-screenshots:
+    # The crates with `examples/guide_*.rs`; their output is compared with
+    # docs/media/guide (the guide pages' prose is not read).
+    packages: [rs-rich, rs-rich-art, rs-rich-data, rs-rich-ext, rs-rich-interact, rs-rich-micro, rs-rich-ratatui]
+    paths: [scripts/capture_guide.py, docs/media/guide/**]
+  ratatui-gate:
+    packages: [rs-rich-intuituive]
+  paint-bench:
+    packages: [rs-rich-intuituive]
+  wasm:
+    packages: [rs-rich, rs-rich-ext, rs-rich-interact, rs-rich-intuituive, rs-rich-web, rs-rich-cli]
+  wasm-plugins-release:
+    packages: [rs-rich-ext, rs-rich-cli]
+    paths: [templates/wasm-plugin/**]
+  plugin-compatibility:
+    packages: [rs-rich-cli]
+  api:
+    packages: all
+    paths: [api/**, scripts/public_api.py, scripts/semver_check.py]
