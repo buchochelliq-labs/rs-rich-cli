@@ -2460,3 +2460,28 @@ fn a_code_editor_narrowed_by_its_grid_wraps_its_lines() {
         "{lines:#?}"
     );
 }
+
+#[test]
+fn a_paragraph_chrome_wrapped_in_its_column_keeps_wrapping_there() {
+    // page.html's left section holds a paragraph Chrome wrapped into its
+    // box; at 100 columns it wraps before the right column starts, and the
+    // right column's text keeps its own column rather than following it.
+    let (lines, _, _) = strips("page", 100);
+    let row = lines
+        .iter()
+        .find(|l| l.contains("Coastal water"))
+        .unwrap_or_else(|| panic!("{lines:#?}"));
+    assert!(
+        !row.contains("world."),
+        "not wrapped in its column: {lines:#?}"
+    );
+    let before = row.find("Before").expect("right column beside it");
+    assert!(
+        before > row.find("Coastal water").unwrap() + "Coastal water, all over the".len() + 1,
+        "{lines:#?}"
+    );
+    assert!(
+        lines.iter().any(|l| l.trim_start().starts_with("world.")),
+        "{lines:#?}"
+    );
+}

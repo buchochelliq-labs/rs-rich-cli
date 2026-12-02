@@ -2539,6 +2539,16 @@ fn project_part(
         // What Chrome put on the face's line after it, in order: after a
         // text's box, not under it (a moved box can come level with it).
         let after = if text { items[face].x1 } else { x0 };
+        // A text's line holds only boxes Chrome put on it: one's height
+        // lies within the other's, as boxes on one line do. A box beside
+        // it in another column only overlaps it (page.html's two flex
+        // sections, whose paragraphs start a few pixels apart): the text
+        // wraps in its own box's columns there, as before.
+        let on_its_line = |it: &Item| {
+            let face = &items[face];
+            let within = |a: &Item, b: &Item| a.top >= b.top - 1.0 && a.bottom <= b.bottom + 1.0;
+            !text || within(it, face) || within(face, it)
+        };
         let mut row: Vec<usize> = (0..items.len())
             .filter(|&m| {
                 let it = &items[m];
@@ -2546,6 +2556,7 @@ fn project_part(
                     && on_a_line(m, it)
                     && it.x0 >= after
                     && ((it.top + it.bottom) / 2.0 - middle).abs() < ch / 2.0
+                    && on_its_line(it)
             })
             .collect();
         // In Chrome's order along the line: a run moved before (icon
