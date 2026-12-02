@@ -53,6 +53,9 @@ on:
       - scripts/check_marketplace_page.mjs
       - scripts/check_site_links.py
       - scripts/test_build_versioned_docs.py
+      # The deployment: rab.yml's `docs` site and the installed kit's deploy-site.
+      - rab.yml
+      - .github/rab/**
   pull_request:
     paths:
       - docs/**
@@ -83,6 +86,9 @@ on:
       - scripts/check_marketplace_page.mjs
       - scripts/check_site_links.py
       - scripts/test_build_versioned_docs.py
+      # The deployment: rab.yml's `docs` site and the installed kit's deploy-site.
+      - rab.yml
+      - .github/rab/**
   workflow_dispatch:
 
 permissions:

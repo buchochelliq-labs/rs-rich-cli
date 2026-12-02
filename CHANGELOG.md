@@ -26,6 +26,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   `CLOUDFLARE_ACCOUNT_ID` secrets exist. Pull requests still only build and
   check. The maintainer's one-time set-up is in docs/BRANCHING.md, "The
   documentation site".
+- **The 404 page works at either mount.** An unversioned link still moves to
+  the newest release when the site is served at the root (Cloudflare), not
+  only under `/rs-rich-cli/` (Pages), and `docs.yml` now runs when `rab.yml`
+  or the installed kit changes.
 
 ### Core: password prompts and your own checks (upstream parity)
 
