@@ -38,7 +38,8 @@ concurrency:
 jobs:
   check:
     name: the page in Chromium
-    runs-on: ubuntu-latest
+    # Playwright installs no Chromium on ubuntu-latest's Ubuntu 26.04 image.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
