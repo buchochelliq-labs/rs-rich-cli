@@ -13,16 +13,19 @@ Measured in [Noctiluca's video and readings](../../design/noctiluca-youtube-perf
 |---|---|
 | Video beside a busy chat | No pause over half a second on a busy Twitch channel, in Kitty and half blocks, at 24 frames a second (pauses of 1 to 2 s, 3 to 7 times in 75 s, before): stills of the chat's new pictures wait for the frames. Done |
 | Reference pages | Rows a main column leaves blank beside a sticky sidebar (a table of contents, an ad) collapse to one, as rows blank in every column did (#786): MDN at 120 columns no longer has runs of 6 to 8 blank rows on most screens. Done |
-| Reflow across sites | Links laid out as blocks each take a line, and a button whose face is wider than its box moves the trail after it along its row instead of pushing it under (#880: MDN's breadcrumbs at 120 columns). Done for these two; #880's other cases are open |
+| Reflow across sites | Links laid out as blocks each take a line, and a button whose face is wider than its box moves the trail after it along its row instead of pushing it under (#880: MDN's breadcrumbs at 120 columns). A short text wider than its box (BBC News's `3 hrs ago`) moves what follows it on its line; a line too long for its row moves left into free cells (Wikipedia's header links) or flows onto the next row in order (MDN's header at 80 columns). Done |
+| Sticky sidebars | A sticky sidebar's text wraps in the sidebar rather than running across the main column, which pushed MDN's code a screen down when read scrolled (#786). Done |
+| Code editors | A code editor's lines (CodeMirror, MDN's *Try it*) are drawn one a row, in the example's column, not as one cut row. Done |
 
 ### Known limits in 0.1.0
 
-- **#880's other cases:** BBC News's narrow time labels wrap (`7 hrs` /
-  `ago`), Wikipedia's header links split a word over two rows (`Create` /
-  `account`), and at 80 columns MDN's breadcrumbs still go under the
-  sidebar button when its row's other buttons take the room.
-- **CodeMirror examples** still read as one line (MDN's *Try it*); its
-  cause is not the gaps' and is left for later.
+- **Code editors' line numbers** keep Chrome's spacing: on MDN at 120
+  columns they drift from the lines after the first (Chrome spaces the
+  lines 1.24 rows apart), and at 80 columns the editor is a row under its
+  first number, its longest line reaching under the Reset button Chrome
+  draws over its top right.
+- **Page dialogs (#879)** use the shared popup, bounded and scrolled; the
+  Speedtest privacy dialog has not been reviewed again.
 - **Also seen, as in 0.0.27:** the reader view starts with the page's
   header.
 

@@ -731,6 +731,85 @@ fn rows_blank_beside_a_sticky_sidebar_collapse() {
     );
 }
 
+#[test]
+fn a_sticky_sidebars_text_wraps_in_it_and_holds_no_gap_open_beside_it() {
+    use noctiluca::engine::Rect;
+    use noctiluca::testing::PageBuilder;
+    // A sticky sidebar 25 cells wide: a picture, then an ad's line whose
+    // words need more cells than Chrome's glyphs took. Beside it, a
+    // heading and, further down the page, code (#786: MDN read scrolled,
+    // where the ad's text ran across the main column and the code went
+    // under it, a screen down).
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/sidebar-gaps.html",
+        "Sidebar gaps",
+        800.0,
+        900.0,
+    );
+    let body = p.body();
+    let aside = p.element(
+        body,
+        "ASIDE",
+        &[],
+        &[("position", "sticky")],
+        Some(Rect::new(0.0, 40.0, 200.0, 240.0)),
+    );
+    p.image(aside, "ad.png", "An ad", Rect::new(0.0, 40.0, 200.0, 180.0));
+    let ad = p.element(
+        aside,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(0.0, 230.0, 200.0, 18.0)),
+    );
+    p.text(
+        ad,
+        "Meet the open source control plane for your whole fleet.",
+        Rect::new(0.0, 230.0, 196.0, 18.0),
+    );
+    let heading = p.element(
+        body,
+        "H2",
+        &[],
+        &[],
+        Some(Rect::new(220.0, 40.0, 560.0, 18.0)),
+    );
+    p.text(heading, "Examples", Rect::new(220.0, 40.0, 80.0, 18.0));
+    let pre = p.element(
+        body,
+        "PRE",
+        &[],
+        &[("white-space", "pre")],
+        Some(Rect::new(220.0, 420.0, 560.0, 300.0)),
+    );
+    for (k, line) in ["let a = 1;", "let b = 2;", "a + b"].iter().enumerate() {
+        let y = 420.0 + 100.0 * k as f64;
+        p.text(pre, line, Rect::new(220.0, y, 90.0, 18.0));
+    }
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    let lines: Vec<String> = projection(&page, 100, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(Line::plain)
+        .collect();
+    let at = |text: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(text))
+            .unwrap_or_else(|| panic!("{text}: {lines:#?}"))
+    };
+    // The ad's words stay in the sidebar's columns.
+    let width = lines
+        .iter()
+        .filter(|l| l.contains("Meet") || l.contains("fleet"))
+        .map(|l| l.trim_end().chars().count())
+        .max()
+        .unwrap_or(0);
+    assert!(width <= 26, "{lines:#?}");
+    assert!(at("fleet") > at("Meet"), "{lines:#?}");
+    // The code follows the heading, beside the sidebar, not under it.
+    assert!(at("let a = 1;") <= at("Examples") + 2, "{lines:#?}");
+}
+
 /// The projection of a saved snapshot at `columns`: the page's lines, its
 /// pinned strip's and its docked strip's.
 fn strips(name: &str, columns: u16) -> (Vec<String>, Vec<String>, Vec<String>) {
@@ -2242,4 +2321,167 @@ fn only_a_shelfs_paging_buttons_give_way_to_its_strip() {
     let mut next = named("Previous items");
     next.name = "Next".into();
     assert!(!noctiluca::shelf::pages_a_shelf(&page.shelves, &next, cell));
+}
+
+/// reflow.html read 80 columns wide: lines of short boxes whose words need
+/// more cells than Chrome's glyphs take (#880).
+fn reflowed() -> Vec<String> {
+    projection(&page("reflow"), 80, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(Line::plain)
+        .collect()
+}
+
+#[test]
+fn a_short_text_wider_than_its_box_moves_what_follows_it_on_its_line() {
+    let lines = reflowed();
+    // A time in small type before its section's name: one line, not
+    // `3 hrs` over `ago` (BBC News).
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("3 hrs ago Coast & Weather")),
+        "{lines:#?}"
+    );
+    assert!(!lines.iter().any(|l| l.trim() == "ago"), "{lines:#?}");
+    // A footer's links keep their words (Wikipedia's `Discla` / `imers`).
+    for link in [
+        "Privacy policy",
+        "About the site",
+        "Disclaimers",
+        "Developers",
+    ] {
+        assert!(lines.iter().any(|l| l.contains(link)), "{link}: {lines:#?}");
+    }
+}
+
+#[test]
+fn a_line_too_long_for_its_row_moves_left_or_flows_onto_the_next_in_order() {
+    let lines = reflowed();
+    let at = |text: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(text))
+            .unwrap_or_else(|| panic!("{text}: {lines:#?}"))
+    };
+    // A header's icon buttons named in words and the trail between them
+    // read in Chrome's order, onto a second row where the screen is too
+    // narrow for the rest, never under the trail (MDN at 80 columns).
+    let header = &lines[at("[Toggle sidebar]")];
+    let order = ["[Toggle sidebar]", "Web", "HTML", "Reference", "Elements"];
+    let places: Vec<usize> = order
+        .iter()
+        .map(|t| header.find(t).unwrap_or_else(|| panic!("{t}: {lines:#?}")))
+        .collect();
+    assert!(places.windows(2).all(|w| w[0] < w[1]), "{lines:#?}");
+    assert!(
+        at("[Switch color theme]") <= at("[Choose a language]"),
+        "{lines:#?}"
+    );
+    assert!(
+        at("[Choose a language]") <= at("[Toggle sidebar]") + 1,
+        "{lines:#?}"
+    );
+    // A top bar's links flush with its right edge move left into the
+    // cells free beside them, on one row (Wikipedia's `Create` /
+    // `account`).
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("Donate Create account Log in")),
+        "{lines:#?}"
+    );
+}
+
+#[test]
+fn a_code_editors_lines_stay_lines() {
+    // editor.html: a contenteditable box whose lines are blocks
+    // (CodeMirror's), one empty, beside a gutter of line numbers, in a grid
+    // whose header and editor each span its width.
+    let page = page("editor");
+    let editor = page
+        .controls
+        .iter()
+        .find(|c| c.name == "Code")
+        .expect("the editor");
+    assert_eq!(
+        editor.value.as_deref(),
+        Some(
+            "const items = [1, 4, 9];\n\nconst total = items.reduce((a, b) => a + b);\nconsole.log(total);"
+        )
+    );
+    let lines: Vec<String> = projection(&page, 100, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(Line::plain)
+        .collect();
+    let at = |text: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(text))
+            .unwrap_or_else(|| panic!("{text}: {lines:#?}"))
+    };
+    // One a row, as Chrome draws them, beside their numbers; not one face
+    // cut to a row (`Code [const items = [1, 4, 9]; const total…]`).
+    let first = at("const items = [1, 4, 9];");
+    assert!(lines[first].trim_start().starts_with('1'), "{lines:#?}");
+    assert_eq!(at("const total"), first + 2, "{lines:#?}");
+    assert_eq!(at("console.log(total);"), first + 3, "{lines:#?}");
+    assert!(!lines.iter().any(|l| l.contains("Code [")), "{lines:#?}");
+    // Under the example's header, in its column, not beside it; then the
+    // buttons in order, then what follows the example.
+    assert!(at("Try it") < first, "{lines:#?}");
+    let column = |row: usize, text: &str| lines[row].find(text).unwrap();
+    assert!(
+        column(first, "const") < column(at("Try it"), "Try it") + 8,
+        "{lines:#?}"
+    );
+    assert!(first < at("[ Run ]"), "{lines:#?}");
+    assert!(at("[ Run ]") < at("[Reset]"), "{lines:#?}");
+    assert!(at("[Reset]") < at("Syntax"), "{lines:#?}");
+}
+
+#[test]
+fn a_code_editor_narrowed_by_its_grid_wraps_its_lines() {
+    // editor.html, with a second item on the editor's grid row: the grid
+    // snaps the two to card columns, narrower than the editor's longest
+    // line, which wraps in its column rather than being cut at its edge.
+    let mut page = page("editor");
+    let mut beside = page.grids[0].items[1];
+    beside.x = 600.0;
+    beside.width = 16.0;
+    page.grids[0].items.insert(2, beside);
+    let lines: Vec<String> = projection(&page, 100, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(Line::plain)
+        .collect();
+    let text: String = lines.iter().map(|l| l.trim()).collect();
+    assert!(
+        text.contains("const total = items.reduce((a, b) =") && text.contains("> a + b);"),
+        "{lines:#?}"
+    );
+}
+
+#[test]
+fn a_paragraph_chrome_wrapped_in_its_column_keeps_wrapping_there() {
+    // page.html's left section holds a paragraph Chrome wrapped into its
+    // box; at 100 columns it wraps before the right column starts, and the
+    // right column's text keeps its own column rather than following it.
+    let (lines, _, _) = strips("page", 100);
+    let row = lines
+        .iter()
+        .find(|l| l.contains("Coastal water"))
+        .unwrap_or_else(|| panic!("{lines:#?}"));
+    assert!(
+        !row.contains("world."),
+        "not wrapped in its column: {lines:#?}"
+    );
+    let before = row.find("Before").expect("right column beside it");
+    assert!(
+        before > row.find("Coastal water").unwrap() + "Coastal water, all over the".len() + 1,
+        "{lines:#?}"
+    );
+    assert!(
+        lines.iter().any(|l| l.trim_start().starts_with("world.")),
+        "{lines:#?}"
+    );
 }

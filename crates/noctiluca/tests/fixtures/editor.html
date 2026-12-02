@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Editor</title>
+<!-- A reference page's interactive example for Noctiluca's tests, built as
+     a code editor in the page builds one (CodeMirror): a contenteditable
+     box whose lines are blocks, one each, a gutter of line numbers beside
+     it, and an empty line kept by a <br>. The example is a grid: its
+     header and its editor each span its width, over its buttons beside
+     its output. -->
+<style>
+  body { margin: 0; font: 16px sans-serif }
+  main { margin-left: 16px; width: 600px }
+  .demo { display: grid; grid-template-columns: 56px 1fr; gap: 0 8px }
+  .demo > header, .demo > .editor { grid-column: 1 / 3 }
+  .editor { display: flex; height: 260px; border: 1px solid #ccc }
+  .gutter { width: 24px; font: 14px/22px monospace; text-align: right; padding: 4px }
+  .content { flex: 1; font: 14px/22px monospace; padding: 4px; white-space: pre; outline: none }
+  .buttons button { display: block; width: 56px; margin-bottom: 8px }
+  output { display: block; height: 80px; background: #f4f4f4; font: 14px monospace }
+</style>
+<main>
+  <h1>The fold method</h1>
+  <section class="demo">
+    <header><h2>Try it</h2></header>
+    <div class="editor">
+      <div class="gutter" aria-hidden="true"><div>1</div><div>2</div><div>3</div><div>4</div></div>
+      <div class="content" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Code"><div class="line">const items = [1, 4, 9];</div><div class="line"><br></div><div class="line">const total = items.reduce((a, b) =&gt; a + b);</div><div class="line">console.log(total);</div></div>
+    </div>
+    <div class="buttons"><button type="button">Run</button><button type="button">Reset</button></div>
+    <output>14</output>
+  </section>
+  <h2>Syntax</h2>
+  <p>After the example.</p>
+</main>
+</html>
