@@ -14,11 +14,11 @@ rs-rich-cli › crates › rich-interact
               │  ctrl+u     clear the filter                                         │
               │  backspace  delete a character                                       │
               │  ctrl+k     actions                                                  │
+              │  ctrl+e     show the focused row in full                             │
               │overlays                                                              │
               │  ctrl+o     commands                                                 │
               │  f1         help                                                     │
-              │  ?/f2       shortcuts                                                │
-              │  15 keys · more below · type to search · ↑↓ scroll · esc close       │
+              │  16 keys · more below · type to search · ↑↓ scroll · esc close       │
               ╰──────────────────────────────────────────────────────────────────────╯
  FILES  │ * indexing │ 6 files               ↑ scroll up · ↓ scroll down │ ctrl+o commands · f1 help
 

@@ -20,7 +20,7 @@
 //! border and an [`ActionMenu`] is the Ctrl+K menu. Its keys are declared in
 //! a [`Keymap`] (context `select`), so they can be rebound and listed.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
 
@@ -49,6 +49,13 @@ pub enum PreviewLayout {
 /// Works out an item's [`ActionTarget::value`] from its index.
 pub(crate) type ValueOf = std::sync::Arc<dyn Fn(usize) -> String + Send + Sync>;
 
+/// What the show-more block (#433) shows for an item, by index: pairs of a
+/// name (a table's heading, or none) and its value in full.
+pub(crate) type DetailOf = std::sync::Arc<dyn Fn(usize) -> Vec<(String, String)> + Send + Sync>;
+
+/// The most lines the show-more block takes; past them, `… N more lines`.
+const MORE_LINES: usize = 12;
+
 /// The narrowest a pane gets when the border between them is dragged.
 const MIN_PANE: usize = 12;
 
@@ -70,6 +77,7 @@ pub fn select_keymap() -> Keymap {
         .bind("clear", keys("ctrl+u"), "clear the filter")
         .bind("delete", keys("backspace"), "delete a character")
         .bind("actions", keys("ctrl+k"), "actions")
+        .bind("more", keys("ctrl+e"), "show the focused row in full")
         .bind("reload", Vec::new(), "reload the items")
 }
 
@@ -157,6 +165,26 @@ pub struct Select<T> {
     /// A wide table's horizontal scroll (#717), set by the table before
     /// each render: which cells of each label and of the heading show.
     pub(crate) pan: Cell<Option<crate::components::views::Pan>>,
+    /// The marks counted in the footer when they are not all in this list:
+    /// a file picker's, kept across directories.
+    pub(crate) marked_total: Option<usize>,
+    /// Items a multi-select cannot mark, by index: drawn without a
+    /// checkbox (a file picker's `..`).
+    pub(crate) unmarkable: Vec<bool>,
+    /// A table's columns in view (#432), set by the table before each
+    /// render: the cell ranges of each label and of the heading kept, in
+    /// order; `None` keeps everything.
+    pub(crate) columns: RefCell<Option<Vec<(usize, usize)>>>,
+    /// A note set before each render, added to the footer's hints: how
+    /// many of a table's columns are hidden.
+    pub(crate) note: RefCell<Option<String>>,
+    /// Show the focused row in full under the list (#433).
+    more: bool,
+    /// What the show-more block shows, when not the label and description.
+    pub(crate) details: Option<DetailOf>,
+    /// Lines the show-more block took at the last render, kept out of the
+    /// list's rows.
+    more_rows: Cell<usize>,
 }
 
 impl<T> Select<T> {
@@ -198,6 +226,13 @@ impl<T> Select<T> {
             hints: None,
             steady: false,
             mouse: false,
+            marked_total: None,
+            unmarkable: Vec::new(),
+            columns: RefCell::new(None),
+            note: RefCell::new(None),
+            more: false,
+            details: None,
+            more_rows: Cell::new(0),
             clicked: None,
             space: Cell::new(usize::MAX),
             divider: Divider::new(3).min(MIN_PANE),
@@ -366,6 +401,24 @@ impl<T> Select<T> {
         self.multi
     }
 
+    /// Mark with Tab, as a [`MultiSelect`] does: for a view built round a
+    /// select that returns several of its items.
+    pub(crate) fn set_multi(&mut self, on: bool) {
+        self.multi = on;
+    }
+
+    /// Whether a multi-select may mark item `index`.
+    fn markable(&self, index: usize) -> bool {
+        !self.unmarkable.get(index).copied().unwrap_or(false)
+    }
+
+    /// Mark or unmark item `index`.
+    pub(crate) fn set_marked(&mut self, index: usize, on: bool) {
+        if index < self.items.len() {
+            self.list.set_selected(index, on);
+        }
+    }
+
     /// What an action is done to: an item, a row, a node, a file.
     pub fn set_kind(&mut self, kind: TargetKind) {
         self.kind = kind;
@@ -432,7 +485,7 @@ impl<T> Select<T> {
             .into_iter()
             .map(|index| self.items[index].label.clone())
             .collect();
-        let offset = self.list.offset();
+        let offset = self.offset();
         self.list.clear_selection(items.len());
         for (index, item) in items.iter().enumerate() {
             if marked.contains(&item.label) {
@@ -446,6 +499,7 @@ impl<T> Select<T> {
         self.prefixes.clear();
         self.icons.clear();
         self.hidden.clear();
+        self.unmarkable.clear();
         if self.default.is_some_and(|index| index >= self.items.len()) {
             self.default = None;
         }
@@ -520,6 +574,7 @@ impl<T> Select<T> {
         self.prefixes.clear();
         self.icons.clear();
         self.hidden.clear();
+        self.unmarkable.clear();
         self.filter.query_mut().clear();
         self.default = None;
         self.menu = None;
@@ -613,6 +668,21 @@ impl<T> Select<T> {
         self.list.follow(self.shown());
     }
 
+    /// The first row shown: the list's offset, scrolled just enough that
+    /// the focused row is among the rows shown now. Show-more's block takes
+    /// rows from the list after the cursor last moved, so the page can be
+    /// shorter than when the offset was set.
+    fn offset(&self) -> usize {
+        let (cursor, offset, page) = (self.list.cursor(), self.list.offset(), self.shown());
+        if cursor < offset {
+            cursor
+        } else if cursor >= offset + page {
+            cursor + 1 - page
+        } else {
+            offset
+        }
+    }
+
     fn step(&mut self, delta: isize) {
         self.list.step(delta, self.shown());
     }
@@ -628,6 +698,8 @@ impl<T> Select<T> {
         if matches!(event, Event::Key(_) | Event::Paste(_) | Event::Mouse(_)) {
             self.status = None;
         }
+        // The page as last drawn, which show-more may have shortened.
+        self.list.set_offset(self.offset());
         let flow = self.event_inner(event, context.width);
         match &flow {
             Some(Flow::Done(indices)) => {
@@ -695,6 +767,11 @@ impl<T> Select<T> {
         (self.multi || !MARKING.contains(&action)).then_some(action)
     }
 
+    /// Whether `key` picks here (Enter, unless rebound).
+    pub(crate) fn picks(&self, key: Key) -> bool {
+        self.key_action(key) == Some("pick")
+    }
+
     fn event_inner(&mut self, event: &Event, width: usize) -> Option<Flow<Vec<usize>>> {
         if self.menu.is_some() {
             return self.menu_event(event, width);
@@ -732,6 +809,7 @@ impl<T> Select<T> {
                 }
             }
             Some("pick") => return self.pick_focused(),
+            Some("more") => self.more = !self.more,
             Some("cancel") => return Some(Flow::Cancel),
             Some("up") => self.step(-1),
             Some("down") => self.step(1),
@@ -742,12 +820,20 @@ impl<T> Select<T> {
             Some(mark @ ("mark" | "mark-up")) => {
                 let down = mark == "mark";
                 if let Some(index) = self.focused() {
-                    self.list.toggle(index);
+                    if self.markable(index) {
+                        self.list.toggle(index);
+                    }
                     self.step(if down { 1 } else { -1 });
                 }
             }
             Some("mark-all") => {
-                let matches: Vec<usize> = self.filter.matches().iter().map(|(i, _)| *i).collect();
+                let matches: Vec<usize> = self
+                    .filter
+                    .matches()
+                    .iter()
+                    .map(|(i, _)| *i)
+                    .filter(|&i| self.markable(i))
+                    .collect();
                 let all = matches.iter().all(|&index| self.list.is_selected(index));
                 for index in matches {
                     self.list.set_selected(index, !all);
@@ -781,8 +867,9 @@ impl<T> Select<T> {
     /// The most rows the list takes: the height asked for, cut to what
     /// fits on screen beside the question, the heading and the footer.
     fn shown(&self) -> usize {
+        let more = if self.more { self.more_rows.get() } else { 0 };
         self.height
-            .min(self.space.get().saturating_sub(self.top() + 1))
+            .min(self.space.get().saturating_sub(self.top() + 1 + more))
             .max(1)
     }
 
@@ -845,7 +932,7 @@ impl<T> Select<T> {
                 if border && in_list {
                     self.divider.press(column, left);
                 } else if in_list && (layout != PreviewLayout::Right || column < left) {
-                    let position = self.list.offset() + row - top;
+                    let position = self.offset() + row - top;
                     if position < self.filter.len() {
                         if self.clicked == Some(position) && position == self.list.cursor() {
                             return self.pick_focused();
@@ -864,7 +951,67 @@ impl<T> Select<T> {
         None
     }
 
+    /// Row `position` at `width`: cut with `…` when it does not fit
+    /// (#433), unless a wide table's scroll says so with `›` already.
     fn row(&self, position: usize, width: usize) -> Vec<Segment> {
+        let line = self.row_line(position);
+        if self.pan.get().is_some() {
+            fit(line, width)
+        } else {
+            crate::kit::clip(line, width)
+        }
+    }
+
+    /// Whether the focused row is cut at `width` (the whole view's).
+    fn focused_cut(&self, width: usize) -> bool {
+        let list = self.list_width(width);
+        !self.filter.is_empty()
+            && crate::components::width(&self.row_line(self.list.cursor())) > list
+    }
+
+    /// The show-more block (#433) for item `index` at `width`: each value
+    /// in full, folded to the width, under its name, at most `rows` lines.
+    fn more_lines(&self, index: usize, width: usize, rows: usize) -> Vec<Vec<Segment>> {
+        use rich_ext::layout::{OverflowPolicy, fit_segments};
+        let theme = &self.theme;
+        let item = &self.items[index];
+        let pairs = match &self.details {
+            Some(details) => details(index),
+            None => {
+                let mut value = item.label.clone();
+                if let Some(description) = &item.description {
+                    value.push_str(&format!("  {description}"));
+                }
+                vec![(String::new(), value)]
+            }
+        };
+        let room = width.saturating_sub(4).max(1);
+        let mut lines = Vec::new();
+        for (name, value) in pairs {
+            let mut line = Vec::new();
+            if !name.is_empty() {
+                line.push(text(format!("{name}: "), &theme.hint));
+            }
+            line.push(plain(crate::components::shown(&value)));
+            for folded in fit_segments(&line, room, OverflowPolicy::Fold) {
+                let mut out = vec![text("  │ ", &theme.border)];
+                out.extend(folded);
+                lines.push(out);
+            }
+        }
+        if lines.len() > rows {
+            let left = lines.len() - rows.saturating_sub(1);
+            lines.truncate(rows.saturating_sub(1));
+            lines.push(vec![text(
+                format!("  {}", crate::kit::more(left, "line")),
+                &theme.hint,
+            )]);
+        }
+        lines
+    }
+
+    /// The line of row `position`, at full length.
+    fn row_line(&self, position: usize) -> Vec<Segment> {
         let (index, positions) = &self.filter.matches()[position];
         let item = &self.items[*index];
         let theme = &self.theme;
@@ -874,7 +1021,10 @@ impl<T> Select<T> {
         } else {
             vec![plain("  ")]
         };
-        if self.multi {
+        if self.multi && !self.markable(*index) {
+            let cells = rich::cells::cell_len(&theme.unchecked) + 1;
+            line.push(plain(" ".repeat(cells)));
+        } else if self.multi {
             line.push(if self.list.is_selected(*index) {
                 text(format!("{} ", theme.checked), &theme.checked_style)
             } else {
@@ -902,7 +1052,7 @@ impl<T> Select<T> {
         } else {
             focused.then_some(&theme.focused)
         };
-        let label = highlight(&item.label, positions, base, &theme.matched);
+        let label = self.in_view(highlight(&item.label, positions, base, &theme.matched));
         match self.pan.get() {
             Some(pan) => line.extend(pan.window(&label)),
             None => line.extend(label),
@@ -910,14 +1060,26 @@ impl<T> Select<T> {
         if let Some(description) = &item.description {
             line.push(text(format!("  {description}"), &theme.hint));
         }
-        fit(line, width)
+        line
+    }
+
+    /// `line` (a label or the heading) with only a table's columns in view
+    /// (#432), when some are hidden.
+    fn in_view(&self, line: Vec<Segment>) -> Vec<Segment> {
+        match self.columns.borrow().as_deref() {
+            None => line,
+            Some(ranges) => ranges
+                .iter()
+                .flat_map(|&(from, to)| crate::kit::slice(&line, from, to))
+                .collect(),
+        }
     }
 
     /// The list's rows at `width`: the matches shown, or "no matches", kept
     /// at a steady height.
     pub fn list_lines(&self, width: usize) -> Vec<Vec<Segment>> {
         let rows = self.rows();
-        let mut lines: Vec<Vec<Segment>> = (self.list.offset()..self.filter.len())
+        let mut lines: Vec<Vec<Segment>> = (self.offset()..self.filter.len())
             .take(rows)
             .map(|position| self.row(position, width))
             .collect();
@@ -933,12 +1095,25 @@ impl<T> Select<T> {
     pub fn footer(&self, width: usize) -> Vec<Segment> {
         let mut hint = format!("{}/{}", self.filter.len(), self.items.len());
         if self.multi {
-            let marked = self.list.selected_count();
+            let marked = self
+                .marked_total
+                .unwrap_or_else(|| self.list.selected_count());
             hint.push_str(&format!(" · {marked} marked · tab mark"));
         }
         hint.push_str(" · ↑↓ move · enter pick");
         if let Some(extra) = &self.hints {
             hint.push_str(&format!(" · {extra}"));
+        }
+        if let Some(note) = self.note.borrow().as_deref() {
+            hint.push_str(&format!(" · {note}"));
+        }
+        // Show-more (#433), offered when the focused row is cut.
+        if let Some(key) = self.keymap.key("more") {
+            if self.more {
+                hint.push_str(&format!(" · {key} less"));
+            } else if self.focused_cut(width) {
+                hint.push_str(&format!(" · {key} more"));
+            }
         }
         if self
             .focused()
@@ -968,6 +1143,7 @@ impl<T> Select<T> {
         let mut lines = vec![fit(header, width)];
         if let Some(heading) = &self.heading {
             let indent = if self.multi { "    " } else { "  " };
+            let heading = &self.in_view(heading.clone());
             match self.pan.get() {
                 Some(pan) => lines.push(pan.heading(indent, heading, self.list_width(width))),
                 None => {
@@ -977,9 +1153,25 @@ impl<T> Select<T> {
                 }
             }
         }
-        let footer = |this: &Self| match &this.status {
-            Some(status) => vec![fit(status.clone(), width)],
-            None => vec![this.footer(width)],
+        // The focused row in full, between the list and the footer.
+        let more = match self.focused().filter(|_| self.more) {
+            Some(index) => {
+                // What the question, the heading, the footer and three of
+                // the list's rows (or fewer, with fewer matches) leave.
+                let list = self.filter.len().clamp(1, 3);
+                let room = self.space.get().saturating_sub(self.top() + 1 + list);
+                self.more_lines(index, width, MORE_LINES.min(room).max(1))
+            }
+            None => Vec::new(),
+        };
+        self.more_rows.set(more.len());
+        let footer = |this: &Self| {
+            let mut lines = more.clone();
+            lines.push(match &this.status {
+                Some(status) => fit(status.clone(), width),
+                None => this.footer(width),
+            });
+            lines
         };
         let preview = self
             .focused()

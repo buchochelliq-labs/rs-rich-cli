@@ -398,6 +398,14 @@ impl<K: Clone + Eq + Hash + 'static> MultiSelect<K> {
         })
     }
 
+    /// The keys selected one by one, in the order they were selected,
+    /// subscribing; a visual range not yet ended is not counted. What a
+    /// picker returns, so the answer follows the order the user marked in
+    /// (as rs-rich-interact's `MultiFilePicker` does).
+    pub fn in_order(&self) -> Vec<K> {
+        self.chosen.with(|chosen| chosen.order.clone())
+    }
+
     /// How many keys are selected now, subscribing.
     pub fn len(&self) -> usize {
         self.selected().len()

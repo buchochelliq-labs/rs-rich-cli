@@ -276,7 +276,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("file")
             .about(
                 "Browse from DIR (default .) and print the path picked: type to filter, → opens, ← \
-                 goes up, Ctrl+T shows hidden files; without a terminal, print --selected",
+                 goes up, Ctrl+T shows hidden files, and with --multi Tab marks several; without \
+                 a terminal, print --selected",
             )
             .usage("file [OPTIONS] [DIR]")
             .arg(ArgSpec::positional("DIR").help("Where to start (default the current directory)"))
@@ -291,10 +292,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                     .value_name("QUERY")
                     .help("Start with QUERY typed"),
             )
+            .arg(ArgSpec::flag("multi").help(
+                "Pick several: Tab marks in any directory, Enter prints the marked paths, one \
+                 per line, in the order marked",
+            ))
             .arg(
                 ArgSpec::option("selected")
                     .value_name("PATH")
-                    .help("The answer without a terminal"),
+                    .multiple(true)
+                    .help("The answer without a terminal (with --multi, mark PATH; repeatable)"),
             )
             .arg(ArgSpec::flag("all").help("Show hidden files to begin with"))
             .arg(ArgSpec::flag("directory").help(
@@ -309,7 +315,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             )
             .arg(mouse.clone())
             .example("$EDITOR \"$(rich file src)\"", "Open a file picked from src")
-            .example("rich file --directory ~", "Pick a directory"),
+            .example("rich file --directory ~", "Pick a directory")
+            .example(
+                "rich file --multi --extension md docs | xargs wc -l",
+                "Pick several Markdown files",
+            ),
         CommandSpec::new("color")
             .about(
                 "Pick a colour and print it: rich's named colours, the 256 palette (Tab), or hex and \
@@ -521,6 +531,7 @@ fn parse_args(command: &'static str, args: &[String]) -> Result<Args, String> {
         ],
         "file" => &[
             "--header",
+            "--multi",
             "--height",
             "--value",
             "--selected",
@@ -796,7 +807,10 @@ fn parse_args(command: &'static str, args: &[String]) -> Result<Args, String> {
         "explore" if parsed.icons && !cfg!(feature = "art") => {
             return Err("--icons needs a build with the art feature".into());
         }
-        "file" | "asset" if parsed.selected.len() > 1 => {
+        "file" if parsed.selected.len() > 1 && !parsed.multi => {
+            return Err("--selected is given once, unless with --multi".into());
+        }
+        "asset" if parsed.selected.len() > 1 => {
             return Err("--selected is given once".into());
         }
         _ => {}
@@ -1272,23 +1286,29 @@ fn file(args: &Args) -> Answer {
         picker = picker.query(query.clone());
     }
     let options = run_options(Fallback::Default, args.no_color);
+    if args.multi {
+        // Without a terminal, --selected as given, as for one path.
+        let selected: Vec<_> = args.selected.iter().map(|path| fs_path(path)).collect();
+        let mut picker = picker.multiple().marked(selected.clone());
+        if !selected.is_empty() {
+            picker = picker.defaults(selected);
+        }
+        return match rich_interact::run(&mut picker, &options) {
+            Ok(Outcome::Done(paths)) => match picker.picker().action() {
+                // An action is done to the focused entry only.
+                Some(id) => file_action(&registry, id, &paths[0]),
+                None => write_paths(&paths),
+            },
+            Ok(Outcome::Cancelled) => Ok(ExitCode::from(EXIT_CANCELLED)),
+            Ok(Outcome::Interrupted) => Ok(ExitCode::from(EXIT_INTERRUPTED)),
+            Err(error) => Err((ExitClass::Input, error.to_string())),
+        };
+    }
     let outcome = rich_interact::run(&mut picker, &options);
     match outcome {
         Ok(Outcome::Done(path)) => match picker.action() {
-            Some(id) => {
-                let value = rich_interact::components::display_path(&path);
-                let action = registry
-                    .actions()
-                    .into_iter()
-                    .find(|(name, _, _)| *name == id)
-                    .map(|(_, _, action)| action);
-                match action.map(|action| action.run("file", &value)) {
-                    Some(Ok(Some(output))) => write_stdout(&format!("{output}\n")),
-                    Some(Err(error)) => Err((ExitClass::Input, error.to_string())),
-                    _ => write_stdout(&format!("{id}\t{value}\n")),
-                }
-            }
-            None => write_path(&path),
+            Some(id) => file_action(&registry, id, &path),
+            None => write_paths(std::slice::from_ref(&path)),
         },
         Ok(Outcome::Cancelled) => Ok(ExitCode::from(EXIT_CANCELLED)),
         Ok(Outcome::Interrupted) => Ok(ExitCode::from(EXIT_INTERRUPTED)),
@@ -1296,18 +1316,37 @@ fn file(args: &Args) -> Answer {
     }
 }
 
-/// A path and a line break on standard output, byte for byte where paths
-/// are bytes, so a name that is not UTF-8 reaches the script intact.
-fn write_path(path: &std::path::Path) -> Answer {
+/// `rich file`'s answer when a plugin's action (#491) picked `path`: what
+/// the action returns, or its name and the path, tab-separated.
+fn file_action(registry: &rich_ext::ExtensionRegistry, id: &str, path: &std::path::Path) -> Answer {
+    let value = rich_interact::components::display_path(path);
+    let action = registry
+        .actions()
+        .into_iter()
+        .find(|(name, _, _)| *name == id)
+        .map(|(_, _, action)| action);
+    match action.map(|action| action.run("file", &value)) {
+        Some(Ok(Some(output))) => write_stdout(&format!("{output}\n")),
+        Some(Err(error)) => Err((ExitClass::Input, error.to_string())),
+        _ => write_stdout(&format!("{id}\t{value}\n")),
+    }
+}
+
+/// Paths, each and a line break, on standard output, byte for byte where
+/// paths are bytes, so a name that is not UTF-8 reaches the script intact.
+fn write_paths(paths: &[std::path::PathBuf]) -> Answer {
     use std::io::Write;
-    #[cfg(unix)]
-    let mut bytes = {
-        use std::os::unix::ffi::OsStrExt;
-        path.as_os_str().as_bytes().to_vec()
-    };
-    #[cfg(not(unix))]
-    let mut bytes = path.to_string_lossy().into_owned().into_bytes();
-    bytes.push(b'\n');
+    let mut bytes = Vec::new();
+    for path in paths {
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStrExt;
+            bytes.extend_from_slice(path.as_os_str().as_bytes());
+        }
+        #[cfg(not(unix))]
+        bytes.extend_from_slice(path.to_string_lossy().as_bytes());
+        bytes.push(b'\n');
+    }
     let mut stdout = std::io::stdout().lock();
     match stdout.write_all(&bytes).and_then(|()| stdout.flush()) {
         Ok(()) => Ok(ExitCode::SUCCESS),

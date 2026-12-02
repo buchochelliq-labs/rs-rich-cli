@@ -1,6 +1,6 @@
 ❯ rich plugin browse
 ? Plugins › rot13
-❯ wordplay  ✓ official  Word games: rot13, rev │ Word play Word games: rot13, reversal by character
+❯ wordplay  ✓ official  Word games: rot13, re… │ Word play Word games: rot13, reversal by character
                                                │ cluster, and slugs
                                                │
                                                │ Package  wordplay 0.1.0 (wasm-plugin)
@@ -12,7 +12,7 @@
                                                │ Source
                                                │ https://github.com/buchochelliq-labs/rs-rich-cli
                                                │ Revision  d26de521746b47baa479b0f7c902f2ed8909b580
-  1/16 · ↑↓ move · enter pick · esc cancel
+  1/16 · ↑↓ move · enter pick · ctrl+e more · esc cancel
 
 
 

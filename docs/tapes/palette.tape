@@ -21,7 +21,7 @@ Wait /Commands/
 Screenshot palette
 Type "move down"
 Wait /Command › move down/
-Wait /1\/16 · ↑↓ move/
+Wait /1\/17 · ↑↓ move/
 Screenshot search
 Enter
 Wait /❯ src\/overlay\.rs/
