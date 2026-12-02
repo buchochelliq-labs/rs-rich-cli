@@ -110,6 +110,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      actions: read     # rab's deploy-site waits until the run lists the Pages artifact before deploying it
       pages: write
       id-token: write
     environment:
