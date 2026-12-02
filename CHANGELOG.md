@@ -62,6 +62,62 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **`rich file --multi`** prints the marked paths, one per line, byte for
   byte; `--selected PATH` may be repeated with it. New tape:
   `docs/tapes/file-multi.tape`.
+### Noctiluca: a code editor's lines stay lines
+
+- **A code editor reads as its lines.** An editable box whose lines are
+  blocks (CodeMirror's, as in MDN's *Try it* examples) read as one face cut
+  to a row (`2 const array = [1, 4, 9, 16];// Pass a fu…]`): its accessible
+  value runs the lines together. Its value now keeps a line break at each
+  block-level element and `<br>` in it, and a text box of several lines
+  (a code editor, a textarea) laid out more than two rows tall is drawn as
+  them, one a row, under its first line's place, as wide as its longest
+  line, keeping its link for hints and clicks. Its lines wrap at its final
+  width, so a grid or source column that narrows it wraps them rather than
+  cutting them at its edge, and text in it that is laid out but not drawn
+  (`visibility: hidden`, a faded or clipped ancestor) is left out of its
+  value.
+- **A grid item that spans the grid keeps a row of its own.** Snapped
+  grids flowed every item into their columns in order, so an example's
+  header and its editor, each as wide as the grid, went side by side and
+  pushed the editor half a screen right at 120 columns (its lines cut at
+  the edge). An item alone on its row in Chrome and about as wide as the
+  grid now keeps its row, as wide as the grid, with Chrome's gap above it;
+  the other items flow as before.
+- Tested with a fixture page (`tests/fixtures/editor.html`) in
+  `tests/layout.rs`.
+
+### Noctiluca: a sticky sidebar's text stays in the sidebar (#786)
+
+- With `collapse-gaps`, a sticky sidebar's text whose words need more
+  cells than Chrome's glyphs took wraps within the sidebar's columns
+  instead of growing across the main column. Beside a sticky sidebar is
+  whatever the page scrolls past, and the main column's rows are lifted
+  past its gaps, so an ad's line grown across MDN's main column (read
+  scrolled, at 120 columns) pushed the code beside it under it, a screen
+  of blank rows down. Read at seven scroll positions, MDN's
+  `Array.prototype.map()` has no run of more than two blank rows in its
+  main column beside the sidebar. Tested with a built page in
+  `tests/layout.rs`.
+
+### Noctiluca: short lines keep their words across sites (#880)
+
+- **A short text wider than its box moves what follows it on its line.**
+  A time in small type before its section's name (`3 hrs ago` in six
+  cells, BBC News) wrapped its last word onto a row of its own (`3 hrs` /
+  `ago`). A one-line text whose words need more cells than Chrome's
+  glyphs took now moves the boxes after it on its line a cell past its
+  end, as an icon button's wide face already did.
+- **A line too long for its row moves left, or flows onto the next row in
+  order.** A top bar's links flush with the right edge (Wikipedia's
+  `Create account`) split their words; they now move left into cells
+  nothing on their row claims. With no such room, the line's boxes flow
+  onto the next row from its first box's column, in Chrome's order: at
+  80 columns MDN's breadcrumbs no longer go under the sidebar button and
+  read after its theme and language buttons. A run of controls alone
+  keeps shortening its faces to fit, as before.
+- Tested with a fixture page (`tests/fixtures/reflow.html`, its snapshot
+  read 80 columns wide) in `tests/layout.rs`; both tests fail without the
+  change.
 ### rs-rich-data: Polars DataFrames (#700)
 
 - **`polars` feature** (off by default): `rich_data::polars::rows` reads a
