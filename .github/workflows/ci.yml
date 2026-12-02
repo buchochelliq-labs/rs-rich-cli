@@ -295,7 +295,8 @@ jobs:
           - crate: rs-rich-diagram
             args: "--all-features"
           # Tabular adapters, inference and statistics: the CSV/JSONL/serde
-          # default, and the Arrow adapter behind its off-by-default feature.
+          # default, and the Arrow and Polars adapters (and Polars' lazy
+          # frames) behind their off-by-default features.
           - crate: rs-rich-data
             args: ""
           - crate: rs-rich-data
