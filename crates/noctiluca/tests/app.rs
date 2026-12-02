@@ -449,6 +449,79 @@ fn the_media_keys_and_status_stay_on_the_video_that_has_a_source() {
 }
 
 #[test]
+fn the_media_keys_stay_on_the_video_the_page_paused() {
+    // #889: the preview <video> before the main one has a source but has
+    // never played. The page's own button pauses the main one: the status
+    // line goes on saying the main video, and `p` plays it again, not the
+    // preview.
+    use noctiluca::engine::{MediaOp, Playback};
+    use noctiluca::model::{MediaKind, Revisions, build};
+    let page = build(
+        &noctiluca::testing::snapshot_file(&snapshots().join("two-videos.json")).unwrap(),
+        &mut Revisions::new(),
+    );
+    let videos: Vec<_> = page
+        .media
+        .iter()
+        .filter(|m| m.kind == MediaKind::Video)
+        .map(|m| m.node)
+        .collect();
+    let [preview, main] = videos[..] else {
+        panic!("two videos: {videos:?}")
+    };
+    let engine = engine();
+    let state = engine.state.clone();
+    {
+        let mut state = state.lock().unwrap();
+        state.media.insert(
+            preview,
+            Playback {
+                paused: true,
+                muted: true,
+                volume: 1.0,
+                duration: Some(3.0),
+                ready: 1,
+                ..Playback::default()
+            },
+        );
+        state.media.insert(
+            main,
+            Playback {
+                paused: false,
+                muted: true,
+                volume: 1.0,
+                time: 1.0,
+                duration: Some(5.0),
+                ready: 4,
+                ..Playback::default()
+            },
+        );
+    }
+    let mut driver = app(
+        Box::new(engine),
+        projection(Config::default(), "two-videos.html"),
+    )
+    .driver(120, 40);
+    wait_for(&mut driver, "media PLAYING 0:01 / 0:05");
+    // The page pauses it, not a key of ours.
+    state.lock().unwrap().media.get_mut(&main).unwrap().paused = true;
+    wait_for(&mut driver, "media PAUSED 0:01 / 0:05");
+    driver.press("p");
+    wait_for(&mut driver, "media PLAYING 0:01 / 0:05");
+    let ops: Vec<_> = state
+        .lock()
+        .unwrap()
+        .actions
+        .iter()
+        .filter_map(|a| match a {
+            PageAction::Media { node, op } => Some((*node, *op)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(ops, [(main, MediaOp::Play)]);
+}
+
+#[test]
 fn a_shops_ratings_read_natively_beside_a_cookie_banner() {
     // product-grid.html at 120x40: its cookie banner is a non-modal
     // role=dialog in a bar at the bottom. It covers nothing in place, so
