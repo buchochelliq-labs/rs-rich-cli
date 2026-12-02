@@ -50,6 +50,9 @@ pub struct FakeState {
     /// Snapshots taken that cost [`read_cost`](Self::read_cost), counted
     /// as each ends: a test waits on it to know a slow reading happened.
     pub slow_reads: usize,
+    /// When each of those snapshots began and ended, in order: a test
+    /// checks what else happened while one ran.
+    pub slow_read_spans: Vec<(std::time::Instant, std::time::Instant)>,
     /// How long fetching a resource takes, as each call to a busy
     /// browser's page does.
     pub resource_cost: std::time::Duration,
@@ -594,12 +597,15 @@ pub struct FakeEngine {
 /// The current page's snapshot, after [`FakeState::read_cost`].
 fn read_snapshot(state: &Mutex<FakeState>) -> io::Result<PageSnapshot> {
     let cost = state.lock().unwrap_or_else(|e| e.into_inner()).read_cost;
+    let began = std::time::Instant::now();
     if !cost.is_zero() {
         std::thread::sleep(cost);
     }
+    let ended = std::time::Instant::now();
     let mut state = state.lock().unwrap_or_else(|e| e.into_inner());
     if !cost.is_zero() {
         state.slow_reads += 1;
+        state.slow_read_spans.push((began, ended));
     }
     state.answers()?;
     state
