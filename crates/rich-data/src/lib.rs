@@ -11,8 +11,10 @@
 //!   [`TableData`](rich_ext::table::TableData).
 //! - Adapters: [`csv`] (CSV and TSV through the port of Python's `csv`
 //!   sniffer and reader that `rich --csv` uses), [`jsonl`] (JSON Lines),
-//!   [`serialize`] (any `serde::Serialize` rows), and `arrow` (Arrow
-//!   `RecordBatch`es, behind the off-by-default `arrow` feature).
+//!   [`serialize`] (any `serde::Serialize` rows), `arrow` (Arrow
+//!   `RecordBatch`es, behind the off-by-default `arrow` feature) and
+//!   `polars` (Polars `DataFrame`s, and `LazyFrame`s collected in chunks,
+//!   behind the off-by-default `polars` and `polars-lazy` features).
 //! - `er`: an ER diagram of a [`Schema`] or of SQL DDL, through
 //!   `rs-rich-diagram`, behind the off-by-default `er` feature.
 //! - [`infer`]: column types (integers, floats, booleans, dates, timestamps,
@@ -69,10 +71,14 @@ mod record;
 pub mod serialize;
 pub mod sql;
 pub mod stats;
+#[cfg(any(feature = "arrow", feature = "polars"))]
+mod text;
 pub mod window;
 
 #[cfg(feature = "arrow")]
 pub mod arrow;
+#[cfg(feature = "polars")]
+pub mod polars;
 
 use std::fmt;
 
