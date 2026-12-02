@@ -61,6 +61,7 @@ use serde_json::{Map, Value as Json};
 use rich_ext::schema::{SchemaDiff, SchemaTree};
 
 use crate::record::MAX_DEPTH;
+use crate::text::{self, date, hex, time};
 use crate::{DataError, DataType, Field, Row, RowSource, Rows, Schema, Value};
 
 /// An Arrow schema in the format-neutral model, with its metadata.
@@ -541,17 +542,7 @@ fn text(array: &dyn Array, index: usize) -> String {
                     array.as_primitive::<TimestampNanosecondType>().value(index)
                 }
             };
-            let (seconds, fraction) = split(i128::from(raw), *unit);
-            let days = seconds.div_euclid(86_400) as i64;
-            let mut out = format!(
-                "{}T{}",
-                date(days),
-                time(seconds.rem_euclid(86_400), fraction)
-            );
-            if timezone.is_some() {
-                out.push('Z');
-            }
-            out
+            text::timestamp(i128::from(raw), digits(*unit), timezone.is_some())
         }
         Arrow::Time32(unit) | Arrow::Time64(unit) => {
             let raw = match unit {
@@ -564,56 +555,21 @@ fn text(array: &dyn Array, index: usize) -> String {
                 TimeUnit::Microsecond => array.as_primitive::<Time64MicrosecondType>().value(index),
                 TimeUnit::Nanosecond => array.as_primitive::<Time64NanosecondType>().value(index),
             };
-            let (seconds, fraction) = split(i128::from(raw), *unit);
+            let (seconds, fraction) = text::split(i128::from(raw), digits(*unit));
             time(seconds, fraction)
         }
         other => format!("<{other}>"),
     }
 }
 
-/// Seconds and the sub-second digits (as written, without trailing zeros).
-fn split(raw: i128, unit: TimeUnit) -> (i128, String) {
-    let (per_second, width) = match unit {
-        TimeUnit::Second => return (raw, String::new()),
-        TimeUnit::Millisecond => (1_000, 3),
-        TimeUnit::Microsecond => (1_000_000, 6),
-        TimeUnit::Nanosecond => (1_000_000_000, 9),
-    };
-    let fraction = format!("{:0width$}", raw.rem_euclid(per_second));
-    (
-        raw.div_euclid(per_second),
-        fraction.trim_end_matches('0').to_string(),
-    )
-}
-
-/// `HH:MM:SS[.fff]` for seconds into a day.
-fn time(seconds: i128, fraction: String) -> String {
-    let mut out = format!(
-        "{:02}:{:02}:{:02}",
-        seconds / 3600,
-        seconds / 60 % 60,
-        seconds % 60
-    );
-    if !fraction.is_empty() {
-        out.push('.');
-        out.push_str(&fraction);
+/// How many decimal places below a second `unit` is.
+fn digits(unit: TimeUnit) -> u32 {
+    match unit {
+        TimeUnit::Second => 0,
+        TimeUnit::Millisecond => 3,
+        TimeUnit::Microsecond => 6,
+        TimeUnit::Nanosecond => 9,
     }
-    out
-}
-
-/// `YYYY-MM-DD` for days since 1970-01-01 (Howard Hinnant's
-/// `civil_from_days`).
-fn date(days: i64) -> String {
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = yoe + era * 400 + i64::from(month <= 2);
-    format!("{year:04}-{month:02}-{day:02}")
 }
 
 /// An unscaled decimal's digits with the point `scale` places from the end.
@@ -630,15 +586,6 @@ fn decimal(digits: String, scale: i8) -> String {
     let digits = format!("{digits:0>width$}", width = scale + 1);
     let (whole, fraction) = digits.split_at(digits.len() - scale);
     format!("{sign}{whole}.{fraction}")
-}
-
-fn hex(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(2 + bytes.len() * 2);
-    out.push_str("0x");
-    for byte in bytes {
-        out.push_str(&format!("{byte:02x}"));
-    }
-    out
 }
 
 /// A value as JSON, for nested cells.
@@ -864,7 +811,10 @@ mod tests {
         assert_eq!(decimal("5".into(), 3), "0.005");
         assert_eq!(decimal("-123".into(), 0), "-123");
         assert_eq!(decimal("12".into(), -2), "1200");
-        assert_eq!(split(-1, TimeUnit::Millisecond), (-1, "999".to_string()));
+        assert_eq!(
+            text::split(-1, digits(TimeUnit::Millisecond)),
+            (-1, "999".to_string())
+        );
         assert_eq!(time(3661, "5".into()), "01:01:01.5");
     }
 }
