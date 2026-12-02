@@ -651,6 +651,64 @@ pub struct Log {
 /// At most this many entries of a live log are kept: the newest.
 pub const MAX_ENTRIES: usize = 500;
 
+/// `next`, the log `previous` read again, keeps the entries the page
+/// dropped from its start since: a chat keeps only its newest lines in
+/// the page, and those above them stay to scroll up to, and a log paused
+/// on one holds it (#892). Only when the entries left start with one
+/// `previous` had after the dropped ones: the same entry, or, the list
+/// made anew (new nodes, new keys), the same words for three entries in
+/// a row (as many as there are, if fewer), the newest place they match.
+/// At most [`MAX_ENTRIES`], the newest. A kept entry binds no control:
+/// its [`Run::control`] indexed the page it was read with, and the next
+/// page's controls are counted anew.
+pub(crate) fn keep_scrollback(previous: &Log, next: &mut Log) {
+    if previous.node != next.node {
+        return;
+    }
+    let Some(first) = next.entries.first() else {
+        return;
+    };
+    let at = previous
+        .entries
+        .iter()
+        .position(|e| e.key == first.key)
+        .or_else(|| {
+            if previous.entries.iter().any(|e| e.key == first.key) {
+                return None;
+            }
+            let run = next.entries.len().min(3);
+            let words: Vec<String> = next.entries[..run].iter().map(Entry::text).collect();
+            (0..previous.entries.len().saturating_sub(run - 1))
+                .rev()
+                .find(|&at| {
+                    previous.entries[at..at + run]
+                        .iter()
+                        .zip(&words)
+                        .all(|(e, w)| e.text() == *w)
+                })
+        });
+    let Some(at) = at.filter(|&at| at > 0) else {
+        return;
+    };
+    let present: HashSet<u64> = next.entries.iter().map(|e| e.key).collect();
+    let mut kept: Vec<Entry> = previous.entries[..at]
+        .iter()
+        .filter(|e| !present.contains(&e.key))
+        .map(|e| {
+            let mut e = e.clone();
+            for run in &mut e.runs {
+                run.control = None;
+            }
+            e
+        })
+        .collect();
+    kept.append(&mut next.entries);
+    if kept.len() > MAX_ENTRIES {
+        kept.drain(..kept.len() - MAX_ENTRIES);
+    }
+    next.entries = kept;
+}
+
 /// What a landmark is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RegionKind {
@@ -4256,6 +4314,84 @@ mod tests {
     include!("model/source_projection_tests.rs");
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn scrollback_keeps_only_what_the_page_dropped_from_the_start() {
+        let log = |keys: &[u64]| Log {
+            node: 7,
+            kind: LogKind::Log,
+            rect: Rect::default(),
+            label: String::new(),
+            entries: keys
+                .iter()
+                .map(|&key| Entry {
+                    key,
+                    runs: vec![Run::plain(format!("line {key}"))],
+                })
+                .collect(),
+            first_shown: None,
+        };
+        let keys = |log: &Log| log.entries.iter().map(|e| e.key).collect::<Vec<_>>();
+        let before = log(&[1, 2, 3, 4]);
+        // Trimmed from the start, a line added: the trimmed stay.
+        let mut next = log(&[3, 4, 5]);
+        keep_scrollback(&before, &mut next);
+        assert_eq!(keys(&next), [1, 2, 3, 4, 5]);
+        // One removed from the middle (a moderator's): it goes.
+        let mut next = log(&[1, 2, 4, 5]);
+        keep_scrollback(&before, &mut next);
+        assert_eq!(keys(&next), [1, 2, 4, 5]);
+        // The list made anew, its oldest dropped: its words line up.
+        let mut next = log(&[13, 14]);
+        next.entries[0].runs = vec![Run::plain("line 3")];
+        next.entries[1].runs = vec![Run::plain("line 4")];
+        keep_scrollback(&before, &mut next);
+        assert_eq!(keys(&next), [1, 2, 13, 14]);
+        // Older lines loaded above, or other lines: the page's.
+        for page in [&[0, 1, 2, 3, 4][..], &[8, 9], &[]] {
+            let mut next = log(page);
+            keep_scrollback(&before, &mut next);
+            assert_eq!(keys(&next), page);
+        }
+        // Another log: untouched.
+        let mut other = log(&[3, 4]);
+        other.node = 8;
+        keep_scrollback(&before, &mut other);
+        assert_eq!(keys(&other), [3, 4]);
+        // At most MAX_ENTRIES, the newest.
+        let long = log(&(0..MAX_ENTRIES as u64).collect::<Vec<_>>());
+        let mut next = log(&(300..MAX_ENTRIES as u64).chain([9999]).collect::<Vec<_>>());
+        keep_scrollback(&long, &mut next);
+        assert_eq!(next.entries.len(), MAX_ENTRIES);
+        assert_eq!(next.entries.last().unwrap().key, 9999);
+        assert_eq!(next.entries[0].key, 1);
+    }
+
+    #[test]
+    fn scrollback_kept_binds_no_control_of_the_new_page() {
+        let entry = |key: u64, control: usize| Entry {
+            key,
+            runs: vec![Run {
+                control: Some(control),
+                ..Run::plain(format!("link {key}"))
+            }],
+        };
+        let log = |entries: Vec<Entry>| Log {
+            node: 7,
+            kind: LogKind::Log,
+            rect: Rect::default(),
+            label: String::new(),
+            entries,
+            first_shown: None,
+        };
+        // Two linked messages; the first leaves the page, and the second's
+        // link is control 0 of the new snapshot.
+        let before = log(vec![entry(1, 0), entry(2, 1)]);
+        let mut next = log(vec![entry(2, 0)]);
+        keep_scrollback(&before, &mut next);
+        let controls: Vec<_> = next.entries.iter().map(|e| e.runs[0].control).collect();
+        assert_eq!(controls, [None, Some(0)]);
+    }
 
     /// A snapshot as Chrome shapes one, from a list of nodes: (parent,
     /// type, name, value, attributes, layout: (display, bounds), text).

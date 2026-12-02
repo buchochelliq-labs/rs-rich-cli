@@ -2279,6 +2279,7 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
                 crate::pixel_view::invalidate(b);
                 b.controls.update(HashMap::clear);
                 b.logs.update(HashMap::clear);
+                b.media_target.set(None);
                 b.scroll.set(0);
                 b.hints.set(None);
                 b.find_at.set(usize::MAX);
@@ -2299,6 +2300,39 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
                         });
                     }
                 }
+            }
+            // A paused log stays on the entry it was paused on when the
+            // page made that entry again (#892).
+            if !new_document && !b.logs.with_untracked(HashMap::is_empty) {
+                let held = b.logs.get_untracked();
+                let mut next = held.clone();
+                b.page.with_untracked(|previous| {
+                    let Some(previous) = previous else { return };
+                    for (node, state) in &held {
+                        let before = previous.logs.iter().find(|l| l.node == *node);
+                        let after = page.logs.iter().find(|l| l.node == *node);
+                        if let (Some(before), Some(after)) = (before, after) {
+                            next.insert(*node, crate::layout::hold_log(before, after, *state));
+                        }
+                    }
+                });
+                if next != held {
+                    b.logs.set(next);
+                }
+            }
+            // The media keys stay on what plays: an element seen playing
+            // is the one they work on after it stops, whatever paused it
+            // (#889).
+            let target = b.media_target.get_untracked();
+            let playing =
+                |m: &crate::model::Media| m.playback.is_some_and(|p| p.playing() && !p.empty);
+            if !page
+                .media
+                .iter()
+                .any(|m| Some(m.node) == target && playing(m))
+                && let Some(now) = page.media.iter().find(|m| playing(m))
+            {
+                b.media_target.set(Some(now.node));
             }
             // Signal::update batches nested writes: observers see one exact pair.
             b.source.update(|current| {
@@ -5157,6 +5191,39 @@ mod update_measurements {
             assert_eq!(b.logs.get()[&node], LogScroll::Paused(12));
         });
         d.update(Duration::ZERO);
+    }
+
+    #[test]
+    fn a_paused_log_stays_on_its_entry_when_the_page_renders_it_anew() {
+        // #892: paused on a chat whose list the page renders again (new
+        // nodes, new keys) with a line more: the pause moves to the entry
+        // of the same words, and the screen shows the lines it showed.
+        let (mut d, b, mut p, proxy) = setup();
+        let node = p.logs[0].node;
+        let lines = |base: u64, n: u64| -> Vec<Entry> {
+            (1..=n)
+                .map(|i| Entry {
+                    key: base + i,
+                    runs: vec![Run::plain(format!("chat line number {i}"))],
+                })
+                .collect()
+        };
+        p.logs[0].entries = lines(0, 60);
+        put(&mut d, &proxy, b, p.clone());
+        proxy.run(move || {
+            b.logs.update(|logs| {
+                logs.insert(node, LogScroll::Paused(40));
+            })
+        });
+        d.settle();
+        let held = d.screen().plain().join("\n");
+        assert!(held.contains("chat line number 40"), "{held}");
+        assert!(!held.contains("chat line number 41"), "{held}");
+        p.logs[0].entries = lines(1000, 61);
+        put(&mut d, &proxy, b, p.clone());
+        d.settle();
+        proxy.run(move || assert_eq!(b.logs.get()[&node], LogScroll::Paused(1040)));
+        assert_eq!(d.screen().plain().join("\n"), held);
     }
 
     #[test]

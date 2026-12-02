@@ -28,6 +28,29 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   `rich_interact::clipboard` re-exports `CopyAs`. See
   [the guide](docs/guide/ext/copy-as.md) and
   [the design note](docs/design/copy-as.md).
+### Noctiluca: live logs keep taking lines and hold when paused (#891, #892, #889)
+
+- **A chat keeps taking lines when a box comes beside its list** (#891).
+  The isolated world found a log's entry box by counting children, again
+  at every read: a pinned message or banner beside the list of messages
+  changed the counts, the whole list read as one entry, and that entry
+  was cut at its first 2,000 nodes, so new lines stopped while the page
+  grew. The entry box now stays once found while it is in the log, and an
+  entry too big is read from its end. A live read whose answer was lost
+  (no answer in time) makes the next read a whole one, so an entry edited
+  in it still comes.
+- **`{` holds the lines that were showing** (#892). A chat keeps only its
+  newest lines in the page; the paused entry was dropped with them, and
+  the log jumped to its oldest lines. Lines dropped from a log's start
+  now stay (up to 500 entries), and a paused log whose list the page
+  renders anew stays on the entry of the same words. A kept line's links
+  are text: they pointed into the page as it was, and acted on another
+  control once the page counted its controls anew.
+- **The media keys stay on the video that played** (#889): after the
+  page's own button pauses a video, the status line and `p` stay on it,
+  not on the first video of the page; an element with no source found
+  (`NETWORK_NO_SOURCE`) counts as having nothing to play, as an empty one
+  does. A new page forgets the element.
 ### Noctiluca: a code editor's lines stay lines
 
 - **A code editor reads as its lines.** An editable box whose lines are

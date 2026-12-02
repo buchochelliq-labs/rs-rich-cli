@@ -295,7 +295,10 @@ Built in 0.0.23. Any live log, by generic semantics only: a box with
 a status line, is ordinary text), or a scroll box the page appends
 element children to. A log's entries are the element children of its
 entry box: the log itself, or the one box it wraps them in (a scroller
-inside a panel). A log built from `<ul aria-live>` and one from
+inside a panel, or a list beside a greeting). Once found, the isolated
+world keeps that box while it is in the log, though a pinned message
+coming beside it changes the counts that found it (#891); an entry too
+big to read whole is read from its end, its newest lines. A log built from `<ul aria-live>` and one from
 `<div role=log>` read and project alike (`log-ul.html`, `log-div.html`).
 
 - **The live ping.** The isolated world's `MutationObserver` sorts each
@@ -312,10 +315,17 @@ inside a panel). A log built from `<ul aria-live>` and one from
   inside an entry is never read. No snapshot is taken: measured on
   `stream-with-log.html`, a new entry shows in well under 600 ms with no
   full reading (`live_logs.rs`).
+- **Scrollback.** Entries the page drops from a log's start (a chat
+  keeps its newest lines only) stay in the log, up to its 500 entries,
+  when the entries left start with one it had: the same node, or, a list
+  made anew, the same words three entries in a row. A read whose answer
+  was lost makes the next read a whole one.
 - **The view.** The projection gives a log its own box, at its rows, and
   shows its tail (the `live-tail` rule). `{` scrolls it up, by half its
   rows in entries, and it holds still on the entry at its bottom while
-  new ones come; `}` scrolls down, and at the end it follows again.
+  new ones come and old ones go; a list the page renders anew keeps the
+  pause on the entry of the same words (#892). `}` scrolls down, and at
+  the end it follows again.
 
 ### The engine trait
 
@@ -723,7 +733,9 @@ Built in 0.0.22:
   plays, its state is read again every 500 ms.
 - The registry has `media.play_pause` (`p`), `media.mute` (`Alt+M`),
   `media.volume_up` (`+`) and `media.volume_down` (`-`), in ten-point
-  steps that never unmute. F1 lists them saying what they would do now
+  steps that never unmute. They and the status line work on the element
+  last controlled or last seen playing, whatever paused it, then on the
+  first one ready; never on one with nothing to play (no source, #889). F1 lists them saying what they would do now
   ("Pause the media", "Unmute the media").
 - `[site."…"] audio = false` keeps that site's media muted. Sound is a
   switch of the browser's launch, so a site cannot turn it on for a run
