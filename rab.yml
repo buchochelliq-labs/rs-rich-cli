@@ -195,3 +195,58 @@ packages:
             python -m pytest -q crates/rich-py/tests
             python scripts/check_python_stubs.py
           fi
+
+# The documentation site (docs/BRANCHING.md, "The documentation site"):
+# deployed by .github/workflows/docs.yml with rab's deploy-site action, which
+# renders each host's files, deploys and fetches `verify` back. docs.yml's
+# `build` job builds the versioned site (scripts/build_versioned_docs.py: main
+# at /dev/, each release at /X.Y.Z/) into ./site and hands it to every deploy,
+# so the site has no `build` here.
+sites:
+  - name: docs
+    root: site
+    # Cloudflare serves these; GitHub Pages ignores them (its own ten minutes).
+    # A file no rule names gets Cloudflare's default, `public, max-age=0,
+    # must-revalidate`, which is what the unhashed assets need (assets/*.js,
+    # *.css, fonts, images: dev's change on every push under the same name).
+    # Patterns take one `*`, which here stands for the version directory too.
+    cache:
+      # Pages: revalidate, so a deploy is seen at once and never points at
+      # hashed bundles the deploy removed. A directory URL (/dev/guide/) is a
+      # page too; `/*.html` covers 404.html and the root redirect.
+      - { path: /*/, max_age: 0 }
+      - { path: /*.html, max_age: 0 }
+      # The version selector's list: a new release may show a minute late.
+      - { path: /versions.json, max_age: 60 }
+      # Zensical's bundles carry a content hash (bundle.d31f0ffa.min.js,
+      # main.4ab2de0c.min.css); the vendored asciinema-player's directory
+      # carries its version. Every *.min.js and *.min.css of the site is one
+      # of these.
+      - { path: /*.min.js, max_age: 31536000, immutable: true }
+      - { path: /*.min.css, max_age: 31536000, immutable: true }
+      # The playground's modules keep fixed names (lean/rich_playground_bg.wasm,
+      # cli/rich.wasm) and dev's change on every push, while their wasm-bindgen
+      # glue (rich_playground.js, default policy) must match them: revalidate.
+      # The page fetches the stamp with `no-cache` already.
+      - { path: /*.wasm, max_age: 0 }
+      - { path: /*/playground.json, max_age: 0 }
+    # No Content-Security-Policy: the playground compiles wasm and runs module
+    # workers, and scripts/check_marketplace_page.mjs already fails a build
+    # that loads anything from another site. No COOP/COEP: the playground
+    # needs no SharedArrayBuffer (docs/design/docs-playground.md).
+    headers:
+      - path: /*
+        set:
+          X-Content-Type-Options: nosniff
+          Referrer-Policy: strict-origin-when-cross-origin
+    # The root redirect and the selector's list: written by every build.
+    verify: [index.html, versions.json]
+    targets:
+      # https://buchochelliq-labs.github.io/rs-rich-cli/ (mkdocs.yml's site_url).
+      - kind: github-pages
+        url: https://buchochelliq-labs.github.io/rs-rich-cli/
+      # An assets-only Worker on its workers.dev address until a domain is
+      # chosen; then add `domain: <host>` here (its zone on the same
+      # Cloudflare account, and the token's Zone permissions: docs/BRANCHING.md).
+      - kind: cloudflare
+        project: rs-rich-docs

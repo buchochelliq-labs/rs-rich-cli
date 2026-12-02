@@ -1,8 +1,15 @@
-# Build the documentation site and publish it to GitHub Pages, one copy of the
-# docs per release with a version selector (scripts/build_versioned_docs.py):
-# main's docs at /dev/, each release's from its rs-rich-cli tag at /X.Y.Z/.
-# A release tag's push re-runs this workflow on main, which publishes it: the
-# site is only ever deployed from main.
+# Build the documentation site and deploy it, one copy of the docs per release
+# with a version selector (scripts/build_versioned_docs.py): main's docs at
+# /dev/, each release's from its rs-rich-cli tag at /X.Y.Z/. A release tag's
+# push re-runs this workflow on main, which publishes it: the site is only
+# ever deployed from main. A pull request builds and checks it, and deploys
+# nothing.
+#
+# The site is rab.yml's `docs` site (docs/BRANCHING.md, "The documentation
+# site"): `build` builds it once into ./site, and each host's job deploys those
+# bytes with rab's deploy-site action, which writes the host's files from the
+# descriptor's cache and header rules, deploys, and fetches `verify` back:
+# GitHub Pages, and Cloudflare (an assets-only Worker) once its secrets exist.
 #
 # The screenshots are NOT regenerated here — they are committed, and CI checks
 # their referenced paths exist. Regenerating during deploy would let the published images
@@ -225,10 +232,16 @@ jobs:
       - name: Build every version
         run: python scripts/build_versioned_docs.py ${{ github.event_name == 'pull_request' && '--releases 1' || '' }}
 
-      - uses: actions/upload-pages-artifact@v5
+      # Handed to every deploy job, so each host gets the same bytes. Hidden
+      # files too: the build writes .nojekyll for Pages.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.ref == 'refs/heads/main'
         with:
+          name: site-docs
           path: site
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
   deploy:
     name: deploy to pages
@@ -237,11 +250,73 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.url }}
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5
+      # rab.yml and the installed deploy-site action.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-docs
+          path: site
+      # Uploads and deploys with actions/upload-pages-artifact and
+      # actions/deploy-pages, then checks Pages serves the built `verify` files.
+      - id: deploy
+        uses: ./.github/rab/deploy-site
+        with:
+          site: docs
+          target: github-pages
+          dir: site
+
+  # The same site on Cloudflare, as an assets-only Worker (rab.yml's
+  # `cloudflare` target: its workers.dev address until a domain is chosen).
+  # Its secrets live in the protected `docs-deploy` environment; until the
+  # maintainer adds them (docs/BRANCHING.md), the job says so and skips.
+  deploy-cloudflare:
+    name: deploy to cloudflare
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    environment:
+      name: docs-deploy
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - id: secrets
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          if [ "$HAS_TOKEN" = true ] && [ "$HAS_ACCOUNT" = true ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Cloudflare docs deploy skipped::the docs-deploy environment has no CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID secret; add both to deploy the docs to Cloudflare (docs/BRANCHING.md, The documentation site)"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-docs
+          path: site
+      # Writes _headers from rab.yml, deploys with a pinned wrangler, and
+      # checks the workers.dev address serves the built `verify` files.
+      - id: deploy
+        if: steps.secrets.outputs.ready == 'true'
+        uses: ./.github/rab/deploy-site
+        with:
+          site: docs
+          target: cloudflare
+          dir: site
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

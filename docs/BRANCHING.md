@@ -634,6 +634,64 @@ The `pypi` environment (Settings → Environments) is protected like
 `crates-io`: release tags only, with a required reviewer if wanted. Uploads
 are permanent: a version can be yanked but never replaced.
 
+## The documentation site
+
+The docs are rab.yml's `docs` site, declared once in rab's host-neutral
+`sites:` descriptor ([rab's Sites page](https://buchochelliq-labs.github.io/release-asset-bundle/sites/)),
+the same descriptor the plugin marketplace deploys through:
+
+| field | value |
+|---|---|
+| `root` | `site`: `docs.yml`'s `build` job builds the versioned site there with `scripts/build_versioned_docs.py` (main at `/dev/`, each release at `/X.Y.Z/`), so the site has no `build` of its own |
+| `cache` | pages, directory URLs, the playground's `.wasm` and `playground.json` revalidate on every load (`max-age=0`); `versions.json` 60 s; Zensical's hashed `*.min.js`/`*.min.css` (and the versioned asciinema-player) a year, `immutable`; anything else Cloudflare's default, which also revalidates |
+| `headers` | `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` everywhere. No Content-Security-Policy, which the playground's wasm and module workers would need loosening for; `check_marketplace_page.mjs` already fails a build that loads anything from another site |
+| `verify` | `index.html` and `versions.json`, fetched back from each host after a deploy and compared with the build by SHA-256 |
+| `targets` | `github-pages` (<https://buchochelliq-labs.github.io/rs-rich-cli/>, unchanged) and `cloudflare`, the Worker `rs-rich-docs` |
+
+`docs.yml` builds and checks the site on every pull request and push, and
+deploys only from `main`: the `build` job uploads `./site` as the `site-docs`
+artifact, and one job per host deploys those bytes with the installed
+`.github/rab/deploy-site` action. `deploy` (GitHub Pages, in the
+`github-pages` environment, with `pages: write` and `id-token: write`)
+replaced the hand-written `upload-pages-artifact` / `deploy-pages` steps;
+Pages ignores `cache` and `headers` and keeps its own ten minutes.
+`deploy-cloudflare` reads only the repository and the `docs-deploy`
+environment's secrets, and skips with a notice until they exist.
+
+To see what each host gets without deploying:
+
+```bash
+python3 .github/rab/scripts/release.py site plan --site docs
+python3 .github/rab/scripts/release.py site render --site docs --target cloudflare --dir site
+```
+
+### Setting up Cloudflare (once, by the maintainer)
+
+1. **An API token.** In the Cloudflare dashboard, *My Profile → API Tokens →
+   Create Token → Create Custom Token*, with *Account → Workers Scripts →
+   Edit* for the one account, and an expiry you will renew. Not the Global
+   API Key. The first deploy creates the Worker `rs-rich-docs`.
+2. **The GitHub environment.** *Settings → Environments → New environment*,
+   named `docs-deploy`; limit its deployment branches to `main`, add required
+   reviewers if a person should approve each deploy, and add the environment
+   secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (the account
+   home in the dashboard shows the ID).
+3. **The next push to `main`** that touches the docs (or *Run workflow* on
+   `docs`) deploys it; the job's environment link is the workers.dev address.
+
+The site is served on its workers.dev address until a domain is chosen. Then
+add `domain: <host>` to the `cloudflare` target in `rab.yml` (the zone must be
+on the same Cloudflare account), give the token *Zone → Workers Routes →
+Edit* for that zone (and *Zone → DNS → Edit* if the first deploy is refused
+creating the record), and consider moving `mkdocs.yml`'s `site_url`, which
+both copies' canonical links follow.
+
+Cloudflare's Workers Free plan takes at most 20,000 files per Worker (paid
+plans 100,000), and 25 MiB per file. One version of the docs is about 2,500
+files, and `build_versioned_docs.py` keeps main and up to six releases, so the
+full site comes near that limit; if wrangler refuses the upload, lower
+`--releases` for this host or move the account to a paid plan.
+
 ## Edition and minimum Rust
 
 Every crate, in the workspace and outside it (the Python bindings, the
