@@ -275,6 +275,11 @@ resize.
   lines drawn like the one under a header (`show_lines` in `SQUARE`, or a
   table without a header) has no header found: pinning a row would be
   worse than pinning nothing.
+- **Copying:** Ctrl+Y copies the page on screen and Alt+Y everything to the
+  terminal's clipboard, as text, Markdown or HTML: Alt+F cycles the format,
+  `copy_as(CopyAs::Markdown)` sets it. Markdown and HTML keep links and
+  the tables, lists, panels and headings the content draws
+  ([Copy as Markdown, HTML or text](../ext/copy-as.md)).
 - **Without a terminal:** it writes the content out in full.
 
 ![Searching in the pager](../../media/tapes/components/pager.png)

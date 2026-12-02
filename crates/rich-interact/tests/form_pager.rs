@@ -286,3 +286,65 @@ fn controls_in_paged_content_are_shown_not_sent() {
         record.frames[0]
     );
 }
+
+#[test]
+fn copies_the_page_or_everything_in_each_format() {
+    use rich::{Style, Table};
+    use rich_interact::clipboard::CopyAs;
+
+    let link = Style::parse("link https://example.com").unwrap();
+    let mut lines = vec![vec![
+        Segment::new("see ", None),
+        Segment::new("docs", Some(link)),
+    ]];
+    lines.extend(numbered(30));
+    // Ctrl+Y: the page as text; Alt+F to Markdown; Alt+Y: everything.
+    let script = Script::new().keys("ctrl+y alt+f alt+y alt+f ctrl+y");
+    let (_, record) = headless::run(Pager::lines(lines.clone()), script, 40, 6);
+    assert_eq!(record.copies.len(), 3);
+    assert_eq!(
+        record.copies[0],
+        "see docs\nline 1: hay\nline 2: hay\nline 3: hay\nline 4: hay"
+    );
+    assert!(
+        record.copies[1].starts_with("see [docs](https://example.com)\nline 1: hay\n"),
+        "{}",
+        record.copies[1]
+    );
+    assert!(record.copies[1].ends_with("line 30: needle"));
+    assert_eq!(
+        record.copies[2],
+        "<p>see <a href=\"https://example.com\">docs</a>\nline 1: hay\nline 2: hay\n\
+         line 3: hay\nline 4: hay</p>"
+    );
+    let last = record.last_frame();
+    assert!(last.contains("copied page as html"), "{last}");
+
+    // A table drawn in the content copies as a table.
+    let mut table = Table::new();
+    table.add_column("name");
+    table.add_row(&["rich"]);
+    let pager = Pager::new(table).copy_as(CopyAs::Markdown);
+    let (_, record) = headless::run(pager, Script::new().keys("alt+y"), 30, 8);
+    assert_eq!(record.copies, ["| name |\n| --- |\n| rich |"]);
+}
+
+#[test]
+fn says_why_it_cannot_copy() {
+    use rich_interact::{EventLoop, LoopOptions};
+
+    let mut backend = headless::Headless::new(Script::new().keys("ctrl+y q"), 140, 6);
+    backend.clipboard = false;
+    let record = backend.record();
+    let mut event_loop = EventLoop::new(backend, LoopOptions::default());
+    let _handle = event_loop.mount(Pager::lines(numbered(3)));
+    event_loop.run().unwrap();
+    let record = record.borrow();
+    assert!(record.copies.is_empty());
+    assert!(
+        record
+            .frames
+            .iter()
+            .any(|frame| frame.contains("cannot copy page as text: no terminal clipboard"))
+    );
+}

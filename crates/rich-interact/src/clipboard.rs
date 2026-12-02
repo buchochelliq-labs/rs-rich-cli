@@ -40,6 +40,7 @@
 use std::cell::RefCell;
 
 pub use rich_ext::clipboard::{CLIPBOARD_VAR, ClipboardError, CopyFormat, MAX_BYTES};
+pub use rich_ext::copy_as::CopyAs;
 
 #[derive(Default)]
 struct State {
