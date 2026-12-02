@@ -362,6 +362,20 @@ fn file_without_a_terminal_prints_selected_or_has_no_answer() {
     let (_, err, code) = piped(&["file", "no-such-directory"], "");
     assert_eq!(code, 3, "{err}");
     assert!(err.contains("not a directory"), "{err}");
+    // With --multi (#455), each --selected, one per line, in order.
+    let args = [
+        "file",
+        "--multi",
+        "--selected",
+        "b.md",
+        "--selected",
+        "a.md",
+    ];
+    let (out, err, code) = piped(&args, "");
+    assert_eq!((out.as_str(), code), ("b.md\na.md\n", 0), "{err}");
+    let (out, err, code) = piped(&["file", "--multi"], "");
+    assert_eq!((out.as_str(), code), ("", 3), "{err}");
+    assert!(err.contains("no default"), "{err}");
 }
 
 #[test]
@@ -409,7 +423,8 @@ fn the_new_commands_check_their_arguments() {
         &["write", "extra"][..],
         &["write", "--char-limit", "0"],
         &["file", "a", "b"],
-        &["file", "--multi"],
+        &["file", "--selected", "a", "--selected", "b"],
+        &["asset", "--selected", "a", "--selected", "b"],
         &["color", "--format", "hsl"],
         &["asset", "--kind", "icon"],
         &["asset", "extra"],

@@ -446,9 +446,12 @@ impl core::marker::UnsafeUnpin for rich_art::image_art::ImageAnchor
 impl core::panic::unwind_safe::RefUnwindSafe for rich_art::image_art::ImageAnchor
 impl core::panic::unwind_safe::UnwindSafe for rich_art::image_art::ImageAnchor
 pub enum rich_art::image_art::ImageArtError
+pub rich_art::image_art::ImageArtError::EncodeFailed
+pub rich_art::image_art::ImageArtError::EncodeFailed::mode: rich_art::image_art::ImageMode
 pub rich_art::image_art::ImageArtError::FeatureNotEnabled
 pub rich_art::image_art::ImageArtError::FeatureNotEnabled::feature: &'static str
 pub rich_art::image_art::ImageArtError::FeatureNotEnabled::mode: rich_art::image_art::ImageMode
+pub rich_art::image_art::ImageArtError::GraphicsNeedColor
 pub rich_art::image_art::ImageArtError::InvalidAdjustment
 pub rich_art::image_art::ImageArtError::InvalidFitDimensions
 pub rich_art::image_art::ImageArtError::NonTerminalDestination
@@ -523,8 +526,12 @@ pub rich_art::image_art::ImageMode::Ascii
 pub rich_art::image_art::ImageMode::Auto
 pub rich_art::image_art::ImageMode::Blocks
 pub rich_art::image_art::ImageMode::Braille
+pub rich_art::image_art::ImageMode::Iterm
+pub rich_art::image_art::ImageMode::Kitty
 pub rich_art::image_art::ImageMode::Quadrants
 pub rich_art::image_art::ImageMode::Sixel
+impl rich_art::image_art::ImageMode
+pub fn rich_art::image_art::ImageMode::is_graphics(self) -> bool
 impl core::clone::Clone for rich_art::image_art::ImageMode
 pub fn rich_art::image_art::ImageMode::clone(&self) -> rich_art::image_art::ImageMode
 impl core::cmp::Eq for rich_art::image_art::ImageMode
@@ -548,6 +555,8 @@ impl rich_art::image_art::ImageArt
 pub fn rich_art::image_art::ImageArt::anchor(self, rich_art::image_art::ImageAnchor) -> Self
 pub fn rich_art::image_art::ImageArt::background(self, [u8; 3]) -> Self
 pub fn rich_art::image_art::ImageArt::background_mode(self, rich_art::image_art::ImageBackground) -> Self
+pub fn rich_art::image_art::ImageArt::capabilities(self, rich_art::image_art::RenderCapabilities) -> Self
+pub fn rich_art::image_art::ImageArt::cell_pixels(self, rich_art::graphics::CellPixels) -> Self
 pub fn rich_art::image_art::ImageArt::color(self, bool) -> Self
 pub fn rich_art::image_art::ImageArt::color_distance(self, rich_art::ColorDistance) -> Self
 pub fn rich_art::image_art::ImageArt::color_mode(self, rich_art::ImageColorMode) -> Self
@@ -602,8 +611,11 @@ impl core::panic::unwind_safe::RefUnwindSafe for rich_art::image_art::ImageOptio
 impl core::panic::unwind_safe::UnwindSafe for rich_art::image_art::ImageOptions
 pub struct rich_art::image_art::RenderCapabilities
 pub rich_art::image_art::RenderCapabilities::color: bool
+pub rich_art::image_art::RenderCapabilities::iterm_supported: bool
+pub rich_art::image_art::RenderCapabilities::kitty_supported: bool
 pub rich_art::image_art::RenderCapabilities::sixel_supported: bool
 impl rich_art::image_art::RenderCapabilities
+pub fn rich_art::image_art::RenderCapabilities::detect(bool, bool, &dyn core::ops::function::Fn(&str) -> core::option::Option<alloc::string::String>) -> Self
 pub fn rich_art::image_art::RenderCapabilities::from_console(&rich::console::Console) -> Self
 impl core::clone::Clone for rich_art::image_art::RenderCapabilities
 pub fn rich_art::image_art::RenderCapabilities::clone(&self) -> rich_art::image_art::RenderCapabilities
@@ -1335,9 +1347,12 @@ impl core::marker::UnsafeUnpin for rich_art::image_art::ImageAnchor
 impl core::panic::unwind_safe::RefUnwindSafe for rich_art::image_art::ImageAnchor
 impl core::panic::unwind_safe::UnwindSafe for rich_art::image_art::ImageAnchor
 pub enum rich_art::ImageArtError
+pub rich_art::ImageArtError::EncodeFailed
+pub rich_art::ImageArtError::EncodeFailed::mode: rich_art::image_art::ImageMode
 pub rich_art::ImageArtError::FeatureNotEnabled
 pub rich_art::ImageArtError::FeatureNotEnabled::feature: &'static str
 pub rich_art::ImageArtError::FeatureNotEnabled::mode: rich_art::image_art::ImageMode
+pub rich_art::ImageArtError::GraphicsNeedColor
 pub rich_art::ImageArtError::InvalidAdjustment
 pub rich_art::ImageArtError::InvalidFitDimensions
 pub rich_art::ImageArtError::NonTerminalDestination
@@ -1435,8 +1450,12 @@ pub rich_art::ImageMode::Ascii
 pub rich_art::ImageMode::Auto
 pub rich_art::ImageMode::Blocks
 pub rich_art::ImageMode::Braille
+pub rich_art::ImageMode::Iterm
+pub rich_art::ImageMode::Kitty
 pub rich_art::ImageMode::Quadrants
 pub rich_art::ImageMode::Sixel
+impl rich_art::image_art::ImageMode
+pub fn rich_art::image_art::ImageMode::is_graphics(self) -> bool
 impl core::clone::Clone for rich_art::image_art::ImageMode
 pub fn rich_art::image_art::ImageMode::clone(&self) -> rich_art::image_art::ImageMode
 impl core::cmp::Eq for rich_art::image_art::ImageMode
@@ -1713,6 +1732,8 @@ impl rich_art::image_art::ImageArt
 pub fn rich_art::image_art::ImageArt::anchor(self, rich_art::image_art::ImageAnchor) -> Self
 pub fn rich_art::image_art::ImageArt::background(self, [u8; 3]) -> Self
 pub fn rich_art::image_art::ImageArt::background_mode(self, rich_art::image_art::ImageBackground) -> Self
+pub fn rich_art::image_art::ImageArt::capabilities(self, rich_art::image_art::RenderCapabilities) -> Self
+pub fn rich_art::image_art::ImageArt::cell_pixels(self, rich_art::graphics::CellPixels) -> Self
 pub fn rich_art::image_art::ImageArt::color(self, bool) -> Self
 pub fn rich_art::image_art::ImageArt::color_distance(self, rich_art::ColorDistance) -> Self
 pub fn rich_art::image_art::ImageArt::color_mode(self, rich_art::ImageColorMode) -> Self
@@ -1831,8 +1852,11 @@ impl core::panic::unwind_safe::RefUnwindSafe for rich_art::imagediff::Region
 impl core::panic::unwind_safe::UnwindSafe for rich_art::imagediff::Region
 pub struct rich_art::RenderCapabilities
 pub rich_art::RenderCapabilities::color: bool
+pub rich_art::RenderCapabilities::iterm_supported: bool
+pub rich_art::RenderCapabilities::kitty_supported: bool
 pub rich_art::RenderCapabilities::sixel_supported: bool
 impl rich_art::image_art::RenderCapabilities
+pub fn rich_art::image_art::RenderCapabilities::detect(bool, bool, &dyn core::ops::function::Fn(&str) -> core::option::Option<alloc::string::String>) -> Self
 pub fn rich_art::image_art::RenderCapabilities::from_console(&rich::console::Console) -> Self
 impl core::clone::Clone for rich_art::image_art::RenderCapabilities
 pub fn rich_art::image_art::RenderCapabilities::clone(&self) -> rich_art::image_art::RenderCapabilities

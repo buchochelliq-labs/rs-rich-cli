@@ -14,8 +14,12 @@
 //! Optional fitting and background compositing preprocess the image consistently
 //! across backends before dispatch.
 //!
-//! `Sixel` is only available when this crate's `sixel` feature is enabled.
-//! Selecting it explicitly without that feature — or when a terminal can't
+//! `Sixel` is only available when this crate's `sixel` feature is enabled,
+//! `Kitty` with its `kitty` feature and `Iterm` with its `iterm` feature.
+//! [`ImageMode::Auto`] picks Kitty, then iTerm2, then Sixel, then cells, and
+//! never a protocol the destination was not found (or said, through
+//! [`ImageArt::capabilities`]) to support; see [`RenderCapabilities`].
+//! Selecting one explicitly without its feature — or when a terminal can't
 //! actually encode it — is reported as an [`ImageArtError`], not silently
 //! swapped for something else: [`ImageArt::render`] is the strict entry point
 //! for callers (such as a CLI) that want to know why and say so. The
@@ -36,6 +40,7 @@ use rich::segment::Segment;
 use crate::ascii::AsciiArt;
 use crate::block::BlockArt;
 use crate::braille::BrailleArt;
+use crate::graphics::CellPixels;
 use crate::quadrant::QuadrantArt;
 use crate::resample::{self, Filter};
 use crate::{ColorDistance, Dither, ImageColorMode};
@@ -44,8 +49,9 @@ use crate::{ColorDistance, Dither, ImageColorMode};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ImageMode {
     /// Pick a backend from what the destination can actually do: ASCII
-    /// without colour, half-blocks with colour, or Sixel where it is both
-    /// compiled in and looks supported. See [`ImageArt::resolve_mode`].
+    /// without colour; Kitty, iTerm2 or Sixel, in that order, where one is
+    /// compiled in and the terminal looks able to show it; otherwise
+    /// half-blocks. See [`ImageArt::resolve_mode`].
     #[default]
     Auto,
     /// A character ramp (`jp2a`-style). No colour required.
@@ -59,6 +65,24 @@ pub enum ImageMode {
     /// Real pixels via the Sixel graphics protocol. Requires this crate's
     /// `sixel` feature.
     Sixel,
+    /// Real pixels via the Kitty graphics protocol, with Unicode
+    /// placeholders: the image is sent once and its cells are placeholder
+    /// characters, so it scrolls and wraps like text. Requires this crate's
+    /// `kitty` feature and a 256-colour or truecolour console.
+    Kitty,
+    /// Real pixels via iTerm2's inline images (also WezTerm). The image is
+    /// drawn at the cursor and the cursor moves below it, as `imgcat` does,
+    /// so it takes no cells of a surrounding layout. Requires this crate's
+    /// `iterm` feature.
+    Iterm,
+}
+
+impl ImageMode {
+    /// Whether this mode draws real pixels through a terminal graphics
+    /// protocol (Sixel, Kitty or iTerm2) rather than characters.
+    pub fn is_graphics(self) -> bool {
+        matches!(self, ImageMode::Sixel | ImageMode::Kitty | ImageMode::Iterm)
+    }
 }
 
 /// How an image fills an explicit rectangle of terminal cells.
@@ -242,29 +266,132 @@ pub struct RenderCapabilities {
     /// [`sixel::is_probably_supported`](crate::sixel::is_probably_supported)
     /// for why this can only ever be a guess.
     pub sixel_supported: bool,
+    /// The Kitty graphics protocol, with Unicode placeholders, looks
+    /// supported: a real terminal that is kitty or Ghostty, or
+    /// `RICH_GRAPHICS=kitty`.
+    pub kitty_supported: bool,
+    /// iTerm2's inline images look supported: a real terminal that is
+    /// iTerm2 or WezTerm, or `RICH_GRAPHICS=iterm`.
+    pub iterm_supported: bool,
+}
+
+/// Which of Kitty's and iTerm2's protocols the environment points at,
+/// before any check that output is a terminal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Guess {
+    /// Neither (Sixel is guessed on its own).
+    None,
+    Sixel,
+    Kitty,
+    Iterm,
+}
+
+/// The protocol `var` (an environment lookup) names, by the rules
+/// `rs-rich-ext`'s capability detection follows: `RICH_GRAPHICS` wins, then
+/// `RICH_SIXEL` (`1` means Sixel); inside tmux or GNU screen, whose
+/// graphics transport is not known, neither Kitty nor iTerm2 (passthrough
+/// is not attempted); kitty (`TERM` naming it, `KITTY_WINDOW_ID`) and
+/// Ghostty → Kitty; `TERM_PROGRAM` iTerm.app or WezTerm → iTerm2. Sixel is
+/// returned only when an override names it: its own heuristic is
+/// [`sixel::is_probably_supported`](crate::sixel::is_probably_supported).
+pub(crate) fn guess_graphics(var: &dyn Fn(&str) -> Option<String>) -> Guess {
+    let get = |name: &str| var(name).unwrap_or_default();
+    match get("RICH_GRAPHICS").trim().to_ascii_lowercase().as_str() {
+        "none" | "0" | "no" | "off" | "false" => return Guess::None,
+        "kitty" => return Guess::Kitty,
+        "iterm" | "iterm2" => return Guess::Iterm,
+        "sixel" => return Guess::Sixel,
+        _ => {}
+    }
+    match get("RICH_SIXEL").trim().to_ascii_lowercase().as_str() {
+        "1" | "true" | "yes" | "on" => return Guess::Sixel,
+        "0" | "false" | "no" | "off" => return Guess::None,
+        _ => {}
+    }
+    if !get("TMUX").is_empty() || !get("STY").is_empty() {
+        return Guess::None;
+    }
+    let (term, program) = (get("TERM").to_ascii_lowercase(), get("TERM_PROGRAM"));
+    if var("KITTY_WINDOW_ID").is_some()
+        || term.contains("kitty")
+        || term.contains("ghostty")
+        || program.eq_ignore_ascii_case("ghostty")
+    {
+        Guess::Kitty
+    } else if program == "iTerm.app" || program.eq_ignore_ascii_case("wezterm") {
+        Guess::Iterm
+    } else {
+        Guess::None
+    }
+}
+
+#[cfg(feature = "sixel")]
+fn sixel_guess(var: &dyn Fn(&str) -> Option<String>) -> bool {
+    crate::sixel::guess_support(
+        var("RICH_GRAPHICS").as_deref(),
+        var("RICH_SIXEL").as_deref(),
+        var("WT_SESSION").is_some(),
+        var("TERM").as_deref(),
+        var("TERM_PROGRAM").as_deref(),
+    )
+}
+
+#[cfg(not(feature = "sixel"))]
+fn sixel_guess(_var: &dyn Fn(&str) -> Option<String>) -> bool {
+    false
 }
 
 impl RenderCapabilities {
     /// Read capabilities off a [`Console`]: colour from its colour system,
-    /// and (with the `sixel` feature) Sixel support from the same heuristic
-    /// `rich-cli` uses.
+    /// and the graphics protocols from the process environment with
+    /// [`detect`](Self::detect). A console that is not a terminal, or that
+    /// is recording (for an export), supports none.
     pub fn from_console(console: &Console) -> Self {
-        RenderCapabilities {
-            // No-colour mode keeps the colour system (as upstream does) but
-            // strips every colour on output, so it counts as no colour here.
-            color: console.color_system().is_some() && !console.no_color(),
-            sixel_supported: Self::sixel_supported(console),
+        // No-colour mode keeps the colour system (as upstream does) but
+        // strips every colour on output, so it counts as no colour here.
+        let color = console.color_system().is_some() && !console.no_color();
+        let mut capabilities = Self::detect(color, console.is_terminal(), &|name| {
+            std::env::var(name).ok()
+        });
+        if console.record() {
+            // A recording is exported as text, SVG or HTML: Kitty's
+            // placeholder cells would be junk there and an iTerm2 image
+            // nothing at all.
+            capabilities.kitty_supported = false;
+            capabilities.iterm_supported = false;
         }
+        capabilities
     }
 
-    #[cfg(feature = "sixel")]
-    fn sixel_supported(console: &Console) -> bool {
-        console.is_terminal() && crate::sixel::is_probably_supported()
-    }
-
-    #[cfg(not(feature = "sixel"))]
-    fn sixel_supported(_console: &Console) -> bool {
-        false
+    /// Capabilities from facts rather than the process: whether the output
+    /// has `color`, whether it is a `terminal`, and `var`, an environment
+    /// lookup (`RICH_GRAPHICS`, `RICH_SIXEL`, `TERM`, `TERM_PROGRAM`,
+    /// `KITTY_WINDOW_ID`, `TMUX`, `STY`, `WT_SESSION`). Kitty and iTerm2
+    /// exclude each other; Sixel is guessed on its own (WezTerm speaks both
+    /// iTerm2's and Sixel), and [`ImageArt::resolve_mode`] prefers Kitty,
+    /// then iTerm2, then Sixel. Off a terminal, or for a protocol this
+    /// build does not compile in, none.
+    ///
+    /// ```
+    /// use rich_art::RenderCapabilities;
+    ///
+    /// let env = |name: &str| (name == "TERM").then(|| "xterm-kitty".to_string());
+    /// let caps = RenderCapabilities::detect(true, true, &env);
+    /// assert_eq!(caps.kitty_supported, cfg!(feature = "kitty"));
+    /// assert!(!RenderCapabilities::detect(true, false, &env).kitty_supported);
+    /// ```
+    pub fn detect(color: bool, terminal: bool, var: &dyn Fn(&str) -> Option<String>) -> Self {
+        let guess = if terminal {
+            guess_graphics(var)
+        } else {
+            Guess::None
+        };
+        RenderCapabilities {
+            color,
+            sixel_supported: terminal && sixel_guess(var),
+            kitty_supported: cfg!(feature = "kitty") && guess == Guess::Kitty,
+            iterm_supported: cfg!(feature = "iterm") && guess == Guess::Iterm,
+        }
     }
 }
 
@@ -330,8 +457,18 @@ pub enum ImageArtError {
     InvalidAdjustment,
     /// An explicit width and height ask for more than [`MAX_CELLS`] cells.
     /// Derived sizes never fail this way: a backend narrows its columns to
-    /// keep the aspect ratio inside the budget instead.
+    /// keep the aspect ratio inside the budget instead. Also a Kitty or
+    /// iTerm2 raster over 16 megapixels.
     TooLarge,
+    /// Kitty's placeholder cells name their image by a foreground colour,
+    /// which a console without colour, or with only 16 colours, cannot
+    /// write exactly.
+    GraphicsNeedColor,
+    /// The Kitty or iTerm2 picture would not encode (as PNG).
+    EncodeFailed {
+        /// The mode that was drawing.
+        mode: ImageMode,
+    },
 }
 
 impl std::fmt::Display for ImageArtError {
@@ -362,8 +499,17 @@ impl std::fmt::Display for ImageArtError {
             Self::NonTerminalDestination => {
                 write!(
                     f,
-                    "Sixel graphics require a terminal destination; use ASCII, Braille, or blocks when redirecting output"
+                    "Sixel, Kitty and iTerm2 graphics require a terminal destination; use ASCII, Braille, or blocks when redirecting output"
                 )
+            }
+            Self::GraphicsNeedColor => {
+                write!(
+                    f,
+                    "Kitty graphics need a 256-colour or truecolour console: their cells name the image by colour"
+                )
+            }
+            Self::EncodeFailed { mode } => {
+                write!(f, "could not encode this image for {mode:?} graphics")
             }
             Self::SixelTooLarge => {
                 write!(
@@ -416,6 +562,11 @@ pub struct ImageArt {
     transforms: crate::ImageTransforms,
     max_width: Option<usize>,
     max_height: Option<usize>,
+    /// The terminal's cell size, for the pixel protocols.
+    cell: Option<CellPixels>,
+    /// What the destination can do, when the caller knows better than
+    /// [`RenderCapabilities::from_console`].
+    capabilities: Option<RenderCapabilities>,
 }
 
 impl ImageArt {
@@ -438,6 +589,8 @@ impl ImageArt {
             transforms: crate::ImageTransforms::default(),
             max_width: None,
             max_height: None,
+            cell: None,
+            capabilities: None,
         }
     }
 
@@ -558,6 +711,27 @@ impl ImageArt {
         self
     }
 
+    /// The size of one terminal cell in pixels, which the Kitty and iTerm2
+    /// modes fit their raster to so the picture keeps its shape (the
+    /// default is [`CellPixels::DEFAULT`], 8×16). Sixel keeps its own 8×16.
+    /// A caller that knows the terminal's (`rs-rich-ext`'s
+    /// `GraphicsEnvironment::cell_pixels`, `RICH_CELL_PIXELS`) passes it here.
+    pub fn cell_pixels(mut self, cell: CellPixels) -> Self {
+        self.cell = Some(cell);
+        self
+    }
+
+    /// Resolve [`ImageMode::Auto`] against these capabilities instead of
+    /// detecting them with [`RenderCapabilities::from_console`]: for a
+    /// caller with better detection (a CLI reading `rs-rich-ext`'s
+    /// `GraphicsEnvironment`, a user's override). A destination that is not
+    /// a terminal, or a recording console, still never gets Kitty or iTerm2
+    /// escapes from `Auto`.
+    pub fn capabilities(mut self, capabilities: RenderCapabilities) -> Self {
+        self.capabilities = Some(capabilities);
+        self
+    }
+
     /// Never render taller than this many rows. Without fitting the image
     /// keeps its aspect ratio and narrows to fit; fitting clamps its rectangle.
     pub fn max_height(mut self, rows: usize) -> Self {
@@ -586,6 +760,10 @@ impl ImageArt {
             ImageMode::Auto => {
                 if !capabilities.color {
                     ImageMode::Ascii
+                } else if capabilities.kitty_supported && cfg!(feature = "kitty") {
+                    ImageMode::Kitty
+                } else if capabilities.iterm_supported && cfg!(feature = "iterm") {
+                    ImageMode::Iterm
                 } else if capabilities.sixel_supported {
                     ImageMode::Sixel
                 } else {
@@ -612,9 +790,42 @@ impl ImageArt {
         if let Some(environment) = console.render_environment() {
             return self.render_with_environment(console, options, environment);
         }
-        let capabilities = RenderCapabilities::from_console(console);
-        let mode = self.resolve_mode(capabilities);
-        self.render_as(mode, console, options)
+        let mode = self.resolve_mode(self.console_capabilities(console));
+        self.render_auto(mode, console, options)
+    }
+
+    /// The capabilities `Auto` resolves against on `console`: the caller's
+    /// ([`capabilities`](Self::capabilities)) or detected, never Kitty or
+    /// iTerm2 off a terminal or on a recording console.
+    fn console_capabilities(&self, console: &Console) -> RenderCapabilities {
+        let mut capabilities = self
+            .capabilities
+            .unwrap_or_else(|| RenderCapabilities::from_console(console));
+        if !console.is_terminal() || console.record() {
+            capabilities.kitty_supported = false;
+            capabilities.iterm_supported = false;
+        }
+        capabilities
+    }
+
+    /// Render `mode`, resolved from `Auto` or not. A Kitty or iTerm2 picture
+    /// `Auto` chose that cannot be drawn (too many cells for Kitty's
+    /// placeholders, an encode failure) falls back to the cells `Auto`
+    /// would have drawn without it; an explicit mode reports the error.
+    fn render_auto(
+        &self,
+        mode: ImageMode,
+        console: &Console,
+        options: &ConsoleOptions,
+    ) -> Result<Vec<Segment>, ImageArtError> {
+        let result = self.render_as(mode, console, options);
+        if self.options.mode == ImageMode::Auto
+            && matches!(mode, ImageMode::Kitty | ImageMode::Iterm)
+            && result.is_err()
+        {
+            return self.render_as(ImageMode::Blocks, console, options);
+        }
+        result
     }
 
     /// Render using supplied capabilities without environment detection.
@@ -640,15 +851,24 @@ impl ImageArt {
                 return Err(ImageArtError::SixelNotSupported);
             }
         }
+        if matches!(self.options.mode, ImageMode::Kitty | ImageMode::Iterm) && !caps.interactive {
+            return Err(ImageArtError::NonTerminalDestination);
+        }
         let mode = if self.options.mode == ImageMode::Auto && !caps.unicode {
             ImageMode::Ascii
         } else {
+            // Core's target capabilities know only Sixel; Kitty and iTerm2
+            // come from the caller or the console, and only for an
+            // interactive target.
+            let known = self.console_capabilities(console);
             self.resolve_mode(RenderCapabilities {
                 color: caps.color_system.is_some(),
                 sixel_supported: caps.interactive && caps.sixel != Support::Unsupported,
+                kitty_supported: caps.interactive && known.kitty_supported,
+                iterm_supported: caps.interactive && known.iterm_supported,
             })
         };
-        self.render_as(mode, console, options)
+        self.render_auto(mode, console, options)
     }
 
     fn prepare_image(
@@ -710,7 +930,7 @@ impl ImageArt {
                         .min(self.max_height.unwrap_or(usize::MAX)),
                 ),
             };
-            let (sx, sy) = cell_pixels(mode);
+            let (sx, sy) = self.cell_pixels_for(mode);
             let width = columns.checked_mul(sx).and_then(|v| u32::try_from(v).ok());
             let height = rows.checked_mul(sy).and_then(|v| u32::try_from(v).ok());
             match (width, height) {
@@ -861,7 +1081,7 @@ impl ImageArt {
         if self.background != Some(ImageBackground::Checkerboard) {
             return result;
         }
-        let (sx, sy) = cell_pixels(mode);
+        let (sx, sy) = self.cell_pixels_for(mode);
         DynamicImage::ImageRgb8(checkerboard(&result.to_rgba8(), (2 * sx as u32, sy as u32)))
     }
 
@@ -967,7 +1187,101 @@ impl ImageArt {
                 Ok(art.rich_render(console, options))
             }
             ImageMode::Sixel => self.render_sixel(image, width, rows, console, options),
+            ImageMode::Kitty | ImageMode::Iterm => {
+                if !console.is_terminal() {
+                    return Err(ImageArtError::NonTerminalDestination);
+                }
+                let picture =
+                    self.graphics_picture(&image, mode, width, native, console, options)?;
+                crate::image_graphics::render(mode, picture, console)
+            }
         }
+    }
+
+    /// The raster and cell grid for a Kitty or iTerm2 picture `width`
+    /// columns wide at most. A fitted (or native) raster already has its
+    /// grid's exact pixels; otherwise the grid keeps the image's shape on
+    /// the terminal's cells: an explicit height is kept, and a derived one
+    /// is capped by [`max_height`](Self::max_height) and by the console's
+    /// height (less a row, so the picture is not scrolled off by the prompt
+    /// after it), narrowing the picture to match.
+    fn graphics_picture(
+        &self,
+        image: &DynamicImage,
+        mode: ImageMode,
+        width: usize,
+        native: bool,
+        console: &Console,
+        options: &ConsoleOptions,
+    ) -> Result<crate::image_graphics::GraphicsPicture, ImageArtError> {
+        let (cw, ch) = self.cell_pixels_for(mode);
+        let (cw, ch) = (cw.max(1), ch.max(1));
+        let fitted = native || self.fit.is_some();
+        let (iw, ih) = (image.width().max(1) as f64, image.height().max(1) as f64);
+        let (mut cols, mut rows) = if fitted {
+            (
+                (image.width() as usize / cw).max(1),
+                (image.height() as usize / ch).max(1),
+            )
+        } else {
+            let cols = width.min(options.max_width).max(1);
+            match self.options.height {
+                Some(height) => (
+                    cols,
+                    height.min(self.max_height.unwrap_or(usize::MAX)).max(1),
+                ),
+                None => {
+                    let derived = ((cols * cw) as f64 * ih / (iw * ch as f64))
+                        .round()
+                        .max(1.0);
+                    let cap = self
+                        .max_height
+                        .unwrap_or(usize::MAX)
+                        .min(
+                            options
+                                .height
+                                .unwrap_or_else(|| console.height().saturating_sub(1)),
+                        )
+                        .max(1);
+                    let rows = derived as usize;
+                    if rows > cap {
+                        let narrowed = (cap * ch) as f64 * iw / (ih * cw as f64);
+                        ((narrowed.round() as usize).clamp(1, cols), cap)
+                    } else {
+                        (cols, rows)
+                    }
+                }
+            }
+        };
+        if mode == ImageMode::Kitty {
+            // Kitty's placeholders number rows and columns with one of 297
+            // diacritics each.
+            let limit = crate::image_graphics::KITTY_MAX_CELLS;
+            if cols > limit || rows > limit {
+                let scale = (limit as f64 / cols as f64).min(limit as f64 / rows as f64);
+                cols = ((cols as f64 * scale).floor() as usize).clamp(1, limit);
+                rows = ((rows as f64 * scale).floor() as usize).clamp(1, limit);
+            }
+        }
+        let (pw, ph) = (cols.checked_mul(cw), rows.checked_mul(ch));
+        let (pw, ph) = match (pw, ph) {
+            (Some(w), Some(h)) if (w as u64) * (h as u64) <= 16 * 1024 * 1024 => {
+                (w as u32, h as u32)
+            }
+            _ => return Err(ImageArtError::TooLarge),
+        };
+        let mut raster = if image.width() == pw && image.height() == ph {
+            image.to_rgba8()
+        } else {
+            crate::graphics::fit_to_pixels(image, pw, ph)
+        };
+        crate::graphics::reduce_colors(
+            &mut raster,
+            self.color_mode,
+            self.dither,
+            self.color_distance,
+        );
+        Ok(crate::image_graphics::GraphicsPicture { raster, cols, rows })
     }
 
     #[cfg(feature = "sixel")]
@@ -1062,7 +1376,7 @@ impl ImageArt {
             crate::Rotation::Clockwise90 | crate::Rotation::Clockwise270 => (h, w),
             _ => (w, h),
         };
-        let (sx, sy) = cell_pixels(mode);
+        let (sx, sy) = self.cell_pixels_for(mode);
         (
             (w as usize).div_ceil(sx).max(1),
             (h as usize).div_ceil(sy).max(1),
@@ -1070,13 +1384,20 @@ impl ImageArt {
     }
 }
 
-/// Raster pixels per terminal cell when fitting for `mode`: square fitting
-/// pixels, except that quadrants resample 2×4 down to 2×2.
-fn cell_pixels(mode: ImageMode) -> (usize, usize) {
-    match mode {
-        ImageMode::Braille | ImageMode::Quadrants => (2, 4),
-        ImageMode::Sixel => (8, 16),
-        _ => (1, 2),
+impl ImageArt {
+    /// Raster pixels per terminal cell when fitting for `mode`: square
+    /// fitting pixels, except that quadrants resample 2×4 down to 2×2;
+    /// Sixel's assumed 8×16; Kitty's and iTerm2's the terminal's cell size.
+    fn cell_pixels_for(&self, mode: ImageMode) -> (usize, usize) {
+        match mode {
+            ImageMode::Braille | ImageMode::Quadrants => (2, 4),
+            ImageMode::Sixel => (8, 16),
+            ImageMode::Kitty | ImageMode::Iterm => {
+                let cell = self.cell.unwrap_or_default();
+                (cell.width as usize, cell.height as usize)
+            }
+            _ => (1, 2),
+        }
     }
 }
 
@@ -1603,6 +1924,7 @@ mod tests {
         let caps = RenderCapabilities {
             color: false,
             sixel_supported: true, // must be ignored: no colour wins first
+            ..Default::default()
         };
         assert_eq!(art.resolve_mode(caps), ImageMode::Ascii);
     }
@@ -1613,6 +1935,7 @@ mod tests {
         let caps = RenderCapabilities {
             color: true,
             sixel_supported: false,
+            ..Default::default()
         };
         assert_eq!(art.resolve_mode(caps), ImageMode::Blocks);
     }
@@ -1623,6 +1946,7 @@ mod tests {
         let caps = RenderCapabilities {
             color: true,
             sixel_supported: true,
+            ..Default::default()
         };
         assert_eq!(art.resolve_mode(caps), ImageMode::Sixel);
     }
@@ -1633,6 +1957,7 @@ mod tests {
         let caps = RenderCapabilities {
             color: true,
             sixel_supported: true,
+            ..Default::default()
         };
         assert_eq!(art.resolve_mode(caps), ImageMode::Ascii);
     }

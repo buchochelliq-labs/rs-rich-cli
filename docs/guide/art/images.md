@@ -1,7 +1,8 @@
 # Images
 
 `ImageArt` draws a still image in the terminal. It owns the decoded picture,
-picks a backend (ASCII, Braille, half blocks, quadrants or Sixel), and applies
+picks a backend (ASCII, Braille, half blocks, quadrants, or real pixels with
+Kitty, iTerm2 or Sixel), and applies
 the optional steps in between: fitting and cropping, flattening transparency,
 reducing colours, dithering, tone adjustments, rotation and flips.
 
@@ -47,7 +48,9 @@ compatibility differently:
 | `Quadrants` | Splits each cell into 2×2 pixels. A cell still has only two colours, so it picks the split with the smallest error. Sharper edges than blocks. |
 | `Braille` | 2×4 dots per cell, each on or off by a fixed brightness threshold. Monochrome. |
 | `Sixel` | Real pixels. See [Sixel](#sixel) below. |
-| `Auto` | The default. ASCII without colour, Sixel where it is compiled in and looks supported, otherwise blocks. |
+| `Kitty` | Real pixels in Kitty's placeholder cells. See [Kitty and iTerm2](#kitty-and-iterm2) below. |
+| `Iterm` | Real pixels with iTerm2's inline images (also WezTerm). See [Kitty and iTerm2](#kitty-and-iterm2). |
+| `Auto` | The default. ASCII without colour; Kitty, then iTerm2, then Sixel where one is compiled in and the terminal looks able to show it; otherwise blocks. |
 
 Terminal cells are about twice as tall as they are wide. Every backend corrects
 for that, so a square image stays square.
@@ -112,6 +115,7 @@ are, where the default would enlarge them to fill the console.
 | Ascii, Blocks | 1 × 2 | 16 × 8 cells |
 | Quadrants, Braille | 2 × 4 | 8 × 4 cells |
 | Sixel | 8 × 16 (the assumed cell size) | 2 × 1 cells |
+| Kitty, Iterm | the terminal's cell size (`.cell_pixels`, 8 × 16 by default) | 2 × 1 cells at 8 × 16 |
 
 Every mode keeps the aspect ratio on a cell twice as tall as it is wide. A size
 that is not a whole number of cells rounds up: each pixel lands on exactly one
@@ -234,13 +238,16 @@ to know why:
 | Error | Cause |
 |---|---|
 | `FeatureNotEnabled { mode, feature }` | An explicit mode this build cannot draw, e.g. Sixel without `sixel`. |
-| `NonTerminalDestination` | Sixel requested for output that is not a terminal. |
+| `NonTerminalDestination` | Sixel, Kitty or iTerm2 requested for output that is not a terminal. |
 | `SixelNotSupported` | Sixel requested on a terminal not known to support it; `RICH_SIXEL=1` or `RICH_GRAPHICS=sixel` forces it. |
 | `SixelEncodeFailed` | The encoder rejected this image or size. |
 | `SixelTooLarge` | The Sixel raster would exceed 16 megapixels (8×16 pixels per cell); narrow it or cap its height. |
 | `InvalidFitDimensions` | Fitting without a positive width and height, or above 16 megapixels. |
 | `UnsupportedColorOptions` | Palette reduction or dithering with a backend that cannot do it, or dithering with truecolor. |
 | `InvalidAdjustment` | Brightness, contrast or gamma out of range. |
+| `TooLarge` | An explicit width and height over `MAX_CELLS`, or a Kitty or iTerm2 raster over 16 megapixels. |
+| `GraphicsNeedColor` | Kitty on a console with no colour or only 16: its placeholder cells name the picture by colour. |
+| `EncodeFailed { mode }` | The Kitty or iTerm2 picture would not encode as PNG. |
 
 To see what `Auto` would choose, ask `resolve_mode` with the capabilities you
 care about. `RenderCapabilities::from_console` reads them off a console:
@@ -283,17 +290,89 @@ terminal to see it.
 
 ## Kitty and iTerm2
 
-Two more protocols draw real pixels, each behind a feature of its own:
+`ImageMode::Kitty` and `ImageMode::Iterm` draw real pixels too, each behind a
+feature of its own (`kitty`, `iterm`). `Auto` picks one of them, best first,
+only where the terminal looks able to show it:
+
+```rust
+--8<-- "crates/rich-art/examples/guide_images.rs:pixels"
+```
+
+- **Kitty** sends the picture once, as a PNG under a fresh random image id, in
+  chunks of 4096 base64 bytes with `q=2` (so the terminal never answers into
+  your program's input), and gives it a *virtual placement* of the picture's
+  cells. Each row is then printed as Unicode placeholder cells (U+10EEEE with
+  a row and a column diacritic) in the foreground colour that names the id.
+  The picture is real cells: it sits inside a panel or a table, scrolls with
+  the text, and is overwritten like any other cell. It needs a 256-colour or
+  truecolour console, and at most 297 rows and columns (the diacritics).
+- **iTerm2** writes one `OSC 1337 ; File=` escape sized in cells, then ends the
+  line, as `imgcat` does: the terminal draws at the cursor and moves the
+  cursor below the picture. The console does not know about those cells, so
+  draw an iTerm2 picture on its own line, not inside a panel.
+
+Both fit the image to `cols × cell width` by `rows × cell height` pixels, so
+the terminal never scales it. The width is the console's (or `.width`, never
+more than the console's); the height keeps the image's shape on the
+terminal's cells, capped by `.max_height` and by the console's height less a
+row, so a tall picture is narrowed to fit the screen instead of scrolling off
+it. An explicit `.height` is kept. Pass the terminal's real cell size with
+`.cell_pixels(CellPixels::new(w, h))`; the CLI reads it from the terminal.
+
+`rich image` does the same on the command line. Recorded with `RICH_GRAPHICS`
+standing in for the terminal's own variables: the recorder draws both
+protocols into its PNG and GIF (its text and SVG screenshots hold only the
+cells, as any export would), so the first shot is the half-block fallback this
+terminal gets on its own, the second Kitty, the third iTerm2:
+
+![rich image drawing a ball with half blocks](../../media/tapes/image-pixels/cells.png)
+
+![The same ball in real pixels through Kitty's placeholders](../../media/tapes/image-pixels/kitty.png)
+
+![The same ball in real pixels through iTerm2's inline images](../../media/tapes/image-pixels/iterm.png)
+
+[Tape](../../tapes/image-pixels.tape) · [GIF](../../media/tapes/image-pixels/image-pixels.gif)
+
+### Which terminal gets which
+
+`RenderCapabilities::from_console` (and `RenderCapabilities::detect`, which
+takes the environment as a function, for tests) reads the same variables
+rs-rich-ext's capability detection does:
+
+| Terminal | `Auto` draws with | Notes |
+|---|---|---|
+| kitty (`TERM=xterm-kitty` or `KITTY_WINDOW_ID`) | Kitty placeholders | Unicode placeholders need kitty 0.28 or later |
+| Ghostty (`TERM_PROGRAM=ghostty`, `TERM=xterm-ghostty`) | Kitty placeholders | |
+| iTerm2 (`TERM_PROGRAM=iTerm.app`) | iTerm2 inline images | |
+| WezTerm (`TERM_PROGRAM=WezTerm`) | iTerm2 inline images | WezTerm's Kitty support does not establish placeholders, so it is not chosen; Sixel when built without `iterm` |
+| Konsole, other Kitty-protocol terminals | half blocks | `RICH_GRAPHICS=kitty` if yours draws placeholders |
+| foot, mlterm, mintty, Windows Terminal 1.22+ | Sixel | see [Sixel](#sixel) |
+| Alacritty, GNOME Terminal, Terminal.app, anything else | half blocks (ASCII without colour) | |
+| tmux, GNU screen (`TMUX`, `STY`) | half blocks | passthrough is not attempted: the multiplexer's graphics transport is unknown. An explicit mode is sent as it is and may be dropped |
+| a pipe, a file, a recording console (`.record(true)`), an export | cells | never an escape, whatever the variables say |
+
+`RICH_GRAPHICS=kitty|iterm|sixel|none` overrides the guess (on a terminal
+only). A caller with better detection passes its own with
+`.capabilities(RenderCapabilities { … })`; `Auto` still draws cells off a
+terminal and on a recording console. When `Auto` picked Kitty and the
+console cannot write its id colour, it draws half blocks instead.
+
+One case detection cannot see: `Console::capture` and the `export_*(|c| …)`
+helpers render through a console that may be a terminal. Pin a character
+mode (or use a console that is not a terminal) for those.
+
+### The encoders
+
+The modes are built on the encoders, which stay public for callers that
+place pictures themselves:
 
 - **`iterm`**: `iterm::inline_image(bytes, cols, rows)` is the one escape
   that draws a PNG (or a GIF, which the terminal animates) at the cursor in
-  exactly `cols × rows` cells. iTerm2 and WezTerm speak it.
+  exactly `cols × rows` cells.
 - **`kitty`**: `kitty::transmit(id, png, cols, rows)` sends the image once,
-  under an id, and gives it a *virtual* placement. It then shows wherever
-  the program prints placeholder cells for it (`kitty::placeholder_row`), in
-  the foreground colour `kitty::id_color(id, truecolor)` gives, so the image
-  lives in the cell grid: it scrolls with the text and costs nothing to show
-  again. `kitty::delete(id)` frees it.
+  under an id, and gives it a virtual placement; `kitty::placeholder_row`
+  and `kitty::id_color(id, truecolor)` are the cells and their colour, and
+  `kitty::delete(id)` frees it.
 
 ```rust
 use rich::{Console, Style, Text};
@@ -316,11 +395,9 @@ for row in 0..rows {
 # Ok::<(), std::io::Error>(())
 ```
 
-These are the encoders; choosing a protocol for the terminal in front of
-you is left to the caller. intuiTUIve's `art` plugin
-([Terminal apps](../intuituive/index.md)) and micro assets
-([Terminal compatibility](../micro/terminals.md)) pick one and draw with
-them, and `rich record` draws all three into its video.
+intuiTUIve's `art` plugin ([Terminal apps](../intuituive/index.md)) and micro
+assets ([Terminal compatibility](../micro/terminals.md)) use them too, and
+`rich record` draws all three into its video.
 
 ## The individual backends
 
@@ -334,7 +411,11 @@ and none of the preprocessing: `AsciiArt` (with `.ramp()`, `.invert()`,
 - Colour backends (blocks, quadrants) need colour. With `NO_COLOR`, or output
   that is not a terminal, prefer `Ascii` or `Braille`; `Auto` does this for you.
 - The image is resampled to the cell grid, so fine text in a screenshot will
-  not survive at 40 columns. Sixel is the only mode that keeps pixels.
+  not survive at 40 columns. Sixel, Kitty and iTerm2 are the modes that keep
+  pixels.
+- Kitty image ids are random, so two runs in one terminal rarely meet; the
+  pictures stay in the terminal's memory while their cells are in the
+  scrollback (kitty evicts old ones past its quota).
 - `.color(true)` only affects ASCII; the colour backends are always in colour.
 
 ## See also

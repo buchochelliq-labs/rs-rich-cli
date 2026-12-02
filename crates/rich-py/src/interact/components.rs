@@ -1339,6 +1339,11 @@ impl Form {
         label: String,
         picker: Bound<'py, super::pickers::FilePicker>,
     ) -> PyResult<Bound<'py, Self>> {
+        if picker.get().is_multiple() {
+            return Err(pyo3::exceptions::PyValueError::new_err(
+                "a Form's file field picks one path: FilePicker(multiple=True) is not one",
+            ));
+        }
         Form::push(slf, name, Field::File(label, picker.unbind()))
     }
 

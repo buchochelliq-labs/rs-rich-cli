@@ -6,11 +6,11 @@ use std::path::PathBuf;
 
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyString};
+use pyo3::types::{PyDict, PyList, PyString};
 
 use rich_interact::{
     AssetKind, AssetPicker as CoreAsset, ColorFormat, ColorPicker as CoreColor, FileMode,
-    FilePicker as CoreFile, Key, TextArea as CoreText,
+    FilePicker as CoreFile, Key, MultiFilePicker as CoreMultiFile, TextArea as CoreText,
 };
 
 use super::compose::{self, Node};
@@ -162,11 +162,14 @@ fn file_mode(name: &str) -> PyResult<FileMode> {
 
 /// `FilePicker(root=".", *, prompt="File", mode="file", extensions=(),
 /// hidden=False, jail=False, default=None, query="", height=10,
-/// mouse=False)`: browse from `root` and pick a path. Typing filters,
-/// Right opens a directory, Left goes up, Ctrl+T shows hidden files.
-/// `mode` is what may be picked (`file`, `directory` or `both`); with
-/// `jail`, nothing outside `root` is listed, opened or read. The answer is
-/// the path (a `pathlib.Path`); without a terminal, `default`.
+/// mouse=False, multiple=False, marked=())`: browse from `root` and pick a
+/// path. Typing filters, Right opens a directory, Left goes up, Ctrl+T
+/// shows hidden files. `mode` is what may be picked (`file`, `directory` or
+/// `both`); with `jail`, nothing outside `root` is listed, opened or read.
+/// The answer is the path (a `pathlib.Path`); without a terminal,
+/// `default`. With `multiple` (#455), Tab marks paths in any directory and
+/// the answer is a list of them, in the order marked; `marked` marks some
+/// to begin with, and is the answer without a terminal.
 #[pyclass(name = "FilePicker", module = "rs_rich.interact", frozen)]
 pub(crate) struct FilePicker {
     #[pyo3(get)]
@@ -189,6 +192,10 @@ pub(crate) struct FilePicker {
     height: usize,
     #[pyo3(get)]
     mouse: bool,
+    #[pyo3(get)]
+    multiple: bool,
+    #[pyo3(get)]
+    marked: Vec<PathBuf>,
     parsed: FileMode,
 }
 
@@ -230,13 +237,33 @@ impl Build for FileBuild {
     }
 }
 
+/// A [`FileBuild`] that picks several paths.
+pub(super) struct MultiFileBuild(FileBuild, Vec<PathBuf>);
+
+impl Build for MultiFileBuild {
+    type C = CoreMultiFile;
+
+    fn build(self) -> CoreMultiFile {
+        let picker = self.0.build().multiple();
+        if self.1.is_empty() {
+            picker
+        } else {
+            picker.marked(self.1.clone()).defaults(self.1)
+        }
+    }
+
+    fn action(component: &CoreMultiFile) -> Option<String> {
+        component.picker().action().map(str::to_string)
+    }
+}
+
 #[pymethods]
 impl FilePicker {
     #[new]
     #[pyo3(signature = (
         root=PathBuf::from("."), *, prompt="File".to_string(), mode="file".to_string(),
         extensions=Vec::new(), hidden=false, jail=false, default=None, query=String::new(),
-        height=10, mouse=false
+        height=10, mouse=false, multiple=false, marked=Vec::new()
     ))]
     #[allow(clippy::too_many_arguments)]
     fn new(
@@ -250,8 +277,15 @@ impl FilePicker {
         query: String,
         height: usize,
         mouse: bool,
+        multiple: bool,
+        marked: Vec<PathBuf>,
     ) -> PyResult<Self> {
+        if !marked.is_empty() && !multiple {
+            return Err(PyValueError::new_err("marked needs multiple=True"));
+        }
         Ok(FilePicker {
+            multiple,
+            marked,
             parsed: file_mode(&mode)?,
             root,
             prompt,
@@ -283,6 +317,15 @@ impl FilePicker {
 }
 
 impl FilePicker {
+    /// Whether this picker picks several paths: not for a `Form` field.
+    pub(super) fn is_multiple(&self) -> bool {
+        self.multiple
+    }
+
+    fn prepare_multiple(&self) -> MultiFileBuild {
+        MultiFileBuild(self.prepare(), self.marked.clone())
+    }
+
     pub(super) fn prepare(&self) -> FileBuild {
         FileBuild {
             root: self.root.clone(),
@@ -562,6 +605,15 @@ pub(crate) fn drive(
         let ran = execute(py, area.get().prepare(), mode)?;
         return record(py, ran, text).map(Ok);
     }
+    if let Ok(picker) = component.cast::<FilePicker>()
+        && picker.get().multiple
+    {
+        let ran = execute(py, picker.get().prepare_multiple(), mode)?;
+        return record(py, ran, |paths| {
+            Ok(PyList::new(py, paths)?.into_any().unbind())
+        })
+        .map(Ok);
+    }
     if let Ok(picker) = component.cast::<FilePicker>() {
         let ran = execute(py, picker.get().prepare(), mode)?;
         return record(py, ran, |path| {
@@ -588,6 +640,14 @@ pub(super) fn leaf(component: &Bound<'_, PyAny>) -> PyResult<Option<Node>> {
     };
     if let Ok(area) = component.cast::<TextArea>() {
         return Ok(Some(compose::leaf(area.get().prepare(), text)));
+    }
+    if let Ok(picker) = component.cast::<FilePicker>()
+        && picker.get().multiple
+    {
+        return Ok(Some(compose::leaf(
+            picker.get().prepare_multiple(),
+            |py, paths| Ok(PyList::new(py, paths)?.into_any().unbind()),
+        )));
     }
     if let Ok(picker) = component.cast::<FilePicker>() {
         return Ok(Some(compose::leaf(picker.get().prepare(), |py, path| {

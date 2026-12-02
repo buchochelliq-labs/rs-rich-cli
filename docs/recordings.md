@@ -149,12 +149,40 @@ See [Interactive components](guide/interact/index.md#ready-made-components).
 
 [Tape](tapes/components.tape) · [Cast](media/tapes/components/components.cast) · [GIF](media/tapes/components/components.gif) · [Page](media/tapes/components/components.html)
 
+### Long lines: `…` and show more
+
+`rich choose` with lines longer than the terminal (#433): each cut row
+ends in `…`, the footer offers Ctrl+E, and Ctrl+E shows the focused row in
+full under the list, following the focus. See
+[Truncation and show more](guide/interact/index.md#truncation-and-show-more).
+
+| Cut | In full | Following the focus |
+|---|---|---|
+| ![Rows cut with an ellipsis](media/tapes/show-more/cut.png) | ![The focused row folded under the list](media/tapes/show-more/full.png) | ![The block follows the focus](media/tapes/show-more/follows.png) |
+
+[Tape](tapes/show-more.tape) · [Cast](media/tapes/show-more/show-more.cast) · [GIF](media/tapes/show-more/show-more.gif) · [Page](media/tapes/show-more/show-more.html)
+
+### A table's columns
+
+A `TableSelect` whose columns hide (#432): at 60 columns the least
+important are dropped to fit, Alt+P shows a preset, Alt+S every column, and
+Alt+H hides the focused one. See
+[Showing and hiding columns](guide/interact/explorers.md#showing-and-hiding-columns).
+
+| Dropped to fit | A preset | One hidden by hand |
+|---|---|---|
+| ![Only crate and what shown, two columns hidden to fit](media/tapes/table-columns/fit.png) | ![The names preset: crate and kind](media/tapes/table-columns/preset.png) | ![kind hidden, path focused](media/tapes/table-columns/hidden.png) |
+
+[Tape](tapes/table-columns.tape) · [Cast](media/tapes/table-columns/table-columns.cast) · [GIF](media/tapes/table-columns/table-columns.gif) · [Page](media/tapes/table-columns/table-columns.html)
+
 ## Ask for more in a script
 
 `rich write`, `rich file`, `rich color` and `rich asset`, each captured into
 a shell variable with `$(…)`: several lines of a commit message, a path
 picked from the fixture project with its preview, a colour from the
-names and the palette, and an emoji and a box style used together. See
+names and the palette, and an emoji and a box style used together. With
+`--multi`, `rich file` marks files in two directories with Tab and prints
+every marked path, one per line. See
 [Ask in a script](cli.md#ask-in-a-script).
 
 <div class="tape-player" data-cast="../media/tapes/file/file.cast" data-poster="npt:0:3">
@@ -166,9 +194,12 @@ names and the palette, and an emoji and a box style used together. See
 | ![Several lines typed](media/tapes/write/editing.png) | ![A directory listed](media/tapes/file/browse.png) | ![A file previewed](media/tapes/file/preview.png) |
 | **rich color** | **rich color** | **rich asset** |
 | ![Named colours with a swatch](media/tapes/color/names.png) | ![The 256 palette](media/tapes/color/palette.png) | ![Box styles previewed](media/tapes/asset/box.png) |
+| **rich file --multi** | **rich file --multi** | |
+| ![Files marked in two directories](media/tapes/file-multi/marked.png) | ![The marked paths printed, one per line](media/tapes/file-multi/answer.png) | |
 
 [write tape](tapes/write.tape) · [cast](media/tapes/write/write.cast) · [page](media/tapes/write/write.html) ·
 [file tape](tapes/file.tape) · [cast](media/tapes/file/file.cast) · [page](media/tapes/file/file.html) ·
+[file --multi tape](tapes/file-multi.tape) · [cast](media/tapes/file-multi/file-multi.cast) · [page](media/tapes/file-multi/file-multi.html) ·
 [color tape](tapes/color.tape) · [cast](media/tapes/color/color.cast) · [page](media/tapes/color/color.html) ·
 [asset tape](tapes/asset.tape) · [cast](media/tapes/asset/asset.cast) · [page](media/tapes/asset/asset.html)
 
@@ -1002,6 +1033,17 @@ See [the diagrams guide](guide/diagram/index.md).
 | ![The release pipeline drawn as a graph](media/tapes/dot-fence/drawn.png) | ![The DOT source left as a code block](media/tapes/dot-fence/code.png) |
 
 [Tape](tapes/dot-fence.tape) · [Cast](media/tapes/dot-fence/dot-fence.cast) · [GIF](media/tapes/dot-fence/dot-fence.gif) · [Page](media/tapes/dot-fence/dot-fence.html)
+
+## Images in real pixels
+
+`rich image` on a terminal that names no graphics protocol (half blocks),
+then with `RICH_GRAPHICS` saying it speaks Kitty, then iTerm2. The recorder
+draws both protocols into its PNG, GIF and video; the text and SVG
+screenshots hold only the cells, as any export would.
+
+![rich image drawing a ball in real pixels through Kitty's placeholders](media/tapes/image-pixels/kitty.png)
+
+[Tape](tapes/image-pixels.tape) · [Cast](media/tapes/image-pixels/image-pixels.cast) · [GIF](media/tapes/image-pixels/image-pixels.gif) · [Page](media/tapes/image-pixels/image-pixels.html)
 
 ## Micro assets
 

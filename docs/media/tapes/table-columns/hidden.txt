@@ -1,0 +1,16 @@
+❯ c table
+? Crate ›
+  crate             path
+  rs-rich           crates/rich
+❯ rs-rich-ext       crates/rich-ext
+  rs-rich-cli       crates/rich-cli
+  rs-rich-art       crates/rich-art
+  rs-rich-record    crates/rich-record
+  rs-rich-interact  crates/rich-interact
+  rs-rich-mermaid   crates/rich-mermaid
+  rs-rich-lumis     crates/rich-lumis
+  8/8 · ↑↓ move · enter pick · 1 hidden · alt+s show · 1 hid
+
+
+
+

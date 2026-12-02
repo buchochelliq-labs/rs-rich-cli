@@ -198,7 +198,18 @@ fn the_browser_gets_no_sandbox_switch_and_a_private_profile() {
         "--no-zygote-sandbox",
         "--lang=en",
     ]);
-    engine.resize(80, 24).unwrap();
+    // The script was just written: a child another test forked while it was
+    // open for writing can hold it a moment (ETXTBSY) until that child execs.
+    let mut tries = 0;
+    loop {
+        match engine.resize(80, 24) {
+            Err(e) if e.raw_os_error() == Some(26) && tries < 50 => {
+                tries += 1;
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            result => break result.unwrap(),
+        }
+    }
     let start = Instant::now();
     let cdp = dir.join("cdp");
     while !(argv.exists() && cdp.exists()) && start.elapsed() < Duration::from_secs(10) {

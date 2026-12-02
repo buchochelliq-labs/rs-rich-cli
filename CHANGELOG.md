@@ -88,6 +88,95 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   trailing dot or space, no `:` stream), is counted once per file rather
   than per spelling, and cannot leave the workspace by a drive prefix
   (`@C:x`). The npm shim test compared paths as strings.
+### rs-rich-art and the CLI: Kitty and iTerm2 images (#707)
+
+- **rs-rich-art: `ImageMode::Kitty` and `ImageMode::Iterm`** (behind the
+  `kitty` and `iterm` features) draw full-size images in real pixels.
+  Kitty sends the picture once as a PNG under a fresh id (taken in turn
+  from a random start, so a process reuses none, and so replaces no
+  picture still on screen, until the range runs out; chunks of 4096
+  base64 bytes, `q=2`) and prints Unicode placeholder cells in the
+  id's colour, so the picture is real cells: it sits in a panel, scrolls
+  with the text and is never exported as junk. iTerm2 (also WezTerm)
+  writes one `OSC 1337 ; File=` sized in cells and ends the line, as
+  `imgcat` does. Both fit the image to the terminal's cells: the
+  console's width, a height keeping the shape and capped by the screen.
+  `ImageMode::is_graphics` names the three pixel modes.
+- **`ImageMode::Auto` prefers Kitty, then iTerm2, then Sixel, then cells**,
+  and picks Kitty or iTerm2 only on a terminal that looks able to show
+  it: kitty and Ghostty get Kitty, iTerm2 and WezTerm iTerm2. Off a
+  terminal, on a recording console and inside tmux or GNU screen
+  (passthrough is not attempted) it draws cells; a Kitty picture the
+  console cannot name by colour falls back to half blocks.
+  `RenderCapabilities` gains `kitty_supported`, `iterm_supported` and
+  `detect(color, terminal, var)` over a faked environment;
+  `ImageArt::capabilities` and `ImageArt::cell_pixels` take a caller's
+  detection and cell size. `ImageArtError` gains `GraphicsNeedColor` and
+  `EncodeFailed`. `picture::Pixels::detect` shares the detection.
+  **Breaking** for code that matches `ImageMode` or `ImageArtError`
+  exhaustively or builds `RenderCapabilities` without
+  `..Default::default()`: rs-rich-art needs a minor bump (0.2.0).
+- **rich-cli: `--image-mode kitty|iterm`** for `rich image`/`--image` and
+  `--diff`, and `auto` reading rs-rich-ext's `GraphicsEnvironment` (with
+  `RICH_GRAPHICS`, and the cell size from the window, `RICH_CELL_PIXELS`
+  or a `CSI 16 t` query). An explicit pixel mode on a pipe fails with exit
+  3, as `sixel` does; inside tmux or screen a note says passthrough is not
+  attempted. `rich doctor` reports `graphics_inferred` and the mode
+  `--image` would pick. A new tape, `image-pixels`, records the fallback,
+  Kitty and iTerm2 (the recorder draws both protocols into its PNG).
+### Interact: `…` and show more (#433)
+
+- **One way to say something was cut**: a row too long for a list, a
+  tree, an explorer or a log ends in `…`, in the style of the cell it
+  replaces (as rich's `overflow="ellipsis"`), and what was left out is
+  counted as `… N more lines`. The kit has the pieces: `kit::clip`,
+  `kit::more`, `kit::ELLIPSIS` and `kit::Expansion` (which items are shown
+  in full, what `LogView` now expands with).
+- **Show more**: Ctrl+E (`select.more`) shows the focused row in full under
+  the list, folded to the width, in `Select`, `MultiSelect`, `TreeSelect`,
+  `DataExplorer`, `FilePicker` and the `rich choose`, `filter`, `file` and
+  `explore` commands; a `TableSelect` lists every cell of the row under its
+  heading, hidden columns too. The footer offers it when the focused row is
+  cut. A `LogView` row keeps its `(+N lines)` count in view after the `…`.
+  The list scrolls to keep the focused row in view as the block takes rows.
+  New tape: `docs/tapes/show-more.tape`.
+
+### Interact: showing and hiding a table's columns (#432)
+
+- **`TableSelect`** hides columns: Alt+H hides the focused column, Alt+S
+  shows every column again, and Alt+P steps through named sets of columns
+  (`presets`, `preset`); `hide_columns`, `set_column_hidden`,
+  `visible_columns` and `current_preset` do the same from code. With
+  `auto_hide(true)` a table wider than its list drops columns until it
+  fits, the least important first (`priorities`), never a frozen or the
+  focused column; `columns_in_view` says what is shown. The footer counts
+  what is hidden. Typing still filters by every cell; Ctrl+Y copies the
+  columns not hidden by hand. New keys `hide-column`, `show-columns` and
+  `next-preset` in context `table`; a `table` subcommand in the components
+  example, and a tape, `docs/tapes/table-columns.tape`.
+
+### Interact: several files from one picker (#455)
+
+- **`MultiFilePicker`** (`FilePicker::multiple()`): marks entries with
+  `MultiSelect`'s keys (Tab, Shift+Tab, Ctrl+A) and returns every marked
+  path, in the order marked, as a `Vec<PathBuf>`; the focused file when
+  none is marked. Marks are kept by path, so they stay while the picker
+  moves between directories, and the footer counts them all. Only what the
+  mode lets be picked is marked (never `..`). Enter gives the marks even
+  with nothing focused (a filter with no matches, an empty directory).
+  `marked(paths)` marks paths to begin with and `defaults(paths)` sets the
+  answer without a terminal.
+- **intuiTUIve's `files::pick_files`**, `pick_file`'s modal with a
+  `files::selection`: Space or Tab marks, Enter gives every marked file
+  in the order marked, as `MultiFilePicker` does (`MultiSelect::in_order`,
+  new in the core's selection).
+- **Python:** `FilePicker(multiple=True, marked=[...])` answers a list of
+  `pathlib.Path`s; a `Form`'s file field refuses one.
+- A row a multi-select cannot mark (the picker's `..`, a directory while
+  picking files) has no checkbox.
+- **`rich file --multi`** prints the marked paths, one per line, byte for
+  byte; `--selected PATH` may be repeated with it. New tape:
+  `docs/tapes/file-multi.tape`.
 ### Infrastructure: the docs deploy through rab's `sites:`, to Cloudflare too
 
 - **One descriptor, two hosts.** `rab.yml` declares the documentation site
@@ -242,6 +331,16 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   rather than 1.16 ms. Output is unchanged.
 - Sibling combinators (`+`, `~`) stay unsupported, as in Textual: matching
   them needs each node's siblings, not just its ancestors.
+### Marketplace: deployed through rab, to Cloudflare and GitHub Pages
+
+- **`docs/marketplace-repo/` mirrors the marketplace's deploy.** Its new
+  `rab.yml` names one site, `marketplace`, with its cache rules, headers and
+  two targets: Cloudflare (`marketplace.buchochelliq-labs.com`) and GitHub
+  Pages. `pages.yml` deploys it through rab's `deploy-site` action, and
+  `rab-build.yml` is rab's own workflow. The listings (`packages/*.json`)
+  are revalidated within a minute, since each changes when a version is
+  added or yanked. The vendored `.github/rab/` itself is not mirrored:
+  `release.py install` writes it.
 
 ### Core: password prompts and your own checks (upstream parity)
 

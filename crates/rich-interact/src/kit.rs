@@ -14,6 +14,12 @@
 //! [`pasted`] and
 //! [`shown`] make untrusted text safe for a one-line field or a table cell.
 //!
+//! **Truncation** (#433) is said the same way everywhere: [`clip`] cuts a
+//! line with [`ELLIPSIS`] in its last cell, as rich's `overflow="ellipsis"`
+//! and rs-rich-ext's `OverflowPolicy::Ellipsis` do, and [`more`] counts
+//! what was left out (`… 3 more lines`). [`Expansion`] remembers which
+//! items are shown in full, for a show-more key.
+//!
 //! **State types** hold what a component remembers between events, with the
 //! editing and movement rules the built-ins share, and no rendering of
 //! their own:
@@ -30,7 +36,9 @@
 //! - [`Divider`]: a border between two panes that the mouse drags or the
 //!   keyboard nudges (what [`Split`](crate::compose::Split) and
 //!   `Select`'s preview resize with);
-//! - [`ActionMenu`]: the Ctrl+K menu of [`Action`]s for one target.
+//! - [`ActionMenu`]: the Ctrl+K menu of [`Action`]s for one target;
+//! - [`Expansion`]: which items are shown in full (a log's expanded
+//!   records), or all of them but some.
 //!
 //! ```
 //! use rich_interact::kit::{FilterState, ListState};
@@ -99,6 +107,45 @@ pub fn fit(line: Vec<Segment>, columns: usize) -> Vec<Segment> {
     } else {
         line
     }
+}
+
+/// The mark at the end of a line that was cut (#433), as rich's
+/// `overflow="ellipsis"` draws it.
+pub const ELLIPSIS: &str = "…";
+
+/// `line` cut to `columns` cells with [`ELLIPSIS`] in its last cell, in the
+/// style of the cell it takes the place of, when it is wider; a line that
+/// fits is returned as it is. Segments are kept as they are up to the cut,
+/// metadata and all.
+///
+/// ```
+/// use rich_interact::kit::{clip, plain, width};
+///
+/// let line = clip(vec![plain("a long label")], 6);
+/// assert_eq!(line.iter().map(|s| s.text.as_str()).collect::<String>(), "a lon…");
+/// assert_eq!(width(&line), 6);
+/// ```
+pub fn clip(line: Vec<Segment>, columns: usize) -> Vec<Segment> {
+    if width(&line) <= columns {
+        return line;
+    }
+    if columns == 0 {
+        return Vec::new();
+    }
+    let mut out = slice(&line, 0, columns - 1);
+    let style = slice(&line, columns - 1, columns)
+        .into_iter()
+        .next()
+        .and_then(|segment| segment.style);
+    out.push(Segment::new(ELLIPSIS, style));
+    out
+}
+
+/// What was left out, counted: `… 1 more line`, `… 12 more lines`. The
+/// noun is made plural with an `s`.
+pub fn more(count: usize, noun: &str) -> String {
+    let s = if count == 1 { "" } else { "s" };
+    format!("{ELLIPSIS} {count} more {noun}{s}")
 }
 
 /// Crop or pad a line to exactly `columns` cells.
@@ -1372,6 +1419,66 @@ impl ActionMenu {
         }
         lines.push(fit(vec![text(MENU_HINTS.to_string(), &theme.hint)], width));
         lines
+    }
+}
+
+/// Which items are shown in full (#433): a set of keys, an item's index or
+/// id, each toggled by a show-more key, and a flip that shows every item in
+/// full but those toggled. What a [`LogView`](crate::LogView) expands its
+/// records with.
+///
+/// ```
+/// use rich_interact::kit::Expansion;
+///
+/// let mut shown = Expansion::default();
+/// shown.toggle(3);
+/// assert!(shown.is_open(3) && !shown.is_open(4));
+/// shown.set_all(true);
+/// // Every item but 3, which was toggled.
+/// assert!(!shown.is_open(3) && shown.is_open(4));
+/// ```
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Expansion {
+    toggled: std::collections::HashSet<usize>,
+    all: bool,
+}
+
+impl Expansion {
+    pub fn new() -> Expansion {
+        Expansion::default()
+    }
+
+    /// Whether `key` is shown in full.
+    pub fn is_open(&self, key: usize) -> bool {
+        self.all != self.toggled.contains(&key)
+    }
+
+    /// Show `key` in full, or no longer.
+    pub fn toggle(&mut self, key: usize) {
+        if !self.toggled.remove(&key) {
+            self.toggled.insert(key);
+        }
+    }
+
+    /// Show every item in full but those toggled, or none but those.
+    pub fn set_all(&mut self, all: bool) {
+        self.all = all;
+    }
+
+    /// Whether every item is shown in full but those toggled.
+    pub fn all(&self) -> bool {
+        self.all
+    }
+
+    /// Keep only the toggles of the keys `keep` says: after items are
+    /// dropped.
+    pub fn retain(&mut self, keep: impl FnMut(&usize) -> bool) {
+        self.toggled.retain(keep);
+    }
+
+    /// Forget every toggle.
+    pub fn clear(&mut self) {
+        self.toggled.clear();
     }
 }
 

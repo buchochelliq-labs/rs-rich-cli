@@ -1,0 +1,13 @@
+{
+  "tape": "docs/tapes/image-pixels.tape",
+  "tape_fnv1a64": "e6c8337d1825938a",
+  "recorder": "rs-rich-record 0.1.0",
+  "rich": null,
+  "commit": "a4d22c0e4abde9160356321b3baa01f189570d95",
+  "screenshots": [
+    "cells",
+    "kitty",
+    "iterm"
+  ],
+  "note": "Every frame is real output of the program under test on a PTY."
+}

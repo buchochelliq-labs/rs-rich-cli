@@ -255,6 +255,14 @@ fn report(args: &[String]) -> Result<(serde_json::Value, Report, bool), String> 
         requested_mode
     } else if color == "none" {
         "ascii"
+    } else if console.is_terminal()
+        && capabilities.graphics.value == rich_ext::capabilities::Graphics::Kitty
+    {
+        "kitty"
+    } else if console.is_terminal()
+        && capabilities.graphics.value == rich_ext::capabilities::Graphics::Iterm
+    {
+        "iterm"
     } else if console.is_terminal() && sixel {
         "sixel"
     } else {
@@ -339,7 +347,7 @@ fn report(args: &[String]) -> Result<(serde_json::Value, Report, bool), String> 
         "package": {"name": env!("CARGO_PKG_NAME"), "version": env!("CARGO_PKG_VERSION")},
         "features": {"art": cfg!(feature="art"), "fetch": cfg!(feature="fetch"), "syntax-cache": cfg!(feature="syntax-cache"), "onig": cfg!(feature="onig"), "json-escape-safe": cfg!(feature="json-escape-safe"), "mermaid": cfg!(feature="mermaid"), "mmdc": cfg!(feature="mmdc"), "lumis": cfg!(feature="lumis"), "record": cfg!(feature="record"), "interact": cfg!(feature="interact"), "dylib-plugins": cfg!(feature="dylib-plugins"), "wasm-plugins": cfg!(feature="wasm-plugins"), "serve": cfg!(feature="serve")},
         "terminal": {"stdout_tty": console.is_terminal(), "width": console.width(), "height": console.height(), "color": color, "no_color": no_color, "detection": "local terminal and environment; no probe", "provenance": provenance},
-        "image": {"requested_mode": requested_mode, "selected_mode": selected_mode, "sixel_inferred": sixel, "detection": "inferred from environment; no probe"},
+        "image": {"requested_mode": requested_mode, "selected_mode": selected_mode, "sixel_inferred": sixel, "graphics_inferred": capabilities.graphics.value.name(), "detection": "inferred from environment; no probe"},
         "micro": micro,
         "config": {"source": config["source"], "profile": config["profile"], "disabled": config["disabled"]},
         "pager": {"source": pager_source, "program": pager_program, "availability": "not checked", "terminal_eligible": pager_eligible, "explicit": settings["pager"].as_bool().unwrap_or(false), "automatic": settings["auto_pager"].as_bool().unwrap_or(false)},

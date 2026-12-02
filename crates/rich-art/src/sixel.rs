@@ -486,7 +486,7 @@ pub fn is_probably_supported() -> bool {
 /// The heuristic itself, over its inputs rather than over the environment —
 /// so it can be tested without mutating process state (which is `unsafe` in
 /// this edition, and racy across threads besides).
-fn guess_support(
+pub(crate) fn guess_support(
     graphics_var: Option<&str>,
     override_var: Option<&str>,
     windows_terminal: bool,

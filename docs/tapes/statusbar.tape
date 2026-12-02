@@ -29,7 +29,7 @@ Ctrl+O
 Wait /Commands/
 Type "refresh"
 Wait /Command › refresh/
-Wait /1\/16 · ↑↓ move/
+Wait /1\/17 · ↑↓ move/
 Enter
 Wait /refreshed/
 Screenshot refreshed

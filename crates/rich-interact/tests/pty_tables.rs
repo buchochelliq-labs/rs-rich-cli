@@ -79,6 +79,23 @@ fn wait_for_row(pty: &Pty, needle: &str) -> Vec<String> {
     }
 }
 
+/// Wait until row `index` of the screen holds `needle`.
+fn wait_for_row_at(pty: &Pty, index: usize, needle: &str) -> Vec<String> {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    loop {
+        let rows = screen(pty);
+        if rows.get(index).is_some_and(|row| row.contains(needle)) {
+            return rows;
+        }
+        assert!(
+            std::time::Instant::now() < end,
+            "timed out waiting for {needle:?} on row {index}; screen:\n{}",
+            rows.join("\n")
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
 #[test]
 fn a_long_table_paged_past_its_first_screen_keeps_its_header() {
     let mut pty = Pty::start("table-pager");
@@ -89,7 +106,9 @@ fn a_long_table_paged_past_its_first_screen_keeps_its_header() {
         std::thread::sleep(std::time::Duration::from_millis(40));
     }
     // 23 rows of content: three of header, twenty of rows a page.
-    let rows = wait_for_row(&pty, "file 62 ");
+    // Row 3, not any row: after the Page Downs, before the `j` lands, it is
+    // on row 4.
+    let rows = wait_for_row_at(&pty, 3, "file 62 ");
     let top = rows
         .iter()
         .position(|row| row.contains("Name"))

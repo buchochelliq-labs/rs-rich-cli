@@ -1,4 +1,4 @@
-<svg class="rich-terminal" viewBox="0 0 750 172.0" xmlns="http://www.w3.org/2000/svg">
+<svg class="rich-terminal" viewBox="0 0 750 196.39999999999998" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
 
@@ -38,7 +38,7 @@
 
     <defs>
     <clipPath id="guide_images-programmatic-clip-terminal">
-      <rect x="0" y="0" width="731.0" height="121.0" />
+      <rect x="0" y="0" width="731.0" height="145.39999999999998" />
     </clipPath>
     <clipPath id="guide_images-programmatic-line-0">
     <rect x="0" y="1.5" width="732" height="24.65"/>
@@ -52,9 +52,12 @@
 <clipPath id="guide_images-programmatic-line-3">
     <rect x="0" y="74.7" width="732" height="24.65"/>
             </clipPath>
+<clipPath id="guide_images-programmatic-line-4">
+    <rect x="0" y="99.1" width="732" height="24.65"/>
+            </clipPath>
     </defs>
 
-    <rect fill="#292929" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="748" height="170" rx="8"/><text class="guide_images-programmatic-title" fill="#c5c8c6" text-anchor="middle" x="374" y="27">Strict&#160;rendering</text>
+    <rect fill="#292929" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="748" height="194.4" rx="8"/><text class="guide_images-programmatic-title" fill="#c5c8c6" text-anchor="middle" x="374" y="27">Strict&#160;rendering</text>
             <g transform="translate(26,22)">
             <circle cx="0" cy="0" r="7" fill="#ff5f57"/>
             <circle cx="22" cy="0" r="7" fill="#febc2e"/>
@@ -68,7 +71,8 @@
 </text><text class="guide_images-programmatic-r2" x="0" y="44.4" textLength="390.4" clip-path="url(#guide_images-programmatic-line-1)">Auto&#160;with&#160;no&#160;colour&#160;&#160;&#160;&#160;&#160;&#160;→&#160;Ascii</text><text class="guide_images-programmatic-r2" x="732" y="44.4" textLength="12.2" clip-path="url(#guide_images-programmatic-line-1)">
 </text><text class="guide_images-programmatic-r2" x="0" y="68.8" textLength="402.6" clip-path="url(#guide_images-programmatic-line-2)">Auto&#160;with&#160;colour&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;→&#160;Blocks</text><text class="guide_images-programmatic-r2" x="732" y="68.8" textLength="12.2" clip-path="url(#guide_images-programmatic-line-2)">
 </text><text class="guide_images-programmatic-r2" x="0" y="93.2" textLength="390.4" clip-path="url(#guide_images-programmatic-line-3)">Auto&#160;with&#160;colour&#160;+&#160;Sixel&#160;→&#160;Sixel</text><text class="guide_images-programmatic-r2" x="732" y="93.2" textLength="12.2" clip-path="url(#guide_images-programmatic-line-3)">
-</text><text class="guide_images-programmatic-r2" x="0" y="117.6" textLength="402.6" clip-path="url(#guide_images-programmatic-line-4)">Auto&#160;with&#160;this&#160;console&#160;&#160;&#160;→&#160;Blocks</text><text class="guide_images-programmatic-r2" x="732" y="117.6" textLength="12.2" clip-path="url(#guide_images-programmatic-line-4)">
+</text><text class="guide_images-programmatic-r2" x="0" y="117.6" textLength="390.4" clip-path="url(#guide_images-programmatic-line-4)">Auto&#160;with&#160;colour&#160;+&#160;Kitty&#160;→&#160;Kitty</text><text class="guide_images-programmatic-r2" x="732" y="117.6" textLength="12.2" clip-path="url(#guide_images-programmatic-line-4)">
+</text><text class="guide_images-programmatic-r2" x="0" y="142" textLength="402.6" clip-path="url(#guide_images-programmatic-line-5)">Auto&#160;with&#160;this&#160;console&#160;&#160;&#160;→&#160;Blocks</text><text class="guide_images-programmatic-r2" x="732" y="142" textLength="12.2" clip-path="url(#guide_images-programmatic-line-5)">
 </text>
     </g>
     </g>

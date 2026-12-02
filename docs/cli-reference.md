@@ -182,7 +182,7 @@ Choose at most one; the default auto-detects .md/.rst/.json/.csv/.tsv/.ipynb, .m
 
 | Option | Description |
 | --- | --- |
-| `--image-mode <M>` | With --diff/--image, how to draw the picture: sixel draws real pixels; blocks, quadrants, braille and ascii draw characters (--image rejects none: there would be nothing to draw) Default: `auto`. Possible values: `auto`, `sixel`, `blocks`, `quadrants`, `braille`, `ascii`, `none`. |
+| `--image-mode <M>` | With --diff/--image, how to draw the picture: kitty, iterm and sixel draw real pixels (auto picks one only where the terminal looks able to show it); blocks, quadrants, braille and ascii draw characters (--image rejects none: there would be nothing to draw) Default: `auto`. Possible values: `auto`, `kitty`, `iterm`, `sixel`, `blocks`, `quadrants`, `braille`, `ascii`, `none`. |
 | `--height <N>` | With --image, render this many rows instead of the backend's default. Config: `height`. |
 | `--image-fit <M>` | With --image and --height: contain letterboxes, cover crops at --image-anchor, stretch fills ignoring aspect. native needs no --height: it renders the image at its own pixel size (never enlarged), capped by --width, the terminal and --image-max-width/--image-max-height. Config: `image_fit`. Possible values: `contain`, `cover`, `stretch`, `native`. |
 | `--image-anchor <A>` | Cover crop anchor. Default: `center`. Config: `image_anchor`. Possible values: `center`, `top`, `bottom`, `left`, `right`, `top-left`, `top-right`, `bottom-left`, `bottom-right`. |
@@ -348,7 +348,7 @@ Self-contained examples; ignores config; accepts --no-color.
 | `log`, `logs` | Stream log records (`--log`): JSON Lines, logfmt and common text formats; filter with --level and --where, follow a file with -f, group with --group |
 | `gif` | Animate GIFs and animated WebPs (`--gif`) |
 | `diff` | Compare two images, two text files, or render one patch (`--diff`) |
-| `image` | Render a still image (PNG, JPEG, GIF or WebP) as ASCII/Braille/blocks/quadrants/Sixel (`--image`) |
+| `image` | Render a still image (PNG, JPEG, GIF or WebP) as ASCII/Braille/blocks/quadrants, or real pixels (Kitty/iTerm2/Sixel) (`--image`) |
 | `rule` | Draw a horizontal rule (`--rule`) |
 | `inspect` | Explore structured data (JSON, YAML, TOML, XML, INI, dotenv) as a tree (`--inspect`) |
 | `ansi`, `ansi-explain` | Decode escape sequences: `rich ansi explain FILE` (`--ansi-explain`) |
@@ -370,7 +370,7 @@ Self-contained examples; ignores config; accepts --no-color.
 | `confirm` | Ask a yes-or-no question; exits 0 for yes and 1 for no |
 | `pager` | Page FILE (or standard input), keeping its colours: arrows and Space scroll, / searches, q quits; without a terminal, write it out |
 | `write` | Write several lines and print them: Enter starts a line, Ctrl+D submits, Esc cancels; without a terminal, print standard input |
-| `file` | Browse from DIR (default .) and print the path picked: type to filter, → opens, ← goes up, Ctrl+T shows hidden files; without a terminal, print --selected |
+| `file` | Browse from DIR (default .) and print the path picked: type to filter, → opens, ← goes up, Ctrl+T shows hidden files, and with --multi Tab marks several; without a terminal, print --selected |
 | `color` | Pick a colour and print it: rich's named colours, the 256 palette (Tab), or hex and rgb typed in, with a live swatch |
 | `asset` | Pick an emoji, a box style or a spinner, with a preview, and print it |
 | `explore` | Explore a JSON, YAML, TOML, XML, INI or .env document: ← → fold, type to search, Ctrl+Y copies the path and Alt+Y the value (OSC 52), Enter prints the path; without a terminal, print the tree |
@@ -707,7 +707,7 @@ rich diff [OPTIONS] [RESOURCE]
 
 ### rich image
 
-Render a still image (PNG, JPEG, GIF or WebP) as ASCII/Braille/blocks/quadrants/Sixel (`--image`)
+Render a still image (PNG, JPEG, GIF or WebP) as ASCII/Braille/blocks/quadrants, or real pixels (Kitty/iTerm2/Sixel) (`--image`)
 
 #### Usage
 
@@ -1472,7 +1472,7 @@ message=$(rich write --header 'Commit message')
 
 ### rich file
 
-Browse from DIR (default .) and print the path picked: type to filter, → opens, ← goes up, Ctrl+T shows hidden files; without a terminal, print --selected
+Browse from DIR (default .) and print the path picked: type to filter, → opens, ← goes up, Ctrl+T shows hidden files, and with --multi Tab marks several; without a terminal, print --selected
 
 #### Usage
 
@@ -1487,7 +1487,8 @@ rich file [OPTIONS] [DIR]
 | `--header <TEXT>` | The prompt above the list. |
 | `--height <ROWS>` | Show at most ROWS at once (default 10), fewer when the terminal is shorter. |
 | `--value <QUERY>` | Start with QUERY typed. |
-| `--selected <PATH>` | The answer without a terminal. |
+| `--multi` | Pick several: Tab marks in any directory, Enter prints the marked paths, one per line, in the order marked. |
+| `--selected <PATH>...` | The answer without a terminal (with --multi, mark PATH; repeatable) |
 | `--all` | Show hidden files to begin with. |
 | `--directory` | Pick directories (files are not listed, unless --file is given too: then either) |
 | `--file` | Pick files (the default) |
@@ -1512,6 +1513,12 @@ Pick a directory
 
 ```sh
 rich file --directory ~
+```
+
+Pick several Markdown files
+
+```sh
+rich file --multi --extension md docs | xargs wc -l
 ```
 
 ### rich color

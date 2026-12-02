@@ -71,6 +71,17 @@ fn table() -> TableSelect<String> {
 }
 // --8<-- [end:table]
 
+// --8<-- [start:columns]
+fn columns() -> TableSelect<String> {
+    // `version` and `licence` go first when the table does not fit, then
+    // `what`; Alt+P shows the presets, Alt+H hides the focused column.
+    table()
+        .auto_hide(true)
+        .priorities([9, 1, 0, 5])
+        .presets([("names", vec![0, 3]), ("release", vec![0, 1, 2])])
+}
+// --8<-- [end:columns]
+
 // --8<-- [start:theme]
 fn theme_picker() -> ThemePicker {
     let mut night = Theme::new();
@@ -95,6 +106,9 @@ fn main() {
             Script::new().keys("down ctrl+right ctrl+right"),
             8,
         )
+    });
+    shots.shot("table-columns", 48, |c| {
+        paint(c, columns(), Script::new().keys("down"), 8)
     });
     shots.shot("theme", 80, |c| {
         paint(c, theme_picker(), Script::new().keys("down"), 16)
