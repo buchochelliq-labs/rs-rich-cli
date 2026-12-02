@@ -62,6 +62,25 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **`rich file --multi`** prints the marked paths, one per line, byte for
   byte; `--selected PATH` may be repeated with it. New tape:
   `docs/tapes/file-multi.tape`.
+### Copy as Markdown, HTML or text (#370)
+
+- **`rich_ext::copy_as`**: `CopyAs::{Text, Markdown, Html}` turns rendered
+  output back into what it showed. `lines` takes rows of segments,
+  `renderable` renders one at a width, and `screen` reads a `Screen`'s
+  cells through a `Selection` (all, a block, or a stream from one cell to
+  another, as a mouse drag selects). Links are kept (web, mail, FTP, file
+  and relative ones; other schemes become their text), with bold, italic
+  and strike; boxed and `SIMPLE_HEAD` tables, panels, trees, bullet and
+  numbered lists, rules, rich's Markdown headings, quotes and code blocks
+  are read back from the drawing, and anything else stays preformatted.
+  rich's own Markdown, rendered and copied as Markdown, comes back as
+  Markdown. Core's `export_text`/`export_html`/`export_svg` are unchanged.
+- **The pager copies** (`rs-rich-interact`, and so `rich pager`): Ctrl+Y the
+  page on screen, Alt+Y everything, to the terminal's clipboard; Alt+F
+  cycles text, Markdown and HTML, and `Pager::copy_as` sets it.
+  `rich_interact::clipboard` re-exports `CopyAs`. See
+  [the guide](docs/guide/ext/copy-as.md) and
+  [the design note](docs/design/copy-as.md).
 ### Noctiluca: live logs keep taking lines and hold when paused (#891, #892, #889)
 
 - **A chat keeps taking lines when a box comes beside its list** (#891).
