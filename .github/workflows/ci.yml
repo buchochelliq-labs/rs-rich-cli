@@ -56,10 +56,10 @@ jobs:
 
       # rs-trim-ci is private while the org dogfoods it, and a public
       # repository cannot use a private repository's action, so it is
-      # checked out with a token from the rs-trim-ci reader GitHub App:
+      # checked out with a token from the Trim CI GitHub App:
       # installed on buchochelliq-labs/rs-trim-ci only, Contents: read, its
-      # client ID in the variable RS_TRIM_CI_APP_CLIENT_ID and its key in
-      # the secret RS_TRIM_CI_APP_PRIVATE_KEY. The token lasts an hour and
+      # client ID in the variable TRIM_CI_APP_CLIENT_ID and its key in
+      # the secret TRIM_CI_APP_PRIVATE_KEY. The token lasts an hour and
       # is narrowed here to that one repository and permission. Runs
       # without the secret (Dependabot unless it is also a Dependabot
       # secret, fork pull requests) fall back to a full run below.
@@ -68,8 +68,8 @@ jobs:
         continue-on-error: true
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
-          client-id: ${{ vars.RS_TRIM_CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RS_TRIM_CI_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.TRIM_CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TRIM_CI_APP_PRIVATE_KEY }}
           owner: buchochelliq-labs
           repositories: rs-trim-ci
           permission-contents: read
@@ -109,7 +109,7 @@ jobs:
         if: steps.trim.outcome != 'success'
         name: Plan a full run without rs-trim-ci
         run: |
-          echo "::warning::rs-trim-ci did not plan this run (no rs-trim-ci App token, or it failed): running everything."
+          echo "::warning::rs-trim-ci did not plan this run (no Trim CI App token, or it failed): running everything."
           python3 -m pip install --quiet pyyaml
           python3 - >> "$GITHUB_OUTPUT" <<'PY'
           import json, subprocess, yaml
@@ -1191,8 +1191,8 @@ jobs:
         continue-on-error: true
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
-          client-id: ${{ vars.RS_TRIM_CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RS_TRIM_CI_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.TRIM_CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TRIM_CI_APP_PRIVATE_KEY }}
           owner: buchochelliq-labs
           repositories: rs-trim-ci
           permission-contents: read
