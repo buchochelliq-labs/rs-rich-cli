@@ -9,6 +9,17 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Infrastructure: CI runs only what a pull request affects (rs-trim-ci)
+
+- Pull requests plan their CI with rs-trim-ci (#934): the jobs, matrix entries
+  and Cargo packages a change needs, from `trim.yml`; `ci-ok` checks each job's
+  result against that plan. Pushes to `main`, release gates and any change to
+  `ci.yml` still run everything, and a run without the Trim CI App's token
+  falls back to a full run.
+- The pin moves to rs-trim-ci's `main` after its review fixes: a job triggered
+  by its `paths` builds its configured packages, and feature unification is
+  worked out per job.
+
 ### Cornacai: queued follow-ups (#870)
 
 - **Alt+Q queues the draft** as a follow-up while the agent works (Enter
