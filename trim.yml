@@ -259,7 +259,9 @@ jobs:
     packages: [rs-rich-mermaid]
   tapes:
     packages: [rs-rich-cli, rs-rich-record, rs-rich-ext, rs-rich-interact, rs-rich-intuituive, rs-rich-embed, noctiluca, cornacai]
-    paths: [docs/tapes/**, docs/media/tapes/**]
+    # docs/guide/**: jump.tape copies the guide and screenshots its headings,
+    # so a guide-only change can stale or break that recording.
+    paths: [docs/tapes/**, docs/media/tapes/**, docs/guide/**]
   browser:
     packages: [rs-rich-embed, noctiluca]
   guide-screenshots:
