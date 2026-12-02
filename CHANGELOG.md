@@ -9,6 +9,14 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Infrastructure: rab v2.4.2
+
+- The vendored release kit moves to rab v2.4.2: the GitHub Pages docs deploy
+  now waits up to 15 minutes (was 5) for Pages to serve the new site before
+  `verify` fails. Pages took 6–14 minutes to switch after `deploy-pages`
+  reported success, so both of 2 December's docs deploys failed verification
+  although the site was right minutes later.
+
 ### CLI: the marketplace's web address is its own domain
 
 - `rich plugin search` (when nothing matches) and `rich plugin --help`'s
