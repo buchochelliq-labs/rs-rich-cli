@@ -442,3 +442,67 @@ fn a_paused_log_holds_its_lines_while_it_grows() {
     assert!(grown.logs[0].entries.iter().any(|e| e.key == key));
     assert_eq!(shown(&grown, &marks), before, "the paused lines moved");
 }
+
+#[test]
+fn a_chat_keeps_taking_lines_when_a_pinned_box_comes_beside_its_list() {
+    // #891: a pinned box of many lines comes beside a long list of
+    // messages. The counts that found the list as the entry box no longer
+    // do, and the whole list read as one entry, cut at its oldest lines:
+    // new lines stopped. The entry box found stays the list.
+    let Some(binary) = chrome() else { return };
+    let mut live = Live::start(binary);
+    live.open("chat-wrapped.html?quiet");
+    live.page_script("for (let i = 0; i < 120; i++) post('warm ' + i + ' of the harbour chat')");
+    live.wait("120 lines", |p| {
+        entries(p).last().is_some_and(|e| e.contains("warm 119"))
+    });
+    live.page_script("pin(40)");
+    for round in 0..3 {
+        live.page_script(&format!(
+            "for (let i = 0; i < 40; i++) post('pinned round {round} line ' + i + ' of the chat')"
+        ));
+        let words = format!("pinned round {round} line 39 of");
+        let page = live.wait(&words, |p| {
+            entries(p).last().is_some_and(|e| e.contains(&words))
+        });
+        assert!(entries(&page).len() > 100, "{:#?}", entries(&page));
+    }
+}
+
+#[test]
+fn a_paused_log_holds_its_lines_while_the_page_drops_them() {
+    // #892: paused, the chat drops its oldest lines past the page's 150,
+    // the paused one among them: the lines that were showing stay.
+    // (A list rendered anew while paused: `hold_log`'s and the app's
+    // tests.)
+    use noctiluca::layout::{LogScroll, scroll_log};
+    let Some(binary) = chrome() else { return };
+    let mut live = Live::start(binary);
+    live.open("chat-wrapped.html?quiet");
+    live.page_script("for (let i = 0; i < 30; i++) post('early ' + i)");
+    let page = live.wait("30 more", |p| {
+        entries(p).last().is_some_and(|e| e.contains("early 29"))
+    });
+    let rows = 15;
+    let state = scroll_log(&page.logs[0], LogScroll::Follow, -(rows as isize / 2));
+    let shown = |page: &Page, state: LogScroll| -> Vec<String> {
+        let mut marks = Marks::default();
+        marks.logs.insert(page.logs[0].node, state);
+        noctiluca::layout::log_lines(&page.logs[0], 50, rows, page, &marks)
+            .iter()
+            .map(Line::plain)
+            .collect()
+    };
+    let before = shown(&page, state);
+    // A busy chat, read as it goes: 160 lines in eight bursts.
+    for burst in 0..8 {
+        live.page_script(&format!(
+            "for (let i = 0; i < 20; i++) post('later {burst} ' + i)"
+        ));
+        let words = format!("later {burst} 19");
+        let grown = live.wait(&words, |p| {
+            entries(p).last().is_some_and(|e| e.contains(&words))
+        });
+        assert_eq!(shown(&grown, state), before, "the paused lines moved");
+    }
+}
