@@ -285,7 +285,7 @@ jobs:
           dir: site
 
   # The same site on Cloudflare, as an assets-only Worker (rab.yml's
-  # `cloudflare` target: its workers.dev address until a domain is chosen).
+  # `cloudflare` target) on https://docs.buchochelliq-labs.com/.
   # Its secrets live in the protected `docs-deploy` environment; until the
   # maintainer adds them (docs/BRANCHING.md), the job says so and skips.
   deploy-cloudflare:
@@ -320,7 +320,7 @@ jobs:
           name: site-docs
           path: site
       # Writes _headers from rab.yml, deploys with a pinned wrangler, and
-      # checks the workers.dev address serves the built `verify` files.
+      # checks https://docs.buchochelliq-labs.com/ serves the built `verify` files.
       - id: deploy
         if: steps.secrets.outputs.ready == 'true'
         uses: ./.github/rab/deploy-site
