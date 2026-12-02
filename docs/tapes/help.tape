@@ -28,7 +28,7 @@ Wait /Search keys › page/
 Wait /2 keys · type/
 Screenshot search
 Escape
-Wait /15 keys/
+Wait /16 keys/
 Escape
 Wait /enter pick · esc cancel/
 Escape
