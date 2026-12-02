@@ -94,7 +94,8 @@ pub struct Playback {
     /// that is not live is not known yet.
     pub live: bool,
     /// Whether the element has nothing to play: no source chosen
-    /// (`networkState` is `NETWORK_EMPTY` and there is no `currentSrc`).
+    /// (`networkState` is `NETWORK_EMPTY` or `NETWORK_NO_SOURCE`, with no
+    /// `currentSrc` and no `srcObject`).
     pub empty: bool,
     pub ended: bool,
     /// The element's `readyState`, 0 to 4: below 3 a playing element

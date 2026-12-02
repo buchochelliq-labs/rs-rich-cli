@@ -8,7 +8,8 @@
      author and the words in several elements. The list is rendered
      again now and then (a new list element with the same messages, as a
      framework recycling its nodes), and the oldest messages are dropped.
-     ?quiet stops the timer; window.post(words) adds one message. -->
+     ?quiet stops the timer; window.post(words) adds one message, and
+     window.pin(n) puts a pinned box of n lines beside the list. -->
 <style>
   body { margin: 0; font: 16px sans-serif }
   #chat { width: 420px; margin: 8px }
@@ -63,8 +64,20 @@
     list().replaceWith(fresh);
     log.scrollTop = log.scrollHeight;
   }
+  // A pinned message beside the list, as chats show one over it.
+  function pin(lines) {
+    const box = document.createElement('div');
+    box.className = 'pinned';
+    for (let i = 0; i < lines; i++) {
+      const line = document.createElement('div');
+      line.textContent = 'pinned line ' + (i + 1);
+      box.append(line);
+    }
+    log.insertBefore(box, list());
+  }
   window.post = post;
   window.rerender = rerender;
+  window.pin = pin;
   for (let i = 0; i < 12; i++) post('message number ' + (i + 1) + ' from the harbour');
   if (!location.search.includes('quiet')) {
     setInterval(() => post('message number ' + (n + 1) + ' from the harbour'), 300);
