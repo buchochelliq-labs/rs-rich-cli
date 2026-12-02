@@ -627,6 +627,59 @@ fn suspend() {
     write_direct(&out);
 }
 
+/// Reads of `file`, a terminal opened for this session's reads, return
+/// at once when there is nothing to read rather than waiting. Each read
+/// follows a `poll` that said there was input, but the input can be gone
+/// by the read: a suspend's way back discards what is waiting (termwiz
+/// sets raw mode with `TCSAFLUSH`), and a read that waited would then
+/// wait for the next key, holding up the redraw and the whole loop.
+#[cfg(unix)]
+fn read_without_waiting(file: &std::fs::File) -> io::Result<()> {
+    // A copy of the descriptor shares the open file, and so its flags.
+    filedescriptor::FileDescriptor::dup(file)
+        .and_then(|mut copy| copy.set_non_blocking(true))
+        .map_err(|e| io::Error::other(e.to_string()))
+}
+
+/// A terminal pair for the readers' tests: (the terminal's side, the
+/// program's side), the program's in its default, line-buffered mode.
+#[cfg(all(test, unix, any(feature = "termion", feature = "termwiz")))]
+#[allow(unsafe_code)] // openpty, and owning the descriptors it opened.
+fn test_pty() -> (std::fs::File, std::fs::File) {
+    use std::os::unix::io::FromRawFd;
+    let (mut master, mut slave) = (0, 0);
+    // SAFETY: `openpty` writes the two descriptors; no name, settings or
+    // size are asked for.
+    let opened = unsafe {
+        libc::openpty(
+            &mut master,
+            &mut slave,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    };
+    assert_eq!(opened, 0, "{}", io::Error::last_os_error());
+    // SAFETY: both were just opened, and nothing else owns them.
+    unsafe {
+        (
+            std::fs::File::from_raw_fd(master),
+            std::fs::File::from_raw_fd(slave),
+        )
+    }
+}
+
+/// `f`, which must not wait for input, on a thread of its own: `None`
+/// when it is still waiting after five seconds.
+#[cfg(all(test, unix, any(feature = "termion", feature = "termwiz")))]
+fn without_waiting<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    let (sent, received) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sent.send(f());
+    });
+    received.recv_timeout(Duration::from_secs(5)).ok()
+}
+
 /// `text` straight to the terminal, else to the session's stream.
 #[cfg(unix)]
 fn write_direct(text: &str) {
@@ -694,6 +747,8 @@ fn ask_terminal(query: &str, done: impl Fn(&[u8]) -> bool) -> Option<Asked> {
         .ok()?;
     tty.write_all(query.as_bytes()).ok()?;
     tty.flush().ok()?;
+    // Failing that, reads wait, as before.
+    let _ = read_without_waiting(&tty);
     let mut end = Instant::now() + ANSWER_WAIT;
     let mut typing = false;
     let mut bytes = Vec::new();
@@ -727,8 +782,15 @@ fn ask_terminal(query: &str, done: impl Fn(&[u8]) -> bool) -> Option<Asked> {
         }
         let mut buffer = [0u8; 256];
         match tty.read(&mut buffer) {
-            Ok(0) | Err(_) => break,
-            Ok(read) => bytes.extend_from_slice(&buffer[..read]),
+            Ok(read) if read > 0 => bytes.extend_from_slice(&buffer[..read]),
+            // Gone since the poll (a suspend's way back discards it), or
+            // a signal: look again.
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                ) => {}
+            Ok(_) | Err(_) => break,
         }
     }
     Some(Asked {

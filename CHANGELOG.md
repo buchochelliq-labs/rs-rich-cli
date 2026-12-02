@@ -20,6 +20,17 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   by its `paths` builds its configured packages, and feature unification is
   worked out per job.
 
+### rs-rich-interact: a resumed app no longer waits for a key to draw
+
+- With the termwiz backend, an app stopped from outside (`kill -TSTP`)
+  and continued sometimes took the terminal back but drew nothing until
+  a key came. Its reader had `poll`ed input that the resume then
+  discarded (termwiz sets raw mode with `TCSAFLUSH`), and the blocking
+  read that followed waited for the next key, holding up the redraw and
+  the loop. The termion and termwiz readers and the start-up query now
+  read the terminal without waiting, so input gone since the `poll` is
+  read as nothing.
+
 ### Cornacai: queued follow-ups (#870)
 
 - **Alt+Q queues the draft** as a follow-up while the agent works (Enter
