@@ -291,6 +291,48 @@ pub fn rich_data::jsonl::read(&str) -> core::result::Result<rich_data::Rows, ric
 pub fn rich_data::jsonl::source<R: std::io::BufRead>(R) -> core::result::Result<rich_data::jsonl::JsonlSource<R>, rich_data::DataError>
 pub fn rich_data::jsonl::source_with_sample<R: std::io::BufRead>(R, usize) -> core::result::Result<rich_data::jsonl::JsonlSource<R>, rich_data::DataError>
 pub type rich_data::jsonl::JsonlSource<R> = rich_data::RecordSource<rich_data::jsonl::Lines<R>>
+pub mod rich_data::polars
+pub struct rich_data::polars::FrameSource
+impl rich_data::polars::FrameSource
+pub fn rich_data::polars::FrameSource::new(&polars_core::frame::DataFrame) -> Self
+impl core::fmt::Debug for rich_data::polars::FrameSource
+pub fn rich_data::polars::FrameSource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl rich_data::RowSource for rich_data::polars::FrameSource
+pub fn rich_data::polars::FrameSource::collect_rows(self) -> core::result::Result<rich_data::Rows, rich_data::DataError> where Self: core::marker::Sized
+pub fn rich_data::polars::FrameSource::columns(&self) -> &[alloc::string::String]
+pub fn rich_data::polars::FrameSource::next_row(&mut self) -> core::option::Option<core::result::Result<rich_data::Row, rich_data::DataError>>
+pub fn rich_data::polars::FrameSource::schema(&self) -> core::option::Option<&rich_ext::schema::model::Schema>
+impl core::marker::Freeze for rich_data::polars::FrameSource
+impl core::marker::Send for rich_data::polars::FrameSource
+impl core::marker::Sync for rich_data::polars::FrameSource
+impl core::marker::Unpin for rich_data::polars::FrameSource
+impl core::marker::UnsafeUnpin for rich_data::polars::FrameSource
+impl !core::panic::unwind_safe::RefUnwindSafe for rich_data::polars::FrameSource
+impl !core::panic::unwind_safe::UnwindSafe for rich_data::polars::FrameSource
+pub struct rich_data::polars::LazySource
+impl rich_data::polars::LazySource
+pub fn rich_data::polars::LazySource::new(polars_lazy::frame::LazyFrame, usize) -> core::result::Result<Self, rich_data::DataError>
+impl core::fmt::Debug for rich_data::polars::LazySource
+pub fn rich_data::polars::LazySource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl rich_data::RowSource for rich_data::polars::LazySource
+pub fn rich_data::polars::LazySource::collect_rows(self) -> core::result::Result<rich_data::Rows, rich_data::DataError> where Self: core::marker::Sized
+pub fn rich_data::polars::LazySource::columns(&self) -> &[alloc::string::String]
+pub fn rich_data::polars::LazySource::next_row(&mut self) -> core::option::Option<core::result::Result<rich_data::Row, rich_data::DataError>>
+pub fn rich_data::polars::LazySource::schema(&self) -> core::option::Option<&rich_ext::schema::model::Schema>
+impl !core::marker::Freeze for rich_data::polars::LazySource
+impl core::marker::Send for rich_data::polars::LazySource
+impl core::marker::Sync for rich_data::polars::LazySource
+impl core::marker::Unpin for rich_data::polars::LazySource
+impl core::marker::UnsafeUnpin for rich_data::polars::LazySource
+impl !core::panic::unwind_safe::RefUnwindSafe for rich_data::polars::LazySource
+impl !core::panic::unwind_safe::UnwindSafe for rich_data::polars::LazySource
+pub fn rich_data::polars::data_type(&polars_core::datatypes::dtype::DataType, usize) -> rich_ext::schema::model::DataType
+pub fn rich_data::polars::diff(&polars_core::schema::Schema, &polars_core::schema::Schema) -> rich_ext::schema::SchemaDiff
+pub fn rich_data::polars::field(&str, &polars_core::datatypes::dtype::DataType, usize) -> rich_ext::schema::model::Field
+pub fn rich_data::polars::native_type(&polars_core::datatypes::dtype::DataType) -> alloc::string::String
+pub fn rich_data::polars::rows(&polars_core::frame::DataFrame) -> rich_data::Rows
+pub fn rich_data::polars::schema(&polars_core::schema::Schema) -> rich_ext::schema::model::Schema
+pub fn rich_data::polars::tree(&polars_core::schema::Schema) -> rich_ext::schema::SchemaTree
 pub mod rich_data::profile
 pub mod rich_data::profile::nested
 pub struct rich_data::profile::nested::JsonProfiler
@@ -1130,6 +1172,16 @@ pub fn rich_data::RowsSource::collect_rows(self) -> core::result::Result<rich_da
 pub fn rich_data::RowsSource::columns(&self) -> &[alloc::string::String]
 pub fn rich_data::RowsSource::next_row(&mut self) -> core::option::Option<core::result::Result<rich_data::Row, rich_data::DataError>>
 pub fn rich_data::RowsSource::schema(&self) -> core::option::Option<&rich_ext::schema::model::Schema>
+impl rich_data::RowSource for rich_data::polars::FrameSource
+pub fn rich_data::polars::FrameSource::collect_rows(self) -> core::result::Result<rich_data::Rows, rich_data::DataError> where Self: core::marker::Sized
+pub fn rich_data::polars::FrameSource::columns(&self) -> &[alloc::string::String]
+pub fn rich_data::polars::FrameSource::next_row(&mut self) -> core::option::Option<core::result::Result<rich_data::Row, rich_data::DataError>>
+pub fn rich_data::polars::FrameSource::schema(&self) -> core::option::Option<&rich_ext::schema::model::Schema>
+impl rich_data::RowSource for rich_data::polars::LazySource
+pub fn rich_data::polars::LazySource::collect_rows(self) -> core::result::Result<rich_data::Rows, rich_data::DataError> where Self: core::marker::Sized
+pub fn rich_data::polars::LazySource::columns(&self) -> &[alloc::string::String]
+pub fn rich_data::polars::LazySource::next_row(&mut self) -> core::option::Option<core::result::Result<rich_data::Row, rich_data::DataError>>
+pub fn rich_data::polars::LazySource::schema(&self) -> core::option::Option<&rich_ext::schema::model::Schema>
 impl<I: core::iter::traits::iterator::Iterator<Item = arrow_array::record_batch::RecordBatch>> rich_data::RowSource for rich_data::arrow::BatchSource<I>
 pub fn rich_data::arrow::BatchSource<I>::collect_rows(self) -> core::result::Result<rich_data::Rows, rich_data::DataError> where Self: core::marker::Sized
 pub fn rich_data::arrow::BatchSource<I>::columns(&self) -> &[alloc::string::String]
