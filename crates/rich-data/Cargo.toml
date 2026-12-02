@@ -1,5 +1,5 @@
 # crates/rich-data — tabular data for rs-rich: a row source contract, CSV/TSV,
-# JSONL, serde and Arrow adapters, type inference and column statistics
+# JSONL, serde, Arrow and Polars adapters, type inference and column statistics
 # (0.0.16 workstream 1, #214, #261, #267).
 #
 # Not a port of anything upstream: an rs-rich addition. A separate crate so
@@ -11,7 +11,7 @@
 [package]
 name = "rs-rich-data"
 version = "0.1.0"
-description = "Tabular data for rs-rich: CSV, TSV, JSONL, serde and Arrow row sources, type inference, column statistics, profiles and data-quality reports"
+description = "Tabular data for rs-rich: CSV, TSV, JSONL, serde, Arrow and Polars row sources, type inference, column statistics, profiles and data-quality reports"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -38,6 +38,14 @@ workspace = true
 # or stream (`arrow::read_schema`). Off by default: it compiles the Arrow
 # array and IPC crates.
 arrow = ["dep:arrow-array", "dep:arrow-schema", "dep:arrow-ipc"]
+# Polars `DataFrame` rows and schemas (`polars`). Off by default: it
+# compiles Polars' core. No Polars default features and no `dtype-*`
+# features (each builds `polars-io`): temporal columns are read through their
+# physical values, so they work whenever the application enables them.
+polars = ["dep:polars"]
+# A Polars `LazyFrame` collected a chunk of rows at a time
+# (`polars::LazySource`). Also off by default: it adds Polars' query engine.
+polars-lazy = ["polars", "polars/lazy"]
 # ER diagrams of a schema (`er`), through rs-rich-diagram. Off by default.
 er = ["dep:rich-diagram"]
 
@@ -52,9 +60,17 @@ arrow-array = { version = "60", default-features = false, optional = true }
 arrow-schema = { version = "60", default-features = false, optional = true }
 # Only the schema message is read (no compression codecs).
 arrow-ipc = { version = "60", default-features = false, optional = true }
+# 0.52, not newer: Polars 0.54 and later use library features stabilised
+# after the workspace's MSRV (1.90), and 0.53 caps chrono at 0.4.41 where
+# rs-rich-ext needs 0.4.45. `0.52` keeps Cargo below 0.53.
+polars = { version = "0.52", default-features = false, optional = true }
 
 [dev-dependencies]
 serde = { version = "1", features = ["derive"] }
+
+[[example]]
+name = "guide_polars"
+required-features = ["polars-lazy"]
 
 [[example]]
 name = "guide_schemas"

@@ -32,6 +32,24 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   not on the first video of the page; an element with no source found
   (`NETWORK_NO_SOURCE`) counts as having nothing to play, as an empty one
   does. A new page forgets the element.
+### rs-rich-data: Polars DataFrames (#700)
+
+- **`polars` feature** (off by default): `rich_data::polars::rows` reads a
+  Polars `DataFrame` as `Rows`, and `FrameSource` yields its rows one at a
+  time. `polars::schema` maps Polars types into the format-neutral model as
+  the Arrow adapter does (integers, floats, dates, datetimes with their time
+  zone, decimals and lists), keeping Polars' type names (`UInt32`,
+  `Datetime('ms', 'UTC')`) as native types; `tree` and `diff` draw and
+  compare schemas. Nulls are `Value::Null` and numbers stay numbers, so
+  numeric columns right-justify in `Rows::to_table_data`.
+- **`polars-lazy` feature** (off by default): `polars::LazySource` collects a
+  `LazyFrame` a chunk of rows at a time.
+- Polars 0.52, with no default and no `dtype-*` features: 0.54 and later
+  need a Rust newer than the workspace's 1.90, and 0.53 caps `chrono` below
+  rs-rich-ext's. Default builds of rs-rich-data do not compile Polars.
+- A guide section ("Polars DataFrames" in the tabular data guide) and the
+  `guide_polars` example.
+
 ### intuiTUIve: `text-opacity`, and faster stylesheet styles (#812)
 
 - **`text-opacity`** in stylesheets: a node's text faded that far into the
@@ -49,6 +67,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   rather than 1.16 ms. Output is unchanged.
 - Sibling combinators (`+`, `~`) stay unsupported, as in Textual: matching
   them needs each node's siblings, not just its ancestors.
+
 ### Core: password prompts and your own checks (upstream parity)
 
 - **Hidden input (#912).** `Prompt::hidden(true)` (and on `Confirm`,
