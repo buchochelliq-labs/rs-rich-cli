@@ -6,7 +6,8 @@ description: >-
   Cloudflare: an assets-only Worker deployed with a pinned wrangler; the job
   needs only `contents: read` and the environment's Cloudflare secrets.
   GitHub Pages: actions/upload-pages-artifact and actions/deploy-pages; the job
-  needs `pages: write` and `id-token: write`, in the github-pages environment.
+  needs `pages: write` and `id-token: write` (and `actions: read`, to wait for
+  the uploaded artifact to be listed), in the github-pages environment.
 inputs:
   site:
     description: The site's name in rab.yml.
@@ -35,7 +36,9 @@ inputs:
 outputs:
   url:
     description: The address the site is served at.
-    value: ${{ steps.cloudflare.outputs.url || steps.pages.outputs.page_url }}
+    value: >-
+      ${{ steps.cloudflare.outputs.url || steps.pages1.outputs.page_url || steps.pages2.outputs.page_url
+      || steps.pages3.outputs.page_url }}
 runs:
   using: composite
   steps:
@@ -113,8 +116,67 @@ runs:
       uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
       with:
         path: ${{ steps.built.outputs.dir }}
-    - id: pages
+    # deploy-pages looks the artifact up by name moments after the upload, and
+    # GitHub's listing can lag an upload ("No artifacts named "github-pages"
+    # were found for this workflow run"). So wait until the run lists it (with
+    # `actions: read`; without it, say so and go on), then deploy. A deploy
+    # that still fails quickly, as that lookup does, is tried again: three
+    # attempts, 20 s then 30 s apart. One that fails after running a while got
+    # past the lookup and is not retried. (A composite action cannot retry an
+    # action step, hence three deploy steps.)
+    - id: artifact
       if: steps.kind.outputs.kind == 'github-pages'
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        python3 "$GITHUB_ACTION_PATH/../scripts/release.py" site wait-artifact --name github-pages
+        echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
+    - id: pages1
+      if: steps.kind.outputs.kind == 'github-pages'
+      continue-on-error: true
+      uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+    - id: retry1
+      if: steps.kind.outputs.kind == 'github-pages' && steps.pages1.outcome == 'failure'
+      shell: bash
+      env:
+        STARTED: ${{ steps.artifact.outputs.started }}
+        PAUSE: "20"
+        ATTEMPT: "1"
+      run: |
+        set -euo pipefail
+        elapsed=$(( $(date +%s) - STARTED ))
+        if [ "$elapsed" -gt 120 ]; then
+          echo "::error::deploy-pages attempt $ATTEMPT failed after ${elapsed} s, past finding the artifact; not retried (its log is above)"
+          exit 1
+        fi
+        echo "::warning::deploy-pages attempt $ATTEMPT of 3 failed after ${elapsed} s (usually the artifact not yet listed); trying again in ${PAUSE} s"
+        sleep "$PAUSE"
+        echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
+    - id: pages2
+      if: steps.kind.outputs.kind == 'github-pages' && steps.pages1.outcome == 'failure'
+      continue-on-error: true
+      uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+    - id: retry2
+      if: steps.kind.outputs.kind == 'github-pages' && steps.pages2.outcome == 'failure'
+      shell: bash
+      env:
+        STARTED: ${{ steps.retry1.outputs.started }}
+        PAUSE: "30"
+        ATTEMPT: "2"
+      run: |
+        set -euo pipefail
+        elapsed=$(( $(date +%s) - STARTED ))
+        if [ "$elapsed" -gt 120 ]; then
+          echo "::error::deploy-pages attempt $ATTEMPT failed after ${elapsed} s, past finding the artifact; not retried (its log is above)"
+          exit 1
+        fi
+        echo "::warning::deploy-pages attempt $ATTEMPT of 3 failed after ${elapsed} s (usually the artifact not yet listed); trying again in ${PAUSE} s"
+        sleep "$PAUSE"
+        echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
+    - id: pages3
+      if: steps.kind.outputs.kind == 'github-pages' && steps.pages2.outcome == 'failure'
       uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
     - if: steps.kind.outputs.kind == 'github-pages' && inputs.verify != 'false'
       shell: bash
@@ -122,7 +184,7 @@ runs:
         SITE: ${{ inputs.site }}
         TARGET: ${{ inputs.target }}
         DIR: ${{ steps.built.outputs.dir }}
-        URL: ${{ steps.pages.outputs.page_url }}
+        URL: ${{ steps.pages1.outputs.page_url || steps.pages2.outputs.page_url || steps.pages3.outputs.page_url }}
       run: |
         python3 "$GITHUB_ACTION_PATH/../scripts/release.py" site verify --site "$SITE" --target "$TARGET" \
           --dir "$DIR" --url "$URL"
