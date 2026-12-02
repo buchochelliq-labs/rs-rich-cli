@@ -800,6 +800,25 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
     pieces
 }
 
+/// A text box's lines (a textarea, a code editor), one a row as Chrome
+/// draws them, each cut by characters to `width` cells; the first after
+/// the box's hint.
+fn editor_lines(control: &Control, index: usize, first: &[Span], width: usize) -> Vec<Line> {
+    let style = if control.disabled { "dim" } else { "" };
+    let value = control.value.as_deref().unwrap_or_default();
+    let mut lines = Vec::new();
+    for (k, row) in value.split('\n').enumerate() {
+        let lead = if k == 0 { first } else { &[] };
+        for mut line in wrap_chars(&Span::new(row, style), width, lead, &[]) {
+            for span in &mut line.spans {
+                span.control = Some(index);
+            }
+            lines.push(line);
+        }
+    }
+    lines
+}
+
 /// One span cut into lines of `width` cells by characters.
 fn wrap_chars(span: &Span, width: usize, first: &[Span], rest: &[Span]) -> Vec<Line> {
     let prefix = |p: &[Span]| p.iter().map(|s| cell_len(&s.text)).sum::<usize>();
@@ -983,6 +1002,14 @@ pub fn face(control: &Control) -> String {
         Role::Slider => format!("{name} ◀ {value} ▶"),
         Role::TextBox | Role::SearchBox | Role::SpinButton => format!("{name} [{value}_]"),
     }
+}
+
+/// A text box of more than one line, laid out more than two rows tall
+/// (a textarea, a code editor): drawn as its lines, not as a face.
+fn multi_line(control: &Control, ch: f64) -> bool {
+    matches!(control.role, Role::TextBox | Role::SearchBox)
+        && control.rect.height > 2.0 * ch
+        && control.value.as_deref().is_some_and(|v| v.contains('\n'))
 }
 
 /// The most blank rows the projection keeps between two boxes.
@@ -1363,6 +1390,10 @@ struct Item {
     /// width once the box has its final columns (a snapped grid can
     /// narrow it).
     caption: Option<Vec<Span>>,
+    /// A text box of several lines: its control and its hint, its lines
+    /// wrapped once the box has its final columns (a snapped grid or a
+    /// source allocation can narrow it).
+    editor: Option<(usize, Vec<Span>)>,
 }
 
 /// One part of the page projected ([`project`]).
@@ -1465,6 +1496,7 @@ fn project_part(
             one_line: false,
             row: None,
             caption: None,
+            editor: None,
         }
     };
     // Landmarks that collapse: on a narrow terminal, with the rule, in the
@@ -1579,6 +1611,7 @@ fn project_part(
             one_line: false,
             row: None,
             caption: None,
+            editor: None,
         });
         if !side {
             shrunk.push((items.len() - 1, region.rect.height, x0, x1));
@@ -1614,6 +1647,7 @@ fn project_part(
                 one_line: false,
                 row: None,
                 caption: None,
+                editor: None,
             });
         }
     }
@@ -1756,6 +1790,7 @@ fn project_part(
                     one_line: false,
                     row: None,
                     caption: None,
+                    editor: None,
                 });
             }
             BlockKind::Media(index)
@@ -1809,6 +1844,7 @@ fn project_part(
                         one_line: false,
                         row: None,
                         caption: None,
+                        editor: None,
                     });
                     if (full as f64) < (indicator.rect.height / ch).round() {
                         shrunk.push((items.len() - 1, indicator.rect.height, i0, i1));
@@ -1873,11 +1909,55 @@ fn project_part(
                     one_line: false,
                     row: None,
                     caption,
+                    editor: None,
                 });
                 if rows < full {
                     let (o0, o1) = snap(media.rect.x, media.rect.right());
                     shrunk.push((items.len() - 1, media.rect.height, o0, o1));
                 }
+            }
+            BlockKind::Control(index) if multi_line(&page.controls[*index], ch) => {
+                // A text box of several lines (a textarea, a code editor)
+                // shows them, one a row, as Chrome draws them; not a face
+                // cut to one row.
+                let control = &page.controls[*index];
+                let (c0, c1) = snap(control.rect.x, control.rect.right());
+                let mut first = Vec::new();
+                if let Some(label) = marks.hints.get(index) {
+                    first.push(Span {
+                        text: format!("[{label}]"),
+                        style: "bold black on yellow".into(),
+                        control: Some(*index),
+                        picture: None,
+                    });
+                }
+                let lines = editor_lines(control, *index, &first, c1 - c0);
+                items.push(Item {
+                    source: None,
+                    anchor: None,
+                    allocation: None,
+                    // Its first line is under its border and padding (a
+                    // few pixels, a quarter row taken): on the row of what
+                    // Chrome put beside it (the editor's line numbers).
+                    top: control.rect.y + ch / 4.0,
+                    bottom: control.rect.bottom(),
+                    left: control.rect.x,
+                    source_x: source_snap(control.rect.x, control.rect.right()),
+                    x0: c0,
+                    // As wide as its longest line: a button over its top
+                    // right (an editor's Reset) is beside its lines.
+                    x1: (c0 + lines.iter().map(Line::width).max().unwrap_or(1)).clamp(c0 + 1, c1),
+                    wrap: None,
+                    code: None,
+                    lines,
+                    node: control.node,
+                    log: None,
+                    media: None,
+                    one_line: false,
+                    row: None,
+                    caption: None,
+                    editor: Some((*index, first)),
+                });
             }
             BlockKind::Control(index) => {
                 let control = &page.controls[*index];
@@ -1957,6 +2037,7 @@ fn project_part(
                     one_line: false,
                     row: None,
                     caption: None,
+                    editor: None,
                 });
             }
             kind => {
@@ -2435,70 +2516,201 @@ fn project_part(
             .max(need_of(item))
             .max(item.x1 - item.x0)
     };
-    let mut faces: Vec<usize> = one_row
-        .iter()
-        .copied()
-        .filter(|&n| on_a_line(n, &items[n]))
+    // A short text Chrome fit on one line in a box narrower than its
+    // cells (a time, `3 hrs ago`, in six cells before its section's
+    // name) is such a face too: it would wrap a word onto a row of its
+    // own (#880). It moves what follows it a cell past its end, so its
+    // words do not run into the next.
+    let short_text = |n: usize, item: &Item| {
+        !one_row.contains(&n)
+            && item.wrap.is_some()
+            && on_a_line(n, item)
+            && need_of(item) > item.x1 - item.x0
+            && need_of(item) < columns
+    };
+    let mut faces: Vec<usize> = (0..items.len())
+        .filter(|&n| (one_row.contains(&n) && on_a_line(n, &items[n])) || short_text(n, &items[n]))
         .collect();
     faces.sort_by_key(|&n| items[n].x0);
     for face in faces {
         let (x0, middle) = (items[face].x0, (items[face].top + items[face].bottom) / 2.0);
+        let text = !one_row.contains(&face);
         let reach = x0 + drawn_len(&items[face]);
-        // What Chrome put on the face's line after it, in order.
+        // What Chrome put on the face's line after it, in order: after a
+        // text's box, not under it (a moved box can come level with it).
+        let after = if text { items[face].x1 } else { x0 };
+        // A text's line holds only boxes Chrome put on it: one's height
+        // lies within the other's, as boxes on one line do. A box beside
+        // it in another column only overlaps it (page.html's two flex
+        // sections, whose paragraphs start a few pixels apart): the text
+        // wraps in its own box's columns there, as before.
+        let on_its_line = |it: &Item| {
+            let face = &items[face];
+            let within = |a: &Item, b: &Item| a.top >= b.top - 1.0 && a.bottom <= b.bottom + 1.0;
+            !text || within(it, face) || within(face, it)
+        };
         let mut row: Vec<usize> = (0..items.len())
             .filter(|&m| {
                 let it = &items[m];
                 m != face
                     && on_a_line(m, it)
-                    && it.x0 >= x0
+                    && it.x0 >= after
                     && ((it.top + it.bottom) / 2.0 - middle).abs() < ch / 2.0
+                    && on_its_line(it)
             })
             .collect();
-        row.sort_by_key(|&m| (items[m].x0, items[m].x1));
-        if row.first().is_none_or(|&m| items[m].x0 >= reach) {
+        // In Chrome's order along the line: a run moved before (icon
+        // buttons whose faces pushed them left, over the trail) has its
+        // place back.
+        row.sort_by(|&a, &b| {
+            items[a]
+                .left
+                .total_cmp(&items[b].left)
+                .then(items[a].x0.cmp(&items[b].x0))
+        });
+        // A text needs a cell between it and the next; a face has its
+        // brackets.
+        // A text past the right edge with nothing after it moves left too,
+        // rather than wrap (a top bar's links flush with its edge).
+        let collides = !row
+            .iter()
+            .all(|&m| items[m].x0 >= reach + usize::from(text));
+        if !collides && !(text && reach > columns) {
             continue;
         }
-        let mut end = reach;
-        let mut moved: Vec<(usize, usize, usize)> = Vec::new();
+        // The boxes flow along the row as a line's words do: each a cell
+        // past the one before, and onto the next row, from the face's
+        // column, when the screen is too narrow for the rest (#880: MDN's
+        // trail and its theme and language buttons at 80 columns).
+        // Too long for the row from where the face is, the run moves left
+        // first, packed a cell apart, into cells nothing on its row
+        // claims (a header's links Chrome put flush with the right
+        // edge); only with no such room does it go onto more rows.
+        let packed = reach + row.iter().map(|&m| 1 + drawn_len(&items[m])).sum::<usize>();
+        // Whether two boxes share a terminal row: boxes whose pixels
+        // overlap can round to rows apart (a search icon's tall box beside
+        // a line of links).
+        let rows_at = |it: &Item| {
+            let first = (it.top / ch).round() as i64;
+            (first, ((it.bottom / ch).round() as i64).max(first + 1))
+        };
+        let share = |a: &Item, b: &Item| {
+            let ((a0, a1), (b0, b1)) = (rows_at(a), rows_at(b));
+            a0 < b1 && b0 < a1
+        };
+        let floor = items
+            .iter()
+            .enumerate()
+            .filter(|&(o, it)| {
+                o != face && !row.contains(&o) && share(it, &items[face]) && it.x1 <= x0
+            })
+            .map(|(_, it)| it.x1 + 1)
+            .max()
+            .unwrap_or(0);
+        let shift = match packed.checked_sub(columns) {
+            Some(over) if over > 0 && x0 >= floor + over => over,
+            _ => 0,
+        };
+        // A run of controls alone has its faces shortened to fit already;
+        // a line with text in it flows.
+        let flows = text || row.iter().any(|m| !one_row.contains(m));
+        let start = x0 - shift;
+        let mut end = reach - shift;
+        let mut line = 0usize;
+        // (item, first column, end column, its line).
+        let mut moved: Vec<(usize, usize, usize, usize)> = Vec::new();
+        if shift > 0 {
+            moved.push((face, start, items[face].x1 - shift, 0));
+        }
         for &m in &row {
             let it = &items[m];
-            let (mut a, mut b) = (it.x0, it.x1);
-            if a <= end {
-                let shift = end + 1 - a;
-                a += shift;
-                b += shift;
-                moved.push((m, a, b));
+            let (mut a, width, drawn) = (it.x0, it.x1 - it.x0, drawn_len(it));
+            let overflows = a > end + 1 && a + drawn > columns;
+            if shift > 0 || a <= end || line > 0 || !moved.is_empty() && overflows {
+                a = end + 1;
+                if flows && a + drawn > columns && a > start + 1 {
+                    line += 1;
+                    a = start;
+                }
+                moved.push((m, a, a + width, line));
             }
-            end = end.max(if one_row.contains(&m) {
-                a + drawn_len(it)
+            end = if line > 0 && a == start {
+                a + drawn
             } else {
-                b
-            });
+                end.max(a + drawn)
+            };
         }
-        let fits = moved.iter().all(|&(_, _, b)| b <= columns);
-        let clear = moved.iter().all(|&(m, a, b)| {
-            let (top, bottom) = (items[m].top, items[m].bottom);
-            !items.iter().enumerate().any(|(o, it)| {
-                o != face
-                    && !row.contains(&o)
-                    && it.top < bottom - 0.5
-                    && top < it.bottom - 0.5
-                    && it.x0 < b
-                    && a < it.x1
-            })
-        });
+        let fits = moved.iter().all(|&(_, _, b, _)| b <= columns);
+        // Only a box the move runs into on the face's row counts: one
+        // over the box where it was already (a picture whose rows
+        // Chrome's columns share) is where it was. On the rows after, what
+        // is there goes under them.
+        let clear = moved
+            .iter()
+            .filter(|&&(_, _, _, l)| l == 0)
+            .all(|&(m, a, b, _)| {
+                let mut placed = &items[m];
+                let (was0, was1) = (placed.x0, placed.x1);
+                if m != face {
+                    placed = &items[face];
+                }
+                !items.iter().enumerate().any(|(o, it)| {
+                    o != face
+                        && !row.contains(&o)
+                        && share(it, placed)
+                        && it.x0 < b
+                        && a < it.x1
+                        && !(it.x0 < was1 && was0 < it.x1)
+                })
+            });
         if fits && clear {
-            // On the face's row, as Chrome has them on its line.
+            // On the face's row, as Chrome has them on its line; the rest
+            // on the rows under it, first on theirs: they continue it.
             let row_top = (items[face].top / ch).round() * ch;
-            for (m, a, b) in moved {
+            for (m, a, b, line) in moved {
                 let item = &mut items[m];
                 item.x0 = a;
                 item.x1 = b;
                 let height = item.bottom - item.top;
-                item.top = row_top;
-                item.bottom = row_top + height;
+                item.top = row_top + line as f64 * ch;
+                item.bottom = item.top + height;
+                if line > 0 {
+                    item.left = f64::NEG_INFINITY;
+                }
             }
         }
+    }
+    let collapse = adapt.on(Rule::CollapseGaps);
+    // A sticky sidebar (a sticky box in the flow, narrower than half the
+    // page: a table of contents, an ad that stays in view) sits beside
+    // whatever the page scrolls past it, so it holds no gap open: rows
+    // blank in every column but its own collapse too (#786). Its extent
+    // is its box and its blocks' (one that scrolls within itself shows
+    // more than its box); a picture inside it is part of it.
+    let mut sidebars: Vec<(usize, crate::engine::Rect)> = page
+        .layers
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| !l.fixed && l.place == Place::Flow && l.rect.width < page.width / 2.0)
+        .map(|(k, l)| (k, l.rect))
+        .collect();
+    // Each block in one: the sidebar's index in `sidebars`.
+    let mut beside: HashMap<crate::engine::NodeId, usize> = HashMap::new();
+    for block in &page.blocks {
+        let Some((k, (_, extent))) = block
+            .stack
+            .layer
+            .and_then(|l| sidebars.iter_mut().enumerate().find(|(_, (k, _))| *k == l))
+        else {
+            continue;
+        };
+        beside.insert(block.node, k);
+        let (top, bottom) = (
+            extent.y.min(block.rect.y),
+            extent.bottom().max(block.rect.bottom()),
+        );
+        extent.y = top;
+        extent.height = bottom - top;
     }
     // Terminal glyphs are not Chrome's: a box whose text needs more cells
     // than it has grows to the right, into cells no box beside it (on the
@@ -2528,6 +2740,14 @@ fn project_part(
                 .min()
                 .unwrap_or(columns);
             let limit = item.allocation.map_or(limit, |(_, end)| end.min(limit));
+            // Not out of a sticky sidebar: what is beside it is whatever
+            // the page scrolls past, which the next row of the main column
+            // can be (#786: an ad's text across MDN's code pushed it down
+            // by a screen).
+            let limit = match beside.get(&item.node).filter(|_| collapse) {
+                Some(&k) => limit.min(snap(sidebars[k].1.x, sidebars[k].1.right()).1),
+                None => limit,
+            };
             item.x1 = needed.min(limit).max(item.x1);
         }
     }
@@ -2570,6 +2790,9 @@ fn project_part(
                 .split('\n')
                 .flat_map(|row| wrap_chars(&Span::new(row, "cyan"), item.x1 - item.x0, &[], &[]))
                 .collect();
+        }
+        if let Some((index, first)) = &item.editor {
+            item.lines = editor_lines(&page.controls[*index], *index, first, item.x1 - item.x0);
         }
         if let Some(node) = item.log {
             let log = page
@@ -2703,40 +2926,9 @@ fn project_part(
     let mut styles: Vec<(String, Option<usize>)> = Vec::new();
     // Rows taken out so far by collapsed gaps: every box after one moves
     // up by them, so what is beside it keeps its place.
-    let collapse = adapt.on(Rule::CollapseGaps);
     let mut lifted = 0usize;
-    // A sticky sidebar (a sticky box in the flow, narrower than half the
-    // page: a table of contents, an ad that stays in view) sits beside
-    // whatever the page scrolls past it, so it holds no gap open: rows
-    // blank in every column but its own collapse too (#786). Its extent
-    // is its box and its blocks' (one that scrolls within itself shows
-    // more than its box); a picture inside it is part of it.
-    let mut sidebars: Vec<(usize, crate::engine::Rect)> = page
-        .layers
-        .iter()
-        .enumerate()
-        .filter(|(_, l)| !l.fixed && l.place == Place::Flow && l.rect.width < page.width / 2.0)
-        .map(|(k, l)| (k, l.rect))
-        .collect();
-    let mut beside = std::collections::HashSet::new();
-    for block in &page.blocks {
-        let Some((_, extent)) = block
-            .stack
-            .layer
-            .and_then(|l| sidebars.iter_mut().find(|(k, _)| *k == l))
-        else {
-            continue;
-        };
-        beside.insert(block.node);
-        let (top, bottom) = (
-            extent.y.min(block.rect.y),
-            extent.bottom().max(block.rect.bottom()),
-        );
-        extent.y = top;
-        extent.height = bottom - top;
-    }
     let in_sidebar = |node: crate::engine::NodeId, media: Option<(usize, usize, usize)>| {
-        beside.contains(&node)
+        beside.contains_key(&node)
             || media
                 .and_then(|(index, _, _)| page.media.get(index))
                 .is_some_and(|m| {
@@ -3158,18 +3350,59 @@ fn snap_grid<T>(
         _ => 0.0,
     };
     // Each item's new place: (dy in pixels, first column, end column).
-    let mut places = Vec::with_capacity(grid.items.len());
-    let mut top = grid.items[0].y;
-    for row in grid.items.chunks(fit) {
-        let height = row.iter().map(|r| r.height).fold(0.0, f64::max);
-        for (col, rect) in row.iter().enumerate() {
-            let x0 = g0 + col * (cell + 1);
-            places.push((top - rect.y, x0, (x0 + cell).min(g1)));
+    // The items flow into `fit` columns, but one that spans the grid's
+    // width (a demo's header and editor over its buttons and console) is
+    // not a card: it keeps a row of its own, as wide as the grid.
+    let alone: Vec<bool> = {
+        let mut alone = vec![false; grid.items.len()];
+        for row in &chrome_rows {
+            if let [n] = row.as_slice() {
+                alone[*n] = true;
+            }
         }
-        top += height + gap;
+        alone
+    };
+    let spans = |n: usize| alone[n] && grid.items[n].width >= 0.9 * grid.rect.width;
+    let mut places = vec![(0.0, g0, g1); grid.items.len()];
+    let mut top = grid.items[0].y;
+    // The lowest bottom Chrome gave the items so far: a spanning item, or
+    // the run after it, keeps Chrome's gap above it.
+    let mut above = top;
+    let mut run: Vec<usize> = Vec::new();
+    let flow = |run: &mut Vec<usize>, top: &mut f64, places: &mut [(f64, usize, usize)]| {
+        for (k, row) in run.chunks(fit).enumerate() {
+            if k > 0 {
+                *top += gap;
+            }
+            let height = row
+                .iter()
+                .map(|&n| grid.items[n].height)
+                .fold(0.0, f64::max);
+            for (col, &n) in row.iter().enumerate() {
+                let x0 = g0 + col * (cell + 1);
+                places[n] = (*top - grid.items[n].y, x0, (x0 + cell).min(g1));
+            }
+            *top += height;
+        }
+        run.clear();
+    };
+    for (n, rect) in grid.items.iter().enumerate() {
+        if spans(n) {
+            flow(&mut run, &mut top, &mut places);
+            top += (rect.y - above).max(0.0);
+            places[n] = (top - rect.y, g0, g1);
+            top += rect.height;
+        } else {
+            if run.is_empty() {
+                top += (rect.y - above).max(0.0);
+            }
+            run.push(n);
+        }
+        above = above.max(rect.bottom());
     }
+    flow(&mut run, &mut top, &mut places);
     let old_bottom = grid.items.iter().map(|r| r.bottom()).fold(0.0, f64::max);
-    let grown = ((top - gap - old_bottom) / ch).round() * ch;
+    let grown = ((top - old_bottom) / ch).round() * ch;
     for item in items.iter_mut() {
         let (item_top, item_bottom, x0, x1, left, source_x) = parts(item);
         let inside = grid.items.iter().position(|r| {
