@@ -19,6 +19,17 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   earlier releases. The README, the CLI guide, the plugin guide and the docs'
   Marketplace page link the new address too.
 
+### rs-rich-acp: a fake agent's closed input drops what it never read
+
+- **`replay`'s `{"close": "input"}` is deterministic.** A line the client
+  wrote before the close, but the fake agent had not read, used to reach
+  the next step (a `quiet` step failed with it, as
+  `cancelling_an_agent_that_stopped_reading_fails` did on a loaded CI
+  runner when the close ran a moment after the client's first
+  `session/cancel`). It is now dropped unread, as a real agent's closed
+  standard input drops it. A client write and the close also no longer
+  interleave: a line is written whole before the close, or refused after.
+
 ### Cornacai: queued follow-ups (#870)
 
 - **Alt+Q queues the draft** as a follow-up while the agent works (Enter
