@@ -62,7 +62,7 @@ jobs:
           cache-targets: false
 
       - id: trim
-        uses: buchochelliq-labs/rs-trim-ci@f0831a5e2aaf36cc5829a4735121ffe98eae4c98 # claude/initial
+        uses: buchochelliq-labs/rs-trim-ci@e1d3b176201741d6a167c04fbb821b778d5602cc # claude/initial
         with:
           # A release re-runs this gate on its tagged commit: everything.
           full: ${{ inputs.checkout_ref && 'release gate (workflow_call)' || '' }}
@@ -1133,7 +1133,7 @@ jobs:
       # missing from `needs` fails (missing is not success), and so does a
       # failed or absent plan.
       - name: Every job the change needed succeeded
-        uses: buchochelliq-labs/rs-trim-ci@f0831a5e2aaf36cc5829a4735121ffe98eae4c98 # claude/initial
+        uses: buchochelliq-labs/rs-trim-ci@e1d3b176201741d6a167c04fbb821b778d5602cc # claude/initial
         with:
           command: verify
           workflow: ci.yml
