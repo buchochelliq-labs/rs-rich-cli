@@ -29,6 +29,11 @@ Commands (person):
                 crates.io package has what `cargo publish` would refuse.
                 --offline, --publish-dry-run.
     sync        rewrite rab.yml's versions from the manifests.
+    pin --run ID
+                point each named ci-artifact at its artifact from successful
+                CI run ID, checked as the release run will check it, and
+                rewrite its `artifact:` and `sha256:` in rab.yml.
+                --package, --dry-run.
     status      each package: version, tag, and whether it is published.
     tag         tag the release and wait for it: an annotated record tag per
                 package due (which starts nothing), then the release tag,
@@ -74,6 +79,23 @@ Commands (the gate action, in CI):
                 its commit, the run, and each package's outcome, files and
                 registry URL. The workflow's last job writes it, always.
 
+Commands (sites: static sites deployed to hosts, from rab.yml's `sites:`):
+    site plan [--site S] [--target T]
+                what each target gets, as JSON: the host's rendered files
+                (Cloudflare's _headers) and config (the wrangler config).
+    site build --site S
+                run the site's `build`; print its directory.
+    site render --site S --target T --dir DIR
+                write the host's files into DIR, and a wrangler config to a
+                temporary directory (Cloudflare).
+    site deploy --site S --target T [--dir DIR] [--url URL] [--no-verify]
+                build (unless --dir), render, deploy and verify. Cloudflare
+                runs `wrangler deploy` with CLOUDFLARE_API_TOKEN and
+                CLOUDFLARE_ACCOUNT_ID from the environment; GitHub Pages
+                deploys from the deploy-site action.
+    site verify --site S --target T [--dir DIR] [--url URL]
+                fetch each `verify` file back and compare its SHA-256.
+
 Commands (installing):
     install     from a rab checkout, copy the kit into the repository you
                 are in: .github/rab/ (this script and the actions) and
@@ -82,6 +104,24 @@ Commands (installing):
                 the release-kit 1.x layout is migrated to the new names.
     vendored    the installed copy is unmodified (run it in CI): it changes
                 only by installing again.
+
+Commands (estate: packages of several repositories, from release.json):
+    estate check | repositories
+                validate the manifest; list its repositories (for an App token).
+    estate pin NAME --run ID
+                pin NAME to a passed release-branch CI run: its exact
+                artifacts, checked against GitHub's digest and the run's own
+                evidence. --dry-run.
+    estate plan what a release would do, read-only.
+    estate release --orchestrator-run URL
+                per pinned package, in order: tag it (annotated, ending
+                Release-Orchestrator: URL), dispatch its publish.yml with
+                every pin as an input, wait, and check its registry.
+                --package, --dry-run.
+    estate step print the release-mode step a package's publish.yml embeds;
+                --workflow FILE writes it into that workflow.
+                Every estate command but step takes --manifest (default
+                release.json at the repository root).
 
 Registries: github (GitHub Releases), crates.io, pypi, npm, vscode (Visual
 Studio Marketplace, and Open VSX with `open-vsx: true`). Artifact kinds:
@@ -109,6 +149,7 @@ import os
 import posixpath
 from pathlib import Path, PurePosixPath
 import re
+import shlex
 import shutil
 import subprocess
 import tarfile
@@ -120,7 +161,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
-VERSION = "2.1.2"
+VERSION = "2.4.0"
 CONFIG = "rab.yml"
 # release-kit 1.x's name for it: still read, with a warning, until rab 3.0.0.
 OLD_CONFIG = "release-kit.yml"
@@ -266,7 +307,7 @@ def parse_config(text):
         raise RuntimeError(f"release.py reads {CONFIG} with PyYAML: pip install pyyaml") from None
     data = yaml.safe_load(text) or {}
     if not isinstance(data, dict):
-        raise ValueError(f"{CONFIG} must be a mapping with `packages:`")
+        raise ValueError(f"{CONFIG} must be a mapping with `packages:` (and/or `sites:`)")
     return data
 
 
@@ -274,6 +315,9 @@ def load(read):
     data = parse_config(read_config(read)[1])
     entries = data.get("packages") or []
     if not entries:
+        if data.get("sites"):
+            raise ValueError(f"{CONFIG} lists no packages, only sites: there is nothing to release "
+                             "(deploy the sites with `release.py site deploy`)")
         raise ValueError(f"{CONFIG} lists no packages")
     packages = []
     for entry in entries:
@@ -482,6 +526,13 @@ def manifest_info(read, package):
 def check(read):
     """Every way rab.yml can disagree with the repository, as messages."""
     try:
+        data = parse_config(read_config(read)[1])
+    except (ValueError, OSError, KeyError, subprocess.CalledProcessError):
+        data = {}
+    site_problems = site_errors(data.get("sites")) if isinstance(data, dict) else []
+    if isinstance(data, dict) and not data.get("packages") and data.get("sites") is not None:
+        return site_problems  # a repository that only deploys sites
+    try:
         release = load(read)
     except (ValueError, tomllib.TOMLDecodeError, KeyError) as error:
         return [str(error)]
@@ -523,7 +574,7 @@ def check(read):
             index = position.get((package.registry, dependency))
             if index is not None and index > position[(package.registry, package.name)]:
                 errors.append(f"{package.name} is listed before {dependency}, which it depends on")
-    return errors
+    return errors + site_problems
 
 
 def sync(read=None, path=None):
@@ -658,8 +709,9 @@ KINDS = {
     "vsix": ({"vscode", "github"}, set(), {"dir", "test", "prepare"}),
     "command": ({"github", "pypi", "vscode"}, {"run", "outputs"}, {"os", "test", "prepare"}),
     # Promote the exact files a CI run already built and tested, instead of
-    # building them again: the artifact id and its SHA-256 are pinned.
-    "ci-artifact": ({"github", "pypi", "vscode"}, {"artifact", "sha256", "files"}, {"test"}),
+    # building them again: the artifact id and its SHA-256 are pinned. `name`
+    # (the Actions artifact's name, a glob) lets `pin` find it in a run.
+    "ci-artifact": ({"github", "pypi", "vscode"}, {"artifact", "sha256", "files"}, {"test", "name"}),
 }
 # Registries that publish from source need no artifacts; the others do.
 FROM_SOURCE = {"crates.io", "npm"}
@@ -729,6 +781,8 @@ def artifact_errors(package):
                 errors.append(f"{where}: sha256 is the artifact archive's SHA-256, 64 lowercase hex digits")
             if not (isinstance(artifact.get("files"), str) and artifact["files"].strip()):
                 errors.append(f"{where}: files is a glob of the archive members to publish")
+            if "name" in artifact and not (isinstance(artifact["name"], str) and artifact["name"].strip()):
+                errors.append(f"{where}: name is a glob of the CI artifact's name, for `pin`")
         if kind in ("rust-binary", "maturin"):
             for target, runner in targets_of(artifact):
                 if not runner:
@@ -787,7 +841,8 @@ def plan(selection, read=None, output=None):
             elif kind == "ci-artifact":
                 jobs.append({**base, "id": job_id(package.slug, kind, index), "kind": kind,
                              "os": "ubuntu-latest", "target": "", "artifact": artifact["artifact"],
-                             "sha256": artifact["sha256"], "files": artifact["files"], "test": test_of(artifact)})
+                             "sha256": artifact["sha256"], "files": artifact["files"],
+                             "name": artifact.get("name") or "", "test": test_of(artifact)})
     ids = [j["id"] for j in jobs]
     if len(ids) != len(set(ids)):
         raise ValueError("two artifacts plan the same build job; give them different targets")
@@ -1203,9 +1258,10 @@ def github_api(path, accept="application/vnd.github+json"):
     """(status, headers, body) of a GET on the GitHub API with the job's token,
     without following redirects: an artifact's /zip answers with a signed URL
     that must be fetched without the token."""
-    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or gh_token()
     if not token:
-        raise RuntimeError("ci-artifact needs GH_TOKEN (a token with actions: read) to read CI artifacts")
+        raise RuntimeError("ci-artifact needs GH_TOKEN (a token with actions: read) to read CI artifacts; "
+                           "at a terminal, `gh auth login` gives one")
     request = Request(f"https://api.github.com{path}", headers={
         "User-Agent": USER_AGENT, "Accept": accept, "Authorization": f"Bearer {token}",
         "X-GitHub-Api-Version": "2022-11-28"})
@@ -1214,6 +1270,14 @@ def github_api(path, accept="application/vnd.github+json"):
             return response.status, dict(response.headers), response.read()
     except HTTPError as error:
         return error.code, dict(error.headers or {}), error.read()
+
+
+def gh_token():
+    """The GitHub CLI's token, for a person running `pin` at a terminal, or ''."""
+    if not shutil.which("gh"):
+        return ""
+    result = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else ""
 
 
 def download(url):
@@ -1258,6 +1322,8 @@ def promote(job, out, tagged=None):
         raise RuntimeError(f"{where} has expired; pin a newer run's artifact")
     if meta.get("digest") and meta["digest"] != f"sha256:{pinned}":
         raise RuntimeError(f"{where}: GitHub records {meta['digest']}, rab.yml pins sha256:{pinned}")
+    if job.get("name") and not fnmatch.fnmatchcase(meta.get("name") or "", job["name"]):
+        raise RuntimeError(f"{where} is named {meta.get('name')!r}, not {job['name']!r}: pin the right artifact")
     built = (meta.get("workflow_run") or {}).get("head_sha")
     if not built:
         raise RuntimeError(f"{where}: GitHub does not say which commit built it")
@@ -1270,38 +1336,180 @@ def promote(job, out, tagged=None):
         raise RuntimeError(f"{where} was built from {built[:12]}; since then {', '.join(other[:5])}"
                            f"{' and more' if len(other) > 5 else ''} changed: a release is one commit. "
                            f"Only {CONFIG} (the pin itself) may change after the build.")
-    status, headers, body = github_api(f"/repos/{repository()}/actions/artifacts/{ident}/zip")
-    location = {k.lower(): v for k, v in headers.items()}.get("location")
-    if status in (301, 302, 303, 307, 308) and location:
-        data = download(location)
-    elif status == 200:
-        data = body
-    else:
-        raise RuntimeError(f"{where}: download refused (HTTP {status})")
+    data = artifact_archive(ident, where)
     if hashlib.sha256(data).hexdigest() != pinned:
         raise RuntimeError(f"{where}: the archive's SHA-256 is {hashlib.sha256(data).hexdigest()}, "
                            f"rab.yml pins {pinned}")
-    version = pep440(job["version"]) if job["registry"] == "pypi" else job["version"]
     copied = []
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        for info in archive.infolist():
-            name = info.filename
-            if info.is_dir() or not fnmatch.fnmatchcase(name, job["files"]):
-                continue
-            parts = PurePosixPath(name).parts
-            if name.startswith("/") or "\\" in name or ".." in parts:
-                raise RuntimeError(f"{where}: unsafe path {name!r} in the archive")
-            target = out / parts[-1]
-            if target.exists():
-                raise RuntimeError(f"{where}: two members are named {parts[-1]}")
-            if not version_in(parts[-1], version):
-                raise RuntimeError(f"{where}: {parts[-1]} is not version {version} of {job['package']}")
+        for info, base in release_members(archive, job, where):
+            target = out / base
             target.write_bytes(archive.read(info))
             copied.append(target)
-    if not copied:
-        raise RuntimeError(f"{where}: no member matches {job['files']!r}")
     print(f"promoted {where} ({built[:12]}): " + ", ".join(p.name for p in copied), flush=True)
     return copied
+
+
+def artifact_archive(ident, where):
+    """The bytes of CI artifact `ident`'s zip archive."""
+    status, headers, body = github_api(f"/repos/{repository()}/actions/artifacts/{ident}/zip")
+    location = {k.lower(): v for k, v in headers.items()}.get("location")
+    if status in (301, 302, 303, 307, 308) and location:
+        return download(location)
+    if status == 200:
+        return body
+    raise RuntimeError(f"{where}: download refused (HTTP {status})")
+
+
+def release_members(archive, job, where):
+    """[(member, file name)] of the archive's members `job["files"]` selects,
+    each a safe path whose name carries exactly the package's version; at
+    least one, and no two with the same name."""
+    version = pep440(job["version"]) if job["registry"] == "pypi" else job["version"]
+    chosen, names = [], set()
+    for info in archive.infolist():
+        name = info.filename
+        if info.is_dir() or not fnmatch.fnmatchcase(name, job["files"]):
+            continue
+        parts = PurePosixPath(name).parts
+        if name.startswith("/") or "\\" in name or ".." in parts:
+            raise RuntimeError(f"{where}: unsafe path {name!r} in the archive")
+        if parts[-1] in names:
+            raise RuntimeError(f"{where}: two members are named {parts[-1]}")
+        if not version_in(parts[-1], version):
+            raise RuntimeError(f"{where}: {parts[-1]} is not version {version} of {job['package']}")
+        names.add(parts[-1])
+        chosen.append((info, parts[-1]))
+    if not chosen:
+        raise RuntimeError(f"{where}: no member matches {job['files']!r}")
+    return chosen
+
+
+def ci_artifact_nodes(text):
+    """{(package index, artifact index): {"artifact": node, "sha256": node}} for
+    every ci-artifact in rab.yml's text: the YAML nodes of the values `pin`
+    rewrites, whose marks say where each is written."""
+    import yaml
+    def value(mapping, key):
+        return next((v for k, v in mapping.value if getattr(k, "value", None) == key), None)
+    root_node, found = yaml.compose(text), {}
+    packages = value(root_node, "packages") if isinstance(root_node, yaml.MappingNode) else None
+    for p_index, package in enumerate(getattr(packages, "value", None) or []):
+        artifacts = value(package, "artifacts") if isinstance(package, yaml.MappingNode) else None
+        for a_index, artifact in enumerate(getattr(artifacts, "value", None) or []):
+            if isinstance(artifact, yaml.MappingNode) and getattr(value(artifact, "kind"), "value", None) == "ci-artifact":
+                found[(p_index, a_index)] = {"artifact": value(artifact, "artifact"), "sha256": value(artifact, "sha256")}
+    return found
+
+
+def run_artifacts(run_id):
+    """Every artifact of CI run `run_id` in this repository."""
+    found, page = [], 1
+    while True:
+        status, _, body = github_api(f"/repos/{repository()}/actions/runs/{run_id}/artifacts?per_page=100&page={page}")
+        if status != 200:
+            raise RuntimeError(f"cannot list the artifacts of run {run_id} in {repository()} (HTTP {status})")
+        batch = json.loads(body).get("artifacts") or []
+        found += batch
+        if len(batch) < 100:
+            return found
+        page += 1
+
+
+def pin(run_id, only=None, dry_run=False, path=None):
+    """Point each ci-artifact that has a `name` at the matching artifact of
+    CI run `run_id`, after checking it as the release run will: the run
+    succeeded, exactly one unexpired artifact matches, its archive's SHA-256 is
+    the digest GitHub records, and `files` selects members carrying exactly
+    the package's version. Rewrites only those `artifact:` and `sha256:`
+    values in rab.yml, keeping comments and layout (not with `dry_run`).
+    Returns what changed, then any warning about tagging HEAD."""
+    path = path or config_path()
+    text = path.read_text(encoding="utf-8")
+
+    def reading(name):
+        if name != path.name:
+            raise FileNotFoundError(name)
+        return text
+
+    release = load(reading)
+    if only and only not in {p.name for p in release.packages}:
+        raise ValueError(f"{CONFIG} lists no package {only!r}")
+    entries = [(p_index, a_index, package, artifact)
+               for p_index, package in enumerate(release.packages) if not only or package.name == only
+               for a_index, artifact in enumerate(package.artifacts) if artifact.get("kind") == "ci-artifact"]
+    unnamed = [f"{package.name}: artifact {a_index + 1}" for _, a_index, package, artifact in entries
+               if not artifact.get("name")]
+    entries = [entry for entry in entries if entry[3].get("name")]
+    if not entries:
+        raise ValueError("no ci-artifact " + (f"of {only} " if only else "") + "has a `name`: give each the CI "
+                         "artifact's name (a glob) so `pin` can find it in a run")
+    status, _, body = github_api(f"/repos/{repository()}/actions/runs/{run_id}")
+    if status != 200:
+        raise RuntimeError(f"run {run_id} not found in {repository()} (HTTP {status})")
+    run_meta = json.loads(body)
+    if (run_meta.get("status"), run_meta.get("conclusion")) != ("completed", "success"):
+        raise RuntimeError(f"run {run_id} is {run_meta.get('status')}/{run_meta.get('conclusion')}: "
+                           "pin only the artifacts of a successful run")
+    built = run_meta.get("head_sha") or ""
+    available = run_artifacts(run_id)
+    nodes = ci_artifact_nodes(text)
+    edits, lines = [], []
+    for p_index, a_index, package, artifact in entries:
+        where = f"{package.name}: artifact {a_index + 1} ({artifact['name']})"
+        matches = [a for a in available if fnmatch.fnmatchcase(a.get("name") or "", artifact["name"])]
+        live = [a for a in matches if not a.get("expired")]
+        if len(live) != 1:
+            names = ", ".join(sorted(a.get("name") or "?" for a in (live or matches))) or "nothing"
+            raise RuntimeError(f"{where}: run {run_id} has {len(live)} unexpired artifacts matching it "
+                               f"({names}); exactly one must match"
+                               + ("" if live or matches else
+                                  f". The run's artifacts: {', '.join(sorted(a.get('name') or '?' for a in available)) or 'none'}"))
+        chosen = live[0]
+        data = artifact_archive(chosen["id"], where)
+        digest = hashlib.sha256(data).hexdigest()
+        if chosen.get("digest") and chosen["digest"] != f"sha256:{digest}":
+            raise RuntimeError(f"{where}: GitHub records {chosen['digest']}, the archive is sha256:{digest}")
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            members = [base for _, base in release_members(
+                archive, {"files": artifact["files"], "version": package.version,
+                          "registry": package.registry, "package": package.name}, where)]
+        node = nodes.get((p_index, a_index)) or {}
+        if not node.get("artifact") or not node.get("sha256"):
+            raise ValueError(f"{where}: write `artifact:` and `sha256:` in {CONFIG} (any placeholder) for pin "
+                             "to replace")
+        quote_mark = node["sha256"].style if node["sha256"].style in ("'", '"') else '"'
+        edits += [(node["artifact"], str(chosen["id"])), (node["sha256"], f"{quote_mark}{digest}{quote_mark}")]
+        same = (artifact.get("artifact"), artifact.get("sha256")) == (chosen["id"], digest)
+        lines.append(f"{where}: " + ("already pinned to " if same else f"{artifact.get('artifact')} -> ")
+                     + f"{chosen['id']} {chosen.get('name')} sha256 {digest[:12]} ({', '.join(members)})")
+    for edit_node, replacement in sorted(edits, key=lambda e: e[0].start_mark.index, reverse=True):
+        text = text[:edit_node.start_mark.index] + replacement + text[edit_node.end_mark.index:]
+    repinned = load(reading)
+    for p_index, a_index, package, artifact in entries:
+        again = repinned.packages[p_index].artifacts[a_index]
+        if not isinstance(again.get("artifact"), int) or not re.fullmatch(r"[0-9a-f]{64}", str(again.get("sha256"))):
+            raise RuntimeError(f"{package.name}: artifact {a_index + 1}: the rewritten {CONFIG} does not read back; "
+                               "nothing was written")
+    lines.insert(0, f"run {run_id} ({run_meta.get('event')} on {run_meta.get('head_branch')}, "
+                    f"built from {built[:12]}):")
+    for name in unnamed:
+        lines.append(f"warning: {name} has no `name`, so pin left it as it was")
+    try:
+        head = git("rev-parse", "HEAD")
+        relation, changed = changes_since(built, head)
+        other = [name for name in changed if name not in (CONFIG, OLD_CONFIG)]
+        if relation not in ("identical", "ahead") or other:
+            lines.append(f"warning: tagging HEAD ({head[:12]}) would be refused: it "
+                         + (f"does not descend from {built[:12]} ({relation})" if relation not in ("identical", "ahead")
+                            else f"changes {', '.join(other[:5])}{' and more' if len(other) > 5 else ''} since "
+                                 f"{built[:12]}")
+                         + f". Tag a commit that adds only this pin to {built[:12]}.")
+    except (RuntimeError, subprocess.CalledProcessError, OSError) as error:
+        lines.append(f"warning: could not compare HEAD with {built[:12]}: {error}")
+    if not dry_run:
+        path.write_text(text, encoding="utf-8")
+    return lines
 
 
 def build(job, out=Path("dist")):
@@ -2738,6 +2946,603 @@ def publish_dry_run(release, base, runner=None):
 
 
 # ---------------------------------------------------------------------------
+# Sites: static sites a repository deploys (rab.yml's `sites:`), each to one
+# or more hosts. The descriptor is host-neutral; each host kind is one class
+# in SITE_HOSTS that checks its target's fields, renders the host's own files
+# (Cloudflare's `_headers`), deploys, and says where the site is served.
+
+SITE_KEYS = {"name", "root", "build", "cache", "headers", "verify", "targets"}
+SITE_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
+# A path pattern: from the site's root, with at most one `*`, which matches
+# any characters, `/` included (as Cloudflare's splat does). No `:placeholder`,
+# query or fragment: every host must be able to read it the same way.
+SITE_PATH = re.compile(r"/[A-Za-z0-9._~!$&'()+,;=@%/*-]*")
+HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
+# A key that names a credential, anywhere under `sites:` (header names too).
+SECRET_KEY = re.compile(r"token|secret|passw|api[_-]?key|credential|private[_-]?key|account[_-]?id|"
+                        r"authorization|cookie", re.I)
+# Written at the top of every file rab renders into a built directory, so a
+# render can tell its own files (which it replaces) from the site's (which it
+# refuses to overwrite).
+RENDERED = "# Written by rab (release.py site render) from rab.yml; do not edit."
+RENDERED_FILES = ("_headers",)  # every name a host renders: rab's own copies are removed for other hosts
+WRANGLER_VERSION = "4.169.1"
+WRANGLER_ENV = "RAB_WRANGLER"  # a command to run instead of `npx wrangler@<pinned>` (tests, local wrangler)
+# The Workers runtime date the Worker is deployed with: it only serves static
+# assets, so the date changes nothing it does; moved with WRANGLER_VERSION.
+COMPATIBILITY_DATE = "2026-11-01"
+CLOUDFLARE_ENV = ("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID")
+
+
+@dataclass(frozen=True)
+class Site:
+    name: str
+    root: str
+    build: str = ""
+    cache: tuple = ()
+    headers: tuple = ()
+    verify: tuple = ()
+    targets: tuple = ()
+
+    def target(self, name):
+        for target in self.targets:
+            if target_name(target) == name:
+                return target
+        names = ", ".join(target_name(t) for t in self.targets)
+        raise ValueError(f"site {self.name} has no target {name!r} (its targets: {names})")
+
+
+def target_name(target):
+    return target.get("name") or target.get("kind")
+
+
+def pattern_regex(pattern):
+    return re.compile(re.escape(pattern).replace(r"\*", ".*"))
+
+
+def patterns_overlap(first, second):
+    """Whether some path matches both patterns (each with at most one `*`)."""
+    if "*" not in first or "*" not in second:
+        literal, other = (first, second) if "*" not in first else (second, first)
+        return bool(pattern_regex(other).fullmatch(literal))
+    head1, tail1 = first.split("*")
+    head2, tail2 = second.split("*")
+    return (head1.startswith(head2) or head2.startswith(head1)) and (tail1.endswith(tail2) or tail2.endswith(tail1))
+
+
+def cache_control(entry):
+    """A `cache:` entry as a Cache-Control value."""
+    if entry["max_age"] == 0:
+        return "public, max-age=0, must-revalidate"
+    return f"public, max-age={entry['max_age']}" + (", immutable" if entry.get("immutable") else "")
+
+
+def header_rules(site):
+    """[(path pattern, {header: value})] from `cache` and `headers`, in the
+    order the patterns first appear. `check` has made sure no two rules that
+    can match one path set the same header, so the order changes nothing."""
+    rules = {}
+    for entry in site.cache:
+        rules.setdefault(entry["path"], {})["Cache-Control"] = cache_control(entry)
+    for entry in site.headers:
+        rules.setdefault(entry["path"], {}).update(entry["set"])
+    return list(rules.items())
+
+
+def headers_file(site):
+    """Cloudflare's `_headers` for the site, or '' when it sets no header."""
+    rules = header_rules(site)
+    if not rules:
+        return ""
+    lines = [RENDERED]
+    for path, values in rules:
+        lines += ["", path] + [f"  {name}: {value}" for name, value in values.items()]
+    return "\n".join(lines) + "\n"
+
+
+class SiteHost:
+    """One kind of host. To add one (Fastly, S3, Bunny, ...), subclass this,
+    list its target fields, and add it to SITE_HOSTS: the descriptor, `check`,
+    `site plan|render|deploy|verify` and the deploy-site action take it from
+    there. See docs/sites.md, "Adding a host"."""
+
+    kind = ""
+    required = frozenset()    # target fields besides `kind` (and the optional `name`)
+    optional = frozenset()
+    applies_headers = True    # whether the host serves `cache` and `headers`
+
+    def target_errors(self, where, target):
+        """What is wrong with this target's own fields, as messages."""
+        return []
+
+    def files(self, site, target):
+        """{name: text}: the files the host reads from the built directory."""
+        return {}
+
+    def plan(self, site, target, directory):
+        """What `site plan` shows beyond the files: the host's own config."""
+        return {}
+
+    def deploy(self, site, target, directory):
+        """Deploy `directory`; returns the URL the site is served at."""
+        raise NotImplementedError
+
+    def url(self, site, target):
+        """The URL the site is served at, when it is known without deploying."""
+        return None
+
+
+class Cloudflare(SiteHost):
+    """Cloudflare Workers static assets: an assets-only Worker named `project`,
+    deployed with `wrangler deploy`, on `domain` as a Custom Domain when given
+    (else on its workers.dev URL). `_headers` carries `cache` and `headers`."""
+
+    kind = "cloudflare"
+    required = frozenset({"project"})
+    optional = frozenset({"domain"})
+
+    def target_errors(self, where, target):
+        errors = []
+        project = target.get("project")
+        if "project" in target and not (isinstance(project, str) and len(project) <= 63
+                                        and re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?", project)):
+            errors.append(f"{where}: project is a Worker name: lowercase letters, digits and dashes, "
+                          "at most 63 characters")
+        domain = target.get("domain")
+        if "domain" in target and not (isinstance(domain, str) and re.fullmatch(
+                r"(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", domain)):
+            errors.append(f"{where}: domain is a host name, e.g. docs.example.com (no scheme, path or port)")
+        return errors
+
+    def files(self, site, target):
+        # wrangler reads `_headers` from the assets directory and does not
+        # upload it as an asset.
+        headers = headers_file(site)
+        return {"_headers": headers} if headers else {}
+
+    def wrangler_config(self, site, target, directory):
+        config = {
+            "name": target["project"],
+            "compatibility_date": COMPATIBILITY_DATE,
+            "assets": {"directory": str(Path(directory).resolve()), "html_handling": "auto-trailing-slash",
+                       "not_found_handling": "404-page"},
+            "workers_dev": not target.get("domain"),
+            "preview_urls": False,
+        }
+        if target.get("domain"):
+            config["routes"] = [{"pattern": target["domain"], "custom_domain": True}]
+        return config
+
+    def command(self, config_path):
+        override = os.environ.get(WRANGLER_ENV)
+        wrangler = shlex.split(override) if override else ["npx", "--yes", f"wrangler@{WRANGLER_VERSION}"]
+        return [*wrangler, "deploy", "--config", str(config_path)]
+
+    def plan(self, site, target, directory):
+        return {"wrangler": self.wrangler_config(site, target, directory),
+                "command": self.command("<temporary>/wrangler.json")}
+
+    def deploy(self, site, target, directory):
+        missing = [name for name in CLOUDFLARE_ENV if not os.environ.get(name)]
+        if missing:
+            raise RuntimeError(f"site {site.name}: set {' and '.join(missing)} in the environment to deploy to "
+                               "Cloudflare (from the environment's secrets; never in rab.yml)")
+        with tempfile.TemporaryDirectory(prefix="rab-wrangler-") as temporary:
+            config_path = Path(temporary) / "wrangler.json"
+            config_path.write_text(json.dumps(self.wrangler_config(site, target, directory), indent=2) + "\n",
+                                   encoding="utf-8")
+            command = self.command(config_path)
+            print(f"$ {' '.join(command)}", flush=True)
+            # The credentials reach wrangler through the environment only.
+            result = subprocess.run(command, cwd=temporary, env=dict(os.environ), text=True, encoding="utf-8",
+                                    errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        print(result.stdout, end="", flush=True)
+        if result.returncode != 0:
+            raise RuntimeError(f"site {site.name}: wrangler deploy failed (exit {result.returncode}); "
+                               "its output is above")
+        if target.get("domain"):
+            return f"https://{target['domain']}/"
+        found = re.search(r"https://[A-Za-z0-9.-]+\.workers\.dev\b", result.stdout)
+        if not found:
+            raise RuntimeError(f"site {site.name}: wrangler reported no workers.dev URL to verify against; "
+                               "give the target a domain, or check the Worker's workers.dev route")
+        return found[0] + "/"
+
+    def url(self, site, target):
+        return f"https://{target['domain']}/" if target.get("domain") else None
+
+
+class GitHubPages(SiteHost):
+    """GitHub Pages, from a workflow: actions/upload-pages-artifact and
+    actions/deploy-pages (the deploy-site action). Pages sets its own
+    Cache-Control and takes no `_headers`: `cache` and `headers` are ignored."""
+
+    kind = "github-pages"
+    optional = frozenset({"url"})
+    applies_headers = False
+
+    def target_errors(self, where, target):
+        url = target.get("url")
+        if "url" in target and not (isinstance(url, str) and re.fullmatch(r"https://[^\s/?#]+(/[^\s?#]*)?", url)):
+            return [f"{where}: url is the site's https:// address, e.g. https://docs.example.com/"]
+        return []
+
+    def deploy(self, site, target, directory):
+        raise RuntimeError(f"site {site.name}: GitHub Pages deploys from a workflow, with an OIDC token: use the "
+                           "deploy-site action (it uploads the directory with actions/upload-pages-artifact, "
+                           "deploys it with actions/deploy-pages, then runs `site verify`)")
+
+    def url(self, site, target):
+        if target.get("url"):
+            return target["url"].rstrip("/") + "/"
+        repo = os.environ.get("GITHUB_REPOSITORY", "")
+        if "/" not in repo:
+            return None
+        owner, name = repo.split("/", 1)
+        if name.lower() == f"{owner.lower()}.github.io":
+            return f"https://{owner.lower()}.github.io/"
+        return f"https://{owner.lower()}.github.io/{name}/"
+
+
+SITE_HOSTS = {host.kind: host for host in (Cloudflare(), GitHubPages())}
+
+
+def secret_keys(value, where):
+    """Keys under `sites:` that name a credential, as messages."""
+    found = []
+    if isinstance(value, dict):
+        for key, inner in value.items():
+            if isinstance(key, str) and SECRET_KEY.search(key):
+                found.append(f"{where}: {key} looks like a credential; credentials come from the environment "
+                             f"(for Cloudflare, {' and '.join(CLOUDFLARE_ENV)}), never from {CONFIG}")
+            found += secret_keys(inner, f"{where}.{key}")
+    elif isinstance(value, list):
+        for index, inner in enumerate(value):
+            found += secret_keys(inner, f"{where}[{index}]")
+    return found
+
+
+def path_errors(where, path):
+    if not isinstance(path, str) or not SITE_PATH.fullmatch(path):
+        return [f"{where}: path {path!r} is a pattern from the site's root, e.g. /index.json or /packages/*.json "
+                "(letters, digits, ./_-~ and at most one *)"]
+    if path.count("*") > 1:
+        return [f"{where}: path {path} has more than one *; a host matches one"]
+    return []
+
+
+def site_errors(entries):
+    """Every way `sites:` can be wrong, as messages."""
+    if entries is None:
+        return []
+    if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+        return ["sites must be a list of mappings (name, root, targets)"]
+    errors = secret_keys(entries, "sites")
+    if errors:
+        return errors
+    seen = set()
+    for index, entry in enumerate(entries):
+        name = entry.get("name")
+        where = f"site {name}" if isinstance(name, str) else f"sites[{index}]"
+        if not (isinstance(name, str) and SITE_NAME.fullmatch(name)):
+            errors.append(f"{where}: name is lowercase letters, digits, - and _ (e.g. docs)")
+        elif name in seen:
+            errors.append(f"{where}: listed twice")
+        seen.add(name)
+        if unknown := entry.keys() - SITE_KEYS:
+            errors.append(f"{where}: does not take {', '.join(sorted(map(str, unknown)))}")
+        site_root = entry.get("root")
+        if not isinstance(site_root, str) or not site_root.strip():
+            errors.append(f"{where}: root is the built directory, from the repository root (e.g. _site)")
+        elif PurePosixPath(site_root).is_absolute() or ".." in PurePosixPath(site_root).parts:
+            errors.append(f"{where}: root {site_root} must be inside the repository (a relative path, no ..)")
+        elif PurePosixPath(site_root) == PurePosixPath("."):
+            errors.append(f"{where}: root is the built directory, not the repository itself")
+        if "build" in entry and not (isinstance(entry["build"], str) and entry["build"].strip()):
+            errors.append(f"{where}: build is a bash command that writes the site into its root")
+        cache = entry.get("cache") or []
+        if not isinstance(cache, list) or not all(isinstance(c, dict) for c in cache):
+            errors.append(f"{where}: cache is a list of {{path, max_age, immutable}}")
+            cache = []
+        for rule in cache:
+            if unknown := rule.keys() - {"path", "max_age", "immutable"}:
+                errors.append(f"{where}: a cache rule does not take {', '.join(sorted(map(str, unknown)))}")
+            errors += path_errors(where, rule.get("path"))
+            age = rule.get("max_age")
+            if isinstance(age, bool) or not isinstance(age, int) or not 0 <= age <= 31536000:
+                errors.append(f"{where}: cache for {rule.get('path')}: max_age is whole seconds, 0 to 31536000 "
+                              "(a year)")
+            if "immutable" in rule and not isinstance(rule["immutable"], bool):
+                errors.append(f"{where}: cache for {rule.get('path')}: immutable is true or false")
+            if rule.get("immutable") and age == 0:
+                errors.append(f"{where}: cache for {rule.get('path')}: immutable needs a max_age")
+        headers = entry.get("headers") or []
+        if not isinstance(headers, list) or not all(isinstance(h, dict) for h in headers):
+            errors.append(f"{where}: headers is a list of {{path, set: {{Header: value}}}}")
+            headers = []
+        for rule in headers:
+            if unknown := rule.keys() - {"path", "set"}:
+                errors.append(f"{where}: a headers rule does not take {', '.join(sorted(map(str, unknown)))}")
+            errors += path_errors(where, rule.get("path"))
+            values = rule.get("set")
+            if not isinstance(values, dict) or not values:
+                errors.append(f"{where}: headers for {rule.get('path')}: set is a mapping of header to value")
+                continue
+            for header, value in values.items():
+                if not (isinstance(header, str) and HEADER_NAME.fullmatch(header)):
+                    errors.append(f"{where}: {header!r} is not a header name")
+                elif header.lower() == "cache-control":
+                    errors.append(f"{where}: set Cache-Control with `cache:`, not `headers:`")
+                if not isinstance(value, str) or not value.strip() or re.search(r"[\x00-\x1f\x7f]", value):
+                    errors.append(f"{where}: {header}'s value is one line of text (quote it)")
+        # Hosts add up the headers of every rule that matches a path (Cloudflare
+        # joins two values of one header with a comma): refuse two rules that
+        # can match one path and set the same header.
+        sets = [(r["path"], "cache-control") for r in cache if isinstance(r.get("path"), str)]
+        sets += [(r["path"], h.lower()) for r in headers if isinstance(r.get("path"), str)
+                 and isinstance(r.get("set"), dict) for h in r["set"] if isinstance(h, str)]
+        for i, (path, header) in enumerate(sets):
+            for other, other_header in sets[i + 1:]:
+                if header == other_header and patterns_overlap(path, other):
+                    label = "cache" if header == "cache-control" else header
+                    errors.append(f"{where}: {path} and {other} can match the same path and both set {label}; "
+                                  "make the patterns disjoint (hosts add the two together)")
+        verify = entry.get("verify") or []
+        if not isinstance(verify, list) or not all(isinstance(v, str) for v in verify):
+            errors.append(f"{where}: verify is a list of files in the built directory, e.g. [index.html]")
+        else:
+            for file in verify:
+                pure = PurePosixPath(file)
+                if not file or pure.is_absolute() or ".." in pure.parts or "*" in file or file.endswith("/"):
+                    errors.append(f"{where}: verify {file!r} is a file's path inside the built directory "
+                                  "(e.g. index.json)")
+        targets = entry.get("targets")
+        if not isinstance(targets, list) or not targets or not all(isinstance(t, dict) for t in targets):
+            errors.append(f"{where}: targets is a list of hosts, e.g. [{{kind: github-pages}}]")
+            continue
+        names = set()
+        for target in targets:
+            kind = target.get("kind")
+            label = f"{where} target {target_name(target)}"
+            host = SITE_HOSTS.get(kind)
+            if host is None:
+                errors.append(f"{where}: unknown target kind {kind!r} (use {', '.join(SITE_HOSTS)})")
+                continue
+            tname = target_name(target)
+            if not (isinstance(tname, str) and SITE_NAME.fullmatch(tname)):
+                errors.append(f"{label}: name is lowercase letters, digits, - and _")
+            elif tname in names:
+                errors.append(f"{where}: two targets are named {tname}; give one a `name:`")
+            names.add(tname)
+            if missing := host.required - target.keys():
+                errors.append(f"{label}: {kind} needs {', '.join(sorted(missing))}")
+            if unknown := target.keys() - host.required - host.optional - {"kind", "name"}:
+                errors.append(f"{label}: {kind} does not take {', '.join(sorted(map(str, unknown)))}")
+            errors += host.target_errors(label, target)
+    return errors
+
+
+def site_entries(read):
+    """The raw `sites:` of rab.yml, or None."""
+    return parse_config(read_config(read)[1]).get("sites")
+
+
+def load_sites(read):
+    entries = site_entries(read)
+    if errors := site_errors(entries):
+        raise ValueError("\n".join(errors))
+    return [Site(e["name"], e["root"].rstrip("/"), e.get("build", ""), tuple(e.get("cache") or ()),
+                 tuple(e.get("headers") or ()), tuple(e.get("verify") or ()), tuple(e["targets"]))
+            for e in entries or []]
+
+
+def find_site(read, name):
+    sites = load_sites(read)
+    if not sites:
+        raise ValueError(f"{CONFIG} declares no sites")
+    for site in sites:
+        if site.name == name:
+            return site
+    raise ValueError(f"{CONFIG} has no site {name!r} (its sites: {', '.join(s.name for s in sites)})")
+
+
+def site_plan(read, base, only_site=None, only_target=None):
+    """What each target of each site gets, as JSON-ready data."""
+    sites = load_sites(read)
+    if only_site:
+        sites = [find_site(read, only_site)]
+    plans = []
+    for site in sites:
+        targets = [site.target(only_target)] if only_target else list(site.targets)
+        directory = Path(base) / site.root
+        entry = {"name": site.name, "root": site.root, "build": site.build or None, "verify": list(site.verify),
+                 "targets": []}
+        for target in targets:
+            host = SITE_HOSTS[target["kind"]]
+            entry["targets"].append({
+                "name": target_name(target), "kind": host.kind, "url": host.url(site, target),
+                "files": host.files(site, target),
+                "ignored": [] if host.applies_headers else [k for k in ("cache", "headers") if getattr(site, k)],
+                **host.plan(site, target, directory)})
+        plans.append(entry)
+    return {"sites": plans}
+
+
+def build_site(site, base):
+    """Run the site's `build` (if any); returns its built directory."""
+    directory = Path(base) / site.root
+    if site.build:
+        run(site.build, cwd=base, env={"SITE": site.name, "OUT": str(directory.resolve())}, shell=True)
+    if not directory.is_dir():
+        raise RuntimeError(f"site {site.name}: {site.root} is not a directory"
+                           + ("" if site.build else " (build it first, or give the site a `build`, or pass --dir)"))
+    return directory
+
+
+def render_site(site, target, directory):
+    """Write the host's files into the built directory; returns their names.
+    A file of the same name that rab did not write is refused, not replaced."""
+    directory = Path(directory)
+    if not directory.is_dir():
+        raise RuntimeError(f"site {site.name}: {directory} is not a directory")
+    host = SITE_HOSTS[target["kind"]]
+    files = host.files(site, target)
+    for name in RENDERED_FILES:
+        existing = directory / name
+        if existing.is_file() and not existing.read_text(encoding="utf-8", errors="replace").startswith(RENDERED):
+            if name in files:
+                raise RuntimeError(f"site {site.name}: {existing} is the site's own, not rab's; declare its rules "
+                                   f"in {CONFIG} (cache, headers) and stop writing it, or deploy it another way")
+        elif existing.is_file() and name not in files:
+            existing.unlink()  # rab's file for another host: this one would serve it as a page
+    for name, text in files.items():
+        (directory / name).write_text(text, encoding="utf-8")
+    return sorted(files)
+
+
+def site_fetch(url):
+    """(status, body) of a GET, with no cache in between."""
+    request = Request(url, headers={"User-Agent": USER_AGENT, "Cache-Control": "no-cache"})
+    try:
+        with urlopen(request, timeout=30) as response:
+            return response.status, response.read()
+    except HTTPError as error:
+        return error.code, b""
+    except URLError as error:
+        return 0, str(error.reason).encode()
+
+
+def verify_site(site, directory, base_url, fetch=site_fetch, tries=10, delay=6, sleep=time.sleep):
+    """Fetch each `verify` file back from `base_url` and compare its SHA-256
+    with the built file's, retrying while the host catches up. Returns the
+    lines to print; raises when a file still differs."""
+    directory = Path(directory)
+    want = {}
+    for file in site.verify:
+        local = directory / file
+        if not local.is_file():
+            raise RuntimeError(f"site {site.name}: verify names {file}, which the built directory "
+                               f"{directory} does not have")
+        want[file] = digest(local)
+    if not want:
+        return [f"site {site.name}: nothing to verify (no `verify:` files)"]
+    base = base_url.rstrip("/") + "/"
+    pending, problems, lines = dict(want), {}, []
+    for attempt in range(tries):
+        bust = f"rab-verify={int(time.time())}-{attempt}"
+        for file in list(pending):
+            url = base + quote(file) + "?" + bust
+            status, body = fetch(url)
+            served = hashlib.sha256(body).hexdigest() if status == 200 else None
+            if served == pending[file]:
+                lines.append(f"{base}{file}: sha256 {served} matches the build")
+                del pending[file]
+                problems.pop(file, None)
+            else:
+                problems[file] = (f"HTTP {status}" if status != 200 else f"served sha256 {served}") \
+                    + f", built {pending[file]}"
+        if not pending:
+            return lines
+        if attempt + 1 < tries:
+            sleep(delay)
+    raise RuntimeError(f"site {site.name}: {base} does not serve what was built, after {tries} tries:\n"
+                       + "\n".join(f"  {file}: {problem}" for file, problem in sorted(problems.items())))
+
+
+def deploy_site(site, target, base, directory=None, url=None, verify=True):
+    """Build (when no directory is given), render, deploy and verify one target.
+    Returns the URL the site is served at."""
+    host = SITE_HOSTS[target["kind"]]
+    directory = Path(directory) if directory else build_site(site, base)
+    if not directory.is_dir():
+        raise RuntimeError(f"site {site.name}: {directory} is not a directory")
+    for file in site.verify:  # before deploying: a typo fails here, not after the upload
+        if not (directory / file).is_file():
+            raise RuntimeError(f"site {site.name}: verify names {file}, which {directory} does not have")
+    render_site(site, target, directory)
+    served = host.deploy(site, target, directory)
+    if verify:
+        for line in verify_site(site, directory, url or served):
+            print(line, flush=True)
+    return url or served
+
+
+def site_command(args):
+    """`release.py site plan|build|render|deploy|verify`."""
+    read, base = files_on_disk(), root()
+    if args.site_command == "plan":
+        print(json.dumps(site_plan(read, base, args.site, args.target), indent=2))
+        return
+    site = find_site(read, args.site)
+    if args.site_command == "build":
+        directory = build_site(site, base)
+        print(directory)
+        if output := os.environ.get("GITHUB_OUTPUT"):
+            with open(output, "a", encoding="utf-8") as handle:
+                handle.write(f"dir={directory}\n")
+        return
+    target = site.target(args.target)
+    host = SITE_HOSTS[target["kind"]]
+    if args.site_command == "kind":
+        print(host.kind)
+        if output := os.environ.get("GITHUB_OUTPUT"):
+            with open(output, "a", encoding="utf-8") as handle:
+                handle.write(f"kind={host.kind}\n")
+        return
+    if args.site_command == "render":
+        written = render_site(site, target, args.dir)
+        report = {"site": site.name, "target": target_name(target), "kind": host.kind, "wrote": written}
+        if isinstance(host, Cloudflare):
+            config = Path(tempfile.mkdtemp(prefix="rab-wrangler-")) / "wrangler.json"
+            config.write_text(json.dumps(host.wrangler_config(site, target, args.dir), indent=2) + "\n",
+                              encoding="utf-8")
+            report["wrangler-config"] = str(config)
+        print(json.dumps(report, indent=2))
+    elif args.site_command == "deploy":
+        served = deploy_site(site, target, base, args.dir, args.url, verify=not args.no_verify)
+        print(f"site {site.name} ({target_name(target)}) is served at {served}")
+        if output := os.environ.get("GITHUB_OUTPUT"):
+            with open(output, "a", encoding="utf-8") as handle:
+                handle.write(f"url={served}\n")
+    elif args.site_command == "verify":
+        url = args.url or host.url(site, target)
+        if not url:
+            raise ValueError(f"site {site.name} ({target_name(target)}): pass --url; the address is known only "
+                             "once deployed")
+        for line in verify_site(site, Path(args.dir) if args.dir else base / site.root, url):
+            print(line)
+
+
+def site_parser(commands):
+    """The `site` subcommands, on main's parser."""
+    site_cmd = commands.add_parser("site", help="build, render, deploy and verify the static sites in rab.yml")
+    sub = site_cmd.add_subparsers(dest="site_command", required=True)
+    planner = sub.add_parser("plan", help="what each target gets (JSON), the host's files included")
+    planner.add_argument("--site")
+    planner.add_argument("--target")
+    builder = sub.add_parser("build", help="run the site's build; print its directory")
+    builder.add_argument("--site", required=True)
+    kind = sub.add_parser("kind", help="print a target's host kind (and write kind= to GITHUB_OUTPUT)")
+    kind.add_argument("--site", required=True)
+    kind.add_argument("--target", required=True)
+    renderer = sub.add_parser("render", help="write the host's files into the built directory")
+    renderer.add_argument("--site", required=True)
+    renderer.add_argument("--target", required=True)
+    renderer.add_argument("--dir", required=True, help="the built directory")
+    deployer = sub.add_parser("deploy", help="build (unless --dir), render, deploy, verify")
+    deployer.add_argument("--site", required=True)
+    deployer.add_argument("--target", required=True)
+    deployer.add_argument("--dir", help="an already built directory (default: build the site into its root)")
+    deployer.add_argument("--url", help="verify against this address instead of the one the host reports")
+    deployer.add_argument("--no-verify", action="store_true", help="deploy without fetching the files back")
+    verifier = sub.add_parser("verify", help="fetch the verify files back and compare their SHA-256")
+    verifier.add_argument("--site", required=True)
+    verifier.add_argument("--target", required=True)
+    verifier.add_argument("--dir", help="the built directory (default: the site's root)")
+    verifier.add_argument("--url", help="the site's address (default: the target's domain or url)")
+
+
+# ---------------------------------------------------------------------------
 # Installing: repositories use a copy of the kit, pinned and reviewable: a
 # repository's release changes only when it installs a newer kit.
 
@@ -2773,6 +3578,8 @@ def kit_files(kit=KIT):
         files[f"{VENDOR}/{action.parent.name}/action.yml"] = action
     for lock in sorted(kit.glob("*/requirements.txt")):  # what an action installs, hashes pinned
         files[f"{VENDOR}/{lock.parent.name}/requirements.txt"] = lock
+    # The release-mode step that `estate` checks packages embed, and `estate step` writes.
+    files[f"{VENDOR}/estate/release_mode_step.sh"] = kit / "estate" / "release_mode_step.sh"
     return files
 
 
@@ -3221,6 +4028,729 @@ def status_lines(read=None, status=published_on, remote="origin", channel_status
     return lines
 
 
+# ---------------------------------------------------------------------------
+# Estate releases: several repositories, released from one manifest
+#
+# `release.py estate ...` releases packages that live in other repositories,
+# in order, from a JSON manifest (release.json) that lists them and holds their
+# *pins*: the release-branch CI run, source commit and exact artifact bytes each
+# one ships. Nothing is rebuilt. Each package's own publish.yml still publishes
+# (Trusted Publishing and Marketplace tokens stay in that repository); `estate
+# release` creates its tag and dispatches that workflow with every pin as an
+# input.
+#
+# An orchestrated release is told apart from a repo release (a maintainer
+# pushing a tag in the package's repository, which keeps working) by the tag:
+# the orchestrator creates an *annotated* tag whose message ends in
+# `Release-Orchestrator: <run URL>`. A package's publish.yml only reads that
+# marker, in the shell step estate/release_mode_step.sh, which it must embed
+# verbatim (`estate plan` and `estate release` check; `estate step` writes it).
+# Ported from buchochelliq-labs/intentumdiff-release's orchestrate.py, which
+# shipped intentumdiff-python 0.0.3b2; its behaviour is unchanged.
+
+ESTATE_MANIFEST = "release.json"
+ESTATE_STEP = KIT / "estate" / "release_mode_step.sh"
+ESTATE_CONTRACT = "intentumdiff-release-contract: 1"
+ESTATE_STEP_NAME = "name: Read the tag's Release-Orchestrator marker"
+ESTATE_ORCHESTRATOR = "buchochelliq-labs/intentumdiff-release"
+ESTATE_ORCHESTRATOR_RUN = re.compile(
+    r"^https://github\.com/" + re.escape(ESTATE_ORCHESTRATOR) + r"/actions/runs/[0-9]+(?:/attempts/[0-9]+)?$")
+ESTATE_TRAILER = re.compile(r"^Release-Orchestrator:[ \t]*(\S+)[ \t]*$", re.MULTILINE)
+HEX40 = re.compile(r"^[0-9a-f]{40}$")
+HEX64 = re.compile(r"^[0-9a-f]{64}$")
+ESTATE_VERSION = re.compile(r"^(\d+\.\d+\.\d+)(?:(?:a|b|rc)\d+)?$")
+
+
+class EstateError(RuntimeError):
+    """Refuse: something does not match what was reviewed."""
+
+
+class EstateNotFound(EstateError):
+    pass
+
+
+def require(condition, message):
+    if not condition:
+        raise EstateError(message)
+
+
+class EstateGitHub:
+    """The GitHub REST API with JSON in and out, with the token every rab command
+    reads (GH_TOKEN or GITHUB_TOKEN, else `gh auth token`). Tests replace it with
+    a fake of the same shape."""
+
+    def __init__(self):
+        self._token = None
+
+    def token(self):
+        if self._token is None:
+            self._token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or gh_token()
+            if not self._token:
+                raise EstateError("estate needs a GitHub token in GH_TOKEN (in Actions, the release App's); "
+                                  "at a terminal, `gh auth login` gives one")
+        return self._token
+
+    def _request(self, method, path, body=None, accept="application/vnd.github+json", follow=True):
+        headers = {"User-Agent": USER_AGENT, "Accept": accept, "Authorization": f"Bearer {self.token()}",
+                   "X-GitHub-Api-Version": "2022-11-28"}
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode()
+            headers["Content-Type"] = "application/json"
+        request = Request(f"https://api.github.com/{path}", data=data, method=method, headers=headers)
+        opener = build_opener() if follow else build_opener(_NoRedirect)
+        try:
+            with opener.open(request, timeout=120) as response:
+                return response.status, dict(response.headers), response.read()
+        except HTTPError as error:
+            return error.code, dict(error.headers or {}), error.read()
+        except URLError as error:
+            raise EstateError(f"GitHub API {method} {path}: {error.reason}") from None
+
+    @staticmethod
+    def _refuse(method, path, status, body):
+        if status == 404:
+            raise EstateNotFound(f"GitHub API {method} {path}: HTTP 404")
+        try:
+            message = json.loads(body).get("message") or ""
+        except (ValueError, AttributeError):
+            message = body[:200].decode(errors="replace")
+        raise EstateError(f"GitHub API {method} {path}: HTTP {status} {message}".rstrip())
+
+    def get(self, path):
+        status, _, body = self._request("GET", path)
+        if status != 200:
+            self._refuse("GET", path, status, body)
+        return json.loads(body or b"{}")
+
+    def post(self, path, body):
+        status, _, out = self._request("POST", path, body)
+        if not 200 <= status < 300:
+            self._refuse("POST", path, status, out)
+        return json.loads(out) if out.strip() else {}
+
+    def download(self, path):
+        """An artifact's archive: the API answers with a signed URL, fetched without the token."""
+        status, headers, body = self._request("GET", path, follow=False)
+        location = {k.lower(): v for k, v in headers.items()}.get("location")
+        if status in (301, 302, 303, 307, 308) and location:
+            return download(location)
+        if status != 200:
+            self._refuse("GET", path, status, body)
+        return body
+
+    def raw(self, path):
+        status, _, body = self._request("GET", path, accept="application/vnd.github.raw")
+        if status != 200:
+            self._refuse("GET", path, status, body)
+        return body
+
+
+def estate_http_json(url):
+    """GET a public JSON document; None on 404."""
+    request = Request(url, headers={"Accept": "application/json", "User-Agent": USER_AGENT})
+    try:
+        with urlopen(request, timeout=30) as response:
+            return json.load(response)
+    except HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
+
+
+# The manifest
+
+
+def estate_load(path):
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    estate_check(data)
+    return data
+
+
+def estate_save(data, path):
+    estate_check(data)
+    Path(path).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def rc_branch(package):
+    if package.get("rc_branch"):
+        return package["rc_branch"]
+    match = ESTATE_VERSION.match(package["version"])
+    require(match is not None, f"{package['name']}: unsupported version {package['version']!r}")
+    return f"release/v{match.group(1)}-rc"
+
+
+def estate_check(data):
+    require(isinstance(data.get("release"), str) and data["release"], "release.json: 'release' missing")
+    packages = data.get("packages")
+    require(isinstance(packages, list) and packages, "release.json: no packages")
+    seen = set()
+    for package in packages:
+        name = package.get("name")
+        require(isinstance(name, str) and name and name not in seen, f"release.json: bad or duplicate name {name!r}")
+        seen.add(name)
+        for key in ("repo", "kind", "version", "tag", "branch", "workflow"):
+            require(isinstance(package.get(key), str) and package[key], f"{name}: '{key}' missing")
+        require(package["kind"] in ESTATE_KIND, f"{name}: kind must be one of {tuple(ESTATE_KIND)}")
+        require(re.fullmatch(r"buchochelliq-labs/[A-Za-z0-9._-]+", package["repo"]) is not None,
+                f"{name}: repo must be in buchochelliq-labs")
+        require(ESTATE_VERSION.match(package["version"]) is not None, f"{name}: unsupported version")
+        require(package["tag"] == f"v{package['version']}", f"{name}: tag must be v<version>")
+        if package["kind"] == "vsix":
+            # Without a listing to read back, a published release could never be confirmed:
+            # refuse here, before any tag or dispatch, not after publishing.
+            require(isinstance(package.get("open_vsx"), str)
+                    and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*", package["open_vsx"]) is not None,
+                    f"{name}: a vsix package needs 'open_vsx' (publisher/name) to verify its release")
+        pins = package.get("pins")
+        if pins is not None:
+            ESTATE_KIND[package["kind"]].check_pins(name, pins)
+
+
+# Checks every package kind makes
+
+
+def successful_run(gh, package, run_id, workflow_name):
+    repo = package["repo"]
+    run = gh.get(f"repos/{repo}/actions/runs/{run_id}")
+    require(run.get("name") == workflow_name,
+            f"{package['name']}: run {run_id} is {run.get('name')!r}, not {workflow_name!r}")
+    require(run.get("event") == "push", f"{package['name']}: run {run_id} was not a push to the release branch")
+    branch = rc_branch(package)
+    require(run.get("head_branch") == branch,
+            f"{package['name']}: run {run_id} tested {run.get('head_branch')!r}, not {branch}")
+    require(run.get("status") == "completed" and run.get("conclusion") == "success",
+            f"{package['name']}: run {run_id} did not succeed ({run.get('status')}/{run.get('conclusion')})")
+    jobs = gh.get(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100").get("jobs", [])
+    failed = [j.get("name") for j in jobs if j.get("conclusion") not in ("success", "skipped")]
+    require(jobs and not failed, f"{package['name']}: run {run_id} has jobs that did not pass: {failed}")
+    return run
+
+
+def estate_run_artifacts(gh, repo, run_id):
+    return gh.get(f"repos/{repo}/actions/runs/{run_id}/artifacts?per_page=100").get("artifacts", [])
+
+
+def one_artifact(artifacts, name, where):
+    found = [a for a in artifacts if a.get("name") == name]
+    require(len(found) == 1, f"{where}: expected exactly one artifact {name!r}, found {len(found)}")
+    require(found[0].get("expired") is False, f"{where}: artifact {name!r} has expired")
+    return found[0]
+
+
+def fetch_archive(gh, repo, artifact):
+    blob = gh.download(f"repos/{repo}/actions/artifacts/{artifact['id']}/zip")
+    recorded = artifact.get("digest") or ""
+    if recorded.startswith("sha256:"):
+        require(hashlib.sha256(blob).hexdigest() == recorded.split(":", 1)[1],
+                f"artifact {artifact['id']}: archive bytes differ from GitHub's recorded digest")
+    archive = zipfile.ZipFile(io.BytesIO(blob))
+    for name in archive.namelist():
+        parts = PurePosixPath(name).parts
+        require(not name.startswith("/") and ".." not in parts, f"artifact {artifact['id']}: unsafe path {name!r}")
+    return archive
+
+
+def artifact_alive(gh, repo, artifact_id, run_id, source, name_pattern):
+    art = gh.get(f"repos/{repo}/actions/artifacts/{artifact_id}")
+    require(re.fullmatch(name_pattern, art.get("name", "")) is not None,
+            f"artifact {artifact_id}: unexpected name {art.get('name')!r}")
+    require(art.get("expired") is False, f"artifact {artifact_id} has expired: pin a newer run")
+    origin = art.get("workflow_run") or {}
+    require(origin.get("id") == run_id and origin.get("head_sha") == source,
+            f"artifact {artifact_id} is not from run {run_id} at {source[:12]}")
+
+
+# Package kinds
+
+
+class PypiWheels:
+    """intentumdiff-python: four platform wheels from one release-branch `CI` run."""
+
+    workflow_name = "CI"
+    platforms = {
+        "ubuntu-latest": r"manylinux[^/]*_x86_64",
+        "macos-latest": r"macosx_",
+        "windows-latest": r"win_amd64",
+        "windows-11-arm": r"win_arm64",
+    }
+    required_inputs = ("candidate_run_id", "candidate_source_sha", "candidate_core_sha", "candidate_wheels_json")
+
+    @classmethod
+    def check_pins(cls, name, pins):
+        require(isinstance(pins.get("run_id"), int), f"{name}: pins.run_id must be an integer")
+        require(HEX40.match(str(pins.get("source_sha"))) is not None, f"{name}: pins.source_sha must be 40 hex")
+        require(HEX40.match(str(pins.get("core_sha"))) is not None, f"{name}: pins.core_sha must be 40 hex")
+        wheels = pins.get("wheels")
+        require(isinstance(wheels, dict) and set(wheels) == set(cls.platforms),
+                f"{name}: pins.wheels must cover {sorted(cls.platforms)}")
+        for platform, spec in wheels.items():
+            require(isinstance(spec.get("id"), int) and HEX64.match(str(spec.get("sha256"))) is not None,
+                    f"{name}: pins.wheels.{platform} needs an integer id and a 64-hex sha256")
+
+    @classmethod
+    def pin(cls, gh, package, run_id):
+        repo, version = package["repo"], package["version"]
+        run = successful_run(gh, package, run_id, cls.workflow_name)
+        source = run["head_sha"]
+        attempt = int(run.get("run_attempt") or 0)
+        require(attempt > 0, f"run {run_id}: no run attempt")
+        artifacts = estate_run_artifacts(gh, repo, run_id)
+        wheels, cores, notes = {}, set(), []
+        dist = re.sub(r"[-.]+", "_", package.get("distribution", package["name"])).lower()
+        for platform, tag_pattern in cls.platforms.items():
+            artifact = one_artifact(artifacts, f"candidate-evidence-{platform}-{attempt}", f"{package['name']} {platform}")
+            archive = fetch_archive(gh, repo, artifact)
+            names = archive.namelist()
+            found = [n for n in names if n.startswith("dist/") and n.endswith(".whl")]
+            require(len(found) == 1, f"{platform}: expected one wheel in the evidence, found {found}")
+            wheel = found[0]
+            require(PurePosixPath(wheel).name.startswith(f"{dist}-{version}-"), f"{platform}: {wheel} is not {dist} {version}")
+            require(re.search(tag_pattern, wheel) is not None, f"{platform}: {wheel} is not a {platform} wheel")
+            wheel_sha = hashlib.sha256(archive.read(wheel)).hexdigest()
+
+            def text(member):
+                require(member in names, f"{platform}: evidence lacks {member}")
+                return archive.read(member).decode().strip()
+
+            require(f"{wheel_sha}  {wheel}" in text("evidence/wheels.sha256").splitlines(),
+                    f"{platform}: the wheel's SHA-256 is not the one its own evidence recorded")
+            require(text("evidence/python-tested-commit.txt") == source, f"{platform}: evidence tested another commit")
+            require(text("evidence/wheel-build-profile.txt") == "release", f"{platform}: not a release-profile wheel")
+            cores.add(text("evidence/core-commit.txt"))
+            wheels[platform] = {"id": int(artifact["id"]), "sha256": wheel_sha}
+            notes.append(f"{platform}: artifact {artifact['id']} {PurePosixPath(wheel).name} sha256 {wheel_sha[:12]}")
+        require(len(cores) == 1, f"platforms were built from different core commits: {sorted(cores)}")
+        core = cores.pop()
+        require(HEX40.match(core) is not None, f"core commit {core!r} is not 40 hex")
+        pins = {"run_id": run_id, "source_sha": source, "core_sha": core, "wheels": wheels}
+        cls.check_pins(package["name"], pins)
+        return pins, [f"run {run_id} ({run.get('head_branch')} at {source[:12]}, core {core[:12]})", *notes]
+
+    @classmethod
+    def verify_alive(cls, gh, package):
+        pins = package["pins"]
+        for platform, spec in pins["wheels"].items():
+            artifact_alive(gh, package["repo"], spec["id"], pins["run_id"], pins["source_sha"],
+                           rf"candidate-evidence-{re.escape(platform)}-[0-9]+")
+
+    @classmethod
+    def inputs(cls, package):
+        pins = package["pins"]
+        return {
+            "candidate_run_id": str(pins["run_id"]),
+            "candidate_source_sha": pins["source_sha"],
+            "candidate_core_sha": pins["core_sha"],
+            "candidate_wheels_json": json.dumps(pins["wheels"], separators=(",", ":"), sort_keys=True),
+        }
+
+    @classmethod
+    def published(cls, package, fetch=estate_http_json):
+        """True: this version is on PyPI with exactly the pinned wheels. None: not yet."""
+        name = package.get("distribution", package["name"])
+        document = fetch(f"https://pypi.org/pypi/{quote(name)}/{quote(package['version'])}/json")
+        if document is None:
+            return None
+        served = {u["digests"]["sha256"] for u in document.get("urls", []) if u.get("packagetype") == "bdist_wheel"}
+        pinned = {spec["sha256"] for spec in package["pins"]["wheels"].values()}
+        if not served:
+            return None
+        require(served == pinned, f"{name} {package['version']} is on PyPI with different wheels than pinned")
+        return True
+
+
+class Vsix:
+    """intentumdiff-vscode: the one VSIX that installed-runtime acceptance reviewed,
+    and the release media captured from it in the same run."""
+
+    workflow_name = "Packaged extension real-runtime acceptance"
+    artifact_name = "rc-candidate-vsix"
+    media_name = "rc-release-media"
+    required_inputs = ("candidate_run_id", "candidate_artifact_id", "candidate_sha256", "candidate_source_sha",
+                       "candidate_media_artifact_id", "candidate_media_sha256")
+
+    @classmethod
+    def check_pins(cls, name, pins):
+        require(isinstance(pins.get("run_id"), int), f"{name}: pins.run_id must be an integer")
+        require(isinstance(pins.get("artifact_id"), int), f"{name}: pins.artifact_id must be an integer")
+        require(HEX64.match(str(pins.get("sha256"))) is not None, f"{name}: pins.sha256 must be 64 hex")
+        require(HEX40.match(str(pins.get("source_sha"))) is not None, f"{name}: pins.source_sha must be 40 hex")
+        require(isinstance(pins.get("media_artifact_id"), int), f"{name}: pins.media_artifact_id must be an integer")
+        require(HEX64.match(str(pins.get("media_sha256"))) is not None, f"{name}: pins.media_sha256 must be 64 hex")
+
+    @classmethod
+    def media(cls, gh, package, artifacts, run, vsix_sha256):
+        """The run's rc-release-media: built by build_release_media.py from this candidate's captures."""
+        artifact = one_artifact(artifacts, cls.media_name, package["name"])
+        archive = fetch_archive(gh, package["repo"], artifact)
+        require("manifest.json" in archive.namelist(), f"{package['name']}: release media has no manifest.json")
+        manifest = json.loads(archive.read("manifest.json"))
+        require(manifest.get("schema_version") == 2 and manifest.get("status") == "captured"
+                and manifest.get("generated_by") == "scripts/build_release_media.py",
+                f"{package['name']}: release media was not built by build_release_media.py")
+        require(manifest.get("extension_version") == package["version"],
+                f"{package['name']}: release media is for another version")
+        require(manifest.get("commit") == run["head_sha"], f"{package['name']}: release media is for another commit")
+        require(manifest.get("vsix_sha256") == vsix_sha256,
+                f"{package['name']}: release media was captured from another VSIX")
+        require(manifest.get("workflow_run") == run["id"], f"{package['name']}: release media is from another run")
+        for entry in manifest.get("screenshots") or []:
+            name = entry.get("screenshot_path", "")
+            require(name in archive.namelist() and hashlib.sha256(archive.read(name)).hexdigest() == entry.get("sha256"),
+                    f"{package['name']}: release media {name!r} differs from its manifest")
+        require(manifest.get("screenshots"), f"{package['name']}: release media has no screenshots")
+        media_sha = (artifact.get("digest") or "").split(":", 1)[-1]
+        require(HEX64.match(media_sha) is not None, f"{package['name']}: GitHub records no digest for the release media")
+        where = f"https://github.com/{package['repo']}/actions/runs/{run['id']}/artifacts/{artifact['id']}"
+        return ({"media_artifact_id": int(artifact["id"]), "media_sha256": media_sha},
+                f"release media: artifact {artifact['id']}, {len(manifest['screenshots'])} surfaces, sha256 "
+                f"{media_sha[:12]}. Pinning approves them: look at every image ({where}) before merging the pin")
+
+    @classmethod
+    def pin(cls, gh, package, run_id):
+        repo, version = package["repo"], package["version"]
+        run = successful_run(gh, package, run_id, cls.workflow_name)
+        artifacts = estate_run_artifacts(gh, repo, run_id)
+        artifact = one_artifact(artifacts, cls.artifact_name, package["name"])
+        archive = fetch_archive(gh, repo, artifact)
+        found = [n for n in archive.namelist() if n.endswith(".vsix")]
+        expected = f"{package.get('vsix_name', 'intentumdiff')}-{version}.vsix"
+        require(found == [expected], f"{package['name']}: expected exactly {expected}, found {found}")
+        vsix_sha = hashlib.sha256(archive.read(expected)).hexdigest()
+        media, media_note = cls.media(gh, package, artifacts, run, vsix_sha)
+        pins = {"run_id": run_id, "artifact_id": int(artifact["id"]), "sha256": vsix_sha,
+                "source_sha": run["head_sha"], **media}
+        cls.check_pins(package["name"], pins)
+        return pins, [f"run {run_id} ({run.get('head_branch')} at {run['head_sha'][:12]})",
+                      f"artifact {artifact['id']} {expected} sha256 {vsix_sha[:12]}", media_note]
+
+    @classmethod
+    def verify_alive(cls, gh, package):
+        pins = package["pins"]
+        artifact_alive(gh, package["repo"], pins["artifact_id"], pins["run_id"], pins["source_sha"],
+                       re.escape(cls.artifact_name))
+        artifact_alive(gh, package["repo"], pins["media_artifact_id"], pins["run_id"], pins["source_sha"],
+                       re.escape(cls.media_name))
+
+    @classmethod
+    def inputs(cls, package):
+        pins = package["pins"]
+        return {
+            "candidate_run_id": str(pins["run_id"]),
+            "candidate_artifact_id": str(pins["artifact_id"]),
+            "candidate_sha256": pins["sha256"],
+            "candidate_source_sha": pins["source_sha"],
+            "candidate_media_artifact_id": str(pins["media_artifact_id"]),
+            "candidate_media_sha256": pins["media_sha256"],
+        }
+
+    @classmethod
+    def published(cls, package, fetch=estate_http_json):
+        listing = package.get("open_vsx")
+        if not listing:
+            return None
+        document = fetch(f"https://open-vsx.org/api/{listing}/{quote(package['version'])}")
+        return True if document and document.get("version") == package["version"] else None
+
+
+ESTATE_KIND = {"pypi-wheels": PypiWheels, "vsix": Vsix}
+
+
+# The release-mode step a package's publish.yml embeds
+
+
+def estate_step_text():
+    return ESTATE_STEP.read_text(encoding="utf-8")
+
+
+def _step_block(lines):
+    """(first, end, indent) of the release-mode step's `run: |` body in a workflow's lines."""
+    at = next((i for i, line in enumerate(lines) if line.strip().endswith(ESTATE_STEP_NAME)), None)
+    require(at is not None, "no release-mode step")
+    # The step ends where the next line at its own indent or less starts (the next step,
+    # job or key): the run block must be the named step's own, never a later step's.
+    step_indent = len(lines[at]) - len(lines[at].lstrip())
+    step_end = next((i for i in range(at + 1, len(lines))
+                     if lines[i].strip() and len(lines[i]) - len(lines[i].lstrip()) <= step_indent), len(lines))
+    run_at = next((i for i in range(at + 1, step_end) if lines[i].strip() == "run: |"), None)
+    require(run_at is not None and run_at + 1 < len(lines), "release-mode step has no run block")
+    indent = len(lines[run_at + 1]) - len(lines[run_at + 1].lstrip())
+    end = run_at + 1
+    while end < len(lines) and not (lines[end].strip() and not lines[end].startswith(" " * indent)):
+        end += 1
+    while end > run_at + 1 and not lines[end - 1].strip():
+        end -= 1
+    return run_at + 1, end, indent
+
+
+def estate_workflow_step(workflow):
+    """The release-mode step's shell, as a workflow embeds it (dedented `run: |` block)."""
+    lines = workflow.splitlines()
+    first, end, indent = _step_block(lines)
+    return "\n".join(line[indent:] for line in lines[first:end]) + "\n"
+
+
+def estate_embed_step(workflow):
+    """`workflow` with its release-mode step's body replaced by the canonical step."""
+    lines = workflow.splitlines(True)
+    first, end, indent = _step_block([line.rstrip("\r\n") for line in lines])
+    body = "".join((" " * indent + line) if line.strip() else "\n"
+                   for line in estate_step_text().splitlines(True))
+    rewritten = "".join(lines[:first]) + body + "".join(lines[end:])
+    require(estate_workflow_step(rewritten) == estate_step_text(), "the rewritten step does not read back")
+    return rewritten
+
+
+def release_mode_matches(gh, package, ref):
+    """The package's publish.yml must embed rab's release-mode step, verbatim.
+
+    That step reads the Release-Orchestrator line on the tag; without it the package cannot
+    tell an orchestrated release from a repo release, so its tag push would publish too.
+    """
+    try:
+        workflow = gh.raw(f"repos/{package['repo']}/contents/.github/workflows/{package['workflow']}?ref={ref}").decode()
+    except EstateNotFound:
+        raise EstateError(f"{package['name']}: {ref} has no {package['workflow']}") from None
+    require(ESTATE_CONTRACT in workflow,
+            f"{package['name']}: {package['workflow']} at {ref} does not declare {ESTATE_CONTRACT!r}; "
+            "land the release-mode step there first (release.py estate step --workflow)")
+    try:
+        step = estate_workflow_step(workflow)
+    except EstateError as error:
+        raise EstateError(f"{package['name']}: {package['workflow']} at {ref}: {error}") from None
+    require(step == estate_step_text(),
+            f"{package['name']}: the release-mode step in {package['workflow']} at {ref} differs from rab's "
+            "estate/release_mode_step.sh (rewrite it with release.py estate step --workflow)")
+
+
+# Planning and releasing
+
+
+def estate_tag_message(package, orchestrator_run):
+    return (
+        f"{package['name']} {package['version']}\n\n"
+        f"Released by the IntentumDiff release orchestrator ({ESTATE_ORCHESTRATOR}).\n"
+        f"Publishes from that run's dispatch of {package['workflow']}, not from this tag push.\n\n"
+        f"Release-Orchestrator: {orchestrator_run}\n"
+    )
+
+
+def existing_tag(gh, package):
+    """{'commit', 'orchestrator'} for an existing tag, else None."""
+    repo, tag_name = package["repo"], package["tag"]
+    try:
+        ref = gh.get(f"repos/{repo}/git/ref/tags/{tag_name}")
+    except EstateNotFound:
+        return None
+    target = ref.get("object") or {}
+    if target.get("type") == "commit":
+        return {"commit": target["sha"], "orchestrator": None}
+    require(target.get("type") == "tag", f"{tag_name}: unexpected tag target {target.get('type')!r}")
+    tag_object = gh.get(f"repos/{repo}/git/tags/{target['sha']}")
+    found = ESTATE_TRAILER.findall(tag_object.get("message", ""))
+    return {"commit": (tag_object.get("object") or {}).get("sha"), "orchestrator": found[0] if len(found) == 1 else None}
+
+
+def tree_of(gh, repo, commit):
+    return gh.get(f"repos/{repo}/git/commits/{commit}")["tree"]["sha"]
+
+
+def estate_plan_package(gh, package):
+    """Read-only: the commit to tag and every check a release would make before acting."""
+    name = package["name"]
+    pins = package.get("pins")
+    require(pins is not None, f"{name}: not pinned yet (run: release.py estate pin {name} --run <RC CI run>)")
+    kind = ESTATE_KIND[package["kind"]]
+    repo = package["repo"]
+    head = gh.get(f"repos/{repo}/commits/{package['branch']}")["sha"]
+    require(tree_of(gh, repo, head) == tree_of(gh, repo, pins["source_sha"]),
+            f"{name}: {package['branch']} ({head[:12]}) does not have the reviewed tree of {pins['source_sha'][:12]}; "
+            "merge the release PR (with a merge commit) first")
+    release_mode_matches(gh, package, head)
+    kind.verify_alive(gh, package)
+    found = existing_tag(gh, package)
+    if found is not None:
+        require(found["orchestrator"] is not None,
+                f"{name}: {package['tag']} already exists as a repo release (no Release-Orchestrator line); "
+                "it publishes from its own tag push, not from here")
+        require(tree_of(gh, repo, found["commit"]) == tree_of(gh, repo, pins["source_sha"]),
+                f"{name}: {package['tag']} exists on a commit without the reviewed tree")
+    return {"head": head, "tag": found}
+
+
+def find_dispatched_run(gh, package, orchestrator_run, since, sleep=time.sleep, attempts=20):
+    """The dispatch API may not return the run; its run name carries the orchestrator URL."""
+    path = f"repos/{package['repo']}/actions/workflows/{package['workflow']}/runs?event=workflow_dispatch&per_page=30"
+    for _ in range(attempts):
+        for run in gh.get(path).get("workflow_runs", []):
+            created = run.get("created_at", "")
+            if orchestrator_run in (run.get("display_title") or "") and created >= time.strftime(
+                    "%Y-%m-%dT%H:%M:%SZ", time.gmtime(since - 120)):
+                return run
+        sleep(15)
+    raise EstateError(f"{package['name']}: the dispatched {package['workflow']} run did not appear")
+
+
+def estate_wait_for(gh, package, run_id, minutes, sleep=time.sleep):
+    deadline = time.time() + minutes * 60
+    while True:
+        run = gh.get(f"repos/{package['repo']}/actions/runs/{run_id}")
+        if run.get("status") == "completed":
+            require(run.get("conclusion") == "success",
+                    f"{package['name']}: {package['workflow']} run {run_id} ended {run.get('conclusion')}: "
+                    f"{run.get('html_url')}")
+            return run
+        require(time.time() < deadline, f"{package['name']}: run {run_id} still {run.get('status')} after {minutes} minutes")
+        sleep(30)
+
+
+def estate_release_package(gh, package, orchestrator_run, dry_run, say, minutes=120, sleep=time.sleep,
+                           fetch=estate_http_json):
+    name = package["name"]
+    kind = ESTATE_KIND[package["kind"]]
+    if kind.published(package, fetch):
+        say(f"{name} {package['version']}: already published with the pinned bytes; skipped")
+        return
+    planned = estate_plan_package(gh, package)
+    head, found = planned["head"], planned["tag"]
+    ref = package["tag"]
+    if found is None:
+        if dry_run:
+            ref = package["branch"]
+            say(f"{name}: would tag {package['tag']} on {head[:12]}; rehearsing on {ref}")
+        else:
+            tag_object = gh.post(f"repos/{package['repo']}/git/tags", {
+                "tag": package["tag"], "message": estate_tag_message(package, orchestrator_run),
+                "object": head, "type": "commit"})
+            gh.post(f"repos/{package['repo']}/git/refs", {"ref": f"refs/tags/{package['tag']}", "sha": tag_object["sha"]})
+            say(f"{name}: tagged {package['tag']} on {head[:12]} (annotated, Release-Orchestrator)")
+    else:
+        say(f"{name}: {package['tag']} already exists from {found['orchestrator']}; dispatching again")
+    inputs = {**kind.inputs(package), "dry_run": "true" if dry_run else "false", "orchestrator_run": orchestrator_run}
+    since = time.time()
+    gh.post(f"repos/{package['repo']}/actions/workflows/{package['workflow']}/dispatches", {"ref": ref, "inputs": inputs})
+    run_id = find_dispatched_run(gh, package, orchestrator_run, since, sleep)["id"]
+    say(f"{name}: dispatched {package['workflow']} on {ref}: https://github.com/{package['repo']}/actions/runs/{run_id}")
+    estate_wait_for(gh, package, int(run_id), minutes, sleep)
+    if dry_run:
+        say(f"{name}: rehearsal passed")
+        return
+    for _ in range(30):
+        if kind.published(package, fetch):
+            say(f"{name} {package['version']}: published, and the registry serves the pinned bytes")
+            return
+        sleep(30)
+    raise EstateError(f"{name}: {package['workflow']} succeeded but the registry does not serve {package['version']} yet")
+
+
+def estate_selected(data, only):
+    if not only:
+        return data["packages"]
+    chosen = [p for p in data["packages"] if p["name"] == only]
+    require(chosen, f"no package {only!r} in release.json")
+    return chosen
+
+
+def estate_summary(lines):
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if path:
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write("".join(f"- {line}\n" for line in lines))
+
+
+def estate(args, gh=None):
+    """`release.py estate <command>`; returns the exit status. Every line it says
+    also goes to the job summary, and a refusal ends it there."""
+    lines = []
+
+    def say(line):
+        print(line, flush=True)
+        lines.append(line)
+
+    try:
+        if args.estate == "step":
+            if not args.workflow:
+                sys.stdout.write(estate_step_text())
+                return 0
+            path = Path(args.workflow)
+            text = path.read_text(encoding="utf-8")
+            require(ESTATE_CONTRACT in text, f"{path}: declare {ESTATE_CONTRACT!r} (in a comment) and add a step "
+                    f"`- {ESTATE_STEP_NAME}` with a `run: |` block for the step to go in")
+            rewritten = estate_embed_step(text)
+            if rewritten == text:
+                say(f"{path}: the release-mode step is already rab's")
+            else:
+                path.write_text(rewritten, encoding="utf-8")
+                say(f"{path}: wrote rab's release-mode step; commit it")
+            return 0
+        manifest = Path(args.manifest) if args.manifest else root() / ESTATE_MANIFEST
+        data = estate_load(manifest)
+        if args.estate == "check":
+            say(f"{manifest.name} is valid: {data['release']}, {len(data['packages'])} package(s)")
+            return 0
+        if args.estate == "repositories":
+            print(",".join(sorted({p["repo"].split("/", 1)[1] for p in data["packages"]})))
+            return 0
+        gh = gh or EstateGitHub()
+        if args.estate == "pin":
+            package = estate_selected(data, args.name)[0]
+            pins, notes = ESTATE_KIND[package["kind"]].pin(gh, package, args.run)
+            for note in notes:
+                say(f"{package['name']}: {note}")
+            if args.dry_run:
+                say(f"dry run: {manifest.name} not changed")
+            else:
+                package["pins"] = pins
+                estate_save(data, manifest)
+                say(f"wrote {manifest.name}: commit it and merge it before releasing")
+        elif args.estate == "plan":
+            for package in data["packages"]:
+                if package.get("pins") is None:
+                    say(f"{package['name']}: not pinned; skipped by a release")
+                    continue
+                planned = estate_plan_package(gh, package)
+                state = "absent" if planned["tag"] is None else f"exists ({planned['tag']['orchestrator']})"
+                say(f"{package['name']} {package['version']}: tag {package['tag']} {state}; "
+                    f"would release {package['branch']} at {planned['head'][:12]}")
+        elif args.estate == "release":
+            require(ESTATE_ORCHESTRATOR_RUN.match(args.orchestrator_run) is not None,
+                    f"--orchestrator-run must be a run URL of {ESTATE_ORCHESTRATOR}")
+            packages = [p for p in estate_selected(data, args.package) if p.get("pins") is not None]
+            require(packages, "nothing is pinned: run release.py estate pin first")
+            say(f"{'Rehearsal' if args.dry_run else 'Release'} {data['release']}: "
+                + ", ".join(p["name"] for p in packages))
+            for package in packages:
+                estate_release_package(gh, package, args.orchestrator_run, args.dry_run, say, args.wait_minutes)
+    except (RuntimeError, ValueError, OSError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        estate_summary([*lines, f"**Refused:** {error}"])
+        return 1
+    estate_summary(lines)
+    return 0
+
+
+def estate_parser(commands):
+    """The `estate` subcommands, on main's parser."""
+    estate_cmd = commands.add_parser("estate", help="release packages of several repositories from release.json")
+    sub = estate_cmd.add_subparsers(dest="estate", required=True)
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--manifest", help=f"the estate manifest (default: {ESTATE_MANIFEST} at the repository root)")
+    sub.add_parser("check", parents=[common], help="validate the manifest")
+    sub.add_parser("repositories", parents=[common], help="comma list of repository names (for the App token)")
+    sub.add_parser("plan", parents=[common], help="what a release would do, read-only")
+    pinner = sub.add_parser("pin", parents=[common], help="pin NAME to a passed release-branch CI run")
+    pinner.add_argument("name")
+    pinner.add_argument("--run", type=int, required=True)
+    pinner.add_argument("--dry-run", action="store_true")
+    releaser = sub.add_parser("release", parents=[common], help="tag and dispatch each pinned package, in order")
+    releaser.add_argument("--orchestrator-run", required=True)
+    releaser.add_argument("--package")
+    releaser.add_argument("--dry-run", action="store_true")
+    releaser.add_argument("--wait-minutes", type=int, default=120)
+    stepper = sub.add_parser("step", help="print the release-mode step, or write it into a package's workflow")
+    stepper.add_argument("--workflow", help="a publish.yml whose release-mode step to rewrite in place")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="release.py", description=__doc__.split("\n\n")[0])
     parser.add_argument("--version", action="version", version=f"rab {VERSION}")
@@ -3231,6 +4761,10 @@ def main(argv=None):
     checker.add_argument("--publish-dry-run", action="store_true",
                          help="also run `cargo publish --dry-run` over the crates.io packages (builds them; for CI)")
     commands.add_parser("sync")
+    pinner = commands.add_parser("pin")
+    pinner.add_argument("--run", required=True, type=int, help="the successful CI run whose artifacts to pin")
+    pinner.add_argument("--package", help="pin only this package's ci-artifacts")
+    pinner.add_argument("--dry-run", action="store_true", help="check and print, but leave rab.yml as it is")
     commands.add_parser("status")
     tagger = commands.add_parser("tag")
     tagger.add_argument("--commit")
@@ -3300,12 +4834,23 @@ def main(argv=None):
     recorder.add_argument("--dist", default="dist", help="where the build artifacts were downloaded")
     recorder.add_argument("--out", default="release-record.json")
     recorder.add_argument("--schema", action="store_true", help="print the record's JSON Schema and stop")
+    estate_parser(commands)
+    site_parser(commands)
     args = parser.parse_args(argv)
+    if args.command == "estate":
+        return estate(args)
     try:
-        if args.command == "check":
+        if args.command == "site":
+            site_command(args)
+        elif args.command == "check":
             if errors := check(files_on_disk()):
                 print("\n".join(errors), file=sys.stderr)
                 return 1
+            sites = load_sites(files_on_disk())
+            named = f"; sites: {', '.join(s.name for s in sites)}" if sites else ""
+            if not parse_config(read_config(files_on_disk())[1]).get("packages"):
+                print(f"{CONFIG} matches the repository (no packages{named}).")
+                return 0
             release = load(files_on_disk())
             if any(p.registry == "crates.io" for p in release.packages) or (root() / "Cargo.toml").is_file():
                 errors, warnings = crates_io_readiness(release, root(), offline_mode=args.offline or offline())
@@ -3316,9 +4861,15 @@ def main(argv=None):
                 if errors:
                     print("\n".join(errors), file=sys.stderr)
                     return 1
-            print(f"{CONFIG} matches the repository (release {release.name}).")
+            print(f"{CONFIG} matches the repository (release {release.name}{named}).")
         elif args.command == "sync":
             print("\n".join(sync()) or "Nothing to change.")
+        elif args.command == "pin":
+            lines = pin(args.run, args.package, args.dry_run)
+            print("\n".join(lines))
+            print("Nothing written (--dry-run)." if args.dry_run else
+                  f"Wrote {CONFIG}. Commit it on its own (the pin is the only change rule 4 allows after the "
+                  "build), then tag.")
         elif args.command == "status":
             print("\n".join(status_lines()))
         elif args.command == "tag":
