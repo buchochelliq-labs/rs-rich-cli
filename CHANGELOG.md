@@ -9,7 +9,6 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-<<<<<<< HEAD
 ### Infrastructure: the docs deploy through rab's `sites:`, to Cloudflare too
 
 - **One descriptor, two hosts.** `rab.yml` declares the documentation site
@@ -32,7 +31,6 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   only under `/rs-rich-cli/` (Pages), and `docs.yml` now runs when `rab.yml`
   or the installed kit changes.
 
-=======
 ### intuiTUIve: `text-opacity`, and faster stylesheet styles (#812)
 
 - **`text-opacity`** in stylesheets: a node's text faded that far into the
@@ -50,7 +48,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   rather than 1.16 ms. Output is unchanged.
 - Sibling combinators (`+`, `~`) stay unsupported, as in Textual: matching
   them needs each node's siblings, not just its ancestors.
->>>>>>> origin/main
+
 ### Core: password prompts and your own checks (upstream parity)
 
 - **Hidden input (#912).** `Prompt::hidden(true)` (and on `Confirm`,
