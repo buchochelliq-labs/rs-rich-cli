@@ -19,9 +19,10 @@ sites:
       - { path: /index.json.minisig, max_age: 60 }
       # The published keys change only on a rotation.
       - { path: /keys/*, max_age: 300 }
-      # A listed version never changes (check-listings.yml refuses it), and
-      # a listing's file is served as the index signed it.
-      - { path: /packages/*.json, max_age: 31536000, immutable: true }
+      # A listing's file changes in place when a version is added or yanked
+      # (only the versions in it never change), so it is revalidated soon,
+      # like the index that signs it.
+      - { path: /packages/*.json, max_age: 60 }
       # The pages, script and styles: short, so a change shows at once.
       - { path: /, max_age: 60 }
       - { path: /index.html, max_age: 60 }

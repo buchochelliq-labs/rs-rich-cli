@@ -50,8 +50,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   `rab.yml` names one site, `marketplace`, with its cache rules, headers and
   two targets: Cloudflare (`marketplace.buchochelliq-labs.com`) and GitHub
   Pages. `pages.yml` deploys it through rab's `deploy-site` action, and
-  `rab-build.yml` is rab's own workflow. The vendored `.github/rab/` itself
-  is not mirrored: `release.py install` writes it.
+  `rab-build.yml` is rab's own workflow. The listings (`packages/*.json`)
+  are revalidated within a minute, since each changes when a version is
+  added or yanked. The vendored `.github/rab/` itself is not mirrored:
+  `release.py install` writes it.
 
 ### Core: password prompts and your own checks (upstream parity)
 
