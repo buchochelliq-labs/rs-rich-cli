@@ -680,7 +680,7 @@ python3 .github/rab/scripts/release.py site render --site docs --target cloudfla
    home in the dashboard shows the ID).
 3. **The next push to `main`** that touches the docs (or *Run workflow* on
    `docs`) deploys it; the job's environment link is
-   <https://docs.buchochelliq-labs.com/>.
+   <https://rs-rich.buchochelliq-labs.com/>.
 
 The `cloudflare` target in `rab.yml` names that domain (`domain:`; its zone is
 on the same Cloudflare account). The GitHub Pages copy stays at

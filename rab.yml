@@ -250,4 +250,4 @@ sites:
       # Cloudflare account; the token's Zone permissions: docs/BRANCHING.md).
       - kind: cloudflare
         project: rs-rich-docs
-        domain: docs.buchochelliq-labs.com
+        domain: rs-rich.buchochelliq-labs.com
