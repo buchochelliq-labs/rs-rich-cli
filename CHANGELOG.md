@@ -30,6 +30,23 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   the newest release when the site is served at the root (Cloudflare), not
   only under `/rs-rich-cli/` (Pages), and `docs.yml` now runs when `rab.yml`
   or the installed kit changes.
+### rs-rich-data: Polars DataFrames (#700)
+
+- **`polars` feature** (off by default): `rich_data::polars::rows` reads a
+  Polars `DataFrame` as `Rows`, and `FrameSource` yields its rows one at a
+  time. `polars::schema` maps Polars types into the format-neutral model as
+  the Arrow adapter does (integers, floats, dates, datetimes with their time
+  zone, decimals and lists), keeping Polars' type names (`UInt32`,
+  `Datetime('ms', 'UTC')`) as native types; `tree` and `diff` draw and
+  compare schemas. Nulls are `Value::Null` and numbers stay numbers, so
+  numeric columns right-justify in `Rows::to_table_data`.
+- **`polars-lazy` feature** (off by default): `polars::LazySource` collects a
+  `LazyFrame` a chunk of rows at a time.
+- Polars 0.52, with no default and no `dtype-*` features: 0.54 and later
+  need a Rust newer than the workspace's 1.90, and 0.53 caps `chrono` below
+  rs-rich-ext's. Default builds of rs-rich-data do not compile Polars.
+- A guide section ("Polars DataFrames" in the tabular data guide) and the
+  `guide_polars` example.
 
 ### intuiTUIve: `text-opacity`, and faster stylesheet styles (#812)
 

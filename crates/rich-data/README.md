@@ -15,8 +15,10 @@ without hand-written glue. This crate is an rs-rich addition, not a port:
   becomes a `rich_ext::table::TableData` to sort, group, total or style.
 - **Adapters.** CSV and TSV through the port of Python's `csv` sniffer and
   reader that `rich --csv` uses, JSON Lines, any `serde::Serialize` rows,
-  and Arrow `RecordBatch`es (and the schema of an Arrow IPC file or stream,
-  `arrow::read_schema`) behind the off-by-default `arrow` feature.
+  Arrow `RecordBatch`es (and the schema of an Arrow IPC file or stream,
+  `arrow::read_schema`) behind the off-by-default `arrow` feature, and
+  Polars `DataFrame`s behind the off-by-default `polars` feature (a
+  `LazyFrame` collected a chunk of rows at a time with `polars-lazy`).
 - **Type inference**, on request: integers, floats, booleans, dates,
   timestamps, nulls and text per column, with the evidence (how many cells
   parsed as each type) and per-column overrides.
@@ -129,6 +131,8 @@ Both draw with theme keys a console theme can override: `profile::STYLES`
 | Feature | Default | What it adds |
 |---|---|---|
 | `arrow` | no | `rich_data::arrow`: `RecordBatch` rows, a streaming `BatchSource`, Arrow schemas in the model, and the schema explorer (`tree`, `diff`) (`arrow-array` and `arrow-schema`) |
+| `polars` | no | `rich_data::polars`: `DataFrame` rows, a `FrameSource`, Polars schemas in the model with Polars' type names, and `tree`/`diff` (Polars 0.52's core, no default or `dtype-*` features) |
+| `polars-lazy` | no | `polars::LazySource`: a `LazyFrame` collected a chunk of rows at a time (adds Polars' `lazy` engine) |
 | `er` | no | `rich_data::er`: ER diagrams of a schema or of SQL DDL (`model`, `from_sql`), through `rs-rich-diagram` |
 
 ## Limits
@@ -140,5 +144,11 @@ of growing new columns. A window holds at most 10,000 rows, and samples at
 most 10,000 rows for its column widths. A streamed CSV record (a line, or a
 quoted field across lines) is refused past 64 MiB, and a profile holds at most
 its sample.
+
+The `polars` feature uses Polars 0.52: 0.54 and later need a Rust newer
+than the workspace's minimum (1.90), and 0.53 caps `chrono` below the
+version `rs-rich-ext` uses. A Polars `LazySource` re-runs its query with a
+slice for each chunk, so collect a query that sorts or groups once and read
+the frame with `FrameSource`.
 
 Independent SemVer from 0.0.1; see the repository's `AGENTS.md`.

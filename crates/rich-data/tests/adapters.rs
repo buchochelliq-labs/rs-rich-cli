@@ -193,6 +193,63 @@ fn arrow_reads_the_same_rows() {
     assert_eq!(streamed.len(), 6);
 }
 
+#[cfg(feature = "polars")]
+#[test]
+fn polars_reads_the_same_rows() {
+    use polars::prelude::{Column, DataFrame};
+
+    let frame = DataFrame::new(vec![
+        Column::new("service".into(), ["web", "api", "db"]),
+        Column::new("replicas".into(), [3i64, 2, 1]),
+        Column::new("p99".into(), [Some(120.5f64), Some(35.0), None]),
+        Column::new("healthy".into(), [true, false, true]),
+        Column::new(
+            "deployed".into(),
+            ["2026-10-01", "2026-10-02", "2026-09-30"],
+        ),
+    ])
+    .unwrap();
+    let rows = rich_data::polars::rows(&frame);
+    assert_eq!(rows.columns(), COLUMNS);
+    assert_eq!(rows.rows(), expected());
+    let streamed = rich_data::polars::FrameSource::new(&frame)
+        .collect_rows()
+        .unwrap();
+    assert_eq!(streamed.rows(), expected());
+
+    // Numbers keep their types, so the table aligns them right without
+    // inference.
+    let console = Console::builder().width(60).color_system(None).build();
+    let table = console.render_to_string(&rows.to_table_data());
+    assert!(
+        table.contains("│ db      │        1 │       │ true    │"),
+        "{table}"
+    );
+}
+
+#[cfg(feature = "polars-lazy")]
+#[test]
+fn a_polars_lazy_frame_streams_in_chunks() {
+    use polars::prelude::{Column, DataFrame, IntoLazy, col, lit};
+
+    let frame = DataFrame::new(vec![
+        Column::new("n".into(), (0..1_000i64).collect::<Vec<_>>()),
+        Column::new(
+            "label".into(),
+            (0..1_000).map(|n| format!("row {n}")).collect::<Vec<_>>(),
+        ),
+    ])
+    .unwrap();
+    let query = frame.lazy().filter(col("n").gt_eq(lit(990i64)));
+    let rows = rich_data::polars::LazySource::new(query, 4)
+        .unwrap()
+        .collect_rows()
+        .unwrap();
+    assert_eq!(rows.len(), 10);
+    assert_eq!(rows.rows()[0], [Value::Int(990), Value::from("row 990")]);
+    assert_eq!(rows.rows()[9], [Value::Int(999), Value::from("row 999")]);
+}
+
 #[test]
 fn typed_rows_render_with_rules_and_statistics() {
     let rows = typed(CsvReader::new().read(CSV).unwrap());
