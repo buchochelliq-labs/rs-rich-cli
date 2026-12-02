@@ -417,6 +417,7 @@ and other `@` rules are an error.
 | `scrollbar-size`, `scrollbar-size-horizontal`, `scrollbar-size-vertical` | how many cells a node's bars take: across, then down (`scrollbar-size: 1 2`), or one of them; `0` hides that bar. Code's `Scrollbar::size` wins |
 | `offset`, `offset-x`, `offset-y` | where a node draws, moved from where it is laid out, across then down (`offset: 2 -1`); its neighbours stay put. Past the right or bottom edge it is clipped; moved past the left or top edge it stops there, drawn whole |
 | `opacity` | `50%` or `0.5`: the node's colours (its children's too) that far from the ground behind it (the theme's `screen` style, else the terminal's usual black or white) to their own |
+| `text-opacity` | `50%` or `0.5`: the node's text (its children's too) that far from the ground under it to its own colour; the ground stays. With `opacity` too, both apply |
 | `tint` | a colour and how much of it (`tint: $accent 20%`; all of it when that is not said): the node's colours moved that far towards it |
 | `outline` | a `border` value: a box drawn over the node's edge, on its content, taking no room |
 | `hatch` | `left` (`╲`), `right` (`╱`), `cross` (`╳`), `horizontal`, `vertical` or a quoted character, then a colour and how much of it: the node's blank cells filled with it; `none` |
@@ -437,7 +438,7 @@ and other `@` rules are an error.
   `background`, and `.focus_style()` and `.hover_style()` go over the
   sheet's colours. A node whose code sets no size takes the sheet's.
 - **What follows states.** States and `class_when` change colours and text
-  styles (`opacity`, `tint`, `outline` and `hatch` are layout here, set by
+  styles (`opacity`, `text-opacity`, `tint`, `outline` and `hatch` are layout here, set by
   the kind, name and fixed classes). Layout is decided by a node's kind, name and fixed classes, and
   decided again when a resize crosses an `@media` rule's bounds (then
   everything draws once). A resize that crosses none matches nothing again.
@@ -450,9 +451,12 @@ and other `@` rules are an error.
   not parse is reported in a toast with its line and column, and the last
   good sheet stays. `App::stylesheet(css)` takes a string.
   `Stylesheet::parse` checks one in a test.
-- **Cost.** Rules are matched once per node and sheet, and a node's style
-  is worked out only when it draws. An app without a sheet does none of
-  it.
+- **Cost.** Rules are matched once per node and sheet (and again when an
+  `@media` rule starts or stops holding), which also keeps the few rules
+  with colours that could ever match the node. Its style is worked out
+  only when it draws, from those rules alone, so a large sheet costs a
+  node no more than the rules about it. An app without a sheet does none
+  of it.
 
 The `styled` example is a status page whose look is all in its sheet.
 Given the sheet's path, it reads the file again whenever it changes:

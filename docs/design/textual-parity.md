@@ -100,10 +100,10 @@ Modules are under `crates/rich-intuituive/src/`.
 
 | Area | Textual | intuiTUIve | Status | Gap |
 |---|---|---|---|---|
-| **TCSS selectors** | type, `#id`, `.class`, descendant, child `>`, `*`, `&` nesting | `Stylesheet` (`sheet.rs`): kind, `#name`, `.class`, `*`, descendant, child `>`, nesting with `&` (read as the flattened rule) | ✓ | Sibling combinators (`+`, `~`), which Textual lacks too (#812) |
+| **TCSS selectors** | type, `#id`, `.class`, descendant, child `>`, `*`, `&` nesting | `Stylesheet` (`sheet.rs`): kind, `#name`, `.class`, `*`, descendant, child `>`, nesting with `&` (read as the flattened rule) | ✓ | Sibling combinators (`+`, `~`), which Textual lacks too: matching them needs a node's siblings, where selectors see its ancestors (#812) |
 | **Pseudo-classes** | `:focus`, `:focus-within`, `:hover`, `:disabled`, `:blur`, `:can-focus`, `:dark`, `:light`, `:first-child`, `:last-child`, `:odd`, `:even`, `:empty`, `:inline`, … | those, `:selected`, `:error` and `:enabled`; `:first-of-type`, `:last-of-type`, `:ansi`, `:nocolor` and `:inline` (0.0.27) | ✓ | States change colours and text styles, not layout (#812) |
 | **Variables** | `$name: value;` declared in CSS; theme variables | `$name: value;` declared at the top level (values may use earlier ones); a `$name` not declared names a theme style | ✓ | (#812) |
-| **Properties** | about 90 (width, height, margin, offset, opacity, tint, visibility, outline, scrollbar colours, hatch, keyline, layer, …) | about 45: colours, text style, border (titles, sides, collapse), text align, wrap and overflow, size and its limits, padding, margin, visibility, scrollbar colours (hover too) and size, gap, grid tracks, display, dock, flex alignment; offset, opacity, tint, outline, hatch and keyline (0.0.25) | ✓ | Textual's `layer`s and the rest of its long tail; `opacity`, `tint`, `outline` and `hatch` are set by kind, name and fixed classes, not states (#812) |
+| **Properties** | about 90 (width, height, margin, offset, opacity, tint, visibility, outline, scrollbar colours, hatch, keyline, layer, …) | about 45: colours, text style, border (titles, sides, collapse), text align, wrap and overflow, size and its limits, padding, margin, visibility, scrollbar colours (hover too) and size, gap, grid tracks, display, dock, flex alignment; offset, opacity, tint, outline, hatch and keyline (0.0.25); text-opacity | ✓ | Textual's `layer`s and the rest of its long tail; `opacity`, `tint`, `outline` and `hatch` are set by kind, name and fixed classes, not states (#812) |
 | **@media / responsive** | horizontal and vertical breakpoints that set classes (`-narrow`); no `@media` | `@media (min-width: N) and …`, `.hide_below`, `viewport()` | ✓ | More than Textual |
 | **Live CSS reload** | `textual run --dev` | `App::stylesheet_file`, `App::theme_file` are read again when the file changes | ✓ | |
 | **Layout: grid, dock, layers, align, fr** | all | `grid` (tracks, spans), `dock`, `layers`, `Align` and `Justify`, `Size::Flex`/`3fr`, `place` (`Origin`, `Offset`), the `Solver`, `treemap`, draggable `split` | ✓ | |
@@ -163,7 +163,7 @@ Every entry is core unless it says plugin, and each one is generic.
 | 13 | **Screenshots and SVG snapshots**: `Screen::to_svg()`, `cx.screenshot(path)`, `assert_screen_svg!` with an HTML report of what differs | docs, bug reports, visual tests | M | core | — | #809 |
 | 14 | **Pilot-style test helpers**: `driver.click("name")`, `double_click`, `hover`, `click_at`, `scroll_on`, `wait_for_animations` | tests | S | core | — | #810 |
 | 15 | **Lists of nodes**: `list_of(len, \|i\| Node, selected)`, whose rows are any nodes (cards, rows with controls), with option separators | Cornacai's session list; settings pages | M | core | — | #811 |
-| 16 | **Stylesheet coverage**: `>`, `&` nesting, `$var: value;`, structural and theme pseudo-classes, margin, offset, visibility, opacity and tint, outline, scrollbar styles | apps styled by sheets | L | core | — | #812 |
+| 16 | **Stylesheet coverage**: `>`, `&` nesting, `$var: value;`, structural and theme pseudo-classes, margin, offset, visibility, opacity and tint, outline, scrollbar styles | apps styled by sheets | L | core | — | #812 (built: all of it, `text-opacity` and per-node rule matching last; see the tables for the long tail) |
 | 17 | **Small widgets**: `link`, `progress_bar` (percentage, ETA, pulse), `header` (title, subtitle, clock), `key_panel` (docked), `masked_input`, the layout `placeholder` | parity; app chrome | M (S each) | core | — | #813 |
 | 18 | **Small framework gaps**: Textual's full set of easings, fixed table rows, text-area bracket matching and editor themes, `files::dir_tree` | parity | S each | core; `dir_tree` plugin (`files`) | — | #814 |
 | 19 | **A log console in a second terminal**: `INTUITUIVE_CONSOLE` sends `tracing` events and `cx.log` to `rich console` | debugging full-screen apps | S | plugin (`tracing`) and the CLI | — | #815 |
@@ -173,9 +173,12 @@ milestone ("a conversation view with streaming Markdown; the prompt editor
 with `@` files; permission prompts; a diff view"). Permission prompts are
 already covered by `cx.confirm` and `pick`.
 
-By 2026-11-17 every entry above is built, as the tables say; #812's long
-tail (sibling combinators, `layer`s and the rest of Textual's properties,
-states that change layout) is what is left.
+By 2026-11-17 every entry above is built, as the tables say. #812's
+acceptance tests all pass, and on 2026-12-01 it gained `text-opacity` and
+style resolution that looks only at the rules that could match a node.
+Its long tail is what is left: `layer`s and the rest of Textual's
+properties, and states that change layout. Sibling combinators are left
+out on purpose, as Textual leaves them out.
 
 ### Built in 0.0.27's widgets round
 
