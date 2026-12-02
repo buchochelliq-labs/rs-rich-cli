@@ -4,6 +4,8 @@ release has one, and nothing breaks when it does not)."""
 
 import io
 import json
+import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -158,6 +160,45 @@ class RepoUrl(unittest.TestCase):
         self.assertTrue(docs.repo_url().startswith("https://github.com/"))
         self.assertFalse(docs.repo_url().endswith("/"))
 
+
+# Runs the 404 page's script under Node with a fake location for each path,
+# printing the "Go to the documentation" link and where it redirects.
+RUN_404 = r"""
+const html = require("fs").readFileSync(process.argv[1], "utf8");
+const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
+const out = {};
+for (const pathname of process.argv.slice(2)) {
+  const home = { href: "" }; let went = null;
+  const location = { pathname, search: "?q=1", hash: "#h", replace: (u) => { went = u; } };
+  new Function("location", "document", script)(location, { getElementById: () => home });
+  out[pathname] = [home.href, went];
+}
+console.log(JSON.stringify(out));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "needs Node")
+class NotFound(unittest.TestCase):
+    """The 404 page works where the site is mounted: under site_url's path
+    (GitHub Pages, /rs-rich-cli/) and at the root (Cloudflare)."""
+
+    def run_page(self, *paths):
+        with tempfile.TemporaryDirectory() as out:
+            docs.not_found(Path(out), "https://example.github.io/rs-rich-cli/", ["dev", "0.1.0"], "0.1.0")
+            result = subprocess.run(["node", "-e", RUN_404, str(Path(out) / "404.html"), *paths],
+                                    capture_output=True, text=True, check=True)
+        return json.loads(result.stdout)
+
+    def test_under_site_url_path(self):
+        seen = self.run_page("/rs-rich-cli/guide/x/", "/rs-rich-cli/0.1.0/nope/")
+        self.assertEqual(seen["/rs-rich-cli/guide/x/"], ["/rs-rich-cli/", "/rs-rich-cli/0.1.0/guide/x/?q=1#h"])
+        self.assertEqual(seen["/rs-rich-cli/0.1.0/nope/"], ["/rs-rich-cli/", None])
+
+    def test_at_the_root(self):
+        seen = self.run_page("/guide/x/", "/dev/nope/", "/")
+        self.assertEqual(seen["/guide/x/"], ["/", "/0.1.0/guide/x/?q=1#h"])
+        self.assertEqual(seen["/dev/nope/"], ["/", None])
+        self.assertEqual(seen["/"], ["/", None])
 
 if __name__ == "__main__":
     unittest.main()
