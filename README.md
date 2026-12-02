@@ -53,22 +53,23 @@ console.print_str("[bold red]Hello[/] [green]World[/] — 42");
 [Getting started](docs/getting-started.md) has a complete program; the
 [tutorial](docs/tutorial/index.md) builds up from there.
 
-## New in 0.0.27
+## New in 0.0.28
 
-Published on 2026-11-18 ([release notes](docs/releases/0.0.27.md)), the
-last point release before 0.1.0's API review:
+To be published ([release notes](docs/releases/0.0.28.md)), one more point
+release before 0.1.0's API review:
 
-- **[Noctiluca](docs/guide/noctiluca.md)'s video is smooth:** with a
-  release build, Kitty's frame intervals have a p95 of 44.9 ms and no frame
-  blanks its region in any protocol. A live stream's video no longer
-  freezes (#890), and the browser recovers when Chrome exits or a page
-  crashes, saying why once.
-- **Shops and chat** read better (native ratings, one-row bars, chat
-  badges as text), and 0.0.26's real-site faults #889, #891 and #892 are
-  fixed.
-- **intuiTUIve:** widgets for clicks, notices, steps, chips, accordions,
-  pagers and range sliders, toasts with buttons and a history, and
-  streaming Markdown's last limits (#797).
+- **[Cornacai](docs/guide/cornacai.md) works with Claude's adapter**
+  (`claude-agent-acp`): signing in from a terminal, permission prompts
+  that say what will happen and why, changes reviewed as diffs, modes,
+  queued follow-ups, and cancellation and restarts you can see.
+- **Pictures in real pixels:** Kitty and iTerm2 images in rs-rich-art and
+  `rich image --image-mode kitty|iterm` (#707).
+- **Core:** hidden input and your own checks in prompts, as upstream's
+  `password=True` and `process_response` (#912, #913).
+- **intuiTUIve and Interact:** a board, charts with a cursor, a colour
+  picker, `text-opacity`; show more, table columns and several files from
+  one picker. Also copy as Markdown, HTML or text (#370), Polars
+  DataFrames (#700), and Noctiluca's busy live pages without pauses.
 
 The [changelog](CHANGELOG.md) lists every change.
 
