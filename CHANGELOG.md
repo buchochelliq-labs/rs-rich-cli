@@ -18,6 +18,14 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   App's secrets keep their names, `TRIM_CI_APP_CLIENT_ID` and
   `TRIM_CI_APP_PRIVATE_KEY`.
 
+### Infrastructure: rab v2.4.4
+
+- The vendored release kit moves to rab v2.4.4, which fixes the docs deploy's
+  failing `verify`. It was not caching: Cloudflare Web Analytics adds its beacon
+  `<script>` to an HTML page fetched without an `Accept` header, which `verify`'s
+  fetch sent none of, so the served `index.html` never matched the build on
+  either target. `verify` now asks for `*/*`.
+
 ### Infrastructure: rab v2.4.3
 
 - The vendored release kit moves to rab v2.4.3: when a deploy's `verify` finds a
