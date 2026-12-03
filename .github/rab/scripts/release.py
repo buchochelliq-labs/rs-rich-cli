@@ -190,7 +190,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
-VERSION = "2.4.3"
+VERSION = "2.4.4"
 CONFIG = "rab.yml"
 # release-kit 1.x's name for it: still read, with a warning, until rab 3.0.0.
 OLD_CONFIG = "release-kit.yml"
@@ -3481,8 +3481,12 @@ def site_fetch(url):
     """(status, body, details) of a GET, with no cache in between. `details`
     names the address the request ended at (after redirects) and the
     response's caching and serving headers, for `verify` to show when what
-    was served is not what was built."""
-    request = Request(url, headers={"User-Agent": USER_AGENT, "Cache-Control": "no-cache"})
+    was served is not what was built.
+
+    It asks for `*/*`: with no `Accept`, Cloudflare treats the request as a
+    browser's and Web Analytics adds its beacon `<script>` to an HTML page,
+    so the page served is not the one deployed."""
+    request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*", "Cache-Control": "no-cache"})
 
     def details(response, headers):
         found = {"url": response.geturl()} if hasattr(response, "geturl") else {}
