@@ -81,7 +81,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: buchochelliq-labs/rs-trim-ci
-          ref: 9bb3842772702428c8c0c3f48542b3ca3937ec6f # main (rs-trim-ci #1)
+          ref: 6384cdfe44ef016d49f10d65ec90b49af6ca2575 # main (rs-trim-ci #3)
           token: ${{ steps.app-token.outputs.token }}
           path: .rs-trim-ci
           persist-credentials: false
@@ -1204,7 +1204,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: buchochelliq-labs/rs-trim-ci
-          ref: 9bb3842772702428c8c0c3f48542b3ca3937ec6f # main (rs-trim-ci #1)
+          ref: 6384cdfe44ef016d49f10d65ec90b49af6ca2575 # main (rs-trim-ci #3)
           token: ${{ steps.app-token.outputs.token }}
           path: .rs-trim-ci
           persist-credentials: false
