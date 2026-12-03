@@ -9,6 +9,14 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Infrastructure: rab v2.4.3
+
+- The vendored release kit moves to rab v2.4.3: when a deploy's `verify` finds a
+  file that is not as built, it now shows what was served (its first bytes, the
+  address after redirects, and the serving and caching headers). The GitHub
+  Pages docs deploy's `verify` still fails while the site itself is right; the
+  next failure will show what GitHub's runners are served.
+
 ## 0.0.28 cohort — to be published
 
 To be published from `main` by one `release.yml` run on rab v2.4.2 (tag
