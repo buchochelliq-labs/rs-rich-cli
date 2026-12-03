@@ -40,9 +40,11 @@ Noctiluca's busy live pages, code editors and sidebars. See
 
 - The vendored release kit moves to rab v2.4.2: the GitHub Pages docs deploy
   now waits up to 15 minutes (was 5) for Pages to serve the new site before
-  `verify` fails. Pages took 6–14 minutes to switch after `deploy-pages`
-  reported success, so both of 2 December's docs deploys failed verification
-  although the site was right minutes later.
+  `verify` fails. The longer wait did not fix the docs deploys' failing
+  `verify`: GitHub's runners were served an old `index.html` for the whole
+  15 minutes, while the site served the new one elsewhere, so the cause is
+  what the runners are served, not how long Pages takes to switch. Still
+  open; the Pages deploy itself succeeds.
 
 ### Infrastructure: CI runs only what a pull request affects (rs-trim-ci)
 
