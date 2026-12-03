@@ -1,4 +1,4 @@
-# rs-trim-ci (https://github.com/buchochelliq-labs/rs-trim-ci): which CI jobs
+# iq-ci (https://github.com/buchochelliq-labs/iq-ci): which CI jobs
 # a pull request needs. `ci.yml`'s `trim` job plans the run from this file;
 # every other job runs only when its plan says so, and `ci-ok` checks each
 # job's result against the plan (skipped is not failure; missing is not
@@ -14,17 +14,17 @@
 # directory to make a full run go away: claiming a file for the wrong job is
 # how a needed job gets skipped.
 #
-#   python3 -m pip install ... (none); the action builds or downloads rs-trim-ci
-#   rs-trim-ci plan --base origin/main            what this branch would run
-#   rs-trim-ci check-config                       every package named here exists
+#   python3 -m pip install ... (none); the action builds or downloads iq-ci
+#   iq-ci plan --base origin/main            what this branch would run
+#   iq-ci check-config                       every package named here exists
 version: 1
 
 full-run:
   paths:
     # The workflow and the planner's own inputs.
     - .github/workflows/ci.yml
-    - trim.yml
-    - .github/trim-rules.toml
+    - iq-ci.yml
+    - .github/iq-ci-rules.toml
     # Cargo's and the toolchain's configuration reach every build (the Cargo
     # provider also runs everything for the workspace Cargo.toml).
     - .cargo/**
@@ -89,7 +89,7 @@ providers:
   cargo:
     # Files outside a crate that a crate's tests read (found with
     # `grep -rn '"\.\./'` over crates/*/{src,tests,build.rs}).
-    rules: .github/trim-rules.toml
+    rules: .github/iq-ci-rules.toml
     # `cargo test -p <affected>` adds the fewest unaffected crates whose
     # builds turn on the features the whole workspace would (Cargo unifies
     # features across the packages it builds), so an affected crate is

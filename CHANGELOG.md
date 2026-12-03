@@ -9,6 +9,23 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Infrastructure: rs-trim-ci is now iq-ci
+
+- The CI planner was renamed to iq-ci ("intelligent CI"), at
+  <https://github.com/buchochelliq-labs/iq-ci>. CI checks it out from there, at
+  iq-ci #4's merge; `trim.yml` is now `iq-ci.yml` and `.github/trim-rules.toml`
+  is `.github/iq-ci-rules.toml`; the plan job is `plan the run (iq-ci)`. The
+  App's secrets keep their names, `TRIM_CI_APP_CLIENT_ID` and
+  `TRIM_CI_APP_PRIVATE_KEY`.
+
+### Infrastructure: rab v2.4.3
+
+- The vendored release kit moves to rab v2.4.3: when a deploy's `verify` finds a
+  file that is not as built, it now shows what was served (its first bytes, the
+  address after redirects, and the serving and caching headers). The GitHub
+  Pages docs deploy's `verify` still fails while the site itself is right; the
+  next failure will show what GitHub's runners are served.
+
 ## 0.0.28 cohort — to be published
 
 To be published from `main` by one `release.yml` run on rab v2.4.2 (tag
@@ -40,9 +57,11 @@ Noctiluca's busy live pages, code editors and sidebars. See
 
 - The vendored release kit moves to rab v2.4.2: the GitHub Pages docs deploy
   now waits up to 15 minutes (was 5) for Pages to serve the new site before
-  `verify` fails. Pages took 6–14 minutes to switch after `deploy-pages`
-  reported success, so both of 2 December's docs deploys failed verification
-  although the site was right minutes later.
+  `verify` fails. The longer wait did not fix the docs deploys' failing
+  `verify`: GitHub's runners were served an old `index.html` for the whole
+  15 minutes, while the site served the new one elsewhere, so the cause is
+  what the runners are served, not how long Pages takes to switch. Still
+  open; the Pages deploy itself succeeds.
 
 ### Infrastructure: CI runs only what a pull request affects (rs-trim-ci)
 

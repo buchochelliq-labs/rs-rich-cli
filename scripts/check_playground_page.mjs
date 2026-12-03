@@ -263,8 +263,17 @@ async function main() {
     check(moving, "an animated app keeps drawing on its ticks");
     await page.locator(`${app("meters")}`).locator("xpath=preceding-sibling::div[contains(@class,'rp-editor')][1]")
       .getByRole("button", { name: "Stop" }).click();
-    const stopped = await rowsText("meters");
-    await page.waitForTimeout(500);
+    // A frame the worker posted before Stop, or xterm's pending render, can
+    // still land just after the click: let the terminal settle (two reads
+    // 200 ms apart agree, within 3 s), then require it to stay put.
+    let stopped = await rowsText("meters");
+    for (let waited = 0; waited < 3000; waited += 200) {
+      await page.waitForTimeout(200);
+      const now = await rowsText("meters");
+      if (now === stopped) break;
+      stopped = now;
+    }
+    await page.waitForTimeout(1000);
     check((await rowsText("meters")) === stopped, "Stop ends the app's worker: its terminal stops changing");
 
     // A version built without the module: no stamp, no button.

@@ -130,6 +130,32 @@ Zensical rebases every `href` and `src` in a page from its source file to the
 built page. `poster` is the exception, left as written, so it is relative to
 the built page's URL.
 
+### What CI runs on a pull request
+
+CI plans each pull request with [iq-ci](https://github.com/buchochelliq-labs/iq-ci):
+`iq-ci.yml` maps paths to the jobs, matrix entries and Cargo packages a change
+needs, `plan the run (iq-ci)` works out the plan, and `ci-ok` checks each
+job's result against it. Pushes to `main`, release gates and any change to
+`ci.yml` run everything. When the planner cannot run, the job warns
+"iq-ci did not plan this run" and plans a full run, so a trimmed run is
+never the price of a broken planner.
+
+iq-ci is private, so CI checks it out with a token from the **iq-ci
+GitHub App**. Setting it up (once, by the maintainer):
+
+1. **Install the App on `buchochelliq-labs/iq-ci`**, the repository
+   CI reads, with *Contents: read*. An installation on `rs-rich-cli` alone
+   does not work: minting the token then fails with `Not Found` for
+   `repos/buchochelliq-labs/iq-ci/installation`, and every pull request
+   falls back to a full run.
+2. **Add its credentials to `rs-rich-cli`**, the repository whose CI mints
+   the token: the Actions secrets `TRIM_CI_APP_CLIENT_ID` (the App's client
+   ID) and `TRIM_CI_APP_PRIVATE_KEY` (a private key from the App's settings,
+   the whole PEM).
+3. **Optionally, the same two as Dependabot secrets.** Dependabot's pull
+   requests cannot read Actions secrets, so without them they always run in
+   full. Pull requests from forks get no secrets and always run in full.
+
 ## Deviations
 
 If you must deviate from upstream in core, it goes behind an off-by-default Cargo

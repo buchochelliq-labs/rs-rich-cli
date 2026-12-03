@@ -31,13 +31,13 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  # rs-trim-ci (trim.yml): which jobs this change needs. Pull requests run
+  # iq-ci (iq-ci.yml): which jobs this change needs. Pull requests run
   # the jobs their changed crates (and everything depending on them) and
   # changed paths feed; pushes to main, tags, manual runs and the release's
   # workflow_call run everything. Every job below waits for this plan, and
   # `ci-ok` checks each result against it.
   trim:
-    name: plan the run (rs-trim-ci)
+    name: plan the run (iq-ci)
     runs-on: ubuntu-24.04
     outputs:
       # The tool's plan, or the fallback's full run (one of the two is set).
@@ -54,16 +54,16 @@ jobs:
           # The merge base with the pull request's base.
           fetch-depth: 0
 
-      # rs-trim-ci is private while the org dogfoods it, and a public
+      # iq-ci is private while the org dogfoods it, and a public
       # repository cannot use a private repository's action, so it is
-      # checked out with a token from the Trim CI GitHub App:
-      # installed on buchochelliq-labs/rs-trim-ci only, Contents: read, its
+      # checked out with a token from the iq-ci GitHub App:
+      # installed on buchochelliq-labs/iq-ci only, Contents: read, its
       # client ID and key in the repository secrets TRIM_CI_APP_CLIENT_ID
       # and TRIM_CI_APP_PRIVATE_KEY. The token lasts an hour and is
       # narrowed here to that one repository and permission. Runs without
       # the secrets (Dependabot unless both are also Dependabot secrets,
       # fork pull requests) fall back to a full run below.
-      - name: Mint a token to read rs-trim-ci
+      - name: Mint a token to read iq-ci
         id: app-token
         continue-on-error: true
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
@@ -71,19 +71,19 @@ jobs:
           client-id: ${{ secrets.TRIM_CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.TRIM_CI_APP_PRIVATE_KEY }}
           owner: buchochelliq-labs
-          repositories: rs-trim-ci
+          repositories: iq-ci
           permission-contents: read
 
-      - name: Check out rs-trim-ci
+      - name: Check out iq-ci
         id: tool
         if: steps.app-token.outcome == 'success'
         continue-on-error: true
         uses: actions/checkout@v7
         with:
-          repository: buchochelliq-labs/rs-trim-ci
-          ref: 9bb3842772702428c8c0c3f48542b3ca3937ec6f # main (rs-trim-ci #1)
+          repository: buchochelliq-labs/iq-ci
+          ref: 3bf4ef9f8d61046a1a72a990672f5663834f1623 # main (iq-ci #4, the rename)
           token: ${{ steps.app-token.outputs.token }}
-          path: .rs-trim-ci
+          path: .iq-ci
           persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@stable
@@ -98,22 +98,22 @@ jobs:
       - id: trim
         if: steps.tool.outcome == 'success'
         continue-on-error: true
-        uses: ./.rs-trim-ci
+        uses: ./.iq-ci
         with:
           # A release re-runs this gate on its tagged commit: everything.
           full: ${{ inputs.checkout_ref && 'release gate (workflow_call)' || '' }}
 
-      # No planner: every job in trim.yml, every matrix entry, the whole
+      # No planner: every job in iq-ci.yml, every matrix entry, the whole
       # workspace. ci-ok then requires every job to succeed.
       - id: fallback
         if: steps.trim.outcome != 'success'
-        name: Plan a full run without rs-trim-ci
+        name: Plan a full run without iq-ci
         run: |
-          echo "::warning::rs-trim-ci did not plan this run (no Trim CI App token, or it failed): running everything."
+          echo "::warning::iq-ci did not plan this run (no iq-ci App token, or it failed): running everything."
           python3 -m pip install --quiet pyyaml
           python3 - >> "$GITHUB_OUTPUT" <<'PY'
           import json, subprocess, yaml
-          jobs = yaml.safe_load(open("trim.yml"))["jobs"]
+          jobs = yaml.safe_load(open("iq-ci.yml"))["jobs"]
           meta = json.loads(subprocess.check_output(["cargo", "metadata", "--no-deps", "--format-version", "1"]))
           members = set(meta["workspace_members"])
           print("full=true")
@@ -241,7 +241,7 @@ jobs:
       - name: Format
         run: cargo fmt --all --check
 
-      # The affected crates (with any trim.yml adds for feature
+      # The affected crates (with any iq-ci.yml adds for feature
       # unification), or `--workspace` on a full run.
       - name: Clippy
         env:
@@ -348,7 +348,7 @@ jobs:
       CARGO_PROFILE_TEST_DEBUG: "0"
     strategy:
       fail-fast: false
-      # The entries (and their comments) live in trim.yml's `jobs.features`;
+      # The entries (and their comments) live in iq-ci.yml's `jobs.features`;
       # a pull request gets the entries of its affected crates.
       matrix: ${{ fromJSON(needs.trim.outputs.matrices)['features'] }}
     steps:
@@ -393,7 +393,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      # The entries (and their comments) live in trim.yml's `jobs.avif`;
+      # The entries (and their comments) live in iq-ci.yml's `jobs.avif`;
       # a pull request gets the entries of its affected crates.
       matrix: ${{ fromJSON(needs.trim.outputs.matrices)['avif'] }}
     steps:
@@ -1175,9 +1175,9 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    # `trim` and every job trim.yml plans. `backends` was missing from this
+    # `trim` and every job iq-ci.yml plans. `backends` was missing from this
     # list before (its failures did not reach ci-ok); verify below now fails
-    # on any trim.yml job left out of `needs`.
+    # on any iq-ci.yml job left out of `needs`.
     needs: [trim, check, features, avif, backends, macos, msrv, parity, release-tests, api, windows-pager, windows-web, packages, mermaid-cli, tapes, guide-screenshots, ratatui-gate, paint-bench, wasm, wasm-plugins-release, plugin-compatibility, browser]
     # `always()` so this reports failure rather than being skipped when a
     # dependency fails — a skipped required check blocks the PR forever.
@@ -1185,7 +1185,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       # The same App token as `trim` (see there).
-      - name: Mint a token to read rs-trim-ci
+      - name: Mint a token to read iq-ci
         id: app-token
         if: needs.trim.outputs.plan != ''
         continue-on-error: true
@@ -1194,28 +1194,28 @@ jobs:
           client-id: ${{ secrets.TRIM_CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.TRIM_CI_APP_PRIVATE_KEY }}
           owner: buchochelliq-labs
-          repositories: rs-trim-ci
+          repositories: iq-ci
           permission-contents: read
 
-      - name: Check out rs-trim-ci
+      - name: Check out iq-ci
         id: tool
         if: steps.app-token.outcome == 'success'
         continue-on-error: true
         uses: actions/checkout@v7
         with:
-          repository: buchochelliq-labs/rs-trim-ci
-          ref: 9bb3842772702428c8c0c3f48542b3ca3937ec6f # main (rs-trim-ci #1)
+          repository: buchochelliq-labs/iq-ci
+          ref: 3bf4ef9f8d61046a1a72a990672f5663834f1623 # main (iq-ci #4, the rename)
           token: ${{ steps.app-token.outputs.token }}
-          path: .rs-trim-ci
+          path: .iq-ci
           persist-credentials: false
 
       # Each job's result against trim's plan: a job the plan ran must have
-      # succeeded; a job it did not need may be skipped; a trim.yml job
+      # succeeded; a job it did not need may be skipped; an iq-ci.yml job
       # missing from `needs` fails (missing is not success), and so does a
       # failed or absent plan.
       - name: Every job the change needed succeeded
         if: steps.tool.outcome == 'success'
-        uses: ./.rs-trim-ci
+        uses: ./.iq-ci
         with:
           command: verify
           workflow: ci.yml
