@@ -9,6 +9,15 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Infrastructure: rs-trim-ci is now iq-ci
+
+- The CI planner was renamed to iq-ci ("intelligent CI"), at
+  <https://github.com/buchochelliq-labs/iq-ci>. CI checks it out from there, at
+  iq-ci #4's merge; `trim.yml` is now `iq-ci.yml` and `.github/trim-rules.toml`
+  is `.github/iq-ci-rules.toml`; the plan job is `plan the run (iq-ci)`. The
+  App's secrets keep their names, `TRIM_CI_APP_CLIENT_ID` and
+  `TRIM_CI_APP_PRIVATE_KEY`.
+
 ### Infrastructure: rab v2.4.3
 
 - The vendored release kit moves to rab v2.4.3: when a deploy's `verify` finds a

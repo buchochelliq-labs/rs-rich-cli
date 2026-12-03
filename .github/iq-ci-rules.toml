@@ -1,4 +1,4 @@
-# Determinator path rules for rs-trim-ci's Cargo provider (trim.yml's
+# Determinator path rules for iq-ci's Cargo provider (iq-ci.yml's
 # `providers.cargo.rules`; format: https://docs.rs/determinator, "rules").
 #
 # Each rule maps a file outside a crate to the crate whose tests read it, so
@@ -40,7 +40,7 @@ globs = ["LICENSE"]
 mark-changed = ["rs-rich"]
 
 # The dylib plugin fixture is built with a copy of the workspace lockfile.
-# `fallthrough`: the lockfile still goes on to rs-trim-ci's own rule, which
+# `fallthrough`: the lockfile still goes on to iq-ci's own rule, which
 # compares the base and head dependency graphs.
 [[path-rule]]
 globs = ["Cargo.lock"]
