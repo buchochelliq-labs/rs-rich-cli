@@ -271,3 +271,5 @@ Please [open an issue](https://github.com/buchochelliq-labs/rs-rich-cli/issues)
 with the exact command, the input if you can share it, and what you expected. If
 it is a *parity* difference from Python `rich`, [Reporting a parity
 bug](parity.md#reporting-a-parity-bug) explains what makes those reports useful.
+
+<!-- Trim CI measurement: a docs-only change, not for merging. -->
