@@ -3,7 +3,20 @@
 Status: handoff note, updated when a session ends mid-round. The loop and its
 rules are in [the demo gaps](intuituive-demo-gaps.md).
 
-## Where things stand (2026-12-01)
+## Where things stand (2026-12-02)
+
+- **0.0.28 is in release**, a point release before 0.1.0 as 0.0.26 and
+  0.0.27 were, chosen by the maintainer for what merged after 0.0.27
+  (including #935, the Trim CI pin). The release PR, on
+  `claude/release-0.0.28`, sets every package back from 0.1.0 to its
+  0.0.27 version plus one patch (core 0.0.18 to CLI 0.0.28, `rs-rich`
+  0.0.16 on PyPI) and adds [the release notes](../releases/0.0.28.md).
+- **After the merge:** `python3 .github/rab/scripts/release.py tag` on
+  `main`, with the maintainer's go-ahead; then the publication notes and
+  the commit that opens 0.1.0 again (adding 0.0.28's line to
+  `docs-versions.toml`); then 0.1.0's API review.
+
+## Where things stood (2026-12-01)
 
 - **Cornacai's next round is on `claude/cornacai-next`** (not merged; no
   PR opened):
