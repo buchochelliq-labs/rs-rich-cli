@@ -9,6 +9,41 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## 0.0.28 cohort — to be published
+
+To be published from `main` by one `release.yml` run on rab v2.4.2 (tag
+`release-0.0.28`): core 0.0.18 / macros 0.0.12 / plugin API 0.0.12 /
+art 0.0.21 / diagram 0.0.11 / mermaid 0.0.14 / lumis 0.0.12 / ext 0.0.25 /
+micro 0.0.14 / record 0.0.16 / interact 0.0.16 / ratatui 0.0.13 /
+intuituive 0.0.13 / embed 0.0.11 / web 0.0.11 / data 0.0.12 /
+marketplace 0.0.7 / acp 0.0.5 / noctiluca 0.0.7 / cornacai 0.0.5 /
+CLI 0.0.28, and `rs-rich` 0.0.16 on PyPI (`python-v0.0.16`, same commit).
+One more point release before 0.1.0's API review, for what merged after
+0.0.27: Cornacai works with Claude's adapter (terminal sign-in, prompts
+that say what will happen, changes reviewed as diffs, modes, queued
+follow-ups, a long conversation that keeps your place, recovery you can
+see); Kitty and iTerm2 images; core's hidden input and your own checks
+(upstream parity); intuiTUIve's board, charts with a cursor, colour picker
+and `text-opacity`; Interact's show more, table columns and several files
+from one picker; copy as Markdown, HTML or text; Polars DataFrames;
+Noctiluca's busy live pages, code editors and sidebars. See
+[the release notes](docs/releases/0.0.28.md).
+
+### Infrastructure: the docs on their own domain
+
+- The docs' Cloudflare copy is served at <https://rs-rich.buchochelliq-labs.com/>
+  (a Custom Domain on the `rs-rich-docs` Worker) instead of its workers.dev
+  address. The GitHub Pages copy, <https://buchochelliq-labs.com/rs-rich-cli/>,
+  stays the canonical address (`site_url`) for now.
+
+### Infrastructure: rab v2.4.2
+
+- The vendored release kit moves to rab v2.4.2: the GitHub Pages docs deploy
+  now waits up to 15 minutes (was 5) for Pages to serve the new site before
+  `verify` fails. Pages took 6–14 minutes to switch after `deploy-pages`
+  reported success, so both of 2 December's docs deploys failed verification
+  although the site was right minutes later.
+
 ### Infrastructure: CI runs only what a pull request affects (rs-trim-ci)
 
 - Pull requests plan their CI with rs-trim-ci (#934): the jobs, matrix entries
@@ -159,7 +194,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   `EncodeFailed`. `picture::Pixels::detect` shares the detection.
   **Breaking** for code that matches `ImageMode` or `ImageArtError`
   exhaustively or builds `RenderCapabilities` without
-  `..Default::default()`: rs-rich-art needs a minor bump (0.2.0).
+  `..Default::default()`; rs-rich-art 0.0.21 ships it (every 0.0.x bump
+  is a breaking one).
 - **rich-cli: `--image-mode kitty|iterm`** for `rich image`/`--image` and
   `--diff`, and `auto` reading rs-rich-ext's `GraphicsEnvironment` (with
   `RICH_GRAPHICS`, and the cell size from the window, `RICH_CELL_PIXELS`
@@ -614,13 +650,6 @@ From the maintainer's first run with Claude's adapter (`claude-agent-acp`).
 - rs-rich-acp: `ClientCapabilities::terminal_sign_in` and
   `AuthCapabilities` (`auth.terminal`); `AuthMethod::args`, the arguments
   of a `terminal` method, and `AuthMethod::in_terminal`.
-
-### Versions: 0.1.0 opened
-
-- Every package moves to 0.1.0 after 0.0.27's publication, as the plan to
-  1.0.0's stage 3 says: the internal requirements are written `"0.1.0"`
-  (Cargo's caret holds them to `>=0.1.0, <0.2.0`), and `rs-rich` on PyPI
-  is 0.1.0. `rab.yml` names the release 0.1.0.
 
 ## 0.0.27 cohort — published 2026-11-18
 

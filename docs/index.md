@@ -50,23 +50,24 @@ topic and a widget index.
 
 </div>
 
-## New in 0.0.27
+## New in 0.0.28
 
 ![Memo, intuiTUIve's elephant, in the cartoon look](assets/intuituive/mascot/memo-cartoon.svg){ .tui-mascot width="128" }
-0.0.27, published on 2026-11-18 ([release notes](releases/0.0.27.md)), is the
-last point release before 0.1.0's API review: it makes Noctiluca's video
-smooth and its browser recoverable.
+0.0.28 ([release notes](releases/0.0.28.md)) is one more point release
+before 0.1.0's API review, for what merged after 0.0.27.
 
-- **[Noctiluca](guide/noctiluca.md):** smooth video with a release build
-  (Kitty's frame intervals p95 44.9 ms), a live stream that no longer
-  freezes (#890), and a browser that recovers when Chrome exits or a page
-  crashes.
-- **intuiTUIve:** widgets for clicks, notices, steps, chips, accordions,
-  pagers and range sliders, and toasts with buttons and a history.
-- **Also:** shops and chat read better, and 0.0.26's real-site faults are
-  fixed.
+- **Cornacai** works with Claude's adapter: terminal sign-in, permission
+  prompts that say what will happen and why, changes reviewed as diffs,
+  modes, queued follow-ups and recovery you can see.
+- **Pictures in real pixels:** Kitty and iTerm2 images in rs-rich-art and
+  `rich image`.
+- **Core:** hidden input and your own checks in prompts (upstream parity).
+- **intuiTUIve:** a board, charts with a cursor, a colour picker and
+  `text-opacity`. **Interact:** show more, table columns and several files
+  from one picker. Also copy as Markdown, HTML or text, Polars
+  DataFrames, and Noctiluca's busy live pages.
 
-Earlier releases are under [Releases](releases/0.0.27.md) in the
+Earlier releases are under [Releases](releases/0.0.28.md) in the
 navigation; the [roadmap](ROADMAP.md) says what comes next.
 
 ### Which version are these docs for?
@@ -236,27 +237,27 @@ published or not. Each crate versions independently; see
 <!-- BEGIN MANIFEST VERSIONS -->
 | Package | Manifest version |
 |---|---|
-| [`rs-rich`](https://crates.io/crates/rs-rich) | `0.1.0` |
-| [`rs-rich-plugin-api`](https://crates.io/crates/rs-rich-plugin-api) | `0.1.0` |
-| [`rs-rich-macros`](https://crates.io/crates/rs-rich-macros) | `0.1.0` |
-| [`rs-rich-ext`](https://crates.io/crates/rs-rich-ext) | `0.1.0` |
-| [`rs-rich-cli`](https://crates.io/crates/rs-rich-cli) | `0.1.0` |
-| [`rs-rich-art`](https://crates.io/crates/rs-rich-art) | `0.1.0` |
-| [`rs-rich-mermaid`](https://crates.io/crates/rs-rich-mermaid) | `0.1.0` |
-| [`rs-rich-lumis`](https://crates.io/crates/rs-rich-lumis) | `0.1.0` |
-| [`rs-rich-record`](https://crates.io/crates/rs-rich-record) | `0.1.0` |
-| [`rs-rich-interact`](https://crates.io/crates/rs-rich-interact) | `0.1.0` |
-| [`rs-rich-micro`](https://crates.io/crates/rs-rich-micro) | `0.1.0` |
-| [`rs-rich-diagram`](https://crates.io/crates/rs-rich-diagram) | `0.1.0` |
-| [`rs-rich-data`](https://crates.io/crates/rs-rich-data) | `0.1.0` |
-| [`rs-rich-ratatui`](https://crates.io/crates/rs-rich-ratatui) | `0.1.0` |
-| [`rs-rich-intuituive`](https://crates.io/crates/rs-rich-intuituive) | `0.1.0` |
-| [`rs-rich-web`](https://crates.io/crates/rs-rich-web) | `0.1.0` |
-| [`rs-rich-embed`](https://crates.io/crates/rs-rich-embed) | `0.1.0` |
-| [`rs-rich-marketplace`](https://crates.io/crates/rs-rich-marketplace) | `0.1.0` |
-| [`rs-rich-acp`](https://crates.io/crates/rs-rich-acp) | `0.1.0` |
-| [`noctiluca`](https://crates.io/crates/noctiluca) | `0.1.0` |
-| [`cornacai`](https://crates.io/crates/cornacai) | `0.1.0` |
+| [`rs-rich`](https://crates.io/crates/rs-rich) | `0.0.18` |
+| [`rs-rich-plugin-api`](https://crates.io/crates/rs-rich-plugin-api) | `0.0.12` |
+| [`rs-rich-macros`](https://crates.io/crates/rs-rich-macros) | `0.0.12` |
+| [`rs-rich-ext`](https://crates.io/crates/rs-rich-ext) | `0.0.25` |
+| [`rs-rich-cli`](https://crates.io/crates/rs-rich-cli) | `0.0.28` |
+| [`rs-rich-art`](https://crates.io/crates/rs-rich-art) | `0.0.21` |
+| [`rs-rich-mermaid`](https://crates.io/crates/rs-rich-mermaid) | `0.0.14` |
+| [`rs-rich-lumis`](https://crates.io/crates/rs-rich-lumis) | `0.0.12` |
+| [`rs-rich-record`](https://crates.io/crates/rs-rich-record) | `0.0.16` |
+| [`rs-rich-interact`](https://crates.io/crates/rs-rich-interact) | `0.0.16` |
+| [`rs-rich-micro`](https://crates.io/crates/rs-rich-micro) | `0.0.14` |
+| [`rs-rich-diagram`](https://crates.io/crates/rs-rich-diagram) | `0.0.11` |
+| [`rs-rich-data`](https://crates.io/crates/rs-rich-data) | `0.0.12` |
+| [`rs-rich-ratatui`](https://crates.io/crates/rs-rich-ratatui) | `0.0.13` |
+| [`rs-rich-intuituive`](https://crates.io/crates/rs-rich-intuituive) | `0.0.13` |
+| [`rs-rich-web`](https://crates.io/crates/rs-rich-web) | `0.0.11` |
+| [`rs-rich-embed`](https://crates.io/crates/rs-rich-embed) | `0.0.11` |
+| [`rs-rich-marketplace`](https://crates.io/crates/rs-rich-marketplace) | `0.0.7` |
+| [`rs-rich-acp`](https://crates.io/crates/rs-rich-acp) | `0.0.5` |
+| [`noctiluca`](https://crates.io/crates/noctiluca) | `0.0.7` |
+| [`cornacai`](https://crates.io/crates/cornacai) | `0.0.5` |
 <!-- END MANIFEST VERSIONS -->
 
 ## Where next
