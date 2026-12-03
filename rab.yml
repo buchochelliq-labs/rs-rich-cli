@@ -1,7 +1,7 @@
 # rab, the Release Asset Bundle (formerly release-kit;
 # https://github.com/buchochelliq-labs/release-asset-bundle): every package
 # this repository publishes, its version, and the order to publish in. The kit
-# is installed under .github/rab/ (v2.4.3; reinstall from a rab release to
+# is installed under .github/rab/ (v2.4.4; reinstall from a rab release to
 # update it, never edit it)
 # and documented in docs/BRANCHING.md, the release skill and
 # https://buchochelliq-labs.github.io/release-asset-bundle/.
