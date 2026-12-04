@@ -379,7 +379,7 @@ def test_refusals_match_the_rust_host():
 
     with pytest.raises(p.PluginError) as old:
         registry.add_plugin(Old())
-    assert (old.value.kind, old.value.built_for, old.value.host) == ("incompatible_api", 0, 1)
+    assert (old.value.kind, old.value.built_for, old.value.host) == ("incompatible_api", 0, p.PLUGIN_API_VERSION)
     assert "built for plugin API 0" in str(old.value)
 
     class NoMetadata(p.Plugin):
