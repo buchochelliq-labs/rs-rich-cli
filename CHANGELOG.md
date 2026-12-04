@@ -16,6 +16,15 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   (Cargo's caret holds them to `>=0.1.0, <0.2.0`), and `rs-rich` on PyPI
   is 0.1.0. `rab.yml` names the release 0.1.0.
 
+### Infrastructure: rab v2.4.5
+
+- The vendored release kit moves to rab v2.4.5, the first rab release that rab
+  published itself. For this repository, nothing changes: `install` now records
+  the `vX.Y.Z` tag even when a `release-X.Y.Z` tag sits on the same commit,
+  and the template's new step for a release that builds a single artifact
+  does not apply here (every release builds several), so `release.yml` is
+  unchanged.
+
 ## 0.0.28 cohort — published 2026-12-03
 
 Published from `main` at `d0d212cc` (#933's merge, the lockfile's grouped
