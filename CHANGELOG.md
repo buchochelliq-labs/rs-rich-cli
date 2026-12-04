@@ -18,6 +18,15 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   App's secrets keep their names, `TRIM_CI_APP_CLIENT_ID` and
   `TRIM_CI_APP_PRIVATE_KEY`.
 
+### Infrastructure: rab v2.4.5
+
+- The vendored release kit moves to rab v2.4.5, the first rab release that rab
+  published itself. For this repository, nothing changes: `install` now records
+  the `vX.Y.Z` tag even when a `release-X.Y.Z` tag sits on the same commit,
+  and the template's new step for a release that builds a single artifact
+  does not apply here (every release builds several), so `release.yml` is
+  unchanged.
+
 ### Infrastructure: rab v2.4.4
 
 - The vendored release kit moves to rab v2.4.4, which fixes the docs deploy's
