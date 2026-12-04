@@ -51,6 +51,20 @@ Plugins register through the public contract in `rs-rich-plugin-api`
 default (0.0.13). The contract is versioned but not yet a stability promise;
 see [Extending](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/PLUGINS.md).
 
+## Versions
+
+rs-rich-ext's API names types of rs-rich, rs-rich-plugin-api and
+rs-rich-macros, so a major release of any of the three is a major release
+of rs-rich-ext:
+
+- **rs-rich** is not re-exported: depend on the rs-rich version
+  rs-rich-ext requires (`rich_ext::__private` is for macro expansions and
+  outside SemVer).
+- **rs-rich-plugin-api** is re-exported whole as `rich_ext::plugin` (and its
+  `environment` module as `rich_ext::environment`).
+- **rs-rich-macros** is required at exactly one version, and its macros are
+  re-exported at the root with the `macros` feature.
+
 ## Licence
 
 MIT.

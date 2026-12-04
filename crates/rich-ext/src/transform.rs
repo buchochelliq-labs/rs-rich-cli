@@ -9,7 +9,8 @@
 //! stage failed.
 //!
 //! Text transforms are the plugin-facing kind: they implement
-//! [`TextTransform`] from the plugin contract, so a plugin can register one
+//! [`TextTransform`] from the plugin contract (at
+//! `rich_ext::plugin::TextTransform`, its one path here), so a plugin can register one
 //! (see [`ExtensionRegistry::text_pipeline`](crate::ExtensionRegistry::text_pipeline)).
 //! Every [`TextTransform`] is also a `Transform<Text>`.
 //!
@@ -31,7 +32,7 @@ use std::fmt;
 
 use rich::{Style, Text};
 use rich_plugin_api::PluginError;
-pub use rich_plugin_api::TextTransform;
+use rich_plugin_api::TextTransform;
 
 /// Why a transform failed.
 #[derive(Clone, Debug, PartialEq, Eq)]

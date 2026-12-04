@@ -61,6 +61,23 @@
 //! assert!(out.contains("\x1b[1;36m7\x1b[0m"));
 //! ```
 //!
+//! ## The crates whose majors are this crate's
+//!
+//! rs-rich-ext's public API names types of three crates of this
+//! repository, so a major release of any of them is a major release of
+//! rs-rich-ext:
+//!
+//! - **rs-rich**: its types are everywhere in this API (`Console`,
+//!   `Renderable`, `Text`, `Style`, `Table`, …). rs-rich is not re-exported
+//!   (there is no `rich_ext::rich`; `__private` below is not API): depend on
+//!   the rs-rich version rs-rich-ext requires.
+//! - **rs-rich-plugin-api**: re-exported whole as [`plugin`], and its
+//!   `environment` module as [`environment`], and named in
+//!   [`ExtensionRegistry`]'s signatures.
+//! - **rs-rich-macros**: required at exactly one version (`=`), its macros
+//!   re-exported at the root with the `macros` feature; a change to them
+//!   ships as an rs-rich-ext release.
+//!
 //! ## Hidden items
 //!
 //! `#[doc(hidden)]` items, `__private` among them, are what macros expand
