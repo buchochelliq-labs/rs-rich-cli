@@ -322,12 +322,14 @@ domain component is one of these plugins (see
 [the demo gaps](design/intuituive-demo-gaps.md)). See
 [Terminal apps](guide/intuituive/index.md).
 
-rs-rich-ext's `filetype`, `fs`, `listing`, `open`, `file_ops`, `trash`,
-`git`, `archive`, `dsp` and `syntax` modules, written for its Yazi and
+intuiTUIve's `files` modules (`filetype`, `fs`, `listing`, `open`,
+`file_ops`, `trash`, `git` and `archive`, in rs-rich-ext until 0.1.0) and
+rs-rich-ext's `dsp` and `syntax` modules, written for the Yazi and
 scope-tui rebuilds, are rs-rich additions too; `syntax::preload`
 warms core's `SyntectHighlighter` through its public `CodeHighlighter`
 API, so core is unchanged. See
-[Files, spectra and warm-ups](guide/ext/files-and-signals.md).
+[A file manager's plumbing](guide/intuituive/plugins.md#a-file-managers-plumbing)
+and [Spectra and warm-ups](guide/ext/files-and-signals.md).
 
 ### Serving to a browser (rs-rich-web, not upstream)
 

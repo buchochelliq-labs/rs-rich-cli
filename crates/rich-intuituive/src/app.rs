@@ -125,7 +125,7 @@ fn editor_command() -> std::process::Command {
             command.args(words);
             command
         }
-        None => rich_ext::open::editor(),
+        None => crate::open::editor(),
     }
 }
 

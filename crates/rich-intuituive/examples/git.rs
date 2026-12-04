@@ -1587,7 +1587,7 @@ fn open_editor(gu: Gu, cx: &mut Ctx) {
 
 fn time_of(seconds: i64) -> String {
     let time = SystemTime::UNIX_EPOCH + Duration::from_secs(seconds.max(0) as u64);
-    let day = |t| rich_ext::fs::local_time(t, "%Y-%m-%d");
+    let day = |t| intuituive::files::fs::local_time(t, "%Y-%m-%d");
     let now = SystemTime::now();
     let ago = now.duration_since(time).unwrap_or_default().as_secs();
     if ago < 60 {
@@ -1595,7 +1595,7 @@ fn time_of(seconds: i64) -> String {
     } else if ago < 30 * 60 {
         format!("{:<10}", format!("{:0>2}m ago", ago / 60))
     } else if day(time) == day(now) {
-        rich_ext::fs::local_time(time, "%T  ")
+        intuituive::files::fs::local_time(time, "%T  ")
     } else {
         day(time)
     }
@@ -1687,7 +1687,7 @@ fn details_view(
             ("Author: ".into(), escape(&d.author)),
             (
                 "Date: ".into(),
-                escape(&rich_ext::fs::local_time(
+                escape(&intuituive::files::fs::local_time(
                     SystemTime::UNIX_EPOCH + Duration::from_secs(d.time.max(0) as u64),
                     "%Y-%m-%d %H:%M:%S",
                 )),

@@ -5,9 +5,9 @@
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use crate::files::git::GitStatus;
+use crate::files::listing::{Entry, Sort, read_dir};
 use rich::markup::escape;
-use rich_ext::git::GitStatus;
-use rich_ext::listing::{Entry, Sort, read_dir};
 
 use super::model::{DirModel, dir_model_with};
 use super::preview::{BinaryPreview, Preview, PreviewOptions, PreviewSettings, Previewer, preview};

@@ -350,7 +350,7 @@ fn trash_and_delete_ask_first() {
     assert!(!root.join("z.txt").exists());
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        let trashed = rich_ext::trash::list().unwrap();
+        let trashed = intuituive::files::trash::list().unwrap();
         assert!(
             trashed
                 .iter()
@@ -522,7 +522,7 @@ fn the_rename_prompt_opens_below_the_hovered_row() {
 
 /// The program `$EDITOR` names, as the opener rules read it.
 fn editor() -> String {
-    rich_ext::open::editor()
+    intuituive::open::editor()
         .get_program()
         .to_string_lossy()
         .into_owned()
@@ -572,13 +572,13 @@ fn line_modes_show_local_times_and_owner_names() {
         .modified()
         .unwrap();
     let rows = screen(&run(app(&root), Script::new().keys("m m q"), 80, 10));
-    let shown = rich_ext::fs::short_local_time(mtime);
+    let shown = intuituive::files::fs::short_local_time(mtime);
     assert!(rows[1].contains(&format!("{shown} │")), "{shown}: {rows:?}");
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
         let meta = std::fs::metadata(root.join("alpha")).unwrap();
-        let user = rich_ext::fs::user_name(meta.uid()).unwrap_or(meta.uid().to_string());
+        let user = intuituive::files::fs::user_name(meta.uid()).unwrap_or(meta.uid().to_string());
         let rows = screen(&run(app(&root), Script::new().keys("m o q"), 80, 10));
         assert!(rows[1].contains(&format!("{user}:")), "{rows:?}");
     }

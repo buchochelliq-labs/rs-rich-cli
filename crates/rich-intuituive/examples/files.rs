@@ -53,6 +53,10 @@
 
 use std::path::{Path, PathBuf};
 
+use intuituive::files::file_ops::{Conflict, Op, under};
+use intuituive::files::filetype;
+use intuituive::files::listing::{readable_size, smart_contains, walk};
+use intuituive::files::open::Opener;
 use intuituive::files::{
     BinaryPreview, FileTabs, Frecency, JobsPanelOptions, Linemode, Miller, MillerOptions,
     SearchKind, ShellOptions, Sort, SortBy, Tasks, Yank, bulk_rename, coloured_permissions,
@@ -71,10 +75,6 @@ use intuituive::{
     Caret, ConfirmOptions, Corner, HelpOptions, KeyFormat, Level, MultiSelect, Offset, Origin,
     PickOptions, Placement, PromptOptions,
 };
-use rich_ext::file_ops::{Conflict, Op, under};
-use rich_ext::filetype;
-use rich_ext::listing::{readable_size, smart_contains, walk};
-use rich_ext::open::Opener;
 
 // ---------------------------------------------------------------------
 // The state.

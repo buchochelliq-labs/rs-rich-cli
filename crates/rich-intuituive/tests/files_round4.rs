@@ -216,7 +216,7 @@ fn selected_and_yanked_files_are_marked_and_pasted() {
             };
             let into = m.cwd.get_untracked().join("beta");
             jobs.run(
-                yank.paste(into, rich_ext::file_ops::Conflict::Rename),
+                yank.paste(into, intuituive::files::file_ops::Conflict::Rename),
                 move |_, _| m.refresh(),
             );
         })
@@ -244,7 +244,7 @@ fn selected_and_yanked_files_are_marked_and_pasted() {
 
 #[test]
 fn yank_pastes_as_a_copy_or_a_move() {
-    use rich_ext::file_ops::{Conflict, Op};
+    use intuituive::files::file_ops::{Conflict, Op};
     let paths = vec![PathBuf::from("/a/x"), PathBuf::from("/a/y")];
     let copy = Yank::copy(paths.clone());
     assert_eq!(copy.marker(Path::new("/a/x")), Marker::Copied);
@@ -338,7 +338,7 @@ fn a_right_press_on_an_entry_runs_the_context_handler() {
 
 #[test]
 fn failed_tasks_are_told_once_and_counted() {
-    use rich_ext::file_ops::Op;
+    use intuituive::files::file_ops::Op;
     let app = App::new(|| {
         let told = signal(Vec::<String>::new());
         let jobs = tasks().on_fail(move |job, _| {
@@ -467,7 +467,7 @@ fn the_finder_in_a_modal_has_a_title_and_closes_on_esc() {
             cx.modal(Size::Fixed(40), Size::Fixed(8), move || {
                 let base = start.clone();
                 finder_with(
-                    rich_ext::listing::walk(&start),
+                    intuituive::files::listing::walk(&start),
                     move |path, cx| {
                         let rel = path.strip_prefix(&base).unwrap().display().to_string();
                         picked.set(rel.replace('\\', "/"));

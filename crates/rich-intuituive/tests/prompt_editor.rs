@@ -196,8 +196,8 @@ fn an_input_still_completes_as_it_did() {
 #[cfg(feature = "files")]
 #[test]
 fn at_mentions_complete_paths() {
+    use intuituive::files::listing::walk;
     use intuituive::files::path_completer;
-    use rich_ext::listing::walk;
 
     let dir = std::env::temp_dir().join(format!("intuituive-mentions-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("src")).unwrap();

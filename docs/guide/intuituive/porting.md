@@ -321,8 +321,8 @@ large ratatui app's ideas map.
     Ported from [Yazi](https://github.com/sxyazi/yazi), by sxyazi and its
     contributors (MIT licence). Its layout, keys, theme and behaviour are
     theirs. The icons and type colours (`--icons`, for a Nerd Font) are
-    Yazi's defaults, through rs-rich-ext's `filetype`, whose glyphs come
-    from nvim-web-devicons (MIT).
+    Yazi's defaults, through the `files` feature's `filetype`, whose
+    glyphs come from nvim-web-devicons (MIT).
 
 ![The file manager: parent, current directory and a highlighted preview](../../media/tapes/files/files.png)
 
@@ -343,7 +343,7 @@ large ratatui app's ideas map.
 | Prompts for find, filter, create and `cd` at the top centre, 50 wide; rename below the hovered row with the caret before the extension | `cx.prompt_with(title, text, PromptOptions::new().title_style("default").on_change(..).on_cancel(..), ..)`; `.at(Origin::At(row), ..)` from `m.row_rects()` and `.caret(Caret::At(n))` |
 | Confirmations before trashing and deleting (70 x 20), overwriting (50 x 15) and quitting with tasks running | `cx.confirm_with(title, body, files, ConfirmOptions::new().size(..), on_yes)` |
 | Enter and `o` open with the first opener for the type; `O` picks one below the row | `files::opener_rules()` (Yazi's `[open]` rules) and `files::open_with_tasks`; `cx.pick_with("Open with:", Origin::At(row), ..)`; `extract` runs as a task |
-| Copy, move, trash (the system's trash) and delete as background tasks with progress; `w` shows them; a failure told once | `files::tasks().on_fail(..)` with rs-rich-ext's `file_ops::Op`; `tasks_panel_with(jobs, JobsPanelOptions::new().failed_title(false))` in a modal |
+| Copy, move, trash (the system's trash) and delete as background tasks with progress; `w` shows them; a failure told once | `files::tasks().on_fail(..)` with `files::file_ops::Op`; `tasks_panel_with(jobs, JobsPanelOptions::new().failed_title(false))` in a modal |
 | fzf and zoxide jumps (`z`, `Z`), zoxide's ranks kept between sessions | `files::finder_with(walk(cwd), ..)` and the core's `fuzzy_list_with` over `files::frecency().follow(m)`'s `ranked()`, in the same look |
 | Search by name and content (`s`, `S`, Ctrl+S) into the current column | `files::search(cwd, query, SearchKind::Name \| Grep)` and `m.show_search(..)` |
 | A shell command on the selection (`;`, `:`) and bulk rename in `$EDITOR` (`r` on a selection) | `files::shell(cx, paths, ShellOptions::new().block(..).tasks(jobs))`, `files::bulk_rename(cx, paths, ..)` |

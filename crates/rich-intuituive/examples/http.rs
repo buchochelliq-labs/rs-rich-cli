@@ -988,7 +988,7 @@ impl Slumber {
             id,
             recipe: recipe.id.clone(),
             profile: self.profile_id(),
-            started: rich_ext::fs::local_time(SystemTime::now(), "%H:%M:%S"),
+            started: intuituive::files::fs::local_time(SystemTime::now(), "%H:%M:%S"),
             since: Instant::now(),
             request: built.as_ref().ok().cloned(),
             outcome: Outcome::Loading,

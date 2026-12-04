@@ -6,8 +6,10 @@
 //! the BSDs (GNOME Files, Dolphin, Thunar, Yazi through `trash-cli`) share
 //! this trash, so what is put here shows up in theirs.
 //!
-//! Not a port of anything upstream: an rs-rich addition, with no
-//! dependencies.
+//! Not a port of anything upstream: an rs-rich addition (moved here from
+//! rs-rich-ext in 0.1.0). On Unix it reads the user id through rustix and
+//! the local time through libc; on Windows it calls the shell through
+//! windows-sys, all brought in by the `files` feature.
 //!
 //! - A file on the home directory's file system goes to the home trash,
 //!   `$XDG_DATA_HOME/Trash` (`~/.local/share/Trash`). A file on another
@@ -27,9 +29,9 @@
 //!   trash directory you name.
 //!
 //! ```
-//! use rich_ext::trash::Trash;
+//! use intuituive::files::trash::Trash;
 //!
-//! let base = std::env::temp_dir().join(format!("rich-ext-trash-doc-{}", std::process::id()));
+//! let base = std::env::temp_dir().join(format!("intuituive-trash-doc-{}", std::process::id()));
 //! std::fs::create_dir_all(&base).unwrap();
 //! let file = base.join("draft.txt");
 //! std::fs::write(&file, "old").unwrap();
@@ -584,7 +586,7 @@ mod tests {
 
     fn base(name: &str) -> PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("rich-ext-trash-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("intuituive-trash-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir

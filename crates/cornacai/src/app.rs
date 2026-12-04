@@ -2285,7 +2285,7 @@ fn session_view(
     ])
     .auto()
     .shown_when(move || s.plan.with(|p| !p.is_empty()));
-    let walk = rich_ext::listing::walk(&cwd)
+    let walk = rich_intuituive::files::listing::walk(&cwd)
         .skip_dir(".git")
         .skip_dir("target")
         .skip_dir("node_modules");

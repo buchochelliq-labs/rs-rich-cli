@@ -5,11 +5,12 @@
 //! does; a directory takes the most pressing change inside it.
 //!
 //! Not a port of anything upstream: an rs-rich addition, with no
-//! dependencies (it runs the `git` on the `PATH`).
+//! dependencies (it runs the `git` on the `PATH`); moved here from
+//! rs-rich-ext in 0.1.0.
 //!
 //! ```no_run
 //! use std::path::Path;
-//! use rich_ext::git;
+//! use intuituive::files::git;
 //!
 //! if let Some(status) = git::status(Path::new("."))? {
 //!     for (path, file) in &status.files {
@@ -230,7 +231,7 @@ fn git(dir: &Path) -> Command {
 ///
 /// ```
 /// use std::path::Path;
-/// use rich_ext::git::{parse_porcelain, Change};
+/// use intuituive::files::git::{parse_porcelain, Change};
 ///
 /// let files = parse_porcelain(Path::new("/repo"), b" M src/lib.rs\0?? new/\0R  b.rs\0a.rs\0");
 /// assert_eq!(files[Path::new("/repo/src/lib.rs")].change(), Change::Modified);
@@ -313,7 +314,7 @@ mod tests {
 
     #[test]
     fn a_real_repository() {
-        let dir = std::env::temp_dir().join(format!("rich-ext-git-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("intuituive-git-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let run = |args: &[&str]| {

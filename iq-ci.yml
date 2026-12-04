@@ -207,6 +207,9 @@ jobs:
         - { crate: rs-rich-ratatui, args: "--all-features" }
         # intuiTUIve with every feature (ALSA headers installed by ci.yml).
         - { crate: rs-rich-intuituive, args: "--all-features" }
+        # The file manager's components and plumbing without `archive`
+        # (moved from rs-rich-ext in 0.1.0; `files::archive` left out).
+        - { crate: rs-rich-intuituive, args: "--features files" }
         # Serving apps and programs to a browser.
         - { crate: rs-rich-web, args: "--all-features" }
         # The terminal pane and the web view.

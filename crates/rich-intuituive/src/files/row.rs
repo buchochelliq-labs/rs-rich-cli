@@ -3,10 +3,12 @@
 use std::path::Path;
 use std::rc::Rc;
 
+use crate::files::filetype::{self, Appearance};
+use crate::files::git::{Change, GitStatus};
+use crate::files::listing::{
+    Entry, find_ranges, owner, permissions, readable_size, smart_contains,
+};
 use rich::markup::escape;
-use rich_ext::filetype::{self, Appearance};
-use rich_ext::git::{Change, GitStatus};
-use rich_ext::listing::{Entry, find_ranges, owner, permissions, readable_size, smart_contains};
 
 use super::model::DirModel;
 use crate::layout::TextAlign;
@@ -145,7 +147,7 @@ pub fn linemode_cell(entry: &Entry, mode: Linemode, path: &Path) -> String {
 }
 
 fn short_time(time: std::time::SystemTime) -> String {
-    rich_ext::fs::short_local_time(time)
+    crate::files::fs::short_local_time(time)
 }
 
 /// The permissions coloured as Yazi's status line does: `r` yellow, `w`
@@ -198,7 +200,7 @@ impl FileListOptions {
     }
 
     /// Nerd Font icons before names (check
-    /// [`nerd_font`](rich_ext::filetype::nerd_font) first).
+    /// [`nerd_font`](crate::files::filetype::nerd_font) first).
     pub fn icons(mut self, on: bool) -> FileListOptions {
         self.icons = on;
         self

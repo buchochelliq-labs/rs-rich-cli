@@ -87,13 +87,15 @@ micro = ["art", "dep:rich-micro"]
 vim = ["rich-interact/vim"]
 # `files`: a file manager's components (Miller columns, file lists,
 # previews by type, a watched directory model, background file jobs with
-# progress, a streaming fuzzy finder), on rs-rich-ext's `listing`, `open`,
-# `file_ops`, `trash` and `git`. Local times through rs-rich-ext's
-# `local-time` (chrono). Off by default.
-files = ["syntax", "rich-ext/local-time"]
-# `files` with archive previews and extraction (tar, tar.gz, zip) through
-# rs-rich-ext's `archive` (zip, flate2). Off by default.
-archive = ["files", "rich-ext/archive"]
+# progress, a streaming fuzzy finder), and the plumbing under them that
+# needs no terminal: `files::{filetype, listing, open, file_ops, trash,
+# git, fs}` (moved from rs-rich-ext in 0.1.0, #952). Local times through
+# chrono; owner names through libc and the FreeDesktop trash through
+# rustix on Unix; the Recycle Bin through windows-sys. Off by default.
+files = ["syntax", "dep:chrono", "dep:libc", "dep:rustix", "dep:windows-sys"]
+# `files` with `files::archive`: archive previews and extraction (tar,
+# tar.gz, zip) through zip and flate2. Off by default.
+archive = ["files", "dep:zip", "dep:flate2"]
 
 # `log::tracing_layer`, `log::install_tracing` and `log::TracingFeed`: a
 # `tracing_subscriber` layer feeding a `Log`, so an app shows its own
@@ -131,9 +133,28 @@ rich-micro = { workspace = true, optional = true }
 # Node::solver(Solver::Ratatui): ratatui's constraint solver (its fork of
 # cassowary), so a row ported from ratatui lays out as it did.
 kasuari = "0.4"
+# The `files` feature's local times (`files::fs::local_time`): the local
+# time zone, through chrono's `clock` (iana-time-zone).
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"], optional = true }
+# The `archive` feature: zip listings and extraction (deflate only, through
+# flate2's pure-Rust backend), and gzip for `.tar.gz`. Both already in the
+# tree through rs-rich-micro.
+zip = { version = "9", default-features = false, features = ["deflate-flate2"], optional = true }
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"], optional = true }
 # The `tracing` plugin; the same versions and features rs-rich-ext uses.
 tracing = { version = "0.1", default-features = false, features = ["std"], optional = true }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"], optional = true }
+
+# The `files` feature on Unix: owner and group names and local times
+# (libc), and the user id the FreeDesktop trash is named by (rustix).
+[target.'cfg(unix)'.dependencies]
+libc = { version = "0.2", optional = true }
+rustix = { version = "1", default-features = false, features = ["std", "process"], optional = true }
+
+# The `files` feature's `trash::send` on Windows: the shell's Recycle Bin
+# (`SHFileOperationW`).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_Shell"], optional = true }
 
 # The `audio` feature's ALSA error handler (`snd_lib_error_set_local`);
 # cpal links the same library already.
@@ -145,9 +166,8 @@ alsa-sys = { version = "0.4", optional = true }
 rich-record = { package = "rs-rich-record", path = "../rich-record", default-features = false }
 # A tap's WAV read back (tests/audio_null.rs).
 hound = "3.5"
-# The Yazi example (examples/files.rs) shows times in the local time zone
-# with rs-rich-ext's `fs::local_time`, behind its `local-time` feature.
-rich-ext = { workspace = true, features = ["local-time", "testing"] }
+# The tests' render snapshots (rs-rich-ext's `testing`).
+rich-ext = { workspace = true, features = ["testing"] }
 # PTY tests: an app run on every backend gives the terminal back
 # (tests/backends.rs).
 portable-pty = "0.9"
@@ -179,19 +199,25 @@ name = "files"
 required-features = ["files"]
 
 # The slumber clone reads its YAML collection and filters JSON with
-# rs-rich-ext's `data` parsers (`yaml`, `jsonpath`).
+# rs-rich-ext's `data` parsers (`yaml`, `jsonpath`); `files` gives its
+# local times (`files::fs::local_time`).
 [[example]]
 name = "http"
-required-features = ["rich-ext/yaml", "rich-ext/jsonpath"]
+required-features = ["files", "rich-ext/yaml", "rich-ext/jsonpath"]
 
 [[test]]
 name = "http"
-required-features = ["rich-ext/yaml", "rich-ext/jsonpath"]
+required-features = ["files", "rich-ext/yaml", "rich-ext/jsonpath"]
 
-# The gitui clone runs the `git` command line; rs-rich-ext's `local-time`
-# (a dev-dependency feature) shows the commits' times.
+# The gitui clone runs the `git` command line; `files` shows the commits'
+# local times (`files::fs::local_time`).
 [[example]]
 name = "git"
+required-features = ["files"]
+
+[[test]]
+name = "git"
+required-features = ["files"]
 
 # The bottom (btm) clone reads /proc and /sys through std; no feature.
 [[example]]
@@ -202,10 +228,15 @@ name = "top"
 [[example]]
 name = "csv"
 
-# The diskonaut clone scans with std and rs-rich-ext's `listing::walk`;
-# no feature.
+# The diskonaut clone scans with std and the `files` feature's
+# `files::listing::walk`.
 [[example]]
 name = "disk"
+required-features = ["files"]
+
+[[test]]
+name = "disk"
+required-features = ["files"]
 
 # The termusic clone reads WAV files (`wav`) and draws the cover (`art`).
 [[example]]

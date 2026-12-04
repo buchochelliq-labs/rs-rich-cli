@@ -49,10 +49,10 @@ impl Link {
 }
 
 /// Text that can take the focus and opens `url` (through the system's
-/// opener, rs-rich-ext's `open::system_opener`) on Enter or a click, as
-/// Textual's `Link` does. It is drawn in the theme's `link` style
-/// (underlined by default) and is an OSC 8 hyperlink where the terminal
-/// has them. [`on_activate`](Node::on_activate) runs an action instead;
+/// opener, [`open::system_opener`](crate::open::system_opener)) on Enter
+/// or a click, as Textual's `Link` does. It is drawn in the theme's
+/// `link` style (underlined by default) and is an OSC 8 hyperlink where
+/// the terminal has them. [`on_activate`](Node::on_activate) runs an action instead;
 /// [`open_with`](Node::open_with) opens the URL another way (a test's
 /// stub).
 ///
@@ -76,7 +76,7 @@ pub fn link(text: impl Into<String>, url: impl Into<String>) -> Node {
         text: text.into(),
         url: url.into(),
         opener: Rc::new(|url: &str| {
-            let _ = rich_ext::open::system_opener().arg(url).spawn();
+            let _ = crate::open::system_opener().arg(url).spawn();
         }),
         action: None,
     })

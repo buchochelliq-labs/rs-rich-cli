@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::path::PathBuf;
 
-use rich_ext::listing::Walk;
+use crate::files::listing::Walk;
 use rich_interact::fuzzy::fuzzy;
 
 use crate::app::Ctx;
@@ -20,7 +20,7 @@ const LIMIT: usize = 100_000;
 pub type Finder = crate::finder::Finder<String>;
 
 /// A fuzzy finder over the paths `walk` finds (rs-rich-ext's
-/// [`walk`](rich_ext::listing::walk): `walk(root).hidden(false)`), as
+/// [`walk`](crate::files::listing::walk): `walk(root).hidden(false)`), as
 /// Yazi's `z` is over fd and fzf: the core's generic
 /// [`fuzzy_list`](crate::finder::fuzzy_list) over the walk, each path shown relative
 /// to the root, at most 100 000 of them. The walk runs on a thread of its
@@ -32,7 +32,7 @@ pub type Finder = crate::finder::Finder<String>;
 /// ```
 /// use intuituive::files::finder;
 /// use intuituive::prelude::*;
-/// use rich_ext::listing::walk;
+/// use intuituive::files::listing::walk;
 ///
 /// let dir = std::env::temp_dir().join(format!("intuituive-finder-doc-{}", std::process::id()));
 /// std::fs::create_dir_all(dir.join("src")).unwrap();
@@ -72,7 +72,7 @@ pub fn finder(walk: Walk, on_pick: impl Fn(PathBuf, &mut Ctx) + 'static) -> Node
 /// use intuituive::files::finder_with;
 /// use intuituive::finder::FuzzyOptions;
 /// use intuituive::prelude::*;
-/// use rich_ext::listing::walk;
+/// use intuituive::files::listing::walk;
 ///
 /// let dir = std::env::temp_dir().join(format!("intuituive-finder-with-doc-{}", std::process::id()));
 /// std::fs::create_dir_all(&dir).unwrap();
@@ -129,7 +129,7 @@ const OFFERED: usize = 50;
 /// ```
 /// use intuituive::files::path_completer;
 /// use intuituive::prelude::*;
-/// use rich_ext::listing::walk;
+/// use intuituive::files::listing::walk;
 ///
 /// let dir = std::env::temp_dir().join(format!("intuituive-mention-doc-{}", std::process::id()));
 /// std::fs::create_dir_all(dir.join("src")).unwrap();

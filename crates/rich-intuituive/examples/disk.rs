@@ -35,13 +35,13 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use intuituive::files::listing::walk;
 use intuituive::focus::{Direction, neighbour};
 use intuituive::layout::squarify;
 use intuituive::prelude::*;
 use intuituive::rich::markup::escape;
 use intuituive::screen::Rect;
 use intuituive::{ModalOptions, fit_text, spawn_stream};
-use rich_ext::listing::walk;
 
 // ---------------------------------------------------------------------
 // The folder tree, filled as the scan goes.

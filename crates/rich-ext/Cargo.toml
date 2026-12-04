@@ -75,14 +75,6 @@ wasmi = { version = "2", default-features = false, features = ["std", "validate"
 # section that declares no functions but holds bytes (found by the
 # `plugin_wasm` fuzz target), and the validator refuses that section first.
 wasmparser = { version = "0.228", default-features = false, features = ["std", "validate", "features"], optional = true }
-# `fs::local_time`: the local time zone (chrono's `clock`, through
-# iana-time-zone). Already in the tree through arrow; off by default.
-chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"], optional = true }
-# `archive`: zip listings and extraction (deflate only, through flate2's
-# pure-Rust backend), and gzip for `.tar.gz`. Both already in the tree
-# through rs-rich-micro; off by default.
-zip = { version = "9", default-features = false, features = ["deflate-flate2"], optional = true }
-flate2 = { version = "1.1", default-features = false, features = ["rust_backend"], optional = true }
 # `qr`: the QR code encoder (Project Nayuki's reference implementation;
 # MIT, no dependencies, one file). Lighter than `qrcode`, whose renderers
 # this crate does not need.
@@ -95,12 +87,10 @@ qrcodegen = { version = "1.8", optional = true }
 rustix = { version = "1", default-features = false, features = ["std", "termios", "fs", "process"] }
 libc = "0.2"
 
-# `trash::send` on Windows: the shell's Recycle Bin (`SHFileOperationW`).
-# Already in the tree through several crates. The `local-socket` feature's
-# named pipes, their security descriptors, and the random pipe names.
+# The `local-socket` feature's named pipes, their security descriptors,
+# and the random pipe names. Already in the tree through several crates.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
-    "Win32_UI_Shell",
     "Win32_Foundation",
     "Win32_Security",
     "Win32_Security_Authorization",
@@ -175,12 +165,6 @@ wasm-plugins = ["dep:wasmi", "dep:wasmparser"]
 # on Unix and a named pipe on Windows (the log console's and the control
 # socket's transport). No dependencies of its own.
 local-socket = []
-# `fs::local_time` and `fs::short_local_time`: times in the local time zone,
-# through chrono.
-local-time = ["dep:chrono"]
-# `archive`: the entries of tar, tar.gz and zip files, and extraction
-# that never writes outside its directory (zip, flate2).
-archive = ["dep:zip", "dep:flate2"]
 # `qr::QrCode`: QR codes drawn with half blocks, through qrcodegen.
 qr = ["dep:qrcodegen"]
 # `sql::SqlHighlighter`: a hand-written SQL lexer as a code highlighter, with

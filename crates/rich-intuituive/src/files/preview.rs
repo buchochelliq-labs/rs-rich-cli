@@ -7,11 +7,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::files::filetype;
+use crate::files::listing::{Entry, Sort, read_dir, readable_size};
 use rich::markup::escape;
 use rich::{Console, Segment, Syntax};
-use rich_ext::filetype;
 use rich_ext::hex::HexView;
-use rich_ext::listing::{Entry, Sort, read_dir, readable_size};
 
 use super::model::dir_model_of;
 use super::row::{FileListOptions, file_list};
@@ -450,8 +450,8 @@ fn looks_textual(mime: &str) -> bool {
 /// An archive's listing, if `path` is one this build reads.
 #[cfg(feature = "archive")]
 fn archive_preview(path: &Path) -> Option<Preview> {
+    use crate::files::archive;
     use rich::Style;
-    use rich_ext::archive;
     archive::Format::of(path).ok()??;
     let entries = match archive::entries(path) {
         Ok(entries) => entries,

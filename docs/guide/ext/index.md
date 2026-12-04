@@ -75,17 +75,9 @@ always available. The `use` path is `rich_ext::<module>`.
 | `gradient` | `GradientText`: a `Text` coloured along two or more colours, across, down or corner to corner, degrading by colour system | none | [Charts](charts.md#gradient-text) |
 | `qr` | `QrCode`: QR codes drawn with half blocks in a quiet zone, with `ErrorCorrection` levels and an ASCII form | `qr` | [Charts](charts.md#qr-codes) |
 | `format` | Sizes, rates, durations, relative times, timestamps, percentages and numbers as people read them | none | [Badges and redaction](badges-and-redaction.md#formatters) |
-| `filetype` | `icon_for`/`icon_with`: Yazi's default file icons and colours (dark and light); `style_for`: its type colours; `mime_for`, `mime_for_path`, `mime_from_bytes`, `mime_batch`: MIME types by name and magic bytes; `nerd_font()`: whether a Nerd Font is likely | none | [Files, spectra and warm-ups](files-and-signals.md#file-type-icons-and-mime-types) |
-| `fs` | `user_name`, `group_name` (Unix); `local_time`, `short_local_time`: times in the local zone | none; `local-time` for the times | [Files, spectra and warm-ups](files-and-signals.md#local-times-and-owners) |
-| `listing` | `Entry`, `read_dir(dir, hidden, sort)`: a directory's entries sorted as Yazi sorts them (`Sort`, `SortBy`); `readable_size`, `permissions`, `owner`: line-mode cells; `find_ranges`: smart-case matches; `walk(root)`: a lazy depth-first tree walk | none | [Files, spectra and warm-ups](files-and-signals.md#directory-listings-and-walks) |
-| `open` | `Rules::yazi()`, `Rule`, `Opener`, `Launch`: Yazi's `[opener]`/`[open]` tables, the openers for a MIME type or name glob; `editor()`, `system_opener()` | none | [Files, spectra and warm-ups](files-and-signals.md#opening-files) |
-| `file_ops` | `run(Op, cancel, progress)`: copy, move, delete and trash with progress and cancellation; `Conflict`, `unique`, `under` | none | [Files, spectra and warm-ups](files-and-signals.md#file-operations) |
-| `trash` | `put`, `list`, `restore`, `purge`: the FreeDesktop trash (Linux and the BSDs; an `Unsupported` error elsewhere); `Trash::at(dir)` | none | [Files, spectra and warm-ups](files-and-signals.md#the-trash) |
-| `git` | `status(dir)`: `git status --porcelain=v1 -z` per file, directories taking the greatest change inside; `parse_porcelain` | none (runs `git`) | [Files, spectra and warm-ups](files-and-signals.md#git-status) |
-| `archive` | `entries(path)`, `extract(path, dest)`, `extract_with`: tar, tar.gz and zip, never writing outside `dest` | `archive` | [Files, spectra and warm-ups](files-and-signals.md#archives) |
-| `dsp` | `fft` (any length), `hann`, `spectrum` and `spectrum_full`; test signals (`tone`, `partials`, `noise`, `mix`); `trigger(samples, level, depth, Edge)`; `bands`, `Falloff`, `peak_hz`; `note_hz("A4")`, `NoteTable`, `nearest_note(hz)` | none | [Files, spectra and warm-ups](files-and-signals.md#fft-and-spectrum) |
+| `dsp` | `fft` (any length), `hann`, `spectrum` and `spectrum_full`; test signals (`tone`, `partials`, `noise`, `mix`); `trigger(samples, level, depth, Edge)`; `bands`, `Falloff`, `peak_hz`; `note_hz("A4")`, `NoteTable`, `nearest_note(hz)` | none | [Spectra and warm-ups](files-and-signals.md#fft-and-spectrum) |
 | `sql` | `SqlHighlighter`: SQL highlighting with no syntect (dialect words, Jinja blocks for dbt); `highlight` for a `Text`, `tokenize` for the tokens | `sql` | [Code highlighters](code-highlighters.md#sql-without-syntect) |
-| `syntax` | `preload(languages)`: warm the default highlighter on a worker thread | `syntax` (default) | [Files, spectra and warm-ups](files-and-signals.md#warming-up-syntax-highlighting) |
+| `syntax` | `preload(languages)`: warm the default highlighter on a worker thread | `syntax` (default) | [Spectra and warm-ups](files-and-signals.md#warming-up-syntax-highlighting) |
 | `redact` | `Redactor` (**experimental**, best effort: check its output): mask secrets in strings, ANSI text and rendered segments before they are exported or recorded | none | [Badges and redaction](badges-and-redaction.md#redaction) |
 
 ## Structured data and CLI authoring
@@ -137,7 +129,6 @@ needs them); every other feature is off.
 | `clap` | `CommandSpec::from_clap`, `cli_doc::clap::parse_or_exit` | `clap` |
 | `testing` | `testing`, `qa`, `diff::assert` | `serde`, `serde_json` |
 | `test-report` | `diff::test_report` | `serde`, `serde_json`, `quick-xml` |
-| `local-time` | `fs::local_time`, `fs::short_local_time` | `chrono` (`clock`: iana-time-zone) |
 | `serde` | `Serialize` for capability reports, contrast findings and ANSI explanations | `serde` |
 | `sql` | `sql::SqlHighlighter`, a SQL code highlighter with Jinja blocks, and `sql::highlight` | none |
 | `dylib-plugins`, `wasm-plugins` | Loading runtime plugins: native libraries, or sandboxed WASM modules ([Extending](../../PLUGINS.md)) | `libloading`, `wasmi` |
