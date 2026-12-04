@@ -742,11 +742,24 @@ fn a_hung_page_holds_the_tabs_periodic_calls_only_for_the_short_wait() {
         ..ChromeOptions::default()
     })
     .unwrap();
-    backend.open(TabId(0), &fixture("hang.html")).unwrap();
-    // Read once it loaded, then let its script start its endless loop.
+    let page = fixture("hang.html");
+    backend.open(TabId(0), &page).unwrap();
+    // Read once it loaded, then ask its script to start its endless loop.
+    // The page hangs only when asked: a hang on its own timer could begin
+    // before a slow first read finished, and every read after it fails.
     let start = Instant::now();
     while backend.snapshot(TabId(0)).is_err() {
         assert!(start.elapsed() < Duration::from_secs(30), "never read");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let hang = format!("{page}#hang");
+    backend.open(TabId(0), &hang).unwrap();
+    let start = Instant::now();
+    while backend.state(TabId(0)).url != hang {
+        assert!(
+            start.elapsed() < Duration::from_secs(30),
+            "never asked to hang"
+        );
         std::thread::sleep(Duration::from_millis(50));
     }
     std::thread::sleep(Duration::from_secs(1));
@@ -756,6 +769,8 @@ fn a_hung_page_holds_the_tabs_periodic_calls_only_for_the_short_wait() {
     let answer = backend.playback(TabId(0), 1);
     let waited = asked.elapsed();
     assert!(answer.is_err());
+    // Held until the short wait ran out: the page did hang.
+    assert!(waited >= PERIODIC / 2, "the page did not hang: {waited:?}");
     assert!(waited <= PERIODIC + Duration::from_secs(1), "{waited:?}");
     let asked = Instant::now();
     let _ = backend.metrics(TabId(0));
