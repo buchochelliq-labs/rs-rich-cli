@@ -1,4 +1,4 @@
-//! Interactive components a plugin registers by name (0.0.14), with
+//! Interactive components a plugin registers by name, with
 //! [`PluginRegistrar::component`](crate::PluginRegistrar::component).
 //!
 //! A plugin depends on this crate and core only, never on
@@ -81,7 +81,9 @@ pub enum ComponentEvent {
     /// The mouse, in the component's own view (0-based), when it asked for
     /// it with [`mouse`](PluginComponent::mouse).
     Mouse {
-        /// `down`, `up`, `drag`, `moved`, `scroll_up` or `scroll_down`.
+        /// `down`, `up`, `drag`, `moved`, `scroll_up` or `scroll_down`: an
+        /// open set of strings, which a host may add to in a minor release,
+        /// so ignore a kind you do not handle.
         kind: String,
         /// The column, 0-based.
         column: u16,
@@ -157,6 +159,16 @@ pub struct ComponentContext<'a> {
     pub height: usize,
 }
 
+impl std::fmt::Debug for ComponentContext<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // `Console` is not `Debug`: show the space only.
+        f.debug_struct("ComponentContext")
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<'a> ComponentContext<'a> {
     /// A context for rendering with `console` in `width` x `height` cells.
     pub fn new(console: &'a Console, width: usize, height: usize) -> ComponentContext<'a> {
@@ -219,6 +231,11 @@ impl ComponentBinding {
 /// Key presses and pastes come as text from the user, and so does anything
 /// a component shows of them: treat them as untrusted. The host keeps
 /// terminal controls out of what is painted.
+///
+/// Meant to be implemented by plugins; a method added in a minor release
+/// comes with a default body, as every method but `handle` and `render`
+/// has. `Send` only, not `Sync`: a component is a state machine a host
+/// moves to the thread that runs it and drives through `&mut`.
 pub trait PluginComponent: Send {
     /// Handle one event. Ctrl+C never arrives: the host ends the run.
     fn handle(&mut self, event: &ComponentEvent, context: &ComponentContext<'_>) -> ComponentFlow;

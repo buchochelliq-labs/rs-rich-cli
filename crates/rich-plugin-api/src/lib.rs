@@ -8,13 +8,6 @@
 //! This crate depends only on core `rich`, so a plugin never needs `rs-rich-ext`.
 //! Everything first-party plugins do goes through this same contract.
 //!
-//! **Features.** `contract`, on by default, is the Rust contract: everything
-//! written in `rich`'s types, with [`component`], [`environment`] and
-//! [`export_plugin!`]. Without it (`default-features = false`) only the
-//! runtime ABI ([`abi`], with [`export_dylib_plugin!`]) and
-//! [`is_valid_name`] build, with no dependency at all, so a `cdylib` plugin
-//! does not compile core.
-//!
 //! ```
 //! use rich_plugin_api::{Plugin, PluginError, PluginMetadata, PluginRegistrar};
 //! use rich::Theme;
@@ -44,13 +37,49 @@
 //! stateful Rust values, so only the first two ways carry them: the runtime
 //! ABI has no component kind.
 //!
-//! **Stability:** at 0.0.x this contract still changes. Every breaking change
-//! bumps [`PLUGIN_API_VERSION`], and hosts refuse a plugin built for another
-//! version rather than misbehaving.
+//! **Features.** `contract`, on by default, is the Rust contract: everything
+//! written in `rich`'s types, with [`component`], [`environment`] and
+//! [`export_plugin!`]. Without it (`default-features = false`) only the
+//! runtime ABI ([`abi`], with [`export_dylib_plugin!`]) and
+//! [`is_valid_name`] build, with no dependency at all, so a `cdylib` plugin
+//! does not compile core.
+//!
+//! **Stability.** The crate follows SemVer, and [`PLUGIN_API_VERSION`]
+//! changes exactly when its major does; a host refuses a plugin built for
+//! another one rather than misbehaving. The promise covers:
+//!
+//! - **Its public dependencies.** The contract is written in `rs-rich`'s
+//!   types (`Theme`, `Box`, `Text`, `Segment`, `Console`, `ColorSystem`,
+//!   `Renderable`, `Highlighter`, `CodeHighlighter`, `FenceRenderer`,
+//!   `ConsoleExtensions`), so it follows `rs-rich`'s major: an `rs-rich`
+//!   major is a major of this crate, and a new `PLUGIN_API_VERSION`.
+//!   [`export_plugin!`] needs `inventory` 0.3's `Collect` for
+//!   [`LinkedPlugin`], so an `inventory` major is one too.
+//! - **The traits.** Those a plugin implements ([`Plugin`],
+//!   [`SourceRenderer`], [`TextTransform`], [`CustomAction`],
+//!   [`PluginComponent`], [`environment::RenderEnvironment`]) and the one a
+//!   host or a test implements ([`PluginRegistrar`]) stay open: a method
+//!   added in a minor release comes with a default body.
+//!   [`environment::ConsoleEnvironment`] is sealed.
+//! - **The runtime ABI**, versioned on its own ([`abi::ABI_MAJOR`],
+//!   [`abi::ABI_MINOR`]): the [`abi`] module says what changes which.
+//! - **[`is_valid_name`]'s rule**: widening it is a minor, narrowing it a
+//!   major.
+//!
+//! `#[doc(hidden)]` items, `__private` among them, are what the macros
+//! expand to: they are outside the promise and may change in any release.
+//!
+//! **Threads.** [`Plugin`], [`SourceRenderer`], [`TextTransform`],
+//! [`CustomAction`] and [`environment::RenderEnvironment`] are `Send + Sync`:
+//! a host shares them between threads and consoles. A [`PluginComponent`] is
+//! `Send` only: a state machine, taken by `&mut`. [`PluginRegistrar`] needs
+//! neither: it is borrowed as `&mut dyn` for one `register` call. Every value
+//! type is `Send + Sync`, except the `#[repr(C)]` ABI structs that carry raw
+//! pointers. `tests/auto_traits.rs` asserts this at compile time.
 
 // A builder method that returns `Self` is `#[must_use]`: dropping its
 // result drops the value (CONTRIBUTING.md, "API conventions").
-#![warn(missing_docs)]
+#![deny(missing_docs)]
 #![warn(clippy::return_self_not_must_use)]
 
 #[cfg(feature = "contract")]
@@ -172,6 +201,31 @@ impl PluginMetadata {
 
 /// Turns source text into a renderable: a diagram, a data format, a report.
 /// Registered under a name with [`PluginRegistrar::renderer`].
+///
+/// Meant to be implemented by plugins; a method added in a minor release
+/// comes with a default body. `Send + Sync`, so a host can share one between
+/// threads, and what it renders is `Send + Sync` too.
+///
+/// ```
+/// use rich::{Console, Renderable, Text};
+/// use rich_plugin_api::{PluginError, SourceRenderer};
+///
+/// /// Shows a comma-separated row's fields one per line.
+/// struct Fields;
+///
+/// impl SourceRenderer for Fields {
+///     fn render(&self, source: &str) -> Result<Box<dyn Renderable + Send + Sync>, PluginError> {
+///         if source.is_empty() {
+///             return Err(PluginError::other("an empty row"));
+///         }
+///         Ok(Box::new(Text::new(source.replace(',', "\n"))))
+///     }
+/// }
+///
+/// let rendered = Fields.render("a,b").unwrap();
+/// assert_eq!(Console::new().render_to_string(&*rendered).lines().count(), 2);
+/// assert!(Fields.render("").is_err());
+/// ```
 #[cfg(feature = "contract")]
 pub trait SourceRenderer: Send + Sync {
     /// Render `source`. Errors should say what was wrong with the input.
@@ -185,6 +239,25 @@ pub trait SourceRenderer: Send + Sync {
 /// The text comes from the input being rendered, so treat it as untrusted.
 /// Change styles freely; text a transform adds must not carry terminal control
 /// sequences.
+///
+/// Meant to be implemented by plugins; a method added in a minor release
+/// comes with a default body. `Send + Sync`, so a host can share one between
+/// threads.
+///
+/// ```
+/// use rich::Text;
+/// use rich_plugin_api::{PluginError, TextTransform};
+///
+/// struct Upper;
+///
+/// impl TextTransform for Upper {
+///     fn transform(&self, text: Text) -> Result<Text, PluginError> {
+///         Ok(Text::new(text.plain().to_uppercase()))
+///     }
+/// }
+///
+/// assert_eq!(Upper.transform(Text::new("hi")).unwrap().plain(), "HI");
+/// ```
 #[cfg(feature = "contract")]
 pub trait TextTransform: Send + Sync {
     /// Transform `text`. Errors should say what was wrong with the input.
@@ -198,10 +271,41 @@ impl<T: TextTransform + ?Sized> TextTransform for Arc<T> {
     }
 }
 
-/// A custom action on interactive views (#491): list items, table rows, tree
+/// A custom action on interactive views: list items, table rows, tree
 /// nodes and file entries. A host shows it in a view's action menu, and on
 /// its key if it has one; when the user picks it, the view reports the
 /// action's name and target, and the host may call [`run`](Self::run).
+///
+/// Meant to be implemented by plugins; a method added in a minor release
+/// comes with a default body, as every method but `label` has. `Send +
+/// Sync`, so a host can share one between threads. The target kinds
+/// (`item`, `row`, `node`, `file`) are an open set of strings: a host may
+/// pass a new one in a minor release, so match the ones you handle and
+/// refuse the rest.
+///
+/// ```
+/// use rich_plugin_api::{CustomAction, PluginError};
+///
+/// struct CopyPath;
+///
+/// impl CustomAction for CopyPath {
+///     fn label(&self) -> String {
+///         "Copy path".into()
+///     }
+///     fn key(&self) -> Option<String> {
+///         Some("ctrl+y".into())
+///     }
+///     fn applies(&self, kind: &str, _value: &str) -> bool {
+///         kind == "file"
+///     }
+///     fn run(&self, _kind: &str, value: &str) -> Result<Option<String>, PluginError> {
+///         Ok(Some(format!("copied {value}")))
+///     }
+/// }
+///
+/// assert!(CopyPath.applies("file", "a.txt") && !CopyPath.applies("row", "a\tb"));
+/// assert_eq!(CopyPath.run("file", "a.txt").unwrap().as_deref(), Some("copied a.txt"));
+/// ```
 #[cfg(feature = "contract")]
 pub trait CustomAction: Send + Sync {
     /// The label a menu shows.
@@ -236,6 +340,57 @@ pub trait CustomAction: Send + Sync {
 /// Names are checked by the host when `register` returns: they must be
 /// non-empty and use lowercase letters, digits, `-`, `_` and `.`, and two
 /// plugins may not register the same capability under the same name.
+///
+/// Implemented by hosts (rs-rich-ext's `ExtensionRegistry` stages a
+/// plugin's registrations through one), and by a plugin's own tests, to
+/// check `register` without a host. Both are supported: it stays open, and
+/// every method added in a minor release comes with a no-op default, as
+/// [`action`](Self::action) and [`component`](Self::component) have. It
+/// needs neither `Send` nor `Sync`: a host lends it as `&mut dyn` for one
+/// `register` call.
+///
+/// ```
+/// use std::sync::Arc;
+///
+/// use rich::r#box::Box as BoxStyle;
+/// use rich::{CodeHighlighter, FenceRenderer, Theme};
+/// use rich_plugin_api::{
+///     HighlighterFactory, Plugin, PluginError, PluginMetadata, PluginRegistrar, SourceRenderer,
+///     TextTransform,
+/// };
+///
+/// /// Records the themes a plugin registers, to test it without a host.
+/// #[derive(Default)]
+/// struct Recorder(Vec<String>);
+///
+/// impl PluginRegistrar for Recorder {
+///     fn highlighter(&mut self, _: HighlighterFactory) {}
+///     fn code_highlighter(&mut self, _: &str, _: Arc<dyn CodeHighlighter>) {}
+///     fn theme(&mut self, name: &str, _: Theme) {
+///         self.0.push(name.to_string());
+///     }
+///     fn box_style(&mut self, _: &str, _: BoxStyle) {}
+///     fn renderer(&mut self, _: &str, _: Arc<dyn SourceRenderer>) {}
+///     fn fence_renderer(&mut self, _: &str, _: Arc<dyn FenceRenderer>) {}
+///     fn transform(&mut self, _: &str, _: Arc<dyn TextTransform>) {}
+/// }
+///
+/// struct Dark;
+///
+/// impl Plugin for Dark {
+///     fn metadata(&self) -> PluginMetadata {
+///         PluginMetadata::new("dark", "Dark", "1.0.0")
+///     }
+///     fn register(&self, registrar: &mut dyn PluginRegistrar) -> Result<(), PluginError> {
+///         registrar.theme("dark", Theme::new());
+///         Ok(())
+///     }
+/// }
+///
+/// let mut recorder = Recorder::default();
+/// Dark.register(&mut recorder).unwrap();
+/// assert_eq!(recorder.0, ["dark"]);
+/// ```
 #[cfg(feature = "contract")]
 pub trait PluginRegistrar {
     /// A regex highlighter applied to printed text.
@@ -276,6 +431,10 @@ pub trait PluginRegistrar {
 }
 
 /// Something that extends `rich`.
+///
+/// Meant to be implemented by plugins (the crate docs have an example); a
+/// method added in a minor release comes with a default body. `Send +
+/// Sync`, so a host can keep one and call it from any thread.
 #[cfg(feature = "contract")]
 pub trait Plugin: Send + Sync {
     /// Who the plugin is. Called before [`register`](Self::register).
@@ -287,6 +446,16 @@ pub trait Plugin: Send + Sync {
 }
 
 /// One thing a plugin registered, as a host reports it.
+///
+/// A host may report a new kind in a minor release, so a `match` needs a
+/// `_` arm. It displays as a host names it in messages:
+///
+/// ```
+/// use rich_plugin_api::Capability;
+///
+/// assert_eq!(Capability::Theme("dark".into()).to_string(), "theme \"dark\"");
+/// assert_eq!(Capability::Highlighter.to_string(), "highlighter");
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[non_exhaustive]
 #[cfg(feature = "contract")]
@@ -338,6 +507,26 @@ impl fmt::Display for Capability {
 /// [`PluginError::failed`], and add a source with
 /// [`with_source`](Self::with_source). A runtime plugin's errors cross the
 /// ABI ([`abi`]) as text, so they carry no source.
+///
+/// A new variant may come in a minor release, so a `match` needs a `_` arm.
+///
+/// ```
+/// use std::error::Error;
+///
+/// use rich_plugin_api::PluginError;
+///
+/// let parse = "x".parse::<u32>().unwrap_err();
+/// let error = PluginError::from_error(parse);
+/// assert_eq!(error.to_string(), "invalid digit found in string");
+/// assert!(error.source().unwrap().is::<std::num::ParseIntError>());
+///
+/// let failed = PluginError::failed("solarized", "a bad theme").with_source(error);
+/// assert_eq!(
+///     failed.to_string(),
+///     "plugin \"solarized\" failed to register: a bad theme"
+/// );
+/// assert!(matches!(PluginError::other("no input"), PluginError::Other { .. }));
+/// ```
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 #[cfg(feature = "contract")]
@@ -491,7 +680,19 @@ impl std::error::Error for PluginError {
 
 /// Whether `name` is a valid plugin id or capability name: lowercase
 /// letters, digits, `-`, `_` and `.`, starting with a letter or digit so it
-/// is never read as a flag (`-x`) or a path component (`.`, `..`).
+/// is never read as a flag (`-x`) or a path component (`.`, `..`), and at
+/// most 64 bytes.
+///
+/// The one naming rule for plugin ids, capability names, marketplace ids and
+/// micro names. The limit and the characters are part of the API promise:
+/// widening them is a minor release, narrowing them a major one.
+///
+/// ```
+/// use rich_plugin_api::is_valid_name;
+///
+/// assert!(is_valid_name("my-plugin_2.x"));
+/// assert!(!is_valid_name("-x") && !is_valid_name("Upper") && !is_valid_name(&"a".repeat(65)));
+/// ```
 pub fn is_valid_name(name: &str) -> bool {
     name.len() <= 64
         && name

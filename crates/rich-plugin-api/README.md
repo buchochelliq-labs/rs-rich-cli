@@ -58,5 +58,12 @@ rs-rich-plugin-api = { version = "0.1", default-features = false }
 Native plugins run arbitrary code in the host process: load one only if you
 would run it as a program.
 
-The API is at 0.0.x and still moving. See the
+**Stability.** The crate follows SemVer, and `PLUGIN_API_VERSION` changes
+exactly when its major does (it is 2 from 0.1.0). The contract is written
+in `rs-rich`'s types, so it follows `rs-rich`'s major: an `rs-rich` major is
+a major here too, and so is an `inventory` major (`export_plugin!` needs its
+`Collect`). The traits plugins implement stay open, and a method added in a
+minor release comes with a default body. The runtime ABI has its own
+version and promise, written down in the `abi` module. `#[doc(hidden)]`
+items are outside the promise. See the
 [plugin guide](https://buchochelliq-labs.github.io/rs-rich-cli/PLUGINS/).

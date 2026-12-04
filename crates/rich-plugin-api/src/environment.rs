@@ -132,7 +132,34 @@ impl Default for TargetCapabilities {
 /// Optional context shared by nested renderables without changing their protocol.
 ///
 /// Meant to be implemented: by rs-rich-ext's `RenderTarget`, and by any type
-/// that describes a destination.
+/// that describes a destination. A method added in a minor release comes
+/// with a default body. `Send + Sync`, since a console and its clones share
+/// it between threads. A renderable reads it through
+/// [`ConsoleEnvironment`]:
+///
+/// ```
+/// use std::sync::Arc;
+///
+/// use rich::Console;
+/// use rich_plugin_api::environment::{ConsoleEnvironment, RenderEnvironment, TargetCapabilities};
+///
+/// struct Wide;
+///
+/// impl RenderEnvironment for Wide {
+///     fn capabilities(&self) -> TargetCapabilities {
+///         TargetCapabilities::default().width(120).hyperlinks(true)
+///     }
+/// }
+///
+/// let mut console = Console::new();
+/// console.set_render_environment(Some(Arc::new(Wide)));
+/// let caps = console.render_environment().map(|env| env.capabilities());
+/// assert_eq!(caps.map(|caps| caps.width), Some(120));
+/// // A clone shares it; `None` detaches it.
+/// assert!(console.clone().render_environment().is_some());
+/// console.set_render_environment(None);
+/// assert!(console.render_environment().is_none());
+/// ```
 pub trait RenderEnvironment: Send + Sync {
     /// What the destination can show.
     fn capabilities(&self) -> TargetCapabilities;
@@ -150,7 +177,7 @@ struct EnvironmentSlot(Arc<dyn RenderEnvironment>);
 /// Attach/query a per-console immutable render environment.
 ///
 /// Implemented for [`Console`] over core's per-console extension slot, so a
-/// console's clones share it.
+/// console's clones share it. [`RenderEnvironment`] has an example.
 ///
 /// Sealed: only [`Console`] implements it, so a method can be added in a
 /// minor release.

@@ -258,6 +258,29 @@ The ABI is versioned separately from `PLUGIN_API_VERSION`: it is
 another major (`abi::is_supported` is the check both loaders make), and one
 that declares a capability kind the host does not know.
 
+#### The ABI promise
+
+What changes which version (a test in `abi.rs` pins every value named
+here, so a change is deliberate):
+
+- **An ABI major, and a major of rs-rich-plugin-api:** a layout change to
+  the `#[repr(C)]` structs (`AbiStr`, `AbiCapabilityEntry`, `AbiOutput`,
+  `PluginVTable`, `PluginDescriptor`, frozen for ABI major 1); the symbol
+  and export names (`rich_plugin_entry`, and `memory`, `rich_plugin_alloc`,
+  `rich_plugin_manifest`, `rich_plugin_call`); the status codes and the
+  WASM error bit; the capability codes 1 to 4 and their names; the
+  manifest grammar; lowering the limits (64 capabilities, 1024-byte
+  fields). Hosts with such a change stop loading plugins that loaded
+  before.
+- **An ABI minor, and a minor of rs-rich-plugin-api:** a new capability
+  kind, a new optional manifest key, or a raised limit. A host loads a
+  newer-minor plugin that uses only what it knows.
+- **Neither:** a major of rs-rich-plugin-api does not imply an ABI major.
+  The Rust contract can break while runtime plugins keep loading.
+- **rs-rich's formats:** `fence-markup` returns console markup and
+  `highlighter` returns `rich` style strings, so an rs-rich major that
+  changes either grammar is an ABI major.
+
 ### In the `rich` CLI
 
 `rich plugins list` shows every plugin with its source (`built-in`, `linked`,
@@ -546,8 +569,11 @@ its way:
 
 1. **Done — internal.** `rich-ext` was the only registrant.
 2. **Done — a public contract (0.0.12).** `rs-rich-plugin-api` defines what a
-   plugin is; the ext registry hosts it. Not yet a stability promise: see the
-   API version above.
+   plugin is; the ext registry hosts it. Its stability promise came with
+   0.1.0's API review (#950): SemVer, with `PLUGIN_API_VERSION` changing
+   exactly with the crate's major, the ABI versioned on its own (see
+   [the ABI promise](#the-abi-promise)), and every trait plugins implement
+   kept open, with defaults for methods added later.
 3. **Done — third-party loading (0.0.13).** Linked plugins, native and WASM
    runtime plugins, and `rich plugins list/info`, as above.
 4. **Live with 0.0.23 — the marketplace (#232).** A Git-backed, signed index of

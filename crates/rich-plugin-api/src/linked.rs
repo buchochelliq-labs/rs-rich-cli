@@ -14,6 +14,7 @@
 use crate::Plugin;
 
 /// One plugin submitted with [`export_plugin!`](crate::export_plugin).
+#[derive(Debug)]
 pub struct LinkedPlugin {
     make: fn() -> Box<dyn Plugin>,
     module: &'static str,

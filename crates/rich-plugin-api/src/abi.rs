@@ -23,9 +23,45 @@
 //! of [`PluginAbi`] (see [`PluginAbi::to_manifest`]) and a call function; the
 //! exports are listed under [`wasm`].
 //!
-//! Versioning: [`ABI_MAJOR`] changes with any incompatible change, and a host
-//! refuses a plugin built for another major. A newer minor loads when it uses
-//! nothing the host lacks (an unknown capability kind is refused).
+//! Both ends of the ABI live here: the plugin side ([`Exports`],
+//! [`export_dylib_plugin!`](crate::export_dylib_plugin)) and the host side
+//! ([`read_descriptor`], [`PluginFunctions`], [`free_output`], [`wasm`],
+//! [`PluginAbi::validate`]), which rs-rich-ext's loaders and
+//! rs-rich-marketplace's checks use. The module needs nothing from `rs-rich`:
+//! it builds without the crate's `contract` feature.
+//!
+//! # Versioning
+//!
+//! The ABI has its own version, [`ABI_MAJOR`].[`ABI_MINOR`], independent of
+//! the Rust contract's [`PLUGIN_API_VERSION`](crate::PLUGIN_API_VERSION). A
+//! host refuses a plugin built for another major, and loads one built for a
+//! newer minor when it uses nothing the host lacks (an unknown capability
+//! kind is refused). What changes which:
+//!
+//! - **An ABI major, and so a major of this crate**, since hosts built with
+//!   it stop loading plugins that loaded before:
+//!   - any change to the layout of the `#[repr(C)]` structs ([`AbiStr`],
+//!     [`AbiCapabilityEntry`], [`AbiOutput`], [`PluginVTable`],
+//!     [`PluginDescriptor`]);
+//!   - the symbol and export names ([`DYLIB_ENTRY_SYMBOL`], [`wasm::MEMORY`],
+//!     [`wasm::ALLOC`], [`wasm::MANIFEST`], [`wasm::CALL`]);
+//!   - [`STATUS_OK`], [`STATUS_ERROR`] and [`wasm::ERROR_BIT`];
+//!   - the capability codes 1 to 4 and their manifest names
+//!     ([`CapabilityKind::code`], [`CapabilityKind::as_str`]);
+//!   - the manifest grammar ([`PluginAbi::to_manifest`]);
+//!   - lowering [`MAX_CAPABILITIES`] (64) or [`MAX_FIELD_LEN`] (1024).
+//! - **An ABI minor, and so a minor of this crate**: a new
+//!   [`CapabilityKind`], a new optional manifest key (with a new
+//!   [`PluginAbi`] field), or a raised limit. [`is_supported`] ignores the
+//!   minor, so a host of the same major loads a newer-minor plugin that uses
+//!   only what it knows.
+//! - **A major of this crate does not imply an ABI major**: the Rust
+//!   contract can break while runtime plugins keep loading.
+//! - **The payload formats are `rs-rich`'s**: `fence-markup` returns console
+//!   markup and `highlighter` returns `rich` style strings, so an `rs-rich`
+//!   major that changes the markup or style grammar is an ABI major.
+//!
+//! A test pins every one of these values, so a change is deliberate.
 
 // The C ABI needs raw pointers, `no_mangle` and `extern "C"`; everything
 // unsafe in this crate is here.
@@ -209,6 +245,23 @@ impl AbiCapability {
 /// Built with [`PluginAbi::new`] and the setters; the fields stay readable
 /// and assignable. An ABI minor may add a field, for a new optional
 /// manifest key.
+///
+/// A WASM plugin's manifest is its text form:
+///
+/// ```
+/// use rich_plugin_api::abi::{CapabilityKind, PluginAbi};
+///
+/// let abi = PluginAbi::new("shout", "0.1.0")
+///     .description("Upper-cases text")
+///     .capability(CapabilityKind::Transform, "upper");
+/// let manifest = abi.to_manifest();
+/// assert_eq!(
+///     manifest,
+///     "rich-plugin-abi 1.0\nname shout\nversion 0.1.0\n\
+///      description Upper-cases text\ncapability transform upper\n"
+/// );
+/// assert_eq!(PluginAbi::parse_manifest(&manifest), Ok(abi));
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct PluginAbi {
@@ -724,6 +777,7 @@ pub type ExportFn = fn(input: &str, width: u32) -> Result<String, String>;
 
 /// A native plugin's description and functions, for
 /// [`export_dylib_plugin!`](crate::export_dylib_plugin).
+#[derive(Debug)]
 pub struct Exports {
     abi: PluginAbi,
     functions: Vec<ExportFn>,
@@ -1063,6 +1117,83 @@ mod tests {
             let read = unsafe { read_descriptor(&exported.descriptor) };
             assert_eq!(read.is_ok(), expected, "descriptor {major}.{minor}");
         }
+    }
+
+    /// Every value the ABI promise covers (see the module docs). Changing
+    /// one is an ABI major, and a major of this crate; a new capability kind
+    /// is an ABI minor and is appended here.
+    #[test]
+    fn the_abi_values_are_pinned() {
+        use std::mem::{offset_of, size_of};
+
+        assert_eq!((ABI_MAJOR, ABI_MINOR), (1, 0));
+        assert_eq!(DYLIB_ENTRY_SYMBOL, "rich_plugin_entry");
+        assert_eq!(
+            [wasm::MEMORY, wasm::ALLOC, wasm::MANIFEST, wasm::CALL],
+            [
+                "memory",
+                "rich_plugin_alloc",
+                "rich_plugin_manifest",
+                "rich_plugin_call"
+            ]
+        );
+        assert_eq!(wasm::ERROR_BIT, 0x8000_0000_0000_0000);
+        assert_eq!((STATUS_OK, STATUS_ERROR), (0, 1));
+        assert_eq!((MAX_CAPABILITIES, MAX_FIELD_LEN), (64, 1024));
+        assert_eq!(MANIFEST_MAGIC, "rich-plugin-abi");
+        let kinds: Vec<_> = CapabilityKind::ALL
+            .iter()
+            .map(|kind| (kind.code(), kind.as_str()))
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                (1, "transform"),
+                (2, "highlighter"),
+                (3, "fence-markup"),
+                (4, "fence-ansi")
+            ]
+        );
+
+        // The C layouts, in pointer-sized words: they hold on every target.
+        let word = size_of::<usize>();
+        assert_eq!(size_of::<AbiStr>(), 2 * word);
+        assert_eq!(offset_of!(AbiStr, len), word);
+        assert_eq!(offset_of!(AbiCapabilityEntry, name), word);
+        assert_eq!(size_of::<AbiCapabilityEntry>(), 3 * word);
+        assert_eq!(size_of::<AbiOutput>(), 3 * word);
+        assert_eq!(
+            [offset_of!(AbiOutput, len), offset_of!(AbiOutput, cap)],
+            [word, 2 * word]
+        );
+        assert_eq!(size_of::<PluginVTable>(), 2 * word);
+        assert_eq!(offset_of!(PluginVTable, free), word);
+        assert_eq!(
+            [
+                offset_of!(PluginDescriptor, abi_major),
+                offset_of!(PluginDescriptor, abi_minor),
+                offset_of!(PluginDescriptor, name),
+            ],
+            [0, 4, 8]
+        );
+        let name = offset_of!(PluginDescriptor, name);
+        assert_eq!(
+            [
+                offset_of!(PluginDescriptor, version),
+                offset_of!(PluginDescriptor, description),
+                offset_of!(PluginDescriptor, capabilities),
+                offset_of!(PluginDescriptor, capability_count),
+                offset_of!(PluginDescriptor, vtable),
+            ],
+            [
+                name + 2 * word,
+                name + 4 * word,
+                name + 6 * word,
+                name + 7 * word,
+                name + 8 * word
+            ]
+        );
+        assert_eq!(size_of::<PluginDescriptor>(), name + 10 * word);
     }
 
     #[test]

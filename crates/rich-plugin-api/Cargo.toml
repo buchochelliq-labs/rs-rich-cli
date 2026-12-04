@@ -50,3 +50,7 @@ required-features = ["contract"]
 [[test]]
 name = "linked"
 required-features = ["contract"]
+
+[[test]]
+name = "auto_traits"
+required-features = ["contract"]
