@@ -161,6 +161,8 @@ struct Grammar {
     count: u32,
     #[rich(justify = "center", label = "name")]
     text: String,
+    #[rich(style = " repr.number ")]
+    padded: u32,
 }
 
 #[test]
@@ -172,10 +174,17 @@ fn grammar_takes_trailing_commas_theme_keys_and_bare_justify() {
     let value = Grammar {
         count: 7,
         text: "t".into(),
+        padded: 8,
     };
     let (_, fields) = value.rich_record();
     assert_eq!(
         fields[0].style,
+        Some(rich::StyleType::Name("repr.number".into()))
+    );
+    // A key accepted with surrounding spaces is emitted trimmed, so the
+    // theme lookup finds it.
+    assert_eq!(
+        fields[2].style,
         Some(rich::StyleType::Name("repr.number".into()))
     );
     assert_eq!(fields[0].justify, rich::Justify::Right);

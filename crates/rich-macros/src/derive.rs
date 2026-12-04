@@ -236,11 +236,15 @@ fn fields(
         if let Some(style) = &options.style {
             // A theme key stays a name, resolved by the console's theme as a
             // markup tag is; a style definition is parsed as before.
+            // The key is checked trimmed, so it is emitted trimmed: the
+            // theme lookup is exact.
+            let value = style.value();
+            let trimmed = value.trim();
             let key = rich::theme::DEFAULT_STYLES
                 .iter()
-                .any(|(name, _)| *name == style.value().trim());
+                .any(|(name, _)| *name == trimmed);
             entry = if key {
-                quote!(#entry.style(#style))
+                quote!(#entry.style(#trimmed))
             } else {
                 quote!(#entry.style(
                     #ext::__private::rich::Style::parse(#style).expect("style checked by derive(RichRecord)")
