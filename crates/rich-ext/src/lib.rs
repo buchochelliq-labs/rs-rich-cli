@@ -61,6 +61,19 @@
 //! assert!(out.contains("\x1b[1;36m7\x1b[0m"));
 //! ```
 //!
+//! ## One path per item
+//!
+//! Each public item has one path (#952 item 17): where a module re-exports
+//! everything a submodule has, the submodule is private; otherwise the
+//! module does not re-export it. The exceptions are the root's entry
+//! points, whose root path is the canonical one: [`ConsoleExt`],
+//! [`ExtensionRegistry`] and [`install_defaults`] (also in [`registry`]),
+//! [`Inspect`], [`inspect()`] and [`Inspectable`] (also in
+//! [`inspect`](mod@inspect)), [`RichRecord`] (also in
+//! [`derive`](mod@derive)), [`RichHandler`] (also in [`log_handler`]),
+//! [`extended_theme`] (also in [`theme`]), [`Traceback`] and
+//! [`NumberHighlighter`].
+//!
 //! ## The crates whose majors are this crate's
 //!
 //! rs-rich-ext's public API names types of three crates of this
@@ -118,7 +131,7 @@ pub mod frame;
 pub mod gradient;
 pub mod graphics;
 pub mod hex;
-pub mod highlighter;
+mod highlighter;
 #[cfg(feature = "json-escape-safe")]
 pub mod json;
 #[cfg(all(feature = "local-socket", any(unix, windows)))]
@@ -153,13 +166,10 @@ pub mod unicode_inspect;
 pub mod workflow;
 
 pub use highlighter::NumberHighlighter;
-pub use registry::{
-    BuiltinPlugin, ExtensionRegistry, HighlighterChoiceError, RegisteredPlugin, install_defaults,
-};
+pub use registry::{ExtensionRegistry, install_defaults};
 /// The plugin contract, re-exported so a host needs only `rich_ext`.
 pub use rich_plugin_api as plugin;
-pub use sanitize::sanitize_terminal_controls;
-pub use theme::{EXTRA_STYLES, extended_theme};
+pub use theme::extended_theme;
 
 use rich::Console;
 
@@ -227,11 +237,11 @@ pub mod hyperlink;
 pub mod stacktrace;
 
 // Rust errors as a panel with their `Caused by:` chain (DIVERGENCES §19).
-pub mod traceback;
+mod traceback;
 pub use traceback::Traceback;
 
 pub mod log_handler;
-pub use log_handler::{RichHandler, SpanView};
+pub use log_handler::RichHandler;
 
 // Log streams: parsing, filtering, collapsing and grouping records (#724).
 pub mod log_stream;

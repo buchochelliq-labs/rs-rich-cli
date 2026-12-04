@@ -1,93 +1,3 @@
-//! A keyed table for append/update workloads under a live display.
-//!
-//! [`StreamingTable`] holds rows under stable keys: [`upsert`] appends a new
-//! key and replaces an existing one in place, [`update_cell`] changes one
-//! cell, [`remove`] drops a row. Rows keep their insertion order unless a
-//! sort is set. A [`Window`] shows only the first or last N rows with an
-//! `… N more rows` line, and [`capacity`] evicts the oldest rows for
-//! log-like streams.
-//!
-//! # Only changed rows are re-rendered
-//!
-//! Each row caches its formatted cells, their widths and its rendered lines.
-//! A frame re-formats only rows written since the last frame, and re-lays out
-//! only those rows — unless the column widths change (a new row widens a
-//! column, the widest row goes away, the width available changes), in which
-//! case every visible row is laid out again. [`stats`] counts both, so the
-//! claim is testable.
-//!
-//! The rendering itself is the core [`Table`]'s, never a copy of it: widths
-//! come from the core's column sizing, which depends only on each column's
-//! widest cell. Each changed row is rendered by a core table holding one
-//! *proxy* row of those widest cells plus the row itself, so the row lays
-//! out at exactly the widths the whole table would give it. The output is
-//! byte-for-byte what [`to_table`] renders (plus the window's indicator).
-//!
-//! Row separators (`show_lines`) are not supported; use [`TableData`] for a
-//! static table that needs them.
-//!
-//! ```
-//! use rich::{Console, Justify};
-//! use rich_ext::table::{Column, StreamingTable, Value};
-//!
-//! let mut jobs = StreamingTable::new([
-//!     Column::new("job"),
-//!     Column::new("state"),
-//!     Column::new("done").justify(Justify::Right),
-//! ]);
-//! jobs.upsert("build", ["build".into(), "running".into(), Value::Int(40)]);
-//! jobs.upsert("test", ["test".into(), "queued".into(), Value::Int(0)]);
-//!
-//! let console = Console::builder().width(40).build();
-//! console.render_export(&jobs); // first frame: both rows render
-//! jobs.update_cell(&"build", 2, Value::Int(80));
-//! let out = console.render_export(&jobs); // only `build` renders again
-//! assert!(out.contains("│ build │ running │   80 │"), "{out}");
-//! assert_eq!(jobs.stats().rows_rendered, 3);
-//! ```
-//!
-//! Under a [`LiveCoordinator`](crate::live::LiveCoordinator), render the
-//! table into its region after each batch of changes:
-//!
-//! ```
-//! use rich_ext::environment::{Support, TargetCapabilities};
-//! use rich::Theme;
-//! use rich_ext::live::LiveCoordinator;
-//! use rich_ext::table::{Column, StreamingTable, Window};
-//! use rich_ext::target::{RenderTarget, TargetKind};
-//!
-//! let capabilities = TargetCapabilities::default()
-//!     .width(40)
-//!     .height(10)
-//!     .sixel(Support::Unsupported);
-//! let target = RenderTarget::new(TargetKind::Custom, capabilities, Theme::default_theme());
-//! let mut log = StreamingTable::new([Column::new("#"), Column::new("event")])
-//!     .window(Window::Tail(2));
-//!
-//! let mut out = Vec::new();
-//! let mut live = LiveCoordinator::new(&mut out, target.clone());
-//! let region = live.add(target.segments(&log)).unwrap();
-//! for (n, event) in ["start", "fetch", "build"].into_iter().enumerate() {
-//!     log.upsert(n, [n.into(), event.into()]);
-//!     live.update(region.clone(), target.segments(&log)).unwrap();
-//!     live.refresh().unwrap();
-//! }
-//! live.finish().unwrap();
-//! drop(live);
-//! let out = String::from_utf8(out).unwrap();
-//! assert!(out.starts_with("… 1 earlier row\n"), "{out}");
-//! assert!(out.contains("│ 2 │ build │"), "{out}");
-//! ```
-//!
-//! [`upsert`]: StreamingTable::upsert
-//! [`update_cell`]: StreamingTable::update_cell
-//! [`remove`]: StreamingTable::remove
-//! [`capacity`]: StreamingTable::capacity
-//! [`stats`]: StreamingTable::stats
-//! [`to_table`]: StreamingTable::to_table
-//! [`Table`]: rich::Table
-//! [`TableData`]: super::TableData
-
 use std::collections::{BTreeMap, HashMap};
 use std::convert::Infallible;
 use std::fmt;
@@ -159,13 +69,103 @@ struct Cache {
     stats: RenderStats,
 }
 
-/// Keyed rows rendered incrementally; see the [module docs](self).
+/// Keyed rows rendered incrementally; see the [module docs](crate::table).
 ///
 /// `K` is the stable row key (a job id, a path, a sequence number). Cells are
 /// [`Value`]s shown through each [`Column`]'s formatter; the frame (title,
 /// caption, box, edges, expand, border style) is set with the same builders
 /// as [`TableData`].
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
+///
+/// A keyed table for append/update workloads under a live display.
+///
+/// [`StreamingTable`] holds rows under stable keys: [`upsert`] appends a new
+/// key and replaces an existing one in place, [`update_cell`] changes one
+/// cell, [`remove`] drops a row. Rows keep their insertion order unless a
+/// sort is set. A [`Window`] shows only the first or last N rows with an
+/// `… N more rows` line, and [`capacity`] evicts the oldest rows for
+/// log-like streams.
+///
+/// # Only changed rows are re-rendered
+///
+/// Each row caches its formatted cells, their widths and its rendered lines.
+/// A frame re-formats only rows written since the last frame, and re-lays out
+/// only those rows — unless the column widths change (a new row widens a
+/// column, the widest row goes away, the width available changes), in which
+/// case every visible row is laid out again. [`stats`] counts both, so the
+/// claim is testable.
+///
+/// The rendering itself is the core [`Table`]'s, never a copy of it: widths
+/// come from the core's column sizing, which depends only on each column's
+/// widest cell. Each changed row is rendered by a core table holding one
+/// *proxy* row of those widest cells plus the row itself, so the row lays
+/// out at exactly the widths the whole table would give it. The output is
+/// byte-for-byte what [`to_table`] renders (plus the window's indicator).
+///
+/// Row separators (`show_lines`) are not supported; use [`TableData`] for a
+/// static table that needs them.
+///
+/// ```
+/// use rich::{Console, Justify};
+/// use rich_ext::table::{Column, StreamingTable, Value};
+///
+/// let mut jobs = StreamingTable::new([
+///     Column::new("job"),
+///     Column::new("state"),
+///     Column::new("done").justify(Justify::Right),
+/// ]);
+/// jobs.upsert("build", ["build".into(), "running".into(), Value::Int(40)]);
+/// jobs.upsert("test", ["test".into(), "queued".into(), Value::Int(0)]);
+///
+/// let console = Console::builder().width(40).build();
+/// console.render_export(&jobs); // first frame: both rows render
+/// jobs.update_cell(&"build", 2, Value::Int(80));
+/// let out = console.render_export(&jobs); // only `build` renders again
+/// assert!(out.contains("│ build │ running │   80 │"), "{out}");
+/// assert_eq!(jobs.stats().rows_rendered, 3);
+/// ```
+///
+/// Under a [`LiveCoordinator`](crate::live::LiveCoordinator), render the
+/// table into its region after each batch of changes:
+///
+/// ```
+/// use rich_ext::environment::{Support, TargetCapabilities};
+/// use rich::Theme;
+/// use rich_ext::live::LiveCoordinator;
+/// use rich_ext::table::{Column, StreamingTable, Window};
+/// use rich_ext::target::{RenderTarget, TargetKind};
+///
+/// let capabilities = TargetCapabilities::default()
+///     .width(40)
+///     .height(10)
+///     .sixel(Support::Unsupported);
+/// let target = RenderTarget::new(TargetKind::Custom, capabilities, Theme::default_theme());
+/// let mut log = StreamingTable::new([Column::new("#"), Column::new("event")])
+///     .window(Window::Tail(2));
+///
+/// let mut out = Vec::new();
+/// let mut live = LiveCoordinator::new(&mut out, target.clone());
+/// let region = live.add(target.segments(&log)).unwrap();
+/// for (n, event) in ["start", "fetch", "build"].into_iter().enumerate() {
+///     log.upsert(n, [n.into(), event.into()]);
+///     live.update(region.clone(), target.segments(&log)).unwrap();
+///     live.refresh().unwrap();
+/// }
+/// live.finish().unwrap();
+/// drop(live);
+/// let out = String::from_utf8(out).unwrap();
+/// assert!(out.starts_with("… 1 earlier row\n"), "{out}");
+/// assert!(out.contains("│ 2 │ build │"), "{out}");
+/// ```
+///
+/// [`upsert`]: StreamingTable::upsert
+/// [`update_cell`]: StreamingTable::update_cell
+/// [`remove`]: StreamingTable::remove
+/// [`capacity`]: StreamingTable::capacity
+/// [`stats`]: StreamingTable::stats
+/// [`to_table`]: StreamingTable::to_table
+/// [`Table`]: rich::Table
+/// [`TableData`]: super::TableData
 pub struct StreamingTable<K> {
     columns: Vec<Column>,
     frame: Frame,

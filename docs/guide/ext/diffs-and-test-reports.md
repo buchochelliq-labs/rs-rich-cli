@@ -332,7 +332,7 @@ Without colour the message is plain ASCII, which keeps CI logs readable.
   `PatchView` and `TestReport` show paths, names, messages and output with
   terminal and bidi controls made visible (`␛[2J`). Line *content* in a
   `PatchView` is shown as given: sanitize untrusted patch text (for example
-  with `rich_ext::sanitize_terminal_controls`) before parsing it.
+  with `rich_ext::sanitize::sanitize_terminal_controls`) before parsing it.
 - **Hunk headers must be possible.** `@@ -0,1 …` (a non-empty range at line
   0) and ranges whose end overflows are parse errors.
 

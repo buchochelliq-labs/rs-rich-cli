@@ -10,7 +10,7 @@ use rich::{Console, ConsoleOptions, Justify, Overflow, Renderable, Segment, Styl
 use super::table::{TableOptions, TableView, cell_text};
 use super::{Node, Path, Value, XmlKind, quote_str, scalar_text, style, summary};
 use crate::event::flatten as join_lines;
-use crate::table::StyleRules;
+use crate::table::rules::StyleRules;
 
 // The thin guides of core's `Tree` (upstream `TREE_GUIDES[0]`).
 const SPACE: &str = "    ";

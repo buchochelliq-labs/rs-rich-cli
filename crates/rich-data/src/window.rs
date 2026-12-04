@@ -30,7 +30,7 @@
 use std::collections::VecDeque;
 
 use rich_ext::table::virtualized::{DEFAULT_SAMPLE, MAX_HEIGHT, MAX_SAMPLE};
-use rich_ext::table::{VirtualRows, VirtualTable};
+use rich_ext::table::virtualized::{VirtualRows, VirtualTable};
 
 use crate::sql::typed_columns;
 use crate::{DataError, Row, RowSource, Rows, Schema, Value};

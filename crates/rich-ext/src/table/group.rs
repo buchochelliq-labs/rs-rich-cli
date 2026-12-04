@@ -7,7 +7,8 @@
 //! row (styled `table.aggregate`).
 //!
 //! ```
-//! use rich_ext::table::{Aggregate, GroupBy, Value};
+//! use rich_ext::table::group::{Aggregate, GroupBy};
+//! use rich_ext::table::Value;
 //!
 //! let rows = vec![
 //!     vec![Value::from("api"), Value::Int(3)],

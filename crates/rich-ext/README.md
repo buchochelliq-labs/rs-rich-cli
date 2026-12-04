@@ -267,8 +267,8 @@ and benchmark capture and comparison.
   `MapEnvironment` in tests) says what the terminal supports and why.
 - `fidelity::Degrade::new(renderable)` renders anything at a lower fidelity:
   without colour, without styles, or ASCII only.
-- `a11y::semantic::AccessibleText` gives plain, ordered text for screen readers
-  and logs; `a11y::policy::AccessibilityPolicy` applies reduced motion, high
+- `a11y::AccessibleText` gives plain, ordered text for screen readers
+  and logs; `a11y::AccessibilityPolicy` applies reduced motion, high
   contrast or monochrome; `a11y::contrast::check_theme` checks a theme's
   contrast and colour-blind safety.
 - `ansi_explain::explain` decodes escape sequences.

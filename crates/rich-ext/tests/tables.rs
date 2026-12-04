@@ -3,10 +3,10 @@ use rich::{ColorSystem, Console, Justify, Table, Text, Theme};
 use rich_ext::a11y::AccessibleText;
 use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::live::LiveCoordinator;
+use rich_ext::table::group::{Aggregate, GroupBy};
+use rich_ext::table::sort::SortKey;
 use rich_ext::table::sort::{compare_rows, sort_rows, sorted_indices};
-use rich_ext::table::{
-    Aggregate, Column, GroupBy, RenderStats, SortKey, StreamingTable, TableData, Value, Window,
-};
+use rich_ext::table::{Column, RenderStats, StreamingTable, TableData, Value, Window};
 use rich_ext::target::{RenderTarget, TargetKind};
 
 fn plain(width: usize) -> Console {

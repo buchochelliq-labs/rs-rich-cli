@@ -16,7 +16,7 @@ use rich::protocol::Renderable;
 use rich::segment::Segment as CoreSegment;
 use rich::theme::Theme as CoreTheme;
 use rich_ext::a11y::contrast::{self, CheckOptions, Deficiency, Finding, FindingKind};
-use rich_ext::a11y::policy::{AccessibilityPolicy as CorePolicy, Status, SymbolSet};
+use rich_ext::a11y::{AccessibilityPolicy as CorePolicy, Status, SymbolSet};
 use rich_ext::ansi_explain::{self as ansi, Explanation as CoreExplanation, Token, ViewMode};
 use rich_ext::capabilities::{
     Capabilities, ColorDepth, Environment, Field, Graphics, MapEnvironment, Origin, Overrides,

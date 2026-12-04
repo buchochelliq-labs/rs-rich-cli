@@ -302,7 +302,7 @@ impl Hyperlinker {
             }
         }
         // The label is shown as is, so a control code in it would run.
-        let mut text = Text::styled(crate::sanitize_terminal_controls(&label), style);
+        let mut text = Text::styled(crate::sanitize::sanitize_terminal_controls(&label), style);
         if let Some(url) = self.file_url(path, line, column) {
             let end = text.plain().len();
             text.stylize(Style::new().with_link(url), 0, end);

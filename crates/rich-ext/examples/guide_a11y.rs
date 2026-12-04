@@ -6,10 +6,8 @@ use std::path::PathBuf;
 use rich::{ColorSystem, Console, Panel, Table, Text, Theme, Tree};
 use rich_ext::ConsoleExt;
 use rich_ext::a11y::contrast::{CheckOptions, FindingKind};
-use rich_ext::a11y::{
-    AccessibilityPolicy, AccessibleText, ContrastReport, Status, SymbolSet, check_theme,
-    semantic_text,
-};
+use rich_ext::a11y::contrast::{ContrastReport, check_theme};
+use rich_ext::a11y::{AccessibilityPolicy, AccessibleText, Status, SymbolSet, semantic_text};
 use rich_ext::capabilities::MapEnvironment;
 use rich_ext::diagnostic::{Diagnostic, Location};
 use rich_ext::fidelity::Fidelity;

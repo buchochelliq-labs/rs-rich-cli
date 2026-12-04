@@ -16,7 +16,7 @@ use rich_data::infer::Inferrer;
 use rich_data::profile::{Profile, ProfileOptions};
 use rich_data::quality::{self, CheckResult, QualityReport, Status};
 use rich_data::stats::{Stats, StatsOptions};
-use rich_ext::table::{Comparison, StyleRule, StyleRules, Target};
+use rich_ext::table::rules::{Comparison, StyleRule, StyleRules, Target};
 // --8<-- [end:imports]
 
 type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;

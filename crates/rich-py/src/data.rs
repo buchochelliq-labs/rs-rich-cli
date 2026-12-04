@@ -33,7 +33,7 @@ use rich_data::quality::{
 use rich_data::sql::{ResultSet as CoreResultSet, typed_columns};
 use rich_data::stats::{ColumnStats as CoreColumnStats, Stats as CoreStats, StatsOptions};
 use rich_data::{DataError as CoreDataError, Row, RowSource, Rows as CoreRows, jsonl};
-use rich_ext::table::VirtualTable as CoreVirtualTable;
+use rich_ext::table::virtualized::VirtualTable as CoreVirtualTable;
 
 use crate::art::repr_str;
 use crate::ext::common::{self, names};
@@ -1395,7 +1395,7 @@ impl ResultSet {
     }
 }
 
-/// One window of rows as a table (`rich_ext::table::VirtualTable`): only
+/// One window of rows as a table (`rich_ext::table::virtualized::VirtualTable`): only
 /// `height` rows from `offset` are laid out, column widths come from a
 /// sample of the first rows (`fit_window` widens them to the rows shown),
 /// and a position line (`rows 41-60 of 1,000`) says where the window is.

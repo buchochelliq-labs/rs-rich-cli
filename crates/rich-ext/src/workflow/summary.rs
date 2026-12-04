@@ -1,44 +1,3 @@
-//! The standard end-of-command summary: how it went, how long it took, what
-//! needs attention and what to do next.
-//!
-//! ```text
-//! ✖ error Deploy  4m 12s
-//!   1 failed, 1 warning, 5 succeeded, 1 skipped
-//!   ✖ error upload / images  1m 02s  403 Forbidden
-//!   ⚠ warning build  12.4s  2 deprecations
-//!   ↷ skipped verify
-//! Next steps:
-//!   → check the bucket policy
-//!   → rerun with --resume
-//! ```
-//!
-//! A [`CompletionSummary`] is built by hand or from a finished
-//! [`TaskTree`] (`CompletionSummary::from(&tree)`), whose leaf tasks become
-//! its items and counts. By default only items that need attention —
-//! anything but a success — are listed; the counts cover the rest. With
-//! [`SymbolSet::Ascii`] or [`SymbolSet::Words`] every marker, bullet and
-//! unit is ASCII, so the summary carries its meaning in a log file or
-//! without colour.
-//!
-//! ```
-//! use std::time::Duration;
-//! use rich::Console;
-//! use rich_ext::a11y::SymbolSet;
-//! use rich_ext::workflow::{CompletionSummary, State};
-//!
-//! let summary = CompletionSummary::new("Release")
-//!     .item(State::Succeeded, "publish")
-//!     .item(State::Warning, "changelog")
-//!     .duration(Duration::from_secs(95))
-//!     .next_step("announce the release")
-//!     .symbols(SymbolSet::Ascii);
-//! let console = Console::builder().width(40).build();
-//! assert_eq!(
-//!     console.render_to_string(&summary),
-//!     "[WARN] Release  1m 35s\n  1 warning, 1 succeeded\n  [WARN] changelog\nNext steps:\n  - announce the release",
-//! );
-//! ```
-
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -100,9 +59,50 @@ impl From<&CommandRecord> for SummaryItem {
     }
 }
 
-/// An end-of-command summary. See the [module docs](self).
+/// An end-of-command summary. See the [module docs](crate::workflow).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
+///
+/// The standard end-of-command summary: how it went, how long it took, what
+/// needs attention and what to do next.
+///
+/// ```text
+/// ✖ error Deploy  4m 12s
+///   1 failed, 1 warning, 5 succeeded, 1 skipped
+///   ✖ error upload / images  1m 02s  403 Forbidden
+///   ⚠ warning build  12.4s  2 deprecations
+///   ↷ skipped verify
+/// Next steps:
+///   → check the bucket policy
+///   → rerun with --resume
+/// ```
+///
+/// A [`CompletionSummary`] is built by hand or from a finished
+/// [`TaskTree`] (`CompletionSummary::from(&tree)`), whose leaf tasks become
+/// its items and counts. By default only items that need attention —
+/// anything but a success — are listed; the counts cover the rest. With
+/// [`SymbolSet::Ascii`] or [`SymbolSet::Words`] every marker, bullet and
+/// unit is ASCII, so the summary carries its meaning in a log file or
+/// without colour.
+///
+/// ```
+/// use std::time::Duration;
+/// use rich::Console;
+/// use rich_ext::a11y::SymbolSet;
+/// use rich_ext::workflow::{CompletionSummary, State};
+///
+/// let summary = CompletionSummary::new("Release")
+///     .item(State::Succeeded, "publish")
+///     .item(State::Warning, "changelog")
+///     .duration(Duration::from_secs(95))
+///     .next_step("announce the release")
+///     .symbols(SymbolSet::Ascii);
+/// let console = Console::builder().width(40).build();
+/// assert_eq!(
+///     console.render_to_string(&summary),
+///     "[WARN] Release  1m 35s\n  1 warning, 1 succeeded\n  [WARN] changelog\nNext steps:\n  - announce the release",
+/// );
+/// ```
 pub struct CompletionSummary {
     title: String,
     status: Option<State>,

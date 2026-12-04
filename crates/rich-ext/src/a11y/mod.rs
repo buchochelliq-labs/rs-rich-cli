@@ -1,10 +1,10 @@
-//! Accessibility: semantic text for screen readers ([`semantic`]), user
-//! presentation preferences ([`policy`]) and colour checks ([`contrast`]).
+//! Accessibility: semantic text for screen readers ([`semantic_text`],
+//! [`AccessibleText`]), user presentation preferences
+//! ([`AccessibilityPolicy`]) and colour checks ([`contrast`]).
 
 pub mod contrast;
-pub mod policy;
-pub mod semantic;
+mod policy;
+mod semantic;
 
-pub use contrast::{CheckOptions, ContrastReport, Finding, check_theme};
 pub use policy::{AccessibilityPolicy, Status, SymbolSet};
 pub use semantic::{AccessibleText, semantic_text};

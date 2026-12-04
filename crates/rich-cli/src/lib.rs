@@ -107,7 +107,7 @@ use rich_data::infer::{InferredType, Inferrer};
 use rich_ext::ConsoleExt;
 use rich_ext::Traceback;
 use rich_ext::encoding::{Encoding, has_utf16_bom};
-use rich_ext::sanitize_terminal_controls;
+use rich_ext::sanitize::sanitize_terminal_controls;
 use rich_ext::table::OwnedTableRows;
 
 /// Boxed `Text` helper to cut down on `Box::new(Text::new(...))` noise.
@@ -856,7 +856,7 @@ fn code_highlighting(
     let name = highlighter.unwrap_or("syntect");
     if let Err(error) = registry.set_default_code_highlighter(name, theme) {
         return Err(match error {
-            rich_ext::HighlighterChoiceError::UnknownHighlighter { .. }
+            rich_ext::registry::HighlighterChoiceError::UnknownHighlighter { .. }
                 if name == "lumis" && !cfg!(feature = "lumis") =>
             {
                 format!(
@@ -864,7 +864,7 @@ fn code_highlighting(
                      rs-rich-cli --features lumis)"
                 )
             }
-            rich_ext::HighlighterChoiceError::UnknownTheme { .. } => {
+            rich_ext::registry::HighlighterChoiceError::UnknownTheme { .. } => {
                 let themes = registry
                     .code_highlighter(name)
                     .map(|engine| engine.themes())
@@ -5584,7 +5584,7 @@ fn build_csv_table_with(
     caption: Option<&str>,
     window: (Option<usize>, Option<usize>),
     infer: bool,
-    rules: Option<(&Console, &rich_ext::table::StyleRules)>,
+    rules: Option<(&Console, &rich_ext::table::rules::StyleRules)>,
 ) -> Option<Table> {
     // The sniffer sees only the first 1024 *characters* — upstream's
     // `csv_data[:1024]` — however long the file is.
@@ -5677,7 +5677,7 @@ fn render_csv(
     title: Option<&str>,
     caption: Option<&str>,
     types: Option<Vec<InferredType>>,
-    rules: Option<(&Console, &rich_ext::table::StyleRules)>,
+    rules: Option<(&Console, &rich_ext::table::rules::StyleRules)>,
 ) -> Table {
     let mut table = Table::new()
         .border_style(Style::parse("blue").expect("valid style"))
@@ -5780,11 +5780,12 @@ fn render_csv(
 fn add_styled_csv_rows(
     table: &mut Table,
     console: &Console,
-    rules: &rich_ext::table::StyleRules,
+    rules: &rich_ext::table::rules::StyleRules,
     headers: &[String],
     rows: Vec<Vec<String>>,
 ) {
-    use rich_ext::table::{Target, Value};
+    use rich_ext::table::Value;
+    use rich_ext::table::rules::Target;
     let headers: Vec<&str> = headers.iter().map(String::as_str).collect();
     let values = |row: &[String]| -> Vec<Value> { row.iter().cloned().map(Value::Str).collect() };
     // Only a column rule needs every row before the first is drawn.

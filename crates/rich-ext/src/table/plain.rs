@@ -1,35 +1,35 @@
-//! Plain-text cells: data into a core [`Table`] or [`Tree`] without markup.
-//!
-//! The core takes a `&str` cell as console markup, as upstream takes a `str`:
-//! `"[bold]x[/]"` renders a bold `x`, and a stray `[` in a file name, a
-//! column name or user input can restyle, link or hide what follows. Data
-//! you do not control belongs in a [`Text`], which is never parsed; these
-//! extension traits wrap each cell for you.
-//!
-//! ```
-//! use rich::{Console, Table};
-//! use rich_ext::table::PlainRows;
-//!
-//! let mut table = Table::new();
-//! table.add_plain_column("[name]");
-//! table.add_plain_row(["[bold]x[/]"]);
-//! table.add_plain_rows([["a:smile:b"], ["[link=https://x.test]y"]]);
-//!
-//! let out = Console::builder().width(40).build().render_export(&table);
-//! assert!(out.contains("│ [bold]x[/] "));
-//! assert!(out.contains("a:smile:b"));
-//! assert!(out.contains("[link=https://x.test]y"));
-//! assert!(out.contains("┃ [name]"));
-//! ```
-//!
-//! A plain cell is a [`Text`] cell, so it follows upstream's rules for one:
-//! it is not highlighted even in a column with `highlight` on, and emoji
-//! codes stay as written. For [`Columns`](rich::Columns), build the items with
-//! `Columns::from_cells` and `Cell::from(Text::new(item))`.
-
 use rich::{Justify, Table, Text, Tree};
 
 /// Plain-text rows, headers and footers for a core [`Table`].
+///
+/// Plain-text cells: data into a core [`Table`] or [`Tree`] without markup.
+///
+/// The core takes a `&str` cell as console markup, as upstream takes a `str`:
+/// `"[bold]x[/]"` renders a bold `x`, and a stray `[` in a file name, a
+/// column name or user input can restyle, link or hide what follows. Data
+/// you do not control belongs in a [`Text`], which is never parsed; these
+/// extension traits wrap each cell for you.
+///
+/// ```
+/// use rich::{Console, Table};
+/// use rich_ext::table::PlainRows;
+///
+/// let mut table = Table::new();
+/// table.add_plain_column("[name]");
+/// table.add_plain_row(["[bold]x[/]"]);
+/// table.add_plain_rows([["a:smile:b"], ["[link=https://x.test]y"]]);
+///
+/// let out = Console::builder().width(40).build().render_export(&table);
+/// assert!(out.contains("│ [bold]x[/] "));
+/// assert!(out.contains("a:smile:b"));
+/// assert!(out.contains("[link=https://x.test]y"));
+/// assert!(out.contains("┃ [name]"));
+/// ```
+///
+/// A plain cell is a [`Text`] cell, so it follows upstream's rules for one:
+/// it is not highlighted even in a column with `highlight` on, and emoji
+/// codes stay as written. For [`Columns`](rich::Columns), build the items with
+/// `Columns::from_cells` and `Cell::from(Text::new(item))`.
 pub trait PlainRows {
     /// Add a row whose cells are taken literally, never as markup.
     fn add_plain_row<I, S>(&mut self, cells: I) -> &mut Self

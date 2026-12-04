@@ -55,7 +55,8 @@ use intuituive::widgets::{
     ViewQuery, view_of, virtual_table_with,
 };
 use intuituive::{HelpOptions, rule, spawn_stream};
-use rich_ext::transform::{HighlightMatches, KeepLines, Pattern, TextTransform};
+use rich_ext::plugin::TextTransform;
+use rich_ext::transform::{HighlightMatches, KeepLines, Pattern};
 
 // ---------------------------------------------------------------------
 // The file: an index of record boundaries, and rows read on demand.

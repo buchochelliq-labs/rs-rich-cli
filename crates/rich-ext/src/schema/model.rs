@@ -1,52 +1,3 @@
-//! The format-neutral schema model: named fields with a type, nullability,
-//! constraints and children (0.0.16 workstreams 1 and 4).
-//!
-//! This is the shape every schema source maps into, so tabular data, JSON
-//! Schema, Arrow and SQL DDL can be shown and compared the same way. A
-//! [`Schema`] is a list of [`Field`]s (and, for a SQL file, further named
-//! tables); a field's [`DataType`] carries its children (a struct's
-//! fields, a list's item, a map's key and value). Detail a format has and
-//! the model does not, such as Arrow's `Int32` or SQL's `VARCHAR(20)`, is
-//! kept as the field's [native type](Field::native_type), as written.
-//!
-//! Beside its type a field has [`Constraint`]s: required and nullable,
-//! enum values, bounds, length, pattern, format, a default, primary and
-//! unique keys and a [`ForeignKey`] to `table.column`. JSON Schema's own
-//! structure (pattern-named fields, tuple items, `oneOf` branches,
-//! references) is kept with the [`FieldKind`] of each child and the
-//! [reference](Field::reference) a type was found through, so
-//! [`SchemaTree`](super::SchemaTree) draws any of them from the model.
-//!
-//! ```
-//! use rich_ext::schema::{Constraint, DataType, Field, ForeignKey, Schema};
-//!
-//! let schema = Schema::new([
-//!     Field::new("id", DataType::Integer)
-//!         .nullable(false)
-//!         .required(true)
-//!         .with_constraint(Constraint::PrimaryKey(vec![])),
-//!     Field::new("email", DataType::String).with_constraint(Constraint::Unique(vec![])),
-//!     Field::new("team", DataType::Integer)
-//!         .with_constraint(Constraint::References(ForeignKey::to("teams", "id"))),
-//!     Field::new("tags", DataType::list(DataType::String)),
-//!     Field::new(
-//!         "address",
-//!         DataType::Struct(vec![
-//!             Field::new("city", DataType::String),
-//!             Field::new("zip", DataType::String).with_native_type("char(5)"),
-//!         ]),
-//!     ),
-//! ])
-//! .named("users");
-//! assert_eq!(schema.index_of("email"), Some(1));
-//! assert_eq!(schema.primary_key(), ["id"]);
-//! assert_eq!(schema.foreign_keys()[0].to_string(), "team → teams.id");
-//! assert_eq!(schema.fields()[3].data_type().to_string(), "list<string>");
-//! let address = schema.field("address").unwrap();
-//! let children: Vec<&str> = address.children().map(|f| f.name()).collect();
-//! assert_eq!(children, ["city", "zip"]);
-//! ```
-
 use std::fmt;
 
 /// A field's logical type.
@@ -823,6 +774,55 @@ impl Field {
 /// a key on one column is that field's.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
+///
+/// The format-neutral schema model: named fields with a type, nullability,
+/// constraints and children (0.0.16 workstreams 1 and 4).
+///
+/// This is the shape every schema source maps into, so tabular data, JSON
+/// Schema, Arrow and SQL DDL can be shown and compared the same way. A
+/// [`Schema`] is a list of [`Field`]s (and, for a SQL file, further named
+/// tables); a field's [`DataType`] carries its children (a struct's
+/// fields, a list's item, a map's key and value). Detail a format has and
+/// the model does not, such as Arrow's `Int32` or SQL's `VARCHAR(20)`, is
+/// kept as the field's [native type](Field::native_type), as written.
+///
+/// Beside its type a field has [`Constraint`]s: required and nullable,
+/// enum values, bounds, length, pattern, format, a default, primary and
+/// unique keys and a [`ForeignKey`] to `table.column`. JSON Schema's own
+/// structure (pattern-named fields, tuple items, `oneOf` branches,
+/// references) is kept with the [`FieldKind`] of each child and the
+/// [reference](Field::reference) a type was found through, so
+/// [`SchemaTree`](super::SchemaTree) draws any of them from the model.
+///
+/// ```
+/// use rich_ext::schema::{Constraint, DataType, Field, ForeignKey, Schema};
+///
+/// let schema = Schema::new([
+///     Field::new("id", DataType::Integer)
+///         .nullable(false)
+///         .required(true)
+///         .with_constraint(Constraint::PrimaryKey(vec![])),
+///     Field::new("email", DataType::String).with_constraint(Constraint::Unique(vec![])),
+///     Field::new("team", DataType::Integer)
+///         .with_constraint(Constraint::References(ForeignKey::to("teams", "id"))),
+///     Field::new("tags", DataType::list(DataType::String)),
+///     Field::new(
+///         "address",
+///         DataType::Struct(vec![
+///             Field::new("city", DataType::String),
+///             Field::new("zip", DataType::String).with_native_type("char(5)"),
+///         ]),
+///     ),
+/// ])
+/// .named("users");
+/// assert_eq!(schema.index_of("email"), Some(1));
+/// assert_eq!(schema.primary_key(), ["id"]);
+/// assert_eq!(schema.foreign_keys()[0].to_string(), "team → teams.id");
+/// assert_eq!(schema.fields()[3].data_type().to_string(), "list<string>");
+/// let address = schema.field("address").unwrap();
+/// let children: Vec<&str> = address.children().map(|f| f.name()).collect();
+/// assert_eq!(children, ["city", "zip"]);
+/// ```
 pub struct Schema {
     name: Option<String>,
     description: Option<String>,

@@ -21,10 +21,8 @@ use rich_ext::diff::test_report::{
     TestRun as CoreRun,
 };
 use rich_ext::diff::transform::KeepFiles as CoreKeepFiles;
-use rich_ext::diff::{
-    self as core, DiffView as CoreDiffView, Layout, Op, SourceDiff as CoreSourceDiff,
-    TextDiff as CoreTextDiff,
-};
+use rich_ext::diff::{self as core, DiffView as CoreDiffView, Layout, SourceDiff as CoreSourceDiff};
+use rich_ext::diff::engine::{self, Op, TextDiff as CoreTextDiff};
 use rich_ext::transform::Transform;
 
 use super::common::{self, PatchParseError, TestParseError, TransformError, names};
@@ -112,7 +110,7 @@ fn diff_sequences(
     };
     let a: Vec<usize> = old.try_iter()?.map(&mut intern).collect::<PyResult<_>>()?;
     let b: Vec<usize> = new.try_iter()?.map(&mut intern).collect::<PyResult<_>>()?;
-    Ok(core::diff_slices(&a, &b).iter().map(plain_op).collect())
+    Ok(engine::diff_slices(&a, &b).iter().map(plain_op).collect())
 }
 
 /// `diff_lines(old, new)`: a line diff of two lists of lines.
@@ -120,19 +118,19 @@ fn diff_sequences(
 fn diff_lines(old: Vec<String>, new: Vec<String>) -> Vec<(&'static str, Range, Range)> {
     let a: Vec<&str> = old.iter().map(String::as_str).collect();
     let b: Vec<&str> = new.iter().map(String::as_str).collect();
-    core::diff_lines(&a, &b).iter().map(plain_op).collect()
+    engine::diff_lines(&a, &b).iter().map(plain_op).collect()
 }
 
 /// `diff_words(old, new)`: a word diff; ranges are character offsets.
 #[pyfunction]
 fn diff_words(old: &str, new: &str) -> Vec<(&'static str, Range, Range)> {
-    text_ops(old, new, core::diff_words(old, new))
+    text_ops(old, new, engine::diff_words(old, new))
 }
 
 /// `diff_chars(old, new)`: a character diff; ranges are character offsets.
 #[pyfunction]
 fn diff_chars(old: &str, new: &str) -> Vec<(&'static str, Range, Range)> {
-    text_ops(old, new, core::diff_chars(old, new))
+    text_ops(old, new, engine::diff_chars(old, new))
 }
 
 /// `tokenize(text)`: word, whitespace and punctuation tokens as
@@ -140,7 +138,7 @@ fn diff_chars(old: &str, new: &str) -> Vec<(&'static str, Range, Range)> {
 #[pyfunction]
 fn tokenize(text: &str) -> Vec<Range> {
     let index = common::CharIndex::new(text);
-    core::tokenize(text)
+    engine::tokenize(text)
         .into_iter()
         .map(|r| (index.get(r.start), index.get(r.end)))
         .collect()
@@ -149,13 +147,13 @@ fn tokenize(text: &str) -> Vec<Range> {
 /// `hunk_header(old_range, new_range)`: `@@ -a,b +c,d @@` for 0-based ranges.
 #[pyfunction]
 fn hunk_header(old: Range, new: Range) -> String {
-    core::hunk_header(old.0..old.1, new.0..new.1)
+    engine::hunk_header(old.0..old.1, new.0..new.1)
 }
 
 /// A group of changes with context, as `diff -u` prints them.
 #[pyclass(name = "Hunk", module = "rs_rich.ext.diff", frozen)]
 pub(crate) struct Hunk {
-    inner: core::Hunk,
+    inner: engine::Hunk,
 }
 
 #[pymethods]
@@ -191,7 +189,7 @@ fn group_hunks(ops: &Bound<'_, PyAny>, context: usize) -> PyResult<Vec<Hunk>> {
         .try_iter()?
         .map(|op| op_arg(&op?))
         .collect::<PyResult<_>>()?;
-    Ok(core::group_hunks(&ops, context)
+    Ok(engine::group_hunks(&ops, context)
         .into_iter()
         .map(|inner| Hunk { inner })
         .collect())

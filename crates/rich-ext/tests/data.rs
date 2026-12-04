@@ -1629,7 +1629,7 @@ mod jsonpath_hardening {
 /// the record's value, numbers as numbers and a missing key as null.
 #[test]
 fn table_view_records_take_style_rules() {
-    use rich_ext::table::{StyleRule, StyleRules};
+    use rich_ext::table::rules::{StyleRule, StyleRules};
     let node =
         json(r#"[{"name": "web", "p99": 120}, {"name": "api", "p99": 612}, {"name": "db"}]"#);
     let rules = StyleRules::new()

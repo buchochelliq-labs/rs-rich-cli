@@ -4,6 +4,7 @@ use std::process::Command;
 
 use rich::{ColorSystem, Console, Renderable, Segment};
 use rich_ext::diagnostic::Level;
+use rich_ext::diff::engine::*;
 use rich_ext::diff::git::*;
 use rich_ext::diff::*;
 

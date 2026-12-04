@@ -20,7 +20,7 @@ use crate::component::View;
 
 /// The visible stand-in for a terminal control, or `None` for any other
 /// character. One character for one, in the style of
-/// [`rich_ext::sanitize_terminal_controls`]: C0 controls as their control
+/// [`rich_ext::sanitize::sanitize_terminal_controls`]: C0 controls as their control
 /// pictures (`␛`, `␇`), DEL as `␡`, a tab as a space (it would move the
 /// cursor), and C1 controls (8-bit CSI and OSC among them) as `�`.
 pub(crate) fn visible(c: char) -> Option<char> {

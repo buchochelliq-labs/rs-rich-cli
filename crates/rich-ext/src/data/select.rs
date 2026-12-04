@@ -1,11 +1,3 @@
-//! Pluggable selection expressions.
-//!
-//! A [`SelectorBackend`] compiles an expression into a [`Selector`], which
-//! picks nodes out of a document. [`Selectors`] is a small registry of
-//! backends by name, so a tool can offer `--select jsonpath:…` today and
-//! other languages later. With the `jsonpath` feature the registry starts
-//! with the built-in `JsonPath` backend.
-
 use std::fmt;
 
 use super::{Node, Path};
@@ -64,6 +56,14 @@ pub trait SelectorBackend {
 /// assert_eq!(ports, ["servers[0].port", "servers[1].port"]);
 /// # }
 /// ```
+///
+/// Pluggable selection expressions.
+///
+/// A [`SelectorBackend`] compiles an expression into a [`Selector`], which
+/// picks nodes out of a document. [`Selectors`] is a small registry of
+/// backends by name, so a tool can offer `--select jsonpath:…` today and
+/// other languages later. With the `jsonpath` feature the registry starts
+/// with the built-in `JsonPath` backend.
 pub struct Selectors {
     backends: Vec<Box<dyn SelectorBackend>>,
 }

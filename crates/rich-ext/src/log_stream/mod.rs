@@ -346,18 +346,18 @@ impl Record {
     }
 
     /// Show terminal controls in its text as symbols (see
-    /// [`sanitize_terminal_controls`](crate::sanitize_terminal_controls)):
+    /// [`sanitize_terminal_controls`](crate::sanitize::sanitize_terminal_controls)):
     /// every key, nested ones included, every string value, and the
     /// continuation lines.
     pub fn sanitize(&mut self) {
         fn key(key: &mut String) {
             if key.chars().any(char::is_control) {
-                *key = crate::sanitize_terminal_controls(key);
+                *key = crate::sanitize::sanitize_terminal_controls(key);
             }
         }
         fn walk(value: &mut Value) {
             match value {
-                Value::String(text) => *text = crate::sanitize_terminal_controls(text),
+                Value::String(text) => *text = crate::sanitize::sanitize_terminal_controls(text),
                 Value::List(items) => items.iter_mut().for_each(walk),
                 Value::Map(entries) => entries.iter_mut().for_each(|(name, value)| {
                     key(name);
@@ -371,7 +371,7 @@ impl Record {
             walk(value);
         }
         for line in &mut self.continuation {
-            *line = crate::sanitize_terminal_controls(line);
+            *line = crate::sanitize::sanitize_terminal_controls(line);
         }
     }
 }

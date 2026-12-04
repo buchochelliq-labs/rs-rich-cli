@@ -2,8 +2,8 @@
 //! adds (`view`, text `diff`, `capture`, `hex`, `unicode`, `inspect`) and for
 //! its error messages. Not upstream: upstream `rich-cli` has none of these
 //! commands, so this is a binary-boundary convenience composing
-//! `rich_ext::sanitize_terminal_controls`.
-use rich_ext::sanitize_terminal_controls;
+//! `rich_ext::sanitize::sanitize_terminal_controls`.
+use rich_ext::sanitize::sanitize_terminal_controls;
 
 // The limits below keep what these commands read, and so what they render,
 // bounded: an endless input (`/dev/zero`, `yes`) ends, and rendering stays

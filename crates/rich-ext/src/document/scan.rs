@@ -21,7 +21,7 @@ pub(crate) const SNIFF_BYTES: usize = 64 * 1024;
 /// The source with line endings made `\n`, a leading byte-order mark
 /// dropped, NUL bytes replaced, and other terminal controls (ESC, C1, …;
 /// not tab) made visible as
-/// [`sanitize_terminal_controls`](crate::sanitize_terminal_controls) shows
+/// [`sanitize_terminal_controls`](crate::sanitize::sanitize_terminal_controls) shows
 /// them, so a parser sees one kind of line and nothing in the document
 /// reaches the terminal as a control.
 pub(crate) fn normalize(source: &str) -> String {
@@ -39,7 +39,7 @@ pub(crate) fn normalize(source: &str) -> String {
             '\0' => out.push('\u{fffd}'),
             '\n' | '\t' => out.push(ch),
             '\u{1}'..='\u{1f}' | '\u{7f}'..='\u{9f}' => {
-                out.push_str(&crate::sanitize_terminal_controls(
+                out.push_str(&crate::sanitize::sanitize_terminal_controls(
                     ch.encode_utf8(&mut [0; 4]),
                 ));
             }

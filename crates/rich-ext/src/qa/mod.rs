@@ -41,8 +41,6 @@ use rich::{Console, ConsoleOptions, Renderable, Segment, Theme};
 use crate::capabilities::ColorDepth;
 use crate::target::{RenderTarget, TargetKind};
 
-pub use screenshot::{Approvals, Matrix, Outcome, Screenshot, Shot, assert_screenshots};
-
 /// Height given to a target when a probe sets none: large enough that no
 /// ordinary renderable is cut, while `options.height` itself stays unset.
 pub(crate) const UNBOUNDED_HEIGHT: usize = 10_000;

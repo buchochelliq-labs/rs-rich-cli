@@ -4,7 +4,8 @@ use std::time::Instant;
 
 use rich::{ColorSystem, Console, Justify};
 use rich_ext::a11y::AccessibleText;
-use rich_ext::table::{Column, FnRows, Value, VirtualRows, VirtualTable};
+use rich_ext::table::virtualized::{FnRows, VirtualRows, VirtualTable};
+use rich_ext::table::{Column, Value};
 
 fn plain(width: usize) -> Console {
     Console::builder().width(width).color_system(None).build()
@@ -232,7 +233,7 @@ fn short_rows_sample_the_null_marker_width() {
 #[test]
 #[ignore = "a timing: run in release with --ignored"]
 fn a_column_window_of_a_very_wide_table_is_fast() {
-    use rich_ext::table::FnCells;
+    use rich_ext::table::virtualized::FnCells;
     let cells = AtomicUsize::new(0);
     let grid = FnCells::new(100_000, 2_000, |r, c| {
         cells.fetch_add(1, Ordering::Relaxed);

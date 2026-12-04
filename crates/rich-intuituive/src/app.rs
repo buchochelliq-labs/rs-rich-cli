@@ -7745,7 +7745,7 @@ pub struct Driver {
 pub struct FinishOutput {
     output: String,
     written: usize,
-    graphics: Option<std::sync::Arc<dyn rich_ext::frame::graphics::PlacementSource>>,
+    graphics: Option<std::sync::Arc<dyn rich_ext::frame::PlacementSource>>,
 }
 
 impl FinishOutput {

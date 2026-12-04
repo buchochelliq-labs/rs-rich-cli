@@ -123,7 +123,7 @@ pub const END_SYNCHRONIZED_UPDATE: &str = "\x1b[?2026l";
 
 /// The visible stand-in for a terminal control, or `None` for any other
 /// character. One character for one, in the style of
-/// [`sanitize_terminal_controls`](crate::sanitize_terminal_controls): C0
+/// [`sanitize_terminal_controls`](crate::sanitize::sanitize_terminal_controls): C0
 /// controls as their control pictures (`␛`, `␇`), DEL as `␡`, a tab as a
 /// space (it would move the cursor), and C1 controls (8-bit CSI and OSC
 /// among them) as `�`.

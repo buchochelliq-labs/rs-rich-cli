@@ -162,7 +162,7 @@ pub(crate) fn profile(cli: &Cli) -> Result<Profile, Failure> {
             fetch_url(resource, cli.extensions.encoding).map_err(|err| (ExitClass::Input, err))?;
         // Sanitized by default, as every URL's content is.
         if cli.sanitize {
-            text = rich_ext::sanitize_terminal_controls(&text);
+            text = rich_ext::sanitize::sanitize_terminal_controls(&text);
         }
         Box::new(std::io::Cursor::new(text.into_bytes()))
     } else if cli.extensions.encoding.is_some() {

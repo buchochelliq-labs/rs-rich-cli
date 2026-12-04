@@ -10,7 +10,7 @@
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 
-use rich_ext::transform::TextTransform;
+use rich_ext::plugin::TextTransform;
 use rich_ext::transform::{HighlightMatches as CoreHighlight, KeepLines as CoreKeepLines};
 
 use super::common::{self, PipelineError, TransformError};

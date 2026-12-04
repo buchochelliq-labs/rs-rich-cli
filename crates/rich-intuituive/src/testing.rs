@@ -192,7 +192,8 @@ fn check(path: &Path, actual: &str, update: bool) -> Result<(), String> {
     if expected == actual {
         return Ok(());
     }
-    let diff = rich_ext::diff::TextDiff::new(&expected, &actual).unified("expected", "actual");
+    let diff =
+        rich_ext::diff::engine::TextDiff::new(&expected, &actual).unified("expected", "actual");
     // Where the test runs (the crate's directory under cargo), the path
     // as the repository shows it.
     let here = std::env::current_dir().ok();

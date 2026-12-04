@@ -1,13 +1,13 @@
-//! Example extension: a number highlighter.
-//!
-//! This lives in `rich-ext`, **not** in the faithful core, and demonstrates the
-//! plugin seam: it implements the core [`Highlighter`] trait and is registered
-//! onto a `Console` from outside. The core has zero knowledge of it.
-
 use rich::text::Text;
 use rich::{Highlighter, Style};
 
 /// Highlights runs of ASCII digits with the `repr.number`-ish style.
+///
+/// Example extension: a number highlighter.
+///
+/// This lives in `rich-ext`, **not** in the faithful core, and demonstrates the
+/// plugin seam: it implements the core [`Highlighter`] trait and is registered
+/// onto a `Console` from outside. The core has zero knowledge of it.
 pub struct NumberHighlighter {
     style: Style,
 }

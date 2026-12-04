@@ -185,7 +185,7 @@ fn main() {
 
     shots.shot("sanitize", 64, extended, |console| {
         // --8<-- [start:sanitize]
-        use rich_ext::sanitize_terminal_controls;
+        use rich_ext::sanitize::sanitize_terminal_controls;
 
         // A file name from an untrusted source that tries to clear the screen.
         let untrusted = "report\x1b[2J\x1b[H.txt\tsize\u{7}";

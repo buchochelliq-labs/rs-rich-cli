@@ -461,7 +461,7 @@ const PLACEHOLDER: &str = "RICH-SHELL-COMMAND-LINE";
 fn status_record(args: &StatusArgs) -> (CommandRecord, String) {
     // Shown, never run: a control character in it must not reach the
     // terminal as one.
-    let line = rich_ext::sanitize_terminal_controls(args.command.trim());
+    let line = rich_ext::sanitize::sanitize_terminal_controls(args.command.trim());
     let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
     let line = if line.is_empty() { "-".into() } else { line };
     let record = CommandRecord::new(PLACEHOLDER, Vec::<String>::new())
@@ -638,7 +638,7 @@ fn run_link(args: &LinkArgs, no_color: bool) -> String {
         } else {
             path.clone()
         };
-        label = rich_ext::sanitize_terminal_controls(&label);
+        label = rich_ext::sanitize::sanitize_terminal_controls(&label);
         let mut text = Text::new(label.clone());
         if let Some(url) = linker.file_url(&file, line, column) {
             text.stylize(Style::new().with_link(url), 0, label.chars().count());

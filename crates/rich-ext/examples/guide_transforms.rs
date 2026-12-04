@@ -12,8 +12,9 @@ use rich_ext::ExtensionRegistry;
 use rich_ext::data::transform::{Document, Filter, Highlight, Redact, Select};
 use rich_ext::data::{Format, Redaction, parse};
 use rich_ext::plugin::{Plugin, PluginError, PluginMetadata, PluginRegistrar, TextTransform};
+use rich_ext::table::sort::SortKey;
 use rich_ext::table::transform::Sort;
-use rich_ext::table::{Column, SortKey, TableData, Value};
+use rich_ext::table::{Column, TableData, Value};
 use rich_ext::transform::{HighlightMatches, KeepLines, Pipeline};
 
 // --8<-- [start:plugin]

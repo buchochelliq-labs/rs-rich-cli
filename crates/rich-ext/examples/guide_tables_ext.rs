@@ -9,9 +9,9 @@ use std::path::PathBuf;
 use rich::{ColorSystem, Console, Justify, Text, Theme};
 use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::live::{LiveCoordinator, LiveError};
-use rich_ext::table::{
-    Aggregate, Column, GroupBy, SortKey, StreamingTable, TableData, Value, Window,
-};
+use rich_ext::table::group::{Aggregate, GroupBy};
+use rich_ext::table::sort::SortKey;
+use rich_ext::table::{Column, StreamingTable, TableData, Value, Window};
 use rich_ext::target::{RenderTarget, TargetKind};
 
 /// Where shots go: the terminal, or one SVG per shot.

@@ -20,7 +20,7 @@ fn color(width: usize) -> Console {
 fn key_list_is_shared_with_data_redaction() {
     assert!(SECRET_KEYS.contains(&"password"));
     #[cfg(feature = "data")]
-    assert_eq!(rich_ext::data::SECRET_KEYS, SECRET_KEYS);
+    assert_eq!(rich_ext::redact::SECRET_KEYS, SECRET_KEYS);
     assert!(is_secret_key("AWS_SECRET_ACCESS_KEY"));
     assert!(!is_secret_key("authority"));
 }

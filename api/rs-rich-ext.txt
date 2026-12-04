@@ -814,110 +814,6 @@ pub fn rich_ext::ansi_explain::explain(&str) -> rich_ext::ansi_explain::Explanat
 pub fn rich_ext::ansi_explain::explain_bytes(&[u8]) -> rich_ext::ansi_explain::Explanation
 pub fn rich_ext::ansi_explain::osc_meaning(&str) -> alloc::string::String
 pub fn rich_ext::ansi_explain::sgr_effects(&str) -> alloc::vec::Vec<rich_ext::ansi_explain::Effect>
-pub mod rich_ext::archive
-pub enum rich_ext::archive::Format
-pub rich_ext::archive::Format::Tar
-pub rich_ext::archive::Format::TarGz
-pub rich_ext::archive::Format::Zip
-impl rich_ext::archive::Format
-pub fn rich_ext::archive::Format::of(&std::path::Path) -> std::io::error::Result<core::option::Option<rich_ext::archive::Format>>
-impl core::clone::Clone for rich_ext::archive::Format
-pub fn rich_ext::archive::Format::clone(&self) -> rich_ext::archive::Format
-impl core::cmp::Eq for rich_ext::archive::Format
-impl core::cmp::PartialEq for rich_ext::archive::Format
-pub fn rich_ext::archive::Format::eq(&self, &rich_ext::archive::Format) -> bool
-impl core::fmt::Debug for rich_ext::archive::Format
-pub fn rich_ext::archive::Format::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::archive::Format
-pub fn rich_ext::archive::Format::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for rich_ext::archive::Format
-impl core::marker::StructuralPartialEq for rich_ext::archive::Format
-impl core::marker::Freeze for rich_ext::archive::Format
-impl core::marker::Send for rich_ext::archive::Format
-impl core::marker::Sync for rich_ext::archive::Format
-impl core::marker::Unpin for rich_ext::archive::Format
-impl core::marker::UnsafeUnpin for rich_ext::archive::Format
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::archive::Format
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::archive::Format
-pub struct rich_ext::archive::ArchiveEntry
-pub rich_ext::archive::ArchiveEntry::dir: bool
-pub rich_ext::archive::ArchiveEntry::link: core::option::Option<alloc::string::String>
-pub rich_ext::archive::ArchiveEntry::mode: core::option::Option<u32>
-pub rich_ext::archive::ArchiveEntry::mtime: core::option::Option<std::time::SystemTime>
-pub rich_ext::archive::ArchiveEntry::path: alloc::string::String
-pub rich_ext::archive::ArchiveEntry::size: u64
-impl core::clone::Clone for rich_ext::archive::ArchiveEntry
-pub fn rich_ext::archive::ArchiveEntry::clone(&self) -> rich_ext::archive::ArchiveEntry
-impl core::cmp::Eq for rich_ext::archive::ArchiveEntry
-impl core::cmp::PartialEq for rich_ext::archive::ArchiveEntry
-pub fn rich_ext::archive::ArchiveEntry::eq(&self, &rich_ext::archive::ArchiveEntry) -> bool
-impl core::fmt::Debug for rich_ext::archive::ArchiveEntry
-pub fn rich_ext::archive::ArchiveEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::archive::ArchiveEntry
-pub fn rich_ext::archive::ArchiveEntry::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for rich_ext::archive::ArchiveEntry
-impl core::marker::Freeze for rich_ext::archive::ArchiveEntry
-impl core::marker::Send for rich_ext::archive::ArchiveEntry
-impl core::marker::Sync for rich_ext::archive::ArchiveEntry
-impl core::marker::Unpin for rich_ext::archive::ArchiveEntry
-impl core::marker::UnsafeUnpin for rich_ext::archive::ArchiveEntry
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::archive::ArchiveEntry
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::archive::ArchiveEntry
-pub struct rich_ext::archive::Extracted
-pub rich_ext::archive::Extracted::cancelled: bool
-pub rich_ext::archive::Extracted::dirs: usize
-pub rich_ext::archive::Extracted::files: usize
-pub rich_ext::archive::Extracted::skipped: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
-impl core::clone::Clone for rich_ext::archive::Extracted
-pub fn rich_ext::archive::Extracted::clone(&self) -> rich_ext::archive::Extracted
-impl core::cmp::Eq for rich_ext::archive::Extracted
-impl core::cmp::PartialEq for rich_ext::archive::Extracted
-pub fn rich_ext::archive::Extracted::eq(&self, &rich_ext::archive::Extracted) -> bool
-impl core::default::Default for rich_ext::archive::Extracted
-pub fn rich_ext::archive::Extracted::default() -> rich_ext::archive::Extracted
-impl core::fmt::Debug for rich_ext::archive::Extracted
-pub fn rich_ext::archive::Extracted::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::archive::Extracted
-pub fn rich_ext::archive::Extracted::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for rich_ext::archive::Extracted
-impl core::marker::Freeze for rich_ext::archive::Extracted
-impl core::marker::Send for rich_ext::archive::Extracted
-impl core::marker::Sync for rich_ext::archive::Extracted
-impl core::marker::Unpin for rich_ext::archive::Extracted
-impl core::marker::UnsafeUnpin for rich_ext::archive::Extracted
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::archive::Extracted
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::archive::Extracted
-pub struct rich_ext::archive::Progress
-pub rich_ext::archive::Progress::bytes: u64
-pub rich_ext::archive::Progress::current: core::option::Option<std::path::PathBuf>
-pub rich_ext::archive::Progress::items: usize
-pub rich_ext::archive::Progress::total_bytes: u64
-pub rich_ext::archive::Progress::total_items: usize
-impl rich_ext::file_ops::Progress
-pub fn rich_ext::file_ops::Progress::fraction(&self) -> f64
-impl core::clone::Clone for rich_ext::file_ops::Progress
-pub fn rich_ext::file_ops::Progress::clone(&self) -> rich_ext::file_ops::Progress
-impl core::cmp::Eq for rich_ext::file_ops::Progress
-impl core::cmp::PartialEq for rich_ext::file_ops::Progress
-pub fn rich_ext::file_ops::Progress::eq(&self, &rich_ext::file_ops::Progress) -> bool
-impl core::default::Default for rich_ext::file_ops::Progress
-pub fn rich_ext::file_ops::Progress::default() -> rich_ext::file_ops::Progress
-impl core::fmt::Debug for rich_ext::file_ops::Progress
-pub fn rich_ext::file_ops::Progress::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::file_ops::Progress
-pub fn rich_ext::file_ops::Progress::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for rich_ext::file_ops::Progress
-impl core::marker::Freeze for rich_ext::file_ops::Progress
-impl core::marker::Send for rich_ext::file_ops::Progress
-impl core::marker::Sync for rich_ext::file_ops::Progress
-impl core::marker::Unpin for rich_ext::file_ops::Progress
-impl core::marker::UnsafeUnpin for rich_ext::file_ops::Progress
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::file_ops::Progress
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::file_ops::Progress
-pub fn rich_ext::archive::default_dest(&std::path::Path) -> std::path::PathBuf
-pub fn rich_ext::archive::entries(&std::path::Path) -> std::io::error::Result<alloc::vec::Vec<rich_ext::archive::ArchiveEntry>>
-pub fn rich_ext::archive::extract(&std::path::Path, &std::path::Path) -> std::io::error::Result<rich_ext::archive::Extracted>
-pub fn rich_ext::archive::extract_with(&std::path::Path, &std::path::Path, &rich_ext::cancel::CancelToken, &mut dyn core::ops::function::FnMut(&rich_ext::file_ops::Progress)) -> std::io::error::Result<rich_ext::archive::Extracted>
 pub mod rich_ext::badge
 pub struct rich_ext::badge::Badge
 impl rich_ext::badge::Badge
@@ -1069,6 +965,7 @@ pub enum rich_ext::capabilities::Origin
 pub rich_ext::capabilities::Origin::Default
 pub rich_ext::capabilities::Origin::Environment(alloc::string::String)
 pub rich_ext::capabilities::Origin::Inferred
+pub rich_ext::capabilities::Origin::Observed
 pub rich_ext::capabilities::Origin::Override
 impl core::clone::Clone for rich_ext::capabilities::Origin
 pub fn rich_ext::capabilities::Origin::clone(&self) -> rich_ext::capabilities::Origin
@@ -1262,15 +1159,15 @@ pub rich_ext::capabilities::Report::warnings: alloc::vec::Vec<alloc::string::Str
 pub rich_ext::capabilities::Report::width: rich_ext::capabilities::Field<usize>
 impl rich_ext::capabilities::Report
 pub fn rich_ext::capabilities::Report::apply(&mut self, &rich_ext::capabilities::Overrides)
-pub fn rich_ext::capabilities::Report::observations(&self) -> rich_ext::target::TargetObservations
 pub fn rich_ext::capabilities::Report::rows(&self) -> alloc::vec::Vec<(&'static str, alloc::string::String, &rich_ext::capabilities::Origin, &str)>
-pub fn rich_ext::capabilities::Report::to_detected(&self) -> rich_ext::target::DetectedCapabilities
 pub fn rich_ext::capabilities::Report::to_target_capabilities(&self) -> rich_plugin_api::environment::TargetCapabilities
 impl core::clone::Clone for rich_ext::capabilities::Report
 pub fn rich_ext::capabilities::Report::clone(&self) -> rich_ext::capabilities::Report
 impl core::cmp::Eq for rich_ext::capabilities::Report
 impl core::cmp::PartialEq for rich_ext::capabilities::Report
 pub fn rich_ext::capabilities::Report::eq(&self, &rich_ext::capabilities::Report) -> bool
+impl core::default::Default for rich_ext::capabilities::Report
+pub fn rich_ext::capabilities::Report::default() -> Self
 impl core::fmt::Debug for rich_ext::capabilities::Report
 pub fn rich_ext::capabilities::Report::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for rich_ext::capabilities::Report
@@ -2934,26 +2831,6 @@ pub const rich_ext::chart::STYLES: &[(&str, &str)]
 pub trait rich_ext::chart::Shape
 pub fn rich_ext::chart::Shape::draw(&self, &mut rich_ext::chart::CanvasPainter)
 pub fn rich_ext::chart::quantile(&[f64], f64) -> core::option::Option<f64>
-pub mod rich_ext::cli
-pub struct rich_ext::cli::CliExtensions
-pub rich_ext::cli::CliExtensions::encoding: core::option::Option<rich_ext::encoding::Encoding>
-impl rich_ext::cli::CliExtensions
-pub fn rich_ext::cli::CliExtensions::gif_blocks(&self) -> bool
-pub fn rich_ext::cli::CliExtensions::parse_option<'a>(&mut self, &str, &mut impl core::iter::traits::iterator::Iterator<Item = &'a alloc::string::String>) -> core::result::Result<bool, alloc::string::String>
-pub fn rich_ext::cli::CliExtensions::validate(&self, bool, bool) -> core::result::Result<(), alloc::string::String>
-impl core::clone::Clone for rich_ext::cli::CliExtensions
-pub fn rich_ext::cli::CliExtensions::clone(&self) -> rich_ext::cli::CliExtensions
-impl core::default::Default for rich_ext::cli::CliExtensions
-pub fn rich_ext::cli::CliExtensions::default() -> rich_ext::cli::CliExtensions
-impl core::marker::Freeze for rich_ext::cli::CliExtensions
-impl core::marker::Send for rich_ext::cli::CliExtensions
-impl core::marker::Sync for rich_ext::cli::CliExtensions
-impl core::marker::Unpin for rich_ext::cli::CliExtensions
-impl core::marker::UnsafeUnpin for rich_ext::cli::CliExtensions
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::cli::CliExtensions
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::cli::CliExtensions
-pub const rich_ext::cli::HELP: &str
-pub fn rich_ext::cli::arg_specs() -> alloc::vec::Vec<rich_ext::cli_doc::ArgSpec>
 pub mod rich_ext::cli_doc
 pub mod rich_ext::cli_doc::clap
 pub struct rich_ext::cli_doc::clap::ParseExit
@@ -9047,252 +8924,6 @@ pub fn rich_ext::fidelity::degrade_segments(alloc::vec::Vec<rich::segment::Segme
 pub fn rich_ext::fidelity::strip_color(alloc::vec::Vec<rich::segment::Segment>) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich_ext::fidelity::strip_styles(alloc::vec::Vec<rich::segment::Segment>) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich_ext::fidelity::style_without_color(&rich::style::Style) -> rich::style::Style
-pub mod rich_ext::file_ops
-pub enum rich_ext::file_ops::Conflict
-pub rich_ext::file_ops::Conflict::Overwrite
-pub rich_ext::file_ops::Conflict::Rename
-pub rich_ext::file_ops::Conflict::Skip
-impl core::clone::Clone for rich_ext::file_ops::Conflict
-pub fn rich_ext::file_ops::Conflict::clone(&self) -> rich_ext::file_ops::Conflict
-impl core::cmp::Eq for rich_ext::file_ops::Conflict
-impl core::cmp::PartialEq for rich_ext::file_ops::Conflict
-pub fn rich_ext::file_ops::Conflict::eq(&self, &rich_ext::file_ops::Conflict) -> bool
-impl core::default::Default for rich_ext::file_ops::Conflict
-pub fn rich_ext::file_ops::Conflict::default() -> rich_ext::file_ops::Conflict
-impl core::fmt::Debug for rich_ext::file_ops::Conflict
-pub fn rich_ext::file_ops::Conflict::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::file_ops::Conflict
-pub fn rich_ext::file_ops::Conflict::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for rich_ext::file_ops::Conflict
-impl core::marker::StructuralPartialEq for rich_ext::file_ops::Conflict
-impl core::marker::Freeze for rich_ext::file_ops::Conflict
-impl core::marker::Send for rich_ext::file_ops::Conflict
-impl core::marker::Sync for rich_ext::file_ops::Conflict
-impl core::marker::Unpin for rich_ext::file_ops::Conflict
-impl core::marker::UnsafeUnpin for rich_ext::file_ops::Conflict
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::file_ops::Conflict
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::file_ops::Conflict
-pub enum rich_ext::file_ops::LinkKind
-pub rich_ext::file_ops::LinkKind::Hard
-pub rich_ext::file_ops::LinkKind::Symbolic
-pub rich_ext::file_ops::LinkKind::Symbolic::relative: bool
-impl core::clone::Clone for rich_ext::file_ops::LinkKind
-pub fn rich_ext::file_ops::LinkKind::clone(&self) -> rich_ext::file_ops::LinkKind
-impl core::cmp::Eq for rich_ext::file_ops::LinkKind
-impl core::cmp::PartialEq for rich_ext::file_ops::LinkKind
-pub fn rich_ext::file_ops::LinkKind::eq(&self, &rich_ext::file_ops::LinkKind) -> bool
-impl core::fmt::Debug for rich_ext::file_ops::LinkKind
-pub fn rich_ext::file_ops::LinkKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::file_ops::LinkKind
-pub fn rich_ext::file_ops::LinkKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for rich_ext::file_ops::LinkKind
-impl core::marker::StructuralPartialEq for rich_ext::file_ops::LinkKind
-impl core::marker::Freeze for rich_ext::file_ops::LinkKind
-impl core::marker::Send for rich_ext::file_ops::LinkKind
-impl core::marker::Sync for rich_ext::file_ops::LinkKind
-impl core::marker::Unpin for rich_ext::file_ops::LinkKind
-impl core::marker::UnsafeUnpin for rich_ext::file_ops::LinkKind
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::file_ops::LinkKind
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::file_ops::LinkKind
-pub enum rich_ext::file_ops::Op
-pub rich_ext::file_ops::Op::Copy
-pub rich_ext::file_ops::Op::Copy::conflict: rich_ext::file_ops::Conflict
-pub rich_ext::file_ops::Op::Copy::from: alloc::vec::Vec<std::path::PathBuf>
-pub rich_ext::file_ops::Op::Copy::into: std::path::PathBuf
-pub rich_ext::file_ops::Op::Delete(alloc::vec::Vec<std::path::PathBuf>)
-pub rich_ext::file_ops::Op::Link
-pub rich_ext::file_ops::Op::Link::conflict: rich_ext::file_ops::Conflict
-pub rich_ext::file_ops::Op::Link::from: alloc::vec::Vec<std::path::PathBuf>
-pub rich_ext::file_ops::Op::Link::into: std::path::PathBuf
-pub rich_ext::file_ops::Op::Link::kind: rich_ext::file_ops::LinkKind
-pub rich_ext::file_ops::Op::Move
-pub rich_ext::file_ops::Op::Move::conflict: rich_ext::file_ops::Conflict
-pub rich_ext::file_ops::Op::Move::from: alloc::vec::Vec<std::path::PathBuf>
-pub rich_ext::file_ops::Op::Move::into: std::path::PathBuf
-pub rich_ext::file_ops::Op::Trash(alloc::vec::Vec<std::path::PathBuf>)
-impl rich_ext::file_ops::Op
-pub fn rich_ext::file_ops::Op::paths(&self) -> &[std::path::PathBuf]
-pub fn rich_ext::file_ops::Op::title(&self) -> alloc::string::String
-impl core::clone::Clone for rich_ext::file_ops::Op
-pub fn rich_ext::file_ops::Op::clone(&self) -> rich_ext::file_ops::Op
-impl core::cmp::Eq for rich_ext::file_ops::Op
-impl core::cmp::PartialEq for rich_ext::file_ops::Op
-pub fn rich_ext::file_ops::Op::eq(&self, &rich_ext::file_ops::Op) -> bool
-impl core::fmt::Debug for rich_ext::file_ops::Op
-pub fn rich_ext::file_ops::Op::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::file_ops::Op
-pub fn rich_ext::file_ops::Op::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for rich_ext::file_ops::Op
-impl core::marker::Freeze for rich_ext::file_ops::Op
-impl core::marker::Send for rich_ext::file_ops::Op
-impl core::marker::Sync for rich_ext::file_ops::Op
-impl core::marker::Unpin for rich_ext::file_ops::Op
-impl core::marker::UnsafeUnpin for rich_ext::file_ops::Op
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::file_ops::Op
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::file_ops::Op
-pub struct rich_ext::file_ops::Progress
-pub rich_ext::file_ops::Progress::bytes: u64
-pub rich_ext::file_ops::Progress::current: core::option::Option<std::path::PathBuf>
-pub rich_ext::file_ops::Progress::items: usize
-pub rich_ext::file_ops::Progress::total_bytes: u64
-pub rich_ext::file_ops::Progress::total_items: usize
-impl rich_ext::file_ops::Progress
-pub fn rich_ext::file_ops::Progress::fraction(&self) -> f64
-impl core::clone::Clone for rich_ext::file_ops::Progress
-pub fn rich_ext::file_ops::Progress::clone(&self) -> rich_ext::file_ops::Progress
-impl core::cmp::Eq for rich_ext::file_ops::Progress
-impl core::cmp::PartialEq for rich_ext::file_ops::Progress
-pub fn rich_ext::file_ops::Progress::eq(&self, &rich_ext::file_ops::Progress) -> bool
-impl core::default::Default for rich_ext::file_ops::Progress
-pub fn rich_ext::file_ops::Progress::default() -> rich_ext::file_ops::Progress
-impl core::fmt::Debug for rich_ext::file_ops::Progress
-pub fn rich_ext::file_ops::Progress::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::file_ops::Progress
-pub fn rich_ext::file_ops::Progress::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for rich_ext::file_ops::Progress
-impl core::marker::Freeze for rich_ext::file_ops::Progress
-impl core::marker::Send for rich_ext::file_ops::Progress
-impl core::marker::Sync for rich_ext::file_ops::Progress
-impl core::marker::Unpin for rich_ext::file_ops::Progress
-impl core::marker::UnsafeUnpin for rich_ext::file_ops::Progress
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::file_ops::Progress
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::file_ops::Progress
-pub struct rich_ext::file_ops::Report
-pub rich_ext::file_ops::Report::cancelled: bool
-pub rich_ext::file_ops::Report::errors: alloc::vec::Vec<alloc::string::String>
-pub rich_ext::file_ops::Report::made: alloc::vec::Vec<std::path::PathBuf>
-impl core::clone::Clone for rich_ext::file_ops::Report
-pub fn rich_ext::file_ops::Report::clone(&self) -> rich_ext::file_ops::Report
-impl core::cmp::Eq for rich_ext::file_ops::Report
-impl core::cmp::PartialEq for rich_ext::file_ops::Report
-pub fn rich_ext::file_ops::Report::eq(&self, &rich_ext::file_ops::Report) -> bool
-impl core::default::Default for rich_ext::file_ops::Report
-pub fn rich_ext::file_ops::Report::default() -> rich_ext::file_ops::Report
-impl core::fmt::Debug for rich_ext::file_ops::Report
-pub fn rich_ext::file_ops::Report::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::file_ops::Report
-pub fn rich_ext::file_ops::Report::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for rich_ext::file_ops::Report
-impl core::marker::Freeze for rich_ext::file_ops::Report
-impl core::marker::Send for rich_ext::file_ops::Report
-impl core::marker::Sync for rich_ext::file_ops::Report
-impl core::marker::Unpin for rich_ext::file_ops::Report
-impl core::marker::UnsafeUnpin for rich_ext::file_ops::Report
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::file_ops::Report
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::file_ops::Report
-pub fn rich_ext::file_ops::relative_to(&std::path::Path, &std::path::Path) -> std::path::PathBuf
-pub fn rich_ext::file_ops::remove_all(&std::path::Path) -> std::io::error::Result<()>
-pub fn rich_ext::file_ops::run(&rich_ext::file_ops::Op, &rich_ext::cancel::CancelToken, &mut dyn core::ops::function::FnMut(&rich_ext::file_ops::Progress)) -> rich_ext::file_ops::Report
-pub fn rich_ext::file_ops::under(&std::path::Path, &str) -> core::result::Result<std::path::PathBuf, alloc::string::String>
-pub fn rich_ext::file_ops::unique(&std::path::Path) -> std::path::PathBuf
-pub mod rich_ext::filetype
-pub enum rich_ext::filetype::Appearance
-pub rich_ext::filetype::Appearance::Dark
-pub rich_ext::filetype::Appearance::Light
-impl core::clone::Clone for rich_ext::filetype::Appearance
-pub fn rich_ext::filetype::Appearance::clone(&self) -> rich_ext::filetype::Appearance
-impl core::cmp::Eq for rich_ext::filetype::Appearance
-impl core::cmp::PartialEq for rich_ext::filetype::Appearance
-pub fn rich_ext::filetype::Appearance::eq(&self, &rich_ext::filetype::Appearance) -> bool
-impl core::default::Default for rich_ext::filetype::Appearance
-pub fn rich_ext::filetype::Appearance::default() -> rich_ext::filetype::Appearance
-impl core::fmt::Debug for rich_ext::filetype::Appearance
-pub fn rich_ext::filetype::Appearance::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::filetype::Appearance
-pub fn rich_ext::filetype::Appearance::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for rich_ext::filetype::Appearance
-impl core::marker::StructuralPartialEq for rich_ext::filetype::Appearance
-impl core::marker::Freeze for rich_ext::filetype::Appearance
-impl core::marker::Send for rich_ext::filetype::Appearance
-impl core::marker::Sync for rich_ext::filetype::Appearance
-impl core::marker::Unpin for rich_ext::filetype::Appearance
-impl core::marker::UnsafeUnpin for rich_ext::filetype::Appearance
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::filetype::Appearance
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::filetype::Appearance
-pub enum rich_ext::filetype::NerdFont
-pub rich_ext::filetype::NerdFont::Configured(bool)
-pub rich_ext::filetype::NerdFont::Installed(std::path::PathBuf)
-pub rich_ext::filetype::NerdFont::NotFound
-impl rich_ext::filetype::NerdFont
-pub fn rich_ext::filetype::NerdFont::likely(&self) -> bool
-impl core::clone::Clone for rich_ext::filetype::NerdFont
-pub fn rich_ext::filetype::NerdFont::clone(&self) -> rich_ext::filetype::NerdFont
-impl core::cmp::Eq for rich_ext::filetype::NerdFont
-impl core::cmp::PartialEq for rich_ext::filetype::NerdFont
-pub fn rich_ext::filetype::NerdFont::eq(&self, &rich_ext::filetype::NerdFont) -> bool
-impl core::fmt::Debug for rich_ext::filetype::NerdFont
-pub fn rich_ext::filetype::NerdFont::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_ext::filetype::NerdFont
-impl core::marker::Freeze for rich_ext::filetype::NerdFont
-impl core::marker::Send for rich_ext::filetype::NerdFont
-impl core::marker::Sync for rich_ext::filetype::NerdFont
-impl core::marker::Unpin for rich_ext::filetype::NerdFont
-impl core::marker::UnsafeUnpin for rich_ext::filetype::NerdFont
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::filetype::NerdFont
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::filetype::NerdFont
-pub struct rich_ext::filetype::FileFlags
-pub rich_ext::filetype::FileFlags::block: bool
-pub rich_ext::filetype::FileFlags::char: bool
-pub rich_ext::filetype::FileFlags::dir: bool
-pub rich_ext::filetype::FileFlags::exec: bool
-pub rich_ext::filetype::FileFlags::fifo: bool
-pub rich_ext::filetype::FileFlags::hovered: bool
-pub rich_ext::filetype::FileFlags::link: bool
-pub rich_ext::filetype::FileFlags::orphan: bool
-pub rich_ext::filetype::FileFlags::socket: bool
-pub rich_ext::filetype::FileFlags::sticky: bool
-impl rich_ext::filetype::FileFlags
-pub fn rich_ext::filetype::FileFlags::directory() -> rich_ext::filetype::FileFlags
-pub fn rich_ext::filetype::FileFlags::of(&std::path::Path) -> std::io::error::Result<rich_ext::filetype::FileFlags>
-impl core::clone::Clone for rich_ext::filetype::FileFlags
-pub fn rich_ext::filetype::FileFlags::clone(&self) -> rich_ext::filetype::FileFlags
-impl core::cmp::Eq for rich_ext::filetype::FileFlags
-impl core::cmp::PartialEq for rich_ext::filetype::FileFlags
-pub fn rich_ext::filetype::FileFlags::eq(&self, &rich_ext::filetype::FileFlags) -> bool
-impl core::default::Default for rich_ext::filetype::FileFlags
-pub fn rich_ext::filetype::FileFlags::default() -> rich_ext::filetype::FileFlags
-impl core::fmt::Debug for rich_ext::filetype::FileFlags
-pub fn rich_ext::filetype::FileFlags::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::filetype::FileFlags
-pub fn rich_ext::filetype::FileFlags::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for rich_ext::filetype::FileFlags
-impl core::marker::StructuralPartialEq for rich_ext::filetype::FileFlags
-impl core::marker::Freeze for rich_ext::filetype::FileFlags
-impl core::marker::Send for rich_ext::filetype::FileFlags
-impl core::marker::Sync for rich_ext::filetype::FileFlags
-impl core::marker::Unpin for rich_ext::filetype::FileFlags
-impl core::marker::UnsafeUnpin for rich_ext::filetype::FileFlags
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::filetype::FileFlags
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::filetype::FileFlags
-pub struct rich_ext::filetype::Icon
-pub rich_ext::filetype::Icon::color: &'static str
-pub rich_ext::filetype::Icon::glyph: &'static str
-impl core::clone::Clone for rich_ext::filetype::Icon
-pub fn rich_ext::filetype::Icon::clone(&self) -> rich_ext::filetype::Icon
-impl core::cmp::Eq for rich_ext::filetype::Icon
-impl core::cmp::PartialEq for rich_ext::filetype::Icon
-pub fn rich_ext::filetype::Icon::eq(&self, &rich_ext::filetype::Icon) -> bool
-impl core::fmt::Debug for rich_ext::filetype::Icon
-pub fn rich_ext::filetype::Icon::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::filetype::Icon
-pub fn rich_ext::filetype::Icon::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for rich_ext::filetype::Icon
-impl core::marker::StructuralPartialEq for rich_ext::filetype::Icon
-impl core::marker::Freeze for rich_ext::filetype::Icon
-impl core::marker::Send for rich_ext::filetype::Icon
-impl core::marker::Sync for rich_ext::filetype::Icon
-impl core::marker::Unpin for rich_ext::filetype::Icon
-impl core::marker::UnsafeUnpin for rich_ext::filetype::Icon
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::filetype::Icon
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::filetype::Icon
-pub fn rich_ext::filetype::icon_for(&std::path::Path, bool) -> (&'static str, &'static str)
-pub fn rich_ext::filetype::icon_with(&std::path::Path, rich_ext::filetype::FileFlags, rich_ext::filetype::Appearance) -> rich_ext::filetype::Icon
-pub fn rich_ext::filetype::mime_batch<P: core::convert::AsRef<std::path::Path>>(&[P]) -> alloc::vec::Vec<core::option::Option<&'static str>>
-pub fn rich_ext::filetype::mime_for(&std::path::Path) -> std::io::error::Result<&'static str>
-pub fn rich_ext::filetype::mime_for_path(&std::path::Path) -> core::option::Option<&'static str>
-pub fn rich_ext::filetype::mime_from_bytes(&[u8]) -> core::option::Option<&'static str>
-pub fn rich_ext::filetype::nerd_font() -> rich_ext::filetype::NerdFont
-pub fn rich_ext::filetype::style_for(&str, rich_ext::filetype::FileFlags) -> core::option::Option<&'static str>
 pub mod rich_ext::format
 pub fn rich_ext::format::bytes(u64) -> alloc::string::String
 pub fn rich_ext::format::bytes_binary(u64) -> alloc::string::String
@@ -9821,95 +9452,6 @@ pub fn rich_ext::frame::plan_graphics(&[rich_ext::frame::graphics::Placement], &
 pub fn rich_ext::frame::render_frame(&rich::console::Console, &rich::console::ConsoleOptions, &dyn rich::protocol::Renderable) -> rich_ext::frame::Frame
 pub fn rich_ext::frame::role_name(&rich::protocol::RegionRole) -> alloc::string::String
 pub type rich_ext::frame::Rgb = [u8; 3]
-pub mod rich_ext::fs
-pub fn rich_ext::fs::group_name(u32) -> core::option::Option<alloc::string::String>
-pub fn rich_ext::fs::local_time(std::time::SystemTime, &str) -> alloc::string::String
-pub fn rich_ext::fs::short_local_time(std::time::SystemTime) -> alloc::string::String
-pub fn rich_ext::fs::user_name(u32) -> core::option::Option<alloc::string::String>
-pub mod rich_ext::git
-pub enum rich_ext::git::Change
-pub rich_ext::git::Change::Added
-pub rich_ext::git::Change::Conflicted
-pub rich_ext::git::Change::Deleted
-pub rich_ext::git::Change::Ignored
-pub rich_ext::git::Change::Modified
-pub rich_ext::git::Change::Untracked
-impl rich_ext::git::Change
-pub fn rich_ext::git::Change::glyph(self) -> &'static str
-pub fn rich_ext::git::Change::letter(self) -> char
-pub fn rich_ext::git::Change::style(self) -> &'static str
-impl core::clone::Clone for rich_ext::git::Change
-pub fn rich_ext::git::Change::clone(&self) -> rich_ext::git::Change
-impl core::cmp::Eq for rich_ext::git::Change
-impl core::cmp::Ord for rich_ext::git::Change
-pub fn rich_ext::git::Change::cmp(&self, &rich_ext::git::Change) -> core::cmp::Ordering
-impl core::cmp::PartialEq for rich_ext::git::Change
-pub fn rich_ext::git::Change::eq(&self, &rich_ext::git::Change) -> bool
-impl core::cmp::PartialOrd for rich_ext::git::Change
-pub fn rich_ext::git::Change::partial_cmp(&self, &rich_ext::git::Change) -> core::option::Option<core::cmp::Ordering>
-impl core::fmt::Debug for rich_ext::git::Change
-pub fn rich_ext::git::Change::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::git::Change
-pub fn rich_ext::git::Change::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for rich_ext::git::Change
-impl core::marker::StructuralPartialEq for rich_ext::git::Change
-impl core::marker::Freeze for rich_ext::git::Change
-impl core::marker::Send for rich_ext::git::Change
-impl core::marker::Sync for rich_ext::git::Change
-impl core::marker::Unpin for rich_ext::git::Change
-impl core::marker::UnsafeUnpin for rich_ext::git::Change
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::git::Change
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::git::Change
-pub struct rich_ext::git::FileStatus
-pub rich_ext::git::FileStatus::index: char
-pub rich_ext::git::FileStatus::worktree: char
-impl rich_ext::git::FileStatus
-pub fn rich_ext::git::FileStatus::change(self) -> rich_ext::git::Change
-pub fn rich_ext::git::FileStatus::staged(self) -> bool
-impl core::clone::Clone for rich_ext::git::FileStatus
-pub fn rich_ext::git::FileStatus::clone(&self) -> rich_ext::git::FileStatus
-impl core::cmp::Eq for rich_ext::git::FileStatus
-impl core::cmp::PartialEq for rich_ext::git::FileStatus
-pub fn rich_ext::git::FileStatus::eq(&self, &rich_ext::git::FileStatus) -> bool
-impl core::fmt::Debug for rich_ext::git::FileStatus
-pub fn rich_ext::git::FileStatus::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::git::FileStatus
-pub fn rich_ext::git::FileStatus::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for rich_ext::git::FileStatus
-impl core::marker::StructuralPartialEq for rich_ext::git::FileStatus
-impl core::marker::Freeze for rich_ext::git::FileStatus
-impl core::marker::Send for rich_ext::git::FileStatus
-impl core::marker::Sync for rich_ext::git::FileStatus
-impl core::marker::Unpin for rich_ext::git::FileStatus
-impl core::marker::UnsafeUnpin for rich_ext::git::FileStatus
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::git::FileStatus
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::git::FileStatus
-pub struct rich_ext::git::GitStatus
-pub rich_ext::git::GitStatus::files: std::collections::hash::map::HashMap<std::path::PathBuf, rich_ext::git::FileStatus>
-pub rich_ext::git::GitStatus::root: std::path::PathBuf
-impl rich_ext::git::GitStatus
-pub fn rich_ext::git::GitStatus::new(std::path::PathBuf, std::collections::hash::map::HashMap<std::path::PathBuf, rich_ext::git::FileStatus>) -> rich_ext::git::GitStatus
-pub fn rich_ext::git::GitStatus::of(&self, &std::path::Path) -> core::option::Option<rich_ext::git::Change>
-impl core::clone::Clone for rich_ext::git::GitStatus
-pub fn rich_ext::git::GitStatus::clone(&self) -> rich_ext::git::GitStatus
-impl core::cmp::Eq for rich_ext::git::GitStatus
-impl core::cmp::PartialEq for rich_ext::git::GitStatus
-pub fn rich_ext::git::GitStatus::eq(&self, &rich_ext::git::GitStatus) -> bool
-impl core::default::Default for rich_ext::git::GitStatus
-pub fn rich_ext::git::GitStatus::default() -> rich_ext::git::GitStatus
-impl core::fmt::Debug for rich_ext::git::GitStatus
-pub fn rich_ext::git::GitStatus::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_ext::git::GitStatus
-impl core::marker::Freeze for rich_ext::git::GitStatus
-impl core::marker::Send for rich_ext::git::GitStatus
-impl core::marker::Sync for rich_ext::git::GitStatus
-impl core::marker::Unpin for rich_ext::git::GitStatus
-impl core::marker::UnsafeUnpin for rich_ext::git::GitStatus
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::git::GitStatus
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::git::GitStatus
-pub fn rich_ext::git::parse_porcelain(&std::path::Path, &[u8]) -> std::collections::hash::map::HashMap<std::path::PathBuf, rich_ext::git::FileStatus>
-pub fn rich_ext::git::status(&std::path::Path) -> std::io::error::Result<core::option::Option<rich_ext::git::GitStatus>>
-pub fn rich_ext::git::toplevel(&std::path::Path) -> std::io::error::Result<core::option::Option<std::path::PathBuf>>
 pub mod rich_ext::gradient
 pub enum rich_ext::gradient::GradientDirection
 pub rich_ext::gradient::GradientDirection::Diagonal
@@ -10643,120 +10185,6 @@ impl !core::panic::unwind_safe::RefUnwindSafe for rich_ext::layout::Overflowing
 impl !core::panic::unwind_safe::UnwindSafe for rich_ext::layout::Overflowing
 pub fn rich_ext::layout::allocate(usize, &[rich_ext::layout::Constraint]) -> core::result::Result<rich_ext::layout::Allocation, rich_ext::layout::ConstraintError>
 pub fn rich_ext::layout::fit_segments(&[rich::segment::Segment], usize, rich_ext::layout::OverflowPolicy) -> alloc::vec::Vec<alloc::vec::Vec<rich::segment::Segment>>
-pub mod rich_ext::listing
-pub enum rich_ext::listing::SortBy
-pub rich_ext::listing::SortBy::Alphabetical
-pub rich_ext::listing::SortBy::Btime
-pub rich_ext::listing::SortBy::Extension
-pub rich_ext::listing::SortBy::Mtime
-pub rich_ext::listing::SortBy::Natural
-pub rich_ext::listing::SortBy::Random
-pub rich_ext::listing::SortBy::Size
-impl core::clone::Clone for rich_ext::listing::SortBy
-pub fn rich_ext::listing::SortBy::clone(&self) -> rich_ext::listing::SortBy
-impl core::cmp::Eq for rich_ext::listing::SortBy
-impl core::cmp::PartialEq for rich_ext::listing::SortBy
-pub fn rich_ext::listing::SortBy::eq(&self, &rich_ext::listing::SortBy) -> bool
-impl core::default::Default for rich_ext::listing::SortBy
-pub fn rich_ext::listing::SortBy::default() -> rich_ext::listing::SortBy
-impl core::fmt::Debug for rich_ext::listing::SortBy
-pub fn rich_ext::listing::SortBy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::listing::SortBy
-pub fn rich_ext::listing::SortBy::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for rich_ext::listing::SortBy
-impl core::marker::StructuralPartialEq for rich_ext::listing::SortBy
-impl core::marker::Freeze for rich_ext::listing::SortBy
-impl core::marker::Send for rich_ext::listing::SortBy
-impl core::marker::Sync for rich_ext::listing::SortBy
-impl core::marker::Unpin for rich_ext::listing::SortBy
-impl core::marker::UnsafeUnpin for rich_ext::listing::SortBy
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::listing::SortBy
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::listing::SortBy
-pub struct rich_ext::listing::Entry
-pub rich_ext::listing::Entry::btime: core::option::Option<std::time::SystemTime>
-pub rich_ext::listing::Entry::dir: bool
-pub rich_ext::listing::Entry::exec: bool
-pub rich_ext::listing::Entry::gid: u32
-pub rich_ext::listing::Entry::link: core::option::Option<std::path::PathBuf>
-pub rich_ext::listing::Entry::mode: u32
-pub rich_ext::listing::Entry::mtime: core::option::Option<std::time::SystemTime>
-pub rich_ext::listing::Entry::name: alloc::string::String
-pub rich_ext::listing::Entry::orphan: bool
-pub rich_ext::listing::Entry::size: u64
-pub rich_ext::listing::Entry::uid: u32
-impl rich_ext::listing::Entry
-pub fn rich_ext::listing::Entry::flags(&self, bool) -> rich_ext::filetype::FileFlags
-pub fn rich_ext::listing::Entry::is_hidden(&self) -> bool
-pub fn rich_ext::listing::Entry::mime_by_name(&self) -> &'static str
-pub fn rich_ext::listing::Entry::read(&std::path::Path, impl core::convert::Into<alloc::string::String>) -> rich_ext::listing::Entry
-impl core::clone::Clone for rich_ext::listing::Entry
-pub fn rich_ext::listing::Entry::clone(&self) -> rich_ext::listing::Entry
-impl core::cmp::PartialEq for rich_ext::listing::Entry
-pub fn rich_ext::listing::Entry::eq(&self, &rich_ext::listing::Entry) -> bool
-impl core::fmt::Debug for rich_ext::listing::Entry
-pub fn rich_ext::listing::Entry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_ext::listing::Entry
-impl core::marker::Freeze for rich_ext::listing::Entry
-impl core::marker::Send for rich_ext::listing::Entry
-impl core::marker::Sync for rich_ext::listing::Entry
-impl core::marker::Unpin for rich_ext::listing::Entry
-impl core::marker::UnsafeUnpin for rich_ext::listing::Entry
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::listing::Entry
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::listing::Entry
-pub struct rich_ext::listing::Sort
-pub rich_ext::listing::Sort::by: rich_ext::listing::SortBy
-pub rich_ext::listing::Sort::dirs_first: bool
-pub rich_ext::listing::Sort::reverse: bool
-impl rich_ext::listing::Sort
-pub fn rich_ext::listing::Sort::by(rich_ext::listing::SortBy) -> rich_ext::listing::Sort
-pub fn rich_ext::listing::Sort::reverse(self, bool) -> rich_ext::listing::Sort
-impl core::clone::Clone for rich_ext::listing::Sort
-pub fn rich_ext::listing::Sort::clone(&self) -> rich_ext::listing::Sort
-impl core::cmp::Eq for rich_ext::listing::Sort
-impl core::cmp::PartialEq for rich_ext::listing::Sort
-pub fn rich_ext::listing::Sort::eq(&self, &rich_ext::listing::Sort) -> bool
-impl core::default::Default for rich_ext::listing::Sort
-pub fn rich_ext::listing::Sort::default() -> Self
-impl core::fmt::Debug for rich_ext::listing::Sort
-pub fn rich_ext::listing::Sort::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::listing::Sort
-pub fn rich_ext::listing::Sort::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for rich_ext::listing::Sort
-impl core::marker::StructuralPartialEq for rich_ext::listing::Sort
-impl core::marker::Freeze for rich_ext::listing::Sort
-impl core::marker::Send for rich_ext::listing::Sort
-impl core::marker::Sync for rich_ext::listing::Sort
-impl core::marker::Unpin for rich_ext::listing::Sort
-impl core::marker::UnsafeUnpin for rich_ext::listing::Sort
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::listing::Sort
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::listing::Sort
-pub struct rich_ext::listing::Walk
-impl rich_ext::listing::Walk
-pub fn rich_ext::listing::Walk::hidden(self, bool) -> rich_ext::listing::Walk
-pub fn rich_ext::listing::Walk::max_depth(self, usize) -> rich_ext::listing::Walk
-pub fn rich_ext::listing::Walk::root(&self) -> &std::path::Path
-pub fn rich_ext::listing::Walk::skip_dir(self, impl core::convert::Into<alloc::string::String>) -> rich_ext::listing::Walk
-impl core::fmt::Debug for rich_ext::listing::Walk
-pub fn rich_ext::listing::Walk::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::iter::traits::iterator::Iterator for rich_ext::listing::Walk
-pub type rich_ext::listing::Walk::Item = std::path::PathBuf
-pub fn rich_ext::listing::Walk::next(&mut self) -> core::option::Option<std::path::PathBuf>
-impl core::marker::Freeze for rich_ext::listing::Walk
-impl core::marker::Send for rich_ext::listing::Walk
-impl core::marker::Sync for rich_ext::listing::Walk
-impl core::marker::Unpin for rich_ext::listing::Walk
-impl core::marker::UnsafeUnpin for rich_ext::listing::Walk
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::listing::Walk
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::listing::Walk
-pub fn rich_ext::listing::find_ranges(&str, &str) -> alloc::vec::Vec<(usize, usize)>
-pub fn rich_ext::listing::natural_cmp(&str, &str) -> core::cmp::Ordering
-pub fn rich_ext::listing::owner(u32, u32) -> alloc::string::String
-pub fn rich_ext::listing::permissions(u32) -> alloc::string::String
-pub fn rich_ext::listing::read_dir(&std::path::Path, bool, rich_ext::listing::Sort) -> std::io::error::Result<alloc::vec::Vec<rich_ext::listing::Entry>>
-pub fn rich_ext::listing::readable_size(u64) -> alloc::string::String
-pub fn rich_ext::listing::smart_contains(&str, &str) -> bool
-pub fn rich_ext::listing::sort_entries(&mut [rich_ext::listing::Entry], rich_ext::listing::Sort)
-pub fn rich_ext::listing::walk(impl core::convert::Into<std::path::PathBuf>) -> rich_ext::listing::Walk
 pub mod rich_ext::live
 pub enum rich_ext::live::LiveError
 pub rich_ext::live::LiveError::Closed
@@ -11837,113 +11265,6 @@ impl core::marker::UnsafeUnpin for rich_ext::notify::Notifications
 impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::notify::Notifications
 impl core::panic::unwind_safe::UnwindSafe for rich_ext::notify::Notifications
 pub const rich_ext::notify::STYLES: &[(&str, &str)]
-pub mod rich_ext::open
-pub enum rich_ext::open::Launch
-pub rich_ext::open::Launch::Editor
-pub rich_ext::open::Launch::Extract
-pub rich_ext::open::Launch::Reveal
-pub rich_ext::open::Launch::Shell(alloc::string::String)
-pub rich_ext::open::Launch::System
-impl core::clone::Clone for rich_ext::open::Launch
-pub fn rich_ext::open::Launch::clone(&self) -> rich_ext::open::Launch
-impl core::cmp::Eq for rich_ext::open::Launch
-impl core::cmp::PartialEq for rich_ext::open::Launch
-pub fn rich_ext::open::Launch::eq(&self, &rich_ext::open::Launch) -> bool
-impl core::fmt::Debug for rich_ext::open::Launch
-pub fn rich_ext::open::Launch::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::open::Launch
-pub fn rich_ext::open::Launch::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for rich_ext::open::Launch
-impl core::marker::Freeze for rich_ext::open::Launch
-impl core::marker::Send for rich_ext::open::Launch
-impl core::marker::Sync for rich_ext::open::Launch
-impl core::marker::Unpin for rich_ext::open::Launch
-impl core::marker::UnsafeUnpin for rich_ext::open::Launch
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::open::Launch
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::open::Launch
-pub struct rich_ext::open::Opener
-pub rich_ext::open::Opener::block: bool
-pub rich_ext::open::Opener::desc: alloc::string::String
-pub rich_ext::open::Opener::launch: rich_ext::open::Launch
-pub rich_ext::open::Opener::name: alloc::string::String
-impl rich_ext::open::Opener
-pub fn rich_ext::open::Opener::block(self, bool) -> rich_ext::open::Opener
-pub fn rich_ext::open::Opener::commands(&self, &[std::path::PathBuf]) -> alloc::vec::Vec<std::process::Command>
-pub fn rich_ext::open::Opener::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, rich_ext::open::Launch) -> rich_ext::open::Opener
-impl core::clone::Clone for rich_ext::open::Opener
-pub fn rich_ext::open::Opener::clone(&self) -> rich_ext::open::Opener
-impl core::cmp::Eq for rich_ext::open::Opener
-impl core::cmp::PartialEq for rich_ext::open::Opener
-pub fn rich_ext::open::Opener::eq(&self, &rich_ext::open::Opener) -> bool
-impl core::fmt::Debug for rich_ext::open::Opener
-pub fn rich_ext::open::Opener::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::open::Opener
-pub fn rich_ext::open::Opener::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for rich_ext::open::Opener
-impl core::marker::Freeze for rich_ext::open::Opener
-impl core::marker::Send for rich_ext::open::Opener
-impl core::marker::Sync for rich_ext::open::Opener
-impl core::marker::Unpin for rich_ext::open::Opener
-impl core::marker::UnsafeUnpin for rich_ext::open::Opener
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::open::Opener
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::open::Opener
-pub struct rich_ext::open::Rule
-pub rich_ext::open::Rule::mime: core::option::Option<alloc::string::String>
-pub rich_ext::open::Rule::name: core::option::Option<alloc::string::String>
-pub rich_ext::open::Rule::openers: alloc::vec::Vec<alloc::string::String>
-impl rich_ext::open::Rule
-pub fn rich_ext::open::Rule::matches(&self, &str, &str) -> bool
-pub fn rich_ext::open::Rule::mime(impl core::convert::Into<alloc::string::String>, &[&str]) -> rich_ext::open::Rule
-pub fn rich_ext::open::Rule::name(impl core::convert::Into<alloc::string::String>, &[&str]) -> rich_ext::open::Rule
-impl core::clone::Clone for rich_ext::open::Rule
-pub fn rich_ext::open::Rule::clone(&self) -> rich_ext::open::Rule
-impl core::cmp::Eq for rich_ext::open::Rule
-impl core::cmp::PartialEq for rich_ext::open::Rule
-pub fn rich_ext::open::Rule::eq(&self, &rich_ext::open::Rule) -> bool
-impl core::fmt::Debug for rich_ext::open::Rule
-pub fn rich_ext::open::Rule::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::open::Rule
-pub fn rich_ext::open::Rule::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for rich_ext::open::Rule
-impl core::marker::Freeze for rich_ext::open::Rule
-impl core::marker::Send for rich_ext::open::Rule
-impl core::marker::Sync for rich_ext::open::Rule
-impl core::marker::Unpin for rich_ext::open::Rule
-impl core::marker::UnsafeUnpin for rich_ext::open::Rule
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::open::Rule
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::open::Rule
-pub struct rich_ext::open::Rules
-pub rich_ext::open::Rules::openers: alloc::vec::Vec<rich_ext::open::Opener>
-pub rich_ext::open::Rules::rules: alloc::vec::Vec<rich_ext::open::Rule>
-impl rich_ext::open::Rules
-pub fn rich_ext::open::Rules::get(&self, &str) -> core::option::Option<&rich_ext::open::Opener>
-pub fn rich_ext::open::Rules::matching(&self, &std::path::Path, &str) -> alloc::vec::Vec<&rich_ext::open::Opener>
-pub fn rich_ext::open::Rules::new() -> rich_ext::open::Rules
-pub fn rich_ext::open::Rules::opener(self, rich_ext::open::Opener) -> rich_ext::open::Rules
-pub fn rich_ext::open::Rules::prepend(self, rich_ext::open::Rule) -> rich_ext::open::Rules
-pub fn rich_ext::open::Rules::rule(self, rich_ext::open::Rule) -> rich_ext::open::Rules
-pub fn rich_ext::open::Rules::shared(&self, &[(std::path::PathBuf, &str)]) -> alloc::vec::Vec<&rich_ext::open::Opener>
-pub fn rich_ext::open::Rules::yazi() -> rich_ext::open::Rules
-impl core::clone::Clone for rich_ext::open::Rules
-pub fn rich_ext::open::Rules::clone(&self) -> rich_ext::open::Rules
-impl core::cmp::Eq for rich_ext::open::Rules
-impl core::cmp::PartialEq for rich_ext::open::Rules
-pub fn rich_ext::open::Rules::eq(&self, &rich_ext::open::Rules) -> bool
-impl core::default::Default for rich_ext::open::Rules
-pub fn rich_ext::open::Rules::default() -> rich_ext::open::Rules
-impl core::fmt::Debug for rich_ext::open::Rules
-pub fn rich_ext::open::Rules::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_ext::open::Rules
-impl core::marker::Freeze for rich_ext::open::Rules
-impl core::marker::Send for rich_ext::open::Rules
-impl core::marker::Sync for rich_ext::open::Rules
-impl core::marker::Unpin for rich_ext::open::Rules
-impl core::marker::UnsafeUnpin for rich_ext::open::Rules
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::open::Rules
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::open::Rules
-pub fn rich_ext::open::editor() -> std::process::Command
-pub fn rich_ext::open::glob_match(&str, &str) -> bool
-pub fn rich_ext::open::system_opener() -> std::process::Command
 pub mod rich_ext::palette
 pub mod rich_ext::palette::material
 pub struct rich_ext::palette::material::AccentPalette
@@ -17289,27 +16610,6 @@ pub fn alloc::sync::Arc<T>::rows(&self, usize, usize) -> alloc::vec::Vec<alloc::
 pub fn alloc::sync::Arc<T>::rows_columns(&self, usize, usize, &[usize]) -> alloc::vec::Vec<alloc::vec::Vec<rich_ext::table::Value>>
 pub type rich_ext::table::Formatter = alloc::sync::Arc<(dyn core::ops::function::Fn(&rich_ext::table::Value) -> rich::text::Text + core::marker::Send + core::marker::Sync)>
 pub mod rich_ext::target
-pub enum rich_ext::target::CapabilityOrigin
-pub rich_ext::target::CapabilityOrigin::Configured
-pub rich_ext::target::CapabilityOrigin::Default
-pub rich_ext::target::CapabilityOrigin::Detected
-pub rich_ext::target::CapabilityOrigin::Inferred
-impl core::clone::Clone for rich_ext::target::CapabilityOrigin
-pub fn rich_ext::target::CapabilityOrigin::clone(&self) -> rich_ext::target::CapabilityOrigin
-impl core::cmp::Eq for rich_ext::target::CapabilityOrigin
-impl core::cmp::PartialEq for rich_ext::target::CapabilityOrigin
-pub fn rich_ext::target::CapabilityOrigin::eq(&self, &rich_ext::target::CapabilityOrigin) -> bool
-impl core::fmt::Debug for rich_ext::target::CapabilityOrigin
-pub fn rich_ext::target::CapabilityOrigin::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for rich_ext::target::CapabilityOrigin
-impl core::marker::StructuralPartialEq for rich_ext::target::CapabilityOrigin
-impl core::marker::Freeze for rich_ext::target::CapabilityOrigin
-impl core::marker::Send for rich_ext::target::CapabilityOrigin
-impl core::marker::Sync for rich_ext::target::CapabilityOrigin
-impl core::marker::Unpin for rich_ext::target::CapabilityOrigin
-impl core::marker::UnsafeUnpin for rich_ext::target::CapabilityOrigin
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::target::CapabilityOrigin
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::target::CapabilityOrigin
 pub enum rich_ext::target::TargetKind
 pub rich_ext::target::TargetKind::Capture
 pub rich_ext::target::TargetKind::Custom
@@ -17333,20 +16633,6 @@ impl core::marker::Unpin for rich_ext::target::TargetKind
 impl core::marker::UnsafeUnpin for rich_ext::target::TargetKind
 impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::target::TargetKind
 impl core::panic::unwind_safe::UnwindSafe for rich_ext::target::TargetKind
-pub struct rich_ext::target::DetectedCapabilities
-pub rich_ext::target::DetectedCapabilities::capabilities: rich_plugin_api::environment::TargetCapabilities
-pub rich_ext::target::DetectedCapabilities::origins: alloc::vec::Vec<(alloc::string::String, rich_ext::target::CapabilityOrigin)>
-impl core::clone::Clone for rich_ext::target::DetectedCapabilities
-pub fn rich_ext::target::DetectedCapabilities::clone(&self) -> rich_ext::target::DetectedCapabilities
-impl core::fmt::Debug for rich_ext::target::DetectedCapabilities
-pub fn rich_ext::target::DetectedCapabilities::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Freeze for rich_ext::target::DetectedCapabilities
-impl core::marker::Send for rich_ext::target::DetectedCapabilities
-impl core::marker::Sync for rich_ext::target::DetectedCapabilities
-impl core::marker::Unpin for rich_ext::target::DetectedCapabilities
-impl core::marker::UnsafeUnpin for rich_ext::target::DetectedCapabilities
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::target::DetectedCapabilities
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::target::DetectedCapabilities
 pub struct rich_ext::target::RenderTarget
 impl rich_ext::target::RenderTarget
 pub fn rich_ext::target::RenderTarget::console(&self) -> rich::console::Console
@@ -17370,49 +16656,6 @@ impl core::marker::Unpin for rich_ext::target::RenderTarget
 impl core::marker::UnsafeUnpin for rich_ext::target::RenderTarget
 impl !core::panic::unwind_safe::RefUnwindSafe for rich_ext::target::RenderTarget
 impl !core::panic::unwind_safe::UnwindSafe for rich_ext::target::RenderTarget
-pub struct rich_ext::target::TargetObservations
-pub rich_ext::target::TargetObservations::color_system: core::option::Option<rich::color::ColorSystem>
-pub rich_ext::target::TargetObservations::height: core::option::Option<usize>
-pub rich_ext::target::TargetObservations::hyperlinks: bool
-pub rich_ext::target::TargetObservations::is_terminal: bool
-pub rich_ext::target::TargetObservations::sixel_hint: rich_plugin_api::environment::Support
-pub rich_ext::target::TargetObservations::unicode: bool
-pub rich_ext::target::TargetObservations::width: core::option::Option<usize>
-impl core::clone::Clone for rich_ext::target::TargetObservations
-pub fn rich_ext::target::TargetObservations::clone(&self) -> rich_ext::target::TargetObservations
-impl core::fmt::Debug for rich_ext::target::TargetObservations
-pub fn rich_ext::target::TargetObservations::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for rich_ext::target::TargetObservations
-impl core::marker::Freeze for rich_ext::target::TargetObservations
-impl core::marker::Send for rich_ext::target::TargetObservations
-impl core::marker::Sync for rich_ext::target::TargetObservations
-impl core::marker::Unpin for rich_ext::target::TargetObservations
-impl core::marker::UnsafeUnpin for rich_ext::target::TargetObservations
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::target::TargetObservations
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::target::TargetObservations
-pub struct rich_ext::target::TargetOverrides
-pub rich_ext::target::TargetOverrides::color_system: core::option::Option<core::option::Option<rich::color::ColorSystem>>
-pub rich_ext::target::TargetOverrides::height: core::option::Option<usize>
-pub rich_ext::target::TargetOverrides::hyperlinks: core::option::Option<bool>
-pub rich_ext::target::TargetOverrides::interactive: core::option::Option<bool>
-pub rich_ext::target::TargetOverrides::sixel: core::option::Option<rich_plugin_api::environment::Support>
-pub rich_ext::target::TargetOverrides::unicode: core::option::Option<bool>
-pub rich_ext::target::TargetOverrides::width: core::option::Option<usize>
-impl core::clone::Clone for rich_ext::target::TargetOverrides
-pub fn rich_ext::target::TargetOverrides::clone(&self) -> rich_ext::target::TargetOverrides
-impl core::default::Default for rich_ext::target::TargetOverrides
-pub fn rich_ext::target::TargetOverrides::default() -> rich_ext::target::TargetOverrides
-impl core::fmt::Debug for rich_ext::target::TargetOverrides
-pub fn rich_ext::target::TargetOverrides::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for rich_ext::target::TargetOverrides
-impl core::marker::Freeze for rich_ext::target::TargetOverrides
-impl core::marker::Send for rich_ext::target::TargetOverrides
-impl core::marker::Sync for rich_ext::target::TargetOverrides
-impl core::marker::Unpin for rich_ext::target::TargetOverrides
-impl core::marker::UnsafeUnpin for rich_ext::target::TargetOverrides
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::target::TargetOverrides
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::target::TargetOverrides
-pub fn rich_ext::target::resolve_capabilities(rich_ext::target::TargetObservations, rich_ext::target::TargetOverrides) -> rich_ext::target::DetectedCapabilities
 pub mod rich_ext::testing
 pub mod rich_ext::testing::conformance
 pub struct rich_ext::testing::conformance::ConformanceError
@@ -17821,7 +17064,6 @@ pub fn rich_ext::transfer::transfer_columns() -> alloc::vec::Vec<rich::progress:
 pub type rich_ext::transfer::Clock = alloc::sync::Arc<(dyn core::ops::function::Fn() -> core::time::Duration + core::marker::Send + core::marker::Sync)>
 pub type rich_ext::transfer::SharedTransfer = alloc::sync::Arc<std::sync::poison::mutex::Mutex<rich_ext::transfer::Transfer>>
 pub mod rich_ext::transform
-pub use rich_ext::transform::TextTransform
 pub struct rich_ext::transform::HighlightMatches
 impl rich_ext::transform::HighlightMatches
 pub fn rich_ext::transform::HighlightMatches::new(&str, rich::style::Style) -> core::result::Result<Self, rich_ext::transform::TransformError>
@@ -17960,63 +17202,6 @@ pub fn rich_ext::transform::Pipeline<T>::apply(&self, T) -> core::result::Result
 impl<X: rich_plugin_api::TextTransform + ?core::marker::Sized> rich_ext::transform::Transform<rich::text::Text> for X
 pub fn X::apply(&self, rich::text::Text) -> core::result::Result<rich::text::Text, rich_ext::transform::TransformError>
 pub fn rich_ext::transform::from_fn<T, F>(F) -> impl rich_ext::transform::Transform<T> where F: core::ops::function::Fn(T) -> core::result::Result<T, rich_ext::transform::TransformError> + core::marker::Send + core::marker::Sync
-pub mod rich_ext::trash
-pub struct rich_ext::trash::Trash
-impl rich_ext::trash::Trash
-pub fn rich_ext::trash::Trash::at(impl core::convert::Into<std::path::PathBuf>) -> rich_ext::trash::Trash
-pub fn rich_ext::trash::Trash::dir(&self) -> &std::path::Path
-pub fn rich_ext::trash::Trash::list(&self) -> std::io::error::Result<alloc::vec::Vec<rich_ext::trash::TrashItem>>
-pub fn rich_ext::trash::Trash::of_mount(impl core::convert::Into<std::path::PathBuf>, impl core::convert::Into<std::path::PathBuf>) -> rich_ext::trash::Trash
-pub fn rich_ext::trash::Trash::put(&self, &std::path::Path) -> std::io::error::Result<rich_ext::trash::TrashItem>
-impl core::clone::Clone for rich_ext::trash::Trash
-pub fn rich_ext::trash::Trash::clone(&self) -> rich_ext::trash::Trash
-impl core::cmp::Eq for rich_ext::trash::Trash
-impl core::cmp::PartialEq for rich_ext::trash::Trash
-pub fn rich_ext::trash::Trash::eq(&self, &rich_ext::trash::Trash) -> bool
-impl core::fmt::Debug for rich_ext::trash::Trash
-pub fn rich_ext::trash::Trash::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::trash::Trash
-pub fn rich_ext::trash::Trash::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for rich_ext::trash::Trash
-impl core::marker::Freeze for rich_ext::trash::Trash
-impl core::marker::Send for rich_ext::trash::Trash
-impl core::marker::Sync for rich_ext::trash::Trash
-impl core::marker::Unpin for rich_ext::trash::Trash
-impl core::marker::UnsafeUnpin for rich_ext::trash::Trash
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::trash::Trash
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::trash::Trash
-pub struct rich_ext::trash::TrashItem
-pub rich_ext::trash::TrashItem::deleted: alloc::string::String
-pub rich_ext::trash::TrashItem::name: alloc::string::String
-pub rich_ext::trash::TrashItem::original: std::path::PathBuf
-pub rich_ext::trash::TrashItem::trash: std::path::PathBuf
-impl rich_ext::trash::TrashItem
-pub fn rich_ext::trash::TrashItem::path(&self) -> std::path::PathBuf
-pub fn rich_ext::trash::TrashItem::purge(&self) -> std::io::error::Result<()>
-pub fn rich_ext::trash::TrashItem::restore(&self) -> std::io::error::Result<std::path::PathBuf>
-impl core::clone::Clone for rich_ext::trash::TrashItem
-pub fn rich_ext::trash::TrashItem::clone(&self) -> rich_ext::trash::TrashItem
-impl core::cmp::Eq for rich_ext::trash::TrashItem
-impl core::cmp::PartialEq for rich_ext::trash::TrashItem
-pub fn rich_ext::trash::TrashItem::eq(&self, &rich_ext::trash::TrashItem) -> bool
-impl core::fmt::Debug for rich_ext::trash::TrashItem
-pub fn rich_ext::trash::TrashItem::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::trash::TrashItem
-pub fn rich_ext::trash::TrashItem::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for rich_ext::trash::TrashItem
-impl core::marker::Freeze for rich_ext::trash::TrashItem
-impl core::marker::Send for rich_ext::trash::TrashItem
-impl core::marker::Sync for rich_ext::trash::TrashItem
-impl core::marker::Unpin for rich_ext::trash::TrashItem
-impl core::marker::UnsafeUnpin for rich_ext::trash::TrashItem
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::trash::TrashItem
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::trash::TrashItem
-pub fn rich_ext::trash::home() -> std::io::error::Result<rich_ext::trash::Trash>
-pub fn rich_ext::trash::list() -> std::io::error::Result<alloc::vec::Vec<rich_ext::trash::TrashItem>>
-pub fn rich_ext::trash::purge(&rich_ext::trash::TrashItem) -> std::io::error::Result<()>
-pub fn rich_ext::trash::put(&std::path::Path) -> std::io::error::Result<rich_ext::trash::TrashItem>
-pub fn rich_ext::trash::restore(&rich_ext::trash::TrashItem) -> std::io::error::Result<std::path::PathBuf>
-pub fn rich_ext::trash::send(&std::path::Path) -> std::io::error::Result<()>
 pub mod rich_ext::unicode_inspect
 pub enum rich_ext::unicode_inspect::Kind
 pub rich_ext::unicode_inspect::Kind::Ascii

@@ -12,21 +12,23 @@
 //!   aggregates (count, sum, min, max, mean, custom) as summary rows.
 //! * [`TableData`]: plain rows plus a sort, a grouping and totals, rendered as
 //!   one core `Table`.
-//! * [`stream`]: [`StreamingTable`], keyed rows for append/update workloads
+//! * [`StreamingTable`]: keyed rows for append/update workloads
 //!   under a live display, re-rendering only the rows that changed.
 //! * [`rules`]: conditional styles, rules that style a cell, row or column
 //!   by value ([`TableData::style_rules`]).
-//! * [`plain`]: [`PlainRows`] and [`PlainTree`], data into a core `Table`
+//! * [`PlainRows`] and [`PlainTree`]: data into a core `Table`
 //!   or `Tree` as plain text, never parsed as markup.
-//! * [`virtualized`]: [`VirtualTable`], one window of a large row source
-//!   ([`VirtualRows`]) with fixed or sampled column widths, in constant
+//! * [`virtualized`]: [`VirtualTable`](virtualized::VirtualTable), one
+//!   window of a large row source
+//!   ([`VirtualRows`](virtualized::VirtualRows)) with fixed or sampled column widths, in constant
 //!   memory.
 //! * [`OwnedTableRows`]: rows of owned strings moved into a core `Table`
 //!   without cloning a cell.
 //!
 //! ```
 //! use rich::{Console, Justify};
-//! use rich_ext::table::{Column, SortKey, TableData, Value};
+//! use rich_ext::table::{Column, TableData, Value};
+//! use rich_ext::table::sort::SortKey;
 //!
 //! let mut data = TableData::new([
 //!     Column::new("service"),
@@ -51,13 +53,13 @@
 //!
 //! [`extended_theme`]: crate::theme::extended_theme
 
-pub mod data;
+mod data;
 pub mod group;
 mod owned;
-pub mod plain;
+mod plain;
 pub mod rules;
 pub mod sort;
-pub mod stream;
+mod stream;
 pub mod transform;
 pub mod virtualized;
 
@@ -67,14 +69,12 @@ use std::sync::Arc;
 use rich::r#box::Box as BoxSet;
 use rich::{ColumnOptions, Console, Justify, Style, Table, Text};
 
+use sort::SortKey;
+
 pub use data::TableData;
-pub use group::{Aggregate, Group, GroupBy};
 pub use owned::OwnedTableRows;
 pub use plain::{PlainRows, PlainTree};
-pub use rules::{ColumnRef, Comparison, ResolvedRules, RuleError, StyleRule, StyleRules, Target};
-pub use sort::{Compare, Order, SortKey};
 pub use stream::{RenderStats, StreamingTable, Window};
-pub use virtualized::{FnCells, FnRows, Page, VirtualRows, VirtualTable};
 
 /// Theme keys used by this module, with their fallback styles.
 ///

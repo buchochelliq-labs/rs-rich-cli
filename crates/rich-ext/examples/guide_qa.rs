@@ -18,8 +18,8 @@ use rich_ext::qa::fuzz::{Case, GenOptions, Invariants, Rendered, fuzz_with};
 use rich_ext::qa::lint::{LintOptions, LintReport, lint, lint_markup};
 use rich_ext::qa::matrix::{self, CapabilityProfile, Fixture};
 use rich_ext::qa::profile::{AllocStats, Profile, ProfileOptions, ProfileReport, Timing, profile};
+use rich_ext::qa::screenshot::{Approvals, Matrix, Screenshot};
 use rich_ext::qa::stress::{StressOptions, stress};
-use rich_ext::qa::{Approvals, Matrix, Screenshot};
 use rich_ext::target::{RenderTarget, TargetKind};
 
 // --8<-- [start:allocator]

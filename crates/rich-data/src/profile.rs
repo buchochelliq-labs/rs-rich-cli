@@ -69,7 +69,7 @@ use rich::{
 };
 use rich_ext::chart::{BarChart, Heatmap, Histogram};
 use rich_ext::sanitize::sanitize_single_line;
-use rich_ext::table::StyleRules;
+use rich_ext::table::rules::StyleRules;
 use serde::{Deserialize, Serialize};
 
 use crate::infer::{DEFAULT_NULL_TOKENS, Inferrer, parse_float};
@@ -440,7 +440,7 @@ impl Profile {
     /// use rich::Console;
     /// use rich_data::profile::Profile;
     /// use rich_data::Rows;
-    /// use rich_ext::table::{StyleRule, StyleRules};
+    /// use rich_ext::table::rules::{StyleRule, StyleRules};
     ///
     /// let mut rows = Rows::new(["a", "b"]);
     /// rows.push(["1".into(), "".into()]);

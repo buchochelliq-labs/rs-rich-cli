@@ -6,7 +6,8 @@ use std::collections::HashMap;
 use rich::{Cell, Console, ConsoleOptions, Justify, Renderable, Segment, Table, Text};
 
 use super::{Node, Value, escape_controls, scalar_text, style, truncate_chars};
-use crate::table::{StyleRules, Value as CellValue};
+use crate::table::Value as CellValue;
+use crate::table::rules::StyleRules;
 
 /// How nested values are cut in a cell when no `max_string` is set.
 const INLINE_LIMIT: usize = 40;

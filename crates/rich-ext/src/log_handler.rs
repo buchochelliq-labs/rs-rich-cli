@@ -401,7 +401,7 @@ impl RichHandler {
 
 /// `segments` with the control codes a [`LiveCoordinator`] rejects made
 /// inert: control segments dropped, text passed through
-/// [`sanitize_terminal_controls`](crate::sanitize_terminal_controls) and
+/// [`sanitize_terminal_controls`](crate::sanitize::sanitize_terminal_controls) and
 /// control characters in links percent-encoded.
 fn neutralise(segments: &[Segment]) -> Vec<Segment> {
     segments
@@ -414,7 +414,7 @@ fn neutralise(segments: &[Segment]) -> Vec<Segment> {
                 .chars()
                 .any(|c| c.is_control() && c != '\n' && c != '\t')
             {
-                segment.text = crate::sanitize_terminal_controls(&segment.text).into();
+                segment.text = crate::sanitize::sanitize_terminal_controls(&segment.text).into();
             }
             if let Some(style) = &segment.style
                 && let Some(link) = style

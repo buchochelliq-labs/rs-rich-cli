@@ -3,7 +3,7 @@
 use intuituive::{ImageFit, ImageView, Picture, Pixels, image_graphics};
 use rich::Segment;
 use rich_art::image::{DynamicImage, Rgba, RgbaImage};
-use rich_ext::frame::{Frame, graphics::plan};
+use rich_ext::frame::{Frame, plan_graphics as plan};
 
 fn picture() -> Picture {
     Picture::new(DynamicImage::ImageRgba8(RgbaImage::from_fn(
@@ -850,31 +850,31 @@ fn final_output_retains_resources_until_successful_write() {
         atomic::{AtomicUsize, Ordering},
     };
     struct CountingSource {
-        inner: Arc<dyn rich_ext::frame::graphics::PlacementSource>,
+        inner: Arc<dyn rich_ext::frame::PlacementSource>,
         acknowledgements: Arc<AtomicUsize>,
     }
-    impl rich_ext::frame::graphics::PlacementSource for CountingSource {
-        fn placements(&self, frame: &Frame) -> Vec<rich_ext::frame::graphics::Placement> {
+    impl rich_ext::frame::PlacementSource for CountingSource {
+        fn placements(&self, frame: &Frame) -> Vec<rich_ext::frame::Placement> {
             self.inner.placements(frame)
         }
         fn placements_with_metrics(
             &self,
             frame: &Frame,
             cell: Option<(u16, u16)>,
-        ) -> Vec<rich_ext::frame::graphics::Placement> {
+        ) -> Vec<rich_ext::frame::Placement> {
             self.inner.placements_with_metrics(frame, cell)
         }
         fn placements_from_screen(
             &self,
             screen: &rich_ext::surface::Screen,
             cell: Option<(u16, u16)>,
-        ) -> Vec<rich_ext::frame::graphics::Placement> {
+        ) -> Vec<rich_ext::frame::Placement> {
             self.inner.placements_from_screen(screen, cell)
         }
-        fn reconcile(&self, retained: &[rich_ext::frame::graphics::Placement]) -> String {
+        fn reconcile(&self, retained: &[rich_ext::frame::Placement]) -> String {
             self.inner.reconcile(retained)
         }
-        fn release(&self, retained: &[rich_ext::frame::graphics::Placement]) -> String {
+        fn release(&self, retained: &[rich_ext::frame::Placement]) -> String {
             self.inner.release(retained)
         }
         fn output_written(&self) {

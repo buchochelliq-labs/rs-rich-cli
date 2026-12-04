@@ -55,7 +55,7 @@ mod json;
 mod record;
 mod redact;
 mod search;
-pub mod select;
+mod select;
 mod ser;
 mod table;
 #[cfg(feature = "jsonpath")]
@@ -77,7 +77,6 @@ pub use helpers::{
     tree,
 };
 pub use record::{OpenBranch, RecordView};
-pub use redact::SECRET_KEYS;
 pub use redact::{Redaction, Redactor};
 pub use search::{MatchKind, SearchMatch, SearchQuery, SearchResults, search};
 #[cfg(feature = "jsonpath")]

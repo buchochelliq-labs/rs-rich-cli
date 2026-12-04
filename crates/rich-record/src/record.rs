@@ -858,7 +858,8 @@ pub fn check(recording: &Recording, dir: &Path) -> Vec<Problem> {
         let got = recording.text_grid(snapshot);
         let want = std::fs::read_to_string(dir.join(format!("{name}.txt"))).unwrap_or_default();
         if got != want {
-            let diff = rich_ext::diff::TextDiff::new(&want, &got).unified("committed", "this run");
+            let diff =
+                rich_ext::diff::engine::TextDiff::new(&want, &got).unified("committed", "this run");
             problems.push(Problem::Differs {
                 name: name.clone(),
                 diff,

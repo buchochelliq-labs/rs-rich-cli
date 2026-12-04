@@ -826,7 +826,7 @@ impl ConflictView {
         let mut heading = pick.name().to_string();
         if let Some(label) = &side.label {
             heading.push_str(": ");
-            heading.push_str(&crate::sanitize_terminal_controls(label));
+            heading.push_str(&crate::sanitize::sanitize_terminal_controls(label));
         }
         Text::styled(heading, style)
     }

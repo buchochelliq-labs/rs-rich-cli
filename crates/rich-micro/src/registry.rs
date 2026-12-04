@@ -428,7 +428,7 @@ impl MicroRegistry {
             if let Some(origin) = &slot.origin {
                 // A layer directory's path is the filesystem's, and may hold
                 // terminal controls: shown, never run.
-                entry = entry.origin(rich_ext::sanitize_terminal_controls(origin));
+                entry = entry.origin(rich_ext::sanitize::sanitize_terminal_controls(origin));
             }
             let mut values: BTreeMap<&str, String> = BTreeMap::new();
             for (name, asset) in &slot.assets {

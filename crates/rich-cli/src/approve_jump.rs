@@ -20,7 +20,7 @@ use std::sync::{Arc, OnceLock};
 
 use rich::{Console, ConsoleOptions, Renderable, Segment, Style, Text};
 use rich_ext::cli_doc::{ArgSpec, CommandSpec};
-use rich_ext::sanitize_terminal_controls;
+use rich_ext::sanitize::sanitize_terminal_controls;
 use rich_interact::components::{ApprovalQueue, Jump, JumpSource, Verdict};
 use rich_interact::{Fallback, Item, Outcome, Preview};
 use serde_json::Value;

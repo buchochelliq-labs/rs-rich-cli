@@ -109,7 +109,7 @@ impl RenderTarget {
         Frame::from_segments(&self.segments(value))
     }
     /// [`RenderTarget::frame`] with the semantic regions the renderables
-    /// report (see [`crate::frame::regions`]). The bytes are the same.
+    /// report (see [`RegionRecorder`](crate::frame::RegionRecorder)). The bytes are the same.
     pub fn frame_with_regions(&self, value: &dyn Renderable) -> Frame {
         self.segments_and_frame_with_regions(value).1
     }

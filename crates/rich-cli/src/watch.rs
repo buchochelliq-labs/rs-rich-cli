@@ -17,7 +17,7 @@ use rich::rule::Rule;
 use rich::{Segment, Style};
 use rich_ext::environment::{RenderEnvironment, TargetCapabilities};
 use rich_ext::live::{LiveCoordinator, RegionId};
-use rich_ext::sanitize_terminal_controls;
+use rich_ext::sanitize::sanitize_terminal_controls;
 use rich_ext::target::{RenderTarget, TargetKind};
 use std::cell::RefCell;
 use std::collections::BTreeMap;

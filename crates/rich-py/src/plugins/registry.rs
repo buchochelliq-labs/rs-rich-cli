@@ -9,7 +9,8 @@ use pyo3::types::PyDict;
 
 use rich::console::Console as CoreConsole;
 use rich::protocol::{CodeHighlighting, ConsoleCodeHighlighting, Highlighter};
-use rich_ext::{ExtensionRegistry as CoreRegistry, HighlighterChoiceError as CoreChoiceError};
+use rich_ext::ExtensionRegistry as CoreRegistry;
+use rich_ext::registry::HighlighterChoiceError as CoreChoiceError;
 use rich_plugin_api::{
     HighlighterFactory, Plugin as CorePlugin, PluginError as CorePluginError, PluginMetadata,
     PluginRegistrar as CoreRegistrar,
@@ -290,7 +291,7 @@ impl ExtensionRegistry {
     #[staticmethod]
     fn with_defaults(py: Python<'_>) -> PyResult<Self> {
         let mut registry = ExtensionRegistry::new();
-        registry.add(py, &rich_ext::BuiltinPlugin)?;
+        registry.add(py, &rich_ext::registry::BuiltinPlugin)?;
         Ok(registry)
     }
 
