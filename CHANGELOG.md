@@ -9,6 +9,13 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Versions: 0.1.0 opened
+
+- Every package moves to 0.1.0 after 0.0.28's publication, as the plan to
+  1.0.0's stage 3 says: the internal requirements are written `"0.1.0"`
+  (Cargo's caret holds them to `>=0.1.0, <0.2.0`), and `rs-rich` on PyPI
+  is 0.1.0. `rab.yml` names the release 0.1.0.
+
 ## 0.0.28 cohort — published 2026-12-04
 
 Published from `main` at `d0d212cc` (#933's merge, the lockfile's grouped
