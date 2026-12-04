@@ -220,8 +220,9 @@ pub struct PluginAbi {
     pub name: String,
     /// The plugin's own version, as it states it.
     pub version: String,
-    /// A one-line description of the plugin.
-    pub description: String,
+    /// A one-line description of the plugin, if it gave one. On the wire (a
+    /// manifest or a descriptor) none is an empty string.
+    pub description: Option<String>,
     /// In declaration order; a call names a capability by its index here.
     pub capabilities: Vec<AbiCapability>,
 }
@@ -279,15 +280,15 @@ impl PluginAbi {
             abi_minor: ABI_MINOR,
             name: name.into(),
             version: version.into(),
-            description: String::new(),
+            description: None,
             capabilities: Vec::new(),
         }
     }
 
-    /// Set the one-line description.
+    /// Set the one-line description. An empty one is none, as on the wire.
     #[must_use]
     pub fn description(mut self, description: impl Into<String>) -> Self {
-        self.description = description.into();
+        self.description = Some(description.into()).filter(|d| !d.is_empty());
         self
     }
 
@@ -314,8 +315,11 @@ impl PluginAbi {
             )));
         }
         for (field, value) in [
-            ("version", &self.version),
-            ("description", &self.description),
+            ("version", self.version.as_str()),
+            (
+                "description",
+                self.description.as_deref().unwrap_or_default(),
+            ),
         ] {
             if value.len() > MAX_FIELD_LEN || value.chars().any(char::is_control) {
                 return Err(AbiError::Invalid(format!(
@@ -365,8 +369,8 @@ impl PluginAbi {
             "{MANIFEST_MAGIC} {}.{}\nname {}\nversion {}\n",
             self.abi_major, self.abi_minor, self.name, self.version
         );
-        if !self.description.is_empty() {
-            out.push_str(&format!("description {}\n", self.description));
+        if let Some(description) = self.description.as_deref().filter(|d| !d.is_empty()) {
+            out.push_str(&format!("description {description}\n"));
         }
         for capability in &self.capabilities {
             out.push_str(&format!(
@@ -403,7 +407,7 @@ impl PluginAbi {
             abi_minor: minor,
             name: String::new(),
             version: String::new(),
-            description: String::new(),
+            description: None,
             capabilities: Vec::new(),
         };
         for line in lines {
@@ -414,7 +418,9 @@ impl PluginAbi {
             match key {
                 "name" => abi.name = value.to_string(),
                 "version" => abi.version = value.to_string(),
-                "description" => abi.description = value.to_string(),
+                "description" => {
+                    abi.description = Some(value.to_string()).filter(|d| !d.is_empty());
+                }
                 "capability" => {
                     let (kind, name) = value.split_once(' ').ok_or_else(|| {
                         AbiError::Invalid(format!("expected `capability KIND NAME`: {line:?}"))
@@ -696,7 +702,7 @@ pub unsafe fn read_descriptor(
         abi_minor: minor,
         name: text(descriptor.name, "name")?,
         version: text(descriptor.version, "version")?,
-        description: text(descriptor.description, "description")?,
+        description: Some(text(descriptor.description, "description")?).filter(|d| !d.is_empty()),
         capabilities,
     };
     abi.validate()?;
@@ -735,7 +741,7 @@ impl Exports {
     /// One line on what it does.
     #[must_use]
     pub fn description(mut self, description: &str) -> Self {
-        self.abi.description = description.to_string();
+        self.abi = self.abi.description(description);
         self
     }
 
@@ -821,7 +827,8 @@ pub(crate) mod exported {
                 abi_minor: exports.abi.abi_minor,
                 name: AbiStr::new(&exports.abi.name),
                 version: AbiStr::new(&exports.abi.version),
-                description: AbiStr::new(&exports.abi.description),
+                // None is an empty string on the wire; `""` is static.
+                description: AbiStr::new(exports.abi.description.as_deref().unwrap_or_default()),
                 capabilities: entries.as_ptr(),
                 capability_count: entries.len(),
                 vtable: PluginVTable {
@@ -1080,6 +1087,18 @@ mod tests {
     }
 
     #[test]
+    fn no_description_is_an_empty_string_in_the_descriptor() {
+        fn bare() -> Exports {
+            Exports::new("bare", "1").transform("upper", upper)
+        }
+        let exported = Exported::new(bare(), __rich_plugin_call);
+        assert_eq!(exported.descriptor.description.len, 0);
+        let (abi, _) = unsafe { read_descriptor(&exported.descriptor) }.unwrap();
+        assert_eq!(abi.description, None);
+        assert_eq!(abi, *bare().abi());
+    }
+
+    #[test]
     fn another_major_is_refused_before_the_rest_is_read() {
         // Only the two version words are valid: reading further would be a
         // bug the version check must prevent.
@@ -1138,6 +1157,17 @@ mod tests {
         // Unknown keys are ignored; unknown kinds and other majors are not.
         let extra = manifest.replace("name shout", "name shout\nhomepage x");
         assert_eq!(PluginAbi::parse_manifest(&extra).unwrap(), abi);
+        assert_eq!(abi.description.as_deref(), Some("Upper-cases text"));
+        // No description is an empty string on the wire, and back.
+        let bare = PluginAbi::new("shout", "1").description("");
+        assert_eq!(bare.description, None);
+        assert!(!bare.to_manifest().contains("description"));
+        assert_eq!(
+            PluginAbi::parse_manifest(&bare.to_manifest()).unwrap(),
+            bare
+        );
+        let empty = format!("{}description \n", bare.to_manifest());
+        assert_eq!(PluginAbi::parse_manifest(&empty).unwrap().description, None);
         let other = manifest.replace("rich-plugin-abi 1.0", "rich-plugin-abi 2.0");
         assert_eq!(
             PluginAbi::parse_manifest(&other),

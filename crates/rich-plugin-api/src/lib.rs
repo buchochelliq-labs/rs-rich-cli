@@ -105,8 +105,9 @@ pub const fn is_supported_api_version(api_version: u32) -> bool {
 }
 
 /// Makes a fresh regex [`Highlighter`] each time a host installs it, so one
-/// registration can be installed onto many consoles.
-pub type HighlighterFactory = Box<dyn Fn() -> Box<dyn Highlighter + Send> + Send + Sync>;
+/// registration can be installed onto many consoles. Shared, like
+/// [`ComponentFactory`], so a host can keep it and hand it on.
+pub type HighlighterFactory = Arc<dyn Fn() -> Box<dyn Highlighter + Send> + Send + Sync>;
 
 /// Who a plugin is. Build it with [`PluginMetadata::new`].
 #[derive(Clone, Debug, PartialEq, Eq)]

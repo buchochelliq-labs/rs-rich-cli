@@ -37,7 +37,7 @@ use crate::theme::Theme;
 /// which shares every factory with this side.
 struct Recording<'a> {
     plugin: &'a dyn CorePlugin,
-    factories: Mutex<Vec<Arc<HighlighterFactory>>>,
+    factories: Mutex<Vec<HighlighterFactory>>,
 }
 
 impl CorePlugin for Recording<'_> {
@@ -61,14 +61,13 @@ impl CorePlugin for Recording<'_> {
 
 struct Tee<'a> {
     inner: &'a mut dyn CoreRegistrar,
-    factories: Vec<Arc<HighlighterFactory>>,
+    factories: Vec<HighlighterFactory>,
 }
 
 impl CoreRegistrar for Tee<'_> {
     fn highlighter(&mut self, factory: HighlighterFactory) {
-        let shared = Arc::new(factory);
-        self.factories.push(shared.clone());
-        self.inner.highlighter(Box::new(move || shared()));
+        self.factories.push(factory.clone());
+        self.inner.highlighter(factory);
     }
     fn code_highlighter(&mut self, name: &str, highlighter: Arc<dyn rich::CodeHighlighter>) {
         self.inner.code_highlighter(name, highlighter)
@@ -99,7 +98,7 @@ impl CoreRegistrar for Tee<'_> {
 /// console, kept for the core consoles a Python `Console` builds.
 #[derive(Clone, Default)]
 pub(crate) struct Installed {
-    factories: Vec<Arc<HighlighterFactory>>,
+    factories: Vec<HighlighterFactory>,
     code_highlighting: Option<CodeHighlighting>,
 }
 
@@ -203,9 +202,8 @@ fn add_installed(py: Python<'_>, console: &Bound<'_, Console>, added: Installed)
 /// `rich_ext::ExtensionRegistry` is not `Send` only because it boxes its
 /// highlighter factories as `Box<dyn Fn() -> ...>` without `Send`. Every
 /// factory in this one is `Send + Sync`: plugins register through [`Tee`],
-/// which hands the host a closure over an `Arc<HighlighterFactory>`
-/// (`HighlighterFactory` is `Send + Sync`), and `register_highlighter` does
-/// the same; the registry itself only wraps each in another such closure.
+/// which hands the host the shared `HighlighterFactory` (an `Arc` of a
+/// `Send + Sync` closure), and `register_highlighter` a closure over one; the registry itself only wraps each in another such closure.
 /// Everything else it holds is `Send + Sync` by its trait bounds.
 struct Host(CoreRegistry);
 
@@ -234,7 +232,7 @@ impl std::ops::DerefMut for Host {
 pub(crate) struct ExtensionRegistry {
     inner: Host,
     /// Every highlighter factory, in registration order.
-    factories: Vec<Arc<HighlighterFactory>>,
+    factories: Vec<HighlighterFactory>,
 }
 
 impl ExtensionRegistry {
@@ -320,7 +318,7 @@ impl ExtensionRegistry {
 
     /// Register a highlighter without a plugin (reported as `"(direct)"`).
     fn register_highlighter(&mut self, highlighter: &Bound<'_, PyAny>) -> PyResult<()> {
-        let factory = Arc::new(highlighter_factory_arg(highlighter)?);
+        let factory = highlighter_factory_arg(highlighter)?;
         self.factories.push(factory.clone());
         self.inner.register_highlighter(move || factory());
         Ok(())

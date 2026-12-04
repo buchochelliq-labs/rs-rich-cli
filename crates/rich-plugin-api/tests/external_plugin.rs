@@ -117,7 +117,7 @@ impl Plugin for Everything {
             .description("one of each capability")
     }
     fn register(&self, registrar: &mut dyn PluginRegistrar) -> Result<(), PluginError> {
-        registrar.highlighter(Box::new(|| Box::new(Shout)));
+        registrar.highlighter(Arc::new(|| Box::new(Shout)));
         registrar.code_highlighter("plain", Arc::new(Plain));
         registrar.theme("calm", Theme::new());
         registrar.box_style("round", ROUNDED);

@@ -304,10 +304,9 @@ impl RuntimePlugin {
 impl Plugin for RuntimePlugin {
     fn metadata(&self) -> PluginMetadata {
         let metadata = PluginMetadata::new(&*self.abi.name, &*self.abi.name, &*self.abi.version);
-        if self.abi.description.is_empty() {
-            metadata
-        } else {
-            metadata.description(&*self.abi.description)
+        match &self.abi.description {
+            Some(description) => metadata.description(description),
+            None => metadata,
         }
     }
 
@@ -319,7 +318,7 @@ impl Plugin for RuntimePlugin {
                     registrar.transform(&capability.name, Arc::new(adapter));
                 }
                 CapabilityKind::Highlighter => {
-                    registrar.highlighter(Box::new(move || Box::new(adapter.clone())));
+                    registrar.highlighter(Arc::new(move || Box::new(adapter.clone())));
                 }
                 CapabilityKind::FenceMarkup | CapabilityKind::FenceAnsi => {
                     registrar.fence_renderer(&capability.name, Arc::new(adapter));

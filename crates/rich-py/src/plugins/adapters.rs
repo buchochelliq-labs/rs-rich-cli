@@ -83,7 +83,7 @@ impl Highlighter for Inert {
 pub(crate) fn highlighter_factory_arg(value: &Bound<'_, PyAny>) -> PyResult<HighlighterFactory> {
     let object = value.clone().unbind();
     if value.is_instance_of::<PyType>() {
-        return Ok(Box::new(move || {
+        return Ok(Arc::new(move || {
             Python::attach(|py| match object.bind(py).call0() {
                 Ok(instance) => Box::new(PyHighlighter {
                     object: instance.unbind(),
@@ -104,7 +104,7 @@ pub(crate) fn highlighter_factory_arg(value: &Bound<'_, PyAny>) -> PyResult<High
             value.repr()?
         )));
     }
-    Ok(Box::new(move || {
+    Ok(Arc::new(move || {
         Python::attach(|py| {
             Box::new(PyHighlighter {
                 object: object.clone_ref(py),

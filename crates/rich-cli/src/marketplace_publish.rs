@@ -337,7 +337,7 @@ fn describe_wasm(file: &Path, bytes: &[u8]) -> Outcome<Described> {
     Ok(Described {
         id: abi.name.clone(),
         version: abi.version.clone(),
-        description: Some(abi.description.clone()),
+        description: abi.description.clone(),
         license: None,
         authors: Vec::new(),
         requires: json!({"abi": format!("{}.{}", abi.abi_major, abi.abi_minor)}),
