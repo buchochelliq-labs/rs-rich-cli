@@ -279,7 +279,7 @@ impl QaReport {
 }
 
 impl renderable::AsRenderable for QaReport {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn rich::Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn rich::Renderable + Send>> {
         Ok(Box::new(View(Arc::clone(&self.view))))
     }
 }
@@ -592,11 +592,11 @@ thread_local! {
 }
 
 /// The trampoline `qa.matrix` calls for the current fixture.
-fn current_fixture() -> Box<dyn rich::Renderable> {
+fn current_fixture() -> Box<dyn rich::Renderable + Send> {
     Python::attach(|py| {
         let object = FIXTURE.with(|f| f.borrow().as_ref().map(|o| o.clone_ref(py)));
         let Some(object) = object else {
-            return Box::new(rich::Text::new("")) as Box<dyn rich::Renderable>;
+            return Box::new(rich::Text::new("")) as Box<dyn rich::Renderable + Send>;
         };
         let object = object.bind(py);
         let value = if object.is_callable() && !renderable::is_renderable(object).unwrap_or(false) {

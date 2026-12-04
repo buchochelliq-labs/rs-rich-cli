@@ -320,7 +320,7 @@ impl Inspect {
 }
 
 impl AsRenderable for Inspect {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         let inspector = Inspector {
             py,
             inspect: py.import("inspect")?,

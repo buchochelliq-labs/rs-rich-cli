@@ -127,7 +127,7 @@ impl Figlet {
 }
 
 impl AsRenderable for Figlet {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(Shared(Arc::new(self.build()))))
     }
 }

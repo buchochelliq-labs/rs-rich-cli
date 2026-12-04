@@ -631,7 +631,7 @@ impl Renderable for TraceView {
 }
 
 impl AsRenderable for StackTrace {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(TraceView {
             trace: self.inner.clone(),
             linker: self.linker.clone(),
@@ -891,7 +891,7 @@ pub(crate) fn diagnostic_arg(value: &Bound<'_, PyAny>) -> PyResult<CoreDiagnosti
 }
 
 impl AsRenderable for Diagnostic {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -1341,7 +1341,7 @@ impl DiagnosticsDashboard {
 }
 
 impl AsRenderable for DiagnosticsDashboard {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.build()))
     }
 }
@@ -1573,7 +1573,7 @@ impl StructuredEvent {
 }
 
 impl AsRenderable for StructuredEvent {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -1611,7 +1611,7 @@ impl Renderable for SharedTable {
 }
 
 impl AsRenderable for PyHandledEvent {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(SharedTable(self.table.clone())))
     }
 }

@@ -1,6 +1,6 @@
 # 4. Layout
 
-Every layout type takes a `Box<dyn Renderable>`, so they nest freely — a table
+Every layout type takes a `Box<dyn Renderable + Send>`, so they nest freely — a table
 inside a panel inside a column.
 
 ## Panels

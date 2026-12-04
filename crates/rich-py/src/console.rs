@@ -311,7 +311,7 @@ fn target<'py>(
 #[allow(clippy::large_enum_variant)]
 enum Item {
     /// A core renderable (one of the bindings' classes, `Align`).
-    Core(Box<dyn Renderable>),
+    Core(Box<dyn Renderable + Send>),
     /// Strings and `Text`s joined with `sep`, ending with `end`.
     Joined { text: CoreText, end: String },
     /// A Python object with `__rich_console__`.
@@ -320,7 +320,7 @@ enum Item {
     Raw(Vec<CoreSegment>),
     /// A core renderable whose last line is not ended, as Rich prints a
     /// renderable that yields one segment (`Emoji`): no newline follows it.
-    Inline(Box<dyn Renderable>),
+    Inline(Box<dyn Renderable + Send>),
     /// One of the bindings' classes, converted when it renders (`Inline`
     /// if it ends inline, else `Core`).
     Native { object: Py<PyAny>, inline: bool },
@@ -340,7 +340,7 @@ impl Renderable for RawSegments {
 /// A renderable in `Console.log`'s message cell. Core's log table takes
 /// `Send + Sync` cells; this one is built, rendered and dropped by one call
 /// on one thread, holding the GIL, and never leaves it.
-struct ThreadBound(Box<dyn Renderable>);
+struct ThreadBound(Box<dyn Renderable + Send>);
 
 // SAFETY: see above: the table owning a `ThreadBound` is local to
 // `Console.log` and is never moved to or shared with another thread.
@@ -384,7 +384,7 @@ impl Item {
         })
     }
 
-    fn into_box(self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn into_box(self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         if let Some(item) = self.resolve(py)? {
             return item.into_box(py);
         }
@@ -608,7 +608,7 @@ impl Renderable for ItemRef {
 }
 
 impl renderable::AsRenderable for PrintItem {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         self.item.get()?;
         Ok(Box::new(ItemRef(Arc::clone(&self.item))))
     }
@@ -1953,7 +1953,7 @@ impl Console {
                             item => item,
                         };
                         // Upstream wraps each renderable in `Styled`.
-                        let renderable: Box<dyn Renderable> = match (item, &style) {
+                        let renderable: Box<dyn Renderable + Send> = match (item, &style) {
                             (item, Some(style)) => Box::new(rich::styled::Styled::new(
                                 item.into_box(py)?,
                                 style.clone(),
@@ -2659,7 +2659,7 @@ impl Console {
     #[allow(dead_code)] // for the areas' Console methods (`print_exception`, ...)
     pub(crate) fn print_core(
         slf: &Bound<'_, Console>,
-        renderable: Box<dyn Renderable>,
+        renderable: Box<dyn Renderable + Send>,
     ) -> PyResult<()> {
         Console::print_item(slf, Item::Core(renderable), PrintArgs::default())
     }

@@ -460,7 +460,7 @@ impl Syntax {
 }
 
 impl AsRenderable for Syntax {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         // Rich renders the code at `code_width` and expands tabs to
         // `tab_size`: a huge one is its `MemoryError`.
         if let Some(code_width) = self.spec.code_width {

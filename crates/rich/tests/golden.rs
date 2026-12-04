@@ -1842,7 +1842,8 @@ fn live_status_parity() {
                     }
                     spinner
                 };
-                let renderable: Box<dyn Renderable + Send> = match case["target"].as_str().unwrap() {
+                let renderable: Box<dyn Renderable + Send> = match case["target"].as_str().unwrap()
+                {
                     "spinner" => Box::new(spinner()),
                     "status" => Box::new(
                         Status::new(case["text"].as_str().unwrap())

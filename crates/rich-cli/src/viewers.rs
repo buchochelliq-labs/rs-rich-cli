@@ -240,7 +240,11 @@ pub(crate) fn detect(ext: Option<&str>, name: Option<&str>, bytes: &[u8]) -> Vie
 }
 
 /// `rich view`'s source view, with a search summary line when searching.
-pub(crate) fn source(options: &ViewerOptions, content: &str, lexer: &str) -> Box<dyn Renderable + Send> {
+pub(crate) fn source(
+    options: &ViewerOptions,
+    content: &str,
+    lexer: &str,
+) -> Box<dyn Renderable + Send> {
     let mut view = SourceView::new(content, lexer).line_numbers(!options.no_line_numbers);
     if let Some(pattern) = &options.search {
         view = view.search(pattern.clone());

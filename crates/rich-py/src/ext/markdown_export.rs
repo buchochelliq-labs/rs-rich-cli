@@ -268,7 +268,8 @@ fn block(py: Python<'_>, exporter: &CoreExporter, value: &Bound<'_, PyAny>) -> P
         let child = renderable::rich_cast(&panel.child(py))?;
         // A `str` or `Text` body is read as text; anything else is rendered
         // and read back by the exporter.
-        let body: Option<Box<dyn Renderable>> = if let Ok(markup) = child.cast::<PyString>() {
+        let body: Option<Box<dyn Renderable + Send>> = if let Ok(markup) = child.cast::<PyString>()
+        {
             let markup = renderable::render_str_markup(markup.to_cow()?.into_owned())?;
             Some(Box::new(
                 exporter.console().render_str(&markup, Some(false)),

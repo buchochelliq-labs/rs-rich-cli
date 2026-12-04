@@ -354,7 +354,7 @@ impl From<CoreRows> for Rows {
 }
 
 impl AsRenderable for Rows {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.to_table_data()))
     }
 }
@@ -541,7 +541,7 @@ pub(crate) struct Inference {
 }
 
 impl AsRenderable for Inference {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -679,7 +679,7 @@ pub(crate) struct Stats {
 }
 
 impl AsRenderable for Stats {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.to_table()))
     }
 }
@@ -804,7 +804,7 @@ pub(crate) struct Profile {
 }
 
 impl AsRenderable for Profile {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -1210,7 +1210,7 @@ pub(crate) struct QualityReport {
 }
 
 impl AsRenderable for QualityReport {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -1334,7 +1334,7 @@ impl ResultSet {
 }
 
 impl AsRenderable for ResultSet {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.core()))
     }
 }
@@ -1450,7 +1450,7 @@ impl VirtualTable {
 }
 
 impl AsRenderable for VirtualTable {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.core()))
     }
 }

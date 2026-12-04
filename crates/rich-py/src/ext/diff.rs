@@ -261,7 +261,7 @@ pub(crate) struct DiffView {
 }
 
 impl AsRenderable for DiffView {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -364,7 +364,7 @@ pub(crate) struct SourceDiff {
 }
 
 impl AsRenderable for SourceDiff {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -650,7 +650,7 @@ pub(crate) struct PatchView {
 }
 
 impl AsRenderable for PatchView {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         let mut view = CorePatchView::new(self.patch.clone())
             .annotations(self.annotations.iter().cloned())
             .layout(self.layout)
@@ -1022,7 +1022,7 @@ pub(crate) struct TestReport {
 }
 
 impl AsRenderable for TestReport {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }

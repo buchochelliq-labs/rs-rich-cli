@@ -108,7 +108,7 @@ impl Transfer {
 }
 
 impl AsRenderable for Transfer {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.lock().clone()))
     }
 }
@@ -317,7 +317,7 @@ impl Transfers {
 }
 
 impl AsRenderable for Transfers {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.build(py)))
     }
 }
@@ -621,7 +621,7 @@ pub(crate) struct CountdownBar {
 }
 
 impl AsRenderable for CountdownBar {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -646,7 +646,7 @@ pub(crate) struct RetryStatus {
 }
 
 impl AsRenderable for RetryStatus {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -711,7 +711,7 @@ pub(crate) struct RateLimit {
 }
 
 impl AsRenderable for RateLimit {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -829,7 +829,7 @@ pub(crate) struct Notification {
 }
 
 impl AsRenderable for Notification {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -887,7 +887,7 @@ pub(crate) struct Notifications {
 }
 
 impl AsRenderable for Notifications {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }

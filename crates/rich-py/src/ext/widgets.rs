@@ -70,7 +70,7 @@ fn configure(
 }
 
 impl AsRenderable for Badge {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -155,7 +155,7 @@ pub(crate) struct Badges {
 }
 
 impl AsRenderable for Badges {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -200,7 +200,7 @@ pub(crate) struct SizeBar {
 }
 
 impl AsRenderable for SizeBar {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -473,7 +473,7 @@ pub(crate) struct RedactPreview {
 }
 
 impl AsRenderable for RedactPreview {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -779,7 +779,7 @@ pub(crate) struct Redacted {
 }
 
 impl AsRenderable for Redacted {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         let inner = renderable::to_renderable(self.renderable.bind(py), None)?;
         Ok(Box::new(CoreRedacted::new(
             common::Boxed(inner),

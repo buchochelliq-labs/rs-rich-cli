@@ -226,7 +226,7 @@ fn wrap(node: Node) -> DataNode {
 }
 
 impl AsRenderable for DataNode {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(CoreExplorer::new(self.inner.clone())))
     }
 }
@@ -496,7 +496,7 @@ impl Explorer {
 }
 
 impl AsRenderable for Explorer {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.build()))
     }
 }
@@ -598,7 +598,7 @@ pub(crate) struct TableView {
 }
 
 impl AsRenderable for TableView {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         let mut view = CoreTableView::new(self.node.clone()).style_rules(self.rules.clone());
         if let Some(columns) = &self.columns {
             view = view.columns(columns.clone());
@@ -677,7 +677,7 @@ pub(crate) struct FlatView {
 }
 
 impl AsRenderable for FlatView {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         let mut view = CoreFlatView::new(self.node.clone()).show_types(self.show_types);
         if let Some(length) = self.max_string {
             view = view.max_string(length);
@@ -892,7 +892,7 @@ impl Renderable for OwnedResults {
 }
 
 impl AsRenderable for SearchResults {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(OwnedResults {
             node: self.node.clone(),
             query: self.query.clone(),
@@ -1014,7 +1014,7 @@ pub(crate) struct DataDiffView {
 }
 
 impl AsRenderable for DataDiffView {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(CoreDiffView::new(&self.old, &self.new)))
     }
 }
@@ -1095,7 +1095,7 @@ pub(crate) struct ConfigFileView {
 }
 
 impl AsRenderable for ConfigFileView {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         let mut view = CoreConfigView::new(Cow::Owned(self.node.clone()));
         if let Some(redaction) = &self.redaction {
             view = view.redactor(redaction.clone());
@@ -1134,7 +1134,7 @@ pub(crate) struct DataJson {
 }
 
 impl AsRenderable for DataJson {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         let json = rich::Json::new(&self.text).map_err(|e| DataError::new_err(e.to_string()))?;
         Ok(Box::new(json))
     }
@@ -1164,7 +1164,7 @@ pub(crate) struct Document {
 }
 
 impl AsRenderable for Document {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         let mut explorer = CoreExplorer::new(self.inner.node.clone());
         if let Some(label) = &self.inner.label {
             explorer = explorer.root_label(label.clone());

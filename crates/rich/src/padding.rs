@@ -49,7 +49,11 @@ impl Padding {
     }
 
     /// `(vertical, horizontal)` padding (top==bottom, left==right).
-    pub fn symmetric(child: Box<dyn Renderable + Send>, vertical: usize, horizontal: usize) -> Self {
+    pub fn symmetric(
+        child: Box<dyn Renderable + Send>,
+        vertical: usize,
+        horizontal: usize,
+    ) -> Self {
         Padding::new(child, (vertical, horizontal, vertical, horizontal))
     }
 

@@ -185,8 +185,8 @@ fills the width it is given unless it is built with `Panel::fit`.
 !!! note "Not every renderable can be a cell"
 
     `Cell::Renderable` needs `Send + Sync`. `Panel`, `Padding`, `Align`,
-    `Constrain`, `Styled` and `Layout` hold a plain `Box<dyn Renderable>` and
-    are neither, so they cannot go in a cell. `Table`, `Text`, `Tree`,
+    `Constrain`, `Styled` and `Layout` hold a `Box<dyn Renderable + Send>`
+    and are `Send` but not `Sync`, so they cannot go in a cell. `Table`, `Text`, `Tree`,
     `Columns`, `Rule`, `ProgressBar`, `Syntax`, `Markdown`, `Json` and `Pretty`
     can.
 

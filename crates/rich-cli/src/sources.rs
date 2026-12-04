@@ -1407,7 +1407,10 @@ fn shown_name(resource: &str) -> String {
 /// `rich dot FILE`: the source parsed natively, and refused (exit 4, naming
 /// the construct and its line) when it uses something the native parser
 /// does not draw; never a partial drawing.
-pub(crate) fn dot(source: &str, resource: Option<&str>) -> Result<Box<dyn Renderable + Send>, Failure> {
+pub(crate) fn dot(
+    source: &str,
+    resource: Option<&str>,
+) -> Result<Box<dyn Renderable + Send>, Failure> {
     let diagram = rich_diagram::Dot::new(source);
     if let Err(error) = diagram.parsed() {
         let name = resource.filter(|r| *r != "-").unwrap_or("<stdin>");

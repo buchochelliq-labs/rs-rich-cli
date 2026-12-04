@@ -57,7 +57,7 @@ pub(crate) trait Child {
     fn get(&self) -> &dyn Renderable;
 }
 
-impl Child for Box<dyn Renderable> {
+impl Child for Box<dyn Renderable + Send> {
     fn get(&self) -> &dyn Renderable {
         self.as_ref()
     }

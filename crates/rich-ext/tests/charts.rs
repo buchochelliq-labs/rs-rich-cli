@@ -1017,7 +1017,10 @@ fn charts_for(charset: Charset) -> Vec<(&'static str, Box<dyn Renderable + Send>
 }
 
 /// Workstream 2's renderables, with long and wide labels, NaN and empty data.
-fn kpi_charts_for(charset: Charset, long: &[f64]) -> Vec<(&'static str, Box<dyn Renderable + Send>)> {
+fn kpi_charts_for(
+    charset: Charset,
+    long: &[f64],
+) -> Vec<(&'static str, Box<dyn Renderable + Send>)> {
     let gauge = || {
         Gauge::new("a rather long gauge label", 72.0)
             .range(0.0, 100.0)

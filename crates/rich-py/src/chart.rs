@@ -208,7 +208,7 @@ fn items<'py>(values: &Bound<'py, PyAny>) -> PyResult<Vec<Bound<'py, PyAny>>> {
 macro_rules! renders {
     ($ty:ident) => {
         impl AsRenderable for $ty {
-            fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+            fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
                 Ok(Box::new(self.inner.clone()))
             }
         }

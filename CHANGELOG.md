@@ -78,9 +78,22 @@ and `RenderHook` say in their docs that they are open, meant to be
 implemented by users and plugins.
 
 **Threads** (item 12): `crates/rich/tests/auto_traits.rs` asserts at compile
-time which main types are `Send` and `Sync`, and the crate docs say so. No
-type changed: the wrapping renderables (`Panel`, `Padding`, `Align`, …) are
-still neither, pending item 11.
+time which main types are `Send` and `Sync`, and the crate docs say so.
+
+**Wrapping renderables are `Send`** (item 11): `Panel`, `Padding`, `Align`,
+`VerticalCenter`, `Constrain`, `Styled`, `Layout`, `Screen` and `LiveRender`
+hold a `Box<dyn Renderable + Send>`, so they are `Send` (not `Sync`), and
+`auto_traits.rs` asserts it. The APIs that hand them a boxed renderable take
+the same bound: their constructors and setters, `ScreenContext::update`,
+`Live::new` / `update` / `update_with` / `get_renderable` /
+`spawn_get_renderable`, and `RenderHook::process_renderables` (in and out);
+`Spinner::render_renderable` returns one. A box of a non-`Send` renderable
+no longer fits; a `Box<dyn Renderable + Send>` still coerces to a plain
+`Box<dyn Renderable>`. rs-rich-ext follows: `LayoutNode::leaf`,
+`Overflowing::new`, `qa::matrix::Fixture` and `qa::fuzz::Node::build` carry
+the bound, and `ConfigFileView::redactor` and `PathView::probe` take a
+`Send` redactor and probe, so all four types are `Send`. rs-rich-cli and the
+Python bindings box their renderables so; neither's API changed.
 
 **Public dependencies** (items 13 and 14): the crate docs say core follows
 `compact_str`'s major version (`CompactString` in `Segment::text`,

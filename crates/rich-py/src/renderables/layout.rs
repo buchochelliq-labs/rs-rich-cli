@@ -301,7 +301,7 @@ impl Renderable for PlaceholderRender {
         let mut body = AlignRender::new(
             Box::new(PrettyRepr {
                 parts: self.parts.clone(),
-            }) as Box<dyn Renderable>,
+            }) as Box<dyn Renderable + Send>,
             Horizontal::Center,
         );
         body.vertical = Some(Vertical::Middle);
@@ -322,7 +322,7 @@ struct Placeholder {
 }
 
 impl AsRenderable for Placeholder {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         let layout = self.layout.bind(py).borrow();
         Ok(Box::new(PlaceholderRender {
             name: layout.name_repr(py)?,
@@ -351,7 +351,7 @@ struct Summary {
 }
 
 impl AsRenderable for Summary {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         let layout = self.layout.bind(py).borrow();
         let pretty = PrettyRepr {
             parts: layout.repr_parts(py)?,

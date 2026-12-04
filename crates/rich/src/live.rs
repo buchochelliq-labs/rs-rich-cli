@@ -470,7 +470,10 @@ impl<W: Write> Live<W> {
     /// `get_renderable`), as a `Progress` builds its task table afresh for
     /// each frame. What a print draws below itself is the renderable of the
     /// last refresh, as upstream.
-    pub fn get_renderable(mut self, get: impl Fn() -> Box<dyn Renderable + Send> + 'static) -> Self {
+    pub fn get_renderable(
+        mut self,
+        get: impl Fn() -> Box<dyn Renderable + Send> + 'static,
+    ) -> Self {
         self.content = get();
         self.get_renderable = Some(Box::new(get));
         self

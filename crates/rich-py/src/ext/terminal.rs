@@ -506,7 +506,7 @@ impl Renderable for OwnedContrast {
 }
 
 impl AsRenderable for ContrastReport {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(OwnedContrast(self.findings.clone())))
     }
 }
@@ -549,7 +549,7 @@ fn origin_name(origin: &Origin) -> String {
 }
 
 impl AsRenderable for CapabilityReport {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(OwnedReport(self.inner.clone())))
     }
 }
@@ -738,7 +738,7 @@ pub(crate) struct Degrade {
 }
 
 impl AsRenderable for Degrade {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         let inner = renderable::to_renderable(self.renderable.bind(py), None)?;
         let mut degrade = fidelity::Degrade::new(common::Boxed(inner)).policy(self.policy);
         if let Some(level) = self.level {
@@ -845,7 +845,7 @@ pub(crate) struct Explanation {
 }
 
 impl AsRenderable for Explanation {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(OwnedExplanationView {
             explanation: self.inner.clone(),
             mode: ViewMode::Table,
@@ -973,7 +973,7 @@ impl ExplanationView {
 }
 
 impl AsRenderable for ExplanationView {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.owned()))
     }
 }

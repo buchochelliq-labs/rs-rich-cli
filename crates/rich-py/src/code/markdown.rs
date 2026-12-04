@@ -106,7 +106,7 @@ impl Markdown {
 }
 
 impl AsRenderable for Markdown {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(Render(self.spec.clone())))
     }
 }

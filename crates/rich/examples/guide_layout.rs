@@ -62,7 +62,8 @@ fn padding(console: &Console) {
 
 // --8<-- [start:align]
 fn align(console: &Console) {
-    let label = |s: &str| Box::new(Text::styled(s.to_string(), "reverse")) as Box<dyn Renderable + Send>;
+    let label =
+        |s: &str| Box::new(Text::styled(s.to_string(), "reverse")) as Box<dyn Renderable + Send>;
     console.print(&Align::left(label(" left ")));
     console.print(&Align::center(label(" center ")));
     console.print(&Align::right(label(" right ")));

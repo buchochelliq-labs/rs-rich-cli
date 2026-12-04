@@ -49,7 +49,7 @@ pub(crate) struct Tree {
 }
 
 impl AsRenderable for Tree {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.build(py, false)?))
     }
 }
