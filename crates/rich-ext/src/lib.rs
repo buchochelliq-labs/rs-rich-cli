@@ -18,7 +18,9 @@
 //!   (JSON Schema trees and diffs, and the format-neutral schema model), all
 //!   behind the `data` feature;
 //!   [`derive`](mod@derive), [`macros`] (the
-//!   `macros` feature re-exports `richf!` and `#[derive(RichRecord)]`),
+//!   `macros` feature re-exports rs-rich-macros: `richf!`, `markup!`,
+//!   `style!`, `theme_key!`, `#[derive(RichRecord)]`,
+//!   `#[derive(Inspectable)]` and `#[inspect]`, and adds the print macros),
 //!   [`inspect`](mod@inspect) (`rich.inspect` from `#[derive(Inspectable)]`), [`cli_doc`]
 //!   (`clap` feature for `clap::Command`).
 //! - Diffs and testing: [`diff`], `testing` and `qa` (`testing` feature).
@@ -60,6 +62,16 @@
 //! let out = console.render_str_to_string("count=7");
 //! assert!(out.contains("\x1b[1;36m7\x1b[0m"));
 //! ```
+//!
+//! ## Hidden items
+//!
+//! `#[doc(hidden)]` items, `__private` among them, are what macros expand
+//! to: rs-rich-macros's expansions reach core through `rich_ext::__private`
+//! so that a user needs no direct rs-rich dependency. They are outside the
+//! SemVer promise and may change in any release; do not name them. The
+//! public items the expansions build on, such as [`derive::Field`]'s
+//! constructor and setters and [`inspect`](mod@inspect)'s `const fn`
+//! builders, are inside it.
 
 // A builder method that returns `Self` is `#[must_use]`: dropping its
 // result drops the value (CONTRIBUTING.md, "API conventions").

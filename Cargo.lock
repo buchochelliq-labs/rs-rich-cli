@@ -3916,6 +3916,7 @@ dependencies = [
  "proc-macro2",
  "quote",
  "rs-rich",
+ "rs-rich-ext",
  "syn 2.0.119",
 ]
 

@@ -14,9 +14,27 @@
 rs-rich-ext = { version = "…", features = ["macros"] }
 ```
 
-The procedural macros live in the `rs-rich-macros` crate. Do not depend on it
-directly: `rs-rich-ext` re-exports them and provides the runtime they expand
-to.
+The procedural macros live in the `rs-rich-macros` crate, and expand to code
+that uses `rs-rich-ext`'s runtime, so either way you depend on `rs-rich-ext`.
+There are two routes, and both are supported and tested:
+
+- **Through `rs-rich-ext`**, as above: its `macros` feature re-exports every
+  macro at its root (`rich_ext::richf!`, `#[derive(rich_ext::RichRecord)]`)
+  and adds the print macros.
+- **Directly**: depend on `rs-rich-macros` beside `rs-rich-ext` (whose
+  `macros` feature is then not needed) and name them as `rich_macros::richf!`.
+
+  ```toml
+  rs-rich-ext = "…"
+  rs-rich-macros = "…"
+  ```
+
+`rs-rich-ext` may be renamed in your `Cargo.toml`
+(`ext = { package = "rs-rich-ext", … }`): the macros look it up there. It
+requires the exact `rs-rich-macros` version it was released with, so let it
+choose that version.
+
+Every macro takes a trailing comma.
 
 ## `richf!`: `format!` for markup
 
@@ -111,14 +129,19 @@ Field options, in `#[rich(…)]`:
 |---|---|
 | `skip` | Leave the field out (secrets, internals) |
 | `label = "Host"` | The label, instead of the field name |
-| `style = "bold cyan"` | Style the value; checked at compile time |
+| `style = "bold cyan"` | Style the value: a style, or a default theme key such as `"repr.number"`; checked at compile time |
 | `display` | Format with `Display` instead of `Debug`. The default for `String`, `str`, `char` and `Cow` fields |
 | `format = "{:.1}%"` | Format with this `format!` spec |
-| `justify = "right"` | Alignment in table presentations: `left`, `center` or `right` |
+| `justify = right` | Alignment in table presentations: `left`, `center` or `right`, as an identifier or a string (`"right"`) |
 | `order = N` | Sort key; fields default to their position, so `-1` moves one first |
 
 `Debug` values without a style are coloured by `ReprHighlighter`: numbers,
 strings, booleans and collections are highlighted as in `Pretty`.
+
+On a generic type, a field whose type uses a type parameter bounds it by the
+trait the field is formatted with: `Debug`, `Display` for `display` fields, or
+the trait of the `format` literal (`{:x}` needs `LowerHex`). So
+`#[derive(RichRecord)] struct Wrapper<T>(T);` renders any `T: Debug`.
 
 ### Panels, tables and enums
 
@@ -214,6 +237,22 @@ positional and named arguments.
 
 `rich_trace!` is for quick, temporary trace lines. For real logging, route
 `log` or `tracing` through [`RichHandler`](logging.md).
+
+## What is stable
+
+The macros' grammar is strict: an unknown option is a compile error, so a new
+option is an addition in a minor release, and making accepted input an error
+is a breaking change. The wording of the compile errors is not promised, as
+rustc's is not.
+
+The checks use the linked `rs-rich`'s own parsers and default theme. If an
+upstream sync removes a theme key or style word, a `theme_key!("…")` or a
+`[key]` tag that used it becomes a compile error, because it would now render
+unstyled. That is a change in core, recorded in its changelog, not a breaking
+change of `rs-rich-macros`.
+
+The code the macros expand to is not a contract: it reaches core through the
+hidden `rich_ext::__private`, which you should never name.
 
 ## Run the example
 

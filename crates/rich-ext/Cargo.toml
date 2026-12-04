@@ -140,7 +140,9 @@ syntax-cache = ["syntax", "dep:syntect"]
 # feature in 0.1.0 (#949). No dependencies.
 json-escape-safe = []
 anyhow = ["dep:anyhow"]
-# richf!, style!, theme_key!, markup!, #[derive(RichRecord)] and the print macros.
+# rs-rich-macros re-exported (richf!, style!, theme_key!, markup!,
+# #[derive(RichRecord)], #[derive(Inspectable)], #[inspect]) and the print
+# macros. A crate may also depend on rs-rich-macros directly instead.
 macros = ["dep:rich-macros"]
 log = ["dep:log"]
 tracing = ["dep:tracing", "dep:tracing-subscriber"]

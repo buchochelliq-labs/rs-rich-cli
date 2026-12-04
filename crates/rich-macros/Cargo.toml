@@ -37,3 +37,10 @@ proc-macro2 = "1"
 proc-macro-crate = "3"
 quote = "1"
 syn = { version = "2", features = ["full"] }
+
+[dev-dependencies]
+# The runtime, for the doctests and tests: they use the macros directly, as
+# a crate on the direct route does (#951 items 8 and 12), so without ext's
+# `macros` feature. Path-only, so `cargo publish` strips it, and the cycle
+# through rs-rich-ext's optional dependency on this crate is allowed.
+rich-ext = { package = "rs-rich-ext", path = "../rich-ext", default-features = false }
