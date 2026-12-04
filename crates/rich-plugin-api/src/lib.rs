@@ -9,6 +9,8 @@
 //! Everything first-party plugins do goes through this same contract.
 //!
 //! ```
+//! # #[cfg(not(feature = "contract"))] fn main() {}
+//! # #[cfg(feature = "contract")] fn main() {
 //! use rich_plugin_api::{Plugin, PluginError, PluginMetadata, PluginRegistrar};
 //! use rich::Theme;
 //!
@@ -26,6 +28,7 @@
 //!     }
 //! }
 //! # assert_eq!(Solarized.metadata().api_version, rich_plugin_api::PLUGIN_API_VERSION);
+//! # }
 //! ```
 //!
 //! **Three ways to load a plugin.** A host adds a plugin value it was given
