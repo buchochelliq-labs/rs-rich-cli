@@ -215,15 +215,14 @@ fn log_fallback() -> String {
     // --8<-- [start:log]
     let stream = RenderTarget::new(
         TargetKind::PlainStream, // a pipe: not interactive, no colour
-        TargetCapabilities {
-            width: 80,
-            height: 24,
-            color_system: None,
-            interactive: false,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(80)
+            .height(24)
+            .color_system(None)
+            .interactive(false)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         Theme::default_theme(),
     );
     let motion = Motion::for_target(&stream, &AccessibilityPolicy::default());

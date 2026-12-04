@@ -196,8 +196,9 @@ style, so `markdown.h1 = italic` gives an italic heading with no colour. See
 - `.no_wrap(true)` crops long lines instead of wrapping them — what upstream
   does for a `JSON` nested inside another renderable. The default wraps, which
   matches a top-level print.
-- The `json-escape-safe` feature adds `.escape_safe(true)`, which never splits
-  an escape sequence at a line break ([divergence #22](../../DIVERGENCES.md)).
+- rs-rich-ext's `json-escape-safe` feature adds `rich_ext::json::EscapeSafeJson`,
+  a wrapper that never splits an escape sequence at a line break
+  ([divergence #22](../../DIVERGENCES.md)).
 
 Upstream's `indent`, `sort_keys` and `ensure_ascii` options are not ported;
 format with `serde_json` first if you need them.

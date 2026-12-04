@@ -152,6 +152,7 @@ impl TextColumn {
 }
 
 /// A column in a [`Progress`] display. Mirrors upstream's `ProgressColumn`s.
+#[non_exhaustive]
 pub enum ProgressColumn {
     /// The task description as console markup
     /// (`TextColumn("[progress.description]{task.description}")`).
@@ -785,6 +786,7 @@ impl Task {
 /// Changes for [`Progress::update`]; unset fields are left alone. Upstream's
 /// keyword arguments to `Progress.update`.
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct TaskUpdate {
     pub total: Option<f64>,
     pub completed: Option<f64>,

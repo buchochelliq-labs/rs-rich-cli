@@ -111,6 +111,7 @@ pub struct HighlightSpan {
 
 /// The spans of one source line, plus the style of the line break after it.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct HighlightedLine {
     /// Sorted, non-overlapping spans. Bytes no span covers take
     /// [`HighlightedCode::default_style`].
@@ -120,9 +121,28 @@ pub struct HighlightedLine {
     pub newline_style: Option<crate::style::Style>,
 }
 
+impl HighlightedLine {
+    /// A line with `spans` (sorted, non-overlapping byte ranges of the line)
+    /// and no style on its line break.
+    pub fn new(spans: Vec<HighlightSpan>) -> Self {
+        HighlightedLine {
+            spans,
+            newline_style: None,
+        }
+    }
+
+    /// Set `newline_style`: the style an engine gives the `\n` ending this line.
+    #[must_use]
+    pub fn newline_style(mut self, newline_style: Option<crate::style::Style>) -> Self {
+        self.newline_style = newline_style;
+        self
+    }
+}
+
 /// What a [`CodeHighlighter`] returns: one [`HighlightedLine`] per element of
 /// `code.split('\n')`, so a trailing newline yields a final empty line.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct HighlightedCode {
     pub lines: Vec<HighlightedLine>,
     /// The theme's background, if it has one. `Syntax` paints its block with it.
@@ -131,9 +151,36 @@ pub struct HighlightedCode {
     pub default_style: crate::style::Style,
 }
 
+impl HighlightedCode {
+    /// Highlighted code made of `lines`, one per element of `code.split('\n')`,
+    /// with no background and a plain default style.
+    pub fn new(lines: Vec<HighlightedLine>) -> Self {
+        HighlightedCode {
+            lines,
+            background: None,
+            default_style: crate::style::Style::default(),
+        }
+    }
+
+    /// Set `background`: the theme's background, if it has one.
+    #[must_use]
+    pub fn background(mut self, background: Option<crate::color::Color>) -> Self {
+        self.background = background;
+        self
+    }
+
+    /// Set `default_style`: the style for text no span covers.
+    #[must_use]
+    pub fn default_style(mut self, default_style: crate::style::Style) -> Self {
+        self.default_style = default_style;
+        self
+    }
+}
+
 /// Why a [`CodeHighlighter`] could not highlight. An unknown *language* is not an
 /// error: highlighters fall back to plain text.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum HighlightError {
     /// The theme name is not one this highlighter provides.
     UnknownTheme(String),
@@ -185,15 +232,16 @@ impl std::error::Error for HighlightError {}
 ///         let bold = Style::parse("bold").unwrap();
 ///         let lines = code
 ///             .split('\n')
-///             .map(|line| HighlightedLine {
-///                 spans: vec![HighlightSpan { range: 0..line.len(), style: bold.clone() }]
-///                     .into_iter()
-///                     .filter(|span| !span.range.is_empty())
-///                     .collect(),
-///                 newline_style: None,
+///             .map(|line| {
+///                 HighlightedLine::new(
+///                     vec![HighlightSpan { range: 0..line.len(), style: bold.clone() }]
+///                         .into_iter()
+///                         .filter(|span| !span.range.is_empty())
+///                         .collect(),
+///                 )
 ///             })
 ///             .collect();
-///         Ok(HighlightedCode { lines, ..Default::default() })
+///         Ok(HighlightedCode::new(lines))
 ///     }
 ///     fn default_theme(&self) -> &str { "bold" }
 ///     fn themes(&self) -> Vec<String> { vec!["bold".into()] }
@@ -359,6 +407,7 @@ pub enum RegionRole {
 /// A region a renderable reports: its role, and an optional label (a panel's
 /// title, a heading's text) and link target.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RegionInfo {
     pub role: RegionRole,
     pub label: Option<String>,

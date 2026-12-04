@@ -722,15 +722,14 @@ fn a_task_tree_fits_a_live_region() {
     let (tree, _) = deploy();
     let target = RenderTarget::new(
         TargetKind::Terminal,
-        TargetCapabilities {
-            width: 60,
-            height: 20,
-            color_system: None,
-            interactive: false,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(60)
+            .height(20)
+            .color_system(None)
+            .interactive(false)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         extended_theme(),
     );
     let mut out = Vec::new();

@@ -56,15 +56,10 @@
 //! use rich_ext::table::{Column, StreamingTable, Window};
 //! use rich_ext::target::{RenderTarget, TargetKind};
 //!
-//! let capabilities = TargetCapabilities {
-//!     width: 40,
-//!     height: 10,
-//!     color_system: None,
-//!     interactive: false,
-//!     unicode: true,
-//!     hyperlinks: false,
-//!     sixel: Support::Unsupported,
-//! };
+//! let capabilities = TargetCapabilities::default()
+//!     .width(40)
+//!     .height(10)
+//!     .sixel(Support::Unsupported);
 //! let target = RenderTarget::new(TargetKind::Custom, capabilities, Theme::default_theme());
 //! let mut log = StreamingTable::new([Column::new("#"), Column::new("event")])
 //!     .window(Window::Tail(2));

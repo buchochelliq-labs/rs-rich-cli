@@ -1417,10 +1417,7 @@ fn column_options(
     column: &Bound<'_, PyAny>,
     no_wrap: bool,
 ) -> PyResult<ColumnOptions> {
-    let mut options = ColumnOptions {
-        no_wrap,
-        ..ColumnOptions::default()
-    };
+    let mut options = ColumnOptions::default().no_wrap(no_wrap);
     if column.is_none() {
         return Ok(options);
     }

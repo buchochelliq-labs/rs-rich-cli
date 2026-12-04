@@ -46,15 +46,14 @@ fn render(renderable: &dyn Renderable, width: usize) -> String {
 fn target(width: usize, color: ColorDepth, unicode: bool, hyperlinks: bool) -> RenderTarget {
     RenderTarget::new(
         TargetKind::Capture,
-        TargetCapabilities {
-            width,
-            height: 25,
-            color_system: color.color_system(),
-            interactive: false,
-            unicode,
-            hyperlinks,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(width)
+            .height(25)
+            .color_system(color.color_system())
+            .interactive(false)
+            .unicode(unicode)
+            .hyperlinks(hyperlinks)
+            .sixel(Support::Unsupported),
         rich_ext::theme::extended_theme(),
     )
 }

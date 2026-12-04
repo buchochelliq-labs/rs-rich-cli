@@ -33,15 +33,14 @@ fn main() -> Result<(), LiveError> {
         } else {
             TargetKind::PlainStream
         },
-        TargetCapabilities {
-            width: console.width().min(100),
-            height: console.height(),
-            color_system: Some(ColorSystem::Truecolor),
-            interactive,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(console.width().min(100))
+            .height(console.height())
+            .color_system(Some(ColorSystem::Truecolor))
+            .interactive(interactive)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         extended_theme(),
     );
     let policy = AccessibilityPolicy::from_env(&SystemEnvironment);

@@ -64,11 +64,10 @@ fn overflow(options: &Value) -> Option<Overflow> {
 }
 
 fn limits(options: &Value) -> ReprLimits {
-    ReprLimits {
-        max_length: opt_usize(options, "max_length"),
-        max_string: opt_usize(options, "max_string"),
-        max_depth: opt_usize(options, "max_depth"),
-    }
+    ReprLimits::default()
+        .max_length(opt_usize(options, "max_length"))
+        .max_string(opt_usize(options, "max_string"))
+        .max_depth(opt_usize(options, "max_depth"))
 }
 
 /// `Pretty(value, **options)`.
@@ -171,18 +170,19 @@ fn render(case: &Value) -> String {
                     pretty_value(&pair[1]),
                 )
             });
-            let scope_options = ScopeOptions {
-                title: options
-                    .get("title")
-                    .and_then(Value::as_str)
-                    .map(str::to_string),
-                sort_keys: opt_bool(&options, "sort_keys").unwrap_or(true),
-                indent_guides: opt_bool(&options, "indent_guides").unwrap_or(false),
-                max_length: opt_usize(&options, "max_length"),
-                max_string: opt_usize(&options, "max_string"),
-                max_depth: opt_usize(&options, "max_depth"),
-                overflow: overflow(&options),
-            };
+            let scope_options = ScopeOptions::default()
+                .title(
+                    options
+                        .get("title")
+                        .and_then(Value::as_str)
+                        .map(str::to_string),
+                )
+                .sort_keys(opt_bool(&options, "sort_keys").unwrap_or(true))
+                .indent_guides(opt_bool(&options, "indent_guides").unwrap_or(false))
+                .max_length(opt_usize(&options, "max_length"))
+                .max_string(opt_usize(&options, "max_string"))
+                .max_depth(opt_usize(&options, "max_depth"))
+                .overflow(overflow(&options));
             Box::new(render_scope(scope, &scope_options))
         }
         other => panic!("unknown case kind {other:?}"),

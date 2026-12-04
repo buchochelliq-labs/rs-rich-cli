@@ -300,16 +300,8 @@ impl Shared {
 fn target(width: usize, interactive: bool, hyperlinks: bool) -> RenderTarget {
     RenderTarget::new(
         TargetKind::Custom,
-        TargetCapabilities {
-            width,
-            height: 24,
-            // Links are written only with a colour system.
-            color_system: hyperlinks.then_some(rich::ColorSystem::Truecolor),
-            interactive,
-            unicode: true,
-            hyperlinks,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default().width(width).height(24).// Links are written only with a colour system.
+            color_system(hyperlinks.then_some(rich::ColorSystem::Truecolor)).interactive(interactive).unicode(true).hyperlinks(hyperlinks).sixel(Support::Unsupported),
         Theme::default_theme(),
     )
 }

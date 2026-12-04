@@ -581,20 +581,15 @@ impl Profile {
         let nested_names = names_first && self.is_nested();
         table.add_column_with(
             Text::new(headers[0]),
-            ColumnOptions {
-                min_width: names_first.then(|| widest.clamp(6, if nested_names { 24 } else { 16 })),
-                no_wrap: nested_names,
-                ..ColumnOptions::default()
-            },
+            ColumnOptions::default()
+                .min_width(names_first.then(|| widest.clamp(6, if nested_names { 24 } else { 16 })))
+                .no_wrap(nested_names),
         );
         // A nested profile's type mixes give way after the names.
         let mixes = hold == Hold::NamesAndMixes && self.is_nested();
         table.add_column_with(
             Text::new(headers[1]),
-            ColumnOptions {
-                no_wrap: mixes,
-                ..ColumnOptions::default()
-            },
+            ColumnOptions::default().no_wrap(mixes),
         );
         for heading in &headers[2..] {
             table.add_column_justify(*heading, Justify::Right);

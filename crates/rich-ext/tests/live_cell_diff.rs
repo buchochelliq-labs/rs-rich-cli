@@ -18,15 +18,14 @@ const HEIGHT: usize = 12;
 fn target() -> RenderTarget {
     RenderTarget::new(
         TargetKind::Terminal,
-        TargetCapabilities {
-            width: WIDTH,
-            height: HEIGHT,
-            color_system: Some(ColorSystem::Truecolor),
-            interactive: true,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(WIDTH)
+            .height(HEIGHT)
+            .color_system(Some(ColorSystem::Truecolor))
+            .interactive(true)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         Theme::default_theme(),
     )
 }

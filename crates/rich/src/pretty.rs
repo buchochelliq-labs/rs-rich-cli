@@ -33,6 +33,7 @@ use crate::text::Text;
 /// `__rich_repr__`); anything else is an atom with its own repr
 /// ([`PrettyValue::Repr`]).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum PrettyValue {
     /// `None`.
     None,
@@ -414,6 +415,7 @@ impl std::fmt::Display for Line<'_> {
 
 /// Limits for [`traverse`] and [`pretty_repr`]; `None` disables each.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ReprLimits {
     /// Maximum length of containers before abbreviating (`... +N`).
     pub max_length: Option<usize>,
@@ -421,6 +423,29 @@ pub struct ReprLimits {
     pub max_string: Option<usize>,
     /// Maximum depth of nested data structures (`[...]`).
     pub max_depth: Option<usize>,
+}
+
+impl ReprLimits {
+    /// Set `max_length`: maximum length of containers before abbreviating (`... +N`).
+    #[must_use]
+    pub fn max_length(mut self, max_length: Option<usize>) -> Self {
+        self.max_length = max_length;
+        self
+    }
+
+    /// Set `max_string`: maximum length of strings and bytes before truncating (`'ab'+3`).
+    #[must_use]
+    pub fn max_string(mut self, max_string: Option<usize>) -> Self {
+        self.max_string = max_string;
+        self
+    }
+
+    /// Set `max_depth`: maximum depth of nested data structures (`[...]`).
+    #[must_use]
+    pub fn max_depth(mut self, max_depth: Option<usize>) -> Self {
+        self.max_depth = max_depth;
+        self
+    }
 }
 
 /// Python's `repr()` of a value (no limits, on one line).

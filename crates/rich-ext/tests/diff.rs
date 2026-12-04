@@ -501,15 +501,14 @@ fn snapshot_views_and_diffs_use_the_engine() {
     use rich_ext::testing::RenderSnapshot;
     let target = RenderTarget::new(
         TargetKind::Capture,
-        TargetCapabilities {
-            width: 20,
-            height: 8,
-            color_system: Some(ColorSystem::Truecolor),
-            interactive: false,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(20)
+            .height(8)
+            .color_system(Some(ColorSystem::Truecolor))
+            .interactive(false)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         rich::Theme::default_theme(),
     );
     let a = RenderSnapshot::capture(&target, &rich::Text::styled("one\ntwo", "red"));
@@ -1257,15 +1256,14 @@ mod assertions {
         use rich_ext::testing::RenderSnapshot;
         let target = RenderTarget::new(
             TargetKind::Capture,
-            TargetCapabilities {
-                width: 20,
-                height: 4,
-                color_system: Some(rich::ColorSystem::Truecolor),
-                interactive: false,
-                unicode: true,
-                hyperlinks: false,
-                sixel: Support::Unsupported,
-            },
+            TargetCapabilities::default()
+                .width(20)
+                .height(4)
+                .color_system(Some(rich::ColorSystem::Truecolor))
+                .interactive(false)
+                .unicode(true)
+                .hyperlinks(false)
+                .sixel(Support::Unsupported),
             rich::Theme::default_theme(),
         );
         let a = RenderSnapshot::capture(&target, &rich::Text::styled("hi", "red"));

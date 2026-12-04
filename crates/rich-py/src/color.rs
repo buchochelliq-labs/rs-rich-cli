@@ -250,6 +250,7 @@ fn kind_number(kind: Kind) -> u8 {
         Kind::EightBit => 2,
         Kind::Truecolor => 3,
         Kind::Windows => 4,
+        other => unreachable!("a colour type rich does not have: {other:?}"),
     }
 }
 
@@ -477,6 +478,7 @@ fn _color_truecolor<'py>(
         } else {
             "background_color"
         })?),
+        other => unreachable!("a colour type rich does not have: {other:?}"),
     }
 }
 
@@ -488,6 +490,7 @@ pub(crate) fn downgrade(core: &CoreColor, system: CoreSystem) -> CoreColor {
         CoreSystem::EightBit => 2,
         CoreSystem::Truecolor => 3,
         CoreSystem::Windows => 4,
+        other => unreachable!("a colour system rich does not have: {other:?}"),
     };
     // Rich compares the `ColorType` with the `ColorSystem` as ints.
     if core.kind == Kind::Default || kind_number(core.kind) == system_number {

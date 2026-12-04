@@ -79,6 +79,7 @@ pub struct Json {
 /// and it has no cycles. Upstream's `default=` callable only applies to
 /// `JSON.from_data`, which serializes arbitrary (non-JSON) objects.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct JsonOptions {
     /// `indent=`: the indent string, or `None` for a single line. An integer
     /// indent `n` is `n` spaces (see [`JsonOptions::indent_spaces`]).
@@ -96,6 +97,57 @@ pub struct JsonOptions {
     pub allow_nan: bool,
     /// `sort_keys=`: sort object keys (default off).
     pub sort_keys: bool,
+}
+
+impl JsonOptions {
+    /// Set `indent` (`indent=`): the indent string, or `None` for a single line.
+    #[must_use]
+    pub fn indent(mut self, indent: Option<String>) -> Self {
+        self.indent = indent;
+        self
+    }
+
+    /// Set `highlight` (`highlight=`): apply `JSONHighlighter` (default on).
+    #[must_use]
+    pub fn highlight(mut self, highlight: bool) -> Self {
+        self.highlight = highlight;
+        self
+    }
+
+    /// Set `skip_keys` (`skip_keys=`; no effect on a parsed document).
+    #[must_use]
+    pub fn skip_keys(mut self, skip_keys: bool) -> Self {
+        self.skip_keys = skip_keys;
+        self
+    }
+
+    /// Set `ensure_ascii` (`ensure_ascii=`): escape every non-ASCII character (default off).
+    #[must_use]
+    pub fn ensure_ascii(mut self, ensure_ascii: bool) -> Self {
+        self.ensure_ascii = ensure_ascii;
+        self
+    }
+
+    /// Set `check_circular` (`check_circular=`; no effect on a parsed document).
+    #[must_use]
+    pub fn check_circular(mut self, check_circular: bool) -> Self {
+        self.check_circular = check_circular;
+        self
+    }
+
+    /// Set `allow_nan` (`allow_nan=`): with it off, `NaN` and the infinities are an error (default on).
+    #[must_use]
+    pub fn allow_nan(mut self, allow_nan: bool) -> Self {
+        self.allow_nan = allow_nan;
+        self
+    }
+
+    /// Set `sort_keys` (`sort_keys=`): sort object keys (default off).
+    #[must_use]
+    pub fn sort_keys(mut self, sort_keys: bool) -> Self {
+        self.sort_keys = sort_keys;
+        self
+    }
 }
 
 impl Default for JsonOptions {

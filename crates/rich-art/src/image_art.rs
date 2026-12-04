@@ -2106,15 +2106,14 @@ mod tests {
         struct Target(bool, Support);
         impl RenderEnvironment for Target {
             fn capabilities(&self) -> TargetCapabilities {
-                TargetCapabilities {
-                    width: 8,
-                    height: 8,
-                    color_system: Some(ColorSystem::Truecolor),
-                    interactive: self.0,
-                    unicode: true,
-                    hyperlinks: false,
-                    sixel: self.1,
-                }
+                TargetCapabilities::default()
+                    .width(8)
+                    .height(8)
+                    .color_system(Some(ColorSystem::Truecolor))
+                    .interactive(self.0)
+                    .unicode(true)
+                    .hyperlinks(false)
+                    .sixel(self.1)
             }
         }
         let console = console(true);

@@ -348,15 +348,14 @@ fn sorting_a_stream_reorders_cached_rows_without_rendering_them() {
 
 #[test]
 fn a_stream_drives_a_live_coordinator_region() {
-    let capabilities = TargetCapabilities {
-        width: 40,
-        height: 10,
-        color_system: None,
-        interactive: false,
-        unicode: true,
-        hyperlinks: false,
-        sixel: Support::Unsupported,
-    };
+    let capabilities = TargetCapabilities::default()
+        .width(40)
+        .height(10)
+        .color_system(None)
+        .interactive(false)
+        .unicode(true)
+        .hyperlinks(false)
+        .sixel(Support::Unsupported);
     let target = RenderTarget::new(TargetKind::Custom, capabilities, Theme::default_theme());
     let mut table = jobs().window(Window::Tail(2));
     let mut out = Vec::new();

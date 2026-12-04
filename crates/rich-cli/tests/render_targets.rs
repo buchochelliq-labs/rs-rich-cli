@@ -7,15 +7,14 @@ mod images {
     fn target(kind: TargetKind) -> RenderTarget {
         RenderTarget::new(
             kind,
-            TargetCapabilities {
-                width: 10,
-                height: 8,
-                color_system: Some(ColorSystem::Truecolor),
-                interactive: true,
-                unicode: true,
-                hyperlinks: false,
-                sixel: Support::Unsupported,
-            },
+            TargetCapabilities::default()
+                .width(10)
+                .height(8)
+                .color_system(Some(ColorSystem::Truecolor))
+                .interactive(true)
+                .unicode(true)
+                .hyperlinks(false)
+                .sixel(Support::Unsupported),
             Theme::default_theme(),
         )
     }

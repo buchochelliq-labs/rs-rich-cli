@@ -13,15 +13,14 @@ use std::sync::{Arc, Mutex};
 fn target(interactive: bool) -> RenderTarget {
     RenderTarget::new(
         TargetKind::Terminal,
-        TargetCapabilities {
-            width: 20,
-            height: 6,
-            color_system: Some(ColorSystem::Truecolor),
-            interactive,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(20)
+            .height(6)
+            .color_system(Some(ColorSystem::Truecolor))
+            .interactive(interactive)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         Theme::default_theme(),
     )
 }

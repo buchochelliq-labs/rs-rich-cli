@@ -281,15 +281,14 @@ impl std::io::Write for Bytes {
 fn target() -> RenderTarget {
     RenderTarget::new(
         TargetKind::Terminal,
-        TargetCapabilities {
-            width: COLS as usize,
-            height: ROWS as usize,
-            color_system: Some(ColorSystem::Truecolor),
-            interactive: true,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(COLS as usize)
+            .height(ROWS as usize)
+            .color_system(Some(ColorSystem::Truecolor))
+            .interactive(true)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         Theme::default_theme(),
     )
 }

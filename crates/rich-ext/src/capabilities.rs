@@ -262,6 +262,8 @@ impl ColorDepth {
             Some(ColorSystem::Standard | ColorSystem::Windows) => ColorDepth::Ansi16,
             Some(ColorSystem::EightBit) => ColorDepth::Ansi256,
             Some(ColorSystem::Truecolor) => ColorDepth::TrueColor,
+            // A colour system core adds later: assume the fewest colours.
+            Some(_) => ColorDepth::Ansi16,
         }
     }
     /// Parse `none|16|256|truecolor` (also `0`, `24bit`, `8bit`).

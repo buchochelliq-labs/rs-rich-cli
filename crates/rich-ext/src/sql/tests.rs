@@ -347,19 +347,16 @@ fn languages_themes_and_fallback() {
             _: Option<&str>,
             _: &str,
         ) -> Result<HighlightedCode, HighlightError> {
-            Ok(HighlightedCode {
-                lines: code
-                    .split('\n')
-                    .map(|line| HighlightedLine {
-                        spans: vec![HighlightSpan {
+            Ok(HighlightedCode::new(
+                code.split('\n')
+                    .map(|line| {
+                        HighlightedLine::new(vec![HighlightSpan {
                             range: 0..line.len(),
                             style: Style::parse("bold").unwrap(),
-                        }],
-                        newline_style: None,
+                        }])
                     })
                     .collect(),
-                ..Default::default()
-            })
+            ))
         }
         fn default_theme(&self) -> &str {
             "bold"

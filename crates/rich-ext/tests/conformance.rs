@@ -89,19 +89,13 @@ impl CodeHighlighter for Adapter {
                         _ => {}
                     }
                 }
-                HighlightedLine {
-                    spans,
-                    newline_style: None,
-                }
+                HighlightedLine::new(spans).newline_style(None)
             })
             .collect();
         if matches!(self.0, Fault::OneLine) {
             lines.truncate(1);
         }
-        Ok(HighlightedCode {
-            lines,
-            ..Default::default()
-        })
+        Ok(HighlightedCode::new(lines))
     }
     fn default_theme(&self) -> &str {
         "plain"

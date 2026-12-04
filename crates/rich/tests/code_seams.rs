@@ -123,22 +123,21 @@ impl CodeHighlighter for Underline {
         _theme: &str,
     ) -> Result<HighlightedCode, HighlightError> {
         let u = Style::parse("underline").unwrap();
-        Ok(HighlightedCode {
-            lines: code
-                .split('\n')
-                .map(|l| HighlightedLine {
-                    spans: (!l.is_empty())
-                        .then(|| HighlightSpan {
-                            range: 0..l.len(),
-                            style: u.clone(),
-                        })
-                        .into_iter()
-                        .collect(),
-                    newline_style: None,
+        Ok(HighlightedCode::new(
+            code.split('\n')
+                .map(|l| {
+                    HighlightedLine::new(
+                        (!l.is_empty())
+                            .then(|| HighlightSpan {
+                                range: 0..l.len(),
+                                style: u.clone(),
+                            })
+                            .into_iter()
+                            .collect(),
+                    )
                 })
                 .collect(),
-            ..Default::default()
-        })
+        ))
     }
     fn default_theme(&self) -> &str {
         "u"

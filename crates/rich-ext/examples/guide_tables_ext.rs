@@ -203,15 +203,14 @@ fn main() {
             use std::io::IsTerminal;
 
             let interactive = std::io::stdout().is_terminal();
-            let capabilities = TargetCapabilities {
-                width: 60,
-                height: 12,
-                color_system: Some(ColorSystem::Standard),
-                interactive,
-                unicode: true,
-                hyperlinks: false,
-                sixel: Support::Unsupported,
-            };
+            let capabilities = TargetCapabilities::default()
+                .width(60)
+                .height(12)
+                .color_system(Some(ColorSystem::Standard))
+                .interactive(interactive)
+                .unicode(true)
+                .hyperlinks(false)
+                .sixel(Support::Unsupported);
             let kind = if interactive {
                 TargetKind::Terminal
             } else {

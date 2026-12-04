@@ -43,6 +43,25 @@ Rendered output is unchanged: no golden fixture changed.
 - `rich::pyformat` is private. `FormatValue` is `rich::progress::FormatValue`;
   `float_repr` stays reachable, hidden, for rs-rich-ext.
 
+**Room to grow** (items 1, 2, 6 and 8):
+
+- `#[non_exhaustive]` on `RichError`, `HighlightError`, `ControlType`,
+  `ProgressColumn`, `PrettyValue`, `MetaValue`, `ColorType`, `ColorSystem`,
+  `LogLevel` and `FormatValue` (and rs-rich-ext's `Support`): a `match` on
+  them outside core needs a `_` arm. `Justify`, `Overflow`,
+  `VerticalOverflow` and the complete-by-definition enums stay exhaustive.
+- `#[non_exhaustive]` on `JsonOptions`, `LiveOptions`, `ScopeOptions`,
+  `ColumnOptions`, `TaskUpdate`, `ReprLimits`, `RegionInfo` (and rs-rich-ext's
+  `TargetCapabilities`, which gains a `Default`): build them from `Default`
+  (or `RegionInfo::new`) with setters named after the fields, as in
+  `ColumnOptions::default().justify(Justify::Right).width(Some(8))`. The
+  fields stay readable.
+- `HighlightedCode` and `HighlightedLine` are `#[non_exhaustive]` with
+  constructors, `HighlightedCode::new(lines)` (`.background`,
+  `.default_style`) and `HighlightedLine::new(spans)` (`.newline_style`),
+  for highlighter plugins. `HighlightSpan`, `CodeHighlighting` and
+  `LayoutRender` stay plain data, as do upstream's dataclass-like types.
+
 ### Infrastructure: rab v2.4.5
 
 - The vendored release kit moves to rab v2.4.5, the first rab release that rab

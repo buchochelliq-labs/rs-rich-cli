@@ -229,7 +229,7 @@ pub fn rich::cells::split_graphemes(&str) -> (alloc::vec::Vec<(usize, usize, usi
 pub fn rich::cells::split_text(&str, usize) -> (alloc::string::String, alloc::string::String)
 pub fn rich::cells::truncate(&str, usize) -> alloc::string::String
 pub mod rich::color
-pub enum rich::color::ColorSystem
+#[non_exhaustive] pub enum rich::color::ColorSystem
 pub rich::color::ColorSystem::EightBit
 pub rich::color::ColorSystem::Standard
 pub rich::color::ColorSystem::Truecolor
@@ -256,7 +256,7 @@ impl core::marker::Unpin for rich::color::ColorSystem
 impl core::marker::UnsafeUnpin for rich::color::ColorSystem
 impl core::panic::unwind_safe::RefUnwindSafe for rich::color::ColorSystem
 impl core::panic::unwind_safe::UnwindSafe for rich::color::ColorSystem
-pub enum rich::color::ColorType
+#[non_exhaustive] pub enum rich::color::ColorType
 pub rich::color::ColorType::Default
 pub rich::color::ColorType::EightBit
 pub rich::color::ColorType::Standard
@@ -945,7 +945,7 @@ impl core::marker::UnsafeUnpin for rich::containers::Renderables
 impl !core::panic::unwind_safe::RefUnwindSafe for rich::containers::Renderables
 impl !core::panic::unwind_safe::UnwindSafe for rich::containers::Renderables
 pub mod rich::control
-pub enum rich::control::ControlType
+#[non_exhaustive] pub enum rich::control::ControlType
 pub rich::control::ControlType::Bell
 pub rich::control::ControlType::CarriageReturn
 pub rich::control::ControlType::Clear
@@ -1074,7 +1074,7 @@ impl core::panic::unwind_safe::UnwindSafe for rich::emoji::NoEmoji
 pub fn rich::emoji::replace(&str) -> alloc::string::String
 pub fn rich::emoji::replace_with_variant(&str, core::option::Option<rich::emoji::EmojiVariant>) -> alloc::string::String
 pub mod rich::errors
-pub enum rich::errors::RichError
+#[non_exhaustive] pub enum rich::errors::RichError
 pub rich::errors::RichError::ColorParse(alloc::string::String)
 pub rich::errors::RichError::Console(alloc::string::String)
 pub rich::errors::RichError::Json(alloc::string::String)
@@ -1295,7 +1295,7 @@ impl core::marker::Unpin for rich::json::Json
 impl core::marker::UnsafeUnpin for rich::json::Json
 impl core::panic::unwind_safe::RefUnwindSafe for rich::json::Json
 impl core::panic::unwind_safe::UnwindSafe for rich::json::Json
-pub struct rich::json::JsonOptions
+#[non_exhaustive] pub struct rich::json::JsonOptions
 pub rich::json::JsonOptions::allow_nan: bool
 pub rich::json::JsonOptions::check_circular: bool
 pub rich::json::JsonOptions::ensure_ascii: bool
@@ -1303,6 +1303,14 @@ pub rich::json::JsonOptions::highlight: bool
 pub rich::json::JsonOptions::indent: core::option::Option<alloc::string::String>
 pub rich::json::JsonOptions::skip_keys: bool
 pub rich::json::JsonOptions::sort_keys: bool
+impl rich::json::JsonOptions
+pub fn rich::json::JsonOptions::allow_nan(self, bool) -> Self
+pub fn rich::json::JsonOptions::check_circular(self, bool) -> Self
+pub fn rich::json::JsonOptions::ensure_ascii(self, bool) -> Self
+pub fn rich::json::JsonOptions::highlight(self, bool) -> Self
+pub fn rich::json::JsonOptions::indent(self, core::option::Option<alloc::string::String>) -> Self
+pub fn rich::json::JsonOptions::skip_keys(self, bool) -> Self
+pub fn rich::json::JsonOptions::sort_keys(self, bool) -> Self
 impl rich::json::JsonOptions
 pub fn rich::json::JsonOptions::indent_spaces(i64) -> core::option::Option<alloc::string::String>
 impl core::clone::Clone for rich::json::JsonOptions
@@ -1511,13 +1519,20 @@ impl<W> core::marker::Unpin for rich::live::LiveHandle<W>
 impl<W> core::marker::UnsafeUnpin for rich::live::LiveHandle<W>
 impl<W> core::panic::unwind_safe::RefUnwindSafe for rich::live::LiveHandle<W>
 impl<W> core::panic::unwind_safe::UnwindSafe for rich::live::LiveHandle<W>
-pub struct rich::live::LiveOptions
+#[non_exhaustive] pub struct rich::live::LiveOptions
 pub rich::live::LiveOptions::redirect_stderr: bool
 pub rich::live::LiveOptions::redirect_stdout: bool
 pub rich::live::LiveOptions::refresh_on_start: bool
 pub rich::live::LiveOptions::screen: bool
 pub rich::live::LiveOptions::transient: bool
 pub rich::live::LiveOptions::vertical_overflow: rich::live_render::VerticalOverflow
+impl rich::live::LiveOptions
+pub fn rich::live::LiveOptions::redirect_stderr(self, bool) -> Self
+pub fn rich::live::LiveOptions::redirect_stdout(self, bool) -> Self
+pub fn rich::live::LiveOptions::refresh_on_start(self, bool) -> Self
+pub fn rich::live::LiveOptions::screen(self, bool) -> Self
+pub fn rich::live::LiveOptions::transient(self, bool) -> Self
+pub fn rich::live::LiveOptions::vertical_overflow(self, rich::live_render::VerticalOverflow) -> Self
 impl core::clone::Clone for rich::live::LiveOptions
 pub fn rich::live::LiveOptions::clone(&self) -> rich::live::LiveOptions
 impl core::cmp::PartialEq for rich::live::LiveOptions
@@ -1595,7 +1610,7 @@ impl core::marker::UnsafeUnpin for rich::live_render::LiveRender
 impl !core::panic::unwind_safe::RefUnwindSafe for rich::live_render::LiveRender
 impl !core::panic::unwind_safe::UnwindSafe for rich::live_render::LiveRender
 pub mod rich::log_render
-pub enum rich::log_render::LogLevel
+#[non_exhaustive] pub enum rich::log_render::LogLevel
 pub rich::log_render::LogLevel::Debug
 pub rich::log_render::LogLevel::Error
 pub rich::log_render::LogLevel::Info
@@ -1848,7 +1863,7 @@ impl core::marker::Unpin for rich::pretty::ObjectRepr
 impl core::marker::UnsafeUnpin for rich::pretty::ObjectRepr
 impl core::panic::unwind_safe::RefUnwindSafe for rich::pretty::ObjectRepr
 impl core::panic::unwind_safe::UnwindSafe for rich::pretty::ObjectRepr
-pub enum rich::pretty::PrettyValue
+#[non_exhaustive] pub enum rich::pretty::PrettyValue
 pub rich::pretty::PrettyValue::Bool(bool)
 pub rich::pretty::PrettyValue::Bytes(alloc::vec::Vec<u8>)
 pub rich::pretty::PrettyValue::Dict(alloc::vec::Vec<(rich::pretty::PrettyValue, rich::pretty::PrettyValue)>)
@@ -1961,10 +1976,14 @@ impl core::marker::Unpin for rich::pretty::PrettyObject
 impl core::marker::UnsafeUnpin for rich::pretty::PrettyObject
 impl core::panic::unwind_safe::RefUnwindSafe for rich::pretty::PrettyObject
 impl core::panic::unwind_safe::UnwindSafe for rich::pretty::PrettyObject
-pub struct rich::pretty::ReprLimits
+#[non_exhaustive] pub struct rich::pretty::ReprLimits
 pub rich::pretty::ReprLimits::max_depth: core::option::Option<usize>
 pub rich::pretty::ReprLimits::max_length: core::option::Option<usize>
 pub rich::pretty::ReprLimits::max_string: core::option::Option<usize>
+impl rich::pretty::ReprLimits
+pub fn rich::pretty::ReprLimits::max_depth(self, core::option::Option<usize>) -> Self
+pub fn rich::pretty::ReprLimits::max_length(self, core::option::Option<usize>) -> Self
+pub fn rich::pretty::ReprLimits::max_string(self, core::option::Option<usize>) -> Self
 impl core::clone::Clone for rich::pretty::ReprLimits
 pub fn rich::pretty::ReprLimits::clone(&self) -> rich::pretty::ReprLimits
 impl core::cmp::Eq for rich::pretty::ReprLimits
@@ -1989,7 +2008,7 @@ pub fn rich::pretty::py_repr(&rich::pretty::PrettyValue) -> alloc::string::Strin
 pub fn rich::pretty::str_repr(&str) -> alloc::string::String
 pub fn rich::pretty::traverse(&rich::pretty::PrettyValue, rich::pretty::ReprLimits) -> rich::pretty::Node
 pub mod rich::progress
-pub enum rich::progress::FormatValue
+#[non_exhaustive] pub enum rich::progress::FormatValue
 pub rich::progress::FormatValue::Bool(bool)
 pub rich::progress::FormatValue::Float(f64)
 pub rich::progress::FormatValue::Int(i64)
@@ -2025,7 +2044,7 @@ impl core::marker::Unpin for rich::progress::FormatValue
 impl core::marker::UnsafeUnpin for rich::progress::FormatValue
 impl core::panic::unwind_safe::RefUnwindSafe for rich::progress::FormatValue
 impl core::panic::unwind_safe::UnwindSafe for rich::progress::FormatValue
-pub enum rich::progress::ProgressColumn
+#[non_exhaustive] pub enum rich::progress::ProgressColumn
 pub rich::progress::ProgressColumn::Bar
 pub rich::progress::ProgressColumn::BarWith(rich::progress::BarColumn)
 pub rich::progress::ProgressColumn::BinaryDownload
@@ -2237,7 +2256,7 @@ impl core::marker::Unpin for rich::progress::TaskId
 impl core::marker::UnsafeUnpin for rich::progress::TaskId
 impl core::panic::unwind_safe::RefUnwindSafe for rich::progress::TaskId
 impl core::panic::unwind_safe::UnwindSafe for rich::progress::TaskId
-pub struct rich::progress::TaskUpdate
+#[non_exhaustive] pub struct rich::progress::TaskUpdate
 pub rich::progress::TaskUpdate::advance: core::option::Option<f64>
 pub rich::progress::TaskUpdate::completed: core::option::Option<f64>
 pub rich::progress::TaskUpdate::description: core::option::Option<alloc::string::String>
@@ -2485,7 +2504,7 @@ impl rich::prompt::InputSource for rich::prompt::StdinInput
 pub fn rich::prompt::StdinInput::read_hidden(&mut self) -> std::io::error::Result<core::option::Option<alloc::string::String>>
 pub fn rich::prompt::StdinInput::read_line(&mut self) -> std::io::error::Result<core::option::Option<alloc::string::String>>
 pub mod rich::protocol
-pub enum rich::protocol::HighlightError
+#[non_exhaustive] pub enum rich::protocol::HighlightError
 pub rich::protocol::HighlightError::Engine(alloc::string::String)
 pub rich::protocol::HighlightError::UnknownTheme(alloc::string::String)
 impl core::clone::Clone for rich::protocol::HighlightError
@@ -2568,10 +2587,14 @@ impl core::marker::Unpin for rich::protocol::HighlightSpan
 impl core::marker::UnsafeUnpin for rich::protocol::HighlightSpan
 impl core::panic::unwind_safe::RefUnwindSafe for rich::protocol::HighlightSpan
 impl core::panic::unwind_safe::UnwindSafe for rich::protocol::HighlightSpan
-pub struct rich::protocol::HighlightedCode
+#[non_exhaustive] pub struct rich::protocol::HighlightedCode
 pub rich::protocol::HighlightedCode::background: core::option::Option<rich::color::Color>
 pub rich::protocol::HighlightedCode::default_style: rich::style::Style
 pub rich::protocol::HighlightedCode::lines: alloc::vec::Vec<rich::protocol::HighlightedLine>
+impl rich::protocol::HighlightedCode
+pub fn rich::protocol::HighlightedCode::background(self, core::option::Option<rich::color::Color>) -> Self
+pub fn rich::protocol::HighlightedCode::default_style(self, rich::style::Style) -> Self
+pub fn rich::protocol::HighlightedCode::new(alloc::vec::Vec<rich::protocol::HighlightedLine>) -> Self
 impl core::clone::Clone for rich::protocol::HighlightedCode
 pub fn rich::protocol::HighlightedCode::clone(&self) -> rich::protocol::HighlightedCode
 impl core::cmp::PartialEq for rich::protocol::HighlightedCode
@@ -2588,9 +2611,12 @@ impl core::marker::Unpin for rich::protocol::HighlightedCode
 impl core::marker::UnsafeUnpin for rich::protocol::HighlightedCode
 impl core::panic::unwind_safe::RefUnwindSafe for rich::protocol::HighlightedCode
 impl core::panic::unwind_safe::UnwindSafe for rich::protocol::HighlightedCode
-pub struct rich::protocol::HighlightedLine
+#[non_exhaustive] pub struct rich::protocol::HighlightedLine
 pub rich::protocol::HighlightedLine::newline_style: core::option::Option<rich::style::Style>
 pub rich::protocol::HighlightedLine::spans: alloc::vec::Vec<rich::protocol::HighlightSpan>
+impl rich::protocol::HighlightedLine
+pub fn rich::protocol::HighlightedLine::new(alloc::vec::Vec<rich::protocol::HighlightSpan>) -> Self
+pub fn rich::protocol::HighlightedLine::newline_style(self, core::option::Option<rich::style::Style>) -> Self
 impl core::clone::Clone for rich::protocol::HighlightedLine
 pub fn rich::protocol::HighlightedLine::clone(&self) -> rich::protocol::HighlightedLine
 impl core::cmp::PartialEq for rich::protocol::HighlightedLine
@@ -2643,7 +2669,7 @@ impl core::marker::Unpin for rich::protocol::RegionId
 impl core::marker::UnsafeUnpin for rich::protocol::RegionId
 impl core::panic::unwind_safe::RefUnwindSafe for rich::protocol::RegionId
 impl core::panic::unwind_safe::UnwindSafe for rich::protocol::RegionId
-pub struct rich::protocol::RegionInfo
+#[non_exhaustive] pub struct rich::protocol::RegionInfo
 pub rich::protocol::RegionInfo::label: core::option::Option<alloc::string::String>
 pub rich::protocol::RegionInfo::link: core::option::Option<alloc::string::String>
 pub rich::protocol::RegionInfo::role: rich::protocol::RegionRole
@@ -3023,7 +3049,7 @@ impl core::marker::UnsafeUnpin for rich::rule::Rule
 impl core::panic::unwind_safe::RefUnwindSafe for rich::rule::Rule
 impl core::panic::unwind_safe::UnwindSafe for rich::rule::Rule
 pub mod rich::scope
-pub struct rich::scope::ScopeOptions
+#[non_exhaustive] pub struct rich::scope::ScopeOptions
 pub rich::scope::ScopeOptions::indent_guides: bool
 pub rich::scope::ScopeOptions::max_depth: core::option::Option<usize>
 pub rich::scope::ScopeOptions::max_length: core::option::Option<usize>
@@ -3031,6 +3057,14 @@ pub rich::scope::ScopeOptions::max_string: core::option::Option<usize>
 pub rich::scope::ScopeOptions::overflow: core::option::Option<rich::console::Overflow>
 pub rich::scope::ScopeOptions::sort_keys: bool
 pub rich::scope::ScopeOptions::title: core::option::Option<alloc::string::String>
+impl rich::scope::ScopeOptions
+pub fn rich::scope::ScopeOptions::indent_guides(self, bool) -> Self
+pub fn rich::scope::ScopeOptions::max_depth(self, core::option::Option<usize>) -> Self
+pub fn rich::scope::ScopeOptions::max_length(self, core::option::Option<usize>) -> Self
+pub fn rich::scope::ScopeOptions::max_string(self, core::option::Option<usize>) -> Self
+pub fn rich::scope::ScopeOptions::overflow(self, core::option::Option<rich::console::Overflow>) -> Self
+pub fn rich::scope::ScopeOptions::sort_keys(self, bool) -> Self
+pub fn rich::scope::ScopeOptions::title(self, core::option::Option<alloc::string::String>) -> Self
 impl core::clone::Clone for rich::scope::ScopeOptions
 pub fn rich::scope::ScopeOptions::clone(&self) -> rich::scope::ScopeOptions
 impl core::cmp::Eq for rich::scope::ScopeOptions
@@ -3245,7 +3279,7 @@ impl core::marker::UnsafeUnpin for rich::status::Status
 impl !core::panic::unwind_safe::RefUnwindSafe for rich::status::Status
 impl core::panic::unwind_safe::UnwindSafe for rich::status::Status
 pub mod rich::style
-pub enum rich::style::MetaValue
+#[non_exhaustive] pub enum rich::style::MetaValue
 pub rich::style::MetaValue::Bool(bool)
 pub rich::style::MetaValue::Float(f64)
 pub rich::style::MetaValue::Int(i64)
@@ -3543,7 +3577,7 @@ impl core::marker::Unpin for rich::table::Column
 impl core::marker::UnsafeUnpin for rich::table::Column
 impl !core::panic::unwind_safe::RefUnwindSafe for rich::table::Column
 impl !core::panic::unwind_safe::UnwindSafe for rich::table::Column
-pub struct rich::table::ColumnOptions
+#[non_exhaustive] pub struct rich::table::ColumnOptions
 pub rich::table::ColumnOptions::justify: rich::console::Justify
 pub rich::table::ColumnOptions::max_width: core::option::Option<usize>
 pub rich::table::ColumnOptions::min_width: core::option::Option<usize>
@@ -3552,6 +3586,15 @@ pub rich::table::ColumnOptions::overflow: rich::console::Overflow
 pub rich::table::ColumnOptions::ratio: core::option::Option<usize>
 pub rich::table::ColumnOptions::style: rich::style::Style
 pub rich::table::ColumnOptions::width: core::option::Option<usize>
+impl rich::table::ColumnOptions
+pub fn rich::table::ColumnOptions::justify(self, rich::console::Justify) -> Self
+pub fn rich::table::ColumnOptions::max_width(self, core::option::Option<usize>) -> Self
+pub fn rich::table::ColumnOptions::min_width(self, core::option::Option<usize>) -> Self
+pub fn rich::table::ColumnOptions::no_wrap(self, bool) -> Self
+pub fn rich::table::ColumnOptions::overflow(self, rich::console::Overflow) -> Self
+pub fn rich::table::ColumnOptions::ratio(self, core::option::Option<usize>) -> Self
+pub fn rich::table::ColumnOptions::style(self, rich::style::Style) -> Self
+pub fn rich::table::ColumnOptions::width(self, core::option::Option<usize>) -> Self
 impl core::clone::Clone for rich::table::ColumnOptions
 pub fn rich::table::ColumnOptions::clone(&self) -> rich::table::ColumnOptions
 impl core::default::Default for rich::table::ColumnOptions
@@ -3948,7 +3991,7 @@ impl core::marker::Unpin for rich::table::Cell
 impl core::marker::UnsafeUnpin for rich::table::Cell
 impl !core::panic::unwind_safe::RefUnwindSafe for rich::table::Cell
 impl !core::panic::unwind_safe::UnwindSafe for rich::table::Cell
-pub enum rich::ColorSystem
+#[non_exhaustive] pub enum rich::ColorSystem
 pub rich::ColorSystem::EightBit
 pub rich::ColorSystem::Standard
 pub rich::ColorSystem::Truecolor
@@ -3975,7 +4018,7 @@ impl core::marker::Unpin for rich::color::ColorSystem
 impl core::marker::UnsafeUnpin for rich::color::ColorSystem
 impl core::panic::unwind_safe::RefUnwindSafe for rich::color::ColorSystem
 impl core::panic::unwind_safe::UnwindSafe for rich::color::ColorSystem
-pub enum rich::ControlType
+#[non_exhaustive] pub enum rich::ControlType
 pub rich::ControlType::Bell
 pub rich::ControlType::CarriageReturn
 pub rich::ControlType::Clear
@@ -4029,7 +4072,7 @@ impl core::marker::Unpin for rich::emoji::EmojiVariant
 impl core::marker::UnsafeUnpin for rich::emoji::EmojiVariant
 impl core::panic::unwind_safe::RefUnwindSafe for rich::emoji::EmojiVariant
 impl core::panic::unwind_safe::UnwindSafe for rich::emoji::EmojiVariant
-pub enum rich::HighlightError
+#[non_exhaustive] pub enum rich::HighlightError
 pub rich::HighlightError::Engine(alloc::string::String)
 pub rich::HighlightError::UnknownTheme(alloc::string::String)
 impl core::clone::Clone for rich::protocol::HighlightError
@@ -4096,7 +4139,7 @@ impl core::marker::Unpin for rich::console::Justify
 impl core::marker::UnsafeUnpin for rich::console::Justify
 impl core::panic::unwind_safe::RefUnwindSafe for rich::console::Justify
 impl core::panic::unwind_safe::UnwindSafe for rich::console::Justify
-pub enum rich::LogLevel
+#[non_exhaustive] pub enum rich::LogLevel
 pub rich::LogLevel::Debug
 pub rich::LogLevel::Error
 pub rich::LogLevel::Info
@@ -4134,7 +4177,7 @@ impl<'a> core::marker::Unpin for rich::console::LogObject<'a>
 impl<'a> core::marker::UnsafeUnpin for rich::console::LogObject<'a>
 impl<'a> !core::panic::unwind_safe::RefUnwindSafe for rich::console::LogObject<'a>
 impl<'a> !core::panic::unwind_safe::UnwindSafe for rich::console::LogObject<'a>
-pub enum rich::MetaValue
+#[non_exhaustive] pub enum rich::MetaValue
 pub rich::MetaValue::Bool(bool)
 pub rich::MetaValue::Float(f64)
 pub rich::MetaValue::Int(i64)
@@ -4183,7 +4226,7 @@ impl core::marker::Unpin for rich::console::Overflow
 impl core::marker::UnsafeUnpin for rich::console::Overflow
 impl core::panic::unwind_safe::RefUnwindSafe for rich::console::Overflow
 impl core::panic::unwind_safe::UnwindSafe for rich::console::Overflow
-pub enum rich::PrettyValue
+#[non_exhaustive] pub enum rich::PrettyValue
 pub rich::PrettyValue::Bool(bool)
 pub rich::PrettyValue::Bytes(alloc::vec::Vec<u8>)
 pub rich::PrettyValue::Dict(alloc::vec::Vec<(rich::pretty::PrettyValue, rich::pretty::PrettyValue)>)
@@ -4213,7 +4256,7 @@ impl core::marker::Unpin for rich::pretty::PrettyValue
 impl core::marker::UnsafeUnpin for rich::pretty::PrettyValue
 impl core::panic::unwind_safe::RefUnwindSafe for rich::pretty::PrettyValue
 impl core::panic::unwind_safe::UnwindSafe for rich::pretty::PrettyValue
-pub enum rich::ProgressColumn
+#[non_exhaustive] pub enum rich::ProgressColumn
 pub rich::ProgressColumn::Bar
 pub rich::ProgressColumn::BarWith(rich::progress::BarColumn)
 pub rich::ProgressColumn::BinaryDownload
@@ -4269,7 +4312,7 @@ impl core::marker::Unpin for rich::file_proxy::ProxyStream
 impl core::marker::UnsafeUnpin for rich::file_proxy::ProxyStream
 impl core::panic::unwind_safe::RefUnwindSafe for rich::file_proxy::ProxyStream
 impl core::panic::unwind_safe::UnwindSafe for rich::file_proxy::ProxyStream
-pub enum rich::RichError
+#[non_exhaustive] pub enum rich::RichError
 pub rich::RichError::ColorParse(alloc::string::String)
 pub rich::RichError::Console(alloc::string::String)
 pub rich::RichError::Json(alloc::string::String)
@@ -4590,7 +4633,7 @@ impl core::marker::Unpin for rich::color::ColorTriplet
 impl core::marker::UnsafeUnpin for rich::color::ColorTriplet
 impl core::panic::unwind_safe::RefUnwindSafe for rich::color::ColorTriplet
 impl core::panic::unwind_safe::UnwindSafe for rich::color::ColorTriplet
-pub struct rich::ColumnOptions
+#[non_exhaustive] pub struct rich::ColumnOptions
 pub rich::ColumnOptions::justify: rich::console::Justify
 pub rich::ColumnOptions::max_width: core::option::Option<usize>
 pub rich::ColumnOptions::min_width: core::option::Option<usize>
@@ -4599,6 +4642,15 @@ pub rich::ColumnOptions::overflow: rich::console::Overflow
 pub rich::ColumnOptions::ratio: core::option::Option<usize>
 pub rich::ColumnOptions::style: rich::style::Style
 pub rich::ColumnOptions::width: core::option::Option<usize>
+impl rich::table::ColumnOptions
+pub fn rich::table::ColumnOptions::justify(self, rich::console::Justify) -> Self
+pub fn rich::table::ColumnOptions::max_width(self, core::option::Option<usize>) -> Self
+pub fn rich::table::ColumnOptions::min_width(self, core::option::Option<usize>) -> Self
+pub fn rich::table::ColumnOptions::no_wrap(self, bool) -> Self
+pub fn rich::table::ColumnOptions::overflow(self, rich::console::Overflow) -> Self
+pub fn rich::table::ColumnOptions::ratio(self, core::option::Option<usize>) -> Self
+pub fn rich::table::ColumnOptions::style(self, rich::style::Style) -> Self
+pub fn rich::table::ColumnOptions::width(self, core::option::Option<usize>) -> Self
 impl core::clone::Clone for rich::table::ColumnOptions
 pub fn rich::table::ColumnOptions::clone(&self) -> rich::table::ColumnOptions
 impl core::default::Default for rich::table::ColumnOptions
@@ -4952,10 +5004,14 @@ impl core::marker::Unpin for rich::protocol::HighlightSpan
 impl core::marker::UnsafeUnpin for rich::protocol::HighlightSpan
 impl core::panic::unwind_safe::RefUnwindSafe for rich::protocol::HighlightSpan
 impl core::panic::unwind_safe::UnwindSafe for rich::protocol::HighlightSpan
-pub struct rich::HighlightedCode
+#[non_exhaustive] pub struct rich::HighlightedCode
 pub rich::HighlightedCode::background: core::option::Option<rich::color::Color>
 pub rich::HighlightedCode::default_style: rich::style::Style
 pub rich::HighlightedCode::lines: alloc::vec::Vec<rich::protocol::HighlightedLine>
+impl rich::protocol::HighlightedCode
+pub fn rich::protocol::HighlightedCode::background(self, core::option::Option<rich::color::Color>) -> Self
+pub fn rich::protocol::HighlightedCode::default_style(self, rich::style::Style) -> Self
+pub fn rich::protocol::HighlightedCode::new(alloc::vec::Vec<rich::protocol::HighlightedLine>) -> Self
 impl core::clone::Clone for rich::protocol::HighlightedCode
 pub fn rich::protocol::HighlightedCode::clone(&self) -> rich::protocol::HighlightedCode
 impl core::cmp::PartialEq for rich::protocol::HighlightedCode
@@ -4972,9 +5028,12 @@ impl core::marker::Unpin for rich::protocol::HighlightedCode
 impl core::marker::UnsafeUnpin for rich::protocol::HighlightedCode
 impl core::panic::unwind_safe::RefUnwindSafe for rich::protocol::HighlightedCode
 impl core::panic::unwind_safe::UnwindSafe for rich::protocol::HighlightedCode
-pub struct rich::HighlightedLine
+#[non_exhaustive] pub struct rich::HighlightedLine
 pub rich::HighlightedLine::newline_style: core::option::Option<rich::style::Style>
 pub rich::HighlightedLine::spans: alloc::vec::Vec<rich::protocol::HighlightSpan>
+impl rich::protocol::HighlightedLine
+pub fn rich::protocol::HighlightedLine::new(alloc::vec::Vec<rich::protocol::HighlightSpan>) -> Self
+pub fn rich::protocol::HighlightedLine::newline_style(self, core::option::Option<rich::style::Style>) -> Self
 impl core::clone::Clone for rich::protocol::HighlightedLine
 pub fn rich::protocol::HighlightedLine::clone(&self) -> rich::protocol::HighlightedLine
 impl core::cmp::PartialEq for rich::protocol::HighlightedLine
@@ -5184,13 +5243,20 @@ impl<W> core::marker::Unpin for rich::live::LiveHandle<W>
 impl<W> core::marker::UnsafeUnpin for rich::live::LiveHandle<W>
 impl<W> core::panic::unwind_safe::RefUnwindSafe for rich::live::LiveHandle<W>
 impl<W> core::panic::unwind_safe::UnwindSafe for rich::live::LiveHandle<W>
-pub struct rich::LiveOptions
+#[non_exhaustive] pub struct rich::LiveOptions
 pub rich::LiveOptions::redirect_stderr: bool
 pub rich::LiveOptions::redirect_stdout: bool
 pub rich::LiveOptions::refresh_on_start: bool
 pub rich::LiveOptions::screen: bool
 pub rich::LiveOptions::transient: bool
 pub rich::LiveOptions::vertical_overflow: rich::live_render::VerticalOverflow
+impl rich::live::LiveOptions
+pub fn rich::live::LiveOptions::redirect_stderr(self, bool) -> Self
+pub fn rich::live::LiveOptions::redirect_stdout(self, bool) -> Self
+pub fn rich::live::LiveOptions::refresh_on_start(self, bool) -> Self
+pub fn rich::live::LiveOptions::screen(self, bool) -> Self
+pub fn rich::live::LiveOptions::transient(self, bool) -> Self
+pub fn rich::live::LiveOptions::vertical_overflow(self, rich::live_render::VerticalOverflow) -> Self
 impl core::clone::Clone for rich::live::LiveOptions
 pub fn rich::live::LiveOptions::clone(&self) -> rich::live::LiveOptions
 impl core::cmp::PartialEq for rich::live::LiveOptions
@@ -6137,7 +6203,7 @@ impl core::marker::Unpin for rich::progress::TaskId
 impl core::marker::UnsafeUnpin for rich::progress::TaskId
 impl core::panic::unwind_safe::RefUnwindSafe for rich::progress::TaskId
 impl core::panic::unwind_safe::UnwindSafe for rich::progress::TaskId
-pub struct rich::TaskUpdate
+#[non_exhaustive] pub struct rich::TaskUpdate
 pub rich::TaskUpdate::advance: core::option::Option<f64>
 pub rich::TaskUpdate::completed: core::option::Option<f64>
 pub rich::TaskUpdate::description: core::option::Option<alloc::string::String>

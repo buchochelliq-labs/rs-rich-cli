@@ -96,6 +96,7 @@ fn color_type_name(kind: ColorType) -> &'static str {
         ColorType::EightBit => "EIGHT_BIT",
         ColorType::Truecolor => "TRUECOLOR",
         ColorType::Windows => "WINDOWS",
+        other => panic!("unexpected colour type {other:?}"),
     }
 }
 
@@ -341,6 +342,7 @@ fn color_api() -> String {
             ColorSystem::EightBit => 2,
             ColorSystem::Truecolor => 3,
             ColorSystem::Windows => 4,
+            other => panic!("unexpected colour system {other:?}"),
         };
         out.push(format!(
             "{name}: system={system} sysdef={} default={} true={} bg={} mono={}",

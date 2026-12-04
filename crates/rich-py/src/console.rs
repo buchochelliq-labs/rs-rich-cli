@@ -164,6 +164,7 @@ fn color_system_name(system: Option<ColorSystem>) -> Option<&'static str> {
         ColorSystem::EightBit => "256",
         ColorSystem::Truecolor => "truecolor",
         ColorSystem::Windows => "windows",
+        other => unreachable!("a colour system rich does not have: {other:?}"),
     })
 }
 
@@ -1404,6 +1405,7 @@ impl Console {
             Some(ColorSystem::EightBit) => "ColorSystem.EIGHT_BIT",
             Some(ColorSystem::Truecolor) => "ColorSystem.TRUECOLOR",
             Some(ColorSystem::Windows) => "ColorSystem.WINDOWS",
+            Some(other) => unreachable!("a colour system rich does not have: {other:?}"),
         };
         format!("<console width={} {system}>", state.settings.width)
     }

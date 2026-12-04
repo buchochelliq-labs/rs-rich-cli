@@ -36,15 +36,14 @@ fn color(width: usize, renderable: &dyn Renderable) -> String {
 fn target(kind: TargetKind, interactive: bool) -> RenderTarget {
     RenderTarget::new(
         kind,
-        TargetCapabilities {
-            width: 60,
-            height: 10,
-            color_system: None,
-            interactive,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(60)
+            .height(10)
+            .color_system(None)
+            .interactive(interactive)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         Theme::default_theme(),
     )
 }

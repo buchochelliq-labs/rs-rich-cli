@@ -112,6 +112,7 @@ impl From<&str> for StyleType {
 /// Equality follows marshal's bytes: `true` is not `1`, `1` is not `1.0`, and
 /// floats compare by bit pattern (so `NaN == NaN` and `0.0 != -0.0`).
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub enum MetaValue {
     /// Python `None`.
     None,

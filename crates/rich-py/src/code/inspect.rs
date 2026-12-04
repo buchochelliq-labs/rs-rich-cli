@@ -221,10 +221,7 @@ impl<'py> Inspector<'py> {
         let mut table = Table::grid().padding(0, 1, 0, 1).expand(false);
         table.add_column_with(
             CoreText::new(""),
-            ColumnOptions {
-                justify: Justify::Right,
-                ..ColumnOptions::default()
-            },
+            ColumnOptions::default().justify(Justify::Right),
         );
         table.add_column_with(CoreText::new(""), ColumnOptions::default());
         let mut rows = 0;

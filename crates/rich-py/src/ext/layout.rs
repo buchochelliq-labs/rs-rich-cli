@@ -453,15 +453,14 @@ impl LiveCoordinator {
 fn default_target() -> rich_ext::target::RenderTarget {
     rich_ext::target::RenderTarget::new(
         rich_ext::target::TargetKind::Terminal,
-        rich_ext::environment::TargetCapabilities {
-            width: 80,
-            height: 24,
-            color_system: Some(rich::ColorSystem::Truecolor),
-            interactive: true,
-            unicode: true,
-            hyperlinks: true,
-            sixel: rich_ext::environment::Support::Unsupported,
-        },
+        rich_ext::environment::TargetCapabilities::default()
+            .width(80)
+            .height(24)
+            .color_system(Some(rich::ColorSystem::Truecolor))
+            .interactive(true)
+            .unicode(true)
+            .hyperlinks(true)
+            .sixel(rich_ext::environment::Support::Unsupported),
         rich::theme::Theme::default_theme(),
     )
 }

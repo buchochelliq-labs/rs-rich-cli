@@ -953,13 +953,11 @@ impl<S: VirtualRows> VirtualTable<S> {
                 .total
                 .unwrap_or(page.start + page.rows.len())
                 .max(page.start + page.rows.len());
-            let options = rich::ColumnOptions {
-                justify: Justify::Right,
-                width: Some(last.max(1).to_string().len()),
-                no_wrap: true,
-                style: style(console, "table.row_number"),
-                ..Default::default()
-            };
+            let options = rich::ColumnOptions::default()
+                .justify(Justify::Right)
+                .width(Some(last.max(1).to_string().len()))
+                .no_wrap(true)
+                .style(style(console, "table.row_number"));
             columns.push(Column::new("#").options(options));
         }
         for (&index, width) in page.columns.iter().zip(&widths) {

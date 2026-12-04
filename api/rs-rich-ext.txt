@@ -8681,7 +8681,7 @@ pub fn rich_ext::env_inspect::is_secret_name(&str) -> bool
 pub fn rich_ext::env_inspect::name_matches(&str, &str) -> bool
 pub fn rich_ext::env_inspect::redact_value(&str) -> alloc::string::String
 pub mod rich_ext::environment
-pub enum rich_ext::environment::Support
+#[non_exhaustive] pub enum rich_ext::environment::Support
 pub rich_ext::environment::Support::Confirmed
 pub rich_ext::environment::Support::Inferred
 pub rich_ext::environment::Support::Unsupported
@@ -8701,7 +8701,7 @@ impl core::marker::Unpin for rich_ext::environment::Support
 impl core::marker::UnsafeUnpin for rich_ext::environment::Support
 impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::environment::Support
 impl core::panic::unwind_safe::UnwindSafe for rich_ext::environment::Support
-pub struct rich_ext::environment::TargetCapabilities
+#[non_exhaustive] pub struct rich_ext::environment::TargetCapabilities
 pub rich_ext::environment::TargetCapabilities::color_system: core::option::Option<rich::color::ColorSystem>
 pub rich_ext::environment::TargetCapabilities::height: usize
 pub rich_ext::environment::TargetCapabilities::hyperlinks: bool
@@ -8709,11 +8709,21 @@ pub rich_ext::environment::TargetCapabilities::interactive: bool
 pub rich_ext::environment::TargetCapabilities::sixel: rich_ext::environment::Support
 pub rich_ext::environment::TargetCapabilities::unicode: bool
 pub rich_ext::environment::TargetCapabilities::width: usize
+impl rich_ext::environment::TargetCapabilities
+pub fn rich_ext::environment::TargetCapabilities::color_system(self, core::option::Option<rich::color::ColorSystem>) -> Self
+pub fn rich_ext::environment::TargetCapabilities::height(self, usize) -> Self
+pub fn rich_ext::environment::TargetCapabilities::hyperlinks(self, bool) -> Self
+pub fn rich_ext::environment::TargetCapabilities::interactive(self, bool) -> Self
+pub fn rich_ext::environment::TargetCapabilities::sixel(self, rich_ext::environment::Support) -> Self
+pub fn rich_ext::environment::TargetCapabilities::unicode(self, bool) -> Self
+pub fn rich_ext::environment::TargetCapabilities::width(self, usize) -> Self
 impl core::clone::Clone for rich_ext::environment::TargetCapabilities
 pub fn rich_ext::environment::TargetCapabilities::clone(&self) -> rich_ext::environment::TargetCapabilities
 impl core::cmp::Eq for rich_ext::environment::TargetCapabilities
 impl core::cmp::PartialEq for rich_ext::environment::TargetCapabilities
 pub fn rich_ext::environment::TargetCapabilities::eq(&self, &rich_ext::environment::TargetCapabilities) -> bool
+impl core::default::Default for rich_ext::environment::TargetCapabilities
+pub fn rich_ext::environment::TargetCapabilities::default() -> Self
 impl core::fmt::Debug for rich_ext::environment::TargetCapabilities
 pub fn rich_ext::environment::TargetCapabilities::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for rich_ext::environment::TargetCapabilities

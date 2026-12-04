@@ -45,6 +45,7 @@ use crate::segment::Segment;
 /// sink: upstream's `Live(...)` keyword arguments, for
 /// [`Live::spawn_options`]. The defaults are upstream's.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct LiveOptions {
     /// Clear the display when it stops (upstream `transient`, default false).
     pub transient: bool,
@@ -62,6 +63,50 @@ pub struct LiveOptions {
     /// `start(refresh=True)`, default true). When false the refresh thread
     /// draws it at its first tick.
     pub refresh_on_start: bool,
+}
+
+impl LiveOptions {
+    /// Set `transient`: clear the display when it stops (upstream `transient`, default false).
+    #[must_use]
+    pub fn transient(mut self, transient: bool) -> Self {
+        self.transient = transient;
+        self
+    }
+
+    /// Set `screen`: use the alternate screen (upstream `screen`, default false).
+    #[must_use]
+    pub fn screen(mut self, screen: bool) -> Self {
+        self.screen = screen;
+        self
+    }
+
+    /// Set `redirect_stdout`: print what is written to [`AutoLive::stdout`] through the display (upstream `redirect_stdout`, default true).
+    #[must_use]
+    pub fn redirect_stdout(mut self, redirect_stdout: bool) -> Self {
+        self.redirect_stdout = redirect_stdout;
+        self
+    }
+
+    /// Set `redirect_stderr`: the same for [`AutoLive::stderr`] (upstream `redirect_stderr`).
+    #[must_use]
+    pub fn redirect_stderr(mut self, redirect_stderr: bool) -> Self {
+        self.redirect_stderr = redirect_stderr;
+        self
+    }
+
+    /// Set `vertical_overflow`: what to do with a frame taller than the screen (upstream `vertical_overflow`, default [`VerticalOverflow::Ellipsis`]).
+    #[must_use]
+    pub fn vertical_overflow(mut self, vertical_overflow: VerticalOverflow) -> Self {
+        self.vertical_overflow = vertical_overflow;
+        self
+    }
+
+    /// Set `refresh_on_start`: draw the first frame as the display starts (upstream `start(refresh=True)`, default true).
+    #[must_use]
+    pub fn refresh_on_start(mut self, refresh_on_start: bool) -> Self {
+        self.refresh_on_start = refresh_on_start;
+        self
+    }
 }
 
 impl Default for LiveOptions {

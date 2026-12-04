@@ -1916,10 +1916,7 @@ fn grid(rows: &[(&str, String)], no_color: bool) -> String {
     table.add_column("");
     table.add_column_with(
         Text::default(),
-        rich::ColumnOptions {
-            overflow: rich::Overflow::Fold,
-            ..rich::ColumnOptions::default()
-        },
+        rich::ColumnOptions::default().overflow(rich::Overflow::Fold),
     );
     for (key, value) in rows {
         let value: Vec<String> = value.lines().map(|l| row_markup(key, l)).collect();

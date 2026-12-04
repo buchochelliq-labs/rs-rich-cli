@@ -7,15 +7,14 @@ use rich_ext::{
 fn target(w: usize, h: usize, interactive: bool) -> RenderTarget {
     RenderTarget::new(
         TargetKind::Custom,
-        TargetCapabilities {
-            width: w,
-            height: h,
-            color_system: None,
-            interactive,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(w)
+            .height(h)
+            .color_system(None)
+            .interactive(interactive)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         Theme::default_theme(),
     )
 }

@@ -347,15 +347,14 @@ fn report_converts_to_core_capabilities_and_the_older_api() {
     let caps = r.to_target_capabilities();
     assert_eq!(
         caps,
-        TargetCapabilities {
-            width: 90,
-            height: 30,
-            color_system: Some(ColorSystem::Truecolor),
-            interactive: true,
-            unicode: true,
-            hyperlinks: true,
-            sixel: Support::Inferred,
-        }
+        TargetCapabilities::default()
+            .width(90)
+            .height(30)
+            .color_system(Some(ColorSystem::Truecolor))
+            .interactive(true)
+            .unicode(true)
+            .hyperlinks(true)
+            .sixel(Support::Inferred)
     );
     let detected = r.to_detected();
     assert_eq!(detected.capabilities, caps);

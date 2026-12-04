@@ -176,11 +176,9 @@ impl CodeHighlighter for CachingSyntectHighlighter {
         if code.is_empty() || code.ends_with('\n') {
             lines.push(HighlightedLine::default());
         }
-        Ok(HighlightedCode {
-            lines,
-            background,
-            default_style,
-        })
+        Ok(HighlightedCode::new(lines)
+            .background(background)
+            .default_style(default_style))
     }
 
     fn default_theme(&self) -> &str {

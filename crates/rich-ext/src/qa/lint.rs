@@ -328,6 +328,8 @@ fn depth_of(color: &Color) -> ColorDepth {
         ColorType::Standard | ColorType::Windows => ColorDepth::Ansi16,
         ColorType::EightBit => ColorDepth::Ansi256,
         ColorType::Truecolor => ColorDepth::TrueColor,
+        // A colour type core adds later: the fewest colours.
+        _ => ColorDepth::Ansi16,
     }
 }
 

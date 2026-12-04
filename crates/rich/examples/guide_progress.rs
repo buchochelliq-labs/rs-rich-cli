@@ -110,10 +110,8 @@ fn custom_columns(console: &Console) {
             TextColumn::new("{task.percentage:>3.0f}%").justify(Justify::Right),
         ),
         ProgressColumn::TimeRemaining(TimeRemainingColumn::new(true, true)),
-        ProgressColumn::Spinner(SpinnerColumn::new("line", "✓")).with_table_column(ColumnOptions {
-            width: Some(2),
-            ..ColumnOptions::default()
-        }),
+        ProgressColumn::Spinner(SpinnerColumn::new("line", "✓"))
+            .with_table_column(ColumnOptions::default().width(Some(2))),
     ]);
 
     let fields = |stage: &str| [("stage", stage.to_string())];

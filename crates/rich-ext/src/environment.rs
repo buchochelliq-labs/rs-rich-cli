@@ -16,6 +16,7 @@ use rich::protocol::ConsoleExtensions;
 
 /// Evidence for an optional output protocol; inference is not confirmation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Support {
     /// The destination cannot show it.
     Unsupported,
@@ -26,7 +27,23 @@ pub enum Support {
 }
 
 /// Immutable destination capabilities supplied by an extension. No detection or I/O.
+///
+/// Built from its [`Default`] (an 80×24 Unicode destination with no colour,
+/// interaction, hyperlinks or graphics: a plain capture) and the setters:
+///
+/// ```
+/// use rich::ColorSystem;
+/// use rich_ext::environment::{Support, TargetCapabilities};
+///
+/// let caps = TargetCapabilities::default()
+///     .width(100)
+///     .color_system(Some(ColorSystem::Truecolor))
+///     .interactive(true)
+///     .sixel(Support::Inferred);
+/// assert_eq!((caps.width, caps.height), (100, 24));
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TargetCapabilities {
     /// Width in cells.
     pub width: usize,
@@ -42,6 +59,71 @@ pub struct TargetCapabilities {
     pub hyperlinks: bool,
     /// Whether it shows Sixel graphics.
     pub sixel: Support,
+}
+
+impl TargetCapabilities {
+    /// Set `width`: width in cells.
+    #[must_use]
+    pub fn width(mut self, width: usize) -> Self {
+        self.width = width;
+        self
+    }
+
+    /// Set `height`: height in lines.
+    #[must_use]
+    pub fn height(mut self, height: usize) -> Self {
+        self.height = height;
+        self
+    }
+
+    /// Set `color_system`: the colours it shows; `None` for none.
+    #[must_use]
+    pub fn color_system(mut self, color_system: Option<ColorSystem>) -> Self {
+        self.color_system = color_system;
+        self
+    }
+
+    /// Set `interactive`: whether it is an interactive terminal (cursor control, graphics).
+    #[must_use]
+    pub fn interactive(mut self, interactive: bool) -> Self {
+        self.interactive = interactive;
+        self
+    }
+
+    /// Set `unicode`: whether it shows Unicode (box drawing, emoji)
+    #[must_use]
+    pub fn unicode(mut self, unicode: bool) -> Self {
+        self.unicode = unicode;
+        self
+    }
+
+    /// Set `hyperlinks`: whether it shows OSC 8 hyperlinks.
+    #[must_use]
+    pub fn hyperlinks(mut self, hyperlinks: bool) -> Self {
+        self.hyperlinks = hyperlinks;
+        self
+    }
+
+    /// Set `sixel`: whether it shows Sixel graphics.
+    #[must_use]
+    pub fn sixel(mut self, sixel: Support) -> Self {
+        self.sixel = sixel;
+        self
+    }
+}
+
+impl Default for TargetCapabilities {
+    fn default() -> Self {
+        TargetCapabilities {
+            width: 80,
+            height: 24,
+            color_system: None,
+            interactive: false,
+            unicode: true,
+            hyperlinks: false,
+            sixel: Support::Unsupported,
+        }
+    }
 }
 
 /// Optional context shared by nested renderables without changing their protocol.

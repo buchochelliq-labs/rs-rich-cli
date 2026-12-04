@@ -8,15 +8,14 @@ use rich_ext::{
 fn target() -> RenderTarget {
     RenderTarget::new(
         TargetKind::Capture,
-        TargetCapabilities {
-            width: 20,
-            height: 8,
-            color_system: Some(ColorSystem::Truecolor),
-            interactive: false,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(20)
+            .height(8)
+            .color_system(Some(ColorSystem::Truecolor))
+            .interactive(false)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         Theme::default_theme(),
     )
 }

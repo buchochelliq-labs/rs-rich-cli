@@ -93,10 +93,7 @@ impl LogRender {
         link_path: Option<String>,
     ) -> PyResult<Py<PyAny>> {
         let mut table = CoreTable::grid().padding(0, 1, 0, 1).expand(true);
-        let column = |style: CoreStyle| ColumnOptions {
-            style,
-            ..ColumnOptions::default()
-        };
+        let column = |style: CoreStyle| ColumnOptions::default().style(style);
         if self.show_time {
             table.add_column_with(
                 CoreText::new(""),
@@ -106,19 +103,14 @@ impl LogRender {
         if self.show_level {
             table.add_column_with(
                 CoreText::new(""),
-                ColumnOptions {
-                    width: self.level_width,
-                    ..column(console_style(console, "log.level")?)
-                },
+                (column(console_style(console, "log.level")?)).width(self.level_width),
             );
         }
         table.add_column_with(
             CoreText::new(""),
-            ColumnOptions {
-                ratio: Some(1),
-                overflow: Overflow::Fold,
-                ..column(console_style(console, "log.message")?)
-            },
+            (column(console_style(console, "log.message")?))
+                .ratio(Some(1))
+                .overflow(Overflow::Fold),
         );
         let path = path.filter(|path| self.show_path && !path.is_empty());
         if path.is_some() {

@@ -18,6 +18,7 @@ use crate::markup::py_repr_str;
 /// [`ColorType`] can always be represented in an equal-or-higher system, so we
 /// only ever *downgrade*, never upgrade.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum ColorSystem {
     /// 3/4-bit, the 16 standard ANSI colors.
     Standard,
@@ -31,6 +32,7 @@ pub enum ColorSystem {
 
 /// The origin/representation of a [`Color`]. Mirrors `rich.color.ColorType`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ColorType {
     /// The terminal's default foreground/background.
     Default,

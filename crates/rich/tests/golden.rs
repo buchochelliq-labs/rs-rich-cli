@@ -1608,29 +1608,30 @@ fn progress_column(spec: &serde_json::Value) -> rich::ProgressColumn {
 fn column_options(options: &serde_json::Value) -> rich::ColumnOptions {
     use rich::console::Overflow;
     let size = |key: &str| options[key].as_u64().map(|value| value as usize);
-    rich::ColumnOptions {
-        justify: match options["justify"].as_str() {
+    rich::ColumnOptions::default()
+        .justify(match options["justify"].as_str() {
             None | Some("left") => Justify::Left,
             Some("center") => Justify::Center,
             Some("right") => Justify::Right,
             Some(other) => panic!("unknown justify {other:?}"),
-        },
-        width: size("width"),
-        min_width: size("min_width"),
-        max_width: size("max_width"),
-        ratio: size("ratio"),
-        no_wrap: options["no_wrap"].as_bool().unwrap_or(false),
-        overflow: match options["overflow"].as_str() {
+        })
+        .width(size("width"))
+        .min_width(size("min_width"))
+        .max_width(size("max_width"))
+        .ratio(size("ratio"))
+        .no_wrap(options["no_wrap"].as_bool().unwrap_or(false))
+        .overflow(match options["overflow"].as_str() {
             None | Some("ellipsis") => Overflow::Ellipsis,
             Some("fold") => Overflow::Fold,
             Some("crop") => Overflow::Crop,
             Some(other) => panic!("unknown overflow {other:?}"),
-        },
-        style: options["style"]
-            .as_str()
-            .map(|style| rich::Style::parse(style).expect("valid style"))
-            .unwrap_or_default(),
-    }
+        })
+        .style(
+            options["style"]
+                .as_str()
+                .map(|style| rich::Style::parse(style).expect("valid style"))
+                .unwrap_or_default(),
+        )
 }
 
 /// Progress time/rate/spinner columns and the task API, driven by the same step
@@ -1694,14 +1695,22 @@ fn progress_time_parity() {
                 }
                 "update" => {
                     let fields = &step[2];
-                    let mut update = TaskUpdate {
-                        total: fields["total"].as_f64(),
-                        completed: fields["completed"].as_f64(),
-                        advance: fields["advance"].as_f64(),
-                        description: fields["description"].as_str().map(String::from),
-                        visible: fields["visible"].as_bool(),
-                        ..TaskUpdate::default()
-                    };
+                    let mut update = TaskUpdate::default();
+                    if let Some(total) = fields["total"].as_f64() {
+                        update = update.total(total);
+                    }
+                    if let Some(completed) = fields["completed"].as_f64() {
+                        update = update.completed(completed);
+                    }
+                    if let Some(advance) = fields["advance"].as_f64() {
+                        update = update.advance(advance);
+                    }
+                    if let Some(description) = fields["description"].as_str() {
+                        update = update.description(description);
+                    }
+                    if let Some(visible) = fields["visible"].as_bool() {
+                        update = update.visible(visible);
+                    }
                     // Any other keyword is a custom field (`update(**fields)`).
                     for (name, value) in fields.as_object().expect("update fields") {
                         if !["total", "completed", "advance", "description", "visible"]

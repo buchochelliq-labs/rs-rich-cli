@@ -1005,11 +1005,12 @@ impl CodeHighlighter for SqlHighlighter {
                 Some(fallback) => fallback.highlight(code, language, theme),
                 None => {
                     let (default_style, background) = theme_base(known_theme(theme));
-                    Ok(HighlightedCode {
-                        lines: vec![HighlightedLine::default(); code.split('\n').count()],
-                        background,
-                        default_style,
-                    })
+                    Ok(HighlightedCode::new(vec![
+                        HighlightedLine::default();
+                        code.split('\n').count()
+                    ])
+                    .background(background)
+                    .default_style(default_style))
                 }
             };
         }
@@ -1021,11 +1022,9 @@ impl CodeHighlighter for SqlHighlighter {
                 lines.push(token.range, &default_style.combine(&style));
             }
         }
-        Ok(HighlightedCode {
-            lines: lines.lines,
-            background,
-            default_style,
-        })
+        Ok(HighlightedCode::new(lines.lines)
+            .background(background)
+            .default_style(default_style))
     }
 
     fn default_theme(&self) -> &str {

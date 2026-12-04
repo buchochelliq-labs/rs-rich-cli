@@ -61,3 +61,31 @@ version = "0.1.0"
 lint = "feature_missing"
 items = ["syntax-cache", "json-escape-safe"]
 why = "#949 items 18 and 19: both features are rs-rich-ext's (`syntax-cache`: `rich_ext::syntax_cache::CachingSyntectHighlighter`, installed through `ConsoleCodeHighlighting`; `json-escape-safe`: `EscapeSafeJson`). rs-rich-cli keeps both feature names, forwarding to rs-rich-ext. A default build is unchanged"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "enum_marked_non_exhaustive"
+items = ["enum RichError", "enum HighlightError", "enum ControlType", "enum ProgressColumn", "enum PrettyValue", "enum MetaValue", "enum ColorType", "enum ColorSystem", "enum LogLevel", "enum FormatValue"]
+why = "#949 items 1 and 2: errors and the upstream value sets that grow (or will) can gain a variant in a minor release. A `match` on them outside core needs a `_` arm. `Justify`, `Overflow`, `VerticalOverflow` and the complete-by-definition enums stay exhaustive (items 3 and 4)"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "struct_marked_non_exhaustive"
+items = ["struct JsonOptions", "struct LiveOptions", "struct ScopeOptions", "struct ColumnOptions", "struct TaskUpdate", "struct ReprLimits", "struct RegionInfo", "struct HighlightedCode", "struct HighlightedLine"]
+why = "#949 items 6 and 8: option structs that grow are built from `Default` (or `RegionInfo::new`, `HighlightedCode::new`, `HighlightedLine::new`) plus setters named after their fields; the fields stay readable. A struct literal outside core, `..Default::default()` included, moves to the setters"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "enum_marked_non_exhaustive"
+items = ["enum Support"]
+why = "#949 item 2, for `Support` now that it is rs-rich-ext's (item 17)"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "struct_marked_non_exhaustive"
+items = ["struct TargetCapabilities"]
+why = "#949 item 6, for `TargetCapabilities` now that it is rs-rich-ext's (item 17): built from its new `Default` (an 80x24 Unicode capture) plus setters"

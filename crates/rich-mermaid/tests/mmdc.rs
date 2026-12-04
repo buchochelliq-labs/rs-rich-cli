@@ -23,19 +23,18 @@ struct Graphics(bool);
 
 impl RenderEnvironment for Graphics {
     fn capabilities(&self) -> TargetCapabilities {
-        TargetCapabilities {
-            width: 160,
-            height: 48,
-            color_system: Some(ColorSystem::Truecolor),
-            interactive: true,
-            unicode: true,
-            hyperlinks: false,
-            sixel: if self.0 {
+        TargetCapabilities::default()
+            .width(160)
+            .height(48)
+            .color_system(Some(ColorSystem::Truecolor))
+            .interactive(true)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(if self.0 {
                 Support::Confirmed
             } else {
                 Support::Unsupported
-            },
-        }
+            })
     }
 }
 

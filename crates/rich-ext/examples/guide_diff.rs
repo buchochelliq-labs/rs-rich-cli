@@ -74,15 +74,14 @@ fn show_ansi(console: &Console) {
 fn show_snapshots(console: &Console) {
     let target = RenderTarget::new(
         TargetKind::Capture,
-        TargetCapabilities {
-            width: 30,
-            height: 5,
-            color_system: Some(ColorSystem::Truecolor),
-            interactive: false,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(30)
+            .height(5)
+            .color_system(Some(ColorSystem::Truecolor))
+            .interactive(false)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         Theme::default_theme(),
     );
     let old = RenderSnapshot::capture(&target, &Text::styled("Build passed", "bold green"));

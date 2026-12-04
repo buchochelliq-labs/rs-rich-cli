@@ -17,6 +17,7 @@ use crate::segment::Segment;
 /// integer arguments so a [`Control`] can be built and its escape string
 /// derived deterministically.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ControlType {
     Bell,
     CarriageReturn,

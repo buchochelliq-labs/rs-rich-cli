@@ -15,6 +15,7 @@
 
 /// A value a replacement field resolves to.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum FormatValue {
     /// Python `None`.
     None,
