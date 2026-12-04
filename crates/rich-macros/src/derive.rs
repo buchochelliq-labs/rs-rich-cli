@@ -1,9 +1,11 @@
 //! `#[derive(RichRecord)]`: a `RichRecord` and a `Renderable` impl.
 
 use proc_macro2::TokenStream;
-use quote::{format_ident, quote};
+use quote::quote;
 use syn::spanned::Spanned;
 use syn::{Data, DeriveInput, Fields, LitInt, LitStr};
+
+use crate::diag::{Errors, local, unknown};
 
 #[derive(Default)]
 struct TypeOptions {
@@ -23,10 +25,10 @@ struct FieldOptions {
     order: i64,
 }
 
-fn type_options(input: &DeriveInput) -> syn::Result<TypeOptions> {
+fn type_options(input: &DeriveInput, errors: &mut Errors) -> TypeOptions {
     let mut options = TypeOptions::default();
     for attr in input.attrs.iter().filter(|a| a.path().is_ident("rich")) {
-        attr.parse_nested_meta(|meta| {
+        let parsed = attr.parse_nested_meta(|meta| {
             if meta.path.is_ident("title") {
                 options.title = Some(meta.value()?.parse()?);
             } else if meta.path.is_ident("panel") {
@@ -34,21 +36,23 @@ fn type_options(input: &DeriveInput) -> syn::Result<TypeOptions> {
             } else if meta.path.is_ident("table") {
                 options.table = true;
             } else {
-                return Err(meta.error("expected `title = \"…\"`, `panel` or `table`"));
+                let error = meta.error("expected `title = \"…\"`, `panel` or `table`");
+                return unknown(&meta, errors, error);
             }
             Ok(())
-        })?;
+        });
+        errors.take(parsed);
     }
     if options.panel && options.table {
-        return Err(syn::Error::new(
+        errors.push(syn::Error::new(
             input.ident.span(),
             "choose one of `panel` and `table`",
         ));
     }
-    Ok(options)
+    options
 }
 
-fn field_options(field: &syn::Field) -> syn::Result<FieldOptions> {
+fn field_options(field: &syn::Field, errors: &mut Errors) -> FieldOptions {
     let mut options = FieldOptions {
         skip: false,
         label: None,
@@ -59,7 +63,7 @@ fn field_options(field: &syn::Field) -> syn::Result<FieldOptions> {
         order: 0,
     };
     for attr in field.attrs.iter().filter(|a| a.path().is_ident("rich")) {
-        attr.parse_nested_meta(|meta| {
+        let parsed = attr.parse_nested_meta(|meta| {
             if meta.path.is_ident("skip") {
                 options.skip = true;
             } else if meta.path.is_ident("display") {
@@ -70,11 +74,13 @@ fn field_options(field: &syn::Field) -> syn::Result<FieldOptions> {
                 // A style definition or a default theme key, as a tag in
                 // `richf!` may be (#951 item 3).
                 let style: LitStr = meta.value()?.parse()?;
-                if !crate::markup::known_style(&style.value(), &[]) {
+                if crate::markup::known_style(&style.value(), &[]) {
+                    options.style = Some(style);
+                } else {
                     let error = rich::Style::parse(&style.value())
                         .err()
                         .map_or_else(String::new, |error| format!(": {error}"));
-                    return Err(syn::Error::new(
+                    errors.push(syn::Error::new(
                         style.span(),
                         format!(
                             "invalid style{error}; expected a style such as `bold red` \
@@ -82,7 +88,6 @@ fn field_options(field: &syn::Field) -> syn::Result<FieldOptions> {
                         ),
                     ));
                 }
-                options.style = Some(style);
             } else if meta.path.is_ident("format") {
                 options.format = Some(meta.value()?.parse()?);
             } else if meta.path.is_ident("justify") {
@@ -95,31 +100,34 @@ fn field_options(field: &syn::Field) -> syn::Result<FieldOptions> {
                     let justify: syn::Ident = value.parse()?;
                     (justify.to_string(), justify.span())
                 };
-                if !matches!(justify.as_str(), "left" | "center" | "right") {
-                    return Err(syn::Error::new(
+                if matches!(justify.as_str(), "left" | "center" | "right") {
+                    options.justify = Some(justify);
+                } else {
+                    errors.push(syn::Error::new(
                         span,
                         "expected `left`, `center` or `right`",
                     ));
                 }
-                options.justify = Some(justify);
             } else if meta.path.is_ident("order") {
                 let order: LitInt = meta.value()?.parse()?;
                 options.order = order.base10_parse()?;
             } else {
-                return Err(meta.error(
+                let error = meta.error(
                     "expected `skip`, `label`, `style`, `display`, `format`, `justify` or `order`",
-                ));
+                );
+                return unknown(&meta, errors, error);
             }
             Ok(())
-        })?;
+        });
+        errors.take(parsed);
     }
     if options.display && options.format.is_some() {
-        return Err(syn::Error::new(
+        errors.push(syn::Error::new(
             field.span(),
             "use either `display` or `format`",
         ));
     }
-    Ok(options)
+    options
 }
 
 /// Text-like types (`String`, `str`, `char`, `Cow<str>`, and references to
@@ -139,12 +147,16 @@ fn is_text(ty: &syn::Type) -> bool {
 
 /// The pattern binding a variant's or struct's fields, and the `Field`
 /// expressions built from the bindings.
-fn fields(ext: &TokenStream, fields: &Fields) -> syn::Result<(TokenStream, Vec<TokenStream>)> {
+fn fields(
+    ext: &TokenStream,
+    fields: &Fields,
+    errors: &mut Errors,
+) -> (TokenStream, Vec<TokenStream>) {
     let mut entries: Vec<(i64, usize, TokenStream)> = Vec::new();
     let mut pattern = Vec::new();
     for (index, field) in fields.iter().enumerate() {
-        let options = field_options(field)?;
-        let binding = format_ident!("__rich_field{}", index);
+        let options = field_options(field, errors);
+        let binding = local(&format!("__rich_field{index}"));
         match &field.ident {
             Some(ident) => pattern.push(quote!(#ident: #binding)),
             None => pattern.push(quote!(#binding)),
@@ -199,14 +211,15 @@ fn fields(ext: &TokenStream, fields: &Fields) -> syn::Result<(TokenStream, Vec<T
         Fields::Unnamed(_) => quote!(( #(#pattern,)* )),
         Fields::Unit => quote!(),
     };
-    Ok((
+    (
         pattern,
         entries.into_iter().map(|(_, _, entry)| entry).collect(),
-    ))
+    )
 }
 
 pub fn rich(input: DeriveInput) -> syn::Result<TokenStream> {
-    let options = type_options(&input)?;
+    let mut errors = Errors::default();
+    let options = type_options(&input, &mut errors);
     let ext = crate::runtime::ext();
     let name = &input.ident;
     let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
@@ -221,7 +234,7 @@ pub fn rich(input: DeriveInput) -> syn::Result<TokenStream> {
 
     let arms = match &input.data {
         Data::Struct(data) => {
-            let (pattern, entries) = fields(&ext, &data.fields)?;
+            let (pattern, entries) = fields(&ext, &data.fields, &mut errors);
             let title = match &title_override {
                 Some(title) => {
                     quote!(::std::option::Option::Some(::std::string::String::from(#title)))
@@ -238,7 +251,7 @@ pub fn rich(input: DeriveInput) -> syn::Result<TokenStream> {
             let mut arms = Vec::new();
             for variant in &data.variants {
                 let ident = &variant.ident;
-                let (pattern, entries) = fields(&ext, &variant.fields)?;
+                let (pattern, entries) = fields(&ext, &variant.fields, &mut errors);
                 let title = title_override.clone().unwrap_or_else(|| ident.to_string());
                 arms.push(quote!(Self::#ident #pattern => (
                     ::std::option::Option::Some(::std::string::String::from(#title)),
@@ -246,7 +259,7 @@ pub fn rich(input: DeriveInput) -> syn::Result<TokenStream> {
                 )));
             }
             if arms.is_empty() {
-                return Err(syn::Error::new(
+                errors.push(syn::Error::new(
                     name.span(),
                     "cannot derive RichRecord for an empty enum",
                 ));
@@ -254,14 +267,17 @@ pub fn rich(input: DeriveInput) -> syn::Result<TokenStream> {
             arms
         }
         Data::Union(_) => {
-            return Err(syn::Error::new(
+            errors.push(syn::Error::new(
                 name.span(),
                 "cannot derive RichRecord for a union",
             ));
+            Vec::new()
         }
     };
+    errors.finish()?;
 
     Ok(quote! {
+        #[automatically_derived]
         impl #impl_generics #ext::derive::RichRecord for #name #ty_generics #where_clause {
             #[allow(unused_variables)]
             fn rich_record(&self) -> (
@@ -278,6 +294,7 @@ pub fn rich(input: DeriveInput) -> syn::Result<TokenStream> {
             }
         }
 
+        #[automatically_derived]
         impl #impl_generics #ext::__private::rich::Renderable for #name #ty_generics #where_clause {
             fn rich_render(
                 &self,

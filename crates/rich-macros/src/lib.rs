@@ -16,6 +16,7 @@
 use proc_macro::TokenStream;
 
 mod derive;
+mod diag;
 mod inspect;
 mod markup;
 mod runtime;

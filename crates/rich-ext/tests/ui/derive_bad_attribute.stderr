@@ -3,3 +3,9 @@ error: invalid style: style syntax error: unable to parse 'bodl' as color; 'bodl
   |
 3 |     #[rich(style = "bodl")]
   |                    ^^^^^^
+
+error: expected `skip`, `label`, `style`, `display`, `format`, `justify` or `order`
+ --> tests/ui/derive_bad_attribute.rs:5:12
+  |
+5 |     #[rich(colour = "red")]
+  |            ^^^^^^

@@ -2,9 +2,11 @@
 //! `rich_ext::inspect` reports, collected at compile time (#796).
 
 use proc_macro2::{Delimiter, Spacing, TokenStream, TokenTree};
-use quote::{ToTokens, format_ident, quote, quote_spanned};
+use quote::{ToTokens, quote, quote_spanned};
 use syn::spanned::Spanned;
 use syn::{Attribute, Data, DeriveInput, Expr, Fields, ImplItem, ItemImpl, Visibility};
+
+use crate::diag::{Errors, local, unknown};
 
 const FIELD_ATTRS: &str = "expected `skip`, `nested` or `with = path`";
 
@@ -16,10 +18,12 @@ struct FieldOptions {
     with: Option<syn::Path>,
 }
 
-fn field_options(field: &syn::Field) -> syn::Result<FieldOptions> {
+fn field_options(field: &syn::Field, errors: &mut Errors) -> FieldOptions {
     let mut options = FieldOptions::default();
+    // Each chosen option's name, for the error on a second one.
+    let mut chosen: Vec<syn::Path> = Vec::new();
     for attr in field.attrs.iter().filter(|a| a.path().is_ident("inspect")) {
-        attr.parse_nested_meta(|meta| {
+        let parsed = attr.parse_nested_meta(|meta| {
             if meta.path.is_ident("skip") {
                 options.skip = true;
             } else if meta.path.is_ident("nested") {
@@ -27,39 +31,42 @@ fn field_options(field: &syn::Field) -> syn::Result<FieldOptions> {
             } else if meta.path.is_ident("with") {
                 options.with = Some(meta.value()?.parse()?);
             } else {
-                return Err(meta.error(FIELD_ATTRS));
+                let error = meta.error(FIELD_ATTRS);
+                return unknown(&meta, errors, error);
             }
+            chosen.push(meta.path.clone());
             Ok(())
-        })?;
+        });
+        errors.take(parsed);
     }
-    let chosen = usize::from(options.skip)
-        + usize::from(options.nested)
-        + usize::from(options.with.is_some());
-    if chosen > 1 {
-        return Err(syn::Error::new(
-            field.span(),
+    // The error points at the second option, not the field.
+    if let Some(second) = chosen.get(1) {
+        errors.push(syn::Error::new_spanned(
+            second,
             "use one of `skip`, `nested` and `with`",
         ));
     }
-    Ok(options)
+    options
 }
 
 /// The type's `#[inspect(…)]` options: only `methods`.
-fn type_methods(input: &DeriveInput) -> syn::Result<bool> {
+fn type_methods(input: &DeriveInput, errors: &mut Errors) -> bool {
     let mut methods = false;
     for attr in input.attrs.iter().filter(|a| a.path().is_ident("inspect")) {
-        attr.parse_nested_meta(|meta| {
+        let parsed = attr.parse_nested_meta(|meta| {
             if meta.path.is_ident("methods") {
                 methods = true;
                 Ok(())
             } else {
-                Err(meta.error(
+                let error = meta.error(
                     "expected `methods` (the methods recorded by `#[inspect]` on an impl block)",
-                ))
+                );
+                unknown(&meta, errors, error)
             }
-        })?;
+        });
+        errors.take(parsed);
     }
-    Ok(methods)
+    methods
 }
 
 /// The doc comment, as a `&'static str` expression: the `#[doc]` values
@@ -105,13 +112,14 @@ fn bind(
     always_public: bool,
     params: &[String],
     predicates: &mut Vec<TokenStream>,
-) -> syn::Result<Bound> {
+    errors: &mut Errors,
+) -> Bound {
     let mut pattern = Vec::new();
     let mut entries = Vec::new();
     let mut skipped = false;
     for (index, field) in fields.iter().enumerate() {
-        let options = field_options(field)?;
-        let binding = format_ident!("__inspect_field{}", index);
+        let options = field_options(field, errors);
+        let binding = local(&format!("__inspect_field{index}"));
         if options.skip {
             skipped = true;
             if let Some(ident) = &field.ident {
@@ -141,7 +149,8 @@ fn bind(
             if generic && !mentions(ty.to_token_stream(), &[own.to_string(), "Self".into()]) {
                 predicates.push(quote!(#ty: #ext::inspect::InspectField));
             }
-            quote_spanned!(span=> #ext::inspect::InspectField::inspect_field(#binding, __inspect_depth))
+            let depth = local("__inspect_depth");
+            quote_spanned!(span=> #ext::inspect::InspectField::inspect_field(#binding, #depth))
         } else {
             if generic {
                 predicates.push(quote!(#ty: ::std::fmt::Debug));
@@ -167,16 +176,17 @@ fn bind(
         ),
         Fields::Unit => (quote!(), quote!(#ext::inspect::Shape::Unit)),
     };
-    Ok(Bound {
+    Bound {
         pattern,
         fields: entries,
         skipped,
         shape,
-    })
+    }
 }
 
 pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
-    let methods = type_methods(&input)?;
+    let mut errors = Errors::default();
+    let methods = type_methods(&input, &mut errors);
     let ext = crate::runtime::ext();
     let name = &input.ident;
     let ident = name.to_string().trim_start_matches("r#").to_string();
@@ -190,7 +200,15 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
 
     let (kind, variants, arms, heads) = match &input.data {
         Data::Struct(data) => {
-            let bound = bind(&ext, name, &data.fields, false, &params, &mut predicates)?;
+            let bound = bind(
+                &ext,
+                name,
+                &data.fields,
+                false,
+                &params,
+                &mut predicates,
+                &mut errors,
+            );
             let Bound {
                 pattern,
                 fields,
@@ -212,10 +230,11 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
         }
         Data::Enum(data) => {
             if data.variants.is_empty() {
-                return Err(syn::Error::new(
+                errors.push(syn::Error::new(
                     name.span(),
                     "cannot derive Inspectable for an enum with no variants: it has no values",
                 ));
+                return errors.finish().map(|()| TokenStream::new());
             }
             let mut arms = Vec::new();
             let mut heads = Vec::new();
@@ -231,7 +250,15 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
                     fields,
                     skipped,
                     shape,
-                } = bind(&ext, name, &variant.fields, true, &params, &mut predicates)?;
+                } = bind(
+                    &ext,
+                    name,
+                    &variant.fields,
+                    true,
+                    &params,
+                    &mut predicates,
+                    &mut errors,
+                );
                 let variant_doc = doc_expr(&variant.attrs);
                 variants.push(quote! {
                     #ext::inspect::Variant::new(#variant_name, #shape).doc(#variant_doc)
@@ -266,12 +293,14 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
             )
         }
         Data::Union(data) => {
-            return Err(syn::Error::new(
+            errors.push(syn::Error::new(
                 data.union_token.span(),
                 "cannot derive Inspectable for a union: which field holds the value is not known",
             ));
+            return errors.finish().map(|()| TokenStream::new());
         }
     };
+    errors.finish()?;
 
     if methods {
         // The impl exists where the methods' impl does, whatever its bounds.
@@ -293,7 +322,9 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
         }
     });
 
+    let depth = local("__inspect_depth");
     Ok(quote! {
+        #[automatically_derived]
         impl #impl_generics #ext::inspect::Inspectable for #name #ty_generics #where_clause {
             fn inspect_type(&self) -> #ext::inspect::TypeInfo {
                 #ext::inspect::TypeInfo::new(
@@ -306,7 +337,7 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
             }
 
             #[allow(unused_variables)]
-            fn inspect_record(&self, __inspect_depth: usize) -> #ext::inspect::Record {
+            fn inspect_record(&self, #depth: usize) -> #ext::inspect::Record {
                 match self {
                     #(#arms,)*
                 }
@@ -326,14 +357,15 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
 /// `#[inspect]` on an inherent `impl` block: the block unchanged (less any
 /// `#[inspect(skip)]` on its methods) and an `InspectMethods` impl.
 pub fn methods(args: TokenStream, mut item: ItemImpl) -> syn::Result<TokenStream> {
+    let mut errors = Errors::default();
     if !args.is_empty() {
-        return Err(syn::Error::new(
+        errors.push(syn::Error::new(
             args.span(),
             "`#[inspect]` on an impl block takes no arguments",
         ));
     }
     if let Some((_, path, _)) = &item.trait_ {
-        return Err(syn::Error::new(
+        errors.push(syn::Error::new(
             path.span(),
             "`#[inspect]` records an inherent impl's methods; a trait impl's are not supported",
         ));
@@ -345,7 +377,6 @@ pub fn methods(args: TokenStream, mut item: ItemImpl) -> syn::Result<TokenStream
             continue;
         };
         let mut skip = false;
-        let mut error = None;
         function.attrs.retain(|attr| {
             if !attr.path().is_ident("inspect") {
                 return true;
@@ -355,17 +386,13 @@ pub fn methods(args: TokenStream, mut item: ItemImpl) -> syn::Result<TokenStream
                     skip = true;
                     Ok(())
                 } else {
-                    Err(meta.error("expected `skip`"))
+                    let error = meta.error("expected `skip`");
+                    unknown(&meta, &mut errors, error)
                 }
             });
-            if let Err(parsed) = parsed {
-                error = Some(parsed);
-            }
+            errors.take(parsed);
             false
         });
-        if let Some(error) = error {
-            return Err(error);
-        }
         if skip {
             continue;
         }
@@ -418,11 +445,13 @@ pub fn methods(args: TokenStream, mut item: ItemImpl) -> syn::Result<TokenStream
                 .is_async(#is_async)
         });
     }
+    errors.finish()?;
     let self_ty = &item.self_ty;
     let (impl_generics, _, where_clause) = item.generics.split_for_impl();
     Ok(quote! {
         #item
 
+        #[automatically_derived]
         impl #impl_generics #ext::inspect::InspectMethods for #self_ty #where_clause {
             const METHODS: &'static [#ext::inspect::Method] = &[#(#methods),*];
         }

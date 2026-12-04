@@ -5,10 +5,10 @@ error: expected `skip`, `nested` or `with = path`
   |               ^^^^^^
 
 error: use one of `skip`, `nested` and `with`
-  --> tests/ui/inspect_bad_attribute.rs:11:5
+  --> tests/ui/inspect_bad_attribute.rs:11:21
    |
 11 |     #[inspect(skip, nested)]
-   |     ^
+   |                     ^^^^^^
 
 error: expected `methods` (the methods recorded by `#[inspect]` on an impl block)
   --> tests/ui/inspect_bad_attribute.rs:16:11

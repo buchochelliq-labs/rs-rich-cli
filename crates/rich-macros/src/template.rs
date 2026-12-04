@@ -1,11 +1,12 @@
 //! `richf!`, `markup!`, `style!` and `theme_key!`.
 
 use proc_macro2::TokenStream;
-use quote::{format_ident, quote, quote_spanned};
+use quote::{quote, quote_spanned};
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
 use syn::{Expr, Ident, LitStr, Token, bracketed};
 
+use crate::diag::local;
 use crate::markup as checks;
 
 /// Marks where a placeholder sits in the markup being checked. A private-use
@@ -250,7 +251,7 @@ pub fn richf(input: TokenStream) -> syn::Result<TokenStream> {
     let mut positional = Vec::new();
     let mut named: Vec<(String, Ident)> = Vec::new();
     for (index, arg) in args.iter().enumerate() {
-        let binding = format_ident!("__rich_arg{}", index);
+        let binding = local(&format!("__rich_arg{index}"));
         match arg {
             Arg::Positional(expr) => {
                 if !named.is_empty() {
@@ -298,18 +299,21 @@ pub fn richf(input: TokenStream) -> syn::Result<TokenStream> {
         }
     };
 
+    // The buffer, like every local here, is `mixed_site`: a user's
+    // `{__rich_markup}` is the user's variable, not this (#951 item 11).
+    let markup = local("__rich_markup");
     let mut pushes = Vec::new();
     let mut placeholder = 0;
     for piece in &pieces {
         match piece {
             Piece::Literal(text) if text.is_empty() => {}
-            Piece::Literal(text) => pushes.push(quote!(__rich_markup.push_str(#text);)),
+            Piece::Literal(text) => pushes.push(quote!(#markup.push_str(#text);)),
             Piece::Placeholder { arg, spec } => {
                 let value = resolve(arg)?;
                 let mut extra = Vec::new();
                 for reference in spec_references(spec) {
                     let name = match &reference {
-                        ArgRef::Index(index) => format_ident!("__rich_ref{}", index),
+                        ArgRef::Index(index) => local(&format!("__rich_ref{index}")),
                         ArgRef::Name(name) if is_ident(name) => Ident::new(name, span),
                         ArgRef::Name(name) => {
                             return Err(error(format!(
@@ -324,7 +328,7 @@ pub fn richf(input: TokenStream) -> syn::Result<TokenStream> {
                 let format = format!("{{:{spec}}}");
                 let formatted = quote!(::std::format!(#format, #value #(, #extra)*));
                 pushes.push(if in_tag[placeholder] {
-                    quote!(__rich_markup.push_str(&#formatted);)
+                    quote!(#markup.push_str(&#formatted);)
                 } else {
                     // `markup::escape` is not enough here: whether a run of
                     // backslashes escapes a tag depends on what follows it, so
@@ -337,9 +341,9 @@ pub fn richf(input: TokenStream) -> syn::Result<TokenStream> {
                     // template's. Markup drops these codes from the plain text
                     // (as upstream does), so the value prints exactly as given.
                     quote!(
-                        __rich_markup.push(#FENCE);
-                        __rich_markup.push_str(&#formatted.replace('[', #FENCED_BRACKET));
-                        __rich_markup.push(#FENCE);
+                        #markup.push(#FENCE);
+                        #markup.push_str(&#formatted.replace('[', #FENCED_BRACKET));
+                        #markup.push(#FENCE);
                     )
                 });
                 placeholder += 1;
@@ -361,12 +365,12 @@ pub fn richf(input: TokenStream) -> syn::Result<TokenStream> {
     // A placeholder inside a tag was only checked at run time. Otherwise the
     // markup cannot fail, but values are user data, so never panic on it.
     let build = quote!(
-        #ext::__private::rich::Text::from_markup(&__rich_markup)
-            .unwrap_or_else(|_| #ext::__private::rich::Text::new(__rich_markup.clone()))
+        #ext::__private::rich::Text::from_markup(&#markup)
+            .unwrap_or_else(|_| #ext::__private::rich::Text::new(#markup.clone()))
     );
     Ok(quote!({
         #(#bindings)*
-        let mut __rich_markup = ::std::string::String::new();
+        let mut #markup = ::std::string::String::new();
         #(#pushes)*
         #build
     }))

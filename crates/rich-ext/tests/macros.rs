@@ -264,6 +264,20 @@ fn print_macros_capture_locals_like_format() {
     rich_trace!("{label}={x}", label = "k");
 }
 
+/// The generated code's locals are `mixed_site`, so a user's variable of the
+/// same name is the one a placeholder captures (#951 item 11).
+#[test]
+#[allow(non_snake_case)]
+fn generated_locals_do_not_capture_user_names() {
+    let __rich_markup = "mine";
+    let __rich_arg0 = 5;
+    let __rich_ref0 = 9;
+    assert_eq!(richf!("{__rich_markup}").plain(), "mine");
+    assert_eq!(richf!("{} {__rich_arg0}", 1).plain(), "1 5");
+    assert_eq!(richf!("{__rich_ref0:>0$}", 3).plain(), "  9");
+    rich_ext::rich_println!("{__rich_markup}");
+}
+
 /// A user's own `macro_rules!` wrapper around `richf!` sees the caller's
 /// locals, which is what the print macros rely on.
 #[test]
