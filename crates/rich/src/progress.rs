@@ -11,7 +11,8 @@
 //!
 //! [`Progress::start`] runs the display live on the [`Live`](crate::live::Live)
 //! refresh thread ([`LiveProgress`]); [`LiveProgress::track`] and [`track`]
-//! port `track()`. `TextColumn` format strings use [`pyformat`].
+//! port `track()`. `TextColumn` format strings use a port of Python's
+//! `str.format` (the values it formats are [`FormatValue`]s).
 //!
 //! `transient` and `disable` apply to the live display; [`LiveProgress::wrap_read`]
 //! and [`LiveProgress::open`] port `wrap_file` and `open`.
@@ -24,7 +25,8 @@ use crate::console::{Console, ConsoleOptions, Justify};
 use crate::filesize;
 use crate::progress_bar::ProgressBar;
 use crate::protocol::Renderable;
-use crate::pyformat::{self, FormatValue};
+use crate::pyformat;
+pub use crate::pyformat::FormatValue;
 use crate::segment::Segment;
 use crate::spinner::Spinner;
 use crate::style::{Style, StyleType};
@@ -150,6 +152,7 @@ impl TextColumn {
 }
 
 /// A column in a [`Progress`] display. Mirrors upstream's `ProgressColumn`s.
+#[non_exhaustive]
 pub enum ProgressColumn {
     /// The task description as console markup
     /// (`TextColumn("[progress.description]{task.description}")`).
@@ -167,7 +170,10 @@ pub enum ProgressColumn {
     Percentage,
     /// `TaskProgressColumn(show_speed=…)`: the percentage, or for a task with no
     /// total and `show_speed`, the rate in `it/s`.
-    TaskProgress { show_speed: bool },
+    TaskProgress {
+        /// Show the speed of a task with no total.
+        show_speed: bool,
+    },
     /// `"{completed}/{total}"` (`MofNCompleteColumn`, `progress.download`).
     MofN,
     /// `"{completed}/{total} {unit}"` in shared SI byte units, e.g. `0.5/1.0 kB`
@@ -201,6 +207,9 @@ pub enum ProgressColumn {
 /// A user-defined progress column. Port of subclassing upstream's abstract
 /// `ProgressColumn`: implement [`render`](Self::render), and optionally the
 /// table column and `max_refresh`.
+///
+/// This trait is open: it is meant to be implemented outside core, by users
+/// and plugins.
 pub trait CustomProgressColumn: Send + Sync {
     /// The cell for `task`. Port of `ProgressColumn.render`.
     fn render(&self, task: &Task) -> Cell;
@@ -783,11 +792,17 @@ impl Task {
 /// Changes for [`Progress::update`]; unset fields are left alone. Upstream's
 /// keyword arguments to `Progress.update`.
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct TaskUpdate {
+    /// Set `task.total` (upstream `total`).
     pub total: Option<f64>,
+    /// Set `task.completed` (upstream `completed`).
     pub completed: Option<f64>,
+    /// Add to `task.completed` (upstream `advance`).
     pub advance: Option<f64>,
+    /// Change the task's description (upstream `description`).
     pub description: Option<String>,
+    /// Set the task's visible flag (upstream `visible`).
     pub visible: Option<bool>,
     /// Custom fields to set (upstream `**fields`).
     pub fields: Vec<(String, FormatValue)>,
@@ -796,26 +811,31 @@ pub struct TaskUpdate {
 }
 
 impl TaskUpdate {
+    /// Set `total`: update `task.total`.
     pub fn total(mut self, total: f64) -> Self {
         self.total = Some(total);
         self
     }
 
+    /// Set `completed`: update `task.completed`.
     pub fn completed(mut self, completed: f64) -> Self {
         self.completed = Some(completed);
         self
     }
 
+    /// Set `advance`: add this to `task.completed`.
     pub fn advance(mut self, advance: f64) -> Self {
         self.advance = Some(advance);
         self
     }
 
+    /// Set `description`: change the task's description.
     pub fn description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
         self
     }
 
+    /// Set `visible`: show or hide the task.
     pub fn visible(mut self, visible: bool) -> Self {
         self.visible = Some(visible);
         self
@@ -867,6 +887,8 @@ impl Default for Progress {
 }
 
 impl Progress {
+    /// A progress display with upstream's default columns: the description, a
+    /// bar, the percentage and the time remaining.
     pub fn new() -> Self {
         Progress::default()
     }

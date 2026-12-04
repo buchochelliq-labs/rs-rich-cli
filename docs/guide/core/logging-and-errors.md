@@ -1,12 +1,12 @@
 # Logging and errors
 
-The core crate has the rendering half of upstream's logging and traceback
-support:
+The core crate has the rendering half of upstream's logging support, and
+rs-rich-ext a Rust take on its tracebacks:
 
 - [`LogRecord`](#log-records) and [`LogRender`](#logrender) lay out log lines
   the way upstream's `RichHandler` and `Console.log` do: time, level, message,
   source path.
-- [`Traceback`](#traceback) renders a Rust error and its chain of causes in a
+- [`Traceback`](#traceback) (`rich_ext::Traceback`) renders a Rust error and its chain of causes in a
   panel.
 
 Hooking these into the [`log`](https://docs.rs/log) or
@@ -71,14 +71,15 @@ way upstream's `RichHandler` does, including names the enum lacks
 ## Traceback
 
 Upstream's `Traceback` renders a Python stack trace with source code. Rust
-errors carry no frames, so this port's
-[`Traceback`](https://docs.rs/rs-rich/latest/rich/traceback/struct.Traceback.html)
+errors carry no frames, so rs-rich-ext's
+[`Traceback`](https://docs.rs/rs-rich-ext/latest/rich_ext/traceback/struct.Traceback.html)
+(`rich_ext::Traceback`; it is not a port, so it is not in rs-rich)
 renders what a Rust error does have: its message and its
 [`source()`](https://doc.rust-lang.org/std/error/trait.Error.html#method.source)
 chain.
 
 ```rust
---8<-- "crates/rich/examples/guide_logging.rs:traceback"
+--8<-- "crates/rich-ext/examples/guide_traceback.rs:traceback"
 ```
 
 ![An error with a Caused by chain in a red panel](../../media/guide/guide_logging-traceback.svg)
@@ -88,7 +89,7 @@ chain.
 string:
 
 ```rust
---8<-- "crates/rich/examples/guide_logging.rs:panic"
+--8<-- "crates/rich-ext/examples/guide_traceback.rs:panic"
 ```
 
 ![A plain message in a traceback panel](../../media/guide/guide_logging-panic.svg)
@@ -98,7 +99,7 @@ string:
 A panic hook can render panics the same way:
 
 ```rust
---8<-- "crates/rich/examples/guide_logging.rs:hook"
+--8<-- "crates/rich-ext/examples/guide_traceback.rs:hook"
 ```
 
 For stack frames, capture a `std::backtrace::Backtrace` in the hook and print

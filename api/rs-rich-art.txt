@@ -571,7 +571,7 @@ pub fn rich_art::image_art::ImageArt::mode(self, rich_art::image_art::ImageMode)
 pub fn rich_art::image_art::ImageArt::new(image::images::dynimage::DynamicImage) -> Self
 pub fn rich_art::image_art::ImageArt::options(self, rich_art::image_art::ImageOptions) -> Self
 pub fn rich_art::image_art::ImageArt::render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> core::result::Result<alloc::vec::Vec<rich::segment::Segment>, rich_art::image_art::ImageArtError>
-pub fn rich_art::image_art::ImageArt::render_with_environment(&self, &rich::console::Console, &rich::console::ConsoleOptions, &dyn rich::protocol::RenderEnvironment) -> core::result::Result<alloc::vec::Vec<rich::segment::Segment>, rich_art::image_art::ImageArtError>
+pub fn rich_art::image_art::ImageArt::render_with_environment(&self, &rich::console::Console, &rich::console::ConsoleOptions, &dyn rich_plugin_api::environment::RenderEnvironment) -> core::result::Result<alloc::vec::Vec<rich::segment::Segment>, rich_art::image_art::ImageArtError>
 pub fn rich_art::image_art::ImageArt::resolve_mode(&self, rich_art::image_art::RenderCapabilities) -> rich_art::image_art::ImageMode
 pub fn rich_art::image_art::ImageArt::transforms(self, rich_art::ImageTransforms) -> Self
 pub fn rich_art::image_art::ImageArt::width(self, usize) -> Self
@@ -1748,7 +1748,7 @@ pub fn rich_art::image_art::ImageArt::mode(self, rich_art::image_art::ImageMode)
 pub fn rich_art::image_art::ImageArt::new(image::images::dynimage::DynamicImage) -> Self
 pub fn rich_art::image_art::ImageArt::options(self, rich_art::image_art::ImageOptions) -> Self
 pub fn rich_art::image_art::ImageArt::render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> core::result::Result<alloc::vec::Vec<rich::segment::Segment>, rich_art::image_art::ImageArtError>
-pub fn rich_art::image_art::ImageArt::render_with_environment(&self, &rich::console::Console, &rich::console::ConsoleOptions, &dyn rich::protocol::RenderEnvironment) -> core::result::Result<alloc::vec::Vec<rich::segment::Segment>, rich_art::image_art::ImageArtError>
+pub fn rich_art::image_art::ImageArt::render_with_environment(&self, &rich::console::Console, &rich::console::ConsoleOptions, &dyn rich_plugin_api::environment::RenderEnvironment) -> core::result::Result<alloc::vec::Vec<rich::segment::Segment>, rich_art::image_art::ImageArtError>
 pub fn rich_art::image_art::ImageArt::resolve_mode(&self, rich_art::image_art::RenderCapabilities) -> rich_art::image_art::ImageMode
 pub fn rich_art::image_art::ImageArt::transforms(self, rich_art::ImageTransforms) -> Self
 pub fn rich_art::image_art::ImageArt::width(self, usize) -> Self

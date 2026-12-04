@@ -563,10 +563,15 @@ See `cargo run -p rs-rich-ext --example layout -- 20` for a narrow sidebar layou
 
 ### Explicit rendering environment
 
-The sanctioned `protocol::RenderEnvironment` trait and optional
-`protocol::ConsoleEnvironment` let a Console carry an immutable capability snapshot
-through nested renderables. This is the only new core seam; a Console without it
-keeps upstream-compatible behavior. `rich-ext::target::RenderTarget` implements
+`rich_plugin_api::environment`'s `RenderEnvironment` trait and its
+`ConsoleEnvironment` extension (re-exported as `rich_ext::environment`) let a
+Console carry an immutable capability snapshot through nested renderables. They
+live in the plugin contract so plugin crates (rs-rich-art's images,
+rs-rich-mermaid's `mmdc`) read them without depending on rs-rich-ext. They sit on
+core's one generic seam for this, `protocol::ConsoleExtensions` (a type-keyed
+per-console slot core never reads; the environment types themselves moved out of
+core in 0.1.0, #949); a Console
+without one keeps upstream-compatible behavior. `rich-ext::target::RenderTarget` implements
 destination policy and creates configured consoles. Core has no dependency on ext,
 art or CLI. Prefer one observation at the application boundary followed by explicit
 capabilities; never redetect stdout inside an explicit render.

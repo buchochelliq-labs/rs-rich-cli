@@ -85,6 +85,9 @@ pub mod document;
 pub mod dsp;
 pub mod encoding;
 pub mod env_inspect;
+// The render environment: defined in the plugin contract (so plugin crates
+// read it without depending on ext), re-exported here unchanged.
+pub use rich_plugin_api::environment;
 pub mod fidelity;
 // File-type icons, MIME types and the Nerd Font check.
 pub mod filetype;
@@ -101,6 +104,8 @@ pub mod git;
 pub mod graphics;
 pub mod hex;
 pub mod highlighter;
+#[cfg(feature = "json-escape-safe")]
+pub mod json;
 // Directory entries, sorting, line-mode cells and a lazy tree walk.
 pub mod listing;
 #[cfg(all(feature = "local-socket", any(unix, windows)))]
@@ -127,6 +132,8 @@ pub mod surface;
 // Warming up syntax highlighting on a worker thread.
 #[cfg(feature = "syntax")]
 pub mod syntax;
+#[cfg(feature = "syntax-cache")]
+pub mod syntax_cache;
 pub mod table;
 pub mod target;
 pub mod theme;
@@ -200,6 +207,10 @@ pub mod __private {
 pub mod hyperlink;
 
 pub mod stacktrace;
+
+// Rust errors as a panel with their `Caused by:` chain (DIVERGENCES §19).
+pub mod traceback;
+pub use traceback::Traceback;
 
 pub mod log_handler;
 pub use log_handler::{RichHandler, SpanView};

@@ -117,7 +117,7 @@ pub(crate) fn plugin_error(py: Python<'_>, error: &CorePluginError) -> PyErr {
 pub(crate) fn highlight_error(py: Python<'_>, error: &CoreHighlightError) -> PyErr {
     let raised = match error {
         CoreHighlightError::UnknownTheme(name) => UnknownThemeError::new_err(name.clone()),
-        CoreHighlightError::Engine(_) => HighlightError::new_err(error.to_string()),
+        _ => HighlightError::new_err(error.to_string()),
     };
     if let Some(cause) = take_stashed() {
         raised.set_cause(py, Some(cause));

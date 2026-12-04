@@ -1,6 +1,7 @@
 pub mod rich_ext
 pub use rich_ext::Inspect
 pub use rich_ext::Rich
+pub use rich_ext::environment
 pub use rich_ext::inspect
 pub use rich_ext::markup
 pub use rich_ext::plugin
@@ -1264,7 +1265,7 @@ pub fn rich_ext::capabilities::Report::apply(&mut self, &rich_ext::capabilities:
 pub fn rich_ext::capabilities::Report::observations(&self) -> rich_ext::target::TargetObservations
 pub fn rich_ext::capabilities::Report::rows(&self) -> alloc::vec::Vec<(&'static str, alloc::string::String, &rich_ext::capabilities::Origin, &str)>
 pub fn rich_ext::capabilities::Report::to_detected(&self) -> rich_ext::target::DetectedCapabilities
-pub fn rich_ext::capabilities::Report::to_target_capabilities(&self) -> rich::protocol::TargetCapabilities
+pub fn rich_ext::capabilities::Report::to_target_capabilities(&self) -> rich_plugin_api::environment::TargetCapabilities
 impl core::clone::Clone for rich_ext::capabilities::Report
 pub fn rich_ext::capabilities::Report::clone(&self) -> rich_ext::capabilities::Report
 impl core::cmp::Eq for rich_ext::capabilities::Report
@@ -9030,12 +9031,12 @@ pub fn rich_ext::fidelity::Degrade<R>::levels(&self) -> &[rich_ext::fidelity::Fi
 pub fn rich_ext::fidelity::Degrade<R>::render_at(&self, rich_ext::fidelity::Fidelity, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub trait rich_ext::fidelity::FidelitySource
 pub fn rich_ext::fidelity::FidelitySource::facts(&self) -> rich_ext::fidelity::FidelityFacts
-impl rich_ext::fidelity::FidelitySource for rich::protocol::TargetCapabilities
-pub fn rich::protocol::TargetCapabilities::facts(&self) -> rich_ext::fidelity::FidelityFacts
 impl rich_ext::fidelity::FidelitySource for rich_ext::capabilities::Report
 pub fn rich_ext::capabilities::Report::facts(&self) -> rich_ext::fidelity::FidelityFacts
 impl rich_ext::fidelity::FidelitySource for rich_ext::fidelity::FidelityFacts
 pub fn rich_ext::fidelity::FidelityFacts::facts(&self) -> rich_ext::fidelity::FidelityFacts
+impl rich_ext::fidelity::FidelitySource for rich_plugin_api::environment::TargetCapabilities
+pub fn rich_plugin_api::environment::TargetCapabilities::facts(&self) -> rich_ext::fidelity::FidelityFacts
 pub fn rich_ext::fidelity::ascii_char(char) -> core::option::Option<char>
 pub fn rich_ext::fidelity::ascii_fallback(alloc::vec::Vec<rich::segment::Segment>) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich_ext::fidelity::ascii_text(&str) -> alloc::string::String
@@ -10451,6 +10452,22 @@ pub fn alloc::sync::Arc<T>::inspect_record(&self, usize) -> rich_ext::inspect::R
 pub fn alloc::sync::Arc<T>::inspect_type(&self) -> rich_ext::inspect::TypeInfo
 pub fn rich_ext::inspect::clean_doc(&str) -> alloc::string::String
 pub fn rich_ext::inspect::inspect(&dyn rich_ext::inspect::Inspectable, rich_ext::inspect::InspectOptions)
+pub mod rich_ext::json
+pub struct rich_ext::json::EscapeSafeJson
+impl rich_ext::json::EscapeSafeJson
+pub fn rich_ext::json::EscapeSafeJson::json(&self) -> &rich::json::Json
+pub fn rich_ext::json::EscapeSafeJson::new(rich::json::Json) -> Self
+pub fn rich_ext::json::EscapeSafeJson::no_wrap(self, bool) -> Self
+impl rich::protocol::Renderable for rich_ext::json::EscapeSafeJson
+pub fn rich_ext::json::EscapeSafeJson::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
+pub fn rich_ext::json::EscapeSafeJson::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
+impl !core::marker::Freeze for rich_ext::json::EscapeSafeJson
+impl core::marker::Send for rich_ext::json::EscapeSafeJson
+impl core::marker::Sync for rich_ext::json::EscapeSafeJson
+impl core::marker::Unpin for rich_ext::json::EscapeSafeJson
+impl core::marker::UnsafeUnpin for rich_ext::json::EscapeSafeJson
+impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::json::EscapeSafeJson
+impl core::panic::unwind_safe::UnwindSafe for rich_ext::json::EscapeSafeJson
 pub mod rich_ext::layout
 pub enum rich_ext::layout::Alignment
 pub rich_ext::layout::Alignment::Center
@@ -15880,6 +15897,33 @@ impl !core::panic::unwind_safe::RefUnwindSafe for rich_ext::syntax::Preload
 impl !core::panic::unwind_safe::UnwindSafe for rich_ext::syntax::Preload
 pub fn rich_ext::syntax::preload(&[&str]) -> rich_ext::syntax::Preload
 pub fn rich_ext::syntax::preload_with(alloc::sync::Arc<dyn rich::protocol::CodeHighlighter>, &[&str], &[&str]) -> rich_ext::syntax::Preload
+pub mod rich_ext::syntax_cache
+pub struct rich_ext::syntax_cache::CachingSyntectHighlighter
+impl rich_ext::syntax_cache::CachingSyntectHighlighter
+pub fn rich_ext::syntax_cache::CachingSyntectHighlighter::code_highlighting(core::option::Option<alloc::string::String>) -> rich::protocol::CodeHighlighting
+pub fn rich_ext::syntax_cache::CachingSyntectHighlighter::new() -> Self
+pub fn rich_ext::syntax_cache::CachingSyntectHighlighter::shared() -> alloc::sync::Arc<dyn rich::protocol::CodeHighlighter>
+impl core::clone::Clone for rich_ext::syntax_cache::CachingSyntectHighlighter
+pub fn rich_ext::syntax_cache::CachingSyntectHighlighter::clone(&self) -> rich_ext::syntax_cache::CachingSyntectHighlighter
+impl core::default::Default for rich_ext::syntax_cache::CachingSyntectHighlighter
+pub fn rich_ext::syntax_cache::CachingSyntectHighlighter::default() -> rich_ext::syntax_cache::CachingSyntectHighlighter
+impl core::fmt::Debug for rich_ext::syntax_cache::CachingSyntectHighlighter
+pub fn rich_ext::syntax_cache::CachingSyntectHighlighter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for rich_ext::syntax_cache::CachingSyntectHighlighter
+impl rich::protocol::CodeHighlighter for rich_ext::syntax_cache::CachingSyntectHighlighter
+pub fn rich_ext::syntax_cache::CachingSyntectHighlighter::default_theme(&self) -> &str
+pub fn rich_ext::syntax_cache::CachingSyntectHighlighter::highlight(&self, &str, core::option::Option<&str>, &str) -> core::result::Result<rich::protocol::HighlightedCode, rich::protocol::HighlightError>
+pub fn rich_ext::syntax_cache::CachingSyntectHighlighter::language_for_path(&self, &std::path::Path) -> core::option::Option<alloc::string::String>
+pub fn rich_ext::syntax_cache::CachingSyntectHighlighter::languages(&self) -> alloc::vec::Vec<alloc::string::String>
+pub fn rich_ext::syntax_cache::CachingSyntectHighlighter::themes(&self) -> alloc::vec::Vec<alloc::string::String>
+pub fn rich_ext::syntax_cache::CachingSyntectHighlighter::token_style(&self, &str, &str) -> core::option::Option<rich::style::Style>
+impl core::marker::Freeze for rich_ext::syntax_cache::CachingSyntectHighlighter
+impl core::marker::Send for rich_ext::syntax_cache::CachingSyntectHighlighter
+impl core::marker::Sync for rich_ext::syntax_cache::CachingSyntectHighlighter
+impl core::marker::Unpin for rich_ext::syntax_cache::CachingSyntectHighlighter
+impl core::marker::UnsafeUnpin for rich_ext::syntax_cache::CachingSyntectHighlighter
+impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::syntax_cache::CachingSyntectHighlighter
+impl core::panic::unwind_safe::UnwindSafe for rich_ext::syntax_cache::CachingSyntectHighlighter
 pub mod rich_ext::table
 pub mod rich_ext::table::data
 pub struct rich_ext::table::data::TableData
@@ -17180,6 +17224,10 @@ impl<S> core::marker::UnsafeUnpin for rich_ext::table::virtualized::VirtualTable
 impl<S> !core::panic::unwind_safe::RefUnwindSafe for rich_ext::table::virtualized::VirtualTable<S>
 impl<S> !core::panic::unwind_safe::UnwindSafe for rich_ext::table::virtualized::VirtualTable<S>
 pub const rich_ext::table::STYLES: &[(&str, &str)]
+pub trait rich_ext::table::OwnedTableRows
+pub fn rich_ext::table::OwnedTableRows::extend_owned_rows(&mut self, alloc::vec::Vec<alloc::vec::Vec<alloc::string::String>>) -> &mut Self
+impl rich_ext::table::OwnedTableRows for rich::table::Table
+pub fn rich::table::Table::extend_owned_rows(&mut self, alloc::vec::Vec<alloc::vec::Vec<alloc::string::String>>) -> &mut Self
 pub trait rich_ext::table::PlainRows
 pub fn rich_ext::table::PlainRows::add_plain_column(&mut self, impl core::convert::AsRef<str>) -> &mut Self
 pub fn rich_ext::table::PlainRows::add_plain_column_justify(&mut self, impl core::convert::AsRef<str>, rich::console::Justify) -> &mut Self
@@ -17283,7 +17331,7 @@ impl core::marker::UnsafeUnpin for rich_ext::target::TargetKind
 impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::target::TargetKind
 impl core::panic::unwind_safe::UnwindSafe for rich_ext::target::TargetKind
 pub struct rich_ext::target::DetectedCapabilities
-pub rich_ext::target::DetectedCapabilities::capabilities: rich::protocol::TargetCapabilities
+pub rich_ext::target::DetectedCapabilities::capabilities: rich_plugin_api::environment::TargetCapabilities
 pub rich_ext::target::DetectedCapabilities::origins: alloc::vec::Vec<(alloc::string::String, rich_ext::target::CapabilityOrigin)>
 impl core::clone::Clone for rich_ext::target::DetectedCapabilities
 pub fn rich_ext::target::DetectedCapabilities::clone(&self) -> rich_ext::target::DetectedCapabilities
@@ -17302,7 +17350,7 @@ pub fn rich_ext::target::RenderTarget::console(&self) -> rich::console::Console
 pub fn rich_ext::target::RenderTarget::frame(&self, &dyn rich::protocol::Renderable) -> rich_ext::frame::Frame
 pub fn rich_ext::target::RenderTarget::frame_with_regions(&self, &dyn rich::protocol::Renderable) -> rich_ext::frame::Frame
 pub fn rich_ext::target::RenderTarget::kind(&self) -> rich_ext::target::TargetKind
-pub fn rich_ext::target::RenderTarget::new(rich_ext::target::TargetKind, rich::protocol::TargetCapabilities, rich::theme::Theme) -> Self
+pub fn rich_ext::target::RenderTarget::new(rich_ext::target::TargetKind, rich_plugin_api::environment::TargetCapabilities, rich::theme::Theme) -> Self
 pub fn rich_ext::target::RenderTarget::segments(&self, &dyn rich::protocol::Renderable) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich_ext::target::RenderTarget::text(&self, &dyn rich::protocol::Renderable) -> alloc::string::String
 pub fn rich_ext::target::RenderTarget::with_code_highlighting(self, core::option::Option<rich::protocol::CodeHighlighting>) -> Self
@@ -17310,8 +17358,8 @@ impl core::clone::Clone for rich_ext::target::RenderTarget
 pub fn rich_ext::target::RenderTarget::clone(&self) -> rich_ext::target::RenderTarget
 impl core::fmt::Debug for rich_ext::target::RenderTarget
 pub fn rich_ext::target::RenderTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl rich::protocol::RenderEnvironment for rich_ext::target::RenderTarget
-pub fn rich_ext::target::RenderTarget::capabilities(&self) -> rich::protocol::TargetCapabilities
+impl rich_plugin_api::environment::RenderEnvironment for rich_ext::target::RenderTarget
+pub fn rich_ext::target::RenderTarget::capabilities(&self) -> rich_plugin_api::environment::TargetCapabilities
 impl core::marker::Freeze for rich_ext::target::RenderTarget
 impl core::marker::Send for rich_ext::target::RenderTarget
 impl core::marker::Sync for rich_ext::target::RenderTarget
@@ -17324,7 +17372,7 @@ pub rich_ext::target::TargetObservations::color_system: core::option::Option<ric
 pub rich_ext::target::TargetObservations::height: core::option::Option<usize>
 pub rich_ext::target::TargetObservations::hyperlinks: bool
 pub rich_ext::target::TargetObservations::is_terminal: bool
-pub rich_ext::target::TargetObservations::sixel_hint: rich::protocol::Support
+pub rich_ext::target::TargetObservations::sixel_hint: rich_plugin_api::environment::Support
 pub rich_ext::target::TargetObservations::unicode: bool
 pub rich_ext::target::TargetObservations::width: core::option::Option<usize>
 impl core::clone::Clone for rich_ext::target::TargetObservations
@@ -17344,7 +17392,7 @@ pub rich_ext::target::TargetOverrides::color_system: core::option::Option<core::
 pub rich_ext::target::TargetOverrides::height: core::option::Option<usize>
 pub rich_ext::target::TargetOverrides::hyperlinks: core::option::Option<bool>
 pub rich_ext::target::TargetOverrides::interactive: core::option::Option<bool>
-pub rich_ext::target::TargetOverrides::sixel: core::option::Option<rich::protocol::Support>
+pub rich_ext::target::TargetOverrides::sixel: core::option::Option<rich_plugin_api::environment::Support>
 pub rich_ext::target::TargetOverrides::unicode: core::option::Option<bool>
 pub rich_ext::target::TargetOverrides::width: core::option::Option<usize>
 impl core::clone::Clone for rich_ext::target::TargetOverrides
@@ -17546,6 +17594,20 @@ pub mod rich_ext::theme
 pub const rich_ext::theme::EXTRA_STYLES: &[(&str, &str)]
 pub const rich_ext::theme::STYLE_TABLES: &[&[(&str, &str)]]
 pub fn rich_ext::theme::extended_theme() -> rich::theme::Theme
+pub mod rich_ext::traceback
+pub struct rich_ext::traceback::Traceback
+impl rich_ext::traceback::Traceback
+pub fn rich_ext::traceback::Traceback::from_message(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn rich_ext::traceback::Traceback::new(&dyn core::error::Error) -> Self
+impl rich::protocol::Renderable for rich_ext::traceback::Traceback
+pub fn rich_ext::traceback::Traceback::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
+impl core::marker::Freeze for rich_ext::traceback::Traceback
+impl core::marker::Send for rich_ext::traceback::Traceback
+impl core::marker::Sync for rich_ext::traceback::Traceback
+impl core::marker::Unpin for rich_ext::traceback::Traceback
+impl core::marker::UnsafeUnpin for rich_ext::traceback::Traceback
+impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::traceback::Traceback
+impl core::panic::unwind_safe::UnwindSafe for rich_ext::traceback::Traceback
 pub mod rich_ext::transfer
 pub enum rich_ext::transfer::Direction
 pub rich_ext::transfer::Direction::Download
@@ -18952,6 +19014,19 @@ impl core::marker::Unpin for rich_ext::log_handler::RichHandler
 impl core::marker::UnsafeUnpin for rich_ext::log_handler::RichHandler
 impl !core::panic::unwind_safe::RefUnwindSafe for rich_ext::log_handler::RichHandler
 impl !core::panic::unwind_safe::UnwindSafe for rich_ext::log_handler::RichHandler
+pub struct rich_ext::Traceback
+impl rich_ext::traceback::Traceback
+pub fn rich_ext::traceback::Traceback::from_message(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn rich_ext::traceback::Traceback::new(&dyn core::error::Error) -> Self
+impl rich::protocol::Renderable for rich_ext::traceback::Traceback
+pub fn rich_ext::traceback::Traceback::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
+impl core::marker::Freeze for rich_ext::traceback::Traceback
+impl core::marker::Send for rich_ext::traceback::Traceback
+impl core::marker::Sync for rich_ext::traceback::Traceback
+impl core::marker::Unpin for rich_ext::traceback::Traceback
+impl core::marker::UnsafeUnpin for rich_ext::traceback::Traceback
+impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::traceback::Traceback
+impl core::panic::unwind_safe::UnwindSafe for rich_ext::traceback::Traceback
 pub const rich_ext::EXTRA_STYLES: &[(&str, &str)]
 pub trait rich_ext::ConsoleExt
 pub fn rich_ext::ConsoleExt::install_extensions(&mut self) -> &mut Self

@@ -1,19 +1,18 @@
-use rich::protocol::{ConsoleEnvironment, RenderEnvironment, Support, TargetCapabilities};
 use rich::{ColorSystem, Console, ConsoleOptions, Renderable, Segment, Style, Text, Theme};
+use rich_ext::environment::{ConsoleEnvironment, RenderEnvironment, Support, TargetCapabilities};
 use rich_ext::target::{RenderTarget, TargetKind};
 
 fn target(kind: TargetKind, width: usize, height: usize) -> RenderTarget {
     RenderTarget::new(
         kind,
-        TargetCapabilities {
-            width,
-            height,
-            color_system: Some(ColorSystem::Truecolor),
-            interactive: true,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Confirmed,
-        },
+        TargetCapabilities::default()
+            .width(width)
+            .height(height)
+            .color_system(Some(ColorSystem::Truecolor))
+            .interactive(true)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Confirmed),
         Theme::default_theme(),
     )
 }

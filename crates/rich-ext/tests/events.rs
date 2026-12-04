@@ -63,7 +63,7 @@ fn narrow_typed_events_preserve_values_without_hidden_clock() {
 
 #[test]
 fn destination_exports_keep_themed_severity_and_order() {
-    use rich::protocol::{Support, TargetCapabilities};
+    use rich_ext::environment::{Support, TargetCapabilities};
     use rich_ext::target::{RenderTarget, TargetKind};
     let mut theme = rich::Theme::default_theme();
     theme.insert(
@@ -72,15 +72,14 @@ fn destination_exports_keep_themed_severity_and_order() {
     );
     let target = RenderTarget::new(
         TargetKind::Html,
-        TargetCapabilities {
-            width: 80,
-            height: 20,
-            color_system: Some(rich::ColorSystem::Truecolor),
-            interactive: false,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(80)
+            .height(20)
+            .color_system(Some(rich::ColorSystem::Truecolor))
+            .interactive(false)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         theme,
     );
     let event = StructuredEvent::new(Message::Literal("failed".into()))

@@ -1,7 +1,7 @@
 #[path = "support/screen.rs"]
 mod screen;
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{Segment, Theme};
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::{
     live::LiveCoordinator,
     target::{RenderTarget, TargetKind},
@@ -11,15 +11,14 @@ use std::{cell::RefCell, io::Write, rc::Rc};
 fn target() -> RenderTarget {
     RenderTarget::new(
         TargetKind::Terminal,
-        TargetCapabilities {
-            width: 20,
-            height: 6,
-            color_system: None,
-            interactive: true,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(20)
+            .height(6)
+            .color_system(None)
+            .interactive(true)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         Theme::default_theme(),
     )
 }
@@ -159,15 +158,14 @@ fn live_log_lines_with_control_codes_print_neutralised() {
         let out = SharedBytes::default();
         let target = RenderTarget::new(
             TargetKind::Custom,
-            TargetCapabilities {
-                width: 80,
-                height: 24,
-                color_system: Some(rich::ColorSystem::Truecolor),
-                interactive,
-                unicode: true,
-                hyperlinks: true,
-                sixel: Support::Unsupported,
-            },
+            TargetCapabilities::default()
+                .width(80)
+                .height(24)
+                .color_system(Some(rich::ColorSystem::Truecolor))
+                .interactive(interactive)
+                .unicode(true)
+                .hyperlinks(true)
+                .sixel(Support::Unsupported),
             Theme::default_theme(),
         );
         let live = Arc::new(Mutex::new(LiveCoordinator::new(

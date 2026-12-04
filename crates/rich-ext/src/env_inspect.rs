@@ -302,10 +302,7 @@ impl Renderable for EnvView {
         for header in ["Name", "Value"] {
             table.add_column_with(
                 Text::new(header),
-                ColumnOptions {
-                    overflow: Overflow::Fold,
-                    ..ColumnOptions::default()
-                },
+                ColumnOptions::default().overflow(Overflow::Fold),
             );
         }
         for (name, value) in vars {
@@ -525,10 +522,10 @@ impl Renderable for PathView {
         let warning = theme_style(console, "env.warning", "yellow");
         let error = theme_style(console, "env.error", "bold red");
         let mut table = Table::new();
-        let column = |justify: Justify| ColumnOptions {
-            justify,
-            overflow: Overflow::Fold,
-            ..ColumnOptions::default()
+        let column = |justify: Justify| {
+            ColumnOptions::default()
+                .justify(justify)
+                .overflow(Overflow::Fold)
         };
         table.add_column_with(Text::new("#"), column(Justify::Right));
         table.add_column_with(Text::new(visible(&self.name, ascii)), column(Justify::Left));

@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
-#[cfg(feature = "syntax")]
+#[cfg(all(feature = "syntax", any(test, not(feature = "syntax-cache"))))]
 use rich::SyntectHighlighter;
 use rich::r#box::Box as BoxStyle;
 use rich::console::ConsoleOptions;
@@ -652,7 +652,13 @@ impl Plugin for BuiltinPlugin {
         registrar.highlighter(Box::new(|| {
             Box::new(crate::highlighter::NumberHighlighter::new())
         }));
-        #[cfg(feature = "syntax")]
+        // With `syntax-cache`, the same highlighting with parses reused.
+        #[cfg(feature = "syntax-cache")]
+        registrar.code_highlighter(
+            "syntect",
+            crate::syntax_cache::CachingSyntectHighlighter::shared(),
+        );
+        #[cfg(all(feature = "syntax", not(feature = "syntax-cache")))]
         registrar.code_highlighter("syntect", SyntectHighlighter::shared());
         Ok(())
     }

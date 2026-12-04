@@ -1,9 +1,7 @@
 //! Explicit destinations for deterministic, nested rendering. No environment probes.
+use crate::environment::{ConsoleEnvironment, RenderEnvironment, Support, TargetCapabilities};
 use crate::frame::Frame;
-use rich::protocol::{
-    CodeHighlighting, ConsoleCodeHighlighting, ConsoleEnvironment, RenderEnvironment, Support,
-    TargetCapabilities,
-};
+use rich::protocol::{CodeHighlighting, ConsoleCodeHighlighting};
 use rich::{Console, Renderable, Segment, Theme};
 use std::sync::Arc;
 
@@ -189,15 +187,15 @@ pub fn resolve_capabilities(
         }
     }
     use CapabilityOrigin::{Default, Detected, Inferred};
-    let capabilities = TargetCapabilities {
-        width: select(
+    let capabilities = TargetCapabilities::default()
+        .width(select(
             "width",
             overrides.width,
             o.width.unwrap_or(80),
             if o.width.is_some() { Detected } else { Default },
             &mut origins,
-        ),
-        height: select(
+        ))
+        .height(select(
             "height",
             overrides.height,
             o.height.unwrap_or(25),
@@ -207,36 +205,36 @@ pub fn resolve_capabilities(
                 Default
             },
             &mut origins,
-        ),
-        color_system: select(
+        ))
+        .color_system(select(
             "color_system",
             overrides.color_system,
             o.color_system,
             Detected,
             &mut origins,
-        ),
-        interactive: select(
+        ))
+        .interactive(select(
             "interactive",
             overrides.interactive,
             o.is_terminal,
             Detected,
             &mut origins,
-        ),
-        unicode: select(
+        ))
+        .unicode(select(
             "unicode",
             overrides.unicode,
             o.unicode,
             Detected,
             &mut origins,
-        ),
-        hyperlinks: select(
+        ))
+        .hyperlinks(select(
             "hyperlinks",
             overrides.hyperlinks,
             o.hyperlinks,
             Detected,
             &mut origins,
-        ),
-        sixel: select(
+        ))
+        .sixel(select(
             "sixel",
             overrides.sixel,
             o.sixel_hint,
@@ -246,8 +244,7 @@ pub fn resolve_capabilities(
                 Detected
             },
             &mut origins,
-        ),
-    };
+        ));
     DetectedCapabilities {
         capabilities,
         origins,

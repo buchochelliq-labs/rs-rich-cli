@@ -7,3 +7,99 @@
 # them (without their file locations), and why; `items = ["*"]` takes every
 # item of the lint. Once the version is on crates.io the entries are spent:
 # the script says so, and they are removed.
+
+# rs-rich 0.1.0: the API review (#949). rs-rich moves from 0.0.x to 0.1.0, a
+# breaking bump under Cargo's rules, so semver_check.py's gate accepts these
+# changes without the entries; they are listed so each break is on record
+# with the maintainer's decision behind it.
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "module_missing"
+items = ["mod rich::traceback", "mod rich::pyformat"]
+why = "#949 items 16 and 21: `traceback` is a Rust-native reimagining, not a port (DIVERGENCES §19), and moved to `rich_ext::traceback`; `pyformat` is a port helper made private. `FormatValue` stays public as `rich::progress::FormatValue`; `float_repr` stays reachable, hidden, as `rich::float_repr` for rs-rich-ext"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "struct_missing"
+items = ["struct rich::traceback::Traceback", "struct rich::protocol::TargetCapabilities"]
+why = "#949 items 16 and 17: `Traceback` is `rich_ext::Traceback`; `TargetCapabilities` is `rich_plugin_api::environment::TargetCapabilities` (re-exported as `rich_ext::environment`). Output is unchanged"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "enum_missing"
+items = ["enum rich::protocol::Support"]
+why = "#949 item 17: `Support` is `rich_plugin_api::environment::Support` (re-exported as `rich_ext::environment`)"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "trait_missing"
+items = ["trait rich::protocol::RenderEnvironment", "trait rich::protocol::ConsoleEnvironment", "trait rich::protocol::OwnedTableRows"]
+why = "#949 items 17 and 20: the render environment and its console attachment are `rich_plugin_api::environment::{RenderEnvironment, ConsoleEnvironment}` (re-exported as `rich_ext::environment`), over core's new generic per-console slot `rich::protocol::ConsoleExtensions`; `OwnedTableRows` is `rich_ext::table::OwnedTableRows`, built on `Table::add_row_cells`"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "function_missing"
+items = ["function rich::pyformat::format", "function rich::pyformat::format_value", "function rich::pyformat::float_repr"]
+why = "#949 item 21: `pyformat` is private; `float_repr` is reachable as the hidden `rich::float_repr`, outside the API promise"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "inherent_method_missing"
+items = ["Json::escape_safe"]
+why = "#949 item 19: escape-safe JSON is `rich_ext::json::EscapeSafeJson` behind rs-rich-ext's `json-escape-safe` feature, built on `Json`'s public API with no new core hook"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "feature_missing"
+items = ["syntax-cache", "json-escape-safe"]
+why = "#949 items 18 and 19: both features are rs-rich-ext's (`syntax-cache`: `rich_ext::syntax_cache::CachingSyntectHighlighter`, installed through `ConsoleCodeHighlighting`; `json-escape-safe`: `EscapeSafeJson`). rs-rich-cli keeps both feature names, forwarding to rs-rich-ext. A default build is unchanged"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "enum_marked_non_exhaustive"
+items = ["enum RichError", "enum HighlightError", "enum ControlType", "enum ProgressColumn", "enum PrettyValue", "enum MetaValue", "enum ColorType", "enum ColorSystem", "enum LogLevel", "enum FormatValue"]
+why = "#949 items 1 and 2: errors and the upstream value sets that grow (or will) can gain a variant in a minor release. A `match` on them outside core needs a `_` arm. `Justify`, `Overflow`, `VerticalOverflow` and the complete-by-definition enums stay exhaustive (items 3 and 4)"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "struct_marked_non_exhaustive"
+items = ["struct JsonOptions", "struct LiveOptions", "struct ScopeOptions", "struct ColumnOptions", "struct TaskUpdate", "struct ReprLimits", "struct RegionInfo", "struct HighlightedCode", "struct HighlightedLine"]
+why = "#949 items 6 and 8: option structs that grow are built from `Default` (or `RegionInfo::new`, `HighlightedCode::new`, `HighlightedLine::new`) plus setters named after their fields; the fields stay readable. A struct literal outside core, `..Default::default()` included, moves to the setters"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "enum_marked_non_exhaustive"
+items = ["enum Support"]
+why = "#949 item 2, for `Support` now that it is rs-rich-ext's (item 17)"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "struct_marked_non_exhaustive"
+items = ["struct TargetCapabilities"]
+why = "#949 item 6, for `TargetCapabilities` now that it is rs-rich-ext's (item 17): built from its new `Default` (an 80x24 Unicode capture) plus setters"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "struct_marked_non_exhaustive"
+items = ["struct ConsoleOptions"]
+why = "#949 item 7: upstream's `ConsoleOptions` has grown over releases. It is built from `Default` or `Console::options` and changed with setters named after its fields or the `update_*` methods; the fields stay readable and assignable"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "trait_newly_sealed"
+items = ["trait LineRenderable", "trait ConsoleCodeHighlighting", "trait ConsoleRegions", "trait ConsoleExtensions"]
+why = "#949 item 9: extension methods on core's own types (`Console`, `Table`), implemented only by core, are sealed so methods can be added without a major. No crate in the workspace implemented them. (`ConsoleEnvironment` and `OwnedTableRows`, also on the list, moved to rs-rich-ext under items 17 and 20.) The open traits of item 10 say in their docs that they are meant to be implemented"

@@ -16,6 +16,82 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   (Cargo's caret holds them to `>=0.1.0, <0.2.0`), and `rs-rich` on PyPI
   is 0.1.0. `rab.yml` names the release 0.1.0.
 
+### rs-rich: the 0.1.0 API review (#949)
+
+The maintainer's decisions of 2026-12-04 on core's public API, item by item.
+Rendered output is unchanged: no golden fixture changed.
+
+**Moved out of core into rs-rich-ext**, or rs-rich-plugin-api for the render
+environment (not ports; no functionality lost):
+
+- `rich::traceback::Traceback` is `rich_ext::Traceback` (`rich_ext::traceback`).
+- `RenderEnvironment`, `TargetCapabilities` and `Support` are in
+  rs-rich-plugin-api's `rich_plugin_api::environment`, with
+  `ConsoleEnvironment` (`set_render_environment`, `render_environment`)
+  implemented for `Console` there; rs-rich-ext re-exports the module as
+  `rich_ext::environment`. Core keeps a generic type-keyed per-console slot,
+  `rich::protocol::ConsoleExtensions` (`set_extension::<T>`, `extension::<T>`),
+  that it never reads. rs-rich-art's image features and rs-rich-mermaid's
+  `mmdc` feature read the environment through rs-rich-plugin-api (optional in
+  rs-rich-art, behind `image`), not rs-rich-ext.
+- The `syntax-cache` feature is rs-rich-ext's:
+  `rich_ext::syntax_cache::CachingSyntectHighlighter`, a `CodeHighlighter`
+  installed through `ConsoleCodeHighlighting` (the registry's `syntect`
+  highlighter with the feature on). rs-rich-cli's `syntax-cache` forwards to it.
+- The `json-escape-safe` feature is rs-rich-ext's:
+  `rich_ext::json::EscapeSafeJson` wraps a `Json` (was `Json::escape_safe`),
+  built on `Json`'s public API with no new core hook. rs-rich-cli's
+  `json-escape-safe` forwards to it.
+- `OwnedTableRows` is `rich_ext::table::OwnedTableRows`, on `Table::add_row_cells`.
+- `rich::pyformat` is private. `FormatValue` is `rich::progress::FormatValue`;
+  `float_repr` stays reachable, hidden, for rs-rich-ext.
+
+**Room to grow** (items 1, 2, 6 and 8):
+
+- `#[non_exhaustive]` on `RichError`, `HighlightError`, `ControlType`,
+  `ProgressColumn`, `PrettyValue`, `MetaValue`, `ColorType`, `ColorSystem`,
+  `LogLevel` and `FormatValue` (and rs-rich-ext's `Support`): a `match` on
+  them outside core needs a `_` arm. `Justify`, `Overflow`,
+  `VerticalOverflow` and the complete-by-definition enums stay exhaustive.
+- `#[non_exhaustive]` on `JsonOptions`, `LiveOptions`, `ScopeOptions`,
+  `ColumnOptions`, `TaskUpdate`, `ReprLimits`, `RegionInfo` (and rs-rich-ext's
+  `TargetCapabilities`, which gains a `Default`): build them from `Default`
+  (or `RegionInfo::new`) with setters named after the fields, as in
+  `ColumnOptions::default().justify(Justify::Right).width(Some(8))`. The
+  fields stay readable.
+- `HighlightedCode` and `HighlightedLine` are `#[non_exhaustive]` with
+  constructors, `HighlightedCode::new(lines)` (`.background`,
+  `.default_style`) and `HighlightedLine::new(spans)` (`.newline_style`),
+  for highlighter plugins. `HighlightSpan`, `CodeHighlighting` and
+  `LayoutRender` stay plain data, as do upstream's dataclass-like types.
+
+**`ConsoleOptions`** (item 7) is `#[non_exhaustive]`: build it from
+`Default` or `Console::options()` and change it with the setters
+(`.max_width(40)`, `.justify(..)`, …) or `update_width` / `update_height` /
+`update_dimensions`. Its fields stay readable and assignable.
+
+**Traits** (items 9 and 10): `LineRenderable`, `ConsoleCodeHighlighting`,
+`ConsoleRegions` and `ConsoleExtensions` are sealed (only core implements
+them). `Renderable`, `Highlighter`, `CodeHighlighter`, `FenceRenderer`,
+`RegionSink`, `CustomProgressColumn`, `InputSource`, `Pager`, `ProxyTarget`
+and `RenderHook` say in their docs that they are open, meant to be
+implemented by users and plugins.
+
+**Threads** (item 12): `crates/rich/tests/auto_traits.rs` asserts at compile
+time which main types are `Send` and `Sync`, and the crate docs say so. No
+type changed: the wrapping renderables (`Panel`, `Padding`, `Align`, …) are
+still neither, pending item 11.
+
+**Public dependencies** (items 13 and 14): the crate docs say core follows
+`compact_str`'s major version (`CompactString` in `Segment::text`,
+`Color::name` and the `rich::CompactString` re-export) and `serde_json` 1.x
+(`Json::from_data`, `PrettyValue::from(&Value)`).
+
+**Documentation** (item 15): every public item of rs-rich is documented
+(204 were not, re-counted on this branch), following upstream's docstrings
+where it has them, and `#![deny(missing_docs)]` keeps it so. `Box`'s glyph
+fields are documented as a group, under a scoped `allow`.
+
 ### Infrastructure: rab v2.4.5
 
 - The vendored release kit moves to rab v2.4.5, the first rab release that rab

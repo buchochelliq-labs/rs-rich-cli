@@ -49,15 +49,11 @@ syntax = ["code", "dep:syntect"]
 # so this turns `code` on; they are highlighted by syntect only with `syntax`
 # (on by default).
 markdown = ["dep:pulldown-cmark", "code"]
-# Optional parser reuse; disabled in the default mirror (DIVERGENCES #23).
-syntax-cache = ["syntax"]
 # Oniguruma (C) as syntect's regex engine instead of pure-Rust fancy-regex:
 # faster highlighting, same grammars and themes (DIVERGENCES #26).
 onig = ["syntax", "syntect/regex-onig"]
 # The default build is the whole mirror: everything upstream `rich` has.
 default = ["syntax", "markdown"]
-# Explicit opt-in to JSON escape-aware display boundaries (DIVERGENCES #22).
-json-escape-safe = []
 
 [dependencies]
 terminal_size.workspace = true

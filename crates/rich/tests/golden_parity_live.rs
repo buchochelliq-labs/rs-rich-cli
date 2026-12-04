@@ -36,18 +36,17 @@ fn stream(value: &serde_json::Value) -> ProxyStream {
 fn options(case: &serde_json::Value) -> LiveOptions {
     let options = &case["options"];
     let flag = |key: &str, default: bool| options[key].as_bool().unwrap_or(default);
-    LiveOptions {
-        transient: flag("transient", false),
-        screen: flag("screen", false),
-        redirect_stdout: flag("redirect_stdout", true),
-        redirect_stderr: flag("redirect_stderr", true),
-        vertical_overflow: match options["vertical_overflow"].as_str() {
+    LiveOptions::default()
+        .transient(flag("transient", false))
+        .screen(flag("screen", false))
+        .redirect_stdout(flag("redirect_stdout", true))
+        .redirect_stderr(flag("redirect_stderr", true))
+        .vertical_overflow(match options["vertical_overflow"].as_str() {
             Some("crop") => VerticalOverflow::Crop,
             Some("visible") => VerticalOverflow::Visible,
             _ => VerticalOverflow::Ellipsis,
-        },
-        refresh_on_start: true,
-    }
+        })
+        .refresh_on_start(true)
 }
 
 fn column(spec: &serde_json::Value) -> ProgressColumn {

@@ -14,6 +14,9 @@ use crate::text::Text;
 
 /// Where a prompt reads its answers from. Upstream takes an optional `stream`
 /// argument for the same purpose.
+///
+/// This trait is open: it is meant to be implemented outside core, by users
+/// and plugins.
 pub trait InputSource {
     /// Read one line, without its trailing newline. `None` means end of input.
     fn read_line(&mut self) -> std::io::Result<Option<String>>;
@@ -163,6 +166,8 @@ pub struct ScriptedInput {
 }
 
 impl ScriptedInput {
+    /// Answers read in turn from `lines`; once they run out, there are none
+    /// (`read_line` returns `None`), as at the end of input.
     pub fn new(lines: impl IntoIterator<Item = impl Into<String>>) -> Self {
         ScriptedInput {
             lines: lines
@@ -324,6 +329,7 @@ impl std::fmt::Debug for Prompt {
 }
 
 impl Prompt {
+    /// A prompt asking `prompt` (console markup), with no choices and no default.
     pub fn new(prompt: impl Into<String>) -> Self {
         Prompt {
             base: PromptBase::new(prompt, None),
@@ -462,6 +468,7 @@ pub struct Confirm {
 }
 
 impl Confirm {
+    /// A yes/no prompt asking `prompt` (console markup), with choices `y` and `n`.
     pub fn new(prompt: impl Into<String>) -> Self {
         Confirm {
             base: PromptBase::new(prompt, Some(vec!["y".to_string(), "n".to_string()])),
@@ -475,11 +482,15 @@ impl Confirm {
         self
     }
 
+    /// Show the default after the question (upstream `show_default`, on by
+    /// default).
     pub fn show_default(mut self, show: bool) -> Self {
         self.base.show_default = show;
         self
     }
 
+    /// Show the choices after the question (upstream `show_choices`, on by
+    /// default).
     pub fn show_choices(mut self, show: bool) -> Self {
         self.base.show_choices = show;
         self
@@ -505,10 +516,13 @@ impl Confirm {
         }
     }
 
+    /// Ask on standard input, re-asking until the answer is `y` or `n`.
     pub fn ask(&self, console: &Console, default: Option<bool>) -> std::io::Result<bool> {
         self.ask_from(console, &mut StdinInput, default)
     }
 
+    /// Ask, reading answers from `input`, re-asking until the answer is `y` or
+    /// `n`.
     pub fn ask_from(
         &self,
         console: &Console,
@@ -593,12 +607,15 @@ fn without_digit_underscores(value: &str) -> Option<String> {
 macro_rules! numeric_prompt {
     ($name:ident, $ty:ty, $message:expr) => {
         impl $name {
+            /// A prompt asking `prompt` (console markup), with no default.
             pub fn new(prompt: impl Into<String>) -> Self {
                 $name {
                     base: PromptBase::new(prompt, None),
                 }
             }
 
+            /// Show the default after the question (upstream `show_default`, on by
+            /// default).
             pub fn show_default(mut self, show: bool) -> Self {
                 self.base.show_default = show;
                 self
@@ -625,10 +642,13 @@ macro_rules! numeric_prompt {
                     .ok_or_else(|| InvalidResponse($message.to_string()))
             }
 
+            /// Ask on standard input, re-asking until the answer is a number.
             pub fn ask(&self, console: &Console, default: Option<$ty>) -> std::io::Result<$ty> {
                 self.ask_from(console, &mut StdinInput, default)
             }
 
+            /// Ask, reading answers from `input`, re-asking until the answer is a
+            /// number.
             pub fn ask_from(
                 &self,
                 console: &Console,

@@ -12,7 +12,7 @@ use pyo3::types::{PyBytes, PyDict, PyList};
 use rich::ColorSystem;
 use rich::color::ColorTriplet;
 use rich::console::{Console as CoreConsole, ConsoleOptions as CoreOptions};
-use rich::protocol::{Renderable, Support, TargetCapabilities};
+use rich::protocol::Renderable;
 use rich::segment::Segment as CoreSegment;
 use rich::theme::Theme as CoreTheme;
 use rich_ext::a11y::contrast::{self, CheckOptions, Deficiency, Finding, FindingKind};
@@ -23,6 +23,7 @@ use rich_ext::capabilities::{
     Report as CoreReport, SystemEnvironment,
 };
 use rich_ext::encoding::Encoding;
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::fidelity::{self, Fidelity, FidelityFacts, Policy};
 use rich_ext::target::{
     CapabilityOrigin, RenderTarget as CoreTarget, TargetKind, TargetObservations, TargetOverrides,
@@ -99,6 +100,7 @@ fn color_system_name(value: Option<ColorSystem>) -> Option<&'static str> {
         ColorSystem::EightBit => "256",
         ColorSystem::Standard => "standard",
         ColorSystem::Windows => "windows",
+        other => unreachable!("a colour system rich does not have: {other:?}"),
     })
 }
 
@@ -1133,15 +1135,14 @@ impl RenderTarget {
         sixel: &str,
         theme: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Self> {
-        let caps = TargetCapabilities {
-            width: width.min(crate::limits::MAX_CONSOLE_WIDTH),
-            height,
-            color_system: self::color_system(color_system)?,
-            interactive,
-            unicode,
-            hyperlinks,
-            sixel: support(sixel)?,
-        };
+        let caps = TargetCapabilities::default()
+            .width(width.min(crate::limits::MAX_CONSOLE_WIDTH))
+            .height(height)
+            .color_system(self::color_system(color_system)?)
+            .interactive(interactive)
+            .unicode(unicode)
+            .hyperlinks(hyperlinks)
+            .sixel(support(sixel)?);
         let inner = CoreTarget::new(target_kind(kind)?, caps, theme_arg(theme)?);
         Ok(RenderTarget { inner })
     }
@@ -1154,13 +1155,13 @@ impl RenderTarget {
     /// The capabilities after the kind's rules (a plain stream has no colour).
     #[getter]
     fn capabilities<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
-        let c = rich::protocol::RenderEnvironment::capabilities(&self.inner);
+        let c = rich_ext::environment::RenderEnvironment::capabilities(&self.inner);
         capabilities_dict(py, &c)
     }
 
     /// Render any renderable to a string for this target.
     fn text(&self, py: Python<'_>, renderable: &Bound<'_, PyAny>) -> PyResult<String> {
-        let c = rich::protocol::RenderEnvironment::capabilities(&self.inner);
+        let c = rich_ext::environment::RenderEnvironment::capabilities(&self.inner);
         common::scoped(py, c.width, c.height, c.interactive, || {
             let value = renderable::to_renderable(renderable, None)?;
             Ok(self.inner.text(value.as_ref()))
@@ -1174,7 +1175,7 @@ impl RenderTarget {
         py: Python<'_>,
         renderable: &Bound<'_, PyAny>,
     ) -> PyResult<super::frame::Frame> {
-        let c = rich::protocol::RenderEnvironment::capabilities(&self.inner);
+        let c = rich_ext::environment::RenderEnvironment::capabilities(&self.inner);
         common::scoped(py, c.width, c.height, c.interactive, || {
             let value = renderable::to_renderable(renderable, None)?;
             Ok(super::frame::Frame::from_core(
@@ -1189,7 +1190,7 @@ impl RenderTarget {
         py: Python<'py>,
         renderable: &Bound<'py, PyAny>,
     ) -> PyResult<Bound<'py, PyList>> {
-        let c = rich::protocol::RenderEnvironment::capabilities(&self.inner);
+        let c = rich_ext::environment::RenderEnvironment::capabilities(&self.inner);
         let segments = common::scoped(py, c.width, c.height, c.interactive, || {
             let value = renderable::to_renderable(renderable, None)?;
             Ok(self.inner.segments(value.as_ref()))

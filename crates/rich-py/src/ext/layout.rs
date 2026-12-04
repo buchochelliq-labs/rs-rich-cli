@@ -442,7 +442,7 @@ impl LiveCoordinator {
         py: Python<'_>,
         renderable: &Bound<'_, PyAny>,
     ) -> PyResult<Vec<CoreSegment>> {
-        let c = rich::protocol::RenderEnvironment::capabilities(&self.target);
+        let c = rich_ext::environment::RenderEnvironment::capabilities(&self.target);
         common::scoped(py, c.width, c.height, c.interactive, || {
             let value = renderable::to_renderable(renderable, None)?;
             Ok(self.target.segments(value.as_ref()))
@@ -453,15 +453,14 @@ impl LiveCoordinator {
 fn default_target() -> rich_ext::target::RenderTarget {
     rich_ext::target::RenderTarget::new(
         rich_ext::target::TargetKind::Terminal,
-        rich::protocol::TargetCapabilities {
-            width: 80,
-            height: 24,
-            color_system: Some(rich::ColorSystem::Truecolor),
-            interactive: true,
-            unicode: true,
-            hyperlinks: true,
-            sixel: rich::protocol::Support::Unsupported,
-        },
+        rich_ext::environment::TargetCapabilities::default()
+            .width(80)
+            .height(24)
+            .color_system(Some(rich::ColorSystem::Truecolor))
+            .interactive(true)
+            .unicode(true)
+            .hyperlinks(true)
+            .sixel(rich_ext::environment::Support::Unsupported),
         rich::theme::Theme::default_theme(),
     )
 }
@@ -592,7 +591,7 @@ impl LiveCoordinator {
                 .bind(py)
                 .call1((left.as_secs_f64(),))
                 .and_then(|value| {
-                    let c = rich::protocol::RenderEnvironment::capabilities(&target);
+                    let c = rich_ext::environment::RenderEnvironment::capabilities(&target);
                     common::scoped(py, c.width, c.height, c.interactive, || {
                         let value = renderable::to_renderable(&value, None)?;
                         Ok(target.segments(value.as_ref()))

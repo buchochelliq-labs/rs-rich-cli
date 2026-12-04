@@ -1,21 +1,20 @@
 #[cfg(feature = "art")]
 mod images {
-    use rich::protocol::{RenderEnvironment, Support, TargetCapabilities};
     use rich::{ColorSystem, Panel, Theme};
     use rich_art::{ImageArt, ImageMode};
+    use rich_ext::environment::{RenderEnvironment, Support, TargetCapabilities};
     use rich_ext::target::{RenderTarget, TargetKind};
     fn target(kind: TargetKind) -> RenderTarget {
         RenderTarget::new(
             kind,
-            TargetCapabilities {
-                width: 10,
-                height: 8,
-                color_system: Some(ColorSystem::Truecolor),
-                interactive: true,
-                unicode: true,
-                hyperlinks: false,
-                sixel: Support::Unsupported,
-            },
+            TargetCapabilities::default()
+                .width(10)
+                .height(8)
+                .color_system(Some(ColorSystem::Truecolor))
+                .interactive(true)
+                .unicode(true)
+                .hyperlinks(false)
+                .sixel(Support::Unsupported),
             Theme::default_theme(),
         )
     }

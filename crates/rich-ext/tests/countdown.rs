@@ -2,7 +2,6 @@
 use std::cell::RefCell;
 use std::time::Duration;
 
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Console, Renderable, Theme};
 use rich_ext::a11y::{AccessibilityPolicy, Status, SymbolSet};
 use rich_ext::cancel::CancelToken;
@@ -10,6 +9,7 @@ use rich_ext::countdown::{
     Backoff, CountdownBar, CountdownWait, Motion, RateLimit, RetryStatus, WaitOutcome,
     remaining_label,
 };
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::live::LiveCoordinator;
 use rich_ext::target::{RenderTarget, TargetKind};
 
@@ -36,15 +36,14 @@ fn color(width: usize, renderable: &dyn Renderable) -> String {
 fn target(kind: TargetKind, interactive: bool) -> RenderTarget {
     RenderTarget::new(
         kind,
-        TargetCapabilities {
-            width: 60,
-            height: 10,
-            color_system: None,
-            interactive,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(60)
+            .height(10)
+            .color_system(None)
+            .interactive(interactive)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         Theme::default_theme(),
     )
 }

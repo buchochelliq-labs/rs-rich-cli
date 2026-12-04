@@ -209,7 +209,7 @@ fn golden_fixtures_encode_exactly() {
 
 #[test]
 fn render_target_frame_matches_text() {
-    use rich::protocol::{Support, TargetCapabilities};
+    use rich_ext::environment::{Support, TargetCapabilities};
     use rich_ext::target::{RenderTarget, TargetKind};
     for kind in [
         TargetKind::Terminal,
@@ -217,15 +217,14 @@ fn render_target_frame_matches_text() {
         TargetKind::Capture,
         TargetKind::Html,
     ] {
-        let capabilities = TargetCapabilities {
-            width: 50,
-            height: 20,
-            color_system: Some(ColorSystem::Truecolor),
-            interactive: true,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        };
+        let capabilities = TargetCapabilities::default()
+            .width(50)
+            .height(20)
+            .color_system(Some(ColorSystem::Truecolor))
+            .interactive(true)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported);
         let target = RenderTarget::new(kind, capabilities, rich::Theme::default());
         for (name, renderable) in renderables() {
             let frame = target.frame(renderable.as_ref());

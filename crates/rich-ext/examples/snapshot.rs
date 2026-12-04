@@ -1,5 +1,5 @@
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Text, Theme};
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::{
     target::{RenderTarget, TargetKind},
     testing::RenderSnapshot,
@@ -7,15 +7,14 @@ use rich_ext::{
 fn main() {
     let target = RenderTarget::new(
         TargetKind::Capture,
-        TargetCapabilities {
-            width: 40,
-            height: 10,
-            color_system: Some(ColorSystem::Truecolor),
-            interactive: false,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(40)
+            .height(10)
+            .color_system(Some(ColorSystem::Truecolor))
+            .interactive(false)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         Theme::default_theme(),
     );
     println!(

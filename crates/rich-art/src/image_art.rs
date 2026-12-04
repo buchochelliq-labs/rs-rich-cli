@@ -34,8 +34,9 @@ use std::sync::Arc;
 use image::{DynamicImage, GenericImageView, Rgb, RgbImage, Rgba, RgbaImage, imageops::FilterType};
 
 use rich::console::{Console, ConsoleOptions};
-use rich::protocol::{ConsoleEnvironment, RenderEnvironment, Renderable, Support};
+use rich::protocol::Renderable;
 use rich::segment::Segment;
+use rich_plugin_api::environment::{ConsoleEnvironment, RenderEnvironment, Support};
 
 use crate::ascii::AsciiArt;
 use crate::block::BlockArt;
@@ -2101,19 +2102,18 @@ mod tests {
 
     #[test]
     fn explicit_sixel_tells_redirection_from_an_unrecognised_terminal() {
-        use rich::protocol::{RenderEnvironment, Support, TargetCapabilities};
+        use rich_plugin_api::environment::{RenderEnvironment, Support, TargetCapabilities};
         struct Target(bool, Support);
         impl RenderEnvironment for Target {
             fn capabilities(&self) -> TargetCapabilities {
-                TargetCapabilities {
-                    width: 8,
-                    height: 8,
-                    color_system: Some(ColorSystem::Truecolor),
-                    interactive: self.0,
-                    unicode: true,
-                    hyperlinks: false,
-                    sixel: self.1,
-                }
+                TargetCapabilities::default()
+                    .width(8)
+                    .height(8)
+                    .color_system(Some(ColorSystem::Truecolor))
+                    .interactive(self.0)
+                    .unicode(true)
+                    .hyperlinks(false)
+                    .sixel(self.1)
             }
         }
         let console = console(true);

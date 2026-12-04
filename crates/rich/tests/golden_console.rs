@@ -68,6 +68,7 @@ fn system_name(system: Option<ColorSystem>) -> String {
         Some(ColorSystem::EightBit) => "256",
         Some(ColorSystem::Truecolor) => "truecolor",
         Some(ColorSystem::Windows) => "windows",
+        Some(other) => panic!("unexpected colour system {other:?}"),
     }
     .to_string()
 }

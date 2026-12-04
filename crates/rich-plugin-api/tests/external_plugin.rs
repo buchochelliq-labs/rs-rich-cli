@@ -53,10 +53,9 @@ impl CodeHighlighter for Plain {
         _language: Option<&str>,
         _theme: &str,
     ) -> Result<HighlightedCode, HighlightError> {
-        Ok(HighlightedCode {
-            lines: code.split('\n').map(|_| Default::default()).collect(),
-            ..Default::default()
-        })
+        Ok(HighlightedCode::new(
+            code.split('\n').map(|_| Default::default()).collect(),
+        ))
     }
     fn default_theme(&self) -> &str {
         "plain"

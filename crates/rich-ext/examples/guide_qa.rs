@@ -6,10 +6,10 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Console, Panel, Renderable, Table, Text, Theme};
 use rich_ext::ConsoleExt;
 use rich_ext::capabilities::ColorDepth;
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::qa::bench::{
     BenchRun, CompareOptions, ComparisonView, Measurement, bench_renderable, compare,
 };
@@ -119,15 +119,14 @@ fn show_explain(console: &Console) {
     // A 16-colour, ASCII-only terminal, 24 columns wide.
     let target = RenderTarget::new(
         TargetKind::Terminal,
-        TargetCapabilities {
-            width: 24,
-            height: 24,
-            color_system: Some(ColorSystem::Standard),
-            interactive: true,
-            unicode: false,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(24)
+            .height(24)
+            .color_system(Some(ColorSystem::Standard))
+            .interactive(true)
+            .unicode(false)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         Theme::default_theme(),
     );
     let explanation = explain(&table, &target);

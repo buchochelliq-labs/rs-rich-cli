@@ -112,16 +112,15 @@ impl DataColumn {
         overflow: &str,
         format: Option<Py<PyAny>>,
     ) -> PyResult<Self> {
-        let options = ColumnOptions {
-            justify: crate::convert::justify(Some(justify))?,
-            width,
-            min_width,
-            max_width,
-            ratio,
-            no_wrap,
-            overflow: crate::convert::overflow(overflow)?,
-            style: common::style(style)?.unwrap_or_default(),
-        };
+        let options = ColumnOptions::default()
+            .justify(crate::convert::justify(Some(justify))?)
+            .width(width)
+            .min_width(min_width)
+            .max_width(max_width)
+            .ratio(ratio)
+            .no_wrap(no_wrap)
+            .overflow(crate::convert::overflow(overflow)?)
+            .style(common::style(style)?.unwrap_or_default());
         let mut inner = CoreColumn::new(header).options(options);
         if let Some(format) = format {
             let format = Arc::new(format);

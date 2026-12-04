@@ -6,8 +6,8 @@
 
 use std::path::PathBuf;
 
-use rich::protocol::{RenderEnvironment, Support, TargetCapabilities};
 use rich::{ColorSystem, Console, Panel, Renderable, Syntax, Table, Text, Theme};
+use rich_ext::environment::{RenderEnvironment, Support, TargetCapabilities};
 use rich_ext::layout::{
     Alignment, Axis, Constraint, LayoutNode, OverflowPolicy, Overflowing, allocate,
 };
@@ -89,15 +89,14 @@ fn dashboard() -> LayoutNode {
 // --8<-- [start:target]
 /// A destination described in full by the caller: nothing is detected.
 fn target(kind: TargetKind, width: usize, height: usize) -> RenderTarget {
-    let capabilities = TargetCapabilities {
-        width,
-        height,
-        color_system: Some(ColorSystem::Standard),
-        interactive: true,
-        unicode: true,
-        hyperlinks: true,
-        sixel: Support::Unsupported,
-    };
+    let capabilities = TargetCapabilities::default()
+        .width(width)
+        .height(height)
+        .color_system(Some(ColorSystem::Standard))
+        .interactive(true)
+        .unicode(true)
+        .hyperlinks(true)
+        .sixel(Support::Unsupported);
     // Policy is applied here: a PlainStream drops colour and links, anything
     // but a Terminal or Custom target is non-interactive.
     RenderTarget::new(kind, capabilities, Theme::default_theme())

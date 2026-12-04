@@ -19,7 +19,7 @@ Things that should work and do not.
 
 **Scope.** Default builds match upstream: narrow output may wrap or crop inside
 an escape, and `--width` crops overlong JSON lines. The optional, off-by-default
-`json-escape-safe` Cargo feature avoids partial escapes when cropping and keeps
+`json-escape-safe` Cargo feature (rs-rich-cli's and rs-rich-ext's) avoids partial escapes when cropping and keeps
 escapes together when folding at widths that can fit them. See
 [DIVERGENCES §22](DIVERGENCES.md#22-escape-safe-json-presentation-json-escape-safe).
 Neither mode promises machine-readable output; use the original JSON with `jq`
@@ -164,7 +164,8 @@ is not guessed: select its byte order explicitly or convert to UTF-8. See
 
 ### Syntax parsing remains costly for varied source
 
-The off-by-default 0.0.4 `syntax-cache` Cargo feature helps repeated boilerplate
+The off-by-default 0.0.4 `syntax-cache` Cargo feature (rs-rich-ext's, and
+rs-rich-cli's, since 0.1.0) helps repeated boilerplate
 whose parser state stays unchanged. The off-by-default `onig` feature (0.0.11)
 makes all highlighting 2–4× faster by using Oniguruma, at the cost of a C build
 dependency. Default builds use uncached Syntect. Measured real-source files showed essentially unchanged runtime;

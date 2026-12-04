@@ -13,9 +13,9 @@
 // starts, so the event plumbing is unused there.
 #![cfg_attr(target_os = "wasi", allow(dead_code))]
 use super::{Cli, ExitClass, render_target, run_once, watch_fingerprint};
-use rich::protocol::{RenderEnvironment, TargetCapabilities};
 use rich::rule::Rule;
 use rich::{Segment, Style};
+use rich_ext::environment::{RenderEnvironment, TargetCapabilities};
 use rich_ext::live::{LiveCoordinator, RegionId};
 use rich_ext::sanitize_terminal_controls;
 use rich_ext::target::{RenderTarget, TargetKind, TargetOverrides};

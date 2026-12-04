@@ -13,8 +13,8 @@ use pyo3::exceptions::{PyAssertionError, PyOSError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList, PyString};
 
-use rich::protocol::RenderEnvironment;
 use rich_ext::capabilities::ColorDepth;
+use rich_ext::environment::RenderEnvironment;
 use rich_ext::target::RenderTarget as CoreTarget;
 
 use rich_ext::a11y::AccessibleText;
@@ -82,15 +82,14 @@ fn to_py_data<T: serde::Serialize>(py: Python<'_>, value: &T) -> PyResult<Py<PyA
 fn capture_target(width: usize) -> CoreTarget {
     CoreTarget::new(
         rich_ext::target::TargetKind::Capture,
-        rich::protocol::TargetCapabilities {
-            width: width.clamp(1, crate::limits::MAX_CONSOLE_WIDTH),
-            height: 25,
-            color_system: Some(rich::ColorSystem::Truecolor),
-            interactive: false,
-            unicode: true,
-            hyperlinks: true,
-            sixel: rich::protocol::Support::Unsupported,
-        },
+        rich_ext::environment::TargetCapabilities::default()
+            .width(width.clamp(1, crate::limits::MAX_CONSOLE_WIDTH))
+            .height(25)
+            .color_system(Some(rich::ColorSystem::Truecolor))
+            .interactive(false)
+            .unicode(true)
+            .hyperlinks(true)
+            .sixel(rich_ext::environment::Support::Unsupported),
         rich::theme::Theme::default_theme(),
     )
 }

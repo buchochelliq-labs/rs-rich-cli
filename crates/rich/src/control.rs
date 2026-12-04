@@ -17,18 +17,31 @@ use crate::segment::Segment;
 /// integer arguments so a [`Control`] can be built and its escape string
 /// derived deterministically.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ControlType {
+    /// Ring the bell (BEL).
     Bell,
+    /// Move the cursor to the start of the line (CR).
     CarriageReturn,
+    /// Move the cursor to the top left of the screen.
     Home,
+    /// Clear the screen.
     Clear,
+    /// Show the cursor.
     ShowCursor,
+    /// Hide the cursor.
     HideCursor,
+    /// Switch to the alternate screen.
     EnableAltScreen,
+    /// Switch back from the alternate screen.
     DisableAltScreen,
+    /// Move the cursor up this many lines.
     CursorUp(u32),
+    /// Move the cursor down this many lines.
     CursorDown(u32),
+    /// Move the cursor right this many columns.
     CursorForward(u32),
+    /// Move the cursor left this many columns.
     CursorBackward(u32),
     /// Move to a zero-based column (rendered as `column + 1`).
     CursorMoveToColumn(u32),

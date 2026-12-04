@@ -4,9 +4,13 @@
 /// `NamedTuple` compares: by `x`, then `y`, `width` and `height`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Region {
+    /// The column of the left edge.
     pub x: usize,
+    /// The row of the top edge.
     pub y: usize,
+    /// The width in cells.
     pub width: usize,
+    /// The height in rows.
     pub height: usize,
 }
 

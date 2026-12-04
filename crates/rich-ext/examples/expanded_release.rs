@@ -1,6 +1,6 @@
 //! Write a real diagnostic/layout SVG and HTML to the requested directory.
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Text, Theme};
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::{
     diagnostic::{Diagnostic, SourceSnippet},
     event::{EventContext, EventView, Message, Severity, StructuredEvent, Value},
@@ -42,15 +42,14 @@ fn main() -> std::io::Result<()> {
     );
     let target = RenderTarget::new(
         TargetKind::Svg,
-        TargetCapabilities {
-            width: 80,
-            height: 13,
-            color_system: Some(ColorSystem::Truecolor),
-            interactive: false,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(80)
+            .height(13)
+            .color_system(Some(ColorSystem::Truecolor))
+            .interactive(false)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         Theme::default_theme(),
     );
     let segments = target.segments(&layout);

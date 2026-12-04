@@ -55,8 +55,8 @@
 //! `RICH_HEIGHT`. Booleans also accept `true/false/yes/no/on/off`. Invalid values
 //! are ignored and listed in [`Report::warnings`].
 
+use crate::environment::{Support, TargetCapabilities};
 use crate::target::{CapabilityOrigin, DetectedCapabilities, TargetObservations};
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Console, ConsoleOptions, Renderable, Segment, Table, Text};
 use std::collections::BTreeMap;
 use std::io::IsTerminal;
@@ -262,6 +262,8 @@ impl ColorDepth {
             Some(ColorSystem::Standard | ColorSystem::Windows) => ColorDepth::Ansi16,
             Some(ColorSystem::EightBit) => ColorDepth::Ansi256,
             Some(ColorSystem::Truecolor) => ColorDepth::TrueColor,
+            // A colour system core adds later: assume the fewest colours.
+            Some(_) => ColorDepth::Ansi16,
         }
     }
     /// Parse `none|16|256|truecolor` (also `0`, `24bit`, `8bit`).
@@ -988,15 +990,14 @@ impl Report {
     /// [`RenderTarget`](crate::target::RenderTarget). Sixel is `Confirmed` only
     /// when the user said so (an override or a `RICH_*` variable).
     pub fn to_target_capabilities(&self) -> TargetCapabilities {
-        TargetCapabilities {
-            width: self.width.value,
-            height: self.height.value,
-            color_system: self.color.value.color_system(),
-            interactive: self.interactive.value,
-            unicode: self.unicode.value,
-            hyperlinks: self.hyperlinks.value,
-            sixel: self.sixel_support(),
-        }
+        TargetCapabilities::default()
+            .width(self.width.value)
+            .height(self.height.value)
+            .color_system(self.color.value.color_system())
+            .interactive(self.interactive.value)
+            .unicode(self.unicode.value)
+            .hyperlinks(self.hyperlinks.value)
+            .sixel(self.sixel_support())
     }
 
     fn sixel_support(&self) -> Support {

@@ -206,6 +206,7 @@ fn meta_value_to_py(py: Python<'_>, value: &MetaValue) -> PyResult<Py<PyAny>> {
                 .collect::<PyResult<Vec<_>>>()?;
             pyo3::types::PyTuple::new(py, items)?.into_any().unbind()
         }
+        other => unreachable!("a meta value rich does not have: {other:?}"),
     })
 }
 

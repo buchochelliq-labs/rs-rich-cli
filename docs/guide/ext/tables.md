@@ -33,7 +33,7 @@ aggregates. The column decides how it looks:
 ```
 
 - `Column::new(header)` is left-justified. `.justify(..)` sets the
-  justification and `.options(ColumnOptions { .. })` sets any core column
+  justification and `.options(ColumnOptions::default().width(Some(10)))` sets any core column
   option (width, ratio, `no_wrap`, style, …).
 - `.format(|value| Text)` controls how a column displays its values, as here
   for milliseconds or with `rich_ext::format` for byte sizes. Aggregates are

@@ -11,6 +11,15 @@ use crate::measure::Measurement;
 use crate::segment::Segment;
 use crate::text::Text;
 
+/// The supertrait that seals [`LineRenderable`], [`ConsoleCodeHighlighting`],
+/// [`ConsoleRegions`] and [`ConsoleExtensions`]: public, so it can bound them,
+/// in a private module, so no other crate can implement it.
+mod sealed {
+    pub trait Sealed {}
+    impl Sealed for crate::console::Console {}
+    impl Sealed for crate::table::Table {}
+}
+
 /// Anything that can be rendered to a stream of [`Segment`]s within a width.
 ///
 /// The Rust equivalent of upstream's `__rich_console__(console, options)`
@@ -18,7 +27,12 @@ use crate::text::Text;
 /// `options` carry the available width (and, later, height/justify) the
 /// renderable must fit into. Newlines between lines are emitted as ordinary
 /// segments containing `\n`.
+///
+/// This trait is open: it is meant to be implemented outside core, by users
+/// and plugins.
 pub trait Renderable {
+    /// Render to segments that fit `options.max_width`. Port of
+    /// `__rich_console__`.
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment>;
 
     /// The `(minimum, maximum)` cell width this renderable wants. Port of
@@ -71,7 +85,10 @@ pub trait Renderable {
 /// Consumers can write each visual line immediately instead of collecting the
 /// complete segment stream. Implementations may still retain source data for
 /// measurement. This trait keeps streaming hooks out of inherent core APIs.
-pub trait LineRenderable: Renderable {
+///
+/// This trait is sealed: only core implements it (on its own types), so
+/// methods can be added to it without a breaking change.
+pub trait LineRenderable: Renderable + sealed::Sealed {
     /// Emit styled visual lines without trailing newlines, stopping immediately
     /// on the callback's first error. An empty segment represents a blank line;
     /// calling the callback zero times represents no output.
@@ -83,21 +100,14 @@ pub trait LineRenderable: Renderable {
     ) -> Result<(), E>;
 }
 
-/// Transfer already-owned table rows without cloning every cell string.
-///
-/// This extension point changes ownership only. Column definitions, measurement
-/// and rendering follow the table's existing rules, including missing/extra cells.
-/// Producers that parse into owned strings can release their row collection as
-/// they populate a table instead of retaining a second complete copy.
-pub trait OwnedTableRows {
-    fn extend_owned_rows(&mut self, rows: Vec<Vec<String>>) -> &mut Self;
-}
-
 /// A transformer that adds style spans to [`Text`] (e.g. syntax/number/URL
 /// highlighting). The Rust equivalent of upstream's `Highlighter` ABC.
 ///
 /// This is the primary *plugin* seam for the first slice: `rich-ext` registers
 /// [`Highlighter`]s onto a [`Console`] without the core knowing they exist.
+///
+/// This trait is open: it is meant to be implemented outside core, by users
+/// and plugins.
 pub trait Highlighter {
     /// Inspect `text` and apply any style spans in place.
     fn highlight(&self, text: &mut Text);
@@ -116,11 +126,13 @@ pub trait Highlighter {
 pub struct HighlightSpan {
     /// Byte range within the line (the line's text, without its `\n`).
     pub range: std::ops::Range<usize>,
+    /// The style of the range.
     pub style: crate::style::Style,
 }
 
 /// The spans of one source line, plus the style of the line break after it.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct HighlightedLine {
     /// Sorted, non-overlapping spans. Bytes no span covers take
     /// [`HighlightedCode::default_style`].
@@ -130,10 +142,30 @@ pub struct HighlightedLine {
     pub newline_style: Option<crate::style::Style>,
 }
 
+impl HighlightedLine {
+    /// A line with `spans` (sorted, non-overlapping byte ranges of the line)
+    /// and no style on its line break.
+    pub fn new(spans: Vec<HighlightSpan>) -> Self {
+        HighlightedLine {
+            spans,
+            newline_style: None,
+        }
+    }
+
+    /// Set `newline_style`: the style an engine gives the `\n` ending this line.
+    #[must_use]
+    pub fn newline_style(mut self, newline_style: Option<crate::style::Style>) -> Self {
+        self.newline_style = newline_style;
+        self
+    }
+}
+
 /// What a [`CodeHighlighter`] returns: one [`HighlightedLine`] per element of
 /// `code.split('\n')`, so a trailing newline yields a final empty line.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct HighlightedCode {
+    /// One highlighted line per element of `code.split('\n')`.
     pub lines: Vec<HighlightedLine>,
     /// The theme's background, if it has one. `Syntax` paints its block with it.
     pub background: Option<crate::color::Color>,
@@ -141,9 +173,36 @@ pub struct HighlightedCode {
     pub default_style: crate::style::Style,
 }
 
+impl HighlightedCode {
+    /// Highlighted code made of `lines`, one per element of `code.split('\n')`,
+    /// with no background and a plain default style.
+    pub fn new(lines: Vec<HighlightedLine>) -> Self {
+        HighlightedCode {
+            lines,
+            background: None,
+            default_style: crate::style::Style::default(),
+        }
+    }
+
+    /// Set `background`: the theme's background, if it has one.
+    #[must_use]
+    pub fn background(mut self, background: Option<crate::color::Color>) -> Self {
+        self.background = background;
+        self
+    }
+
+    /// Set `default_style`: the style for text no span covers.
+    #[must_use]
+    pub fn default_style(mut self, default_style: crate::style::Style) -> Self {
+        self.default_style = default_style;
+        self
+    }
+}
+
 /// Why a [`CodeHighlighter`] could not highlight. An unknown *language* is not an
 /// error: highlighters fall back to plain text.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum HighlightError {
     /// The theme name is not one this highlighter provides.
     UnknownTheme(String),
@@ -195,15 +254,16 @@ impl std::error::Error for HighlightError {}
 ///         let bold = Style::parse("bold").unwrap();
 ///         let lines = code
 ///             .split('\n')
-///             .map(|line| HighlightedLine {
-///                 spans: vec![HighlightSpan { range: 0..line.len(), style: bold.clone() }]
-///                     .into_iter()
-///                     .filter(|span| !span.range.is_empty())
-///                     .collect(),
-///                 newline_style: None,
+///             .map(|line| {
+///                 HighlightedLine::new(
+///                     vec![HighlightSpan { range: 0..line.len(), style: bold.clone() }]
+///                         .into_iter()
+///                         .filter(|span| !span.range.is_empty())
+///                         .collect(),
+///                 )
 ///             })
 ///             .collect();
-///         Ok(HighlightedCode { lines, ..Default::default() })
+///         Ok(HighlightedCode::new(lines))
 ///     }
 ///     fn default_theme(&self) -> &str { "bold" }
 ///     fn themes(&self) -> Vec<String> { vec!["bold".into()] }
@@ -219,6 +279,9 @@ impl std::error::Error for HighlightError {}
 /// assert!(out.contains("\x1b[1mx = 1"));
 /// # }
 /// ```
+///
+/// This trait is open: it is meant to be implemented outside core, by users
+/// and plugins.
 pub trait CodeHighlighter: Send + Sync {
     /// Highlight `code`. `language` is a name or file extension (`"rust"`,
     /// `"rs"`); `None` means plain text. `theme` is one of [`themes`](Self::themes).
@@ -264,6 +327,9 @@ pub trait CodeHighlighter: Send + Sync {
 /// The fence body comes from the document, so treat it as untrusted: whatever
 /// text of it an implementation echoes must not carry terminal control
 /// sequences.
+///
+/// This trait is open: it is meant to be implemented outside core, by users
+/// and plugins.
 pub trait FenceRenderer: Send + Sync {
     /// Render the body of a fence whose info string starts with `language`, or
     /// return `None` to decline. The returned segments fit `options.max_width`
@@ -281,6 +347,7 @@ pub trait FenceRenderer: Send + Sync {
 /// See [`ConsoleCodeHighlighting`].
 #[derive(Clone)]
 pub struct CodeHighlighting {
+    /// The highlighter.
     pub highlighter: std::sync::Arc<dyn CodeHighlighter>,
     /// One of `highlighter`'s themes; `None` is its default theme.
     pub theme: Option<String>,
@@ -304,40 +371,46 @@ impl std::fmt::Debug for CodeHighlighting {
 /// setting. In a build with core's `code` feature but not `syntax` there is
 /// no default engine, and this is how code gets highlighted at all; without
 /// one, code renders plain.
-pub trait ConsoleCodeHighlighting {
+///
+/// This trait is sealed: only core implements it (on its own types), so
+/// methods can be added to it without a breaking change.
+pub trait ConsoleCodeHighlighting: sealed::Sealed {
+    /// Make `value` the console's default code highlighting; `None` removes it.
     fn set_code_highlighting(&mut self, value: Option<CodeHighlighting>);
+    /// The console's default code highlighting, if it has one.
     fn code_highlighting(&self) -> Option<&CodeHighlighting>;
 }
 
-/// Evidence for an optional output protocol; inference is not confirmation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Support {
-    Unsupported,
-    Inferred,
-    Confirmed,
-}
-
-/// Immutable destination capabilities supplied by an extension. No detection or I/O.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TargetCapabilities {
-    pub width: usize,
-    pub height: usize,
-    pub color_system: Option<crate::color::ColorSystem>,
-    pub interactive: bool,
-    pub unicode: bool,
-    pub hyperlinks: bool,
-    pub sixel: Support,
-}
-
-/// Optional context shared by nested renderables without changing their protocol.
-pub trait RenderEnvironment: Send + Sync {
-    fn capabilities(&self) -> TargetCapabilities;
-}
-
-/// Attach/query a per-console immutable extension environment.
-pub trait ConsoleEnvironment {
-    fn set_render_environment(&mut self, value: Option<std::sync::Arc<dyn RenderEnvironment>>);
-    fn render_environment(&self) -> Option<&dyn RenderEnvironment>;
+/// A per-console slot for values extensions keep on a [`Console`], one per
+/// type. Not part of upstream.
+///
+/// Core never reads these values: they exist so that an extension (such as
+/// rs-rich-ext's render targets) can hand context to the renderables it
+/// nests, through the console they render on, without core knowing the
+/// type. A value is shared by the console's clones.
+///
+/// ```
+/// use rich::Console;
+/// use rich::protocol::ConsoleExtensions;
+///
+/// struct Dpi(u32);
+///
+/// let mut console = Console::new();
+/// assert!(console.extension::<Dpi>().is_none());
+/// console.set_extension(Some(Dpi(96)));
+/// assert_eq!(console.clone().extension::<Dpi>().map(|dpi| dpi.0), Some(96));
+/// console.set_extension::<Dpi>(None);
+/// assert!(console.extension::<Dpi>().is_none());
+/// ```
+///
+/// This trait is sealed: only core implements it (on its own types), so
+/// methods can be added to it without a breaking change.
+pub trait ConsoleExtensions: sealed::Sealed {
+    /// Keep `value` as this console's value of type `T`, replacing any it
+    /// had; `None` removes it.
+    fn set_extension<T: std::any::Any + Send + Sync>(&mut self, value: Option<T>);
+    /// This console's value of type `T`, if one was set.
+    fn extension<T: std::any::Any + Send + Sync>(&self) -> Option<&T>;
 }
 
 /// What a semantic region is: the role a renderable reports for the cells it
@@ -350,15 +423,29 @@ pub enum RegionRole {
     /// A [`Table`](crate::table::Table), title and caption included.
     Table,
     /// A header cell of column `column` (from 0).
-    TableHeader { column: usize },
+    TableHeader {
+        /// The column, from 0.
+        column: usize,
+    },
     /// A body cell: row `row` of the table's rows, column `column` (from 0).
-    TableCell { row: usize, column: usize },
+    TableCell {
+        /// The row of the table's rows, from 0.
+        row: usize,
+        /// The column, from 0.
+        column: usize,
+    },
     /// A footer cell of column `column` (from 0).
-    TableFooter { column: usize },
+    TableFooter {
+        /// The column, from 0.
+        column: usize,
+    },
     /// A [`Rule`](crate::rule::Rule).
     Rule,
     /// A Markdown heading, `level` 1 to 6.
-    Heading { level: u8 },
+    Heading {
+        /// The level, 1 to 6.
+        level: u8,
+    },
     /// A Markdown code block.
     Code,
     /// A hyperlink. Core reports links through [`Style::link`](crate::style::Style::link),
@@ -371,13 +458,18 @@ pub enum RegionRole {
 /// A region a renderable reports: its role, and an optional label (a panel's
 /// title, a heading's text) and link target.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RegionInfo {
+    /// What the region is.
     pub role: RegionRole,
+    /// A label, such as a panel's title or a heading's text.
     pub label: Option<String>,
+    /// A link target the region points to.
     pub link: Option<String>,
 }
 
 impl RegionInfo {
+    /// A region with `role` and no label or link.
     pub fn new(role: RegionRole) -> Self {
         RegionInfo {
             role,
@@ -393,6 +485,7 @@ impl RegionInfo {
         self
     }
 
+    /// With `link` as its link target.
     pub fn link(mut self, link: impl Into<String>) -> Self {
         self.link = Some(link.into());
         self
@@ -420,6 +513,9 @@ pub const REGION_META_KEY: &str = "rich.region";
 /// renders, so the terminal bytes do not change; it does make styles compare
 /// unequal, so a consumer that merges equal styles (HTML export) should read
 /// the tags and strip them first, as `rich_ext::frame` does.
+///
+/// This trait is open: it is meant to be implemented outside core, by users
+/// and plugins.
 pub trait RegionSink: Send + Sync {
     /// A region starts. Return an id unique within this sink.
     fn enter(&self, region: RegionInfo) -> RegionId;
@@ -428,8 +524,13 @@ pub trait RegionSink: Send + Sync {
 }
 
 /// Attach/query a console's [`RegionSink`].
-pub trait ConsoleRegions {
+///
+/// This trait is sealed: only core implements it (on its own types), so
+/// methods can be added to it without a breaking change.
+pub trait ConsoleRegions: sealed::Sealed {
+    /// Install `value` as the console's region sink; `None` removes it.
     fn set_region_sink(&mut self, value: Option<std::sync::Arc<dyn RegionSink>>);
+    /// The console's region sink, if it has one.
     fn region_sink(&self) -> Option<&dyn RegionSink>;
 }
 
@@ -440,6 +541,7 @@ pub struct RegionGuard<'a> {
 }
 
 impl RegionGuard<'_> {
+    /// The id the sink gave the region.
     pub fn id(&self) -> RegionId {
         self.id
     }

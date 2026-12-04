@@ -16,7 +16,6 @@ use syntect::highlighting::{
 use syntect::parsing::{SyntaxReference, SyntaxSet};
 use syntect::util::LinesWithEndings;
 
-#[cfg(not(feature = "syntax-cache"))]
 use syntect::easy::HighlightLines;
 
 use crate::color::Color;
@@ -36,6 +35,8 @@ pub(crate) const DEFAULT_THEME: &str = "base16-ocean.dark";
 pub struct SyntectHighlighter;
 
 impl SyntectHighlighter {
+    /// The highlighter (it holds nothing: the grammars and themes load once, on
+    /// first use).
     pub fn new() -> Self {
         SyntectHighlighter
     }
@@ -47,12 +48,12 @@ impl SyntectHighlighter {
     }
 }
 
-pub(crate) fn syntax_set() -> &'static SyntaxSet {
+fn syntax_set() -> &'static SyntaxSet {
     static SET: OnceLock<SyntaxSet> = OnceLock::new();
     SET.get_or_init(SyntaxSet::load_defaults_newlines)
 }
 
-pub(crate) fn theme_set() -> &'static ThemeSet {
+fn theme_set() -> &'static ThemeSet {
     static SET: OnceLock<ThemeSet> = OnceLock::new();
     SET.get_or_init(ThemeSet::load_defaults)
 }
@@ -383,10 +384,7 @@ impl CodeHighlighter for SyntectHighlighter {
 
         let syntaxes = syntax_set();
         let syntax = resolve(language);
-        #[cfg(not(feature = "syntax-cache"))]
         let mut highlighter = HighlightLines::new(syntax, syn_theme);
-        #[cfg(feature = "syntax-cache")]
-        let mut highlighter = super::cache::CachedHighlighter::new(syntax, syn_theme);
 
         let mut lines = Vec::new();
         for line in LinesWithEndings::from(code) {

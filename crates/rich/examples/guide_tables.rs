@@ -61,13 +61,11 @@ fn column_options(console: &Console) {
     // Or set everything at once, as upstream's add_column(**kwargs).
     table.add_column_with(
         Text::styled("Size", "bold cyan"),
-        ColumnOptions {
-            justify: Justify::Right,
-            width: Some(7),
-            no_wrap: true,
-            style: Style::parse("green").unwrap(),
-            ..ColumnOptions::default()
-        },
+        ColumnOptions::default()
+            .justify(Justify::Right)
+            .width(Some(7))
+            .no_wrap(true)
+            .style(Style::parse("green").unwrap()),
     );
 
     table.add_row(&["1", "alpha", "short", "1.2 kB"]);

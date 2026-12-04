@@ -11,7 +11,9 @@ use crate::color::{ANSI_BASE_PALETTE, Color, ColorTriplet, ColorType};
 /// `rich.terminal_theme.TerminalTheme` (the fields the exporters use).
 #[derive(Debug, Clone)]
 pub struct TerminalTheme {
+    /// The background colour.
     pub background: ColorTriplet,
+    /// The foreground colour.
     pub foreground: ColorTriplet,
     /// The 16 standard ANSI colors (indices 0–15).
     pub ansi: [ColorTriplet; 16],

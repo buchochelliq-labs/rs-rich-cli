@@ -279,7 +279,7 @@ Interactive components copy through `rich_interact::clipboard`: see
   ceiling for `Fidelity::select`.
 - **Sixel is inferred, not confirmed.** `to_target_capabilities` reports
   Sixel as confirmed only when an override or `RICH_*` variable says so.
-- **Core `TargetCapabilities` has no animation fact.** When selecting from
+- **`TargetCapabilities` has no animation fact.** When selecting from
   them, an interactive target counts as able to animate.
 
 ## See also

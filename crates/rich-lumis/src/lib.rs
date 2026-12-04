@@ -337,11 +337,9 @@ impl CodeHighlighter for LumisHighlighter {
                     Ok::<(), std::convert::Infallible>(())
                 })
                 .map_err(|error| HighlightError::Engine(error.to_string()))?;
-                return Ok(HighlightedCode {
-                    lines: lines.lines,
-                    background: None,
-                    default_style: Style::new(),
-                });
+                return Ok(HighlightedCode::new(lines.lines)
+                    .background(None)
+                    .default_style(Style::new()));
             }
         };
         let base = base.unwrap_or_default();
@@ -355,11 +353,9 @@ impl CodeHighlighter for LumisHighlighter {
             Ok::<(), std::convert::Infallible>(())
         })
         .map_err(|error| HighlightError::Engine(error.to_string()))?;
-        Ok(HighlightedCode {
-            lines: lines.lines,
-            background,
-            default_style: base,
-        })
+        Ok(HighlightedCode::new(lines.lines)
+            .background(background)
+            .default_style(base))
     }
 
     fn default_theme(&self) -> &str {

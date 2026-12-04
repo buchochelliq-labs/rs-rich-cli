@@ -277,6 +277,7 @@ impl Default for Cell {
 /// Options for a column, as upstream's `Column(...)` takes them. Pass to
 /// [`Table::add_column_with`].
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct ColumnOptions {
     /// Content justification (`justify`, default left).
     pub justify: Justify,
@@ -294,6 +295,64 @@ pub struct ColumnOptions {
     pub overflow: Overflow,
     /// The style of the column's body cells (`style`).
     pub style: Style,
+}
+
+impl ColumnOptions {
+    /// Set `justify`: content justification (`justify`, default left).
+    #[must_use]
+    pub fn justify(mut self, justify: Justify) -> Self {
+        self.justify = justify;
+        self
+    }
+
+    /// Set `width`: a fixed content width (`width`).
+    #[must_use]
+    pub fn width(mut self, width: Option<usize>) -> Self {
+        self.width = width;
+        self
+    }
+
+    /// Set `min_width`: a floor on the content width (`min_width`).
+    #[must_use]
+    pub fn min_width(mut self, min_width: Option<usize>) -> Self {
+        self.min_width = min_width;
+        self
+    }
+
+    /// Set `max_width`: a cap on the content width (`max_width`).
+    #[must_use]
+    pub fn max_width(mut self, max_width: Option<usize>) -> Self {
+        self.max_width = max_width;
+        self
+    }
+
+    /// Set `ratio`: a share of the free width when the table expands (`ratio`).
+    #[must_use]
+    pub fn ratio(mut self, ratio: Option<usize>) -> Self {
+        self.ratio = ratio;
+        self
+    }
+
+    /// Set `no_wrap`: never wrap cells (`no_wrap`).
+    #[must_use]
+    pub fn no_wrap(mut self, no_wrap: bool) -> Self {
+        self.no_wrap = no_wrap;
+        self
+    }
+
+    /// Set `overflow`: how over-long text is handled (`overflow`, default ellipsis).
+    #[must_use]
+    pub fn overflow(mut self, overflow: Overflow) -> Self {
+        self.overflow = overflow;
+        self
+    }
+
+    /// Set `style`: the style of the column's body cells (`style`).
+    #[must_use]
+    pub fn style(mut self, style: Style) -> Self {
+        self.style = style;
+        self
+    }
 }
 
 impl Default for ColumnOptions {
@@ -391,6 +450,8 @@ impl Default for Table {
 }
 
 impl Table {
+    /// An empty table with upstream's defaults: heavy-headed box, a header,
+    /// edges, and one space of padding left and right.
     pub fn new() -> Self {
         Table::default()
     }
@@ -1740,15 +1801,6 @@ impl LineRenderable for Table {
     }
 }
 
-impl crate::protocol::OwnedTableRows for Table {
-    fn extend_owned_rows(&mut self, rows: Vec<Vec<String>>) -> &mut Self {
-        for row in rows {
-            self.push_row(row.into_iter().map(Cell::Markup).collect(), None, false);
-        }
-        self
-    }
-}
-
 impl Renderable for Table {
     /// Port of `Table.__rich_measure__`: the column widths the table would
     /// render at, then each column measured within their total; an explicit
@@ -1951,37 +2003,6 @@ mod tests {
             .width(40)
             .no_color(false)
             .build()
-    }
-
-    #[test]
-    fn owned_rows_preserve_measurement_styles_and_missing_cells() {
-        use crate::protocol::OwnedTableRows;
-        for width in [1, 12, 40, 80] {
-            let console = Console::builder().width(width).force_terminal(true).build();
-            let build = || {
-                let mut table = Table::new()
-                    .title("Rows")
-                    .caption("owned or borrowed")
-                    .show_lines(true);
-                table.add_column("Name");
-                table.add_column_justify("Value", Justify::Right);
-                table
-            };
-            let mut borrowed = build();
-            let mut owned = build();
-            for row in [
-                vec!["漢字\n🙂", "123"],
-                vec!["short"],
-                vec!["extra", "4", "ignored"],
-            ] {
-                borrowed.add_row(&row);
-                owned.extend_owned_rows(vec![row.into_iter().map(str::to_owned).collect()]);
-            }
-            assert_eq!(
-                console.render_to_string(&borrowed),
-                console.render_to_string(&owned)
-            );
-        }
     }
 
     #[test]

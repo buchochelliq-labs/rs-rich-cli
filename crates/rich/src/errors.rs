@@ -11,6 +11,7 @@ use std::fmt;
 
 /// Errors produced while parsing colors, styles, or markup.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RichError {
     /// A color could not be parsed (`rich.color.ColorParseError`).
     ColorParse(String),

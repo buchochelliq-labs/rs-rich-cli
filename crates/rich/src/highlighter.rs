@@ -94,6 +94,9 @@ pub struct RegexHighlighter {
 }
 
 impl RegexHighlighter {
+    /// A highlighter styling each named group (`(?P<name>…)`) of each regex in
+    /// `patterns` with the style `{base_style}{name}`. Port of a `RegexHighlighter`
+    /// subclass's `base_style` and `highlights`.
     pub fn new(base_style: impl Into<String>, patterns: &[&str]) -> Self {
         RegexHighlighter {
             base_style: base_style.into(),
@@ -114,6 +117,7 @@ impl Highlighter for RegexHighlighter {
 pub struct ReprHighlighter;
 
 impl ReprHighlighter {
+    /// The highlighter.
     pub fn new() -> Self {
         ReprHighlighter
     }
@@ -136,6 +140,7 @@ impl Highlighter for ReprHighlighter {
 pub struct ISO8601Highlighter;
 
 impl ISO8601Highlighter {
+    /// The highlighter.
     pub fn new() -> Self {
         ISO8601Highlighter
     }
@@ -158,6 +163,7 @@ impl Highlighter for ISO8601Highlighter {
 pub struct NullHighlighter;
 
 impl NullHighlighter {
+    /// The highlighter.
     pub fn new() -> Self {
         NullHighlighter
     }
@@ -197,6 +203,7 @@ fn json_string() -> &'static Regex {
 pub struct JSONHighlighter;
 
 impl JSONHighlighter {
+    /// The highlighter.
     pub fn new() -> Self {
         JSONHighlighter
     }

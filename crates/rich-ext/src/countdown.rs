@@ -601,7 +601,7 @@ impl Motion {
     /// [`Static`](Motion::Static) for a non-interactive target or a policy
     /// asking for reduced motion or no animation; otherwise animated.
     pub fn for_target(target: &RenderTarget, policy: &AccessibilityPolicy) -> Motion {
-        use rich::protocol::RenderEnvironment;
+        use crate::environment::RenderEnvironment;
         if !target.capabilities().interactive || policy.no_animation || policy.reduced_motion {
             Motion::Static
         } else {

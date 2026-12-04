@@ -203,7 +203,8 @@ cargo run -p rs-rich-art --features gif --example gif -- cat.gif 3
 ```
 
 Explicit destinations can call `ImageArt::render_with_environment` with the
-shared `rich::protocol::RenderEnvironment`. Nested ImageArt renderables also
+shared `rich_plugin_api::environment::RenderEnvironment` (re-exported as
+`rich_ext::environment`). Nested ImageArt renderables also
 consume a context attached to their Console. Only legacy consoles without a
 context detect terminal support. Capture/export contexts reject explicit Sixel;
 the infallible Renderable path falls back to safe text.

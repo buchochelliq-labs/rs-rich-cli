@@ -1543,8 +1543,8 @@ fn layout_parity() {
 }
 
 /// A JSON value as the Python object `**fields` would carry.
-fn format_value(value: &serde_json::Value) -> rich::pyformat::FormatValue {
-    use rich::pyformat::FormatValue;
+fn format_value(value: &serde_json::Value) -> rich::progress::FormatValue {
+    use rich::progress::FormatValue;
     match value {
         serde_json::Value::Null => FormatValue::None,
         serde_json::Value::Bool(flag) => FormatValue::Bool(*flag),
@@ -1608,29 +1608,30 @@ fn progress_column(spec: &serde_json::Value) -> rich::ProgressColumn {
 fn column_options(options: &serde_json::Value) -> rich::ColumnOptions {
     use rich::console::Overflow;
     let size = |key: &str| options[key].as_u64().map(|value| value as usize);
-    rich::ColumnOptions {
-        justify: match options["justify"].as_str() {
+    rich::ColumnOptions::default()
+        .justify(match options["justify"].as_str() {
             None | Some("left") => Justify::Left,
             Some("center") => Justify::Center,
             Some("right") => Justify::Right,
             Some(other) => panic!("unknown justify {other:?}"),
-        },
-        width: size("width"),
-        min_width: size("min_width"),
-        max_width: size("max_width"),
-        ratio: size("ratio"),
-        no_wrap: options["no_wrap"].as_bool().unwrap_or(false),
-        overflow: match options["overflow"].as_str() {
+        })
+        .width(size("width"))
+        .min_width(size("min_width"))
+        .max_width(size("max_width"))
+        .ratio(size("ratio"))
+        .no_wrap(options["no_wrap"].as_bool().unwrap_or(false))
+        .overflow(match options["overflow"].as_str() {
             None | Some("ellipsis") => Overflow::Ellipsis,
             Some("fold") => Overflow::Fold,
             Some("crop") => Overflow::Crop,
             Some(other) => panic!("unknown overflow {other:?}"),
-        },
-        style: options["style"]
-            .as_str()
-            .map(|style| rich::Style::parse(style).expect("valid style"))
-            .unwrap_or_default(),
-    }
+        })
+        .style(
+            options["style"]
+                .as_str()
+                .map(|style| rich::Style::parse(style).expect("valid style"))
+                .unwrap_or_default(),
+        )
 }
 
 /// Progress time/rate/spinner columns and the task API, driven by the same step
@@ -1674,7 +1675,7 @@ fn progress_time_parity() {
                         step[2].as_f64(),
                         step[3].as_f64().unwrap(),
                     );
-                    let fields: Vec<(String, rich::pyformat::FormatValue)> = step
+                    let fields: Vec<(String, rich::progress::FormatValue)> = step
                         .get(5)
                         .and_then(|fields| fields.as_object())
                         .map(|fields| {
@@ -1694,14 +1695,22 @@ fn progress_time_parity() {
                 }
                 "update" => {
                     let fields = &step[2];
-                    let mut update = TaskUpdate {
-                        total: fields["total"].as_f64(),
-                        completed: fields["completed"].as_f64(),
-                        advance: fields["advance"].as_f64(),
-                        description: fields["description"].as_str().map(String::from),
-                        visible: fields["visible"].as_bool(),
-                        ..TaskUpdate::default()
-                    };
+                    let mut update = TaskUpdate::default();
+                    if let Some(total) = fields["total"].as_f64() {
+                        update = update.total(total);
+                    }
+                    if let Some(completed) = fields["completed"].as_f64() {
+                        update = update.completed(completed);
+                    }
+                    if let Some(advance) = fields["advance"].as_f64() {
+                        update = update.advance(advance);
+                    }
+                    if let Some(description) = fields["description"].as_str() {
+                        update = update.description(description);
+                    }
+                    if let Some(visible) = fields["visible"].as_bool() {
+                        update = update.visible(visible);
+                    }
                     // Any other keyword is a custom field (`update(**fields)`).
                     for (name, value) in fields.as_object().expect("update fields") {
                         if !["total", "completed", "advance", "description", "visible"]
@@ -2539,43 +2548,6 @@ fn markdown_links_parity() {
         );
     }
     assert_eq!(rows.len(), 38, "expected every markdown link case to run");
-}
-
-/// `format(value, spec)` for the values a `TextColumn` template reaches,
-/// against a few thousand cases swept through CPython.
-#[test]
-fn pyformat_parity() {
-    use rich::pyformat::{FormatValue, format_value};
-    let rows = tsv_rows(include_str!("golden/pyformat.tsv"), 3);
-    let mut failures = Vec::new();
-    for (line, columns) in &rows {
-        let value: serde_json::Value = serde_json::from_str(columns[0]).expect("value json");
-        let spec: String = serde_json::from_str(columns[1]).expect("spec json");
-        let expected: Option<String> = serde_json::from_str(columns[2]).expect("expected json");
-        let (kind, raw) = value.as_object().unwrap().iter().next().unwrap();
-        let value = match kind.as_str() {
-            "float" => FormatValue::Float(raw.as_str().unwrap().parse().expect("float repr")),
-            "int" => FormatValue::Int(raw.as_i64().unwrap()),
-            "str" => FormatValue::Str(raw.as_str().unwrap().to_string()),
-            "bool" => FormatValue::Bool(raw.as_bool().unwrap()),
-            "none" => FormatValue::None,
-            other => panic!("line {line}: unknown value kind {other:?}"),
-        };
-        let got = format_value(&value, &spec);
-        if got != expected {
-            failures.push(format!(
-                "line {line}: format({value:?}, {spec:?}) = {got:?}, Python {expected:?}"
-            ));
-        }
-    }
-    assert!(
-        failures.is_empty(),
-        "{} of {} format() cases diverged:\n{}",
-        failures.len(),
-        rows.len(),
-        failures.join("\n")
-    );
-    assert!(rows.len() > 3000, "expected the full format() sweep");
 }
 
 /// The text matching a `print_justify.tsv` case. Must stay in sync with

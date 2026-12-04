@@ -493,14 +493,12 @@ impl Node {
                 for c in &t.columns {
                     table.add_column_with(
                         Text::new(c.header.clone()),
-                        ColumnOptions {
-                            justify: c.justify,
-                            overflow: c.overflow,
-                            no_wrap: c.no_wrap,
-                            min_width: c.min_width,
-                            max_width: c.max_width,
-                            ..ColumnOptions::default()
-                        },
+                        ColumnOptions::default()
+                            .justify(c.justify)
+                            .overflow(c.overflow)
+                            .no_wrap(c.no_wrap)
+                            .min_width(c.min_width)
+                            .max_width(c.max_width),
                     );
                 }
                 for row in &t.rows {

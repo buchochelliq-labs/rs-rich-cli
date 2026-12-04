@@ -15,12 +15,17 @@
 
 /// A value a replacement field resolves to.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum FormatValue {
     /// Python `None`.
     None,
+    /// Python `bool`.
     Bool(bool),
+    /// Python `int`.
     Int(i64),
+    /// Python `float`.
     Float(f64),
+    /// Python `str`.
     Str(String),
 }
 
@@ -817,5 +822,59 @@ mod tests {
         );
         assert_eq!(format("{task.completed!s}", lookup), "3.0");
         assert_eq!(format("open {", lookup), "open {");
+    }
+
+    /// The rows of a golden TSV fixture, as `tests/golden.rs` reads them.
+    fn tsv_rows(data: &str, fields: usize) -> Vec<(usize, Vec<&str>)> {
+        data.lines()
+            .enumerate()
+            .map(|(index, raw)| (index + 1, raw.trim_end_matches('\r')))
+            .filter(|(_, line)| !line.trim().is_empty() && !line.starts_with('#'))
+            .map(|(number, line)| {
+                let columns: Vec<&str> = line.splitn(fields, '\t').collect();
+                assert_eq!(
+                    columns.len(),
+                    fields,
+                    "line {number}: expected {fields} columns"
+                );
+                (number, columns)
+            })
+            .collect()
+    }
+
+    /// `format(value, spec)` for the values a `TextColumn` template reaches,
+    /// against a few thousand cases swept through CPython.
+    #[test]
+    fn pyformat_parity() {
+        let rows = tsv_rows(include_str!("../tests/golden/pyformat.tsv"), 3);
+        let mut failures = Vec::new();
+        for (line, columns) in &rows {
+            let value: serde_json::Value = serde_json::from_str(columns[0]).expect("value json");
+            let spec: String = serde_json::from_str(columns[1]).expect("spec json");
+            let expected: Option<String> = serde_json::from_str(columns[2]).expect("expected json");
+            let (kind, raw) = value.as_object().unwrap().iter().next().unwrap();
+            let value = match kind.as_str() {
+                "float" => FormatValue::Float(raw.as_str().unwrap().parse().expect("float repr")),
+                "int" => FormatValue::Int(raw.as_i64().unwrap()),
+                "str" => FormatValue::Str(raw.as_str().unwrap().to_string()),
+                "bool" => FormatValue::Bool(raw.as_bool().unwrap()),
+                "none" => FormatValue::None,
+                other => panic!("line {line}: unknown value kind {other:?}"),
+            };
+            let got = format_value(&value, &spec);
+            if got != expected {
+                failures.push(format!(
+                    "line {line}: format({value:?}, {spec:?}) = {got:?}, Python {expected:?}"
+                ));
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "{} of {} format() cases diverged:\n{}",
+            failures.len(),
+            rows.len(),
+            failures.join("\n")
+        );
+        assert!(rows.len() > 3000, "expected the full format() sweep");
     }
 }

@@ -1,6 +1,6 @@
 //! CLI boundary: observe the selected console once, then attach immutable policy.
 use rich::Console;
-use rich::protocol::{ConsoleEnvironment, Support};
+use rich_ext::environment::{ConsoleEnvironment, Support};
 use rich_ext::target::{
     DetectedCapabilities, RenderTarget, TargetKind, TargetObservations, TargetOverrides,
     resolve_capabilities,

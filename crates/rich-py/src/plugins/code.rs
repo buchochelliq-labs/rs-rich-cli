@@ -319,9 +319,8 @@ fn to_core(code: &str, highlighted: HighlightedCode) -> CoreCode {
         .enumerate()
         .map(|(index, line)| {
             let source = sources.get(index).copied().unwrap_or("");
-            CoreLine {
-                spans: line
-                    .spans
+            CoreLine::new(
+                line.spans
                     .into_iter()
                     .map(|span| {
                         // A range past the line becomes one validation drops.
@@ -338,15 +337,13 @@ fn to_core(code: &str, highlighted: HighlightedCode) -> CoreCode {
                         }
                     })
                     .collect(),
-                newline_style: line.newline_style,
-            }
+            )
+            .newline_style(line.newline_style)
         })
         .collect();
-    CoreCode {
-        lines,
-        background: highlighted.background,
-        default_style: highlighted.default_style,
-    }
+    CoreCode::new(lines)
+        .background(highlighted.background)
+        .default_style(highlighted.default_style)
 }
 
 /// A Rust result for Python, with character offsets.

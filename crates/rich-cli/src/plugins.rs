@@ -319,10 +319,7 @@ impl Entry {
         // A path is one long word: fold it rather than cut it with "…".
         table.add_column_with(
             Text::default(),
-            rich::ColumnOptions {
-                overflow: rich::Overflow::Fold,
-                ..rich::ColumnOptions::default()
-            },
+            rich::ColumnOptions::default().overflow(rich::Overflow::Fold),
         );
         let mut rows = vec![
             ("Name", self.name.clone()),

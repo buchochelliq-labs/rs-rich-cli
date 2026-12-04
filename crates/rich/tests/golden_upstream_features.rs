@@ -170,11 +170,9 @@ impl CustomProgressColumn for Counter {
     }
 
     fn table_column(&self) -> ColumnOptions {
-        ColumnOptions {
-            width: Some(4),
-            justify: Justify::Right,
-            ..ColumnOptions::default()
-        }
+        ColumnOptions::default()
+            .width(Some(4))
+            .justify(Justify::Right)
     }
 
     fn max_refresh(&self) -> Option<f64> {

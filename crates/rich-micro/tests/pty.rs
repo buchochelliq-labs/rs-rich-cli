@@ -15,9 +15,9 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Console, Renderable, Segment, Table, Text, Theme};
 use rich_art::graphics::CellPixels;
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::live::LiveCoordinator;
 use rich_ext::target::{RenderTarget, TargetKind};
 use rich_micro::package::load_package;
@@ -281,15 +281,14 @@ impl std::io::Write for Bytes {
 fn target() -> RenderTarget {
     RenderTarget::new(
         TargetKind::Terminal,
-        TargetCapabilities {
-            width: COLS as usize,
-            height: ROWS as usize,
-            color_system: Some(ColorSystem::Truecolor),
-            interactive: true,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(COLS as usize)
+            .height(ROWS as usize)
+            .color_system(Some(ColorSystem::Truecolor))
+            .interactive(true)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         Theme::default_theme(),
     )
 }

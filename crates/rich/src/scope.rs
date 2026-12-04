@@ -16,6 +16,7 @@ use crate::text::Text;
 
 /// The keyword arguments of `render_scope`.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ScopeOptions {
     /// A title for the panel, as console markup (upstream `title`).
     pub title: Option<String>,
@@ -32,6 +33,57 @@ pub struct ScopeOptions {
     pub max_depth: Option<usize>,
     /// How values that do not fit overflow (upstream `overflow`).
     pub overflow: Option<Overflow>,
+}
+
+impl ScopeOptions {
+    /// Set `title`: a title for the panel, as console markup (upstream `title`).
+    #[must_use]
+    pub fn title(mut self, title: Option<String>) -> Self {
+        self.title = title;
+        self
+    }
+
+    /// Set `sort_keys`: sort the names: `__special__` names first, then case-insensitively (upstream `sort_keys`, default `True`).
+    #[must_use]
+    pub fn sort_keys(mut self, sort_keys: bool) -> Self {
+        self.sort_keys = sort_keys;
+        self
+    }
+
+    /// Set `indent_guides`: draw indent guides in the values (upstream `indent_guides`).
+    #[must_use]
+    pub fn indent_guides(mut self, indent_guides: bool) -> Self {
+        self.indent_guides = indent_guides;
+        self
+    }
+
+    /// Set `max_length`: abbreviate containers longer than this (upstream `max_length`).
+    #[must_use]
+    pub fn max_length(mut self, max_length: Option<usize>) -> Self {
+        self.max_length = max_length;
+        self
+    }
+
+    /// Set `max_string`: truncate strings longer than this (upstream `max_string`).
+    #[must_use]
+    pub fn max_string(mut self, max_string: Option<usize>) -> Self {
+        self.max_string = max_string;
+        self
+    }
+
+    /// Set `max_depth`: stop at this depth of nesting (upstream `max_depth`).
+    #[must_use]
+    pub fn max_depth(mut self, max_depth: Option<usize>) -> Self {
+        self.max_depth = max_depth;
+        self
+    }
+
+    /// Set `overflow`: how values that do not fit overflow (upstream `overflow`).
+    #[must_use]
+    pub fn overflow(mut self, overflow: Option<Overflow>) -> Self {
+        self.overflow = overflow;
+        self
+    }
 }
 
 impl Default for ScopeOptions {

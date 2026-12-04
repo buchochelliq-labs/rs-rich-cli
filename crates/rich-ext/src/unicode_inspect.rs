@@ -429,10 +429,10 @@ impl UnicodeView {
         let error_style = theme_style(console, "unicode.error", "bold red");
 
         let mut table = Table::new();
-        let fold = |justify: Justify| ColumnOptions {
-            justify,
-            overflow: Overflow::Fold,
-            ..ColumnOptions::default()
+        let fold = |justify: Justify| {
+            ColumnOptions::default()
+                .justify(justify)
+                .overflow(Overflow::Fold)
         };
         // Caps keep long clusters from starving the narrow columns: two code
         // points, four bytes or one supplementary escape per line.

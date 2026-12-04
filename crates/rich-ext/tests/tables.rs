@@ -1,7 +1,7 @@
 //! Streaming tables (#259) and table sorting and grouping (#429).
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Console, Justify, Table, Text, Theme};
 use rich_ext::a11y::AccessibleText;
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::live::LiveCoordinator;
 use rich_ext::table::sort::{compare_rows, sort_rows, sorted_indices};
 use rich_ext::table::{
@@ -348,15 +348,14 @@ fn sorting_a_stream_reorders_cached_rows_without_rendering_them() {
 
 #[test]
 fn a_stream_drives_a_live_coordinator_region() {
-    let capabilities = TargetCapabilities {
-        width: 40,
-        height: 10,
-        color_system: None,
-        interactive: false,
-        unicode: true,
-        hyperlinks: false,
-        sixel: Support::Unsupported,
-    };
+    let capabilities = TargetCapabilities::default()
+        .width(40)
+        .height(10)
+        .color_system(None)
+        .interactive(false)
+        .unicode(true)
+        .hyperlinks(false)
+        .sixel(Support::Unsupported);
     let target = RenderTarget::new(TargetKind::Custom, capabilities, Theme::default_theme());
     let mut table = jobs().window(Window::Tail(2));
     let mut out = Vec::new();

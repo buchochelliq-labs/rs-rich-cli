@@ -113,11 +113,7 @@ fn build(name: &str) -> String {
         }
         "json_lone_surrogate_ascii" => {
             let source = r#"["\ud800", "\udc00x\ud83d\ude00", "\ud800\u0041\udbff", {"\ue000": 1, "\ud800": 2, "\ud7ff": 3}]"#;
-            let options = JsonOptions {
-                ensure_ascii: true,
-                sort_keys: true,
-                ..Default::default()
-            };
+            let options = JsonOptions::default().ensure_ascii(true).sort_keys(true);
             let json = Json::with_options(source, &options).expect("Python's json accepts it");
             print(&builder(40).build(), &json)
         }

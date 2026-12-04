@@ -38,7 +38,8 @@ rich-cli ──▶ rich-interact ──▶ rich-ext ──▶ rich   (interactiv
 rich-cli ──▶ rich-micro ──▶ rich-ext ──▶ rich      (micro assets: model, `.richmicro` packages, layered
                  ├──▶ rich-plugin-api   registry, `:micro:name:` markup, terminal graphics;
                  └──▶ rich-art          `rich micro`, behind the CLI's `art` feature)
-rich-cli ──▶ rich-art ──▶ rich                     (FIGlet, images, GIFs, image diffs; the CLI's `art` feature)
+rich-cli ──▶ rich-art ──▶ rich                     (FIGlet, images, GIFs, image diffs; the CLI's `art` feature;
+                 └ ─ ▶ rich-plugin-api             the render environment, behind its `image` feature)
 rich-cli ──▶ rich-data ──▶ rich-ext ──▶ rich       (tabular data: row sources; CSV/TSV, the reader `--csv`
                                                  uses; JSONL, serde and Arrow (`arrow` feature) adapters;
                                                  type inference, column statistics, profiles, data-quality

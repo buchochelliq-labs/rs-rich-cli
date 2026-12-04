@@ -550,11 +550,7 @@ impl AdvisoryReport {
         }
         let sorted = self.sorted();
         let widest = |cell: &dyn Fn(&Advisory) -> usize| sorted.iter().map(|a| cell(a)).max();
-        let fixed = |width: Option<usize>| ColumnOptions {
-            no_wrap: true,
-            min_width: width,
-            ..ColumnOptions::default()
-        };
+        let fixed = |width: Option<usize>| ColumnOptions::default().no_wrap(true).min_width(width);
         let mut table = Table::new();
         table.add_column_with(
             Text::new("Severity"),

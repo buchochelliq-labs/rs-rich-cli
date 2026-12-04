@@ -3,8 +3,8 @@
 #[path = "support/screen.rs"]
 #[allow(dead_code)]
 mod screen;
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Segment, Style, Table, Theme};
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::{
     live::LiveCoordinator,
     target::{RenderTarget, TargetKind},
@@ -18,15 +18,14 @@ const HEIGHT: usize = 12;
 fn target() -> RenderTarget {
     RenderTarget::new(
         TargetKind::Terminal,
-        TargetCapabilities {
-            width: WIDTH,
-            height: HEIGHT,
-            color_system: Some(ColorSystem::Truecolor),
-            interactive: true,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(WIDTH)
+            .height(HEIGHT)
+            .color_system(Some(ColorSystem::Truecolor))
+            .interactive(true)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         Theme::default_theme(),
     )
 }

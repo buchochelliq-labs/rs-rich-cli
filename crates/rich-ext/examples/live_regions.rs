@@ -1,5 +1,5 @@
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{Segment, Theme};
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::{
     live::LiveCoordinator,
     target::{RenderTarget, TargetKind},
@@ -8,15 +8,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let script = std::env::args().any(|arg| arg == "--script");
     let target = RenderTarget::new(
         TargetKind::Terminal,
-        TargetCapabilities {
-            width: if script { 80 } else { 20 },
-            height: if script { 24 } else { 6 },
-            color_system: None,
-            interactive: true,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(if script { 80 } else { 20 })
+            .height(if script { 24 } else { 6 })
+            .color_system(None)
+            .interactive(true)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         Theme::default_theme(),
     );
     let mut live = LiveCoordinator::new(std::io::stdout(), target);

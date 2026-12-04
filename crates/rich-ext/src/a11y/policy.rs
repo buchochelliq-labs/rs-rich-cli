@@ -276,6 +276,8 @@ fn is_grey(color: &Color) -> bool {
             max - min < 24 && max < 200
         }),
         ColorType::Default => false,
+        // A colour type core adds later: not known to be grey.
+        _ => false,
     }
 }
 

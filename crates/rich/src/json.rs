@@ -9,7 +9,7 @@
 //! repeated key keeps its first position but its last value — what both
 //! `dict` and serde_json's `preserve_order` do. Number formatting follows
 //! `json.dumps` too: floats are written
-//! with Python's `float.__repr__` ([`crate::pyformat::float_repr`]).
+//! with Python's `float.__repr__`.
 //! [`JsonOptions`] carries upstream's `indent`, `sort_keys`, `ensure_ascii`,
 //! `allow_nan` and `highlight`; highlighting is upstream's `JSONHighlighter`.
 //!
@@ -70,8 +70,6 @@ pub struct Json {
     lines: std::sync::OnceLock<Vec<Text>>,
     /// See [`Json::no_wrap`].
     no_wrap: bool,
-    #[cfg(feature = "json-escape-safe")]
-    escape_safe: bool,
 }
 
 /// The keyword arguments of `rich.json.JSON`, for [`Json::with_options`].
@@ -81,6 +79,7 @@ pub struct Json {
 /// and it has no cycles. Upstream's `default=` callable only applies to
 /// `JSON.from_data`, which serializes arbitrary (non-JSON) objects.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct JsonOptions {
     /// `indent=`: the indent string, or `None` for a single line. An integer
     /// indent `n` is `n` spaces (see [`JsonOptions::indent_spaces`]).
@@ -98,6 +97,57 @@ pub struct JsonOptions {
     pub allow_nan: bool,
     /// `sort_keys=`: sort object keys (default off).
     pub sort_keys: bool,
+}
+
+impl JsonOptions {
+    /// Set `indent` (`indent=`): the indent string, or `None` for a single line.
+    #[must_use]
+    pub fn indent(mut self, indent: Option<String>) -> Self {
+        self.indent = indent;
+        self
+    }
+
+    /// Set `highlight` (`highlight=`): apply `JSONHighlighter` (default on).
+    #[must_use]
+    pub fn highlight(mut self, highlight: bool) -> Self {
+        self.highlight = highlight;
+        self
+    }
+
+    /// Set `skip_keys` (`skip_keys=`; no effect on a parsed document).
+    #[must_use]
+    pub fn skip_keys(mut self, skip_keys: bool) -> Self {
+        self.skip_keys = skip_keys;
+        self
+    }
+
+    /// Set `ensure_ascii` (`ensure_ascii=`): escape every non-ASCII character (default off).
+    #[must_use]
+    pub fn ensure_ascii(mut self, ensure_ascii: bool) -> Self {
+        self.ensure_ascii = ensure_ascii;
+        self
+    }
+
+    /// Set `check_circular` (`check_circular=`; no effect on a parsed document).
+    #[must_use]
+    pub fn check_circular(mut self, check_circular: bool) -> Self {
+        self.check_circular = check_circular;
+        self
+    }
+
+    /// Set `allow_nan` (`allow_nan=`): with it off, `NaN` and the infinities are an error (default on).
+    #[must_use]
+    pub fn allow_nan(mut self, allow_nan: bool) -> Self {
+        self.allow_nan = allow_nan;
+        self
+    }
+
+    /// Set `sort_keys` (`sort_keys=`): sort object keys (default off).
+    #[must_use]
+    pub fn sort_keys(mut self, sort_keys: bool) -> Self {
+        self.sort_keys = sort_keys;
+        self
+    }
 }
 
 impl Default for JsonOptions {
@@ -212,8 +262,6 @@ impl Json {
             options: options.clone(),
             lines: std::sync::OnceLock::new(),
             no_wrap: false,
-            #[cfg(feature = "json-escape-safe")]
-            escape_safe: false,
         })
     }
 
@@ -249,16 +297,6 @@ impl Json {
         }
     }
 
-    /// Opt in to escape-aware display boundaries (requires `json-escape-safe`).
-    /// Cropping omits partial escapes. Folding preserves escapes that fit the
-    /// width; narrower widths split oversized escapes to avoid losing content.
-    /// The default remains Python rich's ordinary word folding/cropping.
-    #[cfg(feature = "json-escape-safe")]
-    pub fn escape_safe(mut self, enabled: bool) -> Self {
-        self.escape_safe = enabled;
-        self
-    }
-
     /// Keep `rich.json.JSON`'s `self.text.no_wrap = True`, which **crops** each
     /// line at the available width instead of wrapping it.
     ///
@@ -290,19 +328,6 @@ impl Json {
     pub fn no_wrap(mut self, no_wrap: bool) -> Self {
         self.no_wrap = no_wrap;
         self
-    }
-
-    /// The document's lines rendered without wrapping, joined by newlines.
-    #[cfg(feature = "json-escape-safe")]
-    fn render_unwrapped(&self, console: &Console) -> Vec<Segment> {
-        let mut out = Vec::new();
-        for (index, line) in self.lines().iter().enumerate() {
-            if index > 0 {
-                out.push(Segment::line());
-            }
-            out.extend(line.render(console.theme(), console.base_style()));
-        }
-        out
     }
 }
 
@@ -562,11 +587,6 @@ impl Renderable for Json {
     /// `no_wrap`, is truncated) to the width with the options' `justify` and
     /// `overflow` — the document's own `overflow` is `None`.
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment> {
-        #[cfg(feature = "json-escape-safe")]
-        if self.escape_safe {
-            let segments = self.render_unwrapped(console);
-            return escape_safe_lines(&segments, options.max_width, self.no_wrap);
-        }
         let no_wrap = self.no_wrap || options.no_wrap.unwrap_or(false);
         let overflow = options.overflow.unwrap_or_default();
         let tab_size = match console.tab_size() {
@@ -594,118 +614,6 @@ impl Renderable for Json {
         }
         out
     }
-}
-
-/// Tokenize each physical line into JSON escapes and ordinary graphemes, then
-/// choose every boundary from the space actually remaining. No stale absolute
-/// wrap points survive an adjusted escape boundary (#98).
-#[cfg(feature = "json-escape-safe")]
-fn escape_safe_lines(segments: &[Segment], width: usize, crop: bool) -> Vec<Segment> {
-    if width == 0 {
-        return Vec::new();
-    }
-    let lines = Segment::split_lines(segments);
-    let last = lines.len().saturating_sub(1);
-    let mut out = Vec::new();
-    for (line_index, line) in lines.into_iter().enumerate() {
-        let plain: String = line
-            .iter()
-            .filter(|s| !s.control)
-            .map(|s| s.text.as_str())
-            .collect();
-        // Keep upstream's exact behavior when there is no escape to protect.
-        if !plain.contains('\\') {
-            out.extend(if crop {
-                Segment::crop_lines(&line, width)
-            } else {
-                Segment::fold_lines_words(&line, width)
-            });
-        } else {
-            let (spans, _) = crate::cells::split_graphemes(&plain);
-            let mut atoms = Vec::new();
-            let mut index = 0;
-            while index < spans.len() {
-                let (start, mut end, mut cells) = spans[index];
-                if plain.as_bytes()[start] == b'\\' {
-                    let escape_end = start
-                        + if plain.as_bytes().get(start + 1) == Some(&b'u') {
-                            6
-                        } else {
-                            2
-                        };
-                    while end < escape_end && index + 1 < spans.len() {
-                        index += 1;
-                        end = spans[index].1;
-                        cells += spans[index].2;
-                    }
-                    if !crop && cells > width {
-                        // An atom wider than the whole console cannot both fit
-                        // and stay atomic. Split its ASCII spelling rather than
-                        // overrun into Console's final crop and lose characters.
-                        for offset in start..escape_end {
-                            atoms.push((offset, offset + 1, 1));
-                        }
-                        if end > escape_end {
-                            atoms.push((escape_end, end, 0));
-                        }
-                        index += 1;
-                        continue;
-                    }
-                }
-                atoms.push((start, end, cells));
-                index += 1;
-            }
-            let mut breaks = Vec::new();
-            let mut cells = 0;
-            let mut stop = plain.len();
-            for (start, _, atom_width) in atoms {
-                if cells + atom_width > width {
-                    if crop {
-                        stop = start;
-                        break;
-                    }
-                    if cells > 0 {
-                        breaks.push(start);
-                        cells = 0;
-                    }
-                }
-                cells += atom_width;
-            }
-            let mut position = 0;
-            let mut next = 0;
-            for segment in line {
-                if segment.control {
-                    out.push(segment);
-                    continue;
-                }
-                let mut buffer = String::new();
-                for ch in segment.text.chars() {
-                    if position >= stop {
-                        break;
-                    }
-                    if breaks.get(next) == Some(&position) {
-                        if !buffer.is_empty() {
-                            out.push(Segment::new(
-                                std::mem::take(&mut buffer),
-                                segment.style.clone(),
-                            ));
-                        }
-                        out.push(Segment::line());
-                        next += 1;
-                    }
-                    buffer.push(ch);
-                    position += ch.len_utf8();
-                }
-                if !buffer.is_empty() {
-                    out.push(Segment::new(buffer, segment.style));
-                }
-            }
-        }
-        if line_index != last {
-            out.push(Segment::line());
-        }
-    }
-    out
 }
 
 /// Serialize a string as a JSON string literal (quoted + escaped).
@@ -1308,105 +1216,6 @@ mod tests {
              the lazy dog and keeps running for a \n\
              very long time indeed\"\n}"
         );
-    }
-
-    #[cfg(feature = "json-escape-safe")]
-    #[test]
-    fn adjusted_escape_boundaries_preserve_the_remaining_payload() {
-        let input = format!(r#"{{"v":"aa\u0001{}"}}"#, "b".repeat(40));
-        for width in 6..=20 {
-            let output = Console::builder()
-                .width(width)
-                .force_terminal(false)
-                .build()
-                .render_to_string(&Json::new(&input).unwrap().escape_safe(true));
-            assert_eq!(output.matches('b').count(), 40, "width {width}: {output:?}");
-        }
-    }
-
-    #[cfg(feature = "json-escape-safe")]
-    #[test]
-    fn wrapping_keeps_json_escapes_atomic_at_narrow_widths() {
-        let payload = r#"{"v":"a\"b\\c\nd\u0001e"}"#;
-        for width in 8..=14 {
-            let output = Console::builder()
-                .width(width)
-                .force_terminal(false)
-                .build()
-                .render_to_string(&Json::new(payload).unwrap().escape_safe(true));
-            for line in output.lines() {
-                let bytes = line.as_bytes();
-                let mut index = 0;
-                while index < bytes.len() {
-                    if bytes[index] != b'\\' {
-                        index += 1;
-                        continue;
-                    }
-                    assert!(
-                        index + 1 < bytes.len(),
-                        "split escape at width {width}: {output:?}"
-                    );
-                    if bytes[index + 1] == b'u' {
-                        assert!(
-                            index + 6 <= bytes.len(),
-                            "split unicode escape at width {width}: {output:?}"
-                        );
-                        index += 6;
-                    } else {
-                        index += 2;
-                    }
-                }
-            }
-        }
-    }
-
-    #[cfg(feature = "json-escape-safe")]
-    #[test]
-    fn escape_folding_preserves_bytes_even_below_the_escape_width() {
-        let payload = r#"{"v":"a\"b\\c\nd\u0001eeeeeeeeeeee"}"#;
-        let wide = Console::builder()
-            .width(100)
-            .force_terminal(false)
-            .build()
-            .render_to_string(&Json::new(payload).unwrap().escape_safe(true))
-            .replace('\n', "");
-        for width in 1..=20 {
-            let output = Console::builder()
-                .width(width)
-                .force_terminal(false)
-                .build()
-                .render_to_string(&Json::new(payload).unwrap().escape_safe(true));
-            assert_eq!(output.replace('\n', ""), wide, "width {width}");
-            assert!(
-                output
-                    .lines()
-                    .all(|line| crate::cells::cell_len(line) <= width)
-            );
-        }
-    }
-
-    #[cfg(feature = "json-escape-safe")]
-    #[test]
-    fn escape_cropping_never_emits_a_partial_escape() {
-        let payload = r#""a\"b\\c\nd\u0001eeee""#;
-        for width in 1..=24 {
-            let output = Console::builder()
-                .width(width)
-                .force_terminal(false)
-                .build()
-                .render_to_string(&Json::new(payload).unwrap().no_wrap(true).escape_safe(true));
-            let mut chars = output.chars();
-            while let Some(c) = chars.next() {
-                if c == '\\' {
-                    let next = chars.next().expect("complete short escape");
-                    if next == 'u' {
-                        for _ in 0..4 {
-                            assert!(chars.next().is_some_and(|c| c.is_ascii_hexdigit()));
-                        }
-                    }
-                }
-            }
-        }
     }
 
     /// Nested inside another renderable, `JSON.text.no_wrap` survives and each

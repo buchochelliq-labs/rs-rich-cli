@@ -6,8 +6,8 @@
 
 use std::path::PathBuf;
 
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Console, Justify, Text, Theme};
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::live::{LiveCoordinator, LiveError};
 use rich_ext::table::{
     Aggregate, Column, GroupBy, SortKey, StreamingTable, TableData, Value, Window,
@@ -203,15 +203,14 @@ fn main() {
             use std::io::IsTerminal;
 
             let interactive = std::io::stdout().is_terminal();
-            let capabilities = TargetCapabilities {
-                width: 60,
-                height: 12,
-                color_system: Some(ColorSystem::Standard),
-                interactive,
-                unicode: true,
-                hyperlinks: false,
-                sixel: Support::Unsupported,
-            };
+            let capabilities = TargetCapabilities::default()
+                .width(60)
+                .height(12)
+                .color_system(Some(ColorSystem::Standard))
+                .interactive(interactive)
+                .unicode(true)
+                .hyperlinks(false)
+                .sixel(Support::Unsupported);
             let kind = if interactive {
                 TargetKind::Terminal
             } else {

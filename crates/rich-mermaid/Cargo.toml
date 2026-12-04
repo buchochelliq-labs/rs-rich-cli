@@ -1,6 +1,9 @@
 # crates/rich-mermaid — Mermaid diagrams for the `rich` Rust port.
 #
-# A plugin built on rs-rich-plugin-api: it never depends on rs-rich-ext. Draws
+# A plugin built on rs-rich-plugin-api: it does not depend on rs-rich-ext. The
+# optional `mmdc` feature reads the render environment from the plugin API
+# (`rich_plugin_api::environment`), as rs-rich-art's image features do; it
+# moved there from rs-rich's `protocol` in 0.1.0 (#949). Draws
 # flowcharts and ER diagrams as text natively, through rs-rich-diagram's
 # layout, and sequence diagrams on lifelines; the optional
 # `mmdc` feature adds Mermaid's own CLI for every diagram type, shown through

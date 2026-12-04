@@ -52,16 +52,10 @@ impl CodeHighlighter for Keywords {
                             .next()
                             .map_or(0, char::len_utf8);
                 }
-                HighlightedLine {
-                    spans,
-                    newline_style: None,
-                }
+                HighlightedLine::new(spans).newline_style(None)
             })
             .collect();
-        Ok(HighlightedCode {
-            lines,
-            ..Default::default()
-        })
+        Ok(HighlightedCode::new(lines))
     }
     fn default_theme(&self) -> &str {
         "bold"

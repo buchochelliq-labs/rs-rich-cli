@@ -6,6 +6,7 @@
 //! its cells, redrawn when the cells under them are repainted, and released
 //! when the coordinator finishes. Without a terminal no graphics are drawn.
 mod region;
+use crate::environment::RenderEnvironment;
 use crate::{
     frame::{Change, Frame, Placement, PlacementSource, plan_graphics},
     layout::{OverflowPolicy, fit_segments},
@@ -16,7 +17,6 @@ pub use region::RegionId;
 use rich::{
     Console, Segment,
     control::{Control, ControlType},
-    protocol::RenderEnvironment,
 };
 use std::{io::Write, sync::Arc};
 #[derive(Debug)]

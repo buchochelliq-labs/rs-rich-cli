@@ -1,6 +1,7 @@
 //! Rendering errors.
 //!
-//! Rust-native reimagining of `rich/traceback.py`. Upstream renders a *Python*
+//! A Rust-native reimagining of upstream `rich/traceback.py`, moved out of
+//! the faithful core (rs-rich) in 0.1.0: it is not a port. Upstream renders a *Python*
 //! exception traceback (stack frames + highlighted source); Rust errors don't
 //! carry frames, so [`Traceback`] instead renders an error's message and its
 //! [`Error::source`] chain (`Caused by:`) inside a red-bordered panel — the same
@@ -12,13 +13,13 @@
 
 use std::error::Error;
 
-use crate::r#box::HEAVY;
-use crate::console::{Console, ConsoleOptions};
-use crate::panel::Panel;
-use crate::protocol::Renderable;
-use crate::segment::Segment;
-use crate::style::Style;
-use crate::text::Text;
+use rich::r#box::HEAVY;
+use rich::console::{Console, ConsoleOptions};
+use rich::panel::Panel;
+use rich::protocol::Renderable;
+use rich::segment::Segment;
+use rich::style::Style;
+use rich::text::Text;
 
 /// A rendered error: the top-level message plus its `Caused by:` chain. Mirrors
 /// the role of `rich.traceback.Traceback`.
@@ -85,7 +86,7 @@ impl Renderable for Traceback {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::color::ColorSystem;
+    use rich::color::ColorSystem;
     use std::fmt;
 
     #[derive(Debug)]

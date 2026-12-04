@@ -11,11 +11,11 @@
 use std::io::IsTerminal;
 use std::time::{Duration, Instant};
 
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Console};
 use rich_ext::a11y::AccessibilityPolicy;
 use rich_ext::capabilities::SystemEnvironment;
 use rich_ext::countdown::{Backoff, CountdownWait, Motion};
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::live::{LiveCoordinator, LiveError};
 use rich_ext::notify::{Notification, Notifications};
 use rich_ext::target::{RenderTarget, TargetKind};
@@ -33,15 +33,14 @@ fn main() -> Result<(), LiveError> {
         } else {
             TargetKind::PlainStream
         },
-        TargetCapabilities {
-            width: console.width().min(100),
-            height: console.height(),
-            color_system: Some(ColorSystem::Truecolor),
-            interactive,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(console.width().min(100))
+            .height(console.height())
+            .color_system(Some(ColorSystem::Truecolor))
+            .interactive(interactive)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         extended_theme(),
     );
     let policy = AccessibilityPolicy::from_env(&SystemEnvironment);
