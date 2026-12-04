@@ -502,6 +502,7 @@ pub fn note_hz(note: &str) -> Option<f64> {
 /// assert_eq!(NoteTable::ScopeTui.hz("A"), Some(27.5));
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum NoteTable {
     /// Equal temperament, A4 at 440 Hz, octave 4 by default: exact
     /// ([`note_hz`]).

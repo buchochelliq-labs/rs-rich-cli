@@ -158,6 +158,7 @@ pub fn sanitize_line(line: &mut [Segment]) {
 
 /// Where a [`Surface`] draws.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Viewport {
     /// The whole terminal, on the alternate screen: what was there before
     /// comes back when the surface finishes.

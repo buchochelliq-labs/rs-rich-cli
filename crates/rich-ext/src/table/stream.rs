@@ -12,6 +12,7 @@ use super::{Column, Frame, Value, frame_builders, headers, style};
 
 /// Which rows a [`StreamingTable`] shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Window {
     /// Every row.
     #[default]

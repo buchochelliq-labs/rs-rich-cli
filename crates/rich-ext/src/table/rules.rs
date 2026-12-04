@@ -92,6 +92,7 @@ use super::Value;
 
 /// What a matching rule styles.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Target {
     /// The cell that matched.
     #[default]

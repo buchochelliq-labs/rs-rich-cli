@@ -1,6 +1,7 @@
 //! Shared cell-aware overflow, preserving resolved segment styles.
 use rich::{Justify, Overflow, Segment, Style, Text, Theme};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum OverflowPolicy {
     Wrap,
     #[default]

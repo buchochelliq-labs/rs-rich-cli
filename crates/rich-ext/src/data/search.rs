@@ -14,6 +14,7 @@ use crate::event::flatten as join_lines;
 /// What a hit matched on. With several criteria, the most specific one
 /// (value, then key, then path) is reported.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MatchKind {
     Key,
     Path,

@@ -75,6 +75,29 @@
 //! [`extended_theme`] (also in [`theme`]), [`Traceback`] and
 //! [`NumberHighlighter`].
 //!
+//! ## Enums
+//!
+//! A public enum is `#[non_exhaustive]` unless its set of variants is
+//! complete by definition: a new format, kind, status or rule is then a
+//! minor release, and a `match` outside this crate needs a `_` arm. These
+//! stay exhaustive, and a new variant in one of them is a major release:
+//!
+//! - directions, sides and alignments: `chart::Orientation`,
+//!   `chart::Direction`, `layout::Axis`, `layout::Alignment`,
+//!   `document::model::Align`, `diff::Side`, `transfer::Direction`;
+//! - complete sets: `diff::git::LineKind`, `diff::engine::Op`, `diff::Pick`,
+//!   the two `ChangeKind`s (`data::ChangeKind`, `schema::ChangeKind`),
+//!   `table::sort::Order`, `table::rules::ColumnRef`, `data::PathSegment`,
+//!   `schema::Composition`, `document::model::Checkbox`, `dsp::Edge`,
+//!   `workflow::Stream`, `countdown::WaitOutcome`, `ansi_explain::Terminator`,
+//!   `size_bar::Units`, `inspect::Shape`, `qr::ErrorCorrection` (QR's four
+//!   levels), `capabilities::ColorDepth`, `rst::Node`,
+//!   `log_stream::Assembled` and `document::NameMatch`;
+//! - the event model's `event::Message`, `event::SpanEvent` and
+//!   `event::Severity`;
+//! - the three dynamic values, `event::Value`, `data::Value` and
+//!   `table::Value`, matched as `serde_json::Value` is.
+//!
 //! ## The crates whose majors are this crate's
 //!
 //! rs-rich-ext's public API names types of three crates of this

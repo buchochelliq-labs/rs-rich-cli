@@ -7,6 +7,7 @@ use crate::event::EventView;
 
 /// What went wrong on the command line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum CliErrorKind {
     UnknownArgument,
     MissingValue,

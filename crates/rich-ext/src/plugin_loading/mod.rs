@@ -48,6 +48,7 @@ pub const MAX_SPANS: usize = 10_000;
 
 /// How a runtime plugin was loaded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
 pub enum RuntimeKind {
     /// A native library through the C ABI (`dylib-plugins`).
     Native,

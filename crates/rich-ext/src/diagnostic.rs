@@ -38,6 +38,7 @@ impl std::error::Error for DiagnosticError {}
 
 /// How serious a diagnostic is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum Level {
     Error,
     Warning,

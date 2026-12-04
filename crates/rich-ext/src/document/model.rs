@@ -28,6 +28,7 @@ impl Document {
 
 /// One block of a document.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Block {
     /// A heading. Level 1 is the document title's level and is centred, as
     /// Markdown's `#` heading is; deeper levels are left-aligned.
@@ -218,6 +219,7 @@ pub struct List {
 
 /// What marks a list's items.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ListKind {
     /// ` • ` bullets.
     Bullet,
@@ -299,6 +301,7 @@ pub enum Align {
 
 /// The kinds of admonition. `Other` keeps a label the format named.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum AdmonitionKind {
     Note,
     Tip,
@@ -349,6 +352,7 @@ impl AdmonitionKind {
 
 /// A run of inline content.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Inline {
     Text(String),
     /// Italic (`markdown.em`).

@@ -156,6 +156,7 @@ impl Licensee {
 /// What the policy does with conflicts between a dependency's licence and
 /// the root crate's.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ConflictMode {
     /// Show them; they do not fail the check. The default.
     #[default]
@@ -168,6 +169,7 @@ pub enum ConflictMode {
 
 /// Which shape a policy was read from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PolicyFormat {
     /// rich's own TOML: `allow`, `deny`, `exceptions` at the top level.
     Rich,
@@ -689,6 +691,7 @@ pub fn meets(version: &str, requirement: &str) -> Option<bool> {
 
 /// What a policy makes of one package's licence.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Finding {
     Allowed,
     /// Refused, and why: `GPL-3.0-only is denied`.
@@ -700,6 +703,7 @@ pub enum Finding {
 
 /// How serious a [`Conflict`] is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum Severity {
     /// Nothing to see.
     Compatible,

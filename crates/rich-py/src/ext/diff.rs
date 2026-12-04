@@ -440,6 +440,7 @@ fn file_status_name(status: FileStatus) -> &'static str {
         FileStatus::Renamed => "renamed",
         FileStatus::Copied => "copied",
         FileStatus::Binary => "binary",
+        _ => "modified",
     }
 }
 

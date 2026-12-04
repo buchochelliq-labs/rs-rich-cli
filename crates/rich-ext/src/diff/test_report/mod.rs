@@ -33,6 +33,7 @@ fn inert(text: &str) -> String {
 
 /// How a test case ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum Status {
     Passed,
     Failed,

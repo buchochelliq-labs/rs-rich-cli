@@ -199,6 +199,7 @@ impl From<&CoreDiagnostic> for DocumentDiagnostic {
             severity: match diagnostic.severity {
                 Severity::Info => "info",
                 Severity::Warning => "warning",
+                _ => "info",
             },
             message: diagnostic.message.clone(),
         }
@@ -271,6 +272,7 @@ fn detect_document(text: &str, path: Option<&str>, threshold: f32) -> Option<Doc
             DetectedBy::Name => "name",
             DetectedBy::NameAndContent => "name_and_content",
             DetectedBy::Content => "content",
+            _ => "content",
         },
     })
 }

@@ -52,6 +52,7 @@ use super::{DepsError, check_count, check_size, clean, stack, stack_measure, the
 
 /// What an advisory is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum AdvisoryKind {
     /// A security vulnerability.
     Vulnerability,
@@ -96,6 +97,7 @@ impl fmt::Display for AdvisoryKind {
 
 /// How severe an advisory is, most severe first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum Severity {
     Critical,
     High,

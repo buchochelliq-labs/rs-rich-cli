@@ -95,6 +95,7 @@ fn language_name(language: &Language) -> String {
         Language::Java => "java".into(),
         Language::JavaScript => "javascript".into(),
         Language::Other(name) => name.clone(),
+        _ => format!("{language:?}").to_lowercase(),
     }
 }
 

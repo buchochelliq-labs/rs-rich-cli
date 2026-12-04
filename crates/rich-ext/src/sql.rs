@@ -83,6 +83,7 @@ pub const DEFAULT_THEME: &str = "monokai";
 
 /// What a token is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum TokenKind {
     /// Spaces, tabs and line breaks.
     Whitespace,

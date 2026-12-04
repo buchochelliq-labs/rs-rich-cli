@@ -145,6 +145,7 @@ pub fn is_secret_key(key: &str) -> bool {
 
 /// A built-in secret detector. [`Redactor::secrets`] enables all of them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Detector {
     /// The value in `key=value`, `key: value`, `"key": "value"` or
     /// `--key=value` when the key is secret by [`is_secret_key`]. An

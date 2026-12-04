@@ -36,6 +36,7 @@ const MAX_SIDE: usize = u16::MAX as usize;
 /// without them shows a box or a blank in each cell, so check the fonts
 /// your users have before choosing them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Marker {
     /// Braille dots, 2×4 a cell.
     #[default]

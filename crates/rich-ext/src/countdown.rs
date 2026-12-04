@@ -589,6 +589,7 @@ impl Renderable for RateLimit {
 
 /// Whether a countdown redraws itself or is printed once.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Motion {
     /// Redraw every tick in a live region.
     #[default]

@@ -25,6 +25,7 @@ pub const MAX_CAUSES: usize = 64;
 
 /// The language a trace came from.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Language {
     Rust,
     Python,
@@ -56,6 +57,7 @@ pub struct Frame {
 
 /// How a trace relates to its [`StackTrace::cause`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CauseKind {
     /// The cause led to this error (Python's `raise … from`, Java's
     /// `Caused by:`, JavaScript's `[cause]`).

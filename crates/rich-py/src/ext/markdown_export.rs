@@ -90,6 +90,7 @@ impl PanelStyle {
         match self.inner {
             CorePanelStyle::Blockquote => "blockquote",
             CorePanelStyle::Details { .. } => "details",
+            _ => "blockquote",
         }
     }
 
@@ -109,6 +110,7 @@ impl PanelStyle {
         match self.inner {
             CorePanelStyle::Blockquote => 0,
             CorePanelStyle::Details { open } => 1 + u64::from(open),
+            _ => 0,
         }
     }
 
@@ -119,6 +121,7 @@ impl PanelStyle {
                 "PanelStyle('details', open={})",
                 if open { "True" } else { "False" }
             ),
+            _ => "PanelStyle('blockquote')".into(),
         }
     }
 }

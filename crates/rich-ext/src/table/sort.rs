@@ -41,6 +41,7 @@ pub enum Order {
 
 /// How two non-empty cells compare.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Compare {
     /// Numbers numerically, numeric strings as numbers, other strings
     /// case-insensitively with digit runs by value (`a2 < a10`).

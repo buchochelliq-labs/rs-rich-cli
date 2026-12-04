@@ -27,6 +27,7 @@ use super::{
 /// assert_eq!(Status::Critical.text(true), "x critical");
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Status {
     /// Within its limits.
     Ok,

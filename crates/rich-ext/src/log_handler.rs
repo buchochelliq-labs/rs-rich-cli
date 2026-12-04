@@ -46,6 +46,7 @@ type Output = Box<dyn Fn(&[Segment]) -> std::io::Result<()> + Send + Sync>;
 
 /// How an event's spans are shown.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SpanView {
     /// Before the message, outermost first: `outer{id=7}:inner: message`.
     #[default]

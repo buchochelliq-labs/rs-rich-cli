@@ -103,6 +103,7 @@ pub const CERTAIN: f32 = 0.9;
 
 /// How serious a [`Diagnostic`] is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[non_exhaustive]
 pub enum Severity {
     /// Something not drawn that a reader would not miss: a formatting
     /// request, an export-only block.
@@ -253,6 +254,7 @@ pub fn base_name(path: &str) -> &str {
 
 /// Why a format was chosen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DetectedBy {
     /// The file name's extension.
     Name,

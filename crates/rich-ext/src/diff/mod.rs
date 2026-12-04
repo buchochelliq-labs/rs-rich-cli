@@ -81,6 +81,7 @@ pub(crate) fn style(console: &Console, key: &str) -> Style {
 
 /// How a diff is laid out.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Layout {
     /// One column, removed lines before added ones (the default).
     #[default]

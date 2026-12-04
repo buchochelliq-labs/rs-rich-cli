@@ -336,6 +336,7 @@ impl Renderable for EnvView {
 
 /// What a path is on disk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PathKind {
     Directory,
     /// A file or anything else that is not a directory.
@@ -370,6 +371,7 @@ impl FsProbe for RealFs {
 
 /// The verdict on one PATH entry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PathStatus {
     Ok,
     Missing,

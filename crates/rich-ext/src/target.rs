@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 /// Output policy, independent of any writer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TargetKind {
     Terminal,
     PlainStream,

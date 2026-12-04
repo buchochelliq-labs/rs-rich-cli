@@ -341,7 +341,7 @@ pub(crate) fn route(format: InputFormat, content: &str, resource: Option<&str>) 
         Some(Format::Xml) => Route::Syntax("xml"),
         Some(Format::Ini) => Route::Syntax("ini"),
         Some(Format::Dotenv) => Route::Syntax("bash"),
-        None => Route::Text,
+        _ => Route::Text,
     }
 }
 

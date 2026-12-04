@@ -48,6 +48,7 @@ use crate::sanitize::is_bidi_control;
 
 /// The label of a cluster.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Kind {
     /// A C0 or C1 control, or DEL.
     Control,

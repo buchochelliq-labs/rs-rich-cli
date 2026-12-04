@@ -45,6 +45,7 @@ pub const MAX_NESTING: usize = 32;
 
 /// Which standard a document follows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SbomFormat {
     Spdx,
     CycloneDx,

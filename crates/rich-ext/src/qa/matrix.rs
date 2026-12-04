@@ -170,6 +170,7 @@ pub type Fixture = (&'static str, fn() -> Box<dyn Renderable + Send>);
 
 /// One cell's verdict.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CellStatus {
     Pass,
     /// Structural failures.

@@ -43,6 +43,7 @@ pub enum Terminator {
 /// The kind of control string.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub enum StringKind {
     Dcs,
     Apc,
@@ -68,6 +69,7 @@ impl StringKind {
     feature = "serde",
     serde(tag = "type", content = "value", rename_all = "snake_case")
 )]
+#[non_exhaustive]
 pub enum Token {
     /// Printable text.
     Text(String),
@@ -1106,6 +1108,7 @@ pub fn escape_visible(raw: &str) -> String {
 
 /// How an [`ExplanationView`] lays out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum ViewMode {
     /// A table of tokens, then the visible text.
     #[default]

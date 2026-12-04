@@ -17,6 +17,7 @@ use rich::{Console, ConsoleOptions, Renderable, Segment, Style};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum Fidelity {
     /// ASCII-only glyphs, no styles.
     Ascii,

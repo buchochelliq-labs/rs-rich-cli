@@ -163,6 +163,7 @@ impl Direction {
 
 /// Where a transfer is in its life.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum TransferState {
     /// Moving bytes (or about to).
     #[default]

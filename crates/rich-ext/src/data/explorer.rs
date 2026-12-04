@@ -20,6 +20,7 @@ const END: &str = "└── ";
 
 /// How an [`Explorer`] lays the document out.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum View {
     /// A tree with guide lines.
     #[default]

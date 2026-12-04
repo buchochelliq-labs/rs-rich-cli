@@ -44,6 +44,7 @@ use crate::format;
 
 /// What the reports measure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Quantity {
     /// Seconds of build time.
     Seconds,
@@ -83,6 +84,7 @@ fn format_percent(percent: f64) -> String {
 
 /// One `--threshold` value: a percentage, a time or a size.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Threshold {
     /// `10%`, or a bare number.
     Percent(f64),
@@ -236,6 +238,7 @@ fn trim_number(value: f64) -> String {
 
 /// What happened to a unit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum Verdict {
     /// It grew past the thresholds (or is new and larger than the floor).
     Regression,

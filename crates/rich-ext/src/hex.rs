@@ -125,6 +125,7 @@ fn unescape(s: &str) -> Result<Vec<u8>, String> {
 
 /// The class a byte is coloured by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ByteClass {
     /// `0x00`.
     Null,

@@ -82,6 +82,7 @@ impl Severity {
     }
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum EventView {
     #[default]
     Compact,

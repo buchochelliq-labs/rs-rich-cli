@@ -460,6 +460,7 @@ fn flag_changes_from_zero(
         let value = |m: &rich_ext::qa::bench::Measurement| match options.statistic {
             Statistic::Mean => m.mean,
             Statistic::Median => m.median,
+            _ => m.mean,
         };
         let (bv, cv) = (value(b), value(c));
         if bv > 0.0 || cv == bv {
@@ -468,6 +469,7 @@ fn flag_changes_from_zero(
         let noisy = match options.noise {
             Noise::Stddev => (cv - bv).abs() <= (b.stddev.powi(2) + c.stddev.powi(2)).sqrt(),
             Noise::Ignore => false,
+            _ => false,
         };
         let up = cv > bv;
         row.change_pct = Some(if up { f64::INFINITY } else { f64::NEG_INFINITY });

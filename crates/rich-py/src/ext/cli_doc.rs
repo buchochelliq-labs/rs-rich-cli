@@ -515,6 +515,7 @@ impl CompletionCatalog {
                     CompletionKind::Subcommand => "subcommand",
                     CompletionKind::Option => "option",
                     CompletionKind::Value => "value",
+                    _ => "value",
                 };
                 (
                     item.path.clone(),

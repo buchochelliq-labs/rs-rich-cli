@@ -33,6 +33,7 @@ pub struct OutputLine {
 
 /// How a command ended, or that it has not.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CommandStatus {
     /// Still running.
     Running,

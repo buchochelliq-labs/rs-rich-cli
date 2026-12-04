@@ -7,6 +7,7 @@ use std::io::{Error, ErrorKind, Result};
 
 /// Supported explicit text encodings. All decoding is strict.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Encoding {
     Utf8,
     /// Requires a UTF-16 byte-order mark.

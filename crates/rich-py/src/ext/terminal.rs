@@ -409,6 +409,7 @@ impl ContrastFinding {
             FindingKind::LowContrast { .. } => "low_contrast",
             FindingKind::ColorOnlyDistinction { .. } => "color_only_distinction",
             FindingKind::ColorBlindConfusable { .. } => "color_blind_confusable",
+            _ => "other",
         }
     }
     #[getter]
@@ -417,6 +418,7 @@ impl ContrastFinding {
             contrast::Severity::Error => "error",
             contrast::Severity::Warning => "warning",
             contrast::Severity::Info => "info",
+            _ => "info",
         }
     }
     #[getter]

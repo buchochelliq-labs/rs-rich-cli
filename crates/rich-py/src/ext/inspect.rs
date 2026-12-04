@@ -172,6 +172,7 @@ fn byte_class(byte: u8) -> &'static str {
         ByteClass::Whitespace => "whitespace",
         ByteClass::Control => "control",
         ByteClass::High => "high",
+        _ => "high",
     }
 }
 

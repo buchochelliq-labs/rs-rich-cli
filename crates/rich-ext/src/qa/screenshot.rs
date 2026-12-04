@@ -110,6 +110,7 @@ impl Matrix {
 
 /// How a shot is stored in its approval file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Encoding {
     /// Plain text, stored as is.
     Plain,

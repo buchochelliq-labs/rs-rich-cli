@@ -32,6 +32,7 @@ use std::fmt::Write as _;
 
 /// A shell that [`generate`] writes a completion script for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Shell {
     Bash,
     Zsh,
@@ -928,6 +929,7 @@ fn powershell(root: &CommandSpec, nodes: &[Node<'_>]) -> String {
 
 /// What a completion word is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum CompletionKind {
     Subcommand,
     Option,

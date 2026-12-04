@@ -78,6 +78,7 @@ pub const MAX_DEP_INFO: u64 = 16 * 1024 * 1024;
 
 /// What an artifact is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum ArtifactKind {
     /// A Rust library: the `.rlib`.
     Lib,
@@ -178,6 +179,7 @@ impl SizeEntry {
 
 /// Where the sizes came from.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SizeSource {
     /// A profile directory of a target directory.
     TargetDir {

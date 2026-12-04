@@ -157,6 +157,7 @@ impl fmt::Display for Position {
 
 /// What an XML-derived node was in the source.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum XmlKind {
     /// An element (`<a>…</a>`).
     Element,
@@ -744,6 +745,7 @@ impl std::str::FromStr for Path {
 
 /// A source format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Format {
     Json,
     Yaml,

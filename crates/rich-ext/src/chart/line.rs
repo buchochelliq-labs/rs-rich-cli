@@ -22,6 +22,7 @@ const MAX_HEIGHT: usize = u16::MAX as usize;
 
 /// How a [`Series`] is drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum SeriesKind {
     /// Points joined by straight lines; a NaN or infinite value breaks the
     /// line.

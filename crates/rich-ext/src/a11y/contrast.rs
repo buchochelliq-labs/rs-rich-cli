@@ -78,6 +78,7 @@ pub fn resolve_style(style: &Style, theme: &TerminalTheme) -> (ColorTriplet, Col
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum Deficiency {
     Protan,
     Deutan,
@@ -313,6 +314,7 @@ pub fn suggest_color(fg: ColorTriplet, bg: ColorTriplet, min_ratio: f64) -> Opti
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum Severity {
     Error,
     Warning,
@@ -323,6 +325,7 @@ pub enum Severity {
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(tag = "kind", rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum FindingKind {
     /// The style's text contrast is under the minimum ratio.
     LowContrast { ratio: f64, fg: String, bg: String },

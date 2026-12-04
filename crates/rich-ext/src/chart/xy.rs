@@ -19,6 +19,7 @@ const MAX_HEIGHT: usize = u16::MAX as usize;
 
 /// How an [`Axis`] maps values onto its length.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AxisScale {
     /// Evenly.
     #[default]
@@ -30,6 +31,7 @@ pub enum AxisScale {
 
 /// The labels along an [`Axis`].
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub enum Labels {
     /// No labels, and no axis line (as in ratatui, where an axis without
     /// labels draws neither).
@@ -443,6 +445,7 @@ impl Resolved {
 
 /// How a [`Dataset`] joins its points.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum GraphType {
     /// Points only (ratatui's default).
     #[default]
@@ -526,6 +529,7 @@ impl Dataset {
 
 /// Where a [`Chart`] puts its legend, inside the plot.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum LegendPosition {
     /// The top right corner (ratatui's default).
     #[default]
@@ -571,6 +575,7 @@ pub enum LegendPosition {
 /// assert_eq!(console.render_export(&dropped), "     \n     \n*    \n");
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum OutOfBounds {
     /// Draw the part inside the bounds (the default; ratatui's since
     /// 0.30).
@@ -602,6 +607,7 @@ pub enum OutOfBounds {
 /// assert_eq!(console.render_export(&layered), "⡀\n");
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Layering {
     /// Datasets with the same marker share the dots of a cell, which takes
     /// the style of the last dataset to set one (the default).

@@ -62,6 +62,7 @@ use crate::surface::{Rect, Screen};
 
 /// The format a copy is written in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum CopyAs {
     /// The lines as shown, trailing spaces trimmed.
     #[default]
@@ -74,6 +75,7 @@ pub enum CopyAs {
 
 /// What part of a [`Screen`] to copy.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Selection {
     /// Every cell.
     All,

@@ -297,6 +297,7 @@ pub fn format_offset(micros: i64) -> String {
 
 /// How a record's time is shown.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TimeMode {
     /// As written (the default).
     #[default]

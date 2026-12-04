@@ -12,6 +12,7 @@ use crate::event::{Severity, StructuredEvent, Value, theme_style};
 
 /// What records are grouped by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum GroupBy {
     /// A trace id: `trace_id`, `traceId`, `trace.id`, `dd.trace_id`, …
     Trace,

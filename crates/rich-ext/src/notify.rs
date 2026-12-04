@@ -78,6 +78,7 @@ fn level_style(console: &Console, status: Status) -> Style {
 
 /// How a notification is drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ToastStyle {
     /// One line: `✔ ok Saved: 3 files written`.
     #[default]

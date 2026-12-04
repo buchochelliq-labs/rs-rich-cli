@@ -244,6 +244,7 @@ fn base64(bytes: &[u8]) -> String {
 
 /// How a copied table cell or row is written.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum CopyFormat {
     /// Cells as they are, separated by tabs: pastes into a spreadsheet.
     #[default]

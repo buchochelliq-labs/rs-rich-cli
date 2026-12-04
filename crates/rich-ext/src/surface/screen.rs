@@ -1609,6 +1609,7 @@ struct Shift {
 /// assert!("fastest".parse::<PaintStrategy>().is_err());
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum PaintStrategy {
     /// Compare each cell inside the damage with what was sent, and write
     /// the cells that changed. A bare [`Painter`]'s strategy.

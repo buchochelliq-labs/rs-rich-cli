@@ -942,6 +942,7 @@ fn init_script(args: &InitArgs) -> String {
         Shell::Zsh => zsh_script(args, completions),
         Shell::Fish => fish_script(args, completions),
         Shell::PowerShell => powershell_script(args, completions),
+        _ => bash_script(args, completions),
     }
 }
 

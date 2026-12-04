@@ -363,6 +363,7 @@ pub fn rfc3339(time: SystemTime) -> String {
 
 /// Which statistic [`compare`] compares.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Statistic {
     #[default]
     Mean,
@@ -371,6 +372,7 @@ pub enum Statistic {
 
 /// How noise is discounted.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Noise {
     /// A change must also exceed the combined standard deviation
     /// `sqrt(sd_b² + sd_c²)`.
@@ -402,6 +404,7 @@ impl Default for CompareOptions {
 /// The outcome for one benchmark.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum Verdict {
     Regression,
     Improvement,

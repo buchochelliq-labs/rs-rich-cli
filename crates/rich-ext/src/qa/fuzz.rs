@@ -100,6 +100,7 @@ pub struct GenOptions {
 
 /// A kind of generated node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum NodeKind {
     Text,
     Table,
@@ -341,6 +342,7 @@ pub struct TreeNode {
 
 /// A generated renderable.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Node {
     Text(TextNode),
     Table(TableNode),

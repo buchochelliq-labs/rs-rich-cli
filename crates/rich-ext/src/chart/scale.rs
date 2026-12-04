@@ -249,6 +249,7 @@ pub(crate) fn clean(v: f64) -> f64 {
 /// assert_eq!(ValueFormat::Fixed(1).format(2.0), "2.0");
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ValueFormat {
     /// Short forms: `950`, `0.25`, `12.5`, then `1.2k`, `3.4M`, `5.0B`
     /// ([`format::compact`] from a thousand up, at most two decimals

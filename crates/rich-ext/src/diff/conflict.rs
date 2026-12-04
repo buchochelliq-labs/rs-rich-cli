@@ -524,6 +524,7 @@ fn unterminated(start: usize) -> ConflictError {
 
 /// How a [`ConflictView`] lays out the sides.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ConflictLayout {
     /// Side by side when every column gets at least 20 cells of text,
     /// stacked otherwise (the default).

@@ -76,6 +76,7 @@ impl StressOptions {
 /// A class of layout failure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum IssueKind {
     Overflow,
     Clipping,

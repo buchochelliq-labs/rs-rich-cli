@@ -93,6 +93,7 @@ pub const STYLES: &[(&str, &str)] = &[
 /// Ordered by how much attention a state needs, most first, so the worst of
 /// several is their minimum.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum State {
     /// Failed.
     Failed,

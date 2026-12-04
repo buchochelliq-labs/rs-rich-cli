@@ -85,6 +85,7 @@ pub const GITHUB_COMMENT_LIMIT: usize = 65_536;
 
 /// How a [`Panel`] is written.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PanelStyle {
     /// A blockquote, the title in bold on its first line (the default).
     #[default]

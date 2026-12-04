@@ -699,6 +699,7 @@ impl LogView {
                 (Some(at), Some(origin)) => Some(format_offset(at.saturating_sub(origin))),
                 _ => record.time().map(|time| one_line(&time)),
             },
+            _ => None,
         }
     }
 

@@ -2,6 +2,7 @@
 
 /// What an argument's value is, for help hints and shell completion.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ValueHint {
     /// A flag: takes no value.
     #[default]

@@ -694,6 +694,7 @@ fn qa_matrix(
             rich_ext::qa::matrix::CellStatus::Fail(reasons) => ("fail", reasons.clone()),
             rich_ext::qa::matrix::CellStatus::Mismatch => ("mismatch", Vec::new()),
             rich_ext::qa::matrix::CellStatus::Missing => ("missing", Vec::new()),
+            _ => ("unknown", Vec::new()),
         };
         entry.set_item("status", status)?;
         entry.set_item("reasons", reasons)?;

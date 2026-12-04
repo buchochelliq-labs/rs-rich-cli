@@ -28,6 +28,7 @@ use crate::hyperlink::Hyperlinker;
 
 /// What happened to a file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum FileStatus {
     Added,
     Deleted,

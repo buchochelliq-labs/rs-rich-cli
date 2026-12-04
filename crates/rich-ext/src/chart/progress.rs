@@ -333,6 +333,7 @@ impl Renderable for FillGauge {
 
 /// The glyphs of a [`LineGauge`]'s line.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum LineSet {
     /// `─` (ratatui's default).
     #[default]

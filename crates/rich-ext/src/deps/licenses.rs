@@ -56,6 +56,7 @@ pub const MAX_LISTED: usize = 6;
 
 /// What a licence expression asks of its user, least restrictive first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum LicenseClass {
     /// Permissive: MIT, Apache-2.0, BSD, ….
     Permissive,

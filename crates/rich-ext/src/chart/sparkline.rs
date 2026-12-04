@@ -32,6 +32,7 @@ pub enum Direction {
 /// How finely a [`Sparkline`] in [`Charset::Blocks`] draws the top of a
 /// bar.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Levels {
     /// Eighths of a cell, `▁▂▃▄▅▆▇█` (the default; ratatui's
     /// `NINE_LEVELS`).
