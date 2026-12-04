@@ -68,6 +68,8 @@ impl CliExtensions {
     }
 
     /// GIFs retain ASCII defaults unless the extension explicitly requests blocks.
+    /// GIFs play only with the `art` feature, which is all that reads it.
+    #[cfg(feature = "art")]
     pub fn gif_blocks(&self) -> bool {
         self.gif_blocks.unwrap_or(false)
     }

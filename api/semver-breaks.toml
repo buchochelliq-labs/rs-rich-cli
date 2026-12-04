@@ -357,13 +357,13 @@ crate = "rs-rich-ext"
 version = "0.1.0"
 lint = "enum_missing"
 items = ["enum rich_ext::target::CapabilityOrigin"]
-why = "#952 item 5: one capability detector. `target`'s resolution (`TargetObservations`, `TargetOverrides`, `CapabilityOrigin`, `DetectedCapabilities`, `resolve_capabilities`) and the bridges `Report::observations`/`to_detected` are merged into `capabilities`: a `Report` (filled from `Report::default()` with `Origin::Observed` fields, then `Report::apply(&Overrides)`) gives `TargetCapabilities` through `to_target_capabilities`. `Origin` gains `Observed` (was `CapabilityOrigin::Detected`), so a `match` on `Origin` needs its arm. rs-rich-cli's 3 and rs-rich-py's 1 users moved"
+why = "#952 item 5: one capability detector. `target`'s resolution (`TargetObservations`, `TargetOverrides`, `CapabilityOrigin`, `DetectedCapabilities`, `resolve_capabilities`) and the bridges `Report::observations`/`to_detected` are merged into `capabilities`: a `Report` (filled from `Report::default()` with `Origin::Observed` fields, then `Report::apply(&Overrides)`) gives `TargetCapabilities` through `to_target_capabilities`. `Origin` gains `Observed` (was `CapabilityOrigin::Detected`), and `ColorDepth` gains `Windows` so the legacy console's `ColorSystem::Windows` reaches `TargetCapabilities` unchanged, as it did through `resolve_capabilities` (`from_color_system` and `color_system` round-trip; `parse`/`name` say `windows`); a `match` on either needs the new arm. rs-rich-cli's 3 and rs-rich-py's 1 users moved"
 
 [[break]]
 crate = "rs-rich-ext"
 version = "0.1.0"
 lint = "enum_variant_added"
-items = ["variant Origin:Observed"]
+items = ["variant ColorDepth:Windows", "variant Origin:Observed"]
 why = "#952 item 5: one capability detector. `target`'s resolution (`TargetObservations`, `TargetOverrides`, `CapabilityOrigin`, `DetectedCapabilities`, `resolve_capabilities`) and the bridges `Report::observations`/`to_detected` are merged into `capabilities`: a `Report` (filled from `Report::default()` with `Origin::Observed` fields, then `Report::apply(&Overrides)`) gives `TargetCapabilities` through `to_target_capabilities`. `Origin` gains `Observed` (was `CapabilityOrigin::Detected`), so a `match` on `Origin` needs its arm. rs-rich-cli's 3 and rs-rich-py's 1 users moved"
 
 [[break]]

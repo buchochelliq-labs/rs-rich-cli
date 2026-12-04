@@ -243,6 +243,7 @@ pub(crate) fn content_chars(lines: &[String], ascii: bool) -> Vec<char> {
 pub(crate) fn depth_key(depth: ColorDepth) -> &'static str {
     match depth {
         ColorDepth::None => "none",
+        ColorDepth::Windows => "windows",
         ColorDepth::Ansi16 => "ansi16",
         ColorDepth::Ansi256 => "ansi256",
         ColorDepth::TrueColor => "truecolor",

@@ -101,7 +101,7 @@ Users and CI scripts can override any answer:
 
 | Variable | Values |
 |---|---|
-| `RICH_COLOR` | `none`, `16`, `256`, `truecolor` |
+| `RICH_COLOR` | `none`, `16`, `256`, `truecolor` (`windows`: the legacy console) |
 | `RICH_UNICODE` | `0` / `1` |
 | `RICH_HYPERLINKS` | `0` / `1` |
 | `RICH_GRAPHICS` | `none`, `sixel`, `kitty`, `iterm` |

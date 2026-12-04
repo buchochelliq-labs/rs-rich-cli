@@ -1230,13 +1230,12 @@ fn resolve_target_capabilities<'py>(
     // rs-rich-ext's one detector (#952 item 5): the observations go into a
     // report as `Origin::Observed` fields (a heuristic's sixel as
     // `Inferred`), the overrides on top, then the report's capabilities.
-    // Python keeps the names and values it had: a `windows` colour system
-    // survives (a report counts it as 16 colours), and so does a sixel
-    // configured as `inferred`.
+    // Python keeps the names and values it had: a sixel configured as
+    // `inferred` survives (a `windows` colour system does by itself:
+    // `ColorDepth::Windows`).
     fn observed<T>(value: T) -> Field<T> {
         Field::new(value, Origin::Observed, "observed")
     }
-    let observed_color = self::color_system(color_system)?;
     let observed_sixel = support(sixel)?;
     let mut report = CoreReport::default();
     if let Some(width) = width {
@@ -1246,7 +1245,7 @@ fn resolve_target_capabilities<'py>(
         report.height = observed(height);
     }
     report.interactive = observed(is_terminal);
-    report.color = observed(ColorDepth::from_color_system(observed_color));
+    report.color = observed(ColorDepth::from_color_system(self::color_system(color_system)?));
     report.unicode = observed(unicode);
     report.hyperlinks = observed(hyperlinks);
     report.sixel = match observed_sixel {
@@ -1254,7 +1253,6 @@ fn resolve_target_capabilities<'py>(
         other => observed(other == Support::Confirmed),
     };
     let mut o = Overrides::default();
-    let mut color = observed_color;
     let mut sixel_inferred = observed_sixel == Support::Inferred;
     let mut sixel_configured = false;
     if let Some(overrides) = overrides {
@@ -1265,7 +1263,8 @@ fn resolve_target_capabilities<'py>(
                 "height" => o.height = Some(value.extract()?),
                 "interactive" => o.interactive = Some(value.extract()?),
                 "color_system" => {
-                    color = self::color_system(value.extract::<Option<String>>()?.as_deref())?;
+                    let color =
+                        self::color_system(value.extract::<Option<String>>()?.as_deref())?;
                     o.color = Some(ColorDepth::from_color_system(color));
                 }
                 "unicode" => o.unicode = Some(value.extract()?),
@@ -1282,7 +1281,6 @@ fn resolve_target_capabilities<'py>(
     }
     report.apply(&o);
     let mut capabilities = report.to_target_capabilities();
-    capabilities.color_system = color;
     if sixel_configured && sixel_inferred {
         capabilities.sixel = Support::Inferred;
     }

@@ -48,7 +48,8 @@
 //!
 //! # Override variables
 //!
-//! `RICH_COLOR=none|16|256|truecolor`, `RICH_UNICODE=0|1`,
+//! `RICH_COLOR=none|16|256|truecolor` (or `windows`, the legacy console),
+//! `RICH_UNICODE=0|1`,
 //! `RICH_HYPERLINKS=0|1`, `RICH_GRAPHICS=none|sixel|kitty|iterm`,
 //! `RICH_SIXEL=0|1` (the CLI's existing variable, kept as an alias: `1` means
 //! sixel graphics, `0` means no sixel), `RICH_ANIMATION=0|1`, `RICH_WIDTH`,
@@ -266,11 +267,22 @@ impl<T> Field<T> {
 }
 
 /// Colour depth, ordered from none to truecolor.
+///
+/// Each depth is one of core's colour systems ([`color_system`](Self::color_system)
+/// and [`from_color_system`](Self::from_color_system) round-trip), so a
+/// report carries a colour system unchanged to the
+/// [`TargetCapabilities`] it gives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum ColorDepth {
     None,
+    /// The legacy Windows console: 16 colours written through the console
+    /// API ([`ColorSystem::Windows`], which core renders differently from
+    /// `Standard`). Never detected from the environment (on Windows the
+    /// detector reports truecolor, as core does); it comes from what a
+    /// caller observed or configured. Below `Ansi16` in the order.
+    Windows,
     Ansi16,
     Ansi256,
     TrueColor,
@@ -281,6 +293,7 @@ impl ColorDepth {
     pub fn color_system(self) -> Option<ColorSystem> {
         match self {
             ColorDepth::None => None,
+            ColorDepth::Windows => Some(ColorSystem::Windows),
             ColorDepth::Ansi16 => Some(ColorSystem::Standard),
             ColorDepth::Ansi256 => Some(ColorSystem::EightBit),
             ColorDepth::TrueColor => Some(ColorSystem::Truecolor),
@@ -290,27 +303,31 @@ impl ColorDepth {
     pub fn from_color_system(system: Option<ColorSystem>) -> Self {
         match system {
             None => ColorDepth::None,
-            Some(ColorSystem::Standard | ColorSystem::Windows) => ColorDepth::Ansi16,
+            Some(ColorSystem::Standard) => ColorDepth::Ansi16,
+            Some(ColorSystem::Windows) => ColorDepth::Windows,
             Some(ColorSystem::EightBit) => ColorDepth::Ansi256,
             Some(ColorSystem::Truecolor) => ColorDepth::TrueColor,
             // A colour system core adds later: assume the fewest colours.
             Some(_) => ColorDepth::Ansi16,
         }
     }
-    /// Parse `none|16|256|truecolor` (also `0`, `24bit`, `8bit`).
+    /// Parse `none|16|256|truecolor` (also `0`, `24bit`, `8bit`), and
+    /// `windows` for the legacy console.
     pub fn parse(value: &str) -> Option<Self> {
         match value.trim().to_ascii_lowercase().as_str() {
             "none" | "0" | "no" | "off" | "false" => Some(ColorDepth::None),
+            "windows" => Some(ColorDepth::Windows),
             "16" | "standard" | "ansi" => Some(ColorDepth::Ansi16),
             "256" | "8bit" | "eightbit" => Some(ColorDepth::Ansi256),
             "truecolor" | "24bit" | "16m" => Some(ColorDepth::TrueColor),
             _ => None,
         }
     }
-    /// `none`, `16`, `256` or `truecolor`.
+    /// `none`, `windows`, `16`, `256` or `truecolor`.
     pub fn name(self) -> &'static str {
         match self {
             ColorDepth::None => "none",
+            ColorDepth::Windows => "windows",
             ColorDepth::Ansi16 => "16",
             ColorDepth::Ansi256 => "256",
             ColorDepth::TrueColor => "truecolor",
@@ -1045,8 +1062,8 @@ impl Report {
     /// [`RenderTarget`](crate::target::RenderTarget). Sixel is `Confirmed`
     /// only when the user said so (an override or a `RICH_*` variable) or
     /// the caller observed it ([`Origin::Observed`]); a heuristic's yes is
-    /// `Inferred`. Colour goes through [`ColorDepth`], so the legacy Windows
-    /// console's colour system is reported as 16 colours (`Standard`).
+    /// `Inferred`. The colour system is the report's [`ColorDepth`]'s, the
+    /// legacy console's `Windows` included.
     pub fn to_target_capabilities(&self) -> TargetCapabilities {
         TargetCapabilities::default()
             .width(self.width.value)

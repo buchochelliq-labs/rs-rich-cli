@@ -83,3 +83,35 @@ pub(super) fn attach(console: &mut Console) {
     let target = RenderTarget::new(kind, caps, console.theme().clone());
     console.set_render_environment(Some(Arc::new(target)));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rich::ColorSystem;
+
+    #[test]
+    fn a_legacy_windows_console_reaches_the_target_as_windows() {
+        let console = Console::builder()
+            .force_terminal(true)
+            .color_system(Some(ColorSystem::Windows))
+            .build();
+        let observed = observe(&console, &Overrides::default());
+        assert_eq!(
+            observed.to_target_capabilities().color_system,
+            Some(ColorSystem::Windows)
+        );
+        let configured = observe(
+            &Console::builder()
+                .color_system(Some(ColorSystem::Truecolor))
+                .build(),
+            &Overrides {
+                color: Some(ColorDepth::from_color_system(Some(ColorSystem::Windows))),
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            configured.to_target_capabilities().color_system,
+            Some(ColorSystem::Windows)
+        );
+    }
+}

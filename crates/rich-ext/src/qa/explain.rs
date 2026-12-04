@@ -151,7 +151,7 @@ pub fn downgrade_chain(color: &Color, depth: ColorDepth) -> Option<String> {
     };
     let target = match depth {
         ColorDepth::None => return None,
-        ColorDepth::Ansi16 => 0,
+        ColorDepth::Windows | ColorDepth::Ansi16 => 0,
         ColorDepth::Ansi256 => 1,
         ColorDepth::TrueColor => 2,
     };

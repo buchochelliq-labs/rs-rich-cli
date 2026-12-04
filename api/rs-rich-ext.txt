@@ -674,6 +674,7 @@ pub rich_ext::capabilities::ColorDepth::Ansi16
 pub rich_ext::capabilities::ColorDepth::Ansi256
 pub rich_ext::capabilities::ColorDepth::None
 pub rich_ext::capabilities::ColorDepth::TrueColor
+pub rich_ext::capabilities::ColorDepth::Windows
 impl rich_ext::capabilities::ColorDepth
 pub fn rich_ext::capabilities::ColorDepth::color_system(self) -> core::option::Option<rich::color::ColorSystem>
 pub fn rich_ext::capabilities::ColorDepth::from_color_system(core::option::Option<rich::color::ColorSystem>) -> Self

@@ -258,7 +258,8 @@ output is unchanged: no golden fixture or guide screenshot changed.
   `TargetOverrides`, `CapabilityOrigin`, `DetectedCapabilities` and
   `resolve_capabilities` (and `Report::observations`/`to_detected`) are gone.
   `Origin::Observed` and `Report::default()` cover what a caller observed
-  itself. `rich doctor`'s provenance and rs-rich-py's
+  itself, and `ColorDepth::Windows` keeps the legacy console's
+  `ColorSystem::Windows` end to end. `rich doctor`'s provenance and rs-rich-py's
   `resolve_target_capabilities` are unchanged. `graphics`'s docs no longer
   call `TargetCapabilities` upstream's.
 - **Versions** (item 14): the crate docs and README say a major of rs-rich,

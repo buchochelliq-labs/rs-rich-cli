@@ -136,3 +136,46 @@ fn capability_overrides_keep_configuration_and_inference_distinct() {
     report.sixel = Field::new(true, Origin::Observed, "observed");
     assert_eq!(report.to_target_capabilities().sixel, Support::Confirmed);
 }
+
+#[test]
+#[allow(clippy::field_reassign_with_default)]
+fn the_legacy_windows_colour_system_survives_the_detector() {
+    // `target::resolve_capabilities` kept `ColorSystem::Windows` until 0.1.0;
+    // the one detector keeps it too (#952 item 5): observed or configured,
+    // it reaches the target's capabilities unchanged, not as `Standard`.
+    use rich_ext::capabilities::{ColorDepth, Field, Origin, Overrides, Report};
+    for system in [
+        None,
+        Some(ColorSystem::Windows),
+        Some(ColorSystem::Standard),
+        Some(ColorSystem::EightBit),
+        Some(ColorSystem::Truecolor),
+    ] {
+        assert_eq!(ColorDepth::from_color_system(system).color_system(), system);
+    }
+    assert_eq!(ColorDepth::parse("windows"), Some(ColorDepth::Windows));
+    assert_eq!(ColorDepth::Windows.name(), "windows");
+
+    let mut observed = Report::default();
+    observed.color = Field::new(
+        ColorDepth::from_color_system(Some(ColorSystem::Windows)),
+        Origin::Observed,
+        "the console's colour system",
+    );
+    assert_eq!(
+        observed.to_target_capabilities().color_system,
+        Some(ColorSystem::Windows)
+    );
+
+    let mut configured = Report::default();
+    configured.color = Field::new(ColorDepth::TrueColor, Origin::Observed, "observed");
+    configured.apply(&Overrides {
+        color: Some(ColorDepth::from_color_system(Some(ColorSystem::Windows))),
+        ..Default::default()
+    });
+    assert_eq!(configured.color.origin, Origin::Override);
+    assert_eq!(
+        configured.to_target_capabilities().color_system,
+        Some(ColorSystem::Windows)
+    );
+}
