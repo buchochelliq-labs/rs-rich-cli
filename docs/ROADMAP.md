@@ -1,9 +1,13 @@
 # Roadmap
 
 What each release delivered, and where this goes next: the
-[plan to 1.0.0](plans/1.0.0.md), after the 0.0.27 cohort (published
-2026-11-18), with 0.1.0, the API review of
-[stage 3](plans/1.0.0.md#stage-3-api-review-and-stability-tooling-010), next.
+[plan to 1.0.0](plans/1.0.0.md), after the 0.0.28 cohort (published
+2026-12-03), with 0.1.0, the API review of
+[stage 3](plans/1.0.0.md#stage-3-api-review-and-stability-tooling-010), next
+(about 16 December; tracked in
+[#968](https://github.com/buchochelliq-labs/rs-rich-cli/issues/968)), then
+0.1.1 and `1.0.0-rc.1` (about 23 December) and 1.0.0 (about 6 January
+2027).
 Ordered by what unblocks people, not by what is most interesting to build.
 
 Two rules constrain everything here:
@@ -216,6 +220,15 @@ and #499). Delivered:
   and `capture` commands;
 - Atkinson dithering, OKLab distance, Sixel/GIF colour modes, alpha backgrounds
   (#498) and `--theme-file` (#499).
+
+## 0.0.28 — Cornacai with Claude's adapter, pictures in real pixels (published 2026-12-03)
+
+A third point release before the API review (the plan's decision 15),
+for what merged after 0.0.27, with no plan of its own: Cornacai working
+with Claude's adapter, Kitty and iTerm2 images (#707), core's hidden
+input and prompt checks (#912, #913), intuiTUIve's board and charts, and
+Noctiluca's busy live pages (see the [release notes](releases/0.0.28.md)).
+0.1.0, the API review, follows it.
 
 ## 0.0.27 — Noctiluca's video smooth, the browser recoverable (published 2026-11-18)
 

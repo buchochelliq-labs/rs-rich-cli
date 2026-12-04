@@ -1,9 +1,9 @@
 {
   "tape": "docs/tapes/noctiluca-start.tape",
   "tape_fnv1a64": "b8026096585065b8",
-  "recorder": "rs-rich-record 0.0.16",
+  "recorder": "rs-rich-record 0.1.0",
   "rich": null,
-  "commit": "2c51ca88096eb442a4cb12a5c70101f22a299496",
+  "commit": "d6e2ad4ad73e1766f368b2d8e878688cd0319095",
   "screenshots": [
     "start",
     "about",

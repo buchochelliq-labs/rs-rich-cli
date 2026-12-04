@@ -908,7 +908,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich"
-version = "0.0.18"
+version = "0.1.0"
 dependencies = [
  "anstyle-query",
  "compact_str",
@@ -923,7 +923,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-data"
-version = "0.0.12"
+version = "0.1.0"
 dependencies = [
  "rs-rich",
  "rs-rich-ext",
@@ -933,14 +933,14 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-diagram"
-version = "0.0.11"
+version = "0.1.0"
 dependencies = [
  "rs-rich",
 ]
 
 [[package]]
 name = "rs-rich-ext"
-version = "0.0.25"
+version = "0.1.0"
 dependencies = [
  "fancy-regex 0.19.2",
  "libc",
@@ -977,7 +977,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-interact"
-version = "0.0.16"
+version = "0.1.0"
 dependencies = [
  "crossterm",
  "fancy-regex 0.19.2",
@@ -992,7 +992,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-intuituive"
-version = "0.0.13"
+version = "0.1.0"
 dependencies = [
  "kasuari",
  "rs-rich",
@@ -1002,7 +1002,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-marketplace"
-version = "0.0.7"
+version = "0.1.0"
 dependencies = [
  "flate2",
  "minisign-verify",
@@ -1017,7 +1017,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-mermaid"
-version = "0.0.14"
+version = "0.1.0"
 dependencies = [
  "rs-rich",
  "rs-rich-diagram",
@@ -1026,7 +1026,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-plugin-api"
-version = "0.0.12"
+version = "0.1.0"
 dependencies = [
  "inventory",
  "rs-rich",
@@ -1034,7 +1034,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-record"
-version = "0.0.16"
+version = "0.1.0"
 dependencies = [
  "color_quant 2.0.0",
  "fancy-regex 0.19.2",
@@ -1053,7 +1053,7 @@ dependencies = [
 
 [[package]]
 name = "rs-rich-web"
-version = "0.0.11"
+version = "0.1.0"
 dependencies = [
  "rs-rich-intuituive",
  "serde_json",

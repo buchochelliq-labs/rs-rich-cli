@@ -9,14 +9,12 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-### Infrastructure: rs-trim-ci is now iq-ci
+### Versions: 0.1.0 opened
 
-- The CI planner was renamed to iq-ci ("intelligent CI"), at
-  <https://github.com/buchochelliq-labs/iq-ci>. CI checks it out from there, at
-  iq-ci #4's merge; `trim.yml` is now `iq-ci.yml` and `.github/trim-rules.toml`
-  is `.github/iq-ci-rules.toml`; the plan job is `plan the run (iq-ci)`. The
-  App's secrets keep their names, `TRIM_CI_APP_CLIENT_ID` and
-  `TRIM_CI_APP_PRIVATE_KEY`.
+- Every package moves to 0.1.0 after 0.0.28's publication, as the plan to
+  1.0.0's stage 3 says: the internal requirements are written `"0.1.0"`
+  (Cargo's caret holds them to `>=0.1.0, <0.2.0`), and `rs-rich` on PyPI
+  is 0.1.0. `rab.yml` names the release 0.1.0.
 
 ### Infrastructure: rab v2.4.5
 
@@ -27,25 +25,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   does not apply here (every release builds several), so `release.yml` is
   unchanged.
 
-### Infrastructure: rab v2.4.4
+## 0.0.28 cohort — published 2026-12-03
 
-- The vendored release kit moves to rab v2.4.4, which fixes the docs deploy's
-  failing `verify`. It was not caching: Cloudflare Web Analytics adds its beacon
-  `<script>` to an HTML page fetched without an `Accept` header, which `verify`'s
-  fetch sent none of, so the served `index.html` never matched the build on
-  either target. `verify` now asks for `*/*`.
-
-### Infrastructure: rab v2.4.3
-
-- The vendored release kit moves to rab v2.4.3: when a deploy's `verify` finds a
-  file that is not as built, it now shows what was served (its first bytes, the
-  address after redirects, and the serving and caching headers). The GitHub
-  Pages docs deploy's `verify` still fails while the site itself is right; the
-  next failure will show what GitHub's runners are served.
-
-## 0.0.28 cohort — to be published
-
-To be published from `main` by one `release.yml` run on rab v2.4.2 (tag
+Published from `main` at `d0d212cc` (#933's merge, the lockfile's grouped
+dependency updates) by one `release.yml` run on rab v2.4.4 (tag
 `release-0.0.28`): core 0.0.18 / macros 0.0.12 / plugin API 0.0.12 /
 art 0.0.21 / diagram 0.0.11 / mermaid 0.0.14 / lumis 0.0.12 / ext 0.0.25 /
 micro 0.0.14 / record 0.0.16 / interact 0.0.16 / ratatui 0.0.13 /
@@ -62,6 +45,31 @@ and `text-opacity`; Interact's show more, table columns and several files
 from one picker; copy as Markdown, HTML or text; Polars DataFrames;
 Noctiluca's busy live pages, code editors and sidebars. See
 [the release notes](docs/releases/0.0.28.md).
+
+### Infrastructure: rs-trim-ci is now iq-ci
+
+- The CI planner was renamed to iq-ci ("intelligent CI"), at
+  <https://github.com/buchochelliq-labs/iq-ci>. CI checks it out from there, at
+  iq-ci #4's merge; `trim.yml` is now `iq-ci.yml` and `.github/trim-rules.toml`
+  is `.github/iq-ci-rules.toml`; the plan job is `plan the run (iq-ci)`. The
+  App's secrets keep their names, `TRIM_CI_APP_CLIENT_ID` and
+  `TRIM_CI_APP_PRIVATE_KEY`.
+
+### Infrastructure: rab v2.4.4
+
+- The vendored release kit moves to rab v2.4.4, which fixes the docs deploy's
+  failing `verify`. It was not caching: Cloudflare Web Analytics adds its beacon
+  `<script>` to an HTML page fetched without an `Accept` header, which `verify`'s
+  fetch sent none of, so the served `index.html` never matched the build on
+  either target. `verify` now asks for `*/*`.
+
+### Infrastructure: rab v2.4.3
+
+- The vendored release kit moves to rab v2.4.3: when a deploy's `verify` finds a
+  file that is not as built, it now shows what was served (its first bytes, the
+  address after redirects, and the serving and caching headers). The GitHub
+  Pages docs deploy's `verify` still fails while the site itself is right; the
+  next failure will show what GitHub's runners are served.
 
 ### Infrastructure: the docs on their own domain
 

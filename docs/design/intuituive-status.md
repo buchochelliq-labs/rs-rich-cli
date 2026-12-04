@@ -3,7 +3,22 @@
 Status: handoff note, updated when a session ends mid-round. The loop and its
 rules are in [the demo gaps](intuituive-demo-gaps.md).
 
-## Where things stand (2026-12-02)
+## Where things stand (2026-12-04)
+
+- **0.0.28 is published** (21 crates and `rs-rich` 0.0.16 on PyPI from
+  `main` at `d0d212cc`, `release-0.0.28`, on 2026-12-03, by one run on
+  rab v2.4.4; see the [0.0.28 release notes](../releases/0.0.28.md#publication)).
+- **The 0.1.0 versions are open**: every package at 0.1.0, with `rs-rich`
+  0.1.0 on PyPI ([the plan to 1.0.0](../plans/1.0.0.md), stage 3).
+- **Next: 0.1.0's API review**, about 16 December (decision 16, re-dated
+  2026-12-04): one crate per pull request, starting with rs-rich,
+  rs-rich-plugin-api, rs-rich-macros and rs-rich-ext. New features in the
+  stable set's crates are held meanwhile; fixes and the 0.x crates
+  continue. Then 0.1.1 and `1.0.0-rc.1` about 23 December, 1.0.0 about
+  6 January 2027. Still waiting: the Cornacai run with a real agent (not
+  recorded for 0.0.26 to 0.0.28).
+
+## Where things stood (2026-12-02)
 
 - **0.0.28 is in release**, a point release before 0.1.0 as 0.0.26 and
   0.0.27 were, chosen by the maintainer for what merged after 0.0.27

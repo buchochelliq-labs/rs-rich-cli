@@ -53,8 +53,9 @@ topic and a widget index.
 ## New in 0.0.28
 
 ![Memo, intuiTUIve's elephant, in the cartoon look](assets/intuituive/mascot/memo-cartoon.svg){ .tui-mascot width="128" }
-0.0.28 ([release notes](releases/0.0.28.md)) is one more point release
-before 0.1.0's API review, for what merged after 0.0.27.
+0.0.28, published on 2026-12-03 ([release notes](releases/0.0.28.md)), is
+one more point release before 0.1.0's API review, for what merged after
+0.0.27.
 
 - **Cornacai** works with Claude's adapter: terminal sign-in, permission
   prompts that say what will happen and why, changes reviewed as diffs,
@@ -237,27 +238,27 @@ published or not. Each crate versions independently; see
 <!-- BEGIN MANIFEST VERSIONS -->
 | Package | Manifest version |
 |---|---|
-| [`rs-rich`](https://crates.io/crates/rs-rich) | `0.0.18` |
-| [`rs-rich-plugin-api`](https://crates.io/crates/rs-rich-plugin-api) | `0.0.12` |
-| [`rs-rich-macros`](https://crates.io/crates/rs-rich-macros) | `0.0.12` |
-| [`rs-rich-ext`](https://crates.io/crates/rs-rich-ext) | `0.0.25` |
-| [`rs-rich-cli`](https://crates.io/crates/rs-rich-cli) | `0.0.28` |
-| [`rs-rich-art`](https://crates.io/crates/rs-rich-art) | `0.0.21` |
-| [`rs-rich-mermaid`](https://crates.io/crates/rs-rich-mermaid) | `0.0.14` |
-| [`rs-rich-lumis`](https://crates.io/crates/rs-rich-lumis) | `0.0.12` |
-| [`rs-rich-record`](https://crates.io/crates/rs-rich-record) | `0.0.16` |
-| [`rs-rich-interact`](https://crates.io/crates/rs-rich-interact) | `0.0.16` |
-| [`rs-rich-micro`](https://crates.io/crates/rs-rich-micro) | `0.0.14` |
-| [`rs-rich-diagram`](https://crates.io/crates/rs-rich-diagram) | `0.0.11` |
-| [`rs-rich-data`](https://crates.io/crates/rs-rich-data) | `0.0.12` |
-| [`rs-rich-ratatui`](https://crates.io/crates/rs-rich-ratatui) | `0.0.13` |
-| [`rs-rich-intuituive`](https://crates.io/crates/rs-rich-intuituive) | `0.0.13` |
-| [`rs-rich-web`](https://crates.io/crates/rs-rich-web) | `0.0.11` |
-| [`rs-rich-embed`](https://crates.io/crates/rs-rich-embed) | `0.0.11` |
-| [`rs-rich-marketplace`](https://crates.io/crates/rs-rich-marketplace) | `0.0.7` |
-| [`rs-rich-acp`](https://crates.io/crates/rs-rich-acp) | `0.0.5` |
-| [`noctiluca`](https://crates.io/crates/noctiluca) | `0.0.7` |
-| [`cornacai`](https://crates.io/crates/cornacai) | `0.0.5` |
+| [`rs-rich`](https://crates.io/crates/rs-rich) | `0.1.0` |
+| [`rs-rich-plugin-api`](https://crates.io/crates/rs-rich-plugin-api) | `0.1.0` |
+| [`rs-rich-macros`](https://crates.io/crates/rs-rich-macros) | `0.1.0` |
+| [`rs-rich-ext`](https://crates.io/crates/rs-rich-ext) | `0.1.0` |
+| [`rs-rich-cli`](https://crates.io/crates/rs-rich-cli) | `0.1.0` |
+| [`rs-rich-art`](https://crates.io/crates/rs-rich-art) | `0.1.0` |
+| [`rs-rich-mermaid`](https://crates.io/crates/rs-rich-mermaid) | `0.1.0` |
+| [`rs-rich-lumis`](https://crates.io/crates/rs-rich-lumis) | `0.1.0` |
+| [`rs-rich-record`](https://crates.io/crates/rs-rich-record) | `0.1.0` |
+| [`rs-rich-interact`](https://crates.io/crates/rs-rich-interact) | `0.1.0` |
+| [`rs-rich-micro`](https://crates.io/crates/rs-rich-micro) | `0.1.0` |
+| [`rs-rich-diagram`](https://crates.io/crates/rs-rich-diagram) | `0.1.0` |
+| [`rs-rich-data`](https://crates.io/crates/rs-rich-data) | `0.1.0` |
+| [`rs-rich-ratatui`](https://crates.io/crates/rs-rich-ratatui) | `0.1.0` |
+| [`rs-rich-intuituive`](https://crates.io/crates/rs-rich-intuituive) | `0.1.0` |
+| [`rs-rich-web`](https://crates.io/crates/rs-rich-web) | `0.1.0` |
+| [`rs-rich-embed`](https://crates.io/crates/rs-rich-embed) | `0.1.0` |
+| [`rs-rich-marketplace`](https://crates.io/crates/rs-rich-marketplace) | `0.1.0` |
+| [`rs-rich-acp`](https://crates.io/crates/rs-rich-acp) | `0.1.0` |
+| [`noctiluca`](https://crates.io/crates/noctiluca) | `0.1.0` |
+| [`cornacai`](https://crates.io/crates/cornacai) | `0.1.0` |
 <!-- END MANIFEST VERSIONS -->
 
 ## Where next
@@ -280,6 +281,6 @@ published or not. Each crate versions independently; see
 | ![](assets/rs-rich/troubleshooting.svg){ .rs-icon width="20" } [Troubleshooting](troubleshooting.md) | When the output is not what you expected |
 | ![](assets/rs-rich/known-issues.svg){ .rs-icon width="20" } [Known issues](known-issues.md) | What is known not to work yet |
 | ![](assets/rs-rich/plans.svg){ .rs-icon width="20" } [Development plans](plans/1.0.0.md) | What each release sets out to do |
-| ![](assets/rs-rich/releases.svg){ .rs-icon width="20" } [Releases](releases/0.0.27.md) | What each release shipped |
+| ![](assets/rs-rich/releases.svg){ .rs-icon width="20" } [Releases](releases/0.0.28.md) | What each release shipped |
 | ![](assets/rs-rich/parity.svg){ .rs-icon width="20" } [Parity with Python rich](parity.md) | What matches upstream, and how it is proven |
 | ![](assets/rs-rich/contributing.svg){ .rs-icon width="20" } [Contributing](BRANCHING.md) | Branches, architecture and design notes |
