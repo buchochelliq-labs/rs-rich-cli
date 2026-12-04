@@ -413,8 +413,20 @@ pub fn markup(input: TokenStream) -> syn::Result<TokenStream> {
     Ok(quote!(#literal))
 }
 
+/// A string literal and an optional trailing comma: `style!` and
+/// `theme_key!`'s input.
+struct Literal(LitStr);
+
+impl Parse for Literal {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
+        let literal = input.parse()?;
+        let _ = input.parse::<Option<Token![,]>>()?;
+        Ok(Literal(literal))
+    }
+}
+
 pub fn style(input: TokenStream) -> syn::Result<TokenStream> {
-    let literal: LitStr = syn::parse2(input)?;
+    let Literal(literal) = syn::parse2(input)?;
     if let Err(error) = rich::Style::parse(&literal.value()) {
         return Err(syn::Error::new(
             literal.span(),
@@ -426,7 +438,7 @@ pub fn style(input: TokenStream) -> syn::Result<TokenStream> {
 }
 
 pub fn theme_key(input: TokenStream) -> syn::Result<TokenStream> {
-    let literal: LitStr = syn::parse2(input)?;
+    let Literal(literal) = syn::parse2(input)?;
     let key = literal.value();
     if !rich::theme::DEFAULT_STYLES
         .iter()

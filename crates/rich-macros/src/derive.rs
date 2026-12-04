@@ -18,7 +18,8 @@ struct FieldOptions {
     style: Option<LitStr>,
     display: bool,
     format: Option<LitStr>,
-    justify: Option<LitStr>,
+    /// `left`, `center` or `right`, as an identifier or a string.
+    justify: Option<String>,
     order: i64,
 }
 
@@ -66,22 +67,38 @@ fn field_options(field: &syn::Field) -> syn::Result<FieldOptions> {
             } else if meta.path.is_ident("label") {
                 options.label = Some(meta.value()?.parse()?);
             } else if meta.path.is_ident("style") {
+                // A style definition or a default theme key, as a tag in
+                // `richf!` may be (#951 item 3).
                 let style: LitStr = meta.value()?.parse()?;
-                if let Err(error) = rich::Style::parse(&style.value()) {
+                if !crate::markup::known_style(&style.value(), &[]) {
+                    let error = rich::Style::parse(&style.value())
+                        .err()
+                        .map_or_else(String::new, |error| format!(": {error}"));
                     return Err(syn::Error::new(
                         style.span(),
-                        format!("invalid style: {error}"),
+                        format!(
+                            "invalid style{error}; expected a style such as `bold red` \
+                             or a default theme key such as `repr.number`"
+                        ),
                     ));
                 }
                 options.style = Some(style);
             } else if meta.path.is_ident("format") {
                 options.format = Some(meta.value()?.parse()?);
             } else if meta.path.is_ident("justify") {
-                let justify: LitStr = meta.value()?.parse()?;
-                if !matches!(justify.value().as_str(), "left" | "center" | "right") {
+                // `justify = right`, or the string form `justify = "right"`.
+                let value = meta.value()?;
+                let (justify, span) = if value.peek(LitStr) {
+                    let justify: LitStr = value.parse()?;
+                    (justify.value(), justify.span())
+                } else {
+                    let justify: syn::Ident = value.parse()?;
+                    (justify.to_string(), justify.span())
+                };
+                if !matches!(justify.as_str(), "left" | "center" | "right") {
                     return Err(syn::Error::new(
-                        justify.span(),
-                        "expected \"left\", \"center\" or \"right\"",
+                        span,
+                        "expected `left`, `center` or `right`",
                     ));
                 }
                 options.justify = Some(justify);
@@ -150,11 +167,20 @@ fn fields(ext: &TokenStream, fields: &Fields) -> syn::Result<(TokenStream, Vec<T
         // `#[non_exhaustive]` (#951 item 5).
         let mut entry = quote!(#ext::derive::Field::new(#label, ::std::format!(#format, #binding)));
         if let Some(style) = &options.style {
-            entry = quote!(#entry.style(
-                #ext::__private::rich::Style::parse(#style).expect("style checked by derive(RichRecord)")
-            ));
+            // A theme key stays a name, resolved by the console's theme as a
+            // markup tag is; a style definition is parsed as before.
+            let key = rich::theme::DEFAULT_STYLES
+                .iter()
+                .any(|(name, _)| *name == style.value().trim());
+            entry = if key {
+                quote!(#entry.style(#style))
+            } else {
+                quote!(#entry.style(
+                    #ext::__private::rich::Style::parse(#style).expect("style checked by derive(RichRecord)")
+                ))
+            };
         }
-        match options.justify.as_ref().map(LitStr::value).as_deref() {
+        match options.justify.as_deref() {
             Some("center") => {
                 entry = quote!(#entry.justify(#ext::__private::rich::Justify::Center))
             }

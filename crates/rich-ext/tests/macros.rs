@@ -152,6 +152,43 @@ fn panel_and_table_presentations() {
     );
 }
 
+/// Every macro takes a trailing comma; `#[rich(style = …)]` takes a theme
+/// key as well as a style; `justify` takes an identifier as well as a string
+/// (#951 item 3).
+#[derive(RichRecord)]
+struct Grammar {
+    #[rich(style = "repr.number", justify = right,)]
+    count: u32,
+    #[rich(justify = "center", label = "name")]
+    text: String,
+}
+
+#[test]
+fn grammar_takes_trailing_commas_theme_keys_and_bare_justify() {
+    assert_eq!(style!("bold",), Style::parse("bold").unwrap());
+    assert_eq!(theme_key!("repr.number",), "repr.number");
+    assert_eq!(markup!(keys["x.y",], "[x.y]a[/]",), "[x.y]a[/]");
+    assert_eq!(richf!("{}|{n}", 1, n = 2,).plain(), "1|2");
+    let value = Grammar {
+        count: 7,
+        text: "t".into(),
+    };
+    let (_, fields) = value.rich_record();
+    assert_eq!(
+        fields[0].style,
+        Some(rich::StyleType::Name("repr.number".into()))
+    );
+    assert_eq!(fields[0].justify, rich::Justify::Right);
+    assert_eq!(fields[1].justify, rich::Justify::Center);
+    // The theme key resolves to the default theme's `repr.number` style.
+    let number = Console::new()
+        .get_style(&rich::StyleType::Name("repr.number".into()))
+        .unwrap();
+    let out = ansi(&value);
+    let styled = ansi(&rich::Text::styled("7", number));
+    assert!(out.contains(styled.trim_end()), "{out:?} lacks {styled:?}");
+}
+
 struct Manual;
 impl RichRecord for Manual {
     fn rich_record(&self) -> (Option<String>, Vec<Field>) {
