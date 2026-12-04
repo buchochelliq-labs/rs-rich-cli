@@ -85,7 +85,9 @@ pub mod document;
 pub mod dsp;
 pub mod encoding;
 pub mod env_inspect;
-pub mod environment;
+// The render environment: defined in the plugin contract (so plugin crates
+// read it without depending on ext), re-exported here unchanged.
+pub use rich_plugin_api::environment;
 pub mod fidelity;
 // File-type icons, MIME types and the Nerd Font check.
 pub mod filetype;

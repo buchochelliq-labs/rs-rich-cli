@@ -350,6 +350,69 @@ pub fn rich_plugin_api::component::PluginComponent::mouse(&self) -> bool
 pub fn rich_plugin_api::component::PluginComponent::render(&self, &rich_plugin_api::component::ComponentContext<'_>) -> rich_plugin_api::component::ComponentView
 pub fn rich_plugin_api::component::PluginComponent::tick(&self) -> core::option::Option<core::time::Duration>
 pub type rich_plugin_api::component::ComponentFactory = alloc::sync::Arc<(dyn core::ops::function::Fn() -> alloc::boxed::Box<dyn rich_plugin_api::component::PluginComponent> + core::marker::Send + core::marker::Sync)>
+pub mod rich_plugin_api::environment
+#[non_exhaustive] pub enum rich_plugin_api::environment::Support
+pub rich_plugin_api::environment::Support::Confirmed
+pub rich_plugin_api::environment::Support::Inferred
+pub rich_plugin_api::environment::Support::Unsupported
+impl core::clone::Clone for rich_plugin_api::environment::Support
+pub fn rich_plugin_api::environment::Support::clone(&self) -> rich_plugin_api::environment::Support
+impl core::cmp::Eq for rich_plugin_api::environment::Support
+impl core::cmp::PartialEq for rich_plugin_api::environment::Support
+pub fn rich_plugin_api::environment::Support::eq(&self, &rich_plugin_api::environment::Support) -> bool
+impl core::fmt::Debug for rich_plugin_api::environment::Support
+pub fn rich_plugin_api::environment::Support::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for rich_plugin_api::environment::Support
+impl core::marker::StructuralPartialEq for rich_plugin_api::environment::Support
+impl core::marker::Freeze for rich_plugin_api::environment::Support
+impl core::marker::Send for rich_plugin_api::environment::Support
+impl core::marker::Sync for rich_plugin_api::environment::Support
+impl core::marker::Unpin for rich_plugin_api::environment::Support
+impl core::marker::UnsafeUnpin for rich_plugin_api::environment::Support
+impl core::panic::unwind_safe::RefUnwindSafe for rich_plugin_api::environment::Support
+impl core::panic::unwind_safe::UnwindSafe for rich_plugin_api::environment::Support
+#[non_exhaustive] pub struct rich_plugin_api::environment::TargetCapabilities
+pub rich_plugin_api::environment::TargetCapabilities::color_system: core::option::Option<rich::color::ColorSystem>
+pub rich_plugin_api::environment::TargetCapabilities::height: usize
+pub rich_plugin_api::environment::TargetCapabilities::hyperlinks: bool
+pub rich_plugin_api::environment::TargetCapabilities::interactive: bool
+pub rich_plugin_api::environment::TargetCapabilities::sixel: rich_plugin_api::environment::Support
+pub rich_plugin_api::environment::TargetCapabilities::unicode: bool
+pub rich_plugin_api::environment::TargetCapabilities::width: usize
+impl rich_plugin_api::environment::TargetCapabilities
+pub fn rich_plugin_api::environment::TargetCapabilities::color_system(self, core::option::Option<rich::color::ColorSystem>) -> Self
+pub fn rich_plugin_api::environment::TargetCapabilities::height(self, usize) -> Self
+pub fn rich_plugin_api::environment::TargetCapabilities::hyperlinks(self, bool) -> Self
+pub fn rich_plugin_api::environment::TargetCapabilities::interactive(self, bool) -> Self
+pub fn rich_plugin_api::environment::TargetCapabilities::sixel(self, rich_plugin_api::environment::Support) -> Self
+pub fn rich_plugin_api::environment::TargetCapabilities::unicode(self, bool) -> Self
+pub fn rich_plugin_api::environment::TargetCapabilities::width(self, usize) -> Self
+impl core::clone::Clone for rich_plugin_api::environment::TargetCapabilities
+pub fn rich_plugin_api::environment::TargetCapabilities::clone(&self) -> rich_plugin_api::environment::TargetCapabilities
+impl core::cmp::Eq for rich_plugin_api::environment::TargetCapabilities
+impl core::cmp::PartialEq for rich_plugin_api::environment::TargetCapabilities
+pub fn rich_plugin_api::environment::TargetCapabilities::eq(&self, &rich_plugin_api::environment::TargetCapabilities) -> bool
+impl core::default::Default for rich_plugin_api::environment::TargetCapabilities
+pub fn rich_plugin_api::environment::TargetCapabilities::default() -> Self
+impl core::fmt::Debug for rich_plugin_api::environment::TargetCapabilities
+pub fn rich_plugin_api::environment::TargetCapabilities::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for rich_plugin_api::environment::TargetCapabilities
+impl core::marker::StructuralPartialEq for rich_plugin_api::environment::TargetCapabilities
+impl core::marker::Freeze for rich_plugin_api::environment::TargetCapabilities
+impl core::marker::Send for rich_plugin_api::environment::TargetCapabilities
+impl core::marker::Sync for rich_plugin_api::environment::TargetCapabilities
+impl core::marker::Unpin for rich_plugin_api::environment::TargetCapabilities
+impl core::marker::UnsafeUnpin for rich_plugin_api::environment::TargetCapabilities
+impl core::panic::unwind_safe::RefUnwindSafe for rich_plugin_api::environment::TargetCapabilities
+impl core::panic::unwind_safe::UnwindSafe for rich_plugin_api::environment::TargetCapabilities
+pub trait rich_plugin_api::environment::ConsoleEnvironment
+pub fn rich_plugin_api::environment::ConsoleEnvironment::render_environment(&self) -> core::option::Option<&dyn rich_plugin_api::environment::RenderEnvironment>
+pub fn rich_plugin_api::environment::ConsoleEnvironment::set_render_environment(&mut self, core::option::Option<alloc::sync::Arc<dyn rich_plugin_api::environment::RenderEnvironment>>)
+impl rich_plugin_api::environment::ConsoleEnvironment for rich::console::Console
+pub fn rich::console::Console::render_environment(&self) -> core::option::Option<&dyn rich_plugin_api::environment::RenderEnvironment>
+pub fn rich::console::Console::set_render_environment(&mut self, core::option::Option<alloc::sync::Arc<dyn rich_plugin_api::environment::RenderEnvironment>>)
+pub trait rich_plugin_api::environment::RenderEnvironment: core::marker::Send + core::marker::Sync
+pub fn rich_plugin_api::environment::RenderEnvironment::capabilities(&self) -> rich_plugin_api::environment::TargetCapabilities
 pub macro rich_plugin_api::export_dylib_plugin!
 pub macro rich_plugin_api::export_plugin!
 #[non_exhaustive] pub enum rich_plugin_api::Capability

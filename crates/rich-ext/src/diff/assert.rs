@@ -127,15 +127,14 @@ pub fn assert_json_eq<L: Serialize + ?Sized, R: Serialize + ?Sized>(
 pub fn render_plain(renderable: &dyn Renderable, width: usize) -> String {
     let target = RenderTarget::new(
         TargetKind::PlainStream,
-        TargetCapabilities {
-            width,
-            height: 10_000,
-            color_system: None,
-            interactive: false,
-            unicode: true,
-            hyperlinks: false,
-            sixel: Support::Unsupported,
-        },
+        TargetCapabilities::default()
+            .width(width)
+            .height(10_000)
+            .color_system(None)
+            .interactive(false)
+            .unicode(true)
+            .hyperlinks(false)
+            .sixel(Support::Unsupported),
         crate::theme::extended_theme(),
     );
     normalize(&target.console().render_to_string(renderable))

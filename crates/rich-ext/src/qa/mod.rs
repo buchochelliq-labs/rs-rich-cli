@@ -84,15 +84,14 @@ impl Probe {
     }
 
     pub fn capabilities(&self) -> TargetCapabilities {
-        TargetCapabilities {
-            width: self.width,
-            height: self.height.unwrap_or(UNBOUNDED_HEIGHT),
-            color_system: self.color.color_system(),
-            interactive: false,
-            unicode: self.unicode,
-            hyperlinks: self.hyperlinks,
-            sixel: Support::Unsupported,
-        }
+        TargetCapabilities::default()
+            .width(self.width)
+            .height(self.height.unwrap_or(UNBOUNDED_HEIGHT))
+            .color_system(self.color.color_system())
+            .interactive(false)
+            .unicode(self.unicode)
+            .hyperlinks(self.hyperlinks)
+            .sixel(Support::Unsupported)
     }
 
     pub fn target(&self) -> RenderTarget {

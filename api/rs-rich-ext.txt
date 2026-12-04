@@ -1,6 +1,7 @@
 pub mod rich_ext
 pub use rich_ext::Inspect
 pub use rich_ext::Rich
+pub use rich_ext::environment
 pub use rich_ext::inspect
 pub use rich_ext::markup
 pub use rich_ext::plugin
@@ -1264,7 +1265,7 @@ pub fn rich_ext::capabilities::Report::apply(&mut self, &rich_ext::capabilities:
 pub fn rich_ext::capabilities::Report::observations(&self) -> rich_ext::target::TargetObservations
 pub fn rich_ext::capabilities::Report::rows(&self) -> alloc::vec::Vec<(&'static str, alloc::string::String, &rich_ext::capabilities::Origin, &str)>
 pub fn rich_ext::capabilities::Report::to_detected(&self) -> rich_ext::target::DetectedCapabilities
-pub fn rich_ext::capabilities::Report::to_target_capabilities(&self) -> rich_ext::environment::TargetCapabilities
+pub fn rich_ext::capabilities::Report::to_target_capabilities(&self) -> rich_plugin_api::environment::TargetCapabilities
 impl core::clone::Clone for rich_ext::capabilities::Report
 pub fn rich_ext::capabilities::Report::clone(&self) -> rich_ext::capabilities::Report
 impl core::cmp::Eq for rich_ext::capabilities::Report
@@ -8680,73 +8681,6 @@ pub fn rich_ext::env_inspect::is_path_like(&str, &str, char) -> bool
 pub fn rich_ext::env_inspect::is_secret_name(&str) -> bool
 pub fn rich_ext::env_inspect::name_matches(&str, &str) -> bool
 pub fn rich_ext::env_inspect::redact_value(&str) -> alloc::string::String
-pub mod rich_ext::environment
-#[non_exhaustive] pub enum rich_ext::environment::Support
-pub rich_ext::environment::Support::Confirmed
-pub rich_ext::environment::Support::Inferred
-pub rich_ext::environment::Support::Unsupported
-impl core::clone::Clone for rich_ext::environment::Support
-pub fn rich_ext::environment::Support::clone(&self) -> rich_ext::environment::Support
-impl core::cmp::Eq for rich_ext::environment::Support
-impl core::cmp::PartialEq for rich_ext::environment::Support
-pub fn rich_ext::environment::Support::eq(&self, &rich_ext::environment::Support) -> bool
-impl core::fmt::Debug for rich_ext::environment::Support
-pub fn rich_ext::environment::Support::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for rich_ext::environment::Support
-impl core::marker::StructuralPartialEq for rich_ext::environment::Support
-impl core::marker::Freeze for rich_ext::environment::Support
-impl core::marker::Send for rich_ext::environment::Support
-impl core::marker::Sync for rich_ext::environment::Support
-impl core::marker::Unpin for rich_ext::environment::Support
-impl core::marker::UnsafeUnpin for rich_ext::environment::Support
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::environment::Support
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::environment::Support
-#[non_exhaustive] pub struct rich_ext::environment::TargetCapabilities
-pub rich_ext::environment::TargetCapabilities::color_system: core::option::Option<rich::color::ColorSystem>
-pub rich_ext::environment::TargetCapabilities::height: usize
-pub rich_ext::environment::TargetCapabilities::hyperlinks: bool
-pub rich_ext::environment::TargetCapabilities::interactive: bool
-pub rich_ext::environment::TargetCapabilities::sixel: rich_ext::environment::Support
-pub rich_ext::environment::TargetCapabilities::unicode: bool
-pub rich_ext::environment::TargetCapabilities::width: usize
-impl rich_ext::environment::TargetCapabilities
-pub fn rich_ext::environment::TargetCapabilities::color_system(self, core::option::Option<rich::color::ColorSystem>) -> Self
-pub fn rich_ext::environment::TargetCapabilities::height(self, usize) -> Self
-pub fn rich_ext::environment::TargetCapabilities::hyperlinks(self, bool) -> Self
-pub fn rich_ext::environment::TargetCapabilities::interactive(self, bool) -> Self
-pub fn rich_ext::environment::TargetCapabilities::sixel(self, rich_ext::environment::Support) -> Self
-pub fn rich_ext::environment::TargetCapabilities::unicode(self, bool) -> Self
-pub fn rich_ext::environment::TargetCapabilities::width(self, usize) -> Self
-impl core::clone::Clone for rich_ext::environment::TargetCapabilities
-pub fn rich_ext::environment::TargetCapabilities::clone(&self) -> rich_ext::environment::TargetCapabilities
-impl core::cmp::Eq for rich_ext::environment::TargetCapabilities
-impl core::cmp::PartialEq for rich_ext::environment::TargetCapabilities
-pub fn rich_ext::environment::TargetCapabilities::eq(&self, &rich_ext::environment::TargetCapabilities) -> bool
-impl core::default::Default for rich_ext::environment::TargetCapabilities
-pub fn rich_ext::environment::TargetCapabilities::default() -> Self
-impl core::fmt::Debug for rich_ext::environment::TargetCapabilities
-pub fn rich_ext::environment::TargetCapabilities::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for rich_ext::environment::TargetCapabilities
-impl core::marker::StructuralPartialEq for rich_ext::environment::TargetCapabilities
-impl rich_ext::fidelity::FidelitySource for rich_ext::environment::TargetCapabilities
-pub fn rich_ext::environment::TargetCapabilities::facts(&self) -> rich_ext::fidelity::FidelityFacts
-impl core::marker::Freeze for rich_ext::environment::TargetCapabilities
-impl core::marker::Send for rich_ext::environment::TargetCapabilities
-impl core::marker::Sync for rich_ext::environment::TargetCapabilities
-impl core::marker::Unpin for rich_ext::environment::TargetCapabilities
-impl core::marker::UnsafeUnpin for rich_ext::environment::TargetCapabilities
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::environment::TargetCapabilities
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::environment::TargetCapabilities
-pub trait rich_ext::environment::ConsoleEnvironment
-pub fn rich_ext::environment::ConsoleEnvironment::render_environment(&self) -> core::option::Option<&dyn rich_ext::environment::RenderEnvironment>
-pub fn rich_ext::environment::ConsoleEnvironment::set_render_environment(&mut self, core::option::Option<alloc::sync::Arc<dyn rich_ext::environment::RenderEnvironment>>)
-impl rich_ext::environment::ConsoleEnvironment for rich::console::Console
-pub fn rich::console::Console::render_environment(&self) -> core::option::Option<&dyn rich_ext::environment::RenderEnvironment>
-pub fn rich::console::Console::set_render_environment(&mut self, core::option::Option<alloc::sync::Arc<dyn rich_ext::environment::RenderEnvironment>>)
-pub trait rich_ext::environment::RenderEnvironment: core::marker::Send + core::marker::Sync
-pub fn rich_ext::environment::RenderEnvironment::capabilities(&self) -> rich_ext::environment::TargetCapabilities
-impl rich_ext::environment::RenderEnvironment for rich_ext::target::RenderTarget
-pub fn rich_ext::target::RenderTarget::capabilities(&self) -> rich_ext::environment::TargetCapabilities
 pub mod rich_ext::event
 pub enum rich_ext::event::EventView
 pub rich_ext::event::EventView::Compact
@@ -9099,10 +9033,10 @@ pub trait rich_ext::fidelity::FidelitySource
 pub fn rich_ext::fidelity::FidelitySource::facts(&self) -> rich_ext::fidelity::FidelityFacts
 impl rich_ext::fidelity::FidelitySource for rich_ext::capabilities::Report
 pub fn rich_ext::capabilities::Report::facts(&self) -> rich_ext::fidelity::FidelityFacts
-impl rich_ext::fidelity::FidelitySource for rich_ext::environment::TargetCapabilities
-pub fn rich_ext::environment::TargetCapabilities::facts(&self) -> rich_ext::fidelity::FidelityFacts
 impl rich_ext::fidelity::FidelitySource for rich_ext::fidelity::FidelityFacts
 pub fn rich_ext::fidelity::FidelityFacts::facts(&self) -> rich_ext::fidelity::FidelityFacts
+impl rich_ext::fidelity::FidelitySource for rich_plugin_api::environment::TargetCapabilities
+pub fn rich_plugin_api::environment::TargetCapabilities::facts(&self) -> rich_ext::fidelity::FidelityFacts
 pub fn rich_ext::fidelity::ascii_char(char) -> core::option::Option<char>
 pub fn rich_ext::fidelity::ascii_fallback(alloc::vec::Vec<rich::segment::Segment>) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich_ext::fidelity::ascii_text(&str) -> alloc::string::String
@@ -17397,7 +17331,7 @@ impl core::marker::UnsafeUnpin for rich_ext::target::TargetKind
 impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::target::TargetKind
 impl core::panic::unwind_safe::UnwindSafe for rich_ext::target::TargetKind
 pub struct rich_ext::target::DetectedCapabilities
-pub rich_ext::target::DetectedCapabilities::capabilities: rich_ext::environment::TargetCapabilities
+pub rich_ext::target::DetectedCapabilities::capabilities: rich_plugin_api::environment::TargetCapabilities
 pub rich_ext::target::DetectedCapabilities::origins: alloc::vec::Vec<(alloc::string::String, rich_ext::target::CapabilityOrigin)>
 impl core::clone::Clone for rich_ext::target::DetectedCapabilities
 pub fn rich_ext::target::DetectedCapabilities::clone(&self) -> rich_ext::target::DetectedCapabilities
@@ -17416,7 +17350,7 @@ pub fn rich_ext::target::RenderTarget::console(&self) -> rich::console::Console
 pub fn rich_ext::target::RenderTarget::frame(&self, &dyn rich::protocol::Renderable) -> rich_ext::frame::Frame
 pub fn rich_ext::target::RenderTarget::frame_with_regions(&self, &dyn rich::protocol::Renderable) -> rich_ext::frame::Frame
 pub fn rich_ext::target::RenderTarget::kind(&self) -> rich_ext::target::TargetKind
-pub fn rich_ext::target::RenderTarget::new(rich_ext::target::TargetKind, rich_ext::environment::TargetCapabilities, rich::theme::Theme) -> Self
+pub fn rich_ext::target::RenderTarget::new(rich_ext::target::TargetKind, rich_plugin_api::environment::TargetCapabilities, rich::theme::Theme) -> Self
 pub fn rich_ext::target::RenderTarget::segments(&self, &dyn rich::protocol::Renderable) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich_ext::target::RenderTarget::text(&self, &dyn rich::protocol::Renderable) -> alloc::string::String
 pub fn rich_ext::target::RenderTarget::with_code_highlighting(self, core::option::Option<rich::protocol::CodeHighlighting>) -> Self
@@ -17424,8 +17358,8 @@ impl core::clone::Clone for rich_ext::target::RenderTarget
 pub fn rich_ext::target::RenderTarget::clone(&self) -> rich_ext::target::RenderTarget
 impl core::fmt::Debug for rich_ext::target::RenderTarget
 pub fn rich_ext::target::RenderTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl rich_ext::environment::RenderEnvironment for rich_ext::target::RenderTarget
-pub fn rich_ext::target::RenderTarget::capabilities(&self) -> rich_ext::environment::TargetCapabilities
+impl rich_plugin_api::environment::RenderEnvironment for rich_ext::target::RenderTarget
+pub fn rich_ext::target::RenderTarget::capabilities(&self) -> rich_plugin_api::environment::TargetCapabilities
 impl core::marker::Freeze for rich_ext::target::RenderTarget
 impl core::marker::Send for rich_ext::target::RenderTarget
 impl core::marker::Sync for rich_ext::target::RenderTarget
@@ -17438,7 +17372,7 @@ pub rich_ext::target::TargetObservations::color_system: core::option::Option<ric
 pub rich_ext::target::TargetObservations::height: core::option::Option<usize>
 pub rich_ext::target::TargetObservations::hyperlinks: bool
 pub rich_ext::target::TargetObservations::is_terminal: bool
-pub rich_ext::target::TargetObservations::sixel_hint: rich_ext::environment::Support
+pub rich_ext::target::TargetObservations::sixel_hint: rich_plugin_api::environment::Support
 pub rich_ext::target::TargetObservations::unicode: bool
 pub rich_ext::target::TargetObservations::width: core::option::Option<usize>
 impl core::clone::Clone for rich_ext::target::TargetObservations
@@ -17458,7 +17392,7 @@ pub rich_ext::target::TargetOverrides::color_system: core::option::Option<core::
 pub rich_ext::target::TargetOverrides::height: core::option::Option<usize>
 pub rich_ext::target::TargetOverrides::hyperlinks: core::option::Option<bool>
 pub rich_ext::target::TargetOverrides::interactive: core::option::Option<bool>
-pub rich_ext::target::TargetOverrides::sixel: core::option::Option<rich_ext::environment::Support>
+pub rich_ext::target::TargetOverrides::sixel: core::option::Option<rich_plugin_api::environment::Support>
 pub rich_ext::target::TargetOverrides::unicode: core::option::Option<bool>
 pub rich_ext::target::TargetOverrides::width: core::option::Option<usize>
 impl core::clone::Clone for rich_ext::target::TargetOverrides

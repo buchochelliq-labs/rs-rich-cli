@@ -8,9 +8,11 @@ use std::time::{Duration, Instant};
 
 use rich::Console;
 use rich::color::ColorSystem;
-use rich_ext::environment::{ConsoleEnvironment, RenderEnvironment, Support, TargetCapabilities};
 use rich_mermaid::mmdc::{MmdcError, MmdcOptions, render_png};
 use rich_mermaid::{Backend, Mermaid, MermaidOptions};
+use rich_plugin_api::environment::{
+    ConsoleEnvironment, RenderEnvironment, Support, TargetCapabilities,
+};
 
 const FLOWCHART: &str = "graph LR\n  A --> B";
 const SEQUENCE: &str = "sequenceDiagram\n  Alice->>Bob: Hi";

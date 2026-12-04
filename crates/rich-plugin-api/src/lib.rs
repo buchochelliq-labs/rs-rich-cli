@@ -51,6 +51,7 @@ use std::sync::Arc;
 
 pub mod abi;
 pub mod component;
+pub mod environment;
 mod linked;
 
 pub use component::{ComponentFactory, PluginComponent};

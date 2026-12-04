@@ -990,15 +990,14 @@ impl Report {
     /// [`RenderTarget`](crate::target::RenderTarget). Sixel is `Confirmed` only
     /// when the user said so (an override or a `RICH_*` variable).
     pub fn to_target_capabilities(&self) -> TargetCapabilities {
-        TargetCapabilities {
-            width: self.width.value,
-            height: self.height.value,
-            color_system: self.color.value.color_system(),
-            interactive: self.interactive.value,
-            unicode: self.unicode.value,
-            hyperlinks: self.hyperlinks.value,
-            sixel: self.sixel_support(),
-        }
+        TargetCapabilities::default()
+            .width(self.width.value)
+            .height(self.height.value)
+            .color_system(self.color.value.color_system())
+            .interactive(self.interactive.value)
+            .unicode(self.unicode.value)
+            .hyperlinks(self.hyperlinks.value)
+            .sixel(self.sixel_support())
     }
 
     fn sixel_support(&self) -> Support {

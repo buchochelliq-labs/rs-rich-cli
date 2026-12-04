@@ -36,7 +36,7 @@ use image::{DynamicImage, GenericImageView, Rgb, RgbImage, Rgba, RgbaImage, imag
 use rich::console::{Console, ConsoleOptions};
 use rich::protocol::Renderable;
 use rich::segment::Segment;
-use rich_ext::environment::{ConsoleEnvironment, RenderEnvironment, Support};
+use rich_plugin_api::environment::{ConsoleEnvironment, RenderEnvironment, Support};
 
 use crate::ascii::AsciiArt;
 use crate::block::BlockArt;
@@ -2102,7 +2102,7 @@ mod tests {
 
     #[test]
     fn explicit_sixel_tells_redirection_from_an_unrecognised_terminal() {
-        use rich_ext::environment::{RenderEnvironment, Support, TargetCapabilities};
+        use rich_plugin_api::environment::{RenderEnvironment, Support, TargetCapabilities};
         struct Target(bool, Support);
         impl RenderEnvironment for Target {
             fn capabilities(&self) -> TargetCapabilities {

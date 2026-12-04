@@ -185,16 +185,15 @@ pub fn explain_console(
     console: &Console,
     width: usize,
 ) -> Explanation {
-    let caps = TargetCapabilities {
-        width,
-        height: console.height(),
+    let caps = TargetCapabilities::default()
+        .width(width)
+        .height(console.height())
         // `no_color` keeps the colour system and strips colour on output.
-        color_system: console.color_system().filter(|_| !console.no_color()),
-        interactive: console.is_terminal(),
-        unicode: !console.ascii_only(),
-        hyperlinks: console.is_terminal(),
-        sixel: Support::Unsupported,
-    };
+        .color_system(console.color_system().filter(|_| !console.no_color()))
+        .interactive(console.is_terminal())
+        .unicode(!console.ascii_only())
+        .hyperlinks(console.is_terminal())
+        .sixel(Support::Unsupported);
     run(
         renderable,
         Probe::from_capabilities(&caps, console.theme().clone()),

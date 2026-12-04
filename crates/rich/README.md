@@ -96,7 +96,9 @@ turning into merge conflicts — see
 
 MIT.
 
-The optional `protocol::ConsoleEnvironment` extension seam carries an immutable
-`RenderEnvironment` through nested renderables. Legacy consoles have no attached
+The generic `protocol::ConsoleExtensions` slot lets an extension attach
+per-console data that core never reads; rs-rich-plugin-api's `environment`
+module (`ConsoleEnvironment`, `RenderEnvironment`) uses it to carry an immutable
+render environment through nested renderables. Legacy consoles have no attached
 environment and preserve their default behavior. Destination policy implementations
 live in `rs-rich-ext`, keeping this crate independent of extensions and CLI code.

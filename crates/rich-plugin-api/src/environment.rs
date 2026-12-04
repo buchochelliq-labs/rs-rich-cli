@@ -4,9 +4,12 @@
 //! Not part of upstream `rich`. These types lived in core's `protocol`
 //! module until 0.1.0 (#949); core now keeps only a generic per-console slot
 //! ([`rich::protocol::ConsoleExtensions`]), and this module defines what goes
-//! in it. [`RenderTarget`](crate::target::RenderTarget) attaches itself as
-//! its consoles' environment; image and diagram renderers read it to choose
-//! between pixels and text.
+//! in it. They live in the plugin contract so a plugin crate (rs-rich-art's
+//! images, rs-rich-mermaid's `mmdc`) can read them without depending on
+//! rs-rich-ext, which re-exports this module as `rich_ext::environment`.
+//! rs-rich-ext's `RenderTarget` attaches itself as its consoles'
+//! environment; image and diagram renderers read it to choose between pixels
+//! and text.
 
 use std::sync::Arc;
 
@@ -33,7 +36,7 @@ pub enum Support {
 ///
 /// ```
 /// use rich::ColorSystem;
-/// use rich_ext::environment::{Support, TargetCapabilities};
+/// use rich_plugin_api::environment::{Support, TargetCapabilities};
 ///
 /// let caps = TargetCapabilities::default()
 ///     .width(100)
@@ -128,8 +131,8 @@ impl Default for TargetCapabilities {
 
 /// Optional context shared by nested renderables without changing their protocol.
 ///
-/// Meant to be implemented: by [`RenderTarget`](crate::target::RenderTarget),
-/// and by any type that describes a destination.
+/// Meant to be implemented: by rs-rich-ext's `RenderTarget`, and by any type
+/// that describes a destination.
 pub trait RenderEnvironment: Send + Sync {
     /// What the destination can show.
     fn capabilities(&self) -> TargetCapabilities;

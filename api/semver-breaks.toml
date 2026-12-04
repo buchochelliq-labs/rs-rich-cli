@@ -25,21 +25,21 @@ crate = "rs-rich"
 version = "0.1.0"
 lint = "struct_missing"
 items = ["struct rich::traceback::Traceback", "struct rich::protocol::TargetCapabilities"]
-why = "#949 items 16 and 17: `Traceback` is `rich_ext::Traceback`; `TargetCapabilities` is `rich_ext::environment::TargetCapabilities`. Output is unchanged"
+why = "#949 items 16 and 17: `Traceback` is `rich_ext::Traceback`; `TargetCapabilities` is `rich_plugin_api::environment::TargetCapabilities` (re-exported as `rich_ext::environment`). Output is unchanged"
 
 [[break]]
 crate = "rs-rich"
 version = "0.1.0"
 lint = "enum_missing"
 items = ["enum rich::protocol::Support"]
-why = "#949 item 17: `Support` is `rich_ext::environment::Support`"
+why = "#949 item 17: `Support` is `rich_plugin_api::environment::Support` (re-exported as `rich_ext::environment`)"
 
 [[break]]
 crate = "rs-rich"
 version = "0.1.0"
 lint = "trait_missing"
 items = ["trait rich::protocol::RenderEnvironment", "trait rich::protocol::ConsoleEnvironment", "trait rich::protocol::OwnedTableRows"]
-why = "#949 items 17 and 20: the render environment and its console attachment are `rich_ext::environment::{RenderEnvironment, ConsoleEnvironment}`, over core's new generic per-console slot `rich::protocol::ConsoleExtensions`; `OwnedTableRows` is `rich_ext::table::OwnedTableRows`, built on `Table::add_row_cells`"
+why = "#949 items 17 and 20: the render environment and its console attachment are `rich_plugin_api::environment::{RenderEnvironment, ConsoleEnvironment}` (re-exported as `rich_ext::environment`), over core's new generic per-console slot `rich::protocol::ConsoleExtensions`; `OwnedTableRows` is `rich_ext::table::OwnedTableRows`, built on `Table::add_row_cells`"
 
 [[break]]
 crate = "rs-rich"

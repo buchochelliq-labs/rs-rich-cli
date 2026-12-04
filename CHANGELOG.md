@@ -21,16 +21,19 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 The maintainer's decisions of 2026-12-04 on core's public API, item by item.
 Rendered output is unchanged: no golden fixture changed.
 
-**Moved out of core into rs-rich-ext** (not ports; no functionality lost):
+**Moved out of core into rs-rich-ext**, or rs-rich-plugin-api for the render
+environment (not ports; no functionality lost):
 
 - `rich::traceback::Traceback` is `rich_ext::Traceback` (`rich_ext::traceback`).
 - `RenderEnvironment`, `TargetCapabilities` and `Support` are in
-  `rich_ext::environment`, with `ConsoleEnvironment` (`set_render_environment`,
-  `render_environment`) implemented for `Console` there. Core keeps a generic
-  type-keyed per-console slot, `rich::protocol::ConsoleExtensions`
-  (`set_extension::<T>`, `extension::<T>`), that it never reads. rs-rich-art's
-  image features and rs-rich-mermaid's `mmdc` feature now depend on
-  rs-rich-ext (without its defaults) to read the environment.
+  rs-rich-plugin-api's `rich_plugin_api::environment`, with
+  `ConsoleEnvironment` (`set_render_environment`, `render_environment`)
+  implemented for `Console` there; rs-rich-ext re-exports the module as
+  `rich_ext::environment`. Core keeps a generic type-keyed per-console slot,
+  `rich::protocol::ConsoleExtensions` (`set_extension::<T>`, `extension::<T>`),
+  that it never reads. rs-rich-art's image features and rs-rich-mermaid's
+  `mmdc` feature read the environment through rs-rich-plugin-api (optional in
+  rs-rich-art, behind `image`), not rs-rich-ext.
 - The `syntax-cache` feature is rs-rich-ext's:
   `rich_ext::syntax_cache::CachingSyntectHighlighter`, a `CodeHighlighter`
   installed through `ConsoleCodeHighlighting` (the registry's `syntect`
