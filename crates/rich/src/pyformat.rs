@@ -19,9 +19,13 @@
 pub enum FormatValue {
     /// Python `None`.
     None,
+    /// Python `bool`.
     Bool(bool),
+    /// Python `int`.
     Int(i64),
+    /// Python `float`.
     Float(f64),
+    /// Python `str`.
     Str(String),
 }
 

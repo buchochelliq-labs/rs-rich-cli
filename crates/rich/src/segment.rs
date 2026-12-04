@@ -16,6 +16,7 @@ pub struct Segment {
     /// The text: a [`CompactString`](crate::CompactString), kept inline up
     /// to 24 bytes, so a short run allocates nothing. It reads as a `&str`.
     pub text: crate::CompactString,
+    /// The style of the text, or `None` for unstyled.
     pub style: Option<Style>,
     /// Whether this segment carries terminal control codes rather than content.
     pub control: bool,
@@ -816,11 +817,14 @@ impl Segment {
 /// `new_lines`. Port of `rich.segment.Segments`.
 #[derive(Clone, Debug, Default)]
 pub struct Segments {
+    /// The segments.
     pub segments: Vec<Segment>,
+    /// Render one segment per line.
     pub new_lines: bool,
 }
 
 impl Segments {
+    /// Segments rendering `segments`, one per line with `new_lines`.
     pub fn new(segments: Vec<Segment>, new_lines: bool) -> Self {
         Segments {
             segments,
@@ -856,11 +860,14 @@ impl crate::protocol::Renderable for Segments {
 /// newline with `new_lines`. Port of `rich.segment.SegmentLines`.
 #[derive(Clone, Debug, Default)]
 pub struct SegmentLines {
+    /// The lines.
     pub lines: Vec<Vec<Segment>>,
+    /// End each line with a newline.
     pub new_lines: bool,
 }
 
 impl SegmentLines {
+    /// Lines rendering `lines`, each ending in a newline with `new_lines`.
     pub fn new(lines: Vec<Vec<Segment>>, new_lines: bool) -> Self {
         SegmentLines { lines, new_lines }
     }

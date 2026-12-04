@@ -375,10 +375,15 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum LogLevel {
+    /// Finest-grained detail.
     Trace,
+    /// Debugging information.
     Debug,
+    /// Informational messages.
     Info,
+    /// Warnings.
     Warn,
+    /// Errors.
     Error,
 }
 

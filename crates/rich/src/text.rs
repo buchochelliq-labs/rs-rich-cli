@@ -46,8 +46,11 @@ pub const DEFAULT_TAB_SIZE: usize = 8;
 /// console renders it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Span {
+    /// Byte offset of the start of the span.
     pub start: usize,
+    /// Byte offset of the end of the span (exclusive).
     pub end: usize,
+    /// The style of the span: a style, or the name of one.
     pub style: StyleType,
 }
 

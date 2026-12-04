@@ -10,11 +10,14 @@ use crate::protocol::Renderable;
 /// Mirrors `rich.measure.Measurement`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Measurement {
+    /// Minimum number of cells required to render.
     pub minimum: usize,
+    /// Maximum number of cells required to render.
     pub maximum: usize,
 }
 
 impl Measurement {
+    /// A measurement of `minimum` to `maximum` cells.
     pub fn new(minimum: usize, maximum: usize) -> Self {
         Measurement { minimum, maximum }
     }

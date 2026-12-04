@@ -68,7 +68,10 @@ pub enum PrettyValue {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ObjectRepr {
     /// `__rich_repr__`: `Name(a, b=1)`, or `<Name a b=1>` when `angular`.
-    RichRepr { angular: bool },
+    RichRepr {
+        /// Whether the repr is angular: `<Name a b=1>`.
+        angular: bool,
+    },
     /// A dataclass with its generated repr: `Name(a=1)`.
     Dataclass,
     /// A namedtuple with its default repr: `Name(a=1)`.
@@ -79,8 +82,12 @@ pub enum ObjectRepr {
 /// positional (`None` key) or named.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PrettyObject {
+    /// The class name.
     pub name: String,
+    /// The fields, in order: positional ones with a `None` key, named ones with
+    /// their name.
     pub fields: Vec<(Option<String>, PrettyValue)>,
+    /// Which structured repr the object has.
     pub kind: ObjectRepr,
 }
 
@@ -214,16 +221,27 @@ pub fn bytes_repr(value: &[u8]) -> String {
 /// `rich.pretty.Node`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Node {
+    /// The key's repr, for a mapping item (empty otherwise).
     pub key_repr: String,
+    /// The value's repr, for an atomic node (empty for a container).
     pub value_repr: String,
+    /// The container's opening brace (`[`, `{`, `(`, `Name(`).
     pub open_brace: String,
+    /// The container's closing brace.
     pub close_brace: String,
+    /// What an empty container prints (`[]`, `{}`, `()`).
     pub empty: String,
+    /// Whether this is the last item of its container (no separator after it).
     pub last: bool,
+    /// Whether the container is a tuple (a one-item tuple keeps its comma).
     pub is_tuple: bool,
+    /// Whether the container is a namedtuple.
     pub is_namedtuple: bool,
+    /// The container's items, or `None` for an atomic node.
     pub children: Option<Vec<Node>>,
+    /// What separates a key from its value (`: `, or `=` for a named field).
     pub key_separator: String,
+    /// What separates items (`, `).
     pub separator: String,
 }
 

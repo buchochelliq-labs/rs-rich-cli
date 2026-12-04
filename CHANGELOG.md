@@ -84,6 +84,11 @@ still neither, pending item 11.
 `Color::name` and the `rich::CompactString` re-export) and `serde_json` 1.x
 (`Json::from_data`, `PrettyValue::from(&Value)`).
 
+**Documentation** (item 15): every public item of rs-rich is documented
+(204 were not, re-counted on this branch), following upstream's docstrings
+where it has them, and `#![deny(missing_docs)]` keeps it so. `Box`'s glyph
+fields are documented as a group, under a scoped `allow`.
+
 ### Infrastructure: rab v2.4.5
 
 - The vendored release kit moves to rab v2.4.5, the first rab release that rab

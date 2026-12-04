@@ -450,6 +450,8 @@ impl Default for Table {
 }
 
 impl Table {
+    /// An empty table with upstream's defaults: heavy-headed box, a header,
+    /// edges, and one space of padding left and right.
     pub fn new() -> Self {
         Table::default()
     }

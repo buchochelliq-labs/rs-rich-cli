@@ -43,6 +43,8 @@ pub struct LiveRender {
 }
 
 impl LiveRender {
+    /// Render `renderable` live, cropping a frame taller than the screen with an
+    /// ellipsis (upstream's default `vertical_overflow`).
     pub fn new(renderable: Box<dyn Renderable>) -> Self {
         LiveRender {
             renderable,

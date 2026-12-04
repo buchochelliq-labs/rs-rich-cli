@@ -190,6 +190,7 @@ pub struct Theme {
 }
 
 impl Theme {
+    /// An empty theme, with no styles (see [`Theme::default_theme`] for rich's defaults).
     pub fn new() -> Self {
         Theme::default()
     }

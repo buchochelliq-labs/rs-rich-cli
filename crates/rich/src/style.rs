@@ -116,9 +116,13 @@ impl From<&str> for StyleType {
 pub enum MetaValue {
     /// Python `None`.
     None,
+    /// Python `bool`.
     Bool(bool),
+    /// Python `int`.
     Int(i64),
+    /// Python `float`.
     Float(f64),
+    /// Python `str`.
     Str(String),
     /// A list of values.
     List(Vec<MetaValue>),
@@ -237,10 +241,12 @@ impl Meta {
             .map(|(key, value)| (key.as_str(), value))
     }
 
+    /// The number of entries.
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
+    /// Whether there are no entries.
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
@@ -309,6 +315,7 @@ impl Style {
         }
     }
 
+    /// With `color` as the foreground colour. Port of `Style(color=…)`.
     pub fn with_color(mut self, color: Color) -> Self {
         self.color = Some(color);
         self
@@ -333,15 +340,18 @@ impl Style {
         style
     }
 
+    /// With `color` as the background colour. Port of `Style(bgcolor=…)`.
     pub fn with_bgcolor(mut self, color: Color) -> Self {
         self.bgcolor = Some(color);
         self
     }
 
+    /// The foreground colour, if set.
     pub fn color(&self) -> Option<&Color> {
         self.color.as_ref()
     }
 
+    /// The background colour, if set.
     pub fn bgcolor(&self) -> Option<&Color> {
         self.bgcolor.as_ref()
     }

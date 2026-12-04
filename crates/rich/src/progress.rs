@@ -170,7 +170,10 @@ pub enum ProgressColumn {
     Percentage,
     /// `TaskProgressColumn(show_speed=…)`: the percentage, or for a task with no
     /// total and `show_speed`, the rate in `it/s`.
-    TaskProgress { show_speed: bool },
+    TaskProgress {
+        /// Show the speed of a task with no total.
+        show_speed: bool,
+    },
     /// `"{completed}/{total}"` (`MofNCompleteColumn`, `progress.download`).
     MofN,
     /// `"{completed}/{total} {unit}"` in shared SI byte units, e.g. `0.5/1.0 kB`
@@ -791,10 +794,15 @@ impl Task {
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct TaskUpdate {
+    /// Set `task.total` (upstream `total`).
     pub total: Option<f64>,
+    /// Set `task.completed` (upstream `completed`).
     pub completed: Option<f64>,
+    /// Add to `task.completed` (upstream `advance`).
     pub advance: Option<f64>,
+    /// Change the task's description (upstream `description`).
     pub description: Option<String>,
+    /// Set the task's visible flag (upstream `visible`).
     pub visible: Option<bool>,
     /// Custom fields to set (upstream `**fields`).
     pub fields: Vec<(String, FormatValue)>,
@@ -803,26 +811,31 @@ pub struct TaskUpdate {
 }
 
 impl TaskUpdate {
+    /// Set `total`: update `task.total`.
     pub fn total(mut self, total: f64) -> Self {
         self.total = Some(total);
         self
     }
 
+    /// Set `completed`: update `task.completed`.
     pub fn completed(mut self, completed: f64) -> Self {
         self.completed = Some(completed);
         self
     }
 
+    /// Set `advance`: add this to `task.completed`.
     pub fn advance(mut self, advance: f64) -> Self {
         self.advance = Some(advance);
         self
     }
 
+    /// Set `description`: change the task's description.
     pub fn description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
         self
     }
 
+    /// Set `visible`: show or hide the task.
     pub fn visible(mut self, visible: bool) -> Self {
         self.visible = Some(visible);
         self
@@ -874,6 +887,8 @@ impl Default for Progress {
 }
 
 impl Progress {
+    /// A progress display with upstream's default columns: the description, a
+    /// bar, the percentage and the time remaining.
     pub fn new() -> Self {
         Progress::default()
     }

@@ -159,6 +159,7 @@ pub struct AnsiDecoder {
 }
 
 impl AnsiDecoder {
+    /// A decoder starting from no style. Port of `AnsiDecoder()`.
     pub fn new() -> Self {
         AnsiDecoder {
             style: Style::new(),

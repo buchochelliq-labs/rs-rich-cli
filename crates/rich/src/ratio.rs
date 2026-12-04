@@ -18,6 +18,8 @@ pub struct Edge {
 }
 
 impl Edge {
+    /// An edge of a fixed `size` (or flexible, with `None`), sharing the free
+    /// space by `ratio`, and never smaller than `minimum_size`.
     pub fn new(size: Option<usize>, ratio: usize, minimum_size: usize) -> Self {
         Edge {
             size,

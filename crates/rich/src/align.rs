@@ -15,9 +15,12 @@ use crate::style::StyleType;
 /// `Rule` titles, and `Panel` titles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum HorizontalAlign {
+    /// Flush to the left edge.
     Left,
+    /// Centred (the default).
     #[default]
     Center,
+    /// Flush to the right edge.
     Right,
 }
 
@@ -25,8 +28,11 @@ pub enum HorizontalAlign {
 /// `rich.align.VerticalAlignMethod`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VerticalAlign {
+    /// At the top.
     Top,
+    /// In the middle.
     Middle,
+    /// At the bottom.
     Bottom,
 }
 
@@ -277,6 +283,7 @@ pub struct VerticalCenter {
 }
 
 impl VerticalCenter {
+    /// Centre `child` vertically, with no style for the space around it.
     pub fn new(child: Box<dyn Renderable>) -> Self {
         VerticalCenter { child, style: None }
     }

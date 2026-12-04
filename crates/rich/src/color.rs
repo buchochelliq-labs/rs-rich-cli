@@ -49,12 +49,16 @@ pub enum ColorType {
 /// An 8-bit-per-channel RGB triplet. Mirrors `rich.color_triplet.ColorTriplet`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ColorTriplet {
+    /// Red component in 0 to 255 range.
     pub red: u8,
+    /// Green component in 0 to 255 range.
     pub green: u8,
+    /// Blue component in 0 to 255 range.
     pub blue: u8,
 }
 
 impl ColorTriplet {
+    /// A triplet of `red`, `green` and `blue`.
     pub const fn new(red: u8, green: u8, blue: u8) -> Self {
         Self { red, green, blue }
     }
@@ -106,6 +110,7 @@ pub struct Color {
     /// [`CompactString`](crate::CompactString), kept inline up to 24 bytes,
     /// so a colour's name (`#rrggbb`, `bright_red`) allocates nothing.
     pub name: crate::CompactString,
+    /// The type of the color.
     pub kind: ColorType,
     /// Palette index for `Standard`/`EightBit`/`Windows`.
     pub number: Option<u8>,

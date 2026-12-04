@@ -35,6 +35,8 @@ pub(crate) const DEFAULT_THEME: &str = "base16-ocean.dark";
 pub struct SyntectHighlighter;
 
 impl SyntectHighlighter {
+    /// The highlighter (it holds nothing: the grammars and themes load once, on
+    /// first use).
     pub fn new() -> Self {
         SyntectHighlighter
     }

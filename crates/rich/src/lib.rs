@@ -69,6 +69,8 @@
 //! Most modules are partial ports of their upstream counterpart; the per-module
 //! status and parity evidence are in `docs/PORTING.md`.
 
+#![deny(missing_docs)]
+
 pub mod align;
 pub mod ansi;
 pub mod bar;

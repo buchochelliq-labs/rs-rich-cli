@@ -40,9 +40,13 @@ pub enum Justify {
     /// Renderable-defined default (usually left, no padding).
     #[default]
     Default,
+    /// Left justify.
     Left,
+    /// Center justify.
     Center,
+    /// Right justify.
     Right,
+    /// Justify to both edges, stretching the spaces between words.
     Full,
 }
 
@@ -2757,6 +2761,8 @@ impl ConsoleBuilder {
         self
     }
 
+    /// Enable or disable terminal control codes (upstream `force_terminal`); left
+    /// unset, the console detects a terminal.
     pub fn force_terminal(mut self, value: bool) -> Self {
         self.force_terminal = Some(value);
         self
@@ -2787,6 +2793,7 @@ impl ConsoleBuilder {
         self
     }
 
+    /// The width of the terminal (upstream `width`); left unset, it is detected.
     pub fn width(mut self, width: usize) -> Self {
         self.width = Some(width);
         self
@@ -2827,11 +2834,13 @@ impl ConsoleBuilder {
         self
     }
 
+    /// The style theme (upstream `theme`); left unset, the default theme.
     pub fn theme(mut self, theme: Theme) -> Self {
         self.theme = Some(theme);
         self
     }
 
+    /// Build the console.
     pub fn build(self) -> Console {
         let environ = self.environ.map(std::sync::Arc::new);
         let env = environ.as_deref();
@@ -3086,19 +3095,36 @@ pub enum PrintObject<'a> {
 /// The keyword arguments of upstream's `Console.print`, after defaults.
 #[derive(Clone)]
 pub struct PrintOptions<'a> {
+    /// String to write between print data (`sep`, default `" "`).
     pub sep: &'a str,
+    /// String to write at end of print data (`end`, default `"\n"`).
     pub end: &'a str,
+    /// A style to apply to output (`style`).
     pub style: Option<crate::style::StyleType>,
+    /// Justify method (`justify`), or `None` for the renderable's own.
     pub justify: Option<Justify>,
+    /// Overflow method (`overflow`), or `None` for the renderable's own.
     pub overflow: Option<Overflow>,
+    /// Disable word wrapping (`no_wrap`), or `None` for the default.
     pub no_wrap: Option<bool>,
+    /// Enable emoji codes (`emoji`), or `None` to use the console default.
     pub emoji: Option<bool>,
+    /// Enable markup (`markup`), or `None` to use the console default.
     pub markup: Option<bool>,
+    /// Enable automatic highlighting (`highlight`), or `None` to use the console
+    /// default.
     pub highlight: Option<bool>,
+    /// Width of output (`width`), or `None` to auto detect.
     pub width: Option<usize>,
+    /// Height of output (`height`), or `None` for no limit.
     pub height: Option<usize>,
+    /// Crop output to width of terminal (`crop`, default on).
     pub crop: bool,
+    /// Enable soft wrap mode, which disables word wrapping and cropping of text
+    /// (`soft_wrap`), or `None` for the console default.
     pub soft_wrap: Option<bool>,
+    /// Insert a new line at the start if the output contains more than one line
+    /// (`new_line_start`).
     pub new_line_start: bool,
 }
 
@@ -3144,12 +3170,20 @@ pub enum LogObject<'a> {
 /// [DIVERGENCES §43]: https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/DIVERGENCES.md#43-console-features-tied-to-python-objects-or-jupyter
 #[derive(Clone)]
 pub struct LogOptions<'a> {
+    /// String to write between log data (`sep`, default `" "`).
     pub sep: &'a str,
+    /// String to write at end of log data (`end`, default `"\n"`).
     pub end: &'a str,
+    /// A style to apply to output (`style`).
     pub style: Option<crate::style::StyleType>,
+    /// Justify method (`justify`), or `None` for the renderable's own.
     pub justify: Option<Justify>,
+    /// Enable emoji codes (`emoji`), or `None` to use the console default.
     pub emoji: Option<bool>,
+    /// Enable markup (`markup`), or `None` to use the console default.
     pub markup: Option<bool>,
+    /// Enable automatic highlighting (`highlight`), or `None` to use the console
+    /// default.
     pub highlight: Option<bool>,
 }
 

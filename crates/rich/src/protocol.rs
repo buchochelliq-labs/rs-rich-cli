@@ -31,6 +31,8 @@ mod sealed {
 /// This trait is open: it is meant to be implemented outside core, by users
 /// and plugins.
 pub trait Renderable {
+    /// Render to segments that fit `options.max_width`. Port of
+    /// `__rich_console__`.
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment>;
 
     /// The `(minimum, maximum)` cell width this renderable wants. Port of
@@ -124,6 +126,7 @@ pub trait Highlighter {
 pub struct HighlightSpan {
     /// Byte range within the line (the line's text, without its `\n`).
     pub range: std::ops::Range<usize>,
+    /// The style of the range.
     pub style: crate::style::Style,
 }
 
@@ -162,6 +165,7 @@ impl HighlightedLine {
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
 pub struct HighlightedCode {
+    /// One highlighted line per element of `code.split('\n')`.
     pub lines: Vec<HighlightedLine>,
     /// The theme's background, if it has one. `Syntax` paints its block with it.
     pub background: Option<crate::color::Color>,
@@ -343,6 +347,7 @@ pub trait FenceRenderer: Send + Sync {
 /// See [`ConsoleCodeHighlighting`].
 #[derive(Clone)]
 pub struct CodeHighlighting {
+    /// The highlighter.
     pub highlighter: std::sync::Arc<dyn CodeHighlighter>,
     /// One of `highlighter`'s themes; `None` is its default theme.
     pub theme: Option<String>,
@@ -370,7 +375,9 @@ impl std::fmt::Debug for CodeHighlighting {
 /// This trait is sealed: only core implements it (on its own types), so
 /// methods can be added to it without a breaking change.
 pub trait ConsoleCodeHighlighting: sealed::Sealed {
+    /// Make `value` the console's default code highlighting; `None` removes it.
     fn set_code_highlighting(&mut self, value: Option<CodeHighlighting>);
+    /// The console's default code highlighting, if it has one.
     fn code_highlighting(&self) -> Option<&CodeHighlighting>;
 }
 
@@ -416,15 +423,29 @@ pub enum RegionRole {
     /// A [`Table`](crate::table::Table), title and caption included.
     Table,
     /// A header cell of column `column` (from 0).
-    TableHeader { column: usize },
+    TableHeader {
+        /// The column, from 0.
+        column: usize,
+    },
     /// A body cell: row `row` of the table's rows, column `column` (from 0).
-    TableCell { row: usize, column: usize },
+    TableCell {
+        /// The row of the table's rows, from 0.
+        row: usize,
+        /// The column, from 0.
+        column: usize,
+    },
     /// A footer cell of column `column` (from 0).
-    TableFooter { column: usize },
+    TableFooter {
+        /// The column, from 0.
+        column: usize,
+    },
     /// A [`Rule`](crate::rule::Rule).
     Rule,
     /// A Markdown heading, `level` 1 to 6.
-    Heading { level: u8 },
+    Heading {
+        /// The level, 1 to 6.
+        level: u8,
+    },
     /// A Markdown code block.
     Code,
     /// A hyperlink. Core reports links through [`Style::link`](crate::style::Style::link),
@@ -439,12 +460,16 @@ pub enum RegionRole {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct RegionInfo {
+    /// What the region is.
     pub role: RegionRole,
+    /// A label, such as a panel's title or a heading's text.
     pub label: Option<String>,
+    /// A link target the region points to.
     pub link: Option<String>,
 }
 
 impl RegionInfo {
+    /// A region with `role` and no label or link.
     pub fn new(role: RegionRole) -> Self {
         RegionInfo {
             role,
@@ -460,6 +485,7 @@ impl RegionInfo {
         self
     }
 
+    /// With `link` as its link target.
     pub fn link(mut self, link: impl Into<String>) -> Self {
         self.link = Some(link.into());
         self
@@ -502,7 +528,9 @@ pub trait RegionSink: Send + Sync {
 /// This trait is sealed: only core implements it (on its own types), so
 /// methods can be added to it without a breaking change.
 pub trait ConsoleRegions: sealed::Sealed {
+    /// Install `value` as the console's region sink; `None` removes it.
     fn set_region_sink(&mut self, value: Option<std::sync::Arc<dyn RegionSink>>);
+    /// The console's region sink, if it has one.
     fn region_sink(&self) -> Option<&dyn RegionSink>;
 }
 
@@ -513,6 +541,7 @@ pub struct RegionGuard<'a> {
 }
 
 impl RegionGuard<'_> {
+    /// The id the sink gave the region.
     pub fn id(&self) -> RegionId {
         self.id
     }

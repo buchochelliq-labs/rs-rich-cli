@@ -35,7 +35,15 @@ pub enum RowLevel {
 /// foot_left   (space)          foot_vertical   foot_right
 /// bottom_left bottom           bottom_divider  bottom_right
 /// ```
+///
+/// Each `char` field is the glyph at its place in that grid, and is named
+/// for it: upstream documents them as a group, in its template, and so does
+/// this note, rather than one line per field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    missing_docs,
+    reason = "the glyph fields are named for their place in the grid above, documented as a group"
+)]
 pub struct Box {
     pub top_left: char,
     pub top: char,
@@ -350,32 +358,44 @@ fn legacy_windows_substitution(b: Box) -> Box {
 
 // ── Built-in boxes (subset of upstream `rich/box.py`) ──
 
+/// ASCII characters only (`+`, `-`, `|`): what any box becomes on a
+/// non-UTF-8 terminal.
 pub const ASCII: Box = Box::parse("+--+\n| ||\n|-+|\n| ||\n|-+|\n|-+|\n| ||\n+--+\n", true);
 
+/// Light lines with square corners.
 pub const SQUARE: Box = Box::parse("┌─┬┐\n│ ││\n├─┼┤\n│ ││\n├─┼┤\n├─┼┤\n│ ││\n└─┴┘\n", false);
 
+/// Light lines with rounded corners (`Panel`'s default).
 pub const ROUNDED: Box = Box::parse("╭─┬╮\n│ ││\n├─┼┤\n│ ││\n├─┼┤\n├─┼┤\n│ ││\n╰─┴╯\n", false);
 
+/// Heavy lines throughout.
 pub const HEAVY: Box = Box::parse("┏━┳┓\n┃ ┃┃\n┣━╋┫\n┃ ┃┃\n┣━╋┫\n┣━╋┫\n┃ ┃┃\n┗━┻┛\n", false);
 
 /// The default `Table` box: heavy top border + head separator, light body.
 pub const HEAVY_HEAD: Box = Box::parse("┏━┳┓\n┃ ┃┃\n┡━╇┩\n│ ││\n├─┼┤\n├─┼┤\n│ ││\n└─┴┘\n", false);
 
+/// Double lines throughout.
 pub const DOUBLE: Box = Box::parse("╔═╦╗\n║ ║║\n╠═╬╣\n║ ║║\n╠═╬╣\n╠═╬╣\n║ ║║\n╚═╩╝\n", false);
 
+/// No outer edge; light lines between columns and under the header.
 pub const MINIMAL: Box = Box::parse("  ╷ \n  │ \n╶─┼╴\n  │ \n╶─┼╴\n╶─┼╴\n  │ \n  ╵ \n", false);
 
+/// ASCII, with `+` at every junction.
 pub const ASCII2: Box = Box::parse("+-++\n| ||\n+-++\n| ||\n+-++\n+-++\n| ||\n+-++\n", true);
 
+/// ASCII, with a double (`=`) line under the header.
 pub const ASCII_DOUBLE_HEAD: Box =
     Box::parse("+-++\n| ||\n+=++\n| ||\n+-++\n+-++\n| ||\n+-++\n", true);
 
+/// Light square lines, with a double line under the header.
 pub const SQUARE_DOUBLE_HEAD: Box =
     Box::parse("┌─┬┐\n│ ││\n╞═╪╡\n│ ││\n├─┼┤\n├─┼┤\n│ ││\n└─┴┘\n", false);
 
+/// Like `MINIMAL`, with a heavy line under the header.
 pub const MINIMAL_HEAVY_HEAD: Box =
     Box::parse("  ╷ \n  │ \n╺━┿╸\n  │ \n╶─┼╴\n╶─┼╴\n  │ \n  ╵ \n", false);
 
+/// Like `MINIMAL`, with a double line under the header.
 pub const MINIMAL_DOUBLE_HEAD: Box =
     Box::parse("  ╷ \n  │ \n ═╪ \n  │ \n ─┼ \n ─┼ \n  │ \n  ╵ \n", false);
 
@@ -387,14 +407,19 @@ pub const NONE: Box = Box::parse("    \n    \n    \n    \n    \n    \n    \n    
 /// A boxless table with a light head/foot rule. Used by Markdown tables.
 pub const SIMPLE: Box = Box::parse("    \n    \n ── \n    \n    \n ── \n    \n    \n", false);
 
+/// No edges; a light line under the header only.
 pub const SIMPLE_HEAD: Box = Box::parse("    \n    \n ── \n    \n    \n    \n    \n    \n", false);
 
+/// Like `SIMPLE`, with heavy lines.
 pub const SIMPLE_HEAVY: Box = Box::parse("    \n    \n ━━ \n    \n    \n ━━ \n    \n    \n", false);
 
+/// Horizontal lines only: top, bottom, and between every row.
 pub const HORIZONTALS: Box = Box::parse(" ── \n    \n ── \n    \n ── \n ── \n    \n ── \n", false);
 
+/// A heavy outer edge, light lines inside.
 pub const HEAVY_EDGE: Box = Box::parse("┏━┯┓\n┃ │┃\n┠─┼┨\n┃ │┃\n┠─┼┨\n┠─┼┨\n┃ │┃\n┗━┷┛\n", false);
 
+/// A double outer edge, light lines inside.
 pub const DOUBLE_EDGE: Box = Box::parse("╔═╤╗\n║ │║\n╟─┼╢\n║ │║\n╟─┼╢\n╟─┼╢\n║ │║\n╚═╧╝\n", false);
 
 /// The box Markdown tables use for GFM output (pipes + a light head rule).
