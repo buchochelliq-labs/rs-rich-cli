@@ -55,7 +55,7 @@ console.print_str("[bold red]Hello[/] [green]World[/] — 42");
 
 ## New in 0.0.28
 
-Published on 2026-12-04 ([release notes](docs/releases/0.0.28.md)), one more
+Published on 2026-12-03 ([release notes](docs/releases/0.0.28.md)), one more
 point release before 0.1.0's API review:
 
 - **[Cornacai](docs/guide/cornacai.md) works with Claude's adapter**

@@ -6,7 +6,7 @@ rules are in [the demo gaps](intuituive-demo-gaps.md).
 ## Where things stand (2026-12-04)
 
 - **0.0.28 is published** (21 crates and `rs-rich` 0.0.16 on PyPI from
-  `main` at `d0d212cc`, `release-0.0.28`, dated 2026-12-04, by one run on
+  `main` at `d0d212cc`, `release-0.0.28`, on 2026-12-03, by one run on
   rab v2.4.4; see the [0.0.28 release notes](../releases/0.0.28.md#publication)).
 - **The 0.1.0 versions are open**: every package at 0.1.0, with `rs-rich`
   0.1.0 on PyPI ([the plan to 1.0.0](../plans/1.0.0.md), stage 3).

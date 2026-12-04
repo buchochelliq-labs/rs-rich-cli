@@ -53,7 +53,7 @@ topic and a widget index.
 ## New in 0.0.28
 
 ![Memo, intuiTUIve's elephant, in the cartoon look](assets/intuituive/mascot/memo-cartoon.svg){ .tui-mascot width="128" }
-0.0.28, published on 2026-12-04 ([release notes](releases/0.0.28.md)), is
+0.0.28, published on 2026-12-03 ([release notes](releases/0.0.28.md)), is
 one more point release before 0.1.0's API review, for what merged after
 0.0.27.
 

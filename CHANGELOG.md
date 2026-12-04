@@ -16,7 +16,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   (Cargo's caret holds them to `>=0.1.0, <0.2.0`), and `rs-rich` on PyPI
   is 0.1.0. `rab.yml` names the release 0.1.0.
 
-## 0.0.28 cohort — published 2026-12-04
+## 0.0.28 cohort — published 2026-12-03
 
 Published from `main` at `d0d212cc` (#933's merge, the lockfile's grouped
 dependency updates) by one `release.yml` run on rab v2.4.4 (tag

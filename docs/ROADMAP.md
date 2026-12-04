@@ -2,7 +2,7 @@
 
 What each release delivered, and where this goes next: the
 [plan to 1.0.0](plans/1.0.0.md), after the 0.0.28 cohort (published
-2026-12-04), with 0.1.0, the API review of
+2026-12-03), with 0.1.0, the API review of
 [stage 3](plans/1.0.0.md#stage-3-api-review-and-stability-tooling-010), next
 (about 16 December; tracked in
 [#968](https://github.com/buchochelliq-labs/rs-rich-cli/issues/968)), then
@@ -221,7 +221,7 @@ and #499). Delivered:
 - Atkinson dithering, OKLab distance, Sixel/GIF colour modes, alpha backgrounds
   (#498) and `--theme-file` (#499).
 
-## 0.0.28 — Cornacai with Claude's adapter, pictures in real pixels (published 2026-12-04)
+## 0.0.28 — Cornacai with Claude's adapter, pictures in real pixels (published 2026-12-03)
 
 A third point release before the API review (the plan's decision 15),
 for what merged after 0.0.27, with no plan of its own: Cornacai working
