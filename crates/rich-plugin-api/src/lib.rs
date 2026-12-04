@@ -55,8 +55,14 @@ pub mod environment;
 mod linked;
 
 pub use component::{ComponentFactory, PluginComponent};
+/// What the macros expand to. Not part of the API: like every
+/// `#[doc(hidden)]` item, it is outside the SemVer promise and may change in
+/// any release.
 #[doc(hidden)]
-pub use linked::__private;
+pub mod __private {
+    pub use crate::abi::exported::Exported;
+    pub use inventory;
+}
 pub use linked::{LinkedPlugin, linked_plugins};
 
 use rich::r#box::Box as BoxStyle;

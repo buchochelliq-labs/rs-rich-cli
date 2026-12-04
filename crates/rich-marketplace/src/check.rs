@@ -212,10 +212,8 @@ mod tests {
     #[test]
     fn manifest_comparison() {
         let mut abi = PluginAbi::new("shout", "0.2.0");
-        abi.capabilities.push(AbiCapability {
-            kind: CapabilityKind::Transform,
-            name: "upper".into(),
-        });
+        abi.capabilities
+            .push(AbiCapability::new(CapabilityKind::Transform, "upper"));
         let capabilities = [Capability {
             kind: "transform".into(),
             name: "upper".into(),

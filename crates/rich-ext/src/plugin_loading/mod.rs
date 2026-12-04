@@ -478,10 +478,7 @@ mod tests {
             (CapabilityKind::FenceMarkup, "box"),
             (CapabilityKind::FenceAnsi, "paint"),
         ] {
-            abi.capabilities.push(AbiCapability {
-                kind,
-                name: name.into(),
-            });
+            abi.capabilities.push(AbiCapability::new(kind, name));
         }
         RuntimePlugin::new(abi, RuntimeKind::Wasm, "fake.wasm", Arc::new(Fake)).unwrap()
     }
@@ -544,10 +541,8 @@ mod tests {
             }
         }
         let mut abi = PluginAbi::new("big", "1");
-        abi.capabilities.push(AbiCapability {
-            kind: CapabilityKind::FenceMarkup,
-            name: "big".into(),
-        });
+        abi.capabilities
+            .push(AbiCapability::new(CapabilityKind::FenceMarkup, "big"));
         let plugin = RuntimePlugin::new(abi, RuntimeKind::Native, "big.so", Arc::new(Big)).unwrap();
         assert!(plugin.call(0, "", 0).unwrap_err().contains("at most"));
         let console = Console::builder().width(20).build();

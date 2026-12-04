@@ -45,11 +45,6 @@ pub fn linked_plugins() -> impl Iterator<Item = &'static LinkedPlugin> {
     inventory::iter::<LinkedPlugin>.into_iter()
 }
 
-#[doc(hidden)]
-pub mod __private {
-    pub use inventory;
-}
-
 /// Register a plugin for link-time collection.
 ///
 /// The argument is an expression that makes the plugin, evaluated each time
