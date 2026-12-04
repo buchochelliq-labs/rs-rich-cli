@@ -46,7 +46,7 @@ fn plugins_list_shows_the_built_ins_with_source_version_and_abi() {
         "ABI",
         "rich-ext",
         "built-in",
-        "plugin API 1",
+        "plugin API 2",
     ] {
         assert!(stdout.contains(expected), "{expected}: {stdout}");
     }
@@ -58,7 +58,7 @@ fn plugins_list_shows_the_built_ins_with_source_version_and_abi() {
 
     let out = rich(&work, &home, &["plugins", "--report", "json"]);
     let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert_eq!(report["plugin_api"], 1);
+    assert_eq!(report["plugin_api"], 2);
     assert_eq!(report["abi"], "1.0");
     assert_eq!(
         report["runtime_loading"]["wasm"],
@@ -67,7 +67,7 @@ fn plugins_list_shows_the_built_ins_with_source_version_and_abi() {
     let first = &report["plugins"][0];
     assert_eq!(first["id"], "rich-ext");
     assert_eq!(first["source"], "built-in");
-    assert_eq!(first["abi"], "plugin API 1");
+    assert_eq!(first["abi"], "plugin API 2");
 }
 
 #[test]

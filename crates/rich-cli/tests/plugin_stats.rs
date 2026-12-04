@@ -72,7 +72,7 @@ fn crate_listing() -> Value {
         "repository": "https://github.com/buchochelliq-labs/rs-rich-cli",
         "crate": {"name": "rs-rich-mermaid"},
         "versions": [{
-            "version": "0.0.8", "published": "2026-10-26", "requires": {"plugin_api": 1},
+            "version": "0.0.8", "published": "2026-10-26", "requires": {"plugin_api": 2},
             "artifact": {
                 "url": "https://static.crates.io/crates/rs-rich-mermaid/rs-rich-mermaid-0.0.8.crate",
                 "sha256": "7f7f2d067169c4b4e7507ae5f80abd78f16cfc86b3d58b6758b85caef7dd0a5b",

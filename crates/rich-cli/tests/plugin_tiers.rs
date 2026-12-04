@@ -103,7 +103,7 @@ fn write_marketplace(dir: &Path) {
             "crate": {"name": "gadget"},
             "versions": [{
                 "version": "0.1.0", "published": "2026-10-21",
-                "requires": {"plugin_api": 1},
+                "requires": {"plugin_api": 2},
                 "artifact": {
                     "url": "https://static.crates.io/crates/gadget/gadget-0.1.0.crate",
                     "sha256": "0".repeat(64), "size": 10,

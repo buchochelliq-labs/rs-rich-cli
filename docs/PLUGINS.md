@@ -106,8 +106,10 @@ was.
 - **API version.** `PluginMetadata::new` records `PLUGIN_API_VERSION`. A host
   refuses a plugin built for another version (`PluginError::IncompatibleApi`);
   `is_supported_api_version` is that check, for a tool that chooses a plugin
-  before adding it. At 0.0.x the contract still changes, and every breaking
-  change bumps it.
+  before adding it. It changes exactly when rs-rich-plugin-api's major
+  version does (0.x counting as a major): it is 2 since 0.1.0, which
+  plugins written for 0.0.x (plugin API 1) do not build against. A
+  marketplace listing of a crate names it as `requires.plugin_api`.
 - **Names.** The plugin id and every capability name use lowercase letters,
   digits, `-`, `_` and `.` (at most 64 bytes), and start with a letter or
   digit, so they are safe to print and to use as CLI values.

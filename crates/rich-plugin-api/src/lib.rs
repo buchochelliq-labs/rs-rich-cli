@@ -89,7 +89,10 @@ use rich::{CodeHighlighter, FenceRenderer, Highlighter, Renderable, Text, Theme}
 /// A host accepts a plugin only if the plugin's
 /// [`PluginMetadata::api_version`] equals it ([`is_supported_api_version`]).
 ///
-/// Every breaking change to the contract bumps it. It versions compile-time
+/// It changes exactly when this crate's major version changes (0.x counting
+/// as a major, as Cargo counts it), including a major forced by `rs-rich`'s
+/// or `inventory`'s: 2 since 0.1.0, which plugins written for 0.0.x do not
+/// compile against. It versions compile-time
 /// plugins (added with `add_plugin` or linked with [`export_plugin!`]); a
 /// runtime plugin is versioned by the ABI instead ([`abi::ABI_MAJOR`],
 /// [`abi::ABI_MINOR`]). A marketplace listing of a Cargo crate names it as
@@ -98,13 +101,13 @@ use rich::{CodeHighlighter, FenceRenderer, Highlighter, Renderable, Text, Theme}
 /// ```
 /// use rich_plugin_api::{is_supported_api_version, PluginMetadata, PLUGIN_API_VERSION};
 ///
-/// assert_eq!(PLUGIN_API_VERSION, 1);
+/// assert_eq!(PLUGIN_API_VERSION, 2);
 /// let metadata = PluginMetadata::new("solarized", "Solarized themes", "1.0.0");
 /// assert_eq!(metadata.api_version, PLUGIN_API_VERSION);
 /// assert!(is_supported_api_version(metadata.api_version));
 /// ```
 #[cfg(feature = "contract")]
-pub const PLUGIN_API_VERSION: u32 = 1;
+pub const PLUGIN_API_VERSION: u32 = 2;
 
 /// Whether this host accepts a plugin built against plugin API
 /// `api_version`: only [`PLUGIN_API_VERSION`] itself.
