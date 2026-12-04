@@ -18,10 +18,11 @@
 //!   and the format-neutral schema model), behind the `data` feature, and
 //!   `deps` (Cargo dependency trees and supply-chain reports), behind its
 //!   own `deps` feature;
-//!   [`derive`](mod@derive), [`macros`] (the
+//!   [`derive`](mod@derive), the macros (`rich_table!`, `rich_dbg!`, …; the
 //!   `macros` feature re-exports rs-rich-macros: `richf!`, `markup!`,
 //!   `style!`, `theme_key!`, `#[derive(RichRecord)]`,
 //!   `#[derive(Inspectable)]` and `#[inspect]`, and adds the print macros),
+//!   [`stdio`] (the print helpers they call),
 //!   [`inspect`](mod@inspect) (`rich.inspect` from `#[derive(Inspectable)]`), [`cli_doc`]
 //!   (`clap` feature for `clap::Command`).
 //! - Diffs and testing: [`diff`], `testing` (render snapshots and the
@@ -95,7 +96,8 @@
 //!
 //! `#[doc(hidden)]` items, `__private` among them, are what macros expand
 //! to: rs-rich-macros's expansions reach core through `rich_ext::__private`
-//! so that a user needs no direct rs-rich dependency. They are outside the
+//! so that a user needs no direct rs-rich dependency, and `rich_dbg!` builds
+//! its line with `__private::dbg_line`. They are outside the
 //! SemVer promise and may change in any release; do not name them. The
 //! public items the expansions build on, such as [`derive::Field`]'s
 //! constructor and setters and [`inspect`](mod@inspect)'s `const fn`
@@ -214,7 +216,9 @@ pub mod derive;
 // `use rich_ext::RichRecord` brings both (#951 item 13).
 pub use derive::RichRecord;
 
-pub mod macros;
+mod macros;
+// Printing renderables to stdout and stderr: what the print macros call.
+pub mod stdio;
 
 #[cfg(feature = "macros")]
 pub use rich_macros::{RichRecord, markup, richf, style, theme_key};
@@ -230,6 +234,24 @@ pub use rich_macros::{Inspectable, inspect};
 #[doc(hidden)]
 pub mod __private {
     pub use rich;
+
+    /// The line `rich_dbg!` prints: a dim location, the expression, and the
+    /// value through `Pretty`.
+    pub fn dbg_line(
+        file: &str,
+        line: u32,
+        column: u32,
+        expression: &str,
+        value: &dyn std::fmt::Debug,
+    ) -> rich::Text {
+        use rich::Highlighter;
+        let mut text = rich::Text::styled(format!("[{file}:{line}:{column}] "), "dim");
+        text.append(expression, Some("bold".into()));
+        text.append(" = ", None);
+        let mut rendered = rich::Text::new(format!("{value:#?}"));
+        rich::ReprHighlighter::new().highlight(&mut rendered);
+        text.append_text(&rendered)
+    }
 }
 
 pub mod hyperlink;

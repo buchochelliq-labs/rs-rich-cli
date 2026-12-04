@@ -1,4 +1,6 @@
-//! Convenience macros and the print helpers they use.
+//! Convenience macros. Private: the macros are exported at the crate root,
+//! and the print helpers they call are [`stdio`](crate::stdio) (and, for
+//! `rich_dbg!`, the hidden `__private::dbg_line`) since 0.1.0 (#952 item 18).
 //!
 //! - [`rich_table!`](crate::rich_table), [`rich_panel!`](crate::rich_panel),
 //!   [`rich_tree!`](crate::rich_tree) and [`rich_progress!`](crate::rich_progress)
@@ -7,29 +9,6 @@
 //! - With the `macros` feature, [`rich_println!`](crate::rich_println),
 //!   [`rich_eprintln!`](crate::rich_eprintln) and
 //!   [`rich_trace!`](crate::rich_trace) print compile-time checked markup.
-
-use std::io::{IsTerminal, Write};
-
-use rich::{Console, Renderable};
-
-/// A console for standard error: a terminal only when stderr is one.
-pub fn stderr_console() -> Console {
-    Console::builder()
-        .force_terminal(std::io::stderr().is_terminal())
-        .build()
-}
-
-/// Print `renderable` and a newline to standard error.
-pub fn eprint(renderable: &dyn Renderable) {
-    let rendered = stderr_console().render_to_string(renderable);
-    let mut stderr = std::io::stderr().lock();
-    let _ = writeln!(stderr, "{rendered}");
-}
-
-/// Print `renderable` to standard output.
-pub fn print(renderable: &dyn Renderable) {
-    Console::new().print(renderable);
-}
 
 /// A table from a header row and cell rows; each cell is anything `Display`.
 /// Headers and cells are displayed literally, never parsed as markup.
@@ -130,7 +109,7 @@ macro_rules! rich_progress {
 #[macro_export]
 macro_rules! rich_dbg {
     () => {
-        $crate::macros::eprint(&$crate::__private::rich::Text::styled(
+        $crate::stdio::eprint(&$crate::__private::rich::Text::styled(
             ::std::format!("[{}:{}:{}]", ::std::file!(), ::std::line!(), ::std::column!()),
             "dim",
         ))
@@ -138,7 +117,7 @@ macro_rules! rich_dbg {
     ($value:expr $(,)?) => {
         match $value {
             value => {
-                $crate::macros::eprint(&$crate::macros::dbg_line(
+                $crate::stdio::eprint(&$crate::__private::dbg_line(
                     ::std::file!(),
                     ::std::line!(),
                     ::std::column!(),
@@ -154,30 +133,12 @@ macro_rules! rich_dbg {
     };
 }
 
-/// The line `rich_dbg!` prints: a dim location, the expression, and the
-/// value through `Pretty`.
-pub fn dbg_line(
-    file: &str,
-    line: u32,
-    column: u32,
-    expression: &str,
-    value: &dyn std::fmt::Debug,
-) -> rich::Text {
-    use rich::Highlighter;
-    let mut text = rich::Text::styled(format!("[{file}:{line}:{column}] "), "dim");
-    text.append(expression, Some("bold".into()));
-    text.append(" = ", None);
-    let mut rendered = rich::Text::new(format!("{value:#?}"));
-    rich::ReprHighlighter::new().highlight(&mut rendered);
-    text.append_text(&rendered)
-}
-
 /// Print checked markup to standard output: `rich_println!("[bold]{x}[/]")`.
 #[cfg(feature = "macros")]
 #[macro_export]
 macro_rules! rich_println {
     ($($arg:tt)*) => {
-        $crate::macros::print(&$crate::richf!($($arg)*))
+        $crate::stdio::print(&$crate::richf!($($arg)*))
     };
 }
 
@@ -186,7 +147,7 @@ macro_rules! rich_println {
 #[macro_export]
 macro_rules! rich_eprintln {
     ($($arg:tt)*) => {
-        $crate::macros::eprint(&$crate::richf!($($arg)*))
+        $crate::stdio::eprint(&$crate::richf!($($arg)*))
     };
 }
 
@@ -196,7 +157,7 @@ macro_rules! rich_eprintln {
 #[macro_export]
 macro_rules! rich_trace {
     ($($arg:tt)*) => {
-        $crate::macros::eprint(&$crate::__private::rich::Text::styled(
+        $crate::stdio::eprint(&$crate::__private::rich::Text::styled(
             ::std::format!("{}:{} ", ::std::file!(), ::std::line!()),
             "dim",
         ).append_text(&$crate::richf!($($arg)*)))

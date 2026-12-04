@@ -202,10 +202,16 @@ fn main() {
     });
 
     shots.shot("dbg", 64, |console| {
-        // `rich_dbg!` writes to standard error; this shows the same line.
-        let line =
-            rich_ext::macros::dbg_line("src/main.rs", 12, 5, "config.retries * 2", &vec![3, 6]);
-        console.print(&line);
+        // `rich_dbg!` writes to standard error; this builds the same line:
+        // a dim location, the expression in bold, and the value through
+        // `Pretty`'s highlighter.
+        use rich::Highlighter;
+        let mut line = rich::Text::styled("[src/main.rs:12:5] ", "dim");
+        line.append("config.retries * 2", Some("bold".into()));
+        line.append(" = ", None);
+        let mut value = rich::Text::new(format!("{:#?}", vec![3, 6]));
+        rich::ReprHighlighter::new().highlight(&mut value);
+        console.print(&line.append_text(&value));
     });
 
     if shots.dir.is_none() {
