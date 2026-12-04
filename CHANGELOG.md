@@ -9,6 +9,27 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## 0.0.28 cohort — published 2026-12-04
+
+Published from `main` at `d0d212cc` (#933's merge, the lockfile's grouped
+dependency updates) by one `release.yml` run on rab v2.4.4 (tag
+`release-0.0.28`): core 0.0.18 / macros 0.0.12 / plugin API 0.0.12 /
+art 0.0.21 / diagram 0.0.11 / mermaid 0.0.14 / lumis 0.0.12 / ext 0.0.25 /
+micro 0.0.14 / record 0.0.16 / interact 0.0.16 / ratatui 0.0.13 /
+intuituive 0.0.13 / embed 0.0.11 / web 0.0.11 / data 0.0.12 /
+marketplace 0.0.7 / acp 0.0.5 / noctiluca 0.0.7 / cornacai 0.0.5 /
+CLI 0.0.28, and `rs-rich` 0.0.16 on PyPI (`python-v0.0.16`, same commit).
+One more point release before 0.1.0's API review, for what merged after
+0.0.27: Cornacai works with Claude's adapter (terminal sign-in, prompts
+that say what will happen, changes reviewed as diffs, modes, queued
+follow-ups, a long conversation that keeps your place, recovery you can
+see); Kitty and iTerm2 images; core's hidden input and your own checks
+(upstream parity); intuiTUIve's board, charts with a cursor, colour picker
+and `text-opacity`; Interact's show more, table columns and several files
+from one picker; copy as Markdown, HTML or text; Polars DataFrames;
+Noctiluca's busy live pages, code editors and sidebars. See
+[the release notes](docs/releases/0.0.28.md).
+
 ### Infrastructure: rs-trim-ci is now iq-ci
 
 - The CI planner was renamed to iq-ci ("intelligent CI"), at
@@ -33,26 +54,6 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   address after redirects, and the serving and caching headers). The GitHub
   Pages docs deploy's `verify` still fails while the site itself is right; the
   next failure will show what GitHub's runners are served.
-
-## 0.0.28 cohort — to be published
-
-To be published from `main` by one `release.yml` run on rab v2.4.2 (tag
-`release-0.0.28`): core 0.0.18 / macros 0.0.12 / plugin API 0.0.12 /
-art 0.0.21 / diagram 0.0.11 / mermaid 0.0.14 / lumis 0.0.12 / ext 0.0.25 /
-micro 0.0.14 / record 0.0.16 / interact 0.0.16 / ratatui 0.0.13 /
-intuituive 0.0.13 / embed 0.0.11 / web 0.0.11 / data 0.0.12 /
-marketplace 0.0.7 / acp 0.0.5 / noctiluca 0.0.7 / cornacai 0.0.5 /
-CLI 0.0.28, and `rs-rich` 0.0.16 on PyPI (`python-v0.0.16`, same commit).
-One more point release before 0.1.0's API review, for what merged after
-0.0.27: Cornacai works with Claude's adapter (terminal sign-in, prompts
-that say what will happen, changes reviewed as diffs, modes, queued
-follow-ups, a long conversation that keeps your place, recovery you can
-see); Kitty and iTerm2 images; core's hidden input and your own checks
-(upstream parity); intuiTUIve's board, charts with a cursor, colour picker
-and `text-opacity`; Interact's show more, table columns and several files
-from one picker; copy as Markdown, HTML or text; Polars DataFrames;
-Noctiluca's busy live pages, code editors and sidebars. See
-[the release notes](docs/releases/0.0.28.md).
 
 ### Infrastructure: the docs on their own domain
 

@@ -53,8 +53,9 @@ topic and a widget index.
 ## New in 0.0.28
 
 ![Memo, intuiTUIve's elephant, in the cartoon look](assets/intuituive/mascot/memo-cartoon.svg){ .tui-mascot width="128" }
-0.0.28 ([release notes](releases/0.0.28.md)) is one more point release
-before 0.1.0's API review, for what merged after 0.0.27.
+0.0.28, published on 2026-12-04 ([release notes](releases/0.0.28.md)), is
+one more point release before 0.1.0's API review, for what merged after
+0.0.27.
 
 - **Cornacai** works with Claude's adapter: terminal sign-in, permission
   prompts that say what will happen and why, changes reviewed as diffs,
@@ -280,6 +281,6 @@ published or not. Each crate versions independently; see
 | ![](assets/rs-rich/troubleshooting.svg){ .rs-icon width="20" } [Troubleshooting](troubleshooting.md) | When the output is not what you expected |
 | ![](assets/rs-rich/known-issues.svg){ .rs-icon width="20" } [Known issues](known-issues.md) | What is known not to work yet |
 | ![](assets/rs-rich/plans.svg){ .rs-icon width="20" } [Development plans](plans/1.0.0.md) | What each release sets out to do |
-| ![](assets/rs-rich/releases.svg){ .rs-icon width="20" } [Releases](releases/0.0.27.md) | What each release shipped |
+| ![](assets/rs-rich/releases.svg){ .rs-icon width="20" } [Releases](releases/0.0.28.md) | What each release shipped |
 | ![](assets/rs-rich/parity.svg){ .rs-icon width="20" } [Parity with Python rich](parity.md) | What matches upstream, and how it is proven |
 | ![](assets/rs-rich/contributing.svg){ .rs-icon width="20" } [Contributing](BRANCHING.md) | Branches, architecture and design notes |

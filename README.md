@@ -55,8 +55,8 @@ console.print_str("[bold red]Hello[/] [green]World[/] — 42");
 
 ## New in 0.0.28
 
-To be published ([release notes](docs/releases/0.0.28.md)), one more point
-release before 0.1.0's API review:
+Published on 2026-12-04 ([release notes](docs/releases/0.0.28.md)), one more
+point release before 0.1.0's API review:
 
 - **[Cornacai](docs/guide/cornacai.md) works with Claude's adapter**
   (`claude-agent-acp`): signing in from a terminal, permission prompts
@@ -184,7 +184,7 @@ why, is in [docs/ROADMAP.md](docs/ROADMAP.md); the tracking epic is
 ## Releases
 
 Each release has notes in [`docs/releases/`](docs/releases/) (the newest
-published one is [0.0.27](docs/releases/0.0.27.md)), and
+published one is [0.0.28](docs/releases/0.0.28.md)), and
 [`CHANGELOG.md`](CHANGELOG.md) lists every change. What comes next is in the
 [roadmap](docs/ROADMAP.md) and the [plan to 1.0.0](docs/plans/1.0.0.md),
 whose stage 3 is 0.1.0. The
