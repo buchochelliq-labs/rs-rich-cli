@@ -13,6 +13,9 @@ use std::process::{Command, Stdio};
 
 /// Something that can display a block of content a screenful at a time. Mirrors
 /// `rich.pager.Pager`.
+///
+/// This trait is open: it is meant to be implemented outside core, by users
+/// and plugins.
 pub trait Pager {
     /// Show `content`, returning an error only if the content could not be
     /// displayed at all.

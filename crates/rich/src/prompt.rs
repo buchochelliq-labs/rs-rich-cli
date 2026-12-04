@@ -14,6 +14,9 @@ use crate::text::Text;
 
 /// Where a prompt reads its answers from. Upstream takes an optional `stream`
 /// argument for the same purpose.
+///
+/// This trait is open: it is meant to be implemented outside core, by users
+/// and plugins.
 pub trait InputSource {
     /// Read one line, without its trailing newline. `None` means end of input.
     fn read_line(&mut self) -> std::io::Result<Option<String>>;

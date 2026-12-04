@@ -204,6 +204,9 @@ pub enum ProgressColumn {
 /// A user-defined progress column. Port of subclassing upstream's abstract
 /// `ProgressColumn`: implement [`render`](Self::render), and optionally the
 /// table column and `max_refresh`.
+///
+/// This trait is open: it is meant to be implemented outside core, by users
+/// and plugins.
 pub trait CustomProgressColumn: Send + Sync {
     /// The cell for `task`. Port of `ProgressColumn.render`.
     fn render(&self, task: &Task) -> Cell;

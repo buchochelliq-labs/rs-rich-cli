@@ -39,6 +39,9 @@ pub enum ProxyStream {
 /// redirecting `stream`, and the proxy then writes to its file instead.
 ///
 /// [`LiveHandle`]: crate::live::LiveHandle
+///
+/// This trait is open: it is meant to be implemented outside core, by users
+/// and plugins.
 pub trait ProxyTarget {
     /// Upstream's `FileProxy.write`: buffer `bytes` and print every completed
     /// line through the display.

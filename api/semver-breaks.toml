@@ -96,3 +96,10 @@ version = "0.1.0"
 lint = "struct_marked_non_exhaustive"
 items = ["struct ConsoleOptions"]
 why = "#949 item 7: upstream's `ConsoleOptions` has grown over releases. It is built from `Default` or `Console::options` and changed with setters named after its fields or the `update_*` methods; the fields stay readable and assignable"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "trait_newly_sealed"
+items = ["trait LineRenderable", "trait ConsoleCodeHighlighting", "trait ConsoleRegions", "trait ConsoleExtensions"]
+why = "#949 item 9: extension methods on core's own types (`Console`, `Table`), implemented only by core, are sealed so methods can be added without a major. No crate in the workspace implemented them. (`ConsoleEnvironment` and `OwnedTableRows`, also on the list, moved to rs-rich-ext under items 17 and 20.) The open traits of item 10 say in their docs that they are meant to be implemented"

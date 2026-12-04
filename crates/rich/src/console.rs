@@ -362,6 +362,9 @@ fn env_int(environ: Option<&Environ>, key: &str) -> Option<usize> {
 /// where upstream's would render again at the new width. What the hook adds
 /// is rendered at the print's options, its last line ended unless it says
 /// otherwise ([`Renderable::print_end_line`]).
+///
+/// This trait is open: it is meant to be implemented outside core, by users
+/// and plugins.
 pub trait RenderHook: Send + Sync {
     /// Return the renderables to write in place of `renderables`. Port of
     /// `RenderHook.process_renderables`.

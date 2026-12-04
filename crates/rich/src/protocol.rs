@@ -11,6 +11,15 @@ use crate::measure::Measurement;
 use crate::segment::Segment;
 use crate::text::Text;
 
+/// The supertrait that seals [`LineRenderable`], [`ConsoleCodeHighlighting`],
+/// [`ConsoleRegions`] and [`ConsoleExtensions`]: public, so it can bound them,
+/// in a private module, so no other crate can implement it.
+mod sealed {
+    pub trait Sealed {}
+    impl Sealed for crate::console::Console {}
+    impl Sealed for crate::table::Table {}
+}
+
 /// Anything that can be rendered to a stream of [`Segment`]s within a width.
 ///
 /// The Rust equivalent of upstream's `__rich_console__(console, options)`
@@ -18,6 +27,9 @@ use crate::text::Text;
 /// `options` carry the available width (and, later, height/justify) the
 /// renderable must fit into. Newlines between lines are emitted as ordinary
 /// segments containing `\n`.
+///
+/// This trait is open: it is meant to be implemented outside core, by users
+/// and plugins.
 pub trait Renderable {
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment>;
 
@@ -71,7 +83,10 @@ pub trait Renderable {
 /// Consumers can write each visual line immediately instead of collecting the
 /// complete segment stream. Implementations may still retain source data for
 /// measurement. This trait keeps streaming hooks out of inherent core APIs.
-pub trait LineRenderable: Renderable {
+///
+/// This trait is sealed: only core implements it (on its own types), so
+/// methods can be added to it without a breaking change.
+pub trait LineRenderable: Renderable + sealed::Sealed {
     /// Emit styled visual lines without trailing newlines, stopping immediately
     /// on the callback's first error. An empty segment represents a blank line;
     /// calling the callback zero times represents no output.
@@ -88,6 +103,9 @@ pub trait LineRenderable: Renderable {
 ///
 /// This is the primary *plugin* seam for the first slice: `rich-ext` registers
 /// [`Highlighter`]s onto a [`Console`] without the core knowing they exist.
+///
+/// This trait is open: it is meant to be implemented outside core, by users
+/// and plugins.
 pub trait Highlighter {
     /// Inspect `text` and apply any style spans in place.
     fn highlight(&self, text: &mut Text);
@@ -257,6 +275,9 @@ impl std::error::Error for HighlightError {}
 /// assert!(out.contains("\x1b[1mx = 1"));
 /// # }
 /// ```
+///
+/// This trait is open: it is meant to be implemented outside core, by users
+/// and plugins.
 pub trait CodeHighlighter: Send + Sync {
     /// Highlight `code`. `language` is a name or file extension (`"rust"`,
     /// `"rs"`); `None` means plain text. `theme` is one of [`themes`](Self::themes).
@@ -302,6 +323,9 @@ pub trait CodeHighlighter: Send + Sync {
 /// The fence body comes from the document, so treat it as untrusted: whatever
 /// text of it an implementation echoes must not carry terminal control
 /// sequences.
+///
+/// This trait is open: it is meant to be implemented outside core, by users
+/// and plugins.
 pub trait FenceRenderer: Send + Sync {
     /// Render the body of a fence whose info string starts with `language`, or
     /// return `None` to decline. The returned segments fit `options.max_width`
@@ -342,7 +366,10 @@ impl std::fmt::Debug for CodeHighlighting {
 /// setting. In a build with core's `code` feature but not `syntax` there is
 /// no default engine, and this is how code gets highlighted at all; without
 /// one, code renders plain.
-pub trait ConsoleCodeHighlighting {
+///
+/// This trait is sealed: only core implements it (on its own types), so
+/// methods can be added to it without a breaking change.
+pub trait ConsoleCodeHighlighting: sealed::Sealed {
     fn set_code_highlighting(&mut self, value: Option<CodeHighlighting>);
     fn code_highlighting(&self) -> Option<&CodeHighlighting>;
 }
@@ -368,7 +395,10 @@ pub trait ConsoleCodeHighlighting {
 /// console.set_extension::<Dpi>(None);
 /// assert!(console.extension::<Dpi>().is_none());
 /// ```
-pub trait ConsoleExtensions {
+///
+/// This trait is sealed: only core implements it (on its own types), so
+/// methods can be added to it without a breaking change.
+pub trait ConsoleExtensions: sealed::Sealed {
     /// Keep `value` as this console's value of type `T`, replacing any it
     /// had; `None` removes it.
     fn set_extension<T: std::any::Any + Send + Sync>(&mut self, value: Option<T>);
@@ -457,6 +487,9 @@ pub const REGION_META_KEY: &str = "rich.region";
 /// renders, so the terminal bytes do not change; it does make styles compare
 /// unequal, so a consumer that merges equal styles (HTML export) should read
 /// the tags and strip them first, as `rich_ext::frame` does.
+///
+/// This trait is open: it is meant to be implemented outside core, by users
+/// and plugins.
 pub trait RegionSink: Send + Sync {
     /// A region starts. Return an id unique within this sink.
     fn enter(&self, region: RegionInfo) -> RegionId;
@@ -465,7 +498,10 @@ pub trait RegionSink: Send + Sync {
 }
 
 /// Attach/query a console's [`RegionSink`].
-pub trait ConsoleRegions {
+///
+/// This trait is sealed: only core implements it (on its own types), so
+/// methods can be added to it without a breaking change.
+pub trait ConsoleRegions: sealed::Sealed {
     fn set_region_sink(&mut self, value: Option<std::sync::Arc<dyn RegionSink>>);
     fn region_sink(&self) -> Option<&dyn RegionSink>;
 }

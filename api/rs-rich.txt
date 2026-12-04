@@ -2721,19 +2721,19 @@ pub fn rich::SyntectHighlighter::language_for_path(&self, &std::path::Path) -> c
 pub fn rich::SyntectHighlighter::languages(&self) -> alloc::vec::Vec<alloc::string::String>
 pub fn rich::SyntectHighlighter::themes(&self) -> alloc::vec::Vec<alloc::string::String>
 pub fn rich::SyntectHighlighter::token_style(&self, &str, &str) -> core::option::Option<rich::style::Style>
-pub trait rich::protocol::ConsoleCodeHighlighting
+pub trait rich::protocol::ConsoleCodeHighlighting: rich::protocol::sealed::Sealed
 pub fn rich::protocol::ConsoleCodeHighlighting::code_highlighting(&self) -> core::option::Option<&rich::protocol::CodeHighlighting>
 pub fn rich::protocol::ConsoleCodeHighlighting::set_code_highlighting(&mut self, core::option::Option<rich::protocol::CodeHighlighting>)
 impl rich::protocol::ConsoleCodeHighlighting for rich::console::Console
 pub fn rich::console::Console::code_highlighting(&self) -> core::option::Option<&rich::protocol::CodeHighlighting>
 pub fn rich::console::Console::set_code_highlighting(&mut self, core::option::Option<rich::protocol::CodeHighlighting>)
-pub trait rich::protocol::ConsoleExtensions
+pub trait rich::protocol::ConsoleExtensions: rich::protocol::sealed::Sealed
 pub fn rich::protocol::ConsoleExtensions::extension<T: core::any::Any + core::marker::Send + core::marker::Sync>(&self) -> core::option::Option<&T>
 pub fn rich::protocol::ConsoleExtensions::set_extension<T: core::any::Any + core::marker::Send + core::marker::Sync>(&mut self, core::option::Option<T>)
 impl rich::protocol::ConsoleExtensions for rich::console::Console
 pub fn rich::console::Console::extension<T: core::any::Any + core::marker::Send + core::marker::Sync>(&self) -> core::option::Option<&T>
 pub fn rich::console::Console::set_extension<T: core::any::Any + core::marker::Send + core::marker::Sync>(&mut self, core::option::Option<T>)
-pub trait rich::protocol::ConsoleRegions
+pub trait rich::protocol::ConsoleRegions: rich::protocol::sealed::Sealed
 pub fn rich::protocol::ConsoleRegions::region_sink(&self) -> core::option::Option<&dyn rich::protocol::RegionSink>
 pub fn rich::protocol::ConsoleRegions::set_region_sink(&mut self, core::option::Option<alloc::sync::Arc<dyn rich::protocol::RegionSink>>)
 impl rich::protocol::ConsoleRegions for rich::console::Console
@@ -2759,7 +2759,7 @@ pub fn rich::highlighter::RegexHighlighter::highlighted(&self, &rich::text::Text
 impl rich::protocol::Highlighter for rich::highlighter::ReprHighlighter
 pub fn rich::highlighter::ReprHighlighter::highlight(&self, &mut rich::text::Text)
 pub fn rich::highlighter::ReprHighlighter::highlighted(&self, &rich::text::Text) -> rich::text::Text
-pub trait rich::protocol::LineRenderable: rich::protocol::Renderable
+pub trait rich::protocol::LineRenderable: rich::protocol::Renderable + rich::protocol::sealed::Sealed
 pub fn rich::protocol::LineRenderable::try_for_each_line<E>(&self, &rich::console::Console, &rich::console::ConsoleOptions, impl core::ops::function::FnMut(alloc::vec::Vec<rich::segment::Segment>) -> core::result::Result<(), E>) -> core::result::Result<(), E>
 impl rich::protocol::LineRenderable for rich::table::Table
 pub fn rich::table::Table::try_for_each_line<E>(&self, &rich::console::Console, &rich::console::ConsoleOptions, impl core::ops::function::FnMut(alloc::vec::Vec<rich::segment::Segment>) -> core::result::Result<(), E>) -> core::result::Result<(), E>
@@ -6561,7 +6561,7 @@ pub fn rich::SyntectHighlighter::language_for_path(&self, &std::path::Path) -> c
 pub fn rich::SyntectHighlighter::languages(&self) -> alloc::vec::Vec<alloc::string::String>
 pub fn rich::SyntectHighlighter::themes(&self) -> alloc::vec::Vec<alloc::string::String>
 pub fn rich::SyntectHighlighter::token_style(&self, &str, &str) -> core::option::Option<rich::style::Style>
-pub trait rich::ConsoleCodeHighlighting
+pub trait rich::ConsoleCodeHighlighting: rich::protocol::sealed::Sealed
 pub fn rich::ConsoleCodeHighlighting::code_highlighting(&self) -> core::option::Option<&rich::protocol::CodeHighlighting>
 pub fn rich::ConsoleCodeHighlighting::set_code_highlighting(&mut self, core::option::Option<rich::protocol::CodeHighlighting>)
 impl rich::protocol::ConsoleCodeHighlighting for rich::console::Console
@@ -6591,7 +6591,7 @@ pub fn rich::highlighter::RegexHighlighter::highlighted(&self, &rich::text::Text
 impl rich::protocol::Highlighter for rich::highlighter::ReprHighlighter
 pub fn rich::highlighter::ReprHighlighter::highlight(&self, &mut rich::text::Text)
 pub fn rich::highlighter::ReprHighlighter::highlighted(&self, &rich::text::Text) -> rich::text::Text
-pub trait rich::LineRenderable: rich::protocol::Renderable
+pub trait rich::LineRenderable: rich::protocol::Renderable + rich::protocol::sealed::Sealed
 pub fn rich::LineRenderable::try_for_each_line<E>(&self, &rich::console::Console, &rich::console::ConsoleOptions, impl core::ops::function::FnMut(alloc::vec::Vec<rich::segment::Segment>) -> core::result::Result<(), E>) -> core::result::Result<(), E>
 impl rich::protocol::LineRenderable for rich::table::Table
 pub fn rich::table::Table::try_for_each_line<E>(&self, &rich::console::Console, &rich::console::ConsoleOptions, impl core::ops::function::FnMut(alloc::vec::Vec<rich::segment::Segment>) -> core::result::Result<(), E>) -> core::result::Result<(), E>

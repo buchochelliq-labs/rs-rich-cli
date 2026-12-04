@@ -67,6 +67,13 @@ Rendered output is unchanged: no golden fixture changed.
 (`.max_width(40)`, `.justify(..)`, …) or `update_width` / `update_height` /
 `update_dimensions`. Its fields stay readable and assignable.
 
+**Traits** (items 9 and 10): `LineRenderable`, `ConsoleCodeHighlighting`,
+`ConsoleRegions` and `ConsoleExtensions` are sealed (only core implements
+them). `Renderable`, `Highlighter`, `CodeHighlighter`, `FenceRenderer`,
+`RegionSink`, `CustomProgressColumn`, `InputSource`, `Pager`, `ProxyTarget`
+and `RenderHook` say in their docs that they are open, meant to be
+implemented by users and plugins.
+
 ### Infrastructure: rab v2.4.5
 
 - The vendored release kit moves to rab v2.4.5, the first rab release that rab
