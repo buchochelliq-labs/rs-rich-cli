@@ -66,7 +66,7 @@ host, documented with the plugin API; `rs_rich.ext.registry` re-exports it.
 
 | Rust | Why |
 |---|---|
-| `macros` (`richf!`, `rich_println!`, `#[derive(Rich)]`) | Compile-time Rust macros; `rs_rich.ext.derive.Record` is the runtime they expand to |
+| `macros` (`richf!`, `rich_println!`, `#[derive(RichRecord)]`) | Compile-time Rust macros; `rs_rich.ext.derive.Record` is the runtime they expand to |
 | `adapters` (`log`, `tracing`) | Rust logging facades; Python's `logging` goes through `rs_rich.logging` |
 | `cli` (`CliExtensions`) and `cli_doc::clap` | The `rich` binary's own options and clap integration |
 | `stacktrace::capture`, `stacktrace::panic_hook` | Rust backtraces and panics; `StackTrace.from_exception` is the Python equivalent |

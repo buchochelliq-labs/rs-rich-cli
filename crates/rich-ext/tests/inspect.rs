@@ -1,4 +1,4 @@
-//! `rich_ext::inspect`, `#[derive(Inspect)]` and `#[inspect]` on impl
+//! `rich_ext::inspect`, `#[derive(Inspectable)]` and `#[inspect]` on impl
 //! blocks (#796). Rendered panels are snapshots at 80 columns, plain and
 //! ANSI, in `tests/snapshots/inspect_*.txt`; set `UPDATE_SNAPSHOTS=1` to
 //! rewrite them after a deliberate change, then review the diff.
@@ -7,13 +7,13 @@
 use std::fmt;
 
 use rich::{ColorSystem, Console};
-use rich_ext::inspect::{FieldValue, InspectOptions, Inspectable, Shape, TypeKind};
-use rich_ext::{Inspect, inspect};
+use rich_ext::inspect::{FieldValue, InspectOptions, Shape, TypeKind};
+use rich_ext::{Inspect, Inspectable, inspect};
 
 /// A point in the *plane*, with a `label`.
 ///
 /// The second paragraph shows only with `help`.
-#[derive(Inspect)]
+#[derive(Inspectable)]
 #[inspect(methods)]
 pub struct Point {
     /// Horizontal position.
@@ -70,15 +70,15 @@ fn point() -> Point {
 }
 
 /// A pair of numbers.
-#[derive(Inspect)]
+#[derive(Inspectable)]
 pub struct Pair(pub u8, pub u16, i64);
 
 /// Nothing at all.
-#[derive(Inspect)]
+#[derive(Inspectable)]
 pub struct Unit;
 
 /// A shape to draw.
-#[derive(Inspect)]
+#[derive(Inspectable)]
 pub enum Shape2 {
     /// A circle around the origin.
     Circle { radius: f64 },
@@ -89,7 +89,7 @@ pub enum Shape2 {
 }
 
 /// A value in a box.
-#[derive(Inspect)]
+#[derive(Inspectable)]
 pub struct Wrapper<T> {
     pub inner: T,
     pub tags: Vec<&'static str>,
@@ -98,7 +98,7 @@ pub struct Wrapper<T> {
 }
 
 /// A linked list node.
-#[derive(Inspect)]
+#[derive(Inspectable)]
 pub struct Node {
     pub value: u32,
     #[inspect(nested)]
@@ -110,7 +110,7 @@ fn hex(value: &u32, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 }
 
 /// A colour with a custom-formatted field.
-#[derive(Inspect)]
+#[derive(Inspectable)]
 pub struct Colour {
     #[inspect(with = hex)]
     pub rgb: u32,
@@ -268,7 +268,7 @@ fn generics_use_the_concrete_type() {
 }
 
 /// A list node whose value counts how often it is read.
-#[derive(Inspect)]
+#[derive(Inspectable)]
 pub struct Counted {
     #[inspect(with = counted)]
     pub value: u32,
@@ -358,7 +358,7 @@ fn long_values_expand_to_fit() {
 #[test]
 fn nothing_shown_says_so() {
     /// Secrets only.
-    #[derive(Inspect)]
+    #[derive(Inspectable)]
     struct Hidden {
         #[allow(dead_code)]
         key: u8,

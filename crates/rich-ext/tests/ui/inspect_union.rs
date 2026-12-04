@@ -1,6 +1,6 @@
-use rich_ext::Inspect;
+use rich_ext::Inspectable;
 
-#[derive(Inspect)]
+#[derive(Inspectable)]
 union Bits {
     int: u32,
     float: f32,

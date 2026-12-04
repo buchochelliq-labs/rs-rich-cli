@@ -1,4 +1,4 @@
-//! The runtime behind `#[derive(Rich)]` (the `macros` feature).
+//! The runtime behind `#[derive(RichRecord)]` (the `macros` feature).
 //!
 //! The derive implements [`RichRecord`]: a title and a list of labelled
 //! [`Field`]s. [`render`] draws one record as a label/value grid, a titled
@@ -63,7 +63,7 @@ pub enum Presentation {
     Table,
 }
 
-/// A value that renders as labelled fields. `#[derive(Rich)]` implements it.
+/// A value that renders as labelled fields. `#[derive(RichRecord)]` implements it.
 pub trait RichRecord {
     /// The title (a type's `#[rich(title)]`, or an enum's variant name) and
     /// the fields, in display order.

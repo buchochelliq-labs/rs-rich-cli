@@ -140,7 +140,7 @@ syntax-cache = ["syntax", "dep:syntect"]
 # feature in 0.1.0 (#949). No dependencies.
 json-escape-safe = []
 anyhow = ["dep:anyhow"]
-# richf!, style!, theme_key!, markup!, #[derive(Rich)] and the print macros.
+# richf!, style!, theme_key!, markup!, #[derive(RichRecord)] and the print macros.
 macros = ["dep:rich-macros"]
 log = ["dep:log"]
 tracing = ["dep:tracing", "dep:tracing-subscriber"]

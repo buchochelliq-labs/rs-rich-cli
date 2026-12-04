@@ -1,4 +1,4 @@
-//! `#[derive(Inspect)]` and `#[inspect]` on an `impl` block: the facts
+//! `#[derive(Inspectable)]` and `#[inspect]` on an `impl` block: the facts
 //! `rich_ext::inspect` reports, collected at compile time (#796).
 
 use proc_macro2::{Delimiter, Spacing, TokenStream, TokenTree};
@@ -214,7 +214,7 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
             if data.variants.is_empty() {
                 return Err(syn::Error::new(
                     name.span(),
-                    "cannot derive Inspect for an enum with no variants: it has no values",
+                    "cannot derive Inspectable for an enum with no variants: it has no values",
                 ));
             }
             let mut arms = Vec::new();
@@ -268,7 +268,7 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
         Data::Union(data) => {
             return Err(syn::Error::new(
                 data.union_token.span(),
-                "cannot derive Inspect for a union: which field holds the value is not known",
+                "cannot derive Inspectable for a union: which field holds the value is not known",
             ));
         }
     };

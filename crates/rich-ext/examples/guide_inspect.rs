@@ -7,7 +7,7 @@ use std::fmt;
 use std::path::PathBuf;
 
 use rich::{ColorSystem, Console};
-use rich_ext::{Inspect, inspect};
+use rich_ext::{Inspect, Inspectable, inspect};
 
 /// Where shots go: the terminal, or one SVG per shot.
 struct Shots {
@@ -53,7 +53,7 @@ impl Shots {
 /// A point in the plane.
 ///
 /// Only `help` shows this paragraph.
-#[derive(Inspect)]
+#[derive(Inspectable)]
 #[inspect(methods)] // list the methods `#[inspect]` records below
 pub struct Point {
     pub x: i32,
@@ -73,7 +73,7 @@ impl Point {
 
 // --8<-- [start:fields]
 /// A request, as a server sees it.
-#[derive(Inspect)]
+#[derive(Inspectable)]
 pub enum Request {
     /// Fetch a page.
     Get { path: String, retries: u8 },
@@ -89,7 +89,7 @@ fn hex(checksum: &u32, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 }
 
 /// A queue of requests.
-#[derive(Inspect)]
+#[derive(Inspectable)]
 pub struct Queue<T> {
     /// What runs next.
     #[inspect(nested)]

@@ -1,8 +1,8 @@
-use rich_ext::Inspect;
+use rich_ext::Inspectable;
 
 struct Opaque;
 
-#[derive(Inspect)]
+#[derive(Inspectable)]
 struct Holder {
     pub id: u8,
     pub handle: Opaque,

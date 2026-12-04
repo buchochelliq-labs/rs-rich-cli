@@ -145,11 +145,11 @@ The `macros` feature re-exports `rs-rich-macros`:
   checked at run time.
 - `style!("bold red")`, `theme_key!("repr.number")` and `markup!("[green]ok[/]")`
   check literals.
-- `#[derive(Rich)]` renders a struct or enum as labelled fields, a titled panel
+- `#[derive(RichRecord)]` renders a struct or enum as labelled fields, a titled panel
   (`#[rich(panel)]`) or a table row (`#[rich(table)]`). Field options are
   `skip`, `label`, `style`, `display`, `format`, `justify` and `order`.
   `derive::table(&records)` lays many records out as rows.
-- `#[derive(Inspect)]` and `Inspect::new(&value)` give upstream's
+- `#[derive(Inspectable)]` and `Inspect::new(&value)` give upstream's
   `rich.inspect` report on a Rust value (type, doc comment, value and
   fields; methods from an `impl` block marked `#[inspect]`), from data the
   derive collects at compile time. `rich_inspect!(value)` prints it.

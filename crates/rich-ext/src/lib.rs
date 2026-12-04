@@ -18,8 +18,8 @@
 //!   (JSON Schema trees and diffs, and the format-neutral schema model), all
 //!   behind the `data` feature;
 //!   [`derive`](mod@derive), [`macros`] (the
-//!   `macros` feature re-exports `richf!` and `#[derive(Rich)]`),
-//!   [`inspect`](mod@inspect) (`rich.inspect` from `#[derive(Inspect)]`), [`cli_doc`]
+//!   `macros` feature re-exports `richf!` and `#[derive(RichRecord)]`),
+//!   [`inspect`](mod@inspect) (`rich.inspect` from `#[derive(Inspectable)]`), [`cli_doc`]
 //!   (`clap` feature for `clap::Command`).
 //! - Diffs and testing: [`diff`], `testing` and `qa` (`testing` feature).
 //! - Terminals: [`capabilities`], [`fidelity`], [`a11y`], [`target`],
@@ -190,18 +190,21 @@ pub mod diagnostic;
 pub mod dashboard;
 
 pub mod derive;
+// The trait beside its derive (`macros`), as with `Inspectable` below: one
+// `use rich_ext::RichRecord` brings both (#951 item 13).
+pub use derive::RichRecord;
 
 pub mod macros;
 
 #[cfg(feature = "macros")]
-pub use rich_macros::{Rich, markup, richf, style, theme_key};
+pub use rich_macros::{RichRecord, markup, richf, style, theme_key};
 
 // `rich.inspect` from compile-time data (#796): the report is always here;
-// `#[derive(Inspect)]` and `#[inspect]` on impl blocks need `macros`.
+// `#[derive(Inspectable)]` and `#[inspect]` on impl blocks need `macros`.
 pub mod inspect;
 pub use inspect::{Inspect, Inspectable, inspect};
 #[cfg(feature = "macros")]
-pub use rich_macros::{Inspect, inspect};
+pub use rich_macros::{Inspectable, inspect};
 
 /// Paths the macros expand to. Not a public API.
 #[doc(hidden)]

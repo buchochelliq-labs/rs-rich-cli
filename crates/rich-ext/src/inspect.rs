@@ -3,7 +3,7 @@
 //!
 //! Python's `inspect` walks a live object with `dir()` and `getattr()`.
 //! Rust has no runtime reflection, so the facts it shows are collected at
-//! compile time instead: `#[derive(Inspect)]` (the `macros` feature) writes
+//! compile time instead: `#[derive(Inspectable)]` (the `macros` feature) writes
 //! an [`Inspectable`] impl with the type's name, doc comment, fields (name,
 //! type as written, doc comment, visibility and value) and, for an enum, its
 //! variants; `#[rich_ext::inspect]` on an inherent `impl` block records its
@@ -17,7 +17,7 @@
 //! use rich_ext::Inspect;
 //!
 //! /// A point in the plane.
-//! #[derive(Inspect)]
+//! #[derive(Inspectable)]
 //! pub struct Point {
 //!     pub x: i32,
 //!     pub y: f64,
@@ -49,7 +49,7 @@ use rich::style::StyleType;
 use rich::table::{Cell, ColumnOptions, Table};
 use rich::{Panel, Text};
 
-/// A value [`Inspect`] can report on. `#[derive(Inspect)]` writes it; a
+/// A value [`Inspect`] can report on. `#[derive(Inspectable)]` writes it; a
 /// hand-written impl is the way to inspect a type the derive cannot see.
 pub trait Inspectable {
     /// The type: its name, doc comment and, for an enum, its variants.
@@ -92,7 +92,7 @@ pub trait InspectMethods {
 /// [`Inspectable`], and an `Option` of one.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot be inspected as a nested report",
-    note = "derive `Inspect` for it, or drop `#[inspect(nested)]` to show the field's `Debug`"
+    note = "derive `Inspectable` for it, or drop `#[inspect(nested)]` to show the field's `Debug`"
 )]
 pub trait InspectField {
     /// The field's value, nested at most `depth` levels.
@@ -208,7 +208,7 @@ impl Variant {
     }
 }
 
-/// A type, as `#[derive(Inspect)]` saw it.
+/// A type, as `#[derive(Inspectable)]` saw it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct TypeInfo {
@@ -649,7 +649,7 @@ pub fn inspect(value: &dyn Inspectable, options: InspectOptions) {
 ///
 /// ```
 /// # #[cfg(feature = "macros")] {
-/// #[derive(rich_ext::Inspect)]
+/// #[derive(rich_ext::Inspectable)]
 /// struct Config {
 ///     pub retries: u32,
 /// }

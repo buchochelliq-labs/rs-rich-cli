@@ -3,7 +3,7 @@
 `rs-rich-ext` has two groups of macros:
 
 - **Checked macros** (feature `macros`): `richf!`, `style!`, `theme_key!`,
-  `markup!`, `#[derive(Rich)]` and the print macros `rich_println!`,
+  `markup!`, `#[derive(RichRecord)]` and the print macros `rich_println!`,
   `rich_eprintln!` and `rich_trace!`. They check markup and styles **at compile
   time**, so a typo in a tag is a build error instead of silently unstyled
   output.
@@ -90,9 +90,9 @@ unused argument.
 | `theme_key!("repr.number")` | `&'static str` | exists in the default theme |
 | `markup!("[green]ok[/]")` | `&'static str` | valid, balanced markup with known tags; accepts `keys[…]` like `richf!` |
 
-## `#[derive(Rich)]`
+## `#[derive(RichRecord)]`
 
-Derive `Rich` on a struct or enum to print it as labelled fields. The derive
+Derive `RichRecord` on a struct or enum to print it as labelled fields. The derive
 implements `Renderable`, so the value goes straight to `console.print`:
 
 ```rust
@@ -229,7 +229,7 @@ cargo run -p rs-rich-ext --example guide_macros --features macros
   with `keys[…]`.
 - [Structured data](structured-data.md): `print_table` and friends for `serde`
   types, when you would rather not derive.
-- [Inspect](inspect.md): `#[derive(Inspect)]`, upstream's `rich.inspect` for
+- [Inspect](inspect.md): `#[derive(Inspectable)]`, upstream's `rich.inspect` for
   Rust values.
 - API: [`rich_ext` macros](https://docs.rs/rs-rich-ext/latest/rich_ext/#macros),
   [`derive`](https://docs.rs/rs-rich-ext/latest/rich_ext/derive/index.html),

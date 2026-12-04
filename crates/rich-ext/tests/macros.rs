@@ -2,9 +2,9 @@
 //! (#36, #280–#285, #385).
 #![cfg(feature = "macros")]
 use rich::{Console, Renderable, Style};
-use rich_ext::derive::{self, Field, RichRecord};
+use rich_ext::derive::{self, Field};
 use rich_ext::{
-    Rich, markup, rich_dbg, rich_panel, rich_table, rich_tree, richf, style, theme_key,
+    RichRecord, markup, rich_dbg, rich_panel, rich_table, rich_tree, richf, style, theme_key,
 };
 
 fn plain(renderable: &dyn Renderable) -> String {
@@ -62,7 +62,7 @@ fn style_theme_key_and_markup_are_checked_literals() {
     assert_eq!(markup!(keys["x.y"], "[x.y]a[/]"), "[x.y]a[/]");
 }
 
-#[derive(Rich)]
+#[derive(RichRecord)]
 #[rich(title = "Server")]
 struct Server {
     #[rich(label = "Host", style = "bold cyan")]
@@ -100,7 +100,7 @@ fn derive_renders_labelled_fields_in_order() {
     assert!(ansi(&server("a", 1.0)).contains("\x1b[1;36ma"));
 }
 
-#[derive(Rich)]
+#[derive(RichRecord)]
 enum Event {
     Started { pid: u32 },
     Stopped(#[rich(label = "code")] i32),
@@ -125,14 +125,14 @@ fn derive_table_lays_records_out_as_rows() {
     assert!(text.contains("┃ pid ┃ code ┃"), "{text}");
 }
 
-#[derive(Rich)]
+#[derive(RichRecord)]
 #[rich(panel)]
 struct Boxed {
     #[rich(display)]
     name: String,
 }
 
-#[derive(Rich)]
+#[derive(RichRecord)]
 #[rich(table, title = "Row")]
 struct Row {
     a: u8,

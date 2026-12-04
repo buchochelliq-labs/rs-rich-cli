@@ -1,4 +1,4 @@
-//! `#[derive(Rich)]`: a `RichRecord` and a `Renderable` impl.
+//! `#[derive(RichRecord)]`: a `RichRecord` and a `Renderable` impl.
 
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
@@ -148,7 +148,7 @@ fn fields(ext: &TokenStream, fields: &Fields) -> syn::Result<(TokenStream, Vec<T
         };
         let style = match &options.style {
             Some(style) => quote!(::std::option::Option::Some(
-                #ext::__private::rich::Style::parse(#style).expect("style checked by derive(Rich)")
+                #ext::__private::rich::Style::parse(#style).expect("style checked by derive(RichRecord)")
             )),
             None => quote!(::std::option::Option::None),
         };
@@ -225,7 +225,7 @@ pub fn rich(input: DeriveInput) -> syn::Result<TokenStream> {
             if arms.is_empty() {
                 return Err(syn::Error::new(
                     name.span(),
-                    "cannot derive Rich for an empty enum",
+                    "cannot derive RichRecord for an empty enum",
                 ));
             }
             arms
@@ -233,7 +233,7 @@ pub fn rich(input: DeriveInput) -> syn::Result<TokenStream> {
         Data::Union(_) => {
             return Err(syn::Error::new(
                 name.span(),
-                "cannot derive Rich for a union",
+                "cannot derive RichRecord for a union",
             ));
         }
     };

@@ -491,7 +491,7 @@ open ones are **permanent**, each for the reason in its entry:
   `scope.border` panel titled with the type, the first paragraph of the
   doc, the value in an `inspect.value.border` panel, and a grid of
   right-aligned `name =` rows in upstream's `inspect.*` styles) for Rust
-  values. The facts come from `#[derive(Inspect)]` (`rs-rich-macros`,
+  values. The facts come from `#[derive(Inspectable)]` (`rs-rich-macros`,
   behind ext's `macros` feature) at compile time, not from runtime
   reflection: the type's `type_name` and doc comment, each field's name,
   type as written, doc comment, visibility and `Debug` value, and an

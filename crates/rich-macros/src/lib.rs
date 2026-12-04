@@ -80,8 +80,8 @@ pub fn theme_key(input: TokenStream) -> TokenStream {
 /// `label = "…"`, `style = "…"` (checked), `display` (use `Display`, not
 /// `Debug`; the default for `String`, `str`, `char` and `Cow` fields),
 /// `format = "{:.2}"`, `justify = "left" | "center" | "right"`, `order = N`.
-#[proc_macro_derive(Rich, attributes(rich))]
-pub fn derive_rich(input: TokenStream) -> TokenStream {
+#[proc_macro_derive(RichRecord, attributes(rich))]
+pub fn derive_rich_record(input: TokenStream) -> TokenStream {
     derive::rich(syn::parse_macro_input!(input as syn::DeriveInput))
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
@@ -103,8 +103,8 @@ pub fn derive_rich(input: TokenStream) -> TokenStream {
 ///
 /// A generic parameter used in a field's type gets a `Debug` bound on that
 /// type (`InspectField` for a nested field). Unions are refused.
-#[proc_macro_derive(Inspect, attributes(inspect))]
-pub fn derive_inspect(input: TokenStream) -> TokenStream {
+#[proc_macro_derive(Inspectable, attributes(inspect))]
+pub fn derive_inspectable(input: TokenStream) -> TokenStream {
     inspect::derive(syn::parse_macro_input!(input as syn::DeriveInput))
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
