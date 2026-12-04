@@ -63,6 +63,11 @@ port question, so 0.0.25 only counts them; the review decides how core
 meets "every public item is documented" (writing them, or allowing
 the lint on the items upstream has no docstring for).
 
+**Decided (2026-12-04, #949 item 15):** core writes docs for every item,
+following upstream's docstrings where they exist; only `Box`'s glyph fields
+are documented as a group under a scoped `allow`. Done on the review's
+branch: 204 items (re-counted there), and `#![deny(missing_docs)]` is on.
+
 Ten of the fifteen are at zero with the lint on. For 0.1.0, the order
 that costs least: noctiluca, rs-rich-intuituive and rs-rich-interact
 (three hundred or so each, mostly fields and variants), then
@@ -118,6 +123,9 @@ What stands out:
 |---|---|---|---|---|
 | `compact_str` | 0.9.1 | always | `compact_str::CompactString` | `Color::name`, `Segment::text`, `color::Color::name`, `segment::Segment::control`, and 2 more |
 | `serde_json` | 1.0.154 | always | `serde_json::value::Value` | `impl From for pretty::PrettyValue`, `json::Json::from_data`, `pretty::PrettyValue::from` |
+
+**Decided (2026-12-04, #949 items 13 and 14):** both stay, and the crate
+docs say core follows `compact_str`'s major version and `serde_json` 1.x.
 
 #### rs-rich-plugin-api
 
