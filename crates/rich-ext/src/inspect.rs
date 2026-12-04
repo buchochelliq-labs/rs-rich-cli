@@ -179,6 +179,10 @@ pub enum Shape {
 }
 
 /// An enum variant, as declared.
+///
+/// `#[derive(Inspectable)]` builds these in a `const` item, so
+/// [`Variant::new`] and [`Variant::doc`] stay `const fn`: dropping `const`
+/// from either is a breaking change (#951 item 5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Variant {
@@ -387,6 +391,10 @@ pub struct Nested {
 }
 
 /// A method recorded by `#[rich_ext::inspect]` on an `impl` block.
+///
+/// `#[inspect]` builds these in a `const` item, so [`Method::new`],
+/// [`Method::doc`], [`Method::public`] and [`Method::is_async`] stay
+/// `const fn`: dropping `const` from one is a breaking change (#951 item 5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Method {

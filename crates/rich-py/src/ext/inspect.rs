@@ -557,10 +557,12 @@ impl RecordField {
             Ok(s) => s.to_cow()?.into_owned(),
             Err(_) => value.str()?.to_string(),
         };
-        let mut inner = CoreField::new(label, value);
-        inner.style = common::style(style)?;
-        inner.justify = crate::convert::justify(Some(justify))?;
-        inner.highlight = highlight;
+        let mut inner = CoreField::new(label, value)
+            .justify(crate::convert::justify(Some(justify))?)
+            .highlight(highlight);
+        if let Some(style) = common::style(style)? {
+            inner = inner.style(style);
+        }
         Ok(RecordField { inner })
     }
 

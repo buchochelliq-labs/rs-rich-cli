@@ -146,29 +146,26 @@ fn fields(ext: &TokenStream, fields: &Fields) -> syn::Result<(TokenStream, Vec<T
             (None, true) => quote!("{}"),
             (None, false) => quote!("{:?}"),
         };
-        let style = match &options.style {
-            Some(style) => quote!(::std::option::Option::Some(
+        // `Field`'s constructor and setters, not a struct literal: it is
+        // `#[non_exhaustive]` (#951 item 5).
+        let mut entry = quote!(#ext::derive::Field::new(#label, ::std::format!(#format, #binding)));
+        if let Some(style) = &options.style {
+            entry = quote!(#entry.style(
                 #ext::__private::rich::Style::parse(#style).expect("style checked by derive(RichRecord)")
-            )),
-            None => quote!(::std::option::Option::None),
-        };
-        let justify = match options.justify.as_ref().map(LitStr::value).as_deref() {
-            Some("center") => quote!(#ext::__private::rich::Justify::Center),
-            Some("right") => quote!(#ext::__private::rich::Justify::Right),
-            _ => quote!(#ext::__private::rich::Justify::Left),
-        };
+            ));
+        }
+        match options.justify.as_ref().map(LitStr::value).as_deref() {
+            Some("center") => {
+                entry = quote!(#entry.justify(#ext::__private::rich::Justify::Center))
+            }
+            Some("right") => entry = quote!(#entry.justify(#ext::__private::rich::Justify::Right)),
+            _ => {}
+        }
         let highlight = options.format.is_none() && !display && options.style.is_none();
-        entries.push((
-            options.order,
-            index,
-            quote!(#ext::derive::Field {
-                label: ::std::string::String::from(#label),
-                value: ::std::format!(#format, #binding),
-                style: #style,
-                justify: #justify,
-                highlight: #highlight,
-            }),
-        ));
+        if !highlight {
+            entry = quote!(#entry.highlight(false));
+        }
+        entries.push((options.order, index, entry));
     }
     entries.sort_by_key(|(order, index, _)| (*order, *index));
     let pattern = match fields {
