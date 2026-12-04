@@ -35,7 +35,7 @@ impl std::error::Error for SelectError {}
 /// This trait is open: it is meant to be implemented outside rs-rich-ext, by
 /// users and plugins. A method added to it later has a default body, so an
 /// implementation keeps compiling.
-pub trait Selector {
+pub trait Selector: Send + Sync {
     /// The selected nodes with their paths, in the expression's order.
     fn select<'a>(&self, root: &'a Node) -> Result<Vec<(Path, &'a Node)>, SelectError>;
 }
@@ -45,7 +45,7 @@ pub trait Selector {
 /// This trait is open: it is meant to be implemented outside rs-rich-ext, by
 /// users and plugins. A method added to it later has a default body, so an
 /// implementation keeps compiling.
-pub trait SelectorBackend {
+pub trait SelectorBackend: Send + Sync {
     /// The name it registers under (`jsonpath`).
     fn name(&self) -> &str;
     /// Compile `expr`.

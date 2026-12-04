@@ -31,8 +31,10 @@ use rich_plugin_api::{
 use crate::transform::Pipeline;
 
 /// A factory that produces a fresh highlighter each time it installs. The
-/// highlighter is `Send` so the [`Console`] it installs onto stays `Send`.
-type LocalHighlighterFactory = Box<dyn Fn() -> Box<dyn Highlighter + Send>>;
+/// highlighter is `Send` so the [`Console`] it installs onto stays `Send`;
+/// the factory is `Send + Sync` so the registry is, and can be shared by an
+/// app's threads.
+type LocalHighlighterFactory = Box<dyn Fn() -> Box<dyn Highlighter + Send> + Send + Sync>;
 
 /// The id under which [`ExtensionRegistry::register_highlighter`] records
 /// highlighters added without a plugin.
@@ -166,12 +168,13 @@ impl ExtensionRegistry {
 
     /// Register a highlighter factory directly, without a plugin. The factory
     /// is invoked at [`install`] time so a registry can be installed onto
-    /// multiple consoles.
+    /// multiple consoles. The factory is `Send + Sync`, as plugin-api's
+    /// `HighlighterFactory` is, so the registry is too.
     ///
     /// [`install`]: ExtensionRegistry::install
     pub fn register_highlighter<F>(&mut self, factory: F) -> &mut Self
     where
-        F: Fn() -> Box<dyn Highlighter + Send> + 'static,
+        F: Fn() -> Box<dyn Highlighter + Send> + Send + Sync + 'static,
     {
         self.highlighters
             .push((DIRECT.to_string(), Box::new(factory)));
