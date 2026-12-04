@@ -189,6 +189,16 @@ No Cargo features. rs-rich-ext requires the crate at its exact version
 | `tracing-subscriber` | 0.3.23 | feature `tracing` | `tracing_subscriber::layer::context::Context` | `adapters::EventLayer::on_close`, `adapters::EventLayer::on_event`, `adapters::EventLayer::on_new_span`, `adapters::EventLayer::on_record` |
 | `tracing-subscriber` | 0.3.23 | feature `tracing` | `tracing_subscriber::registry::LookupSpan` | `impl Layer for adapters::EventLayer` |
 
+**Decided (2026-12-04, #952 items 1, 14 and 17; the structure PR):** a
+major of rs-rich, rs-rich-plugin-api or rs-rich-macros is a major of
+rs-rich-ext (crate docs and README); rs-rich is not re-exported, and
+`transform::TextTransform`, a third path to plugin-api's trait, is gone.
+chrono, zip and flate2 left with the file-manager modules (item 1), to
+rs-rich-intuituive's `files` and `archive` features; none was public here.
+Paths in the table above are as of the groundwork: `table::rules` and the
+others moved by item 17 are where `api/rs-rich-ext.txt` now has them. The
+third-party policy (#952 items 15 and 16) is the API PR's.
+
 #### rs-rich-cli
 
 No foreign type.
