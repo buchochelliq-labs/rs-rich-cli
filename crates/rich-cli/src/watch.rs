@@ -18,7 +18,7 @@ use rich::{Segment, Style};
 use rich_ext::environment::{RenderEnvironment, TargetCapabilities};
 use rich_ext::live::{LiveCoordinator, RegionId};
 use rich_ext::sanitize_terminal_controls;
-use rich_ext::target::{RenderTarget, TargetKind, TargetOverrides};
+use rich_ext::target::{RenderTarget, TargetKind};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -408,7 +408,8 @@ impl Regions {
             builder = builder.theme(super::cli_theme(cli));
         }
         let console = builder.build();
-        let mut caps = render_target::observe(&console, TargetOverrides::default()).capabilities;
+        let mut caps =
+            render_target::observe(&console, &Default::default()).to_target_capabilities();
         if cli.no_color {
             caps.color_system = None;
         }

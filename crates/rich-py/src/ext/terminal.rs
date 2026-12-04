@@ -19,16 +19,13 @@ use rich_ext::a11y::contrast::{self, CheckOptions, Deficiency, Finding, FindingK
 use rich_ext::a11y::policy::{AccessibilityPolicy as CorePolicy, Status, SymbolSet};
 use rich_ext::ansi_explain::{self as ansi, Explanation as CoreExplanation, Token, ViewMode};
 use rich_ext::capabilities::{
-    Capabilities, ColorDepth, Environment, Graphics, MapEnvironment, Origin, Overrides,
+    Capabilities, ColorDepth, Environment, Field, Graphics, MapEnvironment, Origin, Overrides,
     Report as CoreReport, SystemEnvironment,
 };
 use rich_ext::encoding::Encoding;
 use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::fidelity::{self, Fidelity, FidelityFacts, Policy};
-use rich_ext::target::{
-    CapabilityOrigin, RenderTarget as CoreTarget, TargetKind, TargetObservations, TargetOverrides,
-    resolve_capabilities,
-};
+use rich_ext::target::{RenderTarget as CoreTarget, TargetKind};
 
 use super::common::{self, EncodingError, names};
 use crate::renderable::{self, AsRenderable};
@@ -1230,16 +1227,36 @@ fn resolve_target_capabilities<'py>(
     sixel: &str,
     overrides: Option<&Bound<'py, PyDict>>,
 ) -> PyResult<(Bound<'py, PyDict>, BTreeMap<String, &'static str>)> {
-    let observations = TargetObservations {
-        width,
-        height,
-        is_terminal,
-        color_system: self::color_system(color_system)?,
-        unicode,
-        hyperlinks,
-        sixel_hint: support(sixel)?,
+    // rs-rich-ext's one detector (#952 item 5): the observations go into a
+    // report as `Origin::Observed` fields (a heuristic's sixel as
+    // `Inferred`), the overrides on top, then the report's capabilities.
+    // Python keeps the names and values it had: a `windows` colour system
+    // survives (a report counts it as 16 colours), and so does a sixel
+    // configured as `inferred`.
+    fn observed<T>(value: T) -> Field<T> {
+        Field::new(value, Origin::Observed, "observed")
+    }
+    let observed_color = self::color_system(color_system)?;
+    let observed_sixel = support(sixel)?;
+    let mut report = CoreReport::default();
+    if let Some(width) = width {
+        report.width = observed(width);
+    }
+    if let Some(height) = height {
+        report.height = observed(height);
+    }
+    report.interactive = observed(is_terminal);
+    report.color = observed(ColorDepth::from_color_system(observed_color));
+    report.unicode = observed(unicode);
+    report.hyperlinks = observed(hyperlinks);
+    report.sixel = match observed_sixel {
+        Support::Inferred => Field::new(true, Origin::Inferred, "inferred"),
+        other => observed(other == Support::Confirmed),
     };
-    let mut o = TargetOverrides::default();
+    let mut o = Overrides::default();
+    let mut color = observed_color;
+    let mut sixel_inferred = observed_sixel == Support::Inferred;
+    let mut sixel_configured = false;
     if let Some(overrides) = overrides {
         for (key, value) in overrides.iter() {
             let key: String = key.extract()?;
@@ -1248,32 +1265,46 @@ fn resolve_target_capabilities<'py>(
                 "height" => o.height = Some(value.extract()?),
                 "interactive" => o.interactive = Some(value.extract()?),
                 "color_system" => {
-                    o.color_system = Some(self::color_system(
-                        value.extract::<Option<String>>()?.as_deref(),
-                    )?)
+                    color = self::color_system(value.extract::<Option<String>>()?.as_deref())?;
+                    o.color = Some(ColorDepth::from_color_system(color));
                 }
                 "unicode" => o.unicode = Some(value.extract()?),
                 "hyperlinks" => o.hyperlinks = Some(value.extract()?),
-                "sixel" => o.sixel = Some(support(&value.extract::<String>()?)?),
+                "sixel" => {
+                    let configured = support(&value.extract::<String>()?)?;
+                    o.sixel = Some(configured != Support::Unsupported);
+                    sixel_inferred = configured == Support::Inferred;
+                    sixel_configured = true;
+                }
                 other => return Err(PyTypeError::new_err(format!("unknown override {other:?}"))),
             }
         }
     }
-    let detected = resolve_capabilities(observations, o);
-    let origins = detected
-        .origins
-        .iter()
-        .map(|(name, origin)| {
-            let origin = match origin {
-                CapabilityOrigin::Configured => "configured",
-                CapabilityOrigin::Detected => "detected",
-                CapabilityOrigin::Inferred => "inferred",
-                CapabilityOrigin::Default => "default",
-            };
-            (name.clone(), origin)
-        })
-        .collect();
-    Ok((capabilities_dict(py, &detected.capabilities)?, origins))
+    report.apply(&o);
+    let mut capabilities = report.to_target_capabilities();
+    capabilities.color_system = color;
+    if sixel_configured && sixel_inferred {
+        capabilities.sixel = Support::Inferred;
+    }
+    let name = |origin: &Origin| match origin {
+        Origin::Override => "configured",
+        Origin::Inferred => "inferred",
+        Origin::Default => "default",
+        _ => "detected",
+    };
+    let origins = [
+        ("width", &report.width.origin),
+        ("height", &report.height.origin),
+        ("color_system", &report.color.origin),
+        ("interactive", &report.interactive.origin),
+        ("unicode", &report.unicode.origin),
+        ("hyperlinks", &report.hyperlinks.origin),
+        ("sixel", &report.sixel.origin),
+    ]
+    .into_iter()
+    .map(|(field, origin)| (field.to_owned(), name(origin)))
+    .collect();
+    Ok((capabilities_dict(py, &capabilities)?, origins))
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

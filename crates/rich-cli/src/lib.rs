@@ -6321,8 +6321,9 @@ fn run_image(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
     }
     if export.any_file() {
         use rich_ext::environment::RenderEnvironment;
-        use rich_ext::target::{RenderTarget, TargetKind, TargetOverrides};
-        let mut caps = render_target::observe(console, TargetOverrides::default()).capabilities;
+        use rich_ext::target::{RenderTarget, TargetKind};
+        let mut caps =
+            render_target::observe(console, &Default::default()).to_target_capabilities();
         caps.color_system = if cli.no_color {
             None
         } else {

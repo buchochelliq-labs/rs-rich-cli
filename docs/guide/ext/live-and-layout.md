@@ -69,10 +69,11 @@ What a target gives you:
   [`Frame`](#frames), without control segments.
 - A zero width or height renders nothing, without calling the renderable.
 
-`target::resolve_capabilities(observations, overrides)` merges what you
-observed with explicit overrides and records where each value came from
-(`Configured`, `Detected`, `Inferred`, `Default`), still without reading the
-environment itself.
+The capabilities themselves come from the one detector,
+[`capabilities`](capabilities.md#render-for-a-report): a `Report`, read from
+the environment or filled in with what you observed (`Origin::Observed`)
+and your overrides, records where each value came from, and
+`report.to_target_capabilities()` gives what a target renders for.
 
 ## Frames
 

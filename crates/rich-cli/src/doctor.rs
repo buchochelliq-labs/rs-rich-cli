@@ -205,25 +205,24 @@ fn report(args: &[String]) -> Result<(serde_json::Value, Report, bool), String> 
     let console = builder.build();
     let resolved = render_target::observe(
         &console,
-        rich_ext::target::TargetOverrides {
+        &Overrides {
             width: settings["width"].as_u64().map(|v| v as usize),
             height: settings["height"].as_u64().map(|v| v as usize),
-            color_system: (settings["no_color"].is_boolean()
+            color: (settings["no_color"].is_boolean()
                 || std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty()))
-            .then_some(console.color_system().filter(|_| !console.no_color())),
+            .then(|| {
+                ColorDepth::from_color_system(
+                    console.color_system().filter(|_| !console.no_color()),
+                )
+            }),
             ..Default::default()
         },
     );
-    let provenance: serde_json::Map<String, serde_json::Value> = resolved
-        .origins
-        .into_iter()
-        .map(|(key, origin)| {
-            (
-                key,
-                serde_json::Value::String(format!("{origin:?}").to_lowercase()),
-            )
-        })
-        .collect();
+    let provenance: serde_json::Map<String, serde_json::Value> =
+        render_target::provenance(&resolved)
+            .into_iter()
+            .map(|(key, origin)| (key.to_owned(), serde_json::Value::String(origin.into())))
+            .collect();
     let color = if no_color {
         "none".into()
     } else {

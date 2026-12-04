@@ -1,4 +1,12 @@
 //! Explicit destinations for deterministic, nested rendering. No environment probes.
+//!
+//! A [`RenderTarget`] renders for a [`TargetCapabilities`]; the one detector
+//! that makes one, with each value's origin, is
+//! [`capabilities`](crate::capabilities), through
+//! [`Report::to_target_capabilities`](crate::capabilities::Report::to_target_capabilities).
+//! This module's own resolution (`TargetObservations`, `TargetOverrides`,
+//! `CapabilityOrigin`, `DetectedCapabilities`, `resolve_capabilities`) was
+//! merged into it in 0.1.0 (#952 item 5).
 use crate::environment::{ConsoleEnvironment, RenderEnvironment, Support, TargetCapabilities};
 use crate::frame::Frame;
 use rich::protocol::{CodeHighlighting, ConsoleCodeHighlighting};
@@ -126,127 +134,5 @@ impl RenderTarget {
 impl RenderEnvironment for RenderTarget {
     fn capabilities(&self) -> TargetCapabilities {
         self.capabilities
-    }
-}
-
-/// Provenance of each resolved capability, without active terminal probing.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CapabilityOrigin {
-    Configured,
-    Detected,
-    Inferred,
-    Default,
-}
-#[derive(Clone, Debug)]
-pub struct DetectedCapabilities {
-    pub capabilities: TargetCapabilities,
-    pub origins: Vec<(String, CapabilityOrigin)>,
-}
-#[derive(Clone, Copy, Debug)]
-pub struct TargetObservations {
-    pub width: Option<usize>,
-    pub height: Option<usize>,
-    pub is_terminal: bool,
-    pub color_system: Option<rich::ColorSystem>,
-    pub unicode: bool,
-    pub hyperlinks: bool,
-    pub sixel_hint: Support,
-}
-#[derive(Clone, Copy, Debug, Default)]
-pub struct TargetOverrides {
-    pub width: Option<usize>,
-    pub height: Option<usize>,
-    pub interactive: Option<bool>,
-    pub color_system: Option<Option<rich::ColorSystem>>,
-    pub unicode: Option<bool>,
-    pub hyperlinks: Option<bool>,
-    pub sixel: Option<Support>,
-}
-/// Resolve caller-supplied observations and overrides. Never reads environment state.
-pub fn resolve_capabilities(
-    o: TargetObservations,
-    overrides: TargetOverrides,
-) -> DetectedCapabilities {
-    let mut origins = Vec::new();
-    fn select<T>(
-        name: &str,
-        configured: Option<T>,
-        observed: T,
-        origin: CapabilityOrigin,
-        origins: &mut Vec<(String, CapabilityOrigin)>,
-    ) -> T {
-        match configured {
-            Some(v) => {
-                origins.push((name.into(), CapabilityOrigin::Configured));
-                v
-            }
-            None => {
-                origins.push((name.into(), origin));
-                observed
-            }
-        }
-    }
-    use CapabilityOrigin::{Default, Detected, Inferred};
-    let capabilities = TargetCapabilities::default()
-        .width(select(
-            "width",
-            overrides.width,
-            o.width.unwrap_or(80),
-            if o.width.is_some() { Detected } else { Default },
-            &mut origins,
-        ))
-        .height(select(
-            "height",
-            overrides.height,
-            o.height.unwrap_or(25),
-            if o.height.is_some() {
-                Detected
-            } else {
-                Default
-            },
-            &mut origins,
-        ))
-        .color_system(select(
-            "color_system",
-            overrides.color_system,
-            o.color_system,
-            Detected,
-            &mut origins,
-        ))
-        .interactive(select(
-            "interactive",
-            overrides.interactive,
-            o.is_terminal,
-            Detected,
-            &mut origins,
-        ))
-        .unicode(select(
-            "unicode",
-            overrides.unicode,
-            o.unicode,
-            Detected,
-            &mut origins,
-        ))
-        .hyperlinks(select(
-            "hyperlinks",
-            overrides.hyperlinks,
-            o.hyperlinks,
-            Detected,
-            &mut origins,
-        ))
-        .sixel(select(
-            "sixel",
-            overrides.sixel,
-            o.sixel_hint,
-            if o.sixel_hint == Support::Inferred {
-                Inferred
-            } else {
-                Detected
-            },
-            &mut origins,
-        ));
-    DetectedCapabilities {
-        capabilities,
-        origins,
     }
 }
