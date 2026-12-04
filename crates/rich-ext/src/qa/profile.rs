@@ -195,7 +195,6 @@ pub struct ProfileOptions {
 
 impl ProfileOptions {
     /// Set `warmup`: untimed iterations first (default 2).
-    #[must_use]
     pub fn warmup(mut self, warmup: usize) -> Self {
         self.warmup = warmup;
         self

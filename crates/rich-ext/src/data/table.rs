@@ -34,7 +34,6 @@ pub struct TableOptions {
 
 impl TableOptions {
     /// Set `headers`: header text per column key (default: the key).
-    #[must_use]
     pub fn headers(mut self, headers: HashMap<String, String>) -> Self {
         self.headers = headers;
         self

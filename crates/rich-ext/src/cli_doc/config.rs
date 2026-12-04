@@ -36,14 +36,12 @@ pub struct ConfigEntry {
 
 impl ConfigEntry {
     /// Set `key`.
-    #[must_use]
     pub fn key(mut self, key: String) -> Self {
         self.key = key;
         self
     }
 
     /// Set `kind`: the value type as users write it: `integer`, `string`, `bool`, `enum`, `path`, `list`, .
-    #[must_use]
     pub fn kind(mut self, kind: String) -> Self {
         self.kind = kind;
         self

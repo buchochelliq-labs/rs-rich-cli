@@ -101,42 +101,36 @@ pub struct GenOptions {
 
 impl GenOptions {
     /// Set `max_depth`: container nesting depth (default 3).
-    #[must_use]
     pub fn max_depth(mut self, max_depth: usize) -> Self {
         self.max_depth = max_depth;
         self
     }
 
     /// Set `max_children`: children, rows, columns and items per node (default 4).
-    #[must_use]
     pub fn max_children(mut self, max_children: usize) -> Self {
         self.max_children = max_children;
         self
     }
 
     /// Set `max_words`: words per text chunk (default 10).
-    #[must_use]
     pub fn max_words(mut self, max_words: usize) -> Self {
         self.max_words = max_words;
         self
     }
 
     /// Set `min_width`: render width range (default 1..=100).
-    #[must_use]
     pub fn min_width(mut self, min_width: usize) -> Self {
         self.min_width = min_width;
         self
     }
 
     /// Set `max_width`.
-    #[must_use]
     pub fn max_width(mut self, max_width: usize) -> Self {
         self.max_width = max_width;
         self
     }
 
     /// Set `shrink_budget`: checks spent shrinking one failure (default 400).
-    #[must_use]
     pub fn shrink_budget(mut self, shrink_budget: usize) -> Self {
         self.shrink_budget = shrink_budget;
         self

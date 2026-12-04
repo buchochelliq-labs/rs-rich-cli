@@ -36,14 +36,12 @@ pub struct Band {
 
 impl Band {
     /// Set `upto`: the top of the band, inclusive.
-    #[must_use]
     pub fn upto(mut self, upto: f64) -> Self {
         self.upto = upto;
         self
     }
 
     /// Set `label`: the band's name, written after the value when the value is in it.
-    #[must_use]
     pub fn label(mut self, label: String) -> Self {
         self.label = label;
         self

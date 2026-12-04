@@ -34,21 +34,18 @@ pub struct Span {
 
 impl Span {
     /// Set `row`: the row's label.
-    #[must_use]
     pub fn row(mut self, row: String) -> Self {
         self.row = row;
         self
     }
 
     /// Set `start`: where the range starts.
-    #[must_use]
     pub fn start(mut self, start: f64) -> Self {
         self.start = start;
         self
     }
 
     /// Set `end`: where the range ends (at or after `start`).
-    #[must_use]
     pub fn end(mut self, end: f64) -> Self {
         self.end = end;
         self

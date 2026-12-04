@@ -68,7 +68,6 @@ pub struct RenderOptions {
 
 impl RenderOptions {
     /// Set `fences`: renderers asked first for code blocks with a language (Mermaid, DOT), as `Markdown::fence_renderer` asks them for fences.
-    #[must_use]
     pub fn fences(mut self, fences: Vec<Arc<dyn FenceRenderer>>) -> Self {
         self.fences = fences;
         self

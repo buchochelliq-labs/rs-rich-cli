@@ -99,14 +99,12 @@ pub struct Bar {
 
 impl Bar {
     /// Set `label`: written before the bar (under it, when vertical).
-    #[must_use]
     pub fn label(mut self, label: String) -> Self {
         self.label = label;
         self
     }
 
     /// Set `value`: the bar's length on the chart's scale.
-    #[must_use]
     pub fn value(mut self, value: f64) -> Self {
         self.value = value;
         self

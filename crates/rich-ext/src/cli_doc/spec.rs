@@ -112,21 +112,18 @@ pub struct ArgSpec {
 
 impl ArgSpec {
     /// Set `id`: A stable identifier.
-    #[must_use]
     pub fn id(mut self, id: String) -> Self {
         self.id = id;
         self
     }
 
     /// Set `short_aliases`: extra short names, without the dash (`-J` beside `-j`).
-    #[must_use]
     pub fn short_aliases(mut self, short_aliases: Vec<char>) -> Self {
         self.short_aliases = short_aliases;
         self
     }
 
     /// Set `aliases`: extra long names, without dashes.
-    #[must_use]
     pub fn aliases(mut self, aliases: Vec<String>) -> Self {
         self.aliases = aliases;
         self
@@ -409,42 +406,36 @@ pub struct CommandSpec {
 
 impl CommandSpec {
     /// Set `name`.
-    #[must_use]
     pub fn name(mut self, name: String) -> Self {
         self.name = name;
         self
     }
 
     /// Set `aliases`: other names a subcommand answers to.
-    #[must_use]
     pub fn aliases(mut self, aliases: Vec<String>) -> Self {
         self.aliases = aliases;
         self
     }
 
     /// Set `subcommands`.
-    #[must_use]
     pub fn subcommands(mut self, subcommands: Vec<CommandSpec>) -> Self {
         self.subcommands = subcommands;
         self
     }
 
     /// Set `examples`.
-    #[must_use]
     pub fn examples(mut self, examples: Vec<Example>) -> Self {
         self.examples = examples;
         self
     }
 
     /// Set `sections`.
-    #[must_use]
     pub fn sections(mut self, sections: Vec<Section>) -> Self {
         self.sections = sections;
         self
     }
 
     /// Set `heading_notes`.
-    #[must_use]
     pub fn heading_notes(mut self, heading_notes: Vec<HeadingNote>) -> Self {
         self.heading_notes = heading_notes;
         self

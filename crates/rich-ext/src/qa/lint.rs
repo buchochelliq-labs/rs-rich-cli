@@ -154,7 +154,6 @@ pub struct LintOptions {
 
 impl LintOptions {
     /// Set `theme`: theme to render with (default the extended theme).
-    #[must_use]
     pub fn theme(mut self, theme: Theme) -> Self {
         self.theme = theme;
         self
