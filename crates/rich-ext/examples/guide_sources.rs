@@ -1,4 +1,4 @@
-//! Guide: Dependency graphs and JSON Schemas — run: cargo run -p rs-rich-ext --example guide_sources --features data,toml [-- --svg docs/media/guide]
+//! Guide: Dependency graphs and JSON Schemas — run: cargo run -p rs-rich-ext --example guide_sources --features deps,toml [-- --svg docs/media/guide]
 //!
 //! The pictures on `docs/guide/ext/sources.md` come from this file. It reads
 //! the fixtures the crate's tests read, in `tests/fixtures/sources`,

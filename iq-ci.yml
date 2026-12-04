@@ -175,6 +175,9 @@ jobs:
         - { crate: rs-rich-macros, args: "" }
         - { crate: rs-rich-ext, args: "--all-features" }
         - { crate: rs-rich-ext, args: "--no-default-features" }
+        # Cargo dependency trees and supply-chain reports on their own (with
+        # `data`), without syntect or Markdown.
+        - { crate: rs-rich-ext, args: "--no-default-features --features deps" }
         # QR codes on their own (qrcodegen), without syntect or Markdown.
         - { crate: rs-rich-ext, args: "--no-default-features --features qr" }
         # The SQL highlighter on its own: no syntect, no `Syntax`.

@@ -85,7 +85,7 @@ always available. The `use` path is `rich_ext::<module>`.
 | Module | What it gives you | Feature | Guide |
 |---|---|---|---|
 | `data` | One document tree for JSON, INI and dotenv; `Explorer`, tables, flatten, search, diff, redaction; `print_json`/`print_table`/`print_tree` for `serde` values | `data`; `yaml`, `toml`, `xml` for those formats; `jsonpath` for JSONPath selectors | [Structured data](structured-data.md) |
-| `deps`, `schema` | `DepTree`/`WhyTree`: `cargo metadata` as a dependency tree with duplicate versions marked, and what pulls a crate in; `SchemaTree`/`SchemaDiff`: a JSON Schema as a tree with local `$ref`s resolved, and what changed between two; the format-neutral schema model they read, with JSON Schema and SQL DDL (`schema::sql`) mapped into it, `SchemaDiff::models` for any two, and `SchemaTimeline` for a series of versions | `data` | [Dependency graphs and JSON Schemas](sources.md) |
+| `deps`, `schema` | `DepTree`/`WhyTree`: `cargo metadata` as a dependency tree with duplicate versions marked, and what pulls a crate in; `SchemaTree`/`SchemaDiff`: a JSON Schema as a tree with local `$ref`s resolved, and what changed between two; the format-neutral schema model they read, with JSON Schema and SQL DDL (`schema::sql`) mapped into it, `SchemaDiff::models` for any two, and `SchemaTimeline` for a series of versions | `deps` for `deps`; `data` for `schema` | [Dependency graphs and JSON Schemas](sources.md) |
 | `document` | `DocumentRegistry` and `DocumentFormat`: Markdown, reStructuredText, Org, AsciiDoc and man pages (man, mdoc, tbl) behind one interface, detected by file name and content; `DocumentView` draws the shared model in Markdown's look | `syntax` (default) | [Documents](documents.md) |
 | `cli_doc` | From one `CommandSpec`: help, errors as diagnostics, shell completions, Markdown and man pages, config reference and precedence | none; `clap` for `CommandSpec::from_clap` and `cli_doc::clap` | [CLI authoring](cli-authoring.md) |
 | `cli` | The `rich` binary's extension options (`--encoding`, `--gif-mode`) | none | [CLI authoring](cli-authoring.md) |
@@ -123,7 +123,8 @@ needs them); every other feature is off.
 | `anyhow` | `Diagnostic::from_anyhow` | `anyhow` |
 | `log` | `adapters::LogAdapter`; `RichHandler` as an `EventSink` | `log` |
 | `tracing` | `adapters::EventLayer`; `RichHandler` as an `EventSink` | `tracing`, `tracing-subscriber` |
-| `data` | `rich_ext::data` with JSON, INI and dotenv; `deps` and `schema` | `serde`, `serde_json` |
+| `data` | `rich_ext::data` with JSON, INI and dotenv; `schema` | `serde`, `serde_json` |
+| `deps` | `deps`: Cargo dependency trees and supply-chain reports (implies `data`) | none beyond `data`'s |
 | `yaml`, `toml`, `xml` | Those formats in `data` (each implies `data`) | `saphyr-parser`, `toml`, `quick-xml` |
 | `jsonpath` | JSONPath selectors in `data` | none |
 | `clap` | `CommandSpec::from_clap`, `cli_doc::clap::parse_or_exit` | `clap` |

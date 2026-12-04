@@ -145,6 +145,10 @@ test-report = ["dep:serde", "dep:serde_json", "dep:quick-xml"]
 # explorer, table/flatten/search/diff/redaction views and the serde helpers,
 # with JSON, INI and dotenv parsers (hand-written; no extra deps).
 data = ["dep:serde", "dep:serde_json"]
+# `deps`: Cargo dependency trees (`cargo metadata`), and the supply-chain
+# reports beside them (features, timings, advisories, licences, sizes,
+# SBOMs, baselines, policy). Behind `data` until 0.1.0 (#952).
+deps = ["data"]
 # YAML parsing through an event parser, so anchors, aliases and positions survive.
 yaml = ["data", "dep:saphyr-parser"]
 # TOML parsing with spans (dates render as written).
@@ -265,7 +269,7 @@ required-features = ["serde"]
 
 [[example]]
 name = "guide_sources"
-required-features = ["data", "toml"]
+required-features = ["deps", "toml"]
 
 [[example]]
 name = "guide_documents"

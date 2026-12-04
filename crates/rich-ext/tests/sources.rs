@@ -3,7 +3,7 @@
 //! Snapshots live in `tests/snapshots/sources_*.txt`; set
 //! `UPDATE_SNAPSHOTS=1` to rewrite them after a deliberate change, then
 //! review the diff.
-#![cfg(feature = "data")]
+#![cfg(feature = "deps")]
 
 use rich::cells::cell_len;
 use rich::{ColorSystem, Console, Renderable};

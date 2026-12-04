@@ -14,9 +14,10 @@
 //!   (`EventSink`; `LogAdapter` and `EventLayer` with the `log` / `tracing`
 //!   features), [`event`], [`log_stream`] (log records parsed, filtered,
 //!   collapsed and grouped, and [`ChannelSink`](log_stream::ChannelSink)).
-//! - Data and authoring: `data`, `deps` (Cargo dependency trees) and `schema`
-//!   (JSON Schema trees and diffs, and the format-neutral schema model), all
-//!   behind the `data` feature;
+//! - Data and authoring: `data` and `schema` (JSON Schema trees and diffs,
+//!   and the format-neutral schema model), behind the `data` feature, and
+//!   `deps` (Cargo dependency trees and supply-chain reports), behind its
+//!   own `deps` feature;
 //!   [`derive`](mod@derive), [`macros`] (the
 //!   `macros` feature re-exports rs-rich-macros: `richf!`, `markup!`,
 //!   `style!`, `theme_key!`, `#[derive(RichRecord)]`,
@@ -224,8 +225,9 @@ pub mod live;
 #[cfg(feature = "data")]
 pub mod data;
 
-// Real sources drawn as trees: Cargo dependency graphs and JSON Schemas.
-#[cfg(feature = "data")]
+// Real sources drawn as trees: Cargo dependency graphs (their own feature,
+// #952 item 2) and JSON Schemas.
+#[cfg(feature = "deps")]
 pub mod deps;
 #[cfg(feature = "data")]
 pub mod schema;
