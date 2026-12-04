@@ -1,5 +1,5 @@
 //! What a [`Redactor`] would change, shown before anything is written
-//! (#722): [`Redactor::preview`], [`Redactor::preview_ansi`] and
+//!: [`Redactor::preview`], [`Redactor::preview_ansi`] and
 //! [`Redactor::preview_args`] list every match with its rule, where it is,
 //! the text it covers and its replacement, and [`Preview`] draws them as
 //! the lines they are on, each match highlighted, with a summary.

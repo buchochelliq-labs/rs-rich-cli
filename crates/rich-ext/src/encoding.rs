@@ -9,10 +9,13 @@ use std::io::{Error, ErrorKind, Result};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Encoding {
+    /// UTF-8; a byte-order mark is skipped.
     Utf8,
     /// Requires a UTF-16 byte-order mark.
     Utf16,
+    /// UTF-16, little-endian.
     Utf16Le,
+    /// UTF-16, big-endian.
     Utf16Be,
 }
 

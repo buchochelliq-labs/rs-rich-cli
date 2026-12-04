@@ -1,5 +1,6 @@
 //! Deterministic snapshots for downstream render regression tests.
 #[cfg(feature = "syntax")]
+#[cfg_attr(docsrs, doc(cfg(feature = "syntax")))]
 pub mod conformance;
 
 use crate::environment::RenderEnvironment;
@@ -11,11 +12,17 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct SnapshotSegment {
+    /// The segment's text.
     pub text: String,
+    /// Whether it is a control segment (no visible text).
     pub control: bool,
+    /// The foreground colour's name, if set.
     pub foreground: Option<String>,
+    /// The background colour's name, if set.
     pub background: Option<String>,
+    /// The attributes in core's SGR order (`bold`, `not italic`, …).
     pub attributes: Vec<String>,
+    /// The hyperlink, if any.
     pub link: Option<String>,
 }
 /// A run of text in one style on one row, as schema 2 stores it: adjacent
@@ -24,10 +31,15 @@ pub struct SnapshotSegment {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct SnapshotRun {
+    /// The run's text.
     pub text: String,
+    /// The foreground colour's name, if set.
     pub foreground: Option<String>,
+    /// The background colour's name, if set.
     pub background: Option<String>,
+    /// The attributes in core's SGR order (`bold`, `not italic`, …).
     pub attributes: Vec<String>,
+    /// The hyperlink, if any.
     pub link: Option<String>,
 }
 impl SnapshotRun {
@@ -52,19 +64,27 @@ impl SnapshotRun {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct SnapshotRegion {
+    /// The role's name (`heading`, `link`, `cell`, …).
     pub role: String,
+    /// A heading's level, for a role that has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level: Option<u8>,
+    /// A cell's row, for a role that has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub row: Option<usize>,
+    /// A cell's column, for a role that has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub column: Option<usize>,
+    /// The region's label, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+    /// The region's link, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link: Option<String>,
+    /// The parent region, as an index into the same list.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<usize>,
+    /// Where the region is: `[row, start column, end column]` spans.
     pub spans: Vec<[usize; 3]>,
 }
 impl SnapshotRegion {
@@ -106,14 +126,22 @@ impl SnapshotRegion {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct RenderSnapshot {
+    /// The schema: 1, 2 or 3 (see the type's docs).
     pub schema_version: u32,
+    /// The render width.
     pub width: usize,
+    /// How many rows the render took.
     pub height: usize,
+    /// The rendered text, without styles.
     pub plain: String,
+    /// The rendered text with its escape sequences.
     pub ansi: String,
+    /// The segments as rendered (schema 1; empty in 2 and 3).
     pub segments: Vec<SnapshotSegment>,
+    /// Each row's runs (schema 2 and 3).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rows: Option<Vec<Vec<SnapshotRun>>>,
+    /// The semantic regions (schema 3).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub regions: Option<Vec<SnapshotRegion>>,
 }
@@ -193,6 +221,7 @@ impl RenderSnapshot {
             ..self.clone()
         }
     }
+    /// A schema 1 snapshot of `renderable` rendered for `target`.
     pub fn capture(target: &RenderTarget, renderable: &dyn Renderable) -> Self {
         let segments = target.segments(renderable);
         let caps = target.capabilities();
@@ -211,6 +240,7 @@ impl RenderSnapshot {
             regions: None,
         }
     }
+    /// The snapshot as pretty JSON, the file format.
     pub fn to_json(&self) -> Result<String, SnapshotError> {
         serde_json::to_string_pretty(self).map_err(SnapshotError)
     }

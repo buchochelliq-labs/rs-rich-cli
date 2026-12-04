@@ -1,4 +1,4 @@
-//! Configuration reference (#409): where settings come from, in precedence
+//! Configuration reference: where settings come from, in precedence
 //! order, and every key with its type, default, environment variable and
 //! flag.
 
@@ -10,9 +10,11 @@ use rich::{Console, ConsoleOptions, Renderable, Segment, Text};
 /// A place settings are read from, such as a config file or the environment.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ConfigSource {
+    /// The source's name (`user config`, `environment`).
     pub name: String,
     /// A path, variable prefix or other locator; may be empty.
     pub location: String,
+    /// What it holds, for people.
     pub description: String,
 }
 
@@ -21,27 +23,32 @@ pub struct ConfigSource {
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 #[non_exhaustive]
 pub struct ConfigEntry {
+    /// The setting's key as written in the config file.
     pub key: String,
     /// The value type as users write it: `integer`, `string`, `bool`,
     /// `enum`, `path`, `list`, ...
     pub kind: String,
+    /// The default value, as written.
     pub default: Option<String>,
     /// Allowed values, for an `enum`.
     pub choices: Vec<String>,
+    /// The environment variable that sets it.
     pub env: Option<String>,
     /// The command-line flag that sets it.
     pub flag: Option<String>,
+    /// What it does.
     pub description: String,
 }
 
 impl ConfigEntry {
-    /// Set `key`.
+    /// Set `key`: the setting's key as written in the config file.
     pub fn key(mut self, key: String) -> Self {
         self.key = key;
         self
     }
 
-    /// Set `kind`: the value type as users write it: `integer`, `string`, `bool`, `enum`, `path`, `list`, .
+    /// Set `kind`: the value type as users write it: `integer`, `string`,
+    /// `bool`, `enum`, `path`, `list`, .
     pub fn kind(mut self, kind: String) -> Self {
         self.kind = kind;
         self
@@ -49,6 +56,7 @@ impl ConfigEntry {
 }
 
 impl ConfigEntry {
+    /// A setting `key` of type `kind` (`integer`, `string`, …).
     pub fn new(key: impl Into<String>, kind: impl Into<String>) -> Self {
         ConfigEntry {
             key: key.into(),
@@ -56,22 +64,27 @@ impl ConfigEntry {
             ..Default::default()
         }
     }
+    /// Set the default value, as written.
     pub fn default_value(mut self, value: impl Into<String>) -> Self {
         self.default = Some(value.into());
         self
     }
+    /// Set the allowed values, for an `enum`.
     pub fn choices<S: Into<String>>(mut self, choices: impl IntoIterator<Item = S>) -> Self {
         self.choices = choices.into_iter().map(Into::into).collect();
         self
     }
+    /// Set the environment variable that sets it.
     pub fn env(mut self, name: impl Into<String>) -> Self {
         self.env = Some(name.into());
         self
     }
+    /// Set the command-line flag that sets it.
     pub fn flag(mut self, flag: impl Into<String>) -> Self {
         self.flag = Some(flag.into());
         self
     }
+    /// Set what it does.
     pub fn description(mut self, text: impl Into<String>) -> Self {
         self.description = text.into();
         self
@@ -104,20 +117,25 @@ impl ConfigEntry {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub struct ConfigReference {
+    /// The reference's title.
     pub title: String,
+    /// An introduction shown under the title.
     pub description: String,
     /// Lowest precedence first: a later source overrides an earlier one.
     pub sources: Vec<ConfigSource>,
+    /// The settings, in order.
     pub entries: Vec<ConfigEntry>,
 }
 
 impl ConfigReference {
+    /// A reference titled `title`, with no sources or settings.
     pub fn new(title: impl Into<String>) -> Self {
         ConfigReference {
             title: title.into(),
             ..Default::default()
         }
     }
+    /// Set the introduction shown under the title.
     pub fn description(mut self, text: impl Into<String>) -> Self {
         self.description = text.into();
         self
@@ -136,6 +154,7 @@ impl ConfigReference {
         });
         self
     }
+    /// Add a setting.
     pub fn entry(mut self, entry: ConfigEntry) -> Self {
         self.entries.push(entry);
         self

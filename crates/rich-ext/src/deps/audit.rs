@@ -1,4 +1,4 @@
-//! Security advisories (#330, #418): a generic advisory model, read from
+//! Security advisories: a generic advisory model, read from
 //! `cargo audit --json`, and a report grouped by severity.
 //!
 //! [`Advisory`] is one finding about one package: a vulnerability, or a
@@ -99,9 +99,13 @@ impl fmt::Display for AdvisoryKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum Severity {
+    /// Critical.
     Critical,
+    /// High.
     High,
+    /// Medium.
     Medium,
+    /// Low.
     Low,
     /// A vulnerability whose severity is not known.
     Unknown,
@@ -146,6 +150,7 @@ impl Severity {
         })
     }
 
+    /// The lowercase name: `critical`, `high`, `medium` or `low`.
     pub fn name(self) -> &'static str {
         match self {
             Severity::Critical => "critical",
@@ -183,6 +188,7 @@ pub struct Advisory {
     /// The advisory's id (`RUSTSEC-2020-0071`, `GHSA-…`); empty for a
     /// yanked version, which has none.
     pub id: String,
+    /// What kind of advisory it is.
     pub kind: AdvisoryKind,
     /// The affected package's name.
     pub package: String,
@@ -193,10 +199,13 @@ pub struct Advisory {
     pub patched: Vec<String>,
     /// Version requirements it never affected.
     pub unaffected: Vec<String>,
+    /// How severe it is.
     pub severity: Severity,
     /// The CVSS base score, when there is one.
     pub score: Option<f64>,
+    /// The advisory's title.
     pub title: String,
+    /// Where to read more.
     pub url: Option<String>,
     /// Other ids for the same issue (`CVE-…`).
     pub aliases: Vec<String>,

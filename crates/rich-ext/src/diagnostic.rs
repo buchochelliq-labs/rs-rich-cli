@@ -25,9 +25,11 @@ use crate::stacktrace::StackTrace;
 use rich::{Console, ConsoleOptions, Renderable, Segment, Style, Text};
 use std::ops::Range;
 
+/// Why a diagnostic could not be built.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DiagnosticError {
+    /// A source span is outside the source, or not on UTF-8 boundaries.
     InvalidSpan,
 }
 impl std::fmt::Display for DiagnosticError {
@@ -41,10 +43,15 @@ impl std::error::Error for DiagnosticError {}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum Level {
+    /// An error.
     Error,
+    /// A warning.
     Warning,
+    /// Information.
     Info,
+    /// A note.
     Note,
+    /// Help, a way to fix it.
     Help,
 }
 
@@ -77,6 +84,7 @@ impl Level {
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[non_exhaustive]
 pub struct Location {
+    /// The file.
     pub path: String,
     /// The 1-based line.
     pub line: Option<usize>,
@@ -85,7 +93,7 @@ pub struct Location {
 }
 
 impl Location {
-    /// Set `path`.
+    /// Set `path`: the file.
     #[must_use]
     pub fn path(mut self, path: String) -> Self {
         self.path = path;
@@ -108,6 +116,7 @@ impl Location {
 }
 
 impl Location {
+    /// `path`, at `line` and `column` when known (both 1-based).
     pub fn new(path: impl Into<String>, line: Option<usize>, column: Option<usize>) -> Self {
         Location {
             path: path.into(),
@@ -157,6 +166,8 @@ fn marker_cells(line: &str, a: usize, b: usize) -> (usize, usize) {
     (left, through.cell_len().saturating_sub(left).max(1))
 }
 
+/// An excerpt of a source file with labelled spans, drawn under a
+/// diagnostic as `rustc` draws its snippets.
 #[derive(Clone, Debug)]
 pub struct SourceSnippet {
     name: String,
@@ -166,6 +177,9 @@ pub struct SourceSnippet {
     context_lines: usize,
 }
 impl SourceSnippet {
+    /// A snippet of `source` (shown as `name`) with `span`, a byte range, as
+    /// its primary label, and `context_lines` lines around each label.
+    /// Fails when the span is outside the source or not on UTF-8 boundaries.
     pub fn new(
         name: String,
         source: String,
@@ -450,6 +464,9 @@ impl Suggestion {
     }
 }
 
+/// An error, warning or note, drawn as `rustc` and `miette` draw theirs:
+/// a header, a location, source snippets, causes, notes, help and
+/// suggestions.
 #[derive(Clone, Debug)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub struct Diagnostic {
@@ -471,6 +488,7 @@ pub struct Diagnostic {
     overflow: OverflowPolicy,
 }
 impl Diagnostic {
+    /// A diagnostic saying `message`, with no level or anything else.
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
@@ -499,6 +517,8 @@ impl Diagnostic {
     pub fn warning(message: impl Into<String>) -> Self {
         Self::new(message).level(Level::Warning)
     }
+    /// A diagnostic of `error`'s message with its `source()` chain, up to
+    /// `max_depth` causes, as `Caused by:` lines.
     pub fn from_error(error: &(dyn std::error::Error + 'static), max_depth: usize) -> Self {
         let mut result = Self::new(error.to_string());
         let mut seen = vec![error as *const dyn std::error::Error];
@@ -538,6 +558,7 @@ impl Diagnostic {
     /// first) as message and causes, and its backtrace, when one was
     /// captured, as a stack trace.
     #[cfg(feature = "anyhow")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "anyhow")))]
     pub fn from_anyhow(error: &anyhow::Error, max_depth: usize) -> Self {
         let inner: &(dyn std::error::Error + 'static) = error.as_ref();
         let mut result = Self::from_error(inner, max_depth).level(Level::Error);
@@ -548,6 +569,7 @@ impl Diagnostic {
         }
         result
     }
+    /// Set how serious it is.
     pub fn level(mut self, level: Level) -> Self {
         self.level = Some(level);
         self
@@ -573,30 +595,37 @@ impl Diagnostic {
         self.linker = Some(linker);
         self
     }
+    /// Add a `Caused by:` line.
     pub fn cause(mut self, message: impl Into<String>) -> Self {
         self.causes.push(message.into());
         self
     }
+    /// Add a `note:` line.
     pub fn note(mut self, message: impl Into<String>) -> Self {
         self.notes.push(message.into());
         self
     }
+    /// Add a `help:` line.
     pub fn help(mut self, message: impl Into<String>) -> Self {
         self.help.push(message.into());
         self
     }
+    /// Add a suggested fix.
     pub fn suggestion(mut self, suggestion: Suggestion) -> Self {
         self.suggestions.push(suggestion);
         self
     }
+    /// Add a label to the location.
     pub fn label(mut self, message: impl Into<String>) -> Self {
         self.labels.push(message.into());
         self
     }
+    /// Add a source snippet.
     pub fn snippet(mut self, snippet: SourceSnippet) -> Self {
         self.snippets.push(snippet);
         self
     }
+    /// Add the metadata field `key` with `value`, shown in the expanded view.
     pub fn metadata(mut self, key: impl Into<String>, value: Value) -> Self {
         self.metadata.push((key.into(), value));
         self
@@ -606,10 +635,12 @@ impl Diagnostic {
         self.trace = Some(trace);
         self
     }
+    /// Lay the diagnostic out as `view`.
     pub fn view(mut self, view: EventView) -> Self {
         self.view = view;
         self
     }
+    /// How lines wider than the width are handled (default: folded).
     pub fn overflow(mut self, overflow: OverflowPolicy) -> Self {
         self.overflow = overflow;
         self

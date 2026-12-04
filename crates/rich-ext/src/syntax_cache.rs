@@ -1,7 +1,7 @@
 //! Parse reuse for syntect: [`CachingSyntectHighlighter`] (DIVERGENCES §23).
 //!
 //! Not part of upstream `rich`. Until 0.1.0 this was rs-rich's off-by-default
-//! `syntax-cache` feature; it moved here (#949), behind rs-rich-ext's
+//! `syntax-cache` feature; it moved here, behind rs-rich-ext's
 //! `syntax-cache` feature, as a [`CodeHighlighter`] a console is given through
 //! [`ConsoleCodeHighlighting`](rich::protocol::ConsoleCodeHighlighting). With
 //! the feature on, the extension registry's `syntect` highlighter is this one,

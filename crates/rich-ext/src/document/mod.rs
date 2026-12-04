@@ -119,7 +119,9 @@ pub enum Severity {
 pub struct Diagnostic {
     /// The 1-based source line, when known.
     pub line: Option<usize>,
+    /// How serious it is.
     pub severity: Severity,
+    /// What could not be shown, for people.
     pub message: String,
 }
 
@@ -148,7 +150,9 @@ impl fmt::Display for Diagnostic {
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
 pub struct Parsed {
+    /// The document.
     pub document: Document,
+    /// What the parser could not show as written.
     pub diagnostics: Vec<Diagnostic>,
 }
 
@@ -172,7 +176,9 @@ impl Parsed {
 /// A rendered document: the renderable to print and the diagnostics.
 #[non_exhaustive]
 pub struct Rendered {
+    /// What to print.
     pub renderable: Box<dyn Renderable + Send + Sync>,
+    /// What the parser could not show as written.
     pub diagnostics: Vec<Diagnostic>,
 }
 
@@ -308,6 +314,7 @@ pub struct Detection {
     pub format: String,
     /// From 0 to 1; 1 for a format's own extension.
     pub confidence: f32,
+    /// What the detection went by.
     pub by: DetectedBy,
 }
 
@@ -316,11 +323,22 @@ pub struct Detection {
 #[non_exhaustive]
 pub enum DocumentError {
     /// No registered format has this id or alias.
-    Unknown { name: String, known: Vec<String> },
+    Unknown {
+        /// The name asked for.
+        name: String,
+        /// The formats that are registered.
+        known: Vec<String>,
+    },
     /// The id or alias is taken.
-    Conflict { name: String },
+    Conflict {
+        /// The name already registered.
+        name: String,
+    },
     /// The id or alias is not a lowercase name (see `rich_plugin_api::is_valid_name`).
-    InvalidName { name: String },
+    InvalidName {
+        /// The name that is not valid.
+        name: String,
+    },
 }
 
 impl fmt::Display for DocumentError {
@@ -513,6 +531,7 @@ fn strings(values: &[&str]) -> Vec<String> {
 
 /// Markdown, drawn by core's `Markdown` (a faithful port of upstream's).
 #[cfg(feature = "markdown")]
+#[cfg_attr(docsrs, doc(cfg(feature = "markdown")))]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MarkdownFormat;
 
@@ -816,6 +835,16 @@ pub struct SourceRendererFormat {
     extensions: Vec<String>,
     renderer: Arc<dyn rich_plugin_api::SourceRenderer>,
     sniffer: Option<Sniffer>,
+}
+
+impl std::fmt::Debug for SourceRendererFormat {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SourceRendererFormat")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("extensions", &self.extensions)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A content sniffer: how confident it is a text is in the format.

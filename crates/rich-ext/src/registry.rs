@@ -44,7 +44,9 @@ const DIRECT: &str = "(direct)";
 /// A plugin a registry accepted, and what it registered.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RegisteredPlugin {
+    /// The plugin's metadata.
     pub metadata: PluginMetadata,
+    /// What it registered, in order.
     pub capabilities: Vec<Capability>,
 }
 
@@ -64,6 +66,20 @@ pub struct ExtensionRegistry {
     plugins: Vec<RegisteredPlugin>,
     /// The code highlighter chosen as every console's default, and its theme.
     default_code_highlighter: Option<(String, Option<String>)>,
+}
+
+impl std::fmt::Debug for ExtensionRegistry {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ExtensionRegistry")
+            .field("plugins", &self.plugins)
+            .field(
+                "code_highlighters",
+                &self.code_highlighters.keys().collect::<Vec<_>>(),
+            )
+            .field("renderers", &self.renderers.keys().collect::<Vec<_>>())
+            .field("transforms", &self.transforms.keys().collect::<Vec<_>>())
+            .finish_non_exhaustive()
+    }
 }
 
 /// A transform name no plugin registered, from
@@ -92,11 +108,18 @@ impl std::error::Error for UnknownTransformError {}
 pub enum HighlighterChoiceError {
     /// No registered code highlighter has this name.
     UnknownHighlighter {
+        /// The name asked for.
         name: String,
+        /// The registered code highlighters' names.
         available: Vec<String>,
     },
     /// The highlighter has no theme of this name.
-    UnknownTheme { highlighter: String, theme: String },
+    UnknownTheme {
+        /// The highlighter asked for.
+        highlighter: String,
+        /// The theme asked for.
+        theme: String,
+    },
 }
 
 impl std::fmt::Display for HighlighterChoiceError {
@@ -662,6 +685,7 @@ impl PluginRegistrar for Staged {
 
 /// This crate's defaults as a plugin: the number highlighter, and the default
 /// code highlighter registered as `"syntect"`.
+#[derive(Debug)]
 pub struct BuiltinPlugin;
 
 impl Plugin for BuiltinPlugin {

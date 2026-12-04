@@ -49,7 +49,7 @@ fn answers(parser: &dyn LineParser, name: &str) -> bool {
 }
 
 /// An ordered set of parsers: the first that reads a line wins. See the
-/// [module docs](self) for the built-in ones.
+/// [module docs](crate::log_stream) for the built-in ones.
 pub struct Parsers {
     parsers: Vec<Box<dyn LineParser>>,
 }
@@ -600,6 +600,7 @@ impl LineParser for AccessLog {
 /// Reads a JSON value: an object's keys are the fields, in order, and any
 /// other value is the message, as compact JSON.
 #[cfg(feature = "data")]
+#[cfg_attr(docsrs, doc(cfg(feature = "data")))]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct JsonParser;
 
@@ -712,6 +713,7 @@ impl Assembler {
     /// The continuation lines a record keeps by default.
     pub const CONTINUATION_LIMIT: usize = 1_000;
 
+    /// An assembler reading lines with `parsers`.
     pub fn new(parsers: Parsers) -> Assembler {
         Assembler {
             parsers,
@@ -730,6 +732,7 @@ impl Assembler {
         self
     }
 
+    /// The parsers lines are read with.
     pub fn parsers(&self) -> &Parsers {
         &self.parsers
     }

@@ -23,17 +23,23 @@ pub const COST_LIMIT: usize = 1024;
 pub enum Op {
     /// `old` and `new` hold equal elements.
     Equal {
+        /// The run in the old sequence.
         old: Range<usize>,
+        /// The equal run in the new sequence.
         new: Range<usize>,
     },
     /// `old` is removed; `new` is empty.
     Delete {
+        /// The removed run.
         old: Range<usize>,
+        /// Empty, where the removal applies in the new sequence.
         new: Range<usize>,
     },
     /// `new` is inserted; `old` is empty.
     Insert {
+        /// Empty, where the insertion applies in the old sequence.
         old: Range<usize>,
+        /// The inserted run.
         new: Range<usize>,
     },
 }

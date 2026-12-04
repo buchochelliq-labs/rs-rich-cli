@@ -12,6 +12,7 @@
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
 pub struct Document {
+    /// The blocks, in order.
     pub blocks: Vec<Block>,
 }
 
@@ -56,37 +57,59 @@ pub enum Block {
     Table(TableBlock),
     /// A block quote, with an optional attribution.
     Quote {
+        /// The quoted blocks.
         blocks: Vec<Block>,
+        /// Who or what is quoted, if given.
         attribution: Option<Vec<Inline>>,
     },
     /// A note, tip, warning and the like, drawn in a titled panel.
     Admonition {
+        /// Which kind: note, tip, warning, …
         kind: AdmonitionKind,
+        /// A title in place of the kind's label, if given.
         title: Option<Vec<Inline>>,
+        /// The admonition's blocks.
         blocks: Vec<Block>,
     },
     /// A sidebar or other aside, drawn in a plain panel.
     Aside {
+        /// The aside's title, if any.
         title: Option<Vec<Inline>>,
+        /// The aside's blocks.
         blocks: Vec<Block>,
     },
     /// Blocks indented by `amount` cells (a man page's `.RS`/`.IP`).
-    Indent { amount: usize, blocks: Vec<Block> },
+    Indent {
+        /// How many cells to indent by.
+        amount: usize,
+        /// The indented blocks.
+        blocks: Vec<Block>,
+    },
     /// A horizontal rule.
     Rule,
     /// An image, shown as a placeholder: the image marker and its alt text.
-    Image { target: String, alt: String },
+    Image {
+        /// The image's path or URL.
+        target: String,
+        /// The alternative text.
+        alt: String,
+    },
     /// Metadata shown compactly and dim: an Org drawer or property list,
     /// planning lines, unrecognised keywords. `name` is the drawer's name.
     Properties {
+        /// The drawer's name, if it has one.
         name: Option<String>,
+        /// The keys and values, in order.
         entries: Vec<(String, String)>,
     },
     /// A running header or footer: left, centre and right parts on one row
     /// (a man page's `LS(1)  User Commands  LS(1)`).
     Banner {
+        /// The text on the left.
         left: String,
+        /// The text in the centre.
         center: String,
+        /// The text on the right.
         right: String,
     },
     /// A caption or block title, shown dim and italic above what it names.
@@ -201,6 +224,7 @@ impl Block {
 pub struct Heading {
     /// 1 to 6 as in Markdown; deeper levels draw as level 6.
     pub level: u8,
+    /// The heading's text.
     pub content: Vec<Inline>,
     /// A TODO keyword (`TODO`, `DONE`, or one an Org file declares).
     pub keyword: Option<Keyword>,
@@ -247,7 +271,9 @@ impl Heading {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Keyword {
+    /// The keyword as written (`TODO`).
     pub text: String,
+    /// Whether the keyword marks a done state.
     pub done: bool,
 }
 
@@ -265,7 +291,9 @@ impl Keyword {
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct List {
+    /// What marks the items.
     pub kind: ListKind,
+    /// The items, in order.
     pub items: Vec<ListItem>,
 }
 
@@ -283,7 +311,10 @@ pub enum ListKind {
     /// ` • ` bullets.
     Bullet,
     /// Numbers counting up from `start`.
-    Ordered { start: u64 },
+    Ordered {
+        /// The number of the first item.
+        start: u64,
+    },
     /// AsciiDoc callout numbers, `<1>`, matching the markers in the code
     /// block above.
     Callout,
@@ -294,10 +325,12 @@ pub enum ListKind {
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
 pub struct ListItem {
+    /// The item's checkbox, if it is a checklist item.
     pub checkbox: Option<Checkbox>,
     /// An explicit number (Org's `[@5]` counter, AsciiDoc's `3.`); the
     /// following items count on from it.
     pub number: Option<u64>,
+    /// The blocks the item holds.
     pub blocks: Vec<Block>,
 }
 
@@ -329,7 +362,9 @@ impl ListItem {
 /// A checklist item's state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Checkbox {
+    /// `[ ]`: not done.
     Unchecked,
+    /// `[x]`: done.
     Checked,
     /// Org's `[-]`: some of the item's children are done.
     Partial,
@@ -339,7 +374,9 @@ pub enum Checkbox {
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
 pub struct Definition {
+    /// The term being defined.
     pub term: Vec<Inline>,
+    /// The blocks that define it.
     pub blocks: Vec<Block>,
 }
 
@@ -357,6 +394,7 @@ pub struct CodeBlock {
     /// The language to highlight as; `None` is plain text (or the
     /// renderer's default language).
     pub language: Option<String>,
+    /// The code, as written.
     pub code: String,
     /// AsciiDoc callout markers in the code, to draw like the callout list.
     pub callouts: Vec<Callout>,
@@ -372,7 +410,7 @@ impl CodeBlock {
         }
     }
 
-    /// Set `callouts`: AsciiDoc callout markers in the code.
+    /// Set `callouts`: asciiDoc callout markers in the code.
     #[must_use]
     pub fn callouts(mut self, callouts: Vec<Callout>) -> Self {
         self.callouts = callouts;
@@ -385,8 +423,11 @@ impl CodeBlock {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Callout {
+    /// The 0-based line of the code block the marker is on.
     pub line: usize,
+    /// The marker's first character on that line.
     pub start: usize,
+    /// The character after the marker.
     pub end: usize,
 }
 
@@ -401,7 +442,9 @@ impl Callout {
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
 pub struct TableBlock {
+    /// The header row's cells, if the table has a header.
     pub header: Option<Vec<Vec<Inline>>>,
+    /// The body rows' cells.
     pub rows: Vec<Vec<Vec<Inline>>>,
     /// Per-column alignment; missing columns are left-aligned.
     pub align: Vec<Align>,
@@ -452,9 +495,12 @@ impl TableBlock {
 /// A table column's alignment.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Align {
+    /// Left-aligned.
     #[default]
     Left,
+    /// Centred.
     Center,
+    /// Right-aligned.
     Right,
 }
 
@@ -462,11 +508,17 @@ pub enum Align {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum AdmonitionKind {
+    /// A note.
     Note,
+    /// A tip.
     Tip,
+    /// Something important.
     Important,
+    /// A warning.
     Warning,
+    /// A caution.
     Caution,
+    /// Another kind, by the label the format gave it.
     Other(String),
 }
 
@@ -513,11 +565,13 @@ impl AdmonitionKind {
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum Inline {
+    /// Plain text.
     Text(String),
     /// Italic (`markdown.em`).
     Emphasis(Vec<Inline>),
     /// Bold (`markdown.strong`).
     Strong(Vec<Inline>),
+    /// Underlined.
     Underline(Vec<Inline>),
     /// Struck through (`markdown.s`).
     Strike(Vec<Inline>),
@@ -525,12 +579,16 @@ pub enum Inline {
     Code(String),
     /// A link. With no content the target is shown.
     Link {
+        /// The URL or path the link goes to.
         target: String,
+        /// The link's text.
         content: Vec<Inline>,
     },
     /// An inline image, shown as the image marker and its alt text.
     Image {
+        /// The image's path or URL.
         target: String,
+        /// The alternative text.
         alt: String,
     },
     /// A hard line break.
@@ -538,7 +596,9 @@ pub enum Inline {
     /// Content in a named theme style (`document.timestamp`, …) or a style
     /// definition.
     Styled {
+        /// A theme key or a style definition.
         style: String,
+        /// The styled content.
         content: Vec<Inline>,
     },
 }

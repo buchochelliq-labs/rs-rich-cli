@@ -109,6 +109,7 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAllocator<A> {
 pub struct AllocStats {
     /// Allocations (a `realloc` counts as one, and as one deallocation).
     pub allocations: u64,
+    /// Deallocations.
     pub deallocations: u64,
     /// Bytes requested.
     pub bytes: u64,
@@ -143,11 +144,17 @@ impl AllocStats {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct Timing {
+    /// How many durations were measured.
     pub samples: usize,
+    /// The mean.
     pub mean: Duration,
+    /// The median.
     pub median: Duration,
+    /// The 95th percentile.
     pub p95: Duration,
+    /// The shortest.
     pub min: Duration,
+    /// The longest.
     pub max: Duration,
 }
 
@@ -213,14 +220,17 @@ impl Default for ProfileOptions {
 }
 
 impl ProfileOptions {
+    /// Set how many timed iterations to run.
     pub fn iterations(mut self, n: usize) -> Self {
         self.iterations = n;
         self
     }
+    /// Set the render width.
     pub fn width(mut self, width: usize) -> Self {
         self.width = Some(width);
         self
     }
+    /// Also measure a Live-like refresh of `width` by `height` cells.
     pub fn frame(mut self, width: usize, height: usize) -> Self {
         self.frame = Some((width, height));
         self
@@ -231,7 +241,9 @@ impl ProfileOptions {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct FrameCost {
+    /// The frame's width in cells.
     pub width: usize,
+    /// The frame's height in cells.
     pub height: usize,
     /// Render + shape + encode, per frame.
     pub time: Timing,
@@ -243,16 +255,23 @@ pub struct FrameCost {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct Profile {
+    /// The render width.
     pub width: usize,
+    /// How many timed iterations ran.
     pub iterations: usize,
+    /// How long measuring took.
     pub measure_time: Timing,
+    /// How long rendering took.
     pub render_time: Timing,
     /// Output of one render.
     pub segments: usize,
+    /// Lines in one render.
     pub lines: usize,
+    /// Cells in one render.
     pub cells: usize,
     /// ANSI bytes of one render on the console.
     pub bytes: usize,
+    /// The cost of one refresh, when a frame was asked for.
     pub frame: Option<FrameCost>,
     /// Per render (the mean over the timed iterations), with
     /// [`CountingAllocator`] installed.
@@ -358,11 +377,13 @@ pub(crate) fn format_nanos(ns: f64, ascii: bool) -> String {
 }
 
 /// A [`Profile`] as a table.
+#[derive(Debug)]
 pub struct ProfileReport<'a> {
     profile: &'a Profile,
 }
 
 impl<'a> ProfileReport<'a> {
+    /// A view of `profile`.
     pub fn new(profile: &'a Profile) -> Self {
         ProfileReport { profile }
     }

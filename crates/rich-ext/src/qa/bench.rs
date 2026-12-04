@@ -46,13 +46,21 @@ pub const MIN_SAMPLE: Duration = Duration::from_micros(20);
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct Measurement {
+    /// The benchmark's name.
     pub name: String,
+    /// How many timed samples were taken.
     pub samples: usize,
+    /// The mean time per call.
     pub mean: f64,
+    /// The median time per call.
     pub median: f64,
+    /// The standard deviation of the samples.
     pub stddev: f64,
+    /// The 95th percentile.
     pub p95: f64,
+    /// The fastest sample.
     pub min: f64,
+    /// The slowest sample.
     pub max: f64,
     /// Always `ns` from this module.
     pub unit: String,
@@ -108,6 +116,7 @@ impl Measurement {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Bench {
+    /// The benchmark's name, as reports show it.
     pub name: String,
     /// Untimed running first (default 100 ms; at least one call).
     pub warmup: Duration,
@@ -120,6 +129,7 @@ pub struct Bench {
 }
 
 impl Bench {
+    /// A benchmark named `name`, with the default timings.
     pub fn new(name: impl Into<String>) -> Self {
         Bench {
             name: name.into(),
@@ -129,16 +139,19 @@ impl Bench {
             max_samples: 10_000,
         }
     }
+    /// Set the untimed warm-up time.
     #[must_use]
     pub fn warmup(mut self, d: Duration) -> Self {
         self.warmup = d;
         self
     }
+    /// Set how long to keep sampling.
     #[must_use]
     pub fn target_time(mut self, d: Duration) -> Self {
         self.target = d;
         self
     }
+    /// Set the fewest and the most samples to take.
     #[must_use]
     pub fn samples(mut self, min: usize, max: usize) -> Self {
         self.min_samples = min.max(1);
@@ -203,10 +216,13 @@ pub fn bench_renderable_with(
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct BenchRun {
+    /// The file format's version (1).
     pub schema_version: u32,
     /// RFC 3339, UTC.
     pub created: String,
+    /// The machine it ran on, if recorded.
     pub host: Option<String>,
+    /// The measurements, in the order they ran.
     pub measurements: Vec<Measurement>,
 }
 
@@ -223,14 +239,17 @@ impl BenchRun {
             measurements,
         }
     }
+    /// Record the machine it ran on.
     #[must_use]
     pub fn host(mut self, host: impl Into<String>) -> Self {
         self.host = Some(host.into());
         self
     }
+    /// The measurement named `name`.
     pub fn get(&self, name: &str) -> Option<&Measurement> {
         self.measurements.iter().find(|m| m.name == name)
     }
+    /// The run as the JSON file format, pretty-printed.
     pub fn to_json(&self) -> String {
         serde_json::to_string_pretty(self).unwrap_or_else(|_| "{}".into())
     }
@@ -245,6 +264,7 @@ impl BenchRun {
         }
         Ok(run)
     }
+    /// Write the run to `path` as JSON.
     pub fn save(&self, path: impl AsRef<Path>) -> io::Result<()> {
         if let Some(parent) = path.as_ref().parent()
             && !parent.as_os_str().is_empty()
@@ -253,6 +273,7 @@ impl BenchRun {
         }
         fs::write(path, self.to_json() + "\n")
     }
+    /// Read a run written by [`save`](Self::save).
     pub fn load(path: impl AsRef<Path>) -> io::Result<Self> {
         Self::from_json(&fs::read_to_string(path)?)
     }
@@ -368,8 +389,10 @@ pub fn rfc3339(time: SystemTime) -> String {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Statistic {
+    /// The mean time per call.
     #[default]
     Mean,
+    /// The median time per call.
     Median,
 }
 
@@ -391,7 +414,9 @@ pub enum Noise {
 pub struct CompareOptions {
     /// Changes within ±this percentage are unchanged (default 5).
     pub threshold_pct: f64,
+    /// How noise is discounted.
     pub noise: Noise,
+    /// Which statistic is compared.
     pub statistic: Statistic,
 }
 
@@ -403,14 +428,14 @@ impl CompareOptions {
         self
     }
 
-    /// Set `noise`.
+    /// Set `noise`: how noise is discounted.
     #[must_use]
     pub fn noise(mut self, noise: Noise) -> Self {
         self.noise = noise;
         self
     }
 
-    /// Set `statistic`.
+    /// Set `statistic`: which statistic is compared.
     #[must_use]
     pub fn statistic(mut self, statistic: Statistic) -> Self {
         self.statistic = statistic;
@@ -433,14 +458,21 @@ impl Default for CompareOptions {
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum Verdict {
+    /// Slower beyond the threshold and the noise.
     Regression,
+    /// Faster beyond the threshold and the noise.
     Improvement,
+    /// Within the threshold or the noise.
     Unchanged,
+    /// Only in the candidate run.
     New,
+    /// Only in the baseline run.
     Removed,
 }
 
 impl Verdict {
+    /// The lowercase name: `regression`, `improvement`, `unchanged`, `new` or
+    /// `removed`.
     pub fn name(self) -> &'static str {
         match self {
             Verdict::Regression => "regression",
@@ -456,11 +488,15 @@ impl Verdict {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct Row {
+    /// The benchmark's name.
     pub name: String,
+    /// Its measurement in the baseline run, if it was there.
     pub baseline: Option<Measurement>,
+    /// Its measurement in the candidate run, if it was there.
     pub candidate: Option<Measurement>,
     /// `(candidate - baseline) / baseline × 100`.
     pub change_pct: Option<f64>,
+    /// What changed.
     pub verdict: Verdict,
 }
 
@@ -468,16 +504,20 @@ pub struct Row {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct Comparison {
+    /// One row per benchmark in either run, in name order.
     pub rows: Vec<Row>,
 }
 
 impl Comparison {
+    /// How many rows have `verdict`.
     pub fn count(&self, verdict: Verdict) -> usize {
         self.rows.iter().filter(|r| r.verdict == verdict).count()
     }
+    /// Whether any benchmark regressed.
     pub fn has_regressions(&self) -> bool {
         self.count(Verdict::Regression) > 0
     }
+    /// The row for the benchmark named `name`.
     pub fn row(&self, name: &str) -> Option<&Row> {
         self.rows.iter().find(|r| r.name == name)
     }
@@ -567,12 +607,14 @@ fn spread(m: &Measurement) -> [f64; 4] {
 /// sparkline of min/median/p95/max for baseline then candidate, and a
 /// summary line.
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
+#[derive(Debug)]
 pub struct ComparisonView<'a> {
     comparison: &'a Comparison,
     ascii: Option<bool>,
 }
 
 impl<'a> ComparisonView<'a> {
+    /// A view of `comparison`.
     pub fn new(comparison: &'a Comparison) -> Self {
         ComparisonView {
             comparison,

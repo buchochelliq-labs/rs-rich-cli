@@ -1,4 +1,4 @@
-//! Conditional styles (#215): rules that style a cell, a row or a column by
+//! Conditional styles: rules that style a cell, a row or a column by
 //! value.
 //!
 //! A [`StyleRule`] names a column, a condition on that column's value and a

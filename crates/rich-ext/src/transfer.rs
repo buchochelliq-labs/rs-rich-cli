@@ -1008,6 +1008,14 @@ pub struct TransferReader<R> {
     meter: Meter,
 }
 
+impl<R: std::fmt::Debug> std::fmt::Debug for TransferReader<R> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TransferReader")
+            .field("inner", &self.inner)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<R> TransferReader<R> {
     /// Wrap `inner`, counting into `transfer` on a clock started now.
     pub fn new(inner: R, transfer: SharedTransfer) -> Self {
@@ -1057,6 +1065,14 @@ impl<R: Read> Read for TransferReader<R> {
 pub struct TransferWriter<W> {
     inner: W,
     meter: Meter,
+}
+
+impl<W: std::fmt::Debug> std::fmt::Debug for TransferWriter<W> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TransferWriter")
+            .field("inner", &self.inner)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<W> TransferWriter<W> {

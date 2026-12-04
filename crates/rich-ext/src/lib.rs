@@ -62,9 +62,43 @@
 //! assert!(out.contains("\x1b[1;36m7\x1b[0m"));
 //! ```
 //!
+//! ## Features
+//!
+//! | feature | adds | pulls in |
+//! |---|---|---|
+//! | `syntax` (default) | core's syntect `Syntax`; `document`, the `syntect` registry entry, the `syntax` warm-up and the highlighter conformance kit | `code`, syntect (through rs-rich) |
+//! | `markdown` (default) | core's `Markdown`; `cli_doc::markdown_view` | `code`, pulldown-cmark (through rs-rich) |
+//! | `code` | core's syntect-free code blocks; `rst` | nothing |
+//! | `syntax-cache` | `syntax_cache::CachingSyntectHighlighter` | `syntax`, syntect |
+//! | `json-escape-safe` | `json::EscapeSafeJson` | nothing |
+//! | `sql` | `sql::SqlHighlighter`, a SQL highlighter without syntect | `code` |
+//! | `macros` | the rs-rich-macros macros and derives, re-exported, and the print macros | rs-rich-macros |
+//! | `anyhow` | `Diagnostic::from_anyhow` | anyhow |
+//! | `log` | `adapters::LogAdapter` | log |
+//! | `tracing` | `adapters::EventLayer` | tracing, tracing-subscriber |
+//! | `clap` | `cli_doc::clap`, the clap adapter | clap |
+//! | `serde` | `Serialize` on the capability, fidelity and graphics reports, accessibility findings, ANSI explanations and redaction previews | serde |
+//! | `data` | `data` (structured data: the model, views, JSON, INI and dotenv) and `schema` | serde, serde_json |
+//! | `deps` | `deps` (Cargo dependency trees and supply-chain reports) | `data` |
+//! | `jsonpath` | the JSONPath backend of `data::select`, and `data::transform` | `data` |
+//! | `yaml` | YAML in `data` | `data`, saphyr-parser |
+//! | `toml` | TOML in `data` | `data`, toml |
+//! | `xml` | XML in `data` | `data`, quick-xml |
+//! | `testing` | `testing`: render snapshots and the highlighter conformance kit | serde, serde_json |
+//! | `qa` | `qa` (the tooling behind `rich qa`) and `diff::assert` | `testing` |
+//! | `test-report` | `diff::test_report`: JUnit XML and libtest JSON results | serde, serde_json, quick-xml |
+//! | `dylib-plugins` | loading native plugins in `plugin_loading` | libloading |
+//! | `wasm-plugins` | loading sandboxed WASM plugins in `plugin_loading` | wasmi, wasmparser |
+//! | `local-socket` | `local_socket`, a socket private to one user | nothing |
+//! | `qr` | `qr::QrCode` | qrcodegen |
+//!
+//! `testing`, `qa` and `test-report` derive `Serialize` and `Deserialize` on
+//! their own types whether or not `serde` is on. A build without the defaults
+//! (`default-features = false`) has no syntect and no pulldown-cmark.
+//!
 //! ## One path per item
 //!
-//! Each public item has one path (#952 item 17): where a module re-exports
+//! Each public item has one path: where a module re-exports
 //! everything a submodule has, the submodule is private; otherwise the
 //! module does not re-export it. The exceptions are the root's entry
 //! points, whose root path is the canonical one: [`ConsoleExt`],
@@ -167,13 +201,17 @@
 //! constructor and setters and [`inspect`](mod@inspect)'s `const fn`
 //! builders, are inside it.
 
+// Every public item is documented (#952 item 23).
+#![deny(missing_docs)]
+// docs.rs shows which feature each gated item needs.
+#![cfg_attr(docsrs, feature(doc_cfg))]
 // A builder method that returns `Self` is `#[must_use]`: dropping its
 // result drops the value (CONTRIBUTING.md, "API conventions").
 #![warn(clippy::return_self_not_must_use)]
 
-/// An opaque error that carries a message: `message()`, `Display` (the
-/// message) and `Error`, built with `new` at the visibility given (#952
-/// item 22: the errors that were a `String`).
+// An opaque error that carries a message: `message()`, `Display` (the
+// message) and `Error`, built with `new` at the visibility given (#952
+// item 22: the errors that were a `String`).
 macro_rules! message_error {
     ($(#[$attr:meta])* $name:ident, $new_vis:vis) => {
         $(#[$attr])*
@@ -214,6 +252,7 @@ pub mod clipboard;
 pub mod copy_as;
 // Documentation formats (Markdown, reStructuredText, Org, AsciiDoc, man).
 #[cfg(feature = "syntax")]
+#[cfg_attr(docsrs, doc(cfg(feature = "syntax")))]
 pub mod document;
 // FFT, Hann window and spectrum.
 pub mod dsp;
@@ -231,30 +270,37 @@ pub mod graphics;
 pub mod hex;
 mod highlighter;
 #[cfg(feature = "json-escape-safe")]
+#[cfg_attr(docsrs, doc(cfg(feature = "json-escape-safe")))]
 pub mod json;
 #[cfg(all(feature = "local-socket", any(unix, windows)))]
+#[cfg_attr(docsrs, doc(cfg(all(feature = "local-socket", any(unix, windows)))))]
 pub mod local_socket;
 pub mod markdown_export;
 pub mod palette;
 pub mod plugin_loading;
 // QR codes drawn with half blocks.
 #[cfg(feature = "qr")]
+#[cfg_attr(docsrs, doc(cfg(feature = "qr")))]
 pub mod qr;
 pub mod redact;
 pub mod registry;
 #[cfg(feature = "code")]
+#[cfg_attr(docsrs, doc(cfg(feature = "code")))]
 pub mod rst;
 pub mod sanitize;
 pub mod size_bar;
 pub mod source_view;
 // A pure-Rust SQL highlighter (no syntect), with Jinja blocks for dbt.
 #[cfg(feature = "sql")]
+#[cfg_attr(docsrs, doc(cfg(feature = "sql")))]
 pub mod sql;
 pub mod surface;
 // Warming up syntax highlighting on a worker thread.
 #[cfg(feature = "syntax")]
+#[cfg_attr(docsrs, doc(cfg(feature = "syntax")))]
 pub mod syntax;
 #[cfg(feature = "syntax-cache")]
+#[cfg_attr(docsrs, doc(cfg(feature = "syntax-cache")))]
 pub mod syntax_cache;
 pub mod table;
 pub mod target;
@@ -304,6 +350,7 @@ pub mod testing;
 // QA tooling: screenshots, stress, lint, explain, profile, fuzz, matrix,
 // bench. Its own feature since 0.1.0 (#952 item 4).
 #[cfg(feature = "qa")]
+#[cfg_attr(docsrs, doc(cfg(feature = "qa")))]
 pub mod qa;
 
 pub mod layout;
@@ -329,6 +376,7 @@ mod macros;
 pub mod stdio;
 
 #[cfg(feature = "macros")]
+#[cfg_attr(docsrs, doc(cfg(feature = "macros")))]
 pub use rich_macros::{RichRecord, markup, richf, style, theme_key};
 
 // `rich.inspect` from compile-time data (#796): the report is always here;
@@ -336,6 +384,7 @@ pub use rich_macros::{RichRecord, markup, richf, style, theme_key};
 pub mod inspect;
 pub use inspect::{Inspect, Inspectable, inspect};
 #[cfg(feature = "macros")]
+#[cfg_attr(docsrs, doc(cfg(feature = "macros")))]
 pub use rich_macros::{Inspectable, inspect};
 
 /// Paths the macros expand to. Not a public API.
@@ -382,13 +431,16 @@ pub mod adapters;
 pub mod live;
 
 #[cfg(feature = "data")]
+#[cfg_attr(docsrs, doc(cfg(feature = "data")))]
 pub mod data;
 
 // Real sources drawn as trees: Cargo dependency graphs (their own feature,
 // #952 item 2) and JSON Schemas.
 #[cfg(feature = "deps")]
+#[cfg_attr(docsrs, doc(cfg(feature = "deps")))]
 pub mod deps;
 #[cfg(feature = "data")]
+#[cfg_attr(docsrs, doc(cfg(feature = "data")))]
 pub mod schema;
 
 // CLI authoring: help, errors, completions, docs, config reference and

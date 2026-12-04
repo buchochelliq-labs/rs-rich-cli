@@ -53,6 +53,7 @@ pub struct Collapser {
 }
 
 impl Collapser {
+    /// A collapser that has seen no record.
     pub fn new() -> Collapser {
         Collapser::default()
     }

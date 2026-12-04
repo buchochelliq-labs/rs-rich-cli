@@ -25,11 +25,17 @@ pub enum SymbolSet {
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 #[non_exhaustive]
 pub enum Status {
+    /// It worked.
     Ok,
+    /// It worked, with a warning.
     Warning,
+    /// It failed.
     Error,
+    /// Information.
     Info,
+    /// Not finished yet.
     Pending,
+    /// Not run.
     Skipped,
 }
 

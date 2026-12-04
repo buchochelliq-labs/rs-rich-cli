@@ -40,6 +40,7 @@ pub struct Summary {
     pub count: usize,
     /// How many values were NaN or infinite, and left out.
     pub ignored: usize,
+    /// The smallest value.
     pub min: f64,
     /// The first quartile.
     pub p25: f64,
@@ -49,7 +50,9 @@ pub struct Summary {
     pub p75: f64,
     /// The 95th percentile.
     pub p95: f64,
+    /// The largest value.
     pub max: f64,
+    /// The mean.
     pub mean: f64,
 }
 
@@ -68,7 +71,7 @@ impl Summary {
         self
     }
 
-    /// Set `min`.
+    /// Set `min`: the smallest value.
     #[must_use]
     pub fn min(mut self, min: f64) -> Self {
         self.min = min;
@@ -103,14 +106,14 @@ impl Summary {
         self
     }
 
-    /// Set `max`.
+    /// Set `max`: the largest value.
     #[must_use]
     pub fn max(mut self, max: f64) -> Self {
         self.max = max;
         self
     }
 
-    /// Set `mean`.
+    /// Set `mean`: the mean.
     #[must_use]
     pub fn mean(mut self, mean: f64) -> Self {
         self.mean = mean;

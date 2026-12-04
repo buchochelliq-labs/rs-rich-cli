@@ -18,7 +18,7 @@ impl Transform<TableData> for Sort {
 }
 
 /// Groups rows, replacing any earlier grouping.
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct Group(pub GroupBy);
 
 impl Transform<TableData> for Group {

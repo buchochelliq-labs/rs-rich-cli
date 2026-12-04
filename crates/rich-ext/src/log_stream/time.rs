@@ -310,6 +310,7 @@ pub enum TimeMode {
 }
 
 impl TimeMode {
+    /// The mode's name: `absolute`, `relative` or `none`.
     pub fn name(self) -> &'static str {
         match self {
             TimeMode::Absolute => "absolute",
@@ -350,10 +351,12 @@ pub struct Clock {
 }
 
 impl Clock {
+    /// A clock showing times in `mode`.
     pub fn new(mode: TimeMode) -> Clock {
         Clock { mode, origin: None }
     }
 
+    /// The mode times are shown in.
     pub fn mode(&self) -> TimeMode {
         self.mode
     }

@@ -109,14 +109,20 @@ impl StressOptions {
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum IssueKind {
+    /// A line wider than the width.
     Overflow,
+    /// Text cut off by the height.
     Clipping,
+    /// Wrapping changed between two renders of the same input.
     UnstableWrapping,
+    /// Rendering panicked.
     Panic,
+    /// The measured width disagrees with the rendered width.
     MeasureMismatch,
 }
 
 impl IssueKind {
+    /// The kebab-case name (`unstable-wrapping`).
     pub fn name(self) -> &'static str {
         match self {
             IssueKind::Overflow => "overflow",
@@ -132,9 +138,13 @@ impl IssueKind {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct Issue {
+    /// The width rendered at.
     pub width: usize,
+    /// The height rendered at, if bounded.
     pub height: Option<usize>,
+    /// What went wrong.
     pub kind: IssueKind,
+    /// The details, for people.
     pub detail: String,
 }
 
@@ -144,10 +154,12 @@ pub struct Issue {
 pub struct StressReport {
     /// Renders attempted.
     pub renders: usize,
+    /// The failures, in order.
     pub issues: Vec<Issue>,
 }
 
 impl StressReport {
+    /// Whether no render failed.
     pub fn is_clean(&self) -> bool {
         self.issues.is_empty()
     }

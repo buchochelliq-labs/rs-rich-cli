@@ -50,7 +50,7 @@
 //!   number of decimals).
 //! - [`Charset`]: which glyphs to draw with. [`Charset::Auto`] picks the
 //!   chart's natural set, and ASCII whenever the console's encoding is not
-//!   UTF-8 or its [`Fidelity`](crate::fidelity::Fidelity) is
+//!   UTF-8 or its [`Fidelity`] is
 //!   [`Ascii`](crate::fidelity::Fidelity::Ascii). An ASCII console never gets
 //!   anything else, whatever the chart asks for.
 //!

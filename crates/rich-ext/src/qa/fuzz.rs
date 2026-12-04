@@ -42,6 +42,7 @@ use super::{
 pub struct Rng(u64);
 
 impl Rng {
+    /// A generator seeded with `seed`; the same seed gives the same numbers.
     pub fn new(seed: u64) -> Self {
         Rng(seed)
     }
@@ -50,6 +51,7 @@ impl Rng {
         let mut mixer = Rng(seed ^ index.wrapping_mul(0xA24B_AED4_963E_E407));
         Rng(mixer.next_u64())
     }
+    /// The next 64 random bits.
     pub fn next_u64(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
@@ -73,6 +75,7 @@ impl Rng {
     pub fn chance(&mut self, percent: usize) -> bool {
         self.below(100) < percent
     }
+    /// One of `items`, uniformly (`items` must not be empty).
     pub fn pick<'a, T>(&mut self, items: &'a [T]) -> &'a T {
         &items[self.below(items.len())]
     }
@@ -91,6 +94,7 @@ pub struct GenOptions {
     pub max_words: usize,
     /// Render width range (default 1..=100).
     pub min_width: usize,
+    /// The widest render width (default 100).
     pub max_width: usize,
     /// Checks spent shrinking one failure (default 400).
     pub shrink_budget: usize,
@@ -124,7 +128,7 @@ impl GenOptions {
         self
     }
 
-    /// Set `max_width`.
+    /// Set `max_width`: the widest render width (default 100).
     pub fn max_width(mut self, max_width: usize) -> Self {
         self.max_width = max_width;
         self
@@ -141,16 +145,24 @@ impl GenOptions {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum NodeKind {
+    /// Styled, wrapped text.
     Text,
+    /// A table of generated columns and rows.
     Table,
+    /// Words laid out in columns.
     Columns,
+    /// A tree of labels.
     Tree,
+    /// A panel round a child node.
     Panel,
+    /// Padding round a child node.
     Padding,
+    /// A child node aligned left, centre or right.
     Align,
 }
 
 impl NodeKind {
+    /// Every kind, in declaration order.
     pub const ALL: [NodeKind; 7] = [
         NodeKind::Text,
         NodeKind::Table,
@@ -299,7 +311,9 @@ fn box_set(name: &str) -> BoxSet {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Chunk {
+    /// The text, taken literally.
     pub text: String,
+    /// A style definition for the run (`bold red`), if any.
     pub style: Option<String>,
 }
 
@@ -307,9 +321,13 @@ pub struct Chunk {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct TextNode {
+    /// The styled runs, in order.
     pub chunks: Vec<Chunk>,
+    /// How lines are justified.
     pub justify: Justify,
+    /// How overflowing words are handled, or the default.
     pub overflow: Option<Overflow>,
+    /// Whether wrapping is off.
     pub no_wrap: bool,
 }
 
@@ -356,11 +374,17 @@ impl TextNode {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ColumnSpec {
+    /// The header text.
     pub header: String,
+    /// How the column's cells are justified.
     pub justify: Justify,
+    /// How the column's overflowing cells are handled.
     pub overflow: Overflow,
+    /// Whether the column's cells do not wrap.
     pub no_wrap: bool,
+    /// The column's minimum width, if set.
     pub min_width: Option<usize>,
+    /// The column's maximum width, if set.
     pub max_width: Option<usize>,
 }
 
@@ -368,11 +392,17 @@ pub struct ColumnSpec {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct TableNode {
+    /// The columns, in order.
     pub columns: Vec<ColumnSpec>,
+    /// The rows' cells, one string per column.
     pub rows: Vec<Vec<String>>,
+    /// The name of the box the table is drawn with (`ROUNDED`, `ASCII`, …).
     pub box_name: &'static str,
+    /// Whether the header row is drawn.
     pub show_header: bool,
+    /// Whether a rule is drawn between rows.
     pub show_lines: bool,
+    /// Whether the table fills the width.
     pub expand: bool,
 }
 
@@ -380,7 +410,9 @@ pub struct TableNode {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct TreeNode {
+    /// The node's label.
     pub label: String,
+    /// The node's children, in order.
     pub children: Vec<TreeNode>,
 }
 
@@ -388,22 +420,34 @@ pub struct TreeNode {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Node {
+    /// Text.
     Text(TextNode),
+    /// A table.
     Table(TableNode),
+    /// A panel round `child`, with an optional title.
     Panel {
+        /// The panel's title, if any.
         title: Option<String>,
+        /// What the panel holds.
         child: Box<Node>,
     },
+    /// `child` padded by `pad`.
     Padding {
+        /// The padding as `(top, right, bottom, left)`.
         pad: (usize, usize, usize, usize),
+        /// What is padded.
         child: Box<Node>,
     },
+    /// `child` aligned within the width.
     Align {
         /// `left`, `center` or `right`.
         align: &'static str,
+        /// What is aligned.
         child: Box<Node>,
     },
+    /// The items of a columns layout.
     Columns(Vec<String>),
+    /// A tree.
     Tree(TreeNode),
 }
 
@@ -950,9 +994,13 @@ fn shrink_table(t: &TableNode) -> Vec<TableNode> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Case {
+    /// The run's seed.
     pub seed: u64,
+    /// The case's index within the run.
     pub index: u64,
+    /// The width it is rendered at.
     pub width: usize,
+    /// The generated renderable.
     pub node: Node,
 }
 
@@ -985,10 +1033,15 @@ impl Case {
 
 /// What a custom invariant sees.
 #[non_exhaustive]
+#[derive(Debug)]
 pub struct Rendered<'a> {
+    /// The generated renderable.
     pub node: &'a Node,
+    /// The width it was rendered at.
     pub width: usize,
+    /// The rendered lines, as plain text.
     pub lines: &'a [String],
+    /// The rendered segments.
     pub segments: &'a [Segment],
 }
 
@@ -1023,7 +1076,7 @@ impl Invariants {
         self
     }
 
-    /// Set `deterministic`: A second render of a fresh build is identical.
+    /// Set `deterministic`: a second render of a fresh build is identical.
     #[must_use]
     pub fn deterministic(mut self, deterministic: bool) -> Self {
         self.deterministic = deterministic;
@@ -1069,11 +1122,13 @@ impl Invariants {
             custom: Vec::new(),
         }
     }
+    /// Whether to check that every line fits the width (default on).
     #[must_use]
     pub fn fits_width(mut self, on: bool) -> Self {
         self.fits_width = on;
         self
     }
+    /// Whether to check that the measured width bounds the render (default on).
     #[must_use]
     pub fn measure_bounds(mut self, on: bool) -> Self {
         self.measure_bounds = on;
@@ -1197,11 +1252,15 @@ impl Invariants {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Failure {
+    /// The run's seed.
     pub seed: u64,
+    /// The case's index within the run.
     pub case_index: u64,
+    /// The width the case was rendered at.
     pub width: usize,
     /// The invariant's name (`no_panic`, `fits_width`, … or a custom name).
     pub invariant: String,
+    /// What broke the invariant.
     pub description: String,
     /// The case as generated.
     pub case: Case,
@@ -1215,12 +1274,16 @@ pub struct Failure {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct FuzzReport {
+    /// The seed the run used.
     pub seed: u64,
+    /// How many cases were rendered.
     pub cases: u64,
+    /// The cases that broke an invariant.
     pub failures: Vec<Failure>,
 }
 
 impl FuzzReport {
+    /// Whether no case broke an invariant.
     pub fn is_clean(&self) -> bool {
         self.failures.is_empty()
     }

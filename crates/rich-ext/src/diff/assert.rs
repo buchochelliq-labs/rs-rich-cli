@@ -25,8 +25,11 @@ use crate::testing::RenderSnapshot;
 /// How a failing assertion renders its diff.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Report {
+    /// Unified or side by side.
     pub layout: Layout,
+    /// Whether the diff is coloured.
     pub color: bool,
+    /// The width it is drawn at.
     pub width: usize,
 }
 

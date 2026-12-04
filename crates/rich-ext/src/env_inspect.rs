@@ -338,9 +338,11 @@ impl Renderable for EnvView {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PathKind {
+    /// A directory.
     Directory,
     /// A file or anything else that is not a directory.
     NotADirectory,
+    /// Nothing at that path.
     Missing,
 }
 
@@ -350,6 +352,7 @@ pub enum PathKind {
 /// users and plugins. A method added to it later has a default body, so an
 /// implementation keeps compiling.
 pub trait FsProbe {
+    /// What `path` is.
     fn kind(&self, path: &Path) -> PathKind;
 }
 
@@ -377,8 +380,11 @@ impl FsProbe for RealFs {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PathStatus {
+    /// A directory that exists.
     Ok,
+    /// Nothing at that path.
     Missing,
+    /// Something that is not a directory.
     NotADirectory,
     /// The same as the entry with this 1-based index.
     Duplicate(usize),
@@ -409,7 +415,9 @@ impl PathStatus {
 pub struct PathEntry {
     /// 1-based position.
     pub index: usize,
+    /// The entry as written.
     pub entry: String,
+    /// What it is on disk.
     pub status: PathStatus,
 }
 

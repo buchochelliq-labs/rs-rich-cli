@@ -186,6 +186,14 @@ pub struct GfmExporter {
     options: GfmOptions,
 }
 
+impl std::fmt::Debug for GfmExporter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GfmExporter")
+            .field("options", &self.options)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Default for GfmExporter {
     fn default() -> Self {
         Self::new()
@@ -1063,6 +1071,12 @@ impl ToGfm for Renderables {
 /// ```
 pub struct Plain<'a>(pub &'a dyn Renderable);
 
+impl std::fmt::Debug for Plain<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Plain").finish_non_exhaustive()
+    }
+}
+
 impl ToGfm for Plain<'_> {
     fn to_gfm(&self, exporter: &GfmExporter) -> String {
         exporter.plain(self.0)
@@ -1070,6 +1084,7 @@ impl ToGfm for Plain<'_> {
 }
 
 /// Fenced code with an info string, for [`GfmDocument::push`].
+#[derive(Debug)]
 pub struct Code<'a> {
     /// The code.
     pub code: &'a str,
@@ -1084,6 +1099,7 @@ impl ToGfm for Code<'_> {
 }
 
 /// Markdown written as it is, for [`GfmDocument::push`].
+#[derive(Debug)]
 pub struct MarkdownSource<'a>(pub &'a str);
 
 impl ToGfm for MarkdownSource<'_> {
@@ -1173,7 +1189,7 @@ mod syntax_export {
 ///     "<details><summary>CI</summary>\n\nall green\n\n</details>\n\n```sql\nSELECT 1\n```\n"
 /// );
 /// ```
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct GfmDocument {
     exporter: GfmExporter,
     blocks: Vec<String>,

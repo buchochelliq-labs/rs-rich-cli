@@ -645,6 +645,15 @@ pub struct CountdownWait<'a> {
     sleep: Box<dyn FnMut(Duration) + 'a>,
 }
 
+impl std::fmt::Debug for CountdownWait<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CountdownWait")
+            .field("total", &self.total)
+            .field("tick", &self.tick)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<'a> CountdownWait<'a> {
     /// Wait `total`, ticking every 250 ms with `std::thread::sleep`.
     pub fn new(total: Duration) -> Self {

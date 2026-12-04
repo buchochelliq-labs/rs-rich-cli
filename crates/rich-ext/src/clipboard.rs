@@ -1,5 +1,5 @@
-//! Copy to the terminal's clipboard with OSC 52 (#488), and the text a
-//! table cell or row copies as (#434).
+//! Copy to the terminal's clipboard with OSC 52, and the text a
+//! table cell or row copies as.
 //!
 //! OSC 52 asks the terminal to put text on the system clipboard:
 //! `ESC ] 52 ; c ; <base64> BEL`. It works over SSH, since the terminal does
@@ -134,7 +134,10 @@ pub enum ClipboardError {
     /// Detection said no; the reason says why.
     Unsupported(String),
     /// The text is over [`MAX_BYTES`].
-    TooLarge { bytes: usize },
+    TooLarge {
+        /// The text's size.
+        bytes: usize,
+    },
     /// Writing the sequence failed.
     Io(std::io::Error),
 }
@@ -276,6 +279,7 @@ impl CopyFormat {
         }
     }
 
+    /// The format's name: `text`, `csv` or `json`.
     pub fn name(self) -> &'static str {
         match self {
             CopyFormat::Text => "text",

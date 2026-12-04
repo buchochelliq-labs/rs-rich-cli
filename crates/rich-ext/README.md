@@ -43,13 +43,47 @@ let mut console = Console::builder().build();
 console.install_extensions();
 ```
 
-## Status
+## Plugins
 
-Plugins register through the public contract in `rs-rich-plugin-api`
-(0.0.12): linked into a build, or loaded at run time as native libraries
+Plugins register through the public contract in `rs-rich-plugin-api`:
+linked into a build, or loaded at run time as native libraries
 (`dylib-plugins`) or sandboxed WASM modules (`wasm-plugins`), both off by
-default (0.0.13). The contract is versioned but not yet a stability promise;
-see [Extending](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/PLUGINS.md).
+default. The contract follows rs-rich-plugin-api's SemVer; see
+[Extending](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/PLUGINS.md).
+
+## Features
+
+| feature | adds | pulls in |
+|---|---|---|
+| `syntax` (default) | core's syntect `Syntax`; `document`, the `syntect` registry entry, the `syntax` warm-up and the highlighter conformance kit | `code`, syntect (through rs-rich) |
+| `markdown` (default) | core's `Markdown`; `cli_doc::markdown_view` | `code`, pulldown-cmark (through rs-rich) |
+| `code` | core's syntect-free code blocks; `rst` | nothing |
+| `syntax-cache` | `syntax_cache::CachingSyntectHighlighter` | `syntax`, syntect |
+| `json-escape-safe` | `json::EscapeSafeJson` | nothing |
+| `sql` | `sql::SqlHighlighter`, a SQL highlighter without syntect | `code` |
+| `macros` | the rs-rich-macros macros and derives, re-exported, and the print macros | rs-rich-macros |
+| `anyhow` | `Diagnostic::from_anyhow` | anyhow |
+| `log` | `adapters::LogAdapter` | log |
+| `tracing` | `adapters::EventLayer` | tracing, tracing-subscriber |
+| `clap` | `cli_doc::clap`, the clap adapter | clap |
+| `serde` | `Serialize` on the capability, fidelity and graphics reports, accessibility findings, ANSI explanations and redaction previews | serde |
+| `data` | `data` (structured data: the model, views, JSON, INI and dotenv) and `schema` | serde, serde_json |
+| `deps` | `deps` (Cargo dependency trees and supply-chain reports) | `data` |
+| `jsonpath` | the JSONPath backend of `data::select`, and `data::transform` | `data` |
+| `yaml` | YAML in `data` | `data`, saphyr-parser |
+| `toml` | TOML in `data` | `data`, toml |
+| `xml` | XML in `data` | `data`, quick-xml |
+| `testing` | `testing`: render snapshots and the highlighter conformance kit | serde, serde_json |
+| `qa` | `qa` (the tooling behind `rich qa`) and `diff::assert` | `testing` |
+| `test-report` | `diff::test_report`: JUnit XML and libtest JSON results | serde, serde_json, quick-xml |
+| `dylib-plugins` | loading native plugins in `plugin_loading` | libloading |
+| `wasm-plugins` | loading sandboxed WASM plugins in `plugin_loading` | wasmi, wasmparser |
+| `local-socket` | `local_socket`, a socket private to one user | nothing |
+| `qr` | `qr::QrCode` | qrcodegen |
+
+`testing`, `qa` and `test-report` derive `Serialize` and `Deserialize` on
+their own types whether or not `serde` is on. A build without the defaults
+(`default-features = false`) has no syntect and no pulldown-cmark.
 
 ## Versions
 
@@ -64,6 +98,11 @@ of rs-rich-ext:
   `environment` module as `rich_ext::environment`).
 - **rs-rich-macros** is required at exactly one version, and its macros are
   re-exported at the root with the `macros` feature.
+
+Some features put another crate's types in the API, and follow that crate's
+major: anyhow 1, clap 4, log 0.4, tracing 0.1 and tracing-subscriber 0.3,
+serde and serde_json 1, and toml 1 (the crate docs list which types). What a
+type writes through serde keeps its field names and tags within a major.
 
 ## Licence
 
@@ -201,16 +240,16 @@ print_table(&[Release { name: "rs-rich", downloads: 1200 }]);
 - `Format::detect` guesses a format conservatively, and a `DataError` converts
   to a `Diagnostic` pointing at the line and column.
 
-Two trees are drawn from real sources (0.0.15):
+Two trees are drawn from real sources:
 
 - `deps` (its own `deps` feature, which turns on `data`; under `data`
   until 0.1.0): the resolved graph from `cargo metadata --format-version 1` as
   `DepTree` (what `cargo tree` prints, with crates resolved at several
   versions marked `(duplicate)`) and `WhyTree` (what pulls a crate in).
   Supply-chain reports sit beside it: features, build timings, advisories
-  and licences (0.0.16), and artifact sizes (`deps::sizes`), regression
+  and licences, and artifact sizes (`deps::sizes`), regression
   baselines (`deps::compare`), a licence policy with conflict checks
-  (`deps::policy`) and SPDX/CycloneDX input (`deps::sbom`) (0.0.19).
+  (`deps::policy`) and SPDX/CycloneDX input (`deps::sbom`).
 - `schema` (the `data` feature): a JSON Schema as `SchemaTree` (types, `(required)`, constraints,
   local `$ref`s resolved with cycle protection, `oneOf`/`anyOf`/`allOf`), and
   `SchemaDiff` between two versions, with breaking changes marked. Both read

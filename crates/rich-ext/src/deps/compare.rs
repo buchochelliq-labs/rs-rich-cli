@@ -1,4 +1,4 @@
-//! Regression comparisons (#706): two build-time or size reports compared
+//! Regression comparisons: two build-time or size reports compared
 //! unit by unit, with what grew past a threshold flagged.
 //!
 //! A unit is matched by name: a timing unit by its [label](super::timings::Unit::label)
@@ -298,9 +298,13 @@ impl Verdict {
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct Row {
+    /// The unit's name (and version, when units share a name).
     pub key: String,
+    /// Its value in the baseline report, if it was there.
     pub baseline: Option<f64>,
+    /// Its value in the current report, if it is there.
     pub current: Option<f64>,
+    /// What changed.
     pub verdict: Verdict,
 }
 
@@ -453,10 +457,12 @@ impl Comparison {
         self
     }
 
+    /// What the reports measure: seconds or bytes.
     pub fn quantity(&self) -> Quantity {
         self.quantity
     }
 
+    /// The thresholds the comparison used.
     pub fn thresholds(&self) -> Thresholds {
         self.thresholds
     }

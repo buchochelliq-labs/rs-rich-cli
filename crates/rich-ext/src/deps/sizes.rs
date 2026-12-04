@@ -1,4 +1,4 @@
-//! Artifact sizes (#706): what each crate adds to a build, from a Cargo
+//! Artifact sizes: what each crate adds to a build, from a Cargo
 //! target directory or from cargo-bloat, as bars and a table.
 //!
 //! [`Sizes::from_target_dir`] reads one profile's directory (`target/debug`,
@@ -145,7 +145,9 @@ pub struct SizeEntry {
     pub version: Option<String>,
     /// Cargo's package id, when the artifact was matched to one.
     pub id: Option<String>,
+    /// What kind of artifact it is.
     pub kind: ArtifactKind,
+    /// Its size in bytes.
     pub bytes: u64,
     /// The bytes of the package's source files, when measured.
     pub source_bytes: Option<u64>,
@@ -193,7 +195,9 @@ pub enum SizeSource {
     },
     /// cargo-bloat's measure of one binary.
     Bloat {
+        /// The binary's file size, when cargo-bloat gives it.
         file_size: Option<u64>,
+        /// The size of its `.text` section, when cargo-bloat gives it.
         text_size: Option<u64>,
     },
     /// Entries built by the caller.
@@ -1052,6 +1056,7 @@ pub struct SizeReport {
 }
 
 impl SizeReport {
+    /// A report of `sizes`.
     pub fn new(sizes: Sizes) -> Self {
         SizeReport {
             sizes,
@@ -1067,6 +1072,7 @@ impl SizeReport {
         self
     }
 
+    /// The sizes reported.
     pub fn sizes(&self) -> &Sizes {
         &self.sizes
     }

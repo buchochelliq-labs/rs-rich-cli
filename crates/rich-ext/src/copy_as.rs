@@ -1,4 +1,4 @@
-//! Copy rendered output as Markdown, HTML or plain text (#370).
+//! Copy rendered output as Markdown, HTML or plain text.
 //!
 //! [`markdown_export`](crate::markdown_export) writes Markdown from a
 //! renderable you hold. This module starts from what is already rendered:
@@ -84,7 +84,12 @@ pub enum Selection {
     /// A stream, as a mouse drag selects text: from `start` to the end of
     /// its row, the rows between, and the start of `end`'s row to `end`,
     /// inclusive. `(column, row)`; the two may come in either order.
-    Range { start: (u16, u16), end: (u16, u16) },
+    Range {
+        /// Where the selection starts, as `(column, row)`.
+        start: (u16, u16),
+        /// Where it ends, inclusive.
+        end: (u16, u16),
+    },
 }
 
 impl CopyAs {

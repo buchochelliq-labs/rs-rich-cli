@@ -29,9 +29,13 @@ const MAX_GAP: usize = u16::MAX as usize;
 #[non_exhaustive]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub enum Facet {
+    /// A sparkline.
     Sparkline(Sparkline),
+    /// A bar chart.
     Bars(BarChart),
+    /// A line chart.
     Line(LineChart),
+    /// A chart of datasets on axes.
     Chart(Chart),
 }
 

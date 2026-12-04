@@ -276,7 +276,8 @@ impl fmt::Display for LevelFilter {
     }
 }
 
-/// A predicate's test. See the [module docs](self) for the grammar.
+/// A predicate's test. See the [module docs](crate::log_stream) for the
+/// grammar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Op {
@@ -322,7 +323,7 @@ impl Op {
 }
 
 /// One test on a record's field: `service=api`, `latency_ms>500`,
-/// `msg~timeout`. See the [module docs](self) for the grammar.
+/// `msg~timeout`. See the [module docs](crate::log_stream) for the grammar.
 ///
 /// ```
 /// use rich_ext::event::Value;
@@ -422,6 +423,7 @@ impl Predicate {
         &self.path
     }
 
+    /// The comparison it makes.
     pub fn op(&self) -> Op {
         self.op
     }

@@ -73,6 +73,16 @@ pub struct RichHandler {
     output: Option<Output>,
 }
 
+impl std::fmt::Debug for RichHandler {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RichHandler")
+            .field("markup", &self.markup)
+            .field("keywords", &self.keywords)
+            .field("enable_link_path", &self.enable_link_path)
+            .finish_non_exhaustive()
+    }
+}
+
 impl RichHandler {
     /// A handler printing to `console`, with upstream's defaults: time, level
     /// and path shown, repeated times omitted, [`ReprHighlighter`], no markup,

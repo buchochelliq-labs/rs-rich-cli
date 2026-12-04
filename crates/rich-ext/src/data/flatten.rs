@@ -45,7 +45,12 @@ pub enum UnflattenError {
     /// The container at the path has both keys and indexes.
     MixedSegments(Path),
     /// The sequence at the path is missing index `missing`.
-    SparseIndex { path: Path, missing: usize },
+    SparseIndex {
+        /// The sequence.
+        path: Path,
+        /// The index that is missing.
+        missing: usize,
+    },
 }
 
 impl fmt::Display for UnflattenError {
@@ -171,6 +176,7 @@ pub struct FlatView<'a> {
 }
 
 impl<'a> FlatView<'a> {
+    /// A flat view of `node`'s leaves.
     pub fn new(node: impl Into<Cow<'a, Node>>) -> Self {
         FlatView {
             node: node.into(),

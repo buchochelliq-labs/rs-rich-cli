@@ -37,7 +37,9 @@ impl std::fmt::Display for Effect {
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum Terminator {
+    /// BEL (`\x07`).
     Bel,
+    /// String terminator (`ESC \\`).
     St,
 }
 
@@ -46,13 +48,18 @@ pub enum Terminator {
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[non_exhaustive]
 pub enum StringKind {
+    /// Device control string (`ESC P`).
     Dcs,
+    /// Application program command (`ESC _`).
     Apc,
+    /// Privacy message (`ESC ^`).
     Pm,
+    /// Start of string (`ESC X`).
     Sos,
 }
 
 impl StringKind {
+    /// The kind's name: `DCS`, `APC`, `PM` or `SOS`.
     pub fn name(self) -> &'static str {
         match self {
             StringKind::Dcs => "DCS",
@@ -76,38 +83,69 @@ pub enum Token {
     Text(String),
     /// Select Graphic Rendition (`CSI … m`).
     Sgr {
+        /// The sequence as it appeared.
         raw: String,
+        /// The parameters between `CSI` and `m`.
         params: String,
+        /// What each parameter does.
         effects: Vec<Effect>,
     },
     /// Any other control sequence.
     Csi {
+        /// The sequence as it appeared.
         raw: String,
+        /// The final byte, which names the function.
         final_byte: char,
+        /// The parameter bytes.
         params: String,
+        /// The intermediate bytes.
         intermediates: String,
+        /// What it does.
         meaning: String,
     },
     /// Operating System Command.
     Osc {
+        /// The sequence as it appeared.
         raw: String,
+        /// The command number, when it has one.
         code: Option<u32>,
+        /// What it does.
         meaning: String,
+        /// How it ended.
         terminator: Terminator,
     },
     /// A plain escape sequence (`ESC 7`, `ESC ( B`…).
-    Esc { raw: String, meaning: String },
+    Esc {
+        /// The sequence as it appeared.
+        raw: String,
+        /// What it does.
+        meaning: String,
+    },
     /// A control string; the payload is summarised, not kept in `meaning`.
     Dcs {
+        /// The sequence as it appeared.
         raw: String,
+        /// Which kind of control string.
         kind: StringKind,
+        /// The payload's length in bytes.
         data_len: usize,
+        /// What it does, without the payload.
         meaning: String,
     },
     /// A C0 or C1 control character.
-    Control { byte: u8, name: &'static str },
+    Control {
+        /// The byte.
+        byte: u8,
+        /// Its name (`BEL`, `NUL`, …).
+        name: &'static str,
+    },
     /// A malformed, truncated or interrupted sequence.
-    Invalid { raw: String, reason: String },
+    Invalid {
+        /// The bytes as they appeared.
+        raw: String,
+        /// What is wrong with them.
+        reason: String,
+    },
 }
 
 impl Token {
@@ -167,8 +205,11 @@ impl Token {
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[non_exhaustive]
 pub struct Spanned {
+    /// Where the token starts, in bytes.
     pub offset: usize,
+    /// Its length in bytes.
     pub len: usize,
+    /// The token.
     pub token: Token,
 }
 
@@ -177,7 +218,9 @@ pub struct Spanned {
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[non_exhaustive]
 pub struct Explanation {
+    /// The tokens, in order.
     pub tokens: Vec<Spanned>,
+    /// What a terminal would show: the text without the sequences.
     pub visible_text: String,
 }
 
@@ -1122,6 +1165,7 @@ pub enum ViewMode {
 
 /// A renderable [`Explanation`]. Colourless output carries the full meaning.
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
+#[derive(Debug)]
 pub struct ExplanationView<'a> {
     explanation: &'a Explanation,
     mode: ViewMode,
@@ -1131,6 +1175,7 @@ pub struct ExplanationView<'a> {
 }
 
 impl<'a> ExplanationView<'a> {
+    /// A view of `explanation`, as a table.
     pub fn new(explanation: &'a Explanation) -> Self {
         Self {
             explanation,
@@ -1140,6 +1185,7 @@ impl<'a> ExplanationView<'a> {
             raw_width: 40,
         }
     }
+    /// Set how the tokens are laid out.
     pub fn mode(mut self, mode: ViewMode) -> Self {
         self.mode = mode;
         self

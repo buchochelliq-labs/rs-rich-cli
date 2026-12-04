@@ -25,8 +25,10 @@ include = ["src/**/*", "examples/**/*", "README.md", "LICENSE", "Cargo.toml"]
 
 
 [package.metadata.docs.rs]
-# Show every feature-gated module (data, deps, qa, testing, adapters, macros…) on docs.rs.
+# Show every feature-gated module (data, deps, qa, testing, adapters, macros…) on docs.rs,
+# each marked with the feature it needs (`doc(cfg)`, under `--cfg docsrs`).
 all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
 
 [lib]
 # The package is `rs-rich-ext` on crates.io (plain `rich` is taken), but the

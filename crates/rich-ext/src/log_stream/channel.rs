@@ -44,6 +44,14 @@ pub struct ChannelSink<T = Record> {
     notify: Option<Notify>,
 }
 
+impl<T> std::fmt::Debug for ChannelSink<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ChannelSink")
+            .field("dropped", &self.dropped)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<T> Clone for ChannelSink<T> {
     fn clone(&self) -> Self {
         ChannelSink {

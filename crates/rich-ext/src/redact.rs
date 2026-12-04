@@ -926,6 +926,7 @@ impl Redactor {
 /// let safe = Redacted::new(Text::new("token=abc123"), Redactor::secrets());
 /// assert_eq!(console.render_to_string(&safe).trim_end(), "token=******");
 /// ```
+#[derive(Debug)]
 pub struct Redacted<R> {
     inner: R,
     redactor: Redactor,

@@ -1,7 +1,7 @@
 //! Runtime plugins: native libraries and WASM modules loaded from a path.
 //!
 //! Both loaders decode a plugin's self-description into one
-//! [`PluginAbi`](rich_plugin_api::abi::PluginAbi) and wrap it in a
+//! [`PluginAbi`] and wrap it in a
 //! [`RuntimePlugin`], an ordinary [`Plugin`] that
 //! [`ExtensionRegistry::add_plugin`](crate::ExtensionRegistry::add_plugin)
 //! accepts like any other: the same name rules, the same conflict checks.
@@ -37,8 +37,10 @@ mod native;
 mod wasm;
 
 #[cfg(feature = "dylib-plugins")]
+#[cfg_attr(docsrs, doc(cfg(feature = "dylib-plugins")))]
 pub use native::load_native;
 #[cfg(feature = "wasm-plugins")]
+#[cfg_attr(docsrs, doc(cfg(feature = "wasm-plugins")))]
 pub use wasm::{load_wasm, load_wasm_bytes};
 
 /// The most bytes one call may return; more is an error.
@@ -158,29 +160,52 @@ impl Default for WasmLimits {
 ///
 /// An I/O failure and a refused description carry the error underneath,
 /// which [`Error::source`](std::error::Error::source) returns; it is held
-/// in an [`Arc`](std::sync::Arc), so a `LoadError` stays `Clone` (it is not
+/// in an [`Arc`], so a `LoadError` stays `Clone` (it is not
 /// `PartialEq`: match on the variant instead).
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum LoadError {
     /// The file could not be read or opened.
     Io {
+        /// The plugin's path.
         path: PathBuf,
+        /// The I/O error.
         source: std::sync::Arc<dyn std::error::Error + Send + Sync>,
     },
     /// Not a `.wasm`, `.so`, `.dylib` or `.dll` file.
-    UnknownKind { path: PathBuf },
+    UnknownKind {
+        /// The plugin's path.
+        path: PathBuf,
+    },
     /// This build cannot load that kind: it needs `feature`.
     Unsupported {
+        /// The plugin's path.
         path: PathBuf,
+        /// The Cargo feature that would load it (`wasm-plugins`,
+        /// `dylib-plugins`).
         feature: &'static str,
     },
     /// The file is not a plugin: an export or symbol is missing or wrong.
-    NotAPlugin { path: PathBuf, message: String },
+    NotAPlugin {
+        /// The plugin's path.
+        path: PathBuf,
+        /// What is missing or wrong.
+        message: String,
+    },
     /// The plugin's description was refused (ABI version, names, kinds).
-    Abi { path: PathBuf, error: AbiError },
+    Abi {
+        /// The plugin's path.
+        path: PathBuf,
+        /// Why the description was refused.
+        error: AbiError,
+    },
     /// The plugin exceeded a limit (fuel, memory, size) while loading.
-    Limit { path: PathBuf, message: String },
+    Limit {
+        /// The plugin's path.
+        path: PathBuf,
+        /// Which limit, and by how much.
+        message: String,
+    },
 }
 
 impl LoadError {
@@ -235,11 +260,12 @@ impl std::error::Error for LoadError {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct LoadOptions {
+    /// The limits a WASM plugin runs under.
     pub wasm: WasmLimits,
 }
 
 impl LoadOptions {
-    /// Set `wasm`.
+    /// Set `wasm`: the limits a WASM plugin runs under.
     #[must_use]
     pub fn wasm(mut self, wasm: WasmLimits) -> Self {
         self.wasm = wasm;

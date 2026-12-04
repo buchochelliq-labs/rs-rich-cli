@@ -1,4 +1,4 @@
-//! Reference documentation (#408): Markdown and man pages from a
+//! Reference documentation: Markdown and man pages from a
 //! [`CommandSpec`]. Output is deterministic: a man page is dated only when a
 //! date is given or `SOURCE_DATE_EPOCH` is set.
 
@@ -34,6 +34,7 @@ pub fn to_markdown(spec: &CommandSpec) -> String {
 
 /// [`to_markdown`] as a core [`Markdown`] renderable, to print through rich.
 #[cfg(feature = "markdown")]
+#[cfg_attr(docsrs, doc(cfg(feature = "markdown")))]
 pub fn markdown_view(spec: &CommandSpec) -> Markdown {
     Markdown::new(&to_markdown(spec))
 }

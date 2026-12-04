@@ -34,6 +34,7 @@ pub mod transform;
 mod view;
 
 #[cfg(feature = "qa")]
+#[cfg_attr(docsrs, doc(cfg(feature = "qa")))]
 pub mod assert;
 #[cfg(feature = "test-report")]
 pub mod test_report;

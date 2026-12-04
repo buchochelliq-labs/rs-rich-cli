@@ -45,12 +45,16 @@ use crate::fidelity::style_without_color;
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum Severity {
+    /// A real problem.
     Error,
+    /// Probably a problem.
     Warning,
+    /// Worth knowing.
     Info,
 }
 
 impl Severity {
+    /// The lowercase name: `error`, `warning` or `info`.
     pub fn name(self) -> &'static str {
         match self {
             Severity::Error => "error",
@@ -65,19 +69,33 @@ impl Severity {
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum Rule {
+    /// A line wider than the width.
     Overflow,
+    /// Text cut off by cropping.
     ClippedText,
+    /// Rendering panicked.
     Panic,
+    /// Wrapping changed between two renders of the same input.
     UnstableWrapping,
+    /// The measured width disagrees with the rendered width.
     MeasureMismatch,
+    /// Markup that does not parse.
     MarkupError,
+    /// A style name the theme does not define.
     UnknownStyle,
+    /// A hyperlink whose target is not a valid URL.
     BrokenHyperlink,
+    /// A hyperlink with no visible text.
     EmptyLinkText,
+    /// Two styles told apart only by colour.
     ColorOnlyDistinction,
+    /// A colour the target's colour depth cannot show.
     ColorDepth,
+    /// A glyph outside ASCII on a target without Unicode.
     NonAsciiGlyph,
+    /// A hyperlink on a target that does not show them.
     HyperlinksUnsupported,
+    /// Blinking text.
     Blink,
 }
 
@@ -107,8 +125,11 @@ impl Rule {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct LintFinding {
+    /// Which check found it.
     pub rule: Rule,
+    /// How bad it is.
     pub severity: Severity,
+    /// What is wrong, for people.
     pub message: String,
     /// The width rendered at, for render findings.
     pub width: Option<usize>,
@@ -182,22 +203,27 @@ impl LintOptions {
             ..LintOptions::default()
         }
     }
+    /// Set the widths rendered at.
     pub fn widths(mut self, widths: impl Into<Vec<usize>>) -> Self {
         self.widths = widths.into();
         self
     }
+    /// Set the colour depth of the terminal linted for.
     pub fn color(mut self, color: ColorDepth) -> Self {
         self.color = color;
         self
     }
+    /// Set whether that terminal draws Unicode.
     pub fn unicode(mut self, unicode: bool) -> Self {
         self.unicode = unicode;
         self
     }
+    /// Set whether that terminal shows hyperlinks.
     pub fn hyperlinks(mut self, hyperlinks: bool) -> Self {
         self.hyperlinks = hyperlinks;
         self
     }
+    /// Set whether the layout checks run (overflow, wrapping, measurement).
     pub fn layout(mut self, layout: bool) -> Self {
         self.layout = layout;
         self
@@ -710,10 +736,12 @@ fn edit_distance(a: &str, b: &str) -> usize {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct LintReport {
+    /// The findings, in the order found.
     pub findings: Vec<LintFinding>,
 }
 
 impl LintReport {
+    /// A report of `findings`.
     pub fn new(findings: Vec<LintFinding>) -> Self {
         LintReport { findings }
     }
@@ -732,6 +760,7 @@ impl LintReport {
     pub fn to_json(&self) -> String {
         serde_json::to_string_pretty(self).unwrap_or_else(|_| "{}".into())
     }
+    /// Read a report written by [`to_json`](Self::to_json).
     pub fn from_json(json: &str) -> serde_json::Result<Self> {
         serde_json::from_str(json)
     }

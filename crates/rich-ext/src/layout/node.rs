@@ -1,22 +1,32 @@
 //! Nested layout composition using bounded cell allocations.
 use super::{Constraint, ConstraintError, OverflowPolicy, allocate, fit_segments};
 use rich::{Console, ConsoleOptions, Renderable, Segment};
+/// The direction a split lays its children out in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Axis {
+    /// Side by side, left to right.
     Horizontal,
+    /// Stacked, top to bottom.
     Vertical,
 }
+/// Where content smaller than its cell sits.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Alignment {
+    /// At the left or top.
     #[default]
     Start,
+    /// In the middle.
     Center,
+    /// At the right or bottom.
     End,
 }
 enum Content {
     Leaf(Box<dyn Renderable + Send>),
     Split(Axis, Vec<LayoutNode>),
 }
+/// A layout tree: a leaf holding a renderable, or a split of child nodes
+/// along an axis, each sized by width and height [`Constraint`]s within
+/// the area it is given.
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub struct LayoutNode {
     content: Content,
@@ -27,6 +37,16 @@ pub struct LayoutNode {
     overflow: OverflowPolicy,
     content_width: bool,
     content_height: bool,
+}
+
+impl std::fmt::Debug for LayoutNode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LayoutNode")
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("overflow", &self.overflow)
+            .finish_non_exhaustive()
+    }
 }
 impl LayoutNode {
     fn new(content: Content) -> Self {
@@ -41,39 +61,48 @@ impl LayoutNode {
             content_height: false,
         }
     }
+    /// A leaf showing `value`.
     pub fn leaf(value: Box<dyn Renderable + Send>) -> Self {
         Self::new(Content::Leaf(value))
     }
+    /// A split laying `children` out along `axis`.
     pub fn split(axis: Axis, children: Vec<Self>) -> Self {
         Self::new(Content::Split(axis, children))
     }
+    /// Size the node's width by `value`.
     pub fn width(mut self, value: Constraint) -> Self {
         self.width = value;
         self.content_width = false;
         self
     }
+    /// Size the node's height by `value`.
     pub fn height(mut self, value: Constraint) -> Self {
         self.height = value;
         self.content_height = false;
         self
     }
+    /// Size the node's width to its content's measured width.
     pub fn content_width(mut self) -> Self {
         self.content_width = true;
         self
     }
+    /// Size the node's height to its content's rendered height.
     pub fn content_height(mut self) -> Self {
         self.content_height = true;
         self
     }
+    /// Place content smaller than the node's cell.
     pub fn align(mut self, horizontal: Alignment, vertical: Alignment) -> Self {
         self.horizontal = horizontal;
         self.vertical = vertical;
         self
     }
+    /// How lines wider than the node are handled (default: folded).
     pub fn overflow(mut self, value: OverflowPolicy) -> Self {
         self.overflow = value;
         self
     }
+    /// Check every constraint in the tree.
     pub fn validate(&self) -> Result<(), ConstraintError> {
         self.width.validate()?;
         self.height.validate()?;

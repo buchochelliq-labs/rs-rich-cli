@@ -1,4 +1,4 @@
-//! Frames: a rendered result as rows of styled runs (#226).
+//! Frames: a rendered result as rows of styled runs.
 //!
 //! A [`Frame`] is built from the segment stream core already returns, so no
 //! renderable changes. It keeps that stream's shape (one [`Run`] per segment
@@ -50,6 +50,7 @@ impl StyleId {
     /// copy of cells that still holds it differs from every cell.
     pub const GONE: StyleId = StyleId(u32::MAX);
 
+    /// The id as an index into the frame's [`StyleTable`].
     pub fn index(self) -> usize {
         self.0 as usize
     }
@@ -114,6 +115,7 @@ impl Default for StyleTable {
 }
 
 impl StyleTable {
+    /// A table holding only "no style".
     pub fn new() -> Self {
         StyleTable::default()
     }
@@ -529,6 +531,7 @@ impl Run {
         self.cells as usize
     }
 
+    /// The run's style.
     pub fn style(&self) -> StyleId {
         self.style
     }
@@ -542,12 +545,16 @@ impl Run {
 /// grapheme is a continuation: empty text and width 0.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cell<'a> {
+    /// The cell's text: a grapheme, or empty for a continuation.
     pub text: &'a str,
+    /// How many columns it covers: 1 or 2, or 0 for a continuation.
     pub width: u8,
+    /// Its style.
     pub style: StyleId,
 }
 
 impl Cell<'_> {
+    /// Whether this is the cell after a wide grapheme.
     pub fn is_continuation(&self) -> bool {
         self.width == 0 && self.text.is_empty()
     }
@@ -556,7 +563,9 @@ impl Cell<'_> {
 /// Cells `columns` of `row` differ between two frames.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Change {
+    /// The row.
     pub row: usize,
+    /// The columns that differ, as cell indexes.
     pub columns: Range<usize>,
 }
 
@@ -747,6 +756,7 @@ impl Frame {
         &self.text[run.range()]
     }
 
+    /// The styles the frame's runs refer to.
     pub fn styles(&self) -> &StyleTable {
         &self.styles
     }

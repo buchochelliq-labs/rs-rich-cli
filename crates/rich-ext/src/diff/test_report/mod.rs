@@ -35,8 +35,11 @@ fn inert(text: &str) -> String {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum Status {
+    /// The case passed.
     Passed,
+    /// The case failed (an assertion, or an error).
     Failed,
+    /// The case was skipped or ignored.
     Skipped,
     /// An error outside the assertion (JUnit `<error>`).
     Errored,
@@ -65,17 +68,25 @@ impl Status {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct Case {
+    /// The case's name.
     pub name: String,
+    /// Its class or module (JUnit's `classname`, a Rust test's module path).
     pub classname: String,
+    /// How it ended.
     pub status: Status,
+    /// How long it ran, when reported.
     pub duration: Option<Duration>,
     /// The failure, error or skip message.
     pub message: Option<String>,
     /// The failure body (a stack trace or assertion detail).
     pub details: Option<String>,
+    /// What it wrote to stdout, when captured.
     pub stdout: Option<String>,
+    /// What it wrote to stderr, when captured.
     pub stderr: Option<String>,
+    /// The expected value of a failed comparison, when the runner reports it.
     pub expected: Option<String>,
+    /// The actual value of a failed comparison, when the runner reports it.
     pub actual: Option<String>,
 }
 
@@ -114,8 +125,11 @@ impl Case {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct Suite {
+    /// The suite's name.
     pub name: String,
+    /// Its cases, in order.
     pub cases: Vec<Case>,
+    /// How long it ran, when reported.
     pub duration: Option<Duration>,
 }
 
@@ -123,9 +137,13 @@ pub struct Suite {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Totals {
+    /// Cases that passed.
     pub passed: usize,
+    /// Cases that failed an assertion.
     pub failed: usize,
+    /// Cases that ended in an error.
     pub errored: usize,
+    /// Cases that were skipped.
     pub skipped: usize,
 }
 
@@ -145,6 +163,7 @@ impl Totals {
 }
 
 impl Suite {
+    /// Each status's count over the suite's cases.
     pub fn totals(&self) -> Totals {
         let mut t = Totals::default();
         for case in &self.cases {
@@ -165,7 +184,9 @@ impl Suite {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct TestRun {
+    /// The suites, in order.
     pub suites: Vec<Suite>,
+    /// How long the whole run took, when reported.
     pub duration: Option<Duration>,
 }
 
@@ -173,7 +194,9 @@ pub struct TestRun {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct TestParseError {
+    /// The format being read (`junit`, `libtest-json`, …).
     pub format: &'static str,
+    /// What went wrong.
     pub message: String,
 }
 
@@ -209,6 +232,7 @@ pub trait TestAdapter {
 }
 
 impl TestRun {
+    /// Each status's count over every suite.
     pub fn totals(&self) -> Totals {
         let mut t = Totals::default();
         for case in self.suites.iter().flat_map(|s| &s.cases) {
@@ -284,6 +308,7 @@ pub struct TestReport {
 }
 
 impl TestReport {
+    /// A report of `run`.
     pub fn new(run: TestRun) -> Self {
         TestReport {
             run,

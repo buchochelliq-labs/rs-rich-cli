@@ -1,4 +1,4 @@
-//! Software bills of materials (#704): the packages and licences of an SPDX
+//! Software bills of materials: the packages and licences of an SPDX
 //! or CycloneDX JSON document, as a [`LicenseReport`], so the licence
 //! report and the [policy](super::policy) work beyond Cargo.
 //!
@@ -47,11 +47,14 @@ pub const MAX_NESTING: usize = 32;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SbomFormat {
+    /// SPDX.
     Spdx,
+    /// CycloneDX.
     CycloneDx,
 }
 
 impl SbomFormat {
+    /// The standard's name: `SPDX` or `CycloneDX`.
     pub fn name(self) -> &'static str {
         match self {
             SbomFormat::Spdx => "SPDX",
@@ -227,6 +230,7 @@ impl Sbom {
         })
     }
 
+    /// The standard the document follows.
     pub fn format(&self) -> SbomFormat {
         self.format
     }
@@ -246,6 +250,7 @@ impl Sbom {
         &self.report
     }
 
+    /// Every package, the root among them, as a licence report.
     pub fn into_report(self) -> LicenseReport {
         self.report
     }

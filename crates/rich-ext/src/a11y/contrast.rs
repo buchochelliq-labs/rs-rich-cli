@@ -80,13 +80,18 @@ pub fn resolve_style(style: &Style, theme: &TerminalTheme) -> (ColorTriplet, Col
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 #[non_exhaustive]
 pub enum Deficiency {
+    /// Red-weak or red-blind (protanomaly, protanopia).
     Protan,
+    /// Green-weak or green-blind (deuteranomaly, deuteranopia).
     Deutan,
+    /// Blue-weak or blue-blind (tritanomaly, tritanopia).
     Tritan,
 }
 
 impl Deficiency {
+    /// Every deficiency, in order.
     pub const ALL: [Deficiency; 3] = [Deficiency::Protan, Deficiency::Deutan, Deficiency::Tritan];
+    /// The lowercase name: `protan`, `deutan` or `tritan`.
     pub fn name(self) -> &'static str {
         match self {
             Deficiency::Protan => "protanopia",
@@ -316,8 +321,11 @@ pub fn suggest_color(fg: ColorTriplet, bg: ColorTriplet, min_ratio: f64) -> Opti
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 #[non_exhaustive]
 pub enum Severity {
+    /// Fails the contrast WCAG asks for.
     Error,
+    /// Close to failing.
     Warning,
+    /// Worth knowing.
     Info,
 }
 
@@ -328,14 +336,30 @@ pub enum Severity {
 #[non_exhaustive]
 pub enum FindingKind {
     /// The style's text contrast is under the minimum ratio.
-    LowContrast { ratio: f64, fg: String, bg: String },
+    LowContrast {
+        /// The WCAG contrast ratio.
+        ratio: f64,
+        /// The foreground.
+        fg: String,
+        /// The background.
+        bg: String,
+    },
     /// Two styles differ only by colour.
-    ColorOnlyDistinction { a: String, b: String },
+    ColorOnlyDistinction {
+        /// One style's colour.
+        a: String,
+        /// The other style's colour.
+        b: String,
+    },
     /// Two styles look alike under a colour vision deficiency.
     ColorBlindConfusable {
+        /// One style's colour.
         a: String,
+        /// The other style's colour.
         b: String,
+        /// The deficiency under which they look alike.
         deficiency: Deficiency,
+        /// How far apart they still are (CIEDE2000).
         delta_e: f64,
     },
 }
@@ -345,9 +369,13 @@ pub enum FindingKind {
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[non_exhaustive]
 pub struct Finding {
+    /// The theme style the finding is about.
     pub style_name: String,
+    /// What is wrong.
     pub kind: FindingKind,
+    /// How serious it is.
     pub severity: Severity,
+    /// A way to fix it, for people.
     pub suggestion: String,
 }
 
@@ -371,7 +399,8 @@ pub struct CheckOptions {
 }
 
 impl CheckOptions {
-    /// Set `backgrounds`: terminal palettes to resolve colours against (default: rich's white export theme and Monokai, a dark one).
+    /// Set `backgrounds`: terminal palettes to resolve colours against
+    /// (default: rich's white export theme and Monokai, a dark one).
     #[must_use]
     pub fn backgrounds(mut self, backgrounds: Vec<TerminalTheme>) -> Self {
         self.backgrounds = backgrounds;
@@ -385,7 +414,9 @@ impl CheckOptions {
         self
     }
 
-    /// Set `error_ratio`: below this the finding is an error rather than a warning (3.0, the WCAG AA minimum for large text, which terminal text never is).
+    /// Set `error_ratio`: below this the finding is an error rather than a
+    /// warning (3.0, the WCAG AA minimum for large text, which terminal text
+    /// never is).
     #[must_use]
     pub fn error_ratio(mut self, error_ratio: f64) -> Self {
         self.error_ratio = error_ratio;
@@ -578,11 +609,13 @@ impl Finding {
 }
 
 /// A table of findings, then a summary line.
+#[derive(Debug)]
 pub struct ContrastReport<'a> {
     findings: &'a [Finding],
 }
 
 impl<'a> ContrastReport<'a> {
+    /// A view of `findings`.
     pub fn new(findings: &'a [Finding]) -> Self {
         Self { findings }
     }

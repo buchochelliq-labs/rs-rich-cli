@@ -1,7 +1,7 @@
 //! [`OwnedTableRows`]: rows of owned strings moved into a core [`Table`].
 //!
 //! Not part of upstream `rich`, and in rs-rich's `protocol` module until
-//! 0.1.0 (#949); it needs nothing but `Table`'s public API.
+//! 0.1.0; it needs nothing but `Table`'s public API.
 
 use rich::Table;
 use rich::table::Cell;

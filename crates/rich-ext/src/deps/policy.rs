@@ -1,4 +1,4 @@
-//! Licence policy (#704): an allow and deny list checked against every
+//! Licence policy: an allow and deny list checked against every
 //! package's SPDX expression, and dependency licences that conflict with
 //! the root crate's own.
 //!
@@ -293,7 +293,7 @@ impl Policy {
         self
     }
 
-    /// What to do with [conflicts](conflicts) ([`ConflictMode::Warn`] by
+    /// What to do with [conflicts] ([`ConflictMode::Warn`] by
     /// default).
     #[must_use]
     pub fn conflicts(mut self, mode: ConflictMode) -> Self {
@@ -309,10 +309,12 @@ impl Policy {
         self
     }
 
+    /// How licence conflicts with the root crate are reported.
     pub fn conflict_mode(&self) -> ConflictMode {
         self.conflicts
     }
 
+    /// Whether unpublished (private) crates are left out of the check.
     pub fn ignores_private(&self) -> bool {
         self.ignore_private
     }
@@ -323,6 +325,7 @@ impl Policy {
         &self.private_registries
     }
 
+    /// The format the policy was read from.
     pub fn format(&self) -> PolicyFormat {
         self.format
     }
@@ -690,6 +693,7 @@ pub fn meets(version: &str, requirement: &str) -> Option<bool> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Finding {
+    /// Allowed.
     Allowed,
     /// Refused, and why: `GPL-3.0-only is denied`.
     Violation(String),
@@ -711,6 +715,7 @@ pub enum Severity {
 }
 
 impl Severity {
+    /// The lowercase name: `compatible`, `check` or `conflict`.
     pub fn name(self) -> &'static str {
         match self {
             Severity::Compatible => "compatible",
@@ -728,10 +733,15 @@ pub struct Conflict {
     pub root: String,
     /// Its licence, as written (`(none)` without one).
     pub root_license: String,
+    /// The dependency's name.
     pub name: String,
+    /// Its version.
     pub version: String,
+    /// Its licence expression.
     pub license: String,
+    /// How serious the conflict is.
     pub severity: Severity,
+    /// Why, for people.
     pub why: String,
 }
 
@@ -980,10 +990,13 @@ pub fn unpublished(metadata: &str, registries: &[String]) -> Result<HashSet<Stri
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct PolicyFinding {
+    /// The package's name.
     pub name: String,
+    /// Its version.
     pub version: String,
     /// The expression as written, or `(none)`, `(licence file)`.
     pub license: String,
+    /// What the policy made of its licence.
     pub finding: Finding,
 }
 

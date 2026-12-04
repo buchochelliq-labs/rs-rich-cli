@@ -1,4 +1,4 @@
-//! Cargo dependency graphs (#248), read from `cargo metadata`.
+//! Cargo dependency graphs, read from `cargo metadata`.
 //!
 //! [`DepGraph`] is the resolved graph from `cargo metadata --format-version
 //! 1`: every package, which ones are the workspace's, and which depend on
@@ -249,7 +249,9 @@ impl std::error::Error for DepsError {}
 pub struct Package {
     /// Cargo's package id.
     pub id: String,
+    /// The package's name.
     pub name: String,
+    /// Its version.
     pub version: String,
     /// Where it comes from: `None` for a path (local) package, else Cargo's
     /// source string (`registry+…`, `git+…`).
@@ -279,8 +281,11 @@ impl Package {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum DepKind {
+    /// A normal dependency.
     Normal,
+    /// A build dependency.
     Build,
+    /// A dev dependency.
     Dev,
 }
 
@@ -298,6 +303,7 @@ impl DepKind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Dep {
+    /// The package depended on, as an index into the graph's packages.
     pub package: usize,
     /// The kinds it is used as, sorted; never empty.
     pub kinds: Vec<DepKind>,
@@ -741,6 +747,7 @@ pub struct DepTree {
 }
 
 impl DepTree {
+    /// A tree of `graph`, from its roots.
     pub fn new(graph: DepGraph) -> Self {
         DepTree {
             graph,
@@ -823,6 +830,7 @@ impl DepTree {
         self
     }
 
+    /// The graph drawn.
     pub fn graph(&self) -> &DepGraph {
         &self.graph
     }
@@ -1053,6 +1061,7 @@ impl WhyTree {
         &self.targets
     }
 
+    /// The graph drawn.
     pub fn graph(&self) -> &DepGraph {
         &self.graph
     }

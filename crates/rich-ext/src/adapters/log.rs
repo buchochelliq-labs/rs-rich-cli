@@ -6,7 +6,16 @@ pub struct LogAdapter {
     sink: Arc<dyn EventSink>,
     level: log::LevelFilter,
 }
+
+impl std::fmt::Debug for LogAdapter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LogAdapter")
+            .field("level", &self.level)
+            .finish_non_exhaustive()
+    }
+}
 impl LogAdapter {
+    /// A logger sending each record at `level` or above to `sink`.
     pub fn new(sink: Arc<dyn EventSink>, level: log::LevelFilter) -> Self {
         Self { sink, level }
     }

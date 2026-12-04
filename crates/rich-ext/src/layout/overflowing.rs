@@ -1,4 +1,4 @@
-//! An explicit overflow policy for any renderable (#149).
+//! An explicit overflow policy for any renderable.
 //!
 //! Core `Syntax` crops each source line at the width (as upstream does), while
 //! `Json` word-wraps like `Text`. [`Overflowing`] renders a renderable at its measured natural width
@@ -20,11 +20,21 @@ pub struct Overflowing {
     policy: OverflowPolicy,
 }
 
+impl std::fmt::Debug for Overflowing {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Overflowing")
+            .field("policy", &self.policy)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Overflowing {
+    /// `inner`, its lines fitted by `policy`.
     pub fn new(inner: Box<dyn Renderable + Send>, policy: OverflowPolicy) -> Self {
         Overflowing { inner, policy }
     }
 
+    /// The policy its lines are fitted by.
     pub fn policy(&self) -> OverflowPolicy {
         self.policy
     }

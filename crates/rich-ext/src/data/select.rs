@@ -6,12 +6,15 @@ use super::{Node, Path};
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SelectError {
+    /// What went wrong.
     pub message: String,
     /// The 1-based character column of the offending character.
     pub column: Option<usize>,
 }
 
 impl SelectError {
+    /// An error saying `message`, at the 1-based character `column` when
+    /// known.
     pub fn new(message: impl Into<String>, column: Option<usize>) -> Self {
         SelectError {
             message: message.into(),
@@ -77,6 +80,14 @@ pub struct Selectors {
     backends: Vec<Box<dyn SelectorBackend>>,
 }
 
+impl std::fmt::Debug for Selectors {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Selectors")
+            .field("backends", &self.names())
+            .finish()
+    }
+}
+
 impl Default for Selectors {
     /// The built-in backends: `JsonPath` with the `jsonpath` feature,
     /// none otherwise.
@@ -130,6 +141,7 @@ impl Selectors {
 }
 
 #[cfg(feature = "jsonpath")]
+#[cfg_attr(docsrs, doc(cfg(feature = "jsonpath")))]
 pub use jsonpath::{JsonPath, JsonPathSelector};
 
 #[cfg(feature = "jsonpath")]

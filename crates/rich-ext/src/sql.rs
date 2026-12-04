@@ -120,7 +120,9 @@ pub enum TokenKind {
 /// A token: its kind and its byte range in the source.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Token {
+    /// What kind of token it is.
     pub kind: TokenKind,
+    /// Its bytes in the source.
     pub range: Range<usize>,
 }
 

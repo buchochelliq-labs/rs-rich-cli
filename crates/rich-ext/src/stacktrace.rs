@@ -27,9 +27,13 @@ pub const MAX_CAUSES: usize = 64;
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Language {
+    /// Rust (a panic's backtrace).
     Rust,
+    /// Python (a traceback).
     Python,
+    /// Java (an exception's stack trace).
     Java,
+    /// JavaScript (Node.js and browsers' `Error.stack`).
     JavaScript,
     /// A language from a caller-supplied parser.
     Other(String),
@@ -99,7 +103,8 @@ impl Frame {
         self
     }
 
-    /// Set `library`: whether the frame is in a standard library, runtime or dependency rather than the application.
+    /// Set `library`: whether the frame is in a standard library, runtime or
+    /// dependency rather than the application.
     #[must_use]
     pub fn library(mut self, library: bool) -> Self {
         self.library = library;
@@ -186,14 +191,16 @@ impl StackTrace {
         self
     }
 
-    /// Set `omitted_causes`: causes below this one that were left out because the chain was longer than [`MAX_CAUSES`].
+    /// Set `omitted_causes`: causes below this one that were left out because
+    /// the chain was longer than [`MAX_CAUSES`].
     #[must_use]
     pub fn omitted_causes(mut self, omitted_causes: usize) -> Self {
         self.omitted_causes = omitted_causes;
         self
     }
 
-    /// Set `location`: where the error was raised, when the trace names it apart from the frames (a Rust panic's `panicked at` location).
+    /// Set `location`: where the error was raised, when the trace names it
+    /// apart from the frames (a Rust panic's `panicked at` location).
     #[must_use]
     pub fn location(mut self, location: Option<Frame>) -> Self {
         self.location = location;
@@ -281,6 +288,14 @@ pub struct Parsers {
     parsers: Vec<Box<dyn TraceParser>>,
 }
 
+impl std::fmt::Debug for Parsers {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Parsers")
+            .field("parsers", &self.parsers.len())
+            .finish()
+    }
+}
+
 impl Default for Parsers {
     fn default() -> Self {
         Parsers {
@@ -343,6 +358,7 @@ fn kind_and_message(line: &str) -> (Option<String>, Option<String>) {
 }
 
 /// Parses `std::backtrace` output and panic messages.
+#[derive(Debug)]
 pub struct RustParser;
 
 impl RustParser {
@@ -454,6 +470,7 @@ impl StackTrace {
 }
 
 /// Parses CPython tracebacks, including chained exceptions.
+#[derive(Debug)]
 pub struct PythonParser;
 
 const PY_CAUSE: &str = "The above exception was the direct cause of the following exception:";
@@ -563,6 +580,7 @@ impl TraceParser for PythonParser {
 }
 
 /// Parses JVM stack traces with `Caused by:` chains.
+#[derive(Debug)]
 pub struct JavaParser;
 
 impl TraceParser for JavaParser {
@@ -643,6 +661,7 @@ impl TraceParser for JavaParser {
 }
 
 /// Parses V8 (`node`, Chrome) stack traces.
+#[derive(Debug)]
 pub struct JavaScriptParser;
 
 impl TraceParser for JavaScriptParser {
@@ -753,6 +772,7 @@ fn clean(text: &str) -> String {
 
 /// Rendering options for a [`StackTrace`].
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
+#[derive(Debug)]
 pub struct StackTraceView<'a> {
     trace: &'a StackTrace,
     linker: Hyperlinker,

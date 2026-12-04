@@ -62,6 +62,7 @@ pub struct ConflictError {
     /// The 1-based line the problem is on, or `None` for the input as a
     /// whole (it is too large).
     pub line: Option<usize>,
+    /// What was wrong.
     pub message: String,
 }
 
@@ -139,8 +140,11 @@ impl Conflict {
 /// Which side of a conflict.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Pick {
+    /// Our side (`<<<<<<<`).
     Ours,
+    /// The common ancestor (`|||||||`, diff3 style).
     Base,
+    /// Their side (`>>>>>>>`).
     Theirs,
 }
 

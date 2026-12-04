@@ -63,7 +63,7 @@
 //! renders for with [`Report::to_target_capabilities`]. Until 0.1.0 the
 //! `target` module had a second pipeline (`TargetObservations`,
 //! `TargetOverrides`, `CapabilityOrigin`, `resolve_capabilities`); it is
-//! merged here (#952 item 5). Facts the caller observed itself, such as a
+//! merged here. Facts the caller observed itself, such as a
 //! built console's resolved width and colour system, go into a report as
 //! [`Origin::Observed`] fields: start from [`Report::default`], set the
 //! fields, then [`Report::apply`] the [`Overrides`].
@@ -150,16 +150,20 @@ impl Environment for SystemEnvironment {
 #[derive(Clone, Debug, Default)]
 #[non_exhaustive]
 pub struct MapEnvironment {
+    /// The environment variables.
     pub vars: BTreeMap<String, String>,
+    /// Whether stdout is a terminal.
     pub terminal: bool,
+    /// The terminal's size as `(columns, rows)`, when known.
     pub size: Option<(usize, usize)>,
+    /// Whether the platform is Windows.
     pub windows: bool,
     /// The cell size in pixels the terminal reports, if any.
     pub cell_pixels: Option<(u16, u16)>,
 }
 
 impl MapEnvironment {
-    /// Set `vars`.
+    /// Set `vars`: the environment variables.
     #[must_use]
     pub fn vars(mut self, vars: BTreeMap<String, String>) -> Self {
         self.vars = vars;
@@ -266,8 +270,11 @@ impl std::fmt::Display for Origin {
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[non_exhaustive]
 pub struct Field<T> {
+    /// The value.
     pub value: T,
+    /// Where it came from.
     pub origin: Origin,
+    /// Why, for people (`COLORTERM=truecolor`).
     pub reason: String,
 }
 
@@ -292,6 +299,7 @@ impl<T> Field<T> {
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum ColorDepth {
+    /// No colour.
     None,
     /// The legacy Windows console: 16 colours written through the console
     /// API ([`ColorSystem::Windows`], which core renders differently from
@@ -299,8 +307,11 @@ pub enum ColorDepth {
     /// detector reports truecolor, as core does); it comes from what a
     /// caller observed or configured. Below `Ansi16` in the order.
     Windows,
+    /// The 16 ANSI colours.
     Ansi16,
+    /// The 256-colour palette.
     Ansi256,
+    /// 24-bit colour.
     TrueColor,
 }
 
@@ -357,9 +368,13 @@ impl ColorDepth {
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 #[non_exhaustive]
 pub enum Graphics {
+    /// No inline graphics.
     None,
+    /// Sixel graphics.
     Sixel,
+    /// Kitty's graphics protocol.
     Kitty,
+    /// iTerm2's inline images.
     Iterm,
 }
 
@@ -389,75 +404,84 @@ impl Graphics {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Overrides {
+    /// The colour depth.
     pub color: Option<ColorDepth>,
+    /// Whether the terminal draws Unicode.
     pub unicode: Option<bool>,
+    /// Whether the terminal shows OSC 8 hyperlinks.
     pub hyperlinks: Option<bool>,
+    /// The inline graphics protocol.
     pub graphics: Option<Graphics>,
+    /// Whether the terminal draws Sixel graphics.
     pub sixel: Option<bool>,
+    /// Whether output may animate.
     pub animation: Option<bool>,
+    /// Whether a person can answer prompts.
     pub interactive: Option<bool>,
+    /// The width in cells.
     pub width: Option<usize>,
+    /// The height in cells.
     pub height: Option<usize>,
 }
 
 impl Overrides {
-    /// Set `color`.
+    /// Set `color`: the colour depth.
     #[must_use]
     pub fn color(mut self, color: Option<ColorDepth>) -> Self {
         self.color = color;
         self
     }
 
-    /// Set `unicode`.
+    /// Set `unicode`: whether the terminal draws Unicode.
     #[must_use]
     pub fn unicode(mut self, unicode: Option<bool>) -> Self {
         self.unicode = unicode;
         self
     }
 
-    /// Set `hyperlinks`.
+    /// Set `hyperlinks`: whether the terminal shows OSC 8 hyperlinks.
     #[must_use]
     pub fn hyperlinks(mut self, hyperlinks: Option<bool>) -> Self {
         self.hyperlinks = hyperlinks;
         self
     }
 
-    /// Set `graphics`.
+    /// Set `graphics`: the inline graphics protocol.
     #[must_use]
     pub fn graphics(mut self, graphics: Option<Graphics>) -> Self {
         self.graphics = graphics;
         self
     }
 
-    /// Set `sixel`.
+    /// Set `sixel`: whether the terminal draws Sixel graphics.
     #[must_use]
     pub fn sixel(mut self, sixel: Option<bool>) -> Self {
         self.sixel = sixel;
         self
     }
 
-    /// Set `animation`.
+    /// Set `animation`: whether output may animate.
     #[must_use]
     pub fn animation(mut self, animation: Option<bool>) -> Self {
         self.animation = animation;
         self
     }
 
-    /// Set `interactive`.
+    /// Set `interactive`: whether a person can answer prompts.
     #[must_use]
     pub fn interactive(mut self, interactive: Option<bool>) -> Self {
         self.interactive = interactive;
         self
     }
 
-    /// Set `width`.
+    /// Set `width`: the width in cells.
     #[must_use]
     pub fn width(mut self, width: Option<usize>) -> Self {
         self.width = width;
         self
     }
 
-    /// Set `height`.
+    /// Set `height`: the height in cells.
     #[must_use]
     pub fn height(mut self, height: Option<usize>) -> Self {
         self.height = height;
@@ -491,14 +515,23 @@ pub fn parse_bool(value: &str) -> Option<bool> {
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[non_exhaustive]
 pub struct Report {
+    /// The colour depth.
     pub color: Field<ColorDepth>,
+    /// Whether the terminal draws Unicode.
     pub unicode: Field<bool>,
+    /// Whether the terminal shows OSC 8 hyperlinks.
     pub hyperlinks: Field<bool>,
+    /// The inline graphics protocol.
     pub graphics: Field<Graphics>,
+    /// Whether the terminal draws Sixel graphics.
     pub sixel: Field<bool>,
+    /// The width in cells.
     pub width: Field<usize>,
+    /// The height in cells.
     pub height: Field<usize>,
+    /// Whether a person can answer prompts.
     pub interactive: Field<bool>,
+    /// Whether output may animate.
     pub animation: Field<bool>,
     /// The identified terminal (`"iTerm.app"`, `"Windows Terminal"`…), if any.
     pub terminal: Option<String>,
@@ -509,63 +542,63 @@ pub struct Report {
 }
 
 impl Report {
-    /// Set `color`.
+    /// Set `color`: the colour depth.
     #[must_use]
     pub fn color(mut self, color: Field<ColorDepth>) -> Self {
         self.color = color;
         self
     }
 
-    /// Set `unicode`.
+    /// Set `unicode`: whether the terminal draws Unicode.
     #[must_use]
     pub fn unicode(mut self, unicode: Field<bool>) -> Self {
         self.unicode = unicode;
         self
     }
 
-    /// Set `hyperlinks`.
+    /// Set `hyperlinks`: whether the terminal shows OSC 8 hyperlinks.
     #[must_use]
     pub fn hyperlinks(mut self, hyperlinks: Field<bool>) -> Self {
         self.hyperlinks = hyperlinks;
         self
     }
 
-    /// Set `graphics`.
+    /// Set `graphics`: the inline graphics protocol.
     #[must_use]
     pub fn graphics(mut self, graphics: Field<Graphics>) -> Self {
         self.graphics = graphics;
         self
     }
 
-    /// Set `sixel`.
+    /// Set `sixel`: whether the terminal draws Sixel graphics.
     #[must_use]
     pub fn sixel(mut self, sixel: Field<bool>) -> Self {
         self.sixel = sixel;
         self
     }
 
-    /// Set `width`.
+    /// Set `width`: the width in cells.
     #[must_use]
     pub fn width(mut self, width: Field<usize>) -> Self {
         self.width = width;
         self
     }
 
-    /// Set `height`.
+    /// Set `height`: the height in cells.
     #[must_use]
     pub fn height(mut self, height: Field<usize>) -> Self {
         self.height = height;
         self
     }
 
-    /// Set `interactive`.
+    /// Set `interactive`: whether a person can answer prompts.
     #[must_use]
     pub fn interactive(mut self, interactive: Field<bool>) -> Self {
         self.interactive = interactive;
         self
     }
 
-    /// Set `animation`.
+    /// Set `animation`: whether output may animate.
     #[must_use]
     pub fn animation(mut self, animation: Field<bool>) -> Self {
         self.animation = animation;
@@ -722,19 +755,22 @@ fn from_var(name: &str) -> Origin {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct KittyFeatures {
+    /// Kitty's Unicode placeholders, which keep an image in the text grid.
     pub unicode_placeholders: bool,
+    /// Kitty's native animation (frames the terminal plays).
     pub native_animation: bool,
 }
 
 impl KittyFeatures {
-    /// Set `unicode_placeholders`.
+    /// Set `unicode_placeholders`: Kitty's Unicode placeholders, which keep an
+    /// image in the text grid.
     #[must_use]
     pub fn unicode_placeholders(mut self, unicode_placeholders: bool) -> Self {
         self.unicode_placeholders = unicode_placeholders;
         self
     }
 
-    /// Set `native_animation`.
+    /// Set `native_animation`: Kitty's native animation (frames the terminal plays).
     #[must_use]
     pub fn native_animation(mut self, native_animation: bool) -> Self {
         self.native_animation = native_animation;
@@ -746,14 +782,20 @@ impl KittyFeatures {
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct GraphicsFeatureReport {
+    /// Whether Kitty's Unicode placeholders are available.
     pub unicode_placeholders: Field<bool>,
+    /// Whether Kitty's native animation is available.
     pub native_animation: Field<bool>,
+    /// Whether iTerm2's inline images are available.
     pub iterm: Field<bool>,
+    /// Whether Sixel graphics are available.
     pub sixel: Field<bool>,
+    /// What could not be read, for people.
     pub warnings: Vec<String>,
 }
 
 impl GraphicsFeatureReport {
+    /// The Kitty features this report found.
     pub fn kitty_features(&self) -> KittyFeatures {
         KittyFeatures {
             unicode_placeholders: self.unicode_placeholders.value,
@@ -1336,11 +1378,13 @@ impl Report {
 }
 
 /// A table of a [`Report`]: capability | value | source.
+#[derive(Debug)]
 pub struct CapabilityReport<'a> {
     report: &'a Report,
 }
 
 impl<'a> CapabilityReport<'a> {
+    /// A view of `report`.
     pub fn new(report: &'a Report) -> Self {
         Self { report }
     }

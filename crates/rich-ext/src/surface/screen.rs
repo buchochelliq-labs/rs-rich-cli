@@ -18,13 +18,18 @@ use crate::frame::{Frame, FxBuild, Rgb, StyleId, StyleRemap, StyleTable};
 /// A rectangle of cells.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Rect {
+    /// The left column.
     pub x: u16,
+    /// The top row.
     pub y: u16,
+    /// The width in cells.
     pub width: u16,
+    /// The height in cells.
     pub height: u16,
 }
 
 impl Rect {
+    /// The rectangle at `(x, y)` of `width` by `height` cells.
     pub const fn new(x: u16, y: u16, width: u16, height: u16) -> Rect {
         Rect {
             x,
@@ -34,18 +39,22 @@ impl Rect {
         }
     }
 
+    /// The column just past the right edge.
     pub fn right(&self) -> u16 {
         self.x.saturating_add(self.width)
     }
 
+    /// The row just past the bottom edge.
     pub fn bottom(&self) -> u16 {
         self.y.saturating_add(self.height)
     }
 
+    /// Whether the rectangle has no cells.
     pub fn is_empty(&self) -> bool {
         self.width == 0 || self.height == 0
     }
 
+    /// Whether the cell at `(column, row)` is inside.
     pub fn contains(&self, column: u16, row: u16) -> bool {
         column >= self.x && column < self.right() && row >= self.y && row < self.bottom()
     }
@@ -225,7 +234,10 @@ pub struct Cell {
     /// How many of `bytes` are the text, or [`LONG`] for an index.
     len: u8,
     flags: u8,
+    /// How many columns the cell's text covers: 1 or 2 for a leader, 0 for
+    /// a continuation.
     pub width: u16,
+    /// The cell's style, interned in its screen.
     pub style: StyleId,
 }
 
@@ -353,6 +365,7 @@ impl Cell {
         self.width == 1 && self.len == 1 && (b' '..=b'~').contains(&self.bytes[0])
     }
 
+    /// Whether this is a later column of a wide atom.
     pub fn is_continuation(&self) -> bool {
         self.width == 0
     }
@@ -386,8 +399,11 @@ impl Cell {
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
 pub struct PremeasuredCell<'a> {
+    /// The atom's text, or empty for a continuation.
     pub text: &'a str,
+    /// The atom's width in columns, or 0 for a continuation.
     pub width: u16,
+    /// The style, or `None` for the default.
     pub style: Option<&'a Style>,
 }
 
@@ -414,12 +430,18 @@ impl<'a> PremeasuredCell<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PremeasuredError {
+    /// The grid does not have one cell per column of the rectangle.
     Shape {
+        /// The rectangle's cell count.
         expected: usize,
+        /// How many cells were given.
         actual: usize,
     },
+    /// A cell was malformed.
     Cell {
+        /// The cell's index in the grid.
         index: usize,
+        /// What was wrong with it.
         reason: PremeasuredCellError,
     },
 }
@@ -428,13 +450,21 @@ pub enum PremeasuredError {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PremeasuredCellError {
+    /// A leader with empty text or a width of zero.
     EmptyLeader,
+    /// A continuation with text.
     NonemptyContinuation,
+    /// A continuation with no leader before it.
     OrphanContinuation,
+    /// A wide atom that runs past its row's end.
     SpanCrossesRow,
+    /// A wide atom followed by too few continuations.
     MissingContinuation,
+    /// A continuation whose style differs from its leader's.
     ContinuationStyle,
+    /// A terminal control in the text.
     TextControl,
+    /// A terminal control in the style's hyperlink.
     LinkControl,
 }
 
@@ -556,11 +586,14 @@ fn atom_bounds(row: &[Cell], x: u16) -> (u16, u16) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct TextRun<'a> {
+    /// The text.
     pub text: &'a str,
+    /// Its style, interned in the screen written to.
     pub style: StyleId,
 }
 
 impl<'a> TextRun<'a> {
+    /// A run of `text` in `style`.
     pub fn new(text: &'a str, style: StyleId) -> TextRun<'a> {
         TextRun { text, style }
     }
@@ -595,6 +628,7 @@ pub struct Screen {
 }
 
 impl Screen {
+    /// A blank screen of `width` by `height` cells.
     pub fn new(width: u16, height: u16) -> Screen {
         Screen {
             width,
@@ -627,10 +661,13 @@ impl Screen {
         &self.cells[y as usize * width..(y as usize + 1) * width]
     }
 
+    /// The whole screen as a rectangle.
     pub fn area(&self) -> Rect {
         Rect::new(0, 0, self.width, self.height)
     }
 
+    /// The cell at `(x, y)`; panics when it is outside (see
+    /// [`get`](Self::get)).
     pub fn cell(&self, x: u16, y: u16) -> &Cell {
         &self.cells[y as usize * self.width as usize + x as usize]
     }
@@ -658,6 +695,7 @@ impl Screen {
         &mut self.cells[y as usize * width + x as usize]
     }
 
+    /// The style interned as `id`, or `None` for the default style.
     pub fn style(&self, id: StyleId) -> Option<&Style> {
         self.styles.get(id)
     }
@@ -1845,6 +1883,17 @@ pub struct Painter {
     found: Option<Shift>,
 }
 
+impl std::fmt::Debug for Painter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Painter")
+            .field("system", &self.system)
+            .field("inline", &self.inline)
+            .field("strategy", &self.strategy)
+            .field("stats", &self.stats)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The pen's state while a frame is written.
 #[derive(Default)]
 struct Pen {
@@ -2097,6 +2146,7 @@ impl Painter {
         self
     }
 
+    /// Set the colour system styles are written for.
     pub fn set_color_system(&mut self, system: Option<ColorSystem>) {
         if system != self.system {
             self.system = system;

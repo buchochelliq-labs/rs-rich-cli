@@ -9,13 +9,16 @@ use crate::event::StructuredEvent;
 /// users and plugins. A method added to it later has a default body, so an
 /// implementation keeps compiling.
 pub trait EventSink: Send + Sync {
+    /// Send `event` on.
     fn emit(&self, event: StructuredEvent) -> std::io::Result<()>;
 }
 #[cfg(feature = "log")]
 mod log;
 #[cfg(feature = "log")]
+#[cfg_attr(docsrs, doc(cfg(feature = "log")))]
 pub use log::LogAdapter;
 #[cfg(feature = "tracing")]
 mod tracing;
 #[cfg(feature = "tracing")]
+#[cfg_attr(docsrs, doc(cfg(feature = "tracing")))]
 pub use tracing::EventLayer;

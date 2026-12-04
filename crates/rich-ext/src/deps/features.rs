@@ -1,4 +1,4 @@
-//! Feature trees (#419): the features `cargo metadata` resolved for each
+//! Feature trees: the features `cargo metadata` resolved for each
 //! crate, what each one turns on, and which dependents asked for them.
 //!
 //! [`FeatureGraph`] reads `cargo metadata --format-version 1`:
@@ -76,6 +76,7 @@ pub struct DeclaredDep {
     pub name: String,
     /// `package = …` renames: the key in `[dependencies]`.
     pub rename: Option<String>,
+    /// Whether it is optional (turned on by a feature).
     pub optional: bool,
     /// `features = […]`.
     pub features: Vec<String>,
@@ -101,7 +102,9 @@ impl DeclaredDep {
 pub struct CrateFeatures {
     /// Cargo's package id.
     pub id: String,
+    /// The crate's name.
     pub name: String,
+    /// Its version.
     pub version: String,
     /// The features Cargo enabled, `default` first, then by name.
     pub enabled: Vec<String>,
@@ -445,6 +448,7 @@ impl FeatureTree {
         &self.targets
     }
 
+    /// The feature graph drawn.
     pub fn graph(&self) -> &FeatureGraph {
         &self.graph
     }

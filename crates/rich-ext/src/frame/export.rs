@@ -1,4 +1,4 @@
-//! HTML and SVG export from a frame (#226), with links and regions kept.
+//! HTML and SVG export from a frame, with links and regions kept.
 //!
 //! Both follow core's exporters (`rich::export`, `rich::svg`, ports of
 //! upstream's `Console.export_html` and `export_svg`) and use their
@@ -51,7 +51,8 @@ impl<'a> HtmlOptions<'a> {
         self
     }
 
-    /// Set `inline_styles`: `style="…"` on each span (true, the default, as `Console::export_html`), or classes and a stylesheet (false).
+    /// Set `inline_styles`: `style="…"` on each span (true, the default, as
+    /// `Console::export_html`), or classes and a stylesheet (false).
     #[must_use]
     pub fn inline_styles(mut self, inline_styles: bool) -> Self {
         self.inline_styles = inline_styles;

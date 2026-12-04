@@ -1,4 +1,4 @@
-//! Licences (#331): every package's licence from `cargo metadata`, grouped
+//! Licences: every package's licence from `cargo metadata`, grouped
 //! by expression, with unknown, missing and copyleft licences marked.
 //!
 //! A package states its licence as an SPDX expression (`license = "MIT OR
@@ -349,7 +349,9 @@ pub fn classify(expression: &str) -> LicenseClass {
 pub struct LicensedPackage {
     /// Cargo's package id.
     pub id: String,
+    /// The package's name.
     pub name: String,
+    /// Its version.
     pub version: String,
     /// The SPDX expression in `license`.
     pub license: Option<String>,
@@ -412,6 +414,7 @@ pub struct LicenseGroup {
     /// The expression, canonical (`(none)` and `(licence file)` for the
     /// packages without one).
     pub license: String,
+    /// How permissive the licence is.
     pub class: LicenseClass,
     /// Indexes into [`LicenseReport::packages`], by name and version.
     pub packages: Vec<usize>,
@@ -479,6 +482,7 @@ impl LicenseReport {
         self
     }
 
+    /// Every package, in the order read.
     pub fn packages(&self) -> &[LicensedPackage] {
         &self.packages
     }

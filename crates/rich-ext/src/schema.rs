@@ -1,5 +1,5 @@
-//! Schemas drawn as trees (#244), what changed between two (#268), and how
-//! a schema evolved (#347), for JSON Schema, SQL DDL, Arrow and anything
+//! Schemas drawn as trees, what changed between two, and how
+//! a schema evolved, for JSON Schema, SQL DDL, Arrow and anything
 //! else in the format-neutral model ([`Schema`], [`Field`], [`DataType`]).
 //!
 //! [`SchemaTree`] draws a schema as a [`Tree`] of its fields: each with its
@@ -132,6 +132,8 @@ pub const MAX_ENTRIES: usize = 10_000;
 /// The most changes a [`SchemaDiff`] lists, and the most pairs of differing
 /// schemas it compares, before it stops and says so.
 pub const MAX_CHANGES: usize = 10_000;
+/// The most pairs of differing schemas a [`SchemaDiff`] compares before it
+/// stops and says so.
 pub const MAX_COMPARISONS: usize = 100_000;
 
 // --------------------------------------------------------------- the tree
@@ -439,8 +441,11 @@ impl Renderable for SchemaTree {
 /// What kind of change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ChangeKind {
+    /// Only in the new schema.
     Added,
+    /// Only in the old schema.
     Removed,
+    /// In both, different.
     Changed,
 }
 
@@ -467,6 +472,7 @@ impl ChangeKind {
 /// One difference between two schemas.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Change {
+    /// What kind of change.
     pub kind: ChangeKind,
     /// Where: `(root)`, `user.email`, `tags[]`, `payment.one of[2]`.
     pub path: String,
@@ -577,10 +583,12 @@ impl SchemaDiff {
         self
     }
 
+    /// The changes, in order.
     pub fn changes(&self) -> &[Change] {
         &self.changes
     }
 
+    /// Whether the schemas are the same.
     pub fn is_empty(&self) -> bool {
         self.changes.is_empty()
     }

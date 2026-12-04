@@ -1,4 +1,4 @@
-//! Config precedence (#413): which layer (defaults, config files,
+//! Config precedence: which layer (defaults, config files,
 //! environment, command line) sets each key, and what it overrides.
 //!
 //! Markers carry the meaning as well as styles: the winning value is marked
@@ -12,6 +12,7 @@ use rich::{Console, ConsoleOptions, Renderable, Segment, Style, Text};
 /// One source of values, such as `defaults`, `project` or `command line`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Layer {
+    /// The layer's name.
     pub name: String,
     /// Where the values came from: a file path, `RICH_*`, ...
     pub origin: Option<String>,
@@ -20,17 +21,20 @@ pub struct Layer {
 }
 
 impl Layer {
+    /// A layer named `name`, with no origin or values.
     pub fn new(name: impl Into<String>) -> Self {
         Layer {
             name: name.into(),
             ..Default::default()
         }
     }
+    /// Set where the values came from.
     #[must_use]
     pub fn origin(mut self, origin: impl Into<String>) -> Self {
         self.origin = Some(origin.into());
         self
     }
+    /// Add `key` with `value` as displayed.
     #[must_use]
     pub fn value(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.values.push((key.into(), value.into()));
@@ -41,7 +45,9 @@ impl Layer {
 /// A key's effective value and the values it overrides.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Resolved {
+    /// The key.
     pub key: String,
+    /// Its effective value, as displayed.
     pub value: String,
     /// The index of the layer that set `value`.
     pub winner: usize,
@@ -65,10 +71,12 @@ pub struct Resolved {
 /// ```
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Precedence {
+    /// The layers, lowest priority first.
     pub layers: Vec<Layer>,
 }
 
 impl Precedence {
+    /// No layers.
     pub fn new() -> Self {
         Precedence::default()
     }

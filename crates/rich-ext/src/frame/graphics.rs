@@ -49,11 +49,17 @@ pub trait Graphic: Send + Sync + fmt::Debug {
 /// the animation frame that shows.
 #[derive(Clone, Debug)]
 pub struct Placement {
+    /// The top row.
     pub row: usize,
+    /// The left column.
     pub column: usize,
+    /// The width in cells.
     pub cols: usize,
+    /// The height in cells.
     pub rows: usize,
+    /// What is drawn.
     pub graphic: Arc<dyn Graphic>,
+    /// The animation frame shown (0 for a still graphic).
     pub frame: usize,
 }
 
@@ -189,6 +195,7 @@ pub struct GraphicsPlan {
 }
 
 impl GraphicsPlan {
+    /// Whether the plan draws or deletes nothing.
     pub fn is_empty(&self) -> bool {
         self.repaint.is_empty() && self.draw.is_empty()
     }

@@ -32,7 +32,17 @@ pub struct ConfigFileView<'a> {
     title: Option<String>,
 }
 
+impl std::fmt::Debug for ConfigFileView<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ConfigFileView")
+            .field("node", &self.node)
+            .field("title", &self.title)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<'a> ConfigFileView<'a> {
+    /// A view of the configuration `node`.
     pub fn new(node: impl Into<Cow<'a, Node>>) -> Self {
         ConfigFileView {
             node: node.into(),

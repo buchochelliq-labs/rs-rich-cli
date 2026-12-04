@@ -19,13 +19,19 @@ use rich::{
     control::{Control, ControlType},
 };
 use std::{io::Write, sync::Arc};
+/// Why a live region operation failed.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum LiveError {
+    /// The region id is not one of this coordinator's.
     InvalidRegion,
+    /// Every region id has been used.
     ExhaustedIds,
+    /// Content carried a terminal control, which regions do not allow.
     UnsupportedControl,
+    /// The coordinator has finished.
     Closed,
+    /// Writing to the terminal failed.
     Io(std::io::Error),
 }
 impl std::fmt::Display for LiveError {
@@ -100,6 +106,8 @@ impl PartialEq for Row {
                 .all(|(a, b)| a.same(b))
     }
 }
+/// Inline terminal regions under one writer: each region's content is
+/// redrawn in place, and printed output scrolls above them.
 pub struct LiveCoordinator<W: Write> {
     writer: W,
     target: RenderTarget,
@@ -115,7 +123,20 @@ pub struct LiveCoordinator<W: Write> {
     /// Graphics drawn in printed output, which stays on screen.
     retained: Vec<Placement>,
 }
+
+impl<W: Write> std::fmt::Debug for LiveCoordinator<W> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LiveCoordinator")
+            .field("target", &self.target)
+            .field("regions", &self.regions.len())
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("closed", &self.closed)
+            .finish_non_exhaustive()
+    }
+}
 impl<W: Write> LiveCoordinator<W> {
+    /// A coordinator writing to `writer` for `target`.
     pub fn new(writer: W, target: RenderTarget) -> Self {
         let c = target.capabilities();
         Self {
@@ -153,6 +174,7 @@ impl<W: Write> LiveCoordinator<W> {
             Ok(())
         }
     }
+    /// Add a region below the others, showing `content`.
     pub fn add(&mut self, content: Vec<Segment>) -> Result<RegionId, LiveError> {
         self.check()?;
         validate(&content)?;
@@ -177,6 +199,7 @@ impl<W: Write> LiveCoordinator<W> {
             .position(|r| r.id.serial == id.serial)
             .ok_or(LiveError::InvalidRegion)
     }
+    /// Replace region `id`'s content; it is redrawn at the next refresh.
     pub fn update(&mut self, id: RegionId, content: Vec<Segment>) -> Result<(), LiveError> {
         self.check()?;
         validate(&content)?;
@@ -184,12 +207,14 @@ impl<W: Write> LiveCoordinator<W> {
         self.regions[index].content = content;
         Ok(())
     }
+    /// Remove region `id`.
     pub fn remove(&mut self, id: RegionId) -> Result<(), LiveError> {
         self.check()?;
         let index = self.index(&id)?;
         self.regions.remove(index);
         Ok(())
     }
+    /// A handle that prints and updates through this coordinator.
     pub fn handle(&mut self) -> LiveHandle<'_, W> {
         LiveHandle { live: self }
     }
@@ -399,10 +424,12 @@ impl<W: Write> LiveCoordinator<W> {
         let _ = self.finish();
         LiveError::Io(error)
     }
+    /// Redraw what changed.
     pub fn refresh(&mut self) -> Result<(), LiveError> {
         self.check()?;
         self.paint().map_err(|e| self.fail(e))
     }
+    /// Lay the regions out for a terminal of `width` by `height` cells.
     pub fn resize(&mut self, width: usize, height: usize) -> Result<(), LiveError> {
         self.check()?;
         self.width = width;
@@ -421,6 +448,7 @@ impl<W: Write> LiveCoordinator<W> {
         })();
         result.map_err(|e| self.fail(e))
     }
+    /// Print `content` above the regions; it scrolls with the output.
     pub fn print(&mut self, content: &[Segment]) -> Result<(), LiveError> {
         self.check()?;
         validate(content)?;
@@ -449,6 +477,8 @@ impl<W: Write> LiveCoordinator<W> {
         })();
         result.map_err(|e| self.fail(e))
     }
+    /// Stop: leave the last frame on screen (written whole to a pipe) and
+    /// release any graphics. Called on drop too.
     pub fn finish(&mut self) -> Result<(), LiveError> {
         if self.closed {
             return Ok(());
@@ -493,16 +523,22 @@ impl<W: Write> Drop for LiveCoordinator<W> {
         let _ = self.finish();
     }
 }
+/// A borrowed handle to a [`LiveCoordinator`], to print and update
+/// through.
+#[derive(Debug)]
 pub struct LiveHandle<'a, W: Write> {
     live: &'a mut LiveCoordinator<W>,
 }
 impl<W: Write> LiveHandle<'_, W> {
+    /// Print `content` above the regions.
     pub fn print(&mut self, content: &[Segment]) -> Result<(), LiveError> {
         self.live.print(content)
     }
+    /// Replace region `id`'s content.
     pub fn update(&mut self, id: RegionId, content: Vec<Segment>) -> Result<(), LiveError> {
         self.live.update(id, content)
     }
+    /// Redraw what changed.
     pub fn refresh(&mut self) -> Result<(), LiveError> {
         self.live.refresh()
     }

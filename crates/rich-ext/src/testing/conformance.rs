@@ -87,6 +87,7 @@ impl fmt::Display for Failure {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ConformanceError {
+    /// The failures, in the order found.
     pub failures: Vec<Failure>,
 }
 
@@ -118,7 +119,8 @@ pub struct ConformanceOptions {
 }
 
 impl ConformanceOptions {
-    /// Set `all_themes`: also run every theme the adapter lists (otherwise only its default and, if listed, `ansi_dark`).
+    /// Set `all_themes`: also run every theme the adapter lists (otherwise only
+    /// its default and, if listed, `ansi_dark`).
     #[must_use]
     pub fn all_themes(mut self, all_themes: bool) -> Self {
         self.all_themes = all_themes;

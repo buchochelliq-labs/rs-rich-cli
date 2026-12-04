@@ -1,13 +1,13 @@
 //! Inspect text one grapheme cluster at a time.
 //!
 //! [`UnicodeView`] splits text into grapheme clusters with the core's
-//! [`split_graphemes`](rich::cells::split_graphemes) and shows one row per
+//! [`split_graphemes`] and shows one row per
 //! cluster: its byte offset, the cluster itself, its code points, its UTF-8
 //! bytes, its cell width, an escape form and a short [`Kind`] label from a
 //! small hand-written classifier. Controls are always rows of their own and
 //! display as Unicode control pictures (`␊`), or `^J` on ASCII-only consoles.
 //! Bidirectional formatting controls (U+202E and friends, see
-//! [`is_bidi_control`](crate::sanitize::is_bidi_control)) are rows of their
+//! [`is_bidi_control`]) are rows of their
 //! own too, of kind [`Kind::Bidi`], and display as escapes (`\u{202e}`), so
 //! they cannot reorder the table ("Trojan Source").
 //! A summary line follows the table. Below [`FULL_LAYOUT_WIDTH`] columns (or
@@ -273,10 +273,15 @@ impl Cluster {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct Summary {
+    /// UTF-8 bytes.
     pub bytes: usize,
+    /// Unicode code points.
     pub code_points: usize,
+    /// Grapheme clusters (what a reader counts as characters).
     pub graphemes: usize,
+    /// Terminal cells, as rich measures them.
     pub cells: usize,
+    /// Invalid UTF-8 byte runs.
     pub invalid: usize,
 }
 

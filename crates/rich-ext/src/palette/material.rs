@@ -17,34 +17,58 @@
 /// A palette of ten shades, as `#rrggbb`: brown and the greys.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Palette {
+    /// The 50 shade, the lightest, as `#rrggbb`.
     pub c50: &'static str,
+    /// The 100 shade, as `#rrggbb`.
     pub c100: &'static str,
+    /// The 200 shade, as `#rrggbb`.
     pub c200: &'static str,
+    /// The 300 shade, as `#rrggbb`.
     pub c300: &'static str,
+    /// The 400 shade, as `#rrggbb`.
     pub c400: &'static str,
+    /// The 500 shade, the hue at full strength, as `#rrggbb`.
     pub c500: &'static str,
+    /// The 600 shade, as `#rrggbb`.
     pub c600: &'static str,
+    /// The 700 shade, as `#rrggbb`.
     pub c700: &'static str,
+    /// The 800 shade, as `#rrggbb`.
     pub c800: &'static str,
+    /// The 900 shade, the darkest, as `#rrggbb`.
     pub c900: &'static str,
 }
 
 /// A palette of ten shades and four brighter accents, as `#rrggbb`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct AccentPalette {
+    /// The 50 shade, the lightest, as `#rrggbb`.
     pub c50: &'static str,
+    /// The 100 shade, as `#rrggbb`.
     pub c100: &'static str,
+    /// The 200 shade, as `#rrggbb`.
     pub c200: &'static str,
+    /// The 300 shade, as `#rrggbb`.
     pub c300: &'static str,
+    /// The 400 shade, as `#rrggbb`.
     pub c400: &'static str,
+    /// The 500 shade, the hue at full strength, as `#rrggbb`.
     pub c500: &'static str,
+    /// The 600 shade, as `#rrggbb`.
     pub c600: &'static str,
+    /// The 700 shade, as `#rrggbb`.
     pub c700: &'static str,
+    /// The 800 shade, as `#rrggbb`.
     pub c800: &'static str,
+    /// The 900 shade, the darkest, as `#rrggbb`.
     pub c900: &'static str,
+    /// The A100 accent, as `#rrggbb`.
     pub a100: &'static str,
+    /// The A200 accent, as `#rrggbb`.
     pub a200: &'static str,
+    /// The A400 accent, as `#rrggbb`.
     pub a400: &'static str,
+    /// The A700 accent, as `#rrggbb`.
     pub a700: &'static str,
 }
 
@@ -78,6 +102,7 @@ pub const BLACK: &str = "#000000";
 /// White.
 pub const WHITE: &str = "#ffffff";
 
+/// Material Design's red palette.
 pub const RED: AccentPalette = AccentPalette {
     c50: "#ffebee",
     c100: "#ffcdd2",
@@ -94,6 +119,7 @@ pub const RED: AccentPalette = AccentPalette {
     a400: "#ff1744",
     a700: "#d50000",
 };
+/// Material Design's pink palette.
 pub const PINK: AccentPalette = AccentPalette {
     c50: "#fce4ec",
     c100: "#f8bbd0",
@@ -110,6 +136,7 @@ pub const PINK: AccentPalette = AccentPalette {
     a400: "#f50057",
     a700: "#c51162",
 };
+/// Material Design's purple palette.
 pub const PURPLE: AccentPalette = AccentPalette {
     c50: "#f3e5f5",
     c100: "#e1bee7",
@@ -126,6 +153,7 @@ pub const PURPLE: AccentPalette = AccentPalette {
     a400: "#d500f9",
     a700: "#aa00ff",
 };
+/// Material Design's deep purple palette.
 pub const DEEP_PURPLE: AccentPalette = AccentPalette {
     c50: "#ede7f6",
     c100: "#d1c4e9",
@@ -142,6 +170,7 @@ pub const DEEP_PURPLE: AccentPalette = AccentPalette {
     a400: "#651fff",
     a700: "#6200ea",
 };
+/// Material Design's indigo palette.
 pub const INDIGO: AccentPalette = AccentPalette {
     c50: "#e8eaf6",
     c100: "#c5cae9",
@@ -158,6 +187,7 @@ pub const INDIGO: AccentPalette = AccentPalette {
     a400: "#3d5afe",
     a700: "#304ffe",
 };
+/// Material Design's blue palette.
 pub const BLUE: AccentPalette = AccentPalette {
     c50: "#e3f2fd",
     c100: "#bbdefb",
@@ -174,6 +204,7 @@ pub const BLUE: AccentPalette = AccentPalette {
     a400: "#2979ff",
     a700: "#2962ff",
 };
+/// Material Design's light blue palette.
 pub const LIGHT_BLUE: AccentPalette = AccentPalette {
     c50: "#e1f5fe",
     c100: "#b3e5fc",
@@ -190,6 +221,7 @@ pub const LIGHT_BLUE: AccentPalette = AccentPalette {
     a400: "#00b0ff",
     a700: "#0091ea",
 };
+/// Material Design's cyan palette.
 pub const CYAN: AccentPalette = AccentPalette {
     c50: "#e0f7fa",
     c100: "#b2ebf2",
@@ -206,6 +238,7 @@ pub const CYAN: AccentPalette = AccentPalette {
     a400: "#00e5ff",
     a700: "#00b8d4",
 };
+/// Material Design's teal palette.
 pub const TEAL: AccentPalette = AccentPalette {
     c50: "#e0f2f1",
     c100: "#b2dfdb",
@@ -222,6 +255,7 @@ pub const TEAL: AccentPalette = AccentPalette {
     a400: "#1de9b6",
     a700: "#00bfa5",
 };
+/// Material Design's green palette.
 pub const GREEN: AccentPalette = AccentPalette {
     c50: "#e8f5e9",
     c100: "#c8e6c9",
@@ -238,6 +272,7 @@ pub const GREEN: AccentPalette = AccentPalette {
     a400: "#00e676",
     a700: "#00c853",
 };
+/// Material Design's light green palette.
 pub const LIGHT_GREEN: AccentPalette = AccentPalette {
     c50: "#f1f8e9",
     c100: "#dcedc8",
@@ -254,6 +289,7 @@ pub const LIGHT_GREEN: AccentPalette = AccentPalette {
     a400: "#76ff03",
     a700: "#64dd17",
 };
+/// Material Design's lime palette.
 pub const LIME: AccentPalette = AccentPalette {
     c50: "#f9fbe7",
     c100: "#f0f4c3",
@@ -270,6 +306,7 @@ pub const LIME: AccentPalette = AccentPalette {
     a400: "#c6ff00",
     a700: "#aeea00",
 };
+/// Material Design's yellow palette.
 pub const YELLOW: AccentPalette = AccentPalette {
     c50: "#fffde7",
     c100: "#fff9c4",
@@ -286,6 +323,7 @@ pub const YELLOW: AccentPalette = AccentPalette {
     a400: "#ffea00",
     a700: "#ffd600",
 };
+/// Material Design's amber palette.
 pub const AMBER: AccentPalette = AccentPalette {
     c50: "#fff8e1",
     c100: "#ffecb3",
@@ -302,6 +340,7 @@ pub const AMBER: AccentPalette = AccentPalette {
     a400: "#ffc400",
     a700: "#ffab00",
 };
+/// Material Design's orange palette.
 pub const ORANGE: AccentPalette = AccentPalette {
     c50: "#fff3e0",
     c100: "#ffe0b2",
@@ -318,6 +357,7 @@ pub const ORANGE: AccentPalette = AccentPalette {
     a400: "#ff9100",
     a700: "#ff6d00",
 };
+/// Material Design's deep orange palette.
 pub const DEEP_ORANGE: AccentPalette = AccentPalette {
     c50: "#fbe9e7",
     c100: "#ffccbc",
@@ -334,6 +374,7 @@ pub const DEEP_ORANGE: AccentPalette = AccentPalette {
     a400: "#ff3d00",
     a700: "#dd2c00",
 };
+/// Material Design's brown palette.
 pub const BROWN: Palette = Palette {
     c50: "#efebe9",
     c100: "#d7ccc8",
@@ -346,6 +387,7 @@ pub const BROWN: Palette = Palette {
     c800: "#4e342e",
     c900: "#3e2723",
 };
+/// Material Design's grey palette.
 pub const GREY: Palette = Palette {
     c50: "#fafafa",
     c100: "#f5f5f5",
@@ -358,6 +400,7 @@ pub const GREY: Palette = Palette {
     c800: "#424242",
     c900: "#212121",
 };
+/// Material Design's blue grey palette.
 pub const BLUE_GREY: Palette = Palette {
     c50: "#eceff1",
     c100: "#cfd8dc",
