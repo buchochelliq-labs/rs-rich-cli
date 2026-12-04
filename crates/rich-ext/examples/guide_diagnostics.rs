@@ -265,7 +265,7 @@ fn main() {
 
     shots.shot("trace-custom", 70, |console| {
         // --8<-- [start:parser-use]
-        let parsers = Parsers::new().with_parser(TinyParser);
+        let parsers = Parsers::new().parser(TinyParser);
         let text =
             "tiny error: out of cheese\n  at brew (src/pot.tiny:9)\n  at main (src/main.tiny:2)";
         let trace = parsers.parse(text).expect("TinyParser detects it");

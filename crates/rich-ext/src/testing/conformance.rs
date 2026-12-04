@@ -12,7 +12,7 @@
 //!
 //! [`check`] reports every failure at once. It checks that:
 //! - the default theme is in [`CodeHighlighter::themes`] and highlights (as
-//!   does `ansi_dark` if listed, or every theme with [`Options::all_themes`]),
+//!   does `ansi_dark` if listed, or every theme with [`ConformanceOptions::all_themes`]),
 //!   and an unknown theme is [`HighlightError::UnknownTheme`];
 //! - the result has one line per `code.split('\n')` element, for empty input,
 //!   a missing final newline, CRLF line endings, tabs and multi-byte text;
@@ -109,7 +109,7 @@ impl std::error::Error for ConformanceError {}
 /// Which checks to run. [`check`] runs them all.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct Options {
+pub struct ConformanceOptions {
     /// Also run every theme the adapter lists (otherwise only its default and,
     /// if listed, `ansi_dark`).
     pub all_themes: bool,
@@ -117,7 +117,7 @@ pub struct Options {
     pub scaling: bool,
 }
 
-impl Options {
+impl ConformanceOptions {
     /// Set `all_themes`: also run every theme the adapter lists (otherwise only its default and, if listed, `ansi_dark`).
     #[must_use]
     pub fn all_themes(mut self, all_themes: bool) -> Self {
@@ -133,9 +133,9 @@ impl Options {
     }
 }
 
-impl Default for Options {
+impl Default for ConformanceOptions {
     fn default() -> Self {
-        Options {
+        ConformanceOptions {
             all_themes: false,
             scaling: true,
         }
@@ -144,13 +144,13 @@ impl Default for Options {
 
 /// Run every conformance check against `highlighter`.
 pub fn check(highlighter: Arc<dyn CodeHighlighter>) -> Result<(), ConformanceError> {
-    check_with(highlighter, Options::default())
+    check_with(highlighter, ConformanceOptions::default())
 }
 
-/// [`check`] with [`Options`].
+/// [`check`] with [`ConformanceOptions`].
 pub fn check_with(
     highlighter: Arc<dyn CodeHighlighter>,
-    options: Options,
+    options: ConformanceOptions,
 ) -> Result<(), ConformanceError> {
     let mut failures = Vec::new();
     let mut fail = |check: &'static str, detail: String| failures.push(Failure { check, detail });

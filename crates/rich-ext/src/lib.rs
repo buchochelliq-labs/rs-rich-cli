@@ -98,6 +98,17 @@
 //! - the three dynamic values, `event::Value`, `data::Value` and
 //!   `table::Value`, matched as `serde_json::Value` is.
 //!
+//! ## Structs and setters
+//!
+//! An options or input struct is `#[non_exhaustive]`: start from its
+//! `Default` or constructor and chain by-value setters named after the
+//! fields they set (`Overrides::default().width(Some(60))`); its fields stay
+//! readable. A record this crate produces is `#[non_exhaustive]` with
+//! readable fields. Plain data that is complete by definition (`surface::Rect`,
+//! `data::Position`, …) keeps public fields. Where a getter already has the
+//! field's name (`schema::Field::description()`), its setter keeps the
+//! `with_` prefix (`with_description`).
+//!
 //! ## The crates whose majors are this crate's
 //!
 //! rs-rich-ext's public API names types of three crates of this

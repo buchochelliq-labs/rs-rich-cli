@@ -236,7 +236,7 @@ fn highlighter_conformance(
 ) -> PyResult<()> {
     let engine = crate::code::code_highlighter_value(Some(highlighter))?
         .ok_or_else(|| PyValueError::new_err("a code highlighter is required"))?;
-    let options = rich_ext::testing::conformance::Options::default()
+    let options = rich_ext::testing::conformance::ConformanceOptions::default()
         .all_themes(all_themes)
         .scaling(scaling);
     let result = py.detach(|| rich_ext::testing::conformance::check_with(engine, options));

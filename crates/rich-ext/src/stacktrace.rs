@@ -302,7 +302,7 @@ impl Parsers {
 
     /// Try `parser` before the built-in ones.
     #[must_use]
-    pub fn with_parser(mut self, parser: impl TraceParser + 'static) -> Self {
+    pub fn parser(mut self, parser: impl TraceParser + 'static) -> Self {
         self.parsers.insert(0, Box::new(parser));
         self
     }

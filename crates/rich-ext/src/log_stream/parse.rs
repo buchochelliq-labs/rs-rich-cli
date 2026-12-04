@@ -88,7 +88,7 @@ impl Parsers {
 
     /// Try `parser` before the others.
     #[must_use]
-    pub fn with_parser(mut self, parser: impl LineParser + 'static) -> Parsers {
+    pub fn parser(mut self, parser: impl LineParser + 'static) -> Parsers {
         self.parsers.insert(0, Box::new(parser));
         self
     }
@@ -1039,7 +1039,7 @@ mod tests {
                     .then(|| Record::new("upper").field("message", string(line)))
             }
         }
-        let parsers = Parsers::new().with_parser(Upper);
+        let parsers = Parsers::new().parser(Upper);
         assert_eq!(parsers.parse("ERROR BOOM").unwrap().format, "upper");
         assert_eq!(Parsers::new().parse("ERROR BOOM").unwrap().format, "level");
         let only = Parsers::new().only(&["logfmt", "nope"]);

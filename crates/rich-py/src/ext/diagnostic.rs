@@ -727,9 +727,9 @@ impl StackTrace {
         let mut all = Parsers::new();
         if let Some(parsers) = parsers {
             let custom: Vec<_> = parsers.try_iter()?.collect::<PyResult<Vec<_>>>()?;
-            // `with_parser` puts each first, so add them last to first.
+            // `parser` puts each first, so add them last to first.
             for parser in custom.into_iter().rev() {
-                all = all.with_parser(PyParser(parser.unbind()));
+                all = all.parser(PyParser(parser.unbind()));
             }
         }
         Ok(all.parse(text).map(StackTrace::from_core))

@@ -159,7 +159,7 @@ impl TraceParser for Custom {
 
 #[test]
 fn parsers_are_pluggable() {
-    let parsers = stacktrace::Parsers::new().with_parser(Custom);
+    let parsers = stacktrace::Parsers::new().parser(Custom);
     let trace = parsers.parse("custom: hello").unwrap();
     assert_eq!(trace.language, Language::Other("custom".into()));
     assert!(parsers.parse(&fixture("java.txt")).is_some());
