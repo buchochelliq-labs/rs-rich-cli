@@ -54,6 +54,7 @@ pub const DEFAULT_LIMIT: usize = 20;
 
 /// One compilation unit.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Unit {
     pub name: String,
     pub version: String,

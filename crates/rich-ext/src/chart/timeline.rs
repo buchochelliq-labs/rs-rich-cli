@@ -19,6 +19,7 @@ const MIN_PLOT: usize = 8;
 /// it ends.
 #[derive(Clone, Debug, PartialEq)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
+#[non_exhaustive]
 pub struct Span {
     /// The row's label. Spans with the same label share a row.
     pub row: String,
@@ -29,6 +30,29 @@ pub struct Span {
     /// A theme key or style definition, instead of the row's
     /// `chart.series.N`.
     pub style: Option<String>,
+}
+
+impl Span {
+    /// Set `row`: the row's label.
+    #[must_use]
+    pub fn row(mut self, row: String) -> Self {
+        self.row = row;
+        self
+    }
+
+    /// Set `start`: where the range starts.
+    #[must_use]
+    pub fn start(mut self, start: f64) -> Self {
+        self.start = start;
+        self
+    }
+
+    /// Set `end`: where the range ends (at or after `start`).
+    #[must_use]
+    pub fn end(mut self, end: f64) -> Self {
+        self.end = end;
+        self
+    }
 }
 
 impl Span {
@@ -61,11 +85,36 @@ impl Span {
 /// A point on a [`Timeline`], drawn `◆` (`*` in ASCII) on its own line
 /// under the ranges, with its label beside it when there is room.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Milestone {
     /// Written after the marker.
     pub label: String,
     /// Where it is.
     pub at: f64,
+}
+
+impl Milestone {
+    /// A marker labelled `label` at `at`.
+    pub fn new(label: impl Into<String>, at: f64) -> Self {
+        Milestone {
+            label: label.into(),
+            at,
+        }
+    }
+
+    /// Set `label`: written after the marker.
+    #[must_use]
+    pub fn label(mut self, label: String) -> Self {
+        self.label = label;
+        self
+    }
+
+    /// Set `at`: where it is.
+    #[must_use]
+    pub fn at(mut self, at: f64) -> Self {
+        self.at = at;
+        self
+    }
 }
 
 /// Columns of the plot that run at one rate: column `col0 + k` stands for

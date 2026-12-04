@@ -63,6 +63,7 @@ impl Status {
 
 /// One test case.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Case {
     pub name: String,
     pub classname: String,
@@ -111,6 +112,7 @@ impl Case {
 
 /// A suite of cases.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Suite {
     pub name: String,
     pub cases: Vec<Case>,
@@ -119,6 +121,7 @@ pub struct Suite {
 
 /// Counts of each status.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Totals {
     pub passed: usize,
     pub failed: usize,
@@ -160,6 +163,7 @@ impl Suite {
 
 /// A whole test run.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct TestRun {
     pub suites: Vec<Suite>,
     pub duration: Option<Duration>,

@@ -33,7 +33,8 @@ const MIN_STRIP: usize = 8;
 /// assert_eq!(s.p95, 3.8499999999999996);
 /// assert_eq!(s.mean, 2.5);
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Summary {
     /// How many finite values.
     pub count: usize,
@@ -50,6 +51,71 @@ pub struct Summary {
     pub p95: f64,
     pub max: f64,
     pub mean: f64,
+}
+
+impl Summary {
+    /// Set `count`: how many finite values.
+    #[must_use]
+    pub fn count(mut self, count: usize) -> Self {
+        self.count = count;
+        self
+    }
+
+    /// Set `ignored`: how many values were NaN or infinite, and left out.
+    #[must_use]
+    pub fn ignored(mut self, ignored: usize) -> Self {
+        self.ignored = ignored;
+        self
+    }
+
+    /// Set `min`.
+    #[must_use]
+    pub fn min(mut self, min: f64) -> Self {
+        self.min = min;
+        self
+    }
+
+    /// Set `p25`: the first quartile.
+    #[must_use]
+    pub fn p25(mut self, p25: f64) -> Self {
+        self.p25 = p25;
+        self
+    }
+
+    /// Set `p50`: the median.
+    #[must_use]
+    pub fn p50(mut self, p50: f64) -> Self {
+        self.p50 = p50;
+        self
+    }
+
+    /// Set `p75`: the third quartile.
+    #[must_use]
+    pub fn p75(mut self, p75: f64) -> Self {
+        self.p75 = p75;
+        self
+    }
+
+    /// Set `p95`: the 95th percentile.
+    #[must_use]
+    pub fn p95(mut self, p95: f64) -> Self {
+        self.p95 = p95;
+        self
+    }
+
+    /// Set `max`.
+    #[must_use]
+    pub fn max(mut self, max: f64) -> Self {
+        self.max = max;
+        self
+    }
+
+    /// Set `mean`.
+    #[must_use]
+    pub fn mean(mut self, mean: f64) -> Self {
+        self.mean = mean;
+        self
+    }
 }
 
 impl Summary {

@@ -36,6 +36,7 @@ use crate::testing::RenderSnapshot;
 
 /// Which configurations to render. Every combination is captured.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Matrix {
     /// Default `[40, 80, 120]`: narrow, standard and wide terminals.
     pub widths: Vec<usize>,
@@ -185,6 +186,7 @@ impl Encoding {
 
 /// One rendered configuration.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Shot {
     /// `name@80.truecolor.unicode`.
     pub key: String,
@@ -274,6 +276,7 @@ impl Screenshot {
 
 /// A shot that differs from its approved file.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Mismatch {
     pub key: String,
     /// The approved file.
@@ -298,6 +301,7 @@ impl Mismatch {
 
 /// What [`Approvals::check`] found.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Outcome {
     /// Keys equal to their approved file.
     pub matched: Vec<String>,

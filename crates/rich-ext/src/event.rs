@@ -89,12 +89,46 @@ pub enum EventView {
     Expanded,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SourceLocation {
     pub path: String,
     pub line: usize,
     pub column: Option<usize>,
 }
+
+impl SourceLocation {
+    /// `path` at `line`, with no column.
+    pub fn new(path: impl Into<String>, line: usize) -> Self {
+        SourceLocation {
+            path: path.into(),
+            line,
+            column: None,
+        }
+    }
+
+    /// Set `path`.
+    #[must_use]
+    pub fn path(mut self, path: String) -> Self {
+        self.path = path;
+        self
+    }
+
+    /// Set `line`.
+    #[must_use]
+    pub fn line(mut self, line: usize) -> Self {
+        self.line = line;
+        self
+    }
+
+    /// Set `column`.
+    #[must_use]
+    pub fn column(mut self, column: Option<usize>) -> Self {
+        self.column = column;
+        self
+    }
+}
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct EventContext {
     pub timestamp: Option<String>,
     pub severity: Option<Severity>,
@@ -105,11 +139,86 @@ pub struct EventContext {
     pub task: Option<String>,
     pub correlation_id: Option<String>,
 }
+
+impl EventContext {
+    /// Set `timestamp`.
+    #[must_use]
+    pub fn timestamp(mut self, timestamp: Option<String>) -> Self {
+        self.timestamp = timestamp;
+        self
+    }
+
+    /// Set `severity`.
+    #[must_use]
+    pub fn severity(mut self, severity: Option<Severity>) -> Self {
+        self.severity = severity;
+        self
+    }
+
+    /// Set `target`.
+    #[must_use]
+    pub fn target(mut self, target: Option<String>) -> Self {
+        self.target = target;
+        self
+    }
+
+    /// Set `module`.
+    #[must_use]
+    pub fn module(mut self, module: Option<String>) -> Self {
+        self.module = module;
+        self
+    }
+
+    /// Set `source`.
+    #[must_use]
+    pub fn source(mut self, source: Option<SourceLocation>) -> Self {
+        self.source = source;
+        self
+    }
+
+    /// Set `thread`.
+    #[must_use]
+    pub fn thread(mut self, thread: Option<String>) -> Self {
+        self.thread = thread;
+        self
+    }
+
+    /// Set `task`.
+    #[must_use]
+    pub fn task(mut self, task: Option<String>) -> Self {
+        self.task = task;
+        self
+    }
+
+    /// Set `correlation_id`.
+    #[must_use]
+    pub fn correlation_id(mut self, correlation_id: Option<String>) -> Self {
+        self.correlation_id = correlation_id;
+        self
+    }
+}
 /// A span an event happened in: its name and its fields as last recorded.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct SpanContext {
     pub name: String,
     pub fields: Vec<(String, Value)>,
+}
+
+impl SpanContext {
+    /// Set `name`.
+    #[must_use]
+    pub fn name(mut self, name: String) -> Self {
+        self.name = name;
+        self
+    }
+
+    /// Set `fields`.
+    #[must_use]
+    pub fn fields(mut self, fields: Vec<(String, Value)>) -> Self {
+        self.fields = fields;
+        self
+    }
 }
 impl SpanContext {
     pub fn new(name: impl Into<String>) -> Self {
@@ -135,6 +244,7 @@ pub enum SpanEvent {
     },
 }
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct StructuredEvent {
     diagnostics: Vec<crate::diagnostic::Diagnostic>,
     spans: Vec<SpanContext>,
@@ -146,6 +256,22 @@ pub struct StructuredEvent {
     hidden: Vec<String>,
     view: EventView,
     overflow: OverflowPolicy,
+}
+
+impl StructuredEvent {
+    /// Set `message`.
+    #[must_use]
+    pub fn message(mut self, message: Message) -> Self {
+        self.message = message;
+        self
+    }
+
+    /// Set `fields`.
+    #[must_use]
+    pub fn fields(mut self, fields: Vec<(String, Value)>) -> Self {
+        self.fields = fields;
+        self
+    }
 }
 impl StructuredEvent {
     pub fn new(message: Message) -> Self {

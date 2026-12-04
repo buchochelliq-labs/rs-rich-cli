@@ -30,10 +30,8 @@ type Notify = Arc<dyn Fn() + Send + Sync>;
 ///
 /// let (sink, records) = ChannelSink::<Record>::bounded(2);
 /// for message in ["one", "two", "three"] {
-///     let event = StructuredEvent::new(Message::Literal(message.into())).context(EventContext {
-///         severity: Some(Severity::Info),
-///         ..Default::default()
-///     });
+///     let event = StructuredEvent::new(Message::Literal(message.into()))
+///         .context(EventContext::default().severity(Some(Severity::Info)));
 ///     let _ = sink.emit(event);
 /// }
 /// let got: Vec<_> = records.try_iter().map(|r| r.message().unwrap().into_owned()).collect();

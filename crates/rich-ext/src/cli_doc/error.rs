@@ -35,6 +35,7 @@ pub enum CliErrorKind {
 /// );
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CliError {
     pub kind: CliErrorKind,
     /// The headline; generated from the kind and fields when empty.
@@ -51,6 +52,29 @@ pub struct CliError {
     pub usage: Option<String>,
     /// The help switch to point at (`--help`), shown as a closing tip.
     pub help_flag: Option<String>,
+}
+
+impl CliError {
+    /// Set `kind`.
+    #[must_use]
+    pub fn kind(mut self, kind: CliErrorKind) -> Self {
+        self.kind = kind;
+        self
+    }
+
+    /// Set `message`: the headline.
+    #[must_use]
+    pub fn message(mut self, message: String) -> Self {
+        self.message = message;
+        self
+    }
+
+    /// Set `possible_values`: the allowed values, for an invalid value.
+    #[must_use]
+    pub fn possible_values(mut self, possible_values: Vec<String>) -> Self {
+        self.possible_values = possible_values;
+        self
+    }
 }
 
 impl CliError {

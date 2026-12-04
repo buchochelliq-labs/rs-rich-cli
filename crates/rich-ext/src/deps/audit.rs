@@ -178,6 +178,7 @@ impl fmt::Display for Severity {
 
 /// One advisory about one package. See the [module docs](self).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Advisory {
     /// The advisory's id (`RUSTSEC-2020-0071`, `GHSA-…`); empty for a
     /// yanked version, which has none.

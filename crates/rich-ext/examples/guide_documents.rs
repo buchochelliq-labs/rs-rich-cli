@@ -135,23 +135,21 @@ fn show_registry(console: &Console) {
 // --8<-- [start:model]
 fn show_model(console: &Console) {
     // Any producer can build the shared model and draw it the same way.
-    let document = Document {
-        blocks: vec![
-            Block::Paragraph(vec![
-                Inline::text("Built by hand: "),
-                Inline::Strong(vec![Inline::text("strong")]),
-                Inline::text(", "),
-                Inline::Code("code".into()),
-                Inline::text(" and "),
-                Inline::Link {
-                    target: "https://example.com".into(),
-                    content: vec![Inline::text("a link")],
-                },
-                Inline::text("."),
-            ]),
-            Block::Rule,
-        ],
-    };
+    let document = Document::new(vec![
+        Block::Paragraph(vec![
+            Inline::text("Built by hand: "),
+            Inline::Strong(vec![Inline::text("strong")]),
+            Inline::text(", "),
+            Inline::Code("code".into()),
+            Inline::text(" and "),
+            Inline::Link {
+                target: "https://example.com".into(),
+                content: vec![Inline::text("a link")],
+            },
+            Inline::text("."),
+        ]),
+        Block::Rule,
+    ]);
     console.print(&DocumentView::new(document).hyperlinks(false));
 }
 // --8<-- [end:model]
@@ -183,25 +181,17 @@ impl DocumentFormat for TodoFormat {
                     Some(text) => (true, text),
                     None => (false, line),
                 };
-                ListItem {
-                    checkbox: Some(if done {
+                ListItem::new(vec![Block::Paragraph(vec![Inline::text(text)])])
+                    .checkbox(Some(if done {
                         Checkbox::Checked
                     } else {
                         Checkbox::Unchecked
-                    }),
-                    number: None,
-                    blocks: vec![Block::Paragraph(vec![Inline::text(text)])],
-                }
+                    }))
+                    .number(None)
             })
             .collect();
-        let list = Block::List(List {
-            kind: ListKind::Bullet,
-            items,
-        });
-        Some(rich_ext::document::Parsed {
-            document: Document { blocks: vec![list] },
-            diagnostics: Vec::new(),
-        })
+        let list = Block::List(List::new(ListKind::Bullet, items));
+        Some(rich_ext::document::Parsed::new(Document::new(vec![list])).diagnostics(Vec::new()))
     }
 }
 

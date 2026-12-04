@@ -9,24 +9,9 @@ impl Widget for Grid {
         let style = rich::Style::parse("bold red")
             .unwrap()
             .with_link("https://example.test/");
-        let mut cells = vec![
-            PremeasuredCell {
-                text: "",
-                width: 0,
-                style: Some(&style)
-            };
-            301
-        ];
-        cells[0] = PremeasuredCell {
-            text: &text,
-            width: 301,
-            style: Some(&style),
-        };
-        cells.push(PremeasuredCell {
-            text: "X",
-            width: 1,
-            style: None,
-        });
+        let mut cells = vec![PremeasuredCell::new("", 0).style(Some(&style)); 301];
+        cells[0] = PremeasuredCell::new(&text, 301).style(Some(&style));
+        cells.push(PremeasuredCell::new("X", 1));
         canvas.write_premeasured(&cells).unwrap();
         assert_eq!(canvas.cell(0, 0).unwrap().symbol(), text);
         assert_eq!(canvas.cell(0, 0).unwrap().width(), 301);
@@ -86,11 +71,7 @@ fn premeasured_existing_layout_caps_canvas_at_500_by_200() {
         fn draw(&mut self, _cx: &mut DrawCx, canvas: &mut Canvas) {
             self.0.set((canvas.width(), canvas.height()));
             let mut cells = vec![
-                PremeasuredCell {
-                    text: " ",
-                    width: 1,
-                    style: None
-                };
+                PremeasuredCell::new(" ", 1);
                 usize::from(canvas.width()) * usize::from(canvas.height())
             ];
             cells[0].text = "X";
@@ -197,11 +178,7 @@ fn premeasured_inline_later_round_rolls_back_unsent_painter_state() {
         fn draw(&mut self, _cx: &mut DrawCx, canvas: &mut Canvas) {
             if self.0.get() {
                 canvas
-                    .write_premeasured(&[PremeasuredCell {
-                        text: "字",
-                        width: 1,
-                        style: None,
-                    }])
+                    .write_premeasured(&[PremeasuredCell::new("字", 1)])
                     .unwrap();
             } else {
                 canvas.print(0, 0, "A", None);
@@ -240,11 +217,7 @@ fn premeasured_inline_rollback_keeps_style_ids_valid_until_frame_success() {
                     self.0.set(2);
                 }
                 _ => canvas
-                    .write_premeasured(&[PremeasuredCell {
-                        text: "字",
-                        width: 1,
-                        style: None,
-                    }])
+                    .write_premeasured(&[PremeasuredCell::new("字", 1)])
                     .unwrap(),
             }
         }
@@ -285,11 +258,7 @@ fn premeasured_inline_final_repaint_failure_still_restores_the_terminal() {
         fn draw(&mut self, _cx: &mut DrawCx, canvas: &mut Canvas) {
             if self.0.get() {
                 canvas
-                    .write_premeasured(&[PremeasuredCell {
-                        text: "字",
-                        width: 1,
-                        style: None,
-                    }])
+                    .write_premeasured(&[PremeasuredCell::new("字", 1)])
                     .unwrap();
             } else {
                 canvas.print(0, 0, "A", Some(&rich::Style::parse("red").unwrap()));

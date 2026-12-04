@@ -26,6 +26,7 @@ pub enum Window {
 
 /// Counters for a [`StreamingTable`]'s render cache.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RenderStats {
     /// Frames rendered.
     pub frames: u64,

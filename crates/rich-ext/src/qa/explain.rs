@@ -67,6 +67,7 @@ impl EventKind {
 
 /// One explained decision.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Event {
     pub kind: EventKind,
     /// 1-based target output lines concerned (may be empty).
@@ -94,6 +95,7 @@ impl Event {
 
 /// Everything [`explain`] found.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Explanation {
     pub width: usize,
     /// `measure().maximum` at an unconstrained width.

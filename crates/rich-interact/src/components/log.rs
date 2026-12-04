@@ -1197,12 +1197,11 @@ mod tests {
         use rich_ext::log_stream::ChannelSink;
 
         let (sink, receiver) = ChannelSink::<LogEvent>::bounded(8);
-        let event =
-            StructuredEvent::new(Message::Literal("disk full".into())).context(EventContext {
-                severity: Some(Severity::Error),
-                target: Some("store".into()),
-                ..Default::default()
-            });
+        let event = StructuredEvent::new(Message::Literal("disk full".into())).context(
+            EventContext::default()
+                .severity(Some(Severity::Error))
+                .target(Some("store".into())),
+        );
         sink.emit(event).unwrap();
         let view = LogView::new().source(receiver);
         let frames = run(

@@ -137,6 +137,7 @@ impl ArtifactKind {
 
 /// One crate's (or binary's) size.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SizeEntry {
     /// The crate's name, or the binary's.
     pub name: String,
@@ -202,6 +203,7 @@ pub enum SizeSource {
 /// How [`Sizes::from_target_dir`] reads a target directory.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct SizeOptions {
     /// The profile: `dev` (the default, `debug/`), `release`, `test`,
     /// `bench`, or a custom profile's name. Without one, `debug/` is read

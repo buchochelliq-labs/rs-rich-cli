@@ -1412,21 +1412,9 @@ mod premeasured_canvas_tests {
     fn premeasured_canvas_keeps_invalid_damage_and_records_expanded_success() {
         let mut screen = Screen::new(3, 1);
         let cells = [
-            PremeasuredCell {
-                text: "opaque",
-                width: 3,
-                style: None,
-            },
-            PremeasuredCell {
-                text: "",
-                width: 0,
-                style: None,
-            },
-            PremeasuredCell {
-                text: "",
-                width: 0,
-                style: None,
-            },
+            PremeasuredCell::new("opaque", 3),
+            PremeasuredCell::new("", 0),
+            PremeasuredCell::new("", 0),
         ];
         screen.write_premeasured(screen.area(), &cells).unwrap();
         let before = *screen.cell(0, 0);
@@ -1440,11 +1428,7 @@ mod premeasured_canvas_tests {
         assert!(canvas.written.is_empty());
         assert_eq!(*canvas.screen.cell(0, 0), before);
         canvas
-            .write_premeasured(&[PremeasuredCell {
-                text: "X",
-                width: 1,
-                style: None,
-            }])
+            .write_premeasured(&[PremeasuredCell::new("X", 1)])
             .unwrap();
         assert_eq!(*canvas.written, [Rect::new(0, 0, 3, 1)]);
         assert_eq!(canvas.screen.cell(0, 0).text(), " ");

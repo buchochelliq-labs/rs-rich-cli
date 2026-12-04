@@ -105,6 +105,7 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAllocator<A> {
 
 /// Counter readings; subtract two with [`since`](Self::since).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct AllocStats {
     /// Allocations (a `realloc` counts as one, and as one deallocation).
     pub allocations: u64,
@@ -140,6 +141,7 @@ impl AllocStats {
 
 /// Summary statistics of a set of durations.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Timing {
     pub samples: usize,
     pub mean: Duration,
@@ -179,6 +181,7 @@ impl Timing {
 /// What [`profile`] runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct ProfileOptions {
     /// Render width (default: the console's width).
     pub width: Option<usize>,
@@ -188,6 +191,15 @@ pub struct ProfileOptions {
     pub warmup: usize,
     /// `(width, height)` of a Live-like frame to cost, if any.
     pub frame: Option<(usize, usize)>,
+}
+
+impl ProfileOptions {
+    /// Set `warmup`: untimed iterations first (default 2).
+    #[must_use]
+    pub fn warmup(mut self, warmup: usize) -> Self {
+        self.warmup = warmup;
+        self
+    }
 }
 
 impl Default for ProfileOptions {
@@ -218,6 +230,7 @@ impl ProfileOptions {
 
 /// The cost of one Live-like refresh.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct FrameCost {
     pub width: usize,
     pub height: usize,
@@ -229,6 +242,7 @@ pub struct FrameCost {
 
 /// What [`profile`] measured.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Profile {
     pub width: usize,
     pub iterations: usize,

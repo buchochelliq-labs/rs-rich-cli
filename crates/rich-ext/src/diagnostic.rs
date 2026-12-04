@@ -74,12 +74,36 @@ impl Level {
 
 /// A place in a file: `path:line:column`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
 pub struct Location {
     pub path: String,
     /// The 1-based line.
     pub line: Option<usize>,
     /// The 1-based column.
     pub column: Option<usize>,
+}
+
+impl Location {
+    /// Set `path`.
+    #[must_use]
+    pub fn path(mut self, path: String) -> Self {
+        self.path = path;
+        self
+    }
+
+    /// Set `line`: the 1-based line.
+    #[must_use]
+    pub fn line(mut self, line: Option<usize>) -> Self {
+        self.line = line;
+        self
+    }
+
+    /// Set `column`: the 1-based column.
+    #[must_use]
+    pub fn column(mut self, column: Option<usize>) -> Self {
+        self.column = column;
+        self
+    }
 }
 
 impl Location {

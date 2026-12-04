@@ -526,15 +526,14 @@ impl Frame {
             None => Vec::new(),
         };
         Ok(Frame {
-            inner: CoreFrame {
-                function,
-                path,
-                line,
-                column,
-                source,
-                metadata,
-                library,
-            },
+            inner: CoreFrame::default()
+                .function(function)
+                .path(path)
+                .line(line)
+                .column(column)
+                .source(source)
+                .metadata(metadata)
+                .library(library),
         })
     }
 
@@ -1486,24 +1485,21 @@ impl StructuredEvent {
         if let Some(hidden) = hide_fields {
             event = event.hide_fields(common::strings(hidden)?);
         }
-        let source = path.map(|path| SourceLocation {
-            path,
-            line: line.unwrap_or(0),
-            column,
-        });
+        let source = path.map(|path| SourceLocation::new(path, line.unwrap_or(0)).column(column));
         event = event
             .view(self::view(view)?)
             .overflow(overflow_policy(overflow)?)
-            .context(EventContext {
-                timestamp,
-                severity: severity.map(self::severity).transpose()?,
-                target,
-                module,
-                source,
-                thread,
-                task,
-                correlation_id,
-            });
+            .context(
+                EventContext::default()
+                    .timestamp(timestamp)
+                    .severity(severity.map(self::severity).transpose()?)
+                    .target(target)
+                    .module(module)
+                    .source(source)
+                    .thread(thread)
+                    .task(task)
+                    .correlation_id(correlation_id),
+            );
         if let Some(spans) = spans {
             let spans: PyResult<Vec<_>> = spans.try_iter()?.map(|s| span_arg(&s?)).collect();
             event = event.spans(spans?);

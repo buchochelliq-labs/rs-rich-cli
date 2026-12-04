@@ -37,6 +37,7 @@ use super::{
 
 /// What [`stress`] renders.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct StressOptions {
     /// Default `1, 2, 3, 4, 10, 20, 40, 80, 120, 200`.
     pub widths: Vec<usize>,
@@ -48,6 +49,36 @@ pub struct StressOptions {
     pub line_tolerance: usize,
     /// Also report renders that fit below the measured minimum.
     pub strict_minimum: bool,
+}
+
+impl StressOptions {
+    /// Set `heights`: default `None` (unset), 5 and 24.
+    #[must_use]
+    pub fn heights(mut self, heights: Vec<Option<usize>>) -> Self {
+        self.heights = heights;
+        self
+    }
+
+    /// Set `unicode`: render for a unicode terminal (default `true`).
+    #[must_use]
+    pub fn unicode(mut self, unicode: bool) -> Self {
+        self.unicode = unicode;
+        self
+    }
+
+    /// Set `line_tolerance`: extra lines allowed when the width grows (default 1).
+    #[must_use]
+    pub fn line_tolerance(mut self, line_tolerance: usize) -> Self {
+        self.line_tolerance = line_tolerance;
+        self
+    }
+
+    /// Set `strict_minimum`: also report renders that fit below the measured minimum.
+    #[must_use]
+    pub fn strict_minimum(mut self, strict_minimum: bool) -> Self {
+        self.strict_minimum = strict_minimum;
+        self
+    }
 }
 
 impl Default for StressOptions {
@@ -99,6 +130,7 @@ impl IssueKind {
 
 /// One failure at one size.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Issue {
     pub width: usize,
     pub height: Option<usize>,
@@ -108,6 +140,7 @@ pub struct Issue {
 
 /// Everything [`stress`] found; renders as a table and a summary.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct StressReport {
     /// Renders attempted.
     pub renders: usize,

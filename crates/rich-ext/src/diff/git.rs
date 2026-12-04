@@ -63,6 +63,7 @@ pub enum LineKind {
 
 /// One line of a hunk, with its line numbers on each side.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PatchLine {
     pub kind: LineKind,
     /// The text, without the leading marker or newline.
@@ -75,6 +76,7 @@ pub struct PatchLine {
 
 /// A hunk: `@@ -old_start,old_len +new_start,new_len @@ section`.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PatchHunk {
     pub old_start: usize,
     pub old_len: usize,
@@ -112,6 +114,7 @@ impl PatchHunk {
 
 /// One file's changes.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FilePatch {
     /// The old path, `None` for an added file.
     pub old_path: Option<String>,
@@ -545,6 +548,7 @@ pub fn parse_unified(input: &str) -> Result<Patch, ParseError> {
 
 /// A note attached to a line of the new side, shown under it.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Annotation {
     pub path: String,
     /// The 1-based line on the new side.

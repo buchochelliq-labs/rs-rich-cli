@@ -6,6 +6,7 @@ use super::Record;
 
 /// A run of identical records: how many, and when the last one was.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Repeat {
     /// The records in the run, the shown first one included: at least 2.
     pub count: usize,

@@ -1,10 +1,41 @@
 //! Bounded allocation independent of the faithful core ratio resolver.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Constraint {
     pub min: usize,
     pub max: Option<usize>,
     pub preferred: Option<usize>,
     pub flex: usize,
+}
+
+impl Constraint {
+    /// Set `min`.
+    #[must_use]
+    pub fn min(mut self, min: usize) -> Self {
+        self.min = min;
+        self
+    }
+
+    /// Set `max`.
+    #[must_use]
+    pub fn max(mut self, max: Option<usize>) -> Self {
+        self.max = max;
+        self
+    }
+
+    /// Set `preferred`.
+    #[must_use]
+    pub fn preferred(mut self, preferred: Option<usize>) -> Self {
+        self.preferred = preferred;
+        self
+    }
+
+    /// Set `flex`.
+    #[must_use]
+    pub fn flex(mut self, flex: usize) -> Self {
+        self.flex = flex;
+        self
+    }
 }
 impl Default for Constraint {
     fn default() -> Self {

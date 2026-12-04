@@ -98,6 +98,7 @@ pub const STYLES: &[(&str, &str)] = &[
 
 /// One entry of a log stream. See the [module docs](self).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Record {
     /// The fields under the names the input gave them, in input order. A
     /// line no parser read has one, `message`.
@@ -256,11 +257,11 @@ impl Record {
     ///
     /// let event = StructuredEvent::new(Message::Literal("connected".into()))
     ///     .field("port", Value::Unsigned(5432))
-    ///     .context(EventContext {
-    ///         severity: Some(Severity::Warn),
-    ///         target: Some("db::pool".into()),
-    ///         ..Default::default()
-    ///     });
+    ///     .context(
+    ///         EventContext::default()
+    ///             .severity(Some(Severity::Warn))
+    ///             .target(Some("db::pool".into())),
+    ///     );
     /// let record = Record::from_event(&event);
     /// assert_eq!(record.message().as_deref(), Some("connected"));
     /// assert_eq!(record.severity(), Some(Severity::Warn));

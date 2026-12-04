@@ -180,6 +180,7 @@ pub fn control_picture(c: char, ascii: bool) -> Option<String> {
 
 /// One grapheme cluster, or one invalid UTF-8 sequence.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Cluster {
     /// Byte offset in the input.
     pub offset: usize,
@@ -270,6 +271,7 @@ impl Cluster {
 
 /// Totals over the whole input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub struct Summary {
     pub bytes: usize,
     pub code_points: usize,

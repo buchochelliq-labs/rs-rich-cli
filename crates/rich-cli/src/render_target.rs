@@ -5,9 +5,6 @@ use rich_ext::environment::ConsoleEnvironment;
 use rich_ext::target::{RenderTarget, TargetKind};
 use std::sync::Arc;
 
-// A report is filled in field by field from its default, not with a struct
-// literal: it is an output record that may become `#[non_exhaustive]`.
-#[allow(clippy::field_reassign_with_default)]
 pub(super) fn observe(console: &Console, overrides: &Overrides) -> Report {
     // What the built console resolved, observed; then the CLI's sixel
     // heuristic; then the caller's overrides, through the one detector's
@@ -15,20 +12,22 @@ pub(super) fn observe(console: &Console, overrides: &Overrides) -> Report {
     fn observed<T>(value: T, reason: &str) -> Field<T> {
         Field::new(value, Origin::Observed, reason)
     }
-    let mut report = Report::default();
-    report.width = observed(console.width(), "the console's width");
-    report.height = observed(console.height(), "the console's height");
-    report.interactive = observed(console.is_terminal(), "the console is a terminal");
     // `no_color` strips colour on output without clearing the colour
     // system (upstream's model), so colour reaches the target only when
     // both allow it.
-    report.color = observed(
-        ColorDepth::from_color_system(console.color_system().filter(|_| !console.no_color())),
-        "the console's colour system",
-    );
-    report.unicode = observed(!console.ascii_only(), "the console is not ASCII-only");
-    report.hyperlinks = observed(console.is_terminal(), "the console is a terminal");
-    report.sixel = observed(false, "no Sixel heuristic matched");
+    let color =
+        ColorDepth::from_color_system(console.color_system().filter(|_| !console.no_color()));
+    let mut report = Report::default()
+        .width(observed(console.width(), "the console's width"))
+        .height(observed(console.height(), "the console's height"))
+        .interactive(observed(console.is_terminal(), "the console is a terminal"))
+        .color(observed(color, "the console's colour system"))
+        .unicode(observed(
+            !console.ascii_only(),
+            "the console is not ASCII-only",
+        ))
+        .hyperlinks(observed(console.is_terminal(), "the console is a terminal"))
+        .sixel(observed(false, "no Sixel heuristic matched"));
     #[cfg(feature = "art")]
     if console.is_terminal() && rich_art::sixel::is_probably_supported() {
         report.sixel = Field::new(true, Origin::Inferred, "rich-art's Sixel heuristic");
@@ -104,10 +103,9 @@ mod tests {
             &Console::builder()
                 .color_system(Some(ColorSystem::Truecolor))
                 .build(),
-            &Overrides {
-                color: Some(ColorDepth::from_color_system(Some(ColorSystem::Windows))),
-                ..Default::default()
-            },
+            &Overrides::default().color(Some(ColorDepth::from_color_system(Some(
+                ColorSystem::Windows,
+            )))),
         );
         assert_eq!(
             configured.to_target_capabilities().color_system,

@@ -627,10 +627,7 @@ fn explain_reports_colour_unicode_links_and_capabilities() {
 
     let report = Capabilities::detect_with(
         &MapEnvironment::tty().var("TERM", "xterm-256color"),
-        &Overrides {
-            width: Some(30),
-            ..Overrides::default()
-        },
+        &Overrides::default().width(Some(30)),
     );
     let t = RenderTarget::new(
         TargetKind::Capture,
@@ -905,17 +902,14 @@ fn matrix_compares_against_approvals() {
 // ---------------------------------------------------------------------- bench
 
 fn m(name: &str, mean: f64, stddev: f64) -> Measurement {
-    Measurement {
-        name: name.into(),
-        samples: 10,
-        mean,
-        median: mean,
-        stddev,
-        p95: mean * 1.1,
-        min: mean * 0.9,
-        max: mean * 1.2,
-        unit: "ns".into(),
-    }
+    // A record `run_bench` would write, built by hand.
+    let mut m = Measurement::default();
+    m.name = name.into();
+    m.samples = 10;
+    (m.mean, m.median, m.stddev) = (mean, mean, stddev);
+    (m.p95, m.min, m.max) = (mean * 1.1, mean * 0.9, mean * 1.2);
+    m.unit = "ns".into();
+    m
 }
 
 #[test]
@@ -954,10 +948,7 @@ fn bench_compare_verdicts() {
     assert!((c.row("slower").unwrap().change_pct.unwrap() - 20.0).abs() < 1e-9);
     assert!(c.has_regressions());
     // Without noise discounting the noisy one regresses too.
-    let strict = CompareOptions {
-        noise: rich_ext::qa::bench::Noise::Ignore,
-        ..CompareOptions::default()
-    };
+    let strict = CompareOptions::default().noise(rich_ext::qa::bench::Noise::Ignore);
     assert_eq!(
         compare(&baseline, &candidate, &strict)
             .row("noisy")

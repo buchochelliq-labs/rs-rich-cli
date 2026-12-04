@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use rich::{ColorSystem, Console, Renderable, Segment};
 use rich_ext::capabilities::{Capabilities, CapabilityReport, ColorDepth, MapEnvironment};
-use rich_ext::diff::git::{LinkProvider, PatchHunk, PatchView, TemplateLinks, parse_unified};
+use rich_ext::diff::git::{LinkProvider, PatchView, TemplateLinks, parse_unified};
 use rich_ext::env_inspect::{EnvView, is_secret_name};
 use rich_ext::hex::HexView;
 use rich_ext::source_view::SourceView;
@@ -128,14 +128,9 @@ fn hunk_headers_with_impossible_numbers_are_errors() {
     let ok = parse_unified("--- /dev/null\n+++ b/x\n@@ -0,0 +1 @@\n+x\n").unwrap();
     assert_eq!(ok.files[0].hunks[0].header(), "@@ -0,0 +1 @@");
     // A hand-built hunk never panics while formatting.
-    let hunk = PatchHunk {
-        old_start: 0,
-        old_len: 1,
-        new_start: usize::MAX,
-        new_len: usize::MAX,
-        section: String::new(),
-        lines: Vec::new(),
-    };
+    let mut hunk = ok.files[0].hunks[0].clone();
+    hunk.old_len = 1;
+    (hunk.new_start, hunk.new_len) = (usize::MAX, usize::MAX);
     let _ = hunk.header();
 }
 

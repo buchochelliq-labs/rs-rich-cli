@@ -15,6 +15,7 @@ const INLINE_LIMIT: usize = 40;
 /// Overrides for a [`TableView`].
 #[derive(Clone, Debug, Default)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct TableOptions {
     /// Show only these columns, in this order.
     pub columns: Option<Vec<String>>,
@@ -29,6 +30,15 @@ pub struct TableOptions {
     pub max_rows: Option<usize>,
     /// Cut strings (and inline nested values) to this many characters.
     pub max_string: Option<usize>,
+}
+
+impl TableOptions {
+    /// Set `headers`: header text per column key (default: the key).
+    #[must_use]
+    pub fn headers(mut self, headers: HashMap<String, String>) -> Self {
+        self.headers = headers;
+        self
+    }
 }
 
 impl TableOptions {

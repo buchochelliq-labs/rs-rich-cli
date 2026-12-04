@@ -144,11 +144,28 @@ impl Threshold {
 
 /// What counts as a change. See the [module docs](self).
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Thresholds {
     /// The percentage of its baseline a unit must change by.
     pub percent: f64,
     /// The amount (seconds or bytes) it must also change by.
     pub absolute: f64,
+}
+
+impl Thresholds {
+    /// Set `percent`: the percentage of its baseline a unit must change by.
+    #[must_use]
+    pub fn percent(mut self, percent: f64) -> Self {
+        self.percent = percent;
+        self
+    }
+
+    /// Set `absolute`: the amount (seconds or bytes) it must also change by.
+    #[must_use]
+    pub fn absolute(mut self, absolute: f64) -> Self {
+        self.absolute = absolute;
+        self
+    }
 }
 
 impl Thresholds {
@@ -279,6 +296,7 @@ impl Verdict {
 
 /// One unit in both reports.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Row {
     pub key: String,
     pub baseline: Option<f64>,

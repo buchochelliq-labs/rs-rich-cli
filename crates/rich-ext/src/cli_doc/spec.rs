@@ -73,6 +73,7 @@ impl<V: Into<String>, H: Into<String>> From<(V, H)> for Choice {
 /// ```
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
+#[non_exhaustive]
 pub struct ArgSpec {
     /// A stable identifier; also the default value name.
     pub id: String,
@@ -107,6 +108,29 @@ pub struct ArgSpec {
     /// declares it, so completions offer it there too (clap's
     /// `Arg::global`).
     pub global: bool,
+}
+
+impl ArgSpec {
+    /// Set `id`: A stable identifier.
+    #[must_use]
+    pub fn id(mut self, id: String) -> Self {
+        self.id = id;
+        self
+    }
+
+    /// Set `short_aliases`: extra short names, without the dash (`-J` beside `-j`).
+    #[must_use]
+    pub fn short_aliases(mut self, short_aliases: Vec<char>) -> Self {
+        self.short_aliases = short_aliases;
+        self
+    }
+
+    /// Set `aliases`: extra long names, without dashes.
+    #[must_use]
+    pub fn aliases(mut self, aliases: Vec<String>) -> Self {
+        self.aliases = aliases;
+        self
+    }
 }
 
 impl ArgSpec {
@@ -357,6 +381,7 @@ pub struct HeadingNote {
 /// ```
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
+#[non_exhaustive]
 pub struct CommandSpec {
     pub name: String,
     /// The executable name, when it differs from `name`.
@@ -380,6 +405,50 @@ pub struct CommandSpec {
     pub subcommand_required: bool,
     /// Hidden subcommands are left out of help, docs and completions.
     pub hidden: bool,
+}
+
+impl CommandSpec {
+    /// Set `name`.
+    #[must_use]
+    pub fn name(mut self, name: String) -> Self {
+        self.name = name;
+        self
+    }
+
+    /// Set `aliases`: other names a subcommand answers to.
+    #[must_use]
+    pub fn aliases(mut self, aliases: Vec<String>) -> Self {
+        self.aliases = aliases;
+        self
+    }
+
+    /// Set `subcommands`.
+    #[must_use]
+    pub fn subcommands(mut self, subcommands: Vec<CommandSpec>) -> Self {
+        self.subcommands = subcommands;
+        self
+    }
+
+    /// Set `examples`.
+    #[must_use]
+    pub fn examples(mut self, examples: Vec<Example>) -> Self {
+        self.examples = examples;
+        self
+    }
+
+    /// Set `sections`.
+    #[must_use]
+    pub fn sections(mut self, sections: Vec<Section>) -> Self {
+        self.sections = sections;
+        self
+    }
+
+    /// Set `heading_notes`.
+    #[must_use]
+    pub fn heading_notes(mut self, heading_notes: Vec<HeadingNote>) -> Self {
+        self.heading_notes = heading_notes;
+        self
+    }
 }
 
 impl CommandSpec {

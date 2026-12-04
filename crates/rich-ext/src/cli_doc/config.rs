@@ -19,6 +19,7 @@ pub struct ConfigSource {
 /// One configurable setting.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
+#[non_exhaustive]
 pub struct ConfigEntry {
     pub key: String,
     /// The value type as users write it: `integer`, `string`, `bool`,
@@ -31,6 +32,22 @@ pub struct ConfigEntry {
     /// The command-line flag that sets it.
     pub flag: Option<String>,
     pub description: String,
+}
+
+impl ConfigEntry {
+    /// Set `key`.
+    #[must_use]
+    pub fn key(mut self, key: String) -> Self {
+        self.key = key;
+        self
+    }
+
+    /// Set `kind`: the value type as users write it: `integer`, `string`, `bool`, `enum`, `path`, `list`, .
+    #[must_use]
+    pub fn kind(mut self, kind: String) -> Self {
+        self.kind = kind;
+        self
+    }
 }
 
 impl ConfigEntry {

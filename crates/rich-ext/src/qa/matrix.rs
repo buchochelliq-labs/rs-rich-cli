@@ -32,6 +32,7 @@ use crate::testing::RenderSnapshot;
 
 /// A named set of capabilities.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CapabilityProfile {
     pub name: String,
     /// Colour, unicode and hyperlinks come from here; unset fields mean
@@ -183,6 +184,7 @@ pub enum CellStatus {
 
 /// One fixture under one profile.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Cell {
     pub fixture: String,
     pub profile: String,
@@ -191,6 +193,7 @@ pub struct Cell {
 
 /// The grid [`run`] produces.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MatrixReport {
     pub width: usize,
     pub fixtures: Vec<String>,

@@ -113,10 +113,7 @@ fn status_line(policy: &AccessibilityPolicy, ok: bool, message: &str) -> String 
 
 fn show_status_lines(console: &Console) {
     for set in [SymbolSet::Unicode, SymbolSet::Ascii, SymbolSet::Words] {
-        let policy = AccessibilityPolicy {
-            status_symbols: set,
-            ..AccessibilityPolicy::default()
-        };
+        let policy = AccessibilityPolicy::default().status_symbols(set);
         let line = format!(
             "{:<8} {}   {}",
             format!("{set:?}"),
@@ -143,11 +140,7 @@ fn app_theme() -> Theme {
 }
 
 fn show_contrast(console: &Console) {
-    let options = CheckOptions {
-        // Pairs that must stay distinguishable from each other.
-        groups: vec![vec!["app.ok".into(), "app.fail".into()]],
-        ..CheckOptions::default()
-    };
+    let options = CheckOptions::default().groups(vec![vec!["app.ok".into(), "app.fail".into()]]);
     let findings = check_theme(&app_theme(), &options);
     for finding in &findings {
         if let FindingKind::LowContrast { ratio, .. } = finding.kind {

@@ -46,10 +46,9 @@ fn kitty_app(engine: FakeEngine) -> rich_intuituive::App {
         options(Images::Kitty),
         rich_intuituive::ImagePresentation::new(
             Pixels::Kitty,
-            rich_intuituive::KittyFeatures {
-                unicode_placeholders: true,
-                native_animation: true,
-            },
+            rich_intuituive::KittyFeatures::default()
+                .unicode_placeholders(true)
+                .native_animation(true),
             rich_intuituive::PixelFormats::cells().with(Pixels::Kitty),
         ),
     )

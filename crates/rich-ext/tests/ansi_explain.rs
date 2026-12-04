@@ -320,16 +320,24 @@ fn controls_c1_and_invalid_sequences() {
         ("\x1b(", "truncated escape sequence at end of input"),
     ] {
         let e = explain(input);
+        let [
+            Spanned {
+                offset, len, token, ..
+            },
+        ] = e.tokens.as_slice()
+        else {
+            panic!("{input:?}: {:?}", e.tokens)
+        };
         assert_eq!(
-            e.tokens,
-            [Spanned {
-                offset: 0,
-                len: input.len(),
-                token: Token::Invalid {
+            (*offset, *len, token),
+            (
+                0,
+                input.len(),
+                &Token::Invalid {
                     raw: input.into(),
                     reason: reason.into()
                 }
-            }],
+            ),
             "{input:?}"
         );
     }

@@ -97,6 +97,7 @@ impl SearchQuery {
 
 /// One hit.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct SearchMatch<'a> {
     pub path: Path,
     pub node: &'a Node,

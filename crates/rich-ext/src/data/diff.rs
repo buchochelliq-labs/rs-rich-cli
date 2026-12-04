@@ -18,6 +18,7 @@ pub enum ChangeKind {
 
 /// One difference.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Change {
     pub path: Path,
     pub kind: ChangeKind,

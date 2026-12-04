@@ -169,6 +169,7 @@ pub enum XmlKind {
 
 /// Where a node came from and what the source said about it.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Meta {
     /// The node's position (for a map entry, its key's).
     pub position: Option<Position>,

@@ -319,13 +319,11 @@ fn override_variables_and_struct_overrides_win() {
     );
 
     // Struct overrides beat everything, variables included.
-    let overrides = Overrides {
-        color: Some(ColorDepth::TrueColor),
-        width: Some(33),
-        interactive: Some(false),
-        graphics: Some(Graphics::Kitty),
-        ..Overrides::default()
-    };
+    let overrides = Overrides::default()
+        .color(Some(ColorDepth::TrueColor))
+        .width(Some(33))
+        .interactive(Some(false))
+        .graphics(Some(Graphics::Kitty));
     let r = Capabilities::detect_with(&e, &overrides);
     assert_eq!(r.color.value, ColorDepth::TrueColor);
     assert_eq!(r.color.origin, Origin::Override);
@@ -430,10 +428,7 @@ fn fidelity_selection_matrix() {
         Fidelity::select(&top, &p.ceiling(Fidelity::Styled)),
         Fidelity::Styled
     );
-    let no_anim = Policy {
-        allow_animation: false,
-        ..p
-    };
+    let no_anim = p.allow_animation(false);
     assert_eq!(Fidelity::select(&top, &no_anim), Fidelity::Rich);
     let bottom = f(false, false, false, false);
     assert_eq!(

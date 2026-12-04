@@ -107,12 +107,29 @@ impl std::error::Error for ConformanceError {}
 
 /// Which checks to run. [`check`] runs them all.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Options {
     /// Also run every theme the adapter lists (otherwise only its default and,
     /// if listed, `ansi_dark`).
     pub all_themes: bool,
     /// Run the scaling check. It highlights 11,000 lines several times.
     pub scaling: bool,
+}
+
+impl Options {
+    /// Set `all_themes`: also run every theme the adapter lists (otherwise only its default and, if listed, `ansi_dark`).
+    #[must_use]
+    pub fn all_themes(mut self, all_themes: bool) -> Self {
+        self.all_themes = all_themes;
+        self
+    }
+
+    /// Set `scaling`: run the scaling check.
+    #[must_use]
+    pub fn scaling(mut self, scaling: bool) -> Self {
+        self.scaling = scaling;
+        self
+    }
 }
 
 impl Default for Options {

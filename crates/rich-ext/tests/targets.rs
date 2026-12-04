@@ -119,11 +119,11 @@ fn capability_overrides_keep_configuration_and_inference_distinct() {
     report.unicode = Field::new(true, Origin::Observed, "unicode");
     report.hyperlinks = Field::new(true, Origin::Observed, "hyperlinks");
     report.sixel = Field::new(true, Origin::Inferred, "the sixel heuristic");
-    report.apply(&Overrides {
-        width: Some(42),
-        color: Some(ColorDepth::None),
-        ..Default::default()
-    });
+    report.apply(
+        &Overrides::default()
+            .width(Some(42))
+            .color(Some(ColorDepth::None)),
+    );
     let caps = report.to_target_capabilities();
     assert_eq!(caps.width, 42);
     assert_eq!(caps.height, 25);
@@ -169,10 +169,11 @@ fn the_legacy_windows_colour_system_survives_the_detector() {
 
     let mut configured = Report::default();
     configured.color = Field::new(ColorDepth::TrueColor, Origin::Observed, "observed");
-    configured.apply(&Overrides {
-        color: Some(ColorDepth::from_color_system(Some(ColorSystem::Windows))),
-        ..Default::default()
-    });
+    configured.apply(
+        &Overrides::default().color(Some(ColorDepth::from_color_system(Some(
+            ColorSystem::Windows,
+        )))),
+    );
     assert_eq!(configured.color.origin, Origin::Override);
     assert_eq!(
         configured.to_target_capabilities().color_system,

@@ -81,10 +81,7 @@ fn regions_leave_the_bytes_alone() {
             console.segments_to_string(&plain),
             "{name}"
         );
-        let without = HtmlOptions {
-            regions: false,
-            ..HtmlOptions::default()
-        };
+        let without = HtmlOptions::default().regions(false);
         assert_eq!(
             frame.to_html(&without),
             Frame::from_segments(&plain).to_html(&without),
@@ -104,20 +101,12 @@ fn without_regions_export_matches_core() {
             rich::export::export_html_inline(&segments, &DEFAULT_TERMINAL_THEME),
             "{name}: inline HTML"
         );
-        let classes = HtmlOptions {
-            inline_styles: false,
-            ..HtmlOptions::default()
-        };
+        let classes = HtmlOptions::default().inline_styles(false);
         let core = rich::export::export_html_classes(&segments, &DEFAULT_TERMINAL_THEME);
         // Core writes a link's URL as it is; a frame escapes it for the
         // attribute. These URLs need no escaping, so the two agree.
         assert_eq!(frame.to_html(&classes), core, "{name}: class HTML");
-        let options = SvgOptions {
-            title: name,
-            unique_id: "t",
-            width: Some(48),
-            ..SvgOptions::default()
-        };
+        let options = SvgOptions::default().title(name).unique_id("t").width(48);
         let svg = frame.to_svg(&options);
         let core = rich::svg::export_svg(&segments, &SVG_EXPORT_THEME, name, "t", 48);
         // Core drops links from SVG; a frame wraps linked text in `<a>`.
@@ -179,11 +168,7 @@ fn export_fixtures() {
         })
         .collect();
     let html = frame.to_html(&HtmlOptions::default());
-    let svg = frame.to_svg(&SvgOptions {
-        title: "Export",
-        unique_id: "fixture",
-        ..SvgOptions::default()
-    });
+    let svg = frame.to_svg(&SvgOptions::default().title("Export").unique_id("fixture"));
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/frame_export");
     let update = std::env::var_os("UPDATE_SNAPSHOTS").is_some();
     for (file, got) in [

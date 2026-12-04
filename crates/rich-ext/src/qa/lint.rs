@@ -105,6 +105,7 @@ impl Rule {
 
 /// One problem.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct LintFinding {
     pub rule: Rule,
     pub severity: Severity,
@@ -135,6 +136,7 @@ impl LintFinding {
 /// The target a render is linted for.
 #[derive(Clone, Debug)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct LintOptions {
     /// Widths to render at (default 20, 40, 80). Output checks use the widest.
     pub widths: Vec<usize>,
@@ -148,6 +150,15 @@ pub struct LintOptions {
     pub layout: bool,
     /// Theme to render with (default the extended theme).
     pub theme: Theme,
+}
+
+impl LintOptions {
+    /// Set `theme`: theme to render with (default the extended theme).
+    #[must_use]
+    pub fn theme(mut self, theme: Theme) -> Self {
+        self.theme = theme;
+        self
+    }
 }
 
 impl Default for LintOptions {
@@ -698,6 +709,7 @@ fn edit_distance(a: &str, b: &str) -> usize {
 
 /// Findings as a table, a summary and JSON.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct LintReport {
     pub findings: Vec<LintFinding>,
 }

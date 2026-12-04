@@ -62,12 +62,10 @@ fn show_ci(console: &Console) {
 // --8<-- [start:overrides]
 fn with_overrides() -> Report {
     // What a `--color 256 --ascii` command line might set: applied last.
-    let overrides = Overrides {
-        color: Some(ColorDepth::Ansi256),
-        unicode: Some(false),
-        width: Some(40),
-        ..Overrides::default()
-    };
+    let overrides = Overrides::default()
+        .color(Some(ColorDepth::Ansi256))
+        .unicode(Some(false))
+        .width(Some(40));
     let report = Capabilities::detect_with(&wezterm(), &overrides);
     assert_eq!(report.color.origin, Origin::Override);
     for (name, value, origin, reason) in report.rows() {

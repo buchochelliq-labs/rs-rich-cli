@@ -102,12 +102,12 @@ impl TraceParser for TinyParser {
         for line in lines {
             let (function, place) = line.trim().strip_prefix("at ")?.split_once(" (")?;
             let (path, line) = place.trim_end_matches(')').rsplit_once(':')?;
-            trace.frames.push(Frame {
-                function: Some(function.into()),
-                path: Some(path.into()),
-                line: line.parse().ok(),
-                ..Frame::default()
-            });
+            trace.frames.push(
+                Frame::default()
+                    .function(Some(function.into()))
+                    .path(Some(path.into()))
+                    .line(line.parse().ok()),
+            );
         }
         trace.frames.reverse(); // most recent call last, like every parser
         Some(trace)

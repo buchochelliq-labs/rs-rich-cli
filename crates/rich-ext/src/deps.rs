@@ -245,6 +245,7 @@ impl std::error::Error for DepsError {}
 
 /// A package in the graph.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Package {
     /// Cargo's package id.
     pub id: String,
@@ -295,6 +296,7 @@ impl DepKind {
 
 /// An edge: a dependency on [`package`](Dep::package), by index.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Dep {
     pub package: usize,
     /// The kinds it is used as, sorted; never empty.

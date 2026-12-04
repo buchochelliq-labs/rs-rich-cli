@@ -34,11 +34,11 @@ pub(super) fn event(input: &serde_json::Value) -> StructuredEvent {
             .map(|key| display(&object[key]))
             .unwrap_or_default(),
     ))
-    .context(EventContext {
-        severity,
-        timestamp: time_key.map(|key| display(&object[key])),
-        ..Default::default()
-    });
+    .context(
+        EventContext::default()
+            .severity(severity)
+            .timestamp(time_key.map(|key| display(&object[key]))),
+    );
     for (key, value) in object {
         if Some(key.as_str()) == message_key
             || Some(key.as_str()) == time_key

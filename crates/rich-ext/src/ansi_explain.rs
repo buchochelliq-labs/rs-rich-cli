@@ -18,6 +18,7 @@ use rich::{Color, Console, ConsoleOptions, Renderable, Segment, Table, Text};
 /// One SGR effect, in words.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct Effect {
     /// The parameters that produced it (`"38;5;208"`).
     pub code: String,
@@ -164,6 +165,7 @@ impl Token {
 /// A token and where it starts in the input (byte offset).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct Spanned {
     pub offset: usize,
     pub len: usize,
@@ -173,6 +175,7 @@ pub struct Spanned {
 /// The tokens of an input and the text a terminal would show.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct Explanation {
     pub tokens: Vec<Spanned>,
     pub visible_text: String,

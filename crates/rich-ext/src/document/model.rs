@@ -10,11 +10,17 @@
 
 /// A parsed document: its blocks, in order.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Document {
     pub blocks: Vec<Block>,
 }
 
 impl Document {
+    /// A document of `blocks`.
+    pub fn new(blocks: Vec<Block>) -> Self {
+        Document { blocks }
+    }
+
     /// The document's plain text, block by block: what a reader would see,
     /// without styles or markers. Handy for searching and tests.
     pub fn plain_text(&self) -> String {
@@ -191,6 +197,7 @@ impl Block {
 
 /// A heading and what an Org headline carries besides its title.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Heading {
     /// 1 to 6 as in Markdown; deeper levels draw as level 6.
     pub level: u8,
@@ -203,18 +210,70 @@ pub struct Heading {
     pub tags: Vec<String>,
 }
 
+impl Heading {
+    /// A heading of `level` (1 to 6) with `content`, and no keyword,
+    /// priority or tags.
+    pub fn new(level: u8, content: Vec<Inline>) -> Self {
+        Heading {
+            level,
+            content,
+            ..Heading::default()
+        }
+    }
+
+    /// Set `keyword`: a TODO keyword.
+    #[must_use]
+    pub fn keyword(mut self, keyword: Option<Keyword>) -> Self {
+        self.keyword = keyword;
+        self
+    }
+
+    /// Set `priority`: an Org priority cookie's letter or number.
+    #[must_use]
+    pub fn priority(mut self, priority: Option<String>) -> Self {
+        self.priority = priority;
+        self
+    }
+
+    /// Set `tags`: Org tags, without the colons.
+    #[must_use]
+    pub fn tags(mut self, tags: Vec<String>) -> Self {
+        self.tags = tags;
+        self
+    }
+}
+
 /// A TODO keyword and whether it is a done state.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Keyword {
     pub text: String,
     pub done: bool,
 }
 
+impl Keyword {
+    /// The keyword `text`, a done state if `done`.
+    pub fn new(text: impl Into<String>, done: bool) -> Self {
+        Keyword {
+            text: text.into(),
+            done,
+        }
+    }
+}
+
 /// A list and its items.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct List {
     pub kind: ListKind,
     pub items: Vec<ListItem>,
+}
+
+impl List {
+    /// A list of `items` marked by `kind`.
+    pub fn new(kind: ListKind, items: Vec<ListItem>) -> Self {
+        List { kind, items }
+    }
 }
 
 /// What marks a list's items.
@@ -233,12 +292,38 @@ pub enum ListKind {
 /// One list item: an optional checkbox, an optional explicit number, and
 /// the blocks the item holds (its text, then any nested lists or code).
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct ListItem {
     pub checkbox: Option<Checkbox>,
     /// An explicit number (Org's `[@5]` counter, AsciiDoc's `3.`); the
     /// following items count on from it.
     pub number: Option<u64>,
     pub blocks: Vec<Block>,
+}
+
+impl ListItem {
+    /// An item holding `blocks`, with no checkbox or explicit number.
+    pub fn new(blocks: Vec<Block>) -> Self {
+        ListItem {
+            checkbox: None,
+            number: None,
+            blocks,
+        }
+    }
+
+    /// Set `checkbox`: the item's checklist state.
+    #[must_use]
+    pub fn checkbox(mut self, checkbox: Option<Checkbox>) -> Self {
+        self.checkbox = checkbox;
+        self
+    }
+
+    /// Set `number`: an explicit number the following items count on from.
+    #[must_use]
+    pub fn number(mut self, number: Option<u64>) -> Self {
+        self.number = number;
+        self
+    }
 }
 
 /// A checklist item's state.
@@ -252,13 +337,22 @@ pub enum Checkbox {
 
 /// A term and the blocks that define it.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Definition {
     pub term: Vec<Inline>,
     pub blocks: Vec<Block>,
 }
 
+impl Definition {
+    /// `term`, defined by `blocks`.
+    pub fn new(term: Vec<Inline>, blocks: Vec<Block>) -> Self {
+        Definition { term, blocks }
+    }
+}
+
 /// A code or preformatted block.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct CodeBlock {
     /// The language to highlight as; `None` is plain text (or the
     /// renderer's default language).
@@ -268,17 +362,44 @@ pub struct CodeBlock {
     pub callouts: Vec<Callout>,
 }
 
+impl CodeBlock {
+    /// `code` in `language` (`None`: plain text), with no callouts.
+    pub fn new(language: Option<String>, code: impl Into<String>) -> Self {
+        CodeBlock {
+            language,
+            code: code.into(),
+            callouts: Vec::new(),
+        }
+    }
+
+    /// Set `callouts`: AsciiDoc callout markers in the code.
+    #[must_use]
+    pub fn callouts(mut self, callouts: Vec<Callout>) -> Self {
+        self.callouts = callouts;
+        self
+    }
+}
+
 /// Where a callout marker (`<1>`) sits in a code block: a 0-based line and
 /// the character range of the marker on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Callout {
     pub line: usize,
     pub start: usize,
     pub end: usize,
 }
 
+impl Callout {
+    /// A marker on 0-based `line`, at characters `start..end`.
+    pub fn new(line: usize, start: usize, end: usize) -> Self {
+        Callout { line, start, end }
+    }
+}
+
 /// A table's cells, each a run of inlines.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct TableBlock {
     pub header: Option<Vec<Vec<Inline>>>,
     pub rows: Vec<Vec<Vec<Inline>>>,
@@ -288,6 +409,44 @@ pub struct TableBlock {
     pub sections: Vec<usize>,
     /// A caption, drawn as the table's title.
     pub title: Option<Vec<Inline>>,
+}
+
+impl TableBlock {
+    /// A table of `rows`, with no header, alignment, sections or title.
+    pub fn new(rows: Vec<Vec<Vec<Inline>>>) -> Self {
+        TableBlock {
+            rows,
+            ..TableBlock::default()
+        }
+    }
+
+    /// Set `header`: the header row's cells.
+    #[must_use]
+    pub fn header(mut self, header: Option<Vec<Vec<Inline>>>) -> Self {
+        self.header = header;
+        self
+    }
+
+    /// Set `align`: per-column alignment; missing columns are left-aligned.
+    #[must_use]
+    pub fn align(mut self, align: Vec<Align>) -> Self {
+        self.align = align;
+        self
+    }
+
+    /// Set `sections`: row indexes a rule is drawn above.
+    #[must_use]
+    pub fn sections(mut self, sections: Vec<usize>) -> Self {
+        self.sections = sections;
+        self
+    }
+
+    /// Set `title`: a caption, drawn as the table's title.
+    #[must_use]
+    pub fn title(mut self, title: Option<Vec<Inline>>) -> Self {
+        self.title = title;
+        self
+    }
 }
 
 /// A table column's alignment.

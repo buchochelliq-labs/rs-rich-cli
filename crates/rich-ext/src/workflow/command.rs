@@ -123,6 +123,7 @@ impl CommandStatus {
 ///     "✔ ok $ cargo build  1.5s\n  │ Compiling demo v0.1.0\n  ! warning: unused variable `x`",
 /// );
 /// ```
+#[non_exhaustive]
 pub struct CommandRecord {
     /// The program, as shown in the header.
     pub program: String,
@@ -136,6 +137,29 @@ pub struct CommandRecord {
     pub status: CommandStatus,
     /// How long it ran (so far, while running).
     pub duration: Duration,
+}
+
+impl CommandRecord {
+    /// Set `program`: the program, as shown in the header.
+    #[must_use]
+    pub fn program(mut self, program: String) -> Self {
+        self.program = program;
+        self
+    }
+
+    /// Set `args`: the arguments.
+    #[must_use]
+    pub fn args(mut self, args: Vec<String>) -> Self {
+        self.args = args;
+        self
+    }
+
+    /// Set `lines`: output lines from both streams in the order they arrived.
+    #[must_use]
+    pub fn lines(mut self, lines: Vec<OutputLine>) -> Self {
+        self.lines = lines;
+        self
+    }
 }
 
 impl CommandRecord {

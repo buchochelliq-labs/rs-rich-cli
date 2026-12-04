@@ -43,7 +43,8 @@ use super::{Probe, plural, table_then_line};
 pub const MIN_SAMPLE: Duration = Duration::from_micros(20);
 
 /// Statistics of one benchmark, in `unit` per call.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Measurement {
     pub name: String,
     pub samples: usize,
@@ -105,6 +106,7 @@ impl Measurement {
 
 /// A benchmark to run.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Bench {
     pub name: String,
     /// Untimed running first (default 100 ms; at least one call).
@@ -199,6 +201,7 @@ pub fn bench_renderable_with(
 
 /// A set of measurements; the JSON file format (see the [module docs](self)).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct BenchRun {
     pub schema_version: u32,
     /// RFC 3339, UTC.
@@ -384,11 +387,35 @@ pub enum Noise {
 
 /// [`compare`] settings.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct CompareOptions {
     /// Changes within ±this percentage are unchanged (default 5).
     pub threshold_pct: f64,
     pub noise: Noise,
     pub statistic: Statistic,
+}
+
+impl CompareOptions {
+    /// Set `threshold_pct`: changes within ±this percentage are unchanged (default 5).
+    #[must_use]
+    pub fn threshold_pct(mut self, threshold_pct: f64) -> Self {
+        self.threshold_pct = threshold_pct;
+        self
+    }
+
+    /// Set `noise`.
+    #[must_use]
+    pub fn noise(mut self, noise: Noise) -> Self {
+        self.noise = noise;
+        self
+    }
+
+    /// Set `statistic`.
+    #[must_use]
+    pub fn statistic(mut self, statistic: Statistic) -> Self {
+        self.statistic = statistic;
+        self
+    }
 }
 
 impl Default for CompareOptions {
@@ -427,6 +454,7 @@ impl Verdict {
 
 /// One benchmark in both runs.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Row {
     pub name: String,
     pub baseline: Option<Measurement>,
@@ -438,6 +466,7 @@ pub struct Row {
 
 /// The result of [`compare`].
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Comparison {
     pub rows: Vec<Row>,
 }

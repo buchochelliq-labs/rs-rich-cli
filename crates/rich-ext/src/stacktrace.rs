@@ -37,6 +37,7 @@ pub enum Language {
 
 /// One stack frame.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Frame {
     /// The function, method or symbol, when the trace names one.
     pub function: Option<String>,
@@ -55,6 +56,57 @@ pub struct Frame {
     pub library: bool,
 }
 
+impl Frame {
+    /// Set `function`: the function, method or symbol, when the trace names one.
+    #[must_use]
+    pub fn function(mut self, function: Option<String>) -> Self {
+        self.function = function;
+        self
+    }
+
+    /// Set `path`: the source file.
+    #[must_use]
+    pub fn path(mut self, path: Option<String>) -> Self {
+        self.path = path;
+        self
+    }
+
+    /// Set `line`: the 1-based line.
+    #[must_use]
+    pub fn line(mut self, line: Option<usize>) -> Self {
+        self.line = line;
+        self
+    }
+
+    /// Set `column`: the 1-based column.
+    #[must_use]
+    pub fn column(mut self, column: Option<usize>) -> Self {
+        self.column = column;
+        self
+    }
+
+    /// Set `source`: the source line, when the trace quotes it (Python does).
+    #[must_use]
+    pub fn source(mut self, source: Option<String>) -> Self {
+        self.source = source;
+        self
+    }
+
+    /// Set `metadata`: language-specific details kept from the trace (`module`, `native`, …).
+    #[must_use]
+    pub fn metadata(mut self, metadata: Vec<(String, String)>) -> Self {
+        self.metadata = metadata;
+        self
+    }
+
+    /// Set `library`: whether the frame is in a standard library, runtime or dependency rather than the application.
+    #[must_use]
+    pub fn library(mut self, library: bool) -> Self {
+        self.library = library;
+        self
+    }
+}
+
 /// How a trace relates to its [`StackTrace::cause`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -69,6 +121,7 @@ pub enum CauseKind {
 
 /// A normalised stack trace.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct StackTrace {
     /// The source language.
     pub language: Language,
@@ -88,6 +141,64 @@ pub struct StackTrace {
     /// Where the error was raised, when the trace names it apart from the
     /// frames (a Rust panic's `panicked at` location).
     pub location: Option<Frame>,
+}
+
+impl StackTrace {
+    /// Set `language`: the source language.
+    #[must_use]
+    pub fn language(mut self, language: Language) -> Self {
+        self.language = language;
+        self
+    }
+
+    /// Set `kind`: the error type (`ValueError`, `java.io.IOException`, `panic`).
+    #[must_use]
+    pub fn kind(mut self, kind: Option<String>) -> Self {
+        self.kind = kind;
+        self
+    }
+
+    /// Set `message`: the error message.
+    #[must_use]
+    pub fn message(mut self, message: Option<String>) -> Self {
+        self.message = message;
+        self
+    }
+
+    /// Set `frames`: frames, most recent call last.
+    #[must_use]
+    pub fn frames(mut self, frames: Vec<Frame>) -> Self {
+        self.frames = frames;
+        self
+    }
+
+    /// Set `cause`: the error this one came from.
+    #[must_use]
+    pub fn cause(mut self, cause: Option<Box<StackTrace>>) -> Self {
+        self.cause = cause;
+        self
+    }
+
+    /// Set `cause_kind`: how `cause` relates to this error.
+    #[must_use]
+    pub fn cause_kind(mut self, cause_kind: CauseKind) -> Self {
+        self.cause_kind = cause_kind;
+        self
+    }
+
+    /// Set `omitted_causes`: causes below this one that were left out because the chain was longer than [`MAX_CAUSES`].
+    #[must_use]
+    pub fn omitted_causes(mut self, omitted_causes: usize) -> Self {
+        self.omitted_causes = omitted_causes;
+        self
+    }
+
+    /// Set `location`: where the error was raised, when the trace names it apart from the frames (a Rust panic's `panicked at` location).
+    #[must_use]
+    pub fn location(mut self, location: Option<Frame>) -> Self {
+        self.location = location;
+        self
+    }
 }
 
 impl StackTrace {

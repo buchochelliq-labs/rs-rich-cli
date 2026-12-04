@@ -1650,10 +1650,9 @@ fn source_dialog_layer(modal: bool, higher: bool) {
         state.lock().unwrap().pages.insert("popup".into(), visible);
         let policy = rich_intuituive::ImagePresentation::new(
             rich_art::picture::Pixels::Kitty,
-            rich_intuituive::KittyFeatures {
-                unicode_placeholders: true,
-                native_animation: false,
-            },
+            rich_intuituive::KittyFeatures::default()
+                .unicode_placeholders(true)
+                .native_animation(false),
             rich_intuituive::PixelFormats::cells().with(rich_art::picture::Pixels::Kitty),
         );
         let mut pixels = noctiluca::app::app_with_presentation(

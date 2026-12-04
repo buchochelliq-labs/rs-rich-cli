@@ -49,12 +49,8 @@
 //! use rich_ext::deps::licenses::LicensedPackage;
 //! use rich_ext::deps::policy::{Finding, Policy};
 //!
-//! let package = |license: &str| LicensedPackage {
-//!     id: "x 1.0.0".into(),
-//!     name: "x".into(),
-//!     version: "1.0.0".into(),
-//!     license: Some(license.into()),
-//!     license_file: None,
+//! let package = |license: &str| {
+//!     LicensedPackage::new("x 1.0.0", "x", "1.0.0").license(Some(license.into()))
 //! };
 //! let policy = Policy::new().allow(["MIT", "Apache-2.0"]).deny(["GPL-3.0-only"]);
 //! assert_eq!(policy.check(&package("MIT OR GPL-3.0-only")), Finding::Allowed);
@@ -181,6 +177,7 @@ pub enum PolicyFormat {
 
 /// Licences one crate may use beyond the allow list.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PolicyException {
     /// The crate's name.
     pub name: String,
@@ -725,6 +722,7 @@ impl Severity {
 
 /// A dependency whose licence does not sit well with the root crate's.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Conflict {
     /// The root crate, `name v1.0.0`.
     pub root: String,
@@ -980,6 +978,7 @@ pub fn unpublished(metadata: &str, registries: &[String]) -> Result<HashSet<Stri
 
 /// One package the policy refused or warned about.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PolicyFinding {
     pub name: String,
     pub version: String,

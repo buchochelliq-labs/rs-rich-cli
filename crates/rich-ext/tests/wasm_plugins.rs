@@ -88,10 +88,7 @@ fn the_example_module_loads_and_its_capabilities_work() {
 fn a_module_that_loops_forever_is_stopped_by_fuel() {
     let spin = plugin(LOOPS, "(loop $l (br $l)) (i64.const 0)", "");
     let path = module("loops.wasm", &spin);
-    let limits = WasmLimits {
-        fuel: 1_000_000,
-        ..WasmLimits::default()
-    };
+    let limits = WasmLimits::default().fuel(1_000_000);
     let plugin = load_wasm(&path, &limits).unwrap();
     let started = Instant::now();
     let error = plugin.call(0, "x", 0).unwrap_err();
@@ -133,10 +130,7 @@ fn a_loop_over_memory_grow_runs_out_of_fuel_without_overflowing_the_stack() {
         "",
     );
     let path = module("grow-loop.wasm", &grow);
-    let limits = WasmLimits {
-        fuel: 5_000_000,
-        ..WasmLimits::default()
-    };
+    let limits = WasmLimits::default().fuel(5_000_000);
     let plugin = load_wasm(&path, &limits).unwrap();
     let error = std::thread::Builder::new()
         .stack_size(2 << 20)
@@ -164,10 +158,7 @@ fn a_code_section_with_bytes_but_no_functions_is_refused() {
 
 #[test]
 fn a_module_that_asks_for_too_much_memory_is_refused() {
-    let limits = WasmLimits {
-        memory_bytes: 4 * 1024 * 1024,
-        ..WasmLimits::default()
-    };
+    let limits = WasmLimits::default().memory_bytes(4 * 1024 * 1024);
     // Declared up front: 128 pages is 8 MiB.
     let big = plugin(LOOPS, "(i64.const 0)", "").replace(
         r#"(memory (export "memory") 1)"#,
@@ -314,10 +305,7 @@ fn another_abi_major_and_bad_files_are_refused() {
         load_wasm(&dir.join("missing.wasm"), &WasmLimits::default()),
         Err(LoadError::Io { .. })
     ));
-    let limits = WasmLimits {
-        module_bytes: 4,
-        ..WasmLimits::default()
-    };
+    let limits = WasmLimits::default().module_bytes(4);
     assert!(matches!(
         load_wasm(&garbage, &limits),
         Err(LoadError::Limit { .. })
@@ -366,10 +354,7 @@ fn a_module_loads_from_bytes() {
     let plugin = load_wasm_bytes(&bytes, &label, &WasmLimits::default()).unwrap();
     assert_eq!(plugin.abi().name, "shout");
     assert_eq!(plugin.path(), label.as_path());
-    let small = WasmLimits {
-        module_bytes: 16,
-        ..WasmLimits::default()
-    };
+    let small = WasmLimits::default().module_bytes(16);
     let error = load_wasm_bytes(&bytes, &label, &small).unwrap_err();
     assert!(matches!(error, LoadError::Limit { .. }), "{error}");
     assert_eq!(error.path(), label.as_path());

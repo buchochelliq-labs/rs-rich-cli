@@ -149,6 +149,7 @@ impl FidelitySource for ConsoleFacts<'_> {
 
 /// Caller limits on [`Fidelity::select`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Policy {
     /// Never go above this level.
     pub ceiling: Option<Fidelity>,
@@ -156,6 +157,15 @@ pub struct Policy {
     pub floor: Option<Fidelity>,
     /// Allow [`Fidelity::Animated`] at all.
     pub allow_animation: bool,
+}
+
+impl Policy {
+    /// Set `allow_animation`: allow [`Fidelity::Animated`] at all.
+    #[must_use]
+    pub fn allow_animation(mut self, allow_animation: bool) -> Self {
+        self.allow_animation = allow_animation;
+        self
+    }
 }
 
 impl Default for Policy {

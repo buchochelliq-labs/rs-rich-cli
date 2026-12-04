@@ -18,6 +18,7 @@ use super::{Detector, Match, Redactor, Rule, control_free, scan_line, secret_fla
 /// One span a [`Redactor`] would mask, found by a preview.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct Finding {
     /// The line it is on, from 0.
     pub line: usize,

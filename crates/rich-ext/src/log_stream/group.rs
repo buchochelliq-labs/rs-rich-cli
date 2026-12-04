@@ -258,6 +258,7 @@ fn plural(count: usize, one: &str, many: &str) -> String {
 
 /// The records that share an id (or have none).
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Group {
     /// The id; `None` for the records without one.
     pub key: Option<String>,
@@ -380,6 +381,7 @@ impl Groups {
 /// 2.100s`, or just the id while records are still arriving
 /// ([`levels`](Self::levels) `None`).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct GroupHeader {
     pub by: GroupBy,
     pub key: Option<String>,

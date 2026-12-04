@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 /// Owned segment data; attributes follow core SGR order, with `not ` for explicit off.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct SnapshotSegment {
     pub text: String,
     pub control: bool,
@@ -21,6 +22,7 @@ pub struct SnapshotSegment {
 /// segments that look the same are merged, so how the output was split into
 /// segments does not show.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct SnapshotRun {
     pub text: String,
     pub foreground: Option<String>,
@@ -48,6 +50,7 @@ impl SnapshotRun {
 /// parent (an index into the same list) and spans as `[row, start, end]`
 /// column ranges.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct SnapshotRegion {
     pub role: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -101,6 +104,7 @@ impl SnapshotRegion {
 /// compares a schema 2 or 3 snapshot with any schema by what shows, and
 /// compares regions when both snapshots have them. Every schema reads back.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct RenderSnapshot {
     pub schema_version: u32,
     pub width: usize,

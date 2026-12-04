@@ -86,6 +86,7 @@ impl std::error::Error for ConflictError {}
 
 /// One side of a conflict.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ConflictSide {
     /// The text after the marker (`HEAD`, a branch, a commit), if any.
     pub label: Option<String>,
@@ -97,6 +98,7 @@ pub struct ConflictSide {
 
 /// One conflict block.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Conflict {
     /// 1-based, in file order.
     pub number: usize,

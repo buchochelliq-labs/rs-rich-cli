@@ -72,10 +72,10 @@
 //! use rich_ext::capabilities::{ColorDepth, Field, Origin, Overrides, Report};
 //! use rich_ext::environment::Support;
 //!
-//! let mut report = Report::default();
-//! report.width = Field::new(100, Origin::Observed, "the console's width");
-//! report.color = Field::new(ColorDepth::Ansi256, Origin::Observed, "the console's colour system");
-//! report.apply(&Overrides { width: Some(60), ..Overrides::default() });
+//! let mut report = Report::default()
+//!     .width(Field::new(100, Origin::Observed, "the console's width"))
+//!     .color(Field::new(ColorDepth::Ansi256, Origin::Observed, "the console's colour system"));
+//! report.apply(&Overrides::default().width(Some(60)));
 //! let caps = report.to_target_capabilities();
 //! assert_eq!((caps.width, caps.height), (60, 25));
 //! assert_eq!(report.width.origin, Origin::Override);
@@ -144,6 +144,7 @@ impl Environment for SystemEnvironment {
 
 /// A deterministic environment for tests and CI.
 #[derive(Clone, Debug, Default)]
+#[non_exhaustive]
 pub struct MapEnvironment {
     pub vars: BTreeMap<String, String>,
     pub terminal: bool,
@@ -151,6 +152,15 @@ pub struct MapEnvironment {
     pub windows: bool,
     /// The cell size in pixels the terminal reports, if any.
     pub cell_pixels: Option<(u16, u16)>,
+}
+
+impl MapEnvironment {
+    /// Set `vars`.
+    #[must_use]
+    pub fn vars(mut self, vars: BTreeMap<String, String>) -> Self {
+        self.vars = vars;
+        self
+    }
 }
 
 impl MapEnvironment {
@@ -250,6 +260,7 @@ impl std::fmt::Display for Origin {
 /// A value with its provenance and a human reason (`"COLORTERM=truecolor"`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct Field<T> {
     pub value: T,
     pub origin: Origin,
@@ -372,6 +383,7 @@ impl Graphics {
 
 /// Caller overrides, applied last with [`Origin::Override`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Overrides {
     pub color: Option<ColorDepth>,
     pub unicode: Option<bool>,
@@ -382,6 +394,71 @@ pub struct Overrides {
     pub interactive: Option<bool>,
     pub width: Option<usize>,
     pub height: Option<usize>,
+}
+
+impl Overrides {
+    /// Set `color`.
+    #[must_use]
+    pub fn color(mut self, color: Option<ColorDepth>) -> Self {
+        self.color = color;
+        self
+    }
+
+    /// Set `unicode`.
+    #[must_use]
+    pub fn unicode(mut self, unicode: Option<bool>) -> Self {
+        self.unicode = unicode;
+        self
+    }
+
+    /// Set `hyperlinks`.
+    #[must_use]
+    pub fn hyperlinks(mut self, hyperlinks: Option<bool>) -> Self {
+        self.hyperlinks = hyperlinks;
+        self
+    }
+
+    /// Set `graphics`.
+    #[must_use]
+    pub fn graphics(mut self, graphics: Option<Graphics>) -> Self {
+        self.graphics = graphics;
+        self
+    }
+
+    /// Set `sixel`.
+    #[must_use]
+    pub fn sixel(mut self, sixel: Option<bool>) -> Self {
+        self.sixel = sixel;
+        self
+    }
+
+    /// Set `animation`.
+    #[must_use]
+    pub fn animation(mut self, animation: Option<bool>) -> Self {
+        self.animation = animation;
+        self
+    }
+
+    /// Set `interactive`.
+    #[must_use]
+    pub fn interactive(mut self, interactive: Option<bool>) -> Self {
+        self.interactive = interactive;
+        self
+    }
+
+    /// Set `width`.
+    #[must_use]
+    pub fn width(mut self, width: Option<usize>) -> Self {
+        self.width = width;
+        self
+    }
+
+    /// Set `height`.
+    #[must_use]
+    pub fn height(mut self, height: Option<usize>) -> Self {
+        self.height = height;
+        self
+    }
 }
 
 /// The documented override variables, in report order.
@@ -408,6 +485,7 @@ pub fn parse_bool(value: &str) -> Option<bool> {
 /// A detection result. Every field records its provenance.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct Report {
     pub color: Field<ColorDepth>,
     pub unicode: Field<bool>,
@@ -424,6 +502,92 @@ pub struct Report {
     pub ci: Option<String>,
     /// Override values that could not be parsed.
     pub warnings: Vec<String>,
+}
+
+impl Report {
+    /// Set `color`.
+    #[must_use]
+    pub fn color(mut self, color: Field<ColorDepth>) -> Self {
+        self.color = color;
+        self
+    }
+
+    /// Set `unicode`.
+    #[must_use]
+    pub fn unicode(mut self, unicode: Field<bool>) -> Self {
+        self.unicode = unicode;
+        self
+    }
+
+    /// Set `hyperlinks`.
+    #[must_use]
+    pub fn hyperlinks(mut self, hyperlinks: Field<bool>) -> Self {
+        self.hyperlinks = hyperlinks;
+        self
+    }
+
+    /// Set `graphics`.
+    #[must_use]
+    pub fn graphics(mut self, graphics: Field<Graphics>) -> Self {
+        self.graphics = graphics;
+        self
+    }
+
+    /// Set `sixel`.
+    #[must_use]
+    pub fn sixel(mut self, sixel: Field<bool>) -> Self {
+        self.sixel = sixel;
+        self
+    }
+
+    /// Set `width`.
+    #[must_use]
+    pub fn width(mut self, width: Field<usize>) -> Self {
+        self.width = width;
+        self
+    }
+
+    /// Set `height`.
+    #[must_use]
+    pub fn height(mut self, height: Field<usize>) -> Self {
+        self.height = height;
+        self
+    }
+
+    /// Set `interactive`.
+    #[must_use]
+    pub fn interactive(mut self, interactive: Field<bool>) -> Self {
+        self.interactive = interactive;
+        self
+    }
+
+    /// Set `animation`.
+    #[must_use]
+    pub fn animation(mut self, animation: Field<bool>) -> Self {
+        self.animation = animation;
+        self
+    }
+
+    /// Set `terminal`: the identified terminal (`"iTerm.app"`, `"Windows Terminal"`…), if any.
+    #[must_use]
+    pub fn terminal(mut self, terminal: Option<String>) -> Self {
+        self.terminal = terminal;
+        self
+    }
+
+    /// Set `ci`: the identified CI provider, if any.
+    #[must_use]
+    pub fn ci(mut self, ci: Option<String>) -> Self {
+        self.ci = ci;
+        self
+    }
+
+    /// Set `warnings`: override values that could not be parsed.
+    #[must_use]
+    pub fn warnings(mut self, warnings: Vec<String>) -> Self {
+        self.warnings = warnings;
+        self
+    }
 }
 
 /// Nothing known: an 80×25 destination that is not a terminal, with no
@@ -552,13 +716,31 @@ fn from_var(name: &str) -> Origin {
 
 /// Independent Kitty features: selecting a protocol does not establish either.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct KittyFeatures {
     pub unicode_placeholders: bool,
     pub native_animation: bool,
 }
 
+impl KittyFeatures {
+    /// Set `unicode_placeholders`.
+    #[must_use]
+    pub fn unicode_placeholders(mut self, unicode_placeholders: bool) -> Self {
+        self.unicode_placeholders = unicode_placeholders;
+        self
+    }
+
+    /// Set `native_animation`.
+    #[must_use]
+    pub fn native_animation(mut self, native_animation: bool) -> Self {
+        self.native_animation = native_animation;
+        self
+    }
+}
+
 /// Graphics feature evidence, separate from the legacy literal-compatible report.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct GraphicsFeatureReport {
     pub unicode_placeholders: Field<bool>,
     pub native_animation: Field<bool>,

@@ -53,6 +53,7 @@ pub enum Compare {
 
 /// One sort criterion: a column index, a direction and a comparison.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct SortKey {
     /// The column index.
     pub column: usize,
@@ -60,6 +61,29 @@ pub struct SortKey {
     pub order: Order,
     /// The comparison.
     pub compare: Compare,
+}
+
+impl SortKey {
+    /// Set `column`: the column index.
+    #[must_use]
+    pub fn column(mut self, column: usize) -> Self {
+        self.column = column;
+        self
+    }
+
+    /// Set `order`: the direction.
+    #[must_use]
+    pub fn order(mut self, order: Order) -> Self {
+        self.order = order;
+        self
+    }
+
+    /// Set `compare`: the comparison.
+    #[must_use]
+    pub fn compare(mut self, compare: Compare) -> Self {
+        self.compare = compare;
+        self
+    }
 }
 
 impl SortKey {

@@ -81,6 +81,7 @@ impl Rng {
 /// Generation bounds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct GenOptions {
     /// Container nesting depth (default 3).
     pub max_depth: usize,
@@ -96,6 +97,50 @@ pub struct GenOptions {
     /// Kinds of node to generate (default all). Leaves come from `Text`,
     /// `Table`, `Columns` and `Tree`; with none of them, `Text` is used.
     pub kinds: Vec<NodeKind>,
+}
+
+impl GenOptions {
+    /// Set `max_depth`: container nesting depth (default 3).
+    #[must_use]
+    pub fn max_depth(mut self, max_depth: usize) -> Self {
+        self.max_depth = max_depth;
+        self
+    }
+
+    /// Set `max_children`: children, rows, columns and items per node (default 4).
+    #[must_use]
+    pub fn max_children(mut self, max_children: usize) -> Self {
+        self.max_children = max_children;
+        self
+    }
+
+    /// Set `max_words`: words per text chunk (default 10).
+    #[must_use]
+    pub fn max_words(mut self, max_words: usize) -> Self {
+        self.max_words = max_words;
+        self
+    }
+
+    /// Set `min_width`: render width range (default 1..=100).
+    #[must_use]
+    pub fn min_width(mut self, min_width: usize) -> Self {
+        self.min_width = min_width;
+        self
+    }
+
+    /// Set `max_width`.
+    #[must_use]
+    pub fn max_width(mut self, max_width: usize) -> Self {
+        self.max_width = max_width;
+        self
+    }
+
+    /// Set `shrink_budget`: checks spent shrinking one failure (default 400).
+    #[must_use]
+    pub fn shrink_budget(mut self, shrink_budget: usize) -> Self {
+        self.shrink_budget = shrink_budget;
+        self
+    }
 }
 
 /// A kind of generated node.
@@ -258,6 +303,7 @@ fn box_set(name: &str) -> BoxSet {
 
 /// A run of text with an optional style.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Chunk {
     pub text: String,
     pub style: Option<String>,
@@ -265,6 +311,7 @@ pub struct Chunk {
 
 /// A generated text.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TextNode {
     pub chunks: Vec<Chunk>,
     pub justify: Justify,
@@ -313,6 +360,7 @@ impl TextNode {
 
 /// A generated table column.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ColumnSpec {
     pub header: String,
     pub justify: Justify,
@@ -324,6 +372,7 @@ pub struct ColumnSpec {
 
 /// A generated table.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TableNode {
     pub columns: Vec<ColumnSpec>,
     pub rows: Vec<Vec<String>>,
@@ -335,6 +384,7 @@ pub struct TableNode {
 
 /// A generated tree node.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TreeNode {
     pub label: String,
     pub children: Vec<TreeNode>,
@@ -904,6 +954,7 @@ fn shrink_table(t: &TableNode) -> Vec<TableNode> {
 
 /// A generated case: rebuild it with [`Case::generate`].
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Case {
     pub seed: u64,
     pub index: u64,
@@ -939,6 +990,7 @@ impl Case {
 }
 
 /// What a custom invariant sees.
+#[non_exhaustive]
 pub struct Rendered<'a> {
     pub node: &'a Node,
     pub width: usize,
@@ -950,6 +1002,7 @@ type Check = Arc<dyn Fn(&Rendered<'_>) -> Result<(), String> + Send + Sync>;
 
 /// The properties every case must have.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct Invariants {
     /// Rendering does not panic.
     pub no_panic: bool,
@@ -966,6 +1019,22 @@ pub struct Invariants {
     /// Skipped for text with tabs, which upstream measures unexpanded.
     pub measure_bounds: bool,
     custom: Vec<(String, Check)>,
+}
+
+impl Invariants {
+    /// Set `no_panic`: rendering does not panic.
+    #[must_use]
+    pub fn no_panic(mut self, no_panic: bool) -> Self {
+        self.no_panic = no_panic;
+        self
+    }
+
+    /// Set `deterministic`: A second render of a fresh build is identical.
+    #[must_use]
+    pub fn deterministic(mut self, deterministic: bool) -> Self {
+        self.deterministic = deterministic;
+        self
+    }
 }
 
 impl Default for Invariants {
@@ -1132,6 +1201,7 @@ impl Invariants {
 
 /// A case that broke an invariant.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Failure {
     pub seed: u64,
     pub case_index: u64,
@@ -1149,6 +1219,7 @@ pub struct Failure {
 
 /// The result of [`fuzz`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FuzzReport {
     pub seed: u64,
     pub cases: u64,

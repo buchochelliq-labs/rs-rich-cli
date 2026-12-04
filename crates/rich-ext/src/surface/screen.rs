@@ -384,10 +384,30 @@ impl Cell {
 /// A leader has nonempty text and a positive width; each following column
 /// in its span has empty text, width zero, and the same optional style.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct PremeasuredCell<'a> {
     pub text: &'a str,
     pub width: u16,
     pub style: Option<&'a Style>,
+}
+
+impl<'a> PremeasuredCell<'a> {
+    /// A cell of `text` that the caller measured as `width` columns, with no
+    /// style: a leader, or (empty text, width zero) a continuation column.
+    pub fn new(text: &'a str, width: u16) -> Self {
+        PremeasuredCell {
+            text,
+            width,
+            style: None,
+        }
+    }
+
+    /// Set `style`: the cell's style, borrowed for the write.
+    #[must_use]
+    pub fn style(mut self, style: Option<&'a Style>) -> Self {
+        self.style = style;
+        self
+    }
 }
 
 /// A malformed premeasured grid. No input text is echoed in errors.
@@ -530,6 +550,7 @@ fn atom_bounds(row: &[Cell], x: u16) -> (u16, u16) {
 /// its [`Style`]; a run owns neither, so a line of runs costs no
 /// allocation a run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TextRun<'a> {
     pub text: &'a str,
     pub style: StyleId,
@@ -1701,6 +1722,7 @@ impl std::str::FromStr for PaintStrategy {
 /// assert_eq!(stats.bytes(), out.len());
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PaintStats {
     /// Cells compared with what was sent (every cell, on a full repaint).
     pub compared: usize,

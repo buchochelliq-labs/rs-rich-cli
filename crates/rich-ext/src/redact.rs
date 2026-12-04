@@ -284,6 +284,7 @@ impl Rule {
 
 /// One redacted span of a line, as byte offsets.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Match {
     /// Start byte.
     pub start: usize,

@@ -70,6 +70,7 @@ use super::{DepsError, check_count, clean, compare_versions, stack, stack_measur
 
 /// A dependency as a package's `Cargo.toml` declares it.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct DeclaredDep {
     /// The package's name.
     pub name: String,
@@ -96,6 +97,7 @@ impl DeclaredDep {
 
 /// One crate's features.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CrateFeatures {
     /// Cargo's package id.
     pub id: String,
@@ -135,6 +137,7 @@ impl CrateFeatures {
 
 /// Why a crate has the features it has: one dependent's request.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FeatureRequest {
     /// The dependent, by index.
     pub dependent: usize,

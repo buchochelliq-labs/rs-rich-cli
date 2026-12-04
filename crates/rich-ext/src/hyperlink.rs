@@ -47,6 +47,7 @@ impl Default for Hyperlinker {
 
 /// What a scan found, as byte offsets into the text.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Link {
     /// Start byte of the linked span.
     pub start: usize,
@@ -54,6 +55,38 @@ pub struct Link {
     pub end: usize,
     /// The link target.
     pub url: String,
+}
+
+impl Link {
+    /// The bytes `start..end` linked to `url`.
+    pub fn new(start: usize, end: usize, url: impl Into<String>) -> Self {
+        Link {
+            start,
+            end,
+            url: url.into(),
+        }
+    }
+
+    /// Set `start`: start byte of the linked span.
+    #[must_use]
+    pub fn start(mut self, start: usize) -> Self {
+        self.start = start;
+        self
+    }
+
+    /// Set `end`: end byte of the linked span.
+    #[must_use]
+    pub fn end(mut self, end: usize) -> Self {
+        self.end = end;
+        self
+    }
+
+    /// Set `url`: the link target.
+    #[must_use]
+    pub fn url(mut self, url: String) -> Self {
+        self.url = url;
+        self
+    }
 }
 
 fn url_pattern() -> &'static Regex {

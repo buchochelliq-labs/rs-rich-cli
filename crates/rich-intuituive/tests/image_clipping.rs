@@ -602,10 +602,9 @@ fn restricted_kitty_first_paint_is_static() {
     .unwrap();
     let source = intuituive::ImagePresentation::new(
         Pixels::Kitty,
-        intuituive::KittyFeatures {
-            unicode_placeholders: true,
-            native_animation: false,
-        },
+        intuituive::KittyFeatures::default()
+            .unicode_placeholders(true)
+            .native_animation(false),
         intuituive::PixelFormats::cells().with(Pixels::Kitty),
     )
     .graphics();
@@ -628,10 +627,9 @@ fn restricted_kitty_first_paint_is_static() {
 fn concurrent_fitted_and_versioned_views_have_matching_distinct_upload_ids() {
     let presentation = intuituive::ImagePresentation::new(
         Pixels::Kitty,
-        intuituive::KittyFeatures {
-            unicode_placeholders: true,
-            native_animation: true,
-        },
+        intuituive::KittyFeatures::default()
+            .unicode_placeholders(true)
+            .native_animation(true),
         intuituive::PixelFormats::cells().with(Pixels::Kitty),
     );
     let original = presentation.picture(&picture());
@@ -696,10 +694,9 @@ fn concurrent_fitted_and_versioned_views_have_matching_distinct_upload_ids() {
 fn bound_policy() -> intuituive::ImagePresentation {
     intuituive::ImagePresentation::new(
         Pixels::Kitty,
-        intuituive::KittyFeatures {
-            unicode_placeholders: true,
-            native_animation: false,
-        },
+        intuituive::KittyFeatures::default()
+            .unicode_placeholders(true)
+            .native_animation(false),
         intuituive::PixelFormats::cells().with(Pixels::Kitty),
     )
 }

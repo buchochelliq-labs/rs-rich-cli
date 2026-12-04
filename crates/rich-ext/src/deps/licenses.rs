@@ -345,6 +345,7 @@ pub fn classify(expression: &str) -> LicenseClass {
 
 /// A package and what it says about its licence.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LicensedPackage {
     /// Cargo's package id.
     pub id: String,
@@ -354,6 +355,34 @@ pub struct LicensedPackage {
     pub license: Option<String>,
     /// The path in `license-file`.
     pub license_file: Option<String>,
+}
+
+impl LicensedPackage {
+    /// The package `name` at `version`, with `id` (cargo metadata's package
+    /// id) and no licence or licence file.
+    pub fn new(id: impl Into<String>, name: impl Into<String>, version: impl Into<String>) -> Self {
+        LicensedPackage {
+            id: id.into(),
+            name: name.into(),
+            version: version.into(),
+            license: None,
+            license_file: None,
+        }
+    }
+
+    /// Set `license`: the SPDX expression in `license`.
+    #[must_use]
+    pub fn license(mut self, license: Option<String>) -> Self {
+        self.license = license;
+        self
+    }
+
+    /// Set `license_file`: the path in `license-file`.
+    #[must_use]
+    pub fn license_file(mut self, license_file: Option<String>) -> Self {
+        self.license_file = license_file;
+        self
+    }
 }
 
 impl LicensedPackage {
@@ -378,6 +407,7 @@ impl LicensedPackage {
 
 /// The packages under one licence.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LicenseGroup {
     /// The expression, canonical (`(none)` and `(licence file)` for the
     /// packages without one).

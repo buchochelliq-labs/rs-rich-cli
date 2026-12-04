@@ -343,6 +343,7 @@ pub enum FindingKind {
 /// One problem in a theme.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct Finding {
     pub style_name: String,
     pub kind: FindingKind,
@@ -352,6 +353,7 @@ pub struct Finding {
 
 /// What [`check_theme`] checks against.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct CheckOptions {
     /// Terminal palettes to resolve colours against (default: rich's white
     /// export theme and Monokai, a dark one).
@@ -366,6 +368,43 @@ pub struct CheckOptions {
     /// Groups of style names that must stay distinguishable from each other.
     /// Names missing from the theme are skipped.
     pub groups: Vec<Vec<String>>,
+}
+
+impl CheckOptions {
+    /// Set `backgrounds`: terminal palettes to resolve colours against (default: rich's white export theme and Monokai, a dark one).
+    #[must_use]
+    pub fn backgrounds(mut self, backgrounds: Vec<TerminalTheme>) -> Self {
+        self.backgrounds = backgrounds;
+        self
+    }
+
+    /// Set `min_ratio`: minimum contrast (WCAG AA for normal text: 4.5).
+    #[must_use]
+    pub fn min_ratio(mut self, min_ratio: f64) -> Self {
+        self.min_ratio = min_ratio;
+        self
+    }
+
+    /// Set `error_ratio`: below this the finding is an error rather than a warning (3.0, the WCAG AA minimum for large text, which terminal text never is).
+    #[must_use]
+    pub fn error_ratio(mut self, error_ratio: f64) -> Self {
+        self.error_ratio = error_ratio;
+        self
+    }
+
+    /// Set `cvd_threshold`: CIEDE2000 below which a simulated pair is confusable.
+    #[must_use]
+    pub fn cvd_threshold(mut self, cvd_threshold: f64) -> Self {
+        self.cvd_threshold = cvd_threshold;
+        self
+    }
+
+    /// Set `groups`: groups of style names that must stay distinguishable from each other.
+    #[must_use]
+    pub fn groups(mut self, groups: Vec<Vec<String>>) -> Self {
+        self.groups = groups;
+        self
+    }
 }
 
 impl Default for CheckOptions {

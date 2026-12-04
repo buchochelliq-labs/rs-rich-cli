@@ -948,6 +948,7 @@ impl CompletionKind {
 
 /// One word a shell could complete, with where and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CompletionItem {
     /// The subcommand path below the root (empty for the root).
     pub path: Vec<String>,
@@ -957,6 +958,55 @@ pub struct CompletionItem {
     /// option or positional the value belongs to (values).
     pub group: String,
     pub kind: CompletionKind,
+}
+
+impl CompletionItem {
+    /// A completion of `word`, of `kind`, at the root, with no description
+    /// or group.
+    pub fn new(word: impl Into<String>, kind: CompletionKind) -> Self {
+        CompletionItem {
+            path: Vec::new(),
+            word: word.into(),
+            description: String::new(),
+            group: String::new(),
+            kind,
+        }
+    }
+
+    /// Set `path`: the subcommand path below the root (empty for the root).
+    #[must_use]
+    pub fn path(mut self, path: Vec<String>) -> Self {
+        self.path = path;
+        self
+    }
+
+    /// Set `word`.
+    #[must_use]
+    pub fn word(mut self, word: String) -> Self {
+        self.word = word;
+        self
+    }
+
+    /// Set `description`.
+    #[must_use]
+    pub fn description(mut self, description: String) -> Self {
+        self.description = description;
+        self
+    }
+
+    /// Set `group`: the heading (options), the subcommand heading (subcommands), or the option or positional the value belongs to (values).
+    #[must_use]
+    pub fn group(mut self, group: String) -> Self {
+        self.group = group;
+        self
+    }
+
+    /// Set `kind`.
+    #[must_use]
+    pub fn kind(mut self, kind: CompletionKind) -> Self {
+        self.kind = kind;
+        self
+    }
 }
 
 /// Every completion word of a command tree: reusable metadata for other

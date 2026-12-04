@@ -54,6 +54,7 @@ pub const MAX_LISTED: usize = 8;
 
 /// One version of a duplicated crate.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct DuplicateVersion {
     pub version: String,
     /// The packages resolved at this version (usually one; more when the
@@ -65,6 +66,7 @@ pub struct DuplicateVersion {
 
 /// A crate resolved at several versions.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Duplicate {
     pub name: String,
     /// Every version, newest first.

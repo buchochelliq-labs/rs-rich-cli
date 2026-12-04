@@ -115,11 +115,24 @@ pub enum Severity {
 
 /// Something a parser could not show as written.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Diagnostic {
     /// The 1-based source line, when known.
     pub line: Option<usize>,
     pub severity: Severity,
     pub message: String,
+}
+
+impl Diagnostic {
+    /// A diagnostic of `severity` saying `message`, on 1-based `line` if
+    /// known.
+    pub fn new(line: Option<usize>, severity: Severity, message: impl Into<String>) -> Self {
+        Diagnostic {
+            line,
+            severity,
+            message: message.into(),
+        }
+    }
 }
 
 impl fmt::Display for Diagnostic {
@@ -133,12 +146,31 @@ impl fmt::Display for Diagnostic {
 
 /// A parsed document and what the parser could not show.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Parsed {
     pub document: Document,
     pub diagnostics: Vec<Diagnostic>,
 }
 
+impl Parsed {
+    /// `document`, with no diagnostics.
+    pub fn new(document: Document) -> Self {
+        Parsed {
+            document,
+            diagnostics: Vec::new(),
+        }
+    }
+
+    /// Set `diagnostics`: what the parser warned about.
+    #[must_use]
+    pub fn diagnostics(mut self, diagnostics: Vec<Diagnostic>) -> Self {
+        self.diagnostics = diagnostics;
+        self
+    }
+}
+
 /// A rendered document: the renderable to print and the diagnostics.
+#[non_exhaustive]
 pub struct Rendered {
     pub renderable: Box<dyn Renderable + Send + Sync>,
     pub diagnostics: Vec<Diagnostic>,
@@ -266,6 +298,7 @@ pub enum DetectedBy {
 
 /// A detected format.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Detection {
     /// The format's id.
     pub format: String,

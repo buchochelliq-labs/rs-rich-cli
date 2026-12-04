@@ -100,6 +100,7 @@ impl fmt::Display for RuntimeKind {
 
 /// Limits for a WASM plugin. Every call runs in a fresh instance.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct WasmLimits {
     /// Fuel for one call (roughly, instructions), instantiation included.
     pub fuel: u64,
@@ -110,6 +111,36 @@ pub struct WasmLimits {
     pub table_elements: usize,
     /// The largest module file accepted, in bytes.
     pub module_bytes: u64,
+}
+
+impl WasmLimits {
+    /// Set `fuel`: fuel for one call (roughly, instructions), instantiation included.
+    #[must_use]
+    pub fn fuel(mut self, fuel: u64) -> Self {
+        self.fuel = fuel;
+        self
+    }
+
+    /// Set `memory_bytes`: the most linear memory an instance may have, in bytes.
+    #[must_use]
+    pub fn memory_bytes(mut self, memory_bytes: usize) -> Self {
+        self.memory_bytes = memory_bytes;
+        self
+    }
+
+    /// Set `table_elements`: the most elements its table may hold.
+    #[must_use]
+    pub fn table_elements(mut self, table_elements: usize) -> Self {
+        self.table_elements = table_elements;
+        self
+    }
+
+    /// Set `module_bytes`: the largest module file accepted, in bytes.
+    #[must_use]
+    pub fn module_bytes(mut self, module_bytes: u64) -> Self {
+        self.module_bytes = module_bytes;
+        self
+    }
 }
 
 impl Default for WasmLimits {
@@ -185,8 +216,18 @@ impl std::error::Error for LoadError {}
 
 /// Options for [`load`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LoadOptions {
     pub wasm: WasmLimits,
+}
+
+impl LoadOptions {
+    /// Set `wasm`.
+    #[must_use]
+    pub fn wasm(mut self, wasm: WasmLimits) -> Self {
+        self.wasm = wasm;
+        self
+    }
 }
 
 /// Load the plugin at `path`, choosing the loader by its extension.
