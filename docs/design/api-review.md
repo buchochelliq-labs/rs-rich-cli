@@ -76,6 +76,15 @@ zero, and its lint is `deny`; its `Exports`, `ComponentContext` and
 and its lint is `deny`; each macro documents its full grammar with a
 runnable example, through a path-only dev-dependency on rs-rich-ext.
 
+**Decided (2026-12-04, #952 item 23; the API PR):** rs-rich-ext documents
+every public item and its lint is `deny`: 1,121 items with every feature
+on, re-counted after the structure PR's moves (533 struct fields, 236
+variants, 217 methods, 68 associated functions, 42 constants, 10 structs,
+9 enums, 4 associated constants, 2 functions). The 47 public types without
+`Debug` gained it, feature-gated items carry docs.rs badges
+(`doc(cfg)` under `--cfg docsrs`), and the crate docs have a features
+table.
+
 Ten of the fifteen are at zero with the lint on. For 0.1.0, the order
 that costs least: noctiluca, rs-rich-intuituive and rs-rich-interact
 (three hundred or so each, mostly fields and variants), then
@@ -198,6 +207,51 @@ rs-rich-intuituive's `files` and `archive` features; none was public here.
 Paths in the table above are as of the groundwork: `table::rules` and the
 others moved by item 17 are where `api/rs-rich-ext.txt` now has them. The
 third-party policy (#952 items 15 and 16) is the API PR's.
+
+**Decided (2026-12-04, #952 items 15 and 16; the API PR):** the
+third-party types above stay, behind their features, and the crate docs
+and README say each follows its crate's major: anyhow 1, clap 4 (the
+snapshot names `clap_builder`, which `clap` re-exports), log 0.4, tracing
+0.1 with tracing-subscriber 0.3, serde and serde_json 1, toml 1. An
+incompatible major of any is an rs-rich-ext major; a breaking release of a
+0.x one can be added beside the old under a feature of its own.
+`tests/dependencies.rs` pins which dependencies are public and at which
+major, and lists the private ones, so a new dependency fails until it is
+classified. Serialized forms keep their field names and enum tags within
+a major (new fields may appear), and `RenderSnapshot` changes only through
+its `schema_version`. `testing::SnapshotError` is no longer an alias of
+`serde_json::Error` but a type of its own with that error as its source.
+
+**Item 13 (`Send` and `Sync`), what was done and what was not.**
+`ExtensionRegistry` and `data::Selectors` became `Send + Sync` (the
+highlighter factory closure and `Selector`/`SelectorBackend` are
+`Send + Sync`), and `dsp::Mix` and `env_inspect::PathView` became `Sync`
+(a mix's sources and a path view's probe are `Send + Sync`); all four
+changes are local to rs-rich-ext, and `tests/auto_traits.rs` pins them.
+`layout::LayoutNode` and `layout::Overflowing` stay `Send` only, against
+the decision, for the maintainer to look at again: each holds a
+`Box<dyn Renderable + Send>`, the box core's wrapping renderables hold
+since #949 item 11, so that a core `Panel`, `Padding`, `Align` or `Styled`
+fits in a layout leaf. Measured on the API PR's branch:
+
+- `+ Sync` on the two boxes alone: a core wrapper, which is `Send` but
+  not `Sync`, no longer fits in a leaf. rs-rich-ext's layout tests and
+  `guide_live_layout` (8 errors) and rs-rich-py's `layout` (2: every
+  renderable it wraps is a `Box<dyn Renderable + Send>`) stop compiling.
+- `+ Sync` on core's boxes too (`Align`, `VerticalCenter`, `Constrain`,
+  `Padding`, `Panel`, `Styled`, `Layout`, `Screen` and
+  `ScreenContext::update`): a core API change beyond #949 item 11's
+  decision. Core's own tests and examples fail at 150 sites
+  (`Box<dyn Renderable + Send>` values passed to the wrappers), and
+  rs-rich-ext's sources at 9 (renderables that keep a `Cell` cache, such
+  as `qa::fuzz`'s and `rst`'s, are not `Sync`), before the crates
+  downstream are reached; any `Send`-only renderable, a live display among
+  them, could no longer be wrapped.
+
+The options: keep the two `Send` only (what the branch does); or take
+`+ Sync` through core's wrappers, as an rs-rich major (0.1.0 is still open)
+with every `Box<dyn Renderable + Send>` in the workspace and rs-rich-py
+moving to `+ Sync` and the `Cell` caches to atomics or a `Mutex`.
 
 #### rs-rich-cli
 

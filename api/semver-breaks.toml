@@ -470,3 +470,121 @@ version = "0.1.0"
 lint = "reexported_items_changed"
 items = ["files::Entry", "files::Sort", "files::SortBy", "files::Change", "files::GitStatus", "files::LinkKind"]
 why = "#952 item 1: the `files` feature's listing, git and file-operation types are intuiTUIve's own now (`files::listing`, `files::git`, `files::file_ops`, moved from rs-rich-ext), so `files::{Entry, Sort, SortBy, Change, GitStatus, LinkKind}` and the components' signatures name them instead of rs-rich-ext's. Code that only used intuiTUIve's paths is unchanged. cargo-semver-checks 0.51 reports no change for the crate; the `files` and `archive` features now bring in chrono, libc, rustix, windows-sys, zip and flate2 themselves instead of turning on rs-rich-ext's `local-time` and `archive`"
+
+# rs-rich-ext 0.1.0: the API review's API PR (#952 items 6-13, 15, 16 and
+# 19-27), the maintainer's decisions of 2026-12-04. The items are what
+# cargo-semver-checks 0.51 reports against main after the structure PR
+# (9b6af37b) with all features; the entries whose lint is not one of its
+# reports name the change by hand.
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "enum_marked_non_exhaustive"
+items = ["enum MapResolution", "enum Shell", "enum CompletionKind", "enum CopyAs", "enum Deficiency", "enum PathKind", "enum Encoding", "enum Graphics", "enum Origin", "enum SeriesKind", "enum Compare", "enum SymbolSet", "enum LineSet", "enum OverflowPolicy", "enum Verdict", "enum CauseKind", "enum NodeKind", "enum PaintStrategy", "enum View", "enum PremeasuredCellError", "enum ListKind", "enum PathStatus", "enum Target", "enum Noise", "enum Op", "enum Severity", "enum AdmonitionKind", "enum Finding", "enum MatchKind", "enum LiveError", "enum CellStatus", "enum ValueFormat", "enum Layout", "enum AxisScale", "enum Threshold", "enum Rule", "enum DepKind", "enum CliErrorKind", "enum ClipboardError", "enum ViewMode", "enum ArtifactKind", "enum Status", "enum RuntimeKind", "enum Layering", "enum Charset", "enum EventView", "enum ConstraintError", "enum Viewport", "enum TransferState", "enum HighlighterChoiceError", "enum AdvisoryKind", "enum LicenseClass", "enum Token", "enum DetectedBy", "enum DocumentError", "enum Kind", "enum Fidelity", "enum Marker", "enum Motion", "enum CopyFormat", "enum ConflictMode", "enum Level", "enum PolicyFormat", "enum SizeSource", "enum TokenKind", "enum FindingKind", "enum FileStatus", "enum State", "enum Node", "enum Statistic", "enum ByteClass", "enum SpanView", "enum PanelStyle", "enum Window", "enum Labels", "enum ConflictLayout", "enum LegendPosition", "enum Selection", "enum Inline", "enum Block", "enum Detector", "enum TimeMode", "enum GroupBy", "enum UnflattenError", "enum ValueHint", "enum GradientDirection", "enum ToastStyle", "enum NoteTable", "enum IssueKind", "enum TargetKind", "enum GraphType", "enum XmlKind", "enum PremeasuredError", "enum Quantity", "enum Language", "enum MeterScale", "enum CommandStatus", "enum EventKind", "enum OutOfBounds", "enum Format", "enum DiagnosticError", "enum Levels", "enum StringKind", "enum SbomFormat"]
+why = "#952 items 6 and 7: every public enum is `#[non_exhaustive]` except the closed list the crate docs give (directions, sides and alignments, complete sets, `event::{Message, SpanEvent, Severity}`, and the three `Value` enums), so a new format, kind, status or rule is a minor release. A `match` outside rs-rich-ext needs a `_` arm; rs-rich-cli, rs-rich-intuituive, rs-rich-interact and rs-rich-py gained theirs. Item 19 (the nine error enums `HighlighterChoiceError`, `DiagnosticError`, `ClipboardError`, `DocumentError`, `ConstraintError`, `UnflattenError`, `LiveError`, `PremeasuredError`, `PremeasuredCellError`) is in the same list"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "struct_marked_non_exhaustive"
+items = ["struct ParseError", "struct Match", "struct Field", "struct Finding", "struct SpanContext", "struct MapEnvironment", "struct Diagnostic", "struct Band", "struct LicenseGroup", "struct CommandSpec", "struct Repeat", "struct ArgSpec", "struct Link", "struct Comparison", "struct LicensedPackage", "struct PolicyFinding", "struct KittyFeatures", "struct PremeasuredCell", "struct Document", "struct RenderSnapshot", "struct GraphicsFeatureReport", "struct Issue", "struct Totals", "struct Dep", "struct FrameCost", "struct FilePatch", "struct DuplicateVersion", "struct GroupHeader", "struct Rendered", "struct Keyword", "struct LintReport", "struct WasmLimits", "struct Overrides", "struct Event", "struct ConformanceError", "struct Detection", "struct PaintStats", "struct TextRun", "struct TableBlock", "struct Change", "struct Bar", "struct Mismatch", "struct Cluster", "struct RenderOptions", "struct CodeBlock", "struct PolicyException", "struct TestParseError", "struct Policy", "struct ProfileOptions", "struct PatchHunk", "struct LoadOptions", "struct SnapshotRun", "struct Summary", "struct ConfigEntry", "struct StressOptions", "struct EventContext", "struct List", "struct Duplicate", "struct Outcome", "struct Timing", "struct Effect", "struct Case", "struct HtmlOptions", "struct Parsed", "struct TableNode", "struct ConflictError", "struct Suite", "struct LintFinding", "struct PatternError", "struct SizeEntry", "struct AccessibilityPolicy", "struct SnapshotRegion", "struct Frame", "struct BenchRun", "struct Cell", "struct TestRun", "struct Chunk", "struct Heading", "struct CrateFeatures", "struct Thresholds", "struct DataError", "struct SelectError", "struct Profile", "struct CheckOptions", "struct Matrix", "struct TextNode", "struct Annotation", "struct Package", "struct PatchLine", "struct CompareOptions", "struct Milestone", "struct CapabilityProfile", "struct AllocStats", "struct TableOptions", "struct SortKey", "struct Row", "struct Location", "struct Failure", "struct ColumnSpec", "struct Advisory", "struct CommandRecord", "struct StressReport", "struct Constraint", "struct Unit", "struct Spanned", "struct LintOptions", "struct ParseExit", "struct CompletionItem", "struct Meta", "struct SearchMatch", "struct FuzzReport", "struct Callout", "struct DeclaredDep", "struct SnapshotSegment", "struct Record", "struct CliError", "struct SourceLocation", "struct Report", "struct Explanation", "struct Measurement", "struct Conflict", "struct SizeOptions", "struct Group", "struct TreeNode", "struct SvgOptions", "struct ListItem", "struct Shot", "struct Span", "struct ConflictSide", "struct Bench", "struct RenderStats", "struct Definition", "struct PipelineError", "struct MatrixReport", "struct StackTrace", "struct GenOptions", "struct FeatureRequest"]
+why = "#952 items 8-10 and 20: option structs (built from `Default` plus field-named setters), input structs (a constructor plus setters: `CompletionItem::new`, `SourceLocation::new`, `Link::new`, `Milestone::new`, the document model's `new`s, `LicensedPackage::new`, `PremeasuredCell::new`, `TestParseError::new`) and output records are `#[non_exhaustive]`, fields still readable (and assignable on an existing value); the error structs too. A struct literal outside rs-rich-ext moves to the constructor and setters, or to field assignment on a default; every one in the workspace, the fuzz target and rs-rich-py moved. Plain data complete by definition (`surface::Rect`, `frame::Rect`, `data::Position`, `frame::{Span, Cell}`, `layout::Allocation`, `graphics::CellPixels`, `dsp::Reading`, `chart::Slice`, `cli_doc::{Choice, Example, Section}`, `data::Node`) keeps its public fields"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "struct_pub_field_missing"
+items = ["field 0 of struct FilterError"]
+why = "#952 item 20: `log_stream::FilterError` is opaque: its message is read with `message()` (its `String` field is private), as `TransformError` and the other opaque errors are"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "struct_pub_field_now_doc_hidden"
+items = ["field FilterError.0"]
+why = "#952 item 20: `log_stream::FilterError`'s field is private now (reported as hidden); read the message with `message()`"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "enum_struct_variant_field_added"
+items = ["field source of variant LoadError::Io"]
+why = "#952 item 21: `LoadError::Io` keeps the I/O error as its `source` (an `Arc<dyn Error + Send + Sync>`; was `message: String`), returned by `Error::source`, as plugin-api's `PluginError` does (#950 item 2). The error stays `Clone`; it is no longer `PartialEq`/`Eq` (match on the variant: every use in the workspace was a `matches!`), nor `UnwindSafe`/`RefUnwindSafe` (the boxed error need not be)"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "enum_struct_variant_field_missing"
+items = ["field message of variant LoadError::Io"]
+why = "#952 item 21: `LoadError::Io` keeps the I/O error as its `source` (an `Arc<dyn Error + Send + Sync>`; was `message: String`), returned by `Error::source`, as plugin-api's `PluginError` does (#950 item 2). The error stays `Clone`; it is no longer `PartialEq`/`Eq` (match on the variant: every use in the workspace was a `matches!`), nor `UnwindSafe`/`RefUnwindSafe` (the boxed error need not be)"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "derive_trait_impl_removed"
+items = ["type LoadError no longer derives PartialEq,", "type LoadError no longer derives Eq,"]
+why = "#952 item 21: `LoadError::Io` keeps the I/O error as its `source` (an `Arc<dyn Error + Send + Sync>`; was `message: String`), returned by `Error::source`, as plugin-api's `PluginError` does (#950 item 2). The error stays `Clone`; it is no longer `PartialEq`/`Eq` (match on the variant: every use in the workspace was a `matches!`), nor `UnwindSafe`/`RefUnwindSafe` (the boxed error need not be)"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "auto_trait_impl_removed"
+items = ["type LoadError is no longer UnwindSafe,", "type LoadError is no longer RefUnwindSafe,"]
+why = "#952 item 21: `LoadError::Io` keeps the I/O error as its `source` (an `Arc<dyn Error + Send + Sync>`; was `message: String`), returned by `Error::source`, as plugin-api's `PluginError` does (#950 item 2). The error stays `Clone`; it is no longer `PartialEq`/`Eq` (match on the variant: every use in the workspace was a `matches!`), nor `UnwindSafe`/`RefUnwindSafe` (the boxed error need not be)"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "inherent_method_missing"
+items = ["Parsers::with_parser", "RenderTarget::with_code_highlighting", "Facet::with_range"]
+why = "#952 item 25: `with_*` methods whose field name is free are field-named setters: `log_stream::Parsers::parser` and `stacktrace::Parsers::parser` (were `with_parser`), `RenderTarget::code_highlighting` (was `with_code_highlighting`), `chart::Facet::range` (was `with_range`). The other 15 keep `with_`, beside a getter of the field's name"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "struct_missing"
+items = ["struct rich_ext::testing::conformance::Options"]
+why = "#952 item 25: `testing::conformance::Options` is `testing::conformance::ConformanceOptions`, a name that says what it configures; it is `#[non_exhaustive]` with `all_themes` and `scaling` setters (item 8). rs-rich-ext's conformance test and rs-rich-py moved"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "trait_newly_sealed"
+items = ["trait rich_ext::table::PlainTree", "trait rich_ext::ConsoleExt", "trait rich_ext::table::PlainRows", "trait rich_ext::table::OwnedTableRows"]
+why = "#952 item 12: `ConsoleExt` (on `Console`), `table::OwnedTableRows`, `table::PlainRows` (on `Table`) and `table::PlainTree` (on `Tree`) are sealed, as core's extension-method traits are (#949 item 9), so methods can be added to them in a minor release. Nothing outside rs-rich-ext implemented them. The other 29 traits are documented as open, with any new method given a default body"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "trait_added_supertrait"
+items = ["trait rich_ext::ConsoleExt gained Sealed", "trait rich_ext::table::OwnedTableRows gained Sealed", "trait rich_ext::table::PlainTree gained Sealed", "trait rich_ext::table::PlainRows gained Sealed"]
+why = "#952 item 12: the private `Sealed` supertrait of the four sealed extension traits"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "trait_added_supertrait"
+items = ["trait rich_ext::data::SelectorBackend gained Send", "trait rich_ext::data::SelectorBackend gained Sync", "trait rich_ext::data::Selector gained Send", "trait rich_ext::data::Selector gained Sync"]
+why = "#952 item 13: `data::Selector` and `SelectorBackend` have `Send + Sync` supertraits, as `Transform`, `LineParser` and the other parser traits do, so `data::Selectors` is `Send + Sync`. A backend or selector that is not `Send + Sync` no longer fits; none in the workspace or rs-rich-py"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "method_parameter_bound_changed"
+items = ["ExtensionRegistry::register_highlighter", "dsp::Mix::add", "env_inspect::PathView::probe"]
+why = "#952 item 13: `register_highlighter`'s factory closure is `Send + Sync` (as plugin-api's `HighlighterFactory` is), so `ExtensionRegistry` is `Send + Sync`; `Mix::add` takes a `Send + Sync` source and `PathView::probe` a `Send + Sync` probe, so `Mix` and `PathView` are `Sync`. No lint reports a tightened bound. `layout::LayoutNode` and `layout::Overflowing` stay `Send` only: making them `Sync` takes core's wrappers `Sync` too (see docs/design/api-review.md)"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "method_return_type_changed"
+items = ["hex::parse_needle", "plugin_loading::RuntimePlugin::call", "plugin_loading::AbiBackend::call", "registry::ExtensionRegistry::text_pipeline", "<cli_doc::Shell as FromStr>::Err", "<data::Path as FromStr>::Err", "<encoding::Encoding as FromStr>::Err", "<log_stream::GroupBy as FromStr>::Err", "<log_stream::TimeMode as FromStr>::Err", "<surface::PaintStrategy as FromStr>::Err"]
+why = "#952 item 22: typed errors in place of `String`: `hex::NeedleError`, `plugin_loading::CallError` (which an `AbiBackend` builds with `CallError::new`), `registry::UnknownTransformError` (with `name()`), `cli_doc::ParseShellError`, `data::ParsePathError`, `encoding::ParseEncodingError`, `surface::ParsePaintStrategyError`, and `log_stream::FilterError` for `GroupBy` and `TimeMode`. Each has `message()` and the old text as its `Display`; a caller that used the `String` calls `.to_string()`. No lint reports a changed return or associated type; rs-rich-cli, its tests and rs-rich-py moved"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "type_alias_changed"
+items = ["testing::SnapshotError"]
+why = "#952 item 20: `testing::SnapshotError` is its own error type (it was an alias of `serde_json::Error`), with the JSON error as its `source()`; nothing outside `testing.rs` named it. No lint reports an alias that became a struct"

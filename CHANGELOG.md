@@ -283,6 +283,67 @@ output is unchanged: no golden fixture or guide screenshot changed.
 Every break is in `api/semver-breaks.toml`; `api/rs-rich-ext.txt` and
 `api/rs-rich-intuituive.txt` are re-blessed.
 
+### rs-rich-ext: the 0.1.0 API review, API (#952)
+
+The maintainer's decisions of 2026-12-04 on rs-rich-ext's API, items 6–13,
+15, 16 and 19–27 (after the structure items above). Rendered output is
+unchanged: no golden fixture or guide screenshot changed.
+
+- **Enums** (items 6, 7): every public enum is `#[non_exhaustive]`, except
+  a closed list the crate docs give (directions, sides and alignments,
+  complete sets such as `diff::engine::Op` and `qr::ErrorCorrection`, the
+  event model's `Message`, `SpanEvent` and `Severity`) and the three
+  dynamic `Value`s (`event`, `data`, `table`), which keep their names. A
+  `match` outside rs-rich-ext needs a `_` arm.
+- **Structs** (items 8–11): option structs are `#[non_exhaustive]`, built
+  from `Default` plus setters named after their fields (`Overrides`,
+  `CheckOptions`, `WasmLimits`, `layout::Constraint`, `SvgOptions`, …);
+  input structs have constructors and setters (`SourceLocation::new`,
+  `Link::new`, `CompletionItem::new`, `Milestone::new`, the document
+  model's `new`s, `LicensedPackage::new`, `PremeasuredCell::new`); output
+  records are `#[non_exhaustive]` with readable fields
+  (`capabilities::Report`, which is also `to_target_capabilities`'s input,
+  has setters, so rs-rich-cli's `render_target::observe` builds it without
+  a lint allow); plain data
+  complete by definition keeps public fields.
+- **Traits** (item 12): `ConsoleExt`, `table::{OwnedTableRows, PlainRows,
+  PlainTree}` are sealed; the other 29 say they are open, and that a
+  method added later has a default body.
+- **`Send` and `Sync`** (item 13): `ExtensionRegistry` and
+  `data::Selectors` are `Send + Sync` (`register_highlighter`'s factory
+  and the selector traits are `Send + Sync`); `dsp::Mix` and
+  `env_inspect::PathView` are `Sync`. `layout::LayoutNode` and
+  `Overflowing` stay `Send` only: making them `Sync` would take core's
+  wrappers with them, which is the maintainer's call (see
+  docs/design/api-review.md). `tests/auto_traits.rs` pins the result.
+- **Dependencies and serialized forms** (items 15, 16): the crate docs say
+  which third-party types are in the API and that each follows its crate's
+  major (anyhow 1, clap 4, log 0.4, tracing 0.1 / tracing-subscriber 0.3,
+  serde and serde_json 1, toml 1); `tests/dependencies.rs` pins the list.
+  Serialized forms keep their field names and tags within a major;
+  `RenderSnapshot` changes only through `schema_version`.
+- **Errors** (items 19–22): the error enums and structs are
+  `#[non_exhaustive]`; `source()` for `ClipboardError::Io`, `ParseExit`,
+  `PipelineError` and `LoadError::{Abi, Io}` (`Io` keeps the I/O error, so
+  `LoadError` is no longer `PartialEq`); `PremeasuredCellError` is an
+  `Error`; `FilterError` is opaque (`message()`); `testing::SnapshotError`
+  is its own type; typed errors replace `String` in `hex::parse_needle`,
+  plugin calls (`CallError`), `text_pipeline` (`UnknownTransformError`) and
+  six `FromStr` impls. Messages are unchanged.
+- **Docs** (item 23): `#![deny(missing_docs)]`, every public item
+  documented (1,121), `Debug` on the 47 types without it, docs.rs feature
+  badges, a features table in the crate docs and README, no stale
+  stability text or issue numbers in rustdoc.
+- **Features** (item 24): `rst` needs `code` (it was gated on `syntax`,
+  and documented as needing `markdown`).
+- **Names** (items 25–27): `Parsers::parser` (both), `Facet::range` and
+  `RenderTarget::code_highlighting` (were `with_*`); the 15 `with_*`
+  setters beside a getter of the same name keep the prefix.
+  `testing::conformance::Options` is `ConformanceOptions`.
+
+Every break is in `api/semver-breaks.toml`; `api/rs-rich-ext.txt` is
+re-blessed.
+
 ### Infrastructure: rab v2.4.5
 
 - The vendored release kit moves to rab v2.4.5, the first rab release that rab
