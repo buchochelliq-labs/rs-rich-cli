@@ -1,7 +1,7 @@
 //! `#[derive(RichRecord)]`: a `RichRecord` and a `Renderable` impl.
 
 use proc_macro2::TokenStream;
-use quote::quote;
+use quote::{ToTokens, quote};
 use syn::spanned::Spanned;
 use syn::{Data, DeriveInput, Fields, LitInt, LitStr};
 
@@ -145,11 +145,48 @@ fn is_text(ty: &syn::Type) -> bool {
     }
 }
 
+/// The formatting traits a `format = "…"` literal asks of its argument, by
+/// each placeholder's type character (`{:.2}` is `Display`, `{:x}`
+/// `LowerHex`, `{:#x?}` `Debug`).
+fn format_traits(format: &str) -> Vec<&'static str> {
+    let mut traits = Vec::new();
+    let mut chars = format.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '{' {
+            continue;
+        }
+        if chars.peek() == Some(&'{') {
+            chars.next();
+            continue;
+        }
+        let inner: String = chars.by_ref().take_while(|c| *c != '}').collect();
+        let spec = inner.split_once(':').map_or("", |(_, spec)| spec);
+        let name = match spec.chars().last() {
+            Some('?') => "Debug",
+            Some('x') => "LowerHex",
+            Some('X') => "UpperHex",
+            Some('o') => "Octal",
+            Some('b') => "Binary",
+            Some('e') => "LowerExp",
+            Some('E') => "UpperExp",
+            _ => "Display",
+        };
+        if !traits.contains(&name) {
+            traits.push(name);
+        }
+    }
+    traits
+}
+
 /// The pattern binding a variant's or struct's fields, and the `Field`
-/// expressions built from the bindings.
+/// expressions built from the bindings. A field whose type names one of the
+/// type parameters adds a bound on that type for the trait its value is
+/// formatted with (#951 item 17), as `derive(Inspectable)` does.
 fn fields(
     ext: &TokenStream,
     fields: &Fields,
+    params: &[String],
+    predicates: &mut Vec<TokenStream>,
     errors: &mut Errors,
 ) -> (TokenStream, Vec<TokenStream>) {
     let mut entries: Vec<(i64, usize, TokenStream)> = Vec::new();
@@ -175,6 +212,18 @@ fn fields(
             (None, true) => quote!("{}"),
             (None, false) => quote!("{:?}"),
         };
+        let ty = &field.ty;
+        if crate::inspect::mentions(ty.to_token_stream(), params) {
+            let traits = match &options.format {
+                Some(format) => format_traits(&format.value()),
+                None if display => vec!["Display"],
+                None => vec!["Debug"],
+            };
+            for name in traits {
+                let name = syn::Ident::new(name, proc_macro2::Span::call_site());
+                predicates.push(quote!(#ty: ::std::fmt::#name));
+            }
+        }
         // `Field`'s constructor and setters, not a struct literal: it is
         // `#[non_exhaustive]` (#951 item 5).
         let mut entry = quote!(#ext::derive::Field::new(#label, ::std::format!(#format, #binding)));
@@ -222,7 +271,12 @@ pub fn rich(input: DeriveInput) -> syn::Result<TokenStream> {
     let options = type_options(&input, &mut errors);
     let ext = crate::runtime::ext();
     let name = &input.ident;
-    let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
+    let params: Vec<String> = input
+        .generics
+        .type_params()
+        .map(|param| param.ident.to_string())
+        .collect();
+    let mut predicates = Vec::new();
     let presentation = if options.panel {
         quote!(#ext::derive::Presentation::Panel)
     } else if options.table {
@@ -234,7 +288,8 @@ pub fn rich(input: DeriveInput) -> syn::Result<TokenStream> {
 
     let arms = match &input.data {
         Data::Struct(data) => {
-            let (pattern, entries) = fields(&ext, &data.fields, &mut errors);
+            let (pattern, entries) =
+                fields(&ext, &data.fields, &params, &mut predicates, &mut errors);
             let title = match &title_override {
                 Some(title) => {
                     quote!(::std::option::Option::Some(::std::string::String::from(#title)))
@@ -251,7 +306,8 @@ pub fn rich(input: DeriveInput) -> syn::Result<TokenStream> {
             let mut arms = Vec::new();
             for variant in &data.variants {
                 let ident = &variant.ident;
-                let (pattern, entries) = fields(&ext, &variant.fields, &mut errors);
+                let (pattern, entries) =
+                    fields(&ext, &variant.fields, &params, &mut predicates, &mut errors);
                 let title = title_override.clone().unwrap_or_else(|| ident.to_string());
                 arms.push(quote!(Self::#ident #pattern => (
                     ::std::option::Option::Some(::std::string::String::from(#title)),
@@ -275,6 +331,14 @@ pub fn rich(input: DeriveInput) -> syn::Result<TokenStream> {
         }
     };
     errors.finish()?;
+    let mut generics = input.generics.clone();
+    if !predicates.is_empty() {
+        let where_clause = generics.make_where_clause();
+        for predicate in predicates {
+            where_clause.predicates.push(syn::parse2(predicate)?);
+        }
+    }
+    let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
     Ok(quote! {
         #[automatically_derived]
@@ -305,4 +369,17 @@ pub fn rich(input: DeriveInput) -> syn::Result<TokenStream> {
             }
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::format_traits;
+
+    #[test]
+    fn format_literals_name_their_traits() {
+        assert_eq!(format_traits("{:.1}%"), ["Display"]);
+        assert_eq!(format_traits("{:?} {{x}} {:#x?}"), ["Debug"]);
+        assert_eq!(format_traits("{:08x}/{0:e}"), ["LowerHex", "LowerExp"]);
+        assert_eq!(format_traits("{{}}"), Vec::<&str>::new());
+    }
 }

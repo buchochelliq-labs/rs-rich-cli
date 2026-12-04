@@ -87,7 +87,7 @@ fn doc_expr(attrs: &[Attribute]) -> TokenStream {
 }
 
 /// Whether `ty` names one of the type parameters (and so needs a bound).
-fn mentions(tokens: TokenStream, params: &[String]) -> bool {
+pub fn mentions(tokens: TokenStream, params: &[String]) -> bool {
     tokens.into_iter().any(|tree| match tree {
         TokenTree::Ident(ident) => params.iter().any(|param| ident == param),
         TokenTree::Group(group) => mentions(group.stream(), params),

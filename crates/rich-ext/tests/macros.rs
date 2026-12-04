@@ -189,6 +189,36 @@ fn grammar_takes_trailing_commas_theme_keys_and_bare_justify() {
     assert!(out.contains(styled.trim_end()), "{out:?} lacks {styled:?}");
 }
 
+/// `derive(RichRecord)` bounds a generic field's type by the trait its
+/// value is formatted with (#951 item 17): `Debug` by default, `Display`
+/// for `display`, and the `format` literal's trait.
+#[derive(RichRecord)]
+struct Wrapper<T, U, V> {
+    debug: T,
+    #[rich(display)]
+    shown: U,
+    #[rich(format = "{:#x}")]
+    hex: V,
+    #[rich(skip)]
+    #[allow(dead_code)]
+    hidden: std::marker::PhantomData<fn() -> T>,
+}
+
+#[derive(RichRecord)]
+struct Tuple<T>(T);
+
+#[test]
+fn derive_infers_bounds_for_generic_fields() {
+    let value = Wrapper {
+        debug: vec![1],
+        shown: "s",
+        hex: 255u8,
+        hidden: std::marker::PhantomData,
+    };
+    assert_eq!(plain(&value), "debug: [1] \nshown: s   \nhex:   0xff");
+    assert_eq!(plain(&Tuple('c')), "0: 'c'");
+}
+
 struct Manual;
 impl RichRecord for Manual {
     fn rich_record(&self) -> (Option<String>, Vec<Field>) {
