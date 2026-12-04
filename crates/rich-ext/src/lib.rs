@@ -115,6 +115,36 @@
 //!   re-exported at the root with the `macros` feature; a change to them
 //!   ships as an rs-rich-ext release.
 //!
+//! ## Third-party types in the API
+//!
+//! Some features put another crate's types in this API. Each follows that
+//! crate's major version: an incompatible major of any of them is a major
+//! release of rs-rich-ext, and tests/dependencies.rs pins the list.
+//!
+//! | feature | types | follows |
+//! |---|---|---|
+//! | `anyhow` | `anyhow::Error` (`Diagnostic::from_anyhow`) | anyhow 1 |
+//! | `clap` | `clap::{Command, ArgMatches, Error}` (`cli_doc`'s clap adapter) | clap 4 |
+//! | `log` | `log::{Log, LevelFilter, Metadata, Record}` (`LogAdapter`) | log 0.4 |
+//! | `tracing` | `tracing_subscriber::{Layer, layer::Context, registry::LookupSpan}` and `tracing_core::{Event, Subscriber, span::*}` (`EventLayer`) | tracing-subscriber 0.3, tracing 0.1 |
+//! | `data`, `deps`, `testing`, `test-report` | `serde_json::Value` (the parsers and reports that read JSON) | serde_json 1 |
+//! | `toml` | `toml::Value` (`StyleRules::from_toml_value`) | toml 1 |
+//! | `serde`, `data`, `testing`, `test-report` | `serde::{Serialize, Deserialize}` on the reports and records, and the `data` serde helpers | serde 1 |
+//!
+//! No other dependency is public. If one of the 0.x crates (log,
+//! tracing, tracing-subscriber) makes a breaking release, the new version
+//! can be added beside the old under a feature of its own, which is a minor
+//! release.
+//!
+//! ## Serialized forms
+//!
+//! What a type writes through serde (with the `serde` feature, or always
+//! for `testing`, `test-report` and `qa`'s records) is part of the promise
+//! within a major release: field names and enum tags do not change, and new
+//! fields may appear, so a reader should ignore fields it does not know.
+//! `testing::RenderSnapshot`, a file format on disk, changes only through
+//! its `schema_version`, and every earlier schema keeps reading back.
+//!
 //! ## Hidden items
 //!
 //! `#[doc(hidden)]` items, `__private` among them, are what macros expand
