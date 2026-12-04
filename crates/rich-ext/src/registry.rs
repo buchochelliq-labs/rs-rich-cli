@@ -143,10 +143,10 @@ impl ExtensionRegistry {
         for plugin in plugins {
             let metadata =
                 catch_unwind(AssertUnwindSafe(|| plugin.metadata())).map_err(|panic| {
-                    PluginError::Failed {
-                        plugin: "(unknown)".to_string(),
-                        message: format!("metadata panicked: {}", panic_message(&*panic)),
-                    }
+                    PluginError::failed(
+                        "(unknown)",
+                        format!("metadata panicked: {}", panic_message(&*panic)),
+                    )
                 })?;
             keyed.push((metadata.id, plugin));
         }
@@ -215,10 +215,10 @@ impl ExtensionRegistry {
         // A plugin that panics is refused like one that fails: a third-party
         // bug must not take the host down.
         let metadata = catch_unwind(AssertUnwindSafe(|| plugin.metadata())).map_err(|panic| {
-            PluginError::Failed {
-                plugin: "(unknown)".to_string(),
-                message: format!("metadata panicked: {}", panic_message(&*panic)),
-            }
+            PluginError::failed(
+                "(unknown)",
+                format!("metadata panicked: {}", panic_message(&*panic)),
+            )
         })?;
         let id = metadata.id.clone();
         if !is_valid_name(&id) {
@@ -240,15 +240,14 @@ impl ExtensionRegistry {
 
         let mut staged = Staged::default();
         match catch_unwind(AssertUnwindSafe(|| plugin.register(&mut staged))) {
-            Ok(result) => result.map_err(|error| PluginError::Failed {
-                plugin: id.clone(),
-                message: error.to_string(),
+            Ok(result) => result.map_err(|error| {
+                PluginError::failed(id.clone(), error.to_string()).with_source(error)
             })?,
             Err(panic) => {
-                return Err(PluginError::Failed {
-                    plugin: id,
-                    message: format!("register panicked: {}", panic_message(&*panic)),
-                });
+                return Err(PluginError::failed(
+                    id,
+                    format!("register panicked: {}", panic_message(&*panic)),
+                ));
             }
         }
         if let Some(name) = staged.invalid_names.into_iter().next() {
@@ -734,7 +733,7 @@ mod tests {
                 registrar.theme(name, Theme::new());
             }
             if self.fail {
-                return Err(PluginError::Other("broken".into()));
+                return Err(PluginError::other("broken"));
             }
             Ok(())
         }
@@ -988,13 +987,15 @@ mod tests {
         let mut old = plugin("old", &["x"]);
         old.api = PLUGIN_API_VERSION + 1;
         let error = registry.add_plugin(&old).unwrap_err();
-        assert_eq!(
-            error,
-            PluginError::IncompatibleApi {
-                plugin: "old".into(),
-                built_for: PLUGIN_API_VERSION + 1,
-                host: PLUGIN_API_VERSION,
-            }
+        assert!(
+            matches!(
+                &error,
+                PluginError::IncompatibleApi { plugin, built_for, host }
+                    if plugin == "old"
+                        && *built_for == PLUGIN_API_VERSION + 1
+                        && *host == PLUGIN_API_VERSION
+            ),
+            "{error:?}"
         );
         assert!(registry.plugins().is_empty() && registry.theme("x").is_none());
     }
@@ -1023,20 +1024,20 @@ mod tests {
     fn duplicate_ids_and_conflicting_names_are_refused_and_nothing_is_kept() {
         let mut registry = ExtensionRegistry::new();
         registry.add_plugin(&plugin("a", &["dark"])).unwrap();
-        assert_eq!(
+        assert!(matches!(
             registry.add_plugin(&plugin("a", &["other"])).unwrap_err(),
-            PluginError::DuplicatePlugin { id: "a".into() }
-        );
+            PluginError::DuplicatePlugin { id } if id == "a"
+        ));
         let error = registry
             .add_plugin(&plugin("b", &["fresh", "dark"]))
             .unwrap_err();
-        assert_eq!(
-            error,
-            PluginError::Conflict {
-                capability: Capability::Theme("dark".into()),
-                existing: "a".into(),
-                plugin: "b".into(),
-            }
+        assert!(
+            matches!(
+                &error,
+                PluginError::Conflict { capability: Capability::Theme(name), existing, plugin }
+                    if name == "dark" && existing == "a" && plugin == "b"
+            ),
+            "{error:?}"
         );
         // `fresh` was staged before the conflict and must not have been kept.
         assert!(registry.theme("fresh").is_none());
@@ -1062,12 +1063,13 @@ mod tests {
         let mut broken = plugin("broken", &["kept-not"]);
         broken.fail = true;
         let error = registry.add_plugin(&broken).unwrap_err();
-        assert_eq!(
-            error,
-            PluginError::Failed {
-                plugin: "broken".into(),
-                message: "broken".into(),
-            }
+        assert!(
+            matches!(
+                &error,
+                PluginError::Failed { plugin, message, source: Some(_), .. }
+                    if plugin == "broken" && message == "broken"
+            ),
+            "{error:?}"
         );
         assert!(registry.theme("kept-not").is_none() && registry.plugins().is_empty());
     }
@@ -1103,7 +1105,7 @@ mod tests {
         let (name, plugin, action) = &actions[0];
         assert_eq!((*name, *plugin), ("reveal", "actions"));
         assert!(action.applies("file", "a.txt") && !action.applies("row", "x"));
-        assert_eq!(action.run("file", "a.txt"), Ok(None));
+        assert!(matches!(action.run("file", "a.txt"), Ok(None)));
         assert_eq!(
             registry.plugins()[0].capabilities,
             [Capability::Action("reveal".into())]

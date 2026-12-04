@@ -562,5 +562,5 @@ fn plugin_actions_reach_a_view() {
         .into_iter()
         .find(|(name, _, _)| *name == id)
         .unwrap();
-    assert_eq!(action.run("item", "banana"), Ok(Some("BANANA".into())));
+    assert_eq!(action.run("item", "banana").unwrap(), Some("BANANA".into()));
 }

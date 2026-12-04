@@ -309,10 +309,7 @@ impl ExtensionRegistry {
                 let message = errors::describe(py, &error);
                 let raised = errors::plugin_error(
                     py,
-                    &CorePluginError::Failed {
-                        plugin: "(unknown)".to_string(),
-                        message: format!("metadata failed: {message}"),
-                    },
+                    &CorePluginError::failed("(unknown)", format!("metadata failed: {message}")),
                 );
                 raised.set_cause(py, Some(error));
                 return Err(raised);

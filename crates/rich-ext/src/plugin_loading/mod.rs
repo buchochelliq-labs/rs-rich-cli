@@ -325,7 +325,7 @@ impl Plugin for RuntimePlugin {
                     registrar.fence_renderer(&capability.name, Arc::new(adapter));
                 }
                 other => {
-                    return Err(PluginError::Other(format!(
+                    return Err(PluginError::other(format!(
                         "unsupported capability kind {other}"
                     )));
                 }
@@ -385,7 +385,8 @@ fn without_links(style: &mut StyleType) {
 impl TextTransform for Capability {
     fn transform(&self, text: Text) -> Result<Text, PluginError> {
         let output = self.call(text.plain(), 0).map_err(|message| {
-            PluginError::Other(format!("plugin {:?}: {message}", self.plugin.abi.name))
+            // Errors cross the ABI as text: there is no source to keep.
+            PluginError::other(format!("plugin {:?}: {message}", self.plugin.abi.name))
         })?;
         Ok(Text::new(sanitize_terminal_controls(&output)))
     }

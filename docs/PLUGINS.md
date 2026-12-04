@@ -89,7 +89,7 @@ impl Plugin for Solarized {
     }
     fn register(&self, registrar: &mut dyn PluginRegistrar) -> Result<(), PluginError> {
         let theme = rich::Theme::from_styles([("repr.number", "#268bd2")], true)
-            .map_err(|e| PluginError::Other(e.to_string()))?;
+            .map_err(PluginError::from_error)?;
         registrar.theme("solarized", theme);
         Ok(())
     }

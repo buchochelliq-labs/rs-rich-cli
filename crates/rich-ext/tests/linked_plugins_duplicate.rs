@@ -22,7 +22,10 @@ rich_ext::plugin::export_plugin!(Same);
 #[test]
 fn duplicate_linked_ids_are_an_error() {
     let error = ExtensionRegistry::with_linked_plugins().err().unwrap();
-    assert_eq!(error, PluginError::DuplicatePlugin { id: "same".into() });
+    assert!(
+        matches!(&error, PluginError::DuplicatePlugin { id } if id == "same"),
+        "{error:?}"
+    );
     let mut registry = ExtensionRegistry::new();
     assert!(registry.add_linked_plugins().is_err());
     assert!(registry.plugins().is_empty());

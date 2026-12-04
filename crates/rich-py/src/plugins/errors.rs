@@ -100,11 +100,13 @@ pub(crate) fn plugin_error(py: Python<'_>, error: &CorePluginError) -> PyErr {
             set("plugin", &|| text(plugin));
             set("name", &|| text(name));
         }
-        CorePluginError::Failed { plugin, message } => {
+        CorePluginError::Failed {
+            plugin, message, ..
+        } => {
             set("plugin", &|| text(plugin));
             set("message", &|| text(message));
         }
-        CorePluginError::Other(message) => set("message", &|| text(message)),
+        CorePluginError::Other { message, .. } => set("message", &|| text(message)),
         _ => {}
     }
     if let Some(cause) = take_stashed() {

@@ -20,7 +20,7 @@
 //!     }
 //!     fn register(&self, registrar: &mut dyn PluginRegistrar) -> Result<(), PluginError> {
 //!         let theme = Theme::from_styles([("repr.number", "#268bd2")], true)
-//!             .map_err(|e| PluginError::Other(e.to_string()))?;
+//!             .map_err(PluginError::from_error)?;
 //!         registrar.theme("solarized", theme);
 //!         Ok(())
 //!     }
@@ -295,7 +295,16 @@ impl fmt::Display for Capability {
 }
 
 /// Why a plugin could not be added, or a renderer failed.
-#[derive(Clone, Debug, PartialEq, Eq)]
+///
+/// [`Failed`](Self::Failed) and [`Other`](Self::Other) can carry the error
+/// underneath, which [`Error::source`](std::error::Error::source) returns.
+/// It is held in an [`Arc`], so a `PluginError` stays `Clone`; it is not
+/// `PartialEq`, because an underlying error need not be. Build those two
+/// with [`PluginError::other`], [`PluginError::from_error`] and
+/// [`PluginError::failed`], and add a source with
+/// [`with_source`](Self::with_source). A runtime plugin's errors cross the
+/// ABI ([`abi`]) as text, so they carry no source.
+#[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum PluginError {
     /// The plugin was built for another [`PLUGIN_API_VERSION`].
@@ -329,15 +338,68 @@ pub enum PluginError {
         /// The name refused.
         name: String,
     },
-    /// The plugin's own `register` failed.
+    /// The plugin's own `register` failed. Built with
+    /// [`PluginError::failed`].
+    #[non_exhaustive]
     Failed {
         /// The plugin's id.
         plugin: String,
         /// What it said went wrong.
         message: String,
+        /// The error it returned, if any.
+        source: Option<Arc<dyn std::error::Error + Send + Sync>>,
     },
-    /// A plugin-defined error, for example from a [`SourceRenderer`].
-    Other(String),
+    /// A plugin-defined error, for example from a [`SourceRenderer`]. Built
+    /// with [`PluginError::other`] or [`PluginError::from_error`].
+    #[non_exhaustive]
+    Other {
+        /// What went wrong, as shown.
+        message: String,
+        /// The error underneath, if any.
+        source: Option<Arc<dyn std::error::Error + Send + Sync>>,
+    },
+}
+
+impl PluginError {
+    /// A plugin-defined error saying `message`, with no source.
+    pub fn other(message: impl Into<String>) -> Self {
+        PluginError::Other {
+            message: message.into(),
+            source: None,
+        }
+    }
+
+    /// A plugin-defined error from `error`: its message is `error`'s, and
+    /// `error` is its source. For `?` on a foreign error:
+    /// `.map_err(PluginError::from_error)?`.
+    pub fn from_error(error: impl std::error::Error + Send + Sync + 'static) -> Self {
+        PluginError::Other {
+            message: error.to_string(),
+            source: Some(Arc::new(error)),
+        }
+    }
+
+    /// The plugin `plugin`'s own `register` failed, saying `message`. A host
+    /// builds this; add the plugin's error with
+    /// [`with_source`](Self::with_source).
+    pub fn failed(plugin: impl Into<String>, message: impl Into<String>) -> Self {
+        PluginError::Failed {
+            plugin: plugin.into(),
+            message: message.into(),
+            source: None,
+        }
+    }
+
+    /// Set the error underneath [`Failed`](Self::Failed) or
+    /// [`Other`](Self::Other). The other variants are the host's own
+    /// refusals, with nothing underneath, and are returned as they are.
+    #[must_use]
+    pub fn with_source(mut self, error: impl std::error::Error + Send + Sync + 'static) -> Self {
+        if let PluginError::Failed { source, .. } | PluginError::Other { source, .. } = &mut self {
+            *source = Some(Arc::new(error));
+        }
+        self
+    }
 }
 
 impl fmt::Display for PluginError {
@@ -368,15 +430,26 @@ impl fmt::Display for PluginError {
                 "plugin {plugin:?} uses the invalid name {name:?}: use lowercase letters, digits, \
                  '-', '_' and '.', starting with a letter or digit"
             ),
-            PluginError::Failed { plugin, message } => {
+            PluginError::Failed {
+                plugin, message, ..
+            } => {
                 write!(f, "plugin {plugin:?} failed to register: {message}")
             }
-            PluginError::Other(message) => f.write_str(message),
+            PluginError::Other { message, .. } => f.write_str(message),
         }
     }
 }
 
-impl std::error::Error for PluginError {}
+impl std::error::Error for PluginError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            PluginError::Failed { source, .. } | PluginError::Other { source, .. } => source
+                .as_deref()
+                .map(|error| error as &(dyn std::error::Error + 'static)),
+            _ => None,
+        }
+    }
+}
 
 /// Whether `name` is a valid plugin id or capability name: lowercase
 /// letters, digits, `-`, `_` and `.`, starting with a letter or digit so it
@@ -466,5 +539,32 @@ mod tests {
             host: PLUGIN_API_VERSION,
         };
         assert!(incompatible.to_string().contains("plugin API 0"));
+    }
+
+    #[test]
+    fn errors_carry_their_source() {
+        use std::error::Error as _;
+
+        let parse = "x".parse::<u32>().unwrap_err();
+        let error = PluginError::from_error(parse.clone());
+        assert_eq!(error.to_string(), parse.to_string());
+        let source = error.source().expect("a source");
+        assert_eq!(
+            source.downcast_ref::<std::num::ParseIntError>(),
+            Some(&parse)
+        );
+        // Cloning shares the source.
+        assert!(error.clone().source().is_some());
+
+        let failed = PluginError::failed("p", "bad input").with_source(error);
+        assert_eq!(
+            failed.to_string(),
+            "plugin \"p\" failed to register: bad input"
+        );
+        assert!(failed.source().unwrap().is::<PluginError>());
+
+        assert!(PluginError::other("plain").source().is_none());
+        let refusal = PluginError::DuplicatePlugin { id: "x".into() }.with_source(parse);
+        assert!(refusal.source().is_none());
     }
 }

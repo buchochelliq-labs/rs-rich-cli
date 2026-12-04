@@ -148,7 +148,7 @@ impl CoreTextTransform for PyTextTransform {
                 })?;
                 Ok(returned.inner.clone())
             })();
-            result.map_err(|error| CorePluginError::Other(callback_failed(py, error)))
+            result.map_err(|error| CorePluginError::other(callback_failed(py, error)))
         })
     }
 }
@@ -182,9 +182,7 @@ struct PipelineTransform(Arc<Pipeline<CoreText>>);
 
 impl CoreTextTransform for PipelineTransform {
     fn transform(&self, text: CoreText) -> Result<CoreText, CorePluginError> {
-        self.0
-            .apply(text)
-            .map_err(|error| CorePluginError::Other(error.to_string()))
+        self.0.apply(text).map_err(CorePluginError::from_error)
     }
 }
 
@@ -261,7 +259,7 @@ impl TextPipeline {
         match errors::direct(|| self.inner.apply(input)) {
             Ok(output) => py_text(py, output),
             Err(error) => {
-                let raised = errors::plugin_error(py, &CorePluginError::Other(error.to_string()));
+                let raised = errors::plugin_error(py, &CorePluginError::other(error.to_string()));
                 let value = raised.value(py);
                 value.setattr("kind", "pipeline")?;
                 value.setattr("stage", error.stage.clone())?;
@@ -310,7 +308,7 @@ impl CoreSourceRenderer for PySourceRenderer {
                 Ok(object) => {
                     Ok(Box::new(PyRenderable::new(object)) as Box<dyn Renderable + Send + Sync>)
                 }
-                Err(error) => Err(CorePluginError::Other(callback_failed(py, error))),
+                Err(error) => Err(CorePluginError::other(callback_failed(py, error))),
             }
         })
     }
