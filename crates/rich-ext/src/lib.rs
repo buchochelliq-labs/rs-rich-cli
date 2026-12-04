@@ -231,7 +231,7 @@ pub mod plugin_loading;
 pub mod qr;
 pub mod redact;
 pub mod registry;
-#[cfg(feature = "syntax")]
+#[cfg(feature = "code")]
 pub mod rst;
 pub mod sanitize;
 pub mod size_bar;
