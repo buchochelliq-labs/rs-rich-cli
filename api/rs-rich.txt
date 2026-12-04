@@ -680,7 +680,7 @@ impl core::marker::Unpin for rich::console::ConsoleDimensions
 impl core::marker::UnsafeUnpin for rich::console::ConsoleDimensions
 impl core::panic::unwind_safe::RefUnwindSafe for rich::console::ConsoleDimensions
 impl core::panic::unwind_safe::UnwindSafe for rich::console::ConsoleDimensions
-pub struct rich::console::ConsoleOptions
+#[non_exhaustive] pub struct rich::console::ConsoleOptions
 pub rich::console::ConsoleOptions::encoding: alloc::string::String
 pub rich::console::ConsoleOptions::height: core::option::Option<usize>
 pub rich::console::ConsoleOptions::highlight: core::option::Option<bool>
@@ -700,6 +700,20 @@ pub fn rich::console::ConsoleOptions::reset_height(&self) -> rich::console::Cons
 pub fn rich::console::ConsoleOptions::update_dimensions(&self, usize, usize) -> rich::console::ConsoleOptions
 pub fn rich::console::ConsoleOptions::update_height(&self, usize) -> rich::console::ConsoleOptions
 pub fn rich::console::ConsoleOptions::update_width(&self, usize) -> rich::console::ConsoleOptions
+impl rich::console::ConsoleOptions
+pub fn rich::console::ConsoleOptions::encoding(self, alloc::string::String) -> Self
+pub fn rich::console::ConsoleOptions::height(self, core::option::Option<usize>) -> Self
+pub fn rich::console::ConsoleOptions::highlight(self, core::option::Option<bool>) -> Self
+pub fn rich::console::ConsoleOptions::is_terminal(self, bool) -> Self
+pub fn rich::console::ConsoleOptions::justify(self, rich::console::Justify) -> Self
+pub fn rich::console::ConsoleOptions::legacy_windows(self, bool) -> Self
+pub fn rich::console::ConsoleOptions::markup(self, core::option::Option<bool>) -> Self
+pub fn rich::console::ConsoleOptions::max_height(self, usize) -> Self
+pub fn rich::console::ConsoleOptions::max_width(self, usize) -> Self
+pub fn rich::console::ConsoleOptions::min_width(self, usize) -> Self
+pub fn rich::console::ConsoleOptions::no_wrap(self, core::option::Option<bool>) -> Self
+pub fn rich::console::ConsoleOptions::overflow(self, core::option::Option<rich::console::Overflow>) -> Self
+pub fn rich::console::ConsoleOptions::size(self, rich::console::ConsoleDimensions) -> Self
 impl core::clone::Clone for rich::console::ConsoleOptions
 pub fn rich::console::ConsoleOptions::clone(&self) -> rich::console::ConsoleOptions
 impl core::default::Default for rich::console::ConsoleOptions
@@ -4849,7 +4863,7 @@ impl core::marker::Unpin for rich::console::ConsoleDimensions
 impl core::marker::UnsafeUnpin for rich::console::ConsoleDimensions
 impl core::panic::unwind_safe::RefUnwindSafe for rich::console::ConsoleDimensions
 impl core::panic::unwind_safe::UnwindSafe for rich::console::ConsoleDimensions
-pub struct rich::ConsoleOptions
+#[non_exhaustive] pub struct rich::ConsoleOptions
 pub rich::ConsoleOptions::encoding: alloc::string::String
 pub rich::ConsoleOptions::height: core::option::Option<usize>
 pub rich::ConsoleOptions::highlight: core::option::Option<bool>
@@ -4869,6 +4883,20 @@ pub fn rich::console::ConsoleOptions::reset_height(&self) -> rich::console::Cons
 pub fn rich::console::ConsoleOptions::update_dimensions(&self, usize, usize) -> rich::console::ConsoleOptions
 pub fn rich::console::ConsoleOptions::update_height(&self, usize) -> rich::console::ConsoleOptions
 pub fn rich::console::ConsoleOptions::update_width(&self, usize) -> rich::console::ConsoleOptions
+impl rich::console::ConsoleOptions
+pub fn rich::console::ConsoleOptions::encoding(self, alloc::string::String) -> Self
+pub fn rich::console::ConsoleOptions::height(self, core::option::Option<usize>) -> Self
+pub fn rich::console::ConsoleOptions::highlight(self, core::option::Option<bool>) -> Self
+pub fn rich::console::ConsoleOptions::is_terminal(self, bool) -> Self
+pub fn rich::console::ConsoleOptions::justify(self, rich::console::Justify) -> Self
+pub fn rich::console::ConsoleOptions::legacy_windows(self, bool) -> Self
+pub fn rich::console::ConsoleOptions::markup(self, core::option::Option<bool>) -> Self
+pub fn rich::console::ConsoleOptions::max_height(self, usize) -> Self
+pub fn rich::console::ConsoleOptions::max_width(self, usize) -> Self
+pub fn rich::console::ConsoleOptions::min_width(self, usize) -> Self
+pub fn rich::console::ConsoleOptions::no_wrap(self, core::option::Option<bool>) -> Self
+pub fn rich::console::ConsoleOptions::overflow(self, core::option::Option<rich::console::Overflow>) -> Self
+pub fn rich::console::ConsoleOptions::size(self, rich::console::ConsoleDimensions) -> Self
 impl core::clone::Clone for rich::console::ConsoleOptions
 pub fn rich::console::ConsoleOptions::clone(&self) -> rich::console::ConsoleOptions
 impl core::default::Default for rich::console::ConsoleOptions

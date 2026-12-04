@@ -62,6 +62,11 @@ Rendered output is unchanged: no golden fixture changed.
   for highlighter plugins. `HighlightSpan`, `CodeHighlighting` and
   `LayoutRender` stay plain data, as do upstream's dataclass-like types.
 
+**`ConsoleOptions`** (item 7) is `#[non_exhaustive]`: build it from
+`Default` or `Console::options()` and change it with the setters
+(`.max_width(40)`, `.justify(..)`, …) or `update_width` / `update_height` /
+`update_dimensions`. Its fields stay readable and assignable.
+
 ### Infrastructure: rab v2.4.5
 
 - The vendored release kit moves to rab v2.4.5, the first rab release that rab

@@ -89,3 +89,10 @@ version = "0.1.0"
 lint = "struct_marked_non_exhaustive"
 items = ["struct TargetCapabilities"]
 why = "#949 item 6, for `TargetCapabilities` now that it is rs-rich-ext's (item 17): built from its new `Default` (an 80x24 Unicode capture) plus setters"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "struct_marked_non_exhaustive"
+items = ["struct ConsoleOptions"]
+why = "#949 item 7: upstream's `ConsoleOptions` has grown over releases. It is built from `Default` or `Console::options` and changed with setters named after its fields or the `update_*` methods; the fields stay readable and assignable"

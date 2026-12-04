@@ -64,12 +64,29 @@ pub enum Overflow {
 /// The options passed to a [`Renderable`] describing the space it must fit into.
 ///
 /// Port of the core of `rich.console.ConsoleOptions`. Only the fields needed by
-/// the currently-ported renderables are present; more are added as widgets land.
+/// the currently-ported renderables are present; more are added as widgets land,
+/// so it is built from [`Default`] (or [`Console::options`]) and changed with the
+/// setters or the `update_*` methods, as upstream's is with `update(...)`:
+///
+/// ```
+/// use rich::{ConsoleOptions, Justify};
+///
+/// let options = ConsoleOptions::default().max_width(40).justify(Justify::Center);
+/// assert_eq!((options.min_width, options.max_width), (1, 40));
+/// assert_eq!(options.update_width(20).max_width, 20);
+/// ```
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct ConsoleOptions {
+    /// Minimum width of renderable. Mirrors `ConsoleOptions.min_width`.
     pub min_width: usize,
+    /// Maximum width of renderable. Mirrors `ConsoleOptions.max_width`.
     pub max_width: usize,
+    /// Height available, or `None` for no height limit. Mirrors
+    /// `ConsoleOptions.height`.
     pub height: Option<usize>,
+    /// Justify value override for renderable. Mirrors
+    /// `ConsoleOptions.justify` ([`Justify::Default`] for none).
     pub justify: Justify,
     /// Overflow method to impose on renderables, or `None` to let each pick its
     /// own. Mirrors `ConsoleOptions.overflow`.
@@ -98,6 +115,99 @@ pub struct ConsoleOptions {
     pub legacy_windows: bool,
     /// The size of the console. Mirrors `ConsoleOptions.size`.
     pub size: ConsoleDimensions,
+}
+
+impl ConsoleOptions {
+    /// Set `min_width`: minimum width of renderable.
+    #[must_use]
+    pub fn min_width(mut self, min_width: usize) -> Self {
+        self.min_width = min_width;
+        self
+    }
+
+    /// Set `max_width`: maximum width of renderable.
+    #[must_use]
+    pub fn max_width(mut self, max_width: usize) -> Self {
+        self.max_width = max_width;
+        self
+    }
+
+    /// Set `height`: height available, or `None` for no height limit.
+    #[must_use]
+    pub fn height(mut self, height: Option<usize>) -> Self {
+        self.height = height;
+        self
+    }
+
+    /// Set `justify`: justify value override for renderable.
+    #[must_use]
+    pub fn justify(mut self, justify: Justify) -> Self {
+        self.justify = justify;
+        self
+    }
+
+    /// Set `overflow`: overflow method to impose on renderables, or `None` to let each pick its own.
+    #[must_use]
+    pub fn overflow(mut self, overflow: Option<Overflow>) -> Self {
+        self.overflow = overflow;
+        self
+    }
+
+    /// Set `no_wrap`: disable wrapping, or `None` to let each renderable pick.
+    #[must_use]
+    pub fn no_wrap(mut self, no_wrap: Option<bool>) -> Self {
+        self.no_wrap = no_wrap;
+        self
+    }
+
+    /// Set `highlight`: highlight override for strings rendered under these options, or `None` for the console default.
+    #[must_use]
+    pub fn highlight(mut self, highlight: Option<bool>) -> Self {
+        self.highlight = highlight;
+        self
+    }
+
+    /// Set `markup`: markup override for strings rendered under these options, or `None` for the console default.
+    #[must_use]
+    pub fn markup(mut self, markup: Option<bool>) -> Self {
+        self.markup = markup;
+        self
+    }
+
+    /// Set `max_height`: height of the container (starts as the terminal height).
+    #[must_use]
+    pub fn max_height(mut self, max_height: usize) -> Self {
+        self.max_height = max_height;
+        self
+    }
+
+    /// Set `encoding`: encoding of the terminal (`"utf-8"`, or `"ascii"` for an ASCII-only console).
+    #[must_use]
+    pub fn encoding(mut self, encoding: String) -> Self {
+        self.encoding = encoding;
+        self
+    }
+
+    /// Set `is_terminal`: whether the target is a terminal.
+    #[must_use]
+    pub fn is_terminal(mut self, is_terminal: bool) -> Self {
+        self.is_terminal = is_terminal;
+        self
+    }
+
+    /// Set `legacy_windows`: whether the target is a legacy Windows console.
+    #[must_use]
+    pub fn legacy_windows(mut self, legacy_windows: bool) -> Self {
+        self.legacy_windows = legacy_windows;
+        self
+    }
+
+    /// Set `size`: the size of the console.
+    #[must_use]
+    pub fn size(mut self, size: ConsoleDimensions) -> Self {
+        self.size = size;
+        self
+    }
 }
 
 /// The size of a console in cells. Mirrors `rich.console.ConsoleDimensions`.

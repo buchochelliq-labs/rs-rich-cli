@@ -114,28 +114,28 @@ impl ConsoleOptions {
         ] {
             check_size(what, value, limit)?;
         }
-        Ok(CoreOptions {
-            min_width: self.min_width,
-            max_width: self.max_width,
-            height: self.height,
-            justify: convert::justify(self.justify.as_deref())?,
-            overflow: self
-                .overflow
-                .as_deref()
-                .map(convert::overflow)
-                .transpose()?,
-            no_wrap: self.no_wrap,
-            highlight: self.highlight,
-            markup: self.markup,
-            max_height: self.max_height,
-            encoding: self.encoding.clone(),
-            is_terminal: self.is_terminal,
-            legacy_windows: self.legacy_windows,
-            size: rich::console::ConsoleDimensions {
+        Ok(CoreOptions::default()
+            .min_width(self.min_width)
+            .max_width(self.max_width)
+            .height(self.height)
+            .justify(convert::justify(self.justify.as_deref())?)
+            .overflow(
+                self.overflow
+                    .as_deref()
+                    .map(convert::overflow)
+                    .transpose()?,
+            )
+            .no_wrap(self.no_wrap)
+            .highlight(self.highlight)
+            .markup(self.markup)
+            .max_height(self.max_height)
+            .encoding(self.encoding.clone())
+            .is_terminal(self.is_terminal)
+            .legacy_windows(self.legacy_windows)
+            .size(rich::console::ConsoleDimensions {
                 width: self.size.0,
                 height: self.size.1,
-            },
-        })
+            }))
     }
 
     pub(crate) fn base(&self) -> OptionsBase {
