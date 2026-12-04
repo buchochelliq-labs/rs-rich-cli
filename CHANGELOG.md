@@ -105,6 +105,77 @@ Python bindings box their renderables so; neither's API changed.
 where it has them, and `#![deny(missing_docs)]` keeps it so. `Box`'s glyph
 fields are documented as a group, under a scoped `allow`.
 
+### rs-rich-plugin-api: the 0.1.0 API review (#950)
+
+The maintainer's decisions of 2026-12-04 on the plugin contract's public
+API, item by item. Rendered output is unchanged: no golden fixture changed.
+
+**`PLUGIN_API_VERSION` is 2** (item 15). It now changes exactly when the
+crate's major does (0.x counting as a major), including a major forced by
+rs-rich or `inventory`, instead of "every breaking change". Plugins written
+for 0.0.x do not build against 0.1.0; their source needs nothing for the
+number (`PluginMetadata::new` fills it in). Marketplace listings of crate
+versions built against 0.1 name `requires.plugin_api = 2`
+(`add_crate_version.py --plugin-api 2`); listed 0.0.x versions keep 1.
+
+**Errors** (items 1 and 2):
+
+- `PluginError::Failed` and `PluginError::Other` can carry the error
+  underneath, returned by `Error::source`, as an
+  `Arc<dyn Error + Send + Sync>`, so `PluginError` stays `Clone`; it is no
+  longer `PartialEq`/`Eq` (nor `UnwindSafe`). Both variants are
+  `#[non_exhaustive]`: build them with `PluginError::other(message)`,
+  `PluginError::from_error(error)` (`.map_err(PluginError::from_error)?`)
+  and `PluginError::failed(plugin, message)`, and add a source with
+  `.with_source(error)`. `Other(String)` is `Other { message, source }`.
+  rs-rich-ext's host keeps a plugin's own `register` error as the source of
+  `Failed`. A runtime plugin's errors cross the ABI as text, with no source.
+- `abi::AbiError` is `#[non_exhaustive]`; it stays message-only and `Eq`.
+
+**The runtime ABI** (items 4, 6, 7, 8, 16):
+
+- `PluginAbi` and `AbiCapability` are `#[non_exhaustive]`, built with
+  `PluginAbi::new(..).description(..).capability(kind, name)` and
+  `AbiCapability::new(kind, name)`.
+- `CapabilityKind::ALL` is a `&'static [CapabilityKind]`.
+- The `#[repr(C)]` structs stay exhaustive, documented as frozen for ABI
+  major 1, and the `abi` module docs (and docs/PLUGINS.md, "The ABI
+  promise") write down what is an ABI major, an ABI minor and neither; a
+  test pins every value the promise covers.
+- The hidden `abi::Exported` is `__private::Exported`; `#[doc(hidden)]`
+  items are documented as outside the SemVer promise.
+
+**Names** (item 18): `HighlighterFactory` is an `Arc`, like
+`ComponentFactory` (`registrar.highlighter(Arc::new(|| Box::new(..)))`);
+`ComponentView::with_cursor` is `ComponentView::cursor`; and
+`PluginAbi::description` is an `Option<String>`, with the wire format
+unchanged (an empty description reads as `None`).
+
+**An ABI-only build** (item 19): a new default feature, `contract`, gates
+everything written in rs-rich's types, with `rs-rich` and `inventory`
+optional under it. With `default-features = false` the crate is `abi`,
+`export_dylib_plugin!` and `is_valid_name`, with no dependency, so a
+`cdylib` plugin does not compile core; the example native plugin builds so.
+rs-rich-marketplace keeps the default: it resolves `requires.plugin_api`.
+
+**Traits** (items 9 to 12): `ConsoleEnvironment` is sealed again (only
+`Console` implements it). The traits plugins implement, and
+`PluginRegistrar`, stay open and say so, with a default body promised for
+any method added later; each documents its `Send`/`Sync` bounds, and
+`tests/auto_traits.rs` asserts them at compile time.
+
+**Documentation** (items 13, 14, 17, 20 to 22): `#![deny(missing_docs)]`;
+the crate docs and README state the promise, following rs-rich's and
+`inventory`'s majors; doctests for `PluginRegistrar`, `SourceRenderer`,
+`TextTransform`, `CustomAction`, `Capability`, `PluginError`, `PluginAbi`
+and the render environment; `Debug` on `Exports`, `ComponentContext` and
+`LinkedPlugin`; and `is_valid_name`'s rule documented as part of the
+promise.
+
+Each break is in `api/semver-breaks.toml` under rs-rich-plugin-api 0.1.0
+(and rs-rich-ext 0.1.0, which re-exports the crate as `rich_ext::plugin`
+and `rich_ext::environment`).
+
 ### Infrastructure: rab v2.4.5
 
 - The vendored release kit moves to rab v2.4.5, the first rab release that rab

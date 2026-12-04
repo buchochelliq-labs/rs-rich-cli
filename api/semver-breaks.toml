@@ -137,3 +137,114 @@ version = "0.1.0"
 lint = "return_type_gained_send_bound"
 items = ["qa::matrix::Fixture", "qa::fuzz::Node::build"]
 why = "#949 item 11: a QA fixture returns, and a fuzz node builds, a `Box<dyn Renderable + Send>`, so a fuzzed tree can nest core's wrapping renderables. A fixture function returning `Box<dyn Renderable>` no longer fits the `Fixture` type"
+
+# rs-rich-plugin-api 0.1.0: the API review (#950), the maintainer's
+# decisions of 2026-12-04. Like rs-rich's above, the crate moves from 0.0.x
+# to 0.1.0, which semver_check.py's gate accepts as breaking; each break is
+# listed to put it on record with the decision behind it. Where no
+# cargo-semver-checks lint reports the change, the entry names the change.
+
+[[break]]
+crate = "rs-rich-plugin-api"
+version = "0.1.0"
+lint = "enum_marked_non_exhaustive"
+items = ["enum AbiError"]
+why = "#950 item 1: a loader can refuse for a new reason in a minor release; a `match` on `abi::AbiError` needs a `_` arm. The three uses in the workspace were `matches!` patterns"
+
+[[break]]
+crate = "rs-rich-plugin-api"
+version = "0.1.0"
+lint = "inherent_associated_const_type_changed"
+items = ["CapabilityKind::ALL"]
+why = "#950 item 4: `CapabilityKind::ALL` is a `&'static [CapabilityKind]` (was `[CapabilityKind; 4]`), so a kind added in an ABI minor changes its length, not its type. Array-only methods such as `.map` move to `.iter()`; nothing outside the crate used it"
+
+[[break]]
+crate = "rs-rich-plugin-api"
+version = "0.1.0"
+lint = "struct_marked_non_exhaustive"
+items = ["struct AbiCapability", "struct PluginAbi"]
+why = "#950 item 6: an ABI minor can add a manifest key, and so a field. They are built with `AbiCapability::new(kind, name)` and `PluginAbi::new` plus the setters `description` and `capability`; the fields stay readable and assignable. rs-rich-ext's two and rs-rich-marketplace's one `AbiCapability` literals moved to `new`"
+
+[[break]]
+crate = "rs-rich-plugin-api"
+version = "0.1.0"
+lint = "enum_tuple_variant_changed_kind"
+items = ["PluginError::Other"]
+why = "#950 item 2: `PluginError::Other(String)` is `Other { message, source }`, `#[non_exhaustive]`, built with `PluginError::other(message)` or `PluginError::from_error(error)`; its `source` is returned by `Error::source`. rs-rich-ext's 5 and rs-rich-py's 8 `Other(..)` sites moved to the constructors"
+
+[[break]]
+crate = "rs-rich-plugin-api"
+version = "0.1.0"
+lint = "enum_variant_marked_non_exhaustive"
+items = ["PluginError::Failed", "PluginError::Other"]
+why = "#950 item 2: both variants gain `source: Option<Arc<dyn Error + Send + Sync>>` and are `#[non_exhaustive]`, built with `PluginError::failed(plugin, message)` (plus `.with_source(error)`) and `PluginError::other` / `from_error`. A pattern names their fields with `..`"
+
+[[break]]
+crate = "rs-rich-plugin-api"
+version = "0.1.0"
+lint = "enum_struct_variant_field_added"
+items = ["field source of variant PluginError::Failed"]
+why = "#950 item 2: `Failed` carries the plugin's own error as its source (rs-rich-ext's host sets it). A pattern without `..` breaks"
+
+[[break]]
+crate = "rs-rich-plugin-api"
+version = "0.1.0"
+lint = "derive_trait_impl_removed"
+items = ["PartialEq for PluginError", "Eq for PluginError"]
+why = "#950 item 2: an underlying error need not be `PartialEq`, so `PluginError` no longer is; it stays `Clone` (the source is in an `Arc`). Comparisons move to `matches!`, as the workspace's tests did"
+
+[[break]]
+crate = "rs-rich-plugin-api"
+version = "0.1.0"
+lint = "auto_trait_impl_removed"
+items = ["PluginError is no longer UnwindSafe", "PluginError is no longer RefUnwindSafe"]
+why = "#950 item 2: `dyn Error + Send + Sync` is not `UnwindSafe`, so neither is a `PluginError` that can hold one. It stays `Send + Sync + 'static` (tests/auto_traits.rs); wrap it in `AssertUnwindSafe` to move one into `catch_unwind`"
+
+[[break]]
+crate = "rs-rich-plugin-api"
+version = "0.1.0"
+lint = "trait_newly_sealed"
+items = ["trait ConsoleEnvironment"]
+why = "#950 item 11 (#949 item 9 again, lost in #970's move): only `rich::Console` implements `environment::ConsoleEnvironment`, so a method can be added in a minor release. Nothing outside the crate implemented it"
+
+[[break]]
+crate = "rs-rich-plugin-api"
+version = "0.1.0"
+lint = "type_alias_changed"
+items = ["type HighlighterFactory"]
+why = "#950 item 18: `HighlighterFactory` is an `Arc<dyn Fn() -> Box<dyn Highlighter + Send> + Send + Sync>`, like `ComponentFactory` (was a `Box`): `registrar.highlighter(Arc::new(|| Box::new(..)))`, and a host can keep and share it. rs-rich-ext's two registrations and rs-rich-py's recording registrar moved"
+
+[[break]]
+crate = "rs-rich-plugin-api"
+version = "0.1.0"
+lint = "inherent_method_missing"
+items = ["ComponentView::with_cursor"]
+why = "#950 item 18: renamed `ComponentView::cursor(row, column)`, after its field like the other setters. No use outside the crate"
+
+[[break]]
+crate = "rs-rich-plugin-api"
+version = "0.1.0"
+lint = "struct_field_type_changed"
+items = ["PluginAbi::description"]
+why = "#950 item 18: an `Option<String>`, like `PluginMetadata::description` (was a `String`, empty for none). The wire format is unchanged: no description, or an empty one, reads as `None`, and `None` is written as nothing (a manifest) or an empty string (a descriptor)"
+
+[[break]]
+crate = "rs-rich-plugin-api"
+version = "0.1.0"
+lint = "default_feature_added"
+items = ["contract"]
+why = "#950 item 19: everything written in rs-rich's types is behind the new default feature `contract`, and `rs-rich` and `inventory` are optional under it. A dependent with `default-features = false` now gets the runtime ABI and `is_valid_name` only, and adds `features = [\"contract\"]` for the rest"
+
+[[break]]
+crate = "rs-rich-plugin-api"
+version = "0.1.0"
+lint = "const_value_changed"
+items = ["PLUGIN_API_VERSION"]
+why = "#950 item 15: 2 (was 1). It changes exactly when the crate's major does; plugins written for 0.0.x do not compile against 0.1.0. Plugin source changes nothing (`PluginMetadata::new` fills it in); marketplace listings of crates built against 0.1 say `requires.plugin_api = 2`"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "reexported_items_changed"
+items = ["mod rich_ext::plugin", "mod rich_ext::environment"]
+why = "#950: rs-rich-ext re-exports rs-rich-plugin-api as `rich_ext::plugin` (and its `environment` module as `rich_ext::environment`), so every rs-rich-plugin-api 0.1.0 break above reaches it there, with the same decisions. Its own API is otherwise unchanged (its snapshot did not move)"
