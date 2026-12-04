@@ -1,0 +1,11 @@
+error: expected `skip`
+ --> tests/ui/inspect_method_option.rs:6:15
+  |
+6 |     #[inspect(rename = "y")]
+  |               ^^^^^^
+
+error: expected `skip`
+  --> tests/ui/inspect_method_option.rs:11:15
+   |
+11 |     #[inspect(hide)]
+   |               ^^^^

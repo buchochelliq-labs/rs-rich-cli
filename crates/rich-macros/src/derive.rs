@@ -12,6 +12,8 @@ struct TypeOptions {
     title: Option<LitStr>,
     panel: bool,
     table: bool,
+    /// Where `panel` and `table` were written, for the error on both.
+    presentation: Vec<proc_macro2::Span>,
 }
 
 struct FieldOptions {
@@ -33,8 +35,10 @@ fn type_options(input: &DeriveInput, errors: &mut Errors) -> TypeOptions {
                 options.title = Some(meta.value()?.parse()?);
             } else if meta.path.is_ident("panel") {
                 options.panel = true;
+                options.presentation.push(meta.path.span());
             } else if meta.path.is_ident("table") {
                 options.table = true;
+                options.presentation.push(meta.path.span());
             } else {
                 let error = meta.error("expected `title = \"…\"`, `panel` or `table`");
                 return unknown(&meta, errors, error);
@@ -44,8 +48,10 @@ fn type_options(input: &DeriveInput, errors: &mut Errors) -> TypeOptions {
         errors.take(parsed);
     }
     if options.panel && options.table {
+        // At the second of the two.
+        let span = options.presentation.last().copied();
         errors.push(syn::Error::new(
-            input.ident.span(),
+            span.unwrap_or_else(|| input.ident.span()),
             "choose one of `panel` and `table`",
         ));
     }
@@ -121,9 +127,9 @@ fn field_options(field: &syn::Field, errors: &mut Errors) -> FieldOptions {
         });
         errors.take(parsed);
     }
-    if options.display && options.format.is_some() {
+    if let (true, Some(format)) = (options.display, &options.format) {
         errors.push(syn::Error::new(
-            field.span(),
+            format.span(),
             "use either `display` or `format`",
         ));
     }

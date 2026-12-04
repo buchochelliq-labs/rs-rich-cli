@@ -266,6 +266,10 @@ fn rich_dbg_returns_its_value() {
     );
 }
 
+/// Every diagnostic the macros emit has a case in `tests/ui` (#951 item 9).
+/// Their wording is outside SemVer, as rustc's is; the `.stderr` files pin
+/// it so a change is deliberate. Regenerate them with CI's stable toolchain
+/// (`TRYBUILD=overwrite`).
 #[test]
 fn compile_errors_name_the_problem() {
     let cases = trybuild::TestCases::new();
