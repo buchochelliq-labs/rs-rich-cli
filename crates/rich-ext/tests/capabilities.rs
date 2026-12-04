@@ -4,7 +4,6 @@ use rich_ext::capabilities::{
 };
 use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::fidelity::{Adaptive, Degradable, Degrade, Fidelity, FidelityFacts, Policy};
-use rich_ext::target::{CapabilityOrigin, TargetOverrides, resolve_capabilities};
 
 fn env(name: &str) -> Origin {
     Origin::Environment(name.into())
@@ -356,20 +355,9 @@ fn report_converts_to_core_capabilities_and_the_older_api() {
             .hyperlinks(true)
             .sixel(Support::Inferred)
     );
-    let detected = r.to_detected();
-    assert_eq!(detected.capabilities, caps);
-    assert!(
-        detected
-            .origins
-            .contains(&("color_system".into(), CapabilityOrigin::Detected))
-    );
-    assert!(
-        detected
-            .origins
-            .contains(&("width".into(), CapabilityOrigin::Inferred))
-    );
-    let resolved = resolve_capabilities(r.observations(), TargetOverrides::default());
-    assert_eq!(resolved.capabilities, caps);
+    // The provenance stays on the report beside the converted capabilities.
+    assert_eq!(r.color.origin, env("TERM_PROGRAM"));
+    assert_eq!(r.width.origin, Origin::Inferred);
     let target = rich_ext::target::RenderTarget::new(
         rich_ext::target::TargetKind::Terminal,
         caps,

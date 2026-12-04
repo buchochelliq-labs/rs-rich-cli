@@ -4,7 +4,7 @@ use rich_ext::a11y::contrast::{
     CheckOptions, ContrastReport, Deficiency, FindingKind, Severity, check_theme, ciede2000,
     contrast_ratio, delta_e, relative_luminance, simulate, suggest_color,
 };
-use rich_ext::a11y::policy::{AccessibilityPolicy, Status, SymbolSet};
+use rich_ext::a11y::{AccessibilityPolicy, Status, SymbolSet};
 use rich_ext::a11y::{AccessibleText, semantic_text};
 use rich_ext::capabilities::MapEnvironment;
 use rich_ext::diagnostic::{Diagnostic, Location, Suggestion};

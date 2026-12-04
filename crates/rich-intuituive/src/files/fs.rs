@@ -2,19 +2,20 @@
 //! and the names of a file's owner and group.
 //!
 //! Not a port of anything upstream: an rs-rich addition, for file managers
-//! (intuiTUIve's Yazi rebuild shows mtimes and owners with it).
+//! (intuiTUIve's Yazi rebuild shows mtimes and owners with it); moved here
+//! from rs-rich-ext in 0.1.0.
 //!
 //! - [`local_time`] and [`short_local_time`] format a [`SystemTime`] in the
-//!   local time zone, with `strftime` codes. They need this crate's
-//!   off-by-default `local-time` feature, which brings in `chrono` (its
-//!   `clock`, which reads the zone through `iana-time-zone`).
+//!   local time zone, with `strftime` codes, through `chrono` (its
+//!   `clock`, which reads the zone through `iana-time-zone`), which the
+//!   `files` feature brings in.
 //! - [`user_name`] and [`group_name`] look a uid or gid up in the system's
 //!   user database (`getpwuid_r`, `getgrgid_r`; on Unix, with no extra
 //!   dependency) and remember each answer; elsewhere they return `None`.
 //!
 //! ```
 //! # #[cfg(unix)] {
-//! use rich_ext::fs::user_name;
+//! use intuituive::files::fs::user_name;
 //!
 //! assert_eq!(user_name(0).as_deref(), Some("root"));
 //! # }
@@ -22,7 +23,6 @@
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
-#[cfg(feature = "local-time")]
 use std::time::SystemTime;
 
 /// `time` in the local time zone, formatted with `strftime` codes
@@ -31,13 +31,12 @@ use std::time::SystemTime;
 ///
 /// ```
 /// use std::time::{Duration, SystemTime};
-/// use rich_ext::fs::local_time;
+/// use intuituive::files::fs::local_time;
 ///
 /// let time = SystemTime::UNIX_EPOCH + Duration::from_secs(86_400 * 365);
 /// let year = local_time(time, "%Y");
 /// assert!(year == "1970" || year == "1971"); // depending on the zone
 /// ```
-#[cfg(feature = "local-time")]
 pub fn local_time(time: SystemTime, format: &str) -> String {
     use std::fmt::Write;
     let local: chrono::DateTime<chrono::Local> = time.into();
@@ -51,12 +50,10 @@ pub fn local_time(time: SystemTime, format: &str) -> String {
 /// `time` as a file listing shows it, in the local time zone: `10/18
 /// 14:05` (month, day and time) within the current year, `10/18  2024`
 /// (month, day and year) before it, as `ls -l` and Yazi do.
-#[cfg(feature = "local-time")]
 pub fn short_local_time(time: SystemTime) -> String {
     short_time_at(time, SystemTime::now())
 }
 
-#[cfg(feature = "local-time")]
 fn short_time_at(time: SystemTime, now: SystemTime) -> String {
     use chrono::Datelike;
     let local: chrono::DateTime<chrono::Local> = time.into();
@@ -208,7 +205,6 @@ mod tests {
         assert_eq!(group_name(0), None);
     }
 
-    #[cfg(feature = "local-time")]
     #[test]
     fn local_times() {
         use std::time::Duration;

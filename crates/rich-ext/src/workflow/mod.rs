@@ -5,13 +5,13 @@
 //! each step a data model that knows nothing about terminals, and a view that
 //! renders it:
 //!
-//! * [`command`] — a [`CommandRecord`] of one process run (argv, cwd, stdout
+//! * a [`CommandRecord`] of one process run (argv, cwd, stdout
 //!   and stderr interleaved, exit status, duration), filled by
 //!   [`CommandRunner`] or by hand, and a [`CommandView`] with folded output,
 //!   a live "running" state and a diagnostic on failure.
-//! * [`tasks`] — a [`TaskTree`] of nested tasks with timing from an injected
+//! * a [`TaskTree`] of nested tasks with timing from an injected
 //!   [`Clock`], aggregate status, progress and per-task cancellation.
-//! * [`summary`] — a [`CompletionSummary`] for the end of a command: overall
+//! * a [`CompletionSummary`] for the end of a command: overall
 //!   status, counts, duration, the items that need attention and next steps.
 //!
 //! Every view marks status with a word or tag from
@@ -43,9 +43,9 @@
 //! assert!(console.render_to_string(&summary).starts_with("⚠ warning Build  2.0s\n"));
 //! ```
 
-pub mod command;
-pub mod summary;
-pub mod tasks;
+mod command;
+mod summary;
+mod tasks;
 
 pub use command::{CommandRecord, CommandRunner, CommandStatus, CommandView, OutputLine, Stream};
 pub use summary::{CompletionSummary, SummaryItem};

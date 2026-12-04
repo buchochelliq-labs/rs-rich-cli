@@ -1,7 +1,9 @@
 //! Transforms over [`TableData`]: sort and group, for a
 //! [`Pipeline`](crate::transform::Pipeline).
 
-use super::{GroupBy, SortKey, TableData};
+use super::TableData;
+use super::group::GroupBy;
+use super::sort::SortKey;
 use crate::transform::{Transform, TransformError};
 
 /// Sorts rows by these keys, replacing any earlier sort.

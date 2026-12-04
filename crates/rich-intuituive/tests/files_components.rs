@@ -256,7 +256,7 @@ fn an_archive_is_listed_and_the_extract_opener_extracts_it() {
     let app = App::new(move || {
         let shown = shown.clone();
         let extract =
-            rich_ext::open::Rules::yazi().matching(&shown, "application/x-tar")[0].clone();
+            intuituive::files::open::Rules::yazi().matching(&shown, "application/x-tar")[0].clone();
         let done = signal(false);
         let target = shown.clone();
         column([
@@ -364,9 +364,10 @@ fn miller_app(root: PathBuf) -> App {
             .on_key("m", move |_| columns.linemode.set(Linemode::Size))
             .on_key("D", move |_| {
                 if let Some(path) = columns.hovered_path() {
-                    jobs.run(rich_ext::file_ops::Op::Delete(vec![path]), move |_, _| {
-                        columns.refresh()
-                    });
+                    jobs.run(
+                        intuituive::files::file_ops::Op::Delete(vec![path]),
+                        move |_, _| columns.refresh(),
+                    );
                 }
             })
     })
@@ -485,7 +486,7 @@ fn a_blocking_opener_takes_the_terminal() {
 
 #[test]
 fn tasks_report_and_failures_stay_listed() {
-    use rich_ext::file_ops::{Conflict, Op};
+    use intuituive::files::file_ops::{Conflict, Op};
     let root = tree("tasks");
     let base = root.clone();
     let app = App::new(move || {
@@ -544,9 +545,10 @@ fn the_finder_streams_a_walk_and_picks() {
         let picked = signal(String::new());
         let base = base.clone();
         column([
-            finder(rich_ext::listing::walk(base.clone()), move |path, _| {
-                picked.set(path.strip_prefix(&base).unwrap().display().to_string())
-            })
+            finder(
+                intuituive::files::listing::walk(base.clone()),
+                move |path, _| picked.set(path.strip_prefix(&base).unwrap().display().to_string()),
+            )
             .flex(1),
             text!("{picked}").fixed(1),
         ])

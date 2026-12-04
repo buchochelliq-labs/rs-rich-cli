@@ -3,9 +3,9 @@
 
 use std::path::Path;
 
+use crate::files::filetype;
+use crate::files::listing::{Entry, owner, readable_size};
 use rich::markup::escape;
-use rich_ext::filetype;
-use rich_ext::listing::{Entry, owner, readable_size};
 
 use super::row::coloured_permissions;
 use crate::facts::facts;
@@ -63,7 +63,7 @@ pub fn spot_facts(path: &Path) -> Vec<(String, String)> {
         ("Mode".to_string(), coloured_permissions(entry.mode)),
         ("Owner".to_string(), escape(&owner(entry.uid, entry.gid))),
     ];
-    let full = |time| escape(&rich_ext::fs::local_time(time, "%Y-%m-%d %H:%M:%S"));
+    let full = |time| escape(&crate::files::fs::local_time(time, "%Y-%m-%d %H:%M:%S"));
     if let Some(time) = entry.mtime {
         rows.push(("Modified".into(), full(time)));
     }

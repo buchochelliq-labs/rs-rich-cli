@@ -25,8 +25,8 @@ use rich::{Console, ConsoleOptions, Justify, Renderable, Segment, Table, Text};
 
 use super::screenshot::{Approvals, Outcome, Shot};
 use super::{NoHeight, Probe, panic_message, plain_lines, plural, table_then_line};
-use crate::a11y::policy::{AccessibilityPolicy, Status, SymbolSet};
 use crate::a11y::semantic_text;
+use crate::a11y::{AccessibilityPolicy, Status, SymbolSet};
 use crate::capabilities::{ColorDepth, Overrides};
 use crate::testing::RenderSnapshot;
 

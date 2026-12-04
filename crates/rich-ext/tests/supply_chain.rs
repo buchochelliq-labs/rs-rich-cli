@@ -3,7 +3,7 @@
 //! build timings, advisories and licences. Snapshots live in
 //! `tests/snapshots/supply_chain_*.txt`; set `UPDATE_SNAPSHOTS=1` to rewrite
 //! them after a deliberate change, then review the diff.
-#![cfg(feature = "data")]
+#![cfg(feature = "deps")]
 
 use rich::cells::cell_len;
 use rich::{Console, Renderable};

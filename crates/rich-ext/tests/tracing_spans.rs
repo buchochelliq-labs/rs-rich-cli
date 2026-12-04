@@ -2,18 +2,16 @@
 //! `EventLayer` span tracking and `RichHandler`'s span views, links and Live
 //! output.
 use rich::{Console, Theme};
+use rich_ext::RichHandler;
+use rich_ext::adapters::{EventLayer, EventSink};
 use rich_ext::environment::{Support, TargetCapabilities};
-use rich_ext::{
-    RichHandler, SpanView,
-    adapters::{EventLayer, EventSink},
-    event::{
-        EventContext, Message, Severity, SourceLocation, SpanContext, SpanEvent, StructuredEvent,
-        Value,
-    },
-    hyperlink::Hyperlinker,
-    live::LiveCoordinator,
-    target::{RenderTarget, TargetKind},
+use rich_ext::event::{
+    EventContext, Message, Severity, SourceLocation, SpanContext, SpanEvent, StructuredEvent, Value,
 };
+use rich_ext::hyperlink::Hyperlinker;
+use rich_ext::live::LiveCoordinator;
+use rich_ext::log_handler::SpanView;
+use rich_ext::target::{RenderTarget, TargetKind};
 use std::io::Write;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;

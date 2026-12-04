@@ -208,7 +208,7 @@ New in 0.0.24: the parts of a chat's prompt, on `text_area`.
 ```rust
 use intuituive::complete::{Completion, history_session};
 use intuituive::files::path_completer; // the `files` feature
-use rich_ext::listing::walk;
+use intuituive::files::listing::walk;
 
 text_area(prompt)
     .grow(1, 10)                                   // rows: at least 1, at most 10, then it scrolls

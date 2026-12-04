@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use crate::clock::Instant;
 
-use rich_ext::listing::{Entry, smart_contains, walk};
+use crate::files::listing::{Entry, smart_contains, walk};
 
 use crate::reactive::{Signal, signal};
 use crate::task::{Stream, Task, spawn_stream};

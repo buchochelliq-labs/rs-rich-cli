@@ -34,7 +34,8 @@
 //!
 //! ```
 //! use rich::{Console, Justify};
-//! use rich_ext::table::{Column, FnRows, Value, VirtualTable};
+//! use rich_ext::table::{Column, Value};
+//! use rich_ext::table::virtualized::{FnRows, VirtualTable};
 //!
 //! // Ten million rows, computed on demand: none of them is ever stored.
 //! let rows = FnRows::new(Some(10_000_000), |i| {
@@ -218,7 +219,8 @@ forward_rows!(&T, Box<T>, Arc<T>);
 /// as it is long.
 ///
 /// ```
-/// use rich_ext::table::{FnCells, Value, VirtualRows};
+/// use rich_ext::table::virtualized::{FnCells, VirtualRows};
+/// use rich_ext::table::Value;
 ///
 /// let grid = FnCells::new(1_000_000, 2_000, |r, c| Value::from(r * c));
 /// assert_eq!(grid.rows_columns(10, 2, &[3, 1_999]), vec![
@@ -291,7 +293,8 @@ where
 /// `None` past the end. The count is optional.
 ///
 /// ```
-/// use rich_ext::table::{FnRows, Value, VirtualRows};
+/// use rich_ext::table::virtualized::{FnRows, VirtualRows};
+/// use rich_ext::table::Value;
 ///
 /// let squares = FnRows::new(None, |i| (i < 5).then(|| vec![Value::from(i * i)]));
 /// assert_eq!(squares.row(3), Some(vec![Value::Int(9)]));

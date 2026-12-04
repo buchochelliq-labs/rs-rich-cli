@@ -384,7 +384,7 @@ fn qa_screenshot(
     approvals: Option<std::path::PathBuf>,
     approve: Option<bool>,
 ) -> PyResult<Py<PyAny>> {
-    let mut matrix = rich_ext::qa::Matrix::default()
+    let mut matrix = rich_ext::qa::screenshot::Matrix::default()
         .hyperlinks(hyperlinks)
         .height(height);
     if let Some(widths) = widths {
@@ -403,10 +403,12 @@ fn qa_screenshot(
     }
     let widest = matrix.widths.iter().copied().max().unwrap_or(80);
     let shots = with_renderable(py, renderable, widest, |value| {
-        Ok(rich_ext::qa::Screenshot::capture(name, value, &matrix))
+        Ok(rich_ext::qa::screenshot::Screenshot::capture(
+            name, value, &matrix,
+        ))
     })?;
     if let Some(dir) = approvals {
-        let mut approvals = rich_ext::qa::Approvals::new(&dir);
+        let mut approvals = rich_ext::qa::screenshot::Approvals::new(&dir);
         if let Some(approve) = approve {
             approvals = approvals.approving(approve);
         }

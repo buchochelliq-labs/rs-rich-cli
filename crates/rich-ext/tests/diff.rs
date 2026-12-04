@@ -4,6 +4,7 @@ use std::process::Command;
 
 use rich::{ColorSystem, Console, Renderable, Segment};
 use rich_ext::diagnostic::Level;
+use rich_ext::diff::engine::*;
 use rich_ext::diff::git::*;
 use rich_ext::diff::*;
 
@@ -1155,7 +1156,7 @@ Received: 5
 
 // ------------------------------------------------------------ assertions
 
-#[cfg(feature = "testing")]
+#[cfg(feature = "qa")]
 mod assertions {
     use rich_ext::diff::assert::Report;
     use rich_ext::diff::{DiffView, Layout};

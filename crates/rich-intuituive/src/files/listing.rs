@@ -5,15 +5,16 @@
 //! finders.
 //!
 //! Not a port of anything upstream: an rs-rich addition, with no
-//! dependencies. intuiTUIve's `files` components are built on it, but it
-//! needs no TUI: a `ls`-like command can print the same rows.
+//! dependencies (moved here from rs-rich-ext in 0.1.0). The `files`
+//! components are built on it, but it needs no TUI: a `ls`-like command
+//! can print the same rows.
 //!
 //! - [`Entry`] is one entry, read with [`Entry::read`]; [`read_dir`] reads
 //!   and sorts a directory, hidden files left out unless asked for.
 //! - [`Sort`] and [`SortBy`] are Yazi's `sort_by` orders (natural,
 //!   modified, created, extension, size, random), directories first;
-//!   [`natural_cmp`] (the table module's) compares names with their digits
-//!   as numbers.
+//!   rs-rich-ext's [`natural_cmp`](rich_ext::table::sort::natural_cmp)
+//!   compares names with their digits as numbers.
 //! - [`readable_size`] (`1.4K`), [`permissions`] (`drwxr-xr-x`) and
 //!   [`owner`] (`user:group`) are the line modes' cells; [`find_ranges`]
 //!   is where a smart-case search matches a name.
@@ -21,22 +22,20 @@
 //!   a finder can show what it found while it goes on.
 //!
 //! ```
-//! use rich_ext::listing::{natural_cmp, permissions, readable_size};
-//! use std::cmp::Ordering;
+//! use intuituive::files::listing::{permissions, readable_size};
 //!
 //! assert_eq!(readable_size(1_500), "1.5K");
 //! assert_eq!(permissions(0o040755), "drwxr-xr-x");
-//! assert_eq!(natural_cmp("a2", "a10"), Ordering::Less);
 //! ```
 
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use crate::filetype::{self, FileFlags};
+use super::filetype::{self, FileFlags};
 /// Names compared with their runs of digits as numbers (`a2` before
 /// `a10`), case ignored: the table module's natural order.
-pub use crate::table::sort::natural_cmp;
+use rich_ext::table::sort::natural_cmp;
 
 /// One entry of a directory: its name and what a listing shows of it.
 #[derive(Clone, Debug, PartialEq)]
@@ -285,10 +284,10 @@ pub fn permissions(mode: u32) -> String {
 }
 
 /// `user:group`, by name where the system knows them (Yazi's owner line
-/// mode, through [`crate::fs::user_name`]), else by number.
+/// mode, through [`user_name`](super::fs::user_name)), else by number.
 pub fn owner(uid: u32, gid: u32) -> String {
-    let user = crate::fs::user_name(uid).unwrap_or_else(|| uid.to_string());
-    let group = crate::fs::group_name(gid).unwrap_or_else(|| gid.to_string());
+    let user = super::fs::user_name(uid).unwrap_or_else(|| uid.to_string());
+    let group = super::fs::group_name(gid).unwrap_or_else(|| gid.to_string());
     format!("{user}:{group}")
 }
 
@@ -297,7 +296,7 @@ pub fn owner(uid: u32, gid: u32) -> String {
 /// highlights. Empty for an empty query.
 ///
 /// ```
-/// use rich_ext::listing::find_ranges;
+/// use intuituive::files::listing::find_ranges;
 ///
 /// assert_eq!(find_ranges("Notes.md", "no"), vec![(0, 2)]);
 /// assert!(find_ranges("Notes.md", "No").len() == 1);
@@ -335,9 +334,9 @@ pub fn smart_contains(name: &str, query: &str) -> bool {
 /// skipped.
 ///
 /// ```
-/// use rich_ext::listing::walk;
+/// use intuituive::files::listing::walk;
 ///
-/// let root = std::env::temp_dir().join(format!("rich-ext-walk-doc-{}", std::process::id()));
+/// let root = std::env::temp_dir().join(format!("intuituive-walk-doc-{}", std::process::id()));
 /// std::fs::create_dir_all(root.join("a/b")).unwrap();
 /// std::fs::write(root.join("a/b/c.txt"), "").unwrap();
 /// std::fs::write(root.join(".hidden"), "").unwrap();
@@ -450,7 +449,7 @@ mod tests {
 
     fn tree(name: &str) -> PathBuf {
         let root =
-            std::env::temp_dir().join(format!("rich-ext-listing-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("intuituive-listing-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("b-dir")).unwrap();
         std::fs::write(root.join("a10.txt"), "1234").unwrap();

@@ -21,7 +21,8 @@ use std::rc::Rc;
 
 use rich::protocol::ConsoleCodeHighlighting;
 use rich::{Console, Segment, Style, Text};
-use rich_ext::diff::{Layout, Op, diff_lines, diff_words, hunk_header};
+use rich_ext::diff::Layout;
+use rich_ext::diff::engine::{Op, diff_lines, diff_words, hunk_header};
 use rich_interact::{Button, Key, KeyCode, MouseKind};
 
 use crate::app::Ctx;

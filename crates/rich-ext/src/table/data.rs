@@ -21,7 +21,9 @@ use super::{Column, Frame, Value, frame_builders, headers, style};
 ///
 /// ```
 /// use rich::{Console, Justify};
-/// use rich_ext::table::{Aggregate, Column, GroupBy, SortKey, TableData, Value};
+/// use rich_ext::table::group::{Aggregate, GroupBy};
+/// use rich_ext::table::{Column, TableData, Value};
+/// use rich_ext::table::sort::SortKey;
 ///
 /// let mut data = TableData::new([
 ///     Column::new("team"),

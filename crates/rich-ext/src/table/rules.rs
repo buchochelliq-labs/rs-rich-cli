@@ -41,7 +41,8 @@
 //! writes a rule back as a spec, quoting where it must.
 //!
 //! ```
-//! use rich_ext::table::{Comparison, StyleRule, Target, Value};
+//! use rich_ext::table::rules::{Comparison, StyleRule, Target};
+//! use rich_ext::table::Value;
 //!
 //! let rule = StyleRule::parse("status=failed:row:on red").unwrap();
 //! let (op, value) = rule.comparison().unwrap();
@@ -59,7 +60,8 @@
 //!
 //! ```
 //! use rich::{Console, Style};
-//! use rich_ext::table::{Column, Comparison, StyleRule, StyleRules, TableData, Target, Value};
+//! use rich_ext::table::{Column, TableData, Value};
+//! use rich_ext::table::rules::{Comparison, StyleRule, StyleRules, Target};
 //!
 //! let rules = StyleRules::new()
 //!     .rule(StyleRule::new("p99 ms", Comparison::Gt, 100, Style::parse("red").unwrap()))

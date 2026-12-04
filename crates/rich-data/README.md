@@ -99,7 +99,7 @@ values, and a line that is not JSON is counted rather than fatal.
 `rich profile` draws JSON Lines this way, `--flat` the old way.
 
 **Conditional styles** for a profile's table of columns:
-`Profile::style_rules(rules)` takes `rich_ext::table::StyleRules`, naming its
+`Profile::style_rules(rules)` takes `rich_ext::table::rules::StyleRules`, naming its
 headings (`table_headers()`) and comparing the profile's own values.
 
 **Data quality results** are a model, not an engine: a `quality::CheckResult`

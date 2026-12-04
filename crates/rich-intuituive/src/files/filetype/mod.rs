@@ -5,15 +5,16 @@
 //! use.
 //!
 //! Not a port of anything upstream: an rs-rich addition, with no
-//! dependencies. The icon tables are Yazi's default presets (its
-//! `theme-dark.toml` and `theme-light.toml`), whose glyphs and colours come
-//! from [nvim-web-devicons](https://github.com/nvim-tree/nvim-web-devicons);
+//! dependencies (moved here from rs-rich-ext in 0.1.0). The icon tables
+//! are Yazi's default presets (its `theme-dark.toml` and
+//! `theme-light.toml`), whose glyphs and colours come from
+//! [nvim-web-devicons](https://github.com/nvim-tree/nvim-web-devicons);
 //! both MIT-licensed. The glyphs are Nerd Font symbols: a terminal without
 //! a Nerd Font shows them as boxes, so check [`nerd_font`] first.
 //!
 //! ```
 //! use std::path::Path;
-//! use rich_ext::filetype::{icon_for, mime_for_path, style_for, FileFlags};
+//! use intuituive::files::filetype::{icon_for, mime_for_path, style_for, FileFlags};
 //!
 //! let (glyph, colour) = icon_for(Path::new("main.rs"), false);
 //! assert_eq!((glyph, colour), ("\u{E68B}", "#dea584"));
@@ -173,7 +174,7 @@ fn lookup(
 ///
 /// ```
 /// use std::path::Path;
-/// use rich_ext::filetype::icon_for;
+/// use intuituive::files::filetype::icon_for;
 ///
 /// assert_eq!(icon_for(Path::new(".git"), true).1, "#00bcd4");
 /// assert_eq!(icon_for(Path::new("unknown.zzz"), false), ("\u{F15B}", "#ffffff"));
@@ -198,7 +199,7 @@ pub fn icon_for(path: &Path, is_dir: bool) -> (&'static str, &'static str) {
 ///
 /// ```
 /// use std::path::Path;
-/// use rich_ext::filetype::{icon_with, Appearance, FileFlags};
+/// use intuituive::files::filetype::{icon_with, Appearance, FileFlags};
 ///
 /// let exec = FileFlags { exec: true, ..FileFlags::default() };
 /// assert_eq!(icon_with(Path::new("runme"), exec, Appearance::Dark).color, "#8bc34a");
@@ -243,7 +244,7 @@ pub fn icon_with(path: &Path, flags: FileFlags, appearance: Appearance) -> Icon 
 /// [`mime_for`]).
 ///
 /// ```
-/// use rich_ext::filetype::{style_for, FileFlags};
+/// use intuituive::files::filetype::{style_for, FileFlags};
 ///
 /// assert_eq!(style_for("application/x-tar", FileFlags::default()), Some("red"));
 /// assert_eq!(style_for("video/mp4", FileFlags::default()), Some("magenta"));
@@ -408,7 +409,7 @@ pub fn mime_for_path(path: &Path) -> Option<&'static str> {
 /// every format here (a tar header's `ustar` is at 257).
 ///
 /// ```
-/// use rich_ext::filetype::mime_from_bytes;
+/// use intuituive::files::filetype::mime_from_bytes;
 ///
 /// assert_eq!(mime_from_bytes(b"\x89PNG\r\n\x1a\n...."), Some("image/png"));
 /// assert_eq!(mime_from_bytes(b"%PDF-1.7"), Some("application/pdf"));
@@ -541,7 +542,7 @@ fn looks_like_text(bytes: &[u8]) -> bool {
 ///
 /// ```
 /// let dir = std::env::temp_dir();
-/// assert_eq!(rich_ext::filetype::mime_for(&dir).unwrap(), "inode/directory");
+/// assert_eq!(intuituive::files::filetype::mime_for(&dir).unwrap(), "inode/directory");
 /// ```
 pub fn mime_for(path: &Path) -> std::io::Result<&'static str> {
     let meta = std::fs::metadata(path)?;
@@ -583,11 +584,11 @@ pub fn mime_for(path: &Path) -> std::io::Result<&'static str> {
 /// thread and merge into the listing when it is done.
 ///
 /// ```
-/// let dir = std::env::temp_dir().join(format!("rich-ext-mime-batch-{}", std::process::id()));
+/// let dir = std::env::temp_dir().join(format!("intuituive-mime-batch-{}", std::process::id()));
 /// std::fs::create_dir_all(&dir).unwrap();
 /// std::fs::write(dir.join("photo.txt"), b"\x89PNG\r\n\x1a\n....").unwrap();
 /// std::fs::write(dir.join("run"), "#!/bin/sh\necho hi\n").unwrap();
-/// let types = rich_ext::filetype::mime_batch(&[dir.join("photo.txt"), dir.join("run"), dir.join("gone")]);
+/// let types = intuituive::files::filetype::mime_batch(&[dir.join("photo.txt"), dir.join("run"), dir.join("gone")]);
 /// assert_eq!(types, [Some("image/png"), Some("text/plain"), None]);
 /// # std::fs::remove_dir_all(&dir).ok();
 /// ```
@@ -633,7 +634,7 @@ impl NerdFont {
 /// directories, a bounded walk. Call it once and keep the answer.
 ///
 /// ```
-/// let icons = rich_ext::filetype::nerd_font().likely();
+/// let icons = intuituive::files::filetype::nerd_font().likely();
 /// # let _ = icons;
 /// ```
 pub fn nerd_font() -> NerdFont {
@@ -821,7 +822,7 @@ mod tests {
 
     #[test]
     fn flags_from_the_file_system() {
-        let dir = std::env::temp_dir().join(format!("rich-ext-filetype-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("intuituive-filetype-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("a.txt");
         std::fs::write(&file, "hello\n").unwrap();

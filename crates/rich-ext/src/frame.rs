@@ -16,15 +16,15 @@
 //!
 //! Control segments are dropped: a frame holds content, and whatever paints
 //! it owns cursor movement. See `docs/design/render-tree.md`. Terminal
-//! graphics travel beside the cells as [`Placement`]s (see [`graphics`]).
+//! graphics travel beside the cells as [`Placement`]s (see [`PlacementSource`]).
 //!
-//! A frame can also carry semantic [`Region`]s (see [`regions`]) and export
+//! A frame can also carry semantic [`Region`]s (see [`RegionRecorder`]) and export
 //! itself as HTML or SVG with links kept ([`Frame::to_html`],
 //! [`Frame::to_svg`]).
 
 mod export;
-pub mod graphics;
-pub mod regions;
+mod graphics;
+mod regions;
 
 pub use export::{HtmlOptions, SvgOptions};
 pub use graphics::{Graphic, GraphicsPlan, Placement, PlacementSource, plan as plan_graphics};

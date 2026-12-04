@@ -14,11 +14,14 @@ use rich::console::{Console as CoreConsole, ConsoleOptions as CoreOptions};
 use rich::protocol::Renderable;
 use rich::segment::Segment as CoreSegment;
 use rich::table::ColumnOptions;
+use rich_ext::table::group::{Aggregate as CoreAggregate, GroupBy as CoreGroupBy};
+use rich_ext::table::rules::{
+    ColumnRef, Comparison, StyleRule as CoreRule, StyleRules as CoreRules, Target,
+};
+use rich_ext::table::sort::SortKey as CoreKey;
 use rich_ext::table::transform::{Group as CoreGroupTransform, Sort as CoreSortTransform};
 use rich_ext::table::{
-    Aggregate as CoreAggregate, Column as CoreColumn, ColumnRef, Comparison,
-    GroupBy as CoreGroupBy, SortKey as CoreKey, StreamingTable as CoreStream,
-    StyleRule as CoreRule, StyleRules as CoreRules, TableData as CoreData, Target, Value, Window,
+    Column as CoreColumn, StreamingTable as CoreStream, TableData as CoreData, Value, Window,
 };
 use rich_ext::transform::Transform;
 
@@ -199,12 +202,12 @@ impl SortKey {
 
     #[getter]
     fn descending(&self) -> bool {
-        self.inner.order == rich_ext::table::Order::Descending
+        self.inner.order == rich_ext::table::sort::Order::Descending
     }
 
     #[getter]
     fn lexical(&self) -> bool {
-        self.inner.compare == rich_ext::table::Compare::Lexical
+        self.inner.compare == rich_ext::table::sort::Compare::Lexical
     }
 }
 

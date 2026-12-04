@@ -15,19 +15,20 @@ so results are the same on every machine and in CI.
 | `matrix` | Does it hold across 16 terminal profiles? |
 | `bench` | Did it get slower than the baseline? |
 
-Everything here needs the `testing` feature. Add it as a dev-dependency so
-it never reaches your release build:
+Everything here needs the `qa` feature (which turns on `testing`; under
+`testing` itself until 0.1.0). Add it as a dev-dependency so it never
+reaches your release build:
 
 ```toml
 [dev-dependencies]
-rs-rich-ext = { version = "0.0.17", features = ["testing"] }
+rs-rich-ext = { version = "0.1", features = ["qa"] }
 ```
 
 The examples come from
 [`guide_qa.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-ext/examples/guide_qa.rs):
 
 ```bash
-cargo run -p rs-rich-ext --example guide_qa --features testing
+cargo run -p rs-rich-ext --example guide_qa --features qa
 ```
 
 They all use this fixture:

@@ -594,7 +594,7 @@ pub(crate) struct TableView {
     title: Option<String>,
     max_rows: Option<usize>,
     max_string: Option<usize>,
-    rules: rich_ext::table::StyleRules,
+    rules: rich_ext::table::rules::StyleRules,
 }
 
 impl AsRenderable for TableView {
@@ -661,7 +661,7 @@ impl TableView {
             max_string,
             rules: match rules.filter(|r| !r.is_none()) {
                 Some(rules) => super::tables::rules_arg(rules)?,
-                None => rich_ext::table::StyleRules::new(),
+                None => rich_ext::table::rules::StyleRules::new(),
             },
         })
     }
@@ -1395,6 +1395,6 @@ pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
             .map(|f| format_name(*f))
             .collect::<Vec<_>>(),
     )?;
-    m.add("SECRET_KEYS", core::SECRET_KEYS.to_vec())?;
+    m.add("SECRET_KEYS", rich_ext::redact::SECRET_KEYS.to_vec())?;
     Ok(())
 }

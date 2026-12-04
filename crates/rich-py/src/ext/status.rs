@@ -15,7 +15,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyString};
 
 use rich::protocol::Renderable;
-use rich_ext::a11y::policy::SymbolSet;
+use rich_ext::a11y::SymbolSet;
 use rich_ext::countdown::{
     Backoff as CoreBackoff, CountdownBar as CoreBar, CountdownWait, RateLimit as CoreRateLimit,
     RetryStatus as CoreRetry, WaitOutcome, remaining_label,

@@ -27,7 +27,7 @@
 //!   navigate and Yazi's movement keys ([`Miller::navigation`], or your
 //!   own wording with [`Miller::navigation_with`]); a search's results
 //!   listed as a level of their own ([`Miller::show_search`]).
-//! - [`open_with`]: runs one of rs-rich-ext's [openers](rich_ext::open)
+//! - [`open_with`]: runs one of the [openers](crate::files::open)
 //!   (Yazi's `[open]` rules): an editor gets the terminal through a
 //!   handoff, the system's opener runs in the background.
 //! - [`tasks`] and [`tasks_panel`]: copies, moves, deletes, trashing and
@@ -56,10 +56,14 @@
 //! - [`git_status`]: `git status` per file, loaded in the background.
 //! - [`hex_view`]: the core's scrolling hex dump, re-exported.
 //!
-//! The parts that need no terminal are in rs-rich-ext:
-//! [`listing`](rich_ext::listing) (entries and sorting),
-//! [`open`](rich_ext::open), [`file_ops`](rich_ext::file_ops),
-//! [`trash`](rich_ext::trash), [`git`](rich_ext::git) and `archive`.
+//! The parts that need no terminal are modules of their own, moved here
+//! from rs-rich-ext in 0.1.0: [`filetype`] (icons, colours, MIME types),
+//! [`listing`] (entries, sorting, a tree walk), [`open`] (opener rules),
+//! [`file_ops`] (copy, move, delete with progress), [`trash`] (the
+//! FreeDesktop trash), [`git`] (status per file), [`fs`] (local times,
+//! owners) and `archive` (tar and zip listing and extraction; `archive`
+//! feature). The editor and the system's opener are the core's
+//! ([`crate::open`]).
 //!
 //! ```
 //! use intuituive::files::miller;
@@ -79,6 +83,18 @@
 //! # std::fs::remove_dir_all(&dir).ok();
 //! ```
 
+// The plumbing under the components, which needs no terminal (moved
+// here from rs-rich-ext in 0.1.0, #952).
+#[cfg(feature = "archive")]
+pub mod archive;
+pub mod file_ops;
+pub mod filetype;
+pub mod fs;
+pub mod git;
+pub mod listing;
+pub mod open;
+pub mod trash;
+
 mod crumb;
 mod dir_tree;
 mod finder;
@@ -86,7 +102,7 @@ mod frecency;
 mod markdown;
 mod miller;
 mod model;
-mod open;
+mod open_with;
 mod pick;
 mod preview;
 mod row;
@@ -111,7 +127,7 @@ pub use frecency::{Frecency, Visit, frecency, frecency_at, state_dir};
 pub use markdown::markdown_loader;
 pub use miller::{Miller, MillerOptions, miller};
 pub use model::{DirModel, dir_model, dir_model_with, git_status};
-pub use open::{open_with, open_with_tasks, opener_rules};
+pub use open_with::{open_with, open_with_tasks, opener_rules};
 pub use pick::{pick_file, pick_files};
 pub use preview::{
     BinaryPreview, Preview, PreviewOptions, PreviewSettings, Previewer, load_preview, preview,
@@ -127,11 +143,11 @@ pub use spot::{spot, spot_facts};
 pub use tabs::{FileTab, FileTabs, tabs};
 pub use tasks::{Job, JobState, JobsPanelOptions, Tasks, tasks, tasks_panel, tasks_panel_with};
 
-/// What kind of link [`Yank::link`] makes, from rs-rich-ext.
-pub use rich_ext::file_ops::LinkKind;
-/// The listing types the components take, from rs-rich-ext.
-pub use rich_ext::git::{Change, GitStatus};
-pub use rich_ext::listing::{Entry, Sort, SortBy};
+/// What kind of link [`Yank::link`] makes, from [`file_ops`].
+pub use file_ops::LinkKind;
+/// The listing types the components take, from [`git`] and [`listing`].
+pub use git::{Change, GitStatus};
+pub use listing::{Entry, Sort, SortBy};
 
 use crate::reactive::{Proxy, Runtime};
 

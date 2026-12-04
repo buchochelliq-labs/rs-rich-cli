@@ -288,3 +288,185 @@ version = "0.1.0"
 lint = "struct_field_type_changed"
 items = ["Field::style"]
 why = "#951 item 3: `derive::Field::style` is an `Option<StyleType>` (was `Option<Style>`), so `#[rich(style = \"repr.number\")]` can name a theme key, resolved by the console's theme as a markup tag is. A `Style` converts: `field.style(style)` or `Some(style.into())`"
+
+# rs-rich-ext 0.1.0: the API review's structure (#952 items 1-5, 14, 17 and
+# 18), the maintainer's decisions of 2026-12-04. The crate moves from 0.0.x
+# to 0.1.0, which semver_check.py's gate accepts as breaking; each break is
+# on record with its decision. The items are what cargo-semver-checks 0.51
+# reports against main before the review (4367898c) with all features;
+# where no lint reports a change, the entry names it.
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "enum_missing"
+items = ["enum rich_ext::archive::Format", "enum rich_ext::file_ops::Conflict", "enum rich_ext::file_ops::LinkKind", "enum rich_ext::file_ops::Op", "enum rich_ext::filetype::Appearance", "enum rich_ext::filetype::NerdFont", "enum rich_ext::git::Change", "enum rich_ext::listing::SortBy", "enum rich_ext::open::Launch"]
+why = "#952 item 1: the file-manager modules (`filetype`, `listing`, `open`, `file_ops`, `trash`, `git`, `fs`, `archive`) moved to rs-rich-intuituive's `files` feature as `intuituive::files::{filetype, listing, open, file_ops, trash, git, fs, archive}` (`archive` behind its `archive` feature), and `open::{editor, system_opener}` to intuiTUIve core as `intuituive::open`. ext's `local-time` and `archive` features went with them (chrono, zip, flate2). `listing::natural_cmp` is `table::sort::natural_cmp`, and `archive::Progress` is `files::file_ops::Progress`. Cornacai's walk follows; nothing else in the workspace or rs-rich-py used them"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "feature_missing"
+items = ["feature archive in the package's Cargo.toml", "feature local-time in the package's Cargo.toml"]
+why = "#952 item 1: the file-manager modules (`filetype`, `listing`, `open`, `file_ops`, `trash`, `git`, `fs`, `archive`) moved to rs-rich-intuituive's `files` feature as `intuituive::files::{filetype, listing, open, file_ops, trash, git, fs, archive}` (`archive` behind its `archive` feature), and `open::{editor, system_opener}` to intuiTUIve core as `intuituive::open`. ext's `local-time` and `archive` features went with them (chrono, zip, flate2). `listing::natural_cmp` is `table::sort::natural_cmp`, and `archive::Progress` is `files::file_ops::Progress`. Cornacai's walk follows; nothing else in the workspace or rs-rich-py used them"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "function_missing"
+items = ["function rich_ext::archive::default_dest", "function rich_ext::archive::entries", "function rich_ext::archive::extract", "function rich_ext::archive::extract_with", "function rich_ext::file_ops::relative_to", "function rich_ext::file_ops::remove_all", "function rich_ext::file_ops::run", "function rich_ext::file_ops::under", "function rich_ext::file_ops::unique", "function rich_ext::filetype::icon_for", "function rich_ext::filetype::icon_with", "function rich_ext::filetype::mime_batch", "function rich_ext::filetype::mime_for", "function rich_ext::filetype::mime_for_path", "function rich_ext::filetype::mime_from_bytes", "function rich_ext::filetype::nerd_font", "function rich_ext::filetype::style_for", "function rich_ext::fs::group_name", "function rich_ext::fs::local_time", "function rich_ext::fs::short_local_time", "function rich_ext::fs::user_name", "function rich_ext::git::parse_porcelain", "function rich_ext::git::status", "function rich_ext::git::toplevel", "function rich_ext::listing::find_ranges", "function rich_ext::listing::natural_cmp", "function rich_ext::listing::owner", "function rich_ext::listing::permissions", "function rich_ext::listing::read_dir", "function rich_ext::listing::readable_size", "function rich_ext::listing::smart_contains", "function rich_ext::listing::sort_entries", "function rich_ext::listing::walk", "function rich_ext::open::editor", "function rich_ext::open::glob_match", "function rich_ext::open::system_opener", "function rich_ext::trash::home", "function rich_ext::trash::list", "function rich_ext::trash::purge", "function rich_ext::trash::put", "function rich_ext::trash::restore", "function rich_ext::trash::send"]
+why = "#952 item 1: the file-manager modules (`filetype`, `listing`, `open`, `file_ops`, `trash`, `git`, `fs`, `archive`) moved to rs-rich-intuituive's `files` feature as `intuituive::files::{filetype, listing, open, file_ops, trash, git, fs, archive}` (`archive` behind its `archive` feature), and `open::{editor, system_opener}` to intuiTUIve core as `intuituive::open`. ext's `local-time` and `archive` features went with them (chrono, zip, flate2). `listing::natural_cmp` is `table::sort::natural_cmp`, and `archive::Progress` is `files::file_ops::Progress`. Cornacai's walk follows; nothing else in the workspace or rs-rich-py used them"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "module_missing"
+items = ["mod rich_ext::archive", "mod rich_ext::file_ops", "mod rich_ext::filetype", "mod rich_ext::fs", "mod rich_ext::git", "mod rich_ext::listing", "mod rich_ext::open", "mod rich_ext::trash"]
+why = "#952 item 1: the file-manager modules (`filetype`, `listing`, `open`, `file_ops`, `trash`, `git`, `fs`, `archive`) moved to rs-rich-intuituive's `files` feature as `intuituive::files::{filetype, listing, open, file_ops, trash, git, fs, archive}` (`archive` behind its `archive` feature), and `open::{editor, system_opener}` to intuiTUIve core as `intuituive::open`. ext's `local-time` and `archive` features went with them (chrono, zip, flate2). `listing::natural_cmp` is `table::sort::natural_cmp`, and `archive::Progress` is `files::file_ops::Progress`. Cornacai's walk follows; nothing else in the workspace or rs-rich-py used them"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "struct_missing"
+items = ["struct rich_ext::archive::ArchiveEntry", "struct rich_ext::archive::Extracted", "struct rich_ext::archive::Progress", "struct rich_ext::file_ops::Progress", "struct rich_ext::file_ops::Report", "struct rich_ext::filetype::FileFlags", "struct rich_ext::filetype::Icon", "struct rich_ext::git::FileStatus", "struct rich_ext::git::GitStatus", "struct rich_ext::listing::Entry", "struct rich_ext::listing::Sort", "struct rich_ext::listing::Walk", "struct rich_ext::open::Opener", "struct rich_ext::open::Rule", "struct rich_ext::open::Rules", "struct rich_ext::trash::Trash", "struct rich_ext::trash::TrashItem"]
+why = "#952 item 1: the file-manager modules (`filetype`, `listing`, `open`, `file_ops`, `trash`, `git`, `fs`, `archive`) moved to rs-rich-intuituive's `files` feature as `intuituive::files::{filetype, listing, open, file_ops, trash, git, fs, archive}` (`archive` behind its `archive` feature), and `open::{editor, system_opener}` to intuiTUIve core as `intuituive::open`. ext's `local-time` and `archive` features went with them (chrono, zip, flate2). `listing::natural_cmp` is `table::sort::natural_cmp`, and `archive::Progress` is `files::file_ops::Progress`. Cornacai's walk follows; nothing else in the workspace or rs-rich-py used them"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "function_missing"
+items = ["function rich_ext::cli::arg_specs"]
+why = "#952 item 3: `cli` (`CliExtensions`, `arg_specs`, `HELP`) is help text and options for one executable and moved to rs-rich-cli as its private `cli_ext` module; `HELP`, a preformatted copy nothing rendered, was dropped. Only rs-rich-cli used it"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "module_missing"
+items = ["mod rich_ext::cli"]
+why = "#952 item 3: `cli` (`CliExtensions`, `arg_specs`, `HELP`) is help text and options for one executable and moved to rs-rich-cli as its private `cli_ext` module; `HELP`, a preformatted copy nothing rendered, was dropped. Only rs-rich-cli used it"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "struct_missing"
+items = ["struct rich_ext::cli::CliExtensions"]
+why = "#952 item 3: `cli` (`CliExtensions`, `arg_specs`, `HELP`) is help text and options for one executable and moved to rs-rich-cli as its private `cli_ext` module; `HELP`, a preformatted copy nothing rendered, was dropped. Only rs-rich-cli used it"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "enum_missing"
+items = ["enum rich_ext::target::CapabilityOrigin"]
+why = "#952 item 5: one capability detector. `target`'s resolution (`TargetObservations`, `TargetOverrides`, `CapabilityOrigin`, `DetectedCapabilities`, `resolve_capabilities`) and the bridges `Report::observations`/`to_detected` are merged into `capabilities`: a `Report` (filled from `Report::default()` with `Origin::Observed` fields, then `Report::apply(&Overrides)`) gives `TargetCapabilities` through `to_target_capabilities`. `Origin` gains `Observed` (was `CapabilityOrigin::Detected`), and `ColorDepth` gains `Windows` so the legacy console's `ColorSystem::Windows` reaches `TargetCapabilities` unchanged, as it did through `resolve_capabilities` (`from_color_system` and `color_system` round-trip; `parse`/`name` say `windows`); a `match` on either needs the new arm. rs-rich-cli's 3 and rs-rich-py's 1 users moved"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "enum_variant_added"
+items = ["variant ColorDepth:Windows", "variant Origin:Observed"]
+why = "#952 item 5: one capability detector. `target`'s resolution (`TargetObservations`, `TargetOverrides`, `CapabilityOrigin`, `DetectedCapabilities`, `resolve_capabilities`) and the bridges `Report::observations`/`to_detected` are merged into `capabilities`: a `Report` (filled from `Report::default()` with `Origin::Observed` fields, then `Report::apply(&Overrides)`) gives `TargetCapabilities` through `to_target_capabilities`. `Origin` gains `Observed` (was `CapabilityOrigin::Detected`), so a `match` on `Origin` needs its arm. rs-rich-cli's 3 and rs-rich-py's 1 users moved"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "function_missing"
+items = ["function rich_ext::target::resolve_capabilities"]
+why = "#952 item 5: one capability detector. `target`'s resolution (`TargetObservations`, `TargetOverrides`, `CapabilityOrigin`, `DetectedCapabilities`, `resolve_capabilities`) and the bridges `Report::observations`/`to_detected` are merged into `capabilities`: a `Report` (filled from `Report::default()` with `Origin::Observed` fields, then `Report::apply(&Overrides)`) gives `TargetCapabilities` through `to_target_capabilities`. `Origin` gains `Observed` (was `CapabilityOrigin::Detected`), so a `match` on `Origin` needs its arm. rs-rich-cli's 3 and rs-rich-py's 1 users moved"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "inherent_method_missing"
+items = ["Report::observations", "Report::to_detected"]
+why = "#952 item 5: one capability detector. `target`'s resolution (`TargetObservations`, `TargetOverrides`, `CapabilityOrigin`, `DetectedCapabilities`, `resolve_capabilities`) and the bridges `Report::observations`/`to_detected` are merged into `capabilities`: a `Report` (filled from `Report::default()` with `Origin::Observed` fields, then `Report::apply(&Overrides)`) gives `TargetCapabilities` through `to_target_capabilities`. `Origin` gains `Observed` (was `CapabilityOrigin::Detected`), so a `match` on `Origin` needs its arm. rs-rich-cli's 3 and rs-rich-py's 1 users moved"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "struct_missing"
+items = ["struct rich_ext::target::DetectedCapabilities", "struct rich_ext::target::TargetObservations", "struct rich_ext::target::TargetOverrides"]
+why = "#952 item 5: one capability detector. `target`'s resolution (`TargetObservations`, `TargetOverrides`, `CapabilityOrigin`, `DetectedCapabilities`, `resolve_capabilities`) and the bridges `Report::observations`/`to_detected` are merged into `capabilities`: a `Report` (filled from `Report::default()` with `Origin::Observed` fields, then `Report::apply(&Overrides)`) gives `TargetCapabilities` through `to_target_capabilities`. `Origin` gains `Observed` (was `CapabilityOrigin::Detected`), so a `match` on `Origin` needs its arm. rs-rich-cli's 3 and rs-rich-py's 1 users moved"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "enum_missing"
+items = ["enum rich_ext::HighlighterChoiceError", "enum rich_ext::SpanView", "enum rich_ext::a11y::policy::Status", "enum rich_ext::a11y::policy::SymbolSet", "enum rich_ext::diff::Op", "enum rich_ext::document::Block", "enum rich_ext::document::Inline", "enum rich_ext::schema::model::Composition", "enum rich_ext::schema::model::Constraint", "enum rich_ext::schema::model::DataType", "enum rich_ext::schema::model::FieldKind", "enum rich_ext::schema::model::Unexpanded", "enum rich_ext::table::ColumnRef", "enum rich_ext::table::Compare", "enum rich_ext::table::Comparison", "enum rich_ext::table::Order", "enum rich_ext::table::Target", "enum rich_ext::table::stream::Window", "enum rich_ext::workflow::command::CommandStatus", "enum rich_ext::workflow::command::Stream"]
+why = "#952 item 17: one path per type. Where a module re-exported everything a submodule has, the submodule is private (`a11y::{policy, semantic}`, `data::select`, `frame::{graphics, regions}`, `schema::model`, `table::{data, plain, stream}`, `workflow::{command, summary, tasks}`, `highlighter`, `traceback`; `frame::graphics::plan` is `frame::plan_graphics`); otherwise the parent stopped re-exporting (`a11y::contrast::*`, `diff::engine::*`, `document::model::*`, `qa::screenshot::*`, `table::{group, rules, sort, virtualized}::*`, `data::SECRET_KEYS` is `redact::SECRET_KEYS`). The root keeps its entry points (`ConsoleExt`, `ExtensionRegistry`, `install_defaults`, `Inspect`, `inspect`, `Inspectable`, `RichRecord`, `RichHandler`, `extended_theme`, `Traceback`, `NumberHighlighter`) and no longer re-exports `BuiltinPlugin`, `HighlighterChoiceError`, `RegisteredPlugin` (`registry::`), `SpanView` (`log_handler::`), `sanitize_terminal_controls` (`sanitize::`) or `EXTRA_STYLES` (`theme::`). Every item is still reachable at its other path; every import in the workspace and rs-rich-py moved"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "function_missing"
+items = ["function rich_ext::a11y::check_theme", "function rich_ext::a11y::semantic::semantic_text", "function rich_ext::diff::diff_chars", "function rich_ext::diff::diff_lines", "function rich_ext::diff::diff_slices", "function rich_ext::diff::diff_words", "function rich_ext::diff::group_hunks", "function rich_ext::diff::hunk_header", "function rich_ext::diff::tokenize", "function rich_ext::frame::graphics::plan", "function rich_ext::frame::regions::render_frame", "function rich_ext::frame::regions::role_name", "function rich_ext::qa::assert_screenshots", "function rich_ext::sanitize_terminal_controls"]
+why = "#952 item 17: one path per type. Where a module re-exported everything a submodule has, the submodule is private (`a11y::{policy, semantic}`, `data::select`, `frame::{graphics, regions}`, `schema::model`, `table::{data, plain, stream}`, `workflow::{command, summary, tasks}`, `highlighter`, `traceback`; `frame::graphics::plan` is `frame::plan_graphics`); otherwise the parent stopped re-exporting (`a11y::contrast::*`, `diff::engine::*`, `document::model::*`, `qa::screenshot::*`, `table::{group, rules, sort, virtualized}::*`, `data::SECRET_KEYS` is `redact::SECRET_KEYS`). The root keeps its entry points (`ConsoleExt`, `ExtensionRegistry`, `install_defaults`, `Inspect`, `inspect`, `Inspectable`, `RichRecord`, `RichHandler`, `extended_theme`, `Traceback`, `NumberHighlighter`) and no longer re-exports `BuiltinPlugin`, `HighlighterChoiceError`, `RegisteredPlugin` (`registry::`), `SpanView` (`log_handler::`), `sanitize_terminal_controls` (`sanitize::`) or `EXTRA_STYLES` (`theme::`). Every item is still reachable at its other path; every import in the workspace and rs-rich-py moved"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "module_missing"
+items = ["mod rich_ext::a11y::policy", "mod rich_ext::a11y::semantic", "mod rich_ext::data::select", "mod rich_ext::frame::graphics", "mod rich_ext::frame::regions", "mod rich_ext::highlighter", "mod rich_ext::schema::model", "mod rich_ext::table::data", "mod rich_ext::table::plain", "mod rich_ext::table::stream", "mod rich_ext::traceback", "mod rich_ext::workflow::command", "mod rich_ext::workflow::summary", "mod rich_ext::workflow::tasks"]
+why = "#952 item 17: one path per type. Where a module re-exported everything a submodule has, the submodule is private (`a11y::{policy, semantic}`, `data::select`, `frame::{graphics, regions}`, `schema::model`, `table::{data, plain, stream}`, `workflow::{command, summary, tasks}`, `highlighter`, `traceback`; `frame::graphics::plan` is `frame::plan_graphics`); otherwise the parent stopped re-exporting (`a11y::contrast::*`, `diff::engine::*`, `document::model::*`, `qa::screenshot::*`, `table::{group, rules, sort, virtualized}::*`, `data::SECRET_KEYS` is `redact::SECRET_KEYS`). The root keeps its entry points (`ConsoleExt`, `ExtensionRegistry`, `install_defaults`, `Inspect`, `inspect`, `Inspectable`, `RichRecord`, `RichHandler`, `extended_theme`, `Traceback`, `NumberHighlighter`) and no longer re-exports `BuiltinPlugin`, `HighlighterChoiceError`, `RegisteredPlugin` (`registry::`), `SpanView` (`log_handler::`), `sanitize_terminal_controls` (`sanitize::`) or `EXTRA_STYLES` (`theme::`). Every item is still reachable at its other path; every import in the workspace and rs-rich-py moved"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "pub_module_level_const_missing"
+items = ["EXTRA_STYLES in file /home/user/wt-ext1-target/semver-checks/git-4367898c/01f07bfd4aa44bd49f62fbae7529750ea2b469d1/crates/rich-ext/src/theme.rs:15", "HELP in file /home/user/wt-ext1-target/semver-checks/git-4367898c/01f07bfd4aa44bd49f62fbae7529750ea2b469d1/crates/rich-ext/src/cli.rs:13", "SECRET_KEYS in file /home/user/wt-ext1-target/semver-checks/git-4367898c/01f07bfd4aa44bd49f62fbae7529750ea2b469d1/crates/rich-ext/src/redact.rs:99"]
+why = "#952 item 17: one path per type. Where a module re-exported everything a submodule has, the submodule is private (`a11y::{policy, semantic}`, `data::select`, `frame::{graphics, regions}`, `schema::model`, `table::{data, plain, stream}`, `workflow::{command, summary, tasks}`, `highlighter`, `traceback`; `frame::graphics::plan` is `frame::plan_graphics`); otherwise the parent stopped re-exporting (`a11y::contrast::*`, `diff::engine::*`, `document::model::*`, `qa::screenshot::*`, `table::{group, rules, sort, virtualized}::*`, `data::SECRET_KEYS` is `redact::SECRET_KEYS`). The root keeps its entry points (`ConsoleExt`, `ExtensionRegistry`, `install_defaults`, `Inspect`, `inspect`, `Inspectable`, `RichRecord`, `RichHandler`, `extended_theme`, `Traceback`, `NumberHighlighter`) and no longer re-exports `BuiltinPlugin`, `HighlighterChoiceError`, `RegisteredPlugin` (`registry::`), `SpanView` (`log_handler::`), `sanitize_terminal_controls` (`sanitize::`) or `EXTRA_STYLES` (`theme::`). Every item is still reachable at its other path; every import in the workspace and rs-rich-py moved"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "struct_missing"
+items = ["struct rich_ext::BuiltinPlugin", "struct rich_ext::RegisteredPlugin", "struct rich_ext::a11y::CheckOptions", "struct rich_ext::a11y::ContrastReport", "struct rich_ext::a11y::Finding", "struct rich_ext::a11y::policy::AccessibilityPolicy", "struct rich_ext::data::select::JsonPath", "struct rich_ext::data::select::JsonPathSelector", "struct rich_ext::data::select::SelectError", "struct rich_ext::data::select::Selectors", "struct rich_ext::diff::Hunk", "struct rich_ext::diff::TextDiff", "struct rich_ext::document::Document", "struct rich_ext::frame::graphics::GraphicsPlan", "struct rich_ext::frame::graphics::Placement", "struct rich_ext::frame::regions::Rect", "struct rich_ext::frame::regions::Region", "struct rich_ext::frame::regions::RegionRecorder", "struct rich_ext::frame::regions::Span", "struct rich_ext::highlighter::NumberHighlighter", "struct rich_ext::qa::Approvals", "struct rich_ext::qa::Matrix", "struct rich_ext::qa::Outcome", "struct rich_ext::qa::Screenshot", "struct rich_ext::qa::Shot", "struct rich_ext::schema::model::Field", "struct rich_ext::schema::model::ForeignKey", "struct rich_ext::schema::model::Literal", "struct rich_ext::schema::model::Schema", "struct rich_ext::table::Aggregate", "struct rich_ext::table::FnCells", "struct rich_ext::table::FnRows", "struct rich_ext::table::Group", "struct rich_ext::table::GroupBy", "struct rich_ext::table::Page", "struct rich_ext::table::ResolvedRules", "struct rich_ext::table::RuleError", "struct rich_ext::table::SortKey", "struct rich_ext::table::StyleRule", "struct rich_ext::table::StyleRules", "struct rich_ext::table::VirtualTable", "struct rich_ext::table::data::TableData", "struct rich_ext::table::stream::RenderStats", "struct rich_ext::table::stream::StreamingTable", "struct rich_ext::traceback::Traceback", "struct rich_ext::workflow::command::CommandRecord", "struct rich_ext::workflow::command::CommandRunner", "struct rich_ext::workflow::command::CommandView", "struct rich_ext::workflow::command::OutputLine", "struct rich_ext::workflow::summary::CompletionSummary", "struct rich_ext::workflow::summary::SummaryItem", "struct rich_ext::workflow::tasks::TaskId", "struct rich_ext::workflow::tasks::TaskTree", "struct rich_ext::workflow::tasks::TaskTreeView"]
+why = "#952 item 17: one path per type. Where a module re-exported everything a submodule has, the submodule is private (`a11y::{policy, semantic}`, `data::select`, `frame::{graphics, regions}`, `schema::model`, `table::{data, plain, stream}`, `workflow::{command, summary, tasks}`, `highlighter`, `traceback`; `frame::graphics::plan` is `frame::plan_graphics`); otherwise the parent stopped re-exporting (`a11y::contrast::*`, `diff::engine::*`, `document::model::*`, `qa::screenshot::*`, `table::{group, rules, sort, virtualized}::*`, `data::SECRET_KEYS` is `redact::SECRET_KEYS`). The root keeps its entry points (`ConsoleExt`, `ExtensionRegistry`, `install_defaults`, `Inspect`, `inspect`, `Inspectable`, `RichRecord`, `RichHandler`, `extended_theme`, `Traceback`, `NumberHighlighter`) and no longer re-exports `BuiltinPlugin`, `HighlighterChoiceError`, `RegisteredPlugin` (`registry::`), `SpanView` (`log_handler::`), `sanitize_terminal_controls` (`sanitize::`) or `EXTRA_STYLES` (`theme::`). Every item is still reachable at its other path; every import in the workspace and rs-rich-py moved"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "trait_missing"
+items = ["trait rich_ext::a11y::semantic::AccessibleText", "trait rich_ext::data::select::Selector", "trait rich_ext::data::select::SelectorBackend", "trait rich_ext::frame::graphics::Graphic", "trait rich_ext::frame::graphics::PlacementSource", "trait rich_ext::table::VirtualRows", "trait rich_ext::table::plain::PlainRows", "trait rich_ext::table::plain::PlainTree"]
+why = "#952 item 17: one path per type. Where a module re-exported everything a submodule has, the submodule is private (`a11y::{policy, semantic}`, `data::select`, `frame::{graphics, regions}`, `schema::model`, `table::{data, plain, stream}`, `workflow::{command, summary, tasks}`, `highlighter`, `traceback`; `frame::graphics::plan` is `frame::plan_graphics`); otherwise the parent stopped re-exporting (`a11y::contrast::*`, `diff::engine::*`, `document::model::*`, `qa::screenshot::*`, `table::{group, rules, sort, virtualized}::*`, `data::SECRET_KEYS` is `redact::SECRET_KEYS`). The root keeps its entry points (`ConsoleExt`, `ExtensionRegistry`, `install_defaults`, `Inspect`, `inspect`, `Inspectable`, `RichRecord`, `RichHandler`, `extended_theme`, `Traceback`, `NumberHighlighter`) and no longer re-exports `BuiltinPlugin`, `HighlighterChoiceError`, `RegisteredPlugin` (`registry::`), `SpanView` (`log_handler::`), `sanitize_terminal_controls` (`sanitize::`) or `EXTRA_STYLES` (`theme::`). Every item is still reachable at its other path; every import in the workspace and rs-rich-py moved"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "function_missing"
+items = ["function rich_ext::macros::dbg_line", "function rich_ext::macros::eprint", "function rich_ext::macros::print", "function rich_ext::macros::stderr_console"]
+why = "#952 item 18: `macros::{print, eprint, stderr_console}` are `rich_ext::stdio::{print, eprint, stderr_console}`; `macros::dbg_line` is the hidden `__private::dbg_line` that `rich_dbg!` expands to, and the `macros` module (only these functions; the macros are exported at the root) is private"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "module_missing"
+items = ["mod rich_ext::macros"]
+why = "#952 item 18: `macros::{print, eprint, stderr_console}` are `rich_ext::stdio::{print, eprint, stderr_console}`; `macros::dbg_line` is the hidden `__private::dbg_line` that `rich_dbg!` expands to, and the `macros` module (only these functions; the macros are exported at the root) is private"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "feature_changed"
+items = ["feature data"]
+why = "#952 item 2: `deps` (Cargo dependency trees and supply-chain reports) is behind its own `deps = [\"data\"]` feature; `data` alone no longer turns it on. No lint reports a feature that stops enabling a module. rs-rich-cli turns on `deps` for `rich deps`"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "feature_changed"
+items = ["feature testing"]
+why = "#952 item 4: `testing` keeps render snapshots and the highlighter conformance kit; `qa` (the QA tooling) and `diff::assert` with its `assert_*` macros need the new `qa = [\"testing\"]` feature. No lint reports a feature that stops enabling a module. rs-rich-cli, rs-rich-py and intuiTUIve's dev-dependency turn on `qa`"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "reexported_items_changed"
+items = ["trait rich_ext::transform::TextTransform"]
+why = "#952 item 14: the duplicate re-export of rs-rich-plugin-api's `TextTransform` in `transform` is gone; its path in ext is `rich_ext::plugin::TextTransform`. intuiTUIve's csv example and rs-rich-py moved"
+
+[[break]]
+crate = "rs-rich-intuituive"
+version = "0.1.0"
+lint = "reexported_items_changed"
+items = ["files::Entry", "files::Sort", "files::SortBy", "files::Change", "files::GitStatus", "files::LinkKind"]
+why = "#952 item 1: the `files` feature's listing, git and file-operation types are intuiTUIve's own now (`files::listing`, `files::git`, `files::file_ops`, moved from rs-rich-ext), so `files::{Entry, Sort, SortBy, Change, GitStatus, LinkKind}` and the components' signatures name them instead of rs-rich-ext's. Code that only used intuiTUIve's paths is unchanged. cargo-semver-checks 0.51 reports no change for the crate; the `files` and `archive` features now bring in chrono, libc, rustix, windows-sys, zip and flate2 themselves instead of turning on rs-rich-ext's `local-time` and `archive`"

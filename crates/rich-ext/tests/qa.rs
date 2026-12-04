@@ -1,4 +1,4 @@
-#![cfg(feature = "testing")]
+#![cfg(feature = "qa")]
 //! QA tooling: screenshots, stress, lint, explain, profile, fuzz, matrix and
 //! bench.
 
@@ -20,9 +20,9 @@ use rich_ext::qa::fuzz::{Case, GenOptions, Invariants, Node, Rendered, fuzz, fuz
 use rich_ext::qa::lint::{LintOptions, LintReport, Rule, Severity, lint, lint_markup};
 use rich_ext::qa::matrix::{self, CapabilityProfile, CellStatus, Fixture};
 use rich_ext::qa::profile::{CountingAllocator, ProfileOptions, ProfileReport, profile};
+use rich_ext::qa::screenshot::{Approvals, Matrix, Screenshot};
 use rich_ext::qa::screenshot::{Encoding, assert_screenshots_with};
 use rich_ext::qa::stress::{IssueKind, StressOptions, stress};
-use rich_ext::qa::{Approvals, Matrix, Screenshot};
 use rich_ext::target::{RenderTarget, TargetKind};
 
 #[global_allocator]

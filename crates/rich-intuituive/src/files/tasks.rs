@@ -6,8 +6,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::files::file_ops::{self, Op, Progress, Report};
 use rich_ext::cancel::CancelToken;
-use rich_ext::file_ops::{self, Op, Progress, Report};
 
 use crate::app::Ctx;
 use crate::jobs::{JobOutcome, JobProgress, Jobs, jobs, jobs_panel_with};
@@ -71,7 +71,7 @@ pub struct Tasks {
 /// ```
 /// use intuituive::files::{tasks, tasks_panel};
 /// use intuituive::prelude::*;
-/// use rich_ext::file_ops::{Conflict, Op};
+/// use intuituive::files::file_ops::{Conflict, Op};
 ///
 /// let dir = std::env::temp_dir().join(format!("intuituive-tasks-doc-{}", std::process::id()));
 /// std::fs::create_dir_all(dir.join("to")).unwrap();
@@ -171,7 +171,7 @@ impl Tasks {
     /// ```
     /// use intuituive::files::tasks;
     /// use intuituive::prelude::*;
-    /// use rich_ext::file_ops::Op;
+    /// use intuituive::files::file_ops::Op;
     ///
     /// let app = App::new(|| {
     ///     let said = signal(String::new());
@@ -235,7 +235,7 @@ impl Tasks {
         );
         self.run_with(
             &title,
-            move |cancel, progress| match rich_ext::archive::extract_with(
+            move |cancel, progress| match crate::files::archive::extract_with(
                 &path, &dest, cancel, progress,
             ) {
                 Ok(out) => Report {

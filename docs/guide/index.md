@@ -160,8 +160,10 @@ images all rely on that.
 | | `anyhow` | `Diagnostic::from_anyhow`. |
 | | `log`, `tracing` | Logging adapters. |
 | | `data`, `yaml`, `toml`, `xml`, `jsonpath` | Structured data parsing and views. |
+| | `deps` | Cargo dependency trees and supply-chain reports (with `data`). |
 | | `clap` | Build help, errors and completions from a `clap::Command`. |
-| | `testing` | Snapshots, assertion macros and the QA tools. |
+| | `testing` | Render snapshots and the highlighter conformance kit. |
+| | `qa` | The QA tools and the assertion macros (with `testing`). |
 | | `test-report` | JUnit and libtest result reports. |
 | | `serde` | `Serialize` for capability, accessibility and ANSI reports. |
 | `rs-rich-art` | `image`, `gif`, `sixel` | Image art, GIF playback, Sixel graphics. |

@@ -1,44 +1,3 @@
-//! One command run: what ran, what it printed, how it ended — and a view of it.
-//!
-//! Execution and rendering are separate. A [`CommandRecord`] is plain data
-//! (argv, cwd, stdout and stderr lines in arrival order, exit status and
-//! duration) that tests build by hand and [`CommandRunner`] fills from a real
-//! [`std::process::Command`]. A [`CommandView`] renders a record:
-//!
-//! ```text
-//! ✖ error $ cargo test  exit 101  4.2s
-//!   … 38 lines hidden
-//!   │ test parse::tests::rejects_empty ... FAILED
-//!   ! error: test failed, to rerun pass `--lib`
-//! error: `cargo test` exited with code 101
-//! caused by: error: test failed, to rerun pass `--lib`
-//! ```
-//!
-//! Output is folded to its last lines with a count of the hidden ones (all of
-//! it on failure, by default); stderr lines carry a `!` gutter as well as the
-//! `workflow.stderr` style so the stream reads without colour. A failed run
-//! ends with a [`Diagnostic`]. While the command runs, the header shows a
-//! spinner and the elapsed time, which suits a
-//! [`LiveCoordinator`](crate::live::LiveCoordinator) region; under reduced
-//! motion the spinner is a static `▶ running` marker.
-//!
-//! ```
-//! use std::time::Duration;
-//! use rich::Console;
-//! use rich_ext::workflow::{CommandRecord, CommandStatus};
-//!
-//! let record = CommandRecord::new("cargo", ["build"])
-//!     .stdout("Compiling demo v0.1.0")
-//!     .stderr("warning: unused variable `x`")
-//!     .status(CommandStatus::Exited(0))
-//!     .duration(Duration::from_millis(1500));
-//! let console = Console::builder().width(50).build();
-//! assert_eq!(
-//!     console.render_to_string(&record.view()),
-//!     "✔ ok $ cargo build  1.5s\n  │ Compiling demo v0.1.0\n  ! warning: unused variable `x`",
-//! );
-//! ```
-
 use std::ffi::OsStr;
 use std::io::{BufRead, BufReader, Read};
 use std::path::PathBuf;
@@ -120,8 +79,49 @@ impl CommandStatus {
     }
 }
 
-/// A command run as plain data. See the [module docs](self).
+/// A command run as plain data. See the [module docs](crate::workflow).
 #[derive(Clone, Debug, PartialEq, Eq)]
+///
+/// One command run: what ran, what it printed, how it ended — and a view of it.
+///
+/// Execution and rendering are separate. A [`CommandRecord`] is plain data
+/// (argv, cwd, stdout and stderr lines in arrival order, exit status and
+/// duration) that tests build by hand and [`CommandRunner`] fills from a real
+/// [`std::process::Command`]. A [`CommandView`] renders a record:
+///
+/// ```text
+/// ✖ error $ cargo test  exit 101  4.2s
+///   … 38 lines hidden
+///   │ test parse::tests::rejects_empty ... FAILED
+///   ! error: test failed, to rerun pass `--lib`
+/// error: `cargo test` exited with code 101
+/// caused by: error: test failed, to rerun pass `--lib`
+/// ```
+///
+/// Output is folded to its last lines with a count of the hidden ones (all of
+/// it on failure, by default); stderr lines carry a `!` gutter as well as the
+/// `workflow.stderr` style so the stream reads without colour. A failed run
+/// ends with a [`Diagnostic`]. While the command runs, the header shows a
+/// spinner and the elapsed time, which suits a
+/// [`LiveCoordinator`](crate::live::LiveCoordinator) region; under reduced
+/// motion the spinner is a static `▶ running` marker.
+///
+/// ```
+/// use std::time::Duration;
+/// use rich::Console;
+/// use rich_ext::workflow::{CommandRecord, CommandStatus};
+///
+/// let record = CommandRecord::new("cargo", ["build"])
+///     .stdout("Compiling demo v0.1.0")
+///     .stderr("warning: unused variable `x`")
+///     .status(CommandStatus::Exited(0))
+///     .duration(Duration::from_millis(1500));
+/// let console = Console::builder().width(50).build();
+/// assert_eq!(
+///     console.render_to_string(&record.view()),
+///     "✔ ok $ cargo build  1.5s\n  │ Compiling demo v0.1.0\n  ! warning: unused variable `x`",
+/// );
+/// ```
 pub struct CommandRecord {
     /// The program, as shown in the header.
     pub program: String,
@@ -286,7 +286,7 @@ fn quote(word: &str) -> String {
     }
 }
 
-/// How a [`CommandRecord`] is rendered. See the [module docs](self).
+/// How a [`CommandRecord`] is rendered. See the [module docs](crate::workflow).
 #[derive(Clone, Debug)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub struct CommandView<'a> {

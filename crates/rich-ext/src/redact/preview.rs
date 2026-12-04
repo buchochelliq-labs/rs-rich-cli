@@ -164,7 +164,7 @@ impl Preview {
         let highlight = Style::parse("bold reverse red").expect("valid style");
         let kind_style = Style::parse("cyan").expect("valid style");
         let replacement = Style::parse("green").expect("valid style");
-        let safe = crate::sanitize_terminal_controls;
+        let safe = crate::sanitize::sanitize_terminal_controls;
         let digits = self
             .lines
             .keys()

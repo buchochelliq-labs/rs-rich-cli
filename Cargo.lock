@@ -3822,10 +3822,8 @@ name = "rs-rich-ext"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "chrono",
  "clap",
  "fancy-regex 0.19.2",
- "flate2",
  "libc",
  "libloading",
  "log",
@@ -3850,7 +3848,6 @@ dependencies = [
  "wasmparser 0.228.0",
  "wat",
  "windows-sys 0.61.2",
- "zip",
 ]
 
 [[package]]
@@ -3880,9 +3877,12 @@ name = "rs-rich-intuituive"
 version = "0.1.0"
 dependencies = [
  "alsa-sys",
+ "chrono",
  "cpal",
+ "flate2",
  "hound",
  "kasuari",
+ "libc",
  "notify",
  "portable-pty",
  "ratatui",
@@ -3893,9 +3893,12 @@ dependencies = [
  "rs-rich-micro",
  "rs-rich-ratatui",
  "rs-rich-record",
+ "rustix",
  "tracing",
  "tracing-subscriber",
  "vt100",
+ "windows-sys 0.61.2",
+ "zip",
 ]
 
 [[package]]

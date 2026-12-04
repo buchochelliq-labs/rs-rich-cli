@@ -1,4 +1,4 @@
-//! Guide: Quality assurance — run: cargo run -p rs-rich-ext --example guide_qa --features testing [-- --svg docs/media/guide]
+//! Guide: Quality assurance — run: cargo run -p rs-rich-ext --example guide_qa --features qa [-- --svg docs/media/guide]
 //!
 //! Every snippet on `docs/guide/ext/qa.md` comes from this file. The
 //! `#[test]` functions at the bottom compile with
@@ -18,8 +18,8 @@ use rich_ext::qa::fuzz::{Case, GenOptions, Invariants, Rendered, fuzz_with};
 use rich_ext::qa::lint::{LintOptions, LintReport, lint, lint_markup};
 use rich_ext::qa::matrix::{self, CapabilityProfile, Fixture};
 use rich_ext::qa::profile::{AllocStats, Profile, ProfileOptions, ProfileReport, Timing, profile};
+use rich_ext::qa::screenshot::{Approvals, Matrix, Screenshot};
 use rich_ext::qa::stress::{StressOptions, stress};
-use rich_ext::qa::{Approvals, Matrix, Screenshot};
 use rich_ext::target::{RenderTarget, TargetKind};
 
 // --8<-- [start:allocator]

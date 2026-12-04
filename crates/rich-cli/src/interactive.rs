@@ -32,7 +32,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use rich_ext::cli_doc::{ArgSpec, CommandSpec};
-use rich_ext::sanitize_terminal_controls;
+use rich_ext::sanitize::sanitize_terminal_controls;
 use rich_interact::datetime::{Date, DateTime, Time};
 use rich_interact::{
     AssetKind, AssetPicker, Choice, ColorFormat, ColorPicker, Confirm, DataExplorer, DatePicker,

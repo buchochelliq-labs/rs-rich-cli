@@ -263,7 +263,7 @@ impl BuiltinPlugin {
     #[new]
     fn new() -> PyClassInitializer<Self> {
         PyClassInitializer::from(Plugin {
-            native: Some(Arc::new(rich_ext::BuiltinPlugin)),
+            native: Some(Arc::new(rich_ext::registry::BuiltinPlugin)),
         })
         .add_subclass(BuiltinPlugin)
     }

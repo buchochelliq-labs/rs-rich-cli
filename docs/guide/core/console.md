@@ -157,9 +157,9 @@ line.append(message, None);
 let _ = std::io::stderr().write_all(console.render_export(&line).as_bytes());
 ```
 
-With `rs-rich-ext`, `rich_ext::macros::stderr_console()` builds that console
-and `rich_ext::macros::eprint(&renderable)` prints a renderable and a newline
-to standard error; the `rich_eprintln!` macro (its `macros` feature) does the
+With `rs-rich-ext`, `rich_ext::stdio::stderr_console()` builds that console
+and `rich_ext::stdio::eprint(&renderable)` prints a renderable and a newline
+to standard error (`rich_ext::stdio::print` prints to standard output); the `rich_eprintln!` macro (its `macros` feature) does the
 same for checked markup. See [Macros](../ext/macros.md).
 
 ## Measuring

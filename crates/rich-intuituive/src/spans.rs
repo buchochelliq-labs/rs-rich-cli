@@ -149,7 +149,7 @@ impl Spans {
         match target {
             SpanTarget::Action { name, .. } => cx.run_action(&name),
             SpanTarget::Link(url) => {
-                let _ = rich_ext::open::system_opener().arg(url).spawn();
+                let _ = crate::open::system_opener().arg(url).spawn();
             }
         }
     }

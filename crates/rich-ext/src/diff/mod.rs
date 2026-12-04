@@ -1,10 +1,13 @@
 //! Diffs: an engine, terminal views and the inputs they read.
 //!
 //! - [`engine`]: Myers' O(ND) diff in linear space over any hashable
-//!   elements ([`diff_lines`], [`diff_slices`]), word and character diffs for
-//!   intra-line emphasis ([`diff_words`], [`diff_chars`]), [`Hunk`] grouping
-//!   and [`TextDiff`], whose [`unified`](TextDiff::unified) output matches
-//!   `diff -u` minus timestamps.
+//!   elements ([`diff_lines`](engine::diff_lines),
+//!   [`diff_slices`](engine::diff_slices)), word and character diffs for
+//!   intra-line emphasis ([`diff_words`](engine::diff_words),
+//!   [`diff_chars`](engine::diff_chars)), [`Hunk`](engine::Hunk) grouping
+//!   and [`TextDiff`](engine::TextDiff), whose
+//!   [`unified`](engine::TextDiff::unified) output matches `diff -u` minus
+//!   timestamps.
 //! - [`DiffView`]: a renderable diff, unified or side by side, of plain text,
 //!   ANSI text ([`DiffView::ansi`], which also reports style-only changes) or,
 //!   with the `testing` feature, render snapshots.
@@ -30,7 +33,7 @@ mod source;
 pub mod transform;
 mod view;
 
-#[cfg(feature = "testing")]
+#[cfg(feature = "qa")]
 pub mod assert;
 #[cfg(feature = "test-report")]
 pub mod test_report;
@@ -38,10 +41,6 @@ pub mod test_report;
 pub use conflict::{
     Conflict, ConflictError, ConflictFile, ConflictLayout, ConflictSide, ConflictView,
     MAX_CONFLICT_SOURCE, MAX_CONFLICTS, Pick,
-};
-pub use engine::{
-    Hunk, Op, TextDiff, diff_chars, diff_lines, diff_slices, diff_words, group_hunks, hunk_header,
-    tokenize,
 };
 pub use source::SourceDiff;
 pub use view::{DiffView, Side};

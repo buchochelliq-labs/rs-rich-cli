@@ -446,7 +446,7 @@ fn input_options() -> Vec<ArgSpec> {
         .config_key("format"),
     ];
     args.extend(
-        rich_ext::cli::arg_specs()
+        crate::cli_ext::arg_specs()
             .into_iter()
             .filter(|arg| arg.id == "encoding")
             .map(|arg| arg.heading(INPUT)),
@@ -1015,7 +1015,7 @@ fn mode_options() -> Vec<ArgSpec> {
         ),
     ];
     args.extend(
-        rich_ext::cli::arg_specs()
+        crate::cli_ext::arg_specs()
             .into_iter()
             .filter(|arg| arg.id == "gif-mode")
             .map(|arg| arg.heading(MODE_OPTIONS)),
@@ -2178,7 +2178,7 @@ mod tests {
     //! is exactly an option spelling (`"--name"` or `"-x"`) inside the parser
     //! functions — `parse_inner`, `VALUE_OPTIONS`, `mode_flag_alias` in
     //! `lib.rs`, `arguments` and `boolean_flags` in `config.rs`, `options`
-    //! in `demo.rs`, and the extension options in `rich_ext::cli`. Error
+    //! in `demo.rs`, and the extension options in `cli_ext`. Error
     //! messages and table labels such as `"--diff/--image"` never match a
     //! whole literal, so no exclusions are needed. The spec side is every
     //! short, long and alias of every argument, including subcommands.
@@ -2288,7 +2288,7 @@ mod tests {
         for start in ["const CREATE_VALUES", "const CREATE_FLAGS", "fn request("] {
             out.extend(option_literals(item(MICRO, start)));
         }
-        for arg in rich_ext::cli::arg_specs() {
+        for arg in crate::cli_ext::arg_specs() {
             out.extend(arg.switches());
         }
         out

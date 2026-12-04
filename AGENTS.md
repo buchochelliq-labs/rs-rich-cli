@@ -53,10 +53,12 @@ rich-cli ──▶ rich-data ──▶ rich-ext ──▶ rich       (tabular da
                                                  the workspace depends on it, or on ratatui)
              rich-intuituive ──▶ rich-interact ──▶ rich-ext ──▶ rich   (intuiTUIve, the TUI framework:
                   └ ─ ▶ rich-art, cpal, notify,  signals, retained tree, cell screen; ratatui only as a
-                        hound, rich-micro        dev-dependency, for its benchmark gate. Its off-by-default
-                                                 `art` (image nodes, big text, sprite sheets), `audio`
-                                                 (with `pulse`), `wav`, `watch`, `viz` and `micro`
-                                                 (micro assets as sprites) features)
+                        hound, rich-micro,       dev-dependency, for its benchmark gate. Its off-by-default
+                        chrono, zip, flate2      `art` (image nodes, big text, sprite sheets), `audio`
+                                                 (with `pulse`), `wav`, `watch`, `viz`, `micro`
+                                                 (micro assets as sprites) and `files` (a file manager's
+                                                 components and plumbing; `archive` adds zip and flate2)
+                                                 features)
              rich-embed ──▶ rich-intuituive, rich-record   (a terminal pane and a web view: `PtyHost`
                   └ ─ ▶ tungstenite, image       (portable-pty), `WebEngine`; Chrome over DevTools behind
                                                  its `chrome` feature, Browsh behind `browsh`)

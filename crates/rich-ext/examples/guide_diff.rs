@@ -1,4 +1,4 @@
-//! Guide: Diffs and test reports — run: cargo run -p rs-rich-ext --example guide_diff --features testing,test-report [-- --svg docs/media/guide]
+//! Guide: Diffs and test reports — run: cargo run -p rs-rich-ext --example guide_diff --features qa,test-report [-- --svg docs/media/guide]
 //!
 //! Every snippet on `docs/guide/ext/diffs-and-test-reports.md` comes from
 //! this file.
@@ -7,9 +7,10 @@ use std::path::PathBuf;
 use rich::{ColorSystem, Console, Text, Theme};
 use rich_ext::ConsoleExt;
 use rich_ext::diagnostic::Level;
+use rich_ext::diff::engine::TextDiff;
 use rich_ext::diff::git::{Annotation, PatchView, TemplateLinks, parse_unified};
 use rich_ext::diff::test_report::{TestReport, junit, libtest};
-use rich_ext::diff::{ConflictFile, ConflictView, DiffView, Layout, SourceDiff, TextDiff};
+use rich_ext::diff::{ConflictFile, ConflictView, DiffView, Layout, SourceDiff};
 use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::target::{RenderTarget, TargetKind};
 use rich_ext::testing::RenderSnapshot;

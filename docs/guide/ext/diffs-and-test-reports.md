@@ -10,7 +10,7 @@
   annotations and links;
 - **`TestReport`** (feature `test-report`): JUnit XML and libtest JSON
   results, failures first;
-- **`assert_rich_eq!` and friends** (feature `testing`): assertions that
+- **`assert_rich_eq!` and friends** (feature `qa`): assertions that
   fail with a rendered diff.
 
 Every view marks changed lines with `-`, `+` or `~` (a style-only change), so
@@ -20,7 +20,7 @@ The examples come from
 [`guide_diff.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-ext/examples/guide_diff.rs):
 
 ```bash
-cargo run -p rs-rich-ext --example guide_diff --features testing,test-report
+cargo run -p rs-rich-ext --example guide_diff --features qa,test-report
 ```
 
 The diff engine, `DiffView`, `SourceDiff` and `PatchView` need no feature.
@@ -285,7 +285,7 @@ the suites; without them suites are called `suite 1`, `suite 2`, …
 
 ## Assertions
 
-With the `testing` feature, four macros compare values and, when they differ,
+With the `qa` feature, four macros compare values and, when they differ,
 panic with a rendered diff instead of two long debug strings:
 
 | Macro | Compares |
@@ -332,7 +332,7 @@ Without colour the message is plain ASCII, which keeps CI logs readable.
   `PatchView` and `TestReport` show paths, names, messages and output with
   terminal and bidi controls made visible (`␛[2J`). Line *content* in a
   `PatchView` is shown as given: sanitize untrusted patch text (for example
-  with `rich_ext::sanitize_terminal_controls`) before parsing it.
+  with `rich_ext::sanitize::sanitize_terminal_controls`) before parsing it.
 - **Hunk headers must be possible.** `@@ -0,1 …` (a non-empty range at line
   0) and ranges whose end overflows are parse errors.
 

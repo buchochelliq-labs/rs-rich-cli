@@ -36,9 +36,10 @@ fake-agent = []
 
 [dependencies]
 rich-acp.workspace = true
-# `files`: the `@` completer over the workspace (`files::path_completer`).
+# `files`: the `@` completer over the workspace (`files::path_completer`)
+# and the walk it reads (`files::listing::walk`).
 rich-intuituive = { workspace = true, features = ["files"] }
-# The walk the `@` completer reads.
+# The diff statistics of a proposed write.
 rich-ext.workspace = true
 # The shell pane: a persistent shell on a PTY (`LocalPty`).
 rich-embed.workspace = true

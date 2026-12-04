@@ -13,7 +13,7 @@ use rich_ext::adapters::{EventLayer, EventSink, LogAdapter};
 use rich_ext::event::{
     EventContext, EventView, Message, Severity, SourceLocation, SpanEvent, StructuredEvent, Value,
 };
-use rich_ext::{RichHandler, SpanView};
+use rich_ext::{RichHandler, log_handler::SpanView};
 
 const WIDTH: usize = 90;
 

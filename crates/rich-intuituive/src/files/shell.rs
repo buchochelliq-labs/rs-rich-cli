@@ -5,8 +5,8 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use crate::files::file_ops::{Progress, Report};
 use rich::markup::escape;
-use rich_ext::file_ops::{Progress, Report};
 
 use super::tasks::Tasks;
 use crate::app::Ctx;
@@ -384,7 +384,7 @@ fn apply_renames(renames: &[(PathBuf, PathBuf)]) -> (Renames, Vec<String>) {
         let name = from
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        let temp = rich_ext::file_ops::unique(
+        let temp = crate::files::file_ops::unique(
             &from.with_file_name(format!(".{name}.renaming-{}-{n}", std::process::id())),
         );
         match std::fs::rename(from, &temp) {

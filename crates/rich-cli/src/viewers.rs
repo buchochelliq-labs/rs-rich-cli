@@ -184,7 +184,7 @@ pub(crate) fn line_end(bytes: &[u8], limit: usize) -> Option<usize> {
 pub(crate) fn notice(name: &str, shown: &str, hint: &str) {
     eprintln!(
         "rich: showing the first {shown} of {}; {hint}",
-        rich_ext::sanitize_terminal_controls(name)
+        rich_ext::sanitize::sanitize_terminal_controls(name)
     );
 }
 
@@ -351,7 +351,7 @@ impl Captured {
         self.command = self
             .command
             .iter()
-            .map(|word| rich_ext::sanitize_terminal_controls(word))
+            .map(|word| rich_ext::sanitize::sanitize_terminal_controls(word))
             .collect();
     }
 
@@ -486,7 +486,7 @@ fn capture_with_limits(
                 notice = Some(format!(
                     "{} exited but something it started still holds its output open; \
                      stopped reading {}s later",
-                    rich_ext::sanitize_terminal_controls(program),
+                    rich_ext::sanitize::sanitize_terminal_controls(program),
                     GRACE.as_secs()
                 ));
                 break;
@@ -537,7 +537,7 @@ fn shell_words(words: &[String]) -> String {
 /// The command line as the panel title and the cast header show it: our own
 /// chrome, so any terminal controls in it are always made visible.
 fn shown_command(words: &[String]) -> String {
-    rich_ext::sanitize_terminal_controls(&shell_words(words))
+    rich_ext::sanitize::sanitize_terminal_controls(&shell_words(words))
 }
 
 fn format_elapsed(elapsed: Duration) -> String {

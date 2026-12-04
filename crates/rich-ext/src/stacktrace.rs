@@ -631,7 +631,7 @@ pub fn panic_hook(
 
 /// Trace text is untrusted input: show its control codes, never run them.
 fn clean(text: &str) -> String {
-    crate::sanitize_terminal_controls(text)
+    crate::sanitize::sanitize_terminal_controls(text)
 }
 
 /// Rendering options for a [`StackTrace`].

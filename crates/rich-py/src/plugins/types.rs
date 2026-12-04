@@ -228,7 +228,7 @@ pub(crate) struct RegisteredPlugin {
 }
 
 impl RegisteredPlugin {
-    pub(crate) fn from_core(plugin: &rich_ext::RegisteredPlugin) -> RegisteredPlugin {
+    pub(crate) fn from_core(plugin: &rich_ext::registry::RegisteredPlugin) -> RegisteredPlugin {
         RegisteredPlugin {
             metadata: plugin.metadata.clone(),
             capabilities: plugin.capabilities.clone(),

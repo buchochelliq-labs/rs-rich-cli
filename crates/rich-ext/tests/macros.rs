@@ -280,7 +280,8 @@ fn rich_dbg_returns_its_value() {
     assert_eq!(rich_dbg!(6 * 7), 42);
     let (a, b) = rich_dbg!(1, "two");
     assert_eq!((a, b), (1, "two"));
-    let line = rich_ext::macros::dbg_line("f.rs", 1, 2, "x", &vec![1, 2]);
+    // `rich_dbg!`'s line, from the hidden helper it expands to.
+    let line = rich_ext::__private::dbg_line("f.rs", 1, 2, "x", &vec![1, 2]);
     assert!(
         line.plain().starts_with("[f.rs:1:2] x = [\n    1,"),
         "{:?}",

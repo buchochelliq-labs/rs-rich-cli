@@ -7,7 +7,7 @@ use rich_data::csv::CsvReader;
 use rich_data::infer::{InferredType, Inferrer};
 use rich_data::stats::Stats;
 use rich_data::{RowSource, Rows, Value, jsonl, serialize};
-use rich_ext::table::{Comparison, StyleRule, StyleRules, Target};
+use rich_ext::table::rules::{Comparison, StyleRule, StyleRules, Target};
 
 const CSV: &str = include_str!("fixtures/services.csv");
 const TSV: &str = include_str!("fixtures/services.tsv");

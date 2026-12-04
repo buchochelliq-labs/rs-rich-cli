@@ -47,7 +47,7 @@ pub struct Redaction {
 /// The key fragments [`Redaction::secrets`] masks. Shared with the text
 /// detectors in [`crate::redact`], where it is defined so that builds
 /// without the `data` feature have it too.
-pub use crate::redact::SECRET_KEYS;
+use crate::redact::SECRET_KEYS;
 
 impl Default for Redaction {
     fn default() -> Self {

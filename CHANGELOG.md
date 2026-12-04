@@ -24,7 +24,7 @@ Rendered output is unchanged: no golden fixture changed.
 **Moved out of core into rs-rich-ext**, or rs-rich-plugin-api for the render
 environment (not ports; no functionality lost):
 
-- `rich::traceback::Traceback` is `rich_ext::Traceback` (`rich_ext::traceback`).
+- `rich::traceback::Traceback` is `rich_ext::Traceback`.
 - `RenderEnvironment`, `TargetCapabilities` and `Support` are in
   rs-rich-plugin-api's `rich_plugin_api::environment`, with
   `ConsoleEnvironment` (`set_render_environment`, `render_environment`)
@@ -228,6 +228,60 @@ rs-rich-macros uses `syn` 2 (was 3), shared with most of the ecosystem, and
 
 Each break is in `api/semver-breaks.toml` under rs-rich-macros 0.1.0 and
 rs-rich-ext 0.1.0.
+
+### rs-rich-ext: the 0.1.0 API review, structure (#952)
+
+The maintainer's decisions of 2026-12-04 on rs-rich-ext's shape, items 1–5,
+14, 17 and 18 (the API items follow in a second pull request). Rendered
+output is unchanged: no golden fixture or guide screenshot changed.
+
+- **File-manager modules move to intuiTUIve** (item 1): `filetype`,
+  `listing`, `open`, `file_ops`, `trash`, `git`, `fs` and `archive` are
+  `intuituive::files::{…}` behind rs-rich-intuituive's `files` feature
+  (`archive` behind `archive`); `open::editor` and `open::system_opener` are
+  intuiTUIve core's `intuituive::open`. rs-rich-ext loses its `local-time`
+  and `archive` features; chrono, zip, flate2, libc, rustix and
+  windows-sys's `Win32_UI_Shell` are optional dependencies of intuiTUIve's
+  `files`/`archive`. Cornacai's walk follows. intuiTUIve's git, disk and
+  http examples now need `files`.
+- **`deps` feature** (item 2): `rich_ext::deps` is behind `deps = ["data"]`,
+  not `data`; rs-rich-cli turns it on for `rich deps`.
+- **`cli` moves to rs-rich-cli** (item 3), as its private `cli_ext` module;
+  `cli::HELP` is dropped.
+- **`qa` feature** (item 4): `testing` keeps render snapshots and the
+  highlighter conformance kit; `qa = ["testing"]` adds `qa` and
+  `diff::assert` with the `assert_*` macros. rs-rich-cli and rs-rich-py turn
+  it on.
+- **One capability detector** (item 5): `capabilities` produces
+  rs-rich-plugin-api's `TargetCapabilities` (`Report::to_target_capabilities`)
+  with each value's origin; `target`'s `TargetObservations`,
+  `TargetOverrides`, `CapabilityOrigin`, `DetectedCapabilities` and
+  `resolve_capabilities` (and `Report::observations`/`to_detected`) are gone.
+  `Origin::Observed` and `Report::default()` cover what a caller observed
+  itself, and `ColorDepth::Windows` keeps the legacy console's
+  `ColorSystem::Windows` end to end. `rich doctor`'s provenance and rs-rich-py's
+  `resolve_target_capabilities` are unchanged. `graphics`'s docs no longer
+  call `TargetCapabilities` upstream's.
+- **Versions** (item 14): the crate docs and README say a major of rs-rich,
+  rs-rich-plugin-api or rs-rich-macros is a major of rs-rich-ext; there is no
+  `pub use rich`. `transform::TextTransform` is gone
+  (`rich_ext::plugin::TextTransform`).
+- **One path per type** (item 17): a submodule whose items its parent
+  re-exports in full is private (`a11y::{policy, semantic}`, `data::select`,
+  `frame::{graphics, regions}`, `schema::model`, `table::{data, plain,
+  stream}`, `workflow::{command, summary, tasks}`, `highlighter`,
+  `traceback`); otherwise the parent no longer re-exports
+  (`diff::engine::TextDiff`, `table::sort::SortKey`, `a11y::contrast::*`,
+  `document::model::*`, `qa::screenshot::*`, …). The root keeps its entry
+  points and drops `BuiltinPlugin`, `HighlighterChoiceError`,
+  `RegisteredPlugin`, `SpanView`, `sanitize_terminal_controls` and
+  `EXTRA_STYLES`; `data::SECRET_KEYS` is `redact::SECRET_KEYS`.
+- **`stdio`** (item 18): `print`, `eprint` and `stderr_console` are
+  `rich_ext::stdio::…`; `dbg_line` is hidden under `__private`; the
+  `macros` module is private (the macros stay at the root).
+
+Every break is in `api/semver-breaks.toml`; `api/rs-rich-ext.txt` and
+`api/rs-rich-intuituive.txt` are re-blessed.
 
 ### Infrastructure: rab v2.4.5
 

@@ -107,42 +107,75 @@ fn explicit_target_ignores_ambient_terminal_settings() {
 }
 
 #[test]
+#[allow(clippy::field_reassign_with_default)]
 fn capability_overrides_keep_configuration_and_inference_distinct() {
-    use rich_ext::target::{
-        CapabilityOrigin, TargetObservations, TargetOverrides, resolve_capabilities,
-    };
-    let result = resolve_capabilities(
-        TargetObservations {
-            width: None,
-            height: None,
-            is_terminal: true,
-            color_system: Some(ColorSystem::Truecolor),
-            unicode: true,
-            hyperlinks: true,
-            sixel_hint: Support::Inferred,
-        },
-        TargetOverrides {
-            width: Some(42),
-            color_system: Some(None),
-            ..Default::default()
-        },
+    // What `target::resolve_capabilities` did until 0.1.0 (#952 item 5),
+    // through the one detector: observed facts, a heuristic's sixel and
+    // explicit overrides, each keeping its origin.
+    use rich_ext::capabilities::{ColorDepth, Field, Origin, Overrides, Report};
+    let mut report = Report::default();
+    report.interactive = Field::new(true, Origin::Observed, "a terminal");
+    report.color = Field::new(ColorDepth::TrueColor, Origin::Observed, "truecolor");
+    report.unicode = Field::new(true, Origin::Observed, "unicode");
+    report.hyperlinks = Field::new(true, Origin::Observed, "hyperlinks");
+    report.sixel = Field::new(true, Origin::Inferred, "the sixel heuristic");
+    report.apply(&Overrides {
+        width: Some(42),
+        color: Some(ColorDepth::None),
+        ..Default::default()
+    });
+    let caps = report.to_target_capabilities();
+    assert_eq!(caps.width, 42);
+    assert_eq!(caps.height, 25);
+    assert_eq!(caps.color_system, None);
+    assert_eq!(caps.sixel, Support::Inferred);
+    assert_eq!(report.width.origin, Origin::Override);
+    assert_eq!(report.height.origin, Origin::Default);
+    assert_eq!(report.sixel.origin, Origin::Inferred);
+    // An observed sixel is confirmed, as `Support::Confirmed` was.
+    report.sixel = Field::new(true, Origin::Observed, "observed");
+    assert_eq!(report.to_target_capabilities().sixel, Support::Confirmed);
+}
+
+#[test]
+#[allow(clippy::field_reassign_with_default)]
+fn the_legacy_windows_colour_system_survives_the_detector() {
+    // `target::resolve_capabilities` kept `ColorSystem::Windows` until 0.1.0;
+    // the one detector keeps it too (#952 item 5): observed or configured,
+    // it reaches the target's capabilities unchanged, not as `Standard`.
+    use rich_ext::capabilities::{ColorDepth, Field, Origin, Overrides, Report};
+    for system in [
+        None,
+        Some(ColorSystem::Windows),
+        Some(ColorSystem::Standard),
+        Some(ColorSystem::EightBit),
+        Some(ColorSystem::Truecolor),
+    ] {
+        assert_eq!(ColorDepth::from_color_system(system).color_system(), system);
+    }
+    assert_eq!(ColorDepth::parse("windows"), Some(ColorDepth::Windows));
+    assert_eq!(ColorDepth::Windows.name(), "windows");
+
+    let mut observed = Report::default();
+    observed.color = Field::new(
+        ColorDepth::from_color_system(Some(ColorSystem::Windows)),
+        Origin::Observed,
+        "the console's colour system",
     );
-    assert_eq!(result.capabilities.width, 42);
-    assert_eq!(result.capabilities.height, 25);
-    assert_eq!(result.capabilities.color_system, None);
-    assert!(
-        result
-            .origins
-            .contains(&("width".into(), CapabilityOrigin::Configured))
+    assert_eq!(
+        observed.to_target_capabilities().color_system,
+        Some(ColorSystem::Windows)
     );
-    assert!(
-        result
-            .origins
-            .contains(&("height".into(), CapabilityOrigin::Default))
-    );
-    assert!(
-        result
-            .origins
-            .contains(&("sixel".into(), CapabilityOrigin::Inferred))
+
+    let mut configured = Report::default();
+    configured.color = Field::new(ColorDepth::TrueColor, Origin::Observed, "observed");
+    configured.apply(&Overrides {
+        color: Some(ColorDepth::from_color_system(Some(ColorSystem::Windows))),
+        ..Default::default()
+    });
+    assert_eq!(configured.color.origin, Origin::Override);
+    assert_eq!(
+        configured.to_target_capabilities().color_system,
+        Some(ColorSystem::Windows)
     );
 }

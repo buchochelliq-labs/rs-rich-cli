@@ -12,7 +12,7 @@ use rich_ext::data::{
     self, DiffView, Explorer, FlatView, Format, Node, Redaction, SearchQuery, SearchResults,
     Selectors, View,
 };
-use rich_ext::table::StyleRules;
+use rich_ext::table::rules::StyleRules;
 use rich_ext::transform::{HighlightMatches, KeepLines, Pipeline, PipelineError};
 use std::borrow::Cow;
 

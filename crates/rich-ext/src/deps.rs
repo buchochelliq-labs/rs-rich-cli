@@ -161,13 +161,13 @@ impl DepsError {
 }
 
 /// `text` with terminal controls made visible
-/// ([`sanitize_terminal_controls`](crate::sanitize_terminal_controls)).
+/// ([`sanitize_terminal_controls`](crate::sanitize::sanitize_terminal_controls)).
 /// The reports draw text read from files (an advisory's title, a licence
 /// expression, a crate's name in `--metadata FILE`), which must not retitle
 /// the terminal, clear it, or end a link early.
 pub(crate) fn clean(text: &str) -> std::borrow::Cow<'_, str> {
     if text.contains(|c: char| c.is_control() && c != '\n' && c != '\t') {
-        std::borrow::Cow::Owned(crate::sanitize_terminal_controls(text))
+        std::borrow::Cow::Owned(crate::sanitize::sanitize_terminal_controls(text))
     } else {
         std::borrow::Cow::Borrowed(text)
     }

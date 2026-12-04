@@ -59,8 +59,9 @@
 use std::time::Duration;
 
 use rich::{Console, ConsoleOptions, Justify, Renderable, Segment};
+use rich_ext::table::Column;
 use rich_ext::table::virtualized::{DEFAULT_SAMPLE, MAX_HEIGHT};
-use rich_ext::table::{Column, VirtualRows, VirtualTable};
+use rich_ext::table::virtualized::{VirtualRows, VirtualTable};
 
 use crate::window::RowWindow;
 use crate::{DataError, DataType, Row, RowSource, Rows, Schema, Value};
@@ -308,7 +309,7 @@ impl<S: VirtualRows> Renderable for ResultSet<S> {
 
 #[cfg(test)]
 mod tests {
-    use rich_ext::table::FnRows;
+    use rich_ext::table::virtualized::FnRows;
 
     use super::*;
     use crate::Field;

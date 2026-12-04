@@ -7,8 +7,9 @@ DDL and Arrow schemas through [the schema model](#the-schema-model)); beside the
 build-time, advisory and licence data Cargo and its tools already wrote
 (and, since 0.0.19, [artifact sizes](#artifact-sizes),
 [baselines](#comparing-with-a-baseline), a [licence policy](#licence-policy)
-and [SBOMs](#sboms)). Both live in `rs-rich-ext`
-behind its `data` feature, as `rich_ext::deps` and `rich_ext::schema`; the
+and [SBOMs](#sboms)). Both live in `rs-rich-ext`, as `rich_ext::deps`
+(its `deps` feature, which turns on `data`) and `rich_ext::schema` (the
+`data` feature); the
 `rich` CLI shows them with `rich deps` and `rich schema`. Neither reads
 colour alone: markers and words carry the meaning, and colour repeats it.
 

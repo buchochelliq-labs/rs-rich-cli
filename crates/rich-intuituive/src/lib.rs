@@ -152,6 +152,7 @@ pub mod node;
 mod node_list;
 mod notice;
 mod notify;
+pub mod open;
 mod pager;
 mod palette;
 mod parity;

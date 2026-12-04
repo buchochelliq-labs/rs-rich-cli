@@ -988,7 +988,7 @@ impl Slumber {
             id,
             recipe: recipe.id.clone(),
             profile: self.profile_id(),
-            started: rich_ext::fs::local_time(SystemTime::now(), "%H:%M:%S"),
+            started: intuituive::files::fs::local_time(SystemTime::now(), "%H:%M:%S"),
             since: Instant::now(),
             request: built.as_ref().ok().cloned(),
             outcome: Outcome::Loading,
@@ -1093,7 +1093,7 @@ impl Slumber {
 }
 
 /// A body run through a query: JSONPath when it starts with `$`
-/// (rs-rich-ext's `data::select`, Slumber's older query language), else a
+/// (rs-rich-ext's `data::Selectors`, Slumber's older query language), else a
 /// shell command fed the body, as Slumber's query box does now.
 pub fn filter(body: &str, query: &str) -> Result<String, String> {
     if query.trim_start().starts_with('$') {

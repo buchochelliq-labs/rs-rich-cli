@@ -11,7 +11,7 @@
 //! `StyleRules::from_toml`'s.
 use std::io::Read;
 
-use rich_ext::table::{ResolvedRules, StyleRule, StyleRules};
+use rich_ext::table::rules::{ResolvedRules, StyleRule, StyleRules};
 
 /// The largest `--rules` file read (1 MiB): rules are a few lines.
 const MAX_RULES_FILE: u64 = 1 << 20;

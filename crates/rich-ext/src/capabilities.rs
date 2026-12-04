@@ -48,15 +48,42 @@
 //!
 //! # Override variables
 //!
-//! `RICH_COLOR=none|16|256|truecolor`, `RICH_UNICODE=0|1`,
+//! `RICH_COLOR=none|16|256|truecolor` (or `windows`, the legacy console),
+//! `RICH_UNICODE=0|1`,
 //! `RICH_HYPERLINKS=0|1`, `RICH_GRAPHICS=none|sixel|kitty|iterm`,
 //! `RICH_SIXEL=0|1` (the CLI's existing variable, kept as an alias: `1` means
 //! sixel graphics, `0` means no sixel), `RICH_ANIMATION=0|1`, `RICH_WIDTH`,
 //! `RICH_HEIGHT`. Booleans also accept `true/false/yes/no/on/off`. Invalid values
 //! are ignored and listed in [`Report::warnings`].
+//!
+//! # One detector
+//!
+//! This is the one capability detector: a [`Report`] becomes the
+//! [`TargetCapabilities`] a [`RenderTarget`](crate::target::RenderTarget)
+//! renders for with [`Report::to_target_capabilities`]. Until 0.1.0 the
+//! `target` module had a second pipeline (`TargetObservations`,
+//! `TargetOverrides`, `CapabilityOrigin`, `resolve_capabilities`); it is
+//! merged here (#952 item 5). Facts the caller observed itself, such as a
+//! built console's resolved width and colour system, go into a report as
+//! [`Origin::Observed`] fields: start from [`Report::default`], set the
+//! fields, then [`Report::apply`] the [`Overrides`].
+//!
+//! ```
+//! use rich_ext::capabilities::{ColorDepth, Field, Origin, Overrides, Report};
+//! use rich_ext::environment::Support;
+//!
+//! let mut report = Report::default();
+//! report.width = Field::new(100, Origin::Observed, "the console's width");
+//! report.color = Field::new(ColorDepth::Ansi256, Origin::Observed, "the console's colour system");
+//! report.apply(&Overrides { width: Some(60), ..Overrides::default() });
+//! let caps = report.to_target_capabilities();
+//! assert_eq!((caps.width, caps.height), (60, 25));
+//! assert_eq!(report.width.origin, Origin::Override);
+//! assert_eq!(report.height.origin, Origin::Default);
+//! assert_eq!(caps.sixel, Support::Unsupported);
+//! ```
 
 use crate::environment::{Support, TargetCapabilities};
-use crate::target::{CapabilityOrigin, DetectedCapabilities, TargetObservations};
 use rich::{ColorSystem, Console, ConsoleOptions, Renderable, Segment, Table, Text};
 use std::collections::BTreeMap;
 use std::io::IsTerminal;
@@ -201,6 +228,10 @@ pub enum Origin {
     Default,
     /// Derived from other facts (tty status, terminal identity, platform).
     Inferred,
+    /// Observed by the caller and handed in, rather than read from the
+    /// environment here: a built console's resolved width or colour
+    /// system, say. (`target`'s `CapabilityOrigin::Detected` until 0.1.0.)
+    Observed,
 }
 
 impl std::fmt::Display for Origin {
@@ -210,6 +241,7 @@ impl std::fmt::Display for Origin {
             Origin::Environment(name) => write!(f, "environment ({name})"),
             Origin::Default => f.write_str("default"),
             Origin::Inferred => f.write_str("inferred"),
+            Origin::Observed => f.write_str("observed"),
         }
     }
 }
@@ -235,11 +267,22 @@ impl<T> Field<T> {
 }
 
 /// Colour depth, ordered from none to truecolor.
+///
+/// Each depth is one of core's colour systems ([`color_system`](Self::color_system)
+/// and [`from_color_system`](Self::from_color_system) round-trip), so a
+/// report carries a colour system unchanged to the
+/// [`TargetCapabilities`] it gives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum ColorDepth {
     None,
+    /// The legacy Windows console: 16 colours written through the console
+    /// API ([`ColorSystem::Windows`], which core renders differently from
+    /// `Standard`). Never detected from the environment (on Windows the
+    /// detector reports truecolor, as core does); it comes from what a
+    /// caller observed or configured. Below `Ansi16` in the order.
+    Windows,
     Ansi16,
     Ansi256,
     TrueColor,
@@ -250,6 +293,7 @@ impl ColorDepth {
     pub fn color_system(self) -> Option<ColorSystem> {
         match self {
             ColorDepth::None => None,
+            ColorDepth::Windows => Some(ColorSystem::Windows),
             ColorDepth::Ansi16 => Some(ColorSystem::Standard),
             ColorDepth::Ansi256 => Some(ColorSystem::EightBit),
             ColorDepth::TrueColor => Some(ColorSystem::Truecolor),
@@ -259,27 +303,31 @@ impl ColorDepth {
     pub fn from_color_system(system: Option<ColorSystem>) -> Self {
         match system {
             None => ColorDepth::None,
-            Some(ColorSystem::Standard | ColorSystem::Windows) => ColorDepth::Ansi16,
+            Some(ColorSystem::Standard) => ColorDepth::Ansi16,
+            Some(ColorSystem::Windows) => ColorDepth::Windows,
             Some(ColorSystem::EightBit) => ColorDepth::Ansi256,
             Some(ColorSystem::Truecolor) => ColorDepth::TrueColor,
             // A colour system core adds later: assume the fewest colours.
             Some(_) => ColorDepth::Ansi16,
         }
     }
-    /// Parse `none|16|256|truecolor` (also `0`, `24bit`, `8bit`).
+    /// Parse `none|16|256|truecolor` (also `0`, `24bit`, `8bit`), and
+    /// `windows` for the legacy console.
     pub fn parse(value: &str) -> Option<Self> {
         match value.trim().to_ascii_lowercase().as_str() {
             "none" | "0" | "no" | "off" | "false" => Some(ColorDepth::None),
+            "windows" => Some(ColorDepth::Windows),
             "16" | "standard" | "ansi" => Some(ColorDepth::Ansi16),
             "256" | "8bit" | "eightbit" => Some(ColorDepth::Ansi256),
             "truecolor" | "24bit" | "16m" => Some(ColorDepth::TrueColor),
             _ => None,
         }
     }
-    /// `none`, `16`, `256` or `truecolor`.
+    /// `none`, `windows`, `16`, `256` or `truecolor`.
     pub fn name(self) -> &'static str {
         match self {
             ColorDepth::None => "none",
+            ColorDepth::Windows => "windows",
             ColorDepth::Ansi16 => "16",
             ColorDepth::Ansi256 => "256",
             ColorDepth::TrueColor => "truecolor",
@@ -374,6 +422,30 @@ pub struct Report {
     pub ci: Option<String>,
     /// Override values that could not be parsed.
     pub warnings: Vec<String>,
+}
+
+/// Nothing known: an 80×25 destination that is not a terminal, with no
+/// colour, hyperlinks, graphics or animation and with Unicode (core's
+/// defaults), each field [`Origin::Default`]. The start of a report built
+/// from what the caller observed (see the [module docs](self)).
+impl Default for Report {
+    fn default() -> Self {
+        let nothing = |value| Field::new(value, Origin::Default, "nothing known");
+        Report {
+            color: Field::new(ColorDepth::None, Origin::Default, "nothing known"),
+            unicode: nothing(true),
+            hyperlinks: nothing(false),
+            graphics: Field::new(Graphics::None, Origin::Default, "nothing known"),
+            sixel: nothing(false),
+            width: Field::new(80, Origin::Default, "default 80"),
+            height: Field::new(25, Origin::Default, "default 25"),
+            interactive: nothing(false),
+            animation: nothing(false),
+            terminal: None,
+            ci: None,
+            warnings: Vec::new(),
+        }
+    }
 }
 
 /// Capability detection. See the [module docs](self) for the rules.
@@ -987,8 +1059,11 @@ impl Report {
     }
 
     /// The core capabilities this report describes, for a
-    /// [`RenderTarget`](crate::target::RenderTarget). Sixel is `Confirmed` only
-    /// when the user said so (an override or a `RICH_*` variable).
+    /// [`RenderTarget`](crate::target::RenderTarget). Sixel is `Confirmed`
+    /// only when the user said so (an override or a `RICH_*` variable) or
+    /// the caller observed it ([`Origin::Observed`]); a heuristic's yes is
+    /// `Inferred`. The colour system is the report's [`ColorDepth`]'s, the
+    /// legacy console's `Windows` included.
     pub fn to_target_capabilities(&self) -> TargetCapabilities {
         TargetCapabilities::default()
             .width(self.width.value)
@@ -1005,52 +1080,8 @@ impl Report {
             (false, _) => Support::Unsupported,
             (true, Origin::Override) => Support::Confirmed,
             (true, Origin::Environment(name)) if name.starts_with("RICH_") => Support::Confirmed,
+            (true, Origin::Observed) => Support::Confirmed,
             (true, _) => Support::Inferred,
-        }
-    }
-
-    /// The observations [`resolve_capabilities`](crate::target::resolve_capabilities)
-    /// takes, so the older API can be fed from this one.
-    pub fn observations(&self) -> TargetObservations {
-        TargetObservations {
-            width: Some(self.width.value),
-            height: Some(self.height.value),
-            is_terminal: self.interactive.value,
-            color_system: self.color.value.color_system(),
-            unicode: self.unicode.value,
-            hyperlinks: self.hyperlinks.value,
-            sixel_hint: self.sixel_support(),
-        }
-    }
-
-    /// This report in the older [`DetectedCapabilities`] shape.
-    pub fn to_detected(&self) -> DetectedCapabilities {
-        fn origin(o: &Origin) -> CapabilityOrigin {
-            match o {
-                Origin::Override => CapabilityOrigin::Configured,
-                Origin::Environment(name) if name.starts_with("RICH_") => {
-                    CapabilityOrigin::Configured
-                }
-                Origin::Environment(_) => CapabilityOrigin::Detected,
-                Origin::Default => CapabilityOrigin::Default,
-                Origin::Inferred => CapabilityOrigin::Inferred,
-            }
-        }
-        let origins = [
-            ("width", &self.width.origin),
-            ("height", &self.height.origin),
-            ("color_system", &self.color.origin),
-            ("interactive", &self.interactive.origin),
-            ("unicode", &self.unicode.origin),
-            ("hyperlinks", &self.hyperlinks.origin),
-            ("sixel", &self.sixel.origin),
-        ]
-        .into_iter()
-        .map(|(name, o)| (name.to_owned(), origin(o)))
-        .collect();
-        DetectedCapabilities {
-            capabilities: self.to_target_capabilities(),
-            origins,
         }
     }
 

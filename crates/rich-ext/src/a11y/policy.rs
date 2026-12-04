@@ -1,14 +1,3 @@
-//! Accessibility presentation policy: user preferences that change how output
-//! is presented, independent of what the terminal can do.
-//!
-//! # Environment
-//!
-//! * `NO_COLOR` (non-empty) → [`monochrome`](AccessibilityPolicy::monochrome).
-//! * `RICH_A11Y` — a comma list of `screen-reader`, `reduced-motion`,
-//!   `no-animation`, `high-contrast`, `compact`, `monochrome`, plus a symbol
-//!   set: `ascii-symbols` or `word-symbols`. Unknown items are ignored and
-//!   listed in [`AccessibilityPolicy::warnings`].
-
 use crate::capabilities::Environment;
 use crate::fidelity::{ATTR_NAMES, Fidelity, style_without_color};
 use rich::color::ColorType;
@@ -98,6 +87,17 @@ impl Status {
 /// User presentation preferences.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+///
+/// Accessibility presentation policy: user preferences that change how output
+/// is presented, independent of what the terminal can do.
+///
+/// # Environment
+///
+/// * `NO_COLOR` (non-empty) → [`monochrome`](AccessibilityPolicy::monochrome).
+/// * `RICH_A11Y` — a comma list of `screen-reader`, `reduced-motion`,
+///   `no-animation`, `high-contrast`, `compact`, `monochrome`, plus a symbol
+///   set: `ascii-symbols` or `word-symbols`. Unknown items are ignored and
+///   listed in [`AccessibilityPolicy::warnings`].
 pub struct AccessibilityPolicy {
     /// Prefer dense layouts (less padding, fewer blank lines).
     pub compact: bool,
@@ -153,7 +153,7 @@ impl AccessibilityPolicy {
         }
     }
 
-    /// Read `NO_COLOR` and `RICH_A11Y` (see the [module docs](self)).
+    /// Read `NO_COLOR` and `RICH_A11Y` (see the [module docs](crate::a11y)).
     pub fn from_env(env: &dyn Environment) -> Self {
         let mut policy = Self::default();
         if env.var("NO_COLOR").is_some_and(|v| !v.is_empty()) {

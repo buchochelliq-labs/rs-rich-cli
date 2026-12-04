@@ -4,7 +4,7 @@
 //! Snapshots live in `tests/snapshots/deps_reports_*.txt`; set
 //! `UPDATE_SNAPSHOTS=1` to rewrite them after a deliberate change, then
 //! review the diff.
-#![cfg(feature = "data")]
+#![cfg(feature = "deps")]
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};

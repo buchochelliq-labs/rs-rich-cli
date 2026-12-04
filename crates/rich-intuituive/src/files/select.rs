@@ -5,7 +5,7 @@ use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use rich_ext::file_ops::{Conflict, LinkKind, Op};
+use crate::files::file_ops::{Conflict, LinkKind, Op};
 
 use super::miller::Miller;
 use super::row::Marker;
@@ -163,7 +163,7 @@ impl Yank {
     ///
     /// ```
     /// use intuituive::files::Yank;
-    /// use rich_ext::file_ops::{LinkKind, Op};
+    /// use intuituive::files::file_ops::{LinkKind, Op};
     ///
     /// let yank = Yank::cut(vec!["/home/a/notes.md".into()]);
     /// let op = yank.link("/home/a/links", LinkKind::Symbolic { relative: true });

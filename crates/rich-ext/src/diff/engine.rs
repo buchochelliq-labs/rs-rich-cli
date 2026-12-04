@@ -496,7 +496,7 @@ pub(crate) fn strip_eol(line: &str) -> &str {
 /// A line-level diff of two texts.
 ///
 /// ```
-/// use rich_ext::diff::TextDiff;
+/// use rich_ext::diff::engine::TextDiff;
 ///
 /// let diff = TextDiff::new("a\nb\nc\n", "a\nB\nc\n");
 /// assert_eq!(diff.stats(), (1, 1));

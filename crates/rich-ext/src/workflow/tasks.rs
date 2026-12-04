@@ -1,49 +1,3 @@
-//! A tree of nested tasks for build, deploy and install workflows.
-//!
-//! A [`TaskTree`] holds tasks added under optional parents. Each leaf moves
-//! through `pending → running → succeeded | warning | failed | skipped |
-//! cancelled`; a parent's state is aggregated from its children, so only
-//! leaves need transitions. Times come from an injected [`Clock`] (a
-//! [`ManualClock`](super::ManualClock) makes tests exact), and every task
-//! owns a [`CancelToken`] that is a child of its parent's: cancelling a task
-//! stops its whole subtree and marks every unfinished task in it cancelled.
-//!
-//! The tree renders with guides, a status marker per task, a spinner for
-//! running work, optional progress and durations:
-//!
-//! ```text
-//! Deploy
-//! ├── ✔ ok build  12.4s
-//! ├── ⠧ running upload  21/50 (42%)  3.0s
-//! │   ├── ✔ ok assets  1.1s
-//! │   └── ⠧ running images  21/50 (42%)  1.9s
-//! └── … pending verify
-//! ```
-//!
-//! [`TaskTreeView::collapse_finished`] folds successful finished subtrees to
-//! one line. Every view is a plain renderable, so a live display renders it
-//! into a [`LiveCoordinator`](crate::live::LiveCoordinator) region on each
-//! change or tick.
-//!
-//! ```
-//! use std::time::Duration;
-//! use rich_ext::workflow::{ManualClock, State, TaskTree};
-//!
-//! let clock = ManualClock::new();
-//! let mut tree = TaskTree::with_clock(clock.clone());
-//! let deploy = tree.add(None, "deploy");
-//! let upload = tree.add(Some(deploy), "upload");
-//! let verify = tree.add(Some(deploy), "verify");
-//! tree.start(upload);
-//! clock.advance(Duration::from_secs(2));
-//! assert_eq!(tree.state(deploy), State::Running);
-//!
-//! tree.cancel(deploy);
-//! assert!(tree.token(verify).is_cancelled());
-//! assert_eq!(tree.state(verify), State::Cancelled);
-//! assert_eq!(tree.elapsed(deploy), Some(Duration::from_secs(2)));
-//! ```
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -72,10 +26,56 @@ struct Task {
 }
 
 /// Nested tasks with timing, aggregate status and cancellation. See the
-/// [module docs](self).
+/// [module docs](crate::workflow).
 ///
 /// Methods taking a [`TaskId`] panic when the id came from another tree.
 #[derive(Clone)]
+///
+/// A tree of nested tasks for build, deploy and install workflows.
+///
+/// A [`TaskTree`] holds tasks added under optional parents. Each leaf moves
+/// through `pending → running → succeeded | warning | failed | skipped |
+/// cancelled`; a parent's state is aggregated from its children, so only
+/// leaves need transitions. Times come from an injected [`Clock`] (a
+/// [`ManualClock`](super::ManualClock) makes tests exact), and every task
+/// owns a [`CancelToken`] that is a child of its parent's: cancelling a task
+/// stops its whole subtree and marks every unfinished task in it cancelled.
+///
+/// The tree renders with guides, a status marker per task, a spinner for
+/// running work, optional progress and durations:
+///
+/// ```text
+/// Deploy
+/// ├── ✔ ok build  12.4s
+/// ├── ⠧ running upload  21/50 (42%)  3.0s
+/// │   ├── ✔ ok assets  1.1s
+/// │   └── ⠧ running images  21/50 (42%)  1.9s
+/// └── … pending verify
+/// ```
+///
+/// [`TaskTreeView::collapse_finished`] folds successful finished subtrees to
+/// one line. Every view is a plain renderable, so a live display renders it
+/// into a [`LiveCoordinator`](crate::live::LiveCoordinator) region on each
+/// change or tick.
+///
+/// ```
+/// use std::time::Duration;
+/// use rich_ext::workflow::{ManualClock, State, TaskTree};
+///
+/// let clock = ManualClock::new();
+/// let mut tree = TaskTree::with_clock(clock.clone());
+/// let deploy = tree.add(None, "deploy");
+/// let upload = tree.add(Some(deploy), "upload");
+/// let verify = tree.add(Some(deploy), "verify");
+/// tree.start(upload);
+/// clock.advance(Duration::from_secs(2));
+/// assert_eq!(tree.state(deploy), State::Running);
+///
+/// tree.cancel(deploy);
+/// assert!(tree.token(verify).is_cancelled());
+/// assert_eq!(tree.state(verify), State::Cancelled);
+/// assert_eq!(tree.elapsed(deploy), Some(Duration::from_secs(2)));
+/// ```
 pub struct TaskTree {
     title: Option<String>,
     tasks: Vec<Task>,
@@ -500,7 +500,7 @@ fn guides(ascii: bool) -> [&'static str; 4] {
     }
 }
 
-/// How a [`TaskTree`] is rendered. See the [module docs](self).
+/// How a [`TaskTree`] is rendered. See the [module docs](crate::workflow).
 #[derive(Clone, Debug)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub struct TaskTreeView<'a> {

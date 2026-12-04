@@ -209,7 +209,7 @@ fn moves_take_your_own_wording() {
 #[cfg(unix)]
 #[test]
 fn yanked_files_link_into_a_directory() {
-    use rich_ext::file_ops::LinkKind;
+    use intuituive::files::file_ops::LinkKind;
     let root = tree("links");
     let start = root.clone();
     let app = App::new(move || {

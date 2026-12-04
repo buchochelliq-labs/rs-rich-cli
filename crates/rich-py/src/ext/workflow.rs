@@ -13,7 +13,7 @@ use pyo3::types::PyType;
 use rich::console::{Console as CoreConsole, ConsoleOptions as CoreOptions};
 use rich::protocol::Renderable;
 use rich::segment::Segment as CoreSegment;
-use rich_ext::a11y::policy::{AccessibilityPolicy as CorePolicy, SymbolSet};
+use rich_ext::a11y::{AccessibilityPolicy as CorePolicy, SymbolSet};
 use rich_ext::cancel::CancelToken as CoreToken;
 use rich_ext::workflow::{
     CommandRecord as CoreRecord, CommandRunner, CommandStatus, CompletionSummary as CoreSummary,

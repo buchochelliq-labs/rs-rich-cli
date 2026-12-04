@@ -3,10 +3,11 @@
 //! ([`extract`]) that never writes outside it. A file manager previews an
 //! archive with the listing and extracts it with Yazi's `extract` opener.
 //!
-//! Not a port of anything upstream: an rs-rich addition, behind this
-//! crate's off-by-default `archive` feature, which brings in `zip` (its
-//! deflate method only) and `flate2` (the pure-Rust backend). Tar is read
-//! here: ustar, GNU long names and pax `path` records.
+//! Not a port of anything upstream: an rs-rich addition (moved here from
+//! rs-rich-ext in 0.1.0), behind this crate's off-by-default `archive`
+//! feature, which brings in `zip` (its deflate method only) and `flate2`
+//! (the pure-Rust backend). Tar is read here: ustar, GNU long names and
+//! pax `path` records.
 //!
 //! - The format comes from the first bytes (zip's `PK`, gzip's `1f 8b`,
 //!   tar's `ustar`), else from the name (`.tar`, `.tar.gz`, `.tgz`,
@@ -16,13 +17,13 @@
 //!   hard) are not made, nothing that exists is overwritten, and set-id
 //!   bits are dropped. What was left out is listed in [`Extracted::skipped`].
 //! - [`extract_with`] reports [`Progress`] and stops when cancelled, as
-//!   [`crate::file_ops::run`] does.
+//!   [`file_ops::run`](super::file_ops::run) does.
 //!
 //! ```
 //! # fn main() -> std::io::Result<()> {
-//! use rich_ext::archive::{entries, extract};
+//! use intuituive::files::archive::{entries, extract};
 //!
-//! let dir = std::env::temp_dir().join(format!("rich-ext-archive-doc-{}", std::process::id()));
+//! let dir = std::env::temp_dir().join(format!("intuituive-archive-doc-{}", std::process::id()));
 //! std::fs::create_dir_all(&dir)?;
 //! // A zip with one file, written with the `zip` crate.
 //! let path = dir.join("docs.zip");
@@ -45,8 +46,8 @@ use std::io::{self, BufReader, Read};
 use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use crate::cancel::CancelToken;
-pub use crate::file_ops::Progress;
+use super::file_ops::Progress;
+use rich_ext::cancel::CancelToken;
 
 /// An archive format this module reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -207,7 +208,7 @@ pub fn default_dest(path: &Path) -> PathBuf {
         .iter()
         .find(|ext| lower.ends_with(*ext) && lower.len() > ext.len())
         .map_or(name.as_str(), |ext| &name[..name.len() - ext.len()]);
-    crate::file_ops::unique(&path.with_file_name(stem))
+    super::file_ops::unique(&path.with_file_name(stem))
 }
 
 /// Where an extraction is.
@@ -561,7 +562,7 @@ mod tests {
 
     fn base(name: &str) -> PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("rich-ext-archive-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("intuituive-archive-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir

@@ -141,7 +141,7 @@ pub(crate) fn text_diff(
         let ansi = contents.len() == 2 && contents.iter().any(|c| has_ansi(c));
         let names: Vec<String> = names
             .iter()
-            .map(|n| rich_ext::sanitize_terminal_controls(n))
+            .map(|n| rich_ext::sanitize::sanitize_terminal_controls(n))
             .collect();
         let contents: Vec<String> = contents
             .iter()
@@ -149,7 +149,7 @@ pub(crate) fn text_diff(
                 if ansi {
                     crate::controls::neutralize_for_decoder(c)
                 } else {
-                    rich_ext::sanitize_terminal_controls(c)
+                    rich_ext::sanitize::sanitize_terminal_controls(c)
                 }
             })
             .collect();
@@ -420,7 +420,7 @@ pub(crate) fn bench_dispatch(args: &[String]) -> Result<bool, String> {
     // Benchmark names come from the files; show any controls in them.
     for run in [&mut baseline, &mut candidate] {
         for measurement in &mut run.measurements {
-            measurement.name = rich_ext::sanitize_terminal_controls(&measurement.name);
+            measurement.name = rich_ext::sanitize::sanitize_terminal_controls(&measurement.name);
         }
     }
     let mut comparison = compare(&baseline, &candidate, &options);

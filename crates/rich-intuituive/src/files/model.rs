@@ -5,9 +5,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use rich_ext::filetype;
-use rich_ext::git::GitStatus;
-use rich_ext::listing::{Entry, Sort, read_dir, smart_contains, sort_entries};
+use crate::files::filetype;
+use crate::files::git::GitStatus;
+use crate::files::listing::{Entry, Sort, read_dir, smart_contains, sort_entries};
 
 use crate::reactive::{Memo, Signal, memo, signal};
 use crate::task::spawn;
@@ -329,7 +329,7 @@ pub fn git_status(model: DirModel) -> Signal<Option<GitStatus>> {
             spawn(
                 {
                     let dir = dir.clone();
-                    move || rich_ext::git::status(&dir).ok().flatten()
+                    move || crate::files::git::status(&dir).ok().flatten()
                 },
                 move |found, _| {
                     // A status for a directory left since is dropped.

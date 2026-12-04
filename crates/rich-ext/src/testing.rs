@@ -215,7 +215,7 @@ impl RenderSnapshot {
             }
             if a.plain != b.plain {
                 return Some(
-                    crate::diff::TextDiff::new(&a.plain, &b.plain).unified("self", "other"),
+                    crate::diff::engine::TextDiff::new(&a.plain, &b.plain).unified("self", "other"),
                 );
             }
             let (a_value, b_value) = (
@@ -247,7 +247,8 @@ impl RenderSnapshot {
         }
         if self.plain != other.plain {
             return Some(
-                crate::diff::TextDiff::new(&self.plain, &other.plain).unified("self", "other"),
+                crate::diff::engine::TextDiff::new(&self.plain, &other.plain)
+                    .unified("self", "other"),
             );
         }
         if self.segments != other.segments {

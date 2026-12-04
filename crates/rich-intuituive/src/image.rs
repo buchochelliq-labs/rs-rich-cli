@@ -1381,11 +1381,11 @@ mod tests {
         assert_eq!(left.len(), 1);
         assert_eq!(right.len(), 1);
         assert!(
-            rich_ext::frame::graphics::plan(&left, &same, &[])
+            rich_ext::frame::plan_graphics(&left, &same, &[])
                 .draw
                 .is_empty()
         );
-        let update = rich_ext::frame::graphics::plan(&left, &right, &[]);
+        let update = rich_ext::frame::plan_graphics(&left, &right, &[]);
         assert_eq!(update.draw.len(), 1);
         let raster = |escape: &str| {
             let payload = escape
@@ -1418,7 +1418,7 @@ mod tests {
         assert!(left_pixels.get_pixel(8, 16)[0] < right_pixels.get_pixel(8, 16)[0]);
         let stretch = placements(view.fit(ImageFit::Stretch));
         assert_eq!(
-            rich_ext::frame::graphics::plan(&right, &stretch, &[])
+            rich_ext::frame::plan_graphics(&right, &stretch, &[])
                 .draw
                 .len(),
             1

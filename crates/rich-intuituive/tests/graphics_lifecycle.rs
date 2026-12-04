@@ -3,10 +3,7 @@
 use intuituive::{ImageView, Picture, Pixels, image_graphics};
 use rich::Segment;
 use rich::color::ColorSystem;
-use rich_ext::frame::{
-    Frame,
-    graphics::{Graphic, Placement, plan},
-};
+use rich_ext::frame::{Frame, Graphic, Placement, plan_graphics as plan};
 use std::sync::Arc;
 
 #[derive(Debug)]

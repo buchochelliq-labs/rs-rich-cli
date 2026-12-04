@@ -51,6 +51,20 @@ Plugins register through the public contract in `rs-rich-plugin-api`
 default (0.0.13). The contract is versioned but not yet a stability promise;
 see [Extending](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/PLUGINS.md).
 
+## Versions
+
+rs-rich-ext's API names types of rs-rich, rs-rich-plugin-api and
+rs-rich-macros, so a major release of any of the three is a major release
+of rs-rich-ext:
+
+- **rs-rich** is not re-exported: depend on the rs-rich version
+  rs-rich-ext requires (`rich_ext::__private` is for macro expansions and
+  outside SemVer).
+- **rs-rich-plugin-api** is re-exported whole as `rich_ext::plugin` (and its
+  `environment` module as `rich_ext::environment`).
+- **rs-rich-macros** is required at exactly one version, and its macros are
+  re-exported at the root with the `macros` feature.
+
 ## Licence
 
 MIT.
@@ -187,16 +201,17 @@ print_table(&[Release { name: "rs-rich", downloads: 1200 }]);
 - `Format::detect` guesses a format conservatively, and a `DataError` converts
   to a `Diagnostic` pointing at the line and column.
 
-The same feature adds two trees drawn from real sources (0.0.15):
+Two trees are drawn from real sources (0.0.15):
 
-- `deps`: the resolved graph from `cargo metadata --format-version 1` as
+- `deps` (its own `deps` feature, which turns on `data`; under `data`
+  until 0.1.0): the resolved graph from `cargo metadata --format-version 1` as
   `DepTree` (what `cargo tree` prints, with crates resolved at several
   versions marked `(duplicate)`) and `WhyTree` (what pulls a crate in).
   Supply-chain reports sit beside it: features, build timings, advisories
   and licences (0.0.16), and artifact sizes (`deps::sizes`), regression
   baselines (`deps::compare`), a licence policy with conflict checks
   (`deps::policy`) and SPDX/CycloneDX input (`deps::sbom`) (0.0.19).
-- `schema`: a JSON Schema as `SchemaTree` (types, `(required)`, constraints,
+- `schema` (the `data` feature): a JSON Schema as `SchemaTree` (types, `(required)`, constraints,
   local `$ref`s resolved with cycle protection, `oneOf`/`anyOf`/`allOf`), and
   `SchemaDiff` between two versions, with breaking changes marked. Both read
   the format-neutral model (`Schema`, `Field`, `DataType`, `Constraint`),
@@ -236,11 +251,11 @@ errors through rich. See the `clap_help` example.
   and hunks.
 - With `test-report`, `TestReport` renders JUnit XML or libtest JSON results
   failures first.
-- With `testing`, `assert_rich_eq!` and friends panic with a rendered diff.
+- With `qa`, `assert_rich_eq!` and friends panic with a rendered diff.
 
 ### Testing and QA
 
-With the `testing` feature, `rich_ext::qa` tests renderables the way users see
+With the `qa` feature (which turns on `testing`), `rich_ext::qa` tests renderables the way users see
 them: approved screenshots across widths and capabilities
 (`qa::screenshot::assert_screenshots`), layout stress, render linting, render
 explanations, profiling, seeded fuzzing with shrinking, a capability matrix,
@@ -252,8 +267,8 @@ and benchmark capture and comparison.
   `MapEnvironment` in tests) says what the terminal supports and why.
 - `fidelity::Degrade::new(renderable)` renders anything at a lower fidelity:
   without colour, without styles, or ASCII only.
-- `a11y::semantic::AccessibleText` gives plain, ordered text for screen readers
-  and logs; `a11y::policy::AccessibilityPolicy` applies reduced motion, high
+- `a11y::AccessibleText` gives plain, ordered text for screen readers
+  and logs; `a11y::AccessibilityPolicy` applies reduced motion, high
   contrast or monochrome; `a11y::contrast::check_theme` checks a theme's
   contrast and colour-blind safety.
 - `ansi_explain::explain` decodes escape sequences.

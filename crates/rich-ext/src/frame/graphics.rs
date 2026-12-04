@@ -1,28 +1,3 @@
-//! The graphics side channel: images placed on a frame's cells.
-//!
-//! A [`Frame`] holds text; control segments are dropped. Terminal graphics
-//! (Kitty, iTerm2 and Sixel images) travel beside the cells instead, as
-//! [`Placement`]s: a row, a column, a size in cells, the [`Graphic`] and
-//! which of its frames shows. Whatever paints the frame writes the cell
-//! diff first, then works out from [`plan`] what graphics to redraw:
-//!
-//! - an overlay (iTerm2, Sixel) is redrawn when it is new, moved, on another
-//!   animation frame, or when a cell under it was repainted (which wiped
-//!   it);
-//! - an overlay that went away has its cells repainted, which wipes it;
-//! - a graphic that lives in its cells (Kitty's Unicode placeholders) goes
-//!   and comes with those cells, so it is only ever *drawn* to make sure the
-//!   terminal holds the image.
-//!
-//! The cells under a placement carry the layout (a micro asset's
-//! placeholder cells), so the cell diff stays exact whatever the graphics
-//! do, and a painter without graphics shows those cells and nothing leaks.
-//!
-//! A [`PlacementSource`] finds the placements in a frame's cells (for micro
-//! assets, the cells tagged `rich.micro`), may swap cells for others of the
-//! same width before the frame is built ([`PlacementSource::prepare`]), and
-//! releases what the terminal holds when the view closes.
-
 use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
@@ -103,6 +78,31 @@ impl Placement {
 }
 
 /// Finds the graphics placed on a frame, and speaks for them to painters.
+///
+/// The graphics side channel: images placed on a frame's cells.
+///
+/// A [`Frame`] holds text; control segments are dropped. Terminal graphics
+/// (Kitty, iTerm2 and Sixel images) travel beside the cells instead, as
+/// [`Placement`]s: a row, a column, a size in cells, the [`Graphic`] and
+/// which of its frames shows. Whatever paints the frame writes the cell
+/// diff first, then works out from [`plan`] what graphics to redraw:
+///
+/// - an overlay (iTerm2, Sixel) is redrawn when it is new, moved, on another
+///   animation frame, or when a cell under it was repainted (which wiped
+///   it);
+/// - an overlay that went away has its cells repainted, which wipes it;
+/// - a graphic that lives in its cells (Kitty's Unicode placeholders) goes
+///   and comes with those cells, so it is only ever *drawn* to make sure the
+///   terminal holds the image.
+///
+/// The cells under a placement carry the layout (a micro asset's
+/// placeholder cells), so the cell diff stays exact whatever the graphics
+/// do, and a painter without graphics shows those cells and nothing leaks.
+///
+/// A [`PlacementSource`] finds the placements in a frame's cells (for micro
+/// assets, the cells tagged `rich.micro`), may swap cells for others of the
+/// same width before the frame is built ([`PlacementSource::prepare`]), and
+/// releases what the terminal holds when the view closes.
 pub trait PlacementSource: Send + Sync {
     /// Swap cells of one painted line for others of the same width before
     /// the frame is built (for example, a micro asset's fallback cells for

@@ -648,9 +648,7 @@ impl Plugin for BuiltinPlugin {
     }
 
     fn register(&self, registrar: &mut dyn PluginRegistrar) -> Result<(), PluginError> {
-        registrar.highlighter(Arc::new(|| {
-            Box::new(crate::highlighter::NumberHighlighter::new())
-        }));
+        registrar.highlighter(Arc::new(|| Box::new(crate::NumberHighlighter::new())));
         // With `syntax-cache`, the same highlighting with parses reused.
         #[cfg(feature = "syntax-cache")]
         registrar.code_highlighter(

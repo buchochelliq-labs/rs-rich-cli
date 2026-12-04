@@ -1,36 +1,36 @@
-//! Semantic text: renderables as linear, undecorated text for screen readers
-//! and logs. Logical order is kept, labels are spelled out, links read as
-//! `text <url>`, and decorative layout (borders, guides, padding) is dropped.
-//!
-//! # Core API gaps
-//!
-//! Core [`Table`], [`Tree`], [`Panel`] and [`Rule`] keep their contents
-//! private (a faithful port has no getters upstream doesn't), so their
-//! implementations here recover structure from a plain Unicode render:
-//!
-//! * `Table` — columns are found from the junctions of the first border line,
-//!   or, for borderless boxes, from gaps of two or more blank cells shared by
-//!   every row. With a top border, lines above it are the title and lines
-//!   below the bottom border the caption; without one, a title reads as a
-//!   header. The first bordered block is the header when more blocks follow.
-//!   With row separators each block is a row; without them each line is one
-//!   (the table is rendered wide so cells do not wrap). A cell containing a
-//!   border character, a table with `show_header(false)` and
-//!   `show_lines(true)`, or a `Table::grid()` (no padding, so no gap between
-//!   columns) can be misread.
-//! * `Tree` — depth comes from the four-cell guides (`├── `, `└── `, `│   `).
-//! * `Panel` — title from the top border, subtitle from the bottom border,
-//!   content with the side borders and common indentation removed.
-//! * `Rule` — the title with the rule characters trimmed.
-//!
-//! Accessors on those core types would make this exact; until then the
-//! heuristics are documented and tested here.
-
 use crate::diagnostic::Diagnostic;
 use rich::cells::char_cell_width;
 use rich::{Console, Panel, Renderable, Rule, StyleType, Table, Text, Theme, Tree};
 
 /// Linear text a screen reader can read.
+///
+/// Semantic text: renderables as linear, undecorated text for screen readers
+/// and logs. Logical order is kept, labels are spelled out, links read as
+/// `text <url>`, and decorative layout (borders, guides, padding) is dropped.
+///
+/// # Core API gaps
+///
+/// Core [`Table`], [`Tree`], [`Panel`] and [`Rule`] keep their contents
+/// private (a faithful port has no getters upstream doesn't), so their
+/// implementations here recover structure from a plain Unicode render:
+///
+/// * `Table` — columns are found from the junctions of the first border line,
+///   or, for borderless boxes, from gaps of two or more blank cells shared by
+///   every row. With a top border, lines above it are the title and lines
+///   below the bottom border the caption; without one, a title reads as a
+///   header. The first bordered block is the header when more blocks follow.
+///   With row separators each block is a row; without them each line is one
+///   (the table is rendered wide so cells do not wrap). A cell containing a
+///   border character, a table with `show_header(false)` and
+///   `show_lines(true)`, or a `Table::grid()` (no padding, so no gap between
+///   columns) can be misread.
+/// * `Tree` — depth comes from the four-cell guides (`├── `, `└── `, `│   `).
+/// * `Panel` — title from the top border, subtitle from the bottom border,
+///   content with the side borders and common indentation removed.
+/// * `Rule` — the title with the rule characters trimmed.
+///
+/// Accessors on those core types would make this exact; until then the
+/// heuristics are documented and tested here.
 pub trait AccessibleText {
     /// The content as plain lines, laid out for `width` where layout matters.
     fn accessible_text(&self, width: usize) -> String;

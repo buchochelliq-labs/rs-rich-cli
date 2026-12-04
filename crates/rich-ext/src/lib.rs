@@ -14,16 +14,20 @@
 //!   (`EventSink`; `LogAdapter` and `EventLayer` with the `log` / `tracing`
 //!   features), [`event`], [`log_stream`] (log records parsed, filtered,
 //!   collapsed and grouped, and [`ChannelSink`](log_stream::ChannelSink)).
-//! - Data and authoring: `data`, `deps` (Cargo dependency trees) and `schema`
-//!   (JSON Schema trees and diffs, and the format-neutral schema model), all
-//!   behind the `data` feature;
-//!   [`derive`](mod@derive), [`macros`] (the
+//! - Data and authoring: `data` and `schema` (JSON Schema trees and diffs,
+//!   and the format-neutral schema model), behind the `data` feature, and
+//!   `deps` (Cargo dependency trees and supply-chain reports), behind its
+//!   own `deps` feature;
+//!   [`derive`](mod@derive), the macros (`rich_table!`, `rich_dbg!`, …; the
 //!   `macros` feature re-exports rs-rich-macros: `richf!`, `markup!`,
 //!   `style!`, `theme_key!`, `#[derive(RichRecord)]`,
 //!   `#[derive(Inspectable)]` and `#[inspect]`, and adds the print macros),
+//!   [`stdio`] (the print helpers they call),
 //!   [`inspect`](mod@inspect) (`rich.inspect` from `#[derive(Inspectable)]`), [`cli_doc`]
 //!   (`clap` feature for `clap::Command`).
-//! - Diffs and testing: [`diff`], `testing` and `qa` (`testing` feature).
+//! - Diffs and testing: [`diff`], `testing` (render snapshots and the
+//!   highlighter conformance kit; `testing` feature) and `qa` (QA tooling
+//!   and `diff::assert`; `qa` feature, which turns on `testing`).
 //! - Terminals: [`capabilities`], [`fidelity`], [`a11y`], [`target`],
 //!   [`ansi_explain`], [`sanitize`], [`encoding`], [`clipboard`] (OSC 52).
 //! - Workflows: [`workflow`], [`transfer`], [`countdown`], [`notify`],
@@ -41,11 +45,6 @@
 //! - Layout and live output: [`layout`], [`live`], [`surface`] (positioned
 //!   drawing that writes only what changed).
 //! - Pipelines: [`transform`], and `data::transform` (`jsonpath` feature).
-//! - Files: [`filetype`] (icons, colours, MIME types), [`fs`] (local times,
-//!   owners), [`listing`] (entries, sorting, a tree walk), [`open`] (opener
-//!   rules), [`file_ops`] (copy, move, delete with progress), [`trash`] (the
-//!   FreeDesktop trash), [`git`] (status per file), and `archive` (tar and zip
-//!   listing and extraction; `archive` feature).
 //!
 //! The user guide (<https://buchochelliq-labs.github.io/rs-rich-cli/guide/ext/>)
 //! covers each module with compiled examples.
@@ -63,11 +62,42 @@
 //! assert!(out.contains("\x1b[1;36m7\x1b[0m"));
 //! ```
 //!
+//! ## One path per item
+//!
+//! Each public item has one path (#952 item 17): where a module re-exports
+//! everything a submodule has, the submodule is private; otherwise the
+//! module does not re-export it. The exceptions are the root's entry
+//! points, whose root path is the canonical one: [`ConsoleExt`],
+//! [`ExtensionRegistry`] and [`install_defaults`] (also in [`registry`]),
+//! [`Inspect`], [`inspect()`] and [`Inspectable`] (also in
+//! [`inspect`](mod@inspect)), [`RichRecord`] (also in
+//! [`derive`](mod@derive)), [`RichHandler`] (also in [`log_handler`]),
+//! [`extended_theme`] (also in [`theme`]), [`Traceback`] and
+//! [`NumberHighlighter`].
+//!
+//! ## The crates whose majors are this crate's
+//!
+//! rs-rich-ext's public API names types of three crates of this
+//! repository, so a major release of any of them is a major release of
+//! rs-rich-ext:
+//!
+//! - **rs-rich**: its types are everywhere in this API (`Console`,
+//!   `Renderable`, `Text`, `Style`, `Table`, …). rs-rich is not re-exported
+//!   (there is no `rich_ext::rich`; `__private` below is not API): depend on
+//!   the rs-rich version rs-rich-ext requires.
+//! - **rs-rich-plugin-api**: re-exported whole as [`plugin`], and its
+//!   `environment` module as [`environment`], and named in
+//!   [`ExtensionRegistry`]'s signatures.
+//! - **rs-rich-macros**: required at exactly one version (`=`), its macros
+//!   re-exported at the root with the `macros` feature; a change to them
+//!   ships as an rs-rich-ext release.
+//!
 //! ## Hidden items
 //!
 //! `#[doc(hidden)]` items, `__private` among them, are what macros expand
 //! to: rs-rich-macros's expansions reach core through `rich_ext::__private`
-//! so that a user needs no direct rs-rich dependency. They are outside the
+//! so that a user needs no direct rs-rich dependency, and `rich_dbg!` builds
+//! its line with `__private::dbg_line`. They are outside the
 //! SemVer promise and may change in any release; do not name them. The
 //! public items the expansions build on, such as [`derive::Field`]'s
 //! constructor and setters and [`inspect`](mod@inspect)'s `const fn`
@@ -79,14 +109,10 @@
 
 pub mod a11y;
 pub mod ansi_explain;
-// Tar, tar.gz and zip listings and extraction.
-#[cfg(feature = "archive")]
-pub mod archive;
 pub mod badge;
 pub mod cancel;
 pub mod capabilities;
 pub mod chart;
-pub mod cli;
 pub mod clipboard;
 // Rendered lines or a screen selection as Markdown, HTML or text (#370).
 pub mod copy_as;
@@ -101,30 +127,18 @@ pub mod env_inspect;
 // read it without depending on ext), re-exported here unchanged.
 pub use rich_plugin_api::environment;
 pub mod fidelity;
-// File-type icons, MIME types and the Nerd Font check.
-pub mod filetype;
 pub mod format;
 pub mod frame;
 // Text coloured along a gradient of two or more colours.
 pub mod gradient;
-// Local times and owner names for file listings.
-pub mod fs;
-// File operations with progress: copy, move, delete, trash.
-pub mod file_ops;
-// Git's status of each file, through `git status --porcelain`.
-pub mod git;
 pub mod graphics;
 pub mod hex;
-pub mod highlighter;
+mod highlighter;
 #[cfg(feature = "json-escape-safe")]
 pub mod json;
-// Directory entries, sorting, line-mode cells and a lazy tree walk.
-pub mod listing;
 #[cfg(all(feature = "local-socket", any(unix, windows)))]
 pub mod local_socket;
 pub mod markdown_export;
-// Which program opens a file: Yazi's opener rules.
-pub mod open;
 pub mod palette;
 pub mod plugin_loading;
 // QR codes drawn with half blocks.
@@ -150,19 +164,14 @@ pub mod table;
 pub mod target;
 pub mod theme;
 pub mod transform;
-// The FreeDesktop trash: put, list, restore, purge.
-pub mod trash;
 pub mod unicode_inspect;
 pub mod workflow;
 
 pub use highlighter::NumberHighlighter;
-pub use registry::{
-    BuiltinPlugin, ExtensionRegistry, HighlighterChoiceError, RegisteredPlugin, install_defaults,
-};
+pub use registry::{ExtensionRegistry, install_defaults};
 /// The plugin contract, re-exported so a host needs only `rich_ext`.
 pub use rich_plugin_api as plugin;
-pub use sanitize::sanitize_terminal_controls;
-pub use theme::{EXTRA_STYLES, extended_theme};
+pub use theme::extended_theme;
 
 use rich::Console;
 
@@ -184,8 +193,9 @@ impl ConsoleExt for Console {
 #[cfg(feature = "testing")]
 pub mod testing;
 
-// QA tooling: screenshots, stress, lint, explain, profile, fuzz, matrix, bench.
-#[cfg(feature = "testing")]
+// QA tooling: screenshots, stress, lint, explain, profile, fuzz, matrix,
+// bench. Its own feature since 0.1.0 (#952 item 4).
+#[cfg(feature = "qa")]
 pub mod qa;
 
 pub mod layout;
@@ -206,7 +216,9 @@ pub mod derive;
 // `use rich_ext::RichRecord` brings both (#951 item 13).
 pub use derive::RichRecord;
 
-pub mod macros;
+mod macros;
+// Printing renderables to stdout and stderr: what the print macros call.
+pub mod stdio;
 
 #[cfg(feature = "macros")]
 pub use rich_macros::{RichRecord, markup, richf, style, theme_key};
@@ -222,6 +234,24 @@ pub use rich_macros::{Inspectable, inspect};
 #[doc(hidden)]
 pub mod __private {
     pub use rich;
+
+    /// The line `rich_dbg!` prints: a dim location, the expression, and the
+    /// value through `Pretty`.
+    pub fn dbg_line(
+        file: &str,
+        line: u32,
+        column: u32,
+        expression: &str,
+        value: &dyn std::fmt::Debug,
+    ) -> rich::Text {
+        use rich::Highlighter;
+        let mut text = rich::Text::styled(format!("[{file}:{line}:{column}] "), "dim");
+        text.append(expression, Some("bold".into()));
+        text.append(" = ", None);
+        let mut rendered = rich::Text::new(format!("{value:#?}"));
+        rich::ReprHighlighter::new().highlight(&mut rendered);
+        text.append_text(&rendered)
+    }
 }
 
 pub mod hyperlink;
@@ -229,11 +259,11 @@ pub mod hyperlink;
 pub mod stacktrace;
 
 // Rust errors as a panel with their `Caused by:` chain (DIVERGENCES §19).
-pub mod traceback;
+mod traceback;
 pub use traceback::Traceback;
 
 pub mod log_handler;
-pub use log_handler::{RichHandler, SpanView};
+pub use log_handler::RichHandler;
 
 // Log streams: parsing, filtering, collapsing and grouping records (#724).
 pub mod log_stream;
@@ -246,8 +276,9 @@ pub mod live;
 #[cfg(feature = "data")]
 pub mod data;
 
-// Real sources drawn as trees: Cargo dependency graphs and JSON Schemas.
-#[cfg(feature = "data")]
+// Real sources drawn as trees: Cargo dependency graphs (their own feature,
+// #952 item 2) and JSON Schemas.
+#[cfg(feature = "deps")]
 pub mod deps;
 #[cfg(feature = "data")]
 pub mod schema;

@@ -1,14 +1,3 @@
-//! Semantic regions in frames (#226, phase 2).
-//!
-//! Core renderables report regions through
-//! [`rich::protocol::RegionSink`] when one is installed, and tag the segments
-//! they drew with the region's id in their style metadata. A
-//! [`RegionRecorder`] is such a sink: it keeps each region's role, label and
-//! parent. [`Frame::from_segments`] reads the tags off the styles (so styles
-//! that differ only by a tag intern as one), and [`Frame::with_regions`] turns
-//! them into [`Region`]s: cell spans per row, with nesting. Links need no
-//! sink: [`Frame::regions`] derives them from the runs' styles.
-
 use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -28,6 +17,17 @@ use super::Frame;
 /// Rendering is expected to happen on one thread at a time, as `Console`
 /// rendering does: the open-region stack is shared.
 #[derive(Debug, Default)]
+///
+/// Semantic regions in frames (#226, phase 2).
+///
+/// Core renderables report regions through
+/// [`rich::protocol::RegionSink`] when one is installed, and tag the segments
+/// they drew with the region's id in their style metadata. A
+/// [`RegionRecorder`] is such a sink: it keeps each region's role, label and
+/// parent. [`Frame::from_segments`] reads the tags off the styles (so styles
+/// that differ only by a tag intern as one), and [`Frame::with_regions`] turns
+/// them into [`Region`]s: cell spans per row, with nesting. Links need no
+/// sink: [`Frame::regions`] derives them from the runs' styles.
 pub struct RegionRecorder {
     state: Mutex<RecorderState>,
 }

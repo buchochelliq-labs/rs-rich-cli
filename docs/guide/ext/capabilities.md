@@ -101,7 +101,7 @@ Users and CI scripts can override any answer:
 
 | Variable | Values |
 |---|---|
-| `RICH_COLOR` | `none`, `16`, `256`, `truecolor` |
+| `RICH_COLOR` | `none`, `16`, `256`, `truecolor` (`windows`: the legacy console) |
 | `RICH_UNICODE` | `0` / `1` |
 | `RICH_HYPERLINKS` | `0` / `1` |
 | `RICH_GRAPHICS` | `none`, `sixel`, `kitty`, `iterm` |
@@ -139,10 +139,20 @@ includes this as `capabilities`:
 
 ## Render for a report
 
-`to_target_capabilities()` converts a report into core's
-`TargetCapabilities`, which a `RenderTarget` renders for. Nothing else is
-detected along the way. `to_detected()` gives the older
-`DetectedCapabilities` shape.
+`to_target_capabilities()` converts a report into the `TargetCapabilities`
+(rs-rich-plugin-api's, re-exported as `rich_ext::environment`) a
+`RenderTarget` renders for. Nothing else is detected along the way; the
+report keeps each value's origin.
+
+This is the one detector. Facts you observed yourself, such as a built
+console's resolved width and colour system, go into a report as
+`Origin::Observed` fields: start from `Report::default()` (80×25, nothing
+known, every field `Origin::Default`), set the fields you know, then
+`report.apply(&overrides)`. An observed Sixel counts as confirmed; a
+heuristic's yes goes in as `Origin::Inferred`. (Until 0.1.0 the `target`
+module had a second pipeline, `resolve_capabilities` with
+`TargetObservations`, `TargetOverrides` and `CapabilityOrigin`; it was
+merged into this one.)
 
 ```rust
 --8<-- "crates/rich-ext/examples/guide_capabilities.rs:target"

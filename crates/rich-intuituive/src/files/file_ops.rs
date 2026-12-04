@@ -4,15 +4,16 @@
 //! its extension) and for directories pasted into themselves (refused).
 //!
 //! Not a port of anything upstream: an rs-rich addition, with no
-//! dependencies. [`run`] blocks; call it on a worker thread and send the
-//! [`Progress`] it reports wherever it is shown (intuiTUIve's `files`
-//! tasks do, with a task panel).
+//! dependencies (moved here from rs-rich-ext in 0.1.0). [`run`] blocks;
+//! call it on a worker thread and send the [`Progress`] it reports
+//! wherever it is shown (the `files` [`tasks`](crate::files::tasks) do,
+//! with a task panel).
 //!
 //! ```
 //! use rich_ext::cancel::CancelToken;
-//! use rich_ext::file_ops::{run, Conflict, Op};
+//! use intuituive::files::file_ops::{run, Conflict, Op};
 //!
-//! let base = std::env::temp_dir().join(format!("rich-ext-ops-doc-{}", std::process::id()));
+//! let base = std::env::temp_dir().join(format!("intuituive-ops-doc-{}", std::process::id()));
 //! std::fs::create_dir_all(base.join("into")).unwrap();
 //! std::fs::write(base.join("a.txt"), "hello").unwrap();
 //!
@@ -31,7 +32,7 @@
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 
-use crate::cancel::CancelToken;
+use rich_ext::cancel::CancelToken;
 
 /// What to do when the target's name is taken.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -79,7 +80,7 @@ pub enum Op {
     /// Delete for good: a link itself (never what it points to), a file,
     /// a directory and everything in it.
     Delete(Vec<PathBuf>),
-    /// Move to the platform's trash ([`crate::trash::send`]): the
+    /// Move to the platform's trash ([`trash::send`](super::trash::send)): the
     /// FreeDesktop trash, the Finder's, the Recycle Bin.
     Trash(Vec<PathBuf>),
     /// Link each of `from` into the directory `into`, under its own name,
@@ -212,7 +213,7 @@ pub fn run(op: &Op, cancel: &CancelToken, progress: &mut dyn FnMut(&Progress)) -
             Op::Copy { into, conflict, .. } => runner.paste(path, into, *conflict, false),
             Op::Move { into, conflict, .. } => runner.paste(path, into, *conflict, true),
             Op::Delete(_) => runner.delete(path),
-            Op::Trash(_) => crate::trash::send(path).map(|_| {
+            Op::Trash(_) => super::trash::send(path).map(|_| {
                 runner.progress.items += 1;
                 runner.tell();
             }),
@@ -564,7 +565,7 @@ fn absolute(path: &Path) -> io::Result<PathBuf> {
 ///
 /// ```
 /// use std::path::Path;
-/// use rich_ext::file_ops::relative_to;
+/// use intuituive::files::file_ops::relative_to;
 ///
 /// assert_eq!(relative_to(Path::new("/home/a/docs/x.md"), Path::new("/home/a/links")), Path::new("../docs/x.md"));
 /// assert_eq!(relative_to(Path::new("/home/a/x.md"), Path::new("/home/a")), Path::new("x.md"));
@@ -631,7 +632,7 @@ pub fn unique(path: &Path) -> PathBuf {
 ///
 /// ```
 /// use std::path::Path;
-/// use rich_ext::file_ops::under;
+/// use intuituive::files::file_ops::under;
 ///
 /// assert_eq!(under(Path::new("/home/a"), "notes/new.md").unwrap(), Path::new("/home/a/notes/new.md"));
 /// assert!(under(Path::new("/home/a"), "../b").is_err());
@@ -657,7 +658,8 @@ mod tests {
     use super::*;
 
     fn base(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("rich-ext-ops-{name}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("intuituive-ops-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("src/inner")).unwrap();
         std::fs::create_dir_all(dir.join("dst")).unwrap();

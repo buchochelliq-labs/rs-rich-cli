@@ -17,7 +17,7 @@ fn extended_theme(py: Python<'_>) -> PyResult<Py<PyAny>> {
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(pyo3::wrap_pyfunction!(extended_theme, m)?)?;
-    m.add("EXTRA_STYLES", rich_ext::EXTRA_STYLES.to_vec())?;
+    m.add("EXTRA_STYLES", rich_ext::theme::EXTRA_STYLES.to_vec())?;
     let tables: Vec<Vec<(&str, &str)>> = rich_ext::theme::STYLE_TABLES
         .iter()
         .map(|table| table.to_vec())

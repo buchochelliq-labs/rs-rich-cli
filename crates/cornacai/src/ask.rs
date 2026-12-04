@@ -49,7 +49,8 @@ pub(crate) fn diffs(call: &ToolCall, cwd: &Path) -> Vec<(String, bool, usize, us
         .filter_map(|content| match content {
             ToolCallContent::Diff(diff) => {
                 let old = diff.old_text.as_deref().unwrap_or("");
-                let (added, removed) = rich_ext::diff::TextDiff::new(old, &diff.new_text).stats();
+                let (added, removed) =
+                    rich_ext::diff::engine::TextDiff::new(old, &diff.new_text).stats();
                 Some((
                     display(&diff.path, cwd),
                     diff.old_text.is_none(),

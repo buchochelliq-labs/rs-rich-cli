@@ -1,16 +1,3 @@
-//! Rendering errors.
-//!
-//! A Rust-native reimagining of upstream `rich/traceback.py`, moved out of
-//! the faithful core (rs-rich) in 0.1.0: it is not a port. Upstream renders a *Python*
-//! exception traceback (stack frames + highlighted source); Rust errors don't
-//! carry frames, so [`Traceback`] instead renders an error's message and its
-//! [`Error::source`] chain (`Caused by:`) inside a red-bordered panel — the same
-//! "here's what went wrong, clearly" utility.
-//!
-//! **Divergence:** no stack frames / source code (Rust errors don't expose
-//! them). Pair with `std::backtrace::Backtrace` at the call site if you want a
-//! frame list. See docs/DIVERGENCES.md #19.
-
 use std::error::Error;
 
 use rich::r#box::HEAVY;
@@ -23,6 +10,17 @@ use rich::text::Text;
 
 /// A rendered error: the top-level message plus its `Caused by:` chain. Mirrors
 /// the role of `rich.traceback.Traceback`.
+///
+/// A Rust-native reimagining of upstream `rich/traceback.py`, moved out of
+/// the faithful core (rs-rich) in 0.1.0: it is not a port. Upstream renders a *Python*
+/// exception traceback (stack frames + highlighted source); Rust errors don't
+/// carry frames, so [`Traceback`] instead renders an error's message and its
+/// [`Error::source`] chain (`Caused by:`) inside a red-bordered panel — the same
+/// "here's what went wrong, clearly" utility.
+///
+/// **Divergence:** no stack frames / source code (Rust errors don't expose
+/// them). Pair with `std::backtrace::Backtrace` at the call site if you want a
+/// frame list. See docs/DIVERGENCES.md #19.
 pub struct Traceback {
     message: String,
     causes: Vec<String>,

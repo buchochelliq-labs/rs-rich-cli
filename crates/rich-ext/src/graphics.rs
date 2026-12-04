@@ -1,9 +1,12 @@
 //! What a terminal can draw beyond text (#573): the graphics protocol, and
 //! the size of one cell in pixels.
 //!
-//! Core's `TargetCapabilities` stays as upstream has it (it knows only
-//! Sixel), so these facts travel beside it in a [`GraphicsEnvironment`] built
-//! from a capability [`Report`]. The cell size comes from the terminal's
+//! [`TargetCapabilities`](crate::environment::TargetCapabilities) is
+//! rs-rich-plugin-api's (since 0.1.0, #949; core no longer has one), and
+//! today it knows only Sixel. Adding the graphics protocol to it is a
+//! plugin-api minor that has not been made yet, so these facts travel
+//! beside it in a [`GraphicsEnvironment`] built from a capability
+//! [`Report`]. The cell size comes from the terminal's
 //! window size in pixels (`TIOCGWINSZ`'s pixel fields, divided by its rows
 //! and columns); where the terminal leaves those at zero,
 //! [`GraphicsEnvironment::system`] asks with a `CSI 16 t` query, and only

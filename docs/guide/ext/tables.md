@@ -133,7 +133,8 @@ building the core `Table` yourself:
 
 ```rust
 use rich::Table;
-use rich_ext::table::{sort::sort_rows, SortKey, Value};
+use rich_ext::table::sort::{sort_rows, SortKey};
+use rich_ext::table::Value;
 
 let mut rows = vec![
     vec![Value::from("v1.10"), Value::Int(2)],
@@ -238,7 +239,8 @@ cell (`|row, column| value`), so only the cells a window shows are made:
 
 ```rust
 use rich::{Console, Justify};
-use rich_ext::table::{Column, FnRows, Value, VirtualTable};
+use rich_ext::table::{Column, Value};
+use rich_ext::table::virtualized::{FnRows, VirtualTable};
 
 // Ten million rows, computed on demand.
 let rows = FnRows::new(Some(10_000_000), |i| {
@@ -305,7 +307,8 @@ their widths and laid out, so 2,000 columns cost what a screenful does:
 
 ```rust
 use rich::Console;
-use rich_ext::table::{Column, FnCells, Value, VirtualTable};
+use rich_ext::table::{Column, Value};
+use rich_ext::table::virtualized::{FnCells, VirtualTable};
 
 // 100,000 rows by 2,000 columns, each cell made when it is shown.
 let cells = FnCells::new(100_000, 2_000, |r, c| Value::from(r * c));
@@ -364,7 +367,8 @@ A viewport of `lines` lines holds `lines - chrome_lines(…)` rows:
 
 ```rust
 use rich::Console;
-use rich_ext::table::{Column, FnRows, Value, VirtualTable};
+use rich_ext::table::{Column, Value};
+use rich_ext::table::virtualized::{FnRows, VirtualTable};
 
 let rows = FnRows::new(Some(1_000), |i| Some(vec![Value::from(i)]));
 let mut table = VirtualTable::new([Column::new("i")], rows);

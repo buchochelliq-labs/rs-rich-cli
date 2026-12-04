@@ -1,6 +1,6 @@
 //! Schemas drawn as trees (#244), what changed between two (#268), and how
 //! a schema evolved (#347), for JSON Schema, SQL DDL, Arrow and anything
-//! else in the format-neutral [`model`].
+//! else in the format-neutral model ([`Schema`], [`Field`], [`DataType`]).
 //!
 //! [`SchemaTree`] draws a schema as a [`Tree`] of its fields: each with its
 //! type, a `(required)` marker, its constraints (`minLength=1`,
@@ -61,7 +61,7 @@ use serde_json::Value;
 
 mod diff;
 pub mod json;
-pub mod model;
+mod model;
 pub mod sql;
 mod timeline;
 

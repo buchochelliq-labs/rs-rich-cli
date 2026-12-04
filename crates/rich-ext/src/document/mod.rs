@@ -56,7 +56,8 @@ use std::sync::Arc;
 
 use rich::{Renderable, Text};
 
-pub use model::{Block, Document, Inline};
+use model::Document;
+
 pub use render::{DocumentView, RenderOptions};
 
 /// Theme keys this module adds, chained into
