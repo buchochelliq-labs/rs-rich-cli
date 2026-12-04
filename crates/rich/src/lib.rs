@@ -38,6 +38,23 @@
 //!   (`docs/DIVERGENCES.md` §26). The parse cache and escape-safe JSON that
 //!   were core features before 0.1.0 are rs-rich-ext's now.
 //!
+//! ## Public dependencies
+//!
+//! Two foreign types are part of this crate's API, so their major versions
+//! are this crate's to follow:
+//!
+//! - [`compact_str`](https://docs.rs/compact_str)'s [`CompactString`], re-exported
+//!   as `rich::CompactString`: the type of [`Segment::text`] and
+//!   [`Color::name`], taken by [`Segment::new`] and [`Segment::control`]. Core follows
+//!   `compact_str`'s major version: a new major of `compact_str` is a new
+//!   major of this crate.
+//! - [`serde_json`](https://docs.rs/serde_json)'s `Value`, taken by
+//!   [`Json::from_data`] and `PrettyValue::from(&Value)`. Core follows
+//!   `serde_json` 1.x.
+//!
+//! The `syntax` and `markdown` features use syntect and pulldown-cmark
+//! internally only: none of their types is in the API.
+//!
 //! ## Threads
 //!
 //! [`Console`], [`Text`], [`Segment`], [`Style`], [`Color`], [`Table`],
@@ -117,7 +134,8 @@ pub mod wrap;
 /// The string type of rich's per-cell text: [`Segment::text`] and
 /// [`Color::name`]. Inline up to 24 bytes (so a short run or a colour's
 /// name allocates nothing), and a `&str` when read. Re-exported from
-/// [`compact_str`](https://docs.rs/compact_str).
+/// [`compact_str`](https://docs.rs/compact_str), whose major version this
+/// crate follows (see [Public dependencies](crate#public-dependencies)).
 pub use compact_str::CompactString;
 
 /// Python's `repr(float)`: the shortest string that round-trips, in Python's

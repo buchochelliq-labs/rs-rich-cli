@@ -79,6 +79,11 @@ time which main types are `Send` and `Sync`, and the crate docs say so. No
 type changed: the wrapping renderables (`Panel`, `Padding`, `Align`, …) are
 still neither, pending item 11.
 
+**Public dependencies** (items 13 and 14): the crate docs say core follows
+`compact_str`'s major version (`CompactString` in `Segment::text`,
+`Color::name` and the `rich::CompactString` re-export) and `serde_json` 1.x
+(`Json::from_data`, `PrettyValue::from(&Value)`).
+
 ### Infrastructure: rab v2.4.5
 
 - The vendored release kit moves to rab v2.4.5, the first rab release that rab
