@@ -198,6 +198,19 @@ fn grammar_takes_trailing_commas_theme_keys_and_bare_justify() {
     assert!(out.contains(styled.trim_end()), "{out:?} lacks {styled:?}");
 }
 
+/// `{:p}` bounds a generic field by `Pointer`, not `Display`, so a raw
+/// pointer, which has no `Display`, can be the field.
+#[derive(RichRecord)]
+struct Address<T>(#[rich(format = "{:p}")] T);
+
+#[test]
+fn pointer_format_bounds_by_pointer() {
+    let value = 7u8;
+    let pointer: *const u8 = &value;
+    let (_, fields) = Address(pointer).rich_record();
+    assert_eq!(fields[0].value, format!("{pointer:p}"));
+}
+
 /// `derive(RichRecord)` bounds a generic field's type by the trait its
 /// value is formatted with (#951 item 17): `Debug` by default, `Display`
 /// for `display`, and the `format` literal's trait.

@@ -175,6 +175,7 @@ fn format_traits(format: &str) -> Vec<&'static str> {
             Some('b') => "Binary",
             Some('e') => "LowerExp",
             Some('E') => "UpperExp",
+            Some('p') => "Pointer",
             _ => "Display",
         };
         if !traits.contains(&name) {
@@ -232,7 +233,8 @@ fn fields(
         }
         // `Field`'s constructor and setters, not a struct literal: it is
         // `#[non_exhaustive]` (#951 item 5).
-        let mut entry = quote!(#ext::derive::Field::new(#label, ::std::format!(#format, #binding)));
+        let mut entry =
+            quote!(#ext::derive::Field::new(#label, ::std::format!(#format, *#binding)));
         if let Some(style) = &options.style {
             // A theme key stays a name, resolved by the console's theme as a
             // markup tag is; a style definition is parsed as before.
