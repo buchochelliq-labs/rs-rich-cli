@@ -403,7 +403,9 @@ fn qa_screenshot(
     }
     let widest = matrix.widths.iter().copied().max().unwrap_or(80);
     let shots = with_renderable(py, renderable, widest, |value| {
-        Ok(rich_ext::qa::screenshot::Screenshot::capture(name, value, &matrix))
+        Ok(rich_ext::qa::screenshot::Screenshot::capture(
+            name, value, &matrix,
+        ))
     })?;
     if let Some(dir) = approvals {
         let mut approvals = rich_ext::qa::screenshot::Approvals::new(&dir);

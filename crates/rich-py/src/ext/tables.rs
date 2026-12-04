@@ -14,11 +14,15 @@ use rich::console::{Console as CoreConsole, ConsoleOptions as CoreOptions};
 use rich::protocol::Renderable;
 use rich::segment::Segment as CoreSegment;
 use rich::table::ColumnOptions;
-use rich_ext::table::transform::{Group as CoreGroupTransform, Sort as CoreSortTransform};
 use rich_ext::table::group::{Aggregate as CoreAggregate, GroupBy as CoreGroupBy};
-use rich_ext::table::{Column as CoreColumn, StreamingTable as CoreStream, TableData as CoreData, Value, Window};
-use rich_ext::table::rules::{ColumnRef, Comparison, StyleRule as CoreRule, StyleRules as CoreRules, Target};
+use rich_ext::table::rules::{
+    ColumnRef, Comparison, StyleRule as CoreRule, StyleRules as CoreRules, Target,
+};
 use rich_ext::table::sort::SortKey as CoreKey;
+use rich_ext::table::transform::{Group as CoreGroupTransform, Sort as CoreSortTransform};
+use rich_ext::table::{
+    Column as CoreColumn, StreamingTable as CoreStream, TableData as CoreData, Value, Window,
+};
 use rich_ext::transform::Transform;
 
 use super::common::{self, TransformError};

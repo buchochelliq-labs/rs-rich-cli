@@ -1245,7 +1245,9 @@ fn resolve_target_capabilities<'py>(
         report.height = observed(height);
     }
     report.interactive = observed(is_terminal);
-    report.color = observed(ColorDepth::from_color_system(self::color_system(color_system)?));
+    report.color = observed(ColorDepth::from_color_system(self::color_system(
+        color_system,
+    )?));
     report.unicode = observed(unicode);
     report.hyperlinks = observed(hyperlinks);
     report.sixel = match observed_sixel {
@@ -1263,8 +1265,7 @@ fn resolve_target_capabilities<'py>(
                 "height" => o.height = Some(value.extract()?),
                 "interactive" => o.interactive = Some(value.extract()?),
                 "color_system" => {
-                    let color =
-                        self::color_system(value.extract::<Option<String>>()?.as_deref())?;
+                    let color = self::color_system(value.extract::<Option<String>>()?.as_deref())?;
                     o.color = Some(ColorDepth::from_color_system(color));
                 }
                 "unicode" => o.unicode = Some(value.extract()?),

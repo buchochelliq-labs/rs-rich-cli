@@ -11,6 +11,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyType};
 
 use rich::protocol::Renderable;
+use rich_ext::diff::engine::{self, Op, TextDiff as CoreTextDiff};
 use rich_ext::diff::git::{
     Annotation as CoreAnnotation, FilePatch as CoreFilePatch, FileStatus, LineKind, LinkProvider,
     Patch as CorePatch, PatchView as CorePatchView, TemplateLinks as CoreTemplateLinks,
@@ -21,8 +22,9 @@ use rich_ext::diff::test_report::{
     TestRun as CoreRun,
 };
 use rich_ext::diff::transform::KeepFiles as CoreKeepFiles;
-use rich_ext::diff::{self as core, DiffView as CoreDiffView, Layout, SourceDiff as CoreSourceDiff};
-use rich_ext::diff::engine::{self, Op, TextDiff as CoreTextDiff};
+use rich_ext::diff::{
+    self as core, DiffView as CoreDiffView, Layout, SourceDiff as CoreSourceDiff,
+};
 use rich_ext::transform::Transform;
 
 use super::common::{self, PatchParseError, TestParseError, TransformError, names};
