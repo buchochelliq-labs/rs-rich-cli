@@ -102,6 +102,10 @@ pub const DEFAULT_MAX_COLUMN_WIDTH: usize = 40;
 ///
 /// The methods take `&self` because rendering does. A source that reads
 /// from something stateful (a cursor) keeps that state behind a lock.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait VirtualRows {
     /// How many rows there are, when the source knows.
     fn row_count(&self) -> Option<usize> {

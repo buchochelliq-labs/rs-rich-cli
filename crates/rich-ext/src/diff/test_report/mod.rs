@@ -185,6 +185,10 @@ impl std::error::Error for TestParseError {}
 
 /// A test-result format. Implement it to feed [`TestReport`] from another
 /// runner.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait TestAdapter {
     /// The format's name.
     fn name(&self) -> &'static str;

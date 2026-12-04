@@ -30,7 +30,10 @@ use rich::{Justify, Table, Text, Tree};
 /// it is not highlighted even in a column with `highlight` on, and emoji
 /// codes stay as written. For [`Columns`](rich::Columns), build the items with
 /// `Columns::from_cells` and `Cell::from(Text::new(item))`.
-pub trait PlainRows {
+///
+/// This trait is sealed: only rs-rich-ext implements it (on core's types), so
+/// methods can be added to it without a breaking change.
+pub trait PlainRows: crate::sealed::Sealed {
     /// Add a row whose cells are taken literally, never as markup.
     fn add_plain_row<I, S>(&mut self, cells: I) -> &mut Self
     where
@@ -102,7 +105,10 @@ impl PlainRows for Table {
 /// let out = Console::builder().width(30).build().render_export(&tree);
 /// assert_eq!(out, "[root]\n└── [b]child\n");
 /// ```
-pub trait PlainTree {
+///
+/// This trait is sealed: only rs-rich-ext implements it (on core's types), so
+/// methods can be added to it without a breaking change.
+pub trait PlainTree: crate::sealed::Sealed {
     /// Add a child whose label is taken literally, returning it.
     fn add_plain(&mut self, label: impl AsRef<str>) -> &mut Tree;
 }

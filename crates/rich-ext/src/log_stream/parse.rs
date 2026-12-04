@@ -25,6 +25,10 @@ use super::{LEVEL_KEYS, MESSAGE_KEYS, Record, TIME_KEYS};
 use crate::event::{Severity, Value};
 
 /// Reads one log format.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait LineParser: Send + Sync {
     /// The name `--parser` and [`Parsers::only`] know it by, and the
     /// [`Record::format`] it gives.

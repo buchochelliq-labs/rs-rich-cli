@@ -697,6 +697,10 @@ impl Diagnostic {
 /// An error that describes itself as a diagnostic. Implement it on an error
 /// type — a `thiserror` enum, for example — and [`Diagnostic::from_info`]
 /// maps it without hand-building the renderable. Every method has a default.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait DiagnosticInfo: std::error::Error + 'static {
     /// The level (default error).
     fn level(&self) -> Level {

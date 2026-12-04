@@ -94,6 +94,10 @@ pub use screen::{
 /// rich_path.write_lines(rect, &console.render_lines(&chart, &options, false));
 /// assert_eq!(fast.lines(), rich_path.lines());
 /// ```
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait Draw: Renderable {
     /// Draw into `rect` of `screen`, rendered with `options` (its width and
     /// height are the rectangle's): the cells `screen.write_lines(rect,

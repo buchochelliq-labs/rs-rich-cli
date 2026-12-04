@@ -201,9 +201,21 @@ use rich::Console;
 /// Ergonomic extension methods on the core [`Console`].
 ///
 /// Defined here (not in core) so the core remains free of our additions.
-pub trait ConsoleExt {
+///
+/// This trait is sealed: only rs-rich-ext implements it (on core's
+/// `Console`), so methods can be added to it without a breaking change.
+pub trait ConsoleExt: sealed::Sealed {
     /// Install this crate's default extensions onto the console.
     fn install_extensions(&mut self) -> &mut Self;
+}
+
+// The extension traits on core's types (`ConsoleExt`, `table::{OwnedTableRows,
+// PlainRows, PlainTree}`) are sealed: only this crate implements them.
+mod sealed {
+    pub trait Sealed {}
+    impl Sealed for rich::Console {}
+    impl Sealed for rich::Table {}
+    impl Sealed for rich::Tree {}
 }
 
 impl ConsoleExt for Console {

@@ -100,6 +100,10 @@ pub struct FidelityFacts {
 }
 
 /// Anything fidelity can be selected from.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait FidelitySource {
     fn facts(&self) -> FidelityFacts;
 }
@@ -197,6 +201,10 @@ impl Policy {
 }
 
 /// A renderable that renders natively at some fidelity levels.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait Degradable {
     /// The levels [`render_at`](Self::render_at) supports.
     fn levels(&self) -> &[Fidelity];

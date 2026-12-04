@@ -19,6 +19,10 @@ use super::{Redactor, Value};
 /// [`RecordView`] implements it, and so does `rich_interact`'s
 /// `DataExplorer`, so a caller that tracks "the branch the user opened" can
 /// apply it to either.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait OpenBranch {
     /// Open the container at `path` and every container above it, so its
     /// children show. Returns whether `path` names a container.

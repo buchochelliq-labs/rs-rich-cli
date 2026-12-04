@@ -197,6 +197,10 @@ pub enum NameMatch {
 }
 
 /// A documentation format: how to recognise it and how to draw it.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait DocumentFormat: Send + Sync {
     /// The format's id: lowercase, stable, usable as a CLI value (`"org"`).
     fn id(&self) -> &str;

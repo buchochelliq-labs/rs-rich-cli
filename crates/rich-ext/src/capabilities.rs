@@ -90,6 +90,10 @@ use std::io::IsTerminal;
 
 /// Environment facts detection reads. Implement it to feed detection from
 /// anywhere; [`SystemEnvironment`] reads the process, [`MapEnvironment`] a map.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait Environment {
     /// An environment variable, `None` when unset or not Unicode.
     fn var(&self, name: &str) -> Option<String>;

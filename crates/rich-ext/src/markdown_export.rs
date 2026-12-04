@@ -161,6 +161,10 @@ impl GfmOptions {
 ///
 /// Implemented for the core renderables this module reads (see the
 /// [module documentation](self)); [`Plain`] wraps any other renderable.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait ToGfm {
     /// The Markdown block for `self`, without a trailing newline.
     fn to_gfm(&self, exporter: &GfmExporter) -> String;

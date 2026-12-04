@@ -257,6 +257,10 @@ pub fn load(path: &Path, options: &LoadOptions) -> Result<RuntimePlugin, LoadErr
 
 /// Runs a runtime plugin's capabilities. The native and WASM loaders each
 /// implement it; tests can too.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait AbiBackend: Send + Sync {
     /// Run capability number `capability` (its index in
     /// [`PluginAbi::capabilities`]) on `input` with `width` cells available

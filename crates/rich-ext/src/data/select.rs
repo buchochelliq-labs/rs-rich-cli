@@ -31,12 +31,20 @@ impl fmt::Display for SelectError {
 impl std::error::Error for SelectError {}
 
 /// A compiled expression.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait Selector {
     /// The selected nodes with their paths, in the expression's order.
     fn select<'a>(&self, root: &'a Node) -> Result<Vec<(Path, &'a Node)>, SelectError>;
 }
 
 /// An expression language.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait SelectorBackend {
     /// The name it registers under (`jsonpath`).
     fn name(&self) -> &str;

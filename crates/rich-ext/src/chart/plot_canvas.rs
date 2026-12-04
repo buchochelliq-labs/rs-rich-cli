@@ -156,6 +156,10 @@ pub(crate) enum Op {
 /// let console = Console::builder().width(5).color_system(None).build();
 /// assert_eq!(console.render_export(&canvas), "  +  \n +++ \n  +  \n");
 /// ```
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait Shape {
     /// Draw the shape with `painter`.
     fn draw(&self, painter: &mut CanvasPainter);

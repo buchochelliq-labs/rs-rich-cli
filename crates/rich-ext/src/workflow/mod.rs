@@ -206,6 +206,10 @@ impl State {
 ///
 /// Inject a [`ManualClock`] in tests and screenshots so durations are exact;
 /// [`SystemClock`] is the default.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait Clock: Send + Sync {
     /// Time elapsed since this clock's origin.
     fn now(&self) -> Duration;

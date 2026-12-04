@@ -265,6 +265,10 @@ fn link_causes(mut traces: Vec<StackTrace>) -> Option<StackTrace> {
 }
 
 /// Recognises and parses one trace format.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait TraceParser: Send + Sync {
     /// Whether `text` looks like this format.
     fn detect(&self, text: &str) -> bool;

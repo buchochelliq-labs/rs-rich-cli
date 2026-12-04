@@ -51,6 +51,10 @@ use rich::{Panel, Text};
 
 /// A value [`Inspect`] can report on. `#[derive(Inspectable)]` writes it; a
 /// hand-written impl is the way to inspect a type the derive cannot see.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait Inspectable {
     /// The type: its name, doc comment and, for an enum, its variants.
     fn inspect_type(&self) -> TypeInfo;
@@ -83,6 +87,9 @@ pub trait Inspectable {
     message = "`{Self}` has no recorded methods",
     note = "put `#[rich_ext::inspect]` on an inherent `impl` block of `{Self}`, or remove `#[inspect(methods)]`"
 )]
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait InspectMethods {
     /// The methods, in source order.
     const METHODS: &'static [Method];
@@ -94,6 +101,9 @@ pub trait InspectMethods {
     message = "`{Self}` cannot be inspected as a nested report",
     note = "derive `Inspectable` for it, or drop `#[inspect(nested)]` to show the field's `Debug`"
 )]
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait InspectField {
     /// The field's value, nested at most `depth` levels.
     fn inspect_field(&self, depth: usize) -> FieldValue;

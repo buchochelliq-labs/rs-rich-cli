@@ -8,6 +8,10 @@ use super::{Node, Path, Value};
 /// Called for every node, parents first; a replacement is used as-is and its
 /// children are not visited. [`Redaction`] implements it; implement it
 /// yourself for other rules (by path, by value shape, …).
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait Redactor {
     /// The node to show instead of `node`, or `None` to keep it.
     fn redact(&self, path: &Path, node: &Node) -> Option<Node>;

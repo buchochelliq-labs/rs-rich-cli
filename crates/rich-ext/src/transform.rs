@@ -67,6 +67,10 @@ impl From<PluginError> for TransformError {
 }
 
 /// Rewrites a `T`.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait Transform<T>: Send + Sync {
     fn apply(&self, input: T) -> Result<T, TransformError>;
 }

@@ -574,6 +574,10 @@ impl Annotation {
 }
 
 /// Where file and line links point.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait LinkProvider: Send + Sync {
     /// The URL for a file.
     fn file_url(&self, path: &str) -> Option<String>;
