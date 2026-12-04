@@ -38,6 +38,17 @@
 //!   (`docs/DIVERGENCES.md` §26). The parse cache and escape-safe JSON that
 //!   were core features before 0.1.0 are rs-rich-ext's now.
 //!
+//! ## Threads
+//!
+//! [`Console`], [`Text`], [`Segment`], [`Style`], [`Color`], [`Table`],
+//! [`Tree`], [`Theme`] and the other data and leaf renderables are `Send` and
+//! `Sync`. [`Progress`], [`Status`], [`Spinner`] and [`LogRender`] are `Send`
+//! but not `Sync`. The renderables that wrap another one ([`Panel`],
+//! [`Padding`], [`Align`], [`VerticalCenter`], [`Constrain`], [`Styled`],
+//! [`Layout`], [`Screen`], [`LiveRender`]) hold a `Box<dyn Renderable>` and are
+//! neither. `tests/auto_traits.rs` asserts this at compile time, so losing
+//! either trait on a type is caught as a breaking change.
+//!
 //! Most modules are partial ports of their upstream counterpart; the per-module
 //! status and parity evidence are in `docs/PORTING.md`.
 

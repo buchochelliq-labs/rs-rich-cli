@@ -74,6 +74,11 @@ them). `Renderable`, `Highlighter`, `CodeHighlighter`, `FenceRenderer`,
 and `RenderHook` say in their docs that they are open, meant to be
 implemented by users and plugins.
 
+**Threads** (item 12): `crates/rich/tests/auto_traits.rs` asserts at compile
+time which main types are `Send` and `Sync`, and the crate docs say so. No
+type changed: the wrapping renderables (`Panel`, `Padding`, `Align`, …) are
+still neither, pending item 11.
+
 ### Infrastructure: rab v2.4.5
 
 - The vendored release kit moves to rab v2.4.5, the first rab release that rab
