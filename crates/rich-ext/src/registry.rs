@@ -10,6 +10,7 @@
 //! See docs/PLUGINS.md and docs/design/plugin-loading.md.
 
 use std::collections::BTreeMap;
+use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
@@ -65,8 +66,29 @@ pub struct ExtensionRegistry {
     default_code_highlighter: Option<(String, Option<String>)>,
 }
 
+/// A transform name no plugin registered, from
+/// [`ExtensionRegistry::text_pipeline`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnknownTransformError(String);
+
+impl UnknownTransformError {
+    /// The name that is not registered.
+    pub fn name(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for UnknownTransformError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "no text transform named {:?}", self.0)
+    }
+}
+
+impl std::error::Error for UnknownTransformError {}
+
 /// Why a code highlighter or theme could not be chosen.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum HighlighterChoiceError {
     /// No registered code highlighter has this name.
     UnknownHighlighter {
@@ -462,10 +484,12 @@ impl ExtensionRegistry {
     pub fn text_pipeline<'n>(
         &self,
         names: impl IntoIterator<Item = &'n str>,
-    ) -> Result<Pipeline<Text>, String> {
+    ) -> Result<Pipeline<Text>, UnknownTransformError> {
         let mut pipeline = Pipeline::new();
         for name in names {
-            let transform = self.transform(name).ok_or_else(|| name.to_string())?;
+            let transform = self
+                .transform(name)
+                .ok_or_else(|| UnknownTransformError(name.to_string()))?;
             pipeline.push(name, Box::new(transform));
         }
         Ok(pipeline)
@@ -973,7 +997,10 @@ mod tests {
         let text = pipeline.apply(Text::new("abc\nxyz\n")).unwrap();
         assert_eq!(text.plain(), "ABC\n");
         assert_eq!(
-            registry.text_pipeline(["shout", "nope"]).unwrap_err(),
+            registry
+                .text_pipeline(["shout", "nope"])
+                .unwrap_err()
+                .name(),
             "nope"
         );
         assert!(matches!(

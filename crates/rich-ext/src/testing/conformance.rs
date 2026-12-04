@@ -85,6 +85,7 @@ impl fmt::Display for Failure {
 
 /// Every failure [`check`] found.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ConformanceError {
     pub failures: Vec<Failure>,
 }

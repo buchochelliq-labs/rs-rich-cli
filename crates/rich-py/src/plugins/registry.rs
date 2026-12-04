@@ -271,6 +271,7 @@ fn choice_error(py: Python<'_>, error: &CoreChoiceError) -> PyErr {
             let _ = value.setattr("available", py.None());
             let _ = value.setattr("theme", theme.clone());
         }
+        _ => {}
     }
     raised
 }

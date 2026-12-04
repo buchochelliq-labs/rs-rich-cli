@@ -4,6 +4,7 @@ use super::{Node, Path};
 
 /// A compile or evaluation failure.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SelectError {
     pub message: String,
     /// The 1-based character column of the offending character.

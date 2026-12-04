@@ -245,6 +245,7 @@ impl Detector {
 
 /// A pattern that did not compile.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PatternError {
     /// The pattern as given.
     pub pattern: String,

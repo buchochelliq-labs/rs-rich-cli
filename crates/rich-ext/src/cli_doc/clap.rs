@@ -266,6 +266,7 @@ pub fn print_help(cmd: &Command) {
 /// Why parsing stopped without matches: help, a version, or an error,
 /// already rendered.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct ParseExit {
     /// The clap error that stopped parsing (its kind says which case).
     pub error: clap::Error,
@@ -301,7 +302,12 @@ impl std::fmt::Display for ParseExit {
     }
 }
 
-impl std::error::Error for ParseExit {}
+impl std::error::Error for ParseExit {
+    /// The clap error that stopped parsing.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.error)
+    }
+}
 
 /// Parse `std::env::args_os()`; on help, version or an error, print it
 /// through rich and exit as clap does (0 on stdout, or 2 on stderr).

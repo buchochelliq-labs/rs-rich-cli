@@ -20,6 +20,7 @@ use rich::{
 };
 use std::{io::Write, sync::Arc};
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum LiveError {
     InvalidRegion,
     ExhaustedIds,

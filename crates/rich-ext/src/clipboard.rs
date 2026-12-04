@@ -129,6 +129,7 @@ pub fn detect(env: &dyn Environment) -> Field<bool> {
 
 /// Why a copy did not happen.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum ClipboardError {
     /// Detection said no; the reason says why.
     Unsupported(String),
@@ -156,7 +157,15 @@ impl fmt::Display for ClipboardError {
     }
 }
 
-impl std::error::Error for ClipboardError {}
+impl std::error::Error for ClipboardError {
+    /// The I/O error, for [`ClipboardError::Io`].
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            ClipboardError::Io(error) => Some(error),
+            _ => None,
+        }
+    }
+}
 
 /// The terminal clipboard, as detected once.
 #[derive(Clone, Debug, PartialEq, Eq)]

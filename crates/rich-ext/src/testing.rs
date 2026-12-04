@@ -117,7 +117,24 @@ pub struct RenderSnapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub regions: Option<Vec<SnapshotRegion>>,
 }
-pub type SnapshotError = serde_json::Error;
+
+/// Why a snapshot could not be written as JSON. The JSON error is its
+/// [`source`](std::error::Error::source).
+#[derive(Debug)]
+pub struct SnapshotError(serde_json::Error);
+
+impl std::fmt::Display for SnapshotError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "the snapshot could not be written as JSON: {}", self.0)
+    }
+}
+
+impl std::error::Error for SnapshotError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.0)
+    }
+}
+
 impl RenderSnapshot {
     /// A schema 2 snapshot, built from the render's [`Frame`](crate::frame::Frame).
     pub fn capture_frame(target: &RenderTarget, renderable: &dyn Renderable) -> Self {
@@ -195,7 +212,7 @@ impl RenderSnapshot {
         }
     }
     pub fn to_json(&self) -> Result<String, SnapshotError> {
-        serde_json::to_string_pretty(self)
+        serde_json::to_string_pretty(self).map_err(SnapshotError)
     }
     /// How `other` differs, or `None` when equal, without hiding style-only
     /// changes: a `diff -u` of the plain text when it differs, else the

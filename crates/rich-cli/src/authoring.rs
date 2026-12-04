@@ -5,7 +5,9 @@
 
 use super::cli_spec;
 use super::{ExitClass, VALUE_OPTIONS, emit_error, mode_flag_alias, wants_json_report};
-use rich_ext::cli_doc::{Shell, generate, suggest, to_man, to_man_pages, to_markdown};
+use rich_ext::cli_doc::{
+    ParseShellError, Shell, generate, suggest, to_man, to_man_pages, to_markdown,
+};
 use std::path::{Path, PathBuf};
 
 /// A parsed authoring command.
@@ -123,9 +125,10 @@ pub(crate) fn parse(args: &[String]) -> Result<Option<Command>, String> {
             Err("completions requires a shell: bash, zsh, fish or powershell".into())
         }
         ("completions", Some(_)) if extra => Err("completions takes exactly one shell".into()),
-        ("completions", Some(shell)) => {
-            shell.parse().map(|shell| Some(Command::Completions(shell)))
-        }
+        ("completions", Some(shell)) => shell
+            .parse()
+            .map(|shell| Some(Command::Completions(shell)))
+            .map_err(|error: ParseShellError| error.to_string()),
         ("docs", Some(other)) if !FORMATS.contains(&other) => {
             Err(match suggest(other, FORMATS).first() {
                 Some(close) => format!("unknown docs format {other:?}; did you mean {close}?"),

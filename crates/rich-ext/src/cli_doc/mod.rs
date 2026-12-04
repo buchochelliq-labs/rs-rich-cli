@@ -37,7 +37,9 @@ mod spec;
 #[cfg(feature = "clap")]
 pub mod clap;
 
-pub use completion::{CompletionCatalog, CompletionItem, CompletionKind, Shell, generate};
+pub use completion::{
+    CompletionCatalog, CompletionItem, CompletionKind, ParseShellError, Shell, generate,
+};
 pub use config::{ConfigEntry, ConfigReference, ConfigSource};
 #[cfg(feature = "markdown")]
 pub use docs::markdown_view;

@@ -79,6 +79,7 @@ pub struct Allocation {
     pub relaxed: Vec<usize>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ConstraintError {
     InvalidBounds,
     InvalidPreference,

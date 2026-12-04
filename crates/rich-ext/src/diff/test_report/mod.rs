@@ -171,9 +171,21 @@ pub struct TestRun {
 
 /// Why test results did not parse.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TestParseError {
     pub format: &'static str,
     pub message: String,
+}
+
+impl TestParseError {
+    /// `format`'s results did not parse, for `message`'s reason. A
+    /// [`TestAdapter`] outside this crate builds its errors with this.
+    pub fn new(format: &'static str, message: impl Into<String>) -> Self {
+        TestParseError {
+            format,
+            message: message.into(),
+        }
+    }
 }
 
 impl fmt::Display for TestParseError {

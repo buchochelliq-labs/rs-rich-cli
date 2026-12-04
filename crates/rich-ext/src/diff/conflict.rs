@@ -57,6 +57,7 @@ const HIGHLIGHT_LIMIT: usize = 1024 * 1024;
 
 /// Why a file's conflict markers did not parse.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ConflictError {
     /// The 1-based line the problem is on, or `None` for the input as a
     /// whole (it is too large).

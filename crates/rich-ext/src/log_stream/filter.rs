@@ -47,7 +47,18 @@ use crate::event::{Severity, Value};
 
 /// Why a [`LevelFilter`] or a [`Predicate`] did not parse.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FilterError(pub String);
+pub struct FilterError(String);
+
+impl FilterError {
+    pub(crate) fn new(message: impl Into<String>) -> Self {
+        FilterError(message.into())
+    }
+
+    /// What did not parse, and why.
+    pub fn message(&self) -> &str {
+        &self.0
+    }
+}
 
 impl fmt::Display for FilterError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -239,7 +250,7 @@ impl FromStr for LevelFilter {
                 None => (part, false),
             };
             let severity = severity_named(name).ok_or_else(|| {
-                FilterError(format!(
+                FilterError::new(format!(
                     "unknown level {part:?} (trace, debug, info, warn, error or fatal, with + \
                      for that level and above)"
                 ))
@@ -346,7 +357,7 @@ impl Predicate {
     pub fn parse(expression: &str) -> Result<Predicate, FilterError> {
         let source = expression.trim();
         if source.is_empty() {
-            return Err(FilterError("an empty --where expression".into()));
+            return Err(FilterError::new("an empty --where expression"));
         }
         let Some(at) = source.find(['=', '!', '<', '>', '~']) else {
             return Ok(Predicate::new(source, source, Op::Present, ""));
@@ -361,7 +372,7 @@ impl Predicate {
             }
         }
         if path.is_empty() {
-            return Err(FilterError(format!(
+            return Err(FilterError::new(format!(
                 "{source:?} has no field name before its operator (FIELD=VALUE, FIELD>VALUE, \
                  FIELD~REGEX, ...)"
             )));
@@ -381,15 +392,16 @@ impl Predicate {
         .find(|(symbol, _)| rest.starts_with(symbol))
         .map(|(symbol, op)| (op, symbol.len()))
         .ok_or_else(|| {
-            FilterError(format!(
+            FilterError::new(format!(
                 "{source:?}: `!` must be followed by `=` or `~` (FIELD!=VALUE, FIELD!~REGEX)"
             ))
         })?;
         let value = unquote(rest[length..].trim());
         let mut predicate = Predicate::new(source, path, op, value);
         if matches!(op, Op::Match | Op::NotMatch) {
-            let regex = fancy_regex::Regex::new(value)
-                .map_err(|error| FilterError(format!("{source:?}: invalid pattern: {error}")))?;
+            let regex = fancy_regex::Regex::new(value).map_err(|error| {
+                FilterError::new(format!("{source:?}: invalid pattern: {error}"))
+            })?;
             predicate.regex = Some(regex);
         }
         Ok(predicate)

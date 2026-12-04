@@ -666,8 +666,14 @@ impl fmt::Display for Path {
     }
 }
 
+message_error!(
+    /// Why a string is not a [`Path`]'s display form.
+    ParsePathError,
+    pub(crate)
+);
+
 impl std::str::FromStr for Path {
-    type Err = String;
+    type Err = ParsePathError;
 
     /// Parse the display form back: `a.b[0]["c d"]`. A leading `$` or `.` is
     /// accepted.
@@ -688,7 +694,10 @@ impl std::str::FromStr for Path {
                         i += 1;
                     }
                     if start == i {
-                        return Err(format!("empty key at column {}", start + 1));
+                        return Err(ParsePathError::new(format!(
+                            "empty key at column {}",
+                            start + 1
+                        )));
                     }
                     path.push(PathSegment::Key(chars[start..i].iter().collect()));
                 }
@@ -705,8 +714,9 @@ impl std::str::FromStr for Path {
                         }
                         let literal: String =
                             chars[start..(i + 1).min(chars.len())].iter().collect();
-                        let key: String = serde_json::from_str(&literal)
-                            .map_err(|_| format!("bad quoted key at column {}", start + 1))?;
+                        let key: String = serde_json::from_str(&literal).map_err(|_| {
+                            ParsePathError::new(format!("bad quoted key at column {}", start + 1))
+                        })?;
                         i += 1;
                         path.push(PathSegment::Key(key));
                     } else {
@@ -715,13 +725,19 @@ impl std::str::FromStr for Path {
                             i += 1;
                         }
                         let digits: String = chars[start..i].iter().collect();
-                        let index = digits
-                            .parse()
-                            .map_err(|_| format!("expected an index at column {}", start + 1))?;
+                        let index = digits.parse().map_err(|_| {
+                            ParsePathError::new(format!(
+                                "expected an index at column {}",
+                                start + 1
+                            ))
+                        })?;
                         path.push(PathSegment::Index(index));
                     }
                     if chars.get(i) != Some(&']') {
-                        return Err(format!("expected `]` at column {}", i + 1));
+                        return Err(ParsePathError::new(format!(
+                            "expected `]` at column {}",
+                            i + 1
+                        )));
                     }
                     i += 1;
                 }
@@ -732,7 +748,12 @@ impl std::str::FromStr for Path {
                     }
                     path.push(PathSegment::Key(chars[start..i].iter().collect()));
                 }
-                c => return Err(format!("unexpected `{c}` at column {}", i + 1)),
+                c => {
+                    return Err(ParsePathError::new(format!(
+                        "unexpected `{c}` at column {}",
+                        i + 1
+                    )));
+                }
             }
             first = false;
         }
@@ -921,6 +942,7 @@ impl fmt::Display for Format {
 
 /// A parse (or conversion) failure.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct DataError {
     pub format: Format,
     pub message: String,

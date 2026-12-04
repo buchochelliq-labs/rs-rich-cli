@@ -55,17 +55,23 @@ impl std::fmt::Display for Shell {
     }
 }
 
+message_error!(
+    /// Why a string is not a [`Shell`] name.
+    ParseShellError,
+    pub(crate)
+);
+
 impl std::str::FromStr for Shell {
-    type Err = String;
+    type Err = ParseShellError;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_ascii_lowercase().as_str() {
             "bash" => Ok(Shell::Bash),
             "zsh" => Ok(Shell::Zsh),
             "fish" => Ok(Shell::Fish),
             "powershell" | "pwsh" => Ok(Shell::PowerShell),
-            _ => Err(format!(
+            _ => Err(ParseShellError::new(format!(
                 "unknown shell '{s}' (expected bash, zsh, fish, powershell or pwsh)"
-            )),
+            ))),
         }
     }
 }

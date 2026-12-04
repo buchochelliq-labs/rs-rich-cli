@@ -26,6 +26,7 @@ use rich::{Console, ConsoleOptions, Renderable, Segment, Style, Text};
 use std::ops::Range;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DiagnosticError {
     InvalidSpan,
 }

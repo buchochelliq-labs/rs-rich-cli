@@ -326,17 +326,17 @@ impl fmt::Display for TimeMode {
 }
 
 impl FromStr for TimeMode {
-    type Err = String;
+    type Err = super::FilterError;
 
     /// `absolute`, `relative` or `none`.
-    fn from_str(name: &str) -> Result<TimeMode, String> {
+    fn from_str(name: &str) -> Result<TimeMode, super::FilterError> {
         match name {
             "absolute" => Ok(TimeMode::Absolute),
             "relative" => Ok(TimeMode::Relative),
             "none" => Ok(TimeMode::Hidden),
-            other => Err(format!(
+            other => Err(super::FilterError::new(format!(
                 "unknown time mode {other:?} (absolute, relative, none)"
-            )),
+            ))),
         }
     }
 }

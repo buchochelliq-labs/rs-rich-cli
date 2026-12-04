@@ -92,7 +92,7 @@ fn needle(value: &Bound<'_, PyAny>) -> PyResult<Vec<u8>> {
         return Ok(bytes.as_bytes().to_vec());
     }
     let text: String = value.extract()?;
-    hex::parse_needle(&text).map_err(PyValueError::new_err)
+    hex::parse_needle(&text).map_err(|error| PyValueError::new_err(error.to_string()))
 }
 
 /// `HexView(data, *, offset=0, bytes_per_line=None, group=8,

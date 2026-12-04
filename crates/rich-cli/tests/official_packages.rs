@@ -346,7 +346,9 @@ mod wasm {
             .iter()
             .position(|c| c.name == name)
             .unwrap_or_else(|| panic!("no capability {name}"));
-        plugin.call(index, input, 80)
+        plugin
+            .call(index, input, 80)
+            .map_err(|error| error.message().to_string())
     }
 
     fn check(plugin: &RuntimePlugin, name: &str, cases: &[(&str, &str)]) {
@@ -395,7 +397,9 @@ mod wasm {
         // A capability number past the manifest's is the plugin's error.
         for (plugin, index) in [(&textcase, 7), (&wordplay, 3)] {
             assert_eq!(
-                plugin.call(index, "x", 80),
+                plugin
+                    .call(index, "x", 80)
+                    .map_err(|error| error.message().to_string()),
                 Err("unknown capability".to_string())
             );
         }

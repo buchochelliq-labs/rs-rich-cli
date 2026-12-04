@@ -676,7 +676,7 @@ pub(crate) fn hex(
         view = view.group(group);
     }
     if let Some(needle) = &options.search {
-        view = view.highlight(&parse_needle(needle)?);
+        view = view.highlight(&parse_needle(needle).map_err(|error| error.to_string())?);
     }
     Ok(Box::new(view))
 }

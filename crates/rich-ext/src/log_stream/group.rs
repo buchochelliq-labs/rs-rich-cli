@@ -138,14 +138,18 @@ impl fmt::Display for GroupBy {
 }
 
 impl FromStr for GroupBy {
-    type Err = String;
+    type Err = super::FilterError;
 
     /// `trace`, `span` or `correlation`.
-    fn from_str(name: &str) -> Result<GroupBy, String> {
+    fn from_str(name: &str) -> Result<GroupBy, super::FilterError> {
         GroupBy::ALL
             .into_iter()
             .find(|by| by.name() == name)
-            .ok_or_else(|| format!("unknown grouping {name:?} (trace, span, correlation)"))
+            .ok_or_else(|| {
+                super::FilterError::new(format!(
+                    "unknown grouping {name:?} (trace, span, correlation)"
+                ))
+            })
     }
 }
 

@@ -313,6 +313,7 @@ pub struct Detection {
 
 /// Why a format could not be registered or used.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DocumentError {
     /// No registered format has this id or alias.
     Unknown { name: String, known: Vec<String> },

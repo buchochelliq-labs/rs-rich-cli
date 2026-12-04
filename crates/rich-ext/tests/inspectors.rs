@@ -251,7 +251,12 @@ fn parse_needle_accepts_every_form() {
     ] {
         assert!(parse_needle(bad).is_err(), "{bad:?} parsed");
     }
-    assert!(parse_needle("PNG").unwrap_err().contains("not a hex digit"));
+    assert!(
+        parse_needle("PNG")
+            .unwrap_err()
+            .message()
+            .contains("not a hex digit")
+    );
 }
 
 // ---------------------------------------------------------------- unicode

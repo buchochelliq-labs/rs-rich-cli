@@ -1088,7 +1088,12 @@ fn is_bidi_control(char: char) -> bool {
 /// BOM, `utf-16le`, `utf-16be`); never guesses.
 #[pyfunction]
 fn decode_text(data: &[u8], encoding: &str) -> PyResult<String> {
-    let encoding: Encoding = encoding.parse().map_err(PyValueError::new_err)?;
+    let encoding: Encoding =
+        encoding
+            .parse()
+            .map_err(|error: rich_ext::encoding::ParseEncodingError| {
+                PyValueError::new_err(error.to_string())
+            })?;
     encoding
         .decode(data)
         .map_err(|e| EncodingError::new_err(e.to_string()))

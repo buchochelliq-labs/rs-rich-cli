@@ -81,7 +81,7 @@ fn the_example_module_loads_and_its_capabilities_work() {
 
     // An unknown capability number is the plugin's error, not a crash.
     let error = plugin.call(7, "x", 0).unwrap_err();
-    assert_eq!(error, "unknown capability");
+    assert_eq!(error.message(), "unknown capability");
 }
 
 #[test]
@@ -92,7 +92,7 @@ fn a_module_that_loops_forever_is_stopped_by_fuel() {
     let plugin = load_wasm(&path, &limits).unwrap();
     let started = Instant::now();
     let error = plugin.call(0, "x", 0).unwrap_err();
-    assert!(error.contains("ran out of fuel"), "{error}");
+    assert!(error.message().contains("ran out of fuel"), "{error}");
     assert!(started.elapsed() < Duration::from_secs(10));
 
     // Through the registry, the transform fails with that message.
@@ -139,7 +139,7 @@ fn a_loop_over_memory_grow_runs_out_of_fuel_without_overflowing_the_stack() {
         .join()
         .expect("the call returns instead of overflowing the stack")
         .unwrap_err();
-    assert!(error.contains("ran out of fuel"), "{error}");
+    assert!(error.message().contains("ran out of fuel"), "{error}");
 }
 
 #[test]
@@ -178,7 +178,7 @@ fn a_module_that_asks_for_too_much_memory_is_refused() {
     let path = module("grows.wasm", &grows);
     let plugin = load_wasm(&path, &limits).unwrap();
     let error = plugin.call(0, "x", 0).unwrap_err();
-    assert!(error.contains("more memory"), "{error}");
+    assert!(error.message().contains("more memory"), "{error}");
 }
 
 #[test]
@@ -200,7 +200,7 @@ fn a_module_with_a_huge_table_is_refused() {
     let path = module("grows-table.wasm", &grows);
     let plugin = load_wasm(&path, &WasmLimits::default()).unwrap();
     let error = plugin.call(0, "x", 0).unwrap_err();
-    assert!(error.contains("table elements"), "{error}");
+    assert!(error.message().contains("table elements"), "{error}");
 }
 
 #[test]

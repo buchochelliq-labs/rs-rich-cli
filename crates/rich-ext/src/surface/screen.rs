@@ -412,6 +412,7 @@ impl<'a> PremeasuredCell<'a> {
 
 /// A malformed premeasured grid. No input text is echoed in errors.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PremeasuredError {
     Shape {
         expected: usize,
@@ -425,6 +426,7 @@ pub enum PremeasuredError {
 
 /// Why a premeasured cell was rejected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PremeasuredCellError {
     EmptyLeader,
     NonemptyContinuation,
@@ -463,6 +465,8 @@ impl std::fmt::Display for PremeasuredError {
 }
 
 impl std::error::Error for PremeasuredError {}
+
+impl std::error::Error for PremeasuredCellError {}
 
 fn validate_premeasured(rect: Rect, cells: &[PremeasuredCell<'_>]) -> Result<(), PremeasuredError> {
     let Some(expected) = usize::from(rect.width).checked_mul(usize::from(rect.height)) else {
@@ -1690,15 +1694,25 @@ impl std::fmt::Display for PaintStrategy {
     }
 }
 
+message_error!(
+    /// Why a string is not a [`PaintStrategy`] name.
+    ParsePaintStrategyError,
+    pub(crate)
+);
+
 impl std::str::FromStr for PaintStrategy {
-    type Err = String;
+    type Err = ParsePaintStrategyError;
 
     /// A strategy by its [name](PaintStrategy::name), in any case.
-    fn from_str(name: &str) -> Result<PaintStrategy, String> {
+    fn from_str(name: &str) -> Result<PaintStrategy, ParsePaintStrategyError> {
         PaintStrategy::ALL
             .into_iter()
             .find(|s| s.name().eq_ignore_ascii_case(name))
-            .ok_or_else(|| format!("no paint strategy {name:?}: cells, rows, full, scroll or best"))
+            .ok_or_else(|| {
+                ParsePaintStrategyError::new(format!(
+                    "no paint strategy {name:?}: cells, rows, full, scroll or best"
+                ))
+            })
     }
 }
 

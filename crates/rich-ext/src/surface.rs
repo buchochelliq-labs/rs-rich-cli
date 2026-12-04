@@ -57,8 +57,8 @@ use crate::frame::{Change, Frame, Placement, PlacementSource, plan_graphics};
 
 pub(crate) use screen::char_width;
 pub use screen::{
-    Cell, PaintStats, PaintStrategy, Painter, PremeasuredCell, PremeasuredCellError,
-    PremeasuredError, Rect, Screen, TextRun,
+    Cell, PaintStats, PaintStrategy, Painter, ParsePaintStrategyError, PremeasuredCell,
+    PremeasuredCellError, PremeasuredError, Rect, Screen, TextRun,
 };
 
 /// Drawing straight into a [`Screen`]'s cells: rs-rich-ext's fast path.

@@ -155,11 +155,19 @@ impl Default for WasmLimits {
 }
 
 /// Why a runtime plugin could not be loaded. Every variant names the path.
-#[derive(Clone, Debug, PartialEq, Eq)]
+///
+/// An I/O failure and a refused description carry the error underneath,
+/// which [`Error::source`](std::error::Error::source) returns; it is held
+/// in an [`Arc`](std::sync::Arc), so a `LoadError` stays `Clone` (it is not
+/// `PartialEq`: match on the variant instead).
+#[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum LoadError {
     /// The file could not be read or opened.
-    Io { path: PathBuf, message: String },
+    Io {
+        path: PathBuf,
+        source: std::sync::Arc<dyn std::error::Error + Send + Sync>,
+    },
     /// Not a `.wasm`, `.so`, `.dylib` or `.dll` file.
     UnknownKind { path: PathBuf },
     /// This build cannot load that kind: it needs `feature`.
@@ -193,7 +201,7 @@ impl fmt::Display for LoadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let path = self.path().display();
         match self {
-            LoadError::Io { message, .. } => write!(f, "plugin {path}: {message}"),
+            LoadError::Io { source, .. } => write!(f, "plugin {path}: {source}"),
             LoadError::UnknownKind { .. } => write!(
                 f,
                 "plugin {path}: not a plugin file; expected .wasm, or a native library \
@@ -212,7 +220,16 @@ impl fmt::Display for LoadError {
     }
 }
 
-impl std::error::Error for LoadError {}
+impl std::error::Error for LoadError {
+    /// The I/O error, or the ABI error a description was refused with.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            LoadError::Io { source, .. } => Some(source.as_ref()),
+            LoadError::Abi { error, .. } => Some(error),
+            _ => None,
+        }
+    }
+}
 
 /// Options for [`load`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -265,8 +282,16 @@ pub trait AbiBackend: Send + Sync {
     /// Run capability number `capability` (its index in
     /// [`PluginAbi::capabilities`]) on `input` with `width` cells available
     /// (0 when unknown). `Err` is the plugin's error message, or the host's.
-    fn call(&self, capability: usize, input: &str, width: u32) -> Result<String, String>;
+    fn call(&self, capability: usize, input: &str, width: u32) -> Result<String, CallError>;
 }
+
+message_error!(
+    /// Why a runtime plugin's call failed: the plugin's own error message,
+    /// or the host's (a trap, a limit, output over the cap). A backend
+    /// builds one with `CallError::new`.
+    CallError,
+    pub
+);
 
 /// A loaded runtime plugin: its description, where it came from, and the
 /// backend that runs it. Keeping any of its capabilities keeps the backend
@@ -328,13 +353,13 @@ impl RuntimePlugin {
 
     /// Call a capability directly, with the output limit applied but not
     /// sanitized (the registry adapters sanitize).
-    pub fn call(&self, capability: usize, input: &str, width: u32) -> Result<String, String> {
+    pub fn call(&self, capability: usize, input: &str, width: u32) -> Result<String, CallError> {
         let output = self.backend.call(capability, input, width)?;
         if output.len() > MAX_OUTPUT_BYTES {
-            return Err(format!(
+            return Err(CallError::new(format!(
                 "the plugin returned {} bytes; at most {MAX_OUTPUT_BYTES} are accepted",
                 output.len()
-            ));
+            )));
         }
         Ok(output)
     }
@@ -392,7 +417,7 @@ impl Capability {
         self.plugin.abi.capabilities[self.index].kind
     }
 
-    fn call(&self, input: &str, width: u32) -> Result<String, String> {
+    fn call(&self, input: &str, width: u32) -> Result<String, CallError> {
         self.plugin.call(self.index, input, width)
     }
 
@@ -500,7 +525,7 @@ mod tests {
     struct Fake;
 
     impl AbiBackend for Fake {
-        fn call(&self, capability: usize, input: &str, _width: u32) -> Result<String, String> {
+        fn call(&self, capability: usize, input: &str, _width: u32) -> Result<String, CallError> {
             match capability {
                 0 => Ok(format!("{}\u{1b}]0;pwned\u{7}", input.to_uppercase())),
                 1 => Ok(input
@@ -511,7 +536,7 @@ mod tests {
                     .collect()),
                 2 => Ok(format!("[bold]{input}[/]\u{1b}[2J")),
                 3 => Ok(format!("\u{1b}[31m{input}\u{1b}[0m\u{1b}]0;t\u{7}\u{9b}2J")),
-                _ => Err("no such capability".into()),
+                _ => Err(CallError::new("no such capability")),
             }
         }
     }
@@ -582,7 +607,7 @@ mod tests {
     fn a_failing_fence_falls_back_and_output_is_capped() {
         struct Big;
         impl AbiBackend for Big {
-            fn call(&self, _: usize, _: &str, _: u32) -> Result<String, String> {
+            fn call(&self, _: usize, _: &str, _: u32) -> Result<String, CallError> {
                 Ok("x".repeat(MAX_OUTPUT_BYTES + 1))
             }
         }
@@ -590,7 +615,13 @@ mod tests {
         abi.capabilities
             .push(AbiCapability::new(CapabilityKind::FenceMarkup, "big"));
         let plugin = RuntimePlugin::new(abi, RuntimeKind::Native, "big.so", Arc::new(Big)).unwrap();
-        assert!(plugin.call(0, "", 0).unwrap_err().contains("at most"));
+        assert!(
+            plugin
+                .call(0, "", 0)
+                .unwrap_err()
+                .message()
+                .contains("at most")
+        );
         let console = Console::builder().width(20).build();
         let fence = plugin.capability(0);
         assert!(

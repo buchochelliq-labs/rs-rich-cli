@@ -160,6 +160,38 @@
 // result drops the value (CONTRIBUTING.md, "API conventions").
 #![warn(clippy::return_self_not_must_use)]
 
+/// An opaque error that carries a message: `message()`, `Display` (the
+/// message) and `Error`, built with `new` at the visibility given (#952
+/// item 22: the errors that were a `String`).
+macro_rules! message_error {
+    ($(#[$attr:meta])* $name:ident, $new_vis:vis) => {
+        $(#[$attr])*
+        #[derive(Clone, Debug, PartialEq, Eq)]
+        pub struct $name(String);
+
+        impl $name {
+            /// An error saying `message`.
+            #[allow(dead_code)]
+            $new_vis fn new(message: impl Into<String>) -> Self {
+                $name(message.into())
+            }
+
+            /// What went wrong, as [`Display`](std::fmt::Display) writes it.
+            pub fn message(&self) -> &str {
+                &self.0
+            }
+        }
+
+        impl std::fmt::Display for $name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str(&self.0)
+            }
+        }
+
+        impl std::error::Error for $name {}
+    };
+}
+
 pub mod a11y;
 pub mod ansi_explain;
 pub mod badge;

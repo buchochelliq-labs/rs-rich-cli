@@ -176,6 +176,7 @@ impl Patch {
 
 /// Why a patch did not parse.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ParseError {
     /// The 1-based input line.
     pub line: usize,

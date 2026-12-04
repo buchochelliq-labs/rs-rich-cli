@@ -43,21 +43,27 @@ pub fn find_all(haystack: &[u8], needle: &[u8]) -> Vec<usize> {
         .collect()
 }
 
+message_error!(
+    /// Why a search needle did not parse.
+    NeedleError,
+    pub(crate)
+);
+
 /// Parse a search needle: hex (`"de ad be ef"`, `"deadbeef"`, `"0xDEAD"`,
 /// separators ` `, `,`, `:` allowed) or quoted text (`"\"PNG\""` or
 /// `"'PNG'"`). Quoted text understands `\\`, `\"`, `\'`, `\n`, `\r`, `\t`,
 /// `\0` and `\xNN`.
-pub fn parse_needle(s: &str) -> Result<Vec<u8>, String> {
+pub fn parse_needle(s: &str) -> Result<Vec<u8>, NeedleError> {
     let s = s.trim();
     if s.is_empty() {
-        return Err("empty needle".into());
+        return Err(NeedleError::new("empty needle"));
     }
     let quoted = s.len() >= 2
         && ((s.starts_with('"') && s.ends_with('"')) || (s.starts_with('\'') && s.ends_with('\'')));
     if quoted {
-        let bytes = unescape(&s[1..s.len() - 1])?;
+        let bytes = unescape(&s[1..s.len() - 1]).map_err(NeedleError::new)?;
         if bytes.is_empty() {
-            return Err("empty needle".into());
+            return Err(NeedleError::new("empty needle"));
         }
         return Ok(bytes);
     }
@@ -71,15 +77,17 @@ pub fn parse_needle(s: &str) -> Result<Vec<u8>, String> {
             .or_else(|| token.strip_prefix("0X"))
             .unwrap_or(token);
         if digits.is_empty() {
-            return Err(format!("{token:?} has no hex digits"));
+            return Err(NeedleError::new(format!("{token:?} has no hex digits")));
         }
         if let Some(bad) = digits.chars().find(|c| !c.is_ascii_hexdigit()) {
-            return Err(format!(
+            return Err(NeedleError::new(format!(
                 "{bad:?} is not a hex digit (quote text to search for it, e.g. \"\\\"{token}\\\"\")"
-            ));
+            )));
         }
         if digits.len() % 2 != 0 {
-            return Err(format!("{token:?} has an odd number of hex digits"));
+            return Err(NeedleError::new(format!(
+                "{token:?} has an odd number of hex digits"
+            )));
         }
         for pair in digits.as_bytes().chunks(2) {
             let pair = std::str::from_utf8(pair).expect("ASCII hex digits");
@@ -87,7 +95,7 @@ pub fn parse_needle(s: &str) -> Result<Vec<u8>, String> {
         }
     }
     if out.is_empty() {
-        return Err("empty needle".into());
+        return Err(NeedleError::new("empty needle"));
     }
     Ok(out)
 }

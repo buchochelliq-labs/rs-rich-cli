@@ -102,6 +102,7 @@ where
 
 /// Which stage of a [`Pipeline`] failed, and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PipelineError {
     /// The stage's name, as given to [`Pipeline::then`].
     pub stage: String,
@@ -114,7 +115,12 @@ impl fmt::Display for PipelineError {
     }
 }
 
-impl std::error::Error for PipelineError {}
+impl std::error::Error for PipelineError {
+    /// The stage's own error.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.error)
+    }
+}
 
 /// Named transforms run in order: each stage gets the previous one's output.
 pub struct Pipeline<T> {
