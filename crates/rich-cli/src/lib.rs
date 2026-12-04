@@ -52,6 +52,7 @@ mod batch_paths;
 #[cfg(test)]
 mod batch_races;
 mod chart;
+mod cli_ext;
 mod cli_spec;
 mod config;
 mod console;
@@ -87,6 +88,7 @@ use batch::run_batch;
 use config::{ConfigRoots, config_args};
 use marketplace::spec as marketplace_spec;
 
+use cli_ext::CliExtensions;
 use rich::r#box::{Box as BoxSet, DOUBLE, HEAVY_HEAD, SQUARE};
 use rich::cells::cell_len;
 use rich::markdown::Markdown;
@@ -104,7 +106,6 @@ use rich_data::csv::{Dialect, has_header, read_rows, sniff};
 use rich_data::infer::{InferredType, Inferrer};
 use rich_ext::ConsoleExt;
 use rich_ext::Traceback;
-use rich_ext::cli::CliExtensions;
 use rich_ext::encoding::{Encoding, has_utf16_bom};
 use rich_ext::sanitize_terminal_controls;
 use rich_ext::table::OwnedTableRows;

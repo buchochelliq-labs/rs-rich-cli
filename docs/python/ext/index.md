@@ -68,7 +68,7 @@ host, documented with the plugin API; `rs_rich.ext.registry` re-exports it.
 |---|---|
 | `macros` (`richf!`, `rich_println!`, `#[derive(RichRecord)]`) | Compile-time Rust macros; `rs_rich.ext.derive.Record` is the runtime they expand to |
 | `adapters` (`log`, `tracing`) | Rust logging facades; Python's `logging` goes through `rs_rich.logging` |
-| `cli` (`CliExtensions`) and `cli_doc::clap` | The `rich` binary's own options and clap integration |
+| `cli_doc::clap` | clap integration |
 | `stacktrace::capture`, `stacktrace::panic_hook` | Rust backtraces and panics; `StackTrace.from_exception` is the Python equivalent |
 | `data::from_serialize` and the serde helpers | `DataNode.from_python` takes Python values directly |
 | `TraceParser`, `SelectorBackend`, `Degradable`, `LinkProvider`, `FsProbe` as traits | Generic plumbing: parsers, probes and link providers are accepted as Python objects where it matters (`StackTrace.parse(parsers=...)`, `PathView(probe=...)`) |

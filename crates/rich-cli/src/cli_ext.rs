@@ -1,7 +1,10 @@
-//! Optional CLI conveniences, kept outside the faithful command parser.
+//! Optional CLI conveniences, kept outside the faithful command parser:
+//! the binary's own `--gif-mode` and `--encoding` options. In rs-rich-ext
+//! (`rich_ext::cli`) until 0.1.0 (#952 item 3); help text for one
+//! executable, so it lives with that executable.
 
-use crate::cli_doc::ArgSpec;
-use crate::encoding::Encoding;
+use rich_ext::cli_doc::ArgSpec;
+use rich_ext::encoding::Encoding;
 
 /// Options owned by the extension layer; the executable supplies input/mode facts.
 #[derive(Default, Clone)]
@@ -10,10 +13,9 @@ pub struct CliExtensions {
     gif_blocks: Option<bool>,
 }
 
-pub const HELP: &str = "        --gif-mode M With --gif: ascii (default) or blocks (half-block pixels).\n                     Blocks fall back to ASCII without color or when piped.\n        --encoding E Explicit text encoding: utf-8, utf-16 (BOM required),\n                     utf-16le or utf-16be. Strict; files, stdin and URLs only.";
-
 /// The extension options as [`ArgSpec`]s, for help, completions and docs.
-/// Carries the same text as [`HELP`], which is kept for compatibility.
+/// (rs-rich-ext's `cli::HELP`, the same text preformatted, did not move:
+/// the help is rendered from these.)
 pub fn arg_specs() -> Vec<ArgSpec> {
     vec![
         ArgSpec::option("gif-mode")
@@ -79,7 +81,6 @@ mod tests {
     fn arg_specs_match_the_options_parse_option_consumes() {
         for spec in arg_specs() {
             let long = spec.primary();
-            assert!(HELP.contains(&long), "{long} missing from HELP");
             let value = spec.choice_list()[0].value.clone();
             let rest = [value];
             let mut iter = rest.iter();

@@ -79,7 +79,6 @@ pub mod badge;
 pub mod cancel;
 pub mod capabilities;
 pub mod chart;
-pub mod cli;
 pub mod clipboard;
 // Rendered lines or a screen selection as Markdown, HTML or text (#370).
 pub mod copy_as;
