@@ -81,6 +81,18 @@ def release_entries(text):
     return crates, list(crates.values())[-1]
 
 
+# Internal crates required at exactly their version (`=X.Y.Z`), not with a
+# caret: rs-rich-ext pins rs-rich-macros, whose expansions name items only
+# that rs-rich-ext version has (#951 item 6), as serde pins serde_derive.
+# The two are released together.
+EXACT = ("rs-rich-macros",)
+
+
+def requirement(name, version):
+    """The workspace requirement a crate at `version` must have."""
+    return f"={version}" if name in EXACT else version
+
+
 def select(tag, metadata, root, wanted=None, releases=None):
     """The {crate: version} a tag publishes, checked against the manifests and
     the internal requirements. A release tag publishes `wanted` (the gate's
@@ -134,7 +146,7 @@ def select(tag, metadata, root, wanted=None, releases=None):
                  "rs-rich-marketplace", "rs-rich-acp"):
         key = name.removeprefix("rs-")
         dependency = requirements.get(key, {})
-        expected = packages[name]["version"]
+        expected = requirement(name, packages[name]["version"])
         if dependency.get("package") != name or dependency.get("version") != expected:
             errors.append(f"workspace dependency {key}: expected package {name}, version {expected}")
     if errors:

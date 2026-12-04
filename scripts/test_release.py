@@ -25,7 +25,7 @@ def workspace():
     ]
     metadata = {"packages": packages, "workspace_members": list(NAMES)}
     root = {"workspace": {"dependencies": {
-        name.removeprefix("rs-"): {"package": name, "version": "0.0.2"}
+        name.removeprefix("rs-"): {"package": name, "version": release.requirement(name, "0.0.2")}
         for name in NAMES if name != "rs-rich-cli"
     }}}
     return metadata, root
@@ -45,7 +45,8 @@ class SelectionTests(unittest.TestCase):
                 metadata, root = workspace()
                 next(p for p in metadata["packages"] if p["name"] == name)["version"] = "0.0.3"
                 if name != "rs-rich-cli":
-                    root["workspace"]["dependencies"][name.removeprefix("rs-")]["version"] = "0.0.3"
+                    root["workspace"]["dependencies"][name.removeprefix("rs-")]["version"] = \
+                        release.requirement(name, "0.0.3")
                 self.assertEqual(release.select(f"{name}-v0.0.3", metadata, root), {name: "0.0.3"})
                 with self.assertRaises(ValueError):
                     release.select("v0.0.3", metadata, root)
@@ -78,6 +79,23 @@ class SelectionTests(unittest.TestCase):
         package(metadata, "rs-rich-art")["version"] = "0.0.3"
         with self.assertRaisesRegex(ValueError, "rich-art"):
             release.select("rs-rich-art-v0.0.3", metadata, root)
+
+    def test_macros_are_pinned_exactly(self):
+        # #951 item 6: rs-rich-ext requires rs-rich-macros at `=X.Y.Z`.
+        metadata, root = workspace()
+        self.assertEqual(root["workspace"]["dependencies"]["rich-macros"]["version"], "=0.0.2")
+        self.assertEqual(release.select("rs-rich-macros-v0.0.2", metadata, root), {"rs-rich-macros": "0.0.2"})
+        root["workspace"]["dependencies"]["rich-macros"]["version"] = "0.0.2"
+        with self.assertRaisesRegex(ValueError, "workspace dependency rich-macros: expected package "
+                                                "rs-rich-macros, version =0.0.2"):
+            release.select("rs-rich-macros-v0.0.2", metadata, root)
+
+    def test_the_repository_pins_its_macros_exactly(self):
+        root = Path(__file__).resolve().parent.parent
+        workspace_manifest = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))
+        macros = tomllib.loads((root / "crates/rich-macros/Cargo.toml").read_text(encoding="utf-8"))
+        version = macros["package"]["version"]
+        self.assertEqual(workspace_manifest["workspace"]["dependencies"]["rich-macros"]["version"], f"={version}")
 
     def test_a_release_tag_selects_what_the_gate_handed_it_in_order(self):
         metadata, root = workspace()
