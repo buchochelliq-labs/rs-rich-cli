@@ -138,6 +138,12 @@ pub trait RenderEnvironment: Send + Sync {
     fn capabilities(&self) -> TargetCapabilities;
 }
 
+mod sealed {
+    /// Only this crate implements [`ConsoleEnvironment`](super::ConsoleEnvironment).
+    pub trait Sealed {}
+    impl Sealed for rich::Console {}
+}
+
 /// The value [`ConsoleEnvironment`] keeps in a console's extension slot.
 struct EnvironmentSlot(Arc<dyn RenderEnvironment>);
 
@@ -145,7 +151,10 @@ struct EnvironmentSlot(Arc<dyn RenderEnvironment>);
 ///
 /// Implemented for [`Console`] over core's per-console extension slot, so a
 /// console's clones share it.
-pub trait ConsoleEnvironment {
+///
+/// Sealed: only [`Console`] implements it, so a method can be added in a
+/// minor release.
+pub trait ConsoleEnvironment: sealed::Sealed {
     /// Attach `value` as the console's environment; `None` removes it.
     fn set_render_environment(&mut self, value: Option<Arc<dyn RenderEnvironment>>);
     /// The console's environment, if one is attached.
