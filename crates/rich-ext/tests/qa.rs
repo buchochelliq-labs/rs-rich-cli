@@ -5,12 +5,12 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{
     ColorSystem, Console, ConsoleOptions, Overflow, Panel, Renderable, Segment, Style, Table, Text,
     Theme,
 };
 use rich_ext::capabilities::{Capabilities, ColorDepth, MapEnvironment, Overrides};
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::qa::bench::{
     Bench, BenchRun, CompareOptions, ComparisonView, Measurement, Verdict, bench_renderable_with,
     compare,

@@ -91,21 +91,23 @@ use rich::r#box::{Box as BoxSet, DOUBLE, HEAVY_HEAD, SQUARE};
 use rich::cells::cell_len;
 use rich::markdown::Markdown;
 use rich::measure::Measurement;
-use rich::protocol::{LineRenderable, OwnedTableRows};
+use rich::protocol::LineRenderable;
 use rich::text::Text;
 use rich::{
     Align, AnsiDecoder, Bar, ColorSystem, Columns, Console, ConsoleOptions, Constrain, Control,
     DEFAULT_TERMINAL_THEME, Highlighter, HorizontalAlign, ISO8601Highlighter, Json, Justify,
     Layout, Live, LiveRender, LogLevel, LogRender, Padding, Panel, Pretty, Progress, ProgressBar,
-    ProgressColumn, Renderable, Rule, Segment, Spinner, Status, Style, Styled, Syntax, Table,
-    Traceback, Tree, filesize,
+    ProgressColumn, Renderable, Rule, Segment, Spinner, Status, Style, Styled, Syntax, Table, Tree,
+    filesize,
 };
 use rich_data::csv::{Dialect, has_header, read_rows, sniff};
 use rich_data::infer::{InferredType, Inferrer};
 use rich_ext::ConsoleExt;
+use rich_ext::Traceback;
 use rich_ext::cli::CliExtensions;
 use rich_ext::encoding::{Encoding, has_utf16_bom};
 use rich_ext::sanitize_terminal_controls;
+use rich_ext::table::OwnedTableRows;
 
 /// Boxed `Text` helper to cut down on `Box::new(Text::new(...))` noise.
 fn text(content: &str) -> Box<dyn Renderable> {
@@ -5149,7 +5151,7 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
                 || cli.auto_pager;
             let json = json.expect("json parsed above").no_wrap(nested);
             #[cfg(feature = "json-escape-safe")]
-            let json = json.escape_safe(true);
+            let json = rich_ext::json::EscapeSafeJson::new(json).no_wrap(nested);
             let fit = measure_rendered(&console, &json);
             (Box::new(json), Some(fit))
         }
@@ -6317,7 +6319,7 @@ fn run_image(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
         return fail(cli, ExitClass::Input, message);
     }
     if export.any_file() {
-        use rich::protocol::RenderEnvironment;
+        use rich_ext::environment::RenderEnvironment;
         use rich_ext::target::{RenderTarget, TargetKind, TargetOverrides};
         let mut caps = render_target::observe(console, TargetOverrides::default()).capabilities;
         caps.color_system = if cli.no_color {

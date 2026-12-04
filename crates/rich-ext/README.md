@@ -58,7 +58,7 @@ MIT.
 ### Explicit render destinations
 
 `target::RenderTarget` constructs a fully configured console from
-`rich::protocol::TargetCapabilities` and a theme. It never detects the process
+`rich_ext::environment::TargetCapabilities` and a theme. It never detects the process
 terminal. `segments` and `text` apply destination policy: plain streams strip
 colour, links and controls; capture and HTML/SVG disable interactive protocols.
 A zero-sized viewport returns empty without rendering children. An attached

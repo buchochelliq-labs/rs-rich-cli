@@ -1,8 +1,8 @@
 //! The graphics side channel in `LiveCoordinator`: placements are drawn
 //! after the cells, redrawn when the cells under them are repainted, never
 //! drawn without a terminal, and released when the coordinator finishes.
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Segment, Theme};
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::{
     frame::{Frame, Graphic, Placement, PlacementSource},
     live::LiveCoordinator,

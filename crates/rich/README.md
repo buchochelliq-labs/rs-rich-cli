@@ -42,8 +42,8 @@ Text
 Renderables
 : `Panel`, `Table`, `Tree`, `Layout`, `Columns`, `Align`, `Padding`,
   `Constrain`, `Rule`, `Bar`, `ProgressBar`, `Progress`, `Spinner`, `Status`,
-  `Markdown` (including GFM tables), `Syntax`, `Json`, `Pretty`, `Traceback`,
-  `LogRender`.
+  `Markdown` (including GFM tables), `Syntax`, `Json`, `Pretty`, `LogRender`.
+  (A Rust error `Traceback` is in rs-rich-ext: it is not a port.)
 
 Live output
 : `Live` for in-place redraw — both a deterministic manual-refresh flow and a

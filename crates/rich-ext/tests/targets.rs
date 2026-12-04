@@ -1,5 +1,5 @@
-use rich::protocol::{ConsoleEnvironment, RenderEnvironment, Support, TargetCapabilities};
 use rich::{ColorSystem, Console, ConsoleOptions, Renderable, Segment, Style, Text, Theme};
+use rich_ext::environment::{ConsoleEnvironment, RenderEnvironment, Support, TargetCapabilities};
 use rich_ext::target::{RenderTarget, TargetKind};
 
 fn target(kind: TargetKind, width: usize, height: usize) -> RenderTarget {

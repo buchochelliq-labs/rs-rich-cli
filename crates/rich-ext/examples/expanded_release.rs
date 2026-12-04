@@ -1,6 +1,6 @@
 //! Write a real diagnostic/layout SVG and HTML to the requested directory.
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Text, Theme};
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::{
     diagnostic::{Diagnostic, SourceSnippet},
     event::{EventContext, EventView, Message, Severity, StructuredEvent, Value},

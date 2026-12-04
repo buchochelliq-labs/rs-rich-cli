@@ -22,7 +22,7 @@ diff instead of a merge.
 
 So the rule is: **the core never learns about our features.** Our additions
 live in `rs-rich-ext` and reach the core only through its public API and a few
-extension-point traits (`Renderable`, `Highlighter`, `RenderEnvironment`).
+extension-point traits (`Renderable`, `Highlighter`, `ConsoleExtensions`).
 The dependency only goes one way:
 
 ```text

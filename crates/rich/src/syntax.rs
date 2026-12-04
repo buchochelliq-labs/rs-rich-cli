@@ -24,9 +24,6 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-#[cfg(feature = "syntax-cache")]
-#[path = "syntax_cache.rs"]
-mod cache;
 #[cfg(feature = "syntax")]
 #[path = "syntax_syntect.rs"]
 mod syntect_adapter;

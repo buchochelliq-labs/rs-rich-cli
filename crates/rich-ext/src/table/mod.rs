@@ -21,6 +21,8 @@
 //! * [`virtualized`]: [`VirtualTable`], one window of a large row source
 //!   ([`VirtualRows`]) with fixed or sampled column widths, in constant
 //!   memory.
+//! * [`OwnedTableRows`]: rows of owned strings moved into a core `Table`
+//!   without cloning a cell.
 //!
 //! ```
 //! use rich::{Console, Justify};
@@ -51,6 +53,7 @@
 
 pub mod data;
 pub mod group;
+mod owned;
 pub mod plain;
 pub mod rules;
 pub mod sort;
@@ -66,6 +69,7 @@ use rich::{ColumnOptions, Console, Justify, Style, Table, Text};
 
 pub use data::TableData;
 pub use group::{Aggregate, Group, GroupBy};
+pub use owned::OwnedTableRows;
 pub use plain::{PlainRows, PlainTree};
 pub use rules::{ColumnRef, Comparison, ResolvedRules, RuleError, StyleRule, StyleRules, Target};
 pub use sort::{Compare, Order, SortKey};

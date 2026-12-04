@@ -15,8 +15,8 @@
 //! - Text: [`text`], [`cells`], [`wrap`], [`emoji`], [`highlighter`], [`ansi`].
 //! - Renderables: [`panel`], [`table`], [`tree`], [`layout`], [`columns`],
 //!   [`align`], [`padding`], [`constrain`], [`rule`], [`bar`], [`markdown`],
-//!   [`syntax`], [`json`], [`pretty`], [`scope`], [`traceback`],
-//!   [`log_render`].
+//!   [`syntax`], [`json`], [`pretty`], [`scope`], [`log_render`].
+//!   (`rich_ext::traceback` renders Rust errors; it is not a port.)
 //! - Live output: [`live`], [`progress`] (with [`track`]), [`progress_bar`],
 //!   [`spinner`], [`status`].
 //! - Input and paging: [`prompt`], [`pager`].
@@ -34,8 +34,9 @@
 //!   renders as plain code in the same layout. Use
 //!   `default-features = false, features = ["code", "markdown"]` to keep
 //!   `Syntax` and `Markdown` without syntect and its dependencies.
-//! - `syntax-cache`, `onig`, `json-escape-safe`: opt-in divergences, see
-//!   `docs/DIVERGENCES.md`.
+//! - `onig`: Oniguruma (C) as syntect's regex engine, an opt-in divergence
+//!   (`docs/DIVERGENCES.md` §26). The parse cache and escape-safe JSON that
+//!   were core features before 0.1.0 are rs-rich-ext's now.
 //!
 //! Most modules are partial ports of their upstream counterpart; the per-module
 //! status and parity evidence are in `docs/PORTING.md`.
@@ -79,7 +80,7 @@ pub mod progress;
 pub mod progress_bar;
 pub mod prompt;
 pub mod protocol;
-pub mod pyformat;
+mod pyformat;
 pub mod ratio;
 pub mod region;
 mod repr_patterns;
@@ -99,7 +100,6 @@ pub mod table;
 pub mod terminal_theme;
 pub mod text;
 pub mod theme;
-pub mod traceback;
 pub mod tree;
 pub mod wrap;
 
@@ -108,6 +108,12 @@ pub mod wrap;
 /// name allocates nothing), and a `&str` when read. Re-exported from
 /// [`compact_str`](https://docs.rs/compact_str).
 pub use compact_str::CompactString;
+
+/// Python's `repr(float)`: the shortest string that round-trips, in Python's
+/// spelling (`1e+16`, `inf`, `nan`). A port helper for `Json` and `Pretty`,
+/// reachable for rs-rich-ext only; not part of the public API.
+#[doc(hidden)]
+pub use crate::pyformat::float_repr;
 
 // A small, curated prelude mirroring the most-used names from `rich`'s top level.
 pub use crate::align::{Align, HorizontalAlign, VerticalAlign, VerticalCenter};
@@ -166,5 +172,4 @@ pub use crate::terminal_theme::{
 };
 pub use crate::text::Text;
 pub use crate::theme::Theme;
-pub use crate::traceback::Traceback;
 pub use crate::tree::Tree;

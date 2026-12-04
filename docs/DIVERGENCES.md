@@ -155,7 +155,7 @@ open ones are **permanent**, each for the reason in its entry:
 
 ### 8. ~~`Json` — exotic number formatting differs from CPython~~ (resolved in 0.0.11)
 - Floats are now written with a port of Python's `float.__repr__`
-  (`rich::pyformat::float_repr`), as `json.dumps` does: shortest round-trip
+  (a port of `float.__repr__`, `pyformat::float_repr`), as `json.dumps` does: shortest round-trip
   digits, exponent form below `1e-4` and from `1e16`, and `e+NN`/`e-NN`
   padding (`1e+20`, `1e-07`). Golden `json_python_floats` pins it against
   rich 15.0.0, alongside `json_python_numbers` for integers and Infinity.
@@ -463,10 +463,12 @@ open ones are **permanent**, each for the reason in its entry:
     targets Python-repr spellings, Rust-specific tokens differ — `true`/`false`
     (vs `True`/`False`) are left unstyled — and there is no field/attribute
     introspection (`inspect`). No golden test; verified functionally.
-  - `Traceback` (`traceback.rs`) renders an error's message and its
+  - `Traceback` renders an error's message and its
     `Error::source()` chain (`Caused by:`) in a red-bordered panel. There are no
     stack frames or source snippets — Rust errors don't carry them (pair with
     `std::backtrace::Backtrace` at the call site if you want a frame list).
+    Since it is not a port, it lives in rs-rich-ext (`rich_ext::traceback`,
+    moved out of core in 0.1.0, #949); core has no `traceback` module.
   - `LogRender` (`log_render.rs`) is now a faithful port of `_log_render.py`
     (golden `log_render.tsv`), except that it takes the time already formatted
     rather than a `datetime` and a `strftime` format. `rich-ext`'s `RichHandler`
@@ -1044,12 +1046,16 @@ open ones are **permanent**, each for the reason in its entry:
 
 ### 22. Escape-safe JSON presentation (`json-escape-safe`)
 
-This Cargo feature is **off by default** in both `rs-rich` and `rs-rich-cli`.
-The default build keeps Python rich 15.0.0 folding and cropping, including
-boundaries inside escapes. Enable with `cargo build -p rs-rich-cli --features
-json-escape-safe`. Library callers additionally opt in with
-`Json::new(input)?.escape_safe(true)`; enabling the feature alone leaves existing
-library calls unchanged.
+This lives in **rs-rich-ext**, not in core: `rich_ext::json::EscapeSafeJson`,
+behind rs-rich-ext's off-by-default `json-escape-safe` feature (it was
+rs-rich's own feature, and `Json::escape_safe`, until 0.1.0; #949 moved it
+out, built on `Json`'s public API with no new core hook). rs-rich's `Json`
+always keeps Python rich 15.0.0 folding and cropping, including boundaries
+inside escapes. rs-rich-cli's off-by-default `json-escape-safe` feature
+forwards to rs-rich-ext's, and then wraps `rich -j` documents in
+`EscapeSafeJson`: `cargo build -p rs-rich-cli --features json-escape-safe`.
+Library callers opt in by wrapping a document:
+`EscapeSafeJson::new(Json::new(input)?)`.
 
 Opted-in rendering groups short escapes and `\uXXXX` when they fit the available
 width. Cropping stops before an incomplete escape. Folding recalculates each
@@ -1060,7 +1066,7 @@ Cropping remains intentionally lossy presentation output. This behavior requires
 JSON lexical context unavailable in generic Text rendering. Remove this special
 handling if upstream adopts the same escape-aware layout.
 - **Verdict (0.0.22): permanent.** Off by default; the default build is
-  unchanged.
+  unchanged. Since 0.1.0 it is an rs-rich-ext feature, so core has none.
 
 ## Explicit text encoding extension (0.0.4 development)
 
@@ -1073,24 +1079,31 @@ dependency on extensions. See [encoding policy](troubleshooting.md#text-encoding
 ### 23. Optional syntax parse reuse (`syntax-cache`)
 
 - **Default:** the faithful mirror uses Syntect's normal `HighlightLines` path.
-- **Opt-in:** the `syntax-cache` Cargo feature enables repository-specific repeated-line
-  parsing reuse. It is off by default in both `rs-rich` and `rs-rich-cli`; the CLI
-  feature forwards to core. The helper lives in a separately gated module.
+  Core has no cache and no `syntax-cache` feature (since 0.1.0, #949).
+- **Opt-in:** rs-rich-ext's off-by-default `syntax-cache` feature adds
+  `rich_ext::syntax_cache::CachingSyntectHighlighter`, a `CodeHighlighter`
+  with repository-specific repeated-line parsing reuse, installed on a console
+  through core's `ConsoleCodeHighlighting` seam. With the feature on, the
+  extension registry's `syntect` highlighter is the caching one. rs-rich-cli's
+  `syntax-cache` feature forwards to rs-rich-ext's. It highlights exactly as
+  core's `SyntectHighlighter` (same grammars, themes, spans and styles; a
+  test compares the two theme by theme).
 - **Scope:** exact repeated lines may reuse operations only when their before/after
   parser state equals one reference captured after a first line of at most 4096
   bytes. A longer first line disables caching. No later live state is cloned,
   and cache entries contain operations rather than captured states. This prevents
-  a large heredoc opener from being copied once per body line.
+  a large heredoc opener from being copied once per body line. The `ansi_dark`
+  and `ansi_light` themes go to `SyntectHighlighter` uncached.
 - **Limits:** at most 64 lines, each at most 4096 bytes and 256 operations. The
   source and rendered output still allocate memory. Results are workload-specific;
   varied source may see no gain. Grammars, themes and live highlight-state updates
   remain unchanged. Differential tests and native export comparisons verify output.
-- **Adapters:** the cache belongs to the syntect adapter only; another
+- **Adapters:** the cache is a syntect highlighter of its own; another
   `CodeHighlighter` (such as lumis) is unaffected by the feature.
 - **Enable:** `cargo build -p rs-rich-cli --release --features syntax-cache`.
   See [benchmarks](benchmarks.md#004-repeated-source-syntax-results).
 - **Verdict (0.0.22): permanent.** Off by default; the default build is
-  unchanged.
+  unchanged. Since 0.1.0 it is an rs-rich-ext feature, so core has none.
 
 ### 26. Optional Oniguruma regex engine (`onig`)
 

@@ -1,0 +1,111 @@
+//! A console's render environment: what the destination it renders for can
+//! show, for renderables nested anywhere in the output.
+//!
+//! Not part of upstream `rich`. These types lived in core's `protocol`
+//! module until 0.1.0 (#949); core now keeps only a generic per-console slot
+//! ([`rich::protocol::ConsoleExtensions`]), and this module defines what goes
+//! in it. [`RenderTarget`](crate::target::RenderTarget) attaches itself as
+//! its consoles' environment; image and diagram renderers read it to choose
+//! between pixels and text.
+
+use std::sync::Arc;
+
+use rich::Console;
+use rich::color::ColorSystem;
+use rich::protocol::ConsoleExtensions;
+
+/// Evidence for an optional output protocol; inference is not confirmation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Support {
+    /// The destination cannot show it.
+    Unsupported,
+    /// Detection suggests the destination shows it, without confirming it.
+    Inferred,
+    /// The destination is known to show it.
+    Confirmed,
+}
+
+/// Immutable destination capabilities supplied by an extension. No detection or I/O.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TargetCapabilities {
+    /// Width in cells.
+    pub width: usize,
+    /// Height in lines.
+    pub height: usize,
+    /// The colours it shows; `None` for none.
+    pub color_system: Option<ColorSystem>,
+    /// Whether it is an interactive terminal (cursor control, graphics).
+    pub interactive: bool,
+    /// Whether it shows Unicode (box drawing, emoji) rather than ASCII only.
+    pub unicode: bool,
+    /// Whether it shows OSC 8 hyperlinks.
+    pub hyperlinks: bool,
+    /// Whether it shows Sixel graphics.
+    pub sixel: Support,
+}
+
+/// Optional context shared by nested renderables without changing their protocol.
+///
+/// Meant to be implemented: by [`RenderTarget`](crate::target::RenderTarget),
+/// and by any type that describes a destination.
+pub trait RenderEnvironment: Send + Sync {
+    /// What the destination can show.
+    fn capabilities(&self) -> TargetCapabilities;
+}
+
+/// The value [`ConsoleEnvironment`] keeps in a console's extension slot.
+struct EnvironmentSlot(Arc<dyn RenderEnvironment>);
+
+/// Attach/query a per-console immutable render environment.
+///
+/// Implemented for [`Console`] over core's per-console extension slot, so a
+/// console's clones share it.
+pub trait ConsoleEnvironment {
+    /// Attach `value` as the console's environment; `None` removes it.
+    fn set_render_environment(&mut self, value: Option<Arc<dyn RenderEnvironment>>);
+    /// The console's environment, if one is attached.
+    fn render_environment(&self) -> Option<&dyn RenderEnvironment>;
+}
+
+impl ConsoleEnvironment for Console {
+    fn set_render_environment(&mut self, value: Option<Arc<dyn RenderEnvironment>>) {
+        self.set_extension(value.map(EnvironmentSlot));
+    }
+
+    fn render_environment(&self) -> Option<&dyn RenderEnvironment> {
+        self.extension::<EnvironmentSlot>().map(|slot| &*slot.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Fixed(usize);
+
+    impl RenderEnvironment for Fixed {
+        fn capabilities(&self) -> TargetCapabilities {
+            TargetCapabilities {
+                width: self.0,
+                height: 24,
+                color_system: None,
+                interactive: false,
+                unicode: true,
+                hyperlinks: false,
+                sixel: Support::Unsupported,
+            }
+        }
+    }
+
+    #[test]
+    fn environment_rides_on_the_console_and_its_clones() {
+        let mut console = Console::new();
+        assert!(console.render_environment().is_none());
+        console.set_render_environment(Some(Arc::new(Fixed(80))));
+        let clone = console.clone();
+        assert_eq!(clone.render_environment().unwrap().capabilities().width, 80);
+        console.set_render_environment(None);
+        assert!(console.render_environment().is_none());
+        assert!(clone.render_environment().is_some());
+    }
+}

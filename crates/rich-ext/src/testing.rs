@@ -2,8 +2,8 @@
 #[cfg(feature = "syntax")]
 pub mod conformance;
 
+use crate::environment::RenderEnvironment;
 use crate::target::RenderTarget;
-use rich::protocol::RenderEnvironment;
 use rich::{Renderable, Segment};
 use serde::{Deserialize, Serialize};
 

@@ -258,7 +258,7 @@ care about. `RenderCapabilities::from_console` reads them off a console:
 
 ![Strict rendering output and what Auto resolves to](../../media/guide/guide_images-programmatic.svg)
 
-A console with an attached `rich::protocol::RenderEnvironment` (as the CLI
+A console with an attached `rich_ext::environment::RenderEnvironment` (as the CLI
 uses) is honoured by `render`; `render_with_environment` takes one explicitly.
 Through an environment, `Auto` picks ASCII when Unicode is unavailable.
 

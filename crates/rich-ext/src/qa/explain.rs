@@ -22,8 +22,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::environment::{RenderEnvironment, Support, TargetCapabilities};
 use rich::color::ColorType;
-use rich::protocol::{RenderEnvironment, Support, TargetCapabilities};
 use rich::{Color, ColorSystem, Console, ConsoleOptions, Renderable, Segment, Table, Text};
 use serde::{Deserialize, Serialize};
 

@@ -34,8 +34,8 @@ pub mod stress;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
+use crate::environment::{Support, TargetCapabilities};
 use rich::cells::cell_len;
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{Console, ConsoleOptions, Renderable, Segment, Theme};
 
 use crate::capabilities::ColorDepth;

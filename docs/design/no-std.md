@@ -92,7 +92,7 @@ equivalent:
 | `std::thread` (`current`, `spawn`, `ThreadId`) | `console.rs`, `progress.rs`, `live.rs`, `tree.rs` | 12 |
 | `std::time::Instant` | `console.rs` (`monotonic`, the default `get_time`), `progress.rs`, `live.rs` | 3 |
 | `std::fs`, `std::process`, `std::panic::catch_unwind` | `progress.rs`, `theme.rs`, `pager.rs`, `console.rs`, `live.rs` | 15 |
-| `HashMap` and `HashSet` with the default (random) hasher | `console.rs`, `json.rs`, `theme.rs`, `syntax_cache.rs` | 9 |
+| `HashMap` and `HashSet` with the default (random) hasher | `console.rs`, `json.rs`, `theme.rs` | 9 |
 
 The modules an `alloc` layer would want are close to clean on their own:
 `segment.rs` uses only `std::mem`, `style.rs` only `mem` and `hash`, and

@@ -1,9 +1,9 @@
 //! Transient notifications and status messages (#392).
 use std::time::Duration;
 
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Console, Renderable, Segment, Theme};
 use rich_ext::a11y::{Status, SymbolSet};
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::live::LiveCoordinator;
 use rich_ext::notify::{Notification, Notifications, ToastStyle};
 use rich_ext::target::{RenderTarget, TargetKind};

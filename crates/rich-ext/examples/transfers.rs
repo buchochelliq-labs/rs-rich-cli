@@ -11,11 +11,11 @@
 use std::io::IsTerminal;
 use std::time::{Duration, Instant};
 
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Console};
 use rich_ext::a11y::AccessibilityPolicy;
 use rich_ext::capabilities::SystemEnvironment;
 use rich_ext::countdown::{Backoff, CountdownWait, Motion};
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::live::{LiveCoordinator, LiveError};
 use rich_ext::notify::{Notification, Notifications};
 use rich_ext::target::{RenderTarget, TargetKind};

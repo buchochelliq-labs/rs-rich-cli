@@ -55,8 +55,8 @@
 //! `RICH_HEIGHT`. Booleans also accept `true/false/yes/no/on/off`. Invalid values
 //! are ignored and listed in [`Report::warnings`].
 
+use crate::environment::{Support, TargetCapabilities};
 use crate::target::{CapabilityOrigin, DetectedCapabilities, TargetObservations};
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Console, ConsoleOptions, Renderable, Segment, Table, Text};
 use std::collections::BTreeMap;
 use std::io::IsTerminal;

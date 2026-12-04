@@ -6,10 +6,10 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Console, Panel, Renderable, Table, Text, Theme};
 use rich_ext::ConsoleExt;
 use rich_ext::capabilities::ColorDepth;
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::qa::bench::{
     BenchRun, CompareOptions, ComparisonView, Measurement, bench_renderable, compare,
 };

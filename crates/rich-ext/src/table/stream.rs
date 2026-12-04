@@ -50,7 +50,7 @@
 //! table into its region after each batch of changes:
 //!
 //! ```
-//! use rich::protocol::{Support, TargetCapabilities};
+//! use rich_ext::environment::{Support, TargetCapabilities};
 //! use rich::Theme;
 //! use rich_ext::live::LiveCoordinator;
 //! use rich_ext::table::{Column, StreamingTable, Window};

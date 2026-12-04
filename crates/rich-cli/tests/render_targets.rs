@@ -1,8 +1,8 @@
 #[cfg(feature = "art")]
 mod images {
-    use rich::protocol::{RenderEnvironment, Support, TargetCapabilities};
     use rich::{ColorSystem, Panel, Theme};
     use rich_art::{ImageArt, ImageMode};
+    use rich_ext::environment::{RenderEnvironment, Support, TargetCapabilities};
     use rich_ext::target::{RenderTarget, TargetKind};
     fn target(kind: TargetKind) -> RenderTarget {
         RenderTarget::new(

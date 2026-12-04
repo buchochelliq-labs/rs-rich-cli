@@ -38,7 +38,7 @@ So the ext crate separates **observing** from **rendering**:
 --8<-- "crates/rich-ext/examples/guide_live_layout.rs:target"
 ```
 
-`TargetCapabilities` is plain data from the core's `protocol` module: `width`,
+`TargetCapabilities` is plain data from rs-rich-ext's `environment` module: `width`,
 `height`, `color_system`, `interactive`, `unicode`, `hyperlinks` and `sixel`.
 `TargetKind` then applies a policy on top:
 
@@ -339,4 +339,4 @@ smaller versions; `live_regions -- --script` drives a coordinator from stdin.
 - API: [`target`](https://docs.rs/rs-rich-ext/latest/rich_ext/target/index.html),
   [`layout`](https://docs.rs/rs-rich-ext/latest/rich_ext/layout/index.html),
   [`live`](https://docs.rs/rs-rich-ext/latest/rich_ext/live/index.html),
-  [`TargetCapabilities`](https://docs.rs/rs-rich/latest/rich/protocol/struct.TargetCapabilities.html).
+  [`TargetCapabilities`](https://docs.rs/rs-rich-ext/latest/rich_ext/environment/struct.TargetCapabilities.html).

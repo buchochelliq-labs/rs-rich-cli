@@ -63,7 +63,7 @@ fn narrow_typed_events_preserve_values_without_hidden_clock() {
 
 #[test]
 fn destination_exports_keep_themed_severity_and_order() {
-    use rich::protocol::{Support, TargetCapabilities};
+    use rich_ext::environment::{Support, TargetCapabilities};
     use rich_ext::target::{RenderTarget, TargetKind};
     let mut theme = rich::Theme::default_theme();
     theme.insert(

@@ -452,7 +452,7 @@ pub(crate) fn scalar_text(value: &Value, quote: bool) -> (String, &'static str) 
         Value::Bool(false) => ("false".into(), "json.bool_false"),
         Value::Int(i) => (i.to_string(), "json.number"),
         Value::UInt(u) => (u.to_string(), "json.number"),
-        Value::Float(f) => (rich::pyformat::float_repr(*f), "json.number"),
+        Value::Float(f) => (rich::float_repr(*f), "json.number"),
         Value::String(s) if quote => (quote_str(s), "json.str"),
         Value::String(s) => (escape_controls(s), "json.str"),
         Value::DateTime(s) => (s.clone(), "data.datetime"),

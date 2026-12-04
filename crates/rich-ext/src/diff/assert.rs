@@ -14,7 +14,7 @@
 
 use std::io::IsTerminal;
 
-use rich::protocol::{Support, TargetCapabilities};
+use crate::environment::{Support, TargetCapabilities};
 use rich::{ColorSystem, Console, Renderable};
 use serde::Serialize;
 

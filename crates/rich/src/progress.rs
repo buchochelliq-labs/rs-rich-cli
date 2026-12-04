@@ -11,7 +11,8 @@
 //!
 //! [`Progress::start`] runs the display live on the [`Live`](crate::live::Live)
 //! refresh thread ([`LiveProgress`]); [`LiveProgress::track`] and [`track`]
-//! port `track()`. `TextColumn` format strings use [`pyformat`].
+//! port `track()`. `TextColumn` format strings use a port of Python's
+//! `str.format` (the values it formats are [`FormatValue`]s).
 //!
 //! `transient` and `disable` apply to the live display; [`LiveProgress::wrap_read`]
 //! and [`LiveProgress::open`] port `wrap_file` and `open`.
@@ -24,7 +25,8 @@ use crate::console::{Console, ConsoleOptions, Justify};
 use crate::filesize;
 use crate::progress_bar::ProgressBar;
 use crate::protocol::Renderable;
-use crate::pyformat::{self, FormatValue};
+use crate::pyformat;
+pub use crate::pyformat::FormatValue;
 use crate::segment::Segment;
 use crate::spinner::Spinner;
 use crate::style::{Style, StyleType};

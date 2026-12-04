@@ -302,7 +302,12 @@ fn current_capture(captures: &mut CaptureStacks) -> Option<&mut Vec<Segment>> {
 /// The high-level interface for rendering to a terminal. Mirrors
 /// `rich.console.Console`.
 pub struct Console {
-    render_environment: Option<std::sync::Arc<dyn crate::protocol::RenderEnvironment>>,
+    /// Values extensions keep on the console, one per type (see
+    /// `ConsoleExtensions`); none by default. Core never reads them.
+    extensions: Vec<(
+        std::any::TypeId,
+        std::sync::Arc<dyn std::any::Any + Send + Sync>,
+    )>,
     /// The semantic-region observer (see `ConsoleRegions`); none by default.
     region_sink: Option<std::sync::Arc<dyn crate::protocol::RegionSink>>,
     /// The default code highlighter (see `ConsoleCodeHighlighting`).
@@ -452,7 +457,7 @@ impl Clone for Console {
     /// inside it, as upstream's displays on a single console do.
     fn clone(&self) -> Self {
         Console {
-            render_environment: self.render_environment.clone(),
+            extensions: self.extensions.clone(),
             region_sink: self.region_sink.clone(),
             code_highlighting: self.code_highlighting.clone(),
             color_system: self.color_system,
@@ -2746,7 +2751,7 @@ impl ConsoleBuilder {
         let height = self.height.or_else(|| env_int(env, "LINES"));
         let terminal_size = detect_terminal_size(legacy_windows);
         Console {
-            render_environment: None,
+            extensions: Vec::new(),
             region_sink: None,
             code_highlighting: None,
             color_system,
@@ -2936,15 +2941,20 @@ impl crate::protocol::ConsoleRegions for Console {
     }
 }
 
-impl crate::protocol::ConsoleEnvironment for Console {
-    fn set_render_environment(
-        &mut self,
-        value: Option<std::sync::Arc<dyn crate::protocol::RenderEnvironment>>,
-    ) {
-        self.render_environment = value;
+impl crate::protocol::ConsoleExtensions for Console {
+    fn set_extension<T: std::any::Any + Send + Sync>(&mut self, value: Option<T>) {
+        let key = std::any::TypeId::of::<T>();
+        self.extensions.retain(|(id, _)| *id != key);
+        if let Some(value) = value {
+            self.extensions.push((key, std::sync::Arc::new(value)));
+        }
     }
-    fn render_environment(&self) -> Option<&dyn crate::protocol::RenderEnvironment> {
-        self.render_environment.as_deref()
+    fn extension<T: std::any::Any + Send + Sync>(&self) -> Option<&T> {
+        let key = std::any::TypeId::of::<T>();
+        self.extensions
+            .iter()
+            .find(|(id, _)| *id == key)
+            .and_then(|(_, value)| value.downcast_ref::<T>())
     }
 }
 

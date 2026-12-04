@@ -16,6 +16,33 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   (Cargo's caret holds them to `>=0.1.0, <0.2.0`), and `rs-rich` on PyPI
   is 0.1.0. `rab.yml` names the release 0.1.0.
 
+### rs-rich: the 0.1.0 API review (#949)
+
+The maintainer's decisions of 2026-12-04 on core's public API, item by item.
+Rendered output is unchanged: no golden fixture changed.
+
+**Moved out of core into rs-rich-ext** (not ports; no functionality lost):
+
+- `rich::traceback::Traceback` is `rich_ext::Traceback` (`rich_ext::traceback`).
+- `RenderEnvironment`, `TargetCapabilities` and `Support` are in
+  `rich_ext::environment`, with `ConsoleEnvironment` (`set_render_environment`,
+  `render_environment`) implemented for `Console` there. Core keeps a generic
+  type-keyed per-console slot, `rich::protocol::ConsoleExtensions`
+  (`set_extension::<T>`, `extension::<T>`), that it never reads. rs-rich-art's
+  image features and rs-rich-mermaid's `mmdc` feature now depend on
+  rs-rich-ext (without its defaults) to read the environment.
+- The `syntax-cache` feature is rs-rich-ext's:
+  `rich_ext::syntax_cache::CachingSyntectHighlighter`, a `CodeHighlighter`
+  installed through `ConsoleCodeHighlighting` (the registry's `syntect`
+  highlighter with the feature on). rs-rich-cli's `syntax-cache` forwards to it.
+- The `json-escape-safe` feature is rs-rich-ext's:
+  `rich_ext::json::EscapeSafeJson` wraps a `Json` (was `Json::escape_safe`),
+  built on `Json`'s public API with no new core hook. rs-rich-cli's
+  `json-escape-safe` forwards to it.
+- `OwnedTableRows` is `rich_ext::table::OwnedTableRows`, on `Table::add_row_cells`.
+- `rich::pyformat` is private. `FormatValue` is `rich::progress::FormatValue`;
+  `float_repr` stays reachable, hidden, for rs-rich-ext.
+
 ### Infrastructure: rab v2.4.5
 
 - The vendored release kit moves to rab v2.4.5, the first rab release that rab

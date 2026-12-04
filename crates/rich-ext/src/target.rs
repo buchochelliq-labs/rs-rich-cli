@@ -1,9 +1,7 @@
 //! Explicit destinations for deterministic, nested rendering. No environment probes.
+use crate::environment::{ConsoleEnvironment, RenderEnvironment, Support, TargetCapabilities};
 use crate::frame::Frame;
-use rich::protocol::{
-    CodeHighlighting, ConsoleCodeHighlighting, ConsoleEnvironment, RenderEnvironment, Support,
-    TargetCapabilities,
-};
+use rich::protocol::{CodeHighlighting, ConsoleCodeHighlighting};
 use rich::{Console, Renderable, Segment, Theme};
 use std::sync::Arc;
 

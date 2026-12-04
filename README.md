@@ -164,7 +164,7 @@ markup · `Text` (wrapping, justification incl. full, overflow, spans, `markup()
 `Console` (capture, export to HTML/SVG, paging, control codes) · `Segment` ·
 themes · highlighters · `Table` · `Panel` · `Rule` · `Align` · `Padding` ·
 `Columns` · `Constrain` · `Tree` · `Layout` · `Screen` · `Markdown` · `Syntax` ·
-`JSON` · `Pretty` · `Traceback` · `Progress` (incl. `track()` and
+`JSON` · `Pretty` · `Progress` (incl. `track()` and
 `RenderableColumn`) · `Spinner` · `Status` · `Live` · `LogRender` · `Bar` ·
 `Prompt` · emoji · filesize.
 

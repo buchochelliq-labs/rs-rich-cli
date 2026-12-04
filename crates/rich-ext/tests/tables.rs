@@ -1,7 +1,7 @@
 //! Streaming tables (#259) and table sorting and grouping (#429).
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Console, Justify, Table, Text, Theme};
 use rich_ext::a11y::AccessibleText;
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::live::LiveCoordinator;
 use rich_ext::table::sort::{compare_rows, sort_rows, sorted_indices};
 use rich_ext::table::{

@@ -610,9 +610,9 @@ pub fn rich::console::Console::default() -> Self
 impl rich::protocol::ConsoleCodeHighlighting for rich::console::Console
 pub fn rich::console::Console::code_highlighting(&self) -> core::option::Option<&rich::protocol::CodeHighlighting>
 pub fn rich::console::Console::set_code_highlighting(&mut self, core::option::Option<rich::protocol::CodeHighlighting>)
-impl rich::protocol::ConsoleEnvironment for rich::console::Console
-pub fn rich::console::Console::render_environment(&self) -> core::option::Option<&dyn rich::protocol::RenderEnvironment>
-pub fn rich::console::Console::set_render_environment(&mut self, core::option::Option<alloc::sync::Arc<dyn rich::protocol::RenderEnvironment>>)
+impl rich::protocol::ConsoleExtensions for rich::console::Console
+pub fn rich::console::Console::extension<T: core::any::Any + core::marker::Send + core::marker::Sync>(&self) -> core::option::Option<&T>
+pub fn rich::console::Console::set_extension<T: core::any::Any + core::marker::Send + core::marker::Sync>(&mut self, core::option::Option<T>)
 impl rich::protocol::ConsoleRegions for rich::console::Console
 pub fn rich::console::Console::region_sink(&self) -> core::option::Option<&dyn rich::protocol::RegionSink>
 pub fn rich::console::Console::set_region_sink(&mut self, core::option::Option<alloc::sync::Arc<dyn rich::protocol::RegionSink>>)
@@ -1277,7 +1277,6 @@ impl core::panic::unwind_safe::UnwindSafe for rich::highlighter::ReprHighlighter
 pub mod rich::json
 pub struct rich::json::Json
 impl rich::json::Json
-pub fn rich::json::Json::escape_safe(self, bool) -> Self
 pub fn rich::json::Json::from_data(&serde_json::value::Value, &rich::json::JsonOptions) -> rich::errors::Result<Self>
 pub fn rich::json::Json::new(&str) -> rich::errors::Result<Self>
 pub fn rich::json::Json::no_wrap(self, bool) -> Self
@@ -1990,6 +1989,42 @@ pub fn rich::pretty::py_repr(&rich::pretty::PrettyValue) -> alloc::string::Strin
 pub fn rich::pretty::str_repr(&str) -> alloc::string::String
 pub fn rich::pretty::traverse(&rich::pretty::PrettyValue, rich::pretty::ReprLimits) -> rich::pretty::Node
 pub mod rich::progress
+pub enum rich::progress::FormatValue
+pub rich::progress::FormatValue::Bool(bool)
+pub rich::progress::FormatValue::Float(f64)
+pub rich::progress::FormatValue::Int(i64)
+pub rich::progress::FormatValue::None
+pub rich::progress::FormatValue::Str(alloc::string::String)
+impl core::clone::Clone for rich::progress::FormatValue
+pub fn rich::progress::FormatValue::clone(&self) -> rich::progress::FormatValue
+impl core::cmp::PartialEq for rich::progress::FormatValue
+pub fn rich::progress::FormatValue::eq(&self, &rich::progress::FormatValue) -> bool
+impl core::convert::From<&str> for rich::progress::FormatValue
+pub fn rich::progress::FormatValue::from(&str) -> Self
+impl core::convert::From<alloc::string::String> for rich::progress::FormatValue
+pub fn rich::progress::FormatValue::from(alloc::string::String) -> Self
+impl core::convert::From<bool> for rich::progress::FormatValue
+pub fn rich::progress::FormatValue::from(bool) -> Self
+impl core::convert::From<f64> for rich::progress::FormatValue
+pub fn rich::progress::FormatValue::from(f64) -> Self
+impl core::convert::From<i32> for rich::progress::FormatValue
+pub fn rich::progress::FormatValue::from(i32) -> Self
+impl core::convert::From<i64> for rich::progress::FormatValue
+pub fn rich::progress::FormatValue::from(i64) -> Self
+impl core::convert::From<usize> for rich::progress::FormatValue
+pub fn rich::progress::FormatValue::from(usize) -> Self
+impl core::fmt::Debug for rich::progress::FormatValue
+pub fn rich::progress::FormatValue::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for rich::progress::FormatValue
+impl<T: core::convert::Into<rich::progress::FormatValue>> core::convert::From<core::option::Option<T>> for rich::progress::FormatValue
+pub fn rich::progress::FormatValue::from(core::option::Option<T>) -> Self
+impl core::marker::Freeze for rich::progress::FormatValue
+impl core::marker::Send for rich::progress::FormatValue
+impl core::marker::Sync for rich::progress::FormatValue
+impl core::marker::Unpin for rich::progress::FormatValue
+impl core::marker::UnsafeUnpin for rich::progress::FormatValue
+impl core::panic::unwind_safe::RefUnwindSafe for rich::progress::FormatValue
+impl core::panic::unwind_safe::UnwindSafe for rich::progress::FormatValue
 pub enum rich::progress::ProgressColumn
 pub rich::progress::ProgressColumn::Bar
 pub rich::progress::ProgressColumn::BarWith(rich::progress::BarColumn)
@@ -2087,7 +2122,7 @@ impl<W> !core::panic::unwind_safe::UnwindSafe for rich::progress::LiveProgress<W
 pub struct rich::progress::Progress
 impl rich::progress::Progress
 pub fn rich::progress::Progress::add_task(&mut self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<core::option::Option<f64>>, f64) -> rich::progress::TaskId
-pub fn rich::progress::Progress::add_task_with<K: core::convert::Into<alloc::string::String>, V: core::convert::Into<rich::pyformat::FormatValue>>(&mut self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<core::option::Option<f64>>, f64, bool, impl core::iter::traits::collect::IntoIterator<Item = (K, V)>) -> rich::progress::TaskId
+pub fn rich::progress::Progress::add_task_with<K: core::convert::Into<alloc::string::String>, V: core::convert::Into<rich::progress::FormatValue>>(&mut self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<core::option::Option<f64>>, f64, bool, impl core::iter::traits::collect::IntoIterator<Item = (K, V)>) -> rich::progress::TaskId
 pub fn rich::progress::Progress::add_unstarted_task(&mut self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<core::option::Option<f64>>, f64) -> rich::progress::TaskId
 pub fn rich::progress::Progress::advance(&mut self, rich::progress::TaskId, f64)
 pub fn rich::progress::Progress::clock(self, impl core::ops::function::Fn() -> f64 + core::marker::Send + core::marker::Sync + 'static) -> Self
@@ -2160,7 +2195,7 @@ impl rich::progress::Task
 pub fn rich::progress::Task::completed(&self) -> f64
 pub fn rich::progress::Task::description(&self) -> &str
 pub fn rich::progress::Task::elapsed(&self) -> core::option::Option<f64>
-pub fn rich::progress::Task::fields(&self) -> &alloc::collections::btree::map::BTreeMap<alloc::string::String, rich::pyformat::FormatValue>
+pub fn rich::progress::Task::fields(&self) -> &alloc::collections::btree::map::BTreeMap<alloc::string::String, rich::progress::FormatValue>
 pub fn rich::progress::Task::finished(&self) -> bool
 pub fn rich::progress::Task::finished_time(&self) -> core::option::Option<f64>
 pub fn rich::progress::Task::get_time(&self) -> f64
@@ -2206,7 +2241,7 @@ pub struct rich::progress::TaskUpdate
 pub rich::progress::TaskUpdate::advance: core::option::Option<f64>
 pub rich::progress::TaskUpdate::completed: core::option::Option<f64>
 pub rich::progress::TaskUpdate::description: core::option::Option<alloc::string::String>
-pub rich::progress::TaskUpdate::fields: alloc::vec::Vec<(alloc::string::String, rich::pyformat::FormatValue)>
+pub rich::progress::TaskUpdate::fields: alloc::vec::Vec<(alloc::string::String, rich::progress::FormatValue)>
 pub rich::progress::TaskUpdate::refresh: bool
 pub rich::progress::TaskUpdate::total: core::option::Option<f64>
 pub rich::progress::TaskUpdate::visible: core::option::Option<bool>
@@ -2214,7 +2249,7 @@ impl rich::progress::TaskUpdate
 pub fn rich::progress::TaskUpdate::advance(self, f64) -> Self
 pub fn rich::progress::TaskUpdate::completed(self, f64) -> Self
 pub fn rich::progress::TaskUpdate::description(self, impl core::convert::Into<alloc::string::String>) -> Self
-pub fn rich::progress::TaskUpdate::field(self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<rich::pyformat::FormatValue>) -> Self
+pub fn rich::progress::TaskUpdate::field(self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<rich::progress::FormatValue>) -> Self
 pub fn rich::progress::TaskUpdate::refresh(self, bool) -> Self
 pub fn rich::progress::TaskUpdate::total(self, f64) -> Self
 pub fn rich::progress::TaskUpdate::visible(self, bool) -> Self
@@ -2502,26 +2537,6 @@ impl core::marker::Unpin for rich::protocol::RegionRole
 impl core::marker::UnsafeUnpin for rich::protocol::RegionRole
 impl core::panic::unwind_safe::RefUnwindSafe for rich::protocol::RegionRole
 impl core::panic::unwind_safe::UnwindSafe for rich::protocol::RegionRole
-pub enum rich::protocol::Support
-pub rich::protocol::Support::Confirmed
-pub rich::protocol::Support::Inferred
-pub rich::protocol::Support::Unsupported
-impl core::clone::Clone for rich::protocol::Support
-pub fn rich::protocol::Support::clone(&self) -> rich::protocol::Support
-impl core::cmp::Eq for rich::protocol::Support
-impl core::cmp::PartialEq for rich::protocol::Support
-pub fn rich::protocol::Support::eq(&self, &rich::protocol::Support) -> bool
-impl core::fmt::Debug for rich::protocol::Support
-pub fn rich::protocol::Support::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for rich::protocol::Support
-impl core::marker::StructuralPartialEq for rich::protocol::Support
-impl core::marker::Freeze for rich::protocol::Support
-impl core::marker::Send for rich::protocol::Support
-impl core::marker::Sync for rich::protocol::Support
-impl core::marker::Unpin for rich::protocol::Support
-impl core::marker::UnsafeUnpin for rich::protocol::Support
-impl core::panic::unwind_safe::RefUnwindSafe for rich::protocol::Support
-impl core::panic::unwind_safe::UnwindSafe for rich::protocol::Support
 pub struct rich::protocol::CodeHighlighting
 pub rich::protocol::CodeHighlighting::highlighter: alloc::sync::Arc<dyn rich::protocol::CodeHighlighter>
 pub rich::protocol::CodeHighlighting::theme: core::option::Option<alloc::string::String>
@@ -2651,30 +2666,6 @@ impl core::marker::Unpin for rich::protocol::RegionInfo
 impl core::marker::UnsafeUnpin for rich::protocol::RegionInfo
 impl core::panic::unwind_safe::RefUnwindSafe for rich::protocol::RegionInfo
 impl core::panic::unwind_safe::UnwindSafe for rich::protocol::RegionInfo
-pub struct rich::protocol::TargetCapabilities
-pub rich::protocol::TargetCapabilities::color_system: core::option::Option<rich::color::ColorSystem>
-pub rich::protocol::TargetCapabilities::height: usize
-pub rich::protocol::TargetCapabilities::hyperlinks: bool
-pub rich::protocol::TargetCapabilities::interactive: bool
-pub rich::protocol::TargetCapabilities::sixel: rich::protocol::Support
-pub rich::protocol::TargetCapabilities::unicode: bool
-pub rich::protocol::TargetCapabilities::width: usize
-impl core::clone::Clone for rich::protocol::TargetCapabilities
-pub fn rich::protocol::TargetCapabilities::clone(&self) -> rich::protocol::TargetCapabilities
-impl core::cmp::Eq for rich::protocol::TargetCapabilities
-impl core::cmp::PartialEq for rich::protocol::TargetCapabilities
-pub fn rich::protocol::TargetCapabilities::eq(&self, &rich::protocol::TargetCapabilities) -> bool
-impl core::fmt::Debug for rich::protocol::TargetCapabilities
-pub fn rich::protocol::TargetCapabilities::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for rich::protocol::TargetCapabilities
-impl core::marker::StructuralPartialEq for rich::protocol::TargetCapabilities
-impl core::marker::Freeze for rich::protocol::TargetCapabilities
-impl core::marker::Send for rich::protocol::TargetCapabilities
-impl core::marker::Sync for rich::protocol::TargetCapabilities
-impl core::marker::Unpin for rich::protocol::TargetCapabilities
-impl core::marker::UnsafeUnpin for rich::protocol::TargetCapabilities
-impl core::panic::unwind_safe::RefUnwindSafe for rich::protocol::TargetCapabilities
-impl core::panic::unwind_safe::UnwindSafe for rich::protocol::TargetCapabilities
 pub const rich::protocol::REGION_META_KEY: &str
 pub trait rich::protocol::CodeHighlighter: core::marker::Send + core::marker::Sync
 pub fn rich::protocol::CodeHighlighter::default_theme(&self) -> &str
@@ -2696,12 +2687,12 @@ pub fn rich::protocol::ConsoleCodeHighlighting::set_code_highlighting(&mut self,
 impl rich::protocol::ConsoleCodeHighlighting for rich::console::Console
 pub fn rich::console::Console::code_highlighting(&self) -> core::option::Option<&rich::protocol::CodeHighlighting>
 pub fn rich::console::Console::set_code_highlighting(&mut self, core::option::Option<rich::protocol::CodeHighlighting>)
-pub trait rich::protocol::ConsoleEnvironment
-pub fn rich::protocol::ConsoleEnvironment::render_environment(&self) -> core::option::Option<&dyn rich::protocol::RenderEnvironment>
-pub fn rich::protocol::ConsoleEnvironment::set_render_environment(&mut self, core::option::Option<alloc::sync::Arc<dyn rich::protocol::RenderEnvironment>>)
-impl rich::protocol::ConsoleEnvironment for rich::console::Console
-pub fn rich::console::Console::render_environment(&self) -> core::option::Option<&dyn rich::protocol::RenderEnvironment>
-pub fn rich::console::Console::set_render_environment(&mut self, core::option::Option<alloc::sync::Arc<dyn rich::protocol::RenderEnvironment>>)
+pub trait rich::protocol::ConsoleExtensions
+pub fn rich::protocol::ConsoleExtensions::extension<T: core::any::Any + core::marker::Send + core::marker::Sync>(&self) -> core::option::Option<&T>
+pub fn rich::protocol::ConsoleExtensions::set_extension<T: core::any::Any + core::marker::Send + core::marker::Sync>(&mut self, core::option::Option<T>)
+impl rich::protocol::ConsoleExtensions for rich::console::Console
+pub fn rich::console::Console::extension<T: core::any::Any + core::marker::Send + core::marker::Sync>(&self) -> core::option::Option<&T>
+pub fn rich::console::Console::set_extension<T: core::any::Any + core::marker::Send + core::marker::Sync>(&mut self, core::option::Option<T>)
 pub trait rich::protocol::ConsoleRegions
 pub fn rich::protocol::ConsoleRegions::region_sink(&self) -> core::option::Option<&dyn rich::protocol::RegionSink>
 pub fn rich::protocol::ConsoleRegions::set_region_sink(&mut self, core::option::Option<alloc::sync::Arc<dyn rich::protocol::RegionSink>>)
@@ -2732,15 +2723,9 @@ pub trait rich::protocol::LineRenderable: rich::protocol::Renderable
 pub fn rich::protocol::LineRenderable::try_for_each_line<E>(&self, &rich::console::Console, &rich::console::ConsoleOptions, impl core::ops::function::FnMut(alloc::vec::Vec<rich::segment::Segment>) -> core::result::Result<(), E>) -> core::result::Result<(), E>
 impl rich::protocol::LineRenderable for rich::table::Table
 pub fn rich::table::Table::try_for_each_line<E>(&self, &rich::console::Console, &rich::console::ConsoleOptions, impl core::ops::function::FnMut(alloc::vec::Vec<rich::segment::Segment>) -> core::result::Result<(), E>) -> core::result::Result<(), E>
-pub trait rich::protocol::OwnedTableRows
-pub fn rich::protocol::OwnedTableRows::extend_owned_rows(&mut self, alloc::vec::Vec<alloc::vec::Vec<alloc::string::String>>) -> &mut Self
-impl rich::protocol::OwnedTableRows for rich::table::Table
-pub fn rich::table::Table::extend_owned_rows(&mut self, alloc::vec::Vec<alloc::vec::Vec<alloc::string::String>>) -> &mut Self
 pub trait rich::protocol::RegionSink: core::marker::Send + core::marker::Sync
 pub fn rich::protocol::RegionSink::enter(&self, rich::protocol::RegionInfo) -> rich::protocol::RegionId
 pub fn rich::protocol::RegionSink::exit(&self, rich::protocol::RegionId)
-pub trait rich::protocol::RenderEnvironment: core::marker::Send + core::marker::Sync
-pub fn rich::protocol::RenderEnvironment::capabilities(&self) -> rich::protocol::TargetCapabilities
 pub trait rich::protocol::Renderable
 pub fn rich::protocol::Renderable::fit_to_measurement(&self) -> bool
 pub fn rich::protocol::Renderable::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -2945,12 +2930,6 @@ pub fn rich::text::Text::measure(&self, &rich::console::Console, &rich::console:
 pub fn rich::text::Text::print_end_line(&self, &rich::console::ConsoleOptions) -> bool
 pub fn rich::text::Text::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::text::Text::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
-impl rich::protocol::Renderable for rich::traceback::Traceback
-pub fn rich::traceback::Traceback::fit_to_measurement(&self) -> bool
-pub fn rich::traceback::Traceback::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
-pub fn rich::traceback::Traceback::print_end_line(&self, &rich::console::ConsoleOptions) -> bool
-pub fn rich::traceback::Traceback::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
-pub fn rich::traceback::Traceback::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl rich::protocol::Renderable for rich::tree::Tree
 pub fn rich::tree::Tree::fit_to_measurement(&self) -> bool
 pub fn rich::tree::Tree::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -2961,46 +2940,6 @@ pub fn rich::protocol::enter_region<'a>(&'a rich::console::Console, impl core::o
 pub fn rich::protocol::region_of(&rich::style::Style) -> core::option::Option<rich::protocol::RegionId>
 pub fn rich::protocol::report_region(&rich::console::Console, impl core::ops::function::FnOnce() -> rich::protocol::RegionInfo, impl core::ops::function::FnOnce() -> alloc::vec::Vec<rich::segment::Segment>) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::protocol::tag_region(&mut [rich::segment::Segment], rich::protocol::RegionId)
-pub mod rich::pyformat
-pub enum rich::pyformat::FormatValue
-pub rich::pyformat::FormatValue::Bool(bool)
-pub rich::pyformat::FormatValue::Float(f64)
-pub rich::pyformat::FormatValue::Int(i64)
-pub rich::pyformat::FormatValue::None
-pub rich::pyformat::FormatValue::Str(alloc::string::String)
-impl core::clone::Clone for rich::pyformat::FormatValue
-pub fn rich::pyformat::FormatValue::clone(&self) -> rich::pyformat::FormatValue
-impl core::cmp::PartialEq for rich::pyformat::FormatValue
-pub fn rich::pyformat::FormatValue::eq(&self, &rich::pyformat::FormatValue) -> bool
-impl core::convert::From<&str> for rich::pyformat::FormatValue
-pub fn rich::pyformat::FormatValue::from(&str) -> Self
-impl core::convert::From<alloc::string::String> for rich::pyformat::FormatValue
-pub fn rich::pyformat::FormatValue::from(alloc::string::String) -> Self
-impl core::convert::From<bool> for rich::pyformat::FormatValue
-pub fn rich::pyformat::FormatValue::from(bool) -> Self
-impl core::convert::From<f64> for rich::pyformat::FormatValue
-pub fn rich::pyformat::FormatValue::from(f64) -> Self
-impl core::convert::From<i32> for rich::pyformat::FormatValue
-pub fn rich::pyformat::FormatValue::from(i32) -> Self
-impl core::convert::From<i64> for rich::pyformat::FormatValue
-pub fn rich::pyformat::FormatValue::from(i64) -> Self
-impl core::convert::From<usize> for rich::pyformat::FormatValue
-pub fn rich::pyformat::FormatValue::from(usize) -> Self
-impl core::fmt::Debug for rich::pyformat::FormatValue
-pub fn rich::pyformat::FormatValue::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich::pyformat::FormatValue
-impl<T: core::convert::Into<rich::pyformat::FormatValue>> core::convert::From<core::option::Option<T>> for rich::pyformat::FormatValue
-pub fn rich::pyformat::FormatValue::from(core::option::Option<T>) -> Self
-impl core::marker::Freeze for rich::pyformat::FormatValue
-impl core::marker::Send for rich::pyformat::FormatValue
-impl core::marker::Sync for rich::pyformat::FormatValue
-impl core::marker::Unpin for rich::pyformat::FormatValue
-impl core::marker::UnsafeUnpin for rich::pyformat::FormatValue
-impl core::panic::unwind_safe::RefUnwindSafe for rich::pyformat::FormatValue
-impl core::panic::unwind_safe::UnwindSafe for rich::pyformat::FormatValue
-pub fn rich::pyformat::float_repr(f64) -> alloc::string::String
-pub fn rich::pyformat::format(&str, impl core::ops::function::Fn(&str) -> core::option::Option<rich::pyformat::FormatValue>) -> alloc::string::String
-pub fn rich::pyformat::format_value(&rich::pyformat::FormatValue, &str) -> core::option::Option<alloc::string::String>
 pub mod rich::ratio
 pub struct rich::ratio::Edge
 pub rich::ratio::Edge::minimum_size: usize
@@ -3711,8 +3650,6 @@ impl core::default::Default for rich::table::Table
 pub fn rich::table::Table::default() -> Self
 impl rich::protocol::LineRenderable for rich::table::Table
 pub fn rich::table::Table::try_for_each_line<E>(&self, &rich::console::Console, &rich::console::ConsoleOptions, impl core::ops::function::FnMut(alloc::vec::Vec<rich::segment::Segment>) -> core::result::Result<(), E>) -> core::result::Result<(), E>
-impl rich::protocol::OwnedTableRows for rich::table::Table
-pub fn rich::table::Table::extend_owned_rows(&mut self, alloc::vec::Vec<alloc::vec::Vec<alloc::string::String>>) -> &mut Self
 impl rich::protocol::Renderable for rich::table::Table
 pub fn rich::table::Table::fit_to_measurement(&self) -> bool
 pub fn rich::table::Table::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -3944,24 +3881,6 @@ impl core::marker::UnsafeUnpin for rich::theme::Theme
 impl core::panic::unwind_safe::RefUnwindSafe for rich::theme::Theme
 impl core::panic::unwind_safe::UnwindSafe for rich::theme::Theme
 pub const rich::theme::DEFAULT_STYLES: &[(&str, &str)]
-pub mod rich::traceback
-pub struct rich::traceback::Traceback
-impl rich::traceback::Traceback
-pub fn rich::traceback::Traceback::from_message(impl core::convert::Into<alloc::string::String>) -> Self
-pub fn rich::traceback::Traceback::new(&dyn core::error::Error) -> Self
-impl rich::protocol::Renderable for rich::traceback::Traceback
-pub fn rich::traceback::Traceback::fit_to_measurement(&self) -> bool
-pub fn rich::traceback::Traceback::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
-pub fn rich::traceback::Traceback::print_end_line(&self, &rich::console::ConsoleOptions) -> bool
-pub fn rich::traceback::Traceback::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
-pub fn rich::traceback::Traceback::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
-impl core::marker::Freeze for rich::traceback::Traceback
-impl core::marker::Send for rich::traceback::Traceback
-impl core::marker::Sync for rich::traceback::Traceback
-impl core::marker::Unpin for rich::traceback::Traceback
-impl core::marker::UnsafeUnpin for rich::traceback::Traceback
-impl core::panic::unwind_safe::RefUnwindSafe for rich::traceback::Traceback
-impl core::panic::unwind_safe::UnwindSafe for rich::traceback::Traceback
 pub mod rich::tree
 pub struct rich::tree::Tree
 impl rich::tree::Tree
@@ -4844,9 +4763,9 @@ pub fn rich::console::Console::default() -> Self
 impl rich::protocol::ConsoleCodeHighlighting for rich::console::Console
 pub fn rich::console::Console::code_highlighting(&self) -> core::option::Option<&rich::protocol::CodeHighlighting>
 pub fn rich::console::Console::set_code_highlighting(&mut self, core::option::Option<rich::protocol::CodeHighlighting>)
-impl rich::protocol::ConsoleEnvironment for rich::console::Console
-pub fn rich::console::Console::render_environment(&self) -> core::option::Option<&dyn rich::protocol::RenderEnvironment>
-pub fn rich::console::Console::set_render_environment(&mut self, core::option::Option<alloc::sync::Arc<dyn rich::protocol::RenderEnvironment>>)
+impl rich::protocol::ConsoleExtensions for rich::console::Console
+pub fn rich::console::Console::extension<T: core::any::Any + core::marker::Send + core::marker::Sync>(&self) -> core::option::Option<&T>
+pub fn rich::console::Console::set_extension<T: core::any::Any + core::marker::Send + core::marker::Sync>(&mut self, core::option::Option<T>)
 impl rich::protocol::ConsoleRegions for rich::console::Console
 pub fn rich::console::Console::region_sink(&self) -> core::option::Option<&dyn rich::protocol::RegionSink>
 pub fn rich::console::Console::set_region_sink(&mut self, core::option::Option<alloc::sync::Arc<dyn rich::protocol::RegionSink>>)
@@ -5109,7 +5028,6 @@ impl core::panic::unwind_safe::RefUnwindSafe for rich::highlighter::JSONHighligh
 impl core::panic::unwind_safe::UnwindSafe for rich::highlighter::JSONHighlighter
 pub struct rich::Json
 impl rich::json::Json
-pub fn rich::json::Json::escape_safe(self, bool) -> Self
 pub fn rich::json::Json::from_data(&serde_json::value::Value, &rich::json::JsonOptions) -> rich::errors::Result<Self>
 pub fn rich::json::Json::new(&str) -> rich::errors::Result<Self>
 pub fn rich::json::Json::no_wrap(self, bool) -> Self
@@ -5572,7 +5490,7 @@ impl !core::panic::unwind_safe::UnwindSafe for rich::pretty::Pretty
 pub struct rich::Progress
 impl rich::progress::Progress
 pub fn rich::progress::Progress::add_task(&mut self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<core::option::Option<f64>>, f64) -> rich::progress::TaskId
-pub fn rich::progress::Progress::add_task_with<K: core::convert::Into<alloc::string::String>, V: core::convert::Into<rich::pyformat::FormatValue>>(&mut self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<core::option::Option<f64>>, f64, bool, impl core::iter::traits::collect::IntoIterator<Item = (K, V)>) -> rich::progress::TaskId
+pub fn rich::progress::Progress::add_task_with<K: core::convert::Into<alloc::string::String>, V: core::convert::Into<rich::progress::FormatValue>>(&mut self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<core::option::Option<f64>>, f64, bool, impl core::iter::traits::collect::IntoIterator<Item = (K, V)>) -> rich::progress::TaskId
 pub fn rich::progress::Progress::add_unstarted_task(&mut self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<core::option::Option<f64>>, f64) -> rich::progress::TaskId
 pub fn rich::progress::Progress::advance(&mut self, rich::progress::TaskId, f64)
 pub fn rich::progress::Progress::clock(self, impl core::ops::function::Fn() -> f64 + core::marker::Send + core::marker::Sync + 'static) -> Self
@@ -6159,8 +6077,6 @@ impl core::default::Default for rich::table::Table
 pub fn rich::table::Table::default() -> Self
 impl rich::protocol::LineRenderable for rich::table::Table
 pub fn rich::table::Table::try_for_each_line<E>(&self, &rich::console::Console, &rich::console::ConsoleOptions, impl core::ops::function::FnMut(alloc::vec::Vec<rich::segment::Segment>) -> core::result::Result<(), E>) -> core::result::Result<(), E>
-impl rich::protocol::OwnedTableRows for rich::table::Table
-pub fn rich::table::Table::extend_owned_rows(&mut self, alloc::vec::Vec<alloc::vec::Vec<alloc::string::String>>) -> &mut Self
 impl rich::protocol::Renderable for rich::table::Table
 pub fn rich::table::Table::fit_to_measurement(&self) -> bool
 pub fn rich::table::Table::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -6179,7 +6095,7 @@ impl rich::progress::Task
 pub fn rich::progress::Task::completed(&self) -> f64
 pub fn rich::progress::Task::description(&self) -> &str
 pub fn rich::progress::Task::elapsed(&self) -> core::option::Option<f64>
-pub fn rich::progress::Task::fields(&self) -> &alloc::collections::btree::map::BTreeMap<alloc::string::String, rich::pyformat::FormatValue>
+pub fn rich::progress::Task::fields(&self) -> &alloc::collections::btree::map::BTreeMap<alloc::string::String, rich::progress::FormatValue>
 pub fn rich::progress::Task::finished(&self) -> bool
 pub fn rich::progress::Task::finished_time(&self) -> core::option::Option<f64>
 pub fn rich::progress::Task::get_time(&self) -> f64
@@ -6225,7 +6141,7 @@ pub struct rich::TaskUpdate
 pub rich::TaskUpdate::advance: core::option::Option<f64>
 pub rich::TaskUpdate::completed: core::option::Option<f64>
 pub rich::TaskUpdate::description: core::option::Option<alloc::string::String>
-pub rich::TaskUpdate::fields: alloc::vec::Vec<(alloc::string::String, rich::pyformat::FormatValue)>
+pub rich::TaskUpdate::fields: alloc::vec::Vec<(alloc::string::String, rich::progress::FormatValue)>
 pub rich::TaskUpdate::refresh: bool
 pub rich::TaskUpdate::total: core::option::Option<f64>
 pub rich::TaskUpdate::visible: core::option::Option<bool>
@@ -6233,7 +6149,7 @@ impl rich::progress::TaskUpdate
 pub fn rich::progress::TaskUpdate::advance(self, f64) -> Self
 pub fn rich::progress::TaskUpdate::completed(self, f64) -> Self
 pub fn rich::progress::TaskUpdate::description(self, impl core::convert::Into<alloc::string::String>) -> Self
-pub fn rich::progress::TaskUpdate::field(self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<rich::pyformat::FormatValue>) -> Self
+pub fn rich::progress::TaskUpdate::field(self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<rich::progress::FormatValue>) -> Self
 pub fn rich::progress::TaskUpdate::refresh(self, bool) -> Self
 pub fn rich::progress::TaskUpdate::total(self, f64) -> Self
 pub fn rich::progress::TaskUpdate::visible(self, bool) -> Self
@@ -6447,23 +6363,6 @@ impl core::marker::Unpin for rich::progress::TimeRemainingColumn
 impl core::marker::UnsafeUnpin for rich::progress::TimeRemainingColumn
 impl !core::panic::unwind_safe::RefUnwindSafe for rich::progress::TimeRemainingColumn
 impl core::panic::unwind_safe::UnwindSafe for rich::progress::TimeRemainingColumn
-pub struct rich::Traceback
-impl rich::traceback::Traceback
-pub fn rich::traceback::Traceback::from_message(impl core::convert::Into<alloc::string::String>) -> Self
-pub fn rich::traceback::Traceback::new(&dyn core::error::Error) -> Self
-impl rich::protocol::Renderable for rich::traceback::Traceback
-pub fn rich::traceback::Traceback::fit_to_measurement(&self) -> bool
-pub fn rich::traceback::Traceback::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
-pub fn rich::traceback::Traceback::print_end_line(&self, &rich::console::ConsoleOptions) -> bool
-pub fn rich::traceback::Traceback::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
-pub fn rich::traceback::Traceback::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
-impl core::marker::Freeze for rich::traceback::Traceback
-impl core::marker::Send for rich::traceback::Traceback
-impl core::marker::Sync for rich::traceback::Traceback
-impl core::marker::Unpin for rich::traceback::Traceback
-impl core::marker::UnsafeUnpin for rich::traceback::Traceback
-impl core::panic::unwind_safe::RefUnwindSafe for rich::traceback::Traceback
-impl core::panic::unwind_safe::UnwindSafe for rich::traceback::Traceback
 pub struct rich::Track<'a, I: core::iter::traits::iterator::Iterator, W: std::io::Write + core::marker::Send + 'static>
 impl<I: core::iter::traits::iterator::Iterator, W: std::io::Write + core::marker::Send + 'static> rich::progress::Track<'_, I, W>
 pub fn rich::progress::Track<'_, I, W>::task(&self) -> rich::progress::TaskId
@@ -6821,12 +6720,6 @@ pub fn rich::text::Text::measure(&self, &rich::console::Console, &rich::console:
 pub fn rich::text::Text::print_end_line(&self, &rich::console::ConsoleOptions) -> bool
 pub fn rich::text::Text::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::text::Text::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
-impl rich::protocol::Renderable for rich::traceback::Traceback
-pub fn rich::traceback::Traceback::fit_to_measurement(&self) -> bool
-pub fn rich::traceback::Traceback::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
-pub fn rich::traceback::Traceback::print_end_line(&self, &rich::console::ConsoleOptions) -> bool
-pub fn rich::traceback::Traceback::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
-pub fn rich::traceback::Traceback::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl rich::protocol::Renderable for rich::tree::Tree
 pub fn rich::tree::Tree::fit_to_measurement(&self) -> bool
 pub fn rich::tree::Tree::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement

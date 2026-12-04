@@ -4,13 +4,13 @@
 //! this file.
 use std::path::PathBuf;
 
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Console, Text, Theme};
 use rich_ext::ConsoleExt;
 use rich_ext::diagnostic::Level;
 use rich_ext::diff::git::{Annotation, PatchView, TemplateLinks, parse_unified};
 use rich_ext::diff::test_report::{TestReport, junit, libtest};
 use rich_ext::diff::{ConflictFile, ConflictView, DiffView, Layout, SourceDiff, TextDiff};
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::target::{RenderTarget, TargetKind};
 use rich_ext::testing::RenderSnapshot;
 

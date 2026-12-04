@@ -1,8 +1,8 @@
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Console, Panel, Renderable, Text};
 use rich_ext::capabilities::{
     Capabilities, CapabilityReport, ColorDepth, Graphics, MapEnvironment, Origin, Overrides,
 };
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::fidelity::{Adaptive, Degradable, Degrade, Fidelity, FidelityFacts, Policy};
 use rich_ext::target::{CapabilityOrigin, TargetOverrides, resolve_capabilities};
 

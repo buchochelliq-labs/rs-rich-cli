@@ -138,7 +138,7 @@ fn main() {
             "warmup_runs": warmups,
             "width": width,
             "color_system": color,
-            "features": {"syntax_cache": cfg!(feature = "syntax-cache")},
+            "features": {},
             "cases": [markup_case, text_case, table_case, console_case],
         })
     );

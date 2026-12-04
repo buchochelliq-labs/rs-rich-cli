@@ -3,8 +3,8 @@
 #[path = "support/screen.rs"]
 #[allow(dead_code)]
 mod screen;
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Segment, Style, Table, Theme};
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::{
     live::LiveCoordinator,
     target::{RenderTarget, TargetKind},

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use rich::Console;
 use rich::color::ColorSystem;
-use rich::protocol::{ConsoleEnvironment, RenderEnvironment, Support, TargetCapabilities};
+use rich_ext::environment::{ConsoleEnvironment, RenderEnvironment, Support, TargetCapabilities};
 use rich_mermaid::mmdc::{MmdcError, MmdcOptions, render_png};
 use rich_mermaid::{Backend, Mermaid, MermaidOptions};
 

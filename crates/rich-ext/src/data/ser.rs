@@ -29,7 +29,7 @@ fn key_string(key: Node) -> String {
         Value::Bool(b) => b.to_string(),
         Value::Int(i) => i.to_string(),
         Value::UInt(u) => u.to_string(),
-        Value::Float(f) => rich::pyformat::float_repr(f),
+        Value::Float(f) => rich::float_repr(f),
         Value::Seq(_) | Value::Map(_) => key.to_json().to_string(),
     }
 }

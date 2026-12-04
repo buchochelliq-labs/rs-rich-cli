@@ -1,5 +1,5 @@
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{Segment, Theme};
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::{
     live::LiveCoordinator,
     target::{RenderTarget, TargetKind},

@@ -34,12 +34,14 @@ workspace = true
 
 [features]
 # Optional parser reuse; disabled in the default mirror (DIVERGENCES #23).
-syntax-cache = ["rich/syntax-cache"]
+# rs-rich-ext's caching syntect highlighter (rs-rich's own feature until 0.1.0).
+syntax-cache = ["rich-ext/syntax-cache"]
 # Oniguruma regex engine for syntax highlighting (DIVERGENCES #26).
 onig = ["rich/onig"]
 default = ["fetch", "art", "mermaid", "record", "png", "interact", "wasm-plugins"]
-# Optional JSON display divergence; never enabled by default.
-json-escape-safe = ["rich/json-escape-safe"]
+# Optional JSON display divergence; never enabled by default (DIVERGENCES #22).
+# rs-rich-ext's `EscapeSafeJson` (rs-rich's own feature until 0.1.0).
+json-escape-safe = ["rich-ext/json-escape-safe"]
 # `fetch` enables the CLI's URL support (`rich <url>`); disable it
 # (`--no-default-features`) for a lean, network-free build.
 fetch = ["dep:ureq", "rich-marketplace/http"]

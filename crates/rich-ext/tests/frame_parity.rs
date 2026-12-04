@@ -209,7 +209,7 @@ fn golden_fixtures_encode_exactly() {
 
 #[test]
 fn render_target_frame_matches_text() {
-    use rich::protocol::{Support, TargetCapabilities};
+    use rich_ext::environment::{Support, TargetCapabilities};
     use rich_ext::target::{RenderTarget, TargetKind};
     for kind in [
         TargetKind::Terminal,

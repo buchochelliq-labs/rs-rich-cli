@@ -496,7 +496,7 @@ fn ansi_inputs_report_style_only_changes() {
 #[cfg(feature = "testing")]
 #[test]
 fn snapshot_views_and_diffs_use_the_engine() {
-    use rich::protocol::{Support, TargetCapabilities};
+    use rich_ext::environment::{Support, TargetCapabilities};
     use rich_ext::target::{RenderTarget, TargetKind};
     use rich_ext::testing::RenderSnapshot;
     let target = RenderTarget::new(
@@ -1252,7 +1252,7 @@ mod assertions {
 
     #[test]
     fn snapshot_assertions_show_style_changes() {
-        use rich::protocol::{Support, TargetCapabilities};
+        use rich_ext::environment::{Support, TargetCapabilities};
         use rich_ext::target::{RenderTarget, TargetKind};
         use rich_ext::testing::RenderSnapshot;
         let target = RenderTarget::new(

@@ -3735,6 +3735,7 @@ dependencies = [
  "icy_sixel",
  "image",
  "rs-rich",
+ "rs-rich-ext",
 ]
 
 [[package]]
@@ -3837,6 +3838,7 @@ dependencies = [
  "saphyr-parser",
  "serde",
  "serde_json",
+ "syntect",
  "thiserror 2.0.21",
  "toml",
  "tracing",

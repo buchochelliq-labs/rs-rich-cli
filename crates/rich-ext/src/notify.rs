@@ -276,7 +276,7 @@ impl Notifications {
     /// A stack for `target`: transient when it is interactive, otherwise
     /// printing each notification once (see [`transient`](Self::transient)).
     pub fn for_target(target: &RenderTarget) -> Self {
-        use rich::protocol::RenderEnvironment;
+        use crate::environment::RenderEnvironment;
         Notifications::new().transient(target.capabilities().interactive)
     }
 

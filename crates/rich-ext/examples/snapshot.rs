@@ -1,5 +1,5 @@
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Text, Theme};
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::{
     target::{RenderTarget, TargetKind},
     testing::RenderSnapshot,

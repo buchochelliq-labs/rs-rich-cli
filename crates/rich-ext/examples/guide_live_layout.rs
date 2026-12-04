@@ -6,8 +6,8 @@
 
 use std::path::PathBuf;
 
-use rich::protocol::{RenderEnvironment, Support, TargetCapabilities};
 use rich::{ColorSystem, Console, Panel, Renderable, Syntax, Table, Text, Theme};
+use rich_ext::environment::{RenderEnvironment, Support, TargetCapabilities};
 use rich_ext::layout::{
     Alignment, Axis, Constraint, LayoutNode, OverflowPolicy, Overflowing, allocate,
 };

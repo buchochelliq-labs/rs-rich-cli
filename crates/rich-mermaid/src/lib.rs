@@ -314,7 +314,7 @@ impl Parsed {
 /// Whether the destination shows real pixels (Sixel), and whether it has colour.
 #[cfg(feature = "mmdc")]
 fn graphics(console: &Console) -> (bool, bool) {
-    use rich::protocol::{ConsoleEnvironment, Support};
+    use rich_ext::environment::{ConsoleEnvironment, Support};
     if let Some(environment) = console.render_environment() {
         let caps = environment.capabilities();
         return (

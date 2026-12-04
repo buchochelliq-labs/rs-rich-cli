@@ -83,16 +83,6 @@ pub trait LineRenderable: Renderable {
     ) -> Result<(), E>;
 }
 
-/// Transfer already-owned table rows without cloning every cell string.
-///
-/// This extension point changes ownership only. Column definitions, measurement
-/// and rendering follow the table's existing rules, including missing/extra cells.
-/// Producers that parse into owned strings can release their row collection as
-/// they populate a table instead of retaining a second complete copy.
-pub trait OwnedTableRows {
-    fn extend_owned_rows(&mut self, rows: Vec<Vec<String>>) -> &mut Self;
-}
-
 /// A transformer that adds style spans to [`Text`] (e.g. syntax/number/URL
 /// highlighting). The Rust equivalent of upstream's `Highlighter` ABC.
 ///
@@ -309,35 +299,33 @@ pub trait ConsoleCodeHighlighting {
     fn code_highlighting(&self) -> Option<&CodeHighlighting>;
 }
 
-/// Evidence for an optional output protocol; inference is not confirmation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Support {
-    Unsupported,
-    Inferred,
-    Confirmed,
-}
-
-/// Immutable destination capabilities supplied by an extension. No detection or I/O.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TargetCapabilities {
-    pub width: usize,
-    pub height: usize,
-    pub color_system: Option<crate::color::ColorSystem>,
-    pub interactive: bool,
-    pub unicode: bool,
-    pub hyperlinks: bool,
-    pub sixel: Support,
-}
-
-/// Optional context shared by nested renderables without changing their protocol.
-pub trait RenderEnvironment: Send + Sync {
-    fn capabilities(&self) -> TargetCapabilities;
-}
-
-/// Attach/query a per-console immutable extension environment.
-pub trait ConsoleEnvironment {
-    fn set_render_environment(&mut self, value: Option<std::sync::Arc<dyn RenderEnvironment>>);
-    fn render_environment(&self) -> Option<&dyn RenderEnvironment>;
+/// A per-console slot for values extensions keep on a [`Console`], one per
+/// type. Not part of upstream.
+///
+/// Core never reads these values: they exist so that an extension (such as
+/// rs-rich-ext's render targets) can hand context to the renderables it
+/// nests, through the console they render on, without core knowing the
+/// type. A value is shared by the console's clones.
+///
+/// ```
+/// use rich::Console;
+/// use rich::protocol::ConsoleExtensions;
+///
+/// struct Dpi(u32);
+///
+/// let mut console = Console::new();
+/// assert!(console.extension::<Dpi>().is_none());
+/// console.set_extension(Some(Dpi(96)));
+/// assert_eq!(console.clone().extension::<Dpi>().map(|dpi| dpi.0), Some(96));
+/// console.set_extension::<Dpi>(None);
+/// assert!(console.extension::<Dpi>().is_none());
+/// ```
+pub trait ConsoleExtensions {
+    /// Keep `value` as this console's value of type `T`, replacing any it
+    /// had; `None` removes it.
+    fn set_extension<T: std::any::Any + Send + Sync>(&mut self, value: Option<T>);
+    /// This console's value of type `T`, if one was set.
+    fn extension<T: std::any::Any + Send + Sync>(&self) -> Option<&T>;
 }
 
 /// What a semantic region is: the role a renderable reports for the cells it

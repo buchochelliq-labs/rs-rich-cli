@@ -9,10 +9,10 @@ use std::io::Write;
 use std::process::Command;
 use std::time::Duration;
 
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Console};
 use rich_ext::a11y::{AccessibilityPolicy, SymbolSet};
 use rich_ext::cancel::CancelToken;
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::live::LiveCoordinator;
 use rich_ext::target::{RenderTarget, TargetKind};
 use rich_ext::theme::extended_theme;

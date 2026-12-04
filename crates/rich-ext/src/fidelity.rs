@@ -8,8 +8,8 @@
 //! [`ascii_fallback`].
 
 use crate::capabilities::Report;
+use crate::environment::{ConsoleEnvironment, TargetCapabilities};
 use rich::cells::char_cell_width;
-use rich::protocol::{ConsoleEnvironment, TargetCapabilities};
 use rich::{Console, ConsoleOptions, Renderable, Segment, Style};
 
 /// How much of the terminal's feature set output may use. `Ord` runs from low

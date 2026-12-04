@@ -10,11 +10,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{ColorSystem, Console, Progress, Text, Theme};
 use rich_ext::a11y::{AccessibilityPolicy, SymbolSet};
 use rich_ext::cancel::CancelToken;
 use rich_ext::countdown::{Backoff, CountdownWait, Motion, RateLimit, WaitOutcome};
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::live::LiveCoordinator;
 use rich_ext::notify::{Notification, Notifications, ToastStyle};
 use rich_ext::target::{RenderTarget, TargetKind};

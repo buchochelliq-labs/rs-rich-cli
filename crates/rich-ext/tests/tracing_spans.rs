@@ -1,8 +1,8 @@
 #![cfg(feature = "tracing")]
 //! `EventLayer` span tracking and `RichHandler`'s span views, links and Live
 //! output.
-use rich::protocol::{Support, TargetCapabilities};
 use rich::{Console, Theme};
+use rich_ext::environment::{Support, TargetCapabilities};
 use rich_ext::{
     RichHandler, SpanView,
     adapters::{EventLayer, EventSink},

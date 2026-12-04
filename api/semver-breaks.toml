@@ -7,3 +7,57 @@
 # them (without their file locations), and why; `items = ["*"]` takes every
 # item of the lint. Once the version is on crates.io the entries are spent:
 # the script says so, and they are removed.
+
+# rs-rich 0.1.0: the API review (#949). rs-rich moves from 0.0.x to 0.1.0, a
+# breaking bump under Cargo's rules, so semver_check.py's gate accepts these
+# changes without the entries; they are listed so each break is on record
+# with the maintainer's decision behind it.
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "module_missing"
+items = ["mod rich::traceback", "mod rich::pyformat"]
+why = "#949 items 16 and 21: `traceback` is a Rust-native reimagining, not a port (DIVERGENCES §19), and moved to `rich_ext::traceback`; `pyformat` is a port helper made private. `FormatValue` stays public as `rich::progress::FormatValue`; `float_repr` stays reachable, hidden, as `rich::float_repr` for rs-rich-ext"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "struct_missing"
+items = ["struct rich::traceback::Traceback", "struct rich::protocol::TargetCapabilities"]
+why = "#949 items 16 and 17: `Traceback` is `rich_ext::Traceback`; `TargetCapabilities` is `rich_ext::environment::TargetCapabilities`. Output is unchanged"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "enum_missing"
+items = ["enum rich::protocol::Support"]
+why = "#949 item 17: `Support` is `rich_ext::environment::Support`"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "trait_missing"
+items = ["trait rich::protocol::RenderEnvironment", "trait rich::protocol::ConsoleEnvironment", "trait rich::protocol::OwnedTableRows"]
+why = "#949 items 17 and 20: the render environment and its console attachment are `rich_ext::environment::{RenderEnvironment, ConsoleEnvironment}`, over core's new generic per-console slot `rich::protocol::ConsoleExtensions`; `OwnedTableRows` is `rich_ext::table::OwnedTableRows`, built on `Table::add_row_cells`"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "function_missing"
+items = ["function rich::pyformat::format", "function rich::pyformat::format_value", "function rich::pyformat::float_repr"]
+why = "#949 item 21: `pyformat` is private; `float_repr` is reachable as the hidden `rich::float_repr`, outside the API promise"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "inherent_method_missing"
+items = ["Json::escape_safe"]
+why = "#949 item 19: escape-safe JSON is `rich_ext::json::EscapeSafeJson` behind rs-rich-ext's `json-escape-safe` feature, built on `Json`'s public API with no new core hook"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "feature_missing"
+items = ["syntax-cache", "json-escape-safe"]
+why = "#949 items 18 and 19: both features are rs-rich-ext's (`syntax-cache`: `rich_ext::syntax_cache::CachingSyntectHighlighter`, installed through `ConsoleCodeHighlighting`; `json-escape-safe`: `EscapeSafeJson`). rs-rich-cli keeps both feature names, forwarding to rs-rich-ext. A default build is unchanged"

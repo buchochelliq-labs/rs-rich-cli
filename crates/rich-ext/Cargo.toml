@@ -41,6 +41,8 @@ rich.workspace = true
 rich-plugin-api.workspace = true
 rich-macros = { workspace = true, optional = true }
 fancy-regex.workspace = true
+# Only for `syntax-cache`; the same syntect, with the same features, as rs-rich's.
+syntect = { workspace = true, optional = true }
 # Which characters terminals disagree about the width of (live cell repaints).
 unicode-width = "0.2"
 serde = { version = "1", features = ["derive"], optional = true }
@@ -129,6 +131,14 @@ default = ["syntax", "markdown"]
 code = ["rich/code"]
 syntax = ["code", "rich/syntax"]
 markdown = ["rich/markdown", "code"]
+# `syntax_cache::CachingSyntectHighlighter`: syntect with repeated lines'
+# parses reused (DIVERGENCES §23), and the registry's `syntect` highlighter.
+# Moved here from rs-rich's `syntax-cache` feature in 0.1.0 (#949).
+syntax-cache = ["syntax", "dep:syntect"]
+# `json::EscapeSafeJson`: JSON whose escapes are never split when cropped or
+# folded (DIVERGENCES §22). Moved here from rs-rich's `json-escape-safe`
+# feature in 0.1.0 (#949). No dependencies.
+json-escape-safe = []
 anyhow = ["dep:anyhow"]
 # richf!, style!, theme_key!, markup!, #[derive(Rich)] and the print macros.
 macros = ["dep:rich-macros"]
