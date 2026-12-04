@@ -46,10 +46,10 @@ fn doctor_lists_registered_plugins() {
         .unwrap();
     assert!(output.status.success(), "{output:?}");
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(report["plugins"]["api_version"], 1);
+    assert_eq!(report["plugins"]["api_version"], 2);
     let builtin = &report["plugins"]["registered"][0];
     assert_eq!(builtin["id"], "rich-ext");
-    assert_eq!(builtin["api_version"], 1);
+    assert_eq!(builtin["api_version"], 2);
     let capabilities: Vec<&str> = builtin["capabilities"]
         .as_array()
         .unwrap()
@@ -87,7 +87,7 @@ fn doctor_lists_registered_plugins() {
     let text = String::from_utf8(text.stdout).unwrap();
     assert!(
         text.lines()
-            .any(|line| line.starts_with("Plugins (API 1): rich-ext ")),
+            .any(|line| line.starts_with("Plugins (API 2): rich-ext ")),
         "{text}"
     );
 }
