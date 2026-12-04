@@ -150,7 +150,7 @@ The full graph is in
   build), with its own CI (`python.yml`); it is released with the crates (`rab.yml`, `release.yml`).
   Never published to crates.io; see [Python bindings](https://buchochelliq-labs.github.io/rs-rich-cli/python/).
 - **`crates/rich-macros`** — procedural macros (`richf!`, `style!`,
-  `theme_key!`, `markup!`, `#[derive(Rich)]`) that check markup and styles at
+  `theme_key!`, `markup!`, `#[derive(RichRecord)]`) that check markup and styles at
   compile time. Depends on `rich` only (to parse markup and styles while
   expanding); users reach it through `rich-ext`'s optional `macros` feature.
   Independent SemVer.

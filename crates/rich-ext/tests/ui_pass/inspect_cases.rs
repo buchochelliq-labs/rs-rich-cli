@@ -1,11 +1,11 @@
-//! Shapes `#[derive(Inspect)]` and `#[inspect]` accept.
+//! Shapes `#[derive(Inspectable)]` and `#[inspect]` accept.
 use std::borrow::Cow;
 use std::fmt::Debug;
 
-use rich_ext::{Inspect, inspect};
+use rich_ext::{Inspect, Inspectable, inspect};
 
 /// Generic with a where clause, a lifetime and a raw identifier.
-#[derive(Inspect)]
+#[derive(Inspectable)]
 #[inspect(methods)]
 pub struct Borrowed<'a, T, const N: usize>
 where
@@ -37,7 +37,7 @@ impl<'a, T: Clone + Debug, const N: usize> Borrowed<'a, T, N> {
     }
 }
 
-#[derive(Inspect)]
+#[derive(Inspectable)]
 pub enum Tree<T: Debug> {
     Leaf(T),
     Branch {
@@ -48,7 +48,7 @@ pub enum Tree<T: Debug> {
     },
 }
 
-#[derive(Inspect)]
+#[derive(Inspectable)]
 #[doc = "Docs from an attribute."]
 pub struct Attr(#[inspect(skip)] pub std::cell::Cell<u8>);
 

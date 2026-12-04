@@ -212,7 +212,7 @@ and #499). Delivered:
   table cells (#9), the rest of Progress (#6: Live-driven display, `track()`,
   `RenderableColumn`, transient and disabled displays) and `LogRender` (#10);
 - diagnostics and stack traces with `anyhow` adapters, structured data and serde
-  helpers with `rich inspect`, the `richf!`/`#[derive(Rich)]` macros, `clap`
+  helpers with `rich inspect`, the `richf!`/`#[derive(RichRecord)]` macros, `clap`
   help and errors, `tracing` spans and `RichHandler`;
 - a shared diff engine with test helpers and `rich diff` / `rich bench compare`,
   capability and accessibility policies with `rich ansi explain` and
@@ -564,7 +564,7 @@ just a port of it.
 
 ### ~~Derive-driven rendering~~ — delivered in 0.0.11
 
-Delivered as `#[derive(Rich)]` and the serde-driven `data::print_json`,
+Delivered as `#[derive(RichRecord)]` and the serde-driven `data::print_json`,
 `print_table`, `print_tree` and `Explorer`; see
 [Structured data](guide/ext/structured-data.md). The original proposal:
 

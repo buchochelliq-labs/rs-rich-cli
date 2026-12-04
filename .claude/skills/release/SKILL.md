@@ -80,6 +80,9 @@ ambient color suppression invalidates tests that assert ANSI output.
 
 Update each selected manifest version, every affected internal requirement in
 the root `Cargo.toml`, and `Cargo.lock`. Do not invent a workspace package version.
+`rich-macros`'s requirement is exact: write `version = "=X.Y.Z"` with
+rs-rich-macros's new version, and release rs-rich-macros and rs-rich-ext
+together (#951 item 6; `scripts/release.py plan` refuses a caret there).
 Re-run `cargo check --workspace --locked`, then `python3 .github/rab/scripts/release.py sync`
 so `rab.yml` carries the new versions (its `check` fails CI until it does).
 Audit the intended release locally:

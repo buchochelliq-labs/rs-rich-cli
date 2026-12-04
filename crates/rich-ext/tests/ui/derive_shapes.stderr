@@ -1,0 +1,11 @@
+error: cannot derive RichRecord for an empty enum
+ --> tests/ui/derive_shapes.rs:3:6
+  |
+3 | enum Never {}
+  |      ^^^^^
+
+error: cannot derive RichRecord for a union
+ --> tests/ui/derive_shapes.rs:6:7
+  |
+6 | union Bits {
+  |       ^^^^

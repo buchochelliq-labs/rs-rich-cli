@@ -248,3 +248,43 @@ version = "0.1.0"
 lint = "reexported_items_changed"
 items = ["mod rich_ext::plugin", "mod rich_ext::environment"]
 why = "#950: rs-rich-ext re-exports rs-rich-plugin-api as `rich_ext::plugin` (and its `environment` module as `rich_ext::environment`), so every rs-rich-plugin-api 0.1.0 break above reaches it there, with the same decisions. Its own API is otherwise unchanged (its snapshot did not move)"
+
+# rs-rich-macros 0.1.0: the API review (#951). cargo-semver-checks reads no
+# proc-macro crate, so its entries are on record only; rs-rich-ext's
+# `enum_marked_non_exhaustive` and `struct_marked_non_exhaustive` are what
+# cargo-semver-checks 0.51 reports against main before the review.
+
+[[break]]
+crate = "rs-rich-macros"
+version = "0.1.0"
+lint = "derive_proc_macro_missing"
+items = ["#[derive(Rich)]", "#[derive(Inspect)]"]
+why = "#951 item 13: the derives are named after the traits they implement, `#[derive(RichRecord)]` (`rich_ext::derive::RichRecord`, and `Renderable`) and `#[derive(Inspectable)]` (`rich_ext::inspect::Inspectable`). The helper attributes `#[rich(...)]` and `#[inspect(...)]`, and the `#[inspect]` attribute, keep their names. Every use in the workspace moved"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "reexported_items_changed"
+items = ["macro rich_ext::Rich", "macro rich_ext::Inspect"]
+why = "#951 item 13: rs-rich-ext's `macros` feature re-exports the renamed derives, `rich_ext::RichRecord` and `rich_ext::Inspectable` (beside the traits of the same names; the root now re-exports the `RichRecord` trait too)"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "struct_marked_non_exhaustive"
+items = ["struct Field"]
+why = "#951 item 5: `derive::Field` is `#[non_exhaustive]`, so a field option that needs a new member is not a major of rs-rich-ext and rs-rich-macros. Build one with `Field::new(label, value)` and the new `.style(..)`, `.justify(..)` and `.highlight(..)` setters, as `#[derive(RichRecord)]`'s expansion and rs-rich-py now do; the fields stay readable and assignable"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "enum_marked_non_exhaustive"
+items = ["enum Presentation"]
+why = "#951 item 5: `derive::Presentation` is `#[non_exhaustive]`, so a new presentation (a tree, say) is a minor release; a `match` on it outside rs-rich-ext needs a `_` arm. Nothing in the workspace matches on it"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "struct_field_type_changed"
+items = ["Field::style"]
+why = "#951 item 3: `derive::Field::style` is an `Option<StyleType>` (was `Option<Style>`), so `#[rich(style = \"repr.number\")]` can name a theme key, resolved by the console's theme as a markup tag is. A `Style` converts: `field.style(style)` or `Some(style.into())`"

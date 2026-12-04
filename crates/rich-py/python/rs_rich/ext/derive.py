@@ -1,4 +1,4 @@
-"""``rs_rich.ext.derive``: records as field grids and tables, the runtime behind ``#[derive(Rich)]`` (``rich_ext::derive``).
+"""``rs_rich.ext.derive``: records as field grids and tables, the runtime behind ``#[derive(RichRecord)]`` (``rich_ext::derive``).
 
 No Rich counterpart: this is the port's own ``rs-rich-ext`` crate.
 """

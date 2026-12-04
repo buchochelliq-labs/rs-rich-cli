@@ -28,7 +28,10 @@ rust-version = "1.90"
 # if it uses them, so `rs-rich-ext` without its defaults stays syntect-free.
 rich = { package = "rs-rich", path = "crates/rich", version = "0.1.0", default-features = false }
 rich-plugin-api = { package = "rs-rich-plugin-api", path = "crates/rich-plugin-api", version = "0.1.0" }
-rich-macros = { package = "rs-rich-macros", path = "crates/rich-macros", version = "0.1.0" }
+# Exact (`=`): rs-rich-macros's expansions name items of the rs-rich-ext
+# beside it, so rs-rich-ext requires the one it was released with, as serde
+# pins serde_derive (#951 item 6). scripts/release.py checks the pin.
+rich-macros = { package = "rs-rich-macros", path = "crates/rich-macros", version = "=0.1.0" }
 rich-ext = { package = "rs-rich-ext", path = "crates/rich-ext", version = "0.1.0" }
 rich-art = { package = "rs-rich-art", path = "crates/rich-art", version = "0.1.0" }
 rich-diagram = { package = "rs-rich-diagram", path = "crates/rich-diagram", version = "0.1.0" }

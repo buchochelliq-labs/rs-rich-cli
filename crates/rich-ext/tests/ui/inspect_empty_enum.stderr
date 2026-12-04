@@ -1,0 +1,5 @@
+error: cannot derive Inspectable for an enum with no variants: it has no values
+ --> tests/ui/inspect_empty_enum.rs:3:6
+  |
+3 | enum Never {}
+  |      ^^^^^

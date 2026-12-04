@@ -1,0 +1,47 @@
+error: expected `keys[...]` or a string literal
+ --> tests/ui/richf_grammar.rs:4:30
+  |
+4 |     let _ = rich_ext::richf!(other["app.title"], "[app.title]x[/]");
+  |                              ^^^^^
+
+error: expected `keys[...]` or a string literal
+ --> tests/ui/richf_grammar.rs:5:31
+  |
+5 |     let _ = rich_ext::markup!(other["app.title"], "[app.title]x[/]");
+  |                               ^^^^^
+
+error: unmatched `}` in template; write `}}` for a literal brace
+ --> tests/ui/richf_grammar.rs:6:30
+  |
+6 |     let _ = rich_ext::richf!("a }");
+  |                              ^^^^^
+
+error: unclosed `{` in template; write `{{` for a literal brace
+ --> tests/ui/richf_grammar.rs:7:30
+  |
+7 |     let _ = rich_ext::richf!("a {x");
+  |                              ^^^^^^
+
+error: `.*` precision is not supported; name it: `{x:.prec$}`
+ --> tests/ui/richf_grammar.rs:8:30
+  |
+8 |     let _ = rich_ext::richf!("{:.*}", 2, 1.5);
+  |                              ^^^^^^^
+
+error: positional arguments must come before named ones
+ --> tests/ui/richf_grammar.rs:9:47
+  |
+9 |     let _ = rich_ext::richf!("{a} {}", a = 1, x);
+  |                                               ^
+
+error: placeholder 1 has no argument
+  --> tests/ui/richf_grammar.rs:10:30
+   |
+10 |     let _ = rich_ext::richf!("{} {1}", x);
+   |                              ^^^^^^^^
+
+error: named argument `n` is never used
+  --> tests/ui/richf_grammar.rs:11:30
+   |
+11 |     let _ = rich_ext::richf!("[bold]x[/]", n = 1);
+   |                              ^^^^^^^^^^^^

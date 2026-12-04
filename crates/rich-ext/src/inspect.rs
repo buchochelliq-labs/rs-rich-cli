@@ -3,7 +3,7 @@
 //!
 //! Python's `inspect` walks a live object with `dir()` and `getattr()`.
 //! Rust has no runtime reflection, so the facts it shows are collected at
-//! compile time instead: `#[derive(Inspect)]` (the `macros` feature) writes
+//! compile time instead: `#[derive(Inspectable)]` (the `macros` feature) writes
 //! an [`Inspectable`] impl with the type's name, doc comment, fields (name,
 //! type as written, doc comment, visibility and value) and, for an enum, its
 //! variants; `#[rich_ext::inspect]` on an inherent `impl` block records its
@@ -14,10 +14,10 @@
 //!
 //! ```
 //! # #[cfg(feature = "macros")] {
-//! use rich_ext::Inspect;
+//! use rich_ext::{Inspect, Inspectable};
 //!
 //! /// A point in the plane.
-//! #[derive(Inspect)]
+//! #[derive(Inspectable)]
 //! pub struct Point {
 //!     pub x: i32,
 //!     pub y: f64,
@@ -49,7 +49,7 @@ use rich::style::StyleType;
 use rich::table::{Cell, ColumnOptions, Table};
 use rich::{Panel, Text};
 
-/// A value [`Inspect`] can report on. `#[derive(Inspect)]` writes it; a
+/// A value [`Inspect`] can report on. `#[derive(Inspectable)]` writes it; a
 /// hand-written impl is the way to inspect a type the derive cannot see.
 pub trait Inspectable {
     /// The type: its name, doc comment and, for an enum, its variants.
@@ -92,7 +92,7 @@ pub trait InspectMethods {
 /// [`Inspectable`], and an `Option` of one.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot be inspected as a nested report",
-    note = "derive `Inspect` for it, or drop `#[inspect(nested)]` to show the field's `Debug`"
+    note = "derive `Inspectable` for it, or drop `#[inspect(nested)]` to show the field's `Debug`"
 )]
 pub trait InspectField {
     /// The field's value, nested at most `depth` levels.
@@ -179,6 +179,10 @@ pub enum Shape {
 }
 
 /// An enum variant, as declared.
+///
+/// `#[derive(Inspectable)]` builds these in a `const` item, so
+/// [`Variant::new`] and [`Variant::doc`] stay `const fn`: dropping `const`
+/// from either is a breaking change (#951 item 5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Variant {
@@ -208,7 +212,7 @@ impl Variant {
     }
 }
 
-/// A type, as `#[derive(Inspect)]` saw it.
+/// A type, as `#[derive(Inspectable)]` saw it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct TypeInfo {
@@ -387,6 +391,10 @@ pub struct Nested {
 }
 
 /// A method recorded by `#[rich_ext::inspect]` on an `impl` block.
+///
+/// `#[inspect]` builds these in a `const` item, so [`Method::new`],
+/// [`Method::doc`], [`Method::public`] and [`Method::is_async`] stay
+/// `const fn`: dropping `const` from one is a breaking change (#951 item 5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Method {
@@ -649,7 +657,7 @@ pub fn inspect(value: &dyn Inspectable, options: InspectOptions) {
 ///
 /// ```
 /// # #[cfg(feature = "macros")] {
-/// #[derive(rich_ext::Inspect)]
+/// #[derive(rich_ext::Inspectable)]
 /// struct Config {
 ///     pub retries: u32,
 /// }

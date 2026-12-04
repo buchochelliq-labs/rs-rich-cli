@@ -2,9 +2,9 @@
 //! (#36, #280–#285, #385).
 #![cfg(feature = "macros")]
 use rich::{Console, Renderable, Style};
-use rich_ext::derive::{self, Field, RichRecord};
+use rich_ext::derive::{self, Field};
 use rich_ext::{
-    Rich, markup, rich_dbg, rich_panel, rich_table, rich_tree, richf, style, theme_key,
+    RichRecord, markup, rich_dbg, rich_panel, rich_table, rich_tree, richf, style, theme_key,
 };
 
 fn plain(renderable: &dyn Renderable) -> String {
@@ -62,7 +62,7 @@ fn style_theme_key_and_markup_are_checked_literals() {
     assert_eq!(markup!(keys["x.y"], "[x.y]a[/]"), "[x.y]a[/]");
 }
 
-#[derive(Rich)]
+#[derive(RichRecord)]
 #[rich(title = "Server")]
 struct Server {
     #[rich(label = "Host", style = "bold cyan")]
@@ -100,7 +100,7 @@ fn derive_renders_labelled_fields_in_order() {
     assert!(ansi(&server("a", 1.0)).contains("\x1b[1;36ma"));
 }
 
-#[derive(Rich)]
+#[derive(RichRecord)]
 enum Event {
     Started { pid: u32 },
     Stopped(#[rich(label = "code")] i32),
@@ -125,14 +125,14 @@ fn derive_table_lays_records_out_as_rows() {
     assert!(text.contains("┃ pid ┃ code ┃"), "{text}");
 }
 
-#[derive(Rich)]
+#[derive(RichRecord)]
 #[rich(panel)]
 struct Boxed {
     #[rich(display)]
     name: String,
 }
 
-#[derive(Rich)]
+#[derive(RichRecord)]
 #[rich(table, title = "Row")]
 struct Row {
     a: u8,
@@ -150,6 +150,95 @@ fn panel_and_table_presentations() {
         text.contains("Row") && text.contains("┃ a ┃") && text.contains("│ 3 │"),
         "{text}"
     );
+}
+
+/// Every macro takes a trailing comma; `#[rich(style = …)]` takes a theme
+/// key as well as a style; `justify` takes an identifier as well as a string
+/// (#951 item 3).
+#[derive(RichRecord)]
+struct Grammar {
+    #[rich(style = "repr.number", justify = right,)]
+    count: u32,
+    #[rich(justify = "center", label = "name")]
+    text: String,
+    #[rich(style = " repr.number ")]
+    padded: u32,
+}
+
+#[test]
+fn grammar_takes_trailing_commas_theme_keys_and_bare_justify() {
+    assert_eq!(style!("bold",), Style::parse("bold").unwrap());
+    assert_eq!(theme_key!("repr.number",), "repr.number");
+    assert_eq!(markup!(keys["x.y",], "[x.y]a[/]",), "[x.y]a[/]");
+    assert_eq!(richf!("{}|{n}", 1, n = 2,).plain(), "1|2");
+    let value = Grammar {
+        count: 7,
+        text: "t".into(),
+        padded: 8,
+    };
+    let (_, fields) = value.rich_record();
+    assert_eq!(
+        fields[0].style,
+        Some(rich::StyleType::Name("repr.number".into()))
+    );
+    // A key accepted with surrounding spaces is emitted trimmed, so the
+    // theme lookup finds it.
+    assert_eq!(
+        fields[2].style,
+        Some(rich::StyleType::Name("repr.number".into()))
+    );
+    assert_eq!(fields[0].justify, rich::Justify::Right);
+    assert_eq!(fields[1].justify, rich::Justify::Center);
+    // The theme key resolves to the default theme's `repr.number` style.
+    let number = Console::new()
+        .get_style(&rich::StyleType::Name("repr.number".into()))
+        .unwrap();
+    let out = ansi(&value);
+    let styled = ansi(&rich::Text::styled("7", number));
+    assert!(out.contains(styled.trim_end()), "{out:?} lacks {styled:?}");
+}
+
+/// `{:p}` bounds a generic field by `Pointer`, not `Display`, so a raw
+/// pointer, which has no `Display`, can be the field.
+#[derive(RichRecord)]
+struct Address<T>(#[rich(format = "{:p}")] T);
+
+#[test]
+fn pointer_format_bounds_by_pointer() {
+    let value = 7u8;
+    let pointer: *const u8 = &value;
+    let (_, fields) = Address(pointer).rich_record();
+    assert_eq!(fields[0].value, format!("{pointer:p}"));
+}
+
+/// `derive(RichRecord)` bounds a generic field's type by the trait its
+/// value is formatted with (#951 item 17): `Debug` by default, `Display`
+/// for `display`, and the `format` literal's trait.
+#[derive(RichRecord)]
+struct Wrapper<T, U, V> {
+    debug: T,
+    #[rich(display)]
+    shown: U,
+    #[rich(format = "{:#x}")]
+    hex: V,
+    #[rich(skip)]
+    #[allow(dead_code)]
+    hidden: std::marker::PhantomData<fn() -> T>,
+}
+
+#[derive(RichRecord)]
+struct Tuple<T>(T);
+
+#[test]
+fn derive_infers_bounds_for_generic_fields() {
+    let value = Wrapper {
+        debug: vec![1],
+        shown: "s",
+        hex: 255u8,
+        hidden: std::marker::PhantomData,
+    };
+    assert_eq!(plain(&value), "debug: [1] \nshown: s   \nhex:   0xff");
+    assert_eq!(plain(&Tuple('c')), "0: 'c'");
 }
 
 struct Manual;
@@ -199,6 +288,10 @@ fn rich_dbg_returns_its_value() {
     );
 }
 
+/// Every diagnostic the macros emit has a case in `tests/ui` (#951 item 9).
+/// Their wording is outside SemVer, as rustc's is; the `.stderr` files pin
+/// it so a change is deliberate. Regenerate them with CI's stable toolchain
+/// (`TRYBUILD=overwrite`).
 #[test]
 fn compile_errors_name_the_problem() {
     let cases = trybuild::TestCases::new();
@@ -225,6 +318,20 @@ fn print_macros_capture_locals_like_format() {
     rich_trace!("{x:>5}|{name}|{x:>width$}");
     rich_trace!("{} and {0}", x);
     rich_trace!("{label}={x}", label = "k");
+}
+
+/// The generated code's locals are `mixed_site`, so a user's variable of the
+/// same name is the one a placeholder captures (#951 item 11).
+#[test]
+#[allow(non_snake_case)]
+fn generated_locals_do_not_capture_user_names() {
+    let __rich_markup = "mine";
+    let __rich_arg0 = 5;
+    let __rich_ref0 = 9;
+    assert_eq!(richf!("{__rich_markup}").plain(), "mine");
+    assert_eq!(richf!("{} {__rich_arg0}", 1).plain(), "1 5");
+    assert_eq!(richf!("{__rich_ref0:>0$}", 3).plain(), "  9");
+    rich_ext::rich_println!("{__rich_markup}");
 }
 
 /// A user's own `macro_rules!` wrapper around `richf!` sees the caller's

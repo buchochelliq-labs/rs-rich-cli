@@ -3912,10 +3912,12 @@ dependencies = [
 name = "rs-rich-macros"
 version = "0.1.0"
 dependencies = [
+ "proc-macro-crate",
  "proc-macro2",
  "quote",
  "rs-rich",
- "syn 3.0.10",
+ "rs-rich-ext",
+ "syn 2.0.119",
 ]
 
 [[package]]

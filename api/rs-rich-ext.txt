@@ -1,6 +1,6 @@
 pub mod rich_ext
-pub use rich_ext::Inspect
-pub use rich_ext::Rich
+pub use rich_ext::Inspectable
+pub use rich_ext::RichRecord
 pub use rich_ext::environment
 pub use rich_ext::inspect
 pub use rich_ext::markup
@@ -6228,7 +6228,7 @@ pub const rich_ext::deps::SAVED_FORMAT: &str
 pub const rich_ext::deps::SAVED_VERSION: u64
 pub const rich_ext::deps::STYLES: &[(&str, &str)]
 pub mod rich_ext::derive
-pub enum rich_ext::derive::Presentation
+#[non_exhaustive] pub enum rich_ext::derive::Presentation
 pub rich_ext::derive::Presentation::Fields
 pub rich_ext::derive::Presentation::Panel
 pub rich_ext::derive::Presentation::Table
@@ -6248,14 +6248,17 @@ impl core::marker::Unpin for rich_ext::derive::Presentation
 impl core::marker::UnsafeUnpin for rich_ext::derive::Presentation
 impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::derive::Presentation
 impl core::panic::unwind_safe::UnwindSafe for rich_ext::derive::Presentation
-pub struct rich_ext::derive::Field
+#[non_exhaustive] pub struct rich_ext::derive::Field
 pub rich_ext::derive::Field::highlight: bool
 pub rich_ext::derive::Field::justify: rich::console::Justify
 pub rich_ext::derive::Field::label: alloc::string::String
-pub rich_ext::derive::Field::style: core::option::Option<rich::style::Style>
+pub rich_ext::derive::Field::style: core::option::Option<rich::style::StyleType>
 pub rich_ext::derive::Field::value: alloc::string::String
 impl rich_ext::derive::Field
+pub fn rich_ext::derive::Field::highlight(self, bool) -> Self
+pub fn rich_ext::derive::Field::justify(self, rich::console::Justify) -> Self
 pub fn rich_ext::derive::Field::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn rich_ext::derive::Field::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
 pub fn rich_ext::derive::Field::text(&self) -> rich::text::Text
 impl core::clone::Clone for rich_ext::derive::Field
 pub fn rich_ext::derive::Field::clone(&self) -> rich_ext::derive::Field
@@ -19062,6 +19065,9 @@ pub fn alloc::sync::Arc<T>::inspect_head(&self) -> rich_ext::inspect::Record
 pub fn alloc::sync::Arc<T>::inspect_methods(&self) -> &'static [rich_ext::inspect::Method]
 pub fn alloc::sync::Arc<T>::inspect_record(&self, usize) -> rich_ext::inspect::Record
 pub fn alloc::sync::Arc<T>::inspect_type(&self) -> rich_ext::inspect::TypeInfo
+pub trait rich_ext::RichRecord
+pub fn rich_ext::RichRecord::rich_presentation(&self) -> rich_ext::derive::Presentation
+pub fn rich_ext::RichRecord::rich_record(&self) -> (core::option::Option<alloc::string::String>, alloc::vec::Vec<rich_ext::derive::Field>)
 pub fn rich_ext::extended_theme() -> rich::theme::Theme
 pub fn rich_ext::inspect(&dyn rich_ext::inspect::Inspectable, rich_ext::inspect::InspectOptions)
 pub fn rich_ext::install_defaults(&mut rich::console::Console)

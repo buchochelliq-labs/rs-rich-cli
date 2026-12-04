@@ -176,6 +176,59 @@ Each break is in `api/semver-breaks.toml` under rs-rich-plugin-api 0.1.0
 (and rs-rich-ext 0.1.0, which re-exports the crate as `rich_ext::plugin`
 and `rich_ext::environment`).
 
+### rs-rich-macros: the 0.1.0 API review (#951)
+
+The maintainer's decisions of 2026-12-04 on rs-rich-macros's contract, item
+by item. Rendered output is unchanged.
+
+**Renamed** (item 13): the derives are named after the traits they
+implement. `#[derive(Rich)]` is `#[derive(RichRecord)]` and
+`#[derive(Inspect)]` is `#[derive(Inspectable)]`, in rs-rich-macros and in
+rs-rich-ext's re-exports; the helper attributes (`#[rich(...)]`,
+`#[inspect(...)]`) and the `#[inspect]` attribute keep their names.
+rs-rich-ext's root also re-exports the `RichRecord` trait beside its
+derive, as it did `Inspectable`.
+
+**Both ways in** (items 4 and 8): the expansions find rs-rich-ext in the
+calling crate's `Cargo.toml` with `proc-macro-crate`, so a renamed
+dependency (`ext = { package = "rs-rich-ext", … }`) works, falling back to
+`::rich_ext`. A crate may use rs-rich-ext's `macros` feature, or depend on
+rs-rich-macros directly beside rs-rich-ext and name `rich_macros::…`; both
+are documented and tested. rs-rich-ext requires rs-rich-macros at exactly
+its version (`=0.1.0`, item 6); `scripts/release.py` checks the pin.
+
+**rs-rich-ext's `derive` runtime** (item 5): `derive::Field` and
+`derive::Presentation` are `#[non_exhaustive]`; build a `Field` with
+`Field::new(label, value)` and the new `.style(..)`, `.justify(..)` and
+`.highlight(..)` setters. `Field::style` is an `Option<StyleType>`, so a
+field's style may be a theme key.
+
+**Grammar** (items 1 and 3): every macro takes a trailing comma;
+`#[rich(style = "…")]` takes a default theme key (`"repr.number"`) as well
+as a style; `justify` takes an identifier (`justify = right`) as well as a
+string. Parsing stays strict: a new option is a minor release.
+
+**Diagnostics and hygiene** (items 9 to 11): every option error in an input
+is reported at once; every diagnostic has a compile-fail case (their
+wording is outside SemVer); generated locals are `mixed_site`, so a user's
+`__rich_markup` is never captured or shadowed; generated impls are
+`#[automatically_derived]`.
+
+**Generic types** (item 17): `#[derive(RichRecord)]` bounds a generic
+field's type by the trait it is formatted with (`Debug`, `Display`, or the
+`format` literal's), so `#[derive(RichRecord)] struct W<T>(T);` compiles.
+
+**Documentation and dependencies** (items 2, 7, 12, 15 and 16):
+`#![deny(missing_docs)]`; the crate docs state the promise (the grammar, the
+expansion's type and the public items it builds on; not the expanded code,
+`rich_ext::__private` or diagnostics' wording; a theme key core drops is
+core's change) and each macro's full grammar, with runnable examples.
+rs-rich-macros uses `syn` 2 (was 3), shared with most of the ecosystem, and
+`tests/dependencies.rs` pins its dependency list. No Cargo features.
+
+Each break is in `api/semver-breaks.toml` under rs-rich-macros 0.1.0 and
+rs-rich-ext 0.1.0.
+
 ### Infrastructure: rab v2.4.5
 
 - The vendored release kit moves to rab v2.4.5, the first rab release that rab

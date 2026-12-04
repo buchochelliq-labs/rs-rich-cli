@@ -6,7 +6,7 @@ and with `methods=True` its methods. `rs-rich-ext` has the same report for
 Rust values, laid out the same way.
 
 Python finds what to show at run time, with `dir()` and `getattr()`. Rust
-has no runtime reflection, so `#[derive(Inspect)]` collects it at compile
+has no runtime reflection, so `#[derive(Inspectable)]` collects it at compile
 time instead: the type's name and doc comment, each field's name, type,
 doc comment, visibility and value, and an enum's variants.
 `#[inspect]` on an `impl` block records its methods.
@@ -181,7 +181,7 @@ and the Rust struct above, with `.methods(true).private(true)`:
 What differs, and why ([DIVERGENCES §19](../../DIVERGENCES.md#19-python-object-modules-are-reimagined-for-rust)):
 
 - **The data comes from the derive**, not from the live object; a type
-  without `#[derive(Inspect)]` (or a hand-written `Inspectable`) can't be
+  without `#[derive(Inspectable)]` (or a hand-written `Inspectable`) can't be
   inspected.
 - **Titles** read `<struct '…'>` or `<enum '…'>` with the full
   `type_name`, after Python's `<class '…'>`.
@@ -208,7 +208,7 @@ cargo run -p rs-rich-ext --example guide_inspect --features macros
 
 ## See also
 
-- [Macros](macros.md): `#[derive(Rich)]`, which renders a value as its own
+- [Macros](macros.md): `#[derive(RichRecord)]`, which renders a value as its own
   panel or table rather than reporting on it.
 - [`Pretty`](../core/code-and-data.md#pretty): a value's `Debug` output, highlighted.
 - API: [`rich_ext::inspect`](https://docs.rs/rs-rich-ext/latest/rich_ext/inspect/index.html),

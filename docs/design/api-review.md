@@ -72,6 +72,10 @@ branch: 204 items (re-counted there), and `#![deny(missing_docs)]` is on.
 zero, and its lint is `deny`; its `Exports`, `ComponentContext` and
 `LinkedPlugin` gained `Debug`.
 
+**Decided (2026-12-04, #951 item 12):** rs-rich-macros is still at zero,
+and its lint is `deny`; each macro documents its full grammar with a
+runnable example, through a path-only dev-dependency on rs-rich-ext.
+
 Ten of the fifteen are at zero with the lint on. For 0.1.0, the order
 that costs least: noctiluca, rs-rich-intuituive and rs-rich-interact
 (three hundred or so each, mostly fields and variants), then
@@ -147,6 +151,13 @@ and a new `PLUGIN_API_VERSION`. Both are optional, under the default
 #### rs-rich-macros
 
 No foreign type.
+
+**Decided (2026-12-04, #951 items 4, 15 and 16):** no public dependency.
+`syn` moved from 3 to 2, shared with most of the ecosystem, and
+`proc-macro-crate` 3 joined (it finds rs-rich-ext under the name the
+caller's `Cargo.toml` gives it); `tests/dependencies.rs` pins the list.
+No Cargo features. rs-rich-ext requires the crate at its exact version
+(item 6).
 
 #### rs-rich-ext
 

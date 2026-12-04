@@ -54,9 +54,9 @@ always available. The `use` path is `rich_ext::<module>`.
 | `live` | `LiveCoordinator`: several live regions and printed lines through one writer | none | [Live and layout](live-and-layout.md#coordinated-live-regions) |
 | `surface` | `Surface`: render any renderable into rectangles of the terminal (full screen or inline) and write only the cells that changed; the screen and painter intuiTUIve draws with | none | [Positioned drawing](surface.md) |
 | `macros` | `rich_table!`, `rich_panel!`, `rich_tree!`, `rich_progress!`, `rich_dbg!`; with `macros`, `rich_println!`, `rich_eprintln!`, `rich_trace!` | none; `macros` for the print macros | [Macros](macros.md) |
-| `richf!`, `style!`, `theme_key!`, `markup!`, `#[derive(Rich)]` | Compile-time checked markup and styles; derive rendering (re-exported from `rs-rich-macros`) | `macros` | [Macros](macros.md) |
+| `richf!`, `style!`, `theme_key!`, `markup!`, `#[derive(RichRecord)]` | Compile-time checked markup and styles; derive rendering (re-exported from `rs-rich-macros`) | `macros` | [Macros](macros.md) |
 | `derive` | `RichRecord`, `Field`, `render` and `table`: the runtime behind the derive | none | [Macros](macros.md#many-records-as-a-table) |
-| `inspect`, `#[derive(Inspect)]`, `rich_inspect!` | `Inspect`: upstream's `rich.inspect` report on a value, from data the derive collects; `#[inspect]` on an impl block lists methods | none; `macros` for the derive and `#[inspect]` | [Inspect](inspect.md) |
+| `inspect`, `#[derive(Inspectable)]`, `rich_inspect!` | `Inspect`: upstream's `rich.inspect` report on a value, from data the derive collects; `#[inspect]` on an impl block lists methods | none; `macros` for the derive and `#[inspect]` | [Inspect](inspect.md) |
 
 ## Workflows, tables and status
 
@@ -127,7 +127,7 @@ needs them); every other feature is off.
 | Feature | Enables | Extra dependencies |
 |---|---|---|
 | `syntax`, `markdown` (default) | Highlighted `source_view`, `SourceDiff` and `PatchView`; `rst`, `document` (its Markdown provider with `markdown`), `cli_doc::markdown_view` | `rs-rich`'s `syntax` and `markdown` (syntect, pulldown-cmark) |
-| `macros` | `richf!`, `style!`, `theme_key!`, `markup!`, `#[derive(Rich)]`, print macros | `rs-rich-macros` |
+| `macros` | `richf!`, `style!`, `theme_key!`, `markup!`, `#[derive(RichRecord)]`, print macros | `rs-rich-macros` |
 | `anyhow` | `Diagnostic::from_anyhow` | `anyhow` |
 | `log` | `adapters::LogAdapter`; `RichHandler` as an `EventSink` | `log` |
 | `tracing` | `adapters::EventLayer`; `RichHandler` as an `EventSink` | `tracing`, `tracing-subscriber` |

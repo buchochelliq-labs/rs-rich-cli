@@ -1,4 +1,4 @@
-//! The runtime behind `#[derive(Rich)]` (the `macros` feature).
+//! The runtime behind `#[derive(RichRecord)]` (the `macros` feature).
 //!
 //! The derive implements [`RichRecord`]: a title and a list of labelled
 //! [`Field`]s. [`render`] draws one record as a label/value grid, a titled
@@ -8,18 +8,25 @@
 
 use rich::{
     Console, ConsoleOptions, Highlighter, Justify, Panel, Renderable, ReprHighlighter, Segment,
-    Style, Table, Text,
+    Style, StyleType, Table, Text,
 };
 
 /// One labelled value of a record.
+///
+/// Build one with [`Field::new`] and the setters; it is `#[non_exhaustive]`,
+/// so a new member is not a breaking change. `#[derive(RichRecord)]`'s
+/// expansion uses the same constructor and setters.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Field {
     /// The label (the field name, or `#[rich(label = "…")]`).
     pub label: String,
     /// The formatted value.
     pub value: String,
-    /// The value's style, if the field sets one.
-    pub style: Option<Style>,
+    /// The value's style, if the field sets one: a style definition
+    /// (`"bold red"`) or a theme key (`"repr.number"`), resolved by the
+    /// console's theme when the field renders.
+    pub style: Option<StyleType>,
     /// The value's justification in a table.
     pub justify: Justify,
     /// Whether to colour the value with `ReprHighlighter` (`Debug` values
@@ -39,6 +46,28 @@ impl Field {
         }
     }
 
+    /// The value's style: a [`Style`], or a style definition or theme key
+    /// as a string.
+    #[must_use]
+    pub fn style(mut self, style: impl Into<StyleType>) -> Self {
+        self.style = Some(style.into());
+        self
+    }
+
+    /// The value's justification in a table (default [`Justify::Left`]).
+    #[must_use]
+    pub fn justify(mut self, justify: Justify) -> Self {
+        self.justify = justify;
+        self
+    }
+
+    /// Whether to colour the value with `ReprHighlighter` (default `true`).
+    #[must_use]
+    pub fn highlight(mut self, highlight: bool) -> Self {
+        self.highlight = highlight;
+        self
+    }
+
     /// The value as styled text.
     pub fn text(&self) -> Text {
         let mut text = match &self.style {
@@ -52,8 +81,10 @@ impl Field {
     }
 }
 
-/// How a single record renders.
+/// How a single record renders. `#[non_exhaustive]`: a new presentation
+/// is not a breaking change, so a `match` needs a `_` arm.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Presentation {
     /// A title line, then a label/value grid.
     Fields,
@@ -63,7 +94,7 @@ pub enum Presentation {
     Table,
 }
 
-/// A value that renders as labelled fields. `#[derive(Rich)]` implements it.
+/// A value that renders as labelled fields. `#[derive(RichRecord)]` implements it.
 pub trait RichRecord {
     /// The title (a type's `#[rich(title)]`, or an enum's variant name) and
     /// the fields, in display order.

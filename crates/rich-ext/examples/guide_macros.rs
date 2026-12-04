@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 
 use rich::{ColorSystem, Console};
-use rich_ext::{Rich, markup, rich_panel, rich_table, rich_tree, richf, style, theme_key};
+use rich_ext::{RichRecord, markup, rich_panel, rich_table, rich_tree, richf, style, theme_key};
 
 /// Where shots go: the terminal, or one SVG per shot.
 struct Shots {
@@ -49,7 +49,7 @@ impl Shots {
 }
 
 // --8<-- [start:derive]
-#[derive(Rich)]
+#[derive(RichRecord)]
 #[rich(title = "Server")]
 struct Server {
     #[rich(label = "Host", style = "bold cyan")]
@@ -76,7 +76,7 @@ fn server(host: &str, port: u16, load: f64) -> Server {
 }
 
 // --8<-- [start:derive-presentations]
-#[derive(Rich)]
+#[derive(RichRecord)]
 #[rich(panel, title = "Release")]
 struct Release {
     #[rich(display)]
@@ -84,7 +84,7 @@ struct Release {
     crates: u32,
 }
 
-#[derive(Rich)]
+#[derive(RichRecord)]
 #[rich(table)]
 struct Download {
     #[rich(label = "Crate")]
@@ -93,7 +93,7 @@ struct Download {
     downloads: u64,
 }
 
-#[derive(Rich)]
+#[derive(RichRecord)]
 enum Job {
     Queued,
     Running { pid: u32 },

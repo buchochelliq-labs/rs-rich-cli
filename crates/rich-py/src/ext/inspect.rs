@@ -2,7 +2,7 @@
 //! search highlights), `.hex` (a hex dump), `.unicode_inspect` (graphemes,
 //! code points and widths) and `.env_inspect` (environment variables and
 //! `PATH`-like lists). Plus `.derive`: records as field grids and tables,
-//! the runtime behind Rust's `#[derive(Rich)]`.
+//! the runtime behind Rust's `#[derive(RichRecord)]`.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -526,7 +526,7 @@ fn is_path_like(name: &str, value: &str, separator: Option<&str>) -> PyResult<bo
 }
 
 // ---------------------------------------------------------------------------
-// Records (the runtime behind `#[derive(Rich)]`)
+// Records (the runtime behind `#[derive(RichRecord)]`)
 
 /// `RecordField(label, value, *, style=None, justify="left",
 /// highlight=True)`: one labelled value of a `Record` (`value` is shown as
@@ -557,10 +557,12 @@ impl RecordField {
             Ok(s) => s.to_cow()?.into_owned(),
             Err(_) => value.str()?.to_string(),
         };
-        let mut inner = CoreField::new(label, value);
-        inner.style = common::style(style)?;
-        inner.justify = crate::convert::justify(Some(justify))?;
-        inner.highlight = highlight;
+        let mut inner = CoreField::new(label, value)
+            .justify(crate::convert::justify(Some(justify))?)
+            .highlight(highlight);
+        if let Some(style) = common::style(style)? {
+            inner = inner.style(style);
+        }
         Ok(RecordField { inner })
     }
 

@@ -1,0 +1,29 @@
+error: expected `title = "…"`, `panel` or `table`
+ --> tests/ui/derive_options.rs:3:8
+  |
+3 | #[rich(colour = "red", panel, table)]
+  |        ^^^^^^
+
+error: choose one of `panel` and `table`
+ --> tests/ui/derive_options.rs:3:31
+  |
+3 | #[rich(colour = "red", panel, table)]
+  |                               ^^^^^
+
+error: expected `left`, `center` or `right`
+ --> tests/ui/derive_options.rs:5:22
+  |
+5 |     #[rich(justify = up)]
+  |                      ^^
+
+error: use either `display` or `format`
+ --> tests/ui/derive_options.rs:7:30
+  |
+7 |     #[rich(display, format = "{:.1}")]
+  |                              ^^^^^^^
+
+error: expected `left`, `center` or `right`
+ --> tests/ui/derive_options.rs:9:22
+  |
+9 |     #[rich(justify = "middle")]
+  |                      ^^^^^^^^

@@ -1,18 +1,18 @@
-use rich_ext::Inspect;
+use rich_ext::Inspectable;
 
-#[derive(Inspect)]
+#[derive(Inspectable)]
 struct Point {
     #[inspect(rename = "y")]
     pub x: i32,
 }
 
-#[derive(Inspect)]
+#[derive(Inspectable)]
 struct Both {
     #[inspect(skip, nested)]
     pub x: i32,
 }
 
-#[derive(Inspect)]
+#[derive(Inspectable)]
 #[inspect(title = "no")]
 struct Titled;
 

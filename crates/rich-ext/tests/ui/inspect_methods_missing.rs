@@ -1,6 +1,6 @@
-use rich_ext::Inspect;
+use rich_ext::Inspectable;
 
-#[derive(Inspect)]
+#[derive(Inspectable)]
 #[inspect(methods)]
 struct Point {
     pub x: i32,

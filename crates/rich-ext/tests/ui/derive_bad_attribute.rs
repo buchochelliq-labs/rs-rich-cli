@@ -1,4 +1,4 @@
-#[derive(rich_ext::Rich)]
+#[derive(rich_ext::RichRecord)]
 struct A {
     #[rich(style = "bodl")]
     a: u8,
