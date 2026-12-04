@@ -46,6 +46,15 @@ a different one. Two more ways in are opt-in:
   `wasm-plugins` features. See `examples/dylib-plugin` and
   `examples/wasm/shout.wat` in the repository.
 
+A native plugin needs only the ABI: with `default-features = false` (no
+`contract` feature) the crate is `abi`, `export_dylib_plugin!` and
+`is_valid_name` alone, with no dependencies, so the `cdylib` does not compile
+`rs-rich`:
+
+```toml
+rs-rich-plugin-api = { version = "0.1", default-features = false }
+```
+
 Native plugins run arbitrary code in the host process: load one only if you
 would run it as a program.
 

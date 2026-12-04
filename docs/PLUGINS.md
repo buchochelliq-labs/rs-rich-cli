@@ -235,7 +235,10 @@ or linked with `export_plugin!`, and `rich plugins list` shows it as
 
 - **A native plugin** is a `cdylib` that depends on `rs-rich-plugin-api` and
   calls `export_dylib_plugin!` with an `abi::Exports` description; it needs no
-  unsafe code. See
+  unsafe code. It needs only the ABI, so it depends on the crate with
+  `default-features = false`: without the default `contract` feature the
+  crate is `abi` and `is_valid_name` alone, with no dependencies, and the
+  plugin does not compile `rs-rich`. See
   [`examples/dylib-plugin`](https://github.com/buchochelliq-labs/rs-rich-cli/tree/main/crates/rich-plugin-api/examples/dylib-plugin).
 - **A WASM plugin** exports `memory`, `rich_plugin_alloc`,
   `rich_plugin_manifest` and `rich_plugin_call` (see `abi::wasm`) and imports

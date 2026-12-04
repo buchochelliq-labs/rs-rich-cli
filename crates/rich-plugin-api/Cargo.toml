@@ -2,8 +2,8 @@
 #
 # Deliberately small: a plugin crate depends on this and on core `rich` only,
 # never on rs-rich-ext (which hosts plugins). Independent SemVer from 0.0.1, like
-# every crate here; each breaking change to the contract also bumps
-# `PLUGIN_API_VERSION`. See AGENTS.md → Versioning and docs/PLUGINS.md.
+# every crate here; each major of this crate also bumps `PLUGIN_API_VERSION`.
+# See AGENTS.md → Versioning and docs/PLUGINS.md.
 [package]
 name = "rs-rich-plugin-api"
 version = "0.1.0"
@@ -26,9 +26,27 @@ name = "rich_plugin_api"
 [lints]
 workspace = true
 
+[features]
+default = ["contract"]
+# The Rust plugin contract: `Plugin`, `PluginRegistrar` and everything else
+# written in rs-rich's types, `component`, `environment` and
+# `export_plugin!`. Without it (`default-features = false`) only the runtime
+# ABI (`abi`, `export_dylib_plugin!`) and `is_valid_name` build, with no
+# dependency at all: a `cdylib` plugin skips compiling core.
+contract = ["dep:rich", "dep:inventory"]
+
 [dependencies]
 # The only dependencies, by design (tests/dependencies.rs checks them): core,
 # and `inventory` for `export_plugin!` (link-time collection; no proc macros,
-# see docs/design/plugin-loading.md).
-rich.workspace = true
-inventory = "0.3.21"
+# see docs/design/plugin-loading.md). Both are the `contract` feature's.
+rich = { workspace = true, optional = true }
+inventory = { version = "0.3.21", optional = true }
+
+# The integration tests are plugins written against the Rust contract.
+[[test]]
+name = "external_plugin"
+required-features = ["contract"]
+
+[[test]]
+name = "linked"
+required-features = ["contract"]

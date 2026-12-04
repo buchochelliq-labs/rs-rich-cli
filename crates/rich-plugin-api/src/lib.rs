@@ -8,6 +8,13 @@
 //! This crate depends only on core `rich`, so a plugin never needs `rs-rich-ext`.
 //! Everything first-party plugins do goes through this same contract.
 //!
+//! **Features.** `contract`, on by default, is the Rust contract: everything
+//! written in `rich`'s types, with [`component`], [`environment`] and
+//! [`export_plugin!`]. Without it (`default-features = false`) only the
+//! runtime ABI ([`abi`], with [`export_dylib_plugin!`]) and
+//! [`is_valid_name`] build, with no dependency at all, so a `cdylib` plugin
+//! does not compile core.
+//!
 //! ```
 //! use rich_plugin_api::{Plugin, PluginError, PluginMetadata, PluginRegistrar};
 //! use rich::Theme;
@@ -46,14 +53,20 @@
 #![warn(missing_docs)]
 #![warn(clippy::return_self_not_must_use)]
 
+#[cfg(feature = "contract")]
 use std::fmt;
+#[cfg(feature = "contract")]
 use std::sync::Arc;
 
 pub mod abi;
+#[cfg(feature = "contract")]
 pub mod component;
+#[cfg(feature = "contract")]
 pub mod environment;
+#[cfg(feature = "contract")]
 mod linked;
 
+#[cfg(feature = "contract")]
 pub use component::{ComponentFactory, PluginComponent};
 /// What the macros expand to. Not part of the API: like every
 /// `#[doc(hidden)]` item, it is outside the SemVer promise and may change in
@@ -61,11 +74,15 @@ pub use component::{ComponentFactory, PluginComponent};
 #[doc(hidden)]
 pub mod __private {
     pub use crate::abi::exported::Exported;
+    #[cfg(feature = "contract")]
     pub use inventory;
 }
+#[cfg(feature = "contract")]
 pub use linked::{LinkedPlugin, linked_plugins};
 
+#[cfg(feature = "contract")]
 use rich::r#box::Box as BoxStyle;
+#[cfg(feature = "contract")]
 use rich::{CodeHighlighter, FenceRenderer, Highlighter, Renderable, Text, Theme};
 
 /// The version of this contract (the Rust traits) that this host implements.
@@ -86,6 +103,7 @@ use rich::{CodeHighlighter, FenceRenderer, Highlighter, Renderable, Text, Theme}
 /// assert_eq!(metadata.api_version, PLUGIN_API_VERSION);
 /// assert!(is_supported_api_version(metadata.api_version));
 /// ```
+#[cfg(feature = "contract")]
 pub const PLUGIN_API_VERSION: u32 = 1;
 
 /// Whether this host accepts a plugin built against plugin API
@@ -100,6 +118,7 @@ pub const PLUGIN_API_VERSION: u32 = 1;
 /// assert!(is_supported_api_version(PLUGIN_API_VERSION));
 /// assert!(!is_supported_api_version(PLUGIN_API_VERSION + 1));
 /// ```
+#[cfg(feature = "contract")]
 pub const fn is_supported_api_version(api_version: u32) -> bool {
     api_version == PLUGIN_API_VERSION
 }
@@ -107,11 +126,13 @@ pub const fn is_supported_api_version(api_version: u32) -> bool {
 /// Makes a fresh regex [`Highlighter`] each time a host installs it, so one
 /// registration can be installed onto many consoles. Shared, like
 /// [`ComponentFactory`], so a host can keep it and hand it on.
+#[cfg(feature = "contract")]
 pub type HighlighterFactory = Arc<dyn Fn() -> Box<dyn Highlighter + Send> + Send + Sync>;
 
 /// Who a plugin is. Build it with [`PluginMetadata::new`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
+#[cfg(feature = "contract")]
 pub struct PluginMetadata {
     /// A stable, unique identifier: lowercase letters, digits, `-`, `_` and `.`.
     pub id: String,
@@ -125,6 +146,7 @@ pub struct PluginMetadata {
     pub description: Option<String>,
 }
 
+#[cfg(feature = "contract")]
 impl PluginMetadata {
     /// Metadata for a plugin built against this crate's [`PLUGIN_API_VERSION`].
     pub fn new(id: impl Into<String>, name: impl Into<String>, version: impl Into<String>) -> Self {
@@ -147,6 +169,7 @@ impl PluginMetadata {
 
 /// Turns source text into a renderable: a diagram, a data format, a report.
 /// Registered under a name with [`PluginRegistrar::renderer`].
+#[cfg(feature = "contract")]
 pub trait SourceRenderer: Send + Sync {
     /// Render `source`. Errors should say what was wrong with the input.
     fn render(&self, source: &str) -> Result<Box<dyn Renderable + Send + Sync>, PluginError>;
@@ -159,11 +182,13 @@ pub trait SourceRenderer: Send + Sync {
 /// The text comes from the input being rendered, so treat it as untrusted.
 /// Change styles freely; text a transform adds must not carry terminal control
 /// sequences.
+#[cfg(feature = "contract")]
 pub trait TextTransform: Send + Sync {
     /// Transform `text`. Errors should say what was wrong with the input.
     fn transform(&self, text: Text) -> Result<Text, PluginError>;
 }
 
+#[cfg(feature = "contract")]
 impl<T: TextTransform + ?Sized> TextTransform for Arc<T> {
     fn transform(&self, text: Text) -> Result<Text, PluginError> {
         (**self).transform(text)
@@ -174,6 +199,7 @@ impl<T: TextTransform + ?Sized> TextTransform for Arc<T> {
 /// nodes and file entries. A host shows it in a view's action menu, and on
 /// its key if it has one; when the user picks it, the view reports the
 /// action's name and target, and the host may call [`run`](Self::run).
+#[cfg(feature = "contract")]
 pub trait CustomAction: Send + Sync {
     /// The label a menu shows.
     fn label(&self) -> String;
@@ -207,6 +233,7 @@ pub trait CustomAction: Send + Sync {
 /// Names are checked by the host when `register` returns: they must be
 /// non-empty and use lowercase letters, digits, `-`, `_` and `.`, and two
 /// plugins may not register the same capability under the same name.
+#[cfg(feature = "contract")]
 pub trait PluginRegistrar {
     /// A regex highlighter applied to printed text.
     fn highlighter(&mut self, factory: HighlighterFactory);
@@ -246,6 +273,7 @@ pub trait PluginRegistrar {
 }
 
 /// Something that extends `rich`.
+#[cfg(feature = "contract")]
 pub trait Plugin: Send + Sync {
     /// Who the plugin is. Called before [`register`](Self::register).
     fn metadata(&self) -> PluginMetadata;
@@ -258,6 +286,7 @@ pub trait Plugin: Send + Sync {
 /// One thing a plugin registered, as a host reports it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[non_exhaustive]
+#[cfg(feature = "contract")]
 pub enum Capability {
     /// A regex highlighter (these are not named).
     Highlighter,
@@ -279,6 +308,7 @@ pub enum Capability {
     Component(String),
 }
 
+#[cfg(feature = "contract")]
 impl fmt::Display for Capability {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -307,6 +337,7 @@ impl fmt::Display for Capability {
 /// ABI ([`abi`]) as text, so they carry no source.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
+#[cfg(feature = "contract")]
 pub enum PluginError {
     /// The plugin was built for another [`PLUGIN_API_VERSION`].
     IncompatibleApi {
@@ -361,6 +392,7 @@ pub enum PluginError {
     },
 }
 
+#[cfg(feature = "contract")]
 impl PluginError {
     /// A plugin-defined error saying `message`, with no source.
     pub fn other(message: impl Into<String>) -> Self {
@@ -403,6 +435,7 @@ impl PluginError {
     }
 }
 
+#[cfg(feature = "contract")]
 impl fmt::Display for PluginError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -441,6 +474,7 @@ impl fmt::Display for PluginError {
     }
 }
 
+#[cfg(feature = "contract")]
 impl std::error::Error for PluginError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
@@ -491,6 +525,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "contract")]
     #[test]
     fn only_this_api_version_is_supported() {
         assert!(is_supported_api_version(PLUGIN_API_VERSION));
@@ -501,6 +536,7 @@ mod tests {
         assert!(!is_supported_api_version(PLUGIN_API_VERSION - 1));
     }
 
+    #[cfg(feature = "contract")]
     #[test]
     fn metadata_targets_this_api_version() {
         let meta = PluginMetadata::new("x", "X", "1.0.0").description("does x");
@@ -525,6 +561,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "contract")]
     #[test]
     fn errors_name_both_sides() {
         let conflict = PluginError::Conflict {
@@ -542,6 +579,7 @@ mod tests {
         assert!(incompatible.to_string().contains("plugin API 0"));
     }
 
+    #[cfg(feature = "contract")]
     #[test]
     fn errors_carry_their_source() {
         use std::error::Error as _;

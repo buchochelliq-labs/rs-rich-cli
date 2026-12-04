@@ -24,7 +24,9 @@ The dependency graph is one-directional and must stay that way:
 ```
 rich-cli ──▶ rich-ext ──▶ rich
                  │          ▲   (core: no deps on ext/cli/macros, no knowledge of them)
-                 ├──▶ rich-plugin-api ──▶ rich   (the plugin contract; plugins depend on it, not on ext)
+                 ├──▶ rich-plugin-api ─ ─ ▶ rich   (the plugin contract; plugins depend on it, not on ext.
+                 │                                 Core only behind its default `contract` feature: without
+                 │                                 it, the runtime ABI alone, for a `cdylib` plugin)
                  └──▶ rich-macros   (proc-macros; optional, behind ext's `macros` feature)
 rich-cli ──▶ rich-mermaid ──▶ rich-plugin-api      (a plugin crate; optional rich-art for `mmdc`)
                   └──▶ rich-diagram ──▶ rich     (graph model, layered layout, `Diagram` renderable,
