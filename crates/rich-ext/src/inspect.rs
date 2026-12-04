@@ -14,7 +14,7 @@
 //!
 //! ```
 //! # #[cfg(feature = "macros")] {
-//! use rich_ext::Inspect;
+//! use rich_ext::{Inspect, Inspectable};
 //!
 //! /// A point in the plane.
 //! #[derive(Inspectable)]
