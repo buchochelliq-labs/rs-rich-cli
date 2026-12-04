@@ -1,4 +1,4 @@
-#![cfg(feature = "testing")]
+#![cfg(feature = "qa")]
 //! QA tooling: screenshots, stress, lint, explain, profile, fuzz, matrix and
 //! bench.
 

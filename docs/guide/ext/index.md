@@ -96,9 +96,9 @@ always available. The `use` path is `rich_ext::<module>`.
 |---|---|---|---|
 | `diff` | Myers diff engine, `DiffView` (unified or side by side, text or ANSI), `SourceDiff`, `git` patch rendering | none | [Diffs and test reports](diffs-and-test-reports.md) |
 | `diff::test_report` | `TestReport` from JUnit XML or libtest JSON | `test-report` | [Diffs and test reports](diffs-and-test-reports.md) |
-| `diff::assert` | `assert_rich_eq!` and friends: assertions that panic with a rendered diff | `testing` | [Diffs and test reports](diffs-and-test-reports.md) |
+| `diff::assert` | `assert_rich_eq!` and friends: assertions that panic with a rendered diff | `qa` | [Diffs and test reports](diffs-and-test-reports.md) |
 | `testing` | `RenderSnapshot`: deterministic render snapshots as JSON for downstream tests | `testing` | [QA](qa.md) |
-| `qa` | Approved screenshots, layout stress, render lint, explain, profiling, seeded fuzzing, capability matrix, benchmarks | `testing` | [QA](qa.md) |
+| `qa` | Approved screenshots, layout stress, render lint, explain, profiling, seeded fuzzing, capability matrix, benchmarks | `qa` | [QA](qa.md) |
 
 ## Capabilities and accessibility
 
@@ -128,7 +128,8 @@ needs them); every other feature is off.
 | `yaml`, `toml`, `xml` | Those formats in `data` (each implies `data`) | `saphyr-parser`, `toml`, `quick-xml` |
 | `jsonpath` | JSONPath selectors in `data` | none |
 | `clap` | `CommandSpec::from_clap`, `cli_doc::clap::parse_or_exit` | `clap` |
-| `testing` | `testing`, `qa`, `diff::assert` | `serde`, `serde_json` |
+| `testing` | `testing` (render snapshots, the highlighter conformance kit) | `serde`, `serde_json` |
+| `qa` | `qa`, `diff::assert` (implies `testing`) | none beyond `testing`'s |
 | `test-report` | `diff::test_report` | `serde`, `serde_json`, `quick-xml` |
 | `serde` | `Serialize` for capability reports, contrast findings and ANSI explanations | `serde` |
 | `sql` | `sql::SqlHighlighter`, a SQL code highlighter with Jinja blocks, and `sql::highlight` | none |

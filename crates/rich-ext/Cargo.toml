@@ -25,7 +25,7 @@ include = ["src/**/*", "examples/**/*", "README.md", "LICENSE", "Cargo.toml"]
 
 
 [package.metadata.docs.rs]
-# Show every feature-gated module (data, qa, testing, adapters, macros…) on docs.rs.
+# Show every feature-gated module (data, deps, qa, testing, adapters, macros…) on docs.rs.
 all-features = true
 
 [lib]
@@ -136,7 +136,13 @@ anyhow = ["dep:anyhow"]
 macros = ["dep:rich-macros"]
 log = ["dep:log"]
 tracing = ["dep:tracing", "dep:tracing-subscriber"]
+# `testing`: render snapshots (`RenderSnapshot`, `DiffView::snapshots`) and
+# the highlighter conformance kit.
 testing = ["dep:serde", "dep:serde_json"]
+# `qa`: the QA tooling behind `rich qa` (screenshots, stress, lint,
+# explain, profile, fuzz, matrix, bench) and `diff::assert` with its
+# `assert_*` macros. Under `testing` until 0.1.0 (#952).
+qa = ["testing"]
 # `Serialize` for capability reports, contrast findings and ANSI explanations.
 serde = ["dep:serde"]
 # JUnit XML / libtest JSON test results and the `TestReport` renderable.
@@ -242,11 +248,11 @@ required-features = ["clap"]
 
 [[example]]
 name = "guide_diff"
-required-features = ["testing", "test-report"]
+required-features = ["qa", "test-report"]
 
 [[example]]
 name = "guide_qa"
-required-features = ["testing"]
+required-features = ["qa"]
 
 [[example]]
 name = "guide_transforms"

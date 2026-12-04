@@ -1,4 +1,4 @@
-//! Guide: Quality assurance — run: cargo run -p rs-rich-ext --example guide_qa --features testing [-- --svg docs/media/guide]
+//! Guide: Quality assurance — run: cargo run -p rs-rich-ext --example guide_qa --features qa [-- --svg docs/media/guide]
 //!
 //! Every snippet on `docs/guide/ext/qa.md` comes from this file. The
 //! `#[test]` functions at the bottom compile with

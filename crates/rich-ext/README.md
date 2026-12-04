@@ -237,11 +237,11 @@ errors through rich. See the `clap_help` example.
   and hunks.
 - With `test-report`, `TestReport` renders JUnit XML or libtest JSON results
   failures first.
-- With `testing`, `assert_rich_eq!` and friends panic with a rendered diff.
+- With `qa`, `assert_rich_eq!` and friends panic with a rendered diff.
 
 ### Testing and QA
 
-With the `testing` feature, `rich_ext::qa` tests renderables the way users see
+With the `qa` feature (which turns on `testing`), `rich_ext::qa` tests renderables the way users see
 them: approved screenshots across widths and capabilities
 (`qa::screenshot::assert_screenshots`), layout stress, render linting, render
 explanations, profiling, seeded fuzzing with shrinking, a capability matrix,

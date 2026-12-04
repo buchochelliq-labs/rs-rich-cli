@@ -1155,7 +1155,7 @@ Received: 5
 
 // ------------------------------------------------------------ assertions
 
-#[cfg(feature = "testing")]
+#[cfg(feature = "qa")]
 mod assertions {
     use rich_ext::diff::assert::Report;
     use rich_ext::diff::{DiffView, Layout};

@@ -1,4 +1,4 @@
-//! Guide: Diffs and test reports — run: cargo run -p rs-rich-ext --example guide_diff --features testing,test-report [-- --svg docs/media/guide]
+//! Guide: Diffs and test reports — run: cargo run -p rs-rich-ext --example guide_diff --features qa,test-report [-- --svg docs/media/guide]
 //!
 //! Every snippet on `docs/guide/ext/diffs-and-test-reports.md` comes from
 //! this file.

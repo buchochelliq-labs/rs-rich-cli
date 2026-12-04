@@ -166,8 +166,8 @@ alsa-sys = { version = "0.4", optional = true }
 rich-record = { package = "rs-rich-record", path = "../rich-record", default-features = false }
 # A tap's WAV read back (tests/audio_null.rs).
 hound = "3.5"
-# The tests' render snapshots (rs-rich-ext's `testing`).
-rich-ext = { workspace = true, features = ["testing"] }
+# The benchmarks' allocation counter (rs-rich-ext's `qa::profile`).
+rich-ext = { workspace = true, features = ["qa"] }
 # PTY tests: an app run on every backend gives the terminal back
 # (tests/backends.rs).
 portable-pty = "0.9"

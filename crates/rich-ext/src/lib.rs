@@ -24,7 +24,9 @@
 //!   `#[derive(Inspectable)]` and `#[inspect]`, and adds the print macros),
 //!   [`inspect`](mod@inspect) (`rich.inspect` from `#[derive(Inspectable)]`), [`cli_doc`]
 //!   (`clap` feature for `clap::Command`).
-//! - Diffs and testing: [`diff`], `testing` and `qa` (`testing` feature).
+//! - Diffs and testing: [`diff`], `testing` (render snapshots and the
+//!   highlighter conformance kit; `testing` feature) and `qa` (QA tooling
+//!   and `diff::assert`; `qa` feature, which turns on `testing`).
 //! - Terminals: [`capabilities`], [`fidelity`], [`a11y`], [`target`],
 //!   [`ansi_explain`], [`sanitize`], [`encoding`], [`clipboard`] (OSC 52).
 //! - Workflows: [`workflow`], [`transfer`], [`countdown`], [`notify`],
@@ -162,8 +164,9 @@ impl ConsoleExt for Console {
 #[cfg(feature = "testing")]
 pub mod testing;
 
-// QA tooling: screenshots, stress, lint, explain, profile, fuzz, matrix, bench.
-#[cfg(feature = "testing")]
+// QA tooling: screenshots, stress, lint, explain, profile, fuzz, matrix,
+// bench. Its own feature since 0.1.0 (#952 item 4).
+#[cfg(feature = "qa")]
 pub mod qa;
 
 pub mod layout;

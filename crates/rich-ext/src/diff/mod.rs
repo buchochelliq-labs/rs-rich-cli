@@ -30,7 +30,7 @@ mod source;
 pub mod transform;
 mod view;
 
-#[cfg(feature = "testing")]
+#[cfg(feature = "qa")]
 pub mod assert;
 #[cfg(feature = "test-report")]
 pub mod test_report;
