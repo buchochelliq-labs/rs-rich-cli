@@ -76,6 +76,16 @@ maintainer adds the `name-approved` label. Adding, changing or removing a listin
 (★ Recommended) needs a maintainer's `recommended-approved` label, a
 separate one from `tier-approved`.
 
+**Plugin API 2.** rs-rich-plugin-api 0.1.0 moved `PLUGIN_API_VERSION` from
+1 to 2: it changes exactly when that crate's major does, and crate plugins
+written for 0.0.x do not build against 0.1. A crate version built against
+0.1 is listed with `requires.plugin_api` 2, so add it with
+`scripts/add_crate_version.py packages/ID.json VERSION --plugin-api 2`: by
+default the script copies `requires` from the newest listed version, which
+for every crate listed before 0.1.0 says 1. The versions already listed
+keep 1, which is what they were built against; a 0.1 host refuses them,
+since they would not build.
+
 The marketplace also has its own web site,
 [marketplace.buchochelliq-labs.com](https://marketplace.buchochelliq-labs.com/),
 which searches and filters the index in the browser. It is only a viewer:

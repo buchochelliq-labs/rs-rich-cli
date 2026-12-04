@@ -72,7 +72,7 @@ struct Upper;
 impl SourceRenderer for Upper {
     fn render(&self, source: &str) -> Result<Box<dyn Renderable + Send + Sync>, PluginError> {
         if source.is_empty() {
-            return Err(PluginError::Other("nothing to render".into()));
+            return Err(PluginError::other("nothing to render"));
         }
         Ok(Box::new(Text::new(source.to_uppercase())))
     }
@@ -104,7 +104,7 @@ impl TextTransform for KeepLines {
             .filter(|line| line.plain().contains("keep"))
             .collect();
         if lines.is_empty() {
-            return Err(PluginError::Other("no line to keep".into()));
+            return Err(PluginError::other("no line to keep"));
         }
         Ok(Text::new("\n").join(&lines))
     }
@@ -117,7 +117,7 @@ impl Plugin for Everything {
             .description("one of each capability")
     }
     fn register(&self, registrar: &mut dyn PluginRegistrar) -> Result<(), PluginError> {
-        registrar.highlighter(Box::new(|| Box::new(Shout)));
+        registrar.highlighter(Arc::new(|| Box::new(Shout)));
         registrar.code_highlighter("plain", Arc::new(Plain));
         registrar.theme("calm", Theme::new());
         registrar.box_style("round", ROUNDED);

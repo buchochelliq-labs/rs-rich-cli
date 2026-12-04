@@ -18,7 +18,8 @@ crate-type = ["cdylib"]
 path = "src/lib.rs"
 
 [dependencies]
-rich-plugin-api = { package = "rs-rich-plugin-api", path = "../.." }
+# The ABI only: no `contract` feature, so the plugin does not compile core.
+rich-plugin-api = { package = "rs-rich-plugin-api", path = "../..", default-features = false }
 
 [features]
 # Export a descriptor for a future ABI major instead, to test that hosts

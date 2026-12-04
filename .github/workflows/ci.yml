@@ -310,6 +310,15 @@ jobs:
             echo "$found"
             exit 1
           fi
+          # rs-rich-plugin-api without `contract` is the runtime ABI alone,
+          # with no dependency at all: a `cdylib` plugin does not build core.
+          found="$(cargo tree -p rs-rich-plugin-api --no-default-features -e normal \
+            --prefix none | tail -n +2)"
+          if [ -n "$found" ]; then
+            echo "::error::rs-rich-plugin-api without default features still depends on:"
+            echo "$found"
+            exit 1
+          fi
 
       - name: Verify interactive stdin and NO_COLOR in a terminal
         if: fromJSON(needs.trim.outputs.jobs)['check-cli']

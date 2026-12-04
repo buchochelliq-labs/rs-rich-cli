@@ -131,7 +131,7 @@ impl PluginRegistrar {
         plugin.register(&mut Collect(&mut staged))?;
         for registration in staged {
             self.push(registration)
-                .map_err(|e| CorePluginError::Other(e.to_string()))?;
+                .map_err(CorePluginError::from_error)?;
         }
         Ok(())
     }
@@ -385,7 +385,7 @@ impl CorePlugin for PyPlugin {
     fn register(&self, registrar: &mut dyn CoreRegistrar) -> Result<(), CorePluginError> {
         let collected = Python::attach(|py| {
             let python_registrar = Bound::new(py, PluginRegistrar::open())
-                .map_err(|error| CorePluginError::Other(callback_failed(py, error)))?;
+                .map_err(|error| CorePluginError::other(callback_failed(py, error)))?;
             let result = self
                 .object
                 .bind(py)
@@ -393,7 +393,7 @@ impl CorePlugin for PyPlugin {
             let collected = python_registrar.get().close();
             match result {
                 Ok(_) => Ok(collected),
-                Err(error) => Err(CorePluginError::Other(callback_failed(py, error))),
+                Err(error) => Err(CorePluginError::other(callback_failed(py, error))),
             }
         })?;
         for registration in collected {

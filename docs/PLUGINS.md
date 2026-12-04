@@ -89,7 +89,7 @@ impl Plugin for Solarized {
     }
     fn register(&self, registrar: &mut dyn PluginRegistrar) -> Result<(), PluginError> {
         let theme = rich::Theme::from_styles([("repr.number", "#268bd2")], true)
-            .map_err(|e| PluginError::Other(e.to_string()))?;
+            .map_err(PluginError::from_error)?;
         registrar.theme("solarized", theme);
         Ok(())
     }
@@ -106,8 +106,10 @@ was.
 - **API version.** `PluginMetadata::new` records `PLUGIN_API_VERSION`. A host
   refuses a plugin built for another version (`PluginError::IncompatibleApi`);
   `is_supported_api_version` is that check, for a tool that chooses a plugin
-  before adding it. At 0.0.x the contract still changes, and every breaking
-  change bumps it.
+  before adding it. It changes exactly when rs-rich-plugin-api's major
+  version does (0.x counting as a major): it is 2 since 0.1.0, which
+  plugins written for 0.0.x (plugin API 1) do not build against. A
+  marketplace listing of a crate names it as `requires.plugin_api`.
 - **Names.** The plugin id and every capability name use lowercase letters,
   digits, `-`, `_` and `.` (at most 64 bytes), and start with a letter or
   digit, so they are safe to print and to use as CLI values.
@@ -235,7 +237,10 @@ or linked with `export_plugin!`, and `rich plugins list` shows it as
 
 - **A native plugin** is a `cdylib` that depends on `rs-rich-plugin-api` and
   calls `export_dylib_plugin!` with an `abi::Exports` description; it needs no
-  unsafe code. See
+  unsafe code. It needs only the ABI, so it depends on the crate with
+  `default-features = false`: without the default `contract` feature the
+  crate is `abi` and `is_valid_name` alone, with no dependencies, and the
+  plugin does not compile `rs-rich`. See
   [`examples/dylib-plugin`](https://github.com/buchochelliq-labs/rs-rich-cli/tree/main/crates/rich-plugin-api/examples/dylib-plugin).
 - **A WASM plugin** exports `memory`, `rich_plugin_alloc`,
   `rich_plugin_manifest` and `rich_plugin_call` (see `abi::wasm`) and imports
@@ -252,6 +257,29 @@ The ABI is versioned separately from `PLUGIN_API_VERSION`: it is
 `abi::ABI_MAJOR.abi::ABI_MINOR`, 1.0. A host refuses a plugin built for
 another major (`abi::is_supported` is the check both loaders make), and one
 that declares a capability kind the host does not know.
+
+#### The ABI promise
+
+What changes which version (a test in `abi.rs` pins every value named
+here, so a change is deliberate):
+
+- **An ABI major, and a major of rs-rich-plugin-api:** a layout change to
+  the `#[repr(C)]` structs (`AbiStr`, `AbiCapabilityEntry`, `AbiOutput`,
+  `PluginVTable`, `PluginDescriptor`, frozen for ABI major 1); the symbol
+  and export names (`rich_plugin_entry`, and `memory`, `rich_plugin_alloc`,
+  `rich_plugin_manifest`, `rich_plugin_call`); the status codes and the
+  WASM error bit; the capability codes 1 to 4 and their names; the
+  manifest grammar; lowering the limits (64 capabilities, 1024-byte
+  fields). Hosts with such a change stop loading plugins that loaded
+  before.
+- **An ABI minor, and a minor of rs-rich-plugin-api:** a new capability
+  kind, a new optional manifest key, or a raised limit. A host loads a
+  newer-minor plugin that uses only what it knows.
+- **Neither:** a major of rs-rich-plugin-api does not imply an ABI major.
+  The Rust contract can break while runtime plugins keep loading.
+- **rs-rich's formats:** `fence-markup` returns console markup and
+  `highlighter` returns `rich` style strings, so an rs-rich major that
+  changes either grammar is an ABI major.
 
 ### In the `rich` CLI
 
@@ -541,8 +569,11 @@ its way:
 
 1. **Done — internal.** `rich-ext` was the only registrant.
 2. **Done — a public contract (0.0.12).** `rs-rich-plugin-api` defines what a
-   plugin is; the ext registry hosts it. Not yet a stability promise: see the
-   API version above.
+   plugin is; the ext registry hosts it. Its stability promise came with
+   0.1.0's API review (#950): SemVer, with `PLUGIN_API_VERSION` changing
+   exactly with the crate's major, the ABI versioned on its own (see
+   [the ABI promise](#the-abi-promise)), and every trait plugins implement
+   kept open, with defaults for methods added later.
 3. **Done — third-party loading (0.0.13).** Linked plugins, native and WASM
    runtime plugins, and `rich plugins list/info`, as above.
 4. **Live with 0.0.23 — the marketplace (#232).** A Git-backed, signed index of

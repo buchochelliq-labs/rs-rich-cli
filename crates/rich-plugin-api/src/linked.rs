@@ -14,6 +14,7 @@
 use crate::Plugin;
 
 /// One plugin submitted with [`export_plugin!`](crate::export_plugin).
+#[derive(Debug)]
 pub struct LinkedPlugin {
     make: fn() -> Box<dyn Plugin>,
     module: &'static str,
@@ -43,11 +44,6 @@ inventory::collect!(LinkedPlugin);
 /// binary, in no particular order (a host sorts them by id).
 pub fn linked_plugins() -> impl Iterator<Item = &'static LinkedPlugin> {
     inventory::iter::<LinkedPlugin>.into_iter()
-}
-
-#[doc(hidden)]
-pub mod __private {
-    pub use inventory;
 }
 
 /// Register a plugin for link-time collection.

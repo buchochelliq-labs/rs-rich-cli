@@ -48,10 +48,10 @@ fn linked_plugins_are_collected_and_added_sorted_by_id() {
 fn a_linked_plugin_already_added_by_hand_is_a_duplicate() {
     let mut registry = ExtensionRegistry::new();
     registry.add_plugin(&Named("alpha")).unwrap();
-    assert_eq!(
+    assert!(matches!(
         registry.add_linked_plugins(),
-        Err(PluginError::DuplicatePlugin { id: "alpha".into() })
-    );
+        Err(PluginError::DuplicatePlugin { id }) if id == "alpha"
+    ));
 }
 
 #[test]
@@ -62,10 +62,10 @@ fn a_plugin_set_with_a_duplicate_id_adds_nothing() {
         Box::new(Named("a")),
         Box::new(Named("b")),
     ];
-    assert_eq!(
+    assert!(matches!(
         registry.add_plugin_set(set),
-        Err(PluginError::DuplicatePlugin { id: "b".into() })
-    );
+        Err(PluginError::DuplicatePlugin { id }) if id == "b"
+    ));
     assert!(registry.plugins().is_empty());
     let set: Vec<Box<dyn Plugin>> = vec![Box::new(Named("b")), Box::new(Named("a"))];
     assert_eq!(registry.add_plugin_set(set).unwrap(), ["a", "b"]);

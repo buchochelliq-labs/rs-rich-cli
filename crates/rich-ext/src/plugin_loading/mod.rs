@@ -304,10 +304,9 @@ impl RuntimePlugin {
 impl Plugin for RuntimePlugin {
     fn metadata(&self) -> PluginMetadata {
         let metadata = PluginMetadata::new(&*self.abi.name, &*self.abi.name, &*self.abi.version);
-        if self.abi.description.is_empty() {
-            metadata
-        } else {
-            metadata.description(&*self.abi.description)
+        match &self.abi.description {
+            Some(description) => metadata.description(description),
+            None => metadata,
         }
     }
 
@@ -319,13 +318,13 @@ impl Plugin for RuntimePlugin {
                     registrar.transform(&capability.name, Arc::new(adapter));
                 }
                 CapabilityKind::Highlighter => {
-                    registrar.highlighter(Box::new(move || Box::new(adapter.clone())));
+                    registrar.highlighter(Arc::new(move || Box::new(adapter.clone())));
                 }
                 CapabilityKind::FenceMarkup | CapabilityKind::FenceAnsi => {
                     registrar.fence_renderer(&capability.name, Arc::new(adapter));
                 }
                 other => {
-                    return Err(PluginError::Other(format!(
+                    return Err(PluginError::other(format!(
                         "unsupported capability kind {other}"
                     )));
                 }
@@ -385,7 +384,8 @@ fn without_links(style: &mut StyleType) {
 impl TextTransform for Capability {
     fn transform(&self, text: Text) -> Result<Text, PluginError> {
         let output = self.call(text.plain(), 0).map_err(|message| {
-            PluginError::Other(format!("plugin {:?}: {message}", self.plugin.abi.name))
+            // Errors cross the ABI as text: there is no source to keep.
+            PluginError::other(format!("plugin {:?}: {message}", self.plugin.abi.name))
         })?;
         Ok(Text::new(sanitize_terminal_controls(&output)))
     }
@@ -478,10 +478,7 @@ mod tests {
             (CapabilityKind::FenceMarkup, "box"),
             (CapabilityKind::FenceAnsi, "paint"),
         ] {
-            abi.capabilities.push(AbiCapability {
-                kind,
-                name: name.into(),
-            });
+            abi.capabilities.push(AbiCapability::new(kind, name));
         }
         RuntimePlugin::new(abi, RuntimeKind::Wasm, "fake.wasm", Arc::new(Fake)).unwrap()
     }
@@ -544,10 +541,8 @@ mod tests {
             }
         }
         let mut abi = PluginAbi::new("big", "1");
-        abi.capabilities.push(AbiCapability {
-            kind: CapabilityKind::FenceMarkup,
-            name: "big".into(),
-        });
+        abi.capabilities
+            .push(AbiCapability::new(CapabilityKind::FenceMarkup, "big"));
         let plugin = RuntimePlugin::new(abi, RuntimeKind::Native, "big.so", Arc::new(Big)).unwrap();
         assert!(plugin.call(0, "", 0).unwrap_err().contains("at most"));
         let console = Console::builder().width(20).build();

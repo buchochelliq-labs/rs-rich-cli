@@ -68,6 +68,10 @@ following upstream's docstrings where they exist; only `Box`'s glyph fields
 are documented as a group under a scoped `allow`. Done on the review's
 branch: 204 items (re-counted there), and `#![deny(missing_docs)]` is on.
 
+**Decided (2026-12-04, #950 item 17):** rs-rich-plugin-api is still at
+zero, and its lint is `deny`; its `Exports`, `ComponentContext` and
+`LinkedPlugin` gained `Debug`.
+
 Ten of the fifteen are at zero with the lint on. For 0.1.0, the order
 that costs least: noctiluca, rs-rich-intuituive and rs-rich-interact
 (three hundred or so each, mostly fields and variants), then
@@ -131,7 +135,14 @@ docs say core follows `compact_str`'s major version and `serde_json` 1.x.
 
 | foreign crate | version | in the API | type | items |
 |---|---|---|---|---|
-| `inventory` | 0.3.25 | always | `inventory::Collect` | `impl Collect for LinkedPlugin` |
+| `inventory` | 0.3.25 | always (the default `contract` feature) | `inventory::Collect` | `impl Collect for LinkedPlugin` |
+
+**Decided (2026-12-04, #950 items 13, 14 and 19):** both public
+dependencies stay, and the crate docs say it follows `rs-rich`'s major
+and `inventory` 0.3's: a major of either is a major of rs-rich-plugin-api,
+and a new `PLUGIN_API_VERSION`. Both are optional, under the default
+`contract` feature; without it the crate is the runtime ABI and
+`is_valid_name`, with no dependency.
 
 #### rs-rich-macros
 

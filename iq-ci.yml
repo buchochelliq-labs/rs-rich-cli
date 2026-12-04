@@ -169,6 +169,9 @@ jobs:
         # registered highlighter, or plain.
         - { crate: rs-rich, args: "--no-default-features --features code,markdown" }
         - { crate: rs-rich-plugin-api, args: "" }
+        # The runtime ABI alone (`default-features = false`): no `contract`,
+        # no rs-rich, what a `cdylib` plugin builds.
+        - { crate: rs-rich-plugin-api, args: "--no-default-features" }
         - { crate: rs-rich-macros, args: "" }
         - { crate: rs-rich-ext, args: "--all-features" }
         - { crate: rs-rich-ext, args: "--no-default-features" }

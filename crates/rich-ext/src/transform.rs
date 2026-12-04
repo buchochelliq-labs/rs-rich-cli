@@ -267,7 +267,7 @@ impl TextTransform for KeepLines {
             let matched = self
                 .regex
                 .is_match(content)
-                .map_err(|e| PluginError::Other(format!("filter failed: {e}")))?;
+                .map_err(|e| PluginError::other(format!("filter failed: {e}")).with_source(e))?;
             if matched != self.invert {
                 kept = kept.append_text(&line);
             }
@@ -303,7 +303,8 @@ impl TextTransform for HighlightMatches {
     fn transform(&self, mut text: Text) -> Result<Text, PluginError> {
         let mut ranges = Vec::new();
         for found in self.regex.find_iter(text.plain()) {
-            let found = found.map_err(|e| PluginError::Other(format!("highlight failed: {e}")))?;
+            let found = found
+                .map_err(|e| PluginError::other(format!("highlight failed: {e}")).with_source(e))?;
             ranges.push(found.range());
         }
         // `Text` spans are byte offsets, the same units the regex reports.

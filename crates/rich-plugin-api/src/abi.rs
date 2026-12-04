@@ -23,9 +23,45 @@
 //! of [`PluginAbi`] (see [`PluginAbi::to_manifest`]) and a call function; the
 //! exports are listed under [`wasm`].
 //!
-//! Versioning: [`ABI_MAJOR`] changes with any incompatible change, and a host
-//! refuses a plugin built for another major. A newer minor loads when it uses
-//! nothing the host lacks (an unknown capability kind is refused).
+//! Both ends of the ABI live here: the plugin side ([`Exports`],
+//! [`export_dylib_plugin!`](crate::export_dylib_plugin)) and the host side
+//! ([`read_descriptor`], [`PluginFunctions`], [`free_output`], [`wasm`],
+//! [`PluginAbi::validate`]), which rs-rich-ext's loaders and
+//! rs-rich-marketplace's checks use. The module needs nothing from `rs-rich`:
+//! it builds without the crate's `contract` feature.
+//!
+//! # Versioning
+//!
+//! The ABI has its own version, [`ABI_MAJOR`].[`ABI_MINOR`], independent of
+//! the Rust contract's [`PLUGIN_API_VERSION`](crate::PLUGIN_API_VERSION). A
+//! host refuses a plugin built for another major, and loads one built for a
+//! newer minor when it uses nothing the host lacks (an unknown capability
+//! kind is refused). What changes which:
+//!
+//! - **An ABI major, and so a major of this crate**, since hosts built with
+//!   it stop loading plugins that loaded before:
+//!   - any change to the layout of the `#[repr(C)]` structs ([`AbiStr`],
+//!     [`AbiCapabilityEntry`], [`AbiOutput`], [`PluginVTable`],
+//!     [`PluginDescriptor`]);
+//!   - the symbol and export names ([`DYLIB_ENTRY_SYMBOL`], [`wasm::MEMORY`],
+//!     [`wasm::ALLOC`], [`wasm::MANIFEST`], [`wasm::CALL`]);
+//!   - [`STATUS_OK`], [`STATUS_ERROR`] and [`wasm::ERROR_BIT`];
+//!   - the capability codes 1 to 4 and their manifest names
+//!     ([`CapabilityKind::code`], [`CapabilityKind::as_str`]);
+//!   - the manifest grammar ([`PluginAbi::to_manifest`]);
+//!   - lowering [`MAX_CAPABILITIES`] (64) or [`MAX_FIELD_LEN`] (1024).
+//! - **An ABI minor, and so a minor of this crate**: a new
+//!   [`CapabilityKind`], a new optional manifest key (with a new
+//!   [`PluginAbi`] field), or a raised limit. [`is_supported`] ignores the
+//!   minor, so a host of the same major loads a newer-minor plugin that uses
+//!   only what it knows.
+//! - **A major of this crate does not imply an ABI major**: the Rust
+//!   contract can break while runtime plugins keep loading.
+//! - **The payload formats are `rs-rich`'s**: `fence-markup` returns console
+//!   markup and `highlighter` returns `rich` style strings, so an `rs-rich`
+//!   major that changes the markup or style grammar is an ABI major.
+//!
+//! A test pins every one of these values, so a change is deliberate.
 
 // The C ABI needs raw pointers, `no_mangle` and `extern "C"`; everything
 // unsafe in this crate is here.
@@ -33,7 +69,6 @@
 
 use std::fmt;
 use std::mem::ManuallyDrop;
-use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use crate::is_valid_name;
 
@@ -129,8 +164,11 @@ pub enum CapabilityKind {
 }
 
 impl CapabilityKind {
-    /// Every kind this host understands.
-    pub const ALL: [CapabilityKind; 4] = [
+    /// Every kind this host understands, in code order.
+    ///
+    /// A slice rather than an array, so that a kind added in an ABI minor
+    /// changes its length but not its type.
+    pub const ALL: &'static [CapabilityKind] = &[
         CapabilityKind::Transform,
         CapabilityKind::Highlighter,
         CapabilityKind::FenceMarkup,
@@ -149,7 +187,7 @@ impl CapabilityKind {
 
     /// The kind for a [`code`](Self::code), if this host knows it.
     pub fn from_code(code: u32) -> Option<Self> {
-        Self::ALL.into_iter().find(|kind| kind.code() == code)
+        Self::ALL.iter().copied().find(|kind| kind.code() == code)
     }
 
     /// The name used in a manifest (`fence-markup`).
@@ -164,7 +202,7 @@ impl CapabilityKind {
 
     /// The kind a manifest name spells, if this host knows it.
     pub fn parse(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|kind| kind.as_str() == name)
+        Self::ALL.iter().copied().find(|kind| kind.as_str() == name)
     }
 
     /// Whether the output may keep ANSI styling (after sanitizing).
@@ -179,8 +217,10 @@ impl fmt::Display for CapabilityKind {
     }
 }
 
-/// One capability a runtime plugin declares.
+/// One capability a runtime plugin declares. Build it with
+/// [`AbiCapability::new`].
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AbiCapability {
     /// What the capability does with its input.
     pub kind: CapabilityKind,
@@ -188,10 +228,42 @@ pub struct AbiCapability {
     pub name: String,
 }
 
+impl AbiCapability {
+    /// A capability of `kind` called `name`.
+    pub fn new(kind: CapabilityKind, name: impl Into<String>) -> Self {
+        AbiCapability {
+            kind,
+            name: name.into(),
+        }
+    }
+}
+
 /// A runtime plugin's self-description, decoded from a native plugin's
 /// [`PluginDescriptor`] or a WASM plugin's manifest. Both loaders produce this
 /// one type, and one host adapter turns it into registry capabilities.
+///
+/// Built with [`PluginAbi::new`] and the setters; the fields stay readable
+/// and assignable. An ABI minor may add a field, for a new optional
+/// manifest key.
+///
+/// A WASM plugin's manifest is its text form:
+///
+/// ```
+/// use rich_plugin_api::abi::{CapabilityKind, PluginAbi};
+///
+/// let abi = PluginAbi::new("shout", "0.1.0")
+///     .description("Upper-cases text")
+///     .capability(CapabilityKind::Transform, "upper");
+/// let manifest = abi.to_manifest();
+/// assert_eq!(
+///     manifest,
+///     "rich-plugin-abi 1.0\nname shout\nversion 0.1.0\n\
+///      description Upper-cases text\ncapability transform upper\n"
+/// );
+/// assert_eq!(PluginAbi::parse_manifest(&manifest), Ok(abi));
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PluginAbi {
     /// The ABI major version the plugin was built for.
     pub abi_major: u32,
@@ -201,14 +273,19 @@ pub struct PluginAbi {
     pub name: String,
     /// The plugin's own version, as it states it.
     pub version: String,
-    /// A one-line description of the plugin.
-    pub description: String,
+    /// A one-line description of the plugin, if it gave one. On the wire (a
+    /// manifest or a descriptor) none is an empty string.
+    pub description: Option<String>,
     /// In declaration order; a call names a capability by its index here.
     pub capabilities: Vec<AbiCapability>,
 }
 
 /// Why a runtime plugin's description was refused.
+///
+/// A loader may refuse for a new reason in a minor release, so a `match`
+/// needs a `_` arm.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum AbiError {
     /// Built for another major version of this ABI.
     Incompatible {
@@ -236,6 +313,15 @@ impl fmt::Display for AbiError {
 
 impl std::error::Error for AbiError {}
 
+/// The kinds this host knows, for an error message: `transform, highlighter, …`.
+fn known_kinds() -> String {
+    CapabilityKind::ALL
+        .iter()
+        .map(|kind| kind.as_str())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// The first line of a manifest: `rich-plugin-abi MAJOR.MINOR`.
 const MANIFEST_MAGIC: &str = "rich-plugin-abi";
 
@@ -247,9 +333,24 @@ impl PluginAbi {
             abi_minor: ABI_MINOR,
             name: name.into(),
             version: version.into(),
-            description: String::new(),
+            description: None,
             capabilities: Vec::new(),
         }
+    }
+
+    /// Set the one-line description. An empty one is none, as on the wire.
+    #[must_use]
+    pub fn description(mut self, description: impl Into<String>) -> Self {
+        self.description = Some(description.into()).filter(|d| !d.is_empty());
+        self
+    }
+
+    /// Declare a capability of `kind` called `name`, after those already
+    /// declared (a call names a capability by its index).
+    #[must_use]
+    pub fn capability(mut self, kind: CapabilityKind, name: impl Into<String>) -> Self {
+        self.capabilities.push(AbiCapability::new(kind, name));
+        self
     }
 
     /// Check the version and every field a host relies on.
@@ -267,8 +368,11 @@ impl PluginAbi {
             )));
         }
         for (field, value) in [
-            ("version", &self.version),
-            ("description", &self.description),
+            ("version", self.version.as_str()),
+            (
+                "description",
+                self.description.as_deref().unwrap_or_default(),
+            ),
         ] {
             if value.len() > MAX_FIELD_LEN || value.chars().any(char::is_control) {
                 return Err(AbiError::Invalid(format!(
@@ -318,8 +422,8 @@ impl PluginAbi {
             "{MANIFEST_MAGIC} {}.{}\nname {}\nversion {}\n",
             self.abi_major, self.abi_minor, self.name, self.version
         );
-        if !self.description.is_empty() {
-            out.push_str(&format!("description {}\n", self.description));
+        if let Some(description) = self.description.as_deref().filter(|d| !d.is_empty()) {
+            out.push_str(&format!("description {description}\n"));
         }
         for capability in &self.capabilities {
             out.push_str(&format!(
@@ -356,7 +460,7 @@ impl PluginAbi {
             abi_minor: minor,
             name: String::new(),
             version: String::new(),
-            description: String::new(),
+            description: None,
             capabilities: Vec::new(),
         };
         for line in lines {
@@ -367,7 +471,9 @@ impl PluginAbi {
             match key {
                 "name" => abi.name = value.to_string(),
                 "version" => abi.version = value.to_string(),
-                "description" => abi.description = value.to_string(),
+                "description" => {
+                    abi.description = Some(value.to_string()).filter(|d| !d.is_empty());
+                }
                 "capability" => {
                     let (kind, name) = value.split_once(' ').ok_or_else(|| {
                         AbiError::Invalid(format!("expected `capability KIND NAME`: {line:?}"))
@@ -375,13 +481,10 @@ impl PluginAbi {
                     let kind = CapabilityKind::parse(kind).ok_or_else(|| {
                         AbiError::Invalid(format!(
                             "unknown capability kind {kind:?}; this host knows {}",
-                            CapabilityKind::ALL.map(CapabilityKind::as_str).join(", ")
+                            known_kinds()
                         ))
                     })?;
-                    abi.capabilities.push(AbiCapability {
-                        kind,
-                        name: name.to_string(),
-                    });
+                    abi.capabilities.push(AbiCapability::new(kind, name));
                 }
                 _ => {}
             }
@@ -420,6 +523,10 @@ pub mod wasm {
 // ---------------------------------------------------------------------------
 
 /// A borrowed UTF-8 string: `len` bytes at `ptr`.
+///
+/// Its layout is the ABI: it is frozen for [`ABI_MAJOR`] 1, and a field is
+/// added or changed only with a new ABI major. A plugin written in another
+/// language builds it field by field, so it stays exhaustive.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct AbiStr {
@@ -460,6 +567,10 @@ impl AbiStr {
 
 /// One capability in a [`PluginDescriptor`]: a [`CapabilityKind::code`] and a
 /// name.
+///
+/// Its layout is the ABI: it is frozen for [`ABI_MAJOR`] 1, and a field is
+/// added or changed only with a new ABI major. A plugin written in another
+/// language builds it field by field, so it stays exhaustive.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct AbiCapabilityEntry {
@@ -471,6 +582,10 @@ pub struct AbiCapabilityEntry {
 
 /// Bytes a plugin allocated and hands to the host, which gives them back
 /// through [`PluginVTable::free`] (the plugin's allocator frees them).
+///
+/// Its layout is the ABI: it is frozen for [`ABI_MAJOR`] 1, and a field is
+/// added or changed only with a new ABI major. A plugin written in another
+/// language builds it field by field, so it stays exhaustive.
 #[repr(C)]
 #[derive(Debug)]
 pub struct AbiOutput {
@@ -519,6 +634,10 @@ pub type AbiFreeFn = unsafe extern "C" fn(output: AbiOutput);
 /// The functions a native plugin provides. Each is nullable here, because a
 /// non-nullable Rust function pointer holding null is undefined behaviour
 /// before it is ever called; [`read_descriptor`] refuses a null one.
+///
+/// Its layout is the ABI: it is frozen for [`ABI_MAJOR`] 1, and a field is
+/// added or changed only with a new ABI major. A plugin written in another
+/// language builds it field by field, so it stays exhaustive.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct PluginVTable {
@@ -529,6 +648,9 @@ pub struct PluginVTable {
 }
 
 /// A [`PluginVTable`] that [`read_descriptor`] checked: neither is null.
+///
+/// Not part of the C layout, but it mirrors [`PluginVTable`] field for
+/// field, so it is frozen with it for [`ABI_MAJOR`] 1.
 #[derive(Clone, Copy, Debug)]
 pub struct PluginFunctions {
     /// Run a capability.
@@ -540,6 +662,10 @@ pub struct PluginFunctions {
 /// What [`DYLIB_ENTRY_SYMBOL`] returns. `abi_major` and `abi_minor` come first
 /// and stay first in every version, so a host can read them before trusting
 /// the rest of the layout.
+///
+/// Its layout is the ABI: it is frozen for [`ABI_MAJOR`] 1, and a field is
+/// added or changed only with a new ABI major. A plugin written in another
+/// language builds it field by field, so it stays exhaustive.
 #[repr(C)]
 #[derive(Debug)]
 pub struct PluginDescriptor {
@@ -616,20 +742,20 @@ pub unsafe fn read_descriptor(
             AbiError::Invalid(format!(
                 "unknown capability kind {}; this host knows {}",
                 entry.kind,
-                CapabilityKind::ALL.map(CapabilityKind::as_str).join(", ")
+                known_kinds()
             ))
         })?;
-        capabilities.push(AbiCapability {
+        capabilities.push(AbiCapability::new(
             kind,
-            name: text(entry.name, "capability name")?,
-        });
+            text(entry.name, "capability name")?,
+        ));
     }
     let abi = PluginAbi {
         abi_major: major,
         abi_minor: minor,
         name: text(descriptor.name, "name")?,
         version: text(descriptor.version, "version")?,
-        description: text(descriptor.description, "description")?,
+        description: Some(text(descriptor.description, "description")?).filter(|d| !d.is_empty()),
         capabilities,
     };
     abi.validate()?;
@@ -651,6 +777,7 @@ pub type ExportFn = fn(input: &str, width: u32) -> Result<String, String>;
 
 /// A native plugin's description and functions, for
 /// [`export_dylib_plugin!`](crate::export_dylib_plugin).
+#[derive(Debug)]
 pub struct Exports {
     abi: PluginAbi,
     functions: Vec<ExportFn>,
@@ -668,17 +795,14 @@ impl Exports {
     /// One line on what it does.
     #[must_use]
     pub fn description(mut self, description: &str) -> Self {
-        self.abi.description = description.to_string();
+        self.abi = self.abi.description(description);
         self
     }
 
     /// Add a capability of any kind.
     #[must_use]
     pub fn capability(mut self, kind: CapabilityKind, name: &str, function: ExportFn) -> Self {
-        self.abi.capabilities.push(AbiCapability {
-            kind,
-            name: name.to_string(),
-        });
+        self.abi.capabilities.push(AbiCapability::new(kind, name));
         self.functions.push(function);
         self
     }
@@ -713,106 +837,120 @@ impl Exports {
     }
 }
 
-/// An [`Exports`] laid out for the C ABI. [`export_dylib_plugin!`](crate::export_dylib_plugin)
-/// keeps one in a `static`.
-#[doc(hidden)]
-pub struct Exported {
-    exports: Exports,
-    _entries: Vec<AbiCapabilityEntry>,
-    descriptor: PluginDescriptor,
-}
+pub(crate) mod exported {
+    //! The C-ABI side of [`Exports`], for the generated entry point. It is
+    //! reached as `rich_plugin_api::__private::Exported`, outside the SemVer
+    //! promise.
 
-// SAFETY: the raw pointers in `descriptor` and `_entries` point into
-// `exports`' strings and `_entries`' buffer, which are never mutated after
-// construction and live as long as the `Exported`.
-unsafe impl Send for Exported {}
-// SAFETY: as above; shared access is read-only.
-unsafe impl Sync for Exported {}
+    use std::panic::{AssertUnwindSafe, catch_unwind};
 
-impl Exported {
-    pub fn new(exports: Exports, call: AbiCallFn) -> Self {
-        let entries: Vec<AbiCapabilityEntry> = exports
-            .abi
-            .capabilities
-            .iter()
-            .map(|capability| AbiCapabilityEntry {
-                kind: capability.kind.code(),
-                name: AbiStr::new(&capability.name),
-            })
-            .collect();
-        let descriptor = PluginDescriptor {
-            abi_major: exports.abi.abi_major,
-            abi_minor: exports.abi.abi_minor,
-            name: AbiStr::new(&exports.abi.name),
-            version: AbiStr::new(&exports.abi.version),
-            description: AbiStr::new(&exports.abi.description),
-            capabilities: entries.as_ptr(),
-            capability_count: entries.len(),
-            vtable: PluginVTable {
-                call: Some(call),
-                free: Some(free_output),
-            },
-        };
-        Exported {
-            exports,
-            _entries: entries,
-            descriptor,
+    use super::{
+        AbiCallFn, AbiCapabilityEntry, AbiOutput, AbiStr, Exports, PluginDescriptor, PluginVTable,
+        STATUS_ERROR, STATUS_OK, free_output,
+    };
+
+    /// An [`Exports`] laid out for the C ABI. [`export_dylib_plugin!`](crate::export_dylib_plugin)
+    /// keeps one in a `static`.
+    #[doc(hidden)]
+    pub struct Exported {
+        exports: Exports,
+        _entries: Vec<AbiCapabilityEntry>,
+        pub(crate) descriptor: PluginDescriptor,
+    }
+
+    // SAFETY: the raw pointers in `descriptor` and `_entries` point into
+    // `exports`' strings and `_entries`' buffer, which are never mutated after
+    // construction and live as long as the `Exported`.
+    unsafe impl Send for Exported {}
+    // SAFETY: as above; shared access is read-only.
+    unsafe impl Sync for Exported {}
+
+    impl Exported {
+        pub fn new(exports: Exports, call: AbiCallFn) -> Self {
+            let entries: Vec<AbiCapabilityEntry> = exports
+                .abi
+                .capabilities
+                .iter()
+                .map(|capability| AbiCapabilityEntry {
+                    kind: capability.kind.code(),
+                    name: AbiStr::new(&capability.name),
+                })
+                .collect();
+            let descriptor = PluginDescriptor {
+                abi_major: exports.abi.abi_major,
+                abi_minor: exports.abi.abi_minor,
+                name: AbiStr::new(&exports.abi.name),
+                version: AbiStr::new(&exports.abi.version),
+                // None is an empty string on the wire; `""` is static.
+                description: AbiStr::new(exports.abi.description.as_deref().unwrap_or_default()),
+                capabilities: entries.as_ptr(),
+                capability_count: entries.len(),
+                vtable: PluginVTable {
+                    call: Some(call),
+                    free: Some(free_output),
+                },
+            };
+            Exported {
+                exports,
+                _entries: entries,
+                descriptor,
+            }
         }
-    }
 
-    pub fn descriptor(&'static self) -> *const PluginDescriptor {
-        &self.descriptor
-    }
-
-    /// The body of the generated `call` function. Never unwinds: a panic in
-    /// a capability becomes an error result.
-    ///
-    /// # Safety
-    ///
-    /// `input` must be valid for the call, and `output` null or writable.
-    pub unsafe fn call(
-        this: Option<&Exported>,
-        capability: usize,
-        input: AbiStr,
-        width: u32,
-        output: *mut AbiOutput,
-    ) -> u32 {
-        let result = catch_unwind(AssertUnwindSafe(|| {
-            let this = this.ok_or("the plugin was called before it was initialised")?;
-            let function = this
-                .exports
-                .functions
-                .get(capability)
-                .ok_or_else(|| format!("no capability number {capability}"))?;
-            // SAFETY: the caller promises `input` is valid for this call.
-            let input = unsafe { input.as_str() }.map_err(|e| e.to_string())?;
-            function(input, width)
-        }));
-        let (status, text) = match result {
-            Ok(Ok(text)) => (STATUS_OK, text),
-            Ok(Err(message)) => (STATUS_ERROR, message),
-            Err(_) => (STATUS_ERROR, "the plugin panicked".to_string()),
-        };
-        if output.is_null() {
-            return STATUS_ERROR;
+        pub fn descriptor(&'static self) -> *const PluginDescriptor {
+            &self.descriptor
         }
-        // SAFETY: the caller promises `output` is writable.
-        unsafe { output.write(AbiOutput::from_string(text)) };
-        status
-    }
 
-    /// The body of the generated entry point: `f` makes the exports, and a
-    /// panic in it is a null descriptor instead of an abort.
-    pub fn entry(
-        slot: &'static std::sync::OnceLock<Exported>,
-        make: fn() -> Exports,
-        call: AbiCallFn,
-    ) -> *const PluginDescriptor {
-        match catch_unwind(AssertUnwindSafe(|| {
-            slot.get_or_init(|| Exported::new(make(), call))
-        })) {
-            Ok(exported) => exported.descriptor(),
-            Err(_) => std::ptr::null(),
+        /// The body of the generated `call` function. Never unwinds: a panic in
+        /// a capability becomes an error result.
+        ///
+        /// # Safety
+        ///
+        /// `input` must be valid for the call, and `output` null or writable.
+        pub unsafe fn call(
+            this: Option<&Exported>,
+            capability: usize,
+            input: AbiStr,
+            width: u32,
+            output: *mut AbiOutput,
+        ) -> u32 {
+            let result = catch_unwind(AssertUnwindSafe(|| {
+                let this = this.ok_or("the plugin was called before it was initialised")?;
+                let function = this
+                    .exports
+                    .functions
+                    .get(capability)
+                    .ok_or_else(|| format!("no capability number {capability}"))?;
+                // SAFETY: the caller promises `input` is valid for this call.
+                let input = unsafe { input.as_str() }.map_err(|e| e.to_string())?;
+                function(input, width)
+            }));
+            let (status, text) = match result {
+                Ok(Ok(text)) => (STATUS_OK, text),
+                Ok(Err(message)) => (STATUS_ERROR, message),
+                Err(_) => (STATUS_ERROR, "the plugin panicked".to_string()),
+            };
+            if output.is_null() {
+                return STATUS_ERROR;
+            }
+            // SAFETY: the caller promises `output` is writable.
+            unsafe { output.write(AbiOutput::from_string(text)) };
+            status
+        }
+
+        /// The body of the generated entry point: `f` makes the exports, and a
+        /// panic in it is a null descriptor instead of an abort.
+        pub fn entry(
+            slot: &'static std::sync::OnceLock<Exported>,
+            make: fn() -> Exports,
+            call: AbiCallFn,
+        ) -> *const PluginDescriptor {
+            match catch_unwind(AssertUnwindSafe(|| {
+                slot.get_or_init(|| Exported::new(make(), call))
+            })) {
+                Ok(exported) => exported.descriptor(),
+                Err(_) => std::ptr::null(),
+            }
         }
     }
 }
@@ -855,7 +993,7 @@ pub unsafe extern "C" fn free_output(output: AbiOutput) {
 macro_rules! export_dylib_plugin {
     ($exports:expr) => {
         #[doc(hidden)]
-        static __RICH_PLUGIN_EXPORTED: ::std::sync::OnceLock<$crate::abi::Exported> =
+        static __RICH_PLUGIN_EXPORTED: ::std::sync::OnceLock<$crate::__private::Exported> =
             ::std::sync::OnceLock::new();
 
         #[doc(hidden)]
@@ -868,7 +1006,7 @@ macro_rules! export_dylib_plugin {
         ) -> u32 {
             // SAFETY: the host passes a valid input and a writable output.
             unsafe {
-                $crate::abi::Exported::call(
+                $crate::__private::Exported::call(
                     __RICH_PLUGIN_EXPORTED.get(),
                     capability,
                     input,
@@ -882,13 +1020,18 @@ macro_rules! export_dylib_plugin {
         #[allow(unsafe_code)]
         #[unsafe(no_mangle)]
         pub extern "C" fn rich_plugin_entry() -> *const $crate::abi::PluginDescriptor {
-            $crate::abi::Exported::entry(&__RICH_PLUGIN_EXPORTED, $exports, __rich_plugin_call)
+            $crate::__private::Exported::entry(
+                &__RICH_PLUGIN_EXPORTED,
+                $exports,
+                __rich_plugin_call,
+            )
         }
     };
 }
 
 #[cfg(test)]
 mod tests {
+    use super::exported::Exported;
     use super::*;
 
     fn upper(input: &str, _: u32) -> Result<String, String> {
@@ -976,6 +1119,83 @@ mod tests {
         }
     }
 
+    /// Every value the ABI promise covers (see the module docs). Changing
+    /// one is an ABI major, and a major of this crate; a new capability kind
+    /// is an ABI minor and is appended here.
+    #[test]
+    fn the_abi_values_are_pinned() {
+        use std::mem::{offset_of, size_of};
+
+        assert_eq!((ABI_MAJOR, ABI_MINOR), (1, 0));
+        assert_eq!(DYLIB_ENTRY_SYMBOL, "rich_plugin_entry");
+        assert_eq!(
+            [wasm::MEMORY, wasm::ALLOC, wasm::MANIFEST, wasm::CALL],
+            [
+                "memory",
+                "rich_plugin_alloc",
+                "rich_plugin_manifest",
+                "rich_plugin_call"
+            ]
+        );
+        assert_eq!(wasm::ERROR_BIT, 0x8000_0000_0000_0000);
+        assert_eq!((STATUS_OK, STATUS_ERROR), (0, 1));
+        assert_eq!((MAX_CAPABILITIES, MAX_FIELD_LEN), (64, 1024));
+        assert_eq!(MANIFEST_MAGIC, "rich-plugin-abi");
+        let kinds: Vec<_> = CapabilityKind::ALL
+            .iter()
+            .map(|kind| (kind.code(), kind.as_str()))
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                (1, "transform"),
+                (2, "highlighter"),
+                (3, "fence-markup"),
+                (4, "fence-ansi")
+            ]
+        );
+
+        // The C layouts, in pointer-sized words: they hold on every target.
+        let word = size_of::<usize>();
+        assert_eq!(size_of::<AbiStr>(), 2 * word);
+        assert_eq!(offset_of!(AbiStr, len), word);
+        assert_eq!(offset_of!(AbiCapabilityEntry, name), word);
+        assert_eq!(size_of::<AbiCapabilityEntry>(), 3 * word);
+        assert_eq!(size_of::<AbiOutput>(), 3 * word);
+        assert_eq!(
+            [offset_of!(AbiOutput, len), offset_of!(AbiOutput, cap)],
+            [word, 2 * word]
+        );
+        assert_eq!(size_of::<PluginVTable>(), 2 * word);
+        assert_eq!(offset_of!(PluginVTable, free), word);
+        assert_eq!(
+            [
+                offset_of!(PluginDescriptor, abi_major),
+                offset_of!(PluginDescriptor, abi_minor),
+                offset_of!(PluginDescriptor, name),
+            ],
+            [0, 4, 8]
+        );
+        let name = offset_of!(PluginDescriptor, name);
+        assert_eq!(
+            [
+                offset_of!(PluginDescriptor, version),
+                offset_of!(PluginDescriptor, description),
+                offset_of!(PluginDescriptor, capabilities),
+                offset_of!(PluginDescriptor, capability_count),
+                offset_of!(PluginDescriptor, vtable),
+            ],
+            [
+                name + 2 * word,
+                name + 4 * word,
+                name + 6 * word,
+                name + 7 * word,
+                name + 8 * word
+            ]
+        );
+        assert_eq!(size_of::<PluginDescriptor>(), name + 10 * word);
+    }
+
     #[test]
     fn a_descriptor_round_trips_through_the_c_abi() {
         let (abi, vtable) = unsafe { read_descriptor(rich_plugin_entry()) }.unwrap();
@@ -995,6 +1215,18 @@ mod tests {
         let (status, message) = unsafe { call(&vtable, 9, "hi") };
         assert_eq!(status, STATUS_ERROR);
         assert!(message.contains("no capability"), "{message}");
+    }
+
+    #[test]
+    fn no_description_is_an_empty_string_in_the_descriptor() {
+        fn bare() -> Exports {
+            Exports::new("bare", "1").transform("upper", upper)
+        }
+        let exported = Exported::new(bare(), __rich_plugin_call);
+        assert_eq!(exported.descriptor.description.len, 0);
+        let (abi, _) = unsafe { read_descriptor(&exported.descriptor) }.unwrap();
+        assert_eq!(abi.description, None);
+        assert_eq!(abi, *bare().abi());
     }
 
     #[test]
@@ -1056,6 +1288,17 @@ mod tests {
         // Unknown keys are ignored; unknown kinds and other majors are not.
         let extra = manifest.replace("name shout", "name shout\nhomepage x");
         assert_eq!(PluginAbi::parse_manifest(&extra).unwrap(), abi);
+        assert_eq!(abi.description.as_deref(), Some("Upper-cases text"));
+        // No description is an empty string on the wire, and back.
+        let bare = PluginAbi::new("shout", "1").description("");
+        assert_eq!(bare.description, None);
+        assert!(!bare.to_manifest().contains("description"));
+        assert_eq!(
+            PluginAbi::parse_manifest(&bare.to_manifest()).unwrap(),
+            bare
+        );
+        let empty = format!("{}description \n", bare.to_manifest());
+        assert_eq!(PluginAbi::parse_manifest(&empty).unwrap().description, None);
         let other = manifest.replace("rich-plugin-abi 1.0", "rich-plugin-abi 2.0");
         assert_eq!(
             PluginAbi::parse_manifest(&other),

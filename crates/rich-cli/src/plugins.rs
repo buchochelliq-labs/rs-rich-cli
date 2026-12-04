@@ -294,7 +294,7 @@ struct Entry {
     /// `built-in`, `linked`, `native` or `wasm`.
     source: &'static str,
     path: Option<PathBuf>,
-    /// `plugin API 1`, or for a runtime plugin its ABI version.
+    /// `plugin API 2`, or for a runtime plugin its ABI version.
     abi: String,
     capabilities: Vec<String>,
 }

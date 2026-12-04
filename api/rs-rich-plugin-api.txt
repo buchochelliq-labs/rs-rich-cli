@@ -6,7 +6,7 @@ pub const rich_plugin_api::abi::wasm::CALL: &str
 pub const rich_plugin_api::abi::wasm::ERROR_BIT: u64
 pub const rich_plugin_api::abi::wasm::MANIFEST: &str
 pub const rich_plugin_api::abi::wasm::MEMORY: &str
-pub enum rich_plugin_api::abi::AbiError
+#[non_exhaustive] pub enum rich_plugin_api::abi::AbiError
 pub rich_plugin_api::abi::AbiError::Incompatible
 pub rich_plugin_api::abi::AbiError::Incompatible::major: u32
 pub rich_plugin_api::abi::AbiError::Incompatible::minor: u32
@@ -35,7 +35,7 @@ pub rich_plugin_api::abi::CapabilityKind::FenceMarkup
 pub rich_plugin_api::abi::CapabilityKind::Highlighter
 pub rich_plugin_api::abi::CapabilityKind::Transform
 impl rich_plugin_api::abi::CapabilityKind
-pub const rich_plugin_api::abi::CapabilityKind::ALL: [rich_plugin_api::abi::CapabilityKind; 4]
+pub const rich_plugin_api::abi::CapabilityKind::ALL: &'static [rich_plugin_api::abi::CapabilityKind]
 pub const fn rich_plugin_api::abi::CapabilityKind::as_str(self) -> &'static str
 pub const fn rich_plugin_api::abi::CapabilityKind::code(self) -> u32
 pub fn rich_plugin_api::abi::CapabilityKind::from_code(u32) -> core::option::Option<Self>
@@ -65,9 +65,11 @@ impl core::marker::Unpin for rich_plugin_api::abi::CapabilityKind
 impl core::marker::UnsafeUnpin for rich_plugin_api::abi::CapabilityKind
 impl core::panic::unwind_safe::RefUnwindSafe for rich_plugin_api::abi::CapabilityKind
 impl core::panic::unwind_safe::UnwindSafe for rich_plugin_api::abi::CapabilityKind
-pub struct rich_plugin_api::abi::AbiCapability
+#[non_exhaustive] pub struct rich_plugin_api::abi::AbiCapability
 pub rich_plugin_api::abi::AbiCapability::kind: rich_plugin_api::abi::CapabilityKind
 pub rich_plugin_api::abi::AbiCapability::name: alloc::string::String
+impl rich_plugin_api::abi::AbiCapability
+pub fn rich_plugin_api::abi::AbiCapability::new(rich_plugin_api::abi::CapabilityKind, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for rich_plugin_api::abi::AbiCapability
 pub fn rich_plugin_api::abi::AbiCapability::clone(&self) -> rich_plugin_api::abi::AbiCapability
 impl core::cmp::Eq for rich_plugin_api::abi::AbiCapability
@@ -142,6 +144,8 @@ pub fn rich_plugin_api::abi::Exports::fence_markup(self, &str, rich_plugin_api::
 pub fn rich_plugin_api::abi::Exports::highlighter(self, &str, rich_plugin_api::abi::ExportFn) -> Self
 pub fn rich_plugin_api::abi::Exports::new(&str, &str) -> Self
 pub fn rich_plugin_api::abi::Exports::transform(self, &str, rich_plugin_api::abi::ExportFn) -> Self
+impl core::fmt::Debug for rich_plugin_api::abi::Exports
+pub fn rich_plugin_api::abi::Exports::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for rich_plugin_api::abi::Exports
 impl core::marker::Send for rich_plugin_api::abi::Exports
 impl core::marker::Sync for rich_plugin_api::abi::Exports
@@ -149,14 +153,16 @@ impl core::marker::Unpin for rich_plugin_api::abi::Exports
 impl core::marker::UnsafeUnpin for rich_plugin_api::abi::Exports
 impl core::panic::unwind_safe::RefUnwindSafe for rich_plugin_api::abi::Exports
 impl core::panic::unwind_safe::UnwindSafe for rich_plugin_api::abi::Exports
-pub struct rich_plugin_api::abi::PluginAbi
+#[non_exhaustive] pub struct rich_plugin_api::abi::PluginAbi
 pub rich_plugin_api::abi::PluginAbi::abi_major: u32
 pub rich_plugin_api::abi::PluginAbi::abi_minor: u32
 pub rich_plugin_api::abi::PluginAbi::capabilities: alloc::vec::Vec<rich_plugin_api::abi::AbiCapability>
-pub rich_plugin_api::abi::PluginAbi::description: alloc::string::String
+pub rich_plugin_api::abi::PluginAbi::description: core::option::Option<alloc::string::String>
 pub rich_plugin_api::abi::PluginAbi::name: alloc::string::String
 pub rich_plugin_api::abi::PluginAbi::version: alloc::string::String
 impl rich_plugin_api::abi::PluginAbi
+pub fn rich_plugin_api::abi::PluginAbi::capability(self, rich_plugin_api::abi::CapabilityKind, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn rich_plugin_api::abi::PluginAbi::description(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich_plugin_api::abi::PluginAbi::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich_plugin_api::abi::PluginAbi::parse_manifest(&str) -> core::result::Result<rich_plugin_api::abi::PluginAbi, rich_plugin_api::abi::AbiError>
 pub fn rich_plugin_api::abi::PluginAbi::to_manifest(&self) -> alloc::string::String
@@ -316,6 +322,8 @@ impl<'a> rich_plugin_api::component::ComponentContext<'a>
 pub fn rich_plugin_api::component::ComponentContext<'a>::lines(&self, &dyn rich::protocol::Renderable) -> alloc::vec::Vec<alloc::vec::Vec<rich::segment::Segment>>
 pub fn rich_plugin_api::component::ComponentContext<'a>::markup(&self, &str) -> alloc::vec::Vec<alloc::vec::Vec<rich::segment::Segment>>
 pub fn rich_plugin_api::component::ComponentContext<'a>::new(&'a rich::console::Console, usize, usize) -> rich_plugin_api::component::ComponentContext<'a>
+impl core::fmt::Debug for rich_plugin_api::component::ComponentContext<'_>
+pub fn rich_plugin_api::component::ComponentContext<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Freeze for rich_plugin_api::component::ComponentContext<'a>
 impl<'a> core::marker::Send for rich_plugin_api::component::ComponentContext<'a>
 impl<'a> core::marker::Sync for rich_plugin_api::component::ComponentContext<'a>
@@ -327,8 +335,8 @@ impl<'a> !core::panic::unwind_safe::UnwindSafe for rich_plugin_api::component::C
 pub rich_plugin_api::component::ComponentView::cursor: core::option::Option<(usize, usize)>
 pub rich_plugin_api::component::ComponentView::lines: alloc::vec::Vec<alloc::vec::Vec<rich::segment::Segment>>
 impl rich_plugin_api::component::ComponentView
+pub fn rich_plugin_api::component::ComponentView::cursor(self, usize, usize) -> rich_plugin_api::component::ComponentView
 pub fn rich_plugin_api::component::ComponentView::new(alloc::vec::Vec<alloc::vec::Vec<rich::segment::Segment>>) -> rich_plugin_api::component::ComponentView
-pub fn rich_plugin_api::component::ComponentView::with_cursor(self, usize, usize) -> rich_plugin_api::component::ComponentView
 impl core::clone::Clone for rich_plugin_api::component::ComponentView
 pub fn rich_plugin_api::component::ComponentView::clone(&self) -> rich_plugin_api::component::ComponentView
 impl core::default::Default for rich_plugin_api::component::ComponentView
@@ -405,7 +413,7 @@ impl core::marker::Unpin for rich_plugin_api::environment::TargetCapabilities
 impl core::marker::UnsafeUnpin for rich_plugin_api::environment::TargetCapabilities
 impl core::panic::unwind_safe::RefUnwindSafe for rich_plugin_api::environment::TargetCapabilities
 impl core::panic::unwind_safe::UnwindSafe for rich_plugin_api::environment::TargetCapabilities
-pub trait rich_plugin_api::environment::ConsoleEnvironment
+pub trait rich_plugin_api::environment::ConsoleEnvironment: rich_plugin_api::environment::sealed::Sealed
 pub fn rich_plugin_api::environment::ConsoleEnvironment::render_environment(&self) -> core::option::Option<&dyn rich_plugin_api::environment::RenderEnvironment>
 pub fn rich_plugin_api::environment::ConsoleEnvironment::set_render_environment(&mut self, core::option::Option<alloc::sync::Arc<dyn rich_plugin_api::environment::RenderEnvironment>>)
 impl rich_plugin_api::environment::ConsoleEnvironment for rich::console::Console
@@ -455,9 +463,10 @@ pub rich_plugin_api::PluginError::Conflict::existing: alloc::string::String
 pub rich_plugin_api::PluginError::Conflict::plugin: alloc::string::String
 pub rich_plugin_api::PluginError::DuplicatePlugin
 pub rich_plugin_api::PluginError::DuplicatePlugin::id: alloc::string::String
-pub rich_plugin_api::PluginError::Failed
+#[non_exhaustive] pub rich_plugin_api::PluginError::Failed
 pub rich_plugin_api::PluginError::Failed::message: alloc::string::String
 pub rich_plugin_api::PluginError::Failed::plugin: alloc::string::String
+pub rich_plugin_api::PluginError::Failed::source: core::option::Option<alloc::sync::Arc<(dyn core::error::Error + core::marker::Send + core::marker::Sync)>>
 pub rich_plugin_api::PluginError::IncompatibleApi
 pub rich_plugin_api::PluginError::IncompatibleApi::built_for: u32
 pub rich_plugin_api::PluginError::IncompatibleApi::host: u32
@@ -465,29 +474,35 @@ pub rich_plugin_api::PluginError::IncompatibleApi::plugin: alloc::string::String
 pub rich_plugin_api::PluginError::InvalidName
 pub rich_plugin_api::PluginError::InvalidName::name: alloc::string::String
 pub rich_plugin_api::PluginError::InvalidName::plugin: alloc::string::String
-pub rich_plugin_api::PluginError::Other(alloc::string::String)
+#[non_exhaustive] pub rich_plugin_api::PluginError::Other
+pub rich_plugin_api::PluginError::Other::message: alloc::string::String
+pub rich_plugin_api::PluginError::Other::source: core::option::Option<alloc::sync::Arc<(dyn core::error::Error + core::marker::Send + core::marker::Sync)>>
+impl rich_plugin_api::PluginError
+pub fn rich_plugin_api::PluginError::failed(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn rich_plugin_api::PluginError::from_error(impl core::error::Error + core::marker::Send + core::marker::Sync + 'static) -> Self
+pub fn rich_plugin_api::PluginError::other(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn rich_plugin_api::PluginError::with_source(self, impl core::error::Error + core::marker::Send + core::marker::Sync + 'static) -> Self
 impl core::clone::Clone for rich_plugin_api::PluginError
 pub fn rich_plugin_api::PluginError::clone(&self) -> rich_plugin_api::PluginError
-impl core::cmp::Eq for rich_plugin_api::PluginError
-impl core::cmp::PartialEq for rich_plugin_api::PluginError
-pub fn rich_plugin_api::PluginError::eq(&self, &rich_plugin_api::PluginError) -> bool
 impl core::error::Error for rich_plugin_api::PluginError
+pub fn rich_plugin_api::PluginError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Debug for rich_plugin_api::PluginError
 pub fn rich_plugin_api::PluginError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for rich_plugin_api::PluginError
 pub fn rich_plugin_api::PluginError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_plugin_api::PluginError
 impl core::marker::Freeze for rich_plugin_api::PluginError
 impl core::marker::Send for rich_plugin_api::PluginError
 impl core::marker::Sync for rich_plugin_api::PluginError
 impl core::marker::Unpin for rich_plugin_api::PluginError
 impl core::marker::UnsafeUnpin for rich_plugin_api::PluginError
-impl core::panic::unwind_safe::RefUnwindSafe for rich_plugin_api::PluginError
-impl core::panic::unwind_safe::UnwindSafe for rich_plugin_api::PluginError
+impl !core::panic::unwind_safe::RefUnwindSafe for rich_plugin_api::PluginError
+impl !core::panic::unwind_safe::UnwindSafe for rich_plugin_api::PluginError
 pub struct rich_plugin_api::LinkedPlugin
 impl rich_plugin_api::LinkedPlugin
 pub fn rich_plugin_api::LinkedPlugin::module(&self) -> &'static str
 pub fn rich_plugin_api::LinkedPlugin::plugin(&self) -> alloc::boxed::Box<dyn rich_plugin_api::Plugin>
+impl core::fmt::Debug for rich_plugin_api::LinkedPlugin
+pub fn rich_plugin_api::LinkedPlugin::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl inventory::Collect for rich_plugin_api::LinkedPlugin
 impl core::marker::Freeze for rich_plugin_api::LinkedPlugin
 impl core::marker::Send for rich_plugin_api::LinkedPlugin
@@ -556,4 +571,4 @@ pub const fn rich_plugin_api::is_supported_api_version(u32) -> bool
 pub fn rich_plugin_api::is_valid_name(&str) -> bool
 pub fn rich_plugin_api::linked_plugins() -> impl core::iter::traits::iterator::Iterator<Item = &'static rich_plugin_api::LinkedPlugin>
 pub type rich_plugin_api::ComponentFactory = alloc::sync::Arc<(dyn core::ops::function::Fn() -> alloc::boxed::Box<dyn rich_plugin_api::component::PluginComponent> + core::marker::Send + core::marker::Sync)>
-pub type rich_plugin_api::HighlighterFactory = alloc::boxed::Box<(dyn core::ops::function::Fn() -> alloc::boxed::Box<(dyn rich::protocol::Highlighter + core::marker::Send)> + core::marker::Send + core::marker::Sync)>
+pub type rich_plugin_api::HighlighterFactory = alloc::sync::Arc<(dyn core::ops::function::Fn() -> alloc::boxed::Box<(dyn rich::protocol::Highlighter + core::marker::Send)> + core::marker::Send + core::marker::Sync)>
