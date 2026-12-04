@@ -35,7 +35,7 @@ pub enum VerticalOverflow {
 /// Wraps a renderable for repeated in-place redraws. Mirrors
 /// `rich.live_render.LiveRender`.
 pub struct LiveRender {
-    renderable: Box<dyn Renderable>,
+    renderable: Box<dyn Renderable + Send>,
     style: Option<Style>,
     vertical_overflow: VerticalOverflow,
     /// `(width, height)` of the last render, or `None` before the first.
@@ -45,7 +45,7 @@ pub struct LiveRender {
 impl LiveRender {
     /// Render `renderable` live, cropping a frame taller than the screen with an
     /// ellipsis (upstream's default `vertical_overflow`).
-    pub fn new(renderable: Box<dyn Renderable>) -> Self {
+    pub fn new(renderable: Box<dyn Renderable + Send>) -> Self {
         LiveRender {
             renderable,
             style: None,
@@ -74,7 +74,7 @@ impl LiveRender {
 
     /// Replace the wrapped renderable (the shape carries over until the next
     /// render). Port of `LiveRender.set_renderable`.
-    pub fn set_renderable(&mut self, renderable: Box<dyn Renderable>) {
+    pub fn set_renderable(&mut self, renderable: Box<dyn Renderable + Send>) {
         self.renderable = renderable;
     }
 

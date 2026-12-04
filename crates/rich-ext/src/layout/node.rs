@@ -14,7 +14,7 @@ pub enum Alignment {
     End,
 }
 enum Content {
-    Leaf(Box<dyn Renderable>),
+    Leaf(Box<dyn Renderable + Send>),
     Split(Axis, Vec<LayoutNode>),
 }
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
@@ -41,7 +41,7 @@ impl LayoutNode {
             content_height: false,
         }
     }
-    pub fn leaf(value: Box<dyn Renderable>) -> Self {
+    pub fn leaf(value: Box<dyn Renderable + Send>) -> Self {
         Self::new(Content::Leaf(value))
     }
     pub fn split(axis: Axis, children: Vec<Self>) -> Self {

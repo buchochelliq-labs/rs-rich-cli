@@ -16,12 +16,12 @@ const PROBE_WIDTH: usize = 1 << 16;
 
 /// Wrap a renderable so its lines obey an explicit [`OverflowPolicy`].
 pub struct Overflowing {
-    inner: Box<dyn Renderable>,
+    inner: Box<dyn Renderable + Send>,
     policy: OverflowPolicy,
 }
 
 impl Overflowing {
-    pub fn new(inner: Box<dyn Renderable>, policy: OverflowPolicy) -> Self {
+    pub fn new(inner: Box<dyn Renderable + Send>, policy: OverflowPolicy) -> Self {
         Overflowing { inner, policy }
     }
 

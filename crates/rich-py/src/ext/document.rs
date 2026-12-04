@@ -76,7 +76,7 @@ impl DocumentView {
 }
 
 impl AsRenderable for DocumentView {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(self.render()?.renderable)
     }
 }

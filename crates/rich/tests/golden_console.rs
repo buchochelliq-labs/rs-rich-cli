@@ -876,9 +876,9 @@ struct Around(&'static str, &'static str);
 impl RenderHook for Around {
     fn process_renderables(
         &self,
-        renderables: Vec<Box<dyn Renderable>>,
-    ) -> Vec<Box<dyn Renderable>> {
-        let mut out: Vec<Box<dyn Renderable>> = vec![Box::new(Text::new(self.0))];
+        renderables: Vec<Box<dyn Renderable + Send>>,
+    ) -> Vec<Box<dyn Renderable + Send>> {
+        let mut out: Vec<Box<dyn Renderable + Send>> = vec![Box::new(Text::new(self.0))];
         out.extend(renderables);
         out.push(Box::new(Text::new(self.1)));
         out
@@ -891,8 +891,8 @@ struct DropAll;
 impl RenderHook for DropAll {
     fn process_renderables(
         &self,
-        _renderables: Vec<Box<dyn Renderable>>,
-    ) -> Vec<Box<dyn Renderable>> {
+        _renderables: Vec<Box<dyn Renderable + Send>>,
+    ) -> Vec<Box<dyn Renderable + Send>> {
         Vec::new()
     }
 }
@@ -903,9 +903,9 @@ struct Bell;
 impl RenderHook for Bell {
     fn process_renderables(
         &self,
-        renderables: Vec<Box<dyn Renderable>>,
-    ) -> Vec<Box<dyn Renderable>> {
-        let mut out: Vec<Box<dyn Renderable>> = vec![Box::new(Control::bell())];
+        renderables: Vec<Box<dyn Renderable + Send>>,
+    ) -> Vec<Box<dyn Renderable + Send>> {
+        let mut out: Vec<Box<dyn Renderable + Send>> = vec![Box::new(Control::bell())];
         out.extend(renderables);
         out
     }

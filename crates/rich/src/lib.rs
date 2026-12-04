@@ -62,8 +62,10 @@
 //! `Sync`. [`Progress`], [`Status`], [`Spinner`] and [`LogRender`] are `Send`
 //! but not `Sync`. The renderables that wrap another one ([`Panel`],
 //! [`Padding`], [`Align`], [`VerticalCenter`], [`Constrain`], [`Styled`],
-//! [`Layout`], [`Screen`], [`LiveRender`]) hold a `Box<dyn Renderable>` and are
-//! neither. `tests/auto_traits.rs` asserts this at compile time, so losing
+//! [`Layout`], [`Screen`], [`LiveRender`]) hold a `Box<dyn Renderable + Send>`,
+//! so they are `Send` but not `Sync`; the APIs that hand a boxed renderable
+//! on ([`RenderHook`], [`Live`], [`Spinner::render_renderable`]) carry the
+//! same bound. `tests/auto_traits.rs` asserts this at compile time, so losing
 //! either trait on a type is caught as a breaking change.
 //!
 //! Most modules are partial ports of their upstream counterpart; the per-module

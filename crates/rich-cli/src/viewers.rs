@@ -240,7 +240,11 @@ pub(crate) fn detect(ext: Option<&str>, name: Option<&str>, bytes: &[u8]) -> Vie
 }
 
 /// `rich view`'s source view, with a search summary line when searching.
-pub(crate) fn source(options: &ViewerOptions, content: &str, lexer: &str) -> Box<dyn Renderable> {
+pub(crate) fn source(
+    options: &ViewerOptions,
+    content: &str,
+    lexer: &str,
+) -> Box<dyn Renderable + Send> {
     let mut view = SourceView::new(content, lexer).line_numbers(!options.no_line_numbers);
     if let Some(pattern) = &options.search {
         view = view.search(pattern.clone());
@@ -547,7 +551,7 @@ fn format_elapsed(elapsed: Duration) -> String {
 
 /// The captured output in a panel titled with the command, its exit status
 /// and duration below.
-pub(crate) fn capture_view(captured: &Captured) -> Box<dyn Renderable> {
+pub(crate) fn capture_view(captured: &Captured) -> Box<dyn Renderable + Send> {
     let output = String::from_utf8_lossy(&captured.output()).into_owned();
     let mut decoder = AnsiDecoder::new();
     let mut lines: Vec<Text> = output
@@ -662,7 +666,7 @@ pub(crate) fn hex(
     options: &ViewerOptions,
     bytes: Vec<u8>,
     start: u64,
-) -> Result<Box<dyn Renderable>, String> {
+) -> Result<Box<dyn Renderable + Send>, String> {
     use rich_ext::hex::{HexView, parse_needle};
     let mut view = HexView::new(bytes).offset(start);
     if let Some(per_line) = options.bytes_per_line {
@@ -681,7 +685,7 @@ pub(crate) fn hex(
 pub(crate) fn unicode(
     options: &ViewerOptions,
     bytes: &[u8],
-) -> Result<Box<dyn Renderable>, String> {
+) -> Result<Box<dyn Renderable + Send>, String> {
     use rich_ext::unicode_inspect::UnicodeView;
     // A trailing newline from `echo` or a file end is not what was asked about.
     let bytes = bytes.strip_suffix(b"\n").unwrap_or(bytes);
@@ -695,7 +699,7 @@ pub(crate) fn unicode(
 
 /// `rich env [PATTERN…]`: variables whose names match, redacted unless
 /// `--show-secrets`; a single name of a PATH-like variable checks its entries.
-pub(crate) fn env(options: &ViewerOptions, patterns: &[String]) -> Box<dyn Renderable> {
+pub(crate) fn env(options: &ViewerOptions, patterns: &[String]) -> Box<dyn Renderable + Send> {
     use rich_ext::env_inspect::{EnvView, OS_PATH_SEPARATOR, PathView, is_path_like, name_matches};
     if let [name] = patterns
         && let Ok(value) = std::env::var(name)

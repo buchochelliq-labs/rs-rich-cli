@@ -1541,7 +1541,7 @@ pub(crate) fn renderable_for(
     py: Python<'_>,
     layout: Layout,
     highlight: Highlight,
-) -> PyResult<Box<dyn Renderable>> {
+) -> PyResult<Box<dyn Renderable + Send>> {
     if highlight.is_python() {
         let object = Py::new(py, PrettyLayout { layout, highlight })?;
         Ok(Box::new(PyRenderable::new(object.into_any())))
@@ -1599,7 +1599,7 @@ pub(crate) fn type_repr(object: &Bound<'_, PyAny>) -> PyResult<String> {
 }
 
 impl AsRenderable for Pretty {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         let object = self.object.bind(py);
         // Rich's `Pretty` takes a few frames to render, and one more for
         // each container its walk goes into.
@@ -2085,7 +2085,7 @@ fn pretty_install(
 pub(crate) fn for_print(
     value: &Bound<'_, PyAny>,
     highlight: bool,
-) -> PyResult<Box<dyn Renderable>> {
+) -> PyResult<Box<dyn Renderable + Send>> {
     let py = value.py();
     let layout = Layout {
         node: traverse(value, Limits::default())?,

@@ -103,10 +103,10 @@ const COLUMNS_MIXED: &[&str] = &["a", "supercalifragilistic", "bc", "def"];
 const COLUMNS_SIX: &[&str] = &["one", "two", "three", "four", "five", "six"];
 
 /// A `Send + Sync` table cell holding a container renderable (`Panel`,
-/// `Padding`, …), which owns a plain `Box<dyn Renderable>` and so cannot be a
+/// `Padding`, …), which owns a plain `Box<dyn Renderable + Send>` and so cannot be a
 /// [`Cell::Renderable`] itself. The container is rebuilt for every call, and
 /// both rendering and measurement are delegated to it unchanged.
-struct Built(fn() -> Box<dyn Renderable>);
+struct Built(fn() -> Box<dyn Renderable + Send>);
 
 impl Renderable for Built {
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment> {
@@ -118,11 +118,11 @@ impl Renderable for Built {
     }
 }
 
-fn built(build: fn() -> Box<dyn Renderable>) -> Cell {
+fn built(build: fn() -> Box<dyn Renderable + Send>) -> Cell {
     Cell::Renderable(Arc::new(Built(build)))
 }
 
-fn text_box(s: &str) -> Box<dyn Renderable> {
+fn text_box(s: &str) -> Box<dyn Renderable + Send> {
     Box::new(Text::new(s))
 }
 
@@ -443,7 +443,7 @@ fn unescape(s: &str) -> String {
 
 /// Build the renderable matching a fixture `name`. Must stay in sync with
 /// `RENDERABLE_CASES` in `scripts/capture_golden.py`.
-fn build_renderable(name: &str) -> Box<dyn Renderable> {
+fn build_renderable(name: &str) -> Box<dyn Renderable + Send> {
     match name {
         "text_tabs" => Box::new(Text::new("a\tb\tc")),
         "text_tabs_multiline" => Box::new(Text::new("ab\tc\nd\te")),
@@ -1842,7 +1842,8 @@ fn live_status_parity() {
                     }
                     spinner
                 };
-                let renderable: Box<dyn Renderable> = match case["target"].as_str().unwrap() {
+                let renderable: Box<dyn Renderable + Send> = match case["target"].as_str().unwrap()
+                {
                     "spinner" => Box::new(spinner()),
                     "status" => Box::new(
                         Status::new(case["text"].as_str().unwrap())
@@ -2042,7 +2043,7 @@ fn measure_parity() {
         let spec: serde_json::Value = serde_json::from_str(spec).unwrap();
         let source = spec["source"].as_str().unwrap();
         let padding = spec["padding"].as_u64().unwrap() as usize;
-        let renderable: Box<dyn Renderable> = match spec["kind"].as_str().unwrap() {
+        let renderable: Box<dyn Renderable + Send> = match spec["kind"].as_str().unwrap() {
             "syntax" => Box::new(Syntax::new(source, "python").padding(padding)),
             _ => Box::new(Json::new(source).unwrap()),
         };

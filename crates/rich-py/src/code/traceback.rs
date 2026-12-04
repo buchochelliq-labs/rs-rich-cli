@@ -954,7 +954,7 @@ impl View {
 }
 
 impl AsRenderable for Traceback {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         let stacks: Vec<Bound<'_, ExcStack>> = self
             .trace
             .bind(py)

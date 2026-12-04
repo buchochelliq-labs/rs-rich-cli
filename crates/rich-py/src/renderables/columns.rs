@@ -42,7 +42,7 @@ pub(crate) struct Columns {
 }
 
 impl AsRenderable for Columns {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         let mut cells = Vec::new();
         for item in self.renderables.bind(py).iter() {
             if let Ok(markup) = item.cast::<PyString>() {

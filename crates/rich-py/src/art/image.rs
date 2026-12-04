@@ -645,7 +645,7 @@ impl Renderable for StrictImage {
 }
 
 impl AsRenderable for ImageArt {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(StrictImage(Arc::clone(&self.built))))
     }
 }
@@ -917,7 +917,7 @@ pub(crate) struct AsciiArt {
 }
 
 impl AsRenderable for AsciiArt {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(Shared(Arc::clone(&self.inner))))
     }
 }
@@ -972,7 +972,7 @@ pub(crate) struct BlockArt {
 }
 
 impl AsRenderable for BlockArt {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(Shared(Arc::clone(&self.inner))))
     }
 }
@@ -1007,7 +1007,7 @@ pub(crate) struct BrailleArt {
 }
 
 impl AsRenderable for BrailleArt {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(Shared(Arc::clone(&self.inner))))
     }
 }
@@ -1048,7 +1048,7 @@ pub(crate) struct QuadrantArt {
 }
 
 impl AsRenderable for QuadrantArt {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(Shared(Arc::clone(&self.inner))))
     }
 }
@@ -1083,7 +1083,7 @@ pub(crate) struct SixelArt {
 }
 
 impl AsRenderable for SixelArt {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(Shared(Arc::clone(&self.inner))))
     }
 }

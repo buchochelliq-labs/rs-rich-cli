@@ -43,7 +43,7 @@ pub(crate) use syntax::{Syntax, code_highlighter_value};
 pub(crate) fn pretty_for_print(
     value: &Bound<'_, PyAny>,
     highlight: bool,
-) -> PyResult<Box<dyn Renderable>> {
+) -> PyResult<Box<dyn Renderable + Send>> {
     pretty::for_print(value, highlight)
 }
 

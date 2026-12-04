@@ -363,7 +363,7 @@ impl Diagram {
 }
 
 impl AsRenderable for Diagram {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.core()))
     }
 }
@@ -538,7 +538,7 @@ pub(crate) struct Dot {
 }
 
 impl AsRenderable for Dot {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(
             CoreDot::new(self.source.clone()).ascii_option(self.ascii),
         ))

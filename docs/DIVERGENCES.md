@@ -909,7 +909,7 @@ open ones are **permanent**, each for the reason in its entry:
 - **Differs:** upstream's `RenderHook.process_renderables` receives the
   renderables a print collected and they are rendered afterwards, at the
   print's options. The port's hook receives each one already rendered at
-  those options (an opaque `Box<dyn Renderable>` that writes the same
+  those options (an opaque `Box<dyn Renderable + Send>` that writes the same
   lines). A hook that puts one inside another renderable (a panel, say)
   shows the lines rendered at the print's width, where upstream renders
   it again at the panel's.

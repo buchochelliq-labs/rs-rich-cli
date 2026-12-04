@@ -166,7 +166,7 @@ impl CapabilityProfile {
 }
 
 /// A named renderable factory.
-pub type Fixture = (&'static str, fn() -> Box<dyn Renderable>);
+pub type Fixture = (&'static str, fn() -> Box<dyn Renderable + Send>);
 
 /// One cell's verdict.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -252,7 +252,7 @@ pub fn has_color_codes(text: &str) -> bool {
 /// Render one fixture under one profile: `(shot, structural failures)`.
 fn render_cell(
     name: &str,
-    fixture: fn() -> Box<dyn Renderable>,
+    fixture: fn() -> Box<dyn Renderable + Send>,
     profile: &CapabilityProfile,
     width: usize,
 ) -> (Option<Shot>, Vec<String>) {

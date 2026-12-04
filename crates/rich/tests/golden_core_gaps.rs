@@ -41,7 +41,7 @@ fn console(width: usize) -> Console {
 
 /// A `Send + Sync` wrapper for a container built on demand (see `Built` in
 /// `golden.rs`).
-struct Built(fn() -> Box<dyn Renderable>);
+struct Built(fn() -> Box<dyn Renderable + Send>);
 
 impl Renderable for Built {
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment> {
@@ -57,7 +57,7 @@ impl Renderable for Built {
     }
 }
 
-fn panel(child: impl Renderable + 'static) -> Panel {
+fn panel(child: impl Renderable + Send + 'static) -> Panel {
     Panel::new(Box::new(child))
 }
 
@@ -404,7 +404,7 @@ fn build(name: &str) -> String {
             let console = console(10);
             let mut options = console.options();
             options.height = Some(4);
-            let text = || Box::new(Text::new("hi")) as Box<dyn Renderable>;
+            let text = || Box::new(Text::new("hi")) as Box<dyn Renderable + Send>;
             let blue = || Style::parse("on blue").unwrap();
             let aligns = [
                 Align::center(text())

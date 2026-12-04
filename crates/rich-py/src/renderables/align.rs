@@ -209,7 +209,7 @@ pub(crate) struct Align {
 }
 
 impl AsRenderable for Align {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         // Rich pads to `width` and `height` with blank cells and lines.
         if let Some(width) = self.width {
             check_alloc("width", width, MAX_CONSOLE_WIDTH)?;
@@ -370,7 +370,7 @@ impl Align {
 }
 
 struct VerticalCenterRender {
-    child: Box<dyn Renderable>,
+    child: Box<dyn Renderable + Send>,
     style: Option<StyleType>,
 }
 
@@ -407,7 +407,7 @@ pub(crate) struct VerticalCenter {
 }
 
 impl AsRenderable for VerticalCenter {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(VerticalCenterRender {
             child: renderable::to_renderable(self.renderable.bind(py), None)?,
             style: style_type(self.style.as_ref().map(|s| s.bind(py)))?,

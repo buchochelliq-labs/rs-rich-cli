@@ -45,12 +45,12 @@ impl core::panic::unwind_safe::RefUnwindSafe for rich::align::VerticalAlign
 impl core::panic::unwind_safe::UnwindSafe for rich::align::VerticalAlign
 pub struct rich::align::Align
 impl rich::align::Align
-pub fn rich::align::Align::center(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
+pub fn rich::align::Align::center(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
 pub fn rich::align::Align::height(self, usize) -> Self
-pub fn rich::align::Align::left(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
-pub fn rich::align::Align::new(alloc::boxed::Box<dyn rich::protocol::Renderable>, rich::align::HorizontalAlign) -> Self
+pub fn rich::align::Align::left(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
+pub fn rich::align::Align::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, rich::align::HorizontalAlign) -> Self
 pub fn rich::align::Align::pad(self, bool) -> Self
-pub fn rich::align::Align::right(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
+pub fn rich::align::Align::right(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
 pub fn rich::align::Align::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
 pub fn rich::align::Align::vertical(self, rich::align::VerticalAlign) -> Self
 pub fn rich::align::Align::width(self, usize) -> Self
@@ -63,7 +63,7 @@ pub fn rich::align::Align::print_end_line(&self, &rich::console::ConsoleOptions)
 pub fn rich::align::Align::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::align::Align::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl core::marker::Freeze for rich::align::Align
-impl !core::marker::Send for rich::align::Align
+impl core::marker::Send for rich::align::Align
 impl !core::marker::Sync for rich::align::Align
 impl core::marker::Unpin for rich::align::Align
 impl core::marker::UnsafeUnpin for rich::align::Align
@@ -71,7 +71,7 @@ impl !core::panic::unwind_safe::RefUnwindSafe for rich::align::Align
 impl !core::panic::unwind_safe::UnwindSafe for rich::align::Align
 pub struct rich::align::VerticalCenter
 impl rich::align::VerticalCenter
-pub fn rich::align::VerticalCenter::new(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
+pub fn rich::align::VerticalCenter::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
 pub fn rich::align::VerticalCenter::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
 impl rich::protocol::Renderable for rich::align::VerticalCenter
 pub fn rich::align::VerticalCenter::fit_to_measurement(&self) -> bool
@@ -80,7 +80,7 @@ pub fn rich::align::VerticalCenter::print_end_line(&self, &rich::console::Consol
 pub fn rich::align::VerticalCenter::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::align::VerticalCenter::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl core::marker::Freeze for rich::align::VerticalCenter
-impl !core::marker::Send for rich::align::VerticalCenter
+impl core::marker::Send for rich::align::VerticalCenter
 impl !core::marker::Sync for rich::align::VerticalCenter
 impl core::marker::Unpin for rich::align::VerticalCenter
 impl core::marker::UnsafeUnpin for rich::align::VerticalCenter
@@ -830,11 +830,11 @@ impl<'a> !core::panic::unwind_safe::UnwindSafe for rich::console::RenderStrOptio
 pub struct rich::console::ScreenContext<'a>
 impl rich::console::ScreenContext<'_>
 pub fn rich::console::ScreenContext<'_>::console(&self) -> &rich::console::Console
-pub fn rich::console::ScreenContext<'_>::update(&mut self, alloc::vec::Vec<alloc::boxed::Box<dyn rich::protocol::Renderable>>, core::option::Option<rich::style::StyleType>)
+pub fn rich::console::ScreenContext<'_>::update(&mut self, alloc::vec::Vec<alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>>, core::option::Option<rich::style::StyleType>)
 impl core::ops::drop::Drop for rich::console::ScreenContext<'_>
 pub fn rich::console::ScreenContext<'_>::drop(&mut self)
 impl<'a> core::marker::Freeze for rich::console::ScreenContext<'a>
-impl<'a> !core::marker::Send for rich::console::ScreenContext<'a>
+impl<'a> core::marker::Send for rich::console::ScreenContext<'a>
 impl<'a> !core::marker::Sync for rich::console::ScreenContext<'a>
 impl<'a> core::marker::Unpin for rich::console::ScreenContext<'a>
 impl<'a> core::marker::UnsafeUnpin for rich::console::ScreenContext<'a>
@@ -872,13 +872,13 @@ impl<'a> core::marker::UnsafeUnpin for rich::console::ThemeContext<'a>
 impl<'a> !core::panic::unwind_safe::RefUnwindSafe for rich::console::ThemeContext<'a>
 impl<'a> !core::panic::unwind_safe::UnwindSafe for rich::console::ThemeContext<'a>
 pub trait rich::console::RenderHook: core::marker::Send + core::marker::Sync
-pub fn rich::console::RenderHook::process_renderables(&self, alloc::vec::Vec<alloc::boxed::Box<dyn rich::protocol::Renderable>>) -> alloc::vec::Vec<alloc::boxed::Box<dyn rich::protocol::Renderable>>
+pub fn rich::console::RenderHook::process_renderables(&self, alloc::vec::Vec<alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>>) -> alloc::vec::Vec<alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>>
 pub type rich::console::Environ = std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
 pub type rich::console::GetTime = alloc::sync::Arc<(dyn core::ops::function::Fn() -> f64 + core::marker::Send + core::marker::Sync)>
 pub mod rich::constrain
 pub struct rich::constrain::Constrain
 impl rich::constrain::Constrain
-pub fn rich::constrain::Constrain::new(alloc::boxed::Box<dyn rich::protocol::Renderable>, core::option::Option<usize>) -> Self
+pub fn rich::constrain::Constrain::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, core::option::Option<usize>) -> Self
 impl rich::protocol::Renderable for rich::constrain::Constrain
 pub fn rich::constrain::Constrain::fit_to_measurement(&self) -> bool
 pub fn rich::constrain::Constrain::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -886,7 +886,7 @@ pub fn rich::constrain::Constrain::print_end_line(&self, &rich::console::Console
 pub fn rich::constrain::Constrain::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::constrain::Constrain::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl core::marker::Freeze for rich::constrain::Constrain
-impl !core::marker::Send for rich::constrain::Constrain
+impl core::marker::Send for rich::constrain::Constrain
 impl !core::marker::Sync for rich::constrain::Constrain
 impl core::marker::Unpin for rich::constrain::Constrain
 impl core::marker::UnsafeUnpin for rich::constrain::Constrain
@@ -1406,9 +1406,9 @@ pub fn rich::layout::Layout::split_row(&mut self, alloc::vec::Vec<rich::layout::
 pub fn rich::layout::Layout::splitter(&self) -> rich::layout::Splitter
 pub fn rich::layout::Layout::tree(&self) -> rich::tree::Tree
 pub fn rich::layout::Layout::unsplit(&mut self)
-pub fn rich::layout::Layout::update(&mut self, alloc::boxed::Box<dyn rich::protocol::Renderable>)
+pub fn rich::layout::Layout::update(&mut self, alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>)
 pub fn rich::layout::Layout::visible(self, bool) -> Self
-pub fn rich::layout::Layout::with_renderable(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
+pub fn rich::layout::Layout::with_renderable(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
 impl core::default::Default for rich::layout::Layout
 pub fn rich::layout::Layout::default() -> Self
 impl core::ops::index::Index<&str> for rich::layout::Layout
@@ -1423,7 +1423,7 @@ pub fn rich::layout::Layout::print_end_line(&self, &rich::console::ConsoleOption
 pub fn rich::layout::Layout::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::layout::Layout::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl !core::marker::Freeze for rich::layout::Layout
-impl !core::marker::Send for rich::layout::Layout
+impl core::marker::Send for rich::layout::Layout
 impl !core::marker::Sync for rich::layout::Layout
 impl core::marker::Unpin for rich::layout::Layout
 impl core::marker::UnsafeUnpin for rich::layout::Layout
@@ -1475,18 +1475,18 @@ impl<W> !core::panic::unwind_safe::UnwindSafe for rich::live::AutoLive<W>
 pub struct rich::live::Live<W: std::io::Write>
 impl<W: std::io::Write + core::marker::Send + 'static> rich::live::Live<W>
 pub fn rich::live::Live<W>::spawn(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, rich::console::Console, W, f64) -> rich::live::AutoLive<W>
-pub fn rich::live::Live<W>::spawn_get_renderable(impl core::ops::function::Fn() -> alloc::boxed::Box<dyn rich::protocol::Renderable> + core::marker::Send + 'static, rich::console::Console, W, f64, rich::live::LiveOptions) -> rich::live::AutoLive<W>
+pub fn rich::live::Live<W>::spawn_get_renderable(impl core::ops::function::Fn() -> alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)> + core::marker::Send + 'static, rich::console::Console, W, f64, rich::live::LiveOptions) -> rich::live::AutoLive<W>
 pub fn rich::live::Live<W>::spawn_options(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, rich::console::Console, W, f64, rich::live::LiveOptions) -> rich::live::AutoLive<W>
 pub fn rich::live::Live<W>::spawn_with(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, rich::console::Console, W, f64, bool) -> rich::live::AutoLive<W>
 impl<W: std::io::Write> rich::live::Live<W>
 pub fn rich::live::Live<W>::console(&self) -> &rich::console::Console
 pub fn rich::live::Live<W>::file_proxy<F: std::io::Write>(&mut self, rich::file_proxy::ProxyStream, F) -> rich::file_proxy::FileProxy<&mut Self, F>
-pub fn rich::live::Live<W>::get_renderable(self, impl core::ops::function::Fn() -> alloc::boxed::Box<dyn rich::protocol::Renderable> + 'static) -> Self
+pub fn rich::live::Live<W>::get_renderable(self, impl core::ops::function::Fn() -> alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)> + 'static) -> Self
 pub fn rich::live::Live<W>::into_writer(self) -> W
 pub fn rich::live::Live<W>::is_started(&self) -> bool
 pub fn rich::live::Live<W>::log(&mut self, &[rich::console::LogObject<'_>], &rich::console::LogOptions<'_>) -> rich::errors::Result<()>
 pub fn rich::live::Live<W>::log_at(&mut self, &[rich::console::LogObject<'_>], &rich::console::LogOptions<'_>, &str, u32) -> rich::errors::Result<()>
-pub fn rich::live::Live<W>::new(alloc::boxed::Box<dyn rich::protocol::Renderable>, rich::console::Console, W) -> Self
+pub fn rich::live::Live<W>::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, rich::console::Console, W) -> Self
 pub fn rich::live::Live<W>::options(self, &rich::live::LiveOptions) -> Self
 pub fn rich::live::Live<W>::print(&mut self, &dyn rich::protocol::Renderable)
 pub fn rich::live::Live<W>::print_str(&mut self, &str)
@@ -1500,8 +1500,8 @@ pub fn rich::live::Live<W>::stderr(&mut self) -> rich::file_proxy::FileProxy<&mu
 pub fn rich::live::Live<W>::stdout(&mut self) -> rich::file_proxy::FileProxy<&mut Self, std::io::stdio::Stdout>
 pub fn rich::live::Live<W>::stop(&mut self)
 pub fn rich::live::Live<W>::transient(self, bool) -> Self
-pub fn rich::live::Live<W>::update(&mut self, alloc::boxed::Box<dyn rich::protocol::Renderable>)
-pub fn rich::live::Live<W>::update_with(&mut self, alloc::boxed::Box<dyn rich::protocol::Renderable>, bool)
+pub fn rich::live::Live<W>::update(&mut self, alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>)
+pub fn rich::live::Live<W>::update_with(&mut self, alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, bool)
 pub fn rich::live::Live<W>::vertical_overflow(self, rich::live_render::VerticalOverflow) -> Self
 pub fn rich::live::Live<W>::writer(&self) -> &W
 impl<W: std::io::Write> rich::file_proxy::ProxyTarget for &mut rich::live::Live<W>
@@ -1602,11 +1602,11 @@ impl core::panic::unwind_safe::UnwindSafe for rich::live_render::VerticalOverflo
 pub struct rich::live_render::LiveRender
 impl rich::live_render::LiveRender
 pub fn rich::live_render::LiveRender::last_render_height(&self) -> usize
-pub fn rich::live_render::LiveRender::new(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
+pub fn rich::live_render::LiveRender::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
 pub fn rich::live_render::LiveRender::position_cursor(&self) -> rich::control::Control
 pub fn rich::live_render::LiveRender::renderable(&self) -> &dyn rich::protocol::Renderable
 pub fn rich::live_render::LiveRender::restore_cursor(&self) -> rich::control::Control
-pub fn rich::live_render::LiveRender::set_renderable(&mut self, alloc::boxed::Box<dyn rich::protocol::Renderable>)
+pub fn rich::live_render::LiveRender::set_renderable(&mut self, alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>)
 pub fn rich::live_render::LiveRender::set_vertical_overflow(&mut self, rich::live_render::VerticalOverflow)
 pub fn rich::live_render::LiveRender::style(self, rich::style::Style) -> Self
 pub fn rich::live_render::LiveRender::vertical_overflow(self, rich::live_render::VerticalOverflow) -> Self
@@ -1617,7 +1617,7 @@ pub fn rich::live_render::LiveRender::print_end_line(&self, &rich::console::Cons
 pub fn rich::live_render::LiveRender::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::live_render::LiveRender::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl !core::marker::Freeze for rich::live_render::LiveRender
-impl !core::marker::Send for rich::live_render::LiveRender
+impl core::marker::Send for rich::live_render::LiveRender
 impl !core::marker::Sync for rich::live_render::LiveRender
 impl core::marker::Unpin for rich::live_render::LiveRender
 impl core::marker::UnsafeUnpin for rich::live_render::LiveRender
@@ -1775,11 +1775,11 @@ pub mod rich::padding
 pub struct rich::padding::Padding
 impl rich::padding::Padding
 pub fn rich::padding::Padding::expand(self, bool) -> Self
-pub fn rich::padding::Padding::indent(alloc::boxed::Box<dyn rich::protocol::Renderable>, usize) -> Self
-pub fn rich::padding::Padding::new(alloc::boxed::Box<dyn rich::protocol::Renderable>, (usize, usize, usize, usize)) -> Self
+pub fn rich::padding::Padding::indent(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, usize) -> Self
+pub fn rich::padding::Padding::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, (usize, usize, usize, usize)) -> Self
 pub fn rich::padding::Padding::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
-pub fn rich::padding::Padding::symmetric(alloc::boxed::Box<dyn rich::protocol::Renderable>, usize, usize) -> Self
-pub fn rich::padding::Padding::uniform(alloc::boxed::Box<dyn rich::protocol::Renderable>, usize) -> Self
+pub fn rich::padding::Padding::symmetric(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, usize, usize) -> Self
+pub fn rich::padding::Padding::uniform(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, usize) -> Self
 pub fn rich::padding::Padding::unpack(&[usize]) -> core::option::Option<(usize, usize, usize, usize)>
 impl rich::protocol::Renderable for rich::padding::Padding
 pub fn rich::padding::Padding::fit_to_measurement(&self) -> bool
@@ -1788,7 +1788,7 @@ pub fn rich::padding::Padding::print_end_line(&self, &rich::console::ConsoleOpti
 pub fn rich::padding::Padding::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::padding::Padding::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl core::marker::Freeze for rich::padding::Padding
-impl !core::marker::Send for rich::padding::Padding
+impl core::marker::Send for rich::padding::Padding
 impl !core::marker::Sync for rich::padding::Padding
 impl core::marker::Unpin for rich::padding::Padding
 impl core::marker::UnsafeUnpin for rich::padding::Padding
@@ -1822,10 +1822,10 @@ impl rich::panel::Panel
 pub fn rich::panel::Panel::border_style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
 pub fn rich::panel::Panel::box_set(self, rich::box::Box) -> Self
 pub fn rich::panel::Panel::expand(self, bool) -> Self
-pub fn rich::panel::Panel::fit(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
+pub fn rich::panel::Panel::fit(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
 pub fn rich::panel::Panel::height(self, usize) -> Self
 pub fn rich::panel::Panel::highlight(self, bool) -> Self
-pub fn rich::panel::Panel::new(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
+pub fn rich::panel::Panel::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
 pub fn rich::panel::Panel::padding(self, (usize, usize, usize, usize)) -> Self
 pub fn rich::panel::Panel::safe_box(self, core::option::Option<bool>) -> Self
 pub fn rich::panel::Panel::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
@@ -1849,7 +1849,7 @@ pub fn rich::panel::Panel::print_end_line(&self, &rich::console::ConsoleOptions)
 pub fn rich::panel::Panel::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::panel::Panel::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl core::marker::Freeze for rich::panel::Panel
-impl !core::marker::Send for rich::panel::Panel
+impl core::marker::Send for rich::panel::Panel
 impl !core::marker::Sync for rich::panel::Panel
 impl core::marker::Unpin for rich::panel::Panel
 impl core::marker::UnsafeUnpin for rich::panel::Panel
@@ -3102,8 +3102,8 @@ pub struct rich::screen::Screen
 impl rich::screen::Screen
 pub fn rich::screen::Screen::application_mode(self, bool) -> Self
 pub fn rich::screen::Screen::empty() -> Self
-pub fn rich::screen::Screen::from_renderables(alloc::vec::Vec<alloc::boxed::Box<dyn rich::protocol::Renderable>>) -> Self
-pub fn rich::screen::Screen::new(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
+pub fn rich::screen::Screen::from_renderables(alloc::vec::Vec<alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>>) -> Self
+pub fn rich::screen::Screen::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
 pub fn rich::screen::Screen::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
 impl rich::protocol::Renderable for rich::screen::Screen
 pub fn rich::screen::Screen::fit_to_measurement(&self) -> bool
@@ -3112,7 +3112,7 @@ pub fn rich::screen::Screen::print_end_line(&self, &rich::console::ConsoleOption
 pub fn rich::screen::Screen::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::screen::Screen::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl core::marker::Freeze for rich::screen::Screen
-impl !core::marker::Send for rich::screen::Screen
+impl core::marker::Send for rich::screen::Screen
 impl !core::marker::Sync for rich::screen::Screen
 impl core::marker::Unpin for rich::screen::Screen
 impl core::marker::UnsafeUnpin for rich::screen::Screen
@@ -3222,7 +3222,7 @@ pub struct rich::spinner::Spinner
 impl rich::spinner::Spinner
 pub fn rich::spinner::Spinner::new(&str) -> Self
 pub fn rich::spinner::Spinner::render(&self, f64) -> rich::text::Text
-pub fn rich::spinner::Spinner::render_renderable(&self, f64) -> alloc::boxed::Box<dyn rich::protocol::Renderable>
+pub fn rich::spinner::Spinner::render_renderable(&self, f64) -> alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>
 pub fn rich::spinner::Spinner::renderable(self, alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
 pub fn rich::spinner::Spinner::speed(self, f64) -> Self
 pub fn rich::spinner::Spinner::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
@@ -3470,7 +3470,7 @@ impl core::panic::unwind_safe::UnwindSafe for rich::style::StyleStack
 pub mod rich::styled
 pub struct rich::styled::Styled
 impl rich::styled::Styled
-pub fn rich::styled::Styled::new(alloc::boxed::Box<dyn rich::protocol::Renderable>, rich::style::Style) -> Self
+pub fn rich::styled::Styled::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, rich::style::Style) -> Self
 impl rich::protocol::Renderable for rich::styled::Styled
 pub fn rich::styled::Styled::fit_to_measurement(&self) -> bool
 pub fn rich::styled::Styled::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -3478,7 +3478,7 @@ pub fn rich::styled::Styled::print_end_line(&self, &rich::console::ConsoleOption
 pub fn rich::styled::Styled::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::styled::Styled::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl core::marker::Freeze for rich::styled::Styled
-impl !core::marker::Send for rich::styled::Styled
+impl core::marker::Send for rich::styled::Styled
 impl !core::marker::Sync for rich::styled::Styled
 impl core::marker::Unpin for rich::styled::Styled
 impl core::marker::UnsafeUnpin for rich::styled::Styled
@@ -4462,12 +4462,12 @@ impl core::panic::unwind_safe::RefUnwindSafe for rich::live_render::VerticalOver
 impl core::panic::unwind_safe::UnwindSafe for rich::live_render::VerticalOverflow
 pub struct rich::Align
 impl rich::align::Align
-pub fn rich::align::Align::center(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
+pub fn rich::align::Align::center(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
 pub fn rich::align::Align::height(self, usize) -> Self
-pub fn rich::align::Align::left(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
-pub fn rich::align::Align::new(alloc::boxed::Box<dyn rich::protocol::Renderable>, rich::align::HorizontalAlign) -> Self
+pub fn rich::align::Align::left(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
+pub fn rich::align::Align::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, rich::align::HorizontalAlign) -> Self
 pub fn rich::align::Align::pad(self, bool) -> Self
-pub fn rich::align::Align::right(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
+pub fn rich::align::Align::right(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
 pub fn rich::align::Align::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
 pub fn rich::align::Align::vertical(self, rich::align::VerticalAlign) -> Self
 pub fn rich::align::Align::width(self, usize) -> Self
@@ -4480,7 +4480,7 @@ pub fn rich::align::Align::print_end_line(&self, &rich::console::ConsoleOptions)
 pub fn rich::align::Align::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::align::Align::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl core::marker::Freeze for rich::align::Align
-impl !core::marker::Send for rich::align::Align
+impl core::marker::Send for rich::align::Align
 impl !core::marker::Sync for rich::align::Align
 impl core::marker::Unpin for rich::align::Align
 impl core::marker::UnsafeUnpin for rich::align::Align
@@ -4912,7 +4912,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for rich::console::ConsoleOptions
 impl core::panic::unwind_safe::UnwindSafe for rich::console::ConsoleOptions
 pub struct rich::Constrain
 impl rich::constrain::Constrain
-pub fn rich::constrain::Constrain::new(alloc::boxed::Box<dyn rich::protocol::Renderable>, core::option::Option<usize>) -> Self
+pub fn rich::constrain::Constrain::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, core::option::Option<usize>) -> Self
 impl rich::protocol::Renderable for rich::constrain::Constrain
 pub fn rich::constrain::Constrain::fit_to_measurement(&self) -> bool
 pub fn rich::constrain::Constrain::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -4920,7 +4920,7 @@ pub fn rich::constrain::Constrain::print_end_line(&self, &rich::console::Console
 pub fn rich::constrain::Constrain::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::constrain::Constrain::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl core::marker::Freeze for rich::constrain::Constrain
-impl !core::marker::Send for rich::constrain::Constrain
+impl core::marker::Send for rich::constrain::Constrain
 impl !core::marker::Sync for rich::constrain::Constrain
 impl core::marker::Unpin for rich::constrain::Constrain
 impl core::marker::UnsafeUnpin for rich::constrain::Constrain
@@ -5168,9 +5168,9 @@ pub fn rich::layout::Layout::split_row(&mut self, alloc::vec::Vec<rich::layout::
 pub fn rich::layout::Layout::splitter(&self) -> rich::layout::Splitter
 pub fn rich::layout::Layout::tree(&self) -> rich::tree::Tree
 pub fn rich::layout::Layout::unsplit(&mut self)
-pub fn rich::layout::Layout::update(&mut self, alloc::boxed::Box<dyn rich::protocol::Renderable>)
+pub fn rich::layout::Layout::update(&mut self, alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>)
 pub fn rich::layout::Layout::visible(self, bool) -> Self
-pub fn rich::layout::Layout::with_renderable(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
+pub fn rich::layout::Layout::with_renderable(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
 impl core::default::Default for rich::layout::Layout
 pub fn rich::layout::Layout::default() -> Self
 impl core::ops::index::Index<&str> for rich::layout::Layout
@@ -5185,7 +5185,7 @@ pub fn rich::layout::Layout::print_end_line(&self, &rich::console::ConsoleOption
 pub fn rich::layout::Layout::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::layout::Layout::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl !core::marker::Freeze for rich::layout::Layout
-impl !core::marker::Send for rich::layout::Layout
+impl core::marker::Send for rich::layout::Layout
 impl !core::marker::Sync for rich::layout::Layout
 impl core::marker::Unpin for rich::layout::Layout
 impl core::marker::UnsafeUnpin for rich::layout::Layout
@@ -5213,18 +5213,18 @@ impl core::panic::unwind_safe::UnwindSafe for rich::layout::LayoutRender
 pub struct rich::Live<W: std::io::Write>
 impl<W: std::io::Write + core::marker::Send + 'static> rich::live::Live<W>
 pub fn rich::live::Live<W>::spawn(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, rich::console::Console, W, f64) -> rich::live::AutoLive<W>
-pub fn rich::live::Live<W>::spawn_get_renderable(impl core::ops::function::Fn() -> alloc::boxed::Box<dyn rich::protocol::Renderable> + core::marker::Send + 'static, rich::console::Console, W, f64, rich::live::LiveOptions) -> rich::live::AutoLive<W>
+pub fn rich::live::Live<W>::spawn_get_renderable(impl core::ops::function::Fn() -> alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)> + core::marker::Send + 'static, rich::console::Console, W, f64, rich::live::LiveOptions) -> rich::live::AutoLive<W>
 pub fn rich::live::Live<W>::spawn_options(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, rich::console::Console, W, f64, rich::live::LiveOptions) -> rich::live::AutoLive<W>
 pub fn rich::live::Live<W>::spawn_with(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, rich::console::Console, W, f64, bool) -> rich::live::AutoLive<W>
 impl<W: std::io::Write> rich::live::Live<W>
 pub fn rich::live::Live<W>::console(&self) -> &rich::console::Console
 pub fn rich::live::Live<W>::file_proxy<F: std::io::Write>(&mut self, rich::file_proxy::ProxyStream, F) -> rich::file_proxy::FileProxy<&mut Self, F>
-pub fn rich::live::Live<W>::get_renderable(self, impl core::ops::function::Fn() -> alloc::boxed::Box<dyn rich::protocol::Renderable> + 'static) -> Self
+pub fn rich::live::Live<W>::get_renderable(self, impl core::ops::function::Fn() -> alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)> + 'static) -> Self
 pub fn rich::live::Live<W>::into_writer(self) -> W
 pub fn rich::live::Live<W>::is_started(&self) -> bool
 pub fn rich::live::Live<W>::log(&mut self, &[rich::console::LogObject<'_>], &rich::console::LogOptions<'_>) -> rich::errors::Result<()>
 pub fn rich::live::Live<W>::log_at(&mut self, &[rich::console::LogObject<'_>], &rich::console::LogOptions<'_>, &str, u32) -> rich::errors::Result<()>
-pub fn rich::live::Live<W>::new(alloc::boxed::Box<dyn rich::protocol::Renderable>, rich::console::Console, W) -> Self
+pub fn rich::live::Live<W>::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, rich::console::Console, W) -> Self
 pub fn rich::live::Live<W>::options(self, &rich::live::LiveOptions) -> Self
 pub fn rich::live::Live<W>::print(&mut self, &dyn rich::protocol::Renderable)
 pub fn rich::live::Live<W>::print_str(&mut self, &str)
@@ -5238,8 +5238,8 @@ pub fn rich::live::Live<W>::stderr(&mut self) -> rich::file_proxy::FileProxy<&mu
 pub fn rich::live::Live<W>::stdout(&mut self) -> rich::file_proxy::FileProxy<&mut Self, std::io::stdio::Stdout>
 pub fn rich::live::Live<W>::stop(&mut self)
 pub fn rich::live::Live<W>::transient(self, bool) -> Self
-pub fn rich::live::Live<W>::update(&mut self, alloc::boxed::Box<dyn rich::protocol::Renderable>)
-pub fn rich::live::Live<W>::update_with(&mut self, alloc::boxed::Box<dyn rich::protocol::Renderable>, bool)
+pub fn rich::live::Live<W>::update(&mut self, alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>)
+pub fn rich::live::Live<W>::update_with(&mut self, alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, bool)
 pub fn rich::live::Live<W>::vertical_overflow(self, rich::live_render::VerticalOverflow) -> Self
 pub fn rich::live::Live<W>::writer(&self) -> &W
 impl<W: std::io::Write> rich::file_proxy::ProxyTarget for &mut rich::live::Live<W>
@@ -5344,11 +5344,11 @@ impl<W> !core::panic::unwind_safe::UnwindSafe for rich::progress::LiveProgress<W
 pub struct rich::LiveRender
 impl rich::live_render::LiveRender
 pub fn rich::live_render::LiveRender::last_render_height(&self) -> usize
-pub fn rich::live_render::LiveRender::new(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
+pub fn rich::live_render::LiveRender::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
 pub fn rich::live_render::LiveRender::position_cursor(&self) -> rich::control::Control
 pub fn rich::live_render::LiveRender::renderable(&self) -> &dyn rich::protocol::Renderable
 pub fn rich::live_render::LiveRender::restore_cursor(&self) -> rich::control::Control
-pub fn rich::live_render::LiveRender::set_renderable(&mut self, alloc::boxed::Box<dyn rich::protocol::Renderable>)
+pub fn rich::live_render::LiveRender::set_renderable(&mut self, alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>)
 pub fn rich::live_render::LiveRender::set_vertical_overflow(&mut self, rich::live_render::VerticalOverflow)
 pub fn rich::live_render::LiveRender::style(self, rich::style::Style) -> Self
 pub fn rich::live_render::LiveRender::vertical_overflow(self, rich::live_render::VerticalOverflow) -> Self
@@ -5359,7 +5359,7 @@ pub fn rich::live_render::LiveRender::print_end_line(&self, &rich::console::Cons
 pub fn rich::live_render::LiveRender::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::live_render::LiveRender::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl !core::marker::Freeze for rich::live_render::LiveRender
-impl !core::marker::Send for rich::live_render::LiveRender
+impl core::marker::Send for rich::live_render::LiveRender
 impl !core::marker::Sync for rich::live_render::LiveRender
 impl core::marker::Unpin for rich::live_render::LiveRender
 impl core::marker::UnsafeUnpin for rich::live_render::LiveRender
@@ -5494,11 +5494,11 @@ impl core::panic::unwind_safe::UnwindSafe for rich::highlighter::NullHighlighter
 pub struct rich::Padding
 impl rich::padding::Padding
 pub fn rich::padding::Padding::expand(self, bool) -> Self
-pub fn rich::padding::Padding::indent(alloc::boxed::Box<dyn rich::protocol::Renderable>, usize) -> Self
-pub fn rich::padding::Padding::new(alloc::boxed::Box<dyn rich::protocol::Renderable>, (usize, usize, usize, usize)) -> Self
+pub fn rich::padding::Padding::indent(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, usize) -> Self
+pub fn rich::padding::Padding::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, (usize, usize, usize, usize)) -> Self
 pub fn rich::padding::Padding::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
-pub fn rich::padding::Padding::symmetric(alloc::boxed::Box<dyn rich::protocol::Renderable>, usize, usize) -> Self
-pub fn rich::padding::Padding::uniform(alloc::boxed::Box<dyn rich::protocol::Renderable>, usize) -> Self
+pub fn rich::padding::Padding::symmetric(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, usize, usize) -> Self
+pub fn rich::padding::Padding::uniform(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, usize) -> Self
 pub fn rich::padding::Padding::unpack(&[usize]) -> core::option::Option<(usize, usize, usize, usize)>
 impl rich::protocol::Renderable for rich::padding::Padding
 pub fn rich::padding::Padding::fit_to_measurement(&self) -> bool
@@ -5507,7 +5507,7 @@ pub fn rich::padding::Padding::print_end_line(&self, &rich::console::ConsoleOpti
 pub fn rich::padding::Padding::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::padding::Padding::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl core::marker::Freeze for rich::padding::Padding
-impl !core::marker::Send for rich::padding::Padding
+impl core::marker::Send for rich::padding::Padding
 impl !core::marker::Sync for rich::padding::Padding
 impl core::marker::Unpin for rich::padding::Padding
 impl core::marker::UnsafeUnpin for rich::padding::Padding
@@ -5518,10 +5518,10 @@ impl rich::panel::Panel
 pub fn rich::panel::Panel::border_style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
 pub fn rich::panel::Panel::box_set(self, rich::box::Box) -> Self
 pub fn rich::panel::Panel::expand(self, bool) -> Self
-pub fn rich::panel::Panel::fit(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
+pub fn rich::panel::Panel::fit(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
 pub fn rich::panel::Panel::height(self, usize) -> Self
 pub fn rich::panel::Panel::highlight(self, bool) -> Self
-pub fn rich::panel::Panel::new(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
+pub fn rich::panel::Panel::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
 pub fn rich::panel::Panel::padding(self, (usize, usize, usize, usize)) -> Self
 pub fn rich::panel::Panel::safe_box(self, core::option::Option<bool>) -> Self
 pub fn rich::panel::Panel::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
@@ -5545,7 +5545,7 @@ pub fn rich::panel::Panel::print_end_line(&self, &rich::console::ConsoleOptions)
 pub fn rich::panel::Panel::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::panel::Panel::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl core::marker::Freeze for rich::panel::Panel
-impl !core::marker::Send for rich::panel::Panel
+impl core::marker::Send for rich::panel::Panel
 impl !core::marker::Sync for rich::panel::Panel
 impl core::marker::Unpin for rich::panel::Panel
 impl core::marker::UnsafeUnpin for rich::panel::Panel
@@ -5773,8 +5773,8 @@ pub struct rich::Screen
 impl rich::screen::Screen
 pub fn rich::screen::Screen::application_mode(self, bool) -> Self
 pub fn rich::screen::Screen::empty() -> Self
-pub fn rich::screen::Screen::from_renderables(alloc::vec::Vec<alloc::boxed::Box<dyn rich::protocol::Renderable>>) -> Self
-pub fn rich::screen::Screen::new(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
+pub fn rich::screen::Screen::from_renderables(alloc::vec::Vec<alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>>) -> Self
+pub fn rich::screen::Screen::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
 pub fn rich::screen::Screen::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
 impl rich::protocol::Renderable for rich::screen::Screen
 pub fn rich::screen::Screen::fit_to_measurement(&self) -> bool
@@ -5783,7 +5783,7 @@ pub fn rich::screen::Screen::print_end_line(&self, &rich::console::ConsoleOption
 pub fn rich::screen::Screen::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::screen::Screen::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl core::marker::Freeze for rich::screen::Screen
-impl !core::marker::Send for rich::screen::Screen
+impl core::marker::Send for rich::screen::Screen
 impl !core::marker::Sync for rich::screen::Screen
 impl core::marker::Unpin for rich::screen::Screen
 impl core::marker::UnsafeUnpin for rich::screen::Screen
@@ -5792,11 +5792,11 @@ impl !core::panic::unwind_safe::UnwindSafe for rich::screen::Screen
 pub struct rich::ScreenContext<'a>
 impl rich::console::ScreenContext<'_>
 pub fn rich::console::ScreenContext<'_>::console(&self) -> &rich::console::Console
-pub fn rich::console::ScreenContext<'_>::update(&mut self, alloc::vec::Vec<alloc::boxed::Box<dyn rich::protocol::Renderable>>, core::option::Option<rich::style::StyleType>)
+pub fn rich::console::ScreenContext<'_>::update(&mut self, alloc::vec::Vec<alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>>, core::option::Option<rich::style::StyleType>)
 impl core::ops::drop::Drop for rich::console::ScreenContext<'_>
 pub fn rich::console::ScreenContext<'_>::drop(&mut self)
 impl<'a> core::marker::Freeze for rich::console::ScreenContext<'a>
-impl<'a> !core::marker::Send for rich::console::ScreenContext<'a>
+impl<'a> core::marker::Send for rich::console::ScreenContext<'a>
 impl<'a> !core::marker::Sync for rich::console::ScreenContext<'a>
 impl<'a> core::marker::Unpin for rich::console::ScreenContext<'a>
 impl<'a> core::marker::UnsafeUnpin for rich::console::ScreenContext<'a>
@@ -5872,7 +5872,7 @@ pub struct rich::Spinner
 impl rich::spinner::Spinner
 pub fn rich::spinner::Spinner::new(&str) -> Self
 pub fn rich::spinner::Spinner::render(&self, f64) -> rich::text::Text
-pub fn rich::spinner::Spinner::render_renderable(&self, f64) -> alloc::boxed::Box<dyn rich::protocol::Renderable>
+pub fn rich::spinner::Spinner::render_renderable(&self, f64) -> alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>
 pub fn rich::spinner::Spinner::renderable(self, alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
 pub fn rich::spinner::Spinner::speed(self, f64) -> Self
 pub fn rich::spinner::Spinner::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
@@ -6005,7 +6005,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for rich::style::Style
 impl core::panic::unwind_safe::UnwindSafe for rich::style::Style
 pub struct rich::Styled
 impl rich::styled::Styled
-pub fn rich::styled::Styled::new(alloc::boxed::Box<dyn rich::protocol::Renderable>, rich::style::Style) -> Self
+pub fn rich::styled::Styled::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, rich::style::Style) -> Self
 impl rich::protocol::Renderable for rich::styled::Styled
 pub fn rich::styled::Styled::fit_to_measurement(&self) -> bool
 pub fn rich::styled::Styled::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -6013,7 +6013,7 @@ pub fn rich::styled::Styled::print_end_line(&self, &rich::console::ConsoleOption
 pub fn rich::styled::Styled::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::styled::Styled::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl core::marker::Freeze for rich::styled::Styled
-impl !core::marker::Send for rich::styled::Styled
+impl core::marker::Send for rich::styled::Styled
 impl !core::marker::Sync for rich::styled::Styled
 impl core::marker::Unpin for rich::styled::Styled
 impl core::marker::UnsafeUnpin for rich::styled::Styled
@@ -6527,7 +6527,7 @@ impl !core::panic::unwind_safe::RefUnwindSafe for rich::tree::Tree
 impl !core::panic::unwind_safe::UnwindSafe for rich::tree::Tree
 pub struct rich::VerticalCenter
 impl rich::align::VerticalCenter
-pub fn rich::align::VerticalCenter::new(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
+pub fn rich::align::VerticalCenter::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
 pub fn rich::align::VerticalCenter::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
 impl rich::protocol::Renderable for rich::align::VerticalCenter
 pub fn rich::align::VerticalCenter::fit_to_measurement(&self) -> bool
@@ -6536,7 +6536,7 @@ pub fn rich::align::VerticalCenter::print_end_line(&self, &rich::console::Consol
 pub fn rich::align::VerticalCenter::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn rich::align::VerticalCenter::vertical(&self) -> core::option::Option<rich::align::VerticalAlign>
 impl core::marker::Freeze for rich::align::VerticalCenter
-impl !core::marker::Send for rich::align::VerticalCenter
+impl core::marker::Send for rich::align::VerticalCenter
 impl !core::marker::Sync for rich::align::VerticalCenter
 impl core::marker::Unpin for rich::align::VerticalCenter
 impl core::marker::UnsafeUnpin for rich::align::VerticalCenter
@@ -6609,7 +6609,7 @@ impl<W: std::io::Write> rich::file_proxy::ProxyTarget for &mut rich::live::Live<
 pub fn &mut rich::live::Live<W>::proxy_flush(&mut self, rich::file_proxy::ProxyStream) -> bool
 pub fn &mut rich::live::Live<W>::proxy_write(&mut self, rich::file_proxy::ProxyStream, &[u8]) -> bool
 pub trait rich::RenderHook: core::marker::Send + core::marker::Sync
-pub fn rich::RenderHook::process_renderables(&self, alloc::vec::Vec<alloc::boxed::Box<dyn rich::protocol::Renderable>>) -> alloc::vec::Vec<alloc::boxed::Box<dyn rich::protocol::Renderable>>
+pub fn rich::RenderHook::process_renderables(&self, alloc::vec::Vec<alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>>) -> alloc::vec::Vec<alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>>
 pub trait rich::Renderable
 pub fn rich::Renderable::fit_to_measurement(&self) -> bool
 pub fn rich::Renderable::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement

@@ -4313,12 +4313,12 @@ impl core::panic::unwind_safe::UnwindSafe for rich_ext::data::Change
 pub struct rich_ext::data::ConfigFileView<'a>
 impl<'a> rich_ext::data::ConfigFileView<'a>
 pub fn rich_ext::data::ConfigFileView<'a>::new(impl core::convert::Into<alloc::borrow::Cow<'a, rich_ext::data::Node>>) -> Self
-pub fn rich_ext::data::ConfigFileView<'a>::redactor(self, impl rich_ext::data::Redactor + 'a) -> Self
+pub fn rich_ext::data::ConfigFileView<'a>::redactor(self, impl rich_ext::data::Redactor + core::marker::Send + 'a) -> Self
 pub fn rich_ext::data::ConfigFileView<'a>::title(self, impl core::convert::Into<alloc::string::String>) -> Self
 impl rich::protocol::Renderable for rich_ext::data::ConfigFileView<'_>
 pub fn rich_ext::data::ConfigFileView<'_>::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 impl<'a> core::marker::Freeze for rich_ext::data::ConfigFileView<'a>
-impl<'a> !core::marker::Send for rich_ext::data::ConfigFileView<'a>
+impl<'a> core::marker::Send for rich_ext::data::ConfigFileView<'a>
 impl<'a> !core::marker::Sync for rich_ext::data::ConfigFileView<'a>
 impl<'a> core::marker::Unpin for rich_ext::data::ConfigFileView<'a>
 impl<'a> core::marker::UnsafeUnpin for rich_ext::data::ConfigFileView<'a>
@@ -8637,13 +8637,13 @@ pub fn rich_ext::env_inspect::PathView::entries(&self) -> alloc::vec::Vec<rich_e
 pub fn rich_ext::env_inspect::PathView::from_process(&str) -> core::option::Option<Self>
 pub fn rich_ext::env_inspect::PathView::name(&self) -> &str
 pub fn rich_ext::env_inspect::PathView::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, char) -> Self
-pub fn rich_ext::env_inspect::PathView::probe(self, impl rich_ext::env_inspect::FsProbe + 'static) -> Self
+pub fn rich_ext::env_inspect::PathView::probe(self, impl rich_ext::env_inspect::FsProbe + core::marker::Send + 'static) -> Self
 impl core::fmt::Debug for rich_ext::env_inspect::PathView
 pub fn rich_ext::env_inspect::PathView::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich_ext::env_inspect::PathView
 pub fn rich_ext::env_inspect::PathView::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 impl core::marker::Freeze for rich_ext::env_inspect::PathView
-impl !core::marker::Send for rich_ext::env_inspect::PathView
+impl core::marker::Send for rich_ext::env_inspect::PathView
 impl !core::marker::Sync for rich_ext::env_inspect::PathView
 impl core::marker::Unpin for rich_ext::env_inspect::PathView
 impl core::marker::UnsafeUnpin for rich_ext::env_inspect::PathView
@@ -10609,7 +10609,7 @@ pub fn rich_ext::layout::LayoutNode::align(self, rich_ext::layout::Alignment, ri
 pub fn rich_ext::layout::LayoutNode::content_height(self) -> Self
 pub fn rich_ext::layout::LayoutNode::content_width(self) -> Self
 pub fn rich_ext::layout::LayoutNode::height(self, rich_ext::layout::Constraint) -> Self
-pub fn rich_ext::layout::LayoutNode::leaf(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
+pub fn rich_ext::layout::LayoutNode::leaf(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
 pub fn rich_ext::layout::LayoutNode::overflow(self, rich_ext::layout::OverflowPolicy) -> Self
 pub fn rich_ext::layout::LayoutNode::split(rich_ext::layout::Axis, alloc::vec::Vec<Self>) -> Self
 pub fn rich_ext::layout::LayoutNode::validate(&self) -> core::result::Result<(), rich_ext::layout::ConstraintError>
@@ -10617,7 +10617,7 @@ pub fn rich_ext::layout::LayoutNode::width(self, rich_ext::layout::Constraint) -
 impl rich::protocol::Renderable for rich_ext::layout::LayoutNode
 pub fn rich_ext::layout::LayoutNode::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 impl core::marker::Freeze for rich_ext::layout::LayoutNode
-impl !core::marker::Send for rich_ext::layout::LayoutNode
+impl core::marker::Send for rich_ext::layout::LayoutNode
 impl !core::marker::Sync for rich_ext::layout::LayoutNode
 impl core::marker::Unpin for rich_ext::layout::LayoutNode
 impl core::marker::UnsafeUnpin for rich_ext::layout::LayoutNode
@@ -10625,14 +10625,14 @@ impl !core::panic::unwind_safe::RefUnwindSafe for rich_ext::layout::LayoutNode
 impl !core::panic::unwind_safe::UnwindSafe for rich_ext::layout::LayoutNode
 pub struct rich_ext::layout::Overflowing
 impl rich_ext::layout::Overflowing
-pub fn rich_ext::layout::Overflowing::new(alloc::boxed::Box<dyn rich::protocol::Renderable>, rich_ext::layout::OverflowPolicy) -> Self
+pub fn rich_ext::layout::Overflowing::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, rich_ext::layout::OverflowPolicy) -> Self
 pub fn rich_ext::layout::Overflowing::policy(&self) -> rich_ext::layout::OverflowPolicy
 impl rich::protocol::Renderable for rich_ext::layout::Overflowing
 pub fn rich_ext::layout::Overflowing::fit_to_measurement(&self) -> bool
 pub fn rich_ext::layout::Overflowing::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
 pub fn rich_ext::layout::Overflowing::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 impl core::marker::Freeze for rich_ext::layout::Overflowing
-impl !core::marker::Send for rich_ext::layout::Overflowing
+impl core::marker::Send for rich_ext::layout::Overflowing
 impl !core::marker::Sync for rich_ext::layout::Overflowing
 impl core::marker::Unpin for rich_ext::layout::Overflowing
 impl core::marker::UnsafeUnpin for rich_ext::layout::Overflowing
@@ -12621,7 +12621,7 @@ pub rich_ext::qa::fuzz::Node::Text(rich_ext::qa::fuzz::TextNode)
 pub rich_ext::qa::fuzz::Node::Tree(rich_ext::qa::fuzz::TreeNode)
 impl rich_ext::qa::fuzz::Node
 pub fn rich_ext::qa::fuzz::Node::allows_overflow(&self) -> bool
-pub fn rich_ext::qa::fuzz::Node::build(&self) -> alloc::boxed::Box<dyn rich::protocol::Renderable>
+pub fn rich_ext::qa::fuzz::Node::build(&self) -> alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>
 pub fn rich_ext::qa::fuzz::Node::floor(&self) -> usize
 pub fn rich_ext::qa::fuzz::Node::has_tabs(&self) -> bool
 pub fn rich_ext::qa::fuzz::Node::shrink(&self) -> alloc::vec::Vec<rich_ext::qa::fuzz::Node>
@@ -13204,7 +13204,7 @@ impl core::panic::unwind_safe::UnwindSafe for rich_ext::qa::matrix::MatrixReport
 pub fn rich_ext::qa::matrix::has_color_codes(&str) -> bool
 pub fn rich_ext::qa::matrix::regression(&[rich_ext::qa::matrix::Fixture], &[rich_ext::qa::matrix::CapabilityProfile], usize) -> rich_ext::qa::matrix::MatrixReport
 pub fn rich_ext::qa::matrix::run(&[rich_ext::qa::matrix::Fixture], &[rich_ext::qa::matrix::CapabilityProfile], usize, core::option::Option<&rich_ext::qa::screenshot::Approvals>) -> std::io::error::Result<rich_ext::qa::matrix::MatrixReport>
-pub type rich_ext::qa::matrix::Fixture = (&'static str, fn() -> alloc::boxed::Box<dyn rich::protocol::Renderable>)
+pub type rich_ext::qa::matrix::Fixture = (&'static str, fn() -> alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>)
 pub mod rich_ext::qa::profile
 pub struct rich_ext::qa::profile::AllocStats
 pub rich_ext::qa::profile::AllocStats::allocations: u64

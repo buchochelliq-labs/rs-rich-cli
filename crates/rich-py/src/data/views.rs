@@ -193,7 +193,7 @@ impl Schema {
 }
 
 impl AsRenderable for Schema {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.tree()))
     }
 }
@@ -329,7 +329,7 @@ pub(crate) struct SchemaTree {
 }
 
 impl AsRenderable for SchemaTree {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         let mut tree = self.schema.tree().max_depth(self.max_depth);
         if let Some(title) = &self.title {
             tree = tree.title(title.clone());
@@ -426,7 +426,7 @@ pub(crate) struct SchemaDiff {
 }
 
 impl AsRenderable for SchemaDiff {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -507,7 +507,7 @@ impl SchemaTimeline {
 }
 
 impl AsRenderable for SchemaTimeline {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.core()))
     }
 }
@@ -584,7 +584,7 @@ pub(crate) struct ErDiagram {
 }
 
 impl AsRenderable for ErDiagram {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -727,7 +727,7 @@ pub(crate) struct ConflictView {
 }
 
 impl AsRenderable for ConflictView {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -822,7 +822,7 @@ pub(crate) struct RecordView {
 }
 
 impl AsRenderable for RecordView {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(self.inner.clone()))
     }
 }

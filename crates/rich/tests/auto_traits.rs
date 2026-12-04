@@ -2,11 +2,10 @@
 //! item 12). Losing either on a type listed here is a breaking change, so
 //! it fails this test's build rather than passing unnoticed.
 //!
-//! What is asserted is what is true today. The types that are neither (or
-//! only `Send`) are listed at the end: renderables that wrap another hold a
-//! `Box<dyn Renderable>` with no `Send` bound, and the live displays share
-//! state through `Rc`/`RefCell`-like cells. Whether those gain `Send` is
-//! decided separately (item 11); a type that gains one moves up here.
+//! What is asserted is what is true today. The renderables that wrap another
+//! hold a `Box<dyn Renderable + Send>` (item 11), so they are `Send` but not
+//! `Sync`; the live displays share state through `Rc`/`RefCell`-like cells
+//! and are `Send` at most. A type that gains a trait moves up here.
 
 #![allow(dead_code)]
 
@@ -96,21 +95,19 @@ const _: () = {
     send::<LogRender>();
 };
 
-// Neither Send nor Sync today: renderables that wrap a `Box<dyn Renderable>`.
-// Named so a change to them is a decision, not an accident: `Panel`,
-// `Padding`, `Align`, `VerticalCenter`, `Constrain`, `Styled`, `Layout`,
-// `Screen`, `LiveRender`.
-type Unbounded = (
-    Panel,
-    Padding,
-    Align,
-    VerticalCenter,
-    Constrain,
-    Styled,
-    Layout,
-    Screen,
-    LiveRender,
-);
+// Send, not Sync: the renderables that wrap another, which hold a
+// `Box<dyn Renderable + Send>` (#949 item 11). `Sync` is not promised.
+const _: () = {
+    send::<Panel>();
+    send::<Padding>();
+    send::<Align>();
+    send::<VerticalCenter>();
+    send::<Constrain>();
+    send::<Styled>();
+    send::<Layout>();
+    send::<Screen>();
+    send::<LiveRender>();
+};
 
 #[cfg(feature = "markdown")]
 const _: () = send_sync::<rich::markdown::Markdown>();
@@ -125,6 +122,5 @@ const _: () = send_sync::<rich::syntax::SyntectHighlighter>();
 fn auto_traits_are_checked_at_compile_time() {
     // The assertions above are evaluated when this file compiles; this test
     // only makes `cargo test` report that they ran.
-    let _ = std::mem::size_of::<Unbounded>();
     let _ = sync::<Text>;
 }

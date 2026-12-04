@@ -182,7 +182,7 @@ Node builders:
 
 | Builder | Effect |
 |---|---|
-| `LayoutNode::leaf(Box<dyn Renderable>)` | A cell holding a renderable |
+| `LayoutNode::leaf(Box<dyn Renderable + Send>)` | A cell holding a renderable |
 | `LayoutNode::split(axis, children)` | Columns (`Axis::Horizontal`) or rows (`Axis::Vertical`) |
 | `.width(c)`, `.height(c)` | The node's constraint on that axis |
 | `.content_width()`, `.content_height()` | Prefer the content's natural size (still within min/max) |

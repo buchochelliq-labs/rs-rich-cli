@@ -194,7 +194,7 @@ pub(crate) struct Mermaid {
 }
 
 impl AsRenderable for Mermaid {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(
             rich_mermaid::Mermaid::new(self.source.clone()).options(self.settings.options()),
         ))

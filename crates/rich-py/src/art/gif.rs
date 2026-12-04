@@ -59,7 +59,7 @@ pub(crate) struct AnimatedArt {
 }
 
 impl AsRenderable for AnimatedArt {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(Shared(Arc::clone(&self.inner))))
     }
 }
@@ -251,7 +251,7 @@ pub(crate) struct GifFrame {
 }
 
 impl AsRenderable for GifFrame {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(Shared(Arc::clone(&self.inner))))
     }
 }

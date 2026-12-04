@@ -199,7 +199,7 @@ impl Spinner {
     /// `render` returns a `Table.grid(padding=1)` of the frame and the
     /// renderable set with [`renderable`](Self::renderable), and the
     /// assembled text otherwise.
-    pub fn render_renderable(&self, time: f64) -> Box<dyn Renderable> {
+    pub fn render_renderable(&self, time: f64) -> Box<dyn Renderable + Send> {
         let Some(renderable) = &self.renderable else {
             return Box::new(self.render(time));
         };

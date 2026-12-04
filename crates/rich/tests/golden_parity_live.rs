@@ -122,7 +122,7 @@ fn run_live(
     now: &Arc<AtomicU64>,
 ) -> Vec<u8> {
     let options = options(case);
-    let renderable: Box<dyn Renderable> = match case["kind"].as_str() {
+    let renderable: Box<dyn Renderable + Send> = match case["kind"].as_str() {
         Some("live_spinner") => Box::new(spinner(case)),
         _ => markup(case["markup"].as_str().unwrap()),
     };

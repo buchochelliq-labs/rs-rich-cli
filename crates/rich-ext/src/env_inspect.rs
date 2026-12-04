@@ -414,7 +414,7 @@ pub struct PathView {
     value: String,
     separator: char,
     case_insensitive: bool,
-    probe: Box<dyn FsProbe>,
+    probe: Box<dyn FsProbe + Send>,
 }
 
 impl std::fmt::Debug for PathView {
@@ -453,7 +453,7 @@ impl PathView {
     }
 
     /// Look entries up with `probe` instead of the real filesystem.
-    pub fn probe(mut self, probe: impl FsProbe + 'static) -> Self {
+    pub fn probe(mut self, probe: impl FsProbe + Send + 'static) -> Self {
         self.probe = Box::new(probe);
         self
     }

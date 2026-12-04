@@ -35,7 +35,7 @@ enum Frame {
 }
 
 impl Frame {
-    fn renderable(self) -> Box<dyn Renderable> {
+    fn renderable(self) -> Box<dyn Renderable + Send> {
         match self {
             Frame::Text(text) => Box::new(text),
             Frame::Grid(frame, text) => Box::new(grid(frame, text)),
@@ -145,7 +145,7 @@ impl SpinnerRender {
         py: Python<'_>,
         console: &CoreConsole,
         time: Option<f64>,
-    ) -> PyResult<Box<dyn Renderable>> {
+    ) -> PyResult<Box<dyn Renderable + Send>> {
         let time = match time {
             Some(time) => time,
             // `console.get_time()`, from the Python console when there is one.
@@ -195,7 +195,7 @@ pub(crate) struct Spinner {
 }
 
 impl AsRenderable for Spinner {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(SpinnerRender {
             state: self.state.clone(),
         }))
@@ -393,7 +393,7 @@ struct SpinnerGrid {
 }
 
 impl AsRenderable for SpinnerGrid {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(grid(self.frame.clone(), self.text.clone_ref(py))))
     }
 }

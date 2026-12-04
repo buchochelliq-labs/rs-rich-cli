@@ -398,7 +398,7 @@ impl Renderable for Shared {
 }
 
 impl AsRenderable for Rendered {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(Shared(self.inner.clone())))
     }
 }
@@ -582,7 +582,7 @@ impl Renderable for FenceNow {
 }
 
 impl AsRenderable for Fence {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
         Ok(Box::new(FenceNow {
             inner: self.inner.clone(),
             language: self.language.clone(),

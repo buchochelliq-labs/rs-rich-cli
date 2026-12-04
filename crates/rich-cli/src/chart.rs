@@ -229,7 +229,7 @@ impl Data {
 }
 
 /// `rich chart [FILE]`: read the data, pick the columns, draw the chart.
-pub(crate) fn chart(cli: &Cli) -> Result<Box<dyn Renderable>, Failure> {
+pub(crate) fn chart(cli: &Cli) -> Result<Box<dyn Renderable + Send>, Failure> {
     let resource = cli.resource.as_deref().unwrap_or("-");
     let content = if is_url(resource) {
         fetch_url(resource, cli.extensions.encoding)
@@ -490,7 +490,7 @@ fn json_to_data(document: serde_json::Value) -> Result<Data, String> {
 }
 
 /// The chart `options` ask for, drawn from `data`.
-fn build(data: &Data, options: &ChartOptions) -> Result<Box<dyn Renderable>, Failure> {
+fn build(data: &Data, options: &ChartOptions) -> Result<Box<dyn Renderable + Send>, Failure> {
     let kind = options.kind.unwrap_or_default();
     let x = match &options.x {
         Some(name) => Some(data.column(name)?),

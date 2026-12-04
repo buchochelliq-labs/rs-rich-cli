@@ -23,7 +23,7 @@ fn console(width: usize, height: usize) -> Console {
         .build()
 }
 
-type Build = Box<dyn Fn() -> Box<dyn Renderable>>;
+type Build = Box<dyn Fn() -> Box<dyn Renderable + Send>>;
 
 /// Degenerate inputs must not panic (rich raises Python exceptions for some;
 /// others render).

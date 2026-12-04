@@ -18,7 +18,7 @@ use crate::text::{DEFAULT_TAB_SIZE, Text};
 
 /// A bordered box around a renderable. Mirrors `rich.panel.Panel`.
 pub struct Panel {
-    child: Box<dyn Renderable>,
+    child: Box<dyn Renderable + Send>,
     box_set: BoxSet,
     title: Option<String>,
     /// A literal title (upstream `Panel(title=Text(…))`), in place of `title`.
@@ -41,7 +41,7 @@ pub struct Panel {
 
 impl Panel {
     /// A panel around `child` with default box (`ROUNDED`) and padding `(0,1)`.
-    pub fn new(child: Box<dyn Renderable>) -> Self {
+    pub fn new(child: Box<dyn Renderable + Send>) -> Self {
         Panel {
             child,
             box_set: ROUNDED,
@@ -64,7 +64,7 @@ impl Panel {
 
     /// A panel that fits its content rather than expanding to the available
     /// width. Port of `Panel.fit` (`expand=False`).
-    pub fn fit(child: Box<dyn Renderable>) -> Self {
+    pub fn fit(child: Box<dyn Renderable + Send>) -> Self {
         Panel::new(child).expand(false)
     }
 
