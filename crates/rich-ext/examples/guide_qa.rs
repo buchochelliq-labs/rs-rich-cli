@@ -213,11 +213,11 @@ fn show_fuzz(console: &Console) {
 // --8<-- [end:fuzz]
 
 // --8<-- [start:matrix]
-fn fixture_table() -> Box<dyn Renderable> {
+fn fixture_table() -> Box<dyn Renderable + Send> {
     Box::new(status_table())
 }
 
-fn fixture_panel() -> Box<dyn Renderable> {
+fn fixture_panel() -> Box<dyn Renderable + Send> {
     Box::new(Panel::new(Box::new(Text::styled("all systems go", "green"))).title("Status"))
 }
 

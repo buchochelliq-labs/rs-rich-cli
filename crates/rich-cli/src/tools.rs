@@ -86,7 +86,7 @@ impl ToolOptions {
 }
 
 /// Renderables printed one after another.
-struct Stack(Vec<Box<dyn Renderable>>);
+struct Stack(Vec<Box<dyn Renderable + Send>>);
 
 impl Renderable for Stack {
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment> {
@@ -114,7 +114,7 @@ impl Renderable for Stack {
 
 /// A text diff ready to print, and whether it trips `--threshold`.
 pub(crate) struct TextDiffOutcome {
-    pub renderable: Box<dyn Renderable>,
+    pub renderable: Box<dyn Renderable + Send>,
     pub failed: bool,
 }
 
@@ -189,7 +189,7 @@ pub(crate) fn text_diff(
     let (old_name, new_name) = (names[0].as_str(), names[1].as_str());
     let context = options.context.unwrap_or(3);
     let ansi = has_ansi(old) || has_ansi(new);
-    let (view, stats): (Box<dyn Renderable>, (usize, usize)) = if ansi {
+    let (view, stats): (Box<dyn Renderable + Send>, (usize, usize)) = if ansi {
         let view = DiffView::ansi(old, new)
             .layout(options.layout())
             .context(context)
@@ -309,7 +309,7 @@ impl Renderable for Explained {
 }
 
 /// `rich ansi explain`: every escape sequence in `content`, decoded.
-pub(crate) fn ansi_explain(options: &ToolOptions, content: &str) -> Box<dyn Renderable> {
+pub(crate) fn ansi_explain(options: &ToolOptions, content: &str) -> Box<dyn Renderable + Send> {
     Box::new(Explained {
         explanation: explain(content),
         inline: options.ansi_inline,

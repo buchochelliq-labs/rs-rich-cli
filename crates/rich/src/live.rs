@@ -410,7 +410,7 @@ pub struct Live<W: Write> {
     console: Console,
     writer: W,
     /// Upstream's `_renderable` as the last refresh took it.
-    content: Box<dyn Renderable>,
+    content: Box<dyn Renderable + Send>,
     /// This display on its console's live stack, shared with the displays
     /// nested in it.
     entry: Arc<LiveEntry>,
@@ -434,16 +434,16 @@ pub struct Live<W: Write> {
     get_renderable: Option<GetRenderable>,
     /// Upstream's `_renderable` after an `update`: the live render takes it
     /// at the next refresh.
-    pending: Option<Box<dyn Renderable>>,
+    pending: Option<Box<dyn Renderable + Send>>,
 }
 
 /// Upstream's `get_renderable` callable.
-type GetRenderable = Box<dyn Fn() -> Box<dyn Renderable>>;
+type GetRenderable = Box<dyn Fn() -> Box<dyn Renderable + Send>>;
 
 impl<W: Write> Live<W> {
     /// Create a live display for `renderable`, rendering with `console` and
     /// writing control/output bytes to `writer`.
-    pub fn new(renderable: Box<dyn Renderable>, console: Console, writer: W) -> Self {
+    pub fn new(renderable: Box<dyn Renderable + Send>, console: Console, writer: W) -> Self {
         let interactive = console.is_terminal() && !console.is_dumb_terminal();
         Live {
             console,
@@ -470,7 +470,7 @@ impl<W: Write> Live<W> {
     /// `get_renderable`), as a `Progress` builds its task table afresh for
     /// each frame. What a print draws below itself is the renderable of the
     /// last refresh, as upstream.
-    pub fn get_renderable(mut self, get: impl Fn() -> Box<dyn Renderable> + 'static) -> Self {
+    pub fn get_renderable(mut self, get: impl Fn() -> Box<dyn Renderable + Send> + 'static) -> Self {
         self.content = get();
         self.get_renderable = Some(Box::new(get));
         self
@@ -630,14 +630,14 @@ impl<W: Write> Live<W> {
 
     /// Swap in a new renderable and redraw in place. Upstream's
     /// `update(renderable, refresh=True)`.
-    pub fn update(&mut self, renderable: Box<dyn Renderable>) {
+    pub fn update(&mut self, renderable: Box<dyn Renderable + Send>) {
         self.update_with(renderable, true);
     }
 
     /// Swap in a new renderable, redrawing only when `refresh` is set. Port of
     /// `Live.update(renderable, refresh)`: the display takes it at the next
     /// refresh, so a print before then still draws the old one below it.
-    pub fn update_with(&mut self, renderable: Box<dyn Renderable>, refresh: bool) {
+    pub fn update_with(&mut self, renderable: Box<dyn Renderable + Send>, refresh: bool) {
         self.get_renderable = None;
         self.pending = Some(renderable);
         if refresh {
@@ -1112,7 +1112,7 @@ impl<W: Write + Send + 'static> Live<W> {
     /// `get_renderable`: `get` is called on the refresh thread for a fresh
     /// renderable at every refresh ([`Live::get_renderable`]).
     pub fn spawn_get_renderable(
-        get: impl Fn() -> Box<dyn Renderable> + Send + 'static,
+        get: impl Fn() -> Box<dyn Renderable + Send> + Send + 'static,
         console: Console,
         writer: W,
         refresh_per_second: f64,

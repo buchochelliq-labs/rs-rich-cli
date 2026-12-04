@@ -92,7 +92,7 @@ fn ae_svg(ratio: f64) -> String {
 }
 
 fn build(name: &str) -> String {
-    let text = |s: &str| -> Box<dyn Renderable> { Box::new(Text::new(s)) };
+    let text = |s: &str| -> Box<dyn Renderable + Send> { Box::new(Text::new(s)) };
     match name {
         "layout_size_zero_row" => ae_layout(true),
         "layout_size_zero_column" => ae_layout(false),

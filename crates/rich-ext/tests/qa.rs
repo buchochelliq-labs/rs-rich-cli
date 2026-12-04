@@ -811,19 +811,19 @@ fn fuzz_found_tree_guides_fit_the_width() {
 
 // --------------------------------------------------------------------- matrix
 
-fn fixture_text() -> Box<dyn Renderable> {
+fn fixture_text() -> Box<dyn Renderable + Send> {
     Box::new(
         Text::from_markup("[bold]Deploy[/] [red]failed[/]: see [link=https://example.com]docs[/]")
             .unwrap(),
     )
 }
-fn fixture_table() -> Box<dyn Renderable> {
+fn fixture_table() -> Box<dyn Renderable + Send> {
     Box::new(small_table())
 }
-fn fixture_panel() -> Box<dyn Renderable> {
+fn fixture_panel() -> Box<dyn Renderable + Send> {
     Box::new(Panel::new(Box::new(Text::styled("all systems go", "green"))).title("Status"))
 }
-fn fixture_check() -> Box<dyn Renderable> {
+fn fixture_check() -> Box<dyn Renderable + Send> {
     Box::new(Text::new("✔ done"))
 }
 

@@ -13,7 +13,7 @@ use crate::style::{Style, StyleType};
 ///
 /// The pad is `(top, right, bottom, left)` — the same order as CSS and upstream.
 pub struct Padding {
-    child: Box<dyn Renderable>,
+    child: Box<dyn Renderable + Send>,
     pad: (usize, usize, usize, usize),
     style: StyleType,
     expand: bool,
@@ -21,7 +21,7 @@ pub struct Padding {
 
 impl Padding {
     /// Pad `child` by an explicit `(top, right, bottom, left)`.
-    pub fn new(child: Box<dyn Renderable>, pad: (usize, usize, usize, usize)) -> Self {
+    pub fn new(child: Box<dyn Renderable + Send>, pad: (usize, usize, usize, usize)) -> Self {
         Padding {
             child,
             pad,
@@ -32,7 +32,7 @@ impl Padding {
 
     /// Indent `child` by `level` cells without expanding it. Port of
     /// `Padding.indent` (`pad=(0, 0, 0, level)`, `expand=False`).
-    pub fn indent(child: Box<dyn Renderable>, level: usize) -> Self {
+    pub fn indent(child: Box<dyn Renderable + Send>, level: usize) -> Self {
         Padding::new(child, (0, 0, 0, level)).expand(false)
     }
 
@@ -44,12 +44,12 @@ impl Padding {
     }
 
     /// Equal padding on all four sides.
-    pub fn uniform(child: Box<dyn Renderable>, amount: usize) -> Self {
+    pub fn uniform(child: Box<dyn Renderable + Send>, amount: usize) -> Self {
         Padding::new(child, (amount, amount, amount, amount))
     }
 
     /// `(vertical, horizontal)` padding (top==bottom, left==right).
-    pub fn symmetric(child: Box<dyn Renderable>, vertical: usize, horizontal: usize) -> Self {
+    pub fn symmetric(child: Box<dyn Renderable + Send>, vertical: usize, horizontal: usize) -> Self {
         Padding::new(child, (vertical, horizontal, vertical, horizontal))
     }
 

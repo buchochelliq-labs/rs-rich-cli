@@ -34,7 +34,7 @@ fn table() -> Table {
     table
 }
 
-fn renderables() -> Vec<(&'static str, Box<dyn Renderable>)> {
+fn renderables() -> Vec<(&'static str, Box<dyn Renderable + Send>)> {
     let mut tree = Tree::new("root");
     tree.add("src").add("main.rs");
     vec![

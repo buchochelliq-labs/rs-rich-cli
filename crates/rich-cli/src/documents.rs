@@ -96,7 +96,7 @@ pub(crate) fn render(
     content: &str,
     cli: &Cli,
     fences: Option<Arc<dyn FenceRenderer>>,
-) -> Box<dyn Renderable> {
+) -> Box<dyn Renderable + Send> {
     let id = match mode {
         Mode::Org => "org",
         Mode::AsciiDoc => "asciidoc",

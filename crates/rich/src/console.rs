@@ -374,8 +374,8 @@ pub trait RenderHook: Send + Sync {
     /// `RenderHook.process_renderables`.
     fn process_renderables(
         &self,
-        renderables: Vec<Box<dyn Renderable>>,
-    ) -> Vec<Box<dyn Renderable>>;
+        renderables: Vec<Box<dyn Renderable + Send>>,
+    ) -> Vec<Box<dyn Renderable + Send>>;
 }
 
 /// One printed renderable, already rendered at the print's options (its last
@@ -660,7 +660,7 @@ impl ScreenContext<'_> {
     /// `style` is. Port of `ScreenContext.update(*renderables, style=…)`.
     pub fn update(
         &mut self,
-        renderables: Vec<Box<dyn Renderable>>,
+        renderables: Vec<Box<dyn Renderable + Send>>,
         style: Option<crate::style::StyleType>,
     ) {
         if let Some(style) = style {
@@ -1394,9 +1394,9 @@ impl Console {
         if hooks.is_empty() {
             return items;
         }
-        let mut renderables: Vec<Box<dyn Renderable>> = items
+        let mut renderables: Vec<Box<dyn Renderable + Send>> = items
             .into_iter()
-            .map(|segments| Box::new(Rendered(segments)) as Box<dyn Renderable>)
+            .map(|segments| Box::new(Rendered(segments)) as Box<dyn Renderable + Send>)
             .collect();
         for hook in &hooks {
             renderables = hook.process_renderables(renderables);

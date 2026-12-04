@@ -49,17 +49,17 @@ fn print_all(console: &Console, renderables: &[&dyn Renderable]) -> String {
         .collect()
 }
 
-fn text(plain: &str) -> Box<dyn Renderable> {
+fn text(plain: &str) -> Box<dyn Renderable + Send> {
     Box::new(Text::new(plain))
 }
 
-fn markup(source: &str) -> Box<dyn Renderable> {
+fn markup(source: &str) -> Box<dyn Renderable + Send> {
     Box::new(source.to_string())
 }
 
 /// A `Send + Sync` cell or group item holding a container renderable, rebuilt
 /// for every call (see `tests/golden.rs`).
-struct Built(fn() -> Box<dyn Renderable>);
+struct Built(fn() -> Box<dyn Renderable + Send>);
 
 impl Renderable for Built {
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment> {
@@ -72,7 +72,7 @@ impl Renderable for Built {
 }
 
 /// `_pw_table_cell`: one row of renderables under headers `c0`, `c1`, ….
-fn table_cell(cells: &[fn() -> Box<dyn Renderable>]) -> Table {
+fn table_cell(cells: &[fn() -> Box<dyn Renderable + Send>]) -> Table {
     let mut table = Table::new();
     for index in 0..cells.len() {
         table.add_column(format!("c{index}"));
@@ -87,7 +87,7 @@ fn table_cell(cells: &[fn() -> Box<dyn Renderable>]) -> Table {
 }
 
 /// `_pw_leaf`: the only leaf of a layout.
-fn leaf(renderable: Box<dyn Renderable>, width: usize, height: usize) -> String {
+fn leaf(renderable: Box<dyn Renderable + Send>, width: usize, height: usize) -> String {
     print(&sized(width, height), &Layout::with_renderable(renderable))
 }
 

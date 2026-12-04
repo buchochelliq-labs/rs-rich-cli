@@ -107,7 +107,7 @@ fn random_streams_encode_exactly() {
     }
 }
 
-fn renderables() -> Vec<(&'static str, Box<dyn Renderable>)> {
+fn renderables() -> Vec<(&'static str, Box<dyn Renderable + Send>)> {
     let mut table = Table::new().title("People").caption("two rows");
     table.add_column("Name");
     table.add_column("Notes");

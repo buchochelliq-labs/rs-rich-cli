@@ -194,7 +194,7 @@ fn main() {
             OverflowPolicy::Ellipsis,
         ] {
             console.print_str(&format!("[dim]{policy:?}[/]"));
-            let syntax: Box<dyn Renderable> = Box::new(Syntax::new(code, "rust"));
+            let syntax: Box<dyn Renderable + Send> = Box::new(Syntax::new(code, "rust"));
             console.print(&Overflowing::new(syntax, policy));
         }
         // --8<-- [end:overflow]

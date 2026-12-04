@@ -1235,7 +1235,7 @@ impl Progress {
             // Upstream's `get_renderable`: the task table as of this refresh.
             move || {
                 let progress = view.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-                Box::new(progress.make_tasks_table()) as Box<dyn Renderable>
+                Box::new(progress.make_tasks_table()) as Box<dyn Renderable + Send>
             },
             console,
             writer,
