@@ -99,6 +99,7 @@ struct Bound {
 }
 
 fn bind(
+    ext: &TokenStream,
     own: &syn::Ident,
     fields: &Fields,
     always_public: bool,
@@ -133,24 +134,24 @@ fn bind(
         let generic = mentions(ty.to_token_stream(), params);
         let span = ty.span();
         let value = if let Some(with) = &options.with {
-            quote_spanned!(span=> ::rich_ext::inspect::FieldValue::debug_with(#binding, #with))
+            quote_spanned!(span=> #ext::inspect::FieldValue::debug_with(#binding, #with))
         } else if options.nested {
             // A recursive field (`Option<Box<Tree<T>>>`) would make the
             // bound prove itself; the impl's own bounds already cover it.
             if generic && !mentions(ty.to_token_stream(), &[own.to_string(), "Self".into()]) {
-                predicates.push(quote!(#ty: ::rich_ext::inspect::InspectField));
+                predicates.push(quote!(#ty: #ext::inspect::InspectField));
             }
-            quote_spanned!(span=> ::rich_ext::inspect::InspectField::inspect_field(#binding, __inspect_depth))
+            quote_spanned!(span=> #ext::inspect::InspectField::inspect_field(#binding, __inspect_depth))
         } else {
             if generic {
                 predicates.push(quote!(#ty: ::std::fmt::Debug));
             }
-            quote_spanned!(span=> ::rich_ext::inspect::FieldValue::debug::<#ty>(#binding))
+            quote_spanned!(span=> #ext::inspect::FieldValue::debug::<#ty>(#binding))
         };
         let doc = doc_expr(&field.attrs);
         let public = always_public || matches!(field.vis, Visibility::Public(_));
         entries.push(quote! {
-            ::rich_ext::inspect::Field::new(#name, #ty_text, #value)
+            #ext::inspect::Field::new(#name, #ty_text, #value)
                 .doc(#doc)
                 .public(#public)
         });
@@ -158,13 +159,13 @@ fn bind(
     let (pattern, shape) = match fields {
         Fields::Named(_) => (
             quote!({ #(#pattern,)* }),
-            quote!(::rich_ext::inspect::Shape::Named),
+            quote!(#ext::inspect::Shape::Named),
         ),
         Fields::Unnamed(_) => (
             quote!(( #(#pattern,)* )),
-            quote!(::rich_ext::inspect::Shape::Tuple),
+            quote!(#ext::inspect::Shape::Tuple),
         ),
-        Fields::Unit => (quote!(), quote!(::rich_ext::inspect::Shape::Unit)),
+        Fields::Unit => (quote!(), quote!(#ext::inspect::Shape::Unit)),
     };
     Ok(Bound {
         pattern,
@@ -176,6 +177,7 @@ fn bind(
 
 pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
     let methods = type_methods(&input)?;
+    let ext = crate::runtime::ext();
     let name = &input.ident;
     let ident = name.to_string().trim_start_matches("r#").to_string();
     let params: Vec<String> = input
@@ -188,7 +190,7 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
 
     let (kind, variants, arms, heads) = match &input.data {
         Data::Struct(data) => {
-            let bound = bind(name, &data.fields, false, &params, &mut predicates)?;
+            let bound = bind(&ext, name, &data.fields, false, &params, &mut predicates)?;
             let Bound {
                 pattern,
                 fields,
@@ -196,14 +198,14 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
                 shape,
             } = bound;
             (
-                quote!(::rich_ext::inspect::TypeKind::Struct),
+                quote!(#ext::inspect::TypeKind::Struct),
                 quote!(),
                 vec![quote! {
-                    Self #pattern => ::rich_ext::inspect::Record::new(#shape, ::std::vec![#(#fields),*])
+                    Self #pattern => #ext::inspect::Record::new(#shape, ::std::vec![#(#fields),*])
                         .skipped(#skipped)
                 }],
                 vec![quote! {
-                    Self { .. } => ::rich_ext::inspect::Record::new(#shape, ::std::vec::Vec::new())
+                    Self { .. } => #ext::inspect::Record::new(#shape, ::std::vec::Vec::new())
                         .skipped(#skipped)
                 }],
             )
@@ -229,13 +231,13 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
                     fields,
                     skipped,
                     shape,
-                } = bind(name, &variant.fields, true, &params, &mut predicates)?;
+                } = bind(&ext, name, &variant.fields, true, &params, &mut predicates)?;
                 let variant_doc = doc_expr(&variant.attrs);
                 variants.push(quote! {
-                    ::rich_ext::inspect::Variant::new(#variant_name, #shape).doc(#variant_doc)
+                    #ext::inspect::Variant::new(#variant_name, #shape).doc(#variant_doc)
                 });
                 arms.push(quote! {
-                    Self::#variant_ident #pattern => ::rich_ext::inspect::Record::new(
+                    Self::#variant_ident #pattern => #ext::inspect::Record::new(
                         #shape,
                         ::std::vec![#(#fields),*],
                     )
@@ -243,7 +245,7 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
                     .skipped(#skipped)
                 });
                 heads.push(quote! {
-                    Self::#variant_ident { .. } => ::rich_ext::inspect::Record::new(
+                    Self::#variant_ident { .. } => #ext::inspect::Record::new(
                         #shape,
                         ::std::vec::Vec::new(),
                     )
@@ -252,10 +254,10 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
                 });
             }
             (
-                quote!(::rich_ext::inspect::TypeKind::Enum),
+                quote!(#ext::inspect::TypeKind::Enum),
                 quote! {
                     .variants({
-                        const VARIANTS: &[::rich_ext::inspect::Variant] = &[#(#variants),*];
+                        const VARIANTS: &[#ext::inspect::Variant] = &[#(#variants),*];
                         VARIANTS
                     })
                 },
@@ -273,7 +275,7 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
 
     if methods {
         // The impl exists where the methods' impl does, whatever its bounds.
-        predicates.push(quote!(Self: ::rich_ext::inspect::InspectMethods));
+        predicates.push(quote!(Self: #ext::inspect::InspectMethods));
     }
     let mut generics = input.generics.clone();
     if !predicates.is_empty() {
@@ -285,16 +287,16 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
     let methods = methods.then(|| {
         quote! {
-            fn inspect_methods(&self) -> &'static [::rich_ext::inspect::Method] {
-                <Self as ::rich_ext::inspect::InspectMethods>::METHODS
+            fn inspect_methods(&self) -> &'static [#ext::inspect::Method] {
+                <Self as #ext::inspect::InspectMethods>::METHODS
             }
         }
     });
 
     Ok(quote! {
-        impl #impl_generics ::rich_ext::inspect::Inspectable for #name #ty_generics #where_clause {
-            fn inspect_type(&self) -> ::rich_ext::inspect::TypeInfo {
-                ::rich_ext::inspect::TypeInfo::new(
+        impl #impl_generics #ext::inspect::Inspectable for #name #ty_generics #where_clause {
+            fn inspect_type(&self) -> #ext::inspect::TypeInfo {
+                #ext::inspect::TypeInfo::new(
                     ::std::any::type_name::<Self>(),
                     #ident,
                     #kind,
@@ -304,13 +306,13 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
             }
 
             #[allow(unused_variables)]
-            fn inspect_record(&self, __inspect_depth: usize) -> ::rich_ext::inspect::Record {
+            fn inspect_record(&self, __inspect_depth: usize) -> #ext::inspect::Record {
                 match self {
                     #(#arms,)*
                 }
             }
 
-            fn inspect_head(&self) -> ::rich_ext::inspect::Record {
+            fn inspect_head(&self) -> #ext::inspect::Record {
                 match self {
                     #(#heads,)*
                 }
@@ -330,12 +332,13 @@ pub fn methods(args: TokenStream, mut item: ItemImpl) -> syn::Result<TokenStream
             "`#[inspect]` on an impl block takes no arguments",
         ));
     }
-    if let Some((path, _)) = &item.trait_ {
+    if let Some((_, path, _)) = &item.trait_ {
         return Err(syn::Error::new(
             path.span(),
             "`#[inspect]` records an inherent impl's methods; a trait impl's are not supported",
         ));
     }
+    let ext = crate::runtime::ext();
     let mut methods = Vec::new();
     for impl_item in &mut item.items {
         let ImplItem::Fn(function) = impl_item else {
@@ -378,7 +381,7 @@ pub fn methods(args: TokenStream, mut item: ItemImpl) -> syn::Result<TokenStream
         if sig.asyncness.is_some() {
             prefix.push("async".to_string());
         }
-        if matches!(sig.safety, syn::Safety::Unsafe(_)) {
+        if sig.unsafety.is_some() {
             prefix.push("unsafe".to_string());
         }
         if let Some(abi) = &sig.abi {
@@ -409,7 +412,7 @@ pub fn methods(args: TokenStream, mut item: ItemImpl) -> syn::Result<TokenStream
         let public = matches!(function.vis, Visibility::Public(_));
         let is_async = sig.asyncness.is_some();
         methods.push(quote! {
-            ::rich_ext::inspect::Method::new(#name, #prefix, #signature)
+            #ext::inspect::Method::new(#name, #prefix, #signature)
                 .doc(#doc)
                 .public(#public)
                 .is_async(#is_async)
@@ -420,8 +423,8 @@ pub fn methods(args: TokenStream, mut item: ItemImpl) -> syn::Result<TokenStream
     Ok(quote! {
         #item
 
-        impl #impl_generics ::rich_ext::inspect::InspectMethods for #self_ty #where_clause {
-            const METHODS: &'static [::rich_ext::inspect::Method] = &[#(#methods),*];
+        impl #impl_generics #ext::inspect::InspectMethods for #self_ty #where_clause {
+            const METHODS: &'static [#ext::inspect::Method] = &[#(#methods),*];
         }
     })
 }

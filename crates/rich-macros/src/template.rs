@@ -206,6 +206,7 @@ pub fn richf(input: TokenStream) -> syn::Result<TokenStream> {
         template,
         args,
     } = syn::parse2(input)?;
+    let ext = crate::runtime::ext();
     let span = template.span();
     let error = |message: String| syn::Error::new(span, message);
     let pieces = pieces(&template.value()).map_err(error)?;
@@ -360,8 +361,8 @@ pub fn richf(input: TokenStream) -> syn::Result<TokenStream> {
     // A placeholder inside a tag was only checked at run time. Otherwise the
     // markup cannot fail, but values are user data, so never panic on it.
     let build = quote!(
-        ::rich_ext::__private::rich::Text::from_markup(&__rich_markup)
-            .unwrap_or_else(|_| ::rich_ext::__private::rich::Text::new(__rich_markup.clone()))
+        #ext::__private::rich::Text::from_markup(&__rich_markup)
+            .unwrap_or_else(|_| #ext::__private::rich::Text::new(__rich_markup.clone()))
     );
     Ok(quote!({
         #(#bindings)*
@@ -420,9 +421,8 @@ pub fn style(input: TokenStream) -> syn::Result<TokenStream> {
             format!("invalid style: {error}"),
         ));
     }
-    Ok(
-        quote!(::rich_ext::__private::rich::Style::parse(#literal).expect("style checked by style!")),
-    )
+    let ext = crate::runtime::ext();
+    Ok(quote!(#ext::__private::rich::Style::parse(#literal).expect("style checked by style!")))
 }
 
 pub fn theme_key(input: TokenStream) -> syn::Result<TokenStream> {

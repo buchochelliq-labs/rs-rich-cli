@@ -18,6 +18,7 @@ use proc_macro::TokenStream;
 mod derive;
 mod inspect;
 mod markup;
+mod runtime;
 mod template;
 
 /// A [`Text`](https://docs.rs/rs-rich/latest/rich/text/struct.Text.html)

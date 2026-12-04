@@ -178,6 +178,11 @@ pub mod qa;
 
 pub mod layout;
 
+// The macros' expansions name this crate as `::rich_ext`, the name a
+// dependent has for it (#951 item 4); this makes the path resolve inside the
+// crate too.
+extern crate self as rich_ext;
+
 pub mod event;
 
 pub mod diagnostic;

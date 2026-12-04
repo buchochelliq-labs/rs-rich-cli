@@ -32,5 +32,8 @@ workspace = true
 # accepts what the runtime would reject (or the reverse).
 rich.workspace = true
 proc-macro2 = "1"
+# Finds rs-rich-ext in the caller's Cargo.toml, under whatever name it has
+# there (#951 item 4): a proc macro has no `$crate`.
+proc-macro-crate = "3"
 quote = "1"
-syn = { version = "3", features = ["full"] }
+syn = { version = "2", features = ["full"] }

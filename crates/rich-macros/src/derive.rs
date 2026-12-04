@@ -122,7 +122,7 @@ fn is_text(ty: &syn::Type) -> bool {
 
 /// The pattern binding a variant's or struct's fields, and the `Field`
 /// expressions built from the bindings.
-fn fields(fields: &Fields) -> syn::Result<(TokenStream, Vec<TokenStream>)> {
+fn fields(ext: &TokenStream, fields: &Fields) -> syn::Result<(TokenStream, Vec<TokenStream>)> {
     let mut entries: Vec<(i64, usize, TokenStream)> = Vec::new();
     let mut pattern = Vec::new();
     for (index, field) in fields.iter().enumerate() {
@@ -148,20 +148,20 @@ fn fields(fields: &Fields) -> syn::Result<(TokenStream, Vec<TokenStream>)> {
         };
         let style = match &options.style {
             Some(style) => quote!(::std::option::Option::Some(
-                ::rich_ext::__private::rich::Style::parse(#style).expect("style checked by derive(Rich)")
+                #ext::__private::rich::Style::parse(#style).expect("style checked by derive(Rich)")
             )),
             None => quote!(::std::option::Option::None),
         };
         let justify = match options.justify.as_ref().map(LitStr::value).as_deref() {
-            Some("center") => quote!(::rich_ext::__private::rich::Justify::Center),
-            Some("right") => quote!(::rich_ext::__private::rich::Justify::Right),
-            _ => quote!(::rich_ext::__private::rich::Justify::Left),
+            Some("center") => quote!(#ext::__private::rich::Justify::Center),
+            Some("right") => quote!(#ext::__private::rich::Justify::Right),
+            _ => quote!(#ext::__private::rich::Justify::Left),
         };
         let highlight = options.format.is_none() && !display && options.style.is_none();
         entries.push((
             options.order,
             index,
-            quote!(::rich_ext::derive::Field {
+            quote!(#ext::derive::Field {
                 label: ::std::string::String::from(#label),
                 value: ::std::format!(#format, #binding),
                 style: #style,
@@ -184,20 +184,21 @@ fn fields(fields: &Fields) -> syn::Result<(TokenStream, Vec<TokenStream>)> {
 
 pub fn rich(input: DeriveInput) -> syn::Result<TokenStream> {
     let options = type_options(&input)?;
+    let ext = crate::runtime::ext();
     let name = &input.ident;
     let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
     let presentation = if options.panel {
-        quote!(::rich_ext::derive::Presentation::Panel)
+        quote!(#ext::derive::Presentation::Panel)
     } else if options.table {
-        quote!(::rich_ext::derive::Presentation::Table)
+        quote!(#ext::derive::Presentation::Table)
     } else {
-        quote!(::rich_ext::derive::Presentation::Fields)
+        quote!(#ext::derive::Presentation::Fields)
     };
     let title_override = options.title.as_ref().map(LitStr::value);
 
     let arms = match &input.data {
         Data::Struct(data) => {
-            let (pattern, entries) = fields(&data.fields)?;
+            let (pattern, entries) = fields(&ext, &data.fields)?;
             let title = match &title_override {
                 Some(title) => {
                     quote!(::std::option::Option::Some(::std::string::String::from(#title)))
@@ -214,7 +215,7 @@ pub fn rich(input: DeriveInput) -> syn::Result<TokenStream> {
             let mut arms = Vec::new();
             for variant in &data.variants {
                 let ident = &variant.ident;
-                let (pattern, entries) = fields(&variant.fields)?;
+                let (pattern, entries) = fields(&ext, &variant.fields)?;
                 let title = title_override.clone().unwrap_or_else(|| ident.to_string());
                 arms.push(quote!(Self::#ident #pattern => (
                     ::std::option::Option::Some(::std::string::String::from(#title)),
@@ -238,29 +239,29 @@ pub fn rich(input: DeriveInput) -> syn::Result<TokenStream> {
     };
 
     Ok(quote! {
-        impl #impl_generics ::rich_ext::derive::RichRecord for #name #ty_generics #where_clause {
+        impl #impl_generics #ext::derive::RichRecord for #name #ty_generics #where_clause {
             #[allow(unused_variables)]
             fn rich_record(&self) -> (
                 ::std::option::Option<::std::string::String>,
-                ::std::vec::Vec<::rich_ext::derive::Field>,
+                ::std::vec::Vec<#ext::derive::Field>,
             ) {
                 match self {
                     #(#arms,)*
                 }
             }
 
-            fn rich_presentation(&self) -> ::rich_ext::derive::Presentation {
+            fn rich_presentation(&self) -> #ext::derive::Presentation {
                 #presentation
             }
         }
 
-        impl #impl_generics ::rich_ext::__private::rich::Renderable for #name #ty_generics #where_clause {
+        impl #impl_generics #ext::__private::rich::Renderable for #name #ty_generics #where_clause {
             fn rich_render(
                 &self,
-                console: &::rich_ext::__private::rich::Console,
-                options: &::rich_ext::__private::rich::ConsoleOptions,
-            ) -> ::std::vec::Vec<::rich_ext::__private::rich::Segment> {
-                ::rich_ext::derive::render(self, console, options)
+                console: &#ext::__private::rich::Console,
+                options: &#ext::__private::rich::ConsoleOptions,
+            ) -> ::std::vec::Vec<#ext::__private::rich::Segment> {
+                #ext::derive::render(self, console, options)
             }
         }
     })
