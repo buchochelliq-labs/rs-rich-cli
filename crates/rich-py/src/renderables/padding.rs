@@ -141,7 +141,7 @@ pub(crate) struct Padding {
 }
 
 impl AsRenderable for Padding {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(PaddingRender {
             child: renderable::to_renderable(self.renderable.bind(py), None)?,
             pad: (self.top, self.right, self.bottom, self.left),

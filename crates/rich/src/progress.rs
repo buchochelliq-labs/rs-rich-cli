@@ -17,9 +17,9 @@
 //! `transient` and `disable` apply to the live display; [`LiveProgress::wrap_read`]
 //! and [`LiveProgress::open`] port `wrap_file` and `open`.
 
-use std::cell::RefCell;
+use crate::render_state::lock;
 use std::collections::{BTreeMap, HashMap, VecDeque};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use crate::console::{Console, ConsoleOptions, Justify};
 use crate::filesize;
@@ -50,7 +50,7 @@ pub struct TaskId(pub usize);
 pub struct TimeRemainingColumn {
     compact: bool,
     elapsed_when_finished: bool,
-    cache: RefCell<HashMap<TaskId, (f64, Text)>>,
+    cache: Mutex<HashMap<TaskId, (f64, Text)>>,
 }
 
 impl TimeRemainingColumn {
@@ -60,7 +60,7 @@ impl TimeRemainingColumn {
         TimeRemainingColumn {
             compact,
             elapsed_when_finished,
-            cache: RefCell::new(HashMap::new()),
+            cache: Mutex::new(HashMap::new()),
         }
     }
 }
@@ -163,7 +163,7 @@ pub enum ProgressColumn {
     TextFormat(TextColumn),
     /// The same renderable in every row (`RenderableColumn`). It may span
     /// several lines; the row grows to fit it.
-    Renderable(Arc<dyn Renderable + Send + Sync>),
+    Renderable(Arc<dyn Renderable>),
     /// The flexing progress bar (`BarColumn`).
     Bar,
     /// The completion percentage `"{pct:>3}%"` (default `TaskProgressColumn`).
@@ -232,7 +232,7 @@ pub trait CustomProgressColumn: Send + Sync {
 /// render cache.
 pub struct CustomColumn {
     column: Arc<dyn CustomProgressColumn>,
-    cache: RefCell<HashMap<TaskId, (f64, Cell)>>,
+    cache: Mutex<HashMap<TaskId, (f64, Cell)>>,
 }
 
 impl CustomColumn {
@@ -240,7 +240,7 @@ impl CustomColumn {
     pub fn new(column: Arc<dyn CustomProgressColumn>) -> Self {
         CustomColumn {
             column,
-            cache: RefCell::new(HashMap::new()),
+            cache: Mutex::new(HashMap::new()),
         }
     }
 
@@ -255,13 +255,13 @@ impl CustomColumn {
         let max_refresh = self.column.max_refresh();
         if let Some(max_refresh) = max_refresh
             && task.completed == 0.0
-            && let Some((timestamp, cell)) = self.cache.borrow().get(&task.id)
+            && let Some((timestamp, cell)) = lock(&self.cache).get(&task.id)
             && timestamp + max_refresh > now
         {
             return cell.clone();
         }
         let cell = self.column.render(task);
-        self.cache.borrow_mut().insert(task.id, (now, cell.clone()));
+        lock(&self.cache).insert(task.id, (now, cell.clone()));
         cell
     }
 }
@@ -497,7 +497,7 @@ impl TimeRemainingColumn {
         // but only while the task has completed nothing (`not task.completed`).
         let now = task.now();
         if task.completed == 0.0
-            && let Some((timestamp, text)) = self.cache.borrow().get(&task.id)
+            && let Some((timestamp, text)) = lock(&self.cache).get(&task.id)
             && timestamp + 0.5 > now
         {
             return text.clone();
@@ -525,7 +525,7 @@ impl TimeRemainingColumn {
                 }
             }
         };
-        self.cache.borrow_mut().insert(task.id, (now, text.clone()));
+        lock(&self.cache).insert(task.id, (now, text.clone()));
         text
     }
 }
@@ -1235,7 +1235,7 @@ impl Progress {
             // Upstream's `get_renderable`: the task table as of this refresh.
             move || {
                 let progress = view.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-                Box::new(progress.make_tasks_table()) as Box<dyn Renderable + Send>
+                Box::new(progress.make_tasks_table()) as Box<dyn Renderable>
             },
             console,
             writer,
@@ -1373,7 +1373,7 @@ impl<W: std::io::Write + Send + 'static> LiveProgress<W> {
     /// (`console.print` through the live display's render hook). The print
     /// is queued on the refresh thread, so it is safe inside
     /// [`with`](Self::with).
-    pub fn print(&self, renderable: Box<dyn Renderable + Send>) {
+    pub fn print(&self, renderable: Box<dyn Renderable>) {
         if self.live.is_some() {
             self.handle.print(renderable);
         } else {

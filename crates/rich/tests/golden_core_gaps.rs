@@ -41,7 +41,7 @@ fn console(width: usize) -> Console {
 
 /// A `Send + Sync` wrapper for a container built on demand (see `Built` in
 /// `golden.rs`).
-struct Built(fn() -> Box<dyn Renderable + Send>);
+struct Built(fn() -> Box<dyn Renderable>);
 
 impl Renderable for Built {
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment> {
@@ -57,7 +57,7 @@ impl Renderable for Built {
     }
 }
 
-fn panel(child: impl Renderable + Send + 'static) -> Panel {
+fn panel(child: impl Renderable + 'static) -> Panel {
     Panel::new(Box::new(child))
 }
 
@@ -101,13 +101,13 @@ fn log_renderables() -> String {
     let console = console(50);
     let render = LogRender::new().show_level(true);
     let level = || Text::styled(format!("{:<8}", "INFO"), "logging.level.info");
-    let table = || -> Arc<dyn Renderable + Send + Sync> {
+    let table = || -> Arc<dyn Renderable> {
         let mut table = Table::new();
         table.add_column("a").add_column("b");
         table.add_row(&["1", "2"]);
         Arc::new(table)
     };
-    let records: Vec<(&str, Vec<Arc<dyn Renderable + Send + Sync>>)> = vec![
+    let records: Vec<(&str, Vec<Arc<dyn Renderable>>)> = vec![
         ("[t1]", vec![Arc::new(Text::new("plain message"))]),
         (
             "[t1]",
@@ -404,7 +404,7 @@ fn build(name: &str) -> String {
             let console = console(10);
             let mut options = console.options();
             options.height = Some(4);
-            let text = || Box::new(Text::new("hi")) as Box<dyn Renderable + Send>;
+            let text = || Box::new(Text::new("hi")) as Box<dyn Renderable>;
             let blue = || Style::parse("on blue").unwrap();
             let aligns = [
                 Align::center(text())

@@ -593,8 +593,11 @@ impl InspectOptions {
 }
 
 /// A renderable report on a value. Mirrors `rich._inspect.Inspect`.
+///
+/// The value is read when the report renders, so it must be `Sync`, as every
+/// renderable is; [`inspect`] prints a report on any value.
 pub struct Inspect<'a> {
-    value: &'a dyn Inspectable,
+    value: &'a (dyn Inspectable + Sync),
     options: InspectOptions,
 }
 
@@ -608,7 +611,7 @@ impl std::fmt::Debug for Inspect<'_> {
 
 impl<'a> Inspect<'a> {
     /// A report on `value` with upstream's default options.
-    pub fn new(value: &'a dyn Inspectable) -> Self {
+    pub fn new(value: &'a (dyn Inspectable + Sync)) -> Self {
         Inspect {
             value,
             options: InspectOptions::default(),
@@ -629,28 +632,32 @@ impl<'a> Inspect<'a> {
     builder!();
 
     fn panel(&self) -> Panel {
-        let options = &self.options;
-        let ty = self.value.inspect_type();
-        let record = self.value.inspect_record(options.max_depth);
-        let methods = self.value.inspect_methods();
-        let title = match &options.title {
-            Some(title) => Text::from_markup(title).unwrap_or_else(|_| Text::new(title.clone())),
-            None => {
-                let mut title = String::new();
-                if let Some(label) = &options.label {
-                    title.push_str(label);
-                    title.push_str(": ");
-                }
-                title.push_str(&type_title(&ty));
-                highlighted(Text::new(title))
-            }
-        };
-        let parts = render_parts(&ty, &record, methods, options, true);
-        Panel::fit(Box::new(Renderables::new(parts)))
-            .title_as_text(title)
-            .border_style("scope.border")
-            .padding((0, 1, 0, 1))
+        report(self.value, &self.options)
     }
+}
+
+/// The report's panel, from the facts `value` gives now.
+fn report(value: &dyn Inspectable, options: &InspectOptions) -> Panel {
+    let ty = value.inspect_type();
+    let record = value.inspect_record(options.max_depth);
+    let methods = value.inspect_methods();
+    let title = match &options.title {
+        Some(title) => Text::from_markup(title).unwrap_or_else(|_| Text::new(title.clone())),
+        None => {
+            let mut title = String::new();
+            if let Some(label) = &options.label {
+                title.push_str(label);
+                title.push_str(": ");
+            }
+            title.push_str(&type_title(&ty));
+            highlighted(Text::new(title))
+        }
+    };
+    let parts = render_parts(&ty, &record, methods, options, true);
+    Panel::fit(Box::new(Renderables::new(parts)))
+        .title_as_text(title)
+        .border_style("scope.border")
+        .padding((0, 1, 0, 1))
 }
 
 impl Renderable for Inspect<'_> {
@@ -664,8 +671,11 @@ impl Renderable for Inspect<'_> {
 }
 
 /// Print a report on `value` to standard output. Upstream's `rich.inspect`.
+///
+/// The facts are collected before printing, so `value` need not be `Sync`
+/// (an [`Inspect`], a renderable, holds a `Sync` one).
 pub fn inspect(value: &dyn Inspectable, options: InspectOptions) {
-    Console::new().print(&Inspect::new(value).options(options));
+    Console::new().print(&report(value, &options));
 }
 
 /// Print a report on a value to standard output, its source text in the
@@ -937,7 +947,7 @@ impl Renderable for NestedView {
     }
 }
 
-type Part = Arc<dyn Renderable + Send + Sync>;
+type Part = Arc<dyn Renderable>;
 
 /// Sort key: upstream's `key.strip("_").lower()`, with tuple indices in
 /// numeric order.

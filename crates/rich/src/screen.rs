@@ -14,20 +14,20 @@ use crate::style::{Style, StyleType};
 /// `rich.screen.Screen`.
 pub struct Screen {
     /// Upstream's `Group(*renderables)`.
-    renderables: Vec<Box<dyn Renderable + Send>>,
+    renderables: Vec<Box<dyn Renderable>>,
     style: Option<StyleType>,
     application_mode: bool,
 }
 
 impl Screen {
     /// A screen filled with `renderable`.
-    pub fn new(renderable: Box<dyn Renderable + Send>) -> Self {
+    pub fn new(renderable: Box<dyn Renderable>) -> Self {
         Screen::from_renderables(vec![renderable])
     }
 
     /// A screen of several renderables, one after another: upstream's
     /// `Screen(*renderables)`, which groups them.
-    pub fn from_renderables(renderables: Vec<Box<dyn Renderable + Send>>) -> Self {
+    pub fn from_renderables(renderables: Vec<Box<dyn Renderable>>) -> Self {
         Screen {
             renderables,
             style: None,
@@ -58,7 +58,7 @@ impl Screen {
 
 /// `Group(*renderables)` for [`Screen`]: each renderable rendered in turn,
 /// the outputs joined by a line break.
-struct ScreenGroup<'a>(&'a [Box<dyn Renderable + Send>]);
+struct ScreenGroup<'a>(&'a [Box<dyn Renderable>]);
 
 impl Renderable for ScreenGroup<'_> {
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment> {

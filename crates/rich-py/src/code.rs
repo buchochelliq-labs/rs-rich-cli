@@ -43,7 +43,7 @@ pub(crate) use syntax::{Syntax, code_highlighter_value};
 pub(crate) fn pretty_for_print(
     value: &Bound<'_, PyAny>,
     highlight: bool,
-) -> PyResult<Box<dyn Renderable + Send>> {
+) -> PyResult<Box<dyn Renderable>> {
     pretty::for_print(value, highlight)
 }
 
@@ -70,7 +70,7 @@ pub(crate) fn highlight_with(
 pub(crate) fn render_scope(
     scope: &Bound<'_, PyDict>,
     title: Option<String>,
-) -> PyResult<std::sync::Arc<dyn Renderable + Send + Sync>> {
+) -> PyResult<std::sync::Arc<dyn Renderable>> {
     traceback::render_scope(scope, title, false, pretty::Limits::default(), None)
 }
 

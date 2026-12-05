@@ -71,7 +71,7 @@ impl Renderable for Blank {
 
 /// Renderables one below the other (upstream's `Group`).
 pub(crate) struct Stack {
-    pub(crate) children: Vec<Box<dyn Renderable + Send + Sync>>,
+    pub(crate) children: Vec<Box<dyn Renderable>>,
 }
 
 impl Renderable for Stack {
@@ -99,7 +99,7 @@ impl Renderable for Stack {
 }
 
 /// A shared renderable, for core containers that take their child by value.
-pub(crate) struct Shared(pub(crate) std::sync::Arc<dyn Renderable + Send + Sync>);
+pub(crate) struct Shared(pub(crate) std::sync::Arc<dyn Renderable>);
 
 impl Renderable for Shared {
     fn rich_render(&self, console: &CoreConsole, options: &CoreOptions) -> Vec<CoreSegment> {
@@ -114,7 +114,7 @@ impl Renderable for Shared {
 /// A `Panel` whose border style is a name (`"scope.border"`), resolved
 /// against the rendering console's theme, as upstream resolves it.
 pub(crate) struct NamedPanel {
-    pub(crate) child: std::sync::Arc<dyn Renderable + Send + Sync>,
+    pub(crate) child: std::sync::Arc<dyn Renderable>,
     pub(crate) border_style: StyleType,
     pub(crate) title: Option<String>,
     pub(crate) expand: bool,

@@ -49,7 +49,7 @@ impl FenceRenderer for DotFences {
 }
 
 impl SourceRenderer for DotFences {
-    fn render(&self, source: &str) -> Result<Box<dyn Renderable + Send + Sync>, PluginError> {
+    fn render(&self, source: &str) -> Result<Box<dyn Renderable>, PluginError> {
         Ok(Box::new(Dot::new(source).ascii_option(self.options.ascii)))
     }
 }

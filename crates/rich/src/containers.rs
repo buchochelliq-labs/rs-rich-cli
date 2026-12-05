@@ -18,22 +18,22 @@ use crate::text::Text;
 /// `rich.containers.Renderables`, which `LogRender` puts in its message column.
 #[derive(Clone, Default)]
 pub struct Renderables {
-    renderables: Vec<Arc<dyn Renderable + Send + Sync>>,
+    renderables: Vec<Arc<dyn Renderable>>,
 }
 
 impl Renderables {
     /// A container of `renderables`, rendered in order.
-    pub fn new(renderables: Vec<Arc<dyn Renderable + Send + Sync>>) -> Self {
+    pub fn new(renderables: Vec<Arc<dyn Renderable>>) -> Self {
         Renderables { renderables }
     }
 
     /// Add a renderable to the end. Port of `Renderables.append`.
-    pub fn append(&mut self, renderable: Arc<dyn Renderable + Send + Sync>) {
+    pub fn append(&mut self, renderable: Arc<dyn Renderable>) {
         self.renderables.push(renderable);
     }
 
     /// The contained renderables.
-    pub fn renderables(&self) -> &[Arc<dyn Renderable + Send + Sync>] {
+    pub fn renderables(&self) -> &[Arc<dyn Renderable>] {
         &self.renderables
     }
 }
@@ -240,10 +240,10 @@ impl<'a> IntoIterator for &'a Lines {
 impl Renderable for Lines {
     /// `yield from self._lines`: each line rendered in turn.
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment> {
-        let renderables: Vec<Arc<dyn Renderable + Send + Sync>> = self
+        let renderables: Vec<Arc<dyn Renderable>> = self
             .lines
             .iter()
-            .map(|line| Arc::new(line.clone()) as Arc<dyn Renderable + Send + Sync>)
+            .map(|line| Arc::new(line.clone()) as Arc<dyn Renderable>)
             .collect();
         Renderables::new(renderables).rich_render(console, options)
     }

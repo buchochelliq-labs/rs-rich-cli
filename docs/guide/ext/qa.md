@@ -223,7 +223,7 @@ profile, and no non-ASCII on an ASCII profile. `CapabilityProfile::standard()`
 is 16 profiles: 16, 256 and truecolor × Unicode or ASCII × links or not,
 then `dumb`, `ci`, `windows-terminal` and `screen-reader`.
 
-A fixture is a name and a `fn() -> Box<dyn Renderable + Send>`:
+A fixture is a name and a `fn() -> Box<dyn Renderable>`:
 
 ```rust
 --8<-- "crates/rich-ext/examples/guide_qa.rs:matrix"

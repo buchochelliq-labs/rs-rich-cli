@@ -75,7 +75,7 @@ pub(crate) struct Constrain {
 }
 
 impl AsRenderable for Constrain {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(ConstrainRender {
             child: renderable::to_renderable(self.renderable.bind(py), None)?,
             width: self.width,
@@ -105,7 +105,7 @@ pub(crate) struct Styled {
 }
 
 impl AsRenderable for Styled {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(StyledRender {
             child: renderable::to_renderable(self.renderable.bind(py), None)?,
             style: style_type(Some(self.style.bind(py)))?.unwrap_or_default(),

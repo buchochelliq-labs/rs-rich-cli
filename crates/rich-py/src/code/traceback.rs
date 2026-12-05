@@ -32,8 +32,8 @@ use crate::renderable::{self, AsRenderable};
 const LOCALS_MAX_LENGTH: usize = 10;
 const LOCALS_MAX_STRING: usize = 80;
 
-type Child = Box<dyn Renderable + Send + Sync>;
-type SharedChild = Arc<dyn Renderable + Send + Sync>;
+type Child = Box<dyn Renderable>;
+type SharedChild = Arc<dyn Renderable>;
 
 /// Upstream's `rich._IMPORT_CWD`: the working directory when `rs_rich`
 /// was imported, which relative frame filenames are joined to.
@@ -954,7 +954,7 @@ impl View {
 }
 
 impl AsRenderable for Traceback {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         let stacks: Vec<Bound<'_, ExcStack>> = self
             .trace
             .bind(py)

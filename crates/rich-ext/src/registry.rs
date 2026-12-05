@@ -35,7 +35,7 @@ use crate::transform::Pipeline;
 /// highlighter is `Send` so the [`Console`] it installs onto stays `Send`;
 /// the factory is `Send + Sync` so the registry is, and can be shared by an
 /// app's threads.
-type LocalHighlighterFactory = Box<dyn Fn() -> Box<dyn Highlighter + Send> + Send + Sync>;
+type LocalHighlighterFactory = Box<dyn Fn() -> Box<dyn Highlighter> + Send + Sync>;
 
 /// The id under which [`ExtensionRegistry::register_highlighter`] records
 /// highlighters added without a plugin.
@@ -219,7 +219,7 @@ impl ExtensionRegistry {
     /// [`install`]: ExtensionRegistry::install
     pub fn register_highlighter<F>(&mut self, factory: F) -> &mut Self
     where
-        F: Fn() -> Box<dyn Highlighter + Send> + Send + Sync + 'static,
+        F: Fn() -> Box<dyn Highlighter> + Send + Sync + 'static,
     {
         self.highlighters
             .push((DIRECT.to_string(), Box::new(factory)));

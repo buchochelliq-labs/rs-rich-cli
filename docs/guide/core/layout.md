@@ -2,8 +2,9 @@
 
 The layout renderables arrange *other* renderables: put a border around them,
 pad them, align them, place them side by side, or divide the screen into
-regions. Each one wraps a child given as a `Box<dyn Renderable + Send>`, so they
-nest in any combination, and each is `Send` itself.
+regions. Each one wraps a child given as a `Box<dyn Renderable>`, so they
+nest in any combination, and each is `Send + Sync` itself, as every
+renderable is.
 
 | Type | Does | Upstream |
 |---|---|---|

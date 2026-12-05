@@ -228,30 +228,52 @@ highlighter factory closure and `Selector`/`SelectorBackend` are
 `Send + Sync`), and `dsp::Mix` and `env_inspect::PathView` became `Sync`
 (a mix's sources and a path view's probe are `Send + Sync`); all four
 changes are local to rs-rich-ext, and `tests/auto_traits.rs` pins them.
-`layout::LayoutNode` and `layout::Overflowing` stay `Send` only, against
-the decision, for the maintainer to look at again: each holds a
-`Box<dyn Renderable + Send>`, the box core's wrapping renderables hold
-since #949 item 11, so that a core `Panel`, `Padding`, `Align` or `Styled`
-fits in a layout leaf. Measured on the API PR's branch:
+`layout::LayoutNode` and `layout::Overflowing` were left `Send` only on
+the API PR, for the maintainer to look at again: each held a
+`Box<dyn Renderable + Send>`, the box core's wrapping renderables held
+since #949 item 11, and `+ Sync` on those boxes alone would have shut core's
+`Send`-only wrappers out of a layout leaf.
 
-- `+ Sync` on the two boxes alone: a core wrapper, which is `Send` but
-  not `Sync`, no longer fits in a leaf. rs-rich-ext's layout tests and
-  `guide_live_layout` (8 errors) and rs-rich-py's `layout` (2: every
-  renderable it wraps is a `Box<dyn Renderable + Send>`) stop compiling.
-- `+ Sync` on core's boxes too (`Align`, `VerticalCenter`, `Constrain`,
-  `Padding`, `Panel`, `Styled`, `Layout`, `Screen` and
-  `ScreenContext::update`): a core API change beyond #949 item 11's
-  decision. Core's own tests and examples fail at 150 sites
-  (`Box<dyn Renderable + Send>` values passed to the wrappers), and
-  rs-rich-ext's sources at 9 (renderables that keep a `Cell` cache, such
-  as `qa::fuzz`'s and `rst`'s, are not `Sync`), before the crates
-  downstream are reached; any `Send`-only renderable, a live display among
-  them, could no longer be wrapped.
+**Decided (2026-12-05, #952):** four decisions, taken together.
 
-The options: keep the two `Send` only (what the branch does); or take
-`+ Sync` through core's wrappers, as an rs-rich major (0.1.0 is still open)
-with every `Box<dyn Renderable + Send>` in the workspace and rs-rich-py
-moving to `+ Sync` and the `Cell` caches to atomics or a `Mutex`.
+1. `Renderable` itself is `Send + Sync` (supertraits in `rich::protocol`),
+   and every box and `Arc` of one is back to a plain `Box<dyn Renderable>` /
+   `Arc<dyn Renderable>`, undoing #971's `+ Send` bounds. Every renderable is
+   then `Send + Sync`, core's wrappers (`Panel`, `Padding`, `Align`,
+   `VerticalCenter`, `Constrain`, `Styled`, `Layout`, `Screen`,
+   `LiveRender`) and `ScreenContext` included, and so are `LayoutNode` and
+   `Overflowing`; `tests/auto_traits.rs` in both crates pins it.
+2. `Highlighter` is `Send + Sync` too. `Console::add_highlighter` takes a
+   plain `Box<dyn Highlighter>`, and core's `LockedHighlighter` (a `Mutex`
+   around each added highlighter) is gone, so threads sharing a console no
+   longer serialize on highlighting. `HighlighterFactory` and rs-rich-ext's
+   `register_highlighter` follow. `CodeHighlighter` and `FenceRenderer`
+   were `Send + Sync` already and are held in an `Arc` with no lock, so
+   they needed nothing.
+3. rs-rich-plugin-api's `PluginComponent` is `Send + Sync`, reversing #950
+   item 12, uniform with `Renderable`. No component in the workspace or
+   rs-rich-py needed a change (rs-rich-interact's components, which keep
+   `Cell` scroll caches, do not implement it).
+4. Core's render-time `Cell`s are atomics (`render_state.rs`: `f64`s as
+   their bits): `Spinner`'s clock, `LiveRender`'s shape and `Live`'s frame
+   shape. What no atomic holds (the remaining-time and custom columns'
+   caches, which are maps, and `Live`'s frame stash, a rendered snapshot)
+   is behind an uncontended `Mutex`. A spinner's trailing renderable is an
+   `Arc<dyn Renderable>` with no lock. docs/PORTING.md's "Performance
+   notes" records why, so an upstream sync does not restore the `Cell`s;
+   measured, a render is as fast as before.
+
+Elsewhere: intuiTUIve's `big_text` font is an `Arc` (was an `Rc`). The
+generic renderables (`fidelity::Adaptive`, `StreamingTable`,
+`VirtualTable`, rs-rich-data's `ResultSet`, and `derive(RichRecord)` on a
+generic type) render where their parameters are `Send + Sync`.
+`ConfigFileView`'s redactor is `Send + Sync`. `Inspect::new` takes a `Sync`
+value: the report reads it as it renders, and collecting it eagerly in
+`new` would freeze the depth before `.max_depth(..)` can change it; the
+`inspect` function collects the report before printing and still takes
+any `Inspectable`. rs-rich-py's `Mutex<CoreSpinner>`s stay: the frozen
+Python classes replace their spinner through them. Recorded as
+DIVERGENCES §55.
 
 #### rs-rich-cli
 

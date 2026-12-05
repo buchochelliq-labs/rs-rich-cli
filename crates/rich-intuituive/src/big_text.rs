@@ -26,7 +26,7 @@ use crate::node::{Node, described};
 /// assert_eq!(screen[1].trim_end(), "| || ||___ \\");
 /// ```
 pub fn big_text(markup: impl Fn() -> String + 'static) -> Node {
-    let font = std::rc::Rc::new(FigletFont::standard());
+    let font = std::sync::Arc::new(FigletFont::standard());
     described(move || BigText {
         markup: markup(),
         font: font.clone(),
@@ -36,7 +36,7 @@ pub fn big_text(markup: impl Fn() -> String + 'static) -> Node {
 /// What [`big_text`] draws.
 struct BigText {
     markup: String,
-    font: std::rc::Rc<FigletFont>,
+    font: std::sync::Arc<FigletFont>,
 }
 
 impl BigText {
@@ -190,7 +190,7 @@ mod tests {
             .build();
         let big = BigText {
             markup: "[red]1[/][green]1".into(),
-            font: std::rc::Rc::new(FigletFont::standard()),
+            font: std::sync::Arc::new(FigletFont::standard()),
         };
         let out = console.render_export(&big);
         assert!(out.contains("\u{1b}[31m"), "{out:?}");
@@ -212,7 +212,7 @@ mod tests {
         use rich_ext::a11y::AccessibleText;
         let big = BigText {
             markup: "[b]12:34".into(),
-            font: std::rc::Rc::new(FigletFont::standard()),
+            font: std::sync::Arc::new(FigletFont::standard()),
         };
         assert_eq!(big.accessible_text(80), "12:34");
     }

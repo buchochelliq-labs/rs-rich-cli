@@ -21,7 +21,7 @@ pub enum Alignment {
     End,
 }
 enum Content {
-    Leaf(Box<dyn Renderable + Send>),
+    Leaf(Box<dyn Renderable>),
     Split(Axis, Vec<LayoutNode>),
 }
 /// A layout tree: a leaf holding a renderable, or a split of child nodes
@@ -62,7 +62,7 @@ impl LayoutNode {
         }
     }
     /// A leaf showing `value`.
-    pub fn leaf(value: Box<dyn Renderable + Send>) -> Self {
+    pub fn leaf(value: Box<dyn Renderable>) -> Self {
         Self::new(Content::Leaf(value))
     }
     /// A split laying `children` out along `axis`.

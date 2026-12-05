@@ -28,7 +28,7 @@ use super::{Node, Path, Redactor, Value, escape_controls, style};
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub struct ConfigFileView<'a> {
     node: Cow<'a, Node>,
-    redactor: Option<Box<dyn Redactor + Send + 'a>>,
+    redactor: Option<Box<dyn Redactor + Send + Sync + 'a>>,
     title: Option<String>,
 }
 
@@ -52,7 +52,7 @@ impl<'a> ConfigFileView<'a> {
     }
 
     /// Mask values with `redactor` before display.
-    pub fn redactor(mut self, redactor: impl Redactor + Send + 'a) -> Self {
+    pub fn redactor(mut self, redactor: impl Redactor + Send + Sync + 'a) -> Self {
         self.redactor = Some(Box::new(redactor));
         self
     }

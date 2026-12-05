@@ -701,7 +701,7 @@ fn timeline_narrow_and_empty() {
 
 // ------------------------------------------------------------- containers
 
-fn every() -> Vec<(&'static str, Arc<dyn Renderable + Send + Sync>)> {
+fn every() -> Vec<(&'static str, Arc<dyn Renderable>)> {
     vec![
         ("gauge", Arc::new(cpu())),
         (
@@ -715,7 +715,7 @@ fn every() -> Vec<(&'static str, Arc<dyn Renderable + Send + Sync>)> {
     ]
 }
 
-struct ArcChart(Arc<dyn Renderable + Send + Sync>);
+struct ArcChart(Arc<dyn Renderable>);
 
 impl Renderable for ArcChart {
     fn rich_render(&self, c: &Console, o: &rich::ConsoleOptions) -> Vec<rich::Segment> {

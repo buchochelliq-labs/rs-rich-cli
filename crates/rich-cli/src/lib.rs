@@ -111,7 +111,7 @@ use rich_ext::sanitize::sanitize_terminal_controls;
 use rich_ext::table::OwnedTableRows;
 
 /// Boxed `Text` helper to cut down on `Box::new(Text::new(...))` noise.
-fn text(content: &str) -> Box<dyn Renderable + Send> {
+fn text(content: &str) -> Box<dyn Renderable> {
     Box::new(Text::new(content))
 }
 
@@ -3821,7 +3821,7 @@ fn detect_mode(resource: Option<&str>) -> Mode {
 /// than within the terminal, and an `--export-svg` frame came out N wide.
 /// Upstream leaves the console alone and narrows only the renderable.
 struct ForceWidth {
-    child: Box<dyn Renderable + Send>,
+    child: Box<dyn Renderable>,
     width: usize,
 }
 
@@ -3846,7 +3846,7 @@ impl Renderable for ForceWidth {
 /// `measure_rendered`), so core `Align` would not move them. This wrapper takes
 /// the width to constrain to from the caller instead.
 struct Aligned {
-    child: Box<dyn Renderable + Send>,
+    child: Box<dyn Renderable>,
     /// The width to render the child *within* — what upstream's `Align` reads
     /// out of `console.measure(renderable)` and hands to `Constrain`. The block
     /// it then pads is measured from the output, not from this: a `--csv` table
@@ -3952,7 +3952,7 @@ fn decorate_and_emit(
     cli: &Cli,
     console: &Console,
     export: &Export,
-    renderable: Box<dyn Renderable + Send>,
+    renderable: Box<dyn Renderable>,
     fit: Option<usize>,
 ) -> ExitCode {
     decorate_and_emit_with(cli, console, export, renderable, fit, emit_exit_code)
@@ -3964,7 +3964,7 @@ fn decorate_and_emit_with(
     cli: &Cli,
     console: &Console,
     export: &Export,
-    renderable: Box<dyn Renderable + Send>,
+    renderable: Box<dyn Renderable>,
     fit: Option<usize>,
     finish: impl FnOnce(&Cli, Result<(), String>) -> ExitCode,
 ) -> ExitCode {
@@ -3985,7 +3985,7 @@ fn decorate_and_emit_with(
     // reached from the outside, which is the only way that works while the core
     // crate's `Table`/`Syntax`/`Json` still inherit the default measurement.
     if let Some((top, right, bottom, left)) = cli.padding {
-        let padded: Box<dyn Renderable + Send> =
+        let padded: Box<dyn Renderable> =
             Box::new(Padding::new(renderable, (top, right, bottom, left)));
         // `Padding.__rich_measure__`: the child plus the horizontal padding,
         // capped at the available width.
@@ -4056,7 +4056,7 @@ fn decorate_and_emit_with(
             })
             .unwrap_or(0);
         fit = Some(child.max(title_width) + 4);
-        let panel: Box<dyn Renderable + Send> = Box::new(panel);
+        let panel: Box<dyn Renderable> = Box::new(panel);
         renderable = if expand {
             panel
         } else {
@@ -4812,7 +4812,7 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
             authoring::out(&format!("{json}\n"));
             return ExitClass::Success.exit_code();
         }
-        let view: Box<dyn Renderable + Send> = Box::new(profile);
+        let view: Box<dyn Renderable> = Box::new(profile);
         let fit = view.measure(&console, &console.options()).maximum;
         return decorate_and_emit(&cli, &console, &export, view, Some(fit));
     }
@@ -5040,7 +5040,7 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
 
     // Build the renderable, and the width a non-expanding `Panel`/`Padding`
     // would shrink around it — upstream's `Measurement.get(…).maximum`.
-    let (renderable, fit): (Box<dyn Renderable + Send>, Option<usize>) = match mode {
+    let (renderable, fit): (Box<dyn Renderable>, Option<usize>) = match mode {
         // `Markdown` defines no `__rich_measure__`, so upstream measures it as
         // the whole available width and a panel around it never shrinks.
         Mode::Markdown => {
@@ -5063,12 +5063,12 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
                 markdown = markdown.fence_renderer(fences);
             }
             #[cfg(feature = "art")]
-            let view: Box<dyn Renderable + Send> = match micro {
+            let view: Box<dyn Renderable> = match micro {
                 Some(micro) => Box::new(micro.view(markdown)),
                 None => Box::new(markdown),
             };
             #[cfg(not(feature = "art"))]
-            let view: Box<dyn Renderable + Send> = Box::new(markdown);
+            let view: Box<dyn Renderable> = Box::new(markdown);
             (view, None)
         }
         // Upstream is `RestructuredText(data, code_theme=theme,
@@ -5300,7 +5300,7 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
             (Box::new(syntax), Some(fit))
         }
         Mode::View => {
-            let view: Box<dyn Renderable + Send> = match view_as {
+            let view: Box<dyn Renderable> = match view_as {
                 Some(viewers::ViewAs::Patch) => {
                     let name = cli.resource.clone().unwrap_or_else(|| "<stdin>".into());
                     match tools::text_diff(&cli.tools, &[name], &[content.clone()], None, false) {
@@ -5393,7 +5393,7 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
             #[cfg(feature = "art")]
             let renderable = micro::rows(text);
             #[cfg(not(feature = "art"))]
-            let renderable: Box<dyn Renderable + Send> = Box::new(text);
+            let renderable: Box<dyn Renderable> = Box::new(text);
             (renderable, Some(fit))
         }
     };
@@ -5873,7 +5873,7 @@ fn io_label(word: &str, count: Option<i64>, base: &str, number: &str) -> Text {
 /// Port of the Group returned by rich-cli's `render_ipynb`. Keeping the cells
 /// composable lets the common padding/panel/style/width/alignment chain apply.
 struct Notebook {
-    items: Vec<Box<dyn Renderable + Send>>,
+    items: Vec<Box<dyn Renderable>>,
     // Console.print(justify=...) also reaches the group's Text children in
     // upstream. Their individual lines align within the group's measured width.
     justify: Option<Justify>,
@@ -5945,7 +5945,7 @@ fn build_ipynb(
         .or_else(|| notebook["metadata"]["language_info"]["name"].as_str())
         .unwrap_or("python");
     let empty = Vec::new();
-    let mut items: Vec<Box<dyn Renderable + Send>> = Vec::new();
+    let mut items: Vec<Box<dyn Renderable>> = Vec::new();
     let mut new_line = true;
     for cell in notebook["cells"].as_array().unwrap_or(&empty) {
         if new_line {

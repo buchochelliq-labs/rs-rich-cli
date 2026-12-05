@@ -7,10 +7,9 @@
 //! `data::Selectors` became `Send + Sync` in 0.1.0 (a highlighter factory and
 //! a selector backend are `Send + Sync`), and so did `dsp::Mix` and
 //! `env_inspect::PathView` (a mix's sources and a path view's probe are).
-//! `layout::LayoutNode` and `layout::Overflowing` are `Send` only: they hold a
-//! `Box<dyn Renderable + Send>`, the box core's wrapping renderables hold
-//! (#949 item 11), so that a core `Panel` or `Padding` fits in a layout leaf.
-//! A type that gains a trait moves up here.
+//! `layout::LayoutNode` and `layout::Overflowing` hold a `Box<dyn Renderable>`
+//! and are `Send + Sync` since core's `Renderable` is (#952 item 13), as is
+//! every renderable here. A type that gains a trait moves up here.
 
 #![allow(dead_code)]
 
@@ -48,7 +47,6 @@ use rich_ext::{ExtensionRegistry, NumberHighlighter, RichHandler, Traceback};
 #[cfg(feature = "testing")]
 use rich_ext::testing::RenderSnapshot;
 
-const fn send<T: Send>() {}
 const fn send_sync<T: Send + Sync>() {}
 
 // Send + Sync: the registry, data, options, reports and renderables.
@@ -137,11 +135,12 @@ const _: () = {
     send_sync::<Value>();
 };
 
-// Send only: a layout leaf and an overflow wrapper hold any `Send`
-// renderable, core's wrappers among them.
+// Send + Sync: a layout leaf and an overflow wrapper hold any renderable,
+// core's wrappers among them, and `Renderable` is `Send + Sync`.
 const _: () = {
-    send::<LayoutNode>();
-    send::<Overflowing>();
+    send_sync::<LayoutNode>();
+    send_sync::<Overflowing>();
+    send_sync::<Box<dyn rich::Renderable>>();
 };
 
 #[test]

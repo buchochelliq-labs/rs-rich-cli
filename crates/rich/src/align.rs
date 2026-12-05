@@ -39,7 +39,7 @@ pub enum VerticalAlign {
 /// Aligns a child renderable within the available width (and, with a
 /// vertical alignment, height). Mirrors `rich.align.Align`.
 pub struct Align {
-    child: Box<dyn Renderable + Send>,
+    child: Box<dyn Renderable>,
     align: HorizontalAlign,
     style: Option<StyleType>,
     vertical: Option<VerticalAlign>,
@@ -51,7 +51,7 @@ pub struct Align {
 impl Align {
     /// Align `child` horizontally. Port of `Align(renderable, align)`; the
     /// other keywords are builder methods.
-    pub fn new(child: Box<dyn Renderable + Send>, align: HorizontalAlign) -> Self {
+    pub fn new(child: Box<dyn Renderable>, align: HorizontalAlign) -> Self {
         Align {
             child,
             align,
@@ -64,17 +64,17 @@ impl Align {
     }
 
     /// Left-align the child (pads on the right).
-    pub fn left(child: Box<dyn Renderable + Send>) -> Self {
+    pub fn left(child: Box<dyn Renderable>) -> Self {
         Align::new(child, HorizontalAlign::Left)
     }
 
     /// Center the child (pads both sides, extra cell on the right).
-    pub fn center(child: Box<dyn Renderable + Send>) -> Self {
+    pub fn center(child: Box<dyn Renderable>) -> Self {
         Align::new(child, HorizontalAlign::Center)
     }
 
     /// Right-align the child (pads on the left).
-    pub fn right(child: Box<dyn Renderable + Send>) -> Self {
+    pub fn right(child: Box<dyn Renderable>) -> Self {
         Align::new(child, HorizontalAlign::Right)
     }
 
@@ -278,13 +278,13 @@ impl Renderable for Align {
 /// Vertically centres a renderable in the options' height (else the console
 /// height). Mirrors the deprecated `rich.align.VerticalCenter`.
 pub struct VerticalCenter {
-    child: Box<dyn Renderable + Send>,
+    child: Box<dyn Renderable>,
     style: Option<StyleType>,
 }
 
 impl VerticalCenter {
     /// Centre `child` vertically, with no style for the space around it.
-    pub fn new(child: Box<dyn Renderable + Send>) -> Self {
+    pub fn new(child: Box<dyn Renderable>) -> Self {
         VerticalCenter { child, style: None }
     }
 

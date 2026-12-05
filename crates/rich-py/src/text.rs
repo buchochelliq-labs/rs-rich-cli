@@ -210,7 +210,7 @@ fn markup_of(text: &CoreText) -> String {
 }
 
 impl AsRenderable for Text {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         if self.end == "\n" {
             return Ok(Box::new(self.inner.clone()));
         }

@@ -63,7 +63,7 @@ pub enum SpanView {
 pub struct RichHandler {
     console: Mutex<Console>,
     render: Mutex<LogRender>,
-    highlighter: Option<Box<dyn Highlighter + Send + Sync>>,
+    highlighter: Option<Box<dyn Highlighter>>,
     markup: bool,
     keywords: Vec<String>,
     enable_link_path: bool,
@@ -187,7 +187,7 @@ impl RichHandler {
 
     /// The message highlighter, or `None` for none (upstream `highlighter`).
     #[must_use]
-    pub fn highlighter(mut self, highlighter: Option<Box<dyn Highlighter + Send + Sync>>) -> Self {
+    pub fn highlighter(mut self, highlighter: Option<Box<dyn Highlighter>>) -> Self {
         self.highlighter = highlighter;
         self
     }

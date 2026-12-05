@@ -3,8 +3,8 @@
 //! change, so it fails this test's build rather than passing unnoticed.
 //!
 //! The traits' own bounds are their supertraits: `Plugin`, `SourceRenderer`,
-//! `TextTransform`, `CustomAction` and `RenderEnvironment` are `Send + Sync`;
-//! `PluginComponent` is `Send` (a state machine taken by `&mut`);
+//! `TextTransform`, `CustomAction`, `RenderEnvironment` and (since #952,
+//! uniform with rs-rich's `Renderable`) `PluginComponent` are `Send + Sync`;
 //! `PluginRegistrar` has neither (lent as `&mut dyn`). The `#[repr(C)]` ABI
 //! structs that carry raw pointers (`AbiStr`, `AbiCapabilityEntry`,
 //! `AbiOutput`, `PluginDescriptor`) are neither, as raw pointers are not.
@@ -59,7 +59,9 @@ const _: () = {
     send_sync::<dyn TextTransform>();
     send_sync::<dyn CustomAction>();
     send_sync::<dyn RenderEnvironment>();
-    send::<dyn PluginComponent>();
+    send_sync::<dyn PluginComponent>();
+    send_sync::<dyn rich::Highlighter>();
+    send_sync::<dyn rich::Renderable>();
 };
 
 // The errors fit `Box<dyn Error + Send + Sync>` (and so `anyhow` and `?`).

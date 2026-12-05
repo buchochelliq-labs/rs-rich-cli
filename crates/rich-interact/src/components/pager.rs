@@ -74,7 +74,7 @@ pub fn pager_search_keymap() -> Keymap {
 pub struct Pager {
     keymap: Keymap,
     search_keymap: Keymap,
-    source: Option<Arc<dyn Renderable + Send + Sync>>,
+    source: Option<Arc<dyn Renderable>>,
     rendered_at: Option<usize>,
     viewport: Viewport,
     /// Each line's plain text, for searching.
@@ -106,7 +106,7 @@ enum Sticky {
 
 impl Pager {
     /// Page `renderable`, rendered at the terminal's width.
-    pub fn new(renderable: impl Renderable + Send + Sync + 'static) -> Pager {
+    pub fn new(renderable: impl Renderable + 'static) -> Pager {
         let mut pager = Pager::lines(Vec::new());
         pager.source = Some(Arc::new(renderable));
         pager

@@ -1171,7 +1171,7 @@ impl !core::panic::unwind_safe::RefUnwindSafe for rich_interact::ColorPicker
 impl core::panic::unwind_safe::UnwindSafe for rich_interact::ColorPicker
 pub struct rich_interact::components::Confirm
 impl rich_interact::Confirm
-pub fn rich_interact::Confirm::body(self, impl rich::protocol::Renderable + core::marker::Send + core::marker::Sync + 'static) -> Self
+pub fn rich_interact::Confirm::body(self, impl rich::protocol::Renderable + 'static) -> Self
 pub fn rich_interact::Confirm::body_height(self, usize) -> Self
 pub fn rich_interact::Confirm::choices(self, impl core::iter::traits::collect::IntoIterator<Item = rich_interact::Choice>) -> Self
 pub fn rich_interact::Confirm::default(self, &str) -> Self
@@ -1706,7 +1706,7 @@ impl rich_interact::Pager
 pub fn rich_interact::Pager::copy_as(self, rich_ext::copy_as::CopyAs) -> Self
 pub fn rich_interact::Pager::lines(alloc::vec::Vec<alloc::vec::Vec<rich::segment::Segment>>) -> rich_interact::Pager
 pub fn rich_interact::Pager::links(&self) -> &[alloc::string::String]
-pub fn rich_interact::Pager::new(impl rich::protocol::Renderable + core::marker::Send + core::marker::Sync + 'static) -> rich_interact::Pager
+pub fn rich_interact::Pager::new(impl rich::protocol::Renderable + 'static) -> rich_interact::Pager
 pub fn rich_interact::Pager::rebind(self, &str, impl core::iter::traits::collect::IntoIterator<Item = rich_interact::event::Key>) -> Self
 pub fn rich_interact::Pager::search(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich_interact::Pager::sticky_header(self, usize) -> Self
@@ -2033,7 +2033,7 @@ pub fn rich_interact::ThemePicker::preview(self, rich_interact::PreviewLayout) -
 pub fn rich_interact::ThemePicker::preview_height(self, usize) -> Self
 pub fn rich_interact::ThemePicker::theme(self, rich_interact::components::Theme) -> Self
 pub fn rich_interact::ThemePicker::with_mouse(self, bool) -> Self
-pub fn rich_interact::ThemePicker::with_sample<I, S>(impl core::convert::Into<alloc::string::String>, I, alloc::sync::Arc<(dyn rich::protocol::Renderable + core::marker::Send + core::marker::Sync)>) -> rich_interact::ThemePicker where I: core::iter::traits::collect::IntoIterator<Item = (S, rich::theme::Theme)>, S: core::convert::Into<alloc::string::String>
+pub fn rich_interact::ThemePicker::with_sample<I, S>(impl core::convert::Into<alloc::string::String>, I, alloc::sync::Arc<dyn rich::protocol::Renderable>) -> rich_interact::ThemePicker where I: core::iter::traits::collect::IntoIterator<Item = (S, rich::theme::Theme)>, S: core::convert::Into<alloc::string::String>
 impl rich_interact::component::Component for rich_interact::ThemePicker
 pub type rich_interact::ThemePicker::Output = alloc::string::String
 pub fn rich_interact::ThemePicker::default_value(&self) -> core::option::Option<alloc::string::String>
@@ -4079,10 +4079,10 @@ pub type rich_interact::host::Result<T> = core::result::Result<T, rich_interact:
 pub mod rich_interact::item
 pub enum rich_interact::item::Preview
 pub rich_interact::item::Preview::Markup(alloc::string::String)
-pub rich_interact::item::Preview::Renderable(alloc::sync::Arc<(dyn rich::protocol::Renderable + core::marker::Send + core::marker::Sync)>)
+pub rich_interact::item::Preview::Renderable(alloc::sync::Arc<dyn rich::protocol::Renderable>)
 pub rich_interact::item::Preview::Text(alloc::string::String)
 impl rich_interact::item::Preview
-pub fn rich_interact::item::Preview::renderable(&self) -> alloc::sync::Arc<(dyn rich::protocol::Renderable + core::marker::Send + core::marker::Sync)>
+pub fn rich_interact::item::Preview::renderable(&self) -> alloc::sync::Arc<dyn rich::protocol::Renderable>
 impl core::clone::Clone for rich_interact::item::Preview
 pub fn rich_interact::item::Preview::clone(&self) -> rich_interact::item::Preview
 impl core::fmt::Debug for rich_interact::item::Preview
@@ -4872,7 +4872,7 @@ pub fn rich_interact::plugin::PluginView::start(&mut self, &rich_interact::compo
 pub fn rich_interact::plugin::PluginView::tick(&self) -> core::option::Option<core::time::Duration>
 impl core::marker::Freeze for rich_interact::plugin::PluginView
 impl core::marker::Send for rich_interact::plugin::PluginView
-impl !core::marker::Sync for rich_interact::plugin::PluginView
+impl core::marker::Sync for rich_interact::plugin::PluginView
 impl core::marker::Unpin for rich_interact::plugin::PluginView
 impl core::marker::UnsafeUnpin for rich_interact::plugin::PluginView
 impl !core::panic::unwind_safe::RefUnwindSafe for rich_interact::plugin::PluginView
@@ -5848,10 +5848,10 @@ impl core::panic::unwind_safe::RefUnwindSafe for rich_interact::PaginatorStyle
 impl core::panic::unwind_safe::UnwindSafe for rich_interact::PaginatorStyle
 pub enum rich_interact::Preview
 pub rich_interact::Preview::Markup(alloc::string::String)
-pub rich_interact::Preview::Renderable(alloc::sync::Arc<(dyn rich::protocol::Renderable + core::marker::Send + core::marker::Sync)>)
+pub rich_interact::Preview::Renderable(alloc::sync::Arc<dyn rich::protocol::Renderable>)
 pub rich_interact::Preview::Text(alloc::string::String)
 impl rich_interact::item::Preview
-pub fn rich_interact::item::Preview::renderable(&self) -> alloc::sync::Arc<(dyn rich::protocol::Renderable + core::marker::Send + core::marker::Sync)>
+pub fn rich_interact::item::Preview::renderable(&self) -> alloc::sync::Arc<dyn rich::protocol::Renderable>
 impl core::clone::Clone for rich_interact::item::Preview
 pub fn rich_interact::item::Preview::clone(&self) -> rich_interact::item::Preview
 impl core::fmt::Debug for rich_interact::item::Preview
@@ -6449,7 +6449,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for rich_interact::overlay::Command
 impl core::panic::unwind_safe::UnwindSafe for rich_interact::overlay::Command
 pub struct rich_interact::Confirm
 impl rich_interact::Confirm
-pub fn rich_interact::Confirm::body(self, impl rich::protocol::Renderable + core::marker::Send + core::marker::Sync + 'static) -> Self
+pub fn rich_interact::Confirm::body(self, impl rich::protocol::Renderable + 'static) -> Self
 pub fn rich_interact::Confirm::body_height(self, usize) -> Self
 pub fn rich_interact::Confirm::choices(self, impl core::iter::traits::collect::IntoIterator<Item = rich_interact::Choice>) -> Self
 pub fn rich_interact::Confirm::default(self, &str) -> Self
@@ -7385,7 +7385,7 @@ impl rich_interact::Pager
 pub fn rich_interact::Pager::copy_as(self, rich_ext::copy_as::CopyAs) -> Self
 pub fn rich_interact::Pager::lines(alloc::vec::Vec<alloc::vec::Vec<rich::segment::Segment>>) -> rich_interact::Pager
 pub fn rich_interact::Pager::links(&self) -> &[alloc::string::String]
-pub fn rich_interact::Pager::new(impl rich::protocol::Renderable + core::marker::Send + core::marker::Sync + 'static) -> rich_interact::Pager
+pub fn rich_interact::Pager::new(impl rich::protocol::Renderable + 'static) -> rich_interact::Pager
 pub fn rich_interact::Pager::rebind(self, &str, impl core::iter::traits::collect::IntoIterator<Item = rich_interact::event::Key>) -> Self
 pub fn rich_interact::Pager::search(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich_interact::Pager::sticky_header(self, usize) -> Self
@@ -7517,7 +7517,7 @@ pub fn rich_interact::plugin::PluginView::start(&mut self, &rich_interact::compo
 pub fn rich_interact::plugin::PluginView::tick(&self) -> core::option::Option<core::time::Duration>
 impl core::marker::Freeze for rich_interact::plugin::PluginView
 impl core::marker::Send for rich_interact::plugin::PluginView
-impl !core::marker::Sync for rich_interact::plugin::PluginView
+impl core::marker::Sync for rich_interact::plugin::PluginView
 impl core::marker::Unpin for rich_interact::plugin::PluginView
 impl core::marker::UnsafeUnpin for rich_interact::plugin::PluginView
 impl !core::panic::unwind_safe::RefUnwindSafe for rich_interact::plugin::PluginView
@@ -8205,7 +8205,7 @@ pub fn rich_interact::ThemePicker::preview(self, rich_interact::PreviewLayout) -
 pub fn rich_interact::ThemePicker::preview_height(self, usize) -> Self
 pub fn rich_interact::ThemePicker::theme(self, rich_interact::components::Theme) -> Self
 pub fn rich_interact::ThemePicker::with_mouse(self, bool) -> Self
-pub fn rich_interact::ThemePicker::with_sample<I, S>(impl core::convert::Into<alloc::string::String>, I, alloc::sync::Arc<(dyn rich::protocol::Renderable + core::marker::Send + core::marker::Sync)>) -> rich_interact::ThemePicker where I: core::iter::traits::collect::IntoIterator<Item = (S, rich::theme::Theme)>, S: core::convert::Into<alloc::string::String>
+pub fn rich_interact::ThemePicker::with_sample<I, S>(impl core::convert::Into<alloc::string::String>, I, alloc::sync::Arc<dyn rich::protocol::Renderable>) -> rich_interact::ThemePicker where I: core::iter::traits::collect::IntoIterator<Item = (S, rich::theme::Theme)>, S: core::convert::Into<alloc::string::String>
 impl rich_interact::component::Component for rich_interact::ThemePicker
 pub type rich_interact::ThemePicker::Output = alloc::string::String
 pub fn rich_interact::ThemePicker::default_value(&self) -> core::option::Option<alloc::string::String>

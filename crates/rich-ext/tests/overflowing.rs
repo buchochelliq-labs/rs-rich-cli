@@ -27,7 +27,7 @@ fn rows(value: &dyn Renderable, width: usize) -> Vec<String> {
         .collect()
 }
 
-fn wrap(value: impl Renderable + Send + 'static, policy: OverflowPolicy) -> Overflowing {
+fn wrap(value: impl Renderable + 'static, policy: OverflowPolicy) -> Overflowing {
     Overflowing::new(Box::new(value), policy)
 }
 
@@ -38,7 +38,7 @@ const DOC: &str = r#"{"name": "a long value with words", "n": [1, 2]}"#;
 fn output_that_fits_is_byte_identical_to_core() {
     let console = Console::builder().width(80).build();
     let options = console.options();
-    type Make = fn() -> Box<dyn Renderable + Send>;
+    type Make = fn() -> Box<dyn Renderable>;
     let cases: [Make; 3] = [
         || Box::new(Syntax::new(CODE, "python").padding(1)),
         || Box::new(Json::new(DOC).unwrap()),

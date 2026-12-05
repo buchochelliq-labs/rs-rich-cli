@@ -350,7 +350,7 @@ impl core::marker::Unpin for rich_plugin_api::component::ComponentView
 impl core::marker::UnsafeUnpin for rich_plugin_api::component::ComponentView
 impl core::panic::unwind_safe::RefUnwindSafe for rich_plugin_api::component::ComponentView
 impl core::panic::unwind_safe::UnwindSafe for rich_plugin_api::component::ComponentView
-pub trait rich_plugin_api::component::PluginComponent: core::marker::Send
+pub trait rich_plugin_api::component::PluginComponent: core::marker::Send + core::marker::Sync
 pub fn rich_plugin_api::component::PluginComponent::bindings(&self) -> alloc::vec::Vec<rich_plugin_api::component::ComponentBinding>
 pub fn rich_plugin_api::component::PluginComponent::focusable(&self) -> bool
 pub fn rich_plugin_api::component::PluginComponent::handle(&mut self, &rich_plugin_api::component::ComponentEvent, &rich_plugin_api::component::ComponentContext<'_>) -> rich_plugin_api::component::ComponentFlow
@@ -544,7 +544,7 @@ pub fn rich_plugin_api::CustomAction::run(&self, &str, &str) -> core::result::Re
 pub trait rich_plugin_api::Plugin: core::marker::Send + core::marker::Sync
 pub fn rich_plugin_api::Plugin::metadata(&self) -> rich_plugin_api::PluginMetadata
 pub fn rich_plugin_api::Plugin::register(&self, &mut dyn rich_plugin_api::PluginRegistrar) -> core::result::Result<(), rich_plugin_api::PluginError>
-pub trait rich_plugin_api::PluginComponent: core::marker::Send
+pub trait rich_plugin_api::PluginComponent: core::marker::Send + core::marker::Sync
 pub fn rich_plugin_api::PluginComponent::bindings(&self) -> alloc::vec::Vec<rich_plugin_api::component::ComponentBinding>
 pub fn rich_plugin_api::PluginComponent::focusable(&self) -> bool
 pub fn rich_plugin_api::PluginComponent::handle(&mut self, &rich_plugin_api::component::ComponentEvent, &rich_plugin_api::component::ComponentContext<'_>) -> rich_plugin_api::component::ComponentFlow
@@ -562,7 +562,7 @@ pub fn rich_plugin_api::PluginRegistrar::renderer(&mut self, &str, alloc::sync::
 pub fn rich_plugin_api::PluginRegistrar::theme(&mut self, &str, rich::theme::Theme)
 pub fn rich_plugin_api::PluginRegistrar::transform(&mut self, &str, alloc::sync::Arc<dyn rich_plugin_api::TextTransform>)
 pub trait rich_plugin_api::SourceRenderer: core::marker::Send + core::marker::Sync
-pub fn rich_plugin_api::SourceRenderer::render(&self, &str) -> core::result::Result<alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send + core::marker::Sync)>, rich_plugin_api::PluginError>
+pub fn rich_plugin_api::SourceRenderer::render(&self, &str) -> core::result::Result<alloc::boxed::Box<dyn rich::protocol::Renderable>, rich_plugin_api::PluginError>
 pub trait rich_plugin_api::TextTransform: core::marker::Send + core::marker::Sync
 pub fn rich_plugin_api::TextTransform::transform(&self, rich::text::Text) -> core::result::Result<rich::text::Text, rich_plugin_api::PluginError>
 impl<T: rich_plugin_api::TextTransform + ?core::marker::Sized> rich_plugin_api::TextTransform for alloc::sync::Arc<T>
@@ -571,4 +571,4 @@ pub const fn rich_plugin_api::is_supported_api_version(u32) -> bool
 pub fn rich_plugin_api::is_valid_name(&str) -> bool
 pub fn rich_plugin_api::linked_plugins() -> impl core::iter::traits::iterator::Iterator<Item = &'static rich_plugin_api::LinkedPlugin>
 pub type rich_plugin_api::ComponentFactory = alloc::sync::Arc<(dyn core::ops::function::Fn() -> alloc::boxed::Box<dyn rich_plugin_api::component::PluginComponent> + core::marker::Send + core::marker::Sync)>
-pub type rich_plugin_api::HighlighterFactory = alloc::sync::Arc<(dyn core::ops::function::Fn() -> alloc::boxed::Box<(dyn rich::protocol::Highlighter + core::marker::Send)> + core::marker::Send + core::marker::Sync)>
+pub type rich_plugin_api::HighlighterFactory = alloc::sync::Arc<(dyn core::ops::function::Fn() -> alloc::boxed::Box<dyn rich::protocol::Highlighter> + core::marker::Send + core::marker::Sync)>

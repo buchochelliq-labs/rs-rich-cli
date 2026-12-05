@@ -32,7 +32,7 @@ pub const THEME_SAMPLE: &str = "[bold]Theme preview[/]
 /// rendering it.
 struct Themed {
     theme: rich::Theme,
-    sample: Arc<dyn Renderable + Send + Sync>,
+    sample: Arc<dyn Renderable>,
 }
 
 impl Themed {
@@ -102,7 +102,7 @@ impl ThemePicker {
     pub fn with_sample<I, S>(
         prompt: impl Into<String>,
         themes: I,
-        sample: Arc<dyn Renderable + Send + Sync>,
+        sample: Arc<dyn Renderable>,
     ) -> ThemePicker
     where
         I: IntoIterator<Item = (S, rich::Theme)>,

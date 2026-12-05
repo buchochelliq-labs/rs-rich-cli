@@ -252,12 +252,12 @@ impl SchemaOptions {
 /// vulnerability, `--baseline` with a regression and `--policy` with a
 /// violation exit 5 once the report is shown.
 pub(crate) struct DepsView {
-    pub(crate) view: Box<dyn Renderable + Send>,
+    pub(crate) view: Box<dyn Renderable>,
     pub(crate) gate: Option<String>,
 }
 
 impl DepsView {
-    fn shown(view: impl Renderable + Send + 'static) -> Self {
+    fn shown(view: impl Renderable + 'static) -> Self {
         DepsView {
             view: Box::new(view),
             gate: None,
@@ -608,7 +608,7 @@ fn measured(cli: &Cli, current: Measured, name: String) -> Result<DepsView, Fail
     };
     let Some(file) = &options.baseline else {
         save(&current)?;
-        let view: Box<dyn Renderable + Send> = match current {
+        let view: Box<dyn Renderable> = match current {
             Measured::Timings(timings) => {
                 let report = TimingsReport::new(timings);
                 Box::new(match options.top {
@@ -908,7 +908,7 @@ fn licences(cli: &Cli) -> Result<DepsView, Failure> {
         }
         parts.join("; ")
     });
-    let view: Box<dyn Renderable + Send> = if options.licenses {
+    let view: Box<dyn Renderable> = if options.licenses {
         Box::new(Renderables::new(vec![
             std::sync::Arc::new(report),
             std::sync::Arc::new(Text::new("")),
@@ -1286,10 +1286,7 @@ fn arrow_schema(_resource: &str, label: &str) -> Result<Schema, Failure> {
 
 /// The view, then each reader note (what DDL the reader skipped), dimmed,
 /// under a blank line.
-fn with_notes(
-    view: impl Renderable + Send + Sync + 'static,
-    inputs: &[&SchemaSource],
-) -> Box<dyn Renderable + Send> {
+fn with_notes(view: impl Renderable + 'static, inputs: &[&SchemaSource]) -> Box<dyn Renderable> {
     let notes: Vec<String> = inputs
         .iter()
         .flat_map(|input| {
@@ -1337,7 +1334,7 @@ fn comparable(old: Schema, new: Schema) -> (Schema, Schema) {
 
 /// `rich schema FILE`: the tree; `rich schema OLD NEW`: what changed;
 /// `rich schema --er FILE`: the ER diagram.
-pub(crate) fn schema(cli: &Cli) -> Result<Box<dyn Renderable + Send>, Failure> {
+pub(crate) fn schema(cli: &Cli) -> Result<Box<dyn Renderable>, Failure> {
     let resources: Vec<String> = if cli.resources.is_empty() {
         vec!["-".into()]
     } else {
@@ -1407,10 +1404,7 @@ fn shown_name(resource: &str) -> String {
 /// `rich dot FILE`: the source parsed natively, and refused (exit 4, naming
 /// the construct and its line) when it uses something the native parser
 /// does not draw; never a partial drawing.
-pub(crate) fn dot(
-    source: &str,
-    resource: Option<&str>,
-) -> Result<Box<dyn Renderable + Send>, Failure> {
+pub(crate) fn dot(source: &str, resource: Option<&str>) -> Result<Box<dyn Renderable>, Failure> {
     let diagram = rich_diagram::Dot::new(source);
     if let Err(error) = diagram.parsed() {
         let name = resource.filter(|r| *r != "-").unwrap_or("<stdin>");

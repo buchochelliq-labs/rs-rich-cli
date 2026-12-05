@@ -27,6 +27,15 @@ Defined in [`crates/rich/src/protocol.rs`](https://github.com/buchochelliq-labs/
 | `FenceRenderer` | none (upstream always highlights a fence) | draw ```` ```lang ```` fences in `Markdown` instead of highlighting them, via `Markdown::fence_renderer`; with none added, Markdown is unchanged (0.0.12) |
 | `CodeHighlighter` | Pygments behind `Syntax` | the syntax-highlighting engine for `Syntax` and Markdown code; `SyntectHighlighter` is the default, and `Syntax::highlighter` / `Markdown::highlighter` take any other (0.0.12) |
 
+`Renderable`, `Highlighter`, `FenceRenderer` and `CodeHighlighter` are
+`Send + Sync` (`Renderable` and `Highlighter` since 0.1.0,
+#952): a console shares its highlighters across threads with no lock around
+them, and any renderable fits any wrapper or live display. An
+implementation that keeps state while it renders or highlights puts it in
+an atomic, a `Mutex` or a `OnceLock`, not a `Cell` or `RefCell`. The same
+holds for rs-rich-plugin-api's `PluginComponent`, and every other contract
+trait a plugin implements but `PluginRegistrar`.
+
 More seams (custom `Box` sets, spinners, themes) are added here as the
 corresponding modules are ported — always as a trait the core calls, never as an
 `if cfg!(feature = "ours")` branch inside core logic.

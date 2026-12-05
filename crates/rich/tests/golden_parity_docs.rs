@@ -103,7 +103,7 @@ fn render(case: &Value) -> String {
             opt_bool(&options, "expand_all").unwrap_or(false),
         );
     }
-    let renderable: Box<dyn Renderable + Send> = match kind {
+    let renderable: Box<dyn Renderable> = match kind {
         "pretty" => Box::new(pretty(case)),
         "syntax" => {
             let mut syntax = match case.get("path").and_then(Value::as_str) {

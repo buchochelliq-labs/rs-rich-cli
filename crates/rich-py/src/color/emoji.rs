@@ -87,7 +87,7 @@ impl Renderable for EmojiSegment {
 }
 
 impl AsRenderable for Emoji {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         let style = crate::style::style_type(Some(self.style.bind(py)))?;
         Ok(Box::new(EmojiSegment {
             character: self.character.clone(),

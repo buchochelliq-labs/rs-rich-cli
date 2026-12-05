@@ -1039,7 +1039,7 @@ impl<S: VirtualRows> VirtualTable<S> {
     }
 }
 
-impl<S: VirtualRows> Renderable for VirtualTable<S> {
+impl<S: VirtualRows + Send + Sync> Renderable for VirtualTable<S> {
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment> {
         crate::event::flatten(self.render_lines(console, options))
     }

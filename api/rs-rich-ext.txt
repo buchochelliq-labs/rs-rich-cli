@@ -4004,7 +4004,7 @@ impl core::panic::unwind_safe::UnwindSafe for rich_ext::data::Change
 pub struct rich_ext::data::ConfigFileView<'a>
 impl<'a> rich_ext::data::ConfigFileView<'a>
 pub fn rich_ext::data::ConfigFileView<'a>::new(impl core::convert::Into<alloc::borrow::Cow<'a, rich_ext::data::Node>>) -> Self
-pub fn rich_ext::data::ConfigFileView<'a>::redactor(self, impl rich_ext::data::Redactor + core::marker::Send + 'a) -> Self
+pub fn rich_ext::data::ConfigFileView<'a>::redactor(self, impl rich_ext::data::Redactor + core::marker::Send + core::marker::Sync + 'a) -> Self
 pub fn rich_ext::data::ConfigFileView<'a>::title(self, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::fmt::Debug for rich_ext::data::ConfigFileView<'_>
 pub fn rich_ext::data::ConfigFileView<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -4012,7 +4012,7 @@ impl rich::protocol::Renderable for rich_ext::data::ConfigFileView<'_>
 pub fn rich_ext::data::ConfigFileView<'_>::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 impl<'a> core::marker::Freeze for rich_ext::data::ConfigFileView<'a>
 impl<'a> core::marker::Send for rich_ext::data::ConfigFileView<'a>
-impl<'a> !core::marker::Sync for rich_ext::data::ConfigFileView<'a>
+impl<'a> core::marker::Sync for rich_ext::data::ConfigFileView<'a>
 impl<'a> core::marker::Unpin for rich_ext::data::ConfigFileView<'a>
 impl<'a> core::marker::UnsafeUnpin for rich_ext::data::ConfigFileView<'a>
 impl<'a> !core::panic::unwind_safe::RefUnwindSafe for rich_ext::data::ConfigFileView<'a>
@@ -7767,7 +7767,7 @@ impl !core::panic::unwind_safe::RefUnwindSafe for rich_ext::document::RenderOpti
 impl !core::panic::unwind_safe::UnwindSafe for rich_ext::document::RenderOptions
 #[non_exhaustive] pub struct rich_ext::document::Rendered
 pub rich_ext::document::Rendered::diagnostics: alloc::vec::Vec<rich_ext::document::Diagnostic>
-pub rich_ext::document::Rendered::renderable: alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send + core::marker::Sync)>
+pub rich_ext::document::Rendered::renderable: alloc::boxed::Box<dyn rich::protocol::Renderable>
 impl core::fmt::Debug for rich_ext::document::Rendered
 pub fn rich_ext::document::Rendered::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for rich_ext::document::Rendered
@@ -8562,7 +8562,7 @@ pub fn rich_ext::fidelity::Adaptive<T>::policy(self, rich_ext::fidelity::Policy)
 pub fn rich_ext::fidelity::Adaptive<T>::resolve(&self, &rich::console::Console) -> (rich_ext::fidelity::Fidelity, rich_ext::fidelity::Fidelity)
 impl<T: core::fmt::Debug> core::fmt::Debug for rich_ext::fidelity::Adaptive<T>
 pub fn rich_ext::fidelity::Adaptive<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<T: rich_ext::fidelity::Degradable> rich::protocol::Renderable for rich_ext::fidelity::Adaptive<T>
+impl<T: rich_ext::fidelity::Degradable + core::marker::Send + core::marker::Sync> rich::protocol::Renderable for rich_ext::fidelity::Adaptive<T>
 pub fn rich_ext::fidelity::Adaptive<T>::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 impl<T> core::marker::Freeze for rich_ext::fidelity::Adaptive<T> where T: core::marker::Freeze
 impl<T> core::marker::Send for rich_ext::fidelity::Adaptive<T> where T: core::marker::Send
@@ -8578,8 +8578,8 @@ impl rich::protocol::Renderable for rich_ext::fidelity::Borrowed<'_>
 pub fn rich_ext::fidelity::Borrowed<'_>::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
 pub fn rich_ext::fidelity::Borrowed<'_>::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 impl<'a> core::marker::Freeze for rich_ext::fidelity::Borrowed<'a>
-impl<'a> !core::marker::Send for rich_ext::fidelity::Borrowed<'a>
-impl<'a> !core::marker::Sync for rich_ext::fidelity::Borrowed<'a>
+impl<'a> core::marker::Send for rich_ext::fidelity::Borrowed<'a>
+impl<'a> core::marker::Sync for rich_ext::fidelity::Borrowed<'a>
 impl<'a> core::marker::Unpin for rich_ext::fidelity::Borrowed<'a>
 impl<'a> core::marker::UnsafeUnpin for rich_ext::fidelity::Borrowed<'a>
 impl<'a> !core::panic::unwind_safe::RefUnwindSafe for rich_ext::fidelity::Borrowed<'a>
@@ -9402,7 +9402,7 @@ pub fn rich_ext::inspect::Inspect<'a>::help(self, bool) -> Self
 pub fn rich_ext::inspect::Inspect<'a>::label(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich_ext::inspect::Inspect<'a>::max_depth(self, usize) -> Self
 pub fn rich_ext::inspect::Inspect<'a>::methods(self, bool) -> Self
-pub fn rich_ext::inspect::Inspect<'a>::new(&'a dyn rich_ext::inspect::Inspectable) -> Self
+pub fn rich_ext::inspect::Inspect<'a>::new(&'a (dyn rich_ext::inspect::Inspectable + core::marker::Sync)) -> Self
 pub fn rich_ext::inspect::Inspect<'a>::options(self, rich_ext::inspect::InspectOptions) -> Self
 pub fn rich_ext::inspect::Inspect<'a>::private(self, bool) -> Self
 pub fn rich_ext::inspect::Inspect<'a>::sort(self, bool) -> Self
@@ -9416,8 +9416,8 @@ impl rich::protocol::Renderable for rich_ext::inspect::Inspect<'_>
 pub fn rich_ext::inspect::Inspect<'_>::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
 pub fn rich_ext::inspect::Inspect<'_>::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 impl<'a> core::marker::Freeze for rich_ext::inspect::Inspect<'a>
-impl<'a> !core::marker::Send for rich_ext::inspect::Inspect<'a>
-impl<'a> !core::marker::Sync for rich_ext::inspect::Inspect<'a>
+impl<'a> core::marker::Send for rich_ext::inspect::Inspect<'a>
+impl<'a> core::marker::Sync for rich_ext::inspect::Inspect<'a>
 impl<'a> core::marker::Unpin for rich_ext::inspect::Inspect<'a>
 impl<'a> core::marker::UnsafeUnpin for rich_ext::inspect::Inspect<'a>
 impl<'a> !core::panic::unwind_safe::RefUnwindSafe for rich_ext::inspect::Inspect<'a>
@@ -9786,7 +9786,7 @@ pub fn rich_ext::layout::LayoutNode::align(self, rich_ext::layout::Alignment, ri
 pub fn rich_ext::layout::LayoutNode::content_height(self) -> Self
 pub fn rich_ext::layout::LayoutNode::content_width(self) -> Self
 pub fn rich_ext::layout::LayoutNode::height(self, rich_ext::layout::Constraint) -> Self
-pub fn rich_ext::layout::LayoutNode::leaf(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>) -> Self
+pub fn rich_ext::layout::LayoutNode::leaf(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
 pub fn rich_ext::layout::LayoutNode::overflow(self, rich_ext::layout::OverflowPolicy) -> Self
 pub fn rich_ext::layout::LayoutNode::split(rich_ext::layout::Axis, alloc::vec::Vec<Self>) -> Self
 pub fn rich_ext::layout::LayoutNode::validate(&self) -> core::result::Result<(), rich_ext::layout::ConstraintError>
@@ -9797,14 +9797,14 @@ impl rich::protocol::Renderable for rich_ext::layout::LayoutNode
 pub fn rich_ext::layout::LayoutNode::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 impl core::marker::Freeze for rich_ext::layout::LayoutNode
 impl core::marker::Send for rich_ext::layout::LayoutNode
-impl !core::marker::Sync for rich_ext::layout::LayoutNode
+impl core::marker::Sync for rich_ext::layout::LayoutNode
 impl core::marker::Unpin for rich_ext::layout::LayoutNode
 impl core::marker::UnsafeUnpin for rich_ext::layout::LayoutNode
 impl !core::panic::unwind_safe::RefUnwindSafe for rich_ext::layout::LayoutNode
 impl !core::panic::unwind_safe::UnwindSafe for rich_ext::layout::LayoutNode
 pub struct rich_ext::layout::Overflowing
 impl rich_ext::layout::Overflowing
-pub fn rich_ext::layout::Overflowing::new(alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>, rich_ext::layout::OverflowPolicy) -> Self
+pub fn rich_ext::layout::Overflowing::new(alloc::boxed::Box<dyn rich::protocol::Renderable>, rich_ext::layout::OverflowPolicy) -> Self
 pub fn rich_ext::layout::Overflowing::policy(&self) -> rich_ext::layout::OverflowPolicy
 impl core::fmt::Debug for rich_ext::layout::Overflowing
 pub fn rich_ext::layout::Overflowing::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -9814,7 +9814,7 @@ pub fn rich_ext::layout::Overflowing::measure(&self, &rich::console::Console, &r
 pub fn rich_ext::layout::Overflowing::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 impl core::marker::Freeze for rich_ext::layout::Overflowing
 impl core::marker::Send for rich_ext::layout::Overflowing
-impl !core::marker::Sync for rich_ext::layout::Overflowing
+impl core::marker::Sync for rich_ext::layout::Overflowing
 impl core::marker::Unpin for rich_ext::layout::Overflowing
 impl core::marker::UnsafeUnpin for rich_ext::layout::Overflowing
 impl !core::panic::unwind_safe::RefUnwindSafe for rich_ext::layout::Overflowing
@@ -9983,7 +9983,7 @@ pub struct rich_ext::log_handler::RichHandler
 impl rich_ext::log_handler::RichHandler
 pub fn rich_ext::log_handler::RichHandler::emit_event(&self, &rich_ext::event::StructuredEvent)
 pub fn rich_ext::log_handler::RichHandler::enable_link_path(self, bool) -> Self
-pub fn rich_ext::log_handler::RichHandler::highlighter(self, core::option::Option<alloc::boxed::Box<(dyn rich::protocol::Highlighter + core::marker::Send + core::marker::Sync)>>) -> Self
+pub fn rich_ext::log_handler::RichHandler::highlighter(self, core::option::Option<alloc::boxed::Box<dyn rich::protocol::Highlighter>>) -> Self
 pub fn rich_ext::log_handler::RichHandler::hyperlinker(self, rich_ext::hyperlink::Hyperlinker) -> Self
 pub fn rich_ext::log_handler::RichHandler::keywords<I, S>(self, I) -> Self where I: core::iter::traits::collect::IntoIterator<Item = S>, S: core::convert::Into<alloc::string::String>
 pub fn rich_ext::log_handler::RichHandler::level_text(rich_ext::event::Severity) -> rich::text::Text
@@ -10770,8 +10770,8 @@ pub fn rich_ext::markdown_export::Plain<'_>::fmt(&self, &mut core::fmt::Formatte
 impl rich_ext::markdown_export::ToGfm for rich_ext::markdown_export::Plain<'_>
 pub fn rich_ext::markdown_export::Plain<'_>::to_gfm(&self, &rich_ext::markdown_export::GfmExporter) -> alloc::string::String
 impl<'a> core::marker::Freeze for rich_ext::markdown_export::Plain<'a>
-impl<'a> !core::marker::Send for rich_ext::markdown_export::Plain<'a>
-impl<'a> !core::marker::Sync for rich_ext::markdown_export::Plain<'a>
+impl<'a> core::marker::Send for rich_ext::markdown_export::Plain<'a>
+impl<'a> core::marker::Sync for rich_ext::markdown_export::Plain<'a>
 impl<'a> core::marker::Unpin for rich_ext::markdown_export::Plain<'a>
 impl<'a> core::marker::UnsafeUnpin for rich_ext::markdown_export::Plain<'a>
 impl<'a> !core::panic::unwind_safe::RefUnwindSafe for rich_ext::markdown_export::Plain<'a>
@@ -11632,7 +11632,7 @@ pub rich_ext::qa::fuzz::Node::Text(rich_ext::qa::fuzz::TextNode)
 pub rich_ext::qa::fuzz::Node::Tree(rich_ext::qa::fuzz::TreeNode)
 impl rich_ext::qa::fuzz::Node
 pub fn rich_ext::qa::fuzz::Node::allows_overflow(&self) -> bool
-pub fn rich_ext::qa::fuzz::Node::build(&self) -> alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>
+pub fn rich_ext::qa::fuzz::Node::build(&self) -> alloc::boxed::Box<dyn rich::protocol::Renderable>
 pub fn rich_ext::qa::fuzz::Node::floor(&self) -> usize
 pub fn rich_ext::qa::fuzz::Node::has_tabs(&self) -> bool
 pub fn rich_ext::qa::fuzz::Node::shrink(&self) -> alloc::vec::Vec<rich_ext::qa::fuzz::Node>
@@ -12229,7 +12229,7 @@ impl core::panic::unwind_safe::UnwindSafe for rich_ext::qa::matrix::MatrixReport
 pub fn rich_ext::qa::matrix::has_color_codes(&str) -> bool
 pub fn rich_ext::qa::matrix::regression(&[rich_ext::qa::matrix::Fixture], &[rich_ext::qa::matrix::CapabilityProfile], usize) -> rich_ext::qa::matrix::MatrixReport
 pub fn rich_ext::qa::matrix::run(&[rich_ext::qa::matrix::Fixture], &[rich_ext::qa::matrix::CapabilityProfile], usize, core::option::Option<&rich_ext::qa::screenshot::Approvals>) -> std::io::error::Result<rich_ext::qa::matrix::MatrixReport>
-pub type rich_ext::qa::matrix::Fixture = (&'static str, fn() -> alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send)>)
+pub type rich_ext::qa::matrix::Fixture = (&'static str, fn() -> alloc::boxed::Box<dyn rich::protocol::Renderable>)
 pub mod rich_ext::qa::profile
 #[non_exhaustive] pub struct rich_ext::qa::profile::AllocStats
 pub rich_ext::qa::profile::AllocStats::allocations: u64
@@ -13023,7 +13023,7 @@ pub fn rich_ext::registry::ExtensionRegistry::new() -> Self
 pub fn rich_ext::registry::ExtensionRegistry::plugins(&self) -> &[rich_ext::registry::RegisteredPlugin]
 pub fn rich_ext::registry::ExtensionRegistry::provided_by(&self, &rich_plugin_api::Capability) -> core::option::Option<&str>
 pub fn rich_ext::registry::ExtensionRegistry::register_code_highlighter(&mut self, &str, alloc::sync::Arc<dyn rich::protocol::CodeHighlighter>) -> core::result::Result<(), rich_plugin_api::PluginError>
-pub fn rich_ext::registry::ExtensionRegistry::register_highlighter<F>(&mut self, F) -> &mut Self where F: core::ops::function::Fn() -> alloc::boxed::Box<(dyn rich::protocol::Highlighter + core::marker::Send)> + core::marker::Send + core::marker::Sync + 'static
+pub fn rich_ext::registry::ExtensionRegistry::register_highlighter<F>(&mut self, F) -> &mut Self where F: core::ops::function::Fn() -> alloc::boxed::Box<dyn rich::protocol::Highlighter> + core::marker::Send + core::marker::Sync + 'static
 pub fn rich_ext::registry::ExtensionRegistry::register_transform(&mut self, &str, alloc::sync::Arc<dyn rich_plugin_api::TextTransform>) -> core::result::Result<(), rich_plugin_api::PluginError>
 pub fn rich_ext::registry::ExtensionRegistry::renderer(&self, &str) -> core::option::Option<alloc::sync::Arc<dyn rich_plugin_api::SourceRenderer>>
 pub fn rich_ext::registry::ExtensionRegistry::set_default_code_highlighter(&mut self, &str, core::option::Option<&str>) -> core::result::Result<(), rich_ext::registry::HighlighterChoiceError>
@@ -15062,7 +15062,7 @@ pub fn rich_ext::table::virtualized::VirtualTable<S>::expand(self, bool) -> Self
 pub fn rich_ext::table::virtualized::VirtualTable<S>::show_edge(self, bool) -> Self
 pub fn rich_ext::table::virtualized::VirtualTable<S>::title(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich_ext::table::virtualized::VirtualTable<S>::without_box(self) -> Self
-impl<S: rich_ext::table::virtualized::VirtualRows> rich::protocol::Renderable for rich_ext::table::virtualized::VirtualTable<S>
+impl<S: rich_ext::table::virtualized::VirtualRows + core::marker::Send + core::marker::Sync> rich::protocol::Renderable for rich_ext::table::virtualized::VirtualTable<S>
 pub fn rich_ext::table::virtualized::VirtualTable<S>::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
 pub fn rich_ext::table::virtualized::VirtualTable<S>::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 impl<S: rich_ext::table::virtualized::VirtualRows> rich_ext::a11y::AccessibleText for rich_ext::table::virtualized::VirtualTable<S>
@@ -15273,7 +15273,7 @@ pub fn rich_ext::table::StreamingTable<K>::expand(self, bool) -> Self
 pub fn rich_ext::table::StreamingTable<K>::show_edge(self, bool) -> Self
 pub fn rich_ext::table::StreamingTable<K>::title(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich_ext::table::StreamingTable<K>::without_box(self) -> Self
-impl<K: core::cmp::Eq + core::hash::Hash + core::clone::Clone> rich::protocol::Renderable for rich_ext::table::StreamingTable<K>
+impl<K: core::cmp::Eq + core::hash::Hash + core::clone::Clone + core::marker::Send + core::marker::Sync> rich::protocol::Renderable for rich_ext::table::StreamingTable<K>
 pub fn rich_ext::table::StreamingTable<K>::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
 pub fn rich_ext::table::StreamingTable<K>::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 impl<K: core::cmp::Eq + core::hash::Hash + core::clone::Clone> rich_ext::a11y::AccessibleText for rich_ext::table::StreamingTable<K>
@@ -16487,7 +16487,7 @@ pub fn rich_ext::registry::ExtensionRegistry::new() -> Self
 pub fn rich_ext::registry::ExtensionRegistry::plugins(&self) -> &[rich_ext::registry::RegisteredPlugin]
 pub fn rich_ext::registry::ExtensionRegistry::provided_by(&self, &rich_plugin_api::Capability) -> core::option::Option<&str>
 pub fn rich_ext::registry::ExtensionRegistry::register_code_highlighter(&mut self, &str, alloc::sync::Arc<dyn rich::protocol::CodeHighlighter>) -> core::result::Result<(), rich_plugin_api::PluginError>
-pub fn rich_ext::registry::ExtensionRegistry::register_highlighter<F>(&mut self, F) -> &mut Self where F: core::ops::function::Fn() -> alloc::boxed::Box<(dyn rich::protocol::Highlighter + core::marker::Send)> + core::marker::Send + core::marker::Sync + 'static
+pub fn rich_ext::registry::ExtensionRegistry::register_highlighter<F>(&mut self, F) -> &mut Self where F: core::ops::function::Fn() -> alloc::boxed::Box<dyn rich::protocol::Highlighter> + core::marker::Send + core::marker::Sync + 'static
 pub fn rich_ext::registry::ExtensionRegistry::register_transform(&mut self, &str, alloc::sync::Arc<dyn rich_plugin_api::TextTransform>) -> core::result::Result<(), rich_plugin_api::PluginError>
 pub fn rich_ext::registry::ExtensionRegistry::renderer(&self, &str) -> core::option::Option<alloc::sync::Arc<dyn rich_plugin_api::SourceRenderer>>
 pub fn rich_ext::registry::ExtensionRegistry::set_default_code_highlighter(&mut self, &str, core::option::Option<&str>) -> core::result::Result<(), rich_ext::registry::HighlighterChoiceError>
@@ -16517,7 +16517,7 @@ pub fn rich_ext::inspect::Inspect<'a>::help(self, bool) -> Self
 pub fn rich_ext::inspect::Inspect<'a>::label(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich_ext::inspect::Inspect<'a>::max_depth(self, usize) -> Self
 pub fn rich_ext::inspect::Inspect<'a>::methods(self, bool) -> Self
-pub fn rich_ext::inspect::Inspect<'a>::new(&'a dyn rich_ext::inspect::Inspectable) -> Self
+pub fn rich_ext::inspect::Inspect<'a>::new(&'a (dyn rich_ext::inspect::Inspectable + core::marker::Sync)) -> Self
 pub fn rich_ext::inspect::Inspect<'a>::options(self, rich_ext::inspect::InspectOptions) -> Self
 pub fn rich_ext::inspect::Inspect<'a>::private(self, bool) -> Self
 pub fn rich_ext::inspect::Inspect<'a>::sort(self, bool) -> Self
@@ -16531,8 +16531,8 @@ impl rich::protocol::Renderable for rich_ext::inspect::Inspect<'_>
 pub fn rich_ext::inspect::Inspect<'_>::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
 pub fn rich_ext::inspect::Inspect<'_>::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 impl<'a> core::marker::Freeze for rich_ext::inspect::Inspect<'a>
-impl<'a> !core::marker::Send for rich_ext::inspect::Inspect<'a>
-impl<'a> !core::marker::Sync for rich_ext::inspect::Inspect<'a>
+impl<'a> core::marker::Send for rich_ext::inspect::Inspect<'a>
+impl<'a> core::marker::Sync for rich_ext::inspect::Inspect<'a>
 impl<'a> core::marker::Unpin for rich_ext::inspect::Inspect<'a>
 impl<'a> core::marker::UnsafeUnpin for rich_ext::inspect::Inspect<'a>
 impl<'a> !core::panic::unwind_safe::RefUnwindSafe for rich_ext::inspect::Inspect<'a>
@@ -16557,7 +16557,7 @@ pub struct rich_ext::RichHandler
 impl rich_ext::log_handler::RichHandler
 pub fn rich_ext::log_handler::RichHandler::emit_event(&self, &rich_ext::event::StructuredEvent)
 pub fn rich_ext::log_handler::RichHandler::enable_link_path(self, bool) -> Self
-pub fn rich_ext::log_handler::RichHandler::highlighter(self, core::option::Option<alloc::boxed::Box<(dyn rich::protocol::Highlighter + core::marker::Send + core::marker::Sync)>>) -> Self
+pub fn rich_ext::log_handler::RichHandler::highlighter(self, core::option::Option<alloc::boxed::Box<dyn rich::protocol::Highlighter>>) -> Self
 pub fn rich_ext::log_handler::RichHandler::hyperlinker(self, rich_ext::hyperlink::Hyperlinker) -> Self
 pub fn rich_ext::log_handler::RichHandler::keywords<I, S>(self, I) -> Self where I: core::iter::traits::collect::IntoIterator<Item = S>, S: core::convert::Into<alloc::string::String>
 pub fn rich_ext::log_handler::RichHandler::level_text(rich_ext::event::Severity) -> rich::text::Text

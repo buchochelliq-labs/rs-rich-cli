@@ -656,7 +656,7 @@ pub fn rich_diagram::plugin::DotFences::fmt(&self, &mut core::fmt::Formatter<'_>
 impl rich::protocol::FenceRenderer for rich_diagram::plugin::DotFences
 pub fn rich_diagram::plugin::DotFences::render_fence(&self, &str, &str, &rich::console::Console, &rich::console::ConsoleOptions) -> core::option::Option<alloc::vec::Vec<rich::segment::Segment>>
 impl rich_plugin_api::SourceRenderer for rich_diagram::plugin::DotFences
-pub fn rich_diagram::plugin::DotFences::render(&self, &str) -> core::result::Result<alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send + core::marker::Sync)>, rich_plugin_api::PluginError>
+pub fn rich_diagram::plugin::DotFences::render(&self, &str) -> core::result::Result<alloc::boxed::Box<dyn rich::protocol::Renderable>, rich_plugin_api::PluginError>
 impl core::marker::Freeze for rich_diagram::plugin::DotFences
 impl core::marker::Send for rich_diagram::plugin::DotFences
 impl core::marker::Sync for rich_diagram::plugin::DotFences

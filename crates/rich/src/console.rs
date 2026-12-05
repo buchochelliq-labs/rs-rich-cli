@@ -374,8 +374,8 @@ pub trait RenderHook: Send + Sync {
     /// `RenderHook.process_renderables`.
     fn process_renderables(
         &self,
-        renderables: Vec<Box<dyn Renderable + Send>>,
-    ) -> Vec<Box<dyn Renderable + Send>>;
+        renderables: Vec<Box<dyn Renderable>>,
+    ) -> Vec<Box<dyn Renderable>>;
 }
 
 /// One printed renderable, already rendered at the print's options (its last
@@ -467,7 +467,7 @@ pub struct Console {
     base_style: Style,
     /// Registered highlighters. Shared (`Arc`) so a [`Clone`] of the console
     /// keeps them; each is behind a lock so the console is `Sync`.
-    highlighters: Vec<std::sync::Arc<dyn Highlighter + Send + Sync>>,
+    highlighters: Vec<std::sync::Arc<dyn Highlighter>>,
     /// Upstream's `Console(markup=…)`: whether printed strings are parsed as
     /// console markup.
     markup: bool,
@@ -511,20 +511,6 @@ pub struct Console {
 /// A console's live stack, shared by its clones.
 type LiveStack =
     std::sync::Arc<std::sync::Mutex<Vec<std::sync::Arc<dyn std::any::Any + Send + Sync>>>>;
-
-/// A `Send`-only highlighter behind a lock, so it can be shared by a `Sync`
-/// console.
-struct LockedHighlighter(std::sync::Mutex<Box<dyn Highlighter + Send>>);
-
-impl Highlighter for LockedHighlighter {
-    fn highlight(&self, text: &mut Text) {
-        let highlighter = self
-            .0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        highlighter.highlight(text);
-    }
-}
 
 /// `NoAltScreen("Alt screen must be enabled to call update_screen")`.
 fn no_alt_screen() -> crate::errors::RichError {
@@ -660,7 +646,7 @@ impl ScreenContext<'_> {
     /// `style` is. Port of `ScreenContext.update(*renderables, style=…)`.
     pub fn update(
         &mut self,
-        renderables: Vec<Box<dyn Renderable + Send>>,
+        renderables: Vec<Box<dyn Renderable>>,
         style: Option<crate::style::StyleType>,
     ) {
         if let Some(style) = style {
@@ -928,13 +914,11 @@ impl Console {
     }
 
     /// Register a highlighter. **The core plugin seam** — see docs/PLUGINS.md.
-    /// The highlighter must be `Send` so a [`Console`](Console) can move to a
-    /// background thread (e.g. an auto-refreshing [`Live`](crate::live::Live)).
-    pub fn add_highlighter(&mut self, highlighter: Box<dyn Highlighter + Send>) {
-        self.highlighters
-            .push(std::sync::Arc::new(LockedHighlighter(
-                std::sync::Mutex::new(highlighter),
-            )));
+    /// [`Highlighter`] is `Send + Sync`, so the console (and its clones,
+    /// which share it) can be used from other threads, an auto-refreshing
+    /// [`Live`](crate::live::Live) among them, without a lock around it.
+    pub fn add_highlighter(&mut self, highlighter: Box<dyn Highlighter>) {
+        self.highlighters.push(std::sync::Arc::from(highlighter));
     }
 
     /// The default render options for this console (full width, no height).
@@ -1394,9 +1378,9 @@ impl Console {
         if hooks.is_empty() {
             return items;
         }
-        let mut renderables: Vec<Box<dyn Renderable + Send>> = items
+        let mut renderables: Vec<Box<dyn Renderable>> = items
             .into_iter()
-            .map(|segments| Box::new(Rendered(segments)) as Box<dyn Renderable + Send>)
+            .map(|segments| Box::new(Rendered(segments)) as Box<dyn Renderable>)
             .collect();
         for hook in &hooks {
             renderables = hook.process_renderables(renderables);
@@ -3161,7 +3145,7 @@ pub enum LogObject<'a> {
     /// A `Text`, joined with the strings around it.
     Text(&'a Text),
     /// Any other renderable, which stands alone.
-    Renderable(std::sync::Arc<dyn Renderable + Send + Sync>),
+    Renderable(std::sync::Arc<dyn Renderable>),
 }
 
 /// The keyword arguments of upstream's `Console.log`, after defaults.
@@ -3219,7 +3203,7 @@ pub(crate) struct OwnedLog {
 enum OwnedLogObject {
     Str(String),
     Text(Text),
-    Renderable(std::sync::Arc<dyn Renderable + Send + Sync>),
+    Renderable(std::sync::Arc<dyn Renderable>),
 }
 
 impl OwnedLog {
@@ -3281,7 +3265,7 @@ impl OwnedLog {
 /// wrappers upstream puts round it: `Align` for `justify`, `Styled` for the
 /// console's style and then for the call's. A joined text carries its `end`.
 struct LogItem {
-    renderable: std::sync::Arc<dyn Renderable + Send + Sync>,
+    renderable: std::sync::Arc<dyn Renderable>,
     align: Option<crate::align::HorizontalAlign>,
     /// The text's `end` after its lines, less the trailing line break this
     /// port's lines do not end with. What runs past the column's width is
@@ -3360,9 +3344,9 @@ impl Console {
             Some(Justify::Right) => Some(crate::align::HorizontalAlign::Right),
             _ => None,
         };
-        let item = |renderable: std::sync::Arc<dyn Renderable + Send + Sync>,
+        let item = |renderable: std::sync::Arc<dyn Renderable>,
                     end: Option<String>|
-         -> std::sync::Arc<dyn Renderable + Send + Sync> {
+         -> std::sync::Arc<dyn Renderable> {
             std::sync::Arc::new(LogItem {
                 renderable,
                 align,
@@ -3377,23 +3361,22 @@ impl Console {
             .strip_suffix('\n')
             .unwrap_or(options.end)
             .to_string();
-        let mut renderables: Vec<std::sync::Arc<dyn Renderable + Send + Sync>> = Vec::new();
+        let mut renderables: Vec<std::sync::Arc<dyn Renderable>> = Vec::new();
         if objects.is_empty() {
             // `objects = (NewLine(),)`: one blank line.
             renderables.push(item(std::sync::Arc::new(Text::new("")), None));
         }
         let mut texts: Vec<Text> = Vec::new();
-        let flush =
-            |texts: &mut Vec<Text>,
-             renderables: &mut Vec<std::sync::Arc<dyn Renderable + Send + Sync>>| {
-                if !texts.is_empty() {
-                    let mut separator = Text::new(options.sep);
-                    separator.set_justify_option(options.justify);
-                    let joined = separator.join(texts);
-                    renderables.push(item(std::sync::Arc::new(joined), Some(end.clone())));
-                    texts.clear();
-                }
-            };
+        let flush = |texts: &mut Vec<Text>,
+                     renderables: &mut Vec<std::sync::Arc<dyn Renderable>>| {
+            if !texts.is_empty() {
+                let mut separator = Text::new(options.sep);
+                separator.set_justify_option(options.justify);
+                let joined = separator.join(texts);
+                renderables.push(item(std::sync::Arc::new(joined), Some(end.clone())));
+                texts.clear();
+            }
+        };
         for object in objects {
             match object {
                 LogObject::Str(content) => {

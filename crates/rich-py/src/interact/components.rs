@@ -22,7 +22,7 @@ use super::compose::{self, Node};
 use super::{Build, Mode, Record, execute, iterable, record};
 use crate::renderable::{self, PyRenderable};
 
-type Shared = Arc<dyn Renderable + Send + Sync>;
+type Shared = Arc<dyn Renderable>;
 
 pub(super) fn preview_layout(name: &str) -> PyResult<PreviewLayout> {
     Ok(match name {

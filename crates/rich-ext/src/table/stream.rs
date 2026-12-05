@@ -637,7 +637,7 @@ pub(super) fn table_lines(
     }
 }
 
-impl<K: Eq + Hash + Clone> Renderable for StreamingTable<K> {
+impl<K: Eq + Hash + Clone + Send + Sync> Renderable for StreamingTable<K> {
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment> {
         crate::event::flatten(self.render_lines(console, options))
     }

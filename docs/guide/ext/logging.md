@@ -151,7 +151,7 @@ Render with a console as wide as the coordinator's target, as
 | `omit_repeated_times(bool)` | on | `omit_repeated_times` |
 | `level_width(Option<usize>)` | `Some(8)` | fixed at 8 upstream |
 | `markup(bool)` | off | `markup`: parse messages as console markup |
-| `highlighter(Option<Box<dyn Highlighter + Send + Sync>>)` | `ReprHighlighter` | `highlighter`; `None` disables it |
+| `highlighter(Option<Box<dyn Highlighter>>)` | `ReprHighlighter` | `highlighter`; `None` disables it |
 | `keywords(words)` | HTTP methods | `keywords` |
 | `enable_link_path(bool)` | on | `enable_link_path` |
 | `time_format(closure)` | UTC `[HH:MM:SS]` | `log_time_format` |

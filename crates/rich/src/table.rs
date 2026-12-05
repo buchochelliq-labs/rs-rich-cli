@@ -192,7 +192,7 @@ pub enum Cell {
     Markup(String),
     /// A renderable cell, measured with `__rich_measure__` and rendered at the
     /// column width, as upstream's `Padding(renderable)` cell is.
-    Renderable(Arc<dyn Renderable + Send + Sync>),
+    Renderable(Arc<dyn Renderable>),
 }
 
 impl From<Text> for Cell {

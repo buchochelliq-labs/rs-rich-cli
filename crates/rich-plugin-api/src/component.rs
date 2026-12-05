@@ -234,9 +234,11 @@ impl ComponentBinding {
 ///
 /// Meant to be implemented by plugins; a method added in a minor release
 /// comes with a default body, as every method but `handle` and `render`
-/// has. `Send` only, not `Sync`: a component is a state machine a host
-/// moves to the thread that runs it and drives through `&mut`.
-pub trait PluginComponent: Send {
+/// has. `Send + Sync`, as rs-rich's `Renderable` is: a host moves a
+/// component to the thread that runs it and drives it through `&mut`, and
+/// may share it by reference while it renders. State a component caches
+/// while rendering goes in an atomic or a `Mutex`, not a `Cell`.
+pub trait PluginComponent: Send + Sync {
     /// Handle one event. Ctrl+C never arrives: the host ends the run.
     fn handle(&mut self, event: &ComponentEvent, context: &ComponentContext<'_>) -> ComponentFlow;
 

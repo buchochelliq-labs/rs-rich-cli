@@ -247,7 +247,7 @@ fn highlighter_conformance(
 // `rich_ext::qa`
 
 /// A report's renderable, shared by the Python object.
-type SharedReport = Arc<dyn rich::Renderable + Send + Sync>;
+type SharedReport = Arc<dyn rich::Renderable>;
 
 /// What a `qa` tool found: `data` (the report as dicts and lists), `ok`,
 /// and the Rust report itself when printed.
@@ -278,7 +278,7 @@ impl QaReport {
 }
 
 impl renderable::AsRenderable for QaReport {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn rich::Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn rich::Renderable>> {
         Ok(Box::new(View(Arc::clone(&self.view))))
     }
 }
@@ -593,11 +593,11 @@ thread_local! {
 }
 
 /// The trampoline `qa.matrix` calls for the current fixture.
-fn current_fixture() -> Box<dyn rich::Renderable + Send> {
+fn current_fixture() -> Box<dyn rich::Renderable> {
     Python::attach(|py| {
         let object = FIXTURE.with(|f| f.borrow().as_ref().map(|o| o.clone_ref(py)));
         let Some(object) = object else {
-            return Box::new(rich::Text::new("")) as Box<dyn rich::Renderable + Send>;
+            return Box::new(rich::Text::new("")) as Box<dyn rich::Renderable>;
         };
         let object = object.bind(py);
         let value = if object.is_callable() && !renderable::is_renderable(object).unwrap_or(false) {

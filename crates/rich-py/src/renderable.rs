@@ -19,7 +19,7 @@
 //! pub(crate) struct Rule { /* what the constructor was given */ }
 //!
 //! impl AsRenderable for Rule {
-//!     fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+//!     fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
 //!         Ok(Box::new(rich::Rule::new(&self.title)))
 //!     }
 //! }
@@ -91,10 +91,10 @@ use crate::segment::Segment;
 /// A pyclass that renders. See the module docs for the pattern.
 pub(crate) trait AsRenderable: PyClass {
     /// Build the core renderable for this object, now.
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>>;
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>>;
 }
 
-type Converter = for<'py> fn(&Bound<'py, PyAny>) -> PyResult<Box<dyn Renderable + Send>>;
+type Converter = for<'py> fn(&Bound<'py, PyAny>) -> PyResult<Box<dyn Renderable>>;
 
 struct Entry {
     class: Py<PyType>,
@@ -103,7 +103,7 @@ struct Entry {
 
 static REGISTRY: RwLock<Vec<Entry>> = RwLock::new(Vec::new());
 
-fn convert<T: AsRenderable>(value: &Bound<'_, PyAny>) -> PyResult<Box<dyn Renderable + Send>> {
+fn convert<T: AsRenderable>(value: &Bound<'_, PyAny>) -> PyResult<Box<dyn Renderable>> {
     let object = value.extract::<PyRef<'_, T>>().map_err(PyErr::from)?;
     object.to_renderable(value.py())
 }
@@ -544,7 +544,7 @@ pub(crate) fn render_str_with(
     emoji: bool,
     markup: bool,
     highlight: bool,
-    extra: &[Box<dyn rich::Highlighter + Send>],
+    extra: &[Box<dyn rich::Highlighter>],
     highlighter: Option<&Bound<'_, PyAny>>,
     variant: Option<rich::emoji::EmojiVariant>,
 ) -> PyResult<CoreText> {
@@ -698,7 +698,7 @@ impl Renderable for MarkupStr {
 pub(crate) fn to_renderable(
     value: &Bound<'_, PyAny>,
     highlight: Option<bool>,
-) -> PyResult<Box<dyn Renderable + Send>> {
+) -> PyResult<Box<dyn Renderable>> {
     if let Ok(string) = value.cast::<PyString>() {
         let source = string.to_cow()?.into_owned();
         // Rich raises on bad markup when it renders (with markup on); core's
@@ -929,10 +929,7 @@ impl PyRenderable {
     }
 
     /// As a shared core renderable, for `Cell::Renderable` and the like.
-    pub(crate) fn shared(
-        object: Py<PyAny>,
-        highlight: Option<bool>,
-    ) -> Arc<dyn Renderable + Send + Sync> {
+    pub(crate) fn shared(object: Py<PyAny>, highlight: Option<bool>) -> Arc<dyn Renderable> {
         Arc::new(PyRenderable::with_highlight(object, highlight))
     }
 

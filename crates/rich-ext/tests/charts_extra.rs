@@ -390,7 +390,7 @@ fn gradient_text_keeps_attributes_and_can_paint_the_background() {
 
 #[test]
 fn nothing_is_wider_than_its_width() {
-    let renderables: Vec<Box<dyn Renderable + Send>> = vec![
+    let renderables: Vec<Box<dyn Renderable>> = vec![
         Box::new(pie()),
         Box::new(pie().height(10).donut(0.5).centre_text("total 100")),
         Box::new(pie().charset(Charset::Braille)),

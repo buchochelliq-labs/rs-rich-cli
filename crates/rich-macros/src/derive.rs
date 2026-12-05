@@ -351,6 +351,16 @@ pub fn rich(input: DeriveInput) -> syn::Result<TokenStream> {
         }
     }
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
+    // `Renderable` is `Send + Sync`: a generic type renders where its
+    // parameters let it be both (a concrete one is checked by the compiler).
+    let mut render_generics = generics.clone();
+    if render_generics.type_params().next().is_some() {
+        render_generics
+            .make_where_clause()
+            .predicates
+            .push(syn::parse_quote!(Self: ::std::marker::Send + ::std::marker::Sync));
+    }
+    let render_where = render_generics.split_for_impl().2;
 
     Ok(quote! {
         #[automatically_derived]
@@ -371,7 +381,7 @@ pub fn rich(input: DeriveInput) -> syn::Result<TokenStream> {
         }
 
         #[automatically_derived]
-        impl #impl_generics #ext::__private::rich::Renderable for #name #ty_generics #where_clause {
+        impl #impl_generics #ext::__private::rich::Renderable for #name #ty_generics #render_where {
             fn rich_render(
                 &self,
                 console: &#ext::__private::rich::Console,

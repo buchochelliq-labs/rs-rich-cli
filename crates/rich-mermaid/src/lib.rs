@@ -392,7 +392,7 @@ impl FenceRenderer for MermaidFences {
 }
 
 impl SourceRenderer for MermaidFences {
-    fn render(&self, source: &str) -> Result<Box<dyn Renderable + Send + Sync>, PluginError> {
+    fn render(&self, source: &str) -> Result<Box<dyn Renderable>, PluginError> {
         Ok(Box::new(Mermaid::new(source).options(self.options.clone())))
     }
 }

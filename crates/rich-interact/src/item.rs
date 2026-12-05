@@ -27,12 +27,12 @@ pub enum Preview {
     /// Console markup (`[bold]…[/]`).
     Markup(String),
     /// Any renderable: a `Syntax`, a `Table`, a `Panel`.
-    Renderable(Arc<dyn Renderable + Send + Sync>),
+    Renderable(Arc<dyn Renderable>),
 }
 
 impl Preview {
     /// The preview as something to render.
-    pub fn renderable(&self) -> Arc<dyn Renderable + Send + Sync> {
+    pub fn renderable(&self) -> Arc<dyn Renderable> {
         match self {
             Preview::Text(text) => Arc::new(Text::new(text.clone())),
             Preview::Markup(markup) => {

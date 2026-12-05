@@ -40,7 +40,7 @@ impl Choice {
 #[must_use = "a component does nothing until it is run or mounted"]
 pub struct Confirm {
     title: String,
-    body: Vec<Arc<dyn Renderable + Send + Sync>>,
+    body: Vec<Arc<dyn Renderable>>,
     warnings: Vec<String>,
     choices: Vec<Choice>,
     focus: usize,
@@ -84,7 +84,7 @@ impl Confirm {
     }
 
     /// Show `renderable` in the body, after anything added before.
-    pub fn body(mut self, renderable: impl Renderable + Send + Sync + 'static) -> Self {
+    pub fn body(mut self, renderable: impl Renderable + 'static) -> Self {
         self.body.push(Arc::new(renderable));
         self
     }
