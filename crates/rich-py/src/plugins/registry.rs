@@ -106,7 +106,7 @@ pub(crate) struct Installed {
 #[allow(dead_code)] // called by `console.rs` once it applies installed extensions
 impl Installed {
     /// New highlighters, from the factories, in the order installed.
-    pub(crate) fn highlighters(&self) -> Vec<Box<dyn Highlighter + Send>> {
+    pub(crate) fn highlighters(&self) -> Vec<Box<dyn Highlighter>> {
         self.factories.iter().map(|factory| factory()).collect()
     }
 

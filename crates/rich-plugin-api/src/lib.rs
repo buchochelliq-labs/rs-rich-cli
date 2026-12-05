@@ -73,9 +73,11 @@
 //! expand to: they are outside the promise and may change in any release.
 //!
 //! **Threads.** [`Plugin`], [`SourceRenderer`], [`TextTransform`],
-//! [`CustomAction`] and [`environment::RenderEnvironment`] are `Send + Sync`:
-//! a host shares them between threads and consoles. A [`PluginComponent`] is
-//! `Send` only: a state machine, taken by `&mut`. [`PluginRegistrar`] needs
+//! [`CustomAction`], [`environment::RenderEnvironment`] and
+//! [`PluginComponent`] are `Send + Sync`, as rs-rich's `Renderable` and
+//! `Highlighter` are: a host shares them between threads and consoles (a
+//! component is driven by `&mut` on one thread, and may be read from
+//! another while it renders). [`PluginRegistrar`] needs
 //! neither: it is borrowed as `&mut dyn` for one `register` call. Every value
 //! type is `Send + Sync`, except the `#[repr(C)]` ABI structs that carry raw
 //! pointers. `tests/auto_traits.rs` asserts this at compile time.
@@ -162,7 +164,7 @@ pub const fn is_supported_api_version(api_version: u32) -> bool {
 /// registration can be installed onto many consoles. Shared, like
 /// [`ComponentFactory`], so a host can keep it and hand it on.
 #[cfg(feature = "contract")]
-pub type HighlighterFactory = Arc<dyn Fn() -> Box<dyn Highlighter + Send> + Send + Sync>;
+pub type HighlighterFactory = Arc<dyn Fn() -> Box<dyn Highlighter> + Send + Sync>;
 
 /// Who a plugin is. Build it with [`PluginMetadata::new`].
 #[derive(Clone, Debug, PartialEq, Eq)]

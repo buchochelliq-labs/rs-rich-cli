@@ -87,7 +87,7 @@ pub(crate) fn highlighter_factory_arg(value: &Bound<'_, PyAny>) -> PyResult<High
             Python::attach(|py| match object.bind(py).call0() {
                 Ok(instance) => Box::new(PyHighlighter {
                     object: instance.unbind(),
-                }) as Box<dyn Highlighter + Send>,
+                }) as Box<dyn Highlighter>,
                 Err(error) => {
                     callback_failed(py, error);
                     Box::new(Inert)
@@ -108,7 +108,7 @@ pub(crate) fn highlighter_factory_arg(value: &Bound<'_, PyAny>) -> PyResult<High
         Python::attach(|py| {
             Box::new(PyHighlighter {
                 object: object.clone_ref(py),
-            }) as Box<dyn Highlighter + Send>
+            }) as Box<dyn Highlighter>
         })
     }))
 }

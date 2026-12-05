@@ -544,7 +544,7 @@ pub(crate) fn render_str_with(
     emoji: bool,
     markup: bool,
     highlight: bool,
-    extra: &[Box<dyn rich::Highlighter + Send>],
+    extra: &[Box<dyn rich::Highlighter>],
     highlighter: Option<&Bound<'_, PyAny>>,
     variant: Option<rich::emoji::EmojiVariant>,
 ) -> PyResult<CoreText> {
