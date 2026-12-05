@@ -235,15 +235,11 @@ fn hidden_view_shows_only_the_message() {
 }
 
 fn located(path: &str, line: usize) -> StructuredEvent {
-    StructuredEvent::new(Message::Literal("ready".into())).context(EventContext {
-        severity: Some(Severity::Info),
-        source: Some(SourceLocation {
-            path: path.into(),
-            line,
-            column: None,
-        }),
-        ..Default::default()
-    })
+    StructuredEvent::new(Message::Literal("ready".into())).context(
+        EventContext::default()
+            .severity(Some(Severity::Info))
+            .source(Some(SourceLocation::new(path, line))),
+    )
 }
 
 /// `text` without its CSI and OSC escape sequences.

@@ -1,4 +1,4 @@
-//! Help output (#38, #407): usage, about, option groups, arguments,
+//! Help output: usage, about, option groups, arguments,
 //! subcommands, examples and extra sections.
 //!
 //! ## Layout
@@ -66,6 +66,7 @@ enum Mode {
 }
 
 impl HelpView {
+    /// The help of `spec`.
     pub fn new(spec: &CommandSpec) -> Self {
         HelpView {
             spec: spec.clone(),

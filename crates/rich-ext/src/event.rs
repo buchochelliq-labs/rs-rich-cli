@@ -1,17 +1,29 @@
 //! Typed, ordered events. Time and context are supplied by the caller.
 use crate::layout::{OverflowPolicy, fit_segments};
 use rich::{Console, ConsoleOptions, Renderable, Segment, Style, Text};
+/// A field's value: the types a structured event carries, as `serde_json`'s
+/// value does for JSON. Exhaustive: a new variant is a major release.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
+    /// No value (`null`, Python's `None`).
     Null,
+    /// A boolean.
     Bool(bool),
+    /// A signed integer.
     Integer(i64),
+    /// An unsigned integer.
     Unsigned(u64),
+    /// A signed integer wider than 64 bits.
     Integer128(i128),
+    /// An unsigned integer wider than 64 bits.
     Unsigned128(u128),
+    /// A floating-point number.
     Float(f64),
+    /// A string.
     String(String),
+    /// A sequence of values.
     List(Vec<Value>),
+    /// Keys and values, in order.
     Map(Vec<(String, Value)>),
 }
 impl Value {
@@ -53,23 +65,34 @@ fn collection(open: &str, close: &str, items: Vec<String>, expanded: bool, depth
         "  ".repeat(depth)
     )
 }
+/// An event's message: plain text, or rich markup to be parsed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Message {
+    /// Text shown as it is.
     Literal(String),
+    /// Console markup (`[bold]…[/]`), parsed when drawn.
     Markup(String),
 }
 /// How serious an event is. Variants are in increasing order, so `Warn <
 /// Error`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Severity {
+    /// The finest detail.
     Trace,
+    /// Detail for debugging.
     Debug,
+    /// Normal operation.
     Info,
+    /// Something unexpected that did not stop the work.
     Warn,
+    /// A failure.
     Error,
+    /// A failure that ends the program.
     Fatal,
 }
 impl Severity {
+    /// The lowercase name: `trace`, `debug`, `info`, `warn`, `error` or
+    /// `fatal`.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Trace => "trace",
@@ -81,42 +104,173 @@ impl Severity {
         }
     }
 }
+/// How an event is laid out.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum EventView {
+    /// One line: time, level, message and fields.
     #[default]
     Compact,
+    /// The message on its line, then each field on a line of its own.
     Expanded,
 }
+/// Where in the source an event was emitted.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SourceLocation {
+    /// The source file.
     pub path: String,
+    /// The 1-based line.
     pub line: usize,
+    /// The 1-based column, when known.
     pub column: Option<usize>,
 }
+
+impl SourceLocation {
+    /// `path` at `line`, with no column.
+    pub fn new(path: impl Into<String>, line: usize) -> Self {
+        SourceLocation {
+            path: path.into(),
+            line,
+            column: None,
+        }
+    }
+
+    /// Set `path`: the source file.
+    #[must_use]
+    pub fn path(mut self, path: String) -> Self {
+        self.path = path;
+        self
+    }
+
+    /// Set `line`: the 1-based line.
+    #[must_use]
+    pub fn line(mut self, line: usize) -> Self {
+        self.line = line;
+        self
+    }
+
+    /// Set `column`: the 1-based column, when known.
+    #[must_use]
+    pub fn column(mut self, column: Option<usize>) -> Self {
+        self.column = column;
+        self
+    }
+}
+/// What the caller knows about an event besides its message and fields.
+/// Every part is optional; build it from `Default` with the setters.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct EventContext {
+    /// When it happened, as the caller formatted it.
     pub timestamp: Option<String>,
+    /// How serious it is.
     pub severity: Option<Severity>,
+    /// The target or logger name (`app::db`).
     pub target: Option<String>,
+    /// The module path.
     pub module: Option<String>,
+    /// Where in the source it was emitted.
     pub source: Option<SourceLocation>,
+    /// The thread's name or id.
     pub thread: Option<String>,
+    /// The async task's name or id.
     pub task: Option<String>,
+    /// An id shared by related events (a request id).
     pub correlation_id: Option<String>,
+}
+
+impl EventContext {
+    /// Set `timestamp`: when it happened, as the caller formatted it.
+    #[must_use]
+    pub fn timestamp(mut self, timestamp: Option<String>) -> Self {
+        self.timestamp = timestamp;
+        self
+    }
+
+    /// Set `severity`: how serious it is.
+    #[must_use]
+    pub fn severity(mut self, severity: Option<Severity>) -> Self {
+        self.severity = severity;
+        self
+    }
+
+    /// Set `target`: the target or logger name (`app::db`).
+    #[must_use]
+    pub fn target(mut self, target: Option<String>) -> Self {
+        self.target = target;
+        self
+    }
+
+    /// Set `module`: the module path.
+    #[must_use]
+    pub fn module(mut self, module: Option<String>) -> Self {
+        self.module = module;
+        self
+    }
+
+    /// Set `source`: where in the source it was emitted.
+    #[must_use]
+    pub fn source(mut self, source: Option<SourceLocation>) -> Self {
+        self.source = source;
+        self
+    }
+
+    /// Set `thread`: the thread's name or id.
+    #[must_use]
+    pub fn thread(mut self, thread: Option<String>) -> Self {
+        self.thread = thread;
+        self
+    }
+
+    /// Set `task`: the async task's name or id.
+    #[must_use]
+    pub fn task(mut self, task: Option<String>) -> Self {
+        self.task = task;
+        self
+    }
+
+    /// Set `correlation_id`: an id shared by related events (a request id).
+    #[must_use]
+    pub fn correlation_id(mut self, correlation_id: Option<String>) -> Self {
+        self.correlation_id = correlation_id;
+        self
+    }
 }
 /// A span an event happened in: its name and its fields as last recorded.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct SpanContext {
+    /// The span's name.
     pub name: String,
+    /// The span's fields, in the order recorded.
     pub fields: Vec<(String, Value)>,
 }
+
 impl SpanContext {
+    /// Set `name`: the span's name.
+    #[must_use]
+    pub fn name(mut self, name: String) -> Self {
+        self.name = name;
+        self
+    }
+
+    /// Set `fields`: the span's fields, in the order recorded.
+    #[must_use]
+    pub fn fields(mut self, fields: Vec<(String, Value)>) -> Self {
+        self.fields = fields;
+        self
+    }
+}
+impl SpanContext {
+    /// A span named `name`, with no fields.
     pub fn new(name: impl Into<String>) -> Self {
         Self {
             name: name.into(),
             fields: Vec::new(),
         }
     }
+    /// Add the field `key` with `value`.
     #[must_use]
     pub fn field(mut self, key: impl Into<String>, value: Value) -> Self {
         self.fields.push((key.into(), value));
@@ -127,26 +281,52 @@ impl SpanContext {
 /// something that happened inside one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SpanEvent {
+    /// The span opened.
     Open,
     /// The span closed after this long, from opening to closing.
     Close {
+        /// From opening to closing.
         elapsed: std::time::Duration,
     },
 }
+/// A typed event: a message, fields in order, and the context it happened
+/// in, drawn as a log line ([`EventView::Compact`]) or a block
+/// ([`EventView::Expanded`]).
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct StructuredEvent {
     diagnostics: Vec<crate::diagnostic::Diagnostic>,
     spans: Vec<SpanContext>,
     span_event: Option<SpanEvent>,
+    /// The message.
     pub message: Message,
+    /// The fields, in the order they were added.
     pub fields: Vec<(String, Value)>,
+    /// When, where and how serious.
     pub context: EventContext,
     order: Vec<String>,
     hidden: Vec<String>,
     view: EventView,
     overflow: OverflowPolicy,
 }
+
 impl StructuredEvent {
+    /// Set `message`: the message.
+    #[must_use]
+    pub fn message(mut self, message: Message) -> Self {
+        self.message = message;
+        self
+    }
+
+    /// Set `fields`: the span's fields, in the order recorded.
+    #[must_use]
+    pub fn fields(mut self, fields: Vec<(String, Value)>) -> Self {
+        self.fields = fields;
+        self
+    }
+}
+impl StructuredEvent {
+    /// An event saying `message`, with no fields or context.
     pub fn new(message: Message) -> Self {
         Self {
             diagnostics: Vec::new(),
@@ -161,11 +341,13 @@ impl StructuredEvent {
             overflow: OverflowPolicy::Fold,
         }
     }
+    /// Attach `diagnostic`, drawn after the event in the expanded view.
     #[must_use]
     pub fn diagnostic(mut self, diagnostic: crate::diagnostic::Diagnostic) -> Self {
         self.diagnostics.push(diagnostic);
         self
     }
+    /// Add the field `key` with `value`, replacing a field of that name.
     #[must_use]
     pub fn field(mut self, key: impl Into<String>, value: Value) -> Self {
         let key = key.into();
@@ -176,26 +358,31 @@ impl StructuredEvent {
         }
         self
     }
+    /// Draw the fields named in `keys` first, in that order.
     #[must_use]
     pub fn field_order(mut self, keys: Vec<String>) -> Self {
         self.order = keys;
         self
     }
+    /// Leave out the fields named in `keys` when drawing.
     #[must_use]
     pub fn hide_fields(mut self, keys: Vec<String>) -> Self {
         self.hidden = keys;
         self
     }
+    /// Lay the event out as `view`.
     #[must_use]
     pub fn view(mut self, view: EventView) -> Self {
         self.view = view;
         self
     }
+    /// Set the event's context.
     #[must_use]
     pub fn context(mut self, context: EventContext) -> Self {
         self.context = context;
         self
     }
+    /// How lines wider than the width are handled (default: folded).
     #[must_use]
     pub fn overflow(mut self, overflow: OverflowPolicy) -> Self {
         self.overflow = overflow;

@@ -695,6 +695,7 @@ fn status_value(py: Python<'_>, status: &CommandStatus) -> PyResult<Py<PyAny>> {
             .into_pyobject(py)?
             .into_any()
             .unbind(),
+        _ => "unknown".into_pyobject(py)?.into_any().unbind(),
     })
 }
 

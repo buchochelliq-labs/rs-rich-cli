@@ -59,6 +59,7 @@ mod select;
 mod ser;
 mod table;
 #[cfg(feature = "jsonpath")]
+#[cfg_attr(docsrs, doc(cfg(feature = "jsonpath")))]
 pub mod transform;
 
 #[cfg(feature = "toml")]
@@ -80,6 +81,7 @@ pub use record::{OpenBranch, RecordView};
 pub use redact::{Redaction, Redactor};
 pub use search::{MatchKind, SearchMatch, SearchQuery, SearchResults, search};
 #[cfg(feature = "jsonpath")]
+#[cfg_attr(docsrs, doc(cfg(feature = "jsonpath")))]
 pub use select::{JsonPath, JsonPathSelector};
 pub use select::{SelectError, Selector, SelectorBackend, Selectors};
 pub use table::{TableOptions, TableView};
@@ -139,11 +141,14 @@ pub(crate) fn style(console: &Console, key: &str) -> Style {
 /// characters, not bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Position {
+    /// The 1-based line.
     pub line: usize,
+    /// The 1-based column, in characters.
     pub column: usize,
 }
 
 impl Position {
+    /// Line `line`, column `column`, both 1-based.
     pub fn new(line: usize, column: usize) -> Self {
         Position { line, column }
     }
@@ -157,6 +162,7 @@ impl fmt::Display for Position {
 
 /// What an XML-derived node was in the source.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum XmlKind {
     /// An element (`<a>…</a>`).
     Element,
@@ -168,6 +174,7 @@ pub enum XmlKind {
 
 /// Where a node came from and what the source said about it.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Meta {
     /// The node's position (for a map entry, its key's).
     pub position: Option<Position>,
@@ -185,15 +192,21 @@ pub struct Meta {
 /// A value in the document tree.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
+    /// `null`, or an empty value.
     Null,
+    /// A boolean.
     Bool(bool),
+    /// A signed integer.
     Int(i64),
     /// An unsigned integer above `i64::MAX`.
     UInt(u64),
+    /// A floating-point number.
     Float(f64),
+    /// A string.
     String(String),
     /// A TOML date, time or date-time, exactly as written.
     DateTime(String),
+    /// A sequence, in order.
     Seq(Vec<Node>),
     /// Entries in insertion (document) order.
     Map(Vec<(String, Node)>),
@@ -202,7 +215,9 @@ pub enum Value {
 /// A value plus its [`Meta`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct Node {
+    /// The value.
     pub value: Value,
+    /// Where it came from and how it was written.
     pub meta: Meta,
 }
 
@@ -562,7 +577,9 @@ pub(crate) fn truncate_chars(text: &str, max: usize) -> Cow<'_, str> {
 /// One step of a [`Path`].
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PathSegment {
+    /// A map key.
     Key(String),
+    /// A sequence index, from 0.
     Index(usize),
 }
 
@@ -578,22 +595,27 @@ impl Path {
         Path(Vec::new())
     }
 
+    /// The steps, from the root.
     pub fn segments(&self) -> &[PathSegment] {
         &self.0
     }
 
+    /// Whether this is the root (no steps).
     pub fn is_root(&self) -> bool {
         self.0.is_empty()
     }
 
+    /// How many steps the path has.
     pub fn len(&self) -> usize {
         self.0.len()
     }
 
+    /// Whether the path has no steps (the root).
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
+    /// Add `segment` at the end.
     pub fn push(&mut self, segment: PathSegment) {
         self.0.push(segment);
     }
@@ -619,6 +641,7 @@ impl Path {
         (!self.0.is_empty()).then(|| Path(self.0[..self.0.len() - 1].to_vec()))
     }
 
+    /// The last step, or `None` at the root.
     pub fn last(&self) -> Option<&PathSegment> {
         self.0.last()
     }
@@ -664,8 +687,14 @@ impl fmt::Display for Path {
     }
 }
 
+message_error!(
+    /// Why a string is not a [`Path`]'s display form.
+    ParsePathError,
+    pub(crate)
+);
+
 impl std::str::FromStr for Path {
-    type Err = String;
+    type Err = ParsePathError;
 
     /// Parse the display form back: `a.b[0]["c d"]`. A leading `$` or `.` is
     /// accepted.
@@ -686,7 +715,10 @@ impl std::str::FromStr for Path {
                         i += 1;
                     }
                     if start == i {
-                        return Err(format!("empty key at column {}", start + 1));
+                        return Err(ParsePathError::new(format!(
+                            "empty key at column {}",
+                            start + 1
+                        )));
                     }
                     path.push(PathSegment::Key(chars[start..i].iter().collect()));
                 }
@@ -703,8 +735,9 @@ impl std::str::FromStr for Path {
                         }
                         let literal: String =
                             chars[start..(i + 1).min(chars.len())].iter().collect();
-                        let key: String = serde_json::from_str(&literal)
-                            .map_err(|_| format!("bad quoted key at column {}", start + 1))?;
+                        let key: String = serde_json::from_str(&literal).map_err(|_| {
+                            ParsePathError::new(format!("bad quoted key at column {}", start + 1))
+                        })?;
                         i += 1;
                         path.push(PathSegment::Key(key));
                     } else {
@@ -713,13 +746,19 @@ impl std::str::FromStr for Path {
                             i += 1;
                         }
                         let digits: String = chars[start..i].iter().collect();
-                        let index = digits
-                            .parse()
-                            .map_err(|_| format!("expected an index at column {}", start + 1))?;
+                        let index = digits.parse().map_err(|_| {
+                            ParsePathError::new(format!(
+                                "expected an index at column {}",
+                                start + 1
+                            ))
+                        })?;
                         path.push(PathSegment::Index(index));
                     }
                     if chars.get(i) != Some(&']') {
-                        return Err(format!("expected `]` at column {}", i + 1));
+                        return Err(ParsePathError::new(format!(
+                            "expected `]` at column {}",
+                            i + 1
+                        )));
                     }
                     i += 1;
                 }
@@ -730,7 +769,12 @@ impl std::str::FromStr for Path {
                     }
                     path.push(PathSegment::Key(chars[start..i].iter().collect()));
                 }
-                c => return Err(format!("unexpected `{c}` at column {}", i + 1)),
+                c => {
+                    return Err(ParsePathError::new(format!(
+                        "unexpected `{c}` at column {}",
+                        i + 1
+                    )));
+                }
             }
             first = false;
         }
@@ -744,12 +788,19 @@ impl std::str::FromStr for Path {
 
 /// A source format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Format {
+    /// JSON.
     Json,
+    /// YAML.
     Yaml,
+    /// TOML.
     Toml,
+    /// XML.
     Xml,
+    /// INI.
     Ini,
+    /// A dotenv file (`KEY=value` lines).
     Dotenv,
 }
 
@@ -918,9 +969,13 @@ impl fmt::Display for Format {
 
 /// A parse (or conversion) failure.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct DataError {
+    /// The format being read.
     pub format: Format,
+    /// What went wrong, with control characters escaped.
     pub message: String,
+    /// Where, when known.
     pub position: Option<Position>,
 }
 
@@ -1168,12 +1223,14 @@ pub fn parse_dotenv(content: &str) -> Result<Node, DataError> {
 /// is an error. Several documents parse to a sequence of documents.
 /// Comments are not kept. Nesting deeper than 512 levels is an error.
 #[cfg(feature = "yaml")]
+#[cfg_attr(docsrs, doc(cfg(feature = "yaml")))]
 pub fn parse_yaml(content: &str) -> Result<Node, DataError> {
     yaml::parse(content)
 }
 
 /// Parse TOML; tables keep document order and date-times keep their text.
 #[cfg(feature = "toml")]
+#[cfg_attr(docsrs, doc(cfg(feature = "toml")))]
 pub fn parse_toml(content: &str) -> Result<Node, DataError> {
     toml_doc::parse(content)
 }
@@ -1186,6 +1243,7 @@ pub fn parse_toml(content: &str) -> Result<Node, DataError> {
 /// streams, so size is not limited here (the views have limits), but nesting
 /// deeper than 512 elements is an error.
 #[cfg(feature = "xml")]
+#[cfg_attr(docsrs, doc(cfg(feature = "xml")))]
 pub fn parse_xml(content: &str) -> Result<Node, DataError> {
     xml::parse(content)
 }

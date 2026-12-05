@@ -57,7 +57,7 @@ impl Mode {
         match env.graphics.value {
             Graphics::Kitty => Mode::Kitty,
             Graphics::Iterm => Mode::Iterm,
-            Graphics::Sixel | Graphics::None => Mode::Blocks,
+            _ => Mode::Blocks,
         }
     }
 

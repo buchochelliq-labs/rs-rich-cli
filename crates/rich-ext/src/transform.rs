@@ -41,12 +41,14 @@ pub struct TransformError {
 }
 
 impl TransformError {
+    /// An error saying `message`.
     pub fn new(message: impl Into<String>) -> Self {
         TransformError {
             message: message.into(),
         }
     }
 
+    /// What went wrong.
     pub fn message(&self) -> &str {
         &self.message
     }
@@ -67,7 +69,12 @@ impl From<PluginError> for TransformError {
 }
 
 /// Rewrites a `T`.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait Transform<T>: Send + Sync {
+    /// Rewrite `input`, or fail with why.
     fn apply(&self, input: T) -> Result<T, TransformError>;
 }
 
@@ -98,9 +105,11 @@ where
 
 /// Which stage of a [`Pipeline`] failed, and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PipelineError {
     /// The stage's name, as given to [`Pipeline::then`].
     pub stage: String,
+    /// The stage's error.
     pub error: TransformError,
 }
 
@@ -110,7 +119,12 @@ impl fmt::Display for PipelineError {
     }
 }
 
-impl std::error::Error for PipelineError {}
+impl std::error::Error for PipelineError {
+    /// The stage's own error.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.error)
+    }
+}
 
 /// Named transforms run in order: each stage gets the previous one's output.
 pub struct Pipeline<T> {
@@ -132,6 +146,7 @@ impl<T> fmt::Debug for Pipeline<T> {
 }
 
 impl<T> Pipeline<T> {
+    /// A pipeline with no stages: it returns its input.
     pub fn new() -> Self {
         Self::default()
     }
@@ -153,10 +168,12 @@ impl<T> Pipeline<T> {
         self.stages.iter().map(|(name, _)| name.as_str()).collect()
     }
 
+    /// How many stages it has.
     pub fn len(&self) -> usize {
         self.stages.len()
     }
 
+    /// Whether it has no stages.
     pub fn is_empty(&self) -> bool {
         self.stages.is_empty()
     }
@@ -293,6 +310,8 @@ pub struct HighlightMatches {
 }
 
 impl HighlightMatches {
+    /// Style each match of the regular expression `pattern` with `style`;
+    /// fails when the pattern does not compile.
     pub fn new(pattern: &str, style: Style) -> Result<Self, TransformError> {
         let regex = fancy_regex::Regex::new(pattern)
             .map_err(|e| TransformError::new(format!("invalid pattern {pattern:?}: {e}")))?;

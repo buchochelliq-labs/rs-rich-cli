@@ -19,16 +19,27 @@
 /// One of Tailwind's palettes: eleven shades of a hue, as `#rrggbb`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Palette {
+    /// The 50 shade, the lightest, as `#rrggbb`.
     pub c50: &'static str,
+    /// The 100 shade, as `#rrggbb`.
     pub c100: &'static str,
+    /// The 200 shade, as `#rrggbb`.
     pub c200: &'static str,
+    /// The 300 shade, as `#rrggbb`.
     pub c300: &'static str,
+    /// The 400 shade, as `#rrggbb`.
     pub c400: &'static str,
+    /// The 500 shade, the hue at full strength, as `#rrggbb`.
     pub c500: &'static str,
+    /// The 600 shade, as `#rrggbb`.
     pub c600: &'static str,
+    /// The 700 shade, as `#rrggbb`.
     pub c700: &'static str,
+    /// The 800 shade, as `#rrggbb`.
     pub c800: &'static str,
+    /// The 900 shade, as `#rrggbb`.
     pub c900: &'static str,
+    /// The 950 shade, the darkest, as `#rrggbb`.
     pub c950: &'static str,
 }
 
@@ -50,6 +61,7 @@ pub const BLACK: &str = "#000000";
 /// White, as Tailwind writes it.
 pub const WHITE: &str = "#ffffff";
 
+/// Tailwind's slate palette.
 pub const SLATE: Palette = Palette {
     c50: "#f8fafc",
     c100: "#f1f5f9",
@@ -63,6 +75,7 @@ pub const SLATE: Palette = Palette {
     c900: "#0f172a",
     c950: "#020617",
 };
+/// Tailwind's gray palette.
 pub const GRAY: Palette = Palette {
     c50: "#f9fafb",
     c100: "#f3f4f6",
@@ -76,6 +89,7 @@ pub const GRAY: Palette = Palette {
     c900: "#111827",
     c950: "#030712",
 };
+/// Tailwind's zinc palette.
 pub const ZINC: Palette = Palette {
     c50: "#fafafa",
     c100: "#f4f4f5",
@@ -89,6 +103,7 @@ pub const ZINC: Palette = Palette {
     c900: "#18181b",
     c950: "#09090b",
 };
+/// Tailwind's neutral palette.
 pub const NEUTRAL: Palette = Palette {
     c50: "#fafafa",
     c100: "#f5f5f5",
@@ -102,6 +117,7 @@ pub const NEUTRAL: Palette = Palette {
     c900: "#171717",
     c950: "#0a0a0a",
 };
+/// Tailwind's stone palette.
 pub const STONE: Palette = Palette {
     c50: "#fafaf9",
     c100: "#f5f5f4",
@@ -115,6 +131,7 @@ pub const STONE: Palette = Palette {
     c900: "#1c1917",
     c950: "#0c0a09",
 };
+/// Tailwind's red palette.
 pub const RED: Palette = Palette {
     c50: "#fef2f2",
     c100: "#fee2e2",
@@ -128,6 +145,7 @@ pub const RED: Palette = Palette {
     c900: "#7f1d1d",
     c950: "#450a0a",
 };
+/// Tailwind's orange palette.
 pub const ORANGE: Palette = Palette {
     c50: "#fff7ed",
     c100: "#ffedd5",
@@ -141,6 +159,7 @@ pub const ORANGE: Palette = Palette {
     c900: "#7c2d12",
     c950: "#431407",
 };
+/// Tailwind's amber palette.
 pub const AMBER: Palette = Palette {
     c50: "#fffbeb",
     c100: "#fef3c7",
@@ -154,6 +173,7 @@ pub const AMBER: Palette = Palette {
     c900: "#78350f",
     c950: "#451a03",
 };
+/// Tailwind's yellow palette.
 pub const YELLOW: Palette = Palette {
     c50: "#fefce8",
     c100: "#fef9c3",
@@ -167,6 +187,7 @@ pub const YELLOW: Palette = Palette {
     c900: "#713f12",
     c950: "#422006",
 };
+/// Tailwind's lime palette.
 pub const LIME: Palette = Palette {
     c50: "#f7fee7",
     c100: "#ecfccb",
@@ -180,6 +201,7 @@ pub const LIME: Palette = Palette {
     c900: "#365314",
     c950: "#1a2e05",
 };
+/// Tailwind's green palette.
 pub const GREEN: Palette = Palette {
     c50: "#f0fdf4",
     c100: "#dcfce7",
@@ -193,6 +215,7 @@ pub const GREEN: Palette = Palette {
     c900: "#14532d",
     c950: "#052e16",
 };
+/// Tailwind's emerald palette.
 pub const EMERALD: Palette = Palette {
     c50: "#ecfdf5",
     c100: "#d1fae5",
@@ -206,6 +229,7 @@ pub const EMERALD: Palette = Palette {
     c900: "#064e3b",
     c950: "#022c22",
 };
+/// Tailwind's teal palette.
 pub const TEAL: Palette = Palette {
     c50: "#f0fdfa",
     c100: "#ccfbf1",
@@ -219,6 +243,7 @@ pub const TEAL: Palette = Palette {
     c900: "#134e4a",
     c950: "#042f2e",
 };
+/// Tailwind's cyan palette.
 pub const CYAN: Palette = Palette {
     c50: "#ecfeff",
     c100: "#cffafe",
@@ -232,6 +257,7 @@ pub const CYAN: Palette = Palette {
     c900: "#164e63",
     c950: "#083344",
 };
+/// Tailwind's sky palette.
 pub const SKY: Palette = Palette {
     c50: "#f0f9ff",
     c100: "#e0f2fe",
@@ -245,6 +271,7 @@ pub const SKY: Palette = Palette {
     c900: "#0c4a6e",
     c950: "#082f49",
 };
+/// Tailwind's blue palette.
 pub const BLUE: Palette = Palette {
     c50: "#eff6ff",
     c100: "#dbeafe",
@@ -258,6 +285,7 @@ pub const BLUE: Palette = Palette {
     c900: "#1e3a8a",
     c950: "#172554",
 };
+/// Tailwind's indigo palette.
 pub const INDIGO: Palette = Palette {
     c50: "#eef2ff",
     c100: "#e0e7ff",
@@ -271,6 +299,7 @@ pub const INDIGO: Palette = Palette {
     c900: "#312e81",
     c950: "#1e1b4b",
 };
+/// Tailwind's violet palette.
 pub const VIOLET: Palette = Palette {
     c50: "#f5f3ff",
     c100: "#ede9fe",
@@ -284,6 +313,7 @@ pub const VIOLET: Palette = Palette {
     c900: "#4c1d95",
     c950: "#2e1065",
 };
+/// Tailwind's purple palette.
 pub const PURPLE: Palette = Palette {
     c50: "#faf5ff",
     c100: "#f3e8ff",
@@ -297,6 +327,7 @@ pub const PURPLE: Palette = Palette {
     c900: "#581c87",
     c950: "#3b0764",
 };
+/// Tailwind's fuchsia palette.
 pub const FUCHSIA: Palette = Palette {
     c50: "#fdf4ff",
     c100: "#fae8ff",
@@ -310,6 +341,7 @@ pub const FUCHSIA: Palette = Palette {
     c900: "#701a75",
     c950: "#4a044e",
 };
+/// Tailwind's pink palette.
 pub const PINK: Palette = Palette {
     c50: "#fdf2f8",
     c100: "#fce7f3",
@@ -323,6 +355,7 @@ pub const PINK: Palette = Palette {
     c900: "#831843",
     c950: "#500724",
 };
+/// Tailwind's rose palette.
 pub const ROSE: Palette = Palette {
     c50: "#fff1f2",
     c100: "#ffe4e6",

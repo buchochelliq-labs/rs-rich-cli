@@ -98,7 +98,11 @@ impl LogOptions {
                     return Ok(false);
                 }
                 rest.next();
-                self.group = Some(value.parse()?);
+                self.group = Some(
+                    value
+                        .parse()
+                        .map_err(|error: FilterError| error.to_string())?,
+                );
             }
             "--fields" => self.fields = true,
             "--parser" => {
@@ -119,7 +123,7 @@ impl LogOptions {
                 self.time = Some(
                     value
                         .parse()
-                        .map_err(|error: String| format!("--time: {error}"))?,
+                        .map_err(|error: FilterError| format!("--time: {error}"))?,
                 );
             }
             "--output" => {

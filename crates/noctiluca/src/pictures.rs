@@ -1005,10 +1005,9 @@ mod tests {
         let page = page_with(animation.clone());
         let presentation = rich_intuituive::ImagePresentation::new(
             Pixels::Kitty,
-            rich_intuituive::KittyFeatures {
-                unicode_placeholders: true,
-                native_animation: false,
-            },
+            rich_intuituive::KittyFeatures::default()
+                .unicode_placeholders(true)
+                .native_animation(false),
             PixelFormats::cells().with(Pixels::Kitty),
         );
         let mut motion = Motion::with_presentation(ByteBudget::new(10_000_000), presentation);

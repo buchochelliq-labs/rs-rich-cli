@@ -314,6 +314,7 @@ impl DataNode {
             core::XmlKind::Element => "element",
             core::XmlKind::Attribute => "attribute",
             core::XmlKind::Text => "text",
+            _ => "element",
         })
     }
 
@@ -843,6 +844,7 @@ fn search(
                 MatchKind::Key => "key",
                 MatchKind::Path => "path",
                 MatchKind::Value => "value",
+                _ => "value",
             },
         })
         .collect())

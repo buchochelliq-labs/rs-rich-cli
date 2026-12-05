@@ -2,6 +2,7 @@
 
 /// What an argument's value is, for help hints and shell completion.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ValueHint {
     /// A flag: takes no value.
     #[default]
@@ -26,18 +27,21 @@ pub enum ValueHint {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub struct Choice {
+    /// The value as typed.
     pub value: String,
     /// Empty when the value needs no explanation.
     pub help: String,
 }
 
 impl Choice {
+    /// The allowed value `value`, with no help.
     pub fn new(value: impl Into<String>) -> Self {
         Choice {
             value: value.into(),
             help: String::new(),
         }
     }
+    /// Set the help shown beside the value.
     pub fn help(mut self, help: impl Into<String>) -> Self {
         self.help = help.into();
         self
@@ -72,11 +76,13 @@ impl<V: Into<String>, H: Into<String>> From<(V, H)> for Choice {
 /// ```
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
+#[non_exhaustive]
 pub struct ArgSpec {
     /// A stable identifier; also the default value name.
     pub id: String,
     /// The long name, without dashes.
     pub long: Option<String>,
+    /// The short name, without the dash.
     pub short: Option<char>,
     /// Extra short names, without the dash (`-J` beside `-j`).
     pub short_aliases: Vec<char>,
@@ -84,15 +90,19 @@ pub struct ArgSpec {
     pub aliases: Vec<String>,
     /// The metavar shown as `<VALUE>`. `None` makes the argument a flag.
     pub value_name: Option<String>,
+    /// What kind of value it takes, for help and completions.
     pub value: ValueHint,
+    /// The one-line help.
     pub help: String,
     /// Help for `--help` (long) output; `help` is used when absent.
     pub long_help: Option<String>,
+    /// The default value shown in help (`[default: …]`).
     pub default: Option<String>,
     /// The environment variable that sets this argument.
     pub env: Option<String>,
     /// The config file key that sets this argument.
     pub config_key: Option<String>,
+    /// Whether the argument must be given.
     pub required: bool,
     /// Whether the argument may be given more than once (or takes a list).
     pub multiple: bool,
@@ -101,11 +111,32 @@ pub struct ArgSpec {
     /// The help group title; `None` means "Options" (or "Arguments" for a
     /// positional).
     pub heading: Option<String>,
+    /// Whether it is a positional argument rather than an option.
     pub positional: bool,
     /// A global option applies to every subcommand below the command that
     /// declares it, so completions offer it there too (clap's
     /// `Arg::global`).
     pub global: bool,
+}
+
+impl ArgSpec {
+    /// Set `id`: a stable identifier.
+    pub fn id(mut self, id: String) -> Self {
+        self.id = id;
+        self
+    }
+
+    /// Set `short_aliases`: extra short names, without the dash (`-J` beside `-j`).
+    pub fn short_aliases(mut self, short_aliases: Vec<char>) -> Self {
+        self.short_aliases = short_aliases;
+        self
+    }
+
+    /// Set `aliases`: extra long names, without dashes.
+    pub fn aliases(mut self, aliases: Vec<String>) -> Self {
+        self.aliases = aliases;
+        self
+    }
 }
 
 impl ArgSpec {
@@ -151,14 +182,17 @@ impl ArgSpec {
         }
     }
 
+    /// Set the long name, without dashes.
     pub fn long(mut self, long: impl Into<String>) -> Self {
         self.long = Some(long.into());
         self
     }
+    /// Set the short name, without the dash.
     pub fn short(mut self, short: char) -> Self {
         self.short = Some(short);
         self
     }
+    /// Add another long name, without dashes.
     pub fn alias(mut self, alias: impl Into<String>) -> Self {
         self.aliases.push(alias.into());
         self
@@ -199,34 +233,42 @@ impl ArgSpec {
         }
         self.value(ValueHint::Choices(vec![choice]))
     }
+    /// Set the one-line help.
     pub fn help(mut self, help: impl Into<String>) -> Self {
         self.help = help.into();
         self
     }
+    /// Set the help for `--help`'s long output.
     pub fn long_help(mut self, help: impl Into<String>) -> Self {
         self.long_help = Some(help.into());
         self
     }
+    /// Set the default value shown in help.
     pub fn default_value(mut self, value: impl Into<String>) -> Self {
         self.default = Some(value.into());
         self
     }
+    /// Set the environment variable that sets this argument.
     pub fn env(mut self, name: impl Into<String>) -> Self {
         self.env = Some(name.into());
         self
     }
+    /// Set the config file key that sets this argument.
     pub fn config_key(mut self, key: impl Into<String>) -> Self {
         self.config_key = Some(key.into());
         self
     }
+    /// Set whether the argument must be given.
     pub fn required(mut self, required: bool) -> Self {
         self.required = required;
         self
     }
+    /// Set whether it may be given more than once.
     pub fn multiple(mut self, multiple: bool) -> Self {
         self.multiple = multiple;
         self
     }
+    /// Set whether it is left out of help, docs and completions.
     pub fn hidden(mut self, hidden: bool) -> Self {
         self.hidden = hidden;
         self
@@ -236,6 +278,7 @@ impl ArgSpec {
         self.global = global;
         self
     }
+    /// Set the help group's title.
     pub fn heading(mut self, heading: impl Into<String>) -> Self {
         self.heading = Some(heading.into());
         self
@@ -322,7 +365,9 @@ impl ArgSpec {
 /// A usage example: a command line and what it does.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Example {
+    /// The command line.
     pub command: String,
+    /// What it does.
     pub description: String,
 }
 
@@ -330,14 +375,18 @@ pub struct Example {
 /// paragraphs. An empty title renders the body without a heading.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Section {
+    /// The section's heading; empty for none.
     pub title: String,
+    /// The section's text: paragraphs separated by a blank line.
     pub body: String,
 }
 
 /// A note shown under an option group's heading, such as "choose at most one".
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HeadingNote {
+    /// The title of the option group the note belongs to.
     pub heading: String,
+    /// The note's text.
     pub text: String,
 }
 
@@ -356,21 +405,31 @@ pub struct HeadingNote {
 /// ```
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
+#[non_exhaustive]
 pub struct CommandSpec {
+    /// The command's name.
     pub name: String,
     /// The executable name, when it differs from `name`.
     pub bin_name: Option<String>,
+    /// The version shown by `--version`, if any.
     pub version: Option<String>,
+    /// The one-line description.
     pub about: String,
+    /// The description for `--help`'s long output; `about` when absent.
     pub long_about: Option<String>,
     /// Other names a subcommand answers to.
     pub aliases: Vec<String>,
     /// Explicit usage lines; one is generated from the arguments when empty.
     pub usage: Vec<String>,
+    /// The options, flags and positionals, in order.
     pub args: Vec<ArgSpec>,
+    /// The subcommands, in order.
     pub subcommands: Vec<CommandSpec>,
+    /// Usage examples, shown in their own section.
     pub examples: Vec<Example>,
+    /// Free-form sections shown after the options.
     pub sections: Vec<Section>,
+    /// Notes shown under option group headings.
     pub heading_notes: Vec<HeadingNote>,
     /// The title of the subcommand list; `None` means "Commands".
     pub subcommand_heading: Option<String>,
@@ -382,28 +441,72 @@ pub struct CommandSpec {
 }
 
 impl CommandSpec {
+    /// Set `name`: the command's name.
+    pub fn name(mut self, name: String) -> Self {
+        self.name = name;
+        self
+    }
+
+    /// Set `aliases`: other names a subcommand answers to.
+    pub fn aliases(mut self, aliases: Vec<String>) -> Self {
+        self.aliases = aliases;
+        self
+    }
+
+    /// Set `subcommands`: the subcommands, in order.
+    pub fn subcommands(mut self, subcommands: Vec<CommandSpec>) -> Self {
+        self.subcommands = subcommands;
+        self
+    }
+
+    /// Set `examples`: usage examples, shown in their own section.
+    pub fn examples(mut self, examples: Vec<Example>) -> Self {
+        self.examples = examples;
+        self
+    }
+
+    /// Set `sections`: free-form sections shown after the options.
+    pub fn sections(mut self, sections: Vec<Section>) -> Self {
+        self.sections = sections;
+        self
+    }
+
+    /// Set `heading_notes`: notes shown under option group headings.
+    pub fn heading_notes(mut self, heading_notes: Vec<HeadingNote>) -> Self {
+        self.heading_notes = heading_notes;
+        self
+    }
+}
+
+impl CommandSpec {
+    /// A command named `name`, with nothing else set.
     pub fn new(name: impl Into<String>) -> Self {
         CommandSpec {
             name: name.into(),
             ..Default::default()
         }
     }
+    /// Set the executable name, when it differs from the command's name.
     pub fn bin_name(mut self, name: impl Into<String>) -> Self {
         self.bin_name = Some(name.into());
         self
     }
+    /// Set the version shown by `--version`.
     pub fn version(mut self, version: impl Into<String>) -> Self {
         self.version = Some(version.into());
         self
     }
+    /// Set the one-line description.
     pub fn about(mut self, about: impl Into<String>) -> Self {
         self.about = about.into();
         self
     }
+    /// Set the description for `--help`'s long output.
     pub fn long_about(mut self, about: impl Into<String>) -> Self {
         self.long_about = Some(about.into());
         self
     }
+    /// Add another name the subcommand answers to.
     pub fn alias(mut self, alias: impl Into<String>) -> Self {
         self.aliases.push(alias.into());
         self
@@ -413,18 +516,22 @@ impl CommandSpec {
         self.usage.push(line.into());
         self
     }
+    /// Add an argument.
     pub fn arg(mut self, arg: ArgSpec) -> Self {
         self.args.push(arg);
         self
     }
+    /// Add several arguments, in order.
     pub fn args(mut self, args: impl IntoIterator<Item = ArgSpec>) -> Self {
         self.args.extend(args);
         self
     }
+    /// Add a subcommand.
     pub fn subcommand(mut self, command: CommandSpec) -> Self {
         self.subcommands.push(command);
         self
     }
+    /// Add a usage example: `command` and what it does.
     pub fn example(mut self, command: impl Into<String>, description: impl Into<String>) -> Self {
         self.examples.push(Example {
             command: command.into(),
@@ -432,6 +539,7 @@ impl CommandSpec {
         });
         self
     }
+    /// Add a free-form section with `title` (empty for none) and `body`.
     pub fn section(mut self, title: impl Into<String>, body: impl Into<String>) -> Self {
         self.sections.push(Section {
             title: title.into(),
@@ -447,14 +555,17 @@ impl CommandSpec {
         });
         self
     }
+    /// Set the title of the subcommand list.
     pub fn subcommand_heading(mut self, heading: impl Into<String>) -> Self {
         self.subcommand_heading = Some(heading.into());
         self
     }
+    /// Set whether a subcommand must be given.
     pub fn subcommand_required(mut self, required: bool) -> Self {
         self.subcommand_required = required;
         self
     }
+    /// Set whether this subcommand is left out of help, docs and completions.
     pub fn hidden(mut self, hidden: bool) -> Self {
         self.hidden = hidden;
         self

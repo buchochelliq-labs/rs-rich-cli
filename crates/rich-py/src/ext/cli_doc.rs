@@ -32,7 +32,8 @@ names!(cli_error_kind, cli_error_kind_name, CliErrorKind, "error kind", {
 });
 
 fn shell(name: &str) -> PyResult<Shell> {
-    name.parse::<Shell>().map_err(PyValueError::new_err)
+    name.parse::<Shell>()
+        .map_err(|error| PyValueError::new_err(error.to_string()))
 }
 
 fn value_hint(name: &str) -> PyResult<ValueHint> {
@@ -515,6 +516,7 @@ impl CompletionCatalog {
                     CompletionKind::Subcommand => "subcommand",
                     CompletionKind::Option => "option",
                     CompletionKind::Value => "value",
+                    _ => "value",
                 };
                 (
                     item.path.clone(),

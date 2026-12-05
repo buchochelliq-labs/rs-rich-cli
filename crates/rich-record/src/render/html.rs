@@ -35,11 +35,10 @@ fn escape(text: &str) -> String {
 /// `snapshot`'s screen as HTML to put inside a `<pre>`.
 fn screen_html(snapshot: &Snapshot, theme: &Theme) -> String {
     let terminal = theme.terminal_theme();
-    let options = HtmlOptions {
-        theme: &terminal,
-        inline_styles: true,
-        regions: false,
-    };
+    let options = HtmlOptions::default()
+        .theme(&terminal)
+        .inline_styles(true)
+        .regions(false);
     snapshot
         .export_frame(theme)
         .to_html_with(&options, "{code}")

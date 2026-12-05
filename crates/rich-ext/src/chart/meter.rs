@@ -20,6 +20,7 @@ const DEFAULT_BAR: usize = 20;
 
 /// How a [`LevelMeter`] maps a level onto its bar.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum MeterScale {
     /// Evenly from the range's low end to its high end (default 0 to 1).
     Linear,

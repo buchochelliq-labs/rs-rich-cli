@@ -35,11 +35,15 @@ mod precedence;
 mod spec;
 
 #[cfg(feature = "clap")]
+#[cfg_attr(docsrs, doc(cfg(feature = "clap")))]
 pub mod clap;
 
-pub use completion::{CompletionCatalog, CompletionItem, CompletionKind, Shell, generate};
+pub use completion::{
+    CompletionCatalog, CompletionItem, CompletionKind, ParseShellError, Shell, generate,
+};
 pub use config::{ConfigEntry, ConfigReference, ConfigSource};
 #[cfg(feature = "markdown")]
+#[cfg_attr(docsrs, doc(cfg(feature = "markdown")))]
 pub use docs::markdown_view;
 pub use docs::{to_man, to_man_pages, to_markdown};
 pub use error::{CliError, CliErrorKind, suggest};

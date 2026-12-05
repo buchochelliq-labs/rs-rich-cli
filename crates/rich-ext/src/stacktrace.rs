@@ -25,10 +25,15 @@ pub const MAX_CAUSES: usize = 64;
 
 /// The language a trace came from.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Language {
+    /// Rust (a panic's backtrace).
     Rust,
+    /// Python (a traceback).
     Python,
+    /// Java (an exception's stack trace).
     Java,
+    /// JavaScript (Node.js and browsers' `Error.stack`).
     JavaScript,
     /// A language from a caller-supplied parser.
     Other(String),
@@ -36,6 +41,7 @@ pub enum Language {
 
 /// One stack frame.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Frame {
     /// The function, method or symbol, when the trace names one.
     pub function: Option<String>,
@@ -54,8 +60,61 @@ pub struct Frame {
     pub library: bool,
 }
 
+impl Frame {
+    /// Set `function`: the function, method or symbol, when the trace names one.
+    #[must_use]
+    pub fn function(mut self, function: Option<String>) -> Self {
+        self.function = function;
+        self
+    }
+
+    /// Set `path`: the source file.
+    #[must_use]
+    pub fn path(mut self, path: Option<String>) -> Self {
+        self.path = path;
+        self
+    }
+
+    /// Set `line`: the 1-based line.
+    #[must_use]
+    pub fn line(mut self, line: Option<usize>) -> Self {
+        self.line = line;
+        self
+    }
+
+    /// Set `column`: the 1-based column.
+    #[must_use]
+    pub fn column(mut self, column: Option<usize>) -> Self {
+        self.column = column;
+        self
+    }
+
+    /// Set `source`: the source line, when the trace quotes it (Python does).
+    #[must_use]
+    pub fn source(mut self, source: Option<String>) -> Self {
+        self.source = source;
+        self
+    }
+
+    /// Set `metadata`: language-specific details kept from the trace (`module`, `native`, …).
+    #[must_use]
+    pub fn metadata(mut self, metadata: Vec<(String, String)>) -> Self {
+        self.metadata = metadata;
+        self
+    }
+
+    /// Set `library`: whether the frame is in a standard library, runtime or
+    /// dependency rather than the application.
+    #[must_use]
+    pub fn library(mut self, library: bool) -> Self {
+        self.library = library;
+        self
+    }
+}
+
 /// How a trace relates to its [`StackTrace::cause`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CauseKind {
     /// The cause led to this error (Python's `raise … from`, Java's
     /// `Caused by:`, JavaScript's `[cause]`).
@@ -67,6 +126,7 @@ pub enum CauseKind {
 
 /// A normalised stack trace.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct StackTrace {
     /// The source language.
     pub language: Language,
@@ -86,6 +146,66 @@ pub struct StackTrace {
     /// Where the error was raised, when the trace names it apart from the
     /// frames (a Rust panic's `panicked at` location).
     pub location: Option<Frame>,
+}
+
+impl StackTrace {
+    /// Set `language`: the source language.
+    #[must_use]
+    pub fn language(mut self, language: Language) -> Self {
+        self.language = language;
+        self
+    }
+
+    /// Set `kind`: the error type (`ValueError`, `java.io.IOException`, `panic`).
+    #[must_use]
+    pub fn kind(mut self, kind: Option<String>) -> Self {
+        self.kind = kind;
+        self
+    }
+
+    /// Set `message`: the error message.
+    #[must_use]
+    pub fn message(mut self, message: Option<String>) -> Self {
+        self.message = message;
+        self
+    }
+
+    /// Set `frames`: frames, most recent call last.
+    #[must_use]
+    pub fn frames(mut self, frames: Vec<Frame>) -> Self {
+        self.frames = frames;
+        self
+    }
+
+    /// Set `cause`: the error this one came from.
+    #[must_use]
+    pub fn cause(mut self, cause: Option<Box<StackTrace>>) -> Self {
+        self.cause = cause;
+        self
+    }
+
+    /// Set `cause_kind`: how `cause` relates to this error.
+    #[must_use]
+    pub fn cause_kind(mut self, cause_kind: CauseKind) -> Self {
+        self.cause_kind = cause_kind;
+        self
+    }
+
+    /// Set `omitted_causes`: causes below this one that were left out because
+    /// the chain was longer than [`MAX_CAUSES`].
+    #[must_use]
+    pub fn omitted_causes(mut self, omitted_causes: usize) -> Self {
+        self.omitted_causes = omitted_causes;
+        self
+    }
+
+    /// Set `location`: where the error was raised, when the trace names it
+    /// apart from the frames (a Rust panic's `panicked at` location).
+    #[must_use]
+    pub fn location(mut self, location: Option<Frame>) -> Self {
+        self.location = location;
+        self
+    }
 }
 
 impl StackTrace {
@@ -152,6 +272,10 @@ fn link_causes(mut traces: Vec<StackTrace>) -> Option<StackTrace> {
 }
 
 /// Recognises and parses one trace format.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait TraceParser: Send + Sync {
     /// Whether `text` looks like this format.
     fn detect(&self, text: &str) -> bool;
@@ -162,6 +286,14 @@ pub trait TraceParser: Send + Sync {
 /// An ordered set of parsers; the first that detects a trace parses it.
 pub struct Parsers {
     parsers: Vec<Box<dyn TraceParser>>,
+}
+
+impl std::fmt::Debug for Parsers {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Parsers")
+            .field("parsers", &self.parsers.len())
+            .finish()
+    }
 }
 
 impl Default for Parsers {
@@ -185,7 +317,7 @@ impl Parsers {
 
     /// Try `parser` before the built-in ones.
     #[must_use]
-    pub fn with_parser(mut self, parser: impl TraceParser + 'static) -> Self {
+    pub fn parser(mut self, parser: impl TraceParser + 'static) -> Self {
         self.parsers.insert(0, Box::new(parser));
         self
     }
@@ -226,6 +358,7 @@ fn kind_and_message(line: &str) -> (Option<String>, Option<String>) {
 }
 
 /// Parses `std::backtrace` output and panic messages.
+#[derive(Debug)]
 pub struct RustParser;
 
 impl RustParser {
@@ -337,6 +470,7 @@ impl StackTrace {
 }
 
 /// Parses CPython tracebacks, including chained exceptions.
+#[derive(Debug)]
 pub struct PythonParser;
 
 const PY_CAUSE: &str = "The above exception was the direct cause of the following exception:";
@@ -446,6 +580,7 @@ impl TraceParser for PythonParser {
 }
 
 /// Parses JVM stack traces with `Caused by:` chains.
+#[derive(Debug)]
 pub struct JavaParser;
 
 impl TraceParser for JavaParser {
@@ -526,6 +661,7 @@ impl TraceParser for JavaParser {
 }
 
 /// Parses V8 (`node`, Chrome) stack traces.
+#[derive(Debug)]
 pub struct JavaScriptParser;
 
 impl TraceParser for JavaScriptParser {
@@ -636,6 +772,7 @@ fn clean(text: &str) -> String {
 
 /// Rendering options for a [`StackTrace`].
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
+#[derive(Debug)]
 pub struct StackTraceView<'a> {
     trace: &'a StackTrace,
     linker: Hyperlinker,

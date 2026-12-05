@@ -297,6 +297,7 @@ pub fn format_offset(micros: i64) -> String {
 
 /// How a record's time is shown.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TimeMode {
     /// As written (the default).
     #[default]
@@ -309,6 +310,7 @@ pub enum TimeMode {
 }
 
 impl TimeMode {
+    /// The mode's name: `absolute`, `relative` or `none`.
     pub fn name(self) -> &'static str {
         match self {
             TimeMode::Absolute => "absolute",
@@ -325,17 +327,17 @@ impl fmt::Display for TimeMode {
 }
 
 impl FromStr for TimeMode {
-    type Err = String;
+    type Err = super::FilterError;
 
     /// `absolute`, `relative` or `none`.
-    fn from_str(name: &str) -> Result<TimeMode, String> {
+    fn from_str(name: &str) -> Result<TimeMode, super::FilterError> {
         match name {
             "absolute" => Ok(TimeMode::Absolute),
             "relative" => Ok(TimeMode::Relative),
             "none" => Ok(TimeMode::Hidden),
-            other => Err(format!(
+            other => Err(super::FilterError::new(format!(
                 "unknown time mode {other:?} (absolute, relative, none)"
-            )),
+            ))),
         }
     }
 }
@@ -349,10 +351,12 @@ pub struct Clock {
 }
 
 impl Clock {
+    /// A clock showing times in `mode`.
     pub fn new(mode: TimeMode) -> Clock {
         Clock { mode, origin: None }
     }
 
+    /// The mode times are shown in.
     pub fn mode(&self) -> TimeMode {
         self.mode
     }

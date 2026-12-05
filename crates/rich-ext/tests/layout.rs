@@ -83,12 +83,13 @@ fn composition_is_bounded_and_alignment_positions_content() {
         zero.rich_render(&console, &console.options().update_dimensions(0, 8))
             .is_empty()
     );
-    let bad = LayoutNode::leaf(Box::new(Text::new("bad"))).width(Constraint {
-        min: 8,
-        max: Some(2),
-        preferred: None,
-        flex: 1,
-    });
+    let bad = LayoutNode::leaf(Box::new(Text::new("bad"))).width(
+        Constraint::default()
+            .min(8)
+            .max(Some(2))
+            .preferred(None)
+            .flex(1),
+    );
     assert!(bad.validate().is_err());
     assert!(bad.rich_render(&console, &console.options()).is_empty());
     let _ = Theme::default_theme();

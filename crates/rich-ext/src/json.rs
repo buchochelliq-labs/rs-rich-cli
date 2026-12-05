@@ -2,7 +2,7 @@
 //!
 //! Not part of upstream `rich`. Until 0.1.0 this was rs-rich's
 //! off-by-default `json-escape-safe` feature (`Json::escape_safe`); it moved
-//! here (#949), behind rs-rich-ext's `json-escape-safe` feature, built on
+//! here, behind rs-rich-ext's `json-escape-safe` feature, built on
 //! [`Json`]'s public API alone.
 //!
 //! A [`Json`] lays out like upstream's: it folds and crops a line wherever the
@@ -10,7 +10,7 @@
 //! line and `01` on the next. [`EscapeSafeJson`] keeps short escapes (`\n`)
 //! and `\uXXXX` whole when they fit the width: cropping stops before an
 //! incomplete escape, and folding chooses each boundary from what remains
-//! (#98). At a width narrower than the escape itself, folding splits its
+//!. At a width narrower than the escape itself, folding splits its
 //! ASCII spelling rather than lose bytes. A line without a backslash folds
 //! and crops exactly as upstream's.
 //!
@@ -35,6 +35,14 @@ use rich::segment::Segment;
 pub struct EscapeSafeJson {
     json: Json,
     no_wrap: bool,
+}
+
+impl std::fmt::Debug for EscapeSafeJson {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EscapeSafeJson")
+            .field("no_wrap", &self.no_wrap)
+            .finish_non_exhaustive()
+    }
 }
 
 impl EscapeSafeJson {
@@ -92,7 +100,7 @@ impl Renderable for EscapeSafeJson {
 
 /// Tokenize each physical line into JSON escapes and ordinary graphemes, then
 /// choose every boundary from the space actually remaining. No stale absolute
-/// wrap points survive an adjusted escape boundary (#98).
+/// wrap points survive an adjusted escape boundary.
 fn escape_safe_lines(segments: &[Segment], width: usize, crop: bool) -> Vec<Segment> {
     if width == 0 {
         return Vec::new();

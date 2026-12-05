@@ -28,11 +28,17 @@ use crate::hyperlink::Hyperlinker;
 
 /// What happened to a file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum FileStatus {
+    /// A new file.
     Added,
+    /// A deleted file.
     Deleted,
+    /// A file whose content or mode changed.
     Modified,
+    /// A file moved, perhaps changed too.
     Renamed,
+    /// A file copied from another, perhaps changed too.
     Copied,
     /// A modified binary file (an added, deleted or renamed binary keeps that
     /// status and sets [`FilePatch::binary`]).
@@ -55,18 +61,25 @@ impl FileStatus {
 /// A line of a hunk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LineKind {
+    /// Unchanged, on both sides (` `).
     Context,
+    /// Only on the new side (`+`).
     Added,
+    /// Only on the old side (`-`).
     Removed,
 }
 
 /// One line of a hunk, with its line numbers on each side.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PatchLine {
+    /// Whether the line is context, added or removed.
     pub kind: LineKind,
     /// The text, without the leading marker or newline.
     pub text: String,
+    /// The 1-based line on the old side; `None` for an added line.
     pub old_line: Option<usize>,
+    /// The 1-based line on the new side; `None` for a removed line.
     pub new_line: Option<usize>,
     /// Followed by `\ No newline at end of file`.
     pub no_newline: bool,
@@ -74,13 +87,19 @@ pub struct PatchLine {
 
 /// A hunk: `@@ -old_start,old_len +new_start,new_len @@ section`.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PatchHunk {
+    /// The first line on the old side (0 for an empty range).
     pub old_start: usize,
+    /// How many old-side lines the hunk covers.
     pub old_len: usize,
+    /// The first line on the new side (0 for an empty range).
     pub new_start: usize,
+    /// How many new-side lines the hunk covers.
     pub new_len: usize,
     /// The text after the closing `@@` (often a function name).
     pub section: String,
+    /// The hunk's lines, in order.
     pub lines: Vec<PatchLine>,
 }
 
@@ -111,19 +130,27 @@ impl PatchHunk {
 
 /// One file's changes.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FilePatch {
     /// The old path, `None` for an added file.
     pub old_path: Option<String>,
     /// The new path, `None` for a deleted file.
     pub new_path: Option<String>,
+    /// What happened to the file.
     pub status: FileStatus,
+    /// Whether git reported the file as binary (no hunks).
     pub binary: bool,
+    /// The old file mode (`100644`), when the patch gives one.
     pub old_mode: Option<String>,
+    /// The new file mode, when the patch gives one.
     pub new_mode: Option<String>,
     /// `similarity index` for renames and copies, in percent.
     pub similarity: Option<u8>,
+    /// The hunks, in order.
     pub hunks: Vec<PatchHunk>,
+    /// How many lines were added.
     pub additions: usize,
+    /// How many lines were removed.
     pub deletions: usize,
 }
 
@@ -158,6 +185,7 @@ impl FilePatch {
 /// A parsed patch.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Patch {
+    /// The files, in the order the patch lists them.
     pub files: Vec<FilePatch>,
 }
 
@@ -172,9 +200,11 @@ impl Patch {
 
 /// Why a patch did not parse.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ParseError {
     /// The 1-based input line.
     pub line: usize,
+    /// What was wrong.
     pub message: String,
 }
 
@@ -544,15 +574,21 @@ pub fn parse_unified(input: &str) -> Result<Patch, ParseError> {
 
 /// A note attached to a line of the new side, shown under it.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Annotation {
+    /// The file, as its new path in the patch.
     pub path: String,
     /// The 1-based line on the new side.
     pub line: usize,
+    /// How serious the note is.
     pub level: Level,
+    /// The note's text.
     pub message: String,
 }
 
 impl Annotation {
+    /// A note of `level` saying `message` on 1-based `line` of `path`'s new
+    /// side.
     pub fn new(
         path: impl Into<String>,
         line: usize,
@@ -569,6 +605,10 @@ impl Annotation {
 }
 
 /// Where file and line links point.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait LinkProvider: Send + Sync {
     /// The URL for a file.
     fn file_url(&self, path: &str) -> Option<String>;
@@ -742,6 +782,7 @@ impl fmt::Debug for PatchView {
 }
 
 impl PatchView {
+    /// A view of `patch`, unified, with line numbers and wrapping.
     pub fn new(patch: Patch) -> Self {
         PatchView {
             patch,
@@ -770,14 +811,17 @@ impl PatchView {
         self.links = Some(Box::new(provider));
         self
     }
+    /// Set the layout: unified or side by side.
     pub fn layout(mut self, layout: Layout) -> Self {
         self.layout = layout;
         self
     }
+    /// Set whether line numbers are shown.
     pub fn line_numbers(mut self, show: bool) -> Self {
         self.line_numbers = show;
         self
     }
+    /// Set whether long lines wrap (otherwise they are cropped).
     pub fn wrap(mut self, wrap: bool) -> Self {
         self.wrap = wrap;
         self

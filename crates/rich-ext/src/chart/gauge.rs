@@ -23,6 +23,7 @@ const ASCII_SHADES: [char; 2] = ['.', ':'];
 /// of the scale) up to and including [`upto`](Self::upto).
 #[derive(Clone, Debug, PartialEq)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
+#[non_exhaustive]
 pub struct Band {
     /// The top of the band, inclusive.
     pub upto: f64,
@@ -31,6 +32,20 @@ pub struct Band {
     /// The bar's style while the value is in this band: a theme key or a
     /// definition. `None` keeps the gauge's style.
     pub style: Option<String>,
+}
+
+impl Band {
+    /// Set `upto`: the top of the band, inclusive.
+    pub fn upto(mut self, upto: f64) -> Self {
+        self.upto = upto;
+        self
+    }
+
+    /// Set `label`: the band's name, written after the value when the value is in it.
+    pub fn label(mut self, label: String) -> Self {
+        self.label = label;
+        self
+    }
 }
 
 impl Band {

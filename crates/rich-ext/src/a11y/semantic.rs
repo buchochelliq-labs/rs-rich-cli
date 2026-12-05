@@ -31,6 +31,10 @@ use rich::{Console, Panel, Renderable, Rule, StyleType, Table, Text, Theme, Tree
 ///
 /// Accessors on those core types would make this exact; until then the
 /// heuristics are documented and tested here.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait AccessibleText {
     /// The content as plain lines, laid out for `width` where layout matters.
     fn accessible_text(&self, width: usize) -> String;

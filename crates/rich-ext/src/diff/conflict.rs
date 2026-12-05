@@ -57,10 +57,12 @@ const HIGHLIGHT_LIMIT: usize = 1024 * 1024;
 
 /// Why a file's conflict markers did not parse.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ConflictError {
     /// The 1-based line the problem is on, or `None` for the input as a
     /// whole (it is too large).
     pub line: Option<usize>,
+    /// What was wrong.
     pub message: String,
 }
 
@@ -86,6 +88,7 @@ impl std::error::Error for ConflictError {}
 
 /// One side of a conflict.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ConflictSide {
     /// The text after the marker (`HEAD`, a branch, a commit), if any.
     pub label: Option<String>,
@@ -97,6 +100,7 @@ pub struct ConflictSide {
 
 /// One conflict block.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Conflict {
     /// 1-based, in file order.
     pub number: usize,
@@ -136,8 +140,11 @@ impl Conflict {
 /// Which side of a conflict.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Pick {
+    /// Our side (`<<<<<<<`).
     Ours,
+    /// The common ancestor (`|||||||`, diff3 style).
     Base,
+    /// Their side (`>>>>>>>`).
     Theirs,
 }
 
@@ -524,6 +531,7 @@ fn unterminated(start: usize) -> ConflictError {
 
 /// How a [`ConflictView`] lays out the sides.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ConflictLayout {
     /// Side by side when every column gets at least 20 cells of text,
     /// stacked otherwise (the default).

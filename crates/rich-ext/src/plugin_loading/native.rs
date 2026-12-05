@@ -18,7 +18,7 @@ use rich_plugin_api::abi::{
     read_descriptor,
 };
 
-use super::{AbiBackend, LoadError, MAX_OUTPUT_BYTES, RuntimeKind, RuntimePlugin};
+use super::{AbiBackend, CallError, LoadError, MAX_OUTPUT_BYTES, RuntimeKind, RuntimePlugin};
 
 /// A loaded library and its functions. The vtable's pointers are only valid
 /// while `_library` is loaded, which is why they live together.
@@ -28,23 +28,24 @@ struct NativeBackend {
 }
 
 impl AbiBackend for NativeBackend {
-    fn call(&self, capability: usize, input: &str, width: u32) -> Result<String, String> {
+    fn call(&self, capability: usize, input: &str, width: u32) -> Result<String, CallError> {
         let mut output = AbiOutput::empty();
         // SAFETY: the vtable came from a descriptor whose ABI version matched,
         // the library is loaded, and `input` outlives the call.
         let status =
             unsafe { (self.vtable.call)(capability, AbiStr::new(input), width, &mut output) };
         let text = if output.ptr.is_null() {
-            Err("the plugin returned no output".to_string())
+            Err(CallError::new("the plugin returned no output"))
         } else if output.len > MAX_OUTPUT_BYTES {
-            Err(format!(
+            Err(CallError::new(format!(
                 "the plugin returned {} bytes; at most {MAX_OUTPUT_BYTES} are accepted",
                 output.len
-            ))
+            )))
         } else {
             // SAFETY: the plugin hands over `len` initialised bytes at `ptr`.
             let bytes = unsafe { std::slice::from_raw_parts(output.ptr, output.len) };
-            String::from_utf8(bytes.to_vec()).map_err(|_| "the plugin returned non-UTF-8".into())
+            String::from_utf8(bytes.to_vec())
+                .map_err(|_| CallError::new("the plugin returned non-UTF-8"))
         };
         if !output.ptr.is_null() {
             // SAFETY: the output came from this plugin's call; freed once.
@@ -52,7 +53,7 @@ impl AbiBackend for NativeBackend {
         }
         match (status, text) {
             (STATUS_OK, text) => text,
-            (_, Ok(message)) => Err(message),
+            (_, Ok(message)) => Err(CallError::new(message)),
             (_, Err(error)) => Err(error),
         }
     }
@@ -66,7 +67,7 @@ pub fn load_native(path: &Path) -> Result<RuntimePlugin, LoadError> {
     // system library paths instead of opening this file.
     let path = std::fs::canonicalize(path).map_err(|error| LoadError::Io {
         path: path.to_path_buf(),
-        message: error.to_string(),
+        source: std::sync::Arc::new(error),
     })?;
     // SAFETY: loading runs the library's initialisers. The caller chose this
     // file; that is the trust decision (see docs/PLUGINS.md).

@@ -216,7 +216,7 @@ What counts as a library frame:
 
 ### Your own trace format
 
-Each language is a `TraceParser`. Add one with `Parsers::with_parser`; it is
+Each language is a `TraceParser`. Add one with `Parsers::parser`; it is
 tried before the built-in parsers:
 
 ```rust

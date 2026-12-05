@@ -78,14 +78,20 @@ pub fn resolve_style(style: &Style, theme: &TerminalTheme) -> (ColorTriplet, Col
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum Deficiency {
+    /// Red-weak or red-blind (protanomaly, protanopia).
     Protan,
+    /// Green-weak or green-blind (deuteranomaly, deuteranopia).
     Deutan,
+    /// Blue-weak or blue-blind (tritanomaly, tritanopia).
     Tritan,
 }
 
 impl Deficiency {
+    /// Every deficiency, in order.
     pub const ALL: [Deficiency; 3] = [Deficiency::Protan, Deficiency::Deutan, Deficiency::Tritan];
+    /// The lowercase name: `protan`, `deutan` or `tritan`.
     pub fn name(self) -> &'static str {
         match self {
             Deficiency::Protan => "protanopia",
@@ -313,9 +319,13 @@ pub fn suggest_color(fg: ColorTriplet, bg: ColorTriplet, min_ratio: f64) -> Opti
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum Severity {
+    /// Fails the contrast WCAG asks for.
     Error,
+    /// Close to failing.
     Warning,
+    /// Worth knowing.
     Info,
 }
 
@@ -323,16 +333,33 @@ pub enum Severity {
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(tag = "kind", rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum FindingKind {
     /// The style's text contrast is under the minimum ratio.
-    LowContrast { ratio: f64, fg: String, bg: String },
+    LowContrast {
+        /// The WCAG contrast ratio.
+        ratio: f64,
+        /// The foreground.
+        fg: String,
+        /// The background.
+        bg: String,
+    },
     /// Two styles differ only by colour.
-    ColorOnlyDistinction { a: String, b: String },
+    ColorOnlyDistinction {
+        /// One style's colour.
+        a: String,
+        /// The other style's colour.
+        b: String,
+    },
     /// Two styles look alike under a colour vision deficiency.
     ColorBlindConfusable {
+        /// One style's colour.
         a: String,
+        /// The other style's colour.
         b: String,
+        /// The deficiency under which they look alike.
         deficiency: Deficiency,
+        /// How far apart they still are (CIEDE2000).
         delta_e: f64,
     },
 }
@@ -340,15 +367,21 @@ pub enum FindingKind {
 /// One problem in a theme.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct Finding {
+    /// The theme style the finding is about.
     pub style_name: String,
+    /// What is wrong.
     pub kind: FindingKind,
+    /// How serious it is.
     pub severity: Severity,
+    /// A way to fix it, for people.
     pub suggestion: String,
 }
 
 /// What [`check_theme`] checks against.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct CheckOptions {
     /// Terminal palettes to resolve colours against (default: rich's white
     /// export theme and Monokai, a dark one).
@@ -363,6 +396,46 @@ pub struct CheckOptions {
     /// Groups of style names that must stay distinguishable from each other.
     /// Names missing from the theme are skipped.
     pub groups: Vec<Vec<String>>,
+}
+
+impl CheckOptions {
+    /// Set `backgrounds`: terminal palettes to resolve colours against
+    /// (default: rich's white export theme and Monokai, a dark one).
+    #[must_use]
+    pub fn backgrounds(mut self, backgrounds: Vec<TerminalTheme>) -> Self {
+        self.backgrounds = backgrounds;
+        self
+    }
+
+    /// Set `min_ratio`: minimum contrast (WCAG AA for normal text: 4.5).
+    #[must_use]
+    pub fn min_ratio(mut self, min_ratio: f64) -> Self {
+        self.min_ratio = min_ratio;
+        self
+    }
+
+    /// Set `error_ratio`: below this the finding is an error rather than a
+    /// warning (3.0, the WCAG AA minimum for large text, which terminal text
+    /// never is).
+    #[must_use]
+    pub fn error_ratio(mut self, error_ratio: f64) -> Self {
+        self.error_ratio = error_ratio;
+        self
+    }
+
+    /// Set `cvd_threshold`: CIEDE2000 below which a simulated pair is confusable.
+    #[must_use]
+    pub fn cvd_threshold(mut self, cvd_threshold: f64) -> Self {
+        self.cvd_threshold = cvd_threshold;
+        self
+    }
+
+    /// Set `groups`: groups of style names that must stay distinguishable from each other.
+    #[must_use]
+    pub fn groups(mut self, groups: Vec<Vec<String>>) -> Self {
+        self.groups = groups;
+        self
+    }
 }
 
 impl Default for CheckOptions {
@@ -536,11 +609,13 @@ impl Finding {
 }
 
 /// A table of findings, then a summary line.
+#[derive(Debug)]
 pub struct ContrastReport<'a> {
     findings: &'a [Finding],
 }
 
 impl<'a> ContrastReport<'a> {
+    /// A view of `findings`.
     pub fn new(findings: &'a [Finding]) -> Self {
         Self { findings }
     }

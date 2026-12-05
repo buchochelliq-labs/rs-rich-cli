@@ -4,7 +4,7 @@
 //! executable, so it lives with that executable.
 
 use rich_ext::cli_doc::ArgSpec;
-use rich_ext::encoding::Encoding;
+use rich_ext::encoding::{Encoding, ParseEncodingError};
 
 /// Options owned by the extension layer; the executable supplies input/mode facts.
 #[derive(Default, Clone)]
@@ -49,7 +49,8 @@ impl CliExtensions {
                 self.encoding = Some(
                     rest.next()
                         .ok_or("--encoding requires an encoding name")?
-                        .parse()?,
+                        .parse()
+                        .map_err(|error: ParseEncodingError| error.to_string())?,
                 )
             }
             _ => return Ok(false),

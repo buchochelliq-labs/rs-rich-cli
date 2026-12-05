@@ -95,6 +95,10 @@ pub enum Presentation {
 }
 
 /// A value that renders as labelled fields. `#[derive(RichRecord)]` implements it.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait RichRecord {
     /// The title (a type's `#[rich(title)]`, or an enum's variant name) and
     /// the fields, in display order.

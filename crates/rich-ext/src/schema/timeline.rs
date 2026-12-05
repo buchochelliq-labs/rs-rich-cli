@@ -1,4 +1,4 @@
-//! A schema's evolution over versions (#347), on a
+//! A schema's evolution over versions, on a
 //! [`Timeline`](crate::chart::Timeline).
 
 use rich::{Console, ConsoleOptions, Renderable, Segment, Text, Tree};
@@ -163,7 +163,7 @@ impl SchemaTimeline {
     }
 
     /// The [`Timeline`] drawn, its styles resolved through `console`'s
-    /// theme: at most [`MAX_ROWS`] rows (rendering counts the rest on a
+    /// theme: at most 200 rows (rendering counts the rest on a
     /// line under it).
     pub fn timeline(&self, console: &Console) -> Timeline {
         let mut timeline = Timeline::new()

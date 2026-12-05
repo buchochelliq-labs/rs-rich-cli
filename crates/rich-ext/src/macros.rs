@@ -1,6 +1,6 @@
 //! Convenience macros. Private: the macros are exported at the crate root,
 //! and the print helpers they call are [`stdio`](crate::stdio) (and, for
-//! `rich_dbg!`, the hidden `__private::dbg_line`) since 0.1.0 (#952 item 18).
+//! `rich_dbg!`, the hidden `__private::dbg_line`) since 0.1.0.
 //!
 //! - [`rich_table!`](crate::rich_table), [`rich_panel!`](crate::rich_panel),
 //!   [`rich_tree!`](crate::rich_tree) and [`rich_progress!`](crate::rich_progress)

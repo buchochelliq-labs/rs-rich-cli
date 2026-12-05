@@ -57,13 +57,13 @@ use crate::frame::{Change, Frame, Placement, PlacementSource, plan_graphics};
 
 pub(crate) use screen::char_width;
 pub use screen::{
-    Cell, PaintStats, PaintStrategy, Painter, PremeasuredCell, PremeasuredCellError,
-    PremeasuredError, Rect, Screen, TextRun,
+    Cell, PaintStats, PaintStrategy, Painter, ParsePaintStrategyError, PremeasuredCell,
+    PremeasuredCellError, PremeasuredError, Rect, Screen, TextRun,
 };
 
 /// Drawing straight into a [`Screen`]'s cells: rs-rich-ext's fast path.
 ///
-/// rich renders to [`Segment`]s, each owning its text and a [`Style`]
+/// rich renders to [`Segment`]s, each owning its text and a [`Style`](rich::Style)
 /// (whose colours own their names), and a [`Screen`] turns those back into
 /// cells. rich's path is the faithful one, and stays the reference: rich's
 /// public types are unchanged. A renderable that also implements `Draw`
@@ -94,6 +94,10 @@ pub use screen::{
 /// rich_path.write_lines(rect, &console.render_lines(&chart, &options, false));
 /// assert_eq!(fast.lines(), rich_path.lines());
 /// ```
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait Draw: Renderable {
     /// Draw into `rect` of `screen`, rendered with `options` (its width and
     /// height are the rectangle's): the cells `screen.write_lines(rect,
@@ -158,6 +162,7 @@ pub fn sanitize_line(line: &mut [Segment]) {
 
 /// Where a [`Surface`] draws.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Viewport {
     /// The whole terminal, on the alternate screen: what was there before
     /// comes back when the surface finishes.
@@ -193,6 +198,16 @@ pub struct Surface<W: Write> {
     terminal_scroll: Option<bool>,
     /// `TMUX` was set when the surface was made.
     under_tmux: bool,
+}
+
+impl<W: Write> std::fmt::Debug for Surface<W> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Surface")
+            .field("screen", &self.screen)
+            .field("painter", &self.painter)
+            .field("viewport", &self.viewport)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Surface<io::Stdout> {
@@ -358,10 +373,12 @@ impl<W: Write> Surface<W> {
         &self.screen
     }
 
+    /// The writer the surface paints to.
     pub fn writer(&self) -> &W {
         &self.writer
     }
 
+    /// The writer the surface paints to, mutably.
     pub fn writer_mut(&mut self) -> &mut W {
         &mut self.writer
     }
@@ -600,6 +617,15 @@ pub struct Drawing<'a> {
     graphics: Option<&'a dyn PlacementSource>,
     damage: Vec<Rect>,
     cursor: Option<(u16, u16)>,
+}
+
+impl std::fmt::Debug for Drawing<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Drawing")
+            .field("damage", &self.damage)
+            .field("cursor", &self.cursor)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Drawing<'_> {

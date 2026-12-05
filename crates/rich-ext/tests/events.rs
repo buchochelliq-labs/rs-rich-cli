@@ -44,10 +44,7 @@ fn narrow_typed_events_preserve_values_without_hidden_clock() {
             )]),
         )
         .view(EventView::Expanded)
-        .context(EventContext {
-            severity: Some(Severity::Warn),
-            ..Default::default()
-        });
+        .context(EventContext::default().severity(Some(Severity::Warn)));
     assert!(text(&e, 80).contains("NaN"));
     assert!(text(&e, 80).contains("inf"));
     for width in [1, 2, 20, 80] {
@@ -86,10 +83,7 @@ fn destination_exports_keep_themed_severity_and_order() {
         .field("second", Value::Integer(2))
         .field("first", Value::Integer(1))
         .field_order(vec!["first".into()])
-        .context(EventContext {
-            severity: Some(Severity::Error),
-            ..Default::default()
-        });
+        .context(EventContext::default().severity(Some(Severity::Error)));
     let segments = target.segments(&event);
     let html =
         rich::export::export_html_inline(&segments, &rich::terminal_theme::DEFAULT_TERMINAL_THEME);

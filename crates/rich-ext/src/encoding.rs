@@ -7,16 +7,26 @@ use std::io::{Error, ErrorKind, Result};
 
 /// Supported explicit text encodings. All decoding is strict.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Encoding {
+    /// UTF-8; a byte-order mark is skipped.
     Utf8,
     /// Requires a UTF-16 byte-order mark.
     Utf16,
+    /// UTF-16, little-endian.
     Utf16Le,
+    /// UTF-16, big-endian.
     Utf16Be,
 }
 
+message_error!(
+    /// Why a string is not an [`Encoding`] name.
+    ParseEncodingError,
+    pub(crate)
+);
+
 impl std::str::FromStr for Encoding {
-    type Err = String;
+    type Err = ParseEncodingError;
 
     fn from_str(name: &str) -> std::result::Result<Self, Self::Err> {
         match name.to_ascii_lowercase().as_str() {
@@ -24,9 +34,9 @@ impl std::str::FromStr for Encoding {
             "utf-16" => Ok(Self::Utf16),
             "utf-16le" => Ok(Self::Utf16Le),
             "utf-16be" => Ok(Self::Utf16Be),
-            _ => Err(format!(
+            _ => Err(ParseEncodingError::new(format!(
                 "unsupported encoding {name:?}; use utf-8, utf-16, utf-16le or utf-16be"
-            )),
+            ))),
         }
     }
 }

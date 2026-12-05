@@ -1,13 +1,13 @@
 //! Inspect text one grapheme cluster at a time.
 //!
 //! [`UnicodeView`] splits text into grapheme clusters with the core's
-//! [`split_graphemes`](rich::cells::split_graphemes) and shows one row per
+//! [`split_graphemes`] and shows one row per
 //! cluster: its byte offset, the cluster itself, its code points, its UTF-8
 //! bytes, its cell width, an escape form and a short [`Kind`] label from a
 //! small hand-written classifier. Controls are always rows of their own and
 //! display as Unicode control pictures (`␊`), or `^J` on ASCII-only consoles.
 //! Bidirectional formatting controls (U+202E and friends, see
-//! [`is_bidi_control`](crate::sanitize::is_bidi_control)) are rows of their
+//! [`is_bidi_control`]) are rows of their
 //! own too, of kind [`Kind::Bidi`], and display as escapes (`\u{202e}`), so
 //! they cannot reorder the table ("Trojan Source").
 //! A summary line follows the table. Below [`FULL_LAYOUT_WIDTH`] columns (or
@@ -48,6 +48,7 @@ use crate::sanitize::is_bidi_control;
 
 /// The label of a cluster.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Kind {
     /// A C0 or C1 control, or DEL.
     Control,
@@ -179,6 +180,7 @@ pub fn control_picture(c: char, ascii: bool) -> Option<String> {
 
 /// One grapheme cluster, or one invalid UTF-8 sequence.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Cluster {
     /// Byte offset in the input.
     pub offset: usize,
@@ -269,11 +271,17 @@ impl Cluster {
 
 /// Totals over the whole input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub struct Summary {
+    /// UTF-8 bytes.
     pub bytes: usize,
+    /// Unicode code points.
     pub code_points: usize,
+    /// Grapheme clusters (what a reader counts as characters).
     pub graphemes: usize,
+    /// Terminal cells, as rich measures them.
     pub cells: usize,
+    /// Invalid UTF-8 byte runs.
     pub invalid: usize,
 }
 

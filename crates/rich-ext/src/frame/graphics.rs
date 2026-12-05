@@ -8,6 +8,10 @@ use rich::Segment;
 use super::{Change, Frame};
 
 /// Something a terminal graphics protocol draws on a frame's cells.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait Graphic: Send + Sync + fmt::Debug {
     /// What is drawn: two graphics with one key draw the same pixels.
     fn key(&self) -> u64;
@@ -45,11 +49,17 @@ pub trait Graphic: Send + Sync + fmt::Debug {
 /// the animation frame that shows.
 #[derive(Clone, Debug)]
 pub struct Placement {
+    /// The top row.
     pub row: usize,
+    /// The left column.
     pub column: usize,
+    /// The width in cells.
     pub cols: usize,
+    /// The height in cells.
     pub rows: usize,
+    /// What is drawn.
     pub graphic: Arc<dyn Graphic>,
+    /// The animation frame shown (0 for a still graphic).
     pub frame: usize,
 }
 
@@ -103,6 +113,10 @@ impl Placement {
 /// assets, the cells tagged `rich.micro`), may swap cells for others of the
 /// same width before the frame is built ([`PlacementSource::prepare`]), and
 /// releases what the terminal holds when the view closes.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait PlacementSource: Send + Sync {
     /// Swap cells of one painted line for others of the same width before
     /// the frame is built (for example, a micro asset's fallback cells for
@@ -181,6 +195,7 @@ pub struct GraphicsPlan {
 }
 
 impl GraphicsPlan {
+    /// Whether the plan draws or deletes nothing.
     pub fn is_empty(&self) -> bool {
         self.repaint.is_empty() && self.draw.is_empty()
     }

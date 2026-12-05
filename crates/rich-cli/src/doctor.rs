@@ -205,18 +205,18 @@ fn report(args: &[String]) -> Result<(serde_json::Value, Report, bool), String> 
     let console = builder.build();
     let resolved = render_target::observe(
         &console,
-        &Overrides {
-            width: settings["width"].as_u64().map(|v| v as usize),
-            height: settings["height"].as_u64().map(|v| v as usize),
-            color: (settings["no_color"].is_boolean()
-                || std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty()))
-            .then(|| {
-                ColorDepth::from_color_system(
-                    console.color_system().filter(|_| !console.no_color()),
-                )
-            }),
-            ..Default::default()
-        },
+        &Overrides::default()
+            .width(settings["width"].as_u64().map(|v| v as usize))
+            .height(settings["height"].as_u64().map(|v| v as usize))
+            .color(
+                (settings["no_color"].is_boolean()
+                    || std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty()))
+                .then(|| {
+                    ColorDepth::from_color_system(
+                        console.color_system().filter(|_| !console.no_color()),
+                    )
+                }),
+            ),
     );
     let provenance: serde_json::Map<String, serde_json::Value> =
         render_target::provenance(&resolved)
@@ -235,12 +235,10 @@ fn report(args: &[String]) -> Result<(serde_json::Value, Report, bool), String> 
     // users call; config width, height and no_color are its overrides.
     let capabilities = Capabilities::detect_with(
         &SystemEnvironment,
-        &Overrides {
-            width: settings["width"].as_u64().map(|v| v as usize),
-            height: settings["height"].as_u64().map(|v| v as usize),
-            color: no_color.then_some(ColorDepth::None),
-            ..Default::default()
-        },
+        &Overrides::default()
+            .width(settings["width"].as_u64().map(|v| v as usize))
+            .height(settings["height"].as_u64().map(|v| v as usize))
+            .color(no_color.then_some(ColorDepth::None)),
     );
     let mut capabilities = capabilities;
     if no_color {

@@ -440,6 +440,7 @@ fn file_status_name(status: FileStatus) -> &'static str {
         FileStatus::Renamed => "renamed",
         FileStatus::Copied => "copied",
         FileStatus::Binary => "binary",
+        _ => "modified",
     }
 }
 
@@ -892,11 +893,9 @@ impl TestSuite {
         cases: Option<&Bound<'_, PyAny>>,
         duration: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Self> {
-        let mut suite = CoreSuite {
-            name,
-            duration: common::opt_seconds(duration)?,
-            ..CoreSuite::default()
-        };
+        let mut suite = CoreSuite::default();
+        suite.name = name;
+        suite.duration = common::opt_seconds(duration)?;
         if let Some(cases) = cases {
             for case in cases.try_iter()? {
                 suite
@@ -956,10 +955,8 @@ impl TestRun {
         suites: Option<&Bound<'_, PyAny>>,
         duration: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Self> {
-        let mut run = CoreRun {
-            duration: common::opt_seconds(duration)?,
-            ..CoreRun::default()
-        };
+        let mut run = CoreRun::default();
+        run.duration = common::opt_seconds(duration)?;
         if let Some(suites) = suites {
             for suite in suites.try_iter()? {
                 run.suites

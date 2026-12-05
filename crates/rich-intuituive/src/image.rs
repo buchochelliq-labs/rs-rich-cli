@@ -71,6 +71,7 @@ impl ImagePresentation {
             Graphics::Kitty => Pixels::Kitty,
             Graphics::Iterm => Pixels::Iterm,
             Graphics::Sixel => Pixels::Sixel,
+            _ => Pixels::Cells,
         };
         let mut formats = PixelFormats::cells();
         if features.unicode_placeholders.value {

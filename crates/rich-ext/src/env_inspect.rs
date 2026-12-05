@@ -336,15 +336,23 @@ impl Renderable for EnvView {
 
 /// What a path is on disk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PathKind {
+    /// A directory.
     Directory,
     /// A file or anything else that is not a directory.
     NotADirectory,
+    /// Nothing at that path.
     Missing,
 }
 
 /// Looks paths up on a filesystem.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait FsProbe {
+    /// What `path` is.
     fn kind(&self, path: &Path) -> PathKind;
 }
 
@@ -370,9 +378,13 @@ impl FsProbe for RealFs {
 
 /// The verdict on one PATH entry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PathStatus {
+    /// A directory that exists.
     Ok,
+    /// Nothing at that path.
     Missing,
+    /// Something that is not a directory.
     NotADirectory,
     /// The same as the entry with this 1-based index.
     Duplicate(usize),
@@ -403,7 +415,9 @@ impl PathStatus {
 pub struct PathEntry {
     /// 1-based position.
     pub index: usize,
+    /// The entry as written.
     pub entry: String,
+    /// What it is on disk.
     pub status: PathStatus,
 }
 
@@ -414,7 +428,7 @@ pub struct PathView {
     value: String,
     separator: char,
     case_insensitive: bool,
-    probe: Box<dyn FsProbe + Send>,
+    probe: Box<dyn FsProbe + Send + Sync>,
 }
 
 impl std::fmt::Debug for PathView {
@@ -452,8 +466,9 @@ impl PathView {
         ))
     }
 
-    /// Look entries up with `probe` instead of the real filesystem.
-    pub fn probe(mut self, probe: impl FsProbe + Send + 'static) -> Self {
+    /// Look entries up with `probe` instead of the real filesystem. A probe
+    /// is `Send + Sync`, so the view is too.
+    pub fn probe(mut self, probe: impl FsProbe + Send + Sync + 'static) -> Self {
         self.probe = Box::new(probe);
         self
     }

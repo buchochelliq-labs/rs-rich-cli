@@ -13,10 +13,7 @@ use rich_ext::plugin_loading::{WasmLimits, load_wasm_bytes};
 const FUEL: u64 = 5_000_000;
 
 fuzz_target!(|data: &[u8]| {
-    let limits = WasmLimits {
-        fuel: FUEL,
-        ..WasmLimits::default()
-    };
+    let limits = WasmLimits::default().fuel(FUEL);
     if let Ok(plugin) = load_wasm_bytes(data, Path::new("fuzz.wasm"), &limits) {
         for capability in 0..plugin.abi().capabilities.len() {
             let _ = plugin.call(capability, "fuzz input", 40);

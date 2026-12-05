@@ -21,6 +21,7 @@ use rich::text::Text;
 /// **Divergence:** no stack frames / source code (Rust errors don't expose
 /// them). Pair with `std::backtrace::Backtrace` at the call site if you want a
 /// frame list. See docs/DIVERGENCES.md #19.
+#[derive(Debug)]
 pub struct Traceback {
     message: String,
     causes: Vec<String>,

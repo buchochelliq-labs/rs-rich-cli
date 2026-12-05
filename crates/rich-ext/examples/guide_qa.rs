@@ -17,7 +17,9 @@ use rich_ext::qa::explain::{ExplanationView, explain};
 use rich_ext::qa::fuzz::{Case, GenOptions, Invariants, Rendered, fuzz_with};
 use rich_ext::qa::lint::{LintOptions, LintReport, lint, lint_markup};
 use rich_ext::qa::matrix::{self, CapabilityProfile, Fixture};
-use rich_ext::qa::profile::{AllocStats, Profile, ProfileOptions, ProfileReport, Timing, profile};
+use rich_ext::qa::profile::{
+    AllocStats, FrameCost, Profile, ProfileOptions, ProfileReport, Timing, profile,
+};
 use rich_ext::qa::screenshot::{Approvals, Matrix, Screenshot};
 use rich_ext::qa::stress::{StressOptions, stress};
 use rich_ext::target::{RenderTarget, TargetKind};
@@ -161,38 +163,32 @@ fn synthetic_profile() -> Profile {
                 .collect::<Vec<_>>(),
         )
     };
-    Profile {
-        width: 60,
-        iterations: 50,
-        measure_time: micros(&[11, 12, 12, 13, 19]),
-        render_time: micros(&[58, 61, 62, 64, 90]),
-        segments: 118,
-        lines: 9,
-        cells: 540,
-        bytes: 1_392,
-        frame: Some(rich_ext::qa::profile::FrameCost {
-            width: 60,
-            height: 10,
-            time: micros(&[70, 72, 75, 77, 101]),
-            bytes: 1_486,
-        }),
-        allocations: Some(AllocStats {
-            allocations: 412,
-            deallocations: 409,
-            bytes: 38_016,
-            live_bytes: 96,
-        }),
-    }
+    // A record `profile` would return, built by hand.
+    let mut frame = FrameCost::default();
+    (frame.width, frame.height, frame.bytes) = (60, 10, 1_486);
+    frame.time = micros(&[70, 72, 75, 77, 101]);
+    let mut allocations = AllocStats::default();
+    (allocations.allocations, allocations.deallocations) = (412, 409);
+    (allocations.bytes, allocations.live_bytes) = (38_016, 96);
+    let mut profile = Profile::default();
+    (profile.width, profile.iterations) = (60, 50);
+    profile.measure_time = micros(&[11, 12, 12, 13, 19]);
+    profile.render_time = micros(&[58, 61, 62, 64, 90]);
+    (
+        profile.segments,
+        profile.lines,
+        profile.cells,
+        profile.bytes,
+    ) = (118, 9, 540, 1_392);
+    profile.frame = Some(frame);
+    profile.allocations = Some(allocations);
+    profile
 }
 
 // --8<-- [start:fuzz]
 fn show_fuzz(console: &Console) {
     // Every node kind, widths 4 to 40.
-    let options = GenOptions {
-        min_width: 4,
-        max_width: 40,
-        ..GenOptions::default()
-    };
+    let options = GenOptions::default().min_width(4).max_width(40);
     // The default invariants, plus one of our own.
     let invariants = Invariants::default().custom("no-tabs", |r: &Rendered<'_>| {
         match r.lines.iter().position(|line| line.contains('\t')) {
@@ -246,10 +242,7 @@ fn record_bench(path: &Path) -> std::io::Result<()> {
 }
 
 fn show_comparison(console: &Console, baseline: &BenchRun, candidate: &BenchRun) -> bool {
-    let options = CompareOptions {
-        threshold_pct: 10.0,
-        ..CompareOptions::default()
-    };
+    let options = CompareOptions::default().threshold_pct(10.0);
     let comparison = compare(baseline, candidate, &options);
     console.print(&ComparisonView::new(&comparison));
     comparison.has_regressions()
@@ -258,16 +251,12 @@ fn show_comparison(console: &Console, baseline: &BenchRun, candidate: &BenchRun)
 
 /// Made-up measurements for the screenshot.
 fn synthetic_runs() -> (BenchRun, BenchRun) {
-    let m = |name: &str, mean: f64, stddev: f64| Measurement {
-        name: name.into(),
-        samples: 200,
-        mean,
-        median: mean,
-        stddev,
-        p95: mean * 1.08,
-        min: mean * 0.93,
-        max: mean * 1.2,
-        unit: "ns".into(),
+    let m = |name: &str, mean: f64, stddev: f64| {
+        let mut m = Measurement::default();
+        (m.name, m.samples, m.unit) = (name.into(), 200, "ns".into());
+        (m.mean, m.median, m.stddev) = (mean, mean, stddev);
+        (m.p95, m.min, m.max) = (mean * 1.08, mean * 0.93, mean * 1.2);
+        m
     };
     let baseline = BenchRun::new(vec![
         m("table@80", 41_200.0, 900.0),

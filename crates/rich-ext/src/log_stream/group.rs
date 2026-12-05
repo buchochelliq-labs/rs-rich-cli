@@ -12,6 +12,7 @@ use crate::event::{Severity, StructuredEvent, Value, theme_style};
 
 /// What records are grouped by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum GroupBy {
     /// A trace id: `trace_id`, `traceId`, `trace.id`, `dd.trace_id`, …
     Trace,
@@ -59,6 +60,7 @@ const CORRELATION_KEYS: &[&str] = &[
 ];
 
 impl GroupBy {
+    /// Every grouping, in order.
     pub const ALL: [GroupBy; 3] = [GroupBy::Trace, GroupBy::Span, GroupBy::Correlation];
 
     /// `trace`, `span` or `correlation`.
@@ -137,14 +139,18 @@ impl fmt::Display for GroupBy {
 }
 
 impl FromStr for GroupBy {
-    type Err = String;
+    type Err = super::FilterError;
 
     /// `trace`, `span` or `correlation`.
-    fn from_str(name: &str) -> Result<GroupBy, String> {
+    fn from_str(name: &str) -> Result<GroupBy, super::FilterError> {
         GroupBy::ALL
             .into_iter()
             .find(|by| by.name() == name)
-            .ok_or_else(|| format!("unknown grouping {name:?} (trace, span, correlation)"))
+            .ok_or_else(|| {
+                super::FilterError::new(format!(
+                    "unknown grouping {name:?} (trace, span, correlation)"
+                ))
+            })
     }
 }
 
@@ -190,6 +196,7 @@ impl LevelCounts {
         self.none
     }
 
+    /// Records at every level.
     pub fn total(&self) -> usize {
         self.counts.iter().sum::<usize>() + self.none
     }
@@ -257,9 +264,11 @@ fn plural(count: usize, one: &str, many: &str) -> String {
 
 /// The records that share an id (or have none).
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Group {
     /// The id; `None` for the records without one.
     pub key: Option<String>,
+    /// The records, in order.
     pub records: Vec<Record>,
 }
 
@@ -321,6 +330,7 @@ pub struct Groups {
 }
 
 impl Groups {
+    /// Records grouped `by` an id, none yet.
     pub fn new(by: GroupBy) -> Groups {
         Groups {
             by,
@@ -330,6 +340,7 @@ impl Groups {
         }
     }
 
+    /// What the records are grouped by.
     pub fn by(&self) -> GroupBy {
         self.by
     }
@@ -361,6 +372,7 @@ impl Groups {
         self.groups.len()
     }
 
+    /// Whether no record has been added.
     pub fn is_empty(&self) -> bool {
         self.groups.is_empty()
     }
@@ -379,8 +391,11 @@ impl Groups {
 /// 2.100s`, or just the id while records are still arriving
 /// ([`levels`](Self::levels) `None`).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct GroupHeader {
+    /// What the group's records share.
     pub by: GroupBy,
+    /// The id; `None` for the records without one.
     pub key: Option<String>,
     /// The group's records at each level, when they are all known.
     pub levels: Option<LevelCounts>,
@@ -523,18 +538,22 @@ impl Summary {
         self.folded += repeats;
     }
 
+    /// How many records were read.
     pub fn records_read(&self) -> usize {
         self.read
     }
 
+    /// How many records were shown (after filtering).
     pub fn records_shown(&self) -> usize {
         self.levels.total()
     }
 
+    /// The shown records at each level.
     pub fn levels(&self) -> &LevelCounts {
         &self.levels
     }
 
+    /// How many repeated records were folded into the one before them.
     pub fn repeats_folded(&self) -> usize {
         self.folded
     }

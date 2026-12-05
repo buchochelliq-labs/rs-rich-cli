@@ -15,6 +15,7 @@ const INLINE_LIMIT: usize = 40;
 /// Overrides for a [`TableView`].
 #[derive(Clone, Debug, Default)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct TableOptions {
     /// Show only these columns, in this order.
     pub columns: Option<Vec<String>>,
@@ -32,6 +33,15 @@ pub struct TableOptions {
 }
 
 impl TableOptions {
+    /// Set `headers`: header text per column key (default: the key).
+    pub fn headers(mut self, headers: HashMap<String, String>) -> Self {
+        self.headers = headers;
+        self
+    }
+}
+
+impl TableOptions {
+    /// The defaults: every column, no title, no limits.
     pub fn new() -> Self {
         Self::default()
     }
@@ -50,14 +60,17 @@ impl TableOptions {
         self.justify.insert(column.into(), justify);
         self
     }
+    /// Set the table's title.
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = Some(title.into());
         self
     }
+    /// Show at most `max_rows` rows.
     pub fn max_rows(mut self, max_rows: usize) -> Self {
         self.max_rows = Some(max_rows);
         self
     }
+    /// Shorten strings longer than `max_string` characters.
     pub fn max_string(mut self, max_string: usize) -> Self {
         self.max_string = Some(max_string);
         self
@@ -89,6 +102,7 @@ pub struct TableView<'a> {
 }
 
 impl<'a> TableView<'a> {
+    /// A table of `node`'s records.
     pub fn new(node: impl Into<Cow<'a, Node>>) -> Self {
         TableView {
             node: node.into(),
@@ -116,14 +130,17 @@ impl<'a> TableView<'a> {
         self.options = self.options.justify(column, justify);
         self
     }
+    /// Set the table's title.
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.options = self.options.title(title);
         self
     }
+    /// Show at most `max_rows` rows.
     pub fn max_rows(mut self, max_rows: usize) -> Self {
         self.options = self.options.max_rows(max_rows);
         self
     }
+    /// Shorten strings longer than `max_string` characters.
     pub fn max_string(mut self, max_string: usize) -> Self {
         self.options = self.options.max_string(max_string);
         self

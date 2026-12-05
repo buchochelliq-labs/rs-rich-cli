@@ -11,6 +11,7 @@
 
 /// How detailed a world map is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum MapResolution {
     /// Natural Earth's 1:110m coastlines, simplified to about 1,200 points:
     /// enough for a map up to about 80 cells wide.

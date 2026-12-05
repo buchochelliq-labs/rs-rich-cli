@@ -30,7 +30,17 @@ pub struct EventLayer {
     close: bool,
 }
 
+impl std::fmt::Debug for EventLayer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EventLayer")
+            .field("open", &self.open)
+            .field("close", &self.close)
+            .finish_non_exhaustive()
+    }
+}
+
 impl EventLayer {
+    /// A layer sending each event, with its spans, to `sink`.
     pub fn new(sink: Arc<dyn EventSink>) -> Self {
         Self {
             sink,

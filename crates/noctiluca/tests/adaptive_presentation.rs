@@ -619,10 +619,9 @@ fn adapted_source_width_floor_tracks_views_and_adaptation_without_changing_termi
             },
             rich_intuituive::ImagePresentation::new(
                 rich_intuituive::Pixels::Kitty,
-                rich_intuituive::KittyFeatures {
-                    unicode_placeholders: true,
-                    native_animation: true,
-                },
+                rich_intuituive::KittyFeatures::default()
+                    .unicode_placeholders(true)
+                    .native_animation(true),
                 rich_intuituive::PixelFormats::cells().with(rich_intuituive::Pixels::Kitty),
             ),
         )
@@ -910,10 +909,9 @@ fn captured_native_figure_pixels_cover_broad_screen_cells_and_keep_action() {
         },
         rich_intuituive::ImagePresentation::new(
             rich_intuituive::Pixels::Kitty,
-            rich_intuituive::KittyFeatures {
-                unicode_placeholders: true,
-                native_animation: true,
-            },
+            rich_intuituive::KittyFeatures::default()
+                .unicode_placeholders(true)
+                .native_animation(true),
             rich_intuituive::PixelFormats::cells().with(rich_intuituive::Pixels::Kitty),
         ),
     )

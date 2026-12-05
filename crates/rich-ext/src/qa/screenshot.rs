@@ -36,6 +36,7 @@ use crate::testing::RenderSnapshot;
 
 /// Which configurations to render. Every combination is captured.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Matrix {
     /// Default `[40, 80, 120]`: narrow, standard and wide terminals.
     pub widths: Vec<usize>,
@@ -74,26 +75,31 @@ impl Matrix {
             ..Matrix::default()
         }
     }
+    /// Set the widths rendered at.
     #[must_use]
     pub fn widths(mut self, widths: impl Into<Vec<usize>>) -> Self {
         self.widths = widths.into();
         self
     }
+    /// Set the colour depths rendered at.
     #[must_use]
     pub fn color(mut self, color: impl Into<Vec<ColorDepth>>) -> Self {
         self.color = color.into();
         self
     }
+    /// Set whether to render with Unicode, without it, or both.
     #[must_use]
     pub fn unicode(mut self, unicode: impl Into<Vec<bool>>) -> Self {
         self.unicode = unicode.into();
         self
     }
+    /// Set whether hyperlinks are on.
     #[must_use]
     pub fn hyperlinks(mut self, on: bool) -> Self {
         self.hyperlinks = on;
         self
     }
+    /// Set the terminal height, or `None` for as tall as needed.
     #[must_use]
     pub fn height(mut self, height: Option<usize>) -> Self {
         self.height = height;
@@ -103,6 +109,7 @@ impl Matrix {
     pub fn len(&self) -> usize {
         self.widths.len() * self.color.len() * self.unicode.len()
     }
+    /// Whether the matrix has no configuration (a dimension is empty).
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
@@ -110,6 +117,7 @@ impl Matrix {
 
 /// How a shot is stored in its approval file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Encoding {
     /// Plain text, stored as is.
     Plain,
@@ -184,17 +192,23 @@ impl Encoding {
 
 /// One rendered configuration.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Shot {
     /// `name@80.truecolor.unicode`.
     pub key: String,
     /// The capture name (the approval subdirectory).
     pub name: String,
+    /// The width it was rendered at.
     pub width: usize,
+    /// The colour depth.
     pub color: ColorDepth,
+    /// Whether Unicode was on.
     pub unicode: bool,
+    /// How the approved file stores the text.
     pub encoding: Encoding,
     /// Plain text for colour `none`, ANSI otherwise; no trailing newline.
     pub text: String,
+    /// The render, for structural comparison.
     pub snapshot: RenderSnapshot,
 }
 
@@ -238,6 +252,7 @@ impl Shot {
 }
 
 /// Captures screenshots.
+#[derive(Debug)]
 pub struct Screenshot;
 
 impl Screenshot {
@@ -273,7 +288,9 @@ impl Screenshot {
 
 /// A shot that differs from its approved file.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Mismatch {
+    /// The shot's key (`name@80.truecolor.unicode`).
     pub key: String,
     /// The approved file.
     pub path: PathBuf,
@@ -281,6 +298,7 @@ pub struct Mismatch {
     pub approved: String,
     /// The new render.
     pub actual: String,
+    /// How the approved file stores the text.
     pub encoding: Encoding,
 }
 
@@ -297,6 +315,7 @@ impl Mismatch {
 
 /// What [`Approvals::check`] found.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Outcome {
     /// Keys equal to their approved file.
     pub matched: Vec<String>,
@@ -387,6 +406,7 @@ impl Approvals {
         self
     }
 
+    /// The directory approved files live in.
     pub fn dir(&self) -> &Path {
         &self.dir
     }

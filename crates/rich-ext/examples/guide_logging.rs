@@ -278,10 +278,7 @@ fn main() {
             .keywords(["DEPLOY", "ROLLBACK"]); // replaces the HTTP-method list
         let event =
             StructuredEvent::new(Message::Literal("DEPLOY [bold]v2.4.1[/] to 3 hosts".into()))
-                .context(EventContext {
-                    severity: Some(Severity::Warn),
-                    ..Default::default()
-                });
+                .context(EventContext::default().severity(Some(Severity::Warn)));
         console.print(&handler.render(&event));
         // --8<-- [end:options]
     });
@@ -315,17 +312,13 @@ fn main() {
                     Value::String("gzip".into()),
                 ]),
             )
-            .context(EventContext {
-                timestamp: Some("2026-09-23T12:00:00Z".into()),
-                severity: Some(Severity::Info),
-                target: Some("http".into()),
-                source: Some(SourceLocation {
-                    path: "src/server.rs".into(),
-                    line: 88,
-                    column: None,
-                }),
-                ..Default::default()
-            });
+            .context(
+                EventContext::default()
+                    .timestamp(Some("2026-09-23T12:00:00Z".into()))
+                    .severity(Some(Severity::Info))
+                    .target(Some("http".into()))
+                    .source(Some(SourceLocation::new("src/server.rs", 88))),
+            );
 
         console.print(&event); // compact: one line, fields as key=value
         console.print(
@@ -343,10 +336,7 @@ fn main() {
         use rich_ext::diagnostic::{Diagnostic, Location};
 
         let event = StructuredEvent::new(Message::Markup("[bold]config reload[/] rejected".into()))
-            .context(EventContext {
-                severity: Some(Severity::Error),
-                ..Default::default()
-            })
+            .context(EventContext::default().severity(Some(Severity::Error)))
             .diagnostic(
                 Diagnostic::error("unknown key `prot`")
                     .code("CFG002")

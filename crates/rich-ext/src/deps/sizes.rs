@@ -1,4 +1,4 @@
-//! Artifact sizes (#706): what each crate adds to a build, from a Cargo
+//! Artifact sizes: what each crate adds to a build, from a Cargo
 //! target directory or from cargo-bloat, as bars and a table.
 //!
 //! [`Sizes::from_target_dir`] reads one profile's directory (`target/debug`,
@@ -78,6 +78,7 @@ pub const MAX_DEP_INFO: u64 = 16 * 1024 * 1024;
 
 /// What an artifact is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum ArtifactKind {
     /// A Rust library: the `.rlib`.
     Lib,
@@ -136,6 +137,7 @@ impl ArtifactKind {
 
 /// One crate's (or binary's) size.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SizeEntry {
     /// The crate's name, or the binary's.
     pub name: String,
@@ -143,7 +145,9 @@ pub struct SizeEntry {
     pub version: Option<String>,
     /// Cargo's package id, when the artifact was matched to one.
     pub id: Option<String>,
+    /// What kind of artifact it is.
     pub kind: ArtifactKind,
+    /// Its size in bytes.
     pub bytes: u64,
     /// The bytes of the package's source files, when measured.
     pub source_bytes: Option<u64>,
@@ -178,6 +182,7 @@ impl SizeEntry {
 
 /// Where the sizes came from.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SizeSource {
     /// A profile directory of a target directory.
     TargetDir {
@@ -190,7 +195,9 @@ pub enum SizeSource {
     },
     /// cargo-bloat's measure of one binary.
     Bloat {
+        /// The binary's file size, when cargo-bloat gives it.
         file_size: Option<u64>,
+        /// The size of its `.text` section, when cargo-bloat gives it.
         text_size: Option<u64>,
     },
     /// Entries built by the caller.
@@ -200,6 +207,7 @@ pub enum SizeSource {
 /// How [`Sizes::from_target_dir`] reads a target directory.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct SizeOptions {
     /// The profile: `dev` (the default, `debug/`), `release`, `test`,
     /// `bench`, or a custom profile's name. Without one, `debug/` is read
@@ -1048,6 +1056,7 @@ pub struct SizeReport {
 }
 
 impl SizeReport {
+    /// A report of `sizes`.
     pub fn new(sizes: Sizes) -> Self {
         SizeReport {
             sizes,
@@ -1063,6 +1072,7 @@ impl SizeReport {
         self
     }
 
+    /// The sizes reported.
     pub fn sizes(&self) -> &Sizes {
         &self.sizes
     }

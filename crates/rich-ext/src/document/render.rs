@@ -48,6 +48,7 @@ const MIN_CONTENT: usize = 12;
 /// highlighting), and no fence renderers.
 #[derive(Clone)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct RenderOptions {
     /// `true`: a link's text carries an OSC 8 hyperlink. `false`: the target
     /// is written out after the text, `text (https://…)`, as `rich -m` does
@@ -63,6 +64,15 @@ pub struct RenderOptions {
     pub fences: Vec<Arc<dyn FenceRenderer>>,
     /// The justification of paragraphs; `None` is left.
     pub justify: Option<Justify>,
+}
+
+impl RenderOptions {
+    /// Set `fences`: renderers asked first for code blocks with a language
+    /// (Mermaid, DOT), as `Markdown::fence_renderer` asks them for fences.
+    pub fn fences(mut self, fences: Vec<Arc<dyn FenceRenderer>>) -> Self {
+        self.fences = fences;
+        self
+    }
 }
 
 impl Default for RenderOptions {

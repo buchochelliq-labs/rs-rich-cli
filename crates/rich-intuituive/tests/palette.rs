@@ -98,11 +98,9 @@ fn every_builtin_theme_passes_the_contrast_check() {
             .filter(|(n, _)| TEXT.contains(&n.as_str()))
             .cloned();
         let checked = rich::Theme::from_styles(styles, false).unwrap();
-        let options = CheckOptions {
-            backgrounds: vec![terminal],
-            groups: Vec::new(),
-            ..CheckOptions::default()
-        };
+        let options = CheckOptions::default()
+            .backgrounds(vec![terminal])
+            .groups(Vec::new());
         let errors: Vec<_> = check_theme(&checked, &options)
             .into_iter()
             .filter(|f| f.severity == Severity::Error)

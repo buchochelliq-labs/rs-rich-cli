@@ -85,6 +85,7 @@ pub const GITHUB_COMMENT_LIMIT: usize = 65_536;
 
 /// How a [`Panel`] is written.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PanelStyle {
     /// A blockquote, the title in bold on its first line (the default).
     #[default]
@@ -160,6 +161,10 @@ impl GfmOptions {
 ///
 /// Implemented for the core renderables this module reads (see the
 /// [module documentation](self)); [`Plain`] wraps any other renderable.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait ToGfm {
     /// The Markdown block for `self`, without a trailing newline.
     fn to_gfm(&self, exporter: &GfmExporter) -> String;
@@ -179,6 +184,14 @@ pub trait ToGfm {
 pub struct GfmExporter {
     console: Console,
     options: GfmOptions,
+}
+
+impl std::fmt::Debug for GfmExporter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GfmExporter")
+            .field("options", &self.options)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Default for GfmExporter {
@@ -1058,6 +1071,12 @@ impl ToGfm for Renderables {
 /// ```
 pub struct Plain<'a>(pub &'a dyn Renderable);
 
+impl std::fmt::Debug for Plain<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Plain").finish_non_exhaustive()
+    }
+}
+
 impl ToGfm for Plain<'_> {
     fn to_gfm(&self, exporter: &GfmExporter) -> String {
         exporter.plain(self.0)
@@ -1065,6 +1084,7 @@ impl ToGfm for Plain<'_> {
 }
 
 /// Fenced code with an info string, for [`GfmDocument::push`].
+#[derive(Debug)]
 pub struct Code<'a> {
     /// The code.
     pub code: &'a str,
@@ -1079,6 +1099,7 @@ impl ToGfm for Code<'_> {
 }
 
 /// Markdown written as it is, for [`GfmDocument::push`].
+#[derive(Debug)]
 pub struct MarkdownSource<'a>(pub &'a str);
 
 impl ToGfm for MarkdownSource<'_> {
@@ -1168,7 +1189,7 @@ mod syntax_export {
 ///     "<details><summary>CI</summary>\n\nall green\n\n</details>\n\n```sql\nSELECT 1\n```\n"
 /// );
 /// ```
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct GfmDocument {
     exporter: GfmExporter,
     blocks: Vec<String>,

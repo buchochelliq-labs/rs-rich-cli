@@ -1,14 +1,23 @@
 //! Shared cell-aware overflow, preserving resolved segment styles.
 use rich::{Justify, Overflow, Segment, Style, Text, Theme};
+/// What happens to a line wider than its space.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum OverflowPolicy {
+    /// Wrap at word boundaries; a word wider than the space is cropped.
     Wrap,
+    /// Wrap, breaking a word wider than the space.
     #[default]
     Fold,
+    /// Keep one line, cropped.
     Crop,
+    /// Keep one line, cropped with an ellipsis.
     Ellipsis,
+    /// Keep one line, as wide as it is.
     Visible,
 }
+/// `segments` laid out in lines of at most `width` cells by `policy`,
+/// their styles kept (control segments dropped).
 pub fn fit_segments(
     segments: &[Segment],
     width: usize,

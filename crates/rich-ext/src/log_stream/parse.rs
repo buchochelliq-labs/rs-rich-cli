@@ -25,6 +25,10 @@ use super::{LEVEL_KEYS, MESSAGE_KEYS, Record, TIME_KEYS};
 use crate::event::{Severity, Value};
 
 /// Reads one log format.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait LineParser: Send + Sync {
     /// The name `--parser` and [`Parsers::only`] know it by, and the
     /// [`Record::format`] it gives.
@@ -45,7 +49,7 @@ fn answers(parser: &dyn LineParser, name: &str) -> bool {
 }
 
 /// An ordered set of parsers: the first that reads a line wins. See the
-/// [module docs](self) for the built-in ones.
+/// [module docs](crate::log_stream) for the built-in ones.
 pub struct Parsers {
     parsers: Vec<Box<dyn LineParser>>,
 }
@@ -84,7 +88,7 @@ impl Parsers {
 
     /// Try `parser` before the others.
     #[must_use]
-    pub fn with_parser(mut self, parser: impl LineParser + 'static) -> Parsers {
+    pub fn parser(mut self, parser: impl LineParser + 'static) -> Parsers {
         self.parsers.insert(0, Box::new(parser));
         self
     }
@@ -596,6 +600,7 @@ impl LineParser for AccessLog {
 /// Reads a JSON value: an object's keys are the fields, in order, and any
 /// other value is the message, as compact JSON.
 #[cfg(feature = "data")]
+#[cfg_attr(docsrs, doc(cfg(feature = "data")))]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct JsonParser;
 
@@ -708,6 +713,7 @@ impl Assembler {
     /// The continuation lines a record keeps by default.
     pub const CONTINUATION_LIMIT: usize = 1_000;
 
+    /// An assembler reading lines with `parsers`.
     pub fn new(parsers: Parsers) -> Assembler {
         Assembler {
             parsers,
@@ -726,6 +732,7 @@ impl Assembler {
         self
     }
 
+    /// The parsers lines are read with.
     pub fn parsers(&self) -> &Parsers {
         &self.parsers
     }
@@ -1035,7 +1042,7 @@ mod tests {
                     .then(|| Record::new("upper").field("message", string(line)))
             }
         }
-        let parsers = Parsers::new().with_parser(Upper);
+        let parsers = Parsers::new().parser(Upper);
         assert_eq!(parsers.parse("ERROR BOOM").unwrap().format, "upper");
         assert_eq!(Parsers::new().parse("ERROR BOOM").unwrap().format, "level");
         let only = Parsers::new().only(&["logfmt", "nope"]);

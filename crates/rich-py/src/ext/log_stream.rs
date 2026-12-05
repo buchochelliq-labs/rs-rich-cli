@@ -477,11 +477,9 @@ impl LogGroupHeader {
             Some(records) => {
                 let records: PyResult<Vec<CoreRecord>> =
                     records.try_iter()?.map(|item| record_arg(&item?)).collect();
-                Group {
-                    key,
-                    records: records?,
-                }
-                .header(by)
+                let mut group = Group::default();
+                (group.key, group.records) = (key, records?);
+                group.header(by)
             }
             None => GroupHeader::streaming(by, key),
         };

@@ -19,7 +19,7 @@ use super::*;
 use rich::{Style, Text};
 use rich_ext::a11y::{AccessibilityPolicy, SymbolSet};
 use rich_ext::capabilities::SystemEnvironment;
-use rich_ext::cli_doc::{ArgSpec, CommandSpec, Shell};
+use rich_ext::cli_doc::{ArgSpec, CommandSpec, ParseShellError, Shell};
 use rich_ext::hyperlink::Hyperlinker;
 use rich_ext::workflow::{CommandRecord, CommandStatus};
 use std::time::Duration;
@@ -418,7 +418,9 @@ fn parse_args(args: &[String]) -> Result<Command, String> {
                 );
             };
             Ok(Command::Init(InitArgs {
-                shell: shell.parse()?,
+                shell: shell
+                    .parse()
+                    .map_err(|error: ParseShellError| error.to_string())?,
                 completions,
                 marks,
                 status,
@@ -942,6 +944,7 @@ fn init_script(args: &InitArgs) -> String {
         Shell::Zsh => zsh_script(args, completions),
         Shell::Fish => fish_script(args, completions),
         Shell::PowerShell => powershell_script(args, completions),
+        _ => bash_script(args, completions),
     }
 }
 

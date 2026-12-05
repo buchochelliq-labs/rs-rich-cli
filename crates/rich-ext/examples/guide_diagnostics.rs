@@ -102,12 +102,12 @@ impl TraceParser for TinyParser {
         for line in lines {
             let (function, place) = line.trim().strip_prefix("at ")?.split_once(" (")?;
             let (path, line) = place.trim_end_matches(')').rsplit_once(':')?;
-            trace.frames.push(Frame {
-                function: Some(function.into()),
-                path: Some(path.into()),
-                line: line.parse().ok(),
-                ..Frame::default()
-            });
+            trace.frames.push(
+                Frame::default()
+                    .function(Some(function.into()))
+                    .path(Some(path.into()))
+                    .line(line.parse().ok()),
+            );
         }
         trace.frames.reverse(); // most recent call last, like every parser
         Some(trace)
@@ -265,7 +265,7 @@ fn main() {
 
     shots.shot("trace-custom", 70, |console| {
         // --8<-- [start:parser-use]
-        let parsers = Parsers::new().with_parser(TinyParser);
+        let parsers = Parsers::new().parser(TinyParser);
         let text =
             "tiny error: out of cheese\n  at brew (src/pot.tiny:9)\n  at main (src/main.tiny:2)";
         let trace = parsers.parse(text).expect("TinyParser detects it");

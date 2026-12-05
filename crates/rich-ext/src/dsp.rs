@@ -373,7 +373,7 @@ pub fn mix() -> Mix {
 /// A sum of sources: see [`mix`].
 #[derive(Default)]
 pub struct Mix {
-    parts: Vec<(f64, Box<dyn Iterator<Item = f64> + Send>)>,
+    parts: Vec<(f64, Box<dyn Iterator<Item = f64> + Send + Sync>)>,
 }
 
 impl std::fmt::Debug for Mix {
@@ -389,9 +389,14 @@ impl Mix {
         Mix::default()
     }
 
-    /// Add `source`, scaled by `gain`.
+    /// Add `source`, scaled by `gain`. A source is `Send + Sync`, so a mix
+    /// is too.
     #[must_use]
-    pub fn add(mut self, gain: f64, source: impl Iterator<Item = f64> + Send + 'static) -> Self {
+    pub fn add(
+        mut self,
+        gain: f64,
+        source: impl Iterator<Item = f64> + Send + Sync + 'static,
+    ) -> Self {
         self.parts.push((gain, Box::new(source)));
         self
     }
@@ -502,6 +507,7 @@ pub fn note_hz(note: &str) -> Option<f64> {
 /// assert_eq!(NoteTable::ScopeTui.hz("A"), Some(27.5));
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum NoteTable {
     /// Equal temperament, A4 at 440 Hz, octave 4 by default: exact
     /// ([`note_hz`]).

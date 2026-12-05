@@ -1,4 +1,4 @@
-//! Copy rendered output as Markdown, HTML or plain text (#370).
+//! Copy rendered output as Markdown, HTML or plain text.
 //!
 //! [`markdown_export`](crate::markdown_export) writes Markdown from a
 //! renderable you hold. This module starts from what is already rendered:
@@ -62,6 +62,7 @@ use crate::surface::{Rect, Screen};
 
 /// The format a copy is written in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum CopyAs {
     /// The lines as shown, trailing spaces trimmed.
     #[default]
@@ -74,6 +75,7 @@ pub enum CopyAs {
 
 /// What part of a [`Screen`] to copy.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Selection {
     /// Every cell.
     All,
@@ -82,7 +84,12 @@ pub enum Selection {
     /// A stream, as a mouse drag selects text: from `start` to the end of
     /// its row, the rows between, and the start of `end`'s row to `end`,
     /// inclusive. `(column, row)`; the two may come in either order.
-    Range { start: (u16, u16), end: (u16, u16) },
+    Range {
+        /// Where the selection starts, as `(column, row)`.
+        start: (u16, u16),
+        /// Where it ends, inclusive.
+        end: (u16, u16),
+    },
 }
 
 impl CopyAs {

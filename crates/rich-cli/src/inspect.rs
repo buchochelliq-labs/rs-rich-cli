@@ -241,7 +241,9 @@ impl DataOptions {
             // transform; here a stage is named after the flag, as the others
             // are, so a failure reads `--transform NAME failed: …`.
             for name in &self.transforms {
-                let transform = registry.text_pipeline([name.as_str()])?;
+                let transform = registry
+                    .text_pipeline([name.as_str()])
+                    .map_err(|error| error.name().to_string())?;
                 pipeline.push(
                     format!("--transform {}", crate::controls::shown(name)),
                     Box::new(Unnested(transform)),
@@ -341,7 +343,7 @@ pub(crate) fn route(format: InputFormat, content: &str, resource: Option<&str>) 
         Some(Format::Xml) => Route::Syntax("xml"),
         Some(Format::Ini) => Route::Syntax("ini"),
         Some(Format::Dotenv) => Route::Syntax("bash"),
-        None => Route::Text,
+        _ => Route::Text,
     }
 }
 

@@ -8,6 +8,7 @@ use rich::{Color, Style, Theme};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum SymbolSet {
     /// A symbol and a word: `✔ ok`.
     #[default]
@@ -22,12 +23,19 @@ pub enum SymbolSet {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum Status {
+    /// It worked.
     Ok,
+    /// It worked, with a warning.
     Warning,
+    /// It failed.
     Error,
+    /// Information.
     Info,
+    /// Not finished yet.
     Pending,
+    /// Not run.
     Skipped,
 }
 
@@ -98,6 +106,7 @@ impl Status {
 ///   `no-animation`, `high-contrast`, `compact`, `monochrome`, plus a symbol
 ///   set: `ascii-symbols` or `word-symbols`. Unknown items are ignored and
 ///   listed in [`AccessibilityPolicy::warnings`].
+#[non_exhaustive]
 pub struct AccessibilityPolicy {
     /// Prefer dense layouts (less padding, fewer blank lines).
     pub compact: bool,
@@ -115,6 +124,36 @@ pub struct AccessibilityPolicy {
     pub status_symbols: SymbolSet,
     /// `RICH_A11Y` items that were not understood.
     pub warnings: Vec<String>,
+}
+
+impl AccessibilityPolicy {
+    /// Set `compact`: prefer dense layouts (less padding, fewer blank lines).
+    #[must_use]
+    pub fn compact(mut self, compact: bool) -> Self {
+        self.compact = compact;
+        self
+    }
+
+    /// Set `no_animation`: never animate.
+    #[must_use]
+    pub fn no_animation(mut self, no_animation: bool) -> Self {
+        self.no_animation = no_animation;
+        self
+    }
+
+    /// Set `status_symbols`: how statuses are marked.
+    #[must_use]
+    pub fn status_symbols(mut self, status_symbols: SymbolSet) -> Self {
+        self.status_symbols = status_symbols;
+        self
+    }
+
+    /// Set `warnings`: `RICH_A11Y` items that were not understood.
+    #[must_use]
+    pub fn warnings(mut self, warnings: Vec<String>) -> Self {
+        self.warnings = warnings;
+        self
+    }
 }
 
 impl AccessibilityPolicy {

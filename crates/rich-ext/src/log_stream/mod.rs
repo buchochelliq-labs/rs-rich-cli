@@ -1,5 +1,5 @@
 //! Log streams: records read from JSON Lines or plain-text logs, then
-//! filtered, collapsed and grouped (#724).
+//! filtered, collapsed and grouped.
 //!
 //! A [`Record`] is one entry of a log: its fields under the names the input
 //! gave them, in input order, and any lines that followed it that no parser
@@ -71,6 +71,7 @@ pub use collapse::{Collapser, Push, Repeat};
 pub use filter::{Filter, FilterError, LevelFilter, Op, Predicate, severity_of};
 pub use group::{Group, GroupBy, GroupHeader, Groups, LevelCounts, Summary};
 #[cfg(feature = "data")]
+#[cfg_attr(docsrs, doc(cfg(feature = "data")))]
 pub use parse::JsonParser;
 pub use parse::{
     AccessLog, Assembled, Assembler, LevelLine, LineParser, Logfmt, Parsers, Timestamped,
@@ -98,6 +99,7 @@ pub const STYLES: &[(&str, &str)] = &[
 
 /// One entry of a log stream. See the [module docs](self).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Record {
     /// The fields under the names the input gave them, in input order. A
     /// line no parser read has one, `message`.
@@ -256,11 +258,11 @@ impl Record {
     ///
     /// let event = StructuredEvent::new(Message::Literal("connected".into()))
     ///     .field("port", Value::Unsigned(5432))
-    ///     .context(EventContext {
-    ///         severity: Some(Severity::Warn),
-    ///         target: Some("db::pool".into()),
-    ///         ..Default::default()
-    ///     });
+    ///     .context(
+    ///         EventContext::default()
+    ///             .severity(Some(Severity::Warn))
+    ///             .target(Some("db::pool".into())),
+    ///     );
     /// let record = Record::from_event(&event);
     /// assert_eq!(record.message().as_deref(), Some("connected"));
     /// assert_eq!(record.severity(), Some(Severity::Warn));

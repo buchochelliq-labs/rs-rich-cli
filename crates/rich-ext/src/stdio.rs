@@ -1,7 +1,6 @@
 //! Printing renderables to standard output and standard error, what the
 //! print macros (`rich_println!`, `rich_eprintln!`, `rich_trace!`,
-//! `rich_dbg!`) call. Public (as `rich_ext::macros`' functions were until
-//! 0.1.0, #952 item 18) for printing a renderable without a macro.
+//! `rich_dbg!`) call, public for printing a renderable without a macro.
 //!
 //! ```no_run
 //! use rich::Text;

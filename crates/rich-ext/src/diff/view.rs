@@ -15,7 +15,9 @@ use super::{Layout, style};
 /// Which side of a diff.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
+    /// The old side.
     Old,
+    /// The new side.
     New,
 }
 

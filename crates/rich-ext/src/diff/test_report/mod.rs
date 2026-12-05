@@ -33,9 +33,13 @@ fn inert(text: &str) -> String {
 
 /// How a test case ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum Status {
+    /// The case passed.
     Passed,
+    /// The case failed (an assertion, or an error).
     Failed,
+    /// The case was skipped or ignored.
     Skipped,
     /// An error outside the assertion (JUnit `<error>`).
     Errored,
@@ -62,18 +66,27 @@ impl Status {
 
 /// One test case.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Case {
+    /// The case's name.
     pub name: String,
+    /// Its class or module (JUnit's `classname`, a Rust test's module path).
     pub classname: String,
+    /// How it ended.
     pub status: Status,
+    /// How long it ran, when reported.
     pub duration: Option<Duration>,
     /// The failure, error or skip message.
     pub message: Option<String>,
     /// The failure body (a stack trace or assertion detail).
     pub details: Option<String>,
+    /// What it wrote to stdout, when captured.
     pub stdout: Option<String>,
+    /// What it wrote to stderr, when captured.
     pub stderr: Option<String>,
+    /// The expected value of a failed comparison, when the runner reports it.
     pub expected: Option<String>,
+    /// The actual value of a failed comparison, when the runner reports it.
     pub actual: Option<String>,
 }
 
@@ -110,18 +123,27 @@ impl Case {
 
 /// A suite of cases.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Suite {
+    /// The suite's name.
     pub name: String,
+    /// Its cases, in order.
     pub cases: Vec<Case>,
+    /// How long it ran, when reported.
     pub duration: Option<Duration>,
 }
 
 /// Counts of each status.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Totals {
+    /// Cases that passed.
     pub passed: usize,
+    /// Cases that failed an assertion.
     pub failed: usize,
+    /// Cases that ended in an error.
     pub errored: usize,
+    /// Cases that were skipped.
     pub skipped: usize,
 }
 
@@ -141,6 +163,7 @@ impl Totals {
 }
 
 impl Suite {
+    /// Each status's count over the suite's cases.
     pub fn totals(&self) -> Totals {
         let mut t = Totals::default();
         for case in &self.cases {
@@ -159,16 +182,33 @@ impl Suite {
 
 /// A whole test run.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct TestRun {
+    /// The suites, in order.
     pub suites: Vec<Suite>,
+    /// How long the whole run took, when reported.
     pub duration: Option<Duration>,
 }
 
 /// Why test results did not parse.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TestParseError {
+    /// The format being read (`junit`, `libtest-json`, …).
     pub format: &'static str,
+    /// What went wrong.
     pub message: String,
+}
+
+impl TestParseError {
+    /// `format`'s results did not parse, for `message`'s reason. A
+    /// [`TestAdapter`] outside this crate builds its errors with this.
+    pub fn new(format: &'static str, message: impl Into<String>) -> Self {
+        TestParseError {
+            format,
+            message: message.into(),
+        }
+    }
 }
 
 impl fmt::Display for TestParseError {
@@ -180,6 +220,10 @@ impl std::error::Error for TestParseError {}
 
 /// A test-result format. Implement it to feed [`TestReport`] from another
 /// runner.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait TestAdapter {
     /// The format's name.
     fn name(&self) -> &'static str;
@@ -188,6 +232,7 @@ pub trait TestAdapter {
 }
 
 impl TestRun {
+    /// Each status's count over every suite.
     pub fn totals(&self) -> Totals {
         let mut t = Totals::default();
         for case in self.suites.iter().flat_map(|s| &s.cases) {
@@ -263,6 +308,7 @@ pub struct TestReport {
 }
 
 impl TestReport {
+    /// A report of `run`.
     pub fn new(run: TestRun) -> Self {
         TestReport {
             run,

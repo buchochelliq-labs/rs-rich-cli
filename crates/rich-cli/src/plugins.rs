@@ -414,6 +414,7 @@ fn entries() -> Vec<Entry> {
                         match runtime.kind() {
                             RuntimeKind::Native => "C",
                             RuntimeKind::Wasm => "WASM",
+                            _ => "runtime",
                         },
                         runtime.abi().abi_major,
                         runtime.abi().abi_minor

@@ -71,12 +71,11 @@ impl Constraint {
         preferred: Option<usize>,
         flex: Option<usize>,
     ) -> PyResult<Self> {
-        let inner = CoreConstraint {
-            min,
-            max,
-            preferred,
-            flex: flex.unwrap_or(if preferred.is_some() { 0 } else { 1 }),
-        };
+        let inner = CoreConstraint::default()
+            .min(min)
+            .max(max)
+            .preferred(preferred)
+            .flex(flex.unwrap_or(if preferred.is_some() { 0 } else { 1 }));
         inner.validate().map_err(constraint_error)?;
         Ok(Constraint { inner })
     }

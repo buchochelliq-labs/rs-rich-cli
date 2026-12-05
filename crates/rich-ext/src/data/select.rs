@@ -4,13 +4,17 @@ use super::{Node, Path};
 
 /// A compile or evaluation failure.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SelectError {
+    /// What went wrong.
     pub message: String,
     /// The 1-based character column of the offending character.
     pub column: Option<usize>,
 }
 
 impl SelectError {
+    /// An error saying `message`, at the 1-based character `column` when
+    /// known.
     pub fn new(message: impl Into<String>, column: Option<usize>) -> Self {
         SelectError {
             message: message.into(),
@@ -31,13 +35,21 @@ impl fmt::Display for SelectError {
 impl std::error::Error for SelectError {}
 
 /// A compiled expression.
-pub trait Selector {
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
+pub trait Selector: Send + Sync {
     /// The selected nodes with their paths, in the expression's order.
     fn select<'a>(&self, root: &'a Node) -> Result<Vec<(Path, &'a Node)>, SelectError>;
 }
 
 /// An expression language.
-pub trait SelectorBackend {
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
+pub trait SelectorBackend: Send + Sync {
     /// The name it registers under (`jsonpath`).
     fn name(&self) -> &str;
     /// Compile `expr`.
@@ -66,6 +78,14 @@ pub trait SelectorBackend {
 /// with the built-in `JsonPath` backend.
 pub struct Selectors {
     backends: Vec<Box<dyn SelectorBackend>>,
+}
+
+impl std::fmt::Debug for Selectors {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Selectors")
+            .field("backends", &self.names())
+            .finish()
+    }
 }
 
 impl Default for Selectors {
@@ -121,6 +141,7 @@ impl Selectors {
 }
 
 #[cfg(feature = "jsonpath")]
+#[cfg_attr(docsrs, doc(cfg(feature = "jsonpath")))]
 pub use jsonpath::{JsonPath, JsonPathSelector};
 
 #[cfg(feature = "jsonpath")]

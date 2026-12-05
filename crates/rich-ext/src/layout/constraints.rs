@@ -1,10 +1,49 @@
 //! Bounded allocation independent of the faithful core ratio resolver.
+/// How much of an axis a layout node asks for: a minimum, an optional
+/// maximum, and either a preferred size (a fixed or content request) or a
+/// flex weight (a share of what is left).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Constraint {
+    /// The fewest cells.
     pub min: usize,
+    /// The most cells, if bounded.
     pub max: Option<usize>,
+    /// A fixed or content request; `flex` must then be 0.
     pub preferred: Option<usize>,
+    /// The share of the space left after the requests, relative to the
+    /// others'; positive when there is no preferred size.
     pub flex: usize,
+}
+
+impl Constraint {
+    /// Set `min`: the fewest cells.
+    #[must_use]
+    pub fn min(mut self, min: usize) -> Self {
+        self.min = min;
+        self
+    }
+
+    /// Set `max`: the most cells, if bounded.
+    #[must_use]
+    pub fn max(mut self, max: Option<usize>) -> Self {
+        self.max = max;
+        self
+    }
+
+    /// Set `preferred`: a fixed or content request.
+    #[must_use]
+    pub fn preferred(mut self, preferred: Option<usize>) -> Self {
+        self.preferred = preferred;
+        self
+    }
+
+    /// Set `flex`: the share of the space left after the requests, relative to the others'.
+    #[must_use]
+    pub fn flex(mut self, flex: usize) -> Self {
+        self.flex = flex;
+        self
+    }
 }
 impl Default for Constraint {
     fn default() -> Self {
@@ -17,6 +56,7 @@ impl Default for Constraint {
     }
 }
 impl Constraint {
+    /// A request for `size` cells, with no flex.
     pub fn fixed(size: usize) -> Self {
         Self {
             preferred: Some(size),
@@ -24,6 +64,8 @@ impl Constraint {
             ..Self::default()
         }
     }
+    /// Check the bounds: `min` at most `max`, a preferred size within them
+    /// and no flex, or else a positive flex weight.
     pub fn validate(&self) -> Result<(), ConstraintError> {
         if self.max.is_some_and(|m| m < self.min) {
             return Err(ConstraintError::InvalidBounds);
@@ -41,17 +83,28 @@ impl Constraint {
         Ok(())
     }
 }
+/// How [`allocate`] shared out the cells.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Allocation {
+    /// Each constraint's size, in order.
     pub sizes: Vec<usize>,
+    /// The cells left over.
     pub padding: usize,
+    /// The constraints given less than they preferred (or their minimum),
+    /// by index.
     pub relaxed: Vec<usize>,
 }
+/// Why a [`Constraint`] is invalid or could not be allocated.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ConstraintError {
+    /// `min` is above `max`.
     InvalidBounds,
+    /// The preferred size is outside `min..=max`.
     InvalidPreference,
+    /// A preferred size with flex, or neither.
     InvalidWeight,
+    /// The sizes overflowed.
     ArithmeticOverflow,
 }
 impl std::fmt::Display for ConstraintError {
@@ -92,6 +145,11 @@ fn proportional(total: usize, weights: &[usize]) -> Result<Vec<usize>, Constrain
     }
     Ok(sizes)
 }
+/// Share `total` cells among `constraints`: each gets its preferred size
+/// (or minimum), then flex shares out what is left by weight, up to each
+/// maximum. When the requests do not fit, they shrink towards their
+/// minimums in proportion to their slack; when the minimums do not fit,
+/// they are shared in proportion to the minimums.
 pub fn allocate(total: usize, constraints: &[Constraint]) -> Result<Allocation, ConstraintError> {
     for c in constraints {
         c.validate()?;

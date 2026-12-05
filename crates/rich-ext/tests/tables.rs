@@ -33,13 +33,13 @@ fn jobs() -> StreamingTable<&'static str> {
     table
 }
 
-fn stats(frames: u64, rows_prepared: u64, rows_rendered: u64, relayouts: u64) -> RenderStats {
-    RenderStats {
-        frames,
-        rows_prepared,
-        rows_rendered,
-        relayouts,
-    }
+fn stats(stats: RenderStats) -> (u64, u64, u64, u64) {
+    (
+        stats.frames,
+        stats.rows_prepared,
+        stats.rows_rendered,
+        stats.relayouts,
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -67,33 +67,33 @@ fn only_changed_rows_are_rendered_again() {
     let console = plain(40);
     let mut table = jobs();
     console.render_export(&table);
-    assert_eq!(table.stats(), stats(1, 3, 3, 1));
+    assert_eq!(stats(table.stats()), (1, 3, 3, 1));
 
     // Nothing changed: every row comes from the cache.
     console.render_export(&table);
-    assert_eq!(table.stats(), stats(2, 3, 3, 1));
+    assert_eq!(stats(table.stats()), (2, 3, 3, 1));
 
     // One cell of one row, no wider than before: that row alone.
     assert!(table.update_cell(&"build", 2, Value::Int(80)));
     let out = console.render_export(&table);
-    assert_eq!(table.stats(), stats(3, 4, 4, 1));
+    assert_eq!(stats(table.stats()), (3, 4, 4, 1));
     assert!(out.contains("│ build │ running │   80 │"), "{out}");
 
     // Writing the same value is not a change.
     assert!(table.update_cell(&"build", 2, Value::Int(80)));
     assert!(!table.upsert("test", ["test".into(), "queued".into(), Value::Null]));
     console.render_export(&table);
-    assert_eq!(table.stats(), stats(4, 4, 4, 1));
+    assert_eq!(stats(table.stats()), (4, 4, 4, 1));
 
     // A new row that fits the widths renders alone.
     assert!(table.upsert("docs", ["docs".into(), "queued".into(), Value::Null]));
     console.render_export(&table);
-    assert_eq!(table.stats(), stats(5, 5, 5, 1));
+    assert_eq!(stats(table.stats()), (5, 5, 5, 1));
 
     // A row that widens a column changes every row's layout.
     table.update_cell(&"test", 1, "waiting for runner");
     let out = console.render_export(&table);
-    assert_eq!(table.stats(), stats(6, 6, 9, 2));
+    assert_eq!(stats(table.stats()), (6, 6, 9, 2));
     assert_eq!(
         out,
         "\
@@ -111,7 +111,7 @@ fn only_changed_rows_are_rendered_again() {
     // Removing the widest row narrows the column again.
     assert!(table.remove(&"test").is_some());
     let out = console.render_export(&table);
-    assert_eq!(table.stats(), stats(7, 6, 12, 3));
+    assert_eq!(stats(table.stats()), (7, 6, 12, 3));
     assert!(out.starts_with("┏━━━━━━━┳━━━━━━━━━┳━━━━━━┓\n"), "{out}");
 
     // A different width is a relayout too.
@@ -239,7 +239,7 @@ fn tail_window_keeps_the_last_rows_and_counts_the_rest() {
     table.upsert("docs", ["docs".into(), "queued".into(), Value::Null]);
     let out = console.render_export(&table);
     assert!(out.starts_with("… 2 earlier rows\n"), "{out}");
-    assert_eq!(table.stats(), stats(1, 1, 1, 0));
+    assert_eq!(stats(table.stats()), (1, 1, 1, 0));
 
     table.set_window(Window::Head(1));
     assert_eq!(
@@ -311,7 +311,7 @@ fn sorting_a_stream_reorders_cached_rows_without_rendering_them() {
     table.set_sort([SortKey::desc(0)]);
     let out = console.render_export(&table);
     // `job ▼` is no wider than the job names, so no row renders again.
-    assert_eq!(table.stats(), stats(2, 3, 3, 1));
+    assert_eq!(stats(table.stats()), (2, 3, 3, 1));
     assert_eq!(
         out,
         "\
@@ -384,7 +384,7 @@ fn a_stream_drives_a_live_coordinator_region() {
 "
     );
     // Three changes to one row: that row alone rendered each time.
-    assert_eq!(table.stats(), stats(4, 5, 5, 1));
+    assert_eq!(stats(table.stats()), (4, 5, 5, 1));
 }
 
 #[test]

@@ -236,10 +236,9 @@ fn highlighter_conformance(
 ) -> PyResult<()> {
     let engine = crate::code::code_highlighter_value(Some(highlighter))?
         .ok_or_else(|| PyValueError::new_err("a code highlighter is required"))?;
-    let options = rich_ext::testing::conformance::Options {
-        all_themes,
-        scaling,
-    };
+    let options = rich_ext::testing::conformance::ConformanceOptions::default()
+        .all_themes(all_themes)
+        .scaling(scaling);
     let result = py.detach(|| rich_ext::testing::conformance::check_with(engine, options));
     result.map_err(|error| PyAssertionError::new_err(error.to_string()))
 }
@@ -666,11 +665,9 @@ fn qa_matrix(
             .collect::<PyResult<Vec<_>>>()?,
         None => rich_ext::qa::matrix::CapabilityProfile::standard(),
     };
-    let mut merged = rich_ext::qa::matrix::MatrixReport {
-        width,
-        profiles: profiles.iter().map(|p| p.name.clone()).collect(),
-        ..Default::default()
-    };
+    let mut merged = rich_ext::qa::matrix::MatrixReport::default();
+    merged.width = width;
+    merged.profiles = profiles.iter().map(|p| p.name.clone()).collect();
     common::scoped(py, width, 10_000, false, || {
         for (name, object) in fixtures.iter() {
             let name: String = name.extract()?;
@@ -694,6 +691,7 @@ fn qa_matrix(
             rich_ext::qa::matrix::CellStatus::Fail(reasons) => ("fail", reasons.clone()),
             rich_ext::qa::matrix::CellStatus::Mismatch => ("mismatch", Vec::new()),
             rich_ext::qa::matrix::CellStatus::Missing => ("missing", Vec::new()),
+            _ => ("unknown", Vec::new()),
         };
         entry.set_item("status", status)?;
         entry.set_item("reasons", reasons)?;

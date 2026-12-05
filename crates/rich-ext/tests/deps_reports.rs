@@ -473,13 +473,7 @@ fn odd_policies_are_errors_or_notes() {
     // it is not told to.
     let deny_only = Policy::from_toml("deny = [\"GPL-3.0\"]").unwrap();
     let cargo_deny = Policy::from_toml("[licenses]\ndeny = [\"GPL-3.0\"]").unwrap();
-    let zlib = LicensedPackage {
-        id: "z 1.0.0".into(),
-        name: "z".into(),
-        version: "1.0.0".into(),
-        license: Some("Zlib".into()),
-        license_file: None,
-    };
+    let zlib = LicensedPackage::new("z 1.0.0", "z", "1.0.0").license(Some("Zlib".into()));
     assert_eq!(deny_only.check(&zlib), Finding::Allowed);
     assert!(matches!(cargo_deny.check(&zlib), Finding::Violation(_)));
 }
@@ -487,27 +481,9 @@ fn odd_policies_are_errors_or_notes() {
 #[test]
 fn conflicts_need_a_readable_licence() {
     let packages = vec![
-        LicensedPackage {
-            id: "root".into(),
-            name: "root".into(),
-            version: "1.0.0".into(),
-            license: Some("Apache-2.0 OR MIT".into()),
-            license_file: None,
-        },
-        LicensedPackage {
-            id: "a".into(),
-            name: "a".into(),
-            version: "1.0.0".into(),
-            license: None,
-            license_file: Some("COPYING".into()),
-        },
-        LicensedPackage {
-            id: "b".into(),
-            name: "b".into(),
-            version: "1.0.0".into(),
-            license: Some("AGPL-3.0-or-later".into()),
-            license_file: None,
-        },
+        LicensedPackage::new("root", "root", "1.0.0").license(Some("Apache-2.0 OR MIT".into())),
+        LicensedPackage::new("a", "a", "1.0.0").license_file(Some("COPYING".into())),
+        LicensedPackage::new("b", "b", "1.0.0").license(Some("AGPL-3.0-or-later".into())),
     ];
     let found = policy::conflicts(&packages[0], &packages);
     assert_eq!(found.len(), 1);

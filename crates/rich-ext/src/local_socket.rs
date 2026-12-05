@@ -192,6 +192,7 @@ impl LocalListener {
         Incoming { listener: self }
     }
 
+    /// The socket's path.
     pub fn path(&self) -> &Path {
         &self.path
     }

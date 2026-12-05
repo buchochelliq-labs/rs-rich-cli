@@ -12,6 +12,7 @@ use super::{Column, Frame, Value, frame_builders, headers, style};
 
 /// Which rows a [`StreamingTable`] shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Window {
     /// Every row.
     #[default]
@@ -25,6 +26,7 @@ pub enum Window {
 
 /// Counters for a [`StreamingTable`]'s render cache.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RenderStats {
     /// Frames rendered.
     pub frames: u64,

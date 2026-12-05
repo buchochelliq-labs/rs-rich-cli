@@ -32,7 +32,9 @@ use crate::testing::RenderSnapshot;
 
 /// A named set of capabilities.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CapabilityProfile {
+    /// The profile's name, as reports show it.
     pub name: String,
     /// Colour, unicode and hyperlinks come from here; unset fields mean
     /// truecolor, unicode and no links.
@@ -42,6 +44,7 @@ pub struct CapabilityProfile {
 }
 
 impl CapabilityProfile {
+    /// A profile named `name` with `overrides`, and no accessibility policy.
     pub fn new(name: impl Into<String>, overrides: Overrides) -> Self {
         CapabilityProfile {
             name: name.into(),
@@ -151,12 +154,15 @@ impl CapabilityProfile {
         out
     }
 
+    /// The colour depth it renders at (truecolor when unset).
     pub fn color(&self) -> ColorDepth {
         self.overrides.color.unwrap_or(ColorDepth::TrueColor)
     }
+    /// Whether it renders with Unicode (yes when unset).
     pub fn unicode(&self) -> bool {
         self.overrides.unicode.unwrap_or(true)
     }
+    /// Whether hyperlinks are on (no when unset).
     pub fn hyperlinks(&self) -> bool {
         self.overrides.hyperlinks.unwrap_or(false)
     }
@@ -170,7 +176,9 @@ pub type Fixture = (&'static str, fn() -> Box<dyn Renderable + Send>);
 
 /// One cell's verdict.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CellStatus {
+    /// Passed.
     Pass,
     /// Structural failures.
     Fail(Vec<String>),
@@ -182,17 +190,25 @@ pub enum CellStatus {
 
 /// One fixture under one profile.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Cell {
+    /// The fixture's name.
     pub fixture: String,
+    /// The profile's name.
     pub profile: String,
+    /// The verdict.
     pub status: CellStatus,
 }
 
 /// The grid [`run`] produces.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MatrixReport {
+    /// The width it was rendered at.
     pub width: usize,
+    /// The fixtures' names, in order.
     pub fixtures: Vec<String>,
+    /// The profiles' names, in order.
     pub profiles: Vec<String>,
     /// Row-major: fixture by fixture, profiles in order.
     pub cells: Vec<Cell>,
@@ -207,6 +223,7 @@ impl MatrixReport {
     pub fn is_ok(&self) -> bool {
         self.cells.iter().all(|c| c.status == CellStatus::Pass)
     }
+    /// The cell for `fixture` under `profile`.
     pub fn cell(&self, fixture: &str, profile: &str) -> Option<&Cell> {
         self.cells
             .iter()
@@ -216,6 +233,7 @@ impl MatrixReport {
     pub fn failures(&self) -> impl Iterator<Item = &Cell> {
         self.cells.iter().filter(|c| c.status != CellStatus::Pass)
     }
+    /// Mark statuses with `set` in the rendered grid.
     #[must_use]
     pub fn symbols(mut self, set: SymbolSet) -> Self {
         self.symbols = Some(set);

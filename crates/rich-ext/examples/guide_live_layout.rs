@@ -59,11 +59,7 @@ fn dashboard() -> LayoutNode {
     let header = LayoutNode::leaf(Box::new(Text::styled("acme deploy", "bold white on blue")))
         .height(Constraint::fixed(1));
     let sidebar = LayoutNode::leaf(Box::new(Text::new("api\nworker\nweb\ncron")))
-        .width(Constraint {
-            min: 6,
-            max: Some(12),
-            ..Constraint::default()
-        })
+        .width(Constraint::default().min(6).max(Some(12)))
         .content_width(); // as wide as its longest line, within min..=max
     let body = LayoutNode::leaf(Box::new(
         Panel::new(Box::new(Text::new(
@@ -156,17 +152,9 @@ fn main() {
     shots.shot("allocate", 60, |console| {
         // --8<-- [start:allocate]
         let constraints = [
-            Constraint::fixed(20), // wants exactly 20
-            Constraint {
-                min: 10,
-                max: Some(30),
-                ..Constraint::default()
-            }, // flex 1, 10..=30
-            Constraint {
-                min: 5,
-                flex: 2,
-                ..Constraint::default()
-            }, // flex 2, at least 5
+            Constraint::fixed(20),                       // wants exactly 20
+            Constraint::default().min(10).max(Some(30)), // flex 1, 10..=30
+            Constraint::default().min(5).flex(2),        // flex 2, at least 5
         ];
         let mut table = Table::new();
         for heading in ["total", "sizes", "padding", "relaxed"] {

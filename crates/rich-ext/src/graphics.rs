@@ -1,8 +1,8 @@
-//! What a terminal can draw beyond text (#573): the graphics protocol, and
+//! What a terminal can draw beyond text: the graphics protocol, and
 //! the size of one cell in pixels.
 //!
 //! [`TargetCapabilities`](crate::environment::TargetCapabilities) is
-//! rs-rich-plugin-api's (since 0.1.0, #949; core no longer has one), and
+//! rs-rich-plugin-api's (core has none since 0.1.0), and
 //! today it knows only Sixel. Adding the graphics protocol to it is a
 //! plugin-api minor that has not been made yet, so these facts travel
 //! beside it in a [`GraphicsEnvironment`] built from a capability
@@ -35,7 +35,9 @@ use crate::capabilities::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct CellPixels {
+    /// The width in pixels.
     pub width: u16,
+    /// The height in pixels.
     pub height: u16,
 }
 

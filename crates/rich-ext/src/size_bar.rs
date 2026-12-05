@@ -2,9 +2,9 @@
 //!
 //! [`SizeBar`] shows how much of a total or limit a size takes: a package's
 //! share of a release, a directory's share of a disk, an allocation against a
-//! budget. Sizes are formatted with [`format::bytes`](crate::format::bytes)
-//! (or [`format::bytes_binary`](crate::format::bytes_binary)), the share
-//! with [`format::percent`](crate::format::percent).
+//! budget. Sizes are formatted with [`format::bytes`]
+//! (or [`format::bytes_binary`]), the share
+//! with [`format::percent`].
 //!
 //! Over a limit is never shown by colour alone: the part of the bar past the
 //! limit uses its own glyph (`▓`, `!` in ASCII) and the line says

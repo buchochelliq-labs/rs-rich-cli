@@ -11,15 +11,21 @@ use crate::event::flatten as join_lines;
 /// What happened to a leaf.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChangeKind {
+    /// Only in the new tree.
     Added,
+    /// Only in the old tree.
     Removed,
+    /// In both, with a different value.
     Changed,
 }
 
 /// One difference.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Change {
+    /// Where.
     pub path: Path,
+    /// What happened.
     pub kind: ChangeKind,
     /// The old leaf (removed or changed).
     pub old: Option<Node>,
@@ -132,6 +138,7 @@ impl DiffView {
     pub fn from_changes(changes: Vec<Change>) -> Self {
         DiffView { changes }
     }
+    /// The differences, in path order.
     pub fn changes(&self) -> &[Change] {
         &self.changes
     }

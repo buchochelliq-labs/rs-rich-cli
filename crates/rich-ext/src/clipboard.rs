@@ -1,5 +1,5 @@
-//! Copy to the terminal's clipboard with OSC 52 (#488), and the text a
-//! table cell or row copies as (#434).
+//! Copy to the terminal's clipboard with OSC 52, and the text a
+//! table cell or row copies as.
 //!
 //! OSC 52 asks the terminal to put text on the system clipboard:
 //! `ESC ] 52 ; c ; <base64> BEL`. It works over SSH, since the terminal does
@@ -129,11 +129,15 @@ pub fn detect(env: &dyn Environment) -> Field<bool> {
 
 /// Why a copy did not happen.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum ClipboardError {
     /// Detection said no; the reason says why.
     Unsupported(String),
     /// The text is over [`MAX_BYTES`].
-    TooLarge { bytes: usize },
+    TooLarge {
+        /// The text's size.
+        bytes: usize,
+    },
     /// Writing the sequence failed.
     Io(std::io::Error),
 }
@@ -156,7 +160,15 @@ impl fmt::Display for ClipboardError {
     }
 }
 
-impl std::error::Error for ClipboardError {}
+impl std::error::Error for ClipboardError {
+    /// The I/O error, for [`ClipboardError::Io`].
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            ClipboardError::Io(error) => Some(error),
+            _ => None,
+        }
+    }
+}
 
 /// The terminal clipboard, as detected once.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -244,6 +256,7 @@ fn base64(bytes: &[u8]) -> String {
 
 /// How a copied table cell or row is written.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum CopyFormat {
     /// Cells as they are, separated by tabs: pastes into a spreadsheet.
     #[default]
@@ -266,6 +279,7 @@ impl CopyFormat {
         }
     }
 
+    /// The format's name: `text`, `csv` or `json`.
     pub fn name(self) -> &'static str {
         match self {
             CopyFormat::Text => "text",

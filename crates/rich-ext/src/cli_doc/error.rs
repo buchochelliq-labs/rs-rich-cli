@@ -1,4 +1,4 @@
-//! Command-line errors as diagnostics (#407), with "did you mean"
+//! Command-line errors as diagnostics, with "did you mean"
 //! suggestions from Jaro-Winkler similarity.
 
 use super::spec::CommandSpec;
@@ -7,14 +7,23 @@ use crate::event::EventView;
 
 /// What went wrong on the command line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum CliErrorKind {
+    /// An option or argument the command does not have.
     UnknownArgument,
+    /// An option given without its value.
     MissingValue,
+    /// A value the option does not accept.
     InvalidValue,
+    /// A required argument left out.
     MissingRequired,
+    /// A value given to an option that takes none.
     UnexpectedValue,
+    /// Two arguments that cannot be used together.
     Conflict,
+    /// A subcommand the command does not have.
     UnknownSubcommand,
+    /// Anything else.
     Other,
 }
 
@@ -34,7 +43,9 @@ pub enum CliErrorKind {
 /// );
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CliError {
+    /// What went wrong.
     pub kind: CliErrorKind,
     /// The headline; generated from the kind and fields when empty.
     pub message: String,
@@ -53,6 +64,30 @@ pub struct CliError {
 }
 
 impl CliError {
+    /// Set `kind`: what went wrong.
+    #[must_use]
+    pub fn kind(mut self, kind: CliErrorKind) -> Self {
+        self.kind = kind;
+        self
+    }
+
+    /// Set `message`: the headline.
+    #[must_use]
+    pub fn message(mut self, message: String) -> Self {
+        self.message = message;
+        self
+    }
+
+    /// Set `possible_values`: the allowed values, for an invalid value.
+    #[must_use]
+    pub fn possible_values(mut self, possible_values: Vec<String>) -> Self {
+        self.possible_values = possible_values;
+        self
+    }
+}
+
+impl CliError {
+    /// An error of `kind` saying `message`.
     pub fn new(kind: CliErrorKind, message: impl Into<String>) -> Self {
         CliError {
             kind,
@@ -135,26 +170,31 @@ impl CliError {
         CliError::new(CliErrorKind::MissingRequired, "").argument(joined.join(", "))
     }
 
+    /// Set the argument at fault (`--color`).
     #[must_use]
     pub fn argument(mut self, argument: impl Into<String>) -> Self {
         self.argument = Some(argument.into());
         self
     }
+    /// Set the value at fault.
     #[must_use]
     pub fn value(mut self, value: impl Into<String>) -> Self {
         self.value = Some(value.into());
         self
     }
+    /// Add a "did you mean" suggestion.
     #[must_use]
     pub fn suggestion(mut self, suggestion: impl Into<String>) -> Self {
         self.suggestions.push(suggestion.into());
         self
     }
+    /// Set the "did you mean" suggestions.
     #[must_use]
     pub fn suggestions(mut self, suggestions: impl IntoIterator<Item = String>) -> Self {
         self.suggestions.extend(suggestions);
         self
     }
+    /// Set the usage line shown under the error.
     #[must_use]
     pub fn usage(mut self, usage: impl Into<String>) -> Self {
         self.usage = Some(usage.into());

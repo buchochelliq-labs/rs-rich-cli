@@ -54,10 +54,9 @@ fn news_with_gif(images: Images, bandwidth: u64) -> Driver {
             options,
             rich_intuituive::ImagePresentation::new(
                 rich_intuituive::Pixels::Kitty,
-                rich_intuituive::KittyFeatures {
-                    unicode_placeholders: true,
-                    native_animation: true,
-                },
+                rich_intuituive::KittyFeatures::default()
+                    .unicode_placeholders(true)
+                    .native_animation(true),
                 rich_intuituive::PixelFormats::cells().with(rich_intuituive::Pixels::Kitty),
             ),
         )

@@ -11,11 +11,11 @@ fn main() -> std::io::Result<()> {
     let output = std::path::PathBuf::from(std::env::args_os().nth(1).expect("output directory"));
     std::fs::create_dir_all(&output)?;
     let event = StructuredEvent::new(Message::Literal("Configuration rejected".into()))
-        .context(EventContext {
-            severity: Some(Severity::Error),
-            correlation_id: Some("build-42".into()),
-            ..Default::default()
-        })
+        .context(
+            EventContext::default()
+                .severity(Some(Severity::Error))
+                .correlation_id(Some("build-42".into())),
+        )
         .field("service", Value::String("preview".into()))
         .field("attempt", Value::Integer(3))
         .diagnostic(

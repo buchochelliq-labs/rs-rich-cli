@@ -18,7 +18,9 @@ use wasmi::{
     StoreLimits, StoreLimitsBuilder, TrapCode,
 };
 
-use super::{AbiBackend, LoadError, MAX_OUTPUT_BYTES, RuntimeKind, RuntimePlugin, WasmLimits};
+use super::{
+    AbiBackend, CallError, LoadError, MAX_OUTPUT_BYTES, RuntimeKind, RuntimePlugin, WasmLimits,
+};
 
 /// Bytes in a WASM page.
 const PAGE: u64 = 64 * 1024;
@@ -30,38 +32,38 @@ struct WasmBackend {
 }
 
 /// Why a call failed, before it is turned into text.
-enum CallError {
+enum RunError {
     OutOfFuel,
     Memory(String),
     Other(String),
 }
 
-impl CallError {
+impl RunError {
     fn message(self, limits: &WasmLimits) -> String {
         match self {
-            CallError::OutOfFuel => format!(
+            RunError::OutOfFuel => format!(
                 "the plugin ran out of fuel (the limit is {} units per call)",
                 limits.fuel
             ),
-            CallError::Memory(message) | CallError::Other(message) => message,
+            RunError::Memory(message) | RunError::Other(message) => message,
         }
     }
 }
 
-fn classify(error: wasmi::Error) -> CallError {
+fn classify(error: wasmi::Error) -> RunError {
     match error.as_trap_code() {
-        Some(TrapCode::OutOfFuel) => CallError::OutOfFuel,
-        Some(TrapCode::GrowthOperationLimited) => CallError::Memory(
+        Some(TrapCode::OutOfFuel) => RunError::OutOfFuel,
+        Some(TrapCode::GrowthOperationLimited) => RunError::Memory(
             "the plugin tried to use more memory (or table elements) than the limit allows"
                 .to_string(),
         ),
-        _ => CallError::Other(format!("the plugin failed: {error}")),
+        _ => RunError::Other(format!("the plugin failed: {error}")),
     }
 }
 
 impl WasmBackend {
     /// A fresh store and instance with this call's fuel and memory limits.
-    fn instantiate(&self) -> Result<(Store<StoreLimits>, Instance, Memory), CallError> {
+    fn instantiate(&self) -> Result<(Store<StoreLimits>, Instance, Memory), RunError> {
         let limits = StoreLimitsBuilder::new()
             .memory_size(self.limits.memory_bytes)
             .memories(1)
@@ -74,14 +76,14 @@ impl WasmBackend {
         store.limiter(|limits| limits);
         store
             .set_fuel(self.limits.fuel)
-            .map_err(|e| CallError::Other(e.to_string()))?;
+            .map_err(|e| RunError::Other(e.to_string()))?;
         let linker = Linker::<StoreLimits>::new(&self.engine);
         let instance = linker
             .instantiate_and_start(&mut store, &self.module)
             .map_err(classify)?;
         let memory = instance
             .get_memory(&store, names::MEMORY)
-            .ok_or_else(|| CallError::Other(format!("it does not export `{}`", names::MEMORY)))?;
+            .ok_or_else(|| RunError::Other(format!("it does not export `{}`", names::MEMORY)))?;
         Ok((store, instance, memory))
     }
 
@@ -90,11 +92,11 @@ impl WasmBackend {
         store: &Store<StoreLimits>,
         memory: &Memory,
         packed: u64,
-    ) -> Result<String, CallError> {
+    ) -> Result<String, RunError> {
         let ptr = ((packed >> 32) & 0x7fff_ffff) as usize;
         let len = (packed & 0xffff_ffff) as usize;
         if len > MAX_OUTPUT_BYTES {
-            return Err(CallError::Other(format!(
+            return Err(RunError::Other(format!(
                 "the plugin returned {len} bytes; at most {MAX_OUTPUT_BYTES} are accepted"
             )));
         }
@@ -102,13 +104,13 @@ impl WasmBackend {
             .data(store)
             .get(ptr..ptr.saturating_add(len))
             .ok_or_else(|| {
-                CallError::Other("the plugin returned a range outside its memory".into())
+                RunError::Other("the plugin returned a range outside its memory".into())
             })?;
         String::from_utf8(bytes.to_vec())
-            .map_err(|_| CallError::Other("the plugin returned non-UTF-8".into()))
+            .map_err(|_| RunError::Other("the plugin returned non-UTF-8".into()))
     }
 
-    fn manifest(&self) -> Result<String, CallError> {
+    fn manifest(&self) -> Result<String, RunError> {
         let (mut store, instance, memory) = self.instantiate()?;
         let manifest = instance
             .get_typed_func::<(), i64>(&store, names::MANIFEST)
@@ -117,7 +119,7 @@ impl WasmBackend {
         Self::read_packed(&store, &memory, packed & !names::ERROR_BIT)
     }
 
-    fn run(&self, capability: usize, input: &str, width: u32) -> Result<String, CallError> {
+    fn run(&self, capability: usize, input: &str, width: u32) -> Result<String, RunError> {
         let (mut store, instance, memory) = self.instantiate()?;
         let alloc = instance
             .get_typed_func::<i32, i32>(&store, names::ALLOC)
@@ -125,15 +127,13 @@ impl WasmBackend {
         let call = instance
             .get_typed_func::<(i32, i32, i32, i32), i64>(&store, names::CALL)
             .map_err(|_| missing(names::CALL, "(i32, i32, i32, i32) -> i64"))?;
-        let too_big = || CallError::Memory("the input is larger than the plugin can accept".into());
+        let too_big = || RunError::Memory("the input is larger than the plugin can accept".into());
         let len = i32::try_from(input.len()).map_err(|_| too_big())?;
         let ptr = alloc.call(&mut store, len).map_err(classify)?;
         let start = usize::try_from(ptr).map_err(|_| too_big())?;
         memory
             .write(&mut store, start, input.as_bytes())
-            .map_err(|_| {
-                CallError::Other("the plugin's allocation is outside its memory".into())
-            })?;
+            .map_err(|_| RunError::Other("the plugin's allocation is outside its memory".into()))?;
         let capability = i32::try_from(capability).unwrap_or(i32::MAX);
         let width = i32::try_from(width).unwrap_or(i32::MAX);
         let packed = call
@@ -141,21 +141,21 @@ impl WasmBackend {
             .map_err(classify)? as u64;
         let text = Self::read_packed(&store, &memory, packed & !names::ERROR_BIT)?;
         if packed & names::ERROR_BIT != 0 {
-            Err(CallError::Other(text))
+            Err(RunError::Other(text))
         } else {
             Ok(text)
         }
     }
 }
 
-fn missing(name: &str, signature: &str) -> CallError {
-    CallError::Other(format!("it does not export `{name}` as {signature}"))
+fn missing(name: &str, signature: &str) -> RunError {
+    RunError::Other(format!("it does not export `{name}` as {signature}"))
 }
 
 impl AbiBackend for WasmBackend {
-    fn call(&self, capability: usize, input: &str, width: u32) -> Result<String, String> {
+    fn call(&self, capability: usize, input: &str, width: u32) -> Result<String, CallError> {
         self.run(capability, input, width)
-            .map_err(|error| error.message(&self.limits))
+            .map_err(|error| CallError::new(error.message(&self.limits)))
     }
 }
 
@@ -170,26 +170,24 @@ pub fn load_wasm(path: &Path, limits: &WasmLimits) -> Result<RuntimePlugin, Load
     // which file it is whatever directory it was named from.
     let path = &std::fs::canonicalize(path).map_err(|error| LoadError::Io {
         path: path.to_path_buf(),
-        message: error.to_string(),
+        source: std::sync::Arc::new(error),
     })?;
-    let io = |message: String| LoadError::Io {
+    let io = |error: std::io::Error| LoadError::Io {
         path: path.to_path_buf(),
-        message,
+        source: std::sync::Arc::new(error),
     };
     let limit = |message: String| LoadError::Limit {
         path: path.to_path_buf(),
         message,
     };
-    let size = std::fs::metadata(path)
-        .map_err(|e| io(e.to_string()))?
-        .len();
+    let size = std::fs::metadata(path).map_err(io)?.len();
     if size > limits.module_bytes {
         return Err(limit(format!(
             "the module is {size} bytes; at most {} are accepted",
             limits.module_bytes
         )));
     }
-    let bytes = std::fs::read(path).map_err(|e| io(e.to_string()))?;
+    let bytes = std::fs::read(path).map_err(io)?;
     load_wasm_bytes(&bytes, path, limits)
 }
 
@@ -258,8 +256,8 @@ pub fn load_wasm_bytes(
         limits: *limits,
     };
     let manifest = backend.manifest().map_err(|error| match error {
-        CallError::OutOfFuel | CallError::Memory(_) => limit(error.message(limits)),
-        CallError::Other(message) => not_a_plugin(message),
+        RunError::OutOfFuel | RunError::Memory(_) => limit(error.message(limits)),
+        RunError::Other(message) => not_a_plugin(message),
     })?;
     let abi = PluginAbi::parse_manifest(&manifest).map_err(|error| LoadError::Abi {
         path: path.to_path_buf(),

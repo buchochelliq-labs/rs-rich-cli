@@ -14,9 +14,13 @@ use crate::event::flatten as join_lines;
 /// What a hit matched on. With several criteria, the most specific one
 /// (value, then key, then path) is reported.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MatchKind {
+    /// The node's own key.
     Key,
+    /// The node's path.
     Path,
+    /// A scalar's text.
     Value,
 }
 
@@ -63,21 +67,25 @@ impl SearchQuery {
     pub fn text(pattern: impl Into<String>) -> Self {
         Self::default().and_text(pattern)
     }
+    /// Also match nodes whose key, or scalars whose text, contains `pattern`.
     #[must_use]
     pub fn and_text(mut self, pattern: impl Into<String>) -> Self {
         self.text = Some(pattern.into());
         self
     }
+    /// Also require the node's own key to contain `pattern`.
     #[must_use]
     pub fn and_key(mut self, pattern: impl Into<String>) -> Self {
         self.key = Some(pattern.into());
         self
     }
+    /// Also require the node's path to match the glob `pattern`.
     #[must_use]
     pub fn and_path(mut self, pattern: impl Into<String>) -> Self {
         self.path = Some(pattern.into());
         self
     }
+    /// Also require a scalar's text to contain `pattern`.
     #[must_use]
     pub fn and_value(mut self, pattern: impl Into<String>) -> Self {
         self.value = Some(pattern.into());
@@ -96,9 +104,13 @@ impl SearchQuery {
 
 /// One hit.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct SearchMatch<'a> {
+    /// Where the hit is.
     pub path: Path,
+    /// The node that matched.
     pub node: &'a Node,
+    /// What it matched on.
     pub matched_on: MatchKind,
 }
 

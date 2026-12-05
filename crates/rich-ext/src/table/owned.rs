@@ -1,7 +1,7 @@
 //! [`OwnedTableRows`]: rows of owned strings moved into a core [`Table`].
 //!
 //! Not part of upstream `rich`, and in rs-rich's `protocol` module until
-//! 0.1.0 (#949); it needs nothing but `Table`'s public API.
+//! 0.1.0; it needs nothing but `Table`'s public API.
 
 use rich::Table;
 use rich::table::Cell;
@@ -24,7 +24,10 @@ use rich::table::Cell;
 /// table.extend_owned_rows(vec![vec!["Alice".to_string()], vec!["Bob".to_string()]]);
 /// assert_eq!(table.row_count(), 2);
 /// ```
-pub trait OwnedTableRows {
+///
+/// This trait is sealed: only rs-rich-ext implements it (on core's types), so
+/// methods can be added to it without a breaking change.
+pub trait OwnedTableRows: crate::sealed::Sealed {
     /// Add each row of `rows`, moving its strings into the table.
     fn extend_owned_rows(&mut self, rows: Vec<Vec<String>>) -> &mut Self;
 }

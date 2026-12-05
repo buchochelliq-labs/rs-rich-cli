@@ -1,4 +1,4 @@
-//! Licences (#331): every package's licence from `cargo metadata`, grouped
+//! Licences: every package's licence from `cargo metadata`, grouped
 //! by expression, with unknown, missing and copyleft licences marked.
 //!
 //! A package states its licence as an SPDX expression (`license = "MIT OR
@@ -56,6 +56,7 @@ pub const MAX_LISTED: usize = 6;
 
 /// What a licence expression asks of its user, least restrictive first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum LicenseClass {
     /// Permissive: MIT, Apache-2.0, BSD, ….
     Permissive,
@@ -344,15 +345,46 @@ pub fn classify(expression: &str) -> LicenseClass {
 
 /// A package and what it says about its licence.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LicensedPackage {
     /// Cargo's package id.
     pub id: String,
+    /// The package's name.
     pub name: String,
+    /// Its version.
     pub version: String,
     /// The SPDX expression in `license`.
     pub license: Option<String>,
     /// The path in `license-file`.
     pub license_file: Option<String>,
+}
+
+impl LicensedPackage {
+    /// The package `name` at `version`, with `id` (cargo metadata's package
+    /// id) and no licence or licence file.
+    pub fn new(id: impl Into<String>, name: impl Into<String>, version: impl Into<String>) -> Self {
+        LicensedPackage {
+            id: id.into(),
+            name: name.into(),
+            version: version.into(),
+            license: None,
+            license_file: None,
+        }
+    }
+
+    /// Set `license`: the SPDX expression in `license`.
+    #[must_use]
+    pub fn license(mut self, license: Option<String>) -> Self {
+        self.license = license;
+        self
+    }
+
+    /// Set `license_file`: the path in `license-file`.
+    #[must_use]
+    pub fn license_file(mut self, license_file: Option<String>) -> Self {
+        self.license_file = license_file;
+        self
+    }
 }
 
 impl LicensedPackage {
@@ -377,10 +409,12 @@ impl LicensedPackage {
 
 /// The packages under one licence.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LicenseGroup {
     /// The expression, canonical (`(none)` and `(licence file)` for the
     /// packages without one).
     pub license: String,
+    /// How permissive the licence is.
     pub class: LicenseClass,
     /// Indexes into [`LicenseReport::packages`], by name and version.
     pub packages: Vec<usize>,
@@ -448,6 +482,7 @@ impl LicenseReport {
         self
     }
 
+    /// Every package, in the order read.
     pub fn packages(&self) -> &[LicensedPackage] {
         &self.packages
     }

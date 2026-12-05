@@ -1164,10 +1164,9 @@ mod tests {
     fn bound_encoder_prepares_the_exact_public_view_resource() {
         let policy = rich_intuituive::ImagePresentation::new(
             Pixels::Kitty,
-            rich_intuituive::KittyFeatures {
-                unicode_placeholders: true,
-                native_animation: false,
-            },
+            rich_intuituive::KittyFeatures::default()
+                .unicode_placeholders(true)
+                .native_animation(false),
             PixelFormats::cells().with(Pixels::Kitty),
         );
         let (send, receive) = std::sync::mpsc::channel();

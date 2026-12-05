@@ -306,21 +306,18 @@ mod tests {
 
     #[test]
     fn records_are_json_lines() {
-        let record = Record {
-            fields: vec![
-                ("level".into(), Value::String("INFO".into())),
-                ("message".into(), Value::String("say \"hi\"\n".into())),
-                ("n".into(), Value::Integer(-3)),
-                ("x".into(), Value::Float(1.5)),
-                ("ok".into(), Value::Bool(true)),
-                (
-                    "list".into(),
-                    Value::List(vec![Value::Null, Value::Unsigned(2)]),
-                ),
-            ],
-            format: "json".into(),
-            continuation: Vec::new(),
-        };
+        let mut record = Record::new("json");
+        record.fields = vec![
+            ("level".into(), Value::String("INFO".into())),
+            ("message".into(), Value::String("say \"hi\"\n".into())),
+            ("n".into(), Value::Integer(-3)),
+            ("x".into(), Value::Float(1.5)),
+            ("ok".into(), Value::Bool(true)),
+            (
+                "list".into(),
+                Value::List(vec![Value::Null, Value::Unsigned(2)]),
+            ),
+        ];
         assert_eq!(
             json_line(&record),
             r#"{"level":"INFO","message":"say \"hi\"\n","n":-3,"x":1.5,"ok":true,"list":[null,2]}"#

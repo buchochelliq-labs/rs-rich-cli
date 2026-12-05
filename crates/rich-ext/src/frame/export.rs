@@ -1,4 +1,4 @@
-//! HTML and SVG export from a frame (#226), with links and regions kept.
+//! HTML and SVG export from a frame, with links and regions kept.
 //!
 //! Both follow core's exporters (`rich::export`, `rich::svg`, ports of
 //! upstream's `Console.export_html` and `export_svg`) and use their
@@ -30,6 +30,7 @@ use super::{Frame, NEWLINE, StyleId};
 
 /// Options for [`Frame::to_html`].
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct HtmlOptions<'a> {
     /// Resolves colours, as core's `export_html(theme=…)`. Default: core's
     /// `DEFAULT_TERMINAL_THEME`, as `Console::export_html` uses.
@@ -40,6 +41,30 @@ pub struct HtmlOptions<'a> {
     /// Wrap each region's cells in a `<span>` carrying its role (default
     /// true). A frame without regions writes none either way.
     pub regions: bool,
+}
+
+impl<'a> HtmlOptions<'a> {
+    /// Set `theme`: resolves colours, as core's `export_html(theme=…)`.
+    #[must_use]
+    pub fn theme(mut self, theme: &'a TerminalTheme) -> Self {
+        self.theme = theme;
+        self
+    }
+
+    /// Set `inline_styles`: `style="…"` on each span (true, the default, as
+    /// `Console::export_html`), or classes and a stylesheet (false).
+    #[must_use]
+    pub fn inline_styles(mut self, inline_styles: bool) -> Self {
+        self.inline_styles = inline_styles;
+        self
+    }
+
+    /// Set `regions`: wrap each region's cells in a `<span>` carrying its role (default true).
+    #[must_use]
+    pub fn regions(mut self, regions: bool) -> Self {
+        self.regions = regions;
+        self
+    }
 }
 
 impl Default for HtmlOptions<'_> {
@@ -54,6 +79,7 @@ impl Default for HtmlOptions<'_> {
 
 /// Options for [`Frame::to_svg`].
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct SvgOptions<'a> {
     /// Default: core's `SVG_EXPORT_THEME`, as `Console::export_svg` uses.
     pub theme: &'a TerminalTheme,

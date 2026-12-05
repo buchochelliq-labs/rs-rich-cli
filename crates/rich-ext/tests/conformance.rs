@@ -9,16 +9,13 @@ use rich::protocol::{
     CodeHighlighter, HighlightError, HighlightSpan, HighlightedCode, HighlightedLine,
 };
 use rich::{Style, SyntectHighlighter};
-use rich_ext::testing::conformance::{self, Options};
+use rich_ext::testing::conformance::{self, ConformanceOptions};
 
 #[test]
 fn syntect_conforms_with_every_theme() {
     conformance::check_with(
         SyntectHighlighter::shared(),
-        Options {
-            all_themes: true,
-            scaling: true,
-        },
+        ConformanceOptions::default().all_themes(true).scaling(true),
     )
     .unwrap_or_else(|error| panic!("{error}"));
 }

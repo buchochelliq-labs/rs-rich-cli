@@ -1,7 +1,7 @@
 //! Runtime plugins: native libraries and WASM modules loaded from a path.
 //!
 //! Both loaders decode a plugin's self-description into one
-//! [`PluginAbi`](rich_plugin_api::abi::PluginAbi) and wrap it in a
+//! [`PluginAbi`] and wrap it in a
 //! [`RuntimePlugin`], an ordinary [`Plugin`] that
 //! [`ExtensionRegistry::add_plugin`](crate::ExtensionRegistry::add_plugin)
 //! accepts like any other: the same name rules, the same conflict checks.
@@ -37,8 +37,10 @@ mod native;
 mod wasm;
 
 #[cfg(feature = "dylib-plugins")]
+#[cfg_attr(docsrs, doc(cfg(feature = "dylib-plugins")))]
 pub use native::load_native;
 #[cfg(feature = "wasm-plugins")]
+#[cfg_attr(docsrs, doc(cfg(feature = "wasm-plugins")))]
 pub use wasm::{load_wasm, load_wasm_bytes};
 
 /// The most bytes one call may return; more is an error.
@@ -48,6 +50,7 @@ pub const MAX_SPANS: usize = 10_000;
 
 /// How a runtime plugin was loaded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
 pub enum RuntimeKind {
     /// A native library through the C ABI (`dylib-plugins`).
     Native,
@@ -99,6 +102,7 @@ impl fmt::Display for RuntimeKind {
 
 /// Limits for a WASM plugin. Every call runs in a fresh instance.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct WasmLimits {
     /// Fuel for one call (roughly, instructions), instantiation included.
     pub fuel: u64,
@@ -109,6 +113,36 @@ pub struct WasmLimits {
     pub table_elements: usize,
     /// The largest module file accepted, in bytes.
     pub module_bytes: u64,
+}
+
+impl WasmLimits {
+    /// Set `fuel`: fuel for one call (roughly, instructions), instantiation included.
+    #[must_use]
+    pub fn fuel(mut self, fuel: u64) -> Self {
+        self.fuel = fuel;
+        self
+    }
+
+    /// Set `memory_bytes`: the most linear memory an instance may have, in bytes.
+    #[must_use]
+    pub fn memory_bytes(mut self, memory_bytes: usize) -> Self {
+        self.memory_bytes = memory_bytes;
+        self
+    }
+
+    /// Set `table_elements`: the most elements its table may hold.
+    #[must_use]
+    pub fn table_elements(mut self, table_elements: usize) -> Self {
+        self.table_elements = table_elements;
+        self
+    }
+
+    /// Set `module_bytes`: the largest module file accepted, in bytes.
+    #[must_use]
+    pub fn module_bytes(mut self, module_bytes: u64) -> Self {
+        self.module_bytes = module_bytes;
+        self
+    }
 }
 
 impl Default for WasmLimits {
@@ -123,24 +157,55 @@ impl Default for WasmLimits {
 }
 
 /// Why a runtime plugin could not be loaded. Every variant names the path.
-#[derive(Clone, Debug, PartialEq, Eq)]
+///
+/// An I/O failure and a refused description carry the error underneath,
+/// which [`Error::source`](std::error::Error::source) returns; it is held
+/// in an [`Arc`], so a `LoadError` stays `Clone` (it is not
+/// `PartialEq`: match on the variant instead).
+#[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum LoadError {
     /// The file could not be read or opened.
-    Io { path: PathBuf, message: String },
+    Io {
+        /// The plugin's path.
+        path: PathBuf,
+        /// The I/O error.
+        source: std::sync::Arc<dyn std::error::Error + Send + Sync>,
+    },
     /// Not a `.wasm`, `.so`, `.dylib` or `.dll` file.
-    UnknownKind { path: PathBuf },
+    UnknownKind {
+        /// The plugin's path.
+        path: PathBuf,
+    },
     /// This build cannot load that kind: it needs `feature`.
     Unsupported {
+        /// The plugin's path.
         path: PathBuf,
+        /// The Cargo feature that would load it (`wasm-plugins`,
+        /// `dylib-plugins`).
         feature: &'static str,
     },
     /// The file is not a plugin: an export or symbol is missing or wrong.
-    NotAPlugin { path: PathBuf, message: String },
+    NotAPlugin {
+        /// The plugin's path.
+        path: PathBuf,
+        /// What is missing or wrong.
+        message: String,
+    },
     /// The plugin's description was refused (ABI version, names, kinds).
-    Abi { path: PathBuf, error: AbiError },
+    Abi {
+        /// The plugin's path.
+        path: PathBuf,
+        /// Why the description was refused.
+        error: AbiError,
+    },
     /// The plugin exceeded a limit (fuel, memory, size) while loading.
-    Limit { path: PathBuf, message: String },
+    Limit {
+        /// The plugin's path.
+        path: PathBuf,
+        /// Which limit, and by how much.
+        message: String,
+    },
 }
 
 impl LoadError {
@@ -161,7 +226,7 @@ impl fmt::Display for LoadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let path = self.path().display();
         match self {
-            LoadError::Io { message, .. } => write!(f, "plugin {path}: {message}"),
+            LoadError::Io { source, .. } => write!(f, "plugin {path}: {source}"),
             LoadError::UnknownKind { .. } => write!(
                 f,
                 "plugin {path}: not a plugin file; expected .wasm, or a native library \
@@ -180,12 +245,32 @@ impl fmt::Display for LoadError {
     }
 }
 
-impl std::error::Error for LoadError {}
+impl std::error::Error for LoadError {
+    /// The I/O error, or the ABI error a description was refused with.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            LoadError::Io { source, .. } => Some(source.as_ref()),
+            LoadError::Abi { error, .. } => Some(error),
+            _ => None,
+        }
+    }
+}
 
 /// Options for [`load`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LoadOptions {
+    /// The limits a WASM plugin runs under.
     pub wasm: WasmLimits,
+}
+
+impl LoadOptions {
+    /// Set `wasm`: the limits a WASM plugin runs under.
+    #[must_use]
+    pub fn wasm(mut self, wasm: WasmLimits) -> Self {
+        self.wasm = wasm;
+        self
+    }
 }
 
 /// Load the plugin at `path`, choosing the loader by its extension.
@@ -215,12 +300,24 @@ pub fn load(path: &Path, options: &LoadOptions) -> Result<RuntimePlugin, LoadErr
 
 /// Runs a runtime plugin's capabilities. The native and WASM loaders each
 /// implement it; tests can too.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait AbiBackend: Send + Sync {
     /// Run capability number `capability` (its index in
     /// [`PluginAbi::capabilities`]) on `input` with `width` cells available
     /// (0 when unknown). `Err` is the plugin's error message, or the host's.
-    fn call(&self, capability: usize, input: &str, width: u32) -> Result<String, String>;
+    fn call(&self, capability: usize, input: &str, width: u32) -> Result<String, CallError>;
 }
+
+message_error!(
+    /// Why a runtime plugin's call failed: the plugin's own error message,
+    /// or the host's (a trap, a limit, output over the cap). A backend
+    /// builds one with `CallError::new`.
+    CallError,
+    pub
+);
 
 /// A loaded runtime plugin: its description, where it came from, and the
 /// backend that runs it. Keeping any of its capabilities keeps the backend
@@ -282,13 +379,13 @@ impl RuntimePlugin {
 
     /// Call a capability directly, with the output limit applied but not
     /// sanitized (the registry adapters sanitize).
-    pub fn call(&self, capability: usize, input: &str, width: u32) -> Result<String, String> {
+    pub fn call(&self, capability: usize, input: &str, width: u32) -> Result<String, CallError> {
         let output = self.backend.call(capability, input, width)?;
         if output.len() > MAX_OUTPUT_BYTES {
-            return Err(format!(
+            return Err(CallError::new(format!(
                 "the plugin returned {} bytes; at most {MAX_OUTPUT_BYTES} are accepted",
                 output.len()
-            ));
+            )));
         }
         Ok(output)
     }
@@ -346,7 +443,7 @@ impl Capability {
         self.plugin.abi.capabilities[self.index].kind
     }
 
-    fn call(&self, input: &str, width: u32) -> Result<String, String> {
+    fn call(&self, input: &str, width: u32) -> Result<String, CallError> {
         self.plugin.call(self.index, input, width)
     }
 
@@ -454,7 +551,7 @@ mod tests {
     struct Fake;
 
     impl AbiBackend for Fake {
-        fn call(&self, capability: usize, input: &str, _width: u32) -> Result<String, String> {
+        fn call(&self, capability: usize, input: &str, _width: u32) -> Result<String, CallError> {
             match capability {
                 0 => Ok(format!("{}\u{1b}]0;pwned\u{7}", input.to_uppercase())),
                 1 => Ok(input
@@ -465,7 +562,7 @@ mod tests {
                     .collect()),
                 2 => Ok(format!("[bold]{input}[/]\u{1b}[2J")),
                 3 => Ok(format!("\u{1b}[31m{input}\u{1b}[0m\u{1b}]0;t\u{7}\u{9b}2J")),
-                _ => Err("no such capability".into()),
+                _ => Err(CallError::new("no such capability")),
             }
         }
     }
@@ -536,7 +633,7 @@ mod tests {
     fn a_failing_fence_falls_back_and_output_is_capped() {
         struct Big;
         impl AbiBackend for Big {
-            fn call(&self, _: usize, _: &str, _: u32) -> Result<String, String> {
+            fn call(&self, _: usize, _: &str, _: u32) -> Result<String, CallError> {
                 Ok("x".repeat(MAX_OUTPUT_BYTES + 1))
             }
         }
@@ -544,7 +641,13 @@ mod tests {
         abi.capabilities
             .push(AbiCapability::new(CapabilityKind::FenceMarkup, "big"));
         let plugin = RuntimePlugin::new(abi, RuntimeKind::Native, "big.so", Arc::new(Big)).unwrap();
-        assert!(plugin.call(0, "", 0).unwrap_err().contains("at most"));
+        assert!(
+            plugin
+                .call(0, "", 0)
+                .unwrap_err()
+                .message()
+                .contains("at most")
+        );
         let console = Console::builder().width(20).build();
         let fence = plugin.capability(0);
         assert!(

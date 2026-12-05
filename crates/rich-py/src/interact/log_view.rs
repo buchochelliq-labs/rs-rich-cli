@@ -117,7 +117,11 @@ impl LogView {
         filter: Option<String>,
         limit: usize,
     ) -> PyResult<Self> {
-        let time: TimeMode = time.parse().map_err(PyValueError::new_err)?;
+        let time: TimeMode = time
+            .parse()
+            .map_err(|error: rich_ext::log_stream::FilterError| {
+                PyValueError::new_err(error.to_string())
+            })?;
         let parsers = Parsers::new();
         let mut kept = Vec::new();
         if let Some(records) = records {

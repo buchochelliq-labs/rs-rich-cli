@@ -1,5 +1,5 @@
 //! What a [`Redactor`] would change, shown before anything is written
-//! (#722): [`Redactor::preview`], [`Redactor::preview_ansi`] and
+//!: [`Redactor::preview`], [`Redactor::preview_ansi`] and
 //! [`Redactor::preview_args`] list every match with its rule, where it is,
 //! the text it covers and its replacement, and [`Preview`] draws them as
 //! the lines they are on, each match highlighted, with a summary.
@@ -18,6 +18,7 @@ use super::{Detector, Match, Redactor, Rule, control_free, scan_line, secret_fla
 /// One span a [`Redactor`] would mask, found by a preview.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct Finding {
     /// The line it is on, from 0.
     pub line: usize,

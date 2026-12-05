@@ -10,6 +10,7 @@
 //! See docs/PLUGINS.md and docs/design/plugin-loading.md.
 
 use std::collections::BTreeMap;
+use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
@@ -31,8 +32,10 @@ use rich_plugin_api::{
 use crate::transform::Pipeline;
 
 /// A factory that produces a fresh highlighter each time it installs. The
-/// highlighter is `Send` so the [`Console`] it installs onto stays `Send`.
-type LocalHighlighterFactory = Box<dyn Fn() -> Box<dyn Highlighter + Send>>;
+/// highlighter is `Send` so the [`Console`] it installs onto stays `Send`;
+/// the factory is `Send + Sync` so the registry is, and can be shared by an
+/// app's threads.
+type LocalHighlighterFactory = Box<dyn Fn() -> Box<dyn Highlighter + Send> + Send + Sync>;
 
 /// The id under which [`ExtensionRegistry::register_highlighter`] records
 /// highlighters added without a plugin.
@@ -41,7 +44,9 @@ const DIRECT: &str = "(direct)";
 /// A plugin a registry accepted, and what it registered.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RegisteredPlugin {
+    /// The plugin's metadata.
     pub metadata: PluginMetadata,
+    /// What it registered, in order.
     pub capabilities: Vec<Capability>,
 }
 
@@ -63,16 +68,58 @@ pub struct ExtensionRegistry {
     default_code_highlighter: Option<(String, Option<String>)>,
 }
 
+impl std::fmt::Debug for ExtensionRegistry {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ExtensionRegistry")
+            .field("plugins", &self.plugins)
+            .field(
+                "code_highlighters",
+                &self.code_highlighters.keys().collect::<Vec<_>>(),
+            )
+            .field("renderers", &self.renderers.keys().collect::<Vec<_>>())
+            .field("transforms", &self.transforms.keys().collect::<Vec<_>>())
+            .finish_non_exhaustive()
+    }
+}
+
+/// A transform name no plugin registered, from
+/// [`ExtensionRegistry::text_pipeline`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnknownTransformError(String);
+
+impl UnknownTransformError {
+    /// The name that is not registered.
+    pub fn name(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for UnknownTransformError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "no text transform named {:?}", self.0)
+    }
+}
+
+impl std::error::Error for UnknownTransformError {}
+
 /// Why a code highlighter or theme could not be chosen.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum HighlighterChoiceError {
     /// No registered code highlighter has this name.
     UnknownHighlighter {
+        /// The name asked for.
         name: String,
+        /// The registered code highlighters' names.
         available: Vec<String>,
     },
     /// The highlighter has no theme of this name.
-    UnknownTheme { highlighter: String, theme: String },
+    UnknownTheme {
+        /// The highlighter asked for.
+        highlighter: String,
+        /// The theme asked for.
+        theme: String,
+    },
 }
 
 impl std::fmt::Display for HighlighterChoiceError {
@@ -166,12 +213,13 @@ impl ExtensionRegistry {
 
     /// Register a highlighter factory directly, without a plugin. The factory
     /// is invoked at [`install`] time so a registry can be installed onto
-    /// multiple consoles.
+    /// multiple consoles. The factory is `Send + Sync`, as plugin-api's
+    /// `HighlighterFactory` is, so the registry is too.
     ///
     /// [`install`]: ExtensionRegistry::install
     pub fn register_highlighter<F>(&mut self, factory: F) -> &mut Self
     where
-        F: Fn() -> Box<dyn Highlighter + Send> + 'static,
+        F: Fn() -> Box<dyn Highlighter + Send> + Send + Sync + 'static,
     {
         self.highlighters
             .push((DIRECT.to_string(), Box::new(factory)));
@@ -459,10 +507,12 @@ impl ExtensionRegistry {
     pub fn text_pipeline<'n>(
         &self,
         names: impl IntoIterator<Item = &'n str>,
-    ) -> Result<Pipeline<Text>, String> {
+    ) -> Result<Pipeline<Text>, UnknownTransformError> {
         let mut pipeline = Pipeline::new();
         for name in names {
-            let transform = self.transform(name).ok_or_else(|| name.to_string())?;
+            let transform = self
+                .transform(name)
+                .ok_or_else(|| UnknownTransformError(name.to_string()))?;
             pipeline.push(name, Box::new(transform));
         }
         Ok(pipeline)
@@ -635,6 +685,7 @@ impl PluginRegistrar for Staged {
 
 /// This crate's defaults as a plugin: the number highlighter, and the default
 /// code highlighter registered as `"syntect"`.
+#[derive(Debug)]
 pub struct BuiltinPlugin;
 
 impl Plugin for BuiltinPlugin {
@@ -970,7 +1021,10 @@ mod tests {
         let text = pipeline.apply(Text::new("abc\nxyz\n")).unwrap();
         assert_eq!(text.plain(), "ABC\n");
         assert_eq!(
-            registry.text_pipeline(["shout", "nope"]).unwrap_err(),
+            registry
+                .text_pipeline(["shout", "nope"])
+                .unwrap_err()
+                .name(),
             "nope"
         );
         assert!(matches!(

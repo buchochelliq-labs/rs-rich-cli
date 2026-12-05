@@ -27,6 +27,7 @@ use crate::palette::gradient;
 
 /// Which way a [`GradientText`]'s colours run.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum GradientDirection {
     /// Left to right, the same at each column on every line (the default).
     #[default]

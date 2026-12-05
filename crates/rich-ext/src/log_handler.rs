@@ -46,6 +46,7 @@ type Output = Box<dyn Fn(&[Segment]) -> std::io::Result<()> + Send + Sync>;
 
 /// How an event's spans are shown.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SpanView {
     /// Before the message, outermost first: `outer{id=7}:inner: message`.
     #[default]
@@ -70,6 +71,16 @@ pub struct RichHandler {
     span_view: SpanView,
     hyperlinker: Option<Hyperlinker>,
     output: Option<Output>,
+}
+
+impl std::fmt::Debug for RichHandler {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RichHandler")
+            .field("markup", &self.markup)
+            .field("keywords", &self.keywords)
+            .field("enable_link_path", &self.enable_link_path)
+            .finish_non_exhaustive()
+    }
 }
 
 impl RichHandler {

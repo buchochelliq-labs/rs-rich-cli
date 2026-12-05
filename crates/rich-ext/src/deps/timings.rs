@@ -1,4 +1,4 @@
-//! Build times (#421): what `cargo build --timings` measured, as bars and a
+//! Build times: what `cargo build --timings` measured, as bars and a
 //! table.
 //!
 //! [`Timings::parse`] reads any of:
@@ -54,8 +54,11 @@ pub const DEFAULT_LIMIT: usize = 20;
 
 /// One compilation unit.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Unit {
+    /// The crate's name.
     pub name: String,
+    /// Its version.
     pub version: String,
     /// What was built, as Cargo writes it: empty for a library,
     /// `build-script`, `build-script (run)`, `app "bin"`, ….
@@ -397,6 +400,7 @@ pub struct TimingsReport {
 }
 
 impl TimingsReport {
+    /// A report of `timings`.
     pub fn new(timings: Timings) -> Self {
         TimingsReport {
             timings,
@@ -412,6 +416,7 @@ impl TimingsReport {
         self
     }
 
+    /// The timings reported.
     pub fn timings(&self) -> &Timings {
         &self.timings
     }

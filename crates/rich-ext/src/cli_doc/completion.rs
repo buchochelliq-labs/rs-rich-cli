@@ -1,4 +1,4 @@
-//! Shell completion scripts (#403) and a reusable completion catalogue.
+//! Shell completion scripts and a reusable completion catalogue.
 //!
 //! Every script completes subcommands (recursively, aliases included), long
 //! and short options, the values of options with [`ValueHint::Choices`],
@@ -32,14 +32,20 @@ use std::fmt::Write as _;
 
 /// A shell that [`generate`] writes a completion script for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Shell {
+    /// Bash.
     Bash,
+    /// Zsh.
     Zsh,
+    /// Fish.
     Fish,
+    /// PowerShell.
     PowerShell,
 }
 
 impl Shell {
+    /// Every shell, in order.
     pub const ALL: [Shell; 4] = [Shell::Bash, Shell::Zsh, Shell::Fish, Shell::PowerShell];
 }
 
@@ -54,17 +60,23 @@ impl std::fmt::Display for Shell {
     }
 }
 
+message_error!(
+    /// Why a string is not a [`Shell`] name.
+    ParseShellError,
+    pub(crate)
+);
+
 impl std::str::FromStr for Shell {
-    type Err = String;
+    type Err = ParseShellError;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_ascii_lowercase().as_str() {
             "bash" => Ok(Shell::Bash),
             "zsh" => Ok(Shell::Zsh),
             "fish" => Ok(Shell::Fish),
             "powershell" | "pwsh" => Ok(Shell::PowerShell),
-            _ => Err(format!(
+            _ => Err(ParseShellError::new(format!(
                 "unknown shell '{s}' (expected bash, zsh, fish, powershell or pwsh)"
-            )),
+            ))),
         }
     }
 }
@@ -928,9 +940,13 @@ fn powershell(root: &CommandSpec, nodes: &[Node<'_>]) -> String {
 
 /// What a completion word is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum CompletionKind {
+    /// A subcommand's name.
     Subcommand,
+    /// An option (`--color`, `-c`).
     Option,
+    /// A value of an option or positional.
     Value,
 }
 
@@ -946,15 +962,70 @@ impl CompletionKind {
 
 /// One word a shell could complete, with where and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CompletionItem {
     /// The subcommand path below the root (empty for the root).
     pub path: Vec<String>,
+    /// The word the shell completes.
     pub word: String,
+    /// The help shown beside it, if the shell shows one.
     pub description: String,
     /// The heading (options), the subcommand heading (subcommands), or the
     /// option or positional the value belongs to (values).
     pub group: String,
+    /// What the word is.
     pub kind: CompletionKind,
+}
+
+impl CompletionItem {
+    /// A completion of `word`, of `kind`, at the root, with no description
+    /// or group.
+    pub fn new(word: impl Into<String>, kind: CompletionKind) -> Self {
+        CompletionItem {
+            path: Vec::new(),
+            word: word.into(),
+            description: String::new(),
+            group: String::new(),
+            kind,
+        }
+    }
+
+    /// Set `path`: the subcommand path below the root (empty for the root).
+    #[must_use]
+    pub fn path(mut self, path: Vec<String>) -> Self {
+        self.path = path;
+        self
+    }
+
+    /// Set `word`: the word the shell completes.
+    #[must_use]
+    pub fn word(mut self, word: String) -> Self {
+        self.word = word;
+        self
+    }
+
+    /// Set `description`: the help shown beside it, if the shell shows one.
+    #[must_use]
+    pub fn description(mut self, description: String) -> Self {
+        self.description = description;
+        self
+    }
+
+    /// Set `group`: the heading (options), the subcommand heading
+    /// (subcommands), or the option or positional the value belongs to
+    /// (values).
+    #[must_use]
+    pub fn group(mut self, group: String) -> Self {
+        self.group = group;
+        self
+    }
+
+    /// Set `kind`: what the word is.
+    #[must_use]
+    pub fn kind(mut self, kind: CompletionKind) -> Self {
+        self.kind = kind;
+        self
+    }
 }
 
 /// Every completion word of a command tree: reusable metadata for other
@@ -975,10 +1046,12 @@ pub struct CompletionItem {
 pub struct CompletionCatalog {
     /// The root command's name, shown before each path.
     pub name: String,
+    /// Every completion word, in command-tree order.
     pub items: Vec<CompletionItem>,
 }
 
 impl CompletionCatalog {
+    /// Every completion word of `spec` and its subcommands.
     pub fn from_spec(spec: &CommandSpec) -> Self {
         let mut items = Vec::new();
         collect(spec, &mut Vec::new(), &mut items);

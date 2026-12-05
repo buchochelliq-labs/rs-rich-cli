@@ -1,5 +1,5 @@
 //! A report on a Rust value, laid out as upstream's `rich.inspect` lays out
-//! its report on a Python object (`rich/_inspect.py`, #796).
+//! its report on a Python object (`rich/_inspect.py`).
 //!
 //! Python's `inspect` walks a live object with `dir()` and `getattr()`.
 //! Rust has no runtime reflection, so the facts it shows are collected at
@@ -51,6 +51,10 @@ use rich::{Panel, Text};
 
 /// A value [`Inspect`] can report on. `#[derive(Inspectable)]` writes it; a
 /// hand-written impl is the way to inspect a type the derive cannot see.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait Inspectable {
     /// The type: its name, doc comment and, for an enum, its variants.
     fn inspect_type(&self) -> TypeInfo;
@@ -83,6 +87,9 @@ pub trait Inspectable {
     message = "`{Self}` has no recorded methods",
     note = "put `#[rich_ext::inspect]` on an inherent `impl` block of `{Self}`, or remove `#[inspect(methods)]`"
 )]
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait InspectMethods {
     /// The methods, in source order.
     const METHODS: &'static [Method];
@@ -94,6 +101,9 @@ pub trait InspectMethods {
     message = "`{Self}` cannot be inspected as a nested report",
     note = "derive `Inspectable` for it, or drop `#[inspect(nested)]` to show the field's `Debug`"
 )]
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait InspectField {
     /// The field's value, nested at most `depth` levels.
     fn inspect_field(&self, depth: usize) -> FieldValue;
@@ -182,7 +192,7 @@ pub enum Shape {
 ///
 /// `#[derive(Inspectable)]` builds these in a `const` item, so
 /// [`Variant::new`] and [`Variant::doc`] stay `const fn`: dropping `const`
-/// from either is a breaking change (#951 item 5).
+/// from either is a breaking change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Variant {
@@ -394,7 +404,7 @@ pub struct Nested {
 ///
 /// `#[inspect]` builds these in a `const` item, so [`Method::new`],
 /// [`Method::doc`], [`Method::public`] and [`Method::is_async`] stay
-/// `const fn`: dropping `const` from one is a breaking change (#951 item 5).
+/// `const fn`: dropping `const` from one is a breaking change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Method {
@@ -586,6 +596,14 @@ impl InspectOptions {
 pub struct Inspect<'a> {
     value: &'a dyn Inspectable,
     options: InspectOptions,
+}
+
+impl std::fmt::Debug for Inspect<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Inspect")
+            .field("options", &self.options)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<'a> Inspect<'a> {

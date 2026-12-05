@@ -83,6 +83,7 @@ pub const DEFAULT_THEME: &str = "monokai";
 
 /// What a token is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum TokenKind {
     /// Spaces, tabs and line breaks.
     Whitespace,
@@ -119,7 +120,9 @@ pub enum TokenKind {
 /// A token: its kind and its byte range in the source.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Token {
+    /// What kind of token it is.
     pub kind: TokenKind,
+    /// Its bytes in the source.
     pub range: Range<usize>,
 }
 

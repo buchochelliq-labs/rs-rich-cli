@@ -1,4 +1,4 @@
-//! Virtualised tables (#260): one window of a large row source.
+//! Virtualised tables: one window of a large row source.
 //!
 //! A [`VirtualTable`] renders the rows `offset..offset + height` of a
 //! [`VirtualRows`] source and nothing else, so a million-row source costs one
@@ -17,7 +17,7 @@
 //! window is (`rows 1,001–1,040 of 1,000,000`), or how many rows are known to
 //! exist when the source cannot count them (`rows 1–40 of 41+`).
 //!
-//! A very wide table gets a window of columns too (#702): a
+//! A very wide table gets a window of columns too: a
 //! [column offset](VirtualTable::column_offset) and a
 //! [count](VirtualTable::visible_columns) or
 //! [as many as fit](VirtualTable::fit_columns), with
@@ -102,6 +102,10 @@ pub const DEFAULT_MAX_COLUMN_WIDTH: usize = 40;
 ///
 /// The methods take `&self` because rendering does. A source that reads
 /// from something stateful (a cursor) keeps that state behind a lock.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait VirtualRows {
     /// How many rows there are, when the source knows.
     fn row_count(&self) -> Option<usize> {

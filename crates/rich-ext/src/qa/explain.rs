@@ -36,19 +36,30 @@ use crate::target::RenderTarget;
 /// What happened.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum EventKind {
+    /// Text wrapped onto more lines.
     Wrapped,
+    /// Text cut short with an ellipsis.
     Truncated,
+    /// Text cut off at the width.
     Cropped,
+    /// Colours mapped to fewer colours.
     ColorDowngraded,
+    /// Colours removed.
     ColorRemoved,
+    /// The fidelity level was lowered.
     Fidelity,
+    /// A capability the target lacks changed the output.
     Capability,
+    /// A glyph replaced by an ASCII fallback.
     UnicodeFallback,
+    /// Hyperlinks dropped.
     HyperlinksDropped,
 }
 
 impl EventKind {
+    /// The name shown in reports (`wrapped`, `colour downgraded`, …).
     pub fn name(self) -> &'static str {
         match self {
             EventKind::Wrapped => "wrapped",
@@ -66,7 +77,9 @@ impl EventKind {
 
 /// One explained decision.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Event {
+    /// What happened.
     pub kind: EventKind,
     /// 1-based target output lines concerned (may be empty).
     pub lines: Vec<usize>,
@@ -93,10 +106,13 @@ impl Event {
 
 /// Everything [`explain`] found.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Explanation {
+    /// The width it was rendered at.
     pub width: usize,
     /// `measure().maximum` at an unconstrained width.
     pub natural_width: usize,
+    /// Each decision, in output order.
     pub events: Vec<Event>,
 }
 
@@ -105,6 +121,7 @@ impl Explanation {
     pub fn of(&self, kind: EventKind) -> impl Iterator<Item = &Event> {
         self.events.iter().filter(move |e| e.kind == kind)
     }
+    /// Whether any event is of `kind`.
     pub fn has(&self, kind: EventKind) -> bool {
         self.of(kind).next().is_some()
     }
@@ -528,11 +545,13 @@ fn map_wraps(wide: &[String], lines: &[String], ascii: bool) -> Vec<(usize, Vec<
 }
 
 /// An [`Explanation`] as a table of events.
+#[derive(Debug)]
 pub struct ExplanationView<'a> {
     explanation: &'a Explanation,
 }
 
 impl<'a> ExplanationView<'a> {
+    /// A view of `explanation`.
     pub fn new(explanation: &'a Explanation) -> Self {
         ExplanationView { explanation }
     }

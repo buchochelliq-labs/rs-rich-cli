@@ -1,4 +1,4 @@
-//! Regression comparisons (#706): two build-time or size reports compared
+//! Regression comparisons: two build-time or size reports compared
 //! unit by unit, with what grew past a threshold flagged.
 //!
 //! A unit is matched by name: a timing unit by its [label](super::timings::Unit::label)
@@ -44,6 +44,7 @@ use crate::format;
 
 /// What the reports measure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Quantity {
     /// Seconds of build time.
     Seconds,
@@ -83,6 +84,7 @@ fn format_percent(percent: f64) -> String {
 
 /// One `--threshold` value: a percentage, a time or a size.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Threshold {
     /// `10%`, or a bare number.
     Percent(f64),
@@ -142,11 +144,28 @@ impl Threshold {
 
 /// What counts as a change. See the [module docs](self).
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Thresholds {
     /// The percentage of its baseline a unit must change by.
     pub percent: f64,
     /// The amount (seconds or bytes) it must also change by.
     pub absolute: f64,
+}
+
+impl Thresholds {
+    /// Set `percent`: the percentage of its baseline a unit must change by.
+    #[must_use]
+    pub fn percent(mut self, percent: f64) -> Self {
+        self.percent = percent;
+        self
+    }
+
+    /// Set `absolute`: the amount (seconds or bytes) it must also change by.
+    #[must_use]
+    pub fn absolute(mut self, absolute: f64) -> Self {
+        self.absolute = absolute;
+        self
+    }
 }
 
 impl Thresholds {
@@ -236,6 +255,7 @@ fn trim_number(value: f64) -> String {
 
 /// What happened to a unit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum Verdict {
     /// It grew past the thresholds (or is new and larger than the floor).
     Regression,
@@ -276,10 +296,15 @@ impl Verdict {
 
 /// One unit in both reports.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Row {
+    /// The unit's name (and version, when units share a name).
     pub key: String,
+    /// Its value in the baseline report, if it was there.
     pub baseline: Option<f64>,
+    /// Its value in the current report, if it is there.
     pub current: Option<f64>,
+    /// What changed.
     pub verdict: Verdict,
 }
 
@@ -432,10 +457,12 @@ impl Comparison {
         self
     }
 
+    /// What the reports measure: seconds or bytes.
     pub fn quantity(&self) -> Quantity {
         self.quantity
     }
 
+    /// The thresholds the comparison used.
     pub fn thresholds(&self) -> Thresholds {
         self.thresholds
     }

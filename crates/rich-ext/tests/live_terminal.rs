@@ -178,15 +178,11 @@ fn live_log_lines_with_control_codes_print_neutralised() {
         let event = |message: &str| {
             StructuredEvent::new(Message::Literal(message.into()))
                 .field("k", Value::String("v\x1b[2J".into()))
-                .context(EventContext {
-                    severity: Some(Severity::Info),
-                    source: Some(SourceLocation {
-                        path: "/src/a\x1b]0;PWN\x07.rs".into(),
-                        line: 3,
-                        column: None,
-                    }),
-                    ..Default::default()
-                })
+                .context(
+                    EventContext::default()
+                        .severity(Some(Severity::Info))
+                        .source(Some(SourceLocation::new("/src/a\x1b]0;PWN\x07.rs", 3))),
+                )
         };
         handler.emit_event(&event("esc \x1b[31m here"));
         handler.emit_event(&event("nul \0 here"));

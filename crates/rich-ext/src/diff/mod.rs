@@ -34,6 +34,7 @@ pub mod transform;
 mod view;
 
 #[cfg(feature = "qa")]
+#[cfg_attr(docsrs, doc(cfg(feature = "qa")))]
 pub mod assert;
 #[cfg(feature = "test-report")]
 pub mod test_report;
@@ -81,6 +82,7 @@ pub(crate) fn style(console: &Console, key: &str) -> Style {
 
 /// How a diff is laid out.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Layout {
     /// One column, removed lines before added ones (the default).
     #[default]

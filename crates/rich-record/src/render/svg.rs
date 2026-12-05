@@ -16,18 +16,18 @@ use crate::screen::{Snapshot, Theme};
 pub fn svg(snapshot: &Snapshot, theme: &Theme, look: &Look<'_>) -> String {
     let frame = snapshot.export_frame(theme);
     let terminal = theme.terminal_theme();
-    frame.to_svg(&SvgOptions {
-        theme: &terminal,
-        title: look.title,
-        unique_id: "rich-record",
-        width: Some(snapshot.columns()),
-        window: look.window,
-        cursor: snapshot
-            .cursor
-            .map(|(column, row)| (column as usize, row as usize)),
-        caption: look.caption,
-        ..SvgOptions::default()
-    })
+    let mut options = SvgOptions::default()
+        .theme(&terminal)
+        .title(look.title)
+        .unique_id("rich-record")
+        .width(snapshot.columns())
+        .window(look.window);
+    // The cursor and caption are optional, set as they are.
+    options.cursor = snapshot
+        .cursor
+        .map(|(column, row)| (column as usize, row as usize));
+    options.caption = look.caption;
+    frame.to_svg(&options)
 }
 
 #[cfg(test)]

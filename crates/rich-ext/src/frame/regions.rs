@@ -18,7 +18,7 @@ use super::Frame;
 /// rendering does: the open-region stack is shared.
 #[derive(Debug, Default)]
 ///
-/// Semantic regions in frames (#226, phase 2).
+/// Semantic regions in frames.
 ///
 /// Core renderables report regions through
 /// [`rich::protocol::RegionSink`] when one is installed, and tag the segments
@@ -39,6 +39,7 @@ struct RecorderState {
 }
 
 impl RegionRecorder {
+    /// A recorder with no regions.
     pub fn new() -> Self {
         RegionRecorder::default()
     }
@@ -76,16 +77,22 @@ impl RegionSink for RegionRecorder {
 /// The cells `columns` of row `row`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Span {
+    /// The row.
     pub row: usize,
+    /// The columns, as cell indexes.
     pub columns: Range<usize>,
 }
 
 /// The smallest rectangle holding a region's spans.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Rect {
+    /// The top row.
     pub row: usize,
+    /// The left column.
     pub column: usize,
+    /// The width in cells.
     pub width: usize,
+    /// The height in rows.
     pub height: usize,
 }
 
@@ -93,8 +100,11 @@ pub struct Rect {
 /// an optional label and link target, and its place in the nesting.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Region {
+    /// What the region is (`heading`, `link`, `cell`, …).
     pub role: RegionRole,
+    /// Its label, if any.
     pub label: Option<String>,
+    /// Its link target, if any.
     pub link: Option<String>,
     /// The enclosing region, as an index into the same list; `None` at the
     /// top. A parent always comes before its children.

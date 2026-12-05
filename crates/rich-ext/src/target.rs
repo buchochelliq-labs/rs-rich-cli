@@ -6,7 +6,7 @@
 //! [`Report::to_target_capabilities`](crate::capabilities::Report::to_target_capabilities).
 //! This module's own resolution (`TargetObservations`, `TargetOverrides`,
 //! `CapabilityOrigin`, `DetectedCapabilities`, `resolve_capabilities`) was
-//! merged into it in 0.1.0 (#952 item 5).
+//! merged into it in 0.1.0.
 use crate::environment::{ConsoleEnvironment, RenderEnvironment, Support, TargetCapabilities};
 use crate::frame::Frame;
 use rich::protocol::{CodeHighlighting, ConsoleCodeHighlighting};
@@ -15,12 +15,19 @@ use std::sync::Arc;
 
 /// Output policy, independent of any writer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TargetKind {
+    /// An interactive terminal: capabilities as given.
     Terminal,
+    /// A pipe or log file: no colour, hyperlinks, interaction or graphics.
     PlainStream,
+    /// A capture for tests or snapshots: not interactive, no graphics.
     Capture,
+    /// HTML export: not interactive, no graphics.
     Html,
+    /// SVG export: not interactive, no graphics.
     Svg,
+    /// Anything else: capabilities as given.
     Custom,
 }
 
@@ -34,6 +41,8 @@ pub struct RenderTarget {
     code_highlighting: Option<CodeHighlighting>,
 }
 impl RenderTarget {
+    /// A target of `kind` for `caps` (narrowed to what `kind` allows) with
+    /// `theme`.
     pub fn new(kind: TargetKind, mut caps: TargetCapabilities, theme: Theme) -> Self {
         if !matches!(kind, TargetKind::Terminal | TargetKind::Custom) {
             caps.interactive = false;
@@ -56,13 +65,16 @@ impl RenderTarget {
     /// Give this target's consoles a default code highlighter (see
     /// [`ConsoleCodeHighlighting`]).
     #[must_use]
-    pub fn with_code_highlighting(mut self, highlighting: Option<CodeHighlighting>) -> Self {
+    pub fn code_highlighting(mut self, highlighting: Option<CodeHighlighting>) -> Self {
         self.code_highlighting = highlighting;
         self
     }
+    /// The kind of destination.
     pub fn kind(&self) -> TargetKind {
         self.kind
     }
+    /// A console set up for this target: its size, colours, Unicode, theme
+    /// and code highlighter, and the target as its render environment.
     pub fn console(&self) -> Console {
         let c = self.capabilities;
         let mut console = Console::builder()
@@ -82,6 +94,7 @@ impl RenderTarget {
         console.set_code_highlighting(self.code_highlighting.clone());
         console
     }
+    /// `value` rendered for this target, as segments.
     pub fn segments(&self, value: &dyn Renderable) -> Vec<Segment> {
         self.segments_on(&self.console(), value)
     }
@@ -127,6 +140,7 @@ impl RenderTarget {
         let frame = Frame::from_segments(&segments).with_regions(&recorder);
         (segments, frame)
     }
+    /// `value` rendered for this target, as text with escape sequences.
     pub fn text(&self, value: &dyn Renderable) -> String {
         self.console().segments_to_string(&self.segments(value))
     }

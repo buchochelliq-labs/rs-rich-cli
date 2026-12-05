@@ -17,6 +17,7 @@ use rich::{Console, ConsoleOptions, Renderable, Segment, Style};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum Fidelity {
     /// ASCII-only glyphs, no styles.
     Ascii,
@@ -92,14 +93,23 @@ impl Fidelity {
 /// The facts [`Fidelity::select`] needs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FidelityFacts {
+    /// Whether the target draws Unicode.
     pub unicode: bool,
+    /// Whether the target shows colour.
     pub color: bool,
+    /// Whether a person is watching (a terminal, not a pipe).
     pub interactive: bool,
+    /// Whether output may animate.
     pub animation: bool,
 }
 
 /// Anything fidelity can be selected from.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait FidelitySource {
+    /// The facts fidelity is selected from.
     fn facts(&self) -> FidelityFacts;
 }
 
@@ -148,6 +158,7 @@ impl FidelitySource for ConsoleFacts<'_> {
 
 /// Caller limits on [`Fidelity::select`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Policy {
     /// Never go above this level.
     pub ceiling: Option<Fidelity>,
@@ -155,6 +166,15 @@ pub struct Policy {
     pub floor: Option<Fidelity>,
     /// Allow [`Fidelity::Animated`] at all.
     pub allow_animation: bool,
+}
+
+impl Policy {
+    /// Set `allow_animation`: allow [`Fidelity::Animated`] at all.
+    #[must_use]
+    pub fn allow_animation(mut self, allow_animation: bool) -> Self {
+        self.allow_animation = allow_animation;
+        self
+    }
 }
 
 impl Default for Policy {
@@ -168,11 +188,13 @@ impl Default for Policy {
 }
 
 impl Policy {
+    /// Never go above `level`.
     #[must_use]
     pub fn ceiling(mut self, level: Fidelity) -> Self {
         self.ceiling = Some(level);
         self
     }
+    /// Never go below `level`.
     #[must_use]
     pub fn floor(mut self, level: Fidelity) -> Self {
         self.floor = Some(level);
@@ -186,6 +208,10 @@ impl Policy {
 }
 
 /// A renderable that renders natively at some fidelity levels.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait Degradable {
     /// The levels [`render_at`](Self::render_at) supports.
     fn levels(&self) -> &[Fidelity];
@@ -201,6 +227,7 @@ pub trait Degradable {
 /// Renders a [`Degradable`] at the best supported level not above the selected
 /// one. When every supported level is above it, the lowest supported level is
 /// rendered and then degraded generically.
+#[derive(Debug)]
 pub struct Adaptive<T> {
     inner: T,
     level: Option<Fidelity>,
@@ -208,6 +235,7 @@ pub struct Adaptive<T> {
 }
 
 impl<T: Degradable> Adaptive<T> {
+    /// `inner`, at the level the console allows under the default policy.
     pub fn new(inner: T) -> Self {
         Self {
             inner,
@@ -267,6 +295,7 @@ pub fn degrade_segments(segments: Vec<Segment>, level: Fidelity) -> Vec<Segment>
 }
 
 /// Any renderable, made degradable by post-processing its segments.
+#[derive(Debug)]
 pub struct Degrade<R> {
     inner: R,
     level: Option<Fidelity>,
@@ -274,6 +303,7 @@ pub struct Degrade<R> {
 }
 
 impl<R: Renderable> Degrade<R> {
+    /// `inner`, at the level the console allows under the default policy.
     pub fn new(inner: R) -> Self {
         Self {
             inner,
@@ -287,6 +317,7 @@ impl<R: Renderable> Degrade<R> {
         self.level = Some(level);
         self
     }
+    /// Set the policy that bounds the level.
     #[must_use]
     pub fn policy(mut self, policy: Policy) -> Self {
         self.policy = policy;
@@ -296,6 +327,12 @@ impl<R: Renderable> Degrade<R> {
 
 /// A borrowed renderable, so a `&dyn Renderable` can be wrapped.
 pub struct Borrowed<'a>(pub &'a dyn Renderable);
+
+impl std::fmt::Debug for Borrowed<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Borrowed").finish_non_exhaustive()
+    }
+}
 
 impl Renderable for Borrowed<'_> {
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment> {

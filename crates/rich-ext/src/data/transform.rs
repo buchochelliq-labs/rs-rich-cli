@@ -26,6 +26,7 @@ use crate::transform::{Transform, TransformError};
 /// about how to show it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Document {
+    /// The tree.
     pub node: Node,
     /// The root's label: the file name, or the path [`Select`] narrowed to.
     pub label: Option<String>,
@@ -34,6 +35,7 @@ pub struct Document {
 }
 
 impl Document {
+    /// `node`, with no label or highlights.
     pub fn new(node: Node) -> Self {
         Document {
             node,
@@ -42,6 +44,7 @@ impl Document {
         }
     }
 
+    /// Set the root's label.
     #[must_use]
     pub fn label(mut self, label: impl Into<String>) -> Self {
         self.label = Some(label.into());
@@ -63,6 +66,7 @@ impl Document {
 
 /// Masks values with a [`Redactor`], such as
 /// [`Redaction::secrets`](super::Redaction::secrets).
+#[derive(Debug)]
 pub struct Redact<R>(pub R);
 
 impl<R: Redactor + Send + Sync> Transform<Document> for Redact<R> {
@@ -98,6 +102,8 @@ impl Expression {
 pub struct Select(Expression);
 
 impl Select {
+    /// A selection by the JSONPath `expression`; fails when it does not
+    /// parse.
     pub fn new(expression: &str) -> Result<Self, SelectError> {
         Expression::new(expression).map(Select)
     }
@@ -130,6 +136,8 @@ impl Transform<Document> for Select {
 pub struct Filter(Expression);
 
 impl Filter {
+    /// A filter keeping what the JSONPath `expression` selects; fails when it
+    /// does not parse.
     pub fn new(expression: &str) -> Result<Self, SelectError> {
         Expression::new(expression).map(Filter)
     }
@@ -197,6 +205,8 @@ pub struct Highlight {
 }
 
 impl Highlight {
+    /// Style the lines of what the JSONPath `expression` selects with
+    /// `style`; fails when it does not parse.
     pub fn new(expression: &str, style: Style) -> Result<Self, SelectError> {
         Ok(Highlight {
             expression: Expression::new(expression)?,

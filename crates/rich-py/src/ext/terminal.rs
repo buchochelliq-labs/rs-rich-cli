@@ -176,15 +176,18 @@ impl AccessibilityPolicy {
         status_symbols: &str,
     ) -> PyResult<Self> {
         Ok(AccessibilityPolicy {
-            inner: CorePolicy {
-                compact,
-                screen_reader,
-                no_animation,
-                reduced_motion,
-                high_contrast,
-                monochrome,
-                status_symbols: symbol_set(status_symbols)?,
-                warnings: Vec::new(),
+            inner: {
+                // `screen_reader`, `reduced_motion`, `high_contrast` and
+                // `monochrome` name presets, so those four are assigned.
+                let mut policy = CorePolicy::default()
+                    .compact(compact)
+                    .no_animation(no_animation)
+                    .status_symbols(symbol_set(status_symbols)?);
+                policy.screen_reader = screen_reader;
+                policy.reduced_motion = reduced_motion;
+                policy.high_contrast = high_contrast;
+                policy.monochrome = monochrome;
+                policy
             },
         })
     }
@@ -409,6 +412,7 @@ impl ContrastFinding {
             FindingKind::LowContrast { .. } => "low_contrast",
             FindingKind::ColorOnlyDistinction { .. } => "color_only_distinction",
             FindingKind::ColorBlindConfusable { .. } => "color_blind_confusable",
+            _ => "other",
         }
     }
     #[getter]
@@ -417,6 +421,7 @@ impl ContrastFinding {
             contrast::Severity::Error => "error",
             contrast::Severity::Warning => "warning",
             contrast::Severity::Info => "info",
+            _ => "info",
         }
     }
     #[getter]
@@ -459,12 +464,10 @@ fn check_theme(
     groups: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Vec<ContrastFinding>> {
     let theme = theme_arg(theme)?;
-    let mut options = CheckOptions {
-        min_ratio,
-        error_ratio,
-        cvd_threshold,
-        ..CheckOptions::default()
-    };
+    let mut options = CheckOptions::default()
+        .min_ratio(min_ratio)
+        .error_ratio(error_ratio)
+        .cvd_threshold(cvd_threshold);
     if let Some(backgrounds) = backgrounds {
         options.backgrounds = backgrounds
             .try_iter()?
@@ -657,27 +660,30 @@ fn detect_capabilities(
     height: Option<usize>,
 ) -> PyResult<CapabilityReport> {
     let env = environment(env, terminal, size, windows)?;
-    let overrides = Overrides {
-        color: color
-            .map(|c| {
-                ColorDepth::parse(c)
-                    .ok_or_else(|| PyValueError::new_err(format!("invalid color depth {c:?}")))
-            })
-            .transpose()?,
-        unicode,
-        hyperlinks,
-        graphics: graphics
-            .map(|g| {
-                Graphics::parse(g)
-                    .ok_or_else(|| PyValueError::new_err(format!("invalid graphics {g:?}")))
-            })
-            .transpose()?,
-        sixel,
-        animation,
-        interactive,
-        width,
-        height,
-    };
+    let overrides = Overrides::default()
+        .color(
+            color
+                .map(|c| {
+                    ColorDepth::parse(c)
+                        .ok_or_else(|| PyValueError::new_err(format!("invalid color depth {c:?}")))
+                })
+                .transpose()?,
+        )
+        .unicode(unicode)
+        .hyperlinks(hyperlinks)
+        .graphics(
+            graphics
+                .map(|g| {
+                    Graphics::parse(g)
+                        .ok_or_else(|| PyValueError::new_err(format!("invalid graphics {g:?}")))
+                })
+                .transpose()?,
+        )
+        .sixel(sixel)
+        .animation(animation)
+        .interactive(interactive)
+        .width(width)
+        .height(height);
     Ok(CapabilityReport {
         inner: Capabilities::detect_with(env.as_ref(), &overrides),
     })
@@ -716,11 +722,10 @@ fn fidelity_policy(
     floor: Option<&str>,
     allow_animation: bool,
 ) -> PyResult<Policy> {
-    Ok(Policy {
-        ceiling: ceiling.map(fidelity_level).transpose()?,
-        floor: floor.map(fidelity_level).transpose()?,
-        allow_animation,
-    })
+    let mut policy = Policy::default().allow_animation(allow_animation);
+    policy.ceiling = ceiling.map(fidelity_level).transpose()?;
+    policy.floor = floor.map(fidelity_level).transpose()?;
+    Ok(policy)
 }
 
 /// `Degrade(renderable, *, level=None, ceiling=None, floor=None,
@@ -1083,7 +1088,12 @@ fn is_bidi_control(char: char) -> bool {
 /// BOM, `utf-16le`, `utf-16be`); never guesses.
 #[pyfunction]
 fn decode_text(data: &[u8], encoding: &str) -> PyResult<String> {
-    let encoding: Encoding = encoding.parse().map_err(PyValueError::new_err)?;
+    let encoding: Encoding =
+        encoding
+            .parse()
+            .map_err(|error: rich_ext::encoding::ParseEncodingError| {
+                PyValueError::new_err(error.to_string())
+            })?;
     encoding
         .decode(data)
         .map_err(|e| EncodingError::new_err(e.to_string()))

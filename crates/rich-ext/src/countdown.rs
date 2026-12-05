@@ -589,6 +589,7 @@ impl Renderable for RateLimit {
 
 /// Whether a countdown redraws itself or is printed once.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Motion {
     /// Redraw every tick in a live region.
     #[default]
@@ -642,6 +643,15 @@ pub struct CountdownWait<'a> {
     tick: Duration,
     cancel: Option<CancelToken>,
     sleep: Box<dyn FnMut(Duration) + 'a>,
+}
+
+impl std::fmt::Debug for CountdownWait<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CountdownWait")
+            .field("total", &self.total)
+            .field("tick", &self.tick)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<'a> CountdownWait<'a> {

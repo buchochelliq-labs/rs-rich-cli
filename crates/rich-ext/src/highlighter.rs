@@ -8,11 +8,13 @@ use rich::{Highlighter, Style};
 /// This lives in `rich-ext`, **not** in the faithful core, and demonstrates the
 /// plugin seam: it implements the core [`Highlighter`] trait and is registered
 /// onto a `Console` from outside. The core has zero knowledge of it.
+#[derive(Debug)]
 pub struct NumberHighlighter {
     style: Style,
 }
 
 impl NumberHighlighter {
+    /// A number highlighter.
     pub fn new() -> Self {
         // A fixed style so construction can't fail; "bold cyan" mirrors the
         // spirit of upstream's `repr.number`.

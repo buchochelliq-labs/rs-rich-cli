@@ -25,8 +25,10 @@ include = ["src/**/*", "examples/**/*", "README.md", "LICENSE", "Cargo.toml"]
 
 
 [package.metadata.docs.rs]
-# Show every feature-gated module (data, deps, qa, testing, adapters, macros…) on docs.rs.
+# Show every feature-gated module (data, deps, qa, testing, adapters, macros…) on docs.rs,
+# each marked with the feature it needs (`doc(cfg)`, under `--cfg docsrs`).
 all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
 
 [lib]
 # The package is `rs-rich-ext` on crates.io (plain `rich` is taken), but the
@@ -114,9 +116,10 @@ vt100 = "0.16"
 # `Syntax` and `Markdown` from core. `code` forwards core's syntect-free code
 # blocks (coloured by a registered highlighter, or plain); `syntax` adds
 # syntect; `markdown` adds pulldown-cmark and needs only `code`. Without
-# `syntax`, the `syntect` registry entry and the highlighter conformance kit
-# are left out; without `markdown`, `rst` and `cli_doc::markdown_view`;
-# `source_view`, `diff::SourceDiff` and `diff::PatchView` stay, unhighlighted.
+# `code`, `rst` is left out; without `syntax`, `document`, the `syntect`
+# registry entry and the highlighter conformance kit; without `markdown`,
+# `cli_doc::markdown_view`. `source_view`, `diff::SourceDiff` and
+# `diff::PatchView` stay, unhighlighted.
 default = ["syntax", "markdown"]
 code = ["rich/code"]
 syntax = ["code", "rich/syntax"]

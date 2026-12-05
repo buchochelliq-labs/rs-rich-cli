@@ -63,7 +63,7 @@
 //! renders for with [`Report::to_target_capabilities`]. Until 0.1.0 the
 //! `target` module had a second pipeline (`TargetObservations`,
 //! `TargetOverrides`, `CapabilityOrigin`, `resolve_capabilities`); it is
-//! merged here (#952 item 5). Facts the caller observed itself, such as a
+//! merged here. Facts the caller observed itself, such as a
 //! built console's resolved width and colour system, go into a report as
 //! [`Origin::Observed`] fields: start from [`Report::default`], set the
 //! fields, then [`Report::apply`] the [`Overrides`].
@@ -72,10 +72,10 @@
 //! use rich_ext::capabilities::{ColorDepth, Field, Origin, Overrides, Report};
 //! use rich_ext::environment::Support;
 //!
-//! let mut report = Report::default();
-//! report.width = Field::new(100, Origin::Observed, "the console's width");
-//! report.color = Field::new(ColorDepth::Ansi256, Origin::Observed, "the console's colour system");
-//! report.apply(&Overrides { width: Some(60), ..Overrides::default() });
+//! let mut report = Report::default()
+//!     .width(Field::new(100, Origin::Observed, "the console's width"))
+//!     .color(Field::new(ColorDepth::Ansi256, Origin::Observed, "the console's colour system"));
+//! report.apply(&Overrides::default().width(Some(60)));
 //! let caps = report.to_target_capabilities();
 //! assert_eq!((caps.width, caps.height), (60, 25));
 //! assert_eq!(report.width.origin, Origin::Override);
@@ -90,6 +90,10 @@ use std::io::IsTerminal;
 
 /// Environment facts detection reads. Implement it to feed detection from
 /// anywhere; [`SystemEnvironment`] reads the process, [`MapEnvironment`] a map.
+///
+/// This trait is open: it is meant to be implemented outside rs-rich-ext, by
+/// users and plugins. A method added to it later has a default body, so an
+/// implementation keeps compiling.
 pub trait Environment {
     /// An environment variable, `None` when unset or not Unicode.
     fn var(&self, name: &str) -> Option<String>;
@@ -144,13 +148,27 @@ impl Environment for SystemEnvironment {
 
 /// A deterministic environment for tests and CI.
 #[derive(Clone, Debug, Default)]
+#[non_exhaustive]
 pub struct MapEnvironment {
+    /// The environment variables.
     pub vars: BTreeMap<String, String>,
+    /// Whether stdout is a terminal.
     pub terminal: bool,
+    /// The terminal's size as `(columns, rows)`, when known.
     pub size: Option<(usize, usize)>,
+    /// Whether the platform is Windows.
     pub windows: bool,
     /// The cell size in pixels the terminal reports, if any.
     pub cell_pixels: Option<(u16, u16)>,
+}
+
+impl MapEnvironment {
+    /// Set `vars`: the environment variables.
+    #[must_use]
+    pub fn vars(mut self, vars: BTreeMap<String, String>) -> Self {
+        self.vars = vars;
+        self
+    }
 }
 
 impl MapEnvironment {
@@ -219,6 +237,7 @@ impl Environment for MapEnvironment {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum Origin {
     /// An explicit [`Overrides`] value.
     Override,
@@ -249,9 +268,13 @@ impl std::fmt::Display for Origin {
 /// A value with its provenance and a human reason (`"COLORTERM=truecolor"`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct Field<T> {
+    /// The value.
     pub value: T,
+    /// Where it came from.
     pub origin: Origin,
+    /// Why, for people (`COLORTERM=truecolor`).
     pub reason: String,
 }
 
@@ -276,6 +299,7 @@ impl<T> Field<T> {
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum ColorDepth {
+    /// No colour.
     None,
     /// The legacy Windows console: 16 colours written through the console
     /// API ([`ColorSystem::Windows`], which core renders differently from
@@ -283,8 +307,11 @@ pub enum ColorDepth {
     /// detector reports truecolor, as core does); it comes from what a
     /// caller observed or configured. Below `Ansi16` in the order.
     Windows,
+    /// The 16 ANSI colours.
     Ansi16,
+    /// The 256-colour palette.
     Ansi256,
+    /// 24-bit colour.
     TrueColor,
 }
 
@@ -339,10 +366,15 @@ impl ColorDepth {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum Graphics {
+    /// No inline graphics.
     None,
+    /// Sixel graphics.
     Sixel,
+    /// Kitty's graphics protocol.
     Kitty,
+    /// iTerm2's inline images.
     Iterm,
 }
 
@@ -370,16 +402,91 @@ impl Graphics {
 
 /// Caller overrides, applied last with [`Origin::Override`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Overrides {
+    /// The colour depth.
     pub color: Option<ColorDepth>,
+    /// Whether the terminal draws Unicode.
     pub unicode: Option<bool>,
+    /// Whether the terminal shows OSC 8 hyperlinks.
     pub hyperlinks: Option<bool>,
+    /// The inline graphics protocol.
     pub graphics: Option<Graphics>,
+    /// Whether the terminal draws Sixel graphics.
     pub sixel: Option<bool>,
+    /// Whether output may animate.
     pub animation: Option<bool>,
+    /// Whether a person can answer prompts.
     pub interactive: Option<bool>,
+    /// The width in cells.
     pub width: Option<usize>,
+    /// The height in cells.
     pub height: Option<usize>,
+}
+
+impl Overrides {
+    /// Set `color`: the colour depth.
+    #[must_use]
+    pub fn color(mut self, color: Option<ColorDepth>) -> Self {
+        self.color = color;
+        self
+    }
+
+    /// Set `unicode`: whether the terminal draws Unicode.
+    #[must_use]
+    pub fn unicode(mut self, unicode: Option<bool>) -> Self {
+        self.unicode = unicode;
+        self
+    }
+
+    /// Set `hyperlinks`: whether the terminal shows OSC 8 hyperlinks.
+    #[must_use]
+    pub fn hyperlinks(mut self, hyperlinks: Option<bool>) -> Self {
+        self.hyperlinks = hyperlinks;
+        self
+    }
+
+    /// Set `graphics`: the inline graphics protocol.
+    #[must_use]
+    pub fn graphics(mut self, graphics: Option<Graphics>) -> Self {
+        self.graphics = graphics;
+        self
+    }
+
+    /// Set `sixel`: whether the terminal draws Sixel graphics.
+    #[must_use]
+    pub fn sixel(mut self, sixel: Option<bool>) -> Self {
+        self.sixel = sixel;
+        self
+    }
+
+    /// Set `animation`: whether output may animate.
+    #[must_use]
+    pub fn animation(mut self, animation: Option<bool>) -> Self {
+        self.animation = animation;
+        self
+    }
+
+    /// Set `interactive`: whether a person can answer prompts.
+    #[must_use]
+    pub fn interactive(mut self, interactive: Option<bool>) -> Self {
+        self.interactive = interactive;
+        self
+    }
+
+    /// Set `width`: the width in cells.
+    #[must_use]
+    pub fn width(mut self, width: Option<usize>) -> Self {
+        self.width = width;
+        self
+    }
+
+    /// Set `height`: the height in cells.
+    #[must_use]
+    pub fn height(mut self, height: Option<usize>) -> Self {
+        self.height = height;
+        self
+    }
 }
 
 /// The documented override variables, in report order.
@@ -406,15 +513,25 @@ pub fn parse_bool(value: &str) -> Option<bool> {
 /// A detection result. Every field records its provenance.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[non_exhaustive]
 pub struct Report {
+    /// The colour depth.
     pub color: Field<ColorDepth>,
+    /// Whether the terminal draws Unicode.
     pub unicode: Field<bool>,
+    /// Whether the terminal shows OSC 8 hyperlinks.
     pub hyperlinks: Field<bool>,
+    /// The inline graphics protocol.
     pub graphics: Field<Graphics>,
+    /// Whether the terminal draws Sixel graphics.
     pub sixel: Field<bool>,
+    /// The width in cells.
     pub width: Field<usize>,
+    /// The height in cells.
     pub height: Field<usize>,
+    /// Whether a person can answer prompts.
     pub interactive: Field<bool>,
+    /// Whether output may animate.
     pub animation: Field<bool>,
     /// The identified terminal (`"iTerm.app"`, `"Windows Terminal"`…), if any.
     pub terminal: Option<String>,
@@ -422,6 +539,92 @@ pub struct Report {
     pub ci: Option<String>,
     /// Override values that could not be parsed.
     pub warnings: Vec<String>,
+}
+
+impl Report {
+    /// Set `color`: the colour depth.
+    #[must_use]
+    pub fn color(mut self, color: Field<ColorDepth>) -> Self {
+        self.color = color;
+        self
+    }
+
+    /// Set `unicode`: whether the terminal draws Unicode.
+    #[must_use]
+    pub fn unicode(mut self, unicode: Field<bool>) -> Self {
+        self.unicode = unicode;
+        self
+    }
+
+    /// Set `hyperlinks`: whether the terminal shows OSC 8 hyperlinks.
+    #[must_use]
+    pub fn hyperlinks(mut self, hyperlinks: Field<bool>) -> Self {
+        self.hyperlinks = hyperlinks;
+        self
+    }
+
+    /// Set `graphics`: the inline graphics protocol.
+    #[must_use]
+    pub fn graphics(mut self, graphics: Field<Graphics>) -> Self {
+        self.graphics = graphics;
+        self
+    }
+
+    /// Set `sixel`: whether the terminal draws Sixel graphics.
+    #[must_use]
+    pub fn sixel(mut self, sixel: Field<bool>) -> Self {
+        self.sixel = sixel;
+        self
+    }
+
+    /// Set `width`: the width in cells.
+    #[must_use]
+    pub fn width(mut self, width: Field<usize>) -> Self {
+        self.width = width;
+        self
+    }
+
+    /// Set `height`: the height in cells.
+    #[must_use]
+    pub fn height(mut self, height: Field<usize>) -> Self {
+        self.height = height;
+        self
+    }
+
+    /// Set `interactive`: whether a person can answer prompts.
+    #[must_use]
+    pub fn interactive(mut self, interactive: Field<bool>) -> Self {
+        self.interactive = interactive;
+        self
+    }
+
+    /// Set `animation`: whether output may animate.
+    #[must_use]
+    pub fn animation(mut self, animation: Field<bool>) -> Self {
+        self.animation = animation;
+        self
+    }
+
+    /// Set `terminal`: the identified terminal (`"iTerm.app"`, `"Windows Terminal"`…), if any.
+    #[must_use]
+    pub fn terminal(mut self, terminal: Option<String>) -> Self {
+        self.terminal = terminal;
+        self
+    }
+
+    /// Set `ci`: the identified CI provider, if any.
+    #[must_use]
+    pub fn ci(mut self, ci: Option<String>) -> Self {
+        self.ci = ci;
+        self
+    }
+
+    /// Set `warnings`: override values that could not be parsed.
+    #[must_use]
+    pub fn warnings(mut self, warnings: Vec<String>) -> Self {
+        self.warnings = warnings;
+        self
+    }
 }
 
 /// Nothing known: an 80×25 destination that is not a terminal, with no
@@ -550,22 +753,49 @@ fn from_var(name: &str) -> Origin {
 
 /// Independent Kitty features: selecting a protocol does not establish either.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct KittyFeatures {
+    /// Kitty's Unicode placeholders, which keep an image in the text grid.
     pub unicode_placeholders: bool,
+    /// Kitty's native animation (frames the terminal plays).
     pub native_animation: bool,
+}
+
+impl KittyFeatures {
+    /// Set `unicode_placeholders`: Kitty's Unicode placeholders, which keep an
+    /// image in the text grid.
+    #[must_use]
+    pub fn unicode_placeholders(mut self, unicode_placeholders: bool) -> Self {
+        self.unicode_placeholders = unicode_placeholders;
+        self
+    }
+
+    /// Set `native_animation`: Kitty's native animation (frames the terminal plays).
+    #[must_use]
+    pub fn native_animation(mut self, native_animation: bool) -> Self {
+        self.native_animation = native_animation;
+        self
+    }
 }
 
 /// Graphics feature evidence, separate from the legacy literal-compatible report.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct GraphicsFeatureReport {
+    /// Whether Kitty's Unicode placeholders are available.
     pub unicode_placeholders: Field<bool>,
+    /// Whether Kitty's native animation is available.
     pub native_animation: Field<bool>,
+    /// Whether iTerm2's inline images are available.
     pub iterm: Field<bool>,
+    /// Whether Sixel graphics are available.
     pub sixel: Field<bool>,
+    /// What could not be read, for people.
     pub warnings: Vec<String>,
 }
 
 impl GraphicsFeatureReport {
+    /// The Kitty features this report found.
     pub fn kitty_features(&self) -> KittyFeatures {
         KittyFeatures {
             unicode_placeholders: self.unicode_placeholders.value,
@@ -1148,11 +1378,13 @@ impl Report {
 }
 
 /// A table of a [`Report`]: capability | value | source.
+#[derive(Debug)]
 pub struct CapabilityReport<'a> {
     report: &'a Report,
 }
 
 impl<'a> CapabilityReport<'a> {
+    /// A view of `report`.
     pub fn new(report: &'a Report) -> Self {
         Self { report }
     }

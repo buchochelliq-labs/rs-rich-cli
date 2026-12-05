@@ -29,9 +29,13 @@ const MAX_GAP: usize = u16::MAX as usize;
 #[non_exhaustive]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub enum Facet {
+    /// A sparkline.
     Sparkline(Sparkline),
+    /// A bar chart.
     Bars(BarChart),
+    /// A line chart.
     Line(LineChart),
+    /// A chart of datasets on axes.
     Chart(Chart),
 }
 
@@ -72,7 +76,7 @@ impl Facet {
     }
 
     /// This chart with its value scale fixed to `min..max`.
-    pub fn with_range(self, min: f64, max: f64) -> Facet {
+    pub fn range(self, min: f64, max: f64) -> Facet {
         match self {
             Facet::Sparkline(c) => Facet::Sparkline(c.range(min, max)),
             Facet::Bars(c) => Facet::Bars(c.range(min, max)),
@@ -317,7 +321,7 @@ impl SmallMultiples {
             .iter()
             .map(|(_, f)| {
                 let f = match scale {
-                    Some((lo, hi)) => f.clone().with_range(lo, hi),
+                    Some((lo, hi)) => f.clone().range(lo, hi),
                     None => f.clone(),
                 };
                 match f {

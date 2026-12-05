@@ -10,18 +10,24 @@ use std::collections::BTreeMap;
 /// A node: text, or an element with children.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Node {
+    /// Text.
     Text(String),
+    /// An element.
     Element(Element),
 }
 
 /// An element: its tag, attributes and children.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Element {
+    /// The element's tag (`paragraph`, `section`, …), as docutils names it.
     pub tag: &'static str,
     /// Attributes other than `classes` and `names`, as strings.
     pub attrs: BTreeMap<&'static str, String>,
+    /// The element's classes.
     pub classes: Vec<String>,
+    /// The element's names (the targets that point at it).
     pub names: Vec<String>,
+    /// The element's children, in order.
     pub children: Vec<Node>,
     /// The source text of a directive's element (an image's `rawsource`).
     pub rawsource: String,
@@ -109,6 +115,7 @@ impl Node {
         }
     }
 
+    /// The element, or `None` for text.
     pub fn element(&self) -> Option<&Element> {
         match self {
             Node::Element(element) => Some(element),
@@ -116,6 +123,7 @@ impl Node {
         }
     }
 
+    /// The element, mutably, or `None` for text.
     pub fn element_mut(&mut self) -> Option<&mut Element> {
         match self {
             Node::Element(element) => Some(element),
@@ -144,6 +152,7 @@ impl From<Element> for Node {
 }
 
 impl Element {
+    /// An element `tag` with no attributes or children.
     pub fn new(tag: &'static str) -> Element {
         Element {
             tag,
@@ -156,30 +165,35 @@ impl Element {
         Element::new(tag).child(Node::Text(text.into()))
     }
 
+    /// Set the attribute `key` to `value`.
     #[must_use]
     pub fn with(mut self, key: &'static str, value: impl Into<String>) -> Element {
         self.attrs.insert(key, value.into());
         self
     }
 
+    /// Add a class.
     #[must_use]
     pub fn class(mut self, class: impl Into<String>) -> Element {
         self.classes.push(class.into());
         self
     }
 
+    /// Add a child.
     #[must_use]
     pub fn child(mut self, child: impl Into<Node>) -> Element {
         self.children.push(child.into());
         self
     }
 
+    /// Add children, in order.
     #[must_use]
     pub fn children(mut self, children: impl IntoIterator<Item = Node>) -> Element {
         self.children.extend(children);
         self
     }
 
+    /// The attribute `key`'s value.
     pub fn get(&self, key: &str) -> Option<&str> {
         self.attrs.get(key).map(String::as_str)
     }

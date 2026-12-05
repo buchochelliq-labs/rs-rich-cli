@@ -1,4 +1,4 @@
-//! Consolidating duplicates (#420): the crates resolved at more than one
+//! Consolidating duplicates: the crates resolved at more than one
 //! version, who pulls each version in, and which version most of them
 //! already use.
 //!
@@ -54,7 +54,9 @@ pub const MAX_LISTED: usize = 8;
 
 /// One version of a duplicated crate.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct DuplicateVersion {
+    /// The version.
     pub version: String,
     /// The packages resolved at this version (usually one; more when the
     /// same version comes from several sources), by index.
@@ -65,7 +67,9 @@ pub struct DuplicateVersion {
 
 /// A crate resolved at several versions.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Duplicate {
+    /// The crate's name.
     pub name: String,
     /// Every version, newest first.
     pub versions: Vec<DuplicateVersion>,
@@ -199,6 +203,7 @@ impl Consolidation {
         self
     }
 
+    /// The crates resolved at several versions.
     pub fn duplicates(&self) -> &[Duplicate] {
         &self.duplicates
     }
