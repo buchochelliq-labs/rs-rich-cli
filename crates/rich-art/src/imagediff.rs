@@ -35,7 +35,18 @@ use crate::Raster;
 /// Tuning for [`diff`]. The defaults match the oracle's, and were tuned on
 /// regenerated-artwork pairs where noise is heavy — screenshot pairs are far
 /// cleaner and tolerate a much lower `threshold`.
-#[derive(Debug, Clone, Copy)]
+///
+/// Built from its [`Default`] and the setters; [`diff`] checks the values
+/// before any work.
+///
+/// ```
+/// use rich_art::DiffSettings;
+///
+/// let strict = DiffSettings::default().threshold(10.0).min_region(50).top(5);
+/// assert_eq!(strict.blur, 6.0);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct DiffSettings {
     /// Gaussian blur radius applied to both images before comparison.
     pub blur: f32,
@@ -47,6 +58,74 @@ pub struct DiffSettings {
     pub min_region: u64,
     /// How many regions to report.
     pub top: usize,
+    /// The most pixels either image may have: [`diff`] works at full
+    /// resolution, about 40 bytes a pixel at its peak, and refuses larger
+    /// images with [`DiffError::TooLarge`]. Defaults to
+    /// [`DecodeLimits::DEFAULT_MAX_PIXELS`](crate::decode::DecodeLimits::DEFAULT_MAX_PIXELS).
+    pub max_pixels: u64,
+}
+
+impl DiffSettings {
+    /// Set `blur`: the Gaussian blur radius applied before comparison.
+    #[must_use]
+    pub fn blur(mut self, blur: f32) -> Self {
+        self.blur = blur;
+        self
+    }
+
+    /// Set `threshold`: the ΔE above which a pixel counts as changed.
+    #[must_use]
+    pub fn threshold(mut self, threshold: f32) -> Self {
+        self.threshold = threshold;
+        self
+    }
+
+    /// Set `open_kernel`: the side of the open's square structuring element.
+    #[must_use]
+    pub fn open_kernel(mut self, open_kernel: usize) -> Self {
+        self.open_kernel = open_kernel;
+        self
+    }
+
+    /// Set `min_region`: regions smaller than this many pixels are dropped.
+    #[must_use]
+    pub fn min_region(mut self, min_region: u64) -> Self {
+        self.min_region = min_region;
+        self
+    }
+
+    /// Set `top`: how many regions to report.
+    #[must_use]
+    pub fn top(mut self, top: usize) -> Self {
+        self.top = top;
+        self
+    }
+
+    /// Set `max_pixels`: the most pixels either image may have.
+    #[must_use]
+    pub fn max_pixels(mut self, max_pixels: u64) -> Self {
+        self.max_pixels = max_pixels;
+        self
+    }
+
+    /// The largest `blur` [`diff`] accepts: a radius in pixels whose kernel
+    /// spans six times it.
+    pub const MAX_BLUR: f32 = 256.0;
+
+    /// Why these settings cannot be used, if they cannot: `blur` must be
+    /// finite and within `0..=`[`MAX_BLUR`](Self::MAX_BLUR), `threshold`
+    /// finite and not negative.
+    fn validate(&self) -> Result<(), DiffError> {
+        if !(self.blur.is_finite() && (0.0..=Self::MAX_BLUR).contains(&self.blur)) {
+            return Err(DiffError::InvalidSettings { setting: "blur" });
+        }
+        if !(self.threshold.is_finite() && self.threshold >= 0.0) {
+            return Err(DiffError::InvalidSettings {
+                setting: "threshold",
+            });
+        }
+        Ok(())
+    }
 }
 
 impl Default for DiffSettings {
@@ -57,6 +136,7 @@ impl Default for DiffSettings {
             open_kernel: 11,
             min_region: 400,
             top: 3,
+            max_pixels: crate::decode::DecodeLimits::DEFAULT_MAX_PIXELS,
         }
     }
 }
@@ -108,6 +188,7 @@ pub struct DiffReport {
 
 /// Why a diff could not be produced.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DiffError {
     /// Comparing differently-sized images is meaningless — every pixel past
     /// the smaller extent would read as changed. Align them first.
@@ -116,6 +197,19 @@ pub enum DiffError {
         before: (u32, u32),
         /// The second image's width and height.
         after: (u32, u32),
+    },
+    /// An image has more pixels than [`DiffSettings::max_pixels`].
+    TooLarge {
+        /// The larger image's width and height.
+        size: (u32, u32),
+        /// The cap it is over.
+        max_pixels: u64,
+    },
+    /// A setting is out of range (see [`DiffSettings`]): `"blur"` or
+    /// `"threshold"`.
+    InvalidSettings {
+        /// The setting's field name.
+        setting: &'static str,
     },
 }
 
@@ -127,6 +221,16 @@ impl std::fmt::Display for DiffError {
                 "images differ in size ({}x{} vs {}x{}); align them first — \
                  a diff of differently-sized images is meaningless",
                 before.0, before.1, after.0, after.1
+            ),
+            Self::TooLarge { size, max_pixels } => write!(
+                f,
+                "a {}x{} image is larger than the {max_pixels} pixels a diff may compare",
+                size.0, size.1
+            ),
+            Self::InvalidSettings { setting } => write!(
+                f,
+                "the diff's {setting} is out of range (blur: 0 to {}; threshold: 0 or more, finite)",
+                DiffSettings::MAX_BLUR
             ),
         }
     }
@@ -140,6 +244,16 @@ pub fn diff(
     after: &Raster,
     settings: &DiffSettings,
 ) -> Result<DiffReport, DiffError> {
+    settings.validate()?;
+    for image in [before, after] {
+        let (width, height) = image.dimensions();
+        if u64::from(width) * u64::from(height) > settings.max_pixels {
+            return Err(DiffError::TooLarge {
+                size: (width, height),
+                max_pixels: settings.max_pixels,
+            });
+        }
+    }
     let (before, after) = (before.dynamic(), after.dynamic());
     let (w, h) = before.dimensions();
     if (w, h) != after.dimensions() {
@@ -174,7 +288,10 @@ pub fn diff(
     let changed = delta_e.iter().filter(|d| **d > settings.threshold).count();
 
     let mask: Vec<bool> = delta_e.iter().map(|d| *d > settings.threshold).collect();
-    let opened = binary_open(&mask, w as usize, h as usize, settings.open_kernel);
+    // A kernel wider than twice the image's larger side erodes everything
+    // either way: clamped there, the open costs no more than the image.
+    let kernel = settings.open_kernel.min(2 * (w.max(h) as usize) + 1);
+    let opened = binary_open(&mask, w as usize, h as usize, kernel);
 
     let labels = label_components(&opened, w as usize, h as usize);
     let regions = rank_regions(&labels, &delta_e, w, settings);
@@ -570,6 +687,84 @@ fn rank_regions(labels: &[u32], delta_e: &[f32], w: u32, settings: &DiffSettings
 mod tests {
     use super::*;
     use image::{Rgb, RgbImage};
+
+    #[test]
+    fn settings_are_checked_before_any_work() {
+        let (a, b) = (
+            crate::Raster::from_dynamic(solid(4, 4, [0, 0, 0])),
+            crate::Raster::from_dynamic(solid(4, 4, [255, 255, 255])),
+        );
+        let with = |settings: DiffSettings| diff(&a, &b, &settings);
+        for blur in [
+            f32::INFINITY,
+            f32::NAN,
+            -1.0,
+            1e9,
+            DiffSettings::MAX_BLUR + 1.0,
+        ] {
+            assert_eq!(
+                with(DiffSettings {
+                    blur,
+                    ..DiffSettings::default()
+                })
+                .unwrap_err(),
+                DiffError::InvalidSettings { setting: "blur" },
+                "{blur}"
+            );
+        }
+        for threshold in [f32::NAN, f32::INFINITY, -0.5] {
+            assert_eq!(
+                with(DiffSettings {
+                    threshold,
+                    ..DiffSettings::default()
+                })
+                .unwrap_err(),
+                DiffError::InvalidSettings {
+                    setting: "threshold"
+                }
+            );
+        }
+        // A huge kernel is clamped to the image: it finishes at once, and
+        // gives what any kernel past twice the image's side gives.
+        let huge = with(DiffSettings {
+            open_kernel: usize::MAX,
+            blur: 0.0,
+            ..DiffSettings::default()
+        })
+        .unwrap();
+        let wide = with(DiffSettings {
+            open_kernel: 9,
+            blur: 0.0,
+            ..DiffSettings::default()
+        })
+        .unwrap();
+        assert_eq!(huge.regions, wide.regions);
+        assert!(with(DiffSettings::default()).is_ok());
+    }
+
+    #[test]
+    fn images_over_the_pixel_cap_are_refused() {
+        let (a, b) = (
+            crate::Raster::from_dynamic(solid(8, 4, [0, 0, 0])),
+            crate::Raster::from_dynamic(solid(8, 4, [0, 0, 0])),
+        );
+        let settings = DiffSettings {
+            max_pixels: 31,
+            ..DiffSettings::default()
+        };
+        assert_eq!(
+            diff(&a, &b, &settings).unwrap_err(),
+            DiffError::TooLarge {
+                size: (8, 4),
+                max_pixels: 31
+            }
+        );
+        let settings = DiffSettings {
+            max_pixels: 32,
+            ..DiffSettings::default()
+        };
+        assert!(diff(&a, &b, &settings).is_ok());
+    }
 
     fn solid(w: u32, h: u32, c: [u8; 3]) -> DynamicImage {
         DynamicImage::ImageRgb8(RgbImage::from_pixel(w, h, Rgb(c)))

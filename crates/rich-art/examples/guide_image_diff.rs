@@ -111,12 +111,10 @@ fn gate(console: &Console) {
     // --8<-- [start:settings]
     // Screenshots are far cleaner than regenerated artwork, so a lower ΔE
     // threshold and a smaller minimum region suit them.
-    let strict = DiffSettings {
-        threshold: 10.0,
-        min_region: 50,
-        top: 5,
-        ..DiffSettings::default()
-    };
+    let strict = DiffSettings::default()
+        .threshold(10.0)
+        .min_region(50)
+        .top(5);
     // A subtle recolour: light grey to white.
     let (grey, white) = (
         screenshot(Some([200, 200, 200])),
@@ -138,6 +136,7 @@ fn gate(console: &Console) {
         Err(DiffError::SizeMismatch { before, after }) => {
             console.print_str(&format!("cannot compare {before:?} with {after:?}"))
         }
+        Err(other) => console.print_str(&format!("cannot compare: {other}")),
         Ok(_) => unreachable!("sizes differ"),
     }
     // --8<-- [end:mismatch]

@@ -520,6 +520,7 @@ pub(crate) fn image_art_error(py: Python<'_>, error: &rich_art::ImageArtError) -
         E::TooLarge => "too_large",
         E::GraphicsNeedColor => "graphics_need_color",
         E::EncodeFailed { .. } => "encode_failed",
+        E::PictureTooLarge { .. } => "picture_too_large",
     };
     kinded::<ImageArtError>(py, error.to_string(), kind)
 }

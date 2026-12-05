@@ -40,13 +40,12 @@ fn matches_the_python_oracle_on_the_halo_pair() {
     let before = fixture("halo-before.png");
     let after = fixture("halo-after.png");
 
-    let settings = DiffSettings {
-        blur: 6.0,
-        threshold: 60.0,
-        open_kernel: 11,
-        min_region: 400,
-        top: 3,
-    };
+    let settings = DiffSettings::default()
+        .blur(6.0)
+        .threshold(60.0)
+        .open_kernel(11)
+        .min_region(400)
+        .top(3);
     let report = diff(
         &rich_art::Raster::from((before).clone()),
         &rich_art::Raster::from((after).clone()),

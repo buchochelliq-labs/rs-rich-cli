@@ -17,12 +17,10 @@ fn main() {
         std::process::exit(2);
     }
 
-    let settings = DiffSettings {
-        blur: args.get(2).and_then(|s| s.parse().ok()).unwrap_or(6.0),
-        threshold: args.get(3).and_then(|s| s.parse().ok()).unwrap_or(60.0),
-        open_kernel: args.get(4).and_then(|s| s.parse().ok()).unwrap_or(11),
-        ..DiffSettings::default()
-    };
+    let settings = DiffSettings::default()
+        .blur(args.get(2).and_then(|s| s.parse().ok()).unwrap_or(6.0))
+        .threshold(args.get(3).and_then(|s| s.parse().ok()).unwrap_or(60.0))
+        .open_kernel(args.get(4).and_then(|s| s.parse().ok()).unwrap_or(11));
 
     let before = rich_art::Raster::open(&args[0]).unwrap_or_else(|e| {
         eprintln!("cannot open {}: {e}", args[0]);

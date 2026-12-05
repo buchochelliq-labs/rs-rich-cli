@@ -361,6 +361,14 @@ pub enum ImageArtError {
         /// The mode that was drawing.
         mode: ImageMode,
     },
+    /// The picture has more pixels than [`ImageArt::max_pixels`] allows a
+    /// full-size conversion (fitting, a background or a transform) of.
+    PictureTooLarge {
+        /// The picture's width and height.
+        size: (u32, u32),
+        /// The cap it is over.
+        max_pixels: u64,
+    },
 }
 
 impl std::fmt::Display for ImageArtError {
@@ -409,6 +417,12 @@ impl std::fmt::Display for ImageArtError {
                     "the Sixel image would exceed 16 megapixels at this size; set a smaller width or a height"
                 )
             }
+            Self::PictureTooLarge { size, max_pixels } => write!(
+                f,
+                "a {}x{} picture is larger than the {max_pixels} pixels it may be fitted, \
+                 composited or transformed at",
+                size.0, size.1
+            ),
             Self::TooLarge => {
                 write!(
                     f,
@@ -459,6 +473,8 @@ pub struct ImageArt {
     /// What the destination can do, when the caller knows better than
     /// [`console_capabilities`](crate::console_capabilities).
     capabilities: Option<TargetCapabilities>,
+    /// The most pixels a picture may have to be converted at full size.
+    max_pixels: u64,
 }
 
 impl ImageArt {
@@ -483,6 +499,7 @@ impl ImageArt {
             max_height: None,
             cell: None,
             capabilities: None,
+            max_pixels: crate::decode::DecodeLimits::DEFAULT_MAX_PIXELS,
         }
     }
 
@@ -639,6 +656,19 @@ impl ImageArt {
             image: Arc::clone(&self.image),
             ..*self
         }
+    }
+
+    /// The most pixels the picture may have for fitting, a background or a
+    /// transform, each of which makes a full-size copy before resampling;
+    /// over it, [`render`](Self::render) reports
+    /// [`ImageArtError::PictureTooLarge`] (and the infallible
+    /// [`Renderable`] draws nothing). Defaults to
+    /// [`DecodeLimits::DEFAULT_MAX_PIXELS`](crate::decode::DecodeLimits::DEFAULT_MAX_PIXELS),
+    /// the cap a decode applies already; a picture built from pixels in
+    /// memory is checked here.
+    pub fn max_pixels(mut self, max_pixels: u64) -> Self {
+        self.max_pixels = max_pixels;
+        self
     }
 
     /// Never render taller than this many rows. Without fitting the image
@@ -800,6 +830,18 @@ impl ImageArt {
         mode: ImageMode,
         available: usize,
     ) -> Result<Arc<DynamicImage>, ImageArtError> {
+        // Every path below the shortcut copies the whole picture first:
+        // bounded before it does.
+        let converts = self.fit.is_some()
+            || self.background.is_some()
+            || self.transforms != crate::ImageTransforms::default();
+        let (iw, ih) = (self.image.width(), self.image.height());
+        if converts && u64::from(iw) * u64::from(ih) > self.max_pixels {
+            return Err(ImageArtError::PictureTooLarge {
+                size: (iw, ih),
+                max_pixels: self.max_pixels,
+            });
+        }
         // Terminal-default and checkerboard backgrounds keep alpha through
         // fitting; a colour (or none) flattens first, as it always has.
         let keep_alpha = matches!(
@@ -1853,6 +1895,37 @@ mod tests {
         let art = ImageArt::new(crate::Raster::from_dynamic(solid(4, 4, [5, 10, 20])));
         let prepared = art.prepare_image(ImageMode::Blocks, 8).unwrap();
         assert!(Arc::ptr_eq(&prepared, &art.image));
+    }
+
+    #[test]
+    fn full_size_conversions_are_bounded_by_the_pixel_cap() {
+        let console = console(false);
+        let options = console.options();
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(8, 8, [1, 2, 3])))
+            .mode(ImageMode::Ascii)
+            .width(4)
+            .height(2)
+            .max_pixels(63);
+        // No conversion: the cap does not apply.
+        assert!(art.render(&console, &options).is_ok());
+        for capped in [
+            art.shallow_clone().fit(ImageFit::Contain),
+            art.shallow_clone().background([0, 0, 0]),
+            art.shallow_clone().transforms(crate::ImageTransforms {
+                grayscale: true,
+                ..Default::default()
+            }),
+        ] {
+            assert_eq!(
+                capped.render(&console, &options),
+                Err(ImageArtError::PictureTooLarge {
+                    size: (8, 8),
+                    max_pixels: 63
+                })
+            );
+        }
+        let fits = art.max_pixels(64).fit(ImageFit::Contain);
+        assert!(fits.render(&console, &options).is_ok());
     }
 
     #[test]

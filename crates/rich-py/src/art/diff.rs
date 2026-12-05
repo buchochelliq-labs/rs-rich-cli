@@ -27,13 +27,13 @@ pub(crate) struct DiffSettings {
 
 impl DiffSettings {
     fn to_core(&self) -> CoreSettings {
-        CoreSettings {
-            blur: self.blur,
-            threshold: self.threshold,
-            open_kernel: self.open_kernel,
-            min_region: self.min_region,
-            top: self.top,
-        }
+        let mut core = CoreSettings::default();
+        core.blur = self.blur;
+        core.threshold = self.threshold;
+        core.open_kernel = self.open_kernel;
+        core.min_region = self.min_region;
+        core.top = self.top;
+        core
     }
 }
 
@@ -237,6 +237,13 @@ fn image_diff(
             DiffError::SizeMismatch { .. } => {
                 kinded::<ImageDiffError>(py, error.to_string(), "size_mismatch")
             }
+            DiffError::TooLarge { .. } => {
+                kinded::<ImageDiffError>(py, error.to_string(), "too_large")
+            }
+            DiffError::InvalidSettings { .. } => {
+                kinded::<ImageDiffError>(py, error.to_string(), "invalid_settings")
+            }
+            _ => kinded::<ImageDiffError>(py, error.to_string(), "other"),
         })?;
     Ok(DiffReport {
         inner: Arc::new(report),
