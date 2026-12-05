@@ -468,6 +468,95 @@ time it is opened). A trust root other than the official one
 `rich doctor` reports the root in use. `rich plugin info --report json`
 gives a crate's `requires.plugin_api` as its requirement string.
 
+### rs-rich-art: the 0.1.0 API review (#954)
+
+The maintainer's decisions of 2026-12-05 on rs-rich-art's public API, item by
+item. Banner output is unchanged (the pyfiglet golden file passes), and so is
+every rendered picture the tests and guide screenshots pin.
+
+**Pictures without `image` in the API** (items 1 and 2):
+
+- `rich_art::Raster` is the pixel type every renderable, `graphics` function,
+  `AnimationFrame`, `Picture`, `Tiler` and `diff` takes and gives (8-bit RGBA,
+  shared, cheap to clone; `from_rgba`, `from_fn`, `filled`, `decode`, `open`,
+  `width`/`height`/`pixel`/`rgba`). `pub use image` is gone; `image` is a
+  private dependency. The new `image-interop` feature converts to and from
+  `image` 0.25's `DynamicImage` and `RgbaImage`.
+- One decoder: `rich_art::decode` with `DecodeLimits` (a pixel cap checked from
+  the header before decoding, 2²⁵ by default; an allocation cap, 512 MiB; a
+  frame cap, 4096; setters) and a typed `DecodeError` (`Io`, `Format`,
+  `Unsupported`, `TooLarge`, `Malformed`; the decoder's error is `source()`).
+  Every renderable has `new(Raster)`, `from_bytes` and `from_path`;
+  `AnimatedArt::from_bytes_with` takes limits and reads APNG;
+  `Picture::{decode, decode_animated}` return `DecodeError` and gain `*_with`.
+- rs-rich-micro (`Magnified`, `Processed::still`, `Pipeline::process_image`),
+  intuiTUIve (`SpriteSheet::from_image`) and Noctiluca (`pixel_view`) name
+  `Raster`; Noctiluca decodes a page's images within 16 megapixels.
+
+**One graphics detector** (item 4):
+
+- rs-rich-plugin-api (a minor, additive): `TargetCapabilities` gains `kitty`
+  and `iterm` (`Support`) and `cell_pixels`, with setters, and
+  `environment::CellPixels` (private fields, `width()`/`height()`, a clamping
+  `new`, `parse`, `from_window`, `DEFAULT`) is the one cell-size type.
+- rs-rich-ext: `Report` gains `cell_pixels` (not serialized) and
+  `to_target_capabilities` fills the new fields; `graphics::CellPixels` is
+  rs-rich-plugin-api's.
+- rs-rich-art: `RenderCapabilities` and `sixel::is_probably_supported` go.
+  `console_capabilities` asks the console's render environment, else follows
+  rs-rich-ext's rules, which one table of cases
+  (`crates/rich-ext/tests/fixtures/graphics_detection.tsv`) checks in both
+  crates; inside tmux or GNU screen neither reports Sixel now.
+  `ImageArt::{capabilities, resolve_mode}` and the new `ImageMode::resolve`
+  take `TargetCapabilities`; `Pixels::from_capabilities` is new.
+- rs-rich-cli's `--image`, `rich diff` and render target go through the
+  detector.
+
+**Hardening** (items 8 and 12):
+
+- FIGlet fonts: the parser checks its header numbers (a typed
+  `FontError::BadHeader { field, problem }`; height up to
+  `FigletFont::MAX_HEIGHT`), and control characters in glyphs are dropped
+  (they become spaces). `FigletFont::from_bytes` reads UTF-8 or Latin-1, and
+  `rich banner --font` uses it.
+- `DiffSettings` are validated (`blur` finite and at most
+  `DiffSettings::MAX_BLUR`, `threshold` finite and not negative; a huge
+  `open_kernel` costs no more than the image), and `diff` refuses images over
+  `DiffSettings::max_pixels` (`DiffError::{InvalidSettings, TooLarge}`).
+- A pixel cap applies before full-size conversions: `ImageArt::max_pixels`,
+  checked before fitting, a background or a transform
+  (`ImageArtError::PictureTooLarge`).
+
+**Shape** (items 6, 7, 13, 14):
+
+- One path per type: the renderable modules are private and the crate root is
+  the path (`GifFrame`, `show_cursor_sequence`, `STANDARD_FONT` join it);
+  `sixel` keeps only its encoders; `figlet::render` is `FigletFont::render`.
+- `graphics::play_mark` and `picture::over_ssh` moved to Noctiluca,
+  `check_cell_budget` to rs-rich-py; `graphics::base64` is private. The
+  picture tag's style-meta keys are `rich_art.picture…`.
+- `kitty::DIACRITICS` is a `&'static [char]`; `transmit_rgb`/`transmit_rgba`
+  are gone (`transmit_raw` does both). The encoders promise the protocol and
+  its keys, not exact bytes. A picture id's counters are dropped when the id
+  is released.
+
+**Mechanical** (items 15–23): `#[non_exhaustive]` on the open enums, the
+option structs (with setters) and the output records; `Effect::ALL` is a
+slice; `PictureTag::new`; `ImageArtError`'s encode failures keep the
+encoder's error as `source()` (it drops `PartialEq`); `Justify` is
+`FigletJustify`, `Region` is `DiffRegion`, `AnimatedBanner`'s getters are
+`effect()`/`duration()`/`palette()` and its setters `with_*`,
+`SixelArt::cell_pixels(CellPixels)`; hand-written `Debug`;
+`tests/auto_traits.rs` and `tests/dependencies.rs`;
+`#![deny(missing_docs)]`, docs.rs feature badges, runnable doctests and a
+compiled README. The `gif` feature is `animation` (item 11).
+
+**Written down** (items 3, 5, 9, 10, 21): the crate docs list the features,
+the dependency chain, the environment variables read, every limit, and what
+the formats and rendered output promise. `scripts/capture_figlet.py` captures
+the FIGlet golden file from pyfiglet 1.0.4, and `scripts/image_diff.py`, the
+diff oracle, is in the repository.
+
 ### Infrastructure: rab v2.4.5
 
 - The vendored release kit moves to rab v2.4.5, the first rab release that rab

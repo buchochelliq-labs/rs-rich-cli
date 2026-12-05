@@ -308,7 +308,11 @@ fn still_frame(
     if size > budget.max_bytes {
         return Err(over_budget());
     }
-    let image = Raster::from_rgba8(DynamicImage::from_decoder(decoder)?.to_rgba8());
+    let image = Raster::from_rgba8(
+        DynamicImage::from_decoder(decoder)
+            .map_err(crate::decode::DecodeError::from_image)?
+            .to_rgba8(),
+    );
     Ok(vec![AnimationFrame {
         image,
         delay: ZERO_DELAY,
@@ -331,22 +335,39 @@ pub fn decode_animation(
 ) -> Result<Vec<AnimationFrame>, DecodeError> {
     let frames: Box<dyn Iterator<Item = Result<Frame, ImageError>>> = if bytes.starts_with(b"GIF8")
     {
-        let mut decoder = GifDecoder::new(Cursor::new(bytes))?;
-        decoder.set_limits(image::Limits::default())?;
+        let mut decoder =
+            GifDecoder::new(Cursor::new(bytes)).map_err(crate::decode::DecodeError::from_image)?;
+        decoder
+            .set_limits(image::Limits::default())
+            .map_err(crate::decode::DecodeError::from_image)?;
         Box::new(decoder.into_frames())
     } else if is_webp(bytes) {
-        let mut decoder = WebPDecoder::new(Cursor::new(bytes))?;
-        decoder.set_limits(image::Limits::default())?;
+        let mut decoder =
+            WebPDecoder::new(Cursor::new(bytes)).map_err(crate::decode::DecodeError::from_image)?;
+        decoder
+            .set_limits(image::Limits::default())
+            .map_err(crate::decode::DecodeError::from_image)?;
         if decoder.has_animation() {
             Box::new(decoder.into_frames())
         } else {
             return still_frame(decoder, budget);
         }
     } else {
-        let mut decoder = PngDecoder::new(Cursor::new(bytes))?;
-        decoder.set_limits(image::Limits::default())?;
-        if decoder.is_apng()? {
-            Box::new(decoder.apng()?.into_frames())
+        let mut decoder =
+            PngDecoder::new(Cursor::new(bytes)).map_err(crate::decode::DecodeError::from_image)?;
+        decoder
+            .set_limits(image::Limits::default())
+            .map_err(crate::decode::DecodeError::from_image)?;
+        if decoder
+            .is_apng()
+            .map_err(crate::decode::DecodeError::from_image)?
+        {
+            Box::new(
+                decoder
+                    .apng()
+                    .map_err(crate::decode::DecodeError::from_image)?
+                    .into_frames(),
+            )
         } else {
             return still_frame(decoder, budget);
         }
@@ -354,7 +375,7 @@ pub fn decode_animation(
     let mut used = 0usize;
     let mut out = Vec::new();
     for frame in frames.take(budget.max_frames.max(1)) {
-        let frame = frame?;
+        let frame = frame.map_err(crate::decode::DecodeError::from_image)?;
         let (numer, denom) = frame.delay().numer_denom_ms();
         let millis = numer.checked_div(denom).unwrap_or(0);
         let buffer = frame.into_buffer();

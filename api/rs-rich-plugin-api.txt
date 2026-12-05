@@ -379,19 +379,57 @@ impl core::marker::Unpin for rich_plugin_api::environment::Support
 impl core::marker::UnsafeUnpin for rich_plugin_api::environment::Support
 impl core::panic::unwind_safe::RefUnwindSafe for rich_plugin_api::environment::Support
 impl core::panic::unwind_safe::UnwindSafe for rich_plugin_api::environment::Support
+pub struct rich_plugin_api::environment::CellPixels
+impl rich_plugin_api::environment::CellPixels
+pub const rich_plugin_api::environment::CellPixels::DEFAULT: rich_plugin_api::environment::CellPixels
+pub const rich_plugin_api::environment::CellPixels::MAX: u32
+pub fn rich_plugin_api::environment::CellPixels::from_window((u16, u16), (u16, u16)) -> core::option::Option<rich_plugin_api::environment::CellPixels>
+pub fn rich_plugin_api::environment::CellPixels::height(self) -> u32
+pub fn rich_plugin_api::environment::CellPixels::new(u32, u32) -> rich_plugin_api::environment::CellPixels
+pub fn rich_plugin_api::environment::CellPixels::parse(&str) -> core::option::Option<rich_plugin_api::environment::CellPixels>
+pub fn rich_plugin_api::environment::CellPixels::span(self, usize, usize) -> (u32, u32)
+pub fn rich_plugin_api::environment::CellPixels::width(self) -> u32
+impl core::clone::Clone for rich_plugin_api::environment::CellPixels
+pub fn rich_plugin_api::environment::CellPixels::clone(&self) -> rich_plugin_api::environment::CellPixels
+impl core::cmp::Eq for rich_plugin_api::environment::CellPixels
+impl core::cmp::PartialEq for rich_plugin_api::environment::CellPixels
+pub fn rich_plugin_api::environment::CellPixels::eq(&self, &rich_plugin_api::environment::CellPixels) -> bool
+impl core::default::Default for rich_plugin_api::environment::CellPixels
+pub fn rich_plugin_api::environment::CellPixels::default() -> Self
+impl core::fmt::Debug for rich_plugin_api::environment::CellPixels
+pub fn rich_plugin_api::environment::CellPixels::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_plugin_api::environment::CellPixels
+pub fn rich_plugin_api::environment::CellPixels::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_plugin_api::environment::CellPixels
+pub fn rich_plugin_api::environment::CellPixels::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for rich_plugin_api::environment::CellPixels
+impl core::marker::StructuralPartialEq for rich_plugin_api::environment::CellPixels
+impl core::marker::Freeze for rich_plugin_api::environment::CellPixels
+impl core::marker::Send for rich_plugin_api::environment::CellPixels
+impl core::marker::Sync for rich_plugin_api::environment::CellPixels
+impl core::marker::Unpin for rich_plugin_api::environment::CellPixels
+impl core::marker::UnsafeUnpin for rich_plugin_api::environment::CellPixels
+impl core::panic::unwind_safe::RefUnwindSafe for rich_plugin_api::environment::CellPixels
+impl core::panic::unwind_safe::UnwindSafe for rich_plugin_api::environment::CellPixels
 #[non_exhaustive] pub struct rich_plugin_api::environment::TargetCapabilities
+pub rich_plugin_api::environment::TargetCapabilities::cell_pixels: core::option::Option<rich_plugin_api::environment::CellPixels>
 pub rich_plugin_api::environment::TargetCapabilities::color_system: core::option::Option<rich::color::ColorSystem>
 pub rich_plugin_api::environment::TargetCapabilities::height: usize
 pub rich_plugin_api::environment::TargetCapabilities::hyperlinks: bool
 pub rich_plugin_api::environment::TargetCapabilities::interactive: bool
+pub rich_plugin_api::environment::TargetCapabilities::iterm: rich_plugin_api::environment::Support
+pub rich_plugin_api::environment::TargetCapabilities::kitty: rich_plugin_api::environment::Support
 pub rich_plugin_api::environment::TargetCapabilities::sixel: rich_plugin_api::environment::Support
 pub rich_plugin_api::environment::TargetCapabilities::unicode: bool
 pub rich_plugin_api::environment::TargetCapabilities::width: usize
 impl rich_plugin_api::environment::TargetCapabilities
+pub fn rich_plugin_api::environment::TargetCapabilities::cell_pixels(self, core::option::Option<rich_plugin_api::environment::CellPixels>) -> Self
 pub fn rich_plugin_api::environment::TargetCapabilities::color_system(self, core::option::Option<rich::color::ColorSystem>) -> Self
 pub fn rich_plugin_api::environment::TargetCapabilities::height(self, usize) -> Self
 pub fn rich_plugin_api::environment::TargetCapabilities::hyperlinks(self, bool) -> Self
 pub fn rich_plugin_api::environment::TargetCapabilities::interactive(self, bool) -> Self
+pub fn rich_plugin_api::environment::TargetCapabilities::iterm(self, rich_plugin_api::environment::Support) -> Self
+pub fn rich_plugin_api::environment::TargetCapabilities::kitty(self, rich_plugin_api::environment::Support) -> Self
 pub fn rich_plugin_api::environment::TargetCapabilities::sixel(self, rich_plugin_api::environment::Support) -> Self
 pub fn rich_plugin_api::environment::TargetCapabilities::unicode(self, bool) -> Self
 pub fn rich_plugin_api::environment::TargetCapabilities::width(self, usize) -> Self

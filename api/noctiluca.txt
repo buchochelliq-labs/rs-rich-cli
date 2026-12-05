@@ -2310,7 +2310,7 @@ impl noctiluca::pictures::Motion
 pub fn noctiluca::pictures::Motion::budget(&self) -> rich_art::picture::ByteBudget
 pub fn noctiluca::pictures::Motion::moving_count(&self) -> usize
 pub fn noctiluca::pictures::Motion::new(rich_art::picture::ByteBudget) -> noctiluca::pictures::Motion
-pub fn noctiluca::pictures::Motion::set_cell_pixels(&mut self, rich_art::graphics::CellPixels)
+pub fn noctiluca::pictures::Motion::set_cell_pixels(&mut self, rich_plugin_api::environment::CellPixels)
 pub fn noctiluca::pictures::Motion::share_with(&mut self, rich_art::picture::ByteBudget, usize)
 pub fn noctiluca::pictures::Motion::step(&mut self, &noctiluca::model::Page, &[noctiluca::layout::Region], core::ops::range::Range<usize>, rich_art::picture::Pixels, bool, std::time::Instant) -> std::collections::hash::map::HashMap<noctiluca::engine::NodeId, noctiluca::pictures::Live>
 pub fn noctiluca::pictures::Motion::with_presentation(rich_art::picture::ByteBudget, intuituive::image::ImagePresentation) -> Self
@@ -2324,7 +2324,10 @@ impl core::marker::UnsafeUnpin for noctiluca::pictures::Motion
 impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::pictures::Motion
 impl core::panic::unwind_safe::UnwindSafe for noctiluca::pictures::Motion
 pub fn noctiluca::pictures::on_backdrop(alloc::vec::Vec<rich::segment::Segment>, usize, &str) -> alloc::vec::Vec<rich::segment::Segment>
+pub fn noctiluca::pictures::over_ssh() -> bool
+pub fn noctiluca::pictures::page_limits() -> rich_art::decode::DecodeLimits
 pub fn noctiluca::pictures::pixels(noctiluca::config::Images) -> rich_art::picture::Pixels
+pub fn noctiluca::pictures::play_mark(&rich_art::raster::Raster) -> rich_art::raster::Raster
 pub fn noctiluca::pictures::splice(&rich::console::Console, &noctiluca::pictures::Cells, alloc::vec::Vec<rich::segment::Segment>, usize, usize, &[noctiluca::layout::Region], impl core::ops::function::Fn(&noctiluca::layout::Region) -> core::option::Option<(rich_art::picture::Picture, rich_art::picture::Pixels)>) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn noctiluca::pictures::splice_with_metrics(&rich::console::Console, &noctiluca::pictures::Cells, alloc::vec::Vec<rich::segment::Segment>, usize, usize, &[noctiluca::layout::Region], impl core::ops::function::Fn(&noctiluca::layout::Region) -> core::option::Option<(rich_art::picture::Picture, rich_art::picture::Pixels)>, core::option::Option<(u16, u16)>) -> alloc::vec::Vec<rich::segment::Segment>
 pub fn noctiluca::pictures::view(rich_art::picture::Pixels) -> rich_art::picture::ImageView
@@ -2333,7 +2336,7 @@ pub struct noctiluca::pixel_view::Screen
 pub noctiluca::pixel_view::Screen::stats: noctiluca::pixel_view::ScreenStats
 impl noctiluca::pixel_view::Screen
 pub fn noctiluca::pixel_view::Screen::new() -> noctiluca::pixel_view::Screen
-pub fn noctiluca::pixel_view::Screen::take(&mut self, &image::images::buffer::RgbaImage, usize, usize, &rich_art::picture::ByteBudget, std::time::Instant) -> core::option::Option<alloc::vec::Vec<usize>>
+pub fn noctiluca::pixel_view::Screen::take(&mut self, &rich_art::raster::Raster, usize, usize, &rich_art::picture::ByteBudget, std::time::Instant) -> core::option::Option<alloc::vec::Vec<usize>>
 pub fn noctiluca::pixel_view::Screen::tiles(&self) -> alloc::vec::Vec<rich_art::tiles::Tile>
 impl core::default::Default for noctiluca::pixel_view::Screen
 pub fn noctiluca::pixel_view::Screen::default() -> noctiluca::pixel_view::Screen
@@ -2374,7 +2377,7 @@ pub fn noctiluca::pixel_view::available(noctiluca::app::Browser) -> bool
 pub fn noctiluca::pixel_view::frame(noctiluca::app::Browser, &rich_embed::chrome::ScreencastFrame)
 pub fn noctiluca::pixel_view::passes(rich_interact::event::Key) -> bool
 pub fn noctiluca::pixel_view::point(f32, f32) -> (f64, f64)
-pub fn noctiluca::pixel_view::rgba(&rich_embed::chrome::ScreencastFrame) -> core::option::Option<image::images::buffer::RgbaImage>
+pub fn noctiluca::pixel_view::rgba(&rich_embed::chrome::ScreencastFrame) -> core::option::Option<rich_art::raster::Raster>
 pub fn noctiluca::pixel_view::state() -> alloc::rc::Rc<core::cell::RefCell<noctiluca::pixel_view::Screen>>
 pub fn noctiluca::pixel_view::view(noctiluca::app::Browser) -> intuituive::node::Node
 pub mod noctiluca::shelf
@@ -2876,7 +2879,7 @@ pub fn noctiluca::video::Pacing::new(rich_art::picture::ByteBudget, rich_art::pi
 pub fn noctiluca::video::Pacing::offer(&mut self, &noctiluca::video::VideoFrame, usize, usize, std::time::Instant, noctiluca::video::ByteCounter) -> core::option::Option<rich_art::picture::Picture>
 pub fn noctiluca::video::Pacing::pixels(&self, noctiluca::engine::NodeId) -> rich_art::picture::Pixels
 pub fn noctiluca::video::Pacing::recent_bytes(&self, noctiluca::engine::NodeId) -> u64
-pub fn noctiluca::video::Pacing::set_cell_pixels(&mut self, rich_art::graphics::CellPixels)
+pub fn noctiluca::video::Pacing::set_cell_pixels(&mut self, rich_plugin_api::environment::CellPixels)
 pub fn noctiluca::video::Pacing::stalled(&self, noctiluca::engine::NodeId, std::time::Instant) -> bool
 pub fn noctiluca::video::Pacing::start_for(core::option::Option<rich_art::picture::Pixels>, rich_art::picture::Pixels) -> rich_art::picture::Pixels
 pub fn noctiluca::video::Pacing::still(&mut self, noctiluca::engine::NodeId)

@@ -92,6 +92,12 @@ in `tests/formats/`) cover the crate root, `KeySet`, `verify_index`,
 `Lockfile` and `AgentList`; the README is compiled as doctests too, and
 `HttpsTransport` carries a docs.rs badge (`doc(cfg)` under `--cfg docsrs`).
 
+**Decided (2026-12-05, #954 item 21):** rs-rich-art is still at zero, and
+its lint is `deny`. Every renderable, `Picture`, `Pacer`, `diff`,
+`FigletFont::parse` and the decoder have runnable doctests (the four
+`no_run` examples now run), the README is compiled as doctests, and every
+feature-gated item carries a docs.rs badge.
+
 Ten of the fifteen are at zero with the lint on. For 0.1.0, the order
 that costs least: noctiluca, rs-rich-intuituive and rs-rich-interact
 (three hundred or so each, mostly fields and variants), then
@@ -312,6 +318,16 @@ marketplace crate. `tests/dependencies.rs` classifies every dependency.
 
 #### rs-rich-art
 
+**Decided (2026-12-05, #954 items 1 and 3):** `image` leaves the API.
+rs-rich-art's own `Raster` replaces `DynamicImage` and `RgbaImage` in every
+signature, and its `decode::DecodeError` replaces `ImageError`; `pub use
+image` is gone and `image` is a private dependency. Conversions to and
+from `image` 0.25's types sit behind the opt-in `image-interop` feature,
+documented as following `image` 0.25 (a later `image` major gets a feature
+of its own beside it). rs-rich and rs-rich-plugin-api stay public (a major
+of either is a major of rs-rich-art); `tests/dependencies.rs` classifies
+every dependency. The table below is the groundwork's, before the review.
+
 | foreign crate | version | in the API | type | items |
 |---|---|---|---|---|
 | `image` | 0.25.10 | feature `avif`, `gif`, `iterm`, `kitty`, `picture`, `sixel` | (the whole crate, re-exported) | `image` |
@@ -320,6 +336,11 @@ marketplace crate. `tests/dependencies.rs` classifies every dependency.
 | `image` | 0.25.10 | feature `avif`, `gif`, `iterm`, `kitty`, `picture`, `sixel` | `image::images::dynimage::DynamicImage` | `ascii::AsciiArt::new`, `block::BlockArt::new`, `braille::BrailleArt::new`, `diff`, and 15 more |
 
 #### rs-rich-micro
+
+**Decided (2026-12-05, #954 item 1):** the `image` rows are closed:
+`pipeline::Magnified`, `Processed::still` and `Pipeline::process_image` name
+rs-rich-art's `Raster`, and `image` is a private dependency of
+rs-rich-micro's own. `serde_json` is unchanged.
 
 | foreign crate | version | in the API | type | items |
 |---|---|---|---|---|
@@ -345,6 +366,10 @@ marketplace crate. `tests/dependencies.rs` classifies every dependency.
 
 #### rs-rich-intuituive
 
+**Decided (2026-12-05, #954 item 1):** the `image` row is closed:
+`SpriteSheet::from_image` takes rs-rich-art's `Raster`, and intuiTUIve has
+no `image` dependency (a dev-dependency only, for its tests).
+
 | foreign crate | version | in the API | type | items |
 |---|---|---|---|---|
 | `image` | 0.25.10 | rs-rich-art's `pub use image` | `image::images::dynimage::DynamicImage` | `sprite_sheet::SpriteSheet::from_image` |
@@ -360,6 +385,10 @@ marketplace crate. `tests/dependencies.rs` classifies every dependency.
 | `vt100` | 0.16.2 | always | `vt100::screen::MouseProtocolMode` | `keys::mouse_bytes` |
 
 #### noctiluca
+
+**Decided (2026-12-05, #954 item 1):** the `image` rows are closed:
+`pixel_view::{Screen::take, rgba}` take and give rs-rich-art's `Raster`;
+`image` stays a private dependency of Noctiluca's own.
 
 | foreign crate | version | in the API | type | items |
 |---|---|---|---|---|

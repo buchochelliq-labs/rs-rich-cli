@@ -479,9 +479,10 @@ Each area has its page in [the guide](guide/ext/index.md).
 
 | area | what it offers | status | tests |
 |---|---|:---:|---|
-| banners | FIGlet fonts, `animate` effects (0.0.24) | 🟢 | `tests/figlet_parity.rs` (byte parity with pyfiglet 1.0.4, `tests/golden/figlet.tsv`) |
+| banners | FIGlet fonts, `animate` effects (0.0.24) | 🟢 | `tests/figlet_parity.rs` (byte parity with pyfiglet 1.0.4, `tests/golden/figlet.tsv`, captured by `scripts/capture_figlet.py`) |
 | images | ASCII, Braille, half blocks, quadrants, Sixel, Kitty, iTerm2; colour, transforms, AVIF and WebP | 🟢 | `image_modes.rs`, `kitty_iterm.rs`, `image_color.rs`, `transforms.rs`, `alpha_backgrounds.rs`, `native_sizing_edges.rs`, `raster_acceptance.rs`, `avif.rs`, `webp.rs` |
-| GIFs and image diffs | animated GIFs, perceptual image diffs | 🟢 | `imagediff_parity.rs` (against the Python oracle) |
+| GIFs and image diffs | animated GIFs, APNG and WebP (the `animation` feature, `gif` before 0.1.0), perceptual image diffs with validated `DiffSettings` | 🟢 | `imagediff_parity.rs` (against `scripts/image_diff.py`, the Python oracle) |
+| decoding and detection (0.1.0, #954) | its own `Raster` and `decode::DecodeError` under `DecodeLimits` (`image` types only behind `image-interop`); one terminal detector shared with rs-rich-ext through rs-rich-plugin-api's `TargetCapabilities` | 🟢 | `src/decode.rs`, `src/detect.rs` (rs-rich-ext's `tests/fixtures/graphics_detection.tsv`), `tests/dependencies.rs`, `tests/auto_traits.rs` |
 
 ### rs-rich-micro
 

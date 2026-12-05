@@ -45,7 +45,11 @@ fn still(
     if !limits.allows(dimensions.0, dimensions.1) {
         return Err(DecodeError::TooLarge);
     }
-    let still = image::Frame::new(image?.to_rgba8());
+    let still = image::Frame::new(
+        image
+            .map_err(crate::decode::DecodeError::from_image)?
+            .to_rgba8(),
+    );
     let one: Frames<'static> = Frames::new(Box::new(std::iter::once(Ok(still))));
     Ok((dimensions, 1, one))
 }
@@ -164,8 +168,11 @@ impl AnimatedArt {
     pub fn from_bytes_with(bytes: &[u8], limits: &DecodeLimits) -> Result<Self, DecodeError> {
         let png = bytes.starts_with(b"\x89PNG\r\n\x1a\n");
         let ((width, height), frames, iter) = if crate::graphics::is_webp(bytes) {
-            let mut decoder = WebPDecoder::new(std::io::Cursor::new(bytes))?;
-            decoder.set_limits(image::Limits::default())?;
+            let mut decoder = WebPDecoder::new(std::io::Cursor::new(bytes))
+                .map_err(crate::decode::DecodeError::from_image)?;
+            decoder
+                .set_limits(image::Limits::default())
+                .map_err(crate::decode::DecodeError::from_image)?;
             let dimensions = decoder.dimensions();
             if decoder.has_animation() {
                 (dimensions, count_webp_frames(bytes), decoder.into_frames())
@@ -174,21 +181,37 @@ impl AnimatedArt {
                 still(dimensions, limits, DynamicImage::from_decoder(decoder))?
             }
         } else if png {
-            let mut decoder = PngDecoder::new(std::io::Cursor::new(bytes))?;
-            decoder.set_limits(image::Limits::default())?;
+            let mut decoder = PngDecoder::new(std::io::Cursor::new(bytes))
+                .map_err(crate::decode::DecodeError::from_image)?;
+            decoder
+                .set_limits(image::Limits::default())
+                .map_err(crate::decode::DecodeError::from_image)?;
             let dimensions = decoder.dimensions();
-            if decoder.is_apng()? {
+            if decoder
+                .is_apng()
+                .map_err(crate::decode::DecodeError::from_image)?
+            {
                 // The frame count is not pre-scanned; the running total
                 // below bounds what decodes.
-                (dimensions, 1, decoder.apng()?.into_frames())
+                (
+                    dimensions,
+                    1,
+                    decoder
+                        .apng()
+                        .map_err(crate::decode::DecodeError::from_image)?
+                        .into_frames(),
+                )
             } else {
                 still(dimensions, limits, DynamicImage::from_decoder(decoder))?
             }
         } else {
-            let mut decoder = GifDecoder::new(std::io::Cursor::new(bytes))?;
+            let mut decoder = GifDecoder::new(std::io::Cursor::new(bytes))
+                .map_err(crate::decode::DecodeError::from_image)?;
             // `GifDecoder::new` starts with no limits at all; use `image`'s
             // defaults, as a still image gets, so the canvas is checked up front.
-            decoder.set_limits(image::Limits::default())?;
+            decoder
+                .set_limits(image::Limits::default())
+                .map_err(crate::decode::DecodeError::from_image)?;
             (
                 decoder.dimensions(),
                 count_image_blocks(bytes),
@@ -216,7 +239,7 @@ impl AnimatedArt {
         let mut used = 0usize;
         let mut decoded = Vec::new();
         for frame in iter {
-            let frame = frame?;
+            let frame = frame.map_err(crate::decode::DecodeError::from_image)?;
             if decoded.len() == limits.max_frames {
                 return Err(over_budget());
             }

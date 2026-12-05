@@ -171,8 +171,9 @@ impl From<std::io::Error> for DecodeError {
     }
 }
 
-impl From<ImageError> for DecodeError {
-    fn from(error: ImageError) -> DecodeError {
+impl DecodeError {
+    /// `image`'s error as ours (crate-private: `image` is not in the API).
+    pub(crate) fn from_image(error: ImageError) -> DecodeError {
         match error {
             ImageError::IoError(error) => DecodeError::Io(Arc::new(error)),
             ImageError::Limits(_) => DecodeError::TooLarge,
@@ -203,11 +204,15 @@ pub fn decode_with(bytes: &[u8], limits: &DecodeLimits) -> Result<Raster, Decode
         reader.limits(limits.image_limits());
         Ok(reader)
     };
-    let (width, height) = reader()?.into_dimensions()?;
+    let (width, height) = reader()?
+        .into_dimensions()
+        .map_err(DecodeError::from_image)?;
     if !limits.allows(width, height) {
         return Err(DecodeError::TooLarge);
     }
-    Ok(Raster::from_dynamic(reader()?.decode()?))
+    Ok(Raster::from_dynamic(
+        reader()?.decode().map_err(DecodeError::from_image)?,
+    ))
 }
 
 /// Decode a still picture from a file within `limits`. The format is
@@ -219,11 +224,15 @@ pub fn open_with(path: impl AsRef<Path>, limits: &DecodeLimits) -> Result<Raster
         reader.limits(limits.image_limits());
         Ok(reader)
     };
-    let (width, height) = reader()?.into_dimensions()?;
+    let (width, height) = reader()?
+        .into_dimensions()
+        .map_err(DecodeError::from_image)?;
     if !limits.allows(width, height) {
         return Err(DecodeError::TooLarge);
     }
-    Ok(Raster::from_dynamic(reader()?.decode()?))
+    Ok(Raster::from_dynamic(
+        reader()?.decode().map_err(DecodeError::from_image)?,
+    ))
 }
 
 /// A decoded image as the renderers hold it, within the default limits.
