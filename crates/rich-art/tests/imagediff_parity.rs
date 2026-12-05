@@ -1,4 +1,4 @@
-//! Parity of [`rich_art::imagediff`] against the Python oracle.
+//! Parity of [`rich_art::diff`] against the Python oracle.
 //!
 //! The oracle is `scripts/image_diff.py` on the branch of PR #41, which is
 //! deliberately never merged — the same arrangement as `capture_golden.py` for
@@ -25,7 +25,7 @@
 //! than pretending it is exact.
 #![cfg(feature = "image-interop")]
 
-use rich_art::imagediff::{DiffSettings, diff};
+use rich_art::{DiffSettings, diff};
 
 fn fixture(name: &str) -> image::DynamicImage {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

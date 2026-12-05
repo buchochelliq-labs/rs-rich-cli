@@ -1,4 +1,4 @@
-//! Print a [`rich_art::imagediff`] report as JSON, for comparison against the
+//! Print a [`rich_art::diff`] report as JSON, for comparison against the
 //! Python oracle (`scripts/image_diff.py` on the branch of PR #41).
 //!
 //! ```bash
@@ -8,7 +8,7 @@
 //! The field names and rounding deliberately match the oracle's `*.json`
 //! sidecar so the two can be diffed directly.
 
-use rich_art::imagediff::{DiffSettings, diff};
+use rich_art::{DiffSettings, diff};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();

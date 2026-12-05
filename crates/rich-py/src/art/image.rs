@@ -486,7 +486,23 @@ fn background_object(py: Python<'_>, value: Option<ImageBackground>) -> PyResult
 /// Raise `ImageArtError(kind="too_large")` for an explicit size over
 /// `rich_art::MAX_CELLS`; derived sizes are narrowed to fit instead.
 fn check_cells(py: Python<'_>, width: Option<usize>, height: Option<usize>) -> PyResult<()> {
-    rich_art::check_cell_budget(width, height).map_err(|error| image_art_error(py, &error))
+    check_cell_budget(width, height).map_err(|error| image_art_error(py, &error))
+}
+
+/// An explicit `width` × `height` checked against `rich_art::MAX_CELLS`; a
+/// missing side counts as one cell (what `ImageArt::render` checks).
+fn check_cell_budget(
+    width: Option<usize>,
+    height: Option<usize>,
+) -> Result<(), rich_art::ImageArtError> {
+    let cells = width
+        .unwrap_or(1)
+        .max(1)
+        .checked_mul(height.unwrap_or(1).max(1));
+    match cells {
+        Some(cells) if cells <= rich_art::MAX_CELLS => Ok(()),
+        _ => Err(rich_art::ImageArtError::TooLarge),
+    }
 }
 
 /// Map a render error to `ImageArtError`, with its `kind`.
@@ -739,7 +755,7 @@ impl ImageArt {
         if fit.is_none() {
             let capped =
                 |v: Option<usize>, cap: Option<usize>| v.map(|v| v.min(cap.unwrap_or(usize::MAX)));
-            rich_art::check_cell_budget(
+            check_cell_budget(
                 capped(options.width, max_width),
                 capped(options.height, max_height),
             )
@@ -1174,7 +1190,13 @@ pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     renderable::add_renderable_class::<QuadrantArt>(m)?;
     renderable::add_renderable_class::<SixelArt>(m)?;
     m.add("DEFAULT_RAMP", rich_art::DEFAULT_RAMP)?;
-    m.add("SIXEL_DEFAULT_CELL_PX", rich_art::sixel::DEFAULT_CELL_PX)?;
+    m.add(
+        "SIXEL_DEFAULT_CELL_PX",
+        (
+            rich_art::graphics::CellPixels::DEFAULT.width(),
+            rich_art::graphics::CellPixels::DEFAULT.height(),
+        ),
+    )?;
     m.add("SIXEL_MAX_PIXELS", rich_art::sixel::MAX_PIXELS)?;
     m.add_function(pyo3::wrap_pyfunction!(sixel_is_probably_supported, m)?)?;
     Ok(())

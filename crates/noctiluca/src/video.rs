@@ -41,9 +41,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use rich_art::picture::{
-    ByteBudget, Pacer, Picture, PictureEncoding, PixelFormats, Pixels, over_ssh,
-};
+use rich_art::picture::{ByteBudget, Pacer, Picture, PictureEncoding, PixelFormats, Pixels};
 use rich_embed::ScreencastFrame;
 
 use crate::engine::{NodeId, Rect};
@@ -500,7 +498,7 @@ impl Pacing {
     pub fn start_for(asked: Option<Pixels>, detected: Pixels) -> Pixels {
         match asked {
             Some(pixels) => pixels,
-            None if over_ssh() => Pixels::Cells,
+            None if crate::pictures::over_ssh() => Pixels::Cells,
             None => detected,
         }
     }

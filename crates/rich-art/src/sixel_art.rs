@@ -37,7 +37,7 @@ use rich::segment::Segment;
 /// query, so this is a conventional default (8×16 is the classic VGA cell, and
 /// most terminal fonts sit near it). Being slightly off changes how much of the
 /// line the image spans, not whether it renders.
-pub const DEFAULT_CELL_PX: (u32, u32) = (8, 16);
+pub(crate) const DEFAULT_CELL_PX: (u32, u32) = (8, 16);
 
 /// Largest raster, in pixels, that [`SixelArt::encode`] will produce: 16 Mpx,
 /// the same cap [`ImageArt`](crate::ImageArt)'s fitting applies. A tall, thin

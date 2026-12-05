@@ -1,6 +1,6 @@
 # Image diff
 
-`rich_art::imagediff` compares two images the way a person would: it reports
+`rich_art::diff` compares two images the way a person would: it reports
 how much of the picture changed *perceptibly*, and ranks the regions that
 changed. It is the library behind `rich diff before.png after.png`. It needs
 the `image` feature.

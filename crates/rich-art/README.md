@@ -179,7 +179,7 @@ never smear.
 
 ```rust
 use rich::Console;
-use rich_art::gif::{AnimatedArt, Repeat};
+use rich_art::{AnimatedArt, Repeat};
 
 AnimatedArt::from_path("cat.gif")?
     .color(true)
@@ -190,7 +190,7 @@ AnimatedArt::from_path("cat.gif")?
 
 `play` hides the cursor and restores it on return. An interrupt (Ctrl-C) kills
 the process without unwinding, so a caller that traps signals should emit
-`rich_art::gif::show_cursor_sequence()` on the way out.
+`rich_art::show_cursor_sequence()` on the way out.
 
 ## Examples
 

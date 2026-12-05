@@ -179,7 +179,7 @@ pub fn status(b: Browser) -> Node {
             if !b.config.with(|c| c.audio) {
                 // Off by default only over SSH, where it would play on the
                 // far machine; else the user muted it.
-                parts.push(sound_off(rich_art::picture::over_ssh()).into());
+                parts.push(sound_off(crate::pictures::over_ssh()).into());
             }
         }
         let rows = b.layout.with(|l| l.lines.len());

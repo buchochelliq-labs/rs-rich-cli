@@ -321,7 +321,7 @@ fn browse(args: Args) -> std::io::Result<()> {
     if let Some(fps) = args.fps {
         config.fps = fps;
     }
-    config.audio = noctiluca::args::sound_on(&args, config.audio, rich_art::picture::over_ssh());
+    config.audio = noctiluca::args::sound_on(&args, config.audio, noctiluca::pictures::over_ssh());
     config.transparent |= args.transparent;
     config.adapt = noctiluca::args::adapt_of(&args, config.adapt)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;

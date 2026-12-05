@@ -27,22 +27,22 @@
 #![warn(clippy::return_self_not_must_use)]
 
 pub mod animate;
-pub mod figlet;
+mod figlet;
 
 #[cfg(feature = "image")]
-pub mod ascii;
+mod ascii;
 
 #[cfg(feature = "image")]
-pub mod block;
+mod block;
 
 #[cfg(feature = "image")]
-pub mod braille;
+mod braille;
 
 #[cfg(feature = "image")]
-pub mod quadrant;
+mod quadrant;
 
 #[cfg(feature = "image")]
-pub mod image_art;
+mod image_art;
 
 #[cfg(feature = "image")]
 mod image_color;
@@ -54,10 +54,17 @@ mod image_graphics;
 pub use image_color::{ColorDistance, Dither, ImageColorMode};
 
 #[cfg(feature = "image")]
-pub mod imagediff;
+mod imagediff;
 
 #[cfg(feature = "sixel")]
-pub mod sixel;
+mod sixel_art;
+
+/// The Sixel encoders: RGBA or palette-indexed pixels to a Sixel escape,
+/// and the raster cap. [`SixelArt`] is the renderable.
+#[cfg(feature = "sixel")]
+pub mod sixel {
+    pub use crate::sixel_art::{MAX_PIXELS, encode_palette, encode_rgba, index_exact};
+}
 
 #[cfg(feature = "image")]
 pub mod graphics;
@@ -87,12 +94,12 @@ mod raster;
 pub use crate::raster::Raster;
 
 #[cfg(feature = "animation")]
-pub mod gif;
+mod gif;
 
 #[cfg(feature = "animation")]
-pub mod stage;
+mod stage;
 
-pub use crate::figlet::{FigletFont, FontError, Justify};
+pub use crate::figlet::{FigletFont, FontError, Justify, STANDARD_FONT};
 
 #[cfg(feature = "image")]
 pub use crate::ascii::{AsciiArt, DEFAULT_RAMP};
@@ -107,12 +114,12 @@ pub use crate::braille::BrailleArt;
 pub use crate::quadrant::QuadrantArt;
 
 #[cfg(feature = "sixel")]
-pub use crate::sixel::SixelArt;
+pub use crate::sixel_art::SixelArt;
 
 #[cfg(feature = "image")]
 pub use crate::image_art::{
     ImageAnchor, ImageArt, ImageArtError, ImageBackground, ImageFit, ImageMode, ImageOptions,
-    MAX_CELLS, check_cell_budget,
+    MAX_CELLS,
 };
 
 #[cfg(feature = "image")]
@@ -125,7 +132,7 @@ pub use crate::detect::console_capabilities;
 pub use crate::imagediff::{DiffError, DiffReport, DiffSettings, Region, diff};
 
 #[cfg(feature = "animation")]
-pub use crate::gif::{AnimatedArt, Repeat};
+pub use crate::gif::{AnimatedArt, GifFrame, Repeat, show_cursor_sequence};
 
 #[cfg(feature = "animation")]
 pub use crate::stage::{Stage, Until};
@@ -188,7 +195,7 @@ impl Figlet {
     /// The banner as plain text (the `figlet(1)` output), without rendering it
     /// through a console.
     pub fn to_text(&self, width: usize) -> String {
-        figlet::render(&self.text, &self.font, width, self.justify)
+        self.font.render(&self.text, width, self.justify)
     }
 }
 

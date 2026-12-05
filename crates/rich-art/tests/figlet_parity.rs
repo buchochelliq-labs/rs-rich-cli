@@ -5,8 +5,8 @@
 //! script). Each row is `name<TAB>width<TAB>justify<TAB>text<TAB>output`, with
 //! the text and output backslash-escaped.
 
+use rich_art::FigletFont;
 use rich_art::Justify;
-use rich_art::figlet::{self, FigletFont};
 
 /// Reverse the escaping applied by the capture script.
 fn unescape(value: &str) -> String {
@@ -57,7 +57,7 @@ fn matches_pyfiglet() {
             unescape(fields[4]),
         );
 
-        let actual = figlet::render(&text, &font, width, justify);
+        let actual = font.render(&text, width, justify);
         assert_eq!(
             actual, expected,
             "case {name:?} (width {width}) diverged from pyfiglet\n\

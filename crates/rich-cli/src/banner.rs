@@ -1,7 +1,7 @@
 //! `rich banner TEXT`: a FIGlet banner, with a font, a style or colour
 //! gradient, alignment and width fitting (0.0.19, #708). Not upstream: a
 //! binary-boundary convenience (see `docs/PORTING.md`) over rs-rich-art's
-//! public FIGlet API (`FigletFont`, `figlet::render`) and rs-rich-ext's
+//! public FIGlet API (`FigletFont`, `FigletFont::render`) and rs-rich-ext's
 //! `palette::gradient`, behind the CLI's `art` feature.
 //!
 //! With `--effect`, `--wave`, `--specks`, `--loop` or `--duration` it is
@@ -16,9 +16,9 @@
 use super::*;
 
 use rich::{Color, Segment, Style};
+use rich_art::FigletFont;
 use rich_art::Justify as FigletJustify;
 use rich_art::animate::{AnimatedBanner, Effect};
-use rich_art::figlet::{self, FigletFont};
 use rich_ext::cli_doc::{ArgSpec, CommandSpec};
 
 /// The largest font file read: real FIGfonts are tens of kilobytes.
@@ -503,12 +503,7 @@ fn layout(text: &str, font: &FigletFont, width: usize, args: &Args) -> Vec<Strin
             .collect()
     };
     // Laid out with room to spare, it never wraps: the natural banner.
-    let natural = lines(figlet::render(
-        text,
-        font,
-        usize::MAX / 4,
-        FigletJustify::Left,
-    ));
+    let natural = lines(font.render(text, usize::MAX / 4, FigletJustify::Left));
     let natural_width = natural
         .iter()
         .map(|line| rich::cells::cell_len(line))
@@ -518,13 +513,8 @@ fn layout(text: &str, font: &FigletFont, width: usize, args: &Args) -> Vec<Strin
     let fits = natural_width < width;
     match args.fit {
         Fit::Plain if !fits => text.lines().map(str::to_string).collect(),
-        Fit::None => lines(figlet::render(
-            text,
-            font,
-            width.max(natural_width + 1),
-            args.align,
-        )),
-        _ => lines(figlet::render(text, font, width, args.align)),
+        Fit::None => lines(font.render(text, width.max(natural_width + 1), args.align)),
+        _ => lines(font.render(text, width, args.align)),
     }
 }
 

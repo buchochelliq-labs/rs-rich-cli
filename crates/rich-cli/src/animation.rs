@@ -104,7 +104,7 @@ mod player {
     use rich::protocol::Renderable;
     use rich::segment::Segment;
     use rich_art::AnimatedArt;
-    use rich_art::gif::GifFrame;
+    use rich_art::GifFrame;
     use std::io::Write;
     use std::time::{Duration, Instant};
 

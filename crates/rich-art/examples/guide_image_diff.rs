@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use rich::{Cell, ColorSystem, Console, Justify, Rule, Table, Text};
-use rich_art::imagediff::{DiffError, DiffSettings, diff};
+use rich_art::{DiffError, DiffSettings, diff};
 use rich_art::{ImageArt, ImageMode, Raster};
 
 // --8<-- [start:pair]

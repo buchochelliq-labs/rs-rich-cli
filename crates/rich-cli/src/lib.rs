@@ -6342,8 +6342,8 @@ fn run_image(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
 #[cfg(feature = "art")]
 fn run_diff(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
     use rich::Table;
-    use rich_art::imagediff::{DiffSettings, diff};
     use rich_art::{AsciiArt, BlockArt, BrailleArt, SixelArt};
+    use rich_art::{DiffSettings, diff};
 
     let (before_path, after_path) = (&cli.resources[0], &cli.resources[1]);
     let before = match open_image_path(before_path) {

@@ -181,6 +181,20 @@ impl FigletFont {
         })
     }
 
+    /// `text` laid out in this font to `width` columns and positioned by
+    /// `justify`: the `figlet(1)` output, each row ending in a newline. A
+    /// line too long for the width wraps onto further banner rows.
+    ///
+    /// ```
+    /// use rich_art::{FigletFont, Justify};
+    ///
+    /// let banner = FigletFont::standard().render("Hi", 80, Justify::Left);
+    /// assert!(banner.starts_with(" _   _ _ \n"));
+    /// ```
+    pub fn render(&self, text: &str, width: usize, justify: Justify) -> String {
+        render(text, self, width, justify)
+    }
+
     /// The bundled `standard` font.
     pub fn standard() -> Self {
         FigletFont::parse(STANDARD_FONT).expect("bundled standard.flf is valid")
@@ -584,7 +598,7 @@ impl<'a> Builder<'a> {
 ///
 /// This is the free-function form; see [`Figlet`](crate::Figlet) for the
 /// `rich` renderable.
-pub fn render(text: &str, font: &FigletFont, width: usize, justify: Justify) -> String {
+pub(crate) fn render(text: &str, font: &FigletFont, width: usize, justify: Justify) -> String {
     let mut builder = Builder::new(text, font, width, justify);
     while builder.iterator < builder.text.len() {
         builder.add_char();

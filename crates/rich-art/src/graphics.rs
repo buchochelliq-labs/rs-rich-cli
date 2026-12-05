@@ -3,7 +3,7 @@
 //! overlay that draws an image over cells a line already holds.
 //!
 //! Kitty ([`crate::kitty`]), iTerm2 ([`crate::iterm`]) and inline Sixel
-//! ([`crate::sixel::SixelArt::encode_inline`]) all start here: a protocol
+//! ([`crate::sixel_art::SixelArt::encode_inline`]) all start here: a protocol
 //! image that must take exactly `cols × rows` cells is drawn from a raster of
 //! exactly `cols × cell width` by `rows × cell height` pixels, so the
 //! terminal never has to scale it and never lets it spill into the next cell.
@@ -165,37 +165,6 @@ pub(crate) fn fill(
             })
         }
     }
-}
-
-/// `image` with a play mark drawn into its pixels at its bottom-left: a dark
-/// square with a white triangle, as video posters show one. Drawn into the
-/// pixels, it shows through every protocol; cells drawn over a Sixel or
-/// iTerm2 picture would be covered by it.
-pub fn play_mark(image: &Raster) -> Raster {
-    let mut out = image.rgba8().into_owned();
-    let (w, h) = out.dimensions();
-    let side = (w.min(h) / 5).clamp(8, 96);
-    let (x0, y0) = (0, h.saturating_sub(side));
-    for y in y0..h {
-        for x in x0..(x0 + side).min(w) {
-            // The square, darkening what is under it.
-            let pixel = out.get_pixel_mut(x, y);
-            for channel in &mut pixel.0[..3] {
-                *channel = (u16::from(*channel) * 2 / 10) as u8;
-            }
-            pixel.0[3] = 255;
-            // The triangle, pointing right, in its middle half.
-            let (u, v) = (
-                f64::from(x - x0) / f64::from(side),
-                f64::from(y - y0) / f64::from(side),
-            );
-            let tip = 0.75 - (v - 0.5).abs() * 1.0;
-            if (0.3..=0.75).contains(&u) && (0.25..=0.75).contains(&v) && u <= 0.3 + tip - 0.25 {
-                pixel.0 = [255, 255, 255, 255];
-            }
-        }
-    }
-    Raster::from_rgba8(out)
 }
 
 /// `image` with `transforms` applied (rotation, flips, brightness,
@@ -459,10 +428,12 @@ pub fn encode_gif(frames: &[AnimationFrame]) -> Option<Vec<u8>> {
     Some(out)
 }
 
+#[cfg(any(feature = "kitty", feature = "iterm"))]
 const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// Standard base64 with padding, as every graphics protocol wants it.
-pub fn base64(bytes: &[u8]) -> String {
+#[cfg(any(feature = "kitty", feature = "iterm"))]
+pub(crate) fn base64(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
         let b = [
@@ -514,6 +485,7 @@ mod tests {
     use super::*;
     use image::Rgba;
 
+    #[cfg(any(feature = "kitty", feature = "iterm"))]
     #[test]
     fn base64_matches_the_rfc_vectors() {
         for (input, expected) in [
@@ -659,22 +631,6 @@ mod tests {
         let (before, after) = overlay("IMG", 2);
         assert_eq!(before, "\x1b7");
         assert_eq!(after, "\x1b8IMG\x1b8\x1b[2C");
-    }
-
-    #[test]
-    fn a_play_mark_is_drawn_into_the_pixels() {
-        let poster = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-            100,
-            50,
-            image::Rgba([200, 100, 50, 255]),
-        ));
-        let marked = play_mark(&crate::Raster::from_dynamic(poster.clone())).to_rgba8();
-        // Its top right is untouched; its bottom left is darkened, with
-        // white in the middle of the mark.
-        assert_eq!(marked.get_pixel(99, 0).0, [200, 100, 50, 255]);
-        assert_eq!(marked.get_pixel(0, 49).0, [40, 20, 10, 255]);
-        assert_eq!(marked.get_pixel(4, 45).0, [255, 255, 255, 255]);
-        assert_eq!(marked.dimensions(), (100, 50));
     }
 
     #[test]

@@ -52,7 +52,7 @@ fn native_provenance_keeps_exact_cells_with_bounded_construction_allocations() {
             let expected = plain.style.clone().unwrap_or_default().combine(
                 &tag.style_at(column).combine(&rich::Style::from_meta(
                     [(
-                        "intuituive.image.background",
+                        "rich_art.picture.background",
                         rich::style::MetaValue::List(
                             [11, 22, 33].map(rich::style::MetaValue::Int).to_vec(),
                         ),

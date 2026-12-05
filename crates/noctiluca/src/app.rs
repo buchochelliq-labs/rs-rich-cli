@@ -2589,7 +2589,7 @@ fn marked(picture: &Picture) -> Picture {
             made.clear();
         }
         made.entry(key)
-            .or_insert_with(|| Picture::new(rich_art::graphics::play_mark(picture.image())))
+            .or_insert_with(|| Picture::new(crate::pictures::play_mark(picture.image())))
             .clone()
     })
 }
@@ -3352,11 +3352,8 @@ pub fn byte_budget(b: Browser) -> rich_art::picture::ByteBudget {
             || {
                 let mut guess = rich_art::picture::ByteBudget::guess();
                 if let Some(rate) = measured {
-                    guess.bytes_per_second = measured_budget(
-                        guess.bytes_per_second,
-                        rate,
-                        rich_art::picture::over_ssh(),
-                    );
+                    guess.bytes_per_second =
+                        measured_budget(guess.bytes_per_second, rate, crate::pictures::over_ssh());
                 }
                 guess
             },

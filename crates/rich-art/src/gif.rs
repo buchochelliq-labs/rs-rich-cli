@@ -12,7 +12,7 @@
 //!
 //! ```no_run
 //! use rich::Console;
-//! use rich_art::gif::AnimatedArt;
+//! use rich_art::AnimatedArt;
 //!
 //! let art = AnimatedArt::from_path("spin.gif")?.color(true).max_fps(20.0);
 //! art.play_stdout(Console::builder().build())?;

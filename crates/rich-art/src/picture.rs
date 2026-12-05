@@ -880,7 +880,7 @@ impl Picture {
                         && let Some(native) = self.bound
                     {
                         let mut meta = Meta::new();
-                        meta.insert("intuituive.image.bound", MetaValue::Int(i64::from(native)));
+                        meta.insert("rich_art.picture.bound", MetaValue::Int(i64::from(native)));
                         style = style.combine(&Style::from_meta(meta));
                     }
                     vec![Segment::new(cells, Some(style))]
@@ -1374,10 +1374,10 @@ fn tag_cells(
 ) -> Vec<Segment> {
     let compact = bound.and_then(|native| CompactTag::new(tag, Some(0), background, native));
     let mut row_meta = tag.metadata();
-    row_meta.insert("intuituive.image.column", MetaValue::Int(0));
+    row_meta.insert("rich_art.picture.column", MetaValue::Int(0));
     if let Some(rgb) = background {
         row_meta.insert(
-            "intuituive.image.background",
+            "rich_art.picture.background",
             MetaValue::List(
                 rgb.into_iter()
                     .map(|v| MetaValue::Int(i64::from(v)))
@@ -1386,7 +1386,7 @@ fn tag_cells(
         );
     }
     if let Some(native) = bound {
-        row_meta.insert("intuituive.image.bound", MetaValue::Int(i64::from(native)));
+        row_meta.insert("rich_art.picture.bound", MetaValue::Int(i64::from(native)));
     }
     let mut out = Vec::with_capacity(tag.cols);
     let mut column = 0;
@@ -1400,7 +1400,7 @@ fn tag_cells(
             row_meta
                 .iter()
                 .map(|(key, value)| {
-                    let value = if key == "intuituive.image.column" {
+                    let value = if key == "rich_art.picture.column" {
                         MetaValue::Int(column as i64)
                     } else {
                         value.clone()
@@ -1445,7 +1445,7 @@ fn raster_fits(cols: usize, rows: usize, cell: CellPixels) -> bool {
         return false;
     }
     let (width, height) = cell.span(cols, rows);
-    u64::from(width) * u64::from(height) <= crate::sixel::MAX_PIXELS
+    u64::from(width) * u64::from(height) <= crate::sixel_art::MAX_PIXELS
 }
 
 /// The most frames [`Picture::decode_animated`] keeps.
@@ -1622,7 +1622,7 @@ struct CompactTag {
 }
 
 impl CompactTag {
-    const KEY: &'static str = "intuituive.image.compact";
+    const KEY: &'static str = "rich_art.picture.compact";
     const VERSION: u64 = 1 << 38;
     const COLUMN: u64 = 1 << 10;
     const BACKGROUND: u64 = 1 << 11;
@@ -1758,7 +1758,7 @@ impl CompactTag {
 impl PictureTag {
     /// The meta key: `[id, cols, rows, row, protocol, version, fit,
     /// anchor]`.
-    pub const META_KEY: &'static str = "intuituive.image";
+    pub const META_KEY: &'static str = "rich_art.picture";
 
     /// The tag a cell's style carries, if any.
     pub fn of(style: &Style) -> Option<PictureTag> {
@@ -1798,7 +1798,7 @@ impl PictureTag {
         if let Some(compact) = CompactTag::of(style) {
             return Some(compact.flags >> 12 & 3 == 2);
         }
-        match style.meta_ref()?.get("intuituive.image.bound")? {
+        match style.meta_ref()?.get("rich_art.picture.bound")? {
             MetaValue::Int(0) => Some(false),
             MetaValue::Int(1) => Some(true),
             _ => None,
@@ -1839,7 +1839,7 @@ impl PictureTag {
         if column < self.cols
             && let Ok(column) = i64::try_from(column)
         {
-            meta.insert("intuituive.image.column", MetaValue::Int(column));
+            meta.insert("rich_art.picture.column", MetaValue::Int(column));
         }
         Style::from_meta(meta)
     }
@@ -1851,7 +1851,7 @@ impl PictureTag {
                 .then_some((compact.geometry & 0xffff) as usize);
         }
         let tag = Self::of(style)?;
-        let MetaValue::Int(column) = style.meta_ref()?.get("intuituive.image.column")? else {
+        let MetaValue::Int(column) = style.meta_ref()?.get("rich_art.picture.column")? else {
             return None;
         };
         let column = usize::try_from(*column).ok()?;
@@ -1865,7 +1865,7 @@ impl PictureTag {
         if let Some(compact) = CompactTag::of(style) {
             return compact.background();
         }
-        let MetaValue::List(rgb) = style.meta_ref()?.get("intuituive.image.background")? else {
+        let MetaValue::List(rgb) = style.meta_ref()?.get("rich_art.picture.background")? else {
             return None;
         };
         let channel = |i| match rgb.get(i)? {
@@ -1964,7 +1964,7 @@ impl ByteBudget {
 
 /// Whether the terminal is at the far end of an SSH link.
 #[cfg(feature = "frames")]
-pub fn over_ssh() -> bool {
+pub(crate) fn over_ssh() -> bool {
     std::env::var_os("SSH_CONNECTION").is_some() || std::env::var_os("SSH_TTY").is_some()
 }
 
@@ -3028,8 +3028,8 @@ mod tests {
         };
         let mut meta = Meta::new();
         meta.insert("before", MetaValue::Tuple(vec![MetaValue::Bool(true)]));
-        meta.insert("intuituive.image.column", MetaValue::Int(99));
-        meta.insert("intuituive.image", MetaValue::None);
+        meta.insert("rich_art.picture.column", MetaValue::Int(99));
+        meta.insert("rich_art.picture", MetaValue::None);
         let original = Style::parse("bold red on blue").unwrap().with_meta(meta);
         for background in [None, Some([12, 34, 56])] {
             let tagged = tag_cells(
@@ -3043,7 +3043,7 @@ mod tests {
                 let mut background_meta = Meta::new();
                 if let Some(rgb) = background {
                     background_meta.insert(
-                        "intuituive.image.background",
+                        "rich_art.picture.background",
                         MetaValue::List(rgb.map(|v| MetaValue::Int(v.into())).to_vec()),
                     );
                 }

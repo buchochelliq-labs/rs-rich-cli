@@ -8,7 +8,7 @@
 
 use rich::Console;
 use rich::color::ColorSystem;
-use rich_art::gif::{AnimatedArt, Repeat};
+use rich_art::{AnimatedArt, Repeat};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let Some(path) = std::env::args().nth(1) else {

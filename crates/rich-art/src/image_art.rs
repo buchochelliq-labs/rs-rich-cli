@@ -1,7 +1,7 @@
 //! A single, reusable picker across the image-art backends.
 //!
 //! [`AsciiArt`](crate::ascii::AsciiArt), [`BlockArt`](crate::block::BlockArt)
-//! and [`SixelArt`](crate::sixel::SixelArt) are three different answers to
+//! and [`SixelArt`](crate::sixel_art::SixelArt) are three different answers to
 //! "how do I put this picture in a terminal", each with its own tradeoffs
 //! (see their module docs). A CLI that wants to expose all three — auto-pick
 //! the best one, or let the user override it — ends up re-implementing the
@@ -215,7 +215,10 @@ pub const MAX_CELLS: usize = 1 << 18;
 /// missing side counts as one cell. Strict entry points (such as
 /// [`ImageArt::render`]) report [`ImageArtError::TooLarge`] from this; the
 /// infallible renderables clamp to the budget instead.
-pub fn check_cell_budget(width: Option<usize>, height: Option<usize>) -> Result<(), ImageArtError> {
+pub(crate) fn check_cell_budget(
+    width: Option<usize>,
+    height: Option<usize>,
+) -> Result<(), ImageArtError> {
     let cells = width
         .unwrap_or(1)
         .max(1)
@@ -1214,7 +1217,7 @@ impl ImageArt {
         console: &Console,
         _options: &ConsoleOptions,
     ) -> Result<Vec<Segment>, ImageArtError> {
-        use crate::sixel::SixelArt;
+        use crate::sixel_art::SixelArt;
 
         if !console.is_terminal() {
             return Err(ImageArtError::NonTerminalDestination);

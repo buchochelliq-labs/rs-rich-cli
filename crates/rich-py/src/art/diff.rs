@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use pyo3::prelude::*;
 
-use rich_art::imagediff::{DiffError, DiffReport as CoreReport, DiffSettings as CoreSettings};
+use rich_art::{DiffError, DiffReport as CoreReport, DiffSettings as CoreSettings};
 
 use super::image::{ArtImage, load_image};
 use super::{ImageDiffError, kinded, repr_float};
