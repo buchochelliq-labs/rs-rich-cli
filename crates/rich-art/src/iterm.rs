@@ -7,6 +7,11 @@
 //! Other animation formats are transcoded to GIF first
 //! ([`crate::graphics::encode_gif`]).
 //!
+//! What is promised is the protocol and its documented keys (`inline=1`,
+//! `width` and `height` in cells, `preserveAspectRatio=1`), not the exact
+//! bytes. The payload is base64, so no caller string reaches the terminal
+//! unencoded.
+//!
 //! Requires the `iterm` feature.
 
 use crate::graphics::base64;

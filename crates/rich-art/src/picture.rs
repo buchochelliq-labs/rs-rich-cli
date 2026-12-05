@@ -24,6 +24,21 @@
 //!   every protocol with no PNG in between. Decoding video files is not
 //!   rs-rich-art's; frames come from whoever has them (a browser's
 //!   screencast, an emulator).
+//!
+//! # Process-wide state
+//!
+//! Pictures share four tables across the whole process, every console
+//! included (several browser tabs served by rs-rich-web, an app with an
+//! embedded terminal): the pictures [`Picture::find`] looks up (held
+//! weakly, so a dropped picture leaves), the id namespace (ids are unique
+//! in the process, so they never collide across terminals), and the
+//! counters [`picture_bytes`] and [`picture_encodes`] read. A picture id's
+//! counters are dropped when the id is released, so the tables hold only
+//! live ids. The tables are mutexes that recover from poisoning.
+//!
+//! [`PictureTag`]'s style-meta keys (`rich_art.picture…`) are an
+//! in-process protocol between rs-rich-art and whatever paints the cells;
+//! they are never persisted and are outside the format promises.
 
 #[cfg(feature = "frames")]
 use std::collections::VecDeque;
@@ -417,6 +432,16 @@ impl Drop for KittyResource {
         IDS.lock()
             .unwrap_or_else(|e| e.into_inner())
             .live
+            .remove(&self.id);
+        // The id may be given out again: its counters go with it, so the
+        // process-wide tables hold only live ids.
+        DRAWN
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&self.id);
+        ENCODED
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .remove(&self.id);
     }
 }
@@ -1228,13 +1253,14 @@ impl Picture {
                             &crate::kitty::Transmit::new(id, cols, rows).compress(true),
                         ));
                     }
-                    return Some(crate::kitty::transmit_rgba(
-                        id,
-                        fitted.as_raw(),
-                        width,
-                        height,
-                        cols,
-                        rows,
+                    return Some(crate::kitty::transmit_raw(
+                        &crate::kitty::RawImage::new(
+                            crate::kitty::RawFormat::Rgba,
+                            fitted.as_raw(),
+                            width,
+                            height,
+                        ),
+                        &crate::kitty::Transmit::new(id, cols, rows),
                     ));
                 }
                 let png = encode_png_rgba(&fitted)?;
@@ -2311,6 +2337,17 @@ mod tests {
 
     fn solid(r: u8) -> DynamicImage {
         DynamicImage::ImageRgb8(RgbImage::from_pixel(8, 8, Rgb([r, 0, 0])))
+    }
+
+    #[test]
+    fn a_released_id_drops_its_counters() {
+        let picture = Picture::new(Raster::filled(2, 2, [1, 2, 3, 255]));
+        let id = picture.id();
+        count_picture_bytes(id, 10);
+        count_encode(id);
+        assert_eq!((picture_bytes(id), picture_encodes(id)), (10, 1));
+        drop(picture);
+        assert_eq!((picture_bytes(id), picture_encodes(id)), (0, 0));
     }
 
     #[test]
