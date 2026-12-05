@@ -300,6 +300,7 @@ fn still_frame(
     decoder: impl image::ImageDecoder,
     budget: FrameBudget,
 ) -> Result<Vec<AnimationFrame>, DecodeError> {
+    // The header's size, checked before a pixel is decoded.
     let (width, height) = decoder.dimensions();
     let size = (width as usize)
         .checked_mul(height as usize)
@@ -329,24 +330,48 @@ pub(crate) fn is_webp(bytes: &[u8]) -> bool {
 /// `budget.max_frames` are dropped; decoding stops with an error when the
 /// frames so far take more than `budget.max_bytes`, and a still image whose
 /// canvas alone takes more is refused before it is decoded.
+///
+/// The default [`DecodeLimits`](crate::decode::DecodeLimits)' pixel cap
+/// applies to the canvas, checked from the header before decoding.
 pub fn decode_animation(
     bytes: &[u8],
     budget: FrameBudget,
 ) -> Result<Vec<AnimationFrame>, DecodeError> {
+    decode_animation_with(bytes, budget, &crate::decode::DecodeLimits::default())
+}
+
+/// [`decode_animation`] within `limits` too: every decoder gets them, and
+/// a canvas over `limits.max_pixels` is refused from the header.
+pub(crate) fn decode_animation_with(
+    bytes: &[u8],
+    budget: FrameBudget,
+    limits: &crate::decode::DecodeLimits,
+) -> Result<Vec<AnimationFrame>, DecodeError> {
+    let max_bytes = u64::try_from(budget.max_bytes).unwrap_or(u64::MAX);
+    let limits = limits.max_bytes(limits.max_bytes.min(max_bytes));
+    let canvas = |(width, height): (u32, u32)| {
+        if limits.allows(width, height) {
+            Ok(())
+        } else {
+            Err(over_budget())
+        }
+    };
     let frames: Box<dyn Iterator<Item = Result<Frame, ImageError>>> = if bytes.starts_with(b"GIF8")
     {
         let mut decoder =
             GifDecoder::new(Cursor::new(bytes)).map_err(crate::decode::DecodeError::from_image)?;
         decoder
-            .set_limits(image::Limits::default())
+            .set_limits(limits.image_limits())
             .map_err(crate::decode::DecodeError::from_image)?;
+        canvas(decoder.dimensions())?;
         Box::new(decoder.into_frames())
     } else if is_webp(bytes) {
         let mut decoder =
             WebPDecoder::new(Cursor::new(bytes)).map_err(crate::decode::DecodeError::from_image)?;
         decoder
-            .set_limits(image::Limits::default())
+            .set_limits(limits.image_limits())
             .map_err(crate::decode::DecodeError::from_image)?;
+        canvas(decoder.dimensions())?;
         if decoder.has_animation() {
             Box::new(decoder.into_frames())
         } else {
@@ -356,8 +381,9 @@ pub fn decode_animation(
         let mut decoder =
             PngDecoder::new(Cursor::new(bytes)).map_err(crate::decode::DecodeError::from_image)?;
         decoder
-            .set_limits(image::Limits::default())
+            .set_limits(limits.image_limits())
             .map_err(crate::decode::DecodeError::from_image)?;
+        canvas(decoder.dimensions())?;
         if decoder
             .is_apng()
             .map_err(crate::decode::DecodeError::from_image)?

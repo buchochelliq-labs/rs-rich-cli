@@ -34,8 +34,9 @@ use crate::decode::{DecodeError, DecodeLimits};
 /// assert_eq!(red.dimensions(), (2, 1));
 /// assert_eq!(red.pixel(1, 0), Some([255, 0, 0, 255]));
 /// assert_eq!(red.pixel(2, 0), None);
-/// // The wrong number of bytes for the size is refused.
+/// // The wrong number of bytes for the size is refused, too few or too many.
 /// assert!(Raster::from_rgba(2, 2, vec![0; 4]).is_none());
+/// assert!(Raster::from_rgba(1, 1, vec![0; 8]).is_none());
 /// ```
 #[derive(Clone)]
 pub struct Raster {
@@ -46,6 +47,12 @@ impl Raster {
     /// A raster from `width × height` RGBA pixels, row by row, or `None`
     /// when `rgba` is not exactly `width × height × 4` bytes.
     pub fn from_rgba(width: u32, height: u32, rgba: Vec<u8>) -> Option<Raster> {
+        let len = u64::from(width)
+            .checked_mul(u64::from(height))?
+            .checked_mul(4)?;
+        if u64::try_from(rgba.len()).ok()? != len {
+            return None;
+        }
         RgbaImage::from_raw(width, height, rgba).map(Raster::from_rgba8)
     }
 
@@ -270,5 +277,23 @@ mod interop {
         pub fn to_rgba_image(&self) -> RgbaImage {
             self.rgba8().into_owned()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Raster;
+
+    #[test]
+    fn rgba_bytes_must_match_the_size_exactly() {
+        assert!(Raster::from_rgba(2, 2, vec![0; 16]).is_some());
+        assert!(Raster::from_rgba(2, 2, vec![0; 17]).is_none());
+        assert!(Raster::from_rgba(2, 2, vec![0; 20]).is_none());
+        assert!(Raster::from_rgba(2, 2, vec![0; 15]).is_none());
+        assert!(Raster::from_rgba(u32::MAX, u32::MAX, vec![0; 16]).is_none());
+        assert!(Raster::from_rgba(u32::MAX, 2, Vec::new()).is_none());
+        // What is accepted encodes.
+        let raster = Raster::from_rgba(2, 1, vec![1; 8]).unwrap();
+        assert!(crate::graphics::encode_png(&raster).is_some());
     }
 }

@@ -100,10 +100,25 @@ impl DecodeLimits {
         u64::from(width) * u64::from(height) <= self.max_pixels
     }
 
-    fn image_limits(&self) -> image::Limits {
+    /// These limits as `image`'s, for every decoder built here: neither
+    /// side may exceed the pixel cap, and no allocation the byte cap.
+    pub(crate) fn image_limits(&self) -> image::Limits {
+        let side = u32::try_from(self.max_pixels).unwrap_or(u32::MAX);
         let mut limits = image::Limits::default();
+        limits.max_image_width = Some(side);
+        limits.max_image_height = Some(side);
         limits.max_alloc = Some(self.max_bytes);
         limits
+    }
+
+    /// Whether a `width × height` picture fits both the pixel cap and the
+    /// byte cap at four bytes a pixel, read before any pixel is decoded.
+    #[cfg_attr(not(feature = "animation"), allow(dead_code))]
+    pub(crate) fn fits(&self, width: u32, height: u32) -> bool {
+        self.allows(width, height)
+            && (u64::from(width) * u64::from(height))
+                .checked_mul(4)
+                .is_some_and(|bytes| bytes <= self.max_bytes)
     }
 }
 
@@ -243,4 +258,66 @@ pub(crate) fn decode_default(bytes: &[u8]) -> Result<Arc<DynamicImage>, DecodeEr
 /// A file decoded as the renderers hold it, within the default limits.
 pub(crate) fn open_default(path: impl AsRef<Path>) -> Result<Arc<DynamicImage>, DecodeError> {
     Raster::open(path).map(Raster::into_shared)
+}
+
+/// A PNG of `width × height` whose header is all there is: no pixel data
+/// past a token first chunk.
+/// Decoding it fails, so a refusal that names the size proves the size was
+/// checked first.
+#[cfg(test)]
+pub(crate) fn header_only_png(width: u32, height: u32) -> Vec<u8> {
+    fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+        out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        let mut crc = !0u32;
+        for byte in kind.iter().chain(data) {
+            crc ^= u32::from(*byte);
+            for _ in 0..8 {
+                crc = (crc >> 1) ^ (0xEDB8_8320 & (crc & 1).wrapping_neg());
+            }
+        }
+        out.extend_from_slice(kind);
+        out.extend_from_slice(data);
+        out.extend_from_slice(&(!crc).to_be_bytes());
+    }
+    let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
+    let mut header = Vec::new();
+    header.extend_from_slice(&width.to_be_bytes());
+    header.extend_from_slice(&height.to_be_bytes());
+    // 8-bit RGBA, deflate, adaptive filtering, no interlacing.
+    header.extend_from_slice(&[8, 6, 0, 0, 0]);
+    chunk(&mut out, b"IHDR", &header);
+    // One row's worth at most: a decoder must reach this chunk to read the
+    // header, and finds it far too short for the picture.
+    // A zlib stream of one stored block of five zero bytes.
+    let data = [
+        0x78, 0x01, 0x01, 5, 0, 0xFA, 0xFF, 0, 0, 0, 0, 0, 0, 0x05, 0, 0x01,
+    ];
+    chunk(&mut out, b"IDAT", &data);
+    chunk(&mut out, b"IEND", &[]);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sizes_are_checked_from_the_header() {
+        // Without pixel data, a decode that got as far as the pixels would
+        // fail as damaged; these are refused for their size alone.
+        let huge = header_only_png(100_000, 100_000);
+        assert!(matches!(
+            decode_with(&huge, &DecodeLimits::default()),
+            Err(DecodeError::TooLarge)
+        ));
+        let small = header_only_png(64, 64);
+        assert!(matches!(
+            decode_with(&small, &DecodeLimits::default().max_pixels(64 * 64 - 1)),
+            Err(DecodeError::TooLarge)
+        ));
+        assert!(matches!(
+            decode_with(&small, &DecodeLimits::default()),
+            Err(DecodeError::Malformed(_))
+        ));
+    }
 }

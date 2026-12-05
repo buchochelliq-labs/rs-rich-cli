@@ -521,9 +521,8 @@ impl Picture {
                 max_frames: ANIMATION_FRAMES.min(limits.max_frames),
                 min_delay: Duration::from_millis(20),
             };
-            if let Ok(frames) = crate::graphics::decode_animation(bytes, budget)
+            if let Ok(frames) = crate::graphics::decode_animation_with(bytes, budget, limits)
                 && frames.len() > 1
-                && limits.allows(frames[0].image.width(), frames[0].image.height())
             {
                 let (w, h) = frames[0].image.dimensions();
                 let scale = (f64::from(ANIMATION_SIDE) / f64::from(w.max(h).max(1))).min(1.0);
@@ -535,21 +534,15 @@ impl Picture {
                 }
             }
         }
-        Picture::decode(bytes)
+        Picture::decode_with(bytes, limits)
     }
 
     /// A frame of raw RGBA pixels, `width` x `height`, under a new id:
     /// no PNG in between, here or on its way to Kitty. `None` when the
     /// pixels are not `width * height * 4` bytes.
     pub fn from_rgba(width: u32, height: u32, rgba: Vec<u8>) -> Option<Picture> {
-        let image = RgbaImage::from_raw(width, height, rgba)?;
-        Some(Picture::make(
-            Self::family(),
-            0,
-            Raster::from_rgba8(image),
-            None,
-            true,
-        ))
+        let image = Raster::from_rgba(width, height, rgba)?;
+        Some(Picture::make(Self::family(), 0, image, None, true))
     }
 
     /// An animation (a GIF's frames, from
@@ -608,16 +601,10 @@ impl Picture {
     /// The next frame as raw RGBA pixels (see [`from_rgba`](Self::from_rgba)).
     /// `None` when the pixels are not `width * height * 4` bytes.
     pub fn next_rgba(&self, width: u32, height: u32, rgba: Vec<u8>) -> Option<Picture> {
-        let image = RgbaImage::from_raw(width, height, rgba)?;
+        let image = Raster::from_rgba(width, height, rgba)?;
         Some(
-            Picture::make(
-                self.shown.family.clone(),
-                self.bumped(),
-                Raster::from_rgba8(image),
-                None,
-                true,
-            )
-            .with_binding(self.bound),
+            Picture::make(self.shown.family.clone(), self.bumped(), image, None, true)
+                .with_binding(self.bound),
         )
     }
 
@@ -2427,6 +2414,42 @@ mod tests {
 
     fn solid(r: u8) -> DynamicImage {
         DynamicImage::ImageRgb8(RgbImage::from_pixel(8, 8, Rgb([r, 0, 0])))
+    }
+
+    #[test]
+    fn animated_decodes_keep_the_callers_limits() {
+        let none = DecodeLimits::default().max_pixels(0);
+        let png = crate::graphics::encode_png(&Raster::filled(1, 1, [9, 9, 9, 255])).unwrap();
+        assert!(matches!(
+            Picture::decode_animated_with(&png, &none),
+            Err(DecodeError::TooLarge)
+        ));
+        assert!(Picture::decode_animated_with(&png, &DecodeLimits::default()).is_ok());
+
+        let mut jpeg = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new(&mut jpeg)
+            .encode_image(&RgbImage::from_pixel(4, 4, Rgb([200, 10, 10])))
+            .unwrap();
+        for decode in [Picture::decode_with, Picture::decode_animated_with] {
+            assert!(matches!(
+                decode(&jpeg, &DecodeLimits::default().max_pixels(15)),
+                Err(DecodeError::TooLarge)
+            ));
+            assert!(decode(&jpeg, &DecodeLimits::default().max_pixels(16)).is_ok());
+        }
+
+        // Sized from the header, on both paths: no pixels follow it.
+        let huge = crate::decode::header_only_png(100_000, 100_000);
+        assert!(matches!(
+            Picture::decode_animated(&huge),
+            Err(DecodeError::TooLarge)
+        ));
+        let png = crate::decode::header_only_png(2000, 2000);
+        let cap = DecodeLimits::default().max_pixels(2000 * 2000 - 1);
+        assert!(matches!(
+            Picture::decode_animated_with(&png, &cap),
+            Err(DecodeError::TooLarge)
+        ));
     }
 
     #[test]

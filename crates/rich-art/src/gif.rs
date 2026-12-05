@@ -31,22 +31,23 @@ use std::time::Duration;
 use image::codecs::gif::GifDecoder;
 use image::codecs::png::PngDecoder;
 use image::codecs::webp::WebPDecoder;
-use image::{AnimationDecoder, DynamicImage, Frames, ImageDecoder, ImageError};
+use image::{AnimationDecoder, DynamicImage, Frames, ImageDecoder};
 
 use crate::decode::{DecodeError, DecodeLimits};
 
 /// A still picture as a one-frame animation, its canvas checked against
 /// `limits` first.
 fn still(
-    dimensions: (u32, u32),
+    decoder: impl image::ImageDecoder,
     limits: &DecodeLimits,
-    image: Result<DynamicImage, ImageError>,
 ) -> Result<((u32, u32), usize, Frames<'static>), DecodeError> {
-    if !limits.allows(dimensions.0, dimensions.1) {
+    // Checked from the header, before a pixel is decoded.
+    let dimensions = decoder.dimensions();
+    if !limits.fits(dimensions.0, dimensions.1) {
         return Err(DecodeError::TooLarge);
     }
     let still = image::Frame::new(
-        image
+        DynamicImage::from_decoder(decoder)
             .map_err(crate::decode::DecodeError::from_image)?
             .to_rgba8(),
     );
@@ -171,20 +172,20 @@ impl AnimatedArt {
             let mut decoder = WebPDecoder::new(std::io::Cursor::new(bytes))
                 .map_err(crate::decode::DecodeError::from_image)?;
             decoder
-                .set_limits(image::Limits::default())
+                .set_limits(limits.image_limits())
                 .map_err(crate::decode::DecodeError::from_image)?;
             let dimensions = decoder.dimensions();
             if decoder.has_animation() {
                 (dimensions, count_webp_frames(bytes), decoder.into_frames())
             } else {
                 // A still WebP is one frame, shown for the default delay.
-                still(dimensions, limits, DynamicImage::from_decoder(decoder))?
+                still(decoder, limits)?
             }
         } else if png {
             let mut decoder = PngDecoder::new(std::io::Cursor::new(bytes))
                 .map_err(crate::decode::DecodeError::from_image)?;
             decoder
-                .set_limits(image::Limits::default())
+                .set_limits(limits.image_limits())
                 .map_err(crate::decode::DecodeError::from_image)?;
             let dimensions = decoder.dimensions();
             if decoder
@@ -202,15 +203,15 @@ impl AnimatedArt {
                         .into_frames(),
                 )
             } else {
-                still(dimensions, limits, DynamicImage::from_decoder(decoder))?
+                still(decoder, limits)?
             }
         } else {
             let mut decoder = GifDecoder::new(std::io::Cursor::new(bytes))
                 .map_err(crate::decode::DecodeError::from_image)?;
-            // `GifDecoder::new` starts with no limits at all; use `image`'s
-            // defaults, as a still image gets, so the canvas is checked up front.
+            // `GifDecoder::new` starts with no limits at all; the caller's
+            // apply, so the canvas is checked up front.
             decoder
-                .set_limits(image::Limits::default())
+                .set_limits(limits.image_limits())
                 .map_err(crate::decode::DecodeError::from_image)?;
             (
                 decoder.dimensions(),
@@ -747,6 +748,31 @@ mod tests {
 
     fn budget(bytes: u64) -> DecodeLimits {
         DecodeLimits::default().max_bytes(bytes)
+    }
+
+    #[test]
+    fn still_pictures_are_sized_before_they_are_decoded() {
+        // A header with no pixels: refused for its size, not as damaged.
+        let huge = crate::decode::header_only_png(100_000, 100_000);
+        assert!(matches!(
+            AnimatedArt::from_bytes(&huge),
+            Err(DecodeError::TooLarge)
+        ));
+        let png = crate::decode::header_only_png(2000, 2000);
+        let pixels = DecodeLimits::default().max_pixels(2000 * 2000 - 1);
+        assert!(matches!(
+            AnimatedArt::from_bytes_with(&png, &pixels),
+            Err(DecodeError::TooLarge)
+        ));
+        let bytes = DecodeLimits::default().max_bytes(2000 * 2000 * 4 - 1);
+        assert!(matches!(
+            AnimatedArt::from_bytes_with(&png, &bytes),
+            Err(DecodeError::TooLarge)
+        ));
+        assert!(matches!(
+            AnimatedArt::from_bytes(&png),
+            Err(DecodeError::Malformed(_))
+        ));
     }
 
     #[test]
