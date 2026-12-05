@@ -738,8 +738,8 @@ fn default_height_fits_its_labels() {
 
 // ------------------------------------------------------------ properties
 
-fn every_chart() -> Vec<(&'static str, Box<dyn Renderable + Send>)> {
-    let mut out: Vec<(&'static str, Box<dyn Renderable + Send>)> = [
+fn every_chart() -> Vec<(&'static str, Box<dyn Renderable>)> {
+    let mut out: Vec<(&'static str, Box<dyn Renderable>)> = [
         Charset::Auto,
         Charset::Blocks,
         Charset::Braille,
@@ -754,7 +754,7 @@ fn every_chart() -> Vec<(&'static str, Box<dyn Renderable + Send>)> {
 
 /// The charts laid out as ratatui's (0.0.19 gap batch C), with wide text,
 /// gaps and every option at once.
-fn ratatui_charts() -> Vec<(&'static str, Box<dyn Renderable + Send>)> {
+fn ratatui_charts() -> Vec<(&'static str, Box<dyn Renderable>)> {
     let wave: Vec<(f64, f64)> = (0..40)
         .map(|i| (i as f64, (i as f64 / 5.0).sin() * 10.0))
         .collect();
@@ -886,7 +886,7 @@ fn ratatui_charts() -> Vec<(&'static str, Box<dyn Renderable + Send>)> {
 fn charts_fill_the_height_they_are_given() {
     let console = plain(40);
     let given = console.options().update_height(7);
-    let charts: Vec<(&str, Box<dyn Renderable + Send>)> = vec![
+    let charts: Vec<(&str, Box<dyn Renderable>)> = vec![
         (
             "chart",
             Box::new(
@@ -919,7 +919,7 @@ fn charts_fill_the_height_they_are_given() {
         .collect();
     assert_eq!(heights, vec![15, 10, 11, 1, 1]);
     // Their own heights win.
-    let own: Vec<(&str, Box<dyn Renderable + Send>)> = vec![
+    let own: Vec<(&str, Box<dyn Renderable>)> = vec![
         ("chart", Box::new(Chart::default().height(3))),
         ("canvas", Box::new(Canvas::new().height(3))),
         (
@@ -941,9 +941,9 @@ fn charts_fill_the_height_they_are_given() {
     }
 }
 
-fn charts_for(charset: Charset) -> Vec<(&'static str, Box<dyn Renderable + Send>)> {
+fn charts_for(charset: Charset) -> Vec<(&'static str, Box<dyn Renderable>)> {
     let long: Vec<f64> = (0..300).map(|i| ((i as f64) / 7.0).sin() * 100.0).collect();
-    let mut out: Vec<(&'static str, Box<dyn Renderable + Send>)> = Vec::new();
+    let mut out: Vec<(&'static str, Box<dyn Renderable>)> = Vec::new();
     {
         out.push((
             "sparkline",
@@ -1017,10 +1017,7 @@ fn charts_for(charset: Charset) -> Vec<(&'static str, Box<dyn Renderable + Send>
 }
 
 /// Workstream 2's renderables, with long and wide labels, NaN and empty data.
-fn kpi_charts_for(
-    charset: Charset,
-    long: &[f64],
-) -> Vec<(&'static str, Box<dyn Renderable + Send>)> {
+fn kpi_charts_for(charset: Charset, long: &[f64]) -> Vec<(&'static str, Box<dyn Renderable>)> {
     let gauge = || {
         Gauge::new("a rather long gauge label", 72.0)
             .range(0.0, 100.0)
@@ -1156,7 +1153,7 @@ fn ascii_charset_on_a_unicode_console_is_ascii() {
 
 #[test]
 fn charts_sit_in_table_cells_and_panels() {
-    let charts: Vec<(&str, Arc<dyn Renderable + Send + Sync>)> = vec![
+    let charts: Vec<(&str, Arc<dyn Renderable>)> = vec![
         ("spark", Arc::new(Sparkline::new(VALUES))),
         (
             "bars",
@@ -1216,7 +1213,7 @@ fn charts_sit_in_table_cells_and_panels() {
     );
 }
 
-struct ArcChart(Arc<dyn Renderable + Send + Sync>);
+struct ArcChart(Arc<dyn Renderable>);
 
 impl Renderable for ArcChart {
     fn rich_render(&self, c: &Console, o: &rich::ConsoleOptions) -> Vec<rich::Segment> {
@@ -1395,7 +1392,7 @@ fn huge_ranges_render_sensibly() {
     let h = Histogram::new([-1e308, 1e308]).bins(1);
     assert_eq!(h.edges(), vec![-1e308, 1e308]);
 
-    let charts: Vec<(&str, Box<dyn Renderable + Send>)> = vec![
+    let charts: Vec<(&str, Box<dyn Renderable>)> = vec![
         ("spark", Box::new(Sparkline::new([-1e308, 0.0, 1e308]))),
         (
             "bar",

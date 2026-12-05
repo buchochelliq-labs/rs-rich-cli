@@ -158,7 +158,7 @@ impl R {
             R::Str(markup) => Box::new(console.render_str(markup, Some(false))),
             R::Group(_) | R::Center(_) | R::Left(_) | R::Styled(..) => Box::new(self.clone()),
             R::Panel(spec) => {
-                let child: Box<dyn Renderable + Send> = Box::new(spec.child.clone());
+                let child: Box<dyn Renderable> = Box::new(spec.child.clone());
                 let mut panel = Panel::new(child).expand(spec.expand);
                 if let Some(title) = &spec.title {
                     panel = panel.title(title.clone());
@@ -279,7 +279,7 @@ impl Renderable for R {
                 trim_last_line(out)
             }
             R::Center(child) | R::Left(child) => {
-                let inner: Box<dyn Renderable + Send> = Box::new(child.as_ref().clone());
+                let inner: Box<dyn Renderable> = Box::new(child.as_ref().clone());
                 let align = if matches!(self, R::Center(_)) {
                     Align::center(inner)
                 } else {
@@ -288,7 +288,7 @@ impl Renderable for R {
                 console.render(&align, Some(options))
             }
             R::Styled(child, style) => {
-                let inner: Box<dyn Renderable + Send> = Box::new(child.as_ref().clone());
+                let inner: Box<dyn Renderable> = Box::new(child.as_ref().clone());
                 console.render(&Styled::new(inner, style.clone()), Some(options))
             }
             other => {

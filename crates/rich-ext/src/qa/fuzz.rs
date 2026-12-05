@@ -571,7 +571,7 @@ fn build_tree(tree: &mut Tree, node: &TreeNode) {
 
 impl Node {
     /// The core renderable this node describes.
-    pub fn build(&self) -> Box<dyn Renderable + Send> {
+    pub fn build(&self) -> Box<dyn Renderable> {
         match self {
             Node::Text(t) => Box::new(t.build()),
             Node::Table(t) => {

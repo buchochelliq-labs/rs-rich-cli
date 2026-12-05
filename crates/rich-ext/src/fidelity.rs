@@ -272,7 +272,7 @@ impl<T: Degradable> Adaptive<T> {
     }
 }
 
-impl<T: Degradable> Renderable for Adaptive<T> {
+impl<T: Degradable + Send + Sync> Renderable for Adaptive<T> {
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment> {
         let (selected, chosen) = self.resolve(console);
         let segments = self.inner.render_at(chosen, console, options);

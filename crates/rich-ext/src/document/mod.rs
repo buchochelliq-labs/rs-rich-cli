@@ -177,7 +177,7 @@ impl Parsed {
 #[non_exhaustive]
 pub struct Rendered {
     /// What to print.
-    pub renderable: Box<dyn Renderable + Send + Sync>,
+    pub renderable: Box<dyn Renderable>,
     /// What the parser could not show as written.
     pub diagnostics: Vec<Diagnostic>,
 }
@@ -1129,8 +1129,7 @@ mod tests {
             fn render(
                 &self,
                 source: &str,
-            ) -> Result<Box<dyn Renderable + Send + Sync>, rich_plugin_api::PluginError>
-            {
+            ) -> Result<Box<dyn Renderable>, rich_plugin_api::PluginError> {
                 Ok(Box::new(Text::new(source.to_uppercase())))
             }
         }

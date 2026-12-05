@@ -594,7 +594,7 @@ impl InspectOptions {
 
 /// A renderable report on a value. Mirrors `rich._inspect.Inspect`.
 pub struct Inspect<'a> {
-    value: &'a dyn Inspectable,
+    value: &'a (dyn Inspectable + Sync),
     options: InspectOptions,
 }
 
@@ -608,7 +608,7 @@ impl std::fmt::Debug for Inspect<'_> {
 
 impl<'a> Inspect<'a> {
     /// A report on `value` with upstream's default options.
-    pub fn new(value: &'a dyn Inspectable) -> Self {
+    pub fn new(value: &'a (dyn Inspectable + Sync)) -> Self {
         Inspect {
             value,
             options: InspectOptions::default(),
@@ -664,7 +664,7 @@ impl Renderable for Inspect<'_> {
 }
 
 /// Print a report on `value` to standard output. Upstream's `rich.inspect`.
-pub fn inspect(value: &dyn Inspectable, options: InspectOptions) {
+pub fn inspect(value: &(dyn Inspectable + Sync), options: InspectOptions) {
     Console::new().print(&Inspect::new(value).options(options));
 }
 
@@ -937,7 +937,7 @@ impl Renderable for NestedView {
     }
 }
 
-type Part = Arc<dyn Renderable + Send + Sync>;
+type Part = Arc<dyn Renderable>;
 
 /// Sort key: upstream's `key.strip("_").lower()`, with tuple indices in
 /// numeric order.
