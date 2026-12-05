@@ -3,7 +3,7 @@
 //! overlay that draws an image over cells a line already holds.
 //!
 //! Kitty ([`crate::kitty`]), iTerm2 ([`crate::iterm`]) and inline Sixel
-//! ([`crate::sixel_art::SixelArt::encode_inline`]) all start here: a protocol
+//! ([`SixelArt::encode_cells`](crate::SixelArt::encode_cells)) all start here: a protocol
 //! image that must take exactly `cols × rows` cells is drawn from a raster of
 //! exactly `cols × cell width` by `rows × cell height` pixels, so the
 //! terminal never has to scale it and never lets it spill into the next cell.
@@ -25,7 +25,7 @@ use crate::image_art::{ImageAnchor, ImageFit};
 use crate::resample::{self, Filter};
 
 /// The size of one terminal cell in pixels: rs-rich-plugin-api's
-/// [`CellPixels`](rich_plugin_api::environment::CellPixels), the type a
+/// `CellPixels`, the type a
 /// render environment's `TargetCapabilities` carries, re-exported here
 /// beside the functions that take it.
 pub use rich_plugin_api::environment::CellPixels;
@@ -203,7 +203,7 @@ pub fn threshold_alpha(image: &mut Raster, cutoff: u8) {
 /// Reduce `image` to `mode`'s palette with `dither`, as
 /// [`ImageArt`](crate::ImageArt) does its final raster. Transparent pixels
 /// (alpha under half) stay transparent and take no diffused error; the rest
-/// become opaque palette colours. [`ImageColorMode::TrueColor`] leaves the
+/// become opaque palette colours. [`ImageColorMode::TrueColor`](crate::ImageColorMode::TrueColor) leaves the
 /// image as it is.
 pub fn reduce_colors(
     image: &mut Raster,

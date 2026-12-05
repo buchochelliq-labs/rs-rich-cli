@@ -33,6 +33,16 @@ const UPPER_HALF: &str = "\u{2580}";
 const LOWER_HALF: &str = "\u{2584}";
 
 /// An image drawn with half-block characters.
+///
+/// ```
+/// use rich::Console;
+/// use rich_art::{BlockArt, Raster};
+///
+/// let red = Raster::filled(8, 8, [220, 40, 40, 255]);
+/// let console = Console::builder().width(8).build();
+/// let text = console.render_to_string(&BlockArt::new(red).width(8));
+/// assert!(text.contains('▀'));
+/// ```
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub struct BlockArt {
     image: std::sync::Arc<DynamicImage>,

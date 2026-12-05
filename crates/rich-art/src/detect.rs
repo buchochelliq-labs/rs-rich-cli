@@ -99,9 +99,13 @@ pub(crate) fn protocols(terminal: bool, var: &dyn Fn(&str) -> Option<String>) ->
         || ["sixel", "mlterm", "foot"].iter().any(|t| term.contains(t))
         || lower.contains("wezterm")
         || lower.contains("mintty");
-    let graphics = if lower == "ghostty" || term.contains("ghostty") {
-        Graphics::Kitty
-    } else if term == "xterm-kitty" || get("KITTY_WINDOW_ID").is_some() {
+    // Ghostty speaks Kitty's protocol; kitty itself is named by `TERM` or
+    // `KITTY_WINDOW_ID`.
+    let graphics = if lower == "ghostty"
+        || term.contains("ghostty")
+        || term == "xterm-kitty"
+        || get("KITTY_WINDOW_ID").is_some()
+    {
         Graphics::Kitty
     } else if program == "iTerm.app" || lower == "wezterm" {
         Graphics::Iterm

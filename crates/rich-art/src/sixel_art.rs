@@ -49,6 +49,14 @@ pub const MAX_PIXELS: u64 = 16 * 1024 * 1024;
 const SIXEL_REPEAT_MAX: usize = 65_535;
 
 /// An image rendered as Sixel graphics.
+///
+/// ```
+/// use rich_art::{Raster, SixelArt};
+///
+/// let teal = Raster::filled(16, 16, [0, 128, 128, 255]);
+/// let sixel = SixelArt::new(teal).width(2).encode(2).unwrap();
+/// assert!(sixel.starts_with("\x1bP") && sixel.ends_with("\x1b\\"));
+/// ```
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub struct SixelArt {
     image: std::sync::Arc<DynamicImage>,
@@ -242,7 +250,7 @@ impl SixelArt {
     }
 
     /// The Sixel escape for this image fitted to exactly `cols × rows` cells
-    /// of the [`cell_px`](Self::cell_px) size (its aspect ratio kept, the
+    /// of the [`cell_pixels`](Self::cell_pixels) size (its aspect ratio kept, the
     /// margins transparent), with no line break: to sit inside a line, wrap
     /// it with [`crate::graphics::overlay`], which saves the cursor before the
     /// cells it covers and restores it after drawing. `None` when encoding

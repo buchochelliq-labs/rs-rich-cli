@@ -1,8 +1,8 @@
 //! Parity of [`rich_art::diff`] against the Python oracle.
 //!
-//! The oracle is `scripts/image_diff.py` on the branch of PR #41, which is
-//! deliberately never merged — the same arrangement as `capture_golden.py` for
-//! render parity. `tests/fixtures/halo-expected.json` records the oracle's
+//! The oracle is `scripts/image_diff.py` (not run in CI; its docstring says
+//! how to run it) — the same arrangement as `capture_golden.py` for render
+//! parity. `tests/fixtures/halo-expected.json` records the oracle's
 //! output for this exact input at these exact settings, and where those numbers
 //! came from.
 //!

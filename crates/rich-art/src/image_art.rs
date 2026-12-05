@@ -89,6 +89,7 @@ impl ImageMode {
     /// system; else Kitty, then iTerm2 (each only when compiled in), then
     /// Sixel, the first that is not [`Support::Unsupported`]; else
     /// half-blocks. [`ImageArt::resolve_mode`] asks its own mode.
+    #[must_use]
     pub fn resolve(self, capabilities: TargetCapabilities) -> ImageMode {
         let shows = |support: Support| support != Support::Unsupported;
         match self {
@@ -503,16 +504,20 @@ impl std::error::Error for ImageArtError {
 /// An image renderable through any of ASCII, half-block, or Sixel backends,
 /// picked automatically or pinned explicitly.
 ///
-/// ```no_run
+/// ```
 /// use rich::Console;
-/// use rich_art::{ImageArt, ImageMode};
+/// use rich_art::{ImageArt, ImageFit, ImageMode, Raster};
 ///
-/// let console = Console::builder().build();
-/// let art = ImageArt::from_path("photo.png")
-///     .expect("decode")
-///     .mode(ImageMode::Auto)
-///     .width(60);
-/// console.print(&art);
+/// // `ImageArt::from_path("photo.png")?` decodes a file.
+/// let sky = Raster::from_fn(32, 16, |_, y| [40, 80, 200 - y as u8 * 8, 255]);
+/// let art = ImageArt::new(sky)
+///     .mode(ImageMode::Blocks)
+///     .width(16)
+///     .height(4)
+///     .fit(ImageFit::Cover);
+/// let console = Console::builder().width(40).build();
+/// let rows = console.render_lines(&art, &console.options(), false);
+/// assert_eq!(rows.len(), 4);
 /// ```
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub struct ImageArt {

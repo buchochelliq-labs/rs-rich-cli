@@ -129,6 +129,16 @@ fn choose_with_clear(pixels: [[f64; 3]; 4], clear: u8) -> QuadCell {
 }
 
 /// An image drawn with quadrant-block characters.
+///
+/// ```
+/// use rich::Console;
+/// use rich_art::{QuadrantArt, Raster};
+///
+/// let checks = Raster::from_fn(8, 8, |x, y| if (x + y) % 2 == 0 { [0, 0, 0, 255] } else { [255; 4] });
+/// let console = Console::builder().width(4).build();
+/// let rows = console.render_lines(&QuadrantArt::new(checks).width(4), &console.options(), false);
+/// assert!(!rows.is_empty());
+/// ```
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub struct QuadrantArt {
     image: std::sync::Arc<DynamicImage>,

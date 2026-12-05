@@ -233,21 +233,18 @@ pub struct Transmit {
 
 impl Transmit {
     /// Set `id`: the image id (`i`).
-    #[must_use]
     pub fn id(mut self, id: u32) -> Self {
         self.id = id;
         self
     }
 
     /// Set `cols`: the virtual placement's width in cells.
-    #[must_use]
     pub fn cols(mut self, cols: usize) -> Self {
         self.cols = cols;
         self
     }
 
     /// Set `rows`: the virtual placement's height in cells.
-    #[must_use]
     pub fn rows(mut self, rows: usize) -> Self {
         self.rows = rows;
         self

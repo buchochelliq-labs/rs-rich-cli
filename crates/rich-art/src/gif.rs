@@ -10,12 +10,18 @@
 //!
 //! Requires the non-default `animation` feature.
 //!
-//! ```no_run
+//! ```
 //! use rich::Console;
 //! use rich_art::AnimatedArt;
 //!
-//! let art = AnimatedArt::from_path("spin.gif")?.color(true).max_fps(20.0);
-//! art.play_stdout(Console::builder().build())?;
+//! // `AnimatedArt::from_path("spin.gif")?` reads a file.
+//! static BALL: &[u8] = include_bytes!("../examples/assets/ball.gif");
+//! let art = AnimatedArt::from_bytes(BALL)?.width(16).color(true).max_fps(20.0);
+//! assert!(art.frame_count() > 1);
+//! // `play_stdout` plays it in place in the terminal; here, into a buffer.
+//! let mut out = Vec::new();
+//! art.play(Console::builder().width(20).build(), &mut out)?;
+//! assert!(!out.is_empty());
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
@@ -74,6 +80,21 @@ struct Frame {
 }
 
 /// An animated GIF, renderable as terminal art.
+///
+/// ```
+/// use rich_art::graphics::{AnimationFrame, encode_gif};
+/// use rich_art::{AnimatedArt, Raster};
+/// use std::time::Duration;
+///
+/// let frame = |rgba| AnimationFrame {
+///     image: Raster::filled(4, 4, rgba),
+///     delay: Duration::from_millis(100),
+/// };
+/// let gif = encode_gif(&[frame([255, 0, 0, 255]), frame([0, 0, 255, 255])]).unwrap();
+/// let art = AnimatedArt::from_bytes(&gif).unwrap();
+/// assert_eq!(art.frame_count(), 2);
+/// assert_eq!(art.duration(), Duration::from_millis(200));
+/// ```
 #[derive(Clone)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub struct AnimatedArt {
@@ -415,7 +436,7 @@ impl AnimatedArt {
     ///
     /// **Note:** an interrupt (Ctrl-C) terminates the process without unwinding,
     /// so the cursor can be left hidden. A caller that traps signals should emit
-    /// [`Control::show_cursor(true)`] on the way out.
+    /// `Control::show_cursor(true)` ([`show_cursor_sequence`](crate::show_cursor_sequence)) on the way out.
     pub fn play<W: Write>(&self, console: Console, mut writer: W) -> std::io::Result<()> {
         if self.frames.is_empty() {
             return Ok(());
@@ -663,7 +684,7 @@ mod tests {
         // 62 bytes that claim a 65535x65535 canvas: 17 GB as one RGBA frame.
         let bytes = crafted_gif(u16::MAX, u16::MAX, 1);
         assert!(bytes.len() < 64);
-        let error = AnimatedArt::from_bytes(&bytes).err().expect("must refuse");
+        let error = AnimatedArt::from_bytes(&bytes).expect_err("must refuse");
         assert!(matches!(error, DecodeError::TooLarge), "{error}");
     }
 
@@ -672,7 +693,7 @@ mod tests {
         // ~1 KB that would decode to 64 x 2000x2000 RGBA canvases (1 GB).
         let bytes = crafted_gif(2000, 2000, 64);
         assert!(bytes.len() < 1100);
-        let error = AnimatedArt::from_bytes(&bytes).err().expect("must refuse");
+        let error = AnimatedArt::from_bytes(&bytes).expect_err("must refuse");
         assert!(matches!(error, DecodeError::TooLarge), "{error}");
     }
 
@@ -697,8 +718,7 @@ mod tests {
             10
         );
         let error = AnimatedArt::from_bytes_with(&bytes, &budget(100 * 100 * 4 * 10 - 1))
-            .err()
-            .expect("one byte over the budget");
+            .expect_err("one byte over the budget");
         assert!(matches!(error, DecodeError::TooLarge), "{error}");
     }
 

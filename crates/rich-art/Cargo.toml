@@ -1,16 +1,16 @@
-# crates/rich-art — ASCII-art renderables (FIGlet banners, and later image art).
+# crates/rich-art — art renderables: FIGlet banners, pictures, animations and image diffs.
 #
 # ⚠️  NOT a port. This crate is OUR OWN feature, not a mirror of anything
 # upstream. Like every crate in this repository, it has independent SemVer that
 # started at 0.0.1 and is bumped only when this crate is selected for release.
 # See AGENTS.md → Versioning.
 #
-# It is deliberately self-contained: for the FIGlet banners its one direct
-# dependency is `rs-rich` (imported as `rich`, for the `Renderable` trait). The
-# image features add rs-rich-plugin-api for one thing only: the render
-# environment (`rich_plugin_api::environment`, re-exported as
-# `rich_ext::environment`) an explicit render target puts on a console, which
-# moved there from rs-rich's `protocol` in 0.1.0 (#949).
+# For the FIGlet banners its one direct dependency is `rs-rich` (imported as
+# `rich`, for the `Renderable` trait). The image features add `image`
+# (private: no `image` type is in the API but for `image-interop`'s
+# conversions) and rs-rich-plugin-api for the render environment
+# (`rich_plugin_api::environment`: `TargetCapabilities`, `CellPixels`), which
+# is public. tests/dependencies.rs classifies every dependency.
 [package]
 name = "rs-rich-art"
 version = "0.1.0"
@@ -105,9 +105,11 @@ required-features = ["image"]
 
 
 [package.metadata.docs.rs]
-# Show the image, GIF and Sixel APIs on docs.rs: every feature but `avif`,
-# which links libdav1d and adds no API.
-features = ["image", "animation", "sixel", "kitty", "iterm", "picture", "frames"]
+# Show every API on docs.rs, each item badged with the feature it needs
+# (`doc(cfg)` under `--cfg docsrs`): every feature but `avif`, which links
+# libdav1d and adds no API.
+features = ["image", "image-interop", "animation", "sixel", "kitty", "iterm", "picture", "frames"]
+rustdoc-args = ["--cfg", "docsrs"]
 
 [lib]
 # The package is `rs-rich-art` on crates.io (plain `rich` is taken), but the

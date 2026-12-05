@@ -1,9 +1,14 @@
 //! Perceptual image diffing — CIELAB ΔE, denoised, reported as ranked regions.
 //!
 //! **Not a port.** `rich` has no image diffing; this is our own feature (see
-//! `AGENTS.md`). The reference implementation is `scripts/image_diff.py` on the
-//! branch of PR #41, which is deliberately never merged and serves as the
-//! oracle — the same role `scripts/capture_golden.py` plays for render parity.
+//! `AGENTS.md`). The reference implementation is `scripts/image_diff.py`
+//! (Pillow, NumPy and SciPy; not run in CI), the oracle
+//! `tests/fixtures/halo-expected.json` was made with — the same role
+//! `scripts/capture_golden.py` plays for render parity.
+//!
+//! There is no written format: a [`DiffReport`]'s fields keep their meaning
+//! in 1.x, and a JSON report, if one is added, will carry a schema version
+//! and a golden test.
 //!
 //! # Why not a pixel diff
 //!
@@ -241,6 +246,19 @@ impl std::fmt::Display for DiffError {
 impl std::error::Error for DiffError {}
 
 /// Compare two images perceptually.
+///
+/// ```
+/// use rich_art::{DiffSettings, Raster, diff};
+///
+/// let before = Raster::filled(64, 64, [30, 30, 30, 255]);
+/// // A bright square in the middle: the one change.
+/// let after = Raster::from_fn(64, 64, |x, y| {
+///     if (20..44).contains(&x) && (20..44).contains(&y) { [250, 250, 250, 255] } else { [30, 30, 30, 255] }
+/// });
+/// let report = diff(&before, &after, &DiffSettings::default().blur(1.0).min_region(10)).unwrap();
+/// assert_eq!(report.regions.len(), 1);
+/// assert!(report.changed_fraction > 0.1);
+/// ```
 pub fn diff(
     before: &Raster,
     after: &Raster,

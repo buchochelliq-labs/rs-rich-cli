@@ -29,6 +29,19 @@ fn fg_style(color: Color) -> Style {
 }
 
 /// An image rendered as ASCII (or ANSI) art.
+///
+/// ```
+/// use rich_art::{AsciiArt, Raster};
+///
+/// // Black to white, left to right: the ramp's darkest to its lightest.
+/// let ramp = Raster::from_fn(16, 8, |x, _| {
+///     let v = (x * 17) as u8;
+///     [v, v, v, 255]
+/// });
+/// let text = AsciiArt::new(ramp).to_text(16);
+/// let first = text.lines().next().unwrap();
+/// assert_ne!(first.chars().next(), first.chars().last());
+/// ```
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub struct AsciiArt {
     image: std::sync::Arc<DynamicImage>,

@@ -8,6 +8,15 @@ use rich::segment::Segment;
 const DOTS: [[u8; 2]; 4] = [[0, 3], [1, 4], [2, 5], [6, 7]];
 
 /// A monochrome image rendered with two pixels by four pixels per cell.
+///
+/// ```
+/// use rich_art::{BrailleArt, Raster};
+///
+/// let white = Raster::filled(8, 8, [255, 255, 255, 255]);
+/// let text = BrailleArt::new(white).to_text(4);
+/// // Every dot raised: the full Braille cell.
+/// assert!(text.contains('⣿'));
+/// ```
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub struct BrailleArt {
     image: std::sync::Arc<DynamicImage>,
