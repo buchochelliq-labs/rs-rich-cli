@@ -635,6 +635,19 @@ fn notice(options: &Options, message: String) {
     }
 }
 
+/// A warning: on standard error (`rich: warning:`), or with `--report json`
+/// in the report's `notices`, as [`notice`] does.
+fn warn(options: &Options, message: String) {
+    if options.json {
+        NOTICES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(format!("warning: {message}"));
+    } else {
+        eprintln!("rich: warning: {message}");
+    }
+}
+
 /// `report` with this run's notices, when there are any.
 fn with_notices(mut report: Value) -> Value {
     let notices = std::mem::take(&mut *NOTICES.lock().unwrap_or_else(|e| e.into_inner()));
@@ -1244,7 +1257,7 @@ fn trust_root(options: &Options) -> Outcome<KeySet> {
         return Ok(KeySet::official());
     };
     let keys = read_trust_root(&path)?;
-    if keys.main().id() != KeySet::official().main().id() {
+    if !is_official_root(&keys) {
         notice(
             options,
             format!(
@@ -1256,6 +1269,15 @@ fn trust_root(options: &Options) -> Outcome<KeySet> {
         );
     }
     Ok(keys)
+}
+
+/// Whether `keys` is the official trust root compiled into rich: every key
+/// of it, main and backup, is the official root's own (the public keys,
+/// not only their ids). The `rich plugin` notice and `rich doctor` both
+/// decide with this.
+fn is_official_root(keys: &KeySet) -> bool {
+    let official = KeySet::official();
+    keys.main() == official.main() && keys.backup() == official.backup()
 }
 
 /// `rich doctor`'s report of the marketplace trust root, from the
@@ -1272,7 +1294,7 @@ pub(crate) fn trust_root_report() -> Value {
             let mut report = json!({"source": source, "path": path.display().to_string()});
             match read_trust_root(&path) {
                 Ok(keys) => {
-                    report["official"] = json!(keys.main().id() == official.main().id());
+                    report["official"] = json!(is_official_root(&keys));
                     report["main_key"] = json!(keys.main().id().to_string());
                     report["generation"] = json!(keys.generation());
                 }
@@ -2127,15 +2149,18 @@ pub(crate) fn confirm(question: &str, options: &Options) -> Outcome<bool> {
 // The commands.
 // ---------------------------------------------------------------------------
 
-fn lockfile(dir: &Path) -> Outcome<Lockfile> {
+fn lockfile(options: &Options, dir: &Path) -> Outcome<Lockfile> {
     let lockfile = Lockfile::load(&dir.join(LOCKFILE_NAME)).map_err(lockfile_failure)?;
     let skipped: Vec<_> = lockfile.skipped().map(controls::shown).collect();
     if !skipped.is_empty() {
-        eprintln!(
-            "rich: warning: {} installed package(s) of a kind or tier this rich does not know \
-             are kept but not loaded (update rich to use them): {}",
-            skipped.len(),
-            skipped.join(", ")
+        warn(
+            options,
+            format!(
+                "{} installed package(s) of a kind or tier this rich does not know are kept but \
+                 not loaded (update rich to use them): {}",
+                skipped.len(),
+                skipped.join(", ")
+            ),
         );
     }
     Ok(lockfile)
@@ -2187,7 +2212,7 @@ fn search(options: &Options) -> Outcome<Done> {
     let dir = require_dir(options)?;
     let mut state = State::load(&dir)?;
     let market = open(options, &dir, &mut state)?;
-    let lock = lockfile(&dir)?;
+    let lock = lockfile(options, &dir)?;
     let query = options.positionals.join(" ").to_lowercase();
     let host = host();
     let by_downloads = options.sort.as_deref() == Some("downloads");
@@ -2283,7 +2308,7 @@ fn info(options: &Options) -> Outcome<Done> {
     let mut state = State::load(&dir)?;
     let market = open(options, &dir, &mut state)?;
     let listing = market.listing(&id)?;
-    let lock = lockfile(&dir)?;
+    let lock = lockfile(options, &dir)?;
     let installed = lock.get(&id);
     if let Some(entry) = installed {
         let listed = listing
@@ -2465,7 +2490,7 @@ fn install(options: &Options) -> Outcome<Done> {
         let listing = market.listing(&id)?;
         if listing.kind() == Kind::Agent {
             let version = resolve(&listing, &host, &request).map_err(resolve_failure)?;
-            let (line, value) = record_agent(&dir, &listing, version)?;
+            let (line, value) = record_agent(options, &dir, &listing, version)?;
             text.push_str(&line);
             installed.push(value);
             continue;
@@ -2474,7 +2499,7 @@ fn install(options: &Options) -> Outcome<Done> {
             return Err(crate_refusal(&listing));
         }
         let version = resolve(&listing, &host, &request).map_err(resolve_failure)?;
-        let current = lockfile(&dir)?;
+        let current = lockfile(options, &dir)?;
         if let Some(entry) = current.get(&id)
             && entry.version() == version.version()
             && entry.sha256() == version.artifact().sha256()
@@ -2512,11 +2537,12 @@ fn install(options: &Options) -> Outcome<Done> {
 /// verified launch command is recorded in `agents.json` for Cornacai, and
 /// the install hint is printed for the user to follow.
 fn record_agent(
+    options: &Options,
     dir: &Path,
     listing: &VerifiedListing,
     version: VerifiedVersion<'_>,
 ) -> Outcome<(String, Value)> {
-    let mut agents = load_agents(dir)?;
+    let mut agents = load_agents(options, dir)?;
     let Some(agent) = agents.add(version).cloned() else {
         return Err(data(format!("{} lists no launch command", listing.id())));
     };
@@ -2558,20 +2584,23 @@ fn agents_failure(dir: &Path, error: rich_marketplace::AgentsError) -> Failure {
 
 /// Read `dir`'s agents, saying which entries were left out for breaking
 /// their listing's rules (a later save drops them).
-fn load_agents(dir: &Path) -> Outcome<AgentList> {
+fn load_agents(options: &Options, dir: &Path) -> Outcome<AgentList> {
     let agents = AgentList::load(dir).map_err(|e| agents_failure(dir, e))?;
     if !agents.skipped().is_empty() {
-        eprintln!(
-            "rich: warning: {}: left out {} agent(s) that break their listing's rules, \
-             which are not offered: {}",
-            AgentList::path(dir).display(),
-            agents.skipped().len(),
-            agents
-                .skipped()
-                .iter()
-                .map(|id| controls::shown(id).to_string())
-                .collect::<Vec<_>>()
-                .join(", ")
+        warn(
+            options,
+            format!(
+                "{}: left out {} agent(s) that break their listing's rules, which are not \
+                 offered: {}",
+                AgentList::path(dir).display(),
+                agents.skipped().len(),
+                agents
+                    .skipped()
+                    .iter()
+                    .map(|id| controls::shown(id).to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
         );
     }
     Ok(agents)
@@ -2581,7 +2610,7 @@ fn load_agents(dir: &Path) -> Outcome<AgentList> {
 /// version for this host, asking first.
 fn update(options: &Options) -> Outcome<Done> {
     let dir = require_dir(options)?;
-    let lock = lockfile(&dir)?;
+    let lock = lockfile(options, &dir)?;
     let ids: Vec<String> = if options.positionals.is_empty() {
         lock.entries().map(|e| e.id().to_string()).collect()
     } else {
@@ -2682,7 +2711,7 @@ fn remove(options: &Options) -> Outcome<Done> {
     let mut state = State::load(&dir)?;
     let mut text = String::new();
     let mut removed = Vec::new();
-    let mut agents = load_agents(&dir)?;
+    let mut agents = load_agents(options, &dir)?;
     for id in &options.positionals {
         if agents.remove(id) {
             agents.save(&dir).map_err(|e| agents_failure(&dir, e))?;
@@ -2716,7 +2745,7 @@ fn file_status(dir: &Path, entry: &LockEntry) -> (&'static str, Option<String>) 
 /// `list`: what is installed, with no network.
 fn list(options: &Options) -> Outcome<Done> {
     let dir = require_dir(options)?;
-    let lock = lockfile(&dir)?;
+    let lock = lockfile(options, &dir)?;
     let state = State::load(&dir)?;
     let mut rows = Vec::new();
     let mut packages = Vec::new();
@@ -2788,7 +2817,7 @@ fn set_enabled(options: &Options, enabled: bool) -> Outcome<Done> {
         return Err(usage(format!("rich plugin {verb} needs a package ID")));
     }
     let dir = require_dir(options)?;
-    let lock = lockfile(&dir)?;
+    let lock = lockfile(options, &dir)?;
     let mut state = State::load(&dir)?;
     let mut text = String::new();
     let mut changed = Vec::new();
@@ -2812,7 +2841,7 @@ fn set_enabled(options: &Options, enabled: bool) -> Outcome<Done> {
 /// hash, and whether it is yanked since).
 fn verify(options: &Options) -> Outcome<Done> {
     let dir = require_dir(options)?;
-    let lock = lockfile(&dir)?;
+    let lock = lockfile(options, &dir)?;
     let mut problems = Vec::new();
     let mut yanked = Vec::new();
     let mut checked = 0;
@@ -2955,7 +2984,7 @@ pub(crate) fn open_for_browse(options: &Options) -> Outcome<(PathBuf, Market, Lo
     let dir = require_dir(options)?;
     let mut state = State::load(&dir)?;
     let market = open(options, &dir, &mut state)?;
-    let lock = lockfile(&dir)?;
+    let lock = lockfile(options, &dir)?;
     Ok((dir, market, lock, state))
 }
 

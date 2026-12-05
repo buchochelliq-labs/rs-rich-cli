@@ -1011,6 +1011,200 @@ fn a_trust_root_that_is_not_the_official_one_is_said() {
     );
 }
 
+const BASE64: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+fn base64_decode(text: &str) -> Vec<u8> {
+    let value = |c: u8| BASE64.iter().position(|&b| b == c).unwrap() as u32;
+    let bytes: Vec<u8> = text.trim().bytes().filter(|&b| b != b'=').collect();
+    let mut out = Vec::new();
+    for chunk in bytes.chunks(4) {
+        let n = chunk
+            .iter()
+            .enumerate()
+            .fold(0u32, |n, (i, &c)| n | value(c) << (18 - 6 * i));
+        for i in 0..chunk.len() - 1 {
+            out.push((n >> (16 - 8 * i)) as u8);
+        }
+    }
+    out
+}
+
+fn base64_encode(bytes: &[u8]) -> String {
+    let mut out = String::new();
+    for chunk in bytes.chunks(3) {
+        let n = chunk
+            .iter()
+            .enumerate()
+            .fold(0u32, |n, (i, &b)| n | u32::from(b) << (16 - 8 * i));
+        for i in 0..4 {
+            if i <= chunk.len() {
+                out.push(BASE64[(n >> (18 - 6 * i) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+/// The official trust root compiled into rich, as a `keys-1.json` value.
+fn official_keys() -> Value {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../rich-marketplace/keys/keys-1.json"
+    );
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+/// A keys file is the official root only when all its keys are the
+/// official ones, the public keys themselves and not only their ids: one
+/// that keeps the official main key's id but differs anywhere else is said
+/// as a root of its own, by `rich plugin` and by `rich doctor`.
+#[test]
+fn a_trust_root_is_official_only_with_every_official_key() {
+    let w = world();
+    let official = official_keys();
+    // The official keys themselves: nothing said.
+    let same = w.root.join("same-keys.json");
+    std::fs::write(&same, serde_json::to_vec_pretty(&official).unwrap()).unwrap();
+    // The official main key, with another backup key.
+    let mut other_backup = official.clone();
+    other_backup["backup"] =
+        json!({"id": pair("gen1-backup").id, "public_key": pair("gen1-backup").public});
+    let other_backup_path = w.root.join("other-backup.json");
+    std::fs::write(
+        &other_backup_path,
+        serde_json::to_vec_pretty(&other_backup).unwrap(),
+    )
+    .unwrap();
+    // The official main key's id over other key bytes (a test key's, its
+    // id bytes set to the official one's).
+    let mut raw = base64_decode(&pair("gen1-main").public);
+    let official_raw = base64_decode(official["main"]["public_key"].as_str().unwrap());
+    raw[2..10].copy_from_slice(&official_raw[2..10]);
+    assert_ne!(raw, official_raw);
+    let mut same_id = official.clone();
+    same_id["main"]["public_key"] = json!(base64_encode(&raw));
+    let same_id_path = w.root.join("same-id.json");
+    std::fs::write(&same_id_path, serde_json::to_vec_pretty(&same_id).unwrap()).unwrap();
+
+    let market = w.market.dir.to_str().unwrap().to_string();
+    let run = |keys: &Path| {
+        w.rich(&[
+            "plugin",
+            "search",
+            "--marketplace",
+            &market,
+            "--marketplace-keys",
+            keys.to_str().unwrap(),
+        ])
+    };
+    let note = "rich: note: trusting the marketplace keys in ";
+    assert!(
+        !text(&run(&same).stderr).contains(note),
+        "{}",
+        text(&run(&same).stderr)
+    );
+    for path in [&other_backup_path, &same_id_path] {
+        let out = run(path);
+        assert!(
+            text(&out.stderr).contains(note),
+            "{}: {}",
+            path.display(),
+            text(&out.stderr)
+        );
+        let out = w
+            .command(&["doctor", "--report", "json"])
+            .env("RICH_MARKETPLACE_KEYS", path)
+            .output()
+            .unwrap();
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(
+            report["marketplace"]["trust_root"]["official"],
+            false,
+            "{}",
+            path.display()
+        );
+        let out = w
+            .command(&["doctor"])
+            .env("RICH_MARKETPLACE_KEYS", path)
+            .output()
+            .unwrap();
+        assert!(
+            text(&out.stdout).contains("not the official keys"),
+            "{}",
+            text(&out.stdout)
+        );
+    }
+    let out = w
+        .command(&["doctor", "--report", "json"])
+        .env("RICH_MARKETPLACE_KEYS", &same)
+        .output()
+        .unwrap();
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(report["marketplace"]["trust_root"]["official"], true);
+}
+
+/// With `--report json`, a warning about what was left out (an
+/// `agents.json` entry, a lockfile entry of an unknown kind) is in the
+/// report's `notices`, so standard error stays one JSON document.
+#[test]
+fn warnings_go_in_the_json_report() {
+    let w = world();
+    std::fs::create_dir_all(&w.plugins).unwrap();
+    let broken = r#"{"schema_version": 1, "agents": [
+        {"id": "other", "name": "Other", "tier": "community", "version": "1.0.0",
+         "command": "/tmp/other"}]}"#;
+    let agents_warning = |out: &Output| {
+        assert_code(out, 0);
+        let report: Value = serde_json::from_slice(&out.stderr)
+            .unwrap_or_else(|e| panic!("{e}: {}", text(&out.stderr)));
+        let notices = report["notices"].to_string();
+        assert!(
+            notices.contains("left out 1 agent(s)") && notices.contains("other"),
+            "{report}"
+        );
+    };
+    // Recording an agent.
+    std::fs::write(w.plugins.join("agents.json"), broken).unwrap();
+    agents_warning(&w.plugin(&["install", "echo-agent", "--report", "json"]));
+    // Removing one.
+    std::fs::write(w.plugins.join("agents.json"), broken).unwrap();
+    let out = w.plugin(&["install", "echo-agent"]);
+    assert_code(&out, 0);
+    assert!(
+        text(&out.stderr).contains("rich: warning: "),
+        "{}",
+        text(&out.stderr)
+    );
+    std::fs::write(
+        w.plugins.join("agents.json"),
+        broken.replace(
+            "]}",
+            r#", {"id": "echo-agent", "name": "Echo", "tier": "community",
+            "version": "1.4.0", "command": "echo-agent"}]}"#,
+        ),
+    )
+    .unwrap();
+    agents_warning(&w.plugin(&["remove", "echo-agent", "--report", "json"]));
+    // A lockfile entry of a kind this rich does not know.
+    let sha = "0".repeat(64);
+    std::fs::write(
+        w.plugins.join("marketplace.lock.json"),
+        json!({"schema_version": 1, "packages": {"glyphs": {
+            "kind": "font", "version": "1.0.0", "tier": "community",
+            "url": "https://example.test/glyphs.ttf", "sha256": sha, "size": 1,
+            "index_serial": 1, "path": "glyphs/glyphs-1.0.0.ttf"}}})
+        .to_string(),
+    )
+    .unwrap();
+    let out = w.plugin(&["list", "--report", "json"]);
+    assert_code(&out, 0);
+    let report: Value = serde_json::from_slice(&out.stderr)
+        .unwrap_or_else(|e| panic!("{e}: {}", text(&out.stderr)));
+    assert!(report["notices"].to_string().contains("glyphs"), "{report}");
+}
+
 #[test]
 fn a_bad_signature_and_a_rollback_are_refused() {
     let mut w = world();
