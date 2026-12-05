@@ -310,6 +310,53 @@ class CheckArtifacts(unittest.TestCase):
                                   crate_entry=lambda n, v: {"cksum": CKSUM, "yanked": True})
         self.assertIn("yanked on crates.io", yanked.errors[0])
 
+    def test_moving_a_crate_to_schema_2_changes_no_listed_version(self):
+        # add_crate_version.py's migration: each listed version's integer
+        # becomes the requirement it stood for, which is no change.
+        self.write("mermaid", crate_listing())
+        self.commit()
+        crate_entry = lambda n, v: {"cksum": CKSUM, "yanked": False}  # noqa: E731
+        migrated = crate_listing()
+        add_crate_version.to_schema_2(migrated)
+        self.assertEqual(migrated["versions"][0]["requires"], {"plugin_api": "^0.0"})
+        self.write("mermaid", migrated)
+        self.assertEqual(self.run_checker(allow_tier=True, crate_entry=crate_entry).errors, [])
+        # The same, with a new version added by the script itself.
+        url = common.crate_url("rs-rich-mermaid", "0.0.9")
+        fetch = fake_fetch([{"name": "rs-rich-mermaid", "vers": "0.0.9", "cksum": CKSUM,
+                             "yanked": False, "deps": [PLUGIN_API_DEP]}], {url: CRATE})
+        added = crate_listing()
+        add_crate_version.add_version(added, "0.0.9", published="2026-12-05", fetcher=fetch)
+        self.write("mermaid", added)
+        checker = self.run_checker(allow_tier=True, crate_entry=crate_entry, fetch=fetch)
+        self.assertEqual(checker.errors, [])
+        self.assertEqual([v["version"] for _, v, _ in checker.checked], ["0.0.9"])
+        # Every number maps as rs-rich-marketplace reads it.
+        for number, requirement in [(1, "^0.0"), (2, "^0.1"), (3, "^1"), (5, "^3")]:
+            self.assertEqual(check_artifacts.plugin_api_as_requirement(number), requirement)
+            self.assertEqual(check_artifacts.plugin_api_as_requirement(number),
+                             add_crate_version.number_as_requirement(number))
+
+    def test_a_changed_plugin_api_or_artifact_is_still_refused(self):
+        self.write("mermaid", crate_listing())
+        self.commit()
+        crate_entry = lambda n, v: {"cksum": CKSUM, "yanked": False}  # noqa: E731
+        changes = [
+            ("a different requirement", lambda v: v["requires"].update(plugin_api="^0.1")),
+            ("a wider requirement", lambda v: v["requires"].update(plugin_api="*")),
+            ("a different number", lambda v: v["requires"].update(plugin_api=2)),
+            ("a changed artifact", lambda v: v["artifact"].update(sha256="b" * 64)),
+        ]
+        for label, change in changes:
+            with self.subTest(label):
+                listing = crate_listing()
+                add_crate_version.to_schema_2(listing)
+                change(listing["versions"][0])
+                self.write("mermaid", listing)
+                errors = self.run_checker(allow_tier=True, crate_entry=crate_entry).errors
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("never changes", errors[0])
+
 
 class Names(unittest.TestCase):
     OFFICIAL = {"textcase", "wordplay", "mermaid", "dot", "mono", "high-contrast"}

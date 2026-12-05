@@ -9,7 +9,9 @@ version that `--base` (a Git revision) does not list, or lists differently
 (`--all`: every version):
 
 - **A version never changes.** One listed at `--base` may only gain
-  `yanked` and `yank_reason`; anything else is refused.
+  `yanked` and `yank_reason`; anything else is refused. A crate's
+  schema 1 `plugin_api` rewritten as the schema 2 requirement it stood
+  for is no change.
 - **The artifact matches.** It is read at most `size` bytes, and its size
   and SHA-256 must equal the listing's. An artifact this repository hosts
   is read from the checkout instead, since it is served only once merged:
@@ -179,8 +181,25 @@ def at_base(root: Path, base: str | None, relative: str):
     return json.loads(result.stdout)
 
 
+def plugin_api_as_requirement(value):
+    """Schema 1's integer `plugin_api` as the requirement it stood for, as
+    rs-rich-marketplace reads it (1 is `^0.0`, 2 is `^0.1`, N from 3 is
+    `^(N - 2)`); anything else as it is."""
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 1:
+        return {1: "^0.0", 2: "^0.1"}.get(value, f"^{value - 2}")
+    return value
+
+
 def frozen(version: dict) -> dict:
-    return {k: v for k, v in version.items() if k not in MUTABLE}
+    """What may not change in a listed version. A crate's listing moving to
+    schema 2 rewrites each version's integer `plugin_api` as the requirement
+    it stood for, so the two forms compare equal; any other change does not."""
+    out = {k: v for k, v in version.items() if k not in MUTABLE}
+    requires = out.get("requires")
+    if isinstance(requires, dict) and "plugin_api" in requires:
+        out["requires"] = dict(requires,
+                               plugin_api=plugin_api_as_requirement(requires["plugin_api"]))
+    return out
 
 
 class Checker:
