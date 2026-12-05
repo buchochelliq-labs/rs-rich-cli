@@ -66,6 +66,8 @@ class ExamplesTest(unittest.TestCase):
             "agent-without-native-code": "native-code",
             "agent-wrong-requires": "missing 'acp'",
             "agent-field-on-theme": "agent",
+            "crate-schema-1-plugin-api-requirement": "plugin_api: expected integer",
+            "crate-schema-2-plugin-api-number": "plugin_api: expected string",
         }
         self.assertEqual(set(reasons), {p.stem for p in INVALID})
         for path in INVALID:
@@ -86,8 +88,26 @@ class RulesTest(unittest.TestCase):
 
     def test_a_newer_schema_version_is_refused(self):
         listing = example("shout")
+        listing["schema_version"] = 3
+        self.assertIn("schema_version: 3 is not one of 1, 2", self.errors(listing))
+        # Schema 2 changes only a crate's plugin_api, so any kind may use it.
         listing["schema_version"] = 2
-        self.assertIn("schema_version: must be 1", self.errors(listing))
+        self.assertEqual(self.errors(listing), [])
+
+    def test_a_crates_plugin_api_is_spelled_by_its_schema(self):
+        crate = example("lumis")
+        self.assertEqual(crate["schema_version"], 2)
+        for requirement, ok in [("^0.1", True), ("0.1", True), (">=0.1.2, <0.3", True),
+                                ("=0.1.0", True), ("~1.2", True), ("0.1.*", True),
+                                ("*", False), ("", False), ("0.1 and up", False), ("^01", False)]:
+            crate["versions"][0]["requires"]["plugin_api"] = requirement
+            with self.subTest(requirement):
+                self.assertEqual(self.errors(crate) == [], ok, self.errors(crate))
+        crate = example("mermaid")
+        self.assertEqual(crate["schema_version"], 1)
+        self.assertEqual(self.errors(crate), [])
+        crate["versions"][0]["requires"]["plugin_api"] = 0
+        self.assertNotEqual(self.errors(crate), [])
 
     def test_unknown_keys_are_refused_at_every_level(self):
         for mutate in (

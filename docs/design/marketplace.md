@@ -63,10 +63,13 @@ the release counts are used for.
   a serial that only grows and an expiry; `index.json.minisig` is its
   minisign signature by the main key. A backup key exists only to rotate
   keys.
-- **The host's versions are constants** in `rs-rich-plugin-api`
-  (`PLUGIN_API_VERSION`, `abi::ABI_MAJOR`, `abi::ABI_MINOR`), with the
-  checks the loaders make (`is_supported_api_version`, `abi::is_supported`),
-  so the marketplace resolves exactly as the host loads.
+- **The host's versions are passed in.** rs-rich-marketplace names no
+  type of rs-rich-plugin-api or rs-rich (#953 item 12), so a major of
+  either is not a major of the marketplace crate: the host builds a
+  `Host` from its own constants (rs-rich-plugin-api's crate version,
+  `abi::ABI_MAJOR`, `abi::ABI_MINOR` and the ABI's `CapabilityKind` names),
+  and resolution applies the loaders' rules to them (the ABI's major, the
+  capability kinds), so the marketplace resolves exactly as the host loads.
 
 ## Why JSON
 
@@ -95,7 +98,7 @@ marked optional:
 
 | Key | Type | Meaning |
 |---|---|---|
-| `schema_version` | integer | `1` for this format. A client refuses a version it does not know. |
+| `schema_version` | integer | `1` or `2`. They differ only in a crate's `requires.plugin_api` (below): a crate's listing is written in `2`, every other kind's in `1`, which every client reads. A client refuses a version it does not know. |
 | `id` | string | Unique across every kind. The plugin name rule: lowercase letters, digits, `-`, `_` and `.`, starting with a letter or digit, at most 64 bytes (`rich_plugin_api::is_valid_name`). A micro pack's id is also a micro name segment (no `.`). |
 | `kind` | string | `crate`, `wasm-plugin`, `micro-pack`, `theme` or `agent`. |
 | `name` | string | A human-readable name. |
@@ -133,7 +136,7 @@ printed in a terminal as it is. Unknown keys are refused by the schema.
 | Kind | `requires` | Host constant and check | Capability kinds | Permissions | Artifact |
 |---|---|---|---|---|---|
 | `wasm-plugin` | `abi`: `"MAJOR.MINOR"` | `rich_plugin_api::abi::ABI_MAJOR`, `ABI_MINOR`; `abi::is_supported(major, minor)`: the same major | `transform`, `highlighter`, `fence-markup`, `fence-ansi` (the ABI's `CapabilityKind`), at least one | only `ansi-output`, exactly when a `fence-ansi` capability is listed | `.wasm`, at most 16 MiB (`WasmLimits::default().module_bytes`) |
-| `crate` | `plugin_api`: integer | `rich_plugin_api::PLUGIN_API_VERSION`; `is_supported_api_version(n)`: equal | the registrar's: `highlighter`, `code-highlighter`, `theme`, `box-style`, `renderer`, `fence-renderer`, `transform`, `action`, `component` | must include `native-code`; any of `filesystem-read`, `filesystem-write`, `network`, `process`, `environment`, `clipboard` | `https://static.crates.io/crates/NAME/NAME-VERSION.crate` |
+| `crate` | `plugin_api`: schema 2, a Cargo version requirement on rs-rich-plugin-api (`"^0.1"`); schema 1, the integer `PLUGIN_API_VERSION` | the rs-rich-plugin-api version the host is built with must meet it. Schema 1's integer reads as the versions it stood for (it changes exactly when that crate's major does): `1` is `^0.0`, `2` is `^0.1`, `N` from 3 is `^(N - 2)` | the registrar's: `highlighter`, `code-highlighter`, `theme`, `box-style`, `renderer`, `fence-renderer`, `transform`, `action`, `component` | must include `native-code`; any of `filesystem-read`, `filesystem-write`, `network`, `process`, `environment`, `clipboard` | `https://static.crates.io/crates/NAME/NAME-VERSION.crate` |
 | `micro-pack` | `micro_schema`: integer | `rich_micro::package::SCHEMA_VERSION`: equal | `asset`, named with micro names (`status/success`) | none | a `.zip` or `.richmicro` pack archive (a `pack.json` at its root), at most 8 MiB (micro's `Limits::default().max_archive_bytes`) |
 | `theme` | `theme_format`: integer | `1`: upstream `rich`'s `[styles]` INI file, as `--theme-file` reads it | `theme`, at least one | none | `.ini` or `.theme`, at most 1 MiB (the CLI's theme file limit) |
 | `agent` | `acp`: integer | `rich_marketplace::ACP_VERSION` (`1`, the Agent Client Protocol version rs-rich-acp speaks): equal | `agent`, optional | must include `native-code`; any of `filesystem-read`, `filesystem-write`, `network`, `process`, `environment`, `clipboard` (declared, not enforced) | any `https://` URL: the release the install hint installs, never downloaded by `rich` |
@@ -705,7 +708,7 @@ said in the reason.
 
 ## Changing the format
 
-`schema_version` is `1`. The schema is strict (unknown keys are refused)
+`schema_version` is `1` or `2`. The schema is strict (unknown keys are refused)
 so that a mistake in a listing fails the marketplace's CI, while a client
 ignores keys it does not know within a schema version it reads. So:
 
@@ -715,6 +718,18 @@ ignores keys it does not know within a schema version it reads. So:
   meaning, a new kind) is version 2. A client refuses a version it does not
   know and says to update; the marketplace keeps serving version 1 beside it
   for a transition stated in that release's notes.
+
+**Listing schema 2 (#953 item 9)** changes one thing: a crate's
+`requires.plugin_api` is a Cargo version requirement on
+rs-rich-plugin-api instead of `PLUGIN_API_VERSION`, so a listing says which
+crate versions it was built against and a reader can tell. Clients read
+both; schema 1's integer is the versions it stood for (`1` is `^0.0`, `2`
+is `^0.1`). Only a crate's listing moves to it, when
+`add_crate_version.py` adds a version (it works the requirement out from
+the crate's own dependency on rs-rich-plugin-api in crates.io's index,
+never from the version listed before). A crate is listed only, never
+installed, so a `rich` that leaves a schema 2 listing out loses a search
+result, not an install.
 
 **The `agent` kind (0.0.25) was added within version 1,** against the rule
 above, because `rich` releases before it read the whole marketplace at

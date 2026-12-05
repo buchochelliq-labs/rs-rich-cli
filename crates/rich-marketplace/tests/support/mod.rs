@@ -19,7 +19,8 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use rich_marketplace::{KeySet, MemoryTransport, TrustedKey};
+use rich_marketplace::semver::Version;
+use rich_marketplace::{Host, KeySet, MemoryTransport, TrustedKey};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -70,6 +71,31 @@ impl Pair {
         .expect("signing")
         .to_string()
     }
+}
+
+/// rs-rich-plugin-api's own crate version, from its manifest.
+pub fn plugin_api_version() -> Version {
+    let manifest = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../rich-plugin-api/Cargo.toml"
+    ))
+    .unwrap();
+    let line = manifest
+        .lines()
+        .find(|l| l.starts_with("version = "))
+        .unwrap();
+    Version::parse(line.trim_start_matches("version = ").trim_matches('"')).unwrap()
+}
+
+/// This workspace's host, built from rs-rich-plugin-api's constants as
+/// rs-rich-cli builds it.
+pub fn host() -> Host {
+    use rich_plugin_api::abi::{ABI_MAJOR, ABI_MINOR, CapabilityKind};
+    Host::new(
+        plugin_api_version(),
+        (ABI_MAJOR, ABI_MINOR),
+        CapabilityKind::ALL.iter().map(|k| k.as_str()),
+    )
 }
 
 /// Generation 1: the test main and backup keys.

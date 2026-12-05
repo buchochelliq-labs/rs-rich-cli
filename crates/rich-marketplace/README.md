@@ -22,8 +22,8 @@ prints.
   SHA-256 against the index, then the schema's rules and the ones beyond
   it, the same as `scripts/validate_marketplace.py`.
 - **Resolution.** `resolve` picks the newest version that is not yanked and
-  that this host loads, with rs-rich-plugin-api's own checks
-  (`abi::is_supported`, `is_supported_api_version`).
+  that the host loads, by the loaders' rules applied to the versions the
+  host passes in (`Host::new`): this crate names none of the host's crates.
 - **Install.** `Installer` downloads over HTTPS only through a `Transport`
   (`HttpsTransport`, ureq, behind the default `http` feature; or
   `MemoryTransport`), reads at most the declared size, checks the SHA-256,

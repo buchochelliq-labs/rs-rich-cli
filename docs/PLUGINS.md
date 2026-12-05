@@ -118,7 +118,9 @@ was.
   before adding it. It changes exactly when rs-rich-plugin-api's major
   version does (0.x counting as a major): it is 2 since 0.1.0, which
   plugins written for 0.0.x (plugin API 1) do not build against. A
-  marketplace listing of a crate names it as `requires.plugin_api`.
+  marketplace listing of a crate names the rs-rich-plugin-api versions it
+  needs as `requires.plugin_api`: a Cargo version requirement (`^0.1`) in
+  listing schema 2, this number in schema 1.
 - **Names.** The plugin id and every capability name use lowercase letters,
   digits, `-`, `_` and `.` (at most 64 bytes), and start with a letter or
   digit, so they are safe to print and to use as CLI values.
@@ -328,9 +330,10 @@ live:
   against the index, then the rules `scripts/validate_marketplace.py`
   checks.
 - **Resolution.** `resolve` picks the newest version that is not yanked and
-  that this host loads, with `abi::is_supported` and
-  `is_supported_api_version`, the loaders' own checks. A WASM version with
-  a capability kind this host does not know is skipped.
+  that the host loads, by the loaders' rules applied to the versions the
+  host passes in (`Host::new`: rs-rich-plugin-api's crate version, the ABI
+  and its capability kinds). A WASM version with a capability kind the
+  host does not know is skipped.
 - **Installing.** `Installer` downloads over HTTPS only, through a
   `Transport` (`HttpsTransport`, ureq, behind the default `http` feature;
   it trusts the system's certificate store first, so a TLS-inspecting

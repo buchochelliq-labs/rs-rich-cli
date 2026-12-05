@@ -10,7 +10,6 @@
 
 use std::io::{Cursor, Read};
 
-use rich_plugin_api::abi::PluginAbi;
 use serde_json::Value;
 
 use crate::error::CheckError;
@@ -29,6 +28,40 @@ pub struct WasmExpectation<'a> {
     pub abi: (u32, u32),
     /// The version's capabilities.
     pub capabilities: &'a [Capability],
+}
+
+/// What a loaded WASM module's manifest says, for
+/// [`compare_wasm_manifest`]: a host fills it from its own loader's
+/// manifest type (rs-rich-plugin-api's `PluginAbi`, in rs-rich-cli).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct WasmManifest<'a> {
+    /// The module's `name`.
+    pub name: &'a str,
+    /// Its `version`.
+    pub version: &'a str,
+    /// Its ABI, `(major, minor)`.
+    pub abi: (u32, u32),
+    /// Its capabilities, as `(kind, name)`.
+    pub capabilities: Vec<(&'a str, &'a str)>,
+}
+
+impl<'a> WasmManifest<'a> {
+    /// A manifest naming `name` `version`, of ABI `abi`, declaring
+    /// `capabilities` (`(kind, name)` pairs).
+    pub fn new(
+        name: &'a str,
+        version: &'a str,
+        abi: (u32, u32),
+        capabilities: impl IntoIterator<Item = (&'a str, &'a str)>,
+    ) -> Self {
+        WasmManifest {
+            name,
+            version,
+            abi,
+            capabilities: capabilities.into_iter().collect(),
+        }
+    }
 }
 
 /// Checks an artifact by kind before it is moved into place. Every method
@@ -85,7 +118,7 @@ pub fn check_wasm_header(bytes: &[u8]) -> Result<(), CheckError> {
 /// and capabilities (as sets) must be equal. For a host's
 /// [`ArtifactChecker::check_wasm`].
 pub fn compare_wasm_manifest(
-    manifest: &PluginAbi,
+    manifest: &WasmManifest<'_>,
     expected: &WasmExpectation<'_>,
 ) -> Result<(), CheckError> {
     let mismatch = |field, expected: String, found: String| {
@@ -96,16 +129,16 @@ pub fn compare_wasm_manifest(
         })
     };
     if manifest.name != expected.id {
-        return mismatch("name", expected.id.into(), manifest.name.clone());
+        return mismatch("name", expected.id.into(), manifest.name.into());
     }
     if manifest.version != expected.version {
-        return mismatch("version", expected.version.into(), manifest.version.clone());
+        return mismatch("version", expected.version.into(), manifest.version.into());
     }
-    if (manifest.abi_major, manifest.abi_minor) != expected.abi {
+    if manifest.abi != expected.abi {
         return mismatch(
             "ABI",
             format!("{}.{}", expected.abi.0, expected.abi.1),
-            format!("{}.{}", manifest.abi_major, manifest.abi_minor),
+            format!("{}.{}", manifest.abi.0, manifest.abi.1),
         );
     }
     let mut listed: Vec<(String, String)> = expected
@@ -116,7 +149,7 @@ pub fn compare_wasm_manifest(
     let mut found: Vec<(String, String)> = manifest
         .capabilities
         .iter()
-        .map(|c| (c.kind.as_str().to_string(), c.name.clone()))
+        .map(|(kind, name)| (kind.to_string(), name.to_string()))
         .collect();
     listed.sort();
     found.sort();
@@ -197,7 +230,6 @@ pub fn check_theme(bytes: &[u8]) -> Result<(), CheckError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rich_plugin_api::abi::{AbiCapability, CapabilityKind};
 
     #[test]
     fn wasm_header() {
@@ -211,9 +243,7 @@ mod tests {
 
     #[test]
     fn manifest_comparison() {
-        let mut abi = PluginAbi::new("shout", "0.2.0");
-        abi.capabilities
-            .push(AbiCapability::new(CapabilityKind::Transform, "upper"));
+        let abi = WasmManifest::new("shout", "0.2.0", (1, 0), [("transform", "upper")]);
         let capabilities = [Capability {
             kind: "transform".into(),
             name: "upper".into(),
@@ -221,7 +251,7 @@ mod tests {
         let expected = WasmExpectation {
             id: "shout",
             version: "0.2.0",
-            abi: (abi.abi_major, abi.abi_minor),
+            abi: abi.abi,
             capabilities: &capabilities,
         };
         assert!(compare_wasm_manifest(&abi, &expected).is_ok());

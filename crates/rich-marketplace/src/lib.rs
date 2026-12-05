@@ -14,7 +14,8 @@
 //! 3. **Listings** ([`VerifiedIndex::read_listing`]): each file's SHA-256
 //!    against the index, then the format and the rules beyond the schema.
 //! 4. **Resolution** ([`resolve`]): the newest version that is not yanked and
-//!    that this host loads, decided with rs-rich-plugin-api's own checks.
+//!    that the host loads, by the loaders' rules, against the versions the
+//!    host passes in ([`Host::new`]).
 //! 5. **Install** ([`Installer`]): an HTTPS download within the declared
 //!    size through a [`Transport`], the SHA-256, a check by kind, an atomic
 //!    move into place and the [`Lockfile`].
@@ -31,12 +32,12 @@
 //! ```no_run
 //! use std::time::SystemTime;
 //! use rich_marketplace::{resolve, verify_index, Host, Installer, KeySet, Request, Transport};
-//! # fn run(transport: impl Transport, index: &[u8], sig: &str, listing: &[u8]) -> Result<(), Box<dyn std::error::Error>> {
+//! # fn run(transport: impl Transport, host: Host, index: &[u8], sig: &str, listing: &[u8]) -> Result<(), Box<dyn std::error::Error>> {
 //! let keys = KeySet::official()?;
 //! let index = verify_index(&keys, index, sig, None, SystemTime::now())?;
 //! let listing = index.read_listing("shout", listing)?;
-//! let version = resolve(&listing, &Host::current(), &Request::Newest)?;
-//! let installer = Installer::new("/home/me/.local/share/rich/plugins", transport);
+//! let version = resolve(&listing, &host, &Request::Newest)?;
+//! let installer = Installer::new("/home/me/.local/share/rich/plugins", transport, host.clone());
 //! installer.install(&index, &listing, version, SystemTime::now())?;
 //! let bytes = installer.load("shout")?; // checked against the lockfile
 //! # let _ = bytes; Ok(()) }
@@ -62,7 +63,7 @@ mod util;
 
 pub use agents::{AGENTS_FILE_NAME, AGENTS_SCHEMA_VERSION, AgentList, ListedAgent};
 pub use check::{
-    ArtifactChecker, BuiltinChecks, WasmExpectation, check_pack_json, check_theme,
+    ArtifactChecker, BuiltinChecks, WasmExpectation, WasmManifest, check_pack_json, check_theme,
     check_wasm_header, compare_wasm_manifest,
 };
 pub use error::{
@@ -78,8 +79,9 @@ pub use keys::{
     KEYS_COMMENT_PREFIX, KEYS_SCHEMA_VERSION, KeyId, KeySet, Rotation, RotationKind, TrustedKey,
 };
 pub use listing::{
-    AgentInfo, Artifact, Capability, CrateInfo, Kind, LISTING_SCHEMA_VERSION, ListedVersion,
-    Listing, MAX_RECOMMENDED_NOTE, OFFICIAL_PREFIX, Recommended, Requires, Tier,
+    AgentInfo, Artifact, Capability, CrateInfo, Kind, LISTING_SCHEMA_VERSION,
+    LISTING_SCHEMA_VERSIONS, ListedVersion, Listing, MAX_RECOMMENDED_NOTE, OFFICIAL_PREFIX,
+    Recommended, Requires, Tier,
 };
 pub use lockfile::{
     LOCKFILE_NAME, LOCKFILE_SCHEMA_VERSION, LockEntry, Lockfile, create_private_dir_all,

@@ -1143,6 +1143,24 @@ impl Transport for ArtifactTransport {
     }
 }
 
+/// rs-rich-plugin-api's crate version in this build, which a crate
+/// listing's `requires.plugin_api` is matched against. The crate exports no
+/// constant for it, so it is restated; a test checks it against the
+/// manifest.
+pub(crate) const PLUGIN_API_CRATE_VERSION: &str = "0.1.0";
+
+/// This build as the marketplace sees it: rs-rich-plugin-api's version,
+/// its runtime ABI and the WASM capability kinds that ABI knows, passed to
+/// rs-rich-marketplace (which names none of the host's crates).
+pub(crate) fn host() -> Host {
+    use rich_ext::plugin::abi::{ABI_MAJOR, ABI_MINOR, CapabilityKind};
+    Host::new(
+        rich_marketplace::semver::Version::parse(PLUGIN_API_CRATE_VERSION).expect("a version"),
+        (ABI_MAJOR, ABI_MINOR),
+        CapabilityKind::ALL.iter().map(|kind| kind.as_str()),
+    )
+}
+
 /// The marketplace named by `options`.
 fn location(options: &Options) -> Outcome<Location> {
     let text = options
@@ -1416,7 +1434,16 @@ impl ArtifactChecker for SandboxChecker {
                 &rich_ext::plugin_loading::WasmLimits::default(),
             )
             .map_err(|e| CheckError::Host(format!("the module does not load: {e}")))?;
-            rich_marketplace::compare_wasm_manifest(plugin.abi(), expected)
+            let abi = plugin.abi();
+            let manifest = rich_marketplace::WasmManifest::new(
+                &abi.name,
+                &abi.version,
+                (abi.abi_major, abi.abi_minor),
+                abi.capabilities
+                    .iter()
+                    .map(|c| (c.kind.as_str(), c.name.as_str())),
+            );
+            rich_marketplace::compare_wasm_manifest(&manifest, expected)
         }
         #[cfg(not(feature = "wasm-plugins"))]
         {
@@ -1784,20 +1811,20 @@ pub(crate) fn row_markup(key: &str, value: &str) -> String {
     escape(value)
 }
 
-pub(crate) fn requires_text(requires: Requires) -> String {
+pub(crate) fn requires_text(requires: &Requires) -> String {
     match requires {
         Requires::Abi { major, minor } => format!("plugin ABI {major}.{minor}"),
-        Requires::PluginApi(n) => format!("plugin API {n}"),
+        Requires::PluginApi(requirement) => format!("rs-rich-plugin-api {requirement}"),
         Requires::MicroSchema(n) => format!("micro pack schema {n}"),
         Requires::ThemeFormat(n) => format!("theme format {n}"),
         _ => "unknown".into(),
     }
 }
 
-fn requires_json(requires: Requires) -> Value {
+fn requires_json(requires: &Requires) -> Value {
     match requires {
         Requires::Abi { major, minor } => json!({"abi": format!("{major}.{minor}")}),
-        Requires::PluginApi(n) => json!({"plugin_api": n}),
+        Requires::PluginApi(requirement) => json!({"plugin_api": requirement.to_string()}),
         Requires::MicroSchema(n) => json!({"micro_schema": n}),
         Requires::ThemeFormat(n) => json!({"theme_format": n}),
         _ => Value::Null,
@@ -1834,7 +1861,7 @@ fn version_json(listing: &Listing, version: &ListedVersion, host: &Host) -> Valu
     json!({
         "version": version.version.to_string(),
         "published": version.published,
-        "requires": requires_json(version.requires),
+        "requires": requires_json(&version.requires),
         "compatible": host.check(listing.kind, version).is_ok(),
         "artifact": {
             "url": version.artifact.url,
@@ -1889,7 +1916,7 @@ pub(crate) fn cargo_add(listing: &Listing, version: &ListedVersion) -> String {
 }
 
 fn crate_refusal(listing: &Listing) -> Failure {
-    let version = resolve(listing, &Host::current(), &Request::Newest)
+    let version = resolve(listing, &host(), &Request::Newest)
         .ok()
         .or_else(|| listing.versions.first());
     let name = listing
@@ -1970,7 +1997,7 @@ pub(crate) fn provenance(
     rows.push(("Artifact", version.artifact.url.clone()));
     rows.push(("SHA-256", version.artifact.sha256.clone()));
     rows.push(("Size", format!("{} bytes", version.artifact.size)));
-    rows.push(("Requires", requires_text(version.requires)));
+    rows.push(("Requires", requires_text(&version.requires)));
     rows.push(("Capabilities", capabilities_text(version)));
     rows.push(("Permissions", permissions_text(listing.kind, version)));
     rows.push(("License", listing.license.clone()));
@@ -2058,7 +2085,7 @@ fn search(options: &Options) -> Outcome<Done> {
     let market = open(options, &dir, &mut state)?;
     let lock = lockfile(&dir)?;
     let query = options.positionals.join(" ").to_lowercase();
-    let host = Host::current();
+    let host = host();
     let by_downloads = options.sort.as_deref() == Some("downloads");
     let stats = if by_downloads {
         let stats = stats::load(&market.location);
@@ -2162,7 +2189,7 @@ fn info(options: &Options) -> Outcome<Done> {
         state.note_yank(&id, &entry.version, listed);
         let _ = state.save(&dir);
     }
-    let host = Host::current();
+    let host = host();
     let candidate = resolve(&listing, &host, &Request::Newest);
     let mut rows = vec![
         ("Name", listing.name.clone()),
@@ -2223,7 +2250,7 @@ fn info(options: &Options) -> Outcome<Done> {
             [
                 v.version.to_string(),
                 v.published.clone(),
-                requires_text(v.requires),
+                requires_text(&v.requires),
                 match host.check(listing.kind, v) {
                     Ok(()) => "yes".into(),
                     Err(reason) => reason.to_string(),
@@ -2306,7 +2333,8 @@ fn install_version(
     if !confirm(&question, options)? {
         return Ok(None);
     }
-    let installer = Installer::new(dir, market.location.transport()?).with_checker(SandboxChecker);
+    let installer =
+        Installer::new(dir, market.location.transport()?, host()).with_checker(SandboxChecker);
     let entry = installer
         .install(&market.index, listing, version, SystemTime::now())
         .map_err(install_failure)?;
@@ -2326,7 +2354,7 @@ fn install(options: &Options) -> Outcome<Done> {
     let dir = require_dir(options)?;
     let mut state = State::load(&dir)?;
     let market = open(options, &dir, &mut state)?;
-    let host = Host::current();
+    let host = host();
     let mut text = String::new();
     let mut installed = Vec::new();
     for (id, request) in requests {
@@ -2438,7 +2466,7 @@ fn update(options: &Options) -> Outcome<Done> {
     };
     let mut state = State::load(&dir)?;
     let market = open(options, &dir, &mut state)?;
-    let host = Host::current();
+    let host = host();
     let mut text = String::new();
     let (mut updated, mut current, mut skipped) = (Vec::new(), Vec::new(), Vec::new());
     for id in ids {
@@ -2514,7 +2542,7 @@ fn remove(options: &Options) -> Outcome<Done> {
         return Err(usage("rich plugin remove needs a package ID"));
     }
     let dir = require_dir(options)?;
-    let installer = Installer::new(&dir, rich_marketplace::MemoryTransport::new());
+    let installer = Installer::new(&dir, rich_marketplace::MemoryTransport::new(), host());
     let mut state = State::load(&dir)?;
     let mut text = String::new();
     let mut removed = Vec::new();
@@ -2799,6 +2827,22 @@ mod tests {
 
     fn args(words: &[&str]) -> Vec<String> {
         words.iter().map(|w| w.to_string()).collect()
+    }
+
+    #[test]
+    fn the_plugin_api_version_is_the_linked_crates() {
+        // In the repository, the version restated for the marketplace is
+        // the one rs-rich-plugin-api's manifest has.
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../rich-plugin-api/Cargo.toml");
+        let Ok(manifest) = std::fs::read_to_string(path) else {
+            return;
+        };
+        let version = manifest
+            .lines()
+            .find_map(|line| line.strip_prefix("version = "))
+            .map(|v| v.trim_matches('"'));
+        assert_eq!(version, Some(PLUGIN_API_CRATE_VERSION));
+        assert_eq!(host().abi_major, rich_ext::plugin::abi::ABI_MAJOR);
     }
 
     #[test]

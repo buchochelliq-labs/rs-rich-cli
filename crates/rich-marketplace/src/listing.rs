@@ -11,14 +11,22 @@
 use std::cmp::Ordering;
 use std::fmt;
 
-use semver::Version;
+use semver::{Version, VersionReq};
 use serde_json::{Map, Value};
 
 use crate::error::ListingError;
 use crate::util::{is_lower_hex, parse_date, parse_json};
 
-/// The only listing format this release reads.
+/// The listing format to write for a package that is not a crate: every
+/// release reads it. A crate's listing is written in schema 2, whose
+/// `requires.plugin_api` is a Cargo version requirement; see
+/// [`LISTING_SCHEMA_VERSIONS`].
 pub const LISTING_SCHEMA_VERSION: u64 = 1;
+
+/// Every listing format this release reads: 1, and 2, which differs only in
+/// a crate's `requires.plugin_api` (a Cargo version requirement on
+/// rs-rich-plugin-api instead of schema 1's integer).
+pub const LISTING_SCHEMA_VERSIONS: [u64; 2] = [1, 2];
 
 /// Repositories under this prefix may be listed as `official`.
 pub const OFFICIAL_PREFIX: &str = "https://github.com/buchochelliq-labs/";
@@ -138,8 +146,8 @@ impl fmt::Display for Tier {
     }
 }
 
-/// What a version needs from the host: one number, by kind.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What a version needs from the host, by kind.
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Requires {
     /// A WASM plugin's runtime ABI, `MAJOR.MINOR`.
@@ -149,8 +157,12 @@ pub enum Requires {
         /// The ABI minor version it needs.
         minor: u32,
     },
-    /// A crate's `PLUGIN_API_VERSION`.
-    PluginApi(u64),
+    /// A crate's requirement on the rs-rich-plugin-api crate it is built
+    /// against, as Cargo writes one (`^0.1`). Listing schema 2 states it;
+    /// schema 1's integer `PLUGIN_API_VERSION` reads as the crate versions
+    /// it stood for: `1` as `^0.0`, `2` as `^0.1`, and `N` from 3 as
+    /// `^(N - 2)`.
+    PluginApi(VersionReq),
     /// A micro pack's `pack.json` schema.
     MicroSchema(u64),
     /// A theme's format.
@@ -263,6 +275,9 @@ pub const MAX_RECOMMENDED_NOTE: usize = 140;
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Listing {
+    /// The listing format it is written in: one of
+    /// [`LISTING_SCHEMA_VERSIONS`].
+    pub schema_version: u64,
     /// The package id.
     pub id: String,
     /// What kind of package it is.
@@ -302,19 +317,19 @@ impl Listing {
         let map = value
             .as_object()
             .ok_or_else(|| invalid("$", "not a JSON object"))?;
-        match map.get("schema_version") {
+        let schema = match map.get("schema_version") {
             Some(v) => match v.as_u64() {
-                Some(LISTING_SCHEMA_VERSION) => {}
+                Some(version) if LISTING_SCHEMA_VERSIONS.contains(&version) => version,
                 Some(other) => return Err(ListingError::UnsupportedSchema(other)),
                 None => return Err(invalid("schema_version", "not an integer")),
             },
             None => return Err(invalid("schema_version", "missing")),
-        }
+        };
         let kind_name = string(map, "kind", "kind")?;
         let kind = Kind::parse(kind_name)
             .ok_or_else(|| ListingError::UnknownKind(kind_name.to_string()))?;
         let id = string(map, "id", "id")?;
-        if !rich_plugin_api::is_valid_name(id) {
+        if !crate::util::is_valid_name(id) {
             return Err(invalid("id", "not a valid package id"));
         }
         if kind == Kind::MicroPack && !is_micro_segment(id) {
@@ -375,9 +390,10 @@ impl Listing {
         let versions = versions
             .iter()
             .enumerate()
-            .map(|(i, v)| version(kind, v, &format!("versions[{i}]")))
+            .map(|(i, v)| version(schema, kind, v, &format!("versions[{i}]")))
             .collect::<Result<Vec<_>, _>>()?;
         let listing = Listing {
+            schema_version: schema,
             id: id.to_string(),
             kind,
             name: line(string(map, "name", "name")?, "name")?.to_string(),
@@ -712,7 +728,44 @@ fn abi_number(text: &str) -> Option<u32> {
     if valid { text.parse().ok() } else { None }
 }
 
-fn requires(kind: Kind, value: Option<&Value>, at: &str) -> Result<Requires, ListingError> {
+/// Schema 1's integer `plugin_api` as the requirement it stood for: the
+/// number changes exactly when rs-rich-plugin-api's Cargo major does, so
+/// 1 is 0.0.x, 2 is 0.1.x, and `N` from 3 is `(N - 2).x`.
+fn plugin_api_from_number(number: u64) -> VersionReq {
+    let text = match number {
+        1 => "^0.0".to_string(),
+        2 => "^0.1".to_string(),
+        n => format!("^{}", n - 2),
+    };
+    VersionReq::parse(&text).expect("a requirement built from a number")
+}
+
+/// Schema 2's `plugin_api`: a Cargo version requirement with at least one
+/// comparator, at most 256 bytes.
+fn plugin_api_requirement(value: Option<&Value>, at: &str) -> Result<VersionReq, ListingError> {
+    let text = value
+        .and_then(Value::as_str)
+        .ok_or_else(|| invalid(at, "missing or not a string (a Cargo version requirement)"))?;
+    if text.is_empty() || text.len() > 256 {
+        return Err(invalid(at, "must be 1 to 256 bytes"));
+    }
+    let requirement = VersionReq::parse(text)
+        .map_err(|e| invalid(at, &format!("not a version requirement: {e}")))?;
+    if requirement.comparators.is_empty() {
+        return Err(invalid(
+            at,
+            "matches every version; name the versions it needs",
+        ));
+    }
+    Ok(requirement)
+}
+
+fn requires(
+    schema: u64,
+    kind: Kind,
+    value: Option<&Value>,
+    at: &str,
+) -> Result<Requires, ListingError> {
     let at = format!("{at}.requires");
     let map = value
         .and_then(Value::as_object)
@@ -736,7 +789,10 @@ fn requires(kind: Kind, value: Option<&Value>, at: &str) -> Result<Requires, Lis
                 .ok_or_else(|| invalid(&key_at, "not MAJOR.MINOR"))?;
             Requires::Abi { major, minor }
         }
-        Kind::Crate => Requires::PluginApi(positive_integer(map.get(own), &key_at)?),
+        Kind::Crate if schema == 1 => Requires::PluginApi(plugin_api_from_number(
+            positive_integer(map.get(own), &key_at)?,
+        )),
+        Kind::Crate => Requires::PluginApi(plugin_api_requirement(map.get(own), &key_at)?),
         Kind::MicroPack => Requires::MicroSchema(positive_integer(map.get(own), &key_at)?),
         Kind::Theme => Requires::ThemeFormat(positive_integer(map.get(own), &key_at)?),
         Kind::Agent => Requires::Acp(positive_integer(map.get(own), &key_at)?),
@@ -849,7 +905,7 @@ fn capabilities(
             }
             let name_ok = match kind {
                 Kind::MicroPack => is_micro_name(name),
-                _ => rich_plugin_api::is_valid_name(name),
+                _ => crate::util::is_valid_name(name),
             };
             if !name_ok {
                 return Err(invalid(
@@ -896,7 +952,12 @@ fn permissions(kind: Kind, value: Option<&Value>, at: &str) -> Result<Vec<String
     Ok(out)
 }
 
-fn version(kind: Kind, value: &Value, at: &str) -> Result<ListedVersion, ListingError> {
+fn version(
+    schema: u64,
+    kind: Kind,
+    value: &Value,
+    at: &str,
+) -> Result<ListedVersion, ListingError> {
     let map = value
         .as_object()
         .ok_or_else(|| invalid(at, "not an object"))?;
@@ -951,7 +1012,7 @@ fn version(kind: Kind, value: &Value, at: &str) -> Result<ListedVersion, Listing
     Ok(ListedVersion {
         version: number,
         published: published.to_string(),
-        requires: requires(kind, map.get("requires"), at)?,
+        requires: requires(schema, kind, map.get("requires"), at)?,
         artifact: artifact(kind, map.get("artifact"), at)?,
         source_revision,
         capabilities: capabilities(kind, map.get("capabilities"), at)?,
@@ -1057,7 +1118,7 @@ mod tests {
         assert_eq!(agent.env, ["ECHO_AGENT_API_KEY"]);
         assert_eq!(agent.install, "npm install -g @example/echo-agent");
         assert_eq!(listing.versions[0].requires, Requires::Acp(1));
-        let host = crate::Host::current();
+        let host = crate::Host::new(semver::Version::new(0, 1, 0), (1, 0), ["transform"]);
         assert!(host.check(listing.kind, &listing.versions[0]).is_ok());
         let newer = text.replace("\"acp\": 1", "\"acp\": 2");
         let newer = Listing::parse(newer.as_bytes()).unwrap();
@@ -1119,10 +1180,57 @@ mod tests {
         let text = std::fs::read_to_string(path).unwrap();
         let extra = text.replacen('{', "{\"future_key\": true,", 1);
         assert!(Listing::parse(extra.as_bytes()).is_ok());
+        // Schema 2 changes only a crate's requirement, so a theme reads the same.
         let v2 = text.replacen("\"schema_version\": 1", "\"schema_version\": 2", 1);
+        assert!(Listing::parse(v2.as_bytes()).is_ok());
+        let v3 = text.replacen("\"schema_version\": 1", "\"schema_version\": 3", 1);
         assert_eq!(
-            Listing::parse(v2.as_bytes()),
-            Err(ListingError::UnsupportedSchema(2))
+            Listing::parse(v3.as_bytes()),
+            Err(ListingError::UnsupportedSchema(3))
         );
+    }
+
+    #[test]
+    fn a_crates_plugin_api_is_a_version_requirement() {
+        let path = examples("valid")
+            .into_iter()
+            .find(|p| p.ends_with("lumis.json"))
+            .unwrap();
+        let text = std::fs::read_to_string(path).unwrap();
+        let requirement = |listing: &Listing| match &listing.versions[0].requires {
+            Requires::PluginApi(req) => req.to_string(),
+            other => panic!("{other:?}"),
+        };
+        // Schema 2 states the requirement.
+        let listing = Listing::parse(text.as_bytes()).unwrap();
+        assert_eq!(listing.schema_version, 2);
+        assert_eq!(requirement(&listing), "^0.1");
+        // Schema 1's integers read as the crate versions they stood for.
+        for (number, expected) in [(1, "^0.0"), (2, "^0.1"), (3, "^1"), (4, "^2")] {
+            let v1 = text
+                .replacen("\"schema_version\": 2", "\"schema_version\": 1", 1)
+                .replacen(
+                    "\"plugin_api\": \"^0.1\"",
+                    &format!("\"plugin_api\": {number}"),
+                    1,
+                )
+                .replacen("\"plugin_api\": \"^0.0\"", "\"plugin_api\": 1", 1);
+            let listing = Listing::parse(v1.as_bytes()).unwrap();
+            assert_eq!(requirement(&listing), expected, "{number}");
+        }
+        // Each schema has its own spelling, and an empty requirement says nothing.
+        for (from, to) in [
+            ("\"schema_version\": 2", "\"schema_version\": 1"),
+            ("\"plugin_api\": \"^0.1\"", "\"plugin_api\": 2"),
+            ("\"plugin_api\": \"^0.1\"", "\"plugin_api\": \"*\""),
+            ("\"plugin_api\": \"^0.1\"", "\"plugin_api\": \"0.1 and up\""),
+        ] {
+            let changed = text.replacen(from, to, 1);
+            assert_ne!(changed, text, "{from}");
+            assert!(
+                matches!(Listing::parse(changed.as_bytes()), Err(ListingError::Invalid { ref at, .. }) if at.ends_with("requires.plugin_api")),
+                "{to}"
+            );
+        }
     }
 }

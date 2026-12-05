@@ -100,6 +100,21 @@ pub(crate) fn parse_json(bytes: &[u8]) -> Result<Value, String> {
     Ok(value)
 }
 
+/// A package or capability name: 1 to 64 bytes of lowercase letters,
+/// digits, `-`, `_` and `.`, starting with a letter or digit.
+/// rs-rich-plugin-api's `is_valid_name`, restated here so the crate's API
+/// does not depend on that crate; a test checks that the two agree.
+pub(crate) fn is_valid_name(name: &str) -> bool {
+    name.len() <= 64
+        && name
+            .bytes()
+            .next()
+            .is_some_and(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        && name.bytes().all(|b| {
+            b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'-' | b'_' | b'.')
+        })
+}
+
 /// Lowercase hex SHA-256 of `bytes`.
 pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     hex(&Sha256::digest(bytes))
@@ -227,6 +242,35 @@ pub(crate) fn unix_seconds(time: SystemTime) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_name_rule_is_the_loaders() {
+        for name in [
+            "",
+            "-",
+            "-x",
+            "--help",
+            ".",
+            "a",
+            "7z",
+            "ansi_dark",
+            "a.b-c",
+            "A",
+            "a b",
+            "a/b",
+            "../x",
+            "x..",
+            "é",
+            &"a".repeat(64),
+            &"a".repeat(65),
+        ] {
+            assert_eq!(
+                is_valid_name(name),
+                rich_plugin_api::is_valid_name(name),
+                "{name:?}"
+            );
+        }
+    }
 
     #[test]
     fn strict_json_refuses_duplicates_and_trailing_data() {

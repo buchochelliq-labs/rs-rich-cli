@@ -1,7 +1,7 @@
 //! Choosing a version for the running host
 //! ([design: Resolving a version](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/design/marketplace.md#resolving-a-version)).
 
-use rich_plugin_api::abi::{self, CapabilityKind};
+use semver::Version;
 
 use crate::error::{Incompatibility, ResolveError};
 use crate::listing::{Kind, ListedVersion, Listing, Requires};
@@ -20,54 +20,133 @@ pub const THEME_FORMAT: u64 = 1;
 /// is not offered.
 pub const ACP_VERSION: u64 = 1;
 
-/// What the running host loads. [`Host::current`] is this build's; a test
-/// changes a field to play a host of another version.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What the running host loads, as the host says: this crate names none of
+/// the host's own crates, so a host builds its `Host` from its own
+/// constants ([`Host::new`]). A test sets a field to play a host of another
+/// version.
+///
+/// ```
+/// use rich_marketplace::Host;
+/// use rich_marketplace::semver::Version;
+///
+/// // rs-rich-plugin-api 0.1.0, runtime ABI 1.0, and the WASM capability
+/// // kinds that ABI knows.
+/// let host = Host::new(
+///     Version::new(0, 1, 0),
+///     (1, 0),
+///     ["transform", "highlighter", "fence-markup", "fence-ansi"],
+/// );
+/// assert_eq!(host.abi_major, 1);
+/// let older = host.clone().abi_major(0);
+/// assert_eq!(older.abi_major, 0);
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Host {
-    /// `rich_plugin_api::PLUGIN_API_VERSION`.
-    pub plugin_api: u32,
-    /// `rich_plugin_api::abi::ABI_MAJOR`.
+    /// The version of the rs-rich-plugin-api crate the host is built
+    /// with: a crate listing's `requires.plugin_api` is a requirement on it.
+    pub plugin_api: Version,
+    /// The runtime ABI major the host loads (rs-rich-plugin-api's
+    /// `abi::ABI_MAJOR`): a WASM plugin of any minor of it loads.
     pub abi_major: u32,
-    /// `rich_plugin_api::abi::ABI_MINOR`.
+    /// The runtime ABI minor the host has (`abi::ABI_MINOR`).
     pub abi_minor: u32,
-    /// [`MICRO_SCHEMA_VERSION`].
+    /// The WASM capability kinds the host knows (`abi::CapabilityKind`'s
+    /// names): a version declaring another needs a newer host.
+    pub wasm_capability_kinds: Vec<String>,
+    /// The micro pack schema the host reads; [`MICRO_SCHEMA_VERSION`] by
+    /// default.
     pub micro_schema: u64,
-    /// [`THEME_FORMAT`].
+    /// The theme format the host reads; [`THEME_FORMAT`] by default.
     pub theme_format: u64,
-    /// [`ACP_VERSION`].
+    /// The ACP version the host's client speaks; [`ACP_VERSION`] by default.
     pub acp: u64,
 }
 
 impl Host {
-    /// This build: the constants in rs-rich-plugin-api and above.
-    pub const fn current() -> Self {
+    /// A host built with rs-rich-plugin-api `plugin_api`, loading runtime
+    /// ABI `abi` (`(major, minor)`) and knowing `wasm_capability_kinds`;
+    /// the micro, theme and ACP versions are this crate's constants.
+    pub fn new<S: Into<String>>(
+        plugin_api: Version,
+        abi: (u32, u32),
+        wasm_capability_kinds: impl IntoIterator<Item = S>,
+    ) -> Self {
         Host {
-            plugin_api: rich_plugin_api::PLUGIN_API_VERSION,
-            abi_major: abi::ABI_MAJOR,
-            abi_minor: abi::ABI_MINOR,
+            plugin_api,
+            abi_major: abi.0,
+            abi_minor: abi.1,
+            wasm_capability_kinds: wasm_capability_kinds.into_iter().map(Into::into).collect(),
             micro_schema: MICRO_SCHEMA_VERSION,
             theme_format: THEME_FORMAT,
             acp: ACP_VERSION,
         }
     }
 
+    /// The same host with rs-rich-plugin-api at `version`.
+    #[must_use]
+    pub fn plugin_api(mut self, version: Version) -> Self {
+        self.plugin_api = version;
+        self
+    }
+
+    /// The same host loading ABI major `major`.
+    #[must_use]
+    pub fn abi_major(mut self, major: u32) -> Self {
+        self.abi_major = major;
+        self
+    }
+
+    /// The same host at ABI minor `minor`.
+    #[must_use]
+    pub fn abi_minor(mut self, minor: u32) -> Self {
+        self.abi_minor = minor;
+        self
+    }
+
+    /// The same host knowing these WASM capability kinds.
+    #[must_use]
+    pub fn wasm_capability_kinds<S: Into<String>>(
+        mut self,
+        kinds: impl IntoIterator<Item = S>,
+    ) -> Self {
+        self.wasm_capability_kinds = kinds.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// The same host reading micro pack schema `version`.
+    #[must_use]
+    pub fn micro_schema(mut self, version: u64) -> Self {
+        self.micro_schema = version;
+        self
+    }
+
+    /// The same host reading theme format `version`.
+    #[must_use]
+    pub fn theme_format(mut self, version: u64) -> Self {
+        self.theme_format = version;
+        self
+    }
+
+    /// The same host speaking ACP `version`.
+    #[must_use]
+    pub fn acp(mut self, version: u64) -> Self {
+        self.acp = version;
+        self
+    }
+
     /// Whether this host can use `version` of a package of `kind`: the
-    /// loaders' own checks (`abi::is_supported`,
-    /// `is_supported_api_version`), and for a WASM plugin, that every
-    /// capability kind is one the host knows.
+    /// loaders' rules (a WASM plugin of the host's ABI major, a crate whose
+    /// plugin API requirement the host's rs-rich-plugin-api meets), and
+    /// for a WASM plugin, that every capability kind is one the host knows.
     pub fn check(&self, kind: Kind, version: &ListedVersion) -> Result<(), Incompatibility> {
-        match version.requires {
+        match &version.requires {
             Requires::Abi { major, minor } => {
-                // The host's own check, when this host is the build's.
-                let supported = if *self == Host::current() {
-                    abi::is_supported(major, minor)
-                } else {
-                    major == self.abi_major
-                };
-                if !supported {
+                // Any minor of the host's major, as the loader decides: what
+                // a newer minor adds is checked where it appears.
+                if *major != self.abi_major {
                     return Err(Incompatibility::Abi {
-                        required: (major, minor),
+                        required: (*major, *minor),
                         host: (self.abi_major, self.abi_minor),
                     });
                 }
@@ -75,7 +154,7 @@ impl Host {
                     && let Some(unknown) = version
                         .capabilities
                         .iter()
-                        .find(|c| CapabilityKind::parse(&c.kind).is_none())
+                        .find(|c| !self.wasm_capability_kinds.contains(&c.kind))
                 {
                     return Err(Incompatibility::UnknownCapability {
                         kind: unknown.kind.clone(),
@@ -83,45 +162,34 @@ impl Host {
                 }
             }
             Requires::PluginApi(required) => {
-                let supported = if *self == Host::current() {
-                    u32::try_from(required).is_ok_and(rich_plugin_api::is_supported_api_version)
-                } else {
-                    required == u64::from(self.plugin_api)
-                };
-                if !supported {
+                if !required.matches(&self.plugin_api) {
                     return Err(Incompatibility::PluginApi {
-                        required,
-                        host: self.plugin_api,
+                        required: required.clone(),
+                        host: self.plugin_api.clone(),
                     });
                 }
             }
-            Requires::MicroSchema(required) if required != self.micro_schema => {
+            Requires::MicroSchema(required) if *required != self.micro_schema => {
                 return Err(Incompatibility::MicroSchema {
-                    required,
+                    required: *required,
                     host: self.micro_schema,
                 });
             }
-            Requires::ThemeFormat(required) if required != self.theme_format => {
+            Requires::ThemeFormat(required) if *required != self.theme_format => {
                 return Err(Incompatibility::ThemeFormat {
-                    required,
+                    required: *required,
                     host: self.theme_format,
                 });
             }
-            Requires::Acp(required) if required != self.acp => {
+            Requires::Acp(required) if *required != self.acp => {
                 return Err(Incompatibility::Acp {
-                    required,
+                    required: *required,
                     host: self.acp,
                 });
             }
             _ => {}
         }
         Ok(())
-    }
-}
-
-impl Default for Host {
-    fn default() -> Self {
-        Host::current()
     }
 }
 

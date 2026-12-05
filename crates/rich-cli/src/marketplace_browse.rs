@@ -97,7 +97,7 @@ fn operations(
 }
 
 fn item(listing: &Listing, installed: Option<&LockEntry>, state: &State) -> Item<String> {
-    let host = Host::current();
+    let host = host();
     let candidate = resolve(listing, &host, &Request::Newest).ok();
     let version = candidate.or_else(|| listing.versions.first());
     let mut label = format!("{}  {}", line(&listing.id), tier_label(listing.tier));

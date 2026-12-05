@@ -154,7 +154,7 @@ fn parse_index(bytes: &[u8]) -> Result<VerifiedIndex, IndexError> {
     let mut listings = BTreeMap::new();
     for (id, entry) in entries {
         let at = format!("listings.{id}");
-        if !rich_plugin_api::is_valid_name(id) {
+        if !crate::util::is_valid_name(id) {
             return Err(invalid(format!("{at}: not a valid package id")));
         }
         let entry = entry

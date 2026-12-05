@@ -85,7 +85,7 @@ impl ListedAgent {
             }
         };
         Some(ListedAgent {
-            id: text("id").filter(|id| rich_plugin_api::is_valid_name(id))?,
+            id: text("id").filter(|id| crate::util::is_valid_name(id))?,
             name: text("name")?,
             description: text("description").unwrap_or_default(),
             tier: Tier::parse(&text("tier")?)?,

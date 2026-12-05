@@ -7,8 +7,8 @@ use std::fs;
 
 use rich_marketplace::semver::Version;
 use rich_marketplace::{
-    AcceptedIndex, CheckError, FetchError, Host, Incompatibility, IndexError, InstallError,
-    Installer, KeyChainError, KeySet, Kind, LOCKFILE_NAME, ListingError, Lockfile, LockfileError,
+    AcceptedIndex, CheckError, FetchError, Incompatibility, IndexError, InstallError, Installer,
+    KeyChainError, KeySet, Kind, LOCKFILE_NAME, ListingError, Lockfile, LockfileError,
     MemoryTransport, Request, ResolveError, Rotation, RotationKind, SignatureError, VerifiedIndex,
     resolve, verify_index,
 };
@@ -57,11 +57,11 @@ fn a_good_install_resolves_downloads_checks_and_locks() {
         .unwrap();
     // 0.4.0 has a capability kind this host does not know, 0.3.0 needs ABI 2
     // and 0.2.1 is yanked: 0.2.0 is the newest candidate.
-    let version = resolve(&listing, &Host::current(), &Request::Newest).unwrap();
+    let version = resolve(&listing, &host(), &Request::Newest).unwrap();
     assert_eq!(version.version.to_string(), "0.2.0");
 
     let root = temp_dir("good");
-    let installer = Installer::new(&root, market.transport.clone());
+    let installer = Installer::new(&root, market.transport.clone(), host());
     let entry = installer.install(&index, &listing, version, now()).unwrap();
     assert_eq!(entry.path, "shout/shout-0.2.0.wasm");
     assert_eq!(entry.index_serial, SERIAL);
@@ -75,7 +75,7 @@ fn a_good_install_resolves_downloads_checks_and_locks() {
     // A micro pack and a theme install through their own checks.
     for id in ["status", "solarized"] {
         let listing = index.read_listing(id, market.listing(id)).unwrap();
-        let version = resolve(&listing, &Host::current(), &Request::Newest).unwrap();
+        let version = resolve(&listing, &host(), &Request::Newest).unwrap();
         installer.install(&index, &listing, version, now()).unwrap();
         installer.load(id).unwrap();
     }
@@ -104,14 +104,14 @@ fn a_bad_hash_installs_nothing() {
     let listing = index
         .read_listing("shout", market.listing("shout"))
         .unwrap();
-    let version = resolve(&listing, &Host::current(), &exact("0.2.0")).unwrap();
+    let version = resolve(&listing, &host(), &exact("0.2.0")).unwrap();
 
     // The same size, other bytes.
     let mut body = shout_wasm("0.2.0");
     *body.last_mut().unwrap() ^= 1;
     let transport = MemoryTransport::new().with(version.artifact.url.clone(), body);
     let root = temp_dir("bad-hash");
-    let error = Installer::new(&root, transport)
+    let error = Installer::new(&root, transport, host())
         .install(&index, &listing, version, now())
         .unwrap_err();
     assert!(
@@ -129,14 +129,18 @@ fn the_declared_size_bounds_the_download() {
     let listing = index
         .read_listing("shout", market.listing("shout"))
         .unwrap();
-    let version = resolve(&listing, &Host::current(), &exact("0.2.0")).unwrap();
+    let version = resolve(&listing, &host(), &exact("0.2.0")).unwrap();
     let url = version.artifact.url.clone();
     let root = temp_dir("size");
 
     let longer = [shout_wasm("0.2.0"), vec![0]].concat();
-    let error = Installer::new(&root, MemoryTransport::new().with(url.clone(), longer))
-        .install(&index, &listing, version, now())
-        .unwrap_err();
+    let error = Installer::new(
+        &root,
+        MemoryTransport::new().with(url.clone(), longer),
+        host(),
+    )
+    .install(&index, &listing, version, now())
+    .unwrap_err();
     assert!(
         matches!(error, InstallError::Fetch(FetchError::TooLarge { .. })),
         "{error}"
@@ -144,7 +148,7 @@ fn the_declared_size_bounds_the_download() {
 
     let mut shorter = shout_wasm("0.2.0");
     shorter.pop();
-    let error = Installer::new(&root, MemoryTransport::new().with(url, shorter))
+    let error = Installer::new(&root, MemoryTransport::new().with(url, shorter), host())
         .install(&index, &listing, version, now())
         .unwrap_err();
     assert!(
@@ -291,7 +295,7 @@ fn an_expired_index_is_refused_for_resolving_and_installing() {
         .unwrap();
     let version = &listing.versions[0];
     let root = temp_dir("expired");
-    let installer = Installer::new(&root, market.transport.clone());
+    let installer = Installer::new(&root, market.transport.clone(), host());
     installer.install(&index, &listing, version, now()).unwrap();
     let error = installer
         .install(&index, &listing, version, after_expiry())
@@ -310,7 +314,7 @@ fn a_yanked_version_is_never_chosen_or_installed() {
     let listing = index
         .read_listing("shout", market.listing("shout"))
         .unwrap();
-    let error = resolve(&listing, &Host::current(), &exact("0.2.1")).unwrap_err();
+    let error = resolve(&listing, &host(), &exact("0.2.1")).unwrap_err();
     assert_eq!(
         error,
         ResolveError::Yanked {
@@ -321,7 +325,7 @@ fn a_yanked_version_is_never_chosen_or_installed() {
     );
     let yanked = listing.version(&Version::parse("0.2.1").unwrap()).unwrap();
     let root = temp_dir("yanked");
-    let error = Installer::new(&root, market.transport.clone())
+    let error = Installer::new(&root, market.transport.clone(), host())
         .install(&index, &listing, yanked, now())
         .unwrap_err();
     assert!(
@@ -329,7 +333,7 @@ fn a_yanked_version_is_never_chosen_or_installed() {
         "{error}"
     );
     assert!(matches!(
-        resolve(&listing, &Host::current(), &exact("9.9.9")),
+        resolve(&listing, &host(), &exact("9.9.9")),
         Err(ResolveError::NoSuchVersion { .. })
     ));
 }
@@ -341,7 +345,7 @@ fn an_abi_the_host_cannot_load_is_skipped_or_refused() {
     let listing = index
         .read_listing("shout", market.listing("shout"))
         .unwrap();
-    let host = Host::current();
+    let host = host();
 
     let error = resolve(&listing, &host, &exact("0.3.0")).unwrap_err();
     assert_eq!(
@@ -370,7 +374,7 @@ fn an_abi_the_host_cannot_load_is_skipped_or_refused() {
     // Installing it anyway is refused before any download.
     let v030 = listing.version(&Version::parse("0.3.0").unwrap()).unwrap();
     let root = temp_dir("abi");
-    let error = Installer::new(&root, MemoryTransport::new())
+    let error = Installer::new(&root, MemoryTransport::new(), host.clone())
         .install(&index, &listing, v030, now())
         .unwrap_err();
     assert!(
@@ -382,14 +386,12 @@ fn an_abi_the_host_cannot_load_is_skipped_or_refused() {
     );
 
     // A host of ABI 2 takes 0.3.0, the newest version for its major.
-    let mut abi2 = host;
-    abi2.abi_major = 2;
+    let abi2 = host.clone().abi_major(2);
     let chosen = resolve(&listing, &abi2, &Request::Newest).unwrap();
     assert_eq!(chosen.version.to_string(), "0.3.0");
 
     // A host older than every version is told a newer host is needed.
-    let mut abi0 = host;
-    abi0.abi_major = 0;
+    let abi0 = host.clone().abi_major(0);
     assert_eq!(
         resolve(&listing, &abi0, &Request::Newest).unwrap_err(),
         ResolveError::NoCandidate {
@@ -408,8 +410,8 @@ fn a_crate_is_listed_never_installed() {
         .unwrap();
     assert_eq!(listing.kind, Kind::Crate);
     assert_eq!(listing.crate_info.as_ref().unwrap().name, "rs-rich-mermaid");
-    let version = resolve(&listing, &Host::current(), &Request::Newest).unwrap();
-    let error = Installer::new(temp_dir("crate"), MemoryTransport::new())
+    let version = resolve(&listing, &host(), &Request::Newest).unwrap();
+    let error = Installer::new(temp_dir("crate"), MemoryTransport::new(), host())
         .install(&index, &listing, version, now())
         .unwrap_err();
     assert!(
@@ -454,7 +456,7 @@ fn artifacts_are_checked_by_kind() {
     version.artifact.sha256 = sha256(&other);
     version.artifact.size = other.len() as u64;
     let transport = MemoryTransport::new().with(version.artifact.url.clone(), other);
-    let error = Installer::new(&root, transport)
+    let error = Installer::new(&root, transport, host())
         .install(&index, &listing, &version, now())
         .unwrap_err();
     assert!(
@@ -477,7 +479,7 @@ fn artifacts_are_checked_by_kind() {
     version.artifact.sha256 = sha256(&broken);
     version.artifact.size = broken.len() as u64;
     let transport = MemoryTransport::new().with(version.artifact.url.clone(), broken);
-    let error = Installer::new(&root, transport)
+    let error = Installer::new(&root, transport, host())
         .install(&index, &listing, &version, now())
         .unwrap_err();
     assert!(
@@ -502,8 +504,8 @@ fn artifacts_are_checked_by_kind() {
     let listing = index
         .read_listing("shout", market.listing("shout"))
         .unwrap();
-    let version = resolve(&listing, &Host::current(), &Request::Newest).unwrap();
-    let error = Installer::new(&root, market.transport.clone())
+    let version = resolve(&listing, &host(), &Request::Newest).unwrap();
+    let error = Installer::new(&root, market.transport.clone(), host())
         .with_checker(Refuse)
         .install(&index, &listing, version, now())
         .unwrap_err();
@@ -521,9 +523,9 @@ fn a_file_changed_on_disk_does_not_load() {
     let listing = index
         .read_listing("shout", market.listing("shout"))
         .unwrap();
-    let version = resolve(&listing, &Host::current(), &Request::Newest).unwrap();
+    let version = resolve(&listing, &host(), &Request::Newest).unwrap();
     let root = temp_dir("lock");
-    let installer = Installer::new(&root, market.transport.clone());
+    let installer = Installer::new(&root, market.transport.clone(), host());
     let entry = installer.install(&index, &listing, version, now()).unwrap();
 
     let file = entry.file(&root);

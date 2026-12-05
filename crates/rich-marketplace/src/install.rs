@@ -24,14 +24,14 @@ pub struct Installer<T, C = BuiltinChecks> {
 }
 
 impl<T: Transport> Installer<T, BuiltinChecks> {
-    /// An installer into `root` that downloads with `transport` and checks
-    /// with the built-in checks, for this host.
-    pub fn new(root: impl Into<PathBuf>, transport: T) -> Self {
+    /// An installer into `root` that downloads with `transport`, resolves
+    /// against `host` and checks with the built-in checks.
+    pub fn new(root: impl Into<PathBuf>, transport: T, host: Host) -> Self {
         Installer {
             root: root.into(),
             transport,
             checker: BuiltinChecks,
-            host: Host::current(),
+            host,
         }
     }
 }
@@ -47,10 +47,9 @@ impl<T: Transport, C: ArtifactChecker> Installer<T, C> {
         }
     }
 
-    /// Resolve against `host` instead of this build.
-    pub fn with_host(mut self, host: Host) -> Self {
-        self.host = host;
-        self
+    /// The host it resolves against.
+    pub fn host(&self) -> &Host {
+        &self.host
     }
 
     /// The install directory.
@@ -127,8 +126,8 @@ impl<T: Transport, C: ArtifactChecker> Installer<T, C> {
             });
         }
         let number = version.version.to_string();
-        match (listing.kind, version.requires) {
-            (Kind::WasmPlugin, Requires::Abi { major, minor }) => {
+        match (listing.kind, &version.requires) {
+            (Kind::WasmPlugin, &Requires::Abi { major, minor }) => {
                 let expected = WasmExpectation {
                     id: &listing.id,
                     version: &number,

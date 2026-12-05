@@ -153,7 +153,7 @@ impl Lockfile {
                     invalid(format!("packages.{id}.{key}: missing or not an integer"))
                 })
             };
-            if !rich_plugin_api::is_valid_name(id) {
+            if !crate::util::is_valid_name(id) {
                 return Err(invalid(format!("packages.{id}: not a valid package id")));
             }
             let kind = Kind::parse(text("kind")?)

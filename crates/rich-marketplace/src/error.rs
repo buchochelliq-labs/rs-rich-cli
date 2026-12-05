@@ -316,12 +316,12 @@ pub enum Incompatibility {
         /// The kind.
         kind: String,
     },
-    /// A crate built against another plugin API.
+    /// A crate built against an rs-rich-plugin-api this host does not have.
     PluginApi {
-        /// The plugin API version it was built against.
-        required: u64,
-        /// This host's `PLUGIN_API_VERSION`.
-        host: u32,
+        /// Its requirement on rs-rich-plugin-api.
+        required: semver::VersionReq,
+        /// The rs-rich-plugin-api version this host is built with.
+        host: semver::Version,
     },
     /// A micro pack of another pack schema.
     MicroSchema {
@@ -352,12 +352,35 @@ impl Incompatibility {
         match self {
             Incompatibility::Abi { required, host } => required.0 > host.0,
             Incompatibility::UnknownCapability { .. } => true,
-            Incompatibility::PluginApi { required, host } => *required > u64::from(*host),
+            Incompatibility::PluginApi { required, host } => *host < lower_bound(required),
             Incompatibility::MicroSchema { required, host }
             | Incompatibility::ThemeFormat { required, host }
             | Incompatibility::Acp { required, host } => required > host,
         }
     }
+}
+
+/// The lowest version `requirement` admits, ignoring pre-releases: the
+/// highest of its comparators' own lower bounds (`<` and `<=` have none).
+fn lower_bound(requirement: &semver::VersionReq) -> semver::Version {
+    use semver::Op;
+    let mut lowest = semver::Version::new(0, 0, 0);
+    for c in &requirement.comparators {
+        let (minor, patch) = (c.minor.unwrap_or(0), c.patch.unwrap_or(0));
+        let bound = match c.op {
+            Op::Less | Op::LessEq => continue,
+            Op::Greater => match (c.minor, c.patch) {
+                (None, _) => semver::Version::new(c.major + 1, 0, 0),
+                (Some(minor), None) => semver::Version::new(c.major, minor + 1, 0),
+                (Some(minor), Some(patch)) => semver::Version::new(c.major, minor, patch + 1),
+            },
+            _ => semver::Version::new(c.major, minor, patch),
+        };
+        if bound > lowest {
+            lowest = bound;
+        }
+    }
+    lowest
 }
 
 impl fmt::Display for Incompatibility {
@@ -375,7 +398,10 @@ impl fmt::Display for Incompatibility {
                 )
             }
             Incompatibility::PluginApi { required, host } => {
-                write!(f, "needs plugin API {required}, this host has {host}")
+                write!(
+                    f,
+                    "needs rs-rich-plugin-api {required}, this host has {host}"
+                )
             }
             Incompatibility::MicroSchema { required, host } => {
                 write!(
