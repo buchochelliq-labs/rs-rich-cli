@@ -85,6 +85,13 @@ variants, 217 methods, 68 associated functions, 42 constants, 10 structs,
 (`doc(cfg)` under `--cfg docsrs`), and the crate docs have a features
 table.
 
+**Decided (2026-12-05, #953 item 20):** rs-rich-marketplace is still at
+zero, and its lint is `deny`. Runnable doctests (over the golden documents
+in `tests/formats/`) cover the crate root, `KeySet`, `verify_index`,
+`read_listing`, `resolve`, `Installer::install`, `InstallDir::load`,
+`Lockfile` and `AgentList`; the README is compiled as doctests too, and
+`HttpsTransport` carries a docs.rs badge (`doc(cfg)` under `--cfg docsrs`).
+
 Ten of the fifteen are at zero with the lint on. For 0.1.0, the order
 that costs least: noctiluca, rs-rich-intuituive and rs-rich-interact
 (three hundred or so each, mostly fields and variants), then
@@ -289,6 +296,19 @@ No foreign type.
 | `ureq` | 3.5.1 | feature `http` | `ureq::body::Body` | `redirect::get_following` |
 | `ureq` | 3.5.1 | feature `http` | `ureq::error::Error` | `impl From for tls::TrustError`, `redirect::Deadline::remaining`, `redirect::get_following`, `tls::TrustError::bundled`, and 6 more |
 | `ureq` | 3.5.1 | feature `http` | `ureq::tls::TlsConfig` | `tls::Trust::tls_config` |
+
+**Decided (2026-12-05, #953 items 10, 11 and 12):** `ureq` and `http` leave
+the API: `redirect` and `tls` are under a hidden `__private` module,
+outside SemVer, and rs-rich-cli, their one user, requires the crate at its
+exact version (`=0.1.0`, checked by `scripts/release.py plan`). `semver`
+stays, re-exported whole, documented as following semver 1.x (`VersionReq`
+joins `Version` in the API with listing schema 2's `requires.plugin_api`).
+The crate's API names no type of rs-rich-plugin-api or rs-rich: a host
+passes its versions to `Host::new`, and `compare_wasm_manifest` takes the
+crate's own `WasmManifest`; rs-rich-plugin-api is no longer a dependency
+(a dev-dependency only, to check the restated name rule) and rs-rich is a
+private one (the theme check). So a major of either is not a major of the
+marketplace crate. `tests/dependencies.rs` classifies every dependency.
 
 #### rs-rich-art
 

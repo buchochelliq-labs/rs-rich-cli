@@ -1896,7 +1896,6 @@ dependencies = [
  "flate2",
  "minisign-verify",
  "rs-rich",
- "rs-rich-plugin-api",
  "semver",
  "serde",
  "serde_json",

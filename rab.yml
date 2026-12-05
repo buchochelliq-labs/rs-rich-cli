@@ -127,7 +127,7 @@ packages:
     registry: crates.io
     manifest: crates/rich-marketplace/Cargo.toml
     version: "0.1.0"
-    paths: ["crates/rich-marketplace/src/**", "crates/rich-marketplace/keys/*.json", "crates/rich-marketplace/README.md", "crates/rich-marketplace/LICENSE", "crates/rich-marketplace/Cargo.toml"]
+    paths: ["crates/rich-marketplace/src/**", "crates/rich-marketplace/keys/*.json", "crates/rich-marketplace/tests/formats/**", "crates/rich-marketplace/README.md", "crates/rich-marketplace/LICENSE", "crates/rich-marketplace/Cargo.toml"]
 
   - name: rs-rich-acp
     registry: crates.io

@@ -601,3 +601,166 @@ version = "0.1.0"
 lint = "method_parameter_bound_changed"
 items = ["impl Renderable for sql::ResultSet<S>"]
 why = "#952 item 13: rs-rich's `Renderable` is `Send + Sync`, so `ResultSet<S>` implements it where `S` is `Send + Sync`, as rs-rich-ext's `VirtualTable<S>` does. Every row source in the workspace is. No lint reports a tightened impl bound"
+
+# rs-rich-marketplace 0.1.0: the API review (#953). The crate moves from
+# 0.0.7 to 0.1.0, a breaking bump under Cargo's rules, so semver_check.py's
+# gate accepts these changes without the entries; they are listed, from
+# cargo-semver-checks against main before the review (3ecddb4d), so each
+# break is on record with the maintainer's decision behind it.
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "auto_trait_impl_removed"
+items = ["type CheckError is no longer RefUnwindSafe", "type CheckError is no longer UnwindSafe", "type FetchError is no longer RefUnwindSafe", "type FetchError is no longer UnwindSafe", "type IndexError is no longer RefUnwindSafe", "type IndexError is no longer UnwindSafe", "type InstallError is no longer RefUnwindSafe", "type InstallError is no longer UnwindSafe", "type KeyChainError is no longer RefUnwindSafe", "type KeyChainError is no longer UnwindSafe", "type ListingError is no longer RefUnwindSafe", "type ListingError is no longer UnwindSafe", "type LockfileError is no longer RefUnwindSafe", "type LockfileError is no longer UnwindSafe"]
+why = "#953 item 17: the errors keep their cause as `source()`, an `Arc<dyn Error + Send + Sync>` (as #950 item 2 did for rs-rich-plugin-api), which is not `UnwindSafe`; they stay `Send + Sync + Clone` (tests/auto_traits.rs)"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "derive_trait_impl_removed"
+items = ["type CheckError no longer derives Eq", "type CheckError no longer derives PartialEq", "type FetchError no longer derives Eq", "type FetchError no longer derives PartialEq", "type Host no longer derives Copy", "type IndexError no longer derives Eq", "type IndexError no longer derives PartialEq", "type KeyChainError no longer derives Eq", "type KeyChainError no longer derives PartialEq", "type ListingError no longer derives Eq", "type ListingError no longer derives PartialEq", "type LockfileError no longer derives Eq", "type LockfileError no longer derives PartialEq", "type Requires no longer derives Copy"]
+why = "#953 item 17: the errors holding a cause (`Arc<dyn Error>`) drop `PartialEq`/`Eq`, as #950 item 2 decided; tests match on them instead. #953 item 9 (b): `Requires::PluginApi` holds a `semver::VersionReq` and `Host` its rs-rich-plugin-api `semver::Version`, so neither is `Copy` (the proposal noted that (b) drops `Copy`)"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "enum_missing"
+items = ["enum rich_marketplace::tls::Trust"]
+why = "#953 item 10 (a): `tls` is under the hidden `__private` module, outside SemVer; rs-rich-cli, its one user, requires the crate at `=0.1.0`"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "enum_no_repr_variant_discriminant_changed"
+items = ["variant Incompatibility::Acp 5 -> 6", "variant Incompatibility::MicroSchema 3 -> 4", "variant Incompatibility::PluginApi 2 -> 3", "variant Incompatibility::ThemeFormat 4 -> 5"]
+why = "#953 item 7: `Incompatibility::UnknownPermission` is a new variant beside `UnknownCapability`; the enum has fields and no `repr`, so no discriminant is observable"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "enum_struct_variant_field_added"
+items = ["field source of variant LockfileError::Io"]
+why = "#953 item 17: `LockfileError::Io` keeps the `io::Error` as its source (`source: Arc<io::Error>`) and its path as a `PathBuf`"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "enum_struct_variant_field_missing"
+items = ["field message of variant LockfileError::Io"]
+why = "#953 item 17: `LockfileError::Io::message` is its `source`, an `Arc<io::Error>`"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "enum_tuple_variant_changed_kind"
+items = ["variant CheckError::Pack", "variant CheckError::Theme", "variant IndexError::Invalid", "variant KeyChainError::BadKeysFile", "variant ListingError::Json"]
+why = "#953 item 17: `CheckError::{Pack, Theme}`, `IndexError::Invalid`, `KeyChainError::BadKeysFile` and `ListingError::Json` are `{ message, source }`, keeping the reader's error as `source()`"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "enum_variant_marked_non_exhaustive"
+items = ["variant CheckError:Pack", "variant CheckError:Theme", "variant FetchError:Transport", "variant IndexError:Invalid", "variant KeyChainError:BadKeysFile", "variant ListingError:Json"]
+why = "#953 item 17: the variants that carry a source are `#[non_exhaustive]` (as rs-rich-plugin-api's `PluginError::Other`), built by the crate or with `FetchError::transport`"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "enum_variant_missing"
+items = ["variant KeyChainError::NoTrustRoot"]
+why = "#953 item 4: `KeySet::official()` cannot fail, so `KeyChainError::NoTrustRoot` is gone"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "function_missing"
+items = ["function rich_marketplace::redirect::get_following", "function rich_marketplace::redirect::resolve_location", "function rich_marketplace::tls::may_be_trust", "function rich_marketplace::tls::with_fallback"]
+why = "#953 item 10 (a): `redirect` and `tls` are under the hidden `__private` module, outside SemVer (rs-rich-cli requires the crate at `=0.1.0`)"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "inherent_method_missing"
+items = ["Host::current", "Installer::load", "Installer::lockfile", "Installer::lockfile_path", "Installer::remove", "Installer::root", "Installer::with_checker", "Installer::with_host", "Listing::parse", "Lockfile::insert", "Lockfile::new", "Lockfile::save", "TrustedKey::to_base64"]
+why = "#953 items 1, 2, 12, 13 and 22: `Listing::parse` is `parse_unverified` (item 1); `Lockfile::{new, insert, save}` are crate-private (item 2); `Host::current()` is gone, the host passes its versions to `Host::new` (item 12); `Installer::{root, lockfile_path, lockfile, load, remove}` are `InstallDir`'s, reached by `Installer::dir()` (item 13), and `with_host` is `Installer::new`'s third argument; `with_checker` is `checker` and `TrustedKey::to_base64` is `as_base64` (item 22)"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "method_parameter_count_changed"
+items = ["rich_marketplace::AgentList::add takes 2 parameters but now takes 1 parameters", "rich_marketplace::Installer::install takes 4 parameters but now takes 3 parameters", "rich_marketplace::Installer::new takes 2 parameters but now takes 3 parameters"]
+why = "#953 items 1, 12 and 13: `Installer::install(&index, VerifiedVersion, now)` and `AgentList::add(VerifiedVersion)` take a verified version, which carries its listing (item 1); `Installer::new(dir, transport, host)` takes the host, since the crate no longer knows it (item 12)"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "module_missing"
+items = ["mod rich_marketplace::redirect", "mod rich_marketplace::tls"]
+why = "#953 item 10 (a): `redirect` and `tls` are `__private::{redirect, tls}`, hidden and outside SemVer"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "struct_marked_non_exhaustive"
+items = ["struct Rotation"]
+why = "#953 item 15: `Rotation` is built with `Rotation::new(keys_json, backup_signature).main_signature(..)`"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "struct_missing"
+items = ["struct rich_marketplace::redirect::Deadline", "struct rich_marketplace::tls::TrustError"]
+why = "#953 item 10 (a): `redirect::Deadline` and `tls::TrustError` are under the hidden `__private` module, outside SemVer"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "struct_pub_field_missing"
+items = ["field agent of struct Listing", "field args of struct AgentInfo", "field args of struct ListedAgent", "field artifact of struct ListedVersion", "field authors of struct Listing", "field capabilities of struct ListedVersion", "field command of struct AgentInfo", "field command of struct ListedAgent", "field crate_info of struct Listing", "field description of struct ListedAgent", "field description of struct Listing", "field env of struct AgentInfo", "field env of struct ListedAgent", "field features of struct CrateInfo", "field homepage of struct ListedAgent", "field homepage of struct Listing", "field id of struct ListedAgent", "field id of struct Listing", "field id of struct LockEntry", "field index_serial of struct LockEntry", "field install of struct AgentInfo", "field install of struct ListedAgent", "field keywords of struct Listing", "field kind of struct Capability", "field kind of struct Listing", "field kind of struct LockEntry", "field license of struct Listing", "field name of struct Capability", "field name of struct CrateInfo", "field name of struct ListedAgent", "field name of struct Listing", "field note of struct Recommended", "field path of struct IndexEntry", "field path of struct LockEntry", "field permissions of struct ListedVersion", "field published of struct ListedVersion", "field recommended of struct Listing", "field repository of struct Listing", "field requires of struct ListedVersion", "field sha256 of struct Artifact", "field sha256 of struct IndexEntry", "field sha256 of struct LockEntry", "field since of struct Recommended", "field size of struct Artifact", "field size of struct LockEntry", "field source_revision of struct ListedVersion", "field tier of struct ListedAgent", "field tier of struct Listing", "field tier of struct LockEntry", "field url of struct Artifact", "field url of struct LockEntry", "field version of struct ListedAgent", "field version of struct ListedVersion", "field version of struct LockEntry", "field versions of struct Listing", "field yanked of struct ListedVersion"]
+why = "#953 items 1, 2 and 5: the records behind a trust decision (`Listing`, `ListedVersion`, `Artifact`, `Capability`, `CrateInfo`, `AgentInfo`, `Recommended`, `IndexEntry`, `LockEntry`, `ListedAgent`) have private fields and getters of the same names (departing from #952 item 10 for these); `Host::plugin_api` is a `semver::Version` (item 9)"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "struct_pub_field_now_doc_hidden"
+items = ["field AgentInfo.args", "field AgentInfo.command", "field AgentInfo.env", "field AgentInfo.install", "field Artifact.sha256", "field Artifact.size", "field Artifact.url", "field Capability.kind", "field Capability.name", "field CrateInfo.features", "field CrateInfo.name", "field IndexEntry.path", "field IndexEntry.sha256", "field ListedAgent.args", "field ListedAgent.command", "field ListedAgent.description", "field ListedAgent.env", "field ListedAgent.homepage", "field ListedAgent.id", "field ListedAgent.install", "field ListedAgent.name", "field ListedAgent.tier", "field ListedAgent.version", "field ListedVersion.artifact", "field ListedVersion.capabilities", "field ListedVersion.permissions", "field ListedVersion.published", "field ListedVersion.requires", "field ListedVersion.source_revision", "field ListedVersion.version", "field ListedVersion.yanked", "field Listing.agent", "field Listing.authors", "field Listing.crate_info", "field Listing.description", "field Listing.homepage", "field Listing.id", "field Listing.keywords", "field Listing.kind", "field Listing.license", "field Listing.name", "field Listing.recommended", "field Listing.repository", "field Listing.tier", "field Listing.versions", "field LockEntry.id", "field LockEntry.index_serial", "field LockEntry.kind", "field LockEntry.path", "field LockEntry.sha256", "field LockEntry.size", "field LockEntry.tier", "field LockEntry.url", "field LockEntry.version", "field Recommended.note", "field Recommended.since"]
+why = "#953 items 1, 2 and 5: the same fields, now crate-private (`pub(crate)`) behind their getters"
+
+# rs-rich-marketplace 0.1.0, the changes no cargo-semver-checks lint
+# reports (a changed type in a signature or a field): named here.
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "method_return_type_changed"
+items = ["VerifiedIndex::read_listing", "KeySet::official", "AgentList::load", "AgentList::save"]
+why = "#953 items 1, 4 and 17: `read_listing` returns a `VerifiedListing` (reads as its `Listing`); `KeySet::official()` returns the `KeySet` (it cannot fail); `AgentList::{load, save}` return a typed `AgentsError` instead of `io::Error`"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "function_signature_changed"
+items = ["resolve", "compare_wasm_manifest"]
+why = "#953 items 1 and 12: `resolve` takes a `&VerifiedListing` and returns a `VerifiedVersion` (reads as its `ListedVersion`); `compare_wasm_manifest` takes the crate's own `WasmManifest` instead of rs-rich-plugin-api's `PluginAbi`, so the API names no type of rs-rich-plugin-api"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "method_parameter_type_changed"
+items = ["Installer::new"]
+why = "#953 item 13: `Installer::new` takes an `impl Into<InstallDir>` (a path still converts) and the `Host`"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "variant_field_type_changed"
+items = ["Requires::PluginApi", "Incompatibility::PluginApi::required", "Incompatibility::PluginApi::host", "CheckError::Host", "LockfileError::Io::path", "LockfileError::Missing::path", "InstallError::NotInstallable::kind"]
+why = "#953 item 9 (b): a crate's plugin API requirement is a `semver::VersionReq`, matched against the host's rs-rich-plugin-api `semver::Version`. #953 item 17: `CheckError::Host` holds the host's error (`Arc<dyn Error + Send + Sync>`, built with `CheckError::host`), paths are `PathBuf`s, and `NotInstallable::kind` is a `Kind`"
+
+[[break]]
+crate = "rs-rich-marketplace"
+version = "0.1.0"
+lint = "struct_pub_field_type_changed"
+items = ["Host::plugin_api"]
+why = "#953 items 9 and 12: `Host::plugin_api` is the rs-rich-plugin-api crate version the host is built with (`semver::Version`), which a crate listing's requirement is matched against; it was the `PLUGIN_API_VERSION` integer"

@@ -372,6 +372,102 @@ unchanged: no golden fixture or guide screenshot changed.
 Every break is in `api/semver-breaks.toml`; `api/rs-rich-ext.txt` is
 re-blessed.
 
+### rs-rich-marketplace: the 0.1.0 API review (#953)
+
+The maintainer's decisions of 2026-12-05 on rs-rich-marketplace's public API
+and the file formats it reads and writes, item by item.
+
+**Verified types** (items 1, 2, 5 and 13):
+
+- Installing and recording an agent take only a verified listing's version.
+  `VerifiedIndex::read_listing` returns a `VerifiedListing`, made nowhere
+  else, which reads as its `Listing` and carries the index it was read
+  through; `resolve` and `VerifiedListing::version` return a
+  `VerifiedVersion`, which `Installer::install(&index, version, now)` and
+  `AgentList::add(version)` take. `install` also refuses a listing read
+  through another index (`InstallError::OtherIndex`), and makes the install
+  path from the id with the name rule again, so the file is always inside
+  the install directory.
+- Listing records (`Listing`, `ListedVersion`, `Artifact`, `Capability`,
+  `CrateInfo`, `AgentInfo`, `Recommended`), `IndexEntry`, `LockEntry` and
+  `ListedAgent` have private fields and getters of the same names.
+  `Listing::parse` is `Listing::parse_unverified`, for drafts.
+- `Lockfile::{new, insert, save}` are crate-private: only an install or a
+  removal writes the lockfile.
+- `agents.json` entries are read back with the listing's rules; an entry
+  that breaks them is left out and named (`AgentList::skipped`, which
+  `rich plugin` warns about). `AgentList::{load, save}` return a typed
+  `AgentsError`; `AgentList::parse` reads a document.
+- `InstallDir` holds what needs no download (`lockfile`, `load`, `remove`,
+  `agents`) and the user's directory rule (`InstallDir::from_env`), now
+  shared by rs-rich-cli and Cornacai. `Installer::new(dir, transport, host)`.
+
+**Decoupled from the host's crates** (items 9, 10, 11 and 12):
+
+- The API names no type of rs-rich-plugin-api or rs-rich, and
+  rs-rich-plugin-api is no longer a dependency. A host builds its `Host`
+  with `Host::new(plugin_api_version, (abi_major, abi_minor),
+  wasm_capability_kinds)`; `Host::current()` and `Default` are gone, and
+  `Host` has setters named after its fields. `compare_wasm_manifest` takes
+  the crate's own `WasmManifest`.
+- **Listing schema 2:** a crate's `requires.plugin_api` is a Cargo version
+  requirement on rs-rich-plugin-api (`"^0.1"`), matched against the host's
+  rs-rich-plugin-api version; schema 1's integer still reads, as the
+  versions it stood for (1 is `^0.0`, 2 is `^0.1`). `Requires::PluginApi`
+  holds a `semver::VersionReq`, so `Requires` and `Host` are no longer
+  `Copy`. Only a crate's listing moves to schema 2; every other kind stays
+  in schema 1. The JSON schema, the validator, the examples and the
+  marketplace repository's tooling (`add_crate_version.py` now works the
+  requirement out from the crate's own dependency in crates.io's index,
+  and writes schema 2) follow.
+- `redirect` and `tls` are under a hidden `__private` module, outside
+  SemVer: the default build's API names no ureq type. rs-rich-cli, their one
+  user, requires rs-rich-marketplace at `=0.1.0`; `scripts/release.py plan`
+  checks the pin.
+- The `semver` re-export stays, documented as following semver 1.x;
+  `tests/dependencies.rs` classifies every dependency.
+
+**Promises** (items 3, 4, 6, 7, 8 and 14):
+
+- The calls that relax a check say so in a `# Security` section, and the
+  crate docs say what is verified and by whom; a test pins the SHA-256
+  check behind any `Transport` and `ArtifactChecker`.
+- `KeySet::official()` returns the `KeySet`; `KeyChainError::NoTrustRoot`
+  is gone, and the README says what the compiled root promises.
+- One compatibility promise per format (index, signature, listing, keys
+  file, lockfile, `agents.json`), in the crate docs and the design note,
+  each pinned by a golden document in `tests/formats/`.
+- A listing version with a permission or crate capability kind this release
+  does not know is skipped as needing a newer host
+  (`Incompatibility::UnknownPermission`, `UnknownCapability`), not the whole
+  listing refused. A tier stays closed.
+- The lockfile keeps what a newer release wrote: unknown keys, and entries
+  of an unknown kind or tier, which are skipped on load (`Lockfile::skipped`)
+  and written back unchanged. There is no lock between processes (said in
+  the docs).
+- The boundaries between the crate, `rich plugin`, and the format's
+  specification and the marketplace repository are written down.
+
+**Mechanical** (items 15 to 23): `Rotation` is `#[non_exhaustive]`
+(`Rotation::new(..).main_signature(..)`); errors keep their cause as
+`source()` (shared, so they stay `Clone`; those enums are no longer
+`PartialEq`), `CheckError::host(e)`, `FetchError::transport(url, e)`,
+paths are `PathBuf`s, `NotInstallable::kind` is a `Kind`, and
+`InstallError`'s wrapping variants are transparent; every public type is
+`Send + Sync` (`tests/auto_traits.rs`); `#![deny(missing_docs)]`, runnable
+doctests and a rewritten README with a features table; `with_checker` is
+`checker`, `to_base64` is `as_base64`, and `LockEntry::version` and
+`ListedAgent::version` are `semver::Version`s.
+
+**rs-rich-cli:** the last index accepted is remembered per trust root,
+whatever location served it (a location's entry in
+`marketplace.state.json` from earlier releases moves to its root the next
+time it is opened). A trust root other than the official one
+(`--marketplace-keys`, `RICH_MARKETPLACE_KEYS`) is said on every
+`rich plugin` run, on standard error or in the JSON report's `notices`, and
+`rich doctor` reports the root in use. `rich plugin info --report json`
+gives a crate's `requires.plugin_api` as its requirement string.
+
 ### Infrastructure: rab v2.4.5
 
 - The vendored release kit moves to rab v2.4.5, the first rab release that rab
