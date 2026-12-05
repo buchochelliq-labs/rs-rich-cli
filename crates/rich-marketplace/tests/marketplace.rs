@@ -168,22 +168,29 @@ fn a_bad_signature_is_refused() {
     let at = tampered.iter().position(|&b| b == b'5').unwrap();
     tampered[at] = b'6';
     let error = verify_index(&generation_1(), &tampered, &signature, None, now()).unwrap_err();
-    assert_eq!(error, IndexError::Signature(SignatureError::Invalid));
+    assert_eq!(
+        (error).to_string(),
+        IndexError::Signature(SignatureError::Invalid).to_string()
+    );
 
     // A trusted comment edited after signing (the signature covers it).
     let edited = signature.replace("serial=42", "serial=43");
     let error = verify_index(&generation_1(), &index, &edited, None, now()).unwrap_err();
-    assert_eq!(error, IndexError::Signature(SignatureError::Invalid));
+    assert_eq!(
+        (error).to_string(),
+        IndexError::Signature(SignatureError::Invalid).to_string()
+    );
 
     // A signature for another serial cannot be moved to this index.
     let other = sign_index(&pair("gen1-main"), &index, SERIAL + 1);
     let error = verify_index(&generation_1(), &index, &other, None, now()).unwrap_err();
     assert_eq!(
-        error,
+        (error).to_string(),
         IndexError::SerialMismatch {
             signed: SERIAL + 1,
             index: SERIAL
         }
+        .to_string()
     );
 
     // A comment that is not the index's.
@@ -192,8 +199,9 @@ fn a_bad_signature_is_refused() {
     assert!(matches!(error, IndexError::TrustedComment(_)), "{error}");
 
     assert_eq!(
-        verify_index(&generation_1(), &index, "not a signature", None, now()).unwrap_err(),
-        IndexError::Signature(SignatureError::Malformed)
+        (verify_index(&generation_1(), &index, "not a signature", None, now()).unwrap_err())
+            .to_string(),
+        IndexError::Signature(SignatureError::Malformed).to_string()
     );
 }
 
@@ -207,12 +215,12 @@ fn a_wrong_key_id_is_refused_before_checking() {
         let signature = sign_index(&key, &index, SERIAL);
         let error = verify_index(&generation_1(), &index, &signature, None, now()).unwrap_err();
         assert_eq!(
-            error,
+            (error).to_string(),
             IndexError::Signature(SignatureError::WrongKeyId {
                 expected: main,
                 found: key.trusted.id()
-            }),
-            "signed by {signer}"
+            })
+            .to_string()
         );
     }
 }
@@ -242,11 +250,12 @@ fn a_rolled_back_serial_is_refused() {
     )
     .unwrap_err();
     assert_eq!(
-        error,
+        (error).to_string(),
         IndexError::Rollback {
             serial: SERIAL - 1,
             last: SERIAL
         }
+        .to_string()
     );
 
     // The same serial again is fine with the same bytes, not with others.
@@ -270,7 +279,10 @@ fn a_rolled_back_serial_is_refused() {
         now(),
     )
     .unwrap_err();
-    assert_eq!(error, IndexError::SerialReused { serial: SERIAL });
+    assert_eq!(
+        (error).to_string(),
+        IndexError::SerialReused { serial: SERIAL }.to_string()
+    );
 }
 
 #[test]
@@ -281,10 +293,11 @@ fn an_expired_index_is_refused_for_resolving_and_installing() {
     let error =
         verify_index(&generation_1(), &index, &signature, None, after_expiry()).unwrap_err();
     assert_eq!(
-        error,
+        (error).to_string(),
         IndexError::Expired {
             expires: "2026-11-01T00:00:00Z".into()
         }
+        .to_string()
     );
 
     // An index verified while fresh and cached is refused for an install
@@ -415,7 +428,13 @@ fn a_crate_is_listed_never_installed() {
         .install(&index, version, now())
         .unwrap_err();
     assert!(
-        matches!(error, InstallError::NotInstallable { kind: "crate", .. }),
+        matches!(
+            error,
+            InstallError::NotInstallable {
+                kind: Kind::Crate,
+                ..
+            }
+        ),
         "{error}"
     );
 }
@@ -435,8 +454,8 @@ fn listings_are_checked_against_the_index() {
         Err(ListingError::HashMismatch { .. })
     ));
     assert_eq!(
-        index.read_listing("nothing", b"{}").unwrap_err(),
-        ListingError::NotInIndex("nothing".into())
+        (index.read_listing("nothing", b"{}").unwrap_err()).to_string(),
+        ListingError::NotInIndex("nothing".into()).to_string()
     );
 }
 
@@ -477,7 +496,7 @@ fn artifacts_are_checked_by_kind() {
         .install(&index, version, now())
         .unwrap_err();
     assert!(
-        matches!(error, InstallError::Check(CheckError::Theme(_))),
+        matches!(error, InstallError::Check(CheckError::Theme { .. })),
         "{error}"
     );
 
@@ -489,7 +508,7 @@ fn artifacts_are_checked_by_kind() {
             _: &[u8],
             expected: &rich_marketplace::WasmExpectation<'_>,
         ) -> Result<(), CheckError> {
-            Err(CheckError::Host(format!(
+            Err(CheckError::host(format!(
                 "{} refused by the host",
                 expected.id
             )))
@@ -500,7 +519,7 @@ fn artifacts_are_checked_by_kind() {
         .unwrap();
     let version = resolve(&listing, &host(), &Request::Newest).unwrap();
     let error = Installer::new(&root, market.transport.clone(), host())
-        .with_checker(Refuse)
+        .checker(Refuse)
         .install(&index, version, now())
         .unwrap_err();
     assert!(
@@ -550,11 +569,7 @@ fn a_planned_rotation_is_signed_by_both_keys() {
     let comment = "rs-rich-marketplace keys generation=2";
     let (main_sig, backup_sig) = (main1.sign(&next, comment), backup1.sign(&next, comment));
     let (keys, kinds) = generation_1()
-        .walk([Rotation {
-            keys_json: &next,
-            main_signature: Some(&main_sig),
-            backup_signature: &backup_sig,
-        }])
+        .walk([Rotation::new(&next, &backup_sig).main_signature(Some(&main_sig))])
         .unwrap();
     assert_eq!(kinds, [RotationKind::Planned]);
     assert_eq!(keys.generation(), 2);
@@ -589,11 +604,7 @@ fn a_planned_rotation_is_signed_by_both_keys() {
 
     // Signed by the main key twice (no backup signature): refused.
     let error = generation_1()
-        .rotate(Rotation {
-            keys_json: &next,
-            main_signature: Some(&main_sig),
-            backup_signature: &main_sig,
-        })
+        .rotate(Rotation::new(&next, &main_sig).main_signature(Some(&main_sig)))
         .unwrap_err();
     assert!(
         matches!(
@@ -611,26 +622,25 @@ fn a_planned_rotation_is_signed_by_both_keys() {
     // generation, is refused.
     let skip = keys_json(3, &main2, &backup2, &[]);
     let error = generation_1()
-        .rotate(Rotation {
-            keys_json: &skip,
-            main_signature: Some(&main1.sign(&skip, comment)),
-            backup_signature: &backup1.sign(&skip, comment),
-        })
+        .rotate(
+            Rotation::new(&skip, &backup1.sign(&skip, comment))
+                .main_signature(Some(&main1.sign(&skip, comment))),
+        )
         .unwrap_err();
     assert_eq!(
-        error,
+        (error).to_string(),
         KeyChainError::GenerationOrder {
             expected: 2,
             found: 3
         }
+        .to_string()
     );
     let moved = "rs-rich-marketplace keys generation=3";
     let error = generation_1()
-        .rotate(Rotation {
-            keys_json: &next,
-            main_signature: Some(&main1.sign(&next, moved)),
-            backup_signature: &backup1.sign(&next, moved),
-        })
+        .rotate(
+            Rotation::new(&next, &backup1.sign(&next, moved))
+                .main_signature(Some(&main1.sign(&next, moved))),
+        )
         .unwrap_err();
     assert!(
         matches!(
@@ -658,11 +668,7 @@ fn the_backup_key_alone_replaces_a_lost_main_key() {
     let next = keys_json(2, &main2, &backup1, &[&main1]);
     let backup_sig = backup1.sign(&next, comment);
     let (keys, kinds) = generation_1()
-        .walk([Rotation {
-            keys_json: &next,
-            main_signature: None,
-            backup_signature: &backup_sig,
-        }])
+        .walk([Rotation::new(&next, &backup_sig).main_signature(None)])
         .unwrap();
     assert_eq!(
         kinds,
@@ -700,38 +706,29 @@ fn the_backup_key_alone_replaces_a_lost_main_key() {
     // The backup key alone may not skip the revocation…
     let quiet = keys_json(2, &main2, &backup1, &[]);
     let error = generation_1()
-        .rotate(Rotation {
-            keys_json: &quiet,
-            main_signature: None,
-            backup_signature: &backup1.sign(&quiet, comment),
-        })
+        .rotate(Rotation::new(&quiet, &backup1.sign(&quiet, comment)))
         .unwrap_err();
     assert_eq!(
-        error,
-        KeyChainError::MainSignatureRequired { generation: 2 }
+        (error).to_string(),
+        KeyChainError::MainSignatureRequired { generation: 2 }.to_string()
     );
 
     // …nor replace itself.
     let swap = keys_json(2, &main2, &backup2, &[&main1]);
     let error = generation_1()
-        .rotate(Rotation {
-            keys_json: &swap,
-            main_signature: None,
-            backup_signature: &backup1.sign(&swap, comment),
-        })
+        .rotate(Rotation::new(&swap, &backup1.sign(&swap, comment)))
         .unwrap_err();
     assert_eq!(
-        error,
-        KeyChainError::BackupReplacedWithoutMain { generation: 2 }
+        (error).to_string(),
+        KeyChainError::BackupReplacedWithoutMain { generation: 2 }.to_string()
     );
 
     // And the main key alone (a leaked one) cannot rotate at all.
     let error = generation_1()
-        .rotate(Rotation {
-            keys_json: &next,
-            main_signature: Some(&main1.sign(&next, comment)),
-            backup_signature: &main1.sign(&next, comment),
-        })
+        .rotate(
+            Rotation::new(&next, &main1.sign(&next, comment))
+                .main_signature(Some(&main1.sign(&next, comment))),
+        )
         .unwrap_err();
     assert!(
         matches!(
@@ -755,15 +752,15 @@ fn keys_files_are_checked() {
     let wrong_id = text.replacen(&main1.trusted.id().to_string(), "0123456789ABCDEF", 1);
     assert!(matches!(
         KeySet::from_json(wrong_id.as_bytes()),
-        Err(KeyChainError::BadKeysFile(_))
+        Err(KeyChainError::BadKeysFile { .. })
     ));
     let same = keys_json(1, &main1, &main1, &[]);
     assert!(KeySet::from_json(&same).is_err());
     let v2 = text.replacen("\"schema_version\": 1", "\"schema_version\": 2", 1);
-    assert_eq!(
+    assert!(matches!(
         KeySet::from_json(v2.as_bytes()),
         Err(KeyChainError::UnsupportedSchema(2))
-    );
+    ));
 }
 
 #[test]
@@ -844,7 +841,7 @@ fn the_hash_check_runs_behind_any_transport_and_checker() {
         let version = resolve(&listing, &host(), &Request::Newest).unwrap();
         let root = temp_dir("any-transport");
         let error = Installer::new(&root, Anything, host())
-            .with_checker(AcceptAll)
+            .checker(AcceptAll)
             .install(&index, version, now())
             .unwrap_err();
         assert!(
@@ -855,7 +852,7 @@ fn the_hash_check_runs_behind_any_transport_and_checker() {
         // A transport that serves the listed bytes, and the same checker,
         // installs: the checker only relaxes the check by kind.
         Installer::new(&root, market.transport.clone(), host())
-            .with_checker(AcceptAll)
+            .checker(AcceptAll)
             .install(&index, version, now())
             .unwrap();
     }

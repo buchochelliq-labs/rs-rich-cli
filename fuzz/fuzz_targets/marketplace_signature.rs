@@ -19,9 +19,5 @@ fn keys() -> &'static KeySet {
 fuzz_target!(|data: &[u8]| {
     let signature = text(data, MAX_PARSE_INPUT);
     let _ = verify_index(keys(), INDEX, &signature, None, now());
-    let _ = keys().rotate(Rotation {
-        keys_json: INDEX,
-        main_signature: Some(&signature),
-        backup_signature: &signature,
-    });
+    let _ = keys().rotate(Rotation::new(INDEX, &signature).main_signature(Some(&signature)));
 });

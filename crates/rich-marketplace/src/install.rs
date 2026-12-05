@@ -81,6 +81,17 @@ impl InstallDir {
 
     /// Read package `id`'s file, checked against the lockfile: what a host
     /// does on every load. No network, and no index needed.
+    ///
+    /// ```
+    /// use rich_marketplace::{InstallDir, LockfileError};
+    ///
+    /// # let root = std::env::temp_dir().join(format!("rich-marketplace-doc-load-{}", std::process::id()));
+    /// let dir = InstallDir::new(&root);
+    /// // Nothing installed yet.
+    /// assert!(matches!(dir.load("solarized"), Err(LockfileError::NotInstalled(_))));
+    /// assert_eq!(dir.lockfile()?.entries().count(), 0);
+    /// # Ok::<(), LockfileError>(())
+    /// ```
     pub fn load(&self, id: &str) -> Result<Vec<u8>, LockfileError> {
         self.lockfile()?.verify(&self.root, id)
     }
@@ -163,7 +174,7 @@ impl<T: Transport> Installer<T, BuiltinChecks> {
 
 impl<T: Transport, C: ArtifactChecker> Installer<T, C> {
     /// Check artifacts with `checker` instead (the WASM sandbox, say).
-    pub fn with_checker<D: ArtifactChecker>(self, checker: D) -> Installer<T, D> {
+    pub fn checker<D: ArtifactChecker>(self, checker: D) -> Installer<T, D> {
         Installer {
             dir: self.dir,
             transport: self.transport,
@@ -198,6 +209,39 @@ impl<T: Transport, C: ArtifactChecker> Installer<T, C> {
     /// `now` is the caller's clock, for the index's expiry; a host passes
     /// `SystemTime::now()`. Neither the transport nor the checker can make
     /// it install bytes other than the listed size and SHA-256.
+    ///
+    /// ```
+    /// # let read = |name: &str| {
+    /// #     std::fs::read(format!("{}/tests/formats/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+    /// # };
+    /// # use std::time::{Duration, UNIX_EPOCH};
+    /// # use rich_marketplace::{verify_index, KeySet};
+    /// # let keys = KeySet::from_json(&read("keys/keys-1.json")).unwrap();
+    /// # let signature = String::from_utf8(read("index.json.minisig")).unwrap();
+    /// # let now = UNIX_EPOCH + Duration::from_secs(1_792_540_800);
+    /// # let index = verify_index(&keys, &read("index.json"), &signature, None, now).unwrap();
+    /// # let dir = std::env::temp_dir().join(format!("rich-marketplace-doc-install-{}", std::process::id()));
+    /// use rich_marketplace::semver::Version;
+    /// use rich_marketplace::{resolve, Host, InstallError, Installer, MemoryTransport, Request};
+    ///
+    /// let listing = index.read_listing("solarized", &read("packages/solarized.json")).unwrap();
+    /// let host = Host::new(Version::new(0, 1, 0), (1, 0), ["transform"]);
+    /// let version = resolve(&listing, &host, &Request::Newest).unwrap();
+    /// let url = version.artifact().url();
+    ///
+    /// // Bytes other than the listed ones are refused, and nothing is written.
+    /// let other = b"[styles]\nwarning = bold tan\ninfo = dim cyan\n";
+    /// let installer = Installer::new(&dir, MemoryTransport::new().with(url, other.to_vec()), host.clone());
+    /// assert!(matches!(installer.install(&index, version, now), Err(InstallError::HashMismatch { .. })));
+    ///
+    /// let theme = b"[styles]\nwarning = bold red\ninfo = dim cyan\n";
+    /// let installer = Installer::new(&dir, MemoryTransport::new().with(url, theme.to_vec()), host);
+    /// let entry = installer.install(&index, version, now)?;
+    /// assert_eq!(entry.path(), "solarized/solarized-1.2.0.ini");
+    /// assert_eq!(installer.dir().load("solarized").unwrap(), theme);
+    /// # std::fs::remove_dir_all(&dir).unwrap();
+    /// # Ok::<(), InstallError>(())
+    /// ```
     pub fn install(
         &self,
         index: &VerifiedIndex,
@@ -209,7 +253,7 @@ impl<T: Transport, C: ArtifactChecker> Installer<T, C> {
         if !listing.kind().is_installable() {
             return Err(InstallError::NotInstallable {
                 id: id.to_string(),
-                kind: listing.kind().as_str(),
+                kind: listing.kind(),
             });
         }
         // Where it goes, worked out before anything else is looked at.
@@ -277,8 +321,8 @@ impl<T: Transport, C: ArtifactChecker> Installer<T, C> {
         let mut lockfile = self.dir.lockfile()?;
         let destination = self.dir.root.join(&relative);
         write_atomically(&destination, &bytes).map_err(|e| LockfileError::Io {
-            path: destination.display().to_string(),
-            message: e.to_string(),
+            path: destination.clone(),
+            source: std::sync::Arc::new(e),
         })?;
         let entry = LockEntry {
             id: id.to_string(),

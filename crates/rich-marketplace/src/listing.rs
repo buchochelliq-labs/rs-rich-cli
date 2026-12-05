@@ -437,7 +437,10 @@ impl Listing {
     /// No index vouches for the result: no hash is checked and the tier is
     /// as the file claims. Show it as a draft, never as a listing.
     pub fn parse_unverified(bytes: &[u8]) -> Result<Listing, ListingError> {
-        let value = parse_json(bytes).map_err(ListingError::Json)?;
+        let value = parse_json(bytes).map_err(|e| ListingError::Json {
+            message: e.message,
+            source: e.source,
+        })?;
         let map = value
             .as_object()
             .ok_or_else(|| invalid("$", "not a JSON object"))?;
@@ -1394,10 +1397,10 @@ mod tests {
         let v2 = text.replacen("\"schema_version\": 1", "\"schema_version\": 2", 1);
         assert!(Listing::parse_unverified(v2.as_bytes()).is_ok());
         let v3 = text.replacen("\"schema_version\": 1", "\"schema_version\": 3", 1);
-        assert_eq!(
+        assert!(matches!(
             Listing::parse_unverified(v3.as_bytes()),
             Err(ListingError::UnsupportedSchema(3))
-        );
+        ));
     }
 
     #[test]

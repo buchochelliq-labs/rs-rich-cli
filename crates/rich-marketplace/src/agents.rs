@@ -154,6 +154,22 @@ impl ListedAgent {
 }
 
 /// The agents recorded in an install directory, in the order added.
+///
+/// ```
+/// # let read = |name: &str| {
+/// #     std::fs::read(format!("{}/tests/formats/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+/// # };
+/// use rich_marketplace::AgentList;
+///
+/// let text = read("agents.json");
+/// let agents = AgentList::parse(&text)?;
+/// let echo = agents.get("echo-agent").unwrap();
+/// assert_eq!(echo.argv(), ["echo-agent", "--acp"]);
+/// assert_eq!(echo.env(), ["ECHO_AGENT_API_KEY"]);
+/// assert!(agents.skipped().is_empty());
+/// assert_eq!(agents.to_json().as_bytes(), text);
+/// # Ok::<(), rich_marketplace::AgentsError>(())
+/// ```
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AgentList {
     agents: Vec<ListedAgent>,

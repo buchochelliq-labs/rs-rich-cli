@@ -36,7 +36,8 @@ fuzz_target!(|data: &[u8]| {
                     (1, 0),
                     ["transform"],
                 );
-                let _ = rich_marketplace::resolve(&listing, &host, &rich_marketplace::Request::Newest);
+                let _ =
+                    rich_marketplace::resolve(&listing, &host, &rich_marketplace::Request::Newest);
             }
         }
     }
@@ -44,9 +45,5 @@ fuzz_target!(|data: &[u8]| {
     let comment = format!("{KEYS_COMMENT_PREFIX}2");
     let main = test_keys::main().sign(rest, &comment);
     let backup = test_keys::backup().sign(rest, &comment);
-    let _ = keys().rotate(Rotation {
-        keys_json: rest,
-        main_signature: Some(&main),
-        backup_signature: &backup,
-    });
+    let _ = keys().rotate(Rotation::new(rest, &backup).main_signature(Some(&main)));
 });

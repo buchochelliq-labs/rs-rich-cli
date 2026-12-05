@@ -220,11 +220,7 @@ fn a_keys_file_and_its_rotation_read_as_written() {
     }
     let keys = read("keys/keys-2.json");
     let (next, kind) = root
-        .rotate(Rotation {
-            keys_json: &keys,
-            main_signature: Some(&main),
-            backup_signature: &backup,
-        })
+        .rotate(Rotation::new(&keys, &backup).main_signature(Some(&main)))
         .unwrap();
     assert_eq!(kind, RotationKind::Planned);
     assert_eq!(next.generation(), 2);

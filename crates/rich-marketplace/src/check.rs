@@ -9,6 +9,7 @@
 //! the manifest with [`compare_wasm_manifest`].
 
 use std::io::{Cursor, Read};
+use std::sync::Arc;
 
 use serde_json::Value;
 
@@ -178,9 +179,9 @@ const MAX_PACK_JSON: u64 = 64 << 10;
 /// A micro pack archive whose root `pack.json` has `schema_version` 1 and
 /// names `id` and `version`.
 pub fn check_pack_json(bytes: &[u8], id: &str, version: &str) -> Result<(), CheckError> {
-    let pack = |message: String| CheckError::Pack(message);
+    let pack = |message: String| CheckError::pack(message, None);
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes))
-        .map_err(|e| pack(format!("not a zip archive: {e}")))?;
+        .map_err(|e| CheckError::pack(format!("not a zip archive: {e}"), Some(Arc::new(e))))?;
     let mut entry = archive
         .by_name("pack.json")
         .map_err(|_| pack("no pack.json at the archive's root".into()))?;
@@ -193,13 +194,14 @@ pub fn check_pack_json(bytes: &[u8], id: &str, version: &str) -> Result<(), Chec
     (&mut entry)
         .take(MAX_PACK_JSON + 1)
         .read_to_end(&mut text)
-        .map_err(|e| pack(format!("cannot read pack.json: {e}")))?;
+        .map_err(|e| CheckError::pack(format!("cannot read pack.json: {e}"), Some(Arc::new(e))))?;
     if text.len() as u64 > MAX_PACK_JSON {
         return Err(pack(format!(
             "pack.json is larger than {MAX_PACK_JSON} bytes"
         )));
     }
-    let value = parse_json(&text).map_err(|e| pack(format!("pack.json: {e}")))?;
+    let value = parse_json(&text)
+        .map_err(|e| CheckError::pack(format!("pack.json: {}", e.message), e.source))?;
     let field = |key: &str| value.get(key);
     if field("schema_version").and_then(Value::as_u64) != Some(crate::resolve::MICRO_SCHEMA_VERSION)
     {
@@ -228,10 +230,11 @@ pub fn check_pack_json(bytes: &[u8], id: &str, version: &str) -> Result<(), Chec
 
 /// A UTF-8 `[styles]` theme file that core's `Theme::from_file` reads.
 pub fn check_theme(bytes: &[u8]) -> Result<(), CheckError> {
-    let text = std::str::from_utf8(bytes).map_err(|_| CheckError::Theme("not UTF-8".into()))?;
+    let text = std::str::from_utf8(bytes)
+        .map_err(|e| CheckError::theme("not UTF-8", Some(Arc::new(e))))?;
     rich::theme::Theme::from_file(text, true)
         .map(|_| ())
-        .map_err(|e| CheckError::Theme(e.to_string()))
+        .map_err(|e| CheckError::theme(e.to_string(), Some(Arc::new(e))))
 }
 
 #[cfg(test)]
@@ -241,11 +244,11 @@ mod tests {
     #[test]
     fn wasm_header() {
         assert!(check_wasm_header(b"\0asm\x01\0\0\0").is_ok());
-        assert_eq!(
+        assert!(matches!(
             check_wasm_header(b"\0asm\x02\0\0\0"),
             Err(CheckError::NotWasm)
-        );
-        assert_eq!(check_wasm_header(b"MZ"), Err(CheckError::NotWasm));
+        ));
+        assert!(matches!(check_wasm_header(b"MZ"), Err(CheckError::NotWasm)));
     }
 
     #[test]

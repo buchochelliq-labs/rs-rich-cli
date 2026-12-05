@@ -20,10 +20,13 @@ readme = "README.md"
 documentation = "https://docs.rs/rs-rich-marketplace"
 keywords = ["plugin", "marketplace", "minisign", "rich"]
 categories = ["command-line-interface", "cryptography"]
-include = ["src/**/*", "keys/*.json", "README.md", "LICENSE", "Cargo.toml"]
+# tests/formats: the golden documents the doctests read.
+include = ["src/**/*", "keys/*.json", "tests/formats/**/*", "README.md", "LICENSE", "Cargo.toml"]
 
 [package.metadata.docs.rs]
 all-features = true
+# `HttpsTransport` is marked with the feature it needs (`doc(cfg)`).
+rustdoc-args = ["--cfg", "docsrs"]
 
 [lib]
 name = "rich_marketplace"

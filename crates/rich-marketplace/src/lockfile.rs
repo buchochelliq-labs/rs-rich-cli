@@ -134,7 +134,7 @@ impl LockEntry {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 return Err(LockfileError::Missing {
                     id: self.id.clone(),
-                    path: path.display().to_string(),
+                    path,
                 });
             }
             Err(e) => return Err(io_error(&path, e)),
@@ -158,6 +158,26 @@ impl LockEntry {
 /// but written back as it was, and so are keys this release does not know,
 /// in an entry or at the top. An unsafe `path`, a malformed `sha256` or an
 /// invalid id refuses the whole file, whatever the entry's kind.
+///
+/// It is read here; only an install or a removal writes it.
+///
+/// ```
+/// # let read = |name: &str| {
+/// #     std::fs::read(format!("{}/tests/formats/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+/// # };
+/// use rich_marketplace::semver::Version;
+/// use rich_marketplace::{Kind, Lockfile};
+///
+/// let text = read("marketplace.lock.json");
+/// let lock = Lockfile::parse(&text)?;
+/// let shout = lock.get("shout").unwrap();
+/// assert_eq!(shout.kind(), Kind::WasmPlugin);
+/// assert_eq!(shout.version(), &Version::new(0, 2, 0));
+/// assert_eq!(shout.path(), "shout/shout-0.2.0.wasm");
+/// // Written back as it was read.
+/// assert_eq!(lock.to_json().as_bytes(), text);
+/// # Ok::<(), rich_marketplace::LockfileError>(())
+/// ```
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Lockfile {
     entries: BTreeMap<String, LockEntry>,
@@ -169,8 +189,8 @@ pub struct Lockfile {
 
 fn io_error(path: &Path, error: std::io::Error) -> LockfileError {
     LockfileError::Io {
-        path: path.display().to_string(),
-        message: error.to_string(),
+        path: path.to_path_buf(),
+        source: std::sync::Arc::new(error),
     }
 }
 
@@ -201,7 +221,7 @@ impl Lockfile {
     /// Read a lockfile's bytes.
     pub fn parse(bytes: &[u8]) -> Result<Self, LockfileError> {
         let invalid = |message: String| LockfileError::Invalid(message);
-        let value = parse_json(bytes).map_err(invalid)?;
+        let value = parse_json(bytes).map_err(|e| invalid(e.message))?;
         let Value::Object(mut top) = value else {
             return Err(invalid("not a JSON object".into()));
         };
@@ -465,10 +485,10 @@ mod tests {
         let v2 = lock
             .to_json()
             .replace("\"schema_version\": 1", "\"schema_version\": 2");
-        assert_eq!(
+        assert!(matches!(
             Lockfile::parse(v2.as_bytes()),
             Err(LockfileError::UnsupportedSchema(2))
-        );
+        ));
     }
 
     /// What a newer release wrote survives an older one's rewrite: unknown

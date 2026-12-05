@@ -157,10 +157,8 @@ impl Transport for HttpsTransport {
         use std::io::Read;
 
         require_https(url)?;
-        let failed = |message: String| FetchError::Transport {
-            url: url.to_string(),
-            message,
-        };
+        let failed =
+            |error: Box<dyn std::error::Error + Send + Sync>| FetchError::transport(url, error);
         let mut response = crate::redirect::get_following(
             url,
             MAX_REDIRECTS,
@@ -185,7 +183,7 @@ impl Transport for HttpsTransport {
             ureq::Error::RequireHttpsOnly(_) => FetchError::NotHttps {
                 url: url.to_string(),
             },
-            _ => failed(e.to_string()),
+            _ => failed(Box::new(e)),
         })?;
         // Bound the decoded body (as the CLI's fetch does): one byte past
         // the limit shows it is too long.
@@ -196,7 +194,7 @@ impl Transport for HttpsTransport {
             .reader()
             .take(max_bytes.saturating_add(1))
             .read_to_end(&mut body)
-            .map_err(|e| failed(e.to_string()))?;
+            .map_err(|e| failed(Box::new(e)))?;
         if body.len() as u64 > max_bytes {
             return Err(FetchError::TooLarge {
                 url: url.to_string(),

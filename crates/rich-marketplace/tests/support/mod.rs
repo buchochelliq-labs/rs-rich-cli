@@ -106,7 +106,7 @@ pub fn generation_1() -> KeySet {
 /// A `keys-N.json` document.
 pub fn keys_json(generation: u64, main: &Pair, backup: &Pair, revoked: &[&Pair]) -> Vec<u8> {
     let key =
-        |p: &Pair| json!({"id": p.trusted.id().to_string(), "public_key": p.trusted.to_base64()});
+        |p: &Pair| json!({"id": p.trusted.id().to_string(), "public_key": p.trusted.as_base64()});
     let revoked: Vec<String> = revoked.iter().map(|p| p.trusted.id().to_string()).collect();
     serde_json::to_vec_pretty(&json!({
         "schema_version": 1,

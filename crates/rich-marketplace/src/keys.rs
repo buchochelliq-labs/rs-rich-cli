@@ -126,7 +126,7 @@ impl TrustedKey {
     }
 
     /// The base64 public key, as `minisign.pub` holds it.
-    pub fn to_base64(&self) -> &str {
+    pub fn as_base64(&self) -> &str {
         &self.encoded
     }
 
@@ -222,8 +222,9 @@ pub enum RotationKind {
 }
 
 /// One generation after the current one, as fetched from the marketplace:
-/// `keys/keys-N.json` and its signatures.
+/// `keys/keys-N.json` and its signatures. Built with [`Rotation::new`].
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct Rotation<'a> {
     /// `keys-N.json`'s bytes.
     pub keys_json: &'a [u8],
@@ -231,6 +232,27 @@ pub struct Rotation<'a> {
     pub main_signature: Option<&'a str>,
     /// `keys-N.json.backup.minisig`: always required.
     pub backup_signature: &'a str,
+}
+
+impl<'a> Rotation<'a> {
+    /// `keys-N.json`'s bytes and its backup signature
+    /// (`keys-N.json.backup.minisig`, always required), with no main
+    /// signature.
+    pub fn new(keys_json: &'a [u8], backup_signature: &'a str) -> Self {
+        Rotation {
+            keys_json,
+            main_signature: None,
+            backup_signature,
+        }
+    }
+
+    /// The same rotation with its main signature
+    /// (`keys-N.json.main.minisig`), when there is one.
+    #[must_use]
+    pub fn main_signature(mut self, signature: Option<&'a str>) -> Self {
+        self.main_signature = signature;
+        self
+    }
 }
 
 /// One generation of the marketplace's keys.
@@ -256,11 +278,11 @@ impl KeySet {
         backup: TrustedKey,
     ) -> Result<Self, KeyChainError> {
         if generation == 0 {
-            return Err(KeyChainError::BadKeysFile("generations start at 1".into()));
+            return Err(KeyChainError::bad_keys_file("generations start at 1"));
         }
         if main.id == backup.id {
-            return Err(KeyChainError::BadKeysFile(
-                "the main and backup keys are the same key".into(),
+            return Err(KeyChainError::bad_keys_file(
+                "the main and backup keys are the same key",
             ));
         }
         Ok(KeySet {
@@ -295,9 +317,25 @@ impl KeySet {
     /// As [`KeySet::new`]: the document becomes a trust root. rs-rich-cli
     /// reads one from `--marketplace-keys` or `RICH_MARKETPLACE_KEYS`, and
     /// says so on every `rich plugin` run and in `rich doctor`.
+    ///
+    /// ```
+    /// # let read = |name: &str| {
+    /// #     std::fs::read(format!("{}/tests/formats/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+    /// # };
+    /// use rich_marketplace::KeySet;
+    ///
+    /// let root = KeySet::from_json(&read("keys/keys-1.json"))?;
+    /// assert_eq!(root.generation(), 1);
+    /// // Stored as it was read.
+    /// assert_eq!(KeySet::from_json(root.to_json().as_bytes())?, root);
+    /// # Ok::<(), rich_marketplace::KeyChainError>(())
+    /// ```
     pub fn from_json(bytes: &[u8]) -> Result<Self, KeyChainError> {
-        let bad = |message: String| KeyChainError::BadKeysFile(message);
-        let value = parse_json(bytes).map_err(bad)?;
+        let bad = |message: String| KeyChainError::bad_keys_file(message);
+        let value = parse_json(bytes).map_err(|e| KeyChainError::BadKeysFile {
+            message: e.message,
+            source: e.source,
+        })?;
         let map = value
             .as_object()
             .ok_or_else(|| bad("not a JSON object".into()))?;
@@ -456,6 +494,24 @@ impl KeySet {
 
     /// Accept each generation after this one in turn, and return the newest
     /// with how each was accepted.
+    ///
+    /// ```
+    /// # let read = |name: &str| {
+    /// #     std::fs::read(format!("{}/tests/formats/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+    /// # };
+    /// use rich_marketplace::{KeySet, Rotation, RotationKind};
+    ///
+    /// let root = KeySet::from_json(&read("keys/keys-1.json"))?;
+    /// // Generation 2, as fetched: `keys/keys-2.json` and its signatures.
+    /// let keys = read("keys/keys-2.json");
+    /// let main = String::from_utf8(read("keys/keys-2.json.main.minisig")).unwrap();
+    /// let backup = String::from_utf8(read("keys/keys-2.json.backup.minisig")).unwrap();
+    /// let rotation = Rotation::new(&keys, &backup).main_signature(Some(&main));
+    /// let (newest, kinds) = root.walk([rotation])?;
+    /// assert_eq!(newest.generation(), 2);
+    /// assert_eq!(kinds, [RotationKind::Planned]);
+    /// # Ok::<(), rich_marketplace::KeyChainError>(())
+    /// ```
     pub fn walk<'a>(
         &self,
         rotations: impl IntoIterator<Item = Rotation<'a>>,

@@ -712,11 +712,8 @@ struct CachedRotation {
 
 impl CachedRotation {
     fn rotation(&self) -> Rotation<'_> {
-        Rotation {
-            keys_json: self.keys_json.as_bytes(),
-            main_signature: self.main_signature.as_deref(),
-            backup_signature: &self.backup_signature,
-        }
+        Rotation::new(self.keys_json.as_bytes(), &self.backup_signature)
+            .main_signature(self.main_signature.as_deref())
     }
 }
 
@@ -1058,19 +1055,13 @@ fn read_bounded(path: &Path, max: u64) -> Result<Option<Vec<u8>>, FetchError> {
         Ok(file) => file,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => {
-            return Err(FetchError::Transport {
-                url,
-                message: e.to_string(),
-            });
+            return Err(FetchError::transport(url, e));
         }
     };
     let mut bytes = Vec::new();
     file.take(max.saturating_add(1))
         .read_to_end(&mut bytes)
-        .map_err(|e| FetchError::Transport {
-            url: url.clone(),
-            message: e.to_string(),
-        })?;
+        .map_err(|e| FetchError::transport(url.clone(), e))?;
     if bytes.len() as u64 > max {
         return Err(FetchError::TooLarge { url, limit: max });
     }
@@ -1220,11 +1211,7 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
         let backup = String::from_utf8_lossy(&backup).into_owned();
         let main = main.map(|m| String::from_utf8_lossy(&m).into_owned());
         let (set, kind) = keys
-            .rotate(Rotation {
-                keys_json: &keys_json,
-                main_signature: main.as_deref(),
-                backup_signature: &backup,
-            })
+            .rotate(Rotation::new(&keys_json, &backup).main_signature(main.as_deref()))
             .map_err(keys_failure)?;
         if let RotationKind::MainKeyReplaced { revoked } = kind {
             notices.push(format!(
@@ -1413,7 +1400,7 @@ impl ArtifactChecker for SandboxChecker {
                 &label,
                 &rich_ext::plugin_loading::WasmLimits::default(),
             )
-            .map_err(|e| CheckError::Host(format!("the module does not load: {e}")))?;
+            .map_err(|e| CheckError::host(format!("the module does not load: {e}")))?;
             let abi = plugin.abi();
             let manifest = rich_marketplace::WasmManifest::new(
                 &abi.name,
@@ -1428,8 +1415,8 @@ impl ArtifactChecker for SandboxChecker {
         #[cfg(not(feature = "wasm-plugins"))]
         {
             let _ = expected;
-            Err(CheckError::Host(
-                "this build cannot load WASM plugins; it needs the wasm-plugins feature".into(),
+            Err(CheckError::host(
+                "this build cannot load WASM plugins; it needs the wasm-plugins feature",
             ))
         }
     }
@@ -2330,7 +2317,7 @@ fn install_version(
         return Ok(None);
     }
     let installer =
-        Installer::new(dir, market.location.transport()?, host()).with_checker(SandboxChecker);
+        Installer::new(dir, market.location.transport()?, host()).checker(SandboxChecker);
     let entry = installer
         .install(&market.index, version, SystemTime::now())
         .map_err(install_failure)?;

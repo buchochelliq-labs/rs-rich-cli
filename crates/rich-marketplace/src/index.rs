@@ -189,6 +189,31 @@ pub struct VerifiedIndex {
 /// time (rs-rich-cli keeps one per trust root). `now` is the caller's
 /// clock: a host passes `SystemTime::now()`; a past time accepts an index
 /// that has expired.
+///
+/// ```
+/// # let read = |name: &str| {
+/// #     std::fs::read(format!("{}/tests/formats/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+/// # };
+/// use std::time::{Duration, UNIX_EPOCH};
+/// use rich_marketplace::{verify_index, IndexError, KeySet};
+///
+/// let keys = KeySet::from_json(&read("keys/keys-1.json")).unwrap();
+/// let (bytes, signature) = (read("index.json"), String::from_utf8(read("index.json.minisig")).unwrap());
+/// let now = UNIX_EPOCH + Duration::from_secs(1_792_540_800); // 2026-10-21
+/// let index = verify_index(&keys, &bytes, &signature, None, now)?;
+/// assert_eq!(index.serial(), 7);
+///
+/// // Remembered, it refuses an older index next time; and an index is
+/// // refused once it expires.
+/// let last = index.accepted();
+/// assert!(verify_index(&keys, &bytes, &signature, Some(&last), now).is_ok());
+/// let later = UNIX_EPOCH + Duration::from_secs(1_793_577_600); // 2026-11-02
+/// assert!(matches!(
+///     verify_index(&keys, &bytes, &signature, Some(&last), later),
+///     Err(IndexError::Expired { .. })
+/// ));
+/// # Ok::<(), IndexError>(())
+/// ```
 pub fn verify_index(
     keys: &KeySet,
     index_bytes: &[u8],
@@ -244,8 +269,11 @@ pub fn verify_index(
 }
 
 fn parse_index(bytes: &[u8]) -> Result<VerifiedIndex, IndexError> {
-    let invalid = |message: String| IndexError::Invalid(message);
-    let value = parse_json(bytes).map_err(invalid)?;
+    let invalid = |message: String| IndexError::invalid(message);
+    let value = parse_json(bytes).map_err(|e| IndexError::Invalid {
+        message: e.message,
+        source: e.source,
+    })?;
     let map = value
         .as_object()
         .ok_or_else(|| invalid("not a JSON object".into()))?;
@@ -411,6 +439,29 @@ impl VerifiedIndex {
     /// against the index, then the format and the rules beyond the schema,
     /// then that its `id` is `id`. The only way to make a
     /// [`VerifiedListing`].
+    ///
+    /// ```
+    /// # let read = |name: &str| {
+    /// #     std::fs::read(format!("{}/tests/formats/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+    /// # };
+    /// # use std::time::{Duration, UNIX_EPOCH};
+    /// # use rich_marketplace::{verify_index, KeySet};
+    /// # let keys = KeySet::from_json(&read("keys/keys-1.json")).unwrap();
+    /// # let signature = String::from_utf8(read("index.json.minisig")).unwrap();
+    /// # let now = UNIX_EPOCH + Duration::from_secs(1_792_540_800);
+    /// # let index = verify_index(&keys, &read("index.json"), &signature, None, now).unwrap();
+    /// use rich_marketplace::{Kind, ListingError};
+    ///
+    /// let listing = index.read_listing("lumis", &read("packages/lumis.json"))?;
+    /// assert_eq!(listing.kind(), Kind::Crate);
+    /// assert_eq!(listing.index_serial(), index.serial());
+    /// // Other bytes than the index pinned are refused.
+    /// assert!(matches!(
+    ///     index.read_listing("lumis", &read("packages/solarized.json")),
+    ///     Err(ListingError::HashMismatch { .. })
+    /// ));
+    /// # Ok::<(), ListingError>(())
+    /// ```
     pub fn read_listing(&self, id: &str, bytes: &[u8]) -> Result<VerifiedListing, ListingError> {
         let entry = self
             .entry(id)

@@ -234,6 +234,35 @@ pub enum Request {
 }
 
 /// Choose the version of `listing` to install on `host`.
+///
+/// ```
+/// # let read = |name: &str| {
+/// #     std::fs::read(format!("{}/tests/formats/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+/// # };
+/// # use std::time::{Duration, UNIX_EPOCH};
+/// # use rich_marketplace::{verify_index, KeySet};
+/// # let keys = KeySet::from_json(&read("keys/keys-1.json")).unwrap();
+/// # let signature = String::from_utf8(read("index.json.minisig")).unwrap();
+/// # let now = UNIX_EPOCH + Duration::from_secs(1_792_540_800);
+/// # let index = verify_index(&keys, &read("index.json"), &signature, None, now).unwrap();
+/// use rich_marketplace::semver::Version;
+/// use rich_marketplace::{resolve, Host, Incompatibility, Request, ResolveError};
+///
+/// let listing = index.read_listing("lumis", &read("packages/lumis.json")).unwrap();
+/// // lumis 0.1.0 needs rs-rich-plugin-api ^0.1.0.
+/// let host = Host::new(Version::new(0, 1, 0), (1, 0), ["transform"]);
+/// let version = resolve(&listing, &host, &Request::Newest)?;
+/// assert_eq!(version.version(), &Version::new(0, 1, 0));
+///
+/// // A host built with rs-rich-plugin-api 0.0.x has no candidate, and is
+/// // told a newer host would have one.
+/// let older = host.plugin_api(Version::new(0, 0, 9));
+/// assert!(matches!(
+///     resolve(&listing, &older, &Request::Newest),
+///     Err(ResolveError::NoCandidate { newer_host_needed: Some(_), .. })
+/// ));
+/// # Ok::<(), ResolveError>(())
+/// ```
 pub fn resolve<'a>(
     listing: &'a VerifiedListing,
     host: &Host,

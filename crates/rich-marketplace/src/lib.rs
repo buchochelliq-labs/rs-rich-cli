@@ -118,23 +118,54 @@
 //! incompatible `semver` major would be a major of this crate. The hidden
 //! `__private` module (behind `http`), which names `ureq` types, is outside
 //! SemVer; rs-rich-cli, its one user, requires this crate at its exact
-//! version.
+//! version. Every public type is `Send + Sync` (`tests/auto_traits.rs`), and
+//! the two traits a host implements, [`Transport`] and [`ArtifactChecker`],
+//! stay open: a method added later has a default body.
 //!
-//! ```no_run
-//! use std::time::SystemTime;
-//! use rich_marketplace::{resolve, verify_index, Host, Installer, KeySet, Request, Transport};
-//! # fn run(transport: impl Transport, host: Host, index: &[u8], sig: &str, listing: &[u8]) -> Result<(), Box<dyn std::error::Error>> {
-//! let keys = KeySet::official();
-//! let index = verify_index(&keys, index, sig, None, SystemTime::now())?;
-//! let listing = index.read_listing("shout", listing)?;
+//! # Features
+//!
+//! | feature | default | what it adds |
+//! |---|---|---|
+//! | `http` | yes | `HttpsTransport`: downloads with ureq (rustls; the system's certificate store first, Mozilla's bundled roots only when it cannot be used), HTTPS only, redirects too. Off, the crate has [`Transport`] and [`MemoryTransport`] and does no network I/O. |
+//!
+//! ```
+//! use std::time::{Duration, UNIX_EPOCH};
+//!
+//! use rich_marketplace::semver::Version;
+//! use rich_marketplace::{resolve, verify_index, Host, Installer, KeySet, MemoryTransport, Request};
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! # let read = |name: &str| {
+//! #     std::fs::read(format!("{}/tests/formats/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+//! # };
+//! # let dir = std::env::temp_dir().join(format!("rich-marketplace-doc-root-{}", std::process::id()));
+//! // The trust root. A host uses `KeySet::official()`; this example uses the
+//! // test keys its marketplace (the crate's golden documents) is signed with.
+//! let keys = KeySet::from_json(&read("keys/keys-1.json"))?;
+//! let now = UNIX_EPOCH + Duration::from_secs(1_792_540_800); // 2026-10-21
+//!
+//! // `index.json` and its signature, then a listing through it.
+//! let signature = String::from_utf8(read("index.json.minisig"))?;
+//! let index = verify_index(&keys, &read("index.json"), &signature, None, now)?;
+//! let listing = index.read_listing("solarized", &read("packages/solarized.json"))?;
+//!
+//! // The newest version this host loads. A host passes its own versions.
+//! let host = Host::new(Version::new(0, 1, 0), (1, 0), ["transform", "fence-ansi"]);
 //! let version = resolve(&listing, &host, &Request::Newest)?;
-//! let installer = Installer::new("/home/me/.local/share/rich/plugins", transport, host.clone());
-//! installer.install(&index, version, SystemTime::now())?;
-//! let bytes = installer.dir().load("shout")?; // checked against the lockfile
-//! # let _ = bytes; Ok(()) }
+//!
+//! // Install it (served from memory here; `HttpsTransport` downloads it),
+//! // then load it as every run does: checked against the lockfile.
+//! let theme = b"[styles]\nwarning = bold red\ninfo = dim cyan\n";
+//! let transport = MemoryTransport::new().with(version.artifact().url(), theme.to_vec());
+//! let installer = Installer::new(&dir, transport, host);
+//! installer.install(&index, version, now)?;
+//! assert_eq!(installer.dir().load("solarized")?, theme);
+//! # std::fs::remove_dir_all(&dir)?;
+//! # Ok(()) }
 //! ```
 
-#![warn(missing_docs)]
+#![deny(missing_docs)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
 
 #[cfg(feature = "http")]
 #[doc(hidden)]
@@ -180,8 +211,14 @@ pub use lockfile::{
 };
 pub use resolve::{ACP_VERSION, Host, MICRO_SCHEMA_VERSION, Request, THEME_FORMAT, resolve};
 #[cfg(feature = "http")]
+#[cfg_attr(docsrs, doc(cfg(feature = "http")))]
 pub use transport::HttpsTransport;
 pub use transport::{MemoryTransport, Transport, require_https};
+
+/// The README's examples, compiled as doctests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+pub struct ReadmeDoctests;
 
 /// Re-exported so callers name versions and requirements with the same
 /// types. It follows semver 1.x: see [Stability](crate#stability).

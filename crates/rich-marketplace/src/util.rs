@@ -87,16 +87,45 @@ impl<'de> Visitor<'de> for StrictVisitor {
     }
 }
 
+/// Why a document is not strict JSON: a message, and the reader's error
+/// when it failed (the error's source).
+#[derive(Debug)]
+pub(crate) struct JsonError {
+    pub(crate) message: String,
+    pub(crate) source: Option<crate::error::Cause>,
+}
+
+impl JsonError {
+    fn from_error(error: impl std::error::Error + Send + Sync + 'static) -> Self {
+        JsonError {
+            message: error.to_string(),
+            source: Some(std::sync::Arc::new(error)),
+        }
+    }
+}
+
+impl fmt::Display for JsonError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
 /// Parse one JSON document strictly (see [`Strict`]), at most
 /// [`MAX_DOCUMENT_BYTES`] long.
-pub(crate) fn parse_json(bytes: &[u8]) -> Result<Value, String> {
+pub(crate) fn parse_json(bytes: &[u8]) -> Result<Value, JsonError> {
     if bytes.len() > MAX_DOCUMENT_BYTES {
-        return Err(format!("larger than {MAX_DOCUMENT_BYTES} bytes"));
+        return Err(JsonError {
+            message: format!("larger than {MAX_DOCUMENT_BYTES} bytes"),
+            source: None,
+        });
     }
-    let text = std::str::from_utf8(bytes).map_err(|_| "not UTF-8".to_string())?;
+    let text = std::str::from_utf8(bytes).map_err(|e| JsonError {
+        message: "not UTF-8".into(),
+        source: Some(std::sync::Arc::new(e)),
+    })?;
     let mut deserializer = serde_json::Deserializer::from_str(text);
-    let Strict(value) = Strict::deserialize(&mut deserializer).map_err(|e| e.to_string())?;
-    deserializer.end().map_err(|e| e.to_string())?;
+    let Strict(value) = Strict::deserialize(&mut deserializer).map_err(JsonError::from_error)?;
+    deserializer.end().map_err(JsonError::from_error)?;
     Ok(value)
 }
 
@@ -275,7 +304,7 @@ mod tests {
     #[test]
     fn strict_json_refuses_duplicates_and_trailing_data() {
         assert!(parse_json(br#"{"a": 1, "b": [1, 2.5, null, true]}"#).is_ok());
-        let error = parse_json(br#"{"a": 1, "a": 2}"#).unwrap_err();
+        let error = parse_json(br#"{"a": 1, "a": 2}"#).unwrap_err().message;
         assert!(error.contains("duplicate key"), "{error}");
         assert!(parse_json(br#"{"a": {"b": 1, "b": 1}}"#).is_err());
         assert!(parse_json(b"{} {}").is_err());
