@@ -19,7 +19,8 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use rich_marketplace::{KeySet, MemoryTransport, TrustedKey};
+use rich_marketplace::semver::Version;
+use rich_marketplace::{Host, KeySet, MemoryTransport, TrustedKey};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -72,6 +73,31 @@ impl Pair {
     }
 }
 
+/// rs-rich-plugin-api's own crate version, from its manifest.
+pub fn plugin_api_version() -> Version {
+    let manifest = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../rich-plugin-api/Cargo.toml"
+    ))
+    .unwrap();
+    let line = manifest
+        .lines()
+        .find(|l| l.starts_with("version = "))
+        .unwrap();
+    Version::parse(line.trim_start_matches("version = ").trim_matches('"')).unwrap()
+}
+
+/// This workspace's host, built from rs-rich-plugin-api's constants as
+/// rs-rich-cli builds it.
+pub fn host() -> Host {
+    use rich_plugin_api::abi::{ABI_MAJOR, ABI_MINOR, CapabilityKind};
+    Host::new(
+        plugin_api_version(),
+        (ABI_MAJOR, ABI_MINOR),
+        CapabilityKind::ALL.iter().map(|k| k.as_str()),
+    )
+}
+
 /// Generation 1: the test main and backup keys.
 pub fn generation_1() -> KeySet {
     KeySet::new(1, pair("gen1-main").trusted, pair("gen1-backup").trusted).unwrap()
@@ -80,7 +106,7 @@ pub fn generation_1() -> KeySet {
 /// A `keys-N.json` document.
 pub fn keys_json(generation: u64, main: &Pair, backup: &Pair, revoked: &[&Pair]) -> Vec<u8> {
     let key =
-        |p: &Pair| json!({"id": p.trusted.id().to_string(), "public_key": p.trusted.to_base64()});
+        |p: &Pair| json!({"id": p.trusted.id().to_string(), "public_key": p.trusted.as_base64()});
     let revoked: Vec<String> = revoked.iter().map(|p| p.trusted.id().to_string()).collect();
     serde_json::to_vec_pretty(&json!({
         "schema_version": 1,
@@ -272,6 +298,20 @@ impl Marketplace {
         })
         .collect();
         Marketplace { files, transport }
+    }
+
+    /// Point version `at` of `id`'s listing at `body` instead: the listing
+    /// is rewritten with its hash and size, so it verifies as signed.
+    pub fn replace_artifact(&mut self, id: &str, at: usize, body: Vec<u8>) {
+        let path = format!("packages/{id}.json");
+        let file = &mut self.files.iter_mut().find(|(p, _)| *p == path).unwrap().1;
+        let mut listing: Value = serde_json::from_slice(file).unwrap();
+        let artifact = &mut listing["versions"][at]["artifact"];
+        artifact["sha256"] = json!(sha256(&body));
+        artifact["size"] = json!(body.len());
+        let url = artifact["url"].as_str().unwrap().to_string();
+        *file = serde_json::to_vec_pretty(&listing).unwrap();
+        self.transport.insert(url, body);
     }
 
     pub fn listing(&self, id: &str) -> &[u8] {

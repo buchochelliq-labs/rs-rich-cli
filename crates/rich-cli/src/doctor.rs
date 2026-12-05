@@ -73,6 +73,7 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
                             .collect::<Vec<_>>()
                             .join("; ")
                     ),
+                    marketplace_line(&report["marketplace"]["trust_root"]),
                     format!(
                         "Code highlighter: {} (theme {}); compiled in: {}",
                         report["code_highlighters"]["active"]["name"]
@@ -147,6 +148,35 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(message) => emit_error(json, ExitClass::Usage, &format!("doctor: {message}")),
+    }
+}
+
+/// The marketplace trust root `rich plugin` would use, in one line: the
+/// official keys, or a keys file from `RICH_MARKETPLACE_KEYS`, said plainly.
+fn marketplace_line(root: &serde_json::Value) -> String {
+    let main_key = root["main_key"].as_str().unwrap_or_default();
+    match root["source"].as_str() {
+        Some("official") => {
+            format!("Marketplace trust root: the official keys (main key {main_key})")
+        }
+        source => {
+            let source = source.unwrap_or_default();
+            let path = controls::shown(root["path"].as_str().unwrap_or_default());
+            match root["error"].as_str() {
+                Some(error) => format!(
+                    "Marketplace trust root: {path} from {source}, which does not read: {}",
+                    controls::shown(error)
+                ),
+                None if root["official"].as_bool() == Some(true) => format!(
+                    "Marketplace trust root: {path} from {source}, the official keys (main key \
+                     {main_key})"
+                ),
+                None => format!(
+                    "Marketplace trust root: {path} from {source} (main key {main_key}), not the \
+                     official keys: `rich plugin` trusts what it signs"
+                ),
+            }
+        }
     }
 }
 
@@ -349,6 +379,7 @@ fn report(args: &[String]) -> Result<(serde_json::Value, Report, bool), String> 
         "config": {"source": config["source"], "profile": config["profile"], "disabled": config["disabled"]},
         "pager": {"source": pager_source, "program": pager_program, "availability": "not checked", "terminal_eligible": pager_eligible, "explicit": settings["pager"].as_bool().unwrap_or(false), "automatic": settings["auto_pager"].as_bool().unwrap_or(false)},
         "plugins": {"api_version": rich_ext::plugin::PLUGIN_API_VERSION, "registered": plugins},
+        "marketplace": {"trust_root": super::marketplace::trust_root_report()},
         "code_highlighters": {"available": available, "active": {"name": active_name, "theme": active_theme, "error": choice_error}},
         "capabilities": capabilities_json
     });

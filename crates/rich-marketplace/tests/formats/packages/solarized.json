@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "solarized",
+  "kind": "theme",
+  "name": "Solarized",
+  "description": "Solarized styles.",
+  "tier": "community",
+  "license": "MIT",
+  "repository": "https://github.com/example/rich-solarized",
+  "versions": [
+    {
+      "version": "1.2.0",
+      "published": "2026-10-15",
+      "requires": {
+        "theme_format": 1
+      },
+      "artifact": {
+        "url": "https://example.test/releases/solarized.ini",
+        "sha256": "49d01927fe426bd708961f9e6fe23bfedf2532ce6cc9d7a0c1430e0cef6701b6",
+        "size": 44
+      },
+      "capabilities": [
+        {
+          "kind": "theme",
+          "name": "solarized"
+        }
+      ],
+      "permissions": []
+    }
+  ]
+}

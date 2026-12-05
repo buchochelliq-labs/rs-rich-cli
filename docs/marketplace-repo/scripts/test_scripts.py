@@ -91,17 +91,26 @@ class Hosting(unittest.TestCase):
         self.assertEqual(common.release_tag("textcase", "0.2.0"), "textcase-v0.2.0")
 
 
+# crates.io's index records a renamed dependency under its key, with the
+# real name in `package`, as rs-rich's crates have it.
+PLUGIN_API_DEP = {"name": "rich-plugin-api", "package": "rs-rich-plugin-api", "req": "^0.1.0",
+                  "features": [], "optional": False, "default_features": True, "kind": "normal"}
+
+
 class AddCrateVersion(unittest.TestCase):
-    def fetch(self, yanked=False, cksum=CKSUM):
+    def fetch(self, yanked=False, cksum=CKSUM, deps=(PLUGIN_API_DEP,)):
         url = common.crate_url("rs-rich-mermaid", "0.0.9")
-        return fake_fetch([{"vers": "0.0.8", "cksum": "x", "yanked": False},
-                           {"vers": "0.0.9", "cksum": cksum, "yanked": yanked}], {url: CRATE})
+        return fake_fetch([{"name": "rs-rich-mermaid", "vers": "0.0.8", "cksum": "x",
+                            "yanked": False, "deps": []},
+                           {"name": "rs-rich-mermaid", "vers": "0.0.9", "cksum": cksum,
+                            "yanked": yanked, "deps": list(deps)}], {url: CRATE})
 
     def test_adds_newest_first_with_the_index_checksum(self):
         listing = crate_listing()
         entry = add_crate_version.add_version(listing, "0.0.9", published="2026-10-27",
                                               fetcher=self.fetch())
         self.assertEqual([v["version"] for v in listing["versions"]], ["0.0.9", "0.0.8"])
+        self.assertEqual(entry["requires"], {"plugin_api": "^0.1.0"})
         self.assertEqual(entry["artifact"], {"url": common.crate_url("rs-rich-mermaid", "0.0.9"),
                                              "sha256": CKSUM, "size": len(CRATE)})
         self.assertEqual(entry["capabilities"], listing["versions"][1]["capabilities"])
@@ -119,11 +128,47 @@ class AddCrateVersion(unittest.TestCase):
             add_crate_version.add_version(crate_listing(), "0.1.0", published="x",
                                           fetcher=self.fetch())
 
-    def test_plugin_api_override(self):
+    def test_the_plugin_api_requirement_is_the_crates_own_dependency(self):
+        # Never copied from the version before: 0.0.8 was built against
+        # plugin API 1 (rs-rich-plugin-api 0.0.x), 0.0.9 against 0.1.
         listing = crate_listing()
-        entry = add_crate_version.add_version(listing, "0.0.9", published="x", plugin_api=2,
+        entry = add_crate_version.add_version(listing, "0.0.9", published="x",
                                               fetcher=self.fetch())
-        self.assertEqual(entry["requires"], {"plugin_api": 2})
+        self.assertEqual(entry["requires"], {"plugin_api": "^0.1.0"})
+        # The listing moves to schema 2, the versions already listed keeping
+        # what their integer stood for.
+        self.assertEqual(listing["schema_version"], 2)
+        self.assertEqual(listing["versions"][1]["requires"], {"plugin_api": "^0.0"})
+        for number, requirement in [(1, "^0.0"), (2, "^0.1"), (3, "^1"), (5, "^3")]:
+            self.assertEqual(add_crate_version.number_as_requirement(number), requirement)
+        # A dev-dependency, or none at all, says nothing about the plugin.
+        dev = dict(PLUGIN_API_DEP, kind="dev")
+        for deps in [(), (dev,)]:
+            with self.subTest(deps=deps), self.assertRaises(add_crate_version.Refused):
+                add_crate_version.add_version(crate_listing(), "0.0.9", published="x",
+                                              fetcher=self.fetch(deps=deps))
+        # An unrenamed dependency counts too.
+        plain = {"name": "rs-rich-plugin-api", "req": "^0.1.2", "kind": "normal"}
+        entry = add_crate_version.add_version(crate_listing(), "0.0.9", published="x",
+                                              fetcher=self.fetch(deps=(plain,)))
+        self.assertEqual(entry["requires"], {"plugin_api": "^0.1.2"})
+
+    def test_the_written_listing_is_valid(self):
+        # Checked by rs-rich-cli's validator, when this runs inside its
+        # repository (the files are kept in docs/marketplace-repo there).
+        validator = REPO_ROOT.parent.parent / "scripts" / "validate_marketplace.py"
+        if not validator.is_file():
+            self.skipTest("rs-rich-cli's validator is not beside this checkout")
+        listing = crate_listing()
+        listing["versions"][0]["artifact"]["sha256"] = "0" * 64
+        add_crate_version.add_version(listing, "0.0.9", published="2026-10-27",
+                                      fetcher=self.fetch())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mermaid.json"
+            path.write_text(common.dump_listing(listing), encoding="utf-8")
+            run = subprocess.run([sys.executable, str(validator), "--jsonschema", "off",
+                                  str(path)], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
 
 class CheckArtifacts(unittest.TestCase):

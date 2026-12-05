@@ -20,10 +20,13 @@ readme = "README.md"
 documentation = "https://docs.rs/rs-rich-marketplace"
 keywords = ["plugin", "marketplace", "minisign", "rich"]
 categories = ["command-line-interface", "cryptography"]
-include = ["src/**/*", "keys/*.json", "README.md", "LICENSE", "Cargo.toml"]
+# tests/formats: the golden documents the doctests read.
+include = ["src/**/*", "keys/*.json", "tests/formats/**/*", "README.md", "LICENSE", "Cargo.toml"]
 
 [package.metadata.docs.rs]
 all-features = true
+# `HttpsTransport` is marked with the feature it needs (`doc(cfg)`).
+rustdoc-args = ["--cfg", "docsrs"]
 
 [lib]
 name = "rich_marketplace"
@@ -41,10 +44,8 @@ default = ["http"]
 http = ["dep:ureq"]
 
 [dependencies]
-# The host's versions and checks (`PLUGIN_API_VERSION`, `abi::ABI_MAJOR`,
-# `abi::is_supported`, `is_valid_name`), so resolution decides as the
-# loaders do.
-rich-plugin-api.workspace = true
+# No rs-rich-plugin-api: the host passes its versions in (`Host::new`), and
+# the name rule is restated (`util::is_valid_name`; a test checks both agree).
 # `Theme::from_file`, the parser `--theme-file` uses, to check a theme.
 rich.workspace = true
 # Pure-Rust minisign verification (Ed25519 over BLAKE2b-512); no other
@@ -64,6 +65,9 @@ flate2 = { version = "1.1", default-features = false, features = ["rust_backend"
 ureq = { workspace = true, optional = true }
 
 [dev-dependencies]
+# Only to check that what this crate restates (the name rule, the WASM
+# capability kinds a host passes) agrees with the loaders.
+rich-plugin-api.workspace = true
 # Signs the fixture marketplace with the test keys in tests/fixtures/keys.
 minisign = "0.10"
 # The TLS server in tests/https_trust.rs: the rustls ureq already builds on

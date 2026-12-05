@@ -1,4 +1,6 @@
 ❯ rich plugin browse
+rich: note: trusting the marketplace keys in tape-keys.json (from RICH_MARKETPLACE_KEYS; main key 987BBE
+944A6FD30C), not the official keys built into rich
 ? Plugins ›
 ❯ dev  ✓ official  Developer icons: bug, bran… │ Dev micro pack Developer icons: bug, branch, terminal,
   dot  ✓ official  Draws Graphviz DOT graphs … │ package
@@ -13,8 +15,6 @@
   shout  community  Upper-cases text and draw… │ https://github.com/buchochelliq-labs/rs-rich-cli
   solarized  community  Solarized colours for… │ Artifact
   16/16 · ↑↓ move · enter pick · ctrl+e more · esc cancel
-
-
 
 
 

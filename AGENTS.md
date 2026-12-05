@@ -75,11 +75,13 @@ rich-cli ─ ─ ▶ rich-web ──▶ rich-intuituive, rich-embed   (serving t
                                                  rs-rich-embed and the network sit behind rs-rich-web's
                                                  default `server` feature: without it, only its input
                                                  decoder and DOM messages, for the docs playground's wasm)
-             rich-marketplace ──▶ rich-plugin-api, rich   (the plugin marketplace client: the minisign-signed
+             rich-marketplace ──▶ rich        (the plugin marketplace client: the minisign-signed
                                                  index and its key chain, listings, version resolution
-                                                 against the host's plugin API and ABI, verified HTTPS
-                                                 installs and the lockfile; no terminal code. ureq
-                                                 behind its default `http` feature)
+                                                 against the plugin API and ABI the host passes in
+                                                 (no rich-plugin-api edge), verified HTTPS installs and
+                                                 the lockfile; no terminal code. rich only privately,
+                                                 for its theme check. ureq behind its default `http`
+                                                 feature)
              rich-acp                            (the Agent Client Protocol client, Cornacai's protocol layer:
                                                  JSON-RPC over stdio, typed messages, a sandboxed workspace;
                                                  serde only, no crate of ours and no terminal code)

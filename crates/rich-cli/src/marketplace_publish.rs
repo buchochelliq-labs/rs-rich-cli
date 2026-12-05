@@ -123,7 +123,8 @@ pub(super) fn run(options: &Options) -> Outcome<Done> {
         Some(path) => {
             let text =
                 std::fs::read(path).map_err(|e| input(format!("{}: {e}", path.display())))?;
-            Listing::parse(&text).map_err(|e| data(format!("{}: {e}", path.display())))?;
+            Listing::parse_unverified(&text)
+                .map_err(|e| data(format!("{}: {e}", path.display())))?;
             let value: Value = serde_json::from_slice(&text)
                 .map_err(|e| data(format!("{}: {e}", path.display())))?;
             if value["id"] != json!(described.id) || value["kind"] != json!(kind.as_str()) {
@@ -246,7 +247,8 @@ pub(super) fn run(options: &Options) -> Outcome<Done> {
 
     let mut text = serde_json::to_string_pretty(&listing).unwrap_or_default();
     text.push('\n');
-    Listing::parse(text.as_bytes()).map_err(|e| data(format!("the listing is not valid: {e}")))?;
+    Listing::parse_unverified(text.as_bytes())
+        .map_err(|e| data(format!("the listing is not valid: {e}")))?;
     let output = option(options, "output")
         .map(fs_path)
         .or(existing)

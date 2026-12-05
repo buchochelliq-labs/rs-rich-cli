@@ -137,6 +137,8 @@ function unit() {
   same(L.installCommand(byId.mermaid), `cargo add rs-rich-mermaid@=${byId.mermaid.versions[0].version}`, "a crate's cargo add line");
   same(L.installCommand(byId.dot), `cargo add rs-rich-diagram@=${byId.dot.versions[0].version} --features plugin`, "a crate's features");
   same(L.newest(byId.shout).version, "0.2.0", "the newest version not yanked");
+  same(L.requiresText({ plugin_api: "^0.1" }), "rs-rich-plugin-api ^0.1", "listing schema 2's plugin API requirement");
+  same(L.requiresText({ plugin_api: 1 }), "plugin API 1", "listing schema 1's plugin API number");
 
   same(L.authoredBy(byId.textcase), "Authored by rs-rich", "an official package is authored by rs-rich");
   same(L.authoredBy(byId.shout), "Authored by Example Author from github.com/example/rich-shout", "authors, then the repository");

@@ -97,6 +97,26 @@ class SelectionTests(unittest.TestCase):
         version = macros["package"]["version"]
         self.assertEqual(workspace_manifest["workspace"]["dependencies"]["rich-macros"]["version"], f"={version}")
 
+    def test_the_marketplace_is_pinned_exactly(self):
+        # #953 item 10: rs-rich-cli requires rs-rich-marketplace at `=X.Y.Z`.
+        metadata, root = workspace()
+        self.assertEqual(root["workspace"]["dependencies"]["rich-marketplace"]["version"], "=0.0.2")
+        self.assertEqual(release.select("rs-rich-marketplace-v0.0.2", metadata, root),
+                         {"rs-rich-marketplace": "0.0.2"})
+        root["workspace"]["dependencies"]["rich-marketplace"]["version"] = "0.0.2"
+        with self.assertRaisesRegex(ValueError, "workspace dependency rich-marketplace: expected "
+                                                "package rs-rich-marketplace, version =0.0.2"):
+            release.select("rs-rich-marketplace-v0.0.2", metadata, root)
+
+    def test_the_repository_pins_its_marketplace_exactly(self):
+        root = Path(__file__).resolve().parent.parent
+        workspace_manifest = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))
+        marketplace = tomllib.loads(
+            (root / "crates/rich-marketplace/Cargo.toml").read_text(encoding="utf-8"))
+        version = marketplace["package"]["version"]
+        self.assertEqual(workspace_manifest["workspace"]["dependencies"]["rich-marketplace"]["version"],
+                         f"={version}")
+
     def test_a_release_tag_selects_what_the_gate_handed_it_in_order(self):
         metadata, root = workspace()
         wanted = {"rs-rich-ext": "0.0.2", "rs-rich": "0.0.2", "rs-rich-cli": "0.0.2"}

@@ -130,7 +130,8 @@ use rich::{CodeHighlighter, FenceRenderer, Highlighter, Renderable, Text, Theme}
 /// plugins (added with `add_plugin` or linked with [`export_plugin!`]); a
 /// runtime plugin is versioned by the ABI instead ([`abi::ABI_MAJOR`],
 /// [`abi::ABI_MINOR`]). A marketplace listing of a Cargo crate names it as
-/// `requires.plugin_api` (see docs/design/marketplace.md).
+/// `requires.plugin_api` in listing schema 1; schema 2 names the crate
+/// versions instead, as a Cargo requirement (see docs/design/marketplace.md).
 ///
 /// ```
 /// use rich_plugin_api::{is_supported_api_version, PluginMetadata, PLUGIN_API_VERSION};

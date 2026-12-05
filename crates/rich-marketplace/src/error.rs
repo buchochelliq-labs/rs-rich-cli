@@ -1,9 +1,18 @@
 //! The crate's errors: one enum per step, each `#[non_exhaustive]` so a
-//! later release can add a reason without a breaking change.
+//! later release can add a reason without a breaking change. Where a
+//! failure has a cause (an I/O error, the JSON reader's, a transport's), it
+//! is kept as the error's [`source`](std::error::Error::source), shared
+//! (`Arc`) so the error stays `Clone`; those errors are not `PartialEq`.
 
 use std::fmt;
+use std::path::PathBuf;
+use std::sync::Arc;
 
 use crate::keys::KeyId;
+use crate::listing::Kind;
+
+/// A shared cause, kept as an error's source.
+pub(crate) type Cause = Arc<dyn std::error::Error + Send + Sync>;
 
 /// Why a minisign signature was refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,15 +69,19 @@ impl fmt::Display for SignatureError {
 impl std::error::Error for SignatureError {}
 
 /// Why a key or a generation of the key chain was refused.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum KeyChainError {
-    /// This release has no compiled-in keys yet.
-    NoTrustRoot,
     /// Not a minisign public key.
     BadKey(String),
     /// A `keys-N.json` document is malformed.
-    BadKeysFile(String),
+    #[non_exhaustive]
+    BadKeysFile {
+        /// What is wrong.
+        message: String,
+        /// The JSON reader's error, when it failed.
+        source: Option<Arc<dyn std::error::Error + Send + Sync>>,
+    },
     /// A `keys-N.json` format this release does not read.
     UnsupportedSchema(u64),
     /// A rotation's signature failed.
@@ -106,10 +119,7 @@ pub enum KeyChainError {
 impl fmt::Display for KeyChainError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            KeyChainError::NoTrustRoot => f.write_str(
-                "this release has no marketplace keys compiled in; it can only verify with explicit keys",
-            ),
-            KeyChainError::BadKey(message) | KeyChainError::BadKeysFile(message) => {
+            KeyChainError::BadKey(message) | KeyChainError::BadKeysFile { message, .. } => {
                 f.write_str(message)
             }
             KeyChainError::UnsupportedSchema(version) => write!(
@@ -120,7 +130,10 @@ impl fmt::Display for KeyChainError {
                 generation,
                 which,
                 source,
-            } => write!(f, "keys generation {generation}: the {which} signature: {source}"),
+            } => write!(
+                f,
+                "keys generation {generation}: the {which} signature: {source}"
+            ),
             KeyChainError::GenerationOrder { expected, found } => {
                 write!(f, "expected keys generation {expected}, found {found}")
             }
@@ -137,17 +150,30 @@ impl fmt::Display for KeyChainError {
     }
 }
 
+impl KeyChainError {
+    pub(crate) fn bad_keys_file(message: impl Into<String>) -> Self {
+        KeyChainError::BadKeysFile {
+            message: message.into(),
+            source: None,
+        }
+    }
+}
+
 impl std::error::Error for KeyChainError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             KeyChainError::Signature { source, .. } => Some(source),
+            KeyChainError::BadKeysFile {
+                source: Some(source),
+                ..
+            } => Some(source.as_ref()),
             _ => None,
         }
     }
 }
 
 /// Why an index was refused.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum IndexError {
     /// `index.json.minisig` failed.
@@ -155,7 +181,13 @@ pub enum IndexError {
     /// The trusted comment is not `rs-rich-marketplace index serial=N`.
     TrustedComment(String),
     /// `index.json` is not a valid index.
-    Invalid(String),
+    #[non_exhaustive]
+    Invalid {
+        /// What is wrong.
+        message: String,
+        /// The JSON reader's error, when it failed.
+        source: Option<Arc<dyn std::error::Error + Send + Sync>>,
+    },
     /// An index format this release does not read.
     UnsupportedSchema(u64),
     /// The signature names one serial and the index another.
@@ -194,7 +226,7 @@ impl fmt::Display for IndexError {
                     "index.json.minisig: unexpected trusted comment {found:?}"
                 )
             }
-            IndexError::Invalid(message) => write!(f, "index.json: {message}"),
+            IndexError::Invalid { message, .. } => write!(f, "index.json: {message}"),
             IndexError::UnsupportedSchema(version) => write!(
                 f,
                 "index.json: schema_version {version} is not supported; update rs-rich"
@@ -221,21 +253,40 @@ impl fmt::Display for IndexError {
     }
 }
 
+impl IndexError {
+    pub(crate) fn invalid(message: impl Into<String>) -> Self {
+        IndexError::Invalid {
+            message: message.into(),
+            source: None,
+        }
+    }
+}
+
 impl std::error::Error for IndexError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             IndexError::Signature(source) => Some(source),
+            IndexError::Invalid {
+                source: Some(source),
+                ..
+            } => Some(source.as_ref()),
             _ => None,
         }
     }
 }
 
 /// Why a listing was refused.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum ListingError {
     /// Not strict JSON.
-    Json(String),
+    #[non_exhaustive]
+    Json {
+        /// What is wrong.
+        message: String,
+        /// The JSON reader's error, when it failed.
+        source: Option<Arc<dyn std::error::Error + Send + Sync>>,
+    },
     /// A listing format this release does not read.
     UnsupportedSchema(u64),
     /// A kind this release does not know.
@@ -270,7 +321,7 @@ pub enum ListingError {
 impl fmt::Display for ListingError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ListingError::Json(message) => write!(f, "listing: {message}"),
+            ListingError::Json { message, .. } => write!(f, "listing: {message}"),
             ListingError::UnsupportedSchema(version) => write!(
                 f,
                 "listing schema_version {version} is not supported; update rs-rich"
@@ -298,7 +349,17 @@ impl fmt::Display for ListingError {
     }
 }
 
-impl std::error::Error for ListingError {}
+impl std::error::Error for ListingError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            ListingError::Json {
+                source: Some(source),
+                ..
+            } => Some(source.as_ref()),
+            _ => None,
+        }
+    }
+}
 
 /// Why a host cannot use a version.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -311,17 +372,23 @@ pub enum Incompatibility {
         /// This host's ABI, `(major, minor)`.
         host: (u32, u32),
     },
-    /// A WASM capability kind this host does not know (a newer ABI minor).
+    /// A capability kind this host does not know: a WASM one of a newer
+    /// ABI minor, or a crate one a newer release added.
     UnknownCapability {
         /// The kind.
         kind: String,
     },
-    /// A crate built against another plugin API.
+    /// A permission this host does not know, which a newer release added.
+    UnknownPermission {
+        /// The permission.
+        permission: String,
+    },
+    /// A crate built against an rs-rich-plugin-api this host does not have.
     PluginApi {
-        /// The plugin API version it was built against.
-        required: u64,
-        /// This host's `PLUGIN_API_VERSION`.
-        host: u32,
+        /// Its requirement on rs-rich-plugin-api.
+        required: semver::VersionReq,
+        /// The rs-rich-plugin-api version this host is built with.
+        host: semver::Version,
     },
     /// A micro pack of another pack schema.
     MicroSchema {
@@ -351,13 +418,37 @@ impl Incompatibility {
     pub fn needs_newer_host(&self) -> bool {
         match self {
             Incompatibility::Abi { required, host } => required.0 > host.0,
-            Incompatibility::UnknownCapability { .. } => true,
-            Incompatibility::PluginApi { required, host } => *required > u64::from(*host),
+            Incompatibility::UnknownCapability { .. }
+            | Incompatibility::UnknownPermission { .. } => true,
+            Incompatibility::PluginApi { required, host } => *host < lower_bound(required),
             Incompatibility::MicroSchema { required, host }
             | Incompatibility::ThemeFormat { required, host }
             | Incompatibility::Acp { required, host } => required > host,
         }
     }
+}
+
+/// The lowest version `requirement` admits, ignoring pre-releases: the
+/// highest of its comparators' own lower bounds (`<` and `<=` have none).
+fn lower_bound(requirement: &semver::VersionReq) -> semver::Version {
+    use semver::Op;
+    let mut lowest = semver::Version::new(0, 0, 0);
+    for c in &requirement.comparators {
+        let (minor, patch) = (c.minor.unwrap_or(0), c.patch.unwrap_or(0));
+        let bound = match c.op {
+            Op::Less | Op::LessEq => continue,
+            Op::Greater => match (c.minor, c.patch) {
+                (None, _) => semver::Version::new(c.major + 1, 0, 0),
+                (Some(minor), None) => semver::Version::new(c.major, minor + 1, 0),
+                (Some(minor), Some(patch)) => semver::Version::new(c.major, minor, patch + 1),
+            },
+            _ => semver::Version::new(c.major, minor, patch),
+        };
+        if bound > lowest {
+            lowest = bound;
+        }
+    }
+    lowest
 }
 
 impl fmt::Display for Incompatibility {
@@ -374,8 +465,17 @@ impl fmt::Display for Incompatibility {
                     "declares capability kind {kind:?}, which this host does not know"
                 )
             }
+            Incompatibility::UnknownPermission { permission } => {
+                write!(
+                    f,
+                    "asks for permission {permission:?}, which this host does not know"
+                )
+            }
             Incompatibility::PluginApi { required, host } => {
-                write!(f, "needs plugin API {required}, this host has {host}")
+                write!(
+                    f,
+                    "needs rs-rich-plugin-api {required}, this host has {host}"
+                )
             }
             Incompatibility::MicroSchema { required, host } => {
                 write!(
@@ -477,7 +577,7 @@ impl std::error::Error for ResolveError {
 }
 
 /// Why a download failed.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum FetchError {
     /// Not an `https://` URL (or a redirect away from HTTPS).
@@ -504,12 +604,15 @@ pub enum FetchError {
         /// The URL.
         url: String,
     },
-    /// The connection or read failed.
+    /// The connection or read failed. Built with [`FetchError::transport`].
+    #[non_exhaustive]
     Transport {
         /// The URL.
         url: String,
         /// What failed.
         message: String,
+        /// The transport's own error, if it has one.
+        source: Option<Arc<dyn std::error::Error + Send + Sync>>,
     },
 }
 
@@ -522,15 +625,42 @@ impl fmt::Display for FetchError {
             }
             FetchError::Status { url, status } => write!(f, "{url}: HTTP status {status}"),
             FetchError::NotFound { url } => write!(f, "{url}: not found"),
-            FetchError::Transport { url, message } => write!(f, "{url}: {message}"),
+            FetchError::Transport { url, message, .. } => write!(f, "{url}: {message}"),
         }
     }
 }
 
-impl std::error::Error for FetchError {}
+impl FetchError {
+    /// The connection or read of `url` failed with `error`: its message is
+    /// `error`'s, and `error` is its source. For a [`Transport`](crate::Transport)
+    /// implementation.
+    pub fn transport(
+        url: impl Into<String>,
+        error: impl Into<Box<dyn std::error::Error + Send + Sync>>,
+    ) -> Self {
+        let error: Cause = Arc::from(error.into());
+        FetchError::Transport {
+            url: url.into(),
+            message: error.to_string(),
+            source: Some(error),
+        }
+    }
+}
+
+impl std::error::Error for FetchError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            FetchError::Transport {
+                source: Some(source),
+                ..
+            } => Some(source.as_ref()),
+            _ => None,
+        }
+    }
+}
 
 /// Why an artifact failed its check by kind.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum CheckError {
     /// Not a WebAssembly module.
@@ -545,11 +675,24 @@ pub enum CheckError {
         found: String,
     },
     /// The micro pack's archive or `pack.json` is wrong.
-    Pack(String),
+    #[non_exhaustive]
+    Pack {
+        /// What is wrong.
+        message: String,
+        /// The archive reader's or JSON reader's error, when one failed.
+        source: Option<Arc<dyn std::error::Error + Send + Sync>>,
+    },
     /// The theme file does not parse.
-    Theme(String),
-    /// A check supplied by the host failed (the WASM sandbox, say).
-    Host(String),
+    #[non_exhaustive]
+    Theme {
+        /// What is wrong.
+        message: String,
+        /// The theme parser's error, when it failed.
+        source: Option<Arc<dyn std::error::Error + Send + Sync>>,
+    },
+    /// A check supplied by the host failed (the WASM sandbox, say). Built
+    /// with [`CheckError::host`].
+    Host(Arc<dyn std::error::Error + Send + Sync>),
 }
 
 impl fmt::Display for CheckError {
@@ -564,25 +707,63 @@ impl fmt::Display for CheckError {
                 f,
                 "the manifest's {field} is {found}, the listing says {expected}"
             ),
-            CheckError::Pack(message) => write!(f, "micro pack: {message}"),
-            CheckError::Theme(message) => write!(f, "theme: {message}"),
-            CheckError::Host(message) => f.write_str(message),
+            CheckError::Pack { message, .. } => write!(f, "micro pack: {message}"),
+            CheckError::Theme { message, .. } => write!(f, "theme: {message}"),
+            CheckError::Host(error) => error.fmt(f),
         }
     }
 }
 
-impl std::error::Error for CheckError {}
+impl CheckError {
+    /// A host's own check failed with `error` (an error, or a message):
+    /// it is shown as `error` is, and its source is `error`'s.
+    pub fn host(error: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        CheckError::Host(Arc::from(error.into()))
+    }
+
+    pub(crate) fn pack(message: impl Into<String>, source: Option<Cause>) -> Self {
+        CheckError::Pack {
+            message: message.into(),
+            source,
+        }
+    }
+
+    pub(crate) fn theme(message: impl Into<String>, source: Option<Cause>) -> Self {
+        CheckError::Theme {
+            message: message.into(),
+            source,
+        }
+    }
+}
+
+impl std::error::Error for CheckError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            CheckError::Pack {
+                source: Some(source),
+                ..
+            }
+            | CheckError::Theme {
+                source: Some(source),
+                ..
+            } => Some(source.as_ref()),
+            // Shown as the host's error is, so its cause is the next link.
+            CheckError::Host(error) => error.source(),
+            _ => None,
+        }
+    }
+}
 
 /// Why the lockfile, or a file it records, was refused.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum LockfileError {
     /// Reading or writing failed.
     Io {
         /// The file's path.
-        path: String,
+        path: PathBuf,
         /// What failed.
-        message: String,
+        source: Arc<std::io::Error>,
     },
     /// The lockfile is malformed.
     Invalid(String),
@@ -595,7 +776,7 @@ pub enum LockfileError {
         /// The package id.
         id: String,
         /// Where it should be.
-        path: String,
+        path: PathBuf,
     },
     /// The installed file changed on disk: it is not loaded.
     Mismatch {
@@ -611,7 +792,7 @@ pub enum LockfileError {
 impl fmt::Display for LockfileError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            LockfileError::Io { path, message } => write!(f, "{path}: {message}"),
+            LockfileError::Io { path, source } => write!(f, "{}: {source}", path.display()),
             LockfileError::Invalid(message) => write!(f, "lockfile: {message}"),
             LockfileError::UnsupportedSchema(version) => write!(
                 f,
@@ -619,7 +800,7 @@ impl fmt::Display for LockfileError {
             ),
             LockfileError::NotInstalled(id) => write!(f, "{id} is not installed"),
             LockfileError::Missing { id, path } => {
-                write!(f, "{id}: the installed file {path} is missing")
+                write!(f, "{id}: the installed file {} is missing", path.display())
             }
             LockfileError::Mismatch {
                 id,
@@ -633,18 +814,34 @@ impl fmt::Display for LockfileError {
     }
 }
 
-impl std::error::Error for LockfileError {}
+impl std::error::Error for LockfileError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            LockfileError::Io { source, .. } => Some(source.as_ref()),
+            _ => None,
+        }
+    }
+}
 
 /// Why an install failed. Nothing is written unless every check passed.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum InstallError {
-    /// A crate, which is listed only.
+    /// A crate or an agent, which is listed only.
     NotInstallable {
         /// The package id.
         id: String,
         /// Its kind.
-        kind: &'static str,
+        kind: Kind,
+    },
+    /// The listing was read through another index than the one given.
+    OtherIndex {
+        /// The package id.
+        id: String,
+        /// The serial of the index the listing was read through.
+        listing_serial: u64,
+        /// The serial of the index given.
+        index_serial: u64,
     },
     /// The index is not usable (expired, say).
     Index(IndexError),
@@ -678,11 +875,16 @@ impl fmt::Display for InstallError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             InstallError::NotInstallable { id, kind } => {
-                write!(
-                    f,
-                    "{id} is a {kind}, which is listed only and never installed"
-                )
+                write!(f, "{id} ({kind}) is listed only and never installed")
             }
+            InstallError::OtherIndex {
+                id,
+                listing_serial,
+                index_serial,
+            } => write!(
+                f,
+                "{id}: the listing was read through index serial {listing_serial}, not the index given (serial {index_serial})"
+            ),
             InstallError::Index(e) => e.fmt(f),
             InstallError::Listing(e) => e.fmt(f),
             InstallError::Resolve(e) => e.fmt(f),
@@ -701,15 +903,17 @@ impl fmt::Display for InstallError {
     }
 }
 
+/// The wrapping variants are transparent: shown as the error they wrap,
+/// whose own source is theirs, so a chain does not say it twice.
 impl std::error::Error for InstallError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            InstallError::Index(e) => Some(e),
-            InstallError::Listing(e) => Some(e),
-            InstallError::Resolve(e) => Some(e),
-            InstallError::Fetch(e) => Some(e),
-            InstallError::Check(e) => Some(e),
-            InstallError::Lockfile(e) => Some(e),
+            InstallError::Index(e) => e.source(),
+            InstallError::Listing(e) => e.source(),
+            InstallError::Resolve(e) => e.source(),
+            InstallError::Fetch(e) => e.source(),
+            InstallError::Check(e) => e.source(),
+            InstallError::Lockfile(e) => e.source(),
             _ => None,
         }
     }
@@ -748,5 +952,98 @@ impl From<CheckError> for InstallError {
 impl From<LockfileError> for InstallError {
     fn from(e: LockfileError) -> Self {
         InstallError::Lockfile(e)
+    }
+}
+
+/// Why `agents.json` was refused. An entry that breaks its listing's rules
+/// is not an error: it is left out (see
+/// [`AgentList::skipped`](crate::AgentList::skipped)).
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub enum AgentsError {
+    /// Reading or writing the file failed.
+    Io {
+        /// The file's path.
+        path: PathBuf,
+        /// What failed.
+        source: Arc<std::io::Error>,
+    },
+    /// The file is not an agents list (not JSON, say).
+    Invalid(String),
+    /// An `agents.json` format this release does not read.
+    UnsupportedSchema(u64),
+}
+
+impl fmt::Display for AgentsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            AgentsError::Io { path, source } => write!(f, "{}: {source}", path.display()),
+            AgentsError::Invalid(message) => write!(f, "agents.json: {message}"),
+            AgentsError::UnsupportedSchema(version) => write!(
+                f,
+                "agents.json schema_version {version} is not supported; update rs-rich"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for AgentsError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            AgentsError::Io { source, .. } => Some(source.as_ref()),
+            _ => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::error::Error;
+
+    use super::*;
+
+    #[test]
+    fn causes_are_kept_as_sources_and_said_once() {
+        let json = crate::listing::Listing::parse_unverified(b"{").unwrap_err();
+        assert!(matches!(json, ListingError::Json { .. }));
+        assert!(json.source().is_some());
+
+        let io = LockfileError::Io {
+            path: PathBuf::from("/x/marketplace.lock.json"),
+            source: Arc::new(std::io::Error::other("disk full")),
+        };
+        assert_eq!(io.to_string(), "/x/marketplace.lock.json: disk full");
+        assert_eq!(io.source().unwrap().to_string(), "disk full");
+        // Wrapped, it is shown as the inner error, whose source is next.
+        let install = InstallError::from(io.clone());
+        assert_eq!(install.to_string(), io.to_string());
+        assert_eq!(install.source().unwrap().to_string(), "disk full");
+
+        let fetch = FetchError::transport("https://e.test/a", std::io::Error::other("reset"));
+        assert_eq!(fetch.to_string(), "https://e.test/a: reset");
+        assert_eq!(fetch.source().unwrap().to_string(), "reset");
+
+        let host = CheckError::host("the module does not load");
+        assert_eq!(host.to_string(), "the module does not load");
+        let chained = CheckError::host(InstallError::from(io));
+        assert_eq!(chained.source().unwrap().to_string(), "disk full");
+
+        let theme = crate::check::check_theme(b"no styles here").unwrap_err();
+        assert!(matches!(theme, CheckError::Theme { .. }));
+        assert!(theme.source().is_some());
+        let pack = crate::check::check_pack_json(b"not a zip", "a", "1.0.0").unwrap_err();
+        assert!(pack.source().is_some());
+    }
+
+    #[test]
+    fn not_installable_names_its_kind() {
+        let error = InstallError::NotInstallable {
+            id: "echo".into(),
+            kind: Kind::Agent,
+        };
+        assert_eq!(
+            error.to_string(),
+            "echo (agent) is listed only and never installed"
+        );
     }
 }

@@ -8,8 +8,8 @@
   "additionalProperties": false,
   "properties": {
     "schema_version": {
-      "description": "The listing format's version. This schema is version 1.",
-      "const": 1
+      "description": "The listing format's version. This schema describes versions 1 and 2, which differ only in a crate's requires.plugin_api: an integer in 1, a Cargo version requirement in 2. A crate's listing is written in 2, every other kind's in 1, which every client reads.",
+      "enum": [1, 2]
     },
     "id": {
       "description": "The package's marketplace id, unique across every kind. The plugin name rule: lowercase letters, digits, '-', '_' and '.', starting with a letter or digit, at most 64 bytes.",
@@ -86,6 +86,11 @@
   },
   "allOf": [
     {
+      "if": {"properties": {"schema_version": {"const": 1}}, "required": ["schema_version"]},
+      "then": {"properties": {"versions": {"items": {"properties": {"requires": {"properties": {"plugin_api": {"$ref": "#/$defs/plugin_api_number"}}}}}}}},
+      "else": {"properties": {"versions": {"items": {"properties": {"requires": {"properties": {"plugin_api": {"$ref": "#/$defs/plugin_api_requirement"}}}}}}}}
+    },
+    {
       "if": {"properties": {"kind": {"const": "crate"}}, "required": ["kind"]},
       "then": {
         "required": ["crate"],
@@ -144,7 +149,7 @@
           "additionalProperties": false,
           "properties": {
             "abi": {"description": "The runtime plugin ABI, MAJOR.MINOR (rich_plugin_api::abi::ABI_MAJOR and ABI_MINOR).", "type": "string", "pattern": "^(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})$"},
-            "plugin_api": {"description": "rich_plugin_api::PLUGIN_API_VERSION.", "type": "integer", "minimum": 1},
+            "plugin_api": {"description": "What a crate needs of rs-rich-plugin-api. Schema 2: a Cargo version requirement on the rs-rich-plugin-api crate it is built against (\"^0.1\"). Schema 1: the integer rich_plugin_api::PLUGIN_API_VERSION, which changes exactly when that crate's Cargo major does and is read as the crate versions it stood for: 1 as ^0.0, 2 as ^0.1, N from 3 as ^(N - 2).", "type": ["integer", "string"]},
             "micro_schema": {"description": "The pack.json schema_version (rich_micro::package::SCHEMA_VERSION).", "type": "integer", "minimum": 1},
             "theme_format": {"description": "The theme file format; 1 is upstream rich's [styles] INI file.", "type": "integer", "minimum": 1},
             "acp": {"description": "The Agent Client Protocol version the agent speaks (rich_marketplace::ACP_VERSION).", "type": "integer", "minimum": 1}
@@ -185,6 +190,18 @@
       "if": {"properties": {"yanked": {"const": true}}, "required": ["yanked"]},
       "then": {"required": ["yank_reason"]},
       "else": {"not": {"required": ["yank_reason"]}}
+    },
+    "plugin_api_number": {
+      "description": "Schema 1's plugin_api: rich_plugin_api::PLUGIN_API_VERSION.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "plugin_api_requirement": {
+      "description": "Schema 2's plugin_api: a Cargo version requirement on rs-rich-plugin-api, one or more comparators separated by commas (\"^0.1\", \">=0.1.2, <0.3\"). \"*\" alone is refused: it says nothing.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^\\s*(=|>=|<=|>|<|~|\\^)?\\s*(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*|\\*)){0,2}(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?\\s*(,\\s*(=|>=|<=|>|<|~|\\^)?\\s*(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*|\\*)){0,2}(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?\\s*)*$"
     },
     "crate_version": {
       "properties": {

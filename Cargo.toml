@@ -45,7 +45,11 @@ rich-ratatui = { package = "rs-rich-ratatui", path = "crates/rich-ratatui", vers
 rich-intuituive = { package = "rs-rich-intuituive", path = "crates/rich-intuituive", version = "0.1.0" }
 rich-web = { package = "rs-rich-web", path = "crates/rich-web", version = "0.1.0" }
 rich-embed = { package = "rs-rich-embed", path = "crates/rich-embed", version = "0.1.0" }
-rich-marketplace = { package = "rs-rich-marketplace", path = "crates/rich-marketplace", version = "0.1.0", default-features = false }
+# Exact (`=`): rs-rich-cli uses rs-rich-marketplace's `__private` modules
+# (its redirect and TLS helpers, which name ureq types and are outside
+# SemVer), so it requires the one it was released with (#953 item 10).
+# Cornacai shares the requirement. scripts/release.py checks the pin.
+rich-marketplace = { package = "rs-rich-marketplace", path = "crates/rich-marketplace", version = "=0.1.0", default-features = false }
 rich-acp = { package = "rs-rich-acp", path = "crates/rich-acp", version = "0.1.0" }
 # Cargo's default caret requirement treats 0.0.x specially: `version = "0.0.2"`
 # means >=0.0.2,<0.0.3, not >=0.0.2,<0.1.0. Therefore any internal crate bump

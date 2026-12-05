@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "packages": {
+    "shout": {
+      "kind": "wasm-plugin",
+      "version": "0.2.0",
+      "tier": "community",
+      "url": "https://example.test/releases/shout-0.2.0.wasm",
+      "sha256": "74d220441e0f46ec95cf18bda19f9e82217e2d5d648914eb35b963b6a1639a0b",
+      "size": 21,
+      "index_serial": 7,
+      "path": "shout/shout-0.2.0.wasm"
+    },
+    "solarized": {
+      "kind": "theme",
+      "version": "1.2.0",
+      "tier": "community",
+      "url": "https://example.test/releases/solarized.ini",
+      "sha256": "49d01927fe426bd708961f9e6fe23bfedf2532ce6cc9d7a0c1430e0cef6701b6",
+      "size": 44,
+      "index_serial": 7,
+      "path": "solarized/solarized-1.2.0.ini"
+    }
+  }
+}

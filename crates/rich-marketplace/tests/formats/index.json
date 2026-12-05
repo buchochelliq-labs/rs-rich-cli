@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "serial": 7,
+  "generated": "2026-10-01T00:00:00Z",
+  "expires": "2026-11-01T00:00:00Z",
+  "listings": {
+    "lumis": {
+      "path": "packages/lumis.json",
+      "sha256": "2038d3c848a76ef27e97188ac39de9fd63b8888c3108309c3ee3127aa7f406d6"
+    },
+    "solarized": {
+      "path": "packages/solarized.json",
+      "sha256": "cb04f70a71e0e7de72ae33d222ff45dcdabd4b9cba256e5ed1b7786b8951ccf1"
+    }
+  }
+}

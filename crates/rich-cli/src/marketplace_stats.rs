@@ -67,9 +67,13 @@ fn fetch_remote(url: &str) -> Option<Vec<u8>> {
     // The system's certificates (the bundled roots only without a store);
     // redirects (three at most) followed one request at a time.
     // STATS_TIMEOUT is for the whole chain, its body included.
-    let mut response =
-        rich_marketplace::redirect::get_following(url, 3, true, STATS_TIMEOUT, |hop, deadline| {
-            rich_marketplace::tls::with_fallback(|trust| {
+    let mut response = rich_marketplace::__private::redirect::get_following(
+        url,
+        3,
+        true,
+        STATS_TIMEOUT,
+        |hop, deadline| {
+            rich_marketplace::__private::tls::with_fallback(|trust| {
                 let config = ureq::Agent::config_builder()
                     .https_only(true)
                     .max_redirects(0)
@@ -79,8 +83,9 @@ fn fetch_remote(url: &str) -> Option<Vec<u8>> {
                     .build();
                 ureq::Agent::new_with_config(config).get(hop).call()
             })
-        })
-        .ok()?;
+        },
+    )
+    .ok()?;
     let mut body = Vec::new();
     response
         .body_mut()

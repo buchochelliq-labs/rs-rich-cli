@@ -2,13 +2,16 @@
 //! only grows, and an expiry, signed by the current main key.
 
 use std::collections::BTreeMap;
+use std::ops::Deref;
 use std::time::SystemTime;
+
+use semver::Version;
 
 use serde_json::Value;
 
 use crate::error::{IndexError, ListingError};
 use crate::keys::{KeyId, KeySet, ParsedSignature};
-use crate::listing::Listing;
+use crate::listing::{ListedVersion, Listing};
 use crate::util::{is_lower_hex, parse_json, parse_timestamp, sha256_hex, unix_seconds};
 
 /// The only index format this release reads.
@@ -29,12 +32,133 @@ pub struct AcceptedIndex {
 
 /// One listing the index names.
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[non_exhaustive]
 pub struct IndexEntry {
+    path: String,
+    sha256: String,
+}
+
+impl IndexEntry {
     /// `packages/<id>.json`, relative to the index.
-    pub path: String,
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
     /// The listing file's SHA-256, lowercase hex.
-    pub sha256: String,
+    pub fn sha256(&self) -> &str {
+        &self.sha256
+    }
+}
+
+/// A listing read through a [`VerifiedIndex`]: its bytes hash to what the
+/// index records and it is filed under its own id. Only
+/// [`VerifiedIndex::read_listing`] makes one, and nothing changes it, so an
+/// installer or the agents list that takes one (through a
+/// [`VerifiedVersion`]) knows the listing is the one the index pinned.
+///
+/// It reads as the [`Listing`] it holds. A [`Listing`] from
+/// [`Listing::parse_unverified`] is not one, and does not install:
+///
+/// ```compile_fail
+/// # use rich_marketplace::{Installer, Listing, VerifiedIndex, Transport};
+/// # fn f(index: &VerifiedIndex, installer: Installer<impl Transport>, bytes: &[u8]) {
+/// let draft = Listing::parse_unverified(bytes).unwrap();
+/// let version = &draft.versions()[0];
+/// installer.install(index, version, std::time::SystemTime::now());
+/// # }
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VerifiedListing {
+    listing: Listing,
+    index_serial: u64,
+    index_sha256: String,
+}
+
+impl VerifiedListing {
+    /// The listing.
+    pub fn listing(&self) -> &Listing {
+        &self.listing
+    }
+
+    /// The serial of the index it was read through.
+    pub fn index_serial(&self) -> u64 {
+        self.index_serial
+    }
+
+    /// The SHA-256 of the index it was read through.
+    pub fn index_sha256(&self) -> &str {
+        &self.index_sha256
+    }
+
+    /// The listed version equal to `version` by SemVer precedence.
+    pub fn version(&self, version: &Version) -> Option<VerifiedVersion<'_>> {
+        self.listing
+            .version(version)
+            .map(|v| VerifiedVersion::new(self, v))
+    }
+
+    /// Every version ever listed, newest first.
+    pub fn verified_versions(&self) -> impl Iterator<Item = VerifiedVersion<'_>> {
+        self.listing
+            .versions()
+            .iter()
+            .map(|v| VerifiedVersion::new(self, v))
+    }
+}
+
+#[cfg(test)]
+impl VerifiedListing {
+    /// A listing as if read through `index`, for the crate's own tests.
+    pub(crate) fn for_tests(listing: Listing, index: &VerifiedIndex) -> Self {
+        VerifiedListing {
+            listing,
+            index_serial: index.serial,
+            index_sha256: index.sha256.clone(),
+        }
+    }
+}
+
+impl Deref for VerifiedListing {
+    type Target = Listing;
+
+    fn deref(&self) -> &Listing {
+        &self.listing
+    }
+}
+
+/// One version of a [`VerifiedListing`], borrowed from it: what
+/// [`resolve`](crate::resolve) and [`VerifiedListing::version`] return, and
+/// what [`Installer::install`](crate::Installer::install) and
+/// [`AgentList::add`](crate::AgentList::add) take.
+///
+/// It reads as the [`ListedVersion`] it holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VerifiedVersion<'a> {
+    listing: &'a VerifiedListing,
+    version: &'a ListedVersion,
+}
+
+impl<'a> VerifiedVersion<'a> {
+    pub(crate) fn new(listing: &'a VerifiedListing, version: &'a ListedVersion) -> Self {
+        VerifiedVersion { listing, version }
+    }
+
+    /// The verified listing it is a version of.
+    pub fn listing(&self) -> &'a VerifiedListing {
+        self.listing
+    }
+
+    /// The version itself.
+    pub fn listed(&self) -> &'a ListedVersion {
+        self.version
+    }
+}
+
+impl Deref for VerifiedVersion<'_> {
+    type Target = ListedVersion;
+
+    fn deref(&self) -> &ListedVersion {
+        self.version
+    }
 }
 
 /// An index whose signature, key, serial, schema and expiry were checked.
@@ -57,6 +181,39 @@ pub struct VerifiedIndex {
 /// `schema_version` and shape, that the serials agree, the serial against
 /// `last` (the last index accepted: an older serial, or the same serial with
 /// other bytes, is refused), and the expiry against `now`.
+///
+/// # Security
+///
+/// `last: None` skips the rollback check: use it only for a marketplace
+/// never opened before, and keep [`VerifiedIndex::accepted`] to pass next
+/// time (rs-rich-cli keeps one per trust root). `now` is the caller's
+/// clock: a host passes `SystemTime::now()`; a past time accepts an index
+/// that has expired.
+///
+/// ```
+/// # let read = |name: &str| {
+/// #     std::fs::read(format!("{}/tests/formats/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+/// # };
+/// use std::time::{Duration, UNIX_EPOCH};
+/// use rich_marketplace::{verify_index, IndexError, KeySet};
+///
+/// let keys = KeySet::from_json(&read("keys/keys-1.json")).unwrap();
+/// let (bytes, signature) = (read("index.json"), String::from_utf8(read("index.json.minisig")).unwrap());
+/// let now = UNIX_EPOCH + Duration::from_secs(1_792_540_800); // 2026-10-21
+/// let index = verify_index(&keys, &bytes, &signature, None, now)?;
+/// assert_eq!(index.serial(), 7);
+///
+/// // Remembered, it refuses an older index next time; and an index is
+/// // refused once it expires.
+/// let last = index.accepted();
+/// assert!(verify_index(&keys, &bytes, &signature, Some(&last), now).is_ok());
+/// let later = UNIX_EPOCH + Duration::from_secs(1_793_577_600); // 2026-11-02
+/// assert!(matches!(
+///     verify_index(&keys, &bytes, &signature, Some(&last), later),
+///     Err(IndexError::Expired { .. })
+/// ));
+/// # Ok::<(), IndexError>(())
+/// ```
 pub fn verify_index(
     keys: &KeySet,
     index_bytes: &[u8],
@@ -112,8 +269,11 @@ pub fn verify_index(
 }
 
 fn parse_index(bytes: &[u8]) -> Result<VerifiedIndex, IndexError> {
-    let invalid = |message: String| IndexError::Invalid(message);
-    let value = parse_json(bytes).map_err(invalid)?;
+    let invalid = |message: String| IndexError::invalid(message);
+    let value = parse_json(bytes).map_err(|e| IndexError::Invalid {
+        message: e.message,
+        source: e.source,
+    })?;
     let map = value
         .as_object()
         .ok_or_else(|| invalid("not a JSON object".into()))?;
@@ -154,7 +314,7 @@ fn parse_index(bytes: &[u8]) -> Result<VerifiedIndex, IndexError> {
     let mut listings = BTreeMap::new();
     for (id, entry) in entries {
         let at = format!("listings.{id}");
-        if !rich_plugin_api::is_valid_name(id) {
+        if !crate::util::is_valid_name(id) {
             return Err(invalid(format!("{at}: not a valid package id")));
         }
         let entry = entry
@@ -189,6 +349,31 @@ fn parse_index(bytes: &[u8]) -> Result<VerifiedIndex, IndexError> {
         key_id: KeyId::from_bytes([0; 8]),
         listings,
     })
+}
+
+#[cfg(test)]
+impl VerifiedIndex {
+    /// An index at `serial` naming `ids`, for the crate's own tests.
+    pub(crate) fn for_tests<'a>(serial: u64, ids: impl IntoIterator<Item = &'a str>) -> Self {
+        VerifiedIndex {
+            serial,
+            generated: "2026-10-01T00:00:00Z".into(),
+            expires: "2999-01-01T00:00:00Z".into(),
+            expires_at: i64::MAX,
+            sha256: "0".repeat(64),
+            key_id: KeyId::from_bytes([0; 8]),
+            listings: ids
+                .into_iter()
+                .map(|id| {
+                    let entry = IndexEntry {
+                        path: format!("packages/{id}.json"),
+                        sha256: "0".repeat(64),
+                    };
+                    (id.to_string(), entry)
+                })
+                .collect(),
+        }
+    }
 }
 
 impl VerifiedIndex {
@@ -237,6 +422,10 @@ impl VerifiedIndex {
 
     /// Refuse an index past its expiry, for anything that resolves or
     /// installs. Loading what is installed never needs this.
+    ///
+    /// # Security
+    ///
+    /// `now` is the caller's clock; a host passes `SystemTime::now()`.
     pub fn check_fresh(&self, now: SystemTime) -> Result<(), IndexError> {
         if unix_seconds(now) >= self.expires_at {
             return Err(IndexError::Expired {
@@ -248,8 +437,32 @@ impl VerifiedIndex {
 
     /// Read the listing filed as `id` from its file's bytes: its SHA-256
     /// against the index, then the format and the rules beyond the schema,
-    /// then that its `id` is `id`.
-    pub fn read_listing(&self, id: &str, bytes: &[u8]) -> Result<Listing, ListingError> {
+    /// then that its `id` is `id`. The only way to make a
+    /// [`VerifiedListing`].
+    ///
+    /// ```
+    /// # let read = |name: &str| {
+    /// #     std::fs::read(format!("{}/tests/formats/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+    /// # };
+    /// # use std::time::{Duration, UNIX_EPOCH};
+    /// # use rich_marketplace::{verify_index, KeySet};
+    /// # let keys = KeySet::from_json(&read("keys/keys-1.json")).unwrap();
+    /// # let signature = String::from_utf8(read("index.json.minisig")).unwrap();
+    /// # let now = UNIX_EPOCH + Duration::from_secs(1_792_540_800);
+    /// # let index = verify_index(&keys, &read("index.json"), &signature, None, now).unwrap();
+    /// use rich_marketplace::{Kind, ListingError};
+    ///
+    /// let listing = index.read_listing("lumis", &read("packages/lumis.json"))?;
+    /// assert_eq!(listing.kind(), Kind::Crate);
+    /// assert_eq!(listing.index_serial(), index.serial());
+    /// // Other bytes than the index pinned are refused.
+    /// assert!(matches!(
+    ///     index.read_listing("lumis", &read("packages/solarized.json")),
+    ///     Err(ListingError::HashMismatch { .. })
+    /// ));
+    /// # Ok::<(), ListingError>(())
+    /// ```
+    pub fn read_listing(&self, id: &str, bytes: &[u8]) -> Result<VerifiedListing, ListingError> {
         let entry = self
             .entry(id)
             .ok_or_else(|| ListingError::NotInIndex(id.to_string()))?;
@@ -261,13 +474,17 @@ impl VerifiedIndex {
                 actual,
             });
         }
-        let listing = Listing::parse(bytes)?;
-        if listing.id != id {
+        let listing = Listing::parse_unverified(bytes)?;
+        if listing.id() != id {
             return Err(ListingError::IdMismatch {
                 filed: id.to_string(),
-                found: listing.id,
+                found: listing.id().to_string(),
             });
         }
-        Ok(listing)
+        Ok(VerifiedListing {
+            listing,
+            index_serial: self.serial,
+            index_sha256: self.sha256.clone(),
+        })
     }
 }

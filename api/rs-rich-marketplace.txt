@@ -1,102 +1,58 @@
 pub mod rich_marketplace
 pub use rich_marketplace::semver
-pub mod rich_marketplace::redirect
-pub struct rich_marketplace::redirect::Deadline(_)
-impl rich_marketplace::redirect::Deadline
-pub fn rich_marketplace::redirect::Deadline::after(core::time::Duration) -> rich_marketplace::redirect::Deadline
-pub fn rich_marketplace::redirect::Deadline::remaining(&self) -> core::result::Result<core::time::Duration, ureq::error::Error>
-impl core::clone::Clone for rich_marketplace::redirect::Deadline
-pub fn rich_marketplace::redirect::Deadline::clone(&self) -> rich_marketplace::redirect::Deadline
-impl core::fmt::Debug for rich_marketplace::redirect::Deadline
-pub fn rich_marketplace::redirect::Deadline::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for rich_marketplace::redirect::Deadline
-impl core::marker::Freeze for rich_marketplace::redirect::Deadline
-impl core::marker::Send for rich_marketplace::redirect::Deadline
-impl core::marker::Sync for rich_marketplace::redirect::Deadline
-impl core::marker::Unpin for rich_marketplace::redirect::Deadline
-impl core::marker::UnsafeUnpin for rich_marketplace::redirect::Deadline
-impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::redirect::Deadline
-impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::redirect::Deadline
-pub fn rich_marketplace::redirect::get_following<E>(&str, u32, bool, core::time::Duration, impl core::ops::function::FnMut(&str, rich_marketplace::redirect::Deadline) -> core::result::Result<http::response::Response<ureq::body::Body>, E>) -> core::result::Result<http::response::Response<ureq::body::Body>, E> where E: core::convert::From<ureq::error::Error>
-pub fn rich_marketplace::redirect::resolve_location(&str, &str) -> core::option::Option<alloc::string::String>
-pub mod rich_marketplace::tls
-#[non_exhaustive] pub enum rich_marketplace::tls::Trust
-pub rich_marketplace::tls::Trust::Bundled
-pub rich_marketplace::tls::Trust::System
-impl rich_marketplace::tls::Trust
-pub const rich_marketplace::tls::Trust::ORDER: [rich_marketplace::tls::Trust; 2]
-pub fn rich_marketplace::tls::Trust::describe(self) -> &'static str
-pub fn rich_marketplace::tls::Trust::tls_config(self) -> ureq::tls::TlsConfig
-impl core::clone::Clone for rich_marketplace::tls::Trust
-pub fn rich_marketplace::tls::Trust::clone(&self) -> rich_marketplace::tls::Trust
-impl core::cmp::Eq for rich_marketplace::tls::Trust
-impl core::cmp::PartialEq for rich_marketplace::tls::Trust
-pub fn rich_marketplace::tls::Trust::eq(&self, &rich_marketplace::tls::Trust) -> bool
-impl core::fmt::Debug for rich_marketplace::tls::Trust
-pub fn rich_marketplace::tls::Trust::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_marketplace::tls::Trust
-pub fn rich_marketplace::tls::Trust::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for rich_marketplace::tls::Trust
-impl core::marker::StructuralPartialEq for rich_marketplace::tls::Trust
-impl core::marker::Freeze for rich_marketplace::tls::Trust
-impl core::marker::Send for rich_marketplace::tls::Trust
-impl core::marker::Sync for rich_marketplace::tls::Trust
-impl core::marker::Unpin for rich_marketplace::tls::Trust
-impl core::marker::UnsafeUnpin for rich_marketplace::tls::Trust
-impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::tls::Trust
-impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::tls::Trust
-pub struct rich_marketplace::tls::TrustError
-pub rich_marketplace::tls::TrustError::bundled: core::option::Option<alloc::boxed::Box<ureq::error::Error>>
-pub rich_marketplace::tls::TrustError::system: alloc::boxed::Box<ureq::error::Error>
-impl rich_marketplace::tls::TrustError
-pub fn rich_marketplace::tls::TrustError::into_last(self) -> ureq::error::Error
-pub fn rich_marketplace::tls::TrustError::last(&self) -> &ureq::error::Error
-impl core::convert::From<ureq::error::Error> for rich_marketplace::tls::TrustError
-pub fn rich_marketplace::tls::TrustError::from(ureq::error::Error) -> Self
-impl core::error::Error for rich_marketplace::tls::TrustError
-pub fn rich_marketplace::tls::TrustError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
-impl core::fmt::Debug for rich_marketplace::tls::TrustError
-pub fn rich_marketplace::tls::TrustError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for rich_marketplace::tls::TrustError
-pub fn rich_marketplace::tls::TrustError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Freeze for rich_marketplace::tls::TrustError
-impl core::marker::Send for rich_marketplace::tls::TrustError
-impl core::marker::Sync for rich_marketplace::tls::TrustError
-impl core::marker::Unpin for rich_marketplace::tls::TrustError
-impl core::marker::UnsafeUnpin for rich_marketplace::tls::TrustError
-impl !core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::tls::TrustError
-impl !core::panic::unwind_safe::UnwindSafe for rich_marketplace::tls::TrustError
-pub fn rich_marketplace::tls::may_be_trust(&ureq::error::Error) -> bool
-pub fn rich_marketplace::tls::with_fallback<T>(impl core::ops::function::FnMut(rich_marketplace::tls::Trust) -> core::result::Result<T, ureq::error::Error>) -> core::result::Result<T, rich_marketplace::tls::TrustError>
+#[non_exhaustive] pub enum rich_marketplace::AgentsError
+pub rich_marketplace::AgentsError::Invalid(alloc::string::String)
+pub rich_marketplace::AgentsError::Io
+pub rich_marketplace::AgentsError::Io::path: std::path::PathBuf
+pub rich_marketplace::AgentsError::Io::source: alloc::sync::Arc<std::io::error::Error>
+pub rich_marketplace::AgentsError::UnsupportedSchema(u64)
+impl core::clone::Clone for rich_marketplace::AgentsError
+pub fn rich_marketplace::AgentsError::clone(&self) -> rich_marketplace::AgentsError
+impl core::error::Error for rich_marketplace::AgentsError
+pub fn rich_marketplace::AgentsError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Debug for rich_marketplace::AgentsError
+pub fn rich_marketplace::AgentsError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_marketplace::AgentsError
+pub fn rich_marketplace::AgentsError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for rich_marketplace::AgentsError
+impl core::marker::Send for rich_marketplace::AgentsError
+impl core::marker::Sync for rich_marketplace::AgentsError
+impl core::marker::Unpin for rich_marketplace::AgentsError
+impl core::marker::UnsafeUnpin for rich_marketplace::AgentsError
+impl !core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::AgentsError
+impl !core::panic::unwind_safe::UnwindSafe for rich_marketplace::AgentsError
 #[non_exhaustive] pub enum rich_marketplace::CheckError
-pub rich_marketplace::CheckError::Host(alloc::string::String)
+pub rich_marketplace::CheckError::Host(alloc::sync::Arc<(dyn core::error::Error + core::marker::Send + core::marker::Sync)>)
 pub rich_marketplace::CheckError::ManifestMismatch
 pub rich_marketplace::CheckError::ManifestMismatch::expected: alloc::string::String
 pub rich_marketplace::CheckError::ManifestMismatch::field: &'static str
 pub rich_marketplace::CheckError::ManifestMismatch::found: alloc::string::String
 pub rich_marketplace::CheckError::NotWasm
-pub rich_marketplace::CheckError::Pack(alloc::string::String)
-pub rich_marketplace::CheckError::Theme(alloc::string::String)
+#[non_exhaustive] pub rich_marketplace::CheckError::Pack
+pub rich_marketplace::CheckError::Pack::message: alloc::string::String
+pub rich_marketplace::CheckError::Pack::source: core::option::Option<alloc::sync::Arc<(dyn core::error::Error + core::marker::Send + core::marker::Sync)>>
+#[non_exhaustive] pub rich_marketplace::CheckError::Theme
+pub rich_marketplace::CheckError::Theme::message: alloc::string::String
+pub rich_marketplace::CheckError::Theme::source: core::option::Option<alloc::sync::Arc<(dyn core::error::Error + core::marker::Send + core::marker::Sync)>>
+impl rich_marketplace::CheckError
+pub fn rich_marketplace::CheckError::host(impl core::convert::Into<alloc::boxed::Box<(dyn core::error::Error + core::marker::Send + core::marker::Sync)>>) -> Self
 impl core::clone::Clone for rich_marketplace::CheckError
 pub fn rich_marketplace::CheckError::clone(&self) -> rich_marketplace::CheckError
-impl core::cmp::Eq for rich_marketplace::CheckError
-impl core::cmp::PartialEq for rich_marketplace::CheckError
-pub fn rich_marketplace::CheckError::eq(&self, &rich_marketplace::CheckError) -> bool
 impl core::convert::From<rich_marketplace::CheckError> for rich_marketplace::InstallError
 pub fn rich_marketplace::InstallError::from(rich_marketplace::CheckError) -> Self
 impl core::error::Error for rich_marketplace::CheckError
+pub fn rich_marketplace::CheckError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Debug for rich_marketplace::CheckError
 pub fn rich_marketplace::CheckError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for rich_marketplace::CheckError
 pub fn rich_marketplace::CheckError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_marketplace::CheckError
 impl core::marker::Freeze for rich_marketplace::CheckError
 impl core::marker::Send for rich_marketplace::CheckError
 impl core::marker::Sync for rich_marketplace::CheckError
 impl core::marker::Unpin for rich_marketplace::CheckError
 impl core::marker::UnsafeUnpin for rich_marketplace::CheckError
-impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::CheckError
-impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::CheckError
+impl !core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::CheckError
+impl !core::panic::unwind_safe::UnwindSafe for rich_marketplace::CheckError
 #[non_exhaustive] pub enum rich_marketplace::FetchError
 pub rich_marketplace::FetchError::NotFound
 pub rich_marketplace::FetchError::NotFound::url: alloc::string::String
@@ -108,29 +64,29 @@ pub rich_marketplace::FetchError::Status::url: alloc::string::String
 pub rich_marketplace::FetchError::TooLarge
 pub rich_marketplace::FetchError::TooLarge::limit: u64
 pub rich_marketplace::FetchError::TooLarge::url: alloc::string::String
-pub rich_marketplace::FetchError::Transport
+#[non_exhaustive] pub rich_marketplace::FetchError::Transport
 pub rich_marketplace::FetchError::Transport::message: alloc::string::String
+pub rich_marketplace::FetchError::Transport::source: core::option::Option<alloc::sync::Arc<(dyn core::error::Error + core::marker::Send + core::marker::Sync)>>
 pub rich_marketplace::FetchError::Transport::url: alloc::string::String
+impl rich_marketplace::FetchError
+pub fn rich_marketplace::FetchError::transport(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::boxed::Box<(dyn core::error::Error + core::marker::Send + core::marker::Sync)>>) -> Self
 impl core::clone::Clone for rich_marketplace::FetchError
 pub fn rich_marketplace::FetchError::clone(&self) -> rich_marketplace::FetchError
-impl core::cmp::Eq for rich_marketplace::FetchError
-impl core::cmp::PartialEq for rich_marketplace::FetchError
-pub fn rich_marketplace::FetchError::eq(&self, &rich_marketplace::FetchError) -> bool
 impl core::convert::From<rich_marketplace::FetchError> for rich_marketplace::InstallError
 pub fn rich_marketplace::InstallError::from(rich_marketplace::FetchError) -> Self
 impl core::error::Error for rich_marketplace::FetchError
+pub fn rich_marketplace::FetchError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Debug for rich_marketplace::FetchError
 pub fn rich_marketplace::FetchError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for rich_marketplace::FetchError
 pub fn rich_marketplace::FetchError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_marketplace::FetchError
 impl core::marker::Freeze for rich_marketplace::FetchError
 impl core::marker::Send for rich_marketplace::FetchError
 impl core::marker::Sync for rich_marketplace::FetchError
 impl core::marker::Unpin for rich_marketplace::FetchError
 impl core::marker::UnsafeUnpin for rich_marketplace::FetchError
-impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::FetchError
-impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::FetchError
+impl !core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::FetchError
+impl !core::panic::unwind_safe::UnwindSafe for rich_marketplace::FetchError
 #[non_exhaustive] pub enum rich_marketplace::Incompatibility
 pub rich_marketplace::Incompatibility::Abi
 pub rich_marketplace::Incompatibility::Abi::host: (u32, u32)
@@ -142,13 +98,15 @@ pub rich_marketplace::Incompatibility::MicroSchema
 pub rich_marketplace::Incompatibility::MicroSchema::host: u64
 pub rich_marketplace::Incompatibility::MicroSchema::required: u64
 pub rich_marketplace::Incompatibility::PluginApi
-pub rich_marketplace::Incompatibility::PluginApi::host: u32
-pub rich_marketplace::Incompatibility::PluginApi::required: u64
+pub rich_marketplace::Incompatibility::PluginApi::host: semver::Version
+pub rich_marketplace::Incompatibility::PluginApi::required: semver::VersionReq
 pub rich_marketplace::Incompatibility::ThemeFormat
 pub rich_marketplace::Incompatibility::ThemeFormat::host: u64
 pub rich_marketplace::Incompatibility::ThemeFormat::required: u64
 pub rich_marketplace::Incompatibility::UnknownCapability
 pub rich_marketplace::Incompatibility::UnknownCapability::kind: alloc::string::String
+pub rich_marketplace::Incompatibility::UnknownPermission
+pub rich_marketplace::Incompatibility::UnknownPermission::permission: alloc::string::String
 impl rich_marketplace::Incompatibility
 pub fn rich_marketplace::Incompatibility::needs_newer_host(&self) -> bool
 impl core::clone::Clone for rich_marketplace::Incompatibility
@@ -172,7 +130,9 @@ impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::Incompatibility
 #[non_exhaustive] pub enum rich_marketplace::IndexError
 pub rich_marketplace::IndexError::Expired
 pub rich_marketplace::IndexError::Expired::expires: alloc::string::String
-pub rich_marketplace::IndexError::Invalid(alloc::string::String)
+#[non_exhaustive] pub rich_marketplace::IndexError::Invalid
+pub rich_marketplace::IndexError::Invalid::message: alloc::string::String
+pub rich_marketplace::IndexError::Invalid::source: core::option::Option<alloc::sync::Arc<(dyn core::error::Error + core::marker::Send + core::marker::Sync)>>
 pub rich_marketplace::IndexError::Rollback
 pub rich_marketplace::IndexError::Rollback::last: u64
 pub rich_marketplace::IndexError::Rollback::serial: u64
@@ -186,9 +146,6 @@ pub rich_marketplace::IndexError::TrustedComment(alloc::string::String)
 pub rich_marketplace::IndexError::UnsupportedSchema(u64)
 impl core::clone::Clone for rich_marketplace::IndexError
 pub fn rich_marketplace::IndexError::clone(&self) -> rich_marketplace::IndexError
-impl core::cmp::Eq for rich_marketplace::IndexError
-impl core::cmp::PartialEq for rich_marketplace::IndexError
-pub fn rich_marketplace::IndexError::eq(&self, &rich_marketplace::IndexError) -> bool
 impl core::convert::From<rich_marketplace::IndexError> for rich_marketplace::InstallError
 pub fn rich_marketplace::InstallError::from(rich_marketplace::IndexError) -> Self
 impl core::error::Error for rich_marketplace::IndexError
@@ -197,14 +154,13 @@ impl core::fmt::Debug for rich_marketplace::IndexError
 pub fn rich_marketplace::IndexError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for rich_marketplace::IndexError
 pub fn rich_marketplace::IndexError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_marketplace::IndexError
 impl core::marker::Freeze for rich_marketplace::IndexError
 impl core::marker::Send for rich_marketplace::IndexError
 impl core::marker::Sync for rich_marketplace::IndexError
 impl core::marker::Unpin for rich_marketplace::IndexError
 impl core::marker::UnsafeUnpin for rich_marketplace::IndexError
-impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::IndexError
-impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::IndexError
+impl !core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::IndexError
+impl !core::panic::unwind_safe::UnwindSafe for rich_marketplace::IndexError
 #[non_exhaustive] pub enum rich_marketplace::InstallError
 pub rich_marketplace::InstallError::Check(rich_marketplace::CheckError)
 pub rich_marketplace::InstallError::Fetch(rich_marketplace::FetchError)
@@ -216,7 +172,11 @@ pub rich_marketplace::InstallError::Listing(rich_marketplace::ListingError)
 pub rich_marketplace::InstallError::Lockfile(rich_marketplace::LockfileError)
 pub rich_marketplace::InstallError::NotInstallable
 pub rich_marketplace::InstallError::NotInstallable::id: alloc::string::String
-pub rich_marketplace::InstallError::NotInstallable::kind: &'static str
+pub rich_marketplace::InstallError::NotInstallable::kind: rich_marketplace::Kind
+pub rich_marketplace::InstallError::OtherIndex
+pub rich_marketplace::InstallError::OtherIndex::id: alloc::string::String
+pub rich_marketplace::InstallError::OtherIndex::index_serial: u64
+pub rich_marketplace::InstallError::OtherIndex::listing_serial: u64
 pub rich_marketplace::InstallError::Resolve(rich_marketplace::ResolveError)
 pub rich_marketplace::InstallError::SizeMismatch
 pub rich_marketplace::InstallError::SizeMismatch::actual: u64
@@ -244,19 +204,20 @@ impl core::marker::Send for rich_marketplace::InstallError
 impl core::marker::Sync for rich_marketplace::InstallError
 impl core::marker::Unpin for rich_marketplace::InstallError
 impl core::marker::UnsafeUnpin for rich_marketplace::InstallError
-impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::InstallError
-impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::InstallError
+impl !core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::InstallError
+impl !core::panic::unwind_safe::UnwindSafe for rich_marketplace::InstallError
 #[non_exhaustive] pub enum rich_marketplace::KeyChainError
 pub rich_marketplace::KeyChainError::BackupReplacedWithoutMain
 pub rich_marketplace::KeyChainError::BackupReplacedWithoutMain::generation: u64
 pub rich_marketplace::KeyChainError::BadKey(alloc::string::String)
-pub rich_marketplace::KeyChainError::BadKeysFile(alloc::string::String)
+#[non_exhaustive] pub rich_marketplace::KeyChainError::BadKeysFile
+pub rich_marketplace::KeyChainError::BadKeysFile::message: alloc::string::String
+pub rich_marketplace::KeyChainError::BadKeysFile::source: core::option::Option<alloc::sync::Arc<(dyn core::error::Error + core::marker::Send + core::marker::Sync)>>
 pub rich_marketplace::KeyChainError::GenerationOrder
 pub rich_marketplace::KeyChainError::GenerationOrder::expected: u64
 pub rich_marketplace::KeyChainError::GenerationOrder::found: u64
 pub rich_marketplace::KeyChainError::MainSignatureRequired
 pub rich_marketplace::KeyChainError::MainSignatureRequired::generation: u64
-pub rich_marketplace::KeyChainError::NoTrustRoot
 pub rich_marketplace::KeyChainError::RevokedKey(rich_marketplace::KeyId)
 pub rich_marketplace::KeyChainError::Signature
 pub rich_marketplace::KeyChainError::Signature::generation: u64
@@ -265,23 +226,19 @@ pub rich_marketplace::KeyChainError::Signature::which: &'static str
 pub rich_marketplace::KeyChainError::UnsupportedSchema(u64)
 impl core::clone::Clone for rich_marketplace::KeyChainError
 pub fn rich_marketplace::KeyChainError::clone(&self) -> rich_marketplace::KeyChainError
-impl core::cmp::Eq for rich_marketplace::KeyChainError
-impl core::cmp::PartialEq for rich_marketplace::KeyChainError
-pub fn rich_marketplace::KeyChainError::eq(&self, &rich_marketplace::KeyChainError) -> bool
 impl core::error::Error for rich_marketplace::KeyChainError
 pub fn rich_marketplace::KeyChainError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Debug for rich_marketplace::KeyChainError
 pub fn rich_marketplace::KeyChainError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for rich_marketplace::KeyChainError
 pub fn rich_marketplace::KeyChainError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_marketplace::KeyChainError
 impl core::marker::Freeze for rich_marketplace::KeyChainError
 impl core::marker::Send for rich_marketplace::KeyChainError
 impl core::marker::Sync for rich_marketplace::KeyChainError
 impl core::marker::Unpin for rich_marketplace::KeyChainError
 impl core::marker::UnsafeUnpin for rich_marketplace::KeyChainError
-impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::KeyChainError
-impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::KeyChainError
+impl !core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::KeyChainError
+impl !core::panic::unwind_safe::UnwindSafe for rich_marketplace::KeyChainError
 #[non_exhaustive] pub enum rich_marketplace::Kind
 pub rich_marketplace::Kind::Agent
 pub rich_marketplace::Kind::Crate
@@ -325,64 +282,60 @@ pub rich_marketplace::ListingError::IdMismatch::found: alloc::string::String
 pub rich_marketplace::ListingError::Invalid
 pub rich_marketplace::ListingError::Invalid::at: alloc::string::String
 pub rich_marketplace::ListingError::Invalid::message: alloc::string::String
-pub rich_marketplace::ListingError::Json(alloc::string::String)
+#[non_exhaustive] pub rich_marketplace::ListingError::Json
+pub rich_marketplace::ListingError::Json::message: alloc::string::String
+pub rich_marketplace::ListingError::Json::source: core::option::Option<alloc::sync::Arc<(dyn core::error::Error + core::marker::Send + core::marker::Sync)>>
 pub rich_marketplace::ListingError::NotInIndex(alloc::string::String)
 pub rich_marketplace::ListingError::UnknownKind(alloc::string::String)
 pub rich_marketplace::ListingError::UnsupportedSchema(u64)
 impl core::clone::Clone for rich_marketplace::ListingError
 pub fn rich_marketplace::ListingError::clone(&self) -> rich_marketplace::ListingError
-impl core::cmp::Eq for rich_marketplace::ListingError
-impl core::cmp::PartialEq for rich_marketplace::ListingError
-pub fn rich_marketplace::ListingError::eq(&self, &rich_marketplace::ListingError) -> bool
 impl core::convert::From<rich_marketplace::ListingError> for rich_marketplace::InstallError
 pub fn rich_marketplace::InstallError::from(rich_marketplace::ListingError) -> Self
 impl core::error::Error for rich_marketplace::ListingError
+pub fn rich_marketplace::ListingError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Debug for rich_marketplace::ListingError
 pub fn rich_marketplace::ListingError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for rich_marketplace::ListingError
 pub fn rich_marketplace::ListingError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_marketplace::ListingError
 impl core::marker::Freeze for rich_marketplace::ListingError
 impl core::marker::Send for rich_marketplace::ListingError
 impl core::marker::Sync for rich_marketplace::ListingError
 impl core::marker::Unpin for rich_marketplace::ListingError
 impl core::marker::UnsafeUnpin for rich_marketplace::ListingError
-impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::ListingError
-impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::ListingError
+impl !core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::ListingError
+impl !core::panic::unwind_safe::UnwindSafe for rich_marketplace::ListingError
 #[non_exhaustive] pub enum rich_marketplace::LockfileError
 pub rich_marketplace::LockfileError::Invalid(alloc::string::String)
 pub rich_marketplace::LockfileError::Io
-pub rich_marketplace::LockfileError::Io::message: alloc::string::String
-pub rich_marketplace::LockfileError::Io::path: alloc::string::String
+pub rich_marketplace::LockfileError::Io::path: std::path::PathBuf
+pub rich_marketplace::LockfileError::Io::source: alloc::sync::Arc<std::io::error::Error>
 pub rich_marketplace::LockfileError::Mismatch
 pub rich_marketplace::LockfileError::Mismatch::actual: alloc::string::String
 pub rich_marketplace::LockfileError::Mismatch::expected: alloc::string::String
 pub rich_marketplace::LockfileError::Mismatch::id: alloc::string::String
 pub rich_marketplace::LockfileError::Missing
 pub rich_marketplace::LockfileError::Missing::id: alloc::string::String
-pub rich_marketplace::LockfileError::Missing::path: alloc::string::String
+pub rich_marketplace::LockfileError::Missing::path: std::path::PathBuf
 pub rich_marketplace::LockfileError::NotInstalled(alloc::string::String)
 pub rich_marketplace::LockfileError::UnsupportedSchema(u64)
 impl core::clone::Clone for rich_marketplace::LockfileError
 pub fn rich_marketplace::LockfileError::clone(&self) -> rich_marketplace::LockfileError
-impl core::cmp::Eq for rich_marketplace::LockfileError
-impl core::cmp::PartialEq for rich_marketplace::LockfileError
-pub fn rich_marketplace::LockfileError::eq(&self, &rich_marketplace::LockfileError) -> bool
 impl core::convert::From<rich_marketplace::LockfileError> for rich_marketplace::InstallError
 pub fn rich_marketplace::InstallError::from(rich_marketplace::LockfileError) -> Self
 impl core::error::Error for rich_marketplace::LockfileError
+pub fn rich_marketplace::LockfileError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Debug for rich_marketplace::LockfileError
 pub fn rich_marketplace::LockfileError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for rich_marketplace::LockfileError
 pub fn rich_marketplace::LockfileError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_marketplace::LockfileError
 impl core::marker::Freeze for rich_marketplace::LockfileError
 impl core::marker::Send for rich_marketplace::LockfileError
 impl core::marker::Sync for rich_marketplace::LockfileError
 impl core::marker::Unpin for rich_marketplace::LockfileError
 impl core::marker::UnsafeUnpin for rich_marketplace::LockfileError
-impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::LockfileError
-impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::LockfileError
+impl !core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::LockfileError
+impl !core::panic::unwind_safe::UnwindSafe for rich_marketplace::LockfileError
 #[non_exhaustive] pub enum rich_marketplace::Request
 pub rich_marketplace::Request::Exact(semver::Version)
 pub rich_marketplace::Request::Newest
@@ -407,7 +360,7 @@ pub rich_marketplace::Requires::Abi::major: u32
 pub rich_marketplace::Requires::Abi::minor: u32
 pub rich_marketplace::Requires::Acp(u64)
 pub rich_marketplace::Requires::MicroSchema(u64)
-pub rich_marketplace::Requires::PluginApi(u64)
+pub rich_marketplace::Requires::PluginApi(semver::VersionReq)
 pub rich_marketplace::Requires::ThemeFormat(u64)
 impl core::clone::Clone for rich_marketplace::Requires
 pub fn rich_marketplace::Requires::clone(&self) -> rich_marketplace::Requires
@@ -416,7 +369,6 @@ impl core::cmp::PartialEq for rich_marketplace::Requires
 pub fn rich_marketplace::Requires::eq(&self, &rich_marketplace::Requires) -> bool
 impl core::fmt::Debug for rich_marketplace::Requires
 pub fn rich_marketplace::Requires::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for rich_marketplace::Requires
 impl core::marker::StructuralPartialEq for rich_marketplace::Requires
 impl core::marker::Freeze for rich_marketplace::Requires
 impl core::marker::Send for rich_marketplace::Requires
@@ -557,12 +509,12 @@ impl core::marker::UnsafeUnpin for rich_marketplace::AcceptedIndex
 impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::AcceptedIndex
 impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::AcceptedIndex
 #[non_exhaustive] pub struct rich_marketplace::AgentInfo
-pub rich_marketplace::AgentInfo::args: alloc::vec::Vec<alloc::string::String>
-pub rich_marketplace::AgentInfo::command: alloc::string::String
-pub rich_marketplace::AgentInfo::env: alloc::vec::Vec<alloc::string::String>
-pub rich_marketplace::AgentInfo::install: alloc::string::String
 impl rich_marketplace::AgentInfo
+pub fn rich_marketplace::AgentInfo::args(&self) -> &[alloc::string::String]
 pub fn rich_marketplace::AgentInfo::argv(&self) -> alloc::vec::Vec<alloc::string::String>
+pub fn rich_marketplace::AgentInfo::command(&self) -> &str
+pub fn rich_marketplace::AgentInfo::env(&self) -> &[alloc::string::String]
+pub fn rich_marketplace::AgentInfo::install(&self) -> &str
 impl core::clone::Clone for rich_marketplace::AgentInfo
 pub fn rich_marketplace::AgentInfo::clone(&self) -> rich_marketplace::AgentInfo
 impl core::cmp::Eq for rich_marketplace::AgentInfo
@@ -580,14 +532,17 @@ impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::AgentInfo
 impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::AgentInfo
 pub struct rich_marketplace::AgentList
 impl rich_marketplace::AgentList
-pub fn rich_marketplace::AgentList::add(&mut self, &rich_marketplace::Listing, &rich_marketplace::ListedVersion) -> core::option::Option<&rich_marketplace::ListedAgent>
+pub fn rich_marketplace::AgentList::add(&mut self, rich_marketplace::VerifiedVersion<'_>) -> core::option::Option<&rich_marketplace::ListedAgent>
 pub fn rich_marketplace::AgentList::agents(&self) -> &[rich_marketplace::ListedAgent]
 pub fn rich_marketplace::AgentList::get(&self, &str) -> core::option::Option<&rich_marketplace::ListedAgent>
-pub fn rich_marketplace::AgentList::load(&std::path::Path) -> std::io::error::Result<rich_marketplace::AgentList>
+pub fn rich_marketplace::AgentList::load(&std::path::Path) -> core::result::Result<rich_marketplace::AgentList, rich_marketplace::AgentsError>
 pub fn rich_marketplace::AgentList::new() -> rich_marketplace::AgentList
+pub fn rich_marketplace::AgentList::parse(&[u8]) -> core::result::Result<rich_marketplace::AgentList, rich_marketplace::AgentsError>
 pub fn rich_marketplace::AgentList::path(&std::path::Path) -> std::path::PathBuf
 pub fn rich_marketplace::AgentList::remove(&mut self, &str) -> bool
-pub fn rich_marketplace::AgentList::save(&self, &std::path::Path) -> std::io::error::Result<()>
+pub fn rich_marketplace::AgentList::save(&self, &std::path::Path) -> core::result::Result<(), rich_marketplace::AgentsError>
+pub fn rich_marketplace::AgentList::skipped(&self) -> &[alloc::string::String]
+pub fn rich_marketplace::AgentList::to_json(&self) -> alloc::string::String
 impl core::clone::Clone for rich_marketplace::AgentList
 pub fn rich_marketplace::AgentList::clone(&self) -> rich_marketplace::AgentList
 impl core::cmp::Eq for rich_marketplace::AgentList
@@ -606,9 +561,10 @@ impl core::marker::UnsafeUnpin for rich_marketplace::AgentList
 impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::AgentList
 impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::AgentList
 #[non_exhaustive] pub struct rich_marketplace::Artifact
-pub rich_marketplace::Artifact::sha256: alloc::string::String
-pub rich_marketplace::Artifact::size: u64
-pub rich_marketplace::Artifact::url: alloc::string::String
+impl rich_marketplace::Artifact
+pub fn rich_marketplace::Artifact::sha256(&self) -> &str
+pub fn rich_marketplace::Artifact::size(&self) -> u64
+pub fn rich_marketplace::Artifact::url(&self) -> &str
 impl core::clone::Clone for rich_marketplace::Artifact
 pub fn rich_marketplace::Artifact::clone(&self) -> rich_marketplace::Artifact
 impl core::cmp::Eq for rich_marketplace::Artifact
@@ -644,8 +600,9 @@ impl core::marker::UnsafeUnpin for rich_marketplace::BuiltinChecks
 impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::BuiltinChecks
 impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::BuiltinChecks
 #[non_exhaustive] pub struct rich_marketplace::Capability
-pub rich_marketplace::Capability::kind: alloc::string::String
-pub rich_marketplace::Capability::name: alloc::string::String
+impl rich_marketplace::Capability
+pub fn rich_marketplace::Capability::kind(&self) -> &str
+pub fn rich_marketplace::Capability::name(&self) -> &str
 impl core::clone::Clone for rich_marketplace::Capability
 pub fn rich_marketplace::Capability::clone(&self) -> rich_marketplace::Capability
 impl core::cmp::Eq for rich_marketplace::Capability
@@ -664,8 +621,9 @@ impl core::marker::UnsafeUnpin for rich_marketplace::Capability
 impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::Capability
 impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::Capability
 #[non_exhaustive] pub struct rich_marketplace::CrateInfo
-pub rich_marketplace::CrateInfo::features: alloc::vec::Vec<alloc::string::String>
-pub rich_marketplace::CrateInfo::name: alloc::string::String
+impl rich_marketplace::CrateInfo
+pub fn rich_marketplace::CrateInfo::features(&self) -> &[alloc::string::String]
+pub fn rich_marketplace::CrateInfo::name(&self) -> &str
 impl core::clone::Clone for rich_marketplace::CrateInfo
 pub fn rich_marketplace::CrateInfo::clone(&self) -> rich_marketplace::CrateInfo
 impl core::cmp::Eq for rich_marketplace::CrateInfo
@@ -686,21 +644,26 @@ pub rich_marketplace::Host::abi_major: u32
 pub rich_marketplace::Host::abi_minor: u32
 pub rich_marketplace::Host::acp: u64
 pub rich_marketplace::Host::micro_schema: u64
-pub rich_marketplace::Host::plugin_api: u32
+pub rich_marketplace::Host::plugin_api: semver::Version
 pub rich_marketplace::Host::theme_format: u64
+pub rich_marketplace::Host::wasm_capability_kinds: alloc::vec::Vec<alloc::string::String>
 impl rich_marketplace::Host
+pub fn rich_marketplace::Host::abi_major(self, u32) -> Self
+pub fn rich_marketplace::Host::abi_minor(self, u32) -> Self
+pub fn rich_marketplace::Host::acp(self, u64) -> Self
 pub fn rich_marketplace::Host::check(&self, rich_marketplace::Kind, &rich_marketplace::ListedVersion) -> core::result::Result<(), rich_marketplace::Incompatibility>
-pub const fn rich_marketplace::Host::current() -> Self
+pub fn rich_marketplace::Host::micro_schema(self, u64) -> Self
+pub fn rich_marketplace::Host::new<S: core::convert::Into<alloc::string::String>>(semver::Version, (u32, u32), impl core::iter::traits::collect::IntoIterator<Item = S>) -> Self
+pub fn rich_marketplace::Host::plugin_api(self, semver::Version) -> Self
+pub fn rich_marketplace::Host::theme_format(self, u64) -> Self
+pub fn rich_marketplace::Host::wasm_capability_kinds<S: core::convert::Into<alloc::string::String>>(self, impl core::iter::traits::collect::IntoIterator<Item = S>) -> Self
 impl core::clone::Clone for rich_marketplace::Host
 pub fn rich_marketplace::Host::clone(&self) -> rich_marketplace::Host
 impl core::cmp::Eq for rich_marketplace::Host
 impl core::cmp::PartialEq for rich_marketplace::Host
 pub fn rich_marketplace::Host::eq(&self, &rich_marketplace::Host) -> bool
-impl core::default::Default for rich_marketplace::Host
-pub fn rich_marketplace::Host::default() -> Self
 impl core::fmt::Debug for rich_marketplace::Host
 pub fn rich_marketplace::Host::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for rich_marketplace::Host
 impl core::marker::StructuralPartialEq for rich_marketplace::Host
 impl core::marker::Freeze for rich_marketplace::Host
 impl core::marker::Send for rich_marketplace::Host
@@ -725,9 +688,10 @@ impl core::marker::Unpin for rich_marketplace::HttpsTransport
 impl core::marker::UnsafeUnpin for rich_marketplace::HttpsTransport
 impl !core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::HttpsTransport
 impl !core::panic::unwind_safe::UnwindSafe for rich_marketplace::HttpsTransport
-#[non_exhaustive] pub struct rich_marketplace::IndexEntry
-pub rich_marketplace::IndexEntry::path: alloc::string::String
-pub rich_marketplace::IndexEntry::sha256: alloc::string::String
+pub struct rich_marketplace::IndexEntry
+impl rich_marketplace::IndexEntry
+pub fn rich_marketplace::IndexEntry::path(&self) -> &str
+pub fn rich_marketplace::IndexEntry::sha256(&self) -> &str
 impl core::clone::Clone for rich_marketplace::IndexEntry
 pub fn rich_marketplace::IndexEntry::clone(&self) -> rich_marketplace::IndexEntry
 impl core::cmp::Eq for rich_marketplace::IndexEntry
@@ -743,18 +707,52 @@ impl core::marker::Unpin for rich_marketplace::IndexEntry
 impl core::marker::UnsafeUnpin for rich_marketplace::IndexEntry
 impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::IndexEntry
 impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::IndexEntry
+pub struct rich_marketplace::InstallDir
+impl rich_marketplace::InstallDir
+pub fn rich_marketplace::InstallDir::agents(&self) -> core::result::Result<rich_marketplace::AgentList, rich_marketplace::AgentsError>
+pub fn rich_marketplace::InstallDir::agents_path(&self) -> std::path::PathBuf
+pub fn rich_marketplace::InstallDir::from_env() -> core::option::Option<rich_marketplace::InstallDir>
+pub fn rich_marketplace::InstallDir::load(&self, &str) -> core::result::Result<alloc::vec::Vec<u8>, rich_marketplace::LockfileError>
+pub fn rich_marketplace::InstallDir::lockfile(&self) -> core::result::Result<rich_marketplace::Lockfile, rich_marketplace::LockfileError>
+pub fn rich_marketplace::InstallDir::lockfile_path(&self) -> std::path::PathBuf
+pub fn rich_marketplace::InstallDir::new(impl core::convert::Into<std::path::PathBuf>) -> Self
+pub fn rich_marketplace::InstallDir::remove(&self, &str) -> core::result::Result<rich_marketplace::LockEntry, rich_marketplace::LockfileError>
+pub fn rich_marketplace::InstallDir::root(&self) -> &std::path::Path
+impl core::clone::Clone for rich_marketplace::InstallDir
+pub fn rich_marketplace::InstallDir::clone(&self) -> rich_marketplace::InstallDir
+impl core::cmp::Eq for rich_marketplace::InstallDir
+impl core::cmp::PartialEq for rich_marketplace::InstallDir
+pub fn rich_marketplace::InstallDir::eq(&self, &rich_marketplace::InstallDir) -> bool
+impl core::convert::From<&std::path::Path> for rich_marketplace::InstallDir
+pub fn rich_marketplace::InstallDir::from(&std::path::Path) -> Self
+impl core::convert::From<&std::path::PathBuf> for rich_marketplace::InstallDir
+pub fn rich_marketplace::InstallDir::from(&std::path::PathBuf) -> Self
+impl core::convert::From<&str> for rich_marketplace::InstallDir
+pub fn rich_marketplace::InstallDir::from(&str) -> Self
+impl core::convert::From<alloc::string::String> for rich_marketplace::InstallDir
+pub fn rich_marketplace::InstallDir::from(alloc::string::String) -> Self
+impl core::convert::From<std::path::PathBuf> for rich_marketplace::InstallDir
+pub fn rich_marketplace::InstallDir::from(std::path::PathBuf) -> Self
+impl core::fmt::Debug for rich_marketplace::InstallDir
+pub fn rich_marketplace::InstallDir::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_marketplace::InstallDir
+pub fn rich_marketplace::InstallDir::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for rich_marketplace::InstallDir
+impl core::marker::Freeze for rich_marketplace::InstallDir
+impl core::marker::Send for rich_marketplace::InstallDir
+impl core::marker::Sync for rich_marketplace::InstallDir
+impl core::marker::Unpin for rich_marketplace::InstallDir
+impl core::marker::UnsafeUnpin for rich_marketplace::InstallDir
+impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::InstallDir
+impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::InstallDir
 pub struct rich_marketplace::Installer<T, C>
 impl<T: rich_marketplace::Transport, C: rich_marketplace::ArtifactChecker> rich_marketplace::Installer<T, C>
-pub fn rich_marketplace::Installer<T, C>::install(&self, &rich_marketplace::VerifiedIndex, &rich_marketplace::Listing, &rich_marketplace::ListedVersion, std::time::SystemTime) -> core::result::Result<rich_marketplace::LockEntry, rich_marketplace::InstallError>
-pub fn rich_marketplace::Installer<T, C>::load(&self, &str) -> core::result::Result<alloc::vec::Vec<u8>, rich_marketplace::LockfileError>
-pub fn rich_marketplace::Installer<T, C>::lockfile(&self) -> core::result::Result<rich_marketplace::Lockfile, rich_marketplace::LockfileError>
-pub fn rich_marketplace::Installer<T, C>::lockfile_path(&self) -> std::path::PathBuf
-pub fn rich_marketplace::Installer<T, C>::remove(&self, &str) -> core::result::Result<rich_marketplace::LockEntry, rich_marketplace::LockfileError>
-pub fn rich_marketplace::Installer<T, C>::root(&self) -> &std::path::Path
-pub fn rich_marketplace::Installer<T, C>::with_checker<D: rich_marketplace::ArtifactChecker>(self, D) -> rich_marketplace::Installer<T, D>
-pub fn rich_marketplace::Installer<T, C>::with_host(self, rich_marketplace::Host) -> Self
+pub fn rich_marketplace::Installer<T, C>::checker<D: rich_marketplace::ArtifactChecker>(self, D) -> rich_marketplace::Installer<T, D>
+pub fn rich_marketplace::Installer<T, C>::dir(&self) -> &rich_marketplace::InstallDir
+pub fn rich_marketplace::Installer<T, C>::host(&self) -> &rich_marketplace::Host
+pub fn rich_marketplace::Installer<T, C>::install(&self, &rich_marketplace::VerifiedIndex, rich_marketplace::VerifiedVersion<'_>, std::time::SystemTime) -> core::result::Result<rich_marketplace::LockEntry, rich_marketplace::InstallError>
 impl<T: rich_marketplace::Transport> rich_marketplace::Installer<T, rich_marketplace::BuiltinChecks>
-pub fn rich_marketplace::Installer<T, rich_marketplace::BuiltinChecks>::new(impl core::convert::Into<std::path::PathBuf>, T) -> Self
+pub fn rich_marketplace::Installer<T, rich_marketplace::BuiltinChecks>::new(impl core::convert::Into<rich_marketplace::InstallDir>, T, rich_marketplace::Host) -> Self
 impl<T: core::fmt::Debug, C: core::fmt::Debug> core::fmt::Debug for rich_marketplace::Installer<T, C>
 pub fn rich_marketplace::Installer<T, C>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T, C> core::marker::Freeze for rich_marketplace::Installer<T, C> where T: core::marker::Freeze, C: core::marker::Freeze
@@ -800,7 +798,7 @@ pub fn rich_marketplace::KeySet::from_json(&[u8]) -> core::result::Result<Self, 
 pub fn rich_marketplace::KeySet::generation(&self) -> u64
 pub fn rich_marketplace::KeySet::main(&self) -> &rich_marketplace::TrustedKey
 pub fn rich_marketplace::KeySet::new(u64, rich_marketplace::TrustedKey, rich_marketplace::TrustedKey) -> core::result::Result<Self, rich_marketplace::KeyChainError>
-pub fn rich_marketplace::KeySet::official() -> core::result::Result<Self, rich_marketplace::KeyChainError>
+pub fn rich_marketplace::KeySet::official() -> Self
 pub fn rich_marketplace::KeySet::revoked(&self) -> &[rich_marketplace::KeyId]
 pub fn rich_marketplace::KeySet::rotate(&self, rich_marketplace::Rotation<'_>) -> core::result::Result<(rich_marketplace::KeySet, rich_marketplace::RotationKind), rich_marketplace::KeyChainError>
 pub fn rich_marketplace::KeySet::to_json(&self) -> alloc::string::String
@@ -821,19 +819,19 @@ impl core::marker::Unpin for rich_marketplace::KeySet
 impl core::marker::UnsafeUnpin for rich_marketplace::KeySet
 impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::KeySet
 impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::KeySet
-#[non_exhaustive] pub struct rich_marketplace::ListedAgent
-pub rich_marketplace::ListedAgent::args: alloc::vec::Vec<alloc::string::String>
-pub rich_marketplace::ListedAgent::command: alloc::string::String
-pub rich_marketplace::ListedAgent::description: alloc::string::String
-pub rich_marketplace::ListedAgent::env: alloc::vec::Vec<alloc::string::String>
-pub rich_marketplace::ListedAgent::homepage: alloc::string::String
-pub rich_marketplace::ListedAgent::id: alloc::string::String
-pub rich_marketplace::ListedAgent::install: alloc::string::String
-pub rich_marketplace::ListedAgent::name: alloc::string::String
-pub rich_marketplace::ListedAgent::tier: rich_marketplace::Tier
-pub rich_marketplace::ListedAgent::version: alloc::string::String
+pub struct rich_marketplace::ListedAgent
 impl rich_marketplace::ListedAgent
+pub fn rich_marketplace::ListedAgent::args(&self) -> &[alloc::string::String]
 pub fn rich_marketplace::ListedAgent::argv(&self) -> alloc::vec::Vec<alloc::string::String>
+pub fn rich_marketplace::ListedAgent::command(&self) -> &str
+pub fn rich_marketplace::ListedAgent::description(&self) -> &str
+pub fn rich_marketplace::ListedAgent::env(&self) -> &[alloc::string::String]
+pub fn rich_marketplace::ListedAgent::homepage(&self) -> &str
+pub fn rich_marketplace::ListedAgent::id(&self) -> &str
+pub fn rich_marketplace::ListedAgent::install(&self) -> &str
+pub fn rich_marketplace::ListedAgent::name(&self) -> &str
+pub fn rich_marketplace::ListedAgent::tier(&self) -> rich_marketplace::Tier
+pub fn rich_marketplace::ListedAgent::version(&self) -> &semver::Version
 impl core::clone::Clone for rich_marketplace::ListedAgent
 pub fn rich_marketplace::ListedAgent::clone(&self) -> rich_marketplace::ListedAgent
 impl core::cmp::Eq for rich_marketplace::ListedAgent
@@ -850,16 +848,16 @@ impl core::marker::UnsafeUnpin for rich_marketplace::ListedAgent
 impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::ListedAgent
 impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::ListedAgent
 #[non_exhaustive] pub struct rich_marketplace::ListedVersion
-pub rich_marketplace::ListedVersion::artifact: rich_marketplace::Artifact
-pub rich_marketplace::ListedVersion::capabilities: alloc::vec::Vec<rich_marketplace::Capability>
-pub rich_marketplace::ListedVersion::permissions: alloc::vec::Vec<alloc::string::String>
-pub rich_marketplace::ListedVersion::published: alloc::string::String
-pub rich_marketplace::ListedVersion::requires: rich_marketplace::Requires
-pub rich_marketplace::ListedVersion::source_revision: core::option::Option<alloc::string::String>
-pub rich_marketplace::ListedVersion::version: semver::Version
-pub rich_marketplace::ListedVersion::yanked: core::option::Option<alloc::string::String>
 impl rich_marketplace::ListedVersion
+pub fn rich_marketplace::ListedVersion::artifact(&self) -> &rich_marketplace::Artifact
+pub fn rich_marketplace::ListedVersion::capabilities(&self) -> &[rich_marketplace::Capability]
 pub fn rich_marketplace::ListedVersion::is_yanked(&self) -> bool
+pub fn rich_marketplace::ListedVersion::permissions(&self) -> &[alloc::string::String]
+pub fn rich_marketplace::ListedVersion::published(&self) -> &str
+pub fn rich_marketplace::ListedVersion::requires(&self) -> &rich_marketplace::Requires
+pub fn rich_marketplace::ListedVersion::source_revision(&self) -> core::option::Option<&str>
+pub fn rich_marketplace::ListedVersion::version(&self) -> &semver::Version
+pub fn rich_marketplace::ListedVersion::yanked(&self) -> core::option::Option<&str>
 impl core::clone::Clone for rich_marketplace::ListedVersion
 pub fn rich_marketplace::ListedVersion::clone(&self) -> rich_marketplace::ListedVersion
 impl core::cmp::Eq for rich_marketplace::ListedVersion
@@ -876,23 +874,24 @@ impl core::marker::UnsafeUnpin for rich_marketplace::ListedVersion
 impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::ListedVersion
 impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::ListedVersion
 #[non_exhaustive] pub struct rich_marketplace::Listing
-pub rich_marketplace::Listing::agent: core::option::Option<rich_marketplace::AgentInfo>
-pub rich_marketplace::Listing::authors: alloc::vec::Vec<alloc::string::String>
-pub rich_marketplace::Listing::crate_info: core::option::Option<rich_marketplace::CrateInfo>
-pub rich_marketplace::Listing::description: alloc::string::String
-pub rich_marketplace::Listing::homepage: core::option::Option<alloc::string::String>
-pub rich_marketplace::Listing::id: alloc::string::String
-pub rich_marketplace::Listing::keywords: alloc::vec::Vec<alloc::string::String>
-pub rich_marketplace::Listing::kind: rich_marketplace::Kind
-pub rich_marketplace::Listing::license: alloc::string::String
-pub rich_marketplace::Listing::name: alloc::string::String
-pub rich_marketplace::Listing::recommended: core::option::Option<rich_marketplace::Recommended>
-pub rich_marketplace::Listing::repository: alloc::string::String
-pub rich_marketplace::Listing::tier: rich_marketplace::Tier
-pub rich_marketplace::Listing::versions: alloc::vec::Vec<rich_marketplace::ListedVersion>
 impl rich_marketplace::Listing
-pub fn rich_marketplace::Listing::parse(&[u8]) -> core::result::Result<rich_marketplace::Listing, rich_marketplace::ListingError>
+pub fn rich_marketplace::Listing::agent(&self) -> core::option::Option<&rich_marketplace::AgentInfo>
+pub fn rich_marketplace::Listing::authors(&self) -> &[alloc::string::String]
+pub fn rich_marketplace::Listing::crate_info(&self) -> core::option::Option<&rich_marketplace::CrateInfo>
+pub fn rich_marketplace::Listing::description(&self) -> &str
+pub fn rich_marketplace::Listing::homepage(&self) -> core::option::Option<&str>
+pub fn rich_marketplace::Listing::id(&self) -> &str
+pub fn rich_marketplace::Listing::keywords(&self) -> &[alloc::string::String]
+pub fn rich_marketplace::Listing::kind(&self) -> rich_marketplace::Kind
+pub fn rich_marketplace::Listing::license(&self) -> &str
+pub fn rich_marketplace::Listing::name(&self) -> &str
+pub fn rich_marketplace::Listing::parse_unverified(&[u8]) -> core::result::Result<rich_marketplace::Listing, rich_marketplace::ListingError>
+pub fn rich_marketplace::Listing::recommended(&self) -> core::option::Option<&rich_marketplace::Recommended>
+pub fn rich_marketplace::Listing::repository(&self) -> &str
+pub fn rich_marketplace::Listing::schema_version(&self) -> u64
+pub fn rich_marketplace::Listing::tier(&self) -> rich_marketplace::Tier
 pub fn rich_marketplace::Listing::version(&self, &semver::Version) -> core::option::Option<&rich_marketplace::ListedVersion>
+pub fn rich_marketplace::Listing::versions(&self) -> &[rich_marketplace::ListedVersion]
 impl core::clone::Clone for rich_marketplace::Listing
 pub fn rich_marketplace::Listing::clone(&self) -> rich_marketplace::Listing
 impl core::cmp::Eq for rich_marketplace::Listing
@@ -908,19 +907,19 @@ impl core::marker::Unpin for rich_marketplace::Listing
 impl core::marker::UnsafeUnpin for rich_marketplace::Listing
 impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::Listing
 impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::Listing
-#[non_exhaustive] pub struct rich_marketplace::LockEntry
-pub rich_marketplace::LockEntry::id: alloc::string::String
-pub rich_marketplace::LockEntry::index_serial: u64
-pub rich_marketplace::LockEntry::kind: rich_marketplace::Kind
-pub rich_marketplace::LockEntry::path: alloc::string::String
-pub rich_marketplace::LockEntry::sha256: alloc::string::String
-pub rich_marketplace::LockEntry::size: u64
-pub rich_marketplace::LockEntry::tier: rich_marketplace::Tier
-pub rich_marketplace::LockEntry::url: alloc::string::String
-pub rich_marketplace::LockEntry::version: alloc::string::String
+pub struct rich_marketplace::LockEntry
 impl rich_marketplace::LockEntry
 pub fn rich_marketplace::LockEntry::file(&self, &std::path::Path) -> std::path::PathBuf
+pub fn rich_marketplace::LockEntry::id(&self) -> &str
+pub fn rich_marketplace::LockEntry::index_serial(&self) -> u64
+pub fn rich_marketplace::LockEntry::kind(&self) -> rich_marketplace::Kind
+pub fn rich_marketplace::LockEntry::path(&self) -> &str
+pub fn rich_marketplace::LockEntry::sha256(&self) -> &str
+pub fn rich_marketplace::LockEntry::size(&self) -> u64
+pub fn rich_marketplace::LockEntry::tier(&self) -> rich_marketplace::Tier
+pub fn rich_marketplace::LockEntry::url(&self) -> &str
 pub fn rich_marketplace::LockEntry::verify(&self, &std::path::Path) -> core::result::Result<alloc::vec::Vec<u8>, rich_marketplace::LockfileError>
+pub fn rich_marketplace::LockEntry::version(&self) -> &semver::Version
 impl core::clone::Clone for rich_marketplace::LockEntry
 pub fn rich_marketplace::LockEntry::clone(&self) -> rich_marketplace::LockEntry
 impl core::cmp::Eq for rich_marketplace::LockEntry
@@ -940,12 +939,10 @@ pub struct rich_marketplace::Lockfile
 impl rich_marketplace::Lockfile
 pub fn rich_marketplace::Lockfile::entries(&self) -> impl core::iter::traits::iterator::Iterator<Item = &rich_marketplace::LockEntry>
 pub fn rich_marketplace::Lockfile::get(&self, &str) -> core::option::Option<&rich_marketplace::LockEntry>
-pub fn rich_marketplace::Lockfile::insert(&mut self, rich_marketplace::LockEntry) -> core::option::Option<rich_marketplace::LockEntry>
 pub fn rich_marketplace::Lockfile::load(&std::path::Path) -> core::result::Result<Self, rich_marketplace::LockfileError>
-pub fn rich_marketplace::Lockfile::new() -> Self
 pub fn rich_marketplace::Lockfile::parse(&[u8]) -> core::result::Result<Self, rich_marketplace::LockfileError>
 pub fn rich_marketplace::Lockfile::remove(&mut self, &str) -> core::option::Option<rich_marketplace::LockEntry>
-pub fn rich_marketplace::Lockfile::save(&self, &std::path::Path) -> core::result::Result<(), rich_marketplace::LockfileError>
+pub fn rich_marketplace::Lockfile::skipped(&self) -> impl core::iter::traits::iterator::Iterator<Item = &str>
 pub fn rich_marketplace::Lockfile::to_json(&self) -> alloc::string::String
 pub fn rich_marketplace::Lockfile::verify(&self, &std::path::Path, &str) -> core::result::Result<alloc::vec::Vec<u8>, rich_marketplace::LockfileError>
 pub fn rich_marketplace::Lockfile::verify_all(&self, &std::path::Path) -> alloc::vec::Vec<(alloc::string::String, core::result::Result<(), rich_marketplace::LockfileError>)>
@@ -987,8 +984,9 @@ impl core::marker::UnsafeUnpin for rich_marketplace::MemoryTransport
 impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::MemoryTransport
 impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::MemoryTransport
 #[non_exhaustive] pub struct rich_marketplace::Recommended
-pub rich_marketplace::Recommended::note: alloc::string::String
-pub rich_marketplace::Recommended::since: alloc::string::String
+impl rich_marketplace::Recommended
+pub fn rich_marketplace::Recommended::note(&self) -> &str
+pub fn rich_marketplace::Recommended::since(&self) -> &str
 impl core::clone::Clone for rich_marketplace::Recommended
 pub fn rich_marketplace::Recommended::clone(&self) -> rich_marketplace::Recommended
 impl core::cmp::Eq for rich_marketplace::Recommended
@@ -1004,10 +1002,13 @@ impl core::marker::Unpin for rich_marketplace::Recommended
 impl core::marker::UnsafeUnpin for rich_marketplace::Recommended
 impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::Recommended
 impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::Recommended
-pub struct rich_marketplace::Rotation<'a>
+#[non_exhaustive] pub struct rich_marketplace::Rotation<'a>
 pub rich_marketplace::Rotation::backup_signature: &'a str
 pub rich_marketplace::Rotation::keys_json: &'a [u8]
 pub rich_marketplace::Rotation::main_signature: core::option::Option<&'a str>
+impl<'a> rich_marketplace::Rotation<'a>
+pub fn rich_marketplace::Rotation<'a>::main_signature(self, core::option::Option<&'a str>) -> Self
+pub fn rich_marketplace::Rotation<'a>::new(&'a [u8], &'a str) -> Self
 impl<'a> core::clone::Clone for rich_marketplace::Rotation<'a>
 pub fn rich_marketplace::Rotation<'a>::clone(&self) -> rich_marketplace::Rotation<'a>
 impl<'a> core::fmt::Debug for rich_marketplace::Rotation<'a>
@@ -1022,10 +1023,10 @@ impl<'a> core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::Rotation<
 impl<'a> core::panic::unwind_safe::UnwindSafe for rich_marketplace::Rotation<'a>
 pub struct rich_marketplace::TrustedKey
 impl rich_marketplace::TrustedKey
+pub fn rich_marketplace::TrustedKey::as_base64(&self) -> &str
 pub fn rich_marketplace::TrustedKey::from_base64(&str) -> core::result::Result<Self, rich_marketplace::KeyChainError>
 pub fn rich_marketplace::TrustedKey::from_minisign_pub(&str) -> core::result::Result<Self, rich_marketplace::KeyChainError>
 pub fn rich_marketplace::TrustedKey::id(&self) -> rich_marketplace::KeyId
-pub fn rich_marketplace::TrustedKey::to_base64(&self) -> &str
 impl core::clone::Clone for rich_marketplace::TrustedKey
 pub fn rich_marketplace::TrustedKey::clone(&self) -> rich_marketplace::TrustedKey
 impl core::cmp::Eq for rich_marketplace::TrustedKey
@@ -1050,7 +1051,7 @@ pub fn rich_marketplace::VerifiedIndex::expires(&self) -> &str
 pub fn rich_marketplace::VerifiedIndex::generated(&self) -> &str
 pub fn rich_marketplace::VerifiedIndex::key_id(&self) -> rich_marketplace::KeyId
 pub fn rich_marketplace::VerifiedIndex::listings(&self) -> &alloc::collections::btree::map::BTreeMap<alloc::string::String, rich_marketplace::IndexEntry>
-pub fn rich_marketplace::VerifiedIndex::read_listing(&self, &str, &[u8]) -> core::result::Result<rich_marketplace::Listing, rich_marketplace::ListingError>
+pub fn rich_marketplace::VerifiedIndex::read_listing(&self, &str, &[u8]) -> core::result::Result<rich_marketplace::VerifiedListing, rich_marketplace::ListingError>
 pub fn rich_marketplace::VerifiedIndex::serial(&self) -> u64
 pub fn rich_marketplace::VerifiedIndex::sha256(&self) -> &str
 impl core::clone::Clone for rich_marketplace::VerifiedIndex
@@ -1064,6 +1065,54 @@ impl core::marker::Unpin for rich_marketplace::VerifiedIndex
 impl core::marker::UnsafeUnpin for rich_marketplace::VerifiedIndex
 impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::VerifiedIndex
 impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::VerifiedIndex
+pub struct rich_marketplace::VerifiedListing
+impl rich_marketplace::VerifiedListing
+pub fn rich_marketplace::VerifiedListing::index_serial(&self) -> u64
+pub fn rich_marketplace::VerifiedListing::index_sha256(&self) -> &str
+pub fn rich_marketplace::VerifiedListing::listing(&self) -> &rich_marketplace::Listing
+pub fn rich_marketplace::VerifiedListing::verified_versions(&self) -> impl core::iter::traits::iterator::Iterator<Item = rich_marketplace::VerifiedVersion<'_>>
+pub fn rich_marketplace::VerifiedListing::version(&self, &semver::Version) -> core::option::Option<rich_marketplace::VerifiedVersion<'_>>
+impl core::clone::Clone for rich_marketplace::VerifiedListing
+pub fn rich_marketplace::VerifiedListing::clone(&self) -> rich_marketplace::VerifiedListing
+impl core::cmp::Eq for rich_marketplace::VerifiedListing
+impl core::cmp::PartialEq for rich_marketplace::VerifiedListing
+pub fn rich_marketplace::VerifiedListing::eq(&self, &rich_marketplace::VerifiedListing) -> bool
+impl core::fmt::Debug for rich_marketplace::VerifiedListing
+pub fn rich_marketplace::VerifiedListing::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for rich_marketplace::VerifiedListing
+impl core::ops::deref::Deref for rich_marketplace::VerifiedListing
+pub type rich_marketplace::VerifiedListing::Target = rich_marketplace::Listing
+pub fn rich_marketplace::VerifiedListing::deref(&self) -> &rich_marketplace::Listing
+impl core::marker::Freeze for rich_marketplace::VerifiedListing
+impl core::marker::Send for rich_marketplace::VerifiedListing
+impl core::marker::Sync for rich_marketplace::VerifiedListing
+impl core::marker::Unpin for rich_marketplace::VerifiedListing
+impl core::marker::UnsafeUnpin for rich_marketplace::VerifiedListing
+impl core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::VerifiedListing
+impl core::panic::unwind_safe::UnwindSafe for rich_marketplace::VerifiedListing
+pub struct rich_marketplace::VerifiedVersion<'a>
+impl<'a> rich_marketplace::VerifiedVersion<'a>
+pub fn rich_marketplace::VerifiedVersion<'a>::listed(&self) -> &'a rich_marketplace::ListedVersion
+pub fn rich_marketplace::VerifiedVersion<'a>::listing(&self) -> &'a rich_marketplace::VerifiedListing
+impl core::ops::deref::Deref for rich_marketplace::VerifiedVersion<'_>
+pub type rich_marketplace::VerifiedVersion<'_>::Target = rich_marketplace::ListedVersion
+pub fn rich_marketplace::VerifiedVersion<'_>::deref(&self) -> &rich_marketplace::ListedVersion
+impl<'a> core::clone::Clone for rich_marketplace::VerifiedVersion<'a>
+pub fn rich_marketplace::VerifiedVersion<'a>::clone(&self) -> rich_marketplace::VerifiedVersion<'a>
+impl<'a> core::cmp::Eq for rich_marketplace::VerifiedVersion<'a>
+impl<'a> core::cmp::PartialEq for rich_marketplace::VerifiedVersion<'a>
+pub fn rich_marketplace::VerifiedVersion<'a>::eq(&self, &rich_marketplace::VerifiedVersion<'a>) -> bool
+impl<'a> core::fmt::Debug for rich_marketplace::VerifiedVersion<'a>
+pub fn rich_marketplace::VerifiedVersion<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for rich_marketplace::VerifiedVersion<'a>
+impl<'a> core::marker::StructuralPartialEq for rich_marketplace::VerifiedVersion<'a>
+impl<'a> core::marker::Freeze for rich_marketplace::VerifiedVersion<'a>
+impl<'a> core::marker::Send for rich_marketplace::VerifiedVersion<'a>
+impl<'a> core::marker::Sync for rich_marketplace::VerifiedVersion<'a>
+impl<'a> core::marker::Unpin for rich_marketplace::VerifiedVersion<'a>
+impl<'a> core::marker::UnsafeUnpin for rich_marketplace::VerifiedVersion<'a>
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::VerifiedVersion<'a>
+impl<'a> core::panic::unwind_safe::UnwindSafe for rich_marketplace::VerifiedVersion<'a>
 #[non_exhaustive] pub struct rich_marketplace::WasmExpectation<'a>
 pub rich_marketplace::WasmExpectation::abi: (u32, u32)
 pub rich_marketplace::WasmExpectation::capabilities: &'a [rich_marketplace::Capability]
@@ -1081,6 +1130,28 @@ impl<'a> core::marker::Unpin for rich_marketplace::WasmExpectation<'a>
 impl<'a> core::marker::UnsafeUnpin for rich_marketplace::WasmExpectation<'a>
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::WasmExpectation<'a>
 impl<'a> core::panic::unwind_safe::UnwindSafe for rich_marketplace::WasmExpectation<'a>
+#[non_exhaustive] pub struct rich_marketplace::WasmManifest<'a>
+pub rich_marketplace::WasmManifest::abi: (u32, u32)
+pub rich_marketplace::WasmManifest::capabilities: alloc::vec::Vec<(&'a str, &'a str)>
+pub rich_marketplace::WasmManifest::name: &'a str
+pub rich_marketplace::WasmManifest::version: &'a str
+impl<'a> rich_marketplace::WasmManifest<'a>
+pub fn rich_marketplace::WasmManifest<'a>::new(&'a str, &'a str, (u32, u32), impl core::iter::traits::collect::IntoIterator<Item = (&'a str, &'a str)>) -> Self
+impl<'a> core::clone::Clone for rich_marketplace::WasmManifest<'a>
+pub fn rich_marketplace::WasmManifest<'a>::clone(&self) -> rich_marketplace::WasmManifest<'a>
+impl<'a> core::cmp::Eq for rich_marketplace::WasmManifest<'a>
+impl<'a> core::cmp::PartialEq for rich_marketplace::WasmManifest<'a>
+pub fn rich_marketplace::WasmManifest<'a>::eq(&self, &rich_marketplace::WasmManifest<'a>) -> bool
+impl<'a> core::fmt::Debug for rich_marketplace::WasmManifest<'a>
+pub fn rich_marketplace::WasmManifest<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::StructuralPartialEq for rich_marketplace::WasmManifest<'a>
+impl<'a> core::marker::Freeze for rich_marketplace::WasmManifest<'a>
+impl<'a> core::marker::Send for rich_marketplace::WasmManifest<'a>
+impl<'a> core::marker::Sync for rich_marketplace::WasmManifest<'a>
+impl<'a> core::marker::Unpin for rich_marketplace::WasmManifest<'a>
+impl<'a> core::marker::UnsafeUnpin for rich_marketplace::WasmManifest<'a>
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for rich_marketplace::WasmManifest<'a>
+impl<'a> core::panic::unwind_safe::UnwindSafe for rich_marketplace::WasmManifest<'a>
 pub const rich_marketplace::ACP_VERSION: u64
 pub const rich_marketplace::AGENTS_FILE_NAME: &str
 pub const rich_marketplace::AGENTS_SCHEMA_VERSION: u64
@@ -1089,6 +1160,7 @@ pub const rich_marketplace::INDEX_SCHEMA_VERSION: u64
 pub const rich_marketplace::KEYS_COMMENT_PREFIX: &str
 pub const rich_marketplace::KEYS_SCHEMA_VERSION: u64
 pub const rich_marketplace::LISTING_SCHEMA_VERSION: u64
+pub const rich_marketplace::LISTING_SCHEMA_VERSIONS: [u64; 2]
 pub const rich_marketplace::LOCKFILE_NAME: &str
 pub const rich_marketplace::LOCKFILE_SCHEMA_VERSION: u64
 pub const rich_marketplace::MAX_RECOMMENDED_NOTE: usize
@@ -1120,8 +1192,8 @@ pub fn alloc::boxed::Box<T>::get(&self, &str, u64) -> core::result::Result<alloc
 pub fn rich_marketplace::check_pack_json(&[u8], &str, &str) -> core::result::Result<(), rich_marketplace::CheckError>
 pub fn rich_marketplace::check_theme(&[u8]) -> core::result::Result<(), rich_marketplace::CheckError>
 pub fn rich_marketplace::check_wasm_header(&[u8]) -> core::result::Result<(), rich_marketplace::CheckError>
-pub fn rich_marketplace::compare_wasm_manifest(&rich_plugin_api::abi::PluginAbi, &rich_marketplace::WasmExpectation<'_>) -> core::result::Result<(), rich_marketplace::CheckError>
+pub fn rich_marketplace::compare_wasm_manifest(&rich_marketplace::WasmManifest<'_>, &rich_marketplace::WasmExpectation<'_>) -> core::result::Result<(), rich_marketplace::CheckError>
 pub fn rich_marketplace::create_private_dir_all(&std::path::Path) -> std::io::error::Result<()>
 pub fn rich_marketplace::require_https(&str) -> core::result::Result<(), rich_marketplace::FetchError>
-pub fn rich_marketplace::resolve<'a>(&'a rich_marketplace::Listing, &rich_marketplace::Host, &rich_marketplace::Request) -> core::result::Result<&'a rich_marketplace::ListedVersion, rich_marketplace::ResolveError>
+pub fn rich_marketplace::resolve<'a>(&'a rich_marketplace::VerifiedListing, &rich_marketplace::Host, &rich_marketplace::Request) -> core::result::Result<rich_marketplace::VerifiedVersion<'a>, rich_marketplace::ResolveError>
 pub fn rich_marketplace::verify_index(&rich_marketplace::KeySet, &[u8], &str, core::option::Option<&rich_marketplace::AcceptedIndex>, std::time::SystemTime) -> core::result::Result<rich_marketplace::VerifiedIndex, rich_marketplace::IndexError>

@@ -7,8 +7,8 @@ use std::fs;
 
 use rich_marketplace::semver::Version;
 use rich_marketplace::{
-    AcceptedIndex, CheckError, FetchError, Host, Incompatibility, IndexError, InstallError,
-    Installer, KeyChainError, KeySet, Kind, LOCKFILE_NAME, ListingError, Lockfile, LockfileError,
+    AcceptedIndex, CheckError, FetchError, Incompatibility, IndexError, InstallError, Installer,
+    KeyChainError, KeySet, Kind, LOCKFILE_NAME, ListingError, Lockfile, LockfileError,
     MemoryTransport, Request, ResolveError, Rotation, RotationKind, SignatureError, VerifiedIndex,
     resolve, verify_index,
 };
@@ -57,15 +57,15 @@ fn a_good_install_resolves_downloads_checks_and_locks() {
         .unwrap();
     // 0.4.0 has a capability kind this host does not know, 0.3.0 needs ABI 2
     // and 0.2.1 is yanked: 0.2.0 is the newest candidate.
-    let version = resolve(&listing, &Host::current(), &Request::Newest).unwrap();
-    assert_eq!(version.version.to_string(), "0.2.0");
+    let version = resolve(&listing, &host(), &Request::Newest).unwrap();
+    assert_eq!(version.version().to_string(), "0.2.0");
 
     let root = temp_dir("good");
-    let installer = Installer::new(&root, market.transport.clone());
-    let entry = installer.install(&index, &listing, version, now()).unwrap();
-    assert_eq!(entry.path, "shout/shout-0.2.0.wasm");
-    assert_eq!(entry.index_serial, SERIAL);
-    assert_eq!(installer.load("shout").unwrap(), shout_wasm("0.2.0"));
+    let installer = Installer::new(&root, market.transport.clone(), host());
+    let entry = installer.install(&index, version, now()).unwrap();
+    assert_eq!(entry.path(), "shout/shout-0.2.0.wasm");
+    assert_eq!(entry.index_serial(), SERIAL);
+    assert_eq!(installer.dir().load("shout").unwrap(), shout_wasm("0.2.0"));
 
     // The lockfile records it, and reads back the same.
     let lock = Lockfile::load(&root.join(LOCKFILE_NAME)).unwrap();
@@ -75,11 +75,11 @@ fn a_good_install_resolves_downloads_checks_and_locks() {
     // A micro pack and a theme install through their own checks.
     for id in ["status", "solarized"] {
         let listing = index.read_listing(id, market.listing(id)).unwrap();
-        let version = resolve(&listing, &Host::current(), &Request::Newest).unwrap();
-        installer.install(&index, &listing, version, now()).unwrap();
-        installer.load(id).unwrap();
+        let version = resolve(&listing, &host(), &Request::Newest).unwrap();
+        installer.install(&index, version, now()).unwrap();
+        installer.dir().load(id).unwrap();
     }
-    assert_eq!(installer.lockfile().unwrap().entries().count(), 3);
+    assert_eq!(installer.dir().lockfile().unwrap().entries().count(), 3);
 
     // Nothing is left behind but the files and the lockfile.
     let mut names: Vec<_> = fs::read_dir(root.join("shout"))
@@ -89,10 +89,10 @@ fn a_good_install_resolves_downloads_checks_and_locks() {
     names.sort();
     assert_eq!(names, ["shout-0.2.0.wasm"]);
 
-    installer.remove("shout").unwrap();
+    installer.dir().remove("shout").unwrap();
     assert!(!root.join("shout").exists());
     assert!(matches!(
-        installer.load("shout"),
+        installer.dir().load("shout"),
         Err(LockfileError::NotInstalled(_))
     ));
 }
@@ -104,15 +104,15 @@ fn a_bad_hash_installs_nothing() {
     let listing = index
         .read_listing("shout", market.listing("shout"))
         .unwrap();
-    let version = resolve(&listing, &Host::current(), &exact("0.2.0")).unwrap();
+    let version = resolve(&listing, &host(), &exact("0.2.0")).unwrap();
 
     // The same size, other bytes.
     let mut body = shout_wasm("0.2.0");
     *body.last_mut().unwrap() ^= 1;
-    let transport = MemoryTransport::new().with(version.artifact.url.clone(), body);
+    let transport = MemoryTransport::new().with(version.artifact().url().to_string(), body);
     let root = temp_dir("bad-hash");
-    let error = Installer::new(&root, transport)
-        .install(&index, &listing, version, now())
+    let error = Installer::new(&root, transport, host())
+        .install(&index, version, now())
         .unwrap_err();
     assert!(
         matches!(error, InstallError::HashMismatch { .. }),
@@ -129,14 +129,18 @@ fn the_declared_size_bounds_the_download() {
     let listing = index
         .read_listing("shout", market.listing("shout"))
         .unwrap();
-    let version = resolve(&listing, &Host::current(), &exact("0.2.0")).unwrap();
-    let url = version.artifact.url.clone();
+    let version = resolve(&listing, &host(), &exact("0.2.0")).unwrap();
+    let url = version.artifact().url().to_string();
     let root = temp_dir("size");
 
     let longer = [shout_wasm("0.2.0"), vec![0]].concat();
-    let error = Installer::new(&root, MemoryTransport::new().with(url.clone(), longer))
-        .install(&index, &listing, version, now())
-        .unwrap_err();
+    let error = Installer::new(
+        &root,
+        MemoryTransport::new().with(url.clone(), longer),
+        host(),
+    )
+    .install(&index, version, now())
+    .unwrap_err();
     assert!(
         matches!(error, InstallError::Fetch(FetchError::TooLarge { .. })),
         "{error}"
@@ -144,8 +148,8 @@ fn the_declared_size_bounds_the_download() {
 
     let mut shorter = shout_wasm("0.2.0");
     shorter.pop();
-    let error = Installer::new(&root, MemoryTransport::new().with(url, shorter))
-        .install(&index, &listing, version, now())
+    let error = Installer::new(&root, MemoryTransport::new().with(url, shorter), host())
+        .install(&index, version, now())
         .unwrap_err();
     assert!(
         matches!(error, InstallError::SizeMismatch { .. }),
@@ -164,22 +168,29 @@ fn a_bad_signature_is_refused() {
     let at = tampered.iter().position(|&b| b == b'5').unwrap();
     tampered[at] = b'6';
     let error = verify_index(&generation_1(), &tampered, &signature, None, now()).unwrap_err();
-    assert_eq!(error, IndexError::Signature(SignatureError::Invalid));
+    assert_eq!(
+        (error).to_string(),
+        IndexError::Signature(SignatureError::Invalid).to_string()
+    );
 
     // A trusted comment edited after signing (the signature covers it).
     let edited = signature.replace("serial=42", "serial=43");
     let error = verify_index(&generation_1(), &index, &edited, None, now()).unwrap_err();
-    assert_eq!(error, IndexError::Signature(SignatureError::Invalid));
+    assert_eq!(
+        (error).to_string(),
+        IndexError::Signature(SignatureError::Invalid).to_string()
+    );
 
     // A signature for another serial cannot be moved to this index.
     let other = sign_index(&pair("gen1-main"), &index, SERIAL + 1);
     let error = verify_index(&generation_1(), &index, &other, None, now()).unwrap_err();
     assert_eq!(
-        error,
+        (error).to_string(),
         IndexError::SerialMismatch {
             signed: SERIAL + 1,
             index: SERIAL
         }
+        .to_string()
     );
 
     // A comment that is not the index's.
@@ -188,8 +199,9 @@ fn a_bad_signature_is_refused() {
     assert!(matches!(error, IndexError::TrustedComment(_)), "{error}");
 
     assert_eq!(
-        verify_index(&generation_1(), &index, "not a signature", None, now()).unwrap_err(),
-        IndexError::Signature(SignatureError::Malformed)
+        (verify_index(&generation_1(), &index, "not a signature", None, now()).unwrap_err())
+            .to_string(),
+        IndexError::Signature(SignatureError::Malformed).to_string()
     );
 }
 
@@ -203,12 +215,12 @@ fn a_wrong_key_id_is_refused_before_checking() {
         let signature = sign_index(&key, &index, SERIAL);
         let error = verify_index(&generation_1(), &index, &signature, None, now()).unwrap_err();
         assert_eq!(
-            error,
+            (error).to_string(),
             IndexError::Signature(SignatureError::WrongKeyId {
                 expected: main,
                 found: key.trusted.id()
-            }),
-            "signed by {signer}"
+            })
+            .to_string()
         );
     }
 }
@@ -238,11 +250,12 @@ fn a_rolled_back_serial_is_refused() {
     )
     .unwrap_err();
     assert_eq!(
-        error,
+        (error).to_string(),
         IndexError::Rollback {
             serial: SERIAL - 1,
             last: SERIAL
         }
+        .to_string()
     );
 
     // The same serial again is fine with the same bytes, not with others.
@@ -266,7 +279,10 @@ fn a_rolled_back_serial_is_refused() {
         now(),
     )
     .unwrap_err();
-    assert_eq!(error, IndexError::SerialReused { serial: SERIAL });
+    assert_eq!(
+        (error).to_string(),
+        IndexError::SerialReused { serial: SERIAL }.to_string()
+    );
 }
 
 #[test]
@@ -277,10 +293,11 @@ fn an_expired_index_is_refused_for_resolving_and_installing() {
     let error =
         verify_index(&generation_1(), &index, &signature, None, after_expiry()).unwrap_err();
     assert_eq!(
-        error,
+        (error).to_string(),
         IndexError::Expired {
             expires: "2026-11-01T00:00:00Z".into()
         }
+        .to_string()
     );
 
     // An index verified while fresh and cached is refused for an install
@@ -289,18 +306,18 @@ fn an_expired_index_is_refused_for_resolving_and_installing() {
     let listing = index
         .read_listing("solarized", market.listing("solarized"))
         .unwrap();
-    let version = &listing.versions[0];
+    let version = listing.verified_versions().next().unwrap();
     let root = temp_dir("expired");
-    let installer = Installer::new(&root, market.transport.clone());
-    installer.install(&index, &listing, version, now()).unwrap();
+    let installer = Installer::new(&root, market.transport.clone(), host());
+    installer.install(&index, version, now()).unwrap();
     let error = installer
-        .install(&index, &listing, version, after_expiry())
+        .install(&index, version, after_expiry())
         .unwrap_err();
     assert!(
         matches!(error, InstallError::Index(IndexError::Expired { .. })),
         "{error}"
     );
-    assert_eq!(installer.load("solarized").unwrap(), THEME);
+    assert_eq!(installer.dir().load("solarized").unwrap(), THEME);
 }
 
 #[test]
@@ -310,7 +327,7 @@ fn a_yanked_version_is_never_chosen_or_installed() {
     let listing = index
         .read_listing("shout", market.listing("shout"))
         .unwrap();
-    let error = resolve(&listing, &Host::current(), &exact("0.2.1")).unwrap_err();
+    let error = resolve(&listing, &host(), &exact("0.2.1")).unwrap_err();
     assert_eq!(
         error,
         ResolveError::Yanked {
@@ -321,15 +338,15 @@ fn a_yanked_version_is_never_chosen_or_installed() {
     );
     let yanked = listing.version(&Version::parse("0.2.1").unwrap()).unwrap();
     let root = temp_dir("yanked");
-    let error = Installer::new(&root, market.transport.clone())
-        .install(&index, &listing, yanked, now())
+    let error = Installer::new(&root, market.transport.clone(), host())
+        .install(&index, yanked, now())
         .unwrap_err();
     assert!(
         matches!(error, InstallError::Resolve(ResolveError::Yanked { .. })),
         "{error}"
     );
     assert!(matches!(
-        resolve(&listing, &Host::current(), &exact("9.9.9")),
+        resolve(&listing, &host(), &exact("9.9.9")),
         Err(ResolveError::NoSuchVersion { .. })
     ));
 }
@@ -341,7 +358,7 @@ fn an_abi_the_host_cannot_load_is_skipped_or_refused() {
     let listing = index
         .read_listing("shout", market.listing("shout"))
         .unwrap();
-    let host = Host::current();
+    let host = host();
 
     let error = resolve(&listing, &host, &exact("0.3.0")).unwrap_err();
     assert_eq!(
@@ -370,8 +387,8 @@ fn an_abi_the_host_cannot_load_is_skipped_or_refused() {
     // Installing it anyway is refused before any download.
     let v030 = listing.version(&Version::parse("0.3.0").unwrap()).unwrap();
     let root = temp_dir("abi");
-    let error = Installer::new(&root, MemoryTransport::new())
-        .install(&index, &listing, v030, now())
+    let error = Installer::new(&root, MemoryTransport::new(), host.clone())
+        .install(&index, v030, now())
         .unwrap_err();
     assert!(
         matches!(
@@ -382,14 +399,12 @@ fn an_abi_the_host_cannot_load_is_skipped_or_refused() {
     );
 
     // A host of ABI 2 takes 0.3.0, the newest version for its major.
-    let mut abi2 = host;
-    abi2.abi_major = 2;
+    let abi2 = host.clone().abi_major(2);
     let chosen = resolve(&listing, &abi2, &Request::Newest).unwrap();
-    assert_eq!(chosen.version.to_string(), "0.3.0");
+    assert_eq!(chosen.version().to_string(), "0.3.0");
 
     // A host older than every version is told a newer host is needed.
-    let mut abi0 = host;
-    abi0.abi_major = 0;
+    let abi0 = host.clone().abi_major(0);
     assert_eq!(
         resolve(&listing, &abi0, &Request::Newest).unwrap_err(),
         ResolveError::NoCandidate {
@@ -406,14 +421,20 @@ fn a_crate_is_listed_never_installed() {
     let listing = index
         .read_listing("mermaid", market.listing("mermaid"))
         .unwrap();
-    assert_eq!(listing.kind, Kind::Crate);
-    assert_eq!(listing.crate_info.as_ref().unwrap().name, "rs-rich-mermaid");
-    let version = resolve(&listing, &Host::current(), &Request::Newest).unwrap();
-    let error = Installer::new(temp_dir("crate"), MemoryTransport::new())
-        .install(&index, &listing, version, now())
+    assert_eq!(listing.kind(), Kind::Crate);
+    assert_eq!(listing.crate_info().unwrap().name(), "rs-rich-mermaid");
+    let version = resolve(&listing, &host(), &Request::Newest).unwrap();
+    let error = Installer::new(temp_dir("crate"), MemoryTransport::new(), host())
+        .install(&index, version, now())
         .unwrap_err();
     assert!(
-        matches!(error, InstallError::NotInstallable { kind: "crate", .. }),
+        matches!(
+            error,
+            InstallError::NotInstallable {
+                kind: Kind::Crate,
+                ..
+            }
+        ),
         "{error}"
     );
 }
@@ -433,29 +454,27 @@ fn listings_are_checked_against_the_index() {
         Err(ListingError::HashMismatch { .. })
     ));
     assert_eq!(
-        index.read_listing("nothing", b"{}").unwrap_err(),
-        ListingError::NotInIndex("nothing".into())
+        (index.read_listing("nothing", b"{}").unwrap_err()).to_string(),
+        ListingError::NotInIndex("nothing".into()).to_string()
     );
 }
 
 #[test]
 fn artifacts_are_checked_by_kind() {
-    let market = Marketplace::build();
-    let index = verified(&market);
     let root = temp_dir("kind");
 
     // A micro pack whose pack.json names another pack. Its listing is
     // rebuilt so the hash and size match; the check by kind still refuses.
-    let other = pack_zip("other", "1.0.0");
+    let mut market = Marketplace::build();
+    market.replace_artifact("status", 0, pack_zip("other", "1.0.0"));
+    market.replace_artifact("solarized", 0, b"no styles section\n".to_vec());
+    let index = verified(&market);
     let listing = index
         .read_listing("status", market.listing("status"))
         .unwrap();
-    let mut version = listing.versions[0].clone();
-    version.artifact.sha256 = sha256(&other);
-    version.artifact.size = other.len() as u64;
-    let transport = MemoryTransport::new().with(version.artifact.url.clone(), other);
-    let error = Installer::new(&root, transport)
-        .install(&index, &listing, &version, now())
+    let version = listing.verified_versions().next().unwrap();
+    let error = Installer::new(&root, market.transport.clone(), host())
+        .install(&index, version, now())
         .unwrap_err();
     assert!(
         matches!(
@@ -472,16 +491,12 @@ fn artifacts_are_checked_by_kind() {
     let listing = index
         .read_listing("solarized", market.listing("solarized"))
         .unwrap();
-    let mut version = listing.versions[0].clone();
-    let broken = b"no styles section\n".to_vec();
-    version.artifact.sha256 = sha256(&broken);
-    version.artifact.size = broken.len() as u64;
-    let transport = MemoryTransport::new().with(version.artifact.url.clone(), broken);
-    let error = Installer::new(&root, transport)
-        .install(&index, &listing, &version, now())
+    let version = listing.verified_versions().next().unwrap();
+    let error = Installer::new(&root, market.transport.clone(), host())
+        .install(&index, version, now())
         .unwrap_err();
     assert!(
-        matches!(error, InstallError::Check(CheckError::Theme(_))),
+        matches!(error, InstallError::Check(CheckError::Theme { .. })),
         "{error}"
     );
 
@@ -493,7 +508,7 @@ fn artifacts_are_checked_by_kind() {
             _: &[u8],
             expected: &rich_marketplace::WasmExpectation<'_>,
         ) -> Result<(), CheckError> {
-            Err(CheckError::Host(format!(
+            Err(CheckError::host(format!(
                 "{} refused by the host",
                 expected.id
             )))
@@ -502,10 +517,10 @@ fn artifacts_are_checked_by_kind() {
     let listing = index
         .read_listing("shout", market.listing("shout"))
         .unwrap();
-    let version = resolve(&listing, &Host::current(), &Request::Newest).unwrap();
-    let error = Installer::new(&root, market.transport.clone())
-        .with_checker(Refuse)
-        .install(&index, &listing, version, now())
+    let version = resolve(&listing, &host(), &Request::Newest).unwrap();
+    let error = Installer::new(&root, market.transport.clone(), host())
+        .checker(Refuse)
+        .install(&index, version, now())
         .unwrap_err();
     assert!(
         matches!(error, InstallError::Check(CheckError::Host(_))),
@@ -521,23 +536,23 @@ fn a_file_changed_on_disk_does_not_load() {
     let listing = index
         .read_listing("shout", market.listing("shout"))
         .unwrap();
-    let version = resolve(&listing, &Host::current(), &Request::Newest).unwrap();
+    let version = resolve(&listing, &host(), &Request::Newest).unwrap();
     let root = temp_dir("lock");
-    let installer = Installer::new(&root, market.transport.clone());
-    let entry = installer.install(&index, &listing, version, now()).unwrap();
+    let installer = Installer::new(&root, market.transport.clone(), host());
+    let entry = installer.install(&index, version, now()).unwrap();
 
     let file = entry.file(&root);
     let mut bytes = fs::read(&file).unwrap();
     bytes[9] ^= 0xff;
     fs::write(&file, &bytes).unwrap();
-    let error = installer.load("shout").unwrap_err();
+    let error = installer.dir().load("shout").unwrap_err();
     assert!(matches!(error, LockfileError::Mismatch { .. }), "{error}");
-    let report = installer.lockfile().unwrap().verify_all(&root);
+    let report = installer.dir().lockfile().unwrap().verify_all(&root);
     assert!(matches!(report[0].1, Err(LockfileError::Mismatch { .. })));
 
     fs::remove_file(&file).unwrap();
     assert!(matches!(
-        installer.load("shout"),
+        installer.dir().load("shout"),
         Err(LockfileError::Missing { .. })
     ));
 }
@@ -554,11 +569,7 @@ fn a_planned_rotation_is_signed_by_both_keys() {
     let comment = "rs-rich-marketplace keys generation=2";
     let (main_sig, backup_sig) = (main1.sign(&next, comment), backup1.sign(&next, comment));
     let (keys, kinds) = generation_1()
-        .walk([Rotation {
-            keys_json: &next,
-            main_signature: Some(&main_sig),
-            backup_signature: &backup_sig,
-        }])
+        .walk([Rotation::new(&next, &backup_sig).main_signature(Some(&main_sig))])
         .unwrap();
     assert_eq!(kinds, [RotationKind::Planned]);
     assert_eq!(keys.generation(), 2);
@@ -593,11 +604,7 @@ fn a_planned_rotation_is_signed_by_both_keys() {
 
     // Signed by the main key twice (no backup signature): refused.
     let error = generation_1()
-        .rotate(Rotation {
-            keys_json: &next,
-            main_signature: Some(&main_sig),
-            backup_signature: &main_sig,
-        })
+        .rotate(Rotation::new(&next, &main_sig).main_signature(Some(&main_sig)))
         .unwrap_err();
     assert!(
         matches!(
@@ -615,26 +622,25 @@ fn a_planned_rotation_is_signed_by_both_keys() {
     // generation, is refused.
     let skip = keys_json(3, &main2, &backup2, &[]);
     let error = generation_1()
-        .rotate(Rotation {
-            keys_json: &skip,
-            main_signature: Some(&main1.sign(&skip, comment)),
-            backup_signature: &backup1.sign(&skip, comment),
-        })
+        .rotate(
+            Rotation::new(&skip, &backup1.sign(&skip, comment))
+                .main_signature(Some(&main1.sign(&skip, comment))),
+        )
         .unwrap_err();
     assert_eq!(
-        error,
+        (error).to_string(),
         KeyChainError::GenerationOrder {
             expected: 2,
             found: 3
         }
+        .to_string()
     );
     let moved = "rs-rich-marketplace keys generation=3";
     let error = generation_1()
-        .rotate(Rotation {
-            keys_json: &next,
-            main_signature: Some(&main1.sign(&next, moved)),
-            backup_signature: &backup1.sign(&next, moved),
-        })
+        .rotate(
+            Rotation::new(&next, &backup1.sign(&next, moved))
+                .main_signature(Some(&main1.sign(&next, moved))),
+        )
         .unwrap_err();
     assert!(
         matches!(
@@ -662,11 +668,7 @@ fn the_backup_key_alone_replaces_a_lost_main_key() {
     let next = keys_json(2, &main2, &backup1, &[&main1]);
     let backup_sig = backup1.sign(&next, comment);
     let (keys, kinds) = generation_1()
-        .walk([Rotation {
-            keys_json: &next,
-            main_signature: None,
-            backup_signature: &backup_sig,
-        }])
+        .walk([Rotation::new(&next, &backup_sig).main_signature(None)])
         .unwrap();
     assert_eq!(
         kinds,
@@ -704,38 +706,29 @@ fn the_backup_key_alone_replaces_a_lost_main_key() {
     // The backup key alone may not skip the revocation…
     let quiet = keys_json(2, &main2, &backup1, &[]);
     let error = generation_1()
-        .rotate(Rotation {
-            keys_json: &quiet,
-            main_signature: None,
-            backup_signature: &backup1.sign(&quiet, comment),
-        })
+        .rotate(Rotation::new(&quiet, &backup1.sign(&quiet, comment)))
         .unwrap_err();
     assert_eq!(
-        error,
-        KeyChainError::MainSignatureRequired { generation: 2 }
+        (error).to_string(),
+        KeyChainError::MainSignatureRequired { generation: 2 }.to_string()
     );
 
     // …nor replace itself.
     let swap = keys_json(2, &main2, &backup2, &[&main1]);
     let error = generation_1()
-        .rotate(Rotation {
-            keys_json: &swap,
-            main_signature: None,
-            backup_signature: &backup1.sign(&swap, comment),
-        })
+        .rotate(Rotation::new(&swap, &backup1.sign(&swap, comment)))
         .unwrap_err();
     assert_eq!(
-        error,
-        KeyChainError::BackupReplacedWithoutMain { generation: 2 }
+        (error).to_string(),
+        KeyChainError::BackupReplacedWithoutMain { generation: 2 }.to_string()
     );
 
     // And the main key alone (a leaked one) cannot rotate at all.
     let error = generation_1()
-        .rotate(Rotation {
-            keys_json: &next,
-            main_signature: Some(&main1.sign(&next, comment)),
-            backup_signature: &main1.sign(&next, comment),
-        })
+        .rotate(
+            Rotation::new(&next, &main1.sign(&next, comment))
+                .main_signature(Some(&main1.sign(&next, comment))),
+        )
         .unwrap_err();
     assert!(
         matches!(
@@ -759,13 +752,108 @@ fn keys_files_are_checked() {
     let wrong_id = text.replacen(&main1.trusted.id().to_string(), "0123456789ABCDEF", 1);
     assert!(matches!(
         KeySet::from_json(wrong_id.as_bytes()),
-        Err(KeyChainError::BadKeysFile(_))
+        Err(KeyChainError::BadKeysFile { .. })
     ));
     let same = keys_json(1, &main1, &main1, &[]);
     assert!(KeySet::from_json(&same).is_err());
     let v2 = text.replacen("\"schema_version\": 1", "\"schema_version\": 2", 1);
-    assert_eq!(
+    assert!(matches!(
         KeySet::from_json(v2.as_bytes()),
         Err(KeyChainError::UnsupportedSchema(2))
+    ));
+}
+
+#[test]
+fn a_listing_installs_only_through_the_index_it_was_read_through() {
+    let market = Marketplace::build();
+    let index = verified(&market);
+    let listing = index
+        .read_listing("solarized", market.listing("solarized"))
+        .unwrap();
+    assert_eq!(listing.index_serial(), SERIAL);
+    assert_eq!(listing.index_sha256(), index.sha256());
+    let version = resolve(&listing, &host(), &Request::Newest).unwrap();
+
+    // Another verified index (a later serial) names the same listing, but
+    // the listing was not read through it.
+    let newer = market.index(SERIAL + 1);
+    let newer = verify_index(
+        &generation_1(),
+        &newer,
+        &sign_index(&pair("gen1-main"), &newer, SERIAL + 1),
+        None,
+        now(),
+    )
+    .unwrap();
+    let root = temp_dir("other-index");
+    let installer = Installer::new(&root, market.transport.clone(), host());
+    let error = installer.install(&newer, version, now()).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            InstallError::OtherIndex {
+                listing_serial: SERIAL,
+                index_serial: 43,
+                ..
+            }
+        ),
+        "{error}"
     );
+    assert!(!root.join(LOCKFILE_NAME).exists());
+    // Through its own index it installs.
+    installer.install(&index, version, now()).unwrap();
+}
+
+/// The calls that relax a check (a host's own `Transport` and
+/// `ArtifactChecker`) never relax the SHA-256: whatever a transport returns
+/// and whatever a checker accepts, bytes other than the listed ones are
+/// refused before anything is written, for every kind that installs.
+#[test]
+fn the_hash_check_runs_behind_any_transport_and_checker() {
+    /// Serves anything, of exactly the size asked for, and never refuses.
+    struct Anything;
+    impl rich_marketplace::Transport for Anything {
+        fn get(&self, _: &str, max_bytes: u64) -> Result<Vec<u8>, FetchError> {
+            Ok(vec![b'x'; max_bytes as usize])
+        }
+    }
+    /// Accepts every artifact.
+    struct AcceptAll;
+    impl rich_marketplace::ArtifactChecker for AcceptAll {
+        fn check_wasm(
+            &self,
+            _: &[u8],
+            _: &rich_marketplace::WasmExpectation<'_>,
+        ) -> Result<(), CheckError> {
+            Ok(())
+        }
+        fn check_micro_pack(&self, _: &[u8], _: &str, _: &str) -> Result<(), CheckError> {
+            Ok(())
+        }
+        fn check_theme(&self, _: &[u8]) -> Result<(), CheckError> {
+            Ok(())
+        }
+    }
+    let market = Marketplace::build();
+    let index = verified(&market);
+    for id in ["shout", "status", "solarized"] {
+        let listing = index.read_listing(id, market.listing(id)).unwrap();
+        let version = resolve(&listing, &host(), &Request::Newest).unwrap();
+        let root = temp_dir("any-transport");
+        let error = Installer::new(&root, Anything, host())
+            .checker(AcceptAll)
+            .install(&index, version, now())
+            .unwrap_err();
+        assert!(
+            matches!(error, InstallError::HashMismatch { .. }),
+            "{id}: {error}"
+        );
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 0, "{id}");
+        // A transport that serves the listed bytes, and the same checker,
+        // installs: the checker only relaxes the check by kind.
+        Installer::new(&root, market.transport.clone(), host())
+            .checker(AcceptAll)
+            .install(&index, version, now())
+            .unwrap();
+    }
 }

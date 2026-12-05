@@ -2513,7 +2513,9 @@ artifact's SHA-256 are checked either way. A local one
 serves each artifact from its own `artifacts/HOST/PATH`, never the
 network. The official keys (generation 1) are compiled in since 0.0.23;
 pass another `keys-N.json` with `--marketplace-keys` to trust a different
-marketplace.
+marketplace. A root other than the official one is said on every run
+(`rich: note: trusting the marketplace keys in FILE …`), and `rich doctor`
+reports the root in use.
 
 `rich plugin publish FILE --url URL` checks a package you made and writes
 its listing to `packages/ID.json`, for a pull request to the marketplace

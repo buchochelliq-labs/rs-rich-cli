@@ -9,8 +9,8 @@
 //! the manifest with [`compare_wasm_manifest`].
 
 use std::io::{Cursor, Read};
+use std::sync::Arc;
 
-use rich_plugin_api::abi::PluginAbi;
 use serde_json::Value;
 
 use crate::error::CheckError;
@@ -31,9 +31,50 @@ pub struct WasmExpectation<'a> {
     pub capabilities: &'a [Capability],
 }
 
+/// What a loaded WASM module's manifest says, for
+/// [`compare_wasm_manifest`]: a host fills it from its own loader's
+/// manifest type (rs-rich-plugin-api's `PluginAbi`, in rs-rich-cli).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct WasmManifest<'a> {
+    /// The module's `name`.
+    pub name: &'a str,
+    /// Its `version`.
+    pub version: &'a str,
+    /// Its ABI, `(major, minor)`.
+    pub abi: (u32, u32),
+    /// Its capabilities, as `(kind, name)`.
+    pub capabilities: Vec<(&'a str, &'a str)>,
+}
+
+impl<'a> WasmManifest<'a> {
+    /// A manifest naming `name` `version`, of ABI `abi`, declaring
+    /// `capabilities` (`(kind, name)` pairs).
+    pub fn new(
+        name: &'a str,
+        version: &'a str,
+        abi: (u32, u32),
+        capabilities: impl IntoIterator<Item = (&'a str, &'a str)>,
+    ) -> Self {
+        WasmManifest {
+            name,
+            version,
+            abi,
+            capabilities: capabilities.into_iter().collect(),
+        }
+    }
+}
+
 /// Checks an artifact by kind before it is moved into place. Every method
 /// has the built-in check as its default; a host overrides what it can check
-/// better.
+/// better. It is open: a method added later has a default body.
+///
+/// # Security
+///
+/// A checker runs after the size and SHA-256 have been checked, on bytes
+/// that are already the listed ones. An override replaces only the check
+/// by kind (it could return `Ok(())` for everything); it never replaces
+/// the hash check.
 pub trait ArtifactChecker {
     /// A WASM plugin. Built in: the module header only.
     fn check_wasm(&self, bytes: &[u8], expected: &WasmExpectation<'_>) -> Result<(), CheckError> {
@@ -85,7 +126,7 @@ pub fn check_wasm_header(bytes: &[u8]) -> Result<(), CheckError> {
 /// and capabilities (as sets) must be equal. For a host's
 /// [`ArtifactChecker::check_wasm`].
 pub fn compare_wasm_manifest(
-    manifest: &PluginAbi,
+    manifest: &WasmManifest<'_>,
     expected: &WasmExpectation<'_>,
 ) -> Result<(), CheckError> {
     let mismatch = |field, expected: String, found: String| {
@@ -96,16 +137,16 @@ pub fn compare_wasm_manifest(
         })
     };
     if manifest.name != expected.id {
-        return mismatch("name", expected.id.into(), manifest.name.clone());
+        return mismatch("name", expected.id.into(), manifest.name.into());
     }
     if manifest.version != expected.version {
-        return mismatch("version", expected.version.into(), manifest.version.clone());
+        return mismatch("version", expected.version.into(), manifest.version.into());
     }
-    if (manifest.abi_major, manifest.abi_minor) != expected.abi {
+    if manifest.abi != expected.abi {
         return mismatch(
             "ABI",
             format!("{}.{}", expected.abi.0, expected.abi.1),
-            format!("{}.{}", manifest.abi_major, manifest.abi_minor),
+            format!("{}.{}", manifest.abi.0, manifest.abi.1),
         );
     }
     let mut listed: Vec<(String, String)> = expected
@@ -116,7 +157,7 @@ pub fn compare_wasm_manifest(
     let mut found: Vec<(String, String)> = manifest
         .capabilities
         .iter()
-        .map(|c| (c.kind.as_str().to_string(), c.name.clone()))
+        .map(|(kind, name)| (kind.to_string(), name.to_string()))
         .collect();
     listed.sort();
     found.sort();
@@ -138,9 +179,9 @@ const MAX_PACK_JSON: u64 = 64 << 10;
 /// A micro pack archive whose root `pack.json` has `schema_version` 1 and
 /// names `id` and `version`.
 pub fn check_pack_json(bytes: &[u8], id: &str, version: &str) -> Result<(), CheckError> {
-    let pack = |message: String| CheckError::Pack(message);
+    let pack = |message: String| CheckError::pack(message, None);
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes))
-        .map_err(|e| pack(format!("not a zip archive: {e}")))?;
+        .map_err(|e| CheckError::pack(format!("not a zip archive: {e}"), Some(Arc::new(e))))?;
     let mut entry = archive
         .by_name("pack.json")
         .map_err(|_| pack("no pack.json at the archive's root".into()))?;
@@ -153,13 +194,14 @@ pub fn check_pack_json(bytes: &[u8], id: &str, version: &str) -> Result<(), Chec
     (&mut entry)
         .take(MAX_PACK_JSON + 1)
         .read_to_end(&mut text)
-        .map_err(|e| pack(format!("cannot read pack.json: {e}")))?;
+        .map_err(|e| CheckError::pack(format!("cannot read pack.json: {e}"), Some(Arc::new(e))))?;
     if text.len() as u64 > MAX_PACK_JSON {
         return Err(pack(format!(
             "pack.json is larger than {MAX_PACK_JSON} bytes"
         )));
     }
-    let value = parse_json(&text).map_err(|e| pack(format!("pack.json: {e}")))?;
+    let value = parse_json(&text)
+        .map_err(|e| CheckError::pack(format!("pack.json: {}", e.message), e.source))?;
     let field = |key: &str| value.get(key);
     if field("schema_version").and_then(Value::as_u64) != Some(crate::resolve::MICRO_SCHEMA_VERSION)
     {
@@ -188,32 +230,30 @@ pub fn check_pack_json(bytes: &[u8], id: &str, version: &str) -> Result<(), Chec
 
 /// A UTF-8 `[styles]` theme file that core's `Theme::from_file` reads.
 pub fn check_theme(bytes: &[u8]) -> Result<(), CheckError> {
-    let text = std::str::from_utf8(bytes).map_err(|_| CheckError::Theme("not UTF-8".into()))?;
+    let text = std::str::from_utf8(bytes)
+        .map_err(|e| CheckError::theme("not UTF-8", Some(Arc::new(e))))?;
     rich::theme::Theme::from_file(text, true)
         .map(|_| ())
-        .map_err(|e| CheckError::Theme(e.to_string()))
+        .map_err(|e| CheckError::theme(e.to_string(), Some(Arc::new(e))))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rich_plugin_api::abi::{AbiCapability, CapabilityKind};
 
     #[test]
     fn wasm_header() {
         assert!(check_wasm_header(b"\0asm\x01\0\0\0").is_ok());
-        assert_eq!(
+        assert!(matches!(
             check_wasm_header(b"\0asm\x02\0\0\0"),
             Err(CheckError::NotWasm)
-        );
-        assert_eq!(check_wasm_header(b"MZ"), Err(CheckError::NotWasm));
+        ));
+        assert!(matches!(check_wasm_header(b"MZ"), Err(CheckError::NotWasm)));
     }
 
     #[test]
     fn manifest_comparison() {
-        let mut abi = PluginAbi::new("shout", "0.2.0");
-        abi.capabilities
-            .push(AbiCapability::new(CapabilityKind::Transform, "upper"));
+        let abi = WasmManifest::new("shout", "0.2.0", (1, 0), [("transform", "upper")]);
         let capabilities = [Capability {
             kind: "transform".into(),
             name: "upper".into(),
@@ -221,7 +261,7 @@ mod tests {
         let expected = WasmExpectation {
             id: "shout",
             version: "0.2.0",
-            abi: (abi.abi_major, abi.abi_minor),
+            abi: abi.abi,
             capabilities: &capabilities,
         };
         assert!(compare_wasm_manifest(&abi, &expected).is_ok());

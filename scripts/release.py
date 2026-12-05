@@ -83,9 +83,11 @@ def release_entries(text):
 
 # Internal crates required at exactly their version (`=X.Y.Z`), not with a
 # caret: rs-rich-ext pins rs-rich-macros, whose expansions name items only
-# that rs-rich-ext version has (#951 item 6), as serde pins serde_derive.
-# The two are released together.
-EXACT = ("rs-rich-macros",)
+# that rs-rich-ext version has (#951 item 6), as serde pins serde_derive;
+# rs-rich-cli pins rs-rich-marketplace, whose `__private` redirect and TLS
+# helpers it uses are outside SemVer (#953 item 10). Each pair is released
+# together.
+EXACT = ("rs-rich-macros", "rs-rich-marketplace")
 
 
 def requirement(name, version):

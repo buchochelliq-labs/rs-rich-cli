@@ -4,21 +4,32 @@
 //! and the rules beyond it that `scripts/validate_marketplace.py` makes, so
 //! the client refuses what the marketplace's CI refuses. As the design says,
 //! within a schema version it reads, a client ignores keys it does not know.
-//! One deliberate difference: a WASM capability kind this host does not know
-//! is kept (a newer ABI minor may add kinds), and resolution skips that
-//! version rather than refusing the listing.
+//! One deliberate difference: a value a newer release may add within
+//! schema 1 (a WASM or crate capability kind, a permission) is kept when
+//! this release does not know it, and resolution skips that version as
+//! needing a newer host, rather than refusing the listing. An unknown kind
+//! or tier is still refused: a new kind is refused per listing (callers
+//! skip it), and a new tier changes what a user is told to trust.
 
 use std::cmp::Ordering;
 use std::fmt;
 
-use semver::Version;
+use semver::{Version, VersionReq};
 use serde_json::{Map, Value};
 
 use crate::error::ListingError;
 use crate::util::{is_lower_hex, parse_date, parse_json};
 
-/// The only listing format this release reads.
+/// The listing format to write for a package that is not a crate: every
+/// release reads it. A crate's listing is written in schema 2, whose
+/// `requires.plugin_api` is a Cargo version requirement; see
+/// [`LISTING_SCHEMA_VERSIONS`].
 pub const LISTING_SCHEMA_VERSION: u64 = 1;
+
+/// Every listing format this release reads: 1, and 2, which differs only in
+/// a crate's `requires.plugin_api` (a Cargo version requirement on
+/// rs-rich-plugin-api instead of schema 1's integer).
+pub const LISTING_SCHEMA_VERSIONS: [u64; 2] = [1, 2];
 
 /// Repositories under this prefix may be listed as `official`.
 pub const OFFICIAL_PREFIX: &str = "https://github.com/buchochelliq-labs/";
@@ -138,8 +149,8 @@ impl fmt::Display for Tier {
     }
 }
 
-/// What a version needs from the host: one number, by kind.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What a version needs from the host, by kind.
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Requires {
     /// A WASM plugin's runtime ABI, `MAJOR.MINOR`.
@@ -149,8 +160,12 @@ pub enum Requires {
         /// The ABI minor version it needs.
         minor: u32,
     },
-    /// A crate's `PLUGIN_API_VERSION`.
-    PluginApi(u64),
+    /// A crate's requirement on the rs-rich-plugin-api crate it is built
+    /// against, as Cargo writes one (`^0.1`). Listing schema 2 states it;
+    /// schema 1's integer `PLUGIN_API_VERSION` reads as the crate versions
+    /// it stood for: `1` as `^0.0`, `2` as `^0.1`, and `N` from 3 as
+    /// `^(N - 2)`.
+    PluginApi(VersionReq),
     /// A micro pack's `pack.json` schema.
     MicroSchema(u64),
     /// A theme's format.
@@ -164,11 +179,28 @@ pub enum Requires {
 #[non_exhaustive]
 pub struct Artifact {
     /// An `https://` URL.
-    pub url: String,
+    pub(crate) url: String,
     /// Lowercase hex SHA-256.
-    pub sha256: String,
+    pub(crate) sha256: String,
     /// Bytes.
-    pub size: u64,
+    pub(crate) size: u64,
+}
+
+impl Artifact {
+    /// An `https://` URL.
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
+    /// Lowercase hex SHA-256.
+    pub fn sha256(&self) -> &str {
+        &self.sha256
+    }
+
+    /// Bytes.
+    pub fn size(&self) -> u64 {
+        self.size
+    }
 }
 
 /// One thing a version adds.
@@ -176,9 +208,21 @@ pub struct Artifact {
 #[non_exhaustive]
 pub struct Capability {
     /// The capability's kind.
-    pub kind: String,
+    pub(crate) kind: String,
     /// Its name.
-    pub name: String,
+    pub(crate) name: String,
+}
+
+impl Capability {
+    /// The capability's kind.
+    pub fn kind(&self) -> &str {
+        &self.kind
+    }
+
+    /// Its name.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
 }
 
 /// One version of a package.
@@ -186,24 +230,64 @@ pub struct Capability {
 #[non_exhaustive]
 pub struct ListedVersion {
     /// The version.
-    pub version: Version,
+    pub(crate) version: Version,
     /// `YYYY-MM-DD`.
-    pub published: String,
+    pub(crate) published: String,
     /// What it needs from the host.
-    pub requires: Requires,
+    pub(crate) requires: Requires,
     /// Its file.
-    pub artifact: Artifact,
+    pub(crate) artifact: Artifact,
     /// The source revision it was built from, if the listing names one.
-    pub source_revision: Option<String>,
+    pub(crate) source_revision: Option<String>,
     /// What it adds.
-    pub capabilities: Vec<Capability>,
+    pub(crate) capabilities: Vec<Capability>,
     /// The permissions it asks for.
-    pub permissions: Vec<String>,
+    pub(crate) permissions: Vec<String>,
     /// The reason, when the version is yanked.
-    pub yanked: Option<String>,
+    pub(crate) yanked: Option<String>,
 }
 
 impl ListedVersion {
+    /// The version.
+    pub fn version(&self) -> &Version {
+        &self.version
+    }
+
+    /// The day it was listed, `YYYY-MM-DD`.
+    pub fn published(&self) -> &str {
+        &self.published
+    }
+
+    /// What it needs from the host.
+    pub fn requires(&self) -> &Requires {
+        &self.requires
+    }
+
+    /// Its file.
+    pub fn artifact(&self) -> &Artifact {
+        &self.artifact
+    }
+
+    /// The source revision it was built from, if the listing names one.
+    pub fn source_revision(&self) -> Option<&str> {
+        self.source_revision.as_deref()
+    }
+
+    /// What it adds.
+    pub fn capabilities(&self) -> &[Capability] {
+        &self.capabilities
+    }
+
+    /// The permissions it asks for.
+    pub fn permissions(&self) -> &[String] {
+        &self.permissions
+    }
+
+    /// The reason, when the version is yanked.
+    pub fn yanked(&self) -> Option<&str> {
+        self.yanked.as_deref()
+    }
+
     /// Whether it is withdrawn.
     pub fn is_yanked(&self) -> bool {
         self.yanked.is_some()
@@ -215,9 +299,21 @@ impl ListedVersion {
 #[non_exhaustive]
 pub struct CrateInfo {
     /// The crate's name on crates.io.
-    pub name: String,
+    pub(crate) name: String,
     /// The features that enable the plugin.
-    pub features: Vec<String>,
+    pub(crate) features: Vec<String>,
+}
+
+impl CrateInfo {
+    /// The crate's name on crates.io.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The features that enable the plugin.
+    pub fn features(&self) -> &[String] {
+        &self.features
+    }
 }
 
 /// For an agent: how a client starts it. Its environment is named, never
@@ -226,16 +322,36 @@ pub struct CrateInfo {
 #[non_exhaustive]
 pub struct AgentInfo {
     /// The program, a bare name looked for on `PATH`.
-    pub command: String,
+    pub(crate) command: String,
     /// Its arguments, to speak ACP on standard input and output.
-    pub args: Vec<String>,
+    pub(crate) args: Vec<String>,
     /// The environment variables it reads (names only).
-    pub env: Vec<String>,
+    pub(crate) env: Vec<String>,
     /// How to install the program, for people: a command or a link.
-    pub install: String,
+    pub(crate) install: String,
 }
 
 impl AgentInfo {
+    /// The program, a bare name looked for on `PATH`.
+    pub fn command(&self) -> &str {
+        &self.command
+    }
+
+    /// Its arguments, to speak ACP on standard input and output.
+    pub fn args(&self) -> &[String] {
+        &self.args
+    }
+
+    /// The environment variables it reads (names only).
+    pub fn env(&self) -> &[String] {
+        &self.env
+    }
+
+    /// How to install the program, for people: a command or a link.
+    pub fn install(&self) -> &str {
+        &self.install
+    }
+
     /// The launch command: the program, then its arguments.
     pub fn argv(&self) -> Vec<String> {
         std::iter::once(self.command.clone())
@@ -251,9 +367,21 @@ impl AgentInfo {
 #[non_exhaustive]
 pub struct Recommended {
     /// `YYYY-MM-DD`.
-    pub since: String,
+    pub(crate) since: String,
     /// Why, in at most [`MAX_RECOMMENDED_NOTE`] characters.
-    pub note: String,
+    pub(crate) note: String,
+}
+
+impl Recommended {
+    /// The day it was given, `YYYY-MM-DD`.
+    pub fn since(&self) -> &str {
+        &self.since
+    }
+
+    /// Why, in at most [`MAX_RECOMMENDED_NOTE`] characters.
+    pub fn note(&self) -> &str {
+        &self.note
+    }
 }
 
 /// The longest `recommended.note`, in characters.
@@ -263,58 +391,72 @@ pub const MAX_RECOMMENDED_NOTE: usize = 140;
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Listing {
+    /// The listing format it is written in: one of
+    /// [`LISTING_SCHEMA_VERSIONS`].
+    pub(crate) schema_version: u64,
     /// The package id.
-    pub id: String,
+    pub(crate) id: String,
     /// What kind of package it is.
-    pub kind: Kind,
+    pub(crate) kind: Kind,
     /// Its display name.
-    pub name: String,
+    pub(crate) name: String,
     /// A one-line description.
-    pub description: String,
+    pub(crate) description: String,
     /// Its tier, which only a maintainer sets.
-    pub tier: Tier,
+    pub(crate) tier: Tier,
     /// Its licence, as the listing states it.
-    pub license: String,
+    pub(crate) license: String,
     /// Its authors.
-    pub authors: Vec<String>,
+    pub(crate) authors: Vec<String>,
     /// Its source repository's URL.
-    pub repository: String,
+    pub(crate) repository: String,
     /// Its home page, if it has one.
-    pub homepage: Option<String>,
+    pub(crate) homepage: Option<String>,
     /// Search keywords.
-    pub keywords: Vec<String>,
+    pub(crate) keywords: Vec<String>,
     /// For a crate: its crates.io name and features.
-    pub crate_info: Option<CrateInfo>,
+    pub(crate) crate_info: Option<CrateInfo>,
     /// For an agent: its launch command and install hint.
-    pub agent: Option<AgentInfo>,
+    pub(crate) agent: Option<AgentInfo>,
     /// A maintainer's pick, when it is one.
-    pub recommended: Option<Recommended>,
+    pub(crate) recommended: Option<Recommended>,
     /// Every version ever listed, newest first.
-    pub versions: Vec<ListedVersion>,
+    pub(crate) versions: Vec<ListedVersion>,
 }
 
 impl Listing {
-    /// Read and check a listing file. To read one through the index (hash
-    /// and id checked too), use
-    /// [`VerifiedIndex::read_listing`](crate::VerifiedIndex::read_listing).
-    pub fn parse(bytes: &[u8]) -> Result<Listing, ListingError> {
-        let value = parse_json(bytes).map_err(ListingError::Json)?;
+    /// Read and check a listing file that no index vouches for: a draft,
+    /// as `rich plugin publish` writes and checks one. It is checked as
+    /// [`VerifiedIndex::read_listing`](crate::VerifiedIndex::read_listing)
+    /// checks one, except for its hash and id against an index; and so
+    /// nothing installs or records it, which takes a
+    /// [`VerifiedListing`](crate::VerifiedListing).
+    ///
+    /// # Security
+    ///
+    /// No index vouches for the result: no hash is checked and the tier is
+    /// as the file claims. Show it as a draft, never as a listing.
+    pub fn parse_unverified(bytes: &[u8]) -> Result<Listing, ListingError> {
+        let value = parse_json(bytes).map_err(|e| ListingError::Json {
+            message: e.message,
+            source: e.source,
+        })?;
         let map = value
             .as_object()
             .ok_or_else(|| invalid("$", "not a JSON object"))?;
-        match map.get("schema_version") {
+        let schema = match map.get("schema_version") {
             Some(v) => match v.as_u64() {
-                Some(LISTING_SCHEMA_VERSION) => {}
+                Some(version) if LISTING_SCHEMA_VERSIONS.contains(&version) => version,
                 Some(other) => return Err(ListingError::UnsupportedSchema(other)),
                 None => return Err(invalid("schema_version", "not an integer")),
             },
             None => return Err(invalid("schema_version", "missing")),
-        }
+        };
         let kind_name = string(map, "kind", "kind")?;
         let kind = Kind::parse(kind_name)
             .ok_or_else(|| ListingError::UnknownKind(kind_name.to_string()))?;
         let id = string(map, "id", "id")?;
-        if !rich_plugin_api::is_valid_name(id) {
+        if !crate::util::is_valid_name(id) {
             return Err(invalid("id", "not a valid package id"));
         }
         if kind == Kind::MicroPack && !is_micro_segment(id) {
@@ -375,9 +517,10 @@ impl Listing {
         let versions = versions
             .iter()
             .enumerate()
-            .map(|(i, v)| version(kind, v, &format!("versions[{i}]")))
+            .map(|(i, v)| version(schema, kind, v, &format!("versions[{i}]")))
             .collect::<Result<Vec<_>, _>>()?;
         let listing = Listing {
+            schema_version: schema,
             id: id.to_string(),
             kind,
             name: line(string(map, "name", "name")?, "name")?.to_string(),
@@ -466,6 +609,82 @@ impl Listing {
         Ok(())
     }
 
+    /// The listing format it is written in: one of
+    /// [`LISTING_SCHEMA_VERSIONS`].
+    pub fn schema_version(&self) -> u64 {
+        self.schema_version
+    }
+
+    /// The package id.
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// What kind of package it is.
+    pub fn kind(&self) -> Kind {
+        self.kind
+    }
+
+    /// Its display name.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// A one-line description.
+    pub fn description(&self) -> &str {
+        &self.description
+    }
+
+    /// Its tier, which only a maintainer sets.
+    pub fn tier(&self) -> Tier {
+        self.tier
+    }
+
+    /// Its licence, as the listing states it.
+    pub fn license(&self) -> &str {
+        &self.license
+    }
+
+    /// Its authors.
+    pub fn authors(&self) -> &[String] {
+        &self.authors
+    }
+
+    /// Its source repository's URL.
+    pub fn repository(&self) -> &str {
+        &self.repository
+    }
+
+    /// Its home page, if it has one.
+    pub fn homepage(&self) -> Option<&str> {
+        self.homepage.as_deref()
+    }
+
+    /// Search keywords.
+    pub fn keywords(&self) -> &[String] {
+        &self.keywords
+    }
+
+    /// For a crate: its crates.io name and features.
+    pub fn crate_info(&self) -> Option<&CrateInfo> {
+        self.crate_info.as_ref()
+    }
+
+    /// For an agent: its launch command and install hint.
+    pub fn agent(&self) -> Option<&AgentInfo> {
+        self.agent.as_ref()
+    }
+
+    /// A maintainer's pick, when it is one.
+    pub fn recommended(&self) -> Option<&Recommended> {
+        self.recommended.as_ref()
+    }
+
+    /// Every version ever listed, newest first.
+    pub fn versions(&self) -> &[ListedVersion] {
+        &self.versions
+    }
+
     /// The listed version equal to `version` by SemVer precedence.
     pub fn version(&self, version: &Version) -> Option<&ListedVersion> {
         self.versions
@@ -511,7 +730,7 @@ fn recommended(value: &Value) -> Result<Recommended, ListingError> {
     })
 }
 
-fn line<'a>(text: &'a str, at: &str) -> Result<&'a str, ListingError> {
+pub(crate) fn line<'a>(text: &'a str, at: &str) -> Result<&'a str, ListingError> {
     let count = text.chars().count();
     if count == 0 || count > 1024 {
         return Err(invalid(at, "must be 1 to 1024 characters"));
@@ -626,7 +845,7 @@ fn crate_info(value: &Value) -> Result<CrateInfo, ListingError> {
 
 /// A program name: a letter or digit, then letters, digits, `.`, `_`,
 /// `+` and `-`, at most 128 bytes; no path.
-fn is_program_name(text: &str) -> bool {
+pub(crate) fn is_program_name(text: &str) -> bool {
     let bytes = text.as_bytes();
     !bytes.is_empty()
         && bytes.len() <= 128
@@ -638,7 +857,7 @@ fn is_program_name(text: &str) -> bool {
 
 /// An environment variable's name: upper-case letters, digits and `_`,
 /// not starting with a digit, at most 128 bytes.
-fn is_env_name(text: &str) -> bool {
+pub(crate) fn is_env_name(text: &str) -> bool {
     let bytes = text.as_bytes();
     !bytes.is_empty()
         && bytes.len() <= 128
@@ -712,7 +931,44 @@ fn abi_number(text: &str) -> Option<u32> {
     if valid { text.parse().ok() } else { None }
 }
 
-fn requires(kind: Kind, value: Option<&Value>, at: &str) -> Result<Requires, ListingError> {
+/// Schema 1's integer `plugin_api` as the requirement it stood for: the
+/// number changes exactly when rs-rich-plugin-api's Cargo major does, so
+/// 1 is 0.0.x, 2 is 0.1.x, and `N` from 3 is `(N - 2).x`.
+fn plugin_api_from_number(number: u64) -> VersionReq {
+    let text = match number {
+        1 => "^0.0".to_string(),
+        2 => "^0.1".to_string(),
+        n => format!("^{}", n - 2),
+    };
+    VersionReq::parse(&text).expect("a requirement built from a number")
+}
+
+/// Schema 2's `plugin_api`: a Cargo version requirement with at least one
+/// comparator, at most 256 bytes.
+fn plugin_api_requirement(value: Option<&Value>, at: &str) -> Result<VersionReq, ListingError> {
+    let text = value
+        .and_then(Value::as_str)
+        .ok_or_else(|| invalid(at, "missing or not a string (a Cargo version requirement)"))?;
+    if text.is_empty() || text.len() > 256 {
+        return Err(invalid(at, "must be 1 to 256 bytes"));
+    }
+    let requirement = VersionReq::parse(text)
+        .map_err(|e| invalid(at, &format!("not a version requirement: {e}")))?;
+    if requirement.comparators.is_empty() {
+        return Err(invalid(
+            at,
+            "matches every version; name the versions it needs",
+        ));
+    }
+    Ok(requirement)
+}
+
+fn requires(
+    schema: u64,
+    kind: Kind,
+    value: Option<&Value>,
+    at: &str,
+) -> Result<Requires, ListingError> {
     let at = format!("{at}.requires");
     let map = value
         .and_then(Value::as_object)
@@ -736,7 +992,10 @@ fn requires(kind: Kind, value: Option<&Value>, at: &str) -> Result<Requires, Lis
                 .ok_or_else(|| invalid(&key_at, "not MAJOR.MINOR"))?;
             Requires::Abi { major, minor }
         }
-        Kind::Crate => Requires::PluginApi(positive_integer(map.get(own), &key_at)?),
+        Kind::Crate if schema == 1 => Requires::PluginApi(plugin_api_from_number(
+            positive_integer(map.get(own), &key_at)?,
+        )),
+        Kind::Crate => Requires::PluginApi(plugin_api_requirement(map.get(own), &key_at)?),
         Kind::MicroPack => Requires::MicroSchema(positive_integer(map.get(own), &key_at)?),
         Kind::Theme => Requires::ThemeFormat(positive_integer(map.get(own), &key_at)?),
         Kind::Agent => Requires::Acp(positive_integer(map.get(own), &key_at)?),
@@ -786,7 +1045,10 @@ fn artifact(kind: Kind, value: Option<&Value>, at: &str) -> Result<Artifact, Lis
     })
 }
 
-const PERMISSIONS: [&str; 8] = [
+/// The permissions this release knows. A version asking for another (a
+/// newer release's) is kept, and resolution skips it as needing a newer
+/// host ([`Incompatibility::UnknownPermission`](crate::Incompatibility::UnknownPermission)).
+pub(crate) const PERMISSIONS: [&str; 8] = [
     "native-code",
     "filesystem-read",
     "filesystem-write",
@@ -797,7 +1059,10 @@ const PERMISSIONS: [&str; 8] = [
     "ansi-output",
 ];
 
-const CRATE_CAPABILITIES: [&str; 9] = [
+/// The crate capability kinds this release knows (the registrar's). A crate
+/// version declaring another is kept, and resolution skips it
+/// ([`Incompatibility::UnknownCapability`](crate::Incompatibility::UnknownCapability)).
+pub(crate) const CRATE_CAPABILITIES: [&str; 9] = [
     "highlighter",
     "code-highlighter",
     "theme",
@@ -834,9 +1099,9 @@ fn capabilities(
             let ckind = string(map, "kind", &format!("{at}.kind"))?;
             let name = string(map, "name", &format!("{at}.name"))?;
             let kind_ok = match kind {
-                Kind::Crate => CRATE_CAPABILITIES.contains(&ckind),
-                // Kept even when unknown here: resolution skips the version.
-                Kind::WasmPlugin => is_keyword(ckind),
+                // Kept even when unknown here (a kind a newer release
+                // added): resolution skips the version.
+                Kind::Crate | Kind::WasmPlugin => is_keyword(ckind),
                 Kind::MicroPack => ckind == "asset",
                 Kind::Theme => ckind == "theme",
                 Kind::Agent => ckind == "agent",
@@ -849,7 +1114,7 @@ fn capabilities(
             }
             let name_ok = match kind {
                 Kind::MicroPack => is_micro_name(name),
-                _ => rich_plugin_api::is_valid_name(name),
+                _ => crate::util::is_valid_name(name),
             };
             if !name_ok {
                 return Err(invalid(
@@ -875,16 +1140,20 @@ fn permissions(kind: Kind, value: Option<&Value>, at: &str) -> Result<Vec<String
         let item_at = format!("{at}[{i}]");
         let name = item
             .as_str()
-            .filter(|p| PERMISSIONS.contains(p))
-            .ok_or_else(|| invalid(&item_at, "not a known permission"))?;
+            .filter(|p| is_keyword(p))
+            .ok_or_else(|| invalid(&item_at, "not a permission name"))?;
         if out.iter().any(|p| p == name) {
             return Err(invalid(&item_at, "listed twice"));
         }
-        let allowed = match kind {
-            Kind::Crate | Kind::Agent => name != "ansi-output",
-            Kind::WasmPlugin => name == "ansi-output",
-            Kind::MicroPack | Kind::Theme => false,
-        };
+        // A permission this release does not know (a newer release's) is
+        // kept, and resolution skips the version: only a newer host can
+        // tell whether it is one this kind may ask for.
+        let allowed = !PERMISSIONS.contains(&name)
+            || match kind {
+                Kind::Crate | Kind::Agent => name != "ansi-output",
+                Kind::WasmPlugin => name == "ansi-output",
+                Kind::MicroPack | Kind::Theme => false,
+            };
         if !allowed {
             return Err(invalid(&item_at, &format!("a {kind} cannot have {name:?}")));
         }
@@ -896,7 +1165,12 @@ fn permissions(kind: Kind, value: Option<&Value>, at: &str) -> Result<Vec<String
     Ok(out)
 }
 
-fn version(kind: Kind, value: &Value, at: &str) -> Result<ListedVersion, ListingError> {
+fn version(
+    schema: u64,
+    kind: Kind,
+    value: &Value,
+    at: &str,
+) -> Result<ListedVersion, ListingError> {
     let map = value
         .as_object()
         .ok_or_else(|| invalid(at, "not an object"))?;
@@ -951,7 +1225,7 @@ fn version(kind: Kind, value: &Value, at: &str) -> Result<ListedVersion, Listing
     Ok(ListedVersion {
         version: number,
         published: published.to_string(),
-        requires: requires(kind, map.get("requires"), at)?,
+        requires: requires(schema, kind, map.get("requires"), at)?,
         artifact: artifact(kind, map.get("artifact"), at)?,
         source_revision,
         capabilities: capabilities(kind, map.get("capabilities"), at)?,
@@ -984,7 +1258,7 @@ mod tests {
         assert!(files.len() >= 4);
         for path in files {
             let bytes = std::fs::read(&path).unwrap();
-            if let Err(e) = Listing::parse(&bytes) {
+            if let Err(e) = Listing::parse_unverified(&bytes) {
                 panic!("{}: {e}", path.display());
             }
         }
@@ -997,7 +1271,7 @@ mod tests {
         for path in files {
             let bytes = std::fs::read(&path).unwrap();
             assert!(
-                Listing::parse(&bytes).is_err(),
+                Listing::parse_unverified(&bytes).is_err(),
                 "{} was accepted",
                 path.display()
             );
@@ -1010,7 +1284,7 @@ mod tests {
             .into_iter()
             .find(|p| p.ends_with("shout.json"))
             .unwrap();
-        let listing = Listing::parse(&std::fs::read(path).unwrap()).unwrap();
+        let listing = Listing::parse_unverified(&std::fs::read(path).unwrap()).unwrap();
         assert_eq!(listing.kind, Kind::WasmPlugin);
         assert_eq!(listing.tier, Tier::Community);
         let newest = &listing.versions[0];
@@ -1026,19 +1300,19 @@ mod tests {
             .find(|p| p.ends_with("status-icons.json"))
             .unwrap();
         let text = std::fs::read_to_string(path).unwrap();
-        let listing = Listing::parse(text.as_bytes()).unwrap();
+        let listing = Listing::parse_unverified(text.as_bytes()).unwrap();
         let recommended = listing.recommended.unwrap();
         assert_eq!(recommended.since, "2026-10-26");
         assert!(recommended.note.starts_with("Clear status badges"));
         let long = text.replacen(&recommended.note, &"x".repeat(MAX_RECOMMENDED_NOTE + 1), 1);
-        assert!(Listing::parse(long.as_bytes()).is_err());
+        assert!(Listing::parse_unverified(long.as_bytes()).is_err());
         let bad_day = text.replacen("\"since\": \"2026-10-26\"", "\"since\": \"2026-02-30\"", 1);
-        assert!(Listing::parse(bad_day.as_bytes()).is_err());
+        assert!(Listing::parse_unverified(bad_day.as_bytes()).is_err());
         let without = examples("valid")
             .into_iter()
             .find(|p| p.ends_with("shout.json"))
             .unwrap();
-        let listing = Listing::parse(&std::fs::read(without).unwrap()).unwrap();
+        let listing = Listing::parse_unverified(&std::fs::read(without).unwrap()).unwrap();
         assert_eq!(listing.recommended, None);
     }
 
@@ -1049,7 +1323,7 @@ mod tests {
             .find(|p| p.ends_with("echo-agent.json"))
             .unwrap();
         let text = std::fs::read_to_string(path).unwrap();
-        let listing = Listing::parse(text.as_bytes()).unwrap();
+        let listing = Listing::parse_unverified(text.as_bytes()).unwrap();
         assert_eq!(listing.kind, Kind::Agent);
         assert!(!listing.kind.is_installable());
         let agent = listing.agent.as_ref().unwrap();
@@ -1057,10 +1331,10 @@ mod tests {
         assert_eq!(agent.env, ["ECHO_AGENT_API_KEY"]);
         assert_eq!(agent.install, "npm install -g @example/echo-agent");
         assert_eq!(listing.versions[0].requires, Requires::Acp(1));
-        let host = crate::Host::current();
+        let host = crate::Host::new(semver::Version::new(0, 1, 0), (1, 0), ["transform"]);
         assert!(host.check(listing.kind, &listing.versions[0]).is_ok());
         let newer = text.replace("\"acp\": 1", "\"acp\": 2");
-        let newer = Listing::parse(newer.as_bytes()).unwrap();
+        let newer = Listing::parse_unverified(newer.as_bytes()).unwrap();
         assert_eq!(
             host.check(newer.kind, &newer.versions[0]),
             Err(crate::Incompatibility::Acp {
@@ -1092,7 +1366,7 @@ mod tests {
         ] {
             let changed = text.replacen(from, to, 1);
             assert_ne!(changed, text, "{from}");
-            match Listing::parse(changed.as_bytes()) {
+            match Listing::parse_unverified(changed.as_bytes()) {
                 Err(ListingError::Invalid { at: got, .. }) => assert_eq!(got, at, "{to}"),
                 other => panic!("{to}: {other:?}"),
             }
@@ -1102,10 +1376,10 @@ mod tests {
             "\"ECHO_AGENT_API_KEY\", \"ECHO_AGENT_API_KEY\"",
             1,
         );
-        assert!(Listing::parse(doubled.as_bytes()).is_err());
+        assert!(Listing::parse_unverified(doubled.as_bytes()).is_err());
         let without = text.replacen("\"agent\": {", "\"agent_gone\": {", 1);
         assert!(matches!(
-            Listing::parse(without.as_bytes()),
+            Listing::parse_unverified(without.as_bytes()),
             Err(ListingError::Invalid { at, .. }) if at == "agent"
         ));
     }
@@ -1118,11 +1392,109 @@ mod tests {
             .unwrap();
         let text = std::fs::read_to_string(path).unwrap();
         let extra = text.replacen('{', "{\"future_key\": true,", 1);
-        assert!(Listing::parse(extra.as_bytes()).is_ok());
+        assert!(Listing::parse_unverified(extra.as_bytes()).is_ok());
+        // Schema 2 changes only a crate's requirement, so a theme reads the same.
         let v2 = text.replacen("\"schema_version\": 1", "\"schema_version\": 2", 1);
+        assert!(Listing::parse_unverified(v2.as_bytes()).is_ok());
+        let v3 = text.replacen("\"schema_version\": 1", "\"schema_version\": 3", 1);
+        assert!(matches!(
+            Listing::parse_unverified(v3.as_bytes()),
+            Err(ListingError::UnsupportedSchema(3))
+        ));
+    }
+
+    #[test]
+    fn values_a_newer_release_adds_skip_the_version_not_the_listing() {
+        let path = examples("valid")
+            .into_iter()
+            .find(|p| p.ends_with("lumis.json"))
+            .unwrap();
+        let text = std::fs::read_to_string(path).unwrap();
+        let host = crate::Host::new(Version::new(0, 1, 0), (1, 0), ["transform"]);
+        let newest = |text: &str| {
+            let listing = Listing::parse_unverified(text.as_bytes()).unwrap();
+            host.check(listing.kind, &listing.versions[0])
+        };
+        assert_eq!(newest(&text), Ok(()));
+        // A permission this release does not know: the listing reads, and
+        // the version needs a newer host.
+        let camera = text.replacen("\"native-code\"", "\"native-code\", \"camera\"", 1);
+        let reason = newest(&camera).unwrap_err();
         assert_eq!(
-            Listing::parse(v2.as_bytes()),
-            Err(ListingError::UnsupportedSchema(2))
+            reason,
+            crate::Incompatibility::UnknownPermission {
+                permission: "camera".into()
+            }
         );
+        assert!(reason.needs_newer_host());
+        // A crate capability kind it does not know: the same.
+        let widget = text.replacen("\"code-highlighter\"", "\"widget\"", 1);
+        let reason = newest(&widget).unwrap_err();
+        assert_eq!(
+            reason,
+            crate::Incompatibility::UnknownCapability {
+                kind: "widget".into()
+            }
+        );
+        assert!(reason.needs_newer_host());
+        // Still a name, though, and a known permission still keeps its
+        // kind's rules; a tier stays closed.
+        for (from, to) in [
+            ("\"native-code\"", "\"native-code\", \"Camera!\""),
+            ("\"code-highlighter\"", "\"Widget\""),
+            ("\"native-code\"", "\"native-code\", \"ansi-output\""),
+            ("\"tier\": \"official\"", "\"tier\": \"gold\""),
+        ] {
+            let changed = text.replacen(from, to, 1);
+            assert_ne!(changed, text, "{from}");
+            assert!(
+                Listing::parse_unverified(changed.as_bytes()).is_err(),
+                "{to}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_crates_plugin_api_is_a_version_requirement() {
+        let path = examples("valid")
+            .into_iter()
+            .find(|p| p.ends_with("lumis.json"))
+            .unwrap();
+        let text = std::fs::read_to_string(path).unwrap();
+        let requirement = |listing: &Listing| match &listing.versions[0].requires {
+            Requires::PluginApi(req) => req.to_string(),
+            other => panic!("{other:?}"),
+        };
+        // Schema 2 states the requirement.
+        let listing = Listing::parse_unverified(text.as_bytes()).unwrap();
+        assert_eq!(listing.schema_version, 2);
+        assert_eq!(requirement(&listing), "^0.1");
+        // Schema 1's integers read as the crate versions they stood for.
+        for (number, expected) in [(1, "^0.0"), (2, "^0.1"), (3, "^1"), (4, "^2")] {
+            let v1 = text
+                .replacen("\"schema_version\": 2", "\"schema_version\": 1", 1)
+                .replacen(
+                    "\"plugin_api\": \"^0.1\"",
+                    &format!("\"plugin_api\": {number}"),
+                    1,
+                )
+                .replacen("\"plugin_api\": \"^0.0\"", "\"plugin_api\": 1", 1);
+            let listing = Listing::parse_unverified(v1.as_bytes()).unwrap();
+            assert_eq!(requirement(&listing), expected, "{number}");
+        }
+        // Each schema has its own spelling, and an empty requirement says nothing.
+        for (from, to) in [
+            ("\"schema_version\": 2", "\"schema_version\": 1"),
+            ("\"plugin_api\": \"^0.1\"", "\"plugin_api\": 2"),
+            ("\"plugin_api\": \"^0.1\"", "\"plugin_api\": \"*\""),
+            ("\"plugin_api\": \"^0.1\"", "\"plugin_api\": \"0.1 and up\""),
+        ] {
+            let changed = text.replacen(from, to, 1);
+            assert_ne!(changed, text, "{from}");
+            assert!(
+                matches!(Listing::parse_unverified(changed.as_bytes()), Err(ListingError::Invalid { ref at, .. }) if at.ends_with("requires.plugin_api")),
+                "{to}"
+            );
+        }
     }
 }

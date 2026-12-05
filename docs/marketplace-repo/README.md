@@ -76,15 +76,18 @@ maintainer adds the `name-approved` label. Adding, changing or removing a listin
 (★ Recommended) needs a maintainer's `recommended-approved` label, a
 separate one from `tier-approved`.
 
-**Plugin API 2.** rs-rich-plugin-api 0.1.0 moved `PLUGIN_API_VERSION` from
-1 to 2: it changes exactly when that crate's major does, and crate plugins
-written for 0.0.x do not build against 0.1. A crate version built against
-0.1 is listed with `requires.plugin_api` 2, so add it with
-`scripts/add_crate_version.py packages/ID.json VERSION --plugin-api 2`: by
-default the script copies `requires` from the newest listed version, which
-for every crate listed before 0.1.0 says 1. The versions already listed
-keep 1, which is what they were built against; a 0.1 host refuses them,
-since they would not build.
+**What a crate needs of the plugin API.** A crate's listing is written in
+listing schema 2, whose `requires.plugin_api` is a Cargo version
+requirement on rs-rich-plugin-api (`^0.1.0`); the host matches it against
+the rs-rich-plugin-api it is built with. `scripts/add_crate_version.py
+packages/ID.json VERSION` works it out from the crate's own dependency on
+rs-rich-plugin-api in crates.io's index, never from the version listed
+before, and refuses a crate with no such dependency. A listing still in
+schema 1 is moved to 2 the first time a version is added, each listed
+version's integer becoming the versions it stood for (1 is `^0.0`, 2 is
+`^0.1`). Every other kind's listing stays in schema 1, which every `rich`
+reads; a `rich` older than schema 2 leaves a crate's schema 2 listing out
+of `rich plugin search` with a warning.
 
 The marketplace also has its own web site,
 [marketplace.buchochelliq-labs.com](https://marketplace.buchochelliq-labs.com/),
