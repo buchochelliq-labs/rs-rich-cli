@@ -330,13 +330,7 @@ fn index_failure(error: IndexError) -> Failure {
 }
 
 fn keys_failure(error: KeyChainError) -> Failure {
-    match error {
-        KeyChainError::NoTrustRoot => usage(
-            "this build has no marketplace keys compiled in yet; pass --marketplace-keys FILE \
-             (or set RICH_MARKETPLACE_KEYS) to a keys-N.json you trust",
-        ),
-        other => data(format!("marketplace keys refused: {other}")),
-    }
+    data(format!("marketplace keys refused: {error}"))
 }
 
 fn listing_failure(error: ListingError) -> Failure {
@@ -1176,7 +1170,7 @@ fn trust_root(options: &Options) -> Outcome<KeySet> {
             KeySet::from_json(&bytes)
                 .map_err(|e| data(format!("marketplace keys {}: {e}", path.display())))
         }
-        None => KeySet::official().map_err(keys_failure),
+        None => Ok(KeySet::official()),
     }
 }
 
@@ -2026,7 +2020,17 @@ pub(crate) fn confirm(question: &str, options: &Options) -> Outcome<bool> {
 // ---------------------------------------------------------------------------
 
 fn lockfile(dir: &Path) -> Outcome<Lockfile> {
-    Lockfile::load(&dir.join(LOCKFILE_NAME)).map_err(lockfile_failure)
+    let lockfile = Lockfile::load(&dir.join(LOCKFILE_NAME)).map_err(lockfile_failure)?;
+    let skipped: Vec<_> = lockfile.skipped().map(controls::shown).collect();
+    if !skipped.is_empty() {
+        eprintln!(
+            "rich: warning: {} installed package(s) of a kind or tier this rich does not know \
+             are kept but not loaded (update rich to use them): {}",
+            skipped.len(),
+            skipped.join(", ")
+        );
+    }
+    Ok(lockfile)
 }
 
 /// The marketplace's own web site: where `rich plugin search` points first

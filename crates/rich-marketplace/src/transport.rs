@@ -8,7 +8,18 @@ use crate::error::FetchError;
 ///
 /// An implementation refuses anything but `https://`, redirects included,
 /// and never returns more than `max_bytes`: a longer body is
-/// [`FetchError::TooLarge`], not a truncated one.
+/// [`FetchError::TooLarge`], not a truncated one. It is open: a host may
+/// implement it (rs-rich-cli serves a local mirror through its own), and a
+/// method added later has a default body.
+///
+/// # Security
+///
+/// A transport carries bytes; it is not trusted with them. Whatever an
+/// implementation does, [`Installer::install`](crate::Installer::install)
+/// itself refuses a URL that is not `https://`, and checks the body's size
+/// and SHA-256 against the listing before anything is written. A transport
+/// that does not use TLS (as [`MemoryTransport`] does not) gives up only
+/// the transport's privacy and its refusal of a bad host early.
 pub trait Transport {
     /// The body at `url`, at most `max_bytes` long.
     fn get(&self, url: &str, max_bytes: u64) -> Result<Vec<u8>, FetchError>;
@@ -38,6 +49,11 @@ pub fn require_https(url: &str) -> Result<(), FetchError> {
 
 /// Serves fixed bodies by URL, from memory: for tests, and for a host that
 /// has its files some other way.
+///
+/// # Security
+///
+/// No TLS; see [`Transport`]'s `# Security`: the size and SHA-256 are still
+/// checked by the installer.
 #[derive(Clone, Debug, Default)]
 pub struct MemoryTransport {
     files: HashMap<String, Vec<u8>>,

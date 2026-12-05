@@ -1,0 +1,36 @@
+{
+  "schema_version": 2,
+  "id": "lumis",
+  "kind": "crate",
+  "name": "lumis highlighter",
+  "description": "Highlights code with lumis's tree-sitter grammars.",
+  "tier": "official",
+  "license": "MIT",
+  "repository": "https://github.com/buchochelliq-labs/rs-rich-cli",
+  "crate": {
+    "name": "rs-rich-lumis"
+  },
+  "versions": [
+    {
+      "version": "0.1.0",
+      "published": "2026-12-05",
+      "requires": {
+        "plugin_api": "^0.1.0"
+      },
+      "artifact": {
+        "url": "https://static.crates.io/crates/rs-rich-lumis/rs-rich-lumis-0.1.0.crate",
+        "sha256": "3f1c9a2b7d4e8f6a0b5c9d2e7f1a4b8c6d0e3f9a2b5c8d1e4f7a0b3c6d9e2f5a",
+        "size": 19840
+      },
+      "capabilities": [
+        {
+          "kind": "code-highlighter",
+          "name": "lumis"
+        }
+      ],
+      "permissions": [
+        "native-code"
+      ]
+    }
+  ]
+}

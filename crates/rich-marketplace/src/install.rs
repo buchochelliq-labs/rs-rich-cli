@@ -192,6 +192,12 @@ impl<T: Transport, C: ArtifactChecker> Installer<T, C> {
     /// kind. Then the file is moved into place atomically (always inside
     /// the install directory, at `<id>/<id>-<version>.<extension>`), the
     /// lockfile is written, and an older version's file is removed.
+    ///
+    /// # Security
+    ///
+    /// `now` is the caller's clock, for the index's expiry; a host passes
+    /// `SystemTime::now()`. Neither the transport nor the checker can make
+    /// it install bytes other than the listed size and SHA-256.
     pub fn install(
         &self,
         index: &VerifiedIndex,
@@ -284,6 +290,7 @@ impl<T: Transport, C: ArtifactChecker> Installer<T, C> {
             size: artifact.size(),
             index_serial: index.serial(),
             path: relative,
+            extra: serde_json::Map::new(),
         };
         let previous = lockfile.insert(entry.clone());
         lockfile.save(&self.dir.lockfile_path())?;

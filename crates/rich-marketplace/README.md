@@ -36,9 +36,11 @@ prints.
   never installed: `AgentList` records its verified command in
   `agents.json` for Cornacai, and the user installs the program.
 
-The official keys are not compiled in yet: until they are,
-`KeySet::official` refuses and only explicit keys (in tests) verify
-anything.
+The official trust root is compiled in: `KeySet::official()` is
+generation 1 of the official keys, and later generations are reached from
+it with `KeySet::walk`. A new root is compiled in only when both keys of a
+generation are lost. A private marketplace passes its own root
+(`KeySet::from_json`).
 
 ```rust,ignore
 use std::time::SystemTime;

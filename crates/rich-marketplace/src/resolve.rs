@@ -5,7 +5,7 @@ use semver::Version;
 
 use crate::error::{Incompatibility, ResolveError};
 use crate::index::{VerifiedListing, VerifiedVersion};
-use crate::listing::{Kind, ListedVersion, Requires};
+use crate::listing::{CRATE_CAPABILITIES, Kind, ListedVersion, PERMISSIONS, Requires};
 
 /// `rich_micro::package::SCHEMA_VERSION`, the `pack.json` schema the host
 /// reads. Restated here so this crate does not build rs-rich-micro (and its
@@ -25,6 +25,12 @@ pub const ACP_VERSION: u64 = 1;
 /// the host's own crates, so a host builds its `Host` from its own
 /// constants ([`Host::new`]). A test sets a field to play a host of another
 /// version.
+///
+/// # Security
+///
+/// A `Host` decides which versions count as loadable (resolution), not
+/// what is trusted: a wrong one can pick a version the host then fails to
+/// load, never bytes the index does not pin.
 ///
 /// ```
 /// use rich_marketplace::Host;
@@ -139,8 +145,30 @@ impl Host {
     /// Whether this host can use `version` of a package of `kind`: the
     /// loaders' rules (a WASM plugin of the host's ABI major, a crate whose
     /// plugin API requirement the host's rs-rich-plugin-api meets), and
-    /// for a WASM plugin, that every capability kind is one the host knows.
+    /// that every capability kind and permission is one the host knows
+    /// (a WASM plugin's against [`Host::wasm_capability_kinds`], the
+    /// others against this release's).
     pub fn check(&self, kind: Kind, version: &ListedVersion) -> Result<(), Incompatibility> {
+        // What a newer release added, which this one cannot judge.
+        if let Some(unknown) = version
+            .permissions
+            .iter()
+            .find(|p| !PERMISSIONS.contains(&p.as_str()))
+        {
+            return Err(Incompatibility::UnknownPermission {
+                permission: unknown.clone(),
+            });
+        }
+        if kind == Kind::Crate
+            && let Some(unknown) = version
+                .capabilities
+                .iter()
+                .find(|c| !CRATE_CAPABILITIES.contains(&c.kind.as_str()))
+        {
+            return Err(Incompatibility::UnknownCapability {
+                kind: unknown.kind.clone(),
+            });
+        }
         match &version.requires {
             Requires::Abi { major, minor } => {
                 // Any minor of the host's major, as the loader decides: what

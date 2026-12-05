@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "generation": 1,
+  "main": {
+    "id": "057D5BF5EBC4B734",
+    "public_key": "RWQ0t8Tr9Vt9BefxYol/gzr/sv3zd5w6dZRKmMjS5Xyr9XMqB8MyugtN"
+  },
+  "backup": {
+    "id": "49A7C355C78E4CBA",
+    "public_key": "RWS6TI7HVcOnSXJUcZGH/wuW8g8egeyyYBP5rqAOfV5Oaf2KhFx+YLI8"
+  },
+  "revoked": []
+}

@@ -461,6 +461,27 @@ An expired or unverifiable index never stops installed packages from
 loading: those are checked against the lockfile, which was written only
 after a verified install.
 
+**In the crate's types (#953 items 1 and 2).** Only
+`VerifiedIndex::read_listing` makes a `VerifiedListing`, which carries the
+serial and hash of the index it was read through, and only a version of one
+(a `VerifiedVersion`, from `resolve`) installs or is recorded in
+`agents.json`. `Installer::install` refuses a listing read through another
+index, and makes the install path from the id with the name rule again,
+so the file is always two plain components inside the install directory.
+`Listing::parse_unverified` reads a draft, which nothing installs. The
+lockfile's write side is not public: only an install or a removal writes
+it. `agents.json` entries are read back with the listing's rules, and an
+entry that breaks them is left out (and named). The calls that relax a
+check (`verify_index` with no last index, a caller's `now`, a trust root
+other than the compiled one, a custom `Transport` or `ArtifactChecker`)
+each say so in a `# Security` section, and none relaxes the SHA-256 (a
+test pins it behind any transport and checker).
+
+**The compiled trust root (#953 item 4).** `KeySet::official()` is
+generation 1, and stays generation 1: later generations are reached from it
+by `KeySet::walk`, and a release compiles in a new root only when both keys
+of a generation are lost.
+
 ### Key rotation
 
 The keys form a chain. `keys/keys-N.json` lists the main and backup public
@@ -502,8 +523,9 @@ A revoked key stays revoked in every later generation.
 A client holds the generations it has verified after its trust root. On
 refresh it fetches the generations after the newest and accepts them one at
 a time, each against the one before, before it verifies the index with the
-newest main key. A release of the crate compiles in the newest generation,
-so a new install does not walk the whole chain.
+newest main key. The compiled trust root stays generation 1 (#953 item
+4): a new install walks the chain from it, and a release compiles in a new
+root only when both keys of a generation are lost.
 
 What it holds is kept per trust root, not per location: a location that
 does not serve a newer `keys-N.json` (a stale mirror, a `RICH_MARKETPLACE`
@@ -513,9 +535,8 @@ refused with an error saying the location is stale or withholding keys.
 The chain is stored as the `keys-N.json` files and their signatures, and
 verified again from the trust root each time it is read, so the state file
 can lose generations but never add a key. (A client that has never seen a
-revoking generation still depends on the location it is given, or on a
-release compiling that generation in: after a revocation, ship a release
-with the new generation.)
+revoking generation still depends on the location it is given to serve
+it.)
 
 **The test key.** The crate's tests sign a fixture marketplace with key
 pairs checked into its test fixtures
@@ -741,6 +762,76 @@ warning naming it, and asking for it by name says to update; the next new
 kind can follow the rule. Until the releases before 0.0.25 are out of use,
 **the marketplace should list no `agent` package**: the maintainer
 decides when, and says so in the release notes that announce it.
+
+## Compatibility promises (#953 item 6)
+
+One promise per format, for rs-rich-marketplace 1.x, pinned by a golden
+document per format in `crates/rich-marketplace/tests/formats/` (each read
+back; the lockfile and `agents.json`, which the crate writes, also written
+back byte for byte):
+
+| Format | Version field | Written by | Read by |
+|---|---|---|---|
+| `index.json` | `schema_version` 1 | the marketplace's `build_index.py` | the crate |
+| `index.json.minisig` | none: minisign `ED`; trusted comment `rs-rich-marketplace index serial=N` | the signing workflow | the crate |
+| `packages/<id>.json` | `schema_version` 1 and 2 | listing authors, `add_crate_version.py`; checked by `validate_marketplace.py` | the crate, the validator |
+| `keys/keys-N.json`, `.main.minisig`, `.backup.minisig` | `schema_version` 1; trusted comment `rs-rich-marketplace keys generation=N` | the maintainer | the crate |
+| `marketplace.lock.json` | `schema_version` 1 | the crate | the crate |
+| `agents.json` | `schema_version` 1 | the crate | the crate, Cornacai |
+
+- **Within a schema version**, an optional key may be added, and a reader
+  ignores keys it does not know; a new required key or a changed meaning
+  is a new schema version (see [Changing the format](#changing-the-format)).
+  Values grow too, without a schema version: a listing version with a
+  capability kind or a permission the client does not know is skipped as
+  needing a newer host (#953 item 7), while a new kind is refused per
+  listing (callers skip it) and a new tier is a new schema version, since
+  it changes what a user is told to trust.
+- **A 1.x reader keeps reading every schema version 1.0 read**; a new one
+  is read beside the old, in a minor release.
+- **Frozen for 1.x**, since nothing versions them: the trusted-comment
+  strings, minisign's `ED` algorithm, the 16-hex-digit key id spelling, the
+  `packages/<id>.json` path rule and the 1 MiB document limit.
+- The constants that name a host value (`MICRO_SCHEMA_VERSION`,
+  `THEME_FORMAT`, `ACP_VERSION`, `Kind::max_artifact_bytes`,
+  `MAX_RECOMMENDED_NOTE`) change only with the format they describe; a
+  change to `OFFICIAL_PREFIX` is a major release.
+- **The lockfile (#953 item 8)** keeps what it does not know when it is
+  rewritten: unknown keys in an entry or at the top, and entries of a kind
+  or tier the client does not know, which are skipped on load (and named:
+  `Lockfile::skipped`, which `rich plugin` warns about) while an unsafe
+  `path`, a malformed hash or an invalid id still refuses the file. So an
+  older `rich` sharing an install directory with a newer one neither stops
+  loading nor erases what the newer one installed. There is no lock between
+  processes: two installs into one directory at once can lose one's
+  lockfile entry (each write is atomic, so the file is never half-written);
+  run one `rich plugin` at a time per directory.
+
+## Boundaries (#953 item 14)
+
+- **rs-rich-marketplace** verifies, resolves and installs, and names no
+  type of the host's own crates: a host passes its versions in
+  (`Host::new`, #953 item 12).
+- **rs-rich-cli's `rich plugin`** prompts, prints and decides, and owns
+  `marketplace.state.json`: the last index accepted (rollback memory, kept
+  per trust root, so every location served under one root shares it), the
+  key generations reached from each trust root, and the disabled packages.
+  That file is the CLI's format, not a crate promise; another host keeps its
+  own rollback memory around `AcceptedIndex`.
+- **The format's specification** lives in this repository:
+  `schemas/marketplace/*.schema.json`, `scripts/validate_marketplace.py`
+  and the shared `schemas/marketplace/examples/{valid,invalid}`, which the
+  crate's tests and the validator both run over. A format change is one
+  pull request here touching all four.
+- **The marketplace repository** runs the validator and builds `rich` from
+  a pinned `RS_RICH_CLI_REF`. Its tooling is kept in
+  [`docs/marketplace-repo/`](https://github.com/buchochelliq-labs/rs-rich-cli/tree/main/docs/marketplace-repo)
+  until it can be pushed there; a schema version 2 is served beside 1 for
+  a stated transition (above).
+- **A trust root other than the compiled one** (`--marketplace-keys`,
+  `RICH_MARKETPLACE_KEYS`) is how a private marketplace is used. It is
+  explicit: every `rich plugin` command says on standard error which root
+  is in use when it is not the official one, and `rich doctor` reports it.
 
 ## Validating
 

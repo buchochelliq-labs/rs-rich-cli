@@ -806,3 +806,57 @@ fn a_listing_installs_only_through_the_index_it_was_read_through() {
     // Through its own index it installs.
     installer.install(&index, version, now()).unwrap();
 }
+
+/// The calls that relax a check (a host's own `Transport` and
+/// `ArtifactChecker`) never relax the SHA-256: whatever a transport returns
+/// and whatever a checker accepts, bytes other than the listed ones are
+/// refused before anything is written, for every kind that installs.
+#[test]
+fn the_hash_check_runs_behind_any_transport_and_checker() {
+    /// Serves anything, of exactly the size asked for, and never refuses.
+    struct Anything;
+    impl rich_marketplace::Transport for Anything {
+        fn get(&self, _: &str, max_bytes: u64) -> Result<Vec<u8>, FetchError> {
+            Ok(vec![b'x'; max_bytes as usize])
+        }
+    }
+    /// Accepts every artifact.
+    struct AcceptAll;
+    impl rich_marketplace::ArtifactChecker for AcceptAll {
+        fn check_wasm(
+            &self,
+            _: &[u8],
+            _: &rich_marketplace::WasmExpectation<'_>,
+        ) -> Result<(), CheckError> {
+            Ok(())
+        }
+        fn check_micro_pack(&self, _: &[u8], _: &str, _: &str) -> Result<(), CheckError> {
+            Ok(())
+        }
+        fn check_theme(&self, _: &[u8]) -> Result<(), CheckError> {
+            Ok(())
+        }
+    }
+    let market = Marketplace::build();
+    let index = verified(&market);
+    for id in ["shout", "status", "solarized"] {
+        let listing = index.read_listing(id, market.listing(id)).unwrap();
+        let version = resolve(&listing, &host(), &Request::Newest).unwrap();
+        let root = temp_dir("any-transport");
+        let error = Installer::new(&root, Anything, host())
+            .with_checker(AcceptAll)
+            .install(&index, version, now())
+            .unwrap_err();
+        assert!(
+            matches!(error, InstallError::HashMismatch { .. }),
+            "{id}: {error}"
+        );
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 0, "{id}");
+        // A transport that serves the listed bytes, and the same checker,
+        // installs: the checker only relaxes the check by kind.
+        Installer::new(&root, market.transport.clone(), host())
+            .with_checker(AcceptAll)
+            .install(&index, version, now())
+            .unwrap();
+    }
+}

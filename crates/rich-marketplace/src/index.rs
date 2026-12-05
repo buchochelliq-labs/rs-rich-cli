@@ -181,6 +181,14 @@ pub struct VerifiedIndex {
 /// `schema_version` and shape, that the serials agree, the serial against
 /// `last` (the last index accepted: an older serial, or the same serial with
 /// other bytes, is refused), and the expiry against `now`.
+///
+/// # Security
+///
+/// `last: None` skips the rollback check: use it only for a marketplace
+/// never opened before, and keep [`VerifiedIndex::accepted`] to pass next
+/// time (rs-rich-cli keeps one per trust root). `now` is the caller's
+/// clock: a host passes `SystemTime::now()`; a past time accepts an index
+/// that has expired.
 pub fn verify_index(
     keys: &KeySet,
     index_bytes: &[u8],
@@ -386,6 +394,10 @@ impl VerifiedIndex {
 
     /// Refuse an index past its expiry, for anything that resolves or
     /// installs. Loading what is installed never needs this.
+    ///
+    /// # Security
+    ///
+    /// `now` is the caller's clock; a host passes `SystemTime::now()`.
     pub fn check_fresh(&self, now: SystemTime) -> Result<(), IndexError> {
         if unix_seconds(now) >= self.expires_at {
             return Err(IndexError::Expired {

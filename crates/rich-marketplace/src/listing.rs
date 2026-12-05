@@ -4,9 +4,12 @@
 //! and the rules beyond it that `scripts/validate_marketplace.py` makes, so
 //! the client refuses what the marketplace's CI refuses. As the design says,
 //! within a schema version it reads, a client ignores keys it does not know.
-//! One deliberate difference: a WASM capability kind this host does not know
-//! is kept (a newer ABI minor may add kinds), and resolution skips that
-//! version rather than refusing the listing.
+//! One deliberate difference: a value a newer release may add within
+//! schema 1 (a WASM or crate capability kind, a permission) is kept when
+//! this release does not know it, and resolution skips that version as
+//! needing a newer host, rather than refusing the listing. An unknown kind
+//! or tier is still refused: a new kind is refused per listing (callers
+//! skip it), and a new tier changes what a user is told to trust.
 
 use std::cmp::Ordering;
 use std::fmt;
@@ -428,6 +431,11 @@ impl Listing {
     /// checks one, except for its hash and id against an index; and so
     /// nothing installs or records it, which takes a
     /// [`VerifiedListing`](crate::VerifiedListing).
+    ///
+    /// # Security
+    ///
+    /// No index vouches for the result: no hash is checked and the tier is
+    /// as the file claims. Show it as a draft, never as a listing.
     pub fn parse_unverified(bytes: &[u8]) -> Result<Listing, ListingError> {
         let value = parse_json(bytes).map_err(ListingError::Json)?;
         let map = value
@@ -1034,7 +1042,10 @@ fn artifact(kind: Kind, value: Option<&Value>, at: &str) -> Result<Artifact, Lis
     })
 }
 
-const PERMISSIONS: [&str; 8] = [
+/// The permissions this release knows. A version asking for another (a
+/// newer release's) is kept, and resolution skips it as needing a newer
+/// host ([`Incompatibility::UnknownPermission`](crate::Incompatibility::UnknownPermission)).
+pub(crate) const PERMISSIONS: [&str; 8] = [
     "native-code",
     "filesystem-read",
     "filesystem-write",
@@ -1045,7 +1056,10 @@ const PERMISSIONS: [&str; 8] = [
     "ansi-output",
 ];
 
-const CRATE_CAPABILITIES: [&str; 9] = [
+/// The crate capability kinds this release knows (the registrar's). A crate
+/// version declaring another is kept, and resolution skips it
+/// ([`Incompatibility::UnknownCapability`](crate::Incompatibility::UnknownCapability)).
+pub(crate) const CRATE_CAPABILITIES: [&str; 9] = [
     "highlighter",
     "code-highlighter",
     "theme",
@@ -1082,9 +1096,9 @@ fn capabilities(
             let ckind = string(map, "kind", &format!("{at}.kind"))?;
             let name = string(map, "name", &format!("{at}.name"))?;
             let kind_ok = match kind {
-                Kind::Crate => CRATE_CAPABILITIES.contains(&ckind),
-                // Kept even when unknown here: resolution skips the version.
-                Kind::WasmPlugin => is_keyword(ckind),
+                // Kept even when unknown here (a kind a newer release
+                // added): resolution skips the version.
+                Kind::Crate | Kind::WasmPlugin => is_keyword(ckind),
                 Kind::MicroPack => ckind == "asset",
                 Kind::Theme => ckind == "theme",
                 Kind::Agent => ckind == "agent",
@@ -1123,16 +1137,20 @@ fn permissions(kind: Kind, value: Option<&Value>, at: &str) -> Result<Vec<String
         let item_at = format!("{at}[{i}]");
         let name = item
             .as_str()
-            .filter(|p| PERMISSIONS.contains(p))
-            .ok_or_else(|| invalid(&item_at, "not a known permission"))?;
+            .filter(|p| is_keyword(p))
+            .ok_or_else(|| invalid(&item_at, "not a permission name"))?;
         if out.iter().any(|p| p == name) {
             return Err(invalid(&item_at, "listed twice"));
         }
-        let allowed = match kind {
-            Kind::Crate | Kind::Agent => name != "ansi-output",
-            Kind::WasmPlugin => name == "ansi-output",
-            Kind::MicroPack | Kind::Theme => false,
-        };
+        // A permission this release does not know (a newer release's) is
+        // kept, and resolution skips the version: only a newer host can
+        // tell whether it is one this kind may ask for.
+        let allowed = !PERMISSIONS.contains(&name)
+            || match kind {
+                Kind::Crate | Kind::Agent => name != "ansi-output",
+                Kind::WasmPlugin => name == "ansi-output",
+                Kind::MicroPack | Kind::Theme => false,
+            };
         if !allowed {
             return Err(invalid(&item_at, &format!("a {kind} cannot have {name:?}")));
         }
@@ -1380,6 +1398,57 @@ mod tests {
             Listing::parse_unverified(v3.as_bytes()),
             Err(ListingError::UnsupportedSchema(3))
         );
+    }
+
+    #[test]
+    fn values_a_newer_release_adds_skip_the_version_not_the_listing() {
+        let path = examples("valid")
+            .into_iter()
+            .find(|p| p.ends_with("lumis.json"))
+            .unwrap();
+        let text = std::fs::read_to_string(path).unwrap();
+        let host = crate::Host::new(Version::new(0, 1, 0), (1, 0), ["transform"]);
+        let newest = |text: &str| {
+            let listing = Listing::parse_unverified(text.as_bytes()).unwrap();
+            host.check(listing.kind, &listing.versions[0])
+        };
+        assert_eq!(newest(&text), Ok(()));
+        // A permission this release does not know: the listing reads, and
+        // the version needs a newer host.
+        let camera = text.replacen("\"native-code\"", "\"native-code\", \"camera\"", 1);
+        let reason = newest(&camera).unwrap_err();
+        assert_eq!(
+            reason,
+            crate::Incompatibility::UnknownPermission {
+                permission: "camera".into()
+            }
+        );
+        assert!(reason.needs_newer_host());
+        // A crate capability kind it does not know: the same.
+        let widget = text.replacen("\"code-highlighter\"", "\"widget\"", 1);
+        let reason = newest(&widget).unwrap_err();
+        assert_eq!(
+            reason,
+            crate::Incompatibility::UnknownCapability {
+                kind: "widget".into()
+            }
+        );
+        assert!(reason.needs_newer_host());
+        // Still a name, though, and a known permission still keeps its
+        // kind's rules; a tier stays closed.
+        for (from, to) in [
+            ("\"native-code\"", "\"native-code\", \"Camera!\""),
+            ("\"code-highlighter\"", "\"Widget\""),
+            ("\"native-code\"", "\"native-code\", \"ansi-output\""),
+            ("\"tier\": \"official\"", "\"tier\": \"gold\""),
+        ] {
+            let changed = text.replacen(from, to, 1);
+            assert_ne!(changed, text, "{from}");
+            assert!(
+                Listing::parse_unverified(changed.as_bytes()).is_err(),
+                "{to}"
+            );
+        }
     }
 
     #[test]

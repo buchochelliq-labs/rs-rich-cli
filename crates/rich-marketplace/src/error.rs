@@ -65,8 +65,6 @@ impl std::error::Error for SignatureError {}
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum KeyChainError {
-    /// This release has no compiled-in keys yet.
-    NoTrustRoot,
     /// Not a minisign public key.
     BadKey(String),
     /// A `keys-N.json` document is malformed.
@@ -108,9 +106,6 @@ pub enum KeyChainError {
 impl fmt::Display for KeyChainError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            KeyChainError::NoTrustRoot => f.write_str(
-                "this release has no marketplace keys compiled in; it can only verify with explicit keys",
-            ),
             KeyChainError::BadKey(message) | KeyChainError::BadKeysFile(message) => {
                 f.write_str(message)
             }
@@ -122,7 +117,10 @@ impl fmt::Display for KeyChainError {
                 generation,
                 which,
                 source,
-            } => write!(f, "keys generation {generation}: the {which} signature: {source}"),
+            } => write!(
+                f,
+                "keys generation {generation}: the {which} signature: {source}"
+            ),
             KeyChainError::GenerationOrder { expected, found } => {
                 write!(f, "expected keys generation {expected}, found {found}")
             }
@@ -313,10 +311,16 @@ pub enum Incompatibility {
         /// This host's ABI, `(major, minor)`.
         host: (u32, u32),
     },
-    /// A WASM capability kind this host does not know (a newer ABI minor).
+    /// A capability kind this host does not know: a WASM one of a newer
+    /// ABI minor, or a crate one a newer release added.
     UnknownCapability {
         /// The kind.
         kind: String,
+    },
+    /// A permission this host does not know, which a newer release added.
+    UnknownPermission {
+        /// The permission.
+        permission: String,
     },
     /// A crate built against an rs-rich-plugin-api this host does not have.
     PluginApi {
@@ -353,7 +357,8 @@ impl Incompatibility {
     pub fn needs_newer_host(&self) -> bool {
         match self {
             Incompatibility::Abi { required, host } => required.0 > host.0,
-            Incompatibility::UnknownCapability { .. } => true,
+            Incompatibility::UnknownCapability { .. }
+            | Incompatibility::UnknownPermission { .. } => true,
             Incompatibility::PluginApi { required, host } => *host < lower_bound(required),
             Incompatibility::MicroSchema { required, host }
             | Incompatibility::ThemeFormat { required, host }
@@ -397,6 +402,12 @@ impl fmt::Display for Incompatibility {
                 write!(
                     f,
                     "declares capability kind {kind:?}, which this host does not know"
+                )
+            }
+            Incompatibility::UnknownPermission { permission } => {
+                write!(
+                    f,
+                    "asks for permission {permission:?}, which this host does not know"
                 )
             }
             Incompatibility::PluginApi { required, host } => {

@@ -66,7 +66,14 @@ impl<'a> WasmManifest<'a> {
 
 /// Checks an artifact by kind before it is moved into place. Every method
 /// has the built-in check as its default; a host overrides what it can check
-/// better.
+/// better. It is open: a method added later has a default body.
+///
+/// # Security
+///
+/// A checker runs after the size and SHA-256 have been checked, on bytes
+/// that are already the listed ones. An override replaces only the check
+/// by kind (it could return `Ok(())` for everything); it never replaces
+/// the hash check.
 pub trait ArtifactChecker {
     /// A WASM plugin. Built in: the module header only.
     fn check_wasm(&self, bytes: &[u8], expected: &WasmExpectation<'_>) -> Result<(), CheckError> {

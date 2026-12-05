@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "agents": [
+    {
+      "id": "echo-agent",
+      "name": "Echo Agent",
+      "description": "Echoes what it is sent.",
+      "tier": "community",
+      "version": "1.4.0",
+      "command": "echo-agent",
+      "args": [
+        "--acp"
+      ],
+      "env": [
+        "ECHO_AGENT_API_KEY"
+      ],
+      "install": "npm install -g @example/echo-agent",
+      "homepage": "https://example.com/echo-agent"
+    }
+  ]
+}

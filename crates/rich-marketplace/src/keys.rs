@@ -43,7 +43,7 @@ pub const KEYS_COMMENT_PREFIX: &str = "rs-rich-marketplace keys generation=";
 /// Generation 1, recorded by the maintainer on 2026-10-26: the same file as
 /// `keys/keys-1.json` in the marketplace repository. A later generation is
 /// reached from here by [`KeySet::rotate`], so a release need not carry it.
-const OFFICIAL_KEYS: Option<&str> = Some(include_str!("../keys/keys-1.json"));
+const OFFICIAL_KEYS: &str = include_str!("../keys/keys-1.json");
 
 /// A minisign key id: the 8-byte key number in every key and signature.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -244,6 +244,12 @@ pub struct KeySet {
 
 impl KeySet {
     /// A generation from its keys. The two must differ.
+    ///
+    /// # Security
+    ///
+    /// This is a trust root: what these keys sign is trusted. Use
+    /// [`KeySet::official`] for the official marketplace; this is for a
+    /// private marketplace's own keys, and for tests.
     pub fn new(
         generation: u64,
         main: TrustedKey,
@@ -265,21 +271,30 @@ impl KeySet {
         })
     }
 
-    /// The generation compiled into this release.
+    /// The official marketplace's trust root, compiled into this release.
     ///
-    /// A build without official keys refuses with
-    /// [`KeyChainError::NoTrustRoot`]; a test builds its own with
-    /// [`KeySet::new`] or [`KeySet::from_json`].
-    pub fn official() -> Result<Self, KeyChainError> {
-        match OFFICIAL_KEYS {
-            Some(json) => KeySet::from_json(json.as_bytes()),
-            None => Err(KeyChainError::NoTrustRoot),
-        }
+    /// It is generation 1 of the official keys, and stays generation 1:
+    /// a client reaches each later generation from it with
+    /// [`KeySet::walk`], one signed rotation at a time, so a release does
+    /// not carry them. A release compiles in a new root only when both keys
+    /// of a generation are lost, which no rotation can recover from.
+    ///
+    /// A test, or a private marketplace, builds its own root with
+    /// [`KeySet::new`] or [`KeySet::from_json`] (see their `# Security`).
+    pub fn official() -> Self {
+        // The compiled file is checked by `the_official_keys_are_generation_one`.
+        KeySet::from_json(OFFICIAL_KEYS.as_bytes()).expect("the compiled keys file reads")
     }
 
     /// Read a `keys-N.json` document. This trusts it: use it for a
     /// generation compiled in or held locally, and [`KeySet::rotate`] for one
     /// fetched from the marketplace.
+    ///
+    /// # Security
+    ///
+    /// As [`KeySet::new`]: the document becomes a trust root. rs-rich-cli
+    /// reads one from `--marketplace-keys` or `RICH_MARKETPLACE_KEYS`, and
+    /// says so on every `rich plugin` run and in `rich doctor`.
     pub fn from_json(bytes: &[u8]) -> Result<Self, KeyChainError> {
         let bad = |message: String| KeyChainError::BadKeysFile(message);
         let value = parse_json(bytes).map_err(bad)?;
@@ -472,7 +487,7 @@ mod tests {
 
     #[test]
     fn the_official_keys_are_generation_one() {
-        let set = KeySet::official().unwrap();
+        let set = KeySet::official();
         assert_eq!(set.generation, 1);
         assert_eq!(set.main.id.to_string(), "D22F9156C0C4E262");
         assert_eq!(set.backup.id.to_string(), "DEC3A1455D4868F6");
