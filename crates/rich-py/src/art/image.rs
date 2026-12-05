@@ -9,16 +9,18 @@ use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyTuple};
 
+use image as img;
+use image::DynamicImage;
 use rich::color::Color as CoreColor;
+use rich::color::ColorSystem;
 use rich::console::{Console as CoreConsole, ConsoleOptions as CoreOptions};
 use rich::protocol::Renderable;
 use rich::segment::Segment as CoreSegment;
-use rich_art::image as img;
-use rich_art::image::DynamicImage;
 use rich_art::{
     ColorDistance, Dither, ImageAnchor, ImageBackground, ImageColorMode, ImageFit, ImageMode,
     ImageTransforms, Rotation,
 };
+use rich_plugin_api::environment::{Support, TargetCapabilities};
 
 use super::{
     ImageArtError, ImageDecodeError, Shared, bad_choice, buffer_bytes, core_console, kinded,
@@ -31,10 +33,12 @@ use crate::renderable::{self, AsRenderable};
 
 /// Decode an encoded image (PNG, JPEG, GIF or WebP).
 pub(crate) fn decode(bytes: &[u8]) -> PyResult<DynamicImage> {
-    img::load_from_memory(bytes).map_err(|error| decode_error(&error))
+    rich_art::Raster::decode(bytes)
+        .map(DynamicImage::from)
+        .map_err(|error| decode_error(&error))
 }
 
-pub(crate) fn decode_error(error: &img::ImageError) -> PyErr {
+pub(crate) fn decode_error(error: &rich_art::decode::DecodeError) -> PyErr {
     ImageDecodeError::new_err(format!("could not decode the image: {error}"))
 }
 
@@ -563,7 +567,8 @@ fn optional(value: Option<usize>) -> String {
     value.map_or_else(|| "None".to_string(), |v| v.to_string())
 }
 
-/// `rich_art::RenderCapabilities`: what resolves `mode="auto"`.
+/// What resolves `mode="auto"`: colour, and Sixel, of rs-rich-plugin-api's
+/// `TargetCapabilities` (rs-rich-art's `RenderCapabilities` before 0.1.0).
 #[pyclass(name = "RenderCapabilities", module = "rs_rich.art")]
 pub(crate) struct RenderCapabilities {
     #[pyo3(get, set)]
@@ -587,10 +592,10 @@ impl RenderCapabilities {
     /// from `RICH_GRAPHICS` / `RICH_SIXEL` and the terminal's name.
     #[staticmethod]
     fn from_console(console: &Bound<'_, PyAny>) -> PyResult<Self> {
-        let caps = rich_art::RenderCapabilities::from_console(&core_console(console)?);
+        let caps = rich_art::console_capabilities(&core_console(console)?);
         Ok(RenderCapabilities {
-            color: caps.color,
-            sixel_supported: caps.sixel_supported,
+            color: caps.color_system.is_some(),
+            sixel_supported: caps.sixel != Support::Unsupported,
         })
     }
 
@@ -602,6 +607,17 @@ impl RenderCapabilities {
             flag(self.sixel_supported)
         )
     }
+}
+
+/// The Python capabilities as rs-rich-plugin-api's.
+fn rich_art_capabilities(capabilities: &RenderCapabilities) -> TargetCapabilities {
+    TargetCapabilities::default()
+        .color_system(capabilities.color.then_some(ColorSystem::Truecolor))
+        .sixel(if capabilities.sixel_supported {
+            Support::Confirmed
+        } else {
+            Support::Unsupported
+        })
 }
 
 // ---------------------------------------------------------------------------
@@ -737,7 +753,7 @@ impl ImageArt {
         {
             return Err(image_art_error(py, &E::InvalidFitDimensions));
         }
-        let mut built = rich_art::ImageArt::new((*image).clone())
+        let mut built = rich_art::ImageArt::new(rich_art::Raster::from(Arc::clone(&image)))
             .options(options)
             .anchor(anchor)
             .color_mode(color_mode)
@@ -775,11 +791,10 @@ impl ImageArt {
     /// The backend `mode="auto"` picks for these capabilities (an explicit
     /// mode is returned unchanged).
     fn resolve_mode(&self, capabilities: PyRef<'_, RenderCapabilities>) -> &'static str {
-        image_mode_name(self.built.resolve_mode(rich_art::RenderCapabilities {
-            color: capabilities.color,
-            sixel_supported: capabilities.sixel_supported,
-            ..Default::default()
-        }))
+        image_mode_name(
+            self.built
+                .resolve_mode(rich_art_capabilities(&capabilities)),
+        )
     }
 
     /// The `(columns, rows)` grid `fit="native"` renders `mode` at, capped
@@ -936,7 +951,7 @@ impl AsciiArt {
         normalize: bool,
     ) -> PyResult<Self> {
         check_cells(image.py(), width, height)?;
-        let mut art = rich_art::AsciiArt::new(owned_image(image)?)
+        let mut art = rich_art::AsciiArt::new(rich_art::Raster::from(owned_image(image)?))
             .invert(invert)
             .color(color)
             .normalize(normalize);
@@ -987,7 +1002,7 @@ impl BlockArt {
         height: Option<usize>,
     ) -> PyResult<Self> {
         check_cells(image.py(), width, height)?;
-        let mut art = rich_art::BlockArt::new(owned_image(image)?);
+        let mut art = rich_art::BlockArt::new(rich_art::Raster::from(owned_image(image)?));
         if let Some(width) = width {
             art = art.width(width);
         }
@@ -1022,7 +1037,7 @@ impl BrailleArt {
         height: Option<usize>,
     ) -> PyResult<Self> {
         check_cells(image.py(), width, height)?;
-        let mut art = rich_art::BrailleArt::new(owned_image(image)?);
+        let mut art = rich_art::BrailleArt::new(rich_art::Raster::from(owned_image(image)?));
         if let Some(width) = width {
             art = art.width(width);
         }
@@ -1063,7 +1078,7 @@ impl QuadrantArt {
         height: Option<usize>,
     ) -> PyResult<Self> {
         check_cells(image.py(), width, height)?;
-        let mut art = rich_art::QuadrantArt::new(owned_image(image)?);
+        let mut art = rich_art::QuadrantArt::new(rich_art::Raster::from(owned_image(image)?));
         if let Some(width) = width {
             art = art.width(width);
         }
@@ -1099,7 +1114,8 @@ impl SixelArt {
         cell_px: Option<(u32, u32)>,
         max_colors: u16,
     ) -> PyResult<Self> {
-        let mut art = rich_art::SixelArt::new(owned_image(image)?).max_colors(max_colors);
+        let mut art = rich_art::SixelArt::new(rich_art::Raster::from(owned_image(image)?))
+            .max_colors(max_colors);
         if let Some(width) = width {
             art = art.width(width);
         }
@@ -1122,11 +1138,29 @@ impl SixelArt {
     }
 }
 
-/// `rich_art::sixel::is_probably_supported`: a guess from `RICH_GRAPHICS`,
+/// Whether Sixel looks supported, by rs-rich-ext's detection rules over the
+/// process environment, output assumed a terminal: a guess from `RICH_GRAPHICS`,
 /// `RICH_SIXEL` and the terminal's name.
 #[pyfunction]
 fn sixel_is_probably_supported() -> bool {
-    rich_art::sixel::is_probably_supported()
+    use rich_ext::capabilities::{Capabilities, Environment, SystemEnvironment};
+    /// The process environment, on a terminal.
+    struct Terminal;
+    impl Environment for Terminal {
+        fn var(&self, name: &str) -> Option<String> {
+            SystemEnvironment.var(name)
+        }
+        fn is_terminal(&self) -> bool {
+            true
+        }
+        fn size(&self) -> Option<(usize, usize)> {
+            None
+        }
+    }
+    Capabilities::detect(&Terminal)
+        .to_target_capabilities()
+        .sixel
+        != Support::Unsupported
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

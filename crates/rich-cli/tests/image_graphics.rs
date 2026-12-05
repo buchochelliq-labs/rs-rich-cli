@@ -6,7 +6,7 @@ use std::process::Command;
 
 /// A 40×20 PNG in a temporary file, unique per test.
 fn picture(name: &str) -> std::path::PathBuf {
-    use rich_art::image::{DynamicImage, Rgba, RgbaImage};
+    use image::{DynamicImage, Rgba, RgbaImage};
     let image = DynamicImage::ImageRgba8(RgbaImage::from_fn(40, 20, |x, y| {
         Rgba([(x * 6) as u8, (y * 12) as u8, 90, 255])
     }));

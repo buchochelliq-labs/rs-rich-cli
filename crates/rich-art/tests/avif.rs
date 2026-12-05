@@ -4,8 +4,8 @@
 //! read by content and drawn as art.
 use std::path::{Path, PathBuf};
 
+use image::ImageFormat;
 use rich_art::ImageArt;
-use rich_art::image::{self, ImageFormat};
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

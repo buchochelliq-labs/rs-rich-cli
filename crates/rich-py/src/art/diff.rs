@@ -173,14 +173,19 @@ impl DiffReport {
     /// The ΔE map as a heat image.
     fn heatmap(&self, py: Python<'_>) -> ArtImage {
         let report = Arc::clone(&self.inner);
-        ArtImage::wrap(py.detach(move || report.heatmap()))
+        ArtImage::wrap(image::DynamicImage::from(
+            py.detach(move || report.heatmap()),
+        ))
     }
 
     /// `after` dimmed, with the regions left at full brightness.
     fn highlight(&self, py: Python<'_>, after: &Bound<'_, PyAny>) -> PyResult<ArtImage> {
         let after = load_image(after)?;
         let report = Arc::clone(&self.inner);
-        Ok(ArtImage::wrap(py.detach(move || report.highlight(&after))))
+        let after = rich_art::Raster::from(after);
+        Ok(ArtImage::wrap(image::DynamicImage::from(
+            py.detach(move || report.highlight(&after)),
+        )))
     }
 
     fn __repr__(&self) -> String {
@@ -222,7 +227,10 @@ fn image_diff(
     core.open_kernel = open_kernel.unwrap_or(core.open_kernel);
     core.min_region = min_region.unwrap_or(core.min_region);
     core.top = top.unwrap_or(core.top);
-    let (before, after) = (load_image(before)?, load_image(after)?);
+    let (before, after) = (
+        rich_art::Raster::from(load_image(before)?),
+        rich_art::Raster::from(load_image(after)?),
+    );
     let report = py
         .detach(move || rich_art::diff(&before, &after, &core))
         .map_err(|error| match &error {

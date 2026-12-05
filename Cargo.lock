@@ -3746,6 +3746,7 @@ dependencies = [
  "cap-std",
  "ctrlc",
  "fastrand",
+ "image",
  "libc",
  "minisign",
  "notify",
@@ -3881,6 +3882,7 @@ dependencies = [
  "cpal",
  "flate2",
  "hound",
+ "image",
  "kasuari",
  "libc",
  "notify",
@@ -3957,6 +3959,7 @@ name = "rs-rich-micro"
 version = "0.1.0"
 dependencies = [
  "flate2",
+ "image",
  "portable-pty",
  "pulldown-cmark",
  "rs-rich",

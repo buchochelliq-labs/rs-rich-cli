@@ -673,7 +673,7 @@ fn it_follows_the_disk() {
 #[test]
 fn images_are_drawn_in_the_preview() {
     let root = tree("image");
-    rich_art::image::RgbImage::from_pixel(8, 8, rich_art::image::Rgb([255, 0, 0]))
+    image::RgbImage::from_pixel(8, 8, image::Rgb([255, 0, 0]))
         .save(root.join("a.png"))
         .unwrap();
     // a.png is after the directories: alpha, beta, a.png. It is decoded

@@ -211,10 +211,7 @@ impl Selection {
 /// describes, reading `RICH_MICRO` from `env`. See the [module
 /// docs](self).
 pub fn select(environment: &GraphicsEnvironment, env: &dyn Environment) -> Selection {
-    let cell = environment
-        .cell_pixels
-        .value
-        .map(|c| CellPixels::new(u32::from(c.width), u32::from(c.height)));
+    let cell = environment.cell_pixels.value;
     let color_system = environment.color.color_system();
     let preference = if environment.unicode {
         FallbackPreference::Emoji
@@ -554,11 +551,9 @@ impl Inner {
                 .frames
                 .iter()
                 .map_while(|frame| {
-                    rich_art::SixelArt::new(rich_art::image::DynamicImage::ImageRgba8(
-                        frame.image.clone(),
-                    ))
-                    .cell_px(prepared.cell.width, prepared.cell.height)
-                    .encode_cells(prepared.cols, prepared.rows)
+                    rich_art::SixelArt::new(frame.image.clone())
+                        .cell_px(prepared.cell.width(), prepared.cell.height())
+                        .encode_cells(prepared.cols, prepared.rows)
                 })
                 .collect(),
             _ => Vec::new(),
@@ -739,12 +734,12 @@ fn overlay_rows(image: &str, cols: usize, rows: usize) -> (String, String) {
 /// line of `cols` cells per row, two pixel rows to a cell.
 fn blocks(
     console: &Console,
-    image: &rich_art::image::RgbaImage,
+    image: &rich_art::Raster,
     cols: usize,
     rows: usize,
 ) -> Option<Vec<Vec<Segment>>> {
     use rich_art::{ImageArt, ImageBackground, ImageFit, ImageMode};
-    let art = ImageArt::new(rich_art::image::DynamicImage::ImageRgba8(image.clone()))
+    let art = ImageArt::new(image.clone())
         .mode(ImageMode::Blocks)
         .width(cols)
         .height(rows)

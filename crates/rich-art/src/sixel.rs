@@ -16,10 +16,12 @@
 //! The correct probe is a DA1 query (`ESC [ c`) whose reply lists `4` when
 //! Sixel is available — but that needs a round trip on a tty, which is not
 //! available when output is piped, and terminals that ignore the query leave
-//! you waiting. [`is_probably_supported`] is therefore a **heuristic over
-//! environment variables**, and it will be wrong somewhere. That is exactly why
-//! the CLI exposes an explicit picker rather than trusting detection: when the
-//! guess is wrong, the user overrides it.
+//! you waiting. Detection (rs-rich-ext's, or this crate's
+//! [`console_capabilities`](crate::console_capabilities) by the same rules) is
+//! therefore a **heuristic over environment variables**, and it will be wrong
+//! somewhere. That is exactly why the CLI exposes an explicit picker rather
+//! than trusting detection: when the guess is wrong, the user overrides it
+//! (`RICH_GRAPHICS=sixel`, `RICH_SIXEL=1`).
 
 use crate::image_color::{palette_rgb, preprocess};
 use crate::{ColorDistance, Dither, ImageColorMode};
@@ -49,7 +51,7 @@ const SIXEL_REPEAT_MAX: usize = 65_535;
 /// An image rendered as Sixel graphics.
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub struct SixelArt {
-    image: DynamicImage,
+    image: std::sync::Arc<DynamicImage>,
     /// Target width in terminal columns; pixels are derived from it.
     columns: Option<usize>,
     max_rows: Option<usize>,
@@ -65,7 +67,26 @@ pub struct SixelArt {
 
 impl SixelArt {
     /// Sixel art of `image`, at the width it is rendered to.
-    pub fn new(image: DynamicImage) -> Self {
+    pub fn new(image: crate::Raster) -> Self {
+        Self::from_shared(image.into_shared())
+    }
+
+    /// Decode an image from bytes (PNG, JPEG, GIF, WebP, and AVIF with the
+    /// `avif` feature; an animation's first frame), within the default
+    /// [`DecodeLimits`](crate::decode::DecodeLimits).
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, crate::decode::DecodeError> {
+        Ok(Self::from_shared(crate::decode::decode_default(bytes)?))
+    }
+
+    /// Decode an image from a file, within the default
+    /// [`DecodeLimits`](crate::decode::DecodeLimits).
+    pub fn from_path(
+        path: impl AsRef<std::path::Path>,
+    ) -> Result<Self, crate::decode::DecodeError> {
+        Ok(Self::from_shared(crate::decode::open_default(path)?))
+    }
+
+    pub(crate) fn from_shared(image: std::sync::Arc<DynamicImage>) -> Self {
         Self {
             image,
             columns: None,
@@ -78,11 +99,6 @@ impl SixelArt {
             distance: ColorDistance::Rgb,
             transparent: false,
         }
-    }
-
-    /// Sixel art of the image at `path`, or the decoder's error.
-    pub fn from_path(path: impl AsRef<std::path::Path>) -> Result<Self, image::ImageError> {
-        Ok(Self::new(image::open(path)?))
     }
 
     /// Render this many columns wide instead of filling the console.
@@ -204,7 +220,7 @@ impl SixelArt {
     /// fails.
     pub fn encode_cells(&self, cols: usize, rows: usize) -> Option<String> {
         let cell = crate::graphics::CellPixels::new(self.cell_px.0, self.cell_px.1);
-        let fitted = crate::graphics::fit_to_cells(&self.image, cols, rows, cell);
+        let fitted = crate::graphics::fit_cells(&self.image, cols, rows, cell);
         let (w, h) = fitted.dimensions();
         if u64::from(w) * u64::from(h) > MAX_PIXELS {
             return None;
@@ -461,73 +477,6 @@ impl Renderable for SixelArt {
     }
 }
 
-/// A best-effort guess at whether the terminal renders Sixel.
-///
-/// **A heuristic, not a probe.** The reliable test is a DA1 query, which needs
-/// a tty round trip. Callers should treat this as a default that the user can
-/// override, never as a fact.
-///
-/// Two variables override the guess. `RICH_GRAPHICS` names the graphics
-/// protocol (`sixel` forces Sixel on; `none`, `kitty` or `iterm` turn it off)
-/// and wins when set to one of those. Otherwise `RICH_SIXEL` (`1`/`true`/`yes`/
-/// `on` or `0`/`false`/`no`/`off`) forces it either way. These are the same
-/// rules `rich-ext`'s capability detection follows. Unrecognised values are
-/// ignored.
-pub fn is_probably_supported() -> bool {
-    guess_support(
-        std::env::var("RICH_GRAPHICS").ok().as_deref(),
-        std::env::var("RICH_SIXEL").ok().as_deref(),
-        std::env::var_os("WT_SESSION").is_some(),
-        std::env::var("TERM").ok().as_deref(),
-        std::env::var("TERM_PROGRAM").ok().as_deref(),
-    )
-}
-
-/// The heuristic itself, over its inputs rather than over the environment —
-/// so it can be tested without mutating process state (which is `unsafe` in
-/// this edition, and racy across threads besides).
-pub(crate) fn guess_support(
-    graphics_var: Option<&str>,
-    override_var: Option<&str>,
-    windows_terminal: bool,
-    term: Option<&str>,
-    term_program: Option<&str>,
-) -> bool {
-    // Explicit opt-out/opt-in first: whatever we guess, the user wins.
-    let normalized = |value: Option<&str>| value.map(|v| v.trim().to_ascii_lowercase());
-    match normalized(graphics_var).as_deref() {
-        Some("sixel") => return true,
-        Some("none" | "0" | "no" | "off" | "false" | "kitty" | "iterm" | "iterm2") => return false,
-        _ => {}
-    }
-    match normalized(override_var).as_deref() {
-        Some("0" | "false" | "no" | "off") => return false,
-        Some("1" | "true" | "yes" | "on") => return true,
-        _ => {}
-    }
-
-    // Windows Terminal has supported Sixel since 1.22 and sets WT_SESSION. It
-    // does not publish its version in the environment, so this accepts older
-    // 1.x releases too and renders nothing there — the picker is the remedy.
-    if windows_terminal {
-        return true;
-    }
-
-    if let Some(term) = term {
-        let term = term.to_ascii_lowercase();
-        if term.contains("sixel") || term.contains("mlterm") || term.contains("foot") {
-            return true;
-        }
-    }
-    if let Some(program) = term_program {
-        let program = program.to_ascii_lowercase();
-        if program.contains("wezterm") || program.contains("mintty") {
-            return true;
-        }
-    }
-    false
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -588,11 +537,9 @@ mod tests {
             (ImageColorMode::Grayscale, Dither::FloydSteinberg),
             (ImageColorMode::Ansi256, Dither::Bayer4x4),
         ] {
-            let art = SixelArt::new(gradient.clone()).width(5).color_processing(
-                mode,
-                dither,
-                ColorDistance::Rgb,
-            );
+            let art = SixelArt::new(crate::Raster::from_dynamic(gradient.clone()))
+                .width(5)
+                .color_processing(mode, dither, ColorDistance::Rgb);
             let sixel = art.encode(5).expect("encodes");
             assert_eq!(sixel, art.encode(5).unwrap(), "deterministic");
             let image = decode(&sixel);
@@ -643,7 +590,10 @@ mod tests {
             let i = (y * 40 + x) % 200;
             Rgb([(i * 7 % 256) as u8 | 1, (i * 13 % 256) as u8, 255 - i as u8])
         });
-        let art = SixelArt::new(DynamicImage::ImageRgb8(picture.clone())).width(5);
+        let art = SixelArt::new(crate::Raster::from_dynamic(DynamicImage::ImageRgb8(
+            picture.clone(),
+        )))
+        .width(5);
         let sixel = art.encode(5).expect("encodes");
         let rgba = DynamicImage::ImageRgb8(picture.clone()).to_rgba8();
         assert_eq!(Some(sixel.clone()), encode_rgba(rgba.as_raw(), 40, 24, 256));
@@ -656,10 +606,12 @@ mod tests {
             assert_eq!(image.pixels[i * 4 + 3], 255);
         }
         // In cells too, its margins transparent.
-        let cells = SixelArt::new(DynamicImage::ImageRgb8(picture))
-            .cell_px(8, 12)
-            .encode_cells(5, 3)
-            .expect("encodes");
+        let cells = SixelArt::new(crate::Raster::from_dynamic(DynamicImage::ImageRgb8(
+            picture,
+        )))
+        .cell_px(8, 12)
+        .encode_cells(5, 3)
+        .expect("encodes");
         let image = decode(&cells);
         assert_eq!((image.width, image.height), (40, 36));
         assert_eq!(image.pixels[3], 0, "the top margin is transparent");
@@ -715,12 +667,10 @@ mod tests {
 
     #[test]
     fn truecolor_keeps_the_adaptive_encoder_byte_for_byte() {
-        let art = SixelArt::new(solid(16, 16)).width(2);
-        let explicit = SixelArt::new(solid(16, 16)).width(2).color_processing(
-            ImageColorMode::TrueColor,
-            Dither::None,
-            ColorDistance::Rgb,
-        );
+        let art = SixelArt::new(crate::Raster::from_dynamic(solid(16, 16))).width(2);
+        let explicit = SixelArt::new(crate::Raster::from_dynamic(solid(16, 16)))
+            .width(2)
+            .color_processing(ImageColorMode::TrueColor, Dither::None, ColorDistance::Rgb);
         assert_eq!(art.encode(2), explicit.encode(2));
     }
 
@@ -730,12 +680,15 @@ mod tests {
         // RGBA): refused up front, so this stays instant and small.
         let tall = DynamicImage::ImageRgb8(RgbImage::from_pixel(1, 400, Rgb([9, 9, 9])));
         let started = std::time::Instant::now();
-        assert!(SixelArt::new(tall.clone()).width(80).encode(80).is_none());
-        let reduced = SixelArt::new(tall).width(80).color_processing(
-            ImageColorMode::Ansi256,
-            Dither::None,
-            ColorDistance::Rgb,
+        assert!(
+            SixelArt::new(crate::Raster::from_dynamic(tall.clone()))
+                .width(80)
+                .encode(80)
+                .is_none()
         );
+        let reduced = SixelArt::new(crate::Raster::from_dynamic(tall))
+            .width(80)
+            .color_processing(ImageColorMode::Ansi256, Dither::None, ColorDistance::Rgb);
         assert!(reduced.encode(80).is_none());
         assert!(started.elapsed() < std::time::Duration::from_secs(2));
     }
@@ -744,18 +697,22 @@ mod tests {
     fn huge_column_counts_are_refused_not_wrapped() {
         // 536 870 912 * 8 is 2^32: it used to wrap to a 1-pixel-wide raster
         // in release builds (and overflow-panic in debug ones).
-        let art = SixelArt::new(solid(2, 1)).width(536_870_912);
+        let art = SixelArt::new(crate::Raster::from_dynamic(solid(2, 1))).width(536_870_912);
         assert!(art.encode(80).is_none());
-        let art = SixelArt::new(solid(2, 1)).width(usize::MAX);
+        let art = SixelArt::new(crate::Raster::from_dynamic(solid(2, 1))).width(usize::MAX);
         assert!(art.encode(80).is_none());
     }
 
     #[test]
     fn rasters_up_to_the_cap_still_encode() {
         // 4096 x 4096 is exactly 16 Mpx; one more row is over.
-        let art = SixelArt::new(solid(1, 1)).cell_px(4096, 1).height(4096);
+        let art = SixelArt::new(crate::Raster::from_dynamic(solid(1, 1)))
+            .cell_px(4096, 1)
+            .height(4096);
         assert_eq!(art.checked_pixel_size(1), Some((4096, 4096)));
-        let over = SixelArt::new(solid(4096, 4097)).cell_px(1, 1).width(4096);
+        let over = SixelArt::new(crate::Raster::from_dynamic(solid(4096, 4097)))
+            .cell_px(1, 1)
+            .width(4096);
         assert_eq!(over.checked_pixel_size(1), None);
     }
 
@@ -944,14 +901,16 @@ mod tests {
 
     #[test]
     fn width_in_columns_becomes_width_in_pixels() {
-        let art = SixelArt::new(solid(100, 50)).width(40).cell_px(8, 16);
+        let art = SixelArt::new(crate::Raster::from_dynamic(solid(100, 50)))
+            .width(40)
+            .cell_px(8, 16);
         // 40 columns * 8 px, and the height follows the 2:1 aspect ratio.
         assert_eq!(art.checked_pixel_size(80), Some((320, 160)));
     }
 
     #[test]
     fn cell_encoding_is_exactly_the_cells_and_has_no_line_break() {
-        let art = SixelArt::new(solid(100, 50)).cell_px(10, 20);
+        let art = SixelArt::new(crate::Raster::from_dynamic(solid(100, 50))).cell_px(10, 20);
         let sixel = art.encode_cells(2, 1).expect("encodes");
         assert!(sixel.starts_with("\x1bP") && sixel.ends_with("\x1b\\"));
         assert!(!sixel.contains('\n'));
@@ -961,7 +920,7 @@ mod tests {
 
     #[test]
     fn a_row_cap_shrinks_both_dimensions() {
-        let art = SixelArt::new(solid(100, 400))
+        let art = SixelArt::new(crate::Raster::from_dynamic(solid(100, 400)))
             .width(40)
             .height(10)
             .cell_px(8, 16);
@@ -972,7 +931,9 @@ mod tests {
 
     #[test]
     fn encodes_to_a_sixel_sequence() {
-        let art = SixelArt::new(solid(32, 32)).width(8).cell_px(8, 16);
+        let art = SixelArt::new(crate::Raster::from_dynamic(solid(32, 32)))
+            .width(8)
+            .cell_px(8, 16);
         let sixel = art.encode(80).expect("encoding a solid image should work");
         // DCS introducer and String Terminator bracket every Sixel payload.
         assert!(sixel.starts_with('\u{1b}'), "expected an escape sequence");
@@ -983,7 +944,7 @@ mod tests {
     #[test]
     fn renders_as_a_control_segment_so_it_is_never_wrapped() {
         let console = Console::builder().width(80).build();
-        let art = SixelArt::new(solid(32, 32)).width(8);
+        let art = SixelArt::new(crate::Raster::from_dynamic(solid(32, 32))).width(8);
         // Through the public path, so this also proves the console does not
         // wrap or re-measure the payload on the way out.
         let segments = console.record_output(|c| c.print(&art));
@@ -993,66 +954,5 @@ mod tests {
             "the payload must be a control segment, or the console will \
              measure and wrap thousands of columns of escape data"
         );
-    }
-
-    #[test]
-    fn the_override_beats_every_other_signal() {
-        // Even inside Windows Terminal, an explicit "no" must win.
-        assert!(!guess_support(None, Some("0"), true, None, None));
-        // And an explicit "yes" must win in a terminal we would otherwise
-        // assume knows nothing about Sixel.
-        assert!(guess_support(None, Some("1"), false, Some("dumb"), None));
-    }
-
-    #[test]
-    fn rich_graphics_selects_or_rules_out_sixel() {
-        // As documented for the CLI: RICH_GRAPHICS=sixel forces it on...
-        assert!(guess_support(
-            Some("sixel"),
-            None,
-            false,
-            Some("dumb"),
-            None
-        ));
-        assert!(guess_support(Some(" SIXEL "), None, false, None, None));
-        // ...and beats RICH_SIXEL, as in rich-ext's capability detection.
-        assert!(guess_support(Some("sixel"), Some("0"), false, None, None));
-        assert!(!guess_support(Some("kitty"), Some("1"), true, None, None));
-        assert!(!guess_support(Some("none"), None, true, None, None));
-        // An unrecognised value is ignored, not treated as "off".
-        assert!(guess_support(Some("bogus"), Some("1"), false, None, None));
-        assert!(guess_support(Some("bogus"), None, true, None, None));
-        // RICH_SIXEL accepts the same boolean spellings as rich-ext.
-        assert!(guess_support(None, Some("on"), false, None, None));
-        assert!(!guess_support(None, Some("OFF"), true, None, None));
-    }
-
-    #[test]
-    fn recognises_terminals_that_support_sixel() {
-        assert!(
-            guess_support(None, None, true, None, None),
-            "Windows Terminal"
-        );
-        assert!(guess_support(None, None, false, Some("foot"), None), "foot");
-        assert!(
-            guess_support(None, None, false, Some("mlterm"), None),
-            "mlterm"
-        );
-        assert!(
-            guess_support(None, None, false, None, Some("WezTerm")),
-            "WezTerm"
-        );
-    }
-
-    #[test]
-    fn assumes_no_support_when_nothing_says_otherwise() {
-        assert!(!guess_support(
-            None,
-            None,
-            false,
-            Some("xterm-256color"),
-            None
-        ));
-        assert!(!guess_support(None, None, false, None, None));
     }
 }

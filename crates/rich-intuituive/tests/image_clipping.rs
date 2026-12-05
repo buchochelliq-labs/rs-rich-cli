@@ -1,15 +1,15 @@
 #![cfg(feature = "art")]
 
+use image::{DynamicImage, Rgba, RgbaImage};
 use intuituive::{ImageFit, ImageView, Picture, Pixels, image_graphics};
 use rich::Segment;
-use rich_art::image::{DynamicImage, Rgba, RgbaImage};
 use rich_ext::frame::{Frame, plan_graphics as plan};
 
 fn picture() -> Picture {
-    Picture::new(DynamicImage::ImageRgba8(RgbaImage::from_fn(
-        64,
-        64,
-        |x, y| Rgba([(x * 3) as u8, (y * 3) as u8, (x + y) as u8, 255]),
+    Picture::new(rich_art::Raster::from(DynamicImage::ImageRgba8(
+        RgbaImage::from_fn(64, 64, |x, y| {
+            Rgba([(x * 3) as u8, (y * 3) as u8, (x + y) as u8, 255])
+        }),
     )))
 }
 fn scene(picture: &Picture, pixels: Pixels, hide: impl Fn(usize, usize) -> bool) -> Frame {
@@ -270,10 +270,8 @@ fn legacy_tags_only_accept_whole_width_and_missing_pictures_fall_back() {
 
 #[test]
 fn background_provenance_changes_native_graphic_identity() {
-    let translucent = Picture::new(DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-        64,
-        64,
-        Rgba([9, 9, 9, 128]),
+    let translucent = Picture::new(rich_art::Raster::from(DynamicImage::ImageRgba8(
+        RgbaImage::from_pixel(64, 64, Rgba([9, 9, 9, 128])),
     )));
     for picture in [picture(), picture().bound(false), translucent] {
         let console = rich::Console::builder().width(8).build();
@@ -591,11 +589,11 @@ fn restricted_kitty_first_paint_is_static() {
     use rich_art::graphics::AnimationFrame;
     let picture = Picture::animated(vec![
         AnimationFrame {
-            image: RgbaImage::from_pixel(8, 8, Rgba([255, 0, 0, 255])),
+            image: rich_art::Raster::from(RgbaImage::from_pixel(8, 8, Rgba([255, 0, 0, 255]))),
             delay: std::time::Duration::from_millis(50),
         },
         AnimationFrame {
-            image: RgbaImage::from_pixel(8, 8, Rgba([0, 0, 255, 255])),
+            image: rich_art::Raster::from(RgbaImage::from_pixel(8, 8, Rgba([0, 0, 255, 255]))),
             delay: std::time::Duration::from_millis(50),
         },
     ])
@@ -633,10 +631,8 @@ fn concurrent_fitted_and_versioned_views_have_matching_distinct_upload_ids() {
         intuituive::PixelFormats::cells().with(Pixels::Kitty),
     );
     let original = presentation.picture(&picture());
-    let next = original.next(DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-        64,
-        64,
-        Rgba([0, 0, 255, 255]),
+    let next = original.next(rich_art::Raster::from(DynamicImage::ImageRgba8(
+        RgbaImage::from_pixel(64, 64, Rgba([0, 0, 255, 255])),
     )));
     let console = rich::Console::builder()
         .width(8)
@@ -731,10 +727,8 @@ fn bound_public_widget_updates_pixels_and_retires_resources_each_frame() {
     let initial_bytes = intuituive::picture_bytes(logical);
     for seq in 0..160u8 {
         let rgb = [seq, 70, 200];
-        let next = previous.next(DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-            2,
-            2,
-            Rgba([rgb[0], rgb[1], rgb[2], 255]),
+        let next = previous.next(rich_art::Raster::from(DynamicImage::ImageRgba8(
+            RgbaImage::from_pixel(2, 2, Rgba([rgb[0], rgb[1], rgb[2], 255])),
         )));
         handle.get().unwrap().set(Some(policy.picture(&next)));
         previous = next;
@@ -803,13 +797,9 @@ fn bound_prebuilt_lines_and_held_placements_survive_eviction_and_release() {
         .parse::<u32>()
         .unwrap();
     for n in 0..140 {
-        let other = policy.picture(
-            &picture.next(DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-                2,
-                2,
-                Rgba([n, 0, 0, 255]),
-            ))),
-        );
+        let other = policy.picture(&picture.next(rich_art::Raster::from(
+            DynamicImage::ImageRgba8(RgbaImage::from_pixel(2, 2, Rgba([n, 0, 0, 255]))),
+        )));
         let current = source.placements(&scene(&other, Pixels::Kitty, |_, _| false));
         let mut retained = current;
         retained.extend(held.clone());

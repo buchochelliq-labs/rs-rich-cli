@@ -2,11 +2,12 @@
 //! the size of one cell in pixels.
 //!
 //! [`TargetCapabilities`](crate::environment::TargetCapabilities) is
-//! rs-rich-plugin-api's (core has none since 0.1.0), and
-//! today it knows only Sixel. Adding the graphics protocol to it is a
-//! plugin-api minor that has not been made yet, so these facts travel
-//! beside it in a [`GraphicsEnvironment`] built from a capability
-//! [`Report`]. The cell size comes from the terminal's
+//! rs-rich-plugin-api's (core has none since 0.1.0), and since its 0.1.0 it
+//! carries the graphics protocols (`sixel`, `kitty`, `iterm`) and the cell
+//! size ([`CellPixels`]) that [`Report::to_target_capabilities`] fills. A
+//! [`GraphicsEnvironment`] keeps the same facts with their provenance, for
+//! a program choosing a protocol itself (`rich doctor`, micro assets). The
+//! cell size comes from the terminal's
 //! window size in pixels (`TIOCGWINSZ`'s pixel fields, divided by its rows
 //! and columns); where the terminal leaves those at zero,
 //! [`GraphicsEnvironment::system`] asks with a `CSI 16 t` query, and only
@@ -30,43 +31,7 @@ use std::time::Duration;
 use crate::capabilities::{
     Capabilities, ColorDepth, Environment, Field, Graphics, Origin, Report, SystemEnvironment,
 };
-
-/// The size of one terminal cell in pixels.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct CellPixels {
-    /// The width in pixels.
-    pub width: u16,
-    /// The height in pixels.
-    pub height: u16,
-}
-
-impl CellPixels {
-    /// A cell size, or `None` when either side is zero.
-    pub fn new(width: u16, height: u16) -> Option<CellPixels> {
-        (width > 0 && height > 0).then_some(CellPixels { width, height })
-    }
-
-    /// The cell size a window of `pixels` across `cells` implies.
-    pub fn from_window(pixels: (u16, u16), cells: (u16, u16)) -> Option<CellPixels> {
-        if cells.0 == 0 || cells.1 == 0 {
-            return None;
-        }
-        CellPixels::new(pixels.0 / cells.0, pixels.1 / cells.1)
-    }
-
-    /// Parse `WIDTHxHEIGHT`, as `8x16`.
-    pub fn parse(value: &str) -> Option<CellPixels> {
-        let (w, h) = value.trim().split_once(['x', 'X'])?;
-        CellPixels::new(w.trim().parse().ok()?, h.trim().parse().ok()?)
-    }
-}
-
-impl std::fmt::Display for CellPixels {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}x{}", self.width, self.height)
-    }
-}
+use crate::environment::CellPixels;
 
 /// The cell size in a `CSI 16 t` reply (`ESC [ 6 ; height ; width t`), if
 /// `bytes` holds one.
@@ -76,7 +41,7 @@ pub fn parse_cell_pixels_reply(bytes: &[u8]) -> Option<CellPixels> {
     let body = &text[start + 4..];
     let end = body.find('t')?;
     let (height, width) = body[..end].split_once(';')?;
-    CellPixels::new(width.parse().ok()?, height.parse().ok()?)
+    CellPixels::parse(&format!("{width}x{height}"))
 }
 
 /// Ask the controlling terminal for its cell size with `CSI 16 t`, waiting
@@ -335,6 +300,7 @@ pub struct GraphicsEnvironment {
     /// Whether Sixel was found, separately (WezTerm speaks both).
     pub sixel: Field<bool>,
     /// The size of one cell in pixels, when the terminal said.
+    #[cfg_attr(feature = "serde", serde(serialize_with = "serialize_cell_pixels"))]
     pub cell_pixels: Field<Option<CellPixels>>,
     /// stdout is a terminal.
     pub interactive: bool,
@@ -347,29 +313,36 @@ pub struct GraphicsEnvironment {
     pub animation: Field<bool>,
 }
 
+/// A cell size as `{"width": …, "height": …}`, the shape it has always
+/// been serialized in (rs-rich-plugin-api's [`CellPixels`] has no serde).
+#[cfg(feature = "serde")]
+fn serialize_cell_pixels<S: serde::Serializer>(
+    field: &Field<Option<CellPixels>>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    use serde::Serialize;
+    #[derive(Serialize)]
+    struct Size {
+        width: u32,
+        height: u32,
+    }
+    Field::new(
+        field.value.map(|cell| Size {
+            width: cell.width(),
+            height: cell.height(),
+        }),
+        field.origin.clone(),
+        field.reason.clone(),
+    )
+    .serialize(serializer)
+}
+
 impl GraphicsEnvironment {
     /// From a capability report, reading the cell size from `env`: the
     /// `RICH_CELL_PIXELS=WxH` override, then the terminal's window size in
     /// pixels. Never queries the terminal.
     pub fn from_report(report: &Report, env: &dyn Environment) -> GraphicsEnvironment {
-        let cell_pixels = match env.var("RICH_CELL_PIXELS").filter(|v| !v.is_empty()) {
-            Some(value) => match CellPixels::parse(&value) {
-                Some(cell) => Field::new(
-                    Some(cell),
-                    Origin::Environment("RICH_CELL_PIXELS".into()),
-                    format!("RICH_CELL_PIXELS={cell}"),
-                ),
-                None => Field::new(None, Origin::Default, "RICH_CELL_PIXELS is not WxH"),
-            },
-            None => match env.cell_pixels().and_then(|(w, h)| CellPixels::new(w, h)) {
-                Some(cell) if report.interactive.value => Field::new(
-                    Some(cell),
-                    Origin::Inferred,
-                    "terminal window size in pixels",
-                ),
-                _ => Field::new(None, Origin::Default, "the terminal did not report pixels"),
-            },
-        };
+        let cell_pixels = crate::capabilities::cell_pixels_field(env, report.interactive.value);
         GraphicsEnvironment {
             graphics: report.graphics.clone(),
             sixel: report.sixel.clone(),
@@ -415,13 +388,16 @@ mod tests {
 
     #[test]
     fn parses_cell_sizes() {
-        assert_eq!(CellPixels::parse("8x16"), CellPixels::new(8, 16));
-        assert_eq!(CellPixels::parse(" 10 X 20 "), CellPixels::new(10, 20));
+        assert_eq!(CellPixels::parse("8x16"), Some(CellPixels::new(8, 16)));
+        assert_eq!(
+            CellPixels::parse(" 10 X 20 "),
+            Some(CellPixels::new(10, 20))
+        );
         assert_eq!(CellPixels::parse("0x16"), None);
         assert_eq!(CellPixels::parse("8"), None);
         assert_eq!(
             CellPixels::from_window((800, 600), (100, 30)),
-            CellPixels::new(8, 20)
+            Some(CellPixels::new(8, 20))
         );
         assert_eq!(CellPixels::from_window((0, 0), (100, 30)), None);
     }
@@ -430,7 +406,7 @@ mod tests {
     fn parses_the_query_reply() {
         assert_eq!(
             parse_cell_pixels_reply(b"junk\x1b[6;18;9t"),
-            CellPixels::new(9, 18)
+            Some(CellPixels::new(9, 18))
         );
         assert_eq!(parse_cell_pixels_reply(b"\x1b[6;18"), None);
         assert_eq!(parse_cell_pixels_reply(b"\x1b[4;600;800t"), None);
@@ -444,7 +420,7 @@ mod tests {
         assert_eq!(classify(b"\x1b[?62;2"), Reply::Partial);
         assert_eq!(
             classify(b"\x1b[6;18;9t"),
-            Reply::CellSize(CellPixels::new(9, 18))
+            Reply::CellSize(Some(CellPixels::new(9, 18)))
         );
         assert_eq!(classify(b"\x1b[4;600;800t"), Reply::CellSize(None));
         assert_eq!(classify(b"\x1b[?62;22c"), Reply::Attributes);
@@ -462,12 +438,12 @@ mod tests {
             .cell_pixels(9, 18);
         let environment = GraphicsEnvironment::detect(&tty);
         assert_eq!(environment.graphics.value, Graphics::Kitty);
-        assert_eq!(environment.cell_pixels.value, CellPixels::new(9, 18));
+        assert_eq!(environment.cell_pixels.value, Some(CellPixels::new(9, 18)));
         let pipe = MapEnvironment::new().cell_pixels(9, 18);
         assert_eq!(GraphicsEnvironment::detect(&pipe).cell_pixels.value, None);
         let forced = MapEnvironment::new().var("RICH_CELL_PIXELS", "10x20");
         let environment = GraphicsEnvironment::detect(&forced);
-        assert_eq!(environment.cell_pixels.value, CellPixels::new(10, 20));
+        assert_eq!(environment.cell_pixels.value, Some(CellPixels::new(10, 20)));
         assert_eq!(
             environment.cell_pixels.origin,
             Origin::Environment("RICH_CELL_PIXELS".into())

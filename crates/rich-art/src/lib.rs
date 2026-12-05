@@ -77,10 +77,14 @@ pub mod picture;
 #[cfg(feature = "frames")]
 pub mod tiles;
 
-/// The `image` crate, re-exported so callers can decode files without taking
-/// their own dependency on it (and without a version skew against ours).
 #[cfg(feature = "image")]
-pub use image;
+pub mod decode;
+
+#[cfg(feature = "image")]
+mod raster;
+
+#[cfg(feature = "image")]
+pub use crate::raster::Raster;
 
 #[cfg(feature = "animation")]
 pub mod gif;
@@ -108,8 +112,14 @@ pub use crate::sixel::SixelArt;
 #[cfg(feature = "image")]
 pub use crate::image_art::{
     ImageAnchor, ImageArt, ImageArtError, ImageBackground, ImageFit, ImageMode, ImageOptions,
-    MAX_CELLS, RenderCapabilities, check_cell_budget,
+    MAX_CELLS, check_cell_budget,
 };
+
+#[cfg(feature = "image")]
+mod detect;
+
+#[cfg(feature = "image")]
+pub use crate::detect::console_capabilities;
 
 #[cfg(feature = "image")]
 pub use crate::imagediff::{DiffError, DiffReport, DiffSettings, Region, diff};

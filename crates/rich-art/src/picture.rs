@@ -36,7 +36,9 @@ use rich::Style;
 use rich::segment::Segment;
 use rich::style::{Meta, MetaValue};
 
-use crate::graphics::{AnimationFrame, CellPixels, encode_png, fit_to_cells};
+use crate::Raster;
+use crate::decode::{DecodeError, DecodeLimits};
+use crate::graphics::{AnimationFrame, CellPixels, encode_png_rgba, fit_cells};
 use crate::{ImageAnchor, ImageArt, ImageBackground, ImageFit, ImageMode};
 
 /// The longest side a decoded picture is kept at. Cells hold at most a few
@@ -61,36 +63,53 @@ pub enum Pixels {
 }
 
 impl Pixels {
-    /// The protocol the terminal is likely to speak, from the environment:
-    /// Kitty in Kitty and Ghostty, iTerm2's in iTerm2 and WezTerm, Sixel
-    /// where [`sixel::is_probably_supported`](crate::sixel::is_probably_supported)
-    /// guesses it works, else cells. `RICH_GRAPHICS` and `RICH_SIXEL`
-    /// override detection; unknown tmux/screen transport falls back to cells.
+    /// The protocol the terminal is likely to speak, from the process
+    /// environment: Kitty in Kitty and Ghostty, iTerm2's in iTerm2 and
+    /// WezTerm, Sixel where Sixel looks supported, else cells. These are
+    /// rs-rich-ext's rules, as [`console_capabilities`](crate::console_capabilities)
+    /// applies them (see the crate docs' "Environment" section):
+    /// `RICH_GRAPHICS` and `RICH_SIXEL` override detection, and unknown
+    /// tmux/screen transport falls back to cells. It assumes output is a
+    /// terminal; a caller with rs-rich-ext's report uses
+    /// [`from_capabilities`](Self::from_capabilities).
     pub fn detect() -> Pixels {
-        let var = |name: &str| std::env::var(name).ok();
-        let off = |value: Option<String>| {
-            value.is_some_and(|v| {
-                matches!(
-                    v.trim().to_ascii_lowercase().as_str(),
-                    "none" | "0" | "no" | "off" | "false"
-                )
-            })
-        };
-        match crate::image_art::guess_graphics(&var) {
-            crate::image_art::Guess::Kitty => Pixels::Kitty,
-            crate::image_art::Guess::Iterm => Pixels::Iterm,
-            crate::image_art::Guess::Sixel => Pixels::Sixel,
-            // RICH_GRAPHICS=none, RICH_SIXEL=0, or tmux/screen.
-            crate::image_art::Guess::None
-                if off(var("RICH_GRAPHICS"))
-                    || off(var("RICH_SIXEL"))
-                    || var("TMUX").is_some_and(|v| !v.is_empty())
-                    || var("STY").is_some_and(|v| !v.is_empty()) =>
-            {
-                Pixels::Cells
-            }
-            crate::image_art::Guess::None if crate::sixel::is_probably_supported() => Pixels::Sixel,
-            crate::image_art::Guess::None => Pixels::Cells,
+        let found = crate::detect::process_protocols(true);
+        Pixels::from_capabilities(
+            &rich_plugin_api::environment::TargetCapabilities::default()
+                .sixel(found.sixel)
+                .kitty(found.kitty)
+                .iterm(found.iterm),
+        )
+    }
+
+    /// The protocol to draw with on a destination with these capabilities:
+    /// Kitty, then iTerm2's, then Sixel, the first that is not
+    /// [`Support::Unsupported`](rich_plugin_api::environment::Support), else
+    /// cells.
+    ///
+    /// ```
+    /// use rich_art::picture::Pixels;
+    /// use rich_plugin_api::environment::{Support, TargetCapabilities};
+    ///
+    /// let wezterm = TargetCapabilities::default()
+    ///     .sixel(Support::Inferred)
+    ///     .iterm(Support::Inferred);
+    /// assert_eq!(Pixels::from_capabilities(&wezterm), Pixels::Iterm);
+    /// assert_eq!(Pixels::from_capabilities(&TargetCapabilities::default()), Pixels::Cells);
+    /// ```
+    pub fn from_capabilities(
+        capabilities: &rich_plugin_api::environment::TargetCapabilities,
+    ) -> Pixels {
+        use rich_plugin_api::environment::Support;
+        let shows = |support: Support| support != Support::Unsupported;
+        if shows(capabilities.kitty) {
+            Pixels::Kitty
+        } else if shows(capabilities.iterm) {
+            Pixels::Iterm
+        } else if shows(capabilities.sixel) {
+            Pixels::Sixel
+        } else {
+            Pixels::Cells
         }
     }
 
@@ -271,11 +290,11 @@ impl ImageView {
 /// Cloning is cheap.
 ///
 /// ```
+/// use rich_art::Raster;
 /// use rich_art::picture::Picture;
-/// use rich_art::image::{DynamicImage, Rgb, RgbImage};
 ///
-/// let red = Picture::new(DynamicImage::ImageRgb8(RgbImage::from_pixel(4, 4, Rgb([255, 0, 0]))));
-/// let blue = red.next(DynamicImage::ImageRgb8(RgbImage::from_pixel(4, 4, Rgb([0, 0, 255]))));
+/// let red = Picture::new(Raster::filled(4, 4, [255, 0, 0, 255]));
+/// let blue = red.next(Raster::filled(4, 4, [0, 0, 255, 255]));
 /// assert_eq!(red.id(), blue.id());
 /// assert_ne!(red, blue);
 /// ```
@@ -291,7 +310,7 @@ struct Shown {
     bindings: Mutex<Vec<(BindingKey, Arc<KittyResource>)>>,
     id: u32,
     version: u32,
-    image: Arc<DynamicImage>,
+    image: Raster,
     animation: Option<Arc<[AnimationFrame]>>,
     /// Sent to Kitty as raw pixels (`f=32`, or `f=24` when opaque), not
     /// PNG: a live frame, where a PNG encode per frame costs more than the
@@ -415,14 +434,21 @@ type BindingKey = (usize, usize, Option<ImageFit>, ImageAnchor, bool);
 
 impl Picture {
     /// `image`, under a new id.
-    pub fn new(image: DynamicImage) -> Picture {
-        Picture::make(Self::family(), 0, Arc::new(image), None, false)
+    pub fn new(image: Raster) -> Picture {
+        Picture::make(Self::family(), 0, image, None, false)
     }
 
-    /// The image in `bytes` (any format the `image` crate reads here),
-    /// shrunk to at most [`KEEP`] pixels a side, under a new id.
-    pub fn decode(bytes: &[u8]) -> Result<Picture, String> {
-        let image = image::load_from_memory(bytes).map_err(|e| e.to_string())?;
+    /// The image in `bytes` (any format [`decode`](crate::decode) reads),
+    /// shrunk to at most [`KEEP`] pixels a side, under a new id, within
+    /// the default [`DecodeLimits`].
+    pub fn decode(bytes: &[u8]) -> Result<Picture, DecodeError> {
+        Self::decode_with(bytes, &DecodeLimits::default())
+    }
+
+    /// [`decode`](Self::decode) within `limits` (a browser sets lower ones
+    /// for a page's images).
+    pub fn decode_with(bytes: &[u8], limits: &DecodeLimits) -> Result<Picture, DecodeError> {
+        let image = crate::decode::decode_with(bytes, limits)?;
         Ok(Picture::new(shrink(image)))
     }
 
@@ -431,18 +457,29 @@ impl Picture {
     /// picture (at most [`ANIMATION_FRAMES`] frames, each shrunk to at
     /// most [`ANIMATION_SIDE`] pixels a side, frames shorter than 20 ms
     /// merged into the next); anything else is [`decode`](Self::decode)d.
-    pub fn decode_animated(bytes: &[u8]) -> Result<Picture, String> {
+    pub fn decode_animated(bytes: &[u8]) -> Result<Picture, DecodeError> {
+        Self::decode_animated_with(bytes, &DecodeLimits::default())
+    }
+
+    /// [`decode_animated`](Self::decode_animated) within `limits`: an
+    /// animation's frames together take at most `limits.max_bytes` (and
+    /// at most 256 MiB), and its canvas at most `limits.max_pixels`.
+    pub fn decode_animated_with(
+        bytes: &[u8],
+        limits: &DecodeLimits,
+    ) -> Result<Picture, DecodeError> {
         let animated = bytes.starts_with(b"GIF8")
             || bytes.starts_with(b"\x89PNG")
             || crate::graphics::is_webp(bytes);
         if animated {
             let budget = crate::graphics::FrameBudget {
-                max_bytes: 256 << 20,
-                max_frames: ANIMATION_FRAMES,
+                max_bytes: usize::try_from(limits.max_bytes.min(256 << 20)).unwrap_or(256 << 20),
+                max_frames: ANIMATION_FRAMES.min(limits.max_frames),
                 min_delay: Duration::from_millis(20),
             };
             if let Ok(frames) = crate::graphics::decode_animation(bytes, budget)
                 && frames.len() > 1
+                && limits.allows(frames[0].image.width(), frames[0].image.height())
             {
                 let (w, h) = frames[0].image.dimensions();
                 let scale = (f64::from(ANIMATION_SIDE) / f64::from(w.max(h).max(1))).min(1.0);
@@ -465,7 +502,7 @@ impl Picture {
         Some(Picture::make(
             Self::family(),
             0,
-            Arc::new(DynamicImage::ImageRgba8(image)),
+            Raster::from_rgba8(image),
             None,
             true,
         ))
@@ -476,15 +513,9 @@ impl Picture {
     /// its first frame, and Kitty plays all of them on its own clock, with
     /// no further bytes. `None` with no frames.
     pub fn animated(frames: Vec<AnimationFrame>) -> Option<Picture> {
-        let first = DynamicImage::ImageRgba8(frames.first()?.image.clone());
+        let first = frames.first()?.image.clone();
         let animation = (frames.len() > 1).then(|| frames.into());
-        Some(Picture::make(
-            Self::family(),
-            0,
-            Arc::new(first),
-            animation,
-            false,
-        ))
+        Some(Picture::make(Self::family(), 0, first, animation, false))
     }
 
     fn family() -> Arc<Family> {
@@ -499,7 +530,7 @@ impl Picture {
     fn make(
         family: Arc<Family>,
         version: u32,
-        image: Arc<DynamicImage>,
+        image: Raster,
         animation: Option<Arc<[AnimationFrame]>>,
         raw: bool,
     ) -> Picture {
@@ -525,15 +556,9 @@ impl Picture {
     /// The next frame of this picture: `image` under the same id, so a
     /// terminal that holds pictures (Kitty) replaces this one with it.
     #[must_use]
-    pub fn next(&self, image: DynamicImage) -> Picture {
-        Picture::make(
-            self.shown.family.clone(),
-            self.bumped(),
-            Arc::new(image),
-            None,
-            false,
-        )
-        .with_binding(self.bound)
+    pub fn next(&self, image: Raster) -> Picture {
+        Picture::make(self.shown.family.clone(), self.bumped(), image, None, false)
+            .with_binding(self.bound)
     }
 
     /// The next frame as raw RGBA pixels (see [`from_rgba`](Self::from_rgba)).
@@ -544,7 +569,7 @@ impl Picture {
             Picture::make(
                 self.shown.family.clone(),
                 self.bumped(),
-                Arc::new(DynamicImage::ImageRgba8(image)),
+                Raster::from_rgba8(image),
                 None,
                 true,
             )
@@ -658,7 +683,7 @@ impl Picture {
     }
 
     /// Its pixels (an animation's first frame).
-    pub fn image(&self) -> &Arc<DynamicImage> {
+    pub fn image(&self) -> &Raster {
         &self.shown.image
     }
 
@@ -666,11 +691,11 @@ impl Picture {
     /// worked out once a frame.
     pub fn is_opaque(&self) -> bool {
         *self.shown.opaque.get_or_init(|| {
-            let image = &self.shown.image;
+            let image = self.shown.image.dynamic();
             if !image.color().has_alpha() {
                 return true;
             }
-            match image.as_ref() {
+            match image {
                 DynamicImage::ImageRgba8(rgba) => rgba.pixels().all(|p| p[3] == u8::MAX),
                 other => other.to_rgba16().pixels().all(|p| p[3] == u16::MAX),
             }
@@ -688,7 +713,7 @@ impl Picture {
         match tag.fit {
             Some(ImageFit::Cover | ImageFit::Stretch) => true,
             None | Some(ImageFit::Contain | ImageFit::Native) => {
-                let cell = CellPixels::new(cell.width, cell.height);
+                let cell = CellPixels::new(cell.width(), cell.height());
                 let (width, height) = cell.span(tag.cols, tag.rows);
                 let image = &self.shown.image;
                 crate::graphics::contained_size(image.width(), image.height(), width, height)
@@ -736,7 +761,7 @@ impl Picture {
         if width == 0 {
             return Vec::new();
         }
-        let cell = CellPixels::new(cell.width, cell.height);
+        let cell = CellPixels::new(cell.width(), cell.height());
         let mode = match view.mode {
             // Pixel protocols cannot reach the terminal through cells.
             ImageMode::Auto | ImageMode::Sixel | ImageMode::Kitty | ImageMode::Iterm => {
@@ -747,11 +772,11 @@ impl Picture {
         // Cell renderers assume a cell is twice as tall as it is wide.
         // Adjust the image's sampling aspect to match the physical cell,
         // bounded before resampling. The protocol raster keeps the original.
-        let image = if cell.width.saturating_mul(2) == cell.height {
-            Arc::clone(&self.shown.image)
+        let image = if cell.width().saturating_mul(2) == cell.height() {
+            Arc::clone(self.shown.image.shared())
         } else {
-            let image = &self.shown.image;
-            let ratio = (f64::from(cell.width) * 2.0) / f64::from(cell.height.max(1));
+            let image = self.shown.image.dynamic();
+            let ratio = (f64::from(cell.width()) * 2.0) / f64::from(cell.height().max(1));
             let w = f64::from(image.width().max(1));
             let h = f64::from(image.height().max(1)) * ratio;
             let scale = (f64::from(KEEP) / w.max(h)).min(1.0);
@@ -932,7 +957,7 @@ impl Picture {
         rows: std::ops::Range<usize>,
         context: PictureEncoding,
     ) -> Option<String> {
-        let cell = CellPixels::new(context.cell_pixels.width, context.cell_pixels.height);
+        let cell = CellPixels::new(context.cell_pixels.width(), context.cell_pixels.height());
         if !raster_fits(tag.cols, tag.rows, cell) {
             return None;
         }
@@ -977,7 +1002,8 @@ impl Picture {
         {
             return whole.clone();
         }
-        let whole = Arc::new(self.fitted(&self.shown.image, cols, rows, fit, anchor, cell));
+        let whole =
+            Arc::new(self.fitted(self.shown.image.dynamic(), cols, rows, fit, anchor, cell));
         *kept = Some((key, whole.clone()));
         whole
     }
@@ -994,11 +1020,11 @@ impl Picture {
     ) -> RgbaImage {
         match fit {
             None | Some(ImageFit::Contain) | Some(ImageFit::Native) => {
-                fit_to_cells(image, cols, rows, cell)
+                fit_cells(image, cols, rows, cell)
             }
             Some(fit) => {
                 let (width, height) = cell.span(cols, rows);
-                crate::graphics::fill_pixels(image, width, height, fit, anchor)
+                crate::graphics::fill(image, width, height, fit, anchor)
             }
         }
     }
@@ -1057,7 +1083,7 @@ impl Picture {
         mut context: PictureEncoding,
     ) -> bool {
         context.cell_pixels =
-            CellPixels::new(context.cell_pixels.width, context.cell_pixels.height);
+            CellPixels::new(context.cell_pixels.width(), context.cell_pixels.height());
         if let Some(native) = self.bound {
             context.native_kitty_animation &= native;
         }
@@ -1087,7 +1113,7 @@ impl Picture {
         anchor: ImageAnchor,
         context: PictureEncoding,
     ) -> Option<String> {
-        let cell = CellPixels::new(context.cell_pixels.width, context.cell_pixels.height);
+        let cell = CellPixels::new(context.cell_pixels.width(), context.cell_pixels.height());
         let context = PictureEncoding {
             cell_pixels: cell,
             native_kitty_animation: self.bound.unwrap_or(true) && context.native_kitty_animation,
@@ -1174,14 +1200,14 @@ impl Picture {
                     .frames()?
                     .iter()
                     .map(|frame| AnimationFrame {
-                        image: fitted(&DynamicImage::ImageRgba8(frame.image.clone())),
+                        image: Raster::from_rgba8(fitted(frame.image.dynamic())),
                         delay: frame.delay,
                     })
                     .collect();
                 crate::kitty::transmit_animation(id, &frames, cols, rows)
             }
             Pixels::Kitty => {
-                let fitted = fitted(&self.shown.image);
+                let fitted = fitted(self.shown.image.dynamic());
                 if self.shown.raw {
                     let (width, height) = fitted.dimensions();
                     // A video's frames are opaque: three bytes a pixel,
@@ -1211,18 +1237,18 @@ impl Picture {
                         rows,
                     ));
                 }
-                let png = encode_png(&fitted)?;
+                let png = encode_png_rgba(&fitted)?;
                 Some(crate::kitty::transmit(id, &png, cols, rows))
             }
             Pixels::Sixel => {
-                let image = DynamicImage::ImageRgba8(fitted(&self.shown.image));
+                let image = Raster::from_rgba8(fitted(self.shown.image.dynamic()));
                 let sixel = crate::SixelArt::new(image)
-                    .cell_px(cell.width, cell.height)
+                    .cell_px(cell.width(), cell.height())
                     .encode_cells(cols, rows)?;
                 Some(format!("\x1b7{sixel}\x1b8"))
             }
             Pixels::Iterm => {
-                let png = encode_png(&fitted(&self.shown.image))?;
+                let png = encode_png_rgba(&fitted(self.shown.image.dynamic()))?;
                 Some(format!(
                     "\x1b7{}\x1b8",
                     crate::iterm::inline_image(&png, cols, rows)
@@ -1256,7 +1282,7 @@ impl Picture {
         shown: usize,
         cell: CellPixels,
     ) -> Option<String> {
-        let cell = CellPixels::new(cell.width, cell.height);
+        let cell = CellPixels::new(cell.width(), cell.height());
         if !raster_fits(cols, rows, cell) {
             return None;
         }
@@ -1307,21 +1333,21 @@ impl Picture {
         }
         let part = image::imageops::crop_imm(
             whole,
-            columns.start as u32 * cell.width,
-            rows.start as u32 * cell.height,
-            cols as u32 * cell.width,
-            shown as u32 * cell.height,
+            columns.start as u32 * cell.width(),
+            rows.start as u32 * cell.height(),
+            cols as u32 * cell.width(),
+            shown as u32 * cell.height(),
         )
         .to_image();
         match pixels {
             Pixels::Sixel => {
-                let sixel = crate::SixelArt::new(DynamicImage::ImageRgba8(part))
-                    .cell_px(cell.width, cell.height)
+                let sixel = crate::SixelArt::new(Raster::from_rgba8(part))
+                    .cell_px(cell.width(), cell.height())
                     .encode_cells(cols, shown)?;
                 Some(format!("\x1b7{sixel}\x1b8"))
             }
             Pixels::Iterm => {
-                let png = encode_png(&part)?;
+                let png = encode_png_rgba(&part)?;
                 Some(format!(
                     "\x1b7{}\x1b8",
                     crate::iterm::inline_image(&png, cols, shown)
@@ -1436,13 +1462,13 @@ pub const ANIMATION_SIDE: u32 = 640;
 ///
 /// ```
 /// use std::time::{Duration, Instant};
+/// use rich_art::Raster;
 /// use rich_art::graphics::AnimationFrame;
-/// use rich_art::image::{Rgba, RgbaImage};
 /// use rich_art::picture::{Picture, Player};
 ///
 /// let frames = (0..3u8)
 ///     .map(|k| AnimationFrame {
-///         image: RgbaImage::from_pixel(4, 4, Rgba([k * 80, 0, 0, 255])),
+///         image: Raster::filled(4, 4, [k * 80, 0, 0, 255]),
 ///         delay: Duration::from_millis(100),
 ///     })
 ///     .collect();
@@ -1469,7 +1495,7 @@ impl Player {
         let animation = picture.frames()?;
         let mut frames: Vec<Picture> = Vec::with_capacity(animation.len());
         for frame in animation {
-            let image = DynamicImage::ImageRgba8(frame.image.clone());
+            let image = frame.image.clone();
             let next = match frames.last() {
                 Some(last) => last.next(image),
                 None => picture.next(image),
@@ -1535,9 +1561,9 @@ impl Player {
 }
 
 /// `image` shrunk to at most [`KEEP`] pixels a side.
-pub fn shrink(image: DynamicImage) -> DynamicImage {
+pub fn shrink(image: Raster) -> Raster {
     if image.width() > KEEP || image.height() > KEEP {
-        image.thumbnail(KEEP, KEEP)
+        Raster::from_dynamic(image.dynamic().thumbnail(KEEP, KEEP))
     } else {
         image
     }
@@ -2039,7 +2065,7 @@ impl Pacer {
     /// assert_eq!(pacer.bytes_per_frame(), 4608.0);
     /// ```
     pub fn set_cell_pixels(&mut self, cell: CellPixels) -> bool {
-        let cell = CellPixels::new(cell.width, cell.height);
+        let cell = CellPixels::new(cell.width(), cell.height());
         if self.cell == cell {
             return false;
         }
@@ -2065,7 +2091,7 @@ impl Pacer {
         rows: usize,
         cell: CellPixels,
     ) -> u64 {
-        let (w, h) = CellPixels::new(cell.width, cell.height).span(cols, rows);
+        let (w, h) = CellPixels::new(cell.width(), cell.height()).span(cols, rows);
         let area = u64::from(w) * u64::from(h);
         match pixels {
             Pixels::Kitty | Pixels::Iterm => area * 4 / 3,
@@ -2345,11 +2371,19 @@ mod tests {
     fn prepared_encoding_permissions_never_alias() {
         let picture = Picture::animated(vec![
             AnimationFrame {
-                image: RgbaImage::from_pixel(2, 2, image::Rgba([255, 0, 0, 255])),
+                image: crate::Raster::from_rgba8(RgbaImage::from_pixel(
+                    2,
+                    2,
+                    image::Rgba([255, 0, 0, 255]),
+                )),
                 delay: Duration::from_millis(50),
             },
             AnimationFrame {
-                image: RgbaImage::from_pixel(2, 2, image::Rgba([0, 0, 255, 255])),
+                image: crate::Raster::from_rgba8(RgbaImage::from_pixel(
+                    2,
+                    2,
+                    image::Rgba([0, 0, 255, 255]),
+                )),
                 delay: Duration::from_millis(50),
             },
         ])
@@ -2414,7 +2448,7 @@ mod tests {
     fn legacy_picture_id_wraps_to_a_representable_free_colour() {
         if std::env::var_os("TEST_LEGACY_ID_WRAP_CHILD").is_some() {
             IDS.lock().unwrap().next = 0x0100_0000;
-            let picture = Picture::new(solid(1));
+            let picture = Picture::new(crate::Raster::from_dynamic(solid(1)));
             assert!(
                 crate::kitty::id_color(picture.id(), true).is_some(),
                 "legacy picture ID {} cannot be represented",
@@ -2453,7 +2487,7 @@ mod tests {
 
     #[test]
     fn bound_view_capacity_falls_back_before_placeholder_generation() {
-        let picture = Picture::new(solid(200)).bound(false);
+        let picture = Picture::new(crate::Raster::from_dynamic(solid(200))).bound(false);
         let view = ImageView::new()
             .pixels(Pixels::Kitty)
             .fit(ImageFit::Stretch);
@@ -2484,7 +2518,7 @@ mod tests {
 
     #[test]
     fn bound_indexed_lines_are_representable_or_ordinary_cells() {
-        let picture = Picture::new(solid(200)).bound(false);
+        let picture = Picture::new(crate::Raster::from_dynamic(solid(200))).bound(false);
         let view = ImageView::new()
             .pixels(Pixels::Kitty)
             .fit(ImageFit::Stretch);
@@ -2511,7 +2545,7 @@ mod tests {
 
     #[test]
     fn bound_prepare_and_prebuilt_lines_share_identity_across_metrics() {
-        let original = Picture::new(solid(200));
+        let original = Picture::new(crate::Raster::from_dynamic(solid(200)));
         let picture = original.bound(false);
         let view = ImageView::new()
             .pixels(Pixels::Kitty)
@@ -2551,9 +2585,9 @@ mod tests {
 
     #[test]
     fn branches_keep_distinct_weak_lookup_versions() {
-        let original = Picture::new(solid(10));
-        let a = original.next(solid(20));
-        let b = original.next(solid(30));
+        let original = Picture::new(crate::Raster::from_dynamic(solid(10)));
+        let a = original.next(crate::Raster::from_dynamic(solid(20)));
+        let b = original.next(crate::Raster::from_dynamic(solid(30)));
         assert_ne!(a.version(), b.version());
         assert_eq!(
             Picture::find(a.id(), a.version()).unwrap().image(),
@@ -2567,7 +2601,7 @@ mod tests {
 
     #[test]
     fn fallback_cells_follow_physical_aspect_ratio() {
-        let picture = Picture::new(solid(200));
+        let picture = Picture::new(crate::Raster::from_dynamic(solid(200)));
         let console = rich::Console::builder().width(4).build();
         assert_eq!(
             picture
@@ -2639,7 +2673,7 @@ mod tests {
                 if x < 5 { 0 } else { 255 },
             ])
         }));
-        let picture = Picture::new(image.clone());
+        let picture = Picture::new(crate::Raster::from_dynamic(image.clone()));
         let mut tag = PictureTag {
             id: picture.id(),
             version: picture.version(),
@@ -2670,29 +2704,28 @@ mod tests {
                     tag.fit = Some(fit);
                     tag.anchor = anchor;
                     let whole = crate::graphics::fill_pixels(
-                        &image,
-                        8 * cell.width,
-                        4 * cell.height,
+                        &crate::Raster::from_dynamic(image.clone()),
+                        8 * cell.width(),
+                        4 * cell.height(),
                         fit,
                         anchor,
-                    );
+                    )
+                    .to_rgba8();
                     for (columns, rows) in [(4..8, 1..2), (0..4, 0..3), (2..7, 2..4)] {
                         let expected = image::imageops::crop_imm(
                             &whole,
-                            columns.start as u32 * cell.width,
-                            rows.start as u32 * cell.height,
-                            (columns.end - columns.start) as u32 * cell.width,
-                            (rows.end - rows.start) as u32 * cell.height,
+                            columns.start as u32 * cell.width(),
+                            rows.start as u32 * cell.height(),
+                            (columns.end - columns.start) as u32 * cell.width(),
+                            (rows.end - rows.start) as u32 * cell.height(),
                         )
                         .to_image();
                         let encoded = picture
                             .encode_tag_rect_with_metrics(&tag, columns, rows, cell)
                             .unwrap();
-                        assert!(
-                            encoded.contains(&crate::graphics::base64(
-                                &encode_png(&expected).unwrap()
-                            ))
-                        );
+                        assert!(encoded.contains(&crate::graphics::base64(
+                            &crate::graphics::encode_png_rgba(&expected).unwrap()
+                        )));
                     }
                 }
             }
@@ -2913,7 +2946,7 @@ mod tests {
 
     #[test]
     fn bound_native_lines_use_compact_exact_provenance_and_legacy_lines_stay_public() {
-        let picture = Picture::new(solid(200));
+        let picture = Picture::new(crate::Raster::from_dynamic(solid(200)));
         let console = rich::Console::builder()
             .force_terminal(true)
             .color_system(Some(rich::color::ColorSystem::Truecolor))
@@ -3047,7 +3080,7 @@ mod tests {
             tag.pixels = Pixels::Iterm;
             let cropped = picture.encode_tag_with_metrics(&tag, 1, 1, cell).unwrap();
             let expected = RgbaImage::from_pixel(width * 4, height, image::Rgba([255; 4]));
-            let png = encode_png(&expected).unwrap();
+            let png = crate::graphics::encode_png_rgba(&expected).unwrap();
             assert!(cropped.contains(&crate::graphics::base64(&png)));
             tag.pixels = Pixels::Sixel;
             let sixel = picture.encode_tag_with_metrics(&tag, 0, 3, cell).unwrap();
@@ -3060,8 +3093,8 @@ mod tests {
 
     #[test]
     fn frames_keep_the_id_and_are_found_while_held() {
-        let first = Picture::new(solid(1));
-        let second = first.next(solid(2));
+        let first = Picture::new(crate::Raster::from_dynamic(solid(1)));
+        let second = first.next(crate::Raster::from_dynamic(solid(2)));
         assert_eq!((first.id(), second.version()), (second.id(), 1));
         assert!(Picture::find(first.id(), 1).is_some_and(|p| p == second));
         let id = second.id();
@@ -3072,7 +3105,7 @@ mod tests {
 
     #[test]
     fn tags_read_back_and_lines_are_tagged() {
-        let picture = Picture::new(solid(3));
+        let picture = Picture::new(crate::Raster::from_dynamic(solid(3)));
         let console = rich::Console::builder().width(4).build();
         let lines = picture.lines(&console, ImageView::new().pixels(Pixels::Sixel), 4, 2);
         let tag = PictureTag::of(lines[0][0].style.as_ref().unwrap()).unwrap();
@@ -3092,7 +3125,7 @@ mod tests {
 
     #[test]
     fn encodes_each_protocol_and_rows_shown() {
-        let picture = Picture::new(solid(200));
+        let picture = Picture::new(crate::Raster::from_dynamic(solid(200)));
         assert!(
             picture
                 .encode(Pixels::Sixel, 4, 2)
@@ -3174,7 +3207,11 @@ mod tests {
     fn an_animated_gif_decodes_with_its_frames_and_plays() {
         let frames: Vec<AnimationFrame> = (0..4u8)
             .map(|k| AnimationFrame {
-                image: RgbaImage::from_pixel(1000, 500, image::Rgba([k * 60, 0, 0, 255])),
+                image: crate::Raster::from_rgba8(RgbaImage::from_pixel(
+                    1000,
+                    500,
+                    image::Rgba([k * 60, 0, 0, 255]),
+                )),
                 delay: Duration::from_millis(100),
             })
             .collect();
@@ -3185,7 +3222,7 @@ mod tests {
         assert_eq!(kept.len(), 4);
         assert_eq!(kept[0].image.dimensions(), (640, 320));
         // A still stays still.
-        let png = encode_png(&RgbaImage::new(2, 2)).unwrap();
+        let png = crate::graphics::encode_png_rgba(&RgbaImage::new(2, 2)).unwrap();
         assert!(!Picture::decode_animated(&png).unwrap().is_animated());
         // Played: a frame each 100 ms, a slow clock skipping frames.
         let start = Instant::now();
@@ -3212,10 +3249,8 @@ mod tests {
     fn the_pixels_are_fitted_as_the_cells_were() {
         // A wide picture in square-ish cells: contained, it leaves bands;
         // covered, it fills them, as its half blocks under it do.
-        let wide = Picture::new(DynamicImage::ImageRgb8(RgbImage::from_pixel(
-            100,
-            10,
-            Rgb([255, 0, 0]),
+        let wide = Picture::new(crate::Raster::from_dynamic(DynamicImage::ImageRgb8(
+            RgbImage::from_pixel(100, 10, Rgb([255, 0, 0])),
         )));
         let console = rich::Console::builder().width(4).build();
         let view = ImageView::new()
@@ -3228,10 +3263,17 @@ mod tests {
             (tag.fit, tag.anchor),
             (Some(ImageFit::Cover), ImageAnchor::Top)
         );
-        let covered = wide.fitted(wide.image(), 4, 4, tag.fit, tag.anchor, CellPixels::DEFAULT);
+        let covered = wide.fitted(
+            wide.image().dynamic(),
+            4,
+            4,
+            tag.fit,
+            tag.anchor,
+            CellPixels::DEFAULT,
+        );
         assert!(covered.pixels().all(|p| p.0[3] == 255));
         let contained = wide.fitted(
-            wide.image(),
+            wide.image().dynamic(),
             4,
             4,
             None,
@@ -3249,7 +3291,7 @@ mod tests {
 
     #[test]
     fn bytes_are_counted_per_picture() {
-        let picture = Picture::new(solid(4));
+        let picture = Picture::new(crate::Raster::from_dynamic(solid(4)));
         assert_eq!(picture_bytes(picture.id()), 0);
         count_picture_bytes(picture.id(), 10);
         count_picture_bytes(picture.id(), 5);

@@ -1,9 +1,7 @@
-#![cfg(feature = "image")]
+#![cfg(feature = "image-interop")]
+use image::{DynamicImage, Rgb, RgbImage, Rgba, RgbaImage};
 use rich::{Console, color::ColorSystem};
-use rich_art::{
-    ColorDistance, Dither, ImageArt, ImageColorMode, ImageFit, ImageMode,
-    image::{DynamicImage, Rgb, RgbImage, Rgba, RgbaImage},
-};
+use rich_art::{ColorDistance, Dither, ImageArt, ImageColorMode, ImageFit, ImageMode};
 
 fn console() -> Console {
     Console::builder()
@@ -23,7 +21,7 @@ fn explicit_defaults_preserve_existing_bytes() {
     let c = console();
     for mode in [ImageMode::Ascii, ImageMode::Blocks, ImageMode::Braille] {
         let make = || {
-            ImageArt::new(source())
+            ImageArt::new(rich_art::Raster::from(source()))
                 .mode(mode)
                 .width(3)
                 .height(2)
@@ -45,7 +43,7 @@ fn indexed_output_is_emitted_after_final_sampling_for_both_backends() {
     let c = console();
     for mode in [ImageMode::Ascii, ImageMode::Blocks] {
         for fit in [None, Some(ImageFit::Contain), Some(ImageFit::Cover)] {
-            let mut art = ImageArt::new(source())
+            let mut art = ImageArt::new(rich_art::Raster::from(source()))
                 .mode(mode)
                 .width(3)
                 .height(2)
@@ -67,10 +65,8 @@ fn indexed_output_is_emitted_after_final_sampling_for_both_backends() {
 fn transparency_is_composited_before_palette_selection() {
     let c = console();
     for mode in [ImageMode::Ascii, ImageMode::Blocks] {
-        let art = ImageArt::new(DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-            1,
-            2,
-            Rgba([255, 0, 0, 0]),
+        let art = ImageArt::new(rich_art::Raster::from(DynamicImage::ImageRgba8(
+            RgbaImage::from_pixel(1, 2, Rgba([255, 0, 0, 0])),
         )))
         .mode(mode)
         .width(1)
@@ -95,7 +91,7 @@ fn unsupported_combinations_are_strict_errors() {
         ImageColorMode::Grayscale,
     ] {
         assert_eq!(
-            ImageArt::new(source())
+            ImageArt::new(rich_art::Raster::from(source()))
                 .mode(ImageMode::Braille)
                 .color_mode(color_mode)
                 .render(&c, &c.options())
@@ -105,14 +101,14 @@ fn unsupported_combinations_are_strict_errors() {
     }
     // Dithering and a colour distance only mean something with a palette.
     assert!(
-        ImageArt::new(source())
+        ImageArt::new(rich_art::Raster::from(source()))
             .mode(ImageMode::Ascii)
             .dither(Dither::FloydSteinberg)
             .render(&c, &c.options())
             .is_err()
     );
     assert!(
-        ImageArt::new(source())
+        ImageArt::new(rich_art::Raster::from(source()))
             .mode(ImageMode::Blocks)
             .color_distance(ColorDistance::Oklab)
             .render(&c, &c.options())
@@ -129,7 +125,7 @@ fn sixel_accepts_every_reduced_palette() {
         ImageColorMode::Ansi16,
         ImageColorMode::Grayscale,
     ] {
-        let segments = ImageArt::new(source())
+        let segments = ImageArt::new(rich_art::Raster::from(source()))
             .mode(ImageMode::Sixel)
             .width(2)
             .color_mode(color_mode)
@@ -149,7 +145,7 @@ fn atkinson_and_oklab_render_deterministically_on_every_text_backend() {
     for mode in [ImageMode::Ascii, ImageMode::Blocks, ImageMode::Quadrants] {
         for distance in [ColorDistance::Rgb, ColorDistance::Oklab] {
             let make = || {
-                ImageArt::new(source())
+                ImageArt::new(rich_art::Raster::from(source()))
                     .mode(mode)
                     .width(4)
                     .height(2)
@@ -174,7 +170,7 @@ fn sizing_precedes_quantization_without_a_second_resample() {
         let source = DynamicImage::ImageRgb8(RgbImage::from_fn(2, 4, |x, _| {
             Rgb([if x == 0 { 0 } else { 26 }; 3])
         }));
-        let art = ImageArt::new(source)
+        let art = ImageArt::new(rich_art::Raster::from(source))
             .mode(mode)
             .width(1)
             .height(1)
@@ -198,10 +194,8 @@ fn sizing_precedes_quantization_without_a_second_resample() {
 fn diffusion_precedes_ascii_glyph_selection_and_half_block_pairing() {
     let c = console();
     let make = || {
-        ImageArt::new(DynamicImage::ImageRgb8(RgbImage::from_pixel(
-            2,
-            2,
-            Rgb([12; 3]),
+        ImageArt::new(rich_art::Raster::from(DynamicImage::ImageRgb8(
+            RgbImage::from_pixel(2, 2, Rgb([12; 3])),
         )))
         .width(2)
         .color_mode(ImageColorMode::Ansi256)

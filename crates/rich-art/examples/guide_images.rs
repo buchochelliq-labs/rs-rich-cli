@@ -8,18 +8,18 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use rich::{Cell, ColorSystem, Console, Rule, Table, Text};
-use rich_art::image::{DynamicImage, Rgba, RgbaImage};
 use rich_art::{
     Dither, ImageAnchor, ImageArt, ImageArtError, ImageColorMode, ImageFit, ImageMode,
-    ImageTransforms, RenderCapabilities, Rotation,
+    ImageTransforms, Raster, Rotation, console_capabilities,
 };
+use rich_plugin_api::environment::{Support, TargetCapabilities};
 
 // --8<-- [start:test-image]
 /// A 96×64 test card: a diagonal gradient, a yellow disc, a red square and a
 /// white bar, so every renderer has edges, flat areas and smooth ramps.
-fn test_card() -> DynamicImage {
+fn test_card() -> Raster {
     let (w, h) = (96u32, 64u32);
-    DynamicImage::ImageRgba8(RgbaImage::from_fn(w, h, |x, y| {
+    Raster::from_fn(w, h, |x, y| {
         let (fx, fy) = (x as f32 / (w - 1) as f32, y as f32 / (h - 1) as f32);
         let mut rgb = [
             (30.0 + 200.0 * fx) as u8,
@@ -36,21 +36,21 @@ fn test_card() -> DynamicImage {
         if (56..90).contains(&x) && (46..52).contains(&y) {
             rgb = [245, 245, 245]; // the bar
         }
-        Rgba([rgb[0], rgb[1], rgb[2], 255])
-    }))
+        [rgb[0], rgb[1], rgb[2], 255]
+    })
 }
 // --8<-- [end:test-image]
 
 /// A disc on a fully transparent canvas, for the background examples.
-fn logo() -> DynamicImage {
-    DynamicImage::ImageRgba8(RgbaImage::from_fn(64, 32, |x, y| {
+fn logo() -> Raster {
+    Raster::from_fn(64, 32, |x, y| {
         let (dx, dy) = (x as f32 - 32.0, (y as f32 - 16.0) * 2.0);
         if dx * dx + dy * dy <= 26.0 * 26.0 {
-            Rgba([90, 200, 250, 255])
+            [90, 200, 250, 255]
         } else {
-            Rgba([0, 0, 0, 0])
+            [0, 0, 0, 0]
         }
-    }))
+    })
 }
 
 /// A labelled grid of renderables, `per_row` to a row, each `width` columns.
@@ -134,7 +134,7 @@ fn fit(console: &Console) {
 }
 
 /// A 16×16 pixel-art face, for native sizing.
-fn icon() -> DynamicImage {
+fn icon() -> Raster {
     const ROWS: [&str; 16] = [
         "....XXXXXXXX....",
         "..XXYYYYYYYYXX..",
@@ -153,14 +153,14 @@ fn icon() -> DynamicImage {
         "....XXXXXXXX....",
         "................",
     ];
-    DynamicImage::ImageRgba8(RgbaImage::from_fn(16, 16, |x, y| {
+    Raster::from_fn(16, 16, |x, y| {
         match ROWS[y as usize].as_bytes()[x as usize] {
-            b'X' => Rgba([60, 40, 10, 255]),
-            b'Y' => Rgba([250, 205, 40, 255]),
-            b'K' => Rgba([20, 20, 20, 255]),
-            _ => Rgba([0, 0, 0, 0]),
+            b'X' => [60, 40, 10, 255],
+            b'Y' => [250, 205, 40, 255],
+            b'K' => [20, 20, 20, 255],
+            _ => [0, 0, 0, 0],
         }
-    }))
+    })
 }
 
 fn native(console: &Console) {
@@ -340,33 +340,16 @@ fn programmatic(console: &Console) {
     // --8<-- [start:resolve]
     // What would Auto pick? Explicit modes are returned unchanged.
     let auto = ImageArt::new(test_card());
+    let colour = TargetCapabilities::default().color_system(Some(ColorSystem::Truecolor));
     for (label, caps) in [
-        ("no colour", RenderCapabilities::default()),
-        (
-            "colour",
-            RenderCapabilities {
-                color: true,
-                ..Default::default()
-            },
-        ),
-        (
-            "colour + Sixel",
-            RenderCapabilities {
-                color: true,
-                sixel_supported: true,
-                ..Default::default()
-            },
-        ),
+        ("no colour", TargetCapabilities::default()),
+        ("colour", colour),
+        ("colour + Sixel", colour.sixel(Support::Inferred)),
         (
             "colour + Kitty",
-            RenderCapabilities {
-                color: true,
-                sixel_supported: true,
-                kitty_supported: true,
-                ..Default::default()
-            },
+            colour.sixel(Support::Inferred).kitty(Support::Inferred),
         ),
-        ("this console", RenderCapabilities::from_console(console)),
+        ("this console", console_capabilities(console)),
     ] {
         let mode = auto.resolve_mode(caps);
         console.print_str(&format!("Auto with {label:<14} → {mode:?}"));
@@ -399,9 +382,10 @@ fn sixel(console: &Console) {
 #[cfg(feature = "sixel")]
 fn sixel_direct(console: &Console) {
     // --8<-- [start:sixel-direct]
-    use rich_art::sixel::{SixelArt, is_probably_supported};
+    use rich_art::{SixelArt, console_capabilities};
+    use rich_plugin_api::environment::Support;
     // A guess from environment variables (RICH_GRAPHICS or RICH_SIXEL override it).
-    if console.is_terminal() && is_probably_supported() {
+    if console_capabilities(console).sixel != Support::Unsupported {
         console.print(&SixelArt::new(test_card()).width(40).max_colors(64));
     }
     // --8<-- [end:sixel-direct]
@@ -420,7 +404,7 @@ fn pixels(console: &Console) {
         // The terminal's cell size, if you know it (8×16 otherwise), so the
         // picture keeps its shape.
         .cell_pixels(CellPixels::new(9, 18));
-    let caps = RenderCapabilities::from_console(console);
+    let caps = console_capabilities(console);
     console.print_str(&format!("Auto draws with {:?}", art.resolve_mode(caps)));
     console.print(&art);
     // --8<-- [end:pixels]

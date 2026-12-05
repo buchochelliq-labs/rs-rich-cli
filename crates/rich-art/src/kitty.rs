@@ -471,7 +471,7 @@ mod tests {
     fn animations_add_frames_and_loop() {
         use image::{Rgba, RgbaImage};
         let frame = |c: u8, ms| AnimationFrame {
-            image: RgbaImage::from_pixel(2, 2, Rgba([c, 0, 0, 255])),
+            image: crate::Raster::from_rgba8(RgbaImage::from_pixel(2, 2, Rgba([c, 0, 0, 255]))),
             delay: Duration::from_millis(ms),
         };
         let out = transmit_animation(9, &[frame(1, 100), frame(2, 150)], 2, 1).unwrap();

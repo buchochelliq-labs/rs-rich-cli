@@ -44,6 +44,11 @@ default = []
 # `image` enables image -> ASCII/ANSI art (jp2a-style). Off by default so the
 # crate adds no optional image dependencies for the FIGlet banners alone.
 image = ["dep:image", "dep:rich-plugin-api"]
+# `image-interop`: conversions between `Raster` and `image` 0.25's
+# `DynamicImage` and `RgbaImage`, for a program that already uses `image`.
+# It follows `image` 0.25; a later `image` major gets a feature of its own
+# beside it, so `image`'s releases are never this crate's majors.
+image-interop = ["image"]
 # `avif` decodes AVIF pictures, through `image`'s `avif-native`, which links
 # the C library libdav1d: off by default, so a default build stays pure Rust
 # and installs anywhere. It needs libdav1d installed (`apt install
@@ -119,6 +124,11 @@ rich-plugin-api = { workspace = true, optional = true }
 image = { workspace = true, optional = true }
 icy_sixel = { version = "0.7.0", optional = true }
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"], optional = true }
+
+[dev-dependencies]
+# Tests build and compare pictures with `image` directly (the `image-interop`
+# conversions), and read the AVIF fixture's format.
+image = { workspace = true }
 
 # The user-guide examples: each snippet on docs/guide/art/*.md is compiled
 # from these, and `-- --svg docs/media/guide` regenerates the screenshots.

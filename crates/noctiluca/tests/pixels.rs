@@ -8,13 +8,13 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use image::{Rgb, RgbImage, Rgba, RgbaImage};
 use noctiluca::app::{Options, app};
 use noctiluca::bookmarks::Bookmarks;
 use noctiluca::cdp::CELL;
 use noctiluca::config::{Config, Images, View};
 use noctiluca::engine::PageAction;
 use noctiluca::testing::FakeEngine;
-use rich_art::image::{Rgb, RgbImage, Rgba, RgbaImage};
 use rich_art::picture::{Picture, Pixels};
 use rich_art::tiles::Tiler;
 use rich_embed::{FrameMeta, ScreencastFrame};
@@ -324,8 +324,8 @@ fn benchmark_whole_frames_against_tiles() {
     let mut tiler = Tiler::default();
     let (mut full, mut tiled) = (0usize, 0usize);
     for k in 0..30u32 {
-        let view = rich_art::image::imageops::crop_imm(&page, 0, k * 54, width, height).to_image();
-        let changed = tiler.update(&view, cols, rows);
+        let view = image::imageops::crop_imm(&page, 0, k * 54, width, height).to_image();
+        let changed = tiler.update(&rich_art::Raster::from((view).clone()), cols, rows);
         // The first frame is the same for both: it is not counted. (Two
         // encodings of one frame need not be the same length, so it is
         // skipped rather than added and taken away.)
@@ -342,9 +342,9 @@ fn benchmark_whole_frames_against_tiles() {
     report.push(("scrolling", full as f64 / frames, tiled as f64 / frames));
     let scroll = (full, tiled);
     // A caret blinking on a still page, for 30 frames.
-    let still = rich_art::image::imageops::crop_imm(&page, 0, 0, width, height).to_image();
+    let still = image::imageops::crop_imm(&page, 0, 0, width, height).to_image();
     let mut tiler = Tiler::default();
-    tiler.update(&still, cols, rows);
+    tiler.update(&rich_art::Raster::from((still).clone()), cols, rows);
     let (mut full, mut tiled) = (0usize, 0usize);
     for k in 0..30u32 {
         let mut view = still.clone();
@@ -356,7 +356,7 @@ fn benchmark_whole_frames_against_tiles() {
             }
         }
         full += whole(&view, cols, rows);
-        let changed = tiler.update(&view, cols, rows);
+        let changed = tiler.update(&rich_art::Raster::from((view).clone()), cols, rows);
         tiled += tiler
             .encode(&changed, Pixels::Kitty)
             .iter()

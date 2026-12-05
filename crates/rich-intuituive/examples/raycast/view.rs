@@ -8,11 +8,11 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
+use image::RgbaImage;
 use intuituive::pixels::{PixelMode, pixels_fit};
 use intuituive::prelude::*;
 use intuituive::screen::Rect;
 use intuituive::widget::{Canvas, DrawCx, EventCx, Used, WidgetEvent};
-use rich_art::image::RgbaImage;
 use rich_ext::frame::{Frame as CellFrame, Graphic, Placement, PlacementSource};
 
 use super::render::Frame;
@@ -154,7 +154,7 @@ fn encode(mode: Mode, frame: &Frame, cols: u16, rows: u16) -> Option<String> {
             255,
         ];
     }
-    let png = rich_art::graphics::encode_png(&rgba)?;
+    let png = rich_art::graphics::encode_png(&rich_art::Raster::from((rgba).clone()))?;
     let data = rich_art::graphics::base64(&png);
     Some(match mode {
         Mode::Kitty => {

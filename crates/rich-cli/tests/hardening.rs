@@ -836,8 +836,7 @@ fn sixel_on_an_unrecognised_terminal_says_how_to_force_it() {
         return;
     }
     let dir = tempfile::tempdir().unwrap();
-    let image =
-        rich_art::image::RgbaImage::from_pixel(4, 4, rich_art::image::Rgba([255, 0, 0, 255]));
+    let image = image::RgbaImage::from_pixel(4, 4, image::Rgba([255, 0, 0, 255]));
     image.save(dir.path().join("red.png")).unwrap();
     let rich = env!("CARGO_BIN_EXE_rich");
     let out = Command::new("script")

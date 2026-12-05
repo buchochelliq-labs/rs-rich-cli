@@ -63,7 +63,7 @@ fn jobs_help_states_parallel_export_requirement() {
 #[cfg(feature = "art")]
 #[test]
 fn image_fit_cli_routes_to_library_and_background_is_applied() {
-    use rich_art::{ImageArt, ImageFit, ImageMode, image};
+    use rich_art::{ImageArt, ImageFit, ImageMode};
     let image = image::DynamicImage::ImageRgba8(image::RgbaImage::from_fn(8, 2, |x, _| {
         if x < 3 {
             image::Rgba([0, 0, 0, 255])
@@ -101,7 +101,7 @@ fn image_fit_cli_routes_to_library_and_background_is_applied() {
             String::from_utf8_lossy(&out.stderr)
         );
         let expected = console.render_to_string(
-            &ImageArt::new(image.clone())
+            &ImageArt::new(rich_art::Raster::from(image.clone()))
                 .mode(ImageMode::Ascii)
                 .width(8)
                 .height(4)
@@ -156,7 +156,6 @@ fn crop_anchor_requires_cover_and_rejects_invalid_names() {
 #[cfg(feature = "art")]
 #[test]
 fn cli_crop_anchors_keep_different_edges_of_the_image() {
-    use rich_art::image;
     let source = image::DynamicImage::ImageRgba8(image::RgbaImage::from_fn(24, 4, |x, _| {
         let value = if x < 12 { 0 } else { 255 };
         image::Rgba([value, value, value, 255])
@@ -192,7 +191,7 @@ fn cli_crop_anchors_keep_different_edges_of_the_image() {
 fn still_transforms_and_bayer_export_and_worker_options_are_effective() {
     let temp = tempfile::tempdir().unwrap();
     let source = temp.path().join("source.png");
-    rich_art::image::RgbImage::from_pixel(4, 2, rich_art::image::Rgb([128, 64, 192]))
+    image::RgbImage::from_pixel(4, 2, image::Rgb([128, 64, 192]))
         .save(&source)
         .unwrap();
     let export = temp.path().join("transformed.html");
@@ -233,11 +232,9 @@ fn still_transforms_and_bayer_export_and_worker_options_are_effective() {
 fn transform_config_and_cli_override_match_explicit_options() {
     let temp = tempfile::tempdir().unwrap();
     let source = temp.path().join("source.png");
-    rich_art::image::RgbImage::from_fn(6, 2, |x, y| {
-        rich_art::image::Rgb([x as u8 * 40, y as u8 * 200, 40])
-    })
-    .save(&source)
-    .unwrap();
+    image::RgbImage::from_fn(6, 2, |x, y| image::Rgb([x as u8 * 40, y as u8 * 200, 40]))
+        .save(&source)
+        .unwrap();
     let config = temp.path().join("config.toml");
     std::fs::write(&config, "[defaults]\nimage_rotate = 90\nimage_flip_horizontal = true\nimage_grayscale = true\nimage_color = 'ansi256'\nimage_dither = 'bayer4x4'\n").unwrap();
     let configured = std::process::Command::new(env!("CARGO_BIN_EXE_rich"))
@@ -431,7 +428,7 @@ fn reduced_palettes_are_accepted_for_sixel_and_gif() {
 fn new_image_options_route_to_the_library_exactly() {
     use rich_art::{
         ColorDistance, Dither, ImageArt, ImageBackground, ImageColorMode, ImageFit, ImageMode,
-        ImageTransforms, image,
+        ImageTransforms,
     };
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("source.png");
@@ -477,7 +474,7 @@ fn new_image_options_route_to_the_library_exactly() {
                 "--image-dither",
                 "floyd-steinberg",
             ],
-            ImageArt::new(source.clone())
+            ImageArt::new(rich_art::Raster::from(source.clone()))
                 .mode(ImageMode::Quadrants)
                 .color_mode(ImageColorMode::Ansi16)
                 .dither(Dither::FloydSteinberg),
@@ -491,7 +488,7 @@ fn new_image_options_route_to_the_library_exactly() {
                 "--image-max-height",
                 "2",
             ],
-            ImageArt::new(source.clone())
+            ImageArt::new(rich_art::Raster::from(source.clone()))
                 .mode(ImageMode::Ascii)
                 .color_mode(ImageColorMode::Grayscale)
                 .max_height(2),
@@ -507,7 +504,7 @@ fn new_image_options_route_to_the_library_exactly() {
                 "--image-color-distance",
                 "oklab",
             ],
-            ImageArt::new(source.clone())
+            ImageArt::new(rich_art::Raster::from(source.clone()))
                 .mode(ImageMode::Blocks)
                 .color_mode(ImageColorMode::Ansi16)
                 .dither(Dither::Atkinson)
@@ -515,7 +512,7 @@ fn new_image_options_route_to_the_library_exactly() {
         ),
         (
             vec!["--image-mode", "blocks", "--image-background", "default"],
-            ImageArt::new(source.clone())
+            ImageArt::new(rich_art::Raster::from(source.clone()))
                 .mode(ImageMode::Blocks)
                 .background_mode(ImageBackground::TerminalDefault),
         ),
@@ -530,7 +527,7 @@ fn new_image_options_route_to_the_library_exactly() {
                 "--image-background",
                 "checkerboard",
             ],
-            ImageArt::new(source.clone())
+            ImageArt::new(rich_art::Raster::from(source.clone()))
                 .mode(ImageMode::Quadrants)
                 .height(3)
                 .fit(ImageFit::Contain)
@@ -547,7 +544,7 @@ fn new_image_options_route_to_the_library_exactly() {
                 "--image-max-width",
                 "5",
             ],
-            ImageArt::new(source.clone())
+            ImageArt::new(rich_art::Raster::from(source.clone()))
                 .mode(ImageMode::Ascii)
                 .height(3)
                 .fit(ImageFit::Stretch)
@@ -580,11 +577,9 @@ fn new_image_options_route_to_the_library_exactly() {
 fn new_image_options_load_from_config_and_validate_there() {
     let temp = tempfile::tempdir().unwrap();
     let source = temp.path().join("source.png");
-    rich_art::image::RgbImage::from_fn(8, 6, |x, y| {
-        rich_art::image::Rgb([x as u8 * 30, y as u8 * 40, 60])
-    })
-    .save(&source)
-    .unwrap();
+    image::RgbImage::from_fn(8, 6, |x, y| image::Rgb([x as u8 * 30, y as u8 * 40, 60]))
+        .save(&source)
+        .unwrap();
     let config = temp.path().join("config.toml");
     std::fs::write(
         &config,
@@ -696,11 +691,9 @@ fn quadrant_diff_heatmaps_render_in_exports() {
 fn native_fit_renders_the_images_own_size_from_the_cli_and_config() {
     let temp = tempfile::tempdir().unwrap();
     let source = temp.path().join("icon.png");
-    rich_art::image::RgbImage::from_fn(8, 8, |x, y| {
-        rich_art::image::Rgb([x as u8 * 30, y as u8 * 30, 90])
-    })
-    .save(&source)
-    .unwrap();
+    image::RgbImage::from_fn(8, 8, |x, y| image::Rgb([x as u8 * 30, y as u8 * 30, 90]))
+        .save(&source)
+        .unwrap();
     let path = source.to_str().unwrap();
     let grid = |out: &std::process::Output| {
         assert!(
@@ -781,9 +774,7 @@ fn native_fit_renders_the_images_own_size_from_the_cli_and_config() {
 fn a_tiny_tall_image_renders_a_bounded_grid() {
     let dir = tempfile::tempdir().unwrap();
     let png = dir.path().join("tall.png");
-    rich_art::image::GrayImage::new(1, 2_000_000)
-        .save(&png)
-        .unwrap();
+    image::GrayImage::new(1, 2_000_000).save(&png).unwrap();
     let png = png.to_str().unwrap();
     let out = run(&["--image", png, "--image-mode", "ascii"]);
     assert_eq!(

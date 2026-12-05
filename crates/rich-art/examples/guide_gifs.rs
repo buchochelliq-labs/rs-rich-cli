@@ -9,9 +9,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use image::codecs::gif::GifEncoder;
+use image::{Delay, Frame, Rgba, RgbaImage};
 use rich::{Cell, ColorSystem, Console, Rule, Table, Text};
-use rich_art::image::codecs::gif::GifEncoder;
-use rich_art::image::{Delay, Frame, Rgba, RgbaImage};
 use rich_art::{AnimatedArt, Repeat, Stage, Until};
 
 // --8<-- [start:make-gif]

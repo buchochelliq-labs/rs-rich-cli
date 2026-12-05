@@ -59,7 +59,7 @@ rich-intuituive = { workspace = true, features = ["art"] }
 rich-interact = { workspace = true, features = ["host", "control"] }
 # Pictures: decoding, animations, the byte budget and its step down;
 # video frames' pacing and the protocol each region steps down to.
-rich-art = { workspace = true, features = ["frames"] }
+rich-art = { workspace = true, features = ["frames", "image-interop"] }
 serde_json.workspace = true
 # Stills of image regions in tests, and their decoding through rs-rich-art.
 image = { workspace = true }

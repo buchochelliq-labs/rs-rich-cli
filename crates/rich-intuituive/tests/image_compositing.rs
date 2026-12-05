@@ -1,8 +1,8 @@
 #![cfg(feature = "art")]
 
 mod alpha {
+    use image::{DynamicImage, Rgba, RgbaImage};
     use intuituive::{App, ImageFit, ImageView, Picture, Pixels, image_graphics, picture_of};
-    use rich_art::image::{DynamicImage, Rgba, RgbaImage};
     use rich_record::{
         render::raster::{self, Fonts, Frame},
         screen::Theme,
@@ -34,7 +34,7 @@ mod alpha {
                         Rgba([200, 20, 10, 255])
                     }
                 });
-                let picture = Picture::new(DynamicImage::ImageRgba8(image));
+                let picture = Picture::new(rich_art::Raster::from(DynamicImage::ImageRgba8(image)));
                 let mut view = ImageView::new()
                     .fit(ImageFit::Stretch)
                     .pixels(Pixels::Iterm);
@@ -102,10 +102,8 @@ mod alpha {
 
     #[test]
     fn accepted_overlay_clear_restores_cursor_and_style_without_nested_save_slots() {
-        let picture = Picture::new(DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-            8,
-            16,
-            Rgba([255, 0, 0, 127]),
+        let picture = Picture::new(rich_art::Raster::from(DynamicImage::ImageRgba8(
+            RgbaImage::from_pixel(8, 16, Rgba([255, 0, 0, 127])),
         )));
         let console = rich::Console::builder().width(1).build();
         for pixels in [Pixels::Iterm, Pixels::Sixel] {
@@ -136,9 +134,9 @@ mod alpha {
     }
 }
 mod scenes {
+    use image::{DynamicImage, Rgba, RgbaImage};
     use intuituive::{App, ImageFit, ImageView, Picture, Pixels, image_graphics, signal};
     use rich::Segment;
-    use rich_art::image::{DynamicImage, Rgba, RgbaImage};
     use rich_record::{
         render::raster::{self, Fonts, Frame},
         screen::Theme,
@@ -227,10 +225,8 @@ mod scenes {
     }
     #[test]
     fn dialog_scroll_resize_dismiss_remove_agree_with_fresh_scene() {
-        let picture = Picture::new(DynamicImage::ImageRgba8(RgbaImage::from_fn(
-            64,
-            64,
-            |x, y| Rgba([(x * 3) as u8, (y * 3) as u8, 20, 255]),
+        let picture = Picture::new(rich_art::Raster::from(DynamicImage::ImageRgba8(
+            RgbaImage::from_fn(64, 64, |x, y| Rgba([(x * 3) as u8, (y * 3) as u8, 20, 255])),
         )));
         for pixels in [Pixels::Cells, Pixels::Kitty, Pixels::Sixel, Pixels::Iterm] {
             let (mut driver, state) = make(picture.clone(), pixels, (false, 0, true), false);
@@ -307,10 +303,10 @@ mod scenes {
     }
     #[test]
     fn adjacent_driver_copies_share_upload_and_restore_after_boundary_overlay() {
-        let picture = Picture::new(DynamicImage::ImageRgba8(RgbaImage::from_fn(
-            32,
-            32,
-            |x, y| Rgba([(x * 7) as u8, (y * 7) as u8, (x + y) as u8, 255]),
+        let picture = Picture::new(rich_art::Raster::from(DynamicImage::ImageRgba8(
+            RgbaImage::from_fn(32, 32, |x, y| {
+                Rgba([(x * 7) as u8, (y * 7) as u8, (x + y) as u8, 255])
+            }),
         )));
         for (cols, rows) in [(1u16, 1u16), (4, 2)] {
             for pixels in [Pixels::Kitty, Pixels::Iterm, Pixels::Sixel] {
@@ -427,9 +423,9 @@ mod scroll {
     //! #884: a page of pictures scrolled through a view, in the overlay
     //! protocols: an unchanged picture is encoded once for each part of it
     //! shown, and the terminal ends each step as a fresh draw of it would.
+    use image::{DynamicImage, Rgb, RgbImage};
     use intuituive::node::{column, label, scroll_with};
     use intuituive::{App, Driver, ImageFit, ImageView, Picture, Pixels, image_graphics};
-    use rich_art::image::{DynamicImage, Rgb, RgbImage};
     use rich_art::picture::picture_encodes;
     use rich_record::{
         render::raster::{self, Fonts, Frame},
@@ -446,10 +442,8 @@ mod scroll {
     fn pictures() -> Vec<Picture> {
         (0..3u8)
             .map(|k| {
-                Picture::new(DynamicImage::ImageRgb8(RgbImage::from_fn(
-                    32,
-                    24,
-                    |x, y| Rgb([(x * 8) as u8, (y * 10) as u8, 80 * k]),
+                Picture::new(rich_art::Raster::from(DynamicImage::ImageRgb8(
+                    RgbImage::from_fn(32, 24, |x, y| Rgb([(x * 8) as u8, (y * 10) as u8, 80 * k])),
                 )))
             })
             .collect()

@@ -492,7 +492,7 @@ impl Pacing {
 
     /// Select the physical cell size used to estimate new frame costs.
     pub fn set_cell_pixels(&mut self, cell: rich_art::graphics::CellPixels) {
-        self.cell = rich_art::graphics::CellPixels::new(cell.width, cell.height);
+        self.cell = cell;
     }
 
     /// The protocol to start video at: character art over SSH unless the
@@ -765,7 +765,7 @@ impl Encoder {
                 if tracing {
                     crate::trace::media(&format!(
                         "{{\"stage\":\"encoder_start\",\"decoded_bytes\":{}}}",
-                        job.picture.image().as_bytes().len()
+                        job.picture.image().as_dynamic_image().as_bytes().len()
                     ));
                 }
                 let at = crate::trace::start();
@@ -864,7 +864,7 @@ impl Encoder {
                 queue
                     .waiting
                     .iter()
-                    .map(|(job, _)| job.picture.image().as_bytes().len())
+                    .map(|(job, _)| job.picture.image().as_dynamic_image().as_bytes().len())
                     .sum::<usize>()
             ));
         }
@@ -1136,7 +1136,15 @@ mod tests {
                 .offer(&frame, 40, 10, start + Duration::from_secs(seq), |_| 0)
                 .unwrap();
             assert_eq!(pacing.pixels(1), Pixels::Cells);
-            assert_eq!(picture.image().to_rgb8().get_pixel(0, 0).0, [seq as u8; 3]);
+            assert_eq!(
+                picture
+                    .image()
+                    .as_dynamic_image()
+                    .to_rgb8()
+                    .get_pixel(0, 0)
+                    .0,
+                [seq as u8; 3]
+            );
             assert_ne!(last, Some(picture.version()));
             last = Some(picture.version());
         }

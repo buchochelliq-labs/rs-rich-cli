@@ -8,7 +8,7 @@
 
 use crate::{ColorDistance, Dither, ImageColorMode, image_color::preprocess};
 use image::imageops::FilterType;
-use image::{DynamicImage, GenericImageView, ImageError, Rgba};
+use image::{DynamicImage, GenericImageView, Rgba};
 
 use rich::color::Color;
 use rich::console::{Console, ConsoleOptions};
@@ -45,9 +45,24 @@ pub struct AsciiArt {
 }
 
 impl AsciiArt {
-    /// Build from an already-decoded image.
-    pub fn new(image: DynamicImage) -> Self {
-        Self::from_shared(std::sync::Arc::new(image))
+    /// Build from a decoded picture.
+    pub fn new(image: crate::Raster) -> Self {
+        Self::from_shared(image.into_shared())
+    }
+
+    /// Decode an image from bytes (PNG, JPEG, GIF, WebP, and AVIF with the
+    /// `avif` feature; an animation's first frame), within the default
+    /// [`DecodeLimits`](crate::decode::DecodeLimits).
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, crate::decode::DecodeError> {
+        Ok(Self::from_shared(crate::decode::decode_default(bytes)?))
+    }
+
+    /// Decode an image from a file, within the default
+    /// [`DecodeLimits`](crate::decode::DecodeLimits).
+    pub fn from_path(
+        path: impl AsRef<std::path::Path>,
+    ) -> Result<Self, crate::decode::DecodeError> {
+        Ok(Self::from_shared(crate::decode::open_default(path)?))
     }
 
     pub(crate) fn from_shared(image: std::sync::Arc<DynamicImage>) -> Self {
@@ -64,11 +79,6 @@ impl AsciiArt {
             color: false,
             normalize: true,
         }
-    }
-
-    /// Decode an image from bytes (PNG, JPEG, GIF or WebP).
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, ImageError> {
-        Ok(AsciiArt::new(image::load_from_memory(bytes)?))
     }
 
     /// Render pixels under half opacity as unstyled spaces, leaving the
@@ -88,11 +98,6 @@ impl AsciiArt {
         self.dither = dither;
         self.distance = distance;
         self
-    }
-
-    /// Decode an image from a file.
-    pub fn from_path(path: impl AsRef<std::path::Path>) -> Result<Self, ImageError> {
-        Ok(AsciiArt::new(image::open(path)?))
     }
 
     /// Render this many columns (default: the console width).
@@ -322,13 +327,15 @@ mod tests {
     #[test]
     fn black_and_white_hit_the_ends_of_the_ramp() {
         let ramp: Vec<char> = DEFAULT_RAMP.chars().collect();
-        let dark = AsciiArt::new(solid(8, 8, [0, 0, 0])).width(4).height(2);
+        let dark = AsciiArt::new(crate::Raster::from_dynamic(solid(8, 8, [0, 0, 0])))
+            .width(4)
+            .height(2);
         assert_eq!(
             dark.to_text(4),
             format!("{0}{0}{0}{0}\n{0}{0}{0}{0}", ramp[0])
         );
 
-        let light = AsciiArt::new(solid(8, 8, [255, 255, 255]))
+        let light = AsciiArt::new(crate::Raster::from_dynamic(solid(8, 8, [255, 255, 255])))
             .width(4)
             .height(1);
         let brightest = ramp[ramp.len() - 1];
@@ -341,7 +348,7 @@ mod tests {
     #[test]
     fn invert_swaps_the_ends() {
         let ramp: Vec<char> = DEFAULT_RAMP.chars().collect();
-        let art = AsciiArt::new(solid(4, 4, [0, 0, 0]))
+        let art = AsciiArt::new(crate::Raster::from_dynamic(solid(4, 4, [0, 0, 0])))
             .width(2)
             .height(1)
             .invert(true);
@@ -353,23 +360,27 @@ mod tests {
     fn grid_corrects_for_cell_aspect() {
         // A square image at 20 columns should be ~10 rows, not 20 — terminal
         // cells are about twice as tall as wide.
-        let art = AsciiArt::new(solid(100, 100, [128, 128, 128]));
+        let art = AsciiArt::new(crate::Raster::from_dynamic(solid(
+            100,
+            100,
+            [128, 128, 128],
+        )));
         assert_eq!(art.grid(20), (20, 10));
         // A 2:1 landscape image halves again.
-        let wide = AsciiArt::new(solid(100, 50, [128, 128, 128]));
+        let wide = AsciiArt::new(crate::Raster::from_dynamic(solid(100, 50, [128, 128, 128])));
         assert_eq!(wide.grid(20), (20, 5));
     }
 
     #[test]
     fn explicit_height_wins() {
-        let art = AsciiArt::new(solid(100, 100, [0, 0, 0])).height(3);
+        let art = AsciiArt::new(crate::Raster::from_dynamic(solid(100, 100, [0, 0, 0]))).height(3);
         assert_eq!(art.grid(20), (20, 3));
         assert_eq!(art.to_text(20).lines().count(), 3);
     }
 
     #[test]
     fn a_custom_ramp_is_used() {
-        let art = AsciiArt::new(solid(4, 4, [255, 255, 255]))
+        let art = AsciiArt::new(crate::Raster::from_dynamic(solid(4, 4, [255, 255, 255])))
             .width(3)
             .height(1)
             .ramp(".#");
@@ -385,7 +396,7 @@ mod tests {
             .width(4)
             .no_color(false)
             .build();
-        let art = AsciiArt::new(solid(4, 4, [255, 0, 0]))
+        let art = AsciiArt::new(crate::Raster::from_dynamic(solid(4, 4, [255, 0, 0])))
             .width(4)
             .height(1)
             .color(true);
@@ -400,7 +411,7 @@ mod tests {
         for pixel in rgba.pixels_mut() {
             *pixel = Rgba([255, 255, 255, 0]); // fully transparent white
         }
-        let art = AsciiArt::new(DynamicImage::ImageRgba8(rgba))
+        let art = AsciiArt::new(crate::Raster::from_dynamic(DynamicImage::ImageRgba8(rgba)))
             .width(2)
             .height(1);
         assert_eq!(art.to_text(2), format!("{0}{0}", ramp[0]));

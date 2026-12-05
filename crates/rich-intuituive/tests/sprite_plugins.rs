@@ -5,10 +5,10 @@
 
 use std::time::Duration;
 
+use image::{ImageFormat, Rgba, RgbaImage};
 use intuituive::prelude::*;
 use intuituive::sprite::{Placed, stage};
 use intuituive::sprite_sheet::{sprite_sheet, sprite_sheet_bytes};
-use rich_art::image::{ImageFormat, Rgba, RgbaImage};
 
 const COLORS: [[u8; 4]; 6] = [
     [255, 0, 0, 255],

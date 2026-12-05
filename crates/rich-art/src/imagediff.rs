@@ -30,6 +30,8 @@
 
 use image::{DynamicImage, GenericImageView};
 
+use crate::Raster;
+
 /// Tuning for [`diff`]. The defaults match the oracle's, and were tuned on
 /// regenerated-artwork pairs where noise is heavy — screenshot pairs are far
 /// cleaner and tolerate a much lower `threshold`.
@@ -134,10 +136,11 @@ impl std::error::Error for DiffError {}
 
 /// Compare two images perceptually.
 pub fn diff(
-    before: &DynamicImage,
-    after: &DynamicImage,
+    before: &Raster,
+    after: &Raster,
     settings: &DiffSettings,
 ) -> Result<DiffReport, DiffError> {
+    let (before, after) = (before.dynamic(), after.dynamic());
     let (w, h) = before.dimensions();
     if (w, h) != after.dimensions() {
         return Err(DiffError::SizeMismatch {
@@ -222,7 +225,7 @@ impl DiffReport {
     ///
     /// Normalising per-image is deliberate: an absolute scale makes a pair
     /// with one small intense change look identical to a pair with none.
-    pub fn heatmap(&self) -> DynamicImage {
+    pub fn heatmap(&self) -> Raster {
         const STOPS: [[f32; 3]; 5] = [
             [13.0, 8.0, 66.0],
             [86.0, 15.0, 129.0],
@@ -245,17 +248,20 @@ impl DiffReport {
             }
             *pixel = image::Rgb(rgb);
         }
-        DynamicImage::ImageRgb8(out)
+        Raster::from_dynamic(DynamicImage::ImageRgb8(out))
     }
 
     /// The "after" image dimmed, with the ranked regions left at full
     /// brightness — the headline view, showing *where* rather than *how much*.
-    pub fn highlight(&self, after: &DynamicImage) -> DynamicImage {
+    /// `after` is the image the report was made from; where it is smaller,
+    /// the rest is black.
+    pub fn highlight(&self, after: &Raster) -> Raster {
         const DIM: f32 = 0.35;
-        let src = after.to_rgb8();
+        let src = after.dynamic().to_rgb8();
         let mut out = image::RgbImage::new(self.width, self.height);
+        let black = image::Rgb([0, 0, 0]);
         for (x, y, pixel) in out.enumerate_pixels_mut() {
-            let p = src.get_pixel(x, y);
+            let p = src.get_pixel_checked(x, y).unwrap_or(&black);
             let inside = self
                 .regions
                 .iter()
@@ -266,7 +272,7 @@ impl DiffReport {
                 image::Rgb(p.0.map(|c| (f32::from(c) * DIM) as u8))
             };
         }
-        DynamicImage::ImageRgb8(out)
+        Raster::from_dynamic(DynamicImage::ImageRgb8(out))
     }
 }
 
@@ -572,7 +578,12 @@ mod tests {
     #[test]
     fn identical_images_report_no_change() {
         let a = solid(64, 64, [10, 20, 30]);
-        let report = diff(&a, &a, &DiffSettings::default()).unwrap();
+        let report = diff(
+            &crate::Raster::from_dynamic(a.clone()),
+            &crate::Raster::from_dynamic(a.clone()),
+            &DiffSettings::default(),
+        )
+        .unwrap();
         assert_eq!(report.regions, Vec::new());
         assert_eq!(report.changed_fraction, 0.0);
         assert!(
@@ -585,8 +596,8 @@ mod tests {
     #[test]
     fn mismatched_sizes_are_refused() {
         let err = diff(
-            &solid(8, 8, [0; 3]),
-            &solid(9, 8, [0; 3]),
+            &crate::Raster::from_dynamic(solid(8, 8, [0; 3]).clone()),
+            &crate::Raster::from_dynamic(solid(9, 8, [0; 3]).clone()),
             &DiffSettings::default(),
         )
         .unwrap_err();
@@ -609,8 +620,8 @@ mod tests {
             }
         }
         let report = diff(
-            &before,
-            &DynamicImage::ImageRgb8(after),
+            &crate::Raster::from_dynamic(before.clone()),
+            &crate::Raster::from_dynamic(DynamicImage::ImageRgb8(after).clone()),
             &DiffSettings::default(),
         )
         .unwrap();
@@ -643,8 +654,8 @@ mod tests {
             after.put_pixel((i * 3) % 128, (i * 7) % 128, Rgb([255, 255, 255]));
         }
         let report = diff(
-            &before,
-            &DynamicImage::ImageRgb8(after),
+            &crate::Raster::from_dynamic(before.clone()),
+            &crate::Raster::from_dynamic(DynamicImage::ImageRgb8(after).clone()),
             &DiffSettings::default(),
         )
         .unwrap();

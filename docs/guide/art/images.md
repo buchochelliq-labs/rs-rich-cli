@@ -28,7 +28,11 @@ Render it with half blocks, 48 columns wide:
 
 For a file, use `ImageArt::from_path("photo.png")?` (PNG, JPEG, GIF and WebP
 with the `image` feature; an animation draws its first frame). `ImageArt::from_bytes` decodes from memory
-and `ImageArt::new` takes an `image::DynamicImage` you already have.
+and `ImageArt::new` takes a `Raster` you already have. Every renderable has the
+same three constructors, and every decode is bounded by `DecodeLimits` (a pixel
+cap checked from the header, a memory cap and a frame cap; see
+`rich_art::decode::decode_with` to set your own), failing with a typed
+`DecodeError`.
 
 ## Modes
 
@@ -250,7 +254,8 @@ to know why:
 | `EncodeFailed { mode }` | The Kitty or iTerm2 picture would not encode as PNG. |
 
 To see what `Auto` would choose, ask `resolve_mode` with the capabilities you
-care about. `RenderCapabilities::from_console` reads them off a console:
+care about: rs-rich-plugin-api's `TargetCapabilities`, the type a render
+environment carries. `console_capabilities` reads them off a console:
 
 ```rust
 --8<-- "crates/rich-art/examples/guide_images.rs:resolve"
@@ -336,9 +341,10 @@ terminal gets on its own, the second Kitty, the third iTerm2:
 
 ### Which terminal gets which
 
-`RenderCapabilities::from_console` (and `RenderCapabilities::detect`, which
-takes the environment as a function, for tests) reads the same variables
-rs-rich-ext's capability detection does:
+`console_capabilities` asks the console's render environment when it has
+one (rs-rich-ext's `RenderTarget`, filled by its capability detection);
+otherwise it reads the same variables by the same rules, checked against
+one table of cases in both crates' tests:
 
 | Terminal | `Auto` draws with | Notes |
 |---|---|---|
@@ -354,8 +360,10 @@ rs-rich-ext's capability detection does:
 
 `RICH_GRAPHICS=kitty|iterm|sixel|none` overrides the guess (on a terminal
 only). A caller with better detection passes its own with
-`.capabilities(RenderCapabilities { … })`; `Auto` still draws cells off a
-terminal and on a recording console. When `Auto` picked Kitty and the
+`.capabilities(TargetCapabilities::default().kitty(Support::Confirmed) …)`
+(rs-rich-ext's `Report::to_target_capabilities` gives them, cell size
+included); `Auto` still draws cells off a terminal and on a recording
+console. When `Auto` picked Kitty and the
 console cannot write its id colour, it draws half blocks instead.
 
 One case detection cannot see: `Console::capture` and the `export_*(|c| …)`

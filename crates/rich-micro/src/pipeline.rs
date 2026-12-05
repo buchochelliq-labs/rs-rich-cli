@@ -15,11 +15,11 @@
 //! the cell size it will be drawn at, one image pixel per half-block.
 //!
 //! ```
-//! use rich_art::image::{DynamicImage, Rgba, RgbaImage};
+//! use rich_art::Raster;
 //! use rich_micro::pipeline::Pipeline;
 //! use rich_micro::CellSize;
 //!
-//! let source = DynamicImage::ImageRgba8(RgbaImage::from_pixel(64, 64, Rgba([0, 160, 0, 255])));
+//! let source = Raster::filled(64, 64, [0, 160, 0, 255]);
 //! let processed = Pipeline::new(CellSize::default()).process_image(&source);
 //! // 2x1 cells of 8x16 pixels: a 16x16 image.
 //! assert_eq!(processed.still().dimensions(), (16, 16));
@@ -28,14 +28,14 @@
 
 use std::io::Cursor;
 
+use image::{ImageReader, RgbaImage};
 use rich::{Console, ConsoleOptions, Renderable, Segment};
 use rich_art::graphics::{
     AnimationFrame, CellPixels, FrameBudget, adjust, decode_animation, encode_gif, encode_png,
     fill_pixels, reduce_colors, resample, sharpen, threshold_alpha,
 };
-use rich_art::image::{self, DynamicImage, ImageReader, RgbaImage};
 use rich_art::{
-    BlockArt, ColorDistance, Dither, ImageAnchor, ImageColorMode, ImageFit, ImageTransforms,
+    BlockArt, ColorDistance, Dither, ImageAnchor, ImageColorMode, ImageFit, ImageTransforms, Raster,
 };
 
 use crate::error::MicroError;
@@ -169,7 +169,7 @@ impl Pipeline {
             .iter()
             .take(self.budget.max_frames.max(1))
             .map(|frame| AnimationFrame {
-                image: self.frame(&DynamicImage::ImageRgba8(frame.image.clone())),
+                image: self.frame(&frame.image),
                 delay: frame.delay,
             })
             .collect();
@@ -189,7 +189,7 @@ impl Pipeline {
     }
 
     /// Run one still image through the pipeline.
-    pub fn process_image(&self, image: &DynamicImage) -> Processed {
+    pub fn process_image(&self, image: &Raster) -> Processed {
         Processed {
             frames: vec![AnimationFrame {
                 image: self.frame(image),
@@ -201,14 +201,14 @@ impl Pipeline {
     }
 
     /// One frame: adjust, fit, sharpen, transparency, palette.
-    fn frame(&self, image: &DynamicImage) -> RgbaImage {
+    fn frame(&self, image: &Raster) -> Raster {
         let adjusted = if self.transforms == ImageTransforms::default() {
             image.clone()
         } else {
             adjust(image, self.transforms)
         };
         let adjusted = match self.transparency {
-            Transparency::Key(key) => DynamicImage::ImageRgba8(key_out(&adjusted.to_rgba8(), key)),
+            Transparency::Key(key) => Raster::from(key_out(&adjusted.to_rgba_image(), key)),
             _ => adjusted,
         };
         let (width, height) = self.canvas();
@@ -220,7 +220,11 @@ impl Pipeline {
             Transparency::Keep => {}
             Transparency::Threshold(cutoff) => threshold_alpha(&mut fitted, cutoff),
             Transparency::Key(_) => threshold_alpha(&mut fitted, 128),
-            Transparency::Flatten(background) => flatten(&mut fitted, background),
+            Transparency::Flatten(background) => {
+                let mut rgba = RgbaImage::from(fitted);
+                flatten(&mut rgba, background);
+                fitted = Raster::from(rgba);
+            }
         }
         reduce_colors(&mut fitted, self.colors, self.dither, ColorDistance::Rgb);
         fitted
@@ -230,6 +234,9 @@ impl Pipeline {
 /// Decode a source image under `budget` and the source limits.
 fn decode(bytes: &[u8], budget: FrameBudget) -> Result<Vec<AnimationFrame>, MicroError> {
     let bad = |e: image::ImageError| MicroError::Image(format!("cannot decode the image: {e}"));
+    let bad_frames = |e: rich_art::decode::DecodeError| {
+        MicroError::Image(format!("cannot decode the image: {e}"))
+    };
     let reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .map_err(|e| MicroError::Image(format!("cannot read the image: {e}")))?;
@@ -242,7 +249,7 @@ fn decode(bytes: &[u8], budget: FrameBudget) -> Result<Vec<AnimationFrame>, Micr
     }
     let webp = bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP";
     if bytes.starts_with(b"GIF8") || bytes.starts_with(b"\x89PNG\r\n\x1a\n") || webp {
-        let frames = decode_animation(bytes, budget).map_err(bad)?;
+        let frames = decode_animation(bytes, budget).map_err(bad_frames)?;
         if frames.is_empty() {
             return Err(MicroError::Image("the image has no frames".into()));
         }
@@ -254,7 +261,7 @@ fn decode(bytes: &[u8], budget: FrameBudget) -> Result<Vec<AnimationFrame>, Micr
     reader.limits(image::Limits::default());
     let image = reader.decode().map_err(bad)?;
     Ok(vec![AnimationFrame {
-        image: image.to_rgba8(),
+        image: Raster::from(image.to_rgba8()),
         delay: std::time::Duration::from_millis(100),
     }])
 }
@@ -306,7 +313,7 @@ impl Processed {
     }
 
     /// The still image: the first frame.
-    pub fn still(&self) -> &RgbaImage {
+    pub fn still(&self) -> &Raster {
         &self.frames[0].image
     }
 
@@ -336,7 +343,7 @@ impl Processed {
 /// A fitted image drawn one pixel per half-block: see
 /// [`Processed::preview`].
 #[derive(Clone, Debug)]
-pub struct Magnified(pub RgbaImage);
+pub struct Magnified(pub Raster);
 
 impl Magnified {
     /// Columns it takes: one per pixel.
@@ -349,7 +356,7 @@ impl Renderable for Magnified {
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment> {
         // Transparent pixels over a two-tone checkerboard, as image editors
         // show them, so the asset's outline is visible on any background.
-        let mut board = self.0.clone();
+        let mut board = self.0.to_rgba_image();
         for (x, y, pixel) in board.enumerate_pixels_mut() {
             let under: [u8; 3] = if (x / 2 + y / 2) % 2 == 0 {
                 [52, 52, 52]
@@ -358,7 +365,7 @@ impl Renderable for Magnified {
             };
             composite(&mut pixel.0, under);
         }
-        BlockArt::new(DynamicImage::ImageRgba8(board))
+        BlockArt::new(Raster::from(board))
             .width(self.cols().min(options.max_width))
             .rich_render(console, options)
     }
@@ -372,12 +379,12 @@ impl Renderable for Magnified {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rich_art::image::Rgba;
+    use image::{DynamicImage, Rgba};
     use std::time::Duration;
 
     fn frame(color: [u8; 4], ms: u64) -> AnimationFrame {
         AnimationFrame {
-            image: RgbaImage::from_pixel(32, 32, Rgba(color)),
+            image: Raster::filled(32, 32, color),
             delay: Duration::from_millis(ms),
         }
     }
@@ -403,29 +410,29 @@ mod tests {
     fn transparency_modes() {
         let mut source = RgbaImage::from_pixel(16, 16, Rgba([255, 255, 255, 255]));
         source.put_pixel(8, 8, Rgba([200, 0, 0, 255]));
-        let source = DynamicImage::ImageRgba8(source);
+        let source = Raster::from(DynamicImage::ImageRgba8(source));
         let mut pipeline = Pipeline::new(CellSize::default());
         pipeline.transparency = Transparency::Key([255, 255, 255]);
         let keyed = pipeline.process_image(&source);
-        assert_eq!(keyed.still().get_pixel(0, 0).0[3], 0);
-        assert_eq!(keyed.still().get_pixel(8, 8).0, [200, 0, 0, 255]);
+        assert_eq!(keyed.still().pixel(0, 0).unwrap()[3], 0);
+        assert_eq!(keyed.still().pixel(8, 8), Some([200, 0, 0, 255]));
         pipeline.transparency = Transparency::Flatten([0, 0, 0]);
-        let half = DynamicImage::ImageRgba8(RgbaImage::from_pixel(16, 16, Rgba([255, 0, 0, 128])));
+        let half = Raster::filled(16, 16, [255, 0, 0, 128]);
         let flat = pipeline.process_image(&half);
-        assert_eq!(flat.still().get_pixel(3, 3).0[3], 255);
-        assert!(flat.still().get_pixel(3, 3).0[0] < 200);
+        assert_eq!(flat.still().pixel(3, 3).unwrap()[3], 255);
+        assert!(flat.still().pixel(3, 3).unwrap()[0] < 200);
     }
 
     #[test]
     fn decodes_png_and_rejects_nonsense() {
-        let png = encode_png(&RgbaImage::from_pixel(40, 20, Rgba([0, 200, 0, 255]))).unwrap();
+        let png = encode_png(&Raster::filled(40, 20, [0, 200, 0, 255])).unwrap();
         let mut pipeline = Pipeline::new(CellSize::default());
         pipeline.fit = ImageFit::Cover;
         pipeline.sharpen = Some(0.8);
         pipeline.transforms.contrast = 1.2;
         let out = pipeline.process_bytes(&png).unwrap();
         assert_eq!(out.still().dimensions(), (16, 16));
-        assert!(out.still().pixels().all(|p| p.0[3] == 255));
+        assert!(out.still().rgba().chunks(4).all(|p| p[3] == 255));
         assert!(pipeline.process_bytes(b"not an image").is_err());
         pipeline.sharpen = Some(-1.0);
         assert!(pipeline.process_bytes(&png).is_err());
@@ -445,9 +452,8 @@ mod tests {
 
     #[test]
     fn preview_is_one_column_per_pixel() {
-        let processed = Pipeline::new(CellSize::default()).process_image(
-            &DynamicImage::ImageRgba8(RgbaImage::from_pixel(4, 4, Rgba([0, 0, 0, 255]))),
-        );
+        let processed =
+            Pipeline::new(CellSize::default()).process_image(&Raster::filled(4, 4, [0, 0, 0, 255]));
         let console = Console::builder().width(40).build();
         let lines = console.render_lines(&processed.preview(), &console.options(), false);
         assert_eq!(lines.len(), 8);

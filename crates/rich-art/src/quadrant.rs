@@ -142,8 +142,23 @@ pub struct QuadrantArt {
 
 impl QuadrantArt {
     /// Quadrant-block art of `image`, at the width it is rendered to.
-    pub fn new(image: DynamicImage) -> Self {
-        Self::from_shared(std::sync::Arc::new(image))
+    pub fn new(image: crate::Raster) -> Self {
+        Self::from_shared(image.into_shared())
+    }
+
+    /// Decode an image from bytes (PNG, JPEG, GIF, WebP, and AVIF with the
+    /// `avif` feature; an animation's first frame), within the default
+    /// [`DecodeLimits`](crate::decode::DecodeLimits).
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, crate::decode::DecodeError> {
+        Ok(Self::from_shared(crate::decode::decode_default(bytes)?))
+    }
+
+    /// Decode an image from a file, within the default
+    /// [`DecodeLimits`](crate::decode::DecodeLimits).
+    pub fn from_path(
+        path: impl AsRef<std::path::Path>,
+    ) -> Result<Self, crate::decode::DecodeError> {
+        Ok(Self::from_shared(crate::decode::open_default(path)?))
     }
 
     pub(crate) fn from_shared(image: std::sync::Arc<DynamicImage>) -> Self {
@@ -175,11 +190,6 @@ impl QuadrantArt {
     pub(crate) fn keep_transparency(mut self, transparent: bool) -> Self {
         self.transparent = transparent;
         self
-    }
-
-    /// Quadrant-block art of the image at `path`, or the decoder's error.
-    pub fn from_path(path: impl AsRef<std::path::Path>) -> Result<Self, image::ImageError> {
-        Ok(Self::new(image::open(path)?))
     }
 
     /// Render into this many columns instead of the console's width.

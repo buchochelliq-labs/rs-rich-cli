@@ -19,53 +19,40 @@ use image::codecs::webp::WebPDecoder;
 use image::imageops::FilterType;
 use image::{AnimationDecoder, DynamicImage, Frame, ImageDecoder, ImageError, RgbaImage};
 
+use crate::Raster;
+use crate::decode::DecodeError;
 use crate::image_art::{ImageAnchor, ImageFit};
 use crate::resample::{self, Filter};
 
-/// The size of one terminal cell in pixels.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct CellPixels {
-    /// A cell's width in pixels.
-    pub width: u32,
-    /// A cell's height in pixels.
-    pub height: u32,
-}
-
-impl CellPixels {
-    /// The conventional guess when the terminal did not say: 8×16, the classic
-    /// VGA cell (the same guess [`crate::sixel::DEFAULT_CELL_PX`] makes).
-    pub const DEFAULT: CellPixels = CellPixels {
-        width: 8,
-        height: 16,
-    };
-
-    /// A cell size, each side at least 1 and at most 512 pixels.
-    pub fn new(width: u32, height: u32) -> CellPixels {
-        CellPixels {
-            width: width.clamp(1, 512),
-            height: height.clamp(1, 512),
-        }
-    }
-
-    /// The pixel size of `cols × rows` cells.
-    pub fn span(self, cols: usize, rows: usize) -> (u32, u32) {
-        let cols = u32::try_from(cols.clamp(1, 4096)).unwrap_or(4096);
-        let rows = u32::try_from(rows.clamp(1, 4096)).unwrap_or(4096);
-        (self.width * cols, self.height * rows)
-    }
-}
-
-impl Default for CellPixels {
-    fn default() -> Self {
-        CellPixels::DEFAULT
-    }
-}
+/// The size of one terminal cell in pixels: rs-rich-plugin-api's
+/// [`CellPixels`](rich_plugin_api::environment::CellPixels), the type a
+/// render environment's `TargetCapabilities` carries, re-exported here
+/// beside the functions that take it.
+pub use rich_plugin_api::environment::CellPixels;
 
 /// `image` scaled to fit `cols × rows` cells of `cell` pixels, keeping its
 /// aspect ratio, centred on a transparent canvas of exactly that size.
-pub fn fit_to_cells(image: &DynamicImage, cols: usize, rows: usize, cell: CellPixels) -> RgbaImage {
+///
+/// ```
+/// use rich_art::Raster;
+/// use rich_art::graphics::{CellPixels, fit_to_cells};
+///
+/// let wide = Raster::filled(40, 10, [255, 0, 0, 255]);
+/// let fitted = fit_to_cells(&wide, 2, 1, CellPixels::new(8, 16));
+/// assert_eq!(fitted.dimensions(), (16, 16));
+/// ```
+pub fn fit_to_cells(image: &Raster, cols: usize, rows: usize, cell: CellPixels) -> Raster {
+    Raster::from_rgba8(fit_cells(image.dynamic(), cols, rows, cell))
+}
+
+pub(crate) fn fit_cells(
+    image: &DynamicImage,
+    cols: usize,
+    rows: usize,
+    cell: CellPixels,
+) -> RgbaImage {
     let (width, height) = cell.span(cols, rows);
-    fit_to_pixels(image, width, height)
+    fit_pixels(image, width, height)
 }
 
 /// The size [`fit_to_pixels`] scales an `iw × ih` image to inside
@@ -80,7 +67,11 @@ pub(crate) fn contained_size(iw: u32, ih: u32, width: u32, height: u32) -> (u32,
 
 /// `image` scaled to fit `width × height` pixels, keeping its aspect ratio,
 /// centred on a transparent canvas of exactly that size.
-pub fn fit_to_pixels(image: &DynamicImage, width: u32, height: u32) -> RgbaImage {
+pub fn fit_to_pixels(image: &Raster, width: u32, height: u32) -> Raster {
+    Raster::from_rgba8(fit_pixels(image.dynamic(), width, height))
+}
+
+pub(crate) fn fit_pixels(image: &DynamicImage, width: u32, height: u32) -> RgbaImage {
     let (iw, ih) = (image.width().max(1), image.height().max(1));
     let scale = f64::min(width as f64 / iw as f64, height as f64 / ih as f64);
     let (fw, fh) = contained_size(iw, ih, width, height);
@@ -108,6 +99,16 @@ pub fn fit_to_pixels(image: &DynamicImage, width: u32, height: u32) -> RgbaImage
 /// Alpha is kept. Downscaling uses Lanczos3, upscaling nearest-neighbour, so
 /// a tiny source stays crisp.
 pub fn fill_pixels(
+    image: &Raster,
+    width: u32,
+    height: u32,
+    fit: ImageFit,
+    anchor: ImageAnchor,
+) -> Raster {
+    Raster::from_rgba8(fill(image.dynamic(), width, height, fit, anchor))
+}
+
+pub(crate) fn fill(
     image: &DynamicImage,
     width: u32,
     height: u32,
@@ -124,7 +125,7 @@ pub fn fill_pixels(
         }
     };
     match fit {
-        ImageFit::Contain | ImageFit::Native => fit_to_pixels(image, width, height),
+        ImageFit::Contain | ImageFit::Native => fit_pixels(image, width, height),
         ImageFit::Stretch => {
             let scale = f64::min(width as f64 / iw as f64, height as f64 / ih as f64);
             (scale < 1.0)
@@ -170,8 +171,8 @@ pub fn fill_pixels(
 /// square with a white triangle, as video posters show one. Drawn into the
 /// pixels, it shows through every protocol; cells drawn over a Sixel or
 /// iTerm2 picture would be covered by it.
-pub fn play_mark(image: &DynamicImage) -> DynamicImage {
-    let mut out = image.to_rgba8();
+pub fn play_mark(image: &Raster) -> Raster {
+    let mut out = image.rgba8().into_owned();
     let (w, h) = out.dimensions();
     let side = (w.min(h) / 5).clamp(8, 96);
     let (x0, y0) = (0, h.saturating_sub(side));
@@ -194,33 +195,34 @@ pub fn play_mark(image: &DynamicImage) -> DynamicImage {
             }
         }
     }
-    DynamicImage::ImageRgba8(out)
+    Raster::from_rgba8(out)
 }
 
 /// `image` with `transforms` applied (rotation, flips, brightness,
 /// contrast, gamma, grayscale), keeping its alpha: the adjustments
 /// [`ImageArt`](crate::ImageArt) makes before fitting, for callers that fit
 /// themselves.
-pub fn adjust(image: &DynamicImage, transforms: crate::ImageTransforms) -> DynamicImage {
-    crate::transform::prepare(image, transforms, None).0
+pub fn adjust(image: &Raster, transforms: crate::ImageTransforms) -> Raster {
+    Raster::from_dynamic(crate::transform::prepare(image.dynamic(), transforms, None).0)
 }
 
 /// `image` sharpened with an unsharp mask of radius `sigma` pixels, leaving
 /// differences below `threshold` (0–255) alone. Alpha is not touched.
-pub fn sharpen(image: &RgbaImage, sigma: f32, threshold: i32) -> RgbaImage {
-    let mut sharpened = image::imageops::unsharpen(image, sigma.max(0.1), threshold);
+pub fn sharpen(image: &Raster, sigma: f32, threshold: i32) -> Raster {
+    let image = image.rgba8();
+    let mut sharpened = image::imageops::unsharpen(&*image, sigma.max(0.1), threshold);
     for (out, source) in sharpened.pixels_mut().zip(image.pixels()) {
         out.0[3] = source.0[3];
     }
-    sharpened
+    Raster::from_rgba8(sharpened)
 }
 
 /// Make every pixel fully opaque or fully transparent: alpha below `cutoff`
 /// becomes a transparent black pixel, the rest opaque. GIF and most
 /// protocols draw transparency this way, so deciding it once, here, keeps
 /// every frame's edges the same.
-pub fn threshold_alpha(image: &mut RgbaImage, cutoff: u8) {
-    for pixel in image.pixels_mut() {
+pub fn threshold_alpha(image: &mut Raster, cutoff: u8) {
+    for pixel in image.rgba8_mut().pixels_mut() {
         if pixel.0[3] < cutoff {
             pixel.0 = [0, 0, 0, 0];
         } else {
@@ -235,6 +237,15 @@ pub fn threshold_alpha(image: &mut RgbaImage, cutoff: u8) {
 /// become opaque palette colours. [`ImageColorMode::TrueColor`] leaves the
 /// image as it is.
 pub fn reduce_colors(
+    image: &mut Raster,
+    mode: crate::ImageColorMode,
+    dither: crate::Dither,
+    distance: crate::ColorDistance,
+) {
+    reduce_rgba(image.rgba8_mut(), mode, dither, distance);
+}
+
+pub(crate) fn reduce_rgba(
     image: &mut RgbaImage,
     mode: crate::ImageColorMode,
     dither: crate::Dither,
@@ -255,7 +266,7 @@ pub fn reduce_colors(
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AnimationFrame {
     /// The whole canvas at this frame.
-    pub image: RgbaImage,
+    pub image: Raster,
     /// How long the frame shows.
     pub delay: Duration,
 }
@@ -286,10 +297,8 @@ impl Default for FrameBudget {
 /// A browser's substitute for a GIF's "as fast as you can" delay of zero.
 const ZERO_DELAY: Duration = Duration::from_millis(100);
 
-fn over_budget() -> ImageError {
-    ImageError::Limits(image::error::LimitError::from_kind(
-        image::error::LimitErrorKind::InsufficientMemory,
-    ))
+fn over_budget() -> DecodeError {
+    DecodeError::TooLarge
 }
 
 /// A still image's one frame, decoded only if its canvas fits
@@ -297,7 +306,7 @@ fn over_budget() -> ImageError {
 fn still_frame(
     decoder: impl image::ImageDecoder,
     budget: FrameBudget,
-) -> Result<Vec<AnimationFrame>, ImageError> {
+) -> Result<Vec<AnimationFrame>, DecodeError> {
     let (width, height) = decoder.dimensions();
     let size = (width as usize)
         .checked_mul(height as usize)
@@ -306,7 +315,7 @@ fn still_frame(
     if size > budget.max_bytes {
         return Err(over_budget());
     }
-    let image = DynamicImage::from_decoder(decoder)?.to_rgba8();
+    let image = Raster::from_rgba8(DynamicImage::from_decoder(decoder)?.to_rgba8());
     Ok(vec![AnimationFrame {
         image,
         delay: ZERO_DELAY,
@@ -326,7 +335,7 @@ pub(crate) fn is_webp(bytes: &[u8]) -> bool {
 pub fn decode_animation(
     bytes: &[u8],
     budget: FrameBudget,
-) -> Result<Vec<AnimationFrame>, ImageError> {
+) -> Result<Vec<AnimationFrame>, DecodeError> {
     let frames: Box<dyn Iterator<Item = Result<Frame, ImageError>>> = if bytes.starts_with(b"GIF8")
     {
         let mut decoder = GifDecoder::new(Cursor::new(bytes))?;
@@ -365,7 +374,7 @@ pub fn decode_animation(
             return Err(over_budget());
         }
         out.push(AnimationFrame {
-            image: buffer,
+            image: Raster::from_rgba8(buffer),
             delay: if millis == 0 {
                 ZERO_DELAY
             } else {
@@ -397,11 +406,7 @@ pub fn resample(
             continue;
         }
         carried = Duration::ZERO;
-        let image = fit_to_pixels(
-            &DynamicImage::ImageRgba8(frame.image.clone()),
-            width,
-            height,
-        );
+        let image = fit_to_pixels(&frame.image, width, height);
         match out.last_mut() {
             Some(previous) if previous.image == image => previous.delay += delay,
             _ => out.push(AnimationFrame { image, delay }),
@@ -410,11 +415,21 @@ pub fn resample(
     out
 }
 
-/// `image` as PNG bytes.
-pub fn encode_png(image: &RgbaImage) -> Option<Vec<u8>> {
+/// `image` as PNG bytes (8-bit RGBA).
+pub fn encode_png(image: &Raster) -> Option<Vec<u8>> {
+    encode_png_rgba(&image.rgba8())
+}
+
+pub(crate) fn encode_png_rgba(image: &RgbaImage) -> Option<Vec<u8>> {
+    use image::ImageEncoder;
     let mut out = Vec::new();
-    DynamicImage::ImageRgba8(image.clone())
-        .write_to(&mut Cursor::new(&mut out), image::ImageFormat::Png)
+    image::codecs::png::PngEncoder::new(&mut out)
+        .write_image(
+            image.as_raw(),
+            image.width(),
+            image.height(),
+            image::ExtendedColorType::Rgba8,
+        )
         .ok()?;
     Some(out)
 }
@@ -433,7 +448,7 @@ pub fn encode_gif(frames: &[AnimationFrame]) -> Option<Vec<u8>> {
         let frames = frames.iter().map(|frame| {
             let millis = u32::try_from(frame.delay.as_millis()).unwrap_or(u32::MAX);
             Frame::from_parts(
-                frame.image.clone(),
+                frame.image.rgba8().into_owned(),
                 0,
                 0,
                 image::Delay::from_numer_denom_ms(millis, 1),
@@ -517,9 +532,14 @@ mod tests {
     #[test]
     fn fitting_gives_the_exact_canvas_and_centres() {
         let image = DynamicImage::ImageRgba8(RgbaImage::from_pixel(4, 4, Rgba([255, 0, 0, 255])));
-        let fitted = fit_to_cells(&image, 2, 1, CellPixels::new(8, 16));
+        let fitted = fit_to_cells(
+            &crate::Raster::from_dynamic(image.clone()),
+            2,
+            1,
+            CellPixels::new(8, 16),
+        );
         assert_eq!(fitted.dimensions(), (16, 16));
-        let wide = fit_to_pixels(&image, 32, 16);
+        let wide = fit_to_pixels(&crate::Raster::from_dynamic(image.clone()), 32, 16).to_rgba8();
         assert_eq!(wide.dimensions(), (32, 16));
         // A square in a 2:1 box: transparent margins left and right.
         assert_eq!(wide.get_pixel(0, 8).0[3], 0);
@@ -536,16 +556,44 @@ mod tests {
                 Rgba([0, 0, 255, 255])
             }
         }));
-        let left = fill_pixels(&image, 2, 2, ImageFit::Cover, ImageAnchor::Left);
+        let left = fill_pixels(
+            &crate::Raster::from_dynamic(image.clone()),
+            2,
+            2,
+            ImageFit::Cover,
+            ImageAnchor::Left,
+        )
+        .to_rgba8();
         assert_eq!(left.dimensions(), (2, 2));
         assert!(left.pixels().all(|p| p.0 == [255, 0, 0, 255]));
-        let right = fill_pixels(&image, 2, 2, ImageFit::Cover, ImageAnchor::Right);
+        let right = fill_pixels(
+            &crate::Raster::from_dynamic(image.clone()),
+            2,
+            2,
+            ImageFit::Cover,
+            ImageAnchor::Right,
+        )
+        .to_rgba8();
         assert!(right.pixels().all(|p| p.0 == [0, 0, 255, 255]));
-        let stretched = fill_pixels(&image, 8, 8, ImageFit::Stretch, ImageAnchor::Center);
+        let stretched = fill_pixels(
+            &crate::Raster::from_dynamic(image.clone()),
+            8,
+            8,
+            ImageFit::Stretch,
+            ImageAnchor::Center,
+        )
+        .to_rgba8();
         assert_eq!(stretched.dimensions(), (8, 8));
         assert!(stretched.pixels().all(|p| p.0[3] == 255));
         // Contain leaves transparent margins.
-        let contained = fill_pixels(&image, 4, 4, ImageFit::Contain, ImageAnchor::Center);
+        let contained = fill_pixels(
+            &crate::Raster::from_dynamic(image.clone()),
+            4,
+            4,
+            ImageFit::Contain,
+            ImageAnchor::Center,
+        )
+        .to_rgba8();
         assert_eq!(contained.get_pixel(0, 0).0[3], 0);
     }
 
@@ -555,7 +603,7 @@ mod tests {
         image.put_pixel(1, 1, Rgba([200, 200, 200, 255]));
         image.put_pixel(0, 0, Rgba([50, 50, 50, 10]));
         let contrasted = adjust(
-            &DynamicImage::ImageRgba8(image.clone()),
+            &crate::Raster::from_dynamic((DynamicImage::ImageRgba8(image.clone())).clone()),
             crate::ImageTransforms {
                 contrast: 2.0,
                 ..Default::default()
@@ -564,20 +612,22 @@ mod tests {
         .to_rgba8();
         assert!(contrasted.get_pixel(1, 1).0[0] > 200);
         assert_eq!(contrasted.get_pixel(0, 0).0[3], 10);
-        let sharp = sharpen(&image, 1.0, 0);
+        let sharp = sharpen(&crate::Raster::from_rgba8(image.clone()), 1.0, 0).to_rgba8();
         assert!(sharp.get_pixel(1, 1).0[0] >= 200);
         assert_eq!(sharp.get_pixel(0, 0).0[3], 10);
-        let mut binary = image.clone();
+        let mut binary = crate::Raster::from_rgba8(image.clone());
         threshold_alpha(&mut binary, 128);
+        let mut reduced = binary.clone();
+        let binary = binary.to_rgba8();
         assert_eq!(binary.get_pixel(0, 0).0, [0, 0, 0, 0]);
         assert_eq!(binary.get_pixel(1, 1).0[3], 255);
-        let mut reduced = binary.clone();
         reduce_colors(
             &mut reduced,
             crate::ImageColorMode::Ansi16,
             crate::Dither::None,
             crate::ColorDistance::Rgb,
         );
+        let reduced = reduced.to_rgba8();
         assert_eq!(reduced.get_pixel(0, 0).0, [0, 0, 0, 0]);
         assert_eq!(reduced.get_pixel(1, 1).0[3], 255);
     }
@@ -587,7 +637,7 @@ mod tests {
         let red = RgbaImage::from_pixel(2, 2, Rgba([255, 0, 0, 255]));
         let blue = RgbaImage::from_pixel(2, 2, Rgba([0, 0, 255, 255]));
         let frame = |image: &RgbaImage, ms| AnimationFrame {
-            image: image.clone(),
+            image: crate::Raster::from_rgba8(image.clone()),
             delay: Duration::from_millis(ms),
         };
         let frames = [
@@ -618,7 +668,7 @@ mod tests {
             50,
             image::Rgba([200, 100, 50, 255]),
         ));
-        let marked = play_mark(&poster).to_rgba8();
+        let marked = play_mark(&crate::Raster::from_dynamic(poster.clone())).to_rgba8();
         // Its top right is untouched; its bottom left is darkened, with
         // white in the middle of the mark.
         assert_eq!(marked.get_pixel(99, 0).0, [200, 100, 50, 255]);
@@ -633,11 +683,11 @@ mod tests {
         let blue = RgbaImage::from_pixel(2, 2, Rgba([0, 0, 255, 255]));
         let frames = vec![
             AnimationFrame {
-                image: red,
+                image: crate::Raster::from_rgba8(red),
                 delay: Duration::from_millis(100),
             },
             AnimationFrame {
-                image: blue,
+                image: crate::Raster::from_rgba8(blue),
                 delay: Duration::from_millis(200),
             },
         ];

@@ -25,7 +25,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Instant;
 
-use rich_art::image::RgbaImage;
+use rich_art::Raster;
 use rich_art::picture::{ByteBudget, Pacer, Pixels};
 use rich_art::tiles::{Tile, Tiler};
 use rich_intuituive::interact::{Button, Key, KeyCode, MouseKind};
@@ -82,7 +82,7 @@ impl Screen {
     /// now (it is dropped, and the tiles shown stay as they are).
     pub fn take(
         &mut self,
-        frame: &RgbaImage,
+        frame: &Raster,
         cols: usize,
         rows: usize,
         budget: &ByteBudget,
@@ -105,7 +105,7 @@ impl Screen {
 
     fn update_tiles(
         &mut self,
-        frame: &RgbaImage,
+        frame: &Raster,
         cols: usize,
         rows: usize,
         now: Instant,
@@ -125,7 +125,7 @@ impl Screen {
         rows: usize,
         budget: &ByteBudget,
         now: Instant,
-        convert: impl FnOnce() -> Option<RgbaImage>,
+        convert: impl FnOnce() -> Option<Raster>,
     ) -> Option<Vec<usize>> {
         if !self.accept(cols, rows, budget, now) {
             return None;
@@ -141,10 +141,17 @@ impl Screen {
 }
 
 /// A screencast frame's pixels as RGBA.
-pub fn rgba(frame: &rich_embed::ScreencastFrame) -> Option<RgbaImage> {
+pub fn rgba(frame: &rich_embed::ScreencastFrame) -> Option<Raster> {
     let pixels = &frame.pixels;
-    let rgb = rich_art::image::RgbImage::from_raw(pixels.width, pixels.height, pixels.rgb.clone())?;
-    Some(rich_art::image::DynamicImage::ImageRgb8(rgb).to_rgba8())
+    let size = (pixels.width as usize)
+        .checked_mul(pixels.height as usize)?
+        .checked_mul(3)?;
+    let rgb = pixels.rgb.get(..size)?;
+    let rgba = rgb
+        .chunks_exact(3)
+        .flat_map(|p| [p[0], p[1], p[2], u8::MAX])
+        .collect();
+    Raster::from_rgba(pixels.width, pixels.height, rgba)
 }
 
 /// The point of the viewport, in CSS pixels, at fractional cell `column`,
@@ -255,7 +262,6 @@ pub fn state() -> Rc<RefCell<Screen>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rich_art::image::Rgba;
     use std::time::Duration;
 
     #[test]
@@ -268,7 +274,7 @@ mod tests {
     fn a_frame_the_budget_has_no_room_for_is_dropped_not_queued() {
         let mut screen = Screen::new();
         let budget = ByteBudget::new(4 << 20);
-        let white = RgbaImage::from_pixel(640, 256, Rgba([255, 255, 255, 255]));
+        let white = Raster::filled(640, 256, [255, 255, 255, 255]);
         let now = Instant::now();
         assert_eq!(
             screen.take(&white, 80, 16, &budget, now).map(|c| c.len()),
@@ -291,7 +297,7 @@ mod tests {
         let calls = std::cell::Cell::new(0);
         let convert = || {
             calls.set(calls.get() + 1);
-            Some(RgbaImage::from_pixel(64, 64, Rgba([255; 4])))
+            Some(Raster::filled(64, 64, [255; 4]))
         };
         assert!(screen.take_lazy(8, 4, &budget, now, convert).is_some());
         assert!(screen.take_lazy(8, 4, &budget, now, convert).is_none());

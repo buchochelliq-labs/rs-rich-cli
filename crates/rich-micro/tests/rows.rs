@@ -6,12 +6,12 @@ mod common;
 use std::sync::Arc;
 use std::time::Duration;
 
+use image::{DynamicImage, Rgba, RgbaImage};
 use rich::cells::cell_len;
 use rich::panel::Panel;
 use rich::table::{Cell, Table};
 use rich::{ColorSystem, Console, Renderable, Segment, Text};
 use rich_art::graphics::{AnimationFrame, CellPixels};
-use rich_art::image::{DynamicImage, Rgba, RgbaImage};
 use rich_ext::frame::Frame;
 use rich_micro::create::{PackageSpec, write_package};
 use rich_micro::package::load_package;
@@ -33,14 +33,15 @@ fn assets(dir: &std::path::Path) -> (MicroAsset, MicroAsset) {
             square.put_pixel(x, y, Rgba([255, 255, 255, 255]));
         }
     }
-    let icon = Pipeline::new(CellSize::new(2, 2).unwrap())
-        .process_image(&DynamicImage::ImageRgba8(square));
+    let icon = Pipeline::new(CellSize::new(2, 2).unwrap()).process_image(&rich_art::Raster::from(
+        (DynamicImage::ImageRgba8(square)).clone(),
+    ));
     let spec = PackageSpec::new("team/icon", "blue square with a white dot")
         .emoji("🧊")
         .text("[]");
     let icon = write_package(&dir.join("icon"), &spec, &icon, false).unwrap();
     let frame = |c: [u8; 4]| AnimationFrame {
-        image: RgbaImage::from_pixel(48, 64, Rgba(c)),
+        image: rich_art::Raster::from(RgbaImage::from_pixel(48, 64, Rgba(c))),
         delay: Duration::from_millis(150),
     };
     let flame = Pipeline::new(CellSize::new(3, 2).unwrap()).process_frames(&[

@@ -8,31 +8,31 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use rich::{Cell, ColorSystem, Console, Justify, Rule, Table, Text};
-use rich_art::image::{DynamicImage, Rgb, RgbImage};
 use rich_art::imagediff::{DiffError, DiffSettings, diff};
-use rich_art::{ImageArt, ImageMode};
+use rich_art::{ImageArt, ImageMode, Raster};
 
 // --8<-- [start:pair]
 /// A 160×100 "screenshot": a dark gradient, a disc, and optionally a badge in
 /// the given colour. Adding or recolouring the badge is the change to find.
-fn screenshot(badge: Option<[u8; 3]>) -> DynamicImage {
-    DynamicImage::ImageRgb8(RgbImage::from_fn(160, 100, |x, y| {
+fn screenshot(badge: Option<[u8; 3]>) -> Raster {
+    Raster::from_fn(160, 100, |x, y| {
         let (dx, dy) = (x as f32 - 45.0, y as f32 - 50.0);
         if dx * dx + dy * dy <= 28.0 * 28.0 {
-            return Rgb([250, 205, 40]); // the disc: identical in both
+            return [250, 205, 40, 255]; // the disc: identical in both
         }
         if let Some(colour) = badge
             && (100..140).contains(&x)
             && (30..70).contains(&y)
         {
-            return Rgb(colour); // the badge
+            return [colour[0], colour[1], colour[2], 255]; // the badge
         }
-        Rgb([
+        [
             (20 + x * 60 / 159) as u8,
             (30 + y * 50 / 99) as u8,
             (90 - x * 40 / 159) as u8,
-        ])
-    }))
+            255,
+        ]
+    })
 }
 // --8<-- [end:pair]
 
@@ -69,7 +69,7 @@ fn pictures(console: &Console) {
     // --8<-- [start:pictures]
     let (before, after) = (screenshot(None), screenshot(Some([245, 245, 245])));
     let report = diff(&before, &after, &DiffSettings::default()).expect("same size");
-    let view = |image: DynamicImage| ImageArt::new(image).mode(ImageMode::Blocks).width(30);
+    let view = |image: Raster| ImageArt::new(image).mode(ImageMode::Blocks).width(30);
 
     let mut grid = Table::grid().padding(0, 2, 0, 0);
     for _ in 0..3 {
@@ -133,7 +133,7 @@ fn gate(console: &Console) {
     // --8<-- [end:settings]
 
     // --8<-- [start:mismatch]
-    let small = DynamicImage::ImageRgb8(RgbImage::new(80, 50));
+    let small = Raster::filled(80, 50, [0, 0, 0, 255]);
     match diff(&screenshot(None), &small, &DiffSettings::default()) {
         Err(DiffError::SizeMismatch { before, after }) => {
             console.print_str(&format!("cannot compare {before:?} with {after:?}"))

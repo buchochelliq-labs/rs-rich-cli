@@ -2558,7 +2558,8 @@ fn still_decoder() -> (Sender<Job>, Receiver<StillCompletion>) {
     let (done, decoded) = mpsc::channel();
     thread::spawn(move || {
         while let Ok((attempt, bytes)) = jobs.recv() {
-            let picture = Picture::decode_animated(&bytes).ok();
+            let picture =
+                Picture::decode_animated_with(&bytes, &crate::pictures::page_limits()).ok();
             if done.send((attempt, picture)).is_err() {
                 return;
             }
@@ -4826,7 +4827,10 @@ mod tests {
             let page = worker.page.as_ref().unwrap();
             assert_eq!(page.document, document);
             if let Some(p) = page.inline_pictures.get(src) {
-                assert_eq!(p.image().to_rgba8().get_pixel(0, 0).0, [0, 255, 0, 255]);
+                assert_eq!(
+                    p.image().as_dynamic_image().to_rgba8().get_pixel(0, 0).0,
+                    [0, 255, 0, 255]
+                );
                 break;
             }
             assert!(
@@ -5033,7 +5037,15 @@ mod tests {
             }
             worker.take_decoded();
             if let Some(picture) = worker.page.as_ref().unwrap().inline_pictures.get(last) {
-                assert_eq!(picture.image().to_rgba8().get_pixel(0, 0).0, [1, 2, 3, 255]);
+                assert_eq!(
+                    picture
+                        .image()
+                        .as_dynamic_image()
+                        .to_rgba8()
+                        .get_pixel(0, 0)
+                        .0,
+                    [1, 2, 3, 255]
+                );
                 break;
             }
             assert!(

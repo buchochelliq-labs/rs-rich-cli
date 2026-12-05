@@ -1,11 +1,11 @@
-#![cfg(feature = "image")]
+#![cfg(feature = "image-interop")]
 //! WebP decoding: a still and an animated WebP, made from `ball.gif` by
 //! `tests/fixtures/make_webp.py` (lossless), read by content and by
 //! extension, and an animation read like the GIF it was made from.
 use std::path::{Path, PathBuf};
 
+use image::{ImageFormat, RgbaImage};
 use rich_art::graphics::{FrameBudget, decode_animation};
-use rich_art::image::{self, ImageFormat, RgbaImage};
 use rich_art::{AsciiArt, ImageArt};
 
 fn fixture(name: &str) -> PathBuf {
@@ -87,7 +87,7 @@ fn an_animated_webp_decodes_its_frames_like_the_gif() {
         assert_eq!(w.delay, g.delay);
         // An animation's frames are composited by the decoder, which can
         // round a channel by one.
-        assert_close_picture(&w.image, &g.image, 2);
+        assert_close_picture(&w.image.to_rgba_image(), &g.image.to_rgba_image(), 2);
     }
     // A still WebP is one frame.
     let still = decode_animation(&std::fs::read(fixture("ball.webp")).unwrap(), budget).unwrap();
@@ -96,7 +96,7 @@ fn an_animated_webp_decodes_its_frames_like_the_gif() {
     let first = image::open(fixture("ball-animated.webp"))
         .unwrap()
         .to_rgba8();
-    assert_close_picture(&first, &gif[0].image, 2);
+    assert_close_picture(&first, &gif[0].image.to_rgba_image(), 2);
 }
 
 #[cfg(feature = "animation")]

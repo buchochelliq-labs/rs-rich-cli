@@ -101,7 +101,7 @@ so images aren't stretched. `invert()` suits light-on-dark terminals, and
 
 `ImageArt` is the reusable capability-aware facade for CLI and application
 code. It selects ASCII, half-block, quadrant, Braille, or Sixel rendering from
-`ImageOptions` and `RenderCapabilities`. By default, sizing and alpha handling
+`ImageOptions` and the destination's `TargetCapabilities` (rs-rich-plugin-api's). By default, sizing and alpha handling
 remain in the individual renderers. Optional fitting and background compositing
 preprocess still images consistently across backends:
 

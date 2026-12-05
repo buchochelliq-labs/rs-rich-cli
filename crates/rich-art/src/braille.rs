@@ -20,13 +20,23 @@ pub struct BrailleArt {
 
 impl BrailleArt {
     /// Braille art of `image`, at the width it is rendered to.
-    pub fn new(image: DynamicImage) -> Self {
-        Self {
-            image: std::sync::Arc::new(image),
-            width: None,
-            height: None,
-            transparent: false,
-        }
+    pub fn new(image: crate::Raster) -> Self {
+        Self::from_shared(image.into_shared())
+    }
+
+    /// Decode an image from bytes (PNG, JPEG, GIF, WebP, and AVIF with the
+    /// `avif` feature; an animation's first frame), within the default
+    /// [`DecodeLimits`](crate::decode::DecodeLimits).
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, crate::decode::DecodeError> {
+        Ok(Self::from_shared(crate::decode::decode_default(bytes)?))
+    }
+
+    /// Decode an image from a file, within the default
+    /// [`DecodeLimits`](crate::decode::DecodeLimits).
+    pub fn from_path(
+        path: impl AsRef<std::path::Path>,
+    ) -> Result<Self, crate::decode::DecodeError> {
+        Ok(Self::from_shared(crate::decode::open_default(path)?))
     }
 
     pub(crate) fn from_shared(image: std::sync::Arc<DynamicImage>) -> Self {
@@ -146,7 +156,7 @@ mod tests {
     fn maps_bright_pixels_to_braille_dots() {
         let mut image = RgbImage::from_pixel(2, 4, Rgb([0, 0, 0]));
         image.put_pixel(0, 0, Rgb([255, 255, 255]));
-        let art = BrailleArt::new(DynamicImage::ImageRgb8(image))
+        let art = BrailleArt::new(crate::Raster::from_dynamic(DynamicImage::ImageRgb8(image)))
             .width(1)
             .height(1);
         assert_eq!(art.to_text(1), "\u{2801}");
@@ -155,7 +165,7 @@ mod tests {
     #[test]
     fn transparent_white_pixels_are_not_rendered() {
         let image = image::RgbaImage::from_pixel(2, 4, image::Rgba([255, 255, 255, 0]));
-        let art = BrailleArt::new(DynamicImage::ImageRgba8(image))
+        let art = BrailleArt::new(crate::Raster::from_dynamic(DynamicImage::ImageRgba8(image)))
             .width(1)
             .height(1);
         assert_eq!(art.to_text(1), "\u{2800}");

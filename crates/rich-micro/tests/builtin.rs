@@ -6,7 +6,6 @@
 #[path = "../examples/gen_builtin.rs"]
 mod generator;
 
-use rich_art::image;
 use rich_micro::{AssetKind, Layer, MicroRegistry};
 
 #[test]

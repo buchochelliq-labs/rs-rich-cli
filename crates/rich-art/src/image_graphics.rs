@@ -66,9 +66,10 @@ fn kitty(picture: GraphicsPicture, console: &Console) -> Result<Vec<Segment>, Im
     };
     let id = next_id(truecolor);
     let color = crate::kitty::id_color(id, truecolor).ok_or(ImageArtError::GraphicsNeedColor)?;
-    let png = crate::graphics::encode_png(&picture.raster).ok_or(ImageArtError::EncodeFailed {
-        mode: ImageMode::Kitty,
-    })?;
+    let png =
+        crate::graphics::encode_png_rgba(&picture.raster).ok_or(ImageArtError::EncodeFailed {
+            mode: ImageMode::Kitty,
+        })?;
     let style = Style::new().with_color(color);
     let mut segments = Vec::with_capacity(picture.rows * 2 + 1);
     segments.push(Segment::control(crate::kitty::transmit(
@@ -96,9 +97,10 @@ fn kitty(_picture: GraphicsPicture, _console: &Console) -> Result<Vec<Segment>, 
 
 #[cfg(feature = "iterm")]
 fn iterm(picture: GraphicsPicture) -> Result<Vec<Segment>, ImageArtError> {
-    let png = crate::graphics::encode_png(&picture.raster).ok_or(ImageArtError::EncodeFailed {
-        mode: ImageMode::Iterm,
-    })?;
+    let png =
+        crate::graphics::encode_png_rgba(&picture.raster).ok_or(ImageArtError::EncodeFailed {
+            mode: ImageMode::Iterm,
+        })?;
     Ok(vec![
         Segment::control(crate::iterm::inline_image(&png, picture.cols, picture.rows)),
         Segment::line(),

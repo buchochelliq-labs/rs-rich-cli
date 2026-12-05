@@ -23,7 +23,7 @@
 //! dropped morphological pass — still fails. Closing the gap entirely means
 //! porting PIL's box approximation; until then this pins the agreement rather
 //! than pretending it is exact.
-#![cfg(feature = "image")]
+#![cfg(feature = "image-interop")]
 
 use rich_art::imagediff::{DiffSettings, diff};
 
@@ -47,7 +47,12 @@ fn matches_the_python_oracle_on_the_halo_pair() {
         min_region: 400,
         top: 3,
     };
-    let report = diff(&before, &after, &settings).expect("fixtures are the same size");
+    let report = diff(
+        &rich_art::Raster::from((before).clone()),
+        &rich_art::Raster::from((after).clone()),
+        &settings,
+    )
+    .expect("fixtures are the same size");
 
     assert_eq!((report.width, report.height), (418, 418));
 
@@ -134,8 +139,8 @@ fn matches_the_python_oracle_on_the_halo_pair() {
 #[test]
 fn the_perceptual_diff_is_far_quieter_than_a_byte_diff() {
     let report = diff(
-        &fixture("halo-before.png"),
-        &fixture("halo-after.png"),
+        &rich_art::Raster::from((fixture("halo-before.png")).clone()),
+        &rich_art::Raster::from((fixture("halo-after.png")).clone()),
         &DiffSettings::default(),
     )
     .unwrap();

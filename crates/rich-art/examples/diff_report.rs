@@ -24,11 +24,11 @@ fn main() {
         ..DiffSettings::default()
     };
 
-    let before = image::open(&args[0]).unwrap_or_else(|e| {
+    let before = rich_art::Raster::open(&args[0]).unwrap_or_else(|e| {
         eprintln!("cannot open {}: {e}", args[0]);
         std::process::exit(1);
     });
-    let after = image::open(&args[1]).unwrap_or_else(|e| {
+    let after = rich_art::Raster::open(&args[1]).unwrap_or_else(|e| {
         eprintln!("cannot open {}: {e}", args[1]);
         std::process::exit(1);
     });
