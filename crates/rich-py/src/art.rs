@@ -293,7 +293,7 @@ where
         Err(payload) if payload.is::<StopPlayback>() => {
             if terminal {
                 // The loop stopped with the cursor hidden; show it again.
-                let _ = file.call_method1("write", (rich_art::gif::show_cursor_sequence(),));
+                let _ = file.call_method1("write", (rich_art::show_cursor_sequence(),));
                 if file.hasattr("flush").unwrap_or(false) {
                     let _ = file.call_method0("flush");
                 }

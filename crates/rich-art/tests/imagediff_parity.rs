@@ -1,8 +1,8 @@
-//! Parity of [`rich_art::imagediff`] against the Python oracle.
+//! Parity of [`rich_art::diff`] against the Python oracle.
 //!
-//! The oracle is `scripts/image_diff.py` on the branch of PR #41, which is
-//! deliberately never merged — the same arrangement as `capture_golden.py` for
-//! render parity. `tests/fixtures/halo-expected.json` records the oracle's
+//! The oracle is `scripts/image_diff.py` (not run in CI; its docstring says
+//! how to run it) — the same arrangement as `capture_golden.py` for render
+//! parity. `tests/fixtures/halo-expected.json` records the oracle's
 //! output for this exact input at these exact settings, and where those numbers
 //! came from.
 //!
@@ -23,9 +23,9 @@
 //! dropped morphological pass — still fails. Closing the gap entirely means
 //! porting PIL's box approximation; until then this pins the agreement rather
 //! than pretending it is exact.
-#![cfg(feature = "image")]
+#![cfg(feature = "image-interop")]
 
-use rich_art::imagediff::{DiffSettings, diff};
+use rich_art::{DiffSettings, diff};
 
 fn fixture(name: &str) -> image::DynamicImage {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -40,14 +40,18 @@ fn matches_the_python_oracle_on_the_halo_pair() {
     let before = fixture("halo-before.png");
     let after = fixture("halo-after.png");
 
-    let settings = DiffSettings {
-        blur: 6.0,
-        threshold: 60.0,
-        open_kernel: 11,
-        min_region: 400,
-        top: 3,
-    };
-    let report = diff(&before, &after, &settings).expect("fixtures are the same size");
+    let settings = DiffSettings::default()
+        .blur(6.0)
+        .threshold(60.0)
+        .open_kernel(11)
+        .min_region(400)
+        .top(3);
+    let report = diff(
+        &rich_art::Raster::from((before).clone()),
+        &rich_art::Raster::from((after).clone()),
+        &settings,
+    )
+    .expect("fixtures are the same size");
 
     assert_eq!((report.width, report.height), (418, 418));
 
@@ -134,8 +138,8 @@ fn matches_the_python_oracle_on_the_halo_pair() {
 #[test]
 fn the_perceptual_diff_is_far_quieter_than_a_byte_diff() {
     let report = diff(
-        &fixture("halo-before.png"),
-        &fixture("halo-after.png"),
+        &rich_art::Raster::from((fixture("halo-before.png")).clone()),
+        &rich_art::Raster::from((fixture("halo-after.png")).clone()),
         &DiffSettings::default(),
     )
     .unwrap();

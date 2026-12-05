@@ -6382,7 +6382,7 @@ pub struct intuituive::sprite_sheet::SpriteSheet
 impl intuituive::sprite_sheet::SpriteSheet
 pub fn intuituive::sprite_sheet::SpriteSheet::animation(&self, &[usize]) -> intuituive::pixels::PixelSprite
 pub fn intuituive::sprite_sheet::SpriteSheet::columns(&self) -> usize
-pub fn intuituive::sprite_sheet::SpriteSheet::from_image(&image::images::dynimage::DynamicImage, u32, u32) -> intuituive::sprite_sheet::SpriteSheet
+pub fn intuituive::sprite_sheet::SpriteSheet::from_image(&rich_art::raster::Raster, u32, u32) -> intuituive::sprite_sheet::SpriteSheet
 pub fn intuituive::sprite_sheet::SpriteSheet::is_empty(&self) -> bool
 pub fn intuituive::sprite_sheet::SpriteSheet::len(&self) -> usize
 pub fn intuituive::sprite_sheet::SpriteSheet::rows(&self) -> usize
@@ -9545,7 +9545,7 @@ impl core::panic::unwind_safe::UnwindSafe for intuituive::app::Holds
 pub struct intuituive::ImagePresentation
 impl intuituive::ImagePresentation
 pub fn intuituive::ImagePresentation::detect() -> Self
-pub fn intuituive::ImagePresentation::encoding(self, rich_art::graphics::CellPixels) -> rich_art::picture::PictureEncoding
+pub fn intuituive::ImagePresentation::encoding(self, rich_plugin_api::environment::CellPixels) -> rich_art::picture::PictureEncoding
 pub fn intuituive::ImagePresentation::formats(self) -> rich_art::picture::PixelFormats
 pub fn intuituive::ImagePresentation::from_environment(&dyn rich_ext::capabilities::Environment) -> Self
 pub fn intuituive::ImagePresentation::graphics(self) -> alloc::sync::Arc<dyn rich_ext::frame::graphics::PlacementSource>

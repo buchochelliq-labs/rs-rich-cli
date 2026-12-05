@@ -34,11 +34,13 @@
 //!   `KITTY_WINDOW_ID`) and Ghostty → kitty; `TERM_PROGRAM` iTerm.app or WezTerm → iTerm
 //!   inline images; else the Sixel heuristic → sixel. **sixel** is reported
 //!   separately (WezTerm speaks both): `WT_SESSION`, a `TERM` containing
-//!   `sixel`/`mlterm`/`foot`, or `TERM_PROGRAM` wezterm/mintty. This is the
-//!   same heuristic `rich_art::sixel::is_probably_supported` uses, which can
-//!   later call into this module instead.
+//!   `sixel`/`mlterm`/`foot`, or `TERM_PROGRAM` wezterm/mintty.
 //!   Inside tmux or screen, graphics transport is unknown and defaults to none;
-//!   an explicit override still takes precedence.
+//!   an explicit override still takes precedence. rs-rich-art follows the
+//!   same rules for a console that has no render environment; one table of
+//!   cases (`tests/fixtures/graphics_detection.tsv`) is checked against both.
+//! * **cell pixels** — `RICH_CELL_PIXELS=WxH`, then, on a terminal, its
+//!   window size in pixels divided by its cells; else unknown.
 //! * **width / height** — `RICH_WIDTH`/`RICH_HEIGHT`, then `COLUMNS`/`LINES`,
 //!   then the terminal's reported size, then 80×25.
 //! * **interactive** — stdout is a terminal.
@@ -83,7 +85,7 @@
 //! assert_eq!(caps.sixel, Support::Unsupported);
 //! ```
 
-use crate::environment::{Support, TargetCapabilities};
+use crate::environment::{CellPixels, Support, TargetCapabilities};
 use rich::{ColorSystem, Console, ConsoleOptions, Renderable, Segment, Table, Text};
 use std::collections::BTreeMap;
 use std::io::IsTerminal;
@@ -142,7 +144,8 @@ impl Environment for SystemEnvironment {
             return None;
         }
         let (cells, pixels) = crate::graphics::stdout_window()?;
-        crate::graphics::CellPixels::from_window(pixels, cells).map(|c| (c.width, c.height))
+        // `from_window` keeps each side within `CellPixels::MAX` (512).
+        CellPixels::from_window(pixels, cells).map(|c| (c.width() as u16, c.height() as u16))
     }
 }
 
@@ -533,6 +536,10 @@ pub struct Report {
     pub interactive: Field<bool>,
     /// Whether output may animate.
     pub animation: Field<bool>,
+    /// The size of one cell in pixels, when known. Not part of the
+    /// serialized report or of [`rows`](Self::rows).
+    #[cfg_attr(feature = "serde", serde(skip))]
+    pub cell_pixels: Field<Option<CellPixels>>,
     /// The identified terminal (`"iTerm.app"`, `"Windows Terminal"`…), if any.
     pub terminal: Option<String>,
     /// The identified CI provider, if any.
@@ -605,6 +612,13 @@ impl Report {
         self
     }
 
+    /// Set `cell_pixels`: the size of one cell in pixels, when known.
+    #[must_use]
+    pub fn cell_pixels(mut self, cell_pixels: Field<Option<CellPixels>>) -> Self {
+        self.cell_pixels = cell_pixels;
+        self
+    }
+
     /// Set `terminal`: the identified terminal (`"iTerm.app"`, `"Windows Terminal"`…), if any.
     #[must_use]
     pub fn terminal(mut self, terminal: Option<String>) -> Self {
@@ -644,6 +658,7 @@ impl Default for Report {
             height: Field::new(25, Origin::Default, "default 25"),
             interactive: nothing(false),
             animation: nothing(false),
+            cell_pixels: Field::new(None, Origin::Default, "nothing known"),
             terminal: None,
             ci: None,
             warnings: Vec::new(),
@@ -1031,6 +1046,7 @@ impl Capabilities {
             height,
             interactive,
             animation: Field::new(false, Origin::Default, ""),
+            cell_pixels: cell_pixels_field(env, tty),
             terminal: p.terminal(),
             ci: ci.map(|(_, name, _)| name.to_owned()),
             warnings,
@@ -1056,6 +1072,48 @@ impl Capabilities {
         };
         report.escape_controls();
         report
+    }
+}
+
+/// How sure a protocol's `value` is, from its `origin`: `Confirmed` only
+/// when the user said so or the caller observed it.
+fn support(value: bool, origin: &Origin) -> Support {
+    match (value, origin) {
+        (false, _) => Support::Unsupported,
+        (true, Origin::Override) => Support::Confirmed,
+        (true, Origin::Environment(name)) if name.starts_with("RICH_") => Support::Confirmed,
+        (true, Origin::Observed) => Support::Confirmed,
+        (true, _) => Support::Inferred,
+    }
+}
+
+/// The cell size: the `RICH_CELL_PIXELS=WxH` override, then, on a
+/// terminal (`interactive`), the window size in pixels `env` reports.
+pub(crate) fn cell_pixels_field(
+    env: &dyn Environment,
+    interactive: bool,
+) -> Field<Option<CellPixels>> {
+    match env.var("RICH_CELL_PIXELS").filter(|v| !v.is_empty()) {
+        Some(value) => match CellPixels::parse(&value) {
+            Some(cell) => Field::new(
+                Some(cell),
+                Origin::Environment("RICH_CELL_PIXELS".into()),
+                format!("RICH_CELL_PIXELS={cell}"),
+            ),
+            None => Field::new(None, Origin::Default, "RICH_CELL_PIXELS is not WxH"),
+        },
+        None => match env
+            .cell_pixels()
+            .filter(|(w, h)| *w > 0 && *h > 0)
+            .map(|(w, h)| CellPixels::new(w.into(), h.into()))
+        {
+            Some(cell) if interactive => Field::new(
+                Some(cell),
+                Origin::Inferred,
+                "terminal window size in pixels",
+            ),
+            _ => Field::new(None, Origin::Default, "the terminal did not report pixels"),
+        },
     }
 }
 
@@ -1092,6 +1150,7 @@ impl Report {
             &mut self.height.reason,
             &mut self.interactive.reason,
             &mut self.animation.reason,
+            &mut self.cell_pixels.reason,
         ] {
             *reason = escape_controls(reason);
         }
@@ -1289,11 +1348,13 @@ impl Report {
     }
 
     /// The core capabilities this report describes, for a
-    /// [`RenderTarget`](crate::target::RenderTarget). Sixel is `Confirmed`
-    /// only when the user said so (an override or a `RICH_*` variable) or
-    /// the caller observed it ([`Origin::Observed`]); a heuristic's yes is
-    /// `Inferred`. The colour system is the report's [`ColorDepth`]'s, the
-    /// legacy console's `Windows` included.
+    /// [`RenderTarget`](crate::target::RenderTarget). A graphics protocol
+    /// (Sixel from [`sixel`](Self::sixel), Kitty and iTerm2 from
+    /// [`graphics`](Self::graphics)) is `Confirmed` only when the user said
+    /// so (an override or a `RICH_*` variable) or the caller observed it
+    /// ([`Origin::Observed`]); a heuristic's yes is `Inferred`. The colour
+    /// system is the report's [`ColorDepth`]'s, the legacy console's
+    /// `Windows` included; the cell size is [`cell_pixels`](Self::cell_pixels).
     pub fn to_target_capabilities(&self) -> TargetCapabilities {
         TargetCapabilities::default()
             .width(self.width.value)
@@ -1302,17 +1363,16 @@ impl Report {
             .interactive(self.interactive.value)
             .unicode(self.unicode.value)
             .hyperlinks(self.hyperlinks.value)
-            .sixel(self.sixel_support())
-    }
-
-    fn sixel_support(&self) -> Support {
-        match (&self.sixel.value, &self.sixel.origin) {
-            (false, _) => Support::Unsupported,
-            (true, Origin::Override) => Support::Confirmed,
-            (true, Origin::Environment(name)) if name.starts_with("RICH_") => Support::Confirmed,
-            (true, Origin::Observed) => Support::Confirmed,
-            (true, _) => Support::Inferred,
-        }
+            .sixel(support(self.sixel.value, &self.sixel.origin))
+            .kitty(support(
+                self.graphics.value == Graphics::Kitty,
+                &self.graphics.origin,
+            ))
+            .iterm(support(
+                self.graphics.value == Graphics::Iterm,
+                &self.graphics.origin,
+            ))
+            .cell_pixels(self.cell_pixels.value)
     }
 
     /// `(capability, value, origin, reason)` rows in a fixed order.

@@ -77,7 +77,7 @@ fn library(name: &str) -> PathBuf {
     std::fs::write(album.join("01 - Intro.wav"), wav_bytes(4, &tags("Intro"))).unwrap();
     std::fs::write(album.join("02 - Song.wav"), wav_bytes(6, &tags("Song"))).unwrap();
     std::fs::write(album.join("02 - Song.lrc"), LRC).unwrap();
-    rich_art::image::RgbImage::from_pixel(8, 8, rich_art::image::Rgb([200, 30, 30]))
+    image::RgbImage::from_pixel(8, 8, image::Rgb([200, 30, 30]))
         .save(album.join("cover.png"))
         .unwrap();
     std::fs::write(root.join("Beta - Tune.wav"), wav_bytes(3, &[])).unwrap();

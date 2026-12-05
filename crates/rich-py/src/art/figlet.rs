@@ -7,26 +7,26 @@ use pyo3::prelude::*;
 
 use rich::protocol::Renderable;
 use rich::style::Style as CoreStyle;
-use rich_art::figlet::{FigletFont as CoreFont, FontError, Justify};
+use rich_art::{FigletFont as CoreFont, FigletJustify, FontError};
 
 use super::{FigletFontError, Shared, bad_choice, path_arg, read_file, repr_str};
 use crate::renderable::{self, AsRenderable};
 use crate::style::resolved_style;
 
-fn justify(name: &str) -> PyResult<Justify> {
+fn justify(name: &str) -> PyResult<FigletJustify> {
     Ok(match name {
-        "left" | "default" => Justify::Left,
-        "center" => Justify::Center,
-        "right" => Justify::Right,
+        "left" | "default" => FigletJustify::Left,
+        "center" => FigletJustify::Center,
+        "right" => FigletJustify::Right,
         other => return Err(bad_choice("justify", other, "left, center or right")),
     })
 }
 
-fn justify_name(justify: Justify) -> &'static str {
+fn justify_name(justify: FigletJustify) -> &'static str {
     match justify {
-        Justify::Left => "left",
-        Justify::Center => "center",
-        Justify::Right => "right",
+        FigletJustify::Left => "left",
+        FigletJustify::Center => "center",
+        FigletJustify::Right => "right",
     }
 }
 
@@ -106,7 +106,7 @@ impl FigletFont {
 pub(crate) struct Figlet {
     text: String,
     font: Arc<CoreFont>,
-    justify: Justify,
+    justify: FigletJustify,
     style: Option<CoreStyle>,
     width: Option<usize>,
 }
@@ -189,7 +189,7 @@ impl Figlet {
     }
 }
 
-/// `rich_art::figlet::render`: `text` as a FIGlet banner, as plain text.
+/// `rich_art::FigletFont::render`: `text` as a FIGlet banner, as plain text.
 #[pyfunction]
 #[pyo3(signature = (text, font=None, width=80, justify="left"))]
 fn figlet_render(
@@ -200,8 +200,8 @@ fn figlet_render(
 ) -> PyResult<String> {
     let justify = self::justify(justify)?;
     Ok(match font {
-        Some(font) => rich_art::figlet::render(text, &font.inner, width, justify),
-        None => rich_art::figlet::render(text, &CoreFont::standard(), width, justify),
+        Some(font) => font.inner.render(text, width, justify),
+        None => CoreFont::standard().render(text, width, justify),
     })
 }
 
@@ -209,6 +209,6 @@ pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<FigletFont>()?;
     renderable::add_renderable_class::<Figlet>(m)?;
     m.add_function(pyo3::wrap_pyfunction!(figlet_render, m)?)?;
-    m.add("STANDARD_FONT", rich_art::figlet::STANDARD_FONT)?;
+    m.add("STANDARD_FONT", rich_art::STANDARD_FONT)?;
     Ok(())
 }

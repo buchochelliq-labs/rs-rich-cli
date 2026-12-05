@@ -63,8 +63,8 @@ fn image_processing_rejects_unsupported_combinations_before_io() {
 fn image_processing_emits_indexed_color_and_default_output_is_unchanged() {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("gradient.png");
-    rich_art::image::RgbImage::from_fn(16, 8, |x, y| {
-        rich_art::image::Rgb([(x * 15) as u8, (y * 30) as u8, 117])
+    image::RgbImage::from_fn(16, 8, |x, y| {
+        image::Rgb([(x * 15) as u8, (y * 30) as u8, 117])
     })
     .save(&path)
     .unwrap();

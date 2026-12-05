@@ -41,9 +41,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use rich_art::picture::{
-    ByteBudget, Pacer, Picture, PictureEncoding, PixelFormats, Pixels, over_ssh,
-};
+use rich_art::picture::{ByteBudget, Pacer, Picture, PictureEncoding, PixelFormats, Pixels};
 use rich_embed::ScreencastFrame;
 
 use crate::engine::{NodeId, Rect};
@@ -492,7 +490,7 @@ impl Pacing {
 
     /// Select the physical cell size used to estimate new frame costs.
     pub fn set_cell_pixels(&mut self, cell: rich_art::graphics::CellPixels) {
-        self.cell = rich_art::graphics::CellPixels::new(cell.width, cell.height);
+        self.cell = cell;
     }
 
     /// The protocol to start video at: character art over SSH unless the
@@ -500,7 +498,7 @@ impl Pacing {
     pub fn start_for(asked: Option<Pixels>, detected: Pixels) -> Pixels {
         match asked {
             Some(pixels) => pixels,
-            None if over_ssh() => Pixels::Cells,
+            None if crate::pictures::over_ssh() => Pixels::Cells,
             None => detected,
         }
     }
@@ -765,7 +763,7 @@ impl Encoder {
                 if tracing {
                     crate::trace::media(&format!(
                         "{{\"stage\":\"encoder_start\",\"decoded_bytes\":{}}}",
-                        job.picture.image().as_bytes().len()
+                        job.picture.image().as_dynamic_image().as_bytes().len()
                     ));
                 }
                 let at = crate::trace::start();
@@ -778,9 +776,10 @@ impl Encoder {
                     crate::pictures::view(job.pixels),
                     job.cols,
                     job.rows,
-                    PictureEncoding {
-                        cell_pixels: cell,
-                        ..context
+                    {
+                        let mut value = context;
+                        value.cell_pixels = cell;
+                        value
                     },
                 );
                 {
@@ -864,7 +863,7 @@ impl Encoder {
                 queue
                     .waiting
                     .iter()
-                    .map(|(job, _)| job.picture.image().as_bytes().len())
+                    .map(|(job, _)| job.picture.image().as_dynamic_image().as_bytes().len())
                     .sum::<usize>()
             ));
         }
@@ -1136,7 +1135,15 @@ mod tests {
                 .offer(&frame, 40, 10, start + Duration::from_secs(seq), |_| 0)
                 .unwrap();
             assert_eq!(pacing.pixels(1), Pixels::Cells);
-            assert_eq!(picture.image().to_rgb8().get_pixel(0, 0).0, [seq as u8; 3]);
+            assert_eq!(
+                picture
+                    .image()
+                    .as_dynamic_image()
+                    .to_rgb8()
+                    .get_pixel(0, 0)
+                    .0,
+                [seq as u8; 3]
+            );
             assert_ne!(last, Some(picture.version()));
             last = Some(picture.version());
         }
@@ -1245,16 +1252,16 @@ mod tests {
         );
         let view = crate::pictures::view(Pixels::Kitty);
         assert!(picture.prepare_with_metrics(view, 4, 3, cell));
-        let tag = rich_art::picture::PictureTag {
-            id: picture.id(),
-            version: picture.version(),
-            cols: 4,
-            rows: 3,
-            row: 0,
-            pixels: Pixels::Kitty,
-            fit: view.fit,
-            anchor: view.anchor,
-        };
+        let tag = rich_art::picture::PictureTag::new(
+            picture.id(),
+            picture.version(),
+            4,
+            3,
+            0,
+            Pixels::Kitty,
+        )
+        .fit(view.fit)
+        .anchor(view.anchor);
         let bytes = picture
             .encode_tag_with_metrics(&tag, 0, 3, cell)
             .unwrap()
@@ -1398,16 +1405,10 @@ mod tests {
         let made = done.recv_timeout(Duration::from_secs(10)).unwrap();
         assert_eq!(made.picture, first);
         // Made with the region's view: what the painter asks for is it.
-        let tag = rich_art::picture::PictureTag {
-            id: first.id(),
-            version: first.version(),
-            cols: 4,
-            rows: 2,
-            row: 0,
-            pixels: Pixels::Sixel,
-            fit: Some(rich_art::ImageFit::Cover),
-            anchor: rich_art::ImageAnchor::Center,
-        };
+        let tag =
+            rich_art::picture::PictureTag::new(first.id(), first.version(), 4, 2, 0, Pixels::Sixel)
+                .fit(Some(rich_art::ImageFit::Cover))
+                .anchor(rich_art::ImageAnchor::Center);
         assert!(first.encode_tag(&tag, 0, 2).is_some());
         // Frames of one region queued faster than they encode: the
         // newest reaches `done`, and the last one handed back is it.

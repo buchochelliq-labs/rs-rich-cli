@@ -59,7 +59,7 @@ pub const rich_micro::cache::ImageCache::DEFAULT_BUDGET: usize
 pub fn rich_micro::cache::ImageCache::is_empty(&self) -> bool
 pub fn rich_micro::cache::ImageCache::len(&self) -> usize
 pub fn rich_micro::cache::ImageCache::new(usize, core::option::Option<std::path::PathBuf>) -> rich_micro::cache::ImageCache
-pub fn rich_micro::cache::ImageCache::prepare(&mut self, &rich_micro::model::MicroAsset, rich_art::graphics::CellPixels, bool, &rich_micro::package::Limits) -> core::option::Option<alloc::sync::Arc<rich_micro::cache::Prepared>>
+pub fn rich_micro::cache::ImageCache::prepare(&mut self, &rich_micro::model::MicroAsset, rich_plugin_api::environment::CellPixels, bool, &rich_micro::package::Limits) -> core::option::Option<alloc::sync::Arc<rich_micro::cache::Prepared>>
 pub fn rich_micro::cache::ImageCache::used(&self) -> usize
 impl core::fmt::Debug for rich_micro::cache::ImageCache
 pub fn rich_micro::cache::ImageCache::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -71,7 +71,7 @@ impl core::marker::UnsafeUnpin for rich_micro::cache::ImageCache
 impl core::panic::unwind_safe::RefUnwindSafe for rich_micro::cache::ImageCache
 impl core::panic::unwind_safe::UnwindSafe for rich_micro::cache::ImageCache
 pub struct rich_micro::cache::Prepared
-pub rich_micro::cache::Prepared::cell: rich_art::graphics::CellPixels
+pub rich_micro::cache::Prepared::cell: rich_plugin_api::environment::CellPixels
 pub rich_micro::cache::Prepared::cols: usize
 pub rich_micro::cache::Prepared::frames: alloc::vec::Vec<rich_art::graphics::AnimationFrame>
 pub rich_micro::cache::Prepared::key: u64
@@ -222,7 +222,7 @@ impl !core::panic::unwind_safe::UnwindSafe for rich_micro::graphics::MicroGraphi
 pub struct rich_micro::graphics::Selection
 pub rich_micro::graphics::Selection::animate: bool
 pub rich_micro::graphics::Selection::blocks_first: bool
-pub rich_micro::graphics::Selection::cell: rich_art::graphics::CellPixels
+pub rich_micro::graphics::Selection::cell: rich_plugin_api::environment::CellPixels
 pub rich_micro::graphics::Selection::cell_known: bool
 pub rich_micro::graphics::Selection::color_system: core::option::Option<rich::color::ColorSystem>
 pub rich_micro::graphics::Selection::mode: rich_micro::graphics::MicroMode
@@ -231,7 +231,7 @@ pub rich_micro::graphics::Selection::reason: alloc::string::String
 pub rich_micro::graphics::Selection::warning: core::option::Option<alloc::string::String>
 impl rich_micro::graphics::Selection
 pub fn rich_micro::graphics::Selection::animate(self, bool) -> rich_micro::graphics::Selection
-pub fn rich_micro::graphics::Selection::forced(rich_micro::graphics::MicroMode, rich_art::graphics::CellPixels) -> rich_micro::graphics::Selection
+pub fn rich_micro::graphics::Selection::forced(rich_micro::graphics::MicroMode, rich_plugin_api::environment::CellPixels) -> rich_micro::graphics::Selection
 pub fn rich_micro::graphics::Selection::text(&str) -> rich_micro::graphics::Selection
 impl core::clone::Clone for rich_micro::graphics::Selection
 pub fn rich_micro::graphics::Selection::clone(&self) -> rich_micro::graphics::Selection
@@ -759,7 +759,7 @@ impl core::marker::Unpin for rich_micro::pipeline::Transparency
 impl core::marker::UnsafeUnpin for rich_micro::pipeline::Transparency
 impl core::panic::unwind_safe::RefUnwindSafe for rich_micro::pipeline::Transparency
 impl core::panic::unwind_safe::UnwindSafe for rich_micro::pipeline::Transparency
-pub struct rich_micro::pipeline::Magnified(pub image::images::buffer::RgbaImage)
+pub struct rich_micro::pipeline::Magnified(pub rich_art::raster::Raster)
 impl rich_micro::pipeline::Magnified
 pub fn rich_micro::pipeline::Magnified::cols(&self) -> usize
 impl core::clone::Clone for rich_micro::pipeline::Magnified
@@ -779,7 +779,7 @@ impl core::panic::unwind_safe::UnwindSafe for rich_micro::pipeline::Magnified
 pub struct rich_micro::pipeline::Pipeline
 pub rich_micro::pipeline::Pipeline::anchor: rich_art::image_art::ImageAnchor
 pub rich_micro::pipeline::Pipeline::budget: rich_art::graphics::FrameBudget
-pub rich_micro::pipeline::Pipeline::cell: rich_art::graphics::CellPixels
+pub rich_micro::pipeline::Pipeline::cell: rich_plugin_api::environment::CellPixels
 pub rich_micro::pipeline::Pipeline::colors: rich_art::image_color::ImageColorMode
 pub rich_micro::pipeline::Pipeline::dither: rich_art::image_color::Dither
 pub rich_micro::pipeline::Pipeline::fit: rich_art::image_art::ImageFit
@@ -792,7 +792,7 @@ pub fn rich_micro::pipeline::Pipeline::canvas(&self) -> (u32, u32)
 pub fn rich_micro::pipeline::Pipeline::new(rich_micro::model::CellSize) -> rich_micro::pipeline::Pipeline
 pub fn rich_micro::pipeline::Pipeline::process_bytes(&self, &[u8]) -> core::result::Result<rich_micro::pipeline::Processed, rich_micro::error::MicroError>
 pub fn rich_micro::pipeline::Pipeline::process_frames(&self, &[rich_art::graphics::AnimationFrame]) -> rich_micro::pipeline::Processed
-pub fn rich_micro::pipeline::Pipeline::process_image(&self, &image::images::dynimage::DynamicImage) -> rich_micro::pipeline::Processed
+pub fn rich_micro::pipeline::Pipeline::process_image(&self, &rich_art::raster::Raster) -> rich_micro::pipeline::Processed
 pub fn rich_micro::pipeline::Pipeline::validate(&self) -> core::result::Result<(), rich_micro::error::MicroError>
 impl core::clone::Clone for rich_micro::pipeline::Pipeline
 pub fn rich_micro::pipeline::Pipeline::clone(&self) -> rich_micro::pipeline::Pipeline
@@ -810,7 +810,7 @@ impl core::marker::UnsafeUnpin for rich_micro::pipeline::Pipeline
 impl core::panic::unwind_safe::RefUnwindSafe for rich_micro::pipeline::Pipeline
 impl core::panic::unwind_safe::UnwindSafe for rich_micro::pipeline::Pipeline
 pub struct rich_micro::pipeline::Processed
-pub rich_micro::pipeline::Processed::cell: rich_art::graphics::CellPixels
+pub rich_micro::pipeline::Processed::cell: rich_plugin_api::environment::CellPixels
 pub rich_micro::pipeline::Processed::frames: alloc::vec::Vec<rich_art::graphics::AnimationFrame>
 pub rich_micro::pipeline::Processed::size: rich_micro::model::CellSize
 impl rich_micro::pipeline::Processed
@@ -818,7 +818,7 @@ pub fn rich_micro::pipeline::Processed::animated(&self) -> bool
 pub fn rich_micro::pipeline::Processed::gif(&self) -> core::result::Result<core::option::Option<alloc::vec::Vec<u8>>, rich_micro::error::MicroError>
 pub fn rich_micro::pipeline::Processed::png(&self) -> core::result::Result<alloc::vec::Vec<u8>, rich_micro::error::MicroError>
 pub fn rich_micro::pipeline::Processed::preview(&self) -> rich_micro::pipeline::Magnified
-pub fn rich_micro::pipeline::Processed::still(&self) -> &image::images::buffer::RgbaImage
+pub fn rich_micro::pipeline::Processed::still(&self) -> &rich_art::raster::Raster
 impl core::clone::Clone for rich_micro::pipeline::Processed
 pub fn rich_micro::pipeline::Processed::clone(&self) -> rich_micro::pipeline::Processed
 impl core::cmp::Eq for rich_micro::pipeline::Processed
@@ -1440,7 +1440,7 @@ pub const rich_micro::cache::ImageCache::DEFAULT_BUDGET: usize
 pub fn rich_micro::cache::ImageCache::is_empty(&self) -> bool
 pub fn rich_micro::cache::ImageCache::len(&self) -> usize
 pub fn rich_micro::cache::ImageCache::new(usize, core::option::Option<std::path::PathBuf>) -> rich_micro::cache::ImageCache
-pub fn rich_micro::cache::ImageCache::prepare(&mut self, &rich_micro::model::MicroAsset, rich_art::graphics::CellPixels, bool, &rich_micro::package::Limits) -> core::option::Option<alloc::sync::Arc<rich_micro::cache::Prepared>>
+pub fn rich_micro::cache::ImageCache::prepare(&mut self, &rich_micro::model::MicroAsset, rich_plugin_api::environment::CellPixels, bool, &rich_micro::package::Limits) -> core::option::Option<alloc::sync::Arc<rich_micro::cache::Prepared>>
 pub fn rich_micro::cache::ImageCache::used(&self) -> usize
 impl core::fmt::Debug for rich_micro::cache::ImageCache
 pub fn rich_micro::cache::ImageCache::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -1866,7 +1866,7 @@ impl<'a> core::marker::UnsafeUnpin for rich_micro::render::Placement<'a>
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for rich_micro::render::Placement<'a>
 impl<'a> core::panic::unwind_safe::UnwindSafe for rich_micro::render::Placement<'a>
 pub struct rich_micro::Prepared
-pub rich_micro::Prepared::cell: rich_art::graphics::CellPixels
+pub rich_micro::Prepared::cell: rich_plugin_api::environment::CellPixels
 pub rich_micro::Prepared::cols: usize
 pub rich_micro::Prepared::frames: alloc::vec::Vec<rich_art::graphics::AnimationFrame>
 pub rich_micro::Prepared::key: u64
@@ -1942,7 +1942,7 @@ impl core::panic::unwind_safe::UnwindSafe for rich_micro::registry::Rejected
 pub struct rich_micro::Selection
 pub rich_micro::Selection::animate: bool
 pub rich_micro::Selection::blocks_first: bool
-pub rich_micro::Selection::cell: rich_art::graphics::CellPixels
+pub rich_micro::Selection::cell: rich_plugin_api::environment::CellPixels
 pub rich_micro::Selection::cell_known: bool
 pub rich_micro::Selection::color_system: core::option::Option<rich::color::ColorSystem>
 pub rich_micro::Selection::mode: rich_micro::graphics::MicroMode
@@ -1951,7 +1951,7 @@ pub rich_micro::Selection::reason: alloc::string::String
 pub rich_micro::Selection::warning: core::option::Option<alloc::string::String>
 impl rich_micro::graphics::Selection
 pub fn rich_micro::graphics::Selection::animate(self, bool) -> rich_micro::graphics::Selection
-pub fn rich_micro::graphics::Selection::forced(rich_micro::graphics::MicroMode, rich_art::graphics::CellPixels) -> rich_micro::graphics::Selection
+pub fn rich_micro::graphics::Selection::forced(rich_micro::graphics::MicroMode, rich_plugin_api::environment::CellPixels) -> rich_micro::graphics::Selection
 pub fn rich_micro::graphics::Selection::text(&str) -> rich_micro::graphics::Selection
 impl core::clone::Clone for rich_micro::graphics::Selection
 pub fn rich_micro::graphics::Selection::clone(&self) -> rich_micro::graphics::Selection

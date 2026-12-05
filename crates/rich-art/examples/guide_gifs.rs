@@ -1,4 +1,4 @@
-//! Guide: Animated GIFs — run: cargo run -p rs-rich-art --features gif --example guide_gifs [-- --svg docs/media/guide] [--play]
+//! Guide: Animated GIFs — run: cargo run -p rs-rich-art --features animation --example guide_gifs [-- --svg docs/media/guide] [--play]
 //!
 //! Every snippet on the `docs/guide/art/gifs.md` page comes from this file,
 //! and every screenshot on it is this file's own SVG export. The GIF is drawn
@@ -9,9 +9,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use image::codecs::gif::GifEncoder;
+use image::{Delay, Frame, Rgba, RgbaImage};
 use rich::{Cell, ColorSystem, Console, Rule, Table, Text};
-use rich_art::image::codecs::gif::GifEncoder;
-use rich_art::image::{Delay, Frame, Rgba, RgbaImage};
 use rich_art::{AnimatedArt, Repeat, Stage, Until};
 
 // --8<-- [start:make-gif]

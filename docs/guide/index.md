@@ -166,7 +166,7 @@ images all rely on that.
 | | `qa` | The QA tools and the assertion macros (with `testing`). |
 | | `test-report` | JUnit and libtest result reports. |
 | | `serde` | `Serialize` for capability, accessibility and ANSI reports. |
-| `rs-rich-art` | `image`, `gif`, `sixel` | Image art, GIF playback, Sixel graphics. |
+| `rs-rich-art` | `image`, `animation`, `sixel` | Image art, GIF playback, Sixel graphics. |
 | `rs-rich-diagram` | `plugin`, `graphviz` | The `dot` fence and source renderer plugin; Graphviz's own SVG through the `dot` program. |
 | `rs-rich-cli` | `fetch`, `art`, `mermaid`, `record`, `interact`, `wasm-plugins` (default) | URLs; images, GIFs, image diffs and micro assets; Mermaid; `rich record`; the interactive commands; sandboxed WASM plugins. `lumis`, `mmdc` and `dylib-plugins` are opt-in. |
 

@@ -1051,7 +1051,7 @@ fn preview(context: &Context, request: &Request) -> Result<(), Failure> {
             "asset": asset_json(&asset, &registry),
             "mode": detected.mode.name(),
             "reason": detected.reason,
-            "cell_pixels": format!("{}x{}", cell.width, cell.height),
+            "cell_pixels": format!("{}x{}", cell.width(), cell.height()),
             "cell_known": detected.cell_known,
             "frames": prepared.as_ref().map(|p| p.frames.len()),
             "duration_ms": prepared.as_ref().map(|p| p.duration().as_millis() as u64),
@@ -1077,8 +1077,8 @@ fn preview(context: &Context, request: &Request) -> Result<(), Failure> {
             "{} ({}), cells of {}x{} pixels{}",
             detected.mode,
             detected.reason,
-            cell.width,
-            cell.height,
+            cell.width(),
+            cell.height(),
             if detected.cell_known {
                 ""
             } else {
@@ -1755,7 +1755,7 @@ mod tests {
         );
         assert_eq!(parse_transparency("flatten"), None);
         assert_eq!(
-            parse_cell("10x20").map(|c| (c.width, c.height)),
+            parse_cell("10x20").map(|c| (c.width(), c.height())),
             Some((10, 20))
         );
         assert!(parse_cell("0x20").is_none());

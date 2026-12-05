@@ -352,6 +352,8 @@ fn report_converts_to_core_capabilities_and_the_older_api() {
             .unicode(true)
             .hyperlinks(true)
             .sixel(Support::Inferred)
+            // WezTerm also speaks iTerm2's inline images (#954 item 4).
+            .iterm(Support::Inferred)
     );
     // The provenance stays on the report beside the converted capabilities.
     assert_eq!(r.color.origin, env("TERM_PROGRAM"));

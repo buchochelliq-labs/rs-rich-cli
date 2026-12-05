@@ -1,6 +1,6 @@
-#![cfg(feature = "image")]
+#![cfg(feature = "image-interop")]
+use image::{DynamicImage, Rgba, RgbaImage};
 use rich::{ColorSystem, Console, Renderable};
-use rich_art::image::{DynamicImage, Rgba, RgbaImage};
 use rich_art::{BlockArt, BrailleArt, Dither, ImageArt, ImageColorMode, ImageMode};
 fn console() -> Console {
     Console::builder()
@@ -14,7 +14,7 @@ fn console() -> Console {
 #[test]
 fn bayer_matches_fixed_palette_indices_and_rejects_unsupported_modes() {
     let image = DynamicImage::ImageRgba8(RgbaImage::from_pixel(4, 4, Rgba([128, 128, 128, 255])));
-    let art = ImageArt::new(image.clone())
+    let art = ImageArt::new(rich_art::Raster::from(image.clone()))
         .mode(ImageMode::Blocks)
         .width(4)
         .color_mode(ImageColorMode::Ansi256)
@@ -35,7 +35,7 @@ fn bayer_matches_fixed_palette_indices_and_rejects_unsupported_modes() {
     assert_eq!(segments, art.render(&c, &c.options()).unwrap());
     for mode in [ImageMode::Braille, ImageMode::Sixel] {
         assert!(
-            ImageArt::new(image.clone())
+            ImageArt::new(rich_art::Raster::from(image.clone()))
                 .mode(mode)
                 .color_mode(ImageColorMode::Ansi256)
                 .dither(Dither::Bayer4x4)
@@ -44,7 +44,7 @@ fn bayer_matches_fixed_palette_indices_and_rejects_unsupported_modes() {
         );
     }
     assert!(
-        ImageArt::new(image)
+        ImageArt::new(rich_art::Raster::from(image))
             .mode(ImageMode::Blocks)
             .dither(Dither::Bayer4x4)
             .render(&c, &c.options())
@@ -66,7 +66,7 @@ fn every_braille_dot_has_the_correct_unicode_bit_and_alpha_is_empty() {
         let mut image = RgbaImage::from_pixel(2, 4, Rgba([0, 0, 0, 255]));
         image.put_pixel(x, y, Rgba([255, 255, 255, 255]));
         assert_eq!(
-            BrailleArt::new(DynamicImage::ImageRgba8(image))
+            BrailleArt::new(rich_art::Raster::from(DynamicImage::ImageRgba8(image)))
                 .width(1)
                 .to_text(1),
             char::from_u32(0x2800 + (1 << bit)).unwrap().to_string()
@@ -74,7 +74,7 @@ fn every_braille_dot_has_the_correct_unicode_bit_and_alpha_is_empty() {
     }
     let image = RgbaImage::from_pixel(1, 3, Rgba([255, 255, 255, 0]));
     assert!(
-        BrailleArt::new(DynamicImage::ImageRgba8(image))
+        BrailleArt::new(rich_art::Raster::from(DynamicImage::ImageRgba8(image)))
             .width(1)
             .to_text(1)
             .chars()
@@ -85,13 +85,13 @@ fn every_braille_dot_has_the_correct_unicode_bit_and_alpha_is_empty() {
 fn odd_block_heights_and_transparency_keep_visible_backgrounds() {
     let image = RgbaImage::from_pixel(2, 3, Rgba([255, 0, 0, 255]));
     let c = console();
-    let segments = BlockArt::new(DynamicImage::ImageRgba8(image))
+    let segments = BlockArt::new(rich_art::Raster::from(DynamicImage::ImageRgba8(image)))
         .width(2)
         .rich_render(&c, &c.options());
     assert_eq!(segments.iter().filter(|s| s.text == "▀").count(), 4);
     let mut image = RgbaImage::from_pixel(1, 2, Rgba([255, 0, 0, 255]));
     image.put_pixel(0, 0, Rgba([255, 255, 255, 0]));
-    let segments = BlockArt::new(DynamicImage::ImageRgba8(image))
+    let segments = BlockArt::new(rich_art::Raster::from(DynamicImage::ImageRgba8(image)))
         .width(1)
         .rich_render(&c, &c.options());
     let style = segments[0].style.as_ref().unwrap();

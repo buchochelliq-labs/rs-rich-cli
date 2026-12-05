@@ -31,6 +31,53 @@ use crate::engine::NodeId;
 use crate::layout::Region;
 use crate::model::Page;
 
+/// The bounds a page's image is decoded within: 16 megapixels and
+/// 256 MiB, under rs-rich-art's defaults. A page's pictures are shrunk to
+/// at most 1536 pixels a side once decoded, so a larger one only costs
+/// memory while it decodes; several decode at once on worker threads.
+pub fn page_limits() -> rich_art::decode::DecodeLimits {
+    rich_art::decode::DecodeLimits::default()
+        .max_pixels(1 << 24)
+        .max_bytes(256 << 20)
+}
+
+/// `image` with a play mark drawn into its pixels at its bottom-left: a dark
+/// square with a white triangle, as video posters show one. Drawn into the
+/// pixels, it shows through every protocol; cells drawn over a Sixel or
+/// iTerm2 picture would be covered by it.
+pub fn play_mark(image: &rich_art::Raster) -> rich_art::Raster {
+    let mut out = image.to_rgba_image();
+    let (w, h) = out.dimensions();
+    let side = (w.min(h) / 5).clamp(8, 96);
+    let (x0, y0) = (0, h.saturating_sub(side));
+    for y in y0..h {
+        for x in x0..(x0 + side).min(w) {
+            // The square, darkening what is under it.
+            let pixel = out.get_pixel_mut(x, y);
+            for channel in &mut pixel.0[..3] {
+                *channel = (u16::from(*channel) * 2 / 10) as u8;
+            }
+            pixel.0[3] = 255;
+            // The triangle, pointing right, in its middle half.
+            let (u, v) = (
+                f64::from(x - x0) / f64::from(side),
+                f64::from(y - y0) / f64::from(side),
+            );
+            let tip = 0.75 - (v - 0.5).abs() * 1.0;
+            if (0.3..=0.75).contains(&u) && (0.25..=0.75).contains(&v) && u <= 0.3 + tip - 0.25 {
+                pixel.0 = [255, 255, 255, 255];
+            }
+        }
+    }
+    rich_art::Raster::from(out)
+}
+
+/// Whether the terminal is at the far end of an SSH link
+/// (`SSH_CONNECTION` or `SSH_TTY` set).
+pub fn over_ssh() -> bool {
+    std::env::var_os("SSH_CONNECTION").is_some() || std::env::var_os("SSH_TTY").is_some()
+}
+
 /// The protocol pictures are drawn with for `images`.
 pub fn pixels(images: Images) -> Pixels {
     match images {
@@ -307,7 +354,7 @@ impl Motion {
 
     /// Select the physical cell size used to estimate animated frame costs.
     pub fn set_cell_pixels(&mut self, cell: rich_art::graphics::CellPixels) {
-        self.cell = rich_art::graphics::CellPixels::new(cell.width, cell.height);
+        self.cell = cell;
     }
 
     /// The projection is hidden: release unshown reservations while keeping
@@ -489,16 +536,28 @@ impl Motion {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_play_mark_is_drawn_into_the_pixels() {
+        let poster = rich_art::Raster::filled(100, 50, [200, 100, 50, 255]);
+        let marked = super::play_mark(&poster);
+        // Its top right is untouched; its bottom left is darkened, with
+        // white in the middle of the mark.
+        assert_eq!(marked.pixel(99, 0), Some([200, 100, 50, 255]));
+        assert_eq!(marked.pixel(0, 49), Some([40, 20, 10, 255]));
+        assert_eq!(marked.pixel(4, 45), Some([255, 255, 255, 255]));
+        assert_eq!(marked.dimensions(), (100, 50));
+    }
+
     use super::*;
+    use image::{Rgba, RgbaImage};
     use rich_art::graphics::AnimationFrame;
-    use rich_art::image::{Rgba, RgbaImage};
     use std::time::Duration;
 
     #[test]
     fn cells_reuse_matching_metrics_and_rebuild_for_changed_aspect() {
-        let picture = Picture::new(rich_art::image::DynamicImage::ImageRgba8(
+        let picture = Picture::new(rich_art::Raster::from(image::DynamicImage::ImageRgba8(
             RgbaImage::from_fn(12, 8, |x, _| Rgba([(x * 20) as u8, 0, 0, 255])),
-        ));
+        )));
         let console = rich::Console::builder().width(4).build();
         let cache = Cells::default();
         let normal = cache.of_with_metrics(&console, &picture, Pixels::Cells, 4, 4, Some((8, 16)));
@@ -513,7 +572,11 @@ mod tests {
         Picture::animated(
             (0..4u8)
                 .map(|k| AnimationFrame {
-                    image: RgbaImage::from_pixel(16, 16, Rgba([k * 60, 0, 0, 255])),
+                    image: rich_art::Raster::from(RgbaImage::from_pixel(
+                        16,
+                        16,
+                        Rgba([k * 60, 0, 0, 255]),
+                    )),
                     delay: Duration::from_millis(50),
                 })
                 .collect(),
@@ -1084,9 +1147,9 @@ mod tests {
     fn a_picture_is_spliced_into_its_rows() {
         let console = rich::Console::builder().width(20).build();
         let cells = Cells::default();
-        let picture = Picture::new(rich_art::image::DynamicImage::ImageRgba8(
+        let picture = Picture::new(rich_art::Raster::from(image::DynamicImage::ImageRgba8(
             RgbaImage::from_pixel(8, 8, Rgba([255, 0, 0, 255])),
-        ));
+        )));
         let region = Region {
             row: 0,
             column: 4,

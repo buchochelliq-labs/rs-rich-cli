@@ -1,4 +1,4 @@
-//! Print a [`rich_art::imagediff`] report as JSON, for comparison against the
+//! Print a [`rich_art::diff`] report as JSON, for comparison against the
 //! Python oracle (`scripts/image_diff.py` on the branch of PR #41).
 //!
 //! ```bash
@@ -8,7 +8,7 @@
 //! The field names and rounding deliberately match the oracle's `*.json`
 //! sidecar so the two can be diffed directly.
 
-use rich_art::imagediff::{DiffSettings, diff};
+use rich_art::{DiffSettings, diff};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -17,18 +17,16 @@ fn main() {
         std::process::exit(2);
     }
 
-    let settings = DiffSettings {
-        blur: args.get(2).and_then(|s| s.parse().ok()).unwrap_or(6.0),
-        threshold: args.get(3).and_then(|s| s.parse().ok()).unwrap_or(60.0),
-        open_kernel: args.get(4).and_then(|s| s.parse().ok()).unwrap_or(11),
-        ..DiffSettings::default()
-    };
+    let settings = DiffSettings::default()
+        .blur(args.get(2).and_then(|s| s.parse().ok()).unwrap_or(6.0))
+        .threshold(args.get(3).and_then(|s| s.parse().ok()).unwrap_or(60.0))
+        .open_kernel(args.get(4).and_then(|s| s.parse().ok()).unwrap_or(11));
 
-    let before = image::open(&args[0]).unwrap_or_else(|e| {
+    let before = rich_art::Raster::open(&args[0]).unwrap_or_else(|e| {
         eprintln!("cannot open {}: {e}", args[0]);
         std::process::exit(1);
     });
-    let after = image::open(&args[1]).unwrap_or_else(|e| {
+    let after = rich_art::Raster::open(&args[1]).unwrap_or_else(|e| {
         eprintln!("cannot open {}: {e}", args[1]);
         std::process::exit(1);
     });

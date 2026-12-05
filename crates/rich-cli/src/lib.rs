@@ -6080,24 +6080,19 @@ fn run_text_diff(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
 /// The directory check reached the plain read path but not this one, so
 /// `rich --diff a.png somedir` still reported "Access is denied".
 #[cfg(feature = "art")]
-fn open_image_path(path: &str) -> Result<rich_art::image::DynamicImage, String> {
+fn open_image_path(path: &str) -> Result<rich_art::Raster, String> {
     if fs_path(path).is_dir() {
         return Err(format!("cannot read {path}: is a directory, not a file"));
     }
-    match rich_art::image::open(fs_path(path)) {
+    match rich_art::Raster::open(fs_path(path)) {
         Ok(image) => Ok(image),
         Err(err) => {
-            use rich_art::image::error::{ImageFormatHint, UnsupportedErrorKind};
-            let hint = match &err {
-                rich_art::image::ImageError::Unsupported(error) => match error.kind() {
-                    UnsupportedErrorKind::Format(ImageFormatHint::PathExtension(ext)) => {
-                        Some(format!(
-                            "unsupported image extension {}; use a supported image format such as PNG, JPEG, GIF or WebP",
-                            ext.display()
-                        ))
-                    }
-                    _ => None,
-                },
+            // A file whose extension names no format this build reads.
+            let hint = match (&err, std::path::Path::new(path).extension()) {
+                (rich_art::decode::DecodeError::Format(_), Some(ext)) => Some(format!(
+                    "unsupported image extension {}; use a supported image format such as PNG, JPEG, GIF or WebP",
+                    ext.display()
+                )),
                 _ => None,
             };
             Err(format!(
@@ -6129,12 +6124,13 @@ fn to_art_image_mode(mode: ImageMode) -> rich_art::ImageMode {
 }
 
 /// What `--image-mode auto` may draw with on this console, and the cell
-/// size the Kitty and iTerm2 modes fit to: rs-rich-ext's
-/// [`GraphicsEnvironment`](rich_ext::graphics::GraphicsEnvironment) (the
-/// protocol found or set with `RICH_GRAPHICS`, the cell size from the
-/// window, `RICH_CELL_PIXELS` or a `CSI 16 t` query), with Sixel from the
-/// heuristic `--image` has always used. `None` off a terminal or with
-/// `--image-mode` naming a character mode: nothing to detect, and no query.
+/// size the Kitty and iTerm2 modes fit to: rs-rich-ext's capability report
+/// for the console (the protocols found or set with `RICH_GRAPHICS` /
+/// `RICH_SIXEL`, by the one detector's rules), with the cell size from the
+/// window, `RICH_CELL_PIXELS` or a `CSI 16 t` query
+/// ([`GraphicsEnvironment::system`](rich_ext::graphics::GraphicsEnvironment::system)).
+/// `None` off a terminal or with `--image-mode` naming a character mode:
+/// nothing to detect, and no query.
 ///
 /// An explicit `--image-mode kitty` or `iterm` inside tmux or GNU screen
 /// says on stderr that passthrough is not attempted.
@@ -6142,8 +6138,7 @@ fn to_art_image_mode(mode: ImageMode) -> rich_art::ImageMode {
 fn image_graphics(
     cli: &Cli,
     console: &Console,
-) -> Option<(rich_art::RenderCapabilities, rich_art::graphics::CellPixels)> {
-    use rich_ext::capabilities::Graphics;
+) -> Option<rich_ext::environment::TargetCapabilities> {
     if !console.is_terminal()
         || !matches!(
             cli.image_mode,
@@ -6165,20 +6160,13 @@ fn image_graphics(
         );
     }
     let environment = rich_ext::graphics::GraphicsEnvironment::system();
-    let capabilities = rich_art::RenderCapabilities {
-        color: console.color_system().is_some() && !console.no_color() && !cli.no_color,
-        sixel_supported: rich_art::sixel::is_probably_supported(),
-        kitty_supported: environment.graphics.value == Graphics::Kitty,
-        iterm_supported: environment.graphics.value == Graphics::Iterm,
-    };
-    let cell = environment
-        .cell_pixels
-        .value
-        .map(|cell| {
-            rich_art::graphics::CellPixels::new(u32::from(cell.width), u32::from(cell.height))
-        })
-        .unwrap_or_default();
-    Some((capabilities, cell))
+    let mut capabilities = render_target::observe(console, &Default::default())
+        .to_target_capabilities()
+        .cell_pixels(environment.cell_pixels.value);
+    if cli.no_color {
+        capabilities.color_system = None;
+    }
+    Some(capabilities)
 }
 
 /// Render one still image through rich-art's [`rich_art::ImageArt`] facade.
@@ -6204,7 +6192,7 @@ fn run_image(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
         if let Err(err) = std::io::stdin().read_to_end(&mut buffer) {
             return fail(cli, ExitClass::Input, format!("cannot read stdin: {err}"));
         }
-        match rich_art::image::load_from_memory(&buffer) {
+        match rich_art::Raster::decode(&buffer) {
             Ok(image) => image,
             Err(err) => {
                 return fail(
@@ -6223,25 +6211,26 @@ fn run_image(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
 
     let width = cli.width.unwrap_or_else(|| console.width());
     let mut art = ImageArt::new(image)
-        .transforms(rich_art::ImageTransforms {
-            rotation: match cli.image_rotate {
-                Some(90) => rich_art::Rotation::Clockwise90,
-                Some(180) => rich_art::Rotation::Clockwise180,
-                Some(270) => rich_art::Rotation::Clockwise270,
-                _ => rich_art::Rotation::None,
-            },
-            flip_horizontal: cli.image_flip_horizontal,
-            flip_vertical: cli.image_flip_vertical,
-            grayscale: cli.image_grayscale,
-            brightness: cli.image_brightness.unwrap_or(1.0),
-            contrast: cli.image_contrast.unwrap_or(1.0),
-            gamma: cli.image_gamma.unwrap_or(1.0),
-        })
+        .transforms(
+            rich_art::ImageTransforms::default()
+                .rotation(match cli.image_rotate {
+                    Some(90) => rich_art::Rotation::Clockwise90,
+                    Some(180) => rich_art::Rotation::Clockwise180,
+                    Some(270) => rich_art::Rotation::Clockwise270,
+                    _ => rich_art::Rotation::None,
+                })
+                .flip_horizontal(cli.image_flip_horizontal)
+                .flip_vertical(cli.image_flip_vertical)
+                .grayscale(cli.image_grayscale)
+                .brightness(cli.image_brightness.unwrap_or(1.0))
+                .contrast(cli.image_contrast.unwrap_or(1.0))
+                .gamma(cli.image_gamma.unwrap_or(1.0)),
+        )
         .mode(to_art_image_mode(cli.image_mode))
         .width(width)
         .color(!cli.no_color);
-    if let Some((capabilities, cell)) = image_graphics(cli, console) {
-        art = art.capabilities(capabilities).cell_pixels(cell);
+    if let Some(capabilities) = image_graphics(cli, console) {
+        art = art.capabilities(capabilities);
     }
     if let Some(height) = cli.height {
         art = art.height(height);
@@ -6354,8 +6343,8 @@ fn run_image(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
 #[cfg(feature = "art")]
 fn run_diff(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
     use rich::Table;
-    use rich_art::imagediff::{DiffSettings, diff};
     use rich_art::{AsciiArt, BlockArt, BrailleArt, SixelArt};
+    use rich_art::{DiffSettings, diff};
 
     let (before_path, after_path) = (&cli.resources[0], &cli.resources[1]);
     let before = match open_image_path(before_path) {
@@ -6409,17 +6398,23 @@ fn run_diff(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
                     "rich: auto image mode has no terminal colour, drawing the diff as ASCII instead"
                 );
             }
-            let found = graphics.map(|(caps, _)| caps).unwrap_or_default();
+            // rs-rich-art's own choice (`ImageMode::resolve`) over the
+            // detector's capabilities: Kitty, iTerm2, Sixel, then blocks.
+            let found = graphics
+                .unwrap_or_default()
+                .color_system(has_color.then_some(ColorSystem::Truecolor));
             mode = if !has_color {
                 ImageMode::Ascii
-            } else if is_terminal && found.kitty_supported {
-                ImageMode::Kitty
-            } else if is_terminal && found.iterm_supported {
-                ImageMode::Iterm
-            } else if is_terminal && rich_art::sixel::is_probably_supported() {
-                ImageMode::Sixel
-            } else {
+            } else if !is_terminal {
                 ImageMode::Blocks
+            } else {
+                match rich_art::ImageMode::Auto.resolve(found) {
+                    rich_art::ImageMode::Kitty => ImageMode::Kitty,
+                    rich_art::ImageMode::Iterm => ImageMode::Iterm,
+                    rich_art::ImageMode::Sixel => ImageMode::Sixel,
+                    rich_art::ImageMode::Ascii => ImageMode::Ascii,
+                    _ => ImageMode::Blocks,
+                }
             };
         }
 
@@ -6492,8 +6487,8 @@ fn run_diff(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
                     .mode(to_art_image_mode(mode))
                     .width(width)
                     .max_height(rows_cap);
-                if let Some((capabilities, cell)) = graphics {
-                    art = art.capabilities(capabilities).cell_pixels(cell);
+                if let Some(capabilities) = graphics {
+                    art = art.capabilities(capabilities);
                 }
                 // As with Sixel: the report must stay useful when the
                 // picture cannot be drawn (a 16-colour console for Kitty).

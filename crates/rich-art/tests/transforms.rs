@@ -1,23 +1,20 @@
-#![cfg(feature = "image")]
+#![cfg(feature = "image-interop")]
 use rich::{ColorSystem, Console};
 use rich_art::{ImageArt, ImageFit, ImageMode, ImageTransforms};
 #[test]
 fn grayscale_contain_padding_and_transparent_pixels_have_equal_channels() {
-    let image = rich_art::image::DynamicImage::ImageRgba8(rich_art::image::RgbaImage::from_pixel(
+    let image = image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
         4,
         1,
-        rich_art::image::Rgba([0, 255, 0, 0]),
+        image::Rgba([0, 255, 0, 0]),
     ));
-    let art = ImageArt::new(image)
+    let art = ImageArt::new(rich_art::Raster::from(image))
         .mode(ImageMode::Blocks)
         .width(4)
         .height(3)
         .fit(ImageFit::Contain)
         .background([255, 0, 0])
-        .transforms(ImageTransforms {
-            grayscale: true,
-            ..Default::default()
-        });
+        .transforms(ImageTransforms::default().grayscale(true));
     let c = Console::builder()
         .width(4)
         .height(3)

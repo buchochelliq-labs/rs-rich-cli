@@ -82,7 +82,9 @@ impl InlineResources {
                             bytes.len()
                         ));
                     }
-                    let picture = Picture::decode_animated(&bytes).ok()?;
+                    let picture =
+                        Picture::decode_animated_with(&bytes, &crate::pictures::page_limits())
+                            .ok()?;
                     if retained_bytes(&picture) > 16 << 20 {
                         return None;
                     }
@@ -152,9 +154,12 @@ impl Drop for InlineResources {
     }
 }
 pub(crate) fn retained_bytes(p: &Picture) -> usize {
-    p.image().as_bytes().len()
+    p.image().as_dynamic_image().as_bytes().len()
         + p.frames().map_or(0, |frames| {
-            frames.iter().map(|f| f.image.as_raw().len()).sum::<usize>()
+            frames
+                .iter()
+                .map(|f| f.image.as_dynamic_image().as_bytes().len())
+                .sum::<usize>()
         })
 }
 

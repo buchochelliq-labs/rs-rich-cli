@@ -1,0 +1,53 @@
+# The graphics detection table: one environment per row, and what the
+# detector reports for each protocol. rs-rich-ext's detector
+# (`Capabilities::detect`, through `Report::to_target_capabilities`) and
+# rs-rich-art's fallback for a console without a render environment are
+# both checked against it (rich-ext's tests/graphics_detection.rs,
+# rich-art's src/detect.rs), so the two agree.
+#
+# Columns, tab-separated: whether stdout is a terminal (`yes`/`no`); the
+# environment as space-separated NAME=value pairs (`-` for none); then
+# Sixel, Kitty and iTerm2 support: `no`, `inferred` or `confirmed`.
+yes	-	no	no	no
+no	TERM=xterm-kitty	no	no	no
+yes	TERM=xterm-kitty	no	inferred	no
+yes	TERM=XTERM-KITTY	no	inferred	no
+yes	KITTY_WINDOW_ID=1	no	inferred	no
+yes	KITTY_WINDOW_ID=	no	no	no
+yes	TERM_PROGRAM=ghostty	no	inferred	no
+yes	TERM=xterm-ghostty	no	inferred	no
+yes	TERM_PROGRAM=iTerm.app	no	no	inferred
+yes	TERM_PROGRAM=WezTerm	inferred	no	inferred
+yes	WT_SESSION=1	inferred	no	no
+yes	TERM=foot	inferred	no	no
+yes	TERM=foot-extra	inferred	no	no
+yes	TERM=mlterm	inferred	no	no
+yes	TERM=xterm-sixel	inferred	no	no
+yes	TERM_PROGRAM=mintty	inferred	no	no
+yes	TERM_PROGRAM=vscode	no	no	no
+yes	TERM=xterm-256color	no	no	no
+yes	TERM=dumb	no	no	no
+no	WT_SESSION=1	no	no	no
+yes	TMUX=/tmp/tmux-1000/default,1,0 WT_SESSION=1	no	no	no
+yes	TMUX=/tmp/tmux-1000/default,1,0 TERM=foot	no	no	no
+yes	STY=1.pts-0.host TERM=foot	no	no	no
+yes	TMUX=/tmp/tmux-1000/default,1,0 TERM=xterm-kitty	no	no	no
+yes	TMUX=/tmp/tmux-1000/default,1,0 TERM_PROGRAM=WezTerm	no	no	no
+yes	TMUX=/tmp/tmux-1000/default,1,0 RICH_GRAPHICS=sixel	confirmed	no	no
+yes	TMUX=/tmp/tmux-1000/default,1,0 RICH_SIXEL=1	confirmed	no	no
+yes	RICH_GRAPHICS=kitty	no	confirmed	no
+yes	RICH_GRAPHICS=Kitty	no	confirmed	no
+no	RICH_GRAPHICS=kitty	no	confirmed	no
+yes	RICH_GRAPHICS=iterm	no	no	confirmed
+yes	RICH_GRAPHICS=iterm2	no	no	confirmed
+yes	RICH_GRAPHICS=sixel TERM=xterm-kitty	confirmed	no	no
+yes	RICH_GRAPHICS=none TERM=xterm-kitty	no	no	no
+yes	RICH_GRAPHICS=off WT_SESSION=1	no	no	no
+yes	RICH_GRAPHICS=bogus TERM=xterm-kitty	no	inferred	no
+yes	RICH_SIXEL=1	confirmed	no	no
+yes	RICH_SIXEL=yes	confirmed	no	no
+no	RICH_SIXEL=1	confirmed	no	no
+yes	RICH_SIXEL=0 WT_SESSION=1	no	no	no
+yes	RICH_SIXEL=0 TERM=xterm-kitty	no	no	no
+yes	RICH_SIXEL=maybe TERM=foot	inferred	no	no
+yes	RICH_GRAPHICS=kitty RICH_SIXEL=1	no	confirmed	no

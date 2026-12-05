@@ -1,7 +1,7 @@
 #![cfg(feature = "art")]
 
+use image::{DynamicImage, Rgba, RgbaImage};
 use intuituive::{ImageFit, ImageView, Picture, Pixels};
-use rich_art::image::{DynamicImage, Rgba, RgbaImage};
 use rich_art::picture::PictureTag;
 use rich_ext::qa::profile::{AllocStats, CountingAllocator};
 
@@ -11,10 +11,8 @@ static ALLOC: CountingAllocator = CountingAllocator::system();
 #[test]
 fn native_provenance_keeps_exact_cells_with_bounded_construction_allocations() {
     let console = rich::Console::builder().width(80).build();
-    let picture = Picture::new(DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-        160,
-        96,
-        Rgba([31, 72, 113, 255]),
+    let picture = Picture::new(rich_art::Raster::from(DynamicImage::ImageRgba8(
+        RgbaImage::from_pixel(160, 96, Rgba([31, 72, 113, 255])),
     )));
     let view = ImageView::new()
         .fit(ImageFit::Stretch)
@@ -54,7 +52,7 @@ fn native_provenance_keeps_exact_cells_with_bounded_construction_allocations() {
             let expected = plain.style.clone().unwrap_or_default().combine(
                 &tag.style_at(column).combine(&rich::Style::from_meta(
                     [(
-                        "intuituive.image.background",
+                        "rich_art.picture.background",
                         rich::style::MetaValue::List(
                             [11, 22, 33].map(rich::style::MetaValue::Int).to_vec(),
                         ),

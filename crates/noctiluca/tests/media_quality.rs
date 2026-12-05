@@ -457,7 +457,7 @@ fn legacy_resource_only_engine_keeps_inline_pictures_after_publishing_text() {
             .filter_map(|s| s.style.as_ref().and_then(rich_art::picture::PictureTag::of))
             .any(|tag| {
                 rich_intuituive::Picture::find(tag.id, tag.version)
-                    .is_some_and(|p| p.image().to_rgba8().get_pixel(0, 0).0 == [210, 33, 88, 255])
+                    .is_some_and(|p| p.image().pixel(0, 0) == Some([210, 33, 88, 255]))
             });
         if shown {
             break;

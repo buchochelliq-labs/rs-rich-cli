@@ -1,15 +1,15 @@
 #![cfg(feature = "art")]
 
+use image::{DynamicImage, Rgba, RgbaImage};
 use intuituive::{ImageFit, ImageView, Picture, Pixels, image_graphics};
 use rich::Segment;
-use rich_art::image::{DynamicImage, Rgba, RgbaImage};
 use rich_ext::frame::{Frame, plan_graphics as plan};
 
 fn picture() -> Picture {
-    Picture::new(DynamicImage::ImageRgba8(RgbaImage::from_fn(
-        64,
-        64,
-        |x, y| Rgba([(x * 3) as u8, (y * 3) as u8, (x + y) as u8, 255]),
+    Picture::new(rich_art::Raster::from(DynamicImage::ImageRgba8(
+        RgbaImage::from_fn(64, 64, |x, y| {
+            Rgba([(x * 3) as u8, (y * 3) as u8, (x + y) as u8, 255])
+        }),
     )))
 }
 fn scene(picture: &Picture, pixels: Pixels, hide: impl Fn(usize, usize) -> bool) -> Frame {
@@ -232,16 +232,9 @@ fn kitty_competing_fits_reupload_when_returning_to_one_view() {
 fn legacy_tags_only_accept_whole_width_and_missing_pictures_fall_back() {
     use rich_art::picture::PictureTag;
     let picture = picture();
-    let mut tag = PictureTag {
-        id: picture.id(),
-        version: picture.version(),
-        cols: 8,
-        rows: 2,
-        row: 0,
-        pixels: Pixels::Iterm,
-        fit: Some(ImageFit::Stretch),
-        anchor: intuituive::ImageAnchor::Center,
-    };
+    let mut tag = PictureTag::new(picture.id(), picture.version(), 8, 2, 0, Pixels::Iterm)
+        .fit(Some(ImageFit::Stretch))
+        .anchor(intuituive::ImageAnchor::Center);
     let source = image_graphics();
     let whole = Frame::from_segments(&[Segment::new("abcdefgh", Some(tag.style()))]);
     assert_eq!(source.placements(&whole).len(), 1);
@@ -270,10 +263,8 @@ fn legacy_tags_only_accept_whole_width_and_missing_pictures_fall_back() {
 
 #[test]
 fn background_provenance_changes_native_graphic_identity() {
-    let translucent = Picture::new(DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-        64,
-        64,
-        Rgba([9, 9, 9, 128]),
+    let translucent = Picture::new(rich_art::Raster::from(DynamicImage::ImageRgba8(
+        RgbaImage::from_pixel(64, 64, Rgba([9, 9, 9, 128])),
     )));
     for picture in [picture(), picture().bound(false), translucent] {
         let console = rich::Console::builder().width(8).build();
@@ -531,7 +522,7 @@ fn driver_four_moves_count_actual_protocol_work() {
                 Pixels::Kitty => output.matches("a=T,").count(),
                 Pixels::Sixel => output.matches("\x1bP").count(),
                 Pixels::Iterm => output.matches("]1337;").count(),
-                Pixels::Cells => 0,
+                _ => 0,
             };
         }
         let bytes = picture_bytes(id) - before;
@@ -591,11 +582,11 @@ fn restricted_kitty_first_paint_is_static() {
     use rich_art::graphics::AnimationFrame;
     let picture = Picture::animated(vec![
         AnimationFrame {
-            image: RgbaImage::from_pixel(8, 8, Rgba([255, 0, 0, 255])),
+            image: rich_art::Raster::from(RgbaImage::from_pixel(8, 8, Rgba([255, 0, 0, 255]))),
             delay: std::time::Duration::from_millis(50),
         },
         AnimationFrame {
-            image: RgbaImage::from_pixel(8, 8, Rgba([0, 0, 255, 255])),
+            image: rich_art::Raster::from(RgbaImage::from_pixel(8, 8, Rgba([0, 0, 255, 255]))),
             delay: std::time::Duration::from_millis(50),
         },
     ])
@@ -633,10 +624,8 @@ fn concurrent_fitted_and_versioned_views_have_matching_distinct_upload_ids() {
         intuituive::PixelFormats::cells().with(Pixels::Kitty),
     );
     let original = presentation.picture(&picture());
-    let next = original.next(DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-        64,
-        64,
-        Rgba([0, 0, 255, 255]),
+    let next = original.next(rich_art::Raster::from(DynamicImage::ImageRgba8(
+        RgbaImage::from_pixel(64, 64, Rgba([0, 0, 255, 255])),
     )));
     let console = rich::Console::builder()
         .width(8)
@@ -731,10 +720,8 @@ fn bound_public_widget_updates_pixels_and_retires_resources_each_frame() {
     let initial_bytes = intuituive::picture_bytes(logical);
     for seq in 0..160u8 {
         let rgb = [seq, 70, 200];
-        let next = previous.next(DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-            2,
-            2,
-            Rgba([rgb[0], rgb[1], rgb[2], 255]),
+        let next = previous.next(rich_art::Raster::from(DynamicImage::ImageRgba8(
+            RgbaImage::from_pixel(2, 2, Rgba([rgb[0], rgb[1], rgb[2], 255])),
         )));
         handle.get().unwrap().set(Some(policy.picture(&next)));
         previous = next;
@@ -803,13 +790,9 @@ fn bound_prebuilt_lines_and_held_placements_survive_eviction_and_release() {
         .parse::<u32>()
         .unwrap();
     for n in 0..140 {
-        let other = policy.picture(
-            &picture.next(DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-                2,
-                2,
-                Rgba([n, 0, 0, 255]),
-            ))),
-        );
+        let other = policy.picture(&picture.next(rich_art::Raster::from(
+            DynamicImage::ImageRgba8(RgbaImage::from_pixel(2, 2, Rgba([n, 0, 0, 255]))),
+        )));
         let current = source.placements(&scene(&other, Pixels::Kitty, |_, _| false));
         let mut retained = current;
         retained.extend(held.clone());
@@ -1158,16 +1141,9 @@ fn borrowed_legacy_runs_keep_full_width_and_missing_provenance_fallback() {
     let picture = picture();
     let source = image_graphics();
     for pixels in [Pixels::Iterm, Pixels::Sixel] {
-        let tag = PictureTag {
-            id: picture.id(),
-            version: picture.version(),
-            cols: 8,
-            rows: 2,
-            row: 0,
-            pixels,
-            fit: Some(ImageFit::Stretch),
-            anchor: intuituive::ImageAnchor::Center,
-        };
+        let tag = PictureTag::new(picture.id(), picture.version(), 8, 2, 0, pixels)
+            .fit(Some(ImageFit::Stretch))
+            .anchor(intuituive::ImageAnchor::Center);
         let mut screen = Screen::new(8, 2);
         for text in ["abcdefgh", "漢字abcd"] {
             screen.write_lines(
@@ -1190,9 +1166,10 @@ fn borrowed_legacy_runs_keep_full_width_and_missing_provenance_fallback() {
             ]],
         );
         assert!(assert_screen_parity(source.as_ref(), &screen, None).is_empty());
-        let missing = PictureTag {
-            version: u32::MAX,
-            ..tag
+        let missing = {
+            let mut value = tag;
+            value.version = u32::MAX;
+            value
         };
         screen.write_lines(
             screen.area(),

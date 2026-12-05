@@ -9,9 +9,9 @@
 //! overwritten like any other cell, and costs nothing to show again.
 //!
 //! - [`transmit`] sends a PNG and makes its virtual placement;
-//!   [`transmit_rgba`] and [`transmit_rgb`] send raw pixels, with no PNG
-//!   encode, and [`transmit_raw`] does so with a placement id and zlib
-//!   compression as asked;
+//!   [`transmit_raw`] sends raw RGB or RGBA pixels, with no PNG encode (a
+//!   live frame, where a PNG encode per frame costs more than the bytes it
+//!   saves), with a placement id and zlib compression as asked;
 //!   [`transmit_animation`] adds frames and starts Kitty's own playback.
 //! - [`placeholder_row`] is the text of one row of cells, and
 //!   [`id_color`] the colour those cells must be printed in.
@@ -20,6 +20,16 @@
 //!
 //! Every command carries `q=2`, so the terminal sends no replies back into
 //! the program's input.
+//!
+//! # What is promised
+//!
+//! The protocol and its documented keys: Unicode placeholders (`U=1`),
+//! virtual placements of `c × r` cells, `q=2`, the image ids
+//! [`id_color`] encodes, raw formats `f=24`/`f=32` and PNG `f=100`. The
+//! exact bytes (chunking, key order, compression) may change in a minor
+//! release; the byte-for-byte tests are change detectors, not the
+//! promise. Every payload is base64, so no caller string reaches the
+//! terminal unencoded.
 //!
 //! Requires the `kitty` feature.
 
@@ -38,7 +48,7 @@ const CHUNK: usize = 4096;
 /// Kitty's row and column diacritics, in order: the *n*th encodes *n*.
 /// From kitty's `gen/rowcolumn-diacritics.txt`.
 #[rustfmt::skip]
-pub const DIACRITICS: [char; 297] = [
+pub const DIACRITICS: &[char] = &[
     '\u{0305}', '\u{030D}', '\u{030E}', '\u{0310}', '\u{0312}', '\u{033D}', '\u{033E}', '\u{033F}',
     '\u{0346}', '\u{034A}', '\u{034B}', '\u{034C}', '\u{0350}', '\u{0351}', '\u{0352}', '\u{0357}',
     '\u{035B}', '\u{0363}', '\u{0364}', '\u{0365}', '\u{0366}', '\u{0367}', '\u{0368}', '\u{0369}',
@@ -149,43 +159,9 @@ pub fn transmit(id: u32, png: &[u8], cols: usize, rows: usize) -> String {
     )
 }
 
-/// Transmit raw RGBA pixels, `width` x `height`, as image `id` (`f=32`, no
-/// PNG encode) and give it a virtual placement of `cols × rows` cells, for
-/// placeholder cells to show: a live frame (video, an emulator's screen)
-/// sent many times a second, where a PNG encode per frame costs more than
-/// the bytes it saves. Sending it again under the same id replaces it.
-pub fn transmit_rgba(
-    id: u32,
-    rgba: &[u8],
-    width: u32,
-    height: u32,
-    cols: usize,
-    rows: usize,
-) -> String {
-    command(
-        &format!("a=T,U=1,f=32,s={width},v={height},t=d,i={id},c={cols},r={rows},q=2"),
-        rgba,
-    )
-}
-
-/// Transmit raw RGB pixels, `width` x `height`, as image `id` (`f=24`):
-/// [`transmit_rgba`] for a frame with no alpha, a quarter fewer bytes.
-pub fn transmit_rgb(
-    id: u32,
-    rgb: &[u8],
-    width: u32,
-    height: u32,
-    cols: usize,
-    rows: usize,
-) -> String {
-    transmit_raw(
-        &RawImage::new(RawFormat::Rgb, rgb, width, height),
-        &Transmit::new(id, cols, rows),
-    )
-}
-
 /// How raw pixels are laid out: three bytes a pixel or four.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RawFormat {
     /// Red, green, blue (`f=24`).
     Rgb,
@@ -212,6 +188,7 @@ impl RawFormat {
 
 /// Raw pixels to transmit: their layout, the bytes, and the size.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct RawImage<'a> {
     /// How the bytes are laid out.
     pub format: RawFormat,
@@ -240,6 +217,7 @@ impl<'a> RawImage<'a> {
 /// the pixels are zlib-compressed (`o=z`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is used"]
+#[non_exhaustive]
 pub struct Transmit {
     /// The image id (`i`).
     pub id: u32,
@@ -251,6 +229,26 @@ pub struct Transmit {
     pub rows: usize,
     /// Whether the pixels are zlib-compressed (`o=z`).
     pub compress: bool,
+}
+
+impl Transmit {
+    /// Set `id`: the image id (`i`).
+    pub fn id(mut self, id: u32) -> Self {
+        self.id = id;
+        self
+    }
+
+    /// Set `cols`: the virtual placement's width in cells.
+    pub fn cols(mut self, cols: usize) -> Self {
+        self.cols = cols;
+        self
+    }
+
+    /// Set `rows`: the virtual placement's height in cells.
+    pub fn rows(mut self, rows: usize) -> Self {
+        self.rows = rows;
+        self
+    }
 }
 
 impl Transmit {
@@ -451,7 +449,6 @@ mod tests {
         assert_eq!(plain.matches("\x1b_G").count(), 2);
         assert!(plain.contains("\x1b_Gm=0;"));
         assert_eq!(payload(&plain), rgba);
-        assert_eq!(plain, transmit_rgba(5, &rgba, 40, 30, 10, 4));
 
         let packed = transmit_raw(&image, &Transmit::new(5, 10, 4).placement(9).compress(true));
         assert!(packed.starts_with("\x1b_Ga=T,U=1,f=32,s=40,v=30,o=z,t=d,i=5,p=9,c=10,r=4,q=2,"));
@@ -462,7 +459,10 @@ mod tests {
         assert_eq!(back, rgba);
 
         let rgb = vec![7u8; 3 * 3 * 3];
-        let out = transmit_rgb(2, &rgb, 3, 3, 1, 1);
+        let out = transmit_raw(
+            &RawImage::new(RawFormat::Rgb, &rgb, 3, 3),
+            &Transmit::new(2, 1, 1),
+        );
         assert!(out.starts_with("\x1b_Ga=T,U=1,f=24,s=3,v=3,t=d,i=2,c=1,r=1,q=2,m=0;"));
         assert_eq!(payload(&out), rgb);
     }
@@ -471,7 +471,7 @@ mod tests {
     fn animations_add_frames_and_loop() {
         use image::{Rgba, RgbaImage};
         let frame = |c: u8, ms| AnimationFrame {
-            image: RgbaImage::from_pixel(2, 2, Rgba([c, 0, 0, 255])),
+            image: crate::Raster::from_rgba8(RgbaImage::from_pixel(2, 2, Rgba([c, 0, 0, 255]))),
             delay: Duration::from_millis(ms),
         };
         let out = transmit_animation(9, &[frame(1, 100), frame(2, 150)], 2, 1).unwrap();

@@ -1,7 +1,7 @@
 //! A single, reusable picker across the image-art backends.
 //!
 //! [`AsciiArt`](crate::ascii::AsciiArt), [`BlockArt`](crate::block::BlockArt)
-//! and [`SixelArt`](crate::sixel::SixelArt) are three different answers to
+//! and [`SixelArt`](crate::sixel_art::SixelArt) are three different answers to
 //! "how do I put this picture in a terminal", each with its own tradeoffs
 //! (see their module docs). A CLI that wants to expose all three — auto-pick
 //! the best one, or let the user override it — ends up re-implementing the
@@ -18,7 +18,9 @@
 //! `Kitty` with its `kitty` feature and `Iterm` with its `iterm` feature.
 //! [`ImageMode::Auto`] picks Kitty, then iTerm2, then Sixel, then cells, and
 //! never a protocol the destination was not found (or said, through
-//! [`ImageArt::capabilities`]) to support; see [`RenderCapabilities`].
+//! [`ImageArt::capabilities`]) to support: see
+//! [`console_capabilities`](crate::console_capabilities) and rs-rich-plugin-api's
+//! [`TargetCapabilities`].
 //! Selecting one explicitly without its feature — or when a terminal can't
 //! actually encode it — is reported as an [`ImageArtError`], not silently
 //! swapped for something else: [`ImageArt::render`] is the strict entry point
@@ -36,7 +38,9 @@ use image::{DynamicImage, GenericImageView, Rgb, RgbImage, Rgba, RgbaImage, imag
 use rich::console::{Console, ConsoleOptions};
 use rich::protocol::Renderable;
 use rich::segment::Segment;
-use rich_plugin_api::environment::{ConsoleEnvironment, RenderEnvironment, Support};
+use rich_plugin_api::environment::{
+    ConsoleEnvironment, RenderEnvironment, Support, TargetCapabilities,
+};
 
 use crate::ascii::AsciiArt;
 use crate::block::BlockArt;
@@ -48,6 +52,7 @@ use crate::{ColorDistance, Dither, ImageColorMode};
 
 /// Which backend renders the image.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ImageMode {
     /// Pick a backend from what the destination can actually do: ASCII
     /// without colour; Kitty, iTerm2 or Sixel, in that order, where one is
@@ -79,6 +84,32 @@ pub enum ImageMode {
 }
 
 impl ImageMode {
+    /// This mode, or for [`Auto`](Self::Auto) the backend `Auto` picks on
+    /// a destination with these capabilities: ASCII without a colour
+    /// system; else Kitty, then iTerm2 (each only when compiled in), then
+    /// Sixel, the first that is not [`Support::Unsupported`]; else
+    /// half-blocks. [`ImageArt::resolve_mode`] asks its own mode.
+    #[must_use]
+    pub fn resolve(self, capabilities: TargetCapabilities) -> ImageMode {
+        let shows = |support: Support| support != Support::Unsupported;
+        match self {
+            ImageMode::Auto => {
+                if capabilities.color_system.is_none() {
+                    ImageMode::Ascii
+                } else if shows(capabilities.kitty) && cfg!(feature = "kitty") {
+                    ImageMode::Kitty
+                } else if shows(capabilities.iterm) && cfg!(feature = "iterm") {
+                    ImageMode::Iterm
+                } else if shows(capabilities.sixel) {
+                    ImageMode::Sixel
+                } else {
+                    ImageMode::Blocks
+                }
+            }
+            explicit => explicit,
+        }
+    }
+
     /// Whether this mode draws real pixels through a terminal graphics
     /// protocol (Sixel, Kitty or iTerm2) rather than characters.
     pub fn is_graphics(self) -> bool {
@@ -88,6 +119,7 @@ impl ImageMode {
 
 /// How an image fills an explicit rectangle of terminal cells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ImageFit {
     /// Preserve the entire image, centering it with background padding.
     Contain,
@@ -139,6 +171,7 @@ pub enum ImageAnchor {
 /// [`ImageArt::background`] sets [`Color`](Self::Color); the other two keep
 /// the image's alpha through fitting instead of flattening it first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ImageBackground {
     /// Composite onto this RGB colour before resizing. Contain padding takes
     /// the same colour.
@@ -186,7 +219,10 @@ pub const MAX_CELLS: usize = 1 << 18;
 /// missing side counts as one cell. Strict entry points (such as
 /// [`ImageArt::render`]) report [`ImageArtError::TooLarge`] from this; the
 /// infallible renderables clamp to the budget instead.
-pub fn check_cell_budget(width: Option<usize>, height: Option<usize>) -> Result<(), ImageArtError> {
+pub(crate) fn check_cell_budget(
+    width: Option<usize>,
+    height: Option<usize>,
+) -> Result<(), ImageArtError> {
     let cells = width
         .unwrap_or(1)
         .max(1)
@@ -255,149 +291,9 @@ pub(crate) fn clear_mask(raster: &mut RgbaImage, keep: bool) -> Option<Vec<bool>
     })
 }
 
-/// What the destination can actually do, used only to resolve
-/// [`ImageMode::Auto`]. Explicit modes ignore this entirely.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct RenderCapabilities {
-    /// The console has a colour system available (and colour hasn't been
-    /// disabled, e.g. via `NO_COLOR` or `--no-color`).
-    pub color: bool,
-    /// Sixel looks supported: a real terminal, and (heuristically) one that
-    /// understands the escape sequence. See
-    /// [`sixel::is_probably_supported`](crate::sixel::is_probably_supported)
-    /// for why this can only ever be a guess.
-    pub sixel_supported: bool,
-    /// The Kitty graphics protocol, with Unicode placeholders, looks
-    /// supported: a real terminal that is kitty or Ghostty, or
-    /// `RICH_GRAPHICS=kitty`.
-    pub kitty_supported: bool,
-    /// iTerm2's inline images look supported: a real terminal that is
-    /// iTerm2 or WezTerm, or `RICH_GRAPHICS=iterm`.
-    pub iterm_supported: bool,
-}
-
-/// Which of Kitty's and iTerm2's protocols the environment points at,
-/// before any check that output is a terminal.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Guess {
-    /// Neither (Sixel is guessed on its own).
-    None,
-    Sixel,
-    Kitty,
-    Iterm,
-}
-
-/// The protocol `var` (an environment lookup) names, by the rules
-/// `rs-rich-ext`'s capability detection follows: `RICH_GRAPHICS` wins, then
-/// `RICH_SIXEL` (`1` means Sixel); inside tmux or GNU screen, whose
-/// graphics transport is not known, neither Kitty nor iTerm2 (passthrough
-/// is not attempted); kitty (`TERM` naming it, `KITTY_WINDOW_ID`) and
-/// Ghostty → Kitty; `TERM_PROGRAM` iTerm.app or WezTerm → iTerm2. Sixel is
-/// returned only when an override names it: its own heuristic is
-/// [`sixel::is_probably_supported`](crate::sixel::is_probably_supported).
-pub(crate) fn guess_graphics(var: &dyn Fn(&str) -> Option<String>) -> Guess {
-    let get = |name: &str| var(name).unwrap_or_default();
-    match get("RICH_GRAPHICS").trim().to_ascii_lowercase().as_str() {
-        "none" | "0" | "no" | "off" | "false" => return Guess::None,
-        "kitty" => return Guess::Kitty,
-        "iterm" | "iterm2" => return Guess::Iterm,
-        "sixel" => return Guess::Sixel,
-        _ => {}
-    }
-    match get("RICH_SIXEL").trim().to_ascii_lowercase().as_str() {
-        "1" | "true" | "yes" | "on" => return Guess::Sixel,
-        "0" | "false" | "no" | "off" => return Guess::None,
-        _ => {}
-    }
-    if !get("TMUX").is_empty() || !get("STY").is_empty() {
-        return Guess::None;
-    }
-    let (term, program) = (get("TERM").to_ascii_lowercase(), get("TERM_PROGRAM"));
-    if var("KITTY_WINDOW_ID").is_some()
-        || term.contains("kitty")
-        || term.contains("ghostty")
-        || program.eq_ignore_ascii_case("ghostty")
-    {
-        Guess::Kitty
-    } else if program == "iTerm.app" || program.eq_ignore_ascii_case("wezterm") {
-        Guess::Iterm
-    } else {
-        Guess::None
-    }
-}
-
-#[cfg(feature = "sixel")]
-fn sixel_guess(var: &dyn Fn(&str) -> Option<String>) -> bool {
-    crate::sixel::guess_support(
-        var("RICH_GRAPHICS").as_deref(),
-        var("RICH_SIXEL").as_deref(),
-        var("WT_SESSION").is_some(),
-        var("TERM").as_deref(),
-        var("TERM_PROGRAM").as_deref(),
-    )
-}
-
-#[cfg(not(feature = "sixel"))]
-fn sixel_guess(_var: &dyn Fn(&str) -> Option<String>) -> bool {
-    false
-}
-
-impl RenderCapabilities {
-    /// Read capabilities off a [`Console`]: colour from its colour system,
-    /// and the graphics protocols from the process environment with
-    /// [`detect`](Self::detect). A console that is not a terminal, or that
-    /// is recording (for an export), supports none.
-    pub fn from_console(console: &Console) -> Self {
-        // No-colour mode keeps the colour system (as upstream does) but
-        // strips every colour on output, so it counts as no colour here.
-        let color = console.color_system().is_some() && !console.no_color();
-        let mut capabilities = Self::detect(color, console.is_terminal(), &|name| {
-            std::env::var(name).ok()
-        });
-        if console.record() {
-            // A recording is exported as text, SVG or HTML: Kitty's
-            // placeholder cells would be junk there and an iTerm2 image
-            // nothing at all.
-            capabilities.kitty_supported = false;
-            capabilities.iterm_supported = false;
-        }
-        capabilities
-    }
-
-    /// Capabilities from facts rather than the process: whether the output
-    /// has `color`, whether it is a `terminal`, and `var`, an environment
-    /// lookup (`RICH_GRAPHICS`, `RICH_SIXEL`, `TERM`, `TERM_PROGRAM`,
-    /// `KITTY_WINDOW_ID`, `TMUX`, `STY`, `WT_SESSION`). Kitty and iTerm2
-    /// exclude each other; Sixel is guessed on its own (WezTerm speaks both
-    /// iTerm2's and Sixel), and [`ImageArt::resolve_mode`] prefers Kitty,
-    /// then iTerm2, then Sixel. Off a terminal, or for a protocol this
-    /// build does not compile in, none.
-    ///
-    /// ```
-    /// use rich_art::RenderCapabilities;
-    ///
-    /// let env = |name: &str| (name == "TERM").then(|| "xterm-kitty".to_string());
-    /// let caps = RenderCapabilities::detect(true, true, &env);
-    /// assert_eq!(caps.kitty_supported, cfg!(feature = "kitty"));
-    /// assert!(!RenderCapabilities::detect(true, false, &env).kitty_supported);
-    /// ```
-    pub fn detect(color: bool, terminal: bool, var: &dyn Fn(&str) -> Option<String>) -> Self {
-        let guess = if terminal {
-            guess_graphics(var)
-        } else {
-            Guess::None
-        };
-        RenderCapabilities {
-            color,
-            sixel_supported: terminal && sixel_guess(var),
-            kitty_supported: cfg!(feature = "kitty") && guess == Guess::Kitty,
-            iterm_supported: cfg!(feature = "iterm") && guess == Guess::Iterm,
-        }
-    }
-}
-
 /// Sizing and behaviour shared across every backend.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ImageOptions {
     /// Which backend to use, or [`ImageMode::Auto`] to pick one.
     pub mode: ImageMode,
@@ -411,6 +307,36 @@ pub struct ImageOptions {
     pub color: bool,
 }
 
+impl ImageOptions {
+    /// Set `mode`: which backend to use, or [`ImageMode::Auto`] to pick one.
+    #[must_use]
+    pub fn mode(mut self, mode: ImageMode) -> Self {
+        self.mode = mode;
+        self
+    }
+
+    /// Set `width`: render this many columns (default: the console width).
+    #[must_use]
+    pub fn width(mut self, width: Option<usize>) -> Self {
+        self.width = width;
+        self
+    }
+
+    /// Set `height`: render this many rows (default: derived from the image, per-backend).
+    #[must_use]
+    pub fn height(mut self, height: Option<usize>) -> Self {
+        self.height = height;
+        self
+    }
+
+    /// Set `color`: colour ASCII cells with the sampled pixel (ignored by Blocks and.
+    #[must_use]
+    pub fn color(mut self, color: bool) -> Self {
+        self.color = color;
+        self
+    }
+}
+
 impl Default for ImageOptions {
     fn default() -> Self {
         ImageOptions {
@@ -422,8 +348,17 @@ impl Default for ImageOptions {
     }
 }
 
+/// An encoder's error, kept by [`ImageArtError`] as its
+/// [`Error::source`](std::error::Error::source); shared, so the error stays
+/// `Clone`.
+pub type EncodeSource = Arc<dyn std::error::Error + Send + Sync>;
+
 /// Why an [`ImageArt`] could not be rendered as requested.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Not `PartialEq`: the encode failures carry the encoder's error. Match on
+/// the variant.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
 pub enum ImageArtError {
     /// An explicit mode was chosen that this build cannot honour.
     FeatureNotEnabled {
@@ -434,12 +369,16 @@ pub enum ImageArtError {
     },
     /// Sixel encoding failed for this image/size. The image itself is fine —
     /// this is an encoder limitation, not a decode error.
-    SixelEncodeFailed,
+    SixelEncodeFailed {
+        /// The encoder's error, when it gave one: also
+        /// [`Error::source`](std::error::Error::source).
+        source: Option<EncodeSource>,
+    },
     /// Sixel output requires a real terminal destination.
     NonTerminalDestination,
     /// The destination is a terminal, but not one known to understand Sixel.
     /// Setting `RICH_SIXEL=1` or `RICH_GRAPHICS=sixel` overrides the guess
-    /// (see [`sixel::is_probably_supported`](crate::sixel::is_probably_supported)).
+    /// (see the crate docs' "Environment" section).
     SixelNotSupported,
     /// The Sixel raster for this width and height would exceed
     /// [`sixel::MAX_PIXELS`](crate::sixel::MAX_PIXELS) (16 megapixels, at
@@ -469,6 +408,17 @@ pub enum ImageArtError {
     EncodeFailed {
         /// The mode that was drawing.
         mode: ImageMode,
+        /// The encoder's error, when it gave one: also
+        /// [`Error::source`](std::error::Error::source).
+        source: Option<EncodeSource>,
+    },
+    /// The picture has more pixels than [`ImageArt::max_pixels`] allows a
+    /// full-size conversion (fitting, a background or a transform) of.
+    PictureTooLarge {
+        /// The picture's width and height.
+        size: (u32, u32),
+        /// The cap it is over.
+        max_pixels: u64,
     },
 }
 
@@ -488,7 +438,7 @@ impl std::fmt::Display for ImageArtError {
                 "image mode {mode:?} is not available in this build; \
                  rebuild rs-rich-art with the {feature:?} feature enabled"
             ),
-            Self::SixelEncodeFailed => {
+            Self::SixelEncodeFailed { .. } => {
                 write!(f, "could not encode this image as Sixel graphics")
             }
             Self::InvalidFitDimensions => {
@@ -509,7 +459,7 @@ impl std::fmt::Display for ImageArtError {
                     "Kitty graphics need a 256-colour or truecolour console: their cells name the image by colour"
                 )
             }
-            Self::EncodeFailed { mode } => {
+            Self::EncodeFailed { mode, .. } => {
                 write!(f, "could not encode this image for {mode:?} graphics")
             }
             Self::SixelTooLarge => {
@@ -518,6 +468,12 @@ impl std::fmt::Display for ImageArtError {
                     "the Sixel image would exceed 16 megapixels at this size; set a smaller width or a height"
                 )
             }
+            Self::PictureTooLarge { size, max_pixels } => write!(
+                f,
+                "a {}x{} picture is larger than the {max_pixels} pixels it may be fitted, \
+                 composited or transformed at",
+                size.0, size.1
+            ),
             Self::TooLarge => {
                 write!(
                     f,
@@ -534,21 +490,34 @@ impl std::fmt::Display for ImageArtError {
     }
 }
 
-impl std::error::Error for ImageArtError {}
+impl std::error::Error for ImageArtError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::SixelEncodeFailed { source } | Self::EncodeFailed { source, .. } => {
+                source.as_deref().map(|error| error as _)
+            }
+            _ => None,
+        }
+    }
+}
 
 /// An image renderable through any of ASCII, half-block, or Sixel backends,
 /// picked automatically or pinned explicitly.
 ///
-/// ```no_run
+/// ```
 /// use rich::Console;
-/// use rich_art::{ImageArt, ImageMode};
+/// use rich_art::{ImageArt, ImageFit, ImageMode, Raster};
 ///
-/// let console = Console::builder().build();
-/// let art = ImageArt::from_path("photo.png")
-///     .expect("decode")
-///     .mode(ImageMode::Auto)
-///     .width(60);
-/// console.print(&art);
+/// // `ImageArt::from_path("photo.png")?` decodes a file.
+/// let sky = Raster::from_fn(32, 16, |_, y| [40, 80, 200 - y as u8 * 8, 255]);
+/// let art = ImageArt::new(sky)
+///     .mode(ImageMode::Blocks)
+///     .width(16)
+///     .height(4)
+///     .fit(ImageFit::Cover);
+/// let console = Console::builder().width(40).build();
+/// let rows = console.render_lines(&art, &console.options(), false);
+/// assert_eq!(rows.len(), 4);
 /// ```
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub struct ImageArt {
@@ -566,15 +535,39 @@ pub struct ImageArt {
     /// The terminal's cell size, for the pixel protocols.
     cell: Option<CellPixels>,
     /// What the destination can do, when the caller knows better than
-    /// [`RenderCapabilities::from_console`].
-    capabilities: Option<RenderCapabilities>,
+    /// [`console_capabilities`](crate::console_capabilities).
+    capabilities: Option<TargetCapabilities>,
+    /// The most pixels a picture may have to be converted at full size.
+    max_pixels: u64,
+}
+
+/// Its size and options, not its pixels.
+impl std::fmt::Debug for ImageArt {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ImageArt")
+            .field("size", &(self.image.width(), self.image.height()))
+            .field("options", &self.options)
+            .field("fit", &self.fit)
+            .field("anchor", &self.anchor)
+            .field("background", &self.background)
+            .field("color_mode", &self.color_mode)
+            .field("dither", &self.dither)
+            .field("color_distance", &self.color_distance)
+            .field("transforms", &self.transforms)
+            .field("max_width", &self.max_width)
+            .field("max_height", &self.max_height)
+            .field("cell", &self.cell)
+            .field("capabilities", &self.capabilities)
+            .field("max_pixels", &self.max_pixels)
+            .finish()
+    }
 }
 
 impl ImageArt {
     /// Build from an already-decoded image, with [`ImageMode::Auto`] and no
     /// explicit size.
-    pub fn new(image: DynamicImage) -> Self {
-        Self::from_shared(Arc::new(image))
+    pub fn new(image: crate::Raster) -> Self {
+        Self::from_shared(image.into_shared())
     }
 
     pub(crate) fn from_shared(image: Arc<DynamicImage>) -> Self {
@@ -592,18 +585,23 @@ impl ImageArt {
             max_height: None,
             cell: None,
             capabilities: None,
+            max_pixels: crate::decode::DecodeLimits::DEFAULT_MAX_PIXELS,
         }
     }
 
-    /// Decode an image from bytes (PNG, JPEG, GIF or WebP; an animation's
-    /// first frame).
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, image::ImageError> {
-        Ok(ImageArt::new(image::load_from_memory(bytes)?))
+    /// Decode an image from bytes (PNG, JPEG, GIF, WebP, and AVIF with the
+    /// `avif` feature; an animation's first frame), within the default
+    /// [`DecodeLimits`](crate::decode::DecodeLimits).
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, crate::decode::DecodeError> {
+        Ok(Self::from_shared(crate::decode::decode_default(bytes)?))
     }
 
-    /// Decode an image from a file.
-    pub fn from_path(path: impl AsRef<std::path::Path>) -> Result<Self, image::ImageError> {
-        Ok(ImageArt::new(image::open(path)?))
+    /// Decode an image from a file, within the default
+    /// [`DecodeLimits`](crate::decode::DecodeLimits).
+    pub fn from_path(
+        path: impl AsRef<std::path::Path>,
+    ) -> Result<Self, crate::decode::DecodeError> {
+        Ok(Self::from_shared(crate::decode::open_default(path)?))
     }
 
     /// Replace backend options, preserving fit, anchor, background and colour processing.
@@ -723,13 +721,39 @@ impl ImageArt {
     }
 
     /// Resolve [`ImageMode::Auto`] against these capabilities instead of
-    /// detecting them with [`RenderCapabilities::from_console`]: for a
-    /// caller with better detection (a CLI reading `rs-rich-ext`'s
-    /// `GraphicsEnvironment`, a user's override). A destination that is not
-    /// a terminal, or a recording console, still never gets Kitty or iTerm2
-    /// escapes from `Auto`.
-    pub fn capabilities(mut self, capabilities: RenderCapabilities) -> Self {
+    /// detecting them with [`console_capabilities`](crate::console_capabilities):
+    /// for a caller with better detection (rs-rich-ext's
+    /// `Report::to_target_capabilities`, a user's override). Their
+    /// `cell_pixels`, when set, is the cell size unless
+    /// [`cell_pixels`](Self::cell_pixels) says otherwise. A destination that
+    /// is not a terminal, or a recording console, still never gets Kitty or
+    /// iTerm2 escapes from `Auto`.
+    pub fn capabilities(mut self, capabilities: TargetCapabilities) -> Self {
+        if self.cell.is_none() {
+            self.cell = capabilities.cell_pixels;
+        }
         self.capabilities = Some(capabilities);
+        self
+    }
+
+    /// A copy sharing the decoded image.
+    fn shallow_clone(&self) -> Self {
+        ImageArt {
+            image: Arc::clone(&self.image),
+            ..*self
+        }
+    }
+
+    /// The most pixels the picture may have for fitting, a background or a
+    /// transform, each of which makes a full-size copy before resampling;
+    /// over it, [`render`](Self::render) reports
+    /// [`ImageArtError::PictureTooLarge`] (and the infallible
+    /// [`Renderable`] draws nothing). Defaults to
+    /// [`DecodeLimits::DEFAULT_MAX_PIXELS`](crate::decode::DecodeLimits::DEFAULT_MAX_PIXELS),
+    /// the cap a decode applies already; a picture built from pixels in
+    /// memory is checked here.
+    pub fn max_pixels(mut self, max_pixels: u64) -> Self {
+        self.max_pixels = max_pixels;
         self
     }
 
@@ -754,29 +778,30 @@ impl ImageArt {
     }
 
     /// Resolve [`ImageMode::Auto`] into a concrete backend given what the
-    /// destination can do. An explicit mode is returned unchanged — this
-    /// picker never overrides the caller.
-    pub fn resolve_mode(&self, capabilities: RenderCapabilities) -> ImageMode {
-        match self.options.mode {
-            ImageMode::Auto => {
-                if !capabilities.color {
-                    ImageMode::Ascii
-                } else if capabilities.kitty_supported && cfg!(feature = "kitty") {
-                    ImageMode::Kitty
-                } else if capabilities.iterm_supported && cfg!(feature = "iterm") {
-                    ImageMode::Iterm
-                } else if capabilities.sixel_supported {
-                    ImageMode::Sixel
-                } else {
-                    ImageMode::Blocks
-                }
-            }
-            explicit => explicit,
-        }
+    /// destination can do: ASCII without a colour system; else Kitty, then
+    /// iTerm2 (each only when compiled in), then Sixel, the first that is
+    /// not [`Support::Unsupported`]; else half-blocks. An explicit mode is
+    /// returned unchanged — this picker never overrides the caller.
+    ///
+    /// ```
+    /// use rich::ColorSystem;
+    /// use rich_art::{ImageArt, ImageMode, Raster};
+    /// use rich_plugin_api::environment::{Support, TargetCapabilities};
+    ///
+    /// let art = ImageArt::new(Raster::filled(1, 1, [0, 0, 0, 255]));
+    /// let colour = TargetCapabilities::default().color_system(Some(ColorSystem::Truecolor));
+    /// assert_eq!(art.resolve_mode(TargetCapabilities::default()), ImageMode::Ascii);
+    /// assert_eq!(art.resolve_mode(colour), ImageMode::Blocks);
+    /// let kitty = colour.kitty(Support::Inferred);
+    /// let expected = if cfg!(feature = "kitty") { ImageMode::Kitty } else { ImageMode::Blocks };
+    /// assert_eq!(art.resolve_mode(kitty), expected);
+    /// ```
+    pub fn resolve_mode(&self, capabilities: TargetCapabilities) -> ImageMode {
+        self.options.mode.resolve(capabilities)
     }
 
     /// Render for a console, resolving [`ImageMode::Auto`] from its actual
-    /// capabilities ([`RenderCapabilities::from_console`]).
+    /// capabilities ([`console_capabilities`](crate::console_capabilities)).
     ///
     /// This is the strict entry point: an explicit mode this build or this
     /// destination cannot honour is reported as an [`ImageArtError`] rather
@@ -798,13 +823,13 @@ impl ImageArt {
     /// The capabilities `Auto` resolves against on `console`: the caller's
     /// ([`capabilities`](Self::capabilities)) or detected, never Kitty or
     /// iTerm2 off a terminal or on a recording console.
-    fn console_capabilities(&self, console: &Console) -> RenderCapabilities {
+    fn console_capabilities(&self, console: &Console) -> TargetCapabilities {
         let mut capabilities = self
             .capabilities
-            .unwrap_or_else(|| RenderCapabilities::from_console(console));
+            .unwrap_or_else(|| crate::detect::console_capabilities(console));
         if !console.is_terminal() || console.record() {
-            capabilities.kitty_supported = false;
-            capabilities.iterm_supported = false;
+            capabilities.kitty = Support::Unsupported;
+            capabilities.iterm = Support::Unsupported;
         }
         capabilities
     }
@@ -858,17 +883,31 @@ impl ImageArt {
         let mode = if self.options.mode == ImageMode::Auto && !caps.unicode {
             ImageMode::Ascii
         } else {
-            // Core's target capabilities know only Sixel; Kitty and iTerm2
-            // come from the caller or the console, and only for an
-            // interactive target.
-            let known = self.console_capabilities(console);
-            self.resolve_mode(RenderCapabilities {
-                color: caps.color_system.is_some(),
-                sixel_supported: caps.interactive && caps.sixel != Support::Unsupported,
-                kitty_supported: caps.interactive && known.kitty_supported,
-                iterm_supported: caps.interactive && known.iterm_supported,
-            })
+            // The graphics protocols only for an interactive target; Kitty
+            // and iTerm2 from the caller's capabilities when it gave them,
+            // and never on a recording console.
+            let known = self.capabilities.unwrap_or(caps);
+            let graphics = |support: Support, recordable: bool| {
+                if caps.interactive && (recordable || !console.record()) {
+                    support
+                } else {
+                    Support::Unsupported
+                }
+            };
+            self.resolve_mode(
+                caps.sixel(graphics(caps.sixel, true))
+                    .kitty(graphics(known.kitty, false))
+                    .iterm(graphics(known.iterm, false)),
+            )
         };
+        if self.cell.is_none()
+            && let Some(cell) = caps.cell_pixels
+        {
+            return self
+                .shallow_clone()
+                .cell_pixels(cell)
+                .render_auto(mode, console, options);
+        }
         self.render_auto(mode, console, options)
     }
 
@@ -877,6 +916,18 @@ impl ImageArt {
         mode: ImageMode,
         available: usize,
     ) -> Result<Arc<DynamicImage>, ImageArtError> {
+        // Every path below the shortcut copies the whole picture first:
+        // bounded before it does.
+        let converts = self.fit.is_some()
+            || self.background.is_some()
+            || self.transforms != crate::ImageTransforms::default();
+        let (iw, ih) = (self.image.width(), self.image.height());
+        if converts && u64::from(iw) * u64::from(ih) > self.max_pixels {
+            return Err(ImageArtError::PictureTooLarge {
+                size: (iw, ih),
+                max_pixels: self.max_pixels,
+            });
+        }
         // Terminal-default and checkerboard backgrounds keep alpha through
         // fitting; a colour (or none) flattens first, as it always has.
         let keep_alpha = matches!(
@@ -1130,7 +1181,7 @@ impl ImageArt {
                 // `render` always resolves Auto before dispatching here, but
                 // a caller invoking this privately would otherwise loop.
                 self.render_as(
-                    self.resolve_mode(RenderCapabilities::from_console(console)),
+                    self.resolve_mode(self.console_capabilities(console)),
                     console,
                     options,
                 )
@@ -1274,9 +1325,9 @@ impl ImageArt {
         let mut raster = if image.width() == pw && image.height() == ph {
             image.to_rgba8()
         } else {
-            crate::graphics::fit_to_pixels(image, pw, ph)
+            crate::graphics::fit_pixels(image, pw, ph)
         };
-        crate::graphics::reduce_colors(
+        crate::graphics::reduce_rgba(
             &mut raster,
             self.color_mode,
             self.dither,
@@ -1294,12 +1345,12 @@ impl ImageArt {
         console: &Console,
         _options: &ConsoleOptions,
     ) -> Result<Vec<Segment>, ImageArtError> {
-        use crate::sixel::SixelArt;
+        use crate::sixel_art::SixelArt;
 
         if !console.is_terminal() {
             return Err(ImageArtError::NonTerminalDestination);
         }
-        let mut art = SixelArt::new((*image).clone())
+        let mut art = SixelArt::from_shared(Arc::clone(&image))
             .width(width)
             .keep_transparency(self.keeps_transparency())
             .color_processing(self.color_mode, self.dither, self.color_distance);
@@ -1311,9 +1362,9 @@ impl ImageArt {
         }
         // Encode once and emit it exactly as `SixelArt`'s renderable does
         // (with the width pinned, the console options cannot change it).
-        match art.encode(width) {
-            Some(sixel) => Ok(vec![Segment::control(sixel), Segment::line()]),
-            None => Err(ImageArtError::SixelEncodeFailed),
+        match art.encode_checked(width) {
+            Ok(sixel) => Ok(vec![Segment::control(sixel), Segment::line()]),
+            Err(source) => Err(ImageArtError::SixelEncodeFailed { source }),
         }
     }
 
@@ -1395,7 +1446,7 @@ impl ImageArt {
             ImageMode::Sixel => (8, 16),
             ImageMode::Kitty | ImageMode::Iterm => {
                 let cell = self.cell.unwrap_or_default();
-                (cell.width as usize, cell.height as usize)
+                (cell.width() as usize, cell.height() as usize)
             }
             _ => (1, 2),
         }
@@ -1463,7 +1514,7 @@ mod tests {
         for (sw, sh) in [(7, 4), (4, 7)] {
             let source = asymmetric(sw, sh);
             for (anchor, x_offset, y_offset) in ANCHORS {
-                let pixels = ImageArt::new(source.clone())
+                let pixels = ImageArt::new(crate::Raster::from_dynamic(source.clone()))
                     .width(4)
                     .height(2)
                     .fit(ImageFit::Cover)
@@ -1488,13 +1539,13 @@ mod tests {
     #[test]
     fn anchor_defaults_to_center_and_options_preserve_preprocessing_settings() {
         let source = asymmetric(7, 4);
-        let default = ImageArt::new(source.clone())
+        let default = ImageArt::new(crate::Raster::from_dynamic(source.clone()))
             .width(4)
             .height(2)
             .fit(ImageFit::Cover);
         assert_eq!(ImageAnchor::default(), ImageAnchor::Center);
         assert_eq!(default.anchor, ImageAnchor::Center);
-        let explicit = ImageArt::new(source)
+        let explicit = ImageArt::new(crate::Raster::from_dynamic(source))
             .anchor(ImageAnchor::Center)
             .fit(ImageFit::Cover)
             .background([12, 34, 56])
@@ -1539,7 +1590,7 @@ mod tests {
     fn anchors_leave_contain_padding_and_unfitted_images_unchanged() {
         for (sw, sh) in [(7, 4), (4, 7)] {
             let source = asymmetric(sw, sh);
-            let baseline = ImageArt::new(source.clone())
+            let baseline = ImageArt::new(crate::Raster::from_dynamic(source.clone()))
                 .width(4)
                 .height(2)
                 .fit(ImageFit::Contain)
@@ -1548,7 +1599,7 @@ mod tests {
                 .unwrap()
                 .to_rgb8();
             for (anchor, _, _) in ANCHORS {
-                let art = ImageArt::new(source.clone()).anchor(anchor);
+                let art = ImageArt::new(crate::Raster::from_dynamic(source.clone())).anchor(anchor);
                 assert!(Arc::ptr_eq(
                     &art.image,
                     &art.prepare_image(ImageMode::Blocks, 8).unwrap()
@@ -1574,10 +1625,12 @@ mod tests {
                 source.put_pixel(x, y, Rgb([0, 255, 0]));
             }
         }
-        let contain = ImageArt::new(DynamicImage::ImageRgb8(source.clone()))
-            .width(4)
-            .height(2)
-            .fit(ImageFit::Contain);
+        let contain = ImageArt::new(crate::Raster::from_dynamic(DynamicImage::ImageRgb8(
+            source.clone(),
+        )))
+        .width(4)
+        .height(2)
+        .fit(ImageFit::Contain);
         let pixels = contain
             .prepare_image(ImageMode::Blocks, 8)
             .unwrap()
@@ -1587,7 +1640,7 @@ mod tests {
         assert_eq!(pixels.get_pixel(0, 3).0, [0, 0, 0]);
         assert!(pixels.get_pixel(0, 1).0[0] > 200);
         assert!(pixels.get_pixel(2, 1).0[1] > 200);
-        let cover = ImageArt::new(DynamicImage::ImageRgb8(source))
+        let cover = ImageArt::new(crate::Raster::from_dynamic(DynamicImage::ImageRgb8(source)))
             .width(4)
             .height(2)
             .fit(ImageFit::Cover);
@@ -1602,7 +1655,7 @@ mod tests {
         for x in 0..2 {
             source.put_pixel(x, 1, Rgb([0, 0, 255]));
         }
-        let art = ImageArt::new(DynamicImage::ImageRgb8(source))
+        let art = ImageArt::new(crate::Raster::from_dynamic(DynamicImage::ImageRgb8(source)))
             .width(3)
             .height(1)
             .fit(ImageFit::Cover);
@@ -1616,7 +1669,7 @@ mod tests {
 
     #[test]
     fn cover_rejects_an_oversized_intermediate_before_allocating() {
-        let art = ImageArt::new(solid(1, 32, [0, 0, 0]))
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(1, 32, [0, 0, 0])))
             .width(10_000)
             .height(1)
             .fit(ImageFit::Cover);
@@ -1632,17 +1685,22 @@ mod tests {
         source.put_pixel(0, 0, image::Rgba([200, 100, 0, 128]));
         source.put_pixel(1, 0, image::Rgba([255, 0, 255, 0]));
         source.put_pixel(2, 0, image::Rgba([1, 2, 3, 255]));
-        let art = ImageArt::new(DynamicImage::ImageRgba8(source)).background([20, 40, 60]);
+        let art = ImageArt::new(crate::Raster::from_dynamic(DynamicImage::ImageRgba8(
+            source,
+        )))
+        .background([20, 40, 60]);
         let pixels = art.prepare_image(ImageMode::Blocks, 8).unwrap().to_rgb8();
         assert_eq!(pixels.get_pixel(0, 0).0, [110, 70, 30]);
         assert_eq!(pixels.get_pixel(1, 0).0, [20, 40, 60]);
         assert_eq!(pixels.get_pixel(2, 0).0, [1, 2, 3]);
         let source = image::RgbaImage::from_pixel(8, 8, image::Rgba([255, 0, 255, 0]));
-        let art = ImageArt::new(DynamicImage::ImageRgba8(source))
-            .background([20, 40, 60])
-            .fit(ImageFit::Contain)
-            .width(4)
-            .height(1);
+        let art = ImageArt::new(crate::Raster::from_dynamic(DynamicImage::ImageRgba8(
+            source,
+        )))
+        .background([20, 40, 60])
+        .fit(ImageFit::Contain)
+        .width(4)
+        .height(1);
         assert!(
             art.prepare_image(ImageMode::Blocks, 8)
                 .unwrap()
@@ -1697,7 +1755,7 @@ mod tests {
                 ImageMode::Sixel,
             ];
             for (mode, grid) in modes.into_iter().zip(grids) {
-                let art = ImageArt::new(solid(w, h, [200, 50, 50]))
+                let art = ImageArt::new(crate::Raster::from_dynamic(solid(w, h, [200, 50, 50])))
                     .mode(mode)
                     .fit(ImageFit::Native);
                 assert_eq!(art.native_grid(mode, 100), grid, "{w}x{h} {mode:?}");
@@ -1710,7 +1768,10 @@ mod tests {
 
     #[test]
     fn native_never_enlarges_but_the_default_fills_the_width() {
-        let tiny = || ImageArt::new(solid(8, 8, [0, 0, 255])).mode(ImageMode::Blocks);
+        let tiny = || {
+            ImageArt::new(crate::Raster::from_dynamic(solid(8, 8, [0, 0, 255])))
+                .mode(ImageMode::Blocks)
+        };
         assert_eq!(rendered_grid(&tiny(), 100), (100, 50));
         assert_eq!(rendered_grid(&tiny().fit(ImageFit::Native), 100), (8, 4));
     }
@@ -1718,7 +1779,7 @@ mod tests {
     #[test]
     fn native_is_capped_by_the_console_and_max_sizes_keeping_the_aspect() {
         let wide = || {
-            ImageArt::new(solid(80, 40, [0, 200, 0]))
+            ImageArt::new(crate::Raster::from_dynamic(solid(80, 40, [0, 200, 0])))
                 .mode(ImageMode::Blocks)
                 .fit(ImageFit::Native)
         };
@@ -1734,7 +1795,7 @@ mod tests {
             (40, 10)
         );
         for mode in TEXT_MODES {
-            let art = ImageArt::new(solid(80, 40, [0, 200, 0]))
+            let art = ImageArt::new(crate::Raster::from_dynamic(solid(80, 40, [0, 200, 0])))
                 .mode(mode)
                 .fit(ImageFit::Native)
                 .max_width(10);
@@ -1750,7 +1811,7 @@ mod tests {
         // last pixel column and row padded with the background.
         let mut source = RgbImage::from_pixel(3, 3, Rgb([0, 0, 0]));
         source.put_pixel(1, 1, Rgb([255, 255, 255]));
-        let art = ImageArt::new(DynamicImage::ImageRgb8(source))
+        let art = ImageArt::new(crate::Raster::from_dynamic(DynamicImage::ImageRgb8(source)))
             .mode(ImageMode::Quadrants)
             .fit(ImageFit::Native)
             .background([9, 9, 9]);
@@ -1767,7 +1828,7 @@ mod tests {
 
     #[test]
     fn native_follows_a_quarter_turn() {
-        let art = ImageArt::new(solid(8, 2, [1, 2, 3]))
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(8, 2, [1, 2, 3])))
             .mode(ImageMode::Blocks)
             .fit(ImageFit::Native)
             .transforms(crate::ImageTransforms {
@@ -1784,7 +1845,7 @@ mod tests {
         source.put_pixel(0, 0, image::Rgba([255, 0, 0, 255]));
         let image = DynamicImage::ImageRgba8(source);
         // Terminal default: padding and transparent pixels stay transparent.
-        let art = ImageArt::new(image.clone())
+        let art = ImageArt::new(crate::Raster::from_dynamic(image.clone()))
             .mode(ImageMode::Blocks)
             .fit(ImageFit::Native)
             .background_mode(ImageBackground::TerminalDefault);
@@ -1797,7 +1858,7 @@ mod tests {
         assert_eq!(raster.get_pixel(2, 3).0[3], 0);
         assert_eq!(rendered_grid(&art, 100), (3, 2));
         // A colour composites transparency and fills the padding.
-        let art = ImageArt::new(image.clone())
+        let art = ImageArt::new(crate::Raster::from_dynamic(image.clone()))
             .mode(ImageMode::Blocks)
             .fit(ImageFit::Native)
             .background([0, 0, 255]);
@@ -1805,7 +1866,7 @@ mod tests {
         assert_eq!(raster.get_pixel(1, 1).0, [0, 0, 255]);
         assert_eq!(raster.get_pixel(2, 3).0, [0, 0, 255]);
         // A checkerboard covers the whole grid.
-        let art = ImageArt::new(image)
+        let art = ImageArt::new(crate::Raster::from_dynamic(image))
             .mode(ImageMode::Blocks)
             .fit(ImageFit::Native)
             .background_mode(ImageBackground::Checkerboard);
@@ -1819,11 +1880,12 @@ mod tests {
         let console = console(false);
         for mode in [ImageMode::Ascii, ImageMode::Blocks, ImageMode::Braille] {
             for fit in [ImageFit::Contain, ImageFit::Cover] {
-                let art = ImageArt::new(solid(10, 30, [255, 255, 255]))
-                    .mode(mode)
-                    .width(20)
-                    .height(3)
-                    .fit(fit);
+                let art =
+                    ImageArt::new(crate::Raster::from_dynamic(solid(10, 30, [255, 255, 255])))
+                        .mode(mode)
+                        .width(20)
+                        .height(3)
+                        .fit(fit);
                 let segments = art.render(&console, &console.options()).unwrap();
                 let text: String = segments.iter().map(|s| s.text.as_str()).collect();
                 assert_eq!(text.lines().count(), 3, "{mode:?} {fit:?}");
@@ -1846,24 +1908,24 @@ mod tests {
             (Some(2), Some(usize::MAX)),
             (Some(2), Some(9_000_000)),
         ] {
-            let art = ImageArt::new(solid(4, 4, [0, 0, 0]))
+            let art = ImageArt::new(crate::Raster::from_dynamic(solid(4, 4, [0, 0, 0])))
                 .options(ImageOptions {
                     width,
                     height,
                     ..ImageOptions::default()
                 })
                 .fit(ImageFit::Contain);
-            assert_eq!(
+            assert!(matches!(
                 art.render(&console, &console.options()),
                 Err(ImageArtError::InvalidFitDimensions)
-            );
+            ));
             assert!(art.rich_render(&console, &console.options()).is_empty());
         }
     }
 
     #[test]
     fn fit_rejects_empty_source_or_destination() {
-        let art = ImageArt::new(solid(4, 4, [0, 0, 0]))
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(4, 4, [0, 0, 0])))
             .width(4)
             .height(2)
             .fit(ImageFit::Contain);
@@ -1871,7 +1933,7 @@ mod tests {
             art.prepare_image(ImageMode::Blocks, 0),
             Err(ImageArtError::InvalidFitDimensions)
         ));
-        let art = ImageArt::new(solid(0, 0, [0, 0, 0]))
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(0, 0, [0, 0, 0])))
             .width(4)
             .height(2)
             .fit(ImageFit::Cover);
@@ -1885,10 +1947,12 @@ mod tests {
     fn background_reaches_the_rendered_cells() {
         let console = console(true);
         let source = image::RgbaImage::from_pixel(4, 4, image::Rgba([255, 0, 255, 0]));
-        let art = ImageArt::new(DynamicImage::ImageRgba8(source))
-            .background([20, 40, 60])
-            .mode(ImageMode::Blocks)
-            .width(2);
+        let art = ImageArt::new(crate::Raster::from_dynamic(DynamicImage::ImageRgba8(
+            source,
+        )))
+        .background([20, 40, 60])
+        .mode(ImageMode::Blocks)
+        .width(2);
         let out = console.render_to_string(&art);
         assert!(out.contains("38;2;20;40;60") && out.contains("48;2;20;40;60"));
     }
@@ -1896,7 +1960,7 @@ mod tests {
     #[cfg(feature = "sixel")]
     #[test]
     fn fitted_sixel_uses_pixel_geometry_for_the_bounded_rectangle() {
-        let art = ImageArt::new(solid(16, 16, [255, 255, 255]))
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(16, 16, [255, 255, 255])))
             .mode(ImageMode::Sixel)
             .width(4)
             .height(2)
@@ -1914,52 +1978,73 @@ mod tests {
 
     #[test]
     fn default_preprocessing_preserves_the_original_shared_image() {
-        let art = ImageArt::new(solid(4, 4, [5, 10, 20]));
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(4, 4, [5, 10, 20])));
         let prepared = art.prepare_image(ImageMode::Blocks, 8).unwrap();
         assert!(Arc::ptr_eq(&prepared, &art.image));
     }
 
     #[test]
+    fn full_size_conversions_are_bounded_by_the_pixel_cap() {
+        let console = console(false);
+        let options = console.options();
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(8, 8, [1, 2, 3])))
+            .mode(ImageMode::Ascii)
+            .width(4)
+            .height(2)
+            .max_pixels(63);
+        // No conversion: the cap does not apply.
+        assert!(art.render(&console, &options).is_ok());
+        for capped in [
+            art.shallow_clone().fit(ImageFit::Contain),
+            art.shallow_clone().background([0, 0, 0]),
+            art.shallow_clone().transforms(crate::ImageTransforms {
+                grayscale: true,
+                ..Default::default()
+            }),
+        ] {
+            assert!(matches!(
+                capped.render(&console, &options),
+                Err(ImageArtError::PictureTooLarge {
+                    size: (8, 8),
+                    max_pixels: 63
+                })
+            ));
+        }
+        let fits = art.max_pixels(64).fit(ImageFit::Contain);
+        assert!(fits.render(&console, &options).is_ok());
+    }
+
+    #[test]
     fn auto_picks_ascii_without_colour() {
-        let art = ImageArt::new(solid(4, 4, [1, 2, 3]));
-        let caps = RenderCapabilities {
-            color: false,
-            sixel_supported: true, // must be ignored: no colour wins first
-            ..Default::default()
-        };
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(4, 4, [1, 2, 3])));
+        // Sixel must be ignored: no colour wins first.
+        let caps = TargetCapabilities::default().sixel(Support::Confirmed);
         assert_eq!(art.resolve_mode(caps), ImageMode::Ascii);
     }
 
     #[test]
     fn auto_picks_blocks_with_colour_but_no_sixel() {
-        let art = ImageArt::new(solid(4, 4, [1, 2, 3]));
-        let caps = RenderCapabilities {
-            color: true,
-            sixel_supported: false,
-            ..Default::default()
-        };
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(4, 4, [1, 2, 3])));
+        let caps = TargetCapabilities::default().color_system(Some(ColorSystem::Truecolor));
         assert_eq!(art.resolve_mode(caps), ImageMode::Blocks);
     }
 
     #[test]
     fn auto_picks_sixel_when_supported() {
-        let art = ImageArt::new(solid(4, 4, [1, 2, 3]));
-        let caps = RenderCapabilities {
-            color: true,
-            sixel_supported: true,
-            ..Default::default()
-        };
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(4, 4, [1, 2, 3])));
+        let caps = TargetCapabilities::default()
+            .color_system(Some(ColorSystem::Truecolor))
+            .sixel(Support::Inferred);
         assert_eq!(art.resolve_mode(caps), ImageMode::Sixel);
     }
 
     #[test]
     fn an_explicit_mode_is_never_overridden() {
-        let art = ImageArt::new(solid(4, 4, [1, 2, 3])).mode(ImageMode::Ascii);
-        let caps = RenderCapabilities {
-            color: true,
-            sixel_supported: true,
-            ..Default::default()
-        };
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(4, 4, [1, 2, 3])))
+            .mode(ImageMode::Ascii);
+        let caps = TargetCapabilities::default()
+            .color_system(Some(ColorSystem::Truecolor))
+            .sixel(Support::Inferred);
         assert_eq!(art.resolve_mode(caps), ImageMode::Ascii);
     }
 
@@ -1967,7 +2052,7 @@ mod tests {
     fn render_dispatches_to_ascii() {
         let console = console(false);
         let options = console.options();
-        let art = ImageArt::new(solid(4, 4, [0, 0, 0]))
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(4, 4, [0, 0, 0])))
             .mode(ImageMode::Ascii)
             .width(4)
             .height(1);
@@ -1979,7 +2064,7 @@ mod tests {
     #[test]
     fn render_dispatches_to_blocks_with_full_colour_cells() {
         let console = console(true);
-        let art = ImageArt::new(solid(2, 2, [200, 10, 10]))
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(2, 2, [200, 10, 10])))
             .mode(ImageMode::Blocks)
             .width(2);
         let out = console.render_to_string(&art);
@@ -1993,7 +2078,7 @@ mod tests {
     fn width_and_height_are_forwarded_to_the_backend() {
         let console = console(false);
         let options = console.options();
-        let art = ImageArt::new(solid(20, 20, [9, 9, 9]))
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(20, 20, [9, 9, 9])))
             .mode(ImageMode::Ascii)
             .width(5)
             .height(3);
@@ -2006,7 +2091,7 @@ mod tests {
     #[test]
     fn ascii_color_option_is_delegated_to_ascii_art() {
         let console = console(true);
-        let art = ImageArt::new(solid(2, 2, [0, 255, 0]))
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(2, 2, [0, 255, 0])))
             .mode(ImageMode::Ascii)
             .width(2)
             .height(1)
@@ -2023,15 +2108,16 @@ mod tests {
     fn explicit_sixel_without_the_feature_is_a_clear_error() {
         let console = console(true);
         let options = console.options();
-        let art = ImageArt::new(solid(4, 4, [1, 2, 3])).mode(ImageMode::Sixel);
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(4, 4, [1, 2, 3])))
+            .mode(ImageMode::Sixel);
         let err = art.render(&console, &options).unwrap_err();
-        assert_eq!(
+        assert!(matches!(
             err,
             ImageArtError::FeatureNotEnabled {
                 mode: ImageMode::Sixel,
                 feature: "sixel",
             }
-        );
+        ));
         assert!(err.to_string().contains("sixel"));
     }
 
@@ -2039,7 +2125,7 @@ mod tests {
     #[test]
     fn the_renderable_impl_falls_back_to_ascii_when_sixel_is_unavailable() {
         let console = console(true);
-        let art = ImageArt::new(solid(4, 4, [220, 220, 220]))
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(4, 4, [220, 220, 220])))
             .mode(ImageMode::Sixel)
             .width(4)
             .height(1);
@@ -2057,7 +2143,7 @@ mod tests {
     #[test]
     fn explicit_sixel_encodes_through_the_renderable_impl() {
         let console = console(true);
-        let art = ImageArt::new(solid(32, 32, [10, 20, 30]))
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(32, 32, [10, 20, 30])))
             .mode(ImageMode::Sixel)
             .width(8);
         let out = console.render_to_string(&art);
@@ -2072,11 +2158,12 @@ mod tests {
     fn explicit_sixel_rejects_non_terminal_destinations() {
         let console = Console::builder().force_terminal(false).width(8).build();
         let options = console.options();
-        let art = ImageArt::new(solid(8, 8, [10, 20, 30])).mode(ImageMode::Sixel);
-        assert_eq!(
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(8, 8, [10, 20, 30])))
+            .mode(ImageMode::Sixel);
+        assert!(matches!(
             art.render(&console, &options),
             Err(ImageArtError::NonTerminalDestination)
-        );
+        ));
     }
 
     #[cfg(feature = "sixel")]
@@ -2085,15 +2172,15 @@ mod tests {
         // 1x400 at 80 columns: 640 x 256 000 Sixel pixels.
         let console = Console::builder().force_terminal(true).width(80).build();
         let options = console.options();
-        let art = ImageArt::new(solid(1, 400, [10, 20, 30]))
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(1, 400, [10, 20, 30])))
             .mode(ImageMode::Sixel)
             .width(80);
-        assert_eq!(
+        assert!(matches!(
             art.render(&console, &options),
             Err(ImageArtError::SixelTooLarge)
-        );
+        ));
         // A height cap brings it back in range.
-        let capped = ImageArt::new(solid(1, 400, [10, 20, 30]))
+        let capped = ImageArt::new(crate::Raster::from_dynamic(solid(1, 400, [10, 20, 30])))
             .mode(ImageMode::Sixel)
             .width(80)
             .height(4);
@@ -2118,17 +2205,18 @@ mod tests {
         }
         let console = console(true);
         let options = console.options();
-        let art = ImageArt::new(solid(8, 8, [10, 20, 30])).mode(ImageMode::Sixel);
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(8, 8, [10, 20, 30])))
+            .mode(ImageMode::Sixel);
         let render = |interactive, sixel| {
             art.render_with_environment(&console, &options, &Target(interactive, sixel))
         };
-        assert_eq!(
+        assert!(matches!(
             render(false, Support::Inferred),
             Err(ImageArtError::NonTerminalDestination)
-        );
+        ));
         // A real terminal that just is not recognised is not "redirected".
         let error = render(true, Support::Unsupported).unwrap_err();
-        assert_eq!(error, ImageArtError::SixelNotSupported);
+        assert!(matches!(error, ImageArtError::SixelNotSupported));
         let message = error.to_string();
         assert!(!message.contains("redirect"), "{message}");
         assert!(message.contains("RICH_SIXEL=1"), "{message}");
@@ -2169,21 +2257,21 @@ mod tests {
 
     #[test]
     fn check_cell_budget_rejects_only_oversized_explicit_requests() {
-        assert_eq!(check_cell_budget(None, None), Ok(()));
-        assert_eq!(check_cell_budget(Some(512), Some(512)), Ok(()));
-        assert_eq!(check_cell_budget(Some(MAX_CELLS), None), Ok(()));
-        assert_eq!(
+        assert!(check_cell_budget(None, None).is_ok());
+        assert!(check_cell_budget(Some(512), Some(512)).is_ok());
+        assert!(check_cell_budget(Some(MAX_CELLS), None).is_ok());
+        assert!(matches!(
             check_cell_budget(Some(513), Some(512)),
             Err(ImageArtError::TooLarge)
-        );
-        assert_eq!(
+        ));
+        assert!(matches!(
             check_cell_budget(None, Some(MAX_CELLS + 1)),
             Err(ImageArtError::TooLarge)
-        );
-        assert_eq!(
+        ));
+        assert!(matches!(
             check_cell_budget(Some(usize::MAX), Some(usize::MAX)),
             Err(ImageArtError::TooLarge)
-        );
+        ));
     }
 
     #[test]
@@ -2262,19 +2350,26 @@ mod tests {
     fn explicit_sizes_over_the_cell_budget_are_an_error() {
         let console = console(false);
         let options = console.options();
-        let art = ImageArt::new(solid(4, 4, [0, 0, 0]))
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(4, 4, [0, 0, 0])))
             .width(2048)
             .height(1024);
-        assert_eq!(art.render(&console, &options), Err(ImageArtError::TooLarge));
-        let art = ImageArt::new(solid(4, 4, [0, 0, 0])).height(MAX_CELLS + 1);
-        assert_eq!(art.render(&console, &options), Err(ImageArtError::TooLarge));
+        assert!(matches!(
+            art.render(&console, &options),
+            Err(ImageArtError::TooLarge)
+        ));
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(4, 4, [0, 0, 0])))
+            .height(MAX_CELLS + 1);
+        assert!(matches!(
+            art.render(&console, &options),
+            Err(ImageArtError::TooLarge)
+        ));
         // A cap brings it back in range, and a derived size never fails.
-        let art = ImageArt::new(solid(4, 4, [0, 0, 0]))
+        let art = ImageArt::new(crate::Raster::from_dynamic(solid(4, 4, [0, 0, 0])))
             .width(2048)
             .height(1024)
             .max_height(4);
         assert!(art.render(&console, &options).is_ok());
-        let art = ImageArt::new(tall(100_000))
+        let art = ImageArt::new(crate::Raster::from_dynamic(tall(100_000)))
             .mode(ImageMode::Ascii)
             .width(80);
         assert!(art.render(&console, &options).is_ok());

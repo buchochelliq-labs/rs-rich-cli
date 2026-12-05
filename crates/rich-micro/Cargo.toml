@@ -38,7 +38,10 @@ rich-ext.workspace = true
 # transform.
 rich-plugin-api.workspace = true
 # Decoding, fitting to cells, and the Kitty, iTerm2 and Sixel encoders.
-rich-art = { workspace = true, features = ["image", "gif", "sixel", "kitty", "iterm"] }
+rich-art = { workspace = true, features = ["image", "image-interop", "animation", "sixel", "kitty", "iterm"] }
+# Pixel work of its own (keying, flattening, the decode checks): private,
+# never in rs-rich-micro's API, which names rs-rich-art's `Raster`.
+image = { workspace = true }
 serde_json.workspace = true
 # Which parts of a Markdown source are code or URLs, so `:micro:` tokens
 # there stay as written; the parser and options core's `Markdown` uses.

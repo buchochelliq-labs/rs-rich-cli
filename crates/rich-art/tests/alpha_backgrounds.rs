@@ -1,13 +1,11 @@
-#![cfg(feature = "image")]
+#![cfg(feature = "image-interop")]
 //! Alpha backgrounds (#126): the terminal's own background, and a
 //! checkerboard preview.
+use image::{DynamicImage, Rgb, RgbImage, Rgba, RgbaImage};
 use rich::Console;
 use rich::color::{Color, ColorSystem};
 use rich::segment::Segment;
-use rich_art::{
-    ImageArt, ImageBackground, ImageColorMode, ImageFit, ImageMode,
-    image::{DynamicImage, Rgb, RgbImage, Rgba, RgbaImage},
-};
+use rich_art::{ImageArt, ImageBackground, ImageColorMode, ImageFit, ImageMode};
 
 fn console() -> Console {
     Console::builder()
@@ -62,7 +60,7 @@ fn terminal_default_leaves_transparent_halves_unpainted() {
         (0, 1) | (1, 0) | (3, _) => RED,
         _ => CLEAR,
     });
-    let art = ImageArt::new(image)
+    let art = ImageArt::new(rich_art::Raster::from(image))
         .mode(ImageMode::Blocks)
         .width(4)
         .background_mode(ImageBackground::TerminalDefault);
@@ -89,7 +87,12 @@ fn terminal_default_keeps_opaque_images_byte_identical() {
         ImageMode::Quadrants,
         ImageMode::Braille,
     ] {
-        let make = || ImageArt::new(image.clone()).mode(mode).width(5).color(true);
+        let make = || {
+            ImageArt::new(rich_art::Raster::from(image.clone()))
+                .mode(mode)
+                .width(5)
+                .color(true)
+        };
         assert_eq!(
             console().render_to_string(&make()),
             console().render_to_string(&make().background_mode(ImageBackground::TerminalDefault)),
@@ -107,7 +110,7 @@ fn terminal_default_blanks_ascii_and_ignores_it_for_auto_levels() {
         2,
         |x, _| if x < 2 { CLEAR } else { [128, 128, 128, 255] },
     );
-    let art = ImageArt::new(image)
+    let art = ImageArt::new(rich_art::Raster::from(image))
         .mode(ImageMode::Ascii)
         .width(4)
         .height(1)
@@ -125,7 +128,7 @@ fn terminal_default_quadrants_draw_only_the_opaque_quadrants() {
     // Top-left transparent, the other three red: the complement glyph ▟ in
     // red with no background.
     let image = rgba(2, 2, |x, y| if (x, y) == (0, 0) { CLEAR } else { RED });
-    let art = ImageArt::new(image)
+    let art = ImageArt::new(rich_art::Raster::from(image))
         .mode(ImageMode::Quadrants)
         .width(1)
         .background_mode(ImageBackground::TerminalDefault);
@@ -139,7 +142,7 @@ fn terminal_default_quadrants_draw_only_the_opaque_quadrants() {
 fn terminal_default_contain_padding_is_transparent() {
     // A 1×2 red image contained in 4 columns by 1 row pads left and right.
     let image = rgba(1, 2, |_, _| RED);
-    let art = ImageArt::new(image)
+    let art = ImageArt::new(rich_art::Raster::from(image))
         .mode(ImageMode::Blocks)
         .width(4)
         .height(1)
@@ -158,7 +161,7 @@ fn terminal_default_contain_padding_is_transparent() {
 #[test]
 fn checkerboard_squares_are_two_cells_by_one_when_fitting() {
     let image = rgba(8, 4, |_, _| CLEAR);
-    let art = ImageArt::new(image)
+    let art = ImageArt::new(rich_art::Raster::from(image))
         .mode(ImageMode::Blocks)
         .width(8)
         .height(2)
@@ -203,7 +206,7 @@ fn checkerboard_squares_are_two_cells_by_one_when_fitting() {
 fn checkerboard_shows_through_partial_alpha_and_not_under_opaque_pixels() {
     // Without fitting, squares are a sixteenth of the longer side: 1 px here.
     let image = rgba(16, 2, |x, _| if x < 8 { RED } else { [0, 0, 255, 128] });
-    let art = ImageArt::new(image)
+    let art = ImageArt::new(rich_art::Raster::from(image))
         .mode(ImageMode::Blocks)
         .width(16)
         .background_mode(ImageBackground::Checkerboard);
@@ -221,7 +224,7 @@ fn checkerboard_shows_through_partial_alpha_and_not_under_opaque_pixels() {
 #[test]
 fn backgrounds_combine_with_reduced_palettes() {
     let image = rgba(4, 2, |x, _| if x < 2 { CLEAR } else { RED });
-    let art = ImageArt::new(image)
+    let art = ImageArt::new(rich_art::Raster::from(image))
         .mode(ImageMode::Blocks)
         .width(4)
         .color_mode(ImageColorMode::Ansi16)
@@ -236,7 +239,7 @@ fn backgrounds_combine_with_reduced_palettes() {
 #[test]
 fn sixel_keeps_transparent_pixels_transparent() {
     let image = rgba(16, 16, |x, _| if x < 8 { CLEAR } else { RED });
-    let art = ImageArt::new(image)
+    let art = ImageArt::new(rich_art::Raster::from(image))
         .mode(ImageMode::Sixel)
         .width(2)
         .background_mode(ImageBackground::TerminalDefault);
@@ -262,7 +265,7 @@ fn painted(row: &[Cell]) -> Vec<Color> {
 
 #[test]
 fn terminal_default_blocks_keep_half_opaque_colour_in_reduced_palettes() {
-    let art = ImageArt::new(half_opaque_red())
+    let art = ImageArt::new(rich_art::Raster::from(half_opaque_red()))
         .mode(ImageMode::Blocks)
         .width(2)
         .color_mode(ImageColorMode::Ansi256)
@@ -279,7 +282,7 @@ fn terminal_default_blocks_keep_half_opaque_colour_in_reduced_palettes() {
 
 #[test]
 fn terminal_default_quadrants_keep_a_uniform_cell_whole() {
-    let art = ImageArt::new(half_opaque_red())
+    let art = ImageArt::new(rich_art::Raster::from(half_opaque_red()))
         .mode(ImageMode::Quadrants)
         .width(1)
         .color_mode(ImageColorMode::Ansi256)
@@ -295,7 +298,7 @@ fn terminal_default_quadrants_keep_a_uniform_cell_whole() {
 
 #[test]
 fn terminal_default_ascii_keeps_half_opaque_pixels_visible() {
-    let art = ImageArt::new(half_opaque_red())
+    let art = ImageArt::new(rich_art::Raster::from(half_opaque_red()))
         .mode(ImageMode::Ascii)
         .width(2)
         .height(1)
@@ -314,17 +317,19 @@ fn terminal_default_braille_uses_unpremultiplied_luma() {
     // every dot is set. Premultiplied it would be 117 and show nothing.
     let image = rgba(2, 4, |_, _| [150, 150, 150, 200]);
     let make = || {
-        ImageArt::new(image.clone())
+        ImageArt::new(rich_art::Raster::from(image.clone()))
             .mode(ImageMode::Braille)
             .width(1)
     };
     let kept = make().background_mode(ImageBackground::TerminalDefault);
     assert_eq!(cells(&render(&kept))[0][0].0, "\u{28FF}");
     // Pixels under half opacity still show no dot, however bright.
-    let faint = ImageArt::new(rgba(2, 4, |_, _| [255, 255, 255, 127]))
-        .mode(ImageMode::Braille)
-        .width(1)
-        .background_mode(ImageBackground::TerminalDefault);
+    let faint = ImageArt::new(rich_art::Raster::from(rgba(2, 4, |_, _| {
+        [255, 255, 255, 127]
+    })))
+    .mode(ImageMode::Braille)
+    .width(1)
+    .background_mode(ImageBackground::TerminalDefault);
     assert_eq!(cells(&render(&faint))[0][0].0, "\u{2800}");
     // The default still composites onto black: unchanged.
     assert_eq!(cells(&render(&make()))[0][0].0, "\u{2800}");
@@ -333,7 +338,7 @@ fn terminal_default_braille_uses_unpremultiplied_luma() {
 #[test]
 fn default_background_still_composites_partial_alpha_onto_black() {
     // Without TerminalDefault nothing changes: alpha 130 red is darkened.
-    let art = ImageArt::new(half_opaque_red())
+    let art = ImageArt::new(rich_art::Raster::from(half_opaque_red()))
         .mode(ImageMode::Blocks)
         .width(2)
         .color_mode(ImageColorMode::Ansi256);
@@ -346,7 +351,7 @@ fn default_background_still_composites_partial_alpha_onto_black() {
 #[test]
 fn terminal_default_sixel_keeps_half_opaque_colour_in_reduced_palettes() {
     let image = rgba(16, 16, |x, _| if x < 8 { [255, 0, 0, 130] } else { RED });
-    let art = ImageArt::new(image)
+    let art = ImageArt::new(rich_art::Raster::from(image))
         .mode(ImageMode::Sixel)
         .width(2)
         .color_mode(ImageColorMode::Ansi256)

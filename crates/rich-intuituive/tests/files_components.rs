@@ -229,7 +229,7 @@ fn an_image_is_described_without_the_art_feature() {
 fn an_image_is_drawn_with_the_art_feature() {
     let root = tree("image-art");
     let path = root.join("red.png");
-    rich_art::image::RgbImage::from_pixel(4, 4, rich_art::image::Rgb([255, 0, 0]))
+    image::RgbImage::from_pixel(4, 4, image::Rgb([255, 0, 0]))
         .save(&path)
         .unwrap();
     let app = App::new(move || {

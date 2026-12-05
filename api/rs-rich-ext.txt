@@ -953,6 +953,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::capabilities::Overrid
 impl core::panic::unwind_safe::UnwindSafe for rich_ext::capabilities::Overrides
 #[non_exhaustive] pub struct rich_ext::capabilities::Report
 pub rich_ext::capabilities::Report::animation: rich_ext::capabilities::Field<bool>
+pub rich_ext::capabilities::Report::cell_pixels: rich_ext::capabilities::Field<core::option::Option<rich_plugin_api::environment::CellPixels>>
 pub rich_ext::capabilities::Report::ci: core::option::Option<alloc::string::String>
 pub rich_ext::capabilities::Report::color: rich_ext::capabilities::Field<rich_ext::capabilities::ColorDepth>
 pub rich_ext::capabilities::Report::graphics: rich_ext::capabilities::Field<rich_ext::capabilities::Graphics>
@@ -966,6 +967,7 @@ pub rich_ext::capabilities::Report::warnings: alloc::vec::Vec<alloc::string::Str
 pub rich_ext::capabilities::Report::width: rich_ext::capabilities::Field<usize>
 impl rich_ext::capabilities::Report
 pub fn rich_ext::capabilities::Report::animation(self, rich_ext::capabilities::Field<bool>) -> Self
+pub fn rich_ext::capabilities::Report::cell_pixels(self, rich_ext::capabilities::Field<core::option::Option<rich_plugin_api::environment::CellPixels>>) -> Self
 pub fn rich_ext::capabilities::Report::ci(self, core::option::Option<alloc::string::String>) -> Self
 pub fn rich_ext::capabilities::Report::color(self, rich_ext::capabilities::Field<rich_ext::capabilities::ColorDepth>) -> Self
 pub fn rich_ext::capabilities::Report::graphics(self, rich_ext::capabilities::Field<rich_ext::capabilities::Graphics>) -> Self
@@ -9112,38 +9114,9 @@ impl core::marker::UnsafeUnpin for rich_ext::gradient::GradientText
 impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::gradient::GradientText
 impl core::panic::unwind_safe::UnwindSafe for rich_ext::gradient::GradientText
 pub mod rich_ext::graphics
-pub struct rich_ext::graphics::CellPixels
-pub rich_ext::graphics::CellPixels::height: u16
-pub rich_ext::graphics::CellPixels::width: u16
-impl rich_ext::graphics::CellPixels
-pub fn rich_ext::graphics::CellPixels::from_window((u16, u16), (u16, u16)) -> core::option::Option<rich_ext::graphics::CellPixels>
-pub fn rich_ext::graphics::CellPixels::new(u16, u16) -> core::option::Option<rich_ext::graphics::CellPixels>
-pub fn rich_ext::graphics::CellPixels::parse(&str) -> core::option::Option<rich_ext::graphics::CellPixels>
-impl core::clone::Clone for rich_ext::graphics::CellPixels
-pub fn rich_ext::graphics::CellPixels::clone(&self) -> rich_ext::graphics::CellPixels
-impl core::cmp::Eq for rich_ext::graphics::CellPixels
-impl core::cmp::PartialEq for rich_ext::graphics::CellPixels
-pub fn rich_ext::graphics::CellPixels::eq(&self, &rich_ext::graphics::CellPixels) -> bool
-impl core::fmt::Debug for rich_ext::graphics::CellPixels
-pub fn rich_ext::graphics::CellPixels::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for rich_ext::graphics::CellPixels
-pub fn rich_ext::graphics::CellPixels::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_ext::graphics::CellPixels
-pub fn rich_ext::graphics::CellPixels::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for rich_ext::graphics::CellPixels
-impl core::marker::StructuralPartialEq for rich_ext::graphics::CellPixels
-impl serde_core::ser::Serialize for rich_ext::graphics::CellPixels
-pub fn rich_ext::graphics::CellPixels::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl core::marker::Freeze for rich_ext::graphics::CellPixels
-impl core::marker::Send for rich_ext::graphics::CellPixels
-impl core::marker::Sync for rich_ext::graphics::CellPixels
-impl core::marker::Unpin for rich_ext::graphics::CellPixels
-impl core::marker::UnsafeUnpin for rich_ext::graphics::CellPixels
-impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::graphics::CellPixels
-impl core::panic::unwind_safe::UnwindSafe for rich_ext::graphics::CellPixels
 pub struct rich_ext::graphics::GraphicsEnvironment
 pub rich_ext::graphics::GraphicsEnvironment::animation: rich_ext::capabilities::Field<bool>
-pub rich_ext::graphics::GraphicsEnvironment::cell_pixels: rich_ext::capabilities::Field<core::option::Option<rich_ext::graphics::CellPixels>>
+pub rich_ext::graphics::GraphicsEnvironment::cell_pixels: rich_ext::capabilities::Field<core::option::Option<rich_plugin_api::environment::CellPixels>>
 pub rich_ext::graphics::GraphicsEnvironment::color: rich_ext::capabilities::ColorDepth
 pub rich_ext::graphics::GraphicsEnvironment::graphics: rich_ext::capabilities::Field<rich_ext::capabilities::Graphics>
 pub rich_ext::graphics::GraphicsEnvironment::interactive: bool
@@ -9170,8 +9143,8 @@ impl core::marker::Unpin for rich_ext::graphics::GraphicsEnvironment
 impl core::marker::UnsafeUnpin for rich_ext::graphics::GraphicsEnvironment
 impl core::panic::unwind_safe::RefUnwindSafe for rich_ext::graphics::GraphicsEnvironment
 impl core::panic::unwind_safe::UnwindSafe for rich_ext::graphics::GraphicsEnvironment
-pub fn rich_ext::graphics::parse_cell_pixels_reply(&[u8]) -> core::option::Option<rich_ext::graphics::CellPixels>
-pub fn rich_ext::graphics::query_cell_pixels(core::time::Duration) -> core::option::Option<rich_ext::graphics::CellPixels>
+pub fn rich_ext::graphics::parse_cell_pixels_reply(&[u8]) -> core::option::Option<rich_plugin_api::environment::CellPixels>
+pub fn rich_ext::graphics::query_cell_pixels(core::time::Duration) -> core::option::Option<rich_plugin_api::environment::CellPixels>
 pub mod rich_ext::hex
 #[non_exhaustive] pub enum rich_ext::hex::ByteClass
 pub rich_ext::hex::ByteClass::Control

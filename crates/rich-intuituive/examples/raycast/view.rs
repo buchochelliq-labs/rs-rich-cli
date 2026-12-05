@@ -8,11 +8,11 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
+use image::RgbaImage;
 use intuituive::pixels::{PixelMode, pixels_fit};
 use intuituive::prelude::*;
 use intuituive::screen::Rect;
 use intuituive::widget::{Canvas, DrawCx, EventCx, Used, WidgetEvent};
-use rich_art::image::RgbaImage;
 use rich_ext::frame::{Frame as CellFrame, Graphic, Placement, PlacementSource};
 
 use super::render::Frame;
@@ -154,8 +154,8 @@ fn encode(mode: Mode, frame: &Frame, cols: u16, rows: u16) -> Option<String> {
             255,
         ];
     }
-    let png = rich_art::graphics::encode_png(&rgba)?;
-    let data = rich_art::graphics::base64(&png);
+    let png = rich_art::graphics::encode_png(&rich_art::Raster::from((rgba).clone()))?;
+    let data = base64(&png);
     Some(match mode {
         Mode::Kitty => {
             // Replace the image and its one placement, at the cursor, the
@@ -273,4 +273,26 @@ impl Widget for View {
     fn access_text(&self) -> Option<String> {
         Some("3D view".into())
     }
+}
+
+/// Standard base64 with padding, as the Kitty protocol wants it.
+fn base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        for (i, shift) in [18, 12, 6, 0].into_iter().enumerate() {
+            if i <= chunk.len() {
+                out.push(TABLE[((n >> shift) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
 }

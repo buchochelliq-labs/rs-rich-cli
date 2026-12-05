@@ -1,14 +1,39 @@
 //! CLI boundary: observe the selected console once, then attach immutable policy.
 use rich::Console;
-use rich_ext::capabilities::{ColorDepth, Field, Origin, Overrides, Report};
+use rich_ext::capabilities::{
+    Capabilities, ColorDepth, Environment, Field, Origin, Overrides, Report, SystemEnvironment,
+};
 use rich_ext::environment::ConsoleEnvironment;
 use rich_ext::target::{RenderTarget, TargetKind};
 use std::sync::Arc;
 
+/// The process environment, with the console's own answer to whether
+/// output is a terminal (`--force-terminal` included).
+struct ConsoleTerminal<'a>(&'a Console);
+
+impl Environment for ConsoleTerminal<'_> {
+    fn var(&self, name: &str) -> Option<String> {
+        SystemEnvironment.var(name)
+    }
+    fn is_terminal(&self) -> bool {
+        self.0.is_terminal()
+    }
+    fn size(&self) -> Option<(usize, usize)> {
+        None
+    }
+    fn is_windows(&self) -> bool {
+        SystemEnvironment.is_windows()
+    }
+    fn cell_pixels(&self) -> Option<(u16, u16)> {
+        SystemEnvironment.cell_pixels()
+    }
+}
+
 pub(super) fn observe(console: &Console, overrides: &Overrides) -> Report {
-    // What the built console resolved, observed; then the CLI's sixel
-    // heuristic; then the caller's overrides, through the one detector's
-    // report (rs-rich-ext's `capabilities`, #952 item 5).
+    // What the built console resolved, observed; then the graphics
+    // protocols and the cell size as the one detector finds them; then the
+    // caller's overrides, through its report (rs-rich-ext's
+    // `capabilities`, #952 item 5, #954 item 4).
     fn observed<T>(value: T, reason: &str) -> Field<T> {
         Field::new(value, Origin::Observed, reason)
     }
@@ -26,12 +51,11 @@ pub(super) fn observe(console: &Console, overrides: &Overrides) -> Report {
             !console.ascii_only(),
             "the console is not ASCII-only",
         ))
-        .hyperlinks(observed(console.is_terminal(), "the console is a terminal"))
-        .sixel(observed(false, "no Sixel heuristic matched"));
-    #[cfg(feature = "art")]
-    if console.is_terminal() && rich_art::sixel::is_probably_supported() {
-        report.sixel = Field::new(true, Origin::Inferred, "rich-art's Sixel heuristic");
-    }
+        .hyperlinks(observed(console.is_terminal(), "the console is a terminal"));
+    let detected = Capabilities::detect(&ConsoleTerminal(console));
+    report.sixel = detected.sixel;
+    report.graphics = detected.graphics;
+    report.cell_pixels = detected.cell_pixels;
     // Console stores resolved dimensions, not their origins. Reconstruct only
     // provenance here; rendering continues to use the immutable console values.
     let terminal = terminal_size::terminal_size();

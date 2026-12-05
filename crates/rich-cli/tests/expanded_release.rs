@@ -19,7 +19,7 @@ fn target(kind: TargetKind, width: usize, height: usize) -> RenderTarget {
 #[test]
 fn nested_transformed_image_respects_capture_target_and_layout_bounds() {
     use rich::Segment;
-    use rich_art::{ImageArt, ImageTransforms, Rotation, image};
+    use rich_art::{ImageArt, ImageTransforms, Rotation};
     use rich_ext::layout::{Axis, Constraint, LayoutNode};
     let image = image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
         3,
@@ -29,11 +29,13 @@ fn nested_transformed_image_respects_capture_target_and_layout_bounds() {
     let node = LayoutNode::split(
         Axis::Horizontal,
         vec![
-            LayoutNode::leaf(Box::new(ImageArt::new(image).transforms(ImageTransforms {
-                rotation: Rotation::Clockwise90,
-                grayscale: true,
-                ..Default::default()
-            })))
+            LayoutNode::leaf(Box::new(
+                ImageArt::new(rich_art::Raster::from(image)).transforms(
+                    ImageTransforms::default()
+                        .rotation(Rotation::Clockwise90)
+                        .grayscale(true),
+                ),
+            ))
             .width(Constraint::fixed(6)),
             LayoutNode::leaf(Box::new(rich::Text::new("image"))),
         ],
@@ -93,11 +95,9 @@ fn bayer_transforms_and_template_exports_match_across_workers() {
     let input = temp.path().join("input");
     for directory in ["a", "b"] {
         std::fs::create_dir_all(input.join(directory)).unwrap();
-        rich_art::image::RgbImage::from_fn(8, 4, |x, y| {
-            rich_art::image::Rgb([x as u8 * 30, y as u8 * 60, 128])
-        })
-        .save(input.join(directory).join("report.png"))
-        .unwrap();
+        image::RgbImage::from_fn(8, 4, |x, y| image::Rgb([x as u8 * 30, y as u8 * 60, 128]))
+            .save(input.join(directory).join("report.png"))
+            .unwrap();
     }
     let run = |name: &str, jobs: &str| {
         let out = temp.path().join(name);

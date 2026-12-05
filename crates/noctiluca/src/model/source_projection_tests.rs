@@ -728,10 +728,10 @@ fn native_source() -> SourcePage {
     let page = Arc::make_mut(&mut source.page);
     for media in &mut page.media {
         media.picture = Some(rich_intuituive::Picture::new(
-            image::load_from_memory(include_bytes!(
+            rich_art::Raster::from(image::load_from_memory(include_bytes!(
                 "../../tests/snapshots/source-native/glow.png"
             ))
-            .unwrap(),
+            .unwrap()),
         ));
     }
     source

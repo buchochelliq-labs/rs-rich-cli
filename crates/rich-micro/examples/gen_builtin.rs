@@ -22,8 +22,8 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use image::{Rgba, RgbaImage};
 use rich_art::graphics::AnimationFrame;
-use rich_art::image::{Rgba, RgbaImage};
 use rich_micro::CellSize;
 use rich_micro::create::{PackageSpec, package_files};
 use rich_micro::pipeline::Pipeline;
@@ -678,7 +678,7 @@ pub fn package(drawing: &Drawing) -> Vec<(&'static str, Vec<u8>)> {
         .frames
         .iter()
         .map(|(layers, ms)| AnimationFrame {
-            image: render(layers, drawing.size),
+            image: rich_art::Raster::from(render(layers, drawing.size)),
             delay: Duration::from_millis(*ms),
         })
         .collect();

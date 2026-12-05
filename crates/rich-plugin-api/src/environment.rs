@@ -29,6 +29,101 @@ pub enum Support {
     Confirmed,
 }
 
+/// The size of one terminal cell in pixels: what a picture drawn with a
+/// graphics protocol is fitted to, so it keeps its shape.
+///
+/// Each side is between 1 and [`CellPixels::MAX`] pixels; [`new`](Self::new)
+/// clamps, and [`parse`](Self::parse) and [`from_window`](Self::from_window)
+/// answer `None` for a zero side. `Copy`, like [`TargetCapabilities`].
+///
+/// ```
+/// use rich_plugin_api::environment::CellPixels;
+///
+/// let cell = CellPixels::new(9, 18);
+/// assert_eq!((cell.width(), cell.height()), (9, 18));
+/// assert_eq!(cell.span(2, 3), (18, 54));
+/// assert_eq!(CellPixels::parse("10x20"), Some(CellPixels::new(10, 20)));
+/// assert_eq!(CellPixels::from_window((800, 600), (100, 30)), Some(CellPixels::new(8, 20)));
+/// assert_eq!(CellPixels::new(0, 4096), CellPixels::new(1, CellPixels::MAX));
+/// assert_eq!(CellPixels::default(), CellPixels::DEFAULT);
+/// assert_eq!(CellPixels::DEFAULT.to_string(), "8x16");
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct CellPixels {
+    width: u32,
+    height: u32,
+}
+
+impl CellPixels {
+    /// The conventional guess when the terminal did not say: 8×16, the
+    /// classic VGA cell.
+    pub const DEFAULT: CellPixels = CellPixels {
+        width: 8,
+        height: 16,
+    };
+
+    /// The largest side, in pixels.
+    pub const MAX: u32 = 512;
+
+    /// A cell size, each side clamped to `1..=`[`MAX`](Self::MAX).
+    pub fn new(width: u32, height: u32) -> CellPixels {
+        CellPixels {
+            width: width.clamp(1, Self::MAX),
+            height: height.clamp(1, Self::MAX),
+        }
+    }
+
+    /// A cell's width in pixels.
+    pub fn width(self) -> u32 {
+        self.width
+    }
+
+    /// A cell's height in pixels.
+    pub fn height(self) -> u32 {
+        self.height
+    }
+
+    /// The pixel size of `cols × rows` cells, each count clamped to
+    /// `1..=4096`.
+    pub fn span(self, cols: usize, rows: usize) -> (u32, u32) {
+        let cols = u32::try_from(cols.clamp(1, 4096)).unwrap_or(4096);
+        let rows = u32::try_from(rows.clamp(1, 4096)).unwrap_or(4096);
+        (self.width * cols, self.height * rows)
+    }
+
+    /// The cell size a window of `pixels` across `cells` implies (a
+    /// terminal's `TIOCGWINSZ` answer), or `None` when a side is zero.
+    pub fn from_window(pixels: (u16, u16), cells: (u16, u16)) -> Option<CellPixels> {
+        if cells.0 == 0 || cells.1 == 0 {
+            return None;
+        }
+        Self::nonzero(u32::from(pixels.0 / cells.0), u32::from(pixels.1 / cells.1))
+    }
+
+    /// Parse `WIDTHxHEIGHT`, as `8x16` (`X` also separates; spaces are
+    /// ignored), or `None` when it is not that or a side is zero.
+    pub fn parse(value: &str) -> Option<CellPixels> {
+        let (w, h) = value.trim().split_once(['x', 'X'])?;
+        Self::nonzero(w.trim().parse().ok()?, h.trim().parse().ok()?)
+    }
+
+    fn nonzero(width: u32, height: u32) -> Option<CellPixels> {
+        (width > 0 && height > 0).then(|| CellPixels::new(width, height))
+    }
+}
+
+impl Default for CellPixels {
+    fn default() -> Self {
+        CellPixels::DEFAULT
+    }
+}
+
+impl std::fmt::Display for CellPixels {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}x{}", self.width, self.height)
+    }
+}
+
 /// Immutable destination capabilities supplied by an extension. No detection or I/O.
 ///
 /// Built from its [`Default`] (an 80×24 Unicode destination with no colour,
@@ -36,15 +131,22 @@ pub enum Support {
 ///
 /// ```
 /// use rich::ColorSystem;
-/// use rich_plugin_api::environment::{Support, TargetCapabilities};
+/// use rich_plugin_api::environment::{CellPixels, Support, TargetCapabilities};
 ///
 /// let caps = TargetCapabilities::default()
 ///     .width(100)
 ///     .color_system(Some(ColorSystem::Truecolor))
 ///     .interactive(true)
-///     .sixel(Support::Inferred);
+///     .sixel(Support::Inferred)
+///     .kitty(Support::Confirmed)
+///     .cell_pixels(Some(CellPixels::new(9, 18)));
 /// assert_eq!((caps.width, caps.height), (100, 24));
+/// assert_eq!(caps.iterm, Support::Unsupported);
 /// ```
+///
+/// The graphics protocols (`sixel`, `kitty`, `iterm`) are independent: a
+/// terminal may speak several (WezTerm speaks iTerm2's and Sixel), and a
+/// renderer chooses among those that are not [`Support::Unsupported`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct TargetCapabilities {
@@ -62,6 +164,14 @@ pub struct TargetCapabilities {
     pub hyperlinks: bool,
     /// Whether it shows Sixel graphics.
     pub sixel: Support,
+    /// Whether it shows the Kitty graphics protocol with Unicode
+    /// placeholders (kitty, Ghostty).
+    pub kitty: Support,
+    /// Whether it shows iTerm2's inline images (iTerm2, WezTerm).
+    pub iterm: Support,
+    /// The size of one cell in pixels, when the destination said; `None`
+    /// leaves the renderer's own guess ([`CellPixels::DEFAULT`]).
+    pub cell_pixels: Option<CellPixels>,
 }
 
 impl TargetCapabilities {
@@ -113,6 +223,28 @@ impl TargetCapabilities {
         self.sixel = sixel;
         self
     }
+
+    /// Set `kitty`: whether it shows the Kitty graphics protocol with
+    /// Unicode placeholders.
+    #[must_use]
+    pub fn kitty(mut self, kitty: Support) -> Self {
+        self.kitty = kitty;
+        self
+    }
+
+    /// Set `iterm`: whether it shows iTerm2's inline images.
+    #[must_use]
+    pub fn iterm(mut self, iterm: Support) -> Self {
+        self.iterm = iterm;
+        self
+    }
+
+    /// Set `cell_pixels`: the size of one cell in pixels, when known.
+    #[must_use]
+    pub fn cell_pixels(mut self, cell_pixels: Option<CellPixels>) -> Self {
+        self.cell_pixels = cell_pixels;
+        self
+    }
 }
 
 impl Default for TargetCapabilities {
@@ -125,6 +257,9 @@ impl Default for TargetCapabilities {
             unicode: true,
             hyperlinks: false,
             sixel: Support::Unsupported,
+            kitty: Support::Unsupported,
+            iterm: Support::Unsupported,
+            cell_pixels: None,
         }
     }
 }
@@ -214,6 +349,9 @@ mod tests {
                 unicode: true,
                 hyperlinks: false,
                 sixel: Support::Unsupported,
+                kitty: Support::Unsupported,
+                iterm: Support::Unsupported,
+                cell_pixels: None,
             }
         }
     }

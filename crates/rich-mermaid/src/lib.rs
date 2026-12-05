@@ -314,16 +314,14 @@ impl Parsed {
 /// Whether the destination shows real pixels (Sixel), and whether it has colour.
 #[cfg(feature = "mmdc")]
 fn graphics(console: &Console) -> (bool, bool) {
-    use rich_plugin_api::environment::{ConsoleEnvironment, Support};
-    if let Some(environment) = console.render_environment() {
-        let caps = environment.capabilities();
-        return (
-            caps.interactive && caps.sixel != Support::Unsupported,
-            caps.color_system.is_some(),
-        );
-    }
-    let caps = rich_art::image_art::RenderCapabilities::from_console(console);
-    (caps.sixel_supported, caps.color)
+    use rich_plugin_api::environment::Support;
+    // The render environment's when one is attached, else rs-rich-art's
+    // detection by rs-rich-ext's rules.
+    let caps = rich_art::console_capabilities(console);
+    (
+        caps.interactive && caps.sixel != Support::Unsupported,
+        caps.color_system.is_some(),
+    )
 }
 
 /// A dim note, wrapped to the width, ending its line.

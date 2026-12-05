@@ -9,7 +9,7 @@ publish = false
 
 [dependencies]
 rich = { package = "rs-rich", path = "../../../rich" }
-rich-art = { package = "rs-rich-art", path = "../../../rich-art", features = ["image", "gif", "sixel"] }
+rich-art = { package = "rs-rich-art", path = "../../../rich-art", features = ["image", "image-interop", "animation", "sixel"] }
 rich-mermaid = { package = "rs-rich-mermaid", path = "../../../rich-mermaid" }
 serde_json = "1"
 

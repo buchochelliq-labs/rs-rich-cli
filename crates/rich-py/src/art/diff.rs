@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use pyo3::prelude::*;
 
-use rich_art::imagediff::{DiffError, DiffReport as CoreReport, DiffSettings as CoreSettings};
+use rich_art::{DiffError, DiffReport as CoreReport, DiffSettings as CoreSettings};
 
 use super::image::{ArtImage, load_image};
 use super::{ImageDiffError, kinded, repr_float};
@@ -27,13 +27,13 @@ pub(crate) struct DiffSettings {
 
 impl DiffSettings {
     fn to_core(&self) -> CoreSettings {
-        CoreSettings {
-            blur: self.blur,
-            threshold: self.threshold,
-            open_kernel: self.open_kernel,
-            min_region: self.min_region,
-            top: self.top,
-        }
+        let mut core = CoreSettings::default();
+        core.blur = self.blur;
+        core.threshold = self.threshold;
+        core.open_kernel = self.open_kernel;
+        core.min_region = self.min_region;
+        core.top = self.top;
+        core
     }
 }
 
@@ -173,14 +173,19 @@ impl DiffReport {
     /// The ΔE map as a heat image.
     fn heatmap(&self, py: Python<'_>) -> ArtImage {
         let report = Arc::clone(&self.inner);
-        ArtImage::wrap(py.detach(move || report.heatmap()))
+        ArtImage::wrap(image::DynamicImage::from(
+            py.detach(move || report.heatmap()),
+        ))
     }
 
     /// `after` dimmed, with the regions left at full brightness.
     fn highlight(&self, py: Python<'_>, after: &Bound<'_, PyAny>) -> PyResult<ArtImage> {
         let after = load_image(after)?;
         let report = Arc::clone(&self.inner);
-        Ok(ArtImage::wrap(py.detach(move || report.highlight(&after))))
+        let after = rich_art::Raster::from(after);
+        Ok(ArtImage::wrap(image::DynamicImage::from(
+            py.detach(move || report.highlight(&after)),
+        )))
     }
 
     fn __repr__(&self) -> String {
@@ -222,13 +227,23 @@ fn image_diff(
     core.open_kernel = open_kernel.unwrap_or(core.open_kernel);
     core.min_region = min_region.unwrap_or(core.min_region);
     core.top = top.unwrap_or(core.top);
-    let (before, after) = (load_image(before)?, load_image(after)?);
+    let (before, after) = (
+        rich_art::Raster::from(load_image(before)?),
+        rich_art::Raster::from(load_image(after)?),
+    );
     let report = py
         .detach(move || rich_art::diff(&before, &after, &core))
         .map_err(|error| match &error {
             DiffError::SizeMismatch { .. } => {
                 kinded::<ImageDiffError>(py, error.to_string(), "size_mismatch")
             }
+            DiffError::TooLarge { .. } => {
+                kinded::<ImageDiffError>(py, error.to_string(), "too_large")
+            }
+            DiffError::InvalidSettings { .. } => {
+                kinded::<ImageDiffError>(py, error.to_string(), "invalid_settings")
+            }
+            _ => kinded::<ImageDiffError>(py, error.to_string(), "other"),
         })?;
     Ok(DiffReport {
         inner: Arc::new(report),

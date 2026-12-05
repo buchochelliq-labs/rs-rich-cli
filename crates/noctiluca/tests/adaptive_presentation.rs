@@ -326,9 +326,9 @@ fn equivalent_caption_keeps_reader_alt_with_loaded_and_missing_pixels() {
     for loaded in [false, true] {
         let mut p = original.clone();
         if loaded {
-            p.media[0].picture = Some(rich_intuituive::Picture::new(
+            p.media[0].picture = Some(rich_intuituive::Picture::new(rich_art::Raster::from(
                 image::DynamicImage::new_rgba8(40, 20),
-            ));
+            )));
         }
         for width in [40, 80, 120, 160] {
             let lines = project(&p, width, (8., 18.), &Marks::default()).lines;
@@ -543,7 +543,7 @@ fn caption_equivalence_uses_visible_rendered_descendant_text() {
             let mut page = original.clone();
             if loaded {
                 page.media[0].picture = Some(rich_intuituive::Picture::new(
-                    image::DynamicImage::new_rgba8(40, 20),
+                    rich_art::Raster::from(image::DynamicImage::new_rgba8(40, 20)),
                 ));
             }
             let projection = project(&page, 80, (8., 18.), &Marks::default());

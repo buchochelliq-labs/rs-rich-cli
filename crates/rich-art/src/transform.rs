@@ -29,6 +29,7 @@ pub enum Rotation {
 /// positive; [`ImageArt::render`](crate::ImageArt::render) rejects anything
 /// else as [`ImageArtError::InvalidAdjustment`](crate::ImageArtError::InvalidAdjustment).
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct ImageTransforms {
     /// The rotation, applied first.
     pub rotation: Rotation,
@@ -44,6 +45,57 @@ pub struct ImageTransforms {
     pub contrast: f32,
     /// The gamma (`1.0` leaves it unchanged; above 1 brightens mid-tones).
     pub gamma: f32,
+}
+
+impl ImageTransforms {
+    /// Set `rotation`: the rotation, applied first.
+    #[must_use]
+    pub fn rotation(mut self, rotation: Rotation) -> Self {
+        self.rotation = rotation;
+        self
+    }
+
+    /// Set `flip_horizontal`: mirror left to right.
+    #[must_use]
+    pub fn flip_horizontal(mut self, flip_horizontal: bool) -> Self {
+        self.flip_horizontal = flip_horizontal;
+        self
+    }
+
+    /// Set `flip_vertical`: mirror top to bottom.
+    #[must_use]
+    pub fn flip_vertical(mut self, flip_vertical: bool) -> Self {
+        self.flip_vertical = flip_vertical;
+        self
+    }
+
+    /// Set `grayscale`: reduce to grayscale, applied last.
+    #[must_use]
+    pub fn grayscale(mut self, grayscale: bool) -> Self {
+        self.grayscale = grayscale;
+        self
+    }
+
+    /// Set `brightness`: the brightness factor (`1.0` leaves it unchanged).
+    #[must_use]
+    pub fn brightness(mut self, brightness: f32) -> Self {
+        self.brightness = brightness;
+        self
+    }
+
+    /// Set `contrast`: the contrast factor (`1.0` leaves it unchanged).
+    #[must_use]
+    pub fn contrast(mut self, contrast: f32) -> Self {
+        self.contrast = contrast;
+        self
+    }
+
+    /// Set `gamma`: the gamma (`1.0` leaves it unchanged; above 1 brightens mid-tones).
+    #[must_use]
+    pub fn gamma(mut self, gamma: f32) -> Self {
+        self.gamma = gamma;
+        self
+    }
 }
 impl Default for ImageTransforms {
     fn default() -> Self {

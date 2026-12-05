@@ -764,3 +764,182 @@ version = "0.1.0"
 lint = "struct_pub_field_type_changed"
 items = ["Host::plugin_api"]
 why = "#953 items 9 and 12: `Host::plugin_api` is the rs-rich-plugin-api crate version the host is built with (`semver::Version`), which a crate listing's requirement is matched against; it was the `PLUGIN_API_VERSION` integer"
+
+# rs-rich-art 0.1.0: the API review (#954). The crate moves from 0.0.21 to
+# 0.1.0, a breaking bump under Cargo's rules, so semver_check.py's gate
+# accepts these changes without the entries; they are listed, from
+# cargo-semver-checks against main before the review (6cd429e4), so each
+# break is on record with the maintainer's decision behind it.
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "auto_trait_impl_removed"
+items = ["type ImageArtError is no longer UnwindSafe,", "type ImageArtError is no longer RefUnwindSafe,"]
+why = "#954 items 15–24: `ImageArtError::{EncodeFailed, SixelEncodeFailed}` keep the encoder's error as `source()` (`EncodeSource`), which is not `UnwindSafe`; the error stays `Send + Sync` (tests/auto_traits.rs)"
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "derive_trait_impl_removed"
+items = ["type ImageArtError no longer derives PartialEq,", "type ImageArtError no longer derives Eq,"]
+why = "#954 items 15–24: `ImageArtError` holds its encoder's error as a source, so it drops `PartialEq`/`Eq`, as #950 item 2 decided; tests match on it instead"
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "enum_marked_non_exhaustive"
+items = ["enum ImageFit", "enum FontError", "enum ColorDistance", "enum Until", "enum DiffError", "enum ImageBackground", "enum ImageColorMode", "enum Effect", "enum Pixels", "enum ImageArtError", "enum ImageMode", "enum RawFormat", "enum Dither"]
+why = "#954 items 15–24: `#[non_exhaustive]` on every public enum but `Rotation`, `ImageAnchor`, `Repeat` and `FigletJustify`, as #949–#953"
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "enum_missing"
+items = ["enum rich_art::image_art::ImageBackground", "enum rich_art::figlet::Justify", "enum rich_art::Justify", "enum rich_art::image_art::ImageFit", "enum rich_art::figlet::FontError", "enum rich_art::image_art::ImageAnchor", "enum rich_art::stage::Until", "enum rich_art::gif::Repeat", "enum rich_art::image_art::ImageArtError", "enum rich_art::imagediff::DiffError", "enum rich_art::image_art::ImageMode"]
+why = "#954 item 14: the renderable modules are private and the crate root is the one path (`rich_art::ImageMode`, `rich_art::FontError`, ...). #954 items 15–24: `Justify` is `FigletJustify`"
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "enum_struct_variant_field_added"
+items = ["field source of variant ImageArtError::EncodeFailed"]
+why = "#954 items 15–24: `ImageArtError::EncodeFailed` carries the encoder's error as `source: Option<EncodeSource>`, reachable through `source()`"
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "enum_tuple_variant_changed_kind"
+items = ["variant FontError::BadHeader"]
+why = "#954 items 8 and 15–24: `FontError::BadHeader { field: HeaderField, problem: HeaderProblem }` names the header number and what is wrong with it, instead of a message"
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "enum_unit_variant_changed_kind"
+items = ["variant ImageArtError::SixelEncodeFailed"]
+why = "#954 items 15–24: `ImageArtError::SixelEncodeFailed { source }` keeps the Sixel encoder's error"
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "feature_missing"
+items = ["feature gif in the package's Cargo.toml"]
+why = "#954 item 11: the `gif` feature is `animation` (it also reads APNG and animated WebP); every crate and the CLI use the new name"
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "function_missing"
+items = ["function rich_art::image_art::check_cell_budget", "function rich_art::check_cell_budget", "function rich_art::imagediff::diff", "function rich_art::graphics::play_mark", "function rich_art::kitty::transmit_rgba", "function rich_art::graphics::base64", "function rich_art::figlet::render", "function rich_art::sixel::is_probably_supported", "function rich_art::gif::show_cursor_sequence", "function rich_art::picture::over_ssh", "function rich_art::kitty::transmit_rgb"]
+why = "#954 items 4, 13 and 14: `check_cell_budget`, `graphics::base64` and `picture::over_ssh` are crate-private (`over_ssh` and `play_mark` moved into Noctiluca, their one user, item 13); `kitty::transmit_rgb`/`transmit_rgba` are removed, unused (item 6; `Transmit` covers them); `sixel::is_probably_supported` is the shared detector, `rich_art::console_capabilities` (item 4); `diff`, `show_cursor_sequence` and `FigletFont::render` (was `figlet::render`) are at the crate root (item 14)"
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "inherent_method_missing"
+items = ["AnimatedBanner::effect_of", "AnimatedBanner::duration_of", "AnimatedBanner::palette_of", "SixelArt::cell_px"]
+why = "#954 items 15–24: `AnimatedBanner`'s getters are `effect()`, `duration()` and `palette()`, and its setters `with_effect`, `with_duration` and `with_palette`; `SixelArt::cell_px` is `cell_pixels(CellPixels)`"
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "method_parameter_count_changed"
+items = ["*"]
+why = "#954 items 15–24: `AnimatedBanner::{effect, duration, palette}` are the getters; the setters are `with_effect`, `with_duration` and `with_palette`"
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "module_missing"
+items = ["mod rich_art::quadrant", "mod rich_art::block", "mod rich_art::braille", "mod rich_art::image_art", "mod rich_art::gif", "mod rich_art::figlet", "mod rich_art::ascii", "mod rich_art::imagediff", "mod rich_art::stage"]
+why = "#954 item 14: the renderable modules are private, and their items are at the crate root (`sixel` stays as a module of encoder functions)"
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "pub_module_level_const_missing"
+items = ["*"]
+why = "#954 item 14: `STANDARD_FONT`, `MAX_CELLS` and `DEFAULT_RAMP` are at the crate root; `DEFAULT_CELL_PX` is `CellPixels::DEFAULT` (rs-rich-plugin-api)"
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "struct_marked_non_exhaustive"
+items = ["struct DiffSettings", "struct PictureEncoding", "struct FrameBudget", "struct ImageOptions", "struct ImageTransforms", "struct PictureTag", "struct BannerPalette", "struct RawImage", "struct ByteBudget", "struct ImageView", "struct BannerCell", "struct DiffReport", "struct Transmit"]
+why = "#954 items 15–24: `#[non_exhaustive]` with field-named setters (and `new` where a value has required fields: `PictureTag::new`), as #949–#953"
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "struct_missing"
+items = ["struct rich_art::ascii::AsciiArt", "struct rich_art::quadrant::QuadrantArt", "struct rich_art::image_art::RenderCapabilities", "struct rich_art::RenderCapabilities", "struct rich_art::gif::AnimatedArt", "struct rich_art::block::BlockArt", "struct rich_art::braille::BrailleArt", "struct rich_art::image_art::ImageOptions", "struct rich_art::gif::GifFrame", "struct rich_art::imagediff::Region", "struct rich_art::Region", "struct rich_art::imagediff::DiffSettings", "struct rich_art::image_art::ImageArt", "struct rich_art::stage::Stage", "struct rich_art::imagediff::DiffReport", "struct rich_art::figlet::FigletFont", "struct rich_art::sixel::SixelArt", "struct rich_art::graphics::CellPixels"]
+why = "#954 items 1, 4 and 14: the renderables are at the crate root; `RenderCapabilities` is rs-rich-plugin-api's `TargetCapabilities`, filled by the one detector (item 4); `graphics::CellPixels` is rs-rich-plugin-api's `CellPixels`, with private fields (re-exported as `rich_art::graphics::CellPixels`); `Region` is `DiffRegion` (items 15–24)"
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "function_signature_changed"
+items = ["graphics::fit_to_cells", "graphics::fit_to_pixels", "graphics::fill_pixels", "graphics::adjust", "graphics::sharpen", "graphics::threshold_alpha", "graphics::reduce_colors", "graphics::encode_png", "graphics::decode_animation", "picture::shrink"]
+why = "#954 items 1 and 2: the functions take and give rs-rich-art's `Raster` instead of `image`'s `DynamicImage`/`RgbaImage`, and decoding returns `decode::DecodeError` instead of `ImageError`; `image-interop` converts. No lint reports a changed parameter type"
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "method_parameter_type_changed"
+items = ["ImageArt::new", "AsciiArt::new", "BlockArt::new", "BrailleArt::new", "QuadrantArt::new", "SixelArt::new", "ImageArt::capabilities", "ImageArt::resolve_mode", "Picture::new", "Picture::next", "Tiler::update", "DiffReport::highlight"]
+why = "#954 items 1 and 4: constructors and `Picture`/`Tiler` take a `Raster`; `capabilities` and `resolve_mode` take rs-rich-plugin-api's `TargetCapabilities`"
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "method_return_type_changed"
+items = ["AsciiArt::from_path", "BlockArt::from_path", "BrailleArt::from_path", "QuadrantArt::from_path", "ImageArt::from_path", "SixelArt::from_path", "AnimatedArt::from_bytes", "AnimatedArt::from_path", "Picture::decode", "Picture::decode_animated", "Picture::image", "DiffReport::heatmap", "FigletFont::parse"]
+why = "#954 items 1, 2 and 8: decoding returns `decode::DecodeError` (`Io`, `Format`, `Unsupported`, `TooLarge`, `Malformed`) under `DecodeLimits`; `Picture::image()` is a `&Raster`; the font parser's `FontError` names the header field"
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "struct_pub_field_type_changed"
+items = ["AnimationFrame::image", "Shown::image"]
+why = "#954 item 1: the frames are `Raster`s"
+
+[[break]]
+crate = "rs-rich-art"
+version = "0.1.0"
+lint = "struct_pub_field_missing"
+items = ["CellPixels::width", "CellPixels::height"]
+why = "#954 items 4 and 15–24: `CellPixels` is rs-rich-plugin-api's, with private fields read by `width()`/`height()`; `new` clamps each side to 1..=`MAX`"
+
+# rs-rich-plugin-api 0.1.0 (#954 item 4): `TargetCapabilities` gains `kitty`,
+# `iterm` and `cell_pixels`, with setters, and `environment::CellPixels` is
+# new. `TargetCapabilities` is `#[non_exhaustive]`, so this is additive (a
+# minor); cargo-semver-checks reports nothing.
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "struct_missing"
+items = ["struct rich_ext::graphics::CellPixels"]
+why = "#954 item 4: one cell size for the workspace: `rich_ext::graphics::CellPixels` is rs-rich-plugin-api's `environment::CellPixels` (re-exported as `rich_ext::environment::CellPixels`), with private `u32` sides; `GraphicsEnvironment::cell_pixels`, `parse_cell_pixels_reply` and `query_cell_pixels` name it, and the JSON report keeps its `{width, height}` shape. `capabilities::Report` gains `cell_pixels` (it is `#[non_exhaustive]`)"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "function_signature_changed"
+items = ["Magnified", "Pipeline::process_image", "Processed::still", "Pipeline::cell", "Processed::cell", "Prepared::cell", "Selection::cell", "Selection::forced", "ImageCache::prepare"]
+why = "#954 items 1 and 4: the pipeline takes and gives rs-rich-art's `Raster`, and cell sizes are rs-rich-plugin-api's `CellPixels`. No lint reports a changed type"
+
+[[break]]
+crate = "rs-rich-intuituive"
+version = "0.1.0"
+lint = "function_signature_changed"
+items = ["SpriteSheet::from_image", "ImagePresentation::encoding"]
+why = "#954 items 1 and 4: `SpriteSheet::from_image` takes rs-rich-art's `Raster`, and `encoding` rs-rich-plugin-api's `CellPixels`. No lint reports a changed type"
+
+[[break]]
+crate = "noctiluca"
+version = "0.1.0"
+lint = "function_signature_changed"
+items = ["pixel_view::Screen::take", "pixel_view::rgba", "pictures::Motion::set_cell_pixels", "video::Pacing::set_cell_pixels"]
+why = "#954 items 1 and 4: the pixel view takes and gives rs-rich-art's `Raster`, and cell sizes are rs-rich-plugin-api's `CellPixels`. No lint reports a changed type"
