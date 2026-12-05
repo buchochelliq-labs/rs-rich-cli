@@ -223,6 +223,16 @@ fn path(p: &Path) -> &str {
     p.to_str().unwrap()
 }
 
+/// Standard error without `rich plugin`'s note that the fixture's own keys,
+/// not the official ones, are trusted: what else it says.
+fn without_trust_note(stderr: &str) -> String {
+    stderr
+        .lines()
+        .filter(|line| !line.starts_with("rich: note: trusting the marketplace keys in "))
+        .map(|line| format!("{line}\n"))
+        .collect()
+}
+
 fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
@@ -242,7 +252,7 @@ fn info_shows_downloads_rating_and_reviews() {
     ] {
         assert!(shown.contains(expected), "{expected:?} in\n{shown}");
     }
-    assert_eq!(text(&out.stderr), "");
+    assert_eq!(without_trust_note(&text(&out.stderr)), "");
 
     let result = w.report(&["info", "dusk"]);
     assert_eq!(
@@ -316,7 +326,7 @@ fn without_stats_info_says_nothing_about_them() {
             !shown.contains("Downloads") && !shown.contains("Stats"),
             "{shown}"
         );
-        assert_eq!(text(&out.stderr), "");
+        assert_eq!(without_trust_note(&text(&out.stderr)), "");
         assert_eq!(w.report(&["info", "dusk"])["stats"], Value::Null);
     }
 }

@@ -1,4 +1,6 @@
 ❯ rich plugin search --recommended
+rich: note: trusting the marketplace keys in tape-keys.json (from RICH_MARKETPLACE_KEYS; main key 987BBE
+944A6FD30C), not the official keys built into rich
 ┏━━━━━━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ Id           ┃ Kind        ┃ Tier          ┃ Version ┃ Installed ┃ Description                       ┃
 ┡━━━━━━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
@@ -13,8 +15,6 @@
 │              │             │               │         │           │ Authored by rs-rich               │
 └──────────────┴─────────────┴───────────────┴─────────┴───────────┴───────────────────────────────────┘
 ❯
-
-
 
 
 

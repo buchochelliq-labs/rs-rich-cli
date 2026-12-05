@@ -384,7 +384,8 @@ secrets and sets nothing.
 
 - `serial` grows by one with each signed index. A client refuses an index
   whose serial is below the last one it accepted (a rollback), and one with
-  the same serial and different bytes.
+  the same serial and different bytes. `rich plugin` remembers the last
+  index per trust root, whatever location served it.
 - `expires` bounds how long a stale index is trusted (a freeze): the
   maintainer re-signs at least every 30 days, and a client refuses an
   expired index for anything that resolves or installs.

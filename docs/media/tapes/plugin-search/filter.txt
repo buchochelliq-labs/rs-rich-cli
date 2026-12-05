@@ -1,4 +1,6 @@
 ❯ rich plugin browse
+rich: note: trusting the marketplace keys in tape-keys.json (from RICH_MARKETPLACE_KEYS; main key 987BBE
+944A6FD30C), not the official keys built into rich
 ? Plugins › rot13
 ❯ wordplay  ✓ official  Word games: rot13, re… │ Word play Word games: rot13, reversal by character
                                                │ cluster, and slugs
@@ -13,8 +15,6 @@
                                                │ https://github.com/buchochelliq-labs/rs-rich-cli
                                                │ Revision  d26de521746b47baa479b0f7c902f2ed8909b580
   1/16 · ↑↓ move · enter pick · ctrl+e more · esc cancel
-
-
 
 
 

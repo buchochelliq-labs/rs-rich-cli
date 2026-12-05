@@ -194,7 +194,7 @@ packages a user believes are official.
 | | Threat | Mitigation | State |
 |---|---|---|---|
 | T | A mirror, proxy or compromised host serves a changed index | minisign `ED` signature by the main key, the key id checked first and revoked ids refused; the trusted comment's serial must equal the index's ([`index.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-marketplace/src/index.rs), `verify_index`) | verified |
-| T | An old, validly signed index is replayed (rollback, freeze) | The last accepted serial and hash per marketplace location are kept in `marketplace.state.json`; a lower serial, or the same serial with another hash, is refused; an index expires 30 days after it is signed ([`marketplace.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-cli/src/marketplace.rs), `open`) | verified |
+| T | An old, validly signed index is replayed (rollback, freeze) | The last accepted serial and hash are kept in `marketplace.state.json` per trust root (by its main key id), whatever location served the index; a lower serial, or the same serial with another hash, is refused; an index expires 30 days after it is signed ([`marketplace.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-cli/src/marketplace.rs), `open`) | verified |
 | T | A listing or artifact is swapped after signing | The index pins each listing's SHA-256, each listing pins each artifact's size and SHA-256; the download is read to at most the declared size and must match both ([`install.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-marketplace/src/install.rs)) | verified |
 | T | An installed file is changed on disk between runs | Each run checks every file against the lockfile before loading, and WASM is loaded from the bytes it checked ([`lockfile.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-marketplace/src/lockfile.rs), `verify`; `load_entry`) | verified |
 | T | A listing's id or file name writes outside the install directory | Ids are lowercase letters, digits and `-`; the file is `<id>/<id>-<version>.<ext>` with an alphanumeric extension; the lockfile accepts only two plain path components; the write is atomic through a temporary file beside it | verified |
@@ -255,9 +255,12 @@ packages a user believes are official.
   directory still lets someone change what is installed, as the lockfile's
   entry below says.
 - **`RICH_MARKETPLACE_KEYS` and `--marketplace-keys` replace the trust
-  root** with any file. That is their purpose; an environment variable is,
-  however, easy to set in a shared shell profile or CI. Consider a warning
-  whenever the root is not the compiled-in one. **gap** (low).
+  root** with any file. That is their purpose (a private marketplace); an
+  environment variable is, however, easy to set in a shared shell profile
+  or CI. Every `rich plugin` command that uses a root other than the
+  official one says so on standard error (or in the JSON report's
+  `notices`), naming the file and its main key, and `rich doctor` reports
+  the root in use. **mitigated** (0.1.0).
 - **Micro packs are checked at registry load, then read by path** when
   their images are drawn, so a file swapped after the check is read
   unchecked. Low: it needs write access to the install directory. **gap**.
@@ -669,7 +672,7 @@ says, not in a public issue.
 - [ ] Signature checks: wrong key id, revoked key, legacy `Ed`
       signatures, a moved signature (serial mismatch), bad trusted
       comments.
-- [ ] Rollback, serial reuse and expiry, per marketplace location.
+- [ ] Rollback, serial reuse and expiry, per trust root.
 - [ ] Key rotation: planned, main replaced, backup replaced without main,
       a revoked key returning, generation order; withholding a generation
       (the revocation gap).

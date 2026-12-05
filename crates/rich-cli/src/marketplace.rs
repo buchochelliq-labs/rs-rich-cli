@@ -14,9 +14,9 @@
 //!   else `$XDG_DATA_HOME/rich/plugins` (`~/.local/share/rich/plugins`;
 //!   `%LOCALAPPDATA%\rich\plugins` on Windows). The crate's lockfile
 //!   (`marketplace.lock.json`) is there, and this module's own state
-//!   (`marketplace.state.json`): the disabled packages, the last index each
-//!   marketplace served (to refuse a rollback), the key generations
-//!   verified from each trust root (re-verified from that root whenever
+//!   (`marketplace.state.json`): the disabled packages, the last index
+//!   accepted under each trust root, whatever location served it (to refuse
+//!   a rollback), the key generations verified from each trust root (re-verified from that root whenever
 //!   they are read, so the file cannot add a key), and the yank reasons last
 //!   seen for what is installed. On Unix the directory is created private
 //!   (mode 700).
@@ -28,7 +28,9 @@
 //!   is how the tests and the CI compatibility job run offline.
 //! - **The trust root** is `--marketplace-keys FILE` (a `keys-N.json`), else
 //!   `RICH_MARKETPLACE_KEYS`, else the keys compiled into
-//!   rs-rich-marketplace. Later generations are fetched from the
+//!   rs-rich-marketplace. A root that is not the official one is said on
+//!   every run (a `rich: note:` line, or the JSON report's `notices`), and
+//!   `rich doctor` reports which root is in use. Later generations are fetched from the
 //!   marketplace's `keys/` and accepted one at a time. The generations a
 //!   root has reached are kept per root, not per location, so a location
 //!   that withholds a newer `keys-N.json` (a stale mirror, a
@@ -617,8 +619,45 @@ impl Done {
     }
 }
 
+/// What a run says beside its result: on standard error (`rich: note:`),
+/// or with `--report json`, in the report's `notices`, so standard error
+/// stays one JSON document.
+static NOTICES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+fn notice(options: &Options, message: String) {
+    if options.json {
+        NOTICES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(message);
+    } else {
+        eprintln!("rich: note: {message}");
+    }
+}
+
+/// `report` with this run's notices, when there are any.
+fn with_notices(mut report: Value) -> Value {
+    let notices = std::mem::take(&mut *NOTICES.lock().unwrap_or_else(|e| e.into_inner()));
+    if !notices.is_empty() {
+        report["notices"] = json!(notices);
+    }
+    report
+}
+
 fn finish(options: &Options, result: Outcome<Done>) -> ExitCode {
     match result {
+        Err(failure) if options.json => {
+            let message = controls::shown(&failure.message);
+            eprintln!(
+                "{}",
+                with_notices(json!({
+                    "ok": false, "code": failure.class.name(),
+                    "exit_code": failure.class.code(), "message": message,
+                    "error": {"message": message},
+                }))
+            );
+            failure.class.exit_code()
+        }
         Err(failure) => emit_error(options.json, failure.class, &failure.message),
         Ok(done) => {
             if !options.json {
@@ -629,11 +668,11 @@ fn finish(options: &Options, result: Outcome<Done>) -> ExitCode {
                 if options.json {
                     eprintln!(
                         "{}",
-                        json!({
+                        with_notices(json!({
                             "ok": false, "code": "cancelled", "exit_code": EXIT_DECLINED,
                             "message": message, "error": {"message": message},
                             "result": done.result,
-                        })
+                        }))
                     );
                 } else {
                     eprintln!("rich: {message}");
@@ -646,11 +685,11 @@ fn finish(options: &Options, result: Outcome<Done>) -> ExitCode {
                     if options.json {
                         eprintln!(
                             "{}",
-                            json!({
+                            with_notices(json!({
                                 "ok": false, "code": failure.class.name(),
                                 "exit_code": failure.class.code(), "message": message,
                                 "error": {"message": message}, "result": done.result,
-                            })
+                            }))
                         );
                     } else {
                         eprintln!("rich: {message}");
@@ -661,10 +700,10 @@ fn finish(options: &Options, result: Outcome<Done>) -> ExitCode {
                     if options.json {
                         eprintln!(
                             "{}",
-                            json!({
+                            with_notices(json!({
                                 "ok": true, "code": ExitClass::Success.name(),
                                 "exit_code": ExitClass::Success.code(), "result": done.result,
-                            })
+                            }))
                         );
                     }
                     ExitCode::SUCCESS
@@ -721,6 +760,12 @@ impl CachedRotation {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct State {
     disabled: Vec<String>,
+    /// The last index accepted under each trust root, by the root's main
+    /// key id, whatever location served it: the rollback memory.
+    accepted: BTreeMap<String, AcceptedIndex>,
+    /// The last index accepted from each location, as releases before 0.1.0
+    /// kept it: read, used once when its location is next opened (moved to
+    /// its root then), and written back until it is.
     markets: BTreeMap<String, MarketState>,
     /// The generations accepted after each trust root, by the root's main
     /// key id, whatever location served them.
@@ -778,6 +823,22 @@ impl State {
                 state
                     .markets
                     .insert(location.clone(), MarketState { accepted });
+            }
+        }
+        if let Some(accepted) = value.get("accepted").and_then(Value::as_object) {
+            for (root, index) in accepted {
+                if let (Some(serial), Some(sha256)) = (
+                    index.get("serial").and_then(Value::as_u64),
+                    index.get("sha256").and_then(Value::as_str),
+                ) {
+                    state.accepted.insert(
+                        root.clone(),
+                        AcceptedIndex {
+                            serial,
+                            sha256: sha256.to_string(),
+                        },
+                    );
+                }
             }
         }
         if let Some(chains) = value.get("key_chains").and_then(Value::as_object) {
@@ -853,9 +914,20 @@ impl State {
                 (id.clone(), json!({"version": version, "reason": reason}))
             })
             .collect();
+        let accepted: serde_json::Map<String, Value> = self
+            .accepted
+            .iter()
+            .map(|(root, index)| {
+                (
+                    root.clone(),
+                    json!({"serial": index.serial, "sha256": index.sha256}),
+                )
+            })
+            .collect();
         let value = json!({
             "schema_version": STATE_SCHEMA_VERSION,
             "disabled": self.disabled,
+            "accepted": accepted,
             "marketplaces": markets,
             "key_chains": chains,
             "yanked": yanked,
@@ -1146,22 +1218,71 @@ fn location(options: &Options) -> Outcome<Location> {
     Location::parse(&text)
 }
 
+/// Where the trust root comes from, when it is not the compiled one.
+fn trust_root_file(options: Option<&Options>) -> Option<(&'static str, PathBuf)> {
+    if let Some(path) = options.and_then(|o| o.keys.clone()) {
+        return Some(("--marketplace-keys", path));
+    }
+    std::env::var_os("RICH_MARKETPLACE_KEYS")
+        .filter(|v| !v.is_empty())
+        .map(|path| ("RICH_MARKETPLACE_KEYS", PathBuf::from(path)))
+}
+
+/// Read the trust root in `path`.
+fn read_trust_root(path: &Path) -> Outcome<KeySet> {
+    let bytes = std::fs::read(path)
+        .map_err(|e| input(format!("marketplace keys {}: {e}", path.display())))?;
+    KeySet::from_json(&bytes).map_err(|e| data(format!("marketplace keys {}: {e}", path.display())))
+}
+
 /// The trust root: `--marketplace-keys`, `RICH_MARKETPLACE_KEYS`, or the
-/// compiled-in keys.
+/// compiled-in keys. A root that is not the official one (a private
+/// marketplace's, a test's) is said on every run, so one set in the
+/// environment is never in use unseen.
 fn trust_root(options: &Options) -> Outcome<KeySet> {
-    let file = options.keys.clone().or_else(|| {
-        std::env::var_os("RICH_MARKETPLACE_KEYS")
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-    });
-    match file {
-        Some(path) => {
-            let bytes = std::fs::read(&path)
-                .map_err(|e| input(format!("marketplace keys {}: {e}", path.display())))?;
-            KeySet::from_json(&bytes)
-                .map_err(|e| data(format!("marketplace keys {}: {e}", path.display())))
+    let Some((source, path)) = trust_root_file(Some(options)) else {
+        return Ok(KeySet::official());
+    };
+    let keys = read_trust_root(&path)?;
+    if keys.main().id() != KeySet::official().main().id() {
+        notice(
+            options,
+            format!(
+                "trusting the marketplace keys in {} (from {source}; main key {}), not the \
+                 official keys built into rich",
+                controls::shown(&path.display().to_string()),
+                keys.main().id()
+            ),
+        );
+    }
+    Ok(keys)
+}
+
+/// `rich doctor`'s report of the marketplace trust root, from the
+/// environment (doctor takes no `--marketplace-keys`).
+pub(crate) fn trust_root_report() -> Value {
+    let official = KeySet::official();
+    match trust_root_file(None) {
+        None => json!({
+            "source": "official",
+            "official": true,
+            "main_key": official.main().id().to_string(),
+        }),
+        Some((source, path)) => {
+            let mut report = json!({"source": source, "path": path.display().to_string()});
+            match read_trust_root(&path) {
+                Ok(keys) => {
+                    report["official"] = json!(keys.main().id() == official.main().id());
+                    report["main_key"] = json!(keys.main().id().to_string());
+                    report["generation"] = json!(keys.generation());
+                }
+                Err(failure) => {
+                    report["official"] = json!(false);
+                    report["error"] = json!(failure.message);
+                }
+            }
+            report
         }
-        None => Ok(KeySet::official()),
     }
 }
 
@@ -1179,7 +1300,17 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
     let key = location.key();
     let root = trust_root(options)?;
     let root_id = root.main().id().to_string();
-    let market = state.markets.get(&key).cloned().unwrap_or_default();
+    // The last index accepted under this root, from any location. A
+    // location's own memory from before 0.1.0 is taken into account once,
+    // the higher serial winning, and then moved to the root.
+    let legacy = state.markets.get(&key).and_then(|m| m.accepted.clone());
+    let last = match (state.accepted.get(&root_id).cloned(), legacy) {
+        (Some(root_last), Some(location_last)) if location_last.serial > root_last.serial => {
+            Some(location_last)
+        }
+        (Some(root_last), _) => Some(root_last),
+        (None, location_last) => location_last,
+    };
     // The generations already accepted after this root, from any location,
     // verified again from the root: the state file can only take the walk
     // back to the root, never add a key.
@@ -1248,20 +1379,10 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
             ))
         })?;
     let signature = String::from_utf8_lossy(&signature);
-    let verified = verify_index(
-        &keys,
-        &index,
-        &signature,
-        market.accepted.as_ref(),
-        SystemTime::now(),
-    )
-    .map_err(|error| stale_keys_hint(error, &keys, &location))?;
-    state.markets.insert(
-        key,
-        MarketState {
-            accepted: Some(verified.accepted()),
-        },
-    );
+    let verified = verify_index(&keys, &index, &signature, last.as_ref(), SystemTime::now())
+        .map_err(|error| stale_keys_hint(error, &keys, &location))?;
+    state.accepted.insert(root_id.clone(), verified.accepted());
+    state.markets.remove(&key);
     if chain.is_empty() {
         // Nothing past the root (or a cached chain that did not verify).
         state.chains.remove(&root_id);
@@ -2960,6 +3081,13 @@ mod tests {
                     serial: 3,
                     sha256: "0".repeat(64),
                 }),
+            },
+        );
+        state.accepted.insert(
+            "057D5BF5EBC4B734".into(),
+            AcceptedIndex {
+                serial: 7,
+                sha256: "1".repeat(64),
             },
         );
         state

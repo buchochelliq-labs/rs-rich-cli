@@ -495,7 +495,12 @@ maintainer can also mark any package `★ recommended`, with a short reason
 - **Which keys.** `--marketplace-keys FILE` (a `keys-N.json`), else
   `RICH_MARKETPLACE_KEYS`, else the official keys compiled into the crate
   (since 0.0.23). Later key generations are fetched from the
-  marketplace's `keys/` and accepted one at a time.
+  marketplace's `keys/` and accepted one at a time. A root that is not the
+  official one is said on every run (`rich: note: trusting the
+  marketplace keys in FILE …`, or the JSON report's `notices`), and
+  `rich doctor` reports the root in use. The last index accepted is
+  remembered per trust root, so every location served under one root is
+  held to it.
 - **Errors** use the CLI's exit classes: 2 usage (an unknown id, a crate, a
   version not listed, no trust root), 3 input (a file or download that
   cannot be read, no terminal for the prompt), 4 data (a signature, hash,

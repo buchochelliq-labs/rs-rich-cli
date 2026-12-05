@@ -818,6 +818,199 @@ fn a_yanked_version_and_an_abi_this_host_cannot_load_are_refused() {
     assert!(!w.plugins.join("marketplace.lock.json").exists());
 }
 
+/// `--marketplace LOCATION` with its own index, under the fixture's keys.
+fn plugin_at(w: &World, location: &Path, args: &[&str]) -> Output {
+    let keys = w.keys().to_str().unwrap().to_string();
+    let mut all = vec!["plugin"];
+    all.extend_from_slice(args);
+    all.extend_from_slice(&[
+        "--marketplace",
+        location.to_str().unwrap(),
+        "--marketplace-keys",
+        &keys,
+    ]);
+    w.rich(&all)
+}
+
+/// A second location serving the same marketplace (a mirror), at `serial`.
+fn mirror(w: &World, serial: u64) -> PathBuf {
+    let mut copy = Market {
+        dir: w.root.join(format!("mirror-{serial}")),
+        listings: w.market.listings.clone(),
+        serial: 0,
+    };
+    std::fs::create_dir_all(copy.dir.join("keys")).unwrap();
+    std::fs::copy(w.keys(), copy.dir.join("keys/keys-1.json")).unwrap();
+    copy.publish(serial);
+    copy.dir
+}
+
+#[test]
+fn rollback_memory_is_kept_per_trust_root() {
+    let mut w = world();
+    w.market.publish(5);
+    assert_code(&w.plugin(&["search"]), 0);
+    // Another location under the same keys cannot serve an older index.
+    let older = mirror(&w, 4);
+    let out = plugin_at(&w, &older, &["search"]);
+    assert_code(&out, 4);
+    assert!(
+        text(&out.stderr).contains("rollback"),
+        "{}",
+        text(&out.stderr)
+    );
+    // A newer one is accepted, and then the first location's serial 5 is
+    // the older one.
+    let newer = mirror(&w, 6);
+    assert_code(&plugin_at(&w, &newer, &["search"]), 0);
+    let out = w.plugin(&["search"]);
+    assert_code(&out, 4);
+    assert!(
+        text(&out.stderr).contains("rollback"),
+        "{}",
+        text(&out.stderr)
+    );
+    let state: Value =
+        serde_json::from_slice(&std::fs::read(w.plugins.join("marketplace.state.json")).unwrap())
+            .unwrap();
+    let root = pair("gen1-main").id.clone();
+    assert_eq!(state["accepted"][&root]["serial"], 6, "{state}");
+}
+
+#[test]
+fn rollback_memory_kept_per_location_moves_to_its_root() {
+    // A state file as releases before 0.1.0 wrote it: the last index per
+    // location. It still refuses a rollback there, and moves to the root.
+    let mut w = world();
+    w.market.publish(5);
+    assert_code(&w.plugin(&["search"]), 0);
+    let path = w.plugins.join("marketplace.state.json");
+    let mut state: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let root = pair("gen1-main").id.clone();
+    let accepted = state["accepted"][&root].clone();
+    assert_eq!(accepted["serial"], 5);
+    let location = std::fs::canonicalize(&w.market.dir).unwrap_or_else(|_| w.market.dir.clone());
+    let key = format!("file://{}", location.display());
+    state["accepted"] = json!({});
+    state["marketplaces"] = json!({ key: accepted });
+    std::fs::write(&path, serde_json::to_vec_pretty(&state).unwrap()).unwrap();
+    let legacy = text(&std::fs::read(&path).unwrap());
+
+    w.market.publish(4);
+    let out = w.plugin(&["search"]);
+    assert_code(&out, 4);
+    assert!(
+        text(&out.stderr).contains("rollback"),
+        "{}",
+        text(&out.stderr)
+    );
+    // The refusal changed nothing.
+    assert_eq!(text(&std::fs::read(&path).unwrap()), legacy);
+    // Accepted, the location's memory becomes the root's: a mirror under
+    // the same keys is held to it.
+    w.market.publish(5);
+    assert_code(&w.plugin(&["search"]), 0);
+    let state: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(state["accepted"][&root]["serial"], 5, "{state}");
+    assert_eq!(state["marketplaces"], json!({}), "{state}");
+    let older = mirror(&w, 4);
+    assert_code(&plugin_at(&w, &older, &["search"]), 4);
+}
+
+#[test]
+fn a_trust_root_that_is_not_the_official_one_is_said() {
+    let w = world();
+    // The fixture's own keys: said on standard error, once.
+    let out = w.plugin(&["search"]);
+    assert_code(&out, 0);
+    let note = format!(
+        "rich: note: trusting the marketplace keys in {} (from --marketplace-keys; main key {}), \
+         not the official keys built into rich\n",
+        w.keys().display(),
+        pair("gen1-main").id
+    );
+    assert_eq!(
+        text(&out.stderr).matches(&note).count(),
+        1,
+        "{}",
+        text(&out.stderr)
+    );
+    // The same from the environment, named as such.
+    let out = w
+        .command(&[
+            "plugin",
+            "search",
+            "--marketplace",
+            w.market.dir.to_str().unwrap(),
+        ])
+        .env("RICH_MARKETPLACE_KEYS", w.keys())
+        .output()
+        .unwrap();
+    assert_code(&out, 0);
+    assert!(
+        text(&out.stderr).contains("(from RICH_MARKETPLACE_KEYS; main key"),
+        "{}",
+        text(&out.stderr)
+    );
+    // With a JSON report, standard error stays one document: the note is in
+    // its `notices`, on success and on failure.
+    let out = w.plugin(&["info", "dot", "--report", "json"]);
+    assert_code(&out, 0);
+    let report: Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert!(
+        report["notices"][0]
+            .as_str()
+            .unwrap()
+            .starts_with("trusting the marketplace keys in"),
+        "{report}"
+    );
+    let out = w.plugin(&["info", "nothing-here", "--report", "json"]);
+    let report: Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert_eq!(report["ok"], false);
+    assert_eq!(
+        report["notices"].as_array().map(Vec::len),
+        Some(1),
+        "{report}"
+    );
+    // `rich doctor` says which root `rich plugin` would use.
+    let out = w
+        .command(&["doctor"])
+        .env("RICH_MARKETPLACE_KEYS", w.keys())
+        .output()
+        .unwrap();
+    assert_code(&out, 0);
+    let line = format!(
+        "Marketplace trust root: {} from RICH_MARKETPLACE_KEYS (main key {}), not the official keys",
+        w.keys().display(),
+        pair("gen1-main").id
+    );
+    assert!(text(&out.stdout).contains(&line), "{}", text(&out.stdout));
+    let out = w
+        .command(&["doctor", "--report", "json"])
+        .env("RICH_MARKETPLACE_KEYS", w.keys())
+        .output()
+        .unwrap();
+    let report: Value = serde_json::from_slice(&out.stdout)
+        .or_else(|_| serde_json::from_slice(&out.stderr))
+        .unwrap();
+    let root = if report["marketplace"].is_null() {
+        &report["result"]["marketplace"]
+    } else {
+        &report["marketplace"]
+    };
+    assert_eq!(
+        root["trust_root"]["source"], "RICH_MARKETPLACE_KEYS",
+        "{report}"
+    );
+    assert_eq!(root["trust_root"]["official"], false);
+    let out = w.command(&["doctor"]).output().unwrap();
+    assert!(
+        text(&out.stdout).contains("Marketplace trust root: the official keys (main key "),
+        "{}",
+        text(&out.stdout)
+    );
+}
+
 #[test]
 fn a_bad_signature_and_a_rollback_are_refused() {
     let mut w = world();
