@@ -99,7 +99,9 @@ mod gif;
 #[cfg(feature = "animation")]
 mod stage;
 
-pub use crate::figlet::{FigletFont, FontError, Justify, STANDARD_FONT};
+pub use crate::figlet::{
+    FigletFont, FontError, HeaderField, HeaderProblem, Justify, STANDARD_FONT,
+};
 
 #[cfg(feature = "image")]
 pub use crate::ascii::{AsciiArt, DEFAULT_RAMP};

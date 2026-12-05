@@ -461,8 +461,8 @@ fn load_font(name: Option<&str>) -> Result<FigletFont, (ExitClass, String)> {
             format!("font {} is larger than 4 MiB", path.display()),
         ));
     }
-    let source = String::from_utf8_lossy(&bytes);
-    FigletFont::parse(&source).map_err(|error| {
+    // UTF-8, or Latin-1 as many fonts in the wild are written.
+    FigletFont::from_bytes(&bytes).map_err(|error| {
         (
             ExitClass::Data,
             format!("cannot use font {}: {error}", path.display()),

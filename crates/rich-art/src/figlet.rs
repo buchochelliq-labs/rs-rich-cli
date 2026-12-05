@@ -35,20 +35,76 @@ pub enum Justify {
 
 /// Anything that can go wrong loading a font.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FontError {
     /// The file didn't start with the `flf2a` signature.
     BadSignature,
-    /// The header line was malformed or truncated.
-    BadHeader(String),
+    /// A header field is missing or out of range.
+    BadHeader {
+        /// Which field.
+        field: HeaderField,
+        /// What is wrong with it.
+        problem: HeaderProblem,
+    },
     /// The character data ended sooner than the header promised.
     Truncated,
+}
+
+/// A FIGfont header field [`FontError::BadHeader`] names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum HeaderField {
+    /// The hard blank, the character after `flf2a`.
+    HardBlank,
+    /// The height of every character, in rows.
+    Height,
+    /// The old layout (smushing) number.
+    OldLayout,
+    /// The number of comment lines after the header.
+    CommentLines,
+}
+
+/// What is wrong with a [`HeaderField`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum HeaderProblem {
+    /// The header stops before it.
+    Missing,
+    /// It is not a whole number.
+    NotANumber,
+    /// It is negative where only a count makes sense.
+    Negative,
+    /// It is zero where at least one is needed (the height).
+    Zero,
+    /// It is larger than any font needs ([`FigletFont::MAX_HEIGHT`] rows).
+    TooLarge,
+}
+
+impl fmt::Display for HeaderField {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            HeaderField::HardBlank => "hardblank character",
+            HeaderField::Height => "height",
+            HeaderField::OldLayout => "old layout",
+            HeaderField::CommentLines => "comment line count",
+        })
+    }
 }
 
 impl fmt::Display for FontError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             FontError::BadSignature => write!(f, "not a FIGfont (missing `flf2a` signature)"),
-            FontError::BadHeader(detail) => write!(f, "malformed FIGfont header: {detail}"),
+            FontError::BadHeader { field, problem } => {
+                let problem = match problem {
+                    HeaderProblem::Missing => "missing",
+                    HeaderProblem::NotANumber => "not a number",
+                    HeaderProblem::Negative => "negative",
+                    HeaderProblem::Zero => "zero",
+                    HeaderProblem::TooLarge => "too large",
+                };
+                write!(f, "malformed FIGfont header: {field} is {problem}")
+            }
             FontError::Truncated => write!(f, "FIGfont ended mid-character"),
         }
     }
@@ -75,7 +131,45 @@ pub struct FigletFont {
 pub const STANDARD_FONT: &str = include_str!("../fonts/standard.flf");
 
 impl FigletFont {
+    /// The tallest font [`parse`](Self::parse) reads, in rows.
+    pub const MAX_HEIGHT: usize = 256;
+
+    /// Parse a FIGfont from a `.flf` file's bytes: UTF-8, or, when they are
+    /// not, Latin-1 (each byte one character), as many fonts in the wild
+    /// are written.
+    ///
+    /// ```
+    /// use rich_art::FigletFont;
+    ///
+    /// let font = FigletFont::from_bytes(rich_art::STANDARD_FONT.as_bytes()).unwrap();
+    /// assert_eq!(font.height(), 6);
+    /// ```
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, FontError> {
+        match std::str::from_utf8(bytes) {
+            Ok(text) => Self::parse(text),
+            Err(_) => Self::parse(&bytes.iter().map(|&b| char::from(b)).collect::<String>()),
+        }
+    }
+
     /// Parse a FIGfont from the contents of a `.flf` file.
+    ///
+    /// The header's numbers are checked: a missing, non-numeric, negative
+    /// or out-of-range height or comment count is a typed
+    /// [`FontError::BadHeader`]. A glyph's control characters (and Unicode
+    /// bidirectional controls) become spaces, so a font can only ever draw
+    /// characters, never send the terminal an escape sequence; a
+    /// well-formed font has none.
+    ///
+    /// ```
+    /// use rich_art::{FigletFont, FontError, HeaderField, HeaderProblem};
+    ///
+    /// let font = FigletFont::parse(rich_art::STANDARD_FONT).unwrap();
+    /// assert_eq!(font.height(), 6);
+    /// assert_eq!(
+    ///     FigletFont::parse("flf2a$ -1 1 10 0 0").unwrap_err(),
+    ///     FontError::BadHeader { field: HeaderField::Height, problem: HeaderProblem::Negative },
+    /// );
+    /// ```
     pub fn parse(source: &str) -> Result<Self, FontError> {
         // Normalise line endings; `.flf` files in the wild use both.
         let lines: Vec<&str> = source
@@ -90,22 +184,36 @@ impl FigletFont {
         let fields: Vec<&str> = header.split_whitespace().collect();
         // fields[0] is `flf2a` + the hardblank character.
         let signature = fields.first().ok_or(FontError::BadSignature)?;
+        let bad = |field, problem| FontError::BadHeader { field, problem };
         let hard_blank = signature
             .chars()
             .nth(5)
-            .ok_or_else(|| FontError::BadHeader("no hardblank character".into()))?;
+            .ok_or(bad(HeaderField::HardBlank, HeaderProblem::Missing))?;
 
-        let number = |index: usize, what: &str| -> Result<i64, FontError> {
+        let number = |index: usize, field: HeaderField| -> Result<i64, FontError> {
             fields
                 .get(index)
-                .ok_or_else(|| FontError::BadHeader(format!("missing {what}")))?
+                .ok_or(bad(field, HeaderProblem::Missing))?
                 .parse::<i64>()
-                .map_err(|_| FontError::BadHeader(format!("non-numeric {what}")))
+                .map_err(|_| bad(field, HeaderProblem::NotANumber))
+        };
+        // A count: not negative, and at most `max`.
+        let count = |index: usize, field: HeaderField, max: usize| -> Result<usize, FontError> {
+            let value = number(index, field)?;
+            if value < 0 {
+                return Err(bad(field, HeaderProblem::Negative));
+            }
+            usize::try_from(value)
+                .ok()
+                .filter(|value| *value <= max)
+                .ok_or(bad(field, HeaderProblem::TooLarge))
         };
 
-        let height = number(1, "height")? as usize;
-        let old_layout = number(4, "old layout")?;
-        let comment_lines = number(5, "comment line count")? as usize;
+        let height = count(1, HeaderField::Height, Self::MAX_HEIGHT)?;
+        let old_layout = number(4, HeaderField::OldLayout)?;
+        // More comment lines than the file has leaves no characters: the
+        // font is truncated, as it always was.
+        let comment_lines = count(5, HeaderField::CommentLines, usize::MAX - 1)?;
         // `full_layout` (field 7) is optional — older fonts stop after
         // `print_direction`, or even before it.
         let full_layout = fields.get(7).and_then(|f| f.parse::<i64>().ok());
@@ -122,7 +230,7 @@ impl FigletFont {
         };
 
         if height == 0 {
-            return Err(FontError::BadHeader("height of zero".into()));
+            return Err(bad(HeaderField::Height, HeaderProblem::Zero));
         }
 
         let mut chars = HashMap::new();
@@ -228,13 +336,13 @@ impl Default for FigletFont {
 /// Read one character's `height` rows starting at `cursor`, stripping the
 /// trailing end-mark run. Returns the rows and their common width.
 fn read_char(lines: &[&str], cursor: &mut usize, height: usize) -> Option<(Vec<String>, usize)> {
-    if *cursor + height > lines.len() {
+    if cursor.checked_add(height)? > lines.len() {
         return None;
     }
     let mut rows = Vec::with_capacity(height);
     for offset in 0..height {
         let raw = lines[*cursor + offset];
-        rows.push(strip_end_marks(raw));
+        rows.push(printable(strip_end_marks(raw)));
     }
     *cursor += height;
     // Every row of a character is padded to the same width by the font, but be
@@ -247,6 +355,23 @@ fn read_char(lines: &[&str], cursor: &mut usize, height: usize) -> Option<(Vec<S
         }
     }
     Some((rows, width))
+}
+
+/// `row` with every control character (C0, DEL, C1) and Unicode
+/// bidirectional control made a space: a glyph draws characters only, and
+/// keeps its width.
+fn printable(row: String) -> String {
+    let unsafe_char = |c: char| {
+        c.is_control()
+            || matches!(c, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+    };
+    if row.chars().any(unsafe_char) {
+        row.chars()
+            .map(|c| if unsafe_char(c) { ' ' } else { c })
+            .collect()
+    } else {
+        row
+    }
 }
 
 /// Strip a row's end-mark run: the final character is the end mark (usually
@@ -620,6 +745,123 @@ mod tests {
         assert!(font.rows_for(' ' as u32).is_some());
         assert!(font.rows_for('A' as u32).is_some());
         assert!(font.rows_for('~' as u32).is_some());
+    }
+
+    /// A one-row font whose `A` holds `glyph`.
+    fn font_with_a(glyph: &str) -> String {
+        let mut font = String::from("flf2a$ 1 1 10 0 0\n");
+        for code in 32..=126u8 {
+            let row = if code == b'A' {
+                glyph.to_string()
+            } else {
+                (code as char).to_string()
+            };
+            font.push_str(&format!("{row}@@\n"));
+        }
+        font
+    }
+
+    #[test]
+    fn glyph_control_characters_become_spaces() {
+        let font = FigletFont::parse(&font_with_a("A\x1b]0;x\x07\u{9b}\u{202e}B")).unwrap();
+        let rows = font.rows_for('A' as u32).unwrap();
+        // The escape and bell, a C1 CSI and a bidi override are spaces; the
+        // printable rest stays.
+        assert_eq!(rows, &vec!["A ]0;x   B".to_string()]);
+        let banner = font.render("AA", 80, Justify::Left);
+        assert!(
+            !banner.chars().any(|c| c.is_control() && c != '\n'),
+            "{banner:?}"
+        );
+        // A font without them is read as it is.
+        let plain = FigletFont::parse(&font_with_a("A-A")).unwrap();
+        assert_eq!(
+            plain.rows_for('A' as u32).unwrap(),
+            &vec!["A-A".to_string()]
+        );
+    }
+
+    #[test]
+    fn header_numbers_are_checked() {
+        let header = |field, problem| FontError::BadHeader { field, problem };
+        for (source, expected) in [
+            (
+                "flf2a$ -1 1 10 0 0",
+                header(HeaderField::Height, HeaderProblem::Negative),
+            ),
+            (
+                "flf2a$ 0 1 10 0 0",
+                header(HeaderField::Height, HeaderProblem::Zero),
+            ),
+            (
+                "flf2a$ 99999 1 10 0 0",
+                header(HeaderField::Height, HeaderProblem::TooLarge),
+            ),
+            (
+                "flf2a$ 9223372036854775807 1 10 0 0",
+                header(HeaderField::Height, HeaderProblem::TooLarge),
+            ),
+            (
+                "flf2a$ x 1 10 0 0",
+                header(HeaderField::Height, HeaderProblem::NotANumber),
+            ),
+            (
+                "flf2a$ 1 1 10 0",
+                header(HeaderField::CommentLines, HeaderProblem::Missing),
+            ),
+            (
+                "flf2a$ 1 1 10 0 -1",
+                header(HeaderField::CommentLines, HeaderProblem::Negative),
+            ),
+            (
+                "flf2a",
+                header(HeaderField::HardBlank, HeaderProblem::Missing),
+            ),
+        ] {
+            assert_eq!(FigletFont::parse(source).unwrap_err(), expected, "{source}");
+        }
+        // A comment count past the end leaves no characters.
+        assert_eq!(
+            FigletFont::parse("flf2a$ 1 1 10 0 9223372036854775807\nA@@").unwrap_err(),
+            FontError::Truncated
+        );
+    }
+
+    #[test]
+    fn odd_headers_and_bodies_never_panic() {
+        let numbers = [
+            "0",
+            "1",
+            "-1",
+            "2",
+            "300",
+            "-9223372036854775808",
+            "18446744073709551616",
+            "z",
+        ];
+        for height in numbers {
+            for comments in numbers {
+                for layout in numbers {
+                    let source = format!(
+                        "flf2a$ {height} 1 10 {layout} {comments} 0 {layout}\nA@\n@@\n126\nx@@"
+                    );
+                    let _ = FigletFont::parse(&source)
+                        .map(|font| font.render("A~", 10, Justify::Center));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn latin1_fonts_are_read_from_bytes() {
+        let mut bytes = font_with_a("A").into_bytes();
+        // The seven required Deutsch characters, then an `é` in Latin-1
+        // (one byte, not UTF-8) as a code-tagged character.
+        bytes.extend_from_slice(&b"x@@\n".repeat(7));
+        bytes.extend_from_slice(b"233\n\xe9@@\n");
+        let font = FigletFont::from_bytes(&bytes).unwrap();
+        assert_eq!(font.rows_for(0xe9).unwrap(), &vec!["\u{e9}".to_string()]);
+        assert!(FigletFont::from_bytes(STANDARD_FONT.as_bytes()).is_ok());
     }
 
     #[test]
