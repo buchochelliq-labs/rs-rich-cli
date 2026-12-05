@@ -18,7 +18,7 @@ pub(crate) struct Json {
 }
 
 impl AsRenderable for Json {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(self.text.clone()))
     }
 }

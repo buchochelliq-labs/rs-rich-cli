@@ -222,6 +222,9 @@ Rules for a well-behaved renderable:
   `Measurement::new(min, max)` with the narrowest and widest you can render.
 - **Reuse the built-ins.** Build a `Text`, `Table` or `Panel` and return its
   `rich_render(console, options)` rather than drawing boxes by hand.
+- **Be `Send + Sync`.** The trait requires both, so a renderable can go in
+  any wrapper, table cell or live display. State updated while rendering
+  goes in an atomic, a `Mutex` or a `OnceLock`, not a `Cell` or `RefCell`.
 
 ## Segments
 

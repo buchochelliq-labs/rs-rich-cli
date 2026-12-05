@@ -70,7 +70,7 @@ impl CodeHighlighter for Plain {
 
 struct Upper;
 impl SourceRenderer for Upper {
-    fn render(&self, source: &str) -> Result<Box<dyn Renderable + Send + Sync>, PluginError> {
+    fn render(&self, source: &str) -> Result<Box<dyn Renderable>, PluginError> {
         if source.is_empty() {
             return Err(PluginError::other("nothing to render"));
         }

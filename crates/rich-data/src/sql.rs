@@ -293,7 +293,7 @@ fn rows(count: usize, suffix: &str) -> String {
     format!("{number}{suffix} {noun}")
 }
 
-impl<S: VirtualRows> Renderable for ResultSet<S> {
+impl<S: VirtualRows + Send + Sync> Renderable for ResultSet<S> {
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment> {
         self.to_virtual_table()
             .footnote(self.footer(console.ascii_only()))

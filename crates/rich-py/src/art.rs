@@ -40,9 +40,9 @@ create_exception!(_native, FigletFontError, ArtError);
 create_exception!(_native, ImageDiffError, ArtError);
 
 /// A core renderable shared between a Python object and each print of it.
-pub(crate) struct Shared<T: Renderable + Send + Sync>(pub(crate) Arc<T>);
+pub(crate) struct Shared<T: Renderable>(pub(crate) Arc<T>);
 
-impl<T: Renderable + Send + Sync> Renderable for Shared<T> {
+impl<T: Renderable> Renderable for Shared<T> {
     fn rich_render(&self, console: &CoreConsole, options: &CoreOptions) -> Vec<CoreSegment> {
         self.0.rich_render(console, options)
     }

@@ -21,7 +21,7 @@ use super::render;
 /// does: each child's lines end with a newline, and children do not reset
 /// the options' height.
 pub(crate) struct Stack {
-    pub(crate) children: Vec<Box<dyn Renderable + Send>>,
+    pub(crate) children: Vec<Box<dyn Renderable>>,
     pub(crate) measure: Measure,
     /// Which children leave their last line open (see
     /// [`renderable::ends_inline`]): the next one continues it.
@@ -107,7 +107,7 @@ impl Group {
 }
 
 impl AsRenderable for Group {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(Stack::from_list(
             self.renderables.bind(py),
             if self.fit {
@@ -225,7 +225,7 @@ impl Renderables {
 }
 
 impl AsRenderable for Renderables {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(Stack::from_list(
             self.renderables.bind(py),
             Measure::Renderables,

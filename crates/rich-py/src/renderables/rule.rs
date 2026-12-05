@@ -48,7 +48,7 @@ pub(crate) struct Rule {
 }
 
 impl AsRenderable for Rule {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(self.build(py)?))
     }
 }

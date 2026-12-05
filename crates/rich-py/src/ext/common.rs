@@ -345,7 +345,7 @@ pub(crate) fn scoped<T>(
 
 /// A boxed renderable as a renderable, for `rich-ext` wrappers generic over
 /// `R: Renderable` (`Degrade`, `Redacted`, `Overflowing`).
-pub(crate) struct Boxed(pub(crate) Box<dyn Renderable + Send>);
+pub(crate) struct Boxed(pub(crate) Box<dyn Renderable>);
 
 impl Renderable for Boxed {
     fn rich_render(&self, console: &CoreConsole, options: &CoreOptions) -> Vec<CoreSegment> {

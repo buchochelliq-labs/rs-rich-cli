@@ -288,7 +288,7 @@ struct PySourceRenderer {
 }
 
 impl CoreSourceRenderer for PySourceRenderer {
-    fn render(&self, source: &str) -> Result<Box<dyn Renderable + Send + Sync>, CorePluginError> {
+    fn render(&self, source: &str) -> Result<Box<dyn Renderable>, CorePluginError> {
         Python::attach(|py| {
             let result = (|| -> PyResult<Py<PyAny>> {
                 let object = self.object.bind(py);
@@ -305,9 +305,7 @@ impl CoreSourceRenderer for PySourceRenderer {
                 Ok(returned.unbind())
             })();
             match result {
-                Ok(object) => {
-                    Ok(Box::new(PyRenderable::new(object)) as Box<dyn Renderable + Send + Sync>)
-                }
+                Ok(object) => Ok(Box::new(PyRenderable::new(object)) as Box<dyn Renderable>),
                 Err(error) => Err(CorePluginError::other(callback_failed(py, error))),
             }
         })
@@ -380,10 +378,10 @@ impl SourceRenderer {
 /// What a `SourceRenderer` returned: a renderable.
 #[pyclass(name = "Rendered", module = "rs_rich.plugins", frozen)]
 pub(crate) struct Rendered {
-    inner: Arc<dyn Renderable + Send + Sync>,
+    inner: Arc<dyn Renderable>,
 }
 
-struct Shared(Arc<dyn Renderable + Send + Sync>);
+struct Shared(Arc<dyn Renderable>);
 
 impl Renderable for Shared {
     fn rich_render(&self, console: &CoreConsole, options: &CoreOptions) -> Vec<CoreSegment> {
@@ -396,7 +394,7 @@ impl Renderable for Shared {
 }
 
 impl AsRenderable for Rendered {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(Shared(self.inner.clone())))
     }
 }
@@ -580,7 +578,7 @@ impl Renderable for FenceNow {
 }
 
 impl AsRenderable for Fence {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(FenceNow {
             inner: self.inner.clone(),
             language: self.language.clone(),

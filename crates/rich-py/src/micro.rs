@@ -94,7 +94,7 @@ impl MicroAsset {
 }
 
 impl AsRenderable for MicroAsset {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(MicroAssetRef::new(Arc::clone(&self.inner))))
     }
 }
@@ -424,7 +424,7 @@ impl Renderable for Drawn {
 }
 
 impl AsRenderable for MicroMarkup {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(Drawn {
             markup: self.markup.clone(),
             registry: Arc::clone(&self.registry),

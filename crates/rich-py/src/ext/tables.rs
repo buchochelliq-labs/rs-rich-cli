@@ -428,7 +428,7 @@ pub(crate) struct TableData {
 }
 
 impl AsRenderable for TableData {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -670,7 +670,7 @@ impl Renderable for SharedStream {
 }
 
 impl AsRenderable for StreamingTable {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(SharedStream(self.inner.clone())))
     }
 }

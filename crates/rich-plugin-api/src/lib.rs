@@ -217,7 +217,7 @@ impl PluginMetadata {
 /// struct Fields;
 ///
 /// impl SourceRenderer for Fields {
-///     fn render(&self, source: &str) -> Result<Box<dyn Renderable + Send + Sync>, PluginError> {
+///     fn render(&self, source: &str) -> Result<Box<dyn Renderable>, PluginError> {
 ///         if source.is_empty() {
 ///             return Err(PluginError::other("an empty row"));
 ///         }
@@ -232,7 +232,7 @@ impl PluginMetadata {
 #[cfg(feature = "contract")]
 pub trait SourceRenderer: Send + Sync {
     /// Render `source`. Errors should say what was wrong with the input.
-    fn render(&self, source: &str) -> Result<Box<dyn Renderable + Send + Sync>, PluginError>;
+    fn render(&self, source: &str) -> Result<Box<dyn Renderable>, PluginError>;
 }
 
 /// Rewrites a [`Text`]: keeps some lines, styles matches, masks secrets.

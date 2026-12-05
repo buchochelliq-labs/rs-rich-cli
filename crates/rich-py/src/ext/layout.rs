@@ -208,7 +208,7 @@ impl LayoutNode {
 }
 
 impl AsRenderable for LayoutNode {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         let node = self.build(py)?;
         node.validate().map_err(constraint_error)?;
         Ok(Box::new(node))
@@ -314,7 +314,7 @@ pub(crate) struct Overflowing {
 }
 
 impl AsRenderable for Overflowing {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         let inner = renderable::to_renderable(self.renderable.bind(py), None)?;
         Ok(Box::new(CoreOverflowing::new(inner, self.policy)))
     }

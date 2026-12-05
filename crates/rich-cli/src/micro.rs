@@ -527,7 +527,7 @@ fn asset_cell(asset: &Arc<MicroAsset>, preference: FallbackPreference) -> rich::
 
 /// Printed text, with the rows of its two-row micro assets reserved (#711).
 /// Text without one prints as it always has: as text.
-pub(crate) fn rows(text: Text) -> Box<dyn Renderable + Send> {
+pub(crate) fn rows(text: Text) -> Box<dyn Renderable> {
     let multi_row = text.spans().iter().any(|span| match &span.style {
         rich::style::StyleType::Style(style) => {
             rich_micro::MicroMeta::from_style(style).is_some_and(|meta| meta.rows > 1)
@@ -1672,10 +1672,10 @@ pub(crate) fn markdown(
 pub(crate) fn drawn(
     console: &Console,
     registry: Arc<MicroRegistry>,
-    renderable: Box<dyn Renderable + Send>,
-) -> Box<dyn Renderable + Send> {
+    renderable: Box<dyn Renderable>,
+) -> Box<dyn Renderable> {
     /// A boxed renderable as a sized one, for `MicroView`.
-    struct Boxed(Box<dyn Renderable + Send>);
+    struct Boxed(Box<dyn Renderable>);
     impl Renderable for Boxed {
         fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment> {
             self.0.rich_render(console, options)

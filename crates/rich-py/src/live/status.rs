@@ -112,7 +112,7 @@ impl StatusSpinner {
     }
 
     /// `Spinner.render(time)` as a core renderable.
-    fn render_at(&self, py: Python<'_>, time: f64) -> PyResult<Box<dyn Renderable + Send>> {
+    fn render_at(&self, py: Python<'_>, time: f64) -> PyResult<Box<dyn Renderable>> {
         let (frame, text, style) = {
             let state = self.st();
             (
@@ -150,7 +150,7 @@ impl StatusSpinner {
 }
 
 impl AsRenderable for StatusSpinner {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         let console = renderable::ambient()?.console.clone_ref(py);
         let time: f64 = util::console_clock(console.bind(py))?.call0()?.extract()?;
         self.render_at(py, time)

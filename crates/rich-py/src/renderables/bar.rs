@@ -89,7 +89,7 @@ pub(crate) struct Bar {
 }
 
 impl AsRenderable for Bar {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(BarRender {
             size: self.size.bind(py).extract()?,
             begin: self.begin.bind(py).extract()?,

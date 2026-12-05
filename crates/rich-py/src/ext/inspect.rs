@@ -37,7 +37,7 @@ pub(crate) struct SourceView {
 }
 
 impl AsRenderable for SourceView {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -104,7 +104,7 @@ pub(crate) struct HexView {
 }
 
 impl AsRenderable for HexView {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -254,7 +254,7 @@ pub(crate) struct UnicodeView {
 }
 
 impl AsRenderable for UnicodeView {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -340,7 +340,7 @@ pub(crate) struct EnvView {
 }
 
 impl AsRenderable for EnvView {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -444,7 +444,7 @@ impl Renderable for BuiltPathView {
 }
 
 impl AsRenderable for PathView {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(BuiltPathView(self.build())))
     }
 }
@@ -610,7 +610,7 @@ pub(crate) struct Record {
 }
 
 impl AsRenderable for Record {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -735,7 +735,7 @@ impl Renderable for BuiltRecords {
 }
 
 impl AsRenderable for RecordsTable {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(BuiltRecords(self.records.clone())))
     }
 }

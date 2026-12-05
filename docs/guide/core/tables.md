@@ -182,13 +182,11 @@ A cell's width comes from measuring its content, and a nested `Table`,
 `Tree` or `Padding` measures by its own content, as upstream's do. A `Panel`
 fills the width it is given unless it is built with `Panel::fit`.
 
-!!! note "Not every renderable can be a cell"
+!!! note "Any renderable can be a cell"
 
-    `Cell::Renderable` needs `Send + Sync`. `Panel`, `Padding`, `Align`,
-    `Constrain`, `Styled` and `Layout` hold a `Box<dyn Renderable + Send>`
-    and are `Send` but not `Sync`, so they cannot go in a cell. `Table`, `Text`, `Tree`,
-    `Columns`, `Rule`, `ProgressBar`, `Syntax`, `Markdown`, `Json` and `Pretty`
-    can.
+    `Cell::Renderable` holds an `Arc<dyn Renderable>`. `Renderable` is
+    `Send + Sync`, so every renderable fits, the wrappers (`Panel`,
+    `Padding`, `Align`, `Constrain`, `Styled`, `Layout`) included.
 
 ## Grids
 

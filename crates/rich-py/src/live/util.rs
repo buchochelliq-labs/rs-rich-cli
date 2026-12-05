@@ -240,7 +240,7 @@ impl Control {
 }
 
 /// A shared core renderable behind a `Box`.
-struct Shared(Arc<dyn Renderable + Send + Sync>);
+struct Shared(Arc<dyn Renderable>);
 
 impl Renderable for Shared {
     fn rich_render(&self, console: &CoreConsole, options: &CoreOptions) -> Vec<CoreSegment> {
@@ -260,19 +260,16 @@ impl Renderable for Shared {
 /// Python object that prints like any of the bindings' classes.
 #[pyclass(name = "_Renderable", module = "rs_rich.live", frozen)]
 pub(crate) struct CoreRenderable {
-    pub(crate) inner: Arc<dyn Renderable + Send + Sync>,
+    pub(crate) inner: Arc<dyn Renderable>,
 }
 
 impl AsRenderable for CoreRenderable {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(Shared(self.inner.clone())))
     }
 }
 
-pub(crate) fn core_renderable(
-    py: Python<'_>,
-    inner: Arc<dyn Renderable + Send + Sync>,
-) -> PyResult<Py<PyAny>> {
+pub(crate) fn core_renderable(py: Python<'_>, inner: Arc<dyn Renderable>) -> PyResult<Py<PyAny>> {
     Ok(Py::new(py, CoreRenderable { inner })?.into_any())
 }
 
@@ -281,7 +278,7 @@ pub(crate) fn core_renderable(
 pub(crate) fn render_core(
     console: &Bound<'_, PyAny>,
     options: &Bound<'_, PyAny>,
-    inner: Arc<dyn Renderable + Send + Sync>,
+    inner: Arc<dyn Renderable>,
 ) -> PyResult<Vec<CoreSegment>> {
     let py = console.py();
     let object = core_renderable(py, inner)?;

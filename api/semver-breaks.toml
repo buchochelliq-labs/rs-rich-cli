@@ -104,45 +104,30 @@ lint = "trait_newly_sealed"
 items = ["trait LineRenderable", "trait ConsoleCodeHighlighting", "trait ConsoleRegions", "trait ConsoleExtensions"]
 why = "#949 item 9: extension methods on core's own types (`Console`, `Table`), implemented only by core, are sealed so methods can be added without a major. No crate in the workspace implemented them. (`ConsoleEnvironment` and `OwnedTableRows`, also on the list, moved to rs-rich-ext under items 17 and 20.) The open traits of item 10 say in their docs that they are meant to be implemented"
 
-# #949 item 11 (maintainer, 2026-12-04): the renderables that wrap another
-# hold a `Box<dyn Renderable + Send>`, so they are `Send`. No
-# cargo-semver-checks lint reports a parameter or return type that gains a
-# bound, so these entries name the change instead of a lint; they put each
-# break on record with the decision behind it.
+# #949 item 11 and #952 item 13 (maintainer, 2026-12-04 and 2026-12-05):
+# `Renderable` is `Send + Sync`, so every renderable is, and the boxes that
+# hold one are plain `Box<dyn Renderable>` again (#971 had bounded each box
+# `+ Send`; those signatures are back to 0.0.28's).
 
 [[break]]
 crate = "rs-rich"
 version = "0.1.0"
-lint = "parameter_type_gained_send_bound"
-items = ["Panel::new", "Panel::fit", "Padding::new", "Padding::indent", "Padding::uniform", "Padding::symmetric", "Align::new", "Align::left", "Align::center", "Align::right", "VerticalCenter::new", "Constrain::new", "Styled::new", "Layout::with_renderable", "Layout::update", "Screen::new", "Screen::from_renderables", "LiveRender::new", "LiveRender::set_renderable", "ScreenContext::update", "Live::new", "Live::update", "Live::update_with", "Live::get_renderable", "Live::spawn_get_renderable", "RenderHook::process_renderables"]
-why = "#949 item 11: `Panel`, `Padding`, `Align`, `VerticalCenter`, `Constrain`, `Styled`, `Layout`, `Screen` and `LiveRender` hold a `Box<dyn Renderable + Send>` and are now `Send` (not `Sync`), as `tests/auto_traits.rs` asserts. Every API that hands them a boxed renderable takes `Box<dyn Renderable + Send>`: a box of a non-`Send` renderable no longer fits. `RenderHook::process_renderables` takes and returns the bounded box, so a hook can wrap what it is handed; an implementation outside core changes its signature. Output is unchanged"
-
-[[break]]
-crate = "rs-rich"
-version = "0.1.0"
-lint = "return_type_gained_send_bound"
-items = ["Spinner::render_renderable"]
-why = "#949 item 11: returns `Box<dyn Renderable + Send>`, so what it gives can go in a wrapping renderable. It still coerces to `Box<dyn Renderable>`"
-
-[[break]]
-crate = "rs-rich-ext"
-version = "0.1.0"
-lint = "parameter_type_gained_send_bound"
-items = ["LayoutNode::leaf", "Overflowing::new", "ConfigFileView::redactor", "PathView::probe"]
-why = "#949 item 11, followed into rs-rich-ext: `LayoutNode` and `Overflowing` hold a `Box<dyn Renderable + Send>`, `ConfigFileView` a `Redactor + Send` and `PathView` an `FsProbe + Send`, so all four are now `Send` and fit in core's wrapping renderables (rs-rich-cli boxes them so). A non-`Send` leaf, redactor or probe no longer fits"
-
-[[break]]
-crate = "rs-rich-ext"
-version = "0.1.0"
-lint = "return_type_gained_send_bound"
-items = ["qa::matrix::Fixture", "qa::fuzz::Node::build"]
-why = "#949 item 11: a QA fixture returns, and a fuzz node builds, a `Box<dyn Renderable + Send>`, so a fuzzed tree can nest core's wrapping renderables. A fixture function returning `Box<dyn Renderable>` no longer fits the `Fixture` type"
+lint = "trait_added_supertrait"
+items = ["trait rich::protocol::Renderable gained Send", "trait rich::protocol::Renderable gained Sync"]
+why = "#949 item 11, extended by #952 item 13: `Renderable` has `Send + Sync` supertraits, so `Panel`, `Padding`, `Align`, `VerticalCenter`, `Constrain`, `Styled`, `Layout`, `Screen`, `LiveRender`, `ScreenContext`, `Spinner`, `Status` and `Progress` are `Send + Sync` (tests/auto_traits.rs), and any renderable fits any wrapper, table cell or `Live`. A type holding an `Rc`, `Cell` or `RefCell` can no longer implement it; core's own such state moved behind a lock. The APIs #971 bounded (`Box<dyn Renderable + Send>`) take and return a plain `Box<dyn Renderable>` again. Output is unchanged. DIVERGENCES §55"
 
 # rs-rich-plugin-api 0.1.0: the API review (#950), the maintainer's
 # decisions of 2026-12-04. Like rs-rich's above, the crate moves from 0.0.x
 # to 0.1.0, which semver_check.py's gate accepts as breaking; each break is
 # listed to put it on record with the decision behind it. Where no
 # cargo-semver-checks lint reports the change, the entry names the change.
+
+[[break]]
+crate = "rs-rich-plugin-api"
+version = "0.1.0"
+lint = "trait_method_return_type_changed"
+items = ["SourceRenderer::render"]
+why = "#952 item 13: rs-rich's `Renderable` is `Send + Sync`, so `SourceRenderer::render` returns a plain `Box<dyn Renderable>` (was `Box<dyn Renderable + Send + Sync>`, now the same bound through the trait). An implementation outside the workspace drops `+ Send + Sync` from its signature; `PLUGIN_API_VERSION` 2 already marks this major. No lint reports a changed trait method return type"
 
 [[break]]
 crate = "rs-rich-plugin-api"
@@ -573,7 +558,14 @@ crate = "rs-rich-ext"
 version = "0.1.0"
 lint = "method_parameter_bound_changed"
 items = ["ExtensionRegistry::register_highlighter", "dsp::Mix::add", "env_inspect::PathView::probe"]
-why = "#952 item 13: `register_highlighter`'s factory closure is `Send + Sync` (as plugin-api's `HighlighterFactory` is), so `ExtensionRegistry` is `Send + Sync`; `Mix::add` takes a `Send + Sync` source and `PathView::probe` a `Send + Sync` probe, so `Mix` and `PathView` are `Sync`. No lint reports a tightened bound. `layout::LayoutNode` and `layout::Overflowing` stay `Send` only: making them `Sync` takes core's wrappers `Sync` too (see docs/design/api-review.md)"
+why = "#952 item 13: `register_highlighter`'s factory closure is `Send + Sync` (as plugin-api's `HighlighterFactory` is), so `ExtensionRegistry` is `Send + Sync`; `Mix::add` takes a `Send + Sync` source and `PathView::probe` a `Send + Sync` probe, so `Mix` and `PathView` are `Sync`. No lint reports a tightened bound. `layout::LayoutNode` and `layout::Overflowing` are `Send + Sync` since core's `Renderable` is (see the next entry)"
+
+[[break]]
+crate = "rs-rich-ext"
+version = "0.1.0"
+lint = "method_parameter_bound_changed"
+items = ["data::config::ConfigFileView::redactor", "inspect::Inspect::new", "inspect::inspect", "impl Renderable for fidelity::Adaptive<T>", "impl Renderable for table::StreamingTable<K>", "impl Renderable for table::VirtualTable<S>", "derive(RichRecord)"]
+why = "#949 item 11, extended by #952 item 13: `Renderable` is `Send + Sync` (rs-rich above), so what a renderable holds must be. `ConfigFileView::redactor` takes a `Send + Sync` redactor (was `Send`, #971), and `Inspect::new` and `inspect` a `Sync` value. `Adaptive<T>`, `StreamingTable<K>` and `VirtualTable<S>` implement `Renderable` where `T`, `K` or `S` is `Send + Sync`, and `derive(RichRecord)` on a generic type implements it where the type is `Send + Sync` (`RichRecord` itself is unchanged). `LayoutNode::leaf`, `Overflowing::new`, `qa::matrix::Fixture` and `qa::fuzz::Node::build` are back to a plain `Box<dyn Renderable>`. No lint reports a tightened bound"
 
 [[break]]
 crate = "rs-rich-ext"
@@ -588,3 +580,10 @@ version = "0.1.0"
 lint = "type_alias_changed"
 items = ["testing::SnapshotError"]
 why = "#952 item 20: `testing::SnapshotError` is its own error type (it was an alias of `serde_json::Error`), with the JSON error as its `source()`; nothing outside `testing.rs` named it. No lint reports an alias that became a struct"
+
+[[break]]
+crate = "rs-rich-data"
+version = "0.1.0"
+lint = "method_parameter_bound_changed"
+items = ["impl Renderable for sql::ResultSet<S>"]
+why = "#952 item 13: rs-rich's `Renderable` is `Send + Sync`, so `ResultSet<S>` implements it where `S` is `Send + Sync`, as rs-rich-ext's `VirtualTable<S>` does. Every row source in the workspace is. No lint reports a tightened impl bound"

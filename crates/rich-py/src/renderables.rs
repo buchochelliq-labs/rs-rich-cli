@@ -52,18 +52,18 @@ mod spinner;
 mod tree;
 
 /// A renderer's child: a boxed core renderable, or a shared one (a `Table`
-/// cell must be `Send + Sync`).
-pub(crate) trait Child {
+/// cell holds an `Arc`). `Send + Sync`, as every renderable is.
+pub(crate) trait Child: Send + Sync {
     fn get(&self) -> &dyn Renderable;
 }
 
-impl Child for Box<dyn Renderable + Send> {
+impl Child for Box<dyn Renderable> {
     fn get(&self) -> &dyn Renderable {
         self.as_ref()
     }
 }
 
-impl Child for Arc<dyn Renderable + Send + Sync> {
+impl Child for Arc<dyn Renderable> {
     fn get(&self) -> &dyn Renderable {
         self.as_ref()
     }

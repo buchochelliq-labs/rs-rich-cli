@@ -120,7 +120,7 @@ pub(crate) struct Panel {
 }
 
 impl AsRenderable for Panel {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(self.build(py, None)?))
     }
 }
@@ -139,7 +139,7 @@ impl Panel {
     pub(crate) fn build(
         &self,
         py: Python<'_>,
-        body: Option<Box<dyn Renderable + Send>>,
+        body: Option<Box<dyn Renderable>>,
     ) -> PyResult<CorePanel> {
         // Rich parses a `str` title with `Text.from_markup`, whatever the
         // console's `markup`, and raises on bad markup.

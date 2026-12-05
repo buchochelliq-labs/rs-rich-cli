@@ -414,7 +414,7 @@ pub(crate) fn build(
     content: &str,
     resource: Option<&str>,
     read: impl FnOnce(&str) -> Result<String, String>,
-) -> Result<Box<dyn Renderable + Send>, String> {
+) -> Result<Box<dyn Renderable>, String> {
     build_with(options, content, resource, read, &StyleRules::new())
 }
 
@@ -425,7 +425,7 @@ pub(crate) fn build_with(
     resource: Option<&str>,
     read: impl FnOnce(&str) -> Result<String, String>,
     rules: &StyleRules,
-) -> Result<Box<dyn Renderable + Send>, String> {
+) -> Result<Box<dyn Renderable>, String> {
     let format = options.format.unwrap_or(InputFormat::Auto);
     let (format, node) = parse_document(format, content, resource)?;
 

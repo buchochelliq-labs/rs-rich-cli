@@ -148,12 +148,9 @@ impl<'py> Inspector<'py> {
     }
 
     /// Upstream's `_render`.
-    fn render(
-        &self,
-        object: &Bound<'py, PyAny>,
-    ) -> PyResult<Vec<Box<dyn Renderable + Send + Sync>>> {
+    fn render(&self, object: &Bound<'py, PyAny>) -> PyResult<Vec<Box<dyn Renderable>>> {
         let py = self.py;
-        let mut parts: Vec<Box<dyn Renderable + Send + Sync>> = Vec::new();
+        let mut parts: Vec<Box<dyn Renderable>> = Vec::new();
         let mut keys: Vec<String> = py
             .import("builtins")?
             .call_method1("dir", (object,))?
@@ -320,14 +317,14 @@ impl Inspect {
 }
 
 impl AsRenderable for Inspect {
-    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         let inspector = Inspector {
             py,
             inspect: py.import("inspect")?,
             options: self.options.clone(),
         };
         let parts = inspector.render(self.object.bind(py))?;
-        let group: Arc<dyn Renderable + Send + Sync> = Arc::new(Stack { children: parts });
+        let group: Arc<dyn Renderable> = Arc::new(Stack { children: parts });
         Ok(Box::new(NamedPanel {
             child: group,
             border_style: StyleType::Name("scope.border".to_string()),

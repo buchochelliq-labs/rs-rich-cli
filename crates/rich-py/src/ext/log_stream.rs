@@ -205,7 +205,7 @@ impl LogRecord {
 }
 
 impl AsRenderable for LogRecord {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(self.inner.to_event()))
     }
 }
@@ -488,7 +488,7 @@ impl LogGroupHeader {
 }
 
 impl AsRenderable for LogGroupHeader {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -576,7 +576,7 @@ impl LogSummary {
 }
 
 impl AsRenderable for LogSummary {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(self.inner.clone()))
     }
 }

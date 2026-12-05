@@ -80,20 +80,30 @@ implemented by users and plugins.
 **Threads** (item 12): `crates/rich/tests/auto_traits.rs` asserts at compile
 time which main types are `Send` and `Sync`, and the crate docs say so.
 
-**Wrapping renderables are `Send`** (item 11): `Panel`, `Padding`, `Align`,
-`VerticalCenter`, `Constrain`, `Styled`, `Layout`, `Screen` and `LiveRender`
-hold a `Box<dyn Renderable + Send>`, so they are `Send` (not `Sync`), and
-`auto_traits.rs` asserts it. The APIs that hand them a boxed renderable take
-the same bound: their constructors and setters, `ScreenContext::update`,
-`Live::new` / `update` / `update_with` / `get_renderable` /
-`spawn_get_renderable`, and `RenderHook::process_renderables` (in and out);
-`Spinner::render_renderable` returns one. A box of a non-`Send` renderable
-no longer fits; a `Box<dyn Renderable + Send>` still coerces to a plain
-`Box<dyn Renderable>`. rs-rich-ext follows: `LayoutNode::leaf`,
-`Overflowing::new`, `qa::matrix::Fixture` and `qa::fuzz::Node::build` carry
-the bound, and `ConfigFileView::redactor` and `PathView::probe` take a
-`Send` redactor and probe, so all four types are `Send`. rs-rich-cli and the
-Python bindings box their renderables so; neither's API changed.
+**`Renderable` is `Send + Sync`** (item 11, extended by #952 item 13):
+the trait has `Send + Sync` as supertraits, so every renderable is both,
+and the boxes that hold one are plain `Box<dyn Renderable>` and
+`Arc<dyn Renderable>` again. `Panel`, `Padding`, `Align`, `VerticalCenter`,
+`Constrain`, `Styled`, `Layout`, `Screen`, `LiveRender` and `ScreenContext`
+are `Send + Sync`, as are `Spinner`, `Status`, `Progress` and
+`ProgressColumn`, and `auto_traits.rs` asserts it. A type holding an `Rc`,
+`Cell` or `RefCell` can no longer implement `Renderable`; core's own
+render-time state (`Spinner`'s clock, `LiveRender`'s shape, the
+remaining-time and custom columns' caches) moved behind an uncontended
+lock. Rendered output is unchanged. DIVERGENCES §55. rs-rich-ext follows:
+`LayoutNode` and `Overflowing` are `Send + Sync`; `LayoutNode::leaf`,
+`Overflowing::new`, `qa::matrix::Fixture` and `qa::fuzz::Node::build` take
+or return a plain `Box<dyn Renderable>`; `ConfigFileView::redactor` takes
+a `Send + Sync` redactor, `Inspect::new` and `inspect` a `Sync` value; and
+`fidelity::Adaptive<T>`, `StreamingTable<K>`, `VirtualTable<S>` (and
+rs-rich-data's `ResultSet<S>`) render where `T`, `K` or `S` is
+`Send + Sync`, as does `derive(RichRecord)` on a generic type.
+rs-rich-plugin-api's `SourceRenderer::render` returns a plain
+`Box<dyn Renderable>` (was `+ Send + Sync`; `PLUGIN_API_VERSION` 2 covers
+it).
+rs-rich-intuituive's `big_text` shares its font through an `Arc`.
+rs-rich-cli and the Python bindings box their renderables plainly; neither's
+API changed.
 
 **Public dependencies** (items 13 and 14): the crate docs say core follows
 `compact_str`'s major version (`CompactString` in `Segment::text`,
@@ -313,9 +323,8 @@ unchanged: no golden fixture or guide screenshot changed.
   `data::Selectors` are `Send + Sync` (`register_highlighter`'s factory
   and the selector traits are `Send + Sync`); `dsp::Mix` and
   `env_inspect::PathView` are `Sync`. `layout::LayoutNode` and
-  `Overflowing` stay `Send` only: making them `Sync` would take core's
-  wrappers with them, which is the maintainer's call (see
-  docs/design/api-review.md). `tests/auto_traits.rs` pins the result.
+  `Overflowing` are `Send + Sync`, now that core's `Renderable` is (see
+  rs-rich above). `tests/auto_traits.rs` pins the result.
 - **Dependencies and serialized forms** (items 15, 16): the crate docs say
   which third-party types are in the API and that each follows its crate's
   major (anyhow 1, clap 4, log 0.4, tracing 0.1 / tracing-subscriber 0.3,

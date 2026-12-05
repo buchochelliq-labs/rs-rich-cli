@@ -220,7 +220,7 @@ pub(crate) struct TaskTreeView {
 }
 
 impl AsRenderable for TaskTreeView {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         let view = self.view.lock().unwrap_or_else(|e| e.into_inner());
         let view = view.as_ref().expect("a view holds its tree");
         Ok(Box::new(TreeView {
@@ -235,7 +235,7 @@ impl AsRenderable for TaskTreeView {
 }
 
 impl AsRenderable for TaskTree {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(TreeView {
             tree: self.inner.clone(),
             collapse_finished: self.collapse_finished,
@@ -576,7 +576,7 @@ pub(crate) struct CompletionSummary {
 }
 
 impl AsRenderable for CompletionSummary {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -700,7 +700,7 @@ fn status_value(py: Python<'_>, status: &CommandStatus) -> PyResult<Py<PyAny>> {
 }
 
 impl AsRenderable for CommandRecord {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(self.inner.clone()))
     }
 }
@@ -910,7 +910,7 @@ impl Renderable for OwnedCommandView {
 }
 
 impl AsRenderable for CommandView {
-    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable + Send>> {
+    fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
         Ok(Box::new(OwnedCommandView {
             record: self.record.clone(),
             tail: self.tail,
