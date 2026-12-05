@@ -552,7 +552,7 @@ impl Inner {
                 .iter()
                 .map_while(|frame| {
                     rich_art::SixelArt::new(frame.image.clone())
-                        .cell_px(prepared.cell.width(), prepared.cell.height())
+                        .cell_pixels(prepared.cell)
                         .encode_cells(prepared.cols, prepared.rows)
                 })
                 .collect(),

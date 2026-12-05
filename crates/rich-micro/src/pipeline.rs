@@ -117,11 +117,7 @@ impl Pipeline {
             transparency: Transparency::default(),
             colors: ImageColorMode::TrueColor,
             dither: Dither::None,
-            budget: FrameBudget {
-                max_bytes: 256 << 20,
-                max_frames: 240,
-                ..FrameBudget::default()
-            },
+            budget: FrameBudget::default().max_bytes(256 << 20).max_frames(240),
         }
     }
 

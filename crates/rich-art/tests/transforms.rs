@@ -14,10 +14,7 @@ fn grayscale_contain_padding_and_transparent_pixels_have_equal_channels() {
         .height(3)
         .fit(ImageFit::Contain)
         .background([255, 0, 0])
-        .transforms(ImageTransforms {
-            grayscale: true,
-            ..Default::default()
-        });
+        .transforms(ImageTransforms::default().grayscale(true));
     let c = Console::builder()
         .width(4)
         .height(3)

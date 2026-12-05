@@ -94,6 +94,27 @@ pub struct AnimatedArt {
     min_delay: Option<Duration>,
 }
 
+/// Its size and options, not its pixels.
+impl std::fmt::Debug for AnimatedArt {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AnimatedArt")
+            .field("frames", &self.frames.len())
+            .field("duration", &self.duration())
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("ramp", &self.ramp)
+            .field("invert", &self.invert)
+            .field("color", &self.color)
+            .field("blocks", &self.blocks)
+            .field("color_mode", &self.color_mode)
+            .field("dither", &self.dither)
+            .field("distance", &self.distance)
+            .field("repeat", &self.repeat)
+            .field("min_delay", &self.min_delay)
+            .finish()
+    }
+}
+
 impl AnimatedArt {
     /// Upper bound, in bytes, on the decoded frames an [`AnimatedArt`] keeps
     /// by default: [`DecodeLimits::DEFAULT_MAX_BYTES`].
@@ -447,6 +468,17 @@ pub struct GifFrame {
     ascii: AsciiArt,
     blocks: Option<BlockArt>,
     color: bool,
+}
+
+/// Its size and options, not its pixels.
+impl std::fmt::Debug for GifFrame {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GifFrame")
+            .field("ascii", &self.ascii)
+            .field("blocks", &self.blocks)
+            .field("color", &self.color)
+            .finish()
+    }
 }
 
 impl GifFrame {

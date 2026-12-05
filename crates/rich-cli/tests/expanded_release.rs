@@ -30,11 +30,11 @@ fn nested_transformed_image_respects_capture_target_and_layout_bounds() {
         Axis::Horizontal,
         vec![
             LayoutNode::leaf(Box::new(
-                ImageArt::new(rich_art::Raster::from(image)).transforms(ImageTransforms {
-                    rotation: Rotation::Clockwise90,
-                    grayscale: true,
-                    ..Default::default()
-                }),
+                ImageArt::new(rich_art::Raster::from(image)).transforms(
+                    ImageTransforms::default()
+                        .rotation(Rotation::Clockwise90)
+                        .grayscale(true),
+                ),
             ))
             .width(Constraint::fixed(6)),
             LayoutNode::leaf(Box::new(rich::Text::new("image"))),

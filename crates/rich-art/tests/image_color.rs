@@ -90,14 +90,14 @@ fn unsupported_combinations_are_strict_errors() {
         ImageColorMode::Ansi16,
         ImageColorMode::Grayscale,
     ] {
-        assert_eq!(
+        assert!(matches!(
             ImageArt::new(rich_art::Raster::from(source()))
                 .mode(ImageMode::Braille)
                 .color_mode(color_mode)
                 .render(&c, &c.options())
                 .unwrap_err(),
             rich_art::ImageArtError::UnsupportedColorOptions
-        );
+        ));
     }
     // Dithering and a colour distance only mean something with a palette.
     assert!(

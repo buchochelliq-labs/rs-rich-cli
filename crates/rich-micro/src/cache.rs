@@ -257,11 +257,9 @@ impl ImageCache {
                 vec![still(fitted)],
             ));
         }
-        let budget = FrameBudget {
-            max_bytes: usize::try_from(limits.max_decoded_bytes).unwrap_or(usize::MAX),
-            max_frames: limits.max_frames as usize,
-            ..FrameBudget::default()
-        };
+        let budget = FrameBudget::default()
+            .max_bytes(usize::try_from(limits.max_decoded_bytes).unwrap_or(usize::MAX))
+            .max_frames(limits.max_frames as usize);
         let decoded = decode_animation(&bytes, budget).ok()?;
         let frames = if animated {
             let (width, height) = identity.cell.span(cols, rows);

@@ -776,9 +776,10 @@ impl Encoder {
                     crate::pictures::view(job.pixels),
                     job.cols,
                     job.rows,
-                    PictureEncoding {
-                        cell_pixels: cell,
-                        ..context
+                    {
+                        let mut value = context;
+                        value.cell_pixels = cell;
+                        value
                     },
                 );
                 {
@@ -1251,16 +1252,16 @@ mod tests {
         );
         let view = crate::pictures::view(Pixels::Kitty);
         assert!(picture.prepare_with_metrics(view, 4, 3, cell));
-        let tag = rich_art::picture::PictureTag {
-            id: picture.id(),
-            version: picture.version(),
-            cols: 4,
-            rows: 3,
-            row: 0,
-            pixels: Pixels::Kitty,
-            fit: view.fit,
-            anchor: view.anchor,
-        };
+        let tag = rich_art::picture::PictureTag::new(
+            picture.id(),
+            picture.version(),
+            4,
+            3,
+            0,
+            Pixels::Kitty,
+        )
+        .fit(view.fit)
+        .anchor(view.anchor);
         let bytes = picture
             .encode_tag_with_metrics(&tag, 0, 3, cell)
             .unwrap()
@@ -1404,16 +1405,10 @@ mod tests {
         let made = done.recv_timeout(Duration::from_secs(10)).unwrap();
         assert_eq!(made.picture, first);
         // Made with the region's view: what the painter asks for is it.
-        let tag = rich_art::picture::PictureTag {
-            id: first.id(),
-            version: first.version(),
-            cols: 4,
-            rows: 2,
-            row: 0,
-            pixels: Pixels::Sixel,
-            fit: Some(rich_art::ImageFit::Cover),
-            anchor: rich_art::ImageAnchor::Center,
-        };
+        let tag =
+            rich_art::picture::PictureTag::new(first.id(), first.version(), 4, 2, 0, Pixels::Sixel)
+                .fit(Some(rich_art::ImageFit::Cover))
+                .anchor(rich_art::ImageAnchor::Center);
         assert!(first.encode_tag(&tag, 0, 2).is_some());
         // Frames of one region queued faster than they encode: the
         // newest reaches `done`, and the last one handed back is it.

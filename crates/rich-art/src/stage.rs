@@ -33,6 +33,7 @@ use crate::gif::{AnimatedArt, GifFrame};
 
 /// How long a stage keeps playing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum Until {
     /// Stop once every animation has finished its own repeat count. An
     /// animation set to [`Repeat::Forever`] never finishes, so the stage runs
@@ -112,6 +113,17 @@ pub struct Stage {
     items: Vec<AnimatedArt>,
     gap: usize,
     until: Until,
+}
+
+/// Its size and options, not its pixels.
+impl std::fmt::Debug for Stage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Stage")
+            .field("items", &self.items)
+            .field("gap", &self.gap)
+            .field("until", &self.until)
+            .finish()
+    }
 }
 
 impl Stage {

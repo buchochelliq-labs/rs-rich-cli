@@ -4,7 +4,7 @@
 use rich::measure::Measurement;
 use rich::{Console, ConsoleOptions, Renderable, Segment, Style, Text};
 use rich_art::FigletFont;
-use rich_art::Justify;
+use rich_art::FigletJustify;
 
 use crate::node::{Node, described};
 
@@ -89,7 +89,7 @@ impl BigText {
                 if text.is_empty() {
                     continue;
                 }
-                let drawn = self.font.render(&text, usize::MAX / 2, Justify::Left);
+                let drawn = self.font.render(&text, usize::MAX / 2, FigletJustify::Left);
                 let lines: Vec<&str> = drawn.lines().collect();
                 let width = lines.iter().map(|l| cell_width(l)).max().unwrap_or(0);
                 for (r, row) in rows.iter_mut().enumerate() {

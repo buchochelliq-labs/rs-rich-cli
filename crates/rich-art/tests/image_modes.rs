@@ -82,12 +82,18 @@ fn quantized_modes_still_reject_unsupported_backends_and_truecolor_dither() {
         let art = ImageArt::new(rich_art::Raster::from(gradient(4, 4)))
             .mode(ImageMode::Braille)
             .color_mode(color);
-        assert_eq!(render(&art, 8), Err(ImageArtError::UnsupportedColorOptions));
+        assert!(matches!(
+            render(&art, 8),
+            Err(ImageArtError::UnsupportedColorOptions)
+        ));
     }
     let art = ImageArt::new(rich_art::Raster::from(gradient(4, 4)))
         .mode(ImageMode::Quadrants)
         .dither(Dither::Bayer4x4);
-    assert_eq!(render(&art, 8), Err(ImageArtError::UnsupportedColorOptions));
+    assert!(matches!(
+        render(&art, 8),
+        Err(ImageArtError::UnsupportedColorOptions)
+    ));
 }
 
 #[test]
@@ -186,26 +192,20 @@ fn tone_adjustments_change_output_and_invalid_values_are_errors() {
             .transforms(t)
     };
     let base = c.render_to_string(&make(ImageTransforms::default()));
-    let dark = c.render_to_string(&make(ImageTransforms {
-        brightness: 0.0,
-        ..Default::default()
-    }));
+    let dark = c.render_to_string(&make(ImageTransforms::default().brightness(0.0)));
     assert_ne!(base, dark);
     assert!(
         dark.contains("38;2;0;0;0") && !dark.contains("38;2;0;0;123"),
         "{dark:?}"
     );
     for t in [
-        ImageTransforms {
-            gamma: 0.0,
-            ..Default::default()
-        },
-        ImageTransforms {
-            contrast: -1.0,
-            ..Default::default()
-        },
+        ImageTransforms::default().gamma(0.0),
+        ImageTransforms::default().contrast(-1.0),
     ] {
-        assert_eq!(render(&make(t), 8), Err(ImageArtError::InvalidAdjustment));
+        assert!(matches!(
+            render(&make(t), 8),
+            Err(ImageArtError::InvalidAdjustment)
+        ));
     }
 }
 

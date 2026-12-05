@@ -18,6 +18,18 @@ pub struct BrailleArt {
     transparent: bool,
 }
 
+/// Its size and options, not its pixels.
+impl std::fmt::Debug for BrailleArt {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BrailleArt")
+            .field("size", &(self.image.width(), self.image.height()))
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("transparent", &self.transparent)
+            .finish()
+    }
+}
+
 impl BrailleArt {
     /// Braille art of `image`, at the width it is rendered to.
     pub fn new(image: crate::Raster) -> Self {

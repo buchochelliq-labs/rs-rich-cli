@@ -319,10 +319,10 @@ fn explicit_modes_refuse_what_they_cannot_draw() {
         .build();
     for mode in [ImageMode::Kitty, ImageMode::Iterm] {
         let art = ImageArt::new(rich_art::Raster::from(solid(8, 8))).mode(mode);
-        assert_eq!(
+        assert!(matches!(
             render(&art, &pipe),
             Err(ImageArtError::NonTerminalDestination)
-        );
+        ));
         // The renderable never fails: it draws ASCII, with no escape.
         let out = pipe.render_to_string(&art);
         assert!(!out.contains('\x1b'), "{out:?}");
@@ -333,19 +333,19 @@ fn explicit_modes_refuse_what_they_cannot_draw() {
         .width(20)
         .build();
     let art = ImageArt::new(rich_art::Raster::from(solid(8, 8))).mode(ImageMode::Kitty);
-    assert_eq!(
+    assert!(matches!(
         render(&art, &colourless),
         Err(ImageArtError::GraphicsNeedColor)
-    );
+    ));
     let sixteen = Console::builder()
         .force_terminal(true)
         .color_system(Some(ColorSystem::Standard))
         .width(20)
         .build();
-    assert_eq!(
+    assert!(matches!(
         render(&art, &sixteen),
         Err(ImageArtError::GraphicsNeedColor)
-    );
+    ));
 }
 
 #[test]

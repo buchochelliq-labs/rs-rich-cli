@@ -256,11 +256,11 @@ fn tone(console: &Console) {
             .width(22)
             .transforms(transforms)
     };
-    let tone = |brightness, contrast, gamma| ImageTransforms {
-        brightness,
-        contrast,
-        gamma,
-        ..ImageTransforms::default()
+    let tone = |brightness, contrast, gamma| {
+        ImageTransforms::default()
+            .brightness(brightness)
+            .contrast(contrast)
+            .gamma(gamma)
     };
     console.print(&grid(
         vec![
@@ -288,32 +288,17 @@ fn transforms(console: &Console) {
         vec![
             (
                 "Clockwise90",
-                art(ImageTransforms {
-                    rotation: Rotation::Clockwise90,
-                    ..ImageTransforms::default()
-                }),
+                art(ImageTransforms::default().rotation(Rotation::Clockwise90)),
             ),
             (
                 "flip_horizontal",
-                art(ImageTransforms {
-                    flip_horizontal: true,
-                    ..ImageTransforms::default()
-                }),
+                art(ImageTransforms::default().flip_horizontal(true)),
             ),
             (
                 "flip_vertical",
-                art(ImageTransforms {
-                    flip_vertical: true,
-                    ..ImageTransforms::default()
-                }),
+                art(ImageTransforms::default().flip_vertical(true)),
             ),
-            (
-                "grayscale",
-                art(ImageTransforms {
-                    grayscale: true,
-                    ..ImageTransforms::default()
-                }),
-            ),
+            ("grayscale", art(ImageTransforms::default().grayscale(true))),
         ],
         4,
         22,

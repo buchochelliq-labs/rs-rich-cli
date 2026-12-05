@@ -359,10 +359,10 @@ fn run(case: &Value) -> Value {
                 art = art.height(h);
             }
             if let Some(cp) = opt(o, "cell_px") {
-                art = art.cell_px(
+                art = art.cell_pixels(rich_art::graphics::CellPixels::new(
                     cp[0].as_u64().unwrap() as u32,
                     cp[1].as_u64().unwrap() as u32,
-                );
+                ));
             }
             if let Some(m) = ousize(o, "max_colors") {
                 art = art.max_colors(m as u16);
@@ -376,9 +376,9 @@ fn run(case: &Value) -> Value {
         "figlet" | "figlet_text" => {
             let mut banner = Figlet::new(ostr(o, "text").unwrap()).justify(
                 match ostr(o, "justify").unwrap_or("left") {
-                    "left" => rich_art::Justify::Left,
-                    "center" => rich_art::Justify::Center,
-                    "right" => rich_art::Justify::Right,
+                    "left" => rich_art::FigletJustify::Left,
+                    "center" => rich_art::FigletJustify::Center,
+                    "right" => rich_art::FigletJustify::Right,
                     j => panic!("{j}"),
                 },
             );

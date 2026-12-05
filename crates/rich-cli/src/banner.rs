@@ -17,7 +17,7 @@ use super::*;
 
 use rich::{Color, Segment, Style};
 use rich_art::FigletFont;
-use rich_art::Justify as FigletJustify;
+use rich_art::FigletJustify;
 use rich_art::animate::{AnimatedBanner, Effect};
 use rich_ext::cli_doc::{ArgSpec, CommandSpec};
 
@@ -129,7 +129,7 @@ pub(super) fn command() -> CommandSpec {
                      It plays once (about 2 s), then holds the still final frame; any key \
                      skips to it. Not combined with --style or --gradient",
                 )
-                .choices(Effect::ALL.map(Effect::name)),
+                .choices(Effect::ALL.iter().map(|e| e.name())),
         )
         .arg(ArgSpec::flag("once").help("Play the animation once, then hold still (the default)"))
         .arg(
@@ -361,7 +361,11 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
                 parsed.effect = Some(Effect::from_name(&text).ok_or_else(|| {
                     format!(
                         "--effect takes {}, not {text:?}",
-                        Effect::ALL.map(Effect::name).join(", ")
+                        Effect::ALL
+                            .iter()
+                            .map(|e| e.name())
+                            .collect::<Vec<_>>()
+                            .join(", ")
                     )
                 })?);
             }
@@ -652,8 +656,8 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
     let lines = layout(&text, &font, width, &parsed);
     if parsed.animated() {
         let art = AnimatedBanner::from_lines(&lines)
-            .effect(parsed.effect.unwrap_or_default())
-            .duration(std::time::Duration::from_secs_f64(
+            .with_effect(parsed.effect.unwrap_or_default())
+            .with_duration(std::time::Duration::from_secs_f64(
                 parsed.duration.unwrap_or(2.0),
             ))
             .wave(parsed.wave)
@@ -708,7 +712,7 @@ fn play(art: &AnimatedBanner, console: &Console, looping: bool) -> std::io::Resu
     } else {
         "\r".to_string()
     };
-    let cycle = art.duration_of() + Duration::from_secs(1);
+    let cycle = art.duration() + Duration::from_secs(1);
     let start = Instant::now();
     let mut first = true;
     let mut interrupted = false;
@@ -719,7 +723,7 @@ fn play(art: &AnimatedBanner, console: &Console, looping: bool) -> std::io::Resu
         if looping {
             t = Duration::from_nanos((t.as_nanos() % cycle.as_nanos().max(1)) as u64);
         }
-        let done = !looping && t >= art.duration_of();
+        let done = !looping && t >= art.duration();
         let frame = if done { art.still() } else { art.frame(t) };
         if !first {
             write!(stdout, "{up}")?;

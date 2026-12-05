@@ -23,7 +23,7 @@ mod smush {
 
 /// How a rendered banner is positioned within the available width.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Justify {
+pub enum FigletJustify {
     /// Against the left edge.
     #[default]
     Left,
@@ -294,12 +294,12 @@ impl FigletFont {
     /// line too long for the width wraps onto further banner rows.
     ///
     /// ```
-    /// use rich_art::{FigletFont, Justify};
+    /// use rich_art::{FigletFont, FigletJustify};
     ///
-    /// let banner = FigletFont::standard().render("Hi", 80, Justify::Left);
+    /// let banner = FigletFont::standard().render("Hi", 80, FigletJustify::Left);
     /// assert!(banner.starts_with(" _   _ _ \n"));
     /// ```
-    pub fn render(&self, text: &str, width: usize, justify: Justify) -> String {
+    pub fn render(&self, text: &str, width: usize, justify: FigletJustify) -> String {
         render(text, self, width, justify)
     }
 
@@ -418,7 +418,7 @@ struct Builder<'a> {
     text: Vec<u32>,
     font: &'a FigletFont,
     width: usize,
-    justify: Justify,
+    justify: FigletJustify,
 
     iterator: usize,
     max_smush: usize,
@@ -432,7 +432,7 @@ struct Builder<'a> {
 }
 
 impl<'a> Builder<'a> {
-    fn new(text: &str, font: &'a FigletFont, width: usize, justify: Justify) -> Self {
+    fn new(text: &str, font: &'a FigletFont, width: usize, justify: FigletJustify) -> Self {
         Builder {
             text: text.chars().map(|c| c as u32).collect(),
             font,
@@ -704,9 +704,9 @@ impl<'a> Builder<'a> {
         for buffer in &self.product {
             for row in buffer {
                 let pad = match self.justify {
-                    Justify::Left => 0,
-                    Justify::Center => (self.width.saturating_sub(row.chars().count())) / 2,
-                    Justify::Right => self.width.saturating_sub(row.chars().count() + 1),
+                    FigletJustify::Left => 0,
+                    FigletJustify::Center => (self.width.saturating_sub(row.chars().count())) / 2,
+                    FigletJustify::Right => self.width.saturating_sub(row.chars().count() + 1),
                 };
                 if pad > 0 {
                     out.push_str(&" ".repeat(pad));
@@ -723,7 +723,12 @@ impl<'a> Builder<'a> {
 ///
 /// This is the free-function form; see [`Figlet`](crate::Figlet) for the
 /// `rich` renderable.
-pub(crate) fn render(text: &str, font: &FigletFont, width: usize, justify: Justify) -> String {
+pub(crate) fn render(
+    text: &str,
+    font: &FigletFont,
+    width: usize,
+    justify: FigletJustify,
+) -> String {
     let mut builder = Builder::new(text, font, width, justify);
     while builder.iterator < builder.text.len() {
         builder.add_char();
@@ -768,7 +773,7 @@ mod tests {
         // The escape and bell, a C1 CSI and a bidi override are spaces; the
         // printable rest stays.
         assert_eq!(rows, &vec!["A ]0;x   B".to_string()]);
-        let banner = font.render("AA", 80, Justify::Left);
+        let banner = font.render("AA", 80, FigletJustify::Left);
         assert!(
             !banner.chars().any(|c| c.is_control() && c != '\n'),
             "{banner:?}"
@@ -846,7 +851,7 @@ mod tests {
                         "flf2a$ {height} 1 10 {layout} {comments} 0 {layout}\nA@\n@@\n126\nx@@"
                     );
                     let _ = FigletFont::parse(&source)
-                        .map(|font| font.render("A~", 10, Justify::Center));
+                        .map(|font| font.render("A~", 10, FigletJustify::Center));
                 }
             }
         }

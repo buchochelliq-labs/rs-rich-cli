@@ -62,6 +62,7 @@ pub const KEEP: u32 = 1536;
 
 /// How a picture reaches the terminal.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
 pub enum Pixels {
     /// In cells, as the view's mode draws them: any terminal.
     #[default]
@@ -204,11 +205,28 @@ impl PixelFormats {
 
 /// Immutable permissions for one encoding; legacy codecs allow native animation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct PictureEncoding {
     /// Physical cell dimensions used to fit the raster.
     pub cell_pixels: CellPixels,
     /// Whether native Kitty animation commands are supported.
     pub native_kitty_animation: bool,
+}
+
+impl Default for PictureEncoding {
+    /// [`PictureEncoding::new`] with [`CellPixels::DEFAULT`].
+    fn default() -> Self {
+        PictureEncoding::new(CellPixels::DEFAULT)
+    }
+}
+
+impl PictureEncoding {
+    /// Set `cell_pixels`: physical cell dimensions used to fit the raster.
+    #[must_use]
+    pub fn cell_pixels(mut self, cell_pixels: CellPixels) -> Self {
+        self.cell_pixels = cell_pixels;
+        self
+    }
 }
 
 impl PictureEncoding {
@@ -230,6 +248,7 @@ impl PictureEncoding {
 /// How a picture is drawn in its cells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is used"]
+#[non_exhaustive]
 pub struct ImageView {
     /// The cell mode: [`ImageMode::Blocks`] (half blocks) by default.
     pub mode: ImageMode,
@@ -1269,7 +1288,7 @@ impl Picture {
             Pixels::Sixel => {
                 let image = Raster::from_rgba8(fitted(self.shown.image.dynamic()));
                 let sixel = crate::SixelArt::new(image)
-                    .cell_px(cell.width(), cell.height())
+                    .cell_pixels(cell)
                     .encode_cells(cols, rows)?;
                 Some(format!("\x1b7{sixel}\x1b8"))
             }
@@ -1368,7 +1387,7 @@ impl Picture {
         match pixels {
             Pixels::Sixel => {
                 let sixel = crate::SixelArt::new(Raster::from_rgba8(part))
-                    .cell_px(cell.width(), cell.height())
+                    .cell_pixels(cell)
                     .encode_cells(cols, shown)?;
                 Some(format!("\x1b7{sixel}\x1b8"))
             }
@@ -1599,6 +1618,7 @@ pub fn shrink(image: Raster) -> Raster {
 /// the picture's frame, its size in cells, which of its rows, and the
 /// protocol.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct PictureTag {
     /// The picture's id, as terminal graphics know it ([`Picture::id`]).
     pub id: u32,
@@ -1782,6 +1802,43 @@ impl CompactTag {
 }
 
 impl PictureTag {
+    /// The tag of row `row` of frame `version` of picture `id`, drawn in
+    /// `cols × rows` cells with `pixels`, unfitted and centred (see
+    /// [`fit`](Self::fit) and [`anchor`](Self::anchor)).
+    pub fn new(
+        id: u32,
+        version: u32,
+        cols: usize,
+        rows: usize,
+        row: usize,
+        pixels: Pixels,
+    ) -> PictureTag {
+        PictureTag {
+            id,
+            version,
+            cols,
+            rows,
+            row,
+            pixels,
+            fit: None,
+            anchor: ImageAnchor::default(),
+        }
+    }
+
+    /// Set `fit`: how the cells were fitted.
+    #[must_use]
+    pub fn fit(mut self, fit: Option<ImageFit>) -> Self {
+        self.fit = fit;
+        self
+    }
+
+    /// Set `anchor`: where the fitted picture sits in its cells.
+    #[must_use]
+    pub fn anchor(mut self, anchor: ImageAnchor) -> Self {
+        self.anchor = anchor;
+        self
+    }
+
     /// The meta key: `[id, cols, rows, row, protocol, version, fit,
     /// anchor]`.
     pub const META_KEY: &'static str = "rich_art.picture";
@@ -1955,6 +2012,7 @@ pub fn count_picture_bytes(id: u32, bytes: u64) {
 /// takes for them, and the frame rates allowed.
 #[cfg(feature = "frames")]
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct ByteBudget {
     /// Bytes a second, shared by every moving picture.
     pub bytes_per_second: u64,
@@ -1962,6 +2020,38 @@ pub struct ByteBudget {
     pub max_fps: f64,
     /// Below this rate a picture steps down to a cheaper protocol.
     pub min_fps: f64,
+}
+
+#[cfg(feature = "frames")]
+impl Default for ByteBudget {
+    /// A local terminal's: [`ByteBudget::new`] with 4 MB a second.
+    fn default() -> Self {
+        ByteBudget::new(4 * 1024 * 1024)
+    }
+}
+
+#[cfg(feature = "frames")]
+impl ByteBudget {
+    /// Set `bytes_per_second`: bytes a second, shared by every moving picture.
+    #[must_use]
+    pub fn bytes_per_second(mut self, bytes_per_second: u64) -> Self {
+        self.bytes_per_second = bytes_per_second;
+        self
+    }
+
+    /// Set `max_fps`: the most frames a second a picture shows: a ceiling, not a target.
+    #[must_use]
+    pub fn max_fps(mut self, max_fps: f64) -> Self {
+        self.max_fps = max_fps;
+        self
+    }
+
+    /// Set `min_fps`: below this rate a picture steps down to a cheaper protocol.
+    #[must_use]
+    pub fn min_fps(mut self, min_fps: f64) -> Self {
+        self.min_fps = min_fps;
+        self
+    }
 }
 
 #[cfg(feature = "frames")]

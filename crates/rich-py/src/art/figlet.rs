@@ -7,26 +7,26 @@ use pyo3::prelude::*;
 
 use rich::protocol::Renderable;
 use rich::style::Style as CoreStyle;
-use rich_art::{FigletFont as CoreFont, FontError, Justify};
+use rich_art::{FigletFont as CoreFont, FigletJustify, FontError};
 
 use super::{FigletFontError, Shared, bad_choice, path_arg, read_file, repr_str};
 use crate::renderable::{self, AsRenderable};
 use crate::style::resolved_style;
 
-fn justify(name: &str) -> PyResult<Justify> {
+fn justify(name: &str) -> PyResult<FigletJustify> {
     Ok(match name {
-        "left" | "default" => Justify::Left,
-        "center" => Justify::Center,
-        "right" => Justify::Right,
+        "left" | "default" => FigletJustify::Left,
+        "center" => FigletJustify::Center,
+        "right" => FigletJustify::Right,
         other => return Err(bad_choice("justify", other, "left, center or right")),
     })
 }
 
-fn justify_name(justify: Justify) -> &'static str {
+fn justify_name(justify: FigletJustify) -> &'static str {
     match justify {
-        Justify::Left => "left",
-        Justify::Center => "center",
-        Justify::Right => "right",
+        FigletJustify::Left => "left",
+        FigletJustify::Center => "center",
+        FigletJustify::Right => "right",
     }
 }
 
@@ -106,7 +106,7 @@ impl FigletFont {
 pub(crate) struct Figlet {
     text: String,
     font: Arc<CoreFont>,
-    justify: Justify,
+    justify: FigletJustify,
     style: Option<CoreStyle>,
     width: Option<usize>,
 }

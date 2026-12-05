@@ -3,6 +3,7 @@ use image::RgbaImage;
 
 /// Colour precision for image rendering.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ImageColorMode {
     /// Preserve existing RGB samples and rendering behavior.
     #[default]
@@ -26,6 +27,7 @@ pub enum ImageColorMode {
 
 /// Dithering applied after sizing and compositing, before glyph selection.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Dither {
     /// Map each pixel independently.
     #[default]
@@ -49,6 +51,7 @@ pub enum Dither {
 /// Error diffusion always accumulates in encoded RGB; this only changes which
 /// palette entry a (diffused) pixel snaps to.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ColorDistance {
     /// Squared Euclidean distance in encoded sRGB, or in luma for
     /// [`ImageColorMode::Grayscale`]. The default; it leaves every existing

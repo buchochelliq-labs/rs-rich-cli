@@ -286,6 +286,7 @@ pub(crate) fn image_mode_name(mode: ImageMode) -> &'static str {
         // `kitty` and `iterm` features), but named if one comes back.
         ImageMode::Kitty => "kitty",
         ImageMode::Iterm => "iterm",
+        _ => "auto",
     }
 }
 
@@ -305,6 +306,7 @@ fn image_fit_name(fit: ImageFit) -> &'static str {
         ImageFit::Cover => "cover",
         ImageFit::Stretch => "stretch",
         ImageFit::Native => "native",
+        _ => "contain",
     }
 }
 
@@ -370,6 +372,7 @@ pub(crate) fn color_mode_name(mode: ImageColorMode) -> &'static str {
         ImageColorMode::Ansi256 => "ansi256",
         ImageColorMode::Ansi16 => "ansi16",
         ImageColorMode::Grayscale => "grayscale",
+        _ => "truecolor",
     }
 }
 
@@ -398,6 +401,7 @@ pub(crate) fn dither_name(dither: Dither) -> Option<&'static str> {
         Dither::FloydSteinberg => Some("floyd-steinberg"),
         Dither::Bayer4x4 => Some("bayer4x4"),
         Dither::Atkinson => Some("atkinson"),
+        _ => None,
     }
 }
 
@@ -413,6 +417,7 @@ pub(crate) fn color_distance_name(distance: ColorDistance) -> &'static str {
     match distance {
         ColorDistance::Rgb => "rgb",
         ColorDistance::Oklab => "oklab",
+        _ => "rgb",
     }
 }
 
@@ -480,6 +485,7 @@ fn background_object(py: Python<'_>, value: Option<ImageBackground>) -> PyResult
             "checkerboard".into_pyobject(py)?.into_any().unbind()
         }
         Some(ImageBackground::Color([r, g, b])) => PyTuple::new(py, [r, g, b])?.into_any().unbind(),
+        Some(_) => py.None(),
     })
 }
 
@@ -510,7 +516,7 @@ pub(crate) fn image_art_error(py: Python<'_>, error: &rich_art::ImageArtError) -
     use rich_art::ImageArtError as E;
     let kind = match error {
         E::FeatureNotEnabled { .. } => "feature_not_enabled",
-        E::SixelEncodeFailed => "sixel_encode_failed",
+        E::SixelEncodeFailed { .. } => "sixel_encode_failed",
         E::NonTerminalDestination => "non_terminal_destination",
         E::SixelNotSupported => "sixel_not_supported",
         E::SixelTooLarge => "sixel_too_large",
@@ -521,6 +527,7 @@ pub(crate) fn image_art_error(py: Python<'_>, error: &rich_art::ImageArtError) -
         E::GraphicsNeedColor => "graphics_need_color",
         E::EncodeFailed { .. } => "encode_failed",
         E::PictureTooLarge { .. } => "picture_too_large",
+        _ => "other",
     };
     kinded::<ImageArtError>(py, error.to_string(), kind)
 }
@@ -540,12 +547,11 @@ impl ImageOptions {
     #[pyo3(signature = (mode="auto", width=None, height=None, color=false))]
     fn new(mode: &str, width: Option<usize>, height: Option<usize>, color: bool) -> PyResult<Self> {
         Ok(ImageOptions {
-            inner: rich_art::ImageOptions {
-                mode: image_mode(mode)?,
-                width,
-                height,
-                color,
-            },
+            inner: rich_art::ImageOptions::default()
+                .mode(image_mode(mode)?)
+                .width(width)
+                .height(height)
+                .color(color),
         })
     }
 
@@ -721,12 +727,11 @@ impl ImageArt {
         let image = load_image(image)?;
         let options = match options {
             Some(options) => options.inner,
-            None => rich_art::ImageOptions {
-                mode: image_mode(mode)?,
-                width,
-                height,
-                color,
-            },
+            None => rich_art::ImageOptions::default()
+                .mode(image_mode(mode)?)
+                .width(width)
+                .height(height)
+                .color(color),
         };
         let fit = fit.map(image_fit).transpose()?;
         let anchor = image_anchor(anchor)?;
@@ -734,15 +739,14 @@ impl ImageArt {
         let color_mode = self::color_mode(color_mode)?;
         let dither = self::dither(dither)?;
         let distance = self::color_distance(color_distance)?;
-        let transforms = ImageTransforms {
-            rotation: rotation(rotate)?,
-            flip_horizontal,
-            flip_vertical,
-            grayscale,
-            brightness,
-            contrast,
-            gamma,
-        };
+        let transforms = ImageTransforms::default()
+            .rotation(rotation(rotate)?)
+            .flip_horizontal(flip_horizontal)
+            .flip_vertical(flip_vertical)
+            .grayscale(grayscale)
+            .brightness(brightness)
+            .contrast(contrast)
+            .gamma(gamma);
         // What fails whatever the console: report it now.
         use rich_art::ImageArtError as E;
         let reduced = color_mode != ImageColorMode::TrueColor;
@@ -1140,7 +1144,7 @@ impl SixelArt {
             art = art.height(height);
         }
         if let Some((w, h)) = cell_px {
-            art = art.cell_px(w, h);
+            art = art.cell_pixels(rich_art::graphics::CellPixels::new(w, h));
         }
         Ok(SixelArt {
             inner: Arc::new(art),

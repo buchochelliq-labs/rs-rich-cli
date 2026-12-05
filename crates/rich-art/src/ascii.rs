@@ -44,6 +44,25 @@ pub struct AsciiArt {
     normalize: bool,
 }
 
+/// Its size and options, not its pixels.
+impl std::fmt::Debug for AsciiArt {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AsciiArt")
+            .field("size", &(self.image.width(), self.image.height()))
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("color_mode", &self.color_mode)
+            .field("dither", &self.dither)
+            .field("distance", &self.distance)
+            .field("transparent", &self.transparent)
+            .field("ramp", &self.ramp.iter().collect::<String>())
+            .field("invert", &self.invert)
+            .field("color", &self.color)
+            .field("normalize", &self.normalize)
+            .finish()
+    }
+}
+
 impl AsciiArt {
     /// Build from a decoded picture.
     pub fn new(image: crate::Raster) -> Self {

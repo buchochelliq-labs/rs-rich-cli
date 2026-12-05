@@ -143,7 +143,8 @@ impl Default for DiffSettings {
 
 /// One connected area of perceptible change.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Region {
+#[non_exhaustive]
+pub struct DiffRegion {
     /// The region's left edge, in pixels.
     pub x: u32,
     /// The region's top edge, in pixels.
@@ -162,6 +163,7 @@ pub struct Region {
 
 /// The result of comparing two images.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct DiffReport {
     /// The width of both images, in pixels.
     pub width: u32,
@@ -180,7 +182,7 @@ pub struct DiffReport {
     /// The largest ΔE of any pixel.
     pub max_delta_e: f32,
     /// Ranked by area × severity, largest first.
-    pub regions: Vec<Region>,
+    pub regions: Vec<DiffRegion>,
     /// Per-pixel ΔE, row-major, `width * height` long. Kept so callers can
     /// render a heatmap without recomputing.
     pub delta_e: Vec<f32>,
@@ -624,7 +626,12 @@ fn label_components(mask: &[bool], w: usize, h: usize) -> Vec<u32> {
 }
 
 /// Per-component stats, ranked by area × severity.
-fn rank_regions(labels: &[u32], delta_e: &[f32], w: u32, settings: &DiffSettings) -> Vec<Region> {
+fn rank_regions(
+    labels: &[u32],
+    delta_e: &[f32],
+    w: u32,
+    settings: &DiffSettings,
+) -> Vec<DiffRegion> {
     let count = labels.iter().copied().max().unwrap_or(0) as usize;
     if count == 0 {
         return Vec::new();
@@ -670,7 +677,7 @@ fn rank_regions(labels: &[u32], delta_e: &[f32], w: u32, settings: &DiffSettings
         .take(settings.top)
         .map(|k| {
             let (x0, y0, x1, y1) = bbox[k];
-            Region {
+            DiffRegion {
                 x: x0,
                 y: y0,
                 width: x1 - x0 + 1,

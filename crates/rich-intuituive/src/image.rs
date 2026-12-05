@@ -972,11 +972,12 @@ impl ImageGraphics {
         let picture = bound.map_or_else(|| picture.clone(), |native| picture.bound(native));
         let resource = if tag.pixels == Pixels::Kitty {
             Some(picture.kitty_resource(
-                ImageView {
-                    fit: tag.fit,
-                    anchor: tag.anchor,
-                    pixels: tag.pixels,
-                    ..ImageView::new()
+                {
+                    let mut value = ImageView::new();
+                    value.fit = tag.fit;
+                    value.anchor = tag.anchor;
+                    value.pixels = tag.pixels;
+                    value
                 },
                 tag.cols,
                 tag.rows,
@@ -1209,16 +1210,9 @@ mod tests {
             .collect();
         let picture = Picture::from_rgba(640, 1280, noise).unwrap();
         for cols in 64..74 {
-            let tag = PictureTag {
-                id: picture.id(),
-                version: picture.version(),
-                cols,
-                rows: 72,
-                row: 0,
-                pixels: Pixels::Kitty,
-                fit: Some(ImageFit::Stretch),
-                anchor: ImageAnchor::Center,
-            };
+            let tag = PictureTag::new(picture.id(), picture.version(), cols, 72, 0, Pixels::Kitty)
+                .fit(Some(ImageFit::Stretch))
+                .anchor(ImageAnchor::Center);
             let graphic = source
                 .graphic(
                     &tag,
@@ -1252,16 +1246,9 @@ mod tests {
     fn live_picture_crop_cache_is_bounded() {
         let source = tracked_source();
         let picture = Picture::from_rgba(4, 4, vec![255; 64]).unwrap();
-        let tag = PictureTag {
-            id: picture.id(),
-            version: picture.version(),
-            cols: 16,
-            rows: 16,
-            row: 0,
-            pixels: Pixels::Iterm,
-            fit: Some(ImageFit::Stretch),
-            anchor: ImageAnchor::Center,
-        };
+        let tag = PictureTag::new(picture.id(), picture.version(), 16, 16, 0, Pixels::Iterm)
+            .fit(Some(ImageFit::Stretch))
+            .anchor(ImageAnchor::Center);
         for row in 0..16 {
             for column in 0..16 {
                 assert!(

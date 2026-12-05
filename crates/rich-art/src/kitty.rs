@@ -161,6 +161,7 @@ pub fn transmit(id: u32, png: &[u8], cols: usize, rows: usize) -> String {
 
 /// How raw pixels are laid out: three bytes a pixel or four.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RawFormat {
     /// Red, green, blue (`f=24`).
     Rgb,
@@ -187,6 +188,7 @@ impl RawFormat {
 
 /// Raw pixels to transmit: their layout, the bytes, and the size.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct RawImage<'a> {
     /// How the bytes are laid out.
     pub format: RawFormat,
@@ -215,6 +217,7 @@ impl<'a> RawImage<'a> {
 /// the pixels are zlib-compressed (`o=z`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is used"]
+#[non_exhaustive]
 pub struct Transmit {
     /// The image id (`i`).
     pub id: u32,
@@ -226,6 +229,29 @@ pub struct Transmit {
     pub rows: usize,
     /// Whether the pixels are zlib-compressed (`o=z`).
     pub compress: bool,
+}
+
+impl Transmit {
+    /// Set `id`: the image id (`i`).
+    #[must_use]
+    pub fn id(mut self, id: u32) -> Self {
+        self.id = id;
+        self
+    }
+
+    /// Set `cols`: the virtual placement's width in cells.
+    #[must_use]
+    pub fn cols(mut self, cols: usize) -> Self {
+        self.cols = cols;
+        self
+    }
+
+    /// Set `rows`: the virtual placement's height in cells.
+    #[must_use]
+    pub fn rows(mut self, rows: usize) -> Self {
+        self.rows = rows;
+        self
+    }
 }
 
 impl Transmit {

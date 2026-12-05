@@ -6211,20 +6211,21 @@ fn run_image(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
 
     let width = cli.width.unwrap_or_else(|| console.width());
     let mut art = ImageArt::new(image)
-        .transforms(rich_art::ImageTransforms {
-            rotation: match cli.image_rotate {
-                Some(90) => rich_art::Rotation::Clockwise90,
-                Some(180) => rich_art::Rotation::Clockwise180,
-                Some(270) => rich_art::Rotation::Clockwise270,
-                _ => rich_art::Rotation::None,
-            },
-            flip_horizontal: cli.image_flip_horizontal,
-            flip_vertical: cli.image_flip_vertical,
-            grayscale: cli.image_grayscale,
-            brightness: cli.image_brightness.unwrap_or(1.0),
-            contrast: cli.image_contrast.unwrap_or(1.0),
-            gamma: cli.image_gamma.unwrap_or(1.0),
-        })
+        .transforms(
+            rich_art::ImageTransforms::default()
+                .rotation(match cli.image_rotate {
+                    Some(90) => rich_art::Rotation::Clockwise90,
+                    Some(180) => rich_art::Rotation::Clockwise180,
+                    Some(270) => rich_art::Rotation::Clockwise270,
+                    _ => rich_art::Rotation::None,
+                })
+                .flip_horizontal(cli.image_flip_horizontal)
+                .flip_vertical(cli.image_flip_vertical)
+                .grayscale(cli.image_grayscale)
+                .brightness(cli.image_brightness.unwrap_or(1.0))
+                .contrast(cli.image_contrast.unwrap_or(1.0))
+                .gamma(cli.image_gamma.unwrap_or(1.0)),
+        )
         .mode(to_art_image_mode(cli.image_mode))
         .width(width)
         .color(!cli.no_color);

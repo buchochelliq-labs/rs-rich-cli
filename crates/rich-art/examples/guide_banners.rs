@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use rich::r#box::ROUNDED;
 use rich::{ColorSystem, Console, Panel, Rule, Style};
-use rich_art::{Figlet, FigletFont, Justify};
+use rich_art::{Figlet, FigletFont, FigletJustify};
 
 fn quickstart(console: &Console) {
     // --8<-- [start:quickstart]
@@ -26,9 +26,9 @@ fn styled(console: &Console) {
 fn justify(console: &Console) {
     // --8<-- [start:justify]
     for (label, justify) in [
-        ("Left", Justify::Left),
-        ("Center", Justify::Center),
-        ("Right", Justify::Right),
+        ("Left", FigletJustify::Left),
+        ("Center", FigletJustify::Center),
+        ("Right", FigletJustify::Right),
     ] {
         console.print(&Figlet::new(label).justify(justify));
     }
@@ -82,7 +82,7 @@ fn animated(console: &Console) {
     use std::time::Duration;
 
     let banner = AnimatedBanner::new("Hello", &FigletFont::standard())
-        .effect(Effect::Glow) // the default
+        .with_effect(Effect::Glow) // the default
         .wave(true) // a wave line under the letters
         .specks(true) // specks of light rising around them
         .seed(7); // the same seed, the same specks

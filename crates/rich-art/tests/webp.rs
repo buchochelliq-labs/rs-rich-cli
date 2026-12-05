@@ -129,10 +129,7 @@ fn a_picture_keeps_an_animated_webp_animated() {
 fn a_still_image_over_the_budget_is_refused_before_it_is_decoded() {
     // A still WebP or PNG used to return its one frame without the budget
     // check every animation frame gets.
-    let tight = FrameBudget {
-        max_bytes: 1,
-        ..FrameBudget::default()
-    };
+    let tight = FrameBudget::default().max_bytes(1);
     let webp = std::fs::read(fixture("ball.webp")).unwrap();
     assert!(decode_animation(&webp, tight).is_err());
     assert_eq!(

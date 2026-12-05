@@ -100,7 +100,7 @@ mod gif;
 mod stage;
 
 pub use crate::figlet::{
-    FigletFont, FontError, HeaderField, HeaderProblem, Justify, STANDARD_FONT,
+    FigletFont, FigletJustify, FontError, HeaderField, HeaderProblem, STANDARD_FONT,
 };
 
 #[cfg(feature = "image")]
@@ -120,8 +120,8 @@ pub use crate::sixel_art::SixelArt;
 
 #[cfg(feature = "image")]
 pub use crate::image_art::{
-    ImageAnchor, ImageArt, ImageArtError, ImageBackground, ImageFit, ImageMode, ImageOptions,
-    MAX_CELLS,
+    EncodeSource, ImageAnchor, ImageArt, ImageArtError, ImageBackground, ImageFit, ImageMode,
+    ImageOptions, MAX_CELLS,
 };
 
 #[cfg(feature = "image")]
@@ -131,7 +131,7 @@ mod detect;
 pub use crate::detect::console_capabilities;
 
 #[cfg(feature = "image")]
-pub use crate::imagediff::{DiffError, DiffReport, DiffSettings, Region, diff};
+pub use crate::imagediff::{DiffError, DiffRegion, DiffReport, DiffSettings, diff};
 
 #[cfg(feature = "animation")]
 pub use crate::gif::{AnimatedArt, GifFrame, Repeat, show_cursor_sequence};
@@ -152,10 +152,23 @@ use rich::style::Style;
 pub struct Figlet {
     text: String,
     font: FigletFont,
-    justify: Justify,
+    justify: FigletJustify,
     style: Option<Style>,
     /// Overrides the console width when set.
     width: Option<usize>,
+}
+
+/// Its size and options, not its pixels.
+impl std::fmt::Debug for Figlet {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Figlet")
+            .field("text", &self.text)
+            .field("font_height", &self.font.height())
+            .field("justify", &self.justify)
+            .field("style", &self.style)
+            .field("width", &self.width)
+            .finish()
+    }
 }
 
 impl Figlet {
@@ -164,7 +177,7 @@ impl Figlet {
         Figlet {
             text: text.into(),
             font: FigletFont::standard(),
-            justify: Justify::Left,
+            justify: FigletJustify::Left,
             style: None,
             width: None,
         }
@@ -177,7 +190,7 @@ impl Figlet {
     }
 
     /// Position the banner within the available width.
-    pub fn justify(mut self, justify: Justify) -> Self {
+    pub fn justify(mut self, justify: FigletJustify) -> Self {
         self.justify = justify;
         self
     }

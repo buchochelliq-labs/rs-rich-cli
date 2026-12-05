@@ -7,7 +7,7 @@
 use rich::Console;
 use rich::color::ColorSystem;
 use rich::style::Style;
-use rich_art::{Figlet, Justify};
+use rich_art::{Figlet, FigletJustify};
 
 fn main() {
     let text = std::env::args().nth(1).unwrap_or_else(|| "rich art".into());
@@ -19,5 +19,5 @@ fn main() {
         .build();
 
     console.print(&Figlet::new(&text).style(Style::parse("bold cyan").unwrap()));
-    console.print(&Figlet::new("centered").justify(Justify::Center));
+    console.print(&Figlet::new("centered").justify(FigletJustify::Center));
 }

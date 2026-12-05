@@ -458,12 +458,10 @@ fn new_image_options_route_to_the_library_exactly() {
         "--image-gamma",
         "1.5",
     ];
-    let transforms = ImageTransforms {
-        brightness: 1.3,
-        contrast: 0.8,
-        gamma: 1.5,
-        ..Default::default()
-    };
+    let transforms = ImageTransforms::default()
+        .brightness(1.3)
+        .contrast(0.8)
+        .gamma(1.5);
     let cases: Vec<(Vec<&str>, ImageArt)> = vec![
         (
             vec![

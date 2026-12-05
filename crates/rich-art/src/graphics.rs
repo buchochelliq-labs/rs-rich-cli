@@ -242,6 +242,7 @@ pub struct AnimationFrame {
 
 /// Bounds on decoding and resampling an animation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FrameBudget {
     /// Decoded bytes all frames may take together, at canvas size.
     pub max_bytes: usize,
@@ -250,6 +251,29 @@ pub struct FrameBudget {
     /// The shortest time a frame shows: faster frames are merged into the
     /// next, so an animation never repaints faster than this.
     pub min_delay: Duration,
+}
+
+impl FrameBudget {
+    /// Set `max_bytes`: decoded bytes all frames may take together, at canvas size.
+    #[must_use]
+    pub fn max_bytes(mut self, max_bytes: usize) -> Self {
+        self.max_bytes = max_bytes;
+        self
+    }
+
+    /// Set `max_frames`: frames kept at most; later frames are dropped.
+    #[must_use]
+    pub fn max_frames(mut self, max_frames: usize) -> Self {
+        self.max_frames = max_frames;
+        self
+    }
+
+    /// Set `min_delay`: the shortest time a frame shows: faster frames are merged into the.
+    #[must_use]
+    pub fn min_delay(mut self, min_delay: Duration) -> Self {
+        self.min_delay = min_delay;
+        self
+    }
 }
 
 impl Default for FrameBudget {
@@ -390,17 +414,20 @@ pub fn encode_png(image: &Raster) -> Option<Vec<u8>> {
 }
 
 pub(crate) fn encode_png_rgba(image: &RgbaImage) -> Option<Vec<u8>> {
+    encode_png_checked(image).ok()
+}
+
+/// [`encode_png`], keeping the encoder's error.
+pub(crate) fn encode_png_checked(image: &RgbaImage) -> Result<Vec<u8>, ImageError> {
     use image::ImageEncoder;
     let mut out = Vec::new();
-    image::codecs::png::PngEncoder::new(&mut out)
-        .write_image(
-            image.as_raw(),
-            image.width(),
-            image.height(),
-            image::ExtendedColorType::Rgba8,
-        )
-        .ok()?;
-    Some(out)
+    image::codecs::png::PngEncoder::new(&mut out).write_image(
+        image.as_raw(),
+        image.width(),
+        image.height(),
+        image::ExtendedColorType::Rgba8,
+    )?;
+    Ok(out)
 }
 
 /// `frames` as an animated GIF that loops forever, or `None` when there is

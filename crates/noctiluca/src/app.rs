@@ -5599,16 +5599,16 @@ mod update_measurements {
                         let visible = if live.pixels == Pixels::Cells {
                             out.contains(&format!(";2;{seq};77;91"))
                         } else {
-                            let tag = rich_art::picture::PictureTag {
-                                id: live.picture.id(),
-                                version: live.picture.version(),
-                                cols: region.cols,
-                                rows: region.rows,
-                                row: 0,
-                                pixels: live.pixels,
-                                fit: Some(rich_art::ImageFit::Cover),
-                                anchor: rich_art::ImageAnchor::Center,
-                            };
+                            let tag = rich_art::picture::PictureTag::new(
+                                live.picture.id(),
+                                live.picture.version(),
+                                region.cols,
+                                region.rows,
+                                0,
+                                live.pixels,
+                            )
+                            .fit(Some(rich_art::ImageFit::Cover))
+                            .anchor(rich_art::ImageAnchor::Center);
                             live.picture
                                 .encode_tag(&tag, 0, region.rows)
                                 .is_some_and(|encoded| out.contains(&encoded))

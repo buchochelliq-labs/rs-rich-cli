@@ -140,6 +140,21 @@ pub struct QuadrantArt {
     transparent: bool,
 }
 
+/// Its size and options, not its pixels.
+impl std::fmt::Debug for QuadrantArt {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("QuadrantArt")
+            .field("size", &(self.image.width(), self.image.height()))
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("color_mode", &self.color_mode)
+            .field("dither", &self.dither)
+            .field("distance", &self.distance)
+            .field("transparent", &self.transparent)
+            .finish()
+    }
+}
+
 impl QuadrantArt {
     /// Quadrant-block art of `image`, at the width it is rendered to.
     pub fn new(image: crate::Raster) -> Self {

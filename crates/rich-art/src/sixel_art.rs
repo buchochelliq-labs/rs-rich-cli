@@ -65,6 +65,23 @@ pub struct SixelArt {
     transparent: bool,
 }
 
+/// Its size and options, not its pixels.
+impl std::fmt::Debug for SixelArt {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SixelArt")
+            .field("size", &(self.image.width(), self.image.height()))
+            .field("columns", &self.columns)
+            .field("max_rows", &self.max_rows)
+            .field("cell_px", &self.cell_px)
+            .field("max_colors", &self.max_colors)
+            .field("color_mode", &self.color_mode)
+            .field("dither", &self.dither)
+            .field("distance", &self.distance)
+            .field("transparent", &self.transparent)
+            .finish()
+    }
+}
+
 impl SixelArt {
     /// Sixel art of `image`, at the width it is rendered to.
     pub fn new(image: crate::Raster) -> Self {
@@ -113,9 +130,11 @@ impl SixelArt {
         self
     }
 
-    /// Override the assumed character-cell size in pixels.
-    pub fn cell_px(mut self, width: u32, height: u32) -> Self {
-        self.cell_px = (width.max(1), height.max(1));
+    /// The terminal's cell size in pixels (default
+    /// [`CellPixels::DEFAULT`](crate::graphics::CellPixels::DEFAULT), 8×16),
+    /// as [`ImageArt::cell_pixels`](crate::ImageArt::cell_pixels) takes it.
+    pub fn cell_pixels(mut self, cell: crate::graphics::CellPixels) -> Self {
+        self.cell_px = (cell.width(), cell.height());
         self
     }
 
@@ -184,7 +203,16 @@ impl SixelArt {
     /// Failure is not worth propagating to a renderable: the caller has already
     /// chosen Sixel, and the useful response is to fall back to blocks.
     pub fn encode(&self, available: usize) -> Option<String> {
-        let (w, h) = self.checked_pixel_size(available)?;
+        self.encode_checked(available).ok()
+    }
+
+    /// [`encode`](Self::encode), keeping the encoder's error when it gave
+    /// one.
+    pub(crate) fn encode_checked(
+        &self,
+        available: usize,
+    ) -> Result<String, Option<crate::image_art::EncodeSource>> {
+        let (w, h) = self.checked_pixel_size(available).ok_or(None)?;
         let mut scaled = self
             .image
             .resize_exact(w, h, FilterType::Lanczos3)
@@ -201,15 +229,16 @@ impl SixelArt {
                 self.dither,
                 self.distance,
                 kept.as_deref(),
-            )?;
+            )
+            .ok_or(None)?;
             let pixels: Vec<Option<u8>> = indices
                 .into_iter()
                 .zip(transparent)
                 .map(|(index, clear)| (!clear).then_some(index))
                 .collect();
-            return encode_indexed(&pixels, w as usize, h as usize);
+            return encode_indexed(&pixels, w as usize, h as usize).ok_or(None);
         }
-        encode_rgba(scaled.as_raw(), w as usize, h as usize, self.max_colors)
+        encode_rgba_checked(scaled.as_raw(), w as usize, h as usize, self.max_colors)
     }
 
     /// The Sixel escape for this image fitted to exactly `cols × rows` cells
@@ -249,9 +278,19 @@ impl SixelArt {
 /// assert!(sixel.contains("#0;2;7;20;34#1;2;98;50;0"));
 /// ```
 pub fn encode_rgba(rgba: &[u8], width: usize, height: usize, max_colors: u16) -> Option<String> {
-    let area = width.checked_mul(height)?;
-    if area.checked_mul(4)? != rgba.len() || area as u64 > MAX_PIXELS {
-        return None;
+    encode_rgba_checked(rgba, width, height, max_colors).ok()
+}
+
+/// [`encode_rgba`], keeping the encoder's error when it gave one.
+fn encode_rgba_checked(
+    rgba: &[u8],
+    width: usize,
+    height: usize,
+    max_colors: u16,
+) -> Result<String, Option<crate::image_art::EncodeSource>> {
+    let area = width.checked_mul(height).ok_or(None)?;
+    if area.checked_mul(4).ok_or(None)? != rgba.len() || area as u64 > MAX_PIXELS {
+        return Err(None);
     }
     let max_colors = max_colors.clamp(2, 256);
     // The adaptive encoder's rule: under half opacity is transparent.
@@ -264,13 +303,14 @@ pub fn encode_rgba(rgba: &[u8], width: usize, height: usize, max_colors: u16) ->
     if let Some((indices, palette)) = index_exact(&pixels)
         && palette.len() <= usize::from(max_colors)
     {
-        return encode_palette(&indices, &palette, width, height);
+        return encode_palette(&indices, &palette, width, height).ok_or(None);
     }
     let opts = icy_sixel::EncodeOptions {
         max_colors,
         ..Default::default()
     };
-    icy_sixel::sixel_encode(rgba, width, height, &opts).ok()
+    icy_sixel::sixel_encode(rgba, width, height, &opts)
+        .map_err(|error| Some(std::sync::Arc::new(error) as crate::image_art::EncodeSource))
 }
 
 /// Encode a raster of fixed-palette indices (`None` = transparent) as Sixel,
@@ -609,7 +649,7 @@ mod tests {
         let cells = SixelArt::new(crate::Raster::from_dynamic(DynamicImage::ImageRgb8(
             picture,
         )))
-        .cell_px(8, 12)
+        .cell_pixels(crate::graphics::CellPixels::new(8, 12))
         .encode_cells(5, 3)
         .expect("encodes");
         let image = decode(&cells);
@@ -706,12 +746,12 @@ mod tests {
     #[test]
     fn rasters_up_to_the_cap_still_encode() {
         // 4096 x 4096 is exactly 16 Mpx; one more row is over.
-        let art = SixelArt::new(crate::Raster::from_dynamic(solid(1, 1)))
-            .cell_px(4096, 1)
-            .height(4096);
+        let mut art = SixelArt::new(crate::Raster::from_dynamic(solid(1, 1))).height(4096);
+        // Wider than `CellPixels` allows: set directly.
+        art.cell_px = (4096, 1);
         assert_eq!(art.checked_pixel_size(1), Some((4096, 4096)));
         let over = SixelArt::new(crate::Raster::from_dynamic(solid(4096, 4097)))
-            .cell_px(1, 1)
+            .cell_pixels(crate::graphics::CellPixels::new(1, 1))
             .width(4096);
         assert_eq!(over.checked_pixel_size(1), None);
     }
@@ -903,14 +943,15 @@ mod tests {
     fn width_in_columns_becomes_width_in_pixels() {
         let art = SixelArt::new(crate::Raster::from_dynamic(solid(100, 50)))
             .width(40)
-            .cell_px(8, 16);
+            .cell_pixels(crate::graphics::CellPixels::new(8, 16));
         // 40 columns * 8 px, and the height follows the 2:1 aspect ratio.
         assert_eq!(art.checked_pixel_size(80), Some((320, 160)));
     }
 
     #[test]
     fn cell_encoding_is_exactly_the_cells_and_has_no_line_break() {
-        let art = SixelArt::new(crate::Raster::from_dynamic(solid(100, 50))).cell_px(10, 20);
+        let art = SixelArt::new(crate::Raster::from_dynamic(solid(100, 50)))
+            .cell_pixels(crate::graphics::CellPixels::new(10, 20));
         let sixel = art.encode_cells(2, 1).expect("encodes");
         assert!(sixel.starts_with("\x1bP") && sixel.ends_with("\x1b\\"));
         assert!(!sixel.contains('\n'));
@@ -923,7 +964,7 @@ mod tests {
         let art = SixelArt::new(crate::Raster::from_dynamic(solid(100, 400)))
             .width(40)
             .height(10)
-            .cell_px(8, 16);
+            .cell_pixels(crate::graphics::CellPixels::new(8, 16));
         let (w, h) = art.checked_pixel_size(80).expect("small");
         assert_eq!(h, 160, "capped to 10 rows * 16 px");
         assert!(w < 320, "width must shrink with it, got {w}");
@@ -933,7 +974,7 @@ mod tests {
     fn encodes_to_a_sixel_sequence() {
         let art = SixelArt::new(crate::Raster::from_dynamic(solid(32, 32)))
             .width(8)
-            .cell_px(8, 16);
+            .cell_pixels(crate::graphics::CellPixels::new(8, 16));
         let sixel = art.encode(80).expect("encoding a solid image should work");
         // DCS introducer and String Terminator bracket every Sixel payload.
         assert!(sixel.starts_with('\u{1b}'), "expected an escape sequence");

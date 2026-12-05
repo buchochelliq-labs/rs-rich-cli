@@ -52,6 +52,7 @@ use crate::{ColorDistance, Dither, ImageColorMode};
 
 /// Which backend renders the image.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ImageMode {
     /// Pick a backend from what the destination can actually do: ASCII
     /// without colour; Kitty, iTerm2 or Sixel, in that order, where one is
@@ -117,6 +118,7 @@ impl ImageMode {
 
 /// How an image fills an explicit rectangle of terminal cells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ImageFit {
     /// Preserve the entire image, centering it with background padding.
     Contain,
@@ -168,6 +170,7 @@ pub enum ImageAnchor {
 /// [`ImageArt::background`] sets [`Color`](Self::Color); the other two keep
 /// the image's alpha through fitting instead of flattening it first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ImageBackground {
     /// Composite onto this RGB colour before resizing. Contain padding takes
     /// the same colour.
@@ -289,6 +292,7 @@ pub(crate) fn clear_mask(raster: &mut RgbaImage, keep: bool) -> Option<Vec<bool>
 
 /// Sizing and behaviour shared across every backend.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ImageOptions {
     /// Which backend to use, or [`ImageMode::Auto`] to pick one.
     pub mode: ImageMode,
@@ -302,6 +306,36 @@ pub struct ImageOptions {
     pub color: bool,
 }
 
+impl ImageOptions {
+    /// Set `mode`: which backend to use, or [`ImageMode::Auto`] to pick one.
+    #[must_use]
+    pub fn mode(mut self, mode: ImageMode) -> Self {
+        self.mode = mode;
+        self
+    }
+
+    /// Set `width`: render this many columns (default: the console width).
+    #[must_use]
+    pub fn width(mut self, width: Option<usize>) -> Self {
+        self.width = width;
+        self
+    }
+
+    /// Set `height`: render this many rows (default: derived from the image, per-backend).
+    #[must_use]
+    pub fn height(mut self, height: Option<usize>) -> Self {
+        self.height = height;
+        self
+    }
+
+    /// Set `color`: colour ASCII cells with the sampled pixel (ignored by Blocks and.
+    #[must_use]
+    pub fn color(mut self, color: bool) -> Self {
+        self.color = color;
+        self
+    }
+}
+
 impl Default for ImageOptions {
     fn default() -> Self {
         ImageOptions {
@@ -313,8 +347,17 @@ impl Default for ImageOptions {
     }
 }
 
+/// An encoder's error, kept by [`ImageArtError`] as its
+/// [`Error::source`](std::error::Error::source); shared, so the error stays
+/// `Clone`.
+pub type EncodeSource = Arc<dyn std::error::Error + Send + Sync>;
+
 /// Why an [`ImageArt`] could not be rendered as requested.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Not `PartialEq`: the encode failures carry the encoder's error. Match on
+/// the variant.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
 pub enum ImageArtError {
     /// An explicit mode was chosen that this build cannot honour.
     FeatureNotEnabled {
@@ -325,7 +368,11 @@ pub enum ImageArtError {
     },
     /// Sixel encoding failed for this image/size. The image itself is fine —
     /// this is an encoder limitation, not a decode error.
-    SixelEncodeFailed,
+    SixelEncodeFailed {
+        /// The encoder's error, when it gave one: also
+        /// [`Error::source`](std::error::Error::source).
+        source: Option<EncodeSource>,
+    },
     /// Sixel output requires a real terminal destination.
     NonTerminalDestination,
     /// The destination is a terminal, but not one known to understand Sixel.
@@ -360,6 +407,9 @@ pub enum ImageArtError {
     EncodeFailed {
         /// The mode that was drawing.
         mode: ImageMode,
+        /// The encoder's error, when it gave one: also
+        /// [`Error::source`](std::error::Error::source).
+        source: Option<EncodeSource>,
     },
     /// The picture has more pixels than [`ImageArt::max_pixels`] allows a
     /// full-size conversion (fitting, a background or a transform) of.
@@ -387,7 +437,7 @@ impl std::fmt::Display for ImageArtError {
                 "image mode {mode:?} is not available in this build; \
                  rebuild rs-rich-art with the {feature:?} feature enabled"
             ),
-            Self::SixelEncodeFailed => {
+            Self::SixelEncodeFailed { .. } => {
                 write!(f, "could not encode this image as Sixel graphics")
             }
             Self::InvalidFitDimensions => {
@@ -408,7 +458,7 @@ impl std::fmt::Display for ImageArtError {
                     "Kitty graphics need a 256-colour or truecolour console: their cells name the image by colour"
                 )
             }
-            Self::EncodeFailed { mode } => {
+            Self::EncodeFailed { mode, .. } => {
                 write!(f, "could not encode this image for {mode:?} graphics")
             }
             Self::SixelTooLarge => {
@@ -439,7 +489,16 @@ impl std::fmt::Display for ImageArtError {
     }
 }
 
-impl std::error::Error for ImageArtError {}
+impl std::error::Error for ImageArtError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::SixelEncodeFailed { source } | Self::EncodeFailed { source, .. } => {
+                source.as_deref().map(|error| error as _)
+            }
+            _ => None,
+        }
+    }
+}
 
 /// An image renderable through any of ASCII, half-block, or Sixel backends,
 /// picked automatically or pinned explicitly.
@@ -475,6 +534,28 @@ pub struct ImageArt {
     capabilities: Option<TargetCapabilities>,
     /// The most pixels a picture may have to be converted at full size.
     max_pixels: u64,
+}
+
+/// Its size and options, not its pixels.
+impl std::fmt::Debug for ImageArt {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ImageArt")
+            .field("size", &(self.image.width(), self.image.height()))
+            .field("options", &self.options)
+            .field("fit", &self.fit)
+            .field("anchor", &self.anchor)
+            .field("background", &self.background)
+            .field("color_mode", &self.color_mode)
+            .field("dither", &self.dither)
+            .field("color_distance", &self.color_distance)
+            .field("transforms", &self.transforms)
+            .field("max_width", &self.max_width)
+            .field("max_height", &self.max_height)
+            .field("cell", &self.cell)
+            .field("capabilities", &self.capabilities)
+            .field("max_pixels", &self.max_pixels)
+            .finish()
+    }
 }
 
 impl ImageArt {
@@ -1276,9 +1357,9 @@ impl ImageArt {
         }
         // Encode once and emit it exactly as `SixelArt`'s renderable does
         // (with the width pinned, the console options cannot change it).
-        match art.encode(width) {
-            Some(sixel) => Ok(vec![Segment::control(sixel), Segment::line()]),
-            None => Err(ImageArtError::SixelEncodeFailed),
+        match art.encode_checked(width) {
+            Ok(sixel) => Ok(vec![Segment::control(sixel), Segment::line()]),
+            Err(source) => Err(ImageArtError::SixelEncodeFailed { source }),
         }
     }
 
@@ -1829,10 +1910,10 @@ mod tests {
                     ..ImageOptions::default()
                 })
                 .fit(ImageFit::Contain);
-            assert_eq!(
+            assert!(matches!(
                 art.render(&console, &console.options()),
                 Err(ImageArtError::InvalidFitDimensions)
-            );
+            ));
             assert!(art.rich_render(&console, &console.options()).is_empty());
         }
     }
@@ -1916,13 +1997,13 @@ mod tests {
                 ..Default::default()
             }),
         ] {
-            assert_eq!(
+            assert!(matches!(
                 capped.render(&console, &options),
                 Err(ImageArtError::PictureTooLarge {
                     size: (8, 8),
                     max_pixels: 63
                 })
-            );
+            ));
         }
         let fits = art.max_pixels(64).fit(ImageFit::Contain);
         assert!(fits.render(&console, &options).is_ok());
@@ -2025,13 +2106,13 @@ mod tests {
         let art = ImageArt::new(crate::Raster::from_dynamic(solid(4, 4, [1, 2, 3])))
             .mode(ImageMode::Sixel);
         let err = art.render(&console, &options).unwrap_err();
-        assert_eq!(
+        assert!(matches!(
             err,
             ImageArtError::FeatureNotEnabled {
                 mode: ImageMode::Sixel,
                 feature: "sixel",
             }
-        );
+        ));
         assert!(err.to_string().contains("sixel"));
     }
 
@@ -2074,10 +2155,10 @@ mod tests {
         let options = console.options();
         let art = ImageArt::new(crate::Raster::from_dynamic(solid(8, 8, [10, 20, 30])))
             .mode(ImageMode::Sixel);
-        assert_eq!(
+        assert!(matches!(
             art.render(&console, &options),
             Err(ImageArtError::NonTerminalDestination)
-        );
+        ));
     }
 
     #[cfg(feature = "sixel")]
@@ -2089,10 +2170,10 @@ mod tests {
         let art = ImageArt::new(crate::Raster::from_dynamic(solid(1, 400, [10, 20, 30])))
             .mode(ImageMode::Sixel)
             .width(80);
-        assert_eq!(
+        assert!(matches!(
             art.render(&console, &options),
             Err(ImageArtError::SixelTooLarge)
-        );
+        ));
         // A height cap brings it back in range.
         let capped = ImageArt::new(crate::Raster::from_dynamic(solid(1, 400, [10, 20, 30])))
             .mode(ImageMode::Sixel)
@@ -2124,13 +2205,13 @@ mod tests {
         let render = |interactive, sixel| {
             art.render_with_environment(&console, &options, &Target(interactive, sixel))
         };
-        assert_eq!(
+        assert!(matches!(
             render(false, Support::Inferred),
             Err(ImageArtError::NonTerminalDestination)
-        );
+        ));
         // A real terminal that just is not recognised is not "redirected".
         let error = render(true, Support::Unsupported).unwrap_err();
-        assert_eq!(error, ImageArtError::SixelNotSupported);
+        assert!(matches!(error, ImageArtError::SixelNotSupported));
         let message = error.to_string();
         assert!(!message.contains("redirect"), "{message}");
         assert!(message.contains("RICH_SIXEL=1"), "{message}");
@@ -2171,21 +2252,21 @@ mod tests {
 
     #[test]
     fn check_cell_budget_rejects_only_oversized_explicit_requests() {
-        assert_eq!(check_cell_budget(None, None), Ok(()));
-        assert_eq!(check_cell_budget(Some(512), Some(512)), Ok(()));
-        assert_eq!(check_cell_budget(Some(MAX_CELLS), None), Ok(()));
-        assert_eq!(
+        assert!(check_cell_budget(None, None).is_ok());
+        assert!(check_cell_budget(Some(512), Some(512)).is_ok());
+        assert!(check_cell_budget(Some(MAX_CELLS), None).is_ok());
+        assert!(matches!(
             check_cell_budget(Some(513), Some(512)),
             Err(ImageArtError::TooLarge)
-        );
-        assert_eq!(
+        ));
+        assert!(matches!(
             check_cell_budget(None, Some(MAX_CELLS + 1)),
             Err(ImageArtError::TooLarge)
-        );
-        assert_eq!(
+        ));
+        assert!(matches!(
             check_cell_budget(Some(usize::MAX), Some(usize::MAX)),
             Err(ImageArtError::TooLarge)
-        );
+        ));
     }
 
     #[test]
@@ -2267,10 +2348,16 @@ mod tests {
         let art = ImageArt::new(crate::Raster::from_dynamic(solid(4, 4, [0, 0, 0])))
             .width(2048)
             .height(1024);
-        assert_eq!(art.render(&console, &options), Err(ImageArtError::TooLarge));
+        assert!(matches!(
+            art.render(&console, &options),
+            Err(ImageArtError::TooLarge)
+        ));
         let art = ImageArt::new(crate::Raster::from_dynamic(solid(4, 4, [0, 0, 0])))
             .height(MAX_CELLS + 1);
-        assert_eq!(art.render(&console, &options), Err(ImageArtError::TooLarge));
+        assert!(matches!(
+            art.render(&console, &options),
+            Err(ImageArtError::TooLarge)
+        ));
         // A cap brings it back in range, and a derived size never fails.
         let art = ImageArt::new(crate::Raster::from_dynamic(solid(4, 4, [0, 0, 0])))
             .width(2048)
