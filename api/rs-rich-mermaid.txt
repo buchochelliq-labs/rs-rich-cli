@@ -588,7 +588,7 @@ pub fn rich_mermaid::MermaidFences::fmt(&self, &mut core::fmt::Formatter<'_>) ->
 impl rich::protocol::FenceRenderer for rich_mermaid::MermaidFences
 pub fn rich_mermaid::MermaidFences::render_fence(&self, &str, &str, &rich::console::Console, &rich::console::ConsoleOptions) -> core::option::Option<alloc::vec::Vec<rich::segment::Segment>>
 impl rich_plugin_api::SourceRenderer for rich_mermaid::MermaidFences
-pub fn rich_mermaid::MermaidFences::render(&self, &str) -> core::result::Result<alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send + core::marker::Sync)>, rich_plugin_api::PluginError>
+pub fn rich_mermaid::MermaidFences::render(&self, &str) -> core::result::Result<alloc::boxed::Box<dyn rich::protocol::Renderable>, rich_plugin_api::PluginError>
 impl core::marker::Freeze for rich_mermaid::MermaidFences
 impl core::marker::Send for rich_mermaid::MermaidFences
 impl core::marker::Sync for rich_mermaid::MermaidFences

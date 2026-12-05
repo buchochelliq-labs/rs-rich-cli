@@ -940,7 +940,7 @@ impl<S: core::clone::Clone> core::clone::Clone for rich_data::sql::ResultSet<S>
 pub fn rich_data::sql::ResultSet<S>::clone(&self) -> rich_data::sql::ResultSet<S>
 impl<S: core::fmt::Debug> core::fmt::Debug for rich_data::sql::ResultSet<S>
 pub fn rich_data::sql::ResultSet<S>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<S: rich_ext::table::virtualized::VirtualRows> rich::protocol::Renderable for rich_data::sql::ResultSet<S>
+impl<S: rich_ext::table::virtualized::VirtualRows + core::marker::Send + core::marker::Sync> rich::protocol::Renderable for rich_data::sql::ResultSet<S>
 pub fn rich_data::sql::ResultSet<S>::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
 pub fn rich_data::sql::ResultSet<S>::rich_render(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
 impl<S> core::marker::Freeze for rich_data::sql::ResultSet<S> where S: core::marker::Freeze

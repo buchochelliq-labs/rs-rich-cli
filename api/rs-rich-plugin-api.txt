@@ -562,7 +562,7 @@ pub fn rich_plugin_api::PluginRegistrar::renderer(&mut self, &str, alloc::sync::
 pub fn rich_plugin_api::PluginRegistrar::theme(&mut self, &str, rich::theme::Theme)
 pub fn rich_plugin_api::PluginRegistrar::transform(&mut self, &str, alloc::sync::Arc<dyn rich_plugin_api::TextTransform>)
 pub trait rich_plugin_api::SourceRenderer: core::marker::Send + core::marker::Sync
-pub fn rich_plugin_api::SourceRenderer::render(&self, &str) -> core::result::Result<alloc::boxed::Box<(dyn rich::protocol::Renderable + core::marker::Send + core::marker::Sync)>, rich_plugin_api::PluginError>
+pub fn rich_plugin_api::SourceRenderer::render(&self, &str) -> core::result::Result<alloc::boxed::Box<dyn rich::protocol::Renderable>, rich_plugin_api::PluginError>
 pub trait rich_plugin_api::TextTransform: core::marker::Send + core::marker::Sync
 pub fn rich_plugin_api::TextTransform::transform(&self, rich::text::Text) -> core::result::Result<rich::text::Text, rich_plugin_api::PluginError>
 impl<T: rich_plugin_api::TextTransform + ?core::marker::Sized> rich_plugin_api::TextTransform for alloc::sync::Arc<T>

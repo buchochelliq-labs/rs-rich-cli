@@ -113,8 +113,15 @@ why = "#949 item 9: extension methods on core's own types (`Console`, `Table`), 
 crate = "rs-rich"
 version = "0.1.0"
 lint = "trait_added_supertrait"
+items = ["trait rich::protocol::Highlighter gained Send", "trait rich::protocol::Highlighter gained Sync"]
+why = "#952 item 13 (maintainer, 2026-12-05): `Highlighter` has `Send + Sync` supertraits, as `Renderable` does. `Console::add_highlighter` takes a plain `Box<dyn Highlighter>` (was `Box<dyn Highlighter + Send>`) and keeps it in an `Arc` without the `Mutex` it wrapped a `Send`-only highlighter in, so threads printing through one console no longer serialize on highlighting. Every highlighter in the workspace and rs-rich-py was `Sync` already; one with a `Cell` or `RefCell` puts its state in an atomic or a `Mutex`. Output is unchanged. DIVERGENCES §55"
+
+[[break]]
+crate = "rs-rich"
+version = "0.1.0"
+lint = "trait_added_supertrait"
 items = ["trait rich::protocol::Renderable gained Send", "trait rich::protocol::Renderable gained Sync"]
-why = "#949 item 11, extended by #952 item 13: `Renderable` has `Send + Sync` supertraits, so `Panel`, `Padding`, `Align`, `VerticalCenter`, `Constrain`, `Styled`, `Layout`, `Screen`, `LiveRender`, `ScreenContext`, `Spinner`, `Status` and `Progress` are `Send + Sync` (tests/auto_traits.rs), and any renderable fits any wrapper, table cell or `Live`. A type holding an `Rc`, `Cell` or `RefCell` can no longer implement it; core's own such state moved behind a lock. The APIs #971 bounded (`Box<dyn Renderable + Send>`) take and return a plain `Box<dyn Renderable>` again. Output is unchanged. DIVERGENCES §55"
+why = "#949 item 11, extended by #952 item 13: `Renderable` has `Send + Sync` supertraits, so `Panel`, `Padding`, `Align`, `VerticalCenter`, `Constrain`, `Styled`, `Layout`, `Screen`, `LiveRender`, `ScreenContext`, `Spinner`, `Status` and `Progress` are `Send + Sync` (tests/auto_traits.rs), and any renderable fits any wrapper, table cell or `Live`. A type holding an `Rc`, `Cell` or `RefCell` can no longer implement it; core's own such state moved behind a lock. The APIs #971 bounded (`Box<dyn Renderable + Send>`) take and return a plain `Box<dyn Renderable>` again, and the shared ones that were `Arc<dyn Renderable + Send + Sync>` (`table::Cell::Renderable`, `ProgressColumn::Renderable`, `LogObject::Renderable`, `containers::Renderables`) are a plain `Arc<dyn Renderable>`: the two forms coerce into each other, since the bound is implied. Output is unchanged. DIVERGENCES §55"
 
 # rs-rich-plugin-api 0.1.0: the API review (#950), the maintainer's
 # decisions of 2026-12-04. Like rs-rich's above, the crate moves from 0.0.x
@@ -128,6 +135,13 @@ version = "0.1.0"
 lint = "trait_method_return_type_changed"
 items = ["SourceRenderer::render"]
 why = "#952 item 13: rs-rich's `Renderable` is `Send + Sync`, so `SourceRenderer::render` returns a plain `Box<dyn Renderable>` (was `Box<dyn Renderable + Send + Sync>`, now the same bound through the trait). An implementation outside the workspace drops `+ Send + Sync` from its signature; `PLUGIN_API_VERSION` 2 already marks this major. No lint reports a changed trait method return type"
+
+[[break]]
+crate = "rs-rich-plugin-api"
+version = "0.1.0"
+lint = "trait_added_supertrait"
+items = ["trait rich_plugin_api::component::PluginComponent gained Sync"]
+why = "#952 item 13 (maintainer, 2026-12-05), reversing #950 item 12: `PluginComponent` is `Send + Sync`, uniform with rs-rich's `Renderable`. A component that caches its view in a `Cell` or `RefCell` puts it in an atomic or a `Mutex`; none in the workspace or rs-rich-py did. `PLUGIN_API_VERSION` 2 already marks this major"
 
 [[break]]
 crate = "rs-rich-plugin-api"
@@ -197,7 +211,7 @@ crate = "rs-rich-plugin-api"
 version = "0.1.0"
 lint = "type_alias_changed"
 items = ["type HighlighterFactory"]
-why = "#950 item 18: `HighlighterFactory` is an `Arc<dyn Fn() -> Box<dyn Highlighter + Send> + Send + Sync>`, like `ComponentFactory` (was a `Box`): `registrar.highlighter(Arc::new(|| Box::new(..)))`, and a host can keep and share it. rs-rich-ext's two registrations and rs-rich-py's recording registrar moved"
+why = "#950 item 18: `HighlighterFactory` is an `Arc<dyn Fn() -> Box<dyn Highlighter> + Send + Sync>` (#952 item 13: rs-rich's `Highlighter` is `Send + Sync`, so the box carries no bound of its own), like `ComponentFactory` (was a `Box`): `registrar.highlighter(Arc::new(|| Box::new(..)))`, and a host can keep and share it. rs-rich-ext's two registrations and rs-rich-py's recording registrar moved"
 
 [[break]]
 crate = "rs-rich-plugin-api"
@@ -564,8 +578,8 @@ why = "#952 item 13: `register_highlighter`'s factory closure is `Send + Sync` (
 crate = "rs-rich-ext"
 version = "0.1.0"
 lint = "method_parameter_bound_changed"
-items = ["data::config::ConfigFileView::redactor", "inspect::Inspect::new", "inspect::inspect", "impl Renderable for fidelity::Adaptive<T>", "impl Renderable for table::StreamingTable<K>", "impl Renderable for table::VirtualTable<S>", "derive(RichRecord)"]
-why = "#949 item 11, extended by #952 item 13: `Renderable` is `Send + Sync` (rs-rich above), so what a renderable holds must be. `ConfigFileView::redactor` takes a `Send + Sync` redactor (was `Send`, #971), and `Inspect::new` and `inspect` a `Sync` value. `Adaptive<T>`, `StreamingTable<K>` and `VirtualTable<S>` implement `Renderable` where `T`, `K` or `S` is `Send + Sync`, and `derive(RichRecord)` on a generic type implements it where the type is `Send + Sync` (`RichRecord` itself is unchanged). `LayoutNode::leaf`, `Overflowing::new`, `qa::matrix::Fixture` and `qa::fuzz::Node::build` are back to a plain `Box<dyn Renderable>`. No lint reports a tightened bound"
+items = ["data::config::ConfigFileView::redactor", "inspect::Inspect::new", "ExtensionRegistry::register_highlighter", "impl Renderable for fidelity::Adaptive<T>", "impl Renderable for table::StreamingTable<K>", "impl Renderable for table::VirtualTable<S>", "derive(RichRecord)"]
+why = "#949 item 11, extended by #952 item 13: `Renderable` is `Send + Sync` (rs-rich above), so what a renderable holds must be. `ConfigFileView::redactor` takes a `Send + Sync` redactor (was `Send`, #971), and `Inspect::new` a `Sync` value, since the report reads it when it renders (`inspect`, which collects the report before printing, still takes any `Inspectable`). `register_highlighter`'s factory makes a plain `Box<dyn Highlighter>`, rs-rich's `Highlighter` being `Send + Sync`. `Adaptive<T>`, `StreamingTable<K>` and `VirtualTable<S>` implement `Renderable` where `T`, `K` or `S` is `Send + Sync`, and `derive(RichRecord)` on a generic type implements it where the type is `Send + Sync` (`RichRecord` itself is unchanged). `LayoutNode::leaf`, `Overflowing::new`, `qa::matrix::Fixture` and `qa::fuzz::Node::build` are back to a plain `Box<dyn Renderable>`. No lint reports a tightened bound"
 
 [[break]]
 crate = "rs-rich-ext"

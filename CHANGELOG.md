@@ -80,30 +80,49 @@ implemented by users and plugins.
 **Threads** (item 12): `crates/rich/tests/auto_traits.rs` asserts at compile
 time which main types are `Send` and `Sync`, and the crate docs say so.
 
-**`Renderable` is `Send + Sync`** (item 11, extended by #952 item 13):
-the trait has `Send + Sync` as supertraits, so every renderable is both,
-and the boxes that hold one are plain `Box<dyn Renderable>` and
-`Arc<dyn Renderable>` again. `Panel`, `Padding`, `Align`, `VerticalCenter`,
-`Constrain`, `Styled`, `Layout`, `Screen`, `LiveRender` and `ScreenContext`
-are `Send + Sync`, as are `Spinner`, `Status`, `Progress` and
-`ProgressColumn`, and `auto_traits.rs` asserts it. A type holding an `Rc`,
-`Cell` or `RefCell` can no longer implement `Renderable`; core's own
-render-time state (`Spinner`'s clock, `LiveRender`'s shape, the
-remaining-time and custom columns' caches) moved behind an uncontended
-lock. Rendered output is unchanged. DIVERGENCES §55. rs-rich-ext follows:
-`LayoutNode` and `Overflowing` are `Send + Sync`; `LayoutNode::leaf`,
-`Overflowing::new`, `qa::matrix::Fixture` and `qa::fuzz::Node::build` take
-or return a plain `Box<dyn Renderable>`; `ConfigFileView::redactor` takes
-a `Send + Sync` redactor, `Inspect::new` and `inspect` a `Sync` value; and
+**`Renderable` and `Highlighter` are `Send + Sync`** (item 11, extended by
+#952 item 13, the maintainer's decisions of 2026-12-05):
+
+- `Renderable` has `Send + Sync` as supertraits, so every renderable is
+  both, and the boxes that hold one are plain `Box<dyn Renderable>` and
+  `Arc<dyn Renderable>` again (#971's `+ Send` bounds are gone; the two
+  forms coerce into each other). `Panel`, `Padding`, `Align`,
+  `VerticalCenter`, `Constrain`, `Styled`, `Layout`, `Screen`, `LiveRender`
+  and `ScreenContext` are `Send + Sync`, as are `Spinner`, `Status`,
+  `Progress` and `ProgressColumn`; `auto_traits.rs` asserts it. A type
+  holding an `Rc`, `Cell` or `RefCell` can no longer implement
+  `Renderable`.
+- `Highlighter` has `Send + Sync` as supertraits too.
+  `Console::add_highlighter` takes a plain `Box<dyn Highlighter>` and keeps
+  it in an `Arc` without the lock it used to wrap it in, so threads printing
+  through one console (or its clones) no longer wait on each other to
+  highlight. `CodeHighlighter` and `FenceRenderer` were `Send + Sync`
+  already and are kept in an `Arc` with no lock; they are unchanged.
+- Core's render-time state is atomic: `Spinner`'s clock (`f64`s as their
+  bits), `LiveRender`'s shape and `Live`'s frame shape. The remaining-time
+  and custom columns' caches (maps) and `Live`'s frame stash are behind an
+  uncontended `Mutex`. A spinner's trailing renderable is an
+  `Arc<dyn Renderable>` with no lock. Rendered output is unchanged, and a
+  render is as fast as before (docs/PORTING.md, "Performance notes").
+  DIVERGENCES §55.
+
+rs-rich-plugin-api follows: `PluginComponent` is `Send + Sync` (it was
+`Send` only, #950 item 12), uniform with `Renderable`; `HighlighterFactory`
+makes a plain `Box<dyn Highlighter>`; `SourceRenderer::render` returns a
+plain `Box<dyn Renderable>` (was `+ Send + Sync`). `PLUGIN_API_VERSION` 2
+covers these. rs-rich-ext follows: `LayoutNode` and `Overflowing` are
+`Send + Sync`; `LayoutNode::leaf`, `Overflowing::new`, `qa::matrix::Fixture`
+and `qa::fuzz::Node::build` take or return a plain `Box<dyn Renderable>`;
+`register_highlighter`'s factory makes a plain `Box<dyn Highlighter>`;
+`ConfigFileView::redactor` takes a `Send + Sync` redactor; `Inspect::new`
+takes a `Sync` value (it reads the value when it renders), while `inspect`
+collects the report first and still takes any `Inspectable`; and
 `fidelity::Adaptive<T>`, `StreamingTable<K>`, `VirtualTable<S>` (and
 rs-rich-data's `ResultSet<S>`) render where `T`, `K` or `S` is
 `Send + Sync`, as does `derive(RichRecord)` on a generic type.
-rs-rich-plugin-api's `SourceRenderer::render` returns a plain
-`Box<dyn Renderable>` (was `+ Send + Sync`; `PLUGIN_API_VERSION` 2 covers
-it).
 rs-rich-intuituive's `big_text` shares its font through an `Arc`.
-rs-rich-cli and the Python bindings box their renderables plainly; neither's
-API changed.
+rs-rich-cli and the Python bindings box their renderables and highlighters
+plainly; neither's API changed.
 
 **Public dependencies** (items 13 and 14): the crate docs say core follows
 `compact_str`'s major version (`CompactString` in `Segment::text`,

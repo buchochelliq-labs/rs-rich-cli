@@ -125,8 +125,8 @@ pub fn &rich_ratatui::RichWidget<'_>::render(self, ratatui_core::layout::rect::R
 impl ratatui_core::widgets::widget::Widget for rich_ratatui::RichWidget<'_>
 pub fn rich_ratatui::RichWidget<'_>::render(self, ratatui_core::layout::rect::Rect, &mut ratatui_core::buffer::buffer::Buffer)
 impl<'a> core::marker::Freeze for rich_ratatui::RichWidget<'a>
-impl<'a> !core::marker::Send for rich_ratatui::RichWidget<'a>
-impl<'a> !core::marker::Sync for rich_ratatui::RichWidget<'a>
+impl<'a> core::marker::Send for rich_ratatui::RichWidget<'a>
+impl<'a> core::marker::Sync for rich_ratatui::RichWidget<'a>
 impl<'a> core::marker::Unpin for rich_ratatui::RichWidget<'a>
 impl<'a> core::marker::UnsafeUnpin for rich_ratatui::RichWidget<'a>
 impl<'a> !core::panic::unwind_safe::RefUnwindSafe for rich_ratatui::RichWidget<'a>

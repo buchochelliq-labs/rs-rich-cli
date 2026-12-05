@@ -142,6 +142,27 @@ The maintainer accepted it on 2026-10-25 as a dependency the mirror
 takes for byte-identical speed. A sync keeps it; a new dependency of this
 kind needs the same explicit decision.
 
+**Render-time state is atomic, not a `Cell` (0.1.0, #952).**
+`Renderable` and `Highlighter` are `Send + Sync` (the maintainer's
+decision of 2026-12-05; DIVERGENCES §55), so the state upstream's
+renderables update while rendering cannot sit in a `Cell` or `RefCell`.
+In `render_state.rs`, `AtomicF64` (an `f64` as its `to_bits`),
+`AtomicOptionF64` and `AtomicShape` keep `Cell`'s `get`/`set`, so the
+ported code reads as before and a render takes no lock: `Spinner`'s
+`speed`, `start_time`, `frame_no_offset` and `_update_speed`,
+`LiveRender._shape`, and `live.rs`'s frame shape. What no atomic holds is
+behind an uncontended `Mutex`: the `TimeRemainingColumn` and
+`CustomColumn` render caches (upstream's `_renderable_cache` dicts) and
+`live.rs`'s frame stash (a rendered snapshot). A spinner's trailing
+renderable is an `Arc<dyn Renderable>` (it was an `Arc<Mutex<…>>`), and
+`Console::add_highlighter` keeps a highlighter in an `Arc` with no lock
+around it. A sync keeps all of these: where upstream adds an attribute a
+render writes, use an atomic (or a `Mutex` for a collection), never a
+`Cell`. Measured against `main` in release builds (best of five, two
+runs each): a spinner render 113–124 ns before and 117–120 ns after, a
+`LiveRender` of two lines 865–876 ns and 865–868 ns, a four-task
+`Progress` 38.7–39.3 µs and 38.6–40.2 µs: within the noise.
+
 ## `rich-cli` (tool — tracks upstream 1.8.1, see UPSTREAM.toml)
 
 Statuses checked on 2026-11-02 against the code, its tests and the rich-cli
