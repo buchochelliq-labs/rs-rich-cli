@@ -2,7 +2,7 @@
 //!
 //! Art renderables for the [`rich`] terminal library: **FIGlet-style text
 //! banners** (in the spirit of `figlet(6)` / `pyfiglet`), and with the `image`,
-//! `gif` and `sixel` features, images as ASCII, Braille, half-blocks,
+//! `animation` and `sixel` features, images as ASCII, Braille, half-blocks,
 //! quadrants or Sixel, animated GIFs, and perceptual image diffs.
 //!
 //! This crate is **not** a port of anything upstream. `rich` itself has no
@@ -82,10 +82,10 @@ pub mod tiles;
 #[cfg(feature = "image")]
 pub use image;
 
-#[cfg(feature = "gif")]
+#[cfg(feature = "animation")]
 pub mod gif;
 
-#[cfg(feature = "gif")]
+#[cfg(feature = "animation")]
 pub mod stage;
 
 pub use crate::figlet::{FigletFont, FontError, Justify};
@@ -114,10 +114,10 @@ pub use crate::image_art::{
 #[cfg(feature = "image")]
 pub use crate::imagediff::{DiffError, DiffReport, DiffSettings, Region, diff};
 
-#[cfg(feature = "gif")]
+#[cfg(feature = "animation")]
 pub use crate::gif::{AnimatedArt, Repeat};
 
-#[cfg(feature = "gif")]
+#[cfg(feature = "animation")]
 pub use crate::stage::{Stage, Until};
 
 use rich::console::{Console, ConsoleOptions};

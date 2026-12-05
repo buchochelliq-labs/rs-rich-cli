@@ -1,10 +1,10 @@
 //! Play an animated GIF in the terminal as ANSI art.
 //!
 //! ```text
-//! cargo run -p rs-rich-art --features gif --example gif -- spin.gif
+//! cargo run -p rs-rich-art --features animation --example gif -- spin.gif
 //! ```
 //!
-//! Requires the `gif` feature.
+//! Requires the `animation` feature.
 
 use rich::Console;
 use rich::color::ColorSystem;

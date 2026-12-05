@@ -8,7 +8,7 @@
 //! decoder, so every frame arrives as a full canvas. A WebP, animated or
 //! still, is read the same way; a still one is a single frame.
 //!
-//! Requires the non-default `gif` feature.
+//! Requires the non-default `animation` feature.
 //!
 //! ```no_run
 //! use rich::Console;

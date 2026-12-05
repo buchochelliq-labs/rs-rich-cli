@@ -99,7 +99,7 @@ fn an_animated_webp_decodes_its_frames_like_the_gif() {
     assert_close_picture(&first, &gif[0].image, 2);
 }
 
-#[cfg(feature = "gif")]
+#[cfg(feature = "animation")]
 #[test]
 fn animated_art_plays_an_animated_webp() {
     use rich_art::AnimatedArt;

@@ -1,4 +1,4 @@
-//! Guide: Animated GIFs — run: cargo run -p rs-rich-art --features gif --example guide_gifs [-- --svg docs/media/guide] [--play]
+//! Guide: Animated GIFs — run: cargo run -p rs-rich-art --features animation --example guide_gifs [-- --svg docs/media/guide] [--play]
 //!
 //! Every snippet on the `docs/guide/art/gifs.md` page comes from this file,
 //! and every screenshot on it is this file's own SVG export. The GIF is drawn

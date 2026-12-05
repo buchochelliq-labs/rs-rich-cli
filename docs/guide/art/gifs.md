@@ -2,7 +2,7 @@
 
 `AnimatedArt` plays an animated GIF in place in the terminal, honouring each
 frame's own delay. `Stage` plays several side by side, each on its own clock.
-Both need the `gif` feature (`cargo add rs-rich-art --features gif`).
+Both need the `animation` feature (`cargo add rs-rich-art --features animation`).
 
 Use them for a splash screen, a mascot in a demo, or to preview a GIF without
 opening a viewer. For a still picture, use [`ImageArt`](images.md) instead.

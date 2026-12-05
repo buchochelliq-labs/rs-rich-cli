@@ -11,7 +11,7 @@ playback** and **perceptual image diffs** in the terminal.
 | --- | --- | --- |
 | FIGlet banners | ✅ always | no optional dependencies — just `rs-rich` |
 | `image` — images as ASCII, Braille, half blocks or quadrants | off | `image` (PNG, JPEG, GIF and WebP decoders; WebP is the pure-Rust `image-webp`) |
-| `gif` — animated GIF and animated WebP playback | off | `image` |
+| `animation` — animated GIF, WebP and APNG playback (named `gif` before 0.1.0) | off | `image` |
 | `sixel` — real pixels through the Sixel graphics protocol | off | `image` + `icy_sixel` |
 | `kitty` — the Kitty graphics protocol with Unicode placeholders | off | `image` |
 | `iterm` — iTerm2 inline images (also WezTerm) | off | `image` |
@@ -198,8 +198,8 @@ the process without unwinding, so a caller that traps signals should emit
 cargo run -p rs-rich-art --example banner -- "your text"
 
 # Draw a waving cat, then play it in the terminal.
-cargo run -p rs-rich-art --features gif --example make_demo_gif
-cargo run -p rs-rich-art --features gif --example gif -- cat.gif 3
+cargo run -p rs-rich-art --features animation --example make_demo_gif
+cargo run -p rs-rich-art --features animation --example gif -- cat.gif 3
 ```
 
 Explicit destinations can call `ImageArt::render_with_environment` with the

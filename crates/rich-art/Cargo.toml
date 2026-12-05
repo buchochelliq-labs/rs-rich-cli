@@ -50,8 +50,10 @@ image = ["dep:image", "dep:rich-plugin-api"]
 # libdav1d-dev`, `brew install dav1d`, vcpkg's `dav1d` on Windows) and
 # pkg-config to find it.
 avif = ["image", "image/avif-native"]
-# `gif` adds animated-GIF playback, driven by `rich`'s Live display.
-gif = ["image"]
+# `animation` reads animations (GIF, animated WebP and APNG) and plays them,
+# driven by `rich`'s Live display (`AnimatedArt`, `Stage`). It was named `gif`
+# before 0.1.0.
+animation = ["image"]
 # `sixel` renders real pixels via the Sixel graphics protocol.
 sixel = ["image", "dep:icy_sixel"]
 # `kitty` encodes the Kitty graphics protocol with Unicode placeholders.
@@ -77,19 +79,19 @@ name = "banner"
 
 [[example]]
 name = "gif"
-required-features = ["gif"]
+required-features = ["animation"]
 
 [[example]]
 name = "make_demo_gif"
-required-features = ["gif"]
+required-features = ["animation"]
 
 [[example]]
 name = "stage"
-required-features = ["gif"]
+required-features = ["animation"]
 
 [[example]]
 name = "shrink_asset"
-required-features = ["gif"]
+required-features = ["animation"]
 
 # Prints an image-diff report as JSON, for diffing against the Python oracle.
 [[example]]
@@ -100,7 +102,7 @@ required-features = ["image"]
 [package.metadata.docs.rs]
 # Show the image, GIF and Sixel APIs on docs.rs: every feature but `avif`,
 # which links libdav1d and adds no API.
-features = ["image", "gif", "sixel", "kitty", "iterm", "picture", "frames"]
+features = ["image", "animation", "sixel", "kitty", "iterm", "picture", "frames"]
 
 [lib]
 # The package is `rs-rich-art` on crates.io (plain `rich` is taken), but the
@@ -129,7 +131,7 @@ required-features = ["image"]
 
 [[example]]
 name = "guide_gifs"
-required-features = ["gif"]
+required-features = ["animation"]
 
 [[example]]
 name = "guide_image_diff"

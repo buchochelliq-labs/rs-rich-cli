@@ -5,7 +5,7 @@
 //! with 200ms frames both run at their own speed, and the stage redraws only
 //! when something actually changed.
 //!
-//! Requires the non-default `gif` feature.
+//! Requires the non-default `animation` feature.
 //!
 //! ```no_run
 //! use rich::Console;
