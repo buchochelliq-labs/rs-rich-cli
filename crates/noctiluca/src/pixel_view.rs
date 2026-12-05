@@ -148,8 +148,10 @@ pub fn rgba(frame: &rich_embed::ScreencastFrame) -> Option<Raster> {
         .checked_mul(3)?;
     let rgb = pixels.rgb.get(..size)?;
     let rgba = rgb
-        .chunks_exact(3)
-        .flat_map(|p| [p[0], p[1], p[2], u8::MAX])
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .flat_map(|&[r, g, b]| [r, g, b, u8::MAX])
         .collect();
     Raster::from_rgba(pixels.width, pixels.height, rgba)
 }

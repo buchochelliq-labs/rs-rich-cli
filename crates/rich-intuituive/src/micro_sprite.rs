@@ -84,7 +84,7 @@ pub fn micro_pixels(
         let processed = pipeline.process_bytes(&bytes)?;
         for frame in &processed.frames {
             let (width, height) = (frame.image.width() as u16, frame.image.height() as u16);
-            let pixels = rgba_pixels(frame.image.as_raw())
+            let pixels = rgba_pixels(&frame.image.rgba())
                 .into_iter()
                 .map(covered)
                 .collect();
