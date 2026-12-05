@@ -51,7 +51,7 @@ fn panels(console: &Console) {
 
 // --8<-- [start:padding]
 fn padding(console: &Console) {
-    let text = || Box::new(Text::new("padded")) as Box<dyn Renderable + Send>;
+    let text = || Box::new(Text::new("padded")) as Box<dyn Renderable>;
     let shaded = Style::parse("on grey23").unwrap();
 
     console.print(&Padding::new(text(), (1, 2, 1, 8)).style(shaded.clone()));
@@ -62,8 +62,7 @@ fn padding(console: &Console) {
 
 // --8<-- [start:align]
 fn align(console: &Console) {
-    let label =
-        |s: &str| Box::new(Text::styled(s.to_string(), "reverse")) as Box<dyn Renderable + Send>;
+    let label = |s: &str| Box::new(Text::styled(s.to_string(), "reverse")) as Box<dyn Renderable>;
     console.print(&Align::left(label(" left ")));
     console.print(&Align::center(label(" center ")));
     console.print(&Align::right(label(" right ")));

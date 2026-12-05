@@ -25,8 +25,8 @@
 //! nested display's refresh redraws the first. A nested display prints its
 //! renderable once, when it stops, unless it is transient.
 
+use crate::sync_cell::SyncCell;
 use std::any::Any;
-use std::cell::{Cell, RefCell};
 use std::io::Write;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -301,7 +301,7 @@ struct FrameContent<'a> {
     own: &'a Own<'a>,
     slots: &'a [Slot],
     alt_screen: bool,
-    stash: RefCell<Option<Snapshot>>,
+    stash: Mutex<Option<Snapshot>>,
 }
 
 /// [`FrameContent`] without the `Screen`.
@@ -316,7 +316,7 @@ impl Renderable for FrameGroup<'_, '_> {
             let rendered = match (slot, content.own) {
                 (Slot::Own, Own::Render(renderable)) => {
                     let rendered = console.render(*renderable, Some(options));
-                    *content.stash.borrow_mut() = Some(Arc::new(rendered.clone()));
+                    *lock(&content.stash) = Some(Arc::new(rendered.clone()));
                     rendered
                 }
                 (Slot::Own, Own::Snapshot(snapshot)) => {
@@ -352,7 +352,7 @@ impl Renderable for FrameContent<'_> {
 struct FrameRender<'a> {
     content: FrameContent<'a>,
     vertical_overflow: VerticalOverflow,
-    shape: Cell<(usize, usize)>,
+    shape: SyncCell<(usize, usize)>,
 }
 
 impl Renderable for FrameRender<'_> {
@@ -387,14 +387,22 @@ fn render_frame(
             own,
             slots,
             alt_screen,
-            stash: RefCell::new(None),
+            stash: Mutex::new(None),
         },
         vertical_overflow,
-        shape: Cell::new((0, 0)),
+        shape: SyncCell::new((0, 0)),
     };
     let live = console.render_to_string(&render);
     let shape = render.shape.get();
-    (live, shape, render.content.stash.into_inner())
+    (
+        live,
+        shape,
+        render
+            .content
+            .stash
+            .into_inner()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    )
 }
 
 /// An in-place updating display over a renderable. Mirrors `rich.live.Live`.
@@ -410,7 +418,7 @@ pub struct Live<W: Write> {
     console: Console,
     writer: W,
     /// Upstream's `_renderable` as the last refresh took it.
-    content: Box<dyn Renderable + Send>,
+    content: Box<dyn Renderable>,
     /// This display on its console's live stack, shared with the displays
     /// nested in it.
     entry: Arc<LiveEntry>,
@@ -434,16 +442,16 @@ pub struct Live<W: Write> {
     get_renderable: Option<GetRenderable>,
     /// Upstream's `_renderable` after an `update`: the live render takes it
     /// at the next refresh.
-    pending: Option<Box<dyn Renderable + Send>>,
+    pending: Option<Box<dyn Renderable>>,
 }
 
 /// Upstream's `get_renderable` callable.
-type GetRenderable = Box<dyn Fn() -> Box<dyn Renderable + Send>>;
+type GetRenderable = Box<dyn Fn() -> Box<dyn Renderable>>;
 
 impl<W: Write> Live<W> {
     /// Create a live display for `renderable`, rendering with `console` and
     /// writing control/output bytes to `writer`.
-    pub fn new(renderable: Box<dyn Renderable + Send>, console: Console, writer: W) -> Self {
+    pub fn new(renderable: Box<dyn Renderable>, console: Console, writer: W) -> Self {
         let interactive = console.is_terminal() && !console.is_dumb_terminal();
         Live {
             console,
@@ -470,10 +478,7 @@ impl<W: Write> Live<W> {
     /// `get_renderable`), as a `Progress` builds its task table afresh for
     /// each frame. What a print draws below itself is the renderable of the
     /// last refresh, as upstream.
-    pub fn get_renderable(
-        mut self,
-        get: impl Fn() -> Box<dyn Renderable + Send> + 'static,
-    ) -> Self {
+    pub fn get_renderable(mut self, get: impl Fn() -> Box<dyn Renderable> + 'static) -> Self {
         self.content = get();
         self.get_renderable = Some(Box::new(get));
         self
@@ -633,14 +638,14 @@ impl<W: Write> Live<W> {
 
     /// Swap in a new renderable and redraw in place. Upstream's
     /// `update(renderable, refresh=True)`.
-    pub fn update(&mut self, renderable: Box<dyn Renderable + Send>) {
+    pub fn update(&mut self, renderable: Box<dyn Renderable>) {
         self.update_with(renderable, true);
     }
 
     /// Swap in a new renderable, redrawing only when `refresh` is set. Port of
     /// `Live.update(renderable, refresh)`: the display takes it at the next
     /// refresh, so a print before then still draws the old one below it.
-    pub fn update_with(&mut self, renderable: Box<dyn Renderable + Send>, refresh: bool) {
+    pub fn update_with(&mut self, renderable: Box<dyn Renderable>, refresh: bool) {
         self.get_renderable = None;
         self.pending = Some(renderable);
         if refresh {
@@ -1042,7 +1047,7 @@ type LiveJob<W> = Box<dyn FnOnce(&mut Live<W>) + Send>;
 /// A message from an [`AutoLive`] handle to its background refresh thread.
 enum LiveMessage<W: Write> {
     /// Swap in a new renderable and redraw.
-    Update(Box<dyn Renderable + Send>),
+    Update(Box<dyn Renderable>),
     /// Redraw the current renderable now.
     Refresh,
     /// Run a job against the display (a print, a proxied write, an
@@ -1059,7 +1064,7 @@ impl<W: Write + Send + 'static> Live<W> {
     /// `auto_refresh`/`refresh_per_second`. The `renderable`, `console`, and
     /// `writer` are moved into the thread, so all three must be `Send`.
     pub fn spawn(
-        renderable: Box<dyn Renderable + Send>,
+        renderable: Box<dyn Renderable>,
         console: Console,
         writer: W,
         refresh_per_second: f64,
@@ -1076,7 +1081,7 @@ impl<W: Write + Send + 'static> Live<W> {
     /// [`spawn`](Self::spawn), clearing the display when it stops when
     /// `transient` is set (upstream `Live(transient=True)`).
     pub fn spawn_with(
-        renderable: Box<dyn Renderable + Send>,
+        renderable: Box<dyn Renderable>,
         console: Console,
         writer: W,
         refresh_per_second: f64,
@@ -1096,7 +1101,7 @@ impl<W: Write + Send + 'static> Live<W> {
 
     /// [`spawn`](Self::spawn) with every option of upstream's `Live(...)`.
     pub fn spawn_options(
-        renderable: Box<dyn Renderable + Send>,
+        renderable: Box<dyn Renderable>,
         console: Console,
         writer: W,
         refresh_per_second: f64,
@@ -1115,7 +1120,7 @@ impl<W: Write + Send + 'static> Live<W> {
     /// `get_renderable`: `get` is called on the refresh thread for a fresh
     /// renderable at every refresh ([`Live::get_renderable`]).
     pub fn spawn_get_renderable(
-        get: impl Fn() -> Box<dyn Renderable + Send> + Send + 'static,
+        get: impl Fn() -> Box<dyn Renderable> + Send + 'static,
         console: Console,
         writer: W,
         refresh_per_second: f64,
@@ -1268,7 +1273,7 @@ impl<W: Write + Send + 'static> LiveHandle<W> {
     }
 
     /// [`Live::print`] on the refresh thread.
-    pub fn print(&self, renderable: Box<dyn Renderable + Send>) {
+    pub fn print(&self, renderable: Box<dyn Renderable>) {
         self.run(move |live| live.print(renderable.as_ref()));
     }
 
@@ -1379,7 +1384,7 @@ fn panic_message(payload: &(dyn Any + Send)) -> String {
 
 impl<W: Write + Send + 'static> AutoLive<W> {
     /// Swap in a new renderable; the thread redraws it promptly.
-    pub fn update(&self, renderable: Box<dyn Renderable + Send>) {
+    pub fn update(&self, renderable: Box<dyn Renderable>) {
         self.send(LiveMessage::Update(renderable));
     }
 
@@ -1396,7 +1401,7 @@ impl<W: Write + Send + 'static> AutoLive<W> {
     }
 
     /// Print `renderable` above the display ([`Live::print`]), on the thread.
-    pub fn print(&self, renderable: Box<dyn Renderable + Send>) {
+    pub fn print(&self, renderable: Box<dyn Renderable>) {
         self.handle.print(renderable);
     }
 

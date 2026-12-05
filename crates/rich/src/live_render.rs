@@ -9,7 +9,7 @@
 //! Content taller than the screen is cropped, ended with an ellipsis line
 //! (the default) or left visible, per [`VerticalOverflow`].
 
-use std::cell::Cell;
+use crate::sync_cell::SyncCell;
 
 use crate::console::{Console, ConsoleOptions, Justify, Overflow};
 use crate::control::{Control, ControlType};
@@ -35,22 +35,22 @@ pub enum VerticalOverflow {
 /// Wraps a renderable for repeated in-place redraws. Mirrors
 /// `rich.live_render.LiveRender`.
 pub struct LiveRender {
-    renderable: Box<dyn Renderable + Send>,
+    renderable: Box<dyn Renderable>,
     style: Option<Style>,
     vertical_overflow: VerticalOverflow,
     /// `(width, height)` of the last render, or `None` before the first.
-    shape: Cell<Option<(usize, usize)>>,
+    shape: SyncCell<Option<(usize, usize)>>,
 }
 
 impl LiveRender {
     /// Render `renderable` live, cropping a frame taller than the screen with an
     /// ellipsis (upstream's default `vertical_overflow`).
-    pub fn new(renderable: Box<dyn Renderable + Send>) -> Self {
+    pub fn new(renderable: Box<dyn Renderable>) -> Self {
         LiveRender {
             renderable,
             style: None,
             vertical_overflow: VerticalOverflow::Ellipsis,
-            shape: Cell::new(None),
+            shape: SyncCell::new(None),
         }
     }
 
@@ -74,7 +74,7 @@ impl LiveRender {
 
     /// Replace the wrapped renderable (the shape carries over until the next
     /// render). Port of `LiveRender.set_renderable`.
-    pub fn set_renderable(&mut self, renderable: Box<dyn Renderable + Send>) {
+    pub fn set_renderable(&mut self, renderable: Box<dyn Renderable>) {
         self.renderable = renderable;
     }
 

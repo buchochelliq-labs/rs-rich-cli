@@ -12,13 +12,13 @@ use crate::style::Style;
 
 /// Apply a [`Style`] to an entire renderable. Mirrors `rich.styled.Styled`.
 pub struct Styled {
-    renderable: Box<dyn Renderable + Send>,
+    renderable: Box<dyn Renderable>,
     style: Style,
 }
 
 impl Styled {
     /// Wrap `renderable`, applying `style` beneath its own styling.
-    pub fn new(renderable: Box<dyn Renderable + Send>, style: Style) -> Self {
+    pub fn new(renderable: Box<dyn Renderable>, style: Style) -> Self {
         Styled { renderable, style }
     }
 }

@@ -282,7 +282,7 @@ impl Renderable for Columns {
                     }));
                 }
                 if let Some(align) = self.align {
-                    let child: Arc<dyn Renderable + Send + Sync> = match cell {
+                    let child: Arc<dyn Renderable> = match cell {
                         Cell::Renderable(renderable) => renderable,
                         Cell::Text(text) => Arc::new(text),
                         Cell::Markup(markup) => Arc::new(console.render_str(&markup, None)),
@@ -306,7 +306,7 @@ impl Renderable for Columns {
 /// `Align(renderable, align)` around a shared cell renderable (the `align`
 /// path).
 struct AlignCell {
-    child: Arc<dyn Renderable + Send + Sync>,
+    child: Arc<dyn Renderable>,
     align: HorizontalAlign,
 }
 
@@ -323,7 +323,7 @@ impl Renderable for AlignCell {
 /// `Constrain(renderable, width)` around a shared cell renderable (the
 /// `equal` path). Same rules as [`Constrain`](crate::constrain::Constrain).
 struct ConstrainCell {
-    renderable: Arc<dyn Renderable + Send + Sync>,
+    renderable: Arc<dyn Renderable>,
     width: usize,
 }
 

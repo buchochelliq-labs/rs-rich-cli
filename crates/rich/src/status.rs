@@ -45,7 +45,7 @@ impl Status {
 
     /// A status showing any renderable beside the spinner (upstream's
     /// `Status(renderable)`), in a `Table.grid` as [`Spinner::renderable`].
-    pub fn from_renderable(renderable: Box<dyn Renderable + Send>) -> Self {
+    pub fn from_renderable(renderable: Box<dyn Renderable>) -> Self {
         Status::from_content(SpinnerText::Renderable(Arc::new(Mutex::new(renderable))))
     }
 
@@ -121,7 +121,7 @@ impl Status {
     }
 
     /// [`update`](Self::update) with the status as any renderable.
-    pub fn update_renderable(&mut self, status: Box<dyn Renderable + Send>) {
+    pub fn update_renderable(&mut self, status: Box<dyn Renderable>) {
         let status = SpinnerText::Renderable(Arc::new(Mutex::new(status)));
         self.update_content(Some(status), None, None, None);
     }
@@ -242,7 +242,7 @@ impl<W: Write + Send + 'static> LiveStatus<W> {
     }
 
     /// Print `renderable` above the status (upstream's `status.console.print`).
-    pub fn print(&self, renderable: Box<dyn Renderable + Send>) {
+    pub fn print(&self, renderable: Box<dyn Renderable>) {
         self.live.print(renderable);
     }
 

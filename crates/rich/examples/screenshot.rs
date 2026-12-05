@@ -189,7 +189,7 @@ fn render(c: &Console, demo: &str, frame: usize) {
             c.print(&Rule::line());
         }
         "align" => {
-            let boxed = |s: &str| Box::new(Text::new(s)) as Box<dyn Renderable + Send>;
+            let boxed = |s: &str| Box::new(Text::new(s)) as Box<dyn Renderable>;
             c.print(&Align::left(boxed("left")));
             c.print(&Align::center(boxed("center")));
             c.print(&Align::right(boxed("right")));

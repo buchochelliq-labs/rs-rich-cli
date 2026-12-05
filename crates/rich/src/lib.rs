@@ -57,16 +57,16 @@
 //!
 //! ## Threads
 //!
-//! [`Console`], [`Text`], [`Segment`], [`Style`], [`Color`], [`Table`],
-//! [`Tree`], [`Theme`] and the other data and leaf renderables are `Send` and
-//! `Sync`. [`Progress`], [`Status`], [`Spinner`] and [`LogRender`] are `Send`
-//! but not `Sync`. The renderables that wrap another one ([`Panel`],
-//! [`Padding`], [`Align`], [`VerticalCenter`], [`Constrain`], [`Styled`],
-//! [`Layout`], [`Screen`], [`LiveRender`]) hold a `Box<dyn Renderable + Send>`,
-//! so they are `Send` but not `Sync`; the APIs that hand a boxed renderable
-//! on ([`RenderHook`], [`Live`], [`Spinner::render_renderable`]) carry the
-//! same bound. `tests/auto_traits.rs` asserts this at compile time, so losing
-//! either trait on a type is caught as a breaking change.
+//! [`Renderable`] has `Send + Sync` as supertraits, so every renderable is
+//! `Send` and `Sync`: [`Text`], [`Segment`], [`Table`], [`Tree`], the
+//! renderables that wrap another one ([`Panel`], [`Padding`], [`Align`],
+//! [`VerticalCenter`], [`Constrain`], [`Styled`], [`Layout`], [`Screen`],
+//! [`LiveRender`]), which hold a plain `Box<dyn Renderable>`, and the
+//! animated ones ([`Progress`], [`Status`], [`Spinner`]), whose render-time
+//! state sits behind a lock. [`Console`], [`Style`], [`Color`] and [`Theme`]
+//! are `Send` and `Sync` too; [`LogRender`] is `Send` only.
+//! `tests/auto_traits.rs` asserts this at compile time, so losing either
+//! trait on a type is caught as a breaking change.
 //!
 //! Most modules are partial ports of their upstream counterpart; the per-module
 //! status and parity evidence are in `docs/PORTING.md`.
@@ -126,6 +126,7 @@ pub mod status;
 pub mod style;
 pub mod styled;
 pub mod svg;
+mod sync_cell;
 #[cfg(feature = "code")]
 pub mod syntax;
 pub mod table;

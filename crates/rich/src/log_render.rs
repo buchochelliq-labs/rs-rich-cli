@@ -123,7 +123,7 @@ impl LogRender {
     pub fn render_renderables(
         &self,
         console: &Console,
-        renderables: Vec<Arc<dyn Renderable + Send + Sync>>,
+        renderables: Vec<Arc<dyn Renderable>>,
         time: Option<Text>,
         level: Text,
         path: Option<&str>,

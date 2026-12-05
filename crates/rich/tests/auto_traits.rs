@@ -2,10 +2,9 @@
 //! item 12). Losing either on a type listed here is a breaking change, so
 //! it fails this test's build rather than passing unnoticed.
 //!
-//! What is asserted is what is true today. The renderables that wrap another
-//! hold a `Box<dyn Renderable + Send>` (item 11), so they are `Send` but not
-//! `Sync`; the live displays share state through `Rc`/`RefCell`-like cells
-//! and are `Send` at most. A type that gains a trait moves up here.
+//! `Renderable` is `Send + Sync` (#952 item 13), so every renderable is
+//! both, the wrappers that hold a `Box<dyn Renderable>` included. The live
+//! displays that are not renderables (`Live`, `LiveHandle`) are not listed.
 
 #![allow(dead_code)]
 
@@ -13,9 +12,11 @@ use rich::align::{Align, VerticalCenter};
 use rich::bar::Bar;
 use rich::color::{Color, ColorSystem, ColorTriplet};
 use rich::columns::Columns;
-use rich::console::{Console, ConsoleDimensions, ConsoleOptions};
+use rich::console::{Console, ConsoleDimensions, ConsoleOptions, ScreenContext};
 use rich::constrain::Constrain;
+use rich::containers::{Lines, Renderables};
 use rich::control::Control;
+use rich::emoji::Emoji;
 use rich::errors::RichError;
 use rich::json::{Json, JsonOptions};
 use rich::layout::Layout;
@@ -27,11 +28,11 @@ use rich::panel::Panel;
 use rich::pretty::{Pretty, PrettyValue};
 use rich::progress::{Progress, ProgressColumn, Task, TaskUpdate};
 use rich::progress_bar::ProgressBar;
-use rich::protocol::{CodeHighlighting, HighlightError, HighlightedCode};
+use rich::protocol::{CodeHighlighting, HighlightError, HighlightedCode, Renderable};
 use rich::region::Region;
 use rich::rule::Rule;
 use rich::screen::Screen;
-use rich::segment::Segment;
+use rich::segment::{Segment, SegmentLines, Segments};
 use rich::spinner::Spinner;
 use rich::status::Status;
 use rich::style::{Meta, Style, StyleType};
@@ -86,28 +87,38 @@ const _: () = {
     send_sync::<TaskUpdate>();
 };
 
-// Send, not Sync: the live displays and the columns that animate.
+// Send + Sync: every renderable. `Renderable` is `Send + Sync` (#952 item
+// 13), so this holds for any type that implements it, the wrappers and the
+// animated renderables included; listed here so losing it names the type.
 const _: () = {
-    send::<Progress>();
-    send::<ProgressColumn>();
-    send::<Status>();
-    send::<Spinner>();
-    send::<LogRender>();
+    send_sync::<Progress>();
+    send_sync::<ProgressColumn>();
+    send_sync::<Status>();
+    send_sync::<Spinner>();
+    send_sync::<Panel>();
+    send_sync::<Padding>();
+    send_sync::<Align>();
+    send_sync::<VerticalCenter>();
+    send_sync::<Constrain>();
+    send_sync::<Styled>();
+    send_sync::<Layout>();
+    send_sync::<Screen>();
+    send_sync::<LiveRender>();
+    send_sync::<Renderables>();
+    send_sync::<Lines>();
+    send_sync::<Emoji>();
+    send_sync::<Segments>();
+    send_sync::<SegmentLines>();
+    send_sync::<Box<dyn Renderable>>();
+    send_sync::<std::sync::Arc<dyn Renderable>>();
 };
 
-// Send, not Sync: the renderables that wrap another, which hold a
-// `Box<dyn Renderable + Send>` (#949 item 11). `Sync` is not promised.
-const _: () = {
-    send::<Panel>();
-    send::<Padding>();
-    send::<Align>();
-    send::<VerticalCenter>();
-    send::<Constrain>();
-    send::<Styled>();
-    send::<Layout>();
-    send::<Screen>();
-    send::<LiveRender>();
-};
+// Send, not Sync: the log formatter (not a renderable), which keeps the
+// last time it printed in a `RefCell`.
+const _: () = send::<LogRender>();
+
+// Send + Sync: the screen context, which holds the renderable it shows.
+const _: () = send_sync::<ScreenContext<'static>>();
 
 #[cfg(feature = "markdown")]
 const _: () = send_sync::<rich::markdown::Markdown>();

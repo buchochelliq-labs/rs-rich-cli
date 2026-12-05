@@ -110,7 +110,7 @@ pub struct LayoutRender {
 
 /// A node in a layout tree. Mirrors `rich.layout.Layout`.
 pub struct Layout {
-    renderable: Option<Box<dyn Renderable + Send>>,
+    renderable: Option<Box<dyn Renderable>>,
     name: Option<String>,
     visible: bool,
     children: Vec<Layout>,
@@ -149,7 +149,7 @@ impl Layout {
     }
 
     /// A leaf layout wrapping `renderable`.
-    pub fn with_renderable(renderable: Box<dyn Renderable + Send>) -> Self {
+    pub fn with_renderable(renderable: Box<dyn Renderable>) -> Self {
         let mut layout = Layout::new();
         layout.renderable = Some(renderable);
         layout
@@ -252,7 +252,7 @@ impl Layout {
     }
 
     /// Replace the leaf renderable. Port of `Layout.update`.
-    pub fn update(&mut self, renderable: Box<dyn Renderable + Send>) {
+    pub fn update(&mut self, renderable: Box<dyn Renderable>) {
         self.renderable = Some(renderable);
     }
 

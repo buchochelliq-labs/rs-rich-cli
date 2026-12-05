@@ -30,7 +30,11 @@ mod sealed {
 ///
 /// This trait is open: it is meant to be implemented outside core, by users
 /// and plugins.
-pub trait Renderable {
+///
+/// It is `Send + Sync`, so every renderable, and every box or `Arc` of one,
+/// can cross threads (a [`Live`](crate::live::Live) refresh thread, a shared
+/// layout). Upstream's protocol has no such bound; see docs/DIVERGENCES.md.
+pub trait Renderable: Send + Sync {
     /// Render to segments that fit `options.max_width`. Port of
     /// `__rich_console__`.
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment>;

@@ -55,7 +55,7 @@ const WORDS: [&str; 11] = [
 
 /// A `Send + Sync` wrapper for a container built on demand (see `Built` in
 /// `golden.rs`).
-struct Built(fn() -> Box<dyn Renderable + Send>);
+struct Built(fn() -> Box<dyn Renderable>);
 
 impl Renderable for Built {
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment> {
@@ -389,7 +389,7 @@ fn build(name: &str) -> String {
         .collect(),
         "panel_style" => {
             let console = console(16);
-            let text = |s: &str| Box::new(Text::new(s)) as Box<dyn Renderable + Send>;
+            let text = |s: &str| Box::new(Text::new(s)) as Box<dyn Renderable>;
             [
                 Panel::new(text("hi")).style("on blue"),
                 Panel::new(text("hi\nthere"))
@@ -556,7 +556,7 @@ fn build(name: &str) -> String {
             ] {
                 let mut options = console.options();
                 options.justify = justify;
-                let renderables: [Box<dyn Renderable + Send>; 3] = [
+                let renderables: [Box<dyn Renderable>; 3] = [
                     Box::new(Panel::fit(Box::new(Text::new("hi")))),
                     Box::new(small_table()),
                     Box::new(Panel::new(Box::new(Text::new("wide")))),

@@ -15,7 +15,7 @@
 //! ([`Spinner::with_text`]) or as any renderable ([`Spinner::renderable`],
 //! upstream's `Table.grid` of frame and renderable), and a frame style.
 
-use std::cell::Cell;
+use crate::sync_cell::SyncCell;
 use std::sync::{Arc, Mutex};
 
 use crate::console::{Console, ConsoleOptions};
@@ -34,15 +34,15 @@ pub struct Spinner {
     text: Option<Box<Text>>,
     /// Upstream's `text` when it is neither a `str` nor a `Text`: shown in a
     /// grid beside the frame. Shared so a table cell can render it.
-    renderable: Option<Arc<Mutex<Box<dyn Renderable + Send>>>>,
+    renderable: Option<Arc<Mutex<Box<dyn Renderable>>>>,
     style: Option<StyleType>,
-    speed: Cell<f64>,
+    speed: SyncCell<f64>,
     /// Upstream's `start_time`: set by the first render.
-    start_time: Cell<Option<f64>>,
+    start_time: SyncCell<Option<f64>>,
     /// Upstream's `frame_no_offset`, carried across a speed change.
-    frame_no_offset: Cell<f64>,
+    frame_no_offset: SyncCell<f64>,
     /// Upstream's `_update_speed`: a pending speed (0.0 = none).
-    update_speed: Cell<f64>,
+    update_speed: SyncCell<f64>,
 }
 
 /// Console markup as upstream's `Text.from_markup(text)`; malformed markup is
@@ -75,10 +75,10 @@ impl Spinner {
             text: None,
             renderable: None,
             style: None,
-            speed: Cell::new(1.0),
-            start_time: Cell::new(None),
-            frame_no_offset: Cell::new(0.0),
-            update_speed: Cell::new(0.0),
+            speed: SyncCell::new(1.0),
+            start_time: SyncCell::new(None),
+            frame_no_offset: SyncCell::new(0.0),
+            update_speed: SyncCell::new(0.0),
         }
     }
 
@@ -108,7 +108,7 @@ impl Spinner {
     /// Any renderable after the frame (upstream's `text=` given another
     /// renderable): the frame and the renderable are laid out in a
     /// `Table.grid(padding=1)`.
-    pub fn renderable(self, renderable: Box<dyn Renderable + Send>) -> Self {
+    pub fn renderable(self, renderable: Box<dyn Renderable>) -> Self {
         self.content(&SpinnerText::Renderable(Arc::new(Mutex::new(renderable))))
     }
 
@@ -199,7 +199,7 @@ impl Spinner {
     /// `render` returns a `Table.grid(padding=1)` of the frame and the
     /// renderable set with [`renderable`](Self::renderable), and the
     /// assembled text otherwise.
-    pub fn render_renderable(&self, time: f64) -> Box<dyn Renderable + Send> {
+    pub fn render_renderable(&self, time: f64) -> Box<dyn Renderable> {
         let Some(renderable) = &self.renderable else {
             return Box::new(self.render(time));
         };
@@ -243,11 +243,11 @@ impl Spinner {
 pub(crate) enum SpinnerText {
     Markup(String),
     Text(Text),
-    Renderable(Arc<Mutex<Box<dyn Renderable + Send>>>),
+    Renderable(Arc<Mutex<Box<dyn Renderable>>>),
 }
 
 /// A spinner's trailing renderable as a table cell.
-struct Shared(Arc<Mutex<Box<dyn Renderable + Send>>>);
+struct Shared(Arc<Mutex<Box<dyn Renderable>>>);
 
 impl Renderable for Shared {
     fn rich_render(&self, console: &Console, options: &ConsoleOptions) -> Vec<Segment> {

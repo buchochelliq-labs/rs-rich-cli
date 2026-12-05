@@ -47,7 +47,7 @@ fn style(definition: &str) -> Style {
     Style::parse(definition).unwrap()
 }
 
-fn text(plain: &str) -> Box<dyn Renderable + Send> {
+fn text(plain: &str) -> Box<dyn Renderable> {
     Box::new(Text::new(plain))
 }
 
