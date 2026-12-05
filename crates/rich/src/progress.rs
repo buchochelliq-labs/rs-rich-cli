@@ -17,7 +17,7 @@
 //! `transient` and `disable` apply to the live display; [`LiveProgress::wrap_read`]
 //! and [`LiveProgress::open`] port `wrap_file` and `open`.
 
-use crate::sync_cell::lock;
+use crate::render_state::lock;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 

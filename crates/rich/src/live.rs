@@ -25,7 +25,7 @@
 //! nested display's refresh redraws the first. A nested display prints its
 //! renderable once, when it stops, unless it is transient.
 
-use crate::sync_cell::SyncCell;
+use crate::render_state::AtomicShape;
 use std::any::Any;
 use std::io::Write;
 use std::panic::{self, AssertUnwindSafe};
@@ -352,7 +352,7 @@ impl Renderable for FrameContent<'_> {
 struct FrameRender<'a> {
     content: FrameContent<'a>,
     vertical_overflow: VerticalOverflow,
-    shape: SyncCell<(usize, usize)>,
+    shape: AtomicShape,
 }
 
 impl Renderable for FrameRender<'_> {
@@ -364,7 +364,7 @@ impl Renderable for FrameRender<'_> {
             console,
             options,
         );
-        self.shape.set(shape);
+        self.shape.set(Some(shape));
         segments
     }
 
@@ -390,10 +390,10 @@ fn render_frame(
             stash: Mutex::new(None),
         },
         vertical_overflow,
-        shape: SyncCell::new((0, 0)),
+        shape: AtomicShape::none(),
     };
     let live = console.render_to_string(&render);
-    let shape = render.shape.get();
+    let shape = render.shape.get().unwrap_or((0, 0));
     (
         live,
         shape,

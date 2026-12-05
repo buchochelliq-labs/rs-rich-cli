@@ -467,7 +467,7 @@ pub struct Console {
     base_style: Style,
     /// Registered highlighters. Shared (`Arc`) so a [`Clone`] of the console
     /// keeps them; each is behind a lock so the console is `Sync`.
-    highlighters: Vec<std::sync::Arc<dyn Highlighter + Send + Sync>>,
+    highlighters: Vec<std::sync::Arc<dyn Highlighter>>,
     /// Upstream's `Console(markup=…)`: whether printed strings are parsed as
     /// console markup.
     markup: bool,
@@ -511,20 +511,6 @@ pub struct Console {
 /// A console's live stack, shared by its clones.
 type LiveStack =
     std::sync::Arc<std::sync::Mutex<Vec<std::sync::Arc<dyn std::any::Any + Send + Sync>>>>;
-
-/// A `Send`-only highlighter behind a lock, so it can be shared by a `Sync`
-/// console.
-struct LockedHighlighter(std::sync::Mutex<Box<dyn Highlighter + Send>>);
-
-impl Highlighter for LockedHighlighter {
-    fn highlight(&self, text: &mut Text) {
-        let highlighter = self
-            .0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        highlighter.highlight(text);
-    }
-}
 
 /// `NoAltScreen("Alt screen must be enabled to call update_screen")`.
 fn no_alt_screen() -> crate::errors::RichError {
@@ -928,13 +914,11 @@ impl Console {
     }
 
     /// Register a highlighter. **The core plugin seam** — see docs/PLUGINS.md.
-    /// The highlighter must be `Send` so a [`Console`](Console) can move to a
-    /// background thread (e.g. an auto-refreshing [`Live`](crate::live::Live)).
-    pub fn add_highlighter(&mut self, highlighter: Box<dyn Highlighter + Send>) {
-        self.highlighters
-            .push(std::sync::Arc::new(LockedHighlighter(
-                std::sync::Mutex::new(highlighter),
-            )));
+    /// [`Highlighter`] is `Send + Sync`, so the console (and its clones,
+    /// which share it) can be used from other threads, an auto-refreshing
+    /// [`Live`](crate::live::Live) among them, without a lock around it.
+    pub fn add_highlighter(&mut self, highlighter: Box<dyn Highlighter>) {
+        self.highlighters.push(std::sync::Arc::from(highlighter));
     }
 
     /// The default render options for this console (full width, no height).

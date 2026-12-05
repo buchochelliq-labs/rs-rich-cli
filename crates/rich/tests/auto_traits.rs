@@ -28,7 +28,7 @@ use rich::panel::Panel;
 use rich::pretty::{Pretty, PrettyValue};
 use rich::progress::{Progress, ProgressColumn, Task, TaskUpdate};
 use rich::progress_bar::ProgressBar;
-use rich::protocol::{CodeHighlighting, HighlightError, HighlightedCode, Renderable};
+use rich::protocol::{CodeHighlighting, HighlightError, HighlightedCode, Highlighter, Renderable};
 use rich::region::Region;
 use rich::rule::Rule;
 use rich::screen::Screen;
@@ -88,8 +88,9 @@ const _: () = {
 };
 
 // Send + Sync: every renderable. `Renderable` is `Send + Sync` (#952 item
-// 13), so this holds for any type that implements it, the wrappers and the
-// animated renderables included; listed here so losing it names the type.
+// 13), as `Highlighter` is, so this holds for any type that implements it,
+// the wrappers and the animated renderables included; listed here so losing
+// it names the type.
 const _: () = {
     send_sync::<Progress>();
     send_sync::<ProgressColumn>();
@@ -110,6 +111,7 @@ const _: () = {
     send_sync::<Segments>();
     send_sync::<SegmentLines>();
     send_sync::<Box<dyn Renderable>>();
+    send_sync::<Box<dyn Highlighter>>();
     send_sync::<std::sync::Arc<dyn Renderable>>();
 };
 

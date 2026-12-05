@@ -711,7 +711,7 @@ enum Source {
 /// A renderable that pretty prints a value. Mirrors `rich.pretty.Pretty`.
 pub struct Pretty {
     source: Source,
-    highlighter: Box<dyn Highlighter + Send + Sync>,
+    highlighter: Box<dyn Highlighter>,
     indent_size: usize,
     justify: Option<Justify>,
     overflow: Option<Overflow>,
@@ -764,7 +764,7 @@ impl Pretty {
 
     /// The highlighter applied to the repr (upstream `highlighter`, default
     /// [`ReprHighlighter`]).
-    pub fn highlighter(mut self, highlighter: impl Highlighter + Send + Sync + 'static) -> Self {
+    pub fn highlighter(mut self, highlighter: impl Highlighter + 'static) -> Self {
         self.highlighter = Box::new(highlighter);
         self
     }

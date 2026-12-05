@@ -9,7 +9,7 @@
 //! Content taller than the screen is cropped, ended with an ellipsis line
 //! (the default) or left visible, per [`VerticalOverflow`].
 
-use crate::sync_cell::SyncCell;
+use crate::render_state::AtomicShape;
 
 use crate::console::{Console, ConsoleOptions, Justify, Overflow};
 use crate::control::{Control, ControlType};
@@ -39,7 +39,7 @@ pub struct LiveRender {
     style: Option<Style>,
     vertical_overflow: VerticalOverflow,
     /// `(width, height)` of the last render, or `None` before the first.
-    shape: SyncCell<Option<(usize, usize)>>,
+    shape: AtomicShape,
 }
 
 impl LiveRender {
@@ -50,7 +50,7 @@ impl LiveRender {
             renderable,
             style: None,
             vertical_overflow: VerticalOverflow::Ellipsis,
-            shape: SyncCell::new(None),
+            shape: AtomicShape::none(),
         }
     }
 

@@ -57,14 +57,15 @@
 //!
 //! ## Threads
 //!
-//! [`Renderable`] has `Send + Sync` as supertraits, so every renderable is
-//! `Send` and `Sync`: [`Text`], [`Segment`], [`Table`], [`Tree`], the
-//! renderables that wrap another one ([`Panel`], [`Padding`], [`Align`],
-//! [`VerticalCenter`], [`Constrain`], [`Styled`], [`Layout`], [`Screen`],
-//! [`LiveRender`]), which hold a plain `Box<dyn Renderable>`, and the
-//! animated ones ([`Progress`], [`Status`], [`Spinner`]), whose render-time
-//! state sits behind a lock. [`Console`], [`Style`], [`Color`] and [`Theme`]
-//! are `Send` and `Sync` too; [`LogRender`] is `Send` only.
+//! [`Renderable`] and [`Highlighter`] have `Send + Sync` as supertraits,
+//! so every renderable and highlighter is `Send` and `Sync`: [`Text`],
+//! [`Segment`], [`Table`], [`Tree`], the renderables that wrap another one
+//! ([`Panel`], [`Padding`], [`Align`], [`VerticalCenter`], [`Constrain`],
+//! [`Styled`], [`Layout`], [`Screen`], [`LiveRender`]), which hold a plain
+//! `Box<dyn Renderable>`, and the animated ones ([`Progress`], [`Status`],
+//! [`Spinner`]), whose render-time state is atomic or behind a lock.
+//! [`Console`], [`Style`], [`Color`] and [`Theme`] are `Send` and `Sync`
+//! too; [`LogRender`] is `Send` only.
 //! `tests/auto_traits.rs` asserts this at compile time, so losing either
 //! trait on a type is caught as a breaking change.
 //!
@@ -115,6 +116,7 @@ pub mod protocol;
 mod pyformat;
 pub mod ratio;
 pub mod region;
+mod render_state;
 mod repr_patterns;
 pub mod rule;
 pub mod scope;
@@ -126,7 +128,6 @@ pub mod status;
 pub mod style;
 pub mod styled;
 pub mod svg;
-mod sync_cell;
 #[cfg(feature = "code")]
 pub mod syntax;
 pub mod table;
