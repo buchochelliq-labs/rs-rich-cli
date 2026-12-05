@@ -4872,7 +4872,7 @@ pub fn rich_interact::plugin::PluginView::start(&mut self, &rich_interact::compo
 pub fn rich_interact::plugin::PluginView::tick(&self) -> core::option::Option<core::time::Duration>
 impl core::marker::Freeze for rich_interact::plugin::PluginView
 impl core::marker::Send for rich_interact::plugin::PluginView
-impl !core::marker::Sync for rich_interact::plugin::PluginView
+impl core::marker::Sync for rich_interact::plugin::PluginView
 impl core::marker::Unpin for rich_interact::plugin::PluginView
 impl core::marker::UnsafeUnpin for rich_interact::plugin::PluginView
 impl !core::panic::unwind_safe::RefUnwindSafe for rich_interact::plugin::PluginView
@@ -7517,7 +7517,7 @@ pub fn rich_interact::plugin::PluginView::start(&mut self, &rich_interact::compo
 pub fn rich_interact::plugin::PluginView::tick(&self) -> core::option::Option<core::time::Duration>
 impl core::marker::Freeze for rich_interact::plugin::PluginView
 impl core::marker::Send for rich_interact::plugin::PluginView
-impl !core::marker::Sync for rich_interact::plugin::PluginView
+impl core::marker::Sync for rich_interact::plugin::PluginView
 impl core::marker::Unpin for rich_interact::plugin::PluginView
 impl core::marker::UnsafeUnpin for rich_interact::plugin::PluginView
 impl !core::panic::unwind_safe::RefUnwindSafe for rich_interact::plugin::PluginView

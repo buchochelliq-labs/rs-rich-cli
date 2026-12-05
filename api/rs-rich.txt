@@ -487,7 +487,7 @@ impl<'a> !core::panic::unwind_safe::RefUnwindSafe for rich::console::PrintObject
 impl<'a> !core::panic::unwind_safe::UnwindSafe for rich::console::PrintObject<'a>
 pub struct rich::console::Console
 impl rich::console::Console
-pub fn rich::console::Console::add_highlighter(&mut self, alloc::boxed::Box<(dyn rich::protocol::Highlighter + core::marker::Send)>)
+pub fn rich::console::Console::add_highlighter(&mut self, alloc::boxed::Box<dyn rich::protocol::Highlighter>)
 pub fn rich::console::Console::ascii_only(&self) -> bool
 pub fn rich::console::Console::base_style(&self) -> &rich::style::Style
 pub fn rich::console::Console::begin_capture(&self)
@@ -821,8 +821,8 @@ pub fn rich::console::RenderStrOptions<'a>::clone(&self) -> rich::console::Rende
 impl<'a> core::default::Default for rich::console::RenderStrOptions<'a>
 pub fn rich::console::RenderStrOptions<'a>::default() -> rich::console::RenderStrOptions<'a>
 impl<'a> core::marker::Freeze for rich::console::RenderStrOptions<'a>
-impl<'a> !core::marker::Send for rich::console::RenderStrOptions<'a>
-impl<'a> !core::marker::Sync for rich::console::RenderStrOptions<'a>
+impl<'a> core::marker::Send for rich::console::RenderStrOptions<'a>
+impl<'a> core::marker::Sync for rich::console::RenderStrOptions<'a>
 impl<'a> core::marker::Unpin for rich::console::RenderStrOptions<'a>
 impl<'a> core::marker::UnsafeUnpin for rich::console::RenderStrOptions<'a>
 impl<'a> !core::panic::unwind_safe::RefUnwindSafe for rich::console::RenderStrOptions<'a>
@@ -1945,7 +1945,7 @@ impl rich::pretty::Pretty
 pub fn rich::pretty::Pretty::compact(&impl core::fmt::Debug) -> Self
 pub fn rich::pretty::Pretty::expand_all(self, bool) -> Self
 pub fn rich::pretty::Pretty::from_value(rich::pretty::PrettyValue) -> Self
-pub fn rich::pretty::Pretty::highlighter(self, impl rich::protocol::Highlighter + core::marker::Send + core::marker::Sync + 'static) -> Self
+pub fn rich::pretty::Pretty::highlighter(self, impl rich::protocol::Highlighter + 'static) -> Self
 pub fn rich::pretty::Pretty::indent_guides(self, bool) -> Self
 pub fn rich::pretty::Pretty::indent_size(self, usize) -> Self
 pub fn rich::pretty::Pretty::insert_line(self, bool) -> Self
@@ -2221,8 +2221,8 @@ impl core::marker::Send for rich::progress::SpinnerColumn
 impl core::marker::Sync for rich::progress::SpinnerColumn
 impl core::marker::Unpin for rich::progress::SpinnerColumn
 impl core::marker::UnsafeUnpin for rich::progress::SpinnerColumn
-impl core::panic::unwind_safe::RefUnwindSafe for rich::progress::SpinnerColumn
-impl core::panic::unwind_safe::UnwindSafe for rich::progress::SpinnerColumn
+impl !core::panic::unwind_safe::RefUnwindSafe for rich::progress::SpinnerColumn
+impl !core::panic::unwind_safe::UnwindSafe for rich::progress::SpinnerColumn
 pub struct rich::progress::Task
 impl rich::progress::Task
 pub fn rich::progress::Task::completed(&self) -> f64
@@ -2741,7 +2741,7 @@ pub fn rich::console::Console::region_sink(&self) -> core::option::Option<&dyn r
 pub fn rich::console::Console::set_region_sink(&mut self, core::option::Option<alloc::sync::Arc<dyn rich::protocol::RegionSink>>)
 pub trait rich::protocol::FenceRenderer: core::marker::Send + core::marker::Sync
 pub fn rich::protocol::FenceRenderer::render_fence(&self, &str, &str, &rich::console::Console, &rich::console::ConsoleOptions) -> core::option::Option<alloc::vec::Vec<rich::segment::Segment>>
-pub trait rich::protocol::Highlighter
+pub trait rich::protocol::Highlighter: core::marker::Send + core::marker::Sync
 pub fn rich::protocol::Highlighter::highlight(&self, &mut rich::text::Text)
 pub fn rich::protocol::Highlighter::highlighted(&self, &rich::text::Text) -> rich::text::Text
 impl rich::protocol::Highlighter for rich::highlighter::ISO8601Highlighter
@@ -3241,8 +3241,8 @@ impl core::marker::Send for rich::spinner::Spinner
 impl core::marker::Sync for rich::spinner::Spinner
 impl core::marker::Unpin for rich::spinner::Spinner
 impl core::marker::UnsafeUnpin for rich::spinner::Spinner
-impl core::panic::unwind_safe::RefUnwindSafe for rich::spinner::Spinner
-impl core::panic::unwind_safe::UnwindSafe for rich::spinner::Spinner
+impl !core::panic::unwind_safe::RefUnwindSafe for rich::spinner::Spinner
+impl !core::panic::unwind_safe::UnwindSafe for rich::spinner::Spinner
 pub fn rich::spinner::spinner_frames(&str) -> core::option::Option<(f64, &'static [&'static str])>
 pub fn rich::spinner::spinner_names() -> &'static [&'static str]
 pub mod rich::status
@@ -3290,8 +3290,8 @@ impl core::marker::Send for rich::status::Status
 impl core::marker::Sync for rich::status::Status
 impl core::marker::Unpin for rich::status::Status
 impl core::marker::UnsafeUnpin for rich::status::Status
-impl core::panic::unwind_safe::RefUnwindSafe for rich::status::Status
-impl core::panic::unwind_safe::UnwindSafe for rich::status::Status
+impl !core::panic::unwind_safe::RefUnwindSafe for rich::status::Status
+impl !core::panic::unwind_safe::UnwindSafe for rich::status::Status
 pub mod rich::style
 #[non_exhaustive] pub enum rich::style::MetaValue
 pub rich::style::MetaValue::Bool(bool)
@@ -4706,7 +4706,7 @@ impl !core::panic::unwind_safe::RefUnwindSafe for rich::columns::Columns
 impl !core::panic::unwind_safe::UnwindSafe for rich::columns::Columns
 pub struct rich::Console
 impl rich::console::Console
-pub fn rich::console::Console::add_highlighter(&mut self, alloc::boxed::Box<(dyn rich::protocol::Highlighter + core::marker::Send)>)
+pub fn rich::console::Console::add_highlighter(&mut self, alloc::boxed::Box<dyn rich::protocol::Highlighter>)
 pub fn rich::console::Console::ascii_only(&self) -> bool
 pub fn rich::console::Console::base_style(&self) -> &rich::style::Style
 pub fn rich::console::Console::begin_capture(&self)
@@ -5556,7 +5556,7 @@ impl rich::pretty::Pretty
 pub fn rich::pretty::Pretty::compact(&impl core::fmt::Debug) -> Self
 pub fn rich::pretty::Pretty::expand_all(self, bool) -> Self
 pub fn rich::pretty::Pretty::from_value(rich::pretty::PrettyValue) -> Self
-pub fn rich::pretty::Pretty::highlighter(self, impl rich::protocol::Highlighter + core::marker::Send + core::marker::Sync + 'static) -> Self
+pub fn rich::pretty::Pretty::highlighter(self, impl rich::protocol::Highlighter + 'static) -> Self
 pub fn rich::pretty::Pretty::indent_guides(self, bool) -> Self
 pub fn rich::pretty::Pretty::indent_size(self, usize) -> Self
 pub fn rich::pretty::Pretty::insert_line(self, bool) -> Self
@@ -5721,8 +5721,8 @@ pub fn rich::console::RenderStrOptions<'a>::clone(&self) -> rich::console::Rende
 impl<'a> core::default::Default for rich::console::RenderStrOptions<'a>
 pub fn rich::console::RenderStrOptions<'a>::default() -> rich::console::RenderStrOptions<'a>
 impl<'a> core::marker::Freeze for rich::console::RenderStrOptions<'a>
-impl<'a> !core::marker::Send for rich::console::RenderStrOptions<'a>
-impl<'a> !core::marker::Sync for rich::console::RenderStrOptions<'a>
+impl<'a> core::marker::Send for rich::console::RenderStrOptions<'a>
+impl<'a> core::marker::Sync for rich::console::RenderStrOptions<'a>
 impl<'a> core::marker::Unpin for rich::console::RenderStrOptions<'a>
 impl<'a> core::marker::UnsafeUnpin for rich::console::RenderStrOptions<'a>
 impl<'a> !core::panic::unwind_safe::RefUnwindSafe for rich::console::RenderStrOptions<'a>
@@ -5891,8 +5891,8 @@ impl core::marker::Send for rich::spinner::Spinner
 impl core::marker::Sync for rich::spinner::Spinner
 impl core::marker::Unpin for rich::spinner::Spinner
 impl core::marker::UnsafeUnpin for rich::spinner::Spinner
-impl core::panic::unwind_safe::RefUnwindSafe for rich::spinner::Spinner
-impl core::panic::unwind_safe::UnwindSafe for rich::spinner::Spinner
+impl !core::panic::unwind_safe::RefUnwindSafe for rich::spinner::Spinner
+impl !core::panic::unwind_safe::UnwindSafe for rich::spinner::Spinner
 pub struct rich::SpinnerColumn
 impl rich::progress::SpinnerColumn
 pub fn rich::progress::SpinnerColumn::new(&str, impl core::convert::Into<alloc::string::String>) -> Self
@@ -5903,8 +5903,8 @@ impl core::marker::Send for rich::progress::SpinnerColumn
 impl core::marker::Sync for rich::progress::SpinnerColumn
 impl core::marker::Unpin for rich::progress::SpinnerColumn
 impl core::marker::UnsafeUnpin for rich::progress::SpinnerColumn
-impl core::panic::unwind_safe::RefUnwindSafe for rich::progress::SpinnerColumn
-impl core::panic::unwind_safe::UnwindSafe for rich::progress::SpinnerColumn
+impl !core::panic::unwind_safe::RefUnwindSafe for rich::progress::SpinnerColumn
+impl !core::panic::unwind_safe::UnwindSafe for rich::progress::SpinnerColumn
 pub struct rich::Status
 impl rich::status::Status
 pub fn rich::status::Status::from_renderable(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
@@ -5931,8 +5931,8 @@ impl core::marker::Send for rich::status::Status
 impl core::marker::Sync for rich::status::Status
 impl core::marker::Unpin for rich::status::Status
 impl core::marker::UnsafeUnpin for rich::status::Status
-impl core::panic::unwind_safe::RefUnwindSafe for rich::status::Status
-impl core::panic::unwind_safe::UnwindSafe for rich::status::Status
+impl !core::panic::unwind_safe::RefUnwindSafe for rich::status::Status
+impl !core::panic::unwind_safe::UnwindSafe for rich::status::Status
 pub struct rich::Style
 impl rich::style::Style
 pub fn rich::style::Style::ansi_codes(&self, rich::color::ColorSystem) -> alloc::string::String
@@ -6573,7 +6573,7 @@ pub fn rich::CustomProgressColumn::render(&self, &rich::progress::Task) -> rich:
 pub fn rich::CustomProgressColumn::table_column(&self) -> rich::table::ColumnOptions
 pub trait rich::FenceRenderer: core::marker::Send + core::marker::Sync
 pub fn rich::FenceRenderer::render_fence(&self, &str, &str, &rich::console::Console, &rich::console::ConsoleOptions) -> core::option::Option<alloc::vec::Vec<rich::segment::Segment>>
-pub trait rich::Highlighter
+pub trait rich::Highlighter: core::marker::Send + core::marker::Sync
 pub fn rich::Highlighter::highlight(&self, &mut rich::text::Text)
 pub fn rich::Highlighter::highlighted(&self, &rich::text::Text) -> rich::text::Text
 impl rich::protocol::Highlighter for rich::highlighter::ISO8601Highlighter

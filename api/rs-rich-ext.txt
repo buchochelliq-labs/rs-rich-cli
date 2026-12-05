@@ -9621,7 +9621,7 @@ pub fn alloc::sync::Arc<T>::inspect_methods(&self) -> &'static [rich_ext::inspec
 pub fn alloc::sync::Arc<T>::inspect_record(&self, usize) -> rich_ext::inspect::Record
 pub fn alloc::sync::Arc<T>::inspect_type(&self) -> rich_ext::inspect::TypeInfo
 pub fn rich_ext::inspect::clean_doc(&str) -> alloc::string::String
-pub fn rich_ext::inspect::inspect(&(dyn rich_ext::inspect::Inspectable + core::marker::Sync), rich_ext::inspect::InspectOptions)
+pub fn rich_ext::inspect::inspect(&dyn rich_ext::inspect::Inspectable, rich_ext::inspect::InspectOptions)
 pub mod rich_ext::json
 pub struct rich_ext::json::EscapeSafeJson
 impl rich_ext::json::EscapeSafeJson
@@ -9983,7 +9983,7 @@ pub struct rich_ext::log_handler::RichHandler
 impl rich_ext::log_handler::RichHandler
 pub fn rich_ext::log_handler::RichHandler::emit_event(&self, &rich_ext::event::StructuredEvent)
 pub fn rich_ext::log_handler::RichHandler::enable_link_path(self, bool) -> Self
-pub fn rich_ext::log_handler::RichHandler::highlighter(self, core::option::Option<alloc::boxed::Box<(dyn rich::protocol::Highlighter + core::marker::Send + core::marker::Sync)>>) -> Self
+pub fn rich_ext::log_handler::RichHandler::highlighter(self, core::option::Option<alloc::boxed::Box<dyn rich::protocol::Highlighter>>) -> Self
 pub fn rich_ext::log_handler::RichHandler::hyperlinker(self, rich_ext::hyperlink::Hyperlinker) -> Self
 pub fn rich_ext::log_handler::RichHandler::keywords<I, S>(self, I) -> Self where I: core::iter::traits::collect::IntoIterator<Item = S>, S: core::convert::Into<alloc::string::String>
 pub fn rich_ext::log_handler::RichHandler::level_text(rich_ext::event::Severity) -> rich::text::Text
@@ -13023,7 +13023,7 @@ pub fn rich_ext::registry::ExtensionRegistry::new() -> Self
 pub fn rich_ext::registry::ExtensionRegistry::plugins(&self) -> &[rich_ext::registry::RegisteredPlugin]
 pub fn rich_ext::registry::ExtensionRegistry::provided_by(&self, &rich_plugin_api::Capability) -> core::option::Option<&str>
 pub fn rich_ext::registry::ExtensionRegistry::register_code_highlighter(&mut self, &str, alloc::sync::Arc<dyn rich::protocol::CodeHighlighter>) -> core::result::Result<(), rich_plugin_api::PluginError>
-pub fn rich_ext::registry::ExtensionRegistry::register_highlighter<F>(&mut self, F) -> &mut Self where F: core::ops::function::Fn() -> alloc::boxed::Box<(dyn rich::protocol::Highlighter + core::marker::Send)> + core::marker::Send + core::marker::Sync + 'static
+pub fn rich_ext::registry::ExtensionRegistry::register_highlighter<F>(&mut self, F) -> &mut Self where F: core::ops::function::Fn() -> alloc::boxed::Box<dyn rich::protocol::Highlighter> + core::marker::Send + core::marker::Sync + 'static
 pub fn rich_ext::registry::ExtensionRegistry::register_transform(&mut self, &str, alloc::sync::Arc<dyn rich_plugin_api::TextTransform>) -> core::result::Result<(), rich_plugin_api::PluginError>
 pub fn rich_ext::registry::ExtensionRegistry::renderer(&self, &str) -> core::option::Option<alloc::sync::Arc<dyn rich_plugin_api::SourceRenderer>>
 pub fn rich_ext::registry::ExtensionRegistry::set_default_code_highlighter(&mut self, &str, core::option::Option<&str>) -> core::result::Result<(), rich_ext::registry::HighlighterChoiceError>
@@ -16487,7 +16487,7 @@ pub fn rich_ext::registry::ExtensionRegistry::new() -> Self
 pub fn rich_ext::registry::ExtensionRegistry::plugins(&self) -> &[rich_ext::registry::RegisteredPlugin]
 pub fn rich_ext::registry::ExtensionRegistry::provided_by(&self, &rich_plugin_api::Capability) -> core::option::Option<&str>
 pub fn rich_ext::registry::ExtensionRegistry::register_code_highlighter(&mut self, &str, alloc::sync::Arc<dyn rich::protocol::CodeHighlighter>) -> core::result::Result<(), rich_plugin_api::PluginError>
-pub fn rich_ext::registry::ExtensionRegistry::register_highlighter<F>(&mut self, F) -> &mut Self where F: core::ops::function::Fn() -> alloc::boxed::Box<(dyn rich::protocol::Highlighter + core::marker::Send)> + core::marker::Send + core::marker::Sync + 'static
+pub fn rich_ext::registry::ExtensionRegistry::register_highlighter<F>(&mut self, F) -> &mut Self where F: core::ops::function::Fn() -> alloc::boxed::Box<dyn rich::protocol::Highlighter> + core::marker::Send + core::marker::Sync + 'static
 pub fn rich_ext::registry::ExtensionRegistry::register_transform(&mut self, &str, alloc::sync::Arc<dyn rich_plugin_api::TextTransform>) -> core::result::Result<(), rich_plugin_api::PluginError>
 pub fn rich_ext::registry::ExtensionRegistry::renderer(&self, &str) -> core::option::Option<alloc::sync::Arc<dyn rich_plugin_api::SourceRenderer>>
 pub fn rich_ext::registry::ExtensionRegistry::set_default_code_highlighter(&mut self, &str, core::option::Option<&str>) -> core::result::Result<(), rich_ext::registry::HighlighterChoiceError>
@@ -16557,7 +16557,7 @@ pub struct rich_ext::RichHandler
 impl rich_ext::log_handler::RichHandler
 pub fn rich_ext::log_handler::RichHandler::emit_event(&self, &rich_ext::event::StructuredEvent)
 pub fn rich_ext::log_handler::RichHandler::enable_link_path(self, bool) -> Self
-pub fn rich_ext::log_handler::RichHandler::highlighter(self, core::option::Option<alloc::boxed::Box<(dyn rich::protocol::Highlighter + core::marker::Send + core::marker::Sync)>>) -> Self
+pub fn rich_ext::log_handler::RichHandler::highlighter(self, core::option::Option<alloc::boxed::Box<dyn rich::protocol::Highlighter>>) -> Self
 pub fn rich_ext::log_handler::RichHandler::hyperlinker(self, rich_ext::hyperlink::Hyperlinker) -> Self
 pub fn rich_ext::log_handler::RichHandler::keywords<I, S>(self, I) -> Self where I: core::iter::traits::collect::IntoIterator<Item = S>, S: core::convert::Into<alloc::string::String>
 pub fn rich_ext::log_handler::RichHandler::level_text(rich_ext::event::Severity) -> rich::text::Text
@@ -16637,5 +16637,5 @@ pub trait rich_ext::RichRecord
 pub fn rich_ext::RichRecord::rich_presentation(&self) -> rich_ext::derive::Presentation
 pub fn rich_ext::RichRecord::rich_record(&self) -> (core::option::Option<alloc::string::String>, alloc::vec::Vec<rich_ext::derive::Field>)
 pub fn rich_ext::extended_theme() -> rich::theme::Theme
-pub fn rich_ext::inspect(&(dyn rich_ext::inspect::Inspectable + core::marker::Sync), rich_ext::inspect::InspectOptions)
+pub fn rich_ext::inspect(&dyn rich_ext::inspect::Inspectable, rich_ext::inspect::InspectOptions)
 pub fn rich_ext::install_defaults(&mut rich::console::Console)
