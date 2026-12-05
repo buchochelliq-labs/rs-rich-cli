@@ -300,6 +300,20 @@ impl Marketplace {
         Marketplace { files, transport }
     }
 
+    /// Point version `at` of `id`'s listing at `body` instead: the listing
+    /// is rewritten with its hash and size, so it verifies as signed.
+    pub fn replace_artifact(&mut self, id: &str, at: usize, body: Vec<u8>) {
+        let path = format!("packages/{id}.json");
+        let file = &mut self.files.iter_mut().find(|(p, _)| *p == path).unwrap().1;
+        let mut listing: Value = serde_json::from_slice(file).unwrap();
+        let artifact = &mut listing["versions"][at]["artifact"];
+        artifact["sha256"] = json!(sha256(&body));
+        artifact["size"] = json!(body.len());
+        let url = artifact["url"].as_str().unwrap().to_string();
+        *file = serde_json::to_vec_pretty(&listing).unwrap();
+        self.transport.insert(url, body);
+    }
+
     pub fn listing(&self, id: &str) -> &[u8] {
         let path = format!("packages/{id}.json");
         &self.files.iter().find(|(p, _)| *p == path).unwrap().1

@@ -58,14 +58,14 @@ fn a_good_install_resolves_downloads_checks_and_locks() {
     // 0.4.0 has a capability kind this host does not know, 0.3.0 needs ABI 2
     // and 0.2.1 is yanked: 0.2.0 is the newest candidate.
     let version = resolve(&listing, &host(), &Request::Newest).unwrap();
-    assert_eq!(version.version.to_string(), "0.2.0");
+    assert_eq!(version.version().to_string(), "0.2.0");
 
     let root = temp_dir("good");
     let installer = Installer::new(&root, market.transport.clone(), host());
-    let entry = installer.install(&index, &listing, version, now()).unwrap();
-    assert_eq!(entry.path, "shout/shout-0.2.0.wasm");
-    assert_eq!(entry.index_serial, SERIAL);
-    assert_eq!(installer.load("shout").unwrap(), shout_wasm("0.2.0"));
+    let entry = installer.install(&index, version, now()).unwrap();
+    assert_eq!(entry.path(), "shout/shout-0.2.0.wasm");
+    assert_eq!(entry.index_serial(), SERIAL);
+    assert_eq!(installer.dir().load("shout").unwrap(), shout_wasm("0.2.0"));
 
     // The lockfile records it, and reads back the same.
     let lock = Lockfile::load(&root.join(LOCKFILE_NAME)).unwrap();
@@ -76,10 +76,10 @@ fn a_good_install_resolves_downloads_checks_and_locks() {
     for id in ["status", "solarized"] {
         let listing = index.read_listing(id, market.listing(id)).unwrap();
         let version = resolve(&listing, &host(), &Request::Newest).unwrap();
-        installer.install(&index, &listing, version, now()).unwrap();
-        installer.load(id).unwrap();
+        installer.install(&index, version, now()).unwrap();
+        installer.dir().load(id).unwrap();
     }
-    assert_eq!(installer.lockfile().unwrap().entries().count(), 3);
+    assert_eq!(installer.dir().lockfile().unwrap().entries().count(), 3);
 
     // Nothing is left behind but the files and the lockfile.
     let mut names: Vec<_> = fs::read_dir(root.join("shout"))
@@ -89,10 +89,10 @@ fn a_good_install_resolves_downloads_checks_and_locks() {
     names.sort();
     assert_eq!(names, ["shout-0.2.0.wasm"]);
 
-    installer.remove("shout").unwrap();
+    installer.dir().remove("shout").unwrap();
     assert!(!root.join("shout").exists());
     assert!(matches!(
-        installer.load("shout"),
+        installer.dir().load("shout"),
         Err(LockfileError::NotInstalled(_))
     ));
 }
@@ -109,10 +109,10 @@ fn a_bad_hash_installs_nothing() {
     // The same size, other bytes.
     let mut body = shout_wasm("0.2.0");
     *body.last_mut().unwrap() ^= 1;
-    let transport = MemoryTransport::new().with(version.artifact.url.clone(), body);
+    let transport = MemoryTransport::new().with(version.artifact().url().to_string(), body);
     let root = temp_dir("bad-hash");
     let error = Installer::new(&root, transport, host())
-        .install(&index, &listing, version, now())
+        .install(&index, version, now())
         .unwrap_err();
     assert!(
         matches!(error, InstallError::HashMismatch { .. }),
@@ -130,7 +130,7 @@ fn the_declared_size_bounds_the_download() {
         .read_listing("shout", market.listing("shout"))
         .unwrap();
     let version = resolve(&listing, &host(), &exact("0.2.0")).unwrap();
-    let url = version.artifact.url.clone();
+    let url = version.artifact().url().to_string();
     let root = temp_dir("size");
 
     let longer = [shout_wasm("0.2.0"), vec![0]].concat();
@@ -139,7 +139,7 @@ fn the_declared_size_bounds_the_download() {
         MemoryTransport::new().with(url.clone(), longer),
         host(),
     )
-    .install(&index, &listing, version, now())
+    .install(&index, version, now())
     .unwrap_err();
     assert!(
         matches!(error, InstallError::Fetch(FetchError::TooLarge { .. })),
@@ -149,7 +149,7 @@ fn the_declared_size_bounds_the_download() {
     let mut shorter = shout_wasm("0.2.0");
     shorter.pop();
     let error = Installer::new(&root, MemoryTransport::new().with(url, shorter), host())
-        .install(&index, &listing, version, now())
+        .install(&index, version, now())
         .unwrap_err();
     assert!(
         matches!(error, InstallError::SizeMismatch { .. }),
@@ -293,18 +293,18 @@ fn an_expired_index_is_refused_for_resolving_and_installing() {
     let listing = index
         .read_listing("solarized", market.listing("solarized"))
         .unwrap();
-    let version = &listing.versions[0];
+    let version = listing.verified_versions().next().unwrap();
     let root = temp_dir("expired");
     let installer = Installer::new(&root, market.transport.clone(), host());
-    installer.install(&index, &listing, version, now()).unwrap();
+    installer.install(&index, version, now()).unwrap();
     let error = installer
-        .install(&index, &listing, version, after_expiry())
+        .install(&index, version, after_expiry())
         .unwrap_err();
     assert!(
         matches!(error, InstallError::Index(IndexError::Expired { .. })),
         "{error}"
     );
-    assert_eq!(installer.load("solarized").unwrap(), THEME);
+    assert_eq!(installer.dir().load("solarized").unwrap(), THEME);
 }
 
 #[test]
@@ -326,7 +326,7 @@ fn a_yanked_version_is_never_chosen_or_installed() {
     let yanked = listing.version(&Version::parse("0.2.1").unwrap()).unwrap();
     let root = temp_dir("yanked");
     let error = Installer::new(&root, market.transport.clone(), host())
-        .install(&index, &listing, yanked, now())
+        .install(&index, yanked, now())
         .unwrap_err();
     assert!(
         matches!(error, InstallError::Resolve(ResolveError::Yanked { .. })),
@@ -375,7 +375,7 @@ fn an_abi_the_host_cannot_load_is_skipped_or_refused() {
     let v030 = listing.version(&Version::parse("0.3.0").unwrap()).unwrap();
     let root = temp_dir("abi");
     let error = Installer::new(&root, MemoryTransport::new(), host.clone())
-        .install(&index, &listing, v030, now())
+        .install(&index, v030, now())
         .unwrap_err();
     assert!(
         matches!(
@@ -388,7 +388,7 @@ fn an_abi_the_host_cannot_load_is_skipped_or_refused() {
     // A host of ABI 2 takes 0.3.0, the newest version for its major.
     let abi2 = host.clone().abi_major(2);
     let chosen = resolve(&listing, &abi2, &Request::Newest).unwrap();
-    assert_eq!(chosen.version.to_string(), "0.3.0");
+    assert_eq!(chosen.version().to_string(), "0.3.0");
 
     // A host older than every version is told a newer host is needed.
     let abi0 = host.clone().abi_major(0);
@@ -408,11 +408,11 @@ fn a_crate_is_listed_never_installed() {
     let listing = index
         .read_listing("mermaid", market.listing("mermaid"))
         .unwrap();
-    assert_eq!(listing.kind, Kind::Crate);
-    assert_eq!(listing.crate_info.as_ref().unwrap().name, "rs-rich-mermaid");
+    assert_eq!(listing.kind(), Kind::Crate);
+    assert_eq!(listing.crate_info().unwrap().name(), "rs-rich-mermaid");
     let version = resolve(&listing, &host(), &Request::Newest).unwrap();
     let error = Installer::new(temp_dir("crate"), MemoryTransport::new(), host())
-        .install(&index, &listing, version, now())
+        .install(&index, version, now())
         .unwrap_err();
     assert!(
         matches!(error, InstallError::NotInstallable { kind: "crate", .. }),
@@ -442,22 +442,20 @@ fn listings_are_checked_against_the_index() {
 
 #[test]
 fn artifacts_are_checked_by_kind() {
-    let market = Marketplace::build();
-    let index = verified(&market);
     let root = temp_dir("kind");
 
     // A micro pack whose pack.json names another pack. Its listing is
     // rebuilt so the hash and size match; the check by kind still refuses.
-    let other = pack_zip("other", "1.0.0");
+    let mut market = Marketplace::build();
+    market.replace_artifact("status", 0, pack_zip("other", "1.0.0"));
+    market.replace_artifact("solarized", 0, b"no styles section\n".to_vec());
+    let index = verified(&market);
     let listing = index
         .read_listing("status", market.listing("status"))
         .unwrap();
-    let mut version = listing.versions[0].clone();
-    version.artifact.sha256 = sha256(&other);
-    version.artifact.size = other.len() as u64;
-    let transport = MemoryTransport::new().with(version.artifact.url.clone(), other);
-    let error = Installer::new(&root, transport, host())
-        .install(&index, &listing, &version, now())
+    let version = listing.verified_versions().next().unwrap();
+    let error = Installer::new(&root, market.transport.clone(), host())
+        .install(&index, version, now())
         .unwrap_err();
     assert!(
         matches!(
@@ -474,13 +472,9 @@ fn artifacts_are_checked_by_kind() {
     let listing = index
         .read_listing("solarized", market.listing("solarized"))
         .unwrap();
-    let mut version = listing.versions[0].clone();
-    let broken = b"no styles section\n".to_vec();
-    version.artifact.sha256 = sha256(&broken);
-    version.artifact.size = broken.len() as u64;
-    let transport = MemoryTransport::new().with(version.artifact.url.clone(), broken);
-    let error = Installer::new(&root, transport, host())
-        .install(&index, &listing, &version, now())
+    let version = listing.verified_versions().next().unwrap();
+    let error = Installer::new(&root, market.transport.clone(), host())
+        .install(&index, version, now())
         .unwrap_err();
     assert!(
         matches!(error, InstallError::Check(CheckError::Theme(_))),
@@ -507,7 +501,7 @@ fn artifacts_are_checked_by_kind() {
     let version = resolve(&listing, &host(), &Request::Newest).unwrap();
     let error = Installer::new(&root, market.transport.clone(), host())
         .with_checker(Refuse)
-        .install(&index, &listing, version, now())
+        .install(&index, version, now())
         .unwrap_err();
     assert!(
         matches!(error, InstallError::Check(CheckError::Host(_))),
@@ -526,20 +520,20 @@ fn a_file_changed_on_disk_does_not_load() {
     let version = resolve(&listing, &host(), &Request::Newest).unwrap();
     let root = temp_dir("lock");
     let installer = Installer::new(&root, market.transport.clone(), host());
-    let entry = installer.install(&index, &listing, version, now()).unwrap();
+    let entry = installer.install(&index, version, now()).unwrap();
 
     let file = entry.file(&root);
     let mut bytes = fs::read(&file).unwrap();
     bytes[9] ^= 0xff;
     fs::write(&file, &bytes).unwrap();
-    let error = installer.load("shout").unwrap_err();
+    let error = installer.dir().load("shout").unwrap_err();
     assert!(matches!(error, LockfileError::Mismatch { .. }), "{error}");
-    let report = installer.lockfile().unwrap().verify_all(&root);
+    let report = installer.dir().lockfile().unwrap().verify_all(&root);
     assert!(matches!(report[0].1, Err(LockfileError::Mismatch { .. })));
 
     fs::remove_file(&file).unwrap();
     assert!(matches!(
-        installer.load("shout"),
+        installer.dir().load("shout"),
         Err(LockfileError::Missing { .. })
     ));
 }
@@ -770,4 +764,45 @@ fn keys_files_are_checked() {
         KeySet::from_json(v2.as_bytes()),
         Err(KeyChainError::UnsupportedSchema(2))
     );
+}
+
+#[test]
+fn a_listing_installs_only_through_the_index_it_was_read_through() {
+    let market = Marketplace::build();
+    let index = verified(&market);
+    let listing = index
+        .read_listing("solarized", market.listing("solarized"))
+        .unwrap();
+    assert_eq!(listing.index_serial(), SERIAL);
+    assert_eq!(listing.index_sha256(), index.sha256());
+    let version = resolve(&listing, &host(), &Request::Newest).unwrap();
+
+    // Another verified index (a later serial) names the same listing, but
+    // the listing was not read through it.
+    let newer = market.index(SERIAL + 1);
+    let newer = verify_index(
+        &generation_1(),
+        &newer,
+        &sign_index(&pair("gen1-main"), &newer, SERIAL + 1),
+        None,
+        now(),
+    )
+    .unwrap();
+    let root = temp_dir("other-index");
+    let installer = Installer::new(&root, market.transport.clone(), host());
+    let error = installer.install(&newer, version, now()).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            InstallError::OtherIndex {
+                listing_serial: SERIAL,
+                index_serial: 43,
+                ..
+            }
+        ),
+        "{error}"
+    );
+    assert!(!root.join(LOCKFILE_NAME).exists());
+    // Through its own index it installs.
+    installer.install(&index, version, now()).unwrap();
 }

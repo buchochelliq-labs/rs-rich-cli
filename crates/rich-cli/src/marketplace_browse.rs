@@ -32,7 +32,7 @@ pub(super) fn run(options: &Options) -> Outcome<Done> {
         }
         let items: Vec<Item<String>> = listings
             .iter()
-            .map(|listing| item(listing, lock.get(&listing.id), &state))
+            .map(|listing| item(listing, lock.get(listing.id()), &state))
             .collect();
         let mut select = Select::new("Plugins", items)
             .preview(PreviewLayout::Auto)
@@ -43,12 +43,12 @@ pub(super) fn run(options: &Options) -> Outcome<Done> {
             Ok(_) => return Ok(Done::new(String::new(), json!({}))),
             Err(error) => return Err(input(error.to_string())),
         };
-        focus = listings.iter().position(|l| l.id == id).unwrap_or(0);
+        focus = listings.iter().position(|l| l.id() == id).unwrap_or(0);
         let listing = &listings[focus];
         let installed = lock.get(&id);
         let operations = operations(listing, installed, &state);
         let mut menu = Select::new(
-            format!("{} ({})", line(&listing.id), listing.kind),
+            format!("{} ({})", line(listing.id()), listing.kind()),
             operations
                 .iter()
                 .map(|(command, label)| Item::new(command.to_string(), *label))
@@ -74,17 +74,17 @@ pub(super) fn run(options: &Options) -> Outcome<Done> {
 
 /// The operations that apply to a package, and `back`.
 fn operations(
-    listing: &Listing,
+    listing: &VerifiedListing,
     installed: Option<&LockEntry>,
     state: &State,
 ) -> Vec<(&'static str, &'static str)> {
     let mut out = Vec::new();
     match installed {
-        None if listing.kind.is_installable() => out.push(("install", "Install")),
+        None if listing.kind().is_installable() => out.push(("install", "Install")),
         None => {}
         Some(entry) => {
             out.push(("update", "Update to the newest version"));
-            if state.is_enabled(&entry.id) {
+            if state.is_enabled(entry.id()) {
                 out.push(("disable", "Disable (keep it installed, do not load it)"));
             } else {
                 out.push(("enable", "Enable"));
@@ -96,57 +96,57 @@ fn operations(
     out
 }
 
-fn item(listing: &Listing, installed: Option<&LockEntry>, state: &State) -> Item<String> {
+fn item(listing: &VerifiedListing, installed: Option<&LockEntry>, state: &State) -> Item<String> {
     let host = host();
     let candidate = resolve(listing, &host, &Request::Newest).ok();
-    let version = candidate.or_else(|| listing.versions.first());
-    let mut label = format!("{}  {}", line(&listing.id), tier_label(listing.tier));
-    if listing.recommended.is_some() {
+    let version = candidate.or_else(|| listing.verified_versions().next());
+    let mut label = format!("{}  {}", line(listing.id()), tier_label(listing.tier()));
+    if listing.recommended().is_some() {
         label.push_str(&format!("  {RECOMMENDED_LABEL}"));
     }
     if let Some(entry) = installed {
-        label.push_str(&format!("  installed {}", entry.version));
-        if !state.is_enabled(&entry.id) {
+        label.push_str(&format!("  installed {}", entry.version()));
+        if !state.is_enabled(entry.id()) {
             label.push_str(" (disabled)");
         }
     }
-    let mut item = Item::new(listing.id.clone(), label)
-        .description(line(&listing.description))
-        .keyword(line(&listing.name))
-        .keyword(listing.kind.as_str());
-    for keyword in listing.keywords.iter().chain(&listing.authors) {
+    let mut item = Item::new(listing.id().to_string(), label)
+        .description(line(listing.description()))
+        .keyword(line(listing.name()))
+        .keyword(listing.kind().as_str());
+    for keyword in listing.keywords().iter().chain(listing.authors()) {
         item = item.keyword(line(keyword));
     }
     if let Some(version) = version {
-        for capability in &version.capabilities {
-            item = item.keyword(line(&capability.name));
+        for capability in version.capabilities() {
+            item = item.keyword(line(capability.name()));
         }
     }
     let mut markup = format!(
         "[bold]{}[/] {}\n\n",
-        escape(&listing.name),
-        escape(&listing.description)
+        escape(listing.name()),
+        escape(listing.description())
     );
     if let Some(version) = version {
-        for (key, value) in provenance(listing, version) {
+        for (key, value) in provenance(listing, &version) {
             markup.push_str(&format!("[bold]{key}[/]  {}\n", row_markup(key, &value)));
         }
         if candidate.is_none() {
             markup.push_str("\n[yellow]No version of it suits this host.[/]\n");
         }
-        if listing.kind == Kind::Crate {
+        if listing.kind() == Kind::Crate {
             markup.push_str(&format!(
                 "\nA Cargo crate, listed only; add it with\n  {}\n",
-                escape(&cargo_add(listing, version))
+                escape(&cargo_add(listing, &version))
             ));
         }
     }
     if let Some(entry) = installed {
         markup.push_str(&format!(
             "\n[bold]Installed[/]  {} from index serial {}, SHA-256 {}\n",
-            escape(&entry.version),
-            entry.index_serial,
-            escape(&entry.sha256)
+            escape(&entry.version().to_string()),
+            entry.index_serial(),
+            escape(entry.sha256())
         ));
         if let Some(reason) = state.yank_reason(entry) {
             markup.push_str(&format!("[red]Yanked:[/] {}\n", escape(reason)));

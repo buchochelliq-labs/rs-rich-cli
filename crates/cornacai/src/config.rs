@@ -30,7 +30,7 @@
 
 use std::path::{Path, PathBuf};
 
-use rich_marketplace::{AgentList, ListedAgent};
+use rich_marketplace::{AgentList, InstallDir, ListedAgent};
 
 /// The settings the app runs with.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -271,23 +271,8 @@ fn quoted(word: &str) -> String {
 /// `%LOCALAPPDATA%\\rich\\plugins` on Windows, else
 /// `$XDG_DATA_HOME/rich/plugins`, else `~/.local/share/rich/plugins`.
 pub fn rich_plugin_dir() -> Option<PathBuf> {
-    let env = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
-    if let Some(dir) = env("RICH_PLUGIN_DIR") {
-        return Some(PathBuf::from(dir));
-    }
-    if cfg!(windows)
-        && let Some(local) = env("LOCALAPPDATA")
-    {
-        return Some(PathBuf::from(local).join("rich").join("plugins"));
-    }
-    if let Some(data) = env("XDG_DATA_HOME").map(PathBuf::from)
-        && data.is_absolute()
-    {
-        return Some(data.join("rich").join("plugins"));
-    }
-    env("HOME")
-        .or_else(|| env("USERPROFILE"))
-        .map(|home| PathBuf::from(home).join(".local/share/rich/plugins"))
+    // The rule is rs-rich-marketplace's, shared with `rich plugin`.
+    InstallDir::from_env().map(|dir| dir.root().to_path_buf())
 }
 
 /// The agents recorded from the marketplace in `dir`
@@ -337,10 +322,10 @@ pub fn agent_choices(listed: &[ListedAgent]) -> Vec<AgentChoice> {
             continue;
         }
         choices.push(AgentChoice {
-            name: crate::clean::clean(&agent.name),
+            name: crate::clean::clean(agent.name()),
             command,
-            install: crate::clean::clean(&agent.install),
-            listing: Some((agent.id.clone(), agent.tier.as_str().to_string())),
+            install: crate::clean::clean(agent.install()),
+            listing: Some((agent.id().to_string(), agent.tier().as_str().to_string())),
         });
     }
     choices
@@ -581,12 +566,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         assert!(marketplace_agents(&dir).is_empty());
         std::fs::create_dir_all(&dir).unwrap();
-        // As `rich plugin install` writes it: one new agent, one that is
-        // a built-in one again (left out), and a broken entry (skipped).
+        // As `rich plugin install` writes it: one new agent (its name with
+        // a C1 control the listing's rules let through), one that is a
+        // built-in one again (left out), and a broken entry (skipped).
         std::fs::write(
             dir.join("agents.json"),
             r#"{"schema_version": 1, "agents": [
-                {"id": "echo-agent", "name": "Echo\u001b[2J Agent", "tier": "community",
+                {"id": "echo-agent", "name": "Echo\u009b2J Agent", "tier": "community",
                  "version": "1.4.0", "command": "echo-agent", "args": ["--acp"],
                  "install": "npm install -g @example/echo-agent"},
                 {"id": "claude", "name": "Claude again", "tier": "reviewed", "version": "1.0.0",
@@ -606,7 +592,7 @@ mod tests {
             Some(("echo-agent".to_string(), "community".to_string()))
         );
         // The listing's text is shown, so it is cleaned.
-        assert!(!echo.name.contains('\u{1b}'), "{:?}", echo.name);
+        assert!(!echo.name.contains('\u{9b}'), "{:?}", echo.name);
         assert!(!echo.installed());
         std::fs::remove_dir_all(&dir).ok();
     }

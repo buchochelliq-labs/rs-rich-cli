@@ -2,6 +2,8 @@
 //! later release can add a reason without a breaking change.
 
 use std::fmt;
+use std::path::PathBuf;
+use std::sync::Arc;
 
 use crate::keys::KeyId;
 
@@ -672,6 +674,15 @@ pub enum InstallError {
         /// Its kind.
         kind: &'static str,
     },
+    /// The listing was read through another index than the one given.
+    OtherIndex {
+        /// The package id.
+        id: String,
+        /// The serial of the index the listing was read through.
+        listing_serial: u64,
+        /// The serial of the index given.
+        index_serial: u64,
+    },
     /// The index is not usable (expired, say).
     Index(IndexError),
     /// The listing is not the one the index names.
@@ -709,6 +720,14 @@ impl fmt::Display for InstallError {
                     "{id} is a {kind}, which is listed only and never installed"
                 )
             }
+            InstallError::OtherIndex {
+                id,
+                listing_serial,
+                index_serial,
+            } => write!(
+                f,
+                "{id}: the listing was read through index serial {listing_serial}, not the index given (serial {index_serial})"
+            ),
             InstallError::Index(e) => e.fmt(f),
             InstallError::Listing(e) => e.fmt(f),
             InstallError::Resolve(e) => e.fmt(f),
@@ -774,5 +793,46 @@ impl From<CheckError> for InstallError {
 impl From<LockfileError> for InstallError {
     fn from(e: LockfileError) -> Self {
         InstallError::Lockfile(e)
+    }
+}
+
+/// Why `agents.json` was refused. An entry that breaks its listing's rules
+/// is not an error: it is left out (see
+/// [`AgentList::skipped`](crate::AgentList::skipped)).
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub enum AgentsError {
+    /// Reading or writing the file failed.
+    Io {
+        /// The file's path.
+        path: PathBuf,
+        /// What failed.
+        source: Arc<std::io::Error>,
+    },
+    /// The file is not an agents list (not JSON, say).
+    Invalid(String),
+    /// An `agents.json` format this release does not read.
+    UnsupportedSchema(u64),
+}
+
+impl fmt::Display for AgentsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            AgentsError::Io { path, source } => write!(f, "{}: {source}", path.display()),
+            AgentsError::Invalid(message) => write!(f, "agents.json: {message}"),
+            AgentsError::UnsupportedSchema(version) => write!(
+                f,
+                "agents.json schema_version {version} is not supported; update rs-rich"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for AgentsError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            AgentsError::Io { source, .. } => Some(source.as_ref()),
+            _ => None,
+        }
     }
 }

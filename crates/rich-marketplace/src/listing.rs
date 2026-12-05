@@ -176,11 +176,28 @@ pub enum Requires {
 #[non_exhaustive]
 pub struct Artifact {
     /// An `https://` URL.
-    pub url: String,
+    pub(crate) url: String,
     /// Lowercase hex SHA-256.
-    pub sha256: String,
+    pub(crate) sha256: String,
     /// Bytes.
-    pub size: u64,
+    pub(crate) size: u64,
+}
+
+impl Artifact {
+    /// An `https://` URL.
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
+    /// Lowercase hex SHA-256.
+    pub fn sha256(&self) -> &str {
+        &self.sha256
+    }
+
+    /// Bytes.
+    pub fn size(&self) -> u64 {
+        self.size
+    }
 }
 
 /// One thing a version adds.
@@ -188,9 +205,21 @@ pub struct Artifact {
 #[non_exhaustive]
 pub struct Capability {
     /// The capability's kind.
-    pub kind: String,
+    pub(crate) kind: String,
     /// Its name.
-    pub name: String,
+    pub(crate) name: String,
+}
+
+impl Capability {
+    /// The capability's kind.
+    pub fn kind(&self) -> &str {
+        &self.kind
+    }
+
+    /// Its name.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
 }
 
 /// One version of a package.
@@ -198,24 +227,64 @@ pub struct Capability {
 #[non_exhaustive]
 pub struct ListedVersion {
     /// The version.
-    pub version: Version,
+    pub(crate) version: Version,
     /// `YYYY-MM-DD`.
-    pub published: String,
+    pub(crate) published: String,
     /// What it needs from the host.
-    pub requires: Requires,
+    pub(crate) requires: Requires,
     /// Its file.
-    pub artifact: Artifact,
+    pub(crate) artifact: Artifact,
     /// The source revision it was built from, if the listing names one.
-    pub source_revision: Option<String>,
+    pub(crate) source_revision: Option<String>,
     /// What it adds.
-    pub capabilities: Vec<Capability>,
+    pub(crate) capabilities: Vec<Capability>,
     /// The permissions it asks for.
-    pub permissions: Vec<String>,
+    pub(crate) permissions: Vec<String>,
     /// The reason, when the version is yanked.
-    pub yanked: Option<String>,
+    pub(crate) yanked: Option<String>,
 }
 
 impl ListedVersion {
+    /// The version.
+    pub fn version(&self) -> &Version {
+        &self.version
+    }
+
+    /// The day it was listed, `YYYY-MM-DD`.
+    pub fn published(&self) -> &str {
+        &self.published
+    }
+
+    /// What it needs from the host.
+    pub fn requires(&self) -> &Requires {
+        &self.requires
+    }
+
+    /// Its file.
+    pub fn artifact(&self) -> &Artifact {
+        &self.artifact
+    }
+
+    /// The source revision it was built from, if the listing names one.
+    pub fn source_revision(&self) -> Option<&str> {
+        self.source_revision.as_deref()
+    }
+
+    /// What it adds.
+    pub fn capabilities(&self) -> &[Capability] {
+        &self.capabilities
+    }
+
+    /// The permissions it asks for.
+    pub fn permissions(&self) -> &[String] {
+        &self.permissions
+    }
+
+    /// The reason, when the version is yanked.
+    pub fn yanked(&self) -> Option<&str> {
+        self.yanked.as_deref()
+    }
+
     /// Whether it is withdrawn.
     pub fn is_yanked(&self) -> bool {
         self.yanked.is_some()
@@ -227,9 +296,21 @@ impl ListedVersion {
 #[non_exhaustive]
 pub struct CrateInfo {
     /// The crate's name on crates.io.
-    pub name: String,
+    pub(crate) name: String,
     /// The features that enable the plugin.
-    pub features: Vec<String>,
+    pub(crate) features: Vec<String>,
+}
+
+impl CrateInfo {
+    /// The crate's name on crates.io.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The features that enable the plugin.
+    pub fn features(&self) -> &[String] {
+        &self.features
+    }
 }
 
 /// For an agent: how a client starts it. Its environment is named, never
@@ -238,16 +319,36 @@ pub struct CrateInfo {
 #[non_exhaustive]
 pub struct AgentInfo {
     /// The program, a bare name looked for on `PATH`.
-    pub command: String,
+    pub(crate) command: String,
     /// Its arguments, to speak ACP on standard input and output.
-    pub args: Vec<String>,
+    pub(crate) args: Vec<String>,
     /// The environment variables it reads (names only).
-    pub env: Vec<String>,
+    pub(crate) env: Vec<String>,
     /// How to install the program, for people: a command or a link.
-    pub install: String,
+    pub(crate) install: String,
 }
 
 impl AgentInfo {
+    /// The program, a bare name looked for on `PATH`.
+    pub fn command(&self) -> &str {
+        &self.command
+    }
+
+    /// Its arguments, to speak ACP on standard input and output.
+    pub fn args(&self) -> &[String] {
+        &self.args
+    }
+
+    /// The environment variables it reads (names only).
+    pub fn env(&self) -> &[String] {
+        &self.env
+    }
+
+    /// How to install the program, for people: a command or a link.
+    pub fn install(&self) -> &str {
+        &self.install
+    }
+
     /// The launch command: the program, then its arguments.
     pub fn argv(&self) -> Vec<String> {
         std::iter::once(self.command.clone())
@@ -263,9 +364,21 @@ impl AgentInfo {
 #[non_exhaustive]
 pub struct Recommended {
     /// `YYYY-MM-DD`.
-    pub since: String,
+    pub(crate) since: String,
     /// Why, in at most [`MAX_RECOMMENDED_NOTE`] characters.
-    pub note: String,
+    pub(crate) note: String,
+}
+
+impl Recommended {
+    /// The day it was given, `YYYY-MM-DD`.
+    pub fn since(&self) -> &str {
+        &self.since
+    }
+
+    /// Why, in at most [`MAX_RECOMMENDED_NOTE`] characters.
+    pub fn note(&self) -> &str {
+        &self.note
+    }
 }
 
 /// The longest `recommended.note`, in characters.
@@ -277,42 +390,45 @@ pub const MAX_RECOMMENDED_NOTE: usize = 140;
 pub struct Listing {
     /// The listing format it is written in: one of
     /// [`LISTING_SCHEMA_VERSIONS`].
-    pub schema_version: u64,
+    pub(crate) schema_version: u64,
     /// The package id.
-    pub id: String,
+    pub(crate) id: String,
     /// What kind of package it is.
-    pub kind: Kind,
+    pub(crate) kind: Kind,
     /// Its display name.
-    pub name: String,
+    pub(crate) name: String,
     /// A one-line description.
-    pub description: String,
+    pub(crate) description: String,
     /// Its tier, which only a maintainer sets.
-    pub tier: Tier,
+    pub(crate) tier: Tier,
     /// Its licence, as the listing states it.
-    pub license: String,
+    pub(crate) license: String,
     /// Its authors.
-    pub authors: Vec<String>,
+    pub(crate) authors: Vec<String>,
     /// Its source repository's URL.
-    pub repository: String,
+    pub(crate) repository: String,
     /// Its home page, if it has one.
-    pub homepage: Option<String>,
+    pub(crate) homepage: Option<String>,
     /// Search keywords.
-    pub keywords: Vec<String>,
+    pub(crate) keywords: Vec<String>,
     /// For a crate: its crates.io name and features.
-    pub crate_info: Option<CrateInfo>,
+    pub(crate) crate_info: Option<CrateInfo>,
     /// For an agent: its launch command and install hint.
-    pub agent: Option<AgentInfo>,
+    pub(crate) agent: Option<AgentInfo>,
     /// A maintainer's pick, when it is one.
-    pub recommended: Option<Recommended>,
+    pub(crate) recommended: Option<Recommended>,
     /// Every version ever listed, newest first.
-    pub versions: Vec<ListedVersion>,
+    pub(crate) versions: Vec<ListedVersion>,
 }
 
 impl Listing {
-    /// Read and check a listing file. To read one through the index (hash
-    /// and id checked too), use
-    /// [`VerifiedIndex::read_listing`](crate::VerifiedIndex::read_listing).
-    pub fn parse(bytes: &[u8]) -> Result<Listing, ListingError> {
+    /// Read and check a listing file that no index vouches for: a draft,
+    /// as `rich plugin publish` writes and checks one. It is checked as
+    /// [`VerifiedIndex::read_listing`](crate::VerifiedIndex::read_listing)
+    /// checks one, except for its hash and id against an index; and so
+    /// nothing installs or records it, which takes a
+    /// [`VerifiedListing`](crate::VerifiedListing).
+    pub fn parse_unverified(bytes: &[u8]) -> Result<Listing, ListingError> {
         let value = parse_json(bytes).map_err(ListingError::Json)?;
         let map = value
             .as_object()
@@ -482,6 +598,82 @@ impl Listing {
         Ok(())
     }
 
+    /// The listing format it is written in: one of
+    /// [`LISTING_SCHEMA_VERSIONS`].
+    pub fn schema_version(&self) -> u64 {
+        self.schema_version
+    }
+
+    /// The package id.
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// What kind of package it is.
+    pub fn kind(&self) -> Kind {
+        self.kind
+    }
+
+    /// Its display name.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// A one-line description.
+    pub fn description(&self) -> &str {
+        &self.description
+    }
+
+    /// Its tier, which only a maintainer sets.
+    pub fn tier(&self) -> Tier {
+        self.tier
+    }
+
+    /// Its licence, as the listing states it.
+    pub fn license(&self) -> &str {
+        &self.license
+    }
+
+    /// Its authors.
+    pub fn authors(&self) -> &[String] {
+        &self.authors
+    }
+
+    /// Its source repository's URL.
+    pub fn repository(&self) -> &str {
+        &self.repository
+    }
+
+    /// Its home page, if it has one.
+    pub fn homepage(&self) -> Option<&str> {
+        self.homepage.as_deref()
+    }
+
+    /// Search keywords.
+    pub fn keywords(&self) -> &[String] {
+        &self.keywords
+    }
+
+    /// For a crate: its crates.io name and features.
+    pub fn crate_info(&self) -> Option<&CrateInfo> {
+        self.crate_info.as_ref()
+    }
+
+    /// For an agent: its launch command and install hint.
+    pub fn agent(&self) -> Option<&AgentInfo> {
+        self.agent.as_ref()
+    }
+
+    /// A maintainer's pick, when it is one.
+    pub fn recommended(&self) -> Option<&Recommended> {
+        self.recommended.as_ref()
+    }
+
+    /// Every version ever listed, newest first.
+    pub fn versions(&self) -> &[ListedVersion] {
+        &self.versions
+    }
+
     /// The listed version equal to `version` by SemVer precedence.
     pub fn version(&self, version: &Version) -> Option<&ListedVersion> {
         self.versions
@@ -527,7 +719,7 @@ fn recommended(value: &Value) -> Result<Recommended, ListingError> {
     })
 }
 
-fn line<'a>(text: &'a str, at: &str) -> Result<&'a str, ListingError> {
+pub(crate) fn line<'a>(text: &'a str, at: &str) -> Result<&'a str, ListingError> {
     let count = text.chars().count();
     if count == 0 || count > 1024 {
         return Err(invalid(at, "must be 1 to 1024 characters"));
@@ -642,7 +834,7 @@ fn crate_info(value: &Value) -> Result<CrateInfo, ListingError> {
 
 /// A program name: a letter or digit, then letters, digits, `.`, `_`,
 /// `+` and `-`, at most 128 bytes; no path.
-fn is_program_name(text: &str) -> bool {
+pub(crate) fn is_program_name(text: &str) -> bool {
     let bytes = text.as_bytes();
     !bytes.is_empty()
         && bytes.len() <= 128
@@ -654,7 +846,7 @@ fn is_program_name(text: &str) -> bool {
 
 /// An environment variable's name: upper-case letters, digits and `_`,
 /// not starting with a digit, at most 128 bytes.
-fn is_env_name(text: &str) -> bool {
+pub(crate) fn is_env_name(text: &str) -> bool {
     let bytes = text.as_bytes();
     !bytes.is_empty()
         && bytes.len() <= 128
@@ -1045,7 +1237,7 @@ mod tests {
         assert!(files.len() >= 4);
         for path in files {
             let bytes = std::fs::read(&path).unwrap();
-            if let Err(e) = Listing::parse(&bytes) {
+            if let Err(e) = Listing::parse_unverified(&bytes) {
                 panic!("{}: {e}", path.display());
             }
         }
@@ -1058,7 +1250,7 @@ mod tests {
         for path in files {
             let bytes = std::fs::read(&path).unwrap();
             assert!(
-                Listing::parse(&bytes).is_err(),
+                Listing::parse_unverified(&bytes).is_err(),
                 "{} was accepted",
                 path.display()
             );
@@ -1071,7 +1263,7 @@ mod tests {
             .into_iter()
             .find(|p| p.ends_with("shout.json"))
             .unwrap();
-        let listing = Listing::parse(&std::fs::read(path).unwrap()).unwrap();
+        let listing = Listing::parse_unverified(&std::fs::read(path).unwrap()).unwrap();
         assert_eq!(listing.kind, Kind::WasmPlugin);
         assert_eq!(listing.tier, Tier::Community);
         let newest = &listing.versions[0];
@@ -1087,19 +1279,19 @@ mod tests {
             .find(|p| p.ends_with("status-icons.json"))
             .unwrap();
         let text = std::fs::read_to_string(path).unwrap();
-        let listing = Listing::parse(text.as_bytes()).unwrap();
+        let listing = Listing::parse_unverified(text.as_bytes()).unwrap();
         let recommended = listing.recommended.unwrap();
         assert_eq!(recommended.since, "2026-10-26");
         assert!(recommended.note.starts_with("Clear status badges"));
         let long = text.replacen(&recommended.note, &"x".repeat(MAX_RECOMMENDED_NOTE + 1), 1);
-        assert!(Listing::parse(long.as_bytes()).is_err());
+        assert!(Listing::parse_unverified(long.as_bytes()).is_err());
         let bad_day = text.replacen("\"since\": \"2026-10-26\"", "\"since\": \"2026-02-30\"", 1);
-        assert!(Listing::parse(bad_day.as_bytes()).is_err());
+        assert!(Listing::parse_unverified(bad_day.as_bytes()).is_err());
         let without = examples("valid")
             .into_iter()
             .find(|p| p.ends_with("shout.json"))
             .unwrap();
-        let listing = Listing::parse(&std::fs::read(without).unwrap()).unwrap();
+        let listing = Listing::parse_unverified(&std::fs::read(without).unwrap()).unwrap();
         assert_eq!(listing.recommended, None);
     }
 
@@ -1110,7 +1302,7 @@ mod tests {
             .find(|p| p.ends_with("echo-agent.json"))
             .unwrap();
         let text = std::fs::read_to_string(path).unwrap();
-        let listing = Listing::parse(text.as_bytes()).unwrap();
+        let listing = Listing::parse_unverified(text.as_bytes()).unwrap();
         assert_eq!(listing.kind, Kind::Agent);
         assert!(!listing.kind.is_installable());
         let agent = listing.agent.as_ref().unwrap();
@@ -1121,7 +1313,7 @@ mod tests {
         let host = crate::Host::new(semver::Version::new(0, 1, 0), (1, 0), ["transform"]);
         assert!(host.check(listing.kind, &listing.versions[0]).is_ok());
         let newer = text.replace("\"acp\": 1", "\"acp\": 2");
-        let newer = Listing::parse(newer.as_bytes()).unwrap();
+        let newer = Listing::parse_unverified(newer.as_bytes()).unwrap();
         assert_eq!(
             host.check(newer.kind, &newer.versions[0]),
             Err(crate::Incompatibility::Acp {
@@ -1153,7 +1345,7 @@ mod tests {
         ] {
             let changed = text.replacen(from, to, 1);
             assert_ne!(changed, text, "{from}");
-            match Listing::parse(changed.as_bytes()) {
+            match Listing::parse_unverified(changed.as_bytes()) {
                 Err(ListingError::Invalid { at: got, .. }) => assert_eq!(got, at, "{to}"),
                 other => panic!("{to}: {other:?}"),
             }
@@ -1163,10 +1355,10 @@ mod tests {
             "\"ECHO_AGENT_API_KEY\", \"ECHO_AGENT_API_KEY\"",
             1,
         );
-        assert!(Listing::parse(doubled.as_bytes()).is_err());
+        assert!(Listing::parse_unverified(doubled.as_bytes()).is_err());
         let without = text.replacen("\"agent\": {", "\"agent_gone\": {", 1);
         assert!(matches!(
-            Listing::parse(without.as_bytes()),
+            Listing::parse_unverified(without.as_bytes()),
             Err(ListingError::Invalid { at, .. }) if at == "agent"
         ));
     }
@@ -1179,13 +1371,13 @@ mod tests {
             .unwrap();
         let text = std::fs::read_to_string(path).unwrap();
         let extra = text.replacen('{', "{\"future_key\": true,", 1);
-        assert!(Listing::parse(extra.as_bytes()).is_ok());
+        assert!(Listing::parse_unverified(extra.as_bytes()).is_ok());
         // Schema 2 changes only a crate's requirement, so a theme reads the same.
         let v2 = text.replacen("\"schema_version\": 1", "\"schema_version\": 2", 1);
-        assert!(Listing::parse(v2.as_bytes()).is_ok());
+        assert!(Listing::parse_unverified(v2.as_bytes()).is_ok());
         let v3 = text.replacen("\"schema_version\": 1", "\"schema_version\": 3", 1);
         assert_eq!(
-            Listing::parse(v3.as_bytes()),
+            Listing::parse_unverified(v3.as_bytes()),
             Err(ListingError::UnsupportedSchema(3))
         );
     }
@@ -1202,7 +1394,7 @@ mod tests {
             other => panic!("{other:?}"),
         };
         // Schema 2 states the requirement.
-        let listing = Listing::parse(text.as_bytes()).unwrap();
+        let listing = Listing::parse_unverified(text.as_bytes()).unwrap();
         assert_eq!(listing.schema_version, 2);
         assert_eq!(requirement(&listing), "^0.1");
         // Schema 1's integers read as the crate versions they stood for.
@@ -1215,7 +1407,7 @@ mod tests {
                     1,
                 )
                 .replacen("\"plugin_api\": \"^0.0\"", "\"plugin_api\": 1", 1);
-            let listing = Listing::parse(v1.as_bytes()).unwrap();
+            let listing = Listing::parse_unverified(v1.as_bytes()).unwrap();
             assert_eq!(requirement(&listing), expected, "{number}");
         }
         // Each schema has its own spelling, and an empty requirement says nothing.
@@ -1228,7 +1420,7 @@ mod tests {
             let changed = text.replacen(from, to, 1);
             assert_ne!(changed, text, "{from}");
             assert!(
-                matches!(Listing::parse(changed.as_bytes()), Err(ListingError::Invalid { ref at, .. }) if at.ends_with("requires.plugin_api")),
+                matches!(Listing::parse_unverified(changed.as_bytes()), Err(ListingError::Invalid { ref at, .. }) if at.ends_with("requires.plugin_api")),
                 "{to}"
             );
         }

@@ -4,7 +4,8 @@
 use semver::Version;
 
 use crate::error::{Incompatibility, ResolveError};
-use crate::listing::{Kind, ListedVersion, Listing, Requires};
+use crate::index::{VerifiedListing, VerifiedVersion};
+use crate::listing::{Kind, ListedVersion, Requires};
 
 /// `rich_micro::package::SCHEMA_VERSION`, the `pack.json` schema the host
 /// reads. Restated here so this crate does not build rs-rich-micro (and its
@@ -206,10 +207,10 @@ pub enum Request {
 
 /// Choose the version of `listing` to install on `host`.
 pub fn resolve<'a>(
-    listing: &'a Listing,
+    listing: &'a VerifiedListing,
     host: &Host,
     request: &Request,
-) -> Result<&'a ListedVersion, ResolveError> {
+) -> Result<VerifiedVersion<'a>, ResolveError> {
     match request {
         Request::Exact(wanted) => {
             let version = listing
@@ -225,7 +226,7 @@ pub fn resolve<'a>(
                     reason: reason.clone(),
                 });
             }
-            host.check(listing.kind, version)
+            host.check(listing.kind, &version)
                 .map_err(|reason| ResolveError::Incompatible {
                     id: listing.id.clone(),
                     version: version.version.to_string(),
@@ -240,7 +241,7 @@ pub fn resolve<'a>(
                     continue;
                 }
                 match host.check(listing.kind, version) {
-                    Ok(()) => return Ok(version),
+                    Ok(()) => return Ok(VerifiedVersion::new(listing, version)),
                     Err(reason) if reason.needs_newer_host() && newer_host_needed.is_none() => {
                         newer_host_needed = Some(version.version.to_string());
                     }

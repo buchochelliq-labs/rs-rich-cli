@@ -45,7 +45,8 @@ use rich_marketplace::{
     AcceptedIndex, AgentList, ArtifactChecker, CheckError, FetchError, Host, IndexError,
     InstallError, Installer, KeyChainError, KeySet, Kind, LOCKFILE_NAME, ListedVersion, Listing,
     ListingError, LockEntry, Lockfile, LockfileError, Request, Requires, ResolveError, Rotation,
-    RotationKind, Tier, Transport, VerifiedIndex, WasmExpectation, resolve, verify_index,
+    RotationKind, Tier, Transport, VerifiedIndex, VerifiedListing, VerifiedVersion,
+    WasmExpectation, resolve, verify_index,
 };
 use serde_json::{Value, json};
 
@@ -683,29 +684,14 @@ fn finish(options: &Options, result: Outcome<Done>) -> ExitCode {
 // The install directory and this module's state.
 // ---------------------------------------------------------------------------
 
-/// The install directory: `explicit`, else `RICH_PLUGIN_DIR`, else the
-/// platform's data directory.
+/// The install directory: `explicit`, else rs-rich-marketplace's rule for
+/// the user's directory (`RICH_PLUGIN_DIR`, else the platform's data
+/// directory), which Cornacai shares.
 pub(crate) fn plugin_dir(explicit: Option<&Path>) -> Option<PathBuf> {
     if let Some(dir) = explicit {
         return Some(dir.to_path_buf());
     }
-    let env = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
-    if let Some(dir) = env("RICH_PLUGIN_DIR") {
-        return Some(PathBuf::from(dir));
-    }
-    if cfg!(windows)
-        && let Some(local) = env("LOCALAPPDATA")
-    {
-        return Some(PathBuf::from(local).join("rich").join("plugins"));
-    }
-    if let Some(data) = env("XDG_DATA_HOME").map(PathBuf::from)
-        && data.is_absolute()
-    {
-        return Some(data.join("rich").join("plugins"));
-    }
-    env("HOME")
-        .or_else(|| env("USERPROFILE"))
-        .map(|home| PathBuf::from(home).join(".local/share/rich/plugins"))
+    rich_marketplace::InstallDir::from_env().map(|dir| dir.root().to_path_buf())
 }
 
 fn require_dir(options: &Options) -> Outcome<PathBuf> {
@@ -905,10 +891,10 @@ impl State {
 
     /// Remember whether the installed `version` of `id` is yanked.
     fn note_yank(&mut self, id: &str, version: &str, listed: Option<&ListedVersion>) {
-        match listed.and_then(|v| v.yanked.as_ref()) {
+        match listed.and_then(|v| v.yanked()) {
             Some(reason) => {
                 self.yanked
-                    .insert(id.to_string(), (version.to_string(), reason.clone()));
+                    .insert(id.to_string(), (version.to_string(), reason.to_string()));
             }
             None => {
                 self.yanked.remove(id);
@@ -918,8 +904,8 @@ impl State {
 
     fn yank_reason(&self, entry: &LockEntry) -> Option<&str> {
         self.yanked
-            .get(&entry.id)
-            .filter(|(version, _)| *version == entry.version)
+            .get(entry.id())
+            .filter(|(version, _)| *version == entry.version().to_string())
             .map(|(_, reason)| reason.as_str())
     }
 }
@@ -1363,12 +1349,12 @@ fn stale_keys_hint(error: IndexError, keys: &KeySet, location: &Location) -> Fai
 
 impl Market {
     /// Read and check listing `id`.
-    pub(crate) fn listing(&self, id: &str) -> Outcome<Listing> {
+    pub(crate) fn listing(&self, id: &str) -> Outcome<VerifiedListing> {
         self.read_listing(id)?.map_err(listing_failure)
     }
 
     /// A listing as read, its own fault kept apart from the marketplace's.
-    fn read_listing(&self, id: &str) -> Outcome<Result<Listing, ListingError>> {
+    fn read_listing(&self, id: &str) -> Outcome<Result<VerifiedListing, ListingError>> {
         let entry = self.index.entry(id).ok_or_else(|| {
             usage(format!(
                 "no package {:?} in the marketplace at {}",
@@ -1378,8 +1364,8 @@ impl Market {
         })?;
         let bytes = self
             .location
-            .fetch(&entry.path, MAX_LISTING_BYTES)?
-            .ok_or_else(|| data(format!("{} is missing from the marketplace", entry.path)))?;
+            .fetch(entry.path(), MAX_LISTING_BYTES)?
+            .ok_or_else(|| data(format!("{} is missing from the marketplace", entry.path())))?;
         Ok(self.index.read_listing(id, &bytes))
     }
 
@@ -1387,7 +1373,7 @@ impl Market {
     /// does not know (a newer one's) is left out with a warning, so one new
     /// kind in the marketplace does not stop an older `rich` from searching
     /// the rest.
-    pub(crate) fn listings(&self) -> Outcome<Vec<Listing>> {
+    pub(crate) fn listings(&self) -> Outcome<Vec<VerifiedListing>> {
         let mut out = Vec::new();
         let mut skipped = Vec::new();
         for id in self.index.listings().keys() {
@@ -1496,7 +1482,7 @@ fn installed_entries(kind: Kind, what: &str) -> (Option<(PathBuf, Vec<LockEntry>
     };
     let wanted: Vec<LockEntry> = lockfile
         .entries()
-        .filter(|e| e.kind == kind && state.is_enabled(&e.id))
+        .filter(|e| e.kind() == kind && state.is_enabled(e.id()))
         .cloned()
         .collect();
     (Some((dir, wanted)), warnings)
@@ -1513,12 +1499,15 @@ pub(crate) fn installed_plugins(skip: &[String]) -> (Vec<RuntimePlugin>, Vec<Str
     let Some((dir, wanted)) = found else {
         return (plugins, warnings);
     };
-    let wanted: Vec<&LockEntry> = wanted.iter().filter(|e| !skip.contains(&e.id)).collect();
+    let wanted: Vec<&LockEntry> = wanted
+        .iter()
+        .filter(|e| !skip.iter().any(|s| s == e.id()))
+        .collect();
     if wanted.is_empty() {
         return (plugins, warnings);
     }
     if !RuntimeKind::Wasm.supported() {
-        let ids: Vec<&str> = wanted.iter().map(|e| e.id.as_str()).collect();
+        let ids: Vec<&str> = wanted.iter().map(|e| e.id()).collect();
         warnings.push(format!(
             "installed WASM plugins ({}) are not loaded: this build lacks the wasm-plugins \
              feature",
@@ -1532,7 +1521,7 @@ pub(crate) fn installed_plugins(skip: &[String]) -> (Vec<RuntimePlugin>, Vec<Str
             Err(message) => warnings.push(format!(
                 "plugin {} is not loaded: {message}; `rich plugin verify` checks every installed \
                  file",
-                entry.id
+                entry.id()
             )),
         }
     }
@@ -1554,11 +1543,11 @@ pub(crate) fn installed_micro_packs() -> (Vec<(String, PathBuf)>, Vec<String>) {
     };
     for entry in wanted {
         match entry.verify(&dir) {
-            Ok(_) => packs.push((entry.id.clone(), entry.file(&dir))),
+            Ok(_) => packs.push((entry.id().to_string(), entry.file(&dir))),
             Err(error) => warnings.push(format!(
                 "micro pack {} is not loaded: {error}; `rich plugin verify` checks every \
                  installed file",
-                entry.id
+                entry.id()
             )),
         }
     }
@@ -1576,7 +1565,7 @@ pub(crate) fn installed_theme(id: &str) -> (Option<BTreeMap<String, String>>, Ve
     let Some((dir, wanted)) = found else {
         return (None, warnings);
     };
-    let Some(entry) = wanted.iter().find(|e| e.id == id) else {
+    let Some(entry) = wanted.iter().find(|e| e.id() == id) else {
         return (None, warnings);
     };
     let styles = entry
@@ -1620,11 +1609,11 @@ fn load_entry(dir: &Path, entry: &LockEntry) -> Result<RuntimePlugin, String> {
         &rich_ext::plugin_loading::WasmLimits::default(),
     )
     .map_err(|e| e.to_string())?;
-    if plugin.abi().name != entry.id {
+    if plugin.abi().name != entry.id() {
         return Err(format!(
             "its manifest names {:?}, but it is installed as {}",
             plugin.abi().name,
-            entry.id
+            entry.id()
         ));
     }
     Ok(plugin)
@@ -1683,8 +1672,8 @@ pub(crate) const RECOMMENDED_LABEL: &str = "★ recommended";
 /// [`tier_marker`], and `★ recommended` under it for a recommended
 /// listing. Only ever made from the listing's `tier` and `recommended`.
 pub(crate) fn marks(listing: &Listing) -> String {
-    let mut text = tier_marker(listing.tier);
-    if listing.recommended.is_some() {
+    let mut text = tier_marker(listing.tier());
+    if listing.recommended().is_some() {
         text.push_str(&format!("\n[bold magenta]{RECOMMENDED_LABEL}[/]"));
     }
     text
@@ -1694,7 +1683,8 @@ pub(crate) fn marks(listing: &Listing) -> String {
 pub(crate) fn recommended_text(recommended: &rich_marketplace::Recommended) -> String {
     format!(
         "{RECOMMENDED_LABEL} since {}: {}",
-        recommended.since, recommended.note
+        recommended.since(),
+        recommended.note()
     )
 }
 
@@ -1743,11 +1733,11 @@ pub(crate) fn authored_by(listing: &Listing) -> String {
 
 /// [`authored_by`] without its first words, for a row named "Authored by".
 pub(crate) fn authors_text(listing: &Listing) -> String {
-    if listing.tier == Tier::Official {
+    if listing.tier() == Tier::Official {
         return "rs-rich".into();
     }
     let mut names: Vec<String> = listing
-        .authors
+        .authors()
         .iter()
         .take(MAX_AUTHORS)
         .map(|author| {
@@ -1763,24 +1753,27 @@ pub(crate) fn authors_text(listing: &Listing) -> String {
             }
         })
         .collect();
-    if listing.authors.len() > MAX_AUTHORS {
-        names.push(format!("and {} more", listing.authors.len() - MAX_AUTHORS));
+    if listing.authors().len() > MAX_AUTHORS {
+        names.push(format!(
+            "and {} more",
+            listing.authors().len() - MAX_AUTHORS
+        ));
     }
     if names.is_empty() {
-        names.push(repository_owner(&listing.repository));
+        names.push(repository_owner(listing.repository()));
     }
     format!(
         "{} from {}",
         names.join(", "),
-        repository_source(&listing.repository)
+        repository_source(listing.repository())
     )
 }
 
 /// Who publishes a package, by its tier: rs-rich for an official one, the
 /// repository's owner otherwise.
 pub(crate) fn publisher(listing: &Listing) -> String {
-    let owner = repository_owner(&listing.repository);
-    match listing.tier {
+    let owner = repository_owner(listing.repository());
+    match listing.tier() {
         Tier::Official => "Official: built and published by rs-rich".into(),
         Tier::Reviewed => format!(
             "Approved: published by {owner}, not by rs-rich; a maintainer read its source and \
@@ -1833,15 +1826,15 @@ fn requires_json(requires: &Requires) -> Value {
 
 pub(crate) fn capabilities_text(version: &ListedVersion) -> String {
     version
-        .capabilities
+        .capabilities()
         .iter()
-        .map(|c| format!("{} {}", c.kind, c.name))
+        .map(|c| format!("{} {}", c.kind(), c.name()))
         .collect::<Vec<_>>()
         .join(", ")
 }
 
 pub(crate) fn permissions_text(kind: Kind, version: &ListedVersion) -> String {
-    if version.permissions.is_empty() {
+    if version.permissions().is_empty() {
         return match kind {
             Kind::WasmPlugin => {
                 "none (sandboxed: no files, network, clock or processes)".to_string()
@@ -1850,7 +1843,7 @@ pub(crate) fn permissions_text(kind: Kind, version: &ListedVersion) -> String {
             _ => "none (data only)".to_string(),
         };
     }
-    let mut text = version.permissions.join(", ");
+    let mut text = version.permissions().join(", ");
     if kind == Kind::Crate {
         text.push_str(" (declared, not enforced: native code runs with your rights)");
     }
@@ -1859,55 +1852,52 @@ pub(crate) fn permissions_text(kind: Kind, version: &ListedVersion) -> String {
 
 fn version_json(listing: &Listing, version: &ListedVersion, host: &Host) -> Value {
     json!({
-        "version": version.version.to_string(),
-        "published": version.published,
-        "requires": requires_json(&version.requires),
-        "compatible": host.check(listing.kind, version).is_ok(),
+        "version": version.version().to_string(),
+        "published": version.published(),
+        "requires": requires_json(version.requires()),
+        "compatible": host.check(listing.kind(), version).is_ok(),
         "artifact": {
-            "url": version.artifact.url,
-            "sha256": version.artifact.sha256,
-            "size": version.artifact.size,
+            "url": version.artifact().url(),
+            "sha256": version.artifact().sha256(),
+            "size": version.artifact().size(),
         },
-        "source_revision": version.source_revision,
-        "capabilities": version.capabilities.iter()
-            .map(|c| json!({"kind": c.kind, "name": c.name})).collect::<Vec<_>>(),
-        "permissions": version.permissions,
-        "yanked": version.yanked.is_some(),
-        "yank_reason": version.yanked,
+        "source_revision": version.source_revision(),
+        "capabilities": version.capabilities().iter()
+            .map(|c| json!({"kind": c.kind(), "name": c.name()})).collect::<Vec<_>>(),
+        "permissions": version.permissions(),
+        "yanked": version.yanked().is_some(),
+        "yank_reason": version.yanked(),
     })
 }
 
-fn listing_json(listing: &Listing, host: &Host, installed: Option<&LockEntry>) -> Value {
+fn listing_json(listing: &VerifiedListing, host: &Host, installed: Option<&LockEntry>) -> Value {
     let candidate = resolve(listing, host, &Request::Newest).ok();
     json!({
-        "id": listing.id,
-        "kind": listing.kind.as_str(),
-        "name": listing.name,
-        "description": listing.description,
-        "tier": listing.tier.as_str(),
-        "tier_label": tier_display(listing.tier),
-        "recommended": listing.recommended.as_ref().map(|r| json!({"since": r.since, "note": r.note})),
-        "license": listing.license,
-        "authors": listing.authors,
-        "repository": listing.repository,
-        "homepage": listing.homepage,
-        "keywords": listing.keywords,
-        "crate": listing.crate_info.as_ref().map(|c| json!({"name": c.name, "features": c.features})),
-        "installable": listing.kind.is_installable(),
-        "candidate": candidate.map(|v| v.version.to_string()),
-        "installed": installed.map(|e| e.version.clone()),
-        "versions": listing.versions.iter().map(|v| version_json(listing, v, host)).collect::<Vec<_>>(),
+        "id": listing.id(),
+        "kind": listing.kind().as_str(),
+        "name": listing.name(),
+        "description": listing.description(),
+        "tier": listing.tier().as_str(),
+        "tier_label": tier_display(listing.tier()),
+        "recommended": listing.recommended().map(|r| json!({"since": r.since(), "note": r.note()})),
+        "license": listing.license(),
+        "authors": listing.authors(),
+        "repository": listing.repository(),
+        "homepage": listing.homepage(),
+        "keywords": listing.keywords(),
+        "crate": listing.crate_info().map(|c| json!({"name": c.name(), "features": c.features()})),
+        "installable": listing.kind().is_installable(),
+        "candidate": candidate.map(|v| v.version().to_string()),
+        "installed": installed.map(|e| e.version().to_string()),
+        "versions": listing.versions().iter().map(|v| version_json(listing, v, host)).collect::<Vec<_>>(),
     })
 }
 
 /// `cargo add` for a crate listing.
 pub(crate) fn cargo_add(listing: &Listing, version: &ListedVersion) -> String {
-    let name = listing
-        .crate_info
-        .as_ref()
-        .map_or(listing.id.as_str(), |c| c.name.as_str());
-    let mut command = format!("cargo add {name}@={}", version.version);
-    if let Some(features) = listing.crate_info.as_ref().map(|c| &c.features)
+    let name = listing.crate_info().map_or(listing.id(), |c| c.name());
+    let mut command = format!("cargo add {name}@={}", version.version());
+    if let Some(features) = listing.crate_info().map(|c| c.features())
         && !features.is_empty()
     {
         command.push_str(&format!(" --features {}", features.join(",")));
@@ -1915,24 +1905,21 @@ pub(crate) fn cargo_add(listing: &Listing, version: &ListedVersion) -> String {
     command
 }
 
-fn crate_refusal(listing: &Listing) -> Failure {
+fn crate_refusal(listing: &VerifiedListing) -> Failure {
     let version = resolve(listing, &host(), &Request::Newest)
         .ok()
-        .or_else(|| listing.versions.first());
-    let name = listing
-        .crate_info
-        .as_ref()
-        .map_or(listing.id.as_str(), |c| c.name.as_str());
+        .or_else(|| listing.verified_versions().next());
+    let name = listing.crate_info().map_or(listing.id(), |c| c.name());
     match version {
         Some(version) => usage(format!(
             "{} is a Cargo crate ({name} {}); add it to your program:\n    {}",
-            listing.id,
-            version.version,
-            cargo_add(listing, version)
+            listing.id(),
+            version.version(),
+            cargo_add(listing, &version)
         )),
         None => usage(format!(
             "{} is a Cargo crate ({name}), which is listed only and never installed",
-            listing.id
+            listing.id()
         )),
     }
 }
@@ -1967,42 +1954,47 @@ fn table(columns: &[&str], rows: &[Vec<String>], no_color: bool) -> String {
 
 /// What an install shows before it asks.
 pub(crate) fn provenance(
-    listing: &Listing,
+    listing: &VerifiedListing,
     version: &ListedVersion,
 ) -> Vec<(&'static str, String)> {
     let mut rows = vec![
         (
             "Package",
-            format!("{} {} ({})", listing.id, version.version, listing.kind),
+            format!(
+                "{} {} ({})",
+                listing.id(),
+                version.version(),
+                listing.kind()
+            ),
         ),
-        ("Name", listing.name.clone()),
+        ("Name", listing.name().to_string()),
         (
             "Tier",
             format!(
                 "{}: {}",
-                tier_label(listing.tier),
-                tier_meaning(listing.tier)
+                tier_label(listing.tier()),
+                tier_meaning(listing.tier())
             ),
         ),
         ("Publisher", publisher(listing)),
         ("Authored by", authors_text(listing)),
-        ("Source", listing.repository.clone()),
+        ("Source", listing.repository().to_string()),
     ];
-    if let Some(recommended) = &listing.recommended {
+    if let Some(recommended) = listing.recommended() {
         rows.push(("Recommended", recommended_text(recommended)));
     }
-    if let Some(revision) = &version.source_revision {
-        rows.push(("Revision", revision.clone()));
+    if let Some(revision) = version.source_revision() {
+        rows.push(("Revision", revision.to_string()));
     }
-    rows.push(("Artifact", version.artifact.url.clone()));
-    rows.push(("SHA-256", version.artifact.sha256.clone()));
-    rows.push(("Size", format!("{} bytes", version.artifact.size)));
-    rows.push(("Requires", requires_text(&version.requires)));
+    rows.push(("Artifact", version.artifact().url().to_string()));
+    rows.push(("SHA-256", version.artifact().sha256().to_string()));
+    rows.push(("Size", format!("{} bytes", version.artifact().size())));
+    rows.push(("Requires", requires_text(version.requires())));
     rows.push(("Capabilities", capabilities_text(version)));
-    rows.push(("Permissions", permissions_text(listing.kind, version)));
-    rows.push(("License", listing.license.clone()));
-    if let Some(reason) = &version.yanked {
-        rows.push(("Yanked", reason.clone()));
+    rows.push(("Permissions", permissions_text(listing.kind(), version)));
+    rows.push(("License", listing.license().to_string()));
+    if let Some(reason) = version.yanked() {
+        rows.push(("Yanked", reason.to_string()));
     }
     rows
 }
@@ -2050,27 +2042,27 @@ pub(crate) const MARKETPLACE_PAGE: &str =
 /// description, keywords, authors, crate, kind or any version's
 /// capabilities.
 pub(crate) fn search_matches(listing: &Listing, query: &str, options: &Options) -> bool {
-    if options.kind.is_some_and(|k| k != listing.kind)
-        || options.tier.is_some_and(|t| t != listing.tier)
-        || (options.recommended && listing.recommended.is_none())
+    if options.kind.is_some_and(|k| k != listing.kind())
+        || options.tier.is_some_and(|t| t != listing.tier())
+        || (options.recommended && listing.recommended().is_none())
     {
         return false;
     }
     let mut fields = vec![
-        listing.id.as_str(),
-        listing.name.as_str(),
-        listing.description.as_str(),
-        listing.kind.as_str(),
+        listing.id(),
+        listing.name(),
+        listing.description(),
+        listing.kind().as_str(),
     ];
-    fields.extend(listing.keywords.iter().map(String::as_str));
-    fields.extend(listing.authors.iter().map(String::as_str));
-    if let Some(info) = &listing.crate_info {
-        fields.push(info.name.as_str());
+    fields.extend(listing.keywords().iter().map(String::as_str));
+    fields.extend(listing.authors().iter().map(String::as_str));
+    if let Some(info) = listing.crate_info() {
+        fields.push(info.name());
     }
-    for version in &listing.versions {
-        for capability in &version.capabilities {
-            fields.push(capability.kind.as_str());
-            fields.push(capability.name.as_str());
+    for version in listing.versions() {
+        for capability in version.capabilities() {
+            fields.push(capability.kind());
+            fields.push(capability.name());
         }
     }
     let haystack = fields.join("\n").to_lowercase();
@@ -2103,8 +2095,8 @@ fn search(options: &Options) -> Outcome<Done> {
     if let Some(stats) = &stats {
         // Most downloaded first; not counted last; then by id.
         listings.sort_by(|a, b| {
-            let (x, y) = (stats.total(&a.id), stats.total(&b.id));
-            y.cmp(&x).then_with(|| a.id.cmp(&b.id))
+            let (x, y) = (stats.total(a.id()), stats.total(b.id()));
+            y.cmp(&x).then_with(|| a.id().cmp(b.id()))
         });
     }
     let mut rows = Vec::new();
@@ -2113,29 +2105,29 @@ fn search(options: &Options) -> Outcome<Done> {
         if !search_matches(&listing, &query, options) {
             continue;
         }
-        let installed = lock.get(&listing.id);
+        let installed = lock.get(listing.id());
         let candidate = resolve(&listing, &host, &Request::Newest)
-            .map(|v| v.version.to_string())
+            .map(|v| v.version().to_string())
             .unwrap_or_else(|_| "none for this host".into());
         let mut row = vec![
-            escape(&listing.id),
-            escape(listing.kind.as_str()),
+            escape(listing.id()),
+            escape(listing.kind().as_str()),
             marks(&listing),
             escape(&candidate),
-            escape(&installed.map_or_else(String::new, |e| e.version.clone())),
+            escape(&installed.map_or_else(String::new, |e| e.version().to_string())),
         ];
         let mut value = listing_json(&listing, &host, installed);
         if let Some(stats) = &stats {
             row.push(
                 stats
-                    .total(&listing.id)
+                    .total(listing.id())
                     .map_or_else(|| "-".to_string(), |n| n.to_string()),
             );
-            value["stats"] = stats.package_json(&listing.id);
+            value["stats"] = stats.package_json(listing.id());
         }
         row.push(format!(
             "{}\n[dim]{}[/]",
-            escape(&listing.description),
+            escape(listing.description()),
             escape(&authored_by(&listing))
         ));
         rows.push(row);
@@ -2183,79 +2175,79 @@ fn info(options: &Options) -> Outcome<Done> {
     let installed = lock.get(&id);
     if let Some(entry) = installed {
         let listed = listing
-            .versions
+            .versions()
             .iter()
-            .find(|v| v.version.to_string() == entry.version);
-        state.note_yank(&id, &entry.version, listed);
+            .find(|v| v.version() == entry.version());
+        state.note_yank(&id, &entry.version().to_string(), listed);
         let _ = state.save(&dir);
     }
     let host = host();
     let candidate = resolve(&listing, &host, &Request::Newest);
     let mut rows = vec![
-        ("Name", listing.name.clone()),
-        ("Kind", listing.kind.to_string()),
+        ("Name", listing.name().to_string()),
+        ("Kind", listing.kind().to_string()),
         (
             "Tier",
             format!(
                 "{}: {}",
-                tier_label(listing.tier),
-                tier_meaning(listing.tier)
+                tier_label(listing.tier()),
+                tier_meaning(listing.tier())
             ),
         ),
         ("Publisher", publisher(&listing)),
         ("Authored by", authors_text(&listing)),
     ];
-    if let Some(recommended) = &listing.recommended {
+    if let Some(recommended) = listing.recommended() {
         rows.push(("Recommended", recommended_text(recommended)));
     }
     rows.extend([
-        ("Description", listing.description.clone()),
-        ("License", listing.license.clone()),
-        ("Repository", listing.repository.clone()),
+        ("Description", listing.description().to_string()),
+        ("License", listing.license().to_string()),
+        ("Repository", listing.repository().to_string()),
     ]);
-    if let Some(homepage) = &listing.homepage {
-        rows.push(("Homepage", homepage.clone()));
+    if let Some(homepage) = listing.homepage() {
+        rows.push(("Homepage", homepage.to_string()));
     }
     match &candidate {
         Ok(version) => {
-            rows.push(("Newest", format!("{} (suits this host)", version.version)));
+            rows.push(("Newest", format!("{} (suits this host)", version.version())));
             rows.push(("Capabilities", capabilities_text(version)));
-            rows.push(("Permissions", permissions_text(listing.kind, version)));
-            if listing.kind == Kind::Crate {
+            rows.push(("Permissions", permissions_text(listing.kind(), version)));
+            if listing.kind() == Kind::Crate {
                 rows.push(("Add with", cargo_add(&listing, version)));
             }
         }
         Err(error) => rows.push(("Newest", error.to_string())),
     }
     if let Some(entry) = installed {
-        rows.push(("Installed", entry.version.clone()));
+        rows.push(("Installed", entry.version().to_string()));
     }
     // Display-only: read after everything above is decided, and never
     // consulted by install, update or verify.
     let stats = stats::load(&market.location);
     if let Some(stats) = &stats {
         let versions: Vec<String> = listing
-            .versions
+            .versions()
             .iter()
-            .map(|v| v.version.to_string())
+            .map(|v| v.version().to_string())
             .collect();
-        rows.extend(stats.rows(&listing.id, &versions));
+        rows.extend(stats.rows(listing.id(), &versions));
     }
-    let mut text = format!("{}\n\n", line(&listing.id));
+    let mut text = format!("{}\n\n", line(listing.id()));
     text.push_str(&grid(&rows, options.no_color));
     let versions: Vec<Vec<String>> = listing
-        .versions
+        .versions()
         .iter()
         .map(|v| {
             [
-                v.version.to_string(),
-                v.published.clone(),
-                requires_text(&v.requires),
-                match host.check(listing.kind, v) {
+                v.version().to_string(),
+                v.published().to_string(),
+                requires_text(v.requires()),
+                match host.check(listing.kind(), v) {
                     Ok(()) => "yes".into(),
                     Err(reason) => reason.to_string(),
                 },
-                v.yanked.clone().unwrap_or_default(),
+                v.yanked().map(str::to_string).unwrap_or_default(),
             ]
             .iter()
             .map(|cell| escape(cell))
@@ -2269,7 +2261,7 @@ fn info(options: &Options) -> Outcome<Done> {
         options.no_color,
     ));
     let mut result = listing_json(&listing, &host, installed);
-    result["stats"] = stats.map_or(Value::Null, |s| s.package_json(&listing.id));
+    result["stats"] = stats.map_or(Value::Null, |s| s.package_json(listing.id()));
     Ok(Done::new(text, result))
 }
 
@@ -2291,16 +2283,16 @@ fn requested_version(arg: &str) -> Outcome<(String, Request)> {
 
 fn entry_json(entry: &LockEntry) -> Value {
     json!({
-        "id": entry.id,
-        "kind": entry.kind.as_str(),
-        "version": entry.version,
-        "tier": entry.tier.as_str(),
-        "tier_label": tier_display(entry.tier),
-        "url": entry.url,
-        "sha256": entry.sha256,
-        "size": entry.size,
-        "index_serial": entry.index_serial,
-        "path": entry.path,
+        "id": entry.id(),
+        "kind": entry.kind().as_str(),
+        "version": entry.version().to_string(),
+        "tier": entry.tier().as_str(),
+        "tier_label": tier_display(entry.tier()),
+        "url": entry.url(),
+        "sha256": entry.sha256(),
+        "size": entry.size(),
+        "index_serial": entry.index_serial(),
+        "path": entry.path(),
     })
 }
 
@@ -2310,24 +2302,24 @@ fn install_version(
     options: &Options,
     dir: &Path,
     market: &Market,
-    listing: &Listing,
-    version: &ListedVersion,
+    listing: &VerifiedListing,
+    version: VerifiedVersion<'_>,
     verb: &str,
 ) -> Outcome<Option<LockEntry>> {
-    if listing.kind == Kind::WasmPlugin && !RuntimeKind::Wasm.supported() {
+    if listing.kind() == Kind::WasmPlugin && !RuntimeKind::Wasm.supported() {
         return Err(usage(format!(
             "{} is a WASM plugin, and this build cannot load WASM plugins; install rs-rich-cli \
              with --features wasm-plugins",
-            listing.id
+            listing.id()
         )));
     }
     if !options.json || !options.yes {
-        eprint!("{}", grid(&provenance(listing, version), options.no_color));
+        eprint!("{}", grid(&provenance(listing, &version), options.no_color));
     }
     let question = format!(
         "{verb} {} {} into {}?",
-        listing.id,
-        version.version,
+        listing.id(),
+        version.version(),
         dir.display()
     );
     if !confirm(&question, options)? {
@@ -2336,7 +2328,7 @@ fn install_version(
     let installer =
         Installer::new(dir, market.location.transport()?, host()).with_checker(SandboxChecker);
     let entry = installer
-        .install(&market.index, listing, version, SystemTime::now())
+        .install(&market.index, version, SystemTime::now())
         .map_err(install_failure)?;
     Ok(Some(entry))
 }
@@ -2359,35 +2351,38 @@ fn install(options: &Options) -> Outcome<Done> {
     let mut installed = Vec::new();
     for (id, request) in requests {
         let listing = market.listing(&id)?;
-        if listing.kind == Kind::Agent {
+        if listing.kind() == Kind::Agent {
             let version = resolve(&listing, &host, &request).map_err(resolve_failure)?;
             let (line, value) = record_agent(&dir, &listing, version)?;
             text.push_str(&line);
             installed.push(value);
             continue;
         }
-        if !listing.kind.is_installable() {
+        if !listing.kind().is_installable() {
             return Err(crate_refusal(&listing));
         }
         let version = resolve(&listing, &host, &request).map_err(resolve_failure)?;
         let current = lockfile(&dir)?;
         if let Some(entry) = current.get(&id)
-            && entry.version == version.version.to_string()
-            && entry.sha256 == version.artifact.sha256
+            && entry.version() == version.version()
+            && entry.sha256() == version.artifact().sha256()
             && entry.verify(&dir).is_ok()
         {
-            text.push_str(&format!("{id} {} is already installed\n", entry.version));
+            text.push_str(&format!("{id} {} is already installed\n", entry.version()));
             installed.push(entry_json(entry));
             continue;
         }
         match install_version(options, &dir, &market, &listing, version, "Install")? {
             Some(entry) => {
                 state = State::load(&dir)?;
-                state.note_yank(&id, &entry.version, None);
+                state.note_yank(&id, &entry.version().to_string(), None);
                 state.save(&dir)?;
                 text.push_str(&format!(
                     "Installed {} {} ({}, {})\n",
-                    entry.id, entry.version, entry.kind, entry.tier
+                    entry.id(),
+                    entry.version(),
+                    entry.kind(),
+                    entry.tier()
                 ));
                 installed.push(entry_json(&entry));
             }
@@ -2406,43 +2401,68 @@ fn install(options: &Options) -> Outcome<Done> {
 /// the install hint is printed for the user to follow.
 fn record_agent(
     dir: &Path,
-    listing: &Listing,
-    version: &ListedVersion,
+    listing: &VerifiedListing,
+    version: VerifiedVersion<'_>,
 ) -> Outcome<(String, Value)> {
-    let mut agents = AgentList::load(dir).map_err(|e| agents_failure(dir, e))?;
-    let Some(agent) = agents.add(listing, version).cloned() else {
-        return Err(data(format!("{} lists no launch command", listing.id)));
+    let mut agents = load_agents(dir)?;
+    let Some(agent) = agents.add(version).cloned() else {
+        return Err(data(format!("{} lists no launch command", listing.id())));
     };
     agents.save(dir).map_err(|e| agents_failure(dir, e))?;
     let command = agent.argv().join(" ");
     let mut text = format!(
         "Recorded agent {} {} ({}): Cornacai offers it as `{}`\n",
-        agent.id,
-        agent.version,
-        agent.tier.as_str(),
+        agent.id(),
+        agent.version(),
+        agent.tier().as_str(),
         line(&command)
     );
     text.push_str(&format!(
         "  Nothing was installed: install the program yourself with: {}\n",
-        line(&agent.install)
+        line(agent.install())
     ));
-    if !agent.env.is_empty() {
-        text.push_str(&format!("  It reads: {}\n", line(&agent.env.join(", "))));
+    if !agent.env().is_empty() {
+        text.push_str(&format!("  It reads: {}\n", line(&agent.env().join(", "))));
     }
     let value = json!({
-        "id": agent.id,
-        "version": agent.version,
+        "id": agent.id(),
+        "version": agent.version().to_string(),
         "kind": "agent",
-        "tier": agent.tier.as_str(),
+        "tier": agent.tier().as_str(),
         "command": agent.argv(),
-        "env": agent.env,
-        "install": agent.install,
+        "env": agent.env(),
+        "install": agent.install(),
     });
     Ok((text, value))
 }
 
-fn agents_failure(dir: &Path, error: std::io::Error) -> Failure {
-    data(format!("{}: {error}", AgentList::path(dir).display()))
+fn agents_failure(dir: &Path, error: rich_marketplace::AgentsError) -> Failure {
+    match error {
+        // The error names the file itself.
+        rich_marketplace::AgentsError::Io { .. } => input(error.to_string()),
+        _ => data(format!("{}: {error}", AgentList::path(dir).display())),
+    }
+}
+
+/// Read `dir`'s agents, saying which entries were left out for breaking
+/// their listing's rules (a later save drops them).
+fn load_agents(dir: &Path) -> Outcome<AgentList> {
+    let agents = AgentList::load(dir).map_err(|e| agents_failure(dir, e))?;
+    if !agents.skipped().is_empty() {
+        eprintln!(
+            "rich: warning: {}: left out {} agent(s) that break their listing's rules, \
+             which are not offered: {}",
+            AgentList::path(dir).display(),
+            agents.skipped().len(),
+            agents
+                .skipped()
+                .iter()
+                .map(|id| controls::shown(id).to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+    }
+    Ok(agents)
 }
 
 /// `update [ID...]`: each installed package (or those named) to its newest
@@ -2451,7 +2471,7 @@ fn update(options: &Options) -> Outcome<Done> {
     let dir = require_dir(options)?;
     let lock = lockfile(&dir)?;
     let ids: Vec<String> = if options.positionals.is_empty() {
-        lock.entries().map(|e| e.id.clone()).collect()
+        lock.entries().map(|e| e.id().to_string()).collect()
     } else {
         for id in &options.positionals {
             if lock.get(id).is_none() {
@@ -2476,7 +2496,7 @@ fn update(options: &Options) -> Outcome<Done> {
             Err(failure) if failure.class == ExitClass::Usage => {
                 text.push_str(&format!(
                     "{id}: no longer listed; kept at {}\n",
-                    entry.version
+                    entry.version()
                 ));
                 skipped.push(json!({"id": id, "reason": "not listed"}));
                 continue;
@@ -2484,38 +2504,42 @@ fn update(options: &Options) -> Outcome<Done> {
             Err(failure) => return Err(failure),
         };
         let listed = listing
-            .versions
+            .versions()
             .iter()
-            .find(|v| v.version.to_string() == entry.version);
-        let yanked = listed.and_then(|v| v.yanked.clone());
-        state.note_yank(&id, &entry.version, listed);
+            .find(|v| v.version() == entry.version());
+        let yanked = listed.and_then(|v| v.yanked().map(str::to_string));
+        state.note_yank(&id, &entry.version().to_string(), listed);
         state.save(&dir)?;
         let candidate = match resolve(&listing, &host, &Request::Newest) {
             Ok(candidate) => candidate,
             Err(error) => {
-                text.push_str(&format!("{id}: {error}; kept at {}\n", entry.version));
+                text.push_str(&format!("{id}: {error}; kept at {}\n", entry.version()));
                 skipped.push(json!({"id": id, "reason": error.to_string()}));
                 continue;
             }
         };
-        let installed = rich_marketplace::semver::Version::parse(&entry.version).ok();
-        let newer = installed.as_ref().is_none_or(|v| candidate.version > *v);
-        let replace_yanked = yanked.is_some() && candidate.version.to_string() != entry.version;
+        let newer = candidate.version() > entry.version();
+        let replace_yanked = yanked.is_some() && candidate.version() != entry.version();
         if !newer && !replace_yanked {
-            text.push_str(&format!("{id} {} is up to date\n", entry.version));
-            current.push(json!({"id": id, "version": entry.version}));
+            text.push_str(&format!("{id} {} is up to date\n", entry.version()));
+            current.push(json!({"id": id, "version": entry.version().to_string()}));
             continue;
         }
         match install_version(options, &dir, &market, &listing, candidate, "Update to")? {
             Some(new) => {
                 state = State::load(&dir)?;
-                state.note_yank(&id, &new.version, None);
+                state.note_yank(&id, &new.version().to_string(), None);
                 state.save(&dir)?;
                 text.push_str(&format!(
                     "Updated {id} {} -> {}\n",
-                    entry.version, new.version
+                    entry.version(),
+                    new.version()
                 ));
-                updated.push(json!({"id": id, "from": entry.version, "to": new.version}));
+                updated.push(json!({
+                    "id": id,
+                    "from": entry.version().to_string(),
+                    "to": new.version().to_string(),
+                }));
             }
             None => {
                 let mut done = Done::new(
@@ -2542,11 +2566,11 @@ fn remove(options: &Options) -> Outcome<Done> {
         return Err(usage("rich plugin remove needs a package ID"));
     }
     let dir = require_dir(options)?;
-    let installer = Installer::new(&dir, rich_marketplace::MemoryTransport::new(), host());
+    let install_dir = rich_marketplace::InstallDir::new(&dir);
     let mut state = State::load(&dir)?;
     let mut text = String::new();
     let mut removed = Vec::new();
-    let mut agents = AgentList::load(&dir).map_err(|e| agents_failure(&dir, e))?;
+    let mut agents = load_agents(&dir)?;
     for id in &options.positionals {
         if agents.remove(id) {
             agents.save(&dir).map_err(|e| agents_failure(&dir, e))?;
@@ -2554,10 +2578,10 @@ fn remove(options: &Options) -> Outcome<Done> {
             removed.push(json!({"id": id, "kind": "agent"}));
             continue;
         }
-        let entry = installer.remove(id).map_err(lockfile_failure)?;
+        let entry = install_dir.remove(id).map_err(lockfile_failure)?;
         state.set_enabled(id, true);
         state.yanked.remove(id);
-        text.push_str(&format!("Removed {} {}\n", entry.id, entry.version));
+        text.push_str(&format!("Removed {} {}\n", entry.id(), entry.version()));
         removed.push(entry_json(&entry));
     }
     state.save(&dir)?;
@@ -2585,7 +2609,7 @@ fn list(options: &Options) -> Outcome<Done> {
     let mut rows = Vec::new();
     let mut packages = Vec::new();
     for entry in lock.entries() {
-        let enabled = state.is_enabled(&entry.id);
+        let enabled = state.is_enabled(entry.id());
         let (status, problem) = file_status(&dir, entry);
         let yanked = state.yank_reason(entry);
         let mut note = problem.clone().unwrap_or_default();
@@ -2596,10 +2620,10 @@ fn list(options: &Options) -> Outcome<Done> {
             note.push_str(&format!("yanked: {reason}"));
         }
         rows.push(vec![
-            escape(&entry.id),
-            escape(&entry.version),
-            escape(entry.kind.as_str()),
-            tier_marker(entry.tier),
+            escape(entry.id()),
+            escape(&entry.version().to_string()),
+            escape(entry.kind().as_str()),
+            tier_marker(entry.tier()),
             if enabled { "yes" } else { "no" }.into(),
             status.into(),
             escape(&note),
@@ -2614,19 +2638,19 @@ fn list(options: &Options) -> Outcome<Done> {
     let agents = AgentList::load(&dir).unwrap_or_default();
     for agent in agents.agents() {
         rows.push(vec![
-            escape(&agent.id),
-            escape(&agent.version),
+            escape(agent.id()),
+            escape(&agent.version().to_string()),
             "agent".into(),
-            tier_marker(agent.tier),
+            tier_marker(agent.tier()),
             "yes".into(),
             "-".into(),
             escape(&format!("runs `{}`", agent.argv().join(" "))),
         ]);
         packages.push(json!({
-            "id": agent.id,
-            "version": agent.version,
+            "id": agent.id(),
+            "version": agent.version().to_string(),
             "kind": "agent",
-            "tier": agent.tier.as_str(),
+            "tier": agent.tier().as_str(),
             "command": agent.argv(),
         }));
     }
@@ -2683,7 +2707,7 @@ fn verify(options: &Options) -> Outcome<Done> {
     for entry in lock.entries() {
         checked += 1;
         if let (_, Some(problem)) = file_status(&dir, entry) {
-            problems.push((entry.id.clone(), problem));
+            problems.push((entry.id().to_string(), problem));
         }
     }
     let mut serial = None;
@@ -2694,36 +2718,38 @@ fn verify(options: &Options) -> Outcome<Done> {
             Ok(market) => {
                 serial = Some(market.index.serial());
                 for entry in lock.entries() {
-                    let listing = match market.listing(&entry.id) {
+                    let listing = match market.listing(entry.id()) {
                         Ok(listing) => listing,
                         Err(failure) => {
-                            problems.push((entry.id.clone(), failure.message));
+                            problems.push((entry.id().to_string(), failure.message));
                             continue;
                         }
                     };
                     let listed = listing
-                        .versions
+                        .versions()
                         .iter()
-                        .find(|v| v.version.to_string() == entry.version);
-                    state.note_yank(&entry.id, &entry.version, listed);
+                        .find(|v| v.version() == entry.version());
+                    state.note_yank(entry.id(), &entry.version().to_string(), listed);
                     match listed {
                         None => problems.push((
-                            entry.id.clone(),
-                            format!("version {} is no longer listed", entry.version),
+                            entry.id().to_string(),
+                            format!("version {} is no longer listed", entry.version()),
                         )),
-                        Some(v) if v.artifact.sha256 != entry.sha256 => problems.push((
-                            entry.id.clone(),
+                        Some(v) if v.artifact().sha256() != entry.sha256() => problems.push((
+                            entry.id().to_string(),
                             format!(
                                 "the listing's SHA-256 for {} is {}, the lockfile records {}",
-                                entry.version, v.artifact.sha256, entry.sha256
+                                entry.version(),
+                                v.artifact().sha256(),
+                                entry.sha256()
                             ),
                         )),
                         Some(v) => {
-                            if let Some(reason) = &v.yanked {
+                            if let Some(reason) = v.yanked() {
                                 yanked.push((
-                                    entry.id.clone(),
-                                    entry.version.clone(),
-                                    reason.clone(),
+                                    entry.id().to_string(),
+                                    entry.version().to_string(),
+                                    reason.to_string(),
                                 ));
                             }
                         }

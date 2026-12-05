@@ -1,8 +1,13 @@
 //! The lockfile: what is installed, from where, and what it hashes to.
 //!
-//! It is written only after a verified install, so loading checks each file
-//! against it and nothing else: no network, and an expired or unverifiable
-//! index never stops an installed package from loading.
+//! It is written only after a verified install ([`Installer::install`]) or
+//! a removal ([`InstallDir::remove`]): the write side is not public. So
+//! loading checks each file against it and nothing else: no network, and
+//! an expired or unverifiable index never stops an installed package from
+//! loading.
+//!
+//! [`Installer::install`]: crate::Installer::install
+//! [`InstallDir::remove`]: crate::InstallDir::remove
 //!
 //! ```json
 //! {
@@ -34,31 +39,67 @@ pub const LOCKFILE_SCHEMA_VERSION: u64 = 1;
 /// The lockfile's name in the install directory.
 pub const LOCKFILE_NAME: &str = "marketplace.lock.json";
 
-/// One installed package.
+/// One installed package, as the lockfile records it. Only an install
+/// makes one.
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[non_exhaustive]
 pub struct LockEntry {
-    /// The package id.
-    pub id: String,
-    /// What kind of package it is.
-    pub kind: Kind,
-    /// The version installed.
-    pub version: String,
-    /// Its tier when it was installed.
-    pub tier: Tier,
-    /// Where it was downloaded from.
-    pub url: String,
-    /// The lowercase hex SHA-256 of the installed file.
-    pub sha256: String,
-    /// Its size in bytes.
-    pub size: u64,
-    /// The serial of the index it was installed from.
-    pub index_serial: u64,
-    /// The file, relative to the install directory (`<id>/<file>`).
-    pub path: String,
+    pub(crate) id: String,
+    pub(crate) kind: Kind,
+    pub(crate) version: semver::Version,
+    pub(crate) tier: Tier,
+    pub(crate) url: String,
+    pub(crate) sha256: String,
+    pub(crate) size: u64,
+    pub(crate) index_serial: u64,
+    pub(crate) path: String,
 }
 
 impl LockEntry {
+    /// The package id.
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// What kind of package it is.
+    pub fn kind(&self) -> Kind {
+        self.kind
+    }
+
+    /// The version installed.
+    pub fn version(&self) -> &semver::Version {
+        &self.version
+    }
+
+    /// Its tier when it was installed.
+    pub fn tier(&self) -> Tier {
+        self.tier
+    }
+
+    /// Where it was downloaded from.
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
+    /// The lowercase hex SHA-256 of the installed file.
+    pub fn sha256(&self) -> &str {
+        &self.sha256
+    }
+
+    /// Its size in bytes.
+    pub fn size(&self) -> u64 {
+        self.size
+    }
+
+    /// The serial of the index it was installed from.
+    pub fn index_serial(&self) -> u64 {
+        self.index_serial
+    }
+
+    /// The file, relative to the install directory (`<id>/<file>`).
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
     /// The installed file's absolute path under `root`.
     pub fn file(&self, root: &Path) -> PathBuf {
         root.join(&self.path)
@@ -104,7 +145,7 @@ fn io_error(path: &Path, error: std::io::Error) -> LockfileError {
 }
 
 /// `<id>/<file>`: two plain components, the first the id.
-fn safe_path(id: &str, path: &str) -> bool {
+pub(crate) fn safe_path(id: &str, path: &str) -> bool {
     let components: Vec<_> = Path::new(path).components().collect();
     components.len() == 2
         && components[0] == Component::Normal(id.as_ref())
@@ -114,7 +155,7 @@ fn safe_path(id: &str, path: &str) -> bool {
 
 impl Lockfile {
     /// An empty lockfile.
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Lockfile::default()
     }
 
@@ -173,7 +214,9 @@ impl Lockfile {
                 LockEntry {
                     id: id.clone(),
                     kind,
-                    version: text("version")?.to_string(),
+                    version: semver::Version::parse(text("version")?).map_err(|e| {
+                        invalid(format!("packages.{id}.version: not a version: {e}"))
+                    })?,
                     tier,
                     url: text("url")?.to_string(),
                     sha256: sha256.to_string(),
@@ -194,7 +237,7 @@ impl Lockfile {
                 id.clone(),
                 json!({
                     "kind": e.kind.as_str(),
-                    "version": e.version,
+                    "version": e.version.to_string(),
                     "tier": e.tier.as_str(),
                     "url": e.url,
                     "sha256": e.sha256,
@@ -212,7 +255,7 @@ impl Lockfile {
 
     /// Write the lockfile to `path` atomically (a temporary file beside it,
     /// then a rename).
-    pub fn save(&self, path: &Path) -> Result<(), LockfileError> {
+    pub(crate) fn save(&self, path: &Path) -> Result<(), LockfileError> {
         write_atomically(path, self.to_json().as_bytes()).map_err(|e| io_error(path, e))
     }
 
@@ -227,7 +270,7 @@ impl Lockfile {
     }
 
     /// Record a package, replacing any earlier entry for its id.
-    pub fn insert(&mut self, entry: LockEntry) -> Option<LockEntry> {
+    pub(crate) fn insert(&mut self, entry: LockEntry) -> Option<LockEntry> {
         self.entries.insert(entry.id.clone(), entry)
     }
 
@@ -327,7 +370,7 @@ mod tests {
         lock.insert(LockEntry {
             id: "shout".into(),
             kind: Kind::WasmPlugin,
-            version: "0.2.0".into(),
+            version: semver::Version::new(0, 2, 0),
             tier: Tier::Community,
             url: "https://example.test/shout.wasm".into(),
             sha256: "0".repeat(64),

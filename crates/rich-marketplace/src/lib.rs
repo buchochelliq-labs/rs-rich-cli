@@ -13,14 +13,17 @@
 //!    last accepted serial, and the expiry.
 //! 3. **Listings** ([`VerifiedIndex::read_listing`]): each file's SHA-256
 //!    against the index, then the format and the rules beyond the schema.
+//!    Only this makes a [`VerifiedListing`], and only a version of one (a
+//!    [`VerifiedVersion`]) installs or is recorded.
 //! 4. **Resolution** ([`resolve`]): the newest version that is not yanked and
 //!    that the host loads, by the loaders' rules, against the versions the
 //!    host passes in ([`Host::new`]).
 //! 5. **Install** ([`Installer`]): an HTTPS download within the declared
 //!    size through a [`Transport`], the SHA-256, a check by kind, an atomic
 //!    move into place and the [`Lockfile`].
-//! 6. **Load** ([`Lockfile::verify`]): each run reads an installed file only
-//!    after checking it against the lockfile.
+//! 6. **Load** ([`InstallDir::load`], [`Lockfile::verify`]): each run reads
+//!    an installed file only after checking it against the lockfile, which
+//!    only an install or a removal writes.
 //! 7. **Agents** ([`AgentList`]): an `agent` listing is never installed; its
 //!    verified launch command is recorded in `agents.json` for an ACP client
 //!    (Cornacai) to offer, and what to install is left to the user.
@@ -38,8 +41,8 @@
 //! let listing = index.read_listing("shout", listing)?;
 //! let version = resolve(&listing, &host, &Request::Newest)?;
 //! let installer = Installer::new("/home/me/.local/share/rich/plugins", transport, host.clone());
-//! installer.install(&index, &listing, version, SystemTime::now())?;
-//! let bytes = installer.load("shout")?; // checked against the lockfile
+//! installer.install(&index, version, SystemTime::now())?;
+//! let bytes = installer.dir().load("shout")?; // checked against the lockfile
 //! # let _ = bytes; Ok(()) }
 //! ```
 
@@ -67,14 +70,14 @@ pub use check::{
     check_wasm_header, compare_wasm_manifest,
 };
 pub use error::{
-    CheckError, FetchError, Incompatibility, IndexError, InstallError, KeyChainError, ListingError,
-    LockfileError, ResolveError, SignatureError,
+    AgentsError, CheckError, FetchError, Incompatibility, IndexError, InstallError, KeyChainError,
+    ListingError, LockfileError, ResolveError, SignatureError,
 };
 pub use index::{
     AcceptedIndex, INDEX_COMMENT_PREFIX, INDEX_SCHEMA_VERSION, IndexEntry, VerifiedIndex,
-    verify_index,
+    VerifiedListing, VerifiedVersion, verify_index,
 };
-pub use install::Installer;
+pub use install::{InstallDir, Installer};
 pub use keys::{
     KEYS_COMMENT_PREFIX, KEYS_SCHEMA_VERSION, KeyId, KeySet, Rotation, RotationKind, TrustedKey,
 };
