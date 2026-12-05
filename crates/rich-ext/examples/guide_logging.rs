@@ -287,7 +287,7 @@ fn main() {
         // --8<-- [start:links]
         use rich_ext::hyperlink::Hyperlinker;
 
-        // Any `Highlighter + Send + Sync` replaces the default ReprHighlighter.
+        // Any `Highlighter` replaces the default ReprHighlighter.
         let linker = Hyperlinker::new().repository("https://github.com/acme/app");
         let handler = RichHandler::new(Console::new())
             .show_time(false)

@@ -64,5 +64,6 @@ fn main() {
         right: None,
     };
     let _ = rich::Console::new().render_to_string(&Inspect::new(&tree));
-    let _ = rich::Console::new().render_to_string(&Inspect::new(&Attr(Default::default())));
+    // Not `Sync` (a `Cell`): `inspect` collects the report before printing.
+    rich_ext::inspect::inspect(&Attr(Default::default()), Default::default());
 }
