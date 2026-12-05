@@ -3583,25 +3583,29 @@ const MAX_BODY_BYTES: u64 = 16 * 1024 * 1024;
 /// Like `requests.get`, a non-2xx status is **not** an error — the body is
 /// returned so an error page still renders. TLS verification is on (rustls,
 /// trusting the system's certificate store, and the bundled webpki roots only
-/// when that store cannot be used: `rich_marketplace::tls`).
+/// when that store cannot be used: `rich_marketplace::__private::tls`).
 #[cfg(feature = "fetch")]
 fn fetch_url(url: &str, encoding: Option<Encoding>) -> Result<(String, Option<String>), String> {
     use std::time::Duration;
     // Redirects (ten, as `requests` and ureq allow) are followed one request
-    // at a time: `rich_marketplace::redirect` says why. Once a hop is
+    // at a time: `rich_marketplace::__private::redirect` says why. Once a hop is
     // `https://`, a redirect to `http://` is refused before it is requested
     // (`requests` follows it): what was asked for over TLS is not fetched in
     // the clear. An `http://` URL given as such is still fetched.
     let budget = Duration::from_secs(30);
     let mut secure = false;
-    let mut response =
-        rich_marketplace::redirect::get_following(url, 10, false, budget, |hop, deadline| {
+    let mut response = rich_marketplace::__private::redirect::get_following(
+        url,
+        10,
+        false,
+        budget,
+        |hop, deadline| {
             let https = is_https(hop);
             if secure && !https {
                 return Err(FetchFailure::Downgrade(hop.to_string()));
             }
             secure |= https;
-            rich_marketplace::tls::with_fallback(|trust| {
+            rich_marketplace::__private::tls::with_fallback(|trust| {
                 ureq::get(hop)
                     .config()
                     // One 30-second budget for the whole chain and its body.
@@ -3615,14 +3619,15 @@ fn fetch_url(url: &str, encoding: Option<Encoding>) -> Result<(String, Option<St
                     .call()
             })
             .map_err(FetchFailure::Trust)
-        })
-        .map_err(|err| match err {
-            FetchFailure::Trust(err) => format!("cannot fetch {url}: {err}"),
-            FetchFailure::Downgrade(to) => format!(
-                "cannot fetch {url}: refused its redirect from https:// to {to}, which is not \
+        },
+    )
+    .map_err(|err| match err {
+        FetchFailure::Trust(err) => format!("cannot fetch {url}: {err}"),
+        FetchFailure::Downgrade(to) => format!(
+            "cannot fetch {url}: refused its redirect from https:// to {to}, which is not \
                  encrypted (fetch the http:// address itself if that is intended)"
-            ),
-        })?;
+        ),
+    })?;
     let content_type = response
         .headers()
         .get("content-type")
@@ -3658,7 +3663,7 @@ fn fetch_url(url: &str, encoding: Option<Encoding>) -> Result<(String, Option<St
 enum FetchFailure {
     /// A request failed (with the system's roots, and the bundled ones when
     /// the system store could not be used).
-    Trust(rich_marketplace::tls::TrustError),
+    Trust(rich_marketplace::__private::tls::TrustError),
     /// A redirect from `https://` to this `http://` URL.
     Downgrade(String),
 }

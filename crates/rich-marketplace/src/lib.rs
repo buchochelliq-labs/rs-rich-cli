@@ -48,6 +48,11 @@
 
 #![warn(missing_docs)]
 
+#[cfg(feature = "http")]
+#[doc(hidden)]
+pub mod __private;
+#[cfg(feature = "http")]
+use __private::{redirect, tls};
 mod agents;
 mod check;
 mod error;
@@ -56,11 +61,7 @@ mod install;
 mod keys;
 mod listing;
 mod lockfile;
-#[cfg(feature = "http")]
-pub mod redirect;
 mod resolve;
-#[cfg(feature = "http")]
-pub mod tls;
 mod transport;
 mod util;
 

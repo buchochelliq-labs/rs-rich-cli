@@ -27,7 +27,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use rich_marketplace::tls::Trust;
+use rich_marketplace::__private::tls::Trust;
 use rich_marketplace::{FetchError, HttpsTransport, Transport};
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};

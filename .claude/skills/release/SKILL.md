@@ -83,6 +83,9 @@ the root `Cargo.toml`, and `Cargo.lock`. Do not invent a workspace package versi
 `rich-macros`'s requirement is exact: write `version = "=X.Y.Z"` with
 rs-rich-macros's new version, and release rs-rich-macros and rs-rich-ext
 together (#951 item 6; `scripts/release.py plan` refuses a caret there).
+`rich-marketplace`'s is exact too (`=X.Y.Z`): rs-rich-cli uses its
+`__private` modules, so release rs-rich-marketplace and rs-rich-cli
+together (#953 item 10).
 Re-run `cargo check --workspace --locked`, then `python3 .github/rab/scripts/release.py sync`
 so `rab.yml` carries the new versions (its `check` fails CI until it does).
 Audit the intended release locally:
