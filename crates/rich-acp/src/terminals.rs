@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 use std::io::{self, Read};
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
@@ -163,6 +163,9 @@ pub struct Terminals {
     options: TerminalOptions,
     next: AtomicU64,
     terminals: Mutex<HashMap<TerminalId, Arc<Terminal>>>,
+    /// Slots taken by commands still starting; changed only under
+    /// `terminals`' lock, so a slot is counted from the check on.
+    starting: AtomicUsize,
 }
 
 impl Terminals {
@@ -174,6 +177,7 @@ impl Terminals {
             options,
             next: AtomicU64::new(1),
             terminals: Mutex::new(HashMap::new()),
+            starting: AtomicUsize::new(0),
         }
     }
 
@@ -190,12 +194,30 @@ impl Terminals {
         &self,
         request: &CreateTerminalRequest,
     ) -> Result<CreateTerminalResponse, RpcError> {
-        if lock(&self.terminals).len() >= self.options.max_terminals {
-            return Err(RpcError::internal(format!(
-                "too many terminals (at most {}): release one first",
-                self.options.max_terminals
-            )));
+        {
+            // The slot is taken under the table's lock, before the command
+            // starts, so creates racing each other cannot pass the check
+            // together.
+            let table = lock(&self.terminals);
+            if table.len() + self.starting.load(Ordering::SeqCst) >= self.options.max_terminals {
+                return Err(RpcError::internal(format!(
+                    "too many terminals (at most {}): release one first",
+                    self.options.max_terminals
+                )));
+            }
+            self.starting.fetch_add(1, Ordering::SeqCst);
         }
+        let started = self.start(request);
+        let mut table = lock(&self.terminals);
+        self.starting.fetch_sub(1, Ordering::SeqCst);
+        let terminal = started?;
+        let id = TerminalId(format!("term_{}", self.next.fetch_add(1, Ordering::SeqCst)));
+        table.insert(id.clone(), terminal);
+        Ok(CreateTerminalResponse::new(id))
+    }
+
+    /// Starts `request`'s command, with its reader and watcher threads.
+    fn start(&self, request: &CreateTerminalRequest) -> Result<Arc<Terminal>, RpcError> {
         let cwd = match &request.cwd {
             Some(cwd) => self.workspace.check(cwd)?,
             None => self.workspace.cwd().to_path_buf(),
@@ -244,9 +266,7 @@ impl Terminals {
                 "cannot watch the command: {error}"
             )));
         }
-        let id = TerminalId(format!("term_{}", self.next.fetch_add(1, Ordering::SeqCst)));
-        lock(&self.terminals).insert(id.clone(), terminal);
-        Ok(CreateTerminalResponse::new(id))
+        Ok(terminal)
     }
 
     fn get(&self, id: &TerminalId) -> Result<Arc<Terminal>, RpcError> {
@@ -455,6 +475,36 @@ mod tests {
             options.output_limit(&request.output_byte_limit(u64::MAX)),
             1000
         );
+    }
+
+    /// Creates racing each other still make no more terminals than the
+    /// limit: a slot is taken before the command starts.
+    #[cfg(unix)]
+    #[test]
+    fn concurrent_creates_respect_the_limit() {
+        for _ in 0..20 {
+            let terminals = Arc::new(Terminals::new(
+                Workspace::new(std::env::temp_dir()).unwrap(),
+                TerminalOptions::default().max_terminals(1),
+            ));
+            let start = Arc::new(std::sync::Barrier::new(8));
+            let handles: Vec<_> = (0..8)
+                .map(|_| {
+                    let (terminals, start) = (Arc::clone(&terminals), Arc::clone(&start));
+                    thread::spawn(move || {
+                        start.wait();
+                        terminals.create(&CreateTerminalRequest::new("s", "sleep").args(["5"]))
+                    })
+                })
+                .collect();
+            let results: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+            let made = results.iter().filter(|r| r.is_ok()).count();
+            assert_eq!(made, 1, "{results:?}");
+            for refused in results.iter().filter_map(|r| r.as_ref().err()) {
+                assert!(refused.message.contains("too many terminals"), "{refused}");
+            }
+            terminals.kill_all();
+        }
     }
 
     #[cfg(unix)]

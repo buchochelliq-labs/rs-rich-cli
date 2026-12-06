@@ -13,7 +13,7 @@
 use std::collections::HashMap;
 use std::io;
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
@@ -64,6 +64,9 @@ pub struct AgentTerminals {
     opener: Opener,
     next: AtomicU64,
     ptys: Mutex<HashMap<TerminalId, Arc<PtyTerminal>>>,
+    /// PTY slots taken by commands still starting; changed only under
+    /// `ptys`' lock, so a slot is counted from the check on.
+    starting: AtomicUsize,
 }
 
 impl AgentTerminals {
@@ -82,14 +85,24 @@ impl AgentTerminals {
     }
 
     fn with_opener(workspace: Workspace, pty: bool, opener: Opener) -> AgentTerminals {
+        AgentTerminals::with_options(workspace, pty, opener, TerminalOptions::default())
+    }
+
+    fn with_options(
+        workspace: Workspace,
+        pty: bool,
+        opener: Opener,
+        options: TerminalOptions,
+    ) -> AgentTerminals {
         AgentTerminals {
             runtime: 0,
-            pipes: Terminals::new(workspace.clone(), TerminalOptions::default()),
+            pipes: Terminals::new(workspace.clone(), options),
             workspace,
             pty,
             opener,
             next: AtomicU64::new(1),
             ptys: Mutex::new(HashMap::new()),
+            starting: AtomicUsize::new(0),
         }
     }
 
@@ -113,16 +126,47 @@ impl AgentTerminals {
             None => self.workspace.cwd().to_path_buf(),
         };
         let options = self.pipes.options();
-        if lock(&self.ptys).len() >= options.max_terminals {
-            return Err(RpcError::internal(format!(
-                "too many terminals (at most {}): release one first",
-                options.max_terminals
-            )));
+        {
+            // The slot is taken under the table's lock, before the command
+            // starts, so creates racing each other cannot pass the check
+            // together.
+            let ptys = lock(&self.ptys);
+            if ptys.len() + self.starting.load(Ordering::SeqCst) >= options.max_terminals {
+                return Err(RpcError::internal(format!(
+                    "too many terminals (at most {}): release one first",
+                    options.max_terminals
+                )));
+            }
+            self.starting.fetch_add(1, Ordering::SeqCst);
         }
-        let host = match (self.opener)(request, &cwd) {
-            Ok(host) => host,
+        let started = self.start_pty(request, &cwd);
+        let mut ptys = lock(&self.ptys);
+        self.starting.fetch_sub(1, Ordering::SeqCst);
+        match started {
+            Ok(Some(terminal)) => {
+                let id = TerminalId(format!("pty_{}", self.next.fetch_add(1, Ordering::SeqCst)));
+                ptys.insert(id.clone(), terminal);
+                Ok(self.outward(CreateTerminalResponse::new(id)))
+            }
             // No PTY here (none left, or none on this system): pipes.
-            Err(_) => return self.pipes.create(request).map(|r| self.outward(r)),
+            Ok(None) => {
+                drop(ptys);
+                self.pipes.create(request).map(|r| self.outward(r))
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Starts `request`'s command on a PTY with its pump thread; `None`
+    /// when no PTY opens.
+    fn start_pty(
+        &self,
+        request: &CreateTerminalRequest,
+        cwd: &Path,
+    ) -> Result<Option<Arc<PtyTerminal>>, RpcError> {
+        let options = self.pipes.options();
+        let Ok(host) = (self.opener)(request, cwd) else {
+            return Ok(None);
         };
         // The agent's limit, below the same ceiling as on pipes.
         let limit = options.output_limit(request);
@@ -135,13 +179,14 @@ impl AgentTerminals {
             changed: Condvar::new(),
         });
         let pumped = Arc::clone(&terminal);
-        thread::Builder::new()
+        if let Err(e) = thread::Builder::new()
             .name("cornacai-pty".into())
             .spawn(move || pump(&pumped))
-            .map_err(|e| RpcError::internal(format!("cannot watch the command: {e}")))?;
-        let id = TerminalId(format!("pty_{}", self.next.fetch_add(1, Ordering::SeqCst)));
-        lock(&self.ptys).insert(id.clone(), terminal);
-        Ok(self.outward(CreateTerminalResponse::new(id)))
+        {
+            let _ = lock(&terminal.host).kill();
+            return Err(RpcError::internal(format!("cannot watch the command: {e}")));
+        }
+        Ok(Some(terminal))
     }
 
     /// A terminal made here, with its id as the agent sees it.
@@ -542,6 +587,37 @@ mod tests {
         let (id, out) = run(&terminals, &echo("fell back"));
         assert!(id.0.starts_with("r1-term_"), "{id}");
         assert_eq!(out.trim_end(), "fell back");
+    }
+
+    /// PTY creates racing each other make no more terminals than the
+    /// limit: a slot is taken before the command starts.
+    #[cfg(unix)]
+    #[test]
+    fn concurrent_pty_creates_respect_the_limit() {
+        let terminals = Arc::new(AgentTerminals::with_options(
+            workspace("pty-race"),
+            true,
+            open_local,
+            TerminalOptions::default().max_terminals(1),
+        ));
+        let start = Arc::new(std::sync::Barrier::new(8));
+        let handles: Vec<_> = (0..8)
+            .map(|_| {
+                let (terminals, start) = (Arc::clone(&terminals), Arc::clone(&start));
+                thread::spawn(move || {
+                    start.wait();
+                    terminals.create(&CreateTerminalRequest::new("s", "sleep").args(["5"]))
+                })
+            })
+            .collect();
+        let results: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+        let made: Vec<_> = results.iter().filter_map(|r| r.as_ref().ok()).collect();
+        // Every one opens a PTY here, as in `a_command_runs_on_a_pty_when_asked`.
+        assert_eq!(made.len(), 1, "{results:?}");
+        for refused in results.iter().filter_map(|r| r.as_ref().err()) {
+            assert!(refused.message.contains("too many terminals"), "{refused}");
+        }
+        terminals.kill_all();
     }
 
     #[test]
