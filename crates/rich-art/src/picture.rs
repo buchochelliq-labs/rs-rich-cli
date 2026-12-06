@@ -40,9 +40,9 @@
 //! in-process protocol between rs-rich-art and whatever paints the cells;
 //! they are never persisted and are outside the format promises.
 
+use std::collections::BTreeMap;
 #[cfg(feature = "frames")]
 use std::collections::VecDeque;
-use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
@@ -54,6 +54,9 @@ use rich::style::{Meta, MetaValue};
 use crate::Raster;
 use crate::decode::{DecodeError, DecodeLimits};
 use crate::graphics::{AnimationFrame, CellPixels, encode_png_rgba, fit_cells};
+/// The lease on a Kitty image id, from [`crate::kitty`]: pictures and other
+/// users of the namespace (rs-rich-micro's assets) hold the same kind.
+pub use crate::kitty::KittyResource;
 use crate::{ImageAnchor, ImageArt, ImageBackground, ImageFit, ImageMode};
 
 /// The longest side a decoded picture is kept at. Cells hold at most a few
@@ -407,68 +410,20 @@ static DRAWN: Mutex<BTreeMap<u32, u64>> = Mutex::new(BTreeMap::new());
 /// The escapes made of each picture id: [`picture_encodes`].
 static ENCODED: Mutex<BTreeMap<u32, u64>> = Mutex::new(BTreeMap::new());
 
-#[derive(Default)]
-struct Namespace {
-    next: u32,
-    live: BTreeSet<u32>,
-}
-impl Namespace {
-    fn allocate(&mut self, first: u32, last: u32) -> Option<u32> {
-        let start = self.next.clamp(first, last);
-        let mut id = start;
-        loop {
-            if self.live.insert(id) {
-                self.next = if id == last { first } else { id + 1 };
-                return Some(id);
-            }
-            id = if id == last { first } else { id + 1 };
-            if id == start {
-                return None;
-            }
-        }
-    }
-}
-static IDS: Mutex<Namespace> = Mutex::new(Namespace {
-    next: 1,
-    live: BTreeSet::new(),
-});
-
-/// A reservation in the shared Kitty/logical ID namespace. Holding this small
-/// lease keeps an ID from being reused; it holds no decoded pixels. Terminal
-/// owners must keep it until their delete command has been written successfully.
-#[derive(Debug)]
-pub struct KittyResource {
-    id: u32,
-}
-impl KittyResource {
-    /// The actual terminal resource ID (which may differ from [`Picture::id`]).
-    pub fn id(&self) -> u32 {
-        self.id
-    }
-}
-impl Drop for KittyResource {
-    fn drop(&mut self) {
-        IDS.lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .live
-            .remove(&self.id);
-        // The id may be given out again: its counters go with it, so the
-        // process-wide tables hold only live ids.
-        DRAWN
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .remove(&self.id);
-        ENCODED
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .remove(&self.id);
-    }
-}
-fn reserve(first: u32, last: u32) -> Option<Arc<KittyResource>> {
-    IDS.lock()
+/// The ids' counters go with a lease ([`KittyResource`]'s drop): the
+/// process-wide tables hold only live ids.
+pub(crate) fn forget(id: u32) {
+    DRAWN.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+    ENCODED
+        .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .allocate(first, last)
-        .map(|id| Arc::new(KittyResource { id }))
+        .remove(&id);
+}
+
+/// A lease in the shared Kitty id namespace ([`crate::kitty::reserve`]),
+/// shared by the pictures of one family.
+fn reserve(first: u32, last: u32) -> Option<Arc<KittyResource>> {
+    crate::kitty::reserve(first, last).map(Arc::new)
 }
 struct Family {
     id: Arc<KittyResource>,
@@ -2597,7 +2552,7 @@ mod tests {
     #[test]
     fn legacy_picture_id_wraps_to_a_representable_free_colour() {
         if std::env::var_os("TEST_LEGACY_ID_WRAP_CHILD").is_some() {
-            IDS.lock().unwrap().next = 0x0100_0000;
+            crate::kitty::set_next_id(0x0100_0000);
             let picture = Picture::new(crate::Raster::from_dynamic(solid(1)));
             assert!(
                 crate::kitty::id_color(picture.id(), true).is_some(),
@@ -2615,24 +2570,6 @@ mod tests {
             .status()
             .unwrap();
         assert!(status.success());
-    }
-
-    #[test]
-    fn bounded_namespace_wraps_without_reusing_live_or_unrepresentable_ids() {
-        let mut ids = Namespace {
-            next: 254,
-            ..Namespace::default()
-        };
-        assert_eq!(ids.allocate(16, 255), Some(254));
-        assert_eq!(ids.allocate(16, 255), Some(255));
-        assert_eq!(ids.allocate(16, 255), Some(16));
-        for _ in 0..237 {
-            assert!((16..=255).contains(&ids.allocate(16, 255).unwrap()));
-        }
-        assert_eq!(ids.allocate(16, 255), None);
-        ids.live.remove(&17);
-        assert_eq!(ids.allocate(16, 255), Some(17));
-        assert_eq!(ids.live.len(), 240);
     }
 
     #[test]

@@ -17,6 +17,9 @@
 //!   [`id_color`] the colour those cells must be printed in.
 //! - [`delete`] frees an image and its data when the view that showed it
 //!   closes.
+//! - [`reserve`] leases an image id from the process-wide namespace that
+//!   rs-rich-art's pictures share with every other user (rs-rich-micro's
+//!   assets), so no two images in one process get the same id.
 //!
 //! Every command carries `q=2`, so the terminal sends no replies back into
 //! the program's input.
@@ -33,6 +36,8 @@
 //!
 //! Requires the `kitty` feature.
 
+use std::collections::BTreeSet;
+use std::sync::Mutex;
 use std::time::Duration;
 
 use rich::color::Color;
@@ -125,6 +130,107 @@ pub fn id_color(id: u32, truecolor: bool) -> Option<Color> {
     } else {
         None
     }
+}
+
+/// The process's Kitty image ids: the ones leased, and where the next
+/// search starts.
+#[derive(Default)]
+struct Namespace {
+    next: u32,
+    live: BTreeSet<u32>,
+}
+
+impl Namespace {
+    fn allocate(&mut self, first: u32, last: u32) -> Option<u32> {
+        let start = self.next.clamp(first, last);
+        let mut id = start;
+        loop {
+            if self.live.insert(id) {
+                self.next = if id == last { first } else { id + 1 };
+                return Some(id);
+            }
+            id = if id == last { first } else { id + 1 };
+            if id == start {
+                return None;
+            }
+        }
+    }
+}
+
+static IDS: Mutex<Namespace> = Mutex::new(Namespace {
+    next: 1,
+    live: BTreeSet::new(),
+});
+
+/// A lease on one Kitty image id in the process-wide namespace that
+/// rs-rich-art's pictures and every other user of [`reserve`] share, so two
+/// images in one process never get the same id. Holding it keeps the id
+/// from being given out again; dropping it frees the id. It holds no
+/// pixels. A terminal owner keeps it until the [`delete`] for its image has
+/// been written.
+#[derive(Debug)]
+pub struct KittyResource {
+    id: u32,
+}
+
+impl KittyResource {
+    /// The id the terminal knows the image by.
+    pub fn id(&self) -> u32 {
+        self.id
+    }
+}
+
+impl Drop for KittyResource {
+    fn drop(&mut self) {
+        IDS.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .live
+            .remove(&self.id);
+        // The id may be given out again: its counters go with it.
+        #[cfg(feature = "picture")]
+        crate::picture::forget(self.id);
+    }
+}
+
+/// Lease a free id in `first..=last` from the process-wide namespace,
+/// searching on from the last id given out. `None` when every id in the
+/// range is leased.
+///
+/// ```
+/// use rich_art::kitty::{reserve, reserve_for};
+///
+/// let a = reserve_for(false).unwrap();
+/// let b = reserve_for(false).unwrap();
+/// assert_ne!(a.id(), b.id());
+/// assert!((16..=255).contains(&a.id()));
+/// let wide = reserve(1, 0x00ff_ffff).unwrap();
+/// assert!(rich_art::kitty::id_color(wide.id(), true).is_some());
+/// ```
+pub fn reserve(first: u32, last: u32) -> Option<KittyResource> {
+    if first > last {
+        return None;
+    }
+    IDS.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .allocate(first, last)
+        .map(|id| KittyResource { id })
+}
+
+/// Lease an id [`id_color`] can encode: `1..=0xFFFFFF` in true colour,
+/// `16..=255` in 256 colours.
+pub fn reserve_for(truecolor: bool) -> Option<KittyResource> {
+    if truecolor {
+        reserve(1, 0x00ff_ffff)
+    } else {
+        reserve(16, 255)
+    }
+}
+
+/// Where the next search starts (a test's way to reach the end of the
+/// namespace).
+#[cfg(all(test, feature = "picture"))]
+pub(crate) fn set_next_id(next: u32) {
+    IDS.lock().unwrap_or_else(|e| e.into_inner()).next = next;
 }
 
 /// One graphics command, its payload split into protocol-sized chunks.
@@ -371,6 +477,24 @@ pub fn delete(id: u32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bounded_namespace_wraps_without_reusing_live_or_unrepresentable_ids() {
+        let mut ids = Namespace {
+            next: 254,
+            ..Namespace::default()
+        };
+        assert_eq!(ids.allocate(16, 255), Some(254));
+        assert_eq!(ids.allocate(16, 255), Some(255));
+        assert_eq!(ids.allocate(16, 255), Some(16));
+        for _ in 0..237 {
+            assert!((16..=255).contains(&ids.allocate(16, 255).unwrap()));
+        }
+        assert_eq!(ids.allocate(16, 255), None);
+        ids.live.remove(&17);
+        assert_eq!(ids.allocate(16, 255), Some(17));
+        assert_eq!(ids.live.len(), 240);
+    }
     use rich::cells::cell_len;
 
     #[test]
