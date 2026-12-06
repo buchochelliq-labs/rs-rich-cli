@@ -729,3 +729,24 @@ fn directory_packages_and_layers_are_bounded_in_all() {
         report.rejected
     );
 }
+
+#[test]
+fn the_default_entry_limit_holds_a_large_pack_and_no_more() {
+    // 4,096 entries: a pack of 1,024 packages of four entries each fits one
+    // archive; one more entry is refused before any is read.
+    let m = || Entry::File("manifest.json", manifest_bytes(&manifest("ok")));
+    let names: Vec<String> = (0..4095).map(|i| format!("f/{i}")).collect();
+    let mut entries = vec![m()];
+    entries.extend(names.iter().map(|n| Entry::File(n, Vec::new())));
+    // The manifest names a missing image: what matters is that the archive
+    // is opened, not refused for its size.
+    let error = zip_rejects(&entries, &limits());
+    assert!(!matches!(error, MicroError::Limit(_)), "{error}");
+    let more = "f/extra".to_string();
+    entries.push(Entry::File(&more, Vec::new()));
+    let error = zip_rejects(&entries, &limits());
+    assert!(
+        error.to_string().contains("more than 4096 entries"),
+        "{error}"
+    );
+}
