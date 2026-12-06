@@ -3752,7 +3752,7 @@ title Some("Every command")
 shell Zsh
 env [("GREETING", "hello world")]
 mask Mask { pattern: "\\/tmp\\/\\S+", replacement: "<tmp>", line: 69 }
-mask Mask { pattern: "\\d+ms", replacement: "$Nms", line: 70 }
+mask Mask { pattern: "(\\d+)ms", replacement: "$${1}0ms", line: 70 }
 look window=Some(false) caption=Some("A caption") keys=Some(true) font=Some(12)
 outputs [Output { format: Gif, path: None }, Output { format: Png, path: None }, Output { format: Html, path: Some("media/demo.html") }]
 video fps=Some(30.0) kitty=true repeat=Some((250ms, 30ms)) audio=true

@@ -289,8 +289,14 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
             }
         };
         let parsed = tape::parse(&String::from_utf8_lossy(&source));
+        // `--check` writes no video: only the shells matter then.
+        let needs = if args.check {
+            WriteOptions::default().formats(Formats::NONE)
+        } else {
+            write_options.clone()
+        };
         if let Ok(parsed) = &parsed {
-            for requirement in recorder::requirements(parsed, &write_options) {
+            for requirement in recorder::requirements(parsed, &needs) {
                 let line = requirement.to_string();
                 if !matches!(requirement.availability, recorder::Availability::Found)
                     && warned.insert(line.clone())

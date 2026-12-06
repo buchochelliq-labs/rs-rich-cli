@@ -1323,6 +1323,7 @@ fn mask_line(masks: &[Mask], error: &PatternError) -> usize {
     let pattern = match error {
         PatternError::BacktrackLimit { pattern }
         | PatternError::Invalid { pattern, .. }
+        | PatternError::Replacement { pattern, .. }
         | PatternError::Failed { pattern, .. } => pattern.as_str(),
     };
     masks

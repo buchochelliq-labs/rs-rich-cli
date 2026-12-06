@@ -58,3 +58,49 @@ fn a_bad_name_among_good_ones_stops_them_all() {
     assert!(!dir.join("out").exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_tape_that_does_not_parse_is_reported_and_the_next_one_runs() {
+    let dir = scratch("parse");
+    std::fs::write(
+        dir.join("bad.tape"),
+        "Type \"x\"\nFrobnicate\nScreenshot a\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("good.tape"),
+        "Set Sparkles on\nType \"echo ok\"\nEnter\nWait /ok\\s*\\n/\nScreenshot a\n",
+    )
+    .unwrap();
+    let result = record(
+        &dir,
+        &[
+            "--output",
+            "out",
+            "--format",
+            "png",
+            "bad.tape",
+            "good.tape",
+        ],
+    );
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(!result.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("FAILED: line 2: unknown command Frobnicate") && stderr.contains("newer"),
+        "{stderr}"
+    );
+    // The good tape ran, and said what it passed over.
+    assert!(stderr.contains("Set Sparkles"), "{stderr}");
+    assert!(dir.join("out/good/a.txt").exists(), "{stderr}");
+    let provenance = std::fs::read_to_string(dir.join("out/good/provenance.json")).unwrap();
+    assert!(provenance.contains("\"schema\": 1"), "{provenance}");
+    assert!(
+        provenance.contains("\"tape\": \"good.tape\""),
+        "{provenance}"
+    );
+    assert!(
+        provenance.contains("\"rich\": \"rich (rs-rich-cli) "),
+        "{provenance}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

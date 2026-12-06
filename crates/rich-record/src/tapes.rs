@@ -50,7 +50,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use fancy_regex::{NoExpand, Regex, RegexBuilder};
+use fancy_regex::{Expander, Regex, RegexBuilder};
 
 use crate::keys::Press;
 
@@ -910,6 +910,16 @@ pub enum PatternError {
         /// The pattern.
         pattern: String,
     },
+    /// A `Mask` replacement names a group the pattern does not have (write
+    /// `$$` for a `$`).
+    Replacement {
+        /// The pattern.
+        pattern: String,
+        /// The replacement.
+        replacement: String,
+        /// Why, as the regex engine says.
+        message: String,
+    },
     /// Matching it failed another way.
     Failed {
         /// The pattern.
@@ -929,6 +939,15 @@ impl fmt::Display for PatternError {
                 f,
                 "/{pattern}/ needed more than {BACKTRACK_LIMIT} backtracking steps to match; \
                  simplify it"
+            ),
+            PatternError::Replacement {
+                pattern,
+                replacement,
+                message,
+            } => write!(
+                f,
+                "the replacement {replacement:?} for /{pattern}/ names a group the pattern does \
+                 not have ({message}); write $$ for a $"
             ),
             PatternError::Failed { pattern, message } => {
                 write!(f, "/{pattern}/ failed to match: {message}")
@@ -1045,15 +1064,22 @@ impl fmt::Display for Pattern {
     }
 }
 
-/// A `Mask`: every match of a regular expression in a text grid replaced
-/// with literal text (a `$` in it is a `$`), for output that differs on
-/// every run. Images and casts keep what was recorded.
+/// A `Mask`: every match of a regular expression in a text grid replaced,
+/// for output that differs on every run. Images and casts keep what was
+/// recorded.
+///
+/// The replacement may name the pattern's groups: `$1` or `${1}` by number,
+/// `$name` or `${name}` by name (a name runs as far as letters, digits and
+/// `_` go, so write `${1}ms` where a letter follows), and `$$` is a `$`. A
+/// reference to a group the pattern does not have is an error when the
+/// mask is made, so `"$HOME"` cannot silently become nothing.
 ///
 /// ```
 /// use rich_record::tape::Mask;
 ///
-/// let mask = Mask::new(r"\d+ms", "$Nms")?;
-/// assert_eq!(mask.apply("took 12ms")?, "took $Nms");
+/// let mask = Mask::new(r"(\d+)ms", "N${1}0ms $$")?;
+/// assert_eq!(mask.apply("took 12ms")?, "took N120ms $");
+/// assert!(Mask::new(r"\d+ms", "$HOME").is_err());
 /// # Ok::<(), rich_record::tape::PatternError>(())
 /// ```
 #[derive(Clone)]
@@ -1064,11 +1090,22 @@ pub struct Mask {
 }
 
 impl Mask {
-    /// A mask of `pattern` (fancy-regex syntax) with `replacement`.
+    /// A mask of `pattern` (fancy-regex syntax) with `replacement`; an
+    /// error when the pattern does not compile or the replacement names a
+    /// group the pattern does not have.
     pub fn new(pattern: &str, replacement: impl Into<String>) -> Result<Mask, PatternError> {
+        let regex = compile(pattern)?;
+        let replacement = replacement.into();
+        Expander::default()
+            .check(&replacement, &regex)
+            .map_err(|error| PatternError::Replacement {
+                pattern: pattern.to_string(),
+                replacement: replacement.clone(),
+                message: error.to_string(),
+            })?;
         Ok(Mask {
-            regex: compile(pattern)?,
-            replacement: replacement.into(),
+            regex,
+            replacement,
             line: 0,
         })
     }
@@ -1092,7 +1129,7 @@ impl Mask {
     /// than [`BACKTRACK_LIMIT`] steps.
     pub fn apply(&self, text: &str) -> Result<String, PatternError> {
         self.regex
-            .try_replacen(text, 0, NoExpand(&self.replacement))
+            .try_replacen(text, 0, self.replacement.as_str())
             .map(std::borrow::Cow::into_owned)
             .map_err(|error| run_error(&self.regex, error))
     }
@@ -2028,12 +2065,25 @@ mod tests {
             "at <tmp> in Nms"
         );
         assert!(parse("Mask /x/").is_err());
-        // A replacement is literal: `$` stays `$`.
-        let tape = parse("Mask /HOME=(\\S+)/ \"HOME=$HOME $1\"\n").unwrap();
+        // A replacement names the pattern's groups; `$$` is a `$`.
+        let tape = parse("Mask /(?<k>HOME)=(?<v>\\S+)/ \"$k=$$${v}\"\n").unwrap();
         assert_eq!(
             apply_masks(&tape.masks, "HOME=/root").unwrap(),
-            "HOME=$HOME $1"
+            "HOME=$/root"
         );
+        let tape = parse("Mask /(\\d+) (s)/ \"${1}0$2\"\n").unwrap();
+        assert_eq!(apply_masks(&tape.masks, "took 3 s").unwrap(), "took 30s");
+        // A group the pattern does not have is an error, not nothing.
+        let error = parse("\nMask /HOME=\\S+/ \"HOME=$HOME\"\n").unwrap_err();
+        assert_eq!(error.line, 2);
+        assert!(
+            matches!(
+                error.kind,
+                ParseErrorKind::Pattern(PatternError::Replacement { .. })
+            ),
+            "{error}"
+        );
+        assert!(error.to_string().contains("$$"), "{error}");
     }
 
     #[test]

@@ -604,6 +604,10 @@ pub rich_record::tape::PatternError::Failed::pattern: alloc::string::String
 pub rich_record::tape::PatternError::Invalid
 pub rich_record::tape::PatternError::Invalid::message: alloc::string::String
 pub rich_record::tape::PatternError::Invalid::pattern: alloc::string::String
+pub rich_record::tape::PatternError::Replacement
+pub rich_record::tape::PatternError::Replacement::message: alloc::string::String
+pub rich_record::tape::PatternError::Replacement::pattern: alloc::string::String
+pub rich_record::tape::PatternError::Replacement::replacement: alloc::string::String
 impl core::clone::Clone for rich_record::tape::PatternError
 pub fn rich_record::tape::PatternError::clone(&self) -> rich_record::tape::PatternError
 impl core::cmp::Eq for rich_record::tape::PatternError

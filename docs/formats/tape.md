@@ -91,8 +91,13 @@ compile is a parse error.
 and any screen shown since the step before it began, so fast output that
 scrolls past is not missed.
 
-A `Mask` replacement is literal text: `$1` or `$HOME` in it stays as
-written. Masks apply in order, to the text grids only.
+A `Mask` replacement may name the pattern's groups: `$1` or `${1}` by
+number, `$name` or `${name}` by name (a name runs as far as letters, digits
+and `_` go, so write `${1}ms` where a letter follows), and `$$` is a `$`.
+Three docs tapes rely on it (`Mask /(?m)^.{10}(.{80}).*$/ "$1"`). A
+reference to a group the pattern does not have is a parse error at the
+mask's line, so `"$HOME"` cannot silently become nothing. Masks apply in
+order, to the text grids only.
 
 ## Settings
 

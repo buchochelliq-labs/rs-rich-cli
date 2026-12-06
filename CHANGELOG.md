@@ -615,8 +615,10 @@ one. `TapeError` is gone.
 **The tape language** (items 4, 5, 6): written down in
 `docs/formats/tape.md` as a 1.x promise, with every docs tape and an
 every-command fixture as golden fixtures. A comment may follow a `Wait`
-pattern; a screenshot name is taken once; a `Mask` replacement is literal
-(`$` stays `$`). An unknown `Set` is ignored with a warning, an unknown
+pattern; a screenshot name is taken once; a `Mask` replacement's `$`
+references are documented (`$1`, `${name}`, `$$` for a `$`; three docs
+tapes use them), and one to a group the pattern does not have is a parse
+error rather than nothing. An unknown `Set` is ignored with a warning, an unknown
 `Output` word skipped, and an unknown command is an error that says a newer
 recorder may be needed; `Set TapeVersion` lets a recorder refuse a newer
 tape up front. `Wait` and `Mask` patterns report a backtracking limit as an

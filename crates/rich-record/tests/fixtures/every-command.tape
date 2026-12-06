@@ -67,7 +67,7 @@ Hide
 Show
 Resize 40x10
 Mask /\/tmp\/\S+/ "<tmp>"
-Mask /\d+ms/ "$Nms"
+Mask /(\d+)ms/ "$${1}0ms" # a group, and a literal $
 Screenshot second-shot
 Output gif png
 Output media/demo.html

@@ -1172,7 +1172,7 @@ wide as rich measures it, so the columns after it line up.
 | `Screenshot NAME` | Save the screen |
 | `Hide`, `Show` | Leave steps out of the recording |
 | `Resize 80x24` | Resize the terminal |
-| `Mask /regex/ "text"` | Replace matches in the text grids `--check` compares, for output that differs on every run such as temporary paths or timings; images keep what was shown. The replacement is literal: `$1` stays `$1` |
+| `Mask /regex/ "text"` | Replace matches in the text grids `--check` compares, for output that differs on every run such as temporary paths or timings; images keep what was shown. The replacement may name the pattern's groups (`$1`, `${name}`), and `$$` is a `$`; naming a group the pattern does not have is an error |
 | `Set TapeVersion 0.1` | Refuse to run on a recorder that reads an older tape version |
 
 The whole language (the word rules, every command and setting, the
@@ -1298,7 +1298,7 @@ What the recorder does not trust is what it takes in while it runs a
 trusted tape: what the recorded program writes to the terminal (output,
 escape sequences, images, queries), the files the program writes (its sound
 streams), and the committed `.txt` and `provenance.json` files `--check`
-and the next write read back. Each is bounded, so a mistake or a hostile
+and the next write read back. Each is bounded, so a mistake or a misbehaving
 program fails clearly rather than filling the disk or memory, and text from
 them shown in the terminal (a `--check` diff, the screen a `Wait` gave up
 on) shows its control characters visibly. The shell runs in a fresh
