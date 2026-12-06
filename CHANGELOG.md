@@ -773,6 +773,9 @@ before: no built-in asset, fixture or guide screenshot changed.
 - `Answers`' `Debug` output shows a masked field's answer as `<masked>`.
   Answers still compare by value, and `text`, `get` and `into_vec` still
   return it.
+- In line prompts, a form reads a masked field's answer on its own path and
+  keeps it apart from the other answers until the form ends, so no prompt
+  it writes can hold one. Answers come back in the fields' order, as before.
 
 ### rs-rich-interact: the 0.1.0 API review (#957)
 
