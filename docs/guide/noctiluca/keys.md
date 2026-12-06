@@ -76,7 +76,7 @@ noctiluca action [--session PID] [--json] [--no-wait] VERB [ARGS…]
 | `--no-mouse` | Leave the mouse to the terminal: no clicks or wheel in Noctiluca, and the terminal's own selection and scrollback. See [the mouse](#the-mouse) |
 | `--ssh [USER@]HOST` | Run Chrome here, but make every request through HOST over an SSH tunnel: its `localhost` is `localhost`. See [Over SSH](ssh.md) |
 | `--ssh-arg ARG` | One more word for that ssh, repeatable: `--ssh-arg=-p --ssh-arg=2222` |
-| `--split DIR` | Open in a new pane beside this one (`right`, `left`, `up`, `down`) and return: `noctiluca --split right http://localhost:3000` beside a coding agent. Works in tmux, WezTerm, kitty (with `allow_remote_control`), zellij (right and down) and terminals with terminal-browser's socket. See [the terminal host](../interact/index.md#the-terminal-host-splits-panes-and-focus) |
+| `--split DIR` | Open in a new pane beside this one (`right`, `left`, `up`, `down`) and return: `noctiluca --split right http://localhost:3000` beside a coding agent. Works in tmux, WezTerm, kitty (with `allow_remote_control`), zellij (right and down) and terminals with terminal-browser's socket. See [the terminal host](../interact/index.md#the-terminal-host-and-the-control-socket) |
 | `--control` | Listen for `noctiluca action`: a socket of your own user (a named pipe on Windows), no network listener. See [Scripts and coding agents](agents.md) |
 | `--read-only` | Listen, but refuse every action that changes anything: scripts may only read |
 | `--dump HOW` | Print the page's model and exit: `text`, `ax` (its controls) or `json` (all of it). Needs a page |
