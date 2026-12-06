@@ -23,11 +23,13 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::Error;
 use crate::adapt::{Adapt, RULES, Rule};
 use crate::url::{complete_address, encode_query, host, looks_like_address};
 
 /// A view of a page.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum View {
     /// Chrome's geometry snapped to cells (decision 9's default).
     #[default]
@@ -43,6 +45,7 @@ pub enum View {
 }
 
 impl View {
+    /// `projection`, `reader`, `raster` or `pixels`.
     pub fn parse(text: &str) -> Option<View> {
         match text {
             "projection" => Some(View::Projection),
@@ -53,6 +56,7 @@ impl View {
         }
     }
 
+    /// Its name in the config and on the command line.
     pub fn name(self) -> &'static str {
         match self {
             View::Projection => "projection",
@@ -63,22 +67,28 @@ impl View {
     }
 }
 
-/// How images reach the terminal.
+/// How images reach the terminal: the config's word (`[media] images`,
+/// `--images`), whichever graphics protocol it then uses.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Images {
     /// What the terminal is likely to speak.
     #[default]
     Auto,
     /// Half blocks: any terminal with colour.
     Ansi,
+    /// The Kitty graphics protocol.
     Kitty,
+    /// Sixel.
     Sixel,
+    /// iTerm2's inline images.
     Iterm2,
     /// No pictures: alt text only.
     None,
 }
 
 impl Images {
+    /// `auto`, `ansi`, `kitty`, `sixel`, `iterm2` or `none`.
     pub fn parse(text: &str) -> Option<Images> {
         Some(match text {
             "auto" => Images::Auto,
@@ -94,6 +104,7 @@ impl Images {
 
 /// Which default key set.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Preset {
     /// `o`, `f`, `/`, `H` and `L`, `g t`: the vim-like browsers' keys.
     #[default]
@@ -105,21 +116,26 @@ pub enum Preset {
 /// A keyword: a template with `{}` for the query, and a home address for
 /// the keyword alone.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub struct Shortcut {
     pub template: Option<String>,
     pub home: String,
 }
 
-/// What a site key does.
+/// What a site key does (`[site."…".keys]`).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Target {
     /// A built-in action from the registry, by id.
     Action(String),
     /// Activate the `nth` (from 1) element with this role and accessible
     /// name, looked up in the AX tree when the key is pressed.
     Element {
+        /// Its role's name.
         role: String,
+        /// Its accessible name.
         name: String,
+        /// Which of those, from 1.
         nth: usize,
     },
     /// Several, in order.
@@ -146,6 +162,7 @@ impl Target {
 
 /// A key bound on a site.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub struct SiteKey {
     pub keys: String,
     pub target: Target,
@@ -153,6 +170,7 @@ pub struct SiteKey {
 
 /// A `[site."…"]` table.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[doc(hidden)]
 pub struct Site {
     pub pattern: String,
     pub keys: Vec<SiteKey>,
@@ -166,6 +184,7 @@ pub struct Site {
 
 /// How specifically `pattern` matches `url`, if it does: a URL prefix
 /// over an exact host over a wildcard, a longer one over a shorter.
+#[doc(hidden)]
 pub fn site_match(pattern: &str, url: &str) -> Option<(u8, usize)> {
     let pattern = pattern.trim();
     if pattern.contains("://") {
@@ -180,48 +199,64 @@ pub fn site_match(pattern: &str, url: &str) -> Option<(u8, usize)> {
     (host == pattern).then_some((2, pattern.len()))
 }
 
-/// Noctiluca's settings.
+/// Noctiluca's settings: `config.toml`, read ([`Config::load`],
+/// [`Config::parse`]).
+///
+/// The file's format is a promise (the config guide): an unknown key, table
+/// or value is a warning ([`Config::warnings`]), never an error, so an old
+/// config opens in a newer Noctiluca and a newer one in an older.
+///
+/// ```
+/// use noctiluca::config::{Config, View};
+///
+/// let config = Config::parse("[startup]\nview = \"reader\"\n[media]\nfps = 12\nsparkle = 1\n")?;
+/// assert_eq!(config.view(), View::Reader);
+/// assert_eq!(config.fps(), 12);
+/// assert_eq!(config.warnings().len(), 1);
+/// # Ok::<(), noctiluca::Error>(())
+/// ```
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config {
-    pub shortcuts: BTreeMap<String, Shortcut>,
+    pub(crate) shortcuts: BTreeMap<String, Shortcut>,
     /// The search engine, `{}` for the query.
-    pub search: String,
-    pub preset: Preset,
+    pub(crate) search: String,
+    pub(crate) preset: Preset,
     /// `action = "keys"` overrides, as written.
-    pub keys: Vec<(String, String)>,
-    pub home: Option<String>,
-    pub view: View,
-    pub audio: bool,
+    pub(crate) keys: Vec<(String, String)>,
+    pub(crate) home: Option<String>,
+    pub(crate) view: View,
+    pub(crate) audio: bool,
     /// The most frames a second a moving picture shows.
-    pub fps: u32,
-    pub images: Images,
+    pub(crate) fps: u32,
+    pub(crate) images: Images,
     /// Bytes a second moving pictures may send the terminal; `None`:
     /// rs-rich-art's guess (4 MB on this machine, 256 kB over SSH).
-    pub bandwidth: Option<u64>,
+    pub(crate) bandwidth: Option<u64>,
     /// A kept profile's name, if one is asked for.
-    pub profile: Option<String>,
-    pub sites: Vec<Site>,
+    pub(crate) profile: Option<String>,
+    pub(crate) sites: Vec<Site>,
     /// The terminal adaptations that are on.
-    pub adapt: Adapt,
+    pub(crate) adapt: Adapt,
     /// `[startup] transparent`: where a page sets no background of its
     /// own, the terminal's own background shows (see `--transparent`).
-    pub transparent: bool,
+    pub(crate) transparent: bool,
     /// `[agent]`: the control socket and "send to agent".
-    pub agent: Agent,
+    pub(crate) agent: Agent,
     /// What was not understood, for the user.
-    pub warnings: Vec<String>,
+    pub(crate) warnings: Vec<String>,
     /// The file it came from, which edits go to.
-    pub path: Option<PathBuf>,
+    pub(crate) path: Option<PathBuf>,
 }
 
 /// Where "send to agent" (`agent.send`, Ctrl+G) sends what was picked.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SendTo {
     /// The clipboard (OSC 52 where the terminal takes it).
     #[default]
     Clipboard,
-    /// The pane beside this one, through the terminal's API
-    /// ([`host`](crate::host)): an agent's pane in a split.
+    /// The pane beside this one, through the terminal's API: an agent's
+    /// pane in a split.
     Neighbor,
     /// The terminal's pane with this id (tmux's `%3`, WezTerm's `12`).
     Pane(String),
@@ -243,6 +278,7 @@ impl SendTo {
 
 /// `[agent]`: the control socket and "send to agent" (#816).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[doc(hidden)]
 pub struct Agent {
     /// `control`: listen on the control socket (`--control`).
     pub control: bool,
@@ -274,9 +310,11 @@ fn parse_bytes(value: &toml::Value) -> Option<u64> {
 
 /// The search engine when none is set: DuckDuckGo's HTML search, with no
 /// tracking parameters.
+#[doc(hidden)]
 pub const DEFAULT_SEARCH: &str = "https://html.duckduckgo.com/html/?q={}";
 
 /// The built-in keywords.
+#[doc(hidden)]
 pub fn builtin_shortcuts() -> BTreeMap<String, Shortcut> {
     let make = |template: &str, home: &str| Shortcut {
         template: Some(template.to_string()),
@@ -333,44 +371,103 @@ impl Default for Config {
 }
 
 /// Where a platform keeps an app's configuration.
+#[doc(hidden)]
 pub fn config_dir() -> Option<PathBuf> {
-    let var = |name: &str| {
-        std::env::var_os(name)
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-    };
     let base = if cfg!(windows) {
         var("APPDATA")
     } else if cfg!(target_os = "macos") {
         var("HOME").map(|h| h.join("Library/Application Support"))
     } else {
-        var("XDG_CONFIG_HOME")
-            .filter(|p| p.is_absolute())
-            .or_else(|| var("HOME").map(|h| h.join(".config")))
+        var("HOME").map(|h| h.join(".config"))
     };
-    base.map(|b| b.join("noctiluca"))
+    chosen("XDG_CONFIG_HOME", base.map(|b| b.join("noctiluca")))
 }
 
 /// Where Noctiluca keeps its data: kept profiles and bookmarks.
+#[doc(hidden)]
 pub fn data_dir() -> Option<PathBuf> {
-    let var = |name: &str| {
-        std::env::var_os(name)
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-    };
     let base = if cfg!(windows) {
         var("LOCALAPPDATA")
     } else if cfg!(target_os = "macos") {
         var("HOME").map(|h| h.join("Library/Application Support"))
     } else {
-        var("XDG_DATA_HOME")
-            .filter(|p| p.is_absolute())
-            .or_else(|| var("HOME").map(|h| h.join(".local/share")))
+        var("HOME").map(|h| h.join(".local/share"))
     };
-    base.map(|b| b.join("noctiluca"))
+    chosen("XDG_DATA_HOME", base.map(|b| b.join("noctiluca")))
+}
+
+/// A variable's value, when set and not empty.
+fn var(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name)
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+}
+
+/// The directory `xdg` (`XDG_CONFIG_HOME` or `XDG_DATA_HOME`) chooses,
+/// over the platform's: [`dir_of`] for this process, its move said once.
+fn chosen(xdg: &'static str, platform: Option<PathBuf>) -> Option<PathBuf> {
+    static SAID: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
+    let found = dir_of(platform, var(xdg))?;
+    if let Some(new) = &found.moved_to {
+        let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
+        if !said.contains(&xdg) {
+            said.push(xdg);
+            eprintln!(
+                "noctiluca: note: {xdg} is set, so Noctiluca's files are now kept in {}; {} \
+                 still holds them and was used this once: move its files there",
+                crate::clean::clean(&new.display().to_string()),
+                crate::clean::clean(&found.dir.display().to_string()),
+            );
+        }
+    }
+    Some(found.dir)
+}
+
+/// Where a directory of Noctiluca's is, and where it moved to.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Dir {
+    /// The directory to use this run.
+    pub dir: PathBuf,
+    /// Set when an XDG variable moved it, the old one holds files and the
+    /// new one does not exist yet: the new place. `dir` is the old one,
+    /// used this once.
+    pub moved_to: Option<PathBuf>,
+}
+
+/// rs-rich-cli's rule (#955 item 6) on every system: an absolute
+/// `$XDG_…_HOME/noctiluca` wins (a relative one is ignored, as the XDG
+/// specification says), else the platform's place. On Linux the two are
+/// the same unless the variable is set elsewhere. When the variable moves
+/// the directory and the old one holds files while the new one does not
+/// exist, the old one is used this once, and the move is said.
+pub(crate) fn dir_of(platform: Option<PathBuf>, xdg: Option<PathBuf>) -> Option<Dir> {
+    let Some(new) = xdg
+        .filter(|path| path.is_absolute())
+        .map(|path| path.join("noctiluca"))
+    else {
+        return platform.map(|dir| Dir {
+            dir,
+            moved_to: None,
+        });
+    };
+    if let Some(old) = platform
+        && old != new
+        && std::fs::symlink_metadata(&new).is_err()
+        && std::fs::read_dir(&old).is_ok_and(|mut entries| entries.next().is_some())
+    {
+        return Some(Dir {
+            dir: old,
+            moved_to: Some(new),
+        });
+    }
+    Some(Dir {
+        dir: new,
+        moved_to: None,
+    })
 }
 
 /// The config file's usual place.
+#[doc(hidden)]
 pub fn default_path() -> Option<PathBuf> {
     config_dir().map(|d| d.join("config.toml"))
 }
@@ -385,36 +482,155 @@ fn template_home(template: &str) -> String {
     }
 }
 
+/// The most a `config.toml` may hold.
+pub(crate) const MAX_CONFIG: u64 = 1 << 20;
+
 impl Config {
-    /// Read `path`, or the usual place; a missing file is the defaults.
-    pub fn load(path: Option<&Path>) -> io::Result<Config> {
+    /// Read `path`, or the usual place (`noctiluca/config.toml` in the
+    /// config directory); a missing file in the usual place is the
+    /// defaults.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Config`] for a file that is not TOML or is over 1 MiB;
+    /// [`Error::Io`] when it cannot be read, or `path` names no file.
+    pub fn load(path: Option<&Path>) -> Result<Config, Error> {
         let explicit = path.is_some();
         let Some(path) = path.map(Path::to_path_buf).or_else(default_path) else {
             return Ok(Config::default());
         };
-        match std::fs::read_to_string(&path) {
-            Ok(text) => {
-                let mut config = Config::parse(&text).map_err(|e| {
-                    io::Error::new(
-                        io::ErrorKind::InvalidData,
-                        format!("{}: {e}", path.display()),
-                    )
-                })?;
+        match crate::bookmarks::read_capped(&path, MAX_CONFIG) {
+            Ok(Some(text)) => {
+                let mut config = Config::parse_from(&text, Some(&path))?;
                 config.path = Some(path);
                 Ok(config)
             }
+            Ok(None) => Err(Error::config(
+                Some(path),
+                format!("larger than {} MiB", MAX_CONFIG >> 20),
+            )),
             Err(e) if e.kind() == io::ErrorKind::NotFound && !explicit => Ok(Config {
                 path: Some(path),
                 ..Config::default()
             }),
-            Err(e) => Err(io::Error::new(e.kind(), format!("{}: {e}", path.display()))),
+            Err(e) => Err(Error::Io(io::Error::new(
+                e.kind(),
+                format!("{}: {e}", path.display()),
+            ))),
         }
     }
 
     /// The config in `text`. A TOML syntax error is an error; anything
-    /// not understood is a warning.
-    pub fn parse(text: &str) -> Result<Config, String> {
-        let table: toml::Table = text.parse().map_err(|e: toml::de::Error| e.to_string())?;
+    /// not understood is a warning ([`Config::warnings`]).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Config`], with its line, for text that is not TOML.
+    pub fn parse(text: &str) -> Result<Config, Error> {
+        Config::parse_from(text, None)
+    }
+
+    /// What was not understood, for the user: unknown keys, tables and
+    /// values, each kept at its default.
+    pub fn warnings(&self) -> &[String] {
+        &self.warnings
+    }
+
+    /// The file it was read from, which edits go to.
+    pub fn path(&self) -> Option<&Path> {
+        self.path.as_deref()
+    }
+
+    /// `[search] url`: the search engine, `{}` for the query.
+    pub fn search(&self) -> &str {
+        &self.search
+    }
+
+    /// `[keys] preset`: the default key set.
+    pub fn preset(&self) -> Preset {
+        self.preset
+    }
+
+    /// `[startup] home`: the first page, when no address is given.
+    pub fn home(&self) -> Option<&str> {
+        self.home.as_deref()
+    }
+
+    /// `[startup] view`: the first view.
+    pub fn view(&self) -> View {
+        self.view
+    }
+
+    /// `[startup] transparent`: the terminal's background shows where a
+    /// page sets none of its own.
+    pub fn transparent(&self) -> bool {
+        self.transparent
+    }
+
+    /// `[media] audio`: whether pages may play sound.
+    pub fn audio(&self) -> bool {
+        self.audio
+    }
+
+    /// `[media] fps`: the most frames a second a moving picture shows.
+    pub fn fps(&self) -> u32 {
+        self.fps
+    }
+
+    /// `[media] images`: how pictures reach the terminal.
+    pub fn images(&self) -> Images {
+        self.images
+    }
+
+    /// `[media] bandwidth`: bytes a second moving pictures may send the
+    /// terminal; `None`, a guess.
+    pub fn bandwidth(&self) -> Option<u64> {
+        self.bandwidth
+    }
+
+    /// `[profile] name`: a kept profile, opt-in.
+    pub fn profile(&self) -> Option<&str> {
+        self.profile.as_deref()
+    }
+
+    /// `[agent] send`: where Ctrl+G sends what was picked.
+    pub fn send_to(&self) -> &SendTo {
+        &self.agent.send
+    }
+
+    #[doc(hidden)]
+    pub fn adapt(&self) -> Adapt {
+        self.adapt
+    }
+
+    #[doc(hidden)]
+    pub fn with_adapt(mut self, adapt: Adapt) -> Config {
+        self.adapt = adapt;
+        self
+    }
+
+    #[doc(hidden)]
+    pub fn with_transparent(mut self, on: bool) -> Config {
+        self.transparent = on;
+        self
+    }
+
+    #[doc(hidden)]
+    pub fn with_bandwidth(mut self, bandwidth: Option<u64>) -> Config {
+        self.bandwidth = bandwidth;
+        self
+    }
+
+    #[doc(hidden)]
+    pub fn with_fps(mut self, fps: u32) -> Config {
+        self.fps = fps;
+        self
+    }
+
+    fn parse_from(text: &str, path: Option<&Path>) -> Result<Config, Error> {
+        let table: toml::Table = text
+            .parse()
+            .map_err(|e: toml::de::Error| Error::toml(path.map(Path::to_path_buf), text, &e))?;
         let mut config = Config::default();
         let mut warn = |w: String| config.warnings.push(w);
         let mut shortcuts = builtin_shortcuts();
@@ -626,6 +842,7 @@ impl Config {
     }
 
     /// The most specific site table for `url`.
+    #[doc(hidden)]
     pub fn site(&self, url: &str) -> Option<&Site> {
         self.sites
             .iter()
@@ -687,15 +904,20 @@ impl Config {
     }
 }
 
-/// Where the address bar goes.
+/// Where the address bar goes ([`Config::destination`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Destination {
+    /// An address, completed (`docs.rs` is `https://docs.rs`).
     Url(String),
+    /// A keyword's expansion: a shortcut's or a bookmark's.
     Keyword(String),
+    /// A search with the configured engine.
     Search(String),
 }
 
 impl Destination {
+    /// The address to open, whichever kind it is.
     pub fn url(&self) -> &str {
         match self {
             Destination::Url(u) | Destination::Keyword(u) | Destination::Search(u) => u,
@@ -849,6 +1071,7 @@ fn site_keys<'d>(doc: &'d mut toml_edit::DocumentMut, pattern: &str) -> &'d mut 
 /// Bind `keys` to `target` on the site `pattern`, in the config file at
 /// `path`, keeping everything else in it as it is. Returns what the key
 /// did on that site before, if anything.
+#[doc(hidden)]
 pub fn save_site_key(
     path: &Path,
     pattern: &str,
@@ -878,6 +1101,7 @@ pub fn save_site_key(
 }
 
 /// Remove `keys` from the site `pattern` in the file at `path`.
+#[doc(hidden)]
 pub fn remove_site_key(path: &Path, pattern: &str, keys: &str) -> io::Result<bool> {
     edit(path, |doc| {
         doc.get_mut("site")

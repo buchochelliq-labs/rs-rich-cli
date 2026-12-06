@@ -54,33 +54,96 @@ type Then = Box<dyn FnOnce(Result<(), Refusal>, &mut Ctx)>;
 
 /// Link hints under way: each label and its control, and what was typed.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub struct Hints {
     pub labels: Vec<(String, usize)>,
     pub typed: String,
 }
 
-/// How the app starts.
-#[derive(Clone, Debug)]
+/// How the app starts: [`app`]'s options.
+///
+/// ```
+/// use noctiluca::app::Options;
+/// use noctiluca::config::{Config, View};
+///
+/// let options = Options::default()
+///     .config(Config::default())
+///     .url("https://example.com")
+///     .view(View::Reader);
+/// # let _ = options;
+/// ```
+#[derive(Clone, Debug, Default)]
 pub struct Options {
-    pub config: Config,
-    pub bookmarks: Bookmarks,
-    /// The first address; else the config's home page.
-    pub url: Option<String>,
-    /// The first view; else the config's.
-    pub view: Option<View>,
-    /// How images show; else the config's.
-    pub images: Option<Images>,
+    config: Config,
+    bookmarks: Bookmarks,
+    url: Option<String>,
+    view: Option<View>,
+    images: Option<Images>,
     /// `--ssh HOST`'s tunnel, which the app watches and reconnects: the
     /// status bar says when it drops ([`crate::ssh`]).
-    pub tunnel: Option<crate::ssh::TunnelLink>,
+    tunnel: Option<crate::ssh::TunnelLink>,
     /// The control socket the app answers, with `--control` or
     /// `--read-only` ([`crate::control`]).
-    pub control: Option<crate::control::ControlLink>,
+    control: Option<crate::control::ControlLink>,
+}
+
+impl Options {
+    /// The settings ([`Config::load`]); else the defaults.
+    #[must_use]
+    pub fn config(mut self, config: Config) -> Options {
+        self.config = config;
+        self
+    }
+
+    /// The bookmarks ([`Bookmarks::load`]); else none.
+    #[must_use]
+    pub fn bookmarks(mut self, bookmarks: Bookmarks) -> Options {
+        self.bookmarks = bookmarks;
+        self
+    }
+
+    /// The first address; else the config's home page, else the start page.
+    #[must_use]
+    pub fn url(mut self, url: impl Into<String>) -> Options {
+        self.url = Some(url.into());
+        self
+    }
+
+    /// The first view; else the config's.
+    #[must_use]
+    pub fn view(mut self, view: View) -> Options {
+        self.view = Some(view);
+        self
+    }
+
+    /// How images show; else the config's.
+    #[must_use]
+    pub fn images(mut self, images: Images) -> Options {
+        self.images = Some(images);
+        self
+    }
+
+    /// `--ssh HOST`'s tunnel.
+    #[must_use]
+    #[doc(hidden)]
+    pub fn tunnel(mut self, tunnel: Option<crate::ssh::TunnelLink>) -> Options {
+        self.tunnel = tunnel;
+        self
+    }
+
+    /// The control socket.
+    #[must_use]
+    #[doc(hidden)]
+    pub fn control(mut self, control: Option<crate::control::ControlLink>) -> Options {
+        self.control = control;
+        self
+    }
 }
 
 /// The app's state, all of it in signals so it can be copied into every
 /// handler and sent with the tab's updates.
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct Browser {
     pub(crate) presentation: rich_intuituive::ImagePresentation,
     pub page: Signal<Option<Arc<Page>>>,
@@ -170,6 +233,12 @@ pub struct Browser {
     /// Whether a command has said that the browser stopped, or its page
     /// crashed: the next ones fail the same way, silently.
     stop_told: Signal<bool>,
+}
+
+impl std::fmt::Debug for Browser {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Browser").finish_non_exhaustive()
+    }
 }
 
 impl Browser {
@@ -546,6 +615,7 @@ const FOLLOW: std::time::Duration = std::time::Duration::from_millis(120);
 
 /// Whether action `id` can run now, or why not. Reads signals, so the
 /// overlay that calls it follows them.
+#[doc(hidden)]
 pub fn availability(b: Browser, id: &str) -> Result<(), String> {
     let state = b.state.get();
     let has_page = b.page.with(Option::is_some);
@@ -651,6 +721,7 @@ fn target_availability(b: Browser, target: &Target) -> Result<(), String> {
 }
 
 /// Run action `id`, if it is available; else say why.
+#[doc(hidden)]
 pub fn run(b: Browser, id: &str, cx: &mut Ctx) {
     if let Err(why) = availability(b, id) {
         cx.toast(format!("[yellow]{}[/]", markup(&why)));
@@ -854,6 +925,7 @@ fn keys_label_of(b: Browser, id: &str) -> String {
 
 /// The live log the log keys scroll, and its rows: the first in view in
 /// the projection, else the page's first.
+#[doc(hidden)]
 pub fn current_log(b: Browser) -> Option<(NodeId, usize)> {
     let first = b
         .page
@@ -876,6 +948,7 @@ pub fn current_log(b: Browser) -> Option<(NodeId, usize)> {
 
 /// The shelf the shelf keys page: the first in view in the projection,
 /// else the page's first.
+#[doc(hidden)]
 pub fn current_shelf(b: Browser, page: &Page) -> Option<&Shelf> {
     let first = page.shelves.first();
     if b.view.get_untracked() == View::Reader {
@@ -954,6 +1027,7 @@ fn about(b: Browser, answers: Vec<String>, product: String, cx: &mut Ctx) {
 /// one last controlled first), else the one last controlled, else the
 /// first that is ready. An element with nothing to play (no source) is
 /// never picked: a play would wait on it for ever.
+#[doc(hidden)]
 pub fn current_media(b: Browser) -> Option<(NodeId, Playback)> {
     let target = b.media_target.get();
     b.page.with(|p| {
@@ -1483,6 +1557,7 @@ fn activate(b: Browser, index: usize, cx: &mut Ctx) {
 
 /// What "send to agent" sends for control `index`: what it is, where it
 /// goes, and the page it is on.
+#[doc(hidden)]
 pub fn agent_text(page: &Page, index: usize) -> Option<String> {
     let control = page.controls.get(index)?;
     let mut text = format!(
@@ -1680,6 +1755,7 @@ fn find_prompt(b: Browser, cx: &mut Ctx) {
 
 /// One row of a `chooser`.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub struct Entry {
     /// Console markup.
     pub text: String,
@@ -1790,6 +1866,7 @@ fn chooser(
 /// then every action of the registry, each with its keys and, when it
 /// cannot run now, why. It reads signals, so the overlay (intuiTUIve's
 /// live `action_overlay`, C4) follows the page while open.
+#[doc(hidden)]
 pub fn overlay_actions(b: Browser) -> Vec<Action> {
     let keymap = b.keymap.get();
     let mut out = Vec::new();
@@ -3333,6 +3410,7 @@ fn projection_view(b: Browser) -> Node {
 }
 
 /// The rows the header and the status bar take.
+#[doc(hidden)]
 pub const CHROME_ROWS: u16 = 4;
 
 /// The byte budget moving pictures (GIFs and videos) share: the config's
@@ -3344,6 +3422,7 @@ pub const CHROME_ROWS: u16 = 4;
 /// frame rate and never more than [`MAX_FPS`](crate::video::MAX_FPS) a
 /// second. With the bandwidth rule off (the faithful projection), no
 /// budget: every frame, never a step down.
+#[doc(hidden)]
 pub fn byte_budget(b: Browser) -> rich_art::picture::ByteBudget {
     let adapt = b.effective_adapt();
     let measured = OUTPUT.with(|o| o.borrow_mut().rate());
@@ -3370,10 +3449,12 @@ pub fn byte_budget(b: Browser) -> rich_art::picture::ByteBudget {
 
 /// The most bytes a second the measured output rate raises the budget to
 /// on this machine.
+#[doc(hidden)]
 pub const LOCAL_CEILING: u64 = 32 << 20;
 
 /// The budget from the `guess` and the `measured` output rate: the lower
 /// of the two over SSH, the measured one here (at most [`LOCAL_CEILING`]).
+#[doc(hidden)]
 pub fn measured_budget(guess: u64, measured: u64, over_ssh: bool) -> u64 {
     if over_ssh {
         guess.min(measured)
@@ -3392,6 +3473,7 @@ thread_local! {
 /// writes took, once enough was written to tell. A terminal that keeps up
 /// reads fast, so the rate only ever lowers the guessed budget.
 #[derive(Default)]
+#[doc(hidden)]
 pub struct OutputRate {
     stats: Option<rich_intuituive::StatsHandle>,
     last: (u64, Duration),
@@ -3400,6 +3482,15 @@ pub struct OutputRate {
 
 /// Written since the last sample before a rate is taken from it.
 const RATE_SAMPLE: u64 = 64 * 1024;
+
+impl std::fmt::Debug for OutputRate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OutputRate")
+            .field("last", &self.last)
+            .field("rate", &self.rate)
+            .finish_non_exhaustive()
+    }
+}
 
 impl OutputRate {
     /// Fold in the counters: `total_bytes` written in `total_write`.
@@ -3525,7 +3616,34 @@ impl TunnelWatch {
     }
 }
 
-/// The browser app over `engine`.
+/// Stop the tabs and end their browsers when a terminating signal ends the
+/// process while a session is live: registered once, with intuiTUIve's
+/// handlers, which are installed only while a session runs and chain to
+/// the application's own (rs-rich-interact's `on_terminate`).
+fn on_the_way_out() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        rich_intuituive::interact::on_terminate(|| {
+            crate::tab::stop_all(Duration::from_secs(5));
+            rich_embed::end_all();
+        });
+    });
+}
+
+/// The browser app over `engine`, an intuiTUIve [`App`] to run or embed.
+///
+/// While it runs, SIGTERM, SIGHUP and SIGQUIT stop its tab and end its
+/// browser before the process ends (the crate docs' `# Lifecycle`).
+///
+/// ```no_run
+/// use noctiluca::app::{Options, app};
+/// use noctiluca::cdp::{ChromeBackend, ChromeOptions};
+///
+/// let engine = ChromeBackend::start(ChromeOptions::new(100, 40))?;
+/// app(Box::new(engine), Options::default().url("https://example.com")).run()?;
+/// noctiluca::stop_all(std::time::Duration::from_secs(5));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 pub fn app(engine: Box<dyn Engine>, options: Options) -> App {
     app_with_presentation(
         engine,
@@ -3536,11 +3654,13 @@ pub fn app(engine: Box<dyn Engine>, options: Options) -> App {
 
 /// Construct with explicit independent terminal features, useful for embedded
 /// clients and deterministic tests without changing the process environment.
+#[doc(hidden)]
 pub fn app_with_presentation(
     engine: Box<dyn Engine>,
     options: Options,
     media_presentation: rich_intuituive::ImagePresentation,
 ) -> App {
+    on_the_way_out();
     let Options {
         config,
         bookmarks,
@@ -4477,6 +4597,7 @@ mod tests {
             resume: mpsc::Receiver<()>,
             first: bool,
         }
+        impl crate::engine::sealed::Sealed for Gated {}
         impl Engine for Gated {
             fn resize(&mut self, c: u16, r: u16) -> io::Result<()> {
                 self.inner.resize(c, r)

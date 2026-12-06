@@ -40,7 +40,7 @@
 //!   nothing else.
 //!
 //! ```no_run
-//! use noctiluca::control::socket::{self as control, ControlServer, Request, Verb};
+//! use noctiluca::__private::control::socket::{self as control, ControlServer, Request, Verb};
 //! use serde_json::json;
 //!
 //! const VERBS: &[Verb] = &[Verb::read("info", "who is here"), Verb::write("open", "open a URL")];

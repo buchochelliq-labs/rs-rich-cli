@@ -9,11 +9,11 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
+use noctiluca::__private::engine::HistoryStep;
+use noctiluca::__private::tab::{Command, Intent, Refusal, Tab, Update};
+use noctiluca::__private::url::file_url;
 use noctiluca::cdp::{ChromeBackend, ChromeOptions};
-use noctiluca::engine::HistoryStep;
-use noctiluca::file_url;
 use noctiluca::model::{BlockKind, Check, Page, Role};
-use noctiluca::tab::{Command, Intent, Refusal, Tab, Update};
 
 fn chrome() -> Option<PathBuf> {
     let binary = std::env::var_os("RICH_EMBED_CHROME");
@@ -41,13 +41,7 @@ struct Live {
 
 impl Live {
     fn start(binary: PathBuf) -> Live {
-        let backend = ChromeBackend::start(ChromeOptions {
-            binary: Some(binary),
-            columns: 100,
-            rows: 40,
-            ..ChromeOptions::default()
-        })
-        .unwrap();
+        let backend = ChromeBackend::start(ChromeOptions::new(100, 40).binary(binary)).unwrap();
         let (send, updates) = mpsc::channel();
         let tab = Tab::spawn(Box::new(backend), move |u| {
             let _ = send.send(u);
@@ -334,21 +328,14 @@ fn escape_sequences_in_a_page_reach_nothing() {
 
 #[test]
 fn the_isolated_world_pings_when_the_page_changes() {
-    use noctiluca::engine::{Engine, EngineEvent, TabId};
+    use noctiluca::__private::engine::{Engine, EngineEvent, TabId};
     let Some(binary) = chrome() else { return };
-    let mut engine = ChromeBackend::start(ChromeOptions {
-        binary: Some(binary),
-        columns: 100,
-        rows: 40,
-        ..ChromeOptions::default()
-    })
-    .unwrap();
+    let mut engine = ChromeBackend::start(ChromeOptions::new(100, 40).binary(binary)).unwrap();
     engine.open(TabId(0), &fixture("second.html")).unwrap();
     std::thread::sleep(Duration::from_secs(1));
     engine.events();
     // A change the page makes itself, with no event of ours.
-    engine
-        .devtools()
+    noctiluca::__private::devtools(&engine)
         .call(
             "Runtime.evaluate",
             serde_json::json!({"expression": "document.body.append('more')"}),
@@ -436,7 +423,7 @@ fn a_lazy_image_loads_and_gets_its_still_when_scrolled_near() {
 
 /// The projection of `page` at the live browser's 100 columns, as text.
 fn projected(page: &Page) -> Vec<String> {
-    use noctiluca::layout::{Line, Marks, projection};
+    use noctiluca::__private::layout::{Line, Marks, projection};
     projection(page, 100, (8.0, 18.0), &Marks::default())
         .iter()
         .map(Line::plain)
@@ -469,22 +456,16 @@ fn visually_hidden_hints_are_not_read() {
 
 #[test]
 fn a_playing_video_partly_outside_the_applied_viewport_keeps_delivering_changed_pixels() {
-    use noctiluca::engine::{Engine, TabId};
+    use noctiluca::__private::engine::{Engine, TabId};
     use noctiluca::model::MediaKind;
     use std::collections::HashSet;
     use std::hash::{Hash, Hasher};
     let Some(binary) = chrome() else { return };
     // A 40x24 adapted projection uses an 80x19 source viewport. The fixture's
     // video is taller than that viewport, while remaining visible in the TUI.
-    let mut backend = ChromeBackend::start(ChromeOptions {
-        binary: Some(binary),
-        columns: 80,
-        rows: 19,
-        ..ChromeOptions::default()
-    })
-    .unwrap();
+    let mut backend = ChromeBackend::start(ChromeOptions::new(80, 19).binary(binary)).unwrap();
     let metrics = backend.metrics(TabId(0)).unwrap();
-    let devtools = backend.devtools().clone();
+    let devtools = noctiluca::__private::devtools(&backend).clone();
     let cast = devtools.listen(&["Page.screencastFrame"]);
     let (send, updates) = mpsc::channel();
     let tab = Tab::spawn(Box::new(backend), move |update| {
@@ -625,7 +606,7 @@ fn a_shelf_that_scrolls_sideways_is_not_a_live_log() {
 
 #[test]
 fn a_sticky_header_is_pinned_and_a_fixed_banner_docked() {
-    use noctiluca::layout::{Line, Marks, project};
+    use noctiluca::__private::layout::{Line, Marks, project};
     let Some(binary) = chrome() else { return };
     let mut live = Live::start(binary);
     let plain = |lines: &[Line]| lines.iter().map(Line::plain).collect::<Vec<_>>().join("\n");
@@ -656,15 +637,9 @@ fn a_sticky_header_is_pinned_and_a_fixed_banner_docked() {
 #[test]
 fn model_captures_require_current_document_and_applied_viewport_but_standalone_capture_remains_valid()
  {
-    use noctiluca::engine::{Engine, Format, Rect, TabId};
+    use noctiluca::__private::engine::{Engine, Format, Rect, TabId};
     let Some(binary) = chrome() else { return };
-    let mut backend = ChromeBackend::start(ChromeOptions {
-        binary: Some(binary),
-        columns: 80,
-        rows: 24,
-        ..ChromeOptions::default()
-    })
-    .unwrap();
+    let mut backend = ChromeBackend::start(ChromeOptions::new(80, 24).binary(binary)).unwrap();
     let region = Rect::new(0.0, 0.0, 32.0, 32.0);
     let wait_loaded = |backend: &mut ChromeBackend, url: &str| {
         let deadline = Instant::now() + Duration::from_secs(10);
@@ -732,16 +707,10 @@ fn model_captures_require_current_document_and_applied_viewport_but_standalone_c
 
 #[test]
 fn a_hung_page_holds_the_tabs_periodic_calls_only_for_the_short_wait() {
+    use noctiluca::__private::engine::{Engine, TabId};
     use noctiluca::cdp::PERIODIC;
-    use noctiluca::engine::{Engine, TabId};
     let Some(binary) = chrome() else { return };
-    let mut backend = ChromeBackend::start(ChromeOptions {
-        binary: Some(binary),
-        columns: 100,
-        rows: 40,
-        ..ChromeOptions::default()
-    })
-    .unwrap();
+    let mut backend = ChromeBackend::start(ChromeOptions::new(100, 40).binary(binary)).unwrap();
     let page = fixture("hang.html");
     backend.open(TabId(0), &page).unwrap();
     // Read once it loaded, then ask its script to start its endless loop.

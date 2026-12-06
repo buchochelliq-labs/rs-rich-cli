@@ -1,5 +1,10 @@
 //! `noctiluca --dump`: a page read once and printed, for scripts and CI.
 //! Every string in it comes from the model, so it is cleaned already.
+//!
+//! `--dump json`'s keys are a promise, written down in
+//! `docs/formats/noctiluca-dump.md`: its `"schema"` is 1; keys may be added
+//! in a minor, none removed. `--dump text` is the page's text, not its
+//! layout; `--dump ax` one control per line.
 
 use std::io;
 use std::sync::Arc;
@@ -8,17 +13,45 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::args::Dump;
+use crate::Error;
 use crate::engine::Engine;
 use crate::model::{BlockKind, Check, Page};
 use crate::tab::{Command, Tab, Update};
+
+/// What `--dump` prints.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Format {
+    /// The page's text, block by block.
+    Text,
+    /// Its controls, one a line: role, name, then value, state and link,
+    /// tab-separated.
+    Ax,
+    /// The page as JSON (`"schema": 1`).
+    Json,
+}
+
+/// `--dump json`'s schema number.
+pub(crate) const SCHEMA: u64 = 1;
 
 /// How long the page must stay unchanged to count as read.
 const QUIET: Duration = Duration::from_millis(400);
 
 /// Open `url` in `engine` and wait, up to `timeout`, until the page has
 /// loaded and stayed unchanged for a moment; the page then.
-pub fn read_page(engine: Box<dyn Engine>, url: &str, timeout: Duration) -> io::Result<Arc<Page>> {
+///
+/// The engine runs on a thread of its own, dropped when this returns.
+///
+/// # Errors
+///
+/// [`Error::Timeout`] when the page did not load and settle in `timeout`;
+/// [`Error::Browser`] when the browser stopped, the page crashed, or the
+/// address was refused.
+pub fn read_page(
+    engine: Box<dyn Engine>,
+    url: &str,
+    timeout: Duration,
+) -> Result<Arc<Page>, Error> {
     let (send, updates) = mpsc::channel();
     let tab = Tab::spawn(engine, move |u| {
         let _ = send.send(u);
@@ -35,13 +68,20 @@ pub fn read_page(engine: Box<dyn Engine>, url: &str, timeout: Duration) -> io::R
             Ok(Update::State(state)) => {
                 loading = state.loading;
                 if let Some(error) = state.error {
-                    return Err(io::Error::other(crate::clean::stopped(&error)));
+                    return Err(Error::Browser(io::Error::other(crate::clean::stopped(
+                        &error,
+                    ))));
                 }
                 if state.crashed {
-                    return Err(io::Error::other(format!("{}.", crate::clean::CRASHED)));
+                    return Err(Error::Browser(io::Error::other(format!(
+                        "{}.",
+                        crate::clean::CRASHED
+                    ))));
                 }
             }
-            Ok(Update::Done(_, Err(refusal))) => return Err(io::Error::other(refusal.to_string())),
+            Ok(Update::Done(_, Err(refusal))) => {
+                return Err(Error::Browser(io::Error::other(refusal.to_string())));
+            }
             _ => {}
         }
         if let Some(p) = &page {
@@ -51,19 +91,26 @@ pub fn read_page(engine: Box<dyn Engine>, url: &str, timeout: Duration) -> io::R
             }
         }
         if start.elapsed() > timeout {
-            return Err(io::Error::new(
-                io::ErrorKind::TimedOut,
-                format!("{url} did not load in time"),
-            ));
+            return Err(Error::Timeout {
+                url: crate::clean::clean(url),
+            });
         }
     }
 }
 
 /// The page as `--dump` prints it.
-pub fn dump(page: &Page, how: Dump) -> String {
+///
+/// ```
+/// use noctiluca::dump::{Format, dump};
+/// use noctiluca::model::Page;
+///
+/// let page = Page::default();
+/// assert!(dump(&page, Format::Json).contains(r#""schema": 1"#));
+/// ```
+pub fn dump(page: &Page, how: Format) -> String {
     match how {
-        Dump::Text => page.text(),
-        Dump::Ax => page
+        Format::Text => page.text(),
+        Format::Ax => page
             .controls
             .iter()
             .map(|c| {
@@ -88,11 +135,12 @@ pub fn dump(page: &Page, how: Dump) -> String {
             })
             .collect::<Vec<_>>()
             .join("\n"),
-        Dump::Json => serde_json::to_string_pretty(&json_of(page)).unwrap_or_default(),
+        Format::Json => serde_json::to_string_pretty(&json_of(page)).unwrap_or_default(),
     }
 }
 
 /// The model as JSON: blocks, controls and media.
+#[doc(hidden)]
 pub fn json_of(page: &Page) -> Value {
     let rect = |r: &crate::engine::Rect| json!([r.x, r.y, r.width, r.height]);
     let blocks: Vec<Value> = page
@@ -156,5 +204,6 @@ pub fn json_of(page: &Page) -> Value {
             media
         })
         .collect();
-    json!({"url": page.url, "title": page.title, "blocks": blocks, "controls": controls, "media": media})
+    json!({"schema": SCHEMA, "url": page.url, "title": page.title, "truncated": page.truncated,
+           "blocks": blocks, "controls": controls, "media": media})
 }

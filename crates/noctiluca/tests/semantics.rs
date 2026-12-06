@@ -5,11 +5,11 @@
 //! (`meters.html`, `product-grid.html`) and on pages built by
 //! [`PageBuilder`]: no browser needed, and nothing here names a site.
 
-use noctiluca::adapt::{Adapt, Rule};
-use noctiluca::engine::Rect;
-use noctiluca::layout::{Line, Marks, face, project, reader};
+use noctiluca::__private::adapt::{Adapt, Rule};
+use noctiluca::__private::engine::Rect;
+use noctiluca::__private::layout::{Line, Marks, face, project, reader};
+use noctiluca::__private::testing::{PageBuilder, snapshot_file};
 use noctiluca::model::{BlockKind, IndicatorKind, Page, Revisions, Role, build, rating_of};
-use noctiluca::testing::{PageBuilder, snapshot_file};
 
 fn page(name: &str) -> Page {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -118,7 +118,9 @@ fn meters_and_progress_bars_are_indicators_drawn_as_bars() {
     let read: Vec<String> = reader(&page, 80, &Marks::default())
         .iter()
         .flat_map(|p| match p {
-            noctiluca::layout::Piece::Text(lines) => lines.iter().map(Line::plain).collect(),
+            noctiluca::__private::layout::Piece::Text(lines) => {
+                lines.iter().map(Line::plain).collect()
+            }
             _ => Vec::new(),
         })
         .collect();

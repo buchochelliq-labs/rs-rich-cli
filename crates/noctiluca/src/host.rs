@@ -240,7 +240,7 @@ pub fn detect_in(var: &dyn Fn(&str) -> Option<String>) -> Option<Box<dyn Termina
 /// the shell runs exactly them: no expansion, no other command.
 ///
 /// ```
-/// use noctiluca::host::shell_quote;
+/// use noctiluca::__private::host::shell_quote;
 ///
 /// let line = shell_quote(&["noctiluca".into(), "it's; rm -rf ~".into()]);
 /// assert_eq!(line, r#"'noctiluca' 'it'\''s; rm -rf ~'"#);

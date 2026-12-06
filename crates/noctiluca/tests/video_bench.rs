@@ -19,12 +19,12 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
+use noctiluca::__private::engine::Playback;
+use noctiluca::__private::testing::{FakeEngine, FakeState};
 use noctiluca::app::{Options, app};
 use noctiluca::bookmarks::Bookmarks;
 use noctiluca::config::{Config, Images, View};
-use noctiluca::engine::Playback;
 use noctiluca::model::{Revisions, build};
-use noctiluca::testing::{FakeEngine, FakeState};
 use rich_art::picture::{Picture, Pixels as Protocol};
 use rich_embed::{FrameMeta, RgbFrame as Pixels, ScreencastFrame};
 use rich_intuituive::Driver;
@@ -156,7 +156,7 @@ impl Run {
 
     /// Frames short of what the ceiling allows of those offered.
     fn missed(&self) -> i64 {
-        let cap = f64::from(self.offered_fps.min(noctiluca::video::MAX_FPS));
+        let cap = f64::from(self.offered_fps.min(noctiluca::__private::video::MAX_FPS));
         (cap * self.seconds).round() as i64 - self.delivered as i64
     }
 
@@ -202,20 +202,13 @@ fn run(images: Images, link: (&'static str, Option<u64>), fps: u32, seconds: f64
     let page = build(&state.lock().unwrap().pages["video"], &mut Revisions::new());
     let rect = page.media.iter().find(|m| m.node == VIDEO).unwrap().rect;
     // The frame rate asked for: as much as the run offers.
-    let config = Config {
-        fps,
-        bandwidth: link.1,
-        ..Config::default()
-    };
-    let options = Options {
-        config,
-        bookmarks: Bookmarks::default(),
-        url: Some(URL.into()),
-        view: Some(View::Projection),
-        images: Some(images),
-        tunnel: None,
-        control: None,
-    };
+    let config = Config::default().with_fps(fps).with_bandwidth(link.1);
+    let options = Options::default()
+        .config(config)
+        .bookmarks(Bookmarks::default())
+        .url(URL)
+        .view(View::Projection)
+        .images(images);
     let app = if images == Images::Kitty {
         noctiluca::app::app_with_presentation(
             Box::new(engine),

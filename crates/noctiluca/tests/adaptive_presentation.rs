@@ -1,14 +1,14 @@
 //! Source semantics and terminal-safe presentation regression tests.
-use noctiluca::adapt::Adapt;
-use noctiluca::engine::Rect;
-use noctiluca::layout::{Marks, Piece, project, reader};
+use noctiluca::__private::adapt::Adapt;
+use noctiluca::__private::engine::Rect;
+use noctiluca::__private::layout::{Marks, Piece, project, reader};
+use noctiluca::__private::testing::PageBuilder;
 use noctiluca::model::{Page, Revisions, build};
-use noctiluca::testing::PageBuilder;
 
 fn heading_page() -> Page {
     build(&heading_snapshot(), &mut Revisions::new())
 }
-fn heading_snapshot() -> noctiluca::engine::PageSnapshot {
+fn heading_snapshot() -> noctiluca::__private::engine::PageSnapshot {
     let mut p = PageBuilder::new("https://fixture.example/headings", "Headings", 1280., 900.);
     for (i, name) in ["H1", "H2", "H3"].iter().enumerate() {
         let r = Rect::new(0., i as f64 * 54., 320., 36.);
@@ -95,14 +95,14 @@ fn figure_caption_must_retain_distinct_alt_meaning() {
     }
 }
 
-fn session_snapshot(related: bool) -> noctiluca::engine::PageSnapshot {
+fn session_snapshot(related: bool) -> noctiluca::__private::engine::PageSnapshot {
     session_options(related, false, true)
 }
 fn session_options(
     related: bool,
     third: bool,
     named_group: bool,
-) -> noctiluca::engine::PageSnapshot {
+) -> noctiluca::__private::engine::PageSnapshot {
     let mut p = PageBuilder::new(
         "https://fixture.example/session.html",
         "Session",
@@ -195,7 +195,7 @@ fn session_options(
 }
 #[test]
 fn explicit_session_group_stacks_without_grouping_unrelated_neighbors() {
-    use noctiluca::adapt::Rule;
+    use noctiluca::__private::adapt::Rule;
     for related in [false, true] {
         let p = build(&session_snapshot(related), &mut Revisions::new());
         assert_eq!(p.grids.len(), usize::from(related));
@@ -236,7 +236,7 @@ fn source_named_sections_qualify_without_named_parent_but_third_child_does_not()
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/snapshots/stream-with-log.json");
     let p = build(
-        &noctiluca::testing::snapshot_file(&root).unwrap(),
+        &noctiluca::__private::testing::snapshot_file(&root).unwrap(),
         &mut Revisions::new(),
     );
     assert!(
@@ -263,10 +263,10 @@ fn wait(d: &mut rich_intuituive::Driver, ok: impl Fn(&rich_intuituive::Driver) -
 #[test]
 fn heading_cells_keep_theme_foreground_and_reader_original_alt_route() {
     use noctiluca::{
+        __private::testing::FakeEngine,
         app::{Options, app},
         bookmarks::Bookmarks,
         config::{Config, Images, View},
-        testing::FakeEngine,
     };
     use rich_intuituive::Theme;
     for (theme, fg) in [(Theme::light(), "black"), (Theme::dark(), "white")] {
@@ -282,21 +282,15 @@ fn heading_cells_keep_theme_foreground_and_reader_original_alt_route() {
                     .unwrap()
                     .pages
                     .insert("headings".into(), heading_snapshot());
-                let config = Config {
-                    transparent,
-                    ..Config::default()
-                };
+                let config = Config::default().with_transparent(transparent);
                 let mut d = app(
                     Box::new(engine),
-                    Options {
-                        config,
-                        bookmarks: Bookmarks::default(),
-                        url: Some("headings.html".into()),
-                        view: Some(view),
-                        images: Some(Images::None),
-                        tunnel: None,
-                        control: None,
-                    },
+                    Options::default()
+                        .config(config)
+                        .bookmarks(Bookmarks::default())
+                        .url("headings.html")
+                        .view(view)
+                        .images(Images::None),
                 )
                 .theme(theme.clone())
                 .driver(80, 24);
@@ -320,7 +314,7 @@ fn heading_cells_keep_theme_foreground_and_reader_original_alt_route() {
 
 #[test]
 fn equivalent_caption_keeps_reader_alt_with_loaded_and_missing_pixels() {
-    use noctiluca::layout::Piece;
+    use noctiluca::__private::layout::Piece;
     let alt = "海の光 blue boat";
     let original = figure(alt, alt);
     for loaded in [false, true] {
@@ -355,7 +349,7 @@ fn equivalent_caption_keeps_reader_alt_with_loaded_and_missing_pixels() {
 #[test]
 fn keyed_log_scrollback_survives_reflow_append_edit_and_reorder() {
     use noctiluca::{
-        layout::{LogScroll, log_lines, scroll_log},
+        __private::layout::{LogScroll, log_lines, scroll_log},
         model::{Entry, Run},
     };
     let mut p = build(&session_snapshot(true), &mut Revisions::new());
@@ -395,11 +389,11 @@ fn keyed_log_scrollback_survives_reflow_append_edit_and_reorder() {
 
 #[test]
 fn product_grid_keeps_images_controls_and_keys_together_at_all_widths() {
-    use noctiluca::layout::control_at;
+    use noctiluca::__private::layout::control_at;
     let root =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/product-grid.json");
     let p = build(
-        &noctiluca::testing::snapshot_file(&root).unwrap(),
+        &noctiluca::__private::testing::snapshot_file(&root).unwrap(),
         &mut Revisions::new(),
     );
     let mut surviving = std::collections::HashSet::new();
@@ -584,15 +578,15 @@ fn caption_equivalence_uses_visible_rendered_descendant_text() {
 #[test]
 fn adapted_source_width_floor_tracks_views_and_adaptation_without_changing_terminal() {
     use noctiluca::{
+        __private::testing::FakeEngine,
         app::{Options, app_with_presentation},
         bookmarks::Bookmarks,
         config::{Config, Images, View},
-        testing::FakeEngine,
     };
     for (adapt, adapted) in [
         (Adapt::none(), false),
         (
-            Adapt::default().with(noctiluca::adapt::Rule::SnapGrids, false),
+            Adapt::default().with(noctiluca::__private::adapt::Rule::SnapGrids, false),
             false,
         ),
         (Adapt::default(), true),
@@ -602,21 +596,15 @@ fn adapted_source_width_floor_tracks_views_and_adaptation_without_changing_termi
         )
         .unwrap();
         let state = engine.state.clone();
-        let config = Config {
-            adapt,
-            ..Config::default()
-        };
+        let config = Config::default().with_adapt(adapt);
         let mut d = app_with_presentation(
             Box::new(engine),
-            Options {
-                config,
-                bookmarks: Bookmarks::default(),
-                url: Some("stream-with-log.html".into()),
-                view: Some(View::Projection),
-                images: Some(Images::Kitty),
-                tunnel: None,
-                control: None,
-            },
+            Options::default()
+                .config(config)
+                .bookmarks(Bookmarks::default())
+                .url("stream-with-log.html")
+                .view(View::Projection)
+                .images(Images::Kitty),
             rich_intuituive::ImagePresentation::new(
                 rich_intuituive::Pixels::Kitty,
                 rich_intuituive::KittyFeatures::default()
@@ -656,16 +644,17 @@ fn adapted_source_width_floor_tracks_views_and_adaptation_without_changing_termi
 #[test]
 fn captured_chrome_narrow_chat_has_readable_rows_and_reachable_send() {
     use noctiluca::{
+        __private::testing::FakeEngine,
         app::{Options, app},
         bookmarks::Bookmarks,
         config::{Config, Images, View},
-        testing::FakeEngine,
     };
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots");
     let engine = FakeEngine::from_dir(&root).unwrap();
     let state = engine.state.clone();
     let snapshot =
-        noctiluca::testing::snapshot_file(&root.join("stream-narrow-source.json")).unwrap();
+        noctiluca::__private::testing::snapshot_file(&root.join("stream-narrow-source.json"))
+            .unwrap();
     let page = build(&snapshot, &mut Revisions::new());
     let send = page.find("button", "Send")[0].node;
     engine
@@ -676,15 +665,12 @@ fn captured_chrome_narrow_chat_has_readable_rows_and_reachable_send() {
         .insert("stream-with-log".into(), snapshot);
     let mut d = app(
         Box::new(engine),
-        Options {
-            config: Config::default(),
-            bookmarks: Bookmarks::default(),
-            url: Some("stream-with-log.html".into()),
-            view: Some(View::Projection),
-            images: Some(Images::None),
-            tunnel: None,
-            control: None,
-        },
+        Options::default()
+            .config(Config::default())
+            .bookmarks(Bookmarks::default())
+            .url("stream-with-log.html")
+            .view(View::Projection)
+            .images(Images::None),
     )
     .driver(40, 24);
     wait(&mut d, |d| d.find_text("Lanternfish").is_some());
@@ -707,21 +693,22 @@ fn captured_chrome_narrow_chat_has_readable_rows_and_reachable_send() {
             .unwrap()
             .actions
             .iter()
-            .any(|a| matches!(a,noctiluca::engine::PageAction::Click(n) if *n==send))
+            .any(|a| matches!(a,noctiluca::__private::engine::PageAction::Click(n) if *n==send))
     });
 }
 
 #[test]
 fn faithful_dark_source_page_keeps_neutral_text_readable_on_its_owned_backdrop() {
     use noctiluca::{
+        __private::testing::FakeEngine,
         app::{Options, app},
         bookmarks::Bookmarks,
         config::{Config, Images, View},
-        testing::FakeEngine,
     };
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots");
     let snapshot =
-        noctiluca::testing::snapshot_file(&root.join("stream-narrow-source.json")).unwrap();
+        noctiluca::__private::testing::snapshot_file(&root.join("stream-narrow-source.json"))
+            .unwrap();
     let page = build(&snapshot, &mut Revisions::new());
     let marks = Marks {
         adapt: Adapt::none(),
@@ -746,22 +733,17 @@ fn faithful_dark_source_page_keeps_neutral_text_readable_on_its_owned_backdrop()
             .unwrap()
             .pages
             .insert("stream-with-log".into(), snapshot.clone());
-        let config = Config {
-            adapt: Adapt::none(),
-            transparent,
-            ..Config::default()
-        };
+        let config = Config::default()
+            .with_adapt(Adapt::none())
+            .with_transparent(transparent);
         let mut d = app(
             Box::new(engine),
-            Options {
-                config,
-                bookmarks: Bookmarks::default(),
-                url: Some("stream-with-log.html".into()),
-                view: Some(View::Projection),
-                images: Some(Images::None),
-                tunnel: None,
-                control: None,
-            },
+            Options::default()
+                .config(config)
+                .bookmarks(Bookmarks::default())
+                .url("stream-with-log.html")
+                .view(View::Projection)
+                .images(Images::None),
         )
         .driver(120, 40);
         wait(&mut d, |d| d.find_text("tide is coming").is_some());
@@ -785,10 +767,10 @@ fn faithful_dark_source_page_keeps_neutral_text_readable_on_its_owned_backdrop()
 #[test]
 fn source_linked_image_cells_dispatch_the_retained_ancestor_action() {
     use noctiluca::{
+        __private::testing::FakeEngine,
         app::{Options, app},
         bookmarks::Bookmarks,
         config::{Config, Images, View},
-        testing::FakeEngine,
     };
     let mut p = PageBuilder::new(
         "https://fixture.example/image-link.html",
@@ -831,15 +813,12 @@ fn source_linked_image_cells_dispatch_the_retained_ancestor_action() {
         .insert("image-link".into(), snapshot);
     let mut d = app(
         Box::new(engine),
-        Options {
-            config: Config::default(),
-            bookmarks: Bookmarks::default(),
-            url: Some("https://fixture.example/image-link.html".into()),
-            view: Some(View::Projection),
-            images: Some(Images::None),
-            tunnel: None,
-            control: None,
-        },
+        Options::default()
+            .config(Config::default())
+            .bookmarks(Bookmarks::default())
+            .url("https://fixture.example/image-link.html")
+            .view(View::Projection)
+            .images(Images::None),
     )
     .driver(40, 16);
     wait(&mut d, |d| d.find_text("Photograph").is_some());
@@ -852,19 +831,19 @@ fn source_linked_image_cells_dispatch_the_retained_ancestor_action() {
             .unwrap()
             .actions
             .iter()
-            .any(|a| matches!(a, noctiluca::engine::PageAction::Click(node) if *node == target))
+            .any(|a| matches!(a, noctiluca::__private::engine::PageAction::Click(node) if *node == target))
     });
 }
 
 #[test]
 fn captured_native_figure_pixels_cover_broad_screen_cells_and_keep_action() {
     use noctiluca::{
+        __private::testing::FakeEngine,
         app::{Options, app_with_presentation},
         bookmarks::Bookmarks,
         config::{Config, Images, View},
-        testing::FakeEngine,
     };
-    let mut snapshot = noctiluca::engine::PageSnapshot {
+    let mut snapshot = noctiluca::__private::engine::PageSnapshot {
         dom: serde_json::from_str(include_str!("snapshots/source-native/dom.json")).unwrap(),
         ax: serde_json::from_str(include_str!("snapshots/source-native/ax.json")).unwrap(),
     };
@@ -898,15 +877,12 @@ fn captured_native_figure_pixels_cover_broad_screen_cells_and_keep_action() {
     }
     let mut d = app_with_presentation(
         Box::new(engine),
-        Options {
-            config: Config::default(),
-            bookmarks: Bookmarks::default(),
-            url: Some("http://127.0.0.1:43649/neutral.html".into()),
-            view: Some(View::Projection),
-            images: Some(Images::Kitty),
-            tunnel: None,
-            control: None,
-        },
+        Options::default()
+            .config(Config::default())
+            .bookmarks(Bookmarks::default())
+            .url("http://127.0.0.1:43649/neutral.html")
+            .view(View::Projection)
+            .images(Images::Kitty),
         rich_intuituive::ImagePresentation::new(
             rich_intuituive::Pixels::Kitty,
             rich_intuituive::KittyFeatures::default()
@@ -925,12 +901,9 @@ fn captured_native_figure_pixels_cover_broad_screen_cells_and_keep_action() {
     let (x, y) = click.expect("image cell beyond the old one-column strip");
     d.click(x, y);
     wait(&mut d, |_| {
-        state
-            .lock()
-            .unwrap()
-            .actions
-            .iter()
-            .any(|a| matches!(a,noctiluca::engine::PageAction::Click(node) if *node==target))
+        state.lock().unwrap().actions.iter().any(
+            |a| matches!(a,noctiluca::__private::engine::PageAction::Click(node) if *node==target),
+        )
     });
 }
 

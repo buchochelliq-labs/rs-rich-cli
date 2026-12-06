@@ -16,9 +16,9 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use noctiluca::__private::engine::{Engine, TabId};
+use noctiluca::__private::url::file_url;
 use noctiluca::cdp::{ChromeBackend, ChromeOptions};
-use noctiluca::engine::{Engine, TabId};
-use noctiluca::file_url;
 use serde_json::json;
 
 fn median(mut times: Vec<Duration>) -> f64 {
@@ -31,14 +31,9 @@ const RATE: f64 = 8.0;
 
 /// Record the first video's frames of `page` into `out`.
 fn frames(out: &std::path::Path, page: &std::path::Path) -> std::io::Result<()> {
-    use noctiluca::engine::{MediaOp, PageAction};
+    use noctiluca::__private::engine::{MediaOp, PageAction};
     use noctiluca::model::{MediaKind, Revisions, build};
-    let mut engine = ChromeBackend::start(ChromeOptions {
-        binary: std::env::var_os("RICH_EMBED_CHROME").map(PathBuf::from),
-        columns: 100,
-        rows: 40,
-        ..ChromeOptions::default()
-    })?;
+    let mut engine = ChromeBackend::start(chrome_options(100))?;
     engine.open(TabId(0), &file_url(page)?)?;
     let start = Instant::now();
     let video = loop {
@@ -66,7 +61,7 @@ fn frames(out: &std::path::Path, page: &std::path::Path) -> std::io::Result<()> 
         .to_string();
     // The picture alone: no native controls over it, as a paused video
     // with `controls` would show.
-    engine.devtools().call(
+    noctiluca::__private::devtools(&engine).call(
         "Runtime.evaluate",
         json!({"expression": "document.querySelectorAll('video').forEach(v => v.controls = false)"}),
         Duration::from_secs(30),
@@ -156,12 +151,7 @@ fn main() -> std::io::Result<()> {
     } else {
         args.remove(0)
     });
-    let mut engine = ChromeBackend::start(ChromeOptions {
-        binary: std::env::var_os("RICH_EMBED_CHROME").map(PathBuf::from),
-        columns,
-        rows: 40,
-        ..ChromeOptions::default()
-    })?;
+    let mut engine = ChromeBackend::start(chrome_options(columns))?;
     if cost {
         println!(
             "page | snapshot ms | DOM nodes | layout boxes | snapshot KiB | AX ms | AX nodes | AX KiB"
@@ -201,7 +191,7 @@ fn main() -> std::io::Result<()> {
             continue;
         }
         let (mut snap, mut ax) = (Vec::new(), Vec::new());
-        let devtools = engine.devtools().clone();
+        let devtools = noctiluca::__private::devtools(&engine).clone();
         let mut last = snapshot;
         for _ in 0..5 {
             let start = Instant::now();
@@ -234,4 +224,14 @@ fn main() -> std::io::Result<()> {
         );
     }
     Ok(())
+}
+
+/// Chrome at `columns` x 40 cells: the one `RICH_EMBED_CHROME` names, else
+/// the one found.
+fn chrome_options(columns: u16) -> ChromeOptions {
+    let options = ChromeOptions::new(columns, 40);
+    match std::env::var_os("RICH_EMBED_CHROME") {
+        Some(binary) => options.binary(PathBuf::from(binary)),
+        None => options,
+    }
 }

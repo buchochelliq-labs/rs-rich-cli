@@ -1,11 +1,11 @@
 //! Configurable names through the real app and shared control path.
 use noctiluca::{
-    adapt::{Adapt, Rule},
+    __private::adapt::{Adapt, Rule},
+    __private::engine::{PageAction, Rect},
+    __private::testing::{FakeEngine, PageBuilder},
     app::{Options, app},
     bookmarks::Bookmarks,
     config::{Config, Images, View},
-    engine::{PageAction, Rect},
-    testing::{FakeEngine, PageBuilder},
 };
 use std::time::{Duration, Instant};
 
@@ -15,19 +15,23 @@ fn wrapping_is_a_configurable_adaptation_and_details_keeps_f1() {
     assert!(Adapt::default().on(rule));
     assert!(!Adapt::none().on(rule));
     let config = Config::parse("[adapt]\nwrap-action-labels = false\n").unwrap();
-    assert!(!config.adapt.on(rule));
+    assert!(!config.adapt().on(rule));
     for preset in [
         noctiluca::config::Preset::Vim,
         noctiluca::config::Preset::Plain,
     ] {
-        let (keys, warnings) = noctiluca::actions::keymap(preset, &[]);
+        let (keys, warnings) = noctiluca::__private::actions::keymap(preset, &[]);
         assert!(warnings.is_empty());
         assert_eq!(
-            noctiluca::actions::keys_of(&keys, "page.labels").unwrap().0,
+            noctiluca::__private::actions::keys_of(&keys, "page.labels")
+                .unwrap()
+                .0,
             "shift+f1"
         );
         assert_eq!(
-            noctiluca::actions::keys_of(&keys, "actions").unwrap().0,
+            noctiluca::__private::actions::keys_of(&keys, "actions")
+                .unwrap()
+                .0,
             "f1"
         );
     }
@@ -35,7 +39,7 @@ fn wrapping_is_a_configurable_adaptation_and_details_keeps_f1() {
 
 fn fixture() -> (
     FakeEngine,
-    std::sync::Arc<std::sync::Mutex<noctiluca::testing::FakeState>>,
+    std::sync::Arc<std::sync::Mutex<noctiluca::__private::testing::FakeState>>,
     Vec<i64>,
 ) {
     let mut p = PageBuilder::new("https://example.test/labels.html", "Labels", 640.0, 630.0);
@@ -96,15 +100,12 @@ fn narrow_source_popup_has_complete_names_and_one_enabled_target_per_action() {
     let (engine, state, nodes) = fixture();
     let mut driver = app(
         Box::new(engine),
-        Options {
-            config: Config::default(),
-            bookmarks: Bookmarks::default(),
-            url: Some("labels.html".into()),
-            view: Some(View::Projection),
-            images: Some(Images::None),
-            tunnel: None,
-            control: None,
-        },
+        Options::default()
+            .config(Config::default())
+            .bookmarks(Bookmarks::default())
+            .url("labels.html")
+            .view(View::Projection)
+            .images(Images::None),
     )
     .driver(40, 24);
     let deadline = Instant::now() + Duration::from_secs(3);
@@ -208,11 +209,11 @@ fn main_projection_wraps_complete_action_faces_only_when_enabled() {
     );
     let page = noctiluca::model::build(&p.snapshot(), &mut noctiluca::model::Revisions::new());
     for (adapt, full) in [(Adapt::default(), true), (Adapt::none(), false)] {
-        let projection = noctiluca::layout::project(
+        let projection = noctiluca::__private::layout::project(
             &page,
             20,
             (8.0, 18.0),
-            &noctiluca::layout::Marks {
+            &noctiluca::__private::layout::Marks {
                 adapt,
                 ..Default::default()
             },
@@ -220,7 +221,7 @@ fn main_projection_wraps_complete_action_faces_only_when_enabled() {
         let text = projection
             .lines
             .iter()
-            .map(noctiluca::layout::Line::plain)
+            .map(noctiluca::__private::layout::Line::plain)
             .collect::<Vec<_>>()
             .join("\n");
         assert_eq!(text.contains("OMEGA"), full, "{text}");
@@ -279,15 +280,12 @@ fn large_popup_can_reach_and_activate_an_action_beyond_4000_rows() {
         .insert("deep".into(), p.snapshot());
     let mut driver = app(
         Box::new(engine),
-        Options {
-            config: Config::default(),
-            bookmarks: Bookmarks::default(),
-            url: Some("deep.html".into()),
-            view: Some(View::Projection),
-            images: Some(Images::None),
-            tunnel: None,
-            control: None,
-        },
+        Options::default()
+            .config(Config::default())
+            .bookmarks(Bookmarks::default())
+            .url("deep.html")
+            .view(View::Projection)
+            .images(Images::None),
     )
     .driver(40, 24);
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -336,15 +334,12 @@ fn compact_details_follow_live_names_and_retire_with_the_source_owner() {
     let config = Config::parse("[adapt]\nwrap-action-labels = false\n").unwrap();
     let mut driver = app(
         Box::new(engine),
-        Options {
-            config,
-            bookmarks: Bookmarks::default(),
-            url: Some("labels.html".into()),
-            view: Some(View::Projection),
-            images: Some(Images::None),
-            tunnel: None,
-            control: None,
-        },
+        Options::default()
+            .config(config)
+            .bookmarks(Bookmarks::default())
+            .url("labels.html")
+            .view(View::Projection)
+            .images(Images::None),
     )
     .driver(40, 24);
     let deadline = Instant::now() + Duration::from_secs(3);
@@ -384,7 +379,8 @@ fn compact_details_follow_live_names_and_retire_with_the_source_owner() {
         let page = s.pages.get_mut("labels").unwrap();
         rename(&mut page.dom);
         rename(&mut page.ax);
-        s.events.push(noctiluca::engine::EngineEvent::Changed);
+        s.events
+            .push(noctiluca::__private::engine::EngineEvent::Changed);
     }
     let deadline = Instant::now() + Duration::from_secs(3);
     loop {
@@ -415,7 +411,8 @@ fn compact_details_follow_live_names_and_retire_with_the_source_owner() {
     {
         let mut s = state.lock().unwrap();
         s.pages.insert("labels".into(), closed.snapshot());
-        s.events.push(noctiluca::engine::EngineEvent::Changed);
+        s.events
+            .push(noctiluca::__private::engine::EngineEvent::Changed);
     }
     let deadline = Instant::now() + Duration::from_secs(3);
     loop {
@@ -498,15 +495,12 @@ fn popup_fields_preserve_readonly_text_and_exclude_password_values_from_details(
         .insert("fields".into(), snapshot);
     let mut driver = app(
         Box::new(engine),
-        Options {
-            config: Config::default(),
-            bookmarks: Bookmarks::default(),
-            url: Some("fields.html".into()),
-            view: Some(View::Projection),
-            images: Some(Images::None),
-            tunnel: None,
-            control: None,
-        },
+        Options::default()
+            .config(Config::default())
+            .bookmarks(Bookmarks::default())
+            .url("fields.html")
+            .view(View::Projection)
+            .images(Images::None),
     )
     .driver(40, 24);
     let deadline = Instant::now() + Duration::from_secs(3);

@@ -7,10 +7,10 @@
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use noctiluca::engine::{PageSnapshot, Rect};
+use noctiluca::__private::engine::{PageSnapshot, Rect};
+use noctiluca::__private::tab::{Command, SETTLE_MAX, SETTLE_STEP, Tab, Update};
+use noctiluca::__private::testing::{FakeEngine, PageBuilder};
 use noctiluca::model::{BlockKind, Page};
-use noctiluca::tab::{Command, SETTLE_MAX, SETTLE_STEP, Tab, Update};
-use noctiluca::testing::{FakeEngine, PageBuilder};
 
 /// `tests/fixtures/settle.html` as Chrome lays it out at 800 CSS pixels:
 /// before its script runs, the header over the code (`settled` false),

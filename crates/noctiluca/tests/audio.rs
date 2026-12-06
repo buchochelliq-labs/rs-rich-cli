@@ -11,11 +11,11 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use noctiluca::__private::engine::{MediaOp, Playback};
+use noctiluca::__private::tab::{Command, Tab, Update};
+use noctiluca::__private::url::file_url;
 use noctiluca::cdp::{ChromeBackend, ChromeOptions};
-use noctiluca::engine::{MediaOp, Playback};
-use noctiluca::file_url;
 use noctiluca::model::Page;
-use noctiluca::tab::{Command, Tab, Update};
 
 /// The RMS of 16-bit little-endian samples.
 fn rms(bytes: &[u8]) -> f64 {
@@ -129,13 +129,7 @@ fn without_the_switch_chrome_stays_silent() {
     };
     let _one = ALSA.lock().unwrap_or_else(|e| e.into_inner());
     let sink = Sink::install("off");
-    let backend = ChromeBackend::start(ChromeOptions {
-        binary: Some(binary.into()),
-        columns: 100,
-        rows: 40,
-        ..ChromeOptions::default()
-    })
-    .unwrap();
+    let backend = ChromeBackend::start(ChromeOptions::new(100, 40).binary(binary)).unwrap();
     let (send, updates) = mpsc::channel();
     let tab = Tab::spawn(Box::new(backend), move |u| {
         let _ = send.send(u);
@@ -175,14 +169,8 @@ fn sound_plays_mutes_and_changes_volume() {
     };
     let _one = ALSA.lock().unwrap_or_else(|e| e.into_inner());
     let sink = Sink::install("on");
-    let backend = ChromeBackend::start(ChromeOptions {
-        binary: Some(binary.into()),
-        audio: true,
-        columns: 100,
-        rows: 40,
-        ..ChromeOptions::default()
-    })
-    .unwrap();
+    let backend =
+        ChromeBackend::start(ChromeOptions::new(100, 40).binary(binary).audio(true)).unwrap();
     let (send, updates) = mpsc::channel();
     let tab = Tab::spawn(Box::new(backend), move |u| {
         let _ = send.send(u);

@@ -8,11 +8,11 @@
 
 use std::time::{Duration, Instant};
 
+use noctiluca::__private::engine::{EngineEvent, PageAction};
+use noctiluca::__private::testing::{FakeEngine, FakeState, feed_snapshot, feed_snapshot_of};
 use noctiluca::app::{Options, app};
 use noctiluca::bookmarks::Bookmarks;
 use noctiluca::config::{Config, View};
-use noctiluca::engine::{EngineEvent, PageAction};
-use noctiluca::testing::{FakeEngine, FakeState, feed_snapshot, feed_snapshot_of};
 use rich_intuituive::Driver;
 
 const URL: &str = "https://fixture.example/feed.html";
@@ -52,15 +52,12 @@ fn empty() -> FakeEngine {
 }
 
 fn options() -> Options {
-    Options {
-        config: Config::default(),
-        bookmarks: Bookmarks::default(),
-        url: Some(URL.to_string()),
-        view: Some(View::Projection),
-        images: Some(noctiluca::config::Images::Ansi),
-        tunnel: None,
-        control: None,
-    }
+    Options::default()
+        .config(Config::default())
+        .bookmarks(Bookmarks::default())
+        .url(URL)
+        .view(View::Projection)
+        .images(noctiluca::config::Images::Ansi)
 }
 
 fn screen(driver: &Driver) -> String {

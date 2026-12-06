@@ -11,15 +11,15 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
-use noctiluca::cdp::{ChromeBackend, ChromeOptions};
-use noctiluca::engine::{
+use noctiluca::__private::engine::{
     Engine, EngineEvent, Format, Frame, HistoryStep, LiveRead, NodeId, PageAction, PageSnapshot,
     Rect, TabId,
 };
-use noctiluca::file_url;
-use noctiluca::layout::{Line, Marks, project};
+use noctiluca::__private::layout::{Line, Marks, project};
+use noctiluca::__private::tab::{Command, Intent, Tab, Update};
+use noctiluca::__private::url::file_url;
+use noctiluca::cdp::{ChromeBackend, ChromeOptions};
 use noctiluca::model::{Entry, Page, Role};
-use noctiluca::tab::{Command, Intent, Tab, Update};
 use rich_embed::{DevTools, PageState};
 use serde_json::json;
 
@@ -56,6 +56,7 @@ struct Counting {
     snapshots: Arc<AtomicUsize>,
 }
 
+impl noctiluca::__private::Sealed for Counting {}
 impl Engine for Counting {
     fn resize(&mut self, columns: u16, rows: u16) -> io::Result<()> {
         self.inner.resize(columns, rows)
@@ -100,14 +101,8 @@ struct Live {
 
 impl Live {
     fn start(binary: PathBuf) -> Live {
-        let inner = ChromeBackend::start(ChromeOptions {
-            binary: Some(binary),
-            columns: 100,
-            rows: 40,
-            ..ChromeOptions::default()
-        })
-        .unwrap();
-        let devtools = inner.devtools().clone();
+        let inner = ChromeBackend::start(ChromeOptions::new(100, 40).binary(binary)).unwrap();
+        let devtools = noctiluca::__private::devtools(&inner).clone();
         let snapshots = Arc::new(AtomicUsize::new(0));
         let engine = Counting {
             inner,
@@ -335,7 +330,7 @@ fn a_scroll_box_the_page_appends_to_is_a_log_too() {
     // Let the readings finish: the new document's settling (watched for
     // up to SETTLE_MAX) and those the new box set off, until a second
     // passes with none.
-    let settled = opened + noctiluca::tab::SETTLE_MAX + Duration::from_millis(250);
+    let settled = opened + noctiluca::__private::tab::SETTLE_MAX + Duration::from_millis(250);
     let mut before = live.snapshots.load(Ordering::SeqCst);
     let mut quiet_since = Instant::now();
     while Instant::now() < settled || quiet_since.elapsed() < Duration::from_secs(1) {
@@ -408,7 +403,7 @@ fn a_wrapped_chat_keeps_taking_new_lines_as_it_grows_and_rerenders() {
 fn a_paused_log_holds_its_lines_while_it_grows() {
     // #892: `{` on a followed log holds the lines that were showing and
     // moves up through earlier entries; new entries do not blank it.
-    use noctiluca::layout::{LogScroll, scroll_log};
+    use noctiluca::__private::layout::{LogScroll, scroll_log};
     let Some(binary) = chrome() else { return };
     let mut live = Live::start(binary);
     live.open("chat-wrapped.html?quiet");
@@ -425,7 +420,7 @@ fn a_paused_log_holds_its_lines_while_it_grows() {
     let mut marks = Marks::default();
     marks.logs.insert(log.node, paused);
     let shown = |page: &Page, marks: &Marks| -> Vec<String> {
-        noctiluca::layout::log_lines(&page.logs[0], 50, rows, page, marks)
+        noctiluca::__private::layout::log_lines(&page.logs[0], 50, rows, page, marks)
             .iter()
             .map(Line::plain)
             .collect()
@@ -475,7 +470,7 @@ fn a_paused_log_holds_its_lines_while_the_page_drops_them() {
     // the paused one among them: the lines that were showing stay.
     // (A list rendered anew while paused: `hold_log`'s and the app's
     // tests.)
-    use noctiluca::layout::{LogScroll, scroll_log};
+    use noctiluca::__private::layout::{LogScroll, scroll_log};
     let Some(binary) = chrome() else { return };
     let mut live = Live::start(binary);
     live.open("chat-wrapped.html?quiet");
@@ -488,7 +483,7 @@ fn a_paused_log_holds_its_lines_while_the_page_drops_them() {
     let shown = |page: &Page, state: LogScroll| -> Vec<String> {
         let mut marks = Marks::default();
         marks.logs.insert(page.logs[0].node, state);
-        noctiluca::layout::log_lines(&page.logs[0], 50, rows, page, &marks)
+        noctiluca::__private::layout::log_lines(&page.logs[0], 50, rows, page, &marks)
             .iter()
             .map(Line::plain)
             .collect()

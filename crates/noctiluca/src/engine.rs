@@ -1,7 +1,12 @@
-//! The engine trait: what Noctiluca needs from a browser, so the browser
-//! behind it can change (decision 1 of `docs/design/browser.md`). Its
-//! first backend is [`ChromeBackend`](crate::cdp::ChromeBackend), over
-//! rs-rich-embed's `ChromeEngine`; tests use their own.
+//! The [`Engine`] trait: what Noctiluca needs from a browser, so the
+//! browser behind it can change (decision 1 of `docs/design/browser.md`).
+//! Its backend is [`ChromeBackend`](crate::cdp::ChromeBackend), over
+//! rs-rich-embed's `ChromeEngine`.
+//!
+//! The trait is sealed: its methods and the types they name follow
+//! Chrome's DevTools protocol, and change with it, so they are not
+//! promised. A program passes a backend of this crate's to
+//! [`read_page`](crate::dump::read_page) or [`app`](crate::app::app).
 
 use std::io;
 
@@ -10,10 +15,12 @@ use serde_json::Value;
 
 /// A tab. Only one for now: rs-rich-embed drives one page target.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[doc(hidden)]
 pub struct TabId(pub u32);
 
 /// A step through a tab's history.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub enum HistoryStep {
     Back,
     Forward,
@@ -22,6 +29,7 @@ pub enum HistoryStep {
 
 /// A rectangle in CSS pixels of the document.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[doc(hidden)]
 pub struct Rect {
     pub x: f64,
     pub y: f64,
@@ -54,6 +62,7 @@ impl Rect {
 
 /// An image format for [`Engine::capture`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub enum Format {
     Png,
     Jpeg,
@@ -61,6 +70,7 @@ pub enum Format {
 
 /// Pixels of a region of the page, encoded.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub struct Frame {
     pub format: Format,
     pub bytes: Vec<u8>,
@@ -70,6 +80,7 @@ pub struct Frame {
 /// `DOMSnapshot.captureSnapshot` and an `Accessibility.getFullAXTree`.
 /// Untrusted: the [model](crate::model) parses it.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[doc(hidden)]
 pub struct PageSnapshot {
     pub dom: Value,
     pub ax: Value,
@@ -77,10 +88,12 @@ pub struct PageSnapshot {
 
 /// A node of the page, by the engine's stable id for it (a CDP
 /// `backendNodeId`).
+#[doc(hidden)]
 pub type NodeId = i64;
 
 /// A media element's playback, read from the element itself.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[doc(hidden)]
 pub struct Playback {
     pub paused: bool,
     pub muted: bool,
@@ -140,6 +153,7 @@ impl Playback {
 
 /// What to do to a media element.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[doc(hidden)]
 pub enum MediaOp {
     Play,
     Pause,
@@ -153,6 +167,7 @@ pub enum MediaOp {
 
 /// Something done to the page, as real input where the page can tell.
 #[derive(Clone, Debug, PartialEq)]
+#[doc(hidden)]
 pub enum PageAction {
     /// A real mouse click at the middle of the node, scrolled into view.
     Click(NodeId),
@@ -199,6 +214,7 @@ pub enum PageAction {
 /// Where the page is scrolled and how tall it is, in CSS pixels: for the
 /// CDP backend, `Page.getLayoutMetrics`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[doc(hidden)]
 pub struct Metrics {
     /// The pixels above the viewport.
     pub scroll_y: f64,
@@ -210,6 +226,7 @@ pub struct Metrics {
 
 /// A live log's entries, as the engine read them without a snapshot.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[doc(hidden)]
 pub struct LiveRead {
     /// Its entries' keys, oldest first (the newest [`MAX_ENTRIES`] at
     /// most).
@@ -230,6 +247,7 @@ pub struct LiveRead {
 
 /// What happened in the engine since it was last asked.
 #[derive(Clone, Debug, PartialEq)]
+#[doc(hidden)]
 pub enum EngineEvent {
     /// Something on the page changed: the isolated world's ping.
     Changed,
@@ -252,12 +270,14 @@ pub enum EngineEvent {
 
 /// An independent reader of resources already loaded by the same browser
 /// session. It must preserve `resource`'s access/cache semantics.
+#[doc(hidden)]
 pub type ResourceReader = Box<dyn FnMut(&str) -> io::Result<Vec<u8>> + Send>;
 
 /// What reads a tab's page on a thread of its own ([`Engine::reader`]):
 /// its snapshot, as [`Engine::snapshot`] takes it, without checking or
 /// adopting its capture scope, which the tab does on its own thread
 /// ([`Engine::begin_read`], [`Engine::adopt_read`]).
+#[doc(hidden)]
 pub trait PageReader: Send {
     /// The page as laid out, with its accessibility tree.
     fn snapshot(&mut self) -> io::Result<PageSnapshot>;
@@ -269,39 +289,52 @@ pub trait PageReader: Send {
     }
 }
 
-/// A browser engine behind Noctiluca.
-pub trait Engine: Send {
+/// A browser engine behind Noctiluca: [`ChromeBackend`](crate::cdp::ChromeBackend).
+///
+/// Sealed: only this crate's backends implement it, and its methods are
+/// not part of the API. `Box<dyn Engine>` is `Send`, so it can move to the
+/// thread that drives it.
+pub trait Engine: Send + sealed::Sealed {
     /// Lay pages out at `columns` x `rows` cells.
+    #[doc(hidden)]
     fn resize(&mut self, columns: u16, rows: u16) -> io::Result<()>;
+    #[doc(hidden)]
     fn open(&mut self, tab: TabId, url: &str) -> io::Result<()>;
     /// A new tab; backends with one page refuse it.
+    #[doc(hidden)]
     fn new_tab(&mut self, _url: &str) -> io::Result<TabId> {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
             "this engine has one tab",
         ))
     }
+    #[doc(hidden)]
     fn close_tab(&mut self, _tab: TabId) -> io::Result<()> {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
             "this engine has one tab",
         ))
     }
+    #[doc(hidden)]
     fn history(&mut self, tab: TabId, step: HistoryStep) -> io::Result<()>;
     /// The tab's address, title, loading state and history.
+    #[doc(hidden)]
     fn state(&self, tab: TabId) -> PageState;
     /// The page as laid out, with its accessibility tree.
+    #[doc(hidden)]
     fn snapshot(&mut self, tab: TabId) -> io::Result<PageSnapshot>;
     /// What reads `tab`'s page from another thread, so a reading (a large
     /// page's snapshot takes hundreds of milliseconds) never holds up the
     /// tab's own, which takes video frames meanwhile. `None`: the tab
     /// reads on its own thread.
+    #[doc(hidden)]
     fn reader(&mut self, _tab: TabId) -> Option<Box<dyn PageReader>> {
         None
     }
     /// Begin a reading on the [reader](Self::reader): the capture scope it
     /// is taken in, kept by the number this returns. Refused (as
     /// [`snapshot`](Self::snapshot) is) while the viewport is not applied.
+    #[doc(hidden)]
     fn begin_read(&mut self, _tab: TabId) -> io::Result<u64> {
         Ok(0)
     }
@@ -309,26 +342,32 @@ pub trait Engine: Send {
     /// whether its scope is still current, and then the model's, as a
     /// [`snapshot`](Self::snapshot) leaves it. `false`: the document or
     /// the viewport changed while it was read, and it is not used.
+    #[doc(hidden)]
     fn adopt_read(&mut self, _tab: TabId, _read: u64) -> bool {
         true
     }
     /// Pixels of `region`, in CSS pixels of the document.
+    #[doc(hidden)]
     fn capture(&mut self, tab: TabId, region: Rect, format: Format) -> io::Result<Frame>;
     /// Capture for the most recently published model. Scope-aware backends reject
     /// a changed document or an unapplied viewport before and after reading pixels.
     /// Legacy engines retain their standalone capture behavior by default.
+    #[doc(hidden)]
     fn capture_model(&mut self, tab: TabId, region: Rect, format: Format) -> io::Result<Frame> {
         self.capture(tab, region, format)
     }
 
+    #[doc(hidden)]
     fn act(&mut self, tab: TabId, action: &PageAction) -> io::Result<()>;
     /// A video or audio element's playback now.
+    #[doc(hidden)]
     fn playback(&mut self, _tab: TabId, _node: NodeId) -> io::Result<Playback> {
         Err(io::Error::new(io::ErrorKind::Unsupported, "no media here"))
     }
     /// The bytes of a resource the page loaded (an image's original file),
     /// from the browser's cache: no new request. Fails for what the page
     /// did not load.
+    #[doc(hidden)]
     fn resource(&mut self, _tab: TabId, _url: &str) -> io::Result<Vec<u8>> {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
@@ -341,6 +380,7 @@ pub trait Engine: Send {
     /// the engine owner fetches at most one queued inline resource per turn,
     /// after publishing useful text. Such a fetch can still block that owner.
     /// Data URLs do not require this capability.
+    #[doc(hidden)]
     fn optional_resources(&mut self) -> Option<ResourceReader> {
         None
     }
@@ -348,10 +388,12 @@ pub trait Engine: Send {
     /// Whether an image element has its picture yet: a lazy image below
     /// the fold has none until the page scrolls near it. A still of one
     /// that has none would be blank.
+    #[doc(hidden)]
     fn image_ready(&mut self, _tab: TabId, _node: NodeId) -> io::Result<bool> {
         Ok(true)
     }
     /// Where the page is scrolled and how tall it is now.
+    #[doc(hidden)]
     fn metrics(&mut self, _tab: TabId) -> io::Result<Metrics> {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
@@ -360,6 +402,7 @@ pub trait Engine: Send {
     }
     /// Start or stop the page's screencast: frames of the viewport as it
     /// paints, for media that moves. Only while something plays.
+    #[doc(hidden)]
     fn set_screencast(&mut self, _tab: TabId, _on: bool) -> io::Result<()> {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
@@ -369,6 +412,7 @@ pub trait Engine: Send {
     /// Ask for screencast frames `scale` (above 0, at most 1) of the
     /// viewport's size: no more pixels than the regions are drawn in.
     /// Backends that cannot scale ignore it.
+    #[doc(hidden)]
     fn set_screencast_scale(&mut self, _tab: TabId, _scale: f64) -> io::Result<()> {
         Ok(())
     }
@@ -377,25 +421,30 @@ pub trait Engine: Send {
     /// region's pixels rather than the viewport's, and each frame says
     /// where it was taken, so [`ScreencastFrame::crop`] cuts it as before.
     /// The page sees no change. Backends that cannot ignore it.
+    #[doc(hidden)]
     fn set_screencast_area(&mut self, _tab: TabId, _area: Option<Rect>) -> io::Result<()> {
         Ok(())
     }
     /// The newest screencast frame since the last call, with where it was
     /// taken. Taking it lets the browser send the next.
+    #[doc(hidden)]
     fn screencast_frame(&mut self, _tab: TabId) -> Option<ScreencastFrame> {
         None
     }
     /// What the browser says of each media type: `canPlayType`'s answer
     /// (`"probably"`, `"maybe"` or `""`).
+    #[doc(hidden)]
     fn can_play(&mut self, _tab: TabId, types: &[&str]) -> io::Result<Vec<String>> {
         Ok(vec![String::new(); types.len()])
     }
     /// The browser's name and version, for the about page.
+    #[doc(hidden)]
     fn product(&mut self, _tab: TabId) -> String {
         "unknown".into()
     }
     /// The entries of the live log on `node`, read incrementally: only
     /// the new and changed ones come with their runs, unless `full`.
+    #[doc(hidden)]
     fn read_live(&mut self, _tab: TabId, _node: NodeId, _full: bool) -> io::Result<LiveRead> {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
@@ -403,9 +452,18 @@ pub trait Engine: Send {
         ))
     }
     /// The scroll boxes the page has appended entries to: live logs too.
+    #[doc(hidden)]
     fn appended(&mut self, _tab: TabId) -> io::Result<Vec<NodeId>> {
         Ok(Vec::new())
     }
     /// What happened since the last call.
+    #[doc(hidden)]
     fn events(&mut self) -> Vec<EngineEvent>;
+}
+
+/// The seal on [`Engine`].
+pub(crate) mod sealed {
+    /// Implemented by this crate's engines only (and its tests', through
+    /// `__private`).
+    pub trait Sealed {}
 }

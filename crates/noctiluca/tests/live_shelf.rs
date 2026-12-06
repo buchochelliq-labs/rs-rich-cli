@@ -9,11 +9,11 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
+use noctiluca::__private::shelf::page_by;
+use noctiluca::__private::tab::{Command, Tab, Update};
+use noctiluca::__private::url::file_url;
 use noctiluca::cdp::{ChromeBackend, ChromeOptions};
-use noctiluca::file_url;
 use noctiluca::model::Page;
-use noctiluca::shelf::page_by;
-use noctiluca::tab::{Command, Tab, Update};
 
 fn chrome() -> Option<PathBuf> {
     let binary = std::env::var_os("RICH_EMBED_CHROME");
@@ -42,13 +42,7 @@ fn wait(updates: &Receiver<Update>, what: &str, ok: impl Fn(&Page) -> bool) -> A
 #[test]
 fn a_shelf_paged_scrolls_its_box_and_shows_its_later_items() {
     let Some(binary) = chrome() else { return };
-    let backend = ChromeBackend::start(ChromeOptions {
-        binary: Some(binary),
-        columns: 100,
-        rows: 40,
-        ..ChromeOptions::default()
-    })
-    .unwrap();
+    let backend = ChromeBackend::start(ChromeOptions::new(100, 40).binary(binary)).unwrap();
     let (send, updates) = mpsc::channel();
     let tab = Tab::spawn(Box::new(backend), move |u| {
         let _ = send.send(u);

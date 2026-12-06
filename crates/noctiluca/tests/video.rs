@@ -16,13 +16,13 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
-use noctiluca::about;
+use noctiluca::__private::about;
+use noctiluca::__private::engine::{MediaOp, NodeId, Playback};
+use noctiluca::__private::tab::{Command, Tab, Update};
+use noctiluca::__private::url::file_url;
+use noctiluca::__private::video::{Pacing, VideoFrame};
 use noctiluca::cdp::{ChromeBackend, ChromeOptions};
-use noctiluca::engine::{MediaOp, NodeId, Playback};
-use noctiluca::file_url;
 use noctiluca::model::Page;
-use noctiluca::tab::{Command, Tab, Update};
-use noctiluca::video::{Pacing, VideoFrame};
 use rich_art::picture::{ByteBudget, Pixels, count_picture_bytes, picture_bytes};
 
 fn fixture(name: &str) -> String {
@@ -39,15 +39,7 @@ fn start() -> Option<ChromeBackend> {
         eprintln!("skipped: set RICH_EMBED_CHROME to a Chrome or Chromium binary to run");
         return None;
     };
-    Some(
-        ChromeBackend::start(ChromeOptions {
-            binary: Some(binary.into()),
-            columns: 100,
-            rows: 40,
-            ..ChromeOptions::default()
-        })
-        .unwrap(),
-    )
+    Some(ChromeBackend::start(ChromeOptions::new(100, 40).binary(binary)).unwrap())
 }
 
 /// The tab's updates: the newest page, and every frame.
@@ -182,7 +174,7 @@ fn motion_plays_pauses_and_seeks_and_its_frames_change() {
     let count = w.frames.len();
     w.pump(Duration::from_secs(2));
     let in_two = w.frames.len() - count;
-    let most = 2 * noctiluca::video::MAX_FPS as usize + 1;
+    let most = 2 * noctiluca::__private::video::MAX_FPS as usize + 1;
     assert!(
         (2..=most).contains(&in_two),
         "{in_two} frames in two seconds"
@@ -321,7 +313,7 @@ fn the_about_pages_codec_table_matches_can_play_type() {
     let Some(engine) = start() else { return };
     // What the page itself hears from canPlayType, asked in its own
     // world, apart from the engine's isolated one.
-    let devtools = engine.devtools().clone();
+    let devtools = noctiluca::__private::devtools(&engine).clone();
     let types = serde_json::to_string(&about::types()).unwrap();
     let direct = devtools
         .call(

@@ -7,13 +7,13 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use noctiluca::__private::engine::{
+    Engine, EngineEvent, Format, Frame, HistoryStep, PageAction, PageSnapshot, Rect, TabId,
+};
+use noctiluca::__private::testing::FakeEngine;
 use noctiluca::app::{Options, app};
 use noctiluca::bookmarks::Bookmarks;
 use noctiluca::config::{Config, View};
-use noctiluca::engine::{
-    Engine, EngineEvent, Format, Frame, HistoryStep, PageAction, PageSnapshot, Rect, TabId,
-};
-use noctiluca::testing::FakeEngine;
 use rich_embed::PageState;
 
 /// The fake engine, with a folder standing for a temporary profile that
@@ -29,6 +29,7 @@ impl Drop for WithProfile {
     }
 }
 
+impl noctiluca::__private::Sealed for WithProfile {}
 impl Engine for WithProfile {
     fn resize(&mut self, columns: u16, rows: u16) -> std::io::Result<()> {
         self.inner.resize(columns, rows)
@@ -67,15 +68,11 @@ fn stopping_the_tabs_drops_their_engines_while_the_app_still_holds_them() {
     };
     let mut driver = app(
         Box::new(engine),
-        Options {
-            config: Config::default(),
-            bookmarks: Bookmarks::default(),
-            url: Some("second.html".into()),
-            view: Some(View::Reader),
-            images: None,
-            tunnel: None,
-            control: None,
-        },
+        Options::default()
+            .config(Config::default())
+            .bookmarks(Bookmarks::default())
+            .url("second.html")
+            .view(View::Reader),
     )
     .driver(80, 20);
     let start = Instant::now();
@@ -87,7 +84,7 @@ fn stopping_the_tabs_drops_their_engines_while_the_app_still_holds_them() {
     driver.press("q");
     // The app is done, but its state (and the tab in it) is still here.
     assert!(profile.exists());
-    noctiluca::tab::stop_all(Duration::from_secs(5));
+    noctiluca::__private::tab::stop_all(Duration::from_secs(5));
     assert!(!profile.exists(), "the engine was not dropped");
     drop(driver);
 }

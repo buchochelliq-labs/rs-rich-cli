@@ -10,13 +10,13 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use noctiluca::__private::control::ControlLink;
+use noctiluca::__private::control::socket::{self as control, Request};
+use noctiluca::__private::engine::PageAction;
+use noctiluca::__private::testing::{FakeEngine, FakeState};
 use noctiluca::app::{Options, app};
 use noctiluca::bookmarks::Bookmarks;
 use noctiluca::config::{Config, View};
-use noctiluca::control::ControlLink;
-use noctiluca::control::socket::{self as control, Request};
-use noctiluca::engine::PageAction;
-use noctiluca::testing::{FakeEngine, FakeState};
 use rich_intuituive::Driver;
 use serde_json::{Value, json};
 
@@ -63,15 +63,13 @@ impl Session {
         let link = ControlLink::bind_at(&path, read_only).unwrap();
         let engine = engine();
         let state = engine.state.clone();
-        let options = Options {
-            config: Config::default(),
-            bookmarks: Bookmarks::default(),
-            url: Some(url.into()),
-            view: Some(View::Projection),
-            images: Some(noctiluca::config::Images::Ansi),
-            tunnel: None,
-            control: Some(link),
-        };
+        let options = Options::default()
+            .config(Config::default())
+            .bookmarks(Bookmarks::default())
+            .url(url)
+            .view(View::Projection)
+            .images(noctiluca::config::Images::Ansi)
+            .control(Some(link));
         let driver = app(Box::new(engine), options).driver(100, 40);
         Session {
             driver,

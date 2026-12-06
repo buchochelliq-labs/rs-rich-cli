@@ -3697,6 +3697,7 @@ mod tests {
             snapshots: usize,
         }
         struct Source(Arc<Mutex<State>>);
+        impl crate::engine::sealed::Sealed for Source {}
         impl Engine for Source {
             fn resize(&mut self, _: u16, _: u16) -> io::Result<()> {
                 Ok(())
@@ -4240,6 +4241,7 @@ mod tests {
                 refuse: bool,
                 bytes: Vec<u8>,
             }
+            impl crate::engine::sealed::Sealed for Source {}
             impl Engine for Source {
                 fn resize(&mut self, _: u16, _: u16) -> io::Result<()> {
                     Ok(())
@@ -4343,6 +4345,7 @@ mod tests {
             navigation: bool,
             during_read: bool,
         }
+        impl crate::engine::sealed::Sealed for Source {}
         impl Engine for Source {
             fn resize(&mut self, _: u16, _: u16) -> io::Result<()> {
                 Ok(())
@@ -5087,6 +5090,7 @@ mod tests {
         spent: Arc<std::sync::Mutex<(u32, Duration)>>,
     }
 
+    impl crate::engine::sealed::Sealed for Busy {}
     impl Engine for Busy {
         fn resize(&mut self, columns: u16, rows: u16) -> std::io::Result<()> {
             self.inner.resize(columns, rows)
@@ -5547,6 +5551,7 @@ mod tests {
 
     struct ChatEngine(Arc<Mutex<Chat>>);
 
+    impl crate::engine::sealed::Sealed for ChatEngine {}
     impl Engine for ChatEngine {
         fn resize(&mut self, _: u16, _: u16) -> io::Result<()> {
             Ok(())
