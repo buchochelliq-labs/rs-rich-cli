@@ -4,13 +4,15 @@
 //! is the terminal's own output, kept current by
 //! scripts/check_playground_blocks.mjs.
 
+#![cfg(feature = "record")]
+
 use rich_record::tape::{self, Step};
 
 const TAPE: &str = include_str!("fixtures/playground-session.tape");
 
 #[test]
 fn a_saved_playground_session_parses() {
-    let tape = tape::parse(TAPE).unwrap_or_else(|e| panic!("line {}: {}", e.line, e.message));
+    let tape = tape::parse(TAPE).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!((tape.columns, tape.rows), (100, 28));
 
     let typed: Vec<&str> = tape

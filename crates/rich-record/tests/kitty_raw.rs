@@ -24,9 +24,9 @@ fn shown(escape: &str, id: u32) -> Vec<u8> {
     let snapshot = terminal.snapshot(&Theme::default());
     // A tile for each row of placeholder cells, of the one image.
     assert_eq!(snapshot.images.len(), 2);
-    assert_eq!(snapshot.images[0].image, snapshot.images[1].image);
-    let image = &snapshot.images[0].image;
-    assert_eq!((image.width(), image.height()), (40, 30));
+    assert_eq!(snapshot.images[0].pixels(), snapshot.images[1].pixels());
+    let image = &snapshot.images[0];
+    assert_eq!(image.image_size(), (40, 30));
     image.pixels().expect("decoded")
 }
 

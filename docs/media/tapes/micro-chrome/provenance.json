@@ -1,9 +1,10 @@
 {
+  "schema": 1,
   "tape": "docs/tapes/micro-chrome.tape",
   "tape_fnv1a64": "46311512e9d433e0",
   "recorder": "rs-rich-record 0.1.0",
-  "rich": null,
-  "commit": "20711cf233234395abd4543d99f0495b19807bc5",
+  "rich": "rich (rs-rich-cli) 0.1.0",
+  "commit": "72d6d2b9674cfe254372ea55646314020c1d52ae",
   "screenshots": [
     "chrome",
     "palette",

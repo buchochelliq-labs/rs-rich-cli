@@ -7,10 +7,10 @@
 use std::io::Write;
 use std::process::{Child, Command, Stdio};
 
-use crate::render::Look;
-use crate::render::raster::{self, Canvas, Fonts};
-use crate::screen::{Snapshot, Theme};
-use crate::session::{FRAME_RATE, Timeline};
+use crate::output::Look;
+use crate::output::raster::{self, Canvas, Fonts};
+use crate::pty::Timeline;
+use crate::snapshot::{Snapshot, Theme};
 
 /// How long the last frame holds, in seconds.
 const HOLD: f64 = 2.5;
@@ -46,6 +46,7 @@ impl VideoFrame {
 }
 
 /// Sample `timeline` at `fps`, merging equal neighbours.
+#[cfg(test)]
 pub fn sample(timeline: &Timeline, fps: f64) -> Vec<VideoFrame> {
     sample_with(timeline, fps, true)
 }
@@ -96,23 +97,12 @@ pub fn sample_with(timeline: &Timeline, fps: f64, keys: bool) -> Vec<VideoFrame>
     out
 }
 
-/// How video frames are drawn.
-fn options<'a>(look: &Look<'a>, key: Option<&'a str>) -> raster::Frame<'a> {
-    raster::Frame {
-        title: look.title,
-        key,
-        size: look.text_size,
-        window: look.window,
-        caption: look.caption,
-    }
-}
-
 /// The width and height, in pixels, that holds every sampled frame.
 pub fn size(
     timeline: &Timeline,
     frames: &[VideoFrame],
     fonts: &Fonts,
-    look: &Look<'_>,
+    look: &Look,
 ) -> (usize, usize) {
     frames
         .iter()
@@ -122,7 +112,7 @@ pub fn size(
                 snapshot.columns(),
                 snapshot.height(),
                 fonts,
-                &options(look, None),
+                &look.video(None),
             )
         })
         .fold((0, 0), |(w, h), (fw, fh)| (w.max(fw), h.max(fh)))
@@ -136,7 +126,7 @@ pub fn render_each(
     frames: &[VideoFrame],
     theme: &Theme,
     fonts: &Fonts,
-    look: &Look<'_>,
+    look: &Look,
     sink: &mut raster::Sink<'_>,
 ) -> std::io::Result<()> {
     let draw = |frame: &VideoFrame| {
@@ -144,7 +134,7 @@ pub fn render_each(
             &frame.snapshot(timeline),
             theme,
             fonts,
-            &options(look, frame.key.as_deref()),
+            &look.video(frame.key.as_deref()),
         )
     };
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
@@ -173,12 +163,13 @@ pub fn render_each(
 }
 
 /// Draw the sampled frames all at once. [`render_each`] holds fewer.
+#[cfg(test)]
 pub fn render(
     timeline: &Timeline,
     frames: &[VideoFrame],
     theme: &Theme,
     fonts: &Fonts,
-    look: &Look<'_>,
+    look: &Look,
 ) -> Vec<(Canvas, f64)> {
     let mut out = Vec::with_capacity(frames.len());
     render_each(
@@ -196,19 +187,50 @@ pub fn render(
     out
 }
 
-/// Whether FFmpeg can be run.
-pub fn ffmpeg_available() -> bool {
-    Command::new("ffmpeg")
-        .arg("-version")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|s| s.success())
+/// The H.264 encoder an MP4 is written with.
+pub(crate) const ENCODER: &str = "libx264";
+
+/// Whether FFmpeg runs, and has [`ENCODER`]: asked once a process.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Ffmpeg {
+    /// FFmpeg runs and has the encoder.
+    Ready,
+    /// FFmpeg does not run.
+    Missing,
+    /// FFmpeg runs without the encoder.
+    NoEncoder,
 }
 
-/// An H.264 MP4 being encoded by FFmpeg, frame by frame. Dropped
-/// unfinished, it stops FFmpeg and waits for it.
-pub struct Mp4 {
+/// Whether FFmpeg can write an MP4: asked of the `ffmpeg` on `PATH` once.
+pub(crate) fn ffmpeg() -> Ffmpeg {
+    static FOUND: std::sync::OnceLock<Ffmpeg> = std::sync::OnceLock::new();
+    *FOUND.get_or_init(|| {
+        let output = Command::new("ffmpeg")
+            .args(["-hide_banner", "-encoders"])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output();
+        match output {
+            Ok(output) if output.status.success() => {
+                let listed = String::from_utf8_lossy(&output.stdout);
+                if listed
+                    .lines()
+                    .any(|line| line.split_whitespace().nth(1) == Some(ENCODER))
+                {
+                    Ffmpeg::Ready
+                } else {
+                    Ffmpeg::NoEncoder
+                }
+            }
+            _ => Ffmpeg::Missing,
+        }
+    })
+}
+
+/// An H.264 MP4 being encoded by FFmpeg ([`ENCODER`]), frame by frame.
+/// Dropped unfinished, it stops FFmpeg and waits for it.
+#[derive(Debug)]
+pub(crate) struct Mp4 {
     child: Child,
     width: usize,
     height: usize,
@@ -222,25 +244,12 @@ pub struct Mp4 {
 
 impl Mp4 {
     /// Start FFmpeg writing `path`, `width` x `height` pixels (rounded up to
-    /// even, as H.264 needs), at [`FRAME_RATE`].
-    pub fn start(path: &std::path::Path, width: usize, height: usize) -> std::io::Result<Mp4> {
-        Mp4::start_at(path, width, height, FRAME_RATE)
-    }
-
-    /// [`Mp4::start`] at `fps` frames a second.
-    pub fn start_at(
-        path: &std::path::Path,
-        width: usize,
-        height: usize,
-        fps: f64,
-    ) -> std::io::Result<Mp4> {
-        Mp4::start_with_sound(path, width, height, fps, None)
-    }
-
-    /// [`Mp4::start_at`] with a sound track: `sound` is a WAV file and
-    /// where it starts on the video's clock, in seconds (FFmpeg's
-    /// `-itsoffset`). It is encoded as AAC (FFmpeg's own `aac` encoder).
-    pub fn start_with_sound(
+    /// even, as H.264 needs), at `fps` frames a second, with a sound track
+    /// when `sound` is a WAV file and where it starts on the video's clock,
+    /// in seconds (FFmpeg's `-itsoffset`), encoded as AAC (FFmpeg's own
+    /// `aac` encoder). Both paths reach FFmpeg absolute, so neither can
+    /// read as an option.
+    pub(crate) fn start(
         path: &std::path::Path,
         width: usize,
         height: usize,
@@ -265,12 +274,19 @@ impl Mp4 {
         if let Some((wav, offset)) = sound {
             command
                 .args(["-itsoffset", &format!("{:.6}", offset.max(0.0)), "-i"])
-                .arg(wav)
+                .arg(std::path::absolute(wav)?)
                 .args(["-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "160k"]);
         }
         let child = command
-            .args(["-pix_fmt", "yuv420p", "-movflags", "+faststart"])
-            .arg(path)
+            .args([
+                "-c:v",
+                ENCODER,
+                "-pix_fmt",
+                "yuv420p",
+                "-movflags",
+                "+faststart",
+            ])
+            .arg(std::path::absolute(path)?)
             .stdin(Stdio::piped())
             .spawn()?;
         Ok(Mp4 {
@@ -284,7 +300,7 @@ impl Mp4 {
     }
 
     /// Add `canvas`, centred, for `seconds`.
-    pub fn write(&mut self, canvas: &Canvas, seconds: f64) -> std::io::Result<()> {
+    pub(crate) fn write(&mut self, canvas: &Canvas, seconds: f64) -> std::io::Result<()> {
         let result = self.write_frame(canvas, seconds);
         if result.is_err() {
             self.stop();
@@ -321,7 +337,7 @@ impl Mp4 {
     }
 
     /// Close the input and wait for FFmpeg to write the file.
-    pub fn finish(mut self) -> std::io::Result<()> {
+    pub(crate) fn finish(mut self) -> std::io::Result<()> {
         drop(self.child.stdin.take());
         let status = self.child.wait()?;
         if status.success() {
@@ -341,26 +357,14 @@ impl Drop for Mp4 {
     }
 }
 
-/// Encode frames already drawn as an MP4 through FFmpeg.
-pub fn mp4(frames: &[(Canvas, f64)], path: &std::path::Path) -> std::io::Result<()> {
-    let width = frames.iter().map(|(c, _)| c.width).max().unwrap_or(2);
-    let height = frames.iter().map(|(c, _)| c.height).max().unwrap_or(2);
-    let mut video = Mp4::start(path, width, height)?;
-    for (canvas, seconds) in frames {
-        video.write(canvas, *seconds)?;
-    }
-    video.finish()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::screen::Packed;
+    use crate::pty::FRAME_RATE;
+    use crate::snapshot::Packed;
 
     fn snapshot(text: &[u8]) -> Packed {
-        let mut parser = vt100::Parser::new(2, 8, 0);
-        parser.process(text);
-        Packed::from(&Snapshot::from_screen(parser.screen(), &Theme::default()))
+        Packed::from(&crate::snapshot::test_snapshot(text, 2, 8))
     }
 
     #[test]
@@ -430,7 +434,7 @@ mod tests {
         let sampled = sample(&timeline, 2.0);
         let fonts = Fonts::embedded();
         let theme = Theme::default();
-        let look = Look::window("t");
+        let look = Look::default().title("t");
         let all = render(&timeline, &sampled, &theme, &fonts, &look);
         let mut streamed = Vec::new();
         render_each(
@@ -466,7 +470,7 @@ mod tests {
             &sampled,
             &Theme::default(),
             &Fonts::embedded(),
-            &Look::window(""),
+            &Look::default().title(""),
             &mut |_, _| {
                 calls += 1;
                 Err(std::io::Error::other("full"))

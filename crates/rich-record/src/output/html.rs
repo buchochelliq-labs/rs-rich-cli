@@ -16,9 +16,9 @@ use std::fmt::Write as _;
 use rich_ext::frame::HtmlOptions;
 use serde_json::json;
 
-use crate::render::Look;
-use crate::screen::{PackedRow, Snapshot, Theme};
-use crate::session::Timeline;
+use crate::output::Look;
+use crate::pty::Timeline;
+use crate::snapshot::{PackedRow, Snapshot, Theme};
 
 /// How long a key stays in the player's overlay, in seconds, as in video.
 const KEY_SHOWN: f64 = 0.8;
@@ -48,7 +48,7 @@ fn screen_html(snapshot: &Snapshot, theme: &Theme) -> String {
 /// The page for a tape titled `look.title`, with its `shots` and a player
 /// over `timeline`'s screens (and its keys, when `keys`).
 pub fn page(
-    look: &Look<'_>,
+    look: &Look,
     shots: &[(String, Snapshot)],
     timeline: &Timeline,
     theme: &Theme,
@@ -56,7 +56,7 @@ pub fn page(
 ) -> String {
     let hex = |(r, g, b): (u8, u8, u8)| format!("#{r:02x}{g:02x}{b:02x}");
     let (background, foreground) = (hex(theme.background), hex(theme.foreground));
-    let title = escape(look.title);
+    let title = escape(&look.title);
     let mut out = String::new();
     let _ = write!(
         out,
@@ -100,11 +100,11 @@ button {{ font: inherit; padding: .25rem .9rem; }}
 </div>
 "#
         );
-        if let Some(caption) = look.caption {
+        if let Some(caption) = &look.caption {
             let _ = writeln!(out, "<figcaption>{}</figcaption>", escape(caption));
         }
         out.push_str("</figure>\n");
-    } else if let Some(caption) = look.caption {
+    } else if let Some(caption) = &look.caption {
         let _ = writeln!(out, "<p>{}</p>", escape(caption));
     }
     if !shots.is_empty() {
@@ -220,12 +220,10 @@ const PLAYER: &str = r#"(() => {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::screen::Packed;
+    use crate::snapshot::Packed;
 
     fn snapshot(bytes: &[u8]) -> Snapshot {
-        let mut parser = vt100::Parser::new(2, 12, 0);
-        parser.process(bytes);
-        Snapshot::from_screen(parser.screen(), &Theme::default())
+        crate::snapshot::test_snapshot(bytes, 2, 12)
     }
 
     #[test]
@@ -240,12 +238,7 @@ mod tests {
             ..Timeline::default()
         };
         let shots = vec![("done".to_string(), timeline.frames[2].1.snapshot())];
-        let look = Look {
-            title: "A & B",
-            window: true,
-            caption: Some("Listing"),
-            ..Look::window("")
-        };
+        let look = Look::default().title("A & B").caption("Listing");
         let page = page(&look, &shots, &timeline, &Theme::default(), true);
         assert!(page.starts_with("<!DOCTYPE html>"));
         assert!(page.contains("<title>A &amp; B</title>"));
@@ -268,6 +261,12 @@ mod tests {
     }
 
     fn page_without_keys(timeline: &Timeline) -> String {
-        page(&Look::window("t"), &[], timeline, &Theme::default(), false)
+        page(
+            &Look::default().title("t"),
+            &[],
+            timeline,
+            &Theme::default(),
+            false,
+        )
     }
 }

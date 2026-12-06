@@ -75,7 +75,6 @@ libc = "0.2"
 [dev-dependencies]
 rich-ext.workspace = true
 # The end-to-end test: the binary on a PTY, read through rs-rich-record's
-# VT emulator.
+# VT emulator and its screen view.
 rich-record.workspace = true
 portable-pty = "0.9"
-vt100 = "0.16"

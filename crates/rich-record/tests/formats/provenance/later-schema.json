@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "tape": "docs/tapes/s.tape",
+  "tape_fnv1a64": "61f196e15bc8190b",
+  "recorder": "rs-rich-record 0.1.0",
+  "rich": "rich (rs-rich-cli) 0.0.0",
+  "commit": "0123456789abcdef0123456789abcdef01234567",
+  "screenshots": [
+    "shot",
+    "../outside",
+    "other"
+  ],
+  "note": "Every frame is real output of the program under test on a PTY.",
+  "host": "added by a later recorder"
+}

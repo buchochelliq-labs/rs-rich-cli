@@ -3,15 +3,17 @@
 //! outputs do, and the recording carries it: a WAV beside the cast, an AAC
 //! track in the MP4. The program is a Python script, so these are skipped
 //! where `python3` is missing.
-#![cfg(unix)]
+#![cfg(all(unix, feature = "record"))]
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rich_record::record::{self, Formats, Options};
-use rich_record::render::raster::Fonts;
-use rich_record::session::Event;
-use rich_record::tape::{self, Format};
+use rich_record::Options;
+
+use rich_record::record;
+use rich_record::session::TimelineEvent as Event;
+use rich_record::tape;
+use rich_record::{Format, Formats, WriteOptions};
 
 /// Says whether it was asked for sound, then (when it was) plays a 1 s
 /// tone, saying `TONE` at the moment it starts.
@@ -49,7 +51,7 @@ fn has(program: &str) -> bool {
 }
 
 /// The tape, with sound or without, running the script in `dir`.
-fn tape(dir: &Path, audio: bool) -> tape::Tape {
+fn tape(dir: &Path, audio: bool) -> rich_record::Tape {
     let script = dir.join("tone.py");
     std::fs::write(&script, SCRIPT).unwrap();
     let source = format!(
@@ -61,7 +63,7 @@ fn tape(dir: &Path, audio: bool) -> tape::Tape {
 }
 
 /// When `text` was first shown, on the video's clock.
-fn shown(recording: &record::Recording, text: &str) -> f64 {
+fn shown(recording: &rich_record::Recording, text: &str) -> f64 {
     let zero = recording.timeline.frames[0].0;
     let at = recording
         .timeline
@@ -103,6 +105,7 @@ fn a_program_that_plays_sound_gives_a_wav_and_an_mp4_with_its_track() {
     assert!(
         recording
             .text_grid(&recording.shots[0].1)
+            .unwrap()
             .contains("AUDIO set")
     );
     let audio = recording.audio.clone().expect("the tone was recorded");
@@ -123,20 +126,10 @@ fn a_program_that_plays_sound_gives_a_wav_and_an_mp4_with_its_track() {
 
     // The cast gets a WAV beside it, from the video's start.
     let out = dir.join("cast");
-    let mut cast = Formats::NONE;
-    cast.set(Format::Cast, true);
-    let written = record::write(
-        &recording,
-        &out,
-        "audio",
-        cast,
-        &Fonts::embedded(),
-        &Default::default(),
-        None,
-    )
-    .unwrap();
+    let cast = WriteOptions::default().formats(Formats::NONE.with(Format::Cast));
+    let written = record::write(&recording, &out, &cast).unwrap();
     let wav = out.join("audio.wav");
-    assert!(written.contains(&wav), "{written:?}");
+    assert!(written.paths.contains(&wav), "{written:?}");
     let (rate, channels, samples) = read_wav(&std::fs::read(&wav).unwrap());
     assert_eq!((rate, channels), (8000, 1));
     let loud: Vec<usize> = samples
@@ -172,18 +165,8 @@ fn a_program_that_plays_sound_gives_a_wav_and_an_mp4_with_its_track() {
         return;
     }
     let out = dir.join("mp4");
-    let mut mp4 = Formats::NONE;
-    mp4.set(Format::Mp4, true);
-    let written = record::write_selected(
-        &recording,
-        &out,
-        "audio",
-        mp4,
-        &Fonts::embedded(),
-        &Default::default(),
-        None,
-    )
-    .unwrap();
+    let mp4 = WriteOptions::default().formats(Formats::NONE.with(Format::Mp4));
+    let written = record::write(&recording, &out, &mp4).unwrap();
     assert!(written.is_complete());
     assert!(!out.join("audio.wav").exists());
     let probe = Command::new("ffprobe")
@@ -246,6 +229,7 @@ fn without_audio_the_program_is_not_asked_and_nothing_changes() {
     assert!(
         recording
             .text_grid(&recording.shots[0].1)
+            .unwrap()
             .contains("AUDIO unset")
     );
     assert!(recording.audio.is_none());
@@ -253,25 +237,24 @@ fn without_audio_the_program_is_not_asked_and_nothing_changes() {
     let written = record::write(
         &recording,
         &out,
-        "quiet",
-        Formats::DEFAULT,
-        &Fonts::embedded(),
-        &Default::default(),
-        None,
+        &WriteOptions::default().formats(Formats::DEFAULT),
     )
     .unwrap();
     assert!(
         written
+            .paths
             .iter()
             .all(|p| p.extension().is_none_or(|e| e != "wav"))
     );
     // `Options::audio` turns it on for a tape that does not.
-    let options = Options {
-        audio: true,
-        ..Options::default()
-    };
+    let options = Options::default().audio(true);
     let asked = record::record(&tape(&dir, false), "asked", &options).unwrap();
-    assert!(asked.text_grid(&asked.shots[0].1).contains("AUDIO set"));
+    assert!(
+        asked
+            .text_grid(&asked.shots[0].1)
+            .unwrap()
+            .contains("AUDIO set")
+    );
     assert!(asked.audio.is_some());
     let _ = std::fs::remove_dir_all(&dir);
 }

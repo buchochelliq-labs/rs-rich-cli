@@ -4,32 +4,26 @@
 //!
 //! A tape can hold a key down (`KeyDown`, `Hold`) and let it go (`KeyUp`).
 //! What the program then reads depends on the flags it pushed, which the
-//! emulator follows ([`Terminal::keyboard_flags`](crate::terminal::Terminal::keyboard_flags)):
+//! emulator follows ([`Terminal::keyboard_flags`](crate::emulator::Terminal::keyboard_flags)):
 //!
 //! - no flags (the protocol off, or never reported to the program): each
 //!   press and each autorepeat sends the key's legacy bytes, and a release
 //!   sends nothing, as on a terminal without the protocol;
-//! - [`DISAMBIGUATE`]: Escape, and keys with Ctrl or Alt, and the function
+//! - [`KeyboardFlags::DISAMBIGUATE`]: Escape, and keys with Ctrl or Alt, and the function
 //!   keys, as `CSI … u` escapes;
-//! - [`REPORT_EVENTS`] as well: repeats and releases of those keys are
+//! - [`KeyboardFlags::REPORT_EVENTS`] as well: repeats and releases of those keys are
 //!   reported (`CSI code;mods:2 u`, `:3`); keys that type text (letters,
 //!   Space) and Enter, Tab and Backspace still send their text on press
 //!   and repeat, and no release, as kitty does;
-//! - [`ALL_AS_ESCAPES`]: every key is an escape, text keys included, with
-//!   its repeats and releases when [`REPORT_EVENTS`] is set too.
+//! - [`KeyboardFlags::ALL_AS_ESCAPES`]: every key is an escape, text keys included, with
+//!   its repeats and releases when [`KeyboardFlags::REPORT_EVENTS`] is set too.
 
-use crate::tape::Key;
+use crate::emulator::KeyboardFlags;
+use crate::tapes::Key;
 
-/// Disambiguate escape codes: the protocol's first flag.
-pub const DISAMBIGUATE: u8 = 1;
-/// Report repeats and releases.
-pub const REPORT_EVENTS: u8 = 2;
-/// Report every key as an escape code, text keys included.
-pub const ALL_AS_ESCAPES: u8 = 8;
-
-/// What happens to a key.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Event {
+/// What happens to a key: the kitty protocol's three events, a closed set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum KeyEvent {
     /// The key goes down.
     Press,
     /// An autorepeat while it is held.
@@ -39,8 +33,20 @@ pub enum Event {
 }
 
 /// A key a tape presses, holds or lets go: a named key, with or without
-/// modifiers, or a character (`KeyDown w`, `Hold W 1s` with Shift).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// modifiers, or a character (`KeyDown w`, `Hold W 1s` with Shift). A
+/// closed set: anything a tape can press is one of the two.
+///
+/// ```
+/// use rich_record::keyboard::{KeyEvent, Press};
+/// use rich_record::terminal::KeyboardFlags;
+///
+/// let up = Press::parse("Up").unwrap();
+/// assert_eq!(up.bytes(KeyEvent::Press, KeyboardFlags::NONE).as_deref(), Some("\x1b[A"));
+/// // A program that asked to hear releases hears this one.
+/// let flags = KeyboardFlags::DISAMBIGUATE | KeyboardFlags::REPORT_EVENTS;
+/// assert_eq!(up.bytes(KeyEvent::Release, flags).as_deref(), Some("\x1b[1;1:3A"));
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Press {
     /// A named key.
     Key(Key),
@@ -159,23 +165,25 @@ impl Press {
     /// The bytes the terminal sends for `event` while the program has
     /// `flags` in force; `None` when it sends nothing (a release the
     /// program did not ask to hear).
-    pub fn bytes(self, event: Event, flags: u8) -> Option<String> {
+    pub fn bytes(self, event: KeyEvent, flags: KeyboardFlags) -> Option<String> {
         let (form, mods, kind) = self.kitty();
-        let escape = flags & ALL_AS_ESCAPES != 0
-            || (kind == Kind::Functional && flags & (DISAMBIGUATE | REPORT_EVENTS) != 0);
-        let reported = escape && flags & REPORT_EVENTS != 0;
+        let escape = flags.contains(KeyboardFlags::ALL_AS_ESCAPES)
+            || (kind == Kind::Functional
+                && (flags.contains(KeyboardFlags::DISAMBIGUATE)
+                    || flags.contains(KeyboardFlags::REPORT_EVENTS)));
+        let reported = escape && flags.contains(KeyboardFlags::REPORT_EVENTS);
         match event {
-            Event::Press if escape => Some(encode(form, mods, None)),
-            Event::Repeat if reported => Some(encode(form, mods, Some(2))),
-            Event::Release if reported => Some(encode(form, mods, Some(3))),
-            Event::Press | Event::Repeat => Some(self.legacy()),
-            Event::Release => None,
+            KeyEvent::Press if escape => Some(encode(form, mods, None)),
+            KeyEvent::Repeat if reported => Some(encode(form, mods, Some(2))),
+            KeyEvent::Release if reported => Some(encode(form, mods, Some(3))),
+            KeyEvent::Press | KeyEvent::Repeat => Some(self.legacy()),
+            KeyEvent::Release => None,
         }
     }
 }
 
 /// [`Form`] of a key that takes modifiers.
-fn plain_form(key: crate::tape::Modifiable) -> (Form, Kind) {
+fn plain_form(key: crate::tapes::Modifiable) -> (Form, Kind) {
     let (form, _, kind) = Press::Key(key.plain()).kitty();
     (form, kind)
 }
@@ -208,9 +216,21 @@ mod tests {
     fn without_the_protocol_keys_send_their_legacy_bytes() {
         for name in ["w", "Up", "Escape", "Enter", "Ctrl+C", "F5", "Alt+x"] {
             let key = press(name);
-            assert_eq!(key.bytes(Event::Press, 0), Some(key.legacy()), "{name}");
-            assert_eq!(key.bytes(Event::Repeat, 0), Some(key.legacy()), "{name}");
-            assert_eq!(key.bytes(Event::Release, 0), None, "{name}");
+            assert_eq!(
+                key.bytes(KeyEvent::Press, KeyboardFlags::NONE),
+                Some(key.legacy()),
+                "{name}"
+            );
+            assert_eq!(
+                key.bytes(KeyEvent::Repeat, KeyboardFlags::NONE),
+                Some(key.legacy()),
+                "{name}"
+            );
+            assert_eq!(
+                key.bytes(KeyEvent::Release, KeyboardFlags::NONE),
+                None,
+                "{name}"
+            );
         }
         assert_eq!(press("w").legacy(), "w");
         assert_eq!(press("Up").legacy(), "\x1b[A");
@@ -218,71 +238,79 @@ mod tests {
 
     #[test]
     fn disambiguated_keys_and_their_releases() {
-        let flags = DISAMBIGUATE | REPORT_EVENTS;
+        let flags = KeyboardFlags::DISAMBIGUATE | KeyboardFlags::REPORT_EVENTS;
         assert_eq!(
-            press("Escape").bytes(Event::Press, flags).unwrap(),
+            press("Escape").bytes(KeyEvent::Press, flags).unwrap(),
             "\x1b[27u"
         );
         assert_eq!(
-            press("Escape").bytes(Event::Release, flags).unwrap(),
+            press("Escape").bytes(KeyEvent::Release, flags).unwrap(),
             "\x1b[27;1:3u"
         );
-        assert_eq!(press("Up").bytes(Event::Press, flags).unwrap(), "\x1b[A");
+        assert_eq!(press("Up").bytes(KeyEvent::Press, flags).unwrap(), "\x1b[A");
         assert_eq!(
-            press("Up").bytes(Event::Repeat, flags).unwrap(),
+            press("Up").bytes(KeyEvent::Repeat, flags).unwrap(),
             "\x1b[1;1:2A"
         );
         assert_eq!(
-            press("Up").bytes(Event::Release, flags).unwrap(),
+            press("Up").bytes(KeyEvent::Release, flags).unwrap(),
             "\x1b[1;1:3A"
         );
         assert_eq!(
-            press("Ctrl+C").bytes(Event::Press, flags).unwrap(),
+            press("Ctrl+C").bytes(KeyEvent::Press, flags).unwrap(),
             "\x1b[99;5u"
         );
         assert_eq!(
-            press("Alt+Left").bytes(Event::Release, flags).unwrap(),
+            press("Alt+Left").bytes(KeyEvent::Release, flags).unwrap(),
             "\x1b[1;3:3D"
         );
         assert_eq!(
-            press("PageDown").bytes(Event::Press, flags).unwrap(),
+            press("PageDown").bytes(KeyEvent::Press, flags).unwrap(),
             "\x1b[6~"
         );
         assert_eq!(
-            press("F3").bytes(Event::Release, flags).unwrap(),
+            press("F3").bytes(KeyEvent::Release, flags).unwrap(),
             "\x1b[13;1:3~"
         );
         assert_eq!(
-            press("F13").bytes(Event::Press, flags).unwrap(),
+            press("F13").bytes(KeyEvent::Press, flags).unwrap(),
             "\x1b[57376u"
         );
         // Text keys, and Enter, keep their bytes and report no release.
-        assert_eq!(press("w").bytes(Event::Press, flags).unwrap(), "w");
-        assert_eq!(press("w").bytes(Event::Repeat, flags).unwrap(), "w");
-        assert_eq!(press("w").bytes(Event::Release, flags), None);
-        assert_eq!(press("Enter").bytes(Event::Release, flags), None);
+        assert_eq!(press("w").bytes(KeyEvent::Press, flags).unwrap(), "w");
+        assert_eq!(press("w").bytes(KeyEvent::Repeat, flags).unwrap(), "w");
+        assert_eq!(press("w").bytes(KeyEvent::Release, flags), None);
+        assert_eq!(press("Enter").bytes(KeyEvent::Release, flags), None);
         // Without the second flag, no releases at all.
-        assert_eq!(press("Up").bytes(Event::Release, DISAMBIGUATE), None);
+        assert_eq!(
+            press("Up").bytes(KeyEvent::Release, KeyboardFlags::DISAMBIGUATE),
+            None
+        );
     }
 
     #[test]
     fn every_key_as_an_escape() {
-        let flags = DISAMBIGUATE | REPORT_EVENTS | ALL_AS_ESCAPES;
-        assert_eq!(press("w").bytes(Event::Press, flags).unwrap(), "\x1b[119u");
+        let flags = KeyboardFlags::DISAMBIGUATE
+            | KeyboardFlags::REPORT_EVENTS
+            | KeyboardFlags::ALL_AS_ESCAPES;
         assert_eq!(
-            press("W").bytes(Event::Press, flags).unwrap(),
+            press("w").bytes(KeyEvent::Press, flags).unwrap(),
+            "\x1b[119u"
+        );
+        assert_eq!(
+            press("W").bytes(KeyEvent::Press, flags).unwrap(),
             "\x1b[119;2u"
         );
         assert_eq!(
-            press("w").bytes(Event::Release, flags).unwrap(),
+            press("w").bytes(KeyEvent::Release, flags).unwrap(),
             "\x1b[119;1:3u"
         );
         assert_eq!(
-            press("Space").bytes(Event::Repeat, flags).unwrap(),
+            press("Space").bytes(KeyEvent::Repeat, flags).unwrap(),
             "\x1b[32;1:2u"
         );
         assert_eq!(
-            press("Enter").bytes(Event::Release, flags).unwrap(),
+            press("Enter").bytes(KeyEvent::Release, flags).unwrap(),
             "\x1b[13;1:3u"
         );
         assert!(Press::parse("ww").is_none() && Press::parse(" ").is_none());

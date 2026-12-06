@@ -21,9 +21,8 @@ const UNITS: f32 = 512.0;
 const DESCENT: f32 = 64.0;
 
 /// An emoji drawn into a square, straight (not premultiplied) RGBA.
+#[derive(Debug)]
 pub struct Bitmap {
-    /// The square's side, in pixels.
-    pub side: usize,
     /// The pixels, row by row.
     pub rgba: Vec<[u8; 4]>,
 }
@@ -35,6 +34,16 @@ type Cache = HashMap<(String, u32), Option<Arc<Bitmap>>>;
 pub struct Emoji {
     face: OnceLock<Option<Face<'static>>>,
     cache: Mutex<Cache>,
+}
+
+impl std::fmt::Debug for Emoji {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let drawn = self.cache.lock().map_or(0, |cache| cache.len());
+        f.debug_struct("Emoji")
+            .field("parsed", &self.face.get().is_some())
+            .field("drawn", &drawn)
+            .finish()
+    }
 }
 
 impl Default for Emoji {
@@ -192,7 +201,7 @@ impl Emoji {
             .into_iter()
             .map(|p| p.map(|v| (v * 255.0).round().clamp(0.0, 255.0) as u8))
             .collect();
-        Some(Bitmap { side, rgba })
+        Some(Bitmap { rgba })
     }
 }
 

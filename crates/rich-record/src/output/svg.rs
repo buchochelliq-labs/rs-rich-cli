@@ -7,18 +7,18 @@
 
 use rich_ext::frame::SvgOptions;
 
-pub use crate::render::Look;
-use crate::screen::{Snapshot, Theme};
+use crate::output::Look;
+use crate::snapshot::{Snapshot, Theme};
 
 /// Draw `snapshot` as `look` says. Each run of text is stretched to its
 /// cells (`textLength`), so columns line up whatever monospace font the
 /// viewer has.
-pub fn svg(snapshot: &Snapshot, theme: &Theme, look: &Look<'_>) -> String {
+pub fn svg(snapshot: &Snapshot, theme: &Theme, look: &Look) -> String {
     let frame = snapshot.export_frame(theme);
     let terminal = theme.terminal_theme();
     let mut options = SvgOptions::default()
         .theme(&terminal)
-        .title(look.title)
+        .title(&look.title)
         .unique_id("rich-record")
         .width(snapshot.columns())
         .window(look.window);
@@ -26,7 +26,7 @@ pub fn svg(snapshot: &Snapshot, theme: &Theme, look: &Look<'_>) -> String {
     options.cursor = snapshot
         .cursor
         .map(|(column, row)| (column as usize, row as usize));
-    options.caption = look.caption;
+    options.caption = look.caption.as_deref();
     frame.to_svg(&options)
 }
 
@@ -35,9 +35,7 @@ mod tests {
     use super::*;
 
     fn shot(bytes: &[u8]) -> Snapshot {
-        let mut parser = vt100::Parser::new(2, 10, 0);
-        parser.process(bytes);
-        Snapshot::from_screen(parser.screen(), &Theme::default())
+        crate::snapshot::test_snapshot(bytes, 2, 10)
     }
 
     #[test]
@@ -46,7 +44,7 @@ mod tests {
         let svg = svg(
             &shot(b"\x1b[41m<a>\x1b[0m & b"),
             &theme,
-            &Look::window("T & t"),
+            &Look::default().title("T & t"),
         );
         assert!(svg.contains("&lt;a&gt;"));
         assert!(svg.contains("T&#160;&amp;&#160;t"));
@@ -61,12 +59,10 @@ mod tests {
     #[test]
     fn without_a_window_with_a_caption_and_cursor() {
         let theme = Theme::default();
-        let look = Look {
-            title: "t",
-            window: false,
-            caption: Some("A caption"),
-            ..Look::window("t")
-        };
+        let look = Look::default()
+            .title("t")
+            .window(false)
+            .caption("A caption");
         let svg = svg(&shot(b"hi"), &theme, &look);
         assert!(!svg.contains("#ff5f57"));
         assert!(svg.contains("A&#160;caption"));
@@ -76,7 +72,7 @@ mod tests {
     #[test]
     fn characters_xml_forbids_do_not_reach_the_svg() {
         let theme = Theme::default();
-        let svg = svg(&shot(b"a"), &theme, &Look::window("bell\u{7}"));
+        let svg = svg(&shot(b"a"), &theme, &Look::default().title("bell\u{7}"));
         assert!(!svg.chars().any(|c| c == '\u{7}'), "{svg}");
     }
 }

@@ -944,6 +944,131 @@ lint = "function_signature_changed"
 items = ["pixel_view::Screen::take", "pixel_view::rgba", "pictures::Motion::set_cell_pixels", "video::Pacing::set_cell_pixels"]
 why = "#954 items 1 and 4: the pixel view takes and gives rs-rich-art's `Raster`, and cell sizes are rs-rich-plugin-api's `CellPixels`. No lint reports a changed type"
 
+# rs-rich-record 0.1.0: the API review (#956). The crate moves from 0.0.x to
+# 0.1.0, a breaking bump under Cargo's rules, so semver_check.py's gate
+# accepts these changes without the entries; they are listed, from
+# cargo-semver-checks against main before the review (02a17533), so each
+# break is on record with the maintainer's decision behind it.
+
+[[break]]
+crate = "rs-rich-record"
+version = "0.1.0"
+lint = "module_missing"
+items = ["mod rich_record::graphics", "mod rich_record::render::html", "mod rich_record::render::cast", "mod rich_record::render::raster", "mod rich_record::render::video", "mod rich_record::render::png", "mod rich_record::render::emoji", "mod rich_record::render::svg"]
+why = "#956 items 1 and 23: a documented core. The encoders, the rasteriser, the emoji renderer and the image decoder are crate-private; `render` keeps `Look`, `Fonts`, `FontError`, `PngError`, `MAX_PIXELS`, `segments_png` and `frame_png`, and `screen::Tile` is the image a snapshot shows"
+
+[[break]]
+crate = "rs-rich-record"
+version = "0.1.0"
+lint = "struct_missing"
+items = ["struct rich_record::render::png::PngOptions", "struct rich_record::record::Written", "struct rich_record::render::raster::Apng", "struct rich_record::session::Session", "struct rich_record::tape::Tape", "struct rich_record::record::Presentation", "struct rich_record::Presentation", "struct rich_record::audio::Stream", "struct rich_record::record::Skipped", "struct rich_record::tape::Output", "struct rich_record::record::Recording", "struct rich_record::render::raster::Canvas", "struct rich_record::render::raster::Fonts", "struct rich_record::record::Formats", "struct rich_record::render::video::VideoFrame", "struct rich_record::tape::TapeError", "struct rich_record::TapeError", "struct rich_record::screen::Packed", "struct rich_record::render::emoji::Bitmap", "struct rich_record::graphics::Tile", "struct rich_record::screen::Theme", "struct rich_record::audio::Span", "struct rich_record::record::Options", "struct rich_record::graphics::Image", "struct rich_record::render::video::Mp4", "struct rich_record::render::raster::Frame", "struct rich_record::screen::Snapshot", "struct rich_record::render::emoji::Emoji", "struct rich_record::screen::PackedRow", "struct rich_record::render::svg::Look"]
+why = "#956 items 1, 2, 3, 23 and 24: one path per type (the main types at the crate root: `Tape`, `Output`, `Recording`, `Options`, `Formats`, `Written`, `Skipped`, `Snapshot`, `Theme`, `Packed`; `Fonts` in `render`, `Tile` in `screen`); one `render::Look` replaces `Presentation`, `raster::Frame`, `PngOptions` and `svg::Look`; typed errors replace `TapeError`; the session, the encoders, the sound reader's `Stream` and `Span`, `Image` and `PackedRow` are crate-private"
+
+[[break]]
+crate = "rs-rich-record"
+version = "0.1.0"
+lint = "enum_missing"
+items = ["enum rich_record::render::png::PngError", "enum rich_record::record::Problem", "enum rich_record::keyboard::Event", "enum rich_record::tape::Format", "enum rich_record::session::Event"]
+why = "#956 items 23 and 24: `PngError` is `render::PngError`, `Problem` and `Format` are at the crate root; `keyboard::Event` is `keyboard::KeyEvent` and `session::Event` is `session::TimelineEvent`, so the crate has one `Event` no more"
+
+[[break]]
+crate = "rs-rich-record"
+version = "0.1.0"
+lint = "enum_changed_kind"
+items = ["enum rich_record::tape::Pattern became struct"]
+why = "#956 items 6 and 17: `Pattern` is opaque (`Pattern::text`, `Pattern::regex`, `as_str`, `is_regex`, `is_match`), so fancy-regex is a private dependency; `is_match` reports a backtracking limit as an error"
+
+[[break]]
+crate = "rs-rich-record"
+version = "0.1.0"
+lint = "enum_marked_non_exhaustive"
+items = ["enum Key", "enum MouseAction", "enum Problem", "enum Step", "enum Shell", "enum Modifiable", "enum Format", "enum Button"]
+why = "#956 item 18: `#[non_exhaustive]` on every public enum but `keyboard::Press` and `keyboard::KeyEvent`, as #949-#955"
+
+[[break]]
+crate = "rs-rich-record"
+version = "0.1.0"
+lint = "struct_marked_non_exhaustive"
+items = ["struct Audio", "struct Options", "struct Output", "struct Mouse", "struct Timeline", "struct Tape", "struct Snapshot", "struct Cell", "struct Written", "struct Recording", "struct Look", "struct Skipped"]
+why = "#956 item 19: option structs (`Options`, `Look`, `WriteOptions`) have `Default` and setters, input structs (`Tape`, `Output`, `Mouse`) constructors, and output records (`Recording`, `Written`, `Skipped`, `Timeline`, `Snapshot`, `Cell`, `Tile`, `Audio`) readable fields; all `#[non_exhaustive]`. `Theme` is not: it is a palette, as rich's `TerminalTheme` is"
+
+[[break]]
+crate = "rs-rich-record"
+version = "0.1.0"
+lint = "enum_no_repr_variant_discriminant_changed"
+items = ["variant Problem::Orphaned 1 -> 4"]
+why = "#956 item 7: `Problem` gains `Missing`, `Unreadable` and `Mask` before `Orphaned`; it has no `repr`, and its discriminants were never promised"
+
+[[break]]
+crate = "rs-rich-record"
+version = "0.1.0"
+lint = "auto_trait_impl_removed"
+items = ["type Problem is no longer UnwindSafe,", "type Problem is no longer RefUnwindSafe,"]
+why = "#956 items 3 and 7: `Problem::Unreadable` keeps the `std::io::Error` as `source()`, which is not `UnwindSafe`; `Problem` stays `Send + Sync` (tests/auto_traits.rs)"
+
+[[break]]
+crate = "rs-rich-record"
+version = "0.1.0"
+lint = "derive_trait_impl_removed"
+items = ["type Look no longer derives Copy,", "type Problem no longer derives Clone,", "type Problem no longer derives PartialEq,", "type Problem no longer derives Eq,"]
+why = "#956 items 2 and 7: `Look` owns its title and caption (it is an option struct with setters now, not a borrowed view); `Problem` holds an I/O error as its source, so it drops `Clone`, `PartialEq` and `Eq`, as #950 item 2 decided for errors"
+
+[[break]]
+crate = "rs-rich-record"
+version = "0.1.0"
+lint = "type_mismatched_generic_lifetimes"
+items = ["Struct Look (1 -> 0 lifetime params)"]
+why = "#956 item 2: `render::Look` owns its strings"
+
+[[break]]
+crate = "rs-rich-record"
+version = "0.1.0"
+lint = "function_missing"
+items = ["function rich_record::graphics::base64_decode", "function rich_record::render::video::sample_with", "function rich_record::tape::screenshot_name_allowed", "function rich_record::render::cast::repaint", "function rich_record::render::svg::svg", "function rich_record::render::png::frame_canvas", "function rich_record::render::video::render_each", "function rich_record::record::orphans", "function rich_record::render::png::segments_png", "function rich_record::tape::parse_size", "function rich_record::render::raster::apng", "function rich_record::graphics::decode_sixel", "function rich_record::tape::write_path_allowed", "function rich_record::record::warnings", "function rich_record::record::stem_allowed", "function rich_record::record::wav_path", "function rich_record::render::video::render", "function rich_record::render::video::mp4", "function rich_record::render::html::page", "function rich_record::tape::apply_masks", "function rich_record::render::video::sample", "function rich_record::audio::compose", "function rich_record::render::png::frame_png", "function rich_record::record::write_selected", "function rich_record::tape::size_allowed", "function rich_record::render::cast::cast", "function rich_record::render::png::image_size", "function rich_record::render::video::size", "function rich_record::render::raster::gif_streamed", "function rich_record::tape::unescape", "function rich_record::render::video::ffmpeg_available", "function rich_record::render::raster::gif", "function rich_record::audio::read_dir", "function rich_record::render::raster::render", "function rich_record::tape::parse_duration", "function rich_record::render::raster::size", "function rich_record::render::png::snapshot"]
+why = "#956 items 1, 2, 12 and 24: the plumbing only `write` used is crate-private; `write_selected` is `record::write`; `warnings` is `record::requirements`; `stem_allowed` is `record::is_valid_stem`; `segments_png` and `frame_png` are `render::segments_png` and `render::frame_png`, and a still is `Snapshot::to_png`"
+
+[[break]]
+crate = "rs-rich-record"
+version = "0.1.0"
+lint = "function_parameter_count_changed"
+items = ["rich_record::record::write now takes 3 parameters instead of 7,"]
+why = "#956 item 2: `record::write(&Recording, dir, &WriteOptions) -> Result<Written, WriteError>`: the recording knows its stem, and the formats, fonts, theme, look and provenance are `WriteOptions`"
+
+[[break]]
+crate = "rs-rich-record"
+version = "0.1.0"
+lint = "method_parameter_count_changed"
+items = ["rich_record::Recording::output_path takes 2 parameters, but now takes 1 parameters"]
+why = "#956 item 2: a `Recording` knows its stem"
+
+[[break]]
+crate = "rs-rich-record"
+version = "0.1.0"
+lint = "inherent_method_missing"
+items = ["Terminal::cell_text", "Terminal::contents", "Formats::set", "Packed::pack", "Packed::rows", "Packed::same_screen", "Theme::terminal_theme", "Snapshot::from_screen"]
+why = "#956 items 15, 19 and 23: the screen is read through `terminal::Screen` (`Screen::contents`, `Screen::row`, `Screen::cell` with clusters resolved), so `cell_text`, `contents` and `Snapshot::from_screen` go; `Formats` has private bits (`with`, `without`); `Packed`'s packing is crate-private; `Theme` converts into `TerminalTheme` with `From`"
+
+[[break]]
+crate = "rs-rich-record"
+version = "0.1.0"
+lint = "pub_module_level_const_missing"
+items = ["CELL_PIXELS", "FONT_SIZE", "DISAMBIGUATE", "MAX_IMAGE_PIXELS", "REPORT_EVENTS", "MAX_PIXELS", "PLACEHOLDER", "ALL_AS_ESCAPES"]
+why = "#956 items 1, 2 and 24: the keyboard flags are `terminal::KeyboardFlags`'s constants; `FONT_SIZE` is `Look::video_text_size`'s default; `MAX_PIXELS` is `render::MAX_PIXELS`; the image module's constants are crate-private (their bounds are in the crate docs)"
+
+[[break]]
+crate = "rs-rich-record"
+version = "0.1.0"
+lint = "struct_pub_field_missing"
+items = ["field presentation of struct Recording"]
+why = "#956 item 2: `Recording::look` (a `render::Look`) replaces `presentation`"
+
+[[break]]
+crate = "rs-rich-record"
+version = "0.1.0"
+lint = "function_signature_changed"
+items = ["terminal::Terminal::screen", "terminal::Terminal::keyboard_flags", "keyboard::Press::bytes", "tape::parse", "record::record", "record::check", "render::Fonts::load", "Recording::text_grid", "screen::Tile::image"]
+why = "#956 items 3, 15 and 24: `Terminal::screen` returns the crate's `terminal::Screen` view, not vt100's; keyboard flags are `KeyboardFlags`, not `u8`; `parse` returns `ParseError`, `record` `RecordError`, `Fonts::load` `FontError`; `check`'s `Problem` gains variants; `text_grid` returns a `Result` (a mask past its backtracking limit); a tile's image is read with `Tile::pixels` and `Tile::image_size`. No lint reports a changed return type"
+
 # rs-rich-micro 0.1.0, formats, limits and decoding (#955 items 1–7, 9–12
 # and 16): what cargo-semver-checks 0.51 reports against main before the
 # change, plus the signature changes no lint reports. Behaviour that

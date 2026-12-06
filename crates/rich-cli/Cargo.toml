@@ -63,11 +63,12 @@ mmdc = ["mermaid", "art", "rich-mermaid/mmdc"]
 # `rich record TAPE`: run scripted terminal sessions and render screenshots,
 # asciinema casts, GIF and MP4 (rs-rich-record, #599). Pulls in a PTY, a VT
 # emulator and an embedded font.
-record = ["png"]
+record = ["png", "rich-record/record"]
 # `--export-png PATH`: rendered output as a PNG, drawn by rs-rich-record's
-# rasteriser with its embedded font (#723). Implied by `record`; on its own
-# for builds (the Python wheel) that do not run tapes.
-png = ["dep:rich-record"]
+# rasteriser with its embedded font (#723): its `render` feature, without
+# the recorder. Implied by `record`; on its own for builds (the Python
+# wheel) that do not run tapes.
+png = ["dep:rich-record", "rich-record/render"]
 # `rich serve -- PROGRAM`: run a terminal program in a web browser, one copy
 # per tab on a PTY of its own (rs-rich-web). Off by default: a default build
 # has no network server. Never in the Python wheel's feature list.

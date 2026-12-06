@@ -12,23 +12,27 @@
 //! - otherwise the cluster's cell is reprinted as its first character and one
 //!   zero-width marker (an unassigned code point vt100 appends), followed by
 //!   filler cells up to rich's width. The marker names the whole cluster,
-//!   interned by its text, and cells and screen text are read back through it.
+//!   interned by its text, and cells and screen text are read back through it
+//!   ([`Screen`]).
 //!
 //! The reprint is sent to the emulator only; recorded output is untouched.
 //!
 //! It also follows what vt100 does not: the images a program draws (Kitty,
-//! Sixel and iTerm2, see [`crate::graphics`]), shown in its snapshots; the
-//! kitty keyboard protocol's flags the program pushes, pops and sets
-//! (`CSI > u`, `CSI < u`, `CSI = u`), for each screen; and whether a
-//! synchronized update (mode 2026) is open.
+//! Sixel and iTerm2), shown in its snapshots; the kitty keyboard protocol's
+//! flags the program pushes, pops and sets (`CSI > u`, `CSI < u`,
+//! `CSI = u`), for each screen; and whether a synchronized update (mode
+//! 2026) is open. It answers the queries a program waits on: primary device
+//! attributes (DA1), the synchronized-output mode query, the cursor position
+//! (`CSI 6 n`, and DEC's `CSI ? 6 n`) and, when reported, the kitty keyboard
+//! query.
 
-use std::borrow::Cow;
 use std::collections::HashMap;
+use std::fmt;
 
 use unicode_width::UnicodeWidthChar;
 
 use crate::graphics::Graphics;
-use crate::screen::{Snapshot, Theme};
+use crate::snapshot::{Snapshot, Theme};
 
 const ZWJ: char = '\u{200d}';
 /// Markers: unassigned code points in the default-ignorable block
@@ -58,6 +62,8 @@ const MAX_STRING: usize = 32 << 20;
 /// How deep each screen's stack of kitty keyboard flags goes; a push past
 /// it drops the oldest.
 const MAX_KEYBOARD_STACK: usize = 32;
+/// How an iTerm2 image's OSC starts.
+const ITERM_FILE: &[u8] = b"1337;File=";
 
 fn marker(c: char) -> Option<usize> {
     let index = (c as u32).checked_sub(MARKER_FIRST)? as usize;
@@ -116,8 +122,429 @@ struct Cluster {
     at: Option<(u16, u16)>,
 }
 
+/// The kitty keyboard protocol's flags
+/// (<https://sw.kovidgoyal.net/kitty/keyboard-protocol/>), as a program
+/// pushes and sets them: a set of the five bits the protocol defines.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct KeyboardFlags(u8);
+
+impl KeyboardFlags {
+    /// No flags: keys are sent as a legacy terminal sends them.
+    pub const NONE: KeyboardFlags = KeyboardFlags(0);
+    /// Disambiguate escape codes: the protocol's first flag.
+    pub const DISAMBIGUATE: KeyboardFlags = KeyboardFlags(1);
+    /// Report repeats and releases.
+    pub const REPORT_EVENTS: KeyboardFlags = KeyboardFlags(2);
+    /// Report alternate keys (the shifted key and the base layout's key).
+    pub const REPORT_ALTERNATES: KeyboardFlags = KeyboardFlags(4);
+    /// Report every key as an escape code, text keys included.
+    pub const ALL_AS_ESCAPES: KeyboardFlags = KeyboardFlags(8);
+    /// Report the text a key types along with it.
+    pub const REPORT_TEXT: KeyboardFlags = KeyboardFlags(16);
+
+    /// The flags of the protocol's number (`CSI > flags u`): bits the
+    /// protocol does not define are dropped.
+    #[must_use]
+    pub const fn from_bits(bits: u8) -> KeyboardFlags {
+        KeyboardFlags(bits & 31)
+    }
+
+    /// The protocol's number for these flags.
+    #[must_use]
+    pub const fn bits(self) -> u8 {
+        self.0
+    }
+
+    /// Whether every flag in `other` is set here.
+    #[must_use]
+    pub const fn contains(self, other: KeyboardFlags) -> bool {
+        self.0 & other.0 == other.0
+    }
+
+    /// Whether no flag is set.
+    #[must_use]
+    pub const fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+}
+
+impl std::ops::BitOr for KeyboardFlags {
+    type Output = KeyboardFlags;
+
+    fn bitor(self, other: KeyboardFlags) -> KeyboardFlags {
+        KeyboardFlags(self.0 | other.0)
+    }
+}
+
+/// Which mouse events a program asked for (`CSI ? 9 h`, `1000`, `1002`,
+/// `1003`): the events a front end reports to it, read from [`Screen`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum MouseMode {
+    /// None: the mouse is the front end's.
+    #[default]
+    None,
+    /// Presses only (X10, mode 9).
+    Press,
+    /// Presses and releases (mode 1000).
+    PressRelease,
+    /// Presses, releases and motion with a button held (mode 1002).
+    ButtonMotion,
+    /// Presses, releases and every motion (mode 1003).
+    AnyMotion,
+}
+
+/// How a program asked for mouse reports to be written (`CSI ? 1005 h`,
+/// `1006`), read from [`Screen`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum MouseEncoding {
+    /// X10's: one byte for each coordinate, so at most column 223.
+    #[default]
+    Default,
+    /// UTF-8 coordinates (mode 1005).
+    Utf8,
+    /// SGR: `CSI < b ; x ; y M` (mode 1006).
+    Sgr,
+}
+
+/// A cell's colour as the program set it: the default, a palette index or
+/// RGB. [`Snapshot`] resolves it through a [`Theme`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ScreenColor {
+    /// The terminal's default foreground or background.
+    #[default]
+    Default,
+    /// An xterm 256-colour palette index (0 to 15 are the theme's).
+    Indexed(u8),
+    /// A 24-bit colour.
+    Rgb(u8, u8, u8),
+}
+
+impl From<vt100::Color> for ScreenColor {
+    fn from(color: vt100::Color) -> ScreenColor {
+        match color {
+            vt100::Color::Default => ScreenColor::Default,
+            vt100::Color::Idx(index) => ScreenColor::Indexed(index),
+            vt100::Color::Rgb(r, g, b) => ScreenColor::Rgb(r, g, b),
+        }
+    }
+}
+
+/// Where the cursor is, from 0 at the top left, and whether the program
+/// shows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct Cursor {
+    /// Its row.
+    pub row: u16,
+    /// Its column.
+    pub column: u16,
+    /// Whether it is shown (not hidden with `CSI ? 25 l`).
+    pub visible: bool,
+}
+
+const BOLD: u8 = 1;
+const DIM: u8 = 2;
+const ITALIC: u8 = 4;
+const UNDERLINE: u8 = 8;
+const INVERSE: u8 = 16;
+
+/// One cell of a [`Screen`], its grapheme cluster resolved: a cluster's
+/// cell holds the whole cluster and is as wide as rich measures it; the
+/// cells it covers after the first are continuations (width 0, no text).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ScreenCell<'a> {
+    text: &'a str,
+    width: u8,
+    fg: ScreenColor,
+    bg: ScreenColor,
+    attributes: u8,
+}
+
+impl<'a> ScreenCell<'a> {
+    /// What the cell shows: a character or a whole grapheme cluster, `" "`
+    /// for an empty cell, and `""` for a continuation.
+    pub fn text(&self) -> &'a str {
+        self.text
+    }
+
+    /// The columns it covers, itself included: 1, 2 or more for a
+    /// cluster, 0 for a continuation.
+    pub fn width(&self) -> u8 {
+        self.width
+    }
+
+    /// Whether it continues the cell before it (a wide character's or a
+    /// cluster's).
+    pub fn is_continuation(&self) -> bool {
+        self.width == 0
+    }
+
+    /// Its foreground colour, as the program set it.
+    pub fn fg(&self) -> ScreenColor {
+        self.fg
+    }
+
+    /// Its background colour, as the program set it.
+    pub fn bg(&self) -> ScreenColor {
+        self.bg
+    }
+
+    /// Bold.
+    pub fn bold(&self) -> bool {
+        self.attributes & BOLD != 0
+    }
+
+    /// Dim (faint).
+    pub fn dim(&self) -> bool {
+        self.attributes & DIM != 0
+    }
+
+    /// Italic.
+    pub fn italic(&self) -> bool {
+        self.attributes & ITALIC != 0
+    }
+
+    /// Underlined.
+    pub fn underline(&self) -> bool {
+        self.attributes & UNDERLINE != 0
+    }
+
+    /// Reverse video: the colours swapped when drawn.
+    pub fn inverse(&self) -> bool {
+        self.attributes & INVERSE != 0
+    }
+
+    fn of(cell: &vt100::Cell, text: &'a str, width: u8) -> ScreenCell<'a> {
+        let attributes = [
+            (BOLD, cell.bold()),
+            (DIM, cell.dim()),
+            (ITALIC, cell.italic()),
+            (UNDERLINE, cell.underline()),
+            (INVERSE, cell.inverse()),
+        ]
+        .into_iter()
+        .filter(|(_, on)| *on)
+        .fold(0, |bits, (bit, _)| bits | bit);
+        ScreenCell {
+            text,
+            width,
+            fg: cell.fgcolor().into(),
+            bg: cell.bgcolor().into(),
+            attributes,
+        }
+    }
+
+    const BLANK: ScreenCell<'static> = ScreenCell {
+        text: " ",
+        width: 1,
+        fg: ScreenColor::Default,
+        bg: ScreenColor::Default,
+        attributes: 0,
+    };
+}
+
+/// A read-only view of a [`Terminal`]'s screen (or of its scrollback, when
+/// [`Terminal::set_scrollback`] shows some): its size, cells with their
+/// clusters resolved, the cursor and the input modes the program set.
+#[derive(Clone, Copy)]
+pub struct Screen<'a> {
+    terminal: &'a Terminal,
+}
+
+impl fmt::Debug for Screen<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (rows, columns) = self.size();
+        f.debug_struct("Screen")
+            .field("rows", &rows)
+            .field("columns", &columns)
+            .field("cursor", &self.cursor())
+            .field("scrollback", &self.scrollback())
+            .finish_non_exhaustive()
+    }
+}
+
+impl<'a> Screen<'a> {
+    fn vt(&self) -> &'a vt100::Screen {
+        self.terminal.parser.screen()
+    }
+
+    /// The size, as (rows, columns).
+    pub fn size(&self) -> (u16, u16) {
+        self.vt().size()
+    }
+
+    /// The cursor. While the scrollback is shown it is where it is on the
+    /// live screen.
+    pub fn cursor(&self) -> Cursor {
+        let screen = self.vt();
+        let (row, column) = screen.cursor_position();
+        Cursor {
+            row,
+            column,
+            visible: !screen.hide_cursor(),
+        }
+    }
+
+    /// Row `row`'s cells, from the left, one for each column.
+    pub fn row(&self, row: u16) -> Vec<ScreenCell<'a>> {
+        let screen = self.vt();
+        let columns = screen.size().1;
+        let mut out: Vec<ScreenCell<'a>> = Vec::with_capacity(usize::from(columns));
+        let filler = |x: u16| {
+            screen
+                .cell(row, x)
+                .is_some_and(|cell| cell.contents().contains(FILLER))
+        };
+        let mut x = 0;
+        while x < columns {
+            let Some(cell) = screen.cell(row, x) else {
+                out.push(ScreenCell::BLANK);
+                x += 1;
+                continue;
+            };
+            x += 1;
+            if cell.is_wide_continuation() {
+                out.push(ScreenCell::of(cell, "", 0));
+                continue;
+            }
+            let native = if cell.is_wide() { 2 } else { 1 };
+            let contents = cell.contents();
+            if let Some(id) = contents.chars().find_map(marker) {
+                let text = self.terminal.clusters.get(id).map_or("", String::as_str);
+                let lead = out.len();
+                out.push(ScreenCell::of(cell, text, native));
+                if native == 2 && x < columns {
+                    if let Some(next) = screen.cell(row, x) {
+                        out.push(ScreenCell::of(next, "", 0));
+                    }
+                    x += 1;
+                }
+                // The filler cells after it make up rich's width.
+                while x < columns && filler(x) {
+                    let next = screen.cell(row, x).expect("a filler cell");
+                    out.push(ScreenCell::of(next, "", 0));
+                    out[lead].width = out[lead].width.saturating_add(1);
+                    x += 1;
+                }
+                continue;
+            }
+            out.push(if contents.contains(FILLER) {
+                // Its cluster was overwritten: a blank cell.
+                ScreenCell::of(cell, " ", 1)
+            } else if cell.has_contents() {
+                ScreenCell::of(cell, contents, native)
+            } else {
+                ScreenCell::of(cell, " ", 1)
+            });
+        }
+        out
+    }
+
+    /// The cell at `row` and `column` (see [`row`](Self::row)); `None`
+    /// outside the screen.
+    pub fn cell(&self, row: u16, column: u16) -> Option<ScreenCell<'a>> {
+        let (rows, columns) = self.size();
+        if row >= rows || column >= columns {
+            return None;
+        }
+        self.row(row).get(usize::from(column)).copied()
+    }
+
+    /// The screen's text, rows joined by line breaks, trailing blanks
+    /// dropped, each cluster whole.
+    pub fn contents(&self) -> String {
+        let text = self.vt().contents();
+        if !text.chars().any(|c| c == FILLER || marker(c).is_some()) {
+            return text;
+        }
+        let mut out = String::with_capacity(text.len());
+        for c in text.chars() {
+            match marker(c) {
+                // The first character is already there, before the marker.
+                Some(id) => out.extend(
+                    self.terminal
+                        .clusters
+                        .get(id)
+                        .into_iter()
+                        .flat_map(|s| s.chars().skip(1)),
+                ),
+                None if c == FILLER => {}
+                None => out.push(c),
+            }
+        }
+        out
+    }
+
+    /// Whether the alternate screen is shown.
+    pub fn alternate_screen(&self) -> bool {
+        self.vt().alternate_screen()
+    }
+
+    /// Whether the cursor keys are in application mode (DECCKM): `ESC O A`
+    /// rather than `ESC [ A` for Up.
+    pub fn application_cursor(&self) -> bool {
+        self.vt().application_cursor()
+    }
+
+    /// Whether the keypad is in application mode (DECKPAM).
+    pub fn application_keypad(&self) -> bool {
+        self.vt().application_keypad()
+    }
+
+    /// Whether the program asked for pastes to be bracketed (mode 2004).
+    pub fn bracketed_paste(&self) -> bool {
+        self.vt().bracketed_paste()
+    }
+
+    /// Which mouse events the program asked for.
+    pub fn mouse_mode(&self) -> MouseMode {
+        match self.vt().mouse_protocol_mode() {
+            vt100::MouseProtocolMode::None => MouseMode::None,
+            vt100::MouseProtocolMode::Press => MouseMode::Press,
+            vt100::MouseProtocolMode::PressRelease => MouseMode::PressRelease,
+            vt100::MouseProtocolMode::ButtonMotion => MouseMode::ButtonMotion,
+            vt100::MouseProtocolMode::AnyMotion => MouseMode::AnyMotion,
+        }
+    }
+
+    /// How the program asked for mouse reports to be written.
+    pub fn mouse_encoding(&self) -> MouseEncoding {
+        match self.vt().mouse_protocol_encoding() {
+            vt100::MouseProtocolEncoding::Default => MouseEncoding::Default,
+            vt100::MouseProtocolEncoding::Utf8 => MouseEncoding::Utf8,
+            vt100::MouseProtocolEncoding::Sgr => MouseEncoding::Sgr,
+        }
+    }
+
+    /// How many rows back into the scrollback the view is: 0 at the live
+    /// screen.
+    pub fn scrollback(&self) -> usize {
+        self.vt().scrollback()
+    }
+}
+
 /// A vt100 parser that keeps each grapheme cluster in one cell of the width
 /// rich gives it.
+///
+/// ```
+/// use rich_record::terminal::Terminal;
+///
+/// let mut terminal = Terminal::new(2, 20);
+/// terminal.process("\x1b[1mhi\x1b[0m 👩\u{200d}👧".as_bytes())?;
+/// let screen = terminal.screen();
+/// assert_eq!(screen.contents(), "hi 👩\u{200d}👧");
+/// let row = screen.row(0);
+/// assert!(row[0].bold());
+/// assert_eq!((row[3].text(), row[3].width()), ("👩\u{200d}👧", 2));
+/// assert!(row[4].is_continuation());
+/// // A program asking where the cursor is gets an answer.
+/// terminal.process(b"\x1b[6n")?;
+/// assert_eq!(terminal.take_replies(), b"\x1b[1;6R");
+/// # Ok::<(), std::io::Error>(())
+/// ```
 pub struct Terminal {
     parser: vt100::Parser,
     mode: Mode,
@@ -148,6 +575,21 @@ pub struct Terminal {
     kitty_keyboard: bool,
     /// Whether a synchronized update is open.
     synchronized: bool,
+    /// Whether images are followed (decoded and kept).
+    images: bool,
+}
+
+impl fmt::Debug for Terminal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (rows, columns) = self.parser.screen().size();
+        f.debug_struct("Terminal")
+            .field("rows", &rows)
+            .field("columns", &columns)
+            .field("keyboard_flags", &self.keyboard_flags())
+            .field("images", &self.images)
+            .field("error", &self.broken)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The message a caught panic carried.
@@ -187,6 +629,19 @@ impl Terminal {
             keyboard: Keyboard::default(),
             kitty_keyboard: false,
             synchronized: false,
+            images: true,
+        }
+    }
+
+    /// Follow the images a program draws (Kitty, Sixel, iTerm2): on by
+    /// default, so [`snapshot`](Self::snapshot)s show them. Off, image
+    /// sequences are read and dropped, nothing is decoded or kept, and the
+    /// cursor stays where it was: for a front end that does not draw
+    /// images.
+    pub fn set_images(&mut self, on: bool) {
+        self.images = on;
+        if !on {
+            self.graphics.reset();
         }
     }
 
@@ -200,14 +655,13 @@ impl Terminal {
     }
 
     /// The kitty keyboard protocol's flags the program has in force on the
-    /// screen it shows (1 disambiguate, 2 report releases and repeats, 4
-    /// alternate keys, 8 every key as an escape, 16 associated text); 0
-    /// unless [`set_kitty_keyboard`](Self::set_kitty_keyboard) is on.
-    pub fn keyboard_flags(&self) -> u8 {
+    /// screen it shows; none unless
+    /// [`set_kitty_keyboard`](Self::set_kitty_keyboard) is on.
+    pub fn keyboard_flags(&self) -> KeyboardFlags {
         if !self.kitty_keyboard {
-            return 0;
+            return KeyboardFlags::NONE;
         }
-        self.stack().last().copied().unwrap_or(0)
+        KeyboardFlags::from_bits(self.stack().last().copied().unwrap_or(0))
     }
 
     fn stack(&self) -> &Vec<u8> {
@@ -279,7 +733,10 @@ impl Terminal {
                             self.out.pop();
                             self.string.clear();
                             self.string_kind = byte;
-                            self.string_dropped = false;
+                            // Without images, an APC or DCS (Kitty's and
+                            // Sixel's) is read and dropped unkept: vt100
+                            // passes over both.
+                            self.string_dropped = !self.images && matches!(byte, b'_' | b'P');
                             self.mode = Mode::Text;
                             continue;
                         }
@@ -360,6 +817,15 @@ impl Terminal {
             return;
         }
         self.string.extend_from_slice(bytes);
+        if !self.images
+            && self.string_kind == b']'
+            && self.string.len() >= ITERM_FILE.len()
+            && self.string.starts_with(ITERM_FILE)
+        {
+            // An iTerm2 image, dropped as it comes.
+            self.string_dropped = true;
+            self.string = Vec::new();
+        }
     }
 
     /// The string sequence ended with `terminator`: an image is drawn, and
@@ -506,20 +972,37 @@ impl Terminal {
     /// first: recognised and reset, so recorded programs write each frame
     /// as one synchronized update, as on the terminals that have it. vt100
     /// passes over the mode's set and reset, and a frame arrives in one
-    /// write anyway, so the screen is the same either way. Other modes'
-    /// reports go unanswered, as before.
+    /// write anyway, so the screen is the same either way. And the cursor
+    /// position report (`CSI 6 n`, DEC's `CSI ? 6 n`), which a program
+    /// would otherwise wait on until its own timeout. Other modes' reports
+    /// go unanswered.
     fn answer(&mut self, last: u8) {
         self.follow(last);
-        let kitty = (last == b'u' && self.csi == b"?" && self.kitty_keyboard).then(|| {
-            self.flush();
-            format!("\x1b[?{}u", self.keyboard_flags())
-        });
-        let reply: &[u8] = match (last, self.csi.as_slice(), &kitty) {
+        let computed = match (last, self.csi.as_slice()) {
+            (b'u', b"?") if self.kitty_keyboard => {
+                self.flush();
+                Some(format!("\x1b[?{}u", self.keyboard_flags().bits()))
+            }
+            (b'n', b"6" | b"?6") => {
+                // vt100 has had what came before: the cursor is current.
+                self.flush();
+                let screen = self.parser.screen();
+                let (row, column) = screen.cursor_position();
+                let column = column.min(screen.size().1.saturating_sub(1));
+                let dec = if self.csi.first() == Some(&b'?') {
+                    "?"
+                } else {
+                    ""
+                };
+                Some(format!("\x1b[{dec}{};{}R", row + 1, column + 1))
+            }
+            _ => None,
+        };
+        let reply: &[u8] = match (last, self.csi.as_slice(), &computed) {
             // A VT220 with no extensions, as xterm answers by default.
             (b'c', b"" | b"0", _) => b"\x1b[?62c",
             (b'p', b"?2026$", _) => b"\x1b[?2026;2$y",
-            // With the protocol reported: the flags in force.
-            (_, _, Some(flags)) => flags.as_bytes(),
+            (_, _, Some(reply)) => reply.as_bytes(),
             _ => return,
         };
         if self.replies.len() + reply.len() <= MAX_REPLIES {
@@ -694,9 +1177,15 @@ impl Terminal {
         })
     }
 
-    /// The emulator's screen.
-    pub fn screen(&self) -> &vt100::Screen {
-        self.parser.screen()
+    /// The screen's text (see [`Screen::contents`]).
+    #[cfg(any(test, feature = "record"))]
+    pub(crate) fn contents(&self) -> String {
+        self.screen().contents()
+    }
+
+    /// The screen, read through a view that resolves each cluster's cells.
+    pub fn screen(&self) -> Screen<'_> {
+        Screen { terminal: self }
     }
 
     /// Show the screen `rows` rows back into the scrollback (0: the live
@@ -706,70 +1195,10 @@ impl Terminal {
         self.parser.screen_mut().set_scrollback(rows);
     }
 
-    /// The text of a cell of [`screen`](Self::screen) whose contents are
-    /// `contents`, as rich prints it: a cluster's cell gives the whole
-    /// cluster (as wide as rich measures it), and a filler cell that pads a
-    /// cluster to that width gives `None`.
-    pub fn cell_text<'a>(&self, contents: &'a str) -> Option<Cow<'a, str>> {
-        if let Some(id) = contents.chars().find_map(marker) {
-            return Some(Cow::Owned(
-                self.clusters.get(id).cloned().unwrap_or_default(),
-            ));
-        }
-        if contents.contains(FILLER) {
-            return None;
-        }
-        Some(Cow::Borrowed(contents))
-    }
-
-    /// The screen's text, rows joined by line breaks.
-    pub fn contents(&self) -> String {
-        let text = self.parser.screen().contents();
-        if !text.chars().any(|c| c == FILLER || marker(c).is_some()) {
-            return text;
-        }
-        let mut out = String::with_capacity(text.len());
-        for c in text.chars() {
-            match marker(c) {
-                // The first character is already there, before the marker.
-                Some(id) => out.extend(
-                    self.clusters
-                        .get(id)
-                        .into_iter()
-                        .flat_map(|s| s.chars().skip(1)),
-                ),
-                None if c == FILLER => {}
-                None => out.push(c),
-            }
-        }
-        out
-    }
-
-    /// The screen as a [`Snapshot`], drawn in `theme`.
+    /// The screen as a [`Snapshot`], drawn in `theme`, with the images the
+    /// program drew.
     pub fn snapshot(&self, theme: &Theme) -> Snapshot {
-        let mut snapshot = Snapshot::read(self.parser.screen(), theme, Cow::Borrowed);
-        for row in &mut snapshot.rows {
-            let mut x = 0;
-            while x < row.len() {
-                if let Some(id) = row[x].text.chars().find_map(marker) {
-                    row[x].text = self.clusters.get(id).cloned().unwrap_or_default();
-                    let mut next = x + row[x].width.max(1) as usize;
-                    while next < row.len() && row[next].text == FILLER.to_string() {
-                        row[next].text.clear();
-                        row[next].width = 0;
-                        row[x].width += 1;
-                        next += 1;
-                    }
-                    x = next;
-                    continue;
-                }
-                if row[x].text.contains(FILLER) {
-                    // Its cluster was overwritten: a blank cell.
-                    row[x].text = " ".into();
-                }
-                x += 1;
-            }
-        }
+        let mut snapshot = Snapshot::read(&self.screen(), theme);
         let (images, placeholders) = self.graphics.tiles(self.parser.screen());
         for (x, y) in placeholders {
             // The image shows there; the text is blank.
@@ -796,6 +1225,11 @@ fn push(out: &mut Vec<u8>, c: char) {
 mod tests {
     use super::*;
 
+    fn cursor_at(terminal: &Terminal) -> (u16, u16) {
+        let cursor = terminal.screen().cursor();
+        (cursor.row, cursor.column)
+    }
+
     fn screen(bytes: &str, columns: u16) -> (Terminal, Snapshot) {
         let mut terminal = Terminal::new(2, columns);
         terminal.process(bytes.as_bytes()).unwrap();
@@ -813,13 +1247,27 @@ mod tests {
     }
 
     #[test]
+    fn the_cursor_position_is_reported() {
+        let mut terminal = Terminal::new(3, 10);
+        terminal.process(b"ab\r\ncd\x1b[6n").unwrap();
+        assert_eq!(terminal.take_replies(), b"\x1b[2;3R");
+        // DEC's form, and split across reads.
+        terminal.process(b"\x1b[3;9H\x1b[?").unwrap();
+        terminal.process(b"6n").unwrap();
+        assert_eq!(terminal.take_replies(), b"\x1b[?3;9R");
+        // Past the last column (a wrap pending), the last column.
+        terminal.process(b"\x1b[1;1H0123456789\x1b[6n").unwrap();
+        assert_eq!(terminal.take_replies(), b"\x1b[1;10R");
+    }
+
+    #[test]
     fn device_attribute_queries_are_answered_and_nothing_else() {
         let mut terminal = Terminal::new(2, 10);
         // crossterm's kitty keyboard probe: the kitty query, then DA1.
         terminal.process(b"\x1b[?u\x1b[c").unwrap();
         assert_eq!(terminal.take_replies(), b"\x1b[?62c");
         assert!(terminal.take_replies().is_empty());
-        terminal.process(b"\x1b[0c\x1b[>c\x1b[6n\x1b[31mx").unwrap();
+        terminal.process(b"\x1b[0c\x1b[>c\x1b[5n\x1b[31mx").unwrap();
         assert_eq!(terminal.take_replies(), b"\x1b[?62c");
         // Split across reads.
         terminal.process(b"\x1b[").unwrap();
@@ -971,7 +1419,7 @@ mod tests {
             [255, 0, 0, 255]
         );
         // The cursor moved past the image, on its last row.
-        assert_eq!(terminal.screen().cursor_position(), (1, 4));
+        assert_eq!(cursor_at(&terminal), (1, 4));
         // Nothing reached vt100's screen, and nothing was answered.
         assert_eq!(terminal.contents(), "x\n   y");
         assert!(terminal.take_replies().is_empty());
@@ -983,7 +1431,7 @@ mod tests {
             placed(&terminal.snapshot(&Theme::default())),
             [(0, 2, 1, 1)]
         );
-        assert_eq!(terminal.screen().cursor_position(), (2, 0));
+        assert_eq!(cursor_at(&terminal), (2, 0));
         terminal.process(b"\x1b_Ga=d,d=i,i=5\x1b\\").unwrap();
         assert!(terminal.snapshot(&Theme::default()).images.is_empty());
     }
@@ -1061,7 +1509,7 @@ mod tests {
             .unwrap();
         let snapshot = terminal.snapshot(&Theme::default());
         assert_eq!(placed(&snapshot), [(1, 0, 1, 1), (1, 1, 1, 1)]);
-        assert_eq!(terminal.screen().cursor_position(), (2, 1));
+        assert_eq!(cursor_at(&terminal), (2, 1));
         // Text written over its second cell hides it there.
         terminal.process(b"\x1b[2;2HX").unwrap();
         assert_eq!(
@@ -1090,7 +1538,7 @@ mod tests {
         let snapshot = terminal.snapshot(&Theme::default());
         assert_eq!(placed(&snapshot), [(0, 0, 4, 1)]);
         assert_eq!(snapshot.images[0].source, [0.0, 0.0, 4.0, 2.0]);
-        assert_eq!(terminal.screen().cursor_position(), (0, 4));
+        assert_eq!(cursor_at(&terminal), (0, 4));
         // Fitted, its aspect kept: 4x2 pixels in 4 cells of 8x16 fill the
         // width, and the part below the image is transparent.
         let mut fitted = Terminal::new(3, 8);
@@ -1117,29 +1565,29 @@ mod tests {
         // Off: the query goes unanswered and no flags are reported.
         terminal.process(b"\x1b[>3u\x1b[?u").unwrap();
         assert!(terminal.take_replies().is_empty());
-        assert_eq!(terminal.keyboard_flags(), 0);
+        assert_eq!(terminal.keyboard_flags().bits(), 0);
         let mut terminal = Terminal::new(2, 10);
         terminal.set_kitty_keyboard(true);
         terminal.process(b"\x1b[?u").unwrap();
         assert_eq!(terminal.take_replies(), b"\x1b[?0u");
         // A session pushes on the alternate screen and pops before leaving.
         terminal.process(b"\x1b[?1049h\x1b[>3u\x1b[?u").unwrap();
-        assert_eq!(terminal.keyboard_flags(), 3);
+        assert_eq!(terminal.keyboard_flags().bits(), 3);
         assert_eq!(terminal.take_replies(), b"\x1b[?3u");
         terminal.process(b"\x1b[=8;2u").unwrap();
-        assert_eq!(terminal.keyboard_flags(), 11);
+        assert_eq!(terminal.keyboard_flags().bits(), 11);
         terminal.process(b"\x1b[=1;3u").unwrap();
-        assert_eq!(terminal.keyboard_flags(), 10);
+        assert_eq!(terminal.keyboard_flags().bits(), 10);
         // The main screen has its own stack.
         terminal.process(b"\x1b[?1049l").unwrap();
-        assert_eq!(terminal.keyboard_flags(), 0);
+        assert_eq!(terminal.keyboard_flags().bits(), 0);
         terminal.process(b"\x1b[?1049h").unwrap();
-        assert_eq!(terminal.keyboard_flags(), 10);
+        assert_eq!(terminal.keyboard_flags().bits(), 10);
         terminal.process(b"\x1b[<u").unwrap();
-        assert_eq!(terminal.keyboard_flags(), 0);
+        assert_eq!(terminal.keyboard_flags().bits(), 0);
         // Popping more than was pushed leaves none.
         terminal.process(b"\x1b[>1u\x1b[>2u\x1b[<5u").unwrap();
-        assert_eq!(terminal.keyboard_flags(), 0);
+        assert_eq!(terminal.keyboard_flags().bits(), 0);
     }
 
     #[test]
@@ -1301,16 +1749,64 @@ mod tests {
             .unwrap();
         // The first line scrolled off the top; the scrollback shows it.
         terminal.set_scrollback(1);
-        let text = |column| {
-            let cell = terminal.screen().cell(0, column).unwrap();
-            terminal.cell_text(cell.contents()).map(Cow::into_owned)
-        };
-        assert_eq!(text(0).as_deref(), Some("a"));
-        assert_eq!(text(1).as_deref(), Some("👩\u{200d}👧"));
-        assert_eq!(text(3).as_deref(), Some("b"));
+        assert_eq!(terminal.screen().scrollback(), 1);
+        let row = terminal.screen().row(0);
+        let text: Vec<(&str, u8)> = row.iter().map(|c| (c.text(), c.width())).collect();
+        assert_eq!(
+            text[..4],
+            [("a", 1), ("👩\u{200d}👧", 2), ("", 0), ("b", 1)]
+        );
+        assert_eq!(terminal.screen().cell(0, 1), Some(row[1]));
+        assert_eq!(terminal.screen().cell(0, 10), None);
         terminal.set_scrollback(0);
         assert_eq!(terminal.contents(), "l2\nl3");
-        assert_eq!(terminal.cell_text(&FILLER.to_string()), None);
+    }
+
+    #[test]
+    fn the_view_reports_modes_and_colours() {
+        let mut terminal = Terminal::new(2, 10);
+        let screen = terminal.screen();
+        assert_eq!(
+            (screen.mouse_mode(), screen.mouse_encoding()),
+            (MouseMode::None, MouseEncoding::Default)
+        );
+        assert!(!screen.bracketed_paste() && !screen.application_cursor());
+        terminal
+            .process(
+                b"\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[?1h\x1b[?25l\x1b[2;7;38;5;3;48;2;1;2;3mx",
+            )
+            .unwrap();
+        let screen = terminal.screen();
+        assert_eq!(
+            (screen.mouse_mode(), screen.mouse_encoding()),
+            (MouseMode::ButtonMotion, MouseEncoding::Sgr)
+        );
+        assert!(screen.bracketed_paste() && screen.application_cursor());
+        assert!(!screen.cursor().visible);
+        let cell = screen.row(0)[0];
+        assert!(cell.dim() && cell.inverse() && !cell.bold());
+        assert_eq!(
+            (cell.fg(), cell.bg()),
+            (ScreenColor::Indexed(3), ScreenColor::Rgb(1, 2, 3))
+        );
+    }
+
+    #[test]
+    fn images_can_be_turned_off() {
+        let data = png64(16, 32, [255, 0, 0, 255]);
+        let kitty = format!("x\x1b_Ga=T,f=100,i=5,c=2,r=2,q=2;{data}\x1b\\y");
+        let iterm = format!("\x1b]1337;File=inline=1;width=2;height=1:{data}\x07z\x1b]0;t\x07");
+        let sixel = "\x1bP0;1;0q\"1;1;8;32#1;2;100;0;0#1!8~-!8~\x1b\\w";
+        let mut terminal = Terminal::new(4, 10);
+        terminal.set_images(false);
+        terminal
+            .process(format!("{kitty}{iterm}{sixel}").as_bytes())
+            .unwrap();
+        let snapshot = terminal.snapshot(&Theme::default());
+        assert!(snapshot.images.is_empty());
+        // Nothing moved the cursor: the text runs on.
+        assert_eq!(terminal.contents(), "xyzw");
+        assert!(terminal.string.is_empty());
     }
 
     #[test]
