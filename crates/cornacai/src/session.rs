@@ -312,11 +312,7 @@ impl Session {
         match self.tool(&update.tool_call_id.0) {
             Some(call) => call.update(|call| call.apply(update)),
             None => {
-                let mut call = ToolCall {
-                    tool_call_id: update.tool_call_id.clone(),
-                    ..ToolCall::default()
-                };
-                call.apply(update);
+                let call = ToolCall::from_update(update);
                 self.push(Entry::Tool {
                     call: signal(call),
                     open: signal(false),

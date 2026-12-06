@@ -266,6 +266,7 @@ macro_rules! empty_response {
 /// them. Self-reported: never a basis for a security decision.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct Implementation {
     /// The programmatic name.
     pub name: String,
@@ -286,6 +287,13 @@ impl Implementation {
         }
     }
 
+    /// With a name for people.
+    #[must_use]
+    pub fn title(mut self, title: impl Into<String>) -> Implementation {
+        self.title = Some(title.into());
+        self
+    }
+
     /// The title if there is one, else the name.
     pub fn display_name(&self) -> &str {
         self.title.as_deref().unwrap_or(&self.name)
@@ -295,6 +303,7 @@ impl Implementation {
 /// The file-system methods a client offers.
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct FileSystemCapabilities {
     /// `fs/read_text_file` is available.
     #[serde(default)]
@@ -304,9 +313,26 @@ pub struct FileSystemCapabilities {
     pub write_text_file: bool,
 }
 
+impl FileSystemCapabilities {
+    /// Offer `fs/read_text_file`.
+    #[must_use]
+    pub fn read_text_file(mut self, on: bool) -> FileSystemCapabilities {
+        self.read_text_file = on;
+        self
+    }
+
+    /// Offer `fs/write_text_file`.
+    #[must_use]
+    pub fn write_text_file(mut self, on: bool) -> FileSystemCapabilities {
+        self.write_text_file = on;
+        self
+    }
+}
+
 /// How a client can help the user sign in.
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct AuthCapabilities {
     /// The client runs an agent's `terminal` sign-in methods: the agent's
     /// own command with the method's [`args`](AuthMethod::args), in a
@@ -317,6 +343,13 @@ pub struct AuthCapabilities {
 }
 
 impl AuthCapabilities {
+    /// Offer to run the agent's `terminal` sign-in methods.
+    #[must_use]
+    pub fn terminal(mut self, on: bool) -> AuthCapabilities {
+        self.terminal = on;
+        self
+    }
+
     fn is_none(&self) -> bool {
         *self == AuthCapabilities::default()
     }
@@ -326,6 +359,7 @@ impl AuthCapabilities {
 /// capability is opt-in.
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct ClientCapabilities {
     /// File reads and writes.
     #[serde(default)]
@@ -340,24 +374,27 @@ pub struct ClientCapabilities {
 }
 
 impl ClientCapabilities {
-    /// Nothing offered (the same as `default()`).
+    /// Nothing offered: a documented synonym of `default()`.
     pub fn none() -> ClientCapabilities {
         ClientCapabilities::default()
     }
 
     /// Offer `fs/read_text_file`.
+    #[must_use]
     pub fn read_files(mut self, on: bool) -> ClientCapabilities {
         self.fs.read_text_file = on;
         self
     }
 
     /// Offer `fs/write_text_file`.
+    #[must_use]
     pub fn write_files(mut self, on: bool) -> ClientCapabilities {
         self.fs.write_text_file = on;
         self
     }
 
     /// Offer the `terminal/*` methods.
+    #[must_use]
     pub fn terminals(mut self, on: bool) -> ClientCapabilities {
         self.terminal = on;
         self
@@ -365,6 +402,7 @@ impl ClientCapabilities {
 
     /// Offer to run the agent's `terminal` sign-in methods
     /// ([`AuthCapabilities::terminal`]).
+    #[must_use]
     pub fn terminal_sign_in(mut self, on: bool) -> ClientCapabilities {
         self.auth.terminal = on;
         self
@@ -386,9 +424,11 @@ impl ClientCapabilities {
 /// `initialize`'s parameters.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct InitializeRequest {
-    /// The newest version the client speaks.
-    pub protocol_version: u16,
+    /// The newest version the client speaks: always [`PROTOCOL_VERSION`]
+    /// when built here.
+    pub(crate) protocol_version: u16,
     /// What the client offers.
     #[serde(default)]
     pub client_capabilities: ClientCapabilities,
@@ -398,7 +438,8 @@ pub struct InitializeRequest {
 }
 
 impl InitializeRequest {
-    /// Version 1, the given capabilities, and this client's name.
+    /// The newest version this crate speaks ([`PROTOCOL_VERSION`]), the
+    /// given capabilities, and this client's name.
     pub fn new(capabilities: ClientCapabilities, client: Implementation) -> InitializeRequest {
         InitializeRequest {
             protocol_version: PROTOCOL_VERSION,
@@ -406,12 +447,18 @@ impl InitializeRequest {
             client_info: Some(client),
         }
     }
+
+    /// The protocol version offered.
+    pub fn protocol_version(&self) -> u16 {
+        self.protocol_version
+    }
 }
 
 /// The content types an agent accepts in a prompt beyond text and resource
 /// links.
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct PromptCapabilities {
     /// `image` blocks.
     #[serde(default)]
@@ -426,6 +473,7 @@ pub struct PromptCapabilities {
 
 /// The MCP transports an agent connects to beyond stdio.
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct McpCapabilities {
     /// HTTP.
     #[serde(default)]
@@ -438,6 +486,7 @@ pub struct McpCapabilities {
 /// What an agent supports.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct AgentCapabilities {
     /// `session/load` is available.
     #[serde(default)]
@@ -456,6 +505,7 @@ pub struct AgentCapabilities {
 /// An authentication method an agent offers.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct AuthMethod {
     /// Its id, for `authenticate`.
     pub id: AuthMethodId,
@@ -504,6 +554,7 @@ impl Default for AuthMethodKind {
 /// `initialize`'s result.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct InitializeResponse {
     /// The version the agent chose.
     pub protocol_version: u16,
@@ -526,6 +577,7 @@ empty_response!(
 /// `authenticate`'s parameters.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct AuthenticateRequest {
     /// One of the methods `initialize` advertised.
     pub method_id: AuthMethodId,
@@ -821,6 +873,7 @@ impl<'de> Deserialize<'de> for McpServer {
 /// `session/new`'s parameters.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct NewSessionRequest {
     /// The session's working directory: absolute, and the first root of its
     /// root set.
@@ -850,6 +903,7 @@ impl NewSessionRequest {
 /// A mode a session can be in.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct SessionMode {
     /// Its id.
     pub id: SessionModeId,
@@ -863,6 +917,7 @@ pub struct SessionMode {
 /// The modes a session offers and the one it is in.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct SessionModeState {
     /// The current mode.
     pub current_mode_id: SessionModeId,
@@ -874,6 +929,7 @@ pub struct SessionModeState {
 /// `session/new`'s result.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct NewSessionResponse {
     /// The new session.
     pub session_id: SessionId,
@@ -888,6 +944,7 @@ pub struct NewSessionResponse {
 /// `session/load`'s parameters (needs the agent's `loadSession`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct LoadSessionRequest {
     /// The session to load.
     pub session_id: SessionId,
@@ -920,6 +977,7 @@ impl LoadSessionRequest {
 /// `session/update` notifications.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct LoadSessionResponse {
     /// The session's modes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -934,11 +992,25 @@ empty_response!(
 /// `session/set_mode`'s parameters.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct SetSessionModeRequest {
     /// The session.
     pub session_id: SessionId,
     /// One of its available modes.
     pub mode_id: SessionModeId,
+}
+
+impl SetSessionModeRequest {
+    /// Switch `session_id` to `mode_id`.
+    pub fn new(
+        session_id: impl Into<SessionId>,
+        mode_id: impl Into<SessionModeId>,
+    ) -> SetSessionModeRequest {
+        SetSessionModeRequest {
+            session_id: session_id.into(),
+            mode_id: mode_id.into(),
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -947,6 +1019,7 @@ pub struct SetSessionModeRequest {
 /// Text, which clients render as Markdown.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct TextContent {
     /// The text.
     pub text: String,
@@ -955,9 +1028,27 @@ pub struct TextContent {
     pub annotations: Option<Value>,
 }
 
+impl TextContent {
+    /// The text, with no annotations.
+    pub fn new(text: impl Into<String>) -> TextContent {
+        TextContent {
+            text: text.into(),
+            annotations: None,
+        }
+    }
+
+    /// With display hints.
+    #[must_use]
+    pub fn annotations(mut self, annotations: Value) -> TextContent {
+        self.annotations = Some(annotations);
+        self
+    }
+}
+
 /// An image, base64-encoded.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct ImageContent {
     /// Base64 bytes.
     pub data: String,
@@ -971,9 +1062,36 @@ pub struct ImageContent {
     pub annotations: Option<Value>,
 }
 
+impl ImageContent {
+    /// Base64 `data` of type `mime_type`.
+    pub fn new(data: impl Into<String>, mime_type: impl Into<String>) -> ImageContent {
+        ImageContent {
+            data: data.into(),
+            mime_type: mime_type.into(),
+            uri: None,
+            annotations: None,
+        }
+    }
+
+    /// With where it came from.
+    #[must_use]
+    pub fn uri(mut self, uri: impl Into<String>) -> ImageContent {
+        self.uri = Some(uri.into());
+        self
+    }
+
+    /// With display hints.
+    #[must_use]
+    pub fn annotations(mut self, annotations: Value) -> ImageContent {
+        self.annotations = Some(annotations);
+        self
+    }
+}
+
 /// Audio, base64-encoded.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct AudioContent {
     /// Base64 bytes.
     pub data: String,
@@ -984,9 +1102,28 @@ pub struct AudioContent {
     pub annotations: Option<Value>,
 }
 
+impl AudioContent {
+    /// Base64 `data` of type `mime_type`.
+    pub fn new(data: impl Into<String>, mime_type: impl Into<String>) -> AudioContent {
+        AudioContent {
+            data: data.into(),
+            mime_type: mime_type.into(),
+            annotations: None,
+        }
+    }
+
+    /// With display hints.
+    #[must_use]
+    pub fn annotations(mut self, annotations: Value) -> AudioContent {
+        self.annotations = Some(annotations);
+        self
+    }
+}
+
 /// A reference to a resource the agent can read.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct ResourceLink {
     /// Its URI.
     pub uri: String,
@@ -1006,9 +1143,52 @@ pub struct ResourceLink {
     pub size: Option<u64>,
 }
 
+impl ResourceLink {
+    /// A link to `uri`, named `name`.
+    pub fn new(uri: impl Into<String>, name: impl Into<String>) -> ResourceLink {
+        ResourceLink {
+            uri: uri.into(),
+            name: name.into(),
+            mime_type: None,
+            title: None,
+            description: None,
+            size: None,
+        }
+    }
+
+    /// With its MIME type.
+    #[must_use]
+    pub fn mime_type(mut self, mime_type: impl Into<String>) -> ResourceLink {
+        self.mime_type = Some(mime_type.into());
+        self
+    }
+
+    /// With a title for people.
+    #[must_use]
+    pub fn title(mut self, title: impl Into<String>) -> ResourceLink {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// With more about it.
+    #[must_use]
+    pub fn description(mut self, description: impl Into<String>) -> ResourceLink {
+        self.description = Some(description.into());
+        self
+    }
+
+    /// With its size in bytes.
+    #[must_use]
+    pub fn size(mut self, size: u64) -> ResourceLink {
+        self.size = Some(size);
+        self
+    }
+}
+
 /// A text resource's contents.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct TextResourceContents {
     /// Its URI.
     pub uri: String,
@@ -1019,9 +1199,28 @@ pub struct TextResourceContents {
     pub mime_type: Option<String>,
 }
 
+impl TextResourceContents {
+    /// `text`, the contents of `uri`.
+    pub fn new(uri: impl Into<String>, text: impl Into<String>) -> TextResourceContents {
+        TextResourceContents {
+            uri: uri.into(),
+            text: text.into(),
+            mime_type: None,
+        }
+    }
+
+    /// With its MIME type.
+    #[must_use]
+    pub fn mime_type(mut self, mime_type: impl Into<String>) -> TextResourceContents {
+        self.mime_type = Some(mime_type.into());
+        self
+    }
+}
+
 /// A binary resource's contents, base64-encoded.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct BlobResourceContents {
     /// Its URI.
     pub uri: String,
@@ -1030,6 +1229,24 @@ pub struct BlobResourceContents {
     /// Its MIME type.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mime_type: Option<String>,
+}
+
+impl BlobResourceContents {
+    /// Base64 `blob`, the contents of `uri`.
+    pub fn new(uri: impl Into<String>, blob: impl Into<String>) -> BlobResourceContents {
+        BlobResourceContents {
+            uri: uri.into(),
+            blob: blob.into(),
+            mime_type: None,
+        }
+    }
+
+    /// With its MIME type.
+    #[must_use]
+    pub fn mime_type(mut self, mime_type: impl Into<String>) -> BlobResourceContents {
+        self.mime_type = Some(mime_type.into());
+        self
+    }
 }
 
 /// An embedded resource's contents: text or bytes.
@@ -1049,12 +1266,42 @@ pub enum ResourceContents {
 /// in a prompt).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct EmbeddedResource {
     /// The contents.
     pub resource: ResourceContents,
     /// Display hints, as sent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub annotations: Option<Value>,
+}
+
+impl EmbeddedResource {
+    /// `resource`, with no annotations.
+    pub fn new(resource: ResourceContents) -> EmbeddedResource {
+        EmbeddedResource {
+            resource,
+            annotations: None,
+        }
+    }
+
+    /// With display hints.
+    #[must_use]
+    pub fn annotations(mut self, annotations: Value) -> EmbeddedResource {
+        self.annotations = Some(annotations);
+        self
+    }
+}
+
+impl From<TextResourceContents> for ResourceContents {
+    fn from(contents: TextResourceContents) -> ResourceContents {
+        ResourceContents::Text(contents)
+    }
+}
+
+impl From<BlobResourceContents> for ResourceContents {
+    fn from(contents: BlobResourceContents) -> ResourceContents {
+        ResourceContents::Blob(contents)
+    }
 }
 
 tagged_enum! {
@@ -1077,10 +1324,7 @@ tagged_enum! {
 impl ContentBlock {
     /// A text block.
     pub fn text(text: impl Into<String>) -> ContentBlock {
-        ContentBlock::Text(TextContent {
-            text: text.into(),
-            annotations: None,
-        })
+        ContentBlock::Text(TextContent::new(text))
     }
 
     /// The text, for a text block.
@@ -1110,6 +1354,7 @@ impl From<String> for ContentBlock {
 /// `session/prompt`'s parameters.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct PromptRequest {
     /// The session.
     pub session_id: SessionId,
@@ -1118,6 +1363,14 @@ pub struct PromptRequest {
 }
 
 impl PromptRequest {
+    /// A prompt of these blocks.
+    pub fn new(session_id: impl Into<SessionId>, prompt: Vec<ContentBlock>) -> PromptRequest {
+        PromptRequest {
+            session_id: session_id.into(),
+            prompt,
+        }
+    }
+
     /// A prompt of one text block.
     pub fn text(session_id: impl Into<SessionId>, text: impl Into<String>) -> PromptRequest {
         PromptRequest {
@@ -1146,6 +1399,7 @@ open_enum! {
 /// `session/prompt`'s result: the turn is over.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct PromptResponse {
     /// Why it ended.
     pub stop_reason: StopReason,
@@ -1154,6 +1408,7 @@ pub struct PromptResponse {
 /// `session/cancel`'s parameters (a notification).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct CancelNotification {
     /// The session whose turn to cancel.
     pub session_id: SessionId,
@@ -1171,6 +1426,7 @@ impl CancelNotification {
 /// `session/update`'s parameters.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct SessionNotification {
     /// The session.
     pub session_id: SessionId,
@@ -1182,6 +1438,7 @@ pub struct SessionNotification {
 /// thoughts).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct ContentChunk {
     /// The chunk.
     pub content: ContentBlock,
@@ -1250,6 +1507,7 @@ impl Default for ToolCallStatus {
 /// A file change, for a diff view.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct Diff {
     /// The file: an absolute path.
     pub path: PathBuf,
@@ -1263,6 +1521,7 @@ pub struct Diff {
 /// A terminal whose output belongs in a tool call.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct TerminalContent {
     /// The terminal, from `terminal/create`.
     pub terminal_id: TerminalId,
@@ -1270,6 +1529,7 @@ pub struct TerminalContent {
 
 /// Content wrapped for a tool call.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct WrappedContent {
     /// The content.
     pub content: ContentBlock,
@@ -1291,6 +1551,7 @@ tagged_enum! {
 /// it grants nothing.
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct ToolCallLocation {
     /// The file: an absolute path.
     pub path: PathBuf,
@@ -1302,6 +1563,7 @@ pub struct ToolCallLocation {
 /// A new tool call.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct ToolCall {
     /// Its id.
     pub tool_call_id: ToolCallId,
@@ -1331,6 +1593,41 @@ pub struct ToolCall {
 }
 
 impl ToolCall {
+    /// A pending call of kind `other`, as the agent's `tool_call` would
+    /// start it.
+    pub fn new(tool_call_id: impl Into<ToolCallId>, title: impl Into<String>) -> ToolCall {
+        ToolCall {
+            tool_call_id: tool_call_id.into(),
+            title: title.into(),
+            ..ToolCall::default()
+        }
+    }
+
+    /// The call an update describes, for an update that arrives before its
+    /// call (or a permission request's): the update applied to an empty
+    /// call with its id.
+    ///
+    /// ```
+    /// use rich_acp::{ToolCall, ToolCallStatus, ToolCallUpdate};
+    ///
+    /// let update: ToolCallUpdate = serde_json::from_str(
+    ///     r#"{"toolCallId": "c1", "title": "Read", "status": "in_progress"}"#,
+    /// )?;
+    /// let mut call = ToolCall::from_update(&update);
+    /// assert_eq!(call.title, "Read");
+    /// let done: ToolCallUpdate =
+    ///     serde_json::from_str(r#"{"toolCallId": "c1", "status": "completed"}"#)?;
+    /// call.apply(&done);
+    /// assert_eq!(call.status, ToolCallStatus::Completed);
+    /// assert_eq!(call.title, "Read");
+    /// # Ok::<(), serde_json::Error>(())
+    /// ```
+    pub fn from_update(update: &ToolCallUpdate) -> ToolCall {
+        let mut call = ToolCall::new(update.tool_call_id.clone(), "");
+        call.apply(update);
+        call
+    }
+
     /// Applies an update: each field it carries replaces this call's.
     pub fn apply(&mut self, update: &ToolCallUpdate) {
         if let Some(title) = &update.title {
@@ -1364,6 +1661,7 @@ impl ToolCall {
 /// permission request describes.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct ToolCallUpdate {
     /// The call.
     pub tool_call_id: ToolCallId,
@@ -1419,6 +1717,7 @@ open_enum! {
 
 /// One step of a plan.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct PlanEntry {
     /// What it does.
     pub content: String,
@@ -1430,6 +1729,7 @@ pub struct PlanEntry {
 
 /// The agent's plan. Each one replaces the last whole.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Plan {
     /// Every entry.
     #[serde(default)]
@@ -1438,6 +1738,7 @@ pub struct Plan {
 
 /// A slash command the agent offers.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct AvailableCommand {
     /// Its name, without the slash.
     pub name: String,
@@ -1452,6 +1753,7 @@ pub struct AvailableCommand {
 /// The slash commands are ready or have changed.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct AvailableCommandsUpdate {
     /// Every command.
     #[serde(default)]
@@ -1461,6 +1763,7 @@ pub struct AvailableCommandsUpdate {
 /// The session's mode changed.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct CurrentModeUpdate {
     /// The new mode.
     pub current_mode_id: SessionModeId,
@@ -1468,6 +1771,7 @@ pub struct CurrentModeUpdate {
 
 /// A cost, in a currency or another unit (credits).
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Cost {
     /// How much.
     pub amount: f64,
@@ -1477,6 +1781,7 @@ pub struct Cost {
 
 /// The session's context use and cost.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct UsageUpdate {
     /// Tokens in the context.
     pub used: u64,
@@ -1491,6 +1796,7 @@ pub struct UsageUpdate {
 /// update: `None` when the agent left it out or cleared it.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct SessionInfoUpdate {
     /// A title for people (the agent's words).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1558,6 +1864,7 @@ impl PermissionOptionKind {
 /// One choice in a permission request.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct PermissionOption {
     /// Its id, for the answer.
     pub option_id: PermissionOptionId,
@@ -1570,6 +1877,7 @@ pub struct PermissionOption {
 /// `session/request_permission`'s parameters.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct RequestPermissionRequest {
     /// The session.
     pub session_id: SessionId,
@@ -1603,6 +1911,7 @@ pub enum RequestPermissionOutcome {
 
 /// `session/request_permission`'s result.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct RequestPermissionResponse {
     /// The decision.
     pub outcome: RequestPermissionOutcome,
@@ -1632,6 +1941,7 @@ impl RequestPermissionResponse {
 /// `fs/read_text_file`'s parameters.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct ReadTextFileRequest {
     /// The session (its root set bounds the path).
     pub session_id: SessionId,
@@ -1673,6 +1983,7 @@ impl ReadTextFileRequest {
 
 /// `fs/read_text_file`'s result.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ReadTextFileResponse {
     /// The text read.
     pub content: String,
@@ -1690,6 +2001,7 @@ impl ReadTextFileResponse {
 /// `fs/write_text_file`'s parameters.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct WriteTextFileRequest {
     /// The session (its root set bounds the path).
     pub session_id: SessionId,
@@ -1725,6 +2037,7 @@ empty_response!(
 /// `terminal/create`'s parameters.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct CreateTerminalRequest {
     /// The session.
     pub session_id: SessionId,
@@ -1828,6 +2141,7 @@ fn quote(word: &str) -> String {
 /// `terminal/create`'s result.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct CreateTerminalResponse {
     /// The new terminal.
     pub terminal_id: TerminalId,
@@ -1846,6 +2160,7 @@ impl CreateTerminalResponse {
 /// `terminal/kill` and `terminal/release`: which terminal.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct TerminalRequest {
     /// The session.
     pub session_id: SessionId,
@@ -1870,6 +2185,7 @@ impl TerminalRequest {
 /// part of `terminal/output`'s.
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct TerminalExitStatus {
     /// Its exit code (none when a signal ended it).
     #[serde(default)]
@@ -1898,6 +2214,7 @@ impl TerminalExitStatus {
 /// `terminal/output`'s result.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct TerminalOutputResponse {
     /// The output kept so far.
     pub output: String,

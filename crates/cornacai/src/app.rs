@@ -620,11 +620,7 @@ impl Ui {
         let call = session
             .and_then(|s| s.tool(&request.tool_call.tool_call_id.0))
             .map(|c| c.get_untracked())
-            .unwrap_or_else(|| {
-                let mut call = ToolCall::default();
-                call.apply(&request.tool_call);
-                call
-            });
+            .unwrap_or_else(|| ToolCall::from_update(&request.tool_call));
         let answer = Rc::new(RefCell::new(Some(tx)));
         let asked = request.tool_call.tool_call_id.0.clone();
         if let Some(session) = session {
@@ -1754,11 +1750,7 @@ fn open_session(
             if !ready {
                 return;
             }
-            let request = LoadSessionRequest {
-                session_id: id.clone(),
-                cwd: hub.cwd.clone(),
-                mcp_servers: Vec::new(),
-            };
+            let request = LoadSessionRequest::new(id.clone(), hub.cwd.clone());
             match connection.load_session(request) {
                 Err(e) if auth_required(&e) => {
                     let retry = if restored {
@@ -2714,10 +2706,7 @@ fn dispatch_next(hub: &Arc<Hub>, proxy: &Proxy, s: Session) {
     s.queue.update(|q| drop(q.remove(0)));
     let mut prompt = vec![rich_acp::ContentBlock::text(&next.text)];
     prompt.extend(next.links);
-    let request = PromptRequest {
-        session_id: id,
-        prompt,
-    };
+    let request = PromptRequest::new(id, prompt);
     hub.touch(&request.session_id, Some(&next.text));
     start_turn(hub, proxy, s, next.text, request);
 }
@@ -2956,10 +2945,7 @@ fn set_mode(hub: &Arc<Hub>, s: Session, id: rich_acp::SessionModeId, cx: &mut Ct
             return;
         };
         let result = connection
-            .set_session_mode(rich_acp::SetSessionModeRequest {
-                session_id,
-                mode_id: id.clone(),
-            })
+            .set_session_mode(rich_acp::SetSessionModeRequest::new(session_id, id.clone()))
             .map_err(|e| control_error(&e));
         on_current(&hub, &proxy, generation, move || match result {
             Ok(_) => {
@@ -3766,10 +3752,8 @@ mod tests {
 
     #[test]
     fn the_detail_view_rebuilds_for_whatever_it_shows() {
-        let call = ToolCall {
-            raw_input: Some(serde_json::json!({"pattern": "a"})),
-            ..ToolCall::default()
-        };
+        let mut call = ToolCall::default();
+        call.raw_input = Some(serde_json::json!({"pattern": "a"}));
         let (terminals, cut) = (HashMap::new(), std::collections::HashSet::new());
         let key = |c: &ToolCall| detail_key(c, &terminals, &cut);
         let base = key(&call);

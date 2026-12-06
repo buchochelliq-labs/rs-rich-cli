@@ -49,21 +49,20 @@ fn a_prompt_turn_streams_its_updates() {
         Some("Writes code")
     );
 
-    let prompt = PromptRequest {
-        session_id: session.session_id.clone(),
-        prompt: vec![
+    let prompt = PromptRequest::new(
+        session.session_id.clone(),
+        vec![
             ContentBlock::text("Can you analyze this code for potential issues?"),
-            ContentBlock::Resource(EmbeddedResource {
-                resource: ResourceContents::Text(TextResourceContents {
-                    uri: "file:///home/user/project/main.py".into(),
-                    text: "def process_data(items):\n    for item in items:\n        print(item)"
-                        .into(),
-                    mime_type: Some("text/x-python".into()),
-                }),
-                annotations: None,
-            }),
+            ContentBlock::Resource(EmbeddedResource::new(
+                TextResourceContents::new(
+                    "file:///home/user/project/main.py",
+                    "def process_data(items):\n    for item in items:\n        print(item)",
+                )
+                .mime_type("text/x-python")
+                .into(),
+            )),
         ],
-    };
+    );
     let done = agent.prompt(prompt).unwrap();
     assert_eq!(done.stop_reason, StopReason::EndTurn);
     replay.finish();
@@ -294,11 +293,7 @@ fn a_loaded_session_replays_its_history_before_the_answer() {
     let init = init(&agent, ClientCapabilities::none());
     assert!(init.agent_capabilities.load_session);
     let loaded = agent
-        .load_session(LoadSessionRequest {
-            session_id: "sess_kept".into(),
-            cwd: "/w".into(),
-            mcp_servers: Vec::new(),
-        })
+        .load_session(LoadSessionRequest::new("sess_kept", "/w"))
         .unwrap();
     assert_eq!(loaded.modes.unwrap().current_mode_id.as_str(), "ask");
     // Every update of the history has been handed over by the time
@@ -309,11 +304,7 @@ fn a_loaded_session_replays_its_history_before_the_answer() {
         if c.content.as_text() == Some("Earlier question")));
     assert_eq!(recorder.message_text(), "Earlier answer.");
     let gone = agent
-        .load_session(LoadSessionRequest {
-            session_id: "sess_gone".into(),
-            cwd: "/w".into(),
-            mcp_servers: Vec::new(),
-        })
+        .load_session(LoadSessionRequest::new("sess_gone", "/w"))
         .unwrap_err();
     assert!(
         matches!(&gone, Error::Rpc(e) if e.code == RpcError::RESOURCE_NOT_FOUND),
@@ -337,11 +328,7 @@ fn a_session_is_not_loaded_from_an_agent_that_cannot() {
             .load_session
     );
     let refused = agent
-        .load_session(LoadSessionRequest {
-            session_id: "sess".into(),
-            cwd: "/w".into(),
-            mcp_servers: Vec::new(),
-        })
+        .load_session(LoadSessionRequest::new("sess", "/w"))
         .unwrap_err();
     assert!(
         matches!(&refused, Error::Rpc(e) if e.code == RpcError::METHOD_NOT_FOUND),

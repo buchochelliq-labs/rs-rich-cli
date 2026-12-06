@@ -141,7 +141,7 @@ impl AgentTerminals {
             .map_err(|e| RpcError::internal(format!("cannot watch the command: {e}")))?;
         let id = TerminalId(format!("pty_{}", self.next.fetch_add(1, Ordering::SeqCst)));
         lock(&self.ptys).insert(id.clone(), terminal);
-        Ok(self.outward(CreateTerminalResponse { terminal_id: id }))
+        Ok(self.outward(CreateTerminalResponse::new(id)))
     }
 
     /// A terminal made here, with its id as the agent sees it.
@@ -155,10 +155,10 @@ impl AgentTerminals {
     fn inward(&self, request: &TerminalRequest) -> Result<TerminalRequest, RpcError> {
         let prefix = format!("r{}-", self.runtime);
         match request.terminal_id.0.strip_prefix(&prefix) {
-            Some(inner) => Ok(TerminalRequest {
-                session_id: request.session_id.clone(),
-                terminal_id: TerminalId(inner.to_owned()),
-            }),
+            Some(inner) => Ok(TerminalRequest::new(
+                request.session_id.clone(),
+                TerminalId(inner.to_owned()),
+            )),
             None => Err(RpcError::not_found(format!(
                 "no terminal {}",
                 request.terminal_id
@@ -177,10 +177,10 @@ impl AgentTerminals {
             return self.pipes.output(request);
         };
         let state = lock(&terminal.state);
-        Ok(TerminalOutputResponse {
-            output: state.plain.text.clone(),
-            truncated: state.plain.truncated,
-            exit_status: state.exit.clone(),
+        let output = TerminalOutputResponse::new(state.plain.text.clone(), state.plain.truncated);
+        Ok(match &state.exit {
+            Some(exit) => output.exit_status(exit.clone()),
+            None => output,
         })
     }
 
@@ -274,14 +274,8 @@ fn pump(terminal: &PtyTerminal) {
             state.plain.push(&bytes);
             if let Some(status) = &exit {
                 state.exit = Some(match status.signal() {
-                    Some(signal) => TerminalExitStatus {
-                        exit_code: None,
-                        signal: Some(signal.to_owned()),
-                    },
-                    None => TerminalExitStatus {
-                        exit_code: Some(status.code()),
-                        signal: None,
-                    },
+                    Some(signal) => TerminalExitStatus::default().signal(signal),
+                    None => TerminalExitStatus::default().exit_code(status.code()),
                 });
             }
             terminal.changed.notify_all();
@@ -505,20 +499,12 @@ mod tests {
     }
 
     fn echo(text: &str) -> CreateTerminalRequest {
-        CreateTerminalRequest {
-            session_id: "s".into(),
-            command: "echo".into(),
-            args: vec![text.into()],
-            ..CreateTerminalRequest::default()
-        }
+        CreateTerminalRequest::new("s", "echo").args([text])
     }
 
     fn run(terminals: &AgentTerminals, request: &CreateTerminalRequest) -> (TerminalId, String) {
         let id = terminals.create(request).unwrap().terminal_id;
-        let asked = TerminalRequest {
-            session_id: "s".into(),
-            terminal_id: id.clone(),
-        };
+        let asked = TerminalRequest::new("s", id.clone());
         let exit = terminals
             .wait_for_exit(&asked, &RequestContext::new(1, "terminal/wait_for_exit"))
             .unwrap();
@@ -574,10 +560,7 @@ mod tests {
         let new = second.create(&echo("new")).unwrap().terminal_id;
         assert_ne!(old, new);
         // The old runtime's id names nothing in the new one.
-        let stale = TerminalRequest {
-            session_id: "s".into(),
-            terminal_id: old,
-        };
+        let stale = TerminalRequest::new("s", old);
         assert!(second.output(&stale).is_err());
         let (_, out) = run(&second, &echo("again"));
         assert_eq!(out.trim_end(), "again");
