@@ -84,6 +84,24 @@ cargo test
 CI runs the same three. PRs that change a module should also update its row in
 [docs/PORTING.md](docs/PORTING.md) and tick the relevant roadmap issue.
 
+### The minimum Rust version
+
+Every crate builds on the MSRV, Rust 1.90 (the
+[policy](docs/stability.md#msrv)); CI's `msrv` job compiles the workspace
+and its tests on exactly that toolchain. You only need it to reproduce a
+failure there:
+
+```bash
+rustup toolchain install 1.90 --profile minimal
+cargo +1.90 check --locked --workspace --all-targets --exclude rs-rich-lumis
+```
+
+A new crate inherits the value (`rust-version.workspace = true`);
+`python3 scripts/check_msrv.py` fails otherwise. A dependency that needs a
+newer Rust waits for an MSRV raise, a minor release with a
+`### Minimum Rust` line in the CHANGELOG, unless it is only in a 0.x crate on
+the policy's allowlist.
+
 ### When you change a public API
 
 Every published crate's public API is checked in as a snapshot,

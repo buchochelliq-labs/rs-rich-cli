@@ -14,9 +14,12 @@ license = "MIT"
 repository = "https://github.com/buchochelliq-labs/rs-rich-cli"
 homepage = "https://github.com/buchochelliq-labs/rs-rich-cli"
 authors = ["rs-rich-cli contributors"]
-# The true floor of the dependency tree, enforced by the `msrv` CI job. Driven
-# by the locked dependency graph, including CLI image/network features. Verify
-# with `cargo +1.90.0 check --workspace --all-features` before lowering.
+# The MSRV policy's value (docs/stability.md#msrv): one for the stable set,
+# inherited by every member but the allowlisted rs-rich-lumis, and declared
+# again by crates/rich-py. The true floor of the locked dependency graph
+# (quantette, through rs-rich-micro's Sixel), compiled on exactly this
+# toolchain by the `msrv` CI job; scripts/check_msrv.py checks every manifest.
+# Raising it is a minor release with a `### Minimum Rust` CHANGELOG line.
 rust-version = "1.90"
 
 [workspace.dependencies]
