@@ -1,9 +1,10 @@
 {
+  "schema": 1,
   "tape": "docs/tapes/show-more.tape",
   "tape_fnv1a64": "169333ed61ab61b0",
   "recorder": "rs-rich-record 0.1.0",
-  "rich": null,
-  "commit": "de17aaa3585f2e2e340a4960152920214bbe1c42",
+  "rich": "rich (rs-rich-cli) 0.1.0",
+  "commit": "72d6d2b9674cfe254372ea55646314020c1d52ae",
   "screenshots": [
     "cut",
     "full",

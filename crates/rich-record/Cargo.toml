@@ -27,29 +27,49 @@ name = "rich_record"
 [lints]
 workspace = true
 
+[features]
+default = ["record"]
+# The recorder: tapes, the PTY session, `record`, `write` and `check`, sound,
+# casts, GIF, APNG, MP4 and the HTML page. Implies `render`.
+record = ["render", "dep:portable-pty", "dep:fancy-regex", "dep:serde_json", "dep:color_quant"]
+# Drawing screens as pixels: PNG and SVG screenshots, `segments_png` and
+# `frame_png`, and the embedded fonts (2.1 MB). Without it, and without
+# `record`, the crate is the VT emulator (`Terminal`, its screen view and
+# `Snapshot`) and nothing else.
+render = ["dep:fontdue", "dep:ttf-parser"]
+
 [dependencies]
 rich.workspace = true
 rich-ext.workspace = true
-fancy-regex.workspace = true
-serde_json.workspace = true
-# A PTY on Unix and ConPTY on Windows.
-portable-pty = "0.9"
-# The VT emulator that follows the screen.
+# The VT emulator that follows the screen; private, behind `terminal::Screen`.
 vt100 = "0.16"
 unicode-width = "0.2"
-# PNG and GIF output: glyphs from the embedded DejaVu Sans Mono, emoji from
-# the embedded Twemoji (COLR layers and ZWJ ligatures read with ttf-parser).
-fontdue = "0.9"
-ttf-parser = { version = "0.25", default-features = false, features = ["std", "opentype-layout"] }
+# Images a program draws (Kitty, Sixel, iTerm2): PNG and GIF decoding, and
+# Kitty's zlib-compressed data; png also encodes the PNG outputs.
 png = "0.18"
 gif = "0.14"
-# One NeuQuant pass per GIF (not per frame); gif already depends on it.
-color_quant = "2"
-# Kitty's zlib-compressed image data, and images kept compressed in a
-# recording; png already depends on it.
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+# `record`: a PTY on Unix and ConPTY on Windows.
+portable-pty = { version = "0.9", optional = true }
+# `record`: `Wait` and `Mask` patterns (lookaround included).
+fancy-regex = { workspace = true, optional = true }
+# `record`: casts, the HTML page's data and provenance.json.
+serde_json = { workspace = true, optional = true }
+# `record`: one NeuQuant pass per GIF (not per frame); gif already depends on it.
+color_quant = { version = "2", optional = true }
+# `render`: glyphs from the embedded DejaVu Sans Mono, emoji from the embedded
+# Twemoji (COLR layers and ZWJ ligatures read with ttf-parser).
+fontdue = { version = "0.9", optional = true }
+ttf-parser = { version = "0.25", default-features = false, features = ["std", "opentype-layout"], optional = true }
 
 [dev-dependencies]
 # rs-rich-art's Kitty encoder, decoded by the emulator (tests/kitty_raw.rs).
 # Path only, so `cargo publish` drops it.
 rich-art = { package = "rs-rich-art", path = "../rich-art", features = ["kitty", "iterm"] }
+serde_json.workspace = true
+
+[package.metadata.docs.rs]
+# Show every API on docs.rs, each item badged with the feature it needs
+# (`doc(cfg)` under `--cfg docsrs`).
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]

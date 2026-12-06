@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
-use rich_record::terminal::Terminal;
+use rich_record::terminal::{MouseMode, Terminal};
 
 const COLUMNS: u16 = 100;
 const ROWS: u16 = 50;
@@ -99,11 +99,11 @@ impl Run {
 
     fn wait_for(&self, text: &str) {
         let start = Instant::now();
-        while !self.terminal().contents().contains(text) {
+        while !self.terminal().screen().contents().contains(text) {
             assert!(
                 start.elapsed() < Duration::from_secs(20),
                 "{text:?} never showed:\n{}",
-                self.terminal().contents()
+                self.terminal().screen().contents()
             );
             std::thread::sleep(Duration::from_millis(50));
         }
@@ -224,8 +224,8 @@ fn it_starts_reads_and_quits_leaving_the_terminal_as_it_was() {
     let (bytes, terminal) = run.quit();
     let screen = terminal.screen();
     assert!(!screen.alternate_screen(), "still in the alternate screen");
-    assert!(!screen.hide_cursor(), "the cursor is still hidden");
-    assert_eq!(screen.mouse_protocol_mode(), vt100::MouseProtocolMode::None);
+    assert!(screen.cursor().visible, "the cursor is still hidden");
+    assert_eq!(screen.mouse_mode(), MouseMode::None);
     // It did use the alternate screen while it ran.
     assert!(bytes.windows(8).any(|w| w == b"\x1b[?1049h"));
 }

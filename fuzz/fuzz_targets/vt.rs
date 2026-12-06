@@ -1,5 +1,6 @@
 //! rs-rich-record's VT emulator: a program's output fed in chunks, then the
-//! screen read back as text and as a snapshot. The first two bytes are the
+//! screen read back through its view (text, each row's cells, the cursor
+//! and modes) and as a snapshot. The first two bytes are the
 //! size, the third the chunk length.
 //!
 //! The emulator catches a panic in vt100 and reports it as an error, but
@@ -33,6 +34,15 @@ fuzz_target!(|data: &[u8]| {
         }
         let _ = terminal.take_replies();
     }
-    let _ = terminal.contents();
+    let screen = terminal.screen();
+    let _ = screen.contents();
+    for row in 0..screen.size().0 {
+        let _ = screen.row(row);
+    }
+    let _ = (
+        screen.cursor(),
+        screen.mouse_mode(),
+        screen.mouse_encoding(),
+    );
     let _ = terminal.snapshot(&Theme::default());
 });

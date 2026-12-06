@@ -11,15 +11,14 @@
 //! nearest pixel first, so pixel art stays sharp.
 
 use std::collections::HashMap;
-use std::io::Write;
 use std::sync::{Arc, Mutex};
 
 use fontdue::{Font, FontSettings, Metrics};
 use unicode_width::UnicodeWidthChar;
 
 use crate::graphics::{Image, Tile};
-use crate::render::emoji::Emoji;
-use crate::screen::{Cell, Rgb, Snapshot, Theme};
+use crate::output::emoji::Emoji;
+use crate::snapshot::{Cell, Rgb, Snapshot, Theme};
 
 const REGULAR: &[u8] = include_bytes!("../../fonts/DejaVuSansMono.ttf");
 const BOLD: &[u8] = include_bytes!("../../fonts/DejaVuSansMono-Bold.ttf");
@@ -141,6 +140,7 @@ impl Canvas {
     }
 
     /// Copy `other` onto this canvas with its top-left at (x, y).
+    #[cfg(feature = "record")]
     pub fn paste(&mut self, other: &Canvas, x: usize, y: usize) {
         for row in 0..other.height.min(self.height.saturating_sub(y)) {
             let width = other.width.min(self.width.saturating_sub(x));
@@ -369,12 +369,43 @@ fn draw_braille(
     }
 }
 
-/// The faces used for text, with a glyph cache.
+/// A font file that could not be used.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum FontError {
+    /// The font parser refused it.
+    Invalid {
+        /// Why, as the parser says.
+        message: String,
+    },
+}
+
+impl std::fmt::Display for FontError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            FontError::Invalid { message } => write!(f, "not a usable font: {message}"),
+        }
+    }
+}
+
+impl std::error::Error for FontError {}
+
+/// The faces text is drawn in, with a glyph cache: the embedded DejaVu Sans
+/// Mono (regular and bold) and Twemoji, or a font of the caller's.
 pub struct Fonts {
     regular: Font,
     bold: Font,
     emoji: Emoji,
     cache: Mutex<HashMap<GlyphKey, (Metrics, Vec<u8>)>>,
+}
+
+impl std::fmt::Debug for Fonts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let cached = self.cache.lock().map_or(0, |cache| cache.len());
+        f.debug_struct("Fonts")
+            .field("cached_glyphs", &cached)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Default for Fonts {
@@ -384,7 +415,8 @@ impl Default for Fonts {
 }
 
 impl Fonts {
-    /// DejaVu Sans Mono, regular and bold.
+    /// DejaVu Sans Mono, regular and bold, and Twemoji: the same glyphs on
+    /// every machine.
     pub fn embedded() -> Fonts {
         let load = |bytes: &'static [u8]| {
             Font::from_bytes(bytes, FontSettings::default()).expect("embedded font")
@@ -397,9 +429,24 @@ impl Fonts {
         }
     }
 
-    /// A font file for both regular and bold text.
-    pub fn load(bytes: Vec<u8>) -> Result<Fonts, String> {
-        let font = Font::from_bytes(bytes, FontSettings::default()).map_err(str::to_string)?;
+    /// A font file (TrueType or OpenType) for both regular and bold text;
+    /// emoji stay Twemoji. A file the parser refuses, or panics on, is an
+    /// error.
+    pub fn load(bytes: Vec<u8>) -> Result<Fonts, FontError> {
+        let parsed = std::panic::catch_unwind(|| Font::from_bytes(bytes, FontSettings::default()));
+        let font = match parsed {
+            Ok(Ok(font)) => font,
+            Ok(Err(message)) => {
+                return Err(FontError::Invalid {
+                    message: message.to_string(),
+                });
+            }
+            Err(_) => {
+                return Err(FontError::Invalid {
+                    message: "the font parser failed on it".into(),
+                });
+            }
+        };
         Ok(Fonts {
             regular: font.clone(),
             bold: font,
@@ -510,9 +557,9 @@ impl Fonts {
     }
 }
 
-/// Options for [`render`].
+/// How [`render`] draws: the presentation of one still or video frame.
 #[derive(Clone, Debug)]
-pub struct Frame<'a> {
+pub(crate) struct Frame<'a> {
     /// The window's title.
     pub title: &'a str,
     /// The key-overlay label, when a key was just pressed.
@@ -891,339 +938,360 @@ fn draw_tiles(
     }
 }
 
-/// The smallest rectangle (x, y, width, height) where `a` and `b` differ.
-fn changed(a: &Canvas, b: &Canvas) -> Option<(usize, usize, usize, usize)> {
-    let (mut x0, mut y0, mut x1, mut y1) = (usize::MAX, usize::MAX, 0, 0);
-    for y in 0..a.height {
-        let row = y * a.width * 3;
-        for x in 0..a.width {
-            let i = row + x * 3;
-            if a.pixels[i..i + 3] != b.pixels[i..i + 3] {
-                (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+/// The animated encoders: GIF and APNG, for the recorder.
+#[cfg(feature = "record")]
+mod animated {
+    use super::*;
+    use std::io::Write;
+
+    /// The smallest rectangle (x, y, width, height) where `a` and `b` differ.
+    pub(super) fn changed(a: &Canvas, b: &Canvas) -> Option<(usize, usize, usize, usize)> {
+        let (mut x0, mut y0, mut x1, mut y1) = (usize::MAX, usize::MAX, 0, 0);
+        for y in 0..a.height {
+            let row = y * a.width * 3;
+            for x in 0..a.width {
+                let i = row + x * 3;
+                if a.pixels[i..i + 3] != b.pixels[i..i + 3] {
+                    (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+                }
             }
         }
+        (x0 != usize::MAX).then(|| (x0, y0, x1 - x0 + 1, y1 - y0 + 1))
     }
-    (x0 != usize::MAX).then(|| (x0, y0, x1 - x0 + 1, y1 - y0 + 1))
-}
 
-/// A hasher for packed RGB keys: one multiply, where SipHash was most of the
-/// palette's cost.
-#[derive(Default)]
-struct RgbHasher(u64);
+    /// A hasher for packed RGB keys: one multiply, where SipHash was most of the
+    /// palette's cost.
+    #[derive(Default)]
+    struct RgbHasher(u64);
 
-impl std::hash::Hasher for RgbHasher {
-    fn finish(&self) -> u64 {
-        self.0
-    }
-    fn write(&mut self, bytes: &[u8]) {
-        for byte in bytes {
-            self.0 = (self.0 << 8 | *byte as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    impl std::hash::Hasher for RgbHasher {
+        fn finish(&self) -> u64 {
+            self.0
+        }
+        fn write(&mut self, bytes: &[u8]) {
+            for byte in bytes {
+                self.0 = (self.0 << 8 | *byte as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+            }
+        }
+        fn write_u32(&mut self, value: u32) {
+            self.0 = (value as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
         }
     }
-    fn write_u32(&mut self, value: u32) {
-        self.0 = (value as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+
+    type RgbMap<V> = HashMap<u32, V, std::hash::BuildHasherDefault<RgbHasher>>;
+
+    fn rgb(pixel: &[u8]) -> u32 {
+        (pixel[0] as u32) << 16 | (pixel[1] as u32) << 8 | pixel[2] as u32
     }
-}
 
-type RgbMap<V> = HashMap<u32, V, std::hash::BuildHasherDefault<RgbHasher>>;
+    /// The pixels of each frame that the GIF stores: all of the first frame, then
+    /// the rectangle that changed (None when nothing did).
+    type Region = Option<(usize, usize, usize, usize)>;
 
-fn rgb(pixel: &[u8]) -> u32 {
-    (pixel[0] as u32) << 16 | (pixel[1] as u32) << 8 | pixel[2] as u32
-}
-
-/// The pixels of each frame that the GIF stores: all of the first frame, then
-/// the rectangle that changed (None when nothing did).
-type Region = Option<(usize, usize, usize, usize)>;
-
-/// One palette for a whole GIF, and the index of every colour in it, from
-/// how often each colour is stored.
-///
-/// Terminal frames use few colours, so when the stored pixels together have
-/// 256 or fewer the palette is exact. Otherwise NeuQuant is trained once, on
-/// the distinct colours weighted by use, and each distinct colour is mapped
-/// to its nearest entry once: quantising every frame was the slow part of
-/// GIF encoding.
-fn palette(colours: RgbMap<u32>) -> (Vec<u8>, RgbMap<u8>) {
-    let unpack = |c: u32| [(c >> 16) as u8, (c >> 8) as u8, c as u8];
-    if colours.len() <= 256 {
-        let mut sorted: Vec<u32> = colours.into_keys().collect();
-        sorted.sort_unstable();
-        let palette = sorted.iter().flat_map(|c| unpack(*c)).collect();
-        let index = sorted
-            .into_iter()
-            .enumerate()
-            .map(|(i, c)| (c, i as u8))
+    /// One palette for a whole GIF, and the index of every colour in it, from
+    /// how often each colour is stored.
+    ///
+    /// Terminal frames use few colours, so when the stored pixels together have
+    /// 256 or fewer the palette is exact. Otherwise NeuQuant is trained once, on
+    /// the distinct colours weighted by use, and each distinct colour is mapped
+    /// to its nearest entry once: quantising every frame was the slow part of
+    /// GIF encoding.
+    fn palette(colours: RgbMap<u32>) -> (Vec<u8>, RgbMap<u8>) {
+        let unpack = |c: u32| [(c >> 16) as u8, (c >> 8) as u8, c as u8];
+        if colours.len() <= 256 {
+            let mut sorted: Vec<u32> = colours.into_keys().collect();
+            sorted.sort_unstable();
+            let palette = sorted.iter().flat_map(|c| unpack(*c)).collect();
+            let index = sorted
+                .into_iter()
+                .enumerate()
+                .map(|(i, c)| (c, i as u8))
+                .collect();
+            return (palette, index);
+        }
+        // Weighted by use (capped, so flat backgrounds cannot crowd out text),
+        // and at most ~100k samples whatever the recording's length.
+        let total: u64 = colours.values().map(|n| (*n).min(32) as u64).sum();
+        let scale = (100_000.0 / total as f64).min(1.0);
+        let mut sample = Vec::new();
+        for (colour, count) in &colours {
+            let repeats = (((*count).min(32) as f64 * scale).ceil() as usize).max(1);
+            let [r, g, b] = unpack(*colour);
+            for _ in 0..repeats {
+                sample.extend_from_slice(&[r, g, b, 255]);
+            }
+        }
+        let quantizer = color_quant::NeuQuant::new(10, 256, &sample);
+        let palette = quantizer.color_map_rgb();
+        let index = colours
+            .into_keys()
+            .map(|c| {
+                let [r, g, b] = unpack(c);
+                (c, quantizer.index_of(&[r, g, b, 255]) as u8)
+            })
             .collect();
-        return (palette, index);
+        (palette, index)
     }
-    // Weighted by use (capped, so flat backgrounds cannot crowd out text),
-    // and at most ~100k samples whatever the recording's length.
-    let total: u64 = colours.values().map(|n| (*n).min(32) as u64).sum();
-    let scale = (100_000.0 / total as f64).min(1.0);
-    let mut sample = Vec::new();
-    for (colour, count) in &colours {
-        let repeats = (((*count).min(32) as f64 * scale).ceil() as usize).max(1);
-        let [r, g, b] = unpack(*colour);
-        for _ in 0..repeats {
-            sample.extend_from_slice(&[r, g, b, 255]);
+
+    /// `canvas` centred on a `width` x `height` one, unless it is that size.
+    fn fit(canvas: Canvas, width: usize, height: usize) -> Canvas {
+        if (canvas.width, canvas.height) == (width, height) {
+            return canvas;
+        }
+        let mut padded = Canvas::new(width, height, CHROME);
+        padded.paste(
+            &canvas,
+            width.saturating_sub(canvas.width) / 2,
+            height.saturating_sub(canvas.height) / 2,
+        );
+        padded
+    }
+
+    /// The pixels of `canvas` that the GIF stores, given the frame before it.
+    fn region(previous: Option<&Canvas>, canvas: &Canvas) -> Region {
+        match previous {
+            None => Some((0, 0, canvas.width, canvas.height)),
+            Some(previous) => changed(previous, canvas),
         }
     }
-    let quantizer = color_quant::NeuQuant::new(10, 256, &sample);
-    let palette = quantizer.color_map_rgb();
-    let index = colours
-        .into_keys()
-        .map(|c| {
-            let [r, g, b] = unpack(c);
-            (c, quantizer.index_of(&[r, g, b, 255]) as u8)
-        })
-        .collect();
-    (palette, index)
-}
 
-/// `canvas` centred on a `width` x `height` one, unless it is that size.
-fn fit(canvas: Canvas, width: usize, height: usize) -> Canvas {
-    if (canvas.width, canvas.height) == (width, height) {
-        return canvas;
-    }
-    let mut padded = Canvas::new(width, height, CHROME);
-    padded.paste(
-        &canvas,
-        width.saturating_sub(canvas.width) / 2,
-        height.saturating_sub(canvas.height) / 2,
-    );
-    padded
-}
-
-/// The pixels of `canvas` that the GIF stores, given the frame before it.
-fn region(previous: Option<&Canvas>, canvas: &Canvas) -> Region {
-    match previous {
-        None => Some((0, 0, canvas.width, canvas.height)),
-        Some(previous) => changed(previous, canvas),
-    }
-}
-
-/// The rows of `region` in `canvas`, as packed RGB pixels.
-fn pixels(
-    canvas: &Canvas,
-    (x, y, w, h): (usize, usize, usize, usize),
-) -> impl Iterator<Item = u32> + '_ {
-    (y..y + h).flat_map(move |row| {
-        let start = (row * canvas.width + x) * 3;
-        canvas.pixels[start..start + w * 3]
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .map(|pixel| rgb(pixel))
-    })
-}
-
-fn gif_error(error: gif::EncodingError) -> std::io::Error {
-    match error {
-        gif::EncodingError::Io(error) => error,
-        other => std::io::Error::other(other),
-    }
-}
-
-/// Frames for [`gif_streamed`]: each call hands every frame, in order, with
-/// how long it lasts in seconds, to the sink it is given.
-pub type Sink<'a> = dyn FnMut(Canvas, f64) -> std::io::Result<()> + 'a;
-
-/// Encode frames as a looping `width` x `height` GIF with one global
-/// palette, holding at most two frames in memory. `frames` is called twice,
-/// and must hand the same frames both times: once to choose the palette, once
-/// to encode. Smaller frames are centred. After the first, each frame stores
-/// only the rectangle that changed, drawn over the previous one.
-pub fn gif_streamed(
-    width: usize,
-    height: usize,
-    mut frames: impl FnMut(&mut Sink<'_>) -> std::io::Result<()>,
-    out: impl Write,
-) -> std::io::Result<()> {
-    let limit = u16::MAX as usize;
-    if width == 0 || height == 0 || width > limit || height > limit {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            format!("a GIF of {width}x{height} pixels is larger than GIF allows ({limit}x{limit})"),
-        ));
-    }
-    // Pass one: how often each stored colour is used.
-    let mut colours: RgbMap<u32> = RgbMap::default();
-    let mut previous: Option<Canvas> = None;
-    frames(&mut |canvas, _| {
-        let canvas = fit(canvas, width, height);
-        if let Some(area) = region(previous.as_ref(), &canvas) {
-            for colour in pixels(&canvas, area) {
-                *colours.entry(colour).or_default() += 1;
-            }
-        }
-        previous = Some(canvas);
-        Ok(())
-    })?;
-    let (palette, index) = palette(colours);
-    // Pass two: encode.
-    let mut encoder =
-        gif::Encoder::new(out, width as u16, height as u16, &palette).map_err(gif_error)?;
-    encoder
-        .set_repeat(gif::Repeat::Infinite)
-        .map_err(gif_error)?;
-    let delay = |seconds: f64| (seconds * 100.0).round().clamp(2.0, 65535.0) as u16;
-    // A frame and the delay it has accumulated, waiting to be written.
-    let mut pending: Option<gif::Frame<'static>> = None;
-    let mut previous: Option<Canvas> = None;
-    frames(&mut |canvas, seconds| {
-        let canvas = fit(canvas, width, height);
-        let area = region(previous.as_ref(), &canvas);
-        let Some((x, y, w, h)) = area else {
-            // Nothing changed: the frame on hold simply lasts longer.
-            if let Some(frame) = pending.as_mut() {
-                frame.delay = frame.delay.saturating_add(delay(seconds));
-            }
-            return Ok(());
-        };
-        if let Some(frame) = pending.take() {
-            encoder.write_frame(&frame).map_err(gif_error)?;
-        }
-        let mut indices = Vec::with_capacity(w * h);
-        for colour in pixels(&canvas, (x, y, w, h)) {
-            // Pass two hands a colour pass one did not: `frames` changed.
-            let Some(i) = index.get(&colour) else {
-                return Err(std::io::Error::other("GIF frames differ between passes"));
-            };
-            indices.push(*i);
-        }
-        let mut frame = gif::Frame::from_indexed_pixels(w as u16, h as u16, indices, None);
-        frame.left = x as u16;
-        frame.top = y as u16;
-        frame.dispose = gif::DisposalMethod::Keep;
-        frame.delay = delay(seconds);
-        pending = Some(frame);
-        previous = Some(canvas);
-        Ok(())
-    })?;
-    if let Some(frame) = pending {
-        encoder.write_frame(&frame).map_err(gif_error)?;
-    }
-    Ok(())
-}
-
-/// [`gif_streamed`] for frames already drawn, on a canvas the size of the
-/// largest.
-pub fn gif(frames: &[(Canvas, f64)], out: impl Write) -> std::io::Result<()> {
-    let width = frames.iter().map(|(c, _)| c.width).max().unwrap_or(1);
-    let height = frames.iter().map(|(c, _)| c.height).max().unwrap_or(1);
-    gif_streamed(
-        width,
-        height,
-        |sink| {
-            frames
+    /// The rows of `region` in `canvas`, as packed RGB pixels.
+    fn pixels(
+        canvas: &Canvas,
+        (x, y, w, h): (usize, usize, usize, usize),
+    ) -> impl Iterator<Item = u32> + '_ {
+        (y..y + h).flat_map(move |row| {
+            let start = (row * canvas.width + x) * 3;
+            canvas.pixels[start..start + w * 3]
+                .as_chunks::<3>()
+                .0
                 .iter()
-                .try_for_each(|(canvas, seconds)| sink(canvas.clone(), *seconds))
-        },
-        out,
-    )
-}
-
-/// An animated PNG being written frame by frame, in full colour, looping
-/// forever. After the first, each frame stores only the rectangle that
-/// changed, drawn over the frame before; smaller frames are centred.
-pub struct Apng<W: Write> {
-    writer: png::Writer<W>,
-    width: usize,
-    height: usize,
-    previous: Option<Canvas>,
-}
-
-fn png_error(error: png::EncodingError) -> std::io::Error {
-    match error {
-        png::EncodingError::IoError(error) => error,
-        other => std::io::Error::other(other),
+                .map(|pixel| rgb(pixel))
+        })
     }
-}
 
-impl<W: Write> Apng<W> {
-    /// Start a `width` x `height` APNG of exactly `frames` frames.
-    pub fn start(out: W, width: usize, height: usize, frames: usize) -> std::io::Result<Apng<W>> {
-        let limit = u32::MAX as usize;
-        if width == 0 || height == 0 || width > limit || height > limit || frames == 0 {
+    fn gif_error(error: gif::EncodingError) -> std::io::Error {
+        match error {
+            gif::EncodingError::Io(error) => error,
+            other => std::io::Error::other(other),
+        }
+    }
+
+    /// Frames for [`gif_streamed`]: each call hands every frame, in order, with
+    /// how long it lasts in seconds, to the sink it is given.
+    pub type Sink<'a> = dyn FnMut(Canvas, f64) -> std::io::Result<()> + 'a;
+
+    /// Encode frames as a looping `width` x `height` GIF with one global
+    /// palette, holding at most two frames in memory. `frames` is called twice,
+    /// and must hand the same frames both times: once to choose the palette, once
+    /// to encode. Smaller frames are centred. After the first, each frame stores
+    /// only the rectangle that changed, drawn over the previous one.
+    pub fn gif_streamed(
+        width: usize,
+        height: usize,
+        mut frames: impl FnMut(&mut Sink<'_>) -> std::io::Result<()>,
+        out: impl Write,
+    ) -> std::io::Result<()> {
+        let limit = u16::MAX as usize;
+        if width == 0 || height == 0 || width > limit || height > limit {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
-                format!("an APNG of {frames} frames of {width}x{height} pixels cannot be written"),
+                format!(
+                    "a GIF of {width}x{height} pixels is larger than GIF allows ({limit}x{limit})"
+                ),
             ));
         }
-        let mut encoder = png::Encoder::new(out, width as u32, height as u32);
-        encoder.set_color(png::ColorType::Rgb);
-        encoder.set_depth(png::BitDepth::Eight);
-        encoder.set_compression(png::Compression::Balanced);
+        // Pass one: how often each stored colour is used.
+        let mut colours: RgbMap<u32> = RgbMap::default();
+        let mut previous: Option<Canvas> = None;
+        frames(&mut |canvas, _| {
+            let canvas = fit(canvas, width, height);
+            if let Some(area) = region(previous.as_ref(), &canvas) {
+                for colour in pixels(&canvas, area) {
+                    *colours.entry(colour).or_default() += 1;
+                }
+            }
+            previous = Some(canvas);
+            Ok(())
+        })?;
+        let (palette, index) = palette(colours);
+        // Pass two: encode.
+        let mut encoder =
+            gif::Encoder::new(out, width as u16, height as u16, &palette).map_err(gif_error)?;
         encoder
-            .set_animated(u32::try_from(frames).unwrap_or(u32::MAX), 0)
-            .map_err(png_error)?;
-        let writer = encoder.write_header().map_err(png_error)?;
-        Ok(Apng {
-            writer,
-            width,
-            height,
-            previous: None,
-        })
-    }
-
-    /// Add `canvas` for `seconds`. A frame where nothing changed is stored
-    /// as one pixel.
-    pub fn write(&mut self, canvas: &Canvas, seconds: f64) -> std::io::Result<()> {
-        let canvas = fit(canvas.clone(), self.width, self.height);
-        let (x, y, w, h) = region(self.previous.as_ref(), &canvas).unwrap_or((0, 0, 1, 1));
-        let writer = &mut self.writer;
-        writer.reset_frame_position().map_err(png_error)?;
-        writer
-            .set_frame_dimension(w as u32, h as u32)
-            .map_err(png_error)?;
-        writer
-            .set_frame_position(x as u32, y as u32)
-            .map_err(png_error)?;
-        let millis = (seconds * 1000.0).round().clamp(1.0, f64::from(u16::MAX)) as u16;
-        writer.set_frame_delay(millis, 1000).map_err(png_error)?;
-        writer
-            .set_dispose_op(png::DisposeOp::None)
-            .map_err(png_error)?;
-        writer
-            .set_blend_op(png::BlendOp::Source)
-            .map_err(png_error)?;
-        let mut data = Vec::with_capacity(w * h * 3);
-        for row in y..y + h {
-            let start = (row * canvas.width + x) * 3;
-            data.extend_from_slice(&canvas.pixels[start..start + w * 3]);
+            .set_repeat(gif::Repeat::Infinite)
+            .map_err(gif_error)?;
+        let delay = |seconds: f64| (seconds * 100.0).round().clamp(2.0, 65535.0) as u16;
+        // A frame and the delay it has accumulated, waiting to be written.
+        let mut pending: Option<gif::Frame<'static>> = None;
+        let mut previous: Option<Canvas> = None;
+        frames(&mut |canvas, seconds| {
+            let canvas = fit(canvas, width, height);
+            let area = region(previous.as_ref(), &canvas);
+            let Some((x, y, w, h)) = area else {
+                // Nothing changed: the frame on hold simply lasts longer.
+                if let Some(frame) = pending.as_mut() {
+                    frame.delay = frame.delay.saturating_add(delay(seconds));
+                }
+                return Ok(());
+            };
+            if let Some(frame) = pending.take() {
+                encoder.write_frame(&frame).map_err(gif_error)?;
+            }
+            let mut indices = Vec::with_capacity(w * h);
+            for colour in pixels(&canvas, (x, y, w, h)) {
+                // Pass two hands a colour pass one did not: `frames` changed.
+                let Some(i) = index.get(&colour) else {
+                    return Err(std::io::Error::other("GIF frames differ between passes"));
+                };
+                indices.push(*i);
+            }
+            let mut frame = gif::Frame::from_indexed_pixels(w as u16, h as u16, indices, None);
+            frame.left = x as u16;
+            frame.top = y as u16;
+            frame.dispose = gif::DisposalMethod::Keep;
+            frame.delay = delay(seconds);
+            pending = Some(frame);
+            previous = Some(canvas);
+            Ok(())
+        })?;
+        if let Some(frame) = pending {
+            encoder.write_frame(&frame).map_err(gif_error)?;
         }
-        writer.write_image_data(&data).map_err(png_error)?;
-        self.previous = Some(canvas);
         Ok(())
     }
 
-    /// Write the end of the file. Fails unless as many frames were written
-    /// as [`Apng::start`] was told.
-    pub fn finish(self) -> std::io::Result<()> {
-        self.writer.finish().map_err(png_error)
+    /// [`gif_streamed`] for frames already drawn, on a canvas the size of the
+    /// largest.
+    #[cfg(test)]
+    pub fn gif(frames: &[(Canvas, f64)], out: impl Write) -> std::io::Result<()> {
+        let width = frames.iter().map(|(c, _)| c.width).max().unwrap_or(1);
+        let height = frames.iter().map(|(c, _)| c.height).max().unwrap_or(1);
+        gif_streamed(
+            width,
+            height,
+            |sink| {
+                frames
+                    .iter()
+                    .try_for_each(|(canvas, seconds)| sink(canvas.clone(), *seconds))
+            },
+            out,
+        )
+    }
+
+    /// An animated PNG being written frame by frame, in full colour, looping
+    /// forever. After the first, each frame stores only the rectangle that
+    /// changed, drawn over the frame before; smaller frames are centred.
+    pub struct Apng<W: Write> {
+        writer: png::Writer<W>,
+        width: usize,
+        height: usize,
+        previous: Option<Canvas>,
+    }
+
+    fn png_error(error: png::EncodingError) -> std::io::Error {
+        match error {
+            png::EncodingError::IoError(error) => error,
+            other => std::io::Error::other(other),
+        }
+    }
+
+    impl<W: Write> Apng<W> {
+        /// Start a `width` x `height` APNG of exactly `frames` frames.
+        pub fn start(
+            out: W,
+            width: usize,
+            height: usize,
+            frames: usize,
+        ) -> std::io::Result<Apng<W>> {
+            let limit = u32::MAX as usize;
+            if width == 0 || height == 0 || width > limit || height > limit || frames == 0 {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    format!(
+                        "an APNG of {frames} frames of {width}x{height} pixels cannot be written"
+                    ),
+                ));
+            }
+            let mut encoder = png::Encoder::new(out, width as u32, height as u32);
+            encoder.set_color(png::ColorType::Rgb);
+            encoder.set_depth(png::BitDepth::Eight);
+            encoder.set_compression(png::Compression::Balanced);
+            encoder
+                .set_animated(u32::try_from(frames).unwrap_or(u32::MAX), 0)
+                .map_err(png_error)?;
+            let writer = encoder.write_header().map_err(png_error)?;
+            Ok(Apng {
+                writer,
+                width,
+                height,
+                previous: None,
+            })
+        }
+
+        /// Add `canvas` for `seconds`. A frame where nothing changed is stored
+        /// as one pixel.
+        pub fn write(&mut self, canvas: &Canvas, seconds: f64) -> std::io::Result<()> {
+            let canvas = fit(canvas.clone(), self.width, self.height);
+            let (x, y, w, h) = region(self.previous.as_ref(), &canvas).unwrap_or((0, 0, 1, 1));
+            let writer = &mut self.writer;
+            writer.reset_frame_position().map_err(png_error)?;
+            writer
+                .set_frame_dimension(w as u32, h as u32)
+                .map_err(png_error)?;
+            writer
+                .set_frame_position(x as u32, y as u32)
+                .map_err(png_error)?;
+            let millis = (seconds * 1000.0).round().clamp(1.0, f64::from(u16::MAX)) as u16;
+            writer.set_frame_delay(millis, 1000).map_err(png_error)?;
+            writer
+                .set_dispose_op(png::DisposeOp::None)
+                .map_err(png_error)?;
+            writer
+                .set_blend_op(png::BlendOp::Source)
+                .map_err(png_error)?;
+            let mut data = Vec::with_capacity(w * h * 3);
+            for row in y..y + h {
+                let start = (row * canvas.width + x) * 3;
+                data.extend_from_slice(&canvas.pixels[start..start + w * 3]);
+            }
+            writer.write_image_data(&data).map_err(png_error)?;
+            self.previous = Some(canvas);
+            Ok(())
+        }
+
+        /// Write the end of the file. Fails unless as many frames were written
+        /// as [`Apng::start`] was told.
+        pub fn finish(self) -> std::io::Result<()> {
+            self.writer.finish().map_err(png_error)
+        }
+    }
+
+    /// Encode frames already drawn as an APNG, on a canvas the size of the
+    /// largest.
+    #[cfg(test)]
+    pub fn apng(frames: &[(Canvas, f64)], out: impl Write) -> std::io::Result<()> {
+        let width = frames.iter().map(|(c, _)| c.width).max().unwrap_or(1);
+        let height = frames.iter().map(|(c, _)| c.height).max().unwrap_or(1);
+        let mut writer = Apng::start(out, width, height, frames.len())?;
+        for (canvas, seconds) in frames {
+            writer.write(canvas, *seconds)?;
+        }
+        writer.finish()
     }
 }
 
-/// Encode frames already drawn as an APNG, on a canvas the size of the
-/// largest.
-pub fn apng(frames: &[(Canvas, f64)], out: impl Write) -> std::io::Result<()> {
-    let width = frames.iter().map(|(c, _)| c.width).max().unwrap_or(1);
-    let height = frames.iter().map(|(c, _)| c.height).max().unwrap_or(1);
-    let mut writer = Apng::start(out, width, height, frames.len())?;
-    for (canvas, seconds) in frames {
-        writer.write(canvas, *seconds)?;
-    }
-    writer.finish()
-}
+#[cfg(feature = "record")]
+pub(crate) use animated::{Apng, Sink, gif_streamed};
+#[cfg(all(test, feature = "record"))]
+use animated::{apng, changed, gif};
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn shot(bytes: &[u8]) -> Snapshot {
-        let mut parser = vt100::Parser::new(3, 12, 0);
-        parser.process(bytes);
-        Snapshot::from_screen(parser.screen(), &Theme::default())
+        crate::snapshot::test_snapshot(bytes, 3, 12)
     }
 
     #[test]
@@ -1335,6 +1403,7 @@ mod tests {
         assert_eq!(at(4.5, 1.5), theme.background);
     }
 
+    #[cfg(feature = "record")]
     #[test]
     fn apng_stores_every_frame_and_only_what_changed() {
         let a = Canvas::new(20, 20, (0, 0, 0));
@@ -1370,6 +1439,7 @@ mod tests {
         assert!(apng(&[], Vec::new()).is_err());
     }
 
+    #[cfg(feature = "record")]
     #[test]
     fn gif_pads_frames_to_one_size() {
         let a = Canvas::new(10, 10, (255, 0, 0));
@@ -1380,6 +1450,7 @@ mod tests {
         assert_eq!(u16::from_le_bytes([out[6], out[7]]), 10);
     }
 
+    #[cfg(feature = "record")]
     #[test]
     fn gif_stores_only_what_changed() {
         let a = Canvas::new(20, 20, (0, 0, 0));
@@ -1397,6 +1468,7 @@ mod tests {
         assert_eq!(sizes, [(0, 0, 20, 20), (5, 6, 3, 2), (5, 6, 3, 2)]);
     }
 
+    #[cfg(feature = "record")]
     #[test]
     fn gif_larger_than_the_format_allows_is_an_error() {
         let mut calls = 0;
@@ -1416,6 +1488,7 @@ mod tests {
         assert_eq!(calls, 0);
     }
 
+    #[cfg(feature = "record")]
     #[test]
     fn gif_frames_are_streamed_twice() {
         let a = Canvas::new(8, 8, (0, 0, 0));

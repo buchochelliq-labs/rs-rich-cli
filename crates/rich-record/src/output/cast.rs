@@ -1,24 +1,37 @@
-//! asciinema v2 casts.
+//! asciinema v2 casts (<https://docs.asciinema.org/manual/asciicast/v2/>),
+//! promised for 1.x: a header line, then one event a line. Events are the
+//! program's output as it wrote it (escape sequences included, `"o"`),
+//! every key typed while shown (`"i"`) and resizes (`"r"`); what a `Hide`
+//! covers is in neither.
 
 use serde_json::json;
 
-use crate::screen::{Rgb, Snapshot, Theme};
-use crate::session::{Event, Timeline};
+use crate::pty::{Timeline, TimelineEvent as Event};
+use crate::snapshot::{Rgb, Snapshot, Theme};
+use crate::tapes::Shell;
 
 fn hex((r, g, b): Rgb) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 
-/// A cast of `timeline`. The header carries the theme, so players (and
-/// asciinema.org) show it in the screenshots' colours.
-pub fn cast(timeline: &Timeline, columns: u16, rows: u16, title: &str, theme: &Theme) -> String {
+/// A cast of `timeline`, recorded in `shell`. The header carries the theme,
+/// so players (and asciinema.org) show it in the screenshots' colours, and
+/// no timestamp, so the same recording gives the same cast.
+pub(crate) fn cast(
+    timeline: &Timeline,
+    columns: u16,
+    rows: u16,
+    title: &str,
+    theme: &Theme,
+    shell: Shell,
+) -> String {
     let palette: Vec<String> = theme.ansi.iter().copied().map(hex).collect();
     let header = json!({
         "version": 2,
         "width": columns,
         "height": rows,
         "title": title,
-        "env": {"TERM": "xterm-256color", "SHELL": "bash"},
+        "env": {"TERM": "xterm-256color", "SHELL": shell.name()},
         "theme": {
             "fg": hex(theme.foreground),
             "bg": hex(theme.background),
@@ -44,7 +57,7 @@ pub fn cast(timeline: &Timeline, columns: u16, rows: u16, title: &str, theme: &T
 /// Escape codes that draw `snapshot` from scratch: used when a hidden
 /// stretch ends. Default colours are written as defaults, so a player's own
 /// background shows through.
-pub fn repaint(snapshot: &Snapshot, theme: &Theme) -> String {
+pub(crate) fn repaint(snapshot: &Snapshot, theme: &Theme) -> String {
     let mut out = String::from("\x1b[0m\x1b[2J\x1b[H");
     for (y, row) in snapshot.rows.iter().enumerate() {
         out.push_str(&format!("\x1b[{};1H", y + 1));
@@ -94,10 +107,11 @@ mod tests {
             ],
             ..Timeline::default()
         };
-        let cast = cast(&timeline, 80, 24, "Demo", &Theme::default());
+        let cast = cast(&timeline, 80, 24, "Demo", &Theme::default(), Shell::Fish);
         let lines: Vec<&str> = cast.lines().collect();
         let header: serde_json::Value = serde_json::from_str(lines[0]).unwrap();
         assert_eq!(header["version"], 2);
+        assert_eq!(header["env"]["SHELL"], "fish");
         assert_eq!(header["theme"]["bg"], "#292929");
         assert_eq!(lines[1], r#"[0.0,"o","hi"]"#);
         assert_eq!(lines[2], r#"[0.5,"i","\r"]"#);

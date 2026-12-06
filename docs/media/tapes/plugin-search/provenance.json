@@ -1,9 +1,10 @@
 {
+  "schema": 1,
   "tape": "docs/tapes/plugin-search.tape",
   "tape_fnv1a64": "84b7ccd30f79f583",
   "recorder": "rs-rich-record 0.1.0",
-  "rich": null,
-  "commit": "32877ee784fe99770533b4f4c44fe9566b4fcf72",
+  "rich": "rich (rs-rich-cli) 0.1.0",
+  "commit": "72d6d2b9674cfe254372ea55646314020c1d52ae",
   "screenshots": [
     "themes",
     "recommended",

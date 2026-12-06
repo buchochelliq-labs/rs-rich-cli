@@ -1,6 +1,36 @@
 pub mod rich_record
 pub mod rich_record::audio
-pub struct rich_record::audio::Audio
+#[non_exhaustive] pub enum rich_record::audio::StreamProblem
+pub rich_record::audio::StreamProblem::BadChannels
+pub rich_record::audio::StreamProblem::BadChannels::channels: u16
+pub rich_record::audio::StreamProblem::BadRate
+pub rich_record::audio::StreamProblem::BadRate::rate: u32
+pub rich_record::audio::StreamProblem::NewerVersion
+pub rich_record::audio::StreamProblem::NewerVersion::version: u8
+pub rich_record::audio::StreamProblem::NotAStream
+pub rich_record::audio::StreamProblem::Reserved
+pub rich_record::audio::StreamProblem::TooLarge
+pub rich_record::audio::StreamProblem::TooLarge::bytes: u64
+pub rich_record::audio::StreamProblem::Unreadable
+pub rich_record::audio::StreamProblem::Unreadable::message: alloc::string::String
+impl core::clone::Clone for rich_record::audio::StreamProblem
+pub fn rich_record::audio::StreamProblem::clone(&self) -> rich_record::audio::StreamProblem
+impl core::cmp::Eq for rich_record::audio::StreamProblem
+impl core::cmp::PartialEq for rich_record::audio::StreamProblem
+pub fn rich_record::audio::StreamProblem::eq(&self, &rich_record::audio::StreamProblem) -> bool
+impl core::fmt::Debug for rich_record::audio::StreamProblem
+pub fn rich_record::audio::StreamProblem::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_record::audio::StreamProblem
+pub fn rich_record::audio::StreamProblem::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for rich_record::audio::StreamProblem
+impl core::marker::Freeze for rich_record::audio::StreamProblem
+impl core::marker::Send for rich_record::audio::StreamProblem
+impl core::marker::Sync for rich_record::audio::StreamProblem
+impl core::marker::Unpin for rich_record::audio::StreamProblem
+impl core::marker::UnsafeUnpin for rich_record::audio::StreamProblem
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::audio::StreamProblem
+impl core::panic::unwind_safe::UnwindSafe for rich_record::audio::StreamProblem
+#[non_exhaustive] pub struct rich_record::audio::Audio
 pub rich_record::audio::Audio::channels: u16
 pub rich_record::audio::Audio::offset: f64
 pub rich_record::audio::Audio::rate: u32
@@ -22,128 +52,41 @@ impl core::marker::Unpin for rich_record::audio::Audio
 impl core::marker::UnsafeUnpin for rich_record::audio::Audio
 impl core::panic::unwind_safe::RefUnwindSafe for rich_record::audio::Audio
 impl core::panic::unwind_safe::UnwindSafe for rich_record::audio::Audio
-pub struct rich_record::audio::Span
-pub rich_record::audio::Span::at: f64
-pub rich_record::audio::Span::length: f64
-pub rich_record::audio::Span::wall: std::time::SystemTime
-impl core::clone::Clone for rich_record::audio::Span
-pub fn rich_record::audio::Span::clone(&self) -> rich_record::audio::Span
-impl core::cmp::PartialEq for rich_record::audio::Span
-pub fn rich_record::audio::Span::eq(&self, &rich_record::audio::Span) -> bool
-impl core::fmt::Debug for rich_record::audio::Span
-pub fn rich_record::audio::Span::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for rich_record::audio::Span
-impl core::marker::StructuralPartialEq for rich_record::audio::Span
-impl core::marker::Freeze for rich_record::audio::Span
-impl core::marker::Send for rich_record::audio::Span
-impl core::marker::Sync for rich_record::audio::Span
-impl core::marker::Unpin for rich_record::audio::Span
-impl core::marker::UnsafeUnpin for rich_record::audio::Span
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::audio::Span
-impl core::panic::unwind_safe::UnwindSafe for rich_record::audio::Span
-pub struct rich_record::audio::Stream
-pub rich_record::audio::Stream::channels: u16
-pub rich_record::audio::Stream::rate: u32
-pub rich_record::audio::Stream::samples: alloc::vec::Vec<f32>
-pub rich_record::audio::Stream::start: std::time::SystemTime
-impl rich_record::audio::Stream
-pub fn rich_record::audio::Stream::parse(&[u8]) -> core::option::Option<rich_record::audio::Stream>
-pub fn rich_record::audio::Stream::to_bytes(&self) -> alloc::vec::Vec<u8>
-impl core::clone::Clone for rich_record::audio::Stream
-pub fn rich_record::audio::Stream::clone(&self) -> rich_record::audio::Stream
-impl core::cmp::PartialEq for rich_record::audio::Stream
-pub fn rich_record::audio::Stream::eq(&self, &rich_record::audio::Stream) -> bool
-impl core::fmt::Debug for rich_record::audio::Stream
-pub fn rich_record::audio::Stream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_record::audio::Stream
-impl core::marker::Freeze for rich_record::audio::Stream
-impl core::marker::Send for rich_record::audio::Stream
-impl core::marker::Sync for rich_record::audio::Stream
-impl core::marker::Unpin for rich_record::audio::Stream
-impl core::marker::UnsafeUnpin for rich_record::audio::Stream
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::audio::Stream
-impl core::panic::unwind_safe::UnwindSafe for rich_record::audio::Stream
 pub const rich_record::audio::ENV: &str
 pub const rich_record::audio::HEADER: usize
 pub const rich_record::audio::MAGIC: &[u8; 8]
-pub fn rich_record::audio::compose(&[rich_record::audio::Stream], &[rich_record::audio::Span], f64) -> core::option::Option<rich_record::audio::Audio>
-pub fn rich_record::audio::read_dir(&std::path::Path) -> alloc::vec::Vec<rich_record::audio::Stream>
-pub mod rich_record::graphics
-pub struct rich_record::graphics::Image
-impl rich_record::graphics::Image
-pub fn rich_record::graphics::Image::gif(alloc::vec::Vec<u8>) -> core::option::Option<rich_record::graphics::Image>
-pub fn rich_record::graphics::Image::height(&self) -> u32
-pub fn rich_record::graphics::Image::pixels(&self) -> core::option::Option<alloc::vec::Vec<u8>>
-pub fn rich_record::graphics::Image::png(alloc::vec::Vec<u8>) -> core::option::Option<rich_record::graphics::Image>
-pub fn rich_record::graphics::Image::rgba(u32, u32, &[u8]) -> core::option::Option<rich_record::graphics::Image>
-pub fn rich_record::graphics::Image::width(&self) -> u32
-impl core::cmp::Eq for rich_record::graphics::Image
-impl core::cmp::PartialEq for rich_record::graphics::Image
-pub fn rich_record::graphics::Image::eq(&self, &rich_record::graphics::Image) -> bool
-impl core::fmt::Debug for rich_record::graphics::Image
-pub fn rich_record::graphics::Image::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Freeze for rich_record::graphics::Image
-impl core::marker::Send for rich_record::graphics::Image
-impl core::marker::Sync for rich_record::graphics::Image
-impl core::marker::Unpin for rich_record::graphics::Image
-impl core::marker::UnsafeUnpin for rich_record::graphics::Image
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::graphics::Image
-impl core::panic::unwind_safe::UnwindSafe for rich_record::graphics::Image
-pub struct rich_record::graphics::Tile
-pub rich_record::graphics::Tile::below_text: bool
-pub rich_record::graphics::Tile::column: u16
-pub rich_record::graphics::Tile::columns: u16
-pub rich_record::graphics::Tile::image: alloc::sync::Arc<rich_record::graphics::Image>
-pub rich_record::graphics::Tile::row: u16
-pub rich_record::graphics::Tile::rows: u16
-pub rich_record::graphics::Tile::source: [f32; 4]
-impl core::clone::Clone for rich_record::graphics::Tile
-pub fn rich_record::graphics::Tile::clone(&self) -> rich_record::graphics::Tile
-impl core::cmp::Eq for rich_record::graphics::Tile
-impl core::cmp::PartialEq for rich_record::graphics::Tile
-pub fn rich_record::graphics::Tile::eq(&self, &rich_record::graphics::Tile) -> bool
-impl core::fmt::Debug for rich_record::graphics::Tile
-pub fn rich_record::graphics::Tile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_record::graphics::Tile
-pub fn rich_record::graphics::Tile::hash<H: core::hash::Hasher>(&self, &mut H)
-impl core::marker::Freeze for rich_record::graphics::Tile
-impl core::marker::Send for rich_record::graphics::Tile
-impl core::marker::Sync for rich_record::graphics::Tile
-impl core::marker::Unpin for rich_record::graphics::Tile
-impl core::marker::UnsafeUnpin for rich_record::graphics::Tile
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::graphics::Tile
-impl core::panic::unwind_safe::UnwindSafe for rich_record::graphics::Tile
-pub const rich_record::graphics::CELL_PIXELS: (u32, u32)
-pub const rich_record::graphics::MAX_IMAGE_PIXELS: u64
-pub const rich_record::graphics::PLACEHOLDER: char
-pub fn rich_record::graphics::base64_decode(&[u8]) -> core::option::Option<alloc::vec::Vec<u8>>
-pub fn rich_record::graphics::decode_sixel(&[u8]) -> core::option::Option<rich_record::graphics::Image>
+pub const rich_record::audio::MAX_CHANNELS: u16
+pub const rich_record::audio::MAX_SOUND_BYTES: u64
+pub const rich_record::audio::MAX_TRACK_SAMPLES: usize
+pub const rich_record::audio::SAMPLE_RATES: core::ops::range::RangeInclusive<u32>
 pub mod rich_record::keyboard
-pub enum rich_record::keyboard::Event
-pub rich_record::keyboard::Event::Press
-pub rich_record::keyboard::Event::Release
-pub rich_record::keyboard::Event::Repeat
-impl core::clone::Clone for rich_record::keyboard::Event
-pub fn rich_record::keyboard::Event::clone(&self) -> rich_record::keyboard::Event
-impl core::cmp::Eq for rich_record::keyboard::Event
-impl core::cmp::PartialEq for rich_record::keyboard::Event
-pub fn rich_record::keyboard::Event::eq(&self, &rich_record::keyboard::Event) -> bool
-impl core::fmt::Debug for rich_record::keyboard::Event
-pub fn rich_record::keyboard::Event::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for rich_record::keyboard::Event
-impl core::marker::StructuralPartialEq for rich_record::keyboard::Event
-impl core::marker::Freeze for rich_record::keyboard::Event
-impl core::marker::Send for rich_record::keyboard::Event
-impl core::marker::Sync for rich_record::keyboard::Event
-impl core::marker::Unpin for rich_record::keyboard::Event
-impl core::marker::UnsafeUnpin for rich_record::keyboard::Event
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::keyboard::Event
-impl core::panic::unwind_safe::UnwindSafe for rich_record::keyboard::Event
+pub enum rich_record::keyboard::KeyEvent
+pub rich_record::keyboard::KeyEvent::Press
+pub rich_record::keyboard::KeyEvent::Release
+pub rich_record::keyboard::KeyEvent::Repeat
+impl core::clone::Clone for rich_record::keyboard::KeyEvent
+pub fn rich_record::keyboard::KeyEvent::clone(&self) -> rich_record::keyboard::KeyEvent
+impl core::cmp::Eq for rich_record::keyboard::KeyEvent
+impl core::cmp::PartialEq for rich_record::keyboard::KeyEvent
+pub fn rich_record::keyboard::KeyEvent::eq(&self, &rich_record::keyboard::KeyEvent) -> bool
+impl core::fmt::Debug for rich_record::keyboard::KeyEvent
+pub fn rich_record::keyboard::KeyEvent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::keyboard::KeyEvent
+pub fn rich_record::keyboard::KeyEvent::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for rich_record::keyboard::KeyEvent
+impl core::marker::StructuralPartialEq for rich_record::keyboard::KeyEvent
+impl core::marker::Freeze for rich_record::keyboard::KeyEvent
+impl core::marker::Send for rich_record::keyboard::KeyEvent
+impl core::marker::Sync for rich_record::keyboard::KeyEvent
+impl core::marker::Unpin for rich_record::keyboard::KeyEvent
+impl core::marker::UnsafeUnpin for rich_record::keyboard::KeyEvent
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::keyboard::KeyEvent
+impl core::panic::unwind_safe::UnwindSafe for rich_record::keyboard::KeyEvent
 pub enum rich_record::keyboard::Press
 pub rich_record::keyboard::Press::Char(char)
 pub rich_record::keyboard::Press::Key(rich_record::tape::Key)
 impl rich_record::keyboard::Press
-pub fn rich_record::keyboard::Press::bytes(self, rich_record::keyboard::Event, u8) -> core::option::Option<alloc::string::String>
+pub fn rich_record::keyboard::Press::bytes(self, rich_record::keyboard::KeyEvent, rich_record::terminal::KeyboardFlags) -> core::option::Option<alloc::string::String>
 pub fn rich_record::keyboard::Press::label(self) -> alloc::string::String
 pub fn rich_record::keyboard::Press::legacy(self) -> alloc::string::String
 pub fn rich_record::keyboard::Press::parse(&str) -> core::option::Option<rich_record::keyboard::Press>
@@ -154,6 +97,8 @@ impl core::cmp::PartialEq for rich_record::keyboard::Press
 pub fn rich_record::keyboard::Press::eq(&self, &rich_record::keyboard::Press) -> bool
 impl core::fmt::Debug for rich_record::keyboard::Press
 pub fn rich_record::keyboard::Press::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::keyboard::Press
+pub fn rich_record::keyboard::Press::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for rich_record::keyboard::Press
 impl core::marker::StructuralPartialEq for rich_record::keyboard::Press
 impl core::marker::Freeze for rich_record::keyboard::Press
@@ -163,425 +108,204 @@ impl core::marker::Unpin for rich_record::keyboard::Press
 impl core::marker::UnsafeUnpin for rich_record::keyboard::Press
 impl core::panic::unwind_safe::RefUnwindSafe for rich_record::keyboard::Press
 impl core::panic::unwind_safe::UnwindSafe for rich_record::keyboard::Press
-pub const rich_record::keyboard::ALL_AS_ESCAPES: u8
-pub const rich_record::keyboard::DISAMBIGUATE: u8
-pub const rich_record::keyboard::REPORT_EVENTS: u8
 pub mod rich_record::record
-pub enum rich_record::record::Problem
-pub rich_record::record::Problem::Differs
-pub rich_record::record::Problem::Differs::diff: alloc::string::String
-pub rich_record::record::Problem::Differs::name: alloc::string::String
-pub rich_record::record::Problem::Orphaned
-pub rich_record::record::Problem::Orphaned::name: alloc::string::String
-impl core::clone::Clone for rich_record::record::Problem
-pub fn rich_record::record::Problem::clone(&self) -> rich_record::record::Problem
-impl core::cmp::Eq for rich_record::record::Problem
-impl core::cmp::PartialEq for rich_record::record::Problem
-pub fn rich_record::record::Problem::eq(&self, &rich_record::record::Problem) -> bool
-impl core::fmt::Debug for rich_record::record::Problem
-pub fn rich_record::record::Problem::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for rich_record::record::Problem
-pub fn rich_record::record::Problem::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_record::record::Problem
-impl core::marker::Freeze for rich_record::record::Problem
-impl core::marker::Send for rich_record::record::Problem
-impl core::marker::Sync for rich_record::record::Problem
-impl core::marker::Unpin for rich_record::record::Problem
-impl core::marker::UnsafeUnpin for rich_record::record::Problem
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::record::Problem
-impl core::panic::unwind_safe::UnwindSafe for rich_record::record::Problem
-pub struct rich_record::record::Formats
-pub rich_record::record::Formats::apng: bool
-pub rich_record::record::Formats::cast: bool
-pub rich_record::record::Formats::gif: bool
-pub rich_record::record::Formats::html: bool
-pub rich_record::record::Formats::mp4: bool
-pub rich_record::record::Formats::png: bool
-pub rich_record::record::Formats::svg: bool
-impl rich_record::record::Formats
-pub const rich_record::record::Formats::ALL: rich_record::record::Formats
-pub const rich_record::record::Formats::DEFAULT: rich_record::record::Formats
-pub const rich_record::record::Formats::NONE: rich_record::record::Formats
-pub const rich_record::record::Formats::NO_VIDEO: rich_record::record::Formats
-pub fn rich_record::record::Formats::contains(self, rich_record::tape::Format) -> bool
-pub fn rich_record::record::Formats::intersect(self, rich_record::record::Formats) -> rich_record::record::Formats
-pub fn rich_record::record::Formats::set(&mut self, rich_record::tape::Format, bool)
-impl core::clone::Clone for rich_record::record::Formats
-pub fn rich_record::record::Formats::clone(&self) -> rich_record::record::Formats
-impl core::cmp::Eq for rich_record::record::Formats
-impl core::cmp::PartialEq for rich_record::record::Formats
-pub fn rich_record::record::Formats::eq(&self, &rich_record::record::Formats) -> bool
-impl core::fmt::Debug for rich_record::record::Formats
-pub fn rich_record::record::Formats::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for rich_record::record::Formats
-impl core::marker::StructuralPartialEq for rich_record::record::Formats
-impl core::marker::Freeze for rich_record::record::Formats
-impl core::marker::Send for rich_record::record::Formats
-impl core::marker::Sync for rich_record::record::Formats
-impl core::marker::Unpin for rich_record::record::Formats
-impl core::marker::UnsafeUnpin for rich_record::record::Formats
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::record::Formats
-impl core::panic::unwind_safe::UnwindSafe for rich_record::record::Formats
-pub struct rich_record::record::Options
-pub rich_record::record::Options::audio: bool
-pub rich_record::record::Options::bin_dir: core::option::Option<std::path::PathBuf>
-pub rich_record::record::Options::frame_rate: core::option::Option<f64>
-pub rich_record::record::Options::repo: core::option::Option<std::path::PathBuf>
-pub rich_record::record::Options::theme: rich_record::screen::Theme
-impl core::clone::Clone for rich_record::record::Options
-pub fn rich_record::record::Options::clone(&self) -> rich_record::record::Options
-impl core::default::Default for rich_record::record::Options
-pub fn rich_record::record::Options::default() -> rich_record::record::Options
-impl core::fmt::Debug for rich_record::record::Options
-pub fn rich_record::record::Options::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Freeze for rich_record::record::Options
-impl core::marker::Send for rich_record::record::Options
-impl core::marker::Sync for rich_record::record::Options
-impl core::marker::Unpin for rich_record::record::Options
-impl core::marker::UnsafeUnpin for rich_record::record::Options
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::record::Options
-impl core::panic::unwind_safe::UnwindSafe for rich_record::record::Options
-pub struct rich_record::record::Presentation
-pub rich_record::record::Presentation::caption: core::option::Option<alloc::string::String>
-pub rich_record::record::Presentation::font_size: u16
-pub rich_record::record::Presentation::key_overlay: bool
-pub rich_record::record::Presentation::window: bool
-impl core::clone::Clone for rich_record::record::Presentation
-pub fn rich_record::record::Presentation::clone(&self) -> rich_record::record::Presentation
-impl core::cmp::Eq for rich_record::record::Presentation
-impl core::cmp::PartialEq for rich_record::record::Presentation
-pub fn rich_record::record::Presentation::eq(&self, &rich_record::record::Presentation) -> bool
-impl core::default::Default for rich_record::record::Presentation
-pub fn rich_record::record::Presentation::default() -> Self
-impl core::fmt::Debug for rich_record::record::Presentation
-pub fn rich_record::record::Presentation::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_record::record::Presentation
-impl core::marker::Freeze for rich_record::record::Presentation
-impl core::marker::Send for rich_record::record::Presentation
-impl core::marker::Sync for rich_record::record::Presentation
-impl core::marker::Unpin for rich_record::record::Presentation
-impl core::marker::UnsafeUnpin for rich_record::record::Presentation
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::record::Presentation
-impl core::panic::unwind_safe::UnwindSafe for rich_record::record::Presentation
-pub struct rich_record::record::Recording
-pub rich_record::record::Recording::audio: core::option::Option<rich_record::audio::Audio>
-pub rich_record::record::Recording::columns: u16
-pub rich_record::record::Recording::frame_rate: f64
-pub rich_record::record::Recording::masks: alloc::vec::Vec<(fancy_regex::Regex, alloc::string::String)>
-pub rich_record::record::Recording::outputs: alloc::vec::Vec<rich_record::tape::Output>
-pub rich_record::record::Recording::presentation: rich_record::record::Presentation
-pub rich_record::record::Recording::rows: u16
-pub rich_record::record::Recording::shots: alloc::vec::Vec<(alloc::string::String, rich_record::screen::Snapshot)>
-pub rich_record::record::Recording::timeline: rich_record::session::Timeline
-pub rich_record::record::Recording::title: alloc::string::String
-impl rich_record::record::Recording
-pub fn rich_record::record::Recording::default_formats(&self) -> rich_record::record::Formats
-pub fn rich_record::record::Recording::formats(&self, rich_record::record::Formats) -> rich_record::record::Formats
-pub fn rich_record::record::Recording::output_path(&self, rich_record::tape::Format, &str) -> alloc::string::String
-pub fn rich_record::record::Recording::text_grid(&self, &rich_record::screen::Snapshot) -> alloc::string::String
-impl core::clone::Clone for rich_record::record::Recording
-pub fn rich_record::record::Recording::clone(&self) -> rich_record::record::Recording
-impl core::fmt::Debug for rich_record::record::Recording
-pub fn rich_record::record::Recording::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Freeze for rich_record::record::Recording
-impl core::marker::Send for rich_record::record::Recording
-impl core::marker::Sync for rich_record::record::Recording
-impl core::marker::Unpin for rich_record::record::Recording
-impl core::marker::UnsafeUnpin for rich_record::record::Recording
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::record::Recording
-impl core::panic::unwind_safe::UnwindSafe for rich_record::record::Recording
-pub struct rich_record::record::Skipped
-pub rich_record::record::Skipped::format: rich_record::tape::Format
-pub rich_record::record::Skipped::path: std::path::PathBuf
-pub rich_record::record::Skipped::reason: alloc::string::String
-impl core::clone::Clone for rich_record::record::Skipped
-pub fn rich_record::record::Skipped::clone(&self) -> rich_record::record::Skipped
-impl core::cmp::Eq for rich_record::record::Skipped
-impl core::cmp::PartialEq for rich_record::record::Skipped
-pub fn rich_record::record::Skipped::eq(&self, &rich_record::record::Skipped) -> bool
-impl core::fmt::Debug for rich_record::record::Skipped
-pub fn rich_record::record::Skipped::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_record::record::Skipped
-impl core::marker::Freeze for rich_record::record::Skipped
-impl core::marker::Send for rich_record::record::Skipped
-impl core::marker::Sync for rich_record::record::Skipped
-impl core::marker::Unpin for rich_record::record::Skipped
-impl core::marker::UnsafeUnpin for rich_record::record::Skipped
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::record::Skipped
-impl core::panic::unwind_safe::UnwindSafe for rich_record::record::Skipped
-pub struct rich_record::record::Written
-pub rich_record::record::Written::formats: rich_record::record::Formats
-pub rich_record::record::Written::paths: alloc::vec::Vec<std::path::PathBuf>
-pub rich_record::record::Written::skipped: alloc::vec::Vec<rich_record::record::Skipped>
-impl rich_record::record::Written
-pub fn rich_record::record::Written::is_complete(&self) -> bool
-impl core::clone::Clone for rich_record::record::Written
-pub fn rich_record::record::Written::clone(&self) -> rich_record::record::Written
-impl core::cmp::Eq for rich_record::record::Written
-impl core::cmp::PartialEq for rich_record::record::Written
-pub fn rich_record::record::Written::eq(&self, &rich_record::record::Written) -> bool
-impl core::fmt::Debug for rich_record::record::Written
-pub fn rich_record::record::Written::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_record::record::Written
-impl core::marker::Freeze for rich_record::record::Written
-impl core::marker::Send for rich_record::record::Written
-impl core::marker::Sync for rich_record::record::Written
-impl core::marker::Unpin for rich_record::record::Written
-impl core::marker::UnsafeUnpin for rich_record::record::Written
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::record::Written
-impl core::panic::unwind_safe::UnwindSafe for rich_record::record::Written
-pub const rich_record::record::FONT_SIZE: u16
+#[non_exhaustive] pub enum rich_record::record::Availability
+pub rich_record::record::Availability::Found
+pub rich_record::record::Availability::Missing
+pub rich_record::record::Availability::NoEncoder
+pub rich_record::record::Availability::Old
+pub rich_record::record::Availability::Old::major: u32
+impl core::clone::Clone for rich_record::record::Availability
+pub fn rich_record::record::Availability::clone(&self) -> rich_record::record::Availability
+impl core::cmp::Eq for rich_record::record::Availability
+impl core::cmp::PartialEq for rich_record::record::Availability
+pub fn rich_record::record::Availability::eq(&self, &rich_record::record::Availability) -> bool
+impl core::fmt::Debug for rich_record::record::Availability
+pub fn rich_record::record::Availability::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::record::Availability
+pub fn rich_record::record::Availability::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for rich_record::record::Availability
+impl core::marker::StructuralPartialEq for rich_record::record::Availability
+impl core::marker::Freeze for rich_record::record::Availability
+impl core::marker::Send for rich_record::record::Availability
+impl core::marker::Sync for rich_record::record::Availability
+impl core::marker::Unpin for rich_record::record::Availability
+impl core::marker::UnsafeUnpin for rich_record::record::Availability
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::record::Availability
+impl core::panic::unwind_safe::UnwindSafe for rich_record::record::Availability
+#[non_exhaustive] pub enum rich_record::record::Purpose
+pub rich_record::record::Purpose::Exec
+pub rich_record::record::Purpose::Mp4
+pub rich_record::record::Purpose::Shell
+impl core::clone::Clone for rich_record::record::Purpose
+pub fn rich_record::record::Purpose::clone(&self) -> rich_record::record::Purpose
+impl core::cmp::Eq for rich_record::record::Purpose
+impl core::cmp::PartialEq for rich_record::record::Purpose
+pub fn rich_record::record::Purpose::eq(&self, &rich_record::record::Purpose) -> bool
+impl core::fmt::Debug for rich_record::record::Purpose
+pub fn rich_record::record::Purpose::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::record::Purpose
+pub fn rich_record::record::Purpose::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for rich_record::record::Purpose
+impl core::marker::StructuralPartialEq for rich_record::record::Purpose
+impl core::marker::Freeze for rich_record::record::Purpose
+impl core::marker::Send for rich_record::record::Purpose
+impl core::marker::Sync for rich_record::record::Purpose
+impl core::marker::Unpin for rich_record::record::Purpose
+impl core::marker::UnsafeUnpin for rich_record::record::Purpose
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::record::Purpose
+impl core::panic::unwind_safe::UnwindSafe for rich_record::record::Purpose
+#[non_exhaustive] pub enum rich_record::record::SkipReason
+pub rich_record::record::SkipReason::EncoderMissing
+pub rich_record::record::SkipReason::FfmpegMissing
+impl core::clone::Clone for rich_record::record::SkipReason
+pub fn rich_record::record::SkipReason::clone(&self) -> rich_record::record::SkipReason
+impl core::cmp::Eq for rich_record::record::SkipReason
+impl core::cmp::PartialEq for rich_record::record::SkipReason
+pub fn rich_record::record::SkipReason::eq(&self, &rich_record::record::SkipReason) -> bool
+impl core::fmt::Debug for rich_record::record::SkipReason
+pub fn rich_record::record::SkipReason::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_record::record::SkipReason
+pub fn rich_record::record::SkipReason::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::record::SkipReason
+pub fn rich_record::record::SkipReason::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for rich_record::record::SkipReason
+impl core::marker::StructuralPartialEq for rich_record::record::SkipReason
+impl core::marker::Freeze for rich_record::record::SkipReason
+impl core::marker::Send for rich_record::record::SkipReason
+impl core::marker::Sync for rich_record::record::SkipReason
+impl core::marker::Unpin for rich_record::record::SkipReason
+impl core::marker::UnsafeUnpin for rich_record::record::SkipReason
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::record::SkipReason
+impl core::panic::unwind_safe::UnwindSafe for rich_record::record::SkipReason
+#[non_exhaustive] pub struct rich_record::record::Requirement
+pub rich_record::record::Requirement::availability: rich_record::record::Availability
+pub rich_record::record::Requirement::program: &'static str
+pub rich_record::record::Requirement::purpose: rich_record::record::Purpose
+impl rich_record::record::Requirement
+pub fn rich_record::record::Requirement::is_met(&self) -> bool
+impl core::clone::Clone for rich_record::record::Requirement
+pub fn rich_record::record::Requirement::clone(&self) -> rich_record::record::Requirement
+impl core::cmp::Eq for rich_record::record::Requirement
+impl core::cmp::PartialEq for rich_record::record::Requirement
+pub fn rich_record::record::Requirement::eq(&self, &rich_record::record::Requirement) -> bool
+impl core::fmt::Debug for rich_record::record::Requirement
+pub fn rich_record::record::Requirement::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_record::record::Requirement
+pub fn rich_record::record::Requirement::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::record::Requirement
+pub fn rich_record::record::Requirement::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for rich_record::record::Requirement
+impl core::marker::Freeze for rich_record::record::Requirement
+impl core::marker::Send for rich_record::record::Requirement
+impl core::marker::Sync for rich_record::record::Requirement
+impl core::marker::Unpin for rich_record::record::Requirement
+impl core::marker::UnsafeUnpin for rich_record::record::Requirement
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::record::Requirement
+impl core::panic::unwind_safe::UnwindSafe for rich_record::record::Requirement
+pub const rich_record::record::EXEC_TIMEOUT: core::time::Duration
 pub const rich_record::record::KEY_REPEAT: (core::time::Duration, core::time::Duration)
-pub fn rich_record::record::check(&rich_record::record::Recording, &std::path::Path) -> alloc::vec::Vec<rich_record::record::Problem>
-pub fn rich_record::record::orphans(&rich_record::record::Recording, &std::path::Path) -> alloc::vec::Vec<alloc::string::String>
-pub fn rich_record::record::record(&rich_record::tape::Tape, &str, &rich_record::record::Options) -> core::result::Result<rich_record::record::Recording, rich_record::tape::TapeError>
-pub fn rich_record::record::stem_allowed(&str) -> bool
-pub fn rich_record::record::warnings(&rich_record::tape::Tape) -> alloc::vec::Vec<alloc::string::String>
-pub fn rich_record::record::wav_path(&rich_record::record::Recording, &str, rich_record::record::Formats, bool) -> core::option::Option<alloc::string::String>
-pub fn rich_record::record::write(&rich_record::record::Recording, &std::path::Path, &str, rich_record::record::Formats, &rich_record::render::raster::Fonts, &rich_record::screen::Theme, core::option::Option<(&std::path::Path, &[u8])>) -> std::io::error::Result<alloc::vec::Vec<std::path::PathBuf>>
-pub fn rich_record::record::write_selected(&rich_record::record::Recording, &std::path::Path, &str, rich_record::record::Formats, &rich_record::render::raster::Fonts, &rich_record::screen::Theme, core::option::Option<(&std::path::Path, &[u8])>) -> std::io::error::Result<rich_record::record::Written>
+pub const rich_record::record::MAX_RUN: core::time::Duration
+pub fn rich_record::record::check(&rich_record::Recording, &std::path::Path) -> alloc::vec::Vec<rich_record::Problem>
+pub fn rich_record::record::is_valid_stem(&str) -> bool
+pub fn rich_record::record::record(&rich_record::Tape, &str, &rich_record::Options) -> core::result::Result<rich_record::Recording, rich_record::RecordError>
+pub fn rich_record::record::requirements(&rich_record::Tape, &rich_record::WriteOptions) -> alloc::vec::Vec<rich_record::record::Requirement>
+pub fn rich_record::record::write(&rich_record::Recording, &std::path::Path, &rich_record::WriteOptions) -> core::result::Result<rich_record::Written, rich_record::WriteError>
 pub mod rich_record::render
-pub mod rich_record::render::cast
-pub fn rich_record::render::cast::cast(&rich_record::session::Timeline, u16, u16, &str, &rich_record::screen::Theme) -> alloc::string::String
-pub fn rich_record::render::cast::repaint(&rich_record::screen::Snapshot, &rich_record::screen::Theme) -> alloc::string::String
-pub mod rich_record::render::emoji
-pub struct rich_record::render::emoji::Bitmap
-pub rich_record::render::emoji::Bitmap::rgba: alloc::vec::Vec<[u8; 4]>
-pub rich_record::render::emoji::Bitmap::side: usize
-impl core::marker::Freeze for rich_record::render::emoji::Bitmap
-impl core::marker::Send for rich_record::render::emoji::Bitmap
-impl core::marker::Sync for rich_record::render::emoji::Bitmap
-impl core::marker::Unpin for rich_record::render::emoji::Bitmap
-impl core::marker::UnsafeUnpin for rich_record::render::emoji::Bitmap
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::render::emoji::Bitmap
-impl core::panic::unwind_safe::UnwindSafe for rich_record::render::emoji::Bitmap
-pub struct rich_record::render::emoji::Emoji
-impl rich_record::render::emoji::Emoji
-pub fn rich_record::render::emoji::Emoji::has(&self, char) -> bool
-pub fn rich_record::render::emoji::Emoji::render(&self, &str, usize) -> core::option::Option<alloc::sync::Arc<rich_record::render::emoji::Bitmap>>
-impl core::default::Default for rich_record::render::emoji::Emoji
-pub fn rich_record::render::emoji::Emoji::default() -> Self
-impl !core::marker::Freeze for rich_record::render::emoji::Emoji
-impl core::marker::Send for rich_record::render::emoji::Emoji
-impl core::marker::Sync for rich_record::render::emoji::Emoji
-impl core::marker::Unpin for rich_record::render::emoji::Emoji
-impl core::marker::UnsafeUnpin for rich_record::render::emoji::Emoji
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::render::emoji::Emoji
-impl core::panic::unwind_safe::UnwindSafe for rich_record::render::emoji::Emoji
-pub mod rich_record::render::html
-pub fn rich_record::render::html::page(&rich_record::render::Look<'_>, &[(alloc::string::String, rich_record::screen::Snapshot)], &rich_record::session::Timeline, &rich_record::screen::Theme, bool) -> alloc::string::String
-pub mod rich_record::render::png
-pub enum rich_record::render::png::PngError
-pub rich_record::render::png::PngError::BadSize(alloc::string::String)
-pub rich_record::render::png::PngError::TooLarge
-pub rich_record::render::png::PngError::TooLarge::height: usize
-pub rich_record::render::png::PngError::TooLarge::width: usize
-impl core::clone::Clone for rich_record::render::png::PngError
-pub fn rich_record::render::png::PngError::clone(&self) -> rich_record::render::png::PngError
-impl core::cmp::Eq for rich_record::render::png::PngError
-impl core::cmp::PartialEq for rich_record::render::png::PngError
-pub fn rich_record::render::png::PngError::eq(&self, &rich_record::render::png::PngError) -> bool
-impl core::error::Error for rich_record::render::png::PngError
-impl core::fmt::Debug for rich_record::render::png::PngError
-pub fn rich_record::render::png::PngError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for rich_record::render::png::PngError
-pub fn rich_record::render::png::PngError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_record::render::png::PngError
-impl core::marker::Freeze for rich_record::render::png::PngError
-impl core::marker::Send for rich_record::render::png::PngError
-impl core::marker::Sync for rich_record::render::png::PngError
-impl core::marker::Unpin for rich_record::render::png::PngError
-impl core::marker::UnsafeUnpin for rich_record::render::png::PngError
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::render::png::PngError
-impl core::panic::unwind_safe::UnwindSafe for rich_record::render::png::PngError
-pub struct rich_record::render::png::PngOptions<'a>
-pub rich_record::render::png::PngOptions::caption: core::option::Option<&'a str>
-pub rich_record::render::png::PngOptions::columns: core::option::Option<usize>
-pub rich_record::render::png::PngOptions::size: f32
-pub rich_record::render::png::PngOptions::theme: rich_record::screen::Theme
-pub rich_record::render::png::PngOptions::title: &'a str
-pub rich_record::render::png::PngOptions::window: bool
-impl core::default::Default for rich_record::render::png::PngOptions<'_>
-pub fn rich_record::render::png::PngOptions<'_>::default() -> Self
-impl<'a> core::clone::Clone for rich_record::render::png::PngOptions<'a>
-pub fn rich_record::render::png::PngOptions<'a>::clone(&self) -> rich_record::render::png::PngOptions<'a>
-impl<'a> core::fmt::Debug for rich_record::render::png::PngOptions<'a>
-pub fn rich_record::render::png::PngOptions<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<'a> core::marker::Freeze for rich_record::render::png::PngOptions<'a>
-impl<'a> core::marker::Send for rich_record::render::png::PngOptions<'a>
-impl<'a> core::marker::Sync for rich_record::render::png::PngOptions<'a>
-impl<'a> core::marker::Unpin for rich_record::render::png::PngOptions<'a>
-impl<'a> core::marker::UnsafeUnpin for rich_record::render::png::PngOptions<'a>
-impl<'a> core::panic::unwind_safe::RefUnwindSafe for rich_record::render::png::PngOptions<'a>
-impl<'a> core::panic::unwind_safe::UnwindSafe for rich_record::render::png::PngOptions<'a>
-pub fn rich_record::render::png::frame_canvas(&rich_ext::frame::Frame, &rich_record::render::raster::Fonts, &rich_record::render::png::PngOptions<'_>) -> core::result::Result<rich_record::render::raster::Canvas, rich_record::render::png::PngError>
-pub fn rich_record::render::png::frame_png(&rich_ext::frame::Frame, &rich_record::render::raster::Fonts, &rich_record::render::png::PngOptions<'_>) -> core::result::Result<alloc::vec::Vec<u8>, rich_record::render::png::PngError>
-pub fn rich_record::render::png::image_size(&rich_ext::frame::Frame, &rich_record::render::raster::Fonts, &rich_record::render::png::PngOptions<'_>) -> (usize, usize)
-pub fn rich_record::render::png::segments_png(&[rich::segment::Segment], &rich_record::render::raster::Fonts, &rich_record::render::png::PngOptions<'_>) -> core::result::Result<alloc::vec::Vec<u8>, rich_record::render::png::PngError>
-pub fn rich_record::render::png::snapshot(&rich_ext::frame::Frame, &rich_record::render::png::PngOptions<'_>) -> rich_record::screen::Snapshot
-pub mod rich_record::render::raster
-pub struct rich_record::render::raster::Apng<W: std::io::Write>
-impl<W: std::io::Write> rich_record::render::raster::Apng<W>
-pub fn rich_record::render::raster::Apng<W>::finish(self) -> std::io::error::Result<()>
-pub fn rich_record::render::raster::Apng<W>::start(W, usize, usize, usize) -> std::io::error::Result<rich_record::render::raster::Apng<W>>
-pub fn rich_record::render::raster::Apng<W>::write(&mut self, &rich_record::render::raster::Canvas, f64) -> std::io::error::Result<()>
-impl<W> core::marker::Freeze for rich_record::render::raster::Apng<W> where W: core::marker::Freeze
-impl<W> core::marker::Send for rich_record::render::raster::Apng<W> where W: core::marker::Send
-impl<W> core::marker::Sync for rich_record::render::raster::Apng<W> where W: core::marker::Sync
-impl<W> core::marker::Unpin for rich_record::render::raster::Apng<W> where W: core::marker::Unpin
-impl<W> core::marker::UnsafeUnpin for rich_record::render::raster::Apng<W> where W: core::marker::UnsafeUnpin
-impl<W> core::panic::unwind_safe::RefUnwindSafe for rich_record::render::raster::Apng<W> where W: core::panic::unwind_safe::RefUnwindSafe
-impl<W> core::panic::unwind_safe::UnwindSafe for rich_record::render::raster::Apng<W> where W: core::panic::unwind_safe::UnwindSafe
-pub struct rich_record::render::raster::Canvas
-pub rich_record::render::raster::Canvas::height: usize
-pub rich_record::render::raster::Canvas::pixels: alloc::vec::Vec<u8>
-pub rich_record::render::raster::Canvas::width: usize
-impl rich_record::render::raster::Canvas
-pub fn rich_record::render::raster::Canvas::fill_circle(&mut self, f64, f64, f64, rich_record::screen::Rgb)
-pub fn rich_record::render::raster::Canvas::fill_rect(&mut self, i64, i64, i64, i64, rich_record::screen::Rgb)
-pub fn rich_record::render::raster::Canvas::fill_rounded(&mut self, f64, f64, f64, f64, f64, rich_record::screen::Rgb)
-pub fn rich_record::render::raster::Canvas::new(usize, usize, rich_record::screen::Rgb) -> rich_record::render::raster::Canvas
-pub fn rich_record::render::raster::Canvas::paste(&mut self, &rich_record::render::raster::Canvas, usize, usize)
-pub fn rich_record::render::raster::Canvas::png(&self) -> alloc::vec::Vec<u8>
-impl core::clone::Clone for rich_record::render::raster::Canvas
-pub fn rich_record::render::raster::Canvas::clone(&self) -> rich_record::render::raster::Canvas
-impl core::cmp::Eq for rich_record::render::raster::Canvas
-impl core::cmp::PartialEq for rich_record::render::raster::Canvas
-pub fn rich_record::render::raster::Canvas::eq(&self, &rich_record::render::raster::Canvas) -> bool
-impl core::fmt::Debug for rich_record::render::raster::Canvas
-pub fn rich_record::render::raster::Canvas::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_record::render::raster::Canvas
-impl core::marker::Freeze for rich_record::render::raster::Canvas
-impl core::marker::Send for rich_record::render::raster::Canvas
-impl core::marker::Sync for rich_record::render::raster::Canvas
-impl core::marker::Unpin for rich_record::render::raster::Canvas
-impl core::marker::UnsafeUnpin for rich_record::render::raster::Canvas
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::render::raster::Canvas
-impl core::panic::unwind_safe::UnwindSafe for rich_record::render::raster::Canvas
-pub struct rich_record::render::raster::Fonts
-impl rich_record::render::raster::Fonts
-pub fn rich_record::render::raster::Fonts::embedded() -> rich_record::render::raster::Fonts
-pub fn rich_record::render::raster::Fonts::load(alloc::vec::Vec<u8>) -> core::result::Result<rich_record::render::raster::Fonts, alloc::string::String>
-impl core::default::Default for rich_record::render::raster::Fonts
-pub fn rich_record::render::raster::Fonts::default() -> Self
-impl !core::marker::Freeze for rich_record::render::raster::Fonts
-impl core::marker::Send for rich_record::render::raster::Fonts
-impl core::marker::Sync for rich_record::render::raster::Fonts
-impl core::marker::Unpin for rich_record::render::raster::Fonts
-impl core::marker::UnsafeUnpin for rich_record::render::raster::Fonts
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::render::raster::Fonts
-impl core::panic::unwind_safe::UnwindSafe for rich_record::render::raster::Fonts
-pub struct rich_record::render::raster::Frame<'a>
-pub rich_record::render::raster::Frame::caption: core::option::Option<&'a str>
-pub rich_record::render::raster::Frame::key: core::option::Option<&'a str>
-pub rich_record::render::raster::Frame::size: f32
-pub rich_record::render::raster::Frame::title: &'a str
-pub rich_record::render::raster::Frame::window: bool
-impl<'a> core::clone::Clone for rich_record::render::raster::Frame<'a>
-pub fn rich_record::render::raster::Frame<'a>::clone(&self) -> rich_record::render::raster::Frame<'a>
-impl<'a> core::fmt::Debug for rich_record::render::raster::Frame<'a>
-pub fn rich_record::render::raster::Frame<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<'a> core::marker::Freeze for rich_record::render::raster::Frame<'a>
-impl<'a> core::marker::Send for rich_record::render::raster::Frame<'a>
-impl<'a> core::marker::Sync for rich_record::render::raster::Frame<'a>
-impl<'a> core::marker::Unpin for rich_record::render::raster::Frame<'a>
-impl<'a> core::marker::UnsafeUnpin for rich_record::render::raster::Frame<'a>
-impl<'a> core::panic::unwind_safe::RefUnwindSafe for rich_record::render::raster::Frame<'a>
-impl<'a> core::panic::unwind_safe::UnwindSafe for rich_record::render::raster::Frame<'a>
-pub const rich_record::render::raster::MAX_PIXELS: usize
-pub fn rich_record::render::raster::apng(&[(rich_record::render::raster::Canvas, f64)], impl std::io::Write) -> std::io::error::Result<()>
-pub fn rich_record::render::raster::gif(&[(rich_record::render::raster::Canvas, f64)], impl std::io::Write) -> std::io::error::Result<()>
-pub fn rich_record::render::raster::gif_streamed(usize, usize, impl core::ops::function::FnMut(&mut rich_record::render::raster::Sink<'_>) -> std::io::error::Result<()>, impl std::io::Write) -> std::io::error::Result<()>
-pub fn rich_record::render::raster::render(&rich_record::screen::Snapshot, &rich_record::screen::Theme, &rich_record::render::raster::Fonts, &rich_record::render::raster::Frame<'_>) -> rich_record::render::raster::Canvas
-pub fn rich_record::render::raster::size(usize, usize, &rich_record::render::raster::Fonts, &rich_record::render::raster::Frame<'_>) -> (usize, usize)
-pub type rich_record::render::raster::Sink<'a> = (dyn core::ops::function::FnMut(rich_record::render::raster::Canvas, f64) -> std::io::error::Result<()> + 'a)
-pub mod rich_record::render::svg
-pub struct rich_record::render::svg::Look<'a>
-pub rich_record::render::svg::Look::caption: core::option::Option<&'a str>
-pub rich_record::render::svg::Look::text_size: f32
-pub rich_record::render::svg::Look::title: &'a str
-pub rich_record::render::svg::Look::window: bool
-impl<'a> rich_record::render::Look<'a>
-pub fn rich_record::render::Look<'a>::window(&'a str) -> rich_record::render::Look<'a>
-impl<'a> core::clone::Clone for rich_record::render::Look<'a>
-pub fn rich_record::render::Look<'a>::clone(&self) -> rich_record::render::Look<'a>
-impl<'a> core::fmt::Debug for rich_record::render::Look<'a>
-pub fn rich_record::render::Look<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<'a> core::marker::Copy for rich_record::render::Look<'a>
-impl<'a> core::marker::Freeze for rich_record::render::Look<'a>
-impl<'a> core::marker::Send for rich_record::render::Look<'a>
-impl<'a> core::marker::Sync for rich_record::render::Look<'a>
-impl<'a> core::marker::Unpin for rich_record::render::Look<'a>
-impl<'a> core::marker::UnsafeUnpin for rich_record::render::Look<'a>
-impl<'a> core::panic::unwind_safe::RefUnwindSafe for rich_record::render::Look<'a>
-impl<'a> core::panic::unwind_safe::UnwindSafe for rich_record::render::Look<'a>
-pub fn rich_record::render::svg::svg(&rich_record::screen::Snapshot, &rich_record::screen::Theme, &rich_record::render::Look<'_>) -> alloc::string::String
-pub mod rich_record::render::video
-pub struct rich_record::render::video::Mp4
-impl rich_record::render::video::Mp4
-pub fn rich_record::render::video::Mp4::finish(self) -> std::io::error::Result<()>
-pub fn rich_record::render::video::Mp4::start(&std::path::Path, usize, usize) -> std::io::error::Result<rich_record::render::video::Mp4>
-pub fn rich_record::render::video::Mp4::start_at(&std::path::Path, usize, usize, f64) -> std::io::error::Result<rich_record::render::video::Mp4>
-pub fn rich_record::render::video::Mp4::start_with_sound(&std::path::Path, usize, usize, f64, core::option::Option<(&std::path::Path, f64)>) -> std::io::error::Result<rich_record::render::video::Mp4>
-pub fn rich_record::render::video::Mp4::write(&mut self, &rich_record::render::raster::Canvas, f64) -> std::io::error::Result<()>
-impl core::ops::drop::Drop for rich_record::render::video::Mp4
-pub fn rich_record::render::video::Mp4::drop(&mut self)
-impl core::marker::Freeze for rich_record::render::video::Mp4
-impl core::marker::Send for rich_record::render::video::Mp4
-impl core::marker::Sync for rich_record::render::video::Mp4
-impl core::marker::Unpin for rich_record::render::video::Mp4
-impl core::marker::UnsafeUnpin for rich_record::render::video::Mp4
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::render::video::Mp4
-impl core::panic::unwind_safe::UnwindSafe for rich_record::render::video::Mp4
-pub struct rich_record::render::video::VideoFrame
-pub rich_record::render::video::VideoFrame::cursor: bool
-pub rich_record::render::video::VideoFrame::frame: usize
-pub rich_record::render::video::VideoFrame::key: core::option::Option<alloc::string::String>
-pub rich_record::render::video::VideoFrame::seconds: f64
-impl rich_record::render::video::VideoFrame
-pub fn rich_record::render::video::VideoFrame::snapshot(&self, &rich_record::session::Timeline) -> rich_record::screen::Snapshot
-impl core::clone::Clone for rich_record::render::video::VideoFrame
-pub fn rich_record::render::video::VideoFrame::clone(&self) -> rich_record::render::video::VideoFrame
-impl core::cmp::PartialEq for rich_record::render::video::VideoFrame
-pub fn rich_record::render::video::VideoFrame::eq(&self, &rich_record::render::video::VideoFrame) -> bool
-impl core::fmt::Debug for rich_record::render::video::VideoFrame
-pub fn rich_record::render::video::VideoFrame::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_record::render::video::VideoFrame
-impl core::marker::Freeze for rich_record::render::video::VideoFrame
-impl core::marker::Send for rich_record::render::video::VideoFrame
-impl core::marker::Sync for rich_record::render::video::VideoFrame
-impl core::marker::Unpin for rich_record::render::video::VideoFrame
-impl core::marker::UnsafeUnpin for rich_record::render::video::VideoFrame
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::render::video::VideoFrame
-impl core::panic::unwind_safe::UnwindSafe for rich_record::render::video::VideoFrame
-pub fn rich_record::render::video::ffmpeg_available() -> bool
-pub fn rich_record::render::video::mp4(&[(rich_record::render::raster::Canvas, f64)], &std::path::Path) -> std::io::error::Result<()>
-pub fn rich_record::render::video::render(&rich_record::session::Timeline, &[rich_record::render::video::VideoFrame], &rich_record::screen::Theme, &rich_record::render::raster::Fonts, &rich_record::render::Look<'_>) -> alloc::vec::Vec<(rich_record::render::raster::Canvas, f64)>
-pub fn rich_record::render::video::render_each(&rich_record::session::Timeline, &[rich_record::render::video::VideoFrame], &rich_record::screen::Theme, &rich_record::render::raster::Fonts, &rich_record::render::Look<'_>, &mut rich_record::render::raster::Sink<'_>) -> std::io::error::Result<()>
-pub fn rich_record::render::video::sample(&rich_record::session::Timeline, f64) -> alloc::vec::Vec<rich_record::render::video::VideoFrame>
-pub fn rich_record::render::video::sample_with(&rich_record::session::Timeline, f64, bool) -> alloc::vec::Vec<rich_record::render::video::VideoFrame>
-pub fn rich_record::render::video::size(&rich_record::session::Timeline, &[rich_record::render::video::VideoFrame], &rich_record::render::raster::Fonts, &rich_record::render::Look<'_>) -> (usize, usize)
-pub struct rich_record::render::Look<'a>
-pub rich_record::render::Look::caption: core::option::Option<&'a str>
+#[non_exhaustive] pub enum rich_record::render::FontError
+pub rich_record::render::FontError::Invalid
+pub rich_record::render::FontError::Invalid::message: alloc::string::String
+impl core::clone::Clone for rich_record::render::FontError
+pub fn rich_record::render::FontError::clone(&self) -> rich_record::render::FontError
+impl core::cmp::Eq for rich_record::render::FontError
+impl core::cmp::PartialEq for rich_record::render::FontError
+pub fn rich_record::render::FontError::eq(&self, &rich_record::render::FontError) -> bool
+impl core::error::Error for rich_record::render::FontError
+impl core::fmt::Debug for rich_record::render::FontError
+pub fn rich_record::render::FontError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_record::render::FontError
+pub fn rich_record::render::FontError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for rich_record::render::FontError
+impl core::marker::Freeze for rich_record::render::FontError
+impl core::marker::Send for rich_record::render::FontError
+impl core::marker::Sync for rich_record::render::FontError
+impl core::marker::Unpin for rich_record::render::FontError
+impl core::marker::UnsafeUnpin for rich_record::render::FontError
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::render::FontError
+impl core::panic::unwind_safe::UnwindSafe for rich_record::render::FontError
+#[non_exhaustive] pub enum rich_record::render::PngError
+pub rich_record::render::PngError::InvalidTextSize
+pub rich_record::render::PngError::InvalidTextSize::size: f32
+pub rich_record::render::PngError::TooLarge
+pub rich_record::render::PngError::TooLarge::height: usize
+pub rich_record::render::PngError::TooLarge::width: usize
+impl core::clone::Clone for rich_record::render::PngError
+pub fn rich_record::render::PngError::clone(&self) -> rich_record::render::PngError
+impl core::cmp::PartialEq for rich_record::render::PngError
+pub fn rich_record::render::PngError::eq(&self, &rich_record::render::PngError) -> bool
+impl core::error::Error for rich_record::render::PngError
+impl core::fmt::Debug for rich_record::render::PngError
+pub fn rich_record::render::PngError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_record::render::PngError
+pub fn rich_record::render::PngError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for rich_record::render::PngError
+impl core::marker::Freeze for rich_record::render::PngError
+impl core::marker::Send for rich_record::render::PngError
+impl core::marker::Sync for rich_record::render::PngError
+impl core::marker::Unpin for rich_record::render::PngError
+impl core::marker::UnsafeUnpin for rich_record::render::PngError
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::render::PngError
+impl core::panic::unwind_safe::UnwindSafe for rich_record::render::PngError
+pub struct rich_record::render::Fonts
+impl rich_record::render::Fonts
+pub fn rich_record::render::Fonts::embedded() -> rich_record::render::Fonts
+pub fn rich_record::render::Fonts::load(alloc::vec::Vec<u8>) -> core::result::Result<rich_record::render::Fonts, rich_record::render::FontError>
+impl core::default::Default for rich_record::render::Fonts
+pub fn rich_record::render::Fonts::default() -> Self
+impl core::fmt::Debug for rich_record::render::Fonts
+pub fn rich_record::render::Fonts::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl !core::marker::Freeze for rich_record::render::Fonts
+impl core::marker::Send for rich_record::render::Fonts
+impl core::marker::Sync for rich_record::render::Fonts
+impl core::marker::Unpin for rich_record::render::Fonts
+impl core::marker::UnsafeUnpin for rich_record::render::Fonts
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::render::Fonts
+impl core::panic::unwind_safe::UnwindSafe for rich_record::render::Fonts
+#[non_exhaustive] pub struct rich_record::render::Look
+pub rich_record::render::Look::caption: core::option::Option<alloc::string::String>
+pub rich_record::render::Look::key_overlay: bool
 pub rich_record::render::Look::text_size: f32
-pub rich_record::render::Look::title: &'a str
+pub rich_record::render::Look::title: alloc::string::String
+pub rich_record::render::Look::video_text_size: f32
 pub rich_record::render::Look::window: bool
-impl<'a> rich_record::render::Look<'a>
-pub fn rich_record::render::Look<'a>::window(&'a str) -> rich_record::render::Look<'a>
-impl<'a> core::clone::Clone for rich_record::render::Look<'a>
-pub fn rich_record::render::Look<'a>::clone(&self) -> rich_record::render::Look<'a>
-impl<'a> core::fmt::Debug for rich_record::render::Look<'a>
-pub fn rich_record::render::Look<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<'a> core::marker::Copy for rich_record::render::Look<'a>
-impl<'a> core::marker::Freeze for rich_record::render::Look<'a>
-impl<'a> core::marker::Send for rich_record::render::Look<'a>
-impl<'a> core::marker::Sync for rich_record::render::Look<'a>
-impl<'a> core::marker::Unpin for rich_record::render::Look<'a>
-impl<'a> core::marker::UnsafeUnpin for rich_record::render::Look<'a>
-impl<'a> core::panic::unwind_safe::RefUnwindSafe for rich_record::render::Look<'a>
-impl<'a> core::panic::unwind_safe::UnwindSafe for rich_record::render::Look<'a>
+impl rich_record::render::Look
+pub fn rich_record::render::Look::caption(self, impl core::convert::Into<alloc::string::String>) -> rich_record::render::Look
+pub fn rich_record::render::Look::key_overlay(self, bool) -> rich_record::render::Look
+pub fn rich_record::render::Look::text_size(self, f32) -> rich_record::render::Look
+pub fn rich_record::render::Look::title(self, impl core::convert::Into<alloc::string::String>) -> rich_record::render::Look
+pub fn rich_record::render::Look::video_text_size(self, f32) -> rich_record::render::Look
+pub fn rich_record::render::Look::window(self, bool) -> rich_record::render::Look
+impl core::clone::Clone for rich_record::render::Look
+pub fn rich_record::render::Look::clone(&self) -> rich_record::render::Look
+impl core::cmp::PartialEq for rich_record::render::Look
+pub fn rich_record::render::Look::eq(&self, &rich_record::render::Look) -> bool
+impl core::default::Default for rich_record::render::Look
+pub fn rich_record::render::Look::default() -> rich_record::render::Look
+impl core::fmt::Debug for rich_record::render::Look
+pub fn rich_record::render::Look::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for rich_record::render::Look
+impl core::marker::Freeze for rich_record::render::Look
+impl core::marker::Send for rich_record::render::Look
+impl core::marker::Sync for rich_record::render::Look
+impl core::marker::Unpin for rich_record::render::Look
+impl core::marker::UnsafeUnpin for rich_record::render::Look
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::render::Look
+impl core::panic::unwind_safe::UnwindSafe for rich_record::render::Look
+pub const rich_record::render::MAX_PIXELS: usize
+pub fn rich_record::render::frame_png(&rich_ext::frame::Frame, core::option::Option<usize>, &rich_record::Theme, &rich_record::render::Fonts, &rich_record::render::Look) -> core::result::Result<alloc::vec::Vec<u8>, rich_record::render::PngError>
+pub fn rich_record::render::segments_png(&[rich::segment::Segment], core::option::Option<usize>, &rich_record::Theme, &rich_record::render::Fonts, &rich_record::render::Look) -> core::result::Result<alloc::vec::Vec<u8>, rich_record::render::PngError>
 pub mod rich_record::screen
-pub struct rich_record::screen::Cell
+#[non_exhaustive] pub struct rich_record::screen::Cell
 pub rich_record::screen::Cell::bg: rich_record::screen::Rgb
 pub rich_record::screen::Cell::bold: bool
 pub rich_record::screen::Cell::fg: rich_record::screen::Rgb
@@ -591,6 +315,7 @@ pub rich_record::screen::Cell::underline: bool
 pub rich_record::screen::Cell::width: u8
 impl rich_record::screen::Cell
 pub fn rich_record::screen::Cell::is_continuation(&self) -> bool
+pub fn rich_record::screen::Cell::new(impl core::convert::Into<alloc::string::String>, u8, rich_record::screen::Rgb, rich_record::screen::Rgb) -> rich_record::screen::Cell
 pub fn rich_record::screen::Cell::same_style(&self, &rich_record::screen::Cell) -> bool
 impl core::clone::Clone for rich_record::screen::Cell
 pub fn rich_record::screen::Cell::clone(&self) -> rich_record::screen::Cell
@@ -609,173 +334,72 @@ impl core::marker::Unpin for rich_record::screen::Cell
 impl core::marker::UnsafeUnpin for rich_record::screen::Cell
 impl core::panic::unwind_safe::RefUnwindSafe for rich_record::screen::Cell
 impl core::panic::unwind_safe::UnwindSafe for rich_record::screen::Cell
-pub struct rich_record::screen::Packed
-impl rich_record::screen::Packed
-pub fn rich_record::screen::Packed::columns(&self) -> usize
-pub fn rich_record::screen::Packed::cursor(&self) -> core::option::Option<(u16, u16)>
-pub fn rich_record::screen::Packed::height(&self) -> usize
-pub fn rich_record::screen::Packed::images(&self) -> &[rich_record::graphics::Tile]
-pub fn rich_record::screen::Packed::pack(&rich_record::screen::Snapshot, core::option::Option<&rich_record::screen::Packed>) -> rich_record::screen::Packed
-pub fn rich_record::screen::Packed::rows(&self) -> &[alloc::sync::Arc<rich_record::screen::PackedRow>]
-pub fn rich_record::screen::Packed::same_screen(&self, &rich_record::screen::Packed) -> bool
-pub fn rich_record::screen::Packed::snapshot(&self) -> rich_record::screen::Snapshot
-impl core::clone::Clone for rich_record::screen::Packed
-pub fn rich_record::screen::Packed::clone(&self) -> rich_record::screen::Packed
-impl core::cmp::Eq for rich_record::screen::Packed
-impl core::cmp::PartialEq for rich_record::screen::Packed
-pub fn rich_record::screen::Packed::eq(&self, &rich_record::screen::Packed) -> bool
-impl core::convert::From<&rich_record::screen::Snapshot> for rich_record::screen::Packed
-pub fn rich_record::screen::Packed::from(&rich_record::screen::Snapshot) -> rich_record::screen::Packed
-impl core::default::Default for rich_record::screen::Packed
-pub fn rich_record::screen::Packed::default() -> rich_record::screen::Packed
-impl core::fmt::Debug for rich_record::screen::Packed
-pub fn rich_record::screen::Packed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_record::screen::Packed
-pub fn rich_record::screen::Packed::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for rich_record::screen::Packed
-impl core::marker::Freeze for rich_record::screen::Packed
-impl core::marker::Send for rich_record::screen::Packed
-impl core::marker::Sync for rich_record::screen::Packed
-impl core::marker::Unpin for rich_record::screen::Packed
-impl core::marker::UnsafeUnpin for rich_record::screen::Packed
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::screen::Packed
-impl core::panic::unwind_safe::UnwindSafe for rich_record::screen::Packed
-pub struct rich_record::screen::PackedRow
-impl rich_record::screen::PackedRow
-pub fn rich_record::screen::PackedRow::cells(&self) -> alloc::vec::Vec<rich_record::screen::Cell>
-impl core::cmp::Eq for rich_record::screen::PackedRow
-impl core::cmp::PartialEq for rich_record::screen::PackedRow
-pub fn rich_record::screen::PackedRow::eq(&self, &rich_record::screen::PackedRow) -> bool
-impl core::fmt::Debug for rich_record::screen::PackedRow
-pub fn rich_record::screen::PackedRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_record::screen::PackedRow
-pub fn rich_record::screen::PackedRow::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for rich_record::screen::PackedRow
-impl core::marker::Freeze for rich_record::screen::PackedRow
-impl core::marker::Send for rich_record::screen::PackedRow
-impl core::marker::Sync for rich_record::screen::PackedRow
-impl core::marker::Unpin for rich_record::screen::PackedRow
-impl core::marker::UnsafeUnpin for rich_record::screen::PackedRow
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::screen::PackedRow
-impl core::panic::unwind_safe::UnwindSafe for rich_record::screen::PackedRow
-pub struct rich_record::screen::Snapshot
-pub rich_record::screen::Snapshot::cursor: core::option::Option<(u16, u16)>
-pub rich_record::screen::Snapshot::images: alloc::vec::Vec<rich_record::graphics::Tile>
-pub rich_record::screen::Snapshot::rows: alloc::vec::Vec<alloc::vec::Vec<rich_record::screen::Cell>>
-impl rich_record::screen::Snapshot
-pub fn rich_record::screen::Snapshot::columns(&self) -> usize
-pub fn rich_record::screen::Snapshot::export_frame(&self, &rich_record::screen::Theme) -> rich_ext::frame::Frame
-pub fn rich_record::screen::Snapshot::from_frame(&rich_ext::frame::Frame, &rich_record::screen::Theme, usize) -> rich_record::screen::Snapshot
-pub fn rich_record::screen::Snapshot::from_screen(&vt100::screen::Screen, &rich_record::screen::Theme) -> rich_record::screen::Snapshot
-pub fn rich_record::screen::Snapshot::text_grid(&self) -> alloc::string::String
-pub fn rich_record::screen::Snapshot::to_frame(&self) -> rich_ext::frame::Frame
-pub fn rich_record::screen::Snapshot::to_segments(&self) -> alloc::vec::Vec<rich::segment::Segment>
-impl core::clone::Clone for rich_record::screen::Snapshot
-pub fn rich_record::screen::Snapshot::clone(&self) -> rich_record::screen::Snapshot
-impl core::cmp::Eq for rich_record::screen::Snapshot
-impl core::cmp::PartialEq for rich_record::screen::Snapshot
-pub fn rich_record::screen::Snapshot::eq(&self, &rich_record::screen::Snapshot) -> bool
-impl core::convert::From<&rich_record::screen::Snapshot> for rich_record::screen::Packed
-pub fn rich_record::screen::Packed::from(&rich_record::screen::Snapshot) -> rich_record::screen::Packed
-impl core::default::Default for rich_record::screen::Snapshot
-pub fn rich_record::screen::Snapshot::default() -> rich_record::screen::Snapshot
-impl core::fmt::Debug for rich_record::screen::Snapshot
-pub fn rich_record::screen::Snapshot::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_record::screen::Snapshot
-pub fn rich_record::screen::Snapshot::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for rich_record::screen::Snapshot
-impl core::marker::Freeze for rich_record::screen::Snapshot
-impl core::marker::Send for rich_record::screen::Snapshot
-impl core::marker::Sync for rich_record::screen::Snapshot
-impl core::marker::Unpin for rich_record::screen::Snapshot
-impl core::marker::UnsafeUnpin for rich_record::screen::Snapshot
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::screen::Snapshot
-impl core::panic::unwind_safe::UnwindSafe for rich_record::screen::Snapshot
-pub struct rich_record::screen::Theme
-pub rich_record::screen::Theme::ansi: [rich_record::screen::Rgb; 16]
-pub rich_record::screen::Theme::background: rich_record::screen::Rgb
-pub rich_record::screen::Theme::foreground: rich_record::screen::Rgb
-impl rich_record::screen::Theme
-pub fn rich_record::screen::Theme::indexed(&self, u8) -> rich_record::screen::Rgb
-pub fn rich_record::screen::Theme::terminal_theme(&self) -> rich::terminal_theme::TerminalTheme
-impl core::clone::Clone for rich_record::screen::Theme
-pub fn rich_record::screen::Theme::clone(&self) -> rich_record::screen::Theme
-impl core::cmp::Eq for rich_record::screen::Theme
-impl core::cmp::PartialEq for rich_record::screen::Theme
-pub fn rich_record::screen::Theme::eq(&self, &rich_record::screen::Theme) -> bool
-impl core::default::Default for rich_record::screen::Theme
-pub fn rich_record::screen::Theme::default() -> Self
-impl core::fmt::Debug for rich_record::screen::Theme
-pub fn rich_record::screen::Theme::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_record::screen::Theme
-impl core::marker::Freeze for rich_record::screen::Theme
-impl core::marker::Send for rich_record::screen::Theme
-impl core::marker::Sync for rich_record::screen::Theme
-impl core::marker::Unpin for rich_record::screen::Theme
-impl core::marker::UnsafeUnpin for rich_record::screen::Theme
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::screen::Theme
-impl core::panic::unwind_safe::UnwindSafe for rich_record::screen::Theme
+#[non_exhaustive] pub struct rich_record::screen::Tile
+pub rich_record::screen::Tile::below_text: bool
+pub rich_record::screen::Tile::column: u16
+pub rich_record::screen::Tile::columns: u16
+pub rich_record::screen::Tile::row: u16
+pub rich_record::screen::Tile::rows: u16
+pub rich_record::screen::Tile::source: [f32; 4]
+impl rich_record::screen::Tile
+pub fn rich_record::screen::Tile::image_size(&self) -> (u32, u32)
+pub fn rich_record::screen::Tile::pixels(&self) -> core::option::Option<alloc::vec::Vec<u8>>
+impl core::clone::Clone for rich_record::screen::Tile
+pub fn rich_record::screen::Tile::clone(&self) -> rich_record::screen::Tile
+impl core::cmp::Eq for rich_record::screen::Tile
+impl core::cmp::PartialEq for rich_record::screen::Tile
+pub fn rich_record::screen::Tile::eq(&self, &rich_record::screen::Tile) -> bool
+impl core::fmt::Debug for rich_record::screen::Tile
+pub fn rich_record::screen::Tile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::screen::Tile
+pub fn rich_record::screen::Tile::hash<H: core::hash::Hasher>(&self, &mut H)
+impl core::marker::Freeze for rich_record::screen::Tile
+impl core::marker::Send for rich_record::screen::Tile
+impl core::marker::Sync for rich_record::screen::Tile
+impl core::marker::Unpin for rich_record::screen::Tile
+impl core::marker::UnsafeUnpin for rich_record::screen::Tile
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::screen::Tile
+impl core::panic::unwind_safe::UnwindSafe for rich_record::screen::Tile
 pub type rich_record::screen::Rgb = (u8, u8, u8)
 pub mod rich_record::session
-pub enum rich_record::session::Event
-pub rich_record::session::Event::Input(alloc::string::String)
-pub rich_record::session::Event::Output(alloc::string::String)
-pub rich_record::session::Event::Resize
-pub rich_record::session::Event::Resize::columns: u16
-pub rich_record::session::Event::Resize::rows: u16
-impl core::clone::Clone for rich_record::session::Event
-pub fn rich_record::session::Event::clone(&self) -> rich_record::session::Event
-impl core::cmp::Eq for rich_record::session::Event
-impl core::cmp::PartialEq for rich_record::session::Event
-pub fn rich_record::session::Event::eq(&self, &rich_record::session::Event) -> bool
-impl core::fmt::Debug for rich_record::session::Event
-pub fn rich_record::session::Event::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_record::session::Event
-impl core::marker::Freeze for rich_record::session::Event
-impl core::marker::Send for rich_record::session::Event
-impl core::marker::Sync for rich_record::session::Event
-impl core::marker::Unpin for rich_record::session::Event
-impl core::marker::UnsafeUnpin for rich_record::session::Event
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::session::Event
-impl core::panic::unwind_safe::UnwindSafe for rich_record::session::Event
-pub struct rich_record::session::Session
-impl rich_record::session::Session
-pub fn rich_record::session::Session::alive(&self) -> bool
-pub fn rich_record::session::Session::contents(&self) -> alloc::string::String
-pub fn rich_record::session::Session::error(&self) -> core::option::Option<alloc::string::String>
-pub fn rich_record::session::Session::finish(self) -> rich_record::session::Timeline
-pub fn rich_record::session::Session::hide(&self)
-pub fn rich_record::session::Session::keyboard_flags(&self) -> u8
-pub fn rich_record::session::Session::mark(&self)
-pub fn rich_record::session::Session::resize(&mut self, u16, u16) -> std::io::error::Result<()>
-pub fn rich_record::session::Session::seen(&self, impl core::ops::function::Fn(&str) -> bool) -> bool
-pub fn rich_record::session::Session::send(&mut self, &str, core::option::Option<alloc::string::String>) -> std::io::error::Result<()>
-pub fn rich_record::session::Session::set_frame_rate(&self, f64)
-pub fn rich_record::session::Session::set_kitty_keyboard(&self, bool)
-pub fn rich_record::session::Session::show(&self)
-pub fn rich_record::session::Session::snapshot(&self) -> rich_record::screen::Snapshot
-pub fn rich_record::session::Session::spans(&self) -> alloc::vec::Vec<rich_record::audio::Span>
-pub fn rich_record::session::Session::start(&[alloc::string::String], &std::path::Path, u16, u16, &[(alloc::string::String, alloc::string::String)], rich_record::screen::Theme) -> std::io::error::Result<rich_record::session::Session>
-impl core::ops::drop::Drop for rich_record::session::Session
-pub fn rich_record::session::Session::drop(&mut self)
-impl core::marker::Freeze for rich_record::session::Session
-impl core::marker::Send for rich_record::session::Session
-impl !core::marker::Sync for rich_record::session::Session
-impl core::marker::Unpin for rich_record::session::Session
-impl core::marker::UnsafeUnpin for rich_record::session::Session
-impl !core::panic::unwind_safe::RefUnwindSafe for rich_record::session::Session
-impl !core::panic::unwind_safe::UnwindSafe for rich_record::session::Session
-pub struct rich_record::session::Timeline
-pub rich_record::session::Timeline::events: alloc::vec::Vec<(f64, rich_record::session::Event)>
-pub rich_record::session::Timeline::frames: alloc::vec::Vec<(f64, rich_record::screen::Packed)>
+#[non_exhaustive] pub enum rich_record::session::TimelineEvent
+pub rich_record::session::TimelineEvent::Input(alloc::string::String)
+pub rich_record::session::TimelineEvent::Output(alloc::string::String)
+pub rich_record::session::TimelineEvent::Resize
+pub rich_record::session::TimelineEvent::Resize::columns: u16
+pub rich_record::session::TimelineEvent::Resize::rows: u16
+impl core::clone::Clone for rich_record::session::TimelineEvent
+pub fn rich_record::session::TimelineEvent::clone(&self) -> rich_record::session::TimelineEvent
+impl core::cmp::Eq for rich_record::session::TimelineEvent
+impl core::cmp::PartialEq for rich_record::session::TimelineEvent
+pub fn rich_record::session::TimelineEvent::eq(&self, &rich_record::session::TimelineEvent) -> bool
+impl core::fmt::Debug for rich_record::session::TimelineEvent
+pub fn rich_record::session::TimelineEvent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::session::TimelineEvent
+pub fn rich_record::session::TimelineEvent::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for rich_record::session::TimelineEvent
+impl core::marker::Freeze for rich_record::session::TimelineEvent
+impl core::marker::Send for rich_record::session::TimelineEvent
+impl core::marker::Sync for rich_record::session::TimelineEvent
+impl core::marker::Unpin for rich_record::session::TimelineEvent
+impl core::marker::UnsafeUnpin for rich_record::session::TimelineEvent
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::session::TimelineEvent
+impl core::panic::unwind_safe::UnwindSafe for rich_record::session::TimelineEvent
+#[non_exhaustive] pub struct rich_record::session::Timeline
+pub rich_record::session::Timeline::cast_truncated: bool
+pub rich_record::session::Timeline::events: alloc::vec::Vec<(f64, rich_record::session::TimelineEvent)>
+pub rich_record::session::Timeline::frames: alloc::vec::Vec<(f64, rich_record::Packed)>
 pub rich_record::session::Timeline::keys: alloc::vec::Vec<(f64, alloc::string::String)>
 pub rich_record::session::Timeline::truncated: bool
 impl core::clone::Clone for rich_record::session::Timeline
 pub fn rich_record::session::Timeline::clone(&self) -> rich_record::session::Timeline
+impl core::cmp::PartialEq for rich_record::session::Timeline
+pub fn rich_record::session::Timeline::eq(&self, &rich_record::session::Timeline) -> bool
 impl core::default::Default for rich_record::session::Timeline
 pub fn rich_record::session::Timeline::default() -> rich_record::session::Timeline
 impl core::fmt::Debug for rich_record::session::Timeline
 pub fn rich_record::session::Timeline::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for rich_record::session::Timeline
 impl core::marker::Freeze for rich_record::session::Timeline
 impl core::marker::Send for rich_record::session::Timeline
 impl core::marker::Sync for rich_record::session::Timeline
@@ -784,9 +408,10 @@ impl core::marker::UnsafeUnpin for rich_record::session::Timeline
 impl core::panic::unwind_safe::RefUnwindSafe for rich_record::session::Timeline
 impl core::panic::unwind_safe::UnwindSafe for rich_record::session::Timeline
 pub const rich_record::session::FRAME_RATE: f64
+pub const rich_record::session::MAX_CAST_BYTES: usize
 pub const rich_record::session::MAX_VIDEO: core::time::Duration
 pub mod rich_record::tape
-pub enum rich_record::tape::Button
+#[non_exhaustive] pub enum rich_record::tape::Button
 pub rich_record::tape::Button::Left
 pub rich_record::tape::Button::Middle
 pub rich_record::tape::Button::Right
@@ -797,6 +422,8 @@ impl core::cmp::PartialEq for rich_record::tape::Button
 pub fn rich_record::tape::Button::eq(&self, &rich_record::tape::Button) -> bool
 impl core::fmt::Debug for rich_record::tape::Button
 pub fn rich_record::tape::Button::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::tape::Button
+pub fn rich_record::tape::Button::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for rich_record::tape::Button
 impl core::marker::StructuralPartialEq for rich_record::tape::Button
 impl core::marker::Freeze for rich_record::tape::Button
@@ -806,42 +433,7 @@ impl core::marker::Unpin for rich_record::tape::Button
 impl core::marker::UnsafeUnpin for rich_record::tape::Button
 impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::Button
 impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::Button
-pub enum rich_record::tape::Format
-pub rich_record::tape::Format::Apng
-pub rich_record::tape::Format::Cast
-pub rich_record::tape::Format::Gif
-pub rich_record::tape::Format::Html
-pub rich_record::tape::Format::Mp4
-pub rich_record::tape::Format::Png
-pub rich_record::tape::Format::Svg
-impl rich_record::tape::Format
-pub const rich_record::tape::Format::ALL: [rich_record::tape::Format; 7]
-pub fn rich_record::tape::Format::extension(self) -> &'static str
-pub fn rich_record::tape::Format::parse(&str) -> core::option::Option<rich_record::tape::Format>
-pub fn rich_record::tape::Format::per_tape(self) -> bool
-impl core::clone::Clone for rich_record::tape::Format
-pub fn rich_record::tape::Format::clone(&self) -> rich_record::tape::Format
-impl core::cmp::Eq for rich_record::tape::Format
-impl core::cmp::Ord for rich_record::tape::Format
-pub fn rich_record::tape::Format::cmp(&self, &rich_record::tape::Format) -> core::cmp::Ordering
-impl core::cmp::PartialEq for rich_record::tape::Format
-pub fn rich_record::tape::Format::eq(&self, &rich_record::tape::Format) -> bool
-impl core::cmp::PartialOrd for rich_record::tape::Format
-pub fn rich_record::tape::Format::partial_cmp(&self, &rich_record::tape::Format) -> core::option::Option<core::cmp::Ordering>
-impl core::fmt::Debug for rich_record::tape::Format
-pub fn rich_record::tape::Format::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_record::tape::Format
-pub fn rich_record::tape::Format::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for rich_record::tape::Format
-impl core::marker::StructuralPartialEq for rich_record::tape::Format
-impl core::marker::Freeze for rich_record::tape::Format
-impl core::marker::Send for rich_record::tape::Format
-impl core::marker::Sync for rich_record::tape::Format
-impl core::marker::Unpin for rich_record::tape::Format
-impl core::marker::UnsafeUnpin for rich_record::tape::Format
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::Format
-impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::Format
-pub enum rich_record::tape::Key
+#[non_exhaustive] pub enum rich_record::tape::Key
 pub rich_record::tape::Key::Alt(char)
 pub rich_record::tape::Key::Backspace
 pub rich_record::tape::Key::Ctrl(char)
@@ -874,6 +466,8 @@ impl core::cmp::PartialEq for rich_record::tape::Key
 pub fn rich_record::tape::Key::eq(&self, &rich_record::tape::Key) -> bool
 impl core::fmt::Debug for rich_record::tape::Key
 pub fn rich_record::tape::Key::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::tape::Key
+pub fn rich_record::tape::Key::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for rich_record::tape::Key
 impl core::marker::StructuralPartialEq for rich_record::tape::Key
 impl core::marker::Freeze for rich_record::tape::Key
@@ -883,7 +477,7 @@ impl core::marker::Unpin for rich_record::tape::Key
 impl core::marker::UnsafeUnpin for rich_record::tape::Key
 impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::Key
 impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::Key
-pub enum rich_record::tape::Modifiable
+#[non_exhaustive] pub enum rich_record::tape::Modifiable
 pub rich_record::tape::Modifiable::Delete
 pub rich_record::tape::Modifiable::Down
 pub rich_record::tape::Modifiable::End
@@ -902,6 +496,8 @@ impl core::cmp::PartialEq for rich_record::tape::Modifiable
 pub fn rich_record::tape::Modifiable::eq(&self, &rich_record::tape::Modifiable) -> bool
 impl core::fmt::Debug for rich_record::tape::Modifiable
 pub fn rich_record::tape::Modifiable::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::tape::Modifiable
+pub fn rich_record::tape::Modifiable::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for rich_record::tape::Modifiable
 impl core::marker::StructuralPartialEq for rich_record::tape::Modifiable
 impl core::marker::Freeze for rich_record::tape::Modifiable
@@ -911,7 +507,7 @@ impl core::marker::Unpin for rich_record::tape::Modifiable
 impl core::marker::UnsafeUnpin for rich_record::tape::Modifiable
 impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::Modifiable
 impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::Modifiable
-pub enum rich_record::tape::MouseAction
+#[non_exhaustive] pub enum rich_record::tape::MouseAction
 pub rich_record::tape::MouseAction::Click(rich_record::tape::Button)
 pub rich_record::tape::MouseAction::DoubleClick
 pub rich_record::tape::MouseAction::Drag
@@ -926,6 +522,8 @@ impl core::cmp::PartialEq for rich_record::tape::MouseAction
 pub fn rich_record::tape::MouseAction::eq(&self, &rich_record::tape::MouseAction) -> bool
 impl core::fmt::Debug for rich_record::tape::MouseAction
 pub fn rich_record::tape::MouseAction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::tape::MouseAction
+pub fn rich_record::tape::MouseAction::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for rich_record::tape::MouseAction
 impl core::marker::StructuralPartialEq for rich_record::tape::MouseAction
 impl core::marker::Freeze for rich_record::tape::MouseAction
@@ -935,25 +533,100 @@ impl core::marker::Unpin for rich_record::tape::MouseAction
 impl core::marker::UnsafeUnpin for rich_record::tape::MouseAction
 impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::MouseAction
 impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::MouseAction
-pub enum rich_record::tape::Pattern
-pub rich_record::tape::Pattern::Regex(fancy_regex::Regex)
-pub rich_record::tape::Pattern::Text(alloc::string::String)
-impl rich_record::tape::Pattern
-pub fn rich_record::tape::Pattern::is_match(&self, &str) -> bool
-impl core::clone::Clone for rich_record::tape::Pattern
-pub fn rich_record::tape::Pattern::clone(&self) -> rich_record::tape::Pattern
-impl core::fmt::Debug for rich_record::tape::Pattern
-pub fn rich_record::tape::Pattern::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for rich_record::tape::Pattern
-pub fn rich_record::tape::Pattern::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Freeze for rich_record::tape::Pattern
-impl core::marker::Send for rich_record::tape::Pattern
-impl core::marker::Sync for rich_record::tape::Pattern
-impl core::marker::Unpin for rich_record::tape::Pattern
-impl core::marker::UnsafeUnpin for rich_record::tape::Pattern
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::Pattern
-impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::Pattern
-pub enum rich_record::tape::Shell
+#[non_exhaustive] pub enum rich_record::tape::ParseErrorKind
+pub rich_record::tape::ParseErrorKind::BadCell
+pub rich_record::tape::ParseErrorKind::BadCell::value: alloc::string::String
+pub rich_record::tape::ParseErrorKind::BadCount
+pub rich_record::tape::ParseErrorKind::BadCount::value: alloc::string::String
+pub rich_record::tape::ParseErrorKind::BadDuration
+pub rich_record::tape::ParseErrorKind::BadDuration::value: alloc::string::String
+pub rich_record::tape::ParseErrorKind::BadFontSize
+pub rich_record::tape::ParseErrorKind::BadFontSize::value: alloc::string::String
+pub rich_record::tape::ParseErrorKind::BadFrameRate
+pub rich_record::tape::ParseErrorKind::BadFrameRate::value: alloc::string::String
+pub rich_record::tape::ParseErrorKind::BadKey
+pub rich_record::tape::ParseErrorKind::BadKey::command: alloc::string::String
+pub rich_record::tape::ParseErrorKind::BadKey::name: alloc::string::String
+pub rich_record::tape::ParseErrorKind::BadOutputPath
+pub rich_record::tape::ParseErrorKind::BadOutputPath::word: alloc::string::String
+pub rich_record::tape::ParseErrorKind::BadScreenshotName
+pub rich_record::tape::ParseErrorKind::BadScreenshotName::name: alloc::string::String
+pub rich_record::tape::ParseErrorKind::BadSize
+pub rich_record::tape::ParseErrorKind::BadSize::value: alloc::string::String
+pub rich_record::tape::ParseErrorKind::BadSwitch
+pub rich_record::tape::ParseErrorKind::BadSwitch::value: alloc::string::String
+pub rich_record::tape::ParseErrorKind::BadTapeVersion
+pub rich_record::tape::ParseErrorKind::BadTapeVersion::value: alloc::string::String
+pub rich_record::tape::ParseErrorKind::BadWritePath
+pub rich_record::tape::ParseErrorKind::BadWritePath::path: alloc::string::String
+pub rich_record::tape::ParseErrorKind::DuplicateScreenshot
+pub rich_record::tape::ParseErrorKind::DuplicateScreenshot::first: usize
+pub rich_record::tape::ParseErrorKind::DuplicateScreenshot::name: alloc::string::String
+pub rich_record::tape::ParseErrorKind::EmptyOutput
+pub rich_record::tape::ParseErrorKind::MaskArguments
+pub rich_record::tape::ParseErrorKind::MissingArgument
+pub rich_record::tape::ParseErrorKind::MissingArgument::command: alloc::string::String
+pub rich_record::tape::ParseErrorKind::NewerTape
+pub rich_record::tape::ParseErrorKind::NewerTape::wanted: alloc::string::String
+pub rich_record::tape::ParseErrorKind::OutputPerScreenshot
+pub rich_record::tape::ParseErrorKind::OutputPerScreenshot::word: alloc::string::String
+pub rich_record::tape::ParseErrorKind::Pattern(rich_record::tape::PatternError)
+pub rich_record::tape::ParseErrorKind::UnclosedQuote
+pub rich_record::tape::ParseErrorKind::UnclosedQuote::quote: char
+pub rich_record::tape::ParseErrorKind::UnknownCommand
+pub rich_record::tape::ParseErrorKind::UnknownCommand::name: alloc::string::String
+pub rich_record::tape::ParseErrorKind::UnknownShell
+pub rich_record::tape::ParseErrorKind::UnknownShell::value: alloc::string::String
+pub rich_record::tape::ParseErrorKind::ZeroKeyRepeat
+impl core::clone::Clone for rich_record::tape::ParseErrorKind
+pub fn rich_record::tape::ParseErrorKind::clone(&self) -> rich_record::tape::ParseErrorKind
+impl core::cmp::Eq for rich_record::tape::ParseErrorKind
+impl core::cmp::PartialEq for rich_record::tape::ParseErrorKind
+pub fn rich_record::tape::ParseErrorKind::eq(&self, &rich_record::tape::ParseErrorKind) -> bool
+impl core::fmt::Debug for rich_record::tape::ParseErrorKind
+pub fn rich_record::tape::ParseErrorKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_record::tape::ParseErrorKind
+pub fn rich_record::tape::ParseErrorKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for rich_record::tape::ParseErrorKind
+impl core::marker::Freeze for rich_record::tape::ParseErrorKind
+impl core::marker::Send for rich_record::tape::ParseErrorKind
+impl core::marker::Sync for rich_record::tape::ParseErrorKind
+impl core::marker::Unpin for rich_record::tape::ParseErrorKind
+impl core::marker::UnsafeUnpin for rich_record::tape::ParseErrorKind
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::ParseErrorKind
+impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::ParseErrorKind
+#[non_exhaustive] pub enum rich_record::tape::PatternError
+pub rich_record::tape::PatternError::BacktrackLimit
+pub rich_record::tape::PatternError::BacktrackLimit::pattern: alloc::string::String
+pub rich_record::tape::PatternError::Failed
+pub rich_record::tape::PatternError::Failed::message: alloc::string::String
+pub rich_record::tape::PatternError::Failed::pattern: alloc::string::String
+pub rich_record::tape::PatternError::Invalid
+pub rich_record::tape::PatternError::Invalid::message: alloc::string::String
+pub rich_record::tape::PatternError::Invalid::pattern: alloc::string::String
+pub rich_record::tape::PatternError::Replacement
+pub rich_record::tape::PatternError::Replacement::message: alloc::string::String
+pub rich_record::tape::PatternError::Replacement::pattern: alloc::string::String
+pub rich_record::tape::PatternError::Replacement::replacement: alloc::string::String
+impl core::clone::Clone for rich_record::tape::PatternError
+pub fn rich_record::tape::PatternError::clone(&self) -> rich_record::tape::PatternError
+impl core::cmp::Eq for rich_record::tape::PatternError
+impl core::cmp::PartialEq for rich_record::tape::PatternError
+pub fn rich_record::tape::PatternError::eq(&self, &rich_record::tape::PatternError) -> bool
+impl core::error::Error for rich_record::tape::PatternError
+impl core::fmt::Debug for rich_record::tape::PatternError
+pub fn rich_record::tape::PatternError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_record::tape::PatternError
+pub fn rich_record::tape::PatternError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for rich_record::tape::PatternError
+impl core::marker::Freeze for rich_record::tape::PatternError
+impl core::marker::Send for rich_record::tape::PatternError
+impl core::marker::Sync for rich_record::tape::PatternError
+impl core::marker::Unpin for rich_record::tape::PatternError
+impl core::marker::UnsafeUnpin for rich_record::tape::PatternError
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::PatternError
+impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::PatternError
+#[non_exhaustive] pub enum rich_record::tape::Shell
 pub rich_record::tape::Shell::Bash
 pub rich_record::tape::Shell::Fish
 pub rich_record::tape::Shell::Sh
@@ -970,6 +643,8 @@ impl core::default::Default for rich_record::tape::Shell
 pub fn rich_record::tape::Shell::default() -> rich_record::tape::Shell
 impl core::fmt::Debug for rich_record::tape::Shell
 pub fn rich_record::tape::Shell::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::tape::Shell
+pub fn rich_record::tape::Shell::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for rich_record::tape::Shell
 impl core::marker::StructuralPartialEq for rich_record::tape::Shell
 impl core::marker::Freeze for rich_record::tape::Shell
@@ -979,7 +654,7 @@ impl core::marker::Unpin for rich_record::tape::Shell
 impl core::marker::UnsafeUnpin for rich_record::tape::Shell
 impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::Shell
 impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::Shell
-pub enum rich_record::tape::Step
+#[non_exhaustive] pub enum rich_record::tape::Step
 pub rich_record::tape::Step::Exec(alloc::string::String)
 pub rich_record::tape::Step::Hide
 pub rich_record::tape::Step::Hold
@@ -1008,8 +683,12 @@ pub rich_record::tape::Step::Write::content: alloc::string::String
 pub rich_record::tape::Step::Write::path: alloc::string::String
 impl core::clone::Clone for rich_record::tape::Step
 pub fn rich_record::tape::Step::clone(&self) -> rich_record::tape::Step
+impl core::cmp::Eq for rich_record::tape::Step
+impl core::cmp::PartialEq for rich_record::tape::Step
+pub fn rich_record::tape::Step::eq(&self, &rich_record::tape::Step) -> bool
 impl core::fmt::Debug for rich_record::tape::Step
 pub fn rich_record::tape::Step::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for rich_record::tape::Step
 impl core::marker::Freeze for rich_record::tape::Step
 impl core::marker::Send for rich_record::tape::Step
 impl core::marker::Sync for rich_record::tape::Step
@@ -1017,12 +696,35 @@ impl core::marker::Unpin for rich_record::tape::Step
 impl core::marker::UnsafeUnpin for rich_record::tape::Step
 impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::Step
 impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::Step
-pub struct rich_record::tape::Mouse
+pub struct rich_record::tape::Mask
+impl rich_record::tape::Mask
+pub fn rich_record::tape::Mask::apply(&self, &str) -> core::result::Result<alloc::string::String, rich_record::tape::PatternError>
+pub fn rich_record::tape::Mask::line(&self) -> usize
+pub fn rich_record::tape::Mask::new(&str, impl core::convert::Into<alloc::string::String>) -> core::result::Result<rich_record::tape::Mask, rich_record::tape::PatternError>
+pub fn rich_record::tape::Mask::pattern(&self) -> &str
+pub fn rich_record::tape::Mask::replacement(&self) -> &str
+impl core::clone::Clone for rich_record::tape::Mask
+pub fn rich_record::tape::Mask::clone(&self) -> rich_record::tape::Mask
+impl core::cmp::Eq for rich_record::tape::Mask
+impl core::cmp::PartialEq for rich_record::tape::Mask
+pub fn rich_record::tape::Mask::eq(&self, &rich_record::tape::Mask) -> bool
+impl core::fmt::Debug for rich_record::tape::Mask
+pub fn rich_record::tape::Mask::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for rich_record::tape::Mask
+impl core::marker::Send for rich_record::tape::Mask
+impl core::marker::Sync for rich_record::tape::Mask
+impl core::marker::Unpin for rich_record::tape::Mask
+impl core::marker::UnsafeUnpin for rich_record::tape::Mask
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::Mask
+impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::Mask
+#[non_exhaustive] pub struct rich_record::tape::Mouse
 pub rich_record::tape::Mouse::action: rich_record::tape::MouseAction
 pub rich_record::tape::Mouse::at: (u16, u16)
 pub rich_record::tape::Mouse::count: u32
 impl rich_record::tape::Mouse
+pub fn rich_record::tape::Mouse::count(self, u32) -> rich_record::tape::Mouse
 pub fn rich_record::tape::Mouse::label(&self) -> alloc::string::String
+pub fn rich_record::tape::Mouse::new(rich_record::tape::MouseAction, (u16, u16)) -> rich_record::tape::Mouse
 pub fn rich_record::tape::Mouse::reports(&self) -> alloc::vec::Vec<alloc::string::String>
 impl core::clone::Clone for rich_record::tape::Mouse
 pub fn rich_record::tape::Mouse::clone(&self) -> rich_record::tape::Mouse
@@ -1031,6 +733,8 @@ impl core::cmp::PartialEq for rich_record::tape::Mouse
 pub fn rich_record::tape::Mouse::eq(&self, &rich_record::tape::Mouse) -> bool
 impl core::fmt::Debug for rich_record::tape::Mouse
 pub fn rich_record::tape::Mouse::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::tape::Mouse
+pub fn rich_record::tape::Mouse::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for rich_record::tape::Mouse
 impl core::marker::StructuralPartialEq for rich_record::tape::Mouse
 impl core::marker::Freeze for rich_record::tape::Mouse
@@ -1040,77 +744,30 @@ impl core::marker::Unpin for rich_record::tape::Mouse
 impl core::marker::UnsafeUnpin for rich_record::tape::Mouse
 impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::Mouse
 impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::Mouse
-pub struct rich_record::tape::Output
-pub rich_record::tape::Output::format: rich_record::tape::Format
-pub rich_record::tape::Output::path: core::option::Option<alloc::string::String>
-impl core::clone::Clone for rich_record::tape::Output
-pub fn rich_record::tape::Output::clone(&self) -> rich_record::tape::Output
-impl core::cmp::Eq for rich_record::tape::Output
-impl core::cmp::PartialEq for rich_record::tape::Output
-pub fn rich_record::tape::Output::eq(&self, &rich_record::tape::Output) -> bool
-impl core::fmt::Debug for rich_record::tape::Output
-pub fn rich_record::tape::Output::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_record::tape::Output
-impl core::marker::Freeze for rich_record::tape::Output
-impl core::marker::Send for rich_record::tape::Output
-impl core::marker::Sync for rich_record::tape::Output
-impl core::marker::Unpin for rich_record::tape::Output
-impl core::marker::UnsafeUnpin for rich_record::tape::Output
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::Output
-impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::Output
-pub struct rich_record::tape::Tape
-pub rich_record::tape::Tape::audio: bool
-pub rich_record::tape::Tape::caption: core::option::Option<alloc::string::String>
-pub rich_record::tape::Tape::columns: u16
-pub rich_record::tape::Tape::env: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
-pub rich_record::tape::Tape::font_size: core::option::Option<u16>
-pub rich_record::tape::Tape::frame_rate: core::option::Option<f64>
-pub rich_record::tape::Tape::key_overlay: core::option::Option<bool>
-pub rich_record::tape::Tape::key_repeat: core::option::Option<(core::time::Duration, core::time::Duration)>
-pub rich_record::tape::Tape::kitty_keyboard: bool
-pub rich_record::tape::Tape::masks: alloc::vec::Vec<(fancy_regex::Regex, alloc::string::String)>
-pub rich_record::tape::Tape::outputs: alloc::vec::Vec<rich_record::tape::Output>
-pub rich_record::tape::Tape::rows: u16
-pub rich_record::tape::Tape::shell: rich_record::tape::Shell
-pub rich_record::tape::Tape::steps: alloc::vec::Vec<(usize, rich_record::tape::Step)>
-pub rich_record::tape::Tape::title: core::option::Option<alloc::string::String>
-pub rich_record::tape::Tape::window_frame: core::option::Option<bool>
-impl rich_record::tape::Tape
-pub fn rich_record::tape::Tape::screenshots(&self) -> alloc::vec::Vec<&str>
-impl core::clone::Clone for rich_record::tape::Tape
-pub fn rich_record::tape::Tape::clone(&self) -> rich_record::tape::Tape
-impl core::fmt::Debug for rich_record::tape::Tape
-pub fn rich_record::tape::Tape::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Freeze for rich_record::tape::Tape
-impl core::marker::Send for rich_record::tape::Tape
-impl core::marker::Sync for rich_record::tape::Tape
-impl core::marker::Unpin for rich_record::tape::Tape
-impl core::marker::UnsafeUnpin for rich_record::tape::Tape
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::Tape
-impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::Tape
-pub struct rich_record::tape::TapeError
-pub rich_record::tape::TapeError::line: usize
-pub rich_record::tape::TapeError::message: alloc::string::String
-impl rich_record::tape::TapeError
-pub fn rich_record::tape::TapeError::new(usize, impl core::convert::Into<alloc::string::String>) -> Self
-impl core::clone::Clone for rich_record::tape::TapeError
-pub fn rich_record::tape::TapeError::clone(&self) -> rich_record::tape::TapeError
-impl core::cmp::Eq for rich_record::tape::TapeError
-impl core::cmp::PartialEq for rich_record::tape::TapeError
-pub fn rich_record::tape::TapeError::eq(&self, &rich_record::tape::TapeError) -> bool
-impl core::error::Error for rich_record::tape::TapeError
-impl core::fmt::Debug for rich_record::tape::TapeError
-pub fn rich_record::tape::TapeError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for rich_record::tape::TapeError
-pub fn rich_record::tape::TapeError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_record::tape::TapeError
-impl core::marker::Freeze for rich_record::tape::TapeError
-impl core::marker::Send for rich_record::tape::TapeError
-impl core::marker::Sync for rich_record::tape::TapeError
-impl core::marker::Unpin for rich_record::tape::TapeError
-impl core::marker::UnsafeUnpin for rich_record::tape::TapeError
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::TapeError
-impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::TapeError
+pub struct rich_record::tape::Pattern(_)
+impl rich_record::tape::Pattern
+pub fn rich_record::tape::Pattern::as_str(&self) -> &str
+pub fn rich_record::tape::Pattern::is_match(&self, &str) -> core::result::Result<bool, rich_record::tape::PatternError>
+pub fn rich_record::tape::Pattern::is_regex(&self) -> bool
+pub fn rich_record::tape::Pattern::regex(&str) -> core::result::Result<rich_record::tape::Pattern, rich_record::tape::PatternError>
+pub fn rich_record::tape::Pattern::text(impl core::convert::Into<alloc::string::String>) -> rich_record::tape::Pattern
+impl core::clone::Clone for rich_record::tape::Pattern
+pub fn rich_record::tape::Pattern::clone(&self) -> rich_record::tape::Pattern
+impl core::cmp::Eq for rich_record::tape::Pattern
+impl core::cmp::PartialEq for rich_record::tape::Pattern
+pub fn rich_record::tape::Pattern::eq(&self, &rich_record::tape::Pattern) -> bool
+impl core::fmt::Debug for rich_record::tape::Pattern
+pub fn rich_record::tape::Pattern::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_record::tape::Pattern
+pub fn rich_record::tape::Pattern::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for rich_record::tape::Pattern
+impl core::marker::Send for rich_record::tape::Pattern
+impl core::marker::Sync for rich_record::tape::Pattern
+impl core::marker::Unpin for rich_record::tape::Pattern
+impl core::marker::UnsafeUnpin for rich_record::tape::Pattern
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::Pattern
+impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::Pattern
+pub const rich_record::tape::BACKTRACK_LIMIT: usize
 pub const rich_record::tape::FONT_SIZES: core::ops::range::RangeInclusive<u16>
 pub const rich_record::tape::FRAME_RATES: core::ops::range::RangeInclusive<f64>
 pub const rich_record::tape::MAX_COLUMNS: u16
@@ -1118,31 +775,215 @@ pub const rich_record::tape::MAX_DURATION: core::time::Duration
 pub const rich_record::tape::MAX_ROWS: u16
 pub const rich_record::tape::MIN_COLUMNS: u16
 pub const rich_record::tape::MIN_ROWS: u16
-pub fn rich_record::tape::apply_masks(&[(fancy_regex::Regex, alloc::string::String)], &str) -> alloc::string::String
-pub fn rich_record::tape::parse(&str) -> core::result::Result<rich_record::tape::Tape, rich_record::tape::TapeError>
-pub fn rich_record::tape::parse_duration(&str) -> core::option::Option<core::time::Duration>
-pub fn rich_record::tape::parse_size(&str) -> core::option::Option<(u16, u16)>
-pub fn rich_record::tape::screenshot_name_allowed(&str) -> bool
-pub fn rich_record::tape::size_allowed(u16, u16) -> bool
-pub fn rich_record::tape::unescape(&str) -> alloc::string::String
-pub fn rich_record::tape::write_path_allowed(&str) -> bool
+pub const rich_record::tape::TAPE_VERSION: &str
+pub fn rich_record::tape::parse(&str) -> core::result::Result<rich_record::Tape, rich_record::ParseError>
 pub mod rich_record::terminal
+#[non_exhaustive] pub enum rich_record::terminal::MouseEncoding
+pub rich_record::terminal::MouseEncoding::Default
+pub rich_record::terminal::MouseEncoding::Sgr
+pub rich_record::terminal::MouseEncoding::Utf8
+impl core::clone::Clone for rich_record::terminal::MouseEncoding
+pub fn rich_record::terminal::MouseEncoding::clone(&self) -> rich_record::terminal::MouseEncoding
+impl core::cmp::Eq for rich_record::terminal::MouseEncoding
+impl core::cmp::PartialEq for rich_record::terminal::MouseEncoding
+pub fn rich_record::terminal::MouseEncoding::eq(&self, &rich_record::terminal::MouseEncoding) -> bool
+impl core::default::Default for rich_record::terminal::MouseEncoding
+pub fn rich_record::terminal::MouseEncoding::default() -> rich_record::terminal::MouseEncoding
+impl core::fmt::Debug for rich_record::terminal::MouseEncoding
+pub fn rich_record::terminal::MouseEncoding::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::terminal::MouseEncoding
+pub fn rich_record::terminal::MouseEncoding::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for rich_record::terminal::MouseEncoding
+impl core::marker::StructuralPartialEq for rich_record::terminal::MouseEncoding
+impl core::marker::Freeze for rich_record::terminal::MouseEncoding
+impl core::marker::Send for rich_record::terminal::MouseEncoding
+impl core::marker::Sync for rich_record::terminal::MouseEncoding
+impl core::marker::Unpin for rich_record::terminal::MouseEncoding
+impl core::marker::UnsafeUnpin for rich_record::terminal::MouseEncoding
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::terminal::MouseEncoding
+impl core::panic::unwind_safe::UnwindSafe for rich_record::terminal::MouseEncoding
+#[non_exhaustive] pub enum rich_record::terminal::MouseMode
+pub rich_record::terminal::MouseMode::AnyMotion
+pub rich_record::terminal::MouseMode::ButtonMotion
+pub rich_record::terminal::MouseMode::None
+pub rich_record::terminal::MouseMode::Press
+pub rich_record::terminal::MouseMode::PressRelease
+impl core::clone::Clone for rich_record::terminal::MouseMode
+pub fn rich_record::terminal::MouseMode::clone(&self) -> rich_record::terminal::MouseMode
+impl core::cmp::Eq for rich_record::terminal::MouseMode
+impl core::cmp::PartialEq for rich_record::terminal::MouseMode
+pub fn rich_record::terminal::MouseMode::eq(&self, &rich_record::terminal::MouseMode) -> bool
+impl core::default::Default for rich_record::terminal::MouseMode
+pub fn rich_record::terminal::MouseMode::default() -> rich_record::terminal::MouseMode
+impl core::fmt::Debug for rich_record::terminal::MouseMode
+pub fn rich_record::terminal::MouseMode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::terminal::MouseMode
+pub fn rich_record::terminal::MouseMode::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for rich_record::terminal::MouseMode
+impl core::marker::StructuralPartialEq for rich_record::terminal::MouseMode
+impl core::marker::Freeze for rich_record::terminal::MouseMode
+impl core::marker::Send for rich_record::terminal::MouseMode
+impl core::marker::Sync for rich_record::terminal::MouseMode
+impl core::marker::Unpin for rich_record::terminal::MouseMode
+impl core::marker::UnsafeUnpin for rich_record::terminal::MouseMode
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::terminal::MouseMode
+impl core::panic::unwind_safe::UnwindSafe for rich_record::terminal::MouseMode
+#[non_exhaustive] pub enum rich_record::terminal::ScreenColor
+pub rich_record::terminal::ScreenColor::Default
+pub rich_record::terminal::ScreenColor::Indexed(u8)
+pub rich_record::terminal::ScreenColor::Rgb(u8, u8, u8)
+impl core::clone::Clone for rich_record::terminal::ScreenColor
+pub fn rich_record::terminal::ScreenColor::clone(&self) -> rich_record::terminal::ScreenColor
+impl core::cmp::Eq for rich_record::terminal::ScreenColor
+impl core::cmp::PartialEq for rich_record::terminal::ScreenColor
+pub fn rich_record::terminal::ScreenColor::eq(&self, &rich_record::terminal::ScreenColor) -> bool
+impl core::convert::From<vt100::attrs::Color> for rich_record::terminal::ScreenColor
+pub fn rich_record::terminal::ScreenColor::from(vt100::attrs::Color) -> rich_record::terminal::ScreenColor
+impl core::default::Default for rich_record::terminal::ScreenColor
+pub fn rich_record::terminal::ScreenColor::default() -> rich_record::terminal::ScreenColor
+impl core::fmt::Debug for rich_record::terminal::ScreenColor
+pub fn rich_record::terminal::ScreenColor::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::terminal::ScreenColor
+pub fn rich_record::terminal::ScreenColor::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for rich_record::terminal::ScreenColor
+impl core::marker::StructuralPartialEq for rich_record::terminal::ScreenColor
+impl core::marker::Freeze for rich_record::terminal::ScreenColor
+impl core::marker::Send for rich_record::terminal::ScreenColor
+impl core::marker::Sync for rich_record::terminal::ScreenColor
+impl core::marker::Unpin for rich_record::terminal::ScreenColor
+impl core::marker::UnsafeUnpin for rich_record::terminal::ScreenColor
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::terminal::ScreenColor
+impl core::panic::unwind_safe::UnwindSafe for rich_record::terminal::ScreenColor
+#[non_exhaustive] pub struct rich_record::terminal::Cursor
+pub rich_record::terminal::Cursor::column: u16
+pub rich_record::terminal::Cursor::row: u16
+pub rich_record::terminal::Cursor::visible: bool
+impl core::clone::Clone for rich_record::terminal::Cursor
+pub fn rich_record::terminal::Cursor::clone(&self) -> rich_record::terminal::Cursor
+impl core::cmp::Eq for rich_record::terminal::Cursor
+impl core::cmp::PartialEq for rich_record::terminal::Cursor
+pub fn rich_record::terminal::Cursor::eq(&self, &rich_record::terminal::Cursor) -> bool
+impl core::fmt::Debug for rich_record::terminal::Cursor
+pub fn rich_record::terminal::Cursor::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::terminal::Cursor
+pub fn rich_record::terminal::Cursor::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for rich_record::terminal::Cursor
+impl core::marker::StructuralPartialEq for rich_record::terminal::Cursor
+impl core::marker::Freeze for rich_record::terminal::Cursor
+impl core::marker::Send for rich_record::terminal::Cursor
+impl core::marker::Sync for rich_record::terminal::Cursor
+impl core::marker::Unpin for rich_record::terminal::Cursor
+impl core::marker::UnsafeUnpin for rich_record::terminal::Cursor
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::terminal::Cursor
+impl core::panic::unwind_safe::UnwindSafe for rich_record::terminal::Cursor
+pub struct rich_record::terminal::KeyboardFlags(_)
+impl rich_record::terminal::KeyboardFlags
+pub const rich_record::terminal::KeyboardFlags::ALL_AS_ESCAPES: rich_record::terminal::KeyboardFlags
+pub const rich_record::terminal::KeyboardFlags::DISAMBIGUATE: rich_record::terminal::KeyboardFlags
+pub const rich_record::terminal::KeyboardFlags::NONE: rich_record::terminal::KeyboardFlags
+pub const rich_record::terminal::KeyboardFlags::REPORT_ALTERNATES: rich_record::terminal::KeyboardFlags
+pub const rich_record::terminal::KeyboardFlags::REPORT_EVENTS: rich_record::terminal::KeyboardFlags
+pub const rich_record::terminal::KeyboardFlags::REPORT_TEXT: rich_record::terminal::KeyboardFlags
+pub const fn rich_record::terminal::KeyboardFlags::bits(self) -> u8
+pub const fn rich_record::terminal::KeyboardFlags::contains(self, rich_record::terminal::KeyboardFlags) -> bool
+pub const fn rich_record::terminal::KeyboardFlags::from_bits(u8) -> rich_record::terminal::KeyboardFlags
+pub const fn rich_record::terminal::KeyboardFlags::is_empty(self) -> bool
+impl core::clone::Clone for rich_record::terminal::KeyboardFlags
+pub fn rich_record::terminal::KeyboardFlags::clone(&self) -> rich_record::terminal::KeyboardFlags
+impl core::cmp::Eq for rich_record::terminal::KeyboardFlags
+impl core::cmp::PartialEq for rich_record::terminal::KeyboardFlags
+pub fn rich_record::terminal::KeyboardFlags::eq(&self, &rich_record::terminal::KeyboardFlags) -> bool
+impl core::default::Default for rich_record::terminal::KeyboardFlags
+pub fn rich_record::terminal::KeyboardFlags::default() -> rich_record::terminal::KeyboardFlags
+impl core::fmt::Debug for rich_record::terminal::KeyboardFlags
+pub fn rich_record::terminal::KeyboardFlags::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::terminal::KeyboardFlags
+pub fn rich_record::terminal::KeyboardFlags::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for rich_record::terminal::KeyboardFlags
+impl core::marker::StructuralPartialEq for rich_record::terminal::KeyboardFlags
+impl core::ops::bit::BitOr for rich_record::terminal::KeyboardFlags
+pub type rich_record::terminal::KeyboardFlags::Output = rich_record::terminal::KeyboardFlags
+pub fn rich_record::terminal::KeyboardFlags::bitor(self, rich_record::terminal::KeyboardFlags) -> rich_record::terminal::KeyboardFlags
+impl core::marker::Freeze for rich_record::terminal::KeyboardFlags
+impl core::marker::Send for rich_record::terminal::KeyboardFlags
+impl core::marker::Sync for rich_record::terminal::KeyboardFlags
+impl core::marker::Unpin for rich_record::terminal::KeyboardFlags
+impl core::marker::UnsafeUnpin for rich_record::terminal::KeyboardFlags
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::terminal::KeyboardFlags
+impl core::panic::unwind_safe::UnwindSafe for rich_record::terminal::KeyboardFlags
+pub struct rich_record::terminal::Screen<'a>
+impl<'a> rich_record::terminal::Screen<'a>
+pub fn rich_record::terminal::Screen<'a>::alternate_screen(&self) -> bool
+pub fn rich_record::terminal::Screen<'a>::application_cursor(&self) -> bool
+pub fn rich_record::terminal::Screen<'a>::application_keypad(&self) -> bool
+pub fn rich_record::terminal::Screen<'a>::bracketed_paste(&self) -> bool
+pub fn rich_record::terminal::Screen<'a>::cell(&self, u16, u16) -> core::option::Option<rich_record::terminal::ScreenCell<'a>>
+pub fn rich_record::terminal::Screen<'a>::contents(&self) -> alloc::string::String
+pub fn rich_record::terminal::Screen<'a>::cursor(&self) -> rich_record::terminal::Cursor
+pub fn rich_record::terminal::Screen<'a>::mouse_encoding(&self) -> rich_record::terminal::MouseEncoding
+pub fn rich_record::terminal::Screen<'a>::mouse_mode(&self) -> rich_record::terminal::MouseMode
+pub fn rich_record::terminal::Screen<'a>::row(&self, u16) -> alloc::vec::Vec<rich_record::terminal::ScreenCell<'a>>
+pub fn rich_record::terminal::Screen<'a>::scrollback(&self) -> usize
+pub fn rich_record::terminal::Screen<'a>::size(&self) -> (u16, u16)
+impl core::fmt::Debug for rich_record::terminal::Screen<'_>
+pub fn rich_record::terminal::Screen<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::clone::Clone for rich_record::terminal::Screen<'a>
+pub fn rich_record::terminal::Screen<'a>::clone(&self) -> rich_record::terminal::Screen<'a>
+impl<'a> core::marker::Copy for rich_record::terminal::Screen<'a>
+impl<'a> core::marker::Freeze for rich_record::terminal::Screen<'a>
+impl<'a> core::marker::Send for rich_record::terminal::Screen<'a>
+impl<'a> core::marker::Sync for rich_record::terminal::Screen<'a>
+impl<'a> core::marker::Unpin for rich_record::terminal::Screen<'a>
+impl<'a> core::marker::UnsafeUnpin for rich_record::terminal::Screen<'a>
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for rich_record::terminal::Screen<'a>
+impl<'a> core::panic::unwind_safe::UnwindSafe for rich_record::terminal::Screen<'a>
+pub struct rich_record::terminal::ScreenCell<'a>
+impl<'a> rich_record::terminal::ScreenCell<'a>
+pub fn rich_record::terminal::ScreenCell<'a>::bg(&self) -> rich_record::terminal::ScreenColor
+pub fn rich_record::terminal::ScreenCell<'a>::bold(&self) -> bool
+pub fn rich_record::terminal::ScreenCell<'a>::dim(&self) -> bool
+pub fn rich_record::terminal::ScreenCell<'a>::fg(&self) -> rich_record::terminal::ScreenColor
+pub fn rich_record::terminal::ScreenCell<'a>::inverse(&self) -> bool
+pub fn rich_record::terminal::ScreenCell<'a>::is_continuation(&self) -> bool
+pub fn rich_record::terminal::ScreenCell<'a>::italic(&self) -> bool
+pub fn rich_record::terminal::ScreenCell<'a>::text(&self) -> &'a str
+pub fn rich_record::terminal::ScreenCell<'a>::underline(&self) -> bool
+pub fn rich_record::terminal::ScreenCell<'a>::width(&self) -> u8
+impl<'a> core::clone::Clone for rich_record::terminal::ScreenCell<'a>
+pub fn rich_record::terminal::ScreenCell<'a>::clone(&self) -> rich_record::terminal::ScreenCell<'a>
+impl<'a> core::cmp::Eq for rich_record::terminal::ScreenCell<'a>
+impl<'a> core::cmp::PartialEq for rich_record::terminal::ScreenCell<'a>
+pub fn rich_record::terminal::ScreenCell<'a>::eq(&self, &rich_record::terminal::ScreenCell<'a>) -> bool
+impl<'a> core::fmt::Debug for rich_record::terminal::ScreenCell<'a>
+pub fn rich_record::terminal::ScreenCell<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::hash::Hash for rich_record::terminal::ScreenCell<'a>
+pub fn rich_record::terminal::ScreenCell<'a>::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl<'a> core::marker::Copy for rich_record::terminal::ScreenCell<'a>
+impl<'a> core::marker::StructuralPartialEq for rich_record::terminal::ScreenCell<'a>
+impl<'a> core::marker::Freeze for rich_record::terminal::ScreenCell<'a>
+impl<'a> core::marker::Send for rich_record::terminal::ScreenCell<'a>
+impl<'a> core::marker::Sync for rich_record::terminal::ScreenCell<'a>
+impl<'a> core::marker::Unpin for rich_record::terminal::ScreenCell<'a>
+impl<'a> core::marker::UnsafeUnpin for rich_record::terminal::ScreenCell<'a>
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for rich_record::terminal::ScreenCell<'a>
+impl<'a> core::panic::unwind_safe::UnwindSafe for rich_record::terminal::ScreenCell<'a>
 pub struct rich_record::terminal::Terminal
 impl rich_record::terminal::Terminal
-pub fn rich_record::terminal::Terminal::cell_text<'a>(&self, &'a str) -> core::option::Option<alloc::borrow::Cow<'a, str>>
-pub fn rich_record::terminal::Terminal::contents(&self) -> alloc::string::String
 pub fn rich_record::terminal::Terminal::error(&self) -> core::option::Option<&str>
 pub fn rich_record::terminal::Terminal::in_synchronized_update(&self) -> bool
-pub fn rich_record::terminal::Terminal::keyboard_flags(&self) -> u8
+pub fn rich_record::terminal::Terminal::keyboard_flags(&self) -> rich_record::terminal::KeyboardFlags
 pub fn rich_record::terminal::Terminal::new(u16, u16) -> rich_record::terminal::Terminal
 pub fn rich_record::terminal::Terminal::process(&mut self, &[u8]) -> std::io::error::Result<()>
-pub fn rich_record::terminal::Terminal::screen(&self) -> &vt100::screen::Screen
+pub fn rich_record::terminal::Terminal::screen(&self) -> rich_record::terminal::Screen<'_>
+pub fn rich_record::terminal::Terminal::set_images(&mut self, bool)
 pub fn rich_record::terminal::Terminal::set_kitty_keyboard(&mut self, bool)
 pub fn rich_record::terminal::Terminal::set_scrollback(&mut self, usize)
 pub fn rich_record::terminal::Terminal::set_size(&mut self, u16, u16) -> std::io::error::Result<()>
-pub fn rich_record::terminal::Terminal::snapshot(&self, &rich_record::screen::Theme) -> rich_record::screen::Snapshot
+pub fn rich_record::terminal::Terminal::snapshot(&self, &rich_record::Theme) -> rich_record::Snapshot
 pub fn rich_record::terminal::Terminal::take_replies(&mut self) -> alloc::vec::Vec<u8>
 pub fn rich_record::terminal::Terminal::with_scrollback(u16, u16, usize) -> rich_record::terminal::Terminal
+impl core::fmt::Debug for rich_record::terminal::Terminal
+pub fn rich_record::terminal::Terminal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for rich_record::terminal::Terminal
 impl core::marker::Send for rich_record::terminal::Terminal
 impl core::marker::Sync for rich_record::terminal::Terminal
@@ -1150,7 +991,7 @@ impl core::marker::Unpin for rich_record::terminal::Terminal
 impl core::marker::UnsafeUnpin for rich_record::terminal::Terminal
 impl core::panic::unwind_safe::RefUnwindSafe for rich_record::terminal::Terminal
 impl core::panic::unwind_safe::UnwindSafe for rich_record::terminal::Terminal
-pub enum rich_record::Format
+#[non_exhaustive] pub enum rich_record::Format
 pub rich_record::Format::Apng
 pub rich_record::Format::Cast
 pub rich_record::Format::Gif
@@ -1158,258 +999,409 @@ pub rich_record::Format::Html
 pub rich_record::Format::Mp4
 pub rich_record::Format::Png
 pub rich_record::Format::Svg
-impl rich_record::tape::Format
-pub const rich_record::tape::Format::ALL: [rich_record::tape::Format; 7]
-pub fn rich_record::tape::Format::extension(self) -> &'static str
-pub fn rich_record::tape::Format::parse(&str) -> core::option::Option<rich_record::tape::Format>
-pub fn rich_record::tape::Format::per_tape(self) -> bool
-impl core::clone::Clone for rich_record::tape::Format
-pub fn rich_record::tape::Format::clone(&self) -> rich_record::tape::Format
-impl core::cmp::Eq for rich_record::tape::Format
-impl core::cmp::Ord for rich_record::tape::Format
-pub fn rich_record::tape::Format::cmp(&self, &rich_record::tape::Format) -> core::cmp::Ordering
-impl core::cmp::PartialEq for rich_record::tape::Format
-pub fn rich_record::tape::Format::eq(&self, &rich_record::tape::Format) -> bool
-impl core::cmp::PartialOrd for rich_record::tape::Format
-pub fn rich_record::tape::Format::partial_cmp(&self, &rich_record::tape::Format) -> core::option::Option<core::cmp::Ordering>
-impl core::fmt::Debug for rich_record::tape::Format
-pub fn rich_record::tape::Format::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_record::tape::Format
-pub fn rich_record::tape::Format::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for rich_record::tape::Format
-impl core::marker::StructuralPartialEq for rich_record::tape::Format
-impl core::marker::Freeze for rich_record::tape::Format
-impl core::marker::Send for rich_record::tape::Format
-impl core::marker::Sync for rich_record::tape::Format
-impl core::marker::Unpin for rich_record::tape::Format
-impl core::marker::UnsafeUnpin for rich_record::tape::Format
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::Format
-impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::Format
-pub enum rich_record::Problem
+impl rich_record::Format
+pub const rich_record::Format::ALL: &'static [rich_record::Format]
+pub fn rich_record::Format::extension(self) -> &'static str
+pub fn rich_record::Format::parse(&str) -> core::option::Option<rich_record::Format>
+pub fn rich_record::Format::per_tape(self) -> bool
+impl core::clone::Clone for rich_record::Format
+pub fn rich_record::Format::clone(&self) -> rich_record::Format
+impl core::cmp::Eq for rich_record::Format
+impl core::cmp::Ord for rich_record::Format
+pub fn rich_record::Format::cmp(&self, &rich_record::Format) -> core::cmp::Ordering
+impl core::cmp::PartialEq for rich_record::Format
+pub fn rich_record::Format::eq(&self, &rich_record::Format) -> bool
+impl core::cmp::PartialOrd for rich_record::Format
+pub fn rich_record::Format::partial_cmp(&self, &rich_record::Format) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for rich_record::Format
+pub fn rich_record::Format::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::Format
+pub fn rich_record::Format::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::iter::traits::collect::FromIterator<rich_record::Format> for rich_record::Formats
+pub fn rich_record::Formats::from_iter<I: core::iter::traits::collect::IntoIterator<Item = rich_record::Format>>(I) -> rich_record::Formats
+impl core::marker::Copy for rich_record::Format
+impl core::marker::StructuralPartialEq for rich_record::Format
+impl core::marker::Freeze for rich_record::Format
+impl core::marker::Send for rich_record::Format
+impl core::marker::Sync for rich_record::Format
+impl core::marker::Unpin for rich_record::Format
+impl core::marker::UnsafeUnpin for rich_record::Format
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::Format
+impl core::panic::unwind_safe::UnwindSafe for rich_record::Format
+#[non_exhaustive] pub enum rich_record::Problem
 pub rich_record::Problem::Differs
 pub rich_record::Problem::Differs::diff: alloc::string::String
 pub rich_record::Problem::Differs::name: alloc::string::String
+pub rich_record::Problem::Mask
+pub rich_record::Problem::Mask::line: usize
+pub rich_record::Problem::Mask::name: alloc::string::String
+pub rich_record::Problem::Mask::source: rich_record::tape::PatternError
+pub rich_record::Problem::Missing
+pub rich_record::Problem::Missing::name: alloc::string::String
 pub rich_record::Problem::Orphaned
 pub rich_record::Problem::Orphaned::name: alloc::string::String
-impl core::clone::Clone for rich_record::record::Problem
-pub fn rich_record::record::Problem::clone(&self) -> rich_record::record::Problem
-impl core::cmp::Eq for rich_record::record::Problem
-impl core::cmp::PartialEq for rich_record::record::Problem
-pub fn rich_record::record::Problem::eq(&self, &rich_record::record::Problem) -> bool
-impl core::fmt::Debug for rich_record::record::Problem
-pub fn rich_record::record::Problem::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for rich_record::record::Problem
-pub fn rich_record::record::Problem::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_record::record::Problem
-impl core::marker::Freeze for rich_record::record::Problem
-impl core::marker::Send for rich_record::record::Problem
-impl core::marker::Sync for rich_record::record::Problem
-impl core::marker::Unpin for rich_record::record::Problem
-impl core::marker::UnsafeUnpin for rich_record::record::Problem
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::record::Problem
-impl core::panic::unwind_safe::UnwindSafe for rich_record::record::Problem
-pub struct rich_record::Formats
-pub rich_record::Formats::apng: bool
-pub rich_record::Formats::cast: bool
-pub rich_record::Formats::gif: bool
-pub rich_record::Formats::html: bool
-pub rich_record::Formats::mp4: bool
-pub rich_record::Formats::png: bool
-pub rich_record::Formats::svg: bool
-impl rich_record::record::Formats
-pub const rich_record::record::Formats::ALL: rich_record::record::Formats
-pub const rich_record::record::Formats::DEFAULT: rich_record::record::Formats
-pub const rich_record::record::Formats::NONE: rich_record::record::Formats
-pub const rich_record::record::Formats::NO_VIDEO: rich_record::record::Formats
-pub fn rich_record::record::Formats::contains(self, rich_record::tape::Format) -> bool
-pub fn rich_record::record::Formats::intersect(self, rich_record::record::Formats) -> rich_record::record::Formats
-pub fn rich_record::record::Formats::set(&mut self, rich_record::tape::Format, bool)
-impl core::clone::Clone for rich_record::record::Formats
-pub fn rich_record::record::Formats::clone(&self) -> rich_record::record::Formats
-impl core::cmp::Eq for rich_record::record::Formats
-impl core::cmp::PartialEq for rich_record::record::Formats
-pub fn rich_record::record::Formats::eq(&self, &rich_record::record::Formats) -> bool
-impl core::fmt::Debug for rich_record::record::Formats
-pub fn rich_record::record::Formats::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for rich_record::record::Formats
-impl core::marker::StructuralPartialEq for rich_record::record::Formats
-impl core::marker::Freeze for rich_record::record::Formats
-impl core::marker::Send for rich_record::record::Formats
-impl core::marker::Sync for rich_record::record::Formats
-impl core::marker::Unpin for rich_record::record::Formats
-impl core::marker::UnsafeUnpin for rich_record::record::Formats
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::record::Formats
-impl core::panic::unwind_safe::UnwindSafe for rich_record::record::Formats
-pub struct rich_record::Options
+pub rich_record::Problem::Unreadable
+pub rich_record::Problem::Unreadable::name: alloc::string::String
+pub rich_record::Problem::Unreadable::source: std::io::error::Error
+impl rich_record::Problem
+pub fn rich_record::Problem::name(&self) -> &str
+impl core::error::Error for rich_record::Problem
+pub fn rich_record::Problem::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Debug for rich_record::Problem
+pub fn rich_record::Problem::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_record::Problem
+pub fn rich_record::Problem::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for rich_record::Problem
+impl core::marker::Send for rich_record::Problem
+impl core::marker::Sync for rich_record::Problem
+impl core::marker::Unpin for rich_record::Problem
+impl core::marker::UnsafeUnpin for rich_record::Problem
+impl !core::panic::unwind_safe::RefUnwindSafe for rich_record::Problem
+impl !core::panic::unwind_safe::UnwindSafe for rich_record::Problem
+#[non_exhaustive] pub enum rich_record::RecordError
+pub rich_record::RecordError::Emulator
+pub rich_record::RecordError::Emulator::line: usize
+pub rich_record::RecordError::Emulator::message: alloc::string::String
+pub rich_record::RecordError::Exec
+pub rich_record::RecordError::Exec::line: usize
+pub rich_record::RecordError::Exec::status: std::process::ExitStatus
+pub rich_record::RecordError::Exec::stderr: alloc::string::String
+pub rich_record::RecordError::ExecTimeout
+pub rich_record::RecordError::ExecTimeout::line: usize
+pub rich_record::RecordError::InvalidName
+pub rich_record::RecordError::InvalidName::stem: alloc::string::String
+pub rich_record::RecordError::Io
+pub rich_record::RecordError::Io::line: usize
+pub rich_record::RecordError::Io::source: std::io::error::Error
+pub rich_record::RecordError::NoScreenshot
+pub rich_record::RecordError::Pattern
+pub rich_record::RecordError::Pattern::line: usize
+pub rich_record::RecordError::Pattern::source: rich_record::tape::PatternError
+pub rich_record::RecordError::ShellStart
+pub rich_record::RecordError::ShellStart::shell: rich_record::tape::Shell
+pub rich_record::RecordError::ShellStart::source: std::io::error::Error
+pub rich_record::RecordError::Step
+pub rich_record::RecordError::Step::line: usize
+pub rich_record::RecordError::Step::message: alloc::string::String
+pub rich_record::RecordError::Timeout
+pub rich_record::RecordError::Timeout::line: usize
+pub rich_record::RecordError::Timeout::pattern: alloc::string::String
+pub rich_record::RecordError::Timeout::screen: alloc::string::String
+pub rich_record::RecordError::TooLong
+pub rich_record::RecordError::TooLong::limit: core::time::Duration
+impl core::error::Error for rich_record::RecordError
+pub fn rich_record::RecordError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Debug for rich_record::RecordError
+pub fn rich_record::RecordError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_record::RecordError
+pub fn rich_record::RecordError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for rich_record::RecordError
+impl core::marker::Send for rich_record::RecordError
+impl core::marker::Sync for rich_record::RecordError
+impl core::marker::Unpin for rich_record::RecordError
+impl core::marker::UnsafeUnpin for rich_record::RecordError
+impl !core::panic::unwind_safe::RefUnwindSafe for rich_record::RecordError
+impl !core::panic::unwind_safe::UnwindSafe for rich_record::RecordError
+#[non_exhaustive] pub enum rich_record::Warning
+pub rich_record::Warning::SoundSkipped
+pub rich_record::Warning::SoundSkipped::file: alloc::string::String
+pub rich_record::Warning::SoundSkipped::problem: rich_record::audio::StreamProblem
+pub rich_record::Warning::SoundTooLong
+pub rich_record::Warning::UnknownOutput
+pub rich_record::Warning::UnknownOutput::line: usize
+pub rich_record::Warning::UnknownOutput::word: alloc::string::String
+pub rich_record::Warning::UnknownSetting
+pub rich_record::Warning::UnknownSetting::line: usize
+pub rich_record::Warning::UnknownSetting::name: alloc::string::String
+impl core::clone::Clone for rich_record::Warning
+pub fn rich_record::Warning::clone(&self) -> rich_record::Warning
+impl core::cmp::Eq for rich_record::Warning
+impl core::cmp::PartialEq for rich_record::Warning
+pub fn rich_record::Warning::eq(&self, &rich_record::Warning) -> bool
+impl core::fmt::Debug for rich_record::Warning
+pub fn rich_record::Warning::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_record::Warning
+pub fn rich_record::Warning::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for rich_record::Warning
+impl core::marker::Freeze for rich_record::Warning
+impl core::marker::Send for rich_record::Warning
+impl core::marker::Sync for rich_record::Warning
+impl core::marker::Unpin for rich_record::Warning
+impl core::marker::UnsafeUnpin for rich_record::Warning
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::Warning
+impl core::panic::unwind_safe::UnwindSafe for rich_record::Warning
+#[non_exhaustive] pub enum rich_record::WriteError
+pub rich_record::WriteError::InvalidName
+pub rich_record::WriteError::InvalidName::stem: alloc::string::String
+pub rich_record::WriteError::Io
+pub rich_record::WriteError::Io::path: std::path::PathBuf
+pub rich_record::WriteError::Io::source: std::io::error::Error
+pub rich_record::WriteError::Mask
+pub rich_record::WriteError::Mask::line: usize
+pub rich_record::WriteError::Mask::source: rich_record::tape::PatternError
+pub rich_record::WriteError::TooLarge
+pub rich_record::WriteError::TooLarge::height: usize
+pub rich_record::WriteError::TooLarge::width: usize
+pub rich_record::WriteError::TooLong
+pub rich_record::WriteError::TooLong::format: rich_record::Format
+impl core::error::Error for rich_record::WriteError
+pub fn rich_record::WriteError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Debug for rich_record::WriteError
+pub fn rich_record::WriteError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_record::WriteError
+pub fn rich_record::WriteError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for rich_record::WriteError
+impl core::marker::Send for rich_record::WriteError
+impl core::marker::Sync for rich_record::WriteError
+impl core::marker::Unpin for rich_record::WriteError
+impl core::marker::UnsafeUnpin for rich_record::WriteError
+impl !core::panic::unwind_safe::RefUnwindSafe for rich_record::WriteError
+impl !core::panic::unwind_safe::UnwindSafe for rich_record::WriteError
+pub struct rich_record::Formats(_)
+impl rich_record::Formats
+pub const rich_record::Formats::ALL: rich_record::Formats
+pub const rich_record::Formats::DEFAULT: rich_record::Formats
+pub const rich_record::Formats::NONE: rich_record::Formats
+pub const rich_record::Formats::NO_VIDEO: rich_record::Formats
+pub const fn rich_record::Formats::contains(self, rich_record::Format) -> bool
+pub const fn rich_record::Formats::intersect(self, rich_record::Formats) -> rich_record::Formats
+pub const fn rich_record::Formats::is_empty(self) -> bool
+pub fn rich_record::Formats::iter(self) -> impl core::iter::traits::iterator::Iterator<Item = rich_record::Format>
+pub const fn rich_record::Formats::with(self, rich_record::Format) -> rich_record::Formats
+pub const fn rich_record::Formats::without(self, rich_record::Format) -> rich_record::Formats
+impl core::clone::Clone for rich_record::Formats
+pub fn rich_record::Formats::clone(&self) -> rich_record::Formats
+impl core::cmp::Eq for rich_record::Formats
+impl core::cmp::PartialEq for rich_record::Formats
+pub fn rich_record::Formats::eq(&self, &rich_record::Formats) -> bool
+impl core::default::Default for rich_record::Formats
+pub fn rich_record::Formats::default() -> rich_record::Formats
+impl core::fmt::Debug for rich_record::Formats
+pub fn rich_record::Formats::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::Formats
+pub fn rich_record::Formats::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::iter::traits::collect::FromIterator<rich_record::Format> for rich_record::Formats
+pub fn rich_record::Formats::from_iter<I: core::iter::traits::collect::IntoIterator<Item = rich_record::Format>>(I) -> rich_record::Formats
+impl core::marker::Copy for rich_record::Formats
+impl core::marker::StructuralPartialEq for rich_record::Formats
+impl core::marker::Freeze for rich_record::Formats
+impl core::marker::Send for rich_record::Formats
+impl core::marker::Sync for rich_record::Formats
+impl core::marker::Unpin for rich_record::Formats
+impl core::marker::UnsafeUnpin for rich_record::Formats
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::Formats
+impl core::panic::unwind_safe::UnwindSafe for rich_record::Formats
+#[non_exhaustive] pub struct rich_record::Options
 pub rich_record::Options::audio: bool
 pub rich_record::Options::bin_dir: core::option::Option<std::path::PathBuf>
 pub rich_record::Options::frame_rate: core::option::Option<f64>
 pub rich_record::Options::repo: core::option::Option<std::path::PathBuf>
-pub rich_record::Options::theme: rich_record::screen::Theme
-impl core::clone::Clone for rich_record::record::Options
-pub fn rich_record::record::Options::clone(&self) -> rich_record::record::Options
-impl core::default::Default for rich_record::record::Options
-pub fn rich_record::record::Options::default() -> rich_record::record::Options
-impl core::fmt::Debug for rich_record::record::Options
-pub fn rich_record::record::Options::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Freeze for rich_record::record::Options
-impl core::marker::Send for rich_record::record::Options
-impl core::marker::Sync for rich_record::record::Options
-impl core::marker::Unpin for rich_record::record::Options
-impl core::marker::UnsafeUnpin for rich_record::record::Options
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::record::Options
-impl core::panic::unwind_safe::UnwindSafe for rich_record::record::Options
-pub struct rich_record::Output
-pub rich_record::Output::format: rich_record::tape::Format
+pub rich_record::Options::theme: rich_record::Theme
+impl rich_record::Options
+pub fn rich_record::Options::audio(self, bool) -> rich_record::Options
+pub fn rich_record::Options::bin_dir(self, impl core::convert::Into<std::path::PathBuf>) -> rich_record::Options
+pub fn rich_record::Options::frame_rate(self, f64) -> rich_record::Options
+pub fn rich_record::Options::repo(self, impl core::convert::Into<std::path::PathBuf>) -> rich_record::Options
+pub fn rich_record::Options::theme(self, rich_record::Theme) -> rich_record::Options
+impl core::clone::Clone for rich_record::Options
+pub fn rich_record::Options::clone(&self) -> rich_record::Options
+impl core::default::Default for rich_record::Options
+pub fn rich_record::Options::default() -> rich_record::Options
+impl core::fmt::Debug for rich_record::Options
+pub fn rich_record::Options::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for rich_record::Options
+impl core::marker::Send for rich_record::Options
+impl core::marker::Sync for rich_record::Options
+impl core::marker::Unpin for rich_record::Options
+impl core::marker::UnsafeUnpin for rich_record::Options
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::Options
+impl core::panic::unwind_safe::UnwindSafe for rich_record::Options
+#[non_exhaustive] pub struct rich_record::Output
+pub rich_record::Output::format: rich_record::Format
 pub rich_record::Output::path: core::option::Option<alloc::string::String>
-impl core::clone::Clone for rich_record::tape::Output
-pub fn rich_record::tape::Output::clone(&self) -> rich_record::tape::Output
-impl core::cmp::Eq for rich_record::tape::Output
-impl core::cmp::PartialEq for rich_record::tape::Output
-pub fn rich_record::tape::Output::eq(&self, &rich_record::tape::Output) -> bool
-impl core::fmt::Debug for rich_record::tape::Output
-pub fn rich_record::tape::Output::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_record::tape::Output
-impl core::marker::Freeze for rich_record::tape::Output
-impl core::marker::Send for rich_record::tape::Output
-impl core::marker::Sync for rich_record::tape::Output
-impl core::marker::Unpin for rich_record::tape::Output
-impl core::marker::UnsafeUnpin for rich_record::tape::Output
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::Output
-impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::Output
+impl rich_record::Output
+pub fn rich_record::Output::at(rich_record::Format, impl core::convert::Into<alloc::string::String>) -> core::result::Result<rich_record::Output, rich_record::tape::ParseErrorKind>
+pub fn rich_record::Output::new(rich_record::Format) -> rich_record::Output
+impl core::clone::Clone for rich_record::Output
+pub fn rich_record::Output::clone(&self) -> rich_record::Output
+impl core::cmp::Eq for rich_record::Output
+impl core::cmp::PartialEq for rich_record::Output
+pub fn rich_record::Output::eq(&self, &rich_record::Output) -> bool
+impl core::fmt::Debug for rich_record::Output
+pub fn rich_record::Output::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::Output
+pub fn rich_record::Output::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for rich_record::Output
+impl core::marker::Freeze for rich_record::Output
+impl core::marker::Send for rich_record::Output
+impl core::marker::Sync for rich_record::Output
+impl core::marker::Unpin for rich_record::Output
+impl core::marker::UnsafeUnpin for rich_record::Output
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::Output
+impl core::panic::unwind_safe::UnwindSafe for rich_record::Output
 pub struct rich_record::Packed
-impl rich_record::screen::Packed
-pub fn rich_record::screen::Packed::columns(&self) -> usize
-pub fn rich_record::screen::Packed::cursor(&self) -> core::option::Option<(u16, u16)>
-pub fn rich_record::screen::Packed::height(&self) -> usize
-pub fn rich_record::screen::Packed::images(&self) -> &[rich_record::graphics::Tile]
-pub fn rich_record::screen::Packed::pack(&rich_record::screen::Snapshot, core::option::Option<&rich_record::screen::Packed>) -> rich_record::screen::Packed
-pub fn rich_record::screen::Packed::rows(&self) -> &[alloc::sync::Arc<rich_record::screen::PackedRow>]
-pub fn rich_record::screen::Packed::same_screen(&self, &rich_record::screen::Packed) -> bool
-pub fn rich_record::screen::Packed::snapshot(&self) -> rich_record::screen::Snapshot
-impl core::clone::Clone for rich_record::screen::Packed
-pub fn rich_record::screen::Packed::clone(&self) -> rich_record::screen::Packed
-impl core::cmp::Eq for rich_record::screen::Packed
-impl core::cmp::PartialEq for rich_record::screen::Packed
-pub fn rich_record::screen::Packed::eq(&self, &rich_record::screen::Packed) -> bool
-impl core::convert::From<&rich_record::screen::Snapshot> for rich_record::screen::Packed
-pub fn rich_record::screen::Packed::from(&rich_record::screen::Snapshot) -> rich_record::screen::Packed
-impl core::default::Default for rich_record::screen::Packed
-pub fn rich_record::screen::Packed::default() -> rich_record::screen::Packed
-impl core::fmt::Debug for rich_record::screen::Packed
-pub fn rich_record::screen::Packed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_record::screen::Packed
-pub fn rich_record::screen::Packed::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for rich_record::screen::Packed
-impl core::marker::Freeze for rich_record::screen::Packed
-impl core::marker::Send for rich_record::screen::Packed
-impl core::marker::Sync for rich_record::screen::Packed
-impl core::marker::Unpin for rich_record::screen::Packed
-impl core::marker::UnsafeUnpin for rich_record::screen::Packed
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::screen::Packed
-impl core::panic::unwind_safe::UnwindSafe for rich_record::screen::Packed
-pub struct rich_record::Presentation
-pub rich_record::Presentation::caption: core::option::Option<alloc::string::String>
-pub rich_record::Presentation::font_size: u16
-pub rich_record::Presentation::key_overlay: bool
-pub rich_record::Presentation::window: bool
-impl core::clone::Clone for rich_record::record::Presentation
-pub fn rich_record::record::Presentation::clone(&self) -> rich_record::record::Presentation
-impl core::cmp::Eq for rich_record::record::Presentation
-impl core::cmp::PartialEq for rich_record::record::Presentation
-pub fn rich_record::record::Presentation::eq(&self, &rich_record::record::Presentation) -> bool
-impl core::default::Default for rich_record::record::Presentation
-pub fn rich_record::record::Presentation::default() -> Self
-impl core::fmt::Debug for rich_record::record::Presentation
-pub fn rich_record::record::Presentation::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_record::record::Presentation
-impl core::marker::Freeze for rich_record::record::Presentation
-impl core::marker::Send for rich_record::record::Presentation
-impl core::marker::Sync for rich_record::record::Presentation
-impl core::marker::Unpin for rich_record::record::Presentation
-impl core::marker::UnsafeUnpin for rich_record::record::Presentation
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::record::Presentation
-impl core::panic::unwind_safe::UnwindSafe for rich_record::record::Presentation
-pub struct rich_record::Recording
+impl rich_record::Packed
+pub fn rich_record::Packed::columns(&self) -> usize
+pub fn rich_record::Packed::cursor(&self) -> core::option::Option<(u16, u16)>
+pub fn rich_record::Packed::height(&self) -> usize
+pub fn rich_record::Packed::images(&self) -> &[rich_record::screen::Tile]
+pub fn rich_record::Packed::snapshot(&self) -> rich_record::Snapshot
+impl core::clone::Clone for rich_record::Packed
+pub fn rich_record::Packed::clone(&self) -> rich_record::Packed
+impl core::cmp::Eq for rich_record::Packed
+impl core::cmp::PartialEq for rich_record::Packed
+pub fn rich_record::Packed::eq(&self, &rich_record::Packed) -> bool
+impl core::convert::From<&rich_record::Snapshot> for rich_record::Packed
+pub fn rich_record::Packed::from(&rich_record::Snapshot) -> rich_record::Packed
+impl core::default::Default for rich_record::Packed
+pub fn rich_record::Packed::default() -> rich_record::Packed
+impl core::fmt::Debug for rich_record::Packed
+pub fn rich_record::Packed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::Packed
+pub fn rich_record::Packed::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for rich_record::Packed
+impl core::marker::Freeze for rich_record::Packed
+impl core::marker::Send for rich_record::Packed
+impl core::marker::Sync for rich_record::Packed
+impl core::marker::Unpin for rich_record::Packed
+impl core::marker::UnsafeUnpin for rich_record::Packed
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::Packed
+impl core::panic::unwind_safe::UnwindSafe for rich_record::Packed
+#[non_exhaustive] pub struct rich_record::ParseError
+pub rich_record::ParseError::kind: rich_record::tape::ParseErrorKind
+pub rich_record::ParseError::line: usize
+impl core::clone::Clone for rich_record::ParseError
+pub fn rich_record::ParseError::clone(&self) -> rich_record::ParseError
+impl core::cmp::Eq for rich_record::ParseError
+impl core::cmp::PartialEq for rich_record::ParseError
+pub fn rich_record::ParseError::eq(&self, &rich_record::ParseError) -> bool
+impl core::error::Error for rich_record::ParseError
+pub fn rich_record::ParseError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Debug for rich_record::ParseError
+pub fn rich_record::ParseError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_record::ParseError
+pub fn rich_record::ParseError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for rich_record::ParseError
+impl core::marker::Freeze for rich_record::ParseError
+impl core::marker::Send for rich_record::ParseError
+impl core::marker::Sync for rich_record::ParseError
+impl core::marker::Unpin for rich_record::ParseError
+impl core::marker::UnsafeUnpin for rich_record::ParseError
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::ParseError
+impl core::panic::unwind_safe::UnwindSafe for rich_record::ParseError
+#[non_exhaustive] pub struct rich_record::Provenance
+pub rich_record::Provenance::commit: core::option::Option<alloc::string::String>
+pub rich_record::Provenance::rich: core::option::Option<alloc::string::String>
+pub rich_record::Provenance::tape: alloc::string::String
+pub rich_record::Provenance::tape_bytes: alloc::vec::Vec<u8>
+impl rich_record::Provenance
+pub fn rich_record::Provenance::commit(self, impl core::convert::Into<alloc::string::String>) -> rich_record::Provenance
+pub fn rich_record::Provenance::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::vec::Vec<u8>>) -> rich_record::Provenance
+pub fn rich_record::Provenance::rich(self, impl core::convert::Into<alloc::string::String>) -> rich_record::Provenance
+impl core::clone::Clone for rich_record::Provenance
+pub fn rich_record::Provenance::clone(&self) -> rich_record::Provenance
+impl core::cmp::Eq for rich_record::Provenance
+impl core::cmp::PartialEq for rich_record::Provenance
+pub fn rich_record::Provenance::eq(&self, &rich_record::Provenance) -> bool
+impl core::default::Default for rich_record::Provenance
+pub fn rich_record::Provenance::default() -> rich_record::Provenance
+impl core::fmt::Debug for rich_record::Provenance
+pub fn rich_record::Provenance::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::Provenance
+pub fn rich_record::Provenance::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for rich_record::Provenance
+impl core::marker::Freeze for rich_record::Provenance
+impl core::marker::Send for rich_record::Provenance
+impl core::marker::Sync for rich_record::Provenance
+impl core::marker::Unpin for rich_record::Provenance
+impl core::marker::UnsafeUnpin for rich_record::Provenance
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::Provenance
+impl core::panic::unwind_safe::UnwindSafe for rich_record::Provenance
+#[non_exhaustive] pub struct rich_record::Recording
 pub rich_record::Recording::audio: core::option::Option<rich_record::audio::Audio>
 pub rich_record::Recording::columns: u16
 pub rich_record::Recording::frame_rate: f64
-pub rich_record::Recording::masks: alloc::vec::Vec<(fancy_regex::Regex, alloc::string::String)>
-pub rich_record::Recording::outputs: alloc::vec::Vec<rich_record::tape::Output>
-pub rich_record::Recording::presentation: rich_record::record::Presentation
+pub rich_record::Recording::look: rich_record::render::Look
+pub rich_record::Recording::masks: alloc::vec::Vec<rich_record::tape::Mask>
+pub rich_record::Recording::outputs: core::option::Option<alloc::vec::Vec<rich_record::Output>>
 pub rich_record::Recording::rows: u16
-pub rich_record::Recording::shots: alloc::vec::Vec<(alloc::string::String, rich_record::screen::Snapshot)>
+pub rich_record::Recording::shell: rich_record::tape::Shell
+pub rich_record::Recording::shots: alloc::vec::Vec<(alloc::string::String, rich_record::Snapshot)>
+pub rich_record::Recording::stem: alloc::string::String
 pub rich_record::Recording::timeline: rich_record::session::Timeline
 pub rich_record::Recording::title: alloc::string::String
-impl rich_record::record::Recording
-pub fn rich_record::record::Recording::default_formats(&self) -> rich_record::record::Formats
-pub fn rich_record::record::Recording::formats(&self, rich_record::record::Formats) -> rich_record::record::Formats
-pub fn rich_record::record::Recording::output_path(&self, rich_record::tape::Format, &str) -> alloc::string::String
-pub fn rich_record::record::Recording::text_grid(&self, &rich_record::screen::Snapshot) -> alloc::string::String
-impl core::clone::Clone for rich_record::record::Recording
-pub fn rich_record::record::Recording::clone(&self) -> rich_record::record::Recording
-impl core::fmt::Debug for rich_record::record::Recording
-pub fn rich_record::record::Recording::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Freeze for rich_record::record::Recording
-impl core::marker::Send for rich_record::record::Recording
-impl core::marker::Sync for rich_record::record::Recording
-impl core::marker::Unpin for rich_record::record::Recording
-impl core::marker::UnsafeUnpin for rich_record::record::Recording
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::record::Recording
-impl core::panic::unwind_safe::UnwindSafe for rich_record::record::Recording
-pub struct rich_record::Skipped
-pub rich_record::Skipped::format: rich_record::tape::Format
+pub rich_record::Recording::warnings: alloc::vec::Vec<rich_record::Warning>
+impl rich_record::Recording
+pub fn rich_record::Recording::default_formats(&self) -> rich_record::Formats
+pub fn rich_record::Recording::formats(&self, rich_record::Formats) -> rich_record::Formats
+pub fn rich_record::Recording::output_path(&self, rich_record::Format) -> alloc::string::String
+pub fn rich_record::Recording::text_grid(&self, &rich_record::Snapshot) -> core::result::Result<alloc::string::String, rich_record::tape::PatternError>
+impl core::clone::Clone for rich_record::Recording
+pub fn rich_record::Recording::clone(&self) -> rich_record::Recording
+impl core::fmt::Debug for rich_record::Recording
+pub fn rich_record::Recording::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for rich_record::Recording
+impl core::marker::Send for rich_record::Recording
+impl core::marker::Sync for rich_record::Recording
+impl core::marker::Unpin for rich_record::Recording
+impl core::marker::UnsafeUnpin for rich_record::Recording
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::Recording
+impl core::panic::unwind_safe::UnwindSafe for rich_record::Recording
+#[non_exhaustive] pub struct rich_record::Skipped
+pub rich_record::Skipped::format: rich_record::Format
 pub rich_record::Skipped::path: std::path::PathBuf
-pub rich_record::Skipped::reason: alloc::string::String
-impl core::clone::Clone for rich_record::record::Skipped
-pub fn rich_record::record::Skipped::clone(&self) -> rich_record::record::Skipped
-impl core::cmp::Eq for rich_record::record::Skipped
-impl core::cmp::PartialEq for rich_record::record::Skipped
-pub fn rich_record::record::Skipped::eq(&self, &rich_record::record::Skipped) -> bool
-impl core::fmt::Debug for rich_record::record::Skipped
-pub fn rich_record::record::Skipped::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_record::record::Skipped
-impl core::marker::Freeze for rich_record::record::Skipped
-impl core::marker::Send for rich_record::record::Skipped
-impl core::marker::Sync for rich_record::record::Skipped
-impl core::marker::Unpin for rich_record::record::Skipped
-impl core::marker::UnsafeUnpin for rich_record::record::Skipped
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::record::Skipped
-impl core::panic::unwind_safe::UnwindSafe for rich_record::record::Skipped
-pub struct rich_record::Snapshot
+pub rich_record::Skipped::reason: rich_record::record::SkipReason
+impl core::clone::Clone for rich_record::Skipped
+pub fn rich_record::Skipped::clone(&self) -> rich_record::Skipped
+impl core::cmp::Eq for rich_record::Skipped
+impl core::cmp::PartialEq for rich_record::Skipped
+pub fn rich_record::Skipped::eq(&self, &rich_record::Skipped) -> bool
+impl core::fmt::Debug for rich_record::Skipped
+pub fn rich_record::Skipped::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for rich_record::Skipped
+impl core::marker::Freeze for rich_record::Skipped
+impl core::marker::Send for rich_record::Skipped
+impl core::marker::Sync for rich_record::Skipped
+impl core::marker::Unpin for rich_record::Skipped
+impl core::marker::UnsafeUnpin for rich_record::Skipped
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::Skipped
+impl core::panic::unwind_safe::UnwindSafe for rich_record::Skipped
+#[non_exhaustive] pub struct rich_record::Snapshot
 pub rich_record::Snapshot::cursor: core::option::Option<(u16, u16)>
-pub rich_record::Snapshot::images: alloc::vec::Vec<rich_record::graphics::Tile>
+pub rich_record::Snapshot::images: alloc::vec::Vec<rich_record::screen::Tile>
 pub rich_record::Snapshot::rows: alloc::vec::Vec<alloc::vec::Vec<rich_record::screen::Cell>>
-impl rich_record::screen::Snapshot
-pub fn rich_record::screen::Snapshot::columns(&self) -> usize
-pub fn rich_record::screen::Snapshot::export_frame(&self, &rich_record::screen::Theme) -> rich_ext::frame::Frame
-pub fn rich_record::screen::Snapshot::from_frame(&rich_ext::frame::Frame, &rich_record::screen::Theme, usize) -> rich_record::screen::Snapshot
-pub fn rich_record::screen::Snapshot::from_screen(&vt100::screen::Screen, &rich_record::screen::Theme) -> rich_record::screen::Snapshot
-pub fn rich_record::screen::Snapshot::text_grid(&self) -> alloc::string::String
-pub fn rich_record::screen::Snapshot::to_frame(&self) -> rich_ext::frame::Frame
-pub fn rich_record::screen::Snapshot::to_segments(&self) -> alloc::vec::Vec<rich::segment::Segment>
-impl core::clone::Clone for rich_record::screen::Snapshot
-pub fn rich_record::screen::Snapshot::clone(&self) -> rich_record::screen::Snapshot
-impl core::cmp::Eq for rich_record::screen::Snapshot
-impl core::cmp::PartialEq for rich_record::screen::Snapshot
-pub fn rich_record::screen::Snapshot::eq(&self, &rich_record::screen::Snapshot) -> bool
-impl core::convert::From<&rich_record::screen::Snapshot> for rich_record::screen::Packed
-pub fn rich_record::screen::Packed::from(&rich_record::screen::Snapshot) -> rich_record::screen::Packed
-impl core::default::Default for rich_record::screen::Snapshot
-pub fn rich_record::screen::Snapshot::default() -> rich_record::screen::Snapshot
-impl core::fmt::Debug for rich_record::screen::Snapshot
-pub fn rich_record::screen::Snapshot::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for rich_record::screen::Snapshot
-pub fn rich_record::screen::Snapshot::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for rich_record::screen::Snapshot
-impl core::marker::Freeze for rich_record::screen::Snapshot
-impl core::marker::Send for rich_record::screen::Snapshot
-impl core::marker::Sync for rich_record::screen::Snapshot
-impl core::marker::Unpin for rich_record::screen::Snapshot
-impl core::marker::UnsafeUnpin for rich_record::screen::Snapshot
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::screen::Snapshot
-impl core::panic::unwind_safe::UnwindSafe for rich_record::screen::Snapshot
-pub struct rich_record::Tape
+impl rich_record::Snapshot
+pub fn rich_record::Snapshot::columns(&self) -> usize
+pub fn rich_record::Snapshot::export_frame(&self, &rich_record::Theme) -> rich_ext::frame::Frame
+pub fn rich_record::Snapshot::from_frame(&rich_ext::frame::Frame, &rich_record::Theme, usize) -> rich_record::Snapshot
+pub fn rich_record::Snapshot::new(alloc::vec::Vec<alloc::vec::Vec<rich_record::screen::Cell>>) -> rich_record::Snapshot
+pub fn rich_record::Snapshot::text_grid(&self) -> alloc::string::String
+pub fn rich_record::Snapshot::to_frame(&self) -> rich_ext::frame::Frame
+pub fn rich_record::Snapshot::to_segments(&self) -> alloc::vec::Vec<rich::segment::Segment>
+impl rich_record::Snapshot
+pub fn rich_record::Snapshot::to_png(&self, &rich_record::Theme, &rich_record::render::Fonts, &rich_record::render::Look) -> core::result::Result<alloc::vec::Vec<u8>, rich_record::render::PngError>
+impl core::clone::Clone for rich_record::Snapshot
+pub fn rich_record::Snapshot::clone(&self) -> rich_record::Snapshot
+impl core::cmp::Eq for rich_record::Snapshot
+impl core::cmp::PartialEq for rich_record::Snapshot
+pub fn rich_record::Snapshot::eq(&self, &rich_record::Snapshot) -> bool
+impl core::convert::From<&rich_record::Snapshot> for rich_record::Packed
+pub fn rich_record::Packed::from(&rich_record::Snapshot) -> rich_record::Packed
+impl core::default::Default for rich_record::Snapshot
+pub fn rich_record::Snapshot::default() -> rich_record::Snapshot
+impl core::fmt::Debug for rich_record::Snapshot
+pub fn rich_record::Snapshot::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::Snapshot
+pub fn rich_record::Snapshot::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for rich_record::Snapshot
+impl core::marker::Freeze for rich_record::Snapshot
+impl core::marker::Send for rich_record::Snapshot
+impl core::marker::Sync for rich_record::Snapshot
+impl core::marker::Unpin for rich_record::Snapshot
+impl core::marker::UnsafeUnpin for rich_record::Snapshot
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::Snapshot
+impl core::panic::unwind_safe::UnwindSafe for rich_record::Snapshot
+#[non_exhaustive] pub struct rich_record::Tape
 pub rich_record::Tape::audio: bool
 pub rich_record::Tape::caption: core::option::Option<alloc::string::String>
 pub rich_record::Tape::columns: u16
@@ -1419,91 +1411,116 @@ pub rich_record::Tape::frame_rate: core::option::Option<f64>
 pub rich_record::Tape::key_overlay: core::option::Option<bool>
 pub rich_record::Tape::key_repeat: core::option::Option<(core::time::Duration, core::time::Duration)>
 pub rich_record::Tape::kitty_keyboard: bool
-pub rich_record::Tape::masks: alloc::vec::Vec<(fancy_regex::Regex, alloc::string::String)>
-pub rich_record::Tape::outputs: alloc::vec::Vec<rich_record::tape::Output>
+pub rich_record::Tape::masks: alloc::vec::Vec<rich_record::tape::Mask>
+pub rich_record::Tape::outputs: core::option::Option<alloc::vec::Vec<rich_record::Output>>
 pub rich_record::Tape::rows: u16
 pub rich_record::Tape::shell: rich_record::tape::Shell
 pub rich_record::Tape::steps: alloc::vec::Vec<(usize, rich_record::tape::Step)>
 pub rich_record::Tape::title: core::option::Option<alloc::string::String>
+pub rich_record::Tape::warnings: alloc::vec::Vec<rich_record::Warning>
 pub rich_record::Tape::window_frame: core::option::Option<bool>
-impl rich_record::tape::Tape
-pub fn rich_record::tape::Tape::screenshots(&self) -> alloc::vec::Vec<&str>
-impl core::clone::Clone for rich_record::tape::Tape
-pub fn rich_record::tape::Tape::clone(&self) -> rich_record::tape::Tape
-impl core::fmt::Debug for rich_record::tape::Tape
-pub fn rich_record::tape::Tape::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Freeze for rich_record::tape::Tape
-impl core::marker::Send for rich_record::tape::Tape
-impl core::marker::Sync for rich_record::tape::Tape
-impl core::marker::Unpin for rich_record::tape::Tape
-impl core::marker::UnsafeUnpin for rich_record::tape::Tape
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::Tape
-impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::Tape
-pub struct rich_record::TapeError
-pub rich_record::TapeError::line: usize
-pub rich_record::TapeError::message: alloc::string::String
-impl rich_record::tape::TapeError
-pub fn rich_record::tape::TapeError::new(usize, impl core::convert::Into<alloc::string::String>) -> Self
-impl core::clone::Clone for rich_record::tape::TapeError
-pub fn rich_record::tape::TapeError::clone(&self) -> rich_record::tape::TapeError
-impl core::cmp::Eq for rich_record::tape::TapeError
-impl core::cmp::PartialEq for rich_record::tape::TapeError
-pub fn rich_record::tape::TapeError::eq(&self, &rich_record::tape::TapeError) -> bool
-impl core::error::Error for rich_record::tape::TapeError
-impl core::fmt::Debug for rich_record::tape::TapeError
-pub fn rich_record::tape::TapeError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for rich_record::tape::TapeError
-pub fn rich_record::tape::TapeError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_record::tape::TapeError
-impl core::marker::Freeze for rich_record::tape::TapeError
-impl core::marker::Send for rich_record::tape::TapeError
-impl core::marker::Sync for rich_record::tape::TapeError
-impl core::marker::Unpin for rich_record::tape::TapeError
-impl core::marker::UnsafeUnpin for rich_record::tape::TapeError
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::tape::TapeError
-impl core::panic::unwind_safe::UnwindSafe for rich_record::tape::TapeError
+impl rich_record::Tape
+pub fn rich_record::Tape::env(self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> rich_record::Tape
+pub fn rich_record::Tape::mask(self, rich_record::tape::Mask) -> rich_record::Tape
+pub fn rich_record::Tape::output(self, rich_record::Output) -> rich_record::Tape
+pub fn rich_record::Tape::screenshots(&self) -> alloc::vec::Vec<&str>
+pub fn rich_record::Tape::shell(self, rich_record::tape::Shell) -> rich_record::Tape
+pub fn rich_record::Tape::size(self, u16, u16) -> rich_record::Tape
+pub fn rich_record::Tape::step(self, rich_record::tape::Step) -> rich_record::Tape
+pub fn rich_record::Tape::title(self, impl core::convert::Into<alloc::string::String>) -> rich_record::Tape
+impl core::clone::Clone for rich_record::Tape
+pub fn rich_record::Tape::clone(&self) -> rich_record::Tape
+impl core::cmp::PartialEq for rich_record::Tape
+pub fn rich_record::Tape::eq(&self, &rich_record::Tape) -> bool
+impl core::default::Default for rich_record::Tape
+pub fn rich_record::Tape::default() -> rich_record::Tape
+impl core::fmt::Debug for rich_record::Tape
+pub fn rich_record::Tape::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for rich_record::Tape
+impl core::marker::Freeze for rich_record::Tape
+impl core::marker::Send for rich_record::Tape
+impl core::marker::Sync for rich_record::Tape
+impl core::marker::Unpin for rich_record::Tape
+impl core::marker::UnsafeUnpin for rich_record::Tape
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::Tape
+impl core::panic::unwind_safe::UnwindSafe for rich_record::Tape
 pub struct rich_record::Theme
 pub rich_record::Theme::ansi: [rich_record::screen::Rgb; 16]
 pub rich_record::Theme::background: rich_record::screen::Rgb
 pub rich_record::Theme::foreground: rich_record::screen::Rgb
-impl rich_record::screen::Theme
-pub fn rich_record::screen::Theme::indexed(&self, u8) -> rich_record::screen::Rgb
-pub fn rich_record::screen::Theme::terminal_theme(&self) -> rich::terminal_theme::TerminalTheme
-impl core::clone::Clone for rich_record::screen::Theme
-pub fn rich_record::screen::Theme::clone(&self) -> rich_record::screen::Theme
-impl core::cmp::Eq for rich_record::screen::Theme
-impl core::cmp::PartialEq for rich_record::screen::Theme
-pub fn rich_record::screen::Theme::eq(&self, &rich_record::screen::Theme) -> bool
-impl core::default::Default for rich_record::screen::Theme
-pub fn rich_record::screen::Theme::default() -> Self
-impl core::fmt::Debug for rich_record::screen::Theme
-pub fn rich_record::screen::Theme::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_record::screen::Theme
-impl core::marker::Freeze for rich_record::screen::Theme
-impl core::marker::Send for rich_record::screen::Theme
-impl core::marker::Sync for rich_record::screen::Theme
-impl core::marker::Unpin for rich_record::screen::Theme
-impl core::marker::UnsafeUnpin for rich_record::screen::Theme
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::screen::Theme
-impl core::panic::unwind_safe::UnwindSafe for rich_record::screen::Theme
-pub struct rich_record::Written
-pub rich_record::Written::formats: rich_record::record::Formats
+impl rich_record::Theme
+pub fn rich_record::Theme::indexed(&self, u8) -> rich_record::screen::Rgb
+pub fn rich_record::Theme::resolve(&self, rich_record::terminal::ScreenColor, rich_record::screen::Rgb, bool) -> rich_record::screen::Rgb
+impl core::clone::Clone for rich_record::Theme
+pub fn rich_record::Theme::clone(&self) -> rich_record::Theme
+impl core::cmp::Eq for rich_record::Theme
+impl core::cmp::PartialEq for rich_record::Theme
+pub fn rich_record::Theme::eq(&self, &rich_record::Theme) -> bool
+impl core::convert::From<&rich::terminal_theme::TerminalTheme> for rich_record::Theme
+pub fn rich_record::Theme::from(&rich::terminal_theme::TerminalTheme) -> rich_record::Theme
+impl core::convert::From<&rich_record::Theme> for rich::terminal_theme::TerminalTheme
+pub fn rich::terminal_theme::TerminalTheme::from(&rich_record::Theme) -> rich::terminal_theme::TerminalTheme
+impl core::convert::From<rich::terminal_theme::TerminalTheme> for rich_record::Theme
+pub fn rich_record::Theme::from(rich::terminal_theme::TerminalTheme) -> rich_record::Theme
+impl core::convert::From<rich_record::Theme> for rich::terminal_theme::TerminalTheme
+pub fn rich::terminal_theme::TerminalTheme::from(rich_record::Theme) -> rich::terminal_theme::TerminalTheme
+impl core::default::Default for rich_record::Theme
+pub fn rich_record::Theme::default() -> Self
+impl core::fmt::Debug for rich_record::Theme
+pub fn rich_record::Theme::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_record::Theme
+pub fn rich_record::Theme::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for rich_record::Theme
+impl core::marker::Freeze for rich_record::Theme
+impl core::marker::Send for rich_record::Theme
+impl core::marker::Sync for rich_record::Theme
+impl core::marker::Unpin for rich_record::Theme
+impl core::marker::UnsafeUnpin for rich_record::Theme
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::Theme
+impl core::panic::unwind_safe::UnwindSafe for rich_record::Theme
+#[non_exhaustive] pub struct rich_record::WriteOptions
+pub rich_record::WriteOptions::fonts: core::option::Option<alloc::sync::Arc<rich_record::render::Fonts>>
+pub rich_record::WriteOptions::formats: core::option::Option<rich_record::Formats>
+pub rich_record::WriteOptions::look: core::option::Option<rich_record::render::Look>
+pub rich_record::WriteOptions::provenance: core::option::Option<rich_record::Provenance>
+pub rich_record::WriteOptions::theme: rich_record::Theme
+impl rich_record::WriteOptions
+pub fn rich_record::WriteOptions::fonts(self, rich_record::render::Fonts) -> rich_record::WriteOptions
+pub fn rich_record::WriteOptions::formats(self, rich_record::Formats) -> rich_record::WriteOptions
+pub fn rich_record::WriteOptions::look(self, rich_record::render::Look) -> rich_record::WriteOptions
+pub fn rich_record::WriteOptions::provenance(self, rich_record::Provenance) -> rich_record::WriteOptions
+pub fn rich_record::WriteOptions::theme(self, rich_record::Theme) -> rich_record::WriteOptions
+impl core::clone::Clone for rich_record::WriteOptions
+pub fn rich_record::WriteOptions::clone(&self) -> rich_record::WriteOptions
+impl core::default::Default for rich_record::WriteOptions
+pub fn rich_record::WriteOptions::default() -> rich_record::WriteOptions
+impl core::fmt::Debug for rich_record::WriteOptions
+pub fn rich_record::WriteOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for rich_record::WriteOptions
+impl core::marker::Send for rich_record::WriteOptions
+impl core::marker::Sync for rich_record::WriteOptions
+impl core::marker::Unpin for rich_record::WriteOptions
+impl core::marker::UnsafeUnpin for rich_record::WriteOptions
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::WriteOptions
+impl core::panic::unwind_safe::UnwindSafe for rich_record::WriteOptions
+#[non_exhaustive] pub struct rich_record::Written
+pub rich_record::Written::formats: rich_record::Formats
 pub rich_record::Written::paths: alloc::vec::Vec<std::path::PathBuf>
-pub rich_record::Written::skipped: alloc::vec::Vec<rich_record::record::Skipped>
-impl rich_record::record::Written
-pub fn rich_record::record::Written::is_complete(&self) -> bool
-impl core::clone::Clone for rich_record::record::Written
-pub fn rich_record::record::Written::clone(&self) -> rich_record::record::Written
-impl core::cmp::Eq for rich_record::record::Written
-impl core::cmp::PartialEq for rich_record::record::Written
-pub fn rich_record::record::Written::eq(&self, &rich_record::record::Written) -> bool
-impl core::fmt::Debug for rich_record::record::Written
-pub fn rich_record::record::Written::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for rich_record::record::Written
-impl core::marker::Freeze for rich_record::record::Written
-impl core::marker::Send for rich_record::record::Written
-impl core::marker::Sync for rich_record::record::Written
-impl core::marker::Unpin for rich_record::record::Written
-impl core::marker::UnsafeUnpin for rich_record::record::Written
-impl core::panic::unwind_safe::RefUnwindSafe for rich_record::record::Written
-impl core::panic::unwind_safe::UnwindSafe for rich_record::record::Written
+pub rich_record::Written::skipped: alloc::vec::Vec<rich_record::Skipped>
+impl rich_record::Written
+pub fn rich_record::Written::is_complete(&self) -> bool
+impl core::clone::Clone for rich_record::Written
+pub fn rich_record::Written::clone(&self) -> rich_record::Written
+impl core::cmp::Eq for rich_record::Written
+impl core::cmp::PartialEq for rich_record::Written
+pub fn rich_record::Written::eq(&self, &rich_record::Written) -> bool
+impl core::fmt::Debug for rich_record::Written
+pub fn rich_record::Written::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for rich_record::Written
+impl core::marker::Freeze for rich_record::Written
+impl core::marker::Send for rich_record::Written
+impl core::marker::Sync for rich_record::Written
+impl core::marker::Unpin for rich_record::Written
+impl core::marker::UnsafeUnpin for rich_record::Written
+impl core::panic::unwind_safe::RefUnwindSafe for rich_record::Written
+impl core::panic::unwind_safe::UnwindSafe for rich_record::Written

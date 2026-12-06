@@ -1,9 +1,10 @@
 {
+  "schema": 1,
   "tape": "docs/tapes/stream-with-log.tape",
   "tape_fnv1a64": "959891fd7aeb1be4",
   "recorder": "rs-rich-record 0.1.0",
-  "rich": null,
-  "commit": "d6e2ad4ad73e1766f368b2d8e878688cd0319095",
+  "rich": "rich (rs-rich-cli) 0.1.0",
+  "commit": "72d6d2b9674cfe254372ea55646314020c1d52ae",
   "screenshots": [
     "stream",
     "paused",

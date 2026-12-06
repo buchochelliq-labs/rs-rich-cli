@@ -15,7 +15,7 @@
 //! Set FontSize 12            # text size of video frames, in pixels (16)
 //! Set KittyKeyboard on       # report the kitty keyboard protocol (off)
 //! Set KeyRepeat 200ms 33ms   # a held key's autorepeat: delay and interval
-//! Set Audio on               # record the program's sound (off; see crate::audio)
+//! Set Audio on               # record the program's sound (off; see crate::sound)
 //! Write data.json '{"a": 1}' # create a file in the workspace (\n, \t escapes)
 //! Exec "sed -i s/1/2/ data.json"   # run a command outside the terminal
 //! Type "rich data.json"      # type into the shell, one character at a time
@@ -50,43 +50,332 @@
 use std::fmt;
 use std::time::Duration;
 
-use fancy_regex::Regex;
+use fancy_regex::{Expander, Regex, RegexBuilder};
 
-use crate::keyboard::Press;
+use crate::keys::Press;
 
-/// A parse or run error, with the tape line it came from (0 when none).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TapeError {
-    /// The tape line, from 1; 0 when there is none.
+/// The tape-language version this recorder reads, as `major.minor`: it
+/// follows the crate's own (0.1 for rs-rich-record 0.1.x). A tape that
+/// says `Set TapeVersion` with a later one is refused before it runs.
+pub const TAPE_VERSION: &str = "0.1";
+
+/// [`TAPE_VERSION`] as numbers.
+fn tape_version() -> (u64, u64) {
+    parse_version(TAPE_VERSION).expect("TAPE_VERSION is major.minor")
+}
+
+/// `1.2` as (1, 2).
+fn parse_version(text: &str) -> Option<(u64, u64)> {
+    let (major, minor) = text.split_once('.')?;
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    if !digits(major) || !digits(minor) {
+        return None;
+    }
+    Some((major.parse().ok()?, minor.parse().ok()?))
+}
+
+/// Why a tape does not parse, and the line (from 1) it says so at.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ParseError {
+    /// The tape line, from 1.
     pub line: usize,
-    /// What went wrong.
-    pub message: String,
+    /// What is wrong with it.
+    pub kind: ParseErrorKind,
 }
 
-impl TapeError {
-    /// An error at `line`.
-    pub fn new(line: usize, message: impl Into<String>) -> Self {
-        TapeError {
-            line,
-            message: message.into(),
-        }
+impl ParseError {
+    fn new(line: usize, kind: ParseErrorKind) -> ParseError {
+        ParseError { line, kind }
     }
 }
 
-impl fmt::Display for TapeError {
+impl fmt::Display for ParseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.line > 0 {
-            write!(f, "line {}: {}", self.line, self.message)
-        } else {
-            f.write_str(&self.message)
+        write!(f, "line {}: {}", self.line, self.kind)
+    }
+}
+
+impl std::error::Error for ParseError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match &self.kind {
+            ParseErrorKind::Pattern(error) => Some(error),
+            _ => None,
         }
     }
 }
 
-impl std::error::Error for TapeError {}
+/// What is wrong with a tape's line. Each value quoted is the tape's own
+/// text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ParseErrorKind {
+    /// A quote that is not closed on its line.
+    UnclosedQuote {
+        /// `'` or `"`.
+        quote: char,
+    },
+    /// A command or setting without an argument it needs.
+    MissingArgument {
+        /// The command (`Sleep`, `Set`, `KeyDown`, ...).
+        command: String,
+    },
+    /// A command this recorder does not know: the tape may need a newer one.
+    UnknownCommand {
+        /// The command.
+        name: String,
+    },
+    /// Not a duration (`500ms`, `2s`), or longer than [`MAX_DURATION`].
+    BadDuration {
+        /// The text given.
+        value: String,
+    },
+    /// Not a size (`100x28`), or outside the sizes a tape may ask for.
+    BadSize {
+        /// The text given.
+        value: String,
+    },
+    /// Neither `on` nor `off`.
+    BadSwitch {
+        /// The text given.
+        value: String,
+    },
+    /// `Set Shell` with a shell this recorder does not run.
+    UnknownShell {
+        /// The text given.
+        value: String,
+    },
+    /// `Set Framerate` outside [`FRAME_RATES`].
+    BadFrameRate {
+        /// The text given.
+        value: String,
+    },
+    /// `Set FontSize` outside [`FONT_SIZES`].
+    BadFontSize {
+        /// The text given.
+        value: String,
+    },
+    /// `Set KeyRepeat` with an interval of zero.
+    ZeroKeyRepeat,
+    /// A repeat count that is not a number above zero.
+    BadCount {
+        /// The text given.
+        value: String,
+    },
+    /// A mouse step's cell that is not a column or row from 0.
+    BadCell {
+        /// The text given.
+        value: String,
+    },
+    /// `KeyDown`, `KeyUp` or `Hold` with something that is not a key.
+    BadKey {
+        /// The command.
+        command: String,
+        /// The text given.
+        name: String,
+    },
+    /// A screenshot name that is not letters, digits, `-` and `_`.
+    BadScreenshotName {
+        /// The name given.
+        name: String,
+    },
+    /// A second `Screenshot` with a name an earlier one took.
+    DuplicateScreenshot {
+        /// The name.
+        name: String,
+        /// The line of the first.
+        first: usize,
+    },
+    /// A `Write` path that would leave the workspace.
+    BadWritePath {
+        /// The path given.
+        path: String,
+    },
+    /// `Output` with no format or file.
+    EmptyOutput,
+    /// `Output` naming a file of a per-screenshot format (PNG, SVG).
+    OutputPerScreenshot {
+        /// The word given.
+        word: String,
+    },
+    /// An `Output` file that would leave the output directory.
+    BadOutputPath {
+        /// The word given.
+        word: String,
+    },
+    /// `Mask` without one replacement after its pattern.
+    MaskArguments,
+    /// A `Wait` or `Mask` pattern that does not compile.
+    Pattern(PatternError),
+    /// `Set TapeVersion` that is not `major.minor`.
+    BadTapeVersion {
+        /// The text given.
+        value: String,
+    },
+    /// `Set TapeVersion` later than this recorder reads ([`TAPE_VERSION`]).
+    NewerTape {
+        /// The version the tape asks for.
+        wanted: String,
+    },
+}
+
+impl fmt::Display for ParseErrorKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let max = MAX_DURATION.as_secs();
+        match self {
+            ParseErrorKind::UnclosedQuote { quote: '\'' } => f.write_str("unclosed single quote"),
+            ParseErrorKind::UnclosedQuote { .. } => f.write_str("unclosed double quote"),
+            ParseErrorKind::MissingArgument { command } => write!(f, "{command} needs an argument"),
+            ParseErrorKind::UnknownCommand { name } => write!(
+                f,
+                "unknown command {name}: this recorder reads tape version {TAPE_VERSION}, and \
+                 the tape may need a newer one"
+            ),
+            ParseErrorKind::BadDuration { value } => {
+                write!(
+                    f,
+                    "bad duration {value:?} (use 500ms or 2s, at most {max}s)"
+                )
+            }
+            ParseErrorKind::BadSize { value } => write!(
+                f,
+                "bad size {value:?} (use 100x28: {MIN_COLUMNS} to {MAX_COLUMNS} columns, \
+                 {MIN_ROWS} to {MAX_ROWS} rows)"
+            ),
+            ParseErrorKind::BadSwitch { value } => write!(f, "{value:?} must be on or off"),
+            ParseErrorKind::UnknownShell { value } => {
+                write!(f, "unknown shell {value:?} (use bash, zsh, fish or sh)")
+            }
+            ParseErrorKind::BadFrameRate { value } => {
+                write!(f, "bad frame rate {value:?} (frames a second, 1 to 60)")
+            }
+            ParseErrorKind::BadFontSize { value } => {
+                write!(f, "bad font size {value:?} (pixels, 4 to 64)")
+            }
+            ParseErrorKind::ZeroKeyRepeat => {
+                f.write_str("KeyRepeat's interval must be more than 0")
+            }
+            ParseErrorKind::BadCount { value } => write!(f, "bad count {value:?}"),
+            ParseErrorKind::BadCell { value } => {
+                write!(f, "bad cell {value:?} (a column or row from 0)")
+            }
+            ParseErrorKind::BadKey { command, name } => write!(
+                f,
+                "{command} {name:?}: not a key (a name such as Up or Ctrl+C, or one character)"
+            ),
+            ParseErrorKind::BadScreenshotName { name } => {
+                write!(
+                    f,
+                    "screenshot name {name:?} must be letters, digits, - or _"
+                )
+            }
+            ParseErrorKind::DuplicateScreenshot { name, first } => write!(
+                f,
+                "screenshot {name} is taken twice (first at line {first}); name each one once"
+            ),
+            ParseErrorKind::BadWritePath { path } => write!(
+                f,
+                "Write path {path:?} must be relative and stay in the workspace (no ..)"
+            ),
+            ParseErrorKind::EmptyOutput => f.write_str("Output needs a format or a file"),
+            ParseErrorKind::OutputPerScreenshot { word } => {
+                let extension = std::path::Path::new(word)
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or_default();
+                write!(
+                    f,
+                    "Output {word:?}: {extension} files are named by Screenshot; write `Output \
+                     {extension}`"
+                )
+            }
+            ParseErrorKind::BadOutputPath { word } => write!(
+                f,
+                "Output {word:?} must be relative and stay in the output directory (no ..)"
+            ),
+            ParseErrorKind::MaskArguments => f.write_str("Mask needs /regex/ and one replacement"),
+            ParseErrorKind::Pattern(error) => error.fmt(f),
+            ParseErrorKind::BadTapeVersion { value } => {
+                write!(
+                    f,
+                    "bad tape version {value:?} (use major.minor, such as {TAPE_VERSION})"
+                )
+            }
+            ParseErrorKind::NewerTape { wanted } => write!(
+                f,
+                "the tape needs tape version {wanted}; this recorder reads {TAPE_VERSION}: \
+                 use a newer rich record"
+            ),
+        }
+    }
+}
+
+/// Something in a tape this recorder passes over, or a run left out: the
+/// tape still runs, and the caller says so.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Warning {
+    /// `Set` with a setting this recorder does not know (a newer tape's):
+    /// ignored.
+    UnknownSetting {
+        /// The tape line.
+        line: usize,
+        /// The setting.
+        name: String,
+    },
+    /// An `Output` word that is neither a format nor a file ending in one
+    /// (a newer tape's): skipped; the text grids are still written.
+    UnknownOutput {
+        /// The tape line.
+        line: usize,
+        /// The word.
+        word: String,
+    },
+    /// A sound stream the program wrote that was skipped
+    /// ([`crate::audio`]).
+    SoundSkipped {
+        /// The stream's file name.
+        file: String,
+        /// Why.
+        problem: crate::sound::StreamProblem,
+    },
+    /// The sound would be longer than the recorder keeps
+    /// ([`crate::audio::MAX_TRACK_SAMPLES`]): the recording has none.
+    SoundTooLong,
+}
+
+impl fmt::Display for Warning {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let version = env!("CARGO_PKG_VERSION");
+        match self {
+            Warning::UnknownSetting { line, name } => write!(
+                f,
+                "line {line}: Set {name} is not a setting rs-rich-record {version} knows \
+                 (tape version {TAPE_VERSION}); ignored"
+            ),
+            Warning::UnknownOutput { line, word } => write!(
+                f,
+                "line {line}: Output {:?} is neither a format (png, svg, cast, gif, apng, mp4 \
+                 or html) nor a file ending in one; skipped",
+                crate::text::visible(word)
+            ),
+            Warning::SoundSkipped { file, problem } => write!(
+                f,
+                "sound stream {} skipped: {problem}",
+                crate::text::visible(file)
+            ),
+            Warning::SoundTooLong => write!(
+                f,
+                "the sound is longer than {} samples; the recording has none",
+                crate::sound::MAX_TRACK_SAMPLES
+            ),
+        }
+    }
+}
 
 /// A key `Type` cannot send as text.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Key {
     /// `Enter`.
     Enter,
@@ -141,7 +430,8 @@ pub enum Key {
 
 /// A key that takes modifiers in xterm's `CSI 1 ; mods X` and
 /// `CSI n ; mods ~` forms.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Modifiable {
     /// `Up`.
     Up,
@@ -370,7 +660,8 @@ fn function_key(n: u8) -> String {
 }
 
 /// A mouse button a tape presses.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Button {
     /// The left button.
     Left,
@@ -392,7 +683,8 @@ impl Button {
 }
 
 /// What a mouse step does, at a cell (column, row, from 0 at the top left).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum MouseAction {
     /// `Click`, `RightClick` or `MiddleClick`: a press and a release.
     Click(Button),
@@ -413,7 +705,8 @@ pub enum MouseAction {
 }
 
 /// A mouse step: what, where, and how many times.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Mouse {
     /// What it does.
     pub action: MouseAction,
@@ -424,6 +717,22 @@ pub struct Mouse {
 }
 
 impl Mouse {
+    /// `action` at the cell `at` (column, row), once.
+    pub fn new(action: MouseAction, at: (u16, u16)) -> Mouse {
+        Mouse {
+            action,
+            at,
+            count: 1,
+        }
+    }
+
+    /// Done `count` times (at least once).
+    #[must_use]
+    pub fn count(mut self, count: u32) -> Mouse {
+        self.count = count.max(1);
+        self
+    }
+
     /// The reports to send, in order, as SGR mouse sequences (the format
     /// terminals use with mouse reporting on, and crossterm reads).
     pub fn reports(&self) -> Vec<String> {
@@ -486,6 +795,7 @@ fn step_towards(from: u16, to: u16) -> u16 {
 
 /// An output format `rich record` can write. Text grids are always written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
 pub enum Format {
     /// A PNG per screenshot.
     Png,
@@ -505,7 +815,7 @@ pub enum Format {
 
 impl Format {
     /// Every format.
-    pub const ALL: [Format; 7] = [
+    pub const ALL: &'static [Format] = &[
         Format::Png,
         Format::Svg,
         Format::Cast,
@@ -518,7 +828,8 @@ impl Format {
     /// `png`, `svg`, `cast`, `gif`, `apng`, `mp4` or `html`.
     pub fn parse(name: &str) -> Option<Format> {
         Format::ALL
-            .into_iter()
+            .iter()
+            .copied()
             .find(|format| format.extension() == name)
     }
 
@@ -544,7 +855,8 @@ impl Format {
 
 /// One `Output` word: a format, and the file to write it to when the word
 /// was a path.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Output {
     /// The format.
     pub format: Format,
@@ -552,36 +864,299 @@ pub struct Output {
     pub path: Option<String>,
 }
 
-/// What `Wait` waits for.
-#[derive(Debug, Clone)]
-pub enum Pattern {
-    /// Text the screen contains.
+impl Output {
+    /// `format`, at its usual name (`<stem>.<extension>`).
+    pub fn new(format: Format) -> Output {
+        Output { format, path: None }
+    }
+
+    /// `format`, written to `path` (relative to the output directory). An
+    /// error for a per-screenshot format, or a path that would leave the
+    /// directory.
+    pub fn at(format: Format, path: impl Into<String>) -> Result<Output, ParseErrorKind> {
+        let path = path.into();
+        if !format.per_tape() {
+            return Err(ParseErrorKind::OutputPerScreenshot { word: path });
+        }
+        if !write_path_allowed(&path) {
+            return Err(ParseErrorKind::BadOutputPath { word: path });
+        }
+        Ok(Output {
+            format,
+            path: Some(path),
+        })
+    }
+}
+
+/// How much backtracking one match of a `Wait` or `Mask` pattern may take,
+/// in steps: a pattern that needs more (lookaround or a backreference over
+/// a long screen) is an error naming its line, not a hang. Raising it is a
+/// minor change.
+pub const BACKTRACK_LIMIT: usize = 1_000_000;
+
+/// A `Wait` or `Mask` pattern that does not compile, or failed to match.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PatternError {
+    /// It does not compile.
+    Invalid {
+        /// The pattern.
+        pattern: String,
+        /// Why, as the regex engine says.
+        message: String,
+    },
+    /// Matching it took more than [`BACKTRACK_LIMIT`] steps.
+    BacktrackLimit {
+        /// The pattern.
+        pattern: String,
+    },
+    /// A `Mask` replacement names a group the pattern does not have (write
+    /// `$$` for a `$`).
+    Replacement {
+        /// The pattern.
+        pattern: String,
+        /// The replacement.
+        replacement: String,
+        /// Why, as the regex engine says.
+        message: String,
+    },
+    /// Matching it failed another way.
+    Failed {
+        /// The pattern.
+        pattern: String,
+        /// Why, as the regex engine says.
+        message: String,
+    },
+}
+
+impl fmt::Display for PatternError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            PatternError::Invalid { pattern, message } => {
+                write!(f, "bad regex /{pattern}/: {message}")
+            }
+            PatternError::BacktrackLimit { pattern } => write!(
+                f,
+                "/{pattern}/ needed more than {BACKTRACK_LIMIT} backtracking steps to match; \
+                 simplify it"
+            ),
+            PatternError::Replacement {
+                pattern,
+                replacement,
+                message,
+            } => write!(
+                f,
+                "the replacement {replacement:?} for /{pattern}/ names a group the pattern does \
+                 not have ({message}); write $$ for a $"
+            ),
+            PatternError::Failed { pattern, message } => {
+                write!(f, "/{pattern}/ failed to match: {message}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for PatternError {}
+
+fn compile(pattern: &str) -> Result<Regex, PatternError> {
+    RegexBuilder::new(pattern)
+        .backtrack_limit(BACKTRACK_LIMIT)
+        .build()
+        .map_err(|error| PatternError::Invalid {
+            pattern: pattern.to_string(),
+            message: error.to_string(),
+        })
+}
+
+fn run_error(regex: &Regex, error: fancy_regex::Error) -> PatternError {
+    let pattern = regex.as_str().to_string();
+    match error {
+        fancy_regex::Error::RuntimeError(fancy_regex::RuntimeError::BacktrackLimitExceeded) => {
+            PatternError::BacktrackLimit { pattern }
+        }
+        other => PatternError::Failed {
+            pattern,
+            message: other.to_string(),
+        },
+    }
+}
+
+/// What `Wait` waits for: text the screen contains, or a regular
+/// expression it matches. The syntax is fancy-regex's (lookaround and
+/// backreferences included), as of the version in use, with
+/// [`BACKTRACK_LIMIT`].
+///
+/// ```
+/// use rich_record::tape::Pattern;
+///
+/// let done = Pattern::regex(r"^(?![\s\S]*░)[\s\S]*done")?;
+/// assert!(done.is_match("all done")?);
+/// assert!(!done.is_match("░░ done")?);
+/// assert!(Pattern::text("ok").is_match("ok?")?);
+/// # Ok::<(), rich_record::tape::PatternError>(())
+/// ```
+#[derive(Clone)]
+pub struct Pattern(Matcher);
+
+#[derive(Clone)]
+enum Matcher {
     Text(String),
-    /// A regular expression the screen matches.
     Regex(Regex),
 }
 
 impl Pattern {
-    /// Whether `screen` has the text or matches.
-    pub fn is_match(&self, screen: &str) -> bool {
-        match self {
-            Pattern::Text(text) => screen.contains(text.as_str()),
-            Pattern::Regex(regex) => regex.is_match(screen).unwrap_or(false),
+    /// Text the screen contains.
+    pub fn text(text: impl Into<String>) -> Pattern {
+        Pattern(Matcher::Text(text.into()))
+    }
+
+    /// A regular expression the screen matches.
+    pub fn regex(pattern: &str) -> Result<Pattern, PatternError> {
+        compile(pattern).map(|regex| Pattern(Matcher::Regex(regex)))
+    }
+
+    /// The text, or the regular expression's source.
+    pub fn as_str(&self) -> &str {
+        match &self.0 {
+            Matcher::Text(text) => text,
+            Matcher::Regex(regex) => regex.as_str(),
+        }
+    }
+
+    /// Whether it is a regular expression.
+    pub fn is_regex(&self) -> bool {
+        matches!(self.0, Matcher::Regex(_))
+    }
+
+    /// Whether `screen` has the text or matches; an error when the match
+    /// needs more than [`BACKTRACK_LIMIT`] steps.
+    pub fn is_match(&self, screen: &str) -> Result<bool, PatternError> {
+        match &self.0 {
+            Matcher::Text(text) => Ok(screen.contains(text.as_str())),
+            Matcher::Regex(regex) => regex
+                .is_match(screen)
+                .map_err(|error| run_error(regex, error)),
         }
     }
 }
+
+impl fmt::Debug for Pattern {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let kind = if self.is_regex() { "regex" } else { "text" };
+        write!(f, "Pattern::{kind}({:?})", self.as_str())
+    }
+}
+
+impl PartialEq for Pattern {
+    fn eq(&self, other: &Pattern) -> bool {
+        self.is_regex() == other.is_regex() && self.as_str() == other.as_str()
+    }
+}
+
+impl Eq for Pattern {}
 
 impl fmt::Display for Pattern {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Pattern::Text(text) => write!(f, "{text:?}"),
-            Pattern::Regex(regex) => write!(f, "/{}/", regex.as_str()),
+        match &self.0 {
+            Matcher::Text(text) => write!(f, "{text:?}"),
+            Matcher::Regex(regex) => write!(f, "/{}/", regex.as_str()),
         }
     }
 }
 
+/// A `Mask`: every match of a regular expression in a text grid replaced,
+/// for output that differs on every run. Images and casts keep what was
+/// recorded.
+///
+/// The replacement may name the pattern's groups: `$1` or `${1}` by number,
+/// `$name` or `${name}` by name (a name runs as far as letters, digits and
+/// `_` go, so write `${1}ms` where a letter follows), and `$$` is a `$`. A
+/// reference to a group the pattern does not have is an error when the
+/// mask is made, so `"$HOME"` cannot silently become nothing.
+///
+/// ```
+/// use rich_record::tape::Mask;
+///
+/// let mask = Mask::new(r"(\d+)ms", "N${1}0ms $$")?;
+/// assert_eq!(mask.apply("took 12ms")?, "took N120ms $");
+/// assert!(Mask::new(r"\d+ms", "$HOME").is_err());
+/// # Ok::<(), rich_record::tape::PatternError>(())
+/// ```
+#[derive(Clone)]
+pub struct Mask {
+    regex: Regex,
+    replacement: String,
+    line: usize,
+}
+
+impl Mask {
+    /// A mask of `pattern` (fancy-regex syntax) with `replacement`; an
+    /// error when the pattern does not compile or the replacement names a
+    /// group the pattern does not have.
+    pub fn new(pattern: &str, replacement: impl Into<String>) -> Result<Mask, PatternError> {
+        let regex = compile(pattern)?;
+        let replacement = replacement.into();
+        Expander::default()
+            .check(&replacement, &regex)
+            .map_err(|error| PatternError::Replacement {
+                pattern: pattern.to_string(),
+                replacement: replacement.clone(),
+                message: error.to_string(),
+            })?;
+        Ok(Mask {
+            regex,
+            replacement,
+            line: 0,
+        })
+    }
+
+    /// The pattern's source.
+    pub fn pattern(&self) -> &str {
+        self.regex.as_str()
+    }
+
+    /// What each match becomes.
+    pub fn replacement(&self) -> &str {
+        &self.replacement
+    }
+
+    /// The tape line it came from; 0 for a mask made with [`Mask::new`].
+    pub fn line(&self) -> usize {
+        self.line
+    }
+
+    /// `text` with every match replaced; an error when a match needs more
+    /// than [`BACKTRACK_LIMIT`] steps.
+    pub fn apply(&self, text: &str) -> Result<String, PatternError> {
+        self.regex
+            .try_replacen(text, 0, self.replacement.as_str())
+            .map(std::borrow::Cow::into_owned)
+            .map_err(|error| run_error(&self.regex, error))
+    }
+}
+
+impl fmt::Debug for Mask {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Mask")
+            .field("pattern", &self.pattern())
+            .field("replacement", &self.replacement)
+            .field("line", &self.line)
+            .finish()
+    }
+}
+
+impl PartialEq for Mask {
+    fn eq(&self, other: &Mask) -> bool {
+        (self.pattern(), &self.replacement, self.line)
+            == (other.pattern(), &other.replacement, other.line)
+    }
+}
+
+impl Eq for Mask {}
+
 /// One step of a tape.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Step {
     /// `Set TypingDelay`: the pause between typed characters.
     TypingDelay(Duration),
@@ -644,7 +1219,8 @@ pub enum Step {
 
 /// The shell a tape runs in (`Set Shell`). Each starts without the user's
 /// profile or rc files and with the same `❯` prompt.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Shell {
     /// `bash`.
     #[default]
@@ -681,7 +1257,18 @@ impl Shell {
 }
 
 /// A parsed tape: its settings, and its steps with their line numbers.
-#[derive(Debug, Clone)]
+///
+/// ```
+/// use rich_record::tape::{self, Step};
+///
+/// let tape = tape::parse("Set Size 80x20\nType \"ls\"\nEnter\nScreenshot listing\n")?;
+/// assert_eq!((tape.columns, tape.rows), (80, 20));
+/// assert_eq!(tape.screenshots(), ["listing"]);
+/// assert!(matches!(&tape.steps[0], (2, Step::Type(text)) if text == "ls"));
+/// # Ok::<(), rich_record::ParseError>(())
+/// ```
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Tape {
     /// `Set Size`: the width in columns.
     pub columns: u16,
@@ -693,18 +1280,20 @@ pub struct Tape {
     pub shell: Shell,
     /// `Set Env`: variables set for the shell.
     pub env: Vec<(String, String)>,
-    /// Rewrites applied to text grids (what `--check` compares), for output
-    /// that differs on every run: temporary paths, timings. Images and casts
-    /// keep what was recorded.
-    pub masks: Vec<(Regex, String)>,
+    /// `Mask`: rewrites applied to text grids (what `--check` compares), for
+    /// output that differs on every run: temporary paths, timings. Images
+    /// and casts keep what was recorded.
+    pub masks: Vec<Mask>,
     /// `Set WindowFrame`: `None` when the tape does not say.
     pub window_frame: Option<bool>,
     /// `Set Caption`.
     pub caption: Option<String>,
     /// `Set KeyOverlay`: `None` when the tape does not say.
     pub key_overlay: Option<bool>,
-    /// `Output`, in order. Empty: every format but the APNG.
-    pub outputs: Vec<Output>,
+    /// `Output`, in order. `None` when the tape has no `Output`: every
+    /// format but the APNG. `Some` of an empty list when every `Output`
+    /// word was unknown: text grids only.
+    pub outputs: Option<Vec<Output>>,
     /// `Set Framerate`: video frames a second.
     pub frame_rate: Option<f64>,
     /// `Set FontSize`: the text size of video frames, in pixels.
@@ -717,11 +1306,89 @@ pub struct Tape {
     pub key_repeat: Option<(Duration, Duration)>,
     /// `Set Audio`: record the program's sound ([`crate::audio`]).
     pub audio: bool,
-    /// The steps, with their line numbers.
+    /// The steps, with their line numbers (0 for a step added in code).
     pub steps: Vec<(usize, Step)>,
+    /// What the parser passed over: settings and `Output` words it does
+    /// not know.
+    pub warnings: Vec<Warning>,
+}
+
+impl Default for Tape {
+    /// A tape of no steps, on a 100x28 terminal in bash.
+    fn default() -> Tape {
+        Tape {
+            columns: 100,
+            rows: 28,
+            title: None,
+            shell: Shell::default(),
+            env: Vec::new(),
+            masks: Vec::new(),
+            window_frame: None,
+            caption: None,
+            key_overlay: None,
+            outputs: None,
+            frame_rate: None,
+            font_size: None,
+            kitty_keyboard: false,
+            key_repeat: None,
+            audio: false,
+            steps: Vec::new(),
+            warnings: Vec::new(),
+        }
+    }
 }
 
 impl Tape {
+    /// The terminal's size, `columns` x `rows` (within the limits, or
+    /// [`crate::record::record`] refuses the tape).
+    #[must_use]
+    pub fn size(mut self, columns: u16, rows: u16) -> Tape {
+        (self.columns, self.rows) = (columns, rows);
+        self
+    }
+
+    /// The window's title.
+    #[must_use]
+    pub fn title(mut self, title: impl Into<String>) -> Tape {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// The shell it runs in.
+    #[must_use]
+    pub fn shell(mut self, shell: Shell) -> Tape {
+        self.shell = shell;
+        self
+    }
+
+    /// Another variable for the shell's environment.
+    #[must_use]
+    pub fn env(mut self, name: impl Into<String>, value: impl Into<String>) -> Tape {
+        self.env.push((name.into(), value.into()));
+        self
+    }
+
+    /// Another mask for its text grids.
+    #[must_use]
+    pub fn mask(mut self, mask: Mask) -> Tape {
+        self.masks.push(mask);
+        self
+    }
+
+    /// Another output.
+    #[must_use]
+    pub fn output(mut self, output: Output) -> Tape {
+        self.outputs.get_or_insert_with(Vec::new).push(output);
+        self
+    }
+
+    /// Another step, after the others.
+    #[must_use]
+    pub fn step(mut self, step: Step) -> Tape {
+        self.steps.push((0, step));
+        self
+    }
+
     /// The names of the screenshots the tape takes, in order.
     pub fn screenshots(&self) -> Vec<&str> {
         self.steps
@@ -734,13 +1401,13 @@ impl Tape {
     }
 }
 
-/// Apply `Mask` rewrites in order.
-pub fn apply_masks(masks: &[(Regex, String)], text: &str) -> String {
+/// Apply masks in order.
+pub(crate) fn apply_masks(masks: &[Mask], text: &str) -> Result<String, PatternError> {
     let mut text = text.to_string();
-    for (regex, replacement) in masks {
-        text = regex.replace_all(&text, replacement.as_str()).into_owned();
+    for mask in masks {
+        text = mask.apply(&text)?;
     }
-    text
+    Ok(text)
 }
 
 /// The longest `Sleep`, `Wait` or `Timeout` a tape may ask for.
@@ -762,7 +1429,7 @@ pub const FRAME_RATES: std::ops::RangeInclusive<f64> = 1.0..=60.0;
 pub const FONT_SIZES: std::ops::RangeInclusive<u16> = 4..=64;
 
 /// `500ms` or `2s` (fractions allowed), at most [`MAX_DURATION`].
-pub fn parse_duration(text: &str) -> Option<Duration> {
+pub(crate) fn parse_duration(text: &str) -> Option<Duration> {
     let (number, scale) = if let Some(ms) = text.strip_suffix("ms") {
         (ms, 0.001)
     } else {
@@ -778,20 +1445,20 @@ pub fn parse_duration(text: &str) -> Option<Duration> {
 }
 
 /// `100x28`: from [`MIN_COLUMNS`]x[`MIN_ROWS`] to [`MAX_COLUMNS`]x[`MAX_ROWS`].
-pub fn parse_size(text: &str) -> Option<(u16, u16)> {
+fn parse_size(text: &str) -> Option<(u16, u16)> {
     let (columns, rows) = text.split_once('x')?;
     let (columns, rows) = (columns.parse().ok()?, rows.parse().ok()?);
     size_allowed(columns, rows).then_some((columns, rows))
 }
 
 /// Whether a terminal of `columns` x `rows` is within the limits.
-pub fn size_allowed(columns: u16, rows: u16) -> bool {
+pub(crate) fn size_allowed(columns: u16, rows: u16) -> bool {
     (MIN_COLUMNS..=MAX_COLUMNS).contains(&columns) && (MIN_ROWS..=MAX_ROWS).contains(&rows)
 }
 
 /// Whether `name` may name a screenshot: letters, digits, `-` and `_`, so
 /// its files stay in the output directory.
-pub fn screenshot_name_allowed(name: &str) -> bool {
+pub(crate) fn is_valid_screenshot_name(name: &str) -> bool {
     !name.is_empty()
         && name
             .chars()
@@ -800,7 +1467,7 @@ pub fn screenshot_name_allowed(name: &str) -> bool {
 
 /// Whether `Write` may create `path`: relative, and inside the workspace
 /// (no `..`, no root or drive prefix).
-pub fn write_path_allowed(path: &str) -> bool {
+pub(crate) fn write_path_allowed(path: &str) -> bool {
     use std::path::Component;
     !path.is_empty()
         && std::path::Path::new(path)
@@ -810,7 +1477,7 @@ pub fn write_path_allowed(path: &str) -> bool {
 
 /// `Write`'s escapes: `\n`, `\t`, `\\`, `\"` and `\'`. Anything else,
 /// Unicode included, is kept as written.
-pub fn unescape(text: &str) -> String {
+fn unescape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
@@ -835,7 +1502,7 @@ pub fn unescape(text: &str) -> String {
 /// Split a line into words as a POSIX shell would (`shlex`): whitespace
 /// separates, quotes group, `\` escapes outside single quotes, and `#`
 /// starts a comment at the start of a word.
-fn words(line: &str) -> Result<Vec<String>, String> {
+fn words(line: &str) -> Result<Vec<String>, ParseErrorKind> {
     let mut words = Vec::new();
     let mut word = String::new();
     let mut in_word = false;
@@ -855,7 +1522,7 @@ fn words(line: &str) -> Result<Vec<String>, String> {
                     match chars.next() {
                         Some('\'') => break,
                         Some(c) => word.push(c),
-                        None => return Err("unclosed single quote".into()),
+                        None => return Err(ParseErrorKind::UnclosedQuote { quote: '\'' }),
                     }
                 }
             }
@@ -873,7 +1540,7 @@ fn words(line: &str) -> Result<Vec<String>, String> {
                             _ => word.push('\\'),
                         },
                         Some(c) => word.push(c),
-                        None => return Err("unclosed double quote".into()),
+                        None => return Err(ParseErrorKind::UnclosedQuote { quote: '"' }),
                     }
                 }
             }
@@ -896,133 +1563,154 @@ fn words(line: &str) -> Result<Vec<String>, String> {
 }
 
 /// One `Output` word: a format name, or a relative path ending in a
-/// per-tape format's extension.
-fn parse_output(word: &str) -> Result<Output, String> {
+/// per-tape format's extension. `None` for a word that is neither (a
+/// newer tape's format): skipped, with a warning.
+fn parse_output(word: &str) -> Result<Option<Output>, ParseErrorKind> {
     if let Some(format) = Format::parse(word) {
-        return Ok(Output { format, path: None });
+        return Ok(Some(Output::new(format)));
     }
-    let names = "png, svg, cast, gif, apng, mp4 or html";
     let Some(format) = std::path::Path::new(word)
         .extension()
         .and_then(|ext| ext.to_str())
         .and_then(Format::parse)
     else {
-        return Err(format!(
-            "Output {word:?} is neither a format ({names}) nor a file ending in one"
-        ));
+        return Ok(None);
     };
-    if !format.per_tape() {
-        return Err(format!(
-            "Output {word:?}: {} files are named by Screenshot; write `Output {}`",
-            format.extension(),
-            format.extension()
-        ));
-    }
-    if !write_path_allowed(word) {
-        return Err(format!(
-            "Output {word:?} must be relative and stay in the output directory (no ..)"
-        ));
-    }
-    Ok(Output {
-        format,
-        path: Some(word.to_string()),
-    })
+    Output::at(format, word).map(Some)
 }
 
-/// Parse a tape.
-pub fn parse(source: &str) -> Result<Tape, TapeError> {
-    let mut tape = Tape {
-        columns: 100,
-        rows: 28,
-        title: None,
-        shell: Shell::default(),
-        env: Vec::new(),
-        masks: Vec::new(),
-        window_frame: None,
-        caption: None,
-        key_overlay: None,
-        outputs: Vec::new(),
-        frame_rate: None,
-        font_size: None,
-        kitty_keyboard: false,
-        key_repeat: None,
-        audio: false,
-        steps: Vec::new(),
-    };
-    let wait_regex = Regex::new(r"^Wait\s+/(.*)/(?:\s+(\S+))?$").expect("valid regex");
-    let mask_regex = Regex::new(r"^Mask\s+/(.*)/\s+(.+)$").expect("valid regex");
+/// The regular expressions `parse` reads `Wait` and `Mask` lines with,
+/// before word splitting: a pattern is kept whole, backslashes included,
+/// and a `#` comment may follow it.
+struct LineForms {
+    wait: Regex,
+    mask: Regex,
+}
+
+impl LineForms {
+    fn new() -> LineForms {
+        LineForms {
+            wait: Regex::new(r"^Wait\s+/(.*)/(?:\s+([^\s#]\S*))?(?:\s+#.*)?$")
+                .expect("valid regex"),
+            mask: Regex::new(r"^Mask\s+/(.*)/\s+(.+)$").expect("valid regex"),
+        }
+    }
+}
+
+/// Parse a tape. The grammar, each command and setting, the defaults and
+/// the limits are in `docs/formats/tape.md`; what this recorder passes over
+/// is in [`Tape::warnings`].
+pub fn parse(source: &str) -> Result<Tape, ParseError> {
+    let mut tape = Tape::default();
+    let forms = LineForms::new();
+    // Each screenshot name, and the line that took it.
+    let mut taken: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     for (index, line) in source.lines().enumerate() {
         let number = index + 1;
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
-        let error = |message: String| TapeError::new(number, message);
-        if let Ok(Some(captures)) = mask_regex.captures(trimmed) {
-            let regex = Regex::new(&captures[1])
-                .map_err(|e| error(format!("bad regex /{}/: {e}", &captures[1])))?;
+        let error = |kind: ParseErrorKind| ParseError::new(number, kind);
+        // The forms are this crate's own, over at most one line: they meet
+        // no backtracking limit.
+        if let Ok(Some(captures)) = forms.mask.captures(trimmed) {
             let replacement = match words(&captures[2]).map_err(error)?.as_slice() {
                 [one] => one.clone(),
-                _ => return Err(error("Mask needs /regex/ and one replacement".into())),
+                _ => return Err(error(ParseErrorKind::MaskArguments)),
             };
-            tape.masks.push((regex, replacement));
+            let mut mask = Mask::new(&captures[1], replacement)
+                .map_err(|e| error(ParseErrorKind::Pattern(e)))?;
+            mask.line = number;
+            tape.masks.push(mask);
             continue;
         }
-        // A /regex/ is kept whole, backslashes included.
-        if let Ok(Some(captures)) = wait_regex.captures(trimmed) {
-            let regex = Regex::new(&captures[1])
-                .map_err(|e| error(format!("bad regex /{}/: {e}", &captures[1])))?;
+        if let Ok(Some(captures)) = forms.wait.captures(trimmed) {
+            let pattern =
+                Pattern::regex(&captures[1]).map_err(|e| error(ParseErrorKind::Pattern(e)))?;
             let timeout = match captures.get(2) {
                 Some(value) => Some(parse_duration(value.as_str()).ok_or_else(|| {
-                    error(format!(
-                        "bad duration {:?} (use 500ms or 2s, at most {}s)",
-                        value.as_str(),
-                        MAX_DURATION.as_secs()
-                    ))
+                    error(ParseErrorKind::BadDuration {
+                        value: value.as_str().to_string(),
+                    })
                 })?),
                 None => None,
             };
-            tape.steps.push((
-                number,
-                Step::Wait {
-                    pattern: Pattern::Regex(regex),
-                    timeout,
-                },
-            ));
+            tape.steps.push((number, Step::Wait { pattern, timeout }));
             continue;
         }
         let words = words(trimmed).map_err(error)?;
-        let (command, args) = words.split_first().expect("a non-empty line");
-        let arg = |index: usize| -> Result<&str, TapeError> {
-            args.get(index)
-                .map(String::as_str)
-                .ok_or_else(|| error(format!("{command} needs an argument")))
+        let Some((command, args)) = words.split_first() else {
+            // A line of only a comment after a word break, such as `"" #`.
+            continue;
+        };
+        let arg = |index: usize| -> Result<&str, ParseError> {
+            args.get(index).map(String::as_str).ok_or_else(|| {
+                error(ParseErrorKind::MissingArgument {
+                    command: command.clone(),
+                })
+            })
         };
         let duration = |text: &str| {
             parse_duration(text).ok_or_else(|| {
-                error(format!(
-                    "bad duration {text:?} (use 500ms or 2s, at most {}s)",
-                    MAX_DURATION.as_secs()
-                ))
+                error(ParseErrorKind::BadDuration {
+                    value: text.to_string(),
+                })
             })
         };
         let switch = |text: &str| match text {
             "on" | "true" => Ok(true),
             "off" | "false" => Ok(false),
-            _ => Err(error(format!("{text:?} must be on or off"))),
+            _ => Err(error(ParseErrorKind::BadSwitch {
+                value: text.to_string(),
+            })),
         };
         let size = |text: &str| {
             parse_size(text).ok_or_else(|| {
-                error(format!(
-                    "bad size {text:?} (use 100x28: {MIN_COLUMNS} to {MAX_COLUMNS} columns, \
-                     {MIN_ROWS} to {MAX_ROWS} rows)"
-                ))
+                error(ParseErrorKind::BadSize {
+                    value: text.to_string(),
+                })
             })
+        };
+        let count = |text: Option<&String>| -> Result<u32, ParseError> {
+            match text {
+                Some(text) => text.parse().ok().filter(|&n| n > 0).ok_or_else(|| {
+                    error(ParseErrorKind::BadCount {
+                        value: text.clone(),
+                    })
+                }),
+                None => Ok(1),
+            }
         };
         let step = match command.as_str() {
             "Set" => {
+                let name = arg(0)?;
+                let known = [
+                    "Size",
+                    "Title",
+                    "Caption",
+                    "WindowFrame",
+                    "KeyOverlay",
+                    "Audio",
+                    "Shell",
+                    "Env",
+                    "Framerate",
+                    "FontSize",
+                    "KittyKeyboard",
+                    "KeyRepeat",
+                    "TypingDelay",
+                    "Timeout",
+                    "TapeVersion",
+                ];
+                if !known.contains(&name) {
+                    tape.warnings.push(Warning::UnknownSetting {
+                        line: number,
+                        name: name.to_string(),
+                    });
+                    continue;
+                }
                 let value = arg(1)?;
-                match arg(0)? {
+                match name {
                     "Size" => {
                         (tape.columns, tape.rows) = size(value)?;
                         continue;
@@ -1049,9 +1737,9 @@ pub fn parse(source: &str) -> Result<Tape, TapeError> {
                     }
                     "Shell" => {
                         tape.shell = Shell::parse(value).ok_or_else(|| {
-                            error(format!(
-                                "unknown shell {value:?} (use bash, zsh, fish or sh)"
-                            ))
+                            error(ParseErrorKind::UnknownShell {
+                                value: value.to_string(),
+                            })
                         })?;
                         continue;
                     }
@@ -1067,9 +1755,9 @@ pub fn parse(source: &str) -> Result<Tape, TapeError> {
                                 .ok()
                                 .filter(|fps| FRAME_RATES.contains(fps))
                                 .ok_or_else(|| {
-                                    error(format!(
-                                        "bad frame rate {value:?} (frames a second, 1 to 60)"
-                                    ))
+                                    error(ParseErrorKind::BadFrameRate {
+                                        value: value.to_string(),
+                                    })
                                 })?,
                         );
                         continue;
@@ -1081,7 +1769,9 @@ pub fn parse(source: &str) -> Result<Tape, TapeError> {
                                 .ok()
                                 .filter(|size| FONT_SIZES.contains(size))
                                 .ok_or_else(|| {
-                                    error(format!("bad font size {value:?} (pixels, 4 to 64)"))
+                                    error(ParseErrorKind::BadFontSize {
+                                        value: value.to_string(),
+                                    })
                                 })?,
                         );
                         continue;
@@ -1093,29 +1783,49 @@ pub fn parse(source: &str) -> Result<Tape, TapeError> {
                     "KeyRepeat" => {
                         let interval = duration(arg(2)?)?;
                         if interval.is_zero() {
-                            return Err(error("KeyRepeat's interval must be more than 0".into()));
+                            return Err(error(ParseErrorKind::ZeroKeyRepeat));
                         }
                         tape.key_repeat = Some((duration(value)?, interval));
                         continue;
                     }
+                    "TapeVersion" => {
+                        let wanted = parse_version(value).ok_or_else(|| {
+                            error(ParseErrorKind::BadTapeVersion {
+                                value: value.to_string(),
+                            })
+                        })?;
+                        let ours = tape_version();
+                        if wanted.0 != ours.0 || wanted.1 > ours.1 {
+                            return Err(error(ParseErrorKind::NewerTape {
+                                wanted: value.to_string(),
+                            }));
+                        }
+                        continue;
+                    }
                     "TypingDelay" => Step::TypingDelay(duration(value)?),
-                    "Timeout" => Step::Timeout(duration(value)?),
-                    other => return Err(error(format!("unknown setting {other}"))),
+                    _ => Step::Timeout(duration(value)?),
                 }
             }
             "Type" => Step::Type(args.join(" ")),
             "Sleep" => Step::Sleep(duration(arg(0)?)?),
             "Wait" => Step::Wait {
-                pattern: Pattern::Text(arg(0)?.to_string()),
+                pattern: Pattern::text(arg(0)?),
                 timeout: args.get(1).map(|t| duration(t)).transpose()?,
             },
             "Screenshot" => {
                 let name = arg(0)?;
-                if !screenshot_name_allowed(name) {
-                    return Err(error(format!(
-                        "screenshot name {name:?} must be letters, digits, - or _"
-                    )));
+                if !is_valid_screenshot_name(name) {
+                    return Err(error(ParseErrorKind::BadScreenshotName {
+                        name: name.to_string(),
+                    }));
                 }
+                if let Some(&first) = taken.get(name) {
+                    return Err(error(ParseErrorKind::DuplicateScreenshot {
+                        name: name.to_string(),
+                        first,
+                    }));
+                }
+                taken.insert(name.to_string(), number);
                 Step::Screenshot(name.to_string())
             }
             "Hide" => Step::Hide,
@@ -1127,9 +1837,9 @@ pub fn parse(source: &str) -> Result<Tape, TapeError> {
             "Write" => {
                 let path = arg(0)?;
                 if !write_path_allowed(path) {
-                    return Err(error(format!(
-                        "Write path {path:?} must be relative and stay in the workspace (no ..)"
-                    )));
+                    return Err(error(ParseErrorKind::BadWritePath {
+                        path: path.to_string(),
+                    }));
                 }
                 Step::Write {
                     path: path.to_string(),
@@ -1139,20 +1849,29 @@ pub fn parse(source: &str) -> Result<Tape, TapeError> {
             "Exec" => Step::Exec(arg(0)?.to_string()),
             "Output" => {
                 if args.is_empty() {
-                    return Err(error("Output needs a format or a file".into()));
+                    return Err(error(ParseErrorKind::EmptyOutput));
                 }
+                // An `Output` of unknown words still chooses: text grids
+                // only, not the default formats.
+                tape.outputs.get_or_insert_with(Vec::new);
                 for word in args {
-                    tape.outputs.push(parse_output(word).map_err(error)?);
+                    match parse_output(word).map_err(error)? {
+                        Some(output) => tape.outputs.get_or_insert_with(Vec::new).push(output),
+                        None => tape.warnings.push(Warning::UnknownOutput {
+                            line: number,
+                            word: word.clone(),
+                        }),
+                    }
                 }
                 continue;
             }
             "KeyDown" | "KeyUp" | "Hold" => {
                 let name = arg(0)?;
                 let key = Press::parse(name).ok_or_else(|| {
-                    error(format!(
-                        "{command} {name:?}: not a key (a name such as Up or Ctrl+C, or one \
-                         character)"
-                    ))
+                    error(ParseErrorKind::BadKey {
+                        command: command.clone(),
+                        name: name.to_string(),
+                    })
                 })?;
                 match command.as_str() {
                     "KeyDown" => Step::KeyDown(key),
@@ -1165,14 +1884,15 @@ pub fn parse(source: &str) -> Result<Tape, TapeError> {
             }
             "Click" | "RightClick" | "MiddleClick" | "DoubleClick" | "Drag" | "ScrollUp"
             | "ScrollDown" | "MouseMove" => {
-                let cell = |at: usize| -> Result<u16, TapeError> {
+                let cell = |at: usize| -> Result<u16, ParseError> {
                     let text = arg(at)?;
                     // SGR counts from 1, so the largest cell is one less
                     // than the largest number it carries.
-                    text.parse()
-                        .ok()
-                        .filter(|&n| n < u16::MAX)
-                        .ok_or_else(|| error(format!("bad cell {text:?} (a column or row from 0)")))
+                    text.parse().ok().filter(|&n| n < u16::MAX).ok_or_else(|| {
+                        error(ParseErrorKind::BadCell {
+                            value: text.to_string(),
+                        })
+                    })
                 };
                 let at = (cell(0)?, cell(1)?);
                 let (action, extra) = match command.as_str() {
@@ -1190,29 +1910,22 @@ pub fn parse(source: &str) -> Result<Tape, TapeError> {
                     "ScrollDown" => (MouseAction::Scroll { up: false }, 2),
                     _ => (MouseAction::Move, 2),
                 };
-                let count = match args.get(extra) {
-                    Some(count) => count
-                        .parse()
-                        .ok()
-                        .filter(|&n| n > 0)
-                        .ok_or_else(|| error(format!("bad count {count:?}")))?,
-                    None => 1,
-                };
-                Step::Mouse(Mouse { action, at, count })
+                Step::Mouse(Mouse {
+                    action,
+                    at,
+                    count: count(args.get(extra))?,
+                })
             }
             name => match Key::parse(name) {
-                Some(key) => {
-                    let count = match args.first() {
-                        Some(count) => count
-                            .parse()
-                            .ok()
-                            .filter(|&n| n > 0)
-                            .ok_or_else(|| error(format!("bad count {count:?}")))?,
-                        None => 1,
-                    };
-                    Step::Key { key, count }
+                Some(key) => Step::Key {
+                    key,
+                    count: count(args.first())?,
+                },
+                None => {
+                    return Err(error(ParseErrorKind::UnknownCommand {
+                        name: name.to_string(),
+                    }));
                 }
-                None => return Err(error(format!("unknown command {name}"))),
             },
         };
         tape.steps.push((number, step));
@@ -1338,7 +2051,7 @@ mod tests {
         ));
         match &tape.steps[8].1 {
             Step::Wait { pattern, timeout } => {
-                assert!(pattern.is_match("a x  y b"));
+                assert!(pattern.is_match("a x  y b").unwrap());
                 assert_eq!(*timeout, Some(Duration::from_secs(3)));
             }
             other => panic!("{other:?}"),
@@ -1348,24 +2061,150 @@ mod tests {
 
     #[test]
     fn masks_rewrite_text() {
-        let tape = parse("Mask /\\/tmp\\/\\S+/ \"<tmp>\"\nMask /\\d+ms/ \"Nms\"\n").unwrap();
+        let tape =
+            parse("Mask /\\/tmp\\/\\S+/ \"<tmp>\"\nMask /\\d+ms/ \"Nms\" # timings\n").unwrap();
         assert_eq!(tape.masks.len(), 2);
+        assert_eq!(tape.masks[1].line(), 2);
         assert_eq!(
-            apply_masks(&tape.masks, "at /tmp/x1/a.toml in 12ms"),
+            apply_masks(&tape.masks, "at /tmp/x1/a.toml in 12ms").unwrap(),
             "at <tmp> in Nms"
         );
         assert!(parse("Mask /x/").is_err());
+        // A replacement names the pattern's groups; `$$` is a `$`.
+        let tape = parse("Mask /(?<k>HOME)=(?<v>\\S+)/ \"$k=$$${v}\"\n").unwrap();
+        assert_eq!(
+            apply_masks(&tape.masks, "HOME=/root").unwrap(),
+            "HOME=$/root"
+        );
+        let tape = parse("Mask /(\\d+) (s)/ \"${1}0$2\"\n").unwrap();
+        assert_eq!(apply_masks(&tape.masks, "took 3 s").unwrap(), "took 30s");
+        // A group the pattern does not have is an error, not nothing.
+        let error = parse("\nMask /HOME=\\S+/ \"HOME=$HOME\"\n").unwrap_err();
+        assert_eq!(error.line, 2);
+        assert!(
+            matches!(
+                error.kind,
+                ParseErrorKind::Pattern(PatternError::Replacement { .. })
+            ),
+            "{error}"
+        );
+        assert!(error.to_string().contains("$$"), "{error}");
+    }
+
+    #[test]
+    fn a_pattern_past_the_backtracking_limit_is_an_error() {
+        let text = "a".repeat(40);
+        let tape = parse("Mask /(a*)*\\1b/ \"x\"\nWait /(a*)*\\1b/\n").unwrap();
+        let error = apply_masks(&tape.masks, &text).unwrap_err();
+        assert!(
+            matches!(error, PatternError::BacktrackLimit { ref pattern } if pattern == "(a*)*\\1b"),
+            "{error:?}"
+        );
+        assert!(error.to_string().contains("backtracking"), "{error}");
+        match &tape.steps[0].1 {
+            Step::Wait { pattern, .. } => {
+                assert!(matches!(
+                    pattern.is_match(&text),
+                    Err(PatternError::BacktrackLimit { .. })
+                ));
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_comment_may_follow_a_wait_pattern() {
+        let tape = parse("Wait /x\\d/ # the prompt\nWait /y/ 3s # later\n").unwrap();
+        let waits: Vec<(String, bool, Option<Duration>)> = tape
+            .steps
+            .iter()
+            .map(|(_, step)| match step {
+                Step::Wait { pattern, timeout } => {
+                    (pattern.as_str().to_string(), pattern.is_regex(), *timeout)
+                }
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(
+            waits,
+            [
+                ("x\\d".to_string(), true, None),
+                ("y".to_string(), true, Some(Duration::from_secs(3)))
+            ]
+        );
+    }
+
+    #[test]
+    fn a_screenshot_name_is_taken_once() {
+        let error = parse("Screenshot a\nScreenshot b\nScreenshot a\n").unwrap_err();
+        assert_eq!(error.line, 3);
+        assert_eq!(
+            error.kind,
+            ParseErrorKind::DuplicateScreenshot {
+                name: "a".into(),
+                first: 1
+            }
+        );
+    }
+
+    #[test]
+    fn newer_tapes_are_told_apart() {
+        // An unknown setting is passed over, with a warning.
+        let tape = parse("Set Sparkles on\nSet Size 10x5\nType x\n").unwrap();
+        assert_eq!(
+            tape.warnings,
+            [Warning::UnknownSetting {
+                line: 1,
+                name: "Sparkles".into()
+            }]
+        );
+        assert_eq!(tape.columns, 10);
+        // An unknown Output word is skipped; the rest are kept.
+        let tape = parse("Output webm gif\n").unwrap();
+        assert_eq!(
+            tape.outputs.as_deref(),
+            Some(&[Output::new(Format::Gif)][..])
+        );
+        assert!(matches!(&tape.warnings[0], Warning::UnknownOutput { word, .. } if word == "webm"));
+        // An `Output` of unknown words alone still chooses: no formats, not
+        // the default ones.
+        let tape = parse("Output webm\n").unwrap();
+        assert_eq!(tape.outputs.as_deref(), Some(&[][..]));
+        assert_eq!(parse("Type x\n").unwrap().outputs, None);
+        // An unknown command is an error that says a newer recorder may know it.
+        let error = parse("Frobnicate\n").unwrap_err();
+        assert!(error.to_string().contains("newer"), "{error}");
+        // A tape may say which version it needs.
+        assert!(parse(&format!("Set TapeVersion {TAPE_VERSION}\n")).is_ok());
+        assert!(parse("Set TapeVersion 0.0\n").is_ok());
+        let error = parse("Set TapeVersion 0.99\n").unwrap_err();
+        assert_eq!(
+            error.kind,
+            ParseErrorKind::NewerTape {
+                wanted: "0.99".into()
+            }
+        );
+        assert!(matches!(
+            parse("Set TapeVersion soon\n").unwrap_err().kind,
+            ParseErrorKind::BadTapeVersion { .. }
+        ));
+        // The tape-language version follows the crate's minor.
+        let version = env!("CARGO_PKG_VERSION");
+        assert!(
+            version.starts_with(&format!("{TAPE_VERSION}.")),
+            "{version}"
+        );
     }
 
     #[test]
     fn reports_the_failing_line() {
         let error = parse("Type \"ok\"\nFrobnicate\n").unwrap_err();
         assert_eq!(error.line, 2);
-        assert!(error.message.contains("Frobnicate"));
+        assert!(error.to_string().contains("Frobnicate"));
         assert!(
             parse("Sleep soon")
                 .unwrap_err()
-                .message
+                .to_string()
                 .contains("duration")
         );
         assert!(parse("Screenshot ../x").is_err());
@@ -1392,10 +2231,14 @@ mod tests {
             "Sleep 3601s",
         ] {
             let error = parse(step).unwrap_err();
-            assert!(error.message.contains("bad duration"), "{step}: {error}");
+            assert!(
+                error.to_string().contains("bad duration"),
+                "{step}: {error}"
+            );
         }
         assert!(parse("Wait /x/ 1e300s").is_err());
         assert_eq!(parse_duration("3600s"), Some(MAX_DURATION));
+        assert_eq!(parse_size("80x24"), Some((80, 24)));
         assert_eq!(parse_duration("1.5ms"), Some(Duration::from_micros(1500)));
     }
 
@@ -1424,7 +2267,7 @@ mod tests {
     fn write_stays_in_the_workspace() {
         for path in ["/tmp/x", "../x", "a/../../x", "a/..", ""] {
             let error = parse(&format!("Write '{path}' hi")).unwrap_err();
-            assert!(error.message.contains("Write path"), "{path}: {error}");
+            assert!(error.to_string().contains("Write path"), "{path}: {error}");
         }
         assert!(parse("Write a/b.txt hi\nWrite ./c hi\n").is_ok());
     }
@@ -1447,7 +2290,7 @@ mod tests {
         assert_eq!(tape.key_overlay, Some(false));
         assert_eq!(tape.caption.as_deref(), Some("Save, and it redraws"));
         assert_eq!(
-            tape.outputs,
+            tape.outputs.unwrap(),
             [
                 Output {
                     format: Format::Gif,
@@ -1467,13 +2310,12 @@ mod tests {
         assert_eq!((defaults.window_frame, defaults.key_overlay), (None, None));
         for (bad, message) in [
             ("Set WindowFrame maybe", "on or off"),
-            ("Output webm", "neither a format"),
             ("Output shot.png", "named by Screenshot"),
             ("Output ../x.gif", "stay in the output directory"),
             ("Output", "needs a format"),
         ] {
             let error = parse(bad).unwrap_err();
-            assert!(error.message.contains(message), "{bad}: {error}");
+            assert!(error.to_string().contains(message), "{bad}: {error}");
         }
     }
 
@@ -1505,8 +2347,11 @@ mod tests {
                 ..
             }
         ));
-        assert_eq!(tape.outputs[0].format, Format::Apng);
-        assert_eq!(tape.outputs[1].path.as_deref(), Some("raycast.apng"));
+        assert_eq!(tape.outputs.as_ref().unwrap()[0].format, Format::Apng);
+        assert_eq!(
+            tape.outputs.as_ref().unwrap()[1].path.as_deref(),
+            Some("raycast.apng")
+        );
         let defaults = parse("Type x\n").unwrap();
         assert!(defaults.frame_rate.is_none() && !defaults.kitty_keyboard);
         for (bad, message) in [
@@ -1521,7 +2366,7 @@ mod tests {
             ("Hold w soon", "bad duration"),
         ] {
             let error = parse(bad).unwrap_err();
-            assert!(error.message.contains(message), "{bad}: {error}");
+            assert!(error.to_string().contains(message), "{bad}: {error}");
         }
     }
 

@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 
 use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
 
-use crate::screen::{Packed, Snapshot, Theme};
-use crate::terminal::Terminal;
+use crate::emulator::{KeyboardFlags, Terminal};
+use crate::snapshot::{Packed, Snapshot, Theme};
 
 /// The video's frame rate unless a tape sets one (`Set Framerate`), and how
 /// often output is gathered into one event of the cast.
@@ -22,8 +22,13 @@ pub const MAX_VIDEO: Duration = Duration::from_secs(300);
 /// repaint of the screen instead, so a program that floods the terminal
 /// (`seq 1 1000000000`) costs a bounded amount of memory per frame.
 const MAX_BATCH: usize = 32 * 1024;
-/// The screens kept for [`Session::seen`], in bytes: past it the oldest go.
+/// The screens kept for [`Session::seen_after`], in bytes: past it the
+/// oldest go.
 const MAX_SEEN: usize = 16 * 1024 * 1024;
+/// The most bytes of output and input a timeline's events hold, for the
+/// cast (256 MiB): past it no more are kept, and the timeline is marked
+/// [`Timeline::cast_truncated`], so no cast is written from it.
+pub const MAX_CAST_BYTES: usize = 256 << 20;
 /// Answers to the program's queries waiting to be written, in bytes: past
 /// it, more are dropped, as by a terminal whose reply queue is full.
 const MAX_QUEUED_REPLIES: usize = 4096;
@@ -36,8 +41,9 @@ const MAX_QUEUED_REPLIES: usize = 4096;
 const MAX_CATCH_UP: f64 = 0.25;
 
 /// What happened, and when, in the visible parts of a session.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Event {
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum TimelineEvent {
     /// Bytes the program wrote.
     Output(String),
     /// Bytes typed into the terminal.
@@ -52,10 +58,13 @@ pub enum Event {
 }
 
 /// The recorded timeline: seconds from the start, with hidden stretches cut.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Timeline {
-    /// What happened, at seconds from the start.
-    pub events: Vec<(f64, Event)>,
+    /// What happened, at seconds from the start: the program's output as it
+    /// wrote it (escape sequences included) and every key typed while
+    /// shown, for the cast.
+    pub events: Vec<(f64, TimelineEvent)>,
     /// The screen after each settled update (output that read in full, no
     /// synchronized update open), packed. Of the updates within one frame
     /// of the video's rate only the last is kept, as only it would be
@@ -66,6 +75,9 @@ pub struct Timeline {
     /// Whether frames after [`MAX_VIDEO`] were dropped: the timeline is too
     /// long for video.
     pub truncated: bool,
+    /// Whether events past [`MAX_CAST_BYTES`] were dropped: the timeline
+    /// is too long for a cast.
+    pub cast_truncated: bool,
 }
 
 struct State {
@@ -77,13 +89,17 @@ struct State {
     start: Instant,
     /// The shown stretches, by the wall clock and the timeline; the last
     /// one's length is infinite while it is shown.
-    spans: Vec<crate::audio::Span>,
+    spans: Vec<crate::sound::Span>,
     utf8: Vec<u8>,
-    /// Every screen shown since the last [`Session::mark`], so a `Wait`
-    /// sees text that scrolled away between polls; at most [`MAX_SEEN`]
-    /// bytes of them.
-    seen: VecDeque<String>,
+    /// Every screen shown since the last [`Session::mark`], each with a
+    /// number that grows, so a `Wait` sees text that scrolled away between
+    /// polls, and tests each screen once; at most [`MAX_SEEN`] bytes of
+    /// them.
+    seen: VecDeque<(u64, String)>,
     seen_bytes: usize,
+    seen_next: u64,
+    /// Bytes of output and input in the timeline's events.
+    cast_bytes: usize,
     /// Output decoded since the last frame, and when it last arrived.
     batch: String,
     /// Whether `batch` passed [`MAX_BATCH`] and was dropped for a repaint.
@@ -116,6 +132,8 @@ impl State {
             utf8: Vec::new(),
             seen: VecDeque::new(),
             seen_bytes: 0,
+            seen_next: 0,
+            cast_bytes: 0,
             batch: String::new(),
             overflow: false,
             pending: None,
@@ -140,12 +158,25 @@ impl State {
         }
         if !self.hidden {
             let t = self.now();
-            self.timeline
-                .events
-                .push((t, Event::Resize { columns, rows }));
+            self.event(t, TimelineEvent::Resize { columns, rows });
             self.frame(t);
         }
         Ok(())
+    }
+
+    /// Keep `event` for the cast, unless the events already hold
+    /// [`MAX_CAST_BYTES`].
+    fn event(&mut self, t: f64, event: TimelineEvent) {
+        let size = match &event {
+            TimelineEvent::Output(text) | TimelineEvent::Input(text) => text.len(),
+            TimelineEvent::Resize { .. } => 8,
+        };
+        if self.timeline.cast_truncated || self.cast_bytes + size > MAX_CAST_BYTES {
+            self.timeline.cast_truncated = true;
+            return;
+        }
+        self.cast_bytes += size;
+        self.timeline.events.push((t, event));
     }
 
     fn now(&self) -> f64 {
@@ -199,16 +230,17 @@ impl State {
         }
     }
 
-    /// Remember a screen for [`Session::seen`].
+    /// Remember a screen for [`Session::seen_after`].
     fn see(&mut self) {
         let screen = self.terminal.contents();
-        if self.seen.back() == Some(&screen) {
+        if self.seen.back().is_some_and(|(_, last)| *last == screen) {
             return;
         }
         self.seen_bytes += screen.len();
-        self.seen.push_back(screen);
+        self.seen.push_back((self.seen_next, screen));
+        self.seen_next += 1;
         while self.seen_bytes > MAX_SEEN && self.seen.len() > 1 {
-            let old = self.seen.pop_front().expect("more than one screen");
+            let (_, old) = self.seen.pop_front().expect("more than one screen");
             self.seen_bytes -= old.len();
         }
     }
@@ -301,11 +333,11 @@ impl State {
             // shows at this frame, without every line that scrolled past.
             self.overflow = false;
             let snapshot = self.terminal.snapshot(&self.theme);
-            let repaint = crate::render::cast::repaint(&snapshot, &self.theme);
-            self.timeline.events.push((t, Event::Output(repaint)));
+            let repaint = crate::output::cast::repaint(&snapshot, &self.theme);
+            self.event(t, TimelineEvent::Output(repaint));
         } else if !self.batch.is_empty() {
             let text = std::mem::take(&mut self.batch);
-            self.timeline.events.push((t, Event::Output(text)));
+            self.event(t, TimelineEvent::Output(text));
         }
         self.frame(t);
     }
@@ -407,8 +439,8 @@ impl Outgoing {
     }
 }
 
-/// A running shell session.
-pub struct Session {
+/// A running shell session. `Send`, not `Sync`: it holds the PTY's master.
+pub(crate) struct Session {
     state: Arc<Mutex<State>>,
     master: Box<dyn MasterPty + Send>,
     outgoing: Arc<Outgoing>,
@@ -480,25 +512,34 @@ fn lock(state: &Mutex<State>) -> MutexGuard<'_, State> {
 }
 
 fn check_size(columns: u16, rows: u16) -> std::io::Result<()> {
-    if crate::tape::size_allowed(columns, rows) {
+    if crate::tapes::size_allowed(columns, rows) {
         return Ok(());
     }
     Err(std::io::Error::new(
         std::io::ErrorKind::InvalidInput,
         format!(
             "a terminal of {columns}x{rows} is outside {}x{} to {}x{}",
-            crate::tape::MIN_COLUMNS,
-            crate::tape::MIN_ROWS,
-            crate::tape::MAX_COLUMNS,
-            crate::tape::MAX_ROWS
+            crate::tapes::MIN_COLUMNS,
+            crate::tapes::MIN_ROWS,
+            crate::tapes::MAX_COLUMNS,
+            crate::tapes::MAX_ROWS
         ),
     ))
+}
+
+impl std::fmt::Debug for Session {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Session")
+            .field("alive", &self.alive())
+            .field("reaped", &self.reaped)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Session {
     /// Start `command` (an interactive shell) in `workspace`, with exactly
     /// the environment `env`.
-    pub fn start(
+    pub(crate) fn start(
         command: &[String],
         workspace: &Path,
         columns: u16,
@@ -515,7 +556,12 @@ impl Session {
                 pixel_height: 0,
             })
             .map_err(std::io::Error::other)?;
-        let (program, args) = command.split_first().expect("a shell command");
+        let Some((program, args)) = command.split_first() else {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "no command to start",
+            ));
+        };
         let mut command = CommandBuilder::new(program);
         command.args(args);
         command.env_clear();
@@ -579,40 +625,37 @@ impl Session {
 
     /// Keep at most `fps` frames a second (the video's frame rate): of the
     /// screen updates within one frame only the last is kept.
-    pub fn set_frame_rate(&self, fps: f64) {
+    pub(crate) fn set_frame_rate(&self, fps: f64) {
         self.lock().frame_rate = fps.clamp(1.0, 240.0);
     }
 
     /// Report the kitty keyboard protocol to the program, so that it can
     /// turn it on ([`Terminal::set_kitty_keyboard`]).
-    pub fn set_kitty_keyboard(&self, on: bool) {
+    pub(crate) fn set_kitty_keyboard(&self, on: bool) {
         self.lock().terminal.set_kitty_keyboard(on);
     }
 
     /// The kitty keyboard protocol's flags the program has in force
     /// ([`Terminal::keyboard_flags`]).
-    pub fn keyboard_flags(&self) -> u8 {
+    pub(crate) fn keyboard_flags(&self) -> KeyboardFlags {
         self.lock().terminal.keyboard_flags()
     }
 
     /// Why the session failed (the terminal emulator panicked), if it did.
-    pub fn error(&self) -> Option<String> {
+    pub(crate) fn error(&self) -> Option<String> {
         self.lock().error.clone()
     }
 
     /// Type `data`; `label` is shown by the key overlay. It is written to
     /// the program in order, without waiting for a program that is not
     /// reading; a write that failed is reported by the next send.
-    pub fn send(&mut self, data: &str, label: Option<String>) -> std::io::Result<()> {
+    pub(crate) fn send(&mut self, data: &str, label: Option<String>) -> std::io::Result<()> {
         {
             let mut state = self.lock();
             if !state.hidden {
                 state.flush();
                 let t = state.now();
-                state
-                    .timeline
-                    .events
-                    .push((t, Event::Input(data.to_string())));
+                state.event(t, TimelineEvent::Input(data.to_string()));
                 if let Some(label) = label {
                     state.timeline.keys.push((t, label));
                 }
@@ -622,7 +665,7 @@ impl Session {
     }
 
     /// Resize the terminal to `columns` x `rows`.
-    pub fn resize(&mut self, columns: u16, rows: u16) -> std::io::Result<()> {
+    pub(crate) fn resize(&mut self, columns: u16, rows: u16) -> std::io::Result<()> {
         check_size(columns, rows)?;
         self.master
             .resize(PtySize {
@@ -637,34 +680,43 @@ impl Session {
 
     /// Forget the screens seen so far: the next [`Session::seen`] starts
     /// from the current screen.
-    pub fn mark(&self) {
+    pub(crate) fn mark(&self) {
         let mut state = self.lock();
         let screen = state.terminal.contents();
         state.seen_bytes = screen.len();
-        state.seen = VecDeque::from([screen]);
+        let id = state.seen_next;
+        state.seen_next += 1;
+        state.seen = VecDeque::from([(id, screen)]);
     }
 
-    /// Whether `test` holds for the current screen or any screen shown since
-    /// the last [`Session::mark`].
-    pub fn seen(&self, test: impl Fn(&str) -> bool) -> bool {
+    /// The screens shown since the last [`Session::mark`] (the current one
+    /// among them) numbered after `after`, with their numbers, oldest
+    /// first: copies, so a pattern is tested on each once, without holding
+    /// the session's lock while the program's output waits.
+    pub(crate) fn seen_after(&self, after: Option<u64>) -> Vec<(u64, String)> {
         let state = self.lock();
-        test(&state.terminal.contents()) || state.seen.iter().any(|screen| test(screen))
+        state
+            .seen
+            .iter()
+            .filter(|(id, _)| after.is_none_or(|after| *id > after))
+            .cloned()
+            .collect()
     }
 
     /// The screen's text, rows joined by line breaks.
-    pub fn contents(&self) -> String {
+    pub(crate) fn contents(&self) -> String {
         self.lock().terminal.contents()
     }
 
     /// Whether the program is still running.
-    pub fn alive(&self) -> bool {
+    pub(crate) fn alive(&self) -> bool {
         self.lock().alive
     }
 
     /// The stretches shown so far, by the wall clock and on the timeline:
     /// what puts a program's sound on the recording's clock
-    /// ([`crate::audio::compose`]). One still shown ends now.
-    pub fn spans(&self) -> Vec<crate::audio::Span> {
+    /// ([`crate::sound::compose`]). One still shown ends now.
+    pub(crate) fn spans(&self) -> Vec<crate::sound::Span> {
         let state = self.lock();
         let now = state.now();
         let mut spans = state.spans.clone();
@@ -675,14 +727,14 @@ impl Session {
     }
 
     /// The current screen.
-    pub fn snapshot(&self) -> Snapshot {
+    pub(crate) fn snapshot(&self) -> Snapshot {
         let state = self.lock();
         state.terminal.snapshot(&state.theme)
     }
 
     /// Stop recording: what the next steps show is cut from the recording
     /// until [`Session::show`].
-    pub fn hide(&self) {
+    pub(crate) fn hide(&self) {
         let mut state = self.lock();
         if !state.hidden {
             state.flush();
@@ -697,14 +749,14 @@ impl Session {
 
     /// Resume recording. The cast gets a repaint of the current screen, so
     /// a player shows what the hidden steps left behind.
-    pub fn show(&self) {
+    pub(crate) fn show(&self) {
         let mut state = self.lock();
         if state.hidden {
             let hidden = state.hidden_since.elapsed();
             state.hidden_total += hidden;
             state.hidden = false;
             let at = state.now();
-            state.spans.push(crate::audio::Span {
+            state.spans.push(crate::sound::Span {
                 wall: std::time::SystemTime::now(),
                 at,
                 length: f64::INFINITY,
@@ -714,8 +766,8 @@ impl Session {
             state.overflow = false;
             let t = state.now();
             let snapshot = state.terminal.snapshot(&state.theme);
-            let repaint = crate::render::cast::repaint(&snapshot, &state.theme);
-            state.timeline.events.push((t, Event::Output(repaint)));
+            let repaint = crate::output::cast::repaint(&snapshot, &state.theme);
+            state.event(t, TimelineEvent::Output(repaint));
             state.frame(t);
         }
     }
@@ -730,7 +782,7 @@ impl Session {
     }
 
     /// Stop the shell and return what was recorded.
-    pub fn finish(mut self) -> Timeline {
+    pub(crate) fn finish(mut self) -> Timeline {
         self.hide();
         self.stop();
         std::mem::take(&mut self.lock().timeline)
@@ -748,6 +800,99 @@ impl Drop for Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whether any screen shown since the last mark has `text`.
+    fn shown(session: &Session, text: &str) -> bool {
+        session
+            .seen_after(None)
+            .iter()
+            .any(|(_, screen)| screen.contains(text))
+    }
+
+    /// A program that asks the device attributes over and over and never
+    /// reads its input: the answers fill its input queue, but its output is
+    /// still read and typing still returns.
+    #[cfg(unix)]
+    #[test]
+    fn a_program_that_asks_and_never_reads_blocks_nothing() {
+        let dir = std::env::temp_dir().join(format!("rich-record-queries-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // It gets its first answer and waits for a key; then it asks 100,000
+        // times, reading none.
+        let script = "stty raw -echo; printf '\\033[c'; dd bs=6 count=1 2>/dev/null | od -An -c; \
+                      dd bs=1 count=1 >/dev/null 2>&1; \
+                      yes \"$(printf '\\033[c')\" | head -n 100000; echo DONE-QUERIES; exec sleep 30";
+        let command = ["sh".to_string(), "-c".to_string(), script.to_string()];
+        let env = [
+            ("PATH".to_string(), std::env::var("PATH").unwrap()),
+            ("TERM".to_string(), "xterm-256color".to_string()),
+        ];
+        let mut session = Session::start(&command, &dir, 80, 24, &env, Theme::default()).unwrap();
+        // The answer is checked before the flood: the screens kept are a
+        // bounded history, and 100,000 lines can push the one that showed
+        // it out.
+        let end = Instant::now() + Duration::from_secs(20);
+        while !shown(&session, "?   6   2   c") {
+            assert!(Instant::now() < end, "no answer to the first query");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        session.send("g", None).unwrap();
+        let end = Instant::now() + Duration::from_secs(20);
+        while !shown(&session, "DONE-QUERIES") {
+            assert!(Instant::now() < end, "its output stopped being read");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let (sent, done) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = sent.send(session.send("x", None).is_ok());
+            session
+        });
+        assert_eq!(done.recv_timeout(Duration::from_secs(5)), Ok(true));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn starting_nothing_is_an_error() {
+        let dir = std::env::temp_dir();
+        let error = Session::start(&[], &dir, 80, 24, &[], Theme::default()).unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+    }
+
+    #[test]
+    fn screens_seen_are_handed_out_once_each() {
+        let mut state = State::new(2, 10, Theme::default());
+        state.terminal.process(b"a").unwrap();
+        state.see();
+        state.terminal.process(b"b").unwrap();
+        state.see();
+        let ids: Vec<u64> = state.seen.iter().map(|(id, _)| *id).collect();
+        assert_eq!(ids, [0, 1]);
+        // The same screen again is not kept twice.
+        state.see();
+        assert_eq!(state.seen.len(), 2);
+    }
+
+    #[test]
+    fn a_timeline_keeps_a_bounded_cast() {
+        let mut state = State::new(2, 10, Theme::default());
+        state.hidden = false;
+        let chunk = "x".repeat(1 << 20);
+        for i in 0..(MAX_CAST_BYTES >> 20) + 4 {
+            state.event(i as f64, TimelineEvent::Output(chunk.clone()));
+        }
+        assert!(state.timeline.cast_truncated);
+        let kept: usize = state
+            .timeline
+            .events
+            .iter()
+            .map(|(_, event)| match event {
+                TimelineEvent::Output(text) => text.len(),
+                _ => 0,
+            })
+            .sum();
+        assert!(kept <= MAX_CAST_BYTES, "{kept}");
+    }
 
     fn row_text(snapshot: &Snapshot, row: usize) -> String {
         snapshot.rows[row]
@@ -772,11 +917,11 @@ mod tests {
         let events = &state.timeline.events;
         let output = events
             .iter()
-            .position(|(_, event)| *event == Event::Output("hello".into()))
+            .position(|(_, event)| *event == TimelineEvent::Output("hello".into()))
             .expect("the output is recorded");
         let resize = events
             .iter()
-            .position(|(_, event)| matches!(event, Event::Resize { .. }))
+            .position(|(_, event)| matches!(event, TimelineEvent::Resize { .. }))
             .expect("the resize is recorded");
         assert!(output < resize, "{events:?}");
         assert!(events[output].0 <= events[resize].0, "{events:?}");

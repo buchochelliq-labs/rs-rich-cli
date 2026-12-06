@@ -32,8 +32,8 @@ bounds are in `fuzz/src/lib.rs`.
 | `csv` | rs-rich-data | the sniffer, `CsvReader::read` and `source` (CSV and TSV), then type inference |
 | `jsonl` | rs-rich-data | `jsonl::read` and `jsonl::source`, then type inference |
 | `stylesheet` | rs-rich-intuituive | `Stylesheet::parse` |
-| `vt` | rs-rich-record | the VT emulator (`Terminal::process`, in chunks, at a size a tape may ask for), then the screen's text and snapshot |
-| `tape` | rs-rich-record | the tape parser |
+| `vt` | rs-rich-record | the VT emulator (`Terminal::process`, in chunks, at a size a tape may ask for), then its screen view (text, each row's cells, the cursor and modes) and snapshot |
+| `tape` | rs-rich-record | the tape parser, then each `Mask` applied to, and each `Wait` pattern matched against, the input's text (a pattern past its backtracking limit is an error) |
 | `web_input` | rs-rich-web | the input decoder (`input::decode`) |
 | `web_frames` | rs-rich-web | WebSocket frames read as the server reads them (tungstenite, the server's limits), each message's input decoded |
 | `marketplace_documents` | rs-rich-marketplace | a listing (then version resolution), a lockfile, a `keys-N.json`, a `minisign.pub`, a key id |

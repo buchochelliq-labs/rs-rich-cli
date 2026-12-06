@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use rich::{Color, Segment, Style};
 use rich_intuituive::interact::{Key, Mouse, MouseKind};
-use rich_record::terminal::Terminal;
+use rich_record::terminal::{MouseEncoding, MouseMode, ScreenCell, ScreenColor, Terminal};
 
 use crate::host::{ExitStatus, Notify, PtyHost};
 use crate::keys;
@@ -149,7 +149,7 @@ impl TermCore {
 
     /// Whether the program asked for the mouse.
     pub fn wants_mouse(&self) -> bool {
-        self.terminal.screen().mouse_protocol_mode() != vt100::MouseProtocolMode::None
+        self.terminal.screen().mouse_mode() != MouseMode::None
     }
 
     /// Give the program `mouse`; whether it was used. The wheel goes to
@@ -161,8 +161,8 @@ impl TermCore {
         let alternate = screen.alternate_screen();
         if let Some(bytes) = keys::mouse_bytes(
             mouse,
-            screen.mouse_protocol_mode(),
-            screen.mouse_protocol_encoding(),
+            mouse_mode(screen.mouse_mode()),
+            mouse_encoding(screen.mouse_encoding()),
         ) {
             self.set_scroll(0);
             self.write(&bytes);
@@ -204,60 +204,38 @@ impl TermCore {
     /// The text cursor, when the program shows it and the live screen is
     /// in view.
     pub fn cursor(&self) -> Option<(u16, u16)> {
-        let screen = self.terminal.screen();
-        if self.scroll > 0 || screen.hide_cursor() || self.exit.is_some() {
+        let cursor = self.terminal.screen().cursor();
+        if self.scroll > 0 || !cursor.visible || self.exit.is_some() {
             return None;
         }
-        let (row, column) = screen.cursor_position();
-        Some((column, row))
+        Some((cursor.column, cursor.row))
     }
 
     /// The screen in view, as rich segments, one line per row.
     pub fn lines(&mut self) -> Vec<Vec<Segment>> {
         let screen = self.terminal.screen();
-        let (rows, columns) = screen.size();
+        let (rows, _) = screen.size();
         let mut runs: Vec<Vec<(String, StyleKey)>> = Vec::with_capacity(rows as usize);
         for y in 0..rows {
             let mut line = Vec::new();
             let mut run = String::new();
             let mut style_key: Option<StyleKey> = None;
-            // Filler cells still owed to the cluster before them.
-            let mut owed = 0usize;
-            for x in 0..columns {
-                let Some(cell) = screen.cell(y, x) else {
-                    continue;
-                };
-                if cell.is_wide_continuation() {
+            // Each cell, its cluster resolved: the cells a wide character or
+            // a cluster covers after its first are continuations.
+            for cell in screen.row(y) {
+                if cell.is_continuation() {
                     continue;
                 }
-                let native = if cell.is_wide() { 2 } else { 1 };
-                let text = if cell.has_contents() {
-                    self.terminal.cell_text(cell.contents())
+                let width = usize::from(cell.width());
+                let text = cell.text();
+                let text = if rich::cells::cell_len(text) == width {
+                    std::borrow::Cow::Borrowed(text)
                 } else {
-                    Some(" ".into())
-                };
-                let text = match text {
-                    None if owed > 0 => {
-                        owed -= 1;
-                        continue;
-                    }
-                    None => std::borrow::Cow::Borrowed(" "),
-                    Some(text) => text,
-                };
-                owed = 0;
-                let width = rich::cells::cell_len(&text);
-                // Only a cluster's cell (read back whole, so owned) is
-                // followed by filler cells that make up its width.
-                let cluster = matches!(text, std::borrow::Cow::Owned(_));
-                let text = if width < native || (width > native && !cluster) {
                     // Keep the columns: what rich would measure otherwise
                     // is drawn as blanks.
-                    std::borrow::Cow::Owned(" ".repeat(native))
-                } else {
-                    owed = width - native;
-                    text
+                    std::borrow::Cow::Owned(" ".repeat(width))
                 };
-                let key = style_key_of(cell);
+                let key = style_key_of(&cell);
                 if let Some(previous) = style_key.filter(|k| *k != key) {
                     line.push((std::mem::take(&mut run), previous));
                 }
@@ -294,11 +272,31 @@ impl Drop for TermCore {
     }
 }
 
-fn color_key(color: vt100::Color) -> u32 {
+/// The mouse mode as `keys::mouse_bytes` takes it.
+fn mouse_mode(mode: MouseMode) -> vt100::MouseProtocolMode {
+    match mode {
+        MouseMode::Press => vt100::MouseProtocolMode::Press,
+        MouseMode::PressRelease => vt100::MouseProtocolMode::PressRelease,
+        MouseMode::ButtonMotion => vt100::MouseProtocolMode::ButtonMotion,
+        MouseMode::AnyMotion => vt100::MouseProtocolMode::AnyMotion,
+        _ => vt100::MouseProtocolMode::None,
+    }
+}
+
+/// The mouse encoding as `keys::mouse_bytes` takes it.
+fn mouse_encoding(encoding: MouseEncoding) -> vt100::MouseProtocolEncoding {
+    match encoding {
+        MouseEncoding::Utf8 => vt100::MouseProtocolEncoding::Utf8,
+        MouseEncoding::Sgr => vt100::MouseProtocolEncoding::Sgr,
+        _ => vt100::MouseProtocolEncoding::Default,
+    }
+}
+
+fn color_key(color: ScreenColor) -> u32 {
     match color {
-        vt100::Color::Default => 0,
-        vt100::Color::Idx(index) => 0x100 | index as u32,
-        vt100::Color::Rgb(r, g, b) => 0x0100_0000 | (r as u32) << 16 | (g as u32) << 8 | b as u32,
+        ScreenColor::Indexed(index) => 0x100 | index as u32,
+        ScreenColor::Rgb(r, g, b) => 0x0100_0000 | (r as u32) << 16 | (g as u32) << 8 | b as u32,
+        _ => 0,
     }
 }
 
@@ -322,13 +320,13 @@ const ITALIC: u8 = 4;
 const UNDERLINE: u8 = 8;
 const REVERSE: u8 = 16;
 
-fn style_key_of(cell: &vt100::Cell) -> StyleKey {
+fn style_key_of(cell: &ScreenCell<'_>) -> StyleKey {
     let attrs = BOLD * cell.bold() as u8
         + DIM * cell.dim() as u8
         + ITALIC * cell.italic() as u8
         + UNDERLINE * cell.underline() as u8
         + REVERSE * cell.inverse() as u8;
-    (color_key(cell.fgcolor()), color_key(cell.bgcolor()), attrs)
+    (color_key(cell.fg()), color_key(cell.bg()), attrs)
 }
 
 fn make_style((fg, bg, attrs): StyleKey) -> Style {
