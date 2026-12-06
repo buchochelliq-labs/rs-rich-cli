@@ -52,7 +52,11 @@ fn describe(path: &Path) -> String {
         "look window={:?} caption={:?} keys={:?} font={:?}",
         tape.window_frame, tape.caption, tape.key_overlay, tape.font_size
     );
-    let _ = writeln!(out, "outputs {:?}", tape.outputs);
+    let _ = writeln!(
+        out,
+        "outputs {:?}",
+        tape.outputs.as_deref().unwrap_or_default()
+    );
     let _ = writeln!(
         out,
         "video fps={:?} kitty={} repeat={:?} audio={}",

@@ -1323,7 +1323,7 @@ pub rich_record::Recording::columns: u16
 pub rich_record::Recording::frame_rate: f64
 pub rich_record::Recording::look: rich_record::render::Look
 pub rich_record::Recording::masks: alloc::vec::Vec<rich_record::tape::Mask>
-pub rich_record::Recording::outputs: alloc::vec::Vec<rich_record::Output>
+pub rich_record::Recording::outputs: core::option::Option<alloc::vec::Vec<rich_record::Output>>
 pub rich_record::Recording::rows: u16
 pub rich_record::Recording::shell: rich_record::tape::Shell
 pub rich_record::Recording::shots: alloc::vec::Vec<(alloc::string::String, rich_record::Snapshot)>
@@ -1412,7 +1412,7 @@ pub rich_record::Tape::key_overlay: core::option::Option<bool>
 pub rich_record::Tape::key_repeat: core::option::Option<(core::time::Duration, core::time::Duration)>
 pub rich_record::Tape::kitty_keyboard: bool
 pub rich_record::Tape::masks: alloc::vec::Vec<rich_record::tape::Mask>
-pub rich_record::Tape::outputs: alloc::vec::Vec<rich_record::Output>
+pub rich_record::Tape::outputs: core::option::Option<alloc::vec::Vec<rich_record::Output>>
 pub rich_record::Tape::rows: u16
 pub rich_record::Tape::shell: rich_record::tape::Shell
 pub rich_record::Tape::steps: alloc::vec::Vec<(usize, rich_record::tape::Step)>

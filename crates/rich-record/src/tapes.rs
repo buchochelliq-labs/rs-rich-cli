@@ -1290,8 +1290,10 @@ pub struct Tape {
     pub caption: Option<String>,
     /// `Set KeyOverlay`: `None` when the tape does not say.
     pub key_overlay: Option<bool>,
-    /// `Output`, in order. Empty: every format but the APNG.
-    pub outputs: Vec<Output>,
+    /// `Output`, in order. `None` when the tape has no `Output`: every
+    /// format but the APNG. `Some` of an empty list when every `Output`
+    /// word was unknown: text grids only.
+    pub outputs: Option<Vec<Output>>,
     /// `Set Framerate`: video frames a second.
     pub frame_rate: Option<f64>,
     /// `Set FontSize`: the text size of video frames, in pixels.
@@ -1324,7 +1326,7 @@ impl Default for Tape {
             window_frame: None,
             caption: None,
             key_overlay: None,
-            outputs: Vec::new(),
+            outputs: None,
             frame_rate: None,
             font_size: None,
             kitty_keyboard: false,
@@ -1376,7 +1378,7 @@ impl Tape {
     /// Another output.
     #[must_use]
     pub fn output(mut self, output: Output) -> Tape {
-        self.outputs.push(output);
+        self.outputs.get_or_insert_with(Vec::new).push(output);
         self
     }
 
@@ -1849,9 +1851,12 @@ pub fn parse(source: &str) -> Result<Tape, ParseError> {
                 if args.is_empty() {
                     return Err(error(ParseErrorKind::EmptyOutput));
                 }
+                // An `Output` of unknown words still chooses: text grids
+                // only, not the default formats.
+                tape.outputs.get_or_insert_with(Vec::new);
                 for word in args {
                     match parse_output(word).map_err(error)? {
-                        Some(output) => tape.outputs.push(output),
+                        Some(output) => tape.outputs.get_or_insert_with(Vec::new).push(output),
                         None => tape.warnings.push(Warning::UnknownOutput {
                             line: number,
                             word: word.clone(),
@@ -2156,8 +2161,16 @@ mod tests {
         assert_eq!(tape.columns, 10);
         // An unknown Output word is skipped; the rest are kept.
         let tape = parse("Output webm gif\n").unwrap();
-        assert_eq!(tape.outputs, [Output::new(Format::Gif)]);
+        assert_eq!(
+            tape.outputs.as_deref(),
+            Some(&[Output::new(Format::Gif)][..])
+        );
         assert!(matches!(&tape.warnings[0], Warning::UnknownOutput { word, .. } if word == "webm"));
+        // An `Output` of unknown words alone still chooses: no formats, not
+        // the default ones.
+        let tape = parse("Output webm\n").unwrap();
+        assert_eq!(tape.outputs.as_deref(), Some(&[][..]));
+        assert_eq!(parse("Type x\n").unwrap().outputs, None);
         // An unknown command is an error that says a newer recorder may know it.
         let error = parse("Frobnicate\n").unwrap_err();
         assert!(error.to_string().contains("newer"), "{error}");
@@ -2277,7 +2290,7 @@ mod tests {
         assert_eq!(tape.key_overlay, Some(false));
         assert_eq!(tape.caption.as_deref(), Some("Save, and it redraws"));
         assert_eq!(
-            tape.outputs,
+            tape.outputs.unwrap(),
             [
                 Output {
                     format: Format::Gif,
@@ -2334,8 +2347,11 @@ mod tests {
                 ..
             }
         ));
-        assert_eq!(tape.outputs[0].format, Format::Apng);
-        assert_eq!(tape.outputs[1].path.as_deref(), Some("raycast.apng"));
+        assert_eq!(tape.outputs.as_ref().unwrap()[0].format, Format::Apng);
+        assert_eq!(
+            tape.outputs.as_ref().unwrap()[1].path.as_deref(),
+            Some("raycast.apng")
+        );
         let defaults = parse("Type x\n").unwrap();
         assert!(defaults.frame_rate.is_none() && !defaults.kitty_keyboard);
         for (bad, message) in [

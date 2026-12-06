@@ -279,8 +279,9 @@ pub struct Recording {
     /// How it is presented: the tape's `Set WindowFrame`, `Set Caption`,
     /// `Set KeyOverlay` and `Set FontSize`, under its title.
     pub look: Look,
-    /// The tape's `Output` words; empty for [`Formats::DEFAULT`].
-    pub outputs: Vec<Output>,
+    /// The tape's `Output` words: `None` for [`Formats::DEFAULT`], `Some`
+    /// of an empty list for text grids only.
+    pub outputs: Option<Vec<Output>>,
     /// The terminal's width in columns, at the start.
     pub columns: u16,
     /// The terminal's height in rows, at the start.
@@ -601,7 +602,7 @@ pub fn requirements(tape: &Tape, options: &WriteOptions) -> Vec<Requirement> {
             },
         });
     }
-    let formats = options.chosen(&tape.outputs);
+    let formats = options.chosen(tape.outputs.as_deref());
     if formats.contains(Format::Mp4) {
         out.push(Requirement {
             program: "ffmpeg",
@@ -875,6 +876,15 @@ pub fn record(tape: &Tape, stem: &str, options: &Options) -> Result<Recording, R
     let mut held = Held::new(tape.key_repeat.unwrap_or(KEY_REPEAT));
     // What is left of the run, for a pause or wait.
     let left = |wanted: Duration| wanted.min(deadline.saturating_duration_since(Instant::now()));
+    // An error once the run is over, checked between steps and between the
+    // keys of a repeated one.
+    let in_time = || {
+        if Instant::now() >= deadline {
+            Err(RecordError::TooLong { limit: MAX_RUN })
+        } else {
+            Ok(())
+        }
+    };
     // Start hidden, on a cleared screen at the prompt.
     wait_for(&mut session, &mut held, &prompt, left(timeout), 0)?;
     session.send("clear\r", None).map_err(io(0))?;
@@ -882,9 +892,7 @@ pub fn record(tape: &Tape, stem: &str, options: &Options) -> Result<Recording, R
     wait_for(&mut session, &mut held, &prompt, left(timeout), 0)?;
     session.show();
     for (line, step) in &tape.steps {
-        if Instant::now() >= deadline {
-            return Err(RecordError::TooLong { limit: MAX_RUN });
-        }
+        in_time()?;
         let line = *line;
         let io = io(line);
         // A `Wait` matches anything shown since the step before it began, so
@@ -897,6 +905,7 @@ pub fn record(tape: &Tape, stem: &str, options: &Options) -> Result<Recording, R
             Step::Timeout(limit) => timeout = *limit,
             Step::Type(text) => {
                 for c in text.chars() {
+                    in_time()?;
                     // As typed on a keyboard: a press and, when the program
                     // hears them, a release.
                     let flags = session.keyboard_flags();
@@ -914,6 +923,7 @@ pub fn record(tape: &Tape, stem: &str, options: &Options) -> Result<Recording, R
             Step::Key { key, count } => {
                 let key = Press::Key(*key);
                 for _ in 0..*count {
+                    in_time()?;
                     let flags = session.keyboard_flags();
                     let mut bytes = key.bytes(KeyEvent::Press, flags).unwrap_or_default();
                     bytes += &key.bytes(KeyEvent::Release, flags).unwrap_or_default();
@@ -941,6 +951,7 @@ pub fn record(tape: &Tape, stem: &str, options: &Options) -> Result<Recording, R
             }
             Step::Mouse(mouse) => {
                 for _ in 0..mouse.count {
+                    in_time()?;
                     for (i, report) in mouse.reports().iter().enumerate() {
                         let label = (i == 0).then(|| mouse.label());
                         session.send(report, label).map_err(io)?;
@@ -1004,9 +1015,7 @@ pub fn record(tape: &Tape, stem: &str, options: &Options) -> Result<Recording, R
         }
         failed(&session, line)?;
     }
-    if Instant::now() >= deadline {
-        return Err(RecordError::TooLong { limit: MAX_RUN });
-    }
+    in_time()?;
     held.release_all(&mut session).map_err(io(0))?;
     std::thread::sleep(Duration::from_millis(300));
     failed(&session, 0)?;
@@ -1067,13 +1076,13 @@ impl Recording {
     /// The formats the tape asks for: its `Output` formats, or
     /// [`Formats::DEFAULT`] (every format but the APNG) when it has none.
     pub fn default_formats(&self) -> Formats {
-        tape_formats(&self.outputs)
+        tape_formats(self.outputs.as_deref())
     }
 
     /// The formats to write: the tape's `Output` formats that `requested`
     /// also allows, or `requested` itself when the tape has no `Output`.
     pub fn formats(&self, requested: Formats) -> Formats {
-        chosen_formats(&self.outputs, Some(requested))
+        chosen_formats(self.outputs.as_deref(), Some(requested))
     }
 
     /// The file a per-tape `format` is written to, relative to the output
@@ -1082,6 +1091,7 @@ impl Recording {
     pub fn output_path(&self, format: Format) -> String {
         self.outputs
             .iter()
+            .flatten()
             .rev()
             .filter(|output| output.format == format)
             .find_map(|output| output.path.clone())
@@ -1090,20 +1100,20 @@ impl Recording {
 }
 
 /// The formats `outputs` ask for: theirs, or [`Formats::DEFAULT`] when
-/// there are none.
-fn tape_formats(outputs: &[Output]) -> Formats {
-    if outputs.is_empty() {
-        return Formats::DEFAULT;
+/// the tape has no `Output`.
+fn tape_formats(outputs: Option<&[Output]>) -> Formats {
+    match outputs {
+        None => Formats::DEFAULT,
+        Some(outputs) => outputs.iter().map(|output| output.format).collect(),
     }
-    outputs.iter().map(|output| output.format).collect()
 }
 
 /// The formats written for `outputs` when the caller asks for `requested`
 /// (`None`: the tape's own choice).
-fn chosen_formats(outputs: &[Output], requested: Option<Formats>) -> Formats {
+fn chosen_formats(outputs: Option<&[Output]>, requested: Option<Formats>) -> Formats {
     match requested {
         None => tape_formats(outputs),
-        Some(requested) if outputs.is_empty() => requested,
+        Some(requested) if outputs.is_none() => requested,
         Some(requested) => tape_formats(outputs).intersect(requested),
     }
 }
@@ -1496,7 +1506,7 @@ impl WriteOptions {
     }
 
     /// The formats written for a tape with these `outputs`.
-    fn chosen(&self, outputs: &[Output]) -> Formats {
+    fn chosen(&self, outputs: Option<&[Output]>) -> Formats {
         chosen_formats(outputs, self.formats)
     }
 }
@@ -1714,7 +1724,7 @@ pub fn write(
     if !is_valid_stem(stem) {
         return Err(WriteError::InvalidName { stem: stem.clone() });
     }
-    let formats = options.chosen(&recording.outputs);
+    let formats = options.chosen(recording.outputs.as_deref());
     let embedded;
     let fonts: &Fonts = match &options.fonts {
         Some(fonts) => fonts,
@@ -2021,7 +2031,7 @@ mod tests {
             stem: "s".into(),
             title: "t".into(),
             look: Look::default().title("t"),
-            outputs: Vec::new(),
+            outputs: None,
             columns: 10,
             rows: 3,
             shell: Shell::Bash,

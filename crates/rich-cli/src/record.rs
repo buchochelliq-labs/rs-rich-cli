@@ -322,7 +322,9 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
                 continue;
             }
         };
-        if let Some(warning) = no_shared_format(&parsed.outputs, args.formats) {
+        if let Some(warning) =
+            no_shared_format(parsed.outputs.as_deref().unwrap_or_default(), args.formats)
+        {
             eprintln!("  warning: {warning}");
         }
         let recording = match recorder::record(&parsed, &stem, &options) {
@@ -428,7 +430,8 @@ mod tests {
     fn an_output_that_shares_no_format_is_reported() {
         let outputs = tape::parse("Output gif html\nScreenshot x\n")
             .unwrap()
-            .outputs;
+            .outputs
+            .unwrap();
         let svg_only = parse_formats("svg").unwrap();
         let warning = no_shared_format(&outputs, svg_only).unwrap();
         assert!(warning.contains("gif, html"), "{warning}");

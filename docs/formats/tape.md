@@ -220,7 +220,7 @@ files it names, are trusted. These are not, and each is bounded:
 
 | Bound | Value |
 |---|---|
-| A run, from the shell's start | 1 hour (`record::MAX_RUN`): every `Sleep`, `Wait` and `Hold` ends by it |
+| A run, from the shell's start | 1 hour (`record::MAX_RUN`): every `Sleep`, `Wait` and `Hold` ends by it, and a repeated key, mouse step or `Type` stops at it |
 | `Sleep`, `Wait`, `Hold`, `Set Timeout` | 3600 s each |
 | `Exec` | 60 s (`record::EXEC_TIMEOUT`); the first 64 KiB of its error output is kept |
 | A terminal | 2x2 to 500x200 |
