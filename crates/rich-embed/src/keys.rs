@@ -9,7 +9,7 @@
 //! bytes, UTF-8 or SGR).
 
 use rich_intuituive::interact::{Button, Key, KeyCode, Modifiers, Mouse, MouseKind};
-use vt100::{MouseProtocolEncoding, MouseProtocolMode};
+use rich_record::terminal::{MouseEncoding, MouseMode};
 
 /// The xterm modifier parameter: 1, plus 1 for Shift, 2 for Alt, 4 for
 /// Ctrl. `None` without modifiers.
@@ -53,7 +53,7 @@ fn control(c: char) -> Option<u8> {
 
 /// The bytes for `key`; `application_cursor` is the program's cursor key
 /// mode (DECCKM).
-pub fn key_bytes(key: Key, application_cursor: bool) -> Vec<u8> {
+pub(crate) fn key_bytes(key: Key, application_cursor: bool) -> Vec<u8> {
     let alt = key.modifiers.alt;
     let mut out = Vec::new();
     match key.code {
@@ -128,13 +128,22 @@ pub fn key_bytes(key: Key, application_cursor: bool) -> Vec<u8> {
     }
 }
 
-/// Text pasted into the program: wrapped in bracketed-paste markers when
-/// the program asked for them (with any end marker inside taken out, so
-/// a paste cannot end itself early), else as typed, line breaks as Enter.
-pub fn paste_bytes(text: &str, bracketed: bool) -> Vec<u8> {
+/// Whether `c` is left out of a paste: every C0 and C1 control (Esc and
+/// DEL among them) but tab, carriage return and line feed.
+fn dropped_from_paste(c: char) -> bool {
+    c.is_control() && !matches!(c, '\t' | '\r' | '\n')
+}
+
+/// Text pasted into the program: the user's text, never read as keys.
+/// Every control character but tab, CR and LF is taken out first, Esc
+/// included, so no escape sequence survives in it and a bracketed paste
+/// cannot end itself early. Then it is wrapped in bracketed-paste markers
+/// when the program asked for them, else sent as typed, line breaks as
+/// Enter.
+pub(crate) fn paste_bytes(text: &str, bracketed: bool) -> Vec<u8> {
+    let text: String = text.chars().filter(|&c| !dropped_from_paste(c)).collect();
     if bracketed {
-        let inner = text.replace("\x1b[201~", "");
-        format!("\x1b[200~{inner}\x1b[201~").into_bytes()
+        format!("\x1b[200~{text}\x1b[201~").into_bytes()
     } else {
         text.replace("\r\n", "\r").replace('\n', "\r").into_bytes()
     }
@@ -153,28 +162,23 @@ fn button_code(button: Button) -> Option<u8> {
 
 /// The report for `mouse` (at its column and row in the pane), if the
 /// program asked for this kind of event, in the encoding it asked for.
-pub fn mouse_bytes(
+pub(crate) fn mouse_bytes(
     mouse: Mouse,
-    mode: MouseProtocolMode,
-    encoding: MouseProtocolEncoding,
+    mode: MouseMode,
+    encoding: MouseEncoding,
 ) -> Option<Vec<u8>> {
     let wanted = match mouse.kind {
-        MouseKind::Down(_) | MouseKind::ScrollUp | MouseKind::ScrollDown => {
-            mode != MouseProtocolMode::None
-        }
-        MouseKind::Up(_) => !matches!(mode, MouseProtocolMode::None | MouseProtocolMode::Press),
-        MouseKind::Drag(_) => matches!(
-            mode,
-            MouseProtocolMode::ButtonMotion | MouseProtocolMode::AnyMotion
-        ),
-        MouseKind::Moved => mode == MouseProtocolMode::AnyMotion,
+        MouseKind::Down(_) | MouseKind::ScrollUp | MouseKind::ScrollDown => mode != MouseMode::None,
+        MouseKind::Up(_) => !matches!(mode, MouseMode::None | MouseMode::Press),
+        MouseKind::Drag(_) => matches!(mode, MouseMode::ButtonMotion | MouseMode::AnyMotion),
+        MouseKind::Moved => mode == MouseMode::AnyMotion,
         // A mouse event this version does not know: not reported.
         _ => false,
     };
     if !wanted {
         return None;
     }
-    let sgr = encoding == MouseProtocolEncoding::Sgr;
+    let sgr = encoding == MouseEncoding::Sgr;
     let mut code = match mouse.kind {
         MouseKind::Down(button) => button_code(button)?,
         // X10's encoding cannot say which button went up.
@@ -203,7 +207,7 @@ pub fn mouse_bytes(
     for value in [x, y] {
         let value = 32 + value;
         match encoding {
-            MouseProtocolEncoding::Utf8 => {
+            MouseEncoding::Utf8 => {
                 let c = char::from_u32(value).filter(|_| value < 2048)?;
                 let mut buffer = [0u8; 4];
                 out.extend_from_slice(c.encode_utf8(&mut buffer).as_bytes());
@@ -255,16 +259,54 @@ mod tests {
     #[test]
     fn pastes_are_bracketed_when_asked() {
         assert_eq!(paste_bytes("a\nb", false), b"a\rb");
+        assert_eq!(paste_bytes("a\tb\r\nc", false), b"a\tb\rc");
         assert_eq!(
             paste_bytes("x\x1b[201~y", true),
-            b"\x1b[200~xy\x1b[201~".to_vec()
+            b"\x1b[200~x[201~y\x1b[201~".to_vec()
         );
+    }
+
+    /// The paste's text, between its two markers, holds no Esc: no end
+    /// marker can be in it, nor be formed by taking one out.
+    fn inside(bytes: &[u8]) -> &[u8] {
+        let inner = bytes
+            .strip_prefix(b"\x1b[200~")
+            .and_then(|rest| rest.strip_suffix(b"\x1b[201~"))
+            .expect("one bracketed paste");
+        assert!(!inner.contains(&0x1b), "{inner:?}");
+        inner
+    }
+
+    #[test]
+    fn a_paste_cannot_end_itself_early() {
+        // A marker built around another, which taking the inner one out
+        // would join.
+        let nested = "\x1b[20\x1b[201~1~echo hi\r";
+        assert_eq!(inside(&paste_bytes(nested, true)), b"[20[201~1~echo hi\r");
+        for text in [
+            "\x1b[201~",
+            "\x1b\x1b[201~[201~",
+            "\x1b[2\x1b[201~01~",
+            "\u{9b}201~",
+            "a\x1b]52;c;aGk=\x07b",
+        ] {
+            inside(&paste_bytes(text, true));
+        }
+    }
+
+    #[test]
+    fn controls_are_taken_out_of_pastes() {
+        // C0 (Ctrl+C, Ctrl+D, Esc, BEL), DEL and C1 (8-bit CSI) go; tab,
+        // CR and LF stay.
+        let text = "a\u{3}b\u{4}\x1bc\x07\u{7f}d\u{9b}e\tf\ng";
+        assert_eq!(paste_bytes(text, false), b"abcde\tf\rg");
+        assert_eq!(inside(&paste_bytes(text, true)), b"abcde\tf\ng");
     }
 
     #[test]
     fn the_mouse_is_reported_as_the_program_asked() {
-        use MouseProtocolEncoding as E;
-        use MouseProtocolMode as M;
+        use MouseEncoding as E;
+        use MouseMode as M;
         let down = Mouse::new(MouseKind::Down(Button::Left), 4, 2);
         let up = Mouse::new(MouseKind::Up(Button::Left), 4, 2);
         let moved = Mouse::new(MouseKind::Moved, 4, 2);

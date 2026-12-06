@@ -1,6 +1,7 @@
 //! The terminal pane: any program, drawn in a node of the app.
 
 use std::cell::RefCell;
+use std::fmt;
 use std::rc::Rc;
 
 use rich::Style;
@@ -62,9 +63,25 @@ impl Fed for PaneState {
 /// stays, [`status`](Self::status) is set, [`on_exit`](Self::on_exit)
 /// runs, and keys go to the app again. The program is ended when the pane
 /// leaves the tree.
+///
+/// What reaches the terminal from the program is only each cell's text,
+/// colours and five attributes: see the crate's
+/// [What the pane forwards](crate#what-the-pane-forwards).
 pub struct TerminalPane {
     state: Rc<RefCell<PaneState>>,
     release: Vec<Key>,
+}
+
+impl fmt::Debug for TerminalPane {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let state = self.state.borrow();
+        f.debug_struct("TerminalPane")
+            .field("started", &state.core.started())
+            .field("exit", &state.core.exit)
+            .field("error", &state.core.error)
+            .field("release", &self.release)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A pane running `command` on this machine through a [`LocalPty`]: a
@@ -94,6 +111,25 @@ pub fn terminal(command: impl Into<Command>) -> TerminalPane {
 /// A pane over any [`PtyHost`]: an SSH session, a container, a
 /// [`ReplayHost`](crate::ReplayHost) in a test.
 ///
+/// ```
+/// # extern crate rich_intuituive as intuituive;
+/// use std::time::Duration;
+///
+/// use intuituive::prelude::*;
+/// use rich_embed::{ReplayHost, terminal_with};
+///
+/// let host = ReplayHost::new().output("hello\r\n\x1b[1mworld");
+/// let handle = host.handle();
+/// let mut driver = App::new(move || terminal_with(host).node()).driver(20, 3);
+/// for _ in 0..2 {
+///     driver.update(Duration::ZERO);
+///     driver.render();
+/// }
+/// assert_eq!(handle.started(), Some((20, 3)));
+/// let rows = driver.screen().plain();
+/// assert_eq!((rows[0].trim_end(), rows[1].trim_end()), ("hello", "world"));
+/// ```
+///
 /// # Panics
 /// Outside a running or building app, like [`signal`].
 pub fn terminal_with(host: impl PtyHost + 'static) -> TerminalPane {
@@ -112,6 +148,10 @@ pub fn terminal_with(host: impl PtyHost + 'static) -> TerminalPane {
 }
 
 impl TerminalPane {
+    /// Rows a pane keeps at most, whatever [`scrollback`](Self::scrollback)
+    /// asks for: 100,000.
+    pub const MAX_SCROLLBACK: usize = crate::term::MAX_SCROLLBACK;
+
     /// Run `handler` on the app's thread when the program exits, with how
     /// it ended.
     #[must_use]
@@ -127,16 +167,18 @@ impl TerminalPane {
     }
 
     /// Keep up to `rows` rows that scrolled off the top (default
-    /// [`DEFAULT_SCROLLBACK`]). Before the pane is first laid out.
+    /// [`DEFAULT_SCROLLBACK`], at most [`MAX_SCROLLBACK`](Self::MAX_SCROLLBACK)). Before the
+    /// pane is first laid out.
     #[must_use]
     pub fn scrollback(self, rows: usize) -> TerminalPane {
         self.state.borrow_mut().core.set_scrollback(rows);
         self
     }
 
-    /// Keys (space-separated names, as [`Node::on_key`] takes them) that
-    /// are not sent to the program but go on to the app's bindings: a way
-    /// out of the pane, such as `"ctrl+q f10"`.
+    /// Keys (space-separated names, as [`Node::on_key`] takes them, in
+    /// rs-rich-interact's key-name grammar) that are not sent to the
+    /// program but go on to the app's bindings: a way out of the pane,
+    /// such as `"ctrl+q f10"`. A name that does not parse is ignored.
     #[must_use]
     pub fn release_keys(mut self, keys: &str) -> TerminalPane {
         self.release

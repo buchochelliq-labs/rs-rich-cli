@@ -3814,7 +3814,7 @@ dependencies = [
  "rs-rich-record",
  "serde_json",
  "tungstenite",
- "vt100",
+ "win32job",
 ]
 
 [[package]]

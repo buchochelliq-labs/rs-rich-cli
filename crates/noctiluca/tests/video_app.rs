@@ -13,7 +13,7 @@ use noctiluca::config::{Config, Images, View};
 use noctiluca::engine::{MediaOp, PageAction, Playback};
 use noctiluca::model::{Revisions, build};
 use noctiluca::testing::{FakeEngine, FakeState};
-use rich_embed::{FrameMeta, Pixels, ScreencastFrame};
+use rich_embed::{FrameMeta, RgbFrame as Pixels, ScreencastFrame};
 use rich_intuituive::Driver;
 
 const URL: &str = "https://fixture.example/video.html";
@@ -112,15 +112,13 @@ fn state_is(
 /// A frame of the viewport, all of one colour, with the page unscrolled.
 fn frame(rgb: [u8; 3]) -> ScreencastFrame {
     let (w, h) = (800, 720);
-    ScreencastFrame {
-        pixels: Pixels::new(w, h, rgb.repeat((w * h) as usize)).unwrap(),
-        meta: FrameMeta {
-            page_scale: 1.0,
-            device_width: w as f64,
-            device_height: h as f64,
-            ..FrameMeta::default()
-        },
-    }
+    ScreencastFrame::new(Pixels::new(w, h, rgb.repeat((w * h) as usize)).unwrap(), {
+        let mut value = FrameMeta::default();
+        value.page_scale = 1.0;
+        value.device_width = w as f64;
+        value.device_height = h as f64;
+        value
+    })
 }
 
 #[test]

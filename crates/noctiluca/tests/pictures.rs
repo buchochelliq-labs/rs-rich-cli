@@ -433,8 +433,8 @@ fn a_replayed_video_shows_the_frame_at_its_clock() {
         let frame = engine.screencast_frame(TabId(0)).unwrap();
         let r = video.rect;
         let cut = frame.crop(r.x, r.y, r.width, r.height).unwrap();
-        let at = ((cut.height / 2 * cut.width + cut.width / 2) * 3) as usize;
-        let rgb = &cut.rgb[at..at + 3];
+        let at = ((cut.height() / 2 * cut.width() + cut.width() / 2) * 3) as usize;
+        let rgb = &cut.rgb()[at..at + 3];
         let colour = colours
             .iter()
             .position(|c| c.iter().zip(rgb).all(|(a, b)| a.abs_diff(*b) < 40))

@@ -2,28 +2,12 @@
 //! lynx) run in a terminal pane, as the web view's engine.
 
 use std::ffi::OsString;
-use std::io;
+use std::{fmt, io};
 
 use crate::host::{Command, LocalPty, Notify, PtyHost};
 use crate::pane::DEFAULT_SCROLLBACK;
 use crate::term::TermCore;
 use crate::web::{PageState, WebEngine, WebFrame, WebInput};
-
-/// The environment variable [`ProgramEngine::detect`] reads first: a
-/// browser and its arguments, separated by spaces (`"w3m -o
-/// confirm_qq=false"`).
-pub const BROWSER_VARIABLE: &str = "RICH_EMBED_BROWSER";
-
-/// Terminal browsers [`ProgramEngine::detect`] looks for on `PATH`, in
-/// order: (program, arguments before the address). Carbonyl, a Chromium,
-/// takes `--` as the end of its options.
-pub const KNOWN_BROWSERS: &[(&str, &[&str])] = &[
-    ("carbonyl", &["--"]),
-    ("cha", &[]),
-    ("browsh", &["--startup-url"]),
-    ("w3m", &[]),
-    ("lynx", &[]),
-];
 
 type Hosts = Box<dyn FnMut(&str) -> Box<dyn PtyHost>>;
 
@@ -39,6 +23,13 @@ type Hosts = Box<dyn FnMut(&str) -> Box<dyn PtyHost>>;
 /// and reload restart it at an address from the engine's own history of
 /// what was opened; the address shown is the last one opened, since a
 /// terminal browser does not say where its links led.
+///
+/// It takes any address its browser does (each browser has its own list
+/// of schemes: most read `file:` too), except one that could be read as
+/// an option. The address is the app's to trust (see
+/// [`WebEngine::open`]). The browser's screen reaches the terminal as the
+/// terminal pane's does: see
+/// [What the pane forwards](crate#what-the-pane-forwards).
 pub struct ProgramEngine {
     program: Option<(OsString, Vec<OsString>)>,
     hosts: Option<Hosts>,
@@ -52,7 +43,36 @@ pub struct ProgramEngine {
     error: Option<String>,
 }
 
+impl fmt::Debug for ProgramEngine {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ProgramEngine")
+            .field("program", &self.program)
+            .field("hosts", &self.hosts.is_some())
+            .field("size", &self.size)
+            .field("history", &self.history)
+            .field("at", &self.at)
+            .field("error", &self.error)
+            .finish_non_exhaustive()
+    }
+}
+
 impl ProgramEngine {
+    /// The environment variable [`detect`](Self::detect) reads first: a
+    /// browser and its arguments, separated by spaces (`"w3m -o
+    /// confirm_qq=false"`).
+    pub const BROWSER_VARIABLE: &str = "RICH_EMBED_BROWSER";
+
+    /// Terminal browsers [`detect`](Self::detect) looks for on `PATH`, in
+    /// order: (program, arguments before the address). Carbonyl, a
+    /// Chromium, takes `--` as the end of its options.
+    pub const KNOWN_BROWSERS: &[(&str, &[&str])] = &[
+        ("carbonyl", &["--"]),
+        ("cha", &[]),
+        ("browsh", &["--startup-url"]),
+        ("w3m", &[]),
+        ("lynx", &[]),
+    ];
+
     /// Run `program` with the address as its argument.
     pub fn new(program: impl Into<OsString>) -> ProgramEngine {
         ProgramEngine::with_program(Some((program.into(), Vec::new())))
@@ -81,17 +101,18 @@ impl ProgramEngine {
         self
     }
 
-    /// The browser in [`BROWSER_VARIABLE`], else the first of
-    /// [`KNOWN_BROWSERS`] on `PATH`. With none, the view says so.
+    /// The browser in [`BROWSER_VARIABLE`](Self::BROWSER_VARIABLE), else
+    /// the first of [`KNOWN_BROWSERS`](Self::KNOWN_BROWSERS) on `PATH`.
+    /// With none, the view says so.
     pub fn detect() -> ProgramEngine {
-        if let Some(value) = std::env::var_os(BROWSER_VARIABLE) {
+        if let Some(value) = std::env::var_os(Self::BROWSER_VARIABLE) {
             let value = value.to_string_lossy().into_owned();
             let mut words = value.split_whitespace().map(OsString::from);
             if let Some(program) = words.next() {
                 return ProgramEngine::with_program(Some((program, words.collect())));
             }
         }
-        for (program, args) in KNOWN_BROWSERS {
+        for (program, args) in Self::KNOWN_BROWSERS {
             if on_path(program) {
                 return ProgramEngine::new(*program).args(args.iter().copied());
             }
@@ -122,10 +143,14 @@ impl ProgramEngine {
         self.core = None;
         self.shown = false;
         let Some(host) = self.host(&url) else {
-            let names: Vec<&str> = KNOWN_BROWSERS.iter().map(|(name, _)| *name).collect();
+            let names: Vec<&str> = ProgramEngine::KNOWN_BROWSERS
+                .iter()
+                .map(|(name, _)| *name)
+                .collect();
             self.error = Some(format!(
-                "no terminal browser: install one of {}, or name one in {BROWSER_VARIABLE}",
-                names.join(", ")
+                "no terminal browser: install one of {}, or name one in {}",
+                names.join(", "),
+                ProgramEngine::BROWSER_VARIABLE
             ));
             return Err(io::Error::new(
                 io::ErrorKind::NotFound,

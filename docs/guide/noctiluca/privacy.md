@@ -44,7 +44,9 @@ normal user.
 
 Noctiluca talks to Chrome over DevTools through a pipe on Linux and
 macOS, with no network port. On Windows it uses a port on `127.0.0.1`,
-which other users of the same machine could reach.
+which other users of the same machine could reach: Noctiluca allows that
+port explicitly there (rs-rich-embed's engine refuses it otherwise), so
+on Windows run it on a machine you do not share.
 
 Chrome starts with no extensions, no sync, no first-run screens and its
 background networking switched off, and muted unless you ask for sound.

@@ -80,13 +80,16 @@ While the pane has the focus:
   included (the app still quits on Ctrl+C once the program has exited).
   `release_keys("ctrl+q f10")` names keys the program never sees: they go
   on to the app's bindings, a way out of the pane;
-- **pastes** go to the program, bracketed when it asked for that;
+- **pastes** go to the program as text, never keys: every control
+  character but tab, CR and LF is taken out (Esc included, so a paste
+  holds no escape sequence), then it is bracketed when the program asked
+  for that;
 - **the mouse** goes to the program when it asked for it (X10, UTF-8 or
   SGR reports, as it chose). Otherwise presses are left to the app, so
   the app's text selection works over the pane;
 - **Shift+PgUp and Shift+PgDn**, and the wheel when the program does not
   want the mouse, scroll back through what scrolled off the top (1000
-  rows; `.scrollback(rows)` for more). Any other key returns to the live
+  rows; `.scrollback(rows)` for more, up to 100,000). Any other key returns to the live
   screen. On the alternate screen (a pager, an editor) the wheel sends the
   arrow keys instead, as terminals do.
 
@@ -139,7 +142,14 @@ state is touched from another thread.
   environment and a working directory (default: the app's). It holds at
   most 1 MiB of input its program has not read: past that, `write` is
   refused with `WouldBlock` until the program reads some (a pane drops
-  those keys).
+  those keys). Its lifecycle is promised on `LocalPty`'s docs: the
+  program leads its own process group (a job object on Windows), is hung
+  up on at `kill` and killed with its group a second later, and nothing
+  is sent to it once it has been reaped.
+- **`rich_embed::end_all()`** ends every program a `LocalPty` started,
+  every browser an engine started, and removes their temporary
+  directories: call it on an app's way out, where a pane's `Drop` may not
+  run. (Since 0.1.0.)
 - **`ReplayHost`** plays bytes back instead of running anything. Its
   `ReplayHandle` feeds more output or an exit from any thread and reads
   back what the pane sent: the keys' bytes, the sizes. It is how the
@@ -228,20 +238,30 @@ let page = web_view_with(ChromeEngine::new(), "https://example.com");
 // ChromeEngine::new().binary("/opt/chromium/chrome").cell_pixels(10, 20)
 ```
 
-The engine finds the browser at the path you give, else under its usual
-names on `PATH` (`google-chrome`, `chromium`, `chromium-browser`, …) or its
-usual install location. It speaks the protocol directly, on a thread of
+The engine finds the browser at the path you give, else at the path in
+`RICH_EMBED_CHROME`, else under its usual names on `PATH`
+(`ChromeEngine::BINARY_NAMES`: `google-chrome`, `chromium`,
+`chromium-browser`, …) or its usual install location. It speaks the protocol directly, on a thread of
 its own, so no async runtime comes with it.
 
+- **Switches come from an allow-list.** `.args` passes only the switches
+  on `ChromeEngine::ALLOWED_SWITCHES` (language, proxy and resolver rules,
+  user agent, scale, dark mode, …); any other is dropped. A switch that is
+  not on it goes through `.unchecked_args`, which can weaken the browser
+  (web security, file access, extensions) and is yours to answer for.
+  (Since 0.1.0.)
 - **The sandbox stays on.** `--no-sandbox` is never passed, and it is
-  dropped if you pass it in `.args`, as is every other switch that turns
+  dropped even from `.unchecked_args`, as is every other switch that turns
   part of the sandbox off (`--disable-setuid-sandbox`,
-  `--disable-seccomp-filter-sandbox`, `--single-process`, …), however it
-  is spelled (`-no-sandbox`, `--No-Sandbox`, `/no-sandbox` on Windows).
-  Chrome refuses to run as root with its sandbox on: run the app as an
-  ordinary user.
+  `--disable-seccomp-filter-sandbox`, `--single-process`, a
+  `--disable-features` list naming a sandbox, …), however it is spelled
+  (`-no-sandbox`, `--No-Sandbox`, `/no-sandbox` on Windows). Chrome refuses
+  to run as root with its sandbox on: run the app as an ordinary user.
 - **The profile is a temporary directory** that only this user can read
-  (mode 0700 on Unix), removed when the engine goes.
+  (mode 0700 on Unix), removed when the engine goes. A kept
+  `.profile(dir)` or a `Downloads::Quarantine(dir)` that already exists
+  must be yours, and no one else may be able to enter it, or the browser
+  does not start (Unix; since 0.1.0).
 - **On Linux and macOS, DevTools runs over a pipe, and no port is
   opened.** Chrome starts with `--remote-debugging-pipe` and reads the
   protocol from its file descriptor 3 and writes it to descriptor 4, as
@@ -251,20 +271,29 @@ its own, so no async runtime comes with it.
   [`command-fds`](https://crates.io/crates/command-fds) crate, so
   rs-rich-embed itself keeps no `unsafe` code. (Since 0.0.21.)
 - **On Windows, DevTools listens on a random port of `127.0.0.1`** while
-  the view is open, as it did everywhere before 0.0.21. Other programs and
-  other users on this machine can reach that port, and DevTools has no
-  authentication of its own: whoever finds it can drive the browser as
-  you (open local files, run script in pages). On Windows, use the Chrome
-  engine on a machine you do not share. This is a
+  the view is open, as it did everywhere before 0.0.21, and only when the
+  app allows it with `.allow_debugging_port(true)` (since 0.1.0; without
+  it the engine does not start there). Other programs and other users on
+  this machine can reach that port, and DevTools has no authentication of
+  its own: whoever finds it can drive the browser as you (open local
+  files, run script in pages). On Windows, use the Chrome engine on a
+  machine you do not share. This is a
   [known limit](../../known-issues.md#chromes-devtools-port-on-windows-in-rs-rich-embed):
   Chrome takes the pipe there only as two inheritable handles named in
   one switch, and no maintained crate can pass them yet.
 - **Where DevTools goes is the engine's choice.** A `--remote-debugging-…`
-  switch you pass in `.args` (`--remote-debugging-port=9222`,
-  `--remote-debugging-address=…`) is dropped, however it is spelled.
+  switch (`--remote-debugging-port=9222`, `--remote-debugging-address=…`)
+  and `--remote-allow-origins` are dropped, however they are spelled.
+- **The DevTools passthrough** (`ChromeEngine::devtools`) passes Chrome's
+  protocol through unchanged, and refuses the methods the engine relies
+  on (the screencast, the viewport, downloads, history: the list is on
+  `DevTools`) with `DevToolsError::Reserved`. A call's error is a typed
+  `DevToolsError`, which `?` turns into an `io::Error`. (Since 0.1.0.)
 - **Downloads are denied** (`Browser.setDownloadBehavior`).
 - Frames are `Page.startScreencast` JPEGs, with the page laid out at the
-  pane's size times `cell_pixels` (10 x 20 CSS pixels a cell by default).
+  pane's size times `cell_pixels` (10 x 20 CSS pixels a cell by default,
+  at most 512 each way), decoded only as JPEG and only within the size
+  asked for.
   Keys, the mouse and pastes go in as `Input.dispatchKeyEvent`,
   `Input.dispatchMouseEvent` (at the middle of the cell) and
   `Input.insertText`; the address, loading state and history come from
@@ -288,9 +317,9 @@ its own, so no async runtime comes with it.
 ### Browsh
 
 `BrowshEngine::new()` starts `browsh --http-server-mode` and asks it for
-each page as plain text (`X-Browsh-Raw-Mode: PLAIN`) on
-`127.0.0.1:4333`; `BrowshEngine::connect("host:port")` uses a server you
-started. Links and forms are not followed: for those, run Browsh in a
+each page as plain text (`X-Browsh-Raw-Mode: PLAIN`) on a free port of
+`127.0.0.1` chosen for that engine (since 0.1.0; it was 4333);
+`BrowshEngine::connect("host:port")` uses a server you started. Links and forms are not followed: for those, run Browsh in a
 terminal pane with `ProgramEngine::new("browsh")`.
 
 Browsh's own default is to listen on every interface, which would let
@@ -298,8 +327,12 @@ anyone who can reach the machine have it fetch pages from there. The
 engine therefore starts it with a configuration of its own, in a temporary
 directory removed when the engine goes, that binds it to `127.0.0.1`; your
 own Browsh configuration is not read (start Browsh yourself and `connect`
-to use it). When the engine goes, Browsh is killed with its process
-group, the headless Firefox it started included (Unix).
+to use it). When the engine goes, or at `rich_embed::end_all()`, Browsh
+is killed with its process group, the headless Firefox it started
+included (Unix). On Linux the engine checks that the port is held by your
+user before it asks for a page. Browsh's server has no authentication:
+while it runs, other users of the machine can reach it, so use it on a
+machine you do not share. An answer is read up to 16 MiB.
 
 ## Testing
 

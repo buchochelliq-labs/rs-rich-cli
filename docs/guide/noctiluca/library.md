@@ -73,7 +73,7 @@ the control is the same one; if not, the action is refused with a
 The tab's thread ends, dropping its engine, when every `Tab` is dropped,
 or when `tab::stop_all(timeout)` is called. An app's state, and the tab in
 it, can last until the process exits, when no `Drop` runs, so call
-`stop_all` on the way out, then `rich_embed::ChromeEngine::end_all()` for
+`stop_all` on the way out, then `rich_embed::end_all()` for
 any browser still running: that is what ends the browser and removes its
 temporary profile. The binary does both when it quits, on a panic, and on
 SIGTERM, SIGHUP or SIGQUIT.

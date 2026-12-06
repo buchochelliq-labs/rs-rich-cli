@@ -6,10 +6,55 @@ use std::collections::HashMap;
 
 use rich::{Color, Segment, Style};
 use rich_intuituive::interact::{Key, Mouse, MouseKind};
-use rich_record::terminal::{MouseEncoding, MouseMode, ScreenCell, ScreenColor, Terminal};
+use rich_record::terminal::{MouseMode, ScreenCell, ScreenColor, Terminal};
 
 use crate::host::{ExitStatus, Notify, PtyHost};
 use crate::keys;
+
+/// Rows of scrollback a pane keeps at most, whatever it is asked for.
+pub(crate) const MAX_SCROLLBACK: usize = 100_000;
+
+/// The emulator a pane follows its program with: images off, since a pane
+/// draws cells only (an image is read and dropped, never decoded).
+fn emulator(rows: u16, columns: u16, scrollback: usize) -> Terminal {
+    let mut terminal = Terminal::with_scrollback(rows, columns, scrollback);
+    terminal.set_images(false);
+    terminal
+}
+
+/// Whether `c` is left out of a cell's text: a control character, or a
+/// format character that prints nothing but could make text read in
+/// another order or pass for other text (the bidirectional controls, the
+/// zero-width space, the word joiner and invisible operators, the
+/// deprecated format characters, the byte order mark and the interlinear
+/// annotation marks). The emulator puts such a character in the cell
+/// before it; taken out, the cell keeps its columns. The joiners (U+200C,
+/// U+200D), which emoji and several scripts need, stay.
+pub(crate) fn hidden(c: char) -> bool {
+    c.is_control()
+        || matches!(
+            c as u32,
+            0x061c
+                | 0x200b
+                | 0x200e
+                | 0x200f
+                | 0x202a..=0x202e
+                | 0x2060..=0x2064
+                | 0x2066..=0x2069
+                | 0x206a..=0x206f
+                | 0xfeff
+                | 0xfff9..=0xfffb
+        )
+}
+
+/// A cell's text as the pane draws it: without [`hidden`] characters.
+fn shown_text(text: &str) -> std::borrow::Cow<'_, str> {
+    if text.chars().any(hidden) {
+        std::borrow::Cow::Owned(text.chars().filter(|&c| !hidden(c)).collect())
+    } else {
+        std::borrow::Cow::Borrowed(text)
+    }
+}
 
 /// A cell's foreground, background and attributes, as one key.
 type StyleKey = (u32, u32, u8);
@@ -39,9 +84,10 @@ pub(crate) struct TermCore {
 
 impl TermCore {
     pub fn new(host: Box<dyn PtyHost>, scrollback: usize) -> TermCore {
+        let scrollback = scrollback.min(MAX_SCROLLBACK);
         TermCore {
             host,
-            terminal: Terminal::with_scrollback(24, 80, scrollback),
+            terminal: emulator(24, 80, scrollback),
             scrollback,
             size: None,
             scroll: 0,
@@ -58,8 +104,9 @@ impl TermCore {
     /// Keep up to `rows` rows of scrollback: before the program starts.
     pub fn set_scrollback(&mut self, rows: usize) {
         if !self.started() {
+            let rows = rows.min(MAX_SCROLLBACK);
             self.scrollback = rows;
-            self.terminal = Terminal::with_scrollback(24, 80, rows);
+            self.terminal = emulator(24, 80, rows);
         }
     }
 
@@ -92,7 +139,7 @@ impl TermCore {
         if self.terminal.set_size(rows, columns).is_err() {
             // vt100 cannot cut some screens (a wide character at the new
             // edge): start again blank; the program redraws on the resize.
-            self.terminal = Terminal::with_scrollback(rows, columns, self.scrollback);
+            self.terminal = emulator(rows, columns, self.scrollback);
         }
         self.set_scroll(self.scroll);
     }
@@ -106,7 +153,7 @@ impl TermCore {
             if self.terminal.process(&bytes).is_err() {
                 // What vt100 could not take is lost; the screen goes on.
                 let (rows, columns) = self.terminal.screen().size();
-                self.terminal = Terminal::with_scrollback(rows, columns, self.scrollback);
+                self.terminal = emulator(rows, columns, self.scrollback);
             }
             // Answers to the program's queries (the device attributes a
             // session waits for at its start) go back to it, as from a
@@ -159,11 +206,8 @@ impl TermCore {
     pub fn mouse(&mut self, mouse: Mouse) -> bool {
         let screen = self.terminal.screen();
         let alternate = screen.alternate_screen();
-        if let Some(bytes) = keys::mouse_bytes(
-            mouse,
-            mouse_mode(screen.mouse_mode()),
-            mouse_encoding(screen.mouse_encoding()),
-        ) {
+        if let Some(bytes) = keys::mouse_bytes(mouse, screen.mouse_mode(), screen.mouse_encoding())
+        {
             self.set_scroll(0);
             self.write(&bytes);
             return true;
@@ -227,9 +271,9 @@ impl TermCore {
                     continue;
                 }
                 let width = usize::from(cell.width());
-                let text = cell.text();
-                let text = if rich::cells::cell_len(text) == width {
-                    std::borrow::Cow::Borrowed(text)
+                let text = shown_text(cell.text());
+                let text = if !text.is_empty() && rich::cells::cell_len(&text) == width {
+                    text
                 } else {
                     // Keep the columns: what rich would measure otherwise
                     // is drawn as blanks.
@@ -269,26 +313,6 @@ impl Drop for TermCore {
         if self.exit.is_none() {
             let _ = self.host.kill();
         }
-    }
-}
-
-/// The mouse mode as `keys::mouse_bytes` takes it.
-fn mouse_mode(mode: MouseMode) -> vt100::MouseProtocolMode {
-    match mode {
-        MouseMode::Press => vt100::MouseProtocolMode::Press,
-        MouseMode::PressRelease => vt100::MouseProtocolMode::PressRelease,
-        MouseMode::ButtonMotion => vt100::MouseProtocolMode::ButtonMotion,
-        MouseMode::AnyMotion => vt100::MouseProtocolMode::AnyMotion,
-        _ => vt100::MouseProtocolMode::None,
-    }
-}
-
-/// The mouse encoding as `keys::mouse_bytes` takes it.
-fn mouse_encoding(encoding: MouseEncoding) -> vt100::MouseProtocolEncoding {
-    match encoding {
-        MouseEncoding::Utf8 => vt100::MouseProtocolEncoding::Utf8,
-        MouseEncoding::Sgr => vt100::MouseProtocolEncoding::Sgr,
-        _ => vt100::MouseProtocolEncoding::Default,
     }
 }
 
@@ -395,6 +419,30 @@ mod tests {
         handle.feed("\x1b[0c");
         core.pump();
         assert_eq!(handle.take_written(), b"\x1b[?62c");
+    }
+
+    #[test]
+    fn format_characters_never_reach_the_screen() {
+        // A right-to-left override, a zero-width space, a word joiner and
+        // a byte order mark after letters; a joiner inside an emoji stays.
+        let mut core = core(
+            "ab\u{202e}cd\u{200b}e\u{2060}f\u{feff}|\u{2066}x\u{2069} 👩\u{200d}👧",
+            20,
+            1,
+        );
+        let line = plain(&core.lines()).remove(0);
+        assert_eq!(line.trim_end(), "abcdef|x 👩\u{200d}👧");
+        assert!(!line.chars().any(hidden), "{line:?}");
+        assert_eq!(rich::cells::cell_len(&line), 20);
+    }
+
+    #[test]
+    fn images_are_not_decoded_and_scrollback_is_capped() {
+        // A Kitty image: read and dropped, the text after it in place.
+        let mut core = core("\x1b_Ga=T,f=24,s=1,v=1;AAAA\x1b\\ok", 10, 1);
+        assert_eq!(plain(&core.lines())[0].trim_end(), "ok");
+        let core = TermCore::new(Box::new(ReplayHost::new()), usize::MAX);
+        assert_eq!(core.scrollback, MAX_SCROLLBACK);
     }
 
     #[test]

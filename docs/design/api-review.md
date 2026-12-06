@@ -40,7 +40,7 @@ on passes `cargo clippy --all-targets --all-features -- -D warnings`
 | `rs-rich-record` | 152 | 152 | 0 | `warn` |
 | `rs-rich-interact` | 323 | 361 | 361 | `deny` since 0.1.0 (#957) |
 | `rs-rich-intuituive` | 316 | 337 | 337 | not yet |
-| `rs-rich-embed` | 28 | 33 | 0 | `warn` |
+| `rs-rich-embed` | 28 | 33 | 0 | `deny` since 0.1.0 (#959) |
 | `noctiluca` | 301 | 301 | 301 | not yet |
 | `rs-rich-acp` | 0 | 0 | 0 | `deny` (0.1.0, #960 item 22) |
 | `cornacai` | 0 | 0 | 0 | `warn` |
@@ -453,9 +453,21 @@ no `image` dependency (a dev-dependency only, for its tests).
 
 #### rs-rich-embed
 
-rs-rich-record's review (#956 item 15) leaves embed's own API to its review
-(#959): its terminal core reads record's screen view, and
-`keys::mouse_bytes` still names vt100's mouse types below.
+**Decided (2026-12-06, #959 items 1 to 6):** every row is closed but
+serde_json's, which stays as a promise. `keys` is private and the pane
+reads rs-rich-record's own mouse modes, so vt100 is no dependency of
+rs-rich-embed's at all; the `From<portable_pty::ExitStatus>` conversion is
+crate-private. rs-rich-record (the emulator alone, no features),
+portable-pty, tungstenite, image (JPEG only), command-fds (`~0.3.3`, the
+reviewed patch pinned by a test), libc and win32job are private, so a
+release of rs-rich-record is no longer a major of rs-rich-embed.
+serde_json is public with `chrome` (`DevTools::call`,
+`DevToolsEvent::params`, `ChromeEngine::key_events`), follows serde_json
+1.x, and is declared plainly, without the workspace's `preserve_order` and
+`float_roundtrip`. rs-rich and rs-rich-intuituive (and through it
+rs-rich-interact's `Key` and `Mouse`) are public. The crate docs' Dependencies
+and SemVer section says so, and `tests/dependencies.rs` classifies every
+dependency. The table below is the groundwork's, before the review.
 
 | foreign crate | version | in the API | type | items |
 |---|---|---|---|---|

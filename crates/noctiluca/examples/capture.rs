@@ -120,7 +120,7 @@ fn frames(out: &std::path::Path, page: &std::path::Path) -> std::io::Result<()> 
         let cut = frame
             .crop(r.x, r.y, r.width, r.height)
             .ok_or_else(|| std::io::Error::other("the video is out of the frame"))?;
-        let image = image::RgbImage::from_raw(cut.width, cut.height, cut.rgb)
+        let image = image::RgbImage::from_raw(cut.width(), cut.height(), cut.into_rgb())
             .ok_or_else(|| std::io::Error::other("a frame of the wrong size"))?;
         // A box at a fractional pixel takes in the pixel it starts in, and
         // so a row or column of the page past it: the video's own size.

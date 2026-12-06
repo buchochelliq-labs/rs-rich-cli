@@ -128,8 +128,8 @@ fn key_of(update: &Update) -> Option<Key> {
 }
 fn bytes(update: &Update) -> usize {
     match update {
-        Update::Frame(f) => f.pixels.rgb.len(),
-        Update::Screen(f) => f.pixels.rgb.len(),
+        Update::Frame(f) => f.pixels.rgb().len(),
+        Update::Screen(f) => f.pixels.rgb().len(),
         _ => 0,
     }
 }
@@ -141,7 +141,7 @@ mod tests {
         Update::Frame(Arc::new(crate::video::VideoFrame {
             node: 7,
             seq: n,
-            pixels: rich_embed::Pixels::new(2, 2, vec![n as u8; 12]).unwrap(),
+            pixels: rich_embed::RgbFrame::new(2, 2, vec![n as u8; 12]).unwrap(),
         }))
     }
     #[test]
@@ -217,10 +217,10 @@ mod tests {
             }))
         };
         let screen = || {
-            Update::Screen(Arc::new(rich_embed::ScreencastFrame {
-                pixels: rich_embed::Pixels::new(2, 2, vec![0; 12]).unwrap(),
-                meta: Default::default(),
-            }))
+            Update::Screen(Arc::new(rich_embed::ScreencastFrame::new(
+                rich_embed::RgbFrame::new(2, 2, vec![0; 12]).unwrap(),
+                Default::default(),
+            )))
         };
         let mut q = Mailbox::default();
         q.push(page(5));

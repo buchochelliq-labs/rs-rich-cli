@@ -85,6 +85,12 @@ fn browsh_serves_this_computer_only_and_ends_with_its_group() {
         "a configuration of the engine's own: {home:?}"
     );
     assert!(config.contains("bind = \"127.0.0.1\""), "{config}");
+    // A port of its own, written into the configuration.
+    let port = config
+        .lines()
+        .find_map(|line| line.strip_prefix("port = "))
+        .and_then(|port| port.trim().parse::<u16>().ok());
+    assert!(port.is_some_and(|port| port != 0), "{config}");
     assert!(child_ran);
     assert!(!child_left, "Browsh's child outlived the engine");
     assert!(!config_left, "the configuration outlived the engine");

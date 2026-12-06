@@ -31,15 +31,15 @@
 //!   `Accessibility.getFullAXTree`, …), and its events come to
 //!   [`DevTools::listen`].
 //!
-//! The browser is found at an explicit path, else by the usual names on
-//! `PATH` ([`BINARY_NAMES`]). Nothing is downloaded.
+//! The browser is found at an explicit path, else by
+//! [`ChromeEngine::find`]. Nothing is downloaded.
 
 use std::io::{BufRead, BufReader, ErrorKind};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStderr, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -50,19 +50,8 @@ use serde_json::{Value, json};
 use tungstenite::{Message, WebSocket};
 
 use crate::host::Notify;
-use crate::pixels::Pixels;
+use crate::pixels::RgbFrame;
 use crate::web::{PageState, WebEngine, WebFrame, WebInput};
-
-/// Names the browser is looked for under on `PATH`, in order.
-pub const BINARY_NAMES: &[&str] = &[
-    "google-chrome",
-    "google-chrome-stable",
-    "chromium",
-    "chromium-browser",
-    "chrome",
-    "headless_shell",
-    "microsoft-edge",
-];
 
 /// Where browsers install themselves outside `PATH`.
 const KNOWN_PATHS: &[&str] = &[
@@ -103,6 +92,21 @@ impl Wire {
     }
 }
 
+/// The largest DevTools message read, on either transport: a larger one
+/// ends the connection, and the engine with it (see
+/// [`ChromeEngine`]'s limits).
+pub(crate) const MAX_MESSAGE: usize = 256 * 1024 * 1024;
+/// Events a [`DevTools::listen`] receiver holds unread at most: past it,
+/// newer ones are dropped and counted.
+pub(crate) const LISTEN_CAPACITY: usize = 4096;
+/// The CSS pixels a cell stands for, at most, each way.
+pub(crate) const MAX_CELL_PIXELS: u32 = 512;
+/// A decoded screencast frame's size at most, each way, in pixels: beyond
+/// any size Chrome paints.
+const MAX_FRAME_SIDE: u32 = 16_384;
+/// What decoding one frame may allocate at most.
+const MAX_FRAME_BYTES: u64 = 256 * 1024 * 1024;
+
 /// How long the browser has to say where its DevTools endpoint is.
 const START_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long a read of the socket waits before the thread looks at what the
@@ -133,8 +137,10 @@ enum Request {
 }
 
 /// Where a screencast frame was taken: `Page.screencastFrame`'s metadata,
-/// in CSS pixels.
+/// in CSS pixels. An output record, which may gain fields in a minor
+/// release: build one from [`FrameMeta::default`] and its fields.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct FrameMeta {
     /// The page's scroll position when the frame was painted.
     pub scroll_x: f64,
@@ -236,36 +242,44 @@ fn placed(meta: FrameMeta, area: Option<ScreencastArea>) -> FrameMeta {
 }
 
 /// A screencast frame with where it was taken: what
-/// [`ChromeEngine::take_screencast`] hands back.
+/// [`ChromeEngine::take_screencast`] hands back. It may gain fields in a
+/// minor release (its capture scope, a timestamp): build one with
+/// [`new`](Self::new).
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct ScreencastFrame {
     /// The viewport's pixels.
-    pub pixels: Pixels,
+    pub pixels: RgbFrame,
     /// Where the frame was taken.
     pub meta: FrameMeta,
 }
 
 impl ScreencastFrame {
+    /// A frame of `pixels`, taken where `meta` says.
+    pub fn new(pixels: RgbFrame, meta: FrameMeta) -> ScreencastFrame {
+        ScreencastFrame { pixels, meta }
+    }
+
     /// The pixels of a rectangle of the document, in CSS pixels (as a
     /// layout box gives it): mapped through the frame's scroll position,
     /// zoom and size, and clipped to what the frame shows. `None` when
     /// none of it is in the frame.
-    pub fn crop(&self, x: f64, y: f64, width: f64, height: f64) -> Option<Pixels> {
+    pub fn crop(&self, x: f64, y: f64, width: f64, height: f64) -> Option<RgbFrame> {
         let meta = &self.meta;
         // Frame pixels per CSS pixel: the frame may be scaled down from
         // the device (`maxWidth`), and zoomed.
         let device = if meta.device_width > 0.0 {
             meta.device_width
         } else {
-            self.pixels.width as f64
+            self.pixels.width() as f64
         };
-        let scale = self.pixels.width as f64 / device * meta.page_scale.max(f64::MIN_POSITIVE);
+        let scale = self.pixels.width() as f64 / device * meta.page_scale.max(f64::MIN_POSITIVE);
         let left = (x - meta.scroll_x) * scale;
         let top = (y - meta.scroll_y) * scale + meta.offset_top;
         let x0 = left.max(0.0).floor();
         let y0 = top.max(0.0).floor();
-        let x1 = ((left + width * scale).ceil()).min(self.pixels.width as f64);
-        let y1 = ((top + height * scale).ceil()).min(self.pixels.height as f64);
+        let x1 = ((left + width * scale).ceil()).min(self.pixels.width() as f64);
+        let y1 = ((top + height * scale).ceil()).min(self.pixels.height() as f64);
         if x1 <= x0 || y1 <= y0 {
             return None;
         }
@@ -305,7 +319,7 @@ struct Shared {
     viewport_revision: u64,
     applied_viewport: Option<u64>,
     expected_viewport: Option<(u32, u32)>,
-    frame: Option<Pixels>,
+    frame: Option<RgbFrame>,
     /// Where the last decoded frame was taken.
     meta: FrameMeta,
     /// On demand: the newest frame, waiting to be taken.
@@ -320,6 +334,9 @@ struct Shared {
     /// Chrome sent while it was still painting the new area holds the
     /// area's size in CSS pixels but only part of its pixels.
     expect: Option<(u32, u32)>,
+    /// The size the screencast's frames were asked for, which a waiting
+    /// frame is decoded within.
+    limit: (u32, u32),
     state: PageState,
     notify: Option<Notify>,
     /// The browser process, so the engine can end it from any thread.
@@ -346,6 +363,14 @@ pub struct ScreencastScope {
     revision: u64,
 }
 
+impl fmt::Debug for ScreencastScope {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ScreencastScope")
+            .field("revision", &self.revision)
+            .finish_non_exhaustive()
+    }
+}
+
 fn discard_frame(state: &mut Shared) -> Option<i64> {
     state.frame = None;
     state.meta = FrameMeta::default();
@@ -353,15 +378,21 @@ fn discard_frame(state: &mut Shared) -> Option<i64> {
 }
 
 /// What the browser does with a download: [`ChromeEngine::downloads`].
+///
+/// Not exhaustive: a later version may add a way (ask first). Matching it
+/// needs a wildcard arm.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Downloads {
     /// Refuse every download (the default).
     #[default]
     Deny,
     /// Let the browser download into this directory, each file under its
     /// download's id (`Browser.setDownloadBehavior`'s `allowAndName`), so a
-    /// page cannot choose a name or a place. The directory is made, this
-    /// user's only. The app hears of each download through
+    /// page cannot choose a name or a place. A missing directory is made,
+    /// this user's only; an existing one is used only if it is this user's
+    /// and no one else can enter it (on Unix), else the browser does not
+    /// start. The app hears of each download through
     /// [`DevTools::listen`] (`Browser.downloadWillBegin`,
     /// `Browser.downloadProgress`) and decides what to keep: nothing here
     /// opens, runs or moves a file.
@@ -369,8 +400,10 @@ pub enum Downloads {
 }
 
 /// An event from the browser, for [`DevTools::listen`]: its method and its
-/// parameters, which are the page's and untrusted.
+/// parameters, which are the page's and untrusted. An output record, which
+/// may gain fields in a minor release.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct DevToolsEvent {
     /// The event's method, such as `Page.loadEventFired`.
     pub method: String,
@@ -378,21 +411,150 @@ pub struct DevToolsEvent {
     pub params: Value,
 }
 
-/// The apps' event listeners: the methods each wants, and where they go.
-type Listeners = Arc<Mutex<Vec<(Vec<String>, Sender<DevToolsEvent>)>>>;
+/// The apps' event listeners: the methods each wants, and where they go;
+/// and how many events were dropped because a listener's channel was full.
+#[derive(Debug, Default)]
+struct ListenerList {
+    listeners: Mutex<Vec<(Vec<String>, SyncSender<DevToolsEvent>)>>,
+    dropped: AtomicU64,
+}
+
+type Listeners = Arc<ListenerList>;
+
+/// What a [`DevTools::call`] answers.
+type Answer = Result<Value, DevToolsError>;
 
 /// A command an app sends the page, and where its answer goes.
 struct Call {
     method: String,
     params: Value,
-    answer: Sender<io::Result<Value>>,
+    answer: Sender<Answer>,
 }
 
+/// Why a [`DevTools::call`] failed.
+///
+/// Not exhaustive: a later version may add reasons. It converts into an
+/// [`io::Error`] (whose [`get_ref`](io::Error::get_ref) is this error), so
+/// `?` works in a function that returns [`io::Result`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum DevToolsError {
+    /// Chrome answered with an error: its code and message, as it sent
+    /// them (the page's, and untrusted).
+    Protocol {
+        /// The protocol's error code.
+        code: i64,
+        /// The protocol's message.
+        message: String,
+    },
+    /// The method is one the engine relies on, which an app may not call
+    /// (see [`DevTools`]'s reserved methods).
+    Reserved {
+        /// The method refused.
+        method: String,
+    },
+    /// The browser has gone, or its connection did.
+    Gone,
+    /// No answer came in time.
+    TimedOut {
+        /// The method that was not answered.
+        method: String,
+    },
+    /// The page's renderer crashed: it answers nothing but a navigation
+    /// until it is reloaded.
+    Crashed,
+}
+
+impl fmt::Display for DevToolsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            DevToolsError::Protocol { code, message } => {
+                write!(f, "DevTools error {code}: {message}")
+            }
+            DevToolsError::Reserved { method } => {
+                write!(f, "{method} is reserved for the engine")
+            }
+            DevToolsError::Gone => f.write_str("the browser has gone"),
+            DevToolsError::TimedOut { method } => write!(f, "{method}: no answer in time"),
+            DevToolsError::Crashed => f.write_str("the page crashed"),
+        }
+    }
+}
+
+impl std::error::Error for DevToolsError {}
+
+impl From<DevToolsError> for io::Error {
+    fn from(error: DevToolsError) -> io::Error {
+        let kind = match &error {
+            DevToolsError::Protocol { .. } => ErrorKind::Other,
+            DevToolsError::Reserved { .. } => ErrorKind::PermissionDenied,
+            DevToolsError::Gone => ErrorKind::BrokenPipe,
+            DevToolsError::TimedOut { .. } => ErrorKind::TimedOut,
+            DevToolsError::Crashed => ErrorKind::ConnectionAborted,
+        };
+        io::Error::new(kind, error)
+    }
+}
+
+impl DevToolsError {
+    /// Chrome's `error` object, as an error.
+    fn protocol(error: &Value) -> DevToolsError {
+        DevToolsError::Protocol {
+            code: error["code"].as_i64().unwrap_or_default(),
+            message: error["message"]
+                .as_str()
+                .map_or_else(|| error.to_string(), str::to_string),
+        }
+    }
+}
+
+/// The methods [`DevTools::call`] refuses: the engine sends them itself,
+/// and its state depends on what they set.
+pub(crate) const RESERVED: &[&str] = &[
+    "Browser.close",
+    "Browser.setDownloadBehavior",
+    "Emulation.clearDeviceMetricsOverride",
+    "Emulation.setDeviceMetricsOverride",
+    "Inspector.disable",
+    "Page.disable",
+    "Page.resetNavigationHistory",
+    "Page.screencastFrameAck",
+    "Page.setDownloadBehavior",
+    "Page.startScreencast",
+    "Page.stopScreencast",
+    "Target.attachToTarget",
+    "Target.closeTarget",
+    "Target.detachFromTarget",
+];
+
 /// The page's DevTools, for the commands the engine does not send itself:
-/// from [`ChromeEngine::devtools`]. `Clone` and `Send`: a thread of the
-/// app's may hold one. Every call goes to the page's session, after the
-/// page is attached; what the page says back is the page's, and is
+/// from [`ChromeEngine::devtools`]. `Clone`, `Send` and `Sync`: a thread
+/// of the app's may hold one. Every call goes to the page's session, after
+/// the page is attached; what the page says back is the page's, and is
 /// untrusted.
+///
+/// # What is promised
+///
+/// The passthrough promises method names and JSON values as Chrome sends
+/// and takes them, unchanged, and nothing about Chrome's protocol itself,
+/// which follows Chrome's releases. The commands the engine sends for its
+/// own work (creating and attaching the page, the screencast, the
+/// viewport, history and navigation) are internal and may change in any
+/// release.
+///
+/// # Reserved methods
+///
+/// The engine's state depends on a few methods, which [`call`](Self::call)
+/// refuses with [`DevToolsError::Reserved`]: `Browser.close`,
+/// `Browser.setDownloadBehavior`, `Emulation.clearDeviceMetricsOverride`,
+/// `Emulation.setDeviceMetricsOverride`, `Inspector.disable`,
+/// `Page.disable`, `Page.resetNavigationHistory`,
+/// `Page.screencastFrameAck`, `Page.setDownloadBehavior`,
+/// `Page.startScreencast`, `Page.stopScreencast`,
+/// `Target.attachToTarget`, `Target.closeTarget` and
+/// `Target.detachFromTarget`. The list may grow in a minor release. Use
+/// the engine's own methods instead ([`ChromeEngine::set_screencast`],
+/// [`ChromeEngine::downloads`], …).
 #[derive(Clone, Debug)]
 pub struct DevTools {
     calls: Calls,
@@ -404,14 +566,24 @@ pub struct DevTools {
 type Calls = Arc<Mutex<Option<Sender<Call>>>>;
 
 fn gone() -> io::Error {
-    io::Error::new(ErrorKind::BrokenPipe, "the browser has gone")
+    DevToolsError::Gone.into()
 }
 
 impl DevTools {
     /// Send `method` with `params` to the page, and wait up to `timeout`
-    /// for its `result`. DevTools's own error, a browser that has gone and
-    /// a timeout are errors.
-    pub fn call(&self, method: &str, params: Value, timeout: Duration) -> io::Result<Value> {
+    /// for its `result`. Chrome's own error, a reserved method, a browser
+    /// that has gone, a crashed page and a timeout are errors.
+    pub fn call(
+        &self,
+        method: &str,
+        params: Value,
+        timeout: Duration,
+    ) -> Result<Value, DevToolsError> {
+        if RESERVED.contains(&method) {
+            return Err(DevToolsError::Reserved {
+                method: method.to_string(),
+            });
+        }
         let (answer, wait) = mpsc::channel();
         let call = Call {
             method: method.to_string(),
@@ -423,14 +595,16 @@ impl DevTools {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone();
-        calls.ok_or_else(gone)?.send(call).map_err(|_| gone())?;
+        calls
+            .ok_or(DevToolsError::Gone)?
+            .send(call)
+            .map_err(|_| DevToolsError::Gone)?;
         match wait.recv_timeout(timeout) {
             Ok(result) => result,
-            Err(mpsc::RecvTimeoutError::Timeout) => Err(io::Error::new(
-                ErrorKind::TimedOut,
-                format!("{method}: no answer in time"),
-            )),
-            Err(mpsc::RecvTimeoutError::Disconnected) => Err(gone()),
+            Err(mpsc::RecvTimeoutError::Timeout) => Err(DevToolsError::TimedOut {
+                method: method.to_string(),
+            }),
+            Err(mpsc::RecvTimeoutError::Disconnected) => Err(DevToolsError::Gone),
         }
     }
 
@@ -440,30 +614,51 @@ impl DevTools {
     /// once it is enabled, which the app does with [`call`](Self::call)
     /// (`Page` is always on). The channel ends when the browser goes; drop
     /// the receiver to stop listening.
+    ///
+    /// The channel holds up to 4,096 events unread: while it is full, newer
+    /// events are dropped, and counted in
+    /// [`dropped_events`](Self::dropped_events). A listener that may fall
+    /// behind a busy event reads on a thread of its own.
     pub fn listen(&self, methods: &[&str]) -> Receiver<DevToolsEvent> {
-        let (send, receive) = mpsc::channel();
+        let (send, receive) = mpsc::sync_channel(LISTEN_CAPACITY);
         let methods = methods.iter().map(|m| m.to_string()).collect();
         self.listeners
+            .listeners
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push((methods, send));
         receive
     }
+
+    /// How many events were dropped, across this engine's listeners,
+    /// because a listener's channel was full.
+    pub fn dropped_events(&self) -> u64 {
+        self.listeners.dropped.load(Ordering::Relaxed)
+    }
 }
 
 /// Send `event` to every listener that asked for its method, and forget
-/// the listeners that have gone.
+/// the listeners that have gone. A full listener loses the event, counted.
 fn deliver(listeners: &Listeners, method: &str, params: &Value) {
-    let mut listeners = listeners.lock().unwrap_or_else(PoisonError::into_inner);
-    listeners.retain(|(methods, send)| {
+    let mut list = listeners
+        .listeners
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    list.retain(|(methods, send)| {
         if !methods.iter().any(|m| m == method) {
             return true;
         }
-        send.send(DevToolsEvent {
+        match send.try_send(DevToolsEvent {
             method: method.to_string(),
             params: params.clone(),
-        })
-        .is_ok()
+        }) {
+            Ok(()) => true,
+            Err(mpsc::TrySendError::Full(_)) => {
+                listeners.dropped.fetch_add(1, Ordering::Relaxed);
+                true
+            }
+            Err(mpsc::TrySendError::Disconnected(_)) => false,
+        }
     });
 }
 
@@ -481,19 +676,64 @@ fn notify(shared: &Mutex<Shared>) {
 /// A headless Chrome or Chromium behind a web view. Frames are pixels,
 /// drawn as half blocks.
 ///
-/// # Security
+/// # Trust model
 ///
-/// On Linux and macOS the engine drives the browser over DevTools on a
-/// pipe only the two processes hold: no port is opened, and nothing else on
-/// the machine can reach it.
+/// - **DevTools.** On Linux and macOS the engine drives the browser over
+///   DevTools on a pipe only the two processes hold: no port is opened,
+///   and nothing else on the machine can reach it. On Windows it uses a
+///   random TCP port of `127.0.0.1`, which other programs and other users
+///   on the machine can reach while the browser runs; DevTools has no
+///   authentication of its own, so whoever finds it can drive the browser
+///   as this user (open local files, run script in pages). So on Windows
+///   the engine does not start unless the app opts in with
+///   [`allow_debugging_port`](Self::allow_debugging_port): use it on a
+///   machine you do not share. The opt-in stays meaningful once Windows
+///   gets the pipe too, when it will change nothing.
+/// - **Switches.** [`args`](Self::args) takes only switches on a list
+///   known not to weaken the browser; anything else goes through
+///   [`unchecked_args`](Self::unchecked_args). Neither can turn the
+///   sandbox off or move DevTools.
+/// - **Addresses.** [`open`](WebEngine::open) takes any address Chrome
+///   navigates to: `http:`, `https:`, `data:`, `about:`, `file:`,
+///   `chrome:` and the rest. A page cannot navigate itself to `file:` or
+///   `chrome:` (Chrome's own rule); the app can, so it never passes text a
+///   page controls to `open`.
+/// - **Directories.** The temporary profile is made this user's only
+///   (`0700` on Unix) under a new name. A kept [`profile`](Self::profile)
+///   or a [quarantine](Downloads::Quarantine) directory that is missing is
+///   made so; one that exists is used only if it is this user's and no one
+///   else can enter it (on Unix), else the browser does not start
+///   ([`PermissionDenied`](io::ErrorKind::PermissionDenied)).
+/// - **Downloads.** Denied unless the app asks for a quarantine.
 ///
-/// On Windows it uses a random TCP port of `127.0.0.1`. While the view is
-/// open, that port can be reached by other programs and other users on this
-/// machine, and DevTools has no authentication of its own: whoever finds it
-/// can drive the browser as this user (open local files, run script in
-/// pages). On Windows, use this engine on a machine you do not share.
+/// # Lifecycle
 ///
-/// Everywhere, the profile directory is readable by this user only.
+/// The browser starts at the first request (or
+/// [`devtools`](Self::devtools)), in a process group of its own on Unix,
+/// so ending it ends its helpers. Dropping the engine ends the browser at
+/// once (SIGKILL to its group, then a wait for the browser itself, which
+/// is quick) and removes the temporary profile on a short-lived thread of
+/// its own, so the dropping thread does not wait for the browser's
+/// helpers to let go of it. [`end_all`](crate::end_all) ends every browser
+/// still running and removes every temporary profile, on the calling
+/// thread, for an app's way out.
+///
+/// # Limits
+///
+/// - One DevTools message is at most 256 MiB, on either transport: a
+///   larger one ends the connection, and [`ended`](Self::ended) is then
+///   true.
+/// - [`cell_pixels`](Self::cell_pixels) is clamped to 1..=512 each way,
+///   which bounds the page's size and the screencast's.
+/// - Screencast frames are JPEG only, decoded with limits sized to the
+///   frame asked for. Every frame Chrome paints is decoded as it comes
+///   unless the screencast is [on demand](Self::screencast_on_demand),
+///   which is the way to bound the work.
+/// - A [`DevTools::listen`] channel holds 4,096 events unread.
+/// - Chrome's own memory per page is Chrome's, and not limited here.
+///
+/// `ChromeEngine` is `Send`, not `Sync`: build it on any thread, and drive
+/// it from one.
 pub struct ChromeEngine {
     binary: Option<PathBuf>,
     args: Vec<String>,
@@ -523,14 +763,24 @@ pub struct ChromeEngine {
     scale: f64,
     /// The part of the document the screencast shows, if not the viewport.
     area: Option<ScreencastArea>,
+    /// The app accepts DevTools on a port (Windows).
+    debugging_port: bool,
+    /// Driven from one thread: `Send`, not `Sync`.
+    _not_sync: crate::NotSync,
 }
 
 impl fmt::Debug for ChromeEngine {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ChromeEngine")
             .field("binary", &self.binary)
+            .field("args", &self.args)
             .field("cell", &self.cell)
-            .finish()
+            .field("size", &self.size)
+            .field("profile", &self.kept_profile)
+            .field("downloads", &self.downloads)
+            .field("screencast", &self.screencast)
+            .field("started", &self.commands.is_some())
+            .finish_non_exhaustive()
     }
 }
 
@@ -563,7 +813,79 @@ impl ChromeEngine {
             on_demand: false,
             scale: 1.0,
             area: None,
+            debugging_port: false,
+            _not_sync: crate::NotSync::default(),
         }
+    }
+
+    /// Names the browser is looked for under on `PATH`, in order.
+    pub const BINARY_NAMES: &[&str] = &[
+        "google-chrome",
+        "google-chrome-stable",
+        "chromium",
+        "chromium-browser",
+        "chrome",
+        "headless_shell",
+        "microsoft-edge",
+    ];
+
+    /// The environment variable [`find`](Self::find) reads first: the path
+    /// of a Chrome or Chromium.
+    pub const BROWSER_VARIABLE: &str = "RICH_EMBED_CHROME";
+
+    /// The switches [`args`](Self::args) passes on, by name (any case, one
+    /// dash or two, with or without a value). None of them weakens the
+    /// browser. The list may grow in a minor release.
+    pub const ALLOWED_SWITCHES: &[&str] = &[
+        "accept-lang",
+        "autoplay-policy",
+        "deny-permission-prompts",
+        "disable-background-timer-throttling",
+        "disable-backgrounding-occluded-windows",
+        "disable-breakpad",
+        "disable-component-update",
+        "disable-crash-reporter",
+        "disable-default-apps",
+        "disable-dev-shm-usage",
+        "disable-domain-reliability",
+        "disable-gpu",
+        "disable-notifications",
+        "disable-quic",
+        "disable-renderer-backgrounding",
+        "font-render-hinting",
+        "force-color-profile",
+        "force-dark-mode",
+        "force-device-scale-factor",
+        "force-webrtc-ip-handling-policy",
+        "hide-scrollbars",
+        "host-resolver-rules",
+        "incognito",
+        "lang",
+        "mute-audio",
+        "no-proxy-server",
+        "proxy-bypass-list",
+        "proxy-pac-url",
+        "proxy-server",
+        "user-agent",
+    ];
+
+    /// The `Input.dispatchKeyEvent` parameters for a key press: down (with
+    /// its text, if it types one) and up, as Chrome takes them. For
+    /// programs that drive a page over [`DevTools`] themselves.
+    pub fn key_events(key: Key) -> Vec<Value> {
+        key_events(key)
+    }
+
+    /// Let the browser's DevTools listen on a random port of `127.0.0.1`
+    /// where the engine cannot use a pipe: on Windows (see the trust
+    /// model). Without it, the engine does not start there
+    /// ([`PermissionDenied`](io::ErrorKind::PermissionDenied)). It changes
+    /// nothing on Linux and macOS, and will change nothing on Windows once
+    /// the pipe works there.
+    #[must_use]
+    pub fn allow_debugging_port(mut self, on: bool) -> ChromeEngine {
+        self.debugging_port = on;
+        self
     }
 
     /// Let the page's sound play (on the machine the browser runs on). Off
@@ -586,7 +908,9 @@ impl ChromeEngine {
     /// its storage and its cache), rather than a temporary one. Opt-in: by
     /// default every engine gets a new, private profile, removed when it
     /// goes. `dir` is made if it is missing (this user's only, on Unix) and
-    /// is never removed. Two browsers cannot share one profile at a time.
+    /// is never removed. One that exists must be this user's, and no one
+    /// else may be able to enter it (on Unix), or the browser does not
+    /// start. Two browsers cannot share one profile at a time.
     #[must_use]
     pub fn profile(mut self, dir: impl Into<PathBuf>) -> ChromeEngine {
         self.kept_profile = Some(dir.into());
@@ -600,16 +924,36 @@ impl ChromeEngine {
         self
     }
 
-    /// More command-line switches for the browser. The sandbox stays on
-    /// whatever they say: `--no-sandbox`, and every other switch that turns
-    /// part of it off, is dropped, however it is spelled. So is every
-    /// `--remote-debugging-…` switch: the engine says where DevTools goes.
+    /// More command-line switches for the browser, from
+    /// [`ALLOWED_SWITCHES`](Self::ALLOWED_SWITCHES) (language, proxy, user
+    /// agent, scale, …): any other argument is dropped, a switch or not.
     #[must_use]
     pub fn args<I: IntoIterator<Item = S>, S: Into<String>>(mut self, args: I) -> ChromeEngine {
         self.args.extend(
             args.into_iter()
                 .map(Into::into)
-                .filter(|arg| !turns_sandbox_off(arg) && !moves_devtools(arg)),
+                .filter(|arg| allowed_switch(arg)),
+        );
+        self
+    }
+
+    /// Command-line switches for the browser that are not on
+    /// [`ALLOWED_SWITCHES`](Self::ALLOWED_SWITCHES), passed as they are:
+    /// these can weaken the browser (web security, file access, extensions,
+    /// remote origins), and are the app's to answer for. Even here, a
+    /// switch that turns any part of the sandbox off (by its name, or by
+    /// naming a sandbox feature in `--disable-features`), one that moves
+    /// DevTools (`--remote-debugging-…`) and `--remote-allow-origins` are
+    /// dropped, however they are spelled.
+    #[must_use]
+    pub fn unchecked_args<I: IntoIterator<Item = S>, S: Into<String>>(
+        mut self,
+        args: I,
+    ) -> ChromeEngine {
+        self.args.extend(
+            args.into_iter()
+                .map(Into::into)
+                .filter(|arg| !never_passed(arg)),
         );
         self
     }
@@ -759,7 +1103,7 @@ impl ChromeEngine {
     }
 
     fn take_scoped(&mut self, scope: Option<&ScreencastScope>) -> Option<ScreencastFrame> {
-        let (raw, decoded, revision, expect) = {
+        let (raw, decoded, revision, expect, limit) = {
             let mut shared = lock(&self.shared);
             if scope.is_some_and(|scope| !self.scope_matches(&shared, scope)) {
                 return None;
@@ -770,13 +1114,14 @@ impl ChromeEngine {
                 shared.frame.take().map(|p| (p, meta)),
                 shared.revision,
                 shared.expect,
+                shared.limit,
             )
         };
         let frame = if let Some((data, meta, ack)) = raw {
             if let Some(ack) = ack {
                 let _ = self.send(Request::Ack(ack));
             }
-            decode_frame(&data)
+            decode_frame(&data, limit)
                 .filter(|pixels| whole(pixels, expect))
                 .map(|pixels| ScreencastFrame { pixels, meta })
         } else {
@@ -787,40 +1132,42 @@ impl ChromeEngine {
             .flatten()
     }
 
-    /// The CSS pixels one cell of the pane stands for (default 10 x 20):
-    /// the page is laid out at the pane's size times this.
+    /// The CSS pixels one cell of the pane stands for (default 10 x 20),
+    /// each clamped to 1..=512: the page is laid out at the pane's size
+    /// times this.
     #[must_use]
     pub fn cell_pixels(mut self, width: u32, height: u32) -> ChromeEngine {
-        self.cell = (width.max(1), height.max(1));
+        self.cell = (
+            width.clamp(1, MAX_CELL_PIXELS),
+            height.clamp(1, MAX_CELL_PIXELS),
+        );
         self
     }
 
-    /// End every browser an engine started and has not ended, and remove
-    /// each one's temporary profile, as dropping each engine would. A kept
-    /// profile stays. For the way out of a process whose engines live on
-    /// where no `Drop` reaches them (in state that lasts until the process
-    /// exits, on a thread still running, or past a signal): call it last.
-    /// An engine used after it has no browser, and starts no other.
+    /// End every browser an engine started: [`rich_embed::end_all`](crate::end_all),
+    /// which ends every program and browser this crate started.
+    #[deprecated(since = "0.1.0", note = "use `rich_embed::end_all`")]
     pub fn end_all() {
-        let all = std::mem::take(&mut *RUNNING.lock().unwrap_or_else(PoisonError::into_inner));
-        for running in all {
-            if let Some(shared) = running.shared.upgrade() {
-                let child = lock(&shared).child.take();
-                if let Some(mut child) = child {
-                    end_browser(&mut child);
-                }
-            }
-            if let Some(profile) = running.profile {
-                remove_profile(&profile);
-            }
-        }
+        crate::end_all();
     }
 
-    /// The first browser on `PATH` by [`BINARY_NAMES`], or in a usual
-    /// install location.
+    /// The browser in [`BROWSER_VARIABLE`](Self::BROWSER_VARIABLE), if it
+    /// names a file; else the first on `PATH` by
+    /// [`BINARY_NAMES`](Self::BINARY_NAMES), or in a usual install
+    /// location.
     pub fn find() -> Option<PathBuf> {
+        ChromeEngine::find_with(std::env::var_os(Self::BROWSER_VARIABLE))
+    }
+
+    /// [`find`](Self::find), with `named` as the variable's value.
+    fn find_with(named: Option<std::ffi::OsString>) -> Option<PathBuf> {
+        if let Some(named) = named.map(PathBuf::from)
+            && named.is_file()
+        {
+            return Some(named);
+        }
         let path = std::env::var_os("PATH").unwrap_or_default();
-        for name in BINARY_NAMES {
+        for name in Self::BINARY_NAMES {
             for dir in std::env::split_paths(&path) {
                 let candidate = dir.join(name);
                 if candidate.is_file() {
@@ -922,7 +1269,7 @@ impl ChromeEngine {
         if let Some(profile) = self.profile.take()
             && self.kept_profile.is_none()
         {
-            remove_profile(&profile);
+            remove_profile_later(profile);
         }
     }
 
@@ -933,25 +1280,35 @@ impl ChromeEngine {
 
     /// Start the browser and the engine's thread.
     fn start(&mut self) -> io::Result<()> {
+        if self.wire == Wire::Port && !self.debugging_port {
+            let message = "DevTools would listen on a port of 127.0.0.1, which other \
+                           users of this machine can reach: allow it with \
+                           ChromeEngine::allow_debugging_port(true)";
+            self.fail(message);
+            return Err(io::Error::new(ErrorKind::PermissionDenied, message));
+        }
         let Some(binary) = self.binary.clone().or_else(ChromeEngine::find) else {
             let message = format!(
                 "no Chrome or Chromium found: install one, or name it with \
-                 ChromeEngine::binary (looked for {})",
-                BINARY_NAMES.join(", ")
+                 ChromeEngine::binary or {} (looked for {})",
+                ChromeEngine::BROWSER_VARIABLE,
+                ChromeEngine::BINARY_NAMES.join(", ")
             );
             self.fail(message.clone());
             return Err(io::Error::new(ErrorKind::NotFound, message));
         };
+        // Checked before a temporary profile is made, so a refusal leaves
+        // none behind.
+        if let Downloads::Quarantine(dir) = &self.downloads {
+            private_dir(dir).inspect_err(|error| self.fail(error.to_string()))?;
+        }
         let profile = match &self.kept_profile {
             Some(dir) => {
-                private_dir(dir)?;
+                private_dir(dir).inspect_err(|error| self.fail(error.to_string()))?;
                 dir.clone()
             }
             None => temporary_profile()?,
         };
-        if let Downloads::Quarantine(dir) = &self.downloads {
-            private_dir(dir)?;
-        }
         // The window's first size; the page is sized to the pane once
         // attached.
         let mut command = Command::new(&binary);
@@ -1067,7 +1424,7 @@ impl ChromeEngine {
     }
 }
 
-/// A browser an engine started, for [`ChromeEngine::end_all`]: its
+/// A browser an engine started, for [`end_all`](crate::end_all): its
 /// process (in the engine's shared state) and its temporary profile.
 struct Running {
     shared: Weak<Mutex<Shared>>,
@@ -1076,6 +1433,64 @@ struct Running {
 
 /// Every browser started and not yet ended by its engine's `Drop`.
 static RUNNING: Mutex<Vec<Running>> = Mutex::new(Vec::new());
+
+/// Temporary profiles being removed on a thread of their own, for
+/// [`end_all`](crate::end_all) to finish on the calling thread.
+static REMOVING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// End every browser an engine started and has not ended, and remove each
+/// one's temporary profile, and every profile still being removed, on this
+/// thread: [`end_all`](crate::end_all)'s part. An engine used after it has
+/// no browser, and starts no other.
+pub(crate) fn end_all() {
+    let all = std::mem::take(&mut *RUNNING.lock().unwrap_or_else(PoisonError::into_inner));
+    for running in all {
+        if let Some(shared) = running.shared.upgrade() {
+            let child = lock(&shared).child.take();
+            if let Some(mut child) = child {
+                end_browser(&mut child);
+            }
+        }
+        if let Some(profile) = running.profile {
+            remove_profile(&profile);
+        }
+    }
+    let removing = REMOVING
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    for profile in removing {
+        remove_profile(&profile);
+    }
+}
+
+/// Remove a temporary profile on a short-lived thread, so the thread that
+/// ended the browser does not wait for its helpers to let go of it.
+fn remove_profile_later(profile: PathBuf) {
+    REMOVING
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push(profile.clone());
+    let spawned = thread::Builder::new()
+        .name("rich-embed profile removal".into())
+        .spawn({
+            let profile = profile.clone();
+            move || {
+                remove_profile(&profile);
+                REMOVING
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .retain(|p| *p != profile);
+            }
+        });
+    if spawned.is_err() {
+        remove_profile(&profile);
+        REMOVING
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|p| *p != profile);
+    }
+}
 
 impl Drop for ChromeEngine {
     fn drop(&mut self) {
@@ -1275,11 +1690,12 @@ fn temporary_profile() -> io::Result<PathBuf> {
     }
 }
 
-/// Make `dir` if it is missing, this user's only on Unix. A directory
-/// that is there already keeps its mode.
+/// Make `dir` if it is missing, this user's only on Unix. One that is
+/// there already is used only if it is a directory of this user's that no
+/// one else can enter (on Unix): it holds cookies or downloaded files.
 fn private_dir(dir: &Path) -> io::Result<()> {
-    if dir.is_dir() {
-        return Ok(());
+    if dir.exists() {
+        return check_private(dir);
     }
     #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = std::fs::DirBuilder::new();
@@ -1287,6 +1703,75 @@ fn private_dir(dir: &Path) -> io::Result<()> {
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
     builder.create(dir)
+}
+
+/// Refuse `dir` unless it is a directory this user owns that no one else
+/// can enter (no execute bit for its group or others).
+#[cfg(unix)]
+pub(crate) fn check_private(dir: &Path) -> io::Result<()> {
+    use std::os::unix::fs::MetadataExt;
+    let metadata = std::fs::metadata(dir)?;
+    let refuse = |why: &str| {
+        Err(io::Error::new(
+            ErrorKind::PermissionDenied,
+            format!("{} {why}", dir.display()),
+        ))
+    };
+    if !metadata.is_dir() {
+        return refuse("is not a directory");
+    }
+    if metadata.uid() != crate::effective_uid() {
+        return refuse("belongs to another user");
+    }
+    if metadata.mode() & 0o011 != 0 {
+        return refuse("can be entered by other users: make it this user's only (chmod 700)");
+    }
+    Ok(())
+}
+
+/// Elsewhere only a directory is asked for.
+#[cfg(not(unix))]
+pub(crate) fn check_private(dir: &Path) -> io::Result<()> {
+    if std::fs::metadata(dir)?.is_dir() {
+        Ok(())
+    } else {
+        Err(io::Error::new(
+            ErrorKind::PermissionDenied,
+            format!("{} is not a directory", dir.display()),
+        ))
+    }
+}
+
+/// A switch's name as the browser reads it: without its dashes (or a slash
+/// on Windows) and its value, in lower case; `None` for an argument that is
+/// not a switch.
+fn switch_name(arg: &str) -> Option<String> {
+    let name = arg.trim_start_matches(|c| c == '-' || (cfg!(windows) && c == '/'));
+    if name.len() == arg.len() {
+        return None;
+    }
+    Some(
+        name.split('=')
+            .next()
+            .unwrap_or_default()
+            .to_ascii_lowercase(),
+    )
+}
+
+/// Whether [`ChromeEngine::args`] passes `arg` on: a switch on
+/// [`ChromeEngine::ALLOWED_SWITCHES`].
+pub(crate) fn allowed_switch(arg: &str) -> bool {
+    switch_name(arg).is_some_and(|name| ChromeEngine::ALLOWED_SWITCHES.contains(&name.as_str()))
+        && !never_passed(arg)
+}
+
+/// Whether `arg` is never passed, even by [`ChromeEngine::unchecked_args`]:
+/// it turns the sandbox off, moves DevTools, or lets other origins reach
+/// DevTools.
+pub(crate) fn never_passed(arg: &str) -> bool {
+    turns_sandbox_off(arg)
+        || moves_devtools(arg)
+        || switch_name(arg).is_some_and(|name| name == "remote-allow-origins")
 }
 
 /// Whether `arg` is a switch that turns any part of the browser's sandbox
@@ -1304,8 +1789,13 @@ pub(crate) fn turns_sandbox_off(arg: &str) -> bool {
         .next()
         .unwrap_or_default()
         .to_ascii_lowercase();
+    let value = arg.split_once('=').map(|(_, v)| v.to_ascii_lowercase());
     ((name.starts_with("no-") || name.starts_with("disable-")) && name.contains("sandbox"))
-        || matches!(name.as_str(), "single-process" | "no-zygote")
+        || matches!(name.as_str(), "single-process" | "no-zygote" | "in-process-gpu")
+        // A feature list that turns a sandbox feature off, or on (the
+        // features whose names say "sandbox" are switches of its parts).
+        || (matches!(name.as_str(), "disable-features" | "enable-features")
+            && value.is_some_and(|value| value.contains("sandbox")))
 }
 
 /// Whether `arg` opens DevTools somewhere of its own
@@ -1345,12 +1835,7 @@ pub(crate) fn launch_args(
     if !audio {
         args.push("--mute-audio".to_string());
     }
-    args.extend(
-        extra
-            .iter()
-            .filter(|arg| !turns_sandbox_off(arg) && !moves_devtools(arg))
-            .cloned(),
-    );
+    args.extend(extra.iter().filter(|arg| !never_passed(arg)).cloned());
     args.push("about:blank".to_string());
     args
 }
@@ -1434,9 +1919,8 @@ fn key_parts(key: Key) -> (String, u32, Option<String>) {
 }
 
 /// The `Input.dispatchKeyEvent` parameters for a key press: down (with its
-/// text, if it types one) and up. Public for programs that drive a page
-/// over DevTools themselves (Noctiluca's pixel view passes keys through).
-pub fn key_events(key: Key) -> Vec<Value> {
+/// text, if it types one) and up ([`ChromeEngine::key_events`]).
+pub(crate) fn key_events(key: Key) -> Vec<Value> {
     let (name, code, text) = key_parts(key);
     let mut modifiers = modifier_bits(key.modifiers);
     if key.code == KeyCode::BackTab {
@@ -1529,21 +2013,37 @@ pub(crate) fn base64_decode(text: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// A screencast frame (base64 JPEG or PNG) as RGB pixels.
 /// Whether `pixels` are a whole frame of the size `expect` (`None`: any):
 /// Chrome fits a frame in the size it was asked for, keeping its shape,
 /// so both sides are within a rounding of it.
-fn whole(pixels: &Pixels, expect: Option<(u32, u32)>) -> bool {
+fn whole(pixels: &RgbFrame, expect: Option<(u32, u32)>) -> bool {
     expect.is_none_or(|(width, height)| {
         let near = |got: u32, want: u32| got.abs_diff(want) <= 2.max(want / 50);
-        near(pixels.width, width) && near(pixels.height, height)
+        near(pixels.width(), width) && near(pixels.height(), height)
     })
 }
 
-fn decode_frame(data: &str) -> Option<Pixels> {
+/// A screencast frame (base64 JPEG) as RGB pixels, if it is a JPEG of at
+/// most `limit` pixels each way (with a pixel to spare for rounding).
+fn decode_frame(data: &str, limit: (u32, u32)) -> Option<RgbFrame> {
+    use image::ImageDecoder;
     let bytes = base64_decode(data)?;
-    let image = image::load_from_memory(&bytes).ok()?.to_rgb8();
-    Pixels::new(image.width(), image.height(), image.into_raw())
+    let (width, height) = (
+        limit.0.saturating_add(2).min(MAX_FRAME_SIDE),
+        limit.1.saturating_add(2).min(MAX_FRAME_SIDE),
+    );
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(width);
+    limits.max_image_height = Some(height);
+    limits.max_alloc = Some((u64::from(width) * u64::from(height) * 4).min(MAX_FRAME_BYTES));
+    let mut decoder = image::codecs::jpeg::JpegDecoder::new(io::Cursor::new(bytes)).ok()?;
+    decoder.set_limits(limits).ok()?;
+    let (w, h) = decoder.dimensions();
+    if w > width || h > height {
+        return None;
+    }
+    let image = image::DynamicImage::from_decoder(decoder).ok()?.to_rgb8();
+    RgbFrame::new(image.width(), image.height(), image.into_raw())
 }
 
 /// Wait for the browser to print where DevTools listens, then keep reading
@@ -1625,8 +2125,12 @@ impl Transport {
             .unwrap_or_default()
             .to_string();
         let stream = TcpStream::connect(&address)?;
-        let (socket, _) = tungstenite::client::client(url.as_str(), stream)
-            .map_err(|error| io::Error::other(error.to_string()))?;
+        let config = tungstenite::protocol::WebSocketConfig::default()
+            .max_message_size(Some(MAX_MESSAGE))
+            .max_frame_size(Some(MAX_MESSAGE));
+        let (socket, _) =
+            tungstenite::client::client_with_config(url.as_str(), stream, Some(config))
+                .map_err(|error| io::Error::other(error.to_string()))?;
         socket.get_ref().set_read_timeout(Some(POLL))?;
         Ok(Transport::WebSocket(Box::new(socket)))
     }
@@ -1637,19 +2141,11 @@ impl Transport {
         let (messages, receive) = mpsc::channel();
         thread::spawn(move || {
             let mut read = BufReader::new(read);
-            loop {
-                let mut message = Vec::new();
-                match read.read_until(0, &mut message) {
-                    // The pipe's end: the browser went.
-                    Ok(0) | Err(_) => break,
-                    Ok(_) => {
-                        if message.last() == Some(&0) {
-                            message.pop();
-                        }
-                        if messages.send(message).is_err() {
-                            break;
-                        }
-                    }
+            // The pipe's end, or a message over the cap: the connection
+            // ends, and the engine's thread hears so.
+            while let Ok(Some(message)) = read_message(&mut read, MAX_MESSAGE) {
+                if messages.send(message).is_err() {
+                    break;
                 }
             }
         });
@@ -1710,6 +2206,37 @@ impl Transport {
     }
 }
 
+/// The next NUL-ended message on `read`, without its NUL; `None` at the
+/// end. A message longer than `cap` bytes is an error, read no further, so
+/// memory stays bounded.
+#[cfg_attr(not(unix), allow(dead_code))]
+pub(crate) fn read_message(read: &mut impl BufRead, cap: usize) -> io::Result<Option<Vec<u8>>> {
+    let mut message = Vec::new();
+    loop {
+        let buffer = read.fill_buf()?;
+        if buffer.is_empty() {
+            // A message cut off by the end is dropped with it.
+            return Ok(None);
+        }
+        let (part, ended) = match buffer.iter().position(|&b| b == 0) {
+            Some(at) => (&buffer[..at], Some(at + 1)),
+            None => (buffer, None),
+        };
+        if message.len() + part.len() > cap {
+            return Err(io::Error::new(
+                ErrorKind::InvalidData,
+                format!("a DevTools message over {} MiB", cap / (1024 * 1024)),
+            ));
+        }
+        message.extend_from_slice(part);
+        let used = ended.unwrap_or(buffer.len());
+        read.consume(used);
+        if ended.is_some() {
+            return Ok(Some(message));
+        }
+    }
+}
+
 /// What a pending command's answer is for.
 enum Pending {
     CreateTarget,
@@ -1720,7 +2247,7 @@ enum Pending {
     /// number): frames before its answer were painted before the change.
     Restarted(u64),
     /// An app's, through [`DevTools`]: the answer goes back to it.
-    Call(Sender<io::Result<Value>>),
+    Call(Sender<Answer>),
     Other,
 }
 
@@ -1820,7 +2347,7 @@ impl Session {
             return Ok(());
         }
         if self.crashed && !NAVIGATIONS.contains(&call.method.as_str()) {
-            let _ = call.answer.send(Err(crashed()));
+            let _ = call.answer.send(Err(DevToolsError::Crashed));
             return Ok(());
         }
         self.send(&call.method, call.params, Pending::Call(call.answer), true)
@@ -1836,6 +2363,14 @@ impl Session {
     /// The address of Chrome's current entry, as last read.
     fn here(&self) -> String {
         self.urls.get(self.current).cloned().unwrap_or_default()
+    }
+
+    /// The size the screencast's frames are asked for (`maxWidth`,
+    /// `maxHeight`).
+    fn frame_limit(&self) -> (u32, u32) {
+        let (width, height) = viewport(self.size.0, self.size.1, self.cell);
+        let shown = self.area.map_or((width, height), |a| (a.width, a.height));
+        scaled(shown, self.scale)
     }
 
     fn screencast(&mut self) -> io::Result<()> {
@@ -2007,7 +2542,7 @@ impl Session {
                     | Pending::Restarted(_) => Ok(()),
                     // An app's call failing fails only that call.
                     Pending::Call(answer) => {
-                        let _ = answer.send(Err(io::Error::other(error.to_string())));
+                        let _ = answer.send(Err(DevToolsError::protocol(error)));
                         Ok(())
                     }
                     _ => Err(io::Error::other(error.to_string())),
@@ -2178,9 +2713,11 @@ impl Session {
                     // wait for.
                     if let (Some(data), Some(ack)) = (params["data"].as_str(), ack) {
                         let expect = self.area.map(|a| scaled((a.width, a.height), self.scale));
+                        let limit = self.frame_limit();
                         let now = {
                             let mut state = lock(shared);
                             state.expect = expect;
+                            state.limit = limit;
                             keep_frame(&mut state.raw, data.to_string(), meta, ack)
                         };
                         if let Some(ack) = now {
@@ -2196,7 +2733,7 @@ impl Session {
                 let expect = self.area.map(|a| scaled((a.width, a.height), self.scale));
                 if let Some(pixels) = params["data"]
                     .as_str()
-                    .and_then(decode_frame)
+                    .and_then(|data| decode_frame(data, self.frame_limit()))
                     .filter(|pixels| whole(pixels, expect))
                 {
                     let mut state = lock(shared);
@@ -2264,7 +2801,7 @@ impl Session {
         self.crashed = true;
         for (_, pending) in &mut self.pending {
             if let Pending::Call(answer) = std::mem::replace(pending, Pending::Other) {
-                let _ = answer.send(Err(crashed()));
+                let _ = answer.send(Err(DevToolsError::Crashed));
             }
         }
         {
@@ -2293,10 +2830,6 @@ const NAVIGATIONS: &[&str] = &[
     "Page.navigate",
     "Page.navigateToHistoryEntry",
 ];
-
-fn crashed() -> io::Error {
-    io::Error::new(ErrorKind::ConnectionAborted, "the page crashed")
-}
 
 /// The engine's thread of browser `generation` ended with `error`: a
 /// browser still there (it did not open a page, or its page detached) is
@@ -2457,6 +2990,184 @@ mod tests {
     }
 
     #[test]
+    fn only_listed_switches_pass_and_some_never_do() {
+        let engine = ChromeEngine::new().args([
+            "--lang=fr",
+            "-Proxy-Server=socks5://127.0.0.1:1080",
+            "--disable-web-security",
+            "--allow-file-access-from-files",
+            "--load-extension=/tmp/x",
+            "--remote-allow-origins=*",
+            "--disable-features=NetworkServiceSandbox",
+            "https://example.com",
+        ]);
+        assert_eq!(
+            engine.args,
+            ["--lang=fr", "-Proxy-Server=socks5://127.0.0.1:1080"]
+        );
+        // Noctiluca's tunnel switches are all on the list.
+        let tunnel = [
+            "--proxy-server=socks5://127.0.0.1:9",
+            "--proxy-bypass-list=<-loopback>",
+            "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
+            "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+            "--disable-quic",
+        ];
+        assert_eq!(ChromeEngine::new().args(tunnel).args, tunnel);
+        // Unchecked: the app's to answer for, but never the sandbox, a
+        // DevTools switch or other origins on DevTools.
+        let unchecked = ChromeEngine::new().unchecked_args([
+            "--disable-web-security",
+            "--no-sandbox",
+            "--disable-features=Foo,NetworkServiceSandbox",
+            "--enable-features=RendererSandbox",
+            "--DISABLE-FEATURES=Foo",
+            "--remote-allow-origins=*",
+            "--Remote-Debugging-Port=9222",
+        ]);
+        assert_eq!(
+            unchecked.args,
+            ["--disable-web-security", "--DISABLE-FEATURES=Foo"]
+        );
+    }
+
+    #[test]
+    fn the_browser_is_found_by_its_variable_first() {
+        let file = std::env::temp_dir().join(format!("rich-embed-find-{}", std::process::id()));
+        std::fs::write(&file, b"").unwrap();
+        assert_eq!(
+            ChromeEngine::find_with(Some(file.clone().into())),
+            Some(file.clone())
+        );
+        // A variable that names no file is passed over.
+        let missing = file.with_extension("missing");
+        assert_ne!(
+            ChromeEngine::find_with(Some(missing.clone().into())),
+            Some(missing)
+        );
+        let _ = std::fs::remove_file(file);
+    }
+
+    #[test]
+    fn cell_pixels_are_clamped() {
+        assert_eq!(ChromeEngine::new().cell_pixels(0, 9999).cell, (1, 512));
+        // The largest page fits its sizes.
+        assert_eq!(
+            viewport(u16::MAX, u16::MAX, (512, 512)),
+            (65_535 * 512, 65_535 * 512)
+        );
+    }
+
+    #[test]
+    fn a_devtools_message_over_the_cap_ends_the_connection() {
+        let mut read = io::Cursor::new(b"{\"a\":1}\0{\"b\":2}\0".to_vec());
+        assert_eq!(read_message(&mut read, 64).unwrap().unwrap(), b"{\"a\":1}");
+        assert_eq!(read_message(&mut read, 64).unwrap().unwrap(), b"{\"b\":2}");
+        assert_eq!(read_message(&mut read, 64).unwrap(), None);
+        // Over the cap, in one piece or split across reads: an error, and
+        // no more than the cap is held.
+        let big = [vec![b'x'; 100], vec![0]].concat();
+        let error = read_message(&mut io::Cursor::new(big.clone()), 64).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidData);
+        let mut slow = BufReader::with_capacity(8, io::Cursor::new(big));
+        assert!(read_message(&mut slow, 64).is_err());
+        // An endless message without a NUL stops at the cap.
+        let mut endless = BufReader::new(io::repeat(b'x'));
+        assert!(read_message(&mut endless, 1 << 16).is_err());
+    }
+
+    #[test]
+    fn reserved_methods_are_refused() {
+        let devtools = DevTools {
+            calls: Arc::default(),
+            listeners: Arc::default(),
+        };
+        for method in RESERVED {
+            assert_eq!(
+                devtools.call(method, json!({}), Duration::from_millis(1)),
+                Err(DevToolsError::Reserved {
+                    method: method.to_string()
+                })
+            );
+        }
+        // Any other goes on: here to a browser that has gone.
+        assert_eq!(
+            devtools.call("Runtime.evaluate", json!({}), Duration::from_millis(1)),
+            Err(DevToolsError::Gone)
+        );
+        let error: io::Error = DevToolsError::Reserved {
+            method: "Page.stopScreencast".into(),
+        }
+        .into();
+        assert_eq!(error.kind(), ErrorKind::PermissionDenied);
+        assert!(error.get_ref().unwrap().is::<DevToolsError>());
+        let protocol = DevToolsError::protocol(&json!({"code": -32000, "message": "no node"}));
+        assert_eq!(protocol.to_string(), "DevTools error -32000: no node");
+    }
+
+    #[test]
+    fn a_slow_listener_loses_events_counted_not_memory() {
+        let devtools = DevTools {
+            calls: Arc::default(),
+            listeners: Arc::default(),
+        };
+        let events = devtools.listen(&["Page.loadEventFired"]);
+        for _ in 0..LISTEN_CAPACITY + 10 {
+            deliver(&devtools.listeners, "Page.loadEventFired", &json!({}));
+        }
+        assert_eq!(devtools.dropped_events(), 10);
+        assert_eq!(events.try_iter().count(), LISTEN_CAPACITY);
+        // Read, it takes events again.
+        deliver(&devtools.listeners, "Page.loadEventFired", &json!({}));
+        assert_eq!(events.try_iter().count(), 1);
+        drop(events);
+        deliver(&devtools.listeners, "Page.loadEventFired", &json!({}));
+        assert!(devtools.listeners.listeners.lock().unwrap().is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_existing_directory_others_can_enter_is_refused() {
+        use std::os::unix::fs::PermissionsExt;
+        let _starts = STARTS.lock().unwrap_or_else(|e| e.into_inner());
+        MADE.with(|made| made.borrow_mut().clear());
+        let dir = std::env::temp_dir().join(format!("rich-embed-private-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        // Missing: made, this user's only.
+        private_dir(&dir).unwrap();
+        let mode = std::fs::metadata(&dir).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+        // Others can enter it: refused, as a profile and as a quarantine.
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let error = private_dir(&dir).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::PermissionDenied);
+        for engine in [
+            ChromeEngine::new().profile(&dir),
+            ChromeEngine::new().downloads(Downloads::Quarantine(dir.clone())),
+        ] {
+            let mut engine = engine.binary("/nonexistent/rich-embed-chrome");
+            assert_eq!(
+                engine.start().unwrap_err().kind(),
+                ErrorKind::PermissionDenied
+            );
+            assert!(engine.state().error.unwrap().contains("other users"));
+        }
+        // No temporary profile was made for either.
+        assert!(MADE.with(|made| made.borrow().is_empty()));
+        // Readable but not enterable by others: still private enough.
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o744)).unwrap();
+        private_dir(&dir).unwrap();
+        // A file is not a directory.
+        let file = dir.join("file");
+        std::fs::write(&file, b"").unwrap();
+        assert_eq!(
+            private_dir(&file).unwrap_err().kind(),
+            ErrorKind::PermissionDenied
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn commands_are_devtools_json() {
         let text = command(7, "Page.navigate", json!({"url": "https://a"}), Some("S1"));
         let value: Value = serde_json::from_str(&text).unwrap();
@@ -2571,10 +3282,8 @@ mod tests {
             .collect();
         assert_eq!(devtools, [Wire::DEFAULT.switch()]);
         let engine = ChromeEngine::new().args(extra);
-        assert_eq!(
-            engine.args,
-            ["--lang=en", "https://remote-debugging-port.example"]
-        );
+        // Of the rest, only a switch on the list passes: not an address.
+        assert_eq!(engine.args, ["--lang=en"]);
     }
 
     /// A page's first frame over `wire`, from the browser `RICH_EMBED_CHROME`
@@ -2585,7 +3294,9 @@ mod tests {
             eprintln!("skipped: set RICH_EMBED_CHROME to a Chrome or Chromium binary to run");
             return;
         };
-        let mut engine = ChromeEngine::new().binary(binary);
+        let mut engine = ChromeEngine::new()
+            .binary(binary)
+            .allow_debugging_port(true);
         engine.wire = wire;
         engine.resize(8, 4).unwrap();
         engine
@@ -2594,9 +3305,10 @@ mod tests {
         // A green frame at the pane's size: 8 x 4 cells of 10 x 20 pixels.
         let green = |frame: &Option<WebFrame>| match frame {
             Some(WebFrame::Pixels(p)) => {
-                let at = (p.width as usize * p.height as usize / 2 + p.width as usize / 2) * 3;
-                (p.width, p.height) == (80, 80)
-                    && p.rgb
+                let (width, height) = (p.width() as usize, p.height() as usize);
+                let at = (width * height / 2 + width / 2) * 3;
+                (width, height) == (80, 80)
+                    && p.rgb()
                         .get(at..at + 3)
                         .is_some_and(|c| c[0] < 60 && c[1] > 200 && c[2] < 60)
             }
@@ -2624,6 +3336,26 @@ mod tests {
     #[test]
     fn a_frame_arrives_over_the_port() {
         a_frame_arrives_over(Wire::Port);
+    }
+
+    #[test]
+    fn a_debugging_port_needs_the_apps_consent() {
+        let mut engine = ChromeEngine::new().binary("/nonexistent/rich-embed-chrome");
+        engine.wire = Wire::Port;
+        let error = engine.resize(8, 4).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::PermissionDenied);
+        assert!(
+            engine
+                .state()
+                .error
+                .unwrap()
+                .contains("allow_debugging_port")
+        );
+        assert!(engine.profile.is_none());
+        // With it, the engine goes on to look for the browser.
+        let mut engine = engine.allow_debugging_port(true);
+        engine.wire = Wire::Port;
+        assert_eq!(engine.resize(8, 4).unwrap_err().kind(), ErrorKind::NotFound);
     }
 
     /// On demand, frames of a page that keeps painting wait to be taken,
@@ -2655,7 +3387,7 @@ mod tests {
         }
         assert_eq!(taken.len(), 4, "{:?}", engine.state().error);
         let last = taken.last().unwrap();
-        assert_eq!((last.pixels.width, last.pixels.height), (80, 80));
+        assert_eq!((last.pixels.width(), last.pixels.height()), (80, 80));
         assert_eq!(last.meta.scroll_y, 40.0);
     }
 
@@ -2684,7 +3416,7 @@ mod tests {
             let start = Instant::now();
             while start.elapsed() < Duration::from_secs(30) {
                 if let Some(frame) = engine.take_screencast()
-                    && frame.pixels.width.abs_diff(area.width) <= 2
+                    && frame.pixels.width().abs_diff(area.width) <= 2
                 {
                     return Some(frame);
                 }
@@ -2769,6 +3501,7 @@ mod tests {
 
     /// A frame whose image is `width` x `height` pixels, as Chrome sends an
     /// area's (its image the area's size at a scale of one).
+    #[cfg(unix)]
     fn send_test_frame_sized(
         session: &mut Session,
         shared: &Mutex<Shared>,
@@ -2777,10 +3510,7 @@ mod tests {
         meta: Value,
         (width, height): (u32, u32),
     ) {
-        let mut png = Vec::new();
-        image::RgbImage::from_pixel(width, height, image::Rgb(rgb))
-            .write_to(&mut io::Cursor::new(&mut png), image::ImageFormat::Png)
-            .unwrap();
+        let png = jpeg(width, height, rgb);
         session
             .message(
                 &json!({
@@ -2803,7 +3533,7 @@ mod tests {
                 send_test_frame(&mut session, &engine.shared, id, [255, 0, 0]);
             }
             // Also discard the decoded fallback, not only the raw slot.
-            lock(&engine.shared).frame = Some(Pixels::new(1, 1, vec![255, 0, 0]).unwrap());
+            lock(&engine.shared).frame = Some(RgbFrame::new(1, 1, vec![255, 0, 0]).unwrap());
             session
                 .message(
                     &json!({"sessionId":"ours", "method":"Page.frameNavigated",
@@ -2821,7 +3551,10 @@ mod tests {
                 "discard ACK belongs to the session boundary"
             );
             send_test_frame(&mut session, &engine.shared, 3, [0, 0, 255]);
-            assert_eq!(engine.take_screencast().unwrap().pixels.rgb, [0, 0, 255]);
+            assert!(near(
+                engine.take_screencast().unwrap().pixels.rgb(),
+                [0, 0, 255]
+            ));
             drop(session);
             let mut wire = String::new();
             output.read_to_string(&mut wire).unwrap();
@@ -2874,11 +3607,11 @@ mod tests {
         let chrome = FrameMeta::of(&json!({"scrollOffsetY": 1000, "pageScaleFactor": 1,
             "deviceWidth": 502, "deviceHeight": 282}));
         let frame = ScreencastFrame {
-            pixels: Pixels::new(251, 141, vec![0; 251 * 141 * 3]).unwrap(),
+            pixels: RgbFrame::new(251, 141, vec![0; 251 * 141 * 3]).unwrap(),
             meta: placed(chrome, Some(area)),
         };
         let cut = frame.crop(16.4, 1072.0, 501.2, 281.5).unwrap();
-        assert_eq!((cut.width, cut.height), (251, 141));
+        assert_eq!((cut.width(), cut.height()), (251, 141));
         assert_eq!(placed(chrome, None), chrome);
     }
 
@@ -2932,7 +3665,10 @@ mod tests {
             [0, 0, 255],
             viewport.clone(),
         );
-        assert_eq!(engine.take_screencast().unwrap().pixels.rgb, [0, 0, 255]);
+        assert!(near(
+            engine.take_screencast().unwrap().pixels.rgb(),
+            [0, 0, 255]
+        ));
         // The app asking for another scale drops the frame waiting to be taken.
         send_test_frame_with_meta(&mut session, &engine.shared, 4, [1, 2, 3], viewport);
         engine.scale = 1.0;
@@ -3065,7 +3801,7 @@ mod tests {
             (320, 181),
         );
         let taken = engine.take_screencast().unwrap();
-        assert_eq!((taken.pixels.width, taken.pixels.height), (320, 181));
+        assert_eq!((taken.pixels.width(), taken.pixels.height()), (320, 181));
     }
 
     #[cfg(unix)]
@@ -3135,7 +3871,7 @@ mod tests {
             (30, 20),
         );
         let taken = engine.take_screencast().unwrap();
-        assert_eq!(&taken.pixels.rgb[..3], [0, 0, 255]);
+        assert!(near(&taken.pixels.rgb()[..3], [0, 0, 255]));
         assert_eq!((taken.meta.scroll_x, taken.meta.scroll_y), (50.0, 40.0));
         // A frame of another size than the area's is not the area's.
         let viewport = json!({"deviceWidth": 800, "deviceHeight": 480, "pageScaleFactor": 1});
@@ -3193,7 +3929,10 @@ mod tests {
             engine.take_screencast_for(&scope).is_none(),
             "A model must not consume sole fresh B"
         );
-        assert_eq!(engine.take_screencast().unwrap().pixels.rgb, [0, 0, 255]);
+        assert!(near(
+            engine.take_screencast().unwrap().pixels.rgb(),
+            [0, 0, 255]
+        ));
     }
 
     #[cfg(unix)]
@@ -3297,10 +4036,10 @@ mod tests {
             .message(&json!({"id":apply,"result":{}}).to_string(), &engine.shared)
             .unwrap();
         let current = engine.screencast_scope().unwrap();
-        assert_eq!(
-            engine.take_screencast_for(&current).unwrap().pixels.rgb,
+        assert!(near(
+            engine.take_screencast_for(&current).unwrap().pixels.rgb(),
             [0, 0, 255]
-        );
+        ));
         // A repeated request for the same source geometry keeps the valid scope.
         engine.resize(40, 24).unwrap();
         assert!(engine.screencast_scope_is_current(&current));
@@ -3333,7 +4072,10 @@ mod tests {
             send_test_frame(&mut session, &engine.shared, 1, [255, 0, 0]);
             send_test_frame(&mut session, &engine.shared, 2, [255, 0, 0]);
             session.message(&event.to_string(), &engine.shared).unwrap();
-            assert_eq!(engine.take_screencast().unwrap().pixels.rgb, [255, 0, 0]);
+            assert!(near(
+                engine.take_screencast().unwrap().pixels.rgb(),
+                [255, 0, 0]
+            ));
             assert!(matches!(requests.try_recv(), Ok(Request::Ack(2))));
             assert!(requests.try_recv().is_err());
         }
@@ -3364,7 +4106,7 @@ mod tests {
         assert_eq!(scaled((800, 720), 0.001), (1, 1));
         // A frame at an eighth of the device is cut where a full one is.
         let frame = ScreencastFrame {
-            pixels: Pixels::new(100, 90, vec![0; 100 * 90 * 3]).unwrap(),
+            pixels: RgbFrame::new(100, 90, vec![0; 100 * 90 * 3]).unwrap(),
             meta: FrameMeta {
                 page_scale: 1.0,
                 device_width: 800.0,
@@ -3373,7 +4115,7 @@ mod tests {
             },
         };
         let cut = frame.crop(80.0, 160.0, 480.0, 270.0).unwrap();
-        assert_eq!((cut.width, cut.height), (60, 34));
+        assert_eq!((cut.width(), cut.height()), (60, 34));
     }
 
     #[test]
@@ -3452,7 +4194,7 @@ mod tests {
         // pixel's red is its index.
         let rgb = (0..16u8).flat_map(|i| [i, 0, 0]).collect();
         let frame = ScreencastFrame {
-            pixels: Pixels::new(4, 4, rgb).unwrap(),
+            pixels: RgbFrame::new(4, 4, rgb).unwrap(),
             meta: FrameMeta {
                 scroll_y: 100.0,
                 page_scale: 1.0,
@@ -3463,12 +4205,12 @@ mod tests {
         };
         // The document's (2, 102) to (6, 106) is the frame's (1, 1) to (3, 3).
         let part = frame.crop(2.0, 102.0, 4.0, 4.0).unwrap();
-        assert_eq!((part.width, part.height), (2, 2));
-        assert_eq!(part.rgb, vec![5, 0, 0, 6, 0, 0, 9, 0, 0, 10, 0, 0]);
+        assert_eq!((part.width(), part.height()), (2, 2));
+        assert_eq!(part.rgb(), [5, 0, 0, 6, 0, 0, 9, 0, 0, 10, 0, 0]);
         // Above the scroll position: out of the frame.
         assert!(frame.crop(0.0, 0.0, 8.0, 50.0).is_none());
         // Partly in: clipped.
-        assert_eq!(frame.crop(0.0, 98.0, 8.0, 4.0).unwrap().height, 1);
+        assert_eq!(frame.crop(0.0, 98.0, 8.0, 4.0).unwrap().height(), 1);
         let meta = FrameMeta::of(&json!({"scrollOffsetY": 7.5, "pageScaleFactor": 2,
             "deviceWidth": 800, "timestamp": 1.5}));
         assert_eq!(
@@ -3482,17 +4224,41 @@ mod tests {
         assert_eq!(base64_decode("aGk=").unwrap(), b"hi");
         assert_eq!(base64_decode("aGVsbG8gd29ybGQ=").unwrap(), b"hello world");
         assert_eq!(base64_decode("not base64!"), None);
-        // A 1 x 1 PNG, red.
+        // A 1 x 1 JPEG, red.
+        let encoded = encode(&jpeg(1, 1, [255, 0, 0]));
+        let pixels = decode_frame(&encoded, (64, 64)).unwrap();
+        assert_eq!((pixels.width(), pixels.height()), (1, 1));
+        assert!(near(pixels.rgb(), [255, 0, 0]), "{:?}", pixels.rgb());
+    }
+
+    #[test]
+    fn frames_are_jpeg_within_the_size_asked_for() {
+        // Larger than asked: not decoded at all.
+        let big = encode(&jpeg(40, 30, [0, 0, 255]));
+        assert!(decode_frame(&big, (40, 30)).is_some());
+        assert!(decode_frame(&big, (20, 30)).is_none());
+        assert!(decode_frame(&big, (40, 10)).is_none());
+        // Another format: refused.
         let mut png = Vec::new();
         image::RgbImage::from_pixel(1, 1, image::Rgb([255, 0, 0]))
-            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .write_to(&mut io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap_or_else(|_| png.clear());
+        assert!(decode_frame(&encode(&png), (64, 64)).is_none());
+        assert!(decode_frame(&encode(b"\xff\xd8\xff garbage"), (64, 64)).is_none());
+    }
+
+    /// A `width` x `height` JPEG of one colour, at the best quality.
+    fn jpeg(width: u32, height: u32, rgb: [u8; 3]) -> Vec<u8> {
+        let mut out = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 100)
+            .encode_image(&image::RgbImage::from_pixel(width, height, image::Rgb(rgb)))
             .unwrap();
-        let encoded = encode(&png);
-        let pixels = decode_frame(&encoded).unwrap();
-        assert_eq!(
-            (pixels.width, pixels.height, pixels.rgb),
-            (1, 1, vec![255, 0, 0])
-        );
+        out
+    }
+
+    /// Whether `got` is `want`, within what JPEG changes of a colour.
+    fn near(got: &[u8], want: [u8; 3]) -> bool {
+        got.len() == 3 && got.iter().zip(want).all(|(g, w)| g.abs_diff(w) <= 3)
     }
 
     /// Base64 for the test above.
@@ -3556,7 +4322,7 @@ mod tests {
         );
         assert!(pings.try_recv().is_err());
         // The dropped receiver was forgotten.
-        assert_eq!(listeners.lock().unwrap().len(), 1);
+        assert_eq!(listeners.listeners.lock().unwrap().len(), 1);
     }
 
     #[test]
@@ -3703,7 +4469,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    fn call(session: &mut Session, method: &str) -> Receiver<io::Result<Value>> {
+    fn call(session: &mut Session, method: &str) -> Receiver<Answer> {
         let (answer, wait) = mpsc::channel();
         session
             .call(Call {

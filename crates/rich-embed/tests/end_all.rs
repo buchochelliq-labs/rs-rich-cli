@@ -1,4 +1,4 @@
-//! `ChromeEngine::end_all`: the browsers of engines that are never
+//! `rich_embed::end_all`: the browsers of engines that are never
 //! dropped (an app's state that lasts until the process exits) end, and
 //! their temporary profiles go; a kept profile stays. Against a stand-in
 //! browser, a script, so no Chrome is needed. A test file of its own,
@@ -71,7 +71,7 @@ fn end_all_ends_the_browsers_and_removes_their_temporary_profiles() {
     assert!(pids.iter().all(|pid| alive(pid)));
 
     // Both engines live on, as in an app's state.
-    ChromeEngine::end_all();
+    rich_embed::end_all();
     assert!(!profile.exists(), "the temporary profile is still there");
     assert!(kept.is_dir(), "a kept profile stays");
     for pid in &pids {

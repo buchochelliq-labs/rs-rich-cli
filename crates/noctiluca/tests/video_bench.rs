@@ -26,7 +26,7 @@ use noctiluca::engine::Playback;
 use noctiluca::model::{Revisions, build};
 use noctiluca::testing::{FakeEngine, FakeState};
 use rich_art::picture::{Picture, Pixels as Protocol};
-use rich_embed::{FrameMeta, Pixels, ScreencastFrame};
+use rich_embed::{FrameMeta, RgbFrame as Pixels, ScreencastFrame};
 use rich_intuituive::Driver;
 
 const URL: &str = "https://fixture.example/video.html";
@@ -84,15 +84,13 @@ fn photo(seq: u64) -> ScreencastFrame {
 
 fn viewport(pixels: Pixels) -> ScreencastFrame {
     let (w, h) = VIEW;
-    ScreencastFrame {
-        pixels,
-        meta: FrameMeta {
-            page_scale: 1.0,
-            device_width: w as f64,
-            device_height: h as f64,
-            ..FrameMeta::default()
-        },
-    }
+    ScreencastFrame::new(pixels, {
+        let mut value = FrameMeta::default();
+        value.page_scale = 1.0;
+        value.device_width = w as f64;
+        value.device_height = h as f64;
+        value
+    })
 }
 
 /// Frame `seq`'s colour: its number in red and green, blue fixed.
@@ -415,16 +413,17 @@ fn profile() -> Vec<String> {
         .encode_image(&image)
         .unwrap();
     let noisy = Pixels::new(w, h, noisy).unwrap();
-    let viewport = ScreencastFrame {
-        pixels: noisy,
-        ..viewport
+    let viewport = {
+        let mut value = viewport;
+        value.pixels = noisy;
+        value
     };
     // The fixture's region: 480 x 270 CSS pixels, 60 x 15 cells.
     let (x, y, rw, rh) = (16.0, 120.0, 480.0, 270.0);
     let (cols, rows) = (60usize, 15usize);
     let cut = viewport.crop(x, y, rw, rh).unwrap();
     let rgba = cut.to_rgba();
-    let picture = Picture::from_rgba(cut.width, cut.height, rgba.clone()).unwrap();
+    let picture = Picture::from_rgba(cut.width(), cut.height(), rgba.clone()).unwrap();
     let console = rich::Console::builder().width(cols).build();
     let mut out = vec![
         format!(
@@ -449,7 +448,7 @@ fn profile() -> Vec<String> {
         format!(
             "Picture::next_rgba: {:.3} ms",
             time(200, || {
-                picture.next_rgba(cut.width, cut.height, rgba.clone());
+                picture.next_rgba(cut.width(), cut.height(), rgba.clone());
             })
         ),
     ];
@@ -467,7 +466,7 @@ fn profile() -> Vec<String> {
         // A new frame each time: a frame's escape is made once.
         let ms = time(10, || {
             let fresh = picture
-                .next_rgba(cut.width, cut.height, rgba.clone())
+                .next_rgba(cut.width(), cut.height(), rgba.clone())
                 .unwrap();
             size = fresh.encode(protocol, cols, rows).map_or(0, |s| s.len());
         });

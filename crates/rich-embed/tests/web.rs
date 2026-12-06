@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use rich::{Color, Segment};
 use rich_embed::{
-    Notify, PageState, Pixels, ProgramEngine, PtyHost, ReplayHandle, ReplayHost, WebEngine,
+    Notify, PageState, ProgramEngine, PtyHost, ReplayHandle, ReplayHost, RgbFrame, WebEngine,
     WebFrame, WebHandle, WebInput, web_view_with,
 };
 use rich_intuituive::Driver;
@@ -80,6 +80,7 @@ impl WebEngine for FakeEngine {
                 format!("mouse {:?} {},{}", mouse.kind, mouse.column, mouse.row)
             }
             WebInput::Paste(text) => format!("paste {text}"),
+            other => format!("{other:?}"),
         };
         self.0.borrow_mut().calls.push(call);
         Ok(())
@@ -117,15 +118,13 @@ impl WebEngine for FakeEngine {
 
     fn state(&self) -> PageState {
         let fake = self.0.borrow();
-        PageState {
-            url: fake.history.get(fake.at).cloned().unwrap_or_default(),
-            title: "fake".into(),
-            loading: fake.loading,
-            can_go_back: fake.at > 0,
-            can_go_forward: fake.at + 1 < fake.history.len(),
-            error: None,
-            crashed: false,
-        }
+        let mut state = PageState::default();
+        state.url = fake.history.get(fake.at).cloned().unwrap_or_default();
+        state.title = "fake".into();
+        state.loading = fake.loading;
+        state.can_go_back = fake.at > 0;
+        state.can_go_forward = fake.at + 1 < fake.history.len();
+        state
     }
 
     fn set_notify(&mut self, notify: Notify) {
@@ -285,7 +284,7 @@ fn a_pixel_frame_draws_as_half_blocks() {
         255, 0, 0, 0, 255, 0, //
         0, 0, 255, 255, 255, 255,
     ];
-    engine.finish(WebFrame::Pixels(Pixels::new(2, 2, rgb).unwrap()));
+    engine.finish(WebFrame::Pixels(RgbFrame::new(2, 2, rgb).unwrap()));
     turn(&mut driver);
     let screen = driver.screen();
     let check = |x: u16, top: Color, bottom: Color| {
@@ -363,7 +362,7 @@ fn an_address_that_looks_like_an_option_is_refused() {
     engine.open("https://a.example/-x").unwrap();
     assert_eq!(*made.borrow(), ["https://a.example/-x"]);
     // Carbonyl, a Chromium, also gets `--` before the address.
-    assert_eq!(rich_embed::KNOWN_BROWSERS[0], ("carbonyl", &["--"][..]));
+    assert_eq!(ProgramEngine::KNOWN_BROWSERS[0], ("carbonyl", &["--"][..]));
 }
 
 /// An engine with no browser: every call fails at once, and it never
