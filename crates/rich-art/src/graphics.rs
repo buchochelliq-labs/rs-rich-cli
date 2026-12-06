@@ -310,7 +310,9 @@ enum FrameSource<'a> {
 ///
 /// Each frame is the whole canvas. Only the frame being decoded is held,
 /// so a caller that fits each frame as it arrives never holds the
-/// animation at its source size.
+/// animation at its source size. It borrows the bytes and is used on the
+/// thread that made it: unlike the crate's other types it is neither `Send`
+/// nor `Sync`, as the decoders under it are not.
 pub struct Frames<'a> {
     source: FrameSource<'a>,
     canvas: (u32, u32),

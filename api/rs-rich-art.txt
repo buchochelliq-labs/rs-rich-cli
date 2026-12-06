@@ -247,10 +247,28 @@ impl core::marker::Unpin for rich_art::graphics::FrameBudget
 impl core::marker::UnsafeUnpin for rich_art::graphics::FrameBudget
 impl core::panic::unwind_safe::RefUnwindSafe for rich_art::graphics::FrameBudget
 impl core::panic::unwind_safe::UnwindSafe for rich_art::graphics::FrameBudget
+pub struct rich_art::graphics::Frames<'a>
+impl rich_art::graphics::Frames<'_>
+pub fn rich_art::graphics::Frames<'_>::canvas(&self) -> (u32, u32)
+pub fn rich_art::graphics::Frames<'_>::is_animated(&self) -> bool
+impl core::fmt::Debug for rich_art::graphics::Frames<'_>
+pub fn rich_art::graphics::Frames<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::iter::traits::iterator::Iterator for rich_art::graphics::Frames<'_>
+pub type rich_art::graphics::Frames<'_>::Item = core::result::Result<rich_art::graphics::AnimationFrame, rich_art::decode::DecodeError>
+pub fn rich_art::graphics::Frames<'_>::next(&mut self) -> core::option::Option<Self::Item>
+impl<'a> core::marker::Freeze for rich_art::graphics::Frames<'a>
+impl<'a> !core::marker::Send for rich_art::graphics::Frames<'a>
+impl<'a> !core::marker::Sync for rich_art::graphics::Frames<'a>
+impl<'a> core::marker::Unpin for rich_art::graphics::Frames<'a>
+impl<'a> core::marker::UnsafeUnpin for rich_art::graphics::Frames<'a>
+impl<'a> !core::panic::unwind_safe::RefUnwindSafe for rich_art::graphics::Frames<'a>
+impl<'a> !core::panic::unwind_safe::UnwindSafe for rich_art::graphics::Frames<'a>
 pub const rich_art::graphics::RESTORE_CURSOR: &str
 pub const rich_art::graphics::SAVE_CURSOR: &str
 pub fn rich_art::graphics::adjust(&rich_art::Raster, rich_art::ImageTransforms) -> rich_art::Raster
 pub fn rich_art::graphics::decode_animation(&[u8], rich_art::graphics::FrameBudget) -> core::result::Result<alloc::vec::Vec<rich_art::graphics::AnimationFrame>, rich_art::decode::DecodeError>
+pub fn rich_art::graphics::decode_animation_with(&[u8], rich_art::graphics::FrameBudget, &rich_art::decode::DecodeLimits) -> core::result::Result<alloc::vec::Vec<rich_art::graphics::AnimationFrame>, rich_art::decode::DecodeError>
+pub fn rich_art::graphics::decode_frames<'a>(&'a [u8], &rich_art::decode::DecodeLimits) -> core::result::Result<rich_art::graphics::Frames<'a>, rich_art::decode::DecodeError>
 pub fn rich_art::graphics::encode_gif(&[rich_art::graphics::AnimationFrame]) -> core::option::Option<alloc::vec::Vec<u8>>
 pub fn rich_art::graphics::encode_png(&rich_art::Raster) -> core::option::Option<alloc::vec::Vec<u8>>
 pub fn rich_art::graphics::fill_pixels(&rich_art::Raster, u32, u32, rich_art::ImageFit, rich_art::ImageAnchor) -> rich_art::Raster
@@ -285,6 +303,20 @@ impl core::marker::Unpin for rich_art::kitty::RawFormat
 impl core::marker::UnsafeUnpin for rich_art::kitty::RawFormat
 impl core::panic::unwind_safe::RefUnwindSafe for rich_art::kitty::RawFormat
 impl core::panic::unwind_safe::UnwindSafe for rich_art::kitty::RawFormat
+pub struct rich_art::kitty::KittyResource
+impl rich_art::kitty::KittyResource
+pub fn rich_art::kitty::KittyResource::id(&self) -> u32
+impl core::fmt::Debug for rich_art::kitty::KittyResource
+pub fn rich_art::kitty::KittyResource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::drop::Drop for rich_art::kitty::KittyResource
+pub fn rich_art::kitty::KittyResource::drop(&mut self)
+impl core::marker::Freeze for rich_art::kitty::KittyResource
+impl core::marker::Send for rich_art::kitty::KittyResource
+impl core::marker::Sync for rich_art::kitty::KittyResource
+impl core::marker::Unpin for rich_art::kitty::KittyResource
+impl core::marker::UnsafeUnpin for rich_art::kitty::KittyResource
+impl core::panic::unwind_safe::RefUnwindSafe for rich_art::kitty::KittyResource
+impl core::panic::unwind_safe::UnwindSafe for rich_art::kitty::KittyResource
 #[non_exhaustive] pub struct rich_art::kitty::RawImage<'a>
 pub rich_art::kitty::RawImage::format: rich_art::kitty::RawFormat
 pub rich_art::kitty::RawImage::height: u32
@@ -341,6 +373,8 @@ pub fn rich_art::kitty::diacritic(usize) -> core::option::Option<char>
 pub fn rich_art::kitty::id_color(u32, bool) -> core::option::Option<rich::color::Color>
 pub fn rich_art::kitty::placeholder_cell(usize, usize) -> core::option::Option<alloc::string::String>
 pub fn rich_art::kitty::placeholder_row(usize, usize) -> core::option::Option<alloc::string::String>
+pub fn rich_art::kitty::reserve(u32, u32) -> core::option::Option<rich_art::kitty::KittyResource>
+pub fn rich_art::kitty::reserve_for(bool) -> core::option::Option<rich_art::kitty::KittyResource>
 pub fn rich_art::kitty::stop_animation(u32) -> alloc::string::String
 pub fn rich_art::kitty::transmit(u32, &[u8], usize, usize) -> alloc::string::String
 pub fn rich_art::kitty::transmit_animation(u32, &[rich_art::graphics::AnimationFrame], usize, usize) -> core::option::Option<alloc::string::String>
@@ -440,19 +474,19 @@ impl core::marker::UnsafeUnpin for rich_art::picture::ImageView
 impl core::panic::unwind_safe::RefUnwindSafe for rich_art::picture::ImageView
 impl core::panic::unwind_safe::UnwindSafe for rich_art::picture::ImageView
 pub struct rich_art::picture::KittyResource
-impl rich_art::picture::KittyResource
-pub fn rich_art::picture::KittyResource::id(&self) -> u32
-impl core::fmt::Debug for rich_art::picture::KittyResource
-pub fn rich_art::picture::KittyResource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::ops::drop::Drop for rich_art::picture::KittyResource
-pub fn rich_art::picture::KittyResource::drop(&mut self)
-impl core::marker::Freeze for rich_art::picture::KittyResource
-impl core::marker::Send for rich_art::picture::KittyResource
-impl core::marker::Sync for rich_art::picture::KittyResource
-impl core::marker::Unpin for rich_art::picture::KittyResource
-impl core::marker::UnsafeUnpin for rich_art::picture::KittyResource
-impl core::panic::unwind_safe::RefUnwindSafe for rich_art::picture::KittyResource
-impl core::panic::unwind_safe::UnwindSafe for rich_art::picture::KittyResource
+impl rich_art::kitty::KittyResource
+pub fn rich_art::kitty::KittyResource::id(&self) -> u32
+impl core::fmt::Debug for rich_art::kitty::KittyResource
+pub fn rich_art::kitty::KittyResource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::drop::Drop for rich_art::kitty::KittyResource
+pub fn rich_art::kitty::KittyResource::drop(&mut self)
+impl core::marker::Freeze for rich_art::kitty::KittyResource
+impl core::marker::Send for rich_art::kitty::KittyResource
+impl core::marker::Sync for rich_art::kitty::KittyResource
+impl core::marker::Unpin for rich_art::kitty::KittyResource
+impl core::marker::UnsafeUnpin for rich_art::kitty::KittyResource
+impl core::panic::unwind_safe::RefUnwindSafe for rich_art::kitty::KittyResource
+impl core::panic::unwind_safe::UnwindSafe for rich_art::kitty::KittyResource
 pub struct rich_art::picture::Pacer
 impl rich_art::picture::Pacer
 pub fn rich_art::picture::Pacer::bytes_per_frame(&self) -> f64
@@ -508,7 +542,7 @@ pub fn rich_art::picture::Picture::is_animated(&self) -> bool
 pub fn rich_art::picture::Picture::is_opaque(&self) -> bool
 pub fn rich_art::picture::Picture::is_prepared_with_context(&self, rich_art::picture::ImageView, usize, usize, rich_art::picture::PictureEncoding) -> bool
 pub fn rich_art::picture::Picture::is_prepared_with_metrics(&self, rich_art::picture::ImageView, usize, usize, rich_plugin_api::environment::CellPixels) -> bool
-pub fn rich_art::picture::Picture::kitty_resource(&self, rich_art::picture::ImageView, usize, usize, bool) -> core::option::Option<alloc::sync::Arc<rich_art::picture::KittyResource>>
+pub fn rich_art::picture::Picture::kitty_resource(&self, rich_art::picture::ImageView, usize, usize, bool) -> core::option::Option<alloc::sync::Arc<rich_art::kitty::KittyResource>>
 pub fn rich_art::picture::Picture::lines(&self, &rich::console::Console, rich_art::picture::ImageView, u16, u16) -> alloc::vec::Vec<alloc::vec::Vec<rich::segment::Segment>>
 pub fn rich_art::picture::Picture::lines_with_metrics(&self, &rich::console::Console, rich_art::picture::ImageView, u16, u16, rich_plugin_api::environment::CellPixels) -> alloc::vec::Vec<alloc::vec::Vec<rich::segment::Segment>>
 pub fn rich_art::picture::Picture::new(rich_art::Raster) -> rich_art::picture::Picture

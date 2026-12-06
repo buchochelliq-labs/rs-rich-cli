@@ -644,6 +644,7 @@ pub rich_marketplace::Host::abi_major: u32
 pub rich_marketplace::Host::abi_minor: u32
 pub rich_marketplace::Host::acp: u64
 pub rich_marketplace::Host::micro_schema: u64
+pub rich_marketplace::Host::micro_schemas: core::ops::range::RangeInclusive<u64>
 pub rich_marketplace::Host::plugin_api: semver::Version
 pub rich_marketplace::Host::theme_format: u64
 pub rich_marketplace::Host::wasm_capability_kinds: alloc::vec::Vec<alloc::string::String>
@@ -653,6 +654,7 @@ pub fn rich_marketplace::Host::abi_minor(self, u32) -> Self
 pub fn rich_marketplace::Host::acp(self, u64) -> Self
 pub fn rich_marketplace::Host::check(&self, rich_marketplace::Kind, &rich_marketplace::ListedVersion) -> core::result::Result<(), rich_marketplace::Incompatibility>
 pub fn rich_marketplace::Host::micro_schema(self, u64) -> Self
+pub fn rich_marketplace::Host::micro_schemas(self, core::ops::range::RangeInclusive<u64>) -> Self
 pub fn rich_marketplace::Host::new<S: core::convert::Into<alloc::string::String>>(semver::Version, (u32, u32), impl core::iter::traits::collect::IntoIterator<Item = S>) -> Self
 pub fn rich_marketplace::Host::plugin_api(self, semver::Version) -> Self
 pub fn rich_marketplace::Host::theme_format(self, u64) -> Self
@@ -715,6 +717,7 @@ pub fn rich_marketplace::InstallDir::from_env() -> core::option::Option<rich_mar
 pub fn rich_marketplace::InstallDir::load(&self, &str) -> core::result::Result<alloc::vec::Vec<u8>, rich_marketplace::LockfileError>
 pub fn rich_marketplace::InstallDir::lockfile(&self) -> core::result::Result<rich_marketplace::Lockfile, rich_marketplace::LockfileError>
 pub fn rich_marketplace::InstallDir::lockfile_path(&self) -> std::path::PathBuf
+pub fn rich_marketplace::InstallDir::micro_packs(&self) -> core::result::Result<alloc::vec::Vec<std::path::PathBuf>, rich_marketplace::LockfileError>
 pub fn rich_marketplace::InstallDir::new(impl core::convert::Into<std::path::PathBuf>) -> Self
 pub fn rich_marketplace::InstallDir::remove(&self, &str) -> core::result::Result<rich_marketplace::LockEntry, rich_marketplace::LockfileError>
 pub fn rich_marketplace::InstallDir::root(&self) -> &std::path::Path
@@ -1165,6 +1168,7 @@ pub const rich_marketplace::LOCKFILE_NAME: &str
 pub const rich_marketplace::LOCKFILE_SCHEMA_VERSION: u64
 pub const rich_marketplace::MAX_RECOMMENDED_NOTE: usize
 pub const rich_marketplace::MICRO_SCHEMA_VERSION: u64
+pub const rich_marketplace::MICRO_SCHEMA_VERSIONS: core::ops::range::RangeInclusive<u64>
 pub const rich_marketplace::OFFICIAL_PREFIX: &str
 pub const rich_marketplace::THEME_FORMAT: u64
 pub trait rich_marketplace::ArtifactChecker
