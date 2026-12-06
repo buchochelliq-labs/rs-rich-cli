@@ -16,6 +16,30 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   (Cargo's caret holds them to `>=0.1.0, <0.2.0`), and `rs-rich` on PyPI
   is 0.1.0. `rab.yml` names the release 0.1.0.
 
+### Infrastructure: the MSRV policy (#966)
+
+The maintainer's decisions of 2026-12-06, written in
+[`docs/stability.md`](docs/stability.md#msrv). The value is unchanged: Rust
+1.90 for the stable set, 1.91 for `rs-rich-lumis` and the `lumis` features.
+
+- **One minimum for the stable set**, at most the latest stable Rust minus
+  six releases. Raising it is a minor release, never a patch, announced in a
+  `### Minimum Rust` line of the release's CHANGELOG section. 0.x crates and
+  the optional features that turn them on may need more only from a written
+  allowlist: today `rs-rich-lumis`, and the `lumis` feature of the CLI and
+  of rs-rich-py. lumis 0.17 (Rust 1.95) waits for Rust 1.101.
+- **CI's `msrv` job** passes `--locked`, checks the default features too,
+  and compiles the tests, examples and benches with every feature on 1.90
+  (`cargo test --no-run`); the doctests are compiled, and run, on it too.
+  The rest of the suite runs on stable only. No `-Z minimal-versions`.
+- **`scripts/check_msrv.py`** (the `release-tests` job) fails when a crate's
+  `rust-version`, rs-rich-py's included, differs from the workspace's other
+  than by the allowlist, or when a doc states an old number.
+- **`python.yml`'s new `msrv` job** checks rs-rich-py on 1.90, and its
+  `lumis` feature on 1.91, with its lockfile.
+- The install docs say `cargo install --locked rs-rich-cli`, and the
+  README's MSRV badge links to the policy.
+
 ### rs-rich: the 0.1.0 API review (#949)
 
 The maintainer's decisions of 2026-12-04 on core's public API, item by item.
