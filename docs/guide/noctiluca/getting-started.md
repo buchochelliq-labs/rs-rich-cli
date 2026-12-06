@@ -145,6 +145,21 @@ with Noctiluca, and the run's temporary profile is removed, so nothing of
 the session is left on disk unless you asked for a
 [kept profile](privacy.md#the-browser-profile).
 
+## The command line is a promise
+
+Every flag `noctiluca --help` lists, `noctiluca keys`, `noctiluca ls` and
+`noctiluca action` keep their meaning in every Noctiluca 1.x; new ones
+come in minors. So do the exit codes:
+
+| Code | Meaning |
+|---|---|
+| 0 | Done: the browser was quit, or the command did what it was asked |
+| 1 | It failed: no Chrome, a page that did not load in time for `--dump`, a refused `noctiluca action`, a file it could not read |
+| 2 | The command line is wrong (the usage follows the message) |
+
+`--split DIR` runs the same command line, less `--split`, in a new pane
+beside this one, and returns at once.
+
 ## Next
 
 - [Reading and moving around](reading.md): views, scrolling, link hints

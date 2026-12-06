@@ -461,7 +461,7 @@ pub fn opens(destination: &Destination, schemes: &[String]) -> Result<(), String
         .split_once(':')
         .map(|(scheme, _)| scheme.to_ascii_lowercase())
         .unwrap_or_default();
-    if OPEN_SCHEMES.contains(&scheme.as_str()) || schemes.iter().any(|s| *s == scheme) {
+    if OPEN_SCHEMES.contains(&scheme.as_str()) || schemes.contains(&scheme) {
         return Ok(());
     }
     Err(format!(

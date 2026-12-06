@@ -41,7 +41,7 @@ on passes `cargo clippy --all-targets --all-features -- -D warnings`
 | `rs-rich-interact` | 323 | 361 | 361 | `deny` since 0.1.0 (#957) |
 | `rs-rich-intuituive` | 316 | 337 | 337 | not yet |
 | `rs-rich-embed` | 28 | 33 | 0 | `deny` since 0.1.0 (#959) |
-| `noctiluca` | 301 | 301 | 301 | not yet |
+| `noctiluca` | 301 | 301 | 0 | `deny` since 0.1.0 (#961); most of the 301 went crate-private |
 | `rs-rich-acp` | 0 | 0 | 0 | `deny` (0.1.0, #960 item 22) |
 | `cornacai` | 0 | 0 | 0 | `warn` |
 
@@ -477,6 +477,15 @@ dependency. The table below is the groundwork's, before the review.
 | `vt100` | 0.16.2 | always | `vt100::screen::MouseProtocolMode` | `keys::mouse_bytes` |
 
 #### noctiluca
+
+**Decided (2026-12-06, #961 items 3 and 19):** every row is closed. `Engine`
+is sealed and the model, the control socket and the other modules that
+named `serde_json` are crate-private, so no foreign type is in the API:
+serde_json, image, toml, toml_edit, rs-rich, rs-rich-art, rs-rich-ext and
+libc are private, rs-rich-intuituive is public (`app::app` returns its
+`App`), and an rs-rich-embed major is a Noctiluca major. The crate docs'
+Dependencies and SemVer section says so, and `tests/dependencies.rs`
+classifies every dependency. The table below is the groundwork's.
 
 **Decided (2026-12-05, #954 item 1):** the `image` rows are closed:
 `pixel_view::{Screen::take, rgba}` take and give rs-rich-art's `Raster`;

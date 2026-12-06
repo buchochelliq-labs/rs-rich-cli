@@ -1008,6 +1008,94 @@ PTY terminals take the pipes' bounds; the session title is read typed.
 **Fuzzing:** `acp_route`, `acp_schema`, `acp_workspace` and
 `acp_transcript` targets.
 
+### Noctiluca: the 0.1.0 API review (#961)
+
+The maintainer's decisions of 2026-12-06 on Noctiluca's public API, item
+by item; every recommendation was taken. Nothing outside the crate used
+its library, so the breaks are the crate's own (each in
+`api/semver-breaks.toml`). Cornacai's test-only feature is renamed with
+Noctiluca's.
+
+**A binary with a small library** (items 1-5, 11):
+
+- The promise is the binary's: its flags, `noctiluca keys`, `ls` and
+  `action`, the exit codes (0, 1, 2), `config.toml` and `bookmarks.toml`,
+  the control socket's protocol, `--dump`'s output, and action and
+  adaptation rule ids (none renamed or removed in 1.x). What pages look
+  like is not promised.
+- The library is `app::{app, Options}`, `cdp::{ChromeBackend,
+  ChromeOptions, find_chrome}`, `dump::{read_page, dump, Format}`,
+  `model::{Page, Control, Choice, Check}`, `config::{Config, Destination,
+  View, Images, Preset, SendTo, Target}`, `bookmarks::{Bookmarks,
+  Bookmark}`, the `Engine` trait, `Error` and `stop_all`. The other 22
+  modules (the tab, layout, adaptations, the control socket, the terminal
+  hosts, `testing`, …) are crate-private; the binary lives in the library
+  (`src/cli.rs`), and the crate's tests reach the rest through a hidden
+  `__private` module, outside SemVer.
+- `Engine` is sealed and `Send`; `serde_json` is no longer in the API.
+- `Page` and `Control` are `#[non_exhaustive]` read views: `url`, `title`,
+  `truncated`, `text()`, `controls()`, `find()`; a control's `role()`,
+  `name`, `value`, `checked`, `disabled`, `href` and `options`.
+- `args::Dump` is `dump::Format`; `noctiluca::clean` and
+  `noctiluca::file_url` are gone from the root.
+
+**Options, records and errors** (items 15, 20-25):
+
+- `ChromeOptions` has private fields, `new(columns, rows)` and setters;
+  its `switches`, `quarantine` and `ChromeBackend::devtools()` are no
+  longer public. `app::Options` has `Default` and setters.
+- One `noctiluca::Error` (`NoBrowser`, `Sandbox`, `Browser`, `Timeout`,
+  `Config` with its line, `Io`), with `source()`, from
+  `ChromeBackend::start`, `read_page`, `Config::{load, parse}` and
+  `Bookmarks::load`. `io::Error: From<Error>`.
+- `Config` is opaque, with accessors and `warnings()`; `Bookmark` has
+  `new` and `keyword`. Enums and output records are `#[non_exhaustive]`.
+- `Debug` on every public type; `#![deny(missing_docs)]`; docs.rs metadata
+  without `avif`; a features table in the README.
+
+**Formats** (items 8-10):
+
+- The control socket's protocol is written down
+  (`docs/formats/noctiluca-control.md`): `info` says `"protocol": 1`, an
+  unknown verb says a newer version may know it, unknown argument keys are
+  ignored, and `tests/control.rs` pins the keys.
+- `--dump json` gains `"schema": 1` and `"truncated"`; its keys are
+  written down (`docs/formats/noctiluca-dump.md`) and pinned.
+- `config.toml` and `bookmarks.toml` are promised formats: 0.1's files are
+  golden (`tests/formats/`), and load with no warning in every 1.x.
+
+**Page text, agents and files** (items 12-14, 16-18):
+
+- Page text drops the invisible format characters, through rs-rich-ext's
+  one list (`control_picture`), and tag characters outside a subdivision
+  flag; joiners stay. Socket replies and Ctrl+G's line show any format
+  character left as `\u{…}`.
+- Ctrl+G sends one line with no line end, each page field single-quoted,
+  as a bracketed paste: tmux through a buffer and `paste-buffer -p`, kitty
+  on standard input with `--bracketed-paste=auto`, WezTerm as before.
+- The control socket's `open` takes `http`, `https`, `about:`, keywords
+  and searches; `[agent] schemes = [...]` names more. The address bar is
+  unchanged.
+- A kept profile with no data directory is refused; an absolute
+  `XDG_CONFIG_HOME` / `XDG_DATA_HOME` is honoured on every system, a move
+  said once. The crate docs and the config guide list the environment.
+- `# Limits`: the model keeps 20,000 controls and 2,000 media besides its
+  20,000 blocks, then marks the page truncated; `config.toml` is read up
+  to 1 MiB, `bookmarks.toml` up to 4 MiB and 10,000 bookmarks. Fuzz
+  targets `noctiluca_model`, `noctiluca_files` and `noctiluca_control`.
+- `app::app` stops its tab and ends its browser on SIGTERM, SIGHUP and
+  SIGQUIT while a session runs (intuiTUIve's handlers, live only then);
+  `stop_all` is at the root.
+
+**Features** (item 6): `fake-engine` is `__fake-engine`, and Cornacai's
+`fake-agent` is `__fake-agent`, test-only and outside SemVer; CI and the
+tapes follow.
+
+**Tests and records** (items 19, 26-30): `tests/auto_traits.rs`,
+`tests/dependencies.rs`, `tests/input_bounds.rs`, `tests/formats.rs`; the
+guides (library, agents, config, privacy), the threat model and AGENTS.md's
+graph follow.
+
 ### rs-rich-embed: the 0.1.0 API review (#959)
 
 The maintainer's decisions of 2026-12-06 on rs-rich-embed's public API, item

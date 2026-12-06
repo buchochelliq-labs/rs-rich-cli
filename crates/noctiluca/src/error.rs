@@ -9,6 +9,15 @@ use std::path::PathBuf;
 ///
 /// Each kind's message is written for the user. `io::Error: From<Error>`
 /// keeps `?` working in a function that returns `io::Result`.
+///
+/// ```
+/// use noctiluca::config::Config;
+///
+/// match Config::parse("[media]\nfps = = 3\n") {
+///     Err(noctiluca::Error::Config { line, .. }) => assert_eq!(line, Some(2)),
+///     other => panic!("{other:?}"),
+/// }
+/// ```
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum Error {

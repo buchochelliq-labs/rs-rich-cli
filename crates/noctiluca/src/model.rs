@@ -873,6 +873,7 @@ impl Shelf {
     /// cut at that edge, so an item past the screen counts as out of view
     /// (a page laid out wider than the terminal), and a page of it is
     /// what the screen shows.
+    #[must_use]
     pub fn clipped(&self, right: f64) -> Shelf {
         let mut shelf = self.clone();
         shelf.rect.width = (right.min(self.rect.right()) - self.rect.x).max(0.0);
@@ -972,6 +973,12 @@ pub struct Page {
 
 impl Page {
     /// Its controls, in reading order.
+    ///
+    /// ```
+    /// let page = noctiluca::model::Page::default();
+    /// assert!(page.controls().is_empty() && page.text().is_empty());
+    /// assert!(page.find("link", "Home").is_empty());
+    /// ```
     pub fn controls(&self) -> &[Control] {
         &self.controls
     }

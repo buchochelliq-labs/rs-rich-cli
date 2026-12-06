@@ -615,24 +615,28 @@ impl Config {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn with_adapt(mut self, adapt: Adapt) -> Config {
         self.adapt = adapt;
         self
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn with_transparent(mut self, on: bool) -> Config {
         self.transparent = on;
         self
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn with_bandwidth(mut self, bandwidth: Option<u64>) -> Config {
         self.bandwidth = bandwidth;
         self
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn with_fps(mut self, fps: u32) -> Config {
         self.fps = fps;
         self

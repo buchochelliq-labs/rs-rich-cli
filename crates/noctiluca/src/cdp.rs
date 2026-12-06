@@ -370,12 +370,14 @@ impl ChromeOptions {
     }
 
     /// The browser to run; else the one found ([`find_chrome`]).
+    #[must_use]
     pub fn binary(mut self, binary: impl Into<PathBuf>) -> ChromeOptions {
         self.binary = Some(binary.into());
         self
     }
 
     /// Let pages play sound. Off by default.
+    #[must_use]
     pub fn audio(mut self, on: bool) -> ChromeOptions {
         self.audio = on;
         self
@@ -384,12 +386,14 @@ impl ChromeOptions {
     /// A kept profile directory, opt-in (else a temporary one, removed when
     /// the browser ends). An existing directory that other users can enter,
     /// or that is not the user's, is refused.
+    #[must_use]
     pub fn profile(mut self, dir: impl Into<PathBuf>) -> ChromeOptions {
         self.profile = Some(dir.into());
         self
     }
 
     /// Turn the page's script off.
+    #[must_use]
     pub fn no_js(mut self, on: bool) -> ChromeOptions {
         self.no_js = on;
         self
@@ -397,6 +401,7 @@ impl ChromeOptions {
 
     /// Chrome's default background transparent, not white: where a page
     /// sets none, its captured pixels keep their alpha (`--transparent`).
+    #[must_use]
     pub fn transparent(mut self, on: bool) -> ChromeOptions {
         self.transparent = on;
         self
@@ -408,6 +413,7 @@ impl ChromeOptions {
     }
 
     /// `--ssh`'s switches.
+    #[must_use]
     pub(crate) fn switches(mut self, switches: Vec<String>) -> ChromeOptions {
         self.switches = switches;
         self

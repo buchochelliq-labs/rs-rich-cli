@@ -234,7 +234,6 @@ mod error;
 pub mod model;
 
 #[allow(missing_docs, missing_debug_implementations)]
-#[allow(missing_docs, missing_debug_implementations)]
 mod about;
 #[allow(missing_docs, missing_debug_implementations)]
 mod actions;
