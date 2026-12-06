@@ -52,9 +52,9 @@ vim = []
 crossterm = []
 # The termion backend (#677): `BackendKind::Termion`, Unix only (on other
 # platforms the feature compiles to nothing).
-termion = ["dep:termion"]
+termion = ["dep:termion", "dep:signal-hook"]
 # The termwiz backend (#678): `BackendKind::Termwiz`, on Unix and Windows.
-termwiz = ["dep:termwiz"]
+termwiz = ["dep:termwiz", "dep:signal-hook"]
 
 [[example]]
 name = "explore"
@@ -110,7 +110,7 @@ filedescriptor = "0.8"
 # The termion and termwiz backends' SIGWINCH pipes. The session's own
 # terminating-signal handlers are plain `sigaction`s through libc, installed
 # only while a session lives and put back after.
-signal-hook = "0.4"
+signal-hook = { version = "0.4", optional = true }
 # O_NONBLOCK, to open a file for its preview without blocking, and the
 # session's signal handlers (crossterm already depends on it).
 libc = "0.2"
@@ -131,6 +131,11 @@ tempfile = "3"
 # PTY tests: the terminal is restored after every way out.
 portable-pty = "0.9"
 vt100 = "0.16"
+
+[target.'cfg(unix)'.dev-dependencies]
+# PTY tests: an application's own SIGTERM handler, installed before a
+# session, still runs.
+signal-hook = "0.4"
 
 [package.metadata.docs.rs]
 # Show every API on docs.rs, each item badged with the feature it needs
