@@ -526,7 +526,7 @@ fn a_playing_video_partly_outside_the_applied_viewport_keeps_delivering_changed_
                 }
             }
             Ok(Update::Frame(frame)) if Some(frame.node) == node => {
-                frames.insert(hash(&frame.pixels.rgb()));
+                frames.insert(hash(frame.pixels.rgb()));
             }
             _ => {}
         }

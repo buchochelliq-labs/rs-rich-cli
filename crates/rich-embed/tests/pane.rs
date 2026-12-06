@@ -253,3 +253,64 @@ fn a_program_that_cannot_start_leaves_the_keys_to_the_app() {
         rows(&driver)
     );
 }
+
+/// Untrusted output, in any bytes, and pastes of any text: the pane never
+/// panics, keeps its size, and draws no control or invisible format
+/// character; what reaches the program from a paste holds no Esc inside its
+/// markers.
+#[test]
+fn any_output_and_any_paste_are_bounded_and_drawn_safely() {
+    let mut seed = 0x2545_f491_4f6c_dd1du64;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    // Bytes biased toward escapes, controls and format characters.
+    let pieces: [&[u8]; 12] = [
+        b"\x1b[",
+        b"\x1b]",
+        b"\x1b_G",
+        b"\x07",
+        b"\x1b\\",
+        b"\xe2\x80\xae",
+        b"\xe2\x80\x8b",
+        b"\xef\xbb\xbf",
+        "漢".as_bytes(),
+        b"\x9b",
+        b"?2004h",
+        b"201~",
+    ];
+    let host = ReplayHost::new().output("\x1b[?2004h");
+    let (mut driver, handle) = pane(host, 30, 6);
+    for _ in 0..300 {
+        let mut chunk = Vec::new();
+        for _ in 0..(next() % 24) {
+            match next() % 3 {
+                0 => chunk.extend_from_slice(pieces[(next() % pieces.len() as u64) as usize]),
+                1 => chunk.push((next() % 256) as u8),
+                _ => chunk.extend_from_slice(b"ab;1"),
+            }
+        }
+        handle.feed(&chunk);
+        let paste: String = String::from_utf8_lossy(&chunk).into_owned();
+        driver.event(Event::Paste(paste));
+        turn(&mut driver);
+        for row in driver.screen().plain() {
+            assert!(rich::cells::cell_len(&row) <= 30, "{row:?}");
+            assert!(
+                !row.chars().any(|c| c.is_control()
+                    || matches!(c, '\u{200b}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}')),
+                "{row:?}"
+            );
+        }
+    }
+    // Every paste reached the program wrapped, with no Esc inside.
+    let written = handle.take_written();
+    let text = String::from_utf8_lossy(&written);
+    for paste in text.split("\x1b[200~").skip(1) {
+        let inner = paste.split("\x1b[201~").next().unwrap();
+        assert!(!inner.contains('\x1b'), "{inner:?}");
+    }
+}
