@@ -2818,7 +2818,7 @@ impl core::marker::Unpin for rich_interact::Verdict
 impl core::marker::UnsafeUnpin for rich_interact::Verdict
 impl core::panic::unwind_safe::RefUnwindSafe for rich_interact::Verdict
 impl core::panic::unwind_safe::UnwindSafe for rich_interact::Verdict
-pub struct rich_interact::Answers(_)
+pub struct rich_interact::Answers(_, _)
 impl rich_interact::Answers
 pub fn rich_interact::Answers::flag(&self, &str) -> core::option::Option<bool>
 pub fn rich_interact::Answers::get(&self, &str) -> core::option::Option<&rich_interact::FormValue>
