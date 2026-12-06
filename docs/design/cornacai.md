@@ -47,9 +47,15 @@ passing the user's configured servers through on `session/new`.
 
 ACP version **1** (the protocol's single integer major version). The v2
 schema in the specification repository is still marked unstable; it is
-tracked, not implemented. `initialize` offers 1; an agent that answers with
-another version is refused with `Error::UnsupportedVersion`, and the app
-tells the user, as the spec asks.
+tracked, not implemented. `initialize` offers the newest version rs-rich-acp
+speaks; an answer outside `SUPPORTED_PROTOCOL_VERSIONS` (`1..=1`), or newer
+than the offer, is refused with `Error::UnsupportedVersion`, which carries
+the range, and the app tells the user, as the spec asks. Decided in #960
+item 1: a 1.x minor release of rs-rich-acp may add v2 beside v1 (in a
+module of its own) and widen the range; a v2 that cannot live beside v1's
+types is rs-rich-acp 2.0. The typed messages follow the schema at
+`SCHEMA_VERSION` (1.15.0); spec-unstable parts stay raw JSON or sit behind
+the `unstable` feature, outside SemVer.
 
 ## The crates
 
@@ -80,20 +86,39 @@ with it. It depends on nothing of ours (serde and serde_json only) and has
   runtime.
 - **The app implements `Client`:** `session_update`, `request_permission`
   (required), and the optional `read_text_file`, `write_text_file` and
-  `terminal/*` handlers, which answer "method not found" by default.
+  `terminal/*` handlers, which answer "method not found" by default. Each
+  handler gets a `RequestContext`: the request's id, and whether the agent
+  withdrew it (`$/cancel_request`) or the app cancelled the turn. A typed
+  handler added after 1.0 forwards to `ext_method` by default. A panic in
+  a callback is contained.
+- **Bounds** (#960 item 8): `ConnectionOptions` caps a message (64 MiB), a
+  log line (64 KiB) and the requests handled at once (64, one past it
+  answered "too many requests"); `fs::FsOptions` a read (16 MiB);
+  `TerminalOptions` the terminals (32) and their output (16 MiB). A
+  message the connection cannot use is a typed `ProtocolError`. Dropping a
+  connection does not block: a reaper thread ends the agent, the direct
+  child only (`Connection::pid` for a caller that ends a tree).
 - **Typed messages:** serde structs for the methods a first client needs
   (`initialize`, `authenticate`, `session/new`, `session/load`,
   `session/set_mode`, `session/prompt`, `session/cancel`, `session/update`
   and every agent-to-client method); anything else goes through
   `Connection::request` and `Client::ext_method` as raw JSON. Unknown
   fields are ignored (`_meta` among them, for now); unknown `sessionUpdate`,
-  content and tool-call-content variants arrive as `Unknown { kind, value }`
-  with the raw JSON; unknown strings in open enums (tool kinds, statuses,
-  stop reasons) are kept as `Unknown(String)`.
+  content, tool-call-content and MCP-server variants arrive as
+  `Unknown { kind, value }` with the raw JSON; unknown strings in open
+  enums (tool kinds, statuses, stop reasons) are kept as `Unknown(String)`;
+  one element of a list that does not fit its type is skipped alone and
+  reported. A kind that arrives as `Unknown` may be typed in a minor
+  release (`session_info_update` was, for 0.1.0).
 - **Helpers the app may use, not must:** `Workspace` (the root set and the
-  path checks below), `fs::read_text_file` and `fs::write_text_file` on it,
-  and `Terminals`, a process table for the `terminal/*` methods with the
-  spec's output byte limit and truncation on a character boundary.
+  path checks below, with what they do not cover written down),
+  `fs::read_text_file`, `fs::write_text_file` and `fs::write_text_file_if`
+  (written only if the file is still what was reviewed) on it, refusing
+  anything that is not a regular file, and `Terminals`, a process table for
+  the `terminal/*` methods with the spec's output byte limit (under a
+  ceiling) and truncation on a character boundary, each command in a
+  process group of its own on Unix. The crate docs say what it enforces
+  itself and what it leaves to the app.
 
 ### `cornacai` (`crates/cornacai`, phase 3)
 
@@ -271,8 +296,9 @@ without `auth.terminal`).
   build and test output; a PTY gives colour and interactive programs. Pipes
   by default; a PTY behind the `pty` setting since phase 4. Whether the
   PTY becomes the default is open.
-- **v2:** when the v2 schema goes stable, whether rs-rich-acp speaks both
-  (negotiating on `initialize`) or moves to v2 in a breaking release.
+- **v2:** decided (#960 item 1): a minor release may add v2 beside v1,
+  negotiated on `initialize`; a v2 that cannot live beside v1 is a major
+  release.
 - **Which agents are tested in CI:** none can run there without
   credentials. The transcripts are the CI tests; a real agent is run by hand
   before a release and noted in the pull request.

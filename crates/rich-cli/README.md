@@ -8,7 +8,7 @@ output for files, data and URLs, from the command line. Install it from
 crates.io with Cargo; the executable it installs is named `rich`:
 
 ```bash
-cargo install rs-rich-cli
+cargo install --locked rs-rich-cli
 rich --help
 rich --demo  # guided suite tour; Ctrl+C stops
 ```

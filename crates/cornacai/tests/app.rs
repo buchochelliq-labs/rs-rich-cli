@@ -388,6 +388,80 @@ fn a_hunk_by_hunk_review_writes_only_what_was_accepted() {
     finish(&mut driver, &handle);
 }
 
+/// A file changed by someone else while its edit was reviewed is not
+/// overwritten: the review was made against other text.
+#[test]
+fn a_file_changed_during_its_review_is_not_overwritten() {
+    let dir = workspace("changed");
+    std::fs::write(dir.join("a.txt"), "one\n").unwrap();
+    let transcript = format!(
+        "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n",
+        r#"{"client": {"method": "initialize"}}"#,
+        r#"{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}"#,
+        r#"{"client": {"method": "session/new"}}"#,
+        r#"{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "s"}}}"#,
+        r#"{"client": {"method": "session/prompt"}}"#,
+        serde_json::json!({"agent": {"jsonrpc": "2.0", "id": 9, "method": "fs/write_text_file",
+            "params": {"sessionId": "s", "path": "$WORKSPACE/a.txt", "content": "ONE\n"}}}),
+        r#"{"client": {"id": 9, "error": {"code": -32603}}}"#,
+        r#"{"agent": {"jsonrpc": "2.0", "id": 2, "result": {"stopReason": "end_turn"}}}"#,
+    );
+    let (mut driver, handle) = start_with(Options::new(
+        Launch::Replay {
+            transcript: Transcript::parse(&transcript).unwrap(),
+            timeout: Some(WAIT),
+        },
+        &dir,
+    ));
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Shout");
+    wait_for(&mut driver, "Review the edit", WAIT);
+    // The user edits the file elsewhere, then accepts the agent's edit.
+    std::fs::write(dir.join("a.txt"), "one, edited\n").unwrap();
+    driver.press("A y");
+    wait_for(&mut driver, "changed while the edit was reviewed", WAIT);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("a.txt")).unwrap(),
+        "one, edited\n"
+    );
+    finish(&mut driver, &handle);
+}
+
+/// A command prompt shows every variable the agent sets, and says when
+/// one changes which program runs.
+#[test]
+fn a_command_prompt_shows_its_environment() {
+    let dir = workspace("command-env");
+    let transcript = format!(
+        "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n",
+        r#"{"client": {"method": "initialize"}}"#,
+        r#"{"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}}"#,
+        r#"{"client": {"method": "session/new"}}"#,
+        r#"{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "s"}}}"#,
+        r#"{"client": {"method": "session/prompt"}}"#,
+        serde_json::json!({"agent": {"jsonrpc": "2.0", "id": 9, "method": "terminal/create",
+            "params": {"sessionId": "s", "command": "git", "args": ["status"],
+                "env": [{"name": "PATH", "value": "/tmp/bin"}]}}}),
+        r#"{"client": {"id": 9, "error": {"code": -32800}}}"#,
+        r#"{"agent": {"jsonrpc": "2.0", "id": 2, "result": {"stopReason": "end_turn"}}}"#,
+    );
+    let (mut driver, handle) = start_with(Options::new(
+        Launch::Replay {
+            transcript: Transcript::parse(&transcript).unwrap(),
+            timeout: Some(WAIT),
+        },
+        &dir,
+    ));
+    wait_for(&mut driver, "Prompt", WAIT);
+    send(&mut driver, "Status");
+    wait_for(&mut driver, "The agent wants to run a command", WAIT);
+    let text = screen(&driver);
+    assert!(text.contains("$ PATH=/tmp/bin git status"), "{text}");
+    assert!(text.contains("change which program runs"), "{text}");
+    driver.press("n");
+    finish(&mut driver, &handle);
+}
+
 /// Writing before any hunk is decided writes nothing: no hunk was
 /// accepted, so the write is refused and the file is left alone.
 #[test]

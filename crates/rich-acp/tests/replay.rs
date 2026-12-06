@@ -49,21 +49,20 @@ fn a_prompt_turn_streams_its_updates() {
         Some("Writes code")
     );
 
-    let prompt = PromptRequest {
-        session_id: session.session_id.clone(),
-        prompt: vec![
+    let prompt = PromptRequest::new(
+        session.session_id.clone(),
+        vec![
             ContentBlock::text("Can you analyze this code for potential issues?"),
-            ContentBlock::Resource(EmbeddedResource {
-                resource: ResourceContents::Text(TextResourceContents {
-                    uri: "file:///home/user/project/main.py".into(),
-                    text: "def process_data(items):\n    for item in items:\n        print(item)"
-                        .into(),
-                    mime_type: Some("text/x-python".into()),
-                }),
-                annotations: None,
-            }),
+            ContentBlock::Resource(EmbeddedResource::new(
+                TextResourceContents::new(
+                    "file:///home/user/project/main.py",
+                    "def process_data(items):\n    for item in items:\n        print(item)",
+                )
+                .mime_type("text/x-python")
+                .into(),
+            )),
         ],
-    };
+    );
     let done = agent.prompt(prompt).unwrap();
     assert_eq!(done.stop_reason, StopReason::EndTurn);
     replay.finish();
@@ -183,7 +182,7 @@ fn file_reads_and_writes_stay_in_the_workspace() {
     let capabilities = ClientCapabilities::none()
         .read_files(true)
         .write_files(true);
-    init(&agent, capabilities);
+    init(&agent, capabilities.clone());
     assert_eq!(agent.client_capabilities(), capabilities);
     let session = agent.new_session(NewSessionRequest::new(&dir)).unwrap();
     let done = agent
@@ -248,7 +247,7 @@ fn errors_from_the_agent() {
     let (agent, replay) = start(&fixture("errors.jsonl"), None, Arc::clone(&recorder));
     let init = init(&agent, ClientCapabilities::none());
     assert_eq!(init.auth_methods.len(), 2);
-    assert_eq!(init.auth_methods[1].kind.as_deref(), Some("terminal"));
+    assert!(init.auth_methods[1].in_terminal());
 
     let refused = agent.new_session(NewSessionRequest::new("/w")).unwrap_err();
     let Error::Rpc(rpc) = &refused else {
@@ -294,11 +293,7 @@ fn a_loaded_session_replays_its_history_before_the_answer() {
     let init = init(&agent, ClientCapabilities::none());
     assert!(init.agent_capabilities.load_session);
     let loaded = agent
-        .load_session(LoadSessionRequest {
-            session_id: "sess_kept".into(),
-            cwd: "/w".into(),
-            mcp_servers: Vec::new(),
-        })
+        .load_session(LoadSessionRequest::new("sess_kept", "/w"))
         .unwrap();
     assert_eq!(loaded.modes.unwrap().current_mode_id.as_str(), "ask");
     // Every update of the history has been handed over by the time
@@ -309,11 +304,7 @@ fn a_loaded_session_replays_its_history_before_the_answer() {
         if c.content.as_text() == Some("Earlier question")));
     assert_eq!(recorder.message_text(), "Earlier answer.");
     let gone = agent
-        .load_session(LoadSessionRequest {
-            session_id: "sess_gone".into(),
-            cwd: "/w".into(),
-            mcp_servers: Vec::new(),
-        })
+        .load_session(LoadSessionRequest::new("sess_gone", "/w"))
         .unwrap_err();
     assert!(
         matches!(&gone, Error::Rpc(e) if e.code == RpcError::RESOURCE_NOT_FOUND),
@@ -337,11 +328,7 @@ fn a_session_is_not_loaded_from_an_agent_that_cannot() {
             .load_session
     );
     let refused = agent
-        .load_session(LoadSessionRequest {
-            session_id: "sess".into(),
-            cwd: "/w".into(),
-            mcp_servers: Vec::new(),
-        })
+        .load_session(LoadSessionRequest::new("sess", "/w"))
         .unwrap_err();
     assert!(
         matches!(&refused, Error::Rpc(e) if e.code == RpcError::METHOD_NOT_FOUND),
@@ -362,11 +349,13 @@ fn an_unsupported_version_is_refused() {
         .unwrap_err();
     assert!(
         matches!(
-            error,
+            &error,
             Error::UnsupportedVersion {
                 offered: 1,
-                answered: 2
-            }
+                answered: 2,
+                supported,
+                ..
+            } if *supported == SUPPORTED_PROTOCOL_VERSIONS
         ),
         "{error}"
     );
@@ -392,24 +381,17 @@ fn terminals_run_inside_the_workspace() {
 #[test]
 fn terminal_output_holds_both_streams() {
     let dir = scratch("terminal-output");
-    let terminals = Terminals::new(Workspace::new(&dir).unwrap());
+    let terminals = Terminals::new(Workspace::new(&dir).unwrap(), TerminalOptions::default());
     let created = terminals
-        .create(&CreateTerminalRequest {
-            session_id: "s".into(),
-            command: "sh".into(),
-            args: vec![
-                "-c".into(),
-                "printf 'hello '; printf 'world' >&2; echo $ACP_TEST".into(),
-            ],
-            env: vec![EnvVariable::new("ACP_TEST", "set")],
-            ..CreateTerminalRequest::default()
-        })
+        .create(
+            &CreateTerminalRequest::new("s", "sh")
+                .args(["-c", "printf 'hello '; printf 'world' >&2; echo $ACP_TEST"])
+                .env(vec![EnvVariable::new("ACP_TEST", "set")]),
+        )
         .unwrap();
-    let request = TerminalRequest {
-        session_id: "s".into(),
-        terminal_id: created.terminal_id,
-    };
-    let exit = terminals.wait_for_exit(&request).unwrap();
+    let request = TerminalRequest::new("s", created.terminal_id);
+    let cx = RequestContext::new(1, "terminal/wait_for_exit");
+    let exit = terminals.wait_for_exit(&request, &cx).unwrap();
     assert_eq!(exit.exit_code, Some(0));
     let output = terminals.output(&request).unwrap();
     for part in ["hello", "world", "set"] {
@@ -552,7 +534,7 @@ fn a_control_call_times_out_but_a_prompt_waits() {
     }
     let errors = recorder.errors.lock().unwrap();
     assert!(
-        errors.iter().any(|e| e.contains("unknown request")),
+        errors.iter().any(|e| e.contains("no longer waited for")),
         "{errors:?}"
     );
 }
@@ -600,4 +582,41 @@ fn a_spawned_agent_that_exits_says_how() {
         thread::sleep(Duration::from_millis(10));
     }
     assert_eq!(*recorder.disconnects.lock().unwrap(), [0]);
+}
+
+/// Every recorded fixture is format 1 and must replay in every 1.x
+/// release (docs/formats/acp-transcript.md); here, that each still parses.
+#[test]
+fn every_fixture_parses_strictly() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let mut count = 0;
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|e| e == "jsonl") {
+            rich_acp::replay::Transcript::read(&path)
+                .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            count += 1;
+        }
+    }
+    assert_eq!(count, 10);
+}
+
+#[test]
+fn transcripts_are_strict() {
+    use rich_acp::replay::{ReplayErrorKind, Transcript};
+    let unknown = Transcript::parse("{\"note\": \"x\"}\n{\"pause\": 5}").unwrap_err();
+    assert_eq!(unknown.kind, ReplayErrorKind::UnknownStep);
+    assert_eq!(unknown.step.map(|s| s.get()), Some(2));
+    assert!(
+        unknown.to_string().contains("newer rs-rich-acp"),
+        "{unknown}"
+    );
+    let newer = Transcript::parse("{\"transcript\": 2}\n{\"note\": \"x\"}").unwrap_err();
+    assert_eq!(newer.kind, ReplayErrorKind::UnsupportedVersion);
+    let named = Transcript::parse("{\"transcript\": 1}\n{\"note\": \"x\"}").unwrap();
+    assert_eq!(named.len(), 1);
+    let shape = Transcript::parse("{\"quiet\": \"long\"}").unwrap_err();
+    assert_eq!(shape.kind, ReplayErrorKind::Malformed);
+    let two = Transcript::parse("{\"note\": \"x\", \"raw\": \"y\"}").unwrap_err();
+    assert_eq!(two.kind, ReplayErrorKind::Malformed);
 }

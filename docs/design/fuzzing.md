@@ -49,6 +49,10 @@ bounds are in `fuzz/src/lib.rs`.
 | `micro_package` | rs-rich-micro | a `.richmicro` archive (a package or a pack) read with the default limits, then every image of what loads read back as drawing reads it |
 | `micro_image` | rs-rich-micro | the image header reader (`image::sniff`), then a package image's decode under the package limits (`Pipeline::process_package_bytes`) |
 | `micro_markup` | rs-rich-micro | `:micro:` markup before parsing (`render_markup`) and after (`expand`) over the built-in library, then drawn |
+| `acp_route` | rs-rich-acp | lines from an agent through a connection's reader (small size and concurrency limits) to a client that answers at once; every request read must be answered once |
+| `acp_schema` | rs-rich-acp | each typed message read from JSON, written back and shown (a terminal request's command line, a tool call built from an update) |
+| `acp_workspace` | rs-rich-acp | `Workspace::check` on paths under a scratch root with a link out and a dangling link; an accepted path must lie under the root. `controls_execution` on the same |
+| `acp_transcript` | rs-rich-acp | the transcript parser (`replay::Transcript::parse`), then a variable replaced |
 
 Not reached, because they are crate-private: rs-rich-web's own message
 parser (`parse_message`) and HTTP request-head reader, and

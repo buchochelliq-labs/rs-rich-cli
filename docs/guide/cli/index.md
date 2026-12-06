@@ -14,7 +14,7 @@ has no Python dependency.
 ## Install
 
 ```bash
-cargo install rs-rich-cli     # installs a binary called `rich`
+cargo install --locked rs-rich-cli   # installs a binary called `rich`
 rich --version
 ```
 

@@ -298,8 +298,8 @@ impl Session {
             SessionUpdate::CurrentModeUpdate(mode) => {
                 self.mode.set(Some(mode.current_mode_id.0));
             }
-            SessionUpdate::Unknown { kind, value } if kind == "session_info_update" => {
-                if let Some(title) = value.get("title").and_then(|t| t.as_str()) {
+            SessionUpdate::SessionInfoUpdate(info) => {
+                if let Some(title) = &info.title {
                     self.title.set(clean(title).replace('\n', " "));
                 }
             }
@@ -312,11 +312,7 @@ impl Session {
         match self.tool(&update.tool_call_id.0) {
             Some(call) => call.update(|call| call.apply(update)),
             None => {
-                let mut call = ToolCall {
-                    tool_call_id: update.tool_call_id.clone(),
-                    ..ToolCall::default()
-                };
-                call.apply(update);
+                let call = ToolCall::from_update(update);
                 self.push(Entry::Tool {
                     call: signal(call),
                     open: signal(false),

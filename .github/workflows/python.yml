@@ -85,6 +85,43 @@ jobs:
       - run: cargo clippy --manifest-path crates/rich-py/Cargo.toml --all-targets -- -D warnings
       - run: cargo clippy --manifest-path crates/rich-py/Cargo.toml --all-targets --features mmdc -- -D warnings
 
+  # rs-rich-py's `rust-version` on exactly that toolchain, with the committed
+  # lockfile, and its `lumis` feature (the lumis wheel) on rs-rich-lumis's
+  # (docs/stability.md#msrv). Compiled only: the tests run on stable above.
+  # scripts/check_msrv.py (ci.yml) holds the value equal to the workspace's.
+  msrv:
+    name: rich-py on the minimum supported Rust version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read the declared minimums
+        id: msrv
+        run: |
+          version="$(grep -m1 '^rust-version' crates/rich-py/Cargo.toml | cut -d'"' -f2)"
+          lumis="$(grep -m1 '^rust-version' crates/rich-lumis/Cargo.toml | cut -d'"' -f2)"
+          echo "Declared MSRV: $version (lumis: $lumis)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "lumis=$lumis" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.msrv.outputs.version }}
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.msrv.outputs.lumis }}
+      # PyO3's build script needs a Python interpreter.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/rich-py
+      - name: Check rs-rich-py on its declared MSRV
+        run: |
+          cargo +${{ steps.msrv.outputs.version }} check --locked --manifest-path crates/rich-py/Cargo.toml --all-targets
+          cargo +${{ steps.msrv.outputs.version }} check --locked --manifest-path crates/rich-py/Cargo.toml --all-targets --features mmdc
+      - name: Check the lumis wheel's build on rs-rich-lumis's MSRV
+        run: cargo +${{ steps.msrv.outputs.lumis }} check --locked --manifest-path crates/rich-py/Cargo.toml --all-targets --features lumis
+
   compat:
     name: compatibility with rich 15.0.0 (Python ${{ matrix.python }})
     # Ubuntu 24.04, not ubuntu-latest: actions/setup-python has no CPython

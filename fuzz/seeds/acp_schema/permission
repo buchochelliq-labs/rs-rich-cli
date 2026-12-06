@@ -1,0 +1,1 @@
+{"sessionId": "s", "toolCall": {"toolCallId": "c", "title": "Run"}, "options": [{"optionId": "y", "name": "Yes", "kind": "allow_once"}]}

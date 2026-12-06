@@ -544,6 +544,9 @@ Each area has its page in [the guide](guide/ext/index.md).
 | the protocol | ACP version 1 over JSON-RPC on an agent's standard streams: `Connection`, typed messages, the `Client` trait; `authenticate` and `session/load` (refused unsent for an agent without `loadSession`) | 🟢 | `tests/replay.rs`, replaying `tests/fixtures/claude_agent.jsonl` (a real agent's turn, recorded on 2026-11-02) and `load.jsonl` |
 | the client's answers | `Workspace`, `fs` and `Terminals`, inside the session's roots, offered only when asked | 🟢 | `tests/replay.rs` and the unit tests |
 | the fake agent | `replay`: a recorded transcript replayed as the agent over in-process pipes, for testing clients | 🟢 | `tests/replay.rs` (its own tests run on it), the module's doctest |
+| the protocol promise (0.1.0, #960) | `SUPPORTED_PROTOCOL_VERSIONS`, `SCHEMA_VERSION`, the `unstable` feature; unknown fields ignored, `Unknown` variants kept, a list element that does not fit skipped alone; typed `ProtocolError`s | 🟢 | the schema unit tests, `tests/connection.rs`, `tests/dependencies.rs` |
+| bounds (0.1.0, #960) | `ConnectionOptions` (message size, log line, concurrent requests, a non-blocking drop), `RequestContext` and `$/cancel_request`, contained panics, duplicate ids refused; `FsOptions`, regular files only, `write_text_file_if`; `TerminalOptions`, a process group per command | 🟢 | `tests/connection.rs`, the `fs`, `terminals` and `workspace` unit tests, `tests/auto_traits.rs`; fuzz targets `acp_route`, `acp_schema`, `acp_workspace`, `acp_transcript` |
+| the transcript format (0.1.0, #960) | `docs/formats/acp-transcript.md`: strict, a format line, the ten fixtures replaying in every 1.x release | 🟢 | `tests/replay.rs` (`every_fixture_parses_strictly`, `transcripts_are_strict`) |
 
 ### cornacai
 

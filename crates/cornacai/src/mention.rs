@@ -121,22 +121,17 @@ pub fn prompt_request(session: SessionId, text: &str, cwd: &Path) -> PromptReque
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| mention.text.clone());
-        prompt.push(ContentBlock::ResourceLink(ResourceLink {
-            uri: file_uri(&mention.path),
-            name,
-            mime_type: None,
-            title: Some(mention.text.clone()),
-            description: None,
-            size: std::fs::metadata(&mention.path)
-                .ok()
-                .filter(|m| m.is_file())
-                .map(|m| m.len()),
-        }));
+        let mut link = ResourceLink::new(file_uri(&mention.path), name).title(&mention.text);
+        if let Some(size) = std::fs::metadata(&mention.path)
+            .ok()
+            .filter(|m| m.is_file())
+            .map(|m| m.len())
+        {
+            link = link.size(size);
+        }
+        prompt.push(ContentBlock::ResourceLink(link));
     }
-    PromptRequest {
-        session_id: session,
-        prompt,
-    }
+    PromptRequest::new(session, prompt)
 }
 
 #[cfg(test)]

@@ -1,0 +1,1 @@
+{"protocolVersion": 1, "agentCapabilities": {"loadSession": true, "promptCapabilities": {"image": true}}, "authMethods": [{"id": "a", "name": "A", "type": "terminal", "args": ["login"]}]}
