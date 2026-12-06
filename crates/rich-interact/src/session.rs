@@ -1,71 +1,3 @@
-//! The terminal session: raw mode, the alternate screen, mouse and paste
-//! modes, the kitty keyboard protocol, synchronized output, and their
-//! restoration on every way out (#489).
-//!
-//! Everything a [`Session`] turns on is recorded in a process-wide flag
-//! set, and undone by whichever comes first: [`Session::leave`], dropping
-//! the session (an early return, `?`), or a panic, through a hook installed
-//! on first use that restores the terminal before the panic message prints
-//! (a panic caught by [`catch_panic`], which the session survives, leaves
-//! it alone).
-//! Ctrl+C arrives as a key in raw mode, so it ends the event loop the
-//! ordinary way. Ctrl+Z (a key in raw mode) and SIGTSTP suspend: the
-//! terminal is given back, the process stops as the shell expects, and on
-//! `fg` the modes come back and the view repaints. [`Session::handoff`]
-//! gives the terminal to another program (`$EDITOR`, a pager) and takes it
-//! back.
-//!
-//! # What is restored, and when
-//!
-//! A written guarantee. What a session turned on (raw mode, the alternate
-//! screen and autowrap, mouse reporting and SGR-Pixels, bracketed paste,
-//! the kitty keyboard flags, the cursor's visibility, a synchronized update
-//! left open) is undone on each of these ways out, each covered by a PTY
-//! test:
-//!
-//! | way out | restored | then |
-//! |---|---|---|
-//! | [`Session::leave`], or the session dropped (an early return, `?`) | yes | the program goes on |
-//! | a panic nothing catches | yes, by a hook that chains to the one before it, also under `panic = "abort"` | the panic message prints |
-//! | Ctrl+C (a key in raw mode) | yes | the loop ends with [`Outcome::Interrupted`](crate::Outcome::Interrupted) |
-//! | SIGTERM, SIGHUP, SIGQUIT, SIGINT (Unix) | yes, on a thread of the session's | the default action, or the handler the application installed first; an ignored signal stays ignored |
-//! | Ctrl+Z, SIGTSTP (Unix) | yes, and the modes come back on `fg` | the process stops, or the application's handler runs |
-//! | [`Flow::Handoff`](crate::Flow::Handoff) | yes, for the other program | taken back and repainted when it exits |
-//!
-//! Not covered, because nothing can be or nothing is yet: SIGKILL and
-//! SIGSTOP; [`std::process::exit`] while a session lives (no unwinding,
-//! no hook: leave the session first); on Windows, the console's close and
-//! log-off events; and the cursor's shape (DECSCUSR), which this crate
-//! never sets but a caller may.
-//!
-//! The signal handlers are installed only while a session (or a line read
-//! without echo) lives, and the ones that were there before are put back
-//! when it ends. [`handle_signals`] turns them off process-wide, and
-//! [`SessionOptions::signals`] for one session. The panic hook is
-//! installed on the first session and kept: outside a session it only
-//! calls the hook that was there before it.
-//!
-//! A session drives the terminal with one library, its
-//! [`BackendKind`]: crossterm by default, or termion (#677) or termwiz
-//! (#678) behind their features. The library reads keys, the mouse and
-//! resizes, measures the terminal, and turns raw mode and the alternate
-//! screen on and off; what is turned on, and how it is given back on every
-//! way out above, is the same whichever it is.
-//!
-//! Where the terminal has synchronized output (DEC private mode 2026), each
-//! frame is written as one synchronized update: between `CSI ? 2026 h` and
-//! `CSI ? 2026 l`, so the terminal shows it whole, without tearing, and a
-//! screen reader that follows the cursor does not see it jump across each
-//! changed region. The terminal is asked in the start-up query that asks
-//! for the kitty keyboard protocol, so detecting it costs no extra wait;
-//! `RICH_SYNC_OUTPUT` and [`SessionOptions::synchronized_output`] override
-//! what it answers.
-//!
-//! The terminal's modes are process-wide, so only one session exists at a
-//! time: starting a second while the first is alive (a component that
-//! calls [`run`](crate::run) from inside another) fails with
-//! [`io::ErrorKind::ResourceBusy`] and changes nothing.
-
 #[cfg(target_arch = "wasm32")]
 use crate::crossterm_stub as crossterm;
 use std::cell::Cell;
@@ -1546,6 +1478,7 @@ impl fmt::Debug for Waker {
 }
 
 impl Waker {
+    /// A waker no read waits on yet.
     pub fn new() -> Waker {
         #[cfg(unix)]
         let pipe = std::os::unix::net::UnixStream::pair()
@@ -1659,6 +1592,13 @@ fn input_before_wake(
 
 /// Where the event loop reads events and writes paints: the terminal, or
 /// the [headless](crate::headless) driver.
+///
+/// Open: it is the seam for driving components from somewhere other than
+/// a terminal ([`Session`], [`Headless`](crate::headless::Headless),
+/// [`PushBackend`](crate::PushBackend), a test double of your own). A new
+/// method comes with a default body, in a minor.
+/// [`painted`](Backend::painted) is a test hook, which the headless driver
+/// records frames through.
 pub trait Backend {
     /// (columns, rows).
     fn size(&self) -> (u16, u16);
@@ -1781,6 +1721,76 @@ impl Input {
 /// The real terminal: keys from it, paints to standard output or standard
 /// error ([`SessionOptions::output`]), through the library
 /// [`SessionOptions::backend`] names.
+///
+/// # The session
+///
+/// The terminal session: raw mode, the alternate screen, mouse and paste
+/// modes, the kitty keyboard protocol, synchronized output, and their
+/// restoration on every way out (#489).
+///
+/// Everything a [`Session`] turns on is recorded in a process-wide flag
+/// set, and undone by whichever comes first: [`Session::leave`], dropping
+/// the session (an early return, `?`), or a panic, through a hook installed
+/// on first use that restores the terminal before the panic message prints
+/// (a panic caught by [`catch_panic`], which the session survives, leaves
+/// it alone).
+/// Ctrl+C arrives as a key in raw mode, so it ends the event loop the
+/// ordinary way. Ctrl+Z (a key in raw mode) and SIGTSTP suspend: the
+/// terminal is given back, the process stops as the shell expects, and on
+/// `fg` the modes come back and the view repaints. [`Session::handoff`]
+/// gives the terminal to another program (`$EDITOR`, a pager) and takes it
+/// back.
+///
+/// # What is restored, and when
+///
+/// A written guarantee. What a session turned on (raw mode, the alternate
+/// screen and autowrap, mouse reporting and SGR-Pixels, bracketed paste,
+/// the kitty keyboard flags, the cursor's visibility, a synchronized update
+/// left open) is undone on each of these ways out, each covered by a PTY
+/// test:
+///
+/// | way out | restored | then |
+/// |---|---|---|
+/// | [`Session::leave`], or the session dropped (an early return, `?`) | yes | the program goes on |
+/// | a panic nothing catches | yes, by a hook that chains to the one before it, also under `panic = "abort"` | the panic message prints |
+/// | Ctrl+C (a key in raw mode) | yes | the loop ends with [`Outcome::Interrupted`](crate::Outcome::Interrupted) |
+/// | SIGTERM, SIGHUP, SIGQUIT, SIGINT (Unix) | yes, on a thread of the session's | the default action, or the handler the application installed first; an ignored signal stays ignored |
+/// | Ctrl+Z, SIGTSTP (Unix) | yes, and the modes come back on `fg` | the process stops, or the application's handler runs |
+/// | [`Flow::Handoff`](crate::Flow::Handoff) | yes, for the other program | taken back and repainted when it exits |
+///
+/// Not covered, because nothing can be or nothing is yet: SIGKILL and
+/// SIGSTOP; [`std::process::exit`] while a session lives (no unwinding,
+/// no hook: leave the session first); on Windows, the console's close and
+/// log-off events; and the cursor's shape (DECSCUSR), which this crate
+/// never sets but a caller may.
+///
+/// The signal handlers are installed only while a session (or a line read
+/// without echo) lives, and the ones that were there before are put back
+/// when it ends. [`handle_signals`] turns them off process-wide, and
+/// [`SessionOptions::signals`] for one session. The panic hook is
+/// installed on the first session and kept: outside a session it only
+/// calls the hook that was there before it.
+///
+/// A session drives the terminal with one library, its
+/// [`BackendKind`]: crossterm by default, or termion (#677) or termwiz
+/// (#678) behind their features. The library reads keys, the mouse and
+/// resizes, measures the terminal, and turns raw mode and the alternate
+/// screen on and off; what is turned on, and how it is given back on every
+/// way out above, is the same whichever it is.
+///
+/// Where the terminal has synchronized output (DEC private mode 2026), each
+/// frame is written as one synchronized update: between `CSI ? 2026 h` and
+/// `CSI ? 2026 l`, so the terminal shows it whole, without tearing, and a
+/// screen reader that follows the cursor does not see it jump across each
+/// changed region. The terminal is asked in the start-up query that asks
+/// for the kitty keyboard protocol, so detecting it costs no extra wait;
+/// `RICH_SYNC_OUTPUT` and [`SessionOptions::synchronized_output`] override
+/// what it answers.
+///
+/// The terminal's modes are process-wide, so only one session exists at a
+/// time: starting a second while the first is alive (a component that
+/// calls [`run`](crate::run) from inside another) fails with
+/// [`io::ErrorKind::ResourceBusy`] and changes nothing.
 pub struct Session {
     options: SessionOptions,
     start: Instant,
@@ -2180,6 +2190,7 @@ impl Session {
         restore(true)
     }
 
+    /// The options it started with.
     pub fn options(&self) -> SessionOptions {
         self.options
     }
@@ -2387,6 +2398,12 @@ impl Backend for Session {
 
     fn take_resumed(&mut self) -> bool {
         RESUMED.swap(false, Ordering::SeqCst)
+    }
+}
+
+impl std::fmt::Debug for Session {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Session").finish_non_exhaustive()
     }
 }
 

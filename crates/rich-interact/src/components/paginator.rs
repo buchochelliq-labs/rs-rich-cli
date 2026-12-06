@@ -194,10 +194,12 @@ impl Paginator {
         moved
     }
 
+    /// Whether the first page is shown.
     pub fn on_first(&self) -> bool {
         self.page == 0
     }
 
+    /// Whether the last page is shown.
     pub fn on_last(&self) -> bool {
         self.page + 1 == self.pages
     }
@@ -429,5 +431,11 @@ impl Component for Paginator {
                 self.pages
             ))),
         }
+    }
+}
+
+impl std::fmt::Debug for Paginator {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Paginator").finish_non_exhaustive()
     }
 }

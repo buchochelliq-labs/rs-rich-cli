@@ -52,6 +52,7 @@ pub struct TextArea {
 }
 
 impl TextArea {
+    /// A text area asking `prompt`.
     pub fn new(prompt: impl Into<String>) -> TextArea {
         TextArea {
             prompt: prompt.into(),
@@ -164,6 +165,7 @@ impl TextArea {
         self
     }
 
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
     pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
@@ -483,6 +485,12 @@ impl Component for TextArea {
             Some(limit) => TextArea::truncate(&text, limit).to_string(),
             None => text,
         }))
+    }
+}
+
+impl std::fmt::Debug for TextArea {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TextArea").finish_non_exhaustive()
     }
 }
 

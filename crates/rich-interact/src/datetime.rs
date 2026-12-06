@@ -35,8 +35,11 @@ pub use crate::zone::{MAX_TZIF, Rules, Zone, ZoneError};
 /// A day of the proleptic Gregorian calendar. Months and days count from 1.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Date {
+    /// The year, 1 to 9999.
     pub year: i32,
+    /// The month, 1 to 12.
     pub month: u32,
+    /// The day of the month, 1 to 31.
     pub day: u32,
 }
 
@@ -64,6 +67,7 @@ fn unix_now() -> i64 {
 }
 
 impl Date {
+    /// The date `year`-`month`-`day`, as given (not checked against the calendar).
     pub const fn new(year: i32, month: u32, day: u32) -> Date {
         Date { year, month, day }
     }
@@ -230,8 +234,11 @@ impl FromStr for Date {
 /// A time of day, to the second: 00:00:00 to 23:59:59.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Time {
+    /// The hour, 0 to 23.
     pub hour: u32,
+    /// The minute, 0 to 59.
     pub minute: u32,
+    /// The second, 0 to 59.
     pub second: u32,
 }
 
@@ -241,6 +248,7 @@ impl Time {
     /// 23:59:59, the last time of a day.
     pub const LAST: Time = Time::new(23, 59, 59);
 
+    /// The time `hour`:`minute`:`second`, as given.
     pub const fn new(hour: u32, minute: u32, second: u32) -> Time {
         Time {
             hour,
@@ -360,11 +368,14 @@ impl FromStr for Time {
 /// A day and a time of day, without a time zone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DateTime {
+    /// The day.
     pub date: Date,
+    /// The time of day.
     pub time: Time,
 }
 
 impl DateTime {
+    /// `time` on `date`.
     pub const fn new(date: Date, time: Time) -> DateTime {
         DateTime { date, time }
     }

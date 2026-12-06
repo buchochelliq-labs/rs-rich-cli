@@ -56,8 +56,11 @@ pub enum Verdict {
     /// Not decided yet.
     #[default]
     Pending,
+    /// The item is approved.
     Approved,
+    /// The item is rejected.
     Rejected,
+    /// The item was left without a verdict.
     Skipped,
 }
 
@@ -137,9 +140,13 @@ impl std::fmt::Display for Verdict {
 pub struct Decision<T> {
     /// The item's index in the queue.
     pub index: usize,
+    /// The item's value.
     pub value: T,
+    /// The item's label, as shown.
     pub label: String,
+    /// What was decided.
     pub verdict: Verdict,
+    /// The reason given with the verdict, if any.
     pub reason: Option<String>,
 }
 
@@ -148,6 +155,7 @@ pub struct Decision<T> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ApprovalReport<T> {
+    /// One decision for each item, in the items' order.
     pub decisions: Vec<Decision<T>>,
 }
 
@@ -267,6 +275,7 @@ pub struct ApprovalQueue<T> {
 }
 
 impl<T> ApprovalQueue<T> {
+    /// A ApprovalQueue asking `prompt`, over `items`.
     pub fn new<I, V>(prompt: impl Into<String>, items: I) -> ApprovalQueue<T>
     where
         I: IntoIterator<Item = V>,
@@ -317,6 +326,7 @@ impl<T> ApprovalQueue<T> {
         self
     }
 
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
     pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
@@ -372,6 +382,7 @@ impl<T> ApprovalQueue<T> {
         self
     }
 
+    /// The items, in the order given.
     pub fn items(&self) -> &[Item<T>] {
         &self.items
     }
@@ -1010,6 +1021,12 @@ impl<T: Clone> Component for ApprovalQueue<T> {
 
     fn prompt(&mut self, io: &mut dyn LineIo) -> Result<Option<ApprovalReport<T>>, NotInteractive> {
         Ok(self.ask(io)?.map(|_| self.report()))
+    }
+}
+
+impl<T> std::fmt::Debug for ApprovalQueue<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ApprovalQueue").finish_non_exhaustive()
     }
 }
 

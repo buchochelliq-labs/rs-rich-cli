@@ -36,11 +36,13 @@ macro_rules! select_builders {
             self
         }
 
+        /// Show the focused item's preview, laid out as `layout`.
         pub fn preview(mut self, layout: PreviewLayout) -> Self {
             self.select = self.select.preview(layout);
             self
         }
 
+        /// Draw with `theme` instead of the default [`ComponentTheme`].
         pub fn theme(mut self, theme: ComponentTheme) -> Self {
             self.select = self.select.theme(theme);
             self
@@ -81,6 +83,7 @@ macro_rules! select_builders {
             self.select.action()
         }
 
+        /// The items, in the order given.
         pub fn items(&self) -> &[Item<T>] {
             self.select.items()
         }
@@ -912,7 +915,7 @@ pub fn tree_keymap() -> Keymap {
 /// and the cursor goes to the best match. With
 /// [`breadcrumbs`](Self::breadcrumbs) on, a line under the question shows
 /// the path to the focused node (#464). Ctrl+Y copies that path (the
-/// node's [`ActionTarget::value`](crate::ActionTarget::value)) to the
+/// node's [`ActionTarget::value`](crate::item::ActionTarget::value)) to the
 /// terminal's [clipboard](crate::clipboard).
 #[must_use = "a component does nothing until it is run or mounted"]
 pub struct TreeSelect<T> {
@@ -1410,4 +1413,16 @@ fn breadcrumb_line(path: &[&str], width: usize) -> Vec<Segment> {
         });
     }
     fit(line, room)
+}
+
+impl<T> std::fmt::Debug for TableSelect<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TableSelect").finish_non_exhaustive()
+    }
+}
+
+impl<T> std::fmt::Debug for TreeSelect<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TreeSelect").finish_non_exhaustive()
+    }
 }

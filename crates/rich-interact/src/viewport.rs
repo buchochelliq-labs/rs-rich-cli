@@ -48,6 +48,7 @@ impl Default for Viewport {
 }
 
 impl Viewport {
+    /// A viewport over `lines`.
     pub fn new(lines: Vec<Vec<Segment>>) -> Viewport {
         Viewport {
             scroll: ScrollState::new(lines.len()),
@@ -134,14 +135,17 @@ impl Viewport {
         self.scroll.set_len(self.lines.len() - self.stuck());
     }
 
+    /// The lines.
     pub fn lines(&self) -> &[Vec<Segment>] {
         &self.lines
     }
 
+    /// How many lines there are.
     pub fn len(&self) -> usize {
         self.lines.len()
     }
 
+    /// Whether there is no line.
     pub fn is_empty(&self) -> bool {
         self.lines.is_empty()
     }

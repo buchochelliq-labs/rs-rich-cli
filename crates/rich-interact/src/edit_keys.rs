@@ -435,6 +435,7 @@ pub fn perform(buffer: &mut Buffer, action: &str, act: Act) -> KeyOutcome {
 /// What a [`KeyMode`] sees with a key: the buffer, and how it is edited.
 #[non_exhaustive]
 pub struct ModeCx<'a> {
+    /// The buffer the mode works on.
     pub buffer: &'a mut Buffer,
     /// The text may change.
     pub editable: bool,
@@ -496,6 +497,12 @@ pub trait KeyMode: sealed::Sealed {
     /// Keys typed so far of a command not yet complete (`2d`), to show.
     fn pending(&self) -> Option<String> {
         None
+    }
+}
+
+impl<'a> std::fmt::Debug for ModeCx<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ModeCx").finish_non_exhaustive()
     }
 }
 

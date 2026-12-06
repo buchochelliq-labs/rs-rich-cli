@@ -70,10 +70,12 @@ pub struct JumpSource<T> {
     /// The most results the group shows while the search is over every
     /// source (default 5); narrowed to this source, all show.
     pub limit: usize,
+    /// The source's items.
     pub items: Vec<Item<T>>,
 }
 
 impl<T> JumpSource<T> {
+    /// A source called `id`, shown under `title`.
     pub fn new(id: impl Into<String>, title: impl Into<String>) -> JumpSource<T> {
         JumpSource {
             id: id.into(),
@@ -98,12 +100,14 @@ impl<T> JumpSource<T> {
         self
     }
 
+    /// Add `item`.
     #[must_use]
     pub fn item(mut self, item: impl Into<Item<T>>) -> Self {
         self.items.push(item.into());
         self
     }
 
+    /// Add `items`.
     #[must_use]
     pub fn items<I, V>(mut self, items: I) -> Self
     where
@@ -120,8 +124,11 @@ impl<T> JumpSource<T> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct JumpHit {
+    /// The item's index in its source.
     pub item: usize,
+    /// How well it matched: higher is better.
     pub score: i64,
+    /// The characters of its label that matched.
     pub positions: Vec<usize>,
 }
 
@@ -141,6 +148,7 @@ pub struct JumpGroup {
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct JumpIndex<T> {
+    /// The sources, in the order shown.
     pub sources: Vec<JumpSource<T>>,
 }
 
@@ -153,10 +161,12 @@ impl<T> Default for JumpIndex<T> {
 }
 
 impl<T> JumpIndex<T> {
+    /// An index with no source.
     pub fn new() -> JumpIndex<T> {
         JumpIndex::default()
     }
 
+    /// Add `source`.
     #[must_use]
     pub fn source(mut self, source: JumpSource<T>) -> Self {
         self.sources.push(source);
@@ -235,7 +245,9 @@ pub struct Jumped<T> {
     pub source: String,
     /// The item's index in its source.
     pub index: usize,
+    /// The item's label, as shown.
     pub label: String,
+    /// The item's value.
     pub value: T,
 }
 
@@ -296,6 +308,7 @@ pub struct Jump<T> {
 }
 
 impl<T> Jump<T> {
+    /// A jump box asking `prompt`, with no source yet.
     pub fn new(prompt: impl Into<String>) -> Jump<T> {
         Jump {
             prompt: prompt.into(),
@@ -345,6 +358,7 @@ impl<T> Jump<T> {
         self
     }
 
+    /// Show the focused item's preview, laid out as `layout`.
     pub fn preview(mut self, layout: PreviewLayout) -> Self {
         self.preview = layout;
         self
@@ -356,6 +370,7 @@ impl<T> Jump<T> {
         self
     }
 
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
     pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
@@ -378,6 +393,7 @@ impl<T> Jump<T> {
         self
     }
 
+    /// The sources it searches.
     pub fn search_index(&self) -> &JumpIndex<T> {
         &self.index
     }
@@ -856,6 +872,12 @@ impl<T: Clone> Component for Jump<T> {
                 line.trim()
             ))),
         }
+    }
+}
+
+impl<T> std::fmt::Debug for Jump<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Jump").finish_non_exhaustive()
     }
 }
 

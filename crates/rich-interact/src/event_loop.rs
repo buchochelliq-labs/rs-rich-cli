@@ -1,14 +1,3 @@
-//! The event loop, and the blocking [`run`] built on it.
-//!
-//! An [`EventLoop`] runs one or more mounted components at once: it renders
-//! them stacked, paints only what changed, waits for the next event, tick or
-//! timer, and routes keys to the first component still running and mouse
-//! events to the running component under the pointer. It is kept minimal on
-//! purpose (events, timers, repaint on change) so the intuiTUIve track can
-//! grow a component tree, reactive state and focus routing on top of it
-//! rather than beside it. [`run`] is the loop with one component, so a
-//! component behaves the same under both.
-
 use std::cell::RefCell;
 use std::fmt;
 use std::io;
@@ -226,8 +215,20 @@ struct Timer<'a> {
     callback: Box<dyn FnMut() -> bool + 'a>,
 }
 
-/// Runs mounted components until every one has finished. See the
-/// [module docs](self).
+/// Runs mounted components until every one has finished.
+///
+/// # The event loop
+///
+/// The event loop, and the blocking [`run`] built on it.
+///
+/// An [`EventLoop`] runs one or more mounted components at once: it renders
+/// them stacked, paints only what changed, waits for the next event, tick or
+/// timer, and routes keys to the first component still running and mouse
+/// events to the running component under the pointer. It is kept minimal on
+/// purpose (events, timers, repaint on change) so the intuiTUIve track can
+/// grow a component tree, reactive state and focus routing on top of it
+/// rather than beside it. [`run`] is the loop with one component, so a
+/// component behaves the same under both.
 pub struct EventLoop<'a> {
     backend: Box<dyn Backend + 'a>,
     options: LoopOptions,
@@ -250,6 +251,7 @@ pub struct EventLoop<'a> {
 }
 
 impl<'a> EventLoop<'a> {
+    /// A loop on `backend`, painting with `options`.
     pub fn new(backend: impl Backend + 'a, options: LoopOptions) -> EventLoop<'a> {
         let size = backend.size();
         // Pinned unless the caller says otherwise, so headless output is
@@ -943,4 +945,16 @@ fn link_at(line: &[Segment], column: usize) -> Option<String> {
         at += width;
     }
     None
+}
+
+impl<'a> std::fmt::Debug for EventLoop<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EventLoop").finish_non_exhaustive()
+    }
+}
+
+impl<T> std::fmt::Debug for Handle<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Handle").finish_non_exhaustive()
+    }
 }

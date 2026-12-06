@@ -1,16 +1,3 @@
-//! The component contract: one event in, one view out.
-//!
-//! [`Component`] is the Rust API: a typed output, a hand-off to another
-//! program, and the degraded line form ([`Component::prompt`]).
-//! rs-rich-plugin-api's `PluginComponent` is the plugin ABI's string
-//! contract, `Send + Sync`. The two stay apart on purpose, and
-//! [`PluginView`](crate::PluginView) is the one bridge between them (a
-//! test pins its event and flow mapping). [`View`] and [`Context`] have
-//! the shape of plugin-api's `ComponentView` and `ComponentContext`.
-//!
-//! `Component` is open: a new method comes with a default body, in a
-//! minor.
-
 use std::fmt;
 use std::time::Duration;
 
@@ -156,6 +143,21 @@ impl<'a> Context<'a> {
 /// time and renders its state. The same component runs under
 /// [`run`](crate::run) and in an [`EventLoop`](crate::EventLoop), and in the
 /// [headless](crate::headless) driver for tests.
+///
+/// # Two component traits
+///
+/// The component contract: one event in, one view out.
+///
+/// [`Component`] is the Rust API: a typed output, a hand-off to another
+/// program, and the degraded line form ([`Component::prompt`]).
+/// rs-rich-plugin-api's `PluginComponent` is the plugin ABI's string
+/// contract, `Send + Sync`. The two stay apart on purpose, and
+/// [`PluginView`](crate::PluginView) is the one bridge between them (a
+/// test pins its event and flow mapping). [`View`] and [`Context`] have
+/// the shape of plugin-api's `ComponentView` and `ComponentContext`.
+///
+/// `Component` is open: a new method comes with a default body, in a
+/// minor.
 pub trait Component {
     /// What the component answers with.
     type Output;

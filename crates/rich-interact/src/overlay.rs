@@ -104,6 +104,7 @@ pub struct Command {
 }
 
 impl Command {
+    /// A command `id`, shown as `label`.
     pub fn new(id: impl Into<String>, label: impl Into<String>) -> Command {
         Command {
             id: id.into(),
@@ -116,6 +117,7 @@ impl Command {
         }
     }
 
+    /// List it under `category`.
     pub fn category(mut self, category: impl Into<String>) -> Self {
         self.category = category.into();
         self
@@ -203,6 +205,7 @@ pub struct Palette {
 }
 
 impl Palette {
+    /// A palette of `commands`.
     pub fn new(commands: impl IntoIterator<Item = Command>) -> Palette {
         let mut palette = Palette {
             commands: commands.into_iter().collect(),
@@ -253,6 +256,7 @@ impl Palette {
         cell_len(category) + self.icon(category).map_or(0, |icon| kit::width(icon) + 1)
     }
 
+    /// Add `command`.
     pub fn command(mut self, command: Command) -> Self {
         self.commands.push(command);
         self.relist();
@@ -296,6 +300,7 @@ impl Palette {
         self
     }
 
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
     pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
@@ -631,6 +636,7 @@ impl Help {
         Help::from_bindings(keymap.bindings())
     }
 
+    /// A help overlay listing `bindings`.
     pub fn from_bindings(bindings: impl IntoIterator<Item = Binding>) -> Help {
         let bindings: Vec<Binding> = bindings
             .into_iter()
@@ -664,11 +670,13 @@ impl Help {
         self
     }
 
+    /// Title it `prompt`.
     pub fn prompt(mut self, prompt: impl Into<String>) -> Self {
         self.prompt = prompt.into();
         self
     }
 
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
     pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
@@ -1120,10 +1128,12 @@ pub struct Shortcuts {
 }
 
 impl Shortcuts {
+    /// A shortcut sheet of `keymap`'s bindings.
     pub fn new(keymap: &Keymap) -> Shortcuts {
         Shortcuts::from_bindings(keymap.bindings())
     }
 
+    /// A shortcut sheet of `bindings`.
     pub fn from_bindings(bindings: impl IntoIterator<Item = Binding>) -> Shortcuts {
         Shortcuts {
             bindings: bindings
@@ -1134,6 +1144,7 @@ impl Shortcuts {
         }
     }
 
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
     #[must_use]
     pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
@@ -1243,6 +1254,7 @@ pub struct Menu {
 }
 
 impl Menu {
+    /// A menu of `actions` on `target`.
     pub fn new(actions: Vec<Action>, target: ActionTarget) -> Menu {
         Menu {
             menu: ActionMenu::new(actions, Key::ctrl('k')),
@@ -1257,15 +1269,18 @@ impl Menu {
         self
     }
 
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
     pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }
 
+    /// What the actions run on.
     pub fn target(&self) -> &ActionTarget {
         &self.target
     }
 
+    /// The menu's state.
     pub fn menu(&self) -> &ActionMenu {
         &self.menu
     }
@@ -1362,6 +1377,7 @@ pub struct Overlays<'a, M> {
 }
 
 impl<'a, M: 'a> Overlays<'a, M> {
+    /// `component` with the overlays wired in.
     pub fn new(component: impl Component<Output = M> + 'a) -> Overlays<'a, M> {
         Overlays {
             layers: Layers::new(component),
@@ -1457,6 +1473,7 @@ impl<'a, M: 'a> Overlays<'a, M> {
         self
     }
 
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
     pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
@@ -1472,6 +1489,7 @@ impl<'a, M: 'a> Overlays<'a, M> {
         &self.layers
     }
 
+    /// The layers, to add one of your own.
     pub fn layers_mut(&mut self) -> &mut Layers<'a, M> {
         &mut self.layers
     }
@@ -1486,6 +1504,7 @@ impl<'a, M: 'a> Overlays<'a, M> {
         self.layers.base()
     }
 
+    /// The status bar, if one was added.
     pub fn status(&self) -> Option<&StatusBar<M>> {
         self.status.as_ref()
     }
@@ -1773,6 +1792,36 @@ impl<'a, M: 'a> Component for Overlays<'a, M> {
 
     fn prompt(&mut self, io: &mut dyn LineIo) -> Result<Option<M>, NotInteractive> {
         self.layers.prompt(io)
+    }
+}
+
+impl std::fmt::Debug for Shortcuts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Shortcuts").finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for Menu {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Menu").finish_non_exhaustive()
+    }
+}
+
+impl<'a, M> std::fmt::Debug for Overlays<'a, M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Overlays").finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for Palette {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Palette").finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for Help {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Help").finish_non_exhaustive()
     }
 }
 

@@ -12,20 +12,24 @@
 //! Views are painted through [`rich_ext::frame::Frame::diff`], cell by cell,
 //! so an idle loop writes nothing. Around them:
 //!
-//! - [`session`]: raw mode, the alternate screen, mouse and paste, restored
-//!   on every way out, including a panic, Ctrl+C and a hand-off to another
-//!   program (#489), driven by crossterm, or by termion or termwiz behind
-//!   the features of those names ([`BackendKind`]), and each frame written
-//!   as one synchronized update where the terminal has it;
-//! - [`event`]: keys, mouse, resizes and pastes, from whichever drives the
-//!   terminal;
+//! - the session ([`Session`], [`SessionOptions`]): raw mode, the alternate
+//!   screen, mouse and paste, restored on every way out, including a panic,
+//!   Ctrl+C, a terminating signal and a hand-off to another program (#489),
+//!   driven by crossterm, or by termion or termwiz behind the features of
+//!   those names ([`BackendKind`]), and each frame written as one
+//!   synchronized update where the terminal has it; [`Session`]'s docs hold
+//!   the restoration guarantee;
+//! - the event model ([`Event`], [`Key`], [`Mouse`]): keys, mouse, resizes
+//!   and pastes, from whichever drives the terminal; [`Key`]'s docs hold
+//!   the key-name grammar;
 //! - [`viewport`]: a scrollable window over rendered lines (#495);
 //! - [`item`]: one item model behind every picker (#452);
-//! - [`policy`]: with no terminal, under CI or with `TERM=dumb`, a
-//!   component asks line by line, returns its default, or fails, as the
-//!   caller chooses, and never blocks on a pipe (#492);
+//! - the policy ([`Policy`], [`Fallback`]): with no terminal, under CI or
+//!   with `TERM=dumb`, a component asks line by line, returns its default,
+//!   or fails, as the caller chooses, and never blocks on a pipe (#492);
+//!   see [Without a terminal](#without-a-terminal);
 //! - [`headless`]: scripted events in, frames out, for tests;
-//! - [`components`]: [`Select`], [`MultiSelect`], [`TableSelect`],
+//! - the components: [`Select`], [`MultiSelect`], [`TableSelect`],
 //!   [`TreeSelect`], [`Input`], [`TextArea`], [`Confirm`], [`Form`],
 //!   [`Pager`], [`Paginator`], [`FilePicker`], [`ColorPicker`], [`AssetPicker`],
 //!   [`ThemePicker`], [`Reorder`] (#720), and [`DatePicker`],
@@ -40,24 +44,27 @@
 //!   takes it.
 //!
 //! Components compose (0.0.14): [`compose`] has containers that are
-//! components themselves ([`Column`], [`Row`], [`Stack`], [`Split`],
-//! [`Tabs`], [`Layers`]), with focus, routing and bubbling
+//! components themselves ([`Column`](compose::Column),
+//! [`Row`](compose::Row), [`Stack`](compose::Stack),
+//! [`Split`](compose::Split), [`Tabs`](compose::Tabs),
+//! [`Layers`](compose::Layers)), with focus, routing and bubbling
 //! ([`Flow::Ignored`]); [`kit`] has the line helpers and state types the
 //! built-ins are made of; and [`keymap`] declares, rebinds and lists every
 //! component's keys. On top of those, [`overlay`] has a command palette, a
 //! help overlay, a shortcut sheet and an action menu read from the keymap,
-//! and [`chrome`] a status bar and breadcrumbs; [`Overlays`] wires them all
-//! into any component.
+//! and [`chrome`] a status bar and breadcrumbs;
+//! [`Overlays`](overlay::Overlays) wires them all into any component.
 //!
 //! Mouse support (#476) is opt-in per component ([`Component::mouse`]):
 //! clicks, drags and the wheel arrive in the component's own coordinates, a
 //! click on a hyperlink arrives as [`Event::Link`], and the border beside a
 //! preview drags. Actions (#491) attach to list items, table rows, tree
-//! nodes and file entries through [`Actions`] and an [`ActionTarget`], and
-//! open in a modal menu (Ctrl+K); a region takes actions too, through
-//! [`Overlays::actions`]; plugins register them through
-//! `rs-rich-plugin-api`. Plugins register whole components too, and
-//! [`PluginView`] mounts one by name beside the built-ins ([`plugin`]).
+//! nodes and file entries through [`Actions`](item::Actions) and an
+//! [`ActionTarget`](item::ActionTarget), and open in a modal menu
+//! (Ctrl+K); a region takes actions too, through
+//! [`Overlays::actions`](overlay::Overlays::actions); plugins register them
+//! through `rs-rich-plugin-api`. Plugins register whole components too, and
+//! [`PluginView`] mounts one by name beside the built-ins.
 //!
 //! ```
 //! use rich_interact::{headless, Component, Context, Event, Flow, KeyCode, Outcome, View};
@@ -85,10 +92,172 @@
 //! assert_eq!(outcome.unwrap(), Outcome::Done(2));
 //! assert_eq!(record.last_frame(), "count: 2");
 //! ```
+//!
+//! # Features
+//!
+//! | feature | default | what it adds |
+//! |---|---|---|
+//! | `syntax` | yes | syntect: the file picker's code previews, and rs-rich-ext's `syntax` and `markdown` (the same meaning as there and in intuiTUIve). An app built for a browser turns it off. |
+//! | `data` | | [`DataExplorer`], on rs-rich-ext's `data` layer |
+//! | `micro` | | micro assets: `AssetKind::Micro` and `StatusItem::micro`; rs-rich-micro's types are public under it, and follow its major |
+//! | `vim` | | [`vim::Vim`], a Vim preset for the text editors (the same name in intuiTUIve) |
+//! | `termion` | | the termion backend ([`BackendKind::Termion`], Unix only) |
+//! | `termwiz` | | the termwiz backend ([`BackendKind::Termwiz`]) |
+//! | `crossterm` | | interop, opt-in: `from_crossterm` and `from_crossterm_kitty`, for a host that reads the terminal with crossterm itself; they follow crossterm 0.29 |
+//!
+//! The backend features select a backend only: their libraries' types are
+//! not in the API.
+//!
+//! # Dependencies and SemVer
+//!
+//! rs-rich, rs-rich-ext and, through rs-rich-ext's `plugin` re-export,
+//! rs-rich-plugin-api are public dependencies: a major of any of them is a
+//! major of this crate. rs-rich-micro is public under `micro`, and
+//! crossterm under `crossterm`. fancy-regex, termion, termwiz,
+//! filedescriptor, signal-hook, libc and windows-sys are private.
+//! Downstream, rs-rich-intuituive re-exports this crate whole as
+//! `interact`, so a major here is a major of rs-rich-intuituive, and
+//! through it of rs-rich-embed and Noctiluca. `tests/dependencies.rs` pins
+//! both.
+//!
+//! # What is promised
+//!
+//! For 1.x: the components' keys and keymap ids ([`keymap`]: an id leaves
+//! only in a major, a default key is only added to in a minor), their
+//! outputs, their degraded line forms' questions and answers, the
+//! non-terminal contract below, the key-name grammar ([`Key`]), the
+//! overrides format ([`keymap::Overrides::parse`]), the date grammar
+//! ([`dates`]), the `vim` feature's command list ([`vim`]), the environment
+//! variables below and the terminal's restoration ([`Session`]).
+//!
+//! **What the components look like is not promised.** The cells a built-in
+//! draws (layout, glyphs, colours, hint text) may change in any minor; they
+//! are deterministic within a version. A test that compares
+//! [`headless::Record::last_frame`] with fixed text will need updating on a
+//! minor: assert on outcomes where you can.
+//!
+//! [`Component`], [`Backend`] and [`LineIo`] are open: a new method comes
+//! with a default body, in a minor. [`compose::ComponentExt`] and
+//! [`edit_keys::KeyMode`] are sealed. Enums and most structs are
+//! `#[non_exhaustive]` (not [`caret::CaretShape`], [`compose::Axis`] and
+//! [`FileMode`], which are complete); [`Flow`] and [`Outcome`] can grow, and
+//! the event loop and the containers treat an unknown [`Flow`] as
+//! [`Flow::Continue`].
+//!
+//! # Without a terminal
+//!
+//! The contract `rich`'s interactive commands build on (#964).
+//! [`run`] decides with [`Policy::detect_for`], in this order:
+//!
+//! 1. [`Policy::interactive`] is `Some(false)`: [`Reason::Requested`];
+//! 2. standard input is not a terminal ([`Reason::StdinNotTerminal`]), or,
+//!    with [`Policy::tty_keys`], there is no controlling terminal either
+//!    ([`Reason::NoTerminal`]): keys are never read from a pipe;
+//! 3. the stream painted to is not a terminal
+//!    ([`Reason::StdoutNotTerminal`], [`Reason::StderrNotTerminal`]);
+//! 4. [`Policy::interactive`] is `Some(true)`: interactive;
+//! 5. `TERM=dumb`: [`Reason::DumbTerminal`];
+//! 6. `CI` set and not empty, `0` or `false`: [`Reason::Ci`];
+//! 7. `RICH_A11Y` names `screen-reader`: [`Reason::ScreenReader`];
+//! 8. otherwise interactive.
+//!
+//! Not interactive, no control sequence is written, and [`Fallback`]
+//! decides: [`Fallback::Prompt`] asks line by line through
+//! [`Component::prompt`] (prompts on standard error, answers from standard
+//! input, a pager's or log view's content on standard output through
+//! [`LineIo::output`]), and a component with no line form answers with its
+//! default; [`Fallback::Default`] answers with
+//! [`Component::default_value`]; [`Fallback::Error`] fails with
+//! [`NotInteractive::Terminal`]. A prompt whose input ends with no answer
+//! and no default fails with [`NotInteractive::NoDefault`]; Ctrl+C at a
+//! hidden prompt is [`Outcome::Interrupted`]. The CLI maps these to its
+//! exit codes 1, 3 and 130.
+//!
+//! # Environment
+//!
+//! The names and the values listed hold for 1.x; new values may be added;
+//! a value not listed is ignored.
+//!
+//! | variable | read by | values |
+//! |---|---|---|
+//! | `CI` | [`Policy`] | set and not empty, `0` or `false`: not interactive |
+//! | `TERM` | [`Policy`] | `dumb`: not interactive |
+//! | `RICH_A11Y` | [`Policy`], animation | a comma list; `screen-reader`: line prompts; the other items as rs-rich-ext's accessibility policy reads them |
+//! | `NO_COLOR` | [`LoopOptions::default`] | set and not empty: no colour |
+//! | `RICH_SYNC_OUTPUT` ([`SYNC_OUTPUT_ENV`]) | [`Session`] | `0` off, `1` on: synchronized updates |
+//! | `RICH_PIXEL_MOUSE` ([`PIXEL_MOUSE_ENV`]) | [`Session`] | `0`: no pixel mouse reports |
+//! | `RICH_ANIMATION` | [`chrome`] | as rs-rich-ext reads it |
+//! | `RICH_CLIPBOARD` | [`clipboard`] | `1` forces OSC 52 on, `0` off |
+//! | `TZ`, `TZDIR` | [`datetime::Zone::Local`] | a POSIX rule, `:name` or a zone name; the zoneinfo directory |
+//!
+//! # Limits
+//!
+//! | what | bound |
+//! |---|---|
+//! | a paste ([`Event::Paste`]) | [`MAX_PASTE`] (16 MiB), cut at a character boundary |
+//! | a clipboard copy | rs-rich-ext's `clipboard::MAX_BYTES` |
+//! | [`LogView`] | 200,000 records kept |
+//! | [`FilePicker`] | 50,000 entries listed; a preview reads 64 KiB or 200 lines |
+//! | a fuzzy match | a greedy alignment past 2^20 table cells ([`fuzzy`]) |
+//! | a TZif file ([`datetime::Zone::tzif`]) | [`datetime::MAX_TZIF`] (1 MiB) |
+//! | [`edit::Buffer`] | an optional character limit |
+//!
+//! Filtering is incremental (a query that extends the last searches only
+//! what matched it), on the event loop's thread; `tests/filter_scale.rs`
+//! gates a keystroke over a million lines. Filtering in slices between
+//! events, and a pager that renders lazily, come before 1.0. The other
+//! pickers take any number of items, and a [`Pager`] renders its whole
+//! content up front.
+//!
+//! # Security
+//!
+//! What holds for text from outside (file names, piped lines, log rows,
+//! documents, plugin views):
+//!
+//! - every painted frame shows terminal controls (C0, DEL, C1) and the
+//!   invisible format characters (bidirectional controls, zero-width
+//!   spaces, the byte order mark) as visible stand-ins, one character for
+//!   one, so a name can neither drive the terminal nor pass for another;
+//!   the joiners emoji and scripts need are kept;
+//! - [`StdLineIo`] does the same on what it writes to a terminal (line
+//!   breaks kept), so the degraded line forms are covered too;
+//! - pasted text has its controls dropped; a paste is capped;
+//! - a clicked hyperlink arrives as [`Event::Link`] and is never opened by
+//!   the loop;
+//! - [`FilePicker`] keeps to its root, opens previews without blocking and
+//!   caps what it reads;
+//! - item labels, descriptions and pager text are plain. The APIs that take
+//!   console markup say so: [`Context::markup`],
+//!   [`chrome::StatusItem::text`] (and its spinner and icon text),
+//!   [`compose::Label`] and [`item::Preview::Markup`]. Text from outside
+//!   goes through [`rich::markup::escape`], or the plain twin
+//!   ([`Context::text`], [`chrome::StatusItem::plain`],
+//!   [`item::Preview::Text`]).
+//!
+//! # Accessibility
+//!
+//! With `RICH_A11Y=screen-reader`, [`run`] asks with the line prompts,
+//! which a screen reader reads best ([`Reason::ScreenReader`]). Each frame
+//! is one synchronized update where the terminal has it, so the cursor does
+//! not jump. An accessible paint mode (the cursor on the focused row, no
+//! box drawing) comes in a later minor.
+//!
+//! # Names
+//!
+//! Some names meet core's or rs-rich-ext's in a program that imports both:
+//! [`Pager`] (core's `pager::Pager` is a trait), [`Confirm`] (core's
+//! `prompt::Confirm`), `compose::{Column, Row}` (core's table types). The
+//! crate path tells them apart. The components' theme is
+//! [`ComponentTheme`], a form's answer [`FormValue`], and an edit action's
+//! result [`edit_keys::KeyOutcome`], so they do not meet core's `Theme`,
+//! rs-rich-ext's `Value` or [`Outcome`].
 
 // A builder method that returns `Self` is `#[must_use]`: dropping its
 // result drops the value (CONTRIBUTING.md, "API conventions").
 #![warn(clippy::return_self_not_must_use)]
+#![deny(missing_docs)]
+#![warn(missing_debug_implementations)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
 
 pub mod caret;
 pub mod chrome;
@@ -276,3 +445,8 @@ pub(crate) mod crossterm_stub {
         }
     }
 }
+
+/// The README's examples, compiled and run as doctests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+pub struct ReadmeDoctests;

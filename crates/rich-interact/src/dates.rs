@@ -38,6 +38,16 @@
 //! | `3d`, `2w`, `1mo`, `1y`, `4h`, `30min`, `10s`, `-2d`, `+1w` | now plus that long |
 //!
 //! Weeks start on Monday; [`parse_with`] takes another first day.
+//!
+//! **The grammar is a promise** for 1.x: every word and form in the table
+//! keeps its meaning, case ignored; new words and forms may be added in a
+//! minor; it is English only. Unknown text is a [`DateError`].
+//!
+//! [`DateTime::now_local`] and [`Zone::Local`](crate::datetime::Zone::Local)
+//! read the platform's zone; where the platform has no answer, `TZ` (a
+//! POSIX rule such as `CET-1CEST,M3.5.0,M10.5.0/3`, or a zone name such as
+//! `Europe/Berlin`, read from `TZDIR` or `/usr/share/zoneinfo`), then
+//! `/etc/localtime`, then UTC.
 
 use std::fmt;
 

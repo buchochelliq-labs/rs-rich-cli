@@ -14,7 +14,9 @@
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Match {
+    /// How well it matched: higher is better.
     pub score: i64,
+    /// The candidate's characters that matched, by index.
     pub positions: Vec<usize>,
 }
 

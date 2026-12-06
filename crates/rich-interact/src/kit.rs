@@ -27,7 +27,7 @@
 //! - [`ListState`]: a cursor over rows, the first row shown, and a
 //!   selection (what [`Select`](crate::Select) moves and marks with);
 //! - [`ScrollState`]: an offset into lines (what a
-//!   [`Viewport`](crate::Viewport) scrolls with);
+//!   [`Viewport`](crate::viewport::Viewport) scrolls with);
 //! - [`FilterState`]: a query, and the candidates that match it, ranked by
 //!   the [fuzzy](crate::fuzzy) matcher, with the characters to highlight;
 //! - [`TextBuffer`]: one line of text and a caret that moves by grapheme
@@ -371,6 +371,7 @@ pub struct ListState {
 }
 
 impl ListState {
+    /// An empty list.
     pub fn new() -> ListState {
         ListState::default()
     }
@@ -380,6 +381,7 @@ impl ListState {
         self.len
     }
 
+    /// Whether the list has no item.
     pub fn is_empty(&self) -> bool {
         self.len == 0
     }
@@ -407,6 +409,7 @@ impl ListState {
         self.offset
     }
 
+    /// Scroll so the first row shown is `offset`.
     pub fn set_offset(&mut self, offset: usize) {
         self.offset = offset;
     }
@@ -459,6 +462,7 @@ impl ListState {
         self.selected = vec![false; count];
     }
 
+    /// Whether the item at `index` is selected.
     pub fn is_selected(&self, index: usize) -> bool {
         self.selected.get(index).copied().unwrap_or(false)
     }
@@ -502,14 +506,17 @@ pub struct ScrollState {
 }
 
 impl ScrollState {
+    /// A scroll over `len` rows.
     pub fn new(len: usize) -> ScrollState {
         ScrollState { len, offset: 0 }
     }
 
+    /// How many rows there are.
     pub fn len(&self) -> usize {
         self.len
     }
 
+    /// Whether there is no row.
     pub fn is_empty(&self) -> bool {
         self.len == 0
     }
@@ -687,6 +694,7 @@ impl FilterState {
         self.refilter();
     }
 
+    /// The candidates, in the order given.
     pub fn candidates(&self) -> &[String] {
         &self.candidates
     }
@@ -728,6 +736,7 @@ impl FilterState {
         &mut self.query
     }
 
+    /// Whether a query is typed.
     pub fn is_filtering(&self) -> bool {
         !self.query.is_empty()
     }
@@ -835,6 +844,7 @@ impl FilterState {
         self.matches.len()
     }
 
+    /// Whether nothing matches.
     pub fn is_empty(&self) -> bool {
         self.matches.is_empty()
     }
@@ -941,6 +951,7 @@ pub struct TextBuffer {
 }
 
 impl TextBuffer {
+    /// An empty buffer.
     pub fn new() -> TextBuffer {
         TextBuffer::default()
     }
@@ -952,10 +963,12 @@ impl TextBuffer {
         buffer
     }
 
+    /// The text.
     pub fn text(&self) -> &str {
         &self.value
     }
 
+    /// Whether the text is empty.
     pub fn is_empty(&self) -> bool {
         self.value.is_empty()
     }
@@ -1062,10 +1075,12 @@ impl TextBuffer {
         self.caret = self.next_stop().min(self.len());
     }
 
+    /// Move the caret to the start.
     pub fn home(&mut self) {
         self.caret = 0;
     }
 
+    /// Move the caret to the end.
     pub fn end(&mut self) {
         self.caret = self.len();
     }
@@ -1242,6 +1257,7 @@ impl Divider {
         self.position
     }
 
+    /// Move the divider to `position` (`None`: its default).
     pub fn set_position(&mut self, position: Option<usize>) {
         self.position = position;
     }
@@ -1343,13 +1359,16 @@ pub enum MenuReply {
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct ActionMenu {
+    /// The actions offered.
     pub actions: Vec<Action>,
+    /// The focused action's index.
     pub focus: usize,
     /// The key that opened it, which closes it again.
     pub key: Key,
 }
 
 impl ActionMenu {
+    /// A menu of `actions`, opened with `key`.
     pub fn new(actions: Vec<Action>, key: Key) -> ActionMenu {
         ActionMenu {
             actions,
@@ -1466,6 +1485,7 @@ pub struct Expansion {
 }
 
 impl Expansion {
+    /// Nothing expanded.
     pub fn new() -> Expansion {
         Expansion::default()
     }

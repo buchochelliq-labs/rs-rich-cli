@@ -30,11 +30,14 @@ use crate::policy::{LineIo, NotInteractive};
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Suggestion {
+    /// The text the suggestion fills in.
     pub value: String,
+    /// Shown beside it, if any.
     pub description: Option<String>,
 }
 
 impl Suggestion {
+    /// A suggestion of `value`.
     pub fn new(value: impl Into<String>) -> Suggestion {
         Suggestion {
             value: value.into(),
@@ -42,6 +45,7 @@ impl Suggestion {
         }
     }
 
+    /// Show `description` beside it.
     #[must_use]
     pub fn description(mut self, description: impl Into<String>) -> Suggestion {
         self.description = Some(description.into());
@@ -117,6 +121,7 @@ pub struct Input {
 }
 
 impl Input {
+    /// A one-line input asking `prompt`.
     pub fn new(prompt: impl Into<String>) -> Input {
         let (sender, receiver) = channel();
         Input {
@@ -152,6 +157,7 @@ impl Input {
         Input::new(prompt).mask('•')
     }
 
+    /// Show each typed character as `mask` (a password).
     pub fn mask(mut self, mask: char) -> Self {
         self.mask = Some(mask);
         self
@@ -232,6 +238,7 @@ impl Input {
         self
     }
 
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
     pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
@@ -638,5 +645,11 @@ impl Component for Input {
             validator(&line).map_err(NotInteractive::Invalid)?;
         }
         Ok(Some(line))
+    }
+}
+
+impl std::fmt::Debug for Input {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Input").finish_non_exhaustive()
     }
 }

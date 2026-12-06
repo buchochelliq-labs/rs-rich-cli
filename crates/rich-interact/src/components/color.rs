@@ -36,6 +36,7 @@ pub enum ColorFormat {
 }
 
 impl ColorFormat {
+    /// The format named `name` (`hex`, `rgb`, `name`), or `None`.
     pub fn parse(name: &str) -> Option<ColorFormat> {
         Some(match name {
             "hex" => ColorFormat::Hex,
@@ -154,6 +155,7 @@ pub struct ColorPicker {
 const TOP: usize = 2;
 
 impl ColorPicker {
+    /// A colour picker asking `prompt`.
     pub fn new(prompt: impl Into<String>) -> ColorPicker {
         let mut picker = ColorPicker {
             prompt: prompt.into(),
@@ -178,6 +180,7 @@ impl ColorPicker {
         picker
     }
 
+    /// Answer in `format`.
     pub fn format(mut self, format: ColorFormat) -> Self {
         self.format = format;
         self
@@ -236,6 +239,7 @@ impl ColorPicker {
         self
     }
 
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
     pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
@@ -599,6 +603,12 @@ impl Component for ColorPicker {
         Picked::parse(line)
             .map(|picked| Some(picked.format(self.format)))
             .ok_or_else(|| NotInteractive::Invalid(format!("not a colour: {line:?}")))
+    }
+}
+
+impl std::fmt::Debug for ColorPicker {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ColorPicker").finish_non_exhaustive()
     }
 }
 

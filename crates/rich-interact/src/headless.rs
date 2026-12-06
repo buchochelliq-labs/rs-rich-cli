@@ -22,6 +22,7 @@ use crate::session::Backend;
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Step {
+    /// Deliver an event.
     Event(Event),
     /// Let virtual time pass.
     Wait(Duration),
@@ -80,18 +81,21 @@ impl Script {
         self
     }
 
+    /// Then deliver `event`.
     #[must_use]
     pub fn event(mut self, event: Event) -> Script {
         self.0.push_back(Step::Event(event));
         self
     }
 
+    /// Then let `duration` pass on the virtual clock.
     #[must_use]
     pub fn wait(mut self, duration: Duration) -> Script {
         self.0.push_back(Step::Wait(duration));
         self
     }
 
+    /// Then resize the terminal to `columns` by `rows`.
     #[must_use]
     pub fn resize(self, columns: u16, rows: u16) -> Script {
         self.event(Event::Resize { columns, rows })
@@ -232,6 +236,7 @@ pub struct Headless {
 }
 
 impl Headless {
+    /// A backend running `script` on a `columns` by `rows` terminal.
     pub fn new(script: Script, columns: u16, rows: u16) -> Headless {
         Headless {
             script: script.0,
@@ -407,6 +412,12 @@ pub fn run<C: Component>(
     drop(event_loop);
     let record = record.borrow().clone();
     (result, record)
+}
+
+impl std::fmt::Debug for Headless {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Headless").finish_non_exhaustive()
+    }
 }
 
 #[cfg(test)]

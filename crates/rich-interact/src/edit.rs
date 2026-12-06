@@ -302,10 +302,12 @@ impl Search {
         &self.source
     }
 
+    /// Whether the pattern is a regular expression.
     pub fn is_regex(&self) -> bool {
         self.regex
     }
 
+    /// Whether letters of either case match.
     pub fn is_ignore_case(&self) -> bool {
         self.ignore_case
     }
@@ -328,11 +330,14 @@ impl Search {
 /// boundary.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Pos {
+    /// The line, from 0.
     pub line: usize,
+    /// The byte offset in the line, at a character boundary.
     pub at: usize,
 }
 
 impl Pos {
+    /// Byte `at` of line `line`.
     pub const fn new(line: usize, at: usize) -> Pos {
         Pos { line, at }
     }
@@ -490,6 +495,7 @@ impl Buffer {
         self.trim_history();
     }
 
+    /// How many undo steps are kept (`None`: no limit).
     pub fn history_limit(&self) -> Option<usize> {
         self.history
     }
@@ -511,6 +517,7 @@ impl Buffer {
         self.revision += 1;
     }
 
+    /// How many columns a tab takes.
     pub fn tab_width(&self) -> usize {
         self.tab
     }
@@ -520,6 +527,7 @@ impl Buffer {
         self.hard_tabs = on;
     }
 
+    /// Whether Tab inserts a tab character rather than spaces.
     pub fn hard_tabs(&self) -> bool {
         self.hard_tabs
     }
@@ -565,6 +573,7 @@ impl Buffer {
         }
     }
 
+    /// The most characters the buffer takes, if limited.
     pub fn limit(&self) -> Option<usize> {
         self.limit
     }
@@ -574,18 +583,22 @@ impl Buffer {
         self.lines.join("\n")
     }
 
+    /// The lines of text.
     pub fn lines(&self) -> &[String] {
         &self.lines
     }
 
+    /// The line at `index`.
     pub fn line(&self, index: usize) -> &str {
         &self.lines[index]
     }
 
+    /// How many lines there are (at least one).
     pub fn line_count(&self) -> usize {
         self.lines.len()
     }
 
+    /// Whether the text is empty.
     pub fn is_empty(&self) -> bool {
         self.lines.len() == 1 && self.lines[0].is_empty()
     }
@@ -600,6 +613,7 @@ impl Buffer {
         self.chars
     }
 
+    /// Where the caret is.
     pub fn caret(&self) -> Pos {
         self.caret
     }
@@ -715,6 +729,7 @@ impl Buffer {
         self.end_run();
     }
 
+    /// Select all the text.
     pub fn select_all(&mut self) {
         let last = self.lines.len() - 1;
         self.select(Pos::default(), Pos::new(last, self.lines[last].len()));
@@ -735,6 +750,7 @@ impl Buffer {
         out
     }
 
+    /// The selected text, if any.
     pub fn selected_text(&self) -> Option<String> {
         self.selection().map(|(start, end)| self.slice(start, end))
     }
@@ -1147,6 +1163,7 @@ impl Buffer {
         self.searches += 1;
     }
 
+    /// The search under way, if any.
     pub fn search(&self) -> Option<&Search> {
         self.search.as_ref()
     }
@@ -1516,19 +1533,23 @@ impl Buffer {
         self.move_to(Pos::new(target, at), select);
     }
 
+    /// Move to the start of the line (extending the selection with `select`).
     pub fn home(&mut self, select: bool) {
         self.move_to(Pos::new(self.caret.line, 0), select);
     }
 
+    /// Move to the end of the line (extending the selection with `select`).
     pub fn end(&mut self, select: bool) {
         let line = self.caret.line;
         self.move_to(Pos::new(line, self.lines[line].len()), select);
     }
 
+    /// Move to the start of the text (extending the selection with `select`).
     pub fn top(&mut self, select: bool) {
         self.move_to(Pos::default(), select);
     }
 
+    /// Move to the end of the text (extending the selection with `select`).
     pub fn bottom(&mut self, select: bool) {
         let last = self.lines.len() - 1;
         self.move_to(Pos::new(last, self.lines[last].len()), select);

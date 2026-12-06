@@ -13,39 +13,6 @@
 //! media keys, horizontal scrolling), and a match on them keeps a `_` arm.
 //! A component ignores what it does not know.
 //!
-//! # Key names
-//!
-//! Key names appear in configuration files (keymap overrides), in
-//! rs-rich-plugin-api's `ComponentEvent::Key`, in help overlays and in
-//! [`headless::Script`](crate::headless::Script). [`Key::parse`] reads
-//! them and [`Key`]'s `Display` writes them. The grammar is a promise for
-//! 1.x: every name `parse` accepts keeps meaning that key, new names may
-//! be added in a minor, and `Display`'s output is canonical and stable
-//! (`Key::parse(&key.to_string()) == Some(key)`, pinned by a golden table
-//! of every key and modifier combination).
-//!
-//! - A name is modifiers and a key joined by `+`: `ctrl+c`, `alt+shift+x`.
-//!   Case does not matter in names.
-//! - Modifiers: `ctrl` (or `control`), `alt` (or `meta`), `shift`, `super`
-//!   (or `cmd`, `win`). `Display` writes them in that order.
-//! - Keys: `enter` (or `return`), `tab`, `backtab` (written `shift+tab`),
-//!   `backspace`, `delete` (or `del`), `insert`, `menu`, `escape` (or
-//!   `esc`), `space`, `up`, `down`, `left`, `right`, `home`, `end`,
-//!   `pageup`, `pagedown`, `f1` to `f35`, the modifier keys alone (`shift`,
-//!   `ctrl`, `alt`, `super`), any single character, and the punctuation
-//!   names of [`punctuation`] (`comma`, `equals`, `minus`, …).
-//! - `shift` with a letter is the capital letter (`shift+a` is `A`; Ctrl
-//!   with a capital is written `ctrl+shift+a`); `shift` with any other
-//!   character is not a name, since it depends on the keyboard layout.
-//!   `ctrl++` is Ctrl and the plus key.
-//! - A list of names ([`keymap::try_keys`](crate::keymap::try_keys)) is
-//!   split on spaces or commas; a name in quotes keeps them.
-//!
-//! **Reserved:** Ctrl+C ends the loop with
-//! [`Outcome::Interrupted`](crate::Outcome::Interrupted), and Ctrl+Z
-//! suspends the program where the backend can
-//! ([`Backend::can_suspend`](crate::Backend::can_suspend)). A binding on
-//! either is never reached.
 
 use std::fmt;
 use std::ops::{BitOr, BitOrAssign};
@@ -295,6 +262,40 @@ impl Releases {
 /// a terminal without the kitty keyboard protocol (a legacy terminal) sends
 /// one byte for Tab and for Ctrl+I, so its Tab could be either key, while a
 /// key marked [`exact`](Key::exact) is only itself.
+///
+/// # Key names
+///
+/// Key names appear in configuration files (keymap overrides), in
+/// rs-rich-plugin-api's `ComponentEvent::Key`, in help overlays and in
+/// [`headless::Script`](crate::headless::Script). [`Key::parse`] reads
+/// them and [`Key`]'s `Display` writes them. The grammar is a promise for
+/// 1.x: every name `parse` accepts keeps meaning that key, new names may
+/// be added in a minor, and `Display`'s output is canonical and stable
+/// (`Key::parse(&key.to_string()) == Some(key)`, pinned by a golden table
+/// of every key and modifier combination).
+///
+/// - A name is modifiers and a key joined by `+`: `ctrl+c`, `alt+shift+x`.
+///   Case does not matter in names.
+/// - Modifiers: `ctrl` (or `control`), `alt` (or `meta`), `shift`, `super`
+///   (or `cmd`, `win`). `Display` writes them in that order.
+/// - Keys: `enter` (or `return`), `tab`, `backtab` (written `shift+tab`),
+///   `backspace`, `delete` (or `del`), `insert`, `menu`, `escape` (or
+///   `esc`), `space`, `up`, `down`, `left`, `right`, `home`, `end`,
+///   `pageup`, `pagedown`, `f1` to `f35`, the modifier keys alone (`shift`,
+///   `ctrl`, `alt`, `super`), any single character, and the punctuation
+///   names of [`punctuation`] (`comma`, `equals`, `minus`, …).
+/// - `shift` with a letter is the capital letter (`shift+a` is `A`; Ctrl
+///   with a capital is written `ctrl+shift+a`); `shift` with any other
+///   character is not a name, since it depends on the keyboard layout.
+///   `ctrl++` is Ctrl and the plus key.
+/// - A list of names ([`keymap::try_keys`](crate::keymap::try_keys)) is
+///   split on spaces or commas; a name in quotes keeps them.
+///
+/// **Reserved:** Ctrl+C ends the loop with
+/// [`Outcome::Interrupted`](crate::Outcome::Interrupted), and Ctrl+Z
+/// suspends the program where the backend can
+/// ([`Backend::can_suspend`](crate::Backend::can_suspend)). A binding on
+/// either is never reached.
 #[derive(Clone, Copy, Debug)]
 pub struct Key {
     /// The key.
@@ -346,8 +347,7 @@ impl Key {
     }
 
     /// Parse a key name such as `enter`, `ctrl+c`, `shift+tab`, `pagedown`,
-    /// `f5` or a single character, by the grammar in [the module
-    /// docs](self#key-names). Case does not matter for names. The
+    /// `f5` or a single character, by the grammar in [`Key`'s docs](Key#key-names). Case does not matter for names. The
     /// comma key is `,` or `comma` (`ctrl+comma`), the name a list of key
     /// names can hold without quotes; the other punctuation keys have names
     /// too, for where the character is awkward (a key list, a TOML string,

@@ -157,6 +157,7 @@ impl ThemePicker {
         self
     }
 
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
     pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.select = self.select.theme(theme);
         self
@@ -221,5 +222,11 @@ impl Component for ThemePicker {
 
     fn prompt(&mut self, io: &mut dyn LineIo) -> Result<Option<String>, NotInteractive> {
         self.select.prompt(io)
+    }
+}
+
+impl std::fmt::Debug for ThemePicker {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ThemePicker").finish_non_exhaustive()
     }
 }

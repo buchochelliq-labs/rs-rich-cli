@@ -98,6 +98,7 @@ impl std::fmt::Debug for Painter {
 }
 
 impl Painter {
+    /// A painter in `system`'s colours (`None`: no colour), or with styles but no colour (`no_color`).
     pub fn new(system: Option<ColorSystem>, no_color: bool) -> Painter {
         Painter {
             system,

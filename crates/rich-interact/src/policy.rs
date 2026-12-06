@@ -442,13 +442,16 @@ fn read_hidden(shown: impl FnOnce()) -> Result<Option<String>, NotInteractive> {
 #[derive(Clone, Debug, Default)]
 #[non_exhaustive]
 pub struct ScriptedLineIo {
+    /// The answers still to give, in order.
     pub answers: std::collections::VecDeque<String>,
+    /// Everything written, prompts and data.
     pub written: String,
     /// How many answers were read as secrets.
     pub secrets: usize,
 }
 
 impl ScriptedLineIo {
+    /// Line I/O answering with `answers`, in order.
     pub fn new<I: IntoIterator<Item = S>, S: Into<String>>(answers: I) -> ScriptedLineIo {
         ScriptedLineIo {
             answers: answers.into_iter().map(Into::into).collect(),

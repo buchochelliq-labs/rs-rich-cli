@@ -311,6 +311,7 @@ impl DataExplorer {
         self
     }
 
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
     pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.tree = self.tree.theme(theme);
         self
@@ -454,5 +455,11 @@ impl Component for DataExplorer {
 
     fn prompt(&mut self, io: &mut dyn LineIo) -> Result<Option<Path>, NotInteractive> {
         Ok(self.tree.prompt(io)?.map(|index| self.shape.path(index)))
+    }
+}
+
+impl std::fmt::Debug for DataExplorer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DataExplorer").finish_non_exhaustive()
     }
 }

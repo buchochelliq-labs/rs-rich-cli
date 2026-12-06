@@ -14,6 +14,13 @@
 //!    configuration file (the CLI's, say) uses, one `context.action = keys`
 //!    per line.
 //!
+//! **Ids and default keys are a promise.** A binding's id is
+//! `context.action` (`select.down`, `pager.search`): an id leaves only in a
+//! major, new ids come in minors, and a built-in's default keys are only
+//! added to in a minor (losing one is a major). `tests/keymap_ids.rs` pins
+//! every built-in id with its default keys. The overrides format is
+//! [`Overrides::parse`]'s, written down there.
+//!
 //! [`Component::keymap`](crate::Component::keymap) returns the bindings a
 //! component has right now; a container's includes its focused child's.
 //! That is the query a help overlay, a shortcut list or a status bar's
@@ -204,6 +211,7 @@ pub struct Binding {
 }
 
 impl Binding {
+    /// A binding of `keys` to `context`.`action`, described for people as `description`.
     pub fn new(
         context: impl Into<String>,
         action: impl Into<String>,
@@ -504,10 +512,12 @@ impl Keymap {
         &self.bindings
     }
 
+    /// Whether the keymap has no binding.
     pub fn is_empty(&self) -> bool {
         self.bindings.is_empty()
     }
 
+    /// How many bindings it has.
     pub fn len(&self) -> usize {
         self.bindings.len()
     }

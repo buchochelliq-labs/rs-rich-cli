@@ -293,6 +293,7 @@ const SUBMIT: &str = " Submit ";
 const CANCEL: &str = " Cancel ";
 
 impl Form {
+    /// An empty form titled `title`.
     pub fn new(title: impl Into<String>) -> Form {
         Form {
             title: title.into(),
@@ -572,6 +573,7 @@ impl Form {
         self
     }
 
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
     pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.pager = std::mem::replace(&mut self.pager, Paginator::new(1)).theme(theme.clone());
         self.theme = theme;
@@ -1449,5 +1451,11 @@ impl Component for Form {
             answers.push((field.name.clone(), value));
         }
         Ok(Some(Answers(answers)))
+    }
+}
+
+impl std::fmt::Debug for Form {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Form").finish_non_exhaustive()
     }
 }

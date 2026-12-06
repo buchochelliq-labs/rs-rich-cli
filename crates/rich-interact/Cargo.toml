@@ -131,3 +131,9 @@ tempfile = "3"
 # PTY tests: the terminal is restored after every way out.
 portable-pty = "0.9"
 vt100 = "0.16"
+
+[package.metadata.docs.rs]
+# Show every API on docs.rs, each item badged with the feature it needs
+# (`doc(cfg)` under `--cfg docsrs`).
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]

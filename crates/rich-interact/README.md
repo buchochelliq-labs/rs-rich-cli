@@ -80,7 +80,7 @@ terminal takes it.
 
 Build your own from the same pieces:
 
-- **Containers are components**: `Column`, `Row` and `Stack` lay children
+- **Containers are components** (`compose`): `Column`, `Row` and `Stack` lay children
   out; `Split` puts two side by side or stacked with a draggable border;
   `Tabs` keeps each tab's state; `Layers` opens modal and popover layers
   with a backdrop, a focus trap and Escape to dismiss.
@@ -98,7 +98,7 @@ Build your own from the same pieces:
 
 Overlays and chrome, read from the keymap:
 
-- **`Overlays`** wraps any component with a command palette (Ctrl+O), a
+- **`Overlays`** (`overlay`) wraps any component with a command palette (Ctrl+O), a
   searchable help overlay (F1) and a shortcut sheet (`?`, F2), and runs
   what the palette picks. Each overlay (`Palette`, `Help`, `Shortcuts`,
   `Menu`) is also a component of its own.
@@ -120,12 +120,15 @@ What else is in the box:
   in the status bar.
 - **A session that always restores the terminal.** Raw mode, the alternate
   screen, mouse and bracketed paste are undone on every way out: finishing,
-  `?`, Ctrl+C and a panic. `Flow::Handoff(command)` gives the terminal to
-  `$EDITOR` or a pager and takes it back.
+  `?`, Ctrl+C, a panic, and SIGTERM, SIGHUP, SIGQUIT and SIGINT (then the
+  application's own handler, or the default action). The signal handlers
+  are installed only while a session lives. `Flow::Handoff(command)` gives
+  the terminal to `$EDITOR` or a pager and takes it back.
 - **Three backends.** crossterm drives the terminal by default; the
   `termion` (Unix) and `termwiz` features add those libraries, picked with
-  `SessionOptions::backend`, each with its own event conversion
-  (`event::from_termion`, `event::from_termwiz`) and the same restoration.
+  `SessionOptions::backend`, each with the same restoration. A host with its
+  own crossterm loop turns on the opt-in `crossterm` feature for
+  `from_crossterm`.
 - **A viewport**: a scrollable window over rendered lines, and a minimal pager
   on its own.
 - **One item model** (`Item<T>`: label, description, metadata, preview,
@@ -137,11 +140,17 @@ What else is in the box:
   component's own coordinates, hyperlinks as `Event::Link`, buttons in
   `Confirm` and `Form`, and scripted mouse events in the headless driver.
 - **A degradation policy.** With no terminal on stdin or stdout, under `CI`,
-  or with `TERM=dumb`, `run` starts no session. Instead it asks line by line,
-  returns the component's default, or fails, as the caller chooses. Nothing
-  blocks on a pipe.
+  with `TERM=dumb`, or with `RICH_A11Y=screen-reader`, `run` starts no
+  session. Instead it asks line by line, returns the component's default,
+  or fails, as the caller chooses. Nothing blocks on a pipe, and a pager's
+  document goes to standard output.
 
 Linux, macOS and Windows are supported through `crossterm`. The PTY tests run
 on Unix.
+
+What is promised for 1.x (keys and keymap ids, outputs, the degraded line
+forms, the key-name and date grammars, the environment variables, the
+terminal's restoration) and what is not (what the components look like) is
+in the crate docs.
 
 Licensed under MIT.

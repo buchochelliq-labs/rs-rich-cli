@@ -180,6 +180,7 @@ impl PreviewWake {
 }
 
 impl FilePicker {
+    /// A file picker asking `prompt`, inside `root` (it cannot leave it).
     pub fn new(prompt: impl Into<String>, root: impl Into<PathBuf>) -> FilePicker {
         let root = root.into();
         let root = if root.as_os_str().is_empty() {
@@ -268,6 +269,7 @@ impl FilePicker {
         self
     }
 
+    /// Show the focused item's preview, laid out as `layout`.
     pub fn preview(mut self, layout: PreviewLayout) -> Self {
         self.select = self.select.preview(layout);
         self
@@ -311,6 +313,7 @@ impl FilePicker {
         keymap
     }
 
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
     pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme.clone();
         self.select = self.select.theme(theme);
@@ -815,6 +818,7 @@ impl FilePicker {
 }
 
 impl MultiFilePicker {
+    /// A picker of several files asking `prompt`, inside `root`.
     pub fn new(prompt: impl Into<String>, root: impl Into<PathBuf>) -> MultiFilePicker {
         FilePicker::new(prompt, root).multiple()
     }
@@ -1085,6 +1089,18 @@ impl Renderable for FilePreview {
                 Text::styled(note.clone(), style).rich_render(console, options)
             }
         }
+    }
+}
+
+impl std::fmt::Debug for FilePicker {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FilePicker").finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for MultiFilePicker {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MultiFilePicker").finish_non_exhaustive()
     }
 }
 

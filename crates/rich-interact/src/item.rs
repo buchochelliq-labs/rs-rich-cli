@@ -66,10 +66,12 @@ pub struct Action {
     pub id: String,
     /// The label shown in a help line and the action menu.
     pub label: String,
+    /// The key that runs it from the list, if any.
     pub key: Option<Key>,
 }
 
 impl Action {
+    /// An action `id`, shown as `label`, run with `key`.
     pub fn new(id: impl Into<String>, label: impl Into<String>, key: Key) -> Action {
         Action {
             id: id.into(),
@@ -119,6 +121,7 @@ impl TargetKind {
         }
     }
 
+    /// The kind named `name` (as [`as_str`](Self::as_str) writes it), or `None`.
     pub fn parse(name: &str) -> Option<TargetKind> {
         Some(match name {
             "item" => TargetKind::Item,
@@ -135,6 +138,7 @@ impl TargetKind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ActionTarget {
+    /// What kind of thing it is.
     pub kind: TargetKind,
     /// The item's index in the view's items.
     pub index: usize,
@@ -184,6 +188,7 @@ impl fmt::Debug for Actions {
 }
 
 impl Actions {
+    /// No action.
     pub fn new() -> Actions {
         Actions::default()
     }
@@ -219,10 +224,12 @@ impl Actions {
         self
     }
 
+    /// Whether there is no action.
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
+    /// How many actions there are.
     pub fn len(&self) -> usize {
         self.entries.len()
     }
@@ -268,6 +275,7 @@ impl Actions {
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 #[non_exhaustive]
 pub struct Item<T> {
+    /// What the item answers with.
     pub value: T,
     /// The main line.
     pub label: String,
@@ -275,7 +283,9 @@ pub struct Item<T> {
     pub description: Option<String>,
     /// Details shown as `key: value`, and searched.
     pub metadata: Vec<(String, String)>,
+    /// What the preview pane shows for it, if anything.
     pub preview: Option<Preview>,
+    /// The actions it offers (Ctrl+K).
     pub actions: Vec<Action>,
     /// Extra text that matches a search without being shown (aliases,
     /// keywords, a full path behind a short label).
@@ -283,6 +293,7 @@ pub struct Item<T> {
 }
 
 impl<T> Item<T> {
+    /// An item answering `value`, shown as `label`.
     pub fn new(value: T, label: impl Into<String>) -> Item<T> {
         Item {
             value,
@@ -295,26 +306,31 @@ impl<T> Item<T> {
         }
     }
 
+    /// Show `description` beside the label.
     pub fn description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
         self
     }
 
+    /// Add the metadata `key`: `value`.
     pub fn meta(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.metadata.push((key.into(), value.into()));
         self
     }
 
+    /// Show `preview` in the preview pane.
     pub fn preview(mut self, preview: Preview) -> Self {
         self.preview = Some(preview);
         self
     }
 
+    /// Offer `action`.
     pub fn action(mut self, action: Action) -> Self {
         self.actions.push(action);
         self
     }
 
+    /// Match `keyword` too when filtering, without showing it.
     pub fn keyword(mut self, keyword: impl Into<String>) -> Self {
         self.keywords.push(keyword.into());
         self
