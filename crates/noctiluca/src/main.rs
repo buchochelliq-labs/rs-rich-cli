@@ -395,6 +395,7 @@ fn raster(args: &Args, audio: bool, url: String, switches: Vec<String>) -> std::
     let binary = args.chrome.clone().or_else(noctiluca::cdp::find_chrome);
     App::new(move || {
         let mut engine = rich_embed::ChromeEngine::new()
+            .allow_debugging_port(true)
             .audio(audio)
             .args(switches.clone());
         if let Some(binary) = binary {

@@ -412,7 +412,10 @@ impl ChromeBackend {
         // Chrome encodes no frame and the engine decodes none. It runs only
         // while a video plays, on demand: Chrome paints the next frame
         // once the last is taken.
+        // On Windows, DevTools listens on a port of 127.0.0.1, which the
+        // privacy guide documents; Linux and macOS use a pipe.
         let mut engine = ChromeEngine::new()
+            .allow_debugging_port(true)
             .audio(options.audio)
             .cell_pixels(CELL.0, CELL.1)
             .screencast(false)
