@@ -618,19 +618,53 @@ impl Component for Input {
     }
 
     fn prompt(&mut self, io: &mut dyn LineIo) -> Result<Option<String>, NotInteractive> {
+        if self.is_masked() {
+            self.prompt_masked(io)
+        } else {
+            self.prompt_plain(io)
+        }
+    }
+}
+
+impl Input {
+    /// The line-mode question, with the default shown.
+    fn question(&self) -> String {
         let mut prompt = self.prompt.clone();
         if let Some(hint) = self.default_hint() {
             prompt.push_str(&format!(" [{}]", &hint[1..hint.len() - 1]));
         }
-        let prompt = format!("{prompt}: ");
-        // A masked answer is read without echo where the terminal has it,
-        // turned off before the prompt shows.
-        let read = if self.mask.is_some() {
-            io.prompt_secret(&prompt)
-        } else {
-            io.write(&prompt);
-            io.read_line().map(Some).ok_or(NotInteractive::Ended)
-        };
+        format!("{prompt}: ")
+    }
+
+    /// A masked answer in line mode, read without echo where the terminal
+    /// has it, turned off before the prompt shows. A separate path from
+    /// [`prompt_plain`](Self::prompt_plain), so a caller that keeps masked
+    /// answers apart (a form) never has one in a plain answer's place.
+    pub(crate) fn prompt_masked(
+        &mut self,
+        io: &mut dyn LineIo,
+    ) -> Result<Option<String>, NotInteractive> {
+        let question = self.question();
+        let read = io.prompt_secret(&question);
+        self.finish(read)
+    }
+
+    /// A plain answer in line mode, read with echo.
+    pub(crate) fn prompt_plain(
+        &mut self,
+        io: &mut dyn LineIo,
+    ) -> Result<Option<String>, NotInteractive> {
+        io.write(&self.question());
+        let read = io.read_line().map(Some).ok_or(NotInteractive::Ended);
+        self.finish(read)
+    }
+
+    /// The default for an empty line or the end of input, then the
+    /// validator.
+    fn finish(
+        &self,
+        read: Result<Option<String>, NotInteractive>,
+    ) -> Result<Option<String>, NotInteractive> {
         let mut line = match read {
             Ok(Some(line)) => line,
             Ok(None) => return Ok(None),
