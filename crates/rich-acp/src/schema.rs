@@ -1589,11 +1589,46 @@ pub struct ReadTextFileRequest {
     pub limit: Option<u32>,
 }
 
+impl ReadTextFileRequest {
+    /// The whole of `path`.
+    pub fn new(session_id: impl Into<SessionId>, path: impl Into<PathBuf>) -> ReadTextFileRequest {
+        ReadTextFileRequest {
+            session_id: session_id.into(),
+            path: path.into(),
+            line: None,
+            limit: None,
+        }
+    }
+
+    /// From this 1-based line.
+    #[must_use]
+    pub fn line(mut self, line: u32) -> ReadTextFileRequest {
+        self.line = Some(line);
+        self
+    }
+
+    /// At most this many lines.
+    #[must_use]
+    pub fn limit(mut self, limit: u32) -> ReadTextFileRequest {
+        self.limit = Some(limit);
+        self
+    }
+}
+
 /// `fs/read_text_file`'s result.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ReadTextFileResponse {
     /// The text read.
     pub content: String,
+}
+
+impl ReadTextFileResponse {
+    /// The text read.
+    pub fn new(content: impl Into<String>) -> ReadTextFileResponse {
+        ReadTextFileResponse {
+            content: content.into(),
+        }
+    }
 }
 
 /// `fs/write_text_file`'s parameters.
@@ -1606,6 +1641,21 @@ pub struct WriteTextFileRequest {
     pub path: PathBuf,
     /// The text to write.
     pub content: String,
+}
+
+impl WriteTextFileRequest {
+    /// Write `content` to `path`.
+    pub fn new(
+        session_id: impl Into<SessionId>,
+        path: impl Into<PathBuf>,
+        content: impl Into<String>,
+    ) -> WriteTextFileRequest {
+        WriteTextFileRequest {
+            session_id: session_id.into(),
+            path: path.into(),
+            content: content.into(),
+        }
+    }
 }
 
 empty_response!(
@@ -1638,12 +1688,102 @@ pub struct CreateTerminalRequest {
     pub output_byte_limit: Option<u64>,
 }
 
+impl CreateTerminalRequest {
+    /// Run `command` with no arguments, no extra environment, in the
+    /// session's directory.
+    pub fn new(
+        session_id: impl Into<SessionId>,
+        command: impl Into<String>,
+    ) -> CreateTerminalRequest {
+        CreateTerminalRequest {
+            session_id: session_id.into(),
+            command: command.into(),
+            args: Vec::new(),
+            env: Vec::new(),
+            cwd: None,
+            output_byte_limit: None,
+        }
+    }
+
+    /// With these arguments.
+    #[must_use]
+    pub fn args(
+        mut self,
+        args: impl IntoIterator<Item = impl Into<String>>,
+    ) -> CreateTerminalRequest {
+        self.args = args.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// With these variables added to the environment.
+    #[must_use]
+    pub fn env(mut self, env: Vec<EnvVariable>) -> CreateTerminalRequest {
+        self.env = env;
+        self
+    }
+
+    /// In this directory.
+    #[must_use]
+    pub fn cwd(mut self, cwd: impl Into<PathBuf>) -> CreateTerminalRequest {
+        self.cwd = Some(cwd.into());
+        self
+    }
+
+    /// Keeping at most this many bytes of output.
+    #[must_use]
+    pub fn output_byte_limit(mut self, bytes: u64) -> CreateTerminalRequest {
+        self.output_byte_limit = Some(bytes);
+        self
+    }
+
+    /// What will run, for a prompt: every variable the agent sets
+    /// (`NAME=value`), then the program and its arguments, each quoted as a
+    /// POSIX shell would need it, with control and format characters shown
+    /// as `<U+XXXX>`. Not for running: the request runs as its fields say,
+    /// with no shell. `["rm", "a b"]` reads `rm 'a b'`, and `["rm", "a",
+    /// "b"]` `rm a b`.
+    pub fn command_line(&self) -> String {
+        let mut words: Vec<String> = self
+            .env
+            .iter()
+            .map(|var| format!("{}={}", quote(&var.name), quote(&var.value)))
+            .collect();
+        words.push(quote(&self.command));
+        words.extend(self.args.iter().map(|arg| quote(arg)));
+        words.join(" ")
+    }
+}
+
+/// `word` as a POSIX shell would need it quoted, its control and format
+/// characters made visible.
+fn quote(word: &str) -> String {
+    let shown = crate::error::visible(word);
+    let plain = !shown.is_empty()
+        && shown
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_@%+=:,./-".contains(c));
+    if plain {
+        shown.into_owned()
+    } else {
+        format!("'{}'", shown.replace('\'', "'\\''"))
+    }
+}
+
 /// `terminal/create`'s result.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateTerminalResponse {
     /// The new terminal.
     pub terminal_id: TerminalId,
+}
+
+impl CreateTerminalResponse {
+    /// The terminal made.
+    pub fn new(terminal_id: impl Into<TerminalId>) -> CreateTerminalResponse {
+        CreateTerminalResponse {
+            terminal_id: terminal_id.into(),
+        }
+    }
 }
 
 /// The parameters of `terminal/output`, `terminal/wait_for_exit`,
@@ -1655,6 +1795,19 @@ pub struct TerminalRequest {
     pub session_id: SessionId,
     /// The terminal.
     pub terminal_id: TerminalId,
+}
+
+impl TerminalRequest {
+    /// Terminal `terminal_id` of `session_id`.
+    pub fn new(
+        session_id: impl Into<SessionId>,
+        terminal_id: impl Into<TerminalId>,
+    ) -> TerminalRequest {
+        TerminalRequest {
+            session_id: session_id.into(),
+            terminal_id: terminal_id.into(),
+        }
+    }
 }
 
 /// How a terminal's command ended: `terminal/wait_for_exit`'s result, and
@@ -1670,6 +1823,22 @@ pub struct TerminalExitStatus {
     pub signal: Option<String>,
 }
 
+impl TerminalExitStatus {
+    /// With this exit code.
+    #[must_use]
+    pub fn exit_code(mut self, code: u32) -> TerminalExitStatus {
+        self.exit_code = Some(code);
+        self
+    }
+
+    /// Ended by this signal (`SIGTERM`, say).
+    #[must_use]
+    pub fn signal(mut self, signal: impl Into<String>) -> TerminalExitStatus {
+        self.signal = Some(signal.into());
+        self
+    }
+}
+
 /// `terminal/output`'s result.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1681,6 +1850,24 @@ pub struct TerminalOutputResponse {
     /// Set once the command has exited.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exit_status: Option<TerminalExitStatus>,
+}
+
+impl TerminalOutputResponse {
+    /// The output kept, and whether older output was dropped.
+    pub fn new(output: impl Into<String>, truncated: bool) -> TerminalOutputResponse {
+        TerminalOutputResponse {
+            output: output.into(),
+            truncated,
+            exit_status: None,
+        }
+    }
+
+    /// The command has exited, so.
+    #[must_use]
+    pub fn exit_status(mut self, status: TerminalExitStatus) -> TerminalOutputResponse {
+        self.exit_status = Some(status);
+        self
+    }
 }
 
 empty_response!(

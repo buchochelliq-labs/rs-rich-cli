@@ -19,9 +19,9 @@ use std::thread;
 use std::time::Duration;
 
 use rich_acp::{
-    CreateTerminalRequest, CreateTerminalResponse, DEFAULT_OUTPUT_LIMIT, KillTerminalResponse,
-    ReleaseTerminalResponse, RpcError, TerminalExitStatus, TerminalId, TerminalOutputResponse,
-    TerminalRequest, Terminals, Workspace,
+    CreateTerminalRequest, CreateTerminalResponse, KillTerminalResponse, ReleaseTerminalResponse,
+    RequestContext, RpcError, TerminalExitStatus, TerminalId, TerminalOptions,
+    TerminalOutputResponse, TerminalRequest, Terminals, Workspace,
 };
 use rich_embed::{LocalPty, PtyHost};
 
@@ -84,7 +84,7 @@ impl AgentTerminals {
     fn with_opener(workspace: Workspace, pty: bool, opener: Opener) -> AgentTerminals {
         AgentTerminals {
             runtime: 0,
-            pipes: Terminals::new(workspace.clone()),
+            pipes: Terminals::new(workspace.clone(), TerminalOptions::default()),
             workspace,
             pty,
             opener,
@@ -112,16 +112,20 @@ impl AgentTerminals {
             Some(cwd) => self.workspace.check(cwd)?,
             None => self.workspace.cwd().to_path_buf(),
         };
+        let options = self.pipes.options();
+        if lock(&self.ptys).len() >= options.max_terminals {
+            return Err(RpcError::internal(format!(
+                "too many terminals (at most {}): release one first",
+                options.max_terminals
+            )));
+        }
         let host = match (self.opener)(request, &cwd) {
             Ok(host) => host,
             // No PTY here (none left, or none on this system): pipes.
             Err(_) => return self.pipes.create(request).map(|r| self.outward(r)),
         };
-        let limit = request
-            .output_byte_limit
-            .map_or(DEFAULT_OUTPUT_LIMIT, |limit| {
-                usize::try_from(limit).unwrap_or(usize::MAX)
-            });
+        // The agent's limit, below the same ceiling as on pipes.
+        let limit = options.output_limit(request);
         let terminal = Arc::new(PtyTerminal {
             host: Mutex::new(host),
             state: Mutex::new(PtyState {
@@ -180,21 +184,30 @@ impl AgentTerminals {
         })
     }
 
-    /// `terminal/wait_for_exit`.
-    pub fn wait_for_exit(&self, request: &TerminalRequest) -> Result<TerminalExitStatus, RpcError> {
+    /// `terminal/wait_for_exit`: until the command exits, or the agent
+    /// withdraws the request (`cx`), answered "cancelled".
+    pub fn wait_for_exit(
+        &self,
+        request: &TerminalRequest,
+        cx: &RequestContext,
+    ) -> Result<TerminalExitStatus, RpcError> {
         let request = &self.inward(request)?;
         let Some(terminal) = self.pty(&request.terminal_id) else {
-            return self.pipes.wait_for_exit(request);
+            return self.pipes.wait_for_exit(request, cx);
         };
         let mut state = lock(&terminal.state);
         loop {
             if let Some(exit) = &state.exit {
                 return Ok(exit.clone());
             }
+            if cx.is_cancelled() {
+                return Err(RpcError::cancelled());
+            }
             state = terminal
                 .changed
-                .wait(state)
-                .unwrap_or_else(PoisonError::into_inner);
+                .wait_timeout(state, Duration::from_millis(50))
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
         }
     }
 
@@ -506,7 +519,9 @@ mod tests {
             session_id: "s".into(),
             terminal_id: id.clone(),
         };
-        let exit = terminals.wait_for_exit(&asked).unwrap();
+        let exit = terminals
+            .wait_for_exit(&asked, &RequestContext::new(1, "terminal/wait_for_exit"))
+            .unwrap();
         assert_eq!(exit.exit_code, Some(0));
         let out = terminals.output(&asked).unwrap();
         terminals.release(&asked).unwrap();

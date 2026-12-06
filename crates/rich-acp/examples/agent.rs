@@ -102,7 +102,7 @@ impl Client for Cli {
         request: ReadTextFileRequest,
     ) -> Result<ReadTextFileResponse, RpcError> {
         println!("\n[read] {}", request.path.display());
-        fs::read_text_file(&self.workspace, &request)
+        fs::read_text_file(&self.workspace, &request, &fs::FsOptions::default())
     }
 
     fn agent_log(&self, line: &str) {

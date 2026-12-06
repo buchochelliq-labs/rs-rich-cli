@@ -197,7 +197,7 @@ impl rich_acp::Client for Bridge {
         _cx: &RequestContext,
         request: ReadTextFileRequest,
     ) -> Result<ReadTextFileResponse, RpcError> {
-        fs::read_text_file(&self.workspace, &request)
+        fs::read_text_file(&self.workspace, &request, &fs::FsOptions::default())
     }
 
     fn write_text_file(
@@ -206,11 +206,16 @@ impl rich_acp::Client for Bridge {
         request: WriteTextFileRequest,
     ) -> Result<WriteTextFileResponse, RpcError> {
         let path = self.workspace.check(&request.path)?;
-        let old = match std::fs::read_to_string(&path) {
-            Ok(text) => Some(text),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-            Err(e) => return Err(e.into()),
+        // Read as the agent's own reads are: a regular file, bounded.
+        let reading = ReadTextFileRequest::new(request.session_id.clone(), &path);
+        let old = match fs::read_text_file(&self.workspace, &reading, &fs::FsOptions::default()) {
+            Ok(read) => Some(read.content),
+            Err(e) if e.code == RpcError::RESOURCE_NOT_FOUND => None,
+            Err(e) => return Err(e),
         };
+        // What the review is made against: the write happens only if the
+        // file is still this.
+        let reviewed = old.clone();
         let (tx, rx) = mpsc::channel();
         let ui = self.ui;
         let shown = request.clone();
@@ -234,23 +239,24 @@ impl rich_acp::Client for Bridge {
         let shown_path = markup(&display(&request.path, self.workspace.cwd()));
         match self.answer(cx, &rx) {
             Some(Review::Write { text, accepted }) => {
-                let written = fs::write_text_file(
-                    &self.workspace,
-                    &WriteTextFileRequest {
-                        content: text,
-                        ..request.clone()
-                    },
-                );
+                let accepted_write =
+                    WriteTextFileRequest::new(request.session_id.clone(), &request.path, text);
+                let written =
+                    fs::write_text_file_if(&self.workspace, &accepted_write, reviewed.as_deref());
                 let what = match (&written, accepted) {
+                    (Err(fs::WriteError::Changed { .. }), _) => format!(
+                        "[yellow]Not written:[/] {shown_path} changed while the edit was \
+                         reviewed. Nothing was overwritten."
+                    ),
                     (Err(e), _) => format!(
                         "[red]Writing {shown_path} failed:[/] {}",
-                        markup(&e.message)
+                        markup(&e.to_string())
                     ),
                     (Ok(_), (a, n)) if a == n => format!("[green]Wrote[/] {shown_path}"),
                     (Ok(_), (a, n)) => format!("[green]Wrote[/] {shown_path}: {a} of {n} hunks"),
                 };
                 self.notice(&request.session_id, what);
-                written
+                written.map_err(RpcError::from)
             }
             Some(Review::Reject) | None => {
                 self.notice(
@@ -280,13 +286,12 @@ impl rich_acp::Client for Bridge {
         if self.answer(cx, &rx).unwrap_or(false) {
             self.terminals.create(&request)
         } else {
-            let line = std::iter::once(request.command.as_str())
-                .chain(request.args.iter().map(String::as_str))
-                .collect::<Vec<_>>()
-                .join(" ");
             self.notice(
                 &request.session_id,
-                format!("[yellow]Refused[/] the command {}", markup(&line)),
+                format!(
+                    "[yellow]Refused[/] the command {}",
+                    markup(&request.command_line())
+                ),
             );
             Err(refused("the command"))
         }
@@ -306,10 +311,10 @@ impl rich_acp::Client for Bridge {
 
     fn wait_for_terminal_exit(
         &self,
-        _cx: &RequestContext,
+        cx: &RequestContext,
         request: TerminalRequest,
     ) -> Result<TerminalExitStatus, RpcError> {
-        let status = self.terminals.wait_for_exit(&request)?;
+        let status = self.terminals.wait_for_exit(&request, cx)?;
         self.show_output(&request);
         Ok(status)
     }

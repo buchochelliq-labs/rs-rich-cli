@@ -82,5 +82,5 @@ pub use client::{Client, RequestContext};
 pub use connection::{Connection, ConnectionOptions, Pending};
 pub use error::{Error, ProtocolError, RpcError};
 pub use schema::*;
-pub use terminals::{DEFAULT_OUTPUT_LIMIT, Terminals};
+pub use terminals::{DEFAULT_OUTPUT_LIMIT, TerminalOptions, Terminals};
 pub use workspace::{Workspace, controls_execution};

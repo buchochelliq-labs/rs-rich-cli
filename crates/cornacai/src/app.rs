@@ -988,10 +988,22 @@ impl Ui {
             .as_deref()
             .map(|d| display(d, &cwd))
             .unwrap_or_else(|| ".".into());
-        let line = std::iter::once(request.command.as_str())
-            .chain(request.args.iter().map(String::as_str))
-            .collect::<Vec<_>>()
-            .join(" ");
+        // In full: every variable the agent sets, and each argument quoted,
+        // so `["rm", "a b"]` and `["rm", "a", "b"]` read differently.
+        let line = request.command_line();
+        let flagged: Vec<String> = request
+            .env
+            .iter()
+            .filter(|var| changes_what_runs(&var.name))
+            .map(|var| var.name.clone())
+            .collect();
+        let warning = (!flagged.is_empty()).then(|| {
+            format!(
+                "[b yellow]It sets variables that change which program runs or what it \
+                 does:[/] {}",
+                markup(&crate::clean::clean(&flagged.join(", ")))
+            )
+        });
         let answer = Rc::new(RefCell::new(Some(tx)));
         let (dialog, gone) = open_dialog(generation, &request.session_id, &asking, &answer, || {});
         cx.modal(Size::Percent(80), Size::Auto, move || {
@@ -1013,6 +1025,12 @@ impl Ui {
                 label("[b]The agent wants to run a command[/]").auto(),
                 label(format!("[b]$[/] {}", markup(&line))).auto(),
                 label(format!("[dim]in[/] {}", markup(&dir))).auto(),
+                label(warning.clone().unwrap_or_default())
+                    .auto()
+                    .shown_when({
+                        let shown = warning.is_some();
+                        move || shown
+                    }),
                 row([
                     button("y Run", {
                         let say = say.clone();
@@ -1149,6 +1167,40 @@ fn gone_line(gone: Signal<Option<String>>) -> Node {
     })
     .auto()
     .shown_when(move || gone.with(Option::is_some))
+}
+
+/// Whether an environment variable the agent sets for a command changes
+/// which program runs or what it does: the search path, the loaders'
+/// preloads and paths, a shell's startup file, Git's settings and hooks,
+/// and the interpreters' option variables. Compared in upper case, as
+/// Windows does.
+fn changes_what_runs(name: &str) -> bool {
+    let name = name.to_ascii_uppercase();
+    const EXACT: &[&str] = &[
+        "PATH",
+        "BASH_ENV",
+        "ENV",
+        "ZDOTDIR",
+        "IFS",
+        "PS4",
+        "SHELLOPTS",
+        "PROMPT_COMMAND",
+        "PYTHONPATH",
+        "PYTHONSTARTUP",
+        "PYTHONHOME",
+        "NODE_PATH",
+        "PERL5LIB",
+        "PERL5OPT",
+        "RUBYLIB",
+        "RUBYOPT",
+        "PATHEXT",
+        "COMSPEC",
+    ];
+    const PREFIXES: &[&str] = &["LD_", "DYLD_", "GIT_"];
+    EXACT.contains(&name.as_str())
+        || PREFIXES.iter().any(|prefix| name.starts_with(prefix))
+        || name.ends_with("_OPTIONS")
+        || name.ends_with("_PRELOAD")
 }
 
 /// The words for a tool's kind, after "The agent asks to".
@@ -3677,6 +3729,28 @@ pub fn wait_for(driver: &mut Driver, text: &str, timeout: Duration) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn variables_that_change_what_runs_are_flagged() {
+        for name in [
+            "PATH",
+            "path",
+            "LD_PRELOAD",
+            "DYLD_INSERT_LIBRARIES",
+            "GIT_SSH_COMMAND",
+            "GIT_CONFIG_COUNT",
+            "BASH_ENV",
+            "ENV",
+            "NODE_OPTIONS",
+            "JAVA_TOOL_OPTIONS",
+            "PYTHONPATH",
+        ] {
+            assert!(changes_what_runs(name), "{name}");
+        }
+        for name in ["HOME", "RUST_LOG", "CI", "LANG"] {
+            assert!(!changes_what_runs(name), "{name}");
+        }
+    }
 
     #[test]
     fn hints_say_keys_as_the_row_did() {

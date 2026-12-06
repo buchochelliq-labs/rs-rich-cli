@@ -111,7 +111,10 @@ impl Recorder {
 
     pub fn in_workspace(mut self, dir: &Path) -> Recorder {
         let workspace = Workspace::new(dir).unwrap();
-        self.terminals = Some(Terminals::new(workspace.clone()));
+        self.terminals = Some(Terminals::new(
+            workspace.clone(),
+            TerminalOptions::default(),
+        ));
         self.workspace = Some(workspace);
         self
     }
@@ -197,7 +200,7 @@ impl Client for Recorder {
         _cx: &RequestContext,
         request: ReadTextFileRequest,
     ) -> Result<ReadTextFileResponse, RpcError> {
-        fs::read_text_file(self.workspace()?, &request)
+        fs::read_text_file(self.workspace()?, &request, &fs::FsOptions::default())
     }
 
     fn write_text_file(
@@ -226,10 +229,10 @@ impl Client for Recorder {
 
     fn wait_for_terminal_exit(
         &self,
-        _cx: &RequestContext,
+        cx: &RequestContext,
         request: TerminalRequest,
     ) -> Result<TerminalExitStatus, RpcError> {
-        self.terminals()?.wait_for_exit(&request)
+        self.terminals()?.wait_for_exit(&request, cx)
     }
 
     fn kill_terminal(

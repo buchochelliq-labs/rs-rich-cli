@@ -394,24 +394,17 @@ fn terminals_run_inside_the_workspace() {
 #[test]
 fn terminal_output_holds_both_streams() {
     let dir = scratch("terminal-output");
-    let terminals = Terminals::new(Workspace::new(&dir).unwrap());
+    let terminals = Terminals::new(Workspace::new(&dir).unwrap(), TerminalOptions::default());
     let created = terminals
-        .create(&CreateTerminalRequest {
-            session_id: "s".into(),
-            command: "sh".into(),
-            args: vec![
-                "-c".into(),
-                "printf 'hello '; printf 'world' >&2; echo $ACP_TEST".into(),
-            ],
-            env: vec![EnvVariable::new("ACP_TEST", "set")],
-            ..CreateTerminalRequest::default()
-        })
+        .create(
+            &CreateTerminalRequest::new("s", "sh")
+                .args(["-c", "printf 'hello '; printf 'world' >&2; echo $ACP_TEST"])
+                .env(vec![EnvVariable::new("ACP_TEST", "set")]),
+        )
         .unwrap();
-    let request = TerminalRequest {
-        session_id: "s".into(),
-        terminal_id: created.terminal_id,
-    };
-    let exit = terminals.wait_for_exit(&request).unwrap();
+    let request = TerminalRequest::new("s", created.terminal_id);
+    let cx = RequestContext::new(1, "terminal/wait_for_exit");
+    let exit = terminals.wait_for_exit(&request, &cx).unwrap();
     assert_eq!(exit.exit_code, Some(0));
     let output = terminals.output(&request).unwrap();
     for part in ["hello", "world", "set"] {
