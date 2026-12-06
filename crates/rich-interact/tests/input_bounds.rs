@@ -142,6 +142,6 @@ fn a_paste_is_cut_at_the_cap_on_a_character_boundary() {
     let script = Script::new().event(Event::Paste(text));
     let (outcome, _) = headless::run(PasteLength, script, 20, 3);
     let length = outcome.unwrap().value().unwrap();
-    assert!(length <= MAX_PASTE && length >= MAX_PASTE - 1, "{length}");
+    assert!((MAX_PASTE - 1..=MAX_PASTE).contains(&length), "{length}");
     assert_eq!(length % 2, 0);
 }
