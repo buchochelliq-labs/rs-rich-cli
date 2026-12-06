@@ -298,9 +298,13 @@ impl Reader {
                 Cut::Skip(n) => n,
                 // A paste over the cap: what came so far is the paste, and
                 // the rest is dropped as it comes, up to its end marker.
+                // Only once an end marker beginning within the cap would
+                // have come whole (and been found), so one cut short at the
+                // cap is never taken for pasted text.
                 Cut::Short
                     if self.pending.starts_with(PASTE_START)
-                        && self.pending.len() > PASTE_START.len() + super::MAX_PASTE =>
+                        && self.pending.len()
+                            >= PASTE_START.len() + super::MAX_PASTE + PASTE_END.len() - 1 =>
                 {
                     let text =
                         &self.pending[PASTE_START.len()..PASTE_START.len() + super::MAX_PASTE];
@@ -628,6 +632,32 @@ mod tests {
         assert!(matches!(&events[0], Event::Paste(text) if text.len() == super::super::MAX_PASTE));
         assert_eq!(events[1], Event::Key(crate::Key::char('a')));
         assert!(!reader.discarding);
+    }
+
+    /// A paste just under the cap whose end marker comes cut across two
+    /// reads is the whole paste, and the keys after it still arrive.
+    #[test]
+    fn an_end_marker_cut_short_at_the_cap_still_ends_the_paste() {
+        for split in 1..PASTE_END.len() {
+            let mut reader = reader(b"");
+            reader.unread(PASTE_START);
+            reader.unread(&vec![b'x'; super::super::MAX_PASTE - 1]);
+            reader.unread(&PASTE_END[..split]);
+            reader.unread(&PASTE_END[split..]);
+            reader.unread(b"a");
+            let events: Vec<Event> = reader.events.drain(..).collect();
+            assert_eq!(events.len(), 2, "split at {split}");
+            assert!(
+                matches!(&events[0], Event::Paste(text) if text.len() == super::super::MAX_PASTE - 1),
+                "split at {split}"
+            );
+            assert_eq!(
+                events[1],
+                Event::Key(crate::Key::char('a')),
+                "split at {split}"
+            );
+            assert!(!reader.discarding, "split at {split}");
+        }
     }
 
     /// A reader on no terminal, with `pending` read.
