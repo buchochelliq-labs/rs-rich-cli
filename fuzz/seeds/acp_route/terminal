@@ -1,0 +1,10 @@
+{"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1}}
+{"jsonrpc": "2.0", "id": 20, "method": "terminal/create", "params": {"sessionId": "s", "command": "sh", "args": ["-c", "printf 'hello '; printf 'world' >&2; exit 3"], "env": [{"name": "ACP_TEST", "value": "1"}], "cwd": "$WORKSPACE", "outputByteLimit": 1048576}}
+{"jsonrpc": "2.0", "id": 21, "method": "terminal/wait_for_exit", "params": {"sessionId": "s", "terminalId": "term_1"}}
+{"jsonrpc": "2.0", "id": 22, "method": "terminal/output", "params": {"sessionId": "s", "terminalId": "term_1"}}
+{"jsonrpc": "2.0", "id": 23, "method": "terminal/release", "params": {"sessionId": "s", "terminalId": "term_1"}}
+{"jsonrpc": "2.0", "id": 24, "method": "terminal/output", "params": {"sessionId": "s", "terminalId": "term_1"}}
+{"jsonrpc": "2.0", "id": 25, "method": "terminal/create", "params": {"sessionId": "s", "command": "true", "cwd": "/"}}
+{"jsonrpc": "2.0", "id": 26, "method": "terminal/create", "params": {"sessionId": "s", "command": "sh", "args": ["-c", "sleep 30"]}}
+{"jsonrpc": "2.0", "id": 27, "method": "terminal/kill", "params": {"sessionId": "s", "terminalId": "term_2"}}
+{"jsonrpc": "2.0", "id": 28, "method": "terminal/wait_for_exit", "params": {"sessionId": "s", "terminalId": "term_2"}}

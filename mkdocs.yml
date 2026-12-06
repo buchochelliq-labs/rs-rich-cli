@@ -229,7 +229,9 @@ nav:
       - Troubleshooting and FAQ: guide/noctiluca/troubleshooting.md
       - "What works today and what's next": guide/noctiluca/status.md
       - Noctiluca on real sites: guide/noctiluca/real-sites.md
-  - Cornacai: guide/cornacai.md
+  - Cornacai:
+      - guide/cornacai.md
+      - ACP transcripts: formats/acp-transcript.md
   - Gallery: gallery.md
   - Terminal recordings:
       - recordings.md

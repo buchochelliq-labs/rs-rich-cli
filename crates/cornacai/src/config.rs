@@ -430,6 +430,16 @@ pub fn installed_agents() -> Vec<KnownAgent> {
 mod tests {
     use super::*;
 
+    /// The marketplace offers agents of the protocol version the client
+    /// speaks: rs-rich-marketplace's `ACP_VERSION` is rs-rich-acp's newest.
+    #[test]
+    fn the_marketplace_and_the_client_agree_on_the_acp_version() {
+        assert_eq!(
+            rich_marketplace::ACP_VERSION,
+            u64::from(*rich_acp::SUPPORTED_PROTOCOL_VERSIONS.end())
+        );
+    }
+
     /// [`find_in`] over a fake file system holding `files`, as a path: a
     /// string would read `/npm\x.cmd` on Windows, where `join` puts a
     /// backslash, and never equal the `/npm/x.cmd` it names.

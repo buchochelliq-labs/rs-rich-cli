@@ -2,31 +2,88 @@
 //! pipes (no PTY), inside a [`Workspace`].
 //!
 //! Each command's standard output and error are read into one buffer, which
-//! keeps at most the request's `outputByteLimit` bytes, dropping the oldest
-//! on a character boundary as the protocol asks. A client that wants a PTY
+//! keeps at most the request's `outputByteLimit` bytes (no more than
+//! [`TerminalOptions::max_output_bytes`]), dropping the oldest on a
+//! character boundary as the protocol asks. A client that wants a PTY
 //! (colour, interactive programs) answers `terminal/*` itself, with
 //! rs-rich-embed's `PtyHost` for instance.
 
 use std::collections::HashMap;
-use std::io::Read;
+use std::io::{self, Read};
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use crate::client::RequestContext;
 use crate::error::RpcError;
 use crate::schema::{
-    CreateTerminalRequest, CreateTerminalResponse, TerminalExitStatus, TerminalId,
-    TerminalOutputResponse, TerminalRequest,
+    CreateTerminalRequest, CreateTerminalResponse, KillTerminalResponse, ReleaseTerminalResponse,
+    TerminalExitStatus, TerminalId, TerminalOutputResponse, TerminalRequest,
 };
 use crate::workspace::Workspace;
 
-/// The output kept when a request sets no limit: 16 MiB.
+/// The output kept when a request sets no limit, and the most kept by
+/// default whatever it sets: 16 MiB.
 pub const DEFAULT_OUTPUT_LIMIT: usize = 16 << 20;
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// How [`Terminals`] bounds the agent's commands.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct TerminalOptions {
+    /// How many terminals may exist at once (until released): 32 by
+    /// default. `terminal/create` past it is refused with "internal
+    /// error". Each costs a process and three threads.
+    pub max_terminals: usize,
+    /// The most output a terminal keeps, in bytes:
+    /// [`DEFAULT_OUTPUT_LIMIT`] by default. The agent's `outputByteLimit`
+    /// is honoured below it, and is the default when it sets none.
+    pub max_output_bytes: usize,
+}
+
+impl Default for TerminalOptions {
+    fn default() -> TerminalOptions {
+        TerminalOptions {
+            max_terminals: 32,
+            max_output_bytes: DEFAULT_OUTPUT_LIMIT,
+        }
+    }
+}
+
+impl TerminalOptions {
+    /// At most `count` terminals ([`TerminalOptions::max_terminals`]).
+    #[must_use]
+    pub fn max_terminals(mut self, count: usize) -> TerminalOptions {
+        self.max_terminals = count;
+        self
+    }
+
+    /// At most `bytes` of output each
+    /// ([`TerminalOptions::max_output_bytes`]).
+    #[must_use]
+    pub fn max_output_bytes(mut self, bytes: usize) -> TerminalOptions {
+        self.max_output_bytes = bytes;
+        self
+    }
+
+    /// The output a terminal for `request` keeps: the agent's
+    /// `outputByteLimit`, no more than
+    /// [`max_output_bytes`](TerminalOptions::max_output_bytes), which is
+    /// also the default.
+    pub fn output_limit(&self, request: &CreateTerminalRequest) -> usize {
+        request
+            .output_byte_limit
+            .map_or(self.max_output_bytes, |limit| {
+                usize::try_from(limit).map_or(self.max_output_bytes, |limit| {
+                    limit.min(self.max_output_bytes)
+                })
+            })
+    }
 }
 
 #[derive(Default)]
@@ -67,20 +124,66 @@ impl Terminal {
 }
 
 /// A table of the agent's terminals.
+///
+/// **Environment.** A command inherits this process's whole environment,
+/// plus the variables the agent sets in the request. On Unix the program is
+/// looked up through the resulting `PATH`, so an agent that sets `PATH`
+/// chooses which `git` runs; other variables (`LD_PRELOAD`,
+/// `GIT_SSH_COMMAND`, `NODE_OPTIONS`, …) change what a program does. A
+/// prompt should show them all:
+/// [`CreateTerminalRequest::command_line`] does. An app that wants a clean
+/// environment answers `terminal/create` itself.
+///
+/// **Ending a command.** On Unix each command starts in a process group of
+/// its own, so it is not sent the terminal's signals; [`kill`](Terminals::kill),
+/// [`release`](Terminals::release) and dropping the table end the direct
+/// child only, and a grandchild it started may keep running.
+///
+/// **Scope.** Terminal ids (`term_1`, …) belong to the table, not to a
+/// session: any session on a connection reaches any of its terminals,
+/// which is the same agent.
+///
+/// ```
+/// # #[cfg(unix)] {
+/// use rich_acp::*;
+///
+/// let dir = std::env::temp_dir();
+/// let terminals = Terminals::new(Workspace::new(&dir)?, TerminalOptions::default());
+/// let made = terminals.create(&CreateTerminalRequest::new("s", "echo").args(["hello"]))?;
+/// let request = TerminalRequest::new("s", made.terminal_id);
+/// let exit = terminals.wait_for_exit(&request, &RequestContext::new(1, "terminal/wait_for_exit"))?;
+/// assert_eq!(exit.exit_code, Some(0));
+/// assert_eq!(terminals.output(&request)?.output, "hello\n");
+/// terminals.release(&request)?;
+/// # }
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 pub struct Terminals {
     workspace: Workspace,
+    options: TerminalOptions,
     next: AtomicU64,
     terminals: Mutex<HashMap<TerminalId, Arc<Terminal>>>,
+    /// Slots taken by commands still starting; changed only under
+    /// `terminals`' lock, so a slot is counted from the check on.
+    starting: AtomicUsize,
 }
 
 impl Terminals {
-    /// Terminals whose commands run inside `workspace`.
-    pub fn new(workspace: Workspace) -> Terminals {
+    /// Terminals whose commands run inside `workspace`, bounded by
+    /// `options`.
+    pub fn new(workspace: Workspace, options: TerminalOptions) -> Terminals {
         Terminals {
             workspace,
+            options,
             next: AtomicU64::new(1),
             terminals: Mutex::new(HashMap::new()),
+            starting: AtomicUsize::new(0),
         }
+    }
+
+    /// The bounds it was made with.
+    pub fn options(&self) -> &TerminalOptions {
+        &self.options
     }
 
     /// `terminal/create`: starts the command and returns at once. Its
@@ -91,6 +194,30 @@ impl Terminals {
         &self,
         request: &CreateTerminalRequest,
     ) -> Result<CreateTerminalResponse, RpcError> {
+        {
+            // The slot is taken under the table's lock, before the command
+            // starts, so creates racing each other cannot pass the check
+            // together.
+            let table = lock(&self.terminals);
+            if table.len() + self.starting.load(Ordering::SeqCst) >= self.options.max_terminals {
+                return Err(RpcError::internal(format!(
+                    "too many terminals (at most {}): release one first",
+                    self.options.max_terminals
+                )));
+            }
+            self.starting.fetch_add(1, Ordering::SeqCst);
+        }
+        let started = self.start(request);
+        let mut table = lock(&self.terminals);
+        self.starting.fetch_sub(1, Ordering::SeqCst);
+        let terminal = started?;
+        let id = TerminalId(format!("term_{}", self.next.fetch_add(1, Ordering::SeqCst)));
+        table.insert(id.clone(), terminal);
+        Ok(CreateTerminalResponse::new(id))
+    }
+
+    /// Starts `request`'s command, with its reader and watcher threads.
+    fn start(&self, request: &CreateTerminalRequest) -> Result<Arc<Terminal>, RpcError> {
         let cwd = match &request.cwd {
             Some(cwd) => self.workspace.check(cwd)?,
             None => self.workspace.cwd().to_path_buf(),
@@ -103,6 +230,11 @@ impl Terminals {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            command.process_group(0);
+        }
         let mut child = command.spawn().map_err(|error| {
             RpcError::internal(format!("cannot run {}: {error}", request.command))
         })?;
@@ -119,11 +251,6 @@ impl Terminals {
         .into_iter()
         .flatten()
         .collect();
-        let limit = request
-            .output_byte_limit
-            .map_or(DEFAULT_OUTPUT_LIMIT, |limit| {
-                usize::try_from(limit).unwrap_or(usize::MAX)
-            });
         let terminal = Arc::new(Terminal {
             child: Mutex::new(child),
             state: Mutex::new(State {
@@ -131,27 +258,15 @@ impl Terminals {
                 ..State::default()
             }),
             changed: Condvar::new(),
-            limit,
+            limit: self.options.output_limit(request),
         });
-        for mut stream in streams {
-            let terminal = Arc::clone(&terminal);
-            thread::spawn(move || {
-                let mut buffer = [0u8; 8192];
-                while let Ok(n) = stream.read(&mut buffer) {
-                    if n == 0 {
-                        break;
-                    }
-                    terminal.append(&buffer[..n]);
-                }
-                lock(&terminal.state).open_streams -= 1;
-                terminal.changed.notify_all();
-            });
+        if let Err(error) = start_threads(&terminal, streams) {
+            let _ = lock(&terminal.child).kill();
+            return Err(RpcError::internal(format!(
+                "cannot watch the command: {error}"
+            )));
         }
-        let watched = Arc::clone(&terminal);
-        thread::spawn(move || watch(&watched));
-        let id = TerminalId(format!("term_{}", self.next.fetch_add(1, Ordering::SeqCst)));
-        lock(&self.terminals).insert(id.clone(), terminal);
-        Ok(CreateTerminalResponse { terminal_id: id })
+        Ok(terminal)
     }
 
     fn get(&self, id: &TerminalId) -> Result<Arc<Terminal>, RpcError> {
@@ -166,43 +281,56 @@ impl Terminals {
     pub fn output(&self, request: &TerminalRequest) -> Result<TerminalOutputResponse, RpcError> {
         let terminal = self.get(&request.terminal_id)?;
         let state = lock(&terminal.state);
-        Ok(TerminalOutputResponse {
-            output: String::from_utf8_lossy(&state.output).into_owned(),
-            truncated: state.truncated,
-            exit_status: state.exit.clone(),
+        let output = TerminalOutputResponse::new(
+            String::from_utf8_lossy(&state.output).into_owned(),
+            state.truncated,
+        );
+        Ok(match &state.exit {
+            Some(exit) => output.exit_status(exit.clone()),
+            None => output,
         })
     }
 
-    /// `terminal/wait_for_exit`: blocks until the command exits.
-    pub fn wait_for_exit(&self, request: &TerminalRequest) -> Result<TerminalExitStatus, RpcError> {
+    /// `terminal/wait_for_exit`: blocks until the command exits, or until
+    /// the agent withdraws the request (`cx`), which is answered
+    /// "cancelled".
+    pub fn wait_for_exit(
+        &self,
+        request: &TerminalRequest,
+        cx: &RequestContext,
+    ) -> Result<TerminalExitStatus, RpcError> {
         let terminal = self.get(&request.terminal_id)?;
         let mut state = lock(&terminal.state);
         loop {
             if let Some(exit) = &state.exit {
                 return Ok(exit.clone());
             }
+            if cx.is_cancelled() {
+                return Err(RpcError::cancelled());
+            }
             state = terminal
                 .changed
-                .wait(state)
-                .unwrap_or_else(PoisonError::into_inner);
+                .wait_timeout(state, Duration::from_millis(50))
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
         }
     }
 
     /// `terminal/kill`: stops the command; the terminal stays readable.
-    pub fn kill(&self, request: &TerminalRequest) -> Result<(), RpcError> {
+    pub fn kill(&self, request: &TerminalRequest) -> Result<KillTerminalResponse, RpcError> {
         let terminal = self.get(&request.terminal_id)?;
         let _ = lock(&terminal.child).kill();
-        Ok(())
+        Ok(KillTerminalResponse::default())
     }
 
     /// `terminal/release`: stops the command if it still runs and forgets
     /// the terminal.
-    pub fn release(&self, request: &TerminalRequest) -> Result<(), RpcError> {
+    pub fn release(&self, request: &TerminalRequest) -> Result<ReleaseTerminalResponse, RpcError> {
         let terminal = lock(&self.terminals)
             .remove(&request.terminal_id)
             .ok_or_else(|| RpcError::not_found(format!("no terminal {}", request.terminal_id)))?;
         let _ = lock(&terminal.child).kill();
-        Ok(())
+        Ok(ReleaseTerminalResponse::default())
     }
 
     /// Stops every command still running, as for an agent that has gone:
@@ -218,6 +346,43 @@ impl Drop for Terminals {
     fn drop(&mut self) {
         self.kill_all();
     }
+}
+
+impl std::fmt::Debug for Terminals {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Terminals")
+            .field("workspace", &self.workspace)
+            .field("options", &self.options)
+            .field("open", &lock(&self.terminals).len())
+            .finish()
+    }
+}
+
+/// A reader for each stream and a watcher for the exit, each on a thread of
+/// its own. A thread that cannot start fails the terminal; the threads
+/// already started end with the command.
+fn start_threads(terminal: &Arc<Terminal>, streams: Vec<Box<dyn Read + Send>>) -> io::Result<()> {
+    for mut stream in streams {
+        let reading = Arc::clone(terminal);
+        thread::Builder::new()
+            .name("acp-terminal-output".into())
+            .spawn(move || {
+                let mut buffer = [0u8; 8192];
+                while let Ok(n) = stream.read(&mut buffer) {
+                    if n == 0 {
+                        break;
+                    }
+                    reading.append(&buffer[..n]);
+                }
+                lock(&reading.state).open_streams -= 1;
+                reading.changed.notify_all();
+            })?;
+    }
+    let watched = Arc::clone(terminal);
+    thread::Builder::new()
+        .name("acp-terminal-exit".into())
+        .spawn(move || watch(&watched))?;
+    Ok(())
 }
 
 /// Waits for the command to exit (polling, so `kill` can take the child's
@@ -249,10 +414,14 @@ fn watch(terminal: &Terminal) {
 }
 
 fn exit_status(status: ExitStatus) -> TerminalExitStatus {
-    TerminalExitStatus {
-        exit_code: status.code().map(|code| code as u32),
-        signal: signal_name(status),
+    let mut exit = TerminalExitStatus::default();
+    if let Some(code) = status.code() {
+        exit = exit.exit_code(code as u32);
     }
+    if let Some(signal) = signal_name(status) {
+        exit = exit.signal(signal);
+    }
+    exit
 }
 
 #[cfg(unix)]
@@ -291,5 +460,110 @@ mod tests {
         let mut state = State::default();
         state.push(b"abc", 4);
         assert!(!state.truncated);
+    }
+
+    #[test]
+    fn the_agents_output_limit_is_honoured_below_the_ceiling() {
+        let options = TerminalOptions::default().max_output_bytes(1000);
+        let request = CreateTerminalRequest::new("s", "true");
+        assert_eq!(options.output_limit(&request), 1000);
+        assert_eq!(
+            options.output_limit(&request.clone().output_byte_limit(10)),
+            10
+        );
+        assert_eq!(
+            options.output_limit(&request.output_byte_limit(u64::MAX)),
+            1000
+        );
+    }
+
+    /// Creates racing each other still make no more terminals than the
+    /// limit: a slot is taken before the command starts.
+    #[cfg(unix)]
+    #[test]
+    fn concurrent_creates_respect_the_limit() {
+        for _ in 0..20 {
+            let terminals = Arc::new(Terminals::new(
+                Workspace::new(std::env::temp_dir()).unwrap(),
+                TerminalOptions::default().max_terminals(1),
+            ));
+            let start = Arc::new(std::sync::Barrier::new(8));
+            let handles: Vec<_> = (0..8)
+                .map(|_| {
+                    let (terminals, start) = (Arc::clone(&terminals), Arc::clone(&start));
+                    thread::spawn(move || {
+                        start.wait();
+                        terminals.create(&CreateTerminalRequest::new("s", "sleep").args(["5"]))
+                    })
+                })
+                .collect();
+            let results: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+            let made = results.iter().filter(|r| r.is_ok()).count();
+            assert_eq!(made, 1, "{results:?}");
+            for refused in results.iter().filter_map(|r| r.as_ref().err()) {
+                assert!(refused.message.contains("too many terminals"), "{refused}");
+            }
+            terminals.kill_all();
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_number_of_terminals_is_bounded() {
+        let terminals = Terminals::new(
+            Workspace::new(std::env::temp_dir()).unwrap(),
+            TerminalOptions::default().max_terminals(1),
+        );
+        let first = terminals
+            .create(&CreateTerminalRequest::new("s", "true"))
+            .unwrap();
+        assert!(
+            terminals
+                .create(&CreateTerminalRequest::new("s", "true"))
+                .is_err()
+        );
+        terminals
+            .release(&TerminalRequest::new("s", first.terminal_id))
+            .unwrap();
+        terminals
+            .create(&CreateTerminalRequest::new("s", "true"))
+            .unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn waiting_ends_when_the_request_is_withdrawn() {
+        let terminals = Terminals::new(
+            Workspace::new(std::env::temp_dir()).unwrap(),
+            TerminalOptions::default(),
+        );
+        let made = terminals
+            .create(&CreateTerminalRequest::new("s", "sleep").args(["30"]))
+            .unwrap();
+        let request = TerminalRequest::new("s", made.terminal_id);
+        let cx = RequestContext::new(1, "terminal/wait_for_exit");
+        let withdraw = cx.clone();
+        let canceller = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(50));
+            withdraw.cancel();
+        });
+        let error = terminals.wait_for_exit(&request, &cx).unwrap_err();
+        assert_eq!(error.code, RpcError::REQUEST_CANCELLED);
+        canceller.join().unwrap();
+        terminals.kill(&request).unwrap();
+    }
+
+    #[test]
+    fn a_command_line_shows_what_runs() {
+        use crate::schema::EnvVariable;
+        let request = CreateTerminalRequest::new("s", "git")
+            .args(["status", "a b", "it's", ""])
+            .env(vec![EnvVariable::new("PATH", "/w/bin:/usr/bin")]);
+        assert_eq!(
+            request.command_line(),
+            "PATH=/w/bin:/usr/bin git status 'a b' 'it'\\''s' ''"
+        );
+        let request = CreateTerminalRequest::new("s", "echo").args(["\u{1b}]0;x\u{7}"]);
+        assert_eq!(request.command_line(), "echo '<U+001B>]0;x<U+0007>'");
     }
 }
