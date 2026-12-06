@@ -481,6 +481,11 @@ impl Input {
         lines
     }
 
+    /// Whether what is typed is masked.
+    pub(crate) fn is_masked(&self) -> bool {
+        self.mask.is_some()
+    }
+
     /// `value` as this input shows it: masked, for a masked input.
     pub fn display_value(&self, value: &str) -> String {
         self.shown_value(value)

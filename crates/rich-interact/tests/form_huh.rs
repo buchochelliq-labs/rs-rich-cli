@@ -300,6 +300,66 @@ fn a_dynamic_choice_keeps_its_option_while_it_is_offered() {
     );
 }
 
+/// A form whose dynamic choice offers every text answer above it.
+fn echoing() -> Form {
+    Form::new("Login")
+        .text("user", "User")
+        .masked("token", "Token")
+        .dynamic_choice("pick", "Pick", |answers| {
+            let mut options: Vec<String> = answers
+                .iter()
+                .filter_map(|(_, value)| match value {
+                    FormValue::Text(text) => Some(text.clone()),
+                    _ => None,
+                })
+                .collect();
+            options.push("none".into());
+            options
+        })
+}
+
+#[test]
+fn a_masked_answer_is_never_an_option_or_in_debug_output() {
+    // On a terminal: the options never hold the token.
+    let script = Script::new()
+        .text("ann")
+        .keys("tab")
+        .text("s3cr3t")
+        .keys("ctrl+s");
+    let (outcome, record) = headless::run(echoing(), script, 60, 8);
+    let answers = outcome.unwrap().value().unwrap();
+    assert_eq!(answers.text("token"), Some("s3cr3t"));
+    assert_eq!(answers.text("pick"), Some("ann"));
+    assert!(record.frames.iter().all(|frame| !frame.contains("s3cr3t")));
+    let debug = format!("{answers:?}");
+    assert!(
+        !debug.contains("s3cr3t") && debug.contains("<masked>"),
+        "{debug}"
+    );
+    assert!(debug.contains("\"ann\""), "{debug}");
+    // Without one: nothing written holds it either.
+    let mut io = ScriptedLineIo::new(["ann", "s3cr3t", ""]);
+    let answers = degrade(
+        &mut echoing(),
+        Fallback::Prompt,
+        Reason::StdinNotTerminal,
+        &mut io,
+    )
+    .unwrap()
+    .value()
+    .unwrap();
+    assert_eq!(answers.text("token"), Some("s3cr3t"));
+    assert!(!io.written.contains("s3cr3t"), "{}", io.written);
+    assert!(
+        io.written.contains("Pick: ann / none [ann]: "),
+        "{}",
+        io.written
+    );
+    assert!(!format!("{answers:?}").contains("s3cr3t"));
+    // Answers compare by value, whichever fields were masked.
+    assert_eq!(Answers::new(answers.clone().into_vec()), answers,);
+}
+
 // ---- Without a terminal ----
 
 #[test]
