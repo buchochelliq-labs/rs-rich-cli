@@ -370,9 +370,12 @@ the pixel view.
 | T | Page text drives the terminal (escape sequences) or styles itself with rich markup | C0, C1 and DEL removed from everything a page says, and square brackets shown as text, never read as markup ([`clean.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/noctiluca/src/clean.rs); [page text is cleaned](../guide/noctiluca/privacy.md#page-text-is-cleaned)) | documented |
 | S | Text reads in a false order (`exe.png` for `gnp.exe`), or a host is confusable | Bidirectional overrides, embeddings, isolates and marks removed; the real host shown, punycode for confusable names ([browser design](browser.md#security)) | documented |
 | E | Page script reaches Noctiluca's process | No page script runs there; the page is read by two DevTools calls it cannot observe; Noctiluca's one script runs in an isolated world and reports only "something changed" | documented |
-| E | Chrome's sandbox is turned off | Every switch that turns any part of it off (`--no-sandbox`, `--disable-*sandbox*`, `--single-process`, `--no-zygote`, any spelling) is dropped, so Noctiluca cannot run as root ([`chrome.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-embed/src/chrome.rs), `turns_sandbox_off`) | verified |
-| E | Another process drives the browser through DevTools | Linux and macOS: `--remote-debugging-pipe`, no port; every `--remote-debugging-*` switch from the caller is dropped. Windows: a random `127.0.0.1` port, reachable by local users, documented | verified |
-| I | Cookies and storage outlive the run, or other users read them | A new temporary profile per run, mode 700, removed on quit, signals and panics; a kept profile is opt-in (`--profile NAME`), private, under the data directory ([the browser profile](../guide/noctiluca/privacy.md#the-browser-profile)) | verified (mode, creation), documented (removal) |
+| E | Chrome's sandbox is turned off | Every switch that turns any part of it off (`--no-sandbox`, `--disable-*sandbox*`, `--single-process`, `--no-zygote`, `--in-process-gpu`, any spelling), and a `--disable-features` or `--enable-features` list that names a sandbox, is dropped, even from `unchecked_args`, so Noctiluca cannot run as root ([`chrome.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-embed/src/chrome.rs), `turns_sandbox_off`, `never_passed`) | verified |
+| E | A caller's switch weakens the browser otherwise (`--disable-web-security`, `--allow-file-access-from-files`, `--load-extension`) | `ChromeEngine::args` passes only switches on `ALLOWED_SWITCHES` (language, proxy, resolver, user agent, scale, …; Noctiluca's five tunnel switches are on it); anything else needs `unchecked_args`, documented as the app's to answer for (0.1.0, #959) | verified (tests) |
+| E | Another process drives the browser through DevTools | Linux and macOS: `--remote-debugging-pipe`, no port; every `--remote-debugging-*` switch and `--remote-allow-origins` from the caller is dropped. Windows: a random `127.0.0.1` port, reachable by local users, used only when the app opts in (`allow_debugging_port`); without it the engine does not start (0.1.0, #959) | verified (Unix; the Windows refusal by a test of the port wire) |
+| E | An app's DevTools call changes the engine's own state under it (the screencast, the viewport, downloads, history) | `DevTools::call` refuses the reserved methods with `DevToolsError::Reserved`; the list is in `DevTools`'s docs (0.1.0, #959) | verified (tests) |
+| D | A page makes the app hold unbounded memory through DevTools | One message is at most 256 MiB on the pipe and on the WebSocket alike; a larger one ends the connection. A `listen` channel holds 4,096 events and counts what it drops. Screencast frames are JPEG only, decoded within the size asked for (0.1.0, #959) | verified (tests) |
+| I | Cookies and storage outlive the run, or other users read them | A new temporary profile per run, mode 700, removed on quit, signals and panics; a kept profile is opt-in (`--profile NAME`), private, under the data directory ([the browser profile](../guide/noctiluca/privacy.md#the-browser-profile)); an existing kept profile or quarantine directory that is not the user's, or that others can enter, is refused (0.1.0, #959: `check_private`) | verified (mode, creation, the refusal), documented (removal) |
 | T | A page writes files through downloads | Downloads are denied (`Browser.setDownloadBehavior`); Noctiluca sets no quarantine ([`main.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/noctiluca/src/main.rs)) | verified |
 | I | Password fields reach the screen, the model or `--dump` | Never read; shown as a fixed mask; the change-watcher leaves them out | documented |
 | E | A page navigates to `file://` or `chrome://` | Links are followed by clicking them in the page, so Chrome's own rules apply; only the user's address bar and bookmarks call `Page.navigate` directly | verified (link path), unverified (Chrome's behaviour for every scheme) |
@@ -390,16 +393,17 @@ the pixel view.
 | E | A read-only session changes the page | The server refuses every verb marked as changing anything before the handler runs; unknown verbs are refused too | verified (tests: every changing verb refused, the page untouched) |
 | D | A client holds the socket or floods it | Requests of at most 64 kB, replies of at most 16 MB, 5-second read and write timeouts, at most 8 connections answered at once | verified (tests: an oversized request, a silent client) |
 | I | The control socket is reachable from the network | A Unix socket, or a local named pipe with `PIPE_REJECT_REMOTE_CLIENTS`; nothing listens on a port | verified (by construction) |
+| S, I | Another local user's program takes `BrowshEngine`'s port first, or uses its server | rs-rich-embed's Browsh engine (feature `browsh`; Noctiluca does not use it) starts Browsh on a free port of `127.0.0.1` chosen per engine, not a fixed one; on Linux the listener's owner in `/proc/net/tcp` must be this user before a page is asked for; answers are read up to 16 MiB; `end_all` ends it. Browsh's server has no authentication, so while it runs other local users can reach it: documented on the engine (0.1.0, #959) | verified (Linux owner check, tests), documented (shared machines) |
 | T | The pixel view's frames carry escapes to the terminal | The page's pixels are only pixels: Noctiluca encodes them itself into Kitty's protocol (`rich_art::tiles`, `Picture`); nothing the page says reaches those escapes | documented |
 
 **Gaps:**
 
-- **Extra Chrome switches.** Only sandbox and DevTools switches are
-  filtered. A caller of `ChromeEngine::args` can still pass switches that
-  weaken the browser in other ways (`--disable-web-security`,
-  `--allow-file-access-from-files`, `--remote-allow-origins`,
-  `--load-extension`). Noctiluca passes none today. Decide whether the
-  filter becomes an allow-list. **gap** (low).
+- **Extra Chrome switches.** Closed in 0.1.0 (#959): `args` is an
+  allow-list, and the rest goes through `unchecked_args`, which never
+  passes a sandbox, DevTools or remote-origins switch. **closed**.
+- **DevTools on Windows** still listens on a port, behind the app's
+  opt-in, until Chrome's pipe can be passed there (its two inheritable
+  handles). **gap** (medium on shared Windows machines, opt-in).
 - **Downloads by quarantine** are designed (ask first, a cleaned name, never
   run) but not wired into Noctiluca; when they are, the review covers the
   quarantine's location, its permissions and the move. **planned**.
@@ -491,20 +495,23 @@ input the app forwards.
 
 | | Threat | Mitigation | State |
 |---|---|---|---|
-| T | The program's escape sequences reach the real terminal (title, clipboard, hyperlinks, queries) | Its output goes into the VT emulator; the pane draws only each cell's text and its colours and attributes, rebuilt as rich segments, so no sequence passes through ([`term.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-embed/src/term.rs), `lines`) | verified |
+| T | The program's escape sequences reach the real terminal (title, clipboard, hyperlinks, queries) | Its output goes into the VT emulator; the pane draws only each cell's text and its colours and attributes, rebuilt as rich segments, so no sequence passes through ([`term.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-embed/src/term.rs), `lines`); images are read and dropped, never decoded | verified |
+| S | Text in a cell reads in a false order, or passes for other text (bidirectional controls, zero-width characters) | Control characters never reach a cell; invisible format characters are taken out of each cell's text, keeping its columns (0.1.0, #959: `hidden`) | verified (tests) |
+| T | A paste carries keys or ends a bracketed paste early | Every control character but tab, CR and LF is taken out of a paste, Esc included, so no end marker can be in it or be formed (0.1.0, #959: `paste_bytes`) | verified (tests) |
+| E | Ending a program signals another process that took its id | The waiter reaps under the lock `kill` and `end_all` take, and marks the program reaped in the same step; nothing is sent after (0.1.0, #959) | verified (tests) |
 | T | A malformed sequence crashes the emulator | The VT emulator is fuzzed (`vt`) | documented |
-| D | A program floods output | Output is read on the host's thread into a buffer; rs-rich-web's sessions add backpressure. Scrollback is bounded (`DEFAULT_SCROLLBACK`) | documented |
-| D | A program that ignores SIGHUP outlives the app | Hung up on, then its process group killed with SIGKILL a second later | verified |
+| D | A program floods output | Output is read on the host's thread into a buffer of 16 MiB, the oldest dropped; rs-rich-web's sessions add backpressure. Input is held up to 1 MiB. Scrollback is bounded (`DEFAULT_SCROLLBACK`, at most 100,000 rows) | verified (tests) |
+| D | A program that ignores SIGHUP outlives the app | Hung up on, then its process group killed with SIGKILL a second later; `end_all` kills every group at once on the app's way out; on Windows a job object per program ends the tree (0.1.0, #959) | verified (Unix), unverified (Windows) |
 | I | The program reads the app's environment | It inherits the app's environment, with `TERM=xterm-256color` | verified (by design) |
 
 **Gaps:**
 
-- **Cell text itself:** whether vt100 can store a control or zero-width
-  character in a cell that then reaches the terminal. **unverified**.
+- **Cell text itself:** vt100 drops C0 and C1 controls before a cell, and
+  the pane takes invisible format characters out (0.1.0). **closed**.
 - **Queries the emulator answers** (device attributes, cursor position):
   a program learns only what any terminal would tell it. **unverified**.
-- **Windows:** ConPTY's behaviour, and killing the child's tree there.
-  **unverified**.
+- **Windows:** ConPTY's behaviour, and the job object that ends the
+  child's tree there (0.1.0). **unverified** (no Windows run).
 
 ## 6. TLS, certificates and redirects
 
@@ -709,8 +716,9 @@ says, not in a public issue.
 
 - [ ] Every string from a page goes through `clean` before the terminal,
       including dialog text, download names and bookmarks.
-- [ ] Sandbox and DevTools switch filters; decide on an allow-list for
-      other switches.
+- [ ] Sandbox and DevTools switch filters.
+- [x] An allow-list for other switches (0.1.0, #959: `ALLOWED_SWITCHES`,
+      `unchecked_args`).
 - [ ] The DevTools pipe on Unix; the Windows port's exposure.
 - [ ] Profiles: mode 700, removal on every exit path, kept profiles opt-in.
 - [ ] Downloads denied; the quarantine design before it is wired in.
@@ -736,7 +744,9 @@ says, not in a public issue.
 
 - [ ] No escape sequence from the child reaches the real terminal (a
       fixture with OSC 0, 8 and 52, DCS and APC strings).
-- [ ] Cell text cannot carry control characters.
+- [x] Cell text cannot carry control or invisible format characters
+      (0.1.0, #959).
+- [x] Pastes keep no escape sequence (0.1.0, #959).
 - [ ] The child's process group is killed on drop; ConPTY on Windows.
 
 ### TLS and redirects

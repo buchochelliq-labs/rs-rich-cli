@@ -995,6 +995,94 @@ PTY terminals take the pipes' bounds; the session title is read typed.
 **Fuzzing:** `acp_route`, `acp_schema`, `acp_workspace` and
 `acp_transcript` targets.
 
+### rs-rich-embed: the 0.1.0 API review (#959)
+
+The maintainer's decisions of 2026-12-06 on rs-rich-embed's public API, item
+by item, with every user adapted. Every recommendation was taken but one:
+`BrowshEngine` stays, behind its feature, without the fixed port.
+
+**Dependencies** (items 1-6):
+
+- `keys` is private, and the pane reads rs-rich-record's own mouse modes:
+  vt100 is no longer a dependency. The `portable_pty::ExitStatus`
+  conversion is crate-private. rs-rich-record (the emulator alone, no
+  features), portable-pty, tungstenite, image (JPEG only now), libc and
+  win32job are private; intuiTUIve is taken without its default features.
+- serde_json is public with `chrome` and follows 1.x, declared without the
+  workspace's `preserve_order` and `float_roundtrip`. command-fds takes
+  patch releases (`~0.3.3`) and `tests/dependencies.rs` pins the version
+  reviewed; that test classifies every dependency.
+
+**The processes it starts** (items 7, 8):
+
+- `LocalPty`'s lifecycle is written down, step by step. The waiter marks
+  the program reaped under the lock it reaps under, so `kill` and
+  `end_all` never signal an id that may have been reused. On Windows each
+  program is put in a job object, which ends it and what it started.
+- `rich_embed::end_all()` ends every `LocalPty` program (its process
+  group), every Chrome and Browsh the crate started, and removes every
+  temporary profile and configuration. `ChromeEngine::end_all` is a
+  deprecated alias. A dropped `ChromeEngine` removes its profile on a
+  short-lived thread instead of the dropping one.
+
+**What passes between the program, the user and the terminal** (items 9,
+10):
+
+- The pane drops invisible format characters (bidirectional controls,
+  zero-width spaces, word joiners, the byte order mark) from cell text,
+  keeping each cell's columns; the joiners emoji need stay. Its emulator
+  decodes no images. The crate docs promise what reaches the terminal.
+- A paste keeps no control character but tab, CR and LF, Esc included, so
+  no escape sequence survives in it and a bracketed paste cannot end early.
+
+**The web engines** (items 11-15, 17):
+
+- `ChromeEngine::args` passes only switches on `ALLOWED_SWITCHES`;
+  `unchecked_args` takes the rest, never one that turns the sandbox off
+  (by name or by naming a sandbox in a feature list), moves DevTools or
+  sets `--remote-allow-origins`.
+- On Windows, DevTools on a port needs `ChromeEngine::allow_debugging_port`.
+- An existing kept profile or quarantine directory must be the user's and
+  closed to others (Unix), or the browser does not start.
+- `BrowshEngine` starts Browsh on a free port of its own, checks on Linux
+  that the port is the user's before asking it, caps its answer at 16 MiB,
+  and is ended by `end_all`. `DEFAULT_SERVER` is gone.
+- `DevTools::call` refuses the methods the engine relies on, and returns a
+  typed `DevToolsError` (Chrome's code and message, reserved, gone, timed
+  out, crashed), which converts into `io::Error`.
+
+**Limits** (item 16): a pane's scrollback is capped at 100,000 rows;
+`cell_pixels` is clamped to 1..=512; screencast frames are JPEG only,
+decoded within the size asked for; one DevTools message is at most 256 MiB
+on both transports; a `listen` channel holds 4,096 events and counts what
+it drops (`DevTools::dropped_events`). The crate docs' `# Limits` lists
+every bound.
+
+**Shape** (items 18-27):
+
+- Engines and hosts are `Send`, not `Sync` (`ChromeEngine` and
+  `BrowshEngine` explicitly); `tests/auto_traits.rs` pins every type.
+- `Pixels` is `RgbFrame`, with private fields and getters.
+- One path per type: the `chrome` and `browsh` modules are private;
+  `BINARY_NAMES`, `key_events`, `KNOWN_BROWSERS` and `BROWSER_VARIABLE` are
+  on `ChromeEngine` and `ProgramEngine`. `ChromeEngine::find` reads
+  `RICH_EMBED_CHROME` first.
+- `WebFrame`, `WebInput` and `Downloads` are `#[non_exhaustive]`, as are
+  `PageState`, `FrameMeta`, `DevToolsEvent` and `ScreencastFrame`
+  (`ScreencastFrame::new`).
+- `Command::program` returns `&OsStr`; `get_args`, `get_envs` and
+  `get_current_dir`. `ExitStatus::with_wait_error` and `wait_error`: a
+  failed wait no longer poses as a signal.
+- `Debug` on every public type; `#![deny(missing_docs)]`; running doctests
+  and a compiled README; docs.rs metadata; crate docs on features,
+  dependencies, lifecycle, what the pane forwards, the trust model, limits,
+  auto traits and the environment.
+
+**Users:** Noctiluca uses `RgbFrame`, the constructors and
+`rich_embed::end_all`; its five Chrome switches are all on the allow-list
+and none of its DevTools calls is reserved. Cornacai, rs-rich-web,
+rs-rich-cli and rs-rich-py need no change beyond lockfiles.
+
 ### Infrastructure: rab v2.4.5
 
 - The vendored release kit moves to rab v2.4.5, the first rab release that rab

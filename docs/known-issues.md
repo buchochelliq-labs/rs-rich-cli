@@ -70,8 +70,10 @@ a zone name alone, such as `Europe/Berlin`, is read as UTC. See
 On Windows, the Chrome engine of `rs-rich-embed`'s web view talks to
 Chrome over DevTools on a random port of `127.0.0.1`, which other programs
 and users on the machine can reach while the view is open, and DevTools
-has no authentication. On Windows, use the Chrome engine on a machine you
-do not share. On Linux and macOS it uses a pipe instead and opens no port
+has no authentication. Since rs-rich-embed 0.1.0 the engine uses the port
+only when the app allows it (`ChromeEngine::allow_debugging_port(true)`),
+and does not start on Windows otherwise. On Windows, use the Chrome engine
+on a machine you do not share. On Linux and macOS it uses a pipe instead and opens no port
 (since rs-rich-embed 0.0.4, [0.0.21](plans/0.0.21.md#8-devtools-over-a-pipe-on-unix-embed)).
 Windows keeps the port until a maintained crate can pass Chrome the pipe's
 two inheritable handles in one switch
