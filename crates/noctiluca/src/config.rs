@@ -287,6 +287,17 @@ pub struct Agent {
     pub read_only: bool,
     /// `send`: where Ctrl+G sends.
     pub send: SendTo,
+    /// `schemes`: the address schemes the control socket's `open` takes
+    /// beyond `http`, `https` and `about` (`file`, `chrome`, …).
+    pub schemes: Vec<String>,
+}
+
+/// A URL scheme's name: a letter, then letters, digits, `+`, `-` or `.`.
+fn valid_scheme(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+        && name.len() <= 32
 }
 
 /// A byte count: a number, or a string with `K` or `M` (1024s) after it.
@@ -808,6 +819,18 @@ impl Config {
                                     "agent.send: {s:?} is not clipboard, pane or pane:ID"
                                 )),
                             },
+                            ("schemes", toml::Value::Array(list)) => {
+                                for item in list {
+                                    match item.as_str().map(str::trim) {
+                                        Some(scheme) if valid_scheme(scheme) => {
+                                            agent.schemes.push(scheme.to_ascii_lowercase());
+                                        }
+                                        _ => warn(format!(
+                                            "agent.schemes: {item} is not a scheme name"
+                                        )),
+                                    }
+                                }
+                            }
                             _ => warn(format!("agent.{key}: unknown key or value")),
                         }
                     }
@@ -1287,6 +1310,71 @@ mod tests {
                 .url(),
             "https://html.duckduckgo.com/html/?q=site%3Agithub.com+noctiluca"
         );
+    }
+
+    #[test]
+    fn an_absolute_xdg_directory_wins_and_a_move_is_said_once() {
+        let root = std::env::temp_dir().join(format!("noctiluca-dirs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let platform = root.join("platform/noctiluca");
+        let xdg = root.join("xdg");
+        // No variable: the platform's place.
+        assert_eq!(
+            dir_of(Some(platform.clone()), None),
+            Some(Dir {
+                dir: platform.clone(),
+                moved_to: None
+            })
+        );
+        // A relative one is ignored.
+        assert_eq!(
+            dir_of(Some(platform.clone()), Some(PathBuf::from("rel"))).map(|d| d.dir),
+            Some(platform.clone())
+        );
+        // An absolute one wins; the old place is empty, so nothing moves.
+        assert_eq!(
+            dir_of(Some(platform.clone()), Some(xdg.clone())),
+            Some(Dir {
+                dir: xdg.join("noctiluca"),
+                moved_to: None
+            })
+        );
+        // The old place holds files and the new one is missing: used this
+        // once, and the move said.
+        std::fs::create_dir_all(&platform).unwrap();
+        std::fs::write(platform.join("bookmarks.toml"), "").unwrap();
+        assert_eq!(
+            dir_of(Some(platform.clone()), Some(xdg.clone())),
+            Some(Dir {
+                dir: platform.clone(),
+                moved_to: Some(xdg.join("noctiluca"))
+            })
+        );
+        std::fs::create_dir_all(xdg.join("noctiluca")).unwrap();
+        assert_eq!(
+            dir_of(Some(platform.clone()), Some(xdg.clone())).map(|d| d.dir),
+            Some(xdg.join("noctiluca"))
+        );
+        // No home and no variable: none, never a shared directory.
+        assert_eq!(dir_of(None, None), None);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn agent_schemes_are_scheme_names() {
+        let config =
+            Config::parse("[agent]\nschemes = [\"file\", \"Chrome\", \"no way\", 3]\n").unwrap();
+        assert_eq!(config.agent.schemes, ["file", "chrome"]);
+        assert_eq!(config.warnings.len(), 2, "{:?}", config.warnings);
+    }
+
+    #[test]
+    fn a_config_over_its_limit_is_refused() {
+        let path = std::env::temp_dir().join(format!("noctiluca-big-{}.toml", std::process::id()));
+        std::fs::write(&path, vec![b'#'; MAX_CONFIG as usize + 1]).unwrap();
+        let error = Config::load(Some(&path)).unwrap_err();
+        assert!(matches!(error, Error::Config { .. }), "{error:?}");
+        std::fs::remove_file(&path).ok();
     }
 
     #[test]

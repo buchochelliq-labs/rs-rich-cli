@@ -410,3 +410,18 @@ fn raster(args: &Args, audio: bool, url: String, switches: Vec<String>) -> std::
     })
     .run()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_kept_profile_needs_a_data_directory() {
+        let error = profile_dir(None, "work").unwrap_err();
+        assert!(error.to_string().contains("no data directory"), "{error}");
+        assert_eq!(
+            profile_dir(Some(PathBuf::from("/data/noctiluca")), "work").unwrap(),
+            PathBuf::from("/data/noctiluca/profiles/work")
+        );
+    }
+}

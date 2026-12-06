@@ -330,12 +330,12 @@ fn ctrl_g_sends_the_picked_element_and_its_page_to_the_clipboard() {
     let copies = s.driver.take_copies();
     assert_eq!(copies.len(), 1, "{copies:?}");
     assert!(
-        copies[0].starts_with("[Noctiluca] link \"Back to the start\" -> "),
+        copies[0].starts_with("Noctiluca: link 'Back to the start' -> "),
         "{}",
         copies[0]
     );
     assert!(
-        copies[0].contains("on https://fixture.example/second.html"),
+        copies[0].contains("on 'https://fixture.example/second.html'") && !copies[0].contains('\n'),
         "{}",
         copies[0]
     );
@@ -345,4 +345,83 @@ fn ctrl_g_sends_the_picked_element_and_its_page_to_the_clipboard() {
             .iter()
             .any(|a| matches!(a, PageAction::Click(_)))
     );
+}
+
+/// The keys of an object, sorted.
+fn keys(value: &Value) -> Vec<String> {
+    let mut keys: Vec<String> = value
+        .as_object()
+        .unwrap_or_else(|| panic!("not an object: {value}"))
+        .keys()
+        .cloned()
+        .collect();
+    keys.sort();
+    keys
+}
+
+/// The protocol as `docs/formats/noctiluca-control.md` writes it down:
+/// `info`'s `"protocol": 1` and keys, a snapshot's and a control's keys,
+/// what a write answers, an unknown verb's hint, unknown arguments
+/// ignored, and the addresses `open` takes. Keys may be added in a minor:
+/// update the document and this list together, never remove one.
+#[test]
+fn the_control_protocol_keeps_its_keys() {
+    let mut s = Session::start("protocol", "second.html", false);
+    let info = s.wait_for_page("second.html");
+    assert_eq!(info["protocol"], 1);
+    assert_eq!(
+        keys(&info),
+        [
+            "loading",
+            "pid",
+            "protocol",
+            "read_only",
+            "reads",
+            "ready",
+            "title",
+            "url",
+            "view"
+        ]
+    );
+    let shot = s.snapshot();
+    assert_eq!(keys(&shot), ["controls", "text", "title", "url", "view"]);
+    let link = &shot["controls"][0];
+    for key in ["href", "id", "name", "role"] {
+        assert!(link.get(key).is_some(), "{key} in {link}");
+    }
+    // The id mark agents rely on.
+    let id = link["id"].as_u64().unwrap();
+    assert!(
+        shot["text"].as_str().unwrap().contains(&format!("[{id}]")),
+        "{shot}"
+    );
+    let found = s.ask("find", json!({"text": "followed"})).unwrap();
+    assert_eq!(keys(&found), ["matches"]);
+    assert_eq!(keys(&found["matches"][0]), ["row", "text"]);
+    // An unknown verb says a newer version may know it; unknown argument
+    // keys are ignored.
+    let unknown = s.ask("teleport", json!({})).unwrap_err();
+    assert!(unknown.contains("newer version"), "{unknown}");
+    let ignored = s
+        .ask("snapshot", json!({"reader": false, "future": [1, 2]}))
+        .unwrap();
+    assert_eq!(ignored["url"], shot["url"]);
+    // `open` takes http, https, about: and searches; a local file is
+    // refused unless the config names its scheme.
+    let refused = s
+        .ask("open", json!({"url": "file:///etc/passwd"}))
+        .unwrap_err();
+    assert!(refused.contains("[agent] schemes"), "{refused}");
+    let refused = s
+        .ask("open", json!({"url": "chrome://settings"}))
+        .unwrap_err();
+    assert!(refused.contains("chrome:"), "{refused}");
+    let sent = s
+        .ask(
+            "open",
+            json!({"url": "https://fixture.example/reader.html"}),
+        )
+        .unwrap();
+    assert_eq!(keys(&sent), ["reads", "sent"]);
+    assert_eq!(sent["sent"], true);
 }

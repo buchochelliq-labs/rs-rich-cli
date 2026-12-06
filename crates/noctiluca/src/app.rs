@@ -1555,28 +1555,40 @@ fn activate(b: Browser, index: usize, cx: &mut Ctx) {
     });
 }
 
-/// What "send to agent" sends for control `index`: what it is, where it
-/// goes, and the page it is on.
 #[doc(hidden)]
+/// What Ctrl+G sends for control `index`: one line, never a line end,
+/// with every field the page wrote quoted as data (in single quotes, a
+/// shell's literal string) and any format character shown as `\u{…}`:
+///
+/// ```text
+/// Noctiluca: link 'Pricing' -> 'https://example.com/pricing' on 'https://example.com/' ('Example')
+/// ```
 pub fn agent_text(page: &Page, index: usize) -> Option<String> {
     let control = page.controls.get(index)?;
+    let field = |text: &str| quote(&crate::clean::visible(&crate::clean::clean(text)));
     let mut text = format!(
-        "[Noctiluca] {} {:?}",
+        "Noctiluca: {} {}",
         control.role.name(),
-        crate::clean::clean(&control.name)
+        field(&control.name)
     );
     if let Some(href) = &control.href {
-        text.push_str(&format!(" -> {}", crate::clean::clean(href)));
+        text.push_str(&format!(" -> {}", field(href)));
     }
     if let Some(value) = control.value.as_deref().filter(|v| !v.is_empty()) {
-        text.push_str(&format!(" = {:?}", crate::clean::clean(value)));
+        text.push_str(&format!(" = {}", field(value)));
     }
     text.push_str(&format!(
-        "\non {} ({})\n",
-        crate::clean::clean(&page.url),
-        crate::clean::clean(&page.title)
+        " on {} ({})",
+        field(&page.url),
+        field(&page.title)
     ));
     Some(text)
+}
+
+/// `text` in single quotes, a `'` in it written `'\''`: a shell reads it
+/// as one literal word, with nothing expanded.
+fn quote(text: &str) -> String {
+    format!("'{}'", text.replace('\'', r"'\''"))
 }
 
 /// Send control `index`'s text and the page's address to where
@@ -1645,7 +1657,10 @@ fn serve_control(b: Browser, server: crate::control::socket::ControlServer) {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .run_with(move |cx| {
-                    let _ = reply.send(crate::control::handle(b, &verb, &args, cx));
+                    let answer = crate::control::handle(b, &verb, &args, cx)
+                        .map(crate::control::visible_json)
+                        .map_err(|error| crate::clean::visible(&error));
+                    let _ = reply.send(answer);
                 });
             if !posted {
                 return Err("the browser is closing".into());

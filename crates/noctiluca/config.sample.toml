@@ -63,6 +63,10 @@ read_only = false
 # Where Ctrl+G sends the element you pick: clipboard, pane (the pane beside
 # this one, through the terminal's API), or pane:ID.
 send = "clipboard"
+# The address schemes the control socket's `open` takes beyond http, https
+# and about: (an agent's `open file:///…` is refused unless "file" is here).
+# The address bar is not limited so.
+schemes = []
 
 [adapt]
 # Terminal adaptations: named rules about constructs, never about a site.

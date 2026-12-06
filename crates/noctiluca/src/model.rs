@@ -45,6 +45,10 @@ use crate::engine::{NodeId, PageSnapshot, Rect};
 /// At most this many blocks are read from one page.
 #[doc(hidden)]
 pub const MAX_BLOCKS: usize = 20_000;
+/// At most this many controls are read from one page.
+pub(crate) const MAX_CONTROLS: usize = 20_000;
+/// At most this many pictures, videos and audio are read from one page.
+pub(crate) const MAX_MEDIA: usize = 2_000;
 /// At most this many characters of one text.
 const MAX_TEXT: usize = 8192;
 /// The gap, in CSS pixels, between two text boxes on one line that keeps
@@ -2286,7 +2290,8 @@ impl Walker<'_> {
         }
         // Controls: an interactive role in the AX tree, or a form element.
         let role = self.ax.role(backend).or_else(|| dom_role(dom, i));
-        if let Some(role) = role {
+        // Past the controls' limit, an element is read as what it holds.
+        if let Some(role) = role.filter(|_| self.room_for_control(backend)) {
             // Transparent until hovered: on the page's lists, not drawn.
             if laid_out
                 && dom.faded[i]
@@ -2562,7 +2567,21 @@ impl Walker<'_> {
         self.flush(&inner);
     }
 
+    /// Whether a control on `backend` can be read: it was already, or the
+    /// page has fewer than [`MAX_CONTROLS`]. Else the page is truncated.
+    fn room_for_control(&mut self, backend: NodeId) -> bool {
+        if self.by_node.contains_key(&backend) || self.page.controls.len() < MAX_CONTROLS {
+            return true;
+        }
+        self.page.truncated = true;
+        false
+    }
+
     fn media(&mut self, i: usize, kind: MediaKind, context: &Context) {
+        if self.page.media.len() >= MAX_MEDIA {
+            self.page.truncated = true;
+            return;
+        }
         let dom = self.dom;
         let backend = dom.backend[i];
         let alt = dom
