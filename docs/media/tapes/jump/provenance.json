@@ -1,9 +1,10 @@
 {
+  "schema": 1,
   "tape": "docs/tapes/jump.tape",
   "tape_fnv1a64": "d7f941f0f404f735",
   "recorder": "rs-rich-record 0.1.0",
-  "rich": null,
-  "commit": "10e4d53c6468ac75b4fbb4d9ececf19a4d068386",
+  "rich": "rich (rs-rich-cli) 0.1.0",
+  "commit": "72d6d2b9674cfe254372ea55646314020c1d52ae",
   "screenshots": [
     "groups",
     "search",
