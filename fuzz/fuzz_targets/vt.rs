@@ -39,6 +39,10 @@ fuzz_target!(|data: &[u8]| {
     for row in 0..screen.size().0 {
         let _ = screen.row(row);
     }
-    let _ = (screen.cursor(), screen.mouse_mode(), screen.mouse_encoding());
+    let _ = (
+        screen.cursor(),
+        screen.mouse_mode(),
+        screen.mouse_encoding(),
+    );
     let _ = terminal.snapshot(&Theme::default());
 });
