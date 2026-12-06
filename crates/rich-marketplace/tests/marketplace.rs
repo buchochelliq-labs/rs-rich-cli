@@ -81,6 +81,16 @@ fn a_good_install_resolves_downloads_checks_and_locks() {
     }
     assert_eq!(installer.dir().lockfile().unwrap().entries().count(), 3);
 
+    // The micro pack is what a host's micro registry loads; a changed file
+    // is left out.
+    let packs = installer.dir().micro_packs().unwrap();
+    assert_eq!(packs.len(), 1);
+    assert!(packs[0].starts_with(&root) && packs[0].is_file());
+    let original = fs::read(&packs[0]).unwrap();
+    fs::write(&packs[0], b"changed").unwrap();
+    assert!(installer.dir().micro_packs().unwrap().is_empty());
+    fs::write(&packs[0], original).unwrap();
+
     // Nothing is left behind but the files and the lockfile.
     let mut names: Vec<_> = fs::read_dir(root.join("shout"))
         .unwrap()

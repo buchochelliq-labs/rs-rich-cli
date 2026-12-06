@@ -15,6 +15,9 @@ Emoji-sized inline images and animations, written ``:micro:name:``:
 - ``micro_create_package`` runs an image through the pipeline (fit, contrast,
   sharpen, transparency) and writes a package; ``micro_load_package`` reads
   one. ``micro_mode`` says how this terminal would draw assets.
+- ``micro_installed_packs()`` lists the packs ``rich plugin install``
+  installed; ``MicroRegistry(packs=micro_installed_packs())`` loads them into
+  the user layer.
 
 The Rust names are kept; ``Registry``, ``Asset``, ``Markup``, ``markup``,
 ``load_package``, ``create_package`` and ``mode`` are shorter aliases.
@@ -26,6 +29,7 @@ from ._native import (
     MicroMarkup,
     MicroRegistry,
     micro_create_package,
+    micro_installed_packs,
     micro_load_package,
     micro_markup,
     micro_mode,
@@ -45,6 +49,7 @@ __all__ = [
     "MicroMarkup",
     "MicroRegistry",
     "micro_create_package",
+    "micro_installed_packs",
     "micro_load_package",
     "micro_markup",
     "micro_mode",

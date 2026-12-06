@@ -144,6 +144,21 @@ def test_rejected_shows_control_characters_from_file_names(tmp_path):
         assert "\x1b" not in reason and "\x07" not in reason and "\u202e" not in reason
 
 
+def test_installed_packs_load_into_the_user_layer(tmp_path, monkeypatch):
+    pack = tmp_path / "installed" / "team"
+    star = pack / "star"
+    star.mkdir(parents=True)
+    (star / "static.png").write_bytes((BUILTIN / "fun" / "star" / "static.png").read_bytes())
+    (star / "manifest.json").write_text(
+        json.dumps({"schema_version": 1, "name": "team/star", "alt": "a star", "static": "static.png"})
+    )
+    (pack / "pack.json").write_text(json.dumps({"schema_version": 1, "name": "team", "packages": ["star"]}))
+    registry = micro.MicroRegistry(packs=[pack])
+    assert registry.require("team/star").layer == "user"
+    monkeypatch.setenv("RICH_PLUGIN_DIR", str(tmp_path / "plugins"))
+    assert micro.micro_installed_packs() == []
+
+
 def test_create_runs_the_pipeline_and_writes_a_package(tmp_path):
     gif = BUILTIN / "fun" / "heart" / "animation.gif"
     dest = tmp_path / "love.richmicro"

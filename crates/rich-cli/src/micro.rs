@@ -458,6 +458,7 @@ impl Context {
             user: self.user_dir(),
             project: Some(MicroRoots::project_dir(&self.cwd)),
             project_trusted: self.trusted,
+            packs: Vec::new(),
         }
     }
 
@@ -553,37 +554,15 @@ pub(crate) fn rows(text: Text) -> Box<dyn Renderable> {
 /// records), into the user layer after the user's own directory: within a
 /// layer the first claim keeps a name, so the user's own assets win.
 fn load_registry(roots: &MicroRoots, notes: bool) -> (MicroRegistry, rich_micro::LoadReport) {
-    let limits = Limits::default();
-    let (mut registry, mut report) = MicroRegistry::load(roots, &limits);
     let (installed, warnings) = crate::marketplace::installed_micro_packs();
     if notes {
         for warning in warnings {
             note(&format!("rich: warning: {warning}"));
         }
     }
-    for (_, path) in installed {
-        let rejected = |package, error| rich_micro::Rejected {
-            layer: Layer::User,
-            path: path.clone(),
-            package,
-            error,
-        };
-        match micro_package::load_pack(&path, Layer::User, &limits) {
-            Ok(pack) => {
-                for asset in pack.assets {
-                    match registry.add(Layer::User, asset) {
-                        Ok(collisions) => report.collisions.extend(collisions),
-                        Err(error) => report.rejected.push(rejected(None, error)),
-                    }
-                }
-                for (package, error) in pack.rejected {
-                    report.rejected.push(rejected(Some(package), error));
-                }
-            }
-            Err(error) => report.rejected.push(rejected(None, error)),
-        }
-    }
-    (registry, report)
+    let mut roots = roots.clone();
+    roots.packs = installed.into_iter().map(|(_, path)| path).collect();
+    MicroRegistry::load(&roots, &Limits::default())
 }
 
 /// A package or pack's keys this release ignored, so an author's typo is

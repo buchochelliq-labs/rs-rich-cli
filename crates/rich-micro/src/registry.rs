@@ -41,6 +41,15 @@ pub struct MicroRoots {
     /// Whether to load [`project`](Self::project). Off unless the caller
     /// decided the project is trusted.
     pub project_trusted: bool,
+    /// Packs installed for the user (each a pack archive or directory),
+    /// loaded into the user layer after [`user`](Self::user), so the
+    /// user's own assets keep their names. A host fills it from the
+    /// marketplace's install directory (rs-rich-marketplace's
+    /// `InstallDir::micro_packs`), so packs installed with
+    /// `rich plugin install` load wherever micro assets do. Empty in
+    /// `default()` and [`from_env`](Self::from_env): this crate does not
+    /// read the marketplace's files itself.
+    pub packs: Vec<PathBuf>,
 }
 
 impl MicroRoots {
@@ -54,6 +63,7 @@ impl MicroRoots {
             user: Self::user_dir_from_env(),
             project: project_root.map(Self::project_dir),
             project_trusted: false,
+            packs: Vec::new(),
         }
     }
 
@@ -313,7 +323,9 @@ impl MicroRegistry {
 
     /// Load every file-backed layer in `roots`, and the built-in set when
     /// `roots.builtin_set`. The project layer loads only when
-    /// `roots.project_trusted`.
+    /// `roots.project_trusted`. The installed packs (`roots.packs`) load
+    /// into the user layer after its directory, within the same layer
+    /// limits.
     pub fn load(roots: &MicroRoots, limits: &Limits) -> (Self, LoadReport) {
         let mut registry = MicroRegistry::new();
         let mut report = LoadReport::default();
@@ -323,8 +335,44 @@ impl MicroRegistry {
         if let Some(dir) = &roots.builtin {
             registry.load_dir(Layer::BuiltIn, dir, limits, &mut report);
         }
+        let mut user = LayerLoad::new(limits);
         if let Some(dir) = &roots.user {
-            registry.load_dir(Layer::User, dir, limits, &mut report);
+            registry.load_dir_in(Layer::User, dir, limits, &mut report, &mut user);
+        }
+        for path in &roots.packs {
+            if user.entries >= limits.max_layer_packages {
+                report.rejected.push(Rejected {
+                    layer: Layer::User,
+                    path: path.clone(),
+                    package: None,
+                    error: MicroError::Limit(format!(
+                        "more than {} packages and packs in the user layer",
+                        limits.max_layer_packages
+                    )),
+                });
+                continue;
+            }
+            user.entries += 1;
+            match package::load_in(path, Layer::User, limits, &user.bytes) {
+                Ok(loaded @ Loaded::Pack(_)) => {
+                    registry.add_loaded(Layer::User, path, loaded, &mut report)
+                }
+                Ok(Loaded::Package(_)) => report.rejected.push(Rejected {
+                    layer: Layer::User,
+                    path: path.clone(),
+                    package: None,
+                    error: MicroError::Manifest(format!(
+                        "{} is a package, not a pack",
+                        path.display()
+                    )),
+                }),
+                Err(error) => report.rejected.push(Rejected {
+                    layer: Layer::User,
+                    path: path.clone(),
+                    package: None,
+                    error,
+                }),
+            }
         }
         if let Some(dir) = &roots.project {
             if roots.project_trusted {

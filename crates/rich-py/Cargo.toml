@@ -38,6 +38,9 @@ rich-data = { package = "rs-rich-data", path = "../rich-data", features = ["er"]
 # `rs_rich.micro`: micro assets, their registry, markup and pipeline
 # (0.0.14 workstream 7).
 rich-micro = { package = "rs-rich-micro", path = "../rich-micro" }
+# The install directory's micro packs, for `micro_installed_packs()`: only
+# the lockfile reader, no network.
+rich-marketplace = { package = "rs-rich-marketplace", path = "../rich-marketplace", default-features = false }
 rich-plugin-api = { package = "rs-rich-plugin-api", path = "../rich-plugin-api" }
 # `rs_rich.interact`: the interactive components, their headless driver and
 # the fuzzy matcher (0.0.13 workstream 5).

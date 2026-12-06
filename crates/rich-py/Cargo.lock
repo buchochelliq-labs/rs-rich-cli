@@ -1956,6 +1956,7 @@ dependencies = [
  "rs-rich-interact",
  "rs-rich-intuituive",
  "rs-rich-lumis",
+ "rs-rich-marketplace",
  "rs-rich-mermaid",
  "rs-rich-micro",
  "rs-rich-plugin-api",

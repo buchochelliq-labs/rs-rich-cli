@@ -250,22 +250,32 @@ impl MicroRegistry {
 impl MicroRegistry {
     /// `builtin`: the built-in library. `user` and `project`: directories
     /// of packages and packs (`~/.config/rich/micro`, `.rich/micro`);
-    /// `project` loads only with `trust_project=True`.
+    /// `project` loads only with `trust_project=True`. `packs`: installed
+    /// packs loaded into the user layer after `user`, such as
+    /// `micro_installed_packs()`.
     #[new]
-    #[pyo3(signature = (*, builtin=true, user=None, project=None, trust_project=false))]
+    #[pyo3(signature = (*, builtin=true, user=None, project=None, trust_project=false, packs=None))]
     fn new(
         builtin: bool,
         user: Option<&Bound<'_, PyAny>>,
         project: Option<&Bound<'_, PyAny>>,
         trust_project: bool,
+        packs: Option<Vec<Bound<'_, PyAny>>>,
     ) -> PyResult<Self> {
-        let roots = MicroRoots {
+        let mut roots = MicroRoots {
             builtin_set: builtin,
             builtin: None,
             user: optional_path(user)?,
             project: optional_path(project)?,
             project_trusted: trust_project,
+            packs: Vec::new(),
         };
+        for pack in packs.unwrap_or_default() {
+            roots.packs.push(
+                optional_path(Some(&pack))?
+                    .ok_or_else(|| PyTypeError::new_err("expected a str or os.PathLike path"))?,
+            );
+        }
         let (registry, report) = CoreRegistry::load(&roots, &Limits::default());
         let mut rejected: Vec<String> = report
             .rejected
@@ -573,6 +583,21 @@ fn micro_create_package(
         .map_err(micro_error)
 }
 
+/// The micro packs `rich plugin install` installed (the marketplace's
+/// install directory: `RICH_PLUGIN_DIR`, else the platform's default),
+/// each still matching its lockfile entry: pass them as
+/// `MicroRegistry(packs=...)`. Empty when nothing is installed. Packs
+/// disabled with `rich plugin disable` are listed too: that is the CLI's
+/// own state.
+#[pyfunction]
+fn micro_installed_packs() -> PyResult<Vec<PathBuf>> {
+    let Some(dir) = rich_marketplace::InstallDir::from_env() else {
+        return Ok(Vec::new());
+    };
+    dir.micro_packs()
+        .map_err(|e| MicroError::new_err(rich_ext::sanitize::sanitize_single_line(&e.to_string())))
+}
+
 /// How micro assets would be drawn on this process's terminal: `(mode,
 /// reason)`, mode one of `kitty`, `iterm`, `sixel`, `blocks`, `text`.
 #[pyfunction]
@@ -594,5 +619,6 @@ pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(pyo3::wrap_pyfunction!(micro_load_package, m)?)?;
     m.add_function(pyo3::wrap_pyfunction!(micro_create_package, m)?)?;
     m.add_function(pyo3::wrap_pyfunction!(micro_mode, m)?)?;
+    m.add_function(pyo3::wrap_pyfunction!(micro_installed_packs, m)?)?;
     Ok(())
 }
