@@ -1,8 +1,8 @@
 //! Terminal graphics: the images a program draws with the Kitty graphics
 //! protocol, Sixel or iTerm2's inline images, kept on the cell grid.
 //!
-//! [`Terminal`](crate::terminal::Terminal) hands the escape sequences that
-//! carry images to [`Graphics`], and a [`Snapshot`](crate::screen::Snapshot)
+//! [`Terminal`](crate::emulator::Terminal) hands the escape sequences that
+//! carry images to [`Graphics`], and a [`Snapshot`](crate::snapshot::Snapshot)
 //! of the screen lists what shows as [`Tile`]s: the cells an image covers
 //! and the part of it they show. PNG, GIF and video frames draw them there;
 //! text grids and SVGs show the cells under them (blank, as the program
@@ -123,7 +123,7 @@ enum Data {
 /// compressed until a frame is drawn. Two images are equal when their
 /// sizes and data are.
 #[derive(Debug)]
-pub struct Image {
+pub(crate) struct Image {
     width: u32,
     height: u32,
     data: Data,
@@ -288,12 +288,14 @@ fn decode_gif(bytes: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// Part of an image on the cell grid: the cells it covers and the part of
-/// the image they show, stretched over them.
+/// Part of an image a program drew, on the cell grid: the cells it covers
+/// and the part of the image they show, stretched over them. The image's
+/// pixels are kept compressed until read ([`Tile::pixels`]).
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Tile {
-    /// The image.
-    pub image: Arc<Image>,
+    /// The image, shared with every tile of it.
+    pub(crate) image: Arc<Image>,
     /// The first cell it covers, from 0 at the top left.
     pub column: u16,
     /// The first row it covers.
@@ -311,6 +313,17 @@ pub struct Tile {
 }
 
 impl Tile {
+    /// The whole image's size in pixels, (width, height).
+    pub fn image_size(&self) -> (u32, u32) {
+        (self.image.width(), self.image.height())
+    }
+
+    /// The whole image's pixels, RGBA, row by row; `None` when its data
+    /// does not decode.
+    pub fn pixels(&self) -> Option<Vec<u8>> {
+        self.image.pixels()
+    }
+
     fn key(&self) -> (u16, u16, u16, u16, [u32; 4], bool) {
         (
             self.column,

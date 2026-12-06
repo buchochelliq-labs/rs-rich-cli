@@ -2,16 +2,28 @@
 
 use std::sync::Arc;
 
+use rich::terminal_theme::TerminalTheme;
 use rich::{Color, Segment, Style};
 use rich_ext::frame::Frame;
 
+use crate::emulator::{Screen, ScreenColor};
 use crate::graphics::Tile;
 
 /// An RGB colour.
 pub type Rgb = (u8, u8, u8);
 
-/// The palette a recording is drawn in.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// The palette a recording is drawn in: rich's [`TerminalTheme`], as
+/// plain RGB (the two convert both ways).
+///
+/// ```
+/// use rich_record::Theme;
+///
+/// let theme = Theme::default();
+/// let rich = rich::terminal_theme::TerminalTheme::from(&theme);
+/// assert_eq!(Theme::from(&rich), theme);
+/// assert_eq!(theme.indexed(196), (255, 0, 0));
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Theme {
     /// The default background.
     pub background: Rgb,
@@ -25,25 +37,44 @@ impl Default for Theme {
     /// rich's SVG export theme (`terminal_theme::SVG_EXPORT_THEME`), so
     /// recordings match the docs' other screenshots.
     fn default() -> Self {
-        let theme = rich::terminal_theme::SVG_EXPORT_THEME;
+        Theme::from(&rich::terminal_theme::SVG_EXPORT_THEME)
+    }
+}
+
+impl From<&TerminalTheme> for Theme {
+    fn from(theme: &TerminalTheme) -> Theme {
         let rgb = |c: rich::ColorTriplet| (c.red, c.green, c.blue);
-        let mut ansi = [(0, 0, 0); 16];
-        for (slot, colour) in ansi.iter_mut().zip(theme.ansi) {
-            *slot = rgb(colour);
-        }
         Theme {
             background: rgb(theme.background),
             foreground: rgb(theme.foreground),
-            ansi,
+            ansi: theme.ansi.map(rgb),
         }
+    }
+}
+
+impl From<TerminalTheme> for Theme {
+    fn from(theme: TerminalTheme) -> Theme {
+        Theme::from(&theme)
+    }
+}
+
+impl From<&Theme> for TerminalTheme {
+    fn from(theme: &Theme) -> TerminalTheme {
+        theme.terminal_theme()
+    }
+}
+
+impl From<Theme> for TerminalTheme {
+    fn from(theme: Theme) -> TerminalTheme {
+        theme.terminal_theme()
     }
 }
 
 impl Theme {
     /// The theme as rich's exporters take it.
-    pub fn terminal_theme(&self) -> rich::terminal_theme::TerminalTheme {
+    pub(crate) fn terminal_theme(&self) -> TerminalTheme {
         let triplet = |(r, g, b): Rgb| rich::ColorTriplet::new(r, g, b);
-        rich::terminal_theme::TerminalTheme {
+        TerminalTheme {
             background: triplet(self.background),
             foreground: triplet(self.foreground),
             ansi: self.ansi.map(triplet),
@@ -67,19 +98,23 @@ impl Theme {
         }
     }
 
-    fn resolve(&self, colour: vt100::Color, default: Rgb, brighten: bool) -> Rgb {
+    /// A screen colour in this theme: `default` for the default, and the
+    /// eight standard colours turned bright when `brighten` (bold text).
+    pub fn resolve(&self, colour: ScreenColor, default: Rgb, brighten: bool) -> Rgb {
         match colour {
-            vt100::Color::Default => default,
-            vt100::Color::Idx(index) if brighten && index < 8 => self.ansi[index as usize + 8],
-            vt100::Color::Idx(index) => self.indexed(index),
-            vt100::Color::Rgb(r, g, b) => (r, g, b),
+            ScreenColor::Indexed(index) if brighten && index < 8 => self.ansi[index as usize + 8],
+            ScreenColor::Indexed(index) => self.indexed(index),
+            ScreenColor::Rgb(r, g, b) => (r, g, b),
+            _ => default,
         }
     }
 }
 
-/// One terminal cell. A wide character is followed by a continuation cell
-/// with empty text and width 0.
+/// One terminal cell, resolved to colours. A wide character is followed by a
+/// continuation cell with empty text and width 0. Dim and reverse video are
+/// folded into the colours; strikethrough and blink are not kept.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Cell {
     /// The cell's text: a character or a cluster, empty for a continuation.
     pub text: String,
@@ -98,6 +133,20 @@ pub struct Cell {
 }
 
 impl Cell {
+    /// A cell showing `text`, `width` columns wide, in these colours, with
+    /// no attributes.
+    pub fn new(text: impl Into<String>, width: u8, fg: Rgb, bg: Rgb) -> Cell {
+        Cell {
+            text: text.into(),
+            width,
+            fg,
+            bg,
+            bold: false,
+            italic: false,
+            underline: false,
+        }
+    }
+
     fn blank(theme: &Theme) -> Cell {
         Cell {
             text: " ".into(),
@@ -131,7 +180,22 @@ impl Cell {
 
 /// The screen: rows of cells, the cursor, when it is shown, and the images
 /// drawn over the cells.
+///
+/// ```
+/// use rich_record::{Snapshot, Theme};
+/// use rich_record::terminal::Terminal;
+///
+/// let mut terminal = Terminal::new(2, 10);
+/// terminal.process(b"\x1b[1;31mhi\x1b[0m")?;
+/// let snapshot = terminal.snapshot(&Theme::default());
+/// assert_eq!(snapshot.text_grid(), "hi\n\n");
+/// assert!(snapshot.rows[0][0].bold);
+/// // Bold red is drawn bright red, as most terminals do.
+/// assert_eq!(snapshot.rows[0][0].fg, Theme::default().ansi[9]);
+/// # Ok::<(), std::io::Error>(())
+/// ```
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Snapshot {
     /// The rows, top to bottom.
     pub rows: Vec<Vec<Cell>>,
@@ -140,75 +204,66 @@ pub struct Snapshot {
     /// Images the program drew (Kitty, Sixel, iTerm2), in the order they
     /// are drawn: PNG, GIF, APNG and video frames show them; text grids
     /// and SVGs show the cells under them. Empty from
-    /// [`Snapshot::from_screen`] and [`Snapshot::from_frame`].
+    /// [`Snapshot::from_frame`].
     pub images: Vec<Tile>,
 }
 
 impl Snapshot {
-    /// Read a vt100 screen through `theme`. Reverse video swaps the colours;
-    /// bold turns the eight standard foreground colours bright, as most
-    /// terminals do; dim blends the foreground halfway to the background.
-    pub fn from_screen(screen: &vt100::Screen, theme: &Theme) -> Snapshot {
-        Snapshot::read(screen, theme, std::borrow::Cow::Borrowed)
-    }
-
-    /// [`Snapshot::from_screen`], with each cell's text passed through
-    /// `text` (see [`crate::terminal::Terminal`]).
-    pub(crate) fn read<'a>(
-        screen: &'a vt100::Screen,
-        theme: &Theme,
-        text: impl Fn(&'a str) -> std::borrow::Cow<'a, str>,
-    ) -> Snapshot {
-        let (height, width) = screen.size();
-        let mut rows = Vec::with_capacity(height as usize);
-        for y in 0..height {
-            let mut row = Vec::with_capacity(width as usize);
-            for x in 0..width {
-                let Some(cell) = screen.cell(y, x) else {
-                    row.push(Cell::blank(theme));
-                    continue;
-                };
-                let mut fg = theme.resolve(cell.fgcolor(), theme.foreground, cell.bold());
-                let mut bg = theme.resolve(cell.bgcolor(), theme.background, false);
-                if cell.inverse() {
-                    std::mem::swap(&mut fg, &mut bg);
-                }
-                if cell.dim() {
-                    fg = (
-                        ((fg.0 as u16 + bg.0 as u16) / 2) as u8,
-                        ((fg.1 as u16 + bg.1 as u16) / 2) as u8,
-                        ((fg.2 as u16 + bg.2 as u16) / 2) as u8,
-                    );
-                }
-                let (text, width) = if cell.is_wide_continuation() {
-                    (String::new(), 0)
-                } else if cell.has_contents() {
-                    (
-                        text(cell.contents()).into_owned(),
-                        if cell.is_wide() { 2 } else { 1 },
-                    )
-                } else {
-                    (" ".to_string(), 1)
-                };
-                row.push(Cell {
-                    text,
-                    width,
-                    fg,
-                    bg,
-                    bold: cell.bold(),
-                    italic: cell.italic(),
-                    underline: cell.underline(),
-                });
-            }
-            rows.push(row);
-        }
-        let cursor = (!screen.hide_cursor()).then(|| {
-            let (row, column) = screen.cursor_position();
-            (column, row)
-        });
+    /// A snapshot of these rows (each as wide as the first), with no
+    /// cursor and no images.
+    pub fn new(rows: Vec<Vec<Cell>>) -> Snapshot {
         Snapshot {
             rows,
-            cursor,
+            cursor: None,
+            images: Vec::new(),
+        }
+    }
+
+    /// Read `screen` through `theme`. Reverse video swaps the colours; bold
+    /// turns the eight standard foreground colours bright, as most
+    /// terminals do; dim blends the foreground halfway to the background.
+    /// A cluster's cell is followed by continuations (width 0) up to its
+    /// width. The images are [`Terminal::snapshot`]'s to add.
+    ///
+    /// [`Terminal::snapshot`]: crate::emulator::Terminal::snapshot
+    pub(crate) fn read(screen: &Screen<'_>, theme: &Theme) -> Snapshot {
+        let (height, _) = screen.size();
+        let mut rows = Vec::with_capacity(usize::from(height));
+        for y in 0..height {
+            let row = screen
+                .row(y)
+                .into_iter()
+                .map(|cell| {
+                    let bold = cell.bold();
+                    let mut fg = theme.resolve(cell.fg(), theme.foreground, bold);
+                    let mut bg = theme.resolve(cell.bg(), theme.background, false);
+                    if cell.inverse() {
+                        std::mem::swap(&mut fg, &mut bg);
+                    }
+                    if cell.dim() {
+                        fg = (
+                            ((fg.0 as u16 + bg.0 as u16) / 2) as u8,
+                            ((fg.1 as u16 + bg.1 as u16) / 2) as u8,
+                            ((fg.2 as u16 + bg.2 as u16) / 2) as u8,
+                        );
+                    }
+                    Cell {
+                        text: cell.text().to_string(),
+                        width: cell.width(),
+                        fg,
+                        bg,
+                        bold,
+                        italic: cell.italic(),
+                        underline: cell.underline(),
+                    }
+                })
+                .collect();
+            rows.push(row);
+        }
+        let cursor = screen.cursor();
+        Snapshot {
+            rows,
+            cursor: cursor.visible.then_some((cursor.column, cursor.row)),
             images: Vec::new(),
         }
     }
@@ -394,7 +449,7 @@ const LONG_TEXT: u32 = 1 << 31;
 
 /// A row of packed cells and the texts longer than a character in it.
 #[derive(Debug, PartialEq, Eq, Hash)]
-pub struct PackedRow {
+pub(crate) struct PackedRow {
     cells: Vec<PackedCell>,
     texts: Vec<String>,
 }
@@ -429,7 +484,7 @@ impl PackedRow {
     }
 
     /// The row's cells.
-    pub fn cells(&self) -> Vec<Cell> {
+    pub(crate) fn cells(&self) -> Vec<Cell> {
         self.cells
             .iter()
             .map(|cell| Cell {
@@ -452,7 +507,7 @@ impl PackedRow {
     }
 }
 
-/// A [`Snapshot`] packed for a [`Timeline`](crate::session::Timeline),
+/// A [`Snapshot`] packed for a [`Timeline`](crate::pty::Timeline),
 /// which keeps one for every frame: about 12 bytes a cell, and each row
 /// equal to the frame before's shared with it, so a recording of 35 frames
 /// a second costs megabytes, not gigabytes. [`Packed::snapshot`] unpacks
@@ -467,7 +522,7 @@ pub struct Packed {
 impl Packed {
     /// Pack `snapshot`, sharing the rows it has in common with `before`
     /// (the frame before it), row for row.
-    pub fn pack(snapshot: &Snapshot, before: Option<&Packed>) -> Packed {
+    pub(crate) fn pack(snapshot: &Snapshot, before: Option<&Packed>) -> Packed {
         let rows = snapshot
             .rows
             .iter()
@@ -497,7 +552,8 @@ impl Packed {
     }
 
     /// Its rows, each shared with the frames that have it too.
-    pub fn rows(&self) -> &[Arc<PackedRow>] {
+    #[cfg(any(test, feature = "record"))]
+    pub(crate) fn rows(&self) -> &[Arc<PackedRow>] {
         &self.rows
     }
 
@@ -522,7 +578,8 @@ impl Packed {
     }
 
     /// Whether `other` shows the same cells and images, the cursor aside.
-    pub fn same_screen(&self, other: &Packed) -> bool {
+    #[cfg(any(test, feature = "record"))]
+    pub(crate) fn same_screen(&self, other: &Packed) -> bool {
         self.images == other.images
             && self.rows.len() == other.rows.len()
             && self
@@ -579,14 +636,22 @@ fn rich_style(cell: &Cell) -> Style {
         .with_bgcolor(Color::from_rgb(br, bg, bb))
 }
 
+/// The snapshot of a terminal of `rows` x `columns` after `bytes`.
+#[cfg(test)]
+pub(crate) fn test_snapshot(bytes: &[u8], rows: u16, columns: u16) -> Snapshot {
+    let mut terminal = crate::emulator::Terminal::new(rows, columns);
+    terminal
+        .process(bytes)
+        .expect("the emulator takes the bytes");
+    terminal.snapshot(&Theme::default())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn snapshot(bytes: &[u8], rows: u16, columns: u16) -> Snapshot {
-        let mut parser = vt100::Parser::new(rows, columns, 0);
-        parser.process(bytes);
-        Snapshot::from_screen(parser.screen(), &Theme::default())
+        crate::snapshot::test_snapshot(bytes, rows, columns)
     }
 
     #[test]
