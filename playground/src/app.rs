@@ -87,6 +87,7 @@ fn outcome<T>(outcome: Option<Outcome<T>>, show: impl FnOnce(T) -> String) -> St
         Some(Outcome::Done(value)) => show(value),
         Some(Outcome::Cancelled) => "cancelled".to_string(),
         Some(Outcome::Interrupted) => "interrupted".to_string(),
+        Some(_) => "unknown".to_string(),
         None => String::new(),
     }
 }
