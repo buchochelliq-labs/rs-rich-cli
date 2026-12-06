@@ -1,0 +1,1 @@
+{"sessionId": "s", "command": "git", "args": ["status", "a b"], "env": [{"name": "PATH", "value": "/tmp"}], "outputByteLimit": 1024}

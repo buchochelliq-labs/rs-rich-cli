@@ -1,0 +1,1 @@
+{"sessionId": "s", "update": {"sessionUpdate": "tool_call", "toolCallId": "c", "title": "Edit", "content": [{"type": "diff", "path": "/w/a", "newText": "x"}], "locations": [{"path": "/w/a", "line": 1}]}}
