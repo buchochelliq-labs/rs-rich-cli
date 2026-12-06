@@ -167,8 +167,9 @@ alsa-sys = { version = "0.4", optional = true }
 # rs-rich-art's `Raster`.
 image = { workspace = true }
 rich-art = { workspace = true, features = ["image", "image-interop"] }
-# Decode actual public widget output in the terminal recorder, including alpha.
-rich-record = { package = "rs-rich-record", path = "../rich-record", default-features = false }
+# Decode actual public widget output in the terminal recorder, including
+# alpha, and draw it (`render`, without the recorder).
+rich-record = { package = "rs-rich-record", path = "../rich-record", default-features = false, features = ["render"] }
 # A tap's WAV read back (tests/audio_null.rs).
 hound = "3.5"
 # The benchmarks' allocation counter (rs-rich-ext's `qa::profile`).

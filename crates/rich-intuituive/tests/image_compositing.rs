@@ -4,8 +4,8 @@ mod alpha {
     use image::{DynamicImage, Rgba, RgbaImage};
     use intuituive::{App, ImageFit, ImageView, Picture, Pixels, image_graphics, picture_of};
     use rich_record::{
-        render::raster::{self, Fonts, Frame},
-        screen::Theme,
+        Theme,
+        render::{Fonts, Look},
         terminal::Terminal,
     };
 
@@ -16,13 +16,7 @@ mod alpha {
             background: (17, 35, 61),
             ..Theme::default()
         };
-        let frame = Frame {
-            title: "",
-            key: None,
-            size: 16.,
-            window: false,
-            caption: None,
-        };
+        let look = Look::default().text_size(16.).window(false);
         for transparent in [false, true] {
             for background in [None, Some([24, 111, 72])] {
                 let image = RgbaImage::from_fn(8, 16, |x, y| {
@@ -61,7 +55,7 @@ mod alpha {
                 actual.process(output.as_bytes()).unwrap();
                 let actual = actual.snapshot(&theme);
                 assert_eq!(actual.images.len(), 1);
-                let rgba = actual.images[0].image.pixels().unwrap();
+                let rgba = actual.images[0].pixels().unwrap();
                 assert_eq!(rgba[3], 0, "PNG corner alpha was lost");
                 assert_eq!(
                     rgba[8 * 4 + 3],
@@ -79,22 +73,14 @@ mod alpha {
                     .process(picture.encode(Pixels::Iterm, 1, 1).unwrap().as_bytes())
                     .unwrap();
                 let clean = clean.snapshot(&theme);
-                assert_eq!(
-                    actual.images[0].image.pixels(),
-                    clean.images[0].image.pixels()
-                );
-                let a = raster::render(&actual, &theme, &fonts, &frame);
-                let b = raster::render(&clean, &theme, &fonts, &frame);
-                let different = a
-                    .pixels
-                    .chunks(3)
-                    .zip(b.pixels.chunks(3))
-                    .filter(|(a, b)| a != b)
-                    .count();
-                assert_eq!(
-                    different, 0,
+                assert_eq!(actual.images[0].pixels(), clean.images[0].pixels());
+                let a = actual.to_png(&theme, &fonts, &look).unwrap();
+                let b = clean.to_png(&theme, &fonts, &look).unwrap();
+                assert!(
+                    a == b,
                     "native alpha exposes the half-block underlay bg={background:?} transparent={transparent} actual={:?} clean={:?}",
-                    actual.rows, clean.rows
+                    actual.rows,
+                    clean.rows
                 );
             }
         }
@@ -122,7 +108,8 @@ mod alpha {
             terminal
                 .process(graphics[0].graphic.draw(0).as_bytes())
                 .unwrap();
-            assert_eq!(terminal.screen().cursor_position(), (2, 3));
+            let cursor = terminal.screen().cursor();
+            assert_eq!((cursor.row, cursor.column), (2, 3));
             terminal.process(b"Z").unwrap();
             let snapshot = terminal.snapshot(&Theme::default());
             let cell = &snapshot.rows[2][3];
@@ -138,8 +125,8 @@ mod scenes {
     use intuituive::{App, ImageFit, ImageView, Picture, Pixels, image_graphics, signal};
     use rich::Segment;
     use rich_record::{
-        render::raster::{self, Fonts, Frame},
-        screen::Theme,
+        Theme,
+        render::{Fonts, Look},
         terminal::Terminal,
     };
     use std::{cell::Cell, rc::Rc, time::Duration};
@@ -209,19 +196,13 @@ mod scenes {
             background: (17, 35, 61),
             ..Theme::default()
         };
-        raster::render(
-            &term.snapshot(&theme),
-            &theme,
-            &Fonts::embedded(),
-            &Frame {
-                title: "",
-                key: None,
-                size: 16.,
-                window: false,
-                caption: None,
-            },
-        )
-        .pixels
+        term.snapshot(&theme)
+            .to_png(
+                &theme,
+                &Fonts::embedded(),
+                &Look::default().text_size(16.).window(false),
+            )
+            .unwrap()
     }
     #[test]
     fn dialog_scroll_resize_dismiss_remove_agree_with_fresh_scene() {
@@ -273,29 +254,13 @@ mod scenes {
                         .snapshot(&Theme::default())
                         .images
                         .iter()
-                        .map(|t| (
-                            t.row,
-                            t.column,
-                            t.rows,
-                            t.columns,
-                            t.source,
-                            t.image.width(),
-                            t.image.height()
-                        ))
+                        .map(|t| (t.row, t.column, t.rows, t.columns, t.source, t.image_size()))
                         .collect::<Vec<_>>(),
                     expected
                         .snapshot(&Theme::default())
                         .images
                         .iter()
-                        .map(|t| (
-                            t.row,
-                            t.column,
-                            t.rows,
-                            t.columns,
-                            t.source,
-                            t.image.width(),
-                            t.image.height()
-                        ))
+                        .map(|t| (t.row, t.column, t.rows, t.columns, t.source, t.image_size()))
                         .collect::<Vec<_>>()
                 );
             }
@@ -428,8 +393,8 @@ mod scroll {
     use intuituive::{App, Driver, ImageFit, ImageView, Picture, Pixels, image_graphics};
     use rich_art::picture::picture_encodes;
     use rich_record::{
-        render::raster::{self, Fonts, Frame},
-        screen::Theme,
+        Theme,
+        render::{Fonts, Look},
         terminal::Terminal,
     };
     use std::{cell::Cell, rc::Rc, time::Duration};
@@ -478,19 +443,13 @@ mod scroll {
 
     fn raster(term: &Terminal) -> Vec<u8> {
         let theme = Theme::default();
-        raster::render(
-            &term.snapshot(&theme),
-            &theme,
-            &Fonts::embedded(),
-            &Frame {
-                title: "",
-                key: None,
-                size: 16.,
-                window: false,
-                caption: None,
-            },
-        )
-        .pixels
+        term.snapshot(&theme)
+            .to_png(
+                &theme,
+                &Fonts::embedded(),
+                &Look::default().text_size(16.).window(false),
+            )
+            .unwrap()
     }
 
     /// Offsets down the page and back.

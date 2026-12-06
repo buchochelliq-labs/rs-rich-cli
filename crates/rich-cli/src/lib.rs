@@ -6882,14 +6882,10 @@ fn save_exports(console: &Console, export: &Export, segments: &[Segment]) -> Res
 /// as the console (#723).
 #[cfg(feature = "png")]
 fn save_png(path: &str, segments: &[Segment], title: &str, width: usize) -> Result<(), String> {
-    use rich_record::render::png::{PngOptions, segments_png};
-    let options = PngOptions {
-        title,
-        columns: Some(width),
-        ..PngOptions::default()
-    };
-    let fonts = rich_record::render::raster::Fonts::embedded();
-    let png = segments_png(segments, &fonts, &options)
+    use rich_record::render::{Fonts, Look, segments_png};
+    let look = Look::default().title(title);
+    let theme = rich_record::Theme::default();
+    let png = segments_png(segments, Some(width), &theme, &Fonts::embedded(), &look)
         .map_err(|err| format!("failed to save PNG: {err}"))?;
     std::fs::write(fs_path(path), png).map_err(|err| format!("failed to save PNG: {err}"))
 }

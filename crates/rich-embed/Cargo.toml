@@ -39,11 +39,12 @@ browsh = []
 [dependencies]
 rich.workspace = true
 rich-intuituive.workspace = true
-# Its VT emulator (`Terminal`: vt100 with rich's character widths).
+# Its VT emulator (`Terminal`: vt100 with rich's character widths) and its
+# screen view, without the recorder (no default features).
 rich-record.workspace = true
 # A PTY on Unix and ConPTY on Windows, as rs-rich-record uses.
 portable-pty = "0.9"
-# The emulator's screen type, and its mouse and cursor modes.
+# `keys::mouse_bytes` names vt100's mouse modes (until embed's own review).
 vt100 = "0.16"
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"], optional = true }
 serde_json = { workspace = true, optional = true }

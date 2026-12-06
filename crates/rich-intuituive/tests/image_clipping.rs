@@ -692,7 +692,7 @@ fn bound_policy() -> intuituive::ImagePresentation {
 
 #[test]
 fn bound_public_widget_updates_pixels_and_retires_resources_each_frame() {
-    use rich_record::{screen::Theme, terminal::Terminal};
+    use rich_record::{Theme, terminal::Terminal};
     use std::{cell::Cell, rc::Rc, time::Duration};
     let policy = bound_policy();
     let source = policy.graphics();
@@ -752,8 +752,7 @@ fn bound_public_widget_updates_pixels_and_retires_resources_each_frame() {
         let shown = terminal.snapshot(&Theme::default());
         assert!(!shown.images.is_empty());
         assert!(shown.images.iter().all(|tile| {
-            tile.image
-                .pixels()
+            tile.pixels()
                 .unwrap()
                 .as_chunks::<4>()
                 .0

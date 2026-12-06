@@ -5,9 +5,9 @@ use super::*;
 
 use std::path::{Path, PathBuf};
 
-use rich_record::record::{self as recorder, Formats, Options};
-use rich_record::render::raster::Fonts;
-use rich_record::tape;
+use rich_record::record as recorder;
+use rich_record::render::Fonts;
+use rich_record::{Formats, Options, Problem, Provenance, Tape, WriteOptions, tape};
 
 /// Whether the first word that is not an option is `record`, with no render
 /// mode flag before it (`rich -p record` prints the word).
@@ -23,9 +23,12 @@ struct Args {
     /// What `--format` and `--no-video` allow.
     formats: Formats,
     /// Whether `--format` was given. Without it, a tape writes its own
-    /// choice ([`recorder::Recording::default_formats`]), so a tape with no
-    /// `Output` writes no APNG; with it, `--format apng` or `all` writes one.
+    /// choice (its `Output`, or every format but the APNG), so a tape with
+    /// no `Output` writes no APNG; with it, `--format apng` or `all` writes
+    /// one.
     format_given: bool,
+    /// Whether `--no-video` was given.
+    no_video: bool,
     font: Option<PathBuf>,
     /// `--window-frame`, `--caption` and `--key-overlay`: over the tape's.
     window_frame: Option<bool>,
@@ -42,8 +45,8 @@ fn parse_formats(value: &str) -> Result<Formats, String> {
     for name in value.split(',').map(str::trim).filter(|n| !n.is_empty()) {
         match name {
             "all" => formats = Formats::ALL,
-            other => match tape::Format::parse(other) {
-                Some(format) => formats.set(format, true),
+            other => match rich_record::Format::parse(other) {
+                Some(format) => formats = formats.with(format),
                 None => {
                     return Err(format!(
                         "unknown --format {other:?} (choose from png, svg, cast, gif, apng, \
@@ -74,6 +77,7 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
         check: false,
         formats: Formats::ALL,
         format_given: false,
+        no_video: false,
         font: None,
         window_frame: None,
         caption: None,
@@ -111,10 +115,8 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
             "--check" => parsed.check = true,
             "--audio" => parsed.audio = true,
             "--no-video" => {
-                parsed.formats.gif = false;
-                parsed.formats.apng = false;
-                parsed.formats.mp4 = false;
-                parsed.formats.html = false;
+                parsed.formats = parsed.formats.intersect(Formats::NO_VIDEO);
+                parsed.no_video = true;
             }
             "--fps" => {
                 let text = value()?;
@@ -146,15 +148,50 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
 }
 
 impl Args {
-    /// The formats a recording may write: `--format` as given, or else the
-    /// tape's own choice (its `Output`, or every format but the APNG), less
-    /// what `--no-video` skips.
-    fn allowed(&self, recording: &recorder::Recording) -> Formats {
-        if self.format_given {
-            self.formats
-        } else {
-            recording.default_formats().intersect(self.formats)
-        }
+    /// The formats a recording may write ([`WriteOptions::formats`]):
+    /// `--format` as given (less what `--no-video` skips), or the stills
+    /// and cast with `--no-video` alone; `None`, the tape's own choice (its
+    /// `Output`, or every format but the APNG).
+    fn formats(&self) -> Option<Formats> {
+        (self.format_given || self.no_video).then_some(self.formats)
+    }
+}
+
+/// `path` as `provenance.json` records it: relative to the current
+/// directory (the repository) when it is inside it, so no home directory
+/// reaches a committed file; otherwise as given.
+fn provenance_path(path: &Path) -> String {
+    let relative = std::env::current_dir()
+        .ok()
+        .and_then(|cwd| path.strip_prefix(cwd).ok().map(Path::to_path_buf));
+    relative
+        .unwrap_or_else(|| path.to_path_buf())
+        .to_string_lossy()
+        .replace('\\', "/")
+}
+
+/// The commit checked out in the current directory, if it is a git
+/// repository.
+fn current_commit() -> Option<String> {
+    let output = std::process::Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()
+        .filter(|o| o.status.success())?;
+    let commit = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    (!commit.is_empty()).then_some(commit)
+}
+
+/// How `--check` sums up a screenshot.
+fn status(problems: &[Problem], name: &str) -> &'static str {
+    match problems.iter().find(|p| p.name() == name) {
+        Some(Problem::Differs { .. }) => "DIFFERS",
+        Some(Problem::Missing { .. }) => "MISSING",
+        Some(Problem::Unreadable { .. }) => "UNREADABLE",
+        Some(Problem::Mask { .. }) => "MASK FAILED",
+        _ => "ok",
     }
 }
 
@@ -190,7 +227,7 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
     let fonts = match &args.font {
         Some(path) => match std::fs::read(path)
             .map_err(|e| e.to_string())
-            .and_then(Fonts::load)
+            .and_then(|bytes| Fonts::load(bytes).map_err(|e| e.to_string()))
         {
             Ok(fonts) => fonts,
             Err(error) => {
@@ -203,19 +240,26 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
         },
         None => Fonts::embedded(),
     };
-    let options = Options {
-        bin_dir: args.bin_dir.clone(),
-        repo: std::env::current_dir().ok(),
-        frame_rate: args.fps,
-        audio: args.audio,
-        ..Options::default()
-    };
+    let mut options = Options::default().audio(args.audio);
+    if let Some(dir) = &args.bin_dir {
+        options = options.bin_dir(dir.clone());
+    }
+    if let Ok(repo) = std::env::current_dir() {
+        options = options.repo(repo);
+    }
+    if let Some(fps) = args.fps {
+        options = options.frame_rate(fps);
+    }
+    let fonts = std::sync::Arc::new(fonts);
+    let mut write_options = WriteOptions::default().theme(options.theme.clone());
+    write_options.fonts = Some(fonts);
+    write_options.formats = args.formats();
     // A tape's name picks its output directory (`--output/<stem>`), which
     // `write` fills and prunes: `...tape` would name `..`, the directory
     // above. Refused, for every tape, before anything runs.
     for path in &args.tapes {
         let stem = stem(path);
-        if !recorder::stem_allowed(&stem) {
+        if !recorder::is_valid_stem(&stem) {
             return emit_error(
                 json,
                 ExitClass::Input,
@@ -228,10 +272,11 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
         }
     }
     let mut failures = 0;
-    // Each warning about the machine once, not once per tape.
+    // Every tape read and parsed first, and the programs they need reported
+    // before any runs, each once.
+    let mut tapes = Vec::with_capacity(args.tapes.len());
     let mut warned = std::collections::BTreeSet::new();
     for path in &args.tapes {
-        let stem = stem(path);
         let shown = path.display();
         let source = match std::fs::read(path) {
             Ok(source) => source,
@@ -243,20 +288,38 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
                 );
             }
         };
-        let parsed = match tape::parse(&String::from_utf8_lossy(&source)) {
-            Ok(parsed) => parsed,
-            Err(error) => return emit_error(json, ExitClass::Input, &format!("{shown}: {error}")),
-        };
-        eprintln!("{shown}");
-        for warning in recorder::warnings(&parsed) {
-            if warned.insert(warning.clone()) {
-                eprintln!("  warning: {warning}");
+        let parsed = tape::parse(&String::from_utf8_lossy(&source));
+        if let Ok(parsed) = &parsed {
+            for requirement in recorder::requirements(parsed, &write_options) {
+                let line = requirement.to_string();
+                if !matches!(requirement.availability, recorder::Availability::Found)
+                    && warned.insert(line.clone())
+                {
+                    eprintln!("warning: {line}");
+                }
             }
         }
+        tapes.push((path, source, parsed));
+    }
+    let commit = current_commit();
+    for (path, source, parsed) in tapes {
+        let stem = stem(path);
+        let shown = path.display();
+        eprintln!("{shown}");
+        // A tape that does not parse fails, as one that does not run does;
+        // the others still run.
+        let parsed: Tape = match parsed {
+            Ok(parsed) => parsed,
+            Err(error) => {
+                eprintln!("  FAILED: {error}");
+                failures += 1;
+                continue;
+            }
+        };
         if let Some(warning) = no_shared_format(&parsed.outputs, args.formats) {
             eprintln!("  warning: {warning}");
         }
-        let mut recording = match recorder::record(&parsed, &stem, &options) {
+        let recording = match recorder::record(&parsed, &stem, &options) {
             Ok(recording) => recording,
             Err(error) => {
                 eprintln!("  FAILED: {error}");
@@ -264,17 +327,17 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
                 continue;
             }
         };
+        for warning in &recording.warnings {
+            eprintln!("  warning: {warning}");
+        }
         let dir = args.output.join(&stem);
         if args.check {
             let problems = recorder::check(&recording, &dir);
             for (name, _) in &recording.shots {
-                let bad = problems
-                    .iter()
-                    .any(|p| matches!(p, recorder::Problem::Differs { name: n, .. } if n == name));
-                eprintln!("  {name}: {}", if bad { "DIFFERS" } else { "ok" });
+                eprintln!("  {name}: {}", status(&problems, name));
             }
             for problem in &problems {
-                if let recorder::Problem::Orphaned { name } = problem {
+                if let Problem::Orphaned { name } = problem {
                     eprintln!("  {name}: ORPHANED");
                 }
             }
@@ -284,25 +347,23 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
             failures += problems.len();
             continue;
         }
-        let presentation = &mut recording.presentation;
+        let mut look = recording.look.clone();
         if let Some(window) = args.window_frame {
-            presentation.window = window;
+            look.window = window;
         }
         if let Some(caption) = &args.caption {
-            presentation.caption = Some(caption.clone()).filter(|c| !c.is_empty());
+            look.caption = Some(caption.clone()).filter(|c| !c.is_empty());
         }
         if let Some(keys) = args.key_overlay {
-            presentation.key_overlay = keys;
+            look.key_overlay = keys;
         }
-        match recorder::write_selected(
-            &recording,
-            &dir,
-            &stem,
-            args.allowed(&recording),
-            &fonts,
-            &options.theme,
-            Some((path, &source)),
-        ) {
+        let mut provenance = Provenance::new(provenance_path(path), source)
+            .rich(format!("rich (rs-rich-cli) {VERSION}"));
+        if let Some(commit) = &commit {
+            provenance = provenance.commit(commit.clone());
+        }
+        let options = write_options.clone().look(look).provenance(provenance);
+        match recorder::write(&recording, &dir, &options) {
             Ok(written) => {
                 for file in &written.paths {
                     eprintln!("  {}", file.display());
@@ -334,14 +395,11 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
 /// A tape whose `Output` shares no format with `--format` (or
 /// `--no-video`) writes only its text screenshots: say so, rather than
 /// write nothing else in silence.
-fn no_shared_format(outputs: &[tape::Output], requested: Formats) -> Option<String> {
+fn no_shared_format(outputs: &[rich_record::Output], requested: Formats) -> Option<String> {
     if outputs.is_empty() {
         return None;
     }
-    let mut chosen = Formats::NONE;
-    for output in outputs {
-        chosen.set(output.format, true);
-    }
+    let chosen: Formats = outputs.iter().map(|output| output.format).collect();
     (chosen.intersect(requested) == Formats::NONE).then(|| {
         let names: Vec<&str> = outputs.iter().map(|o| o.format.extension()).collect();
         format!(
@@ -388,7 +446,7 @@ mod tests {
         .unwrap_or_else(|e| panic!("{e}"));
         assert!(args.check && args.format_given);
         assert_eq!(args.output, PathBuf::from("media"));
-        assert!(args.formats.png && args.formats.cast && !args.formats.gif);
+        assert_eq!(args.formats, parse_formats("cast,png").unwrap());
         assert_eq!(args.tapes, [PathBuf::from("a.tape")]);
         assert!(parse_args(&strings(&["record"])).is_err());
         assert!(parse_args(&strings(&["record", "--format", "webm", "a"])).is_err());
@@ -402,7 +460,7 @@ mod tests {
             "a.tape",
         ]))
         .unwrap_or_else(|e| panic!("{e}"));
-        assert!(args.formats.html && args.formats.gif && !args.formats.png);
+        assert_eq!(args.formats, parse_formats("gif,html").unwrap());
         assert_eq!(args.window_frame, Some(false));
         assert_eq!(args.key_overlay, Some(false));
         assert_eq!(args.caption.as_deref(), Some("Saved"));
@@ -415,7 +473,7 @@ mod tests {
         ]))
         .unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(args.fps, Some(35.0));
-        assert!(args.formats.apng && !args.formats.gif);
+        assert_eq!(args.formats, parse_formats("apng").unwrap());
         assert!(!args.audio, "sound is off unless asked");
         let args = parse_args(&strings(&["record", "--audio", "a.tape"])).unwrap();
         assert!(args.audio);
@@ -426,13 +484,13 @@ mod tests {
             assert!(error.contains("--fps"), "{error}");
         }
         let args = parse_args(&strings(&["record", "--no-video", "a"])).unwrap();
-        assert!(!args.formats.apng && !args.formats.gif && args.formats.png);
+        assert_eq!(args.formats, Formats::NO_VIDEO);
         assert!(!args.format_given);
-        assert!(
+        assert_eq!(
             parse_args(&strings(&["record", "--format", "all", "a"]))
                 .unwrap()
-                .formats
-                .apng
+                .formats,
+            Formats::ALL
         );
         let Err(error) = parse_args(&strings(&["record", "--window-frame=maybe", "a"])) else {
             panic!("--window-frame=maybe was accepted");
@@ -441,36 +499,43 @@ mod tests {
     }
 
     #[test]
-    fn an_apng_needs_an_output_or_a_format() {
-        let mut recording = recorder::Recording {
-            title: "t".into(),
-            presentation: Default::default(),
-            outputs: Vec::new(),
-            columns: 10,
-            rows: 3,
-            shots: Vec::new(),
-            masks: Vec::new(),
-            timeline: Default::default(),
-            frame_rate: 12.0,
-            audio: None,
-        };
-        let allowed = |args: &[&str], recording: &recorder::Recording| {
+    fn the_tape_chooses_unless_a_format_is_given() {
+        let formats = |args: &[&str]| {
             parse_args(&strings(args))
                 .unwrap_or_else(|e| panic!("{e}"))
-                .allowed(recording)
+                .formats()
         };
-        // No `Output`, no `--format`: everything but the APNG.
-        let chosen = allowed(&["record", "a"], &recording);
-        assert!(!chosen.apng && chosen.gif && chosen.png);
+        // No `--format`: the tape's own choice (no APNG without `Output`).
+        assert_eq!(formats(&["record", "a"]), None);
         for format in ["apng", "all", "gif,apng"] {
-            assert!(allowed(&["record", "--format", format, "a"], &recording).apng);
+            assert!(
+                formats(&["record", "--format", format, "a"])
+                    .unwrap()
+                    .contains(rich_record::Format::Apng)
+            );
         }
-        assert!(!allowed(&["record", "--no-video", "a"], &recording).apng);
-        // `Output apng` asks for one.
-        recording.outputs = tape::parse("Output apng gif\n").unwrap().outputs;
-        let chosen = allowed(&["record", "a"], &recording);
-        assert!(chosen.apng && chosen.gif && !chosen.png);
-        assert!(!allowed(&["record", "--no-video", "a"], &recording).apng);
+        // `--no-video` alone: the stills and the cast.
+        assert_eq!(
+            formats(&["record", "--no-video", "a"]),
+            Some(Formats::NO_VIDEO)
+        );
+        assert_eq!(
+            formats(&["record", "--format", "gif,png", "--no-video", "a"]),
+            Some(parse_formats("png").unwrap())
+        );
+    }
+
+    #[test]
+    fn provenance_keeps_paths_relative() {
+        let cwd = std::env::current_dir().unwrap();
+        assert_eq!(
+            provenance_path(&cwd.join("docs/tapes/a.tape")),
+            "docs/tapes/a.tape"
+        );
+        assert_eq!(
+            provenance_path(Path::new("docs/tapes/a.tape")),
+            "docs/tapes/a.tape"
+        );
     }
 
     #[test]
@@ -478,7 +543,7 @@ mod tests {
         assert_eq!(stem(Path::new("docs/tapes/hero.tape")), "hero");
         assert_eq!(stem(Path::new("...tape")), "..");
         assert_eq!(stem(Path::new("..tape")), ".");
-        assert!(!recorder::stem_allowed(&stem(Path::new("x/...tape"))));
-        assert!(recorder::stem_allowed(&stem(Path::new("x/a.b.tape"))));
+        assert!(!recorder::is_valid_stem(&stem(Path::new("x/...tape"))));
+        assert!(recorder::is_valid_stem(&stem(Path::new("x/a.b.tape"))));
     }
 }
