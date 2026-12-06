@@ -263,11 +263,9 @@ fn hostile_dimensions_frames_and_decoded_size() {
 #[test]
 fn oversized_files_and_manifests() {
     let dir = tempfile::tempdir().unwrap();
-    let tight = PackageLimits {
-        max_file_bytes: 1000,
-        max_manifest_bytes: 100,
-        ..PackageLimits::default()
-    };
+    let tight = PackageLimits::default()
+        .max_file_bytes(1000)
+        .max_manifest_bytes(100);
     let mut big = png(16, 16);
     big.resize(5000, 0);
     package_dir(dir.path(), &manifest("ok"), &[("static.png", big)]);
@@ -340,10 +338,7 @@ fn zip_bombs_and_entry_counts() {
     let names: Vec<String> = (0..20).map(|i| format!("x{i}")).collect();
     let mut entries = vec![m(), Entry::File("static.png", png(16, 16))];
     entries.extend(names.iter().map(|n| Entry::File(n, vec![0])));
-    let few = PackageLimits {
-        max_entries: 10,
-        ..PackageLimits::default()
-    };
+    let few = PackageLimits::default().max_entries(10);
     let error = zip_rejects(&entries, &few);
     assert!(
         error.to_string().contains("more than 10 entries"),
@@ -351,10 +346,7 @@ fn zip_bombs_and_entry_counts() {
     );
 
     // The archive itself.
-    let small = PackageLimits {
-        max_archive_bytes: 100,
-        ..PackageLimits::default()
-    };
+    let small = PackageLimits::default().max_archive_bytes(100);
     let error = zip_rejects(&[m(), Entry::File("static.png", png(16, 16))], &small);
     assert!(
         error.to_string().contains("larger than 100 bytes"),
@@ -362,10 +354,7 @@ fn zip_bombs_and_entry_counts() {
     );
 
     // Total uncompressed bytes read from one archive.
-    let total = PackageLimits {
-        max_total_bytes: 150,
-        ..PackageLimits::default()
-    };
+    let total = PackageLimits::default().max_total_bytes(150);
     let error = zip_rejects(&[m(), Entry::File("static.png", png(16, 16))], &total);
     assert!(matches!(error, MicroError::Limit(_)), "{error}");
 
@@ -458,7 +447,7 @@ fn packs_from_directories_and_archives() {
             let image = asset.variants().static_image.clone().unwrap();
             assert_eq!(asset.read_variant(&image, &limits()).unwrap(), png(16, 16));
         }
-        Loaded::Package(_) => panic!("expected a pack"),
+        _ => panic!("expected a pack"),
     }
 
     // A bad pack index.
@@ -646,10 +635,7 @@ fn errors_and_records_show_controls_and_keep_the_raw_text() {
     )
     .unwrap();
     let (_, report) = rich_micro::MicroRegistry::load(
-        &rich_micro::MicroRoots {
-            user: Some(dir.path().to_path_buf()),
-            ..rich_micro::MicroRoots::default()
-        },
+        &rich_micro::MicroRoots::default().user(Some(dir.path().to_path_buf())),
         &limits(),
     );
     let rejected = &report.rejected[0];
@@ -685,10 +671,7 @@ fn directory_packages_and_layers_are_bounded_in_all() {
     }
     let files: Vec<(&str, Vec<u8>)> = files.iter().map(|(n, b)| (n.as_str(), b.clone())).collect();
     package_dir(dir.path(), &m, &files);
-    let tight = PackageLimits {
-        max_total_bytes: 4000,
-        ..PackageLimits::default()
-    };
+    let tight = PackageLimits::default().max_total_bytes(4000);
     let error = load_package(dir.path(), Layer::User, &tight).unwrap_err();
     assert!(
         error.to_string().contains("more than 4000 bytes"),
@@ -701,10 +684,7 @@ fn directory_packages_and_layers_are_bounded_in_all() {
     for i in 0..5 {
         simple_package(&layer.path().join(format!("p{i}")), &format!("p{i}"));
     }
-    let few = PackageLimits {
-        max_layer_packages: 3,
-        ..PackageLimits::default()
-    };
+    let few = PackageLimits::default().max_layer_packages(3);
     let mut registry = rich_micro::MicroRegistry::new();
     let mut report = rich_micro::LoadReport::default();
     registry.load_dir(Layer::User, layer.path(), &few, &mut report);
@@ -712,10 +692,7 @@ fn directory_packages_and_layers_are_bounded_in_all() {
     assert_eq!(report.rejected.len(), 1);
     assert!(report.rejected[0].error.to_string().contains("more than 3"));
 
-    let small = PackageLimits {
-        max_layer_bytes: 400,
-        ..PackageLimits::default()
-    };
+    let small = PackageLimits::default().max_layer_bytes(400);
     let mut registry = rich_micro::MicroRegistry::new();
     let mut report = rich_micro::LoadReport::default();
     registry.load_dir(Layer::User, layer.path(), &small, &mut report);

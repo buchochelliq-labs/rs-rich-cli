@@ -22,6 +22,7 @@ pub const MAX_ALT_CHARS: usize = 200;
 
 /// Whether an asset is a still image or moves.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AssetKind {
     /// A still image.
     #[default]
@@ -135,6 +136,7 @@ impl FromStr for CellSize {
 
 /// An image file format a package may hold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ImageFormat {
     /// PNG.
     Png,
@@ -160,6 +162,7 @@ impl ImageFormat {
 
 /// What an image's header says, read without decoding it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct ImageInfo {
     /// The file format.
     pub format: ImageFormat,
@@ -182,6 +185,7 @@ impl ImageInfo {
 /// size on disk. The bytes are read on demand
 /// ([`MicroAsset::read_variant`]), never kept.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct ImageRef {
     /// Its path inside the package.
     pub path: String,
@@ -194,6 +198,7 @@ pub struct ImageRef {
 /// The images an asset can be drawn from. An asset built in code may have
 /// none and render only its fallback.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Variants {
     /// The still image; also the static frame of an animation.
     pub static_image: Option<ImageRef>,
@@ -222,6 +227,7 @@ impl Variants {
 /// Each must fit the asset's columns and hold no whitespace or control
 /// characters. With neither, the alt text is used, cut to fit.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Fallback {
     /// An emoji to show instead.
     pub emoji: Option<String>,
@@ -248,7 +254,7 @@ pub enum Layer {
 
 impl Layer {
     /// Every layer, lowest precedence first.
-    pub const ALL: [Layer; 4] = [Layer::BuiltIn, Layer::User, Layer::Project, Layer::Inline];
+    pub const ALL: &'static [Layer] = &[Layer::BuiltIn, Layer::User, Layer::Project, Layer::Inline];
 
     /// Its name: `built-in`, `user`, `project` or `inline`.
     pub fn as_str(self) -> &'static str {
@@ -273,6 +279,7 @@ impl fmt::Display for Layer {
 
 /// Where a package's files live, so its images can be read later.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum PackageLocation {
     /// A package directory.
     Directory(PathBuf),
@@ -290,6 +297,7 @@ pub enum PackageLocation {
 
 /// Where an asset came from.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Origin {
     /// The layer it was loaded into.
     pub layer: Layer,
@@ -522,6 +530,16 @@ impl MicroAsset {
     /// What to show where no image can be drawn.
     pub fn fallback(&self) -> &Fallback {
         &self.fallback
+    }
+
+    /// Its emoji fallback, if any (as [`fallback`](Self::fallback) holds).
+    pub fn emoji(&self) -> Option<&str> {
+        self.fallback.emoji.as_deref()
+    }
+
+    /// Its text fallback, if any (as [`fallback`](Self::fallback) holds).
+    pub fn text(&self) -> Option<&str> {
+        self.fallback.text.as_deref()
     }
 
     /// Its other names.

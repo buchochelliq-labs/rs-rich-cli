@@ -84,6 +84,7 @@ pub fn reads_schema(version: u64) -> bool {
 /// A loaded pack: its assets, and the packages in it that failed, each with
 /// its reason. One bad package does not reject the pack.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Pack {
     /// The pack's name.
     pub name: String,
@@ -100,6 +101,7 @@ pub struct Pack {
 
 /// What a path held: one package or a pack.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub enum Loaded {
     /// A single package's asset.
     Package(Box<MicroAsset>),

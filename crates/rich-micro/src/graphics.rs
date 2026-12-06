@@ -23,6 +23,7 @@ use crate::render::{
 
 /// How micro assets are drawn on one terminal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum MicroMode {
     /// Kitty's graphics protocol, with Unicode placeholders.
     Kitty,
@@ -74,6 +75,7 @@ impl fmt::Display for MicroMode {
 
 /// What [`select`] chose, and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Selection {
     /// The mode chosen.
     pub mode: MicroMode,

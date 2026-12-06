@@ -211,7 +211,7 @@ impl AssetPicker {
                 let still = cache
                     .prepare(asset, rich_art_cell(), false, &limits)
                     .map(|prepared| {
-                        rich_micro::pipeline::Magnified(prepared.frames[0].image.clone())
+                        rich_micro::pipeline::Magnified::new(prepared.frames[0].image.clone())
                     });
                 let preview = MicroPreview {
                     asset: std::sync::Arc::clone(asset),

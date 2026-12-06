@@ -36,6 +36,7 @@ use crate::pipeline::Processed;
 
 /// What a package says about its asset, besides its images.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PackageSpec {
     /// The asset's name.
     pub name: String,

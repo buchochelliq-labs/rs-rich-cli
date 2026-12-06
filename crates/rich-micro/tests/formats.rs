@@ -87,7 +87,7 @@ fn packs_load_as_a_directory_and_an_archive() {
             assert!(pack.rejected.is_empty(), "{:?}", pack.rejected);
             assert_eq!(pack.assets.len(), 2);
         }
-        Loaded::Package(_) => panic!("pack.richmicro is a pack"),
+        _ => panic!("pack.richmicro is a pack"),
     }
 }
 
@@ -95,11 +95,9 @@ fn packs_load_as_a_directory_and_an_archive() {
 fn the_committed_fixtures_and_the_builtin_set_load() {
     // The older fixtures and the built-in packs are format fixtures too.
     let (registry, report) = MicroRegistry::load(
-        &MicroRoots {
-            builtin_set: true,
-            builtin: Some(fixtures().join("builtin")),
-            ..MicroRoots::default()
-        },
+        &MicroRoots::default()
+            .builtin_set(true)
+            .builtin(Some(fixtures().join("builtin"))),
         &PackageLimits::default(),
     );
     assert!(report.rejected.is_empty(), "{:?}", report.rejected);

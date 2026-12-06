@@ -453,14 +453,11 @@ struct Context {
 
 impl Context {
     fn roots(&self) -> MicroRoots {
-        MicroRoots {
-            builtin_set: true,
-            builtin: None,
-            user: self.user_dir(),
-            project: Some(MicroRoots::project_dir(&self.cwd)),
-            project_trusted: self.trusted,
-            packs: Vec::new(),
-        }
+        MicroRoots::default()
+            .builtin_set(true)
+            .user(self.user_dir())
+            .project(Some(MicroRoots::project_dir(&self.cwd)))
+            .project_trusted(self.trusted)
     }
 
     fn registry(&self) -> (MicroRegistry, rich_micro::LoadReport) {
@@ -569,13 +566,13 @@ fn load_registry(roots: &MicroRoots, notes: bool) -> (MicroRegistry, rich_micro:
 /// A package or pack's keys this release ignored, so an author's typo is
 /// seen.
 fn ignored_keys_note(path: &Path, asset: Option<&str>, keys: &[String]) -> String {
-    let warning = rich_micro::LoadWarning {
-        layer: Layer::User,
-        path: path.to_path_buf(),
-        asset: asset.map(str::to_string),
-        keys: keys.to_vec(),
-    };
-    format!("rich: warning: micro package {warning}")
+    let asset = asset.map(|asset| format!(" ({asset})")).unwrap_or_default();
+    let keys: Vec<String> = keys.iter().map(|key| format!("{key:?}")).collect();
+    format!(
+        "rich: warning: micro package {}{asset}: ignored keys this release does not read: {}",
+        path.display(),
+        keys.join(", ")
+    )
 }
 
 fn warn(report: &rich_micro::LoadReport) {
@@ -981,7 +978,9 @@ fn filmstrip(frames: &[rich_art::graphics::AnimationFrame], width: usize) -> ric
     table.add_row_cells(
         shown
             .iter()
-            .map(|frame| rich::table::Cell::Renderable(Arc::new(Magnified(frame.image.clone()))))
+            .map(|frame| {
+                rich::table::Cell::Renderable(Arc::new(Magnified::new(frame.image.clone())))
+            })
             .collect(),
     );
     // Each frame's time, for an animation: a still image has none to show.
@@ -1170,14 +1169,13 @@ fn add(context: &Context, request: &Request) -> Result<(), Failure> {
                     pack.name
                 )));
             }
+            _ => return Err(usage(format!("{} is not a package", source.display()))),
         };
     let (registry, _) = MicroRegistry::load(
-        &MicroRoots {
-            user: (layer == Layer::User).then(|| dir.clone()),
-            project: (layer == Layer::Project).then(|| dir.clone()),
-            project_trusted: true,
-            ..MicroRoots::default()
-        },
+        &MicroRoots::default()
+            .user((layer == Layer::User).then(|| dir.clone()))
+            .project((layer == Layer::Project).then(|| dir.clone()))
+            .project_trusted(true),
         &PackageLimits::default(),
     );
     if !context.json && !asset.ignored_keys().is_empty() {

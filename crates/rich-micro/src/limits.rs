@@ -3,6 +3,7 @@
 /// Hard limits on untrusted packages. The defaults suit emoji-sized assets
 /// with generous headroom; anything beyond them is refused, not truncated.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PackageLimits {
     /// An archive's size on disk.
     pub max_archive_bytes: u64,
@@ -31,6 +32,83 @@ pub struct PackageLimits {
 }
 
 impl PackageLimits {
+    /// Set the `max_archive_bytes` field.
+    #[must_use]
+    pub fn max_archive_bytes(mut self, max_archive_bytes: u64) -> Self {
+        self.max_archive_bytes = max_archive_bytes;
+        self
+    }
+
+    /// Set the `max_file_bytes` field.
+    #[must_use]
+    pub fn max_file_bytes(mut self, max_file_bytes: u64) -> Self {
+        self.max_file_bytes = max_file_bytes;
+        self
+    }
+
+    /// Set the `max_manifest_bytes` field.
+    #[must_use]
+    pub fn max_manifest_bytes(mut self, max_manifest_bytes: u64) -> Self {
+        self.max_manifest_bytes = max_manifest_bytes;
+        self
+    }
+
+    /// Set the `max_entries` field.
+    #[must_use]
+    pub fn max_entries(mut self, max_entries: usize) -> Self {
+        self.max_entries = max_entries;
+        self
+    }
+
+    /// Set the `max_total_bytes` field.
+    #[must_use]
+    pub fn max_total_bytes(mut self, max_total_bytes: u64) -> Self {
+        self.max_total_bytes = max_total_bytes;
+        self
+    }
+
+    /// Set the `max_dimension` field.
+    #[must_use]
+    pub fn max_dimension(mut self, max_dimension: u32) -> Self {
+        self.max_dimension = max_dimension;
+        self
+    }
+
+    /// Set the `max_frames` field.
+    #[must_use]
+    pub fn max_frames(mut self, max_frames: u32) -> Self {
+        self.max_frames = max_frames;
+        self
+    }
+
+    /// Set the `max_decoded_bytes` field.
+    #[must_use]
+    pub fn max_decoded_bytes(mut self, max_decoded_bytes: u64) -> Self {
+        self.max_decoded_bytes = max_decoded_bytes;
+        self
+    }
+
+    /// Set the `max_packages` field.
+    #[must_use]
+    pub fn max_packages(mut self, max_packages: usize) -> Self {
+        self.max_packages = max_packages;
+        self
+    }
+
+    /// Set the `max_layer_packages` field.
+    #[must_use]
+    pub fn max_layer_packages(mut self, max_layer_packages: usize) -> Self {
+        self.max_layer_packages = max_layer_packages;
+        self
+    }
+
+    /// Set the `max_layer_bytes` field.
+    #[must_use]
+    pub fn max_layer_bytes(mut self, max_layer_bytes: u64) -> Self {
+        self.max_layer_bytes = max_layer_bytes;
+        self
+    }
+
     /// The package profile of rs-rich-art's
     /// [`DecodeLimits`](rich_art::decode::DecodeLimits): what drawing (the
     /// image cache, intuiTUIve's sprites, the disk cache) decodes a package

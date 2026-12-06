@@ -40,14 +40,10 @@ fn tree() -> Tree {
         "project only",
     );
     Tree {
-        roots: MicroRoots {
-            builtin_set: false,
-            builtin: Some(builtin),
-            user: Some(user),
-            project: Some(project_dir),
-            project_trusted: false,
-            packs: Vec::new(),
-        },
+        roots: MicroRoots::default()
+            .builtin(Some(builtin))
+            .user(Some(user))
+            .project(Some(project_dir)),
         _dir: dir,
     }
 }
@@ -106,10 +102,7 @@ fn layers_resolve_in_order() {
 
 #[test]
 fn a_missing_layer_is_empty_and_the_builtin_layer_exists() {
-    let roots = MicroRoots {
-        user: Some("/nonexistent/rich/micro".into()),
-        ..MicroRoots::default()
-    };
+    let roots = MicroRoots::default().user(Some("/nonexistent/rich/micro".into()));
     let (registry, report) = MicroRegistry::load(&roots, &PackageLimits::default());
     assert!(registry.names().is_empty());
     assert_eq!(report, Default::default());
@@ -310,11 +303,9 @@ fn installed_packs_load_into_the_user_layer_after_its_directory() {
         r#"{"schema_version": 1, "name": "team", "packages": ["ok", "extra"]}"#,
     )
     .unwrap();
-    let roots = MicroRoots {
-        user: Some(user),
-        packs: vec![pack.clone(), dir.path().join("missing.richmicro")],
-        ..MicroRoots::default()
-    };
+    let roots = MicroRoots::default()
+        .user(Some(user))
+        .packs(vec![pack.clone(), dir.path().join("missing.richmicro")]);
     let (registry, report) = MicroRegistry::load(&roots, &PackageLimits::default());
     // The user's own asset keeps its name; the pack adds the rest.
     assert_eq!(registry.require("ok").unwrap().alt(), "the user's own");

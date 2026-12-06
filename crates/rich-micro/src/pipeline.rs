@@ -59,6 +59,7 @@ pub const MAX_SOURCE_DIMENSION: u32 = 8192;
 
 /// What happens to transparency.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Transparency {
     /// Keep the alpha channel as it is (soft edges stay soft in the PNG;
     /// the GIF animation still cuts at half).
@@ -87,6 +88,7 @@ const KEY_TOLERANCE: u8 = 24;
 /// no adjustment, no sharpening, alpha cut at half, true colour, frames at
 /// most 25 a second.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Pipeline {
     /// The asset's size in cells.
     pub size: CellSize,
@@ -114,6 +116,13 @@ pub struct Pipeline {
     pub budget: FrameBudget,
 }
 
+impl Default for Pipeline {
+    /// [`Pipeline::new`] for the default size, 2×1.
+    fn default() -> Self {
+        Pipeline::new(CellSize::default())
+    }
+}
+
 impl Pipeline {
     /// A pipeline for an asset of `size`, with the defaults.
     pub fn new(size: CellSize) -> Pipeline {
@@ -129,6 +138,76 @@ impl Pipeline {
             dither: Dither::None,
             budget: FrameBudget::default().max_bytes(256 << 20).max_frames(240),
         }
+    }
+
+    /// Set the `size` field.
+    #[must_use]
+    pub fn size(mut self, size: CellSize) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// Set the `cell` field.
+    #[must_use]
+    pub fn cell(mut self, cell: CellPixels) -> Self {
+        self.cell = cell;
+        self
+    }
+
+    /// Set the `fit` field.
+    #[must_use]
+    pub fn fit(mut self, fit: ImageFit) -> Self {
+        self.fit = fit;
+        self
+    }
+
+    /// Set the `anchor` field.
+    #[must_use]
+    pub fn anchor(mut self, anchor: ImageAnchor) -> Self {
+        self.anchor = anchor;
+        self
+    }
+
+    /// Set the `transforms` field.
+    #[must_use]
+    pub fn transforms(mut self, transforms: ImageTransforms) -> Self {
+        self.transforms = transforms;
+        self
+    }
+
+    /// Set the `sharpen` field.
+    #[must_use]
+    pub fn sharpen(mut self, sharpen: Option<f32>) -> Self {
+        self.sharpen = sharpen;
+        self
+    }
+
+    /// Set the `transparency` field.
+    #[must_use]
+    pub fn transparency(mut self, transparency: Transparency) -> Self {
+        self.transparency = transparency;
+        self
+    }
+
+    /// Set the `colors` field.
+    #[must_use]
+    pub fn colors(mut self, colors: ImageColorMode) -> Self {
+        self.colors = colors;
+        self
+    }
+
+    /// Set the `dither` field.
+    #[must_use]
+    pub fn dither(mut self, dither: Dither) -> Self {
+        self.dither = dither;
+        self
+    }
+
+    /// Set the `budget` field.
+    #[must_use]
+    pub fn budget(mut self, budget: FrameBudget) -> Self {
+        self.budget = budget;
+        self
     }
 
     /// The canvas every frame is fitted to, in pixels.
@@ -343,6 +422,7 @@ fn composite(pixel: &mut [u8; 4], under: [u8; 3]) {
 
 /// What the pipeline made: frames of exactly the asset's canvas.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Processed {
     /// The frames, one for a still image.
     pub frames: Vec<AnimationFrame>,
@@ -382,16 +462,26 @@ impl Processed {
     /// 16×16 asset is 16 columns by 8 rows. Needs a colour terminal to show
     /// anything but blocks.
     pub fn preview(&self) -> Magnified {
-        Magnified(self.still().clone())
+        Magnified::new(self.still().clone())
     }
 }
 
 /// A fitted image drawn one pixel per half-block: see
 /// [`Processed::preview`].
 #[derive(Clone, Debug)]
-pub struct Magnified(pub Raster);
+pub struct Magnified(Raster);
 
 impl Magnified {
+    /// `raster`, magnified.
+    pub fn new(raster: Raster) -> Self {
+        Magnified(raster)
+    }
+
+    /// The image it draws.
+    pub fn raster(&self) -> &Raster {
+        &self.0
+    }
+
     /// Columns it takes: one per pixel.
     pub fn cols(&self) -> usize {
         self.0.width() as usize

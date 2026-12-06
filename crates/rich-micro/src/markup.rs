@@ -23,6 +23,7 @@ pub const TOKEN_PREFIX: &str = ":micro:";
 
 /// Something in the input that was left as written.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MarkupDiagnostic {
     /// Byte offset of the token in the input (the markup, or the text's
     /// plain string).
@@ -35,6 +36,7 @@ pub struct MarkupDiagnostic {
 
 /// Why a token was left as written.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MarkupDiagnosticKind {
     /// A well-formed name no layer has.
     UnknownAsset(String),

@@ -17,6 +17,7 @@ use crate::package::{self, Loaded};
 /// Where each file-backed layer lives. Build one with
 /// [`MicroRoots::from_env`], or set the fields for tests and embedders.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MicroRoots {
     /// Load the library's own built-in set ([`crate::builtin`]), compiled
     /// in. On in [`from_env`](Self::from_env); off in `default()`.
@@ -86,6 +87,41 @@ impl MicroRoots {
         project_root.join(".rich").join("micro")
     }
 
+    /// Set the `builtin_set` field.
+    #[must_use]
+    pub fn builtin_set(mut self, builtin_set: bool) -> Self {
+        self.builtin_set = builtin_set;
+        self
+    }
+
+    /// Set the `builtin` field.
+    #[must_use]
+    pub fn builtin(mut self, builtin: Option<PathBuf>) -> Self {
+        self.builtin = builtin;
+        self
+    }
+
+    /// Set the `user` field.
+    #[must_use]
+    pub fn user(mut self, user: Option<PathBuf>) -> Self {
+        self.user = user;
+        self
+    }
+
+    /// Set the `project` field.
+    #[must_use]
+    pub fn project(mut self, project: Option<PathBuf>) -> Self {
+        self.project = project;
+        self
+    }
+
+    /// Set the `packs` field.
+    #[must_use]
+    pub fn packs(mut self, packs: Vec<PathBuf>) -> Self {
+        self.packs = packs;
+        self
+    }
+
     /// Load the project layer (or not).
     #[must_use]
     pub fn project_trusted(mut self, trusted: bool) -> Self {
@@ -121,6 +157,7 @@ fn user_dir_from(
 
 /// A package that could not be loaded, and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Rejected {
     /// The layer it was to load into.
     pub layer: Layer,
@@ -150,6 +187,7 @@ impl std::fmt::Display for Rejected {
 /// Two claims on one name within a layer. The first (in file-name order, or
 /// the order of [`MicroRegistry::add`] calls) keeps it.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Collision {
     /// The layer both claims are in.
     pub layer: Layer,
@@ -177,6 +215,7 @@ impl std::fmt::Display for Collision {
 /// release does not know, and ignored (a newer writer's optional keys, or a
 /// typo). The package loaded.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LoadWarning {
     /// The layer it loaded into.
     pub layer: Layer,
@@ -210,6 +249,7 @@ impl std::fmt::Display for LoadWarning {
 /// What loading reported. Loading never fails as a whole: a bad package is
 /// rejected and the rest still load.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LoadReport {
     /// The packages that could not be loaded.
     pub rejected: Vec<Rejected>,
@@ -638,7 +678,7 @@ impl MicroRegistry {
     /// the asset it stands for and where that came from.
     pub fn precedence(&self) -> Precedence {
         let mut precedence = Precedence::new();
-        for layer in Layer::ALL {
+        for &layer in Layer::ALL {
             let slot = &self.layers[layer.index()];
             let mut entry = PrecedenceLayer::new(layer.as_str());
             if let Some(origin) = &slot.origin {

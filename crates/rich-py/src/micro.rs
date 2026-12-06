@@ -263,14 +263,11 @@ impl MicroRegistry {
         trust_project: bool,
         packs: Option<Vec<Bound<'_, PyAny>>>,
     ) -> PyResult<Self> {
-        let mut roots = MicroRoots {
-            builtin_set: builtin,
-            builtin: None,
-            user: optional_path(user)?,
-            project: optional_path(project)?,
-            project_trusted: trust_project,
-            packs: Vec::new(),
-        };
+        let mut roots = MicroRoots::default()
+            .builtin_set(builtin)
+            .user(optional_path(user)?)
+            .project(optional_path(project)?)
+            .project_trusted(trust_project);
         for pack in packs.unwrap_or_default() {
             roots.packs.push(
                 optional_path(Some(&pack))?
@@ -569,16 +566,12 @@ fn micro_create_package(
         None => Transparency::Keep,
     };
     let processed = pipeline.process_bytes(&bytes).map_err(micro_error)?;
-    let spec = PackageSpec {
-        name: name.to_string(),
-        alt: alt.to_string(),
-        emoji,
-        text,
-        aliases: Vec::new(),
-        version,
-        license,
-        author,
-    };
+    let mut spec = PackageSpec::new(name, alt);
+    spec.emoji = emoji;
+    spec.text = text;
+    spec.version = version;
+    spec.license = license;
+    spec.author = author;
     write_package(&dest, &spec, &processed, archive)
         .map(|asset| MicroAsset::wrap(Arc::new(asset)))
         .map_err(micro_error)

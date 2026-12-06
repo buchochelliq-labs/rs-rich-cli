@@ -51,6 +51,7 @@ fn hex(bytes: &[u8]) -> String {
 
 /// An asset's image, ready to draw at one size.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Prepared {
     /// The first 64 bits of the SHA-256 of the source bytes, the size in
     /// cells and the cell size: an id for the image within a session.

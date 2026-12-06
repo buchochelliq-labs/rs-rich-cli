@@ -37,6 +37,7 @@ pub(crate) fn is_sentinel(c: char) -> bool {
 /// What a placeholder's metadata says: which asset, its size, which
 /// occurrence, and which of its rows these cells are.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct MicroMeta {
     /// The asset's name.
     pub name: String,
@@ -132,6 +133,7 @@ impl MicroMeta {
 
 /// Which fallback to prefer where no image is drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum FallbackPreference {
     /// The emoji, else the text, else the alt text.
     #[default]
@@ -219,6 +221,7 @@ pub(crate) fn placeholder_with(
 /// One complete placement found in rendered output: one row of an asset
 /// ([`MicroMeta::row`]).
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct MicroPlacement<'a> {
     /// The asset placed.
     pub asset: &'a MicroAsset,
@@ -266,6 +269,7 @@ impl<T: MicroRenderer + ?Sized> MicroRenderer for Arc<T> {
 /// [`FallbackPreference::Text`] on a console that cannot show emoji. Never
 /// emits control sequences.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FallbackRenderer {
     /// Which fallback to draw.
     pub preference: FallbackPreference,
@@ -275,6 +279,13 @@ impl FallbackRenderer {
     /// A renderer drawing the `preference` fallback.
     pub fn new(preference: FallbackPreference) -> Self {
         FallbackRenderer { preference }
+    }
+
+    /// Set which fallback to draw.
+    #[must_use]
+    pub fn preference(mut self, preference: FallbackPreference) -> Self {
+        self.preference = preference;
+        self
     }
 }
 

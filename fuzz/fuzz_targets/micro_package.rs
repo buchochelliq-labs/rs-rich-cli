@@ -33,6 +33,7 @@ fuzz_target!(|data: &[u8]| {
                 let _ = error.to_string();
             }
         }
+        Ok(_) => {}
         Err(error) => {
             let _ = error.to_string();
         }
