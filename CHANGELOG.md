@@ -764,6 +764,16 @@ before: no built-in asset, fixture or guide screenshot changed.
 
 **Fuzzing:** `micro_package`, `micro_image` and `micro_markup` targets.
 
+### rs-rich-interact: a form's masked answers stay masked
+
+- A `Form`'s `dynamic_choice` no longer gets the answers of masked fields
+  (`Form::masked`, or an `Input` with a mask): what it returns is shown as
+  options, on a terminal and in line prompts, so a password or token passed
+  to it could be shown.
+- `Answers`' `Debug` output shows a masked field's answer as `<masked>`.
+  Answers still compare by value, and `text`, `get` and `into_vec` still
+  return it.
+
 ### rs-rich-interact: the 0.1.0 API review (#957)
 
 The maintainer's decisions of 2026-12-06 on rs-rich-interact's public API,

@@ -46,13 +46,57 @@ pub enum FormValue {
 
 /// A submitted form's answers, by field name, in field order. Notes have
 /// none.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Answers(Vec<(String, FormValue)>);
+///
+/// Its `Debug` output shows a masked field's answer as `<masked>`, so
+/// logging the answers does not write a password or token.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Answers(Vec<(String, FormValue)>, Masked);
+
+/// The names of a form's masked fields, for [`Answers`]' `Debug` only:
+/// answers compare equal whichever fields were masked.
+#[derive(Clone, Default)]
+struct Masked(Vec<String>);
+
+impl PartialEq for Masked {
+    fn eq(&self, _: &Masked) -> bool {
+        true
+    }
+}
+
+impl Eq for Masked {}
+
+impl std::fmt::Debug for Answers {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        /// A masked answer, as `Debug` shows it.
+        struct Hidden;
+        impl std::fmt::Debug for Hidden {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("<masked>")
+            }
+        }
+        /// The pairs, with masked answers hidden.
+        struct Pairs<'a>(&'a Answers);
+        impl std::fmt::Debug for Pairs<'_> {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                let mut list = f.debug_list();
+                for (name, value) in &self.0.0 {
+                    if self.0.1.0.contains(name) {
+                        list.entry(&(name, Hidden));
+                    } else {
+                        list.entry(&(name, value));
+                    }
+                }
+                list.finish()
+            }
+        }
+        f.debug_tuple("Answers").field(&Pairs(self)).finish()
+    }
+}
 
 impl Answers {
     /// Answers from `(field name, value)` pairs, in field order.
     pub fn new(answers: impl IntoIterator<Item = (String, FormValue)>) -> Answers {
-        Answers(answers.into_iter().collect())
+        Answers(answers.into_iter().collect(), Masked::default())
     }
 
     /// Every answer, by field name, in field order.
@@ -194,6 +238,11 @@ impl Field {
 
     fn is_note(&self) -> bool {
         matches!(self.kind, Kind::Note(_))
+    }
+
+    /// Whether this is a masked text field (a password or token).
+    fn is_masked(&self) -> bool {
+        matches!(&self.kind, Kind::Text(input) if input.is_masked())
     }
 
     /// The answer as shown once submitted.
@@ -683,13 +732,27 @@ impl Form {
         }
     }
 
-    /// The answers of the fields before `end` that have one now.
+    /// The answers of the fields before `end` that have one now, for a
+    /// dynamic choice's options. A masked field's answer is left out, so
+    /// it never becomes an option that is shown.
     fn answers_before(&self, end: usize) -> Answers {
         Answers(
             self.fields[..end]
                 .iter()
-                .filter(|field| !field.is_note())
+                .filter(|field| !field.is_note() && !field.is_masked())
                 .filter_map(|field| Some((field.name.clone(), field.value().ok()?)))
+                .collect(),
+            Masked::default(),
+        )
+    }
+
+    /// The names of the masked fields.
+    fn masked_names(&self) -> Masked {
+        Masked(
+            self.fields
+                .iter()
+                .filter(|field| field.is_masked())
+                .map(|field| field.name.clone())
                 .collect(),
         )
     }
@@ -741,7 +804,7 @@ impl Form {
             .filter_map(|field| Some((field.name.clone(), field.value().ok()?)))
             .collect();
         self.answer = Some(true);
-        Flow::Done(Answers(answers))
+        Flow::Done(Answers(answers, self.masked_names()))
     }
 
     fn open_picker(&mut self) {
@@ -1367,6 +1430,7 @@ impl Component for Form {
     /// before its fields and each note's text where it is.
     fn prompt(&mut self, io: &mut dyn LineIo) -> Result<Option<Answers>, NotInteractive> {
         io.write(&format!("{}\n", self.title));
+        let masked = self.masked_names();
         let mut answers = Vec::new();
         let mut page = None;
         for at in 0..self.fields.len() {
@@ -1377,7 +1441,15 @@ impl Component for Form {
                     io.write(&format!("{title}\n"));
                 }
             }
-            let so_far = Answers(answers.clone());
+            // A masked field's answer is left out, as in `answers_before`.
+            let so_far = Answers(
+                answers
+                    .iter()
+                    .filter(|(name, _)| !masked.0.contains(name))
+                    .cloned()
+                    .collect(),
+                Masked::default(),
+            );
             let field = &mut self.fields[at];
             let value = match &mut field.kind {
                 Kind::Text(input) => match input.prompt(io)? {
@@ -1450,7 +1522,7 @@ impl Component for Form {
             };
             answers.push((field.name.clone(), value));
         }
-        Ok(Some(Answers(answers)))
+        Ok(Some(Answers(answers, masked)))
     }
 }
 
