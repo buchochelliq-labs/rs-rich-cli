@@ -52,10 +52,10 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value};
 
 use crate::error::MicroError;
-use crate::image::sniff;
+use crate::image::{check_header, sniff};
 use crate::model::{
-    AssetKind, CellSize, ImageFormat, ImageRef, Layer, MAX_COLS, MAX_ROWS, MicroAsset, Origin,
-    PackageLocation, Variants,
+    AssetKind, CellSize, ImageRef, Layer, MAX_COLS, MAX_ROWS, MicroAsset, Origin, PackageLocation,
+    Variants,
 };
 use crate::name::check_name;
 
@@ -102,6 +102,29 @@ pub struct Limits {
     pub max_decoded_bytes: u64,
     /// Packages in one pack.
     pub max_packages: usize,
+}
+
+impl Limits {
+    /// The package profile of rs-rich-art's
+    /// [`DecodeLimits`](rich_art::decode::DecodeLimits): what drawing (the
+    /// image cache, intuiTUIve's sprites, the disk cache) decodes a package
+    /// image under. It allows no more than loading did: `max_dimension`²
+    /// pixels, `max_decoded_bytes` and `max_frames`.
+    ///
+    /// ```
+    /// use rich_micro::Limits;
+    ///
+    /// let decode = Limits::default().decode_limits();
+    /// assert_eq!(decode.max_pixels, 256 * 256);
+    /// assert_eq!(decode.max_bytes, 32 << 20);
+    /// assert_eq!(decode.max_frames, 240);
+    /// ```
+    pub fn decode_limits(&self) -> rich_art::decode::DecodeLimits {
+        rich_art::decode::DecodeLimits::default()
+            .max_pixels(u64::from(self.max_dimension).pow(2))
+            .max_bytes(self.max_decoded_bytes)
+            .max_frames(self.max_frames as usize)
+    }
 }
 
 impl Default for Limits {
@@ -189,6 +212,25 @@ fn not_a_file(path: &Path) -> MicroError {
     ))
 }
 
+/// Open `path` for reading if it is a regular file. On Unix it is opened
+/// without blocking (`O_NONBLOCK`), so a FIFO put in its place opens at once
+/// instead of waiting for a writer, and what was opened is checked: a FIFO,
+/// socket or device is refused before anything is read.
+pub(crate) fn open_regular(path: &Path) -> std::io::Result<File> {
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NONBLOCK);
+    }
+    let file = options.open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(std::io::Error::other("not a regular file"));
+    }
+    Ok(file)
+}
+
 /// Read at most `limit` bytes; more is an error, whatever a header claimed.
 fn read_bounded(mut reader: impl Read, limit: u64, what: &str) -> Result<Vec<u8>, MicroError> {
     let mut out = Vec::new();
@@ -215,6 +257,9 @@ enum Source {
         path: PathBuf,
         archive: Box<zip::ZipArchive<File>>,
         read_total: Cell<u64>,
+        /// Every folder an entry is in (`a`, `a/b` for `a/b/c.png`), made
+        /// in one pass when the archive is opened.
+        folders: std::collections::HashSet<String>,
     },
     /// The compiled-in built-in set ([`crate::builtin`]), under `root`.
     Embedded {
@@ -245,11 +290,8 @@ impl Source {
                 limits.max_archive_bytes
             )));
         }
-        let file = File::open(path).map_err(|e| io_error(path, e))?;
-        // What was opened, in case the path changed since it was checked.
-        if !file.metadata().is_ok_and(|m| m.is_file()) {
-            return Err(not_a_file(path));
-        }
+        // What was opened is checked, in case the path changed since.
+        let file = open_regular(path).map_err(|e| io_error(path, e))?;
         let mut archive = zip::ZipArchive::new(file).map_err(|e| io_error(path, e))?;
         if archive.len() > limits.max_entries {
             return Err(MicroError::Limit(format!(
@@ -259,6 +301,7 @@ impl Source {
             )));
         }
         let mut seen = std::collections::HashSet::new();
+        let mut folders = std::collections::HashSet::new();
         for index in 0..archive.len() {
             let entry = archive.by_index_raw(index).map_err(|e| io_error(path, e))?;
             let name = entry.name().map_err(|e| io_error(path, e))?.into_owned();
@@ -283,6 +326,16 @@ impl Source {
                     limits.max_file_bytes
                 )));
             }
+            let mut parent = normal.as_str();
+            if entry.is_dir() {
+                folders.insert(normal.clone());
+            }
+            while let Some((folder, _)) = parent.rsplit_once('/') {
+                if !folders.insert(folder.to_string()) {
+                    break;
+                }
+                parent = folder;
+            }
             if !seen.insert(normal) {
                 return Err(MicroError::Manifest(format!(
                     "{}: {name:?} appears twice",
@@ -294,6 +347,7 @@ impl Source {
             path: path.to_path_buf(),
             archive: Box::new(archive),
             read_total: Cell::new(0),
+            folders,
         })
     }
 
@@ -316,12 +370,7 @@ impl Source {
     fn is_dir(&mut self, relative: &str) -> bool {
         match self {
             Source::Directory { root, .. } => root.join(relative).is_dir(),
-            Source::Archive { archive, .. } => {
-                let prefix = format!("{relative}/");
-                archive
-                    .file_names()
-                    .any(|name| name.is_ok_and(|name| name.starts_with(&prefix)))
-            }
+            Source::Archive { folders, .. } => folders.contains(relative),
             Source::Embedded { root } => crate::builtin::is_dir(&join(root, relative)),
         }
     }
@@ -347,7 +396,13 @@ impl Source {
                         "{shown} is larger than {limit} bytes"
                     )));
                 }
-                let file = File::open(&resolved).map_err(|e| io_error(&path, e))?;
+                let file = open_regular(&resolved).map_err(|e| io_error(&path, e))?;
+                // What was opened is checked too: it may have changed since.
+                if !file.metadata().is_ok_and(|m| m.len() <= limit) {
+                    return Err(MicroError::Limit(format!(
+                        "{shown} is larger than {limit} bytes"
+                    )));
+                }
                 read_bounded(file, limit, &shown)
             }
             Source::Archive {
@@ -674,28 +729,7 @@ fn read_package(
         let shown = source.display(&full);
         let info = sniff(&bytes, limits.max_frames)
             .map_err(|e| MicroError::Image(format!("{shown}: {e}")))?;
-        if info.width > limits.max_dimension || info.height > limits.max_dimension {
-            return Err(MicroError::Limit(format!(
-                "{shown} is {}x{} pixels; the limit is {} on each side",
-                info.width, info.height, limits.max_dimension
-            )));
-        }
-        if info.frames > limits.max_frames {
-            return Err(MicroError::Limit(format!(
-                "{shown} has more than {} frames",
-                limits.max_frames
-            )));
-        }
-        if !animation && info.frames > 1 {
-            return Err(MicroError::Image(format!(
-                "{shown} is animated; the static image and frames must be still images"
-            )));
-        }
-        if animation && info.format == ImageFormat::Png {
-            return Err(MicroError::Image(format!(
-                "{shown} is a still PNG; an animation is a GIF, APNG or WebP"
-            )));
-        }
+        check_header(&info, animation, limits, &shown)?;
         Ok(ImageRef {
             path: relative,
             info,
@@ -910,6 +944,23 @@ pub fn load(path: &Path, layer: Layer, limits: &Limits) -> Result<Loaded, MicroE
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn opening_a_fifo_does_not_wait_for_a_writer() {
+        // The check after the open is what refuses it: a FIFO swapped in
+        // after any earlier check is opened at once and then refused.
+        let dir = tempfile::tempdir().unwrap();
+        let fifo = dir.path().join("pipe");
+        let made = std::process::Command::new("mkfifo").arg(&fifo).status();
+        if !made.is_ok_and(|status| status.success()) {
+            return;
+        }
+        let error = open_regular(&fifo).unwrap_err();
+        assert!(error.to_string().contains("not a regular file"), "{error}");
+        std::fs::write(dir.path().join("file"), b"x").unwrap();
+        assert!(open_regular(&dir.path().join("file")).is_ok());
+    }
 
     #[test]
     fn relative_paths() {

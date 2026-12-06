@@ -3,8 +3,10 @@
 //! [`stage`](crate::sprite::stage). Behind the off-by-default `micro`
 //! feature.
 //!
-//! An asset with images is decoded and fitted by rs-rich-micro's
-//! [`Pipeline`] at two pixels a cell (one across, two down), so a 2x1
+//! An asset with images is read from its package and checked again
+//! ([`MicroAsset::read_variant`]), then decoded under the package profile
+//! of [`Limits`] and fitted by rs-rich-micro's
+//! [`Pipeline::process_package_bytes`] at two pixels a cell (one across, two down), so a 2x1
 //! asset is a 2x2 pixel sprite: an animation keeps its frames and their
 //! times. An asset with no images is its fallback (the emoji or text),
 //! as a terminal without graphics shows it.
@@ -81,7 +83,7 @@ pub fn micro_pixels(
     let mut durations = Vec::new();
     for image in sources {
         let bytes = asset.read_variant(image, limits)?;
-        let processed = pipeline.process_bytes(&bytes)?;
+        let processed = pipeline.process_package_bytes(&bytes, limits)?;
         for frame in &processed.frames {
             let (width, height) = (frame.image.width() as u16, frame.image.height() as u16);
             let pixels = rgba_pixels(&frame.image.rgba())

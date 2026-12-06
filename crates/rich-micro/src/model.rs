@@ -546,9 +546,12 @@ impl MicroAsset {
         self
     }
 
-    /// Read one of this asset's images from its package, under `limits`.
-    /// Errors when the asset has no package or the file changed and now
-    /// breaks a limit.
+    /// Read one of this asset's images from its package, under `limits`,
+    /// and check it again as loading did: its header must be the format it
+    /// was, a still image must still be still (an animation must still
+    /// move), and its size, frames and decoded bytes must be within
+    /// `limits`. Errors when the asset has no package, or the file changed
+    /// and no longer passes.
     pub fn read_variant(
         &self,
         image: &ImageRef,
@@ -558,7 +561,20 @@ impl MicroAsset {
             self.origin.location.as_ref().ok_or_else(|| {
                 MicroError::Io(format!("micro asset {:?} has no package", self.name))
             })?;
-        crate::package::read_file(location, &image.path, limits)
+        let bytes = crate::package::read_file(location, &image.path, limits)?;
+        let shown = format!("micro asset {:?}: {}", self.name, image.path);
+        let info = crate::image::sniff(&bytes, limits.max_frames)
+            .map_err(|e| MicroError::Image(format!("{shown}: {e}")))?;
+        if info.format != image.info.format {
+            return Err(MicroError::Image(format!(
+                "{shown} was {} when the package was loaded and is now {}",
+                image.info.format.as_str(),
+                info.format.as_str()
+            )));
+        }
+        let animation = image.info.frames > 1 || self.variants.animation.as_ref() == Some(image);
+        crate::image::check_header(&info, animation, limits, &shown)?;
+        Ok(bytes)
     }
 }
 

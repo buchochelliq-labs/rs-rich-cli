@@ -525,3 +525,52 @@ fn control_characters_in_manifest_and_pack_strings_are_refused() {
         loaded.rejected
     );
 }
+
+#[test]
+fn package_files_are_checked_again_when_read_to_draw() {
+    let dir = tempfile::tempdir().unwrap();
+    simple_package(dir.path(), "ok");
+    let asset = load_package(dir.path(), Layer::User, &limits()).unwrap();
+    let image = asset.variants().static_image.clone().unwrap();
+    assert!(asset.read_variant(&image, &limits()).is_ok());
+    let file = dir.path().join("static.png");
+    // Larger than the limits since it was loaded.
+    std::fs::write(&file, png(20_000, 20_000)).unwrap();
+    let error = asset.read_variant(&image, &limits()).unwrap_err();
+    assert!(matches!(error, MicroError::Limit(_)), "{error}");
+    // Another format since it was loaded.
+    std::fs::write(&file, gif(16, 16, 1)).unwrap();
+    let error = asset.read_variant(&image, &limits()).unwrap_err();
+    assert!(error.to_string().contains("was png"), "{error}");
+    // Moving where it was still.
+    std::fs::write(&file, gif(16, 16, 3)).unwrap();
+    assert!(asset.read_variant(&image, &limits()).is_err());
+    // Not an image a package may hold at all.
+    std::fs::write(&file, b"\xff\xd8\xff\xe0 a JPEG").unwrap();
+    assert!(matches!(
+        asset.read_variant(&image, &limits()),
+        Err(MicroError::Image(_))
+    ));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_fifo_in_a_package_is_refused_without_waiting() {
+    let dir = tempfile::tempdir().unwrap();
+    simple_package(dir.path(), "ok");
+    let asset = load_package(dir.path(), Layer::User, &limits()).unwrap();
+    let image = asset.variants().static_image.clone().unwrap();
+    let file = dir.path().join("static.png");
+    std::fs::remove_file(&file).unwrap();
+    let made = std::process::Command::new("mkfifo").arg(&file).status();
+    if !made.is_ok_and(|status| status.success()) {
+        return; // no mkfifo here
+    }
+    // Neither loading nor reading to draw waits for a writer.
+    assert!(load_package(dir.path(), Layer::User, &limits()).is_err());
+    assert!(asset.read_variant(&image, &limits()).is_err());
+    let archive = dir.path().join("pipe.richmicro");
+    let made = std::process::Command::new("mkfifo").arg(&archive).status();
+    assert!(made.unwrap().success());
+    assert!(load(&archive, Layer::User, &limits()).is_err());
+}

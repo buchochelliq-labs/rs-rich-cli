@@ -20,8 +20,10 @@ rich micro create logo.png --name team/logo --alt "our logo, a blue fox" \
     --emoji 🦊 --text TL --license MIT --add
 ```
 
-`create` reads a PNG, APNG, GIF, JPEG or WebP (up to 8192 pixels a side and
-32 MiB), runs every frame through the pipeline, and writes a package the
+`create` reads a PNG, APNG, GIF, JPEG or WebP (a file of up to 32 MiB, a
+picture of up to 33.5 megapixels and 8192 pixels a side), runs every frame
+through the pipeline as it is decoded (so a long screen-capture GIF is never
+held at its full size), and writes a package the
 registry accepts; it reads the package back before it reports success, and
 removes it if it would not load. By default it writes `./team.logo/` (the
 name, with `/` as `.`); `--output PATH` puts it elsewhere, `--archive`
@@ -179,7 +181,9 @@ zip file ending `.richmicro`) holding `manifest.json` and its images:
 
 Packages are untrusted input and are read under hard limits: 8 MiB for an
 archive, 2 MiB a file, 256 pixels a side, 240 frames, 32 MiB decoded. Keep
-yours far below them: a 16×16 PNG is a few hundred bytes.
+yours far below them: a 16×16 PNG is a few hundred bytes. The format, and
+what every 1.x release promises to read, is in
+[The `.richmicro` format](../../formats/richmicro.md).
 
 ## Packs
 
