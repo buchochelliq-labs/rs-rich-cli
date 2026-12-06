@@ -77,7 +77,7 @@ A fallback is a still: animation returns only if the original becomes available.
 
 ## Cargo features
 
-- `fake-engine` (off; **test-only**): the binary replays saved page
+- `__fake-engine` (off; **test-only**): the binary replays saved page
   snapshots from the directory `NOCTILUCA_FAKE_ENGINE` names instead of
   starting Chrome. The PTY test and the docs tapes use it. A normal build
   ignores the variable. The library's `testing::FakeEngine` is there

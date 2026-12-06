@@ -5,7 +5,7 @@
 # it is drawn by Noctiluca and intuiTUIve, the pictures by rs-rich-art.
 # The tape job has no browser it may run with its sandbox on, so this
 # replays what Chrome supplied for the fixture page (NOCTILUCA_FAKE_ENGINE,
-# built with the test-only `fake-engine` feature): its saved snapshot, the
+# built with the test-only `__fake-engine` feature): its saved snapshot, the
 # page's own picture files, and Chrome's recorded frames of the video. The
 # live tests run against Chrome in CI's browser job.
 Set Title "Noctiluca · a video page"

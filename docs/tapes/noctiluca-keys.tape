@@ -6,7 +6,7 @@
 # the site's key first. It replays Chrome's saved snapshots of the crate's
 # fixture pages (docs/tapes/fixtures/noctiluca/make.py gives them
 # https://fixture.example/ addresses, so a page has a site), which needs
-# the binary built with the test-only `fake-engine` feature.
+# the binary built with the test-only `__fake-engine` feature.
 Set Title "Noctiluca · keywords and site keys"
 Set Size 100x30
 Set TypingDelay 40ms

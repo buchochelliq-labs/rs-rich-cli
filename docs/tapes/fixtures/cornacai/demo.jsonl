@@ -1,4 +1,4 @@
-{"note": "Cornacai's docs tape (docs/tapes/cornacai.tape): a fake agent, replayed by the binary built with the test-only fake-agent feature. $WORKSPACE is the tape's workspace."}
+{"note": "Cornacai's docs tape (docs/tapes/cornacai.tape): a fake agent, replayed by the binary built with the test-only __fake-agent feature. $WORKSPACE is the tape's workspace."}
 {"client": {"id": 0, "method": "initialize"}}
 {"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1, "agentInfo": {"name": "demo-agent", "version": "1.0"}}}}
 {"client": {"id": 1, "method": "session/new"}}

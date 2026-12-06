@@ -37,13 +37,14 @@ path = "src/main.rs"
 
 [[test]]
 name = "pty"
-required-features = ["fake-engine"]
+required-features = ["__fake-engine"]
 
 [features]
-# Test-only: the binary replays saved snapshots from the directory
-# `NOCTILUCA_FAKE_ENGINE` names, instead of starting Chrome (the PTY test
-# and the docs tape, with no browser). Off, the variable is ignored.
-fake-engine = []
+# Test-only, outside SemVer (the leading `__`): the binary replays saved
+# snapshots from the directory `NOCTILUCA_FAKE_ENGINE` names, instead of
+# starting Chrome (the PTY test and the docs tapes, with no browser). Off,
+# the variable is ignored. Never enable it in a build for users.
+__fake-engine = []
 # Decode AVIF pictures from the bytes the page loaded (rs-rich-art's `avif`,
 # which links libdav1d: `apt install libdav1d-dev`, `brew install dav1d`).
 # Off, an AVIF picture is drawn from Chrome's own pixels of its box.

@@ -1196,7 +1196,7 @@ them are kept in `tests/snapshots` (re-made with the `capture` example),
 so the model, layout, config and app tests run with no browser; the live
 tests run the same pages through Chrome as a normal user (CI's `browser`
 job), and the PTY test runs the binary over the snapshots
-(`NOCTILUCA_FAKE_ENGINE`, read only with the test-only `fake-engine`
+(`NOCTILUCA_FAKE_ENGINE`, read only with the test-only `__fake-engine`
 feature). Beyond the list: sound (see [Audio](#audio)),
 `--dump text|ax|json`, `--no-js`, per-site view, images and width, and a
 docs tape (`docs/tapes/noctiluca.tape`, over the snapshots, since the

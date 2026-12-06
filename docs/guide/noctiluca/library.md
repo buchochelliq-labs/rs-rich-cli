@@ -198,7 +198,7 @@ it:
 cargo run -p noctiluca --example capture -- OUT_DIR page.html …
 ```
 
-`FakeEngine` is always in the library. The `fake-engine` Cargo feature is
+`FakeEngine` is always in the library. The `__fake-engine` Cargo feature is
 for the binary only: built with it, `noctiluca` replays the snapshots in
 the folder `NOCTILUCA_FAKE_ENGINE` names instead of starting Chrome. The
 end-to-end test and the docs recordings run the binary so. A build

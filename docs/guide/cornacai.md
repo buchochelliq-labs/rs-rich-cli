@@ -406,7 +406,7 @@ The app is a library too: `cornacai::app::app(Options)` returns the
 intuiTUIve `App` and a handle on its connection. With `Launch::Replay`,
 rs-rich-acp's fake agent plays a recorded transcript, which is how the
 crate's tests drive it on intuiTUIve's `Driver` (no agent, no network) and
-how the tape above runs (the binary's test-only `fake-agent` feature reads
+how the tape above runs (the binary's test-only `__fake-agent` feature reads
 the transcripts named by `CORNACAI_FAKE_AGENT`, a list as `PATH` is: the
 first is the agent, each next one a restart's, as `Options::then_replay`
 gives them). A transcript's `{"close": "output"}` step is the agent

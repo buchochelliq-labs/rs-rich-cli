@@ -236,12 +236,12 @@ fn start_url(args: &Args, config: &Config, marks: &Bookmarks) -> Option<String> 
     )
 }
 
-/// The engine: Chrome; or, built with the test-only `fake-engine`
+/// The engine: Chrome; or, built with the test-only `__fake-engine`
 /// feature, a test's saved snapshots when `NOCTILUCA_FAKE_ENGINE` names
 /// their directory (the end-to-end test and the docs tape run the binary
 /// so, with no browser). A release build ignores the variable.
 fn engine(args: &Args, config: &Config, switches: &[String]) -> std::io::Result<Box<dyn Engine>> {
-    #[cfg(feature = "fake-engine")]
+    #[cfg(feature = "__fake-engine")]
     if let Some(dir) = std::env::var_os("NOCTILUCA_FAKE_ENGINE") {
         // Videos play from Chrome's recorded frames, when there are some.
         let frames = Path::new(&dir).join("frames");

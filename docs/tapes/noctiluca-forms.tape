@@ -5,7 +5,7 @@
 # control's widget in a box. It replays Chrome's saved snapshots of the
 # crate's fixture pages (docs/tapes/fixtures/noctiluca/make.py writes
 # them with https://fixture.example/ addresses), which needs the binary
-# built with the test-only `fake-engine` feature. The replayed page never
+# built with the test-only `__fake-engine` feature. The replayed page never
 # answers, so nothing is committed here.
 Set Title "Noctiluca · page controls as widgets"
 Set Size 100x30

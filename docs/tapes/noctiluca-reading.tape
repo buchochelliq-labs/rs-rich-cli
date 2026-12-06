@@ -3,7 +3,7 @@
 # in reader mode, find in page, and an audio element's controls (the
 # replay has no playback, so they say it is not ready). It replays Chrome's saved snapshots
 # of the crate's fixture pages (docs/tapes/fixtures/noctiluca/make.py),
-# which needs the binary built with the test-only `fake-engine` feature.
+# which needs the binary built with the test-only `__fake-engine` feature.
 # The replay has no real pictures: an image's still is a flat box.
 Set Title "Noctiluca · reading a page"
 Set Size 100x30
