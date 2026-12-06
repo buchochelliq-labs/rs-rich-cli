@@ -22,6 +22,7 @@ pub const MAX_ALT_CHARS: usize = 200;
 
 /// Whether an asset is a still image or moves.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AssetKind {
     /// A still image.
     #[default]
@@ -46,9 +47,13 @@ impl FromStr for AssetKind {
         match value {
             "static" => Ok(AssetKind::Static),
             "animated" => Ok(AssetKind::Animated),
-            other => Err(MicroError::Manifest(format!(
-                "unknown kind {other:?}: use \"static\" or \"animated\""
-            ))),
+            other => Err(MicroError::manifest(
+                "",
+                crate::error::ManifestProblem::UnknownValue {
+                    key: "kind".to_string(),
+                    value: other.to_string(),
+                },
+            )),
         }
     }
 }
@@ -135,6 +140,7 @@ impl FromStr for CellSize {
 
 /// An image file format a package may hold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ImageFormat {
     /// PNG.
     Png,
@@ -160,6 +166,7 @@ impl ImageFormat {
 
 /// What an image's header says, read without decoding it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct ImageInfo {
     /// The file format.
     pub format: ImageFormat,
@@ -182,6 +189,7 @@ impl ImageInfo {
 /// size on disk. The bytes are read on demand
 /// ([`MicroAsset::read_variant`]), never kept.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct ImageRef {
     /// Its path inside the package.
     pub path: String,
@@ -194,6 +202,7 @@ pub struct ImageRef {
 /// The images an asset can be drawn from. An asset built in code may have
 /// none and render only its fallback.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Variants {
     /// The still image; also the static frame of an animation.
     pub static_image: Option<ImageRef>,
@@ -222,6 +231,7 @@ impl Variants {
 /// Each must fit the asset's columns and hold no whitespace or control
 /// characters. With neither, the alt text is used, cut to fit.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Fallback {
     /// An emoji to show instead.
     pub emoji: Option<String>,
@@ -248,7 +258,7 @@ pub enum Layer {
 
 impl Layer {
     /// Every layer, lowest precedence first.
-    pub const ALL: [Layer; 4] = [Layer::BuiltIn, Layer::User, Layer::Project, Layer::Inline];
+    pub const ALL: &'static [Layer] = &[Layer::BuiltIn, Layer::User, Layer::Project, Layer::Inline];
 
     /// Its name: `built-in`, `user`, `project` or `inline`.
     pub fn as_str(self) -> &'static str {
@@ -273,6 +283,7 @@ impl fmt::Display for Layer {
 
 /// Where a package's files live, so its images can be read later.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum PackageLocation {
     /// A package directory.
     Directory(PathBuf),
@@ -290,6 +301,7 @@ pub enum PackageLocation {
 
 /// Where an asset came from.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Origin {
     /// The layer it was loaded into.
     pub layer: Layer,
@@ -424,9 +436,10 @@ impl MicroAsset {
         self
     }
 
-    /// Set the images it can be drawn from.
+    /// Set the images it can be drawn from: only the package reader does,
+    /// so an asset's images always come from a package.
     #[must_use]
-    pub fn with_variants(mut self, variants: Variants) -> Self {
+    pub(crate) fn with_variants(mut self, variants: Variants) -> Self {
         self.variants = variants;
         self
     }
@@ -440,9 +453,10 @@ impl MicroAsset {
         Ok(self)
     }
 
-    /// Set where it came from.
+    /// Set where it came from: the reader (its package) and the registry
+    /// (its layer) do.
     #[must_use]
-    pub fn with_origin(mut self, origin: Origin) -> Self {
+    pub(crate) fn with_origin(mut self, origin: Origin) -> Self {
         self.origin = origin;
         self
     }
@@ -473,10 +487,10 @@ impl MicroAsset {
             && self.variants.animation.is_none()
             && self.variants.frames.is_empty()
         {
-            return Err(MicroError::Manifest(format!(
-                "micro asset {:?} is animated but has no animation or frames",
-                self.name
-            )));
+            return Err(MicroError::manifest(
+                "",
+                crate::error::ManifestProblem::AnimatedWithoutImages(self.name.clone()),
+            ));
         }
         Ok(())
     }
@@ -520,6 +534,16 @@ impl MicroAsset {
     /// What to show where no image can be drawn.
     pub fn fallback(&self) -> &Fallback {
         &self.fallback
+    }
+
+    /// Its emoji fallback, if any (as [`fallback`](Self::fallback) holds).
+    pub fn emoji(&self) -> Option<&str> {
+        self.fallback.emoji.as_deref()
+    }
+
+    /// Its text fallback, if any (as [`fallback`](Self::fallback) holds).
+    pub fn text(&self) -> Option<&str> {
+        self.fallback.text.as_deref()
     }
 
     /// Its other names.
@@ -569,22 +593,26 @@ impl MicroAsset {
     pub fn read_variant(
         &self,
         image: &ImageRef,
-        limits: &crate::Limits,
+        limits: &crate::PackageLimits,
     ) -> Result<Vec<u8>, MicroError> {
-        let location =
-            self.origin.location.as_ref().ok_or_else(|| {
-                MicroError::Io(format!("micro asset {:?} has no package", self.name))
-            })?;
+        let location = self.origin.location.as_ref().ok_or_else(|| {
+            MicroError::io(
+                format!("micro asset {:?}", self.name),
+                std::io::Error::new(std::io::ErrorKind::NotFound, "it has no package"),
+            )
+        })?;
         let bytes = crate::package::read_file(location, &image.path, limits)?;
         let shown = format!("micro asset {:?}: {}", self.name, image.path);
         let info = crate::image::sniff(&bytes, limits.max_frames)
-            .map_err(|e| MicroError::Image(format!("{shown}: {e}")))?;
+            .map_err(|e| MicroError::image(&shown, e))?;
         if info.format != image.info.format {
-            return Err(MicroError::Image(format!(
-                "{shown} was {} when the package was loaded and is now {}",
-                image.info.format.as_str(),
-                info.format.as_str()
-            )));
+            return Err(MicroError::image(
+                &shown,
+                crate::error::ImageError::Changed {
+                    was: image.info.format,
+                    now: info.format,
+                },
+            ));
         }
         let animation = image.info.frames > 1 || self.variants.animation.as_ref() == Some(image);
         crate::image::check_header(&info, animation, limits, &shown)?;
@@ -596,10 +624,13 @@ impl MicroAsset {
 /// or format character (see the crate's text rules).
 pub(crate) fn check_plain(key: &str, value: &str) -> Result<String, MicroError> {
     match crate::text::forbidden(value) {
-        Some(c) => Err(MicroError::Manifest(format!(
-            "the {key} holds a control or format character (U+{:04X})",
-            c as u32
-        ))),
+        Some(character) => Err(MicroError::manifest(
+            "",
+            crate::error::ManifestProblem::ControlCharacter {
+                key: key.to_string(),
+                character,
+            },
+        )),
         None => Ok(value.to_string()),
     }
 }

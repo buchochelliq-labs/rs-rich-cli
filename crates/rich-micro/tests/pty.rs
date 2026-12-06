@@ -22,8 +22,8 @@ use rich_ext::live::LiveCoordinator;
 use rich_ext::target::{RenderTarget, TargetKind};
 use rich_micro::package::load_package;
 use rich_micro::{
-    CellSize, FallbackPreference, Layer, Limits, MicroAsset, MicroGraphics, MicroMode,
-    MicroRegistry, MicroRows, Selection, render_markup,
+    CellSize, FallbackPreference, Layer, MicroAsset, MicroGraphics, MicroMode, MicroRegistry,
+    MicroRows, PackageLimits, Selection, render_markup,
 };
 
 const COLS: u16 = 24;
@@ -33,7 +33,7 @@ fn registry() -> Arc<MicroRegistry> {
     let mut registry = MicroRegistry::new();
     for name in ["check", "spark"] {
         let path = common::fixtures().join(format!("builtin/{name}.richmicro"));
-        let asset = load_package(&path, Layer::Inline, &Limits::default()).expect("fixture");
+        let asset = load_package(&path, Layer::Inline, &PackageLimits::default()).expect("fixture");
         registry.add(Layer::Inline, asset).expect("adds");
     }
     Arc::new(registry)

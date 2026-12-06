@@ -25,7 +25,8 @@ use std::time::Duration;
 use image::{Rgba, RgbaImage};
 use rich_art::graphics::AnimationFrame;
 use rich_micro::CellSize;
-use rich_micro::create::{PackageSpec, package_files};
+use rich_micro::create::{ANIMATION, PackageSpec, STATIC};
+use rich_micro::package::MANIFEST;
 use rich_micro::pipeline::Pipeline;
 
 /// Every built-in asset is under this licence: the project's own.
@@ -689,7 +690,15 @@ pub fn package(drawing: &Drawing) -> Vec<(&'static str, Vec<u8>)> {
         .version(VERSION)
         .license(LICENSE)
         .author(AUTHOR);
-    package_files(&spec, &processed).expect("a built-in asset makes a valid package")
+    // What `create::write_package` writes: the manifest first.
+    let mut files = vec![
+        (MANIFEST, spec.manifest(&processed)),
+        (STATIC, processed.png().expect("a built-in asset encodes")),
+    ];
+    if let Some(gif) = processed.gif().expect("a built-in animation encodes") {
+        files.push((ANIMATION, gif));
+    }
+    files
 }
 
 /// Write every set under `root`: `<pack>/pack.json`,

@@ -14,7 +14,9 @@ use rich_art::graphics::AnimationFrame;
 use rich_micro::create::PackageSpec;
 use rich_micro::package::{Loaded, SCHEMA_VERSION, SCHEMA_VERSIONS, load, load_pack, load_package};
 use rich_micro::pipeline::Pipeline;
-use rich_micro::{AssetKind, CellSize, ImageFormat, Layer, Limits, MicroRegistry, MicroRoots};
+use rich_micro::{
+    AssetKind, CellSize, ImageFormat, Layer, MicroRegistry, MicroRoots, PackageLimits,
+};
 
 fn v1() -> std::path::PathBuf {
     fixtures().join("formats/v1")
@@ -29,7 +31,7 @@ fn schema_1_is_read_and_written() {
 #[test]
 fn a_package_using_every_key_loads_as_a_directory_and_an_archive() {
     for path in [v1().join("every-key"), v1().join("every-key.richmicro")] {
-        let asset = load_package(&path, Layer::User, &Limits::default())
+        let asset = load_package(&path, Layer::User, &PackageLimits::default())
             .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         assert_eq!(asset.name(), "formats/every-key");
         assert_eq!(asset.kind(), AssetKind::Animated);
@@ -53,14 +55,16 @@ fn a_package_using_every_key_loads_as_a_directory_and_an_archive() {
         );
         assert_eq!(variants.frames.len(), 2);
         for image in variants.iter() {
-            asset.read_variant(image, &Limits::default()).unwrap();
+            asset
+                .read_variant(image, &PackageLimits::default())
+                .unwrap();
         }
     }
 }
 
 #[test]
 fn packs_load_as_a_directory_and_an_archive() {
-    let pack = load_pack(&v1().join("pack"), Layer::User, &Limits::default()).unwrap();
+    let pack = load_pack(&v1().join("pack"), Layer::User, &PackageLimits::default()).unwrap();
     assert_eq!(pack.name, "formats");
     assert_eq!(pack.version.as_deref(), Some("1.0.0"));
     assert!(pack.rejected.is_empty(), "{:?}", pack.rejected);
@@ -74,7 +78,7 @@ fn packs_load_as_a_directory_and_an_archive() {
     match load(
         &v1().join("pack.richmicro"),
         Layer::User,
-        &Limits::default(),
+        &PackageLimits::default(),
     )
     .unwrap()
     {
@@ -83,7 +87,7 @@ fn packs_load_as_a_directory_and_an_archive() {
             assert!(pack.rejected.is_empty(), "{:?}", pack.rejected);
             assert_eq!(pack.assets.len(), 2);
         }
-        Loaded::Package(_) => panic!("pack.richmicro is a pack"),
+        _ => panic!("pack.richmicro is a pack"),
     }
 }
 
@@ -91,12 +95,10 @@ fn packs_load_as_a_directory_and_an_archive() {
 fn the_committed_fixtures_and_the_builtin_set_load() {
     // The older fixtures and the built-in packs are format fixtures too.
     let (registry, report) = MicroRegistry::load(
-        &MicroRoots {
-            builtin_set: true,
-            builtin: Some(fixtures().join("builtin")),
-            ..MicroRoots::default()
-        },
-        &Limits::default(),
+        &MicroRoots::default()
+            .builtin_set(true)
+            .builtin(Some(fixtures().join("builtin"))),
+        &PackageLimits::default(),
     );
     assert!(report.rejected.is_empty(), "{:?}", report.rejected);
     assert!(report.warnings.is_empty(), "{:?}", report.warnings);

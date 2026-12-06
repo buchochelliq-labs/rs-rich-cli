@@ -20,7 +20,7 @@ pub fn is_valid_name(name: &str) -> bool {
 }
 
 /// [`is_valid_name`] as a `Result` whose error says what is allowed.
-pub fn check_name(name: &str) -> Result<(), MicroError> {
+pub(crate) fn check_name(name: &str) -> Result<(), MicroError> {
     if is_valid_name(name) {
         Ok(())
     } else {

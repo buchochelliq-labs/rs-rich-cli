@@ -3688,9 +3688,9 @@ pub fn intuituive::menu::context_menu(&mut intuituive::app::Ctx, alloc::vec::Vec
 pub fn intuituive::menu::menu_bar(alloc::vec::Vec<intuituive::menu::Menu>) -> intuituive::node::Node
 pub fn intuituive::menu::open_menu(&mut intuituive::app::Ctx, impl core::convert::Into<intuituive::app::Anchor>, intuituive::app::Placement, alloc::vec::Vec<intuituive::menu::MenuItem>)
 pub mod intuituive::micro_sprite
-pub fn intuituive::micro_sprite::micro_pixels(&rich_micro::model::MicroAsset, &rich_micro::package::Limits) -> core::result::Result<core::option::Option<intuituive::pixels::PixelSprite>, rich_micro::error::MicroError>
+pub fn intuituive::micro_sprite::micro_pixels(&rich_micro::model::MicroAsset, &rich_micro::limits::PackageLimits) -> core::result::Result<core::option::Option<intuituive::pixels::PixelSprite>, rich_micro::error::MicroError>
 pub fn intuituive::micro_sprite::micro_sprite(&rich_micro::model::MicroAsset) -> core::result::Result<intuituive::sprite::Sprite, rich_micro::error::MicroError>
-pub fn intuituive::micro_sprite::micro_sprite_with(&rich_micro::model::MicroAsset, &rich_micro::package::Limits) -> core::result::Result<intuituive::sprite::Sprite, rich_micro::error::MicroError>
+pub fn intuituive::micro_sprite::micro_sprite_with(&rich_micro::model::MicroAsset, &rich_micro::limits::PackageLimits) -> core::result::Result<intuituive::sprite::Sprite, rich_micro::error::MicroError>
 pub mod intuituive::miller
 pub enum intuituive::miller::Move
 pub intuituive::miller::Move::Bottom

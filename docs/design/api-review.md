@@ -98,6 +98,16 @@ its lint is `deny`. Every renderable, `Picture`, `Pacer`, `diff`,
 `no_run` examples now run), the README is compiled as doctests, and every
 feature-gated item carries a docs.rs badge.
 
+**Decided (2026-12-06, #955 item 23; the API-shape PR):** rs-rich-micro is
+still at zero, and its lint is `deny`. The modules made private by item 15
+moved their docs into crate-doc sections (Registry, Markup with the grammar,
+Placeholders and renderers, Two-row assets, Drawing on a terminal), joined
+by Features, Types and traits, Format, Limits, Environment, Dependencies
+and In-process protocol. The drawing example runs (it was `no_run`),
+`MicroRoots`, `MicroView`, `ImageCache`, `Collision` and `MicroError` have
+runnable examples, the README is compiled as doctests, and
+`MarkdownView`/`MicroView` gained `Debug`.
+
 **Decided (2026-12-06, #956 item 27):** rs-rich-record is still at zero,
 and its lint is `deny`, with every feature and with none. The crate root,
 `Terminal`, `Snapshot`, `Theme`, `Formats`, `Look`, `Pattern`, `Mask`,
@@ -362,6 +372,14 @@ every dependency. The table below is the groundwork's, before the review.
 | `image` | 0.25.10 | feature `avif`, `gif`, `iterm`, `kitty`, `picture`, `sixel` | `image::images::dynimage::DynamicImage` | `ascii::AsciiArt::new`, `block::BlockArt::new`, `braille::BrailleArt::new`, `diff`, and 15 more |
 
 #### rs-rich-micro
+
+**Decided (2026-12-06, #955 items 13–15 and 25):** the public paths are
+the crate root and the `package`, `pipeline`, `create`, `cache` and
+`builtin` namespaces, one per type. Mode selection stays on rs-rich-ext's
+`GraphicsEnvironment` (it carries reasons), and a test checks it agrees
+with rs-rich-plugin-api's `TargetCapabilities` on rs-rich-ext's shared
+detection table. `Limits` is `PackageLimits`, beside rs-rich-art's
+`DecodeLimits` in the same files.
 
 **Decided (2026-12-06, #955 item 12):** the `serde_json` row is closed:
 `PackageSpec::manifest` returns the manifest's bytes, and `serde_json` is

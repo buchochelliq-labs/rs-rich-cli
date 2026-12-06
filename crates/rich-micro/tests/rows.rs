@@ -17,8 +17,8 @@ use rich_micro::create::{PackageSpec, write_package};
 use rich_micro::package::load_package;
 use rich_micro::pipeline::Pipeline;
 use rich_micro::{
-    CellSize, FallbackPreference, Layer, Limits, MicroAsset, MicroAssetRef, MicroGraphics,
-    MicroMeta, MicroMode, MicroRegistry, MicroRows, PAD_CELL, Selection, render_markup,
+    CellSize, FallbackPreference, Layer, MicroAsset, MicroAssetRef, MicroGraphics, MicroMeta,
+    MicroMode, MicroRegistry, MicroRows, PAD_CELL, PackageLimits, Selection, render_markup,
     reserve_rows,
 };
 
@@ -199,7 +199,12 @@ fn the_manifest_declares_the_size_and_round_trips() {
     assert_eq!((motion.info.width, motion.info.height), (24, 32));
     assert_eq!(motion.info.frames, 3);
     // Read back, the same asset.
-    let again = load_package(&dir.path().join("icon"), Layer::Inline, &Limits::default()).unwrap();
+    let again = load_package(
+        &dir.path().join("icon"),
+        Layer::Inline,
+        &PackageLimits::default(),
+    )
+    .unwrap();
     assert_eq!((again.cols(), again.rows()), (2, 2));
     // The object form says the same.
     let object = dir.path().join("object");
@@ -214,7 +219,7 @@ fn the_manifest_declares_the_size_and_round_trips() {
         }),
         &[("static.png", common::png(24, 32))],
     );
-    let loaded = load_package(&object, Layer::Inline, &Limits::default()).unwrap();
+    let loaded = load_package(&object, Layer::Inline, &PackageLimits::default()).unwrap();
     assert_eq!(loaded.size(), CellSize::new(3, 2).unwrap());
 }
 
@@ -223,7 +228,7 @@ fn old_packages_keep_their_size_and_none_is_inferred() {
     // Every package written before two-row sizes still loads as it was.
     for name in ["check", "dot", "spark"] {
         let path = common::fixtures().join(format!("builtin/{name}.richmicro"));
-        let asset = load_package(&path, Layer::Inline, &Limits::default()).unwrap();
+        let asset = load_package(&path, Layer::Inline, &PackageLimits::default()).unwrap();
         assert_eq!(asset.rows(), 1, "{name}");
     }
     // A package that declares no size is 2x1, whatever its image's shape: a
@@ -234,7 +239,7 @@ fn old_packages_keep_their_size_and_none_is_inferred() {
         &common::manifest("tall"),
         &[("static.png", common::png(16, 32))],
     );
-    let asset = load_package(dir.path(), Layer::Inline, &Limits::default()).unwrap();
+    let asset = load_package(dir.path(), Layer::Inline, &PackageLimits::default()).unwrap();
     assert_eq!(asset.size(), CellSize::default());
 }
 

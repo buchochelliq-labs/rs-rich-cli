@@ -160,7 +160,7 @@ One package that fails is reported and the rest load.
 ## Limits
 
 Packages are refused, not truncated, when they break a limit
-(`rich_micro::Limits`). A package within the 1.0 defaults loads under every
+(`rich_micro::PackageLimits`). A package within the 1.0 defaults loads under every
 1.x default: **limits only grow in a minor release**.
 
 | limit | default | what |

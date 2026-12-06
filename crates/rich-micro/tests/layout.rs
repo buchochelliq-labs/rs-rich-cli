@@ -12,7 +12,7 @@ use rich::table::{Cell, Table};
 use rich::{Console, Overflow, Renderable, Segment, Text};
 use rich_micro::{
     CellSize, FallbackPreference, FallbackRenderer, Layer, MicroAsset, MicroAssetRef, MicroExt,
-    MicroMeta, MicroRegistry, MicroRenderer, MicroView, PAD_CELL, Placement,
+    MicroMeta, MicroPlacement, MicroRegistry, MicroRenderer, MicroView, PAD_CELL,
 };
 
 fn registry() -> MicroRegistry {
@@ -165,7 +165,7 @@ impl MicroRenderer for Probe {
     fn name(&self) -> &str {
         "probe"
     }
-    fn render(&self, placement: &Placement<'_>, _: &Console) -> Option<Vec<Segment>> {
+    fn render(&self, placement: &MicroPlacement<'_>, _: &Console) -> Option<Vec<Segment>> {
         self.calls.fetch_add(1, Ordering::Relaxed);
         Some(vec![
             Segment::control(format!("<img {}>", placement.asset.name())),
@@ -184,7 +184,7 @@ impl MicroRenderer for Wrong {
     fn name(&self) -> &str {
         "wrong"
     }
-    fn render(&self, _: &Placement<'_>, _: &Console) -> Option<Vec<Segment>> {
+    fn render(&self, _: &MicroPlacement<'_>, _: &Console) -> Option<Vec<Segment>> {
         Some(vec![Segment::new("toolong", None)])
     }
 }
