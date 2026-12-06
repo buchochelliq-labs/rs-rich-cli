@@ -25,7 +25,7 @@
 //! empty line skips, and `q` or the end of input leaves the rest pending.
 //!
 //! ```
-//! use rich_interact::components::{ApprovalQueue, Verdict};
+//! use rich_interact::{ApprovalQueue, Verdict};
 //! use rich_interact::{headless, Outcome};
 //!
 //! let queue = ApprovalQueue::new("Deploys", ["api", "web", "db"]);
@@ -42,7 +42,7 @@ use std::cell::Cell;
 use rich::{Segment, Style};
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{PreviewLayout, Theme, fit, pad, pasted, plain, question, text};
+use crate::components::{ComponentTheme, PreviewLayout, fit, pad, pasted, plain, question, text};
 use crate::event::{Button, Event, KeyCode, MouseKind};
 use crate::item::Item;
 use crate::keymap::{Keymap, keys};
@@ -133,6 +133,7 @@ impl std::fmt::Display for Verdict {
 
 /// One item and what was decided about it.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Decision<T> {
     /// The item's index in the queue.
     pub index: usize,
@@ -145,6 +146,7 @@ pub struct Decision<T> {
 /// What a review ended with: one [`Decision`] for every item, in the
 /// queue's order, pending ones included.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ApprovalReport<T> {
     pub decisions: Vec<Decision<T>>,
 }
@@ -246,7 +248,7 @@ pub struct ApprovalQueue<T> {
     height: usize,
     preview: PreviewLayout,
     preview_height: usize,
-    theme: Theme,
+    theme: ComponentTheme,
     mouse: bool,
     keymap: Keymap,
     /// Decisions that cannot be made without a reason.
@@ -283,7 +285,7 @@ impl<T> ApprovalQueue<T> {
             height: 10,
             preview: PreviewLayout::Auto,
             preview_height: 8,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             mouse: false,
             keymap: approve_keymap(),
             required: Vec::new(),
@@ -315,7 +317,7 @@ impl<T> ApprovalQueue<T> {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }

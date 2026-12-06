@@ -16,9 +16,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use rich::syntax::Syntax;
+use rich_interact::item::{Item, Preview};
 use rich_interact::{
-    Choice, Confirm, Form, Input, Item, MultiSelect, Outcome, Pager, Preview, RunOptions, Select,
-    Suggestion, TableSelect, run,
+    Choice, Confirm, Form, Input, MultiSelect, Outcome, Pager, RunOptions, Select, Suggestion,
+    TableSelect, run,
 };
 
 const CRATES: [(&str, &str); 8] = [
@@ -63,6 +64,7 @@ fn answer<T: std::fmt::Debug>(outcome: Outcome<T>) {
         Outcome::Done(value) => println!("{value:?}"),
         Outcome::Cancelled => eprintln!("cancelled"),
         Outcome::Interrupted => eprintln!("interrupted"),
+        _ => eprintln!("no answer"),
     }
 }
 
@@ -162,17 +164,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .masked("token", "Deploy token");
             if let Outcome::Done(answers) = run(form, &options)? {
                 // Everything but the token, which is only said to be set.
-                for (name, value) in &answers.0 {
-                    match (name.as_str(), value) {
+                for (name, value) in answers.iter() {
+                    match (name, value) {
                         ("token", _) => println!("token: (set)"),
-                        (_, rich_interact::Value::Text(text)) => println!("{name}: {text}"),
-                        (_, rich_interact::Value::Flag(on)) => println!("{name}: {on}"),
-                        (_, rich_interact::Value::List(list)) => {
+                        (_, rich_interact::FormValue::Text(text)) => println!("{name}: {text}"),
+                        (_, rich_interact::FormValue::Flag(on)) => println!("{name}: {on}"),
+                        (_, rich_interact::FormValue::List(list)) => {
                             println!("{name}: {}", list.join(", "))
                         }
-                        (_, rich_interact::Value::Path(path)) => {
+                        (_, rich_interact::FormValue::Path(path)) => {
                             println!("{name}: {}", path.display())
                         }
+                        (_, other) => println!("{name}: {other:?}"),
                     }
                 }
             }

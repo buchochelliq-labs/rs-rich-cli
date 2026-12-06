@@ -27,7 +27,7 @@ use std::time::Duration;
 use rich::Segment;
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{Theme, fit, highlight, pad, plain, question, text};
+use crate::components::{ComponentTheme, fit, highlight, pad, plain, question, text};
 use crate::event::{Button, Event, Key, KeyCode, Modifiers, Mouse, MouseKind};
 use crate::fuzzy::rank;
 use crate::item::{Action, ActionTarget, Actions, Item, TargetKind};
@@ -107,7 +107,7 @@ pub struct Select<T> {
     multi: bool,
     preview: PreviewLayout,
     preview_height: usize,
-    theme: Theme,
+    theme: ComponentTheme,
     action: Option<String>,
     default: Option<usize>,
     /// Repaint at least this often, for previews that change by themselves.
@@ -206,7 +206,7 @@ impl<T> Select<T> {
             multi: false,
             preview: PreviewLayout::Auto,
             preview_height: 10,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             action: None,
             default: None,
             repaint: None,
@@ -263,7 +263,7 @@ impl<T> Select<T> {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }
@@ -1385,7 +1385,7 @@ impl<T> MultiSelect<T> {
         MultiSelect(self.0.preview(layout))
     }
 
-    pub fn theme(self, theme: Theme) -> Self {
+    pub fn theme(self, theme: ComponentTheme) -> Self {
         MultiSelect(self.0.theme(theme))
     }
 

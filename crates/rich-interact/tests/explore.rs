@@ -6,12 +6,14 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use rich::{Style, Theme};
+use rich_ext::clipboard::{ClipboardError, CopyFormat};
 use rich_ext::data::{Format, parse};
-use rich_interact::clipboard::{self, ClipboardError, CopyFormat};
-use rich_interact::components::json_path;
+use rich_interact::clipboard;
 use rich_interact::headless::{self, Headless, Script};
+use rich_interact::item::Item;
+use rich_interact::json_path;
 use rich_interact::{
-    DataExplorer, EventLoop, Item, Key, LoopOptions, MultiSelect, Outcome, Select, TableSelect,
+    DataExplorer, EventLoop, Key, LoopOptions, MultiSelect, Outcome, Select, TableSelect,
     ThemePicker, TreeSelect,
 };
 

@@ -14,7 +14,7 @@ use rich::color::ColorType;
 use rich::{Color, ColorTriplet, Segment, Style};
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{Theme, fit, highlight, plain, question, text};
+use crate::components::{ComponentTheme, fit, highlight, plain, question, text};
 use crate::event::{Button, Event, Key, KeyCode, Modifiers, MouseKind};
 use crate::fuzzy::rank;
 use crate::keymap::{Keymap, keys};
@@ -138,7 +138,7 @@ pub struct ColorPicker {
     cell: u8,
     format: ColorFormat,
     default: Option<String>,
-    theme: Theme,
+    theme: ComponentTheme,
     mouse: bool,
     /// The row (a grid cell, or a list position) the last click focused,
     /// until a key: a click on it again picks it.
@@ -167,7 +167,7 @@ impl ColorPicker {
             cell: 0,
             format: ColorFormat::Hex,
             default: None,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             mouse: false,
             clicked: None,
             space: Cell::new(usize::MAX),
@@ -236,7 +236,7 @@ impl ColorPicker {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }

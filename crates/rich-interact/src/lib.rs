@@ -93,15 +93,15 @@
 pub mod caret;
 pub mod chrome;
 pub mod clipboard;
-pub mod component;
-pub mod components;
+mod component;
+mod components;
 pub mod compose;
 pub mod dates;
 pub mod datetime;
 pub mod edit;
 pub mod edit_keys;
-pub mod event;
-pub mod event_loop;
+mod event;
+mod event_loop;
 pub mod fuzzy;
 pub mod headless;
 pub mod item;
@@ -110,48 +110,53 @@ pub mod kit;
 mod names;
 pub mod overlay;
 pub mod paint;
-pub mod plugin;
-pub mod policy;
-pub mod push;
-pub mod session;
+mod plugin;
+mod policy;
+mod push;
+mod session;
 pub mod viewport;
 #[cfg(feature = "vim")]
+#[cfg_attr(docsrs, doc(cfg(feature = "vim")))]
 pub mod vim;
 mod zone;
 
-pub use chrome::{Breadcrumbs, StatusBar, StatusItem};
+// The component contract.
 pub use component::{Component, Context, Flow, View};
-#[cfg(feature = "data")]
-pub use components::DataExplorer;
+// The components, their options and their outputs.
 pub use components::{
-    Answers, ApprovalQueue, ApprovalReport, AssetKind, AssetPicker, Choice, ColorFormat,
-    ColorPicker, Confirm, DatePicker, DateTimePicker, Decision, FileMode, FilePicker, Form, Input,
-    Jump, JumpIndex, JumpSource, Jumped, LogEvent, LogView, MultiFilePicker, MultiSelect, Pager,
-    PreviewLayout, Reorder, Select, Suggestion, TableSelect, TextArea, Theme, ThemePicker,
-    TimePicker, TreeSelect, Value, Verdict,
+    Answers, ApprovalQueue, ApprovalReport, AssetKind, AssetPicker, BOX_STYLES, Choice,
+    ColorFormat, ColorPicker, ComponentTheme, Confirm, DatePicker, DateTimePicker, Decision,
+    FileMode, FilePicker, Form, FormValue, Input, Jump, JumpGroup, JumpHit, JumpIndex, JumpSource,
+    Jumped, LogEvent, LogView, MultiFilePicker, MultiSelect, Pager, Paginator, PaginatorStyle,
+    PreviewLayout, Provider, Reorder, Select, Suggestion, THEME_SAMPLE, TableSelect, TextArea,
+    ThemePicker, TimePicker, TreeSelect, Verdict, approve_keymap, date_keymap, display_name,
+    display_path, emoji, input_keymap, jump_keymap, log_filter_keymap, log_view_keymap, move_item,
+    pager_keymap, pager_search_keymap, paginator_keymap, reorder_keymap, select_keymap,
+    table_header_rows, table_keymap, tree_keymap,
 };
-pub use components::{Paginator, PaginatorStyle};
-pub use compose::{
-    Axis, Column, ComponentExt, Label, Layer, LayerHandle, Layers, Rect, Row, Size, Split, Stack,
-    Tabs,
-};
+#[cfg(feature = "data")]
+#[cfg_attr(docsrs, doc(cfg(feature = "data")))]
+pub use components::{DataExplorer, explore_keymap, json_path};
+// The event model.
 pub use event::{
-    Button, Event, HeldButton, Key, KeyCode, ModifierKey, Modifiers, Mouse, MouseKind, Releases,
-    Subcell,
+    Button, Event, Key, KeyCode, ModifierKey, Modifiers, Mouse, MouseKind, Releases, Subcell,
+    punctuation,
 };
+#[cfg(all(feature = "crossterm", not(target_arch = "wasm32")))]
+#[cfg_attr(docsrs, doc(cfg(feature = "crossterm")))]
+pub use event::{from_crossterm, from_crossterm_kitty};
+// The drivers, without a terminal and with one.
 pub use event_loop::{
     Error, EventLoop, Handle, LoopOptions, Outcome, RunOptions, degrade, run, run_with_graphics,
 };
-pub use item::{Action, ActionFilter, ActionTarget, Actions, Item, Preview, TargetKind};
-pub use keymap::{Binding, Keymap};
-pub use overlay::{Command, Help, Menu, Overlays, Palette, Shortcuts};
-pub use plugin::PluginView;
-pub use policy::{Fallback, LineIo, NotInteractive, Policy, Reason};
+pub use plugin::{PluginView, UnknownComponent};
+pub use policy::{Fallback, LineIo, NotInteractive, Policy, Reason, ScriptedLineIo, StdLineIo};
 pub use push::{PushBackend, PushPort};
 pub use session::{
-    Backend, BackendKind, Output, Session, SessionOptions, Waker, synchronized_update,
+    BEGIN_SYNCHRONIZED_UPDATE, Backend, BackendKind, END_SYNCHRONIZED_UPDATE, MAX_PASTE, Output,
+    PIXEL_MOUSE_ENV, SYNC_OUTPUT_ENV, Session, SessionOptions, Waker, catch_panic, handle_signals,
+    on_terminate, synchronized_update,
 };
-pub use viewport::Viewport;
 
 /// Forward every [`Component`] method to `(**self)`.
 macro_rules! forward_component {

@@ -12,7 +12,7 @@ use std::sync::Arc;
 use rich::{Renderable, Segment, Style};
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{Theme, fit, plain, question, text};
+use crate::components::{ComponentTheme, fit, plain, question, text};
 use crate::event::{Event, Key, KeyCode};
 use crate::keymap::{Binding, Keymap, keys};
 use crate::policy::{LineIo, NotInteractive};
@@ -20,6 +20,7 @@ use crate::viewport::Viewport;
 
 /// One answer: an id the caller matches on, its label and its key.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Choice {
     pub id: String,
     pub label: String,
@@ -48,7 +49,7 @@ pub struct Confirm {
     viewport: Viewport,
     /// Rows the body may take; the rest of the terminal otherwise.
     body_height: Option<usize>,
-    theme: Theme,
+    theme: ComponentTheme,
     mouse: bool,
     answer: Option<Option<String>>,
     /// Keys rebound on this sheet ([`Confirm::rebind`]).
@@ -67,7 +68,7 @@ impl Confirm {
             default: None,
             viewport: Viewport::default(),
             body_height: None,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             mouse: false,
             answer: None,
             rebound: Keymap::new("confirm"),
@@ -119,7 +120,7 @@ impl Confirm {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }

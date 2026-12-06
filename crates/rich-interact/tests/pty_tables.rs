@@ -4,7 +4,7 @@
 
 mod support;
 
-use rich_interact::policy::Policy;
+use rich_interact::Policy;
 use rich_interact::{Pager, RunOptions, TableSelect, run};
 use support::{Pty, assert_restored};
 
@@ -13,13 +13,7 @@ fn child() {
     let Some(mode) = std::env::var_os("INTERACT_CHILD") else {
         return;
     };
-    let options = RunOptions {
-        policy: Policy {
-            interactive: Some(true),
-            ..Policy::default()
-        },
-        ..RunOptions::default()
-    };
+    let options = RunOptions::default().policy(Policy::default().interactive(Some(true)));
     let outcome = match mode.to_str().unwrap() {
         "table-pager" => {
             let mut table = rich::Table::new();

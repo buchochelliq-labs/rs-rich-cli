@@ -14,7 +14,7 @@ use std::ops::Range;
 use rich::Segment;
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{Theme, fit, plain, question, text};
+use crate::components::{ComponentTheme, fit, plain, question, text};
 use crate::event::{Event, Key, MouseKind};
 use crate::keymap::{Keymap, keys};
 use crate::policy::{LineIo, NotInteractive};
@@ -74,7 +74,7 @@ pub struct Paginator {
     title: Option<String>,
     items: Vec<String>,
     per_page: usize,
-    theme: Theme,
+    theme: ComponentTheme,
     mouse: bool,
     rebound: Vec<(String, Vec<Key>)>,
     /// `Some(true)` once a page was chosen, `Some(false)` once cancelled.
@@ -93,7 +93,7 @@ impl Paginator {
             title: None,
             items: Vec::new(),
             per_page: 1,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             mouse: false,
             rebound: Vec::new(),
             answer: None,
@@ -138,7 +138,7 @@ impl Paginator {
 
     /// The current dot is drawn in the theme's `checked_style`, the others
     /// and the fraction's count in `hint`.
-    pub fn theme(mut self, theme: Theme) -> Self {
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }

@@ -12,6 +12,7 @@
 /// A candidate that matched: its score, and the character positions that
 /// matched (for highlighting), in order.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Match {
     pub score: i64,
     pub positions: Vec<usize>,

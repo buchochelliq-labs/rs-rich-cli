@@ -123,7 +123,7 @@ impl Viewport {
 
     /// Show `height` rows instead of filling the space.
     #[must_use]
-    pub fn with_height(mut self, height: usize) -> Viewport {
+    pub fn height(mut self, height: usize) -> Viewport {
         self.height = Some(height);
         self
     }

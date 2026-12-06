@@ -2,11 +2,12 @@
 
 use rich_interact::datetime::{Date, DateTime, Time};
 use rich_interact::headless::{self, Script};
-use rich_interact::policy::{Fallback, Reason, ScriptedLineIo};
+use rich_interact::item::Item;
 use rich_interact::{
-    Button, DatePicker, DateTimePicker, Event, Item, Key, MouseKind, NotInteractive, Outcome,
-    Reorder, TimePicker, degrade,
+    Button, DatePicker, DateTimePicker, Event, Key, MouseKind, NotInteractive, Outcome, Reorder,
+    TimePicker, degrade,
 };
+use rich_interact::{Fallback, Reason, ScriptedLineIo};
 
 fn before_answer(record: &headless::Record) -> &str {
     &record.frames[record.frames.len() - 2]

@@ -4,10 +4,11 @@
 
 use rich::r#box;
 use rich::{Segment, Table};
-use rich_interact::components::table_header_rows;
-use rich_interact::event::{Event, Modifiers, Mouse, MouseKind};
 use rich_interact::headless::{self, Script};
-use rich_interact::{Outcome, Pager, TableSelect, Viewport};
+use rich_interact::table_header_rows;
+use rich_interact::viewport::Viewport;
+use rich_interact::{Event, Modifiers, Mouse, MouseKind};
+use rich_interact::{Outcome, Pager, TableSelect};
 
 /// Five columns, 60 cells of label: `id` 0, `name` 4, `city` 18,
 /// `country` 28 and `notes` 44.

@@ -19,7 +19,7 @@ use std::time::Duration;
 use rich::Segment;
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{Theme, fit, highlight, plain, question, text};
+use crate::components::{ComponentTheme, fit, highlight, plain, question, text};
 use crate::event::{Event, Key, KeyCode, Modifiers};
 use crate::fuzzy::rank;
 use crate::keymap::{Keymap, keys};
@@ -28,6 +28,7 @@ use crate::policy::{LineIo, NotInteractive};
 
 /// A completion: the text it inserts, and an optional note beside it.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Suggestion {
     pub value: String,
     pub description: Option<String>,
@@ -111,7 +112,7 @@ pub struct Input {
     shown: Vec<(Suggestion, Vec<usize>)>,
     selected: Option<usize>,
     limit: usize,
-    theme: Theme,
+    theme: ComponentTheme,
     answer: Option<Option<String>>,
 }
 
@@ -140,7 +141,7 @@ impl Input {
             shown: Vec::new(),
             selected: None,
             limit: 5,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             answer: None,
         }
     }
@@ -231,7 +232,7 @@ impl Input {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }

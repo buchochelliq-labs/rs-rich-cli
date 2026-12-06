@@ -23,7 +23,7 @@
 //! use rich_ext::plugin::{Plugin, PluginError, PluginMetadata, PluginRegistrar};
 //! use rich_ext::registry::ExtensionRegistry;
 //! use rich_interact::compose::{ComponentExt, Split};
-//! use rich_interact::plugin::PluginView;
+//! use rich_interact::PluginView;
 //! use rich_interact::{headless, Flow, Outcome, Select};
 //!
 //! #[derive(Default)]
@@ -85,6 +85,7 @@ use crate::session::catch_panic;
 
 /// No component is registered under a name, or its factory failed.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct UnknownComponent {
     /// The name asked for.
     pub name: String,

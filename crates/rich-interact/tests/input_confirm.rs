@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use rich_interact::headless::{self, Script};
-use rich_interact::policy::{Fallback, Reason, ScriptedLineIo};
 use rich_interact::{Choice, Confirm, Input, Outcome, Suggestion, degrade};
+use rich_interact::{Fallback, Reason, ScriptedLineIo};
 
 fn before_answer(record: &headless::Record) -> &str {
     &record.frames[record.frames.len() - 2]

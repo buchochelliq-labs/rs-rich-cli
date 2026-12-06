@@ -17,15 +17,15 @@
 //!
 //! ```
 //! use rich_interact::edit::Buffer;
-//! use rich_interact::edit_keys::{emacs_keymap, perform, resolve, Act, Outcome};
+//! use rich_interact::edit_keys::{emacs_keymap, perform, resolve, Act, KeyOutcome};
 //! use rich_interact::Key;
 //!
 //! let keymap = emacs_keymap();
 //! let mut buffer = Buffer::new("hello world");
 //! for key in ["alt+f", "ctrl+k", "ctrl+a", "ctrl+y"] {
 //!     let (action, select) = resolve(&keymap, Key::parse(key).unwrap()).unwrap();
-//!     let act = Act { select, ..Act::default() };
-//!     assert_eq!(perform(&mut buffer, &action, act), Outcome::Used);
+//!     let act = Act::default().select(select);
+//!     assert_eq!(perform(&mut buffer, &action, act), KeyOutcome::Used);
 //! }
 //! assert_eq!(buffer.text(), " worldhello");
 //! ```
@@ -264,6 +264,7 @@ pub fn resolve(keymap: &Keymap, key: Key) -> Option<(String, bool)> {
 
 /// How an action is done: [`perform`]'s options.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Act {
     /// A move extends the selection (Shift was held).
     pub select: bool,
@@ -274,6 +275,36 @@ pub struct Act {
     pub single_line: bool,
     /// The lines a page move goes.
     pub page: usize,
+}
+
+impl Act {
+    /// These options extending the selection, or not.
+    #[must_use]
+    pub fn select(mut self, select: bool) -> Act {
+        self.select = select;
+        self
+    }
+
+    /// These options letting the text change, or not.
+    #[must_use]
+    pub fn editable(mut self, editable: bool) -> Act {
+        self.editable = editable;
+        self
+    }
+
+    /// These options for one line, or several.
+    #[must_use]
+    pub fn single_line(mut self, single_line: bool) -> Act {
+        self.single_line = single_line;
+        self
+    }
+
+    /// These options moving `page` lines a page.
+    #[must_use]
+    pub fn page(mut self, page: usize) -> Act {
+        self.page = page;
+        self
+    }
 }
 
 impl Default for Act {
@@ -290,7 +321,7 @@ impl Default for Act {
 /// What [`perform`] did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Outcome {
+pub enum KeyOutcome {
     /// It was done (an undo with nothing to undo is still done).
     Used,
     /// It does not apply now (an edit on read-only text, Esc with nothing
@@ -320,7 +351,7 @@ pub fn is_edit(action: &str) -> bool {
 }
 
 /// Do `action` (one of [`editor_keymap`]'s) on `buffer`.
-pub fn perform(buffer: &mut Buffer, action: &str, act: Act) -> Outcome {
+pub fn perform(buffer: &mut Buffer, action: &str, act: Act) -> KeyOutcome {
     let select = act.select;
     let vertical = matches!(
         action,
@@ -335,9 +366,9 @@ pub fn perform(buffer: &mut Buffer, action: &str, act: Act) -> Outcome {
     );
     if act.single_line && vertical || !act.editable && is_edit(action) {
         return if ACTIONS.iter().any(|(name, _)| *name == action) {
-            Outcome::Unused
+            KeyOutcome::Unused
         } else {
-            Outcome::Unknown
+            KeyOutcome::Unknown
         };
     }
     let page = act.page.max(1) as isize;
@@ -360,7 +391,7 @@ pub fn perform(buffer: &mut Buffer, action: &str, act: Act) -> Outcome {
         "set-mark" => buffer.set_mark(),
         "deselect" => {
             if buffer.selection().is_none() && !buffer.marking() {
-                return Outcome::Unused;
+                return KeyOutcome::Unused;
             }
             buffer.clear_mark();
         }
@@ -392,16 +423,17 @@ pub fn perform(buffer: &mut Buffer, action: &str, act: Act) -> Outcome {
         }
         "find-next" | "find-previous" => {
             if buffer.search().is_none_or(|s| s.pattern().is_empty()) {
-                return Outcome::Unused;
+                return KeyOutcome::Unused;
             }
             buffer.select_match(action == "find-next");
         }
-        _ => return Outcome::Unknown,
+        _ => return KeyOutcome::Unknown,
     }
-    Outcome::Used
+    KeyOutcome::Used
 }
 
 /// What a [`KeyMode`] sees with a key: the buffer, and how it is edited.
+#[non_exhaustive]
 pub struct ModeCx<'a> {
     pub buffer: &'a mut Buffer,
     /// The text may change.
@@ -410,6 +442,19 @@ pub struct ModeCx<'a> {
     pub single_line: bool,
     /// The lines in view, for page moves.
     pub page: usize,
+}
+
+impl<'a> ModeCx<'a> {
+    /// The buffer a mode works on, whether it may change, whether it is
+    /// one line, and the lines a page move goes.
+    pub fn new(buffer: &'a mut Buffer, editable: bool, single_line: bool, page: usize) -> Self {
+        ModeCx {
+            buffer,
+            editable,
+            single_line,
+            page,
+        }
+    }
 }
 
 /// What a [`KeyMode`] did with a key.
@@ -431,7 +476,9 @@ pub enum ModeKey {
 /// A modal key handler over a buffer: a preset that is more than a keymap,
 /// such as Vim's (the `vim` feature's [`Vim`](crate::vim::Vim)). It sees
 /// each key before the widget's keymap.
-pub trait KeyMode {
+///
+/// Sealed: the modes are this crate's to add.
+pub trait KeyMode: sealed::Sealed {
     /// Handle `key`.
     fn key(&mut self, key: Key, cx: &mut ModeCx<'_>) -> ModeKey;
 
@@ -538,16 +585,21 @@ mod tests {
             editable: false,
             ..Act::default()
         };
-        assert_eq!(perform(&mut b, "backspace", read_only), Outcome::Unused);
-        assert_eq!(perform(&mut b, "end", read_only), Outcome::Used);
+        assert_eq!(perform(&mut b, "backspace", read_only), KeyOutcome::Unused);
+        assert_eq!(perform(&mut b, "end", read_only), KeyOutcome::Used);
         let line = Act {
             single_line: true,
             ..Act::default()
         };
-        assert_eq!(perform(&mut b, "up", line), Outcome::Unused);
-        assert_eq!(perform(&mut b, "deselect", line), Outcome::Unused);
-        assert_eq!(perform(&mut b, "copy", line), Outcome::Unknown);
-        assert_eq!(perform(&mut b, "find-next", line), Outcome::Unused);
-        assert_eq!(perform(&mut b, "no-such", line), Outcome::Unknown);
+        assert_eq!(perform(&mut b, "up", line), KeyOutcome::Unused);
+        assert_eq!(perform(&mut b, "deselect", line), KeyOutcome::Unused);
+        assert_eq!(perform(&mut b, "copy", line), KeyOutcome::Unknown);
+        assert_eq!(perform(&mut b, "find-next", line), KeyOutcome::Unused);
+        assert_eq!(perform(&mut b, "no-such", line), KeyOutcome::Unknown);
     }
+}
+
+pub(crate) mod sealed {
+    /// [`KeyMode`](super::KeyMode)'s seal.
+    pub trait Sealed {}
 }

@@ -41,9 +41,10 @@ use rich::cells::cell_len;
 use rich::{Segment, Style};
 
 use crate::component::{Component, Context, Flow, View};
+use crate::components::ComponentTheme;
 use crate::event::{Event, Key, KeyCode};
 use crate::keymap::Keymap;
-use crate::kit::{self, Theme};
+use crate::kit::{self};
 
 /// Rendered markup, on one line and unwrapped, at no particular width.
 fn inline(context: &Context<'_>, markup: &str) -> Vec<Segment> {
@@ -132,8 +133,16 @@ pub enum StatusItem {
 }
 
 impl StatusItem {
+    /// Console **markup**: styles and `[link=…]` hyperlinks in it take
+    /// effect. Text from outside (a file name, a branch) goes through
+    /// [`StatusItem::plain`], or [`rich::markup::escape`] first.
     pub fn text(markup: impl Into<String>) -> StatusItem {
         StatusItem::Text(markup.into())
+    }
+
+    /// Plain text: nothing in it is read as markup.
+    pub fn plain(text: &str) -> StatusItem {
+        StatusItem::Text(rich::markup::escape(text))
     }
 
     pub fn hints(max: usize) -> StatusItem {
@@ -259,7 +268,7 @@ pub struct StatusBar<M = ()> {
     handle: StatusHandle,
     style: Style,
     separator: String,
-    theme: Theme,
+    theme: ComponentTheme,
     clock: Rc<dyn Fn() -> Duration>,
     /// Whether spinners turn; off, each shows its first frame.
     animate: bool,
@@ -279,7 +288,7 @@ impl<M> StatusBar<M> {
             handle: StatusHandle::default(),
             style: Style::default(),
             separator: "│".to_string(),
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             clock: Rc::new(move || started.elapsed()),
             animate: animation_allowed(&rich_ext::capabilities::SystemEnvironment),
             _output: PhantomData,
@@ -317,7 +326,7 @@ impl<M> StatusBar<M> {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }
@@ -412,11 +421,7 @@ impl<M> StatusBar<M> {
     /// The line at `width`, as plain text, for tests and logs.
     pub fn line_text(&self, width: usize) -> String {
         let console = rich::Console::new();
-        let context = Context {
-            console: &console,
-            width,
-            height: 1,
-        };
+        let context = Context::new(&console, width, 1);
         self.line(&context, None)
             .iter()
             .map(|segment| segment.text.as_str())
@@ -571,7 +576,7 @@ pub struct Breadcrumbs<'a, M = ()> {
     crumbs: Crumbs,
     icons: Option<IconFor<'a>>,
     separator: String,
-    theme: Theme,
+    theme: ComponentTheme,
     current: Style,
     mouse: bool,
     on_pick: Option<PickHandler<'a, M>>,
@@ -589,7 +594,7 @@ impl<'a, M> Breadcrumbs<'a, M> {
             crumbs,
             icons: None,
             separator: "›".to_string(),
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             current: style("bold"),
             mouse: false,
             on_pick: None,
@@ -610,7 +615,7 @@ impl<'a, M> Breadcrumbs<'a, M> {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }

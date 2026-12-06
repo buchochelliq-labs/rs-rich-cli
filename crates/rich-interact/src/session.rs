@@ -138,6 +138,12 @@ const ASK_SYNC: &str = "\x1b[?2026$p";
 /// The environment variable that turns synchronized output off (`0`) or on
 /// (`1`) whatever the terminal answers.
 pub const SYNC_OUTPUT_ENV: &str = "RICH_SYNC_OUTPUT";
+
+/// The most a paste ([`Event::Paste`]) holds, in bytes: 16 MiB, the
+/// clipboard's own limit. The event loop cuts a longer one there, at a
+/// character boundary, and the termion backend stops keeping the rest of
+/// one whose end never comes.
+pub const MAX_PASTE: usize = 16 * 1024 * 1024;
 /// Asks whether the terminal knows SGR-Pixels mouse reports (mode 1016,
 /// DECRQM), in the start-up query after synchronized output's question.
 #[cfg(unix)]
@@ -2536,6 +2542,7 @@ mod tests {
             looked: Instant::now(),
             #[cfg(unix)]
             tty: None,
+            _signals: None,
         });
         let expected = cell_size();
         session.repaint();

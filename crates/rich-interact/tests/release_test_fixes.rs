@@ -5,10 +5,9 @@
 
 use rich_interact::datetime::{Date, DateTime, Time};
 use rich_interact::headless::{self, Script};
-use rich_interact::policy::{Fallback, Reason, ScriptedLineIo};
-use rich_interact::{
-    DatePicker, DateTimePicker, Outcome, Pager, Reorder, TimePicker, Viewport, degrade,
-};
+use rich_interact::viewport::Viewport;
+use rich_interact::{DatePicker, DateTimePicker, Outcome, Pager, Reorder, TimePicker, degrade};
+use rich_interact::{Fallback, Reason, ScriptedLineIo};
 
 fn before_answer(record: &headless::Record) -> &str {
     &record.frames[record.frames.len() - 2]
@@ -532,7 +531,7 @@ fn a_headerless_table_with_row_lines_has_no_header() {
         table.add_row(&[&format!("key {i}"), &format!("value {i}")]);
     }
     assert_eq!(
-        rich_interact::components::table_header_rows(&rendered(&table, 30)),
+        rich_interact::table_header_rows(&rendered(&table, 30)),
         None
     );
     // A header whose line differs from the lines between rows is found.
@@ -543,7 +542,7 @@ fn a_headerless_table_with_row_lines_has_no_header() {
         table.add_row(&[&format!("key {i}"), &format!("value {i}")]);
     }
     assert_eq!(
-        rich_interact::components::table_header_rows(&rendered(&table, 30)),
+        rich_interact::table_header_rows(&rendered(&table, 30)),
         Some(3)
     );
 }

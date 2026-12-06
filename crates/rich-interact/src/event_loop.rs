@@ -352,11 +352,7 @@ impl<'a> EventLoop<'a> {
 
     fn context(&self) -> Context<'_> {
         let (width, height) = self.space();
-        Context {
-            console: &self.console,
-            width,
-            height,
-        }
+        Context::new(&self.console, width, height)
     }
 
     fn paint(&mut self) -> io::Result<()> {
@@ -530,11 +526,7 @@ impl<'a> EventLoop<'a> {
                 continue;
             }
             let (width, height) = self.space();
-            let context = Context {
-                console: &self.console,
-                width,
-                height,
-            };
+            let context = Context::new(&self.console, width, height);
             if let Some(step) = self.mounted[index].0.start(&context) {
                 self.apply(index, step)?;
             }
@@ -546,11 +538,7 @@ impl<'a> EventLoop<'a> {
         let (width, height) = self.space();
         // Field by field, so the context can borrow the console while the
         // component is borrowed mutably.
-        let context = Context {
-            console: &self.console,
-            width,
-            height,
-        };
+        let context = Context::new(&self.console, width, height);
         // Copies made while handling go out once the handler returns
         // (#488): the component cannot write to the terminal itself.
         crate::clipboard::open(self.backend.clipboard().err().map(|error| match error {
@@ -627,6 +615,7 @@ impl<'a> EventLoop<'a> {
     /// timed out) to the components, then the ticks and timers due, then
     /// start what was mounted meanwhile and paint.
     fn turn(&mut self, event: Option<Event>) -> io::Result<()> {
+        let event = event.map(cap_paste);
         match event {
             None => {}
             Some(Event::Key(key)) if key.is_interrupt() => {
@@ -754,6 +743,22 @@ impl<'a> EventLoop<'a> {
         self.backend.write_frame(&finish)?;
         self.painter.output_written();
         Ok(())
+    }
+}
+
+/// A paste cut to [`MAX_PASTE`](crate::MAX_PASTE) bytes, at a character
+/// boundary; any other event as it is.
+fn cap_paste(event: Event) -> Event {
+    match event {
+        Event::Paste(mut text) if text.len() > crate::session::MAX_PASTE => {
+            let mut end = crate::session::MAX_PASTE;
+            while !text.is_char_boundary(end) {
+                end -= 1;
+            }
+            text.truncate(end);
+            Event::Paste(text)
+        }
+        event => event,
     }
 }
 

@@ -27,7 +27,7 @@
 //! let mut vim = Vim::new();
 //! let mut buffer = Buffer::new("one two three");
 //! for key in "wdwP$x".chars() {
-//!     let mut cx = ModeCx { buffer: &mut buffer, editable: true, single_line: false, page: 10 };
+//!     let mut cx = ModeCx::new(&mut buffer, true, false, 10);
 //!     vim.key(Key::char(key), &mut cx);
 //! }
 //! assert_eq!(buffer.text(), "one two thre");
@@ -915,6 +915,8 @@ impl Vim {
         }
     }
 }
+
+impl crate::edit_keys::sealed::Sealed for Vim {}
 
 impl KeyMode for Vim {
     fn key(&mut self, key: Key, cx: &mut ModeCx<'_>) -> ModeKey {

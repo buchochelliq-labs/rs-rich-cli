@@ -14,7 +14,7 @@ use rich::r#box::{self as boxes, Box as BoxSet};
 use rich::{Console, ConsoleOptions, Renderable, Segment};
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{PreviewLayout, Select, Theme};
+use crate::components::{ComponentTheme, PreviewLayout, Select};
 use crate::event::{Event, Key};
 use crate::item::{Actions, Item, Preview};
 use crate::keymap::Keymap;
@@ -267,7 +267,7 @@ impl AssetPicker {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.select = self.select.theme(theme);
         self
     }

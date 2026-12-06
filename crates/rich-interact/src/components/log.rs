@@ -19,7 +19,7 @@
 //! Space again jumps to the end. `q` or Escape closes it.
 //!
 //! ```
-//! use rich_interact::components::LogView;
+//! use rich_interact::LogView;
 //! use rich_interact::{headless, Outcome};
 //! use rich_ext::event::Value;
 //! use rich_ext::log_stream::Record;
@@ -47,7 +47,7 @@ use rich_ext::log_stream::{
 };
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{Theme, fit, plain, text};
+use crate::components::{ComponentTheme, fit, plain, text};
 use crate::event::{Event, KeyCode};
 use crate::keymap::{Keymap, keys};
 use crate::kit::{Expansion, TextBuffer, clip, more};
@@ -69,7 +69,7 @@ pub enum LogEvent {
 /// [`LogView::source`] straight from `tracing` or `log`:
 ///
 /// ```
-/// use rich_interact::components::{LogEvent, LogView};
+/// use rich_interact::{LogEvent, LogView};
 /// use rich_ext::log_stream::{ChannelSink, Record};
 ///
 /// let (sink, records) = ChannelSink::<LogEvent>::bounded(1_000);
@@ -165,7 +165,7 @@ pub struct LogView {
     dropped: usize,
     keymap: Keymap,
     filter_keymap: Keymap,
-    theme: Theme,
+    theme: ComponentTheme,
     tick: Duration,
 }
 
@@ -206,7 +206,7 @@ impl LogView {
             dropped: 0,
             keymap: log_view_keymap(),
             filter_keymap: log_filter_keymap(),
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             tick: Duration::from_millis(100),
         }
     }
@@ -259,7 +259,7 @@ impl LogView {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> LogView {
+    pub fn theme(mut self, theme: ComponentTheme) -> LogView {
         self.theme = theme;
         self
     }

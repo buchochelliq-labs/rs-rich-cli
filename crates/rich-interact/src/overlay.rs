@@ -46,11 +46,12 @@ use rich::{Segment, Style};
 
 use crate::chrome::{Breadcrumbs, StatusBar, key_hint};
 use crate::component::{Component, Context, Flow, View};
+use crate::components::ComponentTheme;
 use crate::compose::{ComponentExt, Layer, LayerHandle, Layers, Rect};
 use crate::event::{Event, Key, KeyCode, MouseKind};
 use crate::item::{Action, ActionTarget, Actions, TargetKind};
 use crate::keymap::{Binding, Keymap, keys};
-use crate::kit::{self, ActionMenu, FilterState, ListState, MenuReply, ScrollState, Theme};
+use crate::kit::{self, ActionMenu, FilterState, ListState, MenuReply, ScrollState};
 use crate::policy::{LineIo, NotInteractive};
 
 /// The action that opens the [`Palette`] in [`Overlays`] (Ctrl+O).
@@ -81,6 +82,7 @@ fn typed(key: Key) -> Option<char> {
 /// ([`from_binding`](Self::from_binding)) or a command of yours.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
+#[non_exhaustive]
 pub struct Command {
     /// What identifies it: `context.action` for a binding.
     pub id: String,
@@ -195,7 +197,7 @@ pub struct Palette {
     filter: FilterState,
     list: ListState,
     prompt: String,
-    theme: Theme,
+    theme: ComponentTheme,
     keymap: Keymap,
     page: Cell<usize>,
 }
@@ -210,7 +212,7 @@ impl Palette {
             filter: FilterState::default(),
             list: ListState::new(),
             prompt: "Command".to_string(),
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             keymap: palette_keymap(),
             page: Cell::new(10),
         };
@@ -294,7 +296,7 @@ impl Palette {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }
@@ -607,7 +609,7 @@ pub struct Help {
     filter: FilterState,
     scroll: ScrollState,
     prompt: String,
-    theme: Theme,
+    theme: ComponentTheme,
     page: Cell<usize>,
     wrap: bool,
     flat: bool,
@@ -639,7 +641,7 @@ impl Help {
             filter: FilterState::new(Vec::<String>::new()),
             scroll: ScrollState::new(0),
             prompt: "Search keys".to_string(),
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             page: Cell::new(10),
             wrap: false,
             flat: false,
@@ -667,7 +669,7 @@ impl Help {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }
@@ -1114,7 +1116,7 @@ fn shortcut_hint(binding: &Binding) -> String {
 /// click closes it.
 pub struct Shortcuts {
     bindings: Vec<Binding>,
-    theme: Theme,
+    theme: ComponentTheme,
 }
 
 impl Shortcuts {
@@ -1128,12 +1130,12 @@ impl Shortcuts {
                 .into_iter()
                 .filter(|binding| !binding.keys.is_empty())
                 .collect(),
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
         }
     }
 
     #[must_use]
-    pub fn theme(mut self, theme: Theme) -> Self {
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }
@@ -1237,7 +1239,7 @@ impl Component for Shortcuts {
 pub struct Menu {
     menu: ActionMenu,
     target: ActionTarget,
-    theme: Theme,
+    theme: ComponentTheme,
 }
 
 impl Menu {
@@ -1245,7 +1247,7 @@ impl Menu {
         Menu {
             menu: ActionMenu::new(actions, Key::ctrl('k')),
             target,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
         }
     }
 
@@ -1255,7 +1257,7 @@ impl Menu {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }
@@ -1356,7 +1358,7 @@ pub struct Overlays<'a, M> {
     ran: Option<(String, ActionTarget)>,
     status: Option<StatusBar<M>>,
     crumbs: Option<Breadcrumbs<'a, M>>,
-    theme: Theme,
+    theme: ComponentTheme,
 }
 
 impl<'a, M: 'a> Overlays<'a, M> {
@@ -1374,7 +1376,7 @@ impl<'a, M: 'a> Overlays<'a, M> {
             ran: None,
             status: None,
             crumbs: None,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
         }
     }
 
@@ -1455,7 +1457,7 @@ impl<'a, M: 'a> Overlays<'a, M> {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }
@@ -1866,11 +1868,7 @@ mod tests {
     #[test]
     fn a_filter_key_makes_letters_move_until_it_starts_the_search() {
         let console = rich::Console::new();
-        let context = Context {
-            console: &console,
-            width: 40,
-            height: 4,
-        };
+        let context = Context::new(&console, 40, 4);
         let keymap = Keymap::new("demo")
             .bind("a", keys("a"), "first")
             .bind("b", keys("b"), "second")
@@ -1921,11 +1919,7 @@ mod tests {
         ])
         .category_icon("ship", &rich::Text::new("^^"));
         let console = rich::Console::new();
-        let context = Context {
-            console: &console,
-            width: 40,
-            height: 6,
-        };
+        let context = Context::new(&console, 40, 6);
         let view = palette.render(&context);
         let rows: Vec<String> = view
             .lines

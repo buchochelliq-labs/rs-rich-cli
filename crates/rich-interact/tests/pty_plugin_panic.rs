@@ -5,8 +5,8 @@
 
 mod support;
 
-use rich_interact::plugin::PluginView;
-use rich_interact::policy::Policy;
+use rich_interact::PluginView;
+use rich_interact::Policy;
 use rich_interact::{Component, Context, Event, Flow, Key, RunOptions, View, run};
 use rich_plugin_api::PluginComponent;
 use rich_plugin_api::component::{ComponentContext, ComponentEvent, ComponentFlow, ComponentView};
@@ -75,13 +75,7 @@ fn child() {
     if std::env::var_os("INTERACT_CHILD").is_none() {
         return;
     }
-    let options = RunOptions {
-        policy: Policy {
-            interactive: Some(true),
-            ..Policy::default()
-        },
-        ..RunOptions::default()
-    };
+    let options = RunOptions::default().policy(Policy::default().interactive(Some(true)));
     let probe = Probe(PluginView::new("bomb", Box::new(Bomb)));
     println!("OUTCOME {:?}", run(probe, &options));
 }

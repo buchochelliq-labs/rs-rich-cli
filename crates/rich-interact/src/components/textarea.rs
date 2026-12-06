@@ -14,7 +14,7 @@ use std::cell::Cell;
 use rich::Segment;
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{Theme, fit, plain, question, text};
+use crate::components::{ComponentTheme, fit, plain, question, text};
 use crate::edit::{Buffer, Pos, TAB, cells, clean, graphemes, length};
 use crate::event::{Event, Key, KeyCode};
 use crate::keymap::{Keymap, keys};
@@ -42,7 +42,7 @@ pub struct TextArea {
     submit: Key,
     height: usize,
     line_numbers: bool,
-    theme: Theme,
+    theme: ComponentTheme,
     /// The first row shown. Moved in `handle`, which knows the width, and
     /// read in `render`.
     top: Cell<usize>,
@@ -61,7 +61,7 @@ impl TextArea {
             rebound: Keymap::new("textarea"),
             height: 5,
             line_numbers: false,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             top: Cell::new(0),
             answer: None,
         }
@@ -164,7 +164,7 @@ impl TextArea {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }
@@ -322,7 +322,7 @@ impl Component for TextArea {
                         page: height,
                         ..crate::edit_keys::Act::default()
                     },
-                ) == crate::edit_keys::Outcome::Used => {}
+                ) == crate::edit_keys::KeyOutcome::Used => {}
             _ => match key.code {
                 KeyCode::Char(c) if !key.modifiers.ctrl && !key.modifiers.alt => {
                     let mut buffer = [0; 4];

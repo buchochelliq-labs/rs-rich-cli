@@ -18,12 +18,12 @@ use std::time::Duration;
 use rich_interact::chrome::{Breadcrumbs, StatusBar, StatusItem};
 use rich_interact::compose::{Column, ComponentExt, Label};
 use rich_interact::headless::{self, Script};
+use rich_interact::item::{Action, ActionTarget, Actions, Item, TargetKind};
 use rich_interact::keymap::keys;
 use rich_interact::overlay::{Command, Overlays};
 use rich_interact::{
-    Action, ActionTarget, Actions, AssetKind, AssetPicker, ColorPicker, Component, Confirm,
-    FilePicker, Flow, Form, Input, Item, MultiSelect, Outcome, Pager, Select, TableSelect,
-    TargetKind, TextArea, TreeSelect,
+    AssetKind, AssetPicker, ColorPicker, Component, Confirm, FilePicker, Flow, Form, Input,
+    MultiSelect, Outcome, Pager, Select, TableSelect, TextArea, TreeSelect,
 };
 
 fn opened(record: &headless::Record, title: &str) -> bool {

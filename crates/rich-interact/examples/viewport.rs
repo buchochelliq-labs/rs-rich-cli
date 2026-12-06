@@ -4,8 +4,9 @@
 //! Arrows, PageUp/PageDown, Space, Home/End and the mouse wheel scroll;
 //! Enter or `q` leaves. Piped or under CI, it prints the document instead.
 
-use rich_interact::policy::Policy;
-use rich_interact::{Context, Outcome, RunOptions, SessionOptions, Viewport, run};
+use rich_interact::Policy;
+use rich_interact::viewport::Viewport;
+use rich_interact::{Context, Outcome, RunOptions, SessionOptions, run};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let path = std::env::args()
@@ -19,28 +20,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .height(rows as usize)
         .force_terminal(true)
         .build();
-    let context = Context {
-        console: &console,
-        width: columns as usize,
-        height: rows as usize,
-    };
+    let context = Context::new(&console, columns as usize, rows as usize);
     // Without a terminal there is nothing to page: print it.
     if Policy::default().detect().is_err() {
         rich::Console::builder().build().print(&markdown);
         return Ok(());
     }
     let viewport = Viewport::new(context.lines(&markdown));
-    let options = RunOptions {
-        session: SessionOptions {
-            alternate_screen: true,
-            mouse: true,
-            ..SessionOptions::default()
-        },
-        ..RunOptions::default()
-    };
-    match run(viewport, &options)? {
-        Outcome::Done(line) => eprintln!("left at line {}", line + 1),
-        Outcome::Cancelled | Outcome::Interrupted => {}
+    let options =
+        RunOptions::default().session(SessionOptions::default().alternate_screen(true).mouse(true));
+    if let Outcome::Done(line) = run(viewport, &options)? {
+        eprintln!("left at line {}", line + 1);
     }
     Ok(())
 }

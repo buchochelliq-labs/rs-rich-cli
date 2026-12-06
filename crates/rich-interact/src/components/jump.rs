@@ -27,8 +27,9 @@
 //! query it started with, if any.
 //!
 //! ```
-//! use rich_interact::components::{Jump, JumpSource};
-//! use rich_interact::{headless, Item, Outcome};
+//! use rich_interact::{Jump, JumpSource};
+//! use rich_interact::{headless, Outcome};
+//! use rich_interact::item::Item;
 //!
 //! let jump = Jump::new("Jump")
 //!     .source(JumpSource::new("files", "Files").items(["src/main.rs".to_string(), "README.md".into()]))
@@ -47,7 +48,9 @@ use std::cell::Cell;
 use rich::{Segment, Style};
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{PreviewLayout, Theme, fit, highlight, pad, pasted, plain, question, text};
+use crate::components::{
+    ComponentTheme, PreviewLayout, fit, highlight, pad, pasted, plain, question, text,
+};
 use crate::event::{Button, Event, KeyCode, Modifiers, MouseKind};
 use crate::fuzzy::rank;
 use crate::item::Item;
@@ -56,6 +59,7 @@ use crate::policy::{LineIo, NotInteractive};
 
 /// One source of a [`JumpIndex`]: files, headings, commands.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct JumpSource<T> {
     /// What the caller matches on: `files`.
     pub id: String,
@@ -114,6 +118,7 @@ impl<T> JumpSource<T> {
 /// One result: an item of a source, how well it matched, and the label
 /// characters to highlight.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct JumpHit {
     pub item: usize,
     pub score: i64,
@@ -122,6 +127,7 @@ pub struct JumpHit {
 
 /// One source's results, best first.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct JumpGroup {
     /// The source's position in the index.
     pub source: usize,
@@ -133,6 +139,7 @@ pub struct JumpGroup {
 
 /// A searchable index over several sources: what [`Jump`] searches.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct JumpIndex<T> {
     pub sources: Vec<JumpSource<T>>,
 }
@@ -222,6 +229,7 @@ impl<T> JumpIndex<T> {
 
 /// What [`Jump`] returns: where to go.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Jumped<T> {
     /// The source's id.
     pub source: String,
@@ -279,7 +287,7 @@ pub struct Jump<T> {
     height: usize,
     preview: PreviewLayout,
     preview_height: usize,
-    theme: Theme,
+    theme: ComponentTheme,
     mouse: bool,
     keymap: Keymap,
     clicked: Option<usize>,
@@ -300,7 +308,7 @@ impl<T> Jump<T> {
             height: 12,
             preview: PreviewLayout::Auto,
             preview_height: 8,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             mouse: false,
             keymap: jump_keymap(),
             clicked: None,
@@ -348,7 +356,7 @@ impl<T> Jump<T> {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }

@@ -2,8 +2,8 @@
 
 use rich::Segment;
 use rich_interact::headless::{self, Script};
-use rich_interact::policy::{Fallback, Reason, ScriptedLineIo};
-use rich_interact::{Answers, Form, Input, Outcome, Pager, Value, degrade};
+use rich_interact::{Answers, Form, FormValue, Input, Outcome, Pager, degrade};
+use rich_interact::{Fallback, Reason, ScriptedLineIo};
 
 fn form() -> Form {
     Form::new("New service")
@@ -70,8 +70,8 @@ fn enter_moves_on_and_submits_on_the_last_field() {
     let script = Script::new().text("x").keys("enter enter enter enter");
     let (outcome, _) = headless::run(form(), script, 60, 12);
     let answers = outcome.unwrap().value().unwrap();
-    assert_eq!(answers.0.len(), 4);
-    assert_eq!(answers.get("tls"), Some(&Value::Flag(false)));
+    assert_eq!(answers.len(), 4);
+    assert_eq!(answers.get("tls"), Some(&FormValue::Flag(false)));
 }
 
 #[test]
@@ -290,7 +290,7 @@ fn controls_in_paged_content_are_shown_not_sent() {
 #[test]
 fn copies_the_page_or_everything_in_each_format() {
     use rich::{Style, Table};
-    use rich_interact::clipboard::CopyAs;
+    use rich_ext::copy_as::CopyAs;
 
     let link = Style::parse("link https://example.com").unwrap();
     let mut lines = vec![vec![

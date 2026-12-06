@@ -25,7 +25,9 @@ use crate::event::Key;
 pub enum Preview {
     /// Plain text.
     Text(String),
-    /// Console markup (`[bold]…[/]`).
+    /// Console markup (`[bold]…[/]`): styles and hyperlinks in it take
+    /// effect, so text from outside goes in [`Preview::Text`], or through
+    /// [`rich::markup::escape`] first.
     Markup(String),
     /// Any renderable: a `Syntax`, a `Table`, a `Panel`.
     Renderable(Arc<dyn Renderable>),
@@ -58,6 +60,7 @@ impl fmt::Debug for Preview {
 /// $EDITOR" on `ctrl+e`, "delete" on `ctrl+d`. Every action is also in the
 /// view's action menu; one without a key is only there.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Action {
     /// A stable name the caller matches on.
     pub id: String,
@@ -130,6 +133,7 @@ impl TargetKind {
 
 /// The thing an action is about to be done to.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ActionTarget {
     pub kind: TargetKind,
     /// The item's index in the view's items.
@@ -140,6 +144,24 @@ pub struct ActionTarget {
     /// node's path of labels joined by `/`, a file's path (with bytes that
     /// are not UTF-8 as `\xNN`).
     pub value: String,
+}
+
+impl ActionTarget {
+    /// What an action is run on: a `kind` of thing, its `index` among its
+    /// own, its `label` as shown and its `value` as text.
+    pub fn new(
+        kind: TargetKind,
+        index: usize,
+        label: impl Into<String>,
+        value: impl Into<String>,
+    ) -> ActionTarget {
+        ActionTarget {
+            kind,
+            index,
+            label: label.into(),
+            value: value.into(),
+        }
+    }
 }
 
 /// Whether an action applies to a target.
@@ -244,6 +266,7 @@ impl Actions {
 /// One choosable thing: a value of any type, and how to show and find it.
 #[derive(Clone, Debug)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
+#[non_exhaustive]
 pub struct Item<T> {
     pub value: T,
     /// The main line.

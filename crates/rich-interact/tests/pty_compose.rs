@@ -8,7 +8,7 @@
 mod example;
 mod support;
 
-use rich_interact::policy::Policy;
+use rich_interact::Policy;
 use rich_interact::{RunOptions, run};
 use support::{Pty, assert_restored};
 
@@ -17,13 +17,7 @@ fn child() {
     let Some(mode) = std::env::var_os("INTERACT_CHILD") else {
         return;
     };
-    let options = RunOptions {
-        policy: Policy {
-            interactive: Some(true),
-            ..Policy::default()
-        },
-        ..RunOptions::default()
-    };
+    let options = RunOptions::default().policy(Policy::default().interactive(Some(true)));
     let outcome = match mode.to_str().unwrap() {
         "app" => format!("{:?}", run(example::app(), &options)),
         other => panic!("unknown child {other}"),

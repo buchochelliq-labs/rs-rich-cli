@@ -6,10 +6,10 @@ use std::sync::Arc;
 
 use rich::{Segment, Style};
 use rich_interact::headless::{self, Script};
+use rich_interact::item::{Action, ActionTarget, Actions, Item, Preview, TargetKind};
 use rich_interact::{
-    Action, ActionTarget, Actions, Choice, Component, Confirm, Context, Event, FilePicker, Flow,
-    Form, Item, Key, MouseKind, Outcome, Preview, Select, TableSelect, TargetKind, TreeSelect,
-    View,
+    Choice, Component, Confirm, Context, Event, FilePicker, Flow, Form, Key, MouseKind, Outcome,
+    Select, TableSelect, TreeSelect, View,
 };
 
 fn before_answer(record: &headless::Record) -> &str {

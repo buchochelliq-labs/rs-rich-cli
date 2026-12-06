@@ -440,6 +440,7 @@ fn read_hidden(shown: impl FnOnce()) -> Result<Option<String>, NotInteractive> {
 
 /// [`LineIo`] from a script, for tests: answers in order, prompts kept.
 #[derive(Clone, Debug, Default)]
+#[non_exhaustive]
 pub struct ScriptedLineIo {
     pub answers: std::collections::VecDeque<String>,
     pub written: String,

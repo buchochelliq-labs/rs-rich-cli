@@ -118,13 +118,9 @@ fn main() {
 /// Start `component`, give it the events of `script`, and print the view it
 /// then paints at the console's width and `height` rows.
 fn paint<C: Component>(console: &Console, mut component: C, script: Script, height: usize) {
-    let context = Context {
-        console,
-        width: console.width(),
-        height,
-    };
+    let context = Context::new(console, console.width(), height);
     component.start(&context);
-    for step in script.0 {
+    for step in script {
         if let Step::Event(event) = step {
             component.handle(&event, &context);
         }

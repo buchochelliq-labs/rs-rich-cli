@@ -2,10 +2,11 @@
 //! pages, a file field and a dynamic choice, headless; and the Paginator.
 
 use rich_interact::headless::{self, Script};
-use rich_interact::policy::{Fallback, Reason, ScriptedLineIo};
 use rich_interact::{
-    Answers, Component, FilePicker, Form, Input, Outcome, Paginator, PaginatorStyle, Value, degrade,
+    Answers, Component, FilePicker, Form, FormValue, Input, Outcome, Paginator, PaginatorStyle,
+    degrade,
 };
+use rich_interact::{Fallback, Reason, ScriptedLineIo};
 
 /// The last view before the form collapsed to its answers.
 fn before_answer(record: &headless::Record) -> &str {
@@ -33,7 +34,7 @@ fn a_multi_select_chooses_several_options_in_their_order() {
     let answers = outcome.unwrap().value().unwrap();
     assert_eq!(
         answers.get("toppings"),
-        Some(&Value::List(vec!["cheese".into(), "olives".into()]))
+        Some(&FormValue::List(vec!["cheese".into(), "olives".into()]))
     );
     assert_eq!(answers.list("toppings").unwrap(), ["cheese", "olives"]);
     assert_eq!(
@@ -80,7 +81,7 @@ fn notes_are_read_only_and_descriptions_show_under_their_field() {
     let (outcome, record) = headless::run(form, script, 60, 10);
     let answers = outcome.unwrap().value().unwrap();
     // The note has no answer; focus started on the first real field.
-    assert_eq!(answers.0.len(), 2);
+    assert_eq!(answers.len(), 2);
     assert_eq!(answers.text("name"), Some("api"));
     assert_eq!(
         record.frames[0],

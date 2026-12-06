@@ -550,7 +550,7 @@ impl Key {
 /// and `comma` `,`. Lower case; [`Key::parse`] takes any case.
 ///
 /// ```
-/// use rich_interact::event::punctuation;
+/// use rich_interact::punctuation;
 /// use rich_interact::Key;
 ///
 /// assert_eq!(punctuation("equals"), Some('='));
@@ -903,11 +903,12 @@ impl From<Key> for Event {
 /// is pressed, and termwiz reports which buttons are down rather than what
 /// changed. Keep one per terminal, and pass it to each translation.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct HeldButton(Option<Button>);
+pub(crate) struct HeldButton(Option<Button>);
 
 impl HeldButton {
     /// The button down, if any.
-    pub fn get(self) -> Option<Button> {
+    #[allow(dead_code)]
+    pub(crate) fn get(self) -> Option<Button> {
         self.0
     }
 }
@@ -1192,6 +1193,18 @@ pub(crate) fn translate(event: crossterm::event::Event, exact: bool) -> Option<E
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The session's translation, as the `crossterm` feature's functions
+    /// give it.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn from_crossterm(event: crossterm::event::Event) -> Option<Event> {
+        translate(event, false)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn from_crossterm_kitty(event: crossterm::event::Event) -> Option<Event> {
+        translate(event, true)
+    }
 
     #[cfg(unix)]
     #[test]

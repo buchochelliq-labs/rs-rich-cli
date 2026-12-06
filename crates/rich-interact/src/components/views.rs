@@ -20,7 +20,7 @@ use rich::{Segment, Style};
 
 use crate::clipboard;
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{PreviewLayout, Select, Theme, fit, pad, plain, shown, text};
+use crate::components::{ComponentTheme, PreviewLayout, Select, fit, pad, plain, shown, text};
 use crate::event::{Event, Key, KeyCode, MouseKind};
 use crate::item::{Actions, Item, TargetKind};
 use crate::keymap::{Keymap, keys};
@@ -41,7 +41,7 @@ macro_rules! select_builders {
             self
         }
 
-        pub fn theme(mut self, theme: Theme) -> Self {
+        pub fn theme(mut self, theme: ComponentTheme) -> Self {
             self.select = self.select.theme(theme);
             self
         }
@@ -666,7 +666,7 @@ impl<T> TableSelect<T> {
 
     /// The row of headings, the focused column underlined.
     fn heading(&mut self) {
-        let style = Theme::default().prompt;
+        let style = ComponentTheme::default().prompt;
         let Some(focused_column) = self.column else {
             // One segment, as before columns could be focused.
             let mut heading = String::new();
@@ -1375,7 +1375,7 @@ impl<T: Clone> Component for TreeSelect<T> {
 /// (0.0.14 workstream 2, #482), the tree and the explorers draw theirs
 /// with it instead.
 fn breadcrumb_line(path: &[&str], width: usize) -> Vec<Segment> {
-    let theme = Theme::default();
+    let theme = ComponentTheme::default();
     let separator = " › ";
     let room = width.saturating_sub(2);
     let mut first = 0;

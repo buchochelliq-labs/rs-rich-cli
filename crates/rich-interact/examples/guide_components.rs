@@ -8,10 +8,11 @@
 use std::path::PathBuf;
 
 use rich::{ColorSystem, Console, ConsoleOptions, Renderable, Segment, Table, Text};
+use rich_interact::ComponentTheme;
 use rich_interact::compose::{Column, ComponentExt, FOCUS_NEXT, Layer, Layers, Split, Tabs};
 use rich_interact::headless::{self, Script, Step};
 use rich_interact::keymap::{Keymap, keys};
-use rich_interact::kit::{self, FilterState, ListState, Theme};
+use rich_interact::kit::{self, FilterState, ListState};
 use rich_interact::{
     Component, Confirm, Context, Event, Flow, Input, KeyCode, Outcome, Select, View,
 };
@@ -76,7 +77,7 @@ impl Component for Checklist {
     }
 
     fn render(&self, context: &Context<'_>) -> View {
-        let theme = Theme::default();
+        let theme = ComponentTheme::default();
         let mut question = kit::question(&theme, "Todo");
         question.push(kit::plain(self.filter.query().to_string()));
         let mut lines = vec![question];
@@ -217,13 +218,9 @@ fn main() {
 /// Start `component`, give it the events of `script`, and print the view it
 /// then paints at the console's width and `height` rows.
 fn paint<C: Component>(console: &Console, mut component: C, script: Script, height: usize) {
-    let context = Context {
-        console,
-        width: console.width(),
-        height,
-    };
+    let context = Context::new(console, console.width(), height);
     component.start(&context);
-    for step in script.0 {
+    for step in script {
         if let Step::Event(event) = step {
             component.handle(&event, &context);
         }

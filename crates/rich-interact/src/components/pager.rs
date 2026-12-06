@@ -23,7 +23,7 @@ use rich::cells::cell_len;
 use rich::{Renderable, Segment, Style};
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{Theme, fit, plain, text};
+use crate::components::{ComponentTheme, fit, plain, text};
 use crate::event::{Event, Key, KeyCode};
 use crate::keymap::{Keymap, keys};
 use crate::policy::{LineIo, NotInteractive};
@@ -84,7 +84,7 @@ pub struct Pager {
     query: Option<String>,
     hits: Vec<Hit>,
     current: usize,
-    theme: Theme,
+    theme: ComponentTheme,
     mouse: bool,
     /// Links clicked (#476), in order.
     clicked: Vec<String>,
@@ -125,7 +125,7 @@ impl Pager {
             query: None,
             hits: Vec::new(),
             current: 0,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             mouse: false,
             clicked: Vec::new(),
             sticky: Sticky::Lines(0),
@@ -145,7 +145,7 @@ impl Pager {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }

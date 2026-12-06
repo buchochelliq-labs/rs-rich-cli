@@ -34,7 +34,7 @@ use std::time::Duration;
 use rich::{Console, ConsoleOptions, Renderable, Segment, Text};
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{PreviewLayout, Select, Theme, text};
+use crate::components::{ComponentTheme, PreviewLayout, Select, text};
 use crate::event::{Event, Key};
 use crate::item::{Actions, Item, Preview, TargetKind};
 use crate::keymap::{Keymap, keys};
@@ -125,7 +125,7 @@ pub struct FilePicker {
     default: Option<PathBuf>,
     /// Why the directory could not be read, or that it was cut short.
     note: Option<String>,
-    theme: Theme,
+    theme: ComponentTheme,
     /// Preview reads still going, or finished and not yet drawn.
     wake: Arc<PreviewWake>,
     /// Keys rebound on this picker's own actions ([`FilePicker::rebind`]).
@@ -201,7 +201,7 @@ impl FilePicker {
             select,
             default: None,
             note: None,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             wake: Arc::default(),
             rebound: Keymap::new("file"),
             multi: false,
@@ -311,7 +311,7 @@ impl FilePicker {
         keymap
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme.clone();
         self.select = self.select.theme(theme);
         self.load();
@@ -1135,11 +1135,7 @@ mod tests {
         picker.wake.running.fetch_sub(1, Ordering::SeqCst);
         assert_eq!(picker.tick(), Some(PREVIEW_WAIT));
         let console = rich::Console::builder().width(40).build();
-        let context = Context {
-            console: &console,
-            width: 40,
-            height: 10,
-        };
+        let context = Context::new(&console, 40, 10);
         let _ = picker.render(&context);
         assert_eq!(picker.tick(), None);
         let _ = std::fs::remove_dir_all(&dir);

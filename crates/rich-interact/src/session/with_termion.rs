@@ -161,6 +161,9 @@ pub(super) struct Reader {
     tty: File,
     /// Read but not yet an event.
     pending: Vec<u8>,
+    /// Dropping the rest of a paste over [`MAX_PASTE`](super::MAX_PASTE)
+    /// until its end marker.
+    discarding: bool,
     /// How much of `pending` was searched for a paste's end: see [`cut`].
     searched: usize,
     events: VecDeque<Event>,
@@ -185,6 +188,7 @@ impl Reader {
         Ok(Reader {
             tty,
             pending: Vec::new(),
+            discarding: false,
             searched: 0,
             events: VecDeque::new(),
             held: HeldButton::default(),
@@ -252,6 +256,25 @@ impl Reader {
     /// Turn the pending bytes into events. `last`: no more is coming, so
     /// an event cut short is read as far as it goes.
     fn drain(&mut self, last: bool) {
+        if self.discarding {
+            match self
+                .pending
+                .windows(PASTE_END.len())
+                .position(|w| w == PASTE_END)
+            {
+                Some(at) => {
+                    self.pending.drain(..at + PASTE_END.len());
+                    self.discarding = false;
+                }
+                None => {
+                    // The end may have begun in the last bytes.
+                    let keep = (PASTE_END.len() - 1).min(self.pending.len());
+                    let drop = self.pending.len() - keep;
+                    self.pending.drain(..drop);
+                    return;
+                }
+            }
+        }
         while !self.pending.is_empty() {
             let cut = match cut(&self.pending, self.searched) {
                 // Nothing came after it: the Escape key.
@@ -272,6 +295,19 @@ impl Reader {
                     n
                 }
                 Cut::Skip(n) => n,
+                // A paste over the cap: what came so far is the paste, and
+                // the rest is dropped as it comes, up to its end marker.
+                Cut::Short
+                    if self.pending.starts_with(PASTE_START)
+                        && self.pending.len() > PASTE_START.len() + super::MAX_PASTE =>
+                {
+                    let text =
+                        &self.pending[PASTE_START.len()..PASTE_START.len() + super::MAX_PASTE];
+                    let text = String::from_utf8_lossy(text).into_owned();
+                    self.events.push_back(Event::Paste(text));
+                    self.discarding = true;
+                    PASTE_START.len() + super::MAX_PASTE
+                }
                 Cut::Short if !last => {
                     self.searched = self.pending.len();
                     return;
@@ -421,6 +457,7 @@ mod tests {
         let mut reader = Reader {
             tty: tempfile_tty(),
             pending: b"a\x1b[Ab\x1b[200~hi\x1b[201~\x1b".to_vec(),
+            discarding: false,
             searched: 0,
             events: VecDeque::new(),
             held: HeldButton::default(),
@@ -484,6 +521,7 @@ mod tests {
         let mut reader = Reader {
             tty: tempfile_tty(),
             pending: b"a\x1b[?2026;2$yb\x1b[?0u\x1b[?62;22cc\x1b[?2026;0$y".to_vec(),
+            discarding: false,
             searched: 0,
             events: VecDeque::new(),
             held: HeldButton::default(),
@@ -561,6 +599,7 @@ mod tests {
         Reader {
             tty: tempfile_tty(),
             pending: pending.to_vec(),
+            discarding: false,
             searched: 0,
             events: VecDeque::new(),
             held: HeldButton::default(),

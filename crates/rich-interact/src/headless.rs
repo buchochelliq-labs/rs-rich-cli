@@ -30,9 +30,20 @@ pub enum Step {
 /// A script of steps, built fluently: `Script::new().keys("down down
 /// enter")`.
 #[derive(Clone, Debug, Default)]
-pub struct Script(pub VecDeque<Step>);
+pub struct Script(VecDeque<Step>);
+
+impl IntoIterator for Script {
+    type Item = Step;
+    type IntoIter = std::collections::vec_deque::IntoIter<Step>;
+
+    /// The steps, in order: for a driver of your own (a [`PushBackend`](crate::PushBackend) fed step by step).
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.into_iter()
+    }
+}
 
 impl Script {
+    /// An empty script.
     pub fn new() -> Script {
         Script::default()
     }
@@ -129,10 +140,26 @@ impl Script {
         };
         self.mouse(kind, column, row)
     }
+
+    /// The steps, in order.
+    pub fn steps(&self) -> impl Iterator<Item = &Step> {
+        self.0.iter()
+    }
+
+    /// How many steps are left.
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Whether no step is left.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
 }
 
 /// What a headless run painted.
 #[derive(Clone, Debug, Default)]
+#[non_exhaustive]
 pub struct Record {
     /// Every write, in order: paints, finishing, hand-offs.
     pub writes: Vec<String>,
@@ -165,6 +192,7 @@ impl Record {
 }
 
 /// A backend with a scripted keyboard, a virtual clock and a recorder.
+#[non_exhaustive]
 pub struct Headless {
     script: VecDeque<Step>,
     clock: Duration,

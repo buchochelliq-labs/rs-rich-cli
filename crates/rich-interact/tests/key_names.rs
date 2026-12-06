@@ -6,7 +6,7 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
-use rich_interact::event::punctuation;
+use rich_interact::punctuation;
 use rich_interact::{Key, KeyCode, ModifierKey, Modifiers};
 
 fn codes() -> Vec<KeyCode> {

@@ -18,7 +18,7 @@ use std::io::Write;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use rich_interact::policy::Policy;
+use rich_interact::Policy;
 use rich_interact::{
     BackendKind, Button, Component, Context, Event, Flow, Key, Modifiers, Mouse, MouseKind, Output,
     RunOptions, SessionOptions, View, run,
@@ -72,20 +72,15 @@ fn child_options() -> RunOptions {
         .ok()
         .and_then(|name| BackendKind::from_name(&name))
         .unwrap_or_default();
-    RunOptions {
-        policy: Policy {
-            interactive: Some(true),
-            ..Policy::default()
-        },
-        session: SessionOptions {
-            alternate_screen: true,
-            mouse: true,
-            bracketed_paste: true,
-            backend,
-            ..SessionOptions::default()
-        },
-        ..RunOptions::default()
-    }
+    RunOptions::default()
+        .policy(Policy::default().interactive(Some(true)))
+        .session(
+            SessionOptions::default()
+                .alternate_screen(true)
+                .mouse(true)
+                .bracketed_paste(true)
+                .backend(backend),
+        )
 }
 
 #[test]

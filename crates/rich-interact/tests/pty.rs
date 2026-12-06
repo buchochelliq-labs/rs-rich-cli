@@ -14,7 +14,7 @@ mod support;
 
 use std::process::Command;
 
-use rich_interact::policy::Policy;
+use rich_interact::Policy;
 use rich_interact::{
     Component, Context, Event, Flow, KeyCode, Output, RunOptions, SessionOptions, View, run,
 };
@@ -156,7 +156,7 @@ fn ignore_sighup() {
 /// the terminal back before the default action ends the process.
 #[test]
 fn sigint_from_outside_restores_the_terminal() {
-    let mut pty = Pty::start("sigint");
+    let pty = Pty::start("sigint");
     pty.wait_for("child ready");
     let pid = child_pid(&pty);
     Command::new("kill").args(["-INT", &pid]).status().unwrap();

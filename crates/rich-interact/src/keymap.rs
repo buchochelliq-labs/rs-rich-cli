@@ -184,6 +184,7 @@ fn key_names(text: &str) -> Result<Vec<String>, String> {
 
 /// One thing a key does: an action, in a context, with a description.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Binding {
     /// Which component or container it belongs to: `select`, `split`.
     pub context: String,

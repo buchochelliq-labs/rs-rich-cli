@@ -36,7 +36,7 @@ use std::sync::Arc;
 use rich::{Segment, Style};
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{Theme, fit, plain, question, text};
+use crate::components::{ComponentTheme, fit, plain, question, text};
 use crate::compose::{FOCUS_NEXT, FOCUS_PREVIOUS};
 use crate::datetime::{Date, DateTime, Time};
 use crate::event::{Button, Event, Key, KeyCode, MouseKind};
@@ -116,7 +116,7 @@ struct Chooser {
     message: Option<String>,
     check: Option<Check>,
     default: Option<DateTime>,
-    theme: Theme,
+    theme: ComponentTheme,
     mouse: bool,
     keymap: Keymap,
     /// The day the last click selected: a click on it again picks it.
@@ -154,7 +154,7 @@ impl Chooser {
             message: None,
             check: None,
             default: None,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             mouse: false,
             keymap: date_keymap(),
             clicked: None,
@@ -863,7 +863,7 @@ fn is_last_selected(week: usize, offset: usize, day: u32) -> bool {
 /// The builders every picker has.
 macro_rules! shared_builders {
     () => {
-        pub fn theme(mut self, theme: Theme) -> Self {
+        pub fn theme(mut self, theme: ComponentTheme) -> Self {
             self.0.theme = theme;
             self
         }

@@ -58,7 +58,7 @@ use std::ops::Range;
 use rich::cells::{cell_len, split_graphemes};
 use rich::{Segment, Style};
 
-pub use crate::components::Theme;
+use crate::components::ComponentTheme;
 use crate::event::{Event, Key, KeyCode, Mouse, MouseKind};
 use crate::fuzzy::rank;
 use crate::item::Action;
@@ -341,7 +341,7 @@ pub fn shown(text: &str) -> String {
 }
 
 /// The question line every built-in component starts with: `? prompt › `.
-pub fn question(theme: &Theme, prompt: &str) -> Vec<Segment> {
+pub fn question(theme: &ComponentTheme, prompt: &str) -> Vec<Segment> {
     vec![
         text(theme.question.clone(), &theme.question_style),
         plain(" "),
@@ -1175,6 +1175,7 @@ impl TextBuffer {
 /// least their minimum while the total has room for that.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
+#[non_exhaustive]
 pub struct Divider {
     position: Option<usize>,
     dragging: bool,
@@ -1321,6 +1322,7 @@ pub enum MenuReply {
 /// key runs it, Escape or the key that opened it closes it, and a click
 /// runs the action under it or closes the menu.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct ActionMenu {
     pub actions: Vec<Action>,
     pub focus: usize,
@@ -1392,7 +1394,7 @@ impl ActionMenu {
     }
 
     /// The menu's rows at `width`, and a line of hints under them.
-    pub fn render(&self, theme: &Theme, width: usize) -> Vec<Vec<Segment>> {
+    pub fn render(&self, theme: &ComponentTheme, width: usize) -> Vec<Vec<Segment>> {
         let label_width = self
             .actions
             .iter()

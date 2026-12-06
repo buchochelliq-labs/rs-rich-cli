@@ -65,9 +65,10 @@ use std::time::Duration;
 use rich::{Segment, Style};
 
 use crate::component::{Component, Context, Flow, View};
+use crate::components::ComponentTheme;
 use crate::event::{Event, Key, Mouse, MouseKind};
 use crate::keymap::{Binding, Keymap, keys};
-use crate::kit::{self, Divider, Theme};
+use crate::kit::{self, Divider};
 use crate::policy::{LineIo, NotInteractive};
 
 /// The action that moves focus to the next focusable child (Tab).
@@ -119,11 +120,7 @@ impl Rect {
     /// The context a child in this rectangle renders and handles events
     /// with: the same console, this rectangle's size.
     pub fn context<'c>(&self, context: &Context<'c>) -> Context<'c> {
-        Context {
-            console: context.console,
-            width: self.width.max(1),
-            height: self.height.max(1),
-        }
+        Context::new(context.console, self.width.max(1), self.height.max(1))
     }
 }
 
@@ -283,7 +280,9 @@ impl<C: Component, M> Component for Map<'_, C, M> {
 }
 
 /// Adapters for putting any component in a container.
-pub trait ComponentExt: Component + Sized {
+///
+/// Sealed: implemented for every [`Component`], and by nothing else.
+pub trait ComponentExt: Component + Sized + sealed::Sealed {
     /// Turn this component's answer into `M`'s flow: `Flow::Done(m)` to
     /// finish the whole composition with `m`, `Flow::Continue` to carry on
     /// (the component stays, showing its answer, and focus moves past it).
@@ -323,7 +322,16 @@ pub trait ComponentExt: Component + Sized {
 
 impl<C: Component> ComponentExt for C {}
 
+mod sealed {
+    /// [`ComponentExt`](super::ComponentExt)'s seal: every component.
+    pub trait Sealed {}
+
+    impl<C: crate::Component> Sealed for C {}
+}
+
 /// Console markup that takes no focus and uses no events: a title, a note.
+/// The text is **markup**: text from outside goes through
+/// [`rich::markup::escape`] first.
 pub struct Label<M> {
     markup: String,
     _output: PhantomData<fn() -> M>,
@@ -1218,7 +1226,7 @@ impl<'a, M> Split<'a, M> {
             group,
             divider: Divider::new(1).min(1),
             ratio: 50,
-            style: Theme::default().border,
+            style: ComponentTheme::default().border,
             bindings,
             mouse: false,
         }
@@ -1516,7 +1524,7 @@ impl<'a, M> Tabs<'a, M> {
             group: Group::new(),
             active: 0,
             selected: Style::parse("bold reverse").expect("a built-in style"),
-            unselected: Theme::default().hint,
+            unselected: ComponentTheme::default().hint,
             bindings,
             mouse: false,
         }

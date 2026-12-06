@@ -4,8 +4,9 @@
 
 mod support;
 
-use rich_interact::policy::{Fallback, Policy};
-use rich_interact::{Confirm, Form, Input, Item, MultiSelect, Pager, RunOptions, Select, run};
+use rich_interact::item::Item;
+use rich_interact::{Confirm, Form, Input, MultiSelect, Pager, RunOptions, Select, run};
+use rich_interact::{Fallback, Policy};
 use support::{Pty, assert_restored};
 
 #[test]
@@ -13,13 +14,7 @@ fn child() {
     let Some(mode) = std::env::var_os("INTERACT_CHILD") else {
         return;
     };
-    let options = RunOptions {
-        policy: Policy {
-            interactive: Some(true),
-            ..Policy::default()
-        },
-        ..RunOptions::default()
-    };
+    let options = RunOptions::default().policy(Policy::default().interactive(Some(true)));
     let files = || ["src/lib.rs", "src/main.rs", "README.md"].map(Item::from);
     let outcome = match mode.to_str().unwrap() {
         "select" => format!(
@@ -53,14 +48,11 @@ fn child() {
         ),
         // No session: the line fallback, with stdin still the terminal.
         "secret" => {
-            let options = RunOptions {
-                policy: Policy {
-                    interactive: Some(false),
-                    fallback: Fallback::Prompt,
-                    ..Policy::default()
-                },
-                ..RunOptions::default()
-            };
+            let options = RunOptions::default().policy(
+                Policy::default()
+                    .interactive(Some(false))
+                    .fallback(Fallback::Prompt),
+            );
             // The answer's length only: the test looks for the answer itself.
             match run(Input::masked("Token ready"), &options) {
                 Ok(rich_interact::Outcome::Done(token)) => format!("Done({})", token.len()),
