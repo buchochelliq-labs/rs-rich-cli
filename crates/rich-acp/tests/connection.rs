@@ -198,7 +198,9 @@ fn panics_in_the_client_are_contained() {
         Arc::clone(&client),
         ConnectionOptions::default(),
     );
-    assert!(!agent.is_closed());
+    // The stream went on after both panics: request 4 was answered. (The
+    // fake agent closes its output once finished.)
+    drop(agent);
     let errors = client.errors.lock().unwrap();
     assert!(
         errors.iter().any(|e| e.contains("session_update panicked")),
