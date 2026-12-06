@@ -398,7 +398,7 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
     let no_color = cli_spec::no_color_requested(&merged);
     let context = Context {
         trusted: project_trusted(&merged),
-        home: roots.home.clone(),
+        config_dir: roots.config_dir(),
         cwd: roots.cwd.clone(),
         no_color,
         json: request.json,
@@ -442,7 +442,9 @@ pub(crate) fn project_trusted(merged: &[String]) -> bool {
 
 struct Context {
     trusted: bool,
-    home: Option<PathBuf>,
+    /// The user's `rich` configuration directory: its `micro/` is the user
+    /// layer.
+    config_dir: Option<PathBuf>,
     cwd: PathBuf,
     no_color: bool,
     json: bool,
@@ -453,7 +455,7 @@ impl Context {
         MicroRoots {
             builtin_set: true,
             builtin: None,
-            user: self.home.as_deref().map(MicroRoots::user_dir),
+            user: self.user_dir(),
             project: Some(MicroRoots::project_dir(&self.cwd)),
             project_trusted: self.trusted,
         }
@@ -472,12 +474,16 @@ impl Context {
         if project {
             Ok((Layer::Project, MicroRoots::project_dir(&self.cwd)))
         } else {
-            let home = self
-                .home
-                .as_deref()
+            let dir = self
+                .user_dir()
                 .ok_or_else(|| input("no home directory (HOME is not set) for the user layer"))?;
-            Ok((Layer::User, MicroRoots::user_dir(home)))
+            Ok((Layer::User, dir))
         }
+    }
+
+    /// The user layer: `micro/` in the configuration directory.
+    fn user_dir(&self) -> Option<PathBuf> {
+        self.config_dir.as_ref().map(|dir| dir.join("micro"))
     }
 
     fn console(&self) -> Console {
@@ -1521,7 +1527,7 @@ pub(crate) fn registry(trusted: bool) -> MicroRegistry {
     let roots = ConfigRoots::default();
     let context = Context {
         trusted,
-        home: roots.home,
+        config_dir: roots.config_dir(),
         cwd: roots.cwd,
         no_color: false,
         json: false,
@@ -1594,7 +1600,7 @@ fn markup_registry(trusted: bool) -> Arc<MicroRegistry> {
     let roots = ConfigRoots::default();
     let context = Context {
         trusted,
-        home: roots.home,
+        config_dir: roots.config_dir(),
         cwd: roots.cwd,
         no_color: false,
         json: true,

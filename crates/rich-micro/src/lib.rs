@@ -46,6 +46,40 @@
 //! # Ok::<(), rich_micro::MicroError>(())
 //! ```
 
+//!
+//! # Environment
+//!
+//! The variables rs-rich-micro reads. Their names and the meaning of their
+//! values hold for 1.x; new values are added in minor releases, and a value
+//! it does not know is ignored with a warning ([`Selection::warning`]).
+//!
+//! | variable | read by | what |
+//! |---|---|---|
+//! | `RICH_MICRO` | [`select`] | `kitty`, `iterm`, `sixel`, `blocks` or `text`: the drawing mode, where the terminal can show it |
+//! | `RICH_CACHE_DIR` | [`cache::user_cache_dir`] | the disk cache's root (`micro/` in it) |
+//! | `XDG_CACHE_HOME` | [`cache::user_cache_dir`] | the disk cache under `rich/micro/`, when absolute (a relative value is ignored) |
+//! | `LOCALAPPDATA` | [`cache::user_cache_dir`] | the disk cache on Windows |
+//! | `XDG_CONFIG_HOME` | [`MicroRoots::user_dir_from_env`] | the user layer, `rich/micro/` in it, when absolute (a relative value is ignored); the `rich` CLI's config file moves with it |
+//! | `HOME`, else `USERPROFILE` | [`MicroRoots::user_dir_from_env`], [`cache::user_cache_dir`] | the user layer, `.config/rich/micro/`, and the disk cache's default |
+//!
+//! `RICH_A11Y=reduced-motion` and `RICH_ANIMATION=0` show still frames, and
+//! [`select`] reads rs-rich-ext's terminal detection
+//! ([`GraphicsEnvironment`](rich_ext::graphics::GraphicsEnvironment)) and the
+//! variables it reads.
+//!
+//! The layers are, lowest precedence first: built-in, user, project (only
+//! when the caller says the project is trusted), inline. That order and the
+//! trust rule are promised for 1.x.
+//!
+//! # Limits
+//!
+//! Packages are untrusted input, read under [`Limits`]; every bound and its
+//! default is listed there and in the format page. A package within the 1.0
+//! defaults loads under every 1.x default: limits only grow in a minor
+//! release. Drawing decodes under [`Limits::decode_limits`], never more
+//! than loading allowed. The format is written down in
+//! [`docs/formats/richmicro.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/formats/richmicro.md).
+
 // A builder method that returns `Self` is `#[must_use]`: dropping its
 // result drops the value (CONTRIBUTING.md, "API conventions").
 #![warn(missing_docs)]

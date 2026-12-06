@@ -44,26 +44,41 @@ pub struct MicroRoots {
 }
 
 impl MicroRoots {
-    /// The user layer from `HOME` (or `USERPROFILE`), as `rich`'s CLI finds
-    /// its config (`~/.config/rich/`), and the project layer under
-    /// `project_root`, **untrusted**: call
+    /// The user layer as `rich`'s CLI finds it ([`user_dir_from_env`](Self::user_dir_from_env)),
+    /// and the project layer under `project_root`, **untrusted**: call
     /// [`trust_project`](Self::trust_project) to load it.
     pub fn from_env(project_root: Option<&Path>) -> Self {
-        let home = std::env::var_os("HOME")
-            .or_else(|| std::env::var_os("USERPROFILE"))
-            .map(PathBuf::from);
         MicroRoots {
             builtin_set: true,
             builtin: None,
-            user: home.as_deref().map(Self::user_dir),
+            user: Self::user_dir_from_env(),
             project: project_root.map(Self::project_dir),
             project_trusted: false,
         }
     }
 
-    /// `<home>/.config/rich/micro`.
+    /// `<home>/.config/rich/micro`: the user layer where `XDG_CONFIG_HOME`
+    /// does not say otherwise.
     pub fn user_dir(home: &Path) -> PathBuf {
         home.join(".config").join("rich").join("micro")
+    }
+
+    /// The user layer as `rich`'s CLI finds it, beside its config file:
+    /// `$XDG_CONFIG_HOME/rich/micro` when `XDG_CONFIG_HOME` is an absolute
+    /// path (a relative one is ignored), else `<home>/.config/rich/micro`
+    /// (`HOME`, else `USERPROFILE`). `None` when neither is set.
+    ///
+    /// While `$XDG_CONFIG_HOME/rich` does not exist and `<home>/.config/rich`
+    /// holds files, the old directory is used: the `rich` CLI moves to the
+    /// new one with a one-time notice, creating it.
+    pub fn user_dir_from_env() -> Option<PathBuf> {
+        let home = std::env::var_os("HOME")
+            .or_else(|| std::env::var_os("USERPROFILE"))
+            .map(PathBuf::from);
+        user_dir_from(
+            home.as_deref(),
+            std::env::var_os("XDG_CONFIG_HOME").as_deref(),
+        )
     }
 
     /// `<project>/.rich/micro`.
@@ -77,6 +92,31 @@ impl MicroRoots {
         self.project_trusted = trusted;
         self
     }
+}
+
+/// [`MicroRoots::user_dir_from_env`] from these values.
+fn user_dir_from(
+    home: Option<&Path>,
+    xdg_config_home: Option<&std::ffi::OsStr>,
+) -> Option<PathBuf> {
+    let legacy = home.map(|home| home.join(".config").join("rich"));
+    let xdg = xdg_config_home
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .map(|path| path.join("rich"));
+    let dir = match (xdg, legacy) {
+        (Some(new), Some(old))
+            if new != old
+                && std::fs::symlink_metadata(&new).is_err()
+                && std::fs::read_dir(&old).is_ok_and(|mut entries| entries.next().is_some()) =>
+        {
+            old
+        }
+        (Some(new), _) => new,
+        (None, legacy) => legacy?,
+    };
+    Some(dir.join("micro"))
 }
 
 /// A package that could not be loaded, and why.
@@ -593,4 +633,47 @@ fn describe(asset: &MicroAsset) -> String {
         out.push_str(&format!(" (pack {pack})"));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_user_layer_follows_an_absolute_xdg_config_home() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().join("home");
+        let xdg = dir.path().join("xdg");
+        std::fs::create_dir_all(&home).unwrap();
+        let old = home.join(".config/rich/micro");
+        // No XDG_CONFIG_HOME, or a relative one: the old place.
+        assert_eq!(user_dir_from(Some(&home), None), Some(old.clone()));
+        assert_eq!(
+            user_dir_from(Some(&home), Some("relative".as_ref())),
+            Some(old.clone())
+        );
+        // An absolute one, nothing to move: the new place.
+        assert_eq!(
+            user_dir_from(Some(&home), Some(xdg.as_os_str())),
+            Some(xdg.join("rich/micro"))
+        );
+        // The old directory holds files and the new one does not exist yet:
+        // the old one, until the CLI makes the new one.
+        std::fs::create_dir_all(&old).unwrap();
+        assert_eq!(
+            user_dir_from(Some(&home), Some(xdg.as_os_str())),
+            Some(old.clone())
+        );
+        std::fs::create_dir_all(xdg.join("rich")).unwrap();
+        assert_eq!(
+            user_dir_from(Some(&home), Some(xdg.as_os_str())),
+            Some(xdg.join("rich/micro"))
+        );
+        // No home: only XDG_CONFIG_HOME.
+        assert_eq!(
+            user_dir_from(None, Some(xdg.as_os_str())),
+            Some(xdg.join("rich/micro"))
+        );
+        assert_eq!(user_dir_from(None, None), None);
+    }
 }

@@ -12,7 +12,7 @@ The [CLI reference](../../cli-reference.md) has every option.
 | Layer | Where | Loaded |
 |---|---|---|
 | built-in | compiled in (`status/`, `dev/`, `fun/`) | always |
-| user | `~/.config/rich/micro/` | always |
+| user | `~/.config/rich/micro/` (`$XDG_CONFIG_HOME/rich/micro/` when that is an absolute path) | always |
 | project | `./.rich/micro/` | only when trusted |
 
 A later layer wins a name. A project's assets load only when you trust the

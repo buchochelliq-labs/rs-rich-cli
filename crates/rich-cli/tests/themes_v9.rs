@@ -9,6 +9,7 @@ fn run(config: &str, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_rich"))
         .current_dir(root.path())
         .env("HOME", root.path())
+        .env_remove("XDG_CONFIG_HOME")
         .env_remove("NO_COLOR")
         .args(args)
         .output()

@@ -71,18 +71,113 @@ pub(crate) struct ConfigRoots {
     pub cwd: PathBuf,
     /// Whether `NO_COLOR` is set and non-empty.
     pub no_color_env: bool,
+    /// The user's `rich` configuration directory, when the environment
+    /// says where it is (see [`user_config_dir`]); `None` means
+    /// `<home>/.config/rich`.
+    pub config_dir: Option<PathBuf>,
+}
+
+impl ConfigRoots {
+    /// The user's `rich` configuration directory: the config file and the
+    /// micro assets' user layer are in it.
+    pub(crate) fn config_dir(&self) -> Option<PathBuf> {
+        self.config_dir
+            .clone()
+            .or_else(|| self.home.as_ref().map(|home| legacy_config_dir(home)))
+    }
 }
 
 impl Default for ConfigRoots {
     fn default() -> Self {
+        let home = std::env::var_os("HOME")
+            .or_else(|| std::env::var_os("USERPROFILE"))
+            .map(PathBuf::from);
         Self {
-            home: std::env::var_os("HOME")
-                .or_else(|| std::env::var_os("USERPROFILE"))
-                .map(PathBuf::from),
+            config_dir: process_config_dir(home.as_deref()),
+            home,
             cwd: std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
             no_color_env: std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty()),
         }
     }
+}
+
+/// `<home>/.config/rich`: the configuration directory where
+/// `XDG_CONFIG_HOME` does not say otherwise.
+fn legacy_config_dir(home: &std::path::Path) -> PathBuf {
+    home.join(".config").join("rich")
+}
+
+/// Where the user's `rich` configuration is, and what to tell the user.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct UserConfigDir {
+    /// The directory to read this run.
+    pub dir: PathBuf,
+    /// Set when `XDG_CONFIG_HOME` moved the directory, the old one holds
+    /// files and the new one does not exist yet: the new directory, which
+    /// is created after `dir` (the old one) is read this once.
+    pub moved_to: Option<PathBuf>,
+}
+
+/// The user's `rich` configuration directory, for the config file and for
+/// rs-rich-micro's user layer alike: `$XDG_CONFIG_HOME/rich` when
+/// `XDG_CONFIG_HOME` is an absolute path (a relative one is ignored, as the
+/// XDG specification says), else `<home>/.config/rich`.
+///
+/// Moving it is announced once: when `XDG_CONFIG_HOME` names another
+/// directory, the old one holds files and the new one does not exist, the
+/// old one is read this once (`moved_to` says where to move them), and the
+/// caller creates the new one, so later runs read it.
+pub(crate) fn user_config_dir(
+    home: Option<&std::path::Path>,
+    xdg_config_home: Option<&std::ffi::OsStr>,
+) -> Option<UserConfigDir> {
+    let legacy = home.map(legacy_config_dir);
+    let xdg = xdg_config_home
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .map(|path| path.join("rich"));
+    let Some(new) = xdg else {
+        return legacy.map(|dir| UserConfigDir {
+            dir,
+            moved_to: None,
+        });
+    };
+    if let Some(old) = legacy
+        && old != new
+        && std::fs::symlink_metadata(&new).is_err()
+        && std::fs::read_dir(&old).is_ok_and(|mut entries| entries.next().is_some())
+    {
+        return Some(UserConfigDir {
+            dir: old,
+            moved_to: Some(new),
+        });
+    }
+    Some(UserConfigDir {
+        dir: new,
+        moved_to: None,
+    })
+}
+
+/// [`user_config_dir`] for this process, worked out once: the notice of a
+/// move is printed once, and the new directory made.
+fn process_config_dir(home: Option<&std::path::Path>) -> Option<PathBuf> {
+    static DIR: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| {
+        let found = user_config_dir(home, std::env::var_os("XDG_CONFIG_HOME").as_deref())?;
+        if let Some(new) = &found.moved_to {
+            eprintln!(
+                "rich: note: XDG_CONFIG_HOME is set, so rich's configuration and micro assets \
+                 are now read from {}; {} still holds them and was read this once: move its \
+                 files there",
+                super::controls::shown(&new.display().to_string()),
+                super::controls::shown(&found.dir.display().to_string()),
+            );
+            let _ = std::fs::create_dir_all(new);
+        }
+        Some(found.dir)
+    })
+    .clone()
 }
 
 #[derive(Default)]
@@ -495,12 +590,7 @@ fn load(args: &Arguments, roots: &ConfigRoots) -> Result<(Configuration, Option<
         })
         .or_else(|| {
             std::iter::once(roots.cwd.join("rich.toml"))
-                .chain(
-                    roots
-                        .home
-                        .as_ref()
-                        .map(|h| h.join(".config/rich/config.toml")),
-                )
+                .chain(roots.config_dir().map(|dir| dir.join("config.toml")))
                 .find(|p| p.is_file())
         });
     let Some(path) = path else {
@@ -1248,6 +1338,50 @@ pub(crate) fn all_keys() -> Vec<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_config_dir_follows_an_absolute_xdg_config_home_once_announced() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().join("home");
+        let xdg = dir.path().join("xdg");
+        let old = home.join(".config/rich");
+        std::fs::create_dir_all(&home).unwrap();
+        let found = |xdg: Option<&std::path::Path>| {
+            user_config_dir(Some(&home), xdg.map(|p| p.as_os_str())).unwrap()
+        };
+        assert_eq!(found(None).dir, old);
+        assert_eq!(found(Some(std::path::Path::new("relative"))).dir, old);
+        // Nothing to move: the new place at once.
+        assert_eq!(
+            found(Some(&xdg)),
+            UserConfigDir {
+                dir: xdg.join("rich"),
+                moved_to: None
+            }
+        );
+        // The old place holds files and the new one does not exist: read the
+        // old one this once, and say where they go.
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("config.toml"), "").unwrap();
+        assert_eq!(
+            found(Some(&xdg)),
+            UserConfigDir {
+                dir: old.clone(),
+                moved_to: Some(xdg.join("rich"))
+            }
+        );
+        // Once the new one exists, it is the one read.
+        std::fs::create_dir_all(xdg.join("rich")).unwrap();
+        assert_eq!(found(Some(&xdg)).dir, xdg.join("rich"));
+        // XDG_CONFIG_HOME naming the old place is no move.
+        assert_eq!(
+            found(Some(&home.join(".config"))),
+            UserConfigDir {
+                dir: old,
+                moved_to: None
+            }
+        );
+    }
     fn strings(items: &[&str]) -> Vec<String> {
         items.iter().map(|s| (*s).into()).collect()
     }
@@ -1264,6 +1398,7 @@ mod tests {
             home: None,
             cwd: root.path().into(),
             no_color_env: false,
+            config_dir: None,
         };
         let expanded = config_args(
             &strings(&[
@@ -1355,6 +1490,7 @@ mod tests {
             home: None,
             cwd: root.clone(),
             no_color_env: false,
+            config_dir: None,
         };
         let merged = config_args(
             &strings(&["--profile", "ci", "--width", "60", "input"]),
@@ -1395,6 +1531,7 @@ mod tests {
             home: None,
             cwd: root.path().into(),
             no_color_env: false,
+            config_dir: None,
         };
         for flag in ["--bogus", "--title"] {
             let mut args = strings(&["config", "validate", flag]);
@@ -1436,6 +1573,7 @@ mod tests {
             home: None,
             cwd: root.path().into(),
             no_color_env: false,
+            config_dir: None,
         };
         for flags in [
             vec![],
@@ -1473,6 +1611,7 @@ mod tests {
             home: None,
             cwd: root.path().into(),
             no_color_env: false,
+            config_dir: None,
         };
         for flags in [vec!["--profile", "once"], vec!["--no-watch"]] {
             let mut args = strings(&flags);
@@ -1510,6 +1649,7 @@ mod tests {
             home: None,
             cwd: root.path().into(),
             no_color_env: false,
+            config_dir: None,
         };
         let merged = config_args(&strings(&["a.md", "b.md"]), &roots).unwrap();
         let cli = super::super::parse_inner(&merged).unwrap().unwrap();
@@ -1570,6 +1710,7 @@ mod tests {
             home: None,
             cwd: root.path().into(),
             no_color_env: false,
+            config_dir: None,
         };
         for flags in [
             vec!["--no-watch", "--watch-cache"],
@@ -1620,6 +1761,7 @@ mod tests {
             home: None,
             cwd: root.path().into(),
             no_color_env: false,
+            config_dir: None,
         };
         (root, roots)
     }
@@ -1722,6 +1864,7 @@ mod tests {
             home: Some(home.clone()),
             cwd: cwd.clone(),
             no_color_env,
+            config_dir: None,
         };
         let merged = |args: &[&str], no_color_env| {
             config_args(&strings(args), &roots(no_color_env)).unwrap()

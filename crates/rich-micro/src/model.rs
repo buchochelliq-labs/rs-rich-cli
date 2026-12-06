@@ -229,12 +229,16 @@ pub struct Fallback {
     pub text: Option<String>,
 }
 
-/// A registry layer, in ascending precedence: a later layer wins.
+/// A registry layer, in ascending precedence: a later layer wins. The
+/// order (`Ord`) is the precedence, and is promised; a layer may be added
+/// in a minor release (a system-wide one), so a `match` needs a `_` arm.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
 pub enum Layer {
     /// Shipped with the library.
     BuiltIn,
-    /// The user's own assets (`~/.config/rich/micro/`).
+    /// The user's own assets (`~/.config/rich/micro/`, or
+    /// `$XDG_CONFIG_HOME/rich/micro/`).
     User,
     /// A trusted project's assets (`.rich/micro/`).
     Project,

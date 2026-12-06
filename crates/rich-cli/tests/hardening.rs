@@ -26,6 +26,7 @@ fn run_with(
         .args(args)
         .current_dir(dir)
         .env("HOME", dir)
+        .env_remove("XDG_CONFIG_HOME")
         .env("COLUMNS", "80")
         .env_remove("NO_COLOR")
         .stdin(Stdio::piped())
