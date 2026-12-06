@@ -644,6 +644,12 @@ jobs:
     needs: trim
     if: fromJSON(needs.trim.outputs.jobs)['msrv']
     runs-on: ubuntu-24.04
+    # Without debug info, as the `check` and `features` jobs: this job links
+    # every crate's all-features test binaries and doctests, which filled
+    # those jobs' runner disk (#825).
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
       - uses: actions/checkout@v7
         with:

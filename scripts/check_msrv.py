@@ -31,14 +31,24 @@ ALLOWED = {
 # Manifests outside the workspace that must declare the workspace's value.
 OWN_WORKSPACE = ["crates/rich-py/Cargo.toml"]
 
-# Docs that state a number: each must name the workspace's value (`None`)
-# and/or an allowlisted crate's (its name).
+# Docs that state a number. Each entry is the field that states it: a regex
+# whose group is the version, and whose number it is (`None` for the
+# workspace's, else an allowlisted crate's name). The field must be present
+# and every match must give the current number; a bare search of the page
+# would let a stale workspace minimum pass on a page that also names lumis's.
+V = r"(\d+\.\d+(?:\.\d+)?)"
 DOCS = {
-    "docs/stability.md": [None, "rs-rich-lumis"],
-    "docs/getting-started.md": [None],
-    "docs/guide/ext/code-highlighters.md": [None, "rs-rich-lumis"],
-    "crates/rich-lumis/README.md": ["rs-rich-lumis"],
-    "crates/rich-cli/README.md": ["rs-rich-lumis"],
+    "docs/stability.md": [
+        (rf"builds on \*\*Rust {V}\*\*", None),
+        (rf"^\|[^|\n]*\blumis\b[^|\n]*\| {V} \|", "rs-rich-lumis"),
+    ],
+    "docs/getting-started.md": [(rf"^\| \*\*Rust\*\* \| {V} or later", None)],
+    "docs/guide/ext/code-highlighters.md": [
+        (rf"^\| Minimum Rust \| the workspace's \({V}\)", None),
+        (rf"^\| Minimum Rust \|[^|\n]*\| {V} \|", "rs-rich-lumis"),
+    ],
+    "crates/rich-lumis/README.md": [(rf"Requires Rust {V}", "rs-rich-lumis")],
+    "crates/rich-cli/README.md": [(rf"\*\*`lumis`\*\*[^\n]*needs Rust {V}", "rs-rich-lumis")],
 }
 
 
@@ -107,11 +117,16 @@ def check(root: Path = ROOT) -> tuple[str, list[str]]:
             problems.append(f"{relative}: missing")
             continue
         text = path.read_text(encoding="utf-8")
-        for name in wanted:
+        for pattern, name in wanted:
             number = value if name is None else declared.get(name)
-            if number and not re.search(rf"(?<![\d.]){re.escape(number)}(?![\d]|\.\d)", text):
-                whose = "the workspace's" if name is None else f"{name}'s"
-                problems.append(f"{relative}: does not state {whose} minimum Rust, {number}")
+            if not number:
+                continue
+            whose = "the workspace's" if name is None else f"{name}'s"
+            found = re.findall(pattern, text, re.MULTILINE)
+            if not found:
+                problems.append(f"{relative}: no longer states {whose} minimum Rust where expected (/{pattern}/)")
+            for stated in sorted(set(found) - {number}):
+                problems.append(f"{relative}: states {whose} minimum Rust as {stated}, not {number}")
     return value, problems
 
 

@@ -8,20 +8,24 @@ import check_msrv
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# Each doc as it states its numbers in the repository.
 DOCS = {
-    "docs/stability.md": "Rust 1.90; rs-rich-lumis needs 1.91.",
-    "docs/getting-started.md": "1.90 or later",
-    "docs/guide/ext/code-highlighters.md": "| Minimum Rust | 1.90 | 1.91 |",
-    "crates/rich-lumis/README.md": "Requires Rust 1.91.",
-    "crates/rich-cli/README.md": "it needs Rust 1.91.",
+    "docs/stability.md": "The stable set builds on **Rust 1.90** and later.\n\n"
+    "| crate | MSRV | why |\n|---|---|---|\n| `rs-rich-lumis` (0.x) | 1.91 | lumis needs 1.91 |\n",
+    "docs/getting-started.md": "| **Rust** | 1.90 or later (the MSRV) |\n",
+    "docs/guide/ext/code-highlighters.md": "| Minimum Rust | the workspace's (1.90) | 1.91 |\n",
+    "crates/rich-lumis/README.md": "Requires Rust 1.91 (lumis's own).",
+    "crates/rich-cli/README.md": "- **`lumis`** — the tree-sitter highlighter; it needs Rust 1.91.\n",
 }
 
 
-def workspace(root: Path, members: dict[str, str], py: str = '"1.90"', docs: dict | None = None):
+def workspace(
+    root: Path, members: dict[str, str], py: str = '"1.90"', docs: dict | None = None, value: str = "1.90"
+):
     names = ", ".join(f'"crates/{name}"' for name in members)
     (root / "Cargo.toml").write_text(
         f'[workspace]\nmembers = [{names}]\nexclude = ["crates/rich-py"]\n\n'
-        '[workspace.package]\nrust-version = "1.90"\n'
+        f'[workspace.package]\nrust-version = "{value}"\n'
     )
     for name, rust in members.items():
         (root / "crates" / name).mkdir(parents=True)
@@ -65,9 +69,29 @@ class CheckMsrvTest(unittest.TestCase):
         self.assertEqual(problems, ["crates/rich-py/Cargo.toml: rust-version is '1.91', not the workspace's '1.90'"])
 
     def test_docs_must_state_the_numbers(self):
-        docs = {**DOCS, "docs/getting-started.md": "1.89 or later, or 1.900"}
+        docs = {**DOCS, "docs/getting-started.md": "| **Rust** | 1.89 or later; 1.90 elsewhere |\n"}
         _, problems = self.run_check(members=GOOD, docs=docs)
-        self.assertEqual(problems, ["docs/getting-started.md: does not state the workspace's minimum Rust, 1.90"])
+        self.assertEqual(problems, ["docs/getting-started.md: states the workspace's minimum Rust as 1.89, not 1.90"])
+
+    def test_doc_that_drops_the_field_fails(self):
+        docs = {**DOCS, "crates/rich-lumis/README.md": "Needs a newer Rust than 1.90; 1.91 works."}
+        _, problems = self.run_check(members=GOOD, docs=docs)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("crates/rich-lumis/README.md: no longer states rs-rich-lumis's minimum Rust", problems[0])
+
+    def test_stale_workspace_minimum_beside_the_allowlisted_one_fails(self):
+        # The workspace is raised to lumis's 1.91, but the docs still give 1.90
+        # for the workspace. A search for "1.91" anywhere on the page passed,
+        # because the page also names lumis's 1.91 (PR #985 review).
+        _, problems = self.run_check(members=GOOD, py='"1.91"', value="1.91")
+        self.assertEqual(
+            problems,
+            [
+                "docs/stability.md: states the workspace's minimum Rust as 1.90, not 1.91",
+                "docs/getting-started.md: states the workspace's minimum Rust as 1.90, not 1.91",
+                "docs/guide/ext/code-highlighters.md: states the workspace's minimum Rust as 1.90, not 1.91",
+            ],
+        )
 
     def test_missing_doc_fails(self):
         docs = dict(DOCS)
