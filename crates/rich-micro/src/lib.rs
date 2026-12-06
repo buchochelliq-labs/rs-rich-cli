@@ -259,6 +259,13 @@
 //! to support, and output that is not a terminal (a pipe, a log, an export)
 //! always gets the text fallback, whatever the override says.
 //!
+//! [`select`] reads rs-rich-ext's [`GraphicsEnvironment`](rich_ext::graphics::GraphicsEnvironment),
+//! not rs-rich-plugin-api's `TargetCapabilities`, because only the former
+//! carries a reason for each answer. Both come from rs-rich-ext's one
+//! detector, so a console with a render environment and micro assets choose
+//! the same protocol on the same terminal; a test runs both over rs-rich-ext's
+//! shared detection table.
+//!
 //! ## Drawing
 //!
 //! [`MicroGraphics`] holds one terminal's drawing state: the selection, the

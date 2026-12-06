@@ -84,6 +84,61 @@ fn selected(env: MapEnvironment) -> Selection {
     select(&GraphicsEnvironment::detect(&env), &env)
 }
 
+/// rs-rich-ext's graphics detection table, which its detector and
+/// rs-rich-art's fallback are checked against too.
+const DETECTION: &str = include_str!("../../rich-ext/tests/fixtures/graphics_detection.tsv");
+
+/// `select` reads rs-rich-ext's `GraphicsEnvironment` (it carries a reason
+/// for each answer, which `rich doctor` prints); a console with a render
+/// environment answers through plugin-api's `TargetCapabilities`. Both come
+/// from one detector, so on every row of the shared table they name the
+/// same protocol: a console and micro assets draw with the same one
+/// (#955 item 13).
+#[test]
+fn selection_agrees_with_target_capabilities_on_the_shared_table() {
+    use rich_ext::capabilities::Capabilities;
+    use rich_ext::environment::Support;
+    let mut rows = 0;
+    for line in DETECTION
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+    {
+        let columns: Vec<&str> = line.split('\t').collect();
+        let [tty, vars, ..] = columns[..] else {
+            panic!("bad row {line:?}");
+        };
+        let mut env = if tty == "yes" {
+            MapEnvironment::tty()
+        } else {
+            MapEnvironment::new()
+        };
+        // A known cell size, so Sixel is not ruled out for want of one.
+        env = env.var("COLORTERM", "truecolor").cell_pixels(9, 18);
+        for pair in vars.split(' ').filter(|p| *p != "-") {
+            let (name, value) = pair.split_once('=').expect("NAME=value");
+            env = env.var(name, value);
+        }
+        let caps = Capabilities::detect(&env).to_target_capabilities();
+        let supported = |support: Support| support != Support::Unsupported;
+        let expected = if tty != "yes" {
+            None
+        } else if supported(caps.kitty) {
+            Some(MicroMode::Kitty)
+        } else if supported(caps.iterm) {
+            Some(MicroMode::Iterm)
+        } else if supported(caps.sixel) {
+            Some(MicroMode::Sixel)
+        } else {
+            None
+        };
+        let mode = selected(env).mode;
+        let drawn = mode.is_graphics().then_some(mode);
+        assert_eq!(drawn, expected, "{line}");
+        rows += 1;
+    }
+    assert!(rows > 30, "the table has {rows} rows");
+}
+
 #[test]
 fn selection_prefers_kitty_then_iterm_then_sixel_then_blocks_then_text() {
     let tty = || MapEnvironment::tty().var("COLORTERM", "truecolor");
