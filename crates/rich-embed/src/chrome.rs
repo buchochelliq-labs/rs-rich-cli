@@ -2209,6 +2209,7 @@ impl Transport {
 /// The next NUL-ended message on `read`, without its NUL; `None` at the
 /// end. A message longer than `cap` bytes is an error, read no further, so
 /// memory stays bounded.
+#[cfg_attr(not(unix), allow(dead_code))]
 pub(crate) fn read_message(read: &mut impl BufRead, cap: usize) -> io::Result<Option<Vec<u8>>> {
     let mut message = Vec::new();
     loop {
@@ -3500,6 +3501,7 @@ mod tests {
 
     /// A frame whose image is `width` x `height` pixels, as Chrome sends an
     /// area's (its image the area's size at a scale of one).
+    #[cfg(unix)]
     fn send_test_frame_sized(
         session: &mut Session,
         shared: &Mutex<Shared>,
