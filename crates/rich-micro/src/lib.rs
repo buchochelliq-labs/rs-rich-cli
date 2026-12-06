@@ -90,18 +90,59 @@
 //! [`PackageSpec::manifest`](create::PackageSpec::manifest) gives the
 //! manifest's bytes. `tests/dependencies.rs` keeps the list. It turns on
 //! rs-rich-art's `image`, `image-interop`, `animation`, `sixel`, `kitty` and
-//! `iterm` features, which Cargo adds to a program's own rs-rich-art; it has
-//! no features of its own.
+//! `iterm` features, which Cargo adds to a program's own rs-rich-art.
+//!
+//! # Features
+//!
+//! None. A `create` feature (the pipeline and the writer) was considered and
+//! not added: rs-rich-intuituive's sprites, rs-rich-py and the `rich` CLI all
+//! use the pipeline, so it would be on for every dependent. A default-on
+//! feature can be added later without a breaking change.
+//!
+//! # Types and traits
+//!
+//! Every public type is `Send + Sync` (`MicroView<R>`, `MarkdownView<R>` and
+//! `MicroRows<R>` when `R` is), and `tests/auto_traits.rs` keeps it so.
+//! Every enum is `#[non_exhaustive]`: a `match` needs a `_` arm. Option
+//! structs ([`PackageLimits`], [`MicroRoots`],
+//! [`Pipeline`](pipeline::Pipeline), [`FallbackRenderer`]) have `Default` and
+//! setters named after their fields; records the crate makes (the load
+//! report, [`Origin`], [`Variants`], [`MarkupDiagnostic`], [`Selection`],
+//! [`MicroPlacement`]) have readable fields and are not built outside it.
+//! [`MicroError`] holds typed payloads, with the I/O and decode errors as its
+//! [`source`](std::error::Error::source). [`MicroExt`] is sealed;
+//! [`MicroRenderer`] is open, and a method added to it later has a default
+//! body.
+//!
+//! # Format
+//!
+//! A package is a directory or a zip archive holding a `manifest.json`, a
+//! still image and optionally an animation or a frame sequence; a pack holds
+//! a `pack.json` listing its packages ([`package`]). A reader reads the
+//! schemas in [`SCHEMA_VERSIONS`](package::SCHEMA_VERSIONS); within a
+//! schema it ignores the keys it does not know, reporting them
+//! ([`LoadWarningKind::IgnoredKeys`]), and refuses only the package whose
+//! known key holds a value it does not know
+//! ([`MicroError::NeedsNewerReader`]). `frames` gives its still images no
+//! times. What 1.x promises about the format is written down in
+//! [`docs/formats/richmicro.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/formats/richmicro.md),
+//! with fixtures that must load in every 1.x release.
 //!
 //! # Limits
 //!
-//! Packages are untrusted input, read under [`PackageLimits`]; every bound and its
-//! default is listed there and in the format page. A package within the 1.0
-//! defaults loads under every 1.x default: limits only grow in a minor
-//! release. Drawing decodes under [`PackageLimits::decode_limits`], never more
-//! than loading allowed. The format is written down in
-//! [`docs/formats/richmicro.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/formats/richmicro.md).
-
+//! Packages are untrusted input, read under [`PackageLimits`]; every bound
+//! and its default is listed there and in the format page. A package within
+//! the 1.0 defaults loads under every 1.x default: limits only grow in a
+//! minor release. Drawing decodes under [`PackageLimits::decode_limits`],
+//! never more than loading allowed.
+//!
+//! # In-process protocol
+//!
+//! [`MICRO_META_KEY`] (`"rich.micro"`), the placeholder's metadata value,
+//! [`PAD_CELL`] and the private-use stand-ins of the markup pre-pass are how
+//! this crate finds its assets in rendered output, within one process. They
+//! are not persisted, and are outside the format promise: a later release
+//! may change them.
 //!
 //! # Registry
 //!
@@ -312,26 +353,37 @@
 //! source tells an event loop when the next frame is due.
 //! `RICH_A11Y=reduced-motion` and `RICH_ANIMATION=0` show the still frame.
 //!
-//! ```no_run
+//! ```
 //! use std::sync::Arc;
 //! use rich::Console;
-//! use rich_micro::{render_markup, FallbackPreference, Layer, MicroAsset, MicroGraphics, MicroRegistry};
+//! use rich_art::graphics::CellPixels;
+//! use rich_micro::{
+//!     render_markup, FallbackPreference, Layer, MicroAsset, MicroGraphics, MicroMode,
+//!     MicroRegistry, Selection,
+//! };
 //!
 //! let mut registry = MicroRegistry::new();
 //! registry.add(Layer::Inline, MicroAsset::new("ship", "rocket")?.with_emoji("🚀")?)?;
 //! let registry = Arc::new(registry);
 //!
-//! // Detects the terminal once: Kitty, iTerm2, Sixel, blocks or text.
-//! let graphics = MicroGraphics::detect(Arc::clone(&registry));
-//! let console = Console::new();
-//! let (text, _) = render_markup(&console, "Deploying :micro:ship:", &registry, FallbackPreference::Emoji);
-//! console.print(&graphics.view(text));
+//! // `MicroGraphics::detect` asks the process's terminal once (Kitty,
+//! // iTerm2, Sixel, blocks or text); here the caller says it is Kitty.
+//! let selection = Selection::forced(MicroMode::Kitty, CellPixels::new(8, 16));
+//! let graphics = MicroGraphics::new(Arc::clone(&registry), selection);
+//! assert_eq!(graphics.selection().mode, MicroMode::Kitty);
+//!
+//! // Output that is not a terminal keeps the fallback, whatever the mode.
+//! let console = Console::builder().force_terminal(false).width(40).build();
+//! let (text, _) =
+//!     render_markup(&console, "Deploying :micro:ship:", &registry, FallbackPreference::Emoji);
+//! let shown = console.capture(|c| c.print(&graphics.view(text)));
+//! assert_eq!(shown, "Deploying 🚀\n");
 //! # Ok::<(), rich_micro::MicroError>(())
 //! ```
 
 // A builder method that returns `Self` is `#[must_use]`: dropping its
 // result drops the value (CONTRIBUTING.md, "API conventions").
-#![warn(missing_docs)]
+#![deny(missing_docs)]
 #![warn(clippy::return_self_not_must_use)]
 
 mod api;
@@ -373,3 +425,8 @@ pub use render::{
     MicroView, PAD_CELL, fallback_cells, fallback_row, placeholder, rewrite,
 };
 pub use rows::{MicroRows, reserve_rows};
+
+/// The README's examples, compiled and run as doctests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+pub struct ReadmeDoctests;

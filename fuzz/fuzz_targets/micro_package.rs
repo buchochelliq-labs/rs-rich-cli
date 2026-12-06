@@ -29,8 +29,8 @@ fuzz_target!(|data: &[u8]| {
             for asset in &pack.assets {
                 read_back(asset, &limits);
             }
-            for (_, error) in &pack.rejected {
-                let _ = error.to_string();
+            for rejected in &pack.rejected {
+                let _ = rejected.error.to_string();
             }
         }
         Ok(_) => {}

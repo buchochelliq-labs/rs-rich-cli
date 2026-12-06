@@ -15,7 +15,20 @@ use crate::name::check_name;
 use crate::package::{self, Loaded};
 
 /// Where each file-backed layer lives. Build one with
-/// [`MicroRoots::from_env`], or set the fields for tests and embedders.
+/// [`MicroRoots::from_env`], or with its setters for tests and embedders.
+///
+/// ```
+/// use rich_micro::{MicroRegistry, MicroRoots, PackageLimits};
+///
+/// let dir = std::env::temp_dir().join("rich-micro-doc-roots");
+/// let roots = MicroRoots::default()
+///     .builtin_set(true)
+///     .project(Some(MicroRoots::project_dir(&dir)))
+///     .project_trusted(false);
+/// let (registry, report) = MicroRegistry::load(&roots, &PackageLimits::default());
+/// assert!(registry.resolve("status/success").is_some());
+/// assert!(report.rejected.is_empty());
+/// ```
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct MicroRoots {

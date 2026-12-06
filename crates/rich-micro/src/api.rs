@@ -15,7 +15,8 @@ use crate::registry::MicroRegistry;
 use crate::render::{FallbackPreference, placeholder};
 use crate::rows::reserve_rows;
 
-/// Micro assets on [`Text`].
+/// Micro assets on [`Text`]. Sealed: implemented for [`Text`] only, so a
+/// method can be added in a minor release.
 ///
 /// ```
 /// use rich::Text;
@@ -29,7 +30,7 @@ use crate::rows::reserve_rows;
 /// assert_eq!(text.cell_len(), 12);
 /// # Ok::<(), rich_micro::MicroError>(())
 /// ```
-pub trait MicroExt {
+pub trait MicroExt: sealed::Sealed {
     /// Append the asset `name` resolves to, as its placeholder cells.
     fn append_micro(
         &mut self,
@@ -43,6 +44,13 @@ pub trait MicroExt {
     /// Replace the `:micro:name:` tokens in this text (see
     /// [Markup](crate#markup) for when to prefer the markup path).
     fn expand_micro(&mut self, registry: &MicroRegistry) -> Vec<MarkupDiagnostic>;
+}
+
+/// [`MicroExt`] is sealed: only this crate implements it (on core's
+/// [`Text`]), so methods can be added to it without a breaking change.
+mod sealed {
+    pub trait Sealed {}
+    impl Sealed for rich::Text {}
 }
 
 impl MicroExt for Text {

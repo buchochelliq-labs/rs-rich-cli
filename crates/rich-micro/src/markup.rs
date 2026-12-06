@@ -591,6 +591,17 @@ pub struct MarkdownView<R> {
     preference: FallbackPreference,
 }
 
+impl<R: std::fmt::Debug> std::fmt::Debug for MarkdownView<R> {
+    /// The inner renderable and how many assets it holds, not the assets.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MarkdownView")
+            .field("inner", &self.inner)
+            .field("assets", &self.tokens.len())
+            .field("preference", &self.preference)
+            .finish()
+    }
+}
+
 impl<R> MarkdownView<R> {
     /// `segment` with each run of stand-ins replaced by placeholder cells.
     fn restore(&self, segment: Segment, out: &mut Vec<Segment>) {

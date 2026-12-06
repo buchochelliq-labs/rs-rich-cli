@@ -30,6 +30,11 @@ name = "rich_micro"
 [lints]
 workspace = true
 
+[package.metadata.docs.rs]
+# No features of its own, so no feature badges; `--cfg docsrs` as the other
+# crates build theirs.
+rustdoc-args = ["--cfg", "docsrs"]
+
 [dependencies]
 rich.workspace = true
 # `cli_doc::precedence` for `explain`, and the text-transform plumbing.

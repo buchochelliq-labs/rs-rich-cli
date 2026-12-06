@@ -248,6 +248,10 @@ pub struct MicroPlacement<'a> {
 /// and the console's capabilities are the renderer's to check. Keep the tag
 /// on visible cells ([`MicroPlacement::style`]) so later passes can still find
 /// the asset.
+///
+/// The trait is open: implement it to draw with a protocol of your own. A
+/// method added in a later release comes with a default body, so an
+/// implementation keeps compiling.
 pub trait MicroRenderer: Send + Sync {
     /// A short name, for diagnostics (`fallback`, `kitty`, ...).
     fn name(&self) -> &str;
@@ -305,11 +309,45 @@ impl MicroRenderer for FallbackRenderer {
 /// Wraps a renderable and offers every complete placement in its output to
 /// `renderers`, in order. Layout is the inner renderable's: this only
 /// replaces cells with cells of the same width.
+///
+/// ```
+/// use std::sync::Arc;
+/// use rich::Console;
+/// use rich_micro::{
+///     FallbackPreference, FallbackRenderer, Layer, MicroAsset, MicroExt, MicroRegistry,
+///     MicroView,
+/// };
+///
+/// let mut registry = MicroRegistry::new();
+/// let ok = MicroAsset::new("ok", "check mark")?.with_emoji("✅")?.with_text("OK")?;
+/// registry.add(Layer::Inline, ok)?;
+/// let mut text = rich::Text::new("done ");
+/// text.append_micro(&registry, "ok")?;
+/// // A console that cannot show emoji: draw the text fallback instead.
+/// let view = MicroView::new(text, Arc::new(registry))
+///     .renderer(Arc::new(FallbackRenderer::new(FallbackPreference::Text)));
+/// let console = Console::builder().force_terminal(false).width(20).build();
+/// assert_eq!(console.capture(|c| c.print(&view)), "done OK\n");
+/// # Ok::<(), rich_micro::MicroError>(())
+/// ```
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub struct MicroView<R> {
     inner: R,
     registry: Arc<MicroRegistry>,
     renderers: Vec<Arc<dyn MicroRenderer>>,
+}
+
+impl<R: std::fmt::Debug> std::fmt::Debug for MicroView<R> {
+    /// The inner renderable, the registry's size (not its assets) and the
+    /// renderers' names.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let renderers: Vec<&str> = self.renderers.iter().map(|r| r.name()).collect();
+        f.debug_struct("MicroView")
+            .field("inner", &self.inner)
+            .field("assets", &self.registry.names().len())
+            .field("renderers", &renderers)
+            .finish()
+    }
 }
 
 impl<R: Renderable> MicroView<R> {

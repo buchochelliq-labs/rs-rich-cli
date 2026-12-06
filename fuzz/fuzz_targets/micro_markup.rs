@@ -1,5 +1,6 @@
-//! `:micro:name:` markup: the pre-parse path (`render_markup`) and the
-//! after-parse path (`expand`) over the built-in library, then the text
+//! `:micro:name:` markup: the scanner through the pre-parse path
+//! (`render_markup`, `PreparedMarkup`), the after-parse path (`expand`) and
+//! Markdown (`PreparedMarkdown`) over the built-in library, then the text
 //! drawn. The first byte is the width.
 #![no_main]
 
@@ -8,7 +9,9 @@ use std::sync::OnceLock;
 use libfuzzer_sys::fuzz_target;
 use rich::text::Text;
 use rich_fuzz::{MAX_RENDER_INPUT, console, render, take_byte, text};
-use rich_micro::{FallbackPreference, MicroRegistry, expand, render_markup};
+use rich_micro::{
+    FallbackPreference, MicroRegistry, PreparedMarkdown, PreparedMarkup, expand, render_markup,
+};
 
 fn registry() -> &'static MicroRegistry {
     static REGISTRY: OnceLock<MicroRegistry> = OnceLock::new();
@@ -30,4 +33,13 @@ fuzz_target!(|data: &[u8]| {
     render(width, &parsed);
     let (expanded, _) = expand(&Text::new(&source), registry(), FallbackPreference::Text);
     render(width, &expanded);
+    let prepared = PreparedMarkup::new(&source, registry(), FallbackPreference::Alt);
+    if let Ok(parsed) = rich::markup::render(prepared.markup()) {
+        render(width, &prepared.finish(&parsed));
+    }
+    let markdown = PreparedMarkdown::new(&source, registry(), FallbackPreference::Emoji);
+    render(
+        width,
+        &markdown.view(rich::markdown::Markdown::new(markdown.source())),
+    );
 });

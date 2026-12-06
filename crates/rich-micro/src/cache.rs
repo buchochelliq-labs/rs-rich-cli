@@ -138,6 +138,23 @@ struct Identity {
 }
 
 /// The in-memory cache, bounded in bytes, plus an optional on-disk cache.
+///
+/// ```
+/// use rich_art::graphics::CellPixels;
+/// use rich_micro::cache::ImageCache;
+/// use rich_micro::{MicroRegistry, PackageLimits};
+///
+/// let registry = MicroRegistry::builtin();
+/// let asset = registry.require("status/success")?;
+/// let mut cache = ImageCache::new(ImageCache::DEFAULT_BUDGET, None);
+/// let prepared = cache
+///     .prepare(asset, CellPixels::new(8, 16), false, &PackageLimits::default())
+///     .expect("a built-in asset decodes");
+/// // Fitted to its 2×1 cells at 8×16 pixels a cell.
+/// assert_eq!(prepared.frames[0].image.dimensions(), (16, 16));
+/// assert_eq!(cache.len(), 1);
+/// # Ok::<(), rich_micro::MicroError>(())
+/// ```
 #[derive(Debug)]
 pub struct ImageCache {
     entries: HashMap<Identity, Arc<Prepared>>,
