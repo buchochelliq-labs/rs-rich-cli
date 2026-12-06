@@ -492,7 +492,8 @@ Each area has its page in [the guide](guide/ext/index.md).
 | the format (0.1.0, #955) | `docs/formats/richmicro.md`: schema range, unknown keys ignored and reported, newer values refused per package, text rules; fixtures that must load forever | 🟢 | `tests/formats.rs` (`tests/fixtures/formats/v1/`), `tests/dependencies.rs` |
 | the registry | layers (built-in < user < trusted project < inline), installed packs (`MicroRoots::packs`), `XDG_CONFIG_HOME`, aliases, collisions, `explain` | 🟢 | `tests/registry.rs`, `tests/builtin.rs` |
 | markup and layout | `:micro:name:` in markup, text and Markdown (the grammar a 1.x promise; core's odd/even escape rule); two-row assets | 🟢 | `tests/markup.rs`, `tests/rows.rs`, `tests/layout.rs` |
-| terminal graphics | Kitty (ids leased from rs-rich-art), iTerm2, Sixel, half blocks or text, chosen per terminal; the cache, decoding under the package profile | 🟢 | `tests/graphics.rs`, `tests/pty.rs` |
+| terminal graphics | Kitty (ids leased from rs-rich-art), iTerm2, Sixel, half blocks or text, chosen per terminal (agreeing with rs-rich-plugin-api's `TargetCapabilities`); the cache, decoding under the package profile | 🟢 | `tests/graphics.rs` (rs-rich-ext's `tests/fixtures/graphics_detection.tsv`), `tests/pty.rs` |
+| the API (0.1.0, #955) | one path per type (the root, or the `package`, `pipeline`, `create`, `cache` and `builtin` namespaces); typed `MicroError` and load-report records; `#[non_exhaustive]` enums and records, option structs with setters; `MicroExt` sealed | 🟢 | `tests/auto_traits.rs`, `api/rs-rich-micro.txt` |
 
 ### rs-rich-record
 
