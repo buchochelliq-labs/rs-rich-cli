@@ -310,6 +310,24 @@ jobs:
             echo "$found"
             exit 1
           fi
+          # rs-rich-record without default features is the VT emulator alone
+          # (rs-rich-embed's), and with `render` the PNG renderer without the
+          # recorder (rs-rich-cli's `png`): no PTY, and no fonts without
+          # `render`.
+          found="$(cargo tree -p rs-rich-record --no-default-features -e normal --prefix none \
+            | grep -E '^(portable-pty|fontdue|ttf-parser) ' || true)"
+          if [ -n "$found" ]; then
+            echo "::error::rs-rich-record without default features still depends on:"
+            echo "$found"
+            exit 1
+          fi
+          found="$(cargo tree -p rs-rich-record --no-default-features --features render -e normal \
+            --prefix none | grep -E '^portable-pty ' || true)"
+          if [ -n "$found" ]; then
+            echo "::error::rs-rich-record with render alone still depends on:"
+            echo "$found"
+            exit 1
+          fi
           # rs-rich-plugin-api without `contract` is the runtime ABI alone,
           # with no dependency at all: a `cdylib` plugin does not build core.
           found="$(cargo tree -p rs-rich-plugin-api --no-default-features -e normal \

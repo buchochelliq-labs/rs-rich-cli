@@ -196,6 +196,11 @@ jobs:
         - { crate: rs-rich-mermaid, args: "--all-features" }
         # The tape recorder (PTY, VT emulator, embedded font).
         - { crate: rs-rich-record, args: "" }
+        # The VT emulator and its screen view alone, as rs-rich-embed takes
+        # it, and the renderer without the recorder, as rs-rich-cli's `png`
+        # feature takes it.
+        - { crate: rs-rich-record, args: "--no-default-features" }
+        - { crate: rs-rich-record, args: "--no-default-features --features render" }
         # Interactive components: session, event loop, PTY restoration.
         - { crate: rs-rich-interact, args: "" }
         # The Vim preset for the text editors, off by default.

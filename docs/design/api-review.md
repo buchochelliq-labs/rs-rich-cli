@@ -98,6 +98,14 @@ its lint is `deny`. Every renderable, `Picture`, `Pacer`, `diff`,
 `no_run` examples now run), the README is compiled as doctests, and every
 feature-gated item carries a docs.rs badge.
 
+**Decided (2026-12-06, #956 item 27):** rs-rich-record is still at zero,
+and its lint is `deny`, with every feature and with none. The crate root,
+`Terminal`, `Snapshot`, `Theme`, `Formats`, `Look`, `Pattern`, `Mask`,
+`Press`, `Provenance`, `is_valid_stem`, `segments_png` and
+`Snapshot::to_png` have runnable doctests (the recording examples stay
+`no_run`: they need a PTY); the README is compiled as doctests, and every
+feature-gated item carries a docs.rs badge.
+
 Ten of the fifteen are at zero with the lint on. For 0.1.0, the order
 that costs least: noctiluca, rs-rich-intuituive and rs-rich-interact
 (three hundred or so each, mostly fields and variants), then
@@ -355,6 +363,21 @@ rs-rich-micro's own. `serde_json` is unchanged.
 | `fancy-regex` | 0.19.2 | always | `fancy_regex::Regex` | `Recording::masks`, `Tape::masks`, `record::Recording::masks`, `tape::Pattern::Regex`, and 2 more |
 | `vt100` | 0.16.2 | always | `vt100::screen::Screen` | `screen::Snapshot::from_screen`, `terminal::Terminal::screen` |
 
+**Decided (2026-12-06, #956 items 15, 16 and 17):** both rows are closed.
+`terminal::Screen` is a read-only view of the crate's own (size, cursor,
+input and mouse modes as its own enums, cells with their clusters
+resolved), `Terminal::screen` returns it, and `Snapshot::from_screen` is
+crate-private; `tape::Pattern` and `tape::Mask` are opaque. vt100 and
+fancy-regex are private dependencies, so a release of either is not a
+major of rs-rich-record. rs-rich and rs-rich-ext stay public (`Segment`,
+`TerminalTheme`, rs-rich-ext's frame): a major of either is a major of
+rs-rich-record, and one of rs-rich-record is one of rs-rich-embed.
+`tests/dependencies.rs` classifies every dependency. Features: `default =
+["record"]`, `render` on its own, and the emulator with neither, which
+rs-rich-embed takes; its `term.rs` reads the view. The tape's key names
+stay a grammar of their own beside rs-rich-interact's (#957 item 9),
+documented in `docs/formats/tape.md`, not unified.
+
 #### rs-rich-interact
 
 | foreign crate | version | in the API | type | items |
@@ -376,6 +399,10 @@ no `image` dependency (a dev-dependency only, for its tests).
 | `tracing-core` | 0.1.36 | `tracing` / `tracing-subscriber` | `tracing_core::dispatcher::SetGlobalDefaultError` | `log::TracingFeed::install`, `log::install_tracing` |
 
 #### rs-rich-embed
+
+rs-rich-record's review (#956 item 15) leaves embed's own API to its review
+(#959): its terminal core reads record's screen view, and
+`keys::mouse_bytes` still names vt100's mouse types below.
 
 | foreign crate | version | in the API | type | items |
 |---|---|---|---|---|

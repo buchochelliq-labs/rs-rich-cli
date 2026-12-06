@@ -45,6 +45,12 @@ chooses what a tape writes; a tape without an `Output` line writes every
 format but the APNG, which is written only when an `Output` or `--format`
 names it.
 
+The tape language (every command and setting, the environment a tape runs
+in, the limits, and what each output promises) is written down in
+[`docs/formats/tape.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/formats/tape.md),
+a promise for 1.x. It is VHS-like, not VHS's. A tape is code: record only
+tapes you trust.
+
 ## Games and graphics
 
 The emulator follows the images a program draws, on the cell grid: the Kitty

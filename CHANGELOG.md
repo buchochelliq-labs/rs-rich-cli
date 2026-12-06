@@ -557,6 +557,106 @@ the formats and rendered output promise. `scripts/capture_figlet.py` captures
 the FIGlet golden file from pyfiglet 1.0.4, and `scripts/image_diff.py`, the
 diff oracle, is in the repository.
 
+### rs-rich-record: the 0.1.0 API review (#956)
+
+The maintainer's decisions of 2026-12-06 on rs-rich-record's public API,
+item by item. Every docs tape's text grids are unchanged (`rich record
+--check` passes on all 85); the docs tapes are re-recorded so their
+`provenance.json` carries the new schema.
+
+**An emulator of its own, and a build without the recorder** (items 15 and
+16):
+
+- `terminal::Screen` is a read-only view of the emulator's screen: size,
+  cursor (`Cursor`), input modes (bracketed paste, application cursor and
+  keypad), the mouse mode and encoding as the crate's own `MouseMode` and
+  `MouseEncoding`, and cells (`ScreenCell`) with their grapheme clusters
+  resolved, colours (`ScreenColor`) and attributes. `Terminal::screen`
+  returns it; vt100 is a private dependency, so a vt100 release is not a
+  major of rs-rich-record, rs-rich-embed, Noctiluca or Cornacai.
+  `Snapshot::from_screen` and `Terminal::cell_text` are gone.
+- `Terminal::set_images(false)` reads and drops image sequences undecoded,
+  for a front end that draws no images. `KeyboardFlags` replaces the `u8`
+  flags.
+- The emulator answers the cursor-position report (`CSI 6 n` and
+  `CSI ? 6 n`), so a program that asks no longer waits for its own timeout.
+- Features: `default = ["record"]`; `render` (fonts, the rasteriser, PNG) on
+  its own; with neither, the crate is the emulator and `Snapshot` alone.
+  rs-rich-embed takes it without default features, and rs-rich-cli's `png`
+  feature (the Python wheel's `--export-png`) takes `render` without the
+  recorder.
+
+**A documented core** (items 1, 2, 17, 23):
+
+- The session, the encoders (cast, GIF, APNG, MP4, HTML, SVG), the parser's
+  helpers, the sound reader and the image decoder are crate-private. Each
+  type has one path: the main types at the crate root (`Tape`,
+  `Recording`, `Snapshot`, `Theme`, `Formats`, `WriteOptions`, the errors),
+  the rest in `terminal`, `screen`, `render`, `tape`, `record`, `session`,
+  `keyboard` and `audio`.
+- One `record::write(&Recording, dir, &WriteOptions)` replaces `write` and
+  `write_selected`: `WriteOptions` carries the formats (the tape's own
+  choice by default), the fonts, the theme, a `Look` and the
+  `Provenance`. One `render::Look` replaces `Presentation`,
+  `raster::Frame`, `PngOptions` and the old `Look`;
+  `render::{segments_png, frame_png}` take a column count, a theme, fonts
+  and a look, and `Snapshot::to_png` draws a still. A `Recording` knows its
+  stem and shell.
+- `tape::Pattern` and `tape::Mask` are opaque; fancy-regex is private.
+  Patterns keep its syntax, lookaround included.
+
+**Typed errors** (items 3, 20): `ParseError { line, kind }` with
+`ParseErrorKind`, `RecordError`, `WriteError`, `render::FontError`,
+`render::PngError::InvalidTextSize`, `record::SkipReason`, `Warning` (on
+`Tape::warnings` and `Recording::warnings`), and `Problem::{Missing,
+Unreadable, Mask}`; each implements `Error` with `source()` where it wraps
+one. `TapeError` is gone.
+
+**The tape language** (items 4, 5, 6): written down in
+`docs/formats/tape.md` as a 1.x promise, with every docs tape and an
+every-command fixture as golden fixtures. A comment may follow a `Wait`
+pattern; a screenshot name is taken once; a `Mask` replacement is literal
+(`$` stays `$`). An unknown `Set` is ignored with a warning, an unknown
+`Output` word skipped, and an unknown command is an error that says a newer
+recorder may be needed; `Set TapeVersion` lets a recorder refuse a newer
+tape up front. `Wait` and `Mask` patterns report a backtracking limit as an
+error naming their line (`tape::BACKTRACK_LIMIT`).
+
+**Files written** (items 7–11): the text grid's format is frozen and its
+content may change in a minor with a "re-record" note; `--check` compares
+text only and reports a missing or unreadable grid. `provenance.json`
+gains `"schema": 1`, and the caller passes the tape path, the `rich`
+version and the commit in (`Provenance`): the library runs no program for
+it, and `rich record` writes the tape's path relative to the repository.
+The cast's header names the shell the tape ran in. The MP4 is encoded with
+`libx264` (a missing encoder skips it, as a missing FFmpeg does), and
+`Formats::NO_VIDEO` leaves out the page, as `--no-video` does. The sound
+format (`RRAUDIO1`) is written down in `docs/formats/rraudio.md` with golden
+files, and the sound reader validates its header.
+
+**The programs it runs, and its bounds** (items 12, 13, 14):
+`record::requirements` lists the programs a tape needs (its shell, `sh` for
+`Exec`, FFmpeg with `libx264`) and whether each is there; `rich record`
+reports them before running anything, and reports a tape that does not
+parse and carries on with the next. The environment a tape runs in is
+written down. A recording run is bounded (`record::MAX_RUN`, one hour), as
+are the cast's events (`session::MAX_CAST_BYTES`) and the sound streams
+read (`audio::MAX_SOUND_BYTES`, `audio::MAX_TRACK_SAMPLES`); the workspace
+is a fresh directory only its owner can read; `--check` shows controls
+visibly (item 26), as does a timed-out `Wait`'s screen.
+
+**Mechanical** (items 18–25, 27): `#[non_exhaustive]` on every public enum
+but `keyboard::Press` and `keyboard::KeyEvent`, on the option structs (with
+setters) and the output records; `Formats` has private bits (`contains`,
+`with`, `without`, `intersect`, `FromIterator<Format>`, `iter`);
+`Theme` converts from and into `TerminalTheme`; `Debug` on `Terminal`,
+`Fonts` and the rest; `keyboard::Event` is `KeyEvent`, `session::Event` is
+`TimelineEvent`, `stem_allowed` is `is_valid_stem`; `Session::start`
+returns an error rather than panicking on an empty command, and
+`Fonts::load` on a font its parser cannot read; `tests/auto_traits.rs` and
+`tests/dependencies.rs`; `#![deny(missing_docs)]`, docs.rs feature badges,
+runnable doctests and a compiled README.
+
 ### Infrastructure: rab v2.4.5
 
 - The vendored release kit moves to rab v2.4.5, the first rab release that rab
