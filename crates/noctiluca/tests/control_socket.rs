@@ -8,10 +8,10 @@ use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use rich_ext::local_socket::LocalStream;
-use rich_interact::control::{
-    self, ControlServer, MAX_REQUEST, Request, Verb, check_private_dir, private_dir,
+use noctiluca::control::socket::{
+    self as control, ControlServer, MAX_REQUEST, Request, Verb, check_private_dir, private_dir,
 };
+use rich_ext::local_socket::LocalStream;
 use serde_json::{Value, json};
 
 const VERBS: &[Verb] = &[

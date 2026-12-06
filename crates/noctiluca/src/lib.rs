@@ -39,7 +39,11 @@
 //!   [`pixel_view`] is the page in Chrome's own pixels, sent as tiles
 //!   where they change (#818).
 //! - [`control`]: the control socket's verbs and the `noctiluca ls` and
-//!   `noctiluca action` client, for scripts and coding agents (#816).
+//!   `noctiluca action` client, for scripts and coding agents (#816), over
+//!   [`control::socket`], the socket itself.
+//! - [`host`]: the terminal's own API, for `--split` (#820): open a split,
+//!   send text to a pane, over tmux, kitty, WezTerm, zellij or
+//!   terminal-browser's socket protocol.
 //! - [`config`], [`bookmarks`], [`args`], [`dump`] (`--dump`) and
 //!   [`url`]: the rest of the binary, usable on their own.
 //! - [`testing`]: [`FakeEngine`](testing::FakeEngine), an engine over
@@ -134,6 +138,8 @@ mod delivery;
 pub mod draft;
 pub mod dump;
 pub mod engine;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod host;
 pub mod indicator;
 mod inline_resources;
 pub mod layout;

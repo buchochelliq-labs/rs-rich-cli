@@ -129,7 +129,7 @@ fn listen(
 /// `--split DIR`: the same command line, less `--split`, in a new pane of
 /// the terminal beside this one; this process returns at once.
 fn split(args: &Args, line: &[String]) -> std::io::Result<()> {
-    use rich_interact::host::{Split, detect};
+    use noctiluca::host::{Split, detect};
     let direction = args.split.expect("--split");
     let host = detect().ok_or_else(|| {
         std::io::Error::new(

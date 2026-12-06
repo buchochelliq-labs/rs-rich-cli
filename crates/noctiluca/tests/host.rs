@@ -9,9 +9,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 
-use rich_interact::host::{
-    Direction, HostError, Method, Pane, SocketHost, Split, TerminalHost, Tmux,
-};
+use noctiluca::host::{Direction, HostError, Method, Pane, SocketHost, Split, TerminalHost, Tmux};
 use serde_json::{Value, json};
 
 /// A fake terminal: it lists `methods` in `hello`, answers each request

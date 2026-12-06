@@ -53,10 +53,10 @@ avif = ["rich-art/avif"]
 rich.workspace = true
 rich-embed = { workspace = true, features = ["chrome"] }
 rich-intuituive = { workspace = true, features = ["art"] }
-# `--split DIR`: open Noctiluca in a split of the terminal (its `host`
-# client, #820), and the control socket agents drive it through (its
-# `control` piece, #816: a Unix socket, a named pipe on Windows).
-rich-interact = { workspace = true, features = ["host", "control"] }
+rich-interact.workspace = true
+# The control socket agents drive it through (`control::socket`, #816: a
+# Unix socket, a named pipe on Windows), over rs-rich-ext's local socket.
+rich-ext = { workspace = true, features = ["local-socket"] }
 # Pictures: decoding, animations, the byte budget and its step down;
 # video frames' pacing and the protocol each region steps down to.
 rich-art = { workspace = true, features = ["frames", "image-interop"] }
@@ -73,7 +73,6 @@ toml_edit = "0.25"
 libc = "0.2"
 
 [dev-dependencies]
-rich-ext.workspace = true
 # The end-to-end test: the binary on a PTY, read through rs-rich-record's
 # VT emulator and its screen view.
 rich-record.workspace = true

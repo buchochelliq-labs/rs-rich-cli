@@ -221,7 +221,7 @@ pub enum SendTo {
     #[default]
     Clipboard,
     /// The pane beside this one, through the terminal's API
-    /// (`rich_interact::host`): an agent's pane in a split.
+    /// ([`host`](crate::host)): an agent's pane in a split.
     Neighbor,
     /// The terminal's pane with this id (tmux's `%3`, WezTerm's `12`).
     Pane(String),

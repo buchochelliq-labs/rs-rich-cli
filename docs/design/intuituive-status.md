@@ -305,7 +305,7 @@ rules are in [the demo gaps](intuituive-demo-gaps.md).
 
 - **Wave 3c** (branch `024-w3c`, backup
   `claude/next-priority-items-3c5p8e-wip-w3c`): Noctiluca's #816 and #818
-  are done. #816: `rich_interact::control` (feature `control`, Unix only),
+  are done. #816: `rich_interact::control` (feature `control`, Unix only; `noctiluca::control::socket` since 0.1.0),
   `--control`/`--read-only`, `noctiluca ls`/`action`, `Ctrl+G`
   (`agent.send`) and the guide page "Scripts and coding agents". #818:
   `rich_art::tiles`, intuiTUIve's `tiles_of`, and the pixel view

@@ -50,7 +50,7 @@ pub struct Args {
     pub ssh_args: Vec<String>,
     /// `--split DIR`: open in a new pane of the terminal, beside this one
     /// (`right`, `left`, `up`, `down`), and return.
-    pub split: Option<rich_interact::host::Direction>,
+    pub split: Option<crate::host::Direction>,
     /// `--control`: listen on the control socket, for `noctiluca action`
     /// ([`crate::control`]).
     pub control: bool,
@@ -243,9 +243,9 @@ pub fn parse_args(args: &[String]) -> Result<Run, String> {
             "--ssh-arg" => parsed.ssh_args.push(value_of(name, inline, &mut rest)?),
             "--split" => {
                 let value = value_of(name, inline, &mut rest)?;
-                parsed.split = Some(rich_interact::host::Direction::parse(&value).ok_or_else(
-                    || format!("--split takes right, left, up or down, not {value:?}"),
-                )?);
+                parsed.split = Some(crate::host::Direction::parse(&value).ok_or_else(|| {
+                    format!("--split takes right, left, up or down, not {value:?}")
+                })?);
             }
             "--chrome" => parsed.chrome = Some(PathBuf::from(value_of(name, inline, &mut rest)?)),
             "--config" => parsed.config = Some(PathBuf::from(value_of(name, inline, &mut rest)?)),
@@ -425,7 +425,7 @@ mod tests {
         let Run::Browse(args) = parse(&["--split", "right", "--reader", "x.html"]).unwrap() else {
             panic!()
         };
-        assert_eq!(args.split, Some(rich_interact::host::Direction::Right));
+        assert_eq!(args.split, Some(crate::host::Direction::Right));
         assert!(
             parse(&["--split=sideways"])
                 .unwrap_err()
