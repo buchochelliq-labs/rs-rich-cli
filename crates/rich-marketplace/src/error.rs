@@ -394,7 +394,7 @@ pub enum Incompatibility {
     MicroSchema {
         /// The pack schema it has.
         required: u64,
-        /// The pack schema this host reads.
+        /// The newest pack schema this host reads.
         host: u64,
     },
     /// A theme of another theme format.

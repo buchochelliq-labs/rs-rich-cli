@@ -69,7 +69,10 @@ inline
 ```
 
 A project's assets load only with `trust_project=True`; `rejected` lists
-what did not load, including an untrusted project. `explain(name)` shows
+what did not load, including an untrusted project, with any control or
+format character in a file name shown, never sent raw. The packs `rich
+plugin install` installed load too with
+`MicroRegistry(packs=micro_installed_packs())`. `explain(name)` shows
 which layer won. A `MicroAsset` is a renderable that always takes exactly
 its columns; `fallback()` and `placeholder()` give its cells as a `str` and
 a `Text`.

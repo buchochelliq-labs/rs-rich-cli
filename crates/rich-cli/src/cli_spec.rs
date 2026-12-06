@@ -2370,6 +2370,7 @@ mod tests {
             home: None,
             cwd: root.path().into(),
             no_color_env: false,
+            config_dir: None,
         };
         let demo = demo_options();
         for arg in root_args().iter().filter(|arg| !arg.positional) {

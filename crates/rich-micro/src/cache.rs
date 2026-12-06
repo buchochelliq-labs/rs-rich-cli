@@ -1,7 +1,8 @@
 //! Decoded, fitted images for drawing, cached (#584).
 //!
-//! An asset's image is read from its package, decoded under the package
-//! [`Limits`], fitted to exactly its cells at the terminal's cell size, and
+//! An asset's image is read from its package and checked again as loading
+//! checked it, decoded under the package profile of [`Limits`]
+//! ([`Limits::decode_limits`]), fitted to exactly its cells at the terminal's cell size, and
 //! (for an animation) resampled: deduplicated and rate-limited under a
 //! memory budget. The result, a [`Prepared`], is kept in an in-memory cache
 //! bounded in bytes (the oldest entries go first). A still image fitted to
@@ -9,7 +10,10 @@
 //! the next process decodes a tiny PNG instead of the source. A variant is
 //! named by a SHA-256 of everything it depends on (the source bytes, the
 //! size in cells, the cell size and whether it is animated), so no package
-//! can name another asset's variant and replace what it draws.
+//! can name another asset's variant and replace what it draws. A variant
+//! read back is decoded only as a PNG of exactly the size its key says, and
+//! one is written through a temporary file created afresh in the cache
+//! directory (never through an existing file or link).
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -18,8 +22,9 @@ use std::time::Duration;
 
 use rich::Segment;
 use rich_art::Raster;
+use rich_art::decode::DecodeLimits;
 use rich_art::graphics::{
-    AnimationFrame, CellPixels, FrameBudget, decode_animation, encode_png, fit_to_cells,
+    AnimationFrame, CellPixels, FrameBudget, decode_frames, encode_png, fit_to_cells,
 };
 
 use sha2::{Digest, Sha256};
@@ -260,7 +265,7 @@ impl ImageCache {
         let budget = FrameBudget::default()
             .max_bytes(usize::try_from(limits.max_decoded_bytes).unwrap_or(usize::MAX))
             .max_frames(limits.max_frames as usize);
-        let decoded = decode_animation(&bytes, budget).ok()?;
+        let decoded = crate::image::decode_package(&bytes, limits, budget).ok()?;
         let frames = if animated {
             let (width, height) = identity.cell.span(cols, rows);
             rich_art::graphics::resample(&decoded, width, height, budget)
@@ -288,13 +293,26 @@ impl ImageCache {
         cell: CellPixels,
     ) -> Option<Raster> {
         let path = self.disk_path(digest)?;
-        let bytes = std::fs::read(&path).ok()?;
-        let image = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
-            .ok()?
-            .to_rgba8();
-        let image = Raster::from(image);
-        // A file that is not what the key says is ignored.
-        (image.dimensions() == cell.span(cols, rows)).then_some(image)
+        let (width, height) = cell.span(cols, rows);
+        let pixels = u64::from(width) * u64::from(height);
+        // A variant is a small PNG: anything larger is not one this cache
+        // wrote, and is not read.
+        let bytes = read_regular(&path, pixels.saturating_mul(4).saturating_add(64 << 10))?;
+        if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+            return None;
+        }
+        // Decoded only as a PNG of the size the key says: a file that is not
+        // what the key says is ignored, before its pixels are decoded.
+        let limits = DecodeLimits::default()
+            .max_pixels(pixels)
+            .max_bytes(pixels * 4)
+            .max_frames(1);
+        let mut frames = decode_frames(&bytes, &limits).ok()?;
+        if frames.canvas() != (width, height) {
+            return None;
+        }
+        let image = frames.next()?.ok()?.image;
+        (image.dimensions() == (width, height)).then_some(image)
     }
 
     fn disk_put(&self, digest: &[u8; 32], image: &Raster) {
@@ -318,19 +336,58 @@ fn still(image: Raster) -> AnimationFrame {
     }
 }
 
-/// Write `bytes` to `path` through a temporary file in its directory.
+/// Read `path` if it is a regular file of at most `limit` bytes: opened
+/// without waiting on a FIFO, and checked as opened.
+fn read_regular(path: &Path, limit: u64) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let file = crate::package::open_regular(path).ok()?;
+    if file.metadata().ok()?.len() > limit {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    file.take(limit + 1).read_to_end(&mut bytes).ok()?;
+    (bytes.len() as u64 <= limit).then_some(bytes)
+}
+
+/// Write `bytes` to `path` through a temporary file in its directory,
+/// created afresh (`create_new`: an existing file or a symbolic link at that
+/// name is never written through), then renamed over `path`.
 fn write_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
     let dir = path.parent().ok_or(std::io::ErrorKind::InvalidInput)?;
     std::fs::create_dir_all(dir)?;
-    let temporary = dir.join(format!(
-        ".{}.{}.tmp",
-        path.file_name().and_then(|n| n.to_str()).unwrap_or("micro"),
-        std::process::id()
-    ));
-    std::fs::write(&temporary, bytes)?;
-    std::fs::rename(&temporary, path).inspect_err(|_| {
-        let _ = std::fs::remove_file(&temporary);
-    })
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("micro");
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.subsec_nanos());
+    let mut attempt = 0;
+    let (temporary, mut file) = loop {
+        let temporary = dir.join(format!(
+            ".{name}.{}.{nanos:08x}.{}.tmp",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)
+        {
+            Ok(file) => break (temporary, file),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists && attempt < 8 => {
+                attempt += 1;
+            }
+            Err(error) => return Err(error),
+        }
+    };
+    let written = file.write_all(bytes).and_then(|()| file.sync_all());
+    drop(file);
+    written
+        .and_then(|()| std::fs::rename(&temporary, path))
+        .inspect_err(|_| {
+            let _ = std::fs::remove_file(&temporary);
+        })
 }
 
 /// The image to draw `asset` from: its animation when `animate` and it has
@@ -360,11 +417,18 @@ fn pick(asset: &MicroAsset, animate: bool) -> Option<(&ImageRef, bool)> {
 }
 
 /// The user cache directory for micro assets: `RICH_CACHE_DIR/micro`, else
-/// `$XDG_CACHE_HOME/rich/micro`, `~/Library/Caches/rich/micro` on macOS,
+/// `$XDG_CACHE_HOME/rich/micro` (an absolute `XDG_CACHE_HOME`; a relative
+/// one is ignored, as the XDG specification says),
+/// `~/Library/Caches/rich/micro` on macOS,
 /// `%LOCALAPPDATA%\rich\cache\micro` on Windows, `~/.cache/rich/micro`
 /// elsewhere.
 pub fn user_cache_dir() -> Option<PathBuf> {
-    let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
+    cache_dir_from(|name| std::env::var_os(name))
+}
+
+/// [`user_cache_dir`], reading the variables through `var`.
+fn cache_dir_from(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<PathBuf> {
+    let var = |name: &str| var(name).filter(|v| !v.is_empty());
     if let Some(dir) = var("RICH_CACHE_DIR") {
         return Some(PathBuf::from(dir).join("micro"));
     }
@@ -372,8 +436,10 @@ pub fn user_cache_dir() -> Option<PathBuf> {
         return var("LOCALAPPDATA")
             .map(|d| PathBuf::from(d).join("rich").join("cache").join("micro"));
     }
-    if let Some(dir) = var("XDG_CACHE_HOME") {
-        return Some(PathBuf::from(dir).join("rich").join("micro"));
+    if let Some(dir) = var("XDG_CACHE_HOME").map(PathBuf::from)
+        && dir.is_absolute()
+    {
+        return Some(dir.join("rich").join("micro"));
     }
     let home = PathBuf::from(var("HOME")?);
     if cfg!(target_os = "macos") {
@@ -398,6 +464,73 @@ mod tests {
         assert_ne!(digest(&[b"ab", b""]), digest(&[b"ab"]));
         assert_eq!(digest(&[b"x"]), digest(&[b"x"]));
         assert_eq!(hex(&[0, 0xab]), "00ab");
+    }
+
+    #[test]
+    fn a_relative_xdg_cache_home_is_ignored() {
+        let vars = |xdg: &'static str| {
+            move |name: &str| match name {
+                "XDG_CACHE_HOME" => Some(xdg.into()),
+                "HOME" => Some("/home/u".into()),
+                _ => None,
+            }
+        };
+        if cfg!(any(windows, target_os = "macos")) {
+            return;
+        }
+        assert_eq!(
+            cache_dir_from(vars("/c")),
+            Some(PathBuf::from("/c/rich/micro"))
+        );
+        assert_eq!(
+            cache_dir_from(vars("cache")),
+            Some(PathBuf::from("/home/u/.cache/rich/micro"))
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn writes_never_go_through_a_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let outside = dir.path().join("outside");
+        std::fs::write(&outside, b"keep").unwrap();
+        let cache = dir.path().join("cache");
+        std::fs::create_dir(&cache).unwrap();
+        let path = cache.join("v.png");
+        std::os::unix::fs::symlink(&outside, &path).unwrap();
+        write_atomically(&path, b"new").unwrap();
+        assert_eq!(std::fs::read(&outside).unwrap(), b"keep");
+        assert!(
+            !std::fs::symlink_metadata(&path)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), b"new");
+        // No temporary file is left behind.
+        assert_eq!(std::fs::read_dir(&cache).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn a_cached_variant_is_read_only_at_the_size_its_key_says() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = ImageCache::new(1 << 20, Some(dir.path().to_path_buf()));
+        let digest = digest(&[b"x"]);
+        let path = cache.disk_path(&digest).unwrap();
+        let cell = CellPixels::DEFAULT;
+        // The right size reads back.
+        let fitted = Raster::filled(16, 16, [1, 2, 3, 255]);
+        cache.disk_put(&digest, &fitted);
+        assert_eq!(cache.disk_get(&digest, 2, 1, cell), Some(fitted));
+        // Another size, or a header claiming a huge canvas, is ignored.
+        std::fs::write(
+            &path,
+            encode_png(&Raster::filled(4000, 4000, [0; 4])).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(cache.disk_get(&digest, 2, 1, cell), None);
+        std::fs::write(&path, b"GIF89a not a png").unwrap();
+        assert_eq!(cache.disk_get(&digest, 2, 1, cell), None);
     }
 
     #[test]

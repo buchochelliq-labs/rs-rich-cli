@@ -8,6 +8,7 @@ fn run_in(dir: &std::path::Path, args: &[&str], stdin: &str) -> Output {
         .args(args)
         .current_dir(dir)
         .env("HOME", dir)
+        .env_remove("XDG_CONFIG_HOME")
         .env_remove("NO_COLOR")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

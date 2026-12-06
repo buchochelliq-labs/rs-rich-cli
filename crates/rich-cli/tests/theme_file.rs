@@ -8,6 +8,7 @@ fn run_in(dir: &Path, args: &[&str], stdin: &str) -> Output {
     let mut child = Command::new(env!("CARGO_BIN_EXE_rich"))
         .current_dir(dir)
         .env("HOME", dir)
+        .env_remove("XDG_CONFIG_HOME")
         .env("FORCE_COLOR", "1")
         .env("COLUMNS", "40")
         .env_remove("NO_COLOR")

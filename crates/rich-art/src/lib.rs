@@ -54,8 +54,10 @@
 //! conversions, which follow `image` 0.25; a later `image` major gets a
 //! feature of its own beside it). `tests/dependencies.rs` pins the list.
 //!
-//! Every public type is `Send + Sync` (`tests/auto_traits.rs`). No public
-//! trait is defined here.
+//! Every public type is `Send + Sync` (`tests/auto_traits.rs`), but for
+//! [`graphics::Frames`]: an iterator over a decoder that borrows the bytes
+//! it reads, used on the thread that made it, as `image`'s own frame
+//! iterators are. No public trait is defined here.
 //!
 //! # Environment
 //!

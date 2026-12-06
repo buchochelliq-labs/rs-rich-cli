@@ -1,14 +1,22 @@
 //! The image and animation pipeline (#571, #572): from any picture to the
 //! images a package holds, fitted to its cells.
 //!
-//! A source image (PNG, APNG, GIF, JPEG or WebP) is decoded under hard limits,
-//! then every frame goes through the same steps, all of them `rich-art`'s
+//! A source image (PNG, APNG, GIF, JPEG or WebP) is decoded under hard limits
+//! (the authoring profile: at most 33.5 megapixels, [`MAX_SOURCE_DIMENSION`]
+//! a side, [`MAX_SOURCE_BYTES`] of file), one frame at a time: each frame
+//! is fitted as it arrives, so an animation is never held at its source
+//! size, and the frame budget applies to the fitted frames. Every frame
+//! goes through the same steps, all of them `rich-art`'s
 //! image code: the adjustments (brightness, contrast, gamma, grayscale),
 //! fitting to exactly `cols × cell width` by `rows × cell height` pixels
 //! (contain, cover with an anchor, or stretch), an optional unsharp mask,
 //! transparency (kept, cut at a threshold, flattened onto a colour, or made
 //! from a key colour), and optionally a reduced palette with dithering. An
 //! animation is then deduplicated and rate-limited.
+//!
+//! [`Pipeline::process_package_bytes`] is the other way in, for an image
+//! read from a package (intuiTUIve's sprites): it decodes only the formats a
+//! package may hold, under the package profile of [`Limits`].
 //!
 //! The result, [`Processed`], is what a package stores ([`crate::create`]),
 //! and what [`preview`](Processed::preview) shows magnified: the asset at
@@ -26,13 +34,11 @@
 //! assert!(!processed.animated());
 //! ```
 
-use std::io::Cursor;
-
-use image::{ImageReader, RgbaImage};
+use image::RgbaImage;
 use rich::{Console, ConsoleOptions, Renderable, Segment};
 use rich_art::graphics::{
-    AnimationFrame, CellPixels, FrameBudget, adjust, decode_animation, encode_gif, encode_png,
-    fill_pixels, reduce_colors, resample, sharpen, threshold_alpha,
+    AnimationFrame, CellPixels, FrameBudget, adjust, encode_gif, encode_png, fill_pixels,
+    reduce_colors, resample, sharpen, threshold_alpha,
 };
 use rich_art::{
     BlockArt, ColorDistance, Dither, ImageAnchor, ImageColorMode, ImageFit, ImageTransforms, Raster,
@@ -40,11 +46,15 @@ use rich_art::{
 
 use crate::error::MicroError;
 use crate::model::CellSize;
+use crate::package::Limits;
 
 /// The largest source file [`Pipeline::process_bytes`] reads: authoring
 /// inputs may be much larger than a package's images.
 pub const MAX_SOURCE_BYTES: usize = 32 << 20;
-/// The largest source image side, in pixels.
+/// The largest source image side, in pixels. A source also has at most
+/// rs-rich-art's default pixel cap,
+/// [`DecodeLimits::DEFAULT_MAX_PIXELS`](rich_art::decode::DecodeLimits::DEFAULT_MAX_PIXELS)
+/// (33.5 megapixels): 8,192 × 4,096 fits, 8,192 × 8,192 does not.
 pub const MAX_SOURCE_DIMENSION: u32 = 8192;
 
 /// What happens to transparency.
@@ -146,8 +156,11 @@ impl Pipeline {
         Ok(())
     }
 
-    /// Decode `bytes` (PNG, APNG, GIF, JPEG or WebP) and run every frame through
-    /// the pipeline. A still source gives one frame.
+    /// Decode `bytes` (PNG, APNG, GIF, JPEG or WebP, or another format
+    /// rs-rich-art's decoder reads) and run every frame through the
+    /// pipeline, fitting each one as it is decoded. A still source gives one
+    /// frame. The first [`FrameBudget::max_frames`] frames are read; the
+    /// fitted frames together may take [`FrameBudget::max_bytes`].
     pub fn process_bytes(&self, bytes: &[u8]) -> Result<Processed, MicroError> {
         self.validate()?;
         if bytes.len() > MAX_SOURCE_BYTES {
@@ -155,7 +168,56 @@ impl Pipeline {
                 "the source image is larger than {MAX_SOURCE_BYTES} bytes"
             )));
         }
-        let frames = decode(bytes, self.budget)?;
+        let limits = rich_art::decode::DecodeLimits::default();
+        let bad = |e: rich_art::decode::DecodeError| {
+            MicroError::Image(format!("cannot decode the image: {e}"))
+        };
+        if !animation_format(bytes) {
+            // A still picture in any format the decoder reads (JPEG).
+            let image = rich_art::decode::decode_with(bytes, &limits).map_err(bad)?;
+            source_size(image.width(), image.height())?;
+            return Ok(self.process_image(&image));
+        }
+        let frames = rich_art::graphics::decode_frames(bytes, &limits).map_err(bad)?;
+        let (width, height) = frames.canvas();
+        source_size(width, height)?;
+        let mut fitted = Vec::new();
+        let mut used = 0usize;
+        for frame in frames.take(self.budget.max_frames.max(1)) {
+            let frame = frame.map_err(bad)?;
+            let image = self.frame(&frame.image);
+            used = used.saturating_add(image.rgba().len());
+            if used > self.budget.max_bytes {
+                return Err(MicroError::Limit(format!(
+                    "the fitted frames take more than {} bytes",
+                    self.budget.max_bytes
+                )));
+            }
+            fitted.push(AnimationFrame {
+                image,
+                delay: frame.delay,
+            });
+        }
+        if fitted.is_empty() {
+            return Err(MicroError::Image("the image has no frames".into()));
+        }
+        Ok(self.resampled(fitted))
+    }
+
+    /// Decode an image read from a package (see
+    /// [`MicroAsset::read_variant`](crate::MicroAsset::read_variant)) and
+    /// run it through the pipeline. Only PNG, APNG, GIF and WebP are read,
+    /// as a package may hold, after its header is checked against `limits`,
+    /// and the decode runs under their package profile
+    /// ([`Limits::decode_limits`]), not the authoring limits of
+    /// [`process_bytes`](Self::process_bytes).
+    pub fn process_package_bytes(
+        &self,
+        bytes: &[u8],
+        limits: &Limits,
+    ) -> Result<Processed, MicroError> {
+        self.validate()?;
+        let frames = crate::image::decode_package(bytes, limits, self.budget)?;
         Ok(self.process_frames(&frames))
     }
 
@@ -169,6 +231,11 @@ impl Pipeline {
                 delay: frame.delay,
             })
             .collect();
+        self.resampled(fitted)
+    }
+
+    /// Fitted frames deduplicated and rate-limited.
+    fn resampled(&self, fitted: Vec<AnimationFrame>) -> Processed {
         let (width, height) = self.canvas();
         // Already at the canvas size: this only deduplicates and
         // rate-limits.
@@ -227,39 +294,22 @@ impl Pipeline {
     }
 }
 
-/// Decode a source image under `budget` and the source limits.
-fn decode(bytes: &[u8], budget: FrameBudget) -> Result<Vec<AnimationFrame>, MicroError> {
-    let bad = |e: image::ImageError| MicroError::Image(format!("cannot decode the image: {e}"));
-    let bad_frames = |e: rich_art::decode::DecodeError| {
-        MicroError::Image(format!("cannot decode the image: {e}"))
-    };
-    let reader = ImageReader::new(Cursor::new(bytes))
-        .with_guessed_format()
-        .map_err(|e| MicroError::Image(format!("cannot read the image: {e}")))?;
-    let (width, height) = reader.into_dimensions().map_err(bad)?;
+/// Whether `bytes` are a format rs-rich-art decodes frame by frame: GIF,
+/// PNG (and APNG) or WebP.
+fn animation_format(bytes: &[u8]) -> bool {
+    let webp = bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP";
+    bytes.starts_with(b"GIF8") || bytes.starts_with(b"\x89PNG\r\n\x1a\n") || webp
+}
+
+/// A source's size, checked against [`MAX_SOURCE_DIMENSION`].
+fn source_size(width: u32, height: u32) -> Result<(), MicroError> {
     if width > MAX_SOURCE_DIMENSION || height > MAX_SOURCE_DIMENSION {
         return Err(MicroError::Limit(format!(
             "the source image is {width}x{height} pixels; the limit is \
              {MAX_SOURCE_DIMENSION} on each side"
         )));
     }
-    let webp = bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP";
-    if bytes.starts_with(b"GIF8") || bytes.starts_with(b"\x89PNG\r\n\x1a\n") || webp {
-        let frames = decode_animation(bytes, budget).map_err(bad_frames)?;
-        if frames.is_empty() {
-            return Err(MicroError::Image("the image has no frames".into()));
-        }
-        return Ok(frames);
-    }
-    let mut reader = ImageReader::new(Cursor::new(bytes))
-        .with_guessed_format()
-        .map_err(|e| MicroError::Image(format!("cannot read the image: {e}")))?;
-    reader.limits(image::Limits::default());
-    let image = reader.decode().map_err(bad)?;
-    Ok(vec![AnimationFrame {
-        image: Raster::from(image.to_rgba8()),
-        delay: std::time::Duration::from_millis(100),
-    }])
+    Ok(())
 }
 
 /// Pixels close to `key` made transparent.
@@ -444,6 +494,65 @@ mod tests {
         let out = pipeline.process_bytes(&still).unwrap();
         assert!(!out.animated());
         assert_eq!(out.still().dimensions(), (16, 16));
+    }
+
+    #[test]
+    fn animations_are_fitted_frame_by_frame_under_the_budget() {
+        // Ten 512x512 frames take 10 MiB at their source size, far over this
+        // budget; fitted to 16x16 they take 10 KiB, which fits.
+        let frames: Vec<AnimationFrame> = (0..10u8)
+            .map(|i| AnimationFrame {
+                image: Raster::filled(512, 512, [i * 20, 0, 0, 255]),
+                delay: Duration::from_millis(100),
+            })
+            .collect();
+        let gif = encode_gif(&frames).unwrap();
+        let mut pipeline = Pipeline::new(CellSize::default());
+        pipeline.budget = FrameBudget::default().max_bytes(1 << 20).max_frames(240);
+        let out = pipeline.process_bytes(&gif).unwrap();
+        assert!(out.animated());
+        assert!(out.frames.iter().all(|f| f.image.dimensions() == (16, 16)));
+        // The budget still bounds the fitted frames.
+        pipeline.budget = FrameBudget::default().max_bytes(2048).max_frames(240);
+        assert!(matches!(
+            pipeline.process_bytes(&gif),
+            Err(MicroError::Limit(_))
+        ));
+        // At most `max_frames` source frames are read.
+        pipeline.budget = FrameBudget::default().max_frames(3);
+        assert!(pipeline.process_bytes(&gif).unwrap().frames.len() <= 3);
+    }
+
+    fn jpeg() -> Vec<u8> {
+        let mut bytes = Vec::new();
+        DynamicImage::ImageRgba8(RgbaImage::from_pixel(32, 32, Rgba([0, 160, 0, 255])))
+            .to_rgb8()
+            .write_to(
+                &mut std::io::Cursor::new(&mut bytes),
+                image::ImageFormat::Jpeg,
+            )
+            .unwrap();
+        bytes
+    }
+
+    #[test]
+    fn authoring_reads_jpeg_and_package_images_do_not() {
+        let pipeline = Pipeline::new(CellSize::default());
+        let jpeg = jpeg();
+        assert_eq!(
+            pipeline.process_bytes(&jpeg).unwrap().still().dimensions(),
+            (16, 16)
+        );
+        let limits = Limits::default();
+        assert!(pipeline.process_package_bytes(&jpeg, &limits).is_err());
+        let png = encode_png(&Raster::filled(16, 16, [0, 0, 0, 255])).unwrap();
+        assert!(pipeline.process_package_bytes(&png, &limits).is_ok());
+        // Over the package limits: refused from the header.
+        let big = encode_png(&Raster::filled(300, 10, [0, 0, 0, 255])).unwrap();
+        assert!(matches!(
+            pipeline.process_package_bytes(&big, &limits),
+            Err(MicroError::Limit(_))
+        ));
     }
 
     #[test]

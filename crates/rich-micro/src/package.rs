@@ -28,6 +28,15 @@
 //!   "packages": ["success", "warning.richmicro"] }
 //! ```
 //!
+//! The format, and what 1.x promises about it, is written down in
+//! [`docs/formats/richmicro.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/formats/richmicro.md).
+//! In short: a reader reads the schemas in [`SCHEMA_VERSIONS`]; within a
+//! schema it ignores keys it does not know (and reports them:
+//! [`MicroAsset::ignored_keys`](crate::MicroAsset::ignored_keys),
+//! [`Pack::ignored_keys`]), and refuses only the one package whose known key
+//! holds a value it does not know ([`MicroError::NeedsNewerReader`]).
+//! `frames` gives its still images no times: see the format page.
+//!
 //! Everything is untrusted input. Hard [`Limits`] bound the archive, every
 //! file, the manifest, the entry count, pixel dimensions, frame counts and
 //! the bytes an asset takes decoded; images are checked by their headers,
@@ -43,9 +52,9 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value};
 
 use crate::error::MicroError;
-use crate::image::sniff;
+use crate::image::{check_header, sniff};
 use crate::model::{
-    AssetKind, CellSize, ImageFormat, ImageRef, Layer, MicroAsset, Origin, PackageLocation,
+    AssetKind, CellSize, ImageRef, Layer, MAX_COLS, MAX_ROWS, MicroAsset, Origin, PackageLocation,
     Variants,
 };
 use crate::name::check_name;
@@ -54,8 +63,22 @@ use crate::name::check_name;
 pub const MANIFEST: &str = "manifest.json";
 /// A pack's index file name.
 pub const PACK_INDEX: &str = "pack.json";
-/// The only manifest and pack schema this release reads.
+/// The schema [`create`](crate::create) writes: the lowest that expresses
+/// a package. Within a schema, a newer writer only adds optional keys,
+/// which a reader of that schema ignores (and reports).
 pub const SCHEMA_VERSION: u64 = 1;
+
+/// The `schema_version`s this release reads, for `manifest.json` and
+/// `pack.json` alike (one shared number). A package or pack outside it is
+/// refused with [`MicroError::UnsupportedSchema`]. A 1.x reader reads
+/// schema 1 for the life of the major; schema 2 exists only for a change an
+/// older reader must not ignore.
+pub const SCHEMA_VERSIONS: std::ops::RangeInclusive<u64> = 1..=1;
+
+/// Whether this release reads `schema_version` `version`.
+pub fn reads_schema(version: u64) -> bool {
+    SCHEMA_VERSIONS.contains(&version)
+}
 
 /// Hard limits on untrusted packages. The defaults suit emoji-sized assets
 /// with generous headroom; anything beyond them is refused, not truncated.
@@ -69,7 +92,8 @@ pub struct Limits {
     pub max_manifest_bytes: u64,
     /// Entries in one archive.
     pub max_entries: usize,
-    /// Bytes read, uncompressed, from one archive in total.
+    /// Bytes read, uncompressed, from one archive or one directory (a
+    /// package's or a pack's) in total.
     pub max_total_bytes: u64,
     /// Width or height of any image, in pixels.
     pub max_dimension: u32,
@@ -79,6 +103,34 @@ pub struct Limits {
     pub max_decoded_bytes: u64,
     /// Packages in one pack.
     pub max_packages: usize,
+    /// Packages and packs read from one layer directory (and, for the user
+    /// layer, the installed packs after it).
+    pub max_layer_packages: usize,
+    /// Bytes read, uncompressed, by every package loaded into one layer.
+    pub max_layer_bytes: u64,
+}
+
+impl Limits {
+    /// The package profile of rs-rich-art's
+    /// [`DecodeLimits`](rich_art::decode::DecodeLimits): what drawing (the
+    /// image cache, intuiTUIve's sprites, the disk cache) decodes a package
+    /// image under. It allows no more than loading did: `max_dimension`²
+    /// pixels, `max_decoded_bytes` and `max_frames`.
+    ///
+    /// ```
+    /// use rich_micro::Limits;
+    ///
+    /// let decode = Limits::default().decode_limits();
+    /// assert_eq!(decode.max_pixels, 256 * 256);
+    /// assert_eq!(decode.max_bytes, 32 << 20);
+    /// assert_eq!(decode.max_frames, 240);
+    /// ```
+    pub fn decode_limits(&self) -> rich_art::decode::DecodeLimits {
+        rich_art::decode::DecodeLimits::default()
+            .max_pixels(u64::from(self.max_dimension).pow(2))
+            .max_bytes(self.max_decoded_bytes)
+            .max_frames(self.max_frames as usize)
+    }
 }
 
 impl Default for Limits {
@@ -87,12 +139,14 @@ impl Default for Limits {
             max_archive_bytes: 8 << 20,
             max_file_bytes: 2 << 20,
             max_manifest_bytes: 64 << 10,
-            max_entries: 512,
+            max_entries: 4096,
             max_total_bytes: 16 << 20,
             max_dimension: 256,
             max_frames: 240,
             max_decoded_bytes: 32 << 20,
             max_packages: 1024,
+            max_layer_packages: 4096,
+            max_layer_bytes: 256 << 20,
         }
     }
 }
@@ -109,6 +163,9 @@ pub struct Pack {
     pub assets: Vec<MicroAsset>,
     /// `(package path within the pack, why it was rejected)`.
     pub rejected: Vec<(String, MicroError)>,
+    /// Keys of `pack.json` this release does not know, and ignored: a newer
+    /// writer's optional keys, or a typo.
+    pub ignored_keys: Vec<String>,
 }
 
 /// What a path held: one package or a pack.
@@ -136,9 +193,9 @@ pub fn safe_relative(path: &str) -> Result<String, MicroError> {
         return Err(unsafe_path("backslashes, colons and NULs are not allowed"));
     }
     // Paths are quoted in messages and `rich micro show`: no C0 or C1
-    // control or DEL may reach the terminal through one.
-    if path.chars().any(char::is_control) {
-        return Err(unsafe_path("control characters are not allowed"));
+    // control, DEL or format character (a bidi control) may be in one.
+    if crate::text::forbidden(path).is_some() {
+        return Err(unsafe_path("control and format characters are not allowed"));
     }
     let trimmed = path.strip_suffix('/').unwrap_or(path);
     for segment in trimmed.split('/') {
@@ -163,6 +220,25 @@ fn not_a_file(path: &Path) -> MicroError {
     ))
 }
 
+/// Open `path` for reading if it is a regular file. On Unix it is opened
+/// without blocking (`O_NONBLOCK`), so a FIFO put in its place opens at once
+/// instead of waiting for a writer, and what was opened is checked: a FIFO,
+/// socket or device is refused before anything is read.
+pub(crate) fn open_regular(path: &Path) -> std::io::Result<File> {
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NONBLOCK);
+    }
+    let file = options.open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(std::io::Error::other("not a regular file"));
+    }
+    Ok(file)
+}
+
 /// Read at most `limit` bytes; more is an error, whatever a header claimed.
 fn read_bounded(mut reader: impl Read, limit: u64, what: &str) -> Result<Vec<u8>, MicroError> {
     let mut out = Vec::new();
@@ -179,35 +255,63 @@ fn read_bounded(mut reader: impl Read, limit: u64, what: &str) -> Result<Vec<u8>
     Ok(out)
 }
 
+/// What the packages loaded into one layer have read so far, against
+/// [`Limits::max_layer_bytes`]: shared by every source the layer opens.
+#[derive(Debug)]
+pub(crate) struct LayerBudget {
+    used: Cell<u64>,
+    max: u64,
+}
+
+impl LayerBudget {
+    pub(crate) fn new(limits: &Limits) -> std::rc::Rc<LayerBudget> {
+        std::rc::Rc::new(LayerBudget {
+            used: Cell::new(0),
+            max: limits.max_layer_bytes,
+        })
+    }
+}
+
 /// Where files are read from: a directory, or a checked zip archive.
 enum Source {
     Directory {
         root: PathBuf,
         canonical: PathBuf,
+        /// Bytes read from it so far, against `max_total_bytes`.
+        read_total: Cell<u64>,
+        budget: std::rc::Rc<LayerBudget>,
     },
     Archive {
         path: PathBuf,
         archive: Box<zip::ZipArchive<File>>,
         read_total: Cell<u64>,
+        budget: std::rc::Rc<LayerBudget>,
+        /// Every folder an entry is in (`a`, `a/b` for `a/b/c.png`), made
+        /// in one pass when the archive is opened.
+        folders: std::collections::HashSet<String>,
     },
     /// The compiled-in built-in set ([`crate::builtin`]), under `root`.
-    Embedded {
-        root: String,
-    },
+    Embedded { root: String },
 }
 
 impl Source {
-    fn directory(root: &Path) -> Result<Self, MicroError> {
+    fn directory(root: &Path, budget: &std::rc::Rc<LayerBudget>) -> Result<Self, MicroError> {
         let canonical = root.canonicalize().map_err(|e| io_error(root, e))?;
         Ok(Source::Directory {
             root: root.to_path_buf(),
             canonical,
+            read_total: Cell::new(0),
+            budget: std::rc::Rc::clone(budget),
         })
     }
 
     /// Open an archive and check every entry before reading any: the size,
     /// the count, each name, and no links, encryption or duplicates.
-    fn archive(path: &Path, limits: &Limits) -> Result<Self, MicroError> {
+    fn archive(
+        path: &Path,
+        limits: &Limits,
+        budget: &std::rc::Rc<LayerBudget>,
+    ) -> Result<Self, MicroError> {
         let metadata = std::fs::metadata(path).map_err(|e| io_error(path, e))?;
         if !metadata.is_file() {
             return Err(not_a_file(path));
@@ -219,11 +323,8 @@ impl Source {
                 limits.max_archive_bytes
             )));
         }
-        let file = File::open(path).map_err(|e| io_error(path, e))?;
-        // What was opened, in case the path changed since it was checked.
-        if !file.metadata().is_ok_and(|m| m.is_file()) {
-            return Err(not_a_file(path));
-        }
+        // What was opened is checked, in case the path changed since.
+        let file = open_regular(path).map_err(|e| io_error(path, e))?;
         let mut archive = zip::ZipArchive::new(file).map_err(|e| io_error(path, e))?;
         if archive.len() > limits.max_entries {
             return Err(MicroError::Limit(format!(
@@ -233,6 +334,7 @@ impl Source {
             )));
         }
         let mut seen = std::collections::HashSet::new();
+        let mut folders = std::collections::HashSet::new();
         for index in 0..archive.len() {
             let entry = archive.by_index_raw(index).map_err(|e| io_error(path, e))?;
             let name = entry.name().map_err(|e| io_error(path, e))?.into_owned();
@@ -257,6 +359,16 @@ impl Source {
                     limits.max_file_bytes
                 )));
             }
+            let mut parent = normal.as_str();
+            if entry.is_dir() {
+                folders.insert(normal.clone());
+            }
+            while let Some((folder, _)) = parent.rsplit_once('/') {
+                if !folders.insert(folder.to_string()) {
+                    break;
+                }
+                parent = folder;
+            }
             if !seen.insert(normal) {
                 return Err(MicroError::Manifest(format!(
                     "{}: {name:?} appears twice",
@@ -268,6 +380,8 @@ impl Source {
             path: path.to_path_buf(),
             archive: Box::new(archive),
             read_total: Cell::new(0),
+            budget: std::rc::Rc::clone(budget),
+            folders,
         })
     }
 
@@ -290,12 +404,7 @@ impl Source {
     fn is_dir(&mut self, relative: &str) -> bool {
         match self {
             Source::Directory { root, .. } => root.join(relative).is_dir(),
-            Source::Archive { archive, .. } => {
-                let prefix = format!("{relative}/");
-                archive
-                    .file_names()
-                    .any(|name| name.is_ok_and(|name| name.starts_with(&prefix)))
-            }
+            Source::Archive { folders, .. } => folders.contains(relative),
             Source::Embedded { root } => crate::builtin::is_dir(&join(root, relative)),
         }
     }
@@ -304,7 +413,13 @@ impl Source {
     fn read(&mut self, relative: &str, limit: u64, limits: &Limits) -> Result<Vec<u8>, MicroError> {
         let shown = self.display(relative);
         match self {
-            Source::Directory { root, canonical } => {
+            Source::Directory {
+                root,
+                canonical,
+                read_total,
+                budget,
+            } => {
+                let left = within_totals(limit, read_total, budget, limits, &shown)?;
                 let path = root.join(relative);
                 let resolved = path.canonicalize().map_err(|e| io_error(&path, e))?;
                 if !resolved.starts_with(&*canonical) {
@@ -321,12 +436,24 @@ impl Source {
                         "{shown} is larger than {limit} bytes"
                     )));
                 }
-                let file = File::open(&resolved).map_err(|e| io_error(&path, e))?;
-                read_bounded(file, limit, &shown)
+                let file = open_regular(&resolved).map_err(|e| io_error(&path, e))?;
+                // What was opened is checked too: it may have changed since.
+                if !file.metadata().is_ok_and(|m| m.len() <= limit) {
+                    return Err(MicroError::Limit(format!(
+                        "{shown} is larger than {limit} bytes"
+                    )));
+                }
+                if metadata.len() > left {
+                    return Err(over_totals(read_total, budget, limits, &shown));
+                }
+                let bytes = read_bounded(file, left, &shown)?;
+                spend(read_total, budget, bytes.len());
+                Ok(bytes)
             }
             Source::Archive {
                 archive,
                 read_total,
+                budget,
                 ..
             } => {
                 let entry = archive
@@ -335,18 +462,15 @@ impl Source {
                 if !entry.is_file() {
                     return Err(MicroError::Io(format!("{shown} is not a file")));
                 }
-                let left = limits.max_total_bytes.saturating_sub(read_total.get());
-                let bytes = read_bounded(entry, limit.min(left), &shown).map_err(|e| {
+                let left = within_totals(limit, read_total, budget, limits, &shown)?;
+                let bytes = read_bounded(entry, left, &shown).map_err(|e| {
                     if limit > left {
-                        MicroError::Limit(format!(
-                            "{shown}: the archive holds more than {} bytes uncompressed",
-                            limits.max_total_bytes
-                        ))
+                        over_totals(read_total, budget, limits, &shown)
                     } else {
                         e
                     }
                 })?;
-                read_total.set(read_total.get() + bytes.len() as u64);
+                spend(read_total, budget, bytes.len());
                 Ok(bytes)
             }
             Source::Embedded { root } => {
@@ -359,6 +483,19 @@ impl Source {
                 }
                 Ok(bytes.to_vec())
             }
+        }
+    }
+
+    /// The layer budget this source counts against.
+    fn budget(&self) -> std::rc::Rc<LayerBudget> {
+        match self {
+            Source::Directory { budget, .. } | Source::Archive { budget, .. } => {
+                std::rc::Rc::clone(budget)
+            }
+            Source::Embedded { .. } => std::rc::Rc::new(LayerBudget {
+                used: Cell::new(0),
+                max: u64::MAX,
+            }),
         }
     }
 
@@ -378,6 +515,52 @@ impl Source {
     }
 }
 
+/// `limit` lowered to what the source's total (`max_total_bytes`) and the
+/// layer's (`max_layer_bytes`) still allow; an error when nothing is left.
+fn within_totals(
+    limit: u64,
+    read_total: &Cell<u64>,
+    budget: &LayerBudget,
+    limits: &Limits,
+    shown: &str,
+) -> Result<u64, MicroError> {
+    let source_left = limits.max_total_bytes.saturating_sub(read_total.get());
+    let layer_left = budget.max.saturating_sub(budget.used.get());
+    if source_left == 0 || layer_left == 0 {
+        return Err(over_totals(read_total, budget, limits, shown));
+    }
+    Ok(limit.min(source_left).min(layer_left))
+}
+
+/// Which total a read went over.
+fn over_totals(
+    read_total: &Cell<u64>,
+    budget: &LayerBudget,
+    limits: &Limits,
+    shown: &str,
+) -> MicroError {
+    if budget.max.saturating_sub(budget.used.get())
+        < limits.max_total_bytes.saturating_sub(read_total.get())
+    {
+        MicroError::Limit(format!(
+            "{shown}: the layer's packages hold more than {} bytes in all",
+            budget.max
+        ))
+    } else {
+        MicroError::Limit(format!(
+            "{shown}: the package or pack holds more than {} bytes uncompressed",
+            limits.max_total_bytes
+        ))
+    }
+}
+
+fn spend(read_total: &Cell<u64>, budget: &LayerBudget, bytes: usize) {
+    read_total.set(read_total.get().saturating_add(bytes as u64));
+    budget
+        .used
+        .set(budget.used.get().saturating_add(bytes as u64));
+}
+
 fn join(prefix: &str, relative: &str) -> String {
     if prefix.is_empty() {
         relative.to_string()
@@ -395,14 +578,14 @@ pub(crate) fn read_file(
 ) -> Result<Vec<u8>, MicroError> {
     let relative = safe_relative(relative)?;
     match location {
-        PackageLocation::Directory(root) => {
-            Source::directory(root)?.read(&relative, limits.max_file_bytes, limits)
-        }
-        PackageLocation::Archive { path, prefix } => Source::archive(path, limits)?.read(
-            &join(prefix, &relative),
-            limits.max_file_bytes,
+        PackageLocation::Directory(root) => Source::directory(root, &LayerBudget::new(limits))?
+            .read(&relative, limits.max_file_bytes, limits),
+        PackageLocation::Archive { path, prefix } => Source::archive(
+            path,
             limits,
-        ),
+            &LayerBudget::new(limits),
+        )?
+        .read(&join(prefix, &relative), limits.max_file_bytes, limits),
         PackageLocation::BuiltIn(prefix) => Source::Embedded {
             root: prefix.clone(),
         }
@@ -432,9 +615,19 @@ fn parse_json(bytes: &[u8], what: &str) -> Result<Map<String, Value>, MicroError
 
 fn check_schema(map: &Map<String, Value>, what: &str) -> Result<(), MicroError> {
     match map.get("schema_version") {
-        Some(Value::Number(n)) if n.as_u64() == Some(SCHEMA_VERSION) => Ok(()),
+        Some(Value::Number(n)) => match n.as_u64() {
+            Some(version) if reads_schema(version) => Ok(()),
+            Some(version) => Err(MicroError::UnsupportedSchema {
+                file: what.to_string(),
+                found: version,
+                supported: SCHEMA_VERSIONS,
+            }),
+            None => Err(MicroError::Manifest(format!(
+                "{what}: unsupported schema_version {n}: it is a whole number"
+            ))),
+        },
         Some(other) => Err(MicroError::Manifest(format!(
-            "{what}: unsupported schema_version {other}; this release reads {SCHEMA_VERSION}"
+            "{what}: unsupported schema_version {other}: it is a whole number"
         ))),
         None => Err(MicroError::Manifest(format!(
             "{what}: missing schema_version"
@@ -442,13 +635,14 @@ fn check_schema(map: &Map<String, Value>, what: &str) -> Result<(), MicroError> 
     }
 }
 
-fn check_keys(map: &Map<String, Value>, allowed: &[&str], what: &str) -> Result<(), MicroError> {
-    match map.keys().find(|key| !allowed.contains(&key.as_str())) {
-        Some(key) => Err(MicroError::Manifest(format!(
-            "{what}: unknown field {key:?}"
-        ))),
-        None => Ok(()),
-    }
+/// The keys of `map` not in `known`, prefixed with `prefix`: within a
+/// schema they are ignored, so a newer writer's optional keys do not refuse
+/// the package, and reported, so a typo is seen.
+fn unknown_keys(map: &Map<String, Value>, known: &[&str], prefix: &str) -> Vec<String> {
+    map.keys()
+        .filter(|key| !known.contains(&key.as_str()))
+        .map(|key| format!("{prefix}{key}"))
+        .collect()
 }
 
 fn string<'a>(
@@ -467,16 +661,18 @@ fn string<'a>(
 
 /// [`string`] for free text shown to people (`version`, `license`,
 /// `author`, `description`): no C0 or C1 control or DEL, which a terminal
-/// would run rather than show.
+/// would run rather than show, and no format character (a bidi control, a
+/// zero-width space), which would make the text display as other text.
 fn plain<'a>(
     map: &'a Map<String, Value>,
     key: &str,
     what: &str,
 ) -> Result<Option<&'a str>, MicroError> {
     let value = string(map, key, what)?;
-    if value.is_some_and(|value| value.chars().any(char::is_control)) {
+    if let Some(c) = value.and_then(crate::text::forbidden) {
         return Err(MicroError::Manifest(format!(
-            "{what}: {key:?} holds control characters"
+            "{what}: {key:?} holds a control or format character (U+{:04X})",
+            c as u32
         )));
     }
     Ok(value)
@@ -504,11 +700,36 @@ fn strings(map: &Map<String, Value>, key: &str, what: &str) -> Result<Vec<String
     }
 }
 
+/// A size of `cols × rows`, both at least 1, beyond [`MAX_COLS`] ×
+/// [`MAX_ROWS`]: well formed, but for a newer reader.
+fn newer_size(what: &str, cols: u64, rows: u64) -> Option<MicroError> {
+    let beyond = cols > u64::from(MAX_COLS) || rows > u64::from(MAX_ROWS);
+    (cols >= 1 && rows >= 1 && beyond).then(|| {
+        MicroError::NeedsNewerReader(format!(
+            "{what}: size {cols}x{rows} is larger than this release's {MAX_COLS}x{MAX_ROWS}"
+        ))
+    })
+}
+
 fn size(map: &Map<String, Value>, what: &str) -> Result<CellSize, MicroError> {
     let in_manifest = |e: MicroError| MicroError::InvalidSize(format!("{what}: {e}"));
     match map.get("size") {
         None | Some(Value::Null) => Ok(CellSize::default()),
-        Some(Value::String(s)) => s.parse().map_err(in_manifest),
+        Some(Value::String(s)) => {
+            // `COLSxROWS` with one to three digits each, as the parser reads it.
+            let digits = |part: &str| {
+                (!part.is_empty() && part.len() <= 3 && part.bytes().all(|b| b.is_ascii_digit()))
+                    .then(|| part.parse::<u64>().ok())
+                    .flatten()
+            };
+            if let Some((cols, rows)) = s.split_once(['x', 'X'])
+                && let (Some(cols), Some(rows)) = (digits(cols), digits(rows))
+                && let Some(newer) = newer_size(what, cols, rows)
+            {
+                return Err(newer);
+            }
+            s.parse().map_err(in_manifest)
+        }
         Some(Value::Object(size)) => {
             let get = |key: &str| match size.get(key) {
                 Some(Value::Number(n)) => n
@@ -522,7 +743,11 @@ fn size(map: &Map<String, Value>, what: &str) -> Result<CellSize, MicroError> {
                     "{what}: size.{key} must be a number"
                 ))),
             };
-            CellSize::new(get("cols")?, get("rows")?).map_err(in_manifest)
+            let (cols, rows) = (get("cols")?, get("rows")?);
+            if let Some(newer) = newer_size(what, u64::from(cols), u64::from(rows)) {
+                return Err(newer);
+            }
+            CellSize::new(cols, rows).map_err(in_manifest)
         }
         Some(_) => Err(MicroError::InvalidSize(format!(
             "{what}: size must be \"COLSxROWS\" or {{\"cols\": …, \"rows\": …}}"
@@ -558,7 +783,7 @@ fn read_package(
     let bytes = source.read(&manifest_path, limits.max_manifest_bytes, limits)?;
     let map = parse_json(&bytes, &what)?;
     check_schema(&map, &what)?;
-    check_keys(&map, MANIFEST_KEYS, &what)?;
+    let mut ignored = unknown_keys(&map, MANIFEST_KEYS, "");
 
     let name = required(&map, "name", &what)?;
     let alt = required(&map, "alt", &what)?;
@@ -573,7 +798,7 @@ fn read_package(
     match map.get("fallback") {
         None | Some(Value::Null) => {}
         Some(Value::Object(fallback)) => {
-            check_keys(fallback, &["emoji", "text"], &format!("{what}: fallback"))?;
+            ignored.extend(unknown_keys(fallback, &["emoji", "text"], "fallback."));
             if let Some(emoji) = string(fallback, "emoji", &what)? {
                 asset = asset.with_emoji(emoji).map_err(in_manifest)?;
             }
@@ -591,13 +816,13 @@ fn read_package(
         asset = asset.with_alias(&alias).map_err(in_manifest)?;
     }
     if let Some(version) = plain(&map, "version", &what)? {
-        asset = asset.with_version(version);
+        asset = asset.with_version(version).map_err(in_manifest)?;
     }
     if let Some(license) = plain(&map, "license", &what)? {
-        asset = asset.with_license(license);
+        asset = asset.with_license(license).map_err(in_manifest)?;
     }
     if let Some(author) = plain(&map, "author", &what)? {
-        asset = asset.with_author(author);
+        asset = asset.with_author(author).map_err(in_manifest)?;
     }
 
     // Images: header-checked against the limits, never decoded.
@@ -608,28 +833,7 @@ fn read_package(
         let shown = source.display(&full);
         let info = sniff(&bytes, limits.max_frames)
             .map_err(|e| MicroError::Image(format!("{shown}: {e}")))?;
-        if info.width > limits.max_dimension || info.height > limits.max_dimension {
-            return Err(MicroError::Limit(format!(
-                "{shown} is {}x{} pixels; the limit is {} on each side",
-                info.width, info.height, limits.max_dimension
-            )));
-        }
-        if info.frames > limits.max_frames {
-            return Err(MicroError::Limit(format!(
-                "{shown} has more than {} frames",
-                limits.max_frames
-            )));
-        }
-        if !animation && info.frames > 1 {
-            return Err(MicroError::Image(format!(
-                "{shown} is animated; the static image and frames must be still images"
-            )));
-        }
-        if animation && info.format == ImageFormat::Png {
-            return Err(MicroError::Image(format!(
-                "{shown} is a still PNG; an animation is a GIF, APNG or WebP"
-            )));
-        }
+        check_header(&info, animation, limits, &shown)?;
         Ok(ImageRef {
             path: relative,
             info,
@@ -680,12 +884,17 @@ fn read_package(
     }
 
     let kind = match string(&map, "kind", &what)? {
-        Some(kind) => kind.parse().map_err(in_manifest)?,
+        Some(kind) => kind.parse().map_err(|_| {
+            MicroError::NeedsNewerReader(format!(
+                "{what}: kind {kind:?} is not \"static\" or \"animated\""
+            ))
+        })?,
         None if variants.animation.is_some() || !variants.frames.is_empty() => AssetKind::Animated,
         None => AssetKind::Static,
     };
     let asset = asset
         .with_kind(kind)
+        .with_ignored_keys(ignored)
         .with_variants(variants)
         .with_origin(Origin {
             location: Some(source.location(prefix)),
@@ -716,7 +925,7 @@ fn read_pack(
     let bytes = source.read(PACK_INDEX, limits.max_manifest_bytes, limits)?;
     let map = parse_json(&bytes, &what)?;
     check_schema(&map, &what)?;
-    check_keys(&map, PACK_KEYS, &what)?;
+    let ignored_keys = unknown_keys(&map, PACK_KEYS, "");
     let name = required(&map, "name", &what)?;
     check_name(name)?;
     for key in ["description", "license", "author"] {
@@ -734,6 +943,7 @@ fn read_pack(
         version: plain(&map, "version", &what)?.map(str::to_string),
         assets: Vec::new(),
         rejected: Vec::new(),
+        ignored_keys,
     };
     for package in packages {
         let origin = Origin {
@@ -759,7 +969,7 @@ fn read_pack(
                             path.display()
                         )));
                     }
-                    let mut inner = Source::archive(&path, limits)?;
+                    let mut inner = Source::archive(&path, limits, &source.budget())?;
                     read_package(&mut inner, "", origin, limits)
                 }
                 _ => Err(MicroError::Io(format!(
@@ -801,6 +1011,16 @@ pub fn load_pack(path: &Path, layer: Layer, limits: &Limits) -> Result<Pack, Mic
 /// Load whatever `path` holds: a package (`manifest.json`) or a pack
 /// (`pack.json`), as a directory or a zip archive.
 pub fn load(path: &Path, layer: Layer, limits: &Limits) -> Result<Loaded, MicroError> {
+    load_in(path, layer, limits, &LayerBudget::new(limits))
+}
+
+/// [`load`], counting what it reads against a layer's `budget`.
+pub(crate) fn load_in(
+    path: &Path,
+    layer: Layer,
+    limits: &Limits,
+    budget: &std::rc::Rc<LayerBudget>,
+) -> Result<Loaded, MicroError> {
     let metadata = std::fs::symlink_metadata(path).map_err(|e| io_error(path, e))?;
     let metadata = if metadata.file_type().is_symlink() {
         std::fs::metadata(path).map_err(|e| io_error(path, e))?
@@ -814,9 +1034,9 @@ pub fn load(path: &Path, layer: Layer, limits: &Limits) -> Result<Loaded, MicroE
         return Err(not_a_file(path));
     }
     let mut source = if is_dir {
-        Source::directory(path)?
+        Source::directory(path, budget)?
     } else {
-        Source::archive(path, limits)?
+        Source::archive(path, limits, budget)?
     };
     let origin = Origin {
         layer,
@@ -838,6 +1058,23 @@ pub fn load(path: &Path, layer: Layer, limits: &Limits) -> Result<Loaded, MicroE
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn opening_a_fifo_does_not_wait_for_a_writer() {
+        // The check after the open is what refuses it: a FIFO swapped in
+        // after any earlier check is opened at once and then refused.
+        let dir = tempfile::tempdir().unwrap();
+        let fifo = dir.path().join("pipe");
+        let made = std::process::Command::new("mkfifo").arg(&fifo).status();
+        if !made.is_ok_and(|status| status.success()) {
+            return;
+        }
+        let error = open_regular(&fifo).unwrap_err();
+        assert!(error.to_string().contains("not a regular file"), "{error}");
+        std::fs::write(dir.path().join("file"), b"x").unwrap();
+        assert!(open_regular(&dir.path().join("file")).is_ok());
+    }
 
     #[test]
     fn relative_paths() {

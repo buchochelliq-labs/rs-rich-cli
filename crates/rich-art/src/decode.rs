@@ -113,7 +113,6 @@ impl DecodeLimits {
 
     /// Whether a `width × height` picture fits both the pixel cap and the
     /// byte cap at four bytes a pixel, read before any pixel is decoded.
-    #[cfg_attr(not(feature = "animation"), allow(dead_code))]
     pub(crate) fn fits(&self, width: u32, height: u32) -> bool {
         self.allows(width, height)
             && (u64::from(width) * u64::from(height))

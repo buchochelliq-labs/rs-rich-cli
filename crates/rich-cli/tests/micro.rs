@@ -709,3 +709,52 @@ fn a_fifo_in_a_layer_is_skipped_with_a_warning() {
     );
     assert_eq!(text(&out.stdout), "a ok b\n");
 }
+
+/// An absolute `XDG_CONFIG_HOME` moves the user layer and the config file
+/// together (#955 item 6). While the new place does not exist, the old one
+/// is read this once, with a notice, and the new one is made.
+#[test]
+fn xdg_config_home_moves_the_user_layer_with_a_notice_once() {
+    let (root, work, home) = dirs();
+    let xdg = root.path().join("xdg");
+    package(
+        &home.join(".config/rich/micro/team.ok"),
+        simple_manifest("team/ok"),
+    );
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_rich"))
+            .current_dir(&work)
+            .env("HOME", &home)
+            .env("USERPROFILE", &home)
+            .env("XDG_CONFIG_HOME", &xdg)
+            .env("NO_COLOR", "1")
+            .env_remove("RICH_MICRO")
+            .args(["micro", "list", "--json"])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap()
+    };
+    let first = run();
+    assert!(
+        text(&first.stderr).contains("XDG_CONFIG_HOME is set"),
+        "{}",
+        text(&first.stderr)
+    );
+    assert!(names(&json(&first)).contains(&"team/ok".to_string()));
+    assert!(xdg.join("rich").is_dir(), "the new place is made");
+    let second = run();
+    assert!(!text(&second.stderr).contains("XDG_CONFIG_HOME"));
+    assert!(!names(&json(&second)).contains(&"team/ok".to_string()));
+
+    // A relative XDG_CONFIG_HOME is ignored.
+    let relative = Command::new(env!("CARGO_BIN_EXE_rich"))
+        .current_dir(&work)
+        .env("HOME", &home)
+        .env("XDG_CONFIG_HOME", "relative")
+        .env("NO_COLOR", "1")
+        .args(["micro", "list", "--json"])
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(names(&json(&relative)).contains(&"team/ok".to_string()));
+}

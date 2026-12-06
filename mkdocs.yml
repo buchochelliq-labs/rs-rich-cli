@@ -179,6 +179,7 @@ nav:
           - Authoring: guide/micro/authoring.md
           - In the rich CLI: guide/micro/cli.md
           - Terminal compatibility: guide/micro/terminals.md
+          - The .richmicro format: formats/richmicro.md
       - The rich CLI:
           - guide/cli/index.md
           - Walkthrough: guide/cli/walkthrough.md

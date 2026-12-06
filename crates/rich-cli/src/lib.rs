@@ -7532,6 +7532,7 @@ mod tests {
                 home: None,
                 cwd: std::env::temp_dir(),
                 no_color_env: false,
+                config_dir: None,
             };
             if !matches!(config::inspect(args, &roots), Ok(None)) {
                 words.push("config");
@@ -7886,6 +7887,7 @@ mod tests {
                 home: None,
                 cwd: root.clone(),
                 no_color_env: false,
+                config_dir: None,
             },
         )
         .unwrap();
@@ -7904,6 +7906,7 @@ mod tests {
                 home: None,
                 cwd: root.clone(),
                 no_color_env: false,
+                config_dir: None,
             },
         )
         .unwrap_err();
@@ -8003,6 +8006,7 @@ mod tests {
                 home: None,
                 cwd: root.clone(),
                 no_color_env: false,
+                config_dir: None,
             },
         )
         .unwrap();

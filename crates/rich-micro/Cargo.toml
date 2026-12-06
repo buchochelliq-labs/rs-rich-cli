@@ -39,15 +39,17 @@ rich-ext.workspace = true
 rich-plugin-api.workspace = true
 # Decoding, fitting to cells, and the Kitty, iTerm2 and Sixel encoders.
 rich-art = { workspace = true, features = ["image", "image-interop", "animation", "sixel", "kitty", "iterm"] }
-# Pixel work of its own (keying, flattening, the decode checks): private,
-# never in rs-rich-micro's API, which names rs-rich-art's `Raster`.
+# Pixel work of its own (keying, flattening): private, never in
+# rs-rich-micro's API, which names rs-rich-art's `Raster`. Every decode goes
+# through rs-rich-art's decoder.
 image = { workspace = true }
 serde_json.workspace = true
 # Which parts of a Markdown source are code or URLs, so `:micro:` tokens
 # there stay as written; the parser and options core's `Markdown` uses.
 pulldown-cmark.workspace = true
-# `.richmicro` archives: reading only, stored and deflated entries (flate2's
-# pure-Rust backend). No encryption, no other codecs.
+# `.richmicro` archives: read (packages and packs) and written (`create`),
+# stored and deflated entries only (flate2's pure-Rust backend). No
+# encryption, no other codecs.
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 # zip's deflate needs a flate2 backend: the pure-Rust miniz_oxide one.
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
@@ -55,6 +57,11 @@ flate2 = { version = "1.1", default-features = false, features = ["rust_backend"
 # crafted package cannot collide with another asset's key. Already in the
 # tree (lumis).
 sha2 = "0.11"
+
+# Package files are opened without waiting on a FIFO (`O_NONBLOCK`), then
+# checked to be regular files.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [dev-dependencies]
 tempfile = "3"

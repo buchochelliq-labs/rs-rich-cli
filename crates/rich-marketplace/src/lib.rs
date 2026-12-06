@@ -84,6 +84,7 @@
 //!   `ED` algorithm, the 16-hex-digit key id spelling, the
 //!   `packages/<id>.json` path rule and the 1 MiB document limit.
 //! - The constants that name a host value ([`MICRO_SCHEMA_VERSION`],
+//!   [`MICRO_SCHEMA_VERSIONS`],
 //!   [`THEME_FORMAT`], [`ACP_VERSION`], [`Kind::max_artifact_bytes`],
 //!   [`MAX_RECOMMENDED_NOTE`]) change only with the format they describe;
 //!   a change to [`OFFICIAL_PREFIX`] is a major release.
@@ -209,7 +210,9 @@ pub use listing::{
 pub use lockfile::{
     LOCKFILE_NAME, LOCKFILE_SCHEMA_VERSION, LockEntry, Lockfile, create_private_dir_all,
 };
-pub use resolve::{ACP_VERSION, Host, MICRO_SCHEMA_VERSION, Request, THEME_FORMAT, resolve};
+pub use resolve::{
+    ACP_VERSION, Host, MICRO_SCHEMA_VERSION, MICRO_SCHEMA_VERSIONS, Request, THEME_FORMAT, resolve,
+};
 #[cfg(feature = "http")]
 #[cfg_attr(docsrs, doc(cfg(feature = "http")))]
 pub use transport::HttpsTransport;

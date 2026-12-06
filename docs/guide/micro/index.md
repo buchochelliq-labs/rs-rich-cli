@@ -55,8 +55,10 @@ assert_eq!(asset.size(), CellSize::default()); // 2x1
 ## Markup
 
 `:micro:name:` is the one syntax (`[micro=…]` would collide with core's
-markup tags). `\:micro:` escapes it. A name no layer has stays as written and
-comes back as a diagnostic.
+markup tags). `\:micro:` escapes it, as `\[` escapes a tag: an odd number
+of backslashes escapes (one is dropped), an even number is just backslashes
+and the asset is drawn. A name no layer has stays as written and comes back
+as a diagnostic.
 
 ```rust
 use rich::Console;

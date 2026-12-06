@@ -229,12 +229,16 @@ pub struct Fallback {
     pub text: Option<String>,
 }
 
-/// A registry layer, in ascending precedence: a later layer wins.
+/// A registry layer, in ascending precedence: a later layer wins. The
+/// order (`Ord`) is the precedence, and is promised; a layer may be added
+/// in a minor release (a system-wide one), so a `match` needs a `_` arm.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
 pub enum Layer {
     /// Shipped with the library.
     BuiltIn,
-    /// The user's own assets (`~/.config/rich/micro/`).
+    /// The user's own assets (`~/.config/rich/micro/`, or
+    /// `$XDG_CONFIG_HOME/rich/micro/`).
     User,
     /// A trusted project's assets (`.rich/micro/`).
     Project,
@@ -306,12 +310,24 @@ impl Default for Origin {
 }
 
 impl fmt::Display for Origin {
+    /// The layer, the pack and the package's path, with any control or
+    /// format character in the pack's name or the path made visible.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.layer.as_str())?;
-        if let Some(pack) = &self.pack {
+        f.write_str(&crate::text::shown(&OriginText(self).to_string()))
+    }
+}
+
+/// [`Origin`]'s text before its controls are made visible.
+struct OriginText<'a>(&'a Origin);
+
+impl fmt::Display for OriginText<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let origin = self.0;
+        f.write_str(origin.layer.as_str())?;
+        if let Some(pack) = &origin.pack {
             write!(f, " pack {pack}")?;
         }
-        match &self.location {
+        match &origin.location {
             Some(PackageLocation::Directory(path)) => write!(f, " ({})", path.display()),
             Some(PackageLocation::Archive { path, prefix }) if prefix.is_empty() => {
                 write!(f, " ({})", path.display())
@@ -350,6 +366,7 @@ pub struct MicroAsset {
     version: Option<String>,
     license: Option<String>,
     author: Option<String>,
+    ignored_keys: Vec<String>,
 }
 
 impl MicroAsset {
@@ -370,6 +387,7 @@ impl MicroAsset {
             version: None,
             license: None,
             author: None,
+            ignored_keys: Vec::new(),
         })
     }
 
@@ -429,25 +447,23 @@ impl MicroAsset {
         self
     }
 
-    /// Set its version.
-    #[must_use]
-    pub fn with_version(mut self, version: &str) -> Self {
-        self.version = Some(version.to_string());
-        self
+    /// Set its version: plain text, as a package's must be (no control or
+    /// format characters).
+    pub fn with_version(mut self, version: &str) -> Result<Self, MicroError> {
+        self.version = Some(check_plain("version", version)?);
+        Ok(self)
     }
 
-    /// Set its licence.
-    #[must_use]
-    pub fn with_license(mut self, license: &str) -> Self {
-        self.license = Some(license.to_string());
-        self
+    /// Set its licence: plain text, as a package's must be.
+    pub fn with_license(mut self, license: &str) -> Result<Self, MicroError> {
+        self.license = Some(check_plain("license", license)?);
+        Ok(self)
     }
 
-    /// Set its author.
-    #[must_use]
-    pub fn with_author(mut self, author: &str) -> Self {
-        self.author = Some(author.to_string());
-        self
+    /// Set its author: plain text, as a package's must be.
+    pub fn with_author(mut self, author: &str) -> Result<Self, MicroError> {
+        self.author = Some(check_plain("author", author)?);
+        Ok(self)
     }
 
     /// Check what the builder methods cannot check one at a time: an animated
@@ -531,9 +547,25 @@ impl MicroAsset {
         self.author.as_deref()
     }
 
-    /// Read one of this asset's images from its package, under `limits`.
-    /// Errors when the asset has no package or the file changed and now
-    /// breaks a limit.
+    /// Keys of its package's manifest this release does not know, and
+    /// ignored: a newer writer's optional keys, or a typo. A key inside
+    /// `fallback` is written `fallback.KEY`. Empty for an asset built in
+    /// code.
+    pub fn ignored_keys(&self) -> &[String] {
+        &self.ignored_keys
+    }
+
+    pub(crate) fn with_ignored_keys(mut self, keys: Vec<String>) -> Self {
+        self.ignored_keys = keys;
+        self
+    }
+
+    /// Read one of this asset's images from its package, under `limits`,
+    /// and check it again as loading did: its header must be the format it
+    /// was, a still image must still be still (an animation must still
+    /// move), and its size, frames and decoded bytes must be within
+    /// `limits`. Errors when the asset has no package, or the file changed
+    /// and no longer passes.
     pub fn read_variant(
         &self,
         image: &ImageRef,
@@ -543,7 +575,32 @@ impl MicroAsset {
             self.origin.location.as_ref().ok_or_else(|| {
                 MicroError::Io(format!("micro asset {:?} has no package", self.name))
             })?;
-        crate::package::read_file(location, &image.path, limits)
+        let bytes = crate::package::read_file(location, &image.path, limits)?;
+        let shown = format!("micro asset {:?}: {}", self.name, image.path);
+        let info = crate::image::sniff(&bytes, limits.max_frames)
+            .map_err(|e| MicroError::Image(format!("{shown}: {e}")))?;
+        if info.format != image.info.format {
+            return Err(MicroError::Image(format!(
+                "{shown} was {} when the package was loaded and is now {}",
+                image.info.format.as_str(),
+                info.format.as_str()
+            )));
+        }
+        let animation = image.info.frames > 1 || self.variants.animation.as_ref() == Some(image);
+        crate::image::check_header(&info, animation, limits, &shown)?;
+        Ok(bytes)
+    }
+}
+
+/// `value` for the free-text field `key`, refused when it holds a control
+/// or format character (see the crate's text rules).
+pub(crate) fn check_plain(key: &str, value: &str) -> Result<String, MicroError> {
+    match crate::text::forbidden(value) {
+        Some(c) => Err(MicroError::Manifest(format!(
+            "the {key} holds a control or format character (U+{:04X})",
+            c as u32
+        ))),
+        None => Ok(value.to_string()),
     }
 }
 
@@ -554,9 +611,10 @@ fn check_alt(alt: &str) -> Result<(), MicroError> {
             "micro asset alt text is required".to_string(),
         ));
     }
-    if trimmed.chars().any(char::is_control) {
+    if let Some(c) = crate::text::forbidden(trimmed) {
         return Err(MicroError::InvalidAlt(format!(
-            "micro asset alt text {trimmed:?} holds control characters"
+            "micro asset alt text {trimmed:?} holds a control or format character (U+{:04X})",
+            c as u32
         )));
     }
     if trimmed.chars().count() > MAX_ALT_CHARS {
@@ -575,12 +633,13 @@ pub(crate) fn check_fallback(value: &str, size: CellSize) -> Result<(), MicroErr
             "micro asset fallback is empty".to_string(),
         ));
     }
-    if value
-        .chars()
-        .any(|c| c.is_whitespace() || c.is_control() || crate::render::is_sentinel(c))
+    if crate::text::forbidden(value).is_some()
+        || value
+            .chars()
+            .any(|c| c.is_whitespace() || crate::render::is_sentinel(c))
     {
         return Err(MicroError::InvalidFallback(format!(
-            "micro asset fallback {value:?} holds whitespace or control characters"
+            "micro asset fallback {value:?} holds whitespace, control or format characters"
         )));
     }
     let width = cell_len(value);

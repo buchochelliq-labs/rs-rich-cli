@@ -96,6 +96,38 @@ impl InstallDir {
         self.lockfile()?.verify(&self.root, id)
     }
 
+    /// The installed micro packs' files, for a host's micro registry
+    /// (rs-rich-micro's `MicroRoots::packs`), so packs installed with
+    /// `rich plugin install` load wherever micro assets do: every
+    /// micro-pack entry of the lockfile, in id order, whose file still
+    /// matches it. An entry whose file is missing or changed is left out
+    /// (`rich plugin verify` names it); a missing lockfile is none.
+    ///
+    /// This crate keeps no other state: a host that can disable packages
+    /// (rs-rich-cli does, in its own state file) filters these itself.
+    ///
+    /// ```
+    /// use rich_marketplace::{InstallDir, LockfileError};
+    ///
+    /// # let root = std::env::temp_dir().join(format!("rich-marketplace-doc-packs-{}", std::process::id()));
+    /// let dir = InstallDir::new(&root);
+    /// assert!(dir.micro_packs()?.is_empty());
+    /// # Ok::<(), LockfileError>(())
+    /// ```
+    pub fn micro_packs(&self) -> Result<Vec<PathBuf>, LockfileError> {
+        let lockfile = self.lockfile()?;
+        let mut entries: Vec<&LockEntry> = lockfile
+            .entries()
+            .filter(|entry| entry.kind() == Kind::MicroPack)
+            .collect();
+        entries.sort_by(|a, b| a.id().cmp(b.id()));
+        Ok(entries
+            .into_iter()
+            .filter(|entry| entry.verify(&self.root).is_ok())
+            .map(|entry| entry.file(&self.root))
+            .collect())
+    }
+
     /// Remove an installed package: its lockfile entry, then its file.
     pub fn remove(&self, id: &str) -> Result<LockEntry, LockfileError> {
         let mut lockfile = self.lockfile()?;

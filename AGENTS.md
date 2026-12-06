@@ -36,7 +36,8 @@ rich-cli ──▶ rich-diagram                          (`rich dot`, ```dot fen
              rich-lumis   ──▶ rich-plugin-api      (a plugin crate: the lumis/tree-sitter highlighter)
              rich-record  ──▶ rich-ext ──▶ rich    (tapes: `rich record`; PTY, VT emulator, renderers)
 rich-cli ──▶ rich-interact ──▶ rich-ext ──▶ rich   (interactive components: session, event loop, viewport;
-                                                 `rich choose`/`filter`/`input`/`pager`/`explore`/…)
+                  └ ─ ▶ rich-micro              `rich choose`/`filter`/`input`/`pager`/`explore`/…; micro assets
+                                                 behind its `micro` feature: the asset picker, status items)
 rich-cli ──▶ rich-micro ──▶ rich-ext ──▶ rich      (micro assets: model, `.richmicro` packages, layered
                  ├──▶ rich-plugin-api   registry, `:micro:name:` markup, terminal graphics;
                  └──▶ rich-art          `rich micro`, behind the CLI's `art` feature)

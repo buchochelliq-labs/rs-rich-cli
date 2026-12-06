@@ -119,26 +119,27 @@ impl PackageSpec {
         for alias in &self.aliases {
             asset = asset.with_alias(alias)?;
         }
-        for (key, value) in [
-            ("version", &self.version),
-            ("license", &self.license),
-            ("author", &self.author),
-        ] {
-            if value
-                .as_deref()
-                .is_some_and(|value| value.chars().any(char::is_control))
-            {
-                return Err(MicroError::Manifest(format!(
-                    "the {key} holds control characters"
-                )));
-            }
+        if let Some(version) = &self.version {
+            asset = asset.with_version(version)?;
+        }
+        if let Some(license) = &self.license {
+            asset = asset.with_license(license)?;
+        }
+        if let Some(author) = &self.author {
+            asset.with_author(author)?;
         }
         Ok(())
     }
 
     /// The manifest for `processed`, its files named as [`write_package`]
-    /// names them.
-    pub fn manifest(&self, processed: &Processed) -> Value {
+    /// names them: `manifest.json`'s bytes (pretty-printed JSON, schema
+    /// [`SCHEMA_VERSION`]), as [`write_package`] writes them.
+    pub fn manifest(&self, processed: &Processed) -> Vec<u8> {
+        serde_json::to_vec_pretty(&self.manifest_value(processed))
+            .expect("a JSON object of strings always serializes")
+    }
+
+    fn manifest_value(&self, processed: &Processed) -> Value {
         let mut map = Map::new();
         map.insert("schema_version".into(), json!(SCHEMA_VERSION));
         map.insert("name".into(), json!(self.name));
@@ -198,9 +199,10 @@ pub fn package_files(
     processed: &Processed,
 ) -> Result<Vec<(&'static str, Vec<u8>)>, MicroError> {
     spec.check(processed)?;
-    let manifest = serde_json::to_vec_pretty(&spec.manifest(processed))
-        .map_err(|e| MicroError::Manifest(e.to_string()))?;
-    let mut files = vec![(MANIFEST, manifest), (STATIC, processed.png()?)];
+    let mut files = vec![
+        (MANIFEST, spec.manifest(processed)),
+        (STATIC, processed.png()?),
+    ];
     if let Some(gif) = processed.gif()? {
         files.push((ANIMATION, gif));
     }

@@ -353,6 +353,31 @@ fn kitty_ids_are_released_when_a_view_closes() {
     assert!(graphics.kitty_ids().is_empty(), "no leaked Kitty ids");
 }
 
+#[test]
+fn kitty_ids_are_shared_with_rs_rich_art() {
+    // Ids held elsewhere in the process (rs-rich-art's pictures, another
+    // session) are never given to a micro asset, and two sessions never
+    // share one (#955 item 11).
+    let held: Vec<_> = (0..4)
+        .map(|_| rich_art::kitty::reserve_for(true).unwrap())
+        .collect();
+    let registry = registry();
+    let console = terminal(40);
+    let text = text(&console, &registry, "a :micro:check: b");
+    let one = graphics(MicroMode::Kitty);
+    let two = graphics(MicroMode::Kitty);
+    print(&console, &one.view(By(&text)));
+    print(&console, &two.view(By(&text)));
+    let (a, b) = (one.kitty_ids()[0], two.kitty_ids()[0]);
+    assert_ne!(a, b);
+    for lease in &held {
+        assert!(lease.id() != a && lease.id() != b);
+    }
+    // Closing frees the id.
+    one.close();
+    assert!(one.kitty_ids().is_empty());
+}
+
 // ---- iTerm2 (#575) and inline Sixel (#576) ----------------------------------
 
 #[test]
