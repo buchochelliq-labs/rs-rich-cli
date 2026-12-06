@@ -31,6 +31,11 @@ include = [
 [lints]
 workspace = true
 
+[package.metadata.docs.rs]
+# No feature: `avif` links libdav1d (docs.rs has none) and adds no API, and
+# `__fake-engine` is test-only.
+rustdoc-args = ["--cfg", "docsrs"]
+
 [[bin]]
 name = "noctiluca"
 path = "src/main.rs"

@@ -56,7 +56,7 @@ With one session running, `--session` can be left out.
 | `info` | The session: pid, address, title, loading, whether the page is read (`ready`), the view, read-only | no |
 | `snapshot [--reader]` | The page as text, every usable control marked `[ID]` where it is, and (with `--json`) the controls listed with their roles, names, values and links | no |
 | `find TEXT…` | The rows of the projection that hold TEXT | no |
-| `open URL` | Open an address, a keyword or a search, as the address bar would | yes |
+| `open URL` | Open an `http`, `https` or `about:` address, a keyword or a search, as the address bar would (other schemes need `[agent] schemes`) | yes |
 | `click ID\|NAME` | Click a link, a button or a box by its id from a snapshot, or by its name; a field gets the focus | yes |
 | `type [--into ID\|NAME] TEXT…` | Replace a field's value (with `--into`), or type where the page's focus is | yes |
 | `key KEYS` | Press keys in the page: `enter`, `tab`, `ctrl+a`, several with spaces | yes |
@@ -99,25 +99,52 @@ take a new snapshot. A disabled control has no id in the text and cannot
 be clicked. An action that the page refuses (the control went, or changed
 meaning) says so in the browser's status bar, as it would for a person.
 
+The protocol under these commands (one JSON line in, one out) is written
+down in [the control socket protocol](../../formats/noctiluca-control.md),
+for clients of your own. It is versioned: `info` says `"protocol": 1`.
+Only a snapshot's `[ID]` marks are promised, not the layout around them.
+
+### What `open` takes
+
+From a script or an agent, `open` takes `http`, `https` and `about:`
+addresses, keywords and searches. A `file:`, `chrome:`, `view-source:`,
+`javascript:` or `data:` address is refused, so a page that steers an
+agent cannot make it read your files through Chrome. To allow a scheme,
+name it in [the config](config.md#agent):
+
+```toml
+[agent]
+schemes = ["file"]
+```
+
+The address bar is not limited so: what you type is yours.
+
 ## Sending an element to an agent: `Ctrl+G`
 
 `Ctrl+G` (`agent.send`) shows the link hints; the hint you type sends that
 element to your agent instead of following it: its role, name, link and
-value, and the page's address and title:
+value, and the page's address and title, on one line:
 
 ```text
-[Noctiluca] link "Pricing" -> https://example.com/pricing
-on https://example.com/ (Example)
+Noctiluca: link 'Pricing' -> 'https://example.com/pricing' on 'https://example.com/' ('Example')
 ```
+
+Each field the page wrote is in single quotes (a `'` in it written
+`'\''`), so a shell reads it as a literal word with nothing expanded, and
+any invisible character left in it shows as `\u{…}`. The line has no line
+end.
 
 Where it goes is `[agent] send` in [the config](config.md#agent):
 
 - `clipboard` (the default): the clipboard, for you to paste into the
   agent;
-- `pane`: typed into the pane beside this one, through the terminal's API
-  (tmux, WezTerm, kitty with remote control, or a terminal with
+- `pane`: pasted into the pane beside this one, through the terminal's
+  API (tmux, WezTerm, kitty with remote control, or a terminal with
   terminal-browser's socket), which suits `noctiluca --split right` beside
-  an agent. No Enter is pressed: you read it and send it;
+  an agent. It is sent as a bracketed paste where the terminal can (tmux's
+  `paste-buffer -p`, kitty's `--bracketed-paste`, WezTerm's `send-text`),
+  so a program that asks for bracketed pastes reads it as pasted text. No
+  Enter is pressed: you read it and send it;
 - `pane:ID`: typed into that pane (tmux's `%3`, WezTerm's `12`).
 
 When the pane cannot be reached, it is copied to the clipboard instead,
@@ -154,8 +181,14 @@ and a toast says why.
 What it does not protect against:
 
 - **Pages talk to your agent.** A snapshot is the page's own text, cleaned
-  of control characters but not of meaning. A page can write instructions
-  meant for an agent; an agent should treat it as data, not orders.
+  of control characters and invisible characters but not of meaning. A
+  page can write instructions meant for an agent, in plain sight; an agent
+  should treat it as data, not orders. What a page cannot do is hide them
+  from you: invisible characters are dropped, and any format character
+  left shows as `\u{…}`.
+- **An agent with a write session browses as you.** It can open any web
+  address and click what you could. Local files and Chrome's own pages
+  are refused unless `[agent] schemes` names their scheme.
 - **A kept profile is signed in.** With `--profile` an agent acts on your
   signed-in sites; Noctiluca says so when it starts. Use `--read-only` to
   let it read only.

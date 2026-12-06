@@ -33,8 +33,10 @@ rich-record = { package = "rs-rich-record", path = "../crates/rich-record" }
 # Key names, keymap overrides, dates and time zones (no terminal is
 # opened).
 rich-interact = { package = "rs-rich-interact", path = "../crates/rich-interact", default-features = false }
-# The terminal host client's reply parser (Noctiluca's `host`, #820), and
-# nothing that opens a socket.
+# Noctiluca's terminal host client's reply parser (`host`, #820), its page
+# model from a snapshot, its config and bookmarks, and its control
+# requests (#961 item 17), through its `__private` module; nothing that
+# opens a socket or starts a browser.
 noctiluca = { path = "../crates/noctiluca" }
 # Only the input decoder: no server, so no PTYs or sockets.
 rich-web = { package = "rs-rich-web", path = "../crates/rich-web", default-features = false }
@@ -194,6 +196,27 @@ bench = false
 [[bin]]
 name = "terminal_host"
 path = "fuzz_targets/terminal_host.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "noctiluca_model"
+path = "fuzz_targets/noctiluca_model.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "noctiluca_files"
+path = "fuzz_targets/noctiluca_files.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "noctiluca_control"
+path = "fuzz_targets/noctiluca_control.rs"
 test = false
 doc = false
 bench = false

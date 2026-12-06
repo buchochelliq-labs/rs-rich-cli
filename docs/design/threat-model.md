@@ -369,6 +369,9 @@ the pixel view.
 |---|---|---|---|
 | T | Page text drives the terminal (escape sequences) or styles itself with rich markup | C0, C1 and DEL removed from everything a page says, and square brackets shown as text, never read as markup ([`clean.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/noctiluca/src/clean.rs); [page text is cleaned](../guide/noctiluca/privacy.md#page-text-is-cleaned)) | documented |
 | S | Text reads in a false order (`exe.png` for `gnp.exe`), or a host is confusable | Bidirectional overrides, embeddings, isolates and marks removed; the real host shown, punycode for confusable names ([browser design](browser.md#security)) | documented |
+| S, I | Text the user cannot see (zero-width and other invisible format characters, tag characters) hides words in a name or reaches an agent unseen | Page text drops every character rs-rich-ext's `control_picture` lists, the Mongolian vowel separator, and tag characters outside a subdivision flag; the joiners stay. Socket replies and Ctrl+G's line show any format character left as `\u{…}` (`clean::visible`) (0.1.0, #961) | verified (tests: every code point below U+30000 and the tag block, the socket's replies) |
+| T | Ctrl+G's text acts as keys in the pane it is sent to (a line end, an escape, shell expansion) | One line, every control character a space, each page field single-quoted; sent as a bracketed paste (tmux `set-buffer` + `paste-buffer -p`, kitty `--stdin --bracketed-paste=auto`, so no escape is read in it, WezTerm's `send-text`); `send = "pane"` is opt-in (0.1.0, #961) | verified (tests per adapter; tmux live), unverified (kitty and WezTerm live) |
+| D | A page holds unbounded memory or time through its size | One DevTools message is at most 256 MiB (rs-rich-embed); the model keeps 20,000 blocks, 20,000 controls and 2,000 media, then marks the page truncated; `bookmarks.toml` is read up to 4 MiB and 10,000 bookmarks, `config.toml` up to 1 MiB; the crate docs' `# Limits` (0.1.0, #961) | verified (tests) |
 | E | Page script reaches Noctiluca's process | No page script runs there; the page is read by two DevTools calls it cannot observe; Noctiluca's one script runs in an isolated world and reports only "something changed" | documented |
 | E | Chrome's sandbox is turned off | Every switch that turns any part of it off (`--no-sandbox`, `--disable-*sandbox*`, `--single-process`, `--no-zygote`, `--in-process-gpu`, any spelling), and a `--disable-features` or `--enable-features` list that names a sandbox, is dropped, even from `unchecked_args`, so Noctiluca cannot run as root ([`chrome.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/rich-embed/src/chrome.rs), `turns_sandbox_off`, `never_passed`) | verified |
 | E | A caller's switch weakens the browser otherwise (`--disable-web-security`, `--allow-file-access-from-files`, `--load-extension`) | `ChromeEngine::args` passes only switches on `ALLOWED_SWITCHES` (language, proxy, resolver, user agent, scale, …; Noctiluca's five tunnel switches are on it); anything else needs `unchecked_args`, documented as the app's to answer for (0.1.0, #959) | verified (tests) |
@@ -376,9 +379,12 @@ the pixel view.
 | E | An app's DevTools call changes the engine's own state under it (the screencast, the viewport, downloads, history) | `DevTools::call` refuses the reserved methods with `DevToolsError::Reserved`; the list is in `DevTools`'s docs (0.1.0, #959) | verified (tests) |
 | D | A page makes the app hold unbounded memory through DevTools | One message is at most 256 MiB on the pipe and on the WebSocket alike; a larger one ends the connection. A `listen` channel holds 4,096 events and counts what it drops. Screencast frames are JPEG only, decoded within the size asked for (0.1.0, #959) | verified (tests) |
 | I | Cookies and storage outlive the run, or other users read them | A new temporary profile per run, mode 700, removed on quit, signals and panics; a kept profile is opt-in (`--profile NAME`), private, under the data directory ([the browser profile](../guide/noctiluca/privacy.md#the-browser-profile)); an existing kept profile or quarantine directory that is not the user's, or that others can enter, is refused (0.1.0, #959: `check_private`) | verified (mode, creation, the refusal), documented (removal) |
-| T | A page writes files through downloads | Downloads are denied (`Browser.setDownloadBehavior`); Noctiluca sets no quarantine ([`main.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/noctiluca/src/main.rs)) | verified |
+| T | A page writes files through downloads | Downloads are denied (`Browser.setDownloadBehavior`); Noctiluca sets no quarantine, and its library has no option to (`ChromeOptions` has no quarantine since 0.1.0, #961) | verified |
+| E | A library caller weakens the browser without knowing it | `ChromeOptions` has no switch list, no quarantine and no DevTools handle in its API (0.1.0, #961): only the binary's `--ssh` adds switches, all on rs-rich-embed's list | verified (API snapshot) |
+| I | A kept profile lands in a directory other users share | `--profile` with no data directory (no `HOME`, no absolute `XDG_DATA_HOME`) is refused rather than placed in the temporary directory; an existing profile directory that is not the user's, or that others can enter, is refused by rs-rich-embed (0.1.0, #959 and #961) | verified (tests) |
 | I | Password fields reach the screen, the model or `--dump` | Never read; shown as a fixed mask; the change-watcher leaves them out | documented |
 | E | A page navigates to `file://` or `chrome://` | Links are followed by clicking them in the page, so Chrome's own rules apply; only the user's address bar and bookmarks call `Page.navigate` directly | verified (link path), unverified (Chrome's behaviour for every scheme) |
+| I | A script or an agent, steered by page text, opens local files through the control socket | The socket's `open` takes `http`, `https`, `about:`, keywords and searches; another scheme needs `[agent] schemes` (0.1.0, #961); `--read-only` refuses `open` | verified (tests) |
 | I | Noctiluca phones home | No telemetry, update check or account; searches go to the configured engine | documented |
 | E | `--ssh`'s host is read as an ssh option (`-oProxyCommand=…` runs a command) | A host starting with `-`, or with spaces or control characters, is refused; the host goes after `--`; the user's own options only through `--ssh-arg` ([`ssh.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/noctiluca/src/ssh.rs), `check_host`) | verified |
 | I | `--ssh`'s tunnel is reachable from the network | `-D 127.0.0.1:PORT`: loopback only, whatever `GatewayPorts` says; nothing listens on any other address | verified (arguments) |
@@ -415,8 +421,8 @@ the pixel view.
     without a password store); the decision is the same DACL check.
     **verified** (anonymous logon), unverified (a second account).
   - **Page text reaches the agent.** A snapshot is the page's own text,
-    cleaned of control characters but not of meaning, so a page can write
-    instructions aimed at an agent. The agent must treat it as data. With
+    cleaned of control and invisible characters but not of meaning, so a
+    page can write instructions aimed at an agent, in plain sight. The agent must treat it as data. With
     a kept profile, a session that is not read-only lets an agent act
     signed in; Noctiluca prints a note when both are on. **gap** (medium):
     consider refusing control with a kept profile unless the user says so.
@@ -446,10 +452,11 @@ the pixel view.
     another user's, is refused; a reply is read up to 1 MB with a 5 s
     timeout, and parsed by serde_json; the reply and its panes have a
     fuzz target (`terminal_host`). **verified**.
-  - **Who calls it:** Noctiluca only for `--split`, which runs its own
-    binary with the user's own command line. `send_text` is for #816's
-    "send to agent", and must stay a user's action, never driven by page
-    text. **to review with #816**.
+  - **Who calls it:** Noctiluca for `--split`, which runs its own binary
+    with the user's own command line, and for Ctrl+G's "send to agent"
+    (`send = "pane"`, opt-in), a user's action whose content is the
+    page's: one line, quoted, a bracketed paste (the row above). Reviewed
+    in 0.1.0 (#961). **verified** (tests per adapter).
   - **`TERMINAL_BROWSER_TERMINAL_SOCKET` and `TMUX` come from the
     environment:** whoever sets them already runs as the user.
     **accepted**.

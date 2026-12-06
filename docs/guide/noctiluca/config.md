@@ -5,17 +5,30 @@ directory.
 
 | System | The file |
 |---|---|
-| Linux and other Unix | `$XDG_CONFIG_HOME/noctiluca/config.toml`, else `~/.config/noctiluca/config.toml` |
+| Linux and other Unix | `~/.config/noctiluca/config.toml` |
 | macOS | `~/Library/Application Support/noctiluca/config.toml` |
 | Windows | `%APPDATA%\noctiluca\config.toml` |
 
+An absolute `XDG_CONFIG_HOME` moves it to `$XDG_CONFIG_HOME/noctiluca`
+on every system (a relative one is ignored). On macOS and Windows, setting
+it when the old folder holds files and the new one does not exist yet
+reads the old folder that once and says where to move it.
+
 `--config PATH` reads another file. With no file, Noctiluca uses its
-defaults; a file named with `--config` must exist.
+defaults; a file named with `--config` must exist. A file over 1 MiB is
+refused.
 
 A TOML syntax error stops Noctiluca with the line. Anything else it does
-not understand (an unknown table or key, a value of the wrong kind) is a
-warning, never an error, so an old config still opens. The first warnings
-show on the status line when it starts; `noctiluca keys` prints them all.
+not understand (an unknown table or key, a value of the wrong kind or an
+unknown value) is a warning, never an error, and keeps the default, so an
+old config still opens. The first warnings show on the status line when it
+starts; `noctiluca keys` prints them all.
+
+**The format is a promise.** Every table, key and value on this page
+keeps its meaning in every Noctiluca 1.x; new ones come in minors. A
+config written for 0.1 (the crate's
+[`tests/formats/config-1.toml`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/noctiluca/tests/formats/config-1.toml))
+loads with no warning in every 1.x, and so does the sample.
 
 The crate has a documented sample with every table,
 [`config.sample.toml`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/noctiluca/config.sample.toml).
@@ -133,6 +146,7 @@ sends. See [Scripts and coding agents](agents.md).
 | `control` | boolean | `false` | Listen on the control socket, as `--control` does (a named pipe on Windows) |
 | `read_only` | boolean | `false` | When listening, refuse every action that changes anything, as `--read-only` does |
 | `send` | `"clipboard"`, `"pane"` or `"pane:ID"` | `"clipboard"` | Where `Ctrl+G` sends the element you pick: the clipboard, the pane beside this one, or a pane by its id, through the terminal's API |
+| `schemes` | list of scheme names | `[]` | Address schemes the control socket's `open` takes beyond `http`, `https` and `about:` (`["file"]` lets an agent open local files). The address bar is not limited so |
 
 ## `[site."…"]`: per-site settings
 
@@ -173,10 +187,48 @@ writes these lines for you, keeping the file's comments and layout. See
 
 ## Other files
 
-Noctiluca keeps its data in its data directory: `$XDG_DATA_HOME/noctiluca`
-(else `~/.local/share/noctiluca`) on Linux, `~/Library/Application
-Support/noctiluca` on macOS, `%LOCALAPPDATA%\noctiluca` on Windows.
+Noctiluca keeps its data in its data directory: `~/.local/share/noctiluca`
+on Linux, `~/Library/Application Support/noctiluca` on macOS,
+`%LOCALAPPDATA%\noctiluca` on Windows. An absolute `XDG_DATA_HOME` moves
+it to `$XDG_DATA_HOME/noctiluca` on every system, as above.
 
 - `bookmarks.toml`: your [bookmarks](reading.md#bookmarks), written only
   when you add or remove one.
 - `profiles/NAME/`: a [kept profile](privacy.md#the-browser-profile).
+
+### `bookmarks.toml`
+
+```toml
+[[bookmark]]
+url = "https://docs.rs/{}"
+title = "docs.rs"
+keyword = "d"
+```
+
+One `[[bookmark]]` per bookmark: its `url`, its `title`, and an optional
+`keyword` (typed in the address bar, it opens the bookmark; with `{}` in
+the address, the words after it fill it in). An entry with no `url` is
+skipped and unknown keys are ignored. The file is at most 4 MiB, and
+10,000 bookmarks are kept. Like the config, the format holds for every
+1.x: a file written by 0.1
+([`tests/formats/bookmarks-1.toml`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/noctiluca/tests/formats/bookmarks-1.toml))
+loads in every 1.x.
+
+## Environment
+
+These variables are read, and keep their meaning in every 1.x:
+
+| Variable | What it does |
+|---|---|
+| `RICH_EMBED_CHROME` | The browser to run, when `--chrome` names none |
+| `NOCTILUCA_TRACE` | A file to write timings to (timings only: no address, no page text) |
+| `XDG_CONFIG_HOME`, `XDG_DATA_HOME` | Where the config and the data directory are, when absolute (above) |
+| `HOME`, `APPDATA`, `LOCALAPPDATA` | The bases of the default places |
+| `XDG_RUNTIME_DIR` | Where the [control socket](agents.md) is made |
+| `TMUX`, `TMUX_PANE`, `ZELLIJ`, `WEZTERM_PANE`, `KITTY_WINDOW_ID`, `TERMINAL_BROWSER_TERMINAL_SOCKET` | The terminal's API, for `--split` and `Ctrl+G` |
+| `SSH_CONNECTION`, `SSH_TTY` | Run over SSH: sound off, and pictures in a smaller budget, by default |
+| `COLORFGBG` | The terminal's background, for the default colours |
+| `COLUMNS`, `LINES` | The first page size, before the terminal answers |
+
+`NOCTILUCA_FAKE_ENGINE` and `NOCTILUCA_MEASURE_PROTOCOL` are for
+Noctiluca's own tests and not promised.

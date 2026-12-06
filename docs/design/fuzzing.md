@@ -42,7 +42,10 @@ bounds are in `fuzz/src/lib.rs`.
 | `marketplace_artifact` | rs-rich-marketplace | a micro pack's zip and `pack.json`, a theme file, a WASM header |
 | `plugin_manifest` | rs-rich-plugin-api | the ABI's manifest text; one that parses must read back the same after `to_manifest` |
 | `plugin_wasm` | rs-rich-ext | a WASM plugin loaded with the default limits (fuel cut to 5 million per call), each capability called |
-| `terminal_host` | noctiluca | the terminal host client's reply parser (`host::parse_reply`), then a reply's panes (`host::panes_of`) |
+| `terminal_host` | noctiluca | the terminal host client's reply parser (`host::parse_reply`), then a reply's panes (`host::panes_of`), through `__private` |
+| `noctiluca_model` | noctiluca | a page's snapshot (`{"dom": …, "ax": …}`) read into the model (`model::build`, `build_source`), then its text, `--dump json` and `--dump ax`, and the control socket's snapshot at a width the input picks |
+| `noctiluca_files` | noctiluca | `config.toml` (`Config::parse`, then the address bar on a word of it) or `bookmarks.toml` (the bookmarks reader, then each keyword expanded) |
+| `noctiluca_control` | noctiluca | a control socket request line (`Request::parse`), its `open` address checked as the socket checks it, the reply made visible (`visible_json`), and `noctiluca action`'s words (`parse_action`) |
 | `interact_keys` | rs-rich-interact | key names (`Key::parse`, then the canonical name read back), `keymap::try_keys` and `keymap::Overrides::parse` |
 | `interact_dates` | rs-rich-interact | `dates::parse`, `parse_with` and `parse_date` against a fixed now, and the `FromStr` of `Date`, `Time` and `DateTime` |
 | `interact_zone` | rs-rich-interact | `Zone::tzif` and `Zone::posix`, then offsets at moments across and beyond the years a `Date` holds |
