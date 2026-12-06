@@ -11,23 +11,25 @@
 //! does. Behind the `frames` feature.
 //!
 //! ```
-//! use rich_art::image::{Rgba, RgbaImage};
+//! use rich_art::Raster;
 //! use rich_art::tiles::Tiler;
 //!
 //! // 16 x 8 cells in tiles of 8 x 4 cells: four tiles.
 //! let mut tiler = Tiler::new(8, 4);
-//! let mut frame = RgbaImage::from_pixel(160, 80, Rgba([255, 255, 255, 255]));
+//! let frame = Raster::filled(160, 80, [255, 255, 255, 255]);
 //! assert_eq!(tiler.update(&frame, 16, 8).len(), 4);
 //! // The same frame again: nothing changed.
 //! assert!(tiler.update(&frame, 16, 8).is_empty());
 //! // One pixel in the bottom right changes one tile.
-//! frame.put_pixel(150, 70, Rgba([0, 0, 0, 255]));
-//! assert_eq!(tiler.update(&frame, 16, 8), [3]);
+//! let changed = Raster::from_fn(160, 80, |x, y| {
+//!     if (x, y) == (150, 70) { [0, 0, 0, 255] } else { [255, 255, 255, 255] }
+//! });
+//! assert_eq!(tiler.update(&changed, 16, 8), [3]);
 //! ```
 
 use std::hash::{Hash, Hasher};
 
-use image::{DynamicImage, RgbaImage, imageops::FilterType};
+use image::{RgbaImage, imageops::FilterType};
 
 use crate::graphics::CellPixels;
 use crate::picture::{Pacer, Picture, Pixels};
@@ -96,15 +98,18 @@ impl Tiler {
     /// those cells (at [`CellPixels::DEFAULT`]) and cut into tiles. The
     /// indices of the tiles that changed, in order: all of them when the
     /// size in cells changed.
-    pub fn update(&mut self, frame: &RgbaImage, cols: usize, rows: usize) -> Vec<usize> {
+    pub fn update(&mut self, frame: &crate::Raster, cols: usize, rows: usize) -> Vec<usize> {
         let (cols, rows) = (cols.max(1), rows.max(1));
         let cell = CellPixels::DEFAULT;
         let (width, height) = cell.span(cols, rows);
+        let rgba;
         let fitted;
         let frame = if frame.dimensions() == (width, height) {
-            frame
+            rgba = frame.rgba8();
+            &*rgba
         } else {
-            fitted = DynamicImage::ImageRgba8(frame.clone())
+            fitted = frame
+                .dynamic()
                 .resize_exact(width, height, FilterType::Triangle)
                 .to_rgba8();
             &fitted
@@ -123,7 +128,7 @@ impl Tiler {
                     self.tile_cols.min(cols - col),
                     self.tile_rows.min(rows - row),
                 );
-                let (x, y) = (col as u32 * cell.width, row as u32 * cell.height);
+                let (x, y) = (col as u32 * cell.width(), row as u32 * cell.height());
                 let (w, h) = cell.span(tile_cols, tile_rows);
                 let pixels = image::imageops::crop_imm(frame, x, y, w, h).to_image();
                 let hash = hash_of(&pixels);
@@ -201,7 +206,7 @@ mod tests {
         let mut tiler = Tiler::new(8, 4);
         // 20 x 10 cells: three columns of tiles (8, 8, 4) and three rows
         // (4, 4, 2).
-        let changed = tiler.update(&white(160, 160), 20, 10);
+        let changed = tiler.update(&crate::Raster::from_rgba8(white(160, 160).clone()), 20, 10);
         assert_eq!(changed.len(), 9);
         let last = &tiler.tiles()[8];
         assert_eq!((last.col, last.row, last.cols, last.rows), (16, 8, 4, 2));
@@ -211,7 +216,7 @@ mod tests {
     fn one_changed_tile_is_one_new_picture_and_one_upload() {
         let mut tiler = Tiler::new(8, 4);
         let mut frame = white(128, 128);
-        tiler.update(&frame, 16, 8);
+        tiler.update(&crate::Raster::from_rgba8(frame.clone()), 16, 8);
         let before: Vec<(u32, u32)> = tiler
             .tiles()
             .iter()
@@ -221,7 +226,7 @@ mod tests {
         for x in 70..74 {
             frame.put_pixel(x, 10, Rgba([200, 0, 0, 255]));
         }
-        let changed = tiler.update(&frame, 16, 8);
+        let changed = tiler.update(&crate::Raster::from_rgba8(frame.clone()), 16, 8);
         assert_eq!(changed, [1]);
         let after: Vec<(u32, u32)> = tiler
             .tiles()
@@ -240,8 +245,18 @@ mod tests {
     #[test]
     fn a_new_size_sends_every_tile_again() {
         let mut tiler = Tiler::default();
-        assert_eq!(tiler.update(&white(64, 64), 8, 4).len(), 1);
-        assert_eq!(tiler.update(&white(64, 64), 16, 4).len(), 2);
+        assert_eq!(
+            tiler
+                .update(&crate::Raster::from_rgba8(white(64, 64).clone()), 8, 4)
+                .len(),
+            1
+        );
+        assert_eq!(
+            tiler
+                .update(&crate::Raster::from_rgba8(white(64, 64).clone()), 16, 4)
+                .len(),
+            2
+        );
         assert_eq!(tiler.size(), (16, 4));
     }
 }

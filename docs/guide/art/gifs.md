@@ -2,7 +2,7 @@
 
 `AnimatedArt` plays an animated GIF in place in the terminal, honouring each
 frame's own delay. `Stage` plays several side by side, each on its own clock.
-Both need the `gif` feature (`cargo add rs-rich-art --features gif`).
+Both need the `animation` feature (`cargo add rs-rich-art --features animation`).
 
 Use them for a splash screen, a mascot in a demo, or to preview a GIF without
 opening a viewer. For a still picture, use [`ImageArt`](images.md) instead.
@@ -124,7 +124,7 @@ A finished animation holds its last frame while the others play on.
 
 - **Ctrl-C leaves the cursor hidden.** An interrupt ends the process without
   unwinding, so the cursor is not restored. If you install a signal handler,
-  print `rich_art::gif::show_cursor_sequence()` on the way out.
+  print `rich_art::show_cursor_sequence()` on the way out.
 - Playback blocks the calling thread for the whole animation.
 - GIFs cannot be exported to HTML or SVG as animations. `console.print(&art)`
   records the first frame.

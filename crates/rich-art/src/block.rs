@@ -33,6 +33,16 @@ const UPPER_HALF: &str = "\u{2580}";
 const LOWER_HALF: &str = "\u{2584}";
 
 /// An image drawn with half-block characters.
+///
+/// ```
+/// use rich::Console;
+/// use rich_art::{BlockArt, Raster};
+///
+/// let red = Raster::filled(8, 8, [220, 40, 40, 255]);
+/// let console = Console::builder().width(8).build();
+/// let text = console.render_to_string(&BlockArt::new(red).width(8));
+/// assert!(text.contains('▀'));
+/// ```
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub struct BlockArt {
     image: std::sync::Arc<DynamicImage>,
@@ -44,10 +54,40 @@ pub struct BlockArt {
     transparent: bool,
 }
 
+/// Its size and options, not its pixels.
+impl std::fmt::Debug for BlockArt {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BlockArt")
+            .field("size", &(self.image.width(), self.image.height()))
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("color_mode", &self.color_mode)
+            .field("dither", &self.dither)
+            .field("distance", &self.distance)
+            .field("transparent", &self.transparent)
+            .finish()
+    }
+}
+
 impl BlockArt {
     /// Half-block art of `image`, at the width it is rendered to.
-    pub fn new(image: DynamicImage) -> Self {
-        Self::from_shared(std::sync::Arc::new(image))
+    pub fn new(image: crate::Raster) -> Self {
+        Self::from_shared(image.into_shared())
+    }
+
+    /// Decode an image from bytes (PNG, JPEG, GIF, WebP, and AVIF with the
+    /// `avif` feature; an animation's first frame), within the default
+    /// [`DecodeLimits`](crate::decode::DecodeLimits).
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, crate::decode::DecodeError> {
+        Ok(Self::from_shared(crate::decode::decode_default(bytes)?))
+    }
+
+    /// Decode an image from a file, within the default
+    /// [`DecodeLimits`](crate::decode::DecodeLimits).
+    pub fn from_path(
+        path: impl AsRef<std::path::Path>,
+    ) -> Result<Self, crate::decode::DecodeError> {
+        Ok(Self::from_shared(crate::decode::open_default(path)?))
     }
 
     pub(crate) fn from_shared(image: std::sync::Arc<DynamicImage>) -> Self {
@@ -82,11 +122,6 @@ impl BlockArt {
         self
     }
 
-    /// Half-block art of the image at `path`, or the decoder's error.
-    pub fn from_path(path: impl AsRef<std::path::Path>) -> Result<Self, image::ImageError> {
-        Ok(Self::new(image::open(path)?))
-    }
-
     /// Render into this many columns instead of the console's width.
     pub fn width(mut self, width: usize) -> Self {
         self.width = Some(width);
@@ -102,7 +137,7 @@ impl BlockArt {
     }
 
     /// Columns and character rows for the available width.
-    #[cfg(any(feature = "gif", test))]
+    #[cfg(any(feature = "animation", test))]
     pub(crate) fn grid(&self, available: usize) -> (usize, usize) {
         self.grid_within(available, None)
     }
@@ -241,7 +276,10 @@ mod tests {
     #[test]
     fn two_pixel_rows_collapse_into_one_character_row() {
         // 8 wide, 8 tall -> 8 columns, 4 character rows.
-        let art = BlockArt::new(image_of(8, 8, |_, _| [10, 20, 30])).width(8);
+        let art = BlockArt::new(crate::Raster::from_dynamic(image_of(8, 8, |_, _| {
+            [10, 20, 30]
+        })))
+        .width(8);
         assert_eq!(art.grid(80), (8, 4));
     }
 
@@ -249,9 +287,9 @@ mod tests {
     fn every_cell_is_painted_with_both_colours() {
         // Top half red, bottom half blue: each cell should carry one as the
         // foreground and the other as the background, with no gaps.
-        let art = BlockArt::new(image_of(4, 4, |_, y| {
+        let art = BlockArt::new(crate::Raster::from_dynamic(image_of(4, 4, |_, y| {
             if y < 2 { [255, 0, 0] } else { [0, 0, 255] }
-        }))
+        })))
         .width(4);
         let rows = art.cells(80, None);
         assert_eq!(rows.len(), 2);
@@ -269,9 +307,11 @@ mod tests {
     #[test]
     fn a_height_cap_preserves_the_aspect_ratio() {
         // A tall image capped to 4 rows must lose width too, not squash.
-        let art = BlockArt::new(image_of(40, 200, |_, _| [1, 2, 3]))
-            .width(40)
-            .height(4);
+        let art = BlockArt::new(crate::Raster::from_dynamic(image_of(40, 200, |_, _| {
+            [1, 2, 3]
+        })))
+        .width(40)
+        .height(4);
         let (columns, rows) = art.grid(80);
         assert_eq!(rows, 4);
         assert!(
@@ -288,9 +328,9 @@ mod tests {
             .width(4)
             .no_color(false)
             .build();
-        let art = BlockArt::new(image_of(2, 2, |_, y| {
+        let art = BlockArt::new(crate::Raster::from_dynamic(image_of(2, 2, |_, y| {
             if y == 0 { [255, 0, 0] } else { [0, 0, 255] }
-        }))
+        })))
         .width(2);
         let out = console.render_to_string(&art);
         assert!(

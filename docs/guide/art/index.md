@@ -34,12 +34,16 @@ decoders:
 |---|---|---|---|
 | *(none)* | ✅ | `Figlet` banners | only `rs-rich` |
 | `image` | off | `ImageArt`, the ASCII/Braille/block/quadrant backends, `imagediff` | the `image` crate (PNG, JPEG, GIF and WebP decoders) |
-| `gif` | off | `AnimatedArt`, `Stage` (animated GIFs and WebPs) | `image` |
+| `animation` | off | `AnimatedArt`, `Stage` (animated GIFs, WebPs and APNGs) | `image` |
 | `sixel` | off | `SixelArt`, Sixel through `ImageArt` | `image` plus `icy_sixel` |
 
-`gif` and `sixel` each switch on `image`. The `image` crate is re-exported as
-`rich_art::image`, so you can build or decode pictures without adding your own
-dependency on it (and without a version mismatch).
+`animation` and `sixel` each switch on `image`. Pictures are rs-rich-art's own
+`Raster` (8-bit RGBA, cheap to clone): decode one with `Raster::decode` or
+`Raster::open`, or with caller-set limits through `rich_art::decode`, or build
+one from RGBA bytes (`Raster::from_rgba`, `Raster::from_fn`). The `image`
+crate is a private dependency, so its releases are not rs-rich-art's majors;
+the `image-interop` feature adds conversions to and from `image` 0.25's
+`DynamicImage` and `RgbaImage` for a program that already uses it.
 
 ## The backends
 
@@ -75,7 +79,7 @@ export:
 ```bash
 cargo run -p rs-rich-art --example guide_banners
 cargo run -p rs-rich-art --features image --example guide_images
-cargo run -p rs-rich-art --features gif --example guide_gifs -- --play
+cargo run -p rs-rich-art --features animation --example guide_gifs -- --play
 cargo run -p rs-rich-art --features image --example guide_image_diff
 
 # Regenerate the screenshots in docs/media/guide/

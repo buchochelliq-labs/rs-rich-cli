@@ -1,11 +1,11 @@
-#![cfg(feature = "image")]
+#![cfg(feature = "image-interop")]
 //! 0.0.10 image options: ANSI16/grayscale (#125), stretch, caps and tone
 //! adjustments (#126), and quadrant blocks (#199).
+use image::{DynamicImage, Rgb, RgbImage, Rgba, RgbaImage};
 use rich::segment::Segment;
 use rich::{Console, color::ColorSystem};
 use rich_art::{
     Dither, ImageArt, ImageArtError, ImageColorMode, ImageFit, ImageMode, ImageTransforms,
-    image::{DynamicImage, Rgb, RgbImage, Rgba, RgbaImage},
 };
 
 fn console(width: usize) -> Console {
@@ -41,7 +41,7 @@ fn ansi16_and_grayscale_emit_only_their_palettes_with_every_dither() {
     for mode in [ImageMode::Ascii, ImageMode::Blocks, ImageMode::Quadrants] {
         for dither in [Dither::None, Dither::FloydSteinberg, Dither::Bayer4x4] {
             let make = |color| {
-                ImageArt::new(gradient(9, 7))
+                ImageArt::new(rich_art::Raster::from(gradient(9, 7)))
                     .mode(mode)
                     .width(4)
                     .color(true)
@@ -79,15 +79,21 @@ fn ansi16_and_grayscale_emit_only_their_palettes_with_every_dither() {
 #[test]
 fn quantized_modes_still_reject_unsupported_backends_and_truecolor_dither() {
     for color in [ImageColorMode::Ansi16, ImageColorMode::Grayscale] {
-        let art = ImageArt::new(gradient(4, 4))
+        let art = ImageArt::new(rich_art::Raster::from(gradient(4, 4)))
             .mode(ImageMode::Braille)
             .color_mode(color);
-        assert_eq!(render(&art, 8), Err(ImageArtError::UnsupportedColorOptions));
+        assert!(matches!(
+            render(&art, 8),
+            Err(ImageArtError::UnsupportedColorOptions)
+        ));
     }
-    let art = ImageArt::new(gradient(4, 4))
+    let art = ImageArt::new(rich_art::Raster::from(gradient(4, 4)))
         .mode(ImageMode::Quadrants)
         .dither(Dither::Bayer4x4);
-    assert_eq!(render(&art, 8), Err(ImageArtError::UnsupportedColorOptions));
+    assert!(matches!(
+        render(&art, 8),
+        Err(ImageArtError::UnsupportedColorOptions)
+    ));
 }
 
 #[test]
@@ -100,7 +106,7 @@ fn unset_adjustments_and_caps_leave_output_byte_identical() {
         ImageMode::Quadrants,
     ] {
         let base = || {
-            ImageArt::new(gradient(9, 7))
+            ImageArt::new(rich_art::Raster::from(gradient(9, 7)))
                 .mode(mode)
                 .width(6)
                 .color(true)
@@ -121,7 +127,7 @@ fn stretch_fills_the_rectangle_ignoring_aspect() {
         Rgb(if x < 2 { [255, 0, 0] } else { [0, 0, 255] })
     }));
     let make = |fit| {
-        ImageArt::new(strip.clone())
+        ImageArt::new(rich_art::Raster::from(strip.clone()))
             .mode(ImageMode::Blocks)
             .width(4)
             .height(3)
@@ -145,7 +151,7 @@ fn max_width_and_height_cap_every_backend() {
         ImageMode::Braille,
         ImageMode::Quadrants,
     ] {
-        let wide = ImageArt::new(gradient(40, 10))
+        let wide = ImageArt::new(rich_art::Raster::from(gradient(40, 10)))
             .mode(mode)
             .width(30)
             .max_width(10);
@@ -156,7 +162,7 @@ fn max_width_and_height_cap_every_backend() {
         );
 
         // A tall image capped at 4 rows narrows rather than squashing.
-        let tall = ImageArt::new(gradient(10, 80))
+        let tall = ImageArt::new(rich_art::Raster::from(gradient(10, 80)))
             .mode(mode)
             .width(20)
             .max_height(4);
@@ -165,7 +171,7 @@ fn max_width_and_height_cap_every_backend() {
         assert!(out[0].chars().count() < 20, "{mode:?} {out:?}");
     }
     // With fitting, the caps clamp the rectangle.
-    let fitted = ImageArt::new(gradient(8, 8))
+    let fitted = ImageArt::new(rich_art::Raster::from(gradient(8, 8)))
         .mode(ImageMode::Blocks)
         .width(12)
         .height(6)
@@ -180,32 +186,26 @@ fn max_width_and_height_cap_every_backend() {
 fn tone_adjustments_change_output_and_invalid_values_are_errors() {
     let c = console(8);
     let make = |t| {
-        ImageArt::new(gradient(6, 4))
+        ImageArt::new(rich_art::Raster::from(gradient(6, 4)))
             .mode(ImageMode::Blocks)
             .width(3)
             .transforms(t)
     };
     let base = c.render_to_string(&make(ImageTransforms::default()));
-    let dark = c.render_to_string(&make(ImageTransforms {
-        brightness: 0.0,
-        ..Default::default()
-    }));
+    let dark = c.render_to_string(&make(ImageTransforms::default().brightness(0.0)));
     assert_ne!(base, dark);
     assert!(
         dark.contains("38;2;0;0;0") && !dark.contains("38;2;0;0;123"),
         "{dark:?}"
     );
     for t in [
-        ImageTransforms {
-            gamma: 0.0,
-            ..Default::default()
-        },
-        ImageTransforms {
-            contrast: -1.0,
-            ..Default::default()
-        },
+        ImageTransforms::default().gamma(0.0),
+        ImageTransforms::default().contrast(-1.0),
     ] {
-        assert_eq!(render(&make(t), 8), Err(ImageArtError::InvalidAdjustment));
+        assert!(matches!(
+            render(&make(t), 8),
+            Err(ImageArtError::InvalidAdjustment)
+        ));
     }
 }
 
@@ -219,7 +219,9 @@ fn quadrants_split_cells_and_handle_odd_sizes_and_transparency() {
             [0, 0, 255]
         })
     }));
-    let art = ImageArt::new(checker).mode(ImageMode::Quadrants).width(1);
+    let art = ImageArt::new(rich_art::Raster::from(checker))
+        .mode(ImageMode::Quadrants)
+        .width(1);
     let segments = render(&art, 4).unwrap();
     assert_eq!(rows(&segments), ["▚"]);
     let out = console(4).render_to_string(&art);
@@ -232,12 +234,14 @@ fn quadrants_split_cells_and_handle_odd_sizes_and_transparency() {
     let halves = DynamicImage::ImageRgb8(RgbImage::from_fn(4, 2, |x, _| {
         Rgb(if x < 2 { [255, 0, 0] } else { [0, 0, 255] })
     }));
-    let art = ImageArt::new(halves).mode(ImageMode::Quadrants).width(2);
+    let art = ImageArt::new(rich_art::Raster::from(halves))
+        .mode(ImageMode::Quadrants)
+        .width(2);
     assert_eq!(rows(&render(&art, 4).unwrap()), ["██"]);
 
     // Odd source sizes still give a full, rectangular grid.
     for (w, h, cols) in [(3, 3, 3), (5, 7, 5), (1, 9, 1), (7, 1, 7)] {
-        let art = ImageArt::new(gradient(w, h))
+        let art = ImageArt::new(rich_art::Raster::from(gradient(w, h)))
             .mode(ImageMode::Quadrants)
             .width(cols);
         let out = rows(&render(&art, 20).unwrap());
@@ -250,7 +254,9 @@ fn quadrants_split_cells_and_handle_odd_sizes_and_transparency() {
 
     // Transparency composites onto black, like half blocks.
     let clear = DynamicImage::ImageRgba8(RgbaImage::from_pixel(4, 4, Rgba([255, 255, 255, 0])));
-    let art = ImageArt::new(clear).mode(ImageMode::Quadrants).width(2);
+    let art = ImageArt::new(rich_art::Raster::from(clear))
+        .mode(ImageMode::Quadrants)
+        .width(2);
     let out = console(4).render_to_string(&art);
     assert!(
         out.contains("38;2;0;0;0") && !out.contains("255;255;255"),
@@ -258,7 +264,7 @@ fn quadrants_split_cells_and_handle_odd_sizes_and_transparency() {
     );
 
     // A fitted quadrant raster keeps the cell grid of the other backends.
-    let fitted = ImageArt::new(gradient(9, 5))
+    let fitted = ImageArt::new(rich_art::Raster::from(gradient(9, 5)))
         .mode(ImageMode::Quadrants)
         .width(5)
         .height(3)

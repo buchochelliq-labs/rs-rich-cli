@@ -17,10 +17,10 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use rich::Segment;
+use rich_art::Raster;
 use rich_art::graphics::{
     AnimationFrame, CellPixels, FrameBudget, decode_animation, encode_png, fit_to_cells,
 };
-use rich_art::image::{self, DynamicImage};
 
 use sha2::{Digest, Sha256};
 
@@ -114,7 +114,7 @@ impl Prepared {
     fn weight(&self) -> usize {
         self.frames
             .iter()
-            .map(|frame| frame.image.as_raw().len())
+            .map(|frame| frame.image.rgba().len())
             .sum()
     }
 }
@@ -243,8 +243,8 @@ impl ImageCache {
             &bytes,
             &(cols as u64).to_le_bytes(),
             &(rows as u64).to_le_bytes(),
-            &identity.cell.width.to_le_bytes(),
-            &identity.cell.height.to_le_bytes(),
+            &identity.cell.width().to_le_bytes(),
+            &identity.cell.height().to_le_bytes(),
             &[u8::from(animated)],
         ]);
         let key = u64::from_le_bytes(digest[..8].try_into().expect("8 bytes"));
@@ -257,23 +257,16 @@ impl ImageCache {
                 vec![still(fitted)],
             ));
         }
-        let budget = FrameBudget {
-            max_bytes: usize::try_from(limits.max_decoded_bytes).unwrap_or(usize::MAX),
-            max_frames: limits.max_frames as usize,
-            ..FrameBudget::default()
-        };
+        let budget = FrameBudget::default()
+            .max_bytes(usize::try_from(limits.max_decoded_bytes).unwrap_or(usize::MAX))
+            .max_frames(limits.max_frames as usize);
         let decoded = decode_animation(&bytes, budget).ok()?;
         let frames = if animated {
             let (width, height) = identity.cell.span(cols, rows);
             rich_art::graphics::resample(&decoded, width, height, budget)
         } else {
             let first = decoded.into_iter().next()?;
-            let fitted = fit_to_cells(
-                &DynamicImage::ImageRgba8(first.image),
-                cols,
-                rows,
-                identity.cell,
-            );
+            let fitted = fit_to_cells(&first.image, cols, rows, identity.cell);
             self.disk_put(&digest, &fitted);
             vec![still(fitted)]
         };
@@ -293,17 +286,18 @@ impl ImageCache {
         cols: usize,
         rows: usize,
         cell: CellPixels,
-    ) -> Option<image::RgbaImage> {
+    ) -> Option<Raster> {
         let path = self.disk_path(digest)?;
         let bytes = std::fs::read(&path).ok()?;
         let image = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
             .ok()?
             .to_rgba8();
+        let image = Raster::from(image);
         // A file that is not what the key says is ignored.
         (image.dimensions() == cell.span(cols, rows)).then_some(image)
     }
 
-    fn disk_put(&self, digest: &[u8; 32], image: &image::RgbaImage) {
+    fn disk_put(&self, digest: &[u8; 32], image: &Raster) {
         let Some(path) = self.disk_path(digest) else {
             return;
         };
@@ -317,7 +311,7 @@ impl ImageCache {
     }
 }
 
-fn still(image: image::RgbaImage) -> AnimationFrame {
+fn still(image: Raster) -> AnimationFrame {
     AnimationFrame {
         image,
         delay: Duration::from_millis(100),
@@ -409,7 +403,7 @@ mod tests {
     #[test]
     fn frames_are_time_indexed_and_loop() {
         let frame = |ms| AnimationFrame {
-            image: image::RgbaImage::new(1, 1),
+            image: Raster::filled(1, 1, [0, 0, 0, 0]),
             delay: Duration::from_millis(ms),
         };
         let prepared = Prepared::new(1, 2, 1, CellPixels::DEFAULT, vec![frame(100), frame(50)]);

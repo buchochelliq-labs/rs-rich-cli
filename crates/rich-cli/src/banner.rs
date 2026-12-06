@@ -1,7 +1,7 @@
 //! `rich banner TEXT`: a FIGlet banner, with a font, a style or colour
 //! gradient, alignment and width fitting (0.0.19, #708). Not upstream: a
 //! binary-boundary convenience (see `docs/PORTING.md`) over rs-rich-art's
-//! public FIGlet API (`FigletFont`, `figlet::render`) and rs-rich-ext's
+//! public FIGlet API (`FigletFont`, `FigletFont::render`) and rs-rich-ext's
 //! `palette::gradient`, behind the CLI's `art` feature.
 //!
 //! With `--effect`, `--wave`, `--specks`, `--loop` or `--duration` it is
@@ -16,9 +16,9 @@
 use super::*;
 
 use rich::{Color, Segment, Style};
-use rich_art::Justify as FigletJustify;
+use rich_art::FigletFont;
+use rich_art::FigletJustify;
 use rich_art::animate::{AnimatedBanner, Effect};
-use rich_art::figlet::{self, FigletFont};
 use rich_ext::cli_doc::{ArgSpec, CommandSpec};
 
 /// The largest font file read: real FIGfonts are tens of kilobytes.
@@ -129,7 +129,7 @@ pub(super) fn command() -> CommandSpec {
                      It plays once (about 2 s), then holds the still final frame; any key \
                      skips to it. Not combined with --style or --gradient",
                 )
-                .choices(Effect::ALL.map(Effect::name)),
+                .choices(Effect::ALL.iter().map(|e| e.name())),
         )
         .arg(ArgSpec::flag("once").help("Play the animation once, then hold still (the default)"))
         .arg(
@@ -361,7 +361,11 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
                 parsed.effect = Some(Effect::from_name(&text).ok_or_else(|| {
                     format!(
                         "--effect takes {}, not {text:?}",
-                        Effect::ALL.map(Effect::name).join(", ")
+                        Effect::ALL
+                            .iter()
+                            .map(|e| e.name())
+                            .collect::<Vec<_>>()
+                            .join(", ")
                     )
                 })?);
             }
@@ -461,8 +465,8 @@ fn load_font(name: Option<&str>) -> Result<FigletFont, (ExitClass, String)> {
             format!("font {} is larger than 4 MiB", path.display()),
         ));
     }
-    let source = String::from_utf8_lossy(&bytes);
-    FigletFont::parse(&source).map_err(|error| {
+    // UTF-8, or Latin-1 as many fonts in the wild are written.
+    FigletFont::from_bytes(&bytes).map_err(|error| {
         (
             ExitClass::Data,
             format!("cannot use font {}: {error}", path.display()),
@@ -503,12 +507,7 @@ fn layout(text: &str, font: &FigletFont, width: usize, args: &Args) -> Vec<Strin
             .collect()
     };
     // Laid out with room to spare, it never wraps: the natural banner.
-    let natural = lines(figlet::render(
-        text,
-        font,
-        usize::MAX / 4,
-        FigletJustify::Left,
-    ));
+    let natural = lines(font.render(text, usize::MAX / 4, FigletJustify::Left));
     let natural_width = natural
         .iter()
         .map(|line| rich::cells::cell_len(line))
@@ -518,13 +517,8 @@ fn layout(text: &str, font: &FigletFont, width: usize, args: &Args) -> Vec<Strin
     let fits = natural_width < width;
     match args.fit {
         Fit::Plain if !fits => text.lines().map(str::to_string).collect(),
-        Fit::None => lines(figlet::render(
-            text,
-            font,
-            width.max(natural_width + 1),
-            args.align,
-        )),
-        _ => lines(figlet::render(text, font, width, args.align)),
+        Fit::None => lines(font.render(text, width.max(natural_width + 1), args.align)),
+        _ => lines(font.render(text, width, args.align)),
     }
 }
 
@@ -662,8 +656,8 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
     let lines = layout(&text, &font, width, &parsed);
     if parsed.animated() {
         let art = AnimatedBanner::from_lines(&lines)
-            .effect(parsed.effect.unwrap_or_default())
-            .duration(std::time::Duration::from_secs_f64(
+            .with_effect(parsed.effect.unwrap_or_default())
+            .with_duration(std::time::Duration::from_secs_f64(
                 parsed.duration.unwrap_or(2.0),
             ))
             .wave(parsed.wave)
@@ -718,7 +712,7 @@ fn play(art: &AnimatedBanner, console: &Console, looping: bool) -> std::io::Resu
     } else {
         "\r".to_string()
     };
-    let cycle = art.duration_of() + Duration::from_secs(1);
+    let cycle = art.duration() + Duration::from_secs(1);
     let start = Instant::now();
     let mut first = true;
     let mut interrupted = false;
@@ -729,7 +723,7 @@ fn play(art: &AnimatedBanner, console: &Console, looping: bool) -> std::io::Resu
         if looping {
             t = Duration::from_nanos((t.as_nanos() % cycle.as_nanos().max(1)) as u64);
         }
-        let done = !looping && t >= art.duration_of();
+        let done = !looping && t >= art.duration();
         let frame = if done { art.still() } else { art.frame(t) };
         if !first {
             write!(stdout, "{up}")?;

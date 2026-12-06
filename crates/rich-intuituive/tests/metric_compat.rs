@@ -38,24 +38,19 @@ impl PlacementSource for OldSource {
 
 #[test]
 fn existing_literals_and_trait_implementors_remain_usable() {
-    let view = ImageView {
-        mode: ImageMode::Blocks,
-        fit: None,
-        anchor: ImageAnchor::Center,
-        background: None,
-        pixels: Pixels::Cells,
+    let view = {
+        let mut value = ImageView::default();
+        value.mode = ImageMode::Blocks;
+        value.fit = None;
+        value.anchor = ImageAnchor::Center;
+        value.background = None;
+        value.pixels = Pixels::Cells;
+        value
     };
     assert_eq!(view, ImageView::default());
-    let tag = PictureTag {
-        id: 1,
-        version: 0,
-        cols: 4,
-        rows: 2,
-        row: 0,
-        pixels: Pixels::Kitty,
-        fit: None,
-        anchor: ImageAnchor::Center,
-    };
+    let tag = PictureTag::new(1, 0, 4, 2, 0, Pixels::Kitty)
+        .fit(None)
+        .anchor(ImageAnchor::Center);
     assert_eq!(tag.cols, 4);
     use intuituive::interact::headless::{Script, Step};
     let script = Script(std::collections::VecDeque::from([Step::Wait(

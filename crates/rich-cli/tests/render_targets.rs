@@ -19,9 +19,9 @@ mod images {
         )
     }
     fn image(mode: ImageMode) -> ImageArt {
-        ImageArt::new(rich_art::image::DynamicImage::ImageRgb8(
-            rich_art::image::RgbImage::from_pixel(2, 2, rich_art::image::Rgb([255, 0, 0])),
-        ))
+        ImageArt::new(rich_art::Raster::from(image::DynamicImage::ImageRgb8(
+            image::RgbImage::from_pixel(2, 2, image::Rgb([255, 0, 0])),
+        )))
         .mode(mode)
         .width(2)
     }

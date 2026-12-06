@@ -4,10 +4,10 @@
 //! `change` writes a second frame at 12×24 with the same picture and cell grid;
 //! `clip` shows the middle rows in a smaller viewport. `overlay` covers the
 //! left half; `restore` paints that overlay and then dismisses it.
+use image::{DynamicImage, Rgb, RgbImage};
 use intuituive::{
     App, ImageAnchor, ImageFit, ImageView, Picture, Pixels, image_graphics, picture_of,
 };
-use rich_art::image::{DynamicImage, Rgb, RgbImage};
 use std::io::{self, Write};
 
 fn main() {
@@ -44,7 +44,7 @@ fn main() {
     let image = RgbImage::from_fn(120, 60, |x, y| {
         Rgb([(x * 2) as u8, (y * 4) as u8, (255 - x * 2) as u8])
     });
-    let picture = Picture::new(DynamicImage::ImageRgb8(image));
+    let picture = Picture::new(rich_art::Raster::from(DynamicImage::ImageRgb8(image)));
     let view = ImageView::new().fit(fit).anchor(anchor).pixels(pixels);
     let overlay = std::rc::Rc::new(std::cell::Cell::new(None));
     let overlay_handle = overlay.clone();

@@ -1,9 +1,14 @@
 //! Perceptual image diffing — CIELAB ΔE, denoised, reported as ranked regions.
 //!
 //! **Not a port.** `rich` has no image diffing; this is our own feature (see
-//! `AGENTS.md`). The reference implementation is `scripts/image_diff.py` on the
-//! branch of PR #41, which is deliberately never merged and serves as the
-//! oracle — the same role `scripts/capture_golden.py` plays for render parity.
+//! `AGENTS.md`). The reference implementation is `scripts/image_diff.py`
+//! (Pillow, NumPy and SciPy; not run in CI), the oracle
+//! `tests/fixtures/halo-expected.json` was made with — the same role
+//! `scripts/capture_golden.py` plays for render parity.
+//!
+//! There is no written format: a [`DiffReport`]'s fields keep their meaning
+//! in 1.x, and a JSON report, if one is added, will carry a schema version
+//! and a golden test.
 //!
 //! # Why not a pixel diff
 //!
@@ -30,10 +35,23 @@
 
 use image::{DynamicImage, GenericImageView};
 
+use crate::Raster;
+
 /// Tuning for [`diff`]. The defaults match the oracle's, and were tuned on
 /// regenerated-artwork pairs where noise is heavy — screenshot pairs are far
 /// cleaner and tolerate a much lower `threshold`.
-#[derive(Debug, Clone, Copy)]
+///
+/// Built from its [`Default`] and the setters; [`diff`] checks the values
+/// before any work.
+///
+/// ```
+/// use rich_art::DiffSettings;
+///
+/// let strict = DiffSettings::default().threshold(10.0).min_region(50).top(5);
+/// assert_eq!(strict.blur, 6.0);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct DiffSettings {
     /// Gaussian blur radius applied to both images before comparison.
     pub blur: f32,
@@ -45,6 +63,74 @@ pub struct DiffSettings {
     pub min_region: u64,
     /// How many regions to report.
     pub top: usize,
+    /// The most pixels either image may have: [`diff`] works at full
+    /// resolution, about 40 bytes a pixel at its peak, and refuses larger
+    /// images with [`DiffError::TooLarge`]. Defaults to
+    /// [`DecodeLimits::DEFAULT_MAX_PIXELS`](crate::decode::DecodeLimits::DEFAULT_MAX_PIXELS).
+    pub max_pixels: u64,
+}
+
+impl DiffSettings {
+    /// Set `blur`: the Gaussian blur radius applied before comparison.
+    #[must_use]
+    pub fn blur(mut self, blur: f32) -> Self {
+        self.blur = blur;
+        self
+    }
+
+    /// Set `threshold`: the ΔE above which a pixel counts as changed.
+    #[must_use]
+    pub fn threshold(mut self, threshold: f32) -> Self {
+        self.threshold = threshold;
+        self
+    }
+
+    /// Set `open_kernel`: the side of the open's square structuring element.
+    #[must_use]
+    pub fn open_kernel(mut self, open_kernel: usize) -> Self {
+        self.open_kernel = open_kernel;
+        self
+    }
+
+    /// Set `min_region`: regions smaller than this many pixels are dropped.
+    #[must_use]
+    pub fn min_region(mut self, min_region: u64) -> Self {
+        self.min_region = min_region;
+        self
+    }
+
+    /// Set `top`: how many regions to report.
+    #[must_use]
+    pub fn top(mut self, top: usize) -> Self {
+        self.top = top;
+        self
+    }
+
+    /// Set `max_pixels`: the most pixels either image may have.
+    #[must_use]
+    pub fn max_pixels(mut self, max_pixels: u64) -> Self {
+        self.max_pixels = max_pixels;
+        self
+    }
+
+    /// The largest `blur` [`diff`] accepts: a radius in pixels whose kernel
+    /// spans six times it.
+    pub const MAX_BLUR: f32 = 256.0;
+
+    /// Why these settings cannot be used, if they cannot: `blur` must be
+    /// finite and within `0..=`[`MAX_BLUR`](Self::MAX_BLUR), `threshold`
+    /// finite and not negative.
+    fn validate(&self) -> Result<(), DiffError> {
+        if !(self.blur.is_finite() && (0.0..=Self::MAX_BLUR).contains(&self.blur)) {
+            return Err(DiffError::InvalidSettings { setting: "blur" });
+        }
+        if !(self.threshold.is_finite() && self.threshold >= 0.0) {
+            return Err(DiffError::InvalidSettings {
+                setting: "threshold",
+            });
+        }
+        Ok(())
+    }
 }
 
 impl Default for DiffSettings {
@@ -55,13 +141,15 @@ impl Default for DiffSettings {
             open_kernel: 11,
             min_region: 400,
             top: 3,
+            max_pixels: crate::decode::DecodeLimits::DEFAULT_MAX_PIXELS,
         }
     }
 }
 
 /// One connected area of perceptible change.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Region {
+#[non_exhaustive]
+pub struct DiffRegion {
     /// The region's left edge, in pixels.
     pub x: u32,
     /// The region's top edge, in pixels.
@@ -80,6 +168,7 @@ pub struct Region {
 
 /// The result of comparing two images.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct DiffReport {
     /// The width of both images, in pixels.
     pub width: u32,
@@ -98,7 +187,7 @@ pub struct DiffReport {
     /// The largest ΔE of any pixel.
     pub max_delta_e: f32,
     /// Ranked by area × severity, largest first.
-    pub regions: Vec<Region>,
+    pub regions: Vec<DiffRegion>,
     /// Per-pixel ΔE, row-major, `width * height` long. Kept so callers can
     /// render a heatmap without recomputing.
     pub delta_e: Vec<f32>,
@@ -106,6 +195,7 @@ pub struct DiffReport {
 
 /// Why a diff could not be produced.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DiffError {
     /// Comparing differently-sized images is meaningless — every pixel past
     /// the smaller extent would read as changed. Align them first.
@@ -114,6 +204,19 @@ pub enum DiffError {
         before: (u32, u32),
         /// The second image's width and height.
         after: (u32, u32),
+    },
+    /// An image has more pixels than [`DiffSettings::max_pixels`].
+    TooLarge {
+        /// The larger image's width and height.
+        size: (u32, u32),
+        /// The cap it is over.
+        max_pixels: u64,
+    },
+    /// A setting is out of range (see [`DiffSettings`]): `"blur"` or
+    /// `"threshold"`.
+    InvalidSettings {
+        /// The setting's field name.
+        setting: &'static str,
     },
 }
 
@@ -126,6 +229,16 @@ impl std::fmt::Display for DiffError {
                  a diff of differently-sized images is meaningless",
                 before.0, before.1, after.0, after.1
             ),
+            Self::TooLarge { size, max_pixels } => write!(
+                f,
+                "a {}x{} image is larger than the {max_pixels} pixels a diff may compare",
+                size.0, size.1
+            ),
+            Self::InvalidSettings { setting } => write!(
+                f,
+                "the diff's {setting} is out of range (blur: 0 to {}; threshold: 0 or more, finite)",
+                DiffSettings::MAX_BLUR
+            ),
         }
     }
 }
@@ -133,11 +246,35 @@ impl std::fmt::Display for DiffError {
 impl std::error::Error for DiffError {}
 
 /// Compare two images perceptually.
+///
+/// ```
+/// use rich_art::{DiffSettings, Raster, diff};
+///
+/// let before = Raster::filled(64, 64, [30, 30, 30, 255]);
+/// // A bright square in the middle: the one change.
+/// let after = Raster::from_fn(64, 64, |x, y| {
+///     if (20..44).contains(&x) && (20..44).contains(&y) { [250, 250, 250, 255] } else { [30, 30, 30, 255] }
+/// });
+/// let report = diff(&before, &after, &DiffSettings::default().blur(1.0).min_region(10)).unwrap();
+/// assert_eq!(report.regions.len(), 1);
+/// assert!(report.changed_fraction > 0.1);
+/// ```
 pub fn diff(
-    before: &DynamicImage,
-    after: &DynamicImage,
+    before: &Raster,
+    after: &Raster,
     settings: &DiffSettings,
 ) -> Result<DiffReport, DiffError> {
+    settings.validate()?;
+    for image in [before, after] {
+        let (width, height) = image.dimensions();
+        if u64::from(width) * u64::from(height) > settings.max_pixels {
+            return Err(DiffError::TooLarge {
+                size: (width, height),
+                max_pixels: settings.max_pixels,
+            });
+        }
+    }
+    let (before, after) = (before.dynamic(), after.dynamic());
     let (w, h) = before.dimensions();
     if (w, h) != after.dimensions() {
         return Err(DiffError::SizeMismatch {
@@ -171,7 +308,10 @@ pub fn diff(
     let changed = delta_e.iter().filter(|d| **d > settings.threshold).count();
 
     let mask: Vec<bool> = delta_e.iter().map(|d| *d > settings.threshold).collect();
-    let opened = binary_open(&mask, w as usize, h as usize, settings.open_kernel);
+    // A kernel wider than twice the image's larger side erodes everything
+    // either way: clamped there, the open costs no more than the image.
+    let kernel = settings.open_kernel.min(2 * (w.max(h) as usize) + 1);
+    let opened = binary_open(&mask, w as usize, h as usize, kernel);
 
     let labels = label_components(&opened, w as usize, h as usize);
     let regions = rank_regions(&labels, &delta_e, w, settings);
@@ -222,7 +362,7 @@ impl DiffReport {
     ///
     /// Normalising per-image is deliberate: an absolute scale makes a pair
     /// with one small intense change look identical to a pair with none.
-    pub fn heatmap(&self) -> DynamicImage {
+    pub fn heatmap(&self) -> Raster {
         const STOPS: [[f32; 3]; 5] = [
             [13.0, 8.0, 66.0],
             [86.0, 15.0, 129.0],
@@ -245,17 +385,20 @@ impl DiffReport {
             }
             *pixel = image::Rgb(rgb);
         }
-        DynamicImage::ImageRgb8(out)
+        Raster::from_dynamic(DynamicImage::ImageRgb8(out))
     }
 
     /// The "after" image dimmed, with the ranked regions left at full
     /// brightness — the headline view, showing *where* rather than *how much*.
-    pub fn highlight(&self, after: &DynamicImage) -> DynamicImage {
+    /// `after` is the image the report was made from; where it is smaller,
+    /// the rest is black.
+    pub fn highlight(&self, after: &Raster) -> Raster {
         const DIM: f32 = 0.35;
-        let src = after.to_rgb8();
+        let src = after.dynamic().to_rgb8();
         let mut out = image::RgbImage::new(self.width, self.height);
+        let black = image::Rgb([0, 0, 0]);
         for (x, y, pixel) in out.enumerate_pixels_mut() {
-            let p = src.get_pixel(x, y);
+            let p = src.get_pixel_checked(x, y).unwrap_or(&black);
             let inside = self
                 .regions
                 .iter()
@@ -266,7 +409,7 @@ impl DiffReport {
                 image::Rgb(p.0.map(|c| (f32::from(c) * DIM) as u8))
             };
         }
-        DynamicImage::ImageRgb8(out)
+        Raster::from_dynamic(DynamicImage::ImageRgb8(out))
     }
 }
 
@@ -501,7 +644,12 @@ fn label_components(mask: &[bool], w: usize, h: usize) -> Vec<u32> {
 }
 
 /// Per-component stats, ranked by area × severity.
-fn rank_regions(labels: &[u32], delta_e: &[f32], w: u32, settings: &DiffSettings) -> Vec<Region> {
+fn rank_regions(
+    labels: &[u32],
+    delta_e: &[f32],
+    w: u32,
+    settings: &DiffSettings,
+) -> Vec<DiffRegion> {
     let count = labels.iter().copied().max().unwrap_or(0) as usize;
     if count == 0 {
         return Vec::new();
@@ -547,7 +695,7 @@ fn rank_regions(labels: &[u32], delta_e: &[f32], w: u32, settings: &DiffSettings
         .take(settings.top)
         .map(|k| {
             let (x0, y0, x1, y1) = bbox[k];
-            Region {
+            DiffRegion {
                 x: x0,
                 y: y0,
                 width: x1 - x0 + 1,
@@ -565,6 +713,84 @@ mod tests {
     use super::*;
     use image::{Rgb, RgbImage};
 
+    #[test]
+    fn settings_are_checked_before_any_work() {
+        let (a, b) = (
+            crate::Raster::from_dynamic(solid(4, 4, [0, 0, 0])),
+            crate::Raster::from_dynamic(solid(4, 4, [255, 255, 255])),
+        );
+        let with = |settings: DiffSettings| diff(&a, &b, &settings);
+        for blur in [
+            f32::INFINITY,
+            f32::NAN,
+            -1.0,
+            1e9,
+            DiffSettings::MAX_BLUR + 1.0,
+        ] {
+            assert_eq!(
+                with(DiffSettings {
+                    blur,
+                    ..DiffSettings::default()
+                })
+                .unwrap_err(),
+                DiffError::InvalidSettings { setting: "blur" },
+                "{blur}"
+            );
+        }
+        for threshold in [f32::NAN, f32::INFINITY, -0.5] {
+            assert_eq!(
+                with(DiffSettings {
+                    threshold,
+                    ..DiffSettings::default()
+                })
+                .unwrap_err(),
+                DiffError::InvalidSettings {
+                    setting: "threshold"
+                }
+            );
+        }
+        // A huge kernel is clamped to the image: it finishes at once, and
+        // gives what any kernel past twice the image's side gives.
+        let huge = with(DiffSettings {
+            open_kernel: usize::MAX,
+            blur: 0.0,
+            ..DiffSettings::default()
+        })
+        .unwrap();
+        let wide = with(DiffSettings {
+            open_kernel: 9,
+            blur: 0.0,
+            ..DiffSettings::default()
+        })
+        .unwrap();
+        assert_eq!(huge.regions, wide.regions);
+        assert!(with(DiffSettings::default()).is_ok());
+    }
+
+    #[test]
+    fn images_over_the_pixel_cap_are_refused() {
+        let (a, b) = (
+            crate::Raster::from_dynamic(solid(8, 4, [0, 0, 0])),
+            crate::Raster::from_dynamic(solid(8, 4, [0, 0, 0])),
+        );
+        let settings = DiffSettings {
+            max_pixels: 31,
+            ..DiffSettings::default()
+        };
+        assert_eq!(
+            diff(&a, &b, &settings).unwrap_err(),
+            DiffError::TooLarge {
+                size: (8, 4),
+                max_pixels: 31
+            }
+        );
+        let settings = DiffSettings {
+            max_pixels: 32,
+            ..DiffSettings::default()
+        };
+        assert!(diff(&a, &b, &settings).is_ok());
+    }
+
     fn solid(w: u32, h: u32, c: [u8; 3]) -> DynamicImage {
         DynamicImage::ImageRgb8(RgbImage::from_pixel(w, h, Rgb(c)))
     }
@@ -572,7 +798,12 @@ mod tests {
     #[test]
     fn identical_images_report_no_change() {
         let a = solid(64, 64, [10, 20, 30]);
-        let report = diff(&a, &a, &DiffSettings::default()).unwrap();
+        let report = diff(
+            &crate::Raster::from_dynamic(a.clone()),
+            &crate::Raster::from_dynamic(a.clone()),
+            &DiffSettings::default(),
+        )
+        .unwrap();
         assert_eq!(report.regions, Vec::new());
         assert_eq!(report.changed_fraction, 0.0);
         assert!(
@@ -585,8 +816,8 @@ mod tests {
     #[test]
     fn mismatched_sizes_are_refused() {
         let err = diff(
-            &solid(8, 8, [0; 3]),
-            &solid(9, 8, [0; 3]),
+            &crate::Raster::from_dynamic(solid(8, 8, [0; 3]).clone()),
+            &crate::Raster::from_dynamic(solid(9, 8, [0; 3]).clone()),
             &DiffSettings::default(),
         )
         .unwrap_err();
@@ -609,8 +840,8 @@ mod tests {
             }
         }
         let report = diff(
-            &before,
-            &DynamicImage::ImageRgb8(after),
+            &crate::Raster::from_dynamic(before.clone()),
+            &crate::Raster::from_dynamic(DynamicImage::ImageRgb8(after).clone()),
             &DiffSettings::default(),
         )
         .unwrap();
@@ -643,8 +874,8 @@ mod tests {
             after.put_pixel((i * 3) % 128, (i * 7) % 128, Rgb([255, 255, 255]));
         }
         let report = diff(
-            &before,
-            &DynamicImage::ImageRgb8(after),
+            &crate::Raster::from_dynamic(before.clone()),
+            &crate::Raster::from_dynamic(DynamicImage::ImageRgb8(after).clone()),
             &DiffSettings::default(),
         )
         .unwrap();

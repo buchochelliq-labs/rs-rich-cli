@@ -9,7 +9,6 @@ use rich::console::{Console, ConsoleOptions};
 use rich::protocol::Renderable;
 use rich::segment::Segment;
 use rich::style::Style;
-use rich_art::image::{DynamicImage, RgbaImage};
 use rich_art::*;
 use serde_json::{Map, Value, json};
 
@@ -42,13 +41,11 @@ fn pixel(pattern: &str, x: u32, y: u32, w: u32, h: u32) -> [u8; 4] {
     p
 }
 
-fn image(spec: &Value) -> DynamicImage {
+fn image(spec: &Value) -> Raster {
     let w = spec["w"].as_u64().unwrap() as u32;
     let h = spec["h"].as_u64().unwrap() as u32;
     let pattern = spec["pattern"].as_str().unwrap_or("gradient").to_string();
-    DynamicImage::ImageRgba8(RgbaImage::from_fn(w, h, |x, y| {
-        rich_art::image::Rgba(pixel(&pattern, x, y, w, h))
-    }))
+    Raster::from_fn(w, h, |x, y| pixel(&pattern, x, y, w, h))
 }
 
 fn console(spec: &Value) -> Console {
@@ -149,21 +146,22 @@ fn image_art(case: &Value) -> ImageArt {
         .color_mode(color_mode(ostr(o, "color_mode")))
         .dither(dither(ostr(o, "dither")))
         .color_distance(distance(ostr(o, "color_distance")))
-        .transforms(ImageTransforms {
-            rotation: match ousize(o, "rotate").unwrap_or(0) {
-                0 => Rotation::None,
-                90 => Rotation::Clockwise90,
-                180 => Rotation::Clockwise180,
-                270 => Rotation::Clockwise270,
-                r => panic!("{r}"),
-            },
-            flip_horizontal: obool(o, "flip_horizontal"),
-            flip_vertical: obool(o, "flip_vertical"),
-            grayscale: obool(o, "grayscale"),
-            brightness: of32(o, "brightness", 1.0),
-            contrast: of32(o, "contrast", 1.0),
-            gamma: of32(o, "gamma", 1.0),
-        });
+        .transforms(
+            ImageTransforms::default()
+                .rotation(match ousize(o, "rotate").unwrap_or(0) {
+                    0 => Rotation::None,
+                    90 => Rotation::Clockwise90,
+                    180 => Rotation::Clockwise180,
+                    270 => Rotation::Clockwise270,
+                    r => panic!("{r}"),
+                })
+                .flip_horizontal(obool(o, "flip_horizontal"))
+                .flip_vertical(obool(o, "flip_vertical"))
+                .grayscale(obool(o, "grayscale"))
+                .brightness(of32(o, "brightness", 1.0))
+                .contrast(of32(o, "contrast", 1.0))
+                .gamma(of32(o, "gamma", 1.0)),
+        );
     if let Some(w) = ousize(o, "width") {
         art = art.width(w);
     }
@@ -359,10 +357,10 @@ fn run(case: &Value) -> Value {
                 art = art.height(h);
             }
             if let Some(cp) = opt(o, "cell_px") {
-                art = art.cell_px(
+                art = art.cell_pixels(rich_art::graphics::CellPixels::new(
                     cp[0].as_u64().unwrap() as u32,
                     cp[1].as_u64().unwrap() as u32,
-                );
+                ));
             }
             if let Some(m) = ousize(o, "max_colors") {
                 art = art.max_colors(m as u16);
@@ -376,9 +374,9 @@ fn run(case: &Value) -> Value {
         "figlet" | "figlet_text" => {
             let mut banner = Figlet::new(ostr(o, "text").unwrap()).justify(
                 match ostr(o, "justify").unwrap_or("left") {
-                    "left" => rich_art::Justify::Left,
-                    "center" => rich_art::Justify::Center,
-                    "right" => rich_art::Justify::Right,
+                    "left" => rich_art::FigletJustify::Left,
+                    "center" => rich_art::FigletJustify::Center,
+                    "right" => rich_art::FigletJustify::Right,
                     j => panic!("{j}"),
                 },
             );
@@ -431,13 +429,12 @@ fn run(case: &Value) -> Value {
             text_result(String::from_utf8(played).unwrap())
         }
         "diff" => {
-            let s = DiffSettings {
-                blur: of32(o, "blur", 6.0),
-                threshold: of32(o, "threshold", 60.0),
-                open_kernel: ousize(o, "open_kernel").unwrap_or(11),
-                min_region: ousize(o, "min_region").unwrap_or(400) as u64,
-                top: ousize(o, "top").unwrap_or(3),
-            };
+            let s = DiffSettings::default()
+                .blur(of32(o, "blur", 6.0))
+                .threshold(of32(o, "threshold", 60.0))
+                .open_kernel(ousize(o, "open_kernel").unwrap_or(11))
+                .min_region(ousize(o, "min_region").unwrap_or(400) as u64)
+                .top(ousize(o, "top").unwrap_or(3));
             let before = image(&case["image"]);
             let after = image(&case["image2"]);
             match diff(&before, &after, &s) {
@@ -452,8 +449,8 @@ fn run(case: &Value) -> Value {
                         "max_delta_e": r.max_delta_e as f64,
                         "regions": r.regions.iter().map(|g| json!([g.x, g.y, g.width, g.height, g.area_px, g.share_of_change as f64, g.mean_delta_e as f64])).collect::<Vec<_>>(),
                         "delta_e_hex": bytes.iter().map(|b| format!("{b:02x}")).collect::<String>(),
-                        "heatmap_hex": r.heatmap().as_bytes().iter().map(|b| format!("{b:02x}")).collect::<String>(),
-                        "highlight_hex": r.highlight(&after).as_bytes().iter().map(|b| format!("{b:02x}")).collect::<String>(),
+                        "heatmap_hex": r.heatmap().as_dynamic_image().as_bytes().iter().map(|b| format!("{b:02x}")).collect::<String>(),
+                        "highlight_hex": r.highlight(&after).as_dynamic_image().as_bytes().iter().map(|b| format!("{b:02x}")).collect::<String>(),
                     })
                 }
             }

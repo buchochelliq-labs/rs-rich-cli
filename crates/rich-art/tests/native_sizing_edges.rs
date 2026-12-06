@@ -1,12 +1,10 @@
-#![cfg(feature = "image")]
+#![cfg(feature = "image-interop")]
 //! `ImageFit::Native` sizing at its edges: the computed grid matches the
 //! rendered one for extreme shapes, widths and caps (0.0.12 release test).
+use image::{DynamicImage, Rgb, RgbImage};
 use rich::segment::Segment;
 use rich::{Console, color::ColorSystem};
-use rich_art::{
-    ImageArt, ImageFit, ImageMode,
-    image::{DynamicImage, Rgb, RgbImage},
-};
+use rich_art::{ImageArt, ImageFit, ImageMode};
 
 fn console(width: usize) -> Console {
     Console::builder()
@@ -63,7 +61,9 @@ fn native_grid_matches_rendered_grid_for_extreme_shapes() {
         for mode in MODES {
             for (available, max_h) in [(1usize, None), (80, None), (80, Some(3usize)), (7, Some(1))]
             {
-                let mut art = ImageArt::new(solid(w, h)).mode(mode).fit(ImageFit::Native);
+                let mut art = ImageArt::new(rich_art::Raster::from(solid(w, h)))
+                    .mode(mode)
+                    .fit(ImageFit::Native);
                 if let Some(rows) = max_h {
                     art = art.max_height(rows);
                 }

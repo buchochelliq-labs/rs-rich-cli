@@ -2589,7 +2589,7 @@ fn marked(picture: &Picture) -> Picture {
             made.clear();
         }
         made.entry(key)
-            .or_insert_with(|| Picture::new(rich_art::graphics::play_mark(picture.image())))
+            .or_insert_with(|| Picture::new(crate::pictures::play_mark(picture.image())))
             .clone()
     })
 }
@@ -3352,11 +3352,8 @@ pub fn byte_budget(b: Browser) -> rich_art::picture::ByteBudget {
             || {
                 let mut guess = rich_art::picture::ByteBudget::guess();
                 if let Some(rate) = measured {
-                    guess.bytes_per_second = measured_budget(
-                        guess.bytes_per_second,
-                        rate,
-                        rich_art::picture::over_ssh(),
-                    );
+                    guess.bytes_per_second =
+                        measured_budget(guess.bytes_per_second, rate, crate::pictures::over_ssh());
                 }
                 guess
             },
@@ -3654,7 +3651,7 @@ pub fn app_with_presentation(
             let trace = {
                 let mut q = completions.lock().unwrap();
                 if !q.complete(job) { return; }
-                crate::trace::on().then(|| (q.waiting.len(), q.waiting.iter().map(|job| job.picture.image().as_bytes().len()).sum::<usize>()))
+                crate::trace::on().then(|| (q.waiting.len(), q.waiting.iter().map(|job| job.picture.image().as_dynamic_image().as_bytes().len()).sum::<usize>()))
             };
             let _ = wake_prepared.try_send(());
             if let Some((waiting, bytes)) = trace {
@@ -5036,7 +5033,7 @@ mod update_measurements {
         ) {
             if let Some(inline) = &run.picture
                 && let Some(bytes) = engine.state.lock().unwrap().resource(&inline.src)
-                && let Ok(picture) = Picture::decode(&bytes)
+                && let Ok(picture) = Picture::decode_with(&bytes, &crate::pictures::page_limits())
             {
                 page.inline_pictures.insert(inline.src.clone(), picture);
             }
@@ -5592,20 +5589,26 @@ mod update_measurements {
                         inputs.push(at.elapsed().as_secs_f64() * 1000.0);
                     }
                     if let Some(live) = b.videos.get_untracked().get(&node) {
-                        let seq = live.picture.image().to_rgb8().get_pixel(0, 0).0[0] as u64;
+                        let seq = live
+                            .picture
+                            .image()
+                            .as_dynamic_image()
+                            .to_rgb8()
+                            .get_pixel(0, 0)
+                            .0[0] as u64;
                         let visible = if live.pixels == Pixels::Cells {
                             out.contains(&format!(";2;{seq};77;91"))
                         } else {
-                            let tag = rich_art::picture::PictureTag {
-                                id: live.picture.id(),
-                                version: live.picture.version(),
-                                cols: region.cols,
-                                rows: region.rows,
-                                row: 0,
-                                pixels: live.pixels,
-                                fit: Some(rich_art::ImageFit::Cover),
-                                anchor: rich_art::ImageAnchor::Center,
-                            };
+                            let tag = rich_art::picture::PictureTag::new(
+                                live.picture.id(),
+                                live.picture.version(),
+                                region.cols,
+                                region.rows,
+                                0,
+                                live.pixels,
+                            )
+                            .fit(Some(rich_art::ImageFit::Cover))
+                            .anchor(rich_art::ImageAnchor::Center);
                             live.picture
                                 .encode_tag(&tag, 0, region.rows)
                                 .is_some_and(|encoded| out.contains(&encoded))

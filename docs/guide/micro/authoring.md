@@ -69,12 +69,12 @@ In code the pipeline is `rich_micro::pipeline::Pipeline` and the writer
 `rich_micro::create::write_package`:
 
 ```rust
-use rich_art::image::{DynamicImage, Rgba, RgbaImage};
+use rich_art::Raster;
 use rich_micro::create::{write_package, PackageSpec};
 use rich_micro::pipeline::Pipeline;
 use rich_micro::CellSize;
 
-let image = DynamicImage::ImageRgba8(RgbaImage::from_pixel(32, 32, Rgba([0, 160, 0, 255])));
+let image = Raster::filled(32, 32, [0, 160, 0, 255]);
 let processed = Pipeline::new(CellSize::default()).process_image(&image);
 let spec = PackageSpec::new("team/ok", "a green square").text("ok");
 let asset = write_package(std::path::Path::new("team.ok"), &spec, &processed, false)?;

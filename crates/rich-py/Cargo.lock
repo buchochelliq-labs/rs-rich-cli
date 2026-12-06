@@ -1782,6 +1782,7 @@ dependencies = [
  "cap-std",
  "ctrlc",
  "fastrand",
+ "image",
  "libc",
  "notify",
  "rs-rich",
@@ -1919,6 +1920,7 @@ name = "rs-rich-micro"
 version = "0.1.0"
 dependencies = [
  "flate2",
+ "image",
  "pulldown-cmark",
  "rs-rich",
  "rs-rich-art",
@@ -1941,6 +1943,7 @@ dependencies = [
 name = "rs-rich-py"
 version = "0.1.0"
 dependencies = [
+ "image",
  "pyo3",
  "rs-rich",
  "rs-rich-art",

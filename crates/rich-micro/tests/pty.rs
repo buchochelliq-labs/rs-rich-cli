@@ -364,10 +364,10 @@ fn kitty_ids_do_not_leak_from_a_closed_live_view() {
 
 /// The fixtures, and a 2×2 icon made through the pipeline under `dir`.
 fn with_icon(dir: &std::path::Path) -> Arc<MicroRegistry> {
-    use rich_art::image::{DynamicImage, Rgba, RgbaImage};
+    use image::{DynamicImage, Rgba, RgbaImage};
     let image = DynamicImage::ImageRgba8(RgbaImage::from_pixel(16, 32, Rgba([20, 90, 200, 255])));
-    let processed =
-        rich_micro::pipeline::Pipeline::new(CellSize::new(2, 2).unwrap()).process_image(&image);
+    let processed = rich_micro::pipeline::Pipeline::new(CellSize::new(2, 2).unwrap())
+        .process_image(&rich_art::Raster::from((image).clone()));
     let spec = rich_micro::create::PackageSpec::new("team/icon", "blue square").emoji("🧊");
     let icon: MicroAsset =
         rich_micro::create::write_package(&dir.join("icon"), &spec, &processed, false).unwrap();

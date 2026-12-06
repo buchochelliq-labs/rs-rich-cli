@@ -1,14 +1,14 @@
 //! Play an animated GIF in the terminal as ANSI art.
 //!
 //! ```text
-//! cargo run -p rs-rich-art --features gif --example gif -- spin.gif
+//! cargo run -p rs-rich-art --features animation --example gif -- spin.gif
 //! ```
 //!
-//! Requires the `gif` feature.
+//! Requires the `animation` feature.
 
 use rich::Console;
 use rich::color::ColorSystem;
-use rich_art::gif::{AnimatedArt, Repeat};
+use rich_art::{AnimatedArt, Repeat};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let Some(path) = std::env::args().nth(1) else {

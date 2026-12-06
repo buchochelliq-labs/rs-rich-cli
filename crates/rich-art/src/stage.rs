@@ -5,19 +5,23 @@
 //! with 200ms frames both run at their own speed, and the stage redraws only
 //! when something actually changed.
 //!
-//! Requires the non-default `gif` feature.
+//! Requires the non-default `animation` feature.
 //!
-//! ```no_run
+//! ```
 //! use rich::Console;
 //! use rich_art::{AnimatedArt, Stage};
 //!
 //! // A GIF embedded in the binary as an asset — nothing read at runtime.
-//! static CAT: &[u8] = include_bytes!("../examples/assets/cat.gif");
+//! static BALL: &[u8] = include_bytes!("../examples/assets/ball.gif");
 //!
 //! let stage = Stage::new()
-//!     .with(AnimatedArt::from_bytes(CAT)?.width(30).color(true))
-//!     .with(AnimatedArt::from_path("other.gif")?.width(30).color(true));
-//! stage.play_stdout(Console::builder().build())?;
+//!     .with(AnimatedArt::from_bytes(BALL)?.width(12))
+//!     .with(AnimatedArt::from_bytes(BALL)?.width(12).color(true));
+//! assert_eq!(stage.len(), 2);
+//! // `play_stdout` plays it in the terminal; here, into a buffer.
+//! let mut out = Vec::new();
+//! stage.play(Console::builder().width(30).build(), &mut out)?;
+//! assert!(!out.is_empty());
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
@@ -33,9 +37,10 @@ use crate::gif::{AnimatedArt, GifFrame};
 
 /// How long a stage keeps playing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum Until {
     /// Stop once every animation has finished its own repeat count. An
-    /// animation set to [`Repeat::Forever`] never finishes, so the stage runs
+    /// animation set to [`Repeat::Forever`](crate::Repeat::Forever) never finishes, so the stage runs
     /// until interrupted.
     #[default]
     AllFinished,
@@ -107,11 +112,34 @@ impl Track {
 }
 
 /// Several animations playing together, side by side.
+///
+/// ```
+/// use rich_art::{AnimatedArt, Stage, Until};
+/// use std::time::Duration;
+///
+/// static BALL: &[u8] = include_bytes!("../examples/assets/ball.gif");
+/// let stage = Stage::new()
+///     .with(AnimatedArt::from_bytes(BALL).unwrap())
+///     .gap(2)
+///     .until(Until::Elapsed(Duration::from_secs(1)));
+/// assert_eq!(stage.len(), 1);
+/// ```
 #[derive(Default)]
 pub struct Stage {
     items: Vec<AnimatedArt>,
     gap: usize,
     until: Until,
+}
+
+/// Its size and options, not its pixels.
+impl std::fmt::Debug for Stage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Stage")
+            .field("items", &self.items)
+            .field("gap", &self.gap)
+            .field("until", &self.until)
+            .finish()
+    }
 }
 
 impl Stage {

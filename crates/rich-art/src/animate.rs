@@ -38,7 +38,7 @@
 //! use rich_art::animate::{AnimatedBanner, Effect};
 //! use rich_art::FigletFont;
 //!
-//! let banner = AnimatedBanner::new("Hi", &FigletFont::standard()).effect(Effect::Glow);
+//! let banner = AnimatedBanner::new("Hi", &FigletFont::standard()).with_effect(Effect::Glow);
 //! // Halfway, the band is in the letters; the still frame has them all lit.
 //! let middle = banner.frame(Duration::from_secs(1));
 //! let still = banner.still();
@@ -55,7 +55,7 @@ use rich::protocol::Renderable;
 use rich::segment::Segment;
 use rich::style::Style;
 
-use crate::figlet::{self, FigletFont, Justify};
+use crate::figlet::{self, FigletFont, FigletJustify};
 
 /// A colour as red, green and blue.
 pub type Rgb = [u8; 3];
@@ -71,6 +71,7 @@ const WAVE: [char; 5] = ['_', '.', '-', '~', '\''];
 
 /// What happens to the letters over the animation.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Effect {
     /// Dark letters lit by a soft band of light travelling left to right.
     #[default]
@@ -87,7 +88,7 @@ pub enum Effect {
 
 impl Effect {
     /// Every effect, in the order help lists them.
-    pub const ALL: [Effect; 5] = [
+    pub const ALL: &'static [Effect] = &[
         Effect::Glow,
         Effect::Shimmer,
         Effect::Typewriter,
@@ -109,13 +110,15 @@ impl Effect {
     /// The effect called `name` (any case).
     pub fn from_name(name: &str) -> Option<Effect> {
         Effect::ALL
-            .into_iter()
+            .iter()
+            .copied()
             .find(|e| e.name().eq_ignore_ascii_case(name.trim()))
     }
 }
 
 /// The colours a banner is drawn in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct BannerPalette {
     /// Letters not yet lit.
     pub dark: Rgb,
@@ -130,6 +133,50 @@ pub struct BannerPalette {
     pub wave: Rgb,
     /// The specks.
     pub speck: Rgb,
+}
+
+impl BannerPalette {
+    /// Set `dark`: letters not yet lit.
+    #[must_use]
+    pub fn dark(mut self, dark: Rgb) -> Self {
+        self.dark = dark;
+        self
+    }
+
+    /// Set `lit`: lit letters at their left end.
+    #[must_use]
+    pub fn lit(mut self, lit: Rgb) -> Self {
+        self.lit = lit;
+        self
+    }
+
+    /// Set `lit_end`: lit letters at their right end: the still frame runs from `lit` to.
+    #[must_use]
+    pub fn lit_end(mut self, lit_end: Rgb) -> Self {
+        self.lit_end = lit_end;
+        self
+    }
+
+    /// Set `crest`: the brightest light: the band's core, a highlight.
+    #[must_use]
+    pub fn crest(mut self, crest: Rgb) -> Self {
+        self.crest = crest;
+        self
+    }
+
+    /// Set `wave`: the wave line.
+    #[must_use]
+    pub fn wave(mut self, wave: Rgb) -> Self {
+        self.wave = wave;
+        self
+    }
+
+    /// Set `speck`: the specks.
+    #[must_use]
+    pub fn speck(mut self, speck: Rgb) -> Self {
+        self.speck = speck;
+        self
+    }
 }
 
 impl Default for BannerPalette {
@@ -149,6 +196,7 @@ impl Default for BannerPalette {
 /// One cell of a frame: a character and its colour (`None`: the
 /// terminal's own, for blanks).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct BannerCell {
     /// The character drawn.
     pub ch: char,
@@ -245,7 +293,7 @@ impl AnimatedBanner {
     /// `text` in `font`'s letters, laid out to its natural width (a
     /// newline in `text` starts another row of letters).
     pub fn new(text: &str, font: &FigletFont) -> AnimatedBanner {
-        let drawn = figlet::render(text, font, usize::MAX / 4, Justify::Left);
+        let drawn = figlet::render(text, font, usize::MAX / 4, FigletJustify::Left);
         AnimatedBanner::from_lines(drawn.lines())
     }
 
@@ -277,13 +325,13 @@ impl AnimatedBanner {
     }
 
     /// The effect (default [`Effect::Glow`]).
-    pub fn effect(mut self, effect: Effect) -> AnimatedBanner {
+    pub fn with_effect(mut self, effect: Effect) -> AnimatedBanner {
         self.effect = effect;
         self
     }
 
     /// How long the animation runs (default two seconds).
-    pub fn duration(mut self, duration: Duration) -> AnimatedBanner {
+    pub fn with_duration(mut self, duration: Duration) -> AnimatedBanner {
         self.duration = duration;
         self
     }
@@ -308,23 +356,23 @@ impl AnimatedBanner {
     }
 
     /// The colours (default [`BannerPalette::default`]).
-    pub fn palette(mut self, palette: BannerPalette) -> AnimatedBanner {
+    pub fn with_palette(mut self, palette: BannerPalette) -> AnimatedBanner {
         self.palette = palette;
         self
     }
 
     /// Its effect.
-    pub fn effect_of(&self) -> Effect {
+    pub fn effect(&self) -> Effect {
         self.effect
     }
 
     /// How long its animation runs.
-    pub fn duration_of(&self) -> Duration {
+    pub fn duration(&self) -> Duration {
         self.duration
     }
 
     /// Its colours.
-    pub fn palette_of(&self) -> BannerPalette {
+    pub fn palette(&self) -> BannerPalette {
         self.palette
     }
 
@@ -567,7 +615,7 @@ mod tests {
     #[test]
     fn the_glow_band_travels_left_to_right() {
         let banner = hi();
-        let palette = banner.palette_of();
+        let palette = banner.palette();
         let start = banner.frame(Duration::ZERO);
         // At the start every letter is dark.
         assert!(
@@ -593,15 +641,15 @@ mod tests {
 
     #[test]
     fn other_effects() {
-        let typed = hi().effect(Effect::Typewriter).frame(ms(1000));
+        let typed = hi().with_effect(Effect::Typewriter).frame(ms(1000));
         assert_eq!(typed.plain()[1].trim_end(), "| | |");
         let palette = BannerPalette::default();
-        let faded = hi().effect(Effect::Fade).frame(Duration::ZERO);
+        let faded = hi().with_effect(Effect::Fade).frame(Duration::ZERO);
         assert_eq!(faded.cell(0, 1).unwrap().fg, Some(palette.dark));
-        let still = hi().effect(Effect::Still);
+        let still = hi().with_effect(Effect::Still);
         assert_eq!(still.frame(Duration::ZERO), still.still());
         assert_eq!(still.progress(Duration::ZERO), 1.0);
-        let shimmer = hi().effect(Effect::Shimmer);
+        let shimmer = hi().with_effect(Effect::Shimmer);
         assert_ne!(shimmer.frame(ms(1000)), shimmer.still());
         assert_eq!(Effect::from_name("GLOW"), Some(Effect::Glow));
         assert_eq!(Effect::from_name("nope"), None);

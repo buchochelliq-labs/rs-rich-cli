@@ -652,7 +652,7 @@ fn watch(
 
 #[cfg(feature = "art")]
 fn art(console: &Console, no_color: bool, delay: Duration, root: &Path) -> std::io::Result<()> {
-    use rich_art::image::{Rgba, RgbaImage};
+    use image::{Rgba, RgbaImage};
     section(console, delay, "FIGlet banners");
     console.print(&rich_art::Figlet::new("RICH"));
     let image = RgbaImage::from_fn(120, 60, |x, y| {
@@ -908,14 +908,14 @@ fn art(console: &Console, no_color: bool, delay: Duration, root: &Path) -> std::
     section(console, delay, "GIF animation");
     let mut bytes = Vec::new();
     {
-        let mut encoder = rich_art::image::codecs::gif::GifEncoder::new(&mut bytes);
+        let mut encoder = image::codecs::gif::GifEncoder::new(&mut bytes);
         for frame in [image, changed] {
             encoder
-                .encode_frame(rich_art::image::Frame::from_parts(
+                .encode_frame(image::Frame::from_parts(
                     frame,
                     0,
                     0,
-                    rich_art::image::Delay::from_numer_denom_ms(500, 1),
+                    image::Delay::from_numer_denom_ms(500, 1),
                 ))
                 .map_err(std::io::Error::other)?;
         }

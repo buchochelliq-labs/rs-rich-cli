@@ -154,7 +154,7 @@ enum Decoded {
 ///
 /// // A 4x4 red square.
 /// let path = std::env::temp_dir().join(format!("intuituive-image-doc-{}.png", std::process::id()));
-/// rich_art::image::RgbImage::from_pixel(4, 4, rich_art::image::Rgb([255, 0, 0]))
+/// image::RgbImage::from_pixel(4, 4, image::Rgb([255, 0, 0]))
 ///     .save(&path)
 ///     .unwrap();
 /// let shown = path.clone();
@@ -215,8 +215,8 @@ pub fn image_of(path: impl Fn() -> Option<PathBuf> + 'static, view: ImageView) -
 /// use std::io::Cursor;
 ///
 /// let mut png = Vec::new();
-/// rich_art::image::RgbImage::from_pixel(4, 4, rich_art::image::Rgb([0, 255, 0]))
-///     .write_to(&mut Cursor::new(&mut png), rich_art::image::ImageFormat::Png)
+/// image::RgbImage::from_pixel(4, 4, image::Rgb([0, 255, 0]))
+///     .write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png)
 ///     .unwrap();
 /// let app = App::new(move || image_bytes(png.clone(), ImageView::new()).fixed(2)).wait_for_tasks(true);
 /// let screen = app.render_with(&[], 4, 2).unwrap();
@@ -335,12 +335,10 @@ fn draw_cached(
 /// ```
 /// use intuituive::prelude::*;
 /// use intuituive::{picture_of, ImageView, Picture};
-/// use rich_art::image::{DynamicImage, Rgb, RgbImage};
+/// use rich_art::Raster;
 ///
 /// let app = App::new(|| {
-///     let frame = signal(Some(Picture::new(DynamicImage::ImageRgb8(
-///         RgbImage::from_pixel(4, 4, Rgb([255, 0, 0])),
-///     ))));
+///     let frame = signal(Some(Picture::new(Raster::filled(4, 4, [255, 0, 0, 255]))));
 ///     picture_of(move || frame.get(), ImageView::new()).fixed(2)
 /// });
 /// let screen = app.render_with(&[], 4, 2).unwrap();
@@ -375,11 +373,11 @@ type TileLines = (
 /// ```
 /// use intuituive::prelude::*;
 /// use intuituive::{Pixels, tiles_of};
-/// use rich_art::image::{Rgba, RgbaImage};
+/// use rich_art::Raster;
 /// use rich_art::tiles::Tiler;
 ///
 /// let mut tiler = Tiler::new(2, 1);
-/// tiler.update(&RgbaImage::from_pixel(32, 16, Rgba([255, 0, 0, 255])), 4, 1);
+/// tiler.update(&Raster::filled(32, 16, [255, 0, 0, 255]), 4, 1);
 /// let tiles = tiler.tiles().to_vec();
 /// let app = App::new(move || {
 ///     let tiles = tiles.clone();
@@ -456,10 +454,10 @@ pub fn tiles_of(tiles: impl Fn() -> Vec<rich_art::tiles::Tile> + 'static, pixels
 /// pixels a side.
 fn decode(input: &Input) -> Result<Picture, String> {
     match input {
-        Input::Path(path) => rich_art::image::open(path)
+        Input::Path(path) => rich_art::Raster::open(path)
             .map_err(|e| e.to_string())
             .map(|image| Picture::new(rich_art::picture::shrink(image))),
-        Input::Bytes(bytes) => Picture::decode(bytes),
+        Input::Bytes(bytes) => Picture::decode(bytes).map_err(|e| e.to_string()),
     }
 }
 
@@ -974,11 +972,12 @@ impl ImageGraphics {
         let picture = bound.map_or_else(|| picture.clone(), |native| picture.bound(native));
         let resource = if tag.pixels == Pixels::Kitty {
             Some(picture.kitty_resource(
-                ImageView {
-                    fit: tag.fit,
-                    anchor: tag.anchor,
-                    pixels: tag.pixels,
-                    ..ImageView::new()
+                {
+                    let mut value = ImageView::new();
+                    value.fit = tag.fit;
+                    value.anchor = tag.anchor;
+                    value.pixels = tag.pixels;
+                    value
                 },
                 tag.cols,
                 tag.rows,
@@ -1108,7 +1107,7 @@ impl Graphic for PixelGraphic {
 mod tests {
     use super::*;
     use crate::app::App;
-    use rich_art::image::{DynamicImage, Rgb, RgbImage, Rgba, RgbaImage};
+    use image::{DynamicImage, Rgb, RgbImage, Rgba, RgbaImage};
 
     fn temp(name: &str) -> PathBuf {
         std::env::temp_dir().join(format!("intuituive-image-{}-{name}", std::process::id()))
@@ -1211,16 +1210,9 @@ mod tests {
             .collect();
         let picture = Picture::from_rgba(640, 1280, noise).unwrap();
         for cols in 64..74 {
-            let tag = PictureTag {
-                id: picture.id(),
-                version: picture.version(),
-                cols,
-                rows: 72,
-                row: 0,
-                pixels: Pixels::Kitty,
-                fit: Some(ImageFit::Stretch),
-                anchor: ImageAnchor::Center,
-            };
+            let tag = PictureTag::new(picture.id(), picture.version(), cols, 72, 0, Pixels::Kitty)
+                .fit(Some(ImageFit::Stretch))
+                .anchor(ImageAnchor::Center);
             let graphic = source
                 .graphic(
                     &tag,
@@ -1254,16 +1246,9 @@ mod tests {
     fn live_picture_crop_cache_is_bounded() {
         let source = tracked_source();
         let picture = Picture::from_rgba(4, 4, vec![255; 64]).unwrap();
-        let tag = PictureTag {
-            id: picture.id(),
-            version: picture.version(),
-            cols: 16,
-            rows: 16,
-            row: 0,
-            pixels: Pixels::Iterm,
-            fit: Some(ImageFit::Stretch),
-            anchor: ImageAnchor::Center,
-        };
+        let tag = PictureTag::new(picture.id(), picture.version(), 16, 16, 0, Pixels::Iterm)
+            .fit(Some(ImageFit::Stretch))
+            .anchor(ImageAnchor::Center);
         for row in 0..16 {
             for column in 0..16 {
                 assert!(
@@ -1362,9 +1347,9 @@ mod tests {
 
     #[test]
     fn graphics_cache_distinguishes_fit_and_anchor() {
-        let picture = Picture::new(DynamicImage::ImageRgb8(RgbImage::from_fn(12, 4, |x, _| {
-            Rgb([x as u8 * 20, 0, 0])
-        })));
+        let picture = Picture::new(rich_art::Raster::from(DynamicImage::ImageRgb8(
+            RgbImage::from_fn(12, 4, |x, _| Rgb([x as u8 * 20, 0, 0])),
+        )));
         let source = image_graphics();
         let console = rich::Console::builder().width(2).build();
         let view = ImageView::new().pixels(Pixels::Iterm).fit(ImageFit::Cover);
@@ -1408,9 +1393,7 @@ mod tests {
                     bytes.push((bits >> count) as u8);
                 }
             }
-            rich_art::image::load_from_memory(&bytes)
-                .unwrap()
-                .to_rgba8()
+            image::load_from_memory(&bytes).unwrap().to_rgba8()
         };
         let left_pixels = raster(&left[0].graphic.draw(0));
         let right_pixels = raster(&update.draw[0].graphic.draw(0));
@@ -1560,10 +1543,7 @@ mod tests {
         use std::io::Cursor;
         let mut png = Vec::new();
         RgbImage::from_pixel(4, 4, Rgb([255, 0, 0]))
-            .write_to(
-                &mut Cursor::new(&mut png),
-                rich_art::image::ImageFormat::Png,
-            )
+            .write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png)
             .unwrap();
         let bytes: Arc<[u8]> = png.into();
         let app = App::new(move || {
@@ -1812,7 +1792,7 @@ mod tests {
 
     #[test]
     fn live_frames_keep_one_kitty_id_and_are_freed_once() {
-        let first = Picture::new(solid(255, 0, 0));
+        let first = Picture::new(rich_art::Raster::from(solid(255, 0, 0)));
         let id = first.id();
         let shown = std::rc::Rc::new(std::cell::Cell::new(None));
         let seen = shown.clone();
@@ -1829,7 +1809,7 @@ mod tests {
         let frame = shown.get().unwrap();
         let mut last = first;
         for k in 0..20u8 {
-            last = last.next(solid(k * 10, 0, 255));
+            last = last.next(rich_art::Raster::from(solid(k * 10, 0, 255)));
             frame.set(Some(last.clone()));
             let out = written(&mut driver, "a=T", 5);
             // Every frame goes up under the picture's one id.
@@ -1904,7 +1884,13 @@ mod tests {
     #[test]
     fn tile_cache_rebuilds_when_cell_geometry_changes() {
         let mut tiler = rich_art::tiles::Tiler::new(2, 1);
-        tiler.update(&RgbaImage::from_pixel(16, 16, Rgba([255, 0, 0, 255])), 2, 1);
+        tiler.update(
+            &rich_art::Raster::from(
+                (RgbaImage::from_pixel(16, 16, Rgba([255, 0, 0, 255]))).clone(),
+            ),
+            2,
+            1,
+        );
         let mut wider = tiler.tiles()[0].clone();
         let first = wider.clone();
         wider.cols = 4;
@@ -1944,7 +1930,7 @@ mod tests {
         // 16 x 4 cells in tiles of 8 x 4: two tiles.
         let mut tiler = Tiler::new(8, 4);
         let mut frame = RgbaImage::from_pixel(128, 64, Rgba([255, 255, 255, 255]));
-        tiler.update(&frame, 16, 4);
+        tiler.update(&rich_art::Raster::from((frame).clone()), 16, 4);
         let shown = std::rc::Rc::new(std::cell::Cell::new(None));
         let seen = shown.clone();
         let first = tiler.tiles().to_vec();
@@ -1959,7 +1945,10 @@ mod tests {
         assert_eq!(out.matches("a=T").count(), 2, "both tiles go up: {out:?}");
         // A dot in the second tile.
         frame.put_pixel(100, 20, Rgba([0, 0, 0, 255]));
-        assert_eq!(tiler.update(&frame, 16, 4), [1]);
+        assert_eq!(
+            tiler.update(&rich_art::Raster::from((frame).clone()), 16, 4),
+            [1]
+        );
         let changed = tiler.tiles()[1].picture.id();
         shown.get().unwrap().set(tiler.tiles().to_vec());
         let out = written(&mut driver, "\u{0}", 20);
@@ -2018,9 +2007,12 @@ mod tests {
     #[test]
     fn an_opaque_live_picture_is_drawn_over_cells_left_alone() {
         for (pixels, marker) in [(Pixels::Iterm, "]1337;"), (Pixels::Sixel, "\x1bP")] {
-            let frames = live_frames(pixels, Picture::new(solid(200, 0, 0)), 4, |last, k| {
-                last.next(solid(0, 40 * k as u8, 200))
-            });
+            let frames = live_frames(
+                pixels,
+                Picture::new(rich_art::Raster::from(solid(200, 0, 0))),
+                4,
+                |last, k| last.next(rich_art::Raster::from(solid(0, 40 * k as u8, 200))),
+            );
             assert_eq!(frames[0].matches(marker).count(), 1, "{pixels:?}");
             for (k, out) in frames.iter().enumerate().skip(1) {
                 assert!(!erases(out), "{pixels:?} {k}: erased: {out:?}");
@@ -2036,9 +2028,12 @@ mod tests {
             DynamicImage::ImageRgba8(RgbaImage::from_pixel(8, 8, Rgba([200, 0, 0, alpha])))
         };
         for (pixels, marker) in [(Pixels::Iterm, "]1337;"), (Pixels::Sixel, "\x1bP")] {
-            let frames = live_frames(pixels, Picture::new(clear(128)), 2, |last, k| {
-                last.next(clear(100 + k as u8))
-            });
+            let frames = live_frames(
+                pixels,
+                Picture::new(rich_art::Raster::from(clear(128))),
+                2,
+                |last, k| last.next(rich_art::Raster::from(clear(100 + k as u8))),
+            );
             for (k, out) in frames.iter().enumerate() {
                 assert!(erases(out), "{pixels:?} {k}: not erased: {out:?}");
                 assert!(out.contains(marker), "{pixels:?} {k}: {out:?}");
@@ -2048,7 +2043,7 @@ mod tests {
 
     #[test]
     fn sixel_frames_are_drawn_again_and_counted() {
-        let first = Picture::new(solid(0, 255, 0));
+        let first = Picture::new(rich_art::Raster::from(solid(0, 255, 0)));
         let id = first.id();
         let shown = std::rc::Rc::new(std::cell::Cell::new(None));
         let seen = shown.clone();
@@ -2064,7 +2059,10 @@ mod tests {
         assert!(out.contains("\x1bP"), "{out:?}");
         let before = picture_bytes(id);
         assert!(before > 0);
-        shown.get().unwrap().set(Some(first.next(solid(0, 0, 255))));
+        shown
+            .get()
+            .unwrap()
+            .set(Some(first.next(rich_art::Raster::from(solid(0, 0, 255)))));
         let out = written(&mut driver, "\x1bP", 5);
         assert!(out.contains("\x1bP"), "{out:?}");
         assert!(picture_bytes(id) > before);
@@ -2077,7 +2075,7 @@ mod tests {
 
     #[test]
     fn kitty_uploads_a_picture_whose_first_row_is_out_of_view() {
-        let picture = Picture::new(solid(9, 9, 9));
+        let picture = Picture::new(rich_art::Raster::from(solid(9, 9, 9)));
         let id = picture.id();
         let console = rich::Console::builder()
             .width(4)
@@ -2102,7 +2100,7 @@ mod tests {
         let frames: Vec<_> = [255u8, 0]
             .iter()
             .map(|&r| rich_art::graphics::AnimationFrame {
-                image: RgbaImage::from_pixel(8, 8, Rgba([r, 0, 0, 255])),
+                image: rich_art::Raster::from(RgbaImage::from_pixel(8, 8, Rgba([r, 0, 0, 255]))),
                 delay: std::time::Duration::from_millis(100),
             })
             .collect();
@@ -2143,7 +2141,7 @@ mod tests {
 
     #[test]
     fn an_overlay_picture_partly_covered_is_not_drawn_over_what_covers_it() {
-        let picture = Picture::new(solid(1, 2, 3));
+        let picture = Picture::new(rich_art::Raster::from(solid(1, 2, 3)));
         let console = rich::Console::builder().width(8).build();
         let view = ImageView::new()
             .fit(ImageFit::Stretch)
@@ -2170,7 +2168,7 @@ mod tests {
 
     #[test]
     fn tags_read_back() {
-        let image = Picture::new(DynamicImage::new_rgb8(2, 2));
+        let image = Picture::new(rich_art::Raster::from(DynamicImage::new_rgb8(2, 2)));
         let console = rich::Console::builder().width(4).build();
         let tagged = image.lines(&console, ImageView::new().pixels(Pixels::Sixel), 2, 1);
         let tag = PictureTag::of(tagged[0][0].style.as_ref().unwrap()).unwrap();

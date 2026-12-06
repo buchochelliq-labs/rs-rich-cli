@@ -8,14 +8,20 @@
 //! decoder, so every frame arrives as a full canvas. A WebP, animated or
 //! still, is read the same way; a still one is a single frame.
 //!
-//! Requires the non-default `gif` feature.
+//! Requires the non-default `animation` feature.
 //!
-//! ```no_run
+//! ```
 //! use rich::Console;
-//! use rich_art::gif::AnimatedArt;
+//! use rich_art::AnimatedArt;
 //!
-//! let art = AnimatedArt::from_path("spin.gif")?.color(true).max_fps(20.0);
-//! art.play_stdout(Console::builder().build())?;
+//! // `AnimatedArt::from_path("spin.gif")?` reads a file.
+//! static BALL: &[u8] = include_bytes!("../examples/assets/ball.gif");
+//! let art = AnimatedArt::from_bytes(BALL)?.width(16).color(true).max_fps(20.0);
+//! assert!(art.frame_count() > 1);
+//! // `play_stdout` plays it in place in the terminal; here, into a buffer.
+//! let mut out = Vec::new();
+//! art.play(Console::builder().width(20).build(), &mut out)?;
+//! assert!(!out.is_empty());
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
@@ -23,8 +29,31 @@ use std::io::Write;
 use std::time::Duration;
 
 use image::codecs::gif::GifDecoder;
+use image::codecs::png::PngDecoder;
 use image::codecs::webp::WebPDecoder;
-use image::{AnimationDecoder, DynamicImage, Frames, ImageDecoder, ImageError};
+use image::{AnimationDecoder, DynamicImage, Frames, ImageDecoder};
+
+use crate::decode::{DecodeError, DecodeLimits};
+
+/// A still picture as a one-frame animation, its canvas checked against
+/// `limits` first.
+fn still(
+    decoder: impl image::ImageDecoder,
+    limits: &DecodeLimits,
+) -> Result<((u32, u32), usize, Frames<'static>), DecodeError> {
+    // Checked from the header, before a pixel is decoded.
+    let dimensions = decoder.dimensions();
+    if !limits.fits(dimensions.0, dimensions.1) {
+        return Err(DecodeError::TooLarge);
+    }
+    let still = image::Frame::new(
+        DynamicImage::from_decoder(decoder)
+            .map_err(crate::decode::DecodeError::from_image)?
+            .to_rgba8(),
+    );
+    let one: Frames<'static> = Frames::new(Box::new(std::iter::once(Ok(still))));
+    Ok((dimensions, 1, one))
+}
 
 use rich::protocol::Renderable;
 use rich::{Console, Control, Live};
@@ -56,6 +85,21 @@ struct Frame {
 }
 
 /// An animated GIF, renderable as terminal art.
+///
+/// ```
+/// use rich_art::graphics::{AnimationFrame, encode_gif};
+/// use rich_art::{AnimatedArt, Raster};
+/// use std::time::Duration;
+///
+/// let frame = |rgba| AnimationFrame {
+///     image: Raster::filled(4, 4, rgba),
+///     delay: Duration::from_millis(100),
+/// };
+/// let gif = encode_gif(&[frame([255, 0, 0, 255]), frame([0, 0, 255, 255])]).unwrap();
+/// let art = AnimatedArt::from_bytes(&gif).unwrap();
+/// assert_eq!(art.frame_count(), 2);
+/// assert_eq!(art.duration(), Duration::from_millis(200));
+/// ```
 #[derive(Clone)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
 pub struct AnimatedArt {
@@ -76,55 +120,110 @@ pub struct AnimatedArt {
     min_delay: Option<Duration>,
 }
 
+/// Its size and options, not its pixels.
+impl std::fmt::Debug for AnimatedArt {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AnimatedArt")
+            .field("frames", &self.frames.len())
+            .field("duration", &self.duration())
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("ramp", &self.ramp)
+            .field("invert", &self.invert)
+            .field("color", &self.color)
+            .field("blocks", &self.blocks)
+            .field("color_mode", &self.color_mode)
+            .field("dither", &self.dither)
+            .field("distance", &self.distance)
+            .field("repeat", &self.repeat)
+            .field("min_delay", &self.min_delay)
+            .finish()
+    }
+}
+
 impl AnimatedArt {
-    /// Upper bound, in bytes, on the decoded frames an [`AnimatedArt`] keeps.
+    /// Upper bound, in bytes, on the decoded frames an [`AnimatedArt`] keeps
+    /// by default: [`DecodeLimits::DEFAULT_MAX_BYTES`].
     ///
     /// Every frame is held as a full-canvas RGBA buffer, so a tiny GIF with a
     /// large logical screen or many frames would otherwise expand into
-    /// gigabytes. Decoding stops with an [`ImageError::Limits`] error as soon
-    /// as the frames so far exceed this, matching the 512 MiB `image` allows a
+    /// gigabytes. Decoding stops with [`DecodeError::TooLarge`] as soon as
+    /// the frames so far exceed this, matching the 512 MiB `image` allows a
     /// still image by default.
-    pub const MAX_DECODED_BYTES: usize = 512 * 1024 * 1024;
+    pub const MAX_DECODED_BYTES: usize = DecodeLimits::DEFAULT_MAX_BYTES as usize;
 
-    /// Decode an animated GIF, or a WebP (animated or still), from bytes.
+    /// Decode an animated GIF, APNG or WebP (animated or still; a still
+    /// PNG is one frame) from bytes, within the default [`DecodeLimits`].
     ///
-    /// Fails with [`ImageError::Limits`] when the canvas alone is beyond
-    /// `image`'s default limits, or when all frames together would take more
-    /// than [`MAX_DECODED_BYTES`](Self::MAX_DECODED_BYTES).
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, ImageError> {
-        Self::from_bytes_within(bytes, Self::MAX_DECODED_BYTES)
+    /// Fails with [`DecodeError::TooLarge`] when the canvas alone is over
+    /// the pixel cap, when all frames together would take more than
+    /// [`MAX_DECODED_BYTES`](Self::MAX_DECODED_BYTES), or when there are
+    /// more frames than the frame cap.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, DecodeError> {
+        Self::from_bytes_with(bytes, &DecodeLimits::default())
     }
 
-    /// [`from_bytes`](Self::from_bytes) with an explicit frame-memory budget.
-    fn from_bytes_within(bytes: &[u8], budget: usize) -> Result<Self, ImageError> {
+    /// [`from_bytes`](Self::from_bytes) within `limits`: the canvas at most
+    /// `max_pixels`, the frames together at most `max_bytes` (four bytes a
+    /// pixel each), and at most `max_frames` of them.
+    pub fn from_bytes_with(bytes: &[u8], limits: &DecodeLimits) -> Result<Self, DecodeError> {
+        let png = bytes.starts_with(b"\x89PNG\r\n\x1a\n");
         let ((width, height), frames, iter) = if crate::graphics::is_webp(bytes) {
-            let mut decoder = WebPDecoder::new(std::io::Cursor::new(bytes))?;
-            decoder.set_limits(image::Limits::default())?;
+            let mut decoder = WebPDecoder::new(std::io::Cursor::new(bytes))
+                .map_err(crate::decode::DecodeError::from_image)?;
+            decoder
+                .set_limits(limits.image_limits())
+                .map_err(crate::decode::DecodeError::from_image)?;
             let dimensions = decoder.dimensions();
             if decoder.has_animation() {
                 (dimensions, count_webp_frames(bytes), decoder.into_frames())
             } else {
                 // A still WebP is one frame, shown for the default delay.
-                let still = image::Frame::new(DynamicImage::from_decoder(decoder)?.to_rgba8());
-                let one: Frames<'_> = Frames::new(Box::new(std::iter::once(Ok(still))));
-                (dimensions, 1, one)
+                still(decoder, limits)?
+            }
+        } else if png {
+            let mut decoder = PngDecoder::new(std::io::Cursor::new(bytes))
+                .map_err(crate::decode::DecodeError::from_image)?;
+            decoder
+                .set_limits(limits.image_limits())
+                .map_err(crate::decode::DecodeError::from_image)?;
+            let dimensions = decoder.dimensions();
+            if decoder
+                .is_apng()
+                .map_err(crate::decode::DecodeError::from_image)?
+            {
+                // The frame count is not pre-scanned; the running total
+                // below bounds what decodes.
+                (
+                    dimensions,
+                    1,
+                    decoder
+                        .apng()
+                        .map_err(crate::decode::DecodeError::from_image)?
+                        .into_frames(),
+                )
+            } else {
+                still(decoder, limits)?
             }
         } else {
-            let mut decoder = GifDecoder::new(std::io::Cursor::new(bytes))?;
-            // `GifDecoder::new` starts with no limits at all; use `image`'s
-            // defaults, as a still image gets, so the canvas is checked up front.
-            decoder.set_limits(image::Limits::default())?;
+            let mut decoder = GifDecoder::new(std::io::Cursor::new(bytes))
+                .map_err(crate::decode::DecodeError::from_image)?;
+            // `GifDecoder::new` starts with no limits at all; the caller's
+            // apply, so the canvas is checked up front.
+            decoder
+                .set_limits(limits.image_limits())
+                .map_err(crate::decode::DecodeError::from_image)?;
             (
                 decoder.dimensions(),
                 count_image_blocks(bytes),
                 decoder.into_frames(),
             )
         };
-        let over_budget = || {
-            ImageError::Limits(image::error::LimitError::from_kind(
-                image::error::LimitErrorKind::InsufficientMemory,
-            ))
-        };
+        let budget = usize::try_from(limits.max_bytes).unwrap_or(usize::MAX);
+        let over_budget = || DecodeError::TooLarge;
+        if !limits.allows(width, height) || frames > limits.max_frames {
+            return Err(over_budget());
+        }
         // Refuse up front, before decoding anything, when the frame count
         // already rules the file out; the running total below still guards
         // whatever the pre-scan cannot see.
@@ -141,7 +240,10 @@ impl AnimatedArt {
         let mut used = 0usize;
         let mut decoded = Vec::new();
         for frame in iter {
-            let frame = frame?;
+            let frame = frame.map_err(crate::decode::DecodeError::from_image)?;
+            if decoded.len() == limits.max_frames {
+                return Err(over_budget());
+            }
             let buffer = frame.buffer();
             let size = (buffer.width() as usize)
                 .checked_mul(buffer.height() as usize)
@@ -189,8 +291,9 @@ impl AnimatedArt {
         })
     }
 
-    /// Decode an animated GIF, or a WebP, from a file.
-    pub fn from_path(path: impl AsRef<std::path::Path>) -> Result<Self, ImageError> {
+    /// Decode an animated GIF, APNG or WebP from a file, within the
+    /// default [`DecodeLimits`].
+    pub fn from_path(path: impl AsRef<std::path::Path>) -> Result<Self, DecodeError> {
         Self::from_bytes(&std::fs::read(path)?)
     }
 
@@ -357,7 +460,7 @@ impl AnimatedArt {
     ///
     /// **Note:** an interrupt (Ctrl-C) terminates the process without unwinding,
     /// so the cursor can be left hidden. A caller that traps signals should emit
-    /// [`Control::show_cursor(true)`] on the way out.
+    /// `Control::show_cursor(true)` ([`show_cursor_sequence`](crate::show_cursor_sequence)) on the way out.
     pub fn play<W: Write>(&self, console: Console, mut writer: W) -> std::io::Result<()> {
         if self.frames.is_empty() {
             return Ok(());
@@ -410,6 +513,17 @@ pub struct GifFrame {
     ascii: AsciiArt,
     blocks: Option<BlockArt>,
     color: bool,
+}
+
+/// Its size and options, not its pixels.
+impl std::fmt::Debug for GifFrame {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GifFrame")
+            .field("ascii", &self.ascii)
+            .field("blocks", &self.blocks)
+            .field("color", &self.color)
+            .finish()
+    }
 }
 
 impl GifFrame {
@@ -594,8 +708,8 @@ mod tests {
         // 62 bytes that claim a 65535x65535 canvas: 17 GB as one RGBA frame.
         let bytes = crafted_gif(u16::MAX, u16::MAX, 1);
         assert!(bytes.len() < 64);
-        let error = AnimatedArt::from_bytes(&bytes).err().expect("must refuse");
-        assert!(matches!(error, ImageError::Limits(_)), "{error}");
+        let error = AnimatedArt::from_bytes(&bytes).expect_err("must refuse");
+        assert!(matches!(error, DecodeError::TooLarge), "{error}");
     }
 
     #[test]
@@ -603,8 +717,8 @@ mod tests {
         // ~1 KB that would decode to 64 x 2000x2000 RGBA canvases (1 GB).
         let bytes = crafted_gif(2000, 2000, 64);
         assert!(bytes.len() < 1100);
-        let error = AnimatedArt::from_bytes(&bytes).err().expect("must refuse");
-        assert!(matches!(error, ImageError::Limits(_)), "{error}");
+        let error = AnimatedArt::from_bytes(&bytes).expect_err("must refuse");
+        assert!(matches!(error, DecodeError::TooLarge), "{error}");
     }
 
     #[test]
@@ -622,15 +736,58 @@ mod tests {
         // Each 1x1 frame decodes to a full 100x100 canvas (40 000 bytes).
         let bytes = crafted_gif(100, 100, 10);
         assert_eq!(
-            AnimatedArt::from_bytes_within(&bytes, 100 * 100 * 4 * 10)
+            AnimatedArt::from_bytes_with(&bytes, &budget(100 * 100 * 4 * 10))
                 .expect("fits exactly")
                 .frame_count(),
             10
         );
-        let error = AnimatedArt::from_bytes_within(&bytes, 100 * 100 * 4 * 10 - 1)
-            .err()
-            .expect("one byte over the budget");
-        assert!(matches!(error, ImageError::Limits(_)), "{error}");
+        let error = AnimatedArt::from_bytes_with(&bytes, &budget(100 * 100 * 4 * 10 - 1))
+            .expect_err("one byte over the budget");
+        assert!(matches!(error, DecodeError::TooLarge), "{error}");
+    }
+
+    fn budget(bytes: u64) -> DecodeLimits {
+        DecodeLimits::default().max_bytes(bytes)
+    }
+
+    #[test]
+    fn still_pictures_are_sized_before_they_are_decoded() {
+        // A header with no pixels: refused for its size, not as damaged.
+        let huge = crate::decode::header_only_png(100_000, 100_000);
+        assert!(matches!(
+            AnimatedArt::from_bytes(&huge),
+            Err(DecodeError::TooLarge)
+        ));
+        let png = crate::decode::header_only_png(2000, 2000);
+        let pixels = DecodeLimits::default().max_pixels(2000 * 2000 - 1);
+        assert!(matches!(
+            AnimatedArt::from_bytes_with(&png, &pixels),
+            Err(DecodeError::TooLarge)
+        ));
+        let bytes = DecodeLimits::default().max_bytes(2000 * 2000 * 4 - 1);
+        assert!(matches!(
+            AnimatedArt::from_bytes_with(&png, &bytes),
+            Err(DecodeError::TooLarge)
+        ));
+        assert!(matches!(
+            AnimatedArt::from_bytes(&png),
+            Err(DecodeError::Malformed(_))
+        ));
+    }
+
+    #[test]
+    fn frames_and_canvas_are_capped() {
+        let bytes = crafted_gif(100, 100, 10);
+        let frames = DecodeLimits::default().max_frames(9);
+        assert!(matches!(
+            AnimatedArt::from_bytes_with(&bytes, &frames),
+            Err(DecodeError::TooLarge)
+        ));
+        let pixels = DecodeLimits::default().max_pixels(100 * 100 - 1);
+        assert!(matches!(
+            AnimatedArt::from_bytes_with(&bytes, &pixels),
+            Err(DecodeError::TooLarge)
+        ));
     }
 
     #[test]

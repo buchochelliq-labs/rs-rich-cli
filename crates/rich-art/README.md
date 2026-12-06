@@ -10,12 +10,15 @@ playback** and **perceptual image diffs** in the terminal.
 | Feature | Default | Pulls in |
 | --- | --- | --- |
 | FIGlet banners | ✅ always | no optional dependencies — just `rs-rich` |
-| `image` — images as ASCII, Braille, half blocks or quadrants | off | `image` (PNG, JPEG, GIF and WebP decoders; WebP is the pure-Rust `image-webp`) |
-| `gif` — animated GIF and animated WebP playback | off | `image` |
+| `image` — `Raster`, decoding with limits, images as ASCII, Braille, half blocks or quadrants, image diffs | off | `image` (PNG, JPEG, GIF and WebP decoders; WebP is the pure-Rust `image-webp`), private; `rs-rich-plugin-api` (the render environment) |
+| `image-interop` — `Raster` to and from `image` 0.25's `DynamicImage` and `RgbaImage` | off | `image` |
+| `animation` — animated GIF, WebP and APNG playback (named `gif` before 0.1.0) | off | `image` |
 | `sixel` — real pixels through the Sixel graphics protocol | off | `image` + `icy_sixel` |
-| `kitty` — the Kitty graphics protocol with Unicode placeholders | off | `image` |
+| `kitty` — the Kitty graphics protocol with Unicode placeholders | off | `image` + `flate2` |
 | `iterm` — iTerm2 inline images (also WezTerm) | off | `image` |
-| `avif` — AVIF decoding | off | `image`'s `avif-native`: links the C library libdav1d, which must be installed (`apt install libdav1d-dev`, `brew install dav1d`, vcpkg's `dav1d` on Windows) |
+| `avif` — AVIF decoding | off | `image`'s `avif-native`: links the C library libdav1d, which must be installed (`apt install libdav1d-dev`, `brew install dav1d`, vcpkg's `dav1d` on Windows). It puts native code on the path of every picture decoded: leave it off where pictures come from the network |
+| `picture` — pictures with an id, placed by reference, for painters (intuiTUIve, Noctiluca) | off | `sixel`, `kitty` and `iterm`, all three |
+| `frames` — video frames on `picture`: tiles, pacing within a byte budget | off | `picture` |
 
 With `image`, the `graphics` module fits an image to an exact number of cells,
 decodes and resamples animations under a memory budget, and draws an image
@@ -25,9 +28,13 @@ images once under an id and prints placeholder cells that show them;
 `SixelArt::encode_cells` is the Sixel encoder without a trailing line break,
 to sit inside a line. Micro assets (`rs-rich-micro`) draw with all three.
 
-The default build has **one direct dependency**, `rs-rich` (imported as `rich`).
-Its transitive dependency graph is determined by `rs-rich`; banners add no
-optional image dependencies unless you enable them.
+The default build has **one direct dependency**, `rs-rich` (imported as `rich`);
+banners add no optional image dependencies unless you enable them. With
+`image`, rs-rich-plugin-api joins it in the API (`TargetCapabilities`,
+`CellPixels`); `image` itself stays private, so a major of rs-rich or
+rs-rich-plugin-api is a major of this crate, and an `image` release is not.
+A major of this crate is one of rs-rich-micro, rs-rich-intuituive and
+Noctiluca.
 
 ```rust
 use rich::Console;
@@ -37,7 +44,7 @@ let console = Console::builder().build();
 console.print(&Figlet::new("Hello"));
 ```
 
-```
+```text
  _   _      _ _       
 | | | | ___| | | ___  
 | |_| |/ _ \ | |/ _ \ 
@@ -56,7 +63,8 @@ This crate is deliberately self-contained so it can be lifted into its own
 repository unchanged:
 
 - its default build depends directly only on `rs-rich`, imported as `rich`, for the
-  `Renderable` trait;
+  `Renderable` trait (the image features add `image`, privately, and
+  rs-rich-plugin-api);
 - like every crate in this repository, it follows an **independent SemVer** that
   started at `0.0.1`; its version is bumped only when `rs-rich-art` is selected
   for a release and never mirrors the Python projects' release numbers;
@@ -78,22 +86,34 @@ by `tests/figlet_parity.rs` against captured golden output.
 
 ## Using other fonts
 
-```rust
+```rust,no_run
 use rich_art::{Figlet, FigletFont};
 
-let font = FigletFont::parse(&std::fs::read_to_string("slant.flf")?)?;
-println!("{}", Figlet::new("hello").font(font).to_text(80));
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // UTF-8 or Latin-1, as fonts in the wild are written.
+    let font = FigletFont::from_bytes(&std::fs::read("slant.flf")?)?;
+    println!("{}", Figlet::new("hello").font(font).to_text(80));
+    Ok(())
+}
 ```
 
 ## Images and animated GIFs
 
-```rust
+```rust,no_run
 use rich_art::AsciiArt;
 
-// jp2a-style: a density ramp by luminance, optionally in colour.
-let art = AsciiArt::from_path("photo.png")?.color(true);
-println!("{}", art.to_text(80));
+fn main() -> Result<(), rich_art::decode::DecodeError> {
+    // jp2a-style: a density ramp by luminance, optionally in colour.
+    let art = AsciiArt::from_path("photo.png")?.color(true);
+    println!("{}", art.to_text(80));
+    Ok(())
+}
 ```
+
+Pictures are `rich_art::Raster` (8-bit RGBA, cheap to clone). Every renderable
+has `new(Raster)`, `from_bytes` and `from_path`; a decode is bounded by
+`rich_art::decode::DecodeLimits` (a pixel cap checked from the header, an
+allocation cap and a frame cap) and fails with a typed `DecodeError`.
 
 Cells are corrected for terminal aspect (they're about twice as tall as wide),
 so images aren't stretched. `invert()` suits light-on-dark terminals, and
@@ -101,14 +121,16 @@ so images aren't stretched. `invert()` suits light-on-dark terminals, and
 
 `ImageArt` is the reusable capability-aware facade for CLI and application
 code. It selects ASCII, half-block, quadrant, Braille, or Sixel rendering from
-`ImageOptions` and `RenderCapabilities`. By default, sizing and alpha handling
+`ImageOptions` and the destination's `TargetCapabilities` (rs-rich-plugin-api's). By default, sizing and alpha handling
 remain in the individual renderers. Optional fitting and background compositing
 preprocess still images consistently across backends:
 
 ```rust
-use rich_art::{ImageAnchor, ImageArt, ImageFit, ImageMode};
+use rich_art::{ImageAnchor, ImageArt, ImageFit, ImageMode, Raster};
 
-let art = ImageArt::from_path("photo.png")?
+// `ImageArt::from_path("photo.png")?` for a file.
+let photo = Raster::filled(64, 48, [90, 140, 200, 255]);
+let art = ImageArt::new(photo)
     .mode(ImageMode::Blocks)
     .width(40)
     .height(12)
@@ -133,14 +155,17 @@ padding; fitting without a background uses black. `background_mode()` takes an
 `TerminalDefault` (leave pixels under half opacity unpainted so the terminal's
 own background shows through) or `Checkerboard` (a two-tone gray checkerboard).
 Use `render()` to receive validation errors. These APIs require the `image`
-feature; crop anchors have been available since art 0.0.6.
+feature; crop anchors have been available since art 0.0.6. A picture over
+`ImageArt::max_pixels` (2²⁵ by default) is refused before fitting, a background
+or a transform copies it at full size.
 
 Optional palette reduction and dithering:
 
 ```rust
-use rich_art::{Dither, ImageArt, ImageColorMode, ImageMode};
+use rich_art::{Dither, ImageArt, ImageColorMode, ImageMode, Raster};
 
-let art = ImageArt::from_path("photo.png")?
+let photo = Raster::from_fn(64, 48, |x, y| [x as u8 * 4, y as u8 * 5, 128, 255]);
+let art = ImageArt::new(photo)
     .mode(ImageMode::Blocks)
     .width(60)
     .color_mode(ImageColorMode::Ansi256)
@@ -177,20 +202,23 @@ each frame's own delay. `AnimatedArt` reads an animated WebP the same way
 (and a still WebP as one frame). Frame disposal is handled by the decoder, so frames
 never smear.
 
-```rust
+```rust,no_run
 use rich::Console;
-use rich_art::gif::{AnimatedArt, Repeat};
+use rich_art::{AnimatedArt, Repeat};
 
-AnimatedArt::from_path("cat.gif")?
-    .color(true)
-    .max_fps(20.0)              // colour art is byte-heavy; cap the rate
-    .repeat(Repeat::Forever)
-    .play_stdout(Console::builder().build())?;
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    AnimatedArt::from_path("cat.gif")?
+        .color(true)
+        .max_fps(20.0) // colour art is byte-heavy; cap the rate
+        .repeat(Repeat::Forever)
+        .play_stdout(Console::builder().build())?;
+    Ok(())
+}
 ```
 
 `play` hides the cursor and restores it on return. An interrupt (Ctrl-C) kills
 the process without unwinding, so a caller that traps signals should emit
-`rich_art::gif::show_cursor_sequence()` on the way out.
+`rich_art::show_cursor_sequence()` on the way out.
 
 ## Examples
 
@@ -198,8 +226,8 @@ the process without unwinding, so a caller that traps signals should emit
 cargo run -p rs-rich-art --example banner -- "your text"
 
 # Draw a waving cat, then play it in the terminal.
-cargo run -p rs-rich-art --features gif --example make_demo_gif
-cargo run -p rs-rich-art --features gif --example gif -- cat.gif 3
+cargo run -p rs-rich-art --features animation --example make_demo_gif
+cargo run -p rs-rich-art --features animation --example gif -- cat.gif 3
 ```
 
 Explicit destinations can call `ImageArt::render_with_environment` with the
@@ -209,7 +237,7 @@ consume a context attached to their Console. Only legacy consoles without a
 context detect terminal support. Capture/export contexts reject explicit Sixel;
 the infallible Renderable path falls back to safe text.
 
-`ImageArt::transforms(ImageTransforms { .. })` adds clockwise quarter-turns,
+`ImageArt::transforms(ImageTransforms::default().rotation(..))` adds clockwise quarter-turns,
 horizontal then vertical flips, and grayscale before fitting and final sampling.
 Geometry-only transforms preserve RGBA; grayscale composites against the chosen
 background and converts that background for contain padding too. Unselected
@@ -217,8 +245,8 @@ transforms keep the existing shared-image fast path and ImageOptions stays uncha
 
 ### Still-image transformations
 
-`ImageArt::transforms(ImageTransforms { rotation: Rotation::Clockwise90,
-flip_horizontal: true, flip_vertical: false, grayscale: true })` applies clockwise
+`ImageArt::transforms(ImageTransforms::default().rotation(Rotation::Clockwise90)
+.flip_horizontal(true).grayscale(true))` applies clockwise
 rotation, horizontal flip, vertical flip, alpha compositing and grayscale, then
 fit/anchor, final sampling, palette quantization and glyph selection. Geometry
 alone retains alpha. Grayscale uses `(77R + 150G + 29B + 128) >> 8` after

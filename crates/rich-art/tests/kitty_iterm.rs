@@ -1,17 +1,16 @@
-#![cfg(all(feature = "kitty", feature = "iterm"))]
+#![cfg(all(feature = "kitty", feature = "iterm", feature = "image-interop"))]
 //! `ImageMode::Kitty` and `ImageMode::Iterm` (#707): the escapes byte by
 //! byte (placement, chunking, base64), the cell grid they take, the
 //! detection `Auto` resolves against, and the fallback to cells wherever a
 //! picture could not be shown.
 
-use std::collections::HashMap;
-
+use image::{DynamicImage, Rgba, RgbaImage};
 use rich::Console;
 use rich::color::{Color, ColorSystem};
 use rich::segment::Segment;
 use rich_art::graphics::CellPixels;
-use rich_art::image::{DynamicImage, Rgba, RgbaImage};
-use rich_art::{ImageArt, ImageArtError, ImageFit, ImageMode, RenderCapabilities};
+use rich_art::{ImageArt, ImageArtError, ImageFit, ImageMode};
+use rich_plugin_api::environment::{Support, TargetCapabilities};
 
 fn console(width: usize, height: usize) -> Console {
     Console::builder()
@@ -87,14 +86,14 @@ fn key<'a>(keys: &'a str, name: &str) -> Option<&'a str> {
 }
 
 fn png_size(png: &[u8]) -> (u32, u32) {
-    let image = rich_art::image::load_from_memory(png).expect("a PNG");
+    let image = image::load_from_memory(png).expect("a PNG");
     (image.width(), image.height())
 }
 
 #[test]
 fn kitty_transmits_once_then_prints_placeholder_rows() {
     let c = console(20, 40);
-    let art = ImageArt::new(solid(100, 50))
+    let art = ImageArt::new(rich_art::Raster::from(solid(100, 50)))
         .mode(ImageMode::Kitty)
         .cell_pixels(CellPixels::new(10, 20));
     let segments = render(&art, &c).unwrap();
@@ -157,7 +156,7 @@ fn kitty_transmits_once_then_prints_placeholder_rows() {
 #[test]
 fn a_large_kitty_payload_is_chunked_at_4096_with_more_flags() {
     let c = console(60, 60);
-    let art = ImageArt::new(noise(600, 600))
+    let art = ImageArt::new(rich_art::Raster::from(noise(600, 600)))
         .mode(ImageMode::Kitty)
         .cell_pixels(CellPixels::new(10, 20));
     let segments = render(&art, &c).unwrap();
@@ -189,7 +188,7 @@ fn a_large_kitty_payload_is_chunked_at_4096_with_more_flags() {
 #[test]
 fn kitty_ids_differ_between_pictures_and_fit_256_colours() {
     let id = |c: &Console| {
-        let art = ImageArt::new(solid(8, 8)).mode(ImageMode::Kitty);
+        let art = ImageArt::new(rich_art::Raster::from(solid(8, 8))).mode(ImageMode::Kitty);
         let segments = render(&art, c).unwrap();
         let commands = kitty_commands(&segments[0].text);
         key(&commands[0].0, "i").unwrap().parse::<u32>().unwrap()
@@ -210,7 +209,7 @@ fn kitty_ids_differ_between_pictures_and_fit_256_colours() {
 #[test]
 fn iterm_draws_at_the_cursor_and_ends_the_line() {
     let c = console(20, 40);
-    let art = ImageArt::new(solid(100, 50))
+    let art = ImageArt::new(rich_art::Raster::from(solid(100, 50)))
         .mode(ImageMode::Iterm)
         .cell_pixels(CellPixels::new(10, 20));
     let segments = render(&art, &c).unwrap();
@@ -245,37 +244,49 @@ fn sizing_follows_the_console_and_keeps_the_shape() {
     };
     // The console's width, the image's shape.
     assert_eq!(
-        grid(ImageArt::new(solid(100, 50)), &console(40, 100)),
+        grid(
+            ImageArt::new(rich_art::Raster::from(solid(100, 50))),
+            &console(40, 100)
+        ),
         (40, 10)
     );
     // A tall picture is capped at the console's height less a row, and
     // narrowed to keep its shape.
     assert_eq!(
-        grid(ImageArt::new(solid(50, 400)), &console(40, 21)),
+        grid(
+            ImageArt::new(rich_art::Raster::from(solid(50, 400))),
+            &console(40, 21)
+        ),
         (5, 20)
     );
     // An explicit width never passes the console's.
     assert_eq!(
-        grid(ImageArt::new(solid(100, 50)).width(200), &console(40, 100)),
+        grid(
+            ImageArt::new(rich_art::Raster::from(solid(100, 50))).width(200),
+            &console(40, 100)
+        ),
         (40, 10)
     );
     // max_height caps a derived height too.
     assert_eq!(
         grid(
-            ImageArt::new(solid(100, 50)).max_height(4),
+            ImageArt::new(rich_art::Raster::from(solid(100, 50))).max_height(4),
             &console(40, 100)
         ),
         (16, 4)
     );
     // An explicit height is kept.
     assert_eq!(
-        grid(ImageArt::new(solid(100, 50)).height(3), &console(40, 100)),
+        grid(
+            ImageArt::new(rich_art::Raster::from(solid(100, 50))).height(3),
+            &console(40, 100)
+        ),
         (40, 3)
     );
     // Fitting fills the rectangle exactly.
     assert_eq!(
         grid(
-            ImageArt::new(solid(100, 50))
+            ImageArt::new(rich_art::Raster::from(solid(100, 50)))
                 .fit(ImageFit::Cover)
                 .width(12)
                 .height(7),
@@ -286,13 +297,16 @@ fn sizing_follows_the_console_and_keeps_the_shape() {
     // Native: the image's own pixels in whole cells.
     assert_eq!(
         grid(
-            ImageArt::new(solid(95, 41)).fit(ImageFit::Native),
+            ImageArt::new(rich_art::Raster::from(solid(95, 41))).fit(ImageFit::Native),
             &console(40, 100)
         ),
         (10, 3)
     );
     // Kitty's placeholders can number at most 297 rows or columns.
-    let (cols, rows) = grid(ImageArt::new(solid(400, 10)), &console(400, 100));
+    let (cols, rows) = grid(
+        ImageArt::new(rich_art::Raster::from(solid(400, 10))),
+        &console(400, 100),
+    );
     assert!(cols <= 297 && rows >= 1, "{cols}×{rows}");
 }
 
@@ -304,11 +318,11 @@ fn explicit_modes_refuse_what_they_cannot_draw() {
         .width(20)
         .build();
     for mode in [ImageMode::Kitty, ImageMode::Iterm] {
-        let art = ImageArt::new(solid(8, 8)).mode(mode);
-        assert_eq!(
+        let art = ImageArt::new(rich_art::Raster::from(solid(8, 8))).mode(mode);
+        assert!(matches!(
             render(&art, &pipe),
             Err(ImageArtError::NonTerminalDestination)
-        );
+        ));
         // The renderable never fails: it draws ASCII, with no escape.
         let out = pipe.render_to_string(&art);
         assert!(!out.contains('\x1b'), "{out:?}");
@@ -318,94 +332,38 @@ fn explicit_modes_refuse_what_they_cannot_draw() {
         .no_color(true)
         .width(20)
         .build();
-    let art = ImageArt::new(solid(8, 8)).mode(ImageMode::Kitty);
-    assert_eq!(
+    let art = ImageArt::new(rich_art::Raster::from(solid(8, 8))).mode(ImageMode::Kitty);
+    assert!(matches!(
         render(&art, &colourless),
         Err(ImageArtError::GraphicsNeedColor)
-    );
+    ));
     let sixteen = Console::builder()
         .force_terminal(true)
         .color_system(Some(ColorSystem::Standard))
         .width(20)
         .build();
-    assert_eq!(
+    assert!(matches!(
         render(&art, &sixteen),
         Err(ImageArtError::GraphicsNeedColor)
-    );
-}
-
-fn env(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
-    let map: HashMap<String, String> = pairs
-        .iter()
-        .map(|(k, v)| (k.to_string(), v.to_string()))
-        .collect();
-    move |name: &str| map.get(name).cloned()
-}
-
-#[test]
-fn detection_reads_the_environment() {
-    let detect = |pairs: &[(&str, &str)]| RenderCapabilities::detect(true, true, &env(pairs));
-    let kitty = |pairs: &[(&str, &str)]| detect(pairs).kitty_supported;
-    let iterm = |pairs: &[(&str, &str)]| detect(pairs).iterm_supported;
-
-    assert!(kitty(&[("TERM", "xterm-kitty")]));
-    assert!(kitty(&[
-        ("KITTY_WINDOW_ID", "1"),
-        ("TERM", "xterm-256color")
-    ]));
-    assert!(kitty(&[("TERM_PROGRAM", "ghostty")]));
-    assert!(kitty(&[("TERM", "xterm-ghostty")]));
-    assert!(iterm(&[("TERM_PROGRAM", "iTerm.app")]));
-    assert!(iterm(&[("TERM_PROGRAM", "WezTerm")]));
-    assert!(!kitty(&[("TERM_PROGRAM", "WezTerm")]));
-    for plain in [
-        &[("TERM", "xterm-256color")][..],
-        &[("TERM_PROGRAM", "Apple_Terminal")],
-        &[],
-    ] {
-        assert!(!kitty(plain) && !iterm(plain), "{plain:?}");
-    }
-
-    // Inside tmux or screen, passthrough is not attempted.
-    assert!(!kitty(&[
-        ("TERM", "xterm-kitty"),
-        ("TMUX", "/tmp/tmux-1/default,1,0")
-    ]));
-    assert!(!iterm(&[
-        ("TERM_PROGRAM", "iTerm.app"),
-        ("STY", "1.pts-0.host")
-    ]));
-
-    // Overrides win, either way.
-    assert!(kitty(&[("RICH_GRAPHICS", "kitty")]));
-    assert!(kitty(&[("RICH_GRAPHICS", "kitty"), ("TMUX", "x")]));
-    assert!(iterm(&[("RICH_GRAPHICS", "iTerm2")]));
-    assert!(!kitty(&[
-        ("RICH_GRAPHICS", "none"),
-        ("TERM", "xterm-kitty")
-    ]));
-    assert!(!kitty(&[
-        ("RICH_GRAPHICS", "sixel"),
-        ("TERM", "xterm-kitty")
-    ]));
-    assert!(!iterm(&[
-        ("RICH_SIXEL", "0"),
-        ("TERM_PROGRAM", "iTerm.app")
-    ]));
-
-    // Off a terminal, nothing, whatever the environment says.
-    let pipe = RenderCapabilities::detect(true, false, &env(&[("RICH_GRAPHICS", "kitty")]));
-    assert!(!pipe.kitty_supported && !pipe.iterm_supported && !pipe.sixel_supported);
+    ));
 }
 
 #[test]
 fn auto_prefers_kitty_then_iterm_then_sixel_then_blocks() {
-    let art = ImageArt::new(solid(4, 4));
-    let caps = |kitty, iterm, sixel| RenderCapabilities {
-        color: true,
-        sixel_supported: sixel,
-        kitty_supported: kitty,
-        iterm_supported: iterm,
+    let art = ImageArt::new(rich_art::Raster::from(solid(4, 4)));
+    let yes = |on: bool| {
+        if on {
+            Support::Inferred
+        } else {
+            Support::Unsupported
+        }
+    };
+    let caps = |kitty, iterm, sixel| {
+        TargetCapabilities::default()
+            .color_system(Some(ColorSystem::Truecolor))
+            .kitty(yes(kitty))
+            .iterm(yes(iterm))
+            .sixel(yes(sixel))
     };
     assert_eq!(art.resolve_mode(caps(true, true, true)), ImageMode::Kitty);
     assert_eq!(art.resolve_mode(caps(false, true, true)), ImageMode::Iterm);
@@ -414,14 +372,10 @@ fn auto_prefers_kitty_then_iterm_then_sixel_then_blocks() {
         art.resolve_mode(caps(false, false, false)),
         ImageMode::Blocks
     );
-    let colourless = RenderCapabilities {
-        color: false,
-        ..caps(true, true, true)
-    };
+    let colourless = caps(true, true, true).color_system(None);
     assert_eq!(art.resolve_mode(colourless), ImageMode::Ascii);
-    // WezTerm, detected: iTerm2 before its Sixel.
-    let wezterm = RenderCapabilities::detect(true, true, &env(&[("TERM_PROGRAM", "WezTerm")]));
-    assert_eq!(art.resolve_mode(wezterm), ImageMode::Iterm);
+    // WezTerm (the detection table's row): iTerm2 before its Sixel.
+    assert_eq!(art.resolve_mode(caps(false, true, true)), ImageMode::Iterm);
 }
 
 /// Whether `segments` would write any graphics escape.
@@ -433,19 +387,14 @@ fn has_graphics(segments: &[Segment]) -> bool {
 
 #[test]
 fn auto_draws_pictures_only_on_a_terminal_that_is_not_recording() {
-    let caps = RenderCapabilities {
-        color: true,
-        kitty_supported: true,
-        iterm_supported: true,
-        sixel_supported: false,
-    };
-    let art = ImageArt::new(solid(16, 16)).capabilities(caps);
+    let caps = TargetCapabilities::default()
+        .color_system(Some(ColorSystem::Truecolor))
+        .kitty(Support::Inferred)
+        .iterm(Support::Inferred);
+    let art = ImageArt::new(rich_art::Raster::from(solid(16, 16))).capabilities(caps);
     let c = console(16, 40);
     assert!(has_graphics(&render(&art, &c).unwrap()));
-    let iterm_only = art_with(RenderCapabilities {
-        kitty_supported: false,
-        ..caps
-    });
+    let iterm_only = art_with(caps.kitty(Support::Unsupported));
     let segments = render(&iterm_only, &c).unwrap();
     assert!(segments[0].text.starts_with("\x1b]1337;File="));
 
@@ -477,19 +426,17 @@ fn auto_draws_pictures_only_on_a_terminal_that_is_not_recording() {
     assert!(!svg.contains('\u{10EEEE}') && svg.contains("▀"));
 }
 
-fn art_with(caps: RenderCapabilities) -> ImageArt {
-    ImageArt::new(solid(16, 16)).capabilities(caps)
+fn art_with(caps: TargetCapabilities) -> ImageArt {
+    ImageArt::new(rich_art::Raster::from(solid(16, 16))).capabilities(caps)
 }
 
 #[test]
 fn auto_falls_back_to_cells_on_a_console_kitty_cannot_name_an_image_on() {
     // Detected Kitty, but a 16-colour console cannot write the id colour:
     // Auto draws half blocks rather than failing.
-    let caps = RenderCapabilities {
-        color: true,
-        kitty_supported: true,
-        ..Default::default()
-    };
+    let caps = TargetCapabilities::default()
+        .color_system(Some(ColorSystem::Truecolor))
+        .kitty(Support::Inferred);
     let sixteen = Console::builder()
         .force_terminal(true)
         .color_system(Some(ColorSystem::Standard))
@@ -507,7 +454,7 @@ fn auto_falls_back_to_cells_on_a_console_kitty_cannot_name_an_image_on() {
 #[test]
 fn a_kitty_picture_is_real_cells_inside_a_panel() {
     let c = console(14, 40);
-    let art = ImageArt::new(solid(40, 20))
+    let art = ImageArt::new(rich_art::Raster::from(solid(40, 20)))
         .mode(ImageMode::Kitty)
         .cell_pixels(CellPixels::new(10, 20));
     let panel = rich::Panel::new(Box::new(art));

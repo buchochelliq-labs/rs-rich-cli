@@ -26,7 +26,7 @@
 //!
 //! let app = App::new(|| {
 //!     let art = AnimatedBanner::new("Hi", &FigletFont::standard());
-//!     let play = Play::new(art.duration_of()).motion(true);
+//!     let play = Play::new(art.duration()).motion(true);
 //!     play.skip_on_key(banner(art, play.clone()))
 //! });
 //! let mut driver = app.driver(12, 5);
@@ -224,7 +224,7 @@ impl Widget for Banner {
 
     fn draw(&mut self, cx: &mut DrawCx, canvas: &mut Canvas) {
         let art = self.themed.get_or_insert_with(|| {
-            let mut palette: BannerPalette = self.art.palette_of();
+            let mut palette: BannerPalette = self.art.palette();
             for (name, slot) in [
                 ("banner.dark", &mut palette.dark),
                 ("banner.lit", &mut palette.lit),
@@ -237,7 +237,7 @@ impl Widget for Banner {
                     *slot = rgb;
                 }
             }
-            self.art.clone().palette(palette)
+            self.art.clone().with_palette(palette)
         });
         let frame = art.frame(self.play.elapsed());
         let text = crate::a11y::text_mode();

@@ -9,8 +9,8 @@ use pyo3::prelude::*;
 use pyo3::types::PyString;
 
 use rich::protocol::Renderable;
-use rich_art::gif::{AnimatedArt as CoreAnimated, GifFrame as CoreFrame, Repeat};
-use rich_art::stage::{Stage as CoreStage, Until};
+use rich_art::{AnimatedArt as CoreAnimated, GifFrame as CoreFrame, Repeat};
+use rich_art::{Stage as CoreStage, Until};
 
 use super::image::{
     AsciiArt, color_distance, color_distance_name, color_mode, color_mode_name, decode_error,
@@ -242,7 +242,7 @@ impl AnimatedArt {
     }
 }
 
-/// One frame of an `AnimatedArt`, as it plays (`rich_art::gif::GifFrame`).
+/// One frame of an `AnimatedArt`, as it plays (`rich_art::GifFrame`).
 #[pyclass(name = "GifFrame", module = "rs_rich.art", frozen)]
 pub(crate) struct GifFrame {
     inner: Arc<CoreFrame>,
@@ -339,10 +339,10 @@ fn check_until(until: Option<f64>) -> PyResult<()> {
 }
 
 /// The control sequence that shows the cursor again, for a signal handler
-/// that interrupted playback (`rich_art::gif::show_cursor_sequence`).
+/// that interrupted playback (`rich_art::show_cursor_sequence`).
 #[pyfunction]
 fn show_cursor_sequence() -> String {
-    rich_art::gif::show_cursor_sequence()
+    rich_art::show_cursor_sequence()
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

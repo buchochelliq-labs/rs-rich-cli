@@ -187,7 +187,7 @@ pub fn page(start: StartPage) -> Node {
         .seed(7);
     let (art_w, art_h) = art.size();
     let title = (art_w as u16, art_h as u16 + TAG_ROWS);
-    let play = Play::new(art.duration_of());
+    let play = Play::new(art.duration());
     let port = viewport();
     let chrome = start.chrome_rows;
     let fish_play = play.clone();

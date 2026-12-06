@@ -9,11 +9,11 @@
 //!
 //! // A 4x2 sheet of two 2x2 tiles: red, then blue.
 //! let mut png = Vec::new();
-//! let sheet = rich_art::image::RgbaImage::from_fn(4, 2, |x, _| {
-//!     rich_art::image::Rgba(if x < 2 { [255, 0, 0, 255] } else { [0, 0, 255, 255] })
+//! let sheet = image::RgbaImage::from_fn(4, 2, |x, _| {
+//!     image::Rgba(if x < 2 { [255, 0, 0, 255] } else { [0, 0, 255, 255] })
 //! });
 //! sheet
-//!     .write_to(&mut std::io::Cursor::new(&mut png), rich_art::image::ImageFormat::Png)
+//!     .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
 //!     .unwrap();
 //! let sheet = sprite_sheet_bytes(&png, 2, 2).unwrap();
 //! assert_eq!((sheet.columns(), sheet.rows(), sheet.len()), (2, 1, 2));
@@ -27,7 +27,7 @@
 use std::io;
 use std::path::Path;
 
-use rich_art::image::{DynamicImage, GenericImageView};
+use rich_art::Raster;
 
 use crate::pixels::{PixelSprite, rgba_pixels};
 use crate::sprite::Sprite;
@@ -64,7 +64,7 @@ pub fn sprite_sheet_bytes(
     tile_height: u32,
 ) -> io::Result<SpriteSheet> {
     let invalid = |e: String| io::Error::new(io::ErrorKind::InvalidData, e);
-    let image = rich_art::image::load_from_memory(bytes).map_err(|e| invalid(e.to_string()))?;
+    let image = Raster::decode(bytes).map_err(|e| invalid(e.to_string()))?;
     let (width, height) = image.dimensions();
     if width > MAX_SIDE || height > MAX_SIDE {
         return Err(invalid(format!(
@@ -77,21 +77,22 @@ pub fn sprite_sheet_bytes(
 impl SpriteSheet {
     /// A decoded image cut into tiles of `tile_width` x `tile_height`
     /// pixels (at least one each, at most 65535).
-    pub fn from_image(image: &DynamicImage, tile_width: u32, tile_height: u32) -> SpriteSheet {
+    pub fn from_image(image: &Raster, tile_width: u32, tile_height: u32) -> SpriteSheet {
         let (tw, th) = (tile_width.clamp(1, 65535), tile_height.clamp(1, 65535));
-        let rgba = image.to_rgba8();
-        let (columns, rows) = ((rgba.width() / tw) as usize, (rgba.height() / th) as usize);
+        let (width, height) = image.dimensions();
+        let rgba = image.rgba();
+        let (columns, rows) = ((width / tw) as usize, (height / th) as usize);
         let mut tiles = Vec::with_capacity(columns * rows);
+        let mut tile = Vec::with_capacity(tw as usize * th as usize * 4);
         for row in 0..rows as u32 {
             for column in 0..columns as u32 {
-                let tile =
-                    rich_art::image::imageops::crop_imm(&rgba, column * tw, row * th, tw, th)
-                        .to_image();
-                tiles.push(PixelSprite::new(
-                    tw as u16,
-                    th as u16,
-                    rgba_pixels(tile.as_raw()),
-                ));
+                // The tile's rows, cut from the sheet's.
+                tile.clear();
+                for y in row * th..(row + 1) * th {
+                    let start = (y as usize * width as usize + (column * tw) as usize) * 4;
+                    tile.extend_from_slice(&rgba[start..start + tw as usize * 4]);
+                }
+                tiles.push(PixelSprite::new(tw as u16, th as u16, rgba_pixels(&tile)));
             }
         }
         SpriteSheet {

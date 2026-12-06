@@ -3,13 +3,9 @@ use rich_record::{Theme, terminal::Terminal};
 
 fn image(iterm: bool) -> String {
     if iterm {
-        let pixels =
-            rich_art::image::RgbaImage::from_pixel(1, 1, rich_art::image::Rgba([255, 0, 0, 255]));
+        let pixels = rich_art::Raster::filled(1, 1, [255, 0, 0, 255]);
         let png = rich_art::graphics::encode_png(&pixels).unwrap();
-        format!(
-            "\x1b]1337;File=inline=1;width=2;height=2:{}\x07",
-            rich_art::graphics::base64(&png)
-        )
+        rich_art::iterm::inline_image(&png, 2, 2)
     } else {
         "\x1bPq\"1;1;16;32#1;2;100;0;0!16~-!16~-!16~-!16~-!16~-!16B\x1b\\".into()
     }
