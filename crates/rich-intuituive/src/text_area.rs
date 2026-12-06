@@ -24,7 +24,7 @@ use rich::protocol::ConsoleCodeHighlighting;
 use rich::{Console, Segment, Style};
 use rich_interact::caret::CaretShape;
 use rich_interact::edit::{Buffer, Pos, WrapMode, graphemes, wrap_line};
-use rich_interact::edit_keys::{self, Act, ModeCx, ModeKey, Outcome};
+use rich_interact::edit_keys::{self, Act, KeyOutcome as Outcome, ModeCx, ModeKey};
 use rich_interact::{Button, Key, KeyCode, MouseKind};
 
 use crate::node::{Axis, Node};
@@ -756,12 +756,7 @@ impl TextArea {
             let page = self.page().max(1) as usize;
             let out = mode.borrow_mut().key(
                 key,
-                &mut ModeCx {
-                    buffer: &mut self.buffer,
-                    editable: edit,
-                    single_line: self.options.single_line,
-                    page,
-                },
+                &mut ModeCx::new(&mut self.buffer, edit, self.options.single_line, page),
             );
             match out {
                 ModeKey::Used => return true,
@@ -773,6 +768,8 @@ impl TextArea {
                     return true;
                 }
                 ModeKey::Pass => {}
+                // A reply this version does not know: on to the keymap.
+                _ => {}
             }
         }
         // Masked, nothing is copied out.
@@ -814,12 +811,11 @@ impl TextArea {
             // After Escape, Tab and Shift+Tab move the focus on.
             "indent" | "outdent" if escaped => return false,
             action => {
-                let act = Act {
-                    select,
-                    editable: edit,
-                    single_line: self.options.single_line,
-                    page: self.page().max(1) as usize,
-                };
+                let act = Act::default()
+                    .select(select)
+                    .editable(edit)
+                    .single_line(self.options.single_line)
+                    .page(self.page().max(1) as usize);
                 if edit_keys::perform(&mut self.buffer, action, act) != Outcome::Used {
                     return false;
                 }

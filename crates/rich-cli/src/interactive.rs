@@ -34,10 +34,11 @@ use std::time::{Duration, Instant};
 use rich_ext::cli_doc::{ArgSpec, CommandSpec};
 use rich_ext::sanitize::sanitize_terminal_controls;
 use rich_interact::datetime::{Date, DateTime, Time};
+use rich_interact::item::{Item, Preview};
 use rich_interact::{
     AssetKind, AssetPicker, Choice, ColorFormat, ColorPicker, Confirm, DataExplorer, DatePicker,
-    DateTimePicker, Error as RunError, Fallback, FileMode, FilePicker, Input, Item, LoopOptions,
-    MultiSelect, NotInteractive, Outcome, Output, Pager, Policy, Preview, RunOptions, Select,
+    DateTimePicker, Error as RunError, Fallback, FileMode, FilePicker, Input, LoopOptions,
+    MultiSelect, NotInteractive, Outcome, Output, Pager, Policy, RunOptions, Select,
     SessionOptions, TextArea, TimePicker,
 };
 
@@ -58,6 +59,9 @@ pub(super) fn requested(args: &[String]) -> Option<&'static str> {
 
 pub(super) const EXIT_CANCELLED: u8 = 1;
 pub(super) const EXIT_INTERRUPTED: u8 = 130;
+/// What an outcome rs-rich-interact may add later is reported as (exit 3,
+/// the input class): no answer.
+pub(super) const NO_ANSWER: &str = "no answer";
 
 /// The most standard input (or a paged file) read, so an endless input such
 /// as `yes` ends with an error instead of exhausting memory.
@@ -866,22 +870,14 @@ pub(super) type Answer = Result<ExitCode, (ExitClass, String)>;
 
 /// Painted on standard error, inline below the cursor.
 pub(super) fn run_options(fallback: Fallback, no_color: bool) -> RunOptions {
-    RunOptions {
-        policy: Policy {
-            fallback,
-            tty_keys: true,
-            ..Policy::default()
-        },
-        session: SessionOptions {
-            output: Output::Stderr,
-            bracketed_paste: true,
-            ..SessionOptions::default()
-        },
-        paint: LoopOptions {
-            no_color: no_color || LoopOptions::default().no_color,
-            ..LoopOptions::default()
-        },
-    }
+    RunOptions::default()
+        .policy(Policy::default().fallback(fallback).tty_keys(true))
+        .session(
+            SessionOptions::default()
+                .output(Output::Stderr)
+                .bracketed_paste(true),
+        )
+        .paint(LoopOptions::default().no_color(no_color || LoopOptions::default().no_color))
 }
 
 /// Print `lines` and exit 0, or report how the component ended.
@@ -897,6 +893,8 @@ fn finish(outcome: Result<Outcome<Vec<String>>, RunError>) -> Answer {
         }
         Ok(Outcome::Cancelled) => Ok(ExitCode::from(EXIT_CANCELLED)),
         Ok(Outcome::Interrupted) => Ok(ExitCode::from(EXIT_INTERRUPTED)),
+        // An ending this version does not know: no answer.
+        Ok(_) => Err((ExitClass::Input, NO_ANSWER.to_string())),
         Err(error) => Err((ExitClass::Input, error.to_string())),
     }
 }
@@ -1061,13 +1059,7 @@ fn pick(args: &Args) -> Answer {
         if let Some(query) = &args.value {
             select = select.query(query.clone());
         }
-        finish(
-            rich_interact::run(select, &options).map(|outcome| match outcome {
-                Outcome::Done(value) => Outcome::Done(vec![value]),
-                Outcome::Cancelled => Outcome::Cancelled,
-                Outcome::Interrupted => Outcome::Interrupted,
-            }),
-        )
+        finish(rich_interact::run(select, &options).map(|outcome| outcome.map(|value| vec![value])))
     }
 }
 
@@ -1097,11 +1089,7 @@ fn input(args: &Args) -> Answer {
         });
     }
     let outcome = rich_interact::run(input, &run_options(Fallback::Prompt, args.no_color));
-    finish(outcome.map(|outcome| match outcome {
-        Outcome::Done(line) => Outcome::Done(vec![line]),
-        Outcome::Cancelled => Outcome::Cancelled,
-        Outcome::Interrupted => Outcome::Interrupted,
-    }))
+    finish(outcome.map(|outcome| outcome.map(|line| vec![line])))
 }
 
 fn confirm(args: &Args) -> Answer {
@@ -1122,6 +1110,8 @@ fn confirm(args: &Args) -> Answer {
         Ok(Outcome::Done(answer)) if answer == "yes" => Ok(ExitCode::SUCCESS),
         Ok(Outcome::Done(_)) | Ok(Outcome::Cancelled) => Ok(ExitCode::from(EXIT_CANCELLED)),
         Ok(Outcome::Interrupted) => Ok(ExitCode::from(EXIT_INTERRUPTED)),
+        // An ending this version does not know: no answer.
+        Ok(_) => Err((ExitClass::Input, NO_ANSWER.to_string())),
         Err(error) => Err((ExitClass::Input, error.to_string())),
     }
 }
@@ -1144,21 +1134,10 @@ fn pager(args: &Args) -> Answer {
     };
     // The pager owns standard output: without a terminal there, it is only
     // the content.
-    let options = RunOptions {
-        policy: Policy {
-            tty_keys: true,
-            ..Policy::default()
-        },
-        session: SessionOptions {
-            alternate_screen: true,
-            mouse: true,
-            ..SessionOptions::default()
-        },
-        paint: LoopOptions {
-            no_color: args.no_color || LoopOptions::default().no_color,
-            ..LoopOptions::default()
-        },
-    };
+    let options = RunOptions::default()
+        .policy(Policy::default().tty_keys(true))
+        .session(SessionOptions::default().alternate_screen(true).mouse(true))
+        .paint(LoopOptions::default().no_color(args.no_color || LoopOptions::default().no_color));
     if options.policy.detect_for(Output::Stdout).is_err() {
         // Byte for byte, whatever the encoding, streamed rather than held.
         let copied = match path {
@@ -1240,13 +1219,7 @@ fn write(args: &Args) -> Answer {
     if let Some(value) = &value {
         area = area.value(value);
     }
-    finish(
-        rich_interact::run(area, &options).map(|outcome| match outcome {
-            Outcome::Done(text) => Outcome::Done(vec![text]),
-            Outcome::Cancelled => Outcome::Cancelled,
-            Outcome::Interrupted => Outcome::Interrupted,
-        }),
-    )
+    finish(rich_interact::run(area, &options).map(|outcome| outcome.map(|text| vec![text])))
 }
 
 /// `rich file`: a path picked from DIR. Without a terminal, `--selected`
@@ -1269,7 +1242,7 @@ fn file(args: &Args) -> Answer {
         _ => FileMode::File,
     };
     let registry = plugin_registry(MermaidBackend::Off);
-    let actions = rich_interact::Actions::from_registry(&registry);
+    let actions = rich_interact::item::Actions::from_registry(&registry);
     let mut picker = FilePicker::new(args.header.clone().unwrap_or_else(|| "File".into()), root)
         .mode(mode)
         .show_hidden(args.all)
@@ -1301,6 +1274,8 @@ fn file(args: &Args) -> Answer {
             },
             Ok(Outcome::Cancelled) => Ok(ExitCode::from(EXIT_CANCELLED)),
             Ok(Outcome::Interrupted) => Ok(ExitCode::from(EXIT_INTERRUPTED)),
+            // An ending this version does not know: no answer.
+            Ok(_) => Err((ExitClass::Input, NO_ANSWER.to_string())),
             Err(error) => Err((ExitClass::Input, error.to_string())),
         };
     }
@@ -1312,6 +1287,8 @@ fn file(args: &Args) -> Answer {
         },
         Ok(Outcome::Cancelled) => Ok(ExitCode::from(EXIT_CANCELLED)),
         Ok(Outcome::Interrupted) => Ok(ExitCode::from(EXIT_INTERRUPTED)),
+        // An ending this version does not know: no answer.
+        Ok(_) => Err((ExitClass::Input, NO_ANSWER.to_string())),
         Err(error) => Err((ExitClass::Input, error.to_string())),
     }
 }
@@ -1319,7 +1296,7 @@ fn file(args: &Args) -> Answer {
 /// `rich file`'s answer when a plugin's action (#491) picked `path`: what
 /// the action returns, or its name and the path, tab-separated.
 fn file_action(registry: &rich_ext::ExtensionRegistry, id: &str, path: &std::path::Path) -> Answer {
-    let value = rich_interact::components::display_path(path);
+    let value = rich_interact::display_path(path);
     let action = registry
         .actions()
         .into_iter()
@@ -1378,11 +1355,7 @@ fn color(args: &Args) -> Answer {
         picker = picker.height(rows);
     }
     let outcome = rich_interact::run(picker, &run_options(Fallback::Prompt, args.no_color));
-    finish(outcome.map(|outcome| match outcome {
-        Outcome::Done(color) => Outcome::Done(vec![color]),
-        Outcome::Cancelled => Outcome::Cancelled,
-        Outcome::Interrupted => Outcome::Interrupted,
-    }))
+    finish(outcome.map(|outcome| outcome.map(|color| vec![color])))
 }
 
 /// `rich asset`: an emoji, or a box style's or spinner's name.
@@ -1446,11 +1419,7 @@ fn asset(args: &Args) -> Answer {
     };
     #[cfg(not(feature = "art"))]
     let outcome = rich_interact::run(picker, &options);
-    finish(outcome.map(|outcome| match outcome {
-        Outcome::Done(asset) => Outcome::Done(vec![asset]),
-        Outcome::Cancelled => Outcome::Cancelled,
-        Outcome::Interrupted => Outcome::Interrupted,
-    }))
+    finish(outcome.map(|outcome| outcome.map(|asset| vec![asset])))
 }
 
 /// `rich explore`: a document's path or value, picked from its tree.
@@ -1530,12 +1499,14 @@ fn explore(args: &Args) -> Answer {
                     .map(rich_ext::data::copy_text)
                     .unwrap_or_default()
             } else {
-                rich_interact::components::json_path(&path)
+                rich_interact::json_path(&path)
             };
             write_stdout(&format!("{answer}\n"))
         }
         Ok(Outcome::Cancelled) => Ok(ExitCode::from(EXIT_CANCELLED)),
         Ok(Outcome::Interrupted) => Ok(ExitCode::from(EXIT_INTERRUPTED)),
+        // An ending this version does not know: no answer.
+        Ok(_) => Err((ExitClass::Input, NO_ANSWER.to_string())),
         Err(error) => Err((ExitClass::Input, error.to_string())),
     }
 }
@@ -1779,11 +1750,7 @@ fn date(args: &Args) -> Answer {
 
 /// An outcome with its answer as the line to print.
 fn answer_line<T>(outcome: Outcome<T>, line: impl FnOnce(T) -> String) -> Outcome<Vec<String>> {
-    match outcome {
-        Outcome::Done(value) => Outcome::Done(vec![line(value)]),
-        Outcome::Cancelled => Outcome::Cancelled,
-        Outcome::Interrupted => Outcome::Interrupted,
-    }
+    outcome.map(|value| vec![line(value)])
 }
 
 /// How often a picker with `--preview` repaints, so a preview shows as

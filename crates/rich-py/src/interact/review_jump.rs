@@ -9,11 +9,12 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 use pyo3::{PyTraverseError, PyVisit};
 
-use rich_interact::components::{
+use rich_interact::PreviewLayout;
+use rich_interact::item::Item as CoreItem;
+use rich_interact::{
     ApprovalQueue as CoreQueue, ApprovalReport, Jump as CoreJump, JumpSource as CoreSource, Jumped,
     Verdict,
 };
-use rich_interact::{Item as CoreItem, PreviewLayout};
 
 use super::components::{Item, core_items, item_values, items, preview_layout};
 use super::compose::{self, Node};

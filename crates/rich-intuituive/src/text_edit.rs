@@ -315,7 +315,7 @@ pub(crate) fn apply_search(area: &mut TextArea) -> bool {
             Ok(found) => buffer.set_search(Some(found.ignore_case(any_case))),
             Err(why) => {
                 buffer.set_search(None);
-                error = Some(why);
+                error = Some(why.to_string());
             }
         }
         if !pattern.is_empty() && error.is_none() {

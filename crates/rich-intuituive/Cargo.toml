@@ -162,6 +162,9 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_Shel
 alsa-sys = { version = "0.4", optional = true }
 
 [dev-dependencies]
+# `examples/in_ratatui.rs` feeds ratatui's crossterm events in through
+# rs-rich-interact's opt-in `crossterm` interop.
+rich-interact = { package = "rs-rich-interact", path = "../rich-interact", default-features = false, features = ["crossterm"] }
 # Tests and examples build pictures with `image` and hand them to rs-rich-art
 # through its `image-interop` conversions; the library itself names only
 # rs-rich-art's `Raster`.

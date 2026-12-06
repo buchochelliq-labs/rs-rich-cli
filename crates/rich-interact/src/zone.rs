@@ -208,9 +208,13 @@ impl Posix {
         let Some(dst) = &self.dst else {
             return self.std;
         };
-        // The year as the zone's standard time has it.
-        let year =
-            crate::datetime::Date::from_days((unix + self.std as i64).div_euclid(86_400)).year;
+        // The year as the zone's standard time has it, for a moment within
+        // the years a `Date` holds (1 to 9999): a moment outside them takes
+        // the nearest one's rules, and no arithmetic overflows.
+        const FIRST: i64 = -62_135_596_800;
+        const LAST: i64 = 253_402_300_799;
+        let at = unix.clamp(FIRST, LAST);
+        let year = crate::datetime::Date::from_days((at + self.std as i64).div_euclid(86_400)).year;
         // Summer time starts at a standard-time hour and ends at a summer one.
         let start = day_start(year, dst.start.0) + dst.start.1 as i64 - self.std as i64;
         let end = day_start(year, dst.end.0) + dst.end.1 as i64 - dst.offset as i64;

@@ -122,7 +122,8 @@ for a loop of the caller's:
 `run_on` is now a loop over a `Driver`, so both paths share one code path.
 `examples/in_ratatui.rs` hosts an app in half of a ratatui frame, with
 ratatui owning the terminal and the loop.
-`rich_interact::event::from_crossterm` is public for such loops. termion
+`rich_interact::from_crossterm` is public for such loops (behind the
+`crossterm` feature since 0.1.0). termion
 and termwiz backends for `run` are tracked in #677 and #678.
 
 ### Later: accessibility

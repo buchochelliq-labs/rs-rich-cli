@@ -214,3 +214,24 @@ path = "fuzz_targets/micro_markup.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "interact_keys"
+path = "fuzz_targets/interact_keys.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "interact_dates"
+path = "fuzz_targets/interact_dates.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "interact_zone"
+path = "fuzz_targets/interact_zone.rs"
+test = false
+doc = false
+bench = false

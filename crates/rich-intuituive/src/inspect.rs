@@ -1772,6 +1772,7 @@ fn describe(event: &Traced, names: &Names) -> (TraceKind, String) {
                 Button::Left => "left",
                 Button::Right => "right",
                 Button::Middle => "middle",
+                _ => "other",
             };
             let what = match &mouse.kind {
                 MouseKind::Down(b) => format!("press {}", button(b)),
@@ -1780,6 +1781,7 @@ fn describe(event: &Traced, names: &Names) -> (TraceKind, String) {
                 MouseKind::Moved => "move".to_string(),
                 MouseKind::ScrollUp => "wheel up".to_string(),
                 MouseKind::ScrollDown => "wheel down".to_string(),
+                _ => "mouse".to_string(),
             };
             let mut held = String::new();
             for (on, name) in [

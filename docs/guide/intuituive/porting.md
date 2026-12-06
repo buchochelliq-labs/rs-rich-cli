@@ -294,7 +294,8 @@ the app without a loop of its own. Each turn, call:
 - `render()`, then copy `driver.screen().lines()` into your buffer with
   rs-rich-ratatui's `lines_to_buffer`;
 - `event(…)` with the app's events, translated by
-  `rich_interact::event::from_crossterm`.
+  `rich_interact::from_crossterm` (rs-rich-interact's `crossterm`
+  feature).
 
 `examples/in_ratatui.rs` is the whole program, and the guide's
 [Owning the loop](running.md#owning-the-loop) has the details. This is the

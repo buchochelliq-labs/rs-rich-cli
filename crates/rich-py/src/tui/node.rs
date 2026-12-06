@@ -19,9 +19,8 @@ use rich::measure::Measurement as CoreMeasurement;
 use rich::protocol::Renderable;
 use rich_intuituive as intuituive;
 use rich_intuituive::Node;
-use rich_intuituive::interact::{
-    Button, Component, Context, Event, Flow, Keymap as CoreKeymap, Mouse, MouseKind, View,
-};
+use rich_intuituive::interact::keymap::Keymap as CoreKeymap;
+use rich_intuituive::interact::{Button, Component, Context, Event, Flow, Mouse, MouseKind, View};
 
 use super::reactive::{PyValue, call_with_ctx, signal_arg};
 use super::{Building, Callback, Handle, PyRect, PySize, current, fail, size_arg, sizes};
@@ -151,6 +150,7 @@ fn button_name(button: Button) -> &'static str {
         Button::Left => "left",
         Button::Right => "right",
         Button::Middle => "middle",
+        _ => "other",
     }
 }
 
@@ -197,6 +197,7 @@ impl PyMouse {
             MouseKind::Moved => "moved",
             MouseKind::ScrollUp => "scroll_up",
             MouseKind::ScrollDown => "scroll_down",
+            _ => "other",
         }
     }
 

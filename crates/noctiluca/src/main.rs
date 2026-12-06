@@ -30,7 +30,7 @@ fn main() -> ExitCode {
         panic(info);
         stop_browsers();
     }));
-    rich_intuituive::interact::session::on_terminate(stop_browsers);
+    rich_intuituive::interact::on_terminate(stop_browsers);
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = run(&args);
     stop_browsers();

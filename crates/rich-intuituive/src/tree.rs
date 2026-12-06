@@ -756,10 +756,7 @@ impl Widget for Tree {
             WidgetEvent::Key(key) => self.key(key),
             WidgetEvent::Mouse(mouse) => {
                 let rows = self.rows();
-                let mouse = rich_interact::Mouse {
-                    column: mouse.column.saturating_sub(self.left.get()),
-                    ..*mouse
-                };
+                let mouse = mouse.column(mouse.column.saturating_sub(self.left.get()));
                 let mouse = &mouse;
                 match mouse.kind {
                     MouseKind::Down(button) => {

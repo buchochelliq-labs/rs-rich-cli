@@ -6,7 +6,8 @@
 //! to the list. Escape leaves.
 use super::*;
 
-use rich_interact::{Fallback, Item, Outcome as Ran, Preview, PreviewLayout, Select};
+use rich_interact::item::{Item, Preview};
+use rich_interact::{Fallback, Outcome as Ran, PreviewLayout, Select};
 
 pub(super) fn run(options: &Options) -> Outcome<Done> {
     let run_options = crate::interactive::run_options(Fallback::Error, options.no_color);

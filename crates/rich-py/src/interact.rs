@@ -36,12 +36,13 @@ use pyo3::types::{PyList, PyString};
 use pyo3::{PyTraverseError, PyVisit};
 
 use rich_interact::headless::{self, Script as CoreScript};
-use rich_interact::policy::{LineIo, ScriptedLineIo};
+use rich_interact::keymap::Keymap as CoreKeymap;
 use rich_interact::{
-    Component, Context, Error as RunError, Event, Fallback, Flow, Key, Keymap as CoreKeymap,
-    LoopOptions, NotInteractive as CoreNot, Outcome as CoreOutcome, Output, Policy, Reason,
-    RunOptions, SessionOptions, View,
+    Component, Context, Error as RunError, Event, Fallback, Flow, Key, LoopOptions,
+    NotInteractive as CoreNot, Outcome as CoreOutcome, Output, Policy, Reason, RunOptions,
+    SessionOptions, View,
 };
+use rich_interact::{LineIo, ScriptedLineIo};
 
 mod components;
 pub(crate) mod compose;
@@ -252,11 +253,11 @@ impl Script {
     }
 
     fn __len__(&self) -> usize {
-        self.inner.0.len()
+        self.inner.len()
     }
 
     fn __repr__(&self) -> String {
-        format!("<Script steps={}>", self.inner.0.len())
+        format!("<Script steps={}>", self.inner.len())
     }
 }
 
@@ -713,6 +714,8 @@ fn run_error(error: RunError) -> PyErr {
             });
             err
         }
+        // An error this version does not know.
+        other => pyo3::exceptions::PyRuntimeError::new_err(other.to_string()),
     }
 }
 
@@ -730,6 +733,8 @@ pub(crate) fn record<T>(
                 CoreOutcome::Done(value) => ("done", Some(convert(value)?)),
                 CoreOutcome::Cancelled => ("cancelled", None),
                 CoreOutcome::Interrupted => ("interrupted", None),
+                // An ending this version does not know: no answer.
+                _ => ("unknown", None),
             };
             Some(Py::new(
                 py,
@@ -785,29 +790,25 @@ fn interact_run(
             "height must be at least 1 (None: the terminal's height)",
         ));
     }
-    let mut paint = LoopOptions {
-        height,
-        transient,
-        ..LoopOptions::default()
-    };
+    let mut paint = LoopOptions::default().height(height).transient(transient);
     if let Some(no_color) = no_color {
         paint.no_color = no_color;
     }
-    let options = RunOptions {
-        policy: Policy {
-            interactive,
-            fallback: self::fallback(fallback)?,
-            tty_keys,
-        },
-        session: SessionOptions {
-            alternate_screen,
-            mouse,
-            bracketed_paste: true,
-            output: self::output(output)?,
-            ..SessionOptions::default()
-        },
-        paint,
-    };
+    let options = RunOptions::default()
+        .policy(
+            Policy::default()
+                .interactive(interactive)
+                .fallback(self::fallback(fallback)?)
+                .tty_keys(tty_keys),
+        )
+        .session(
+            SessionOptions::default()
+                .alternate_screen(alternate_screen)
+                .mouse(mouse)
+                .bracketed_paste(true)
+                .output(self::output(output)?),
+        )
+        .paint(paint);
     let record = components::drive(py, component, Mode::Terminal(options))?;
     record
         .outcome

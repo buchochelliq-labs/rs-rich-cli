@@ -1462,13 +1462,7 @@ impl Widget for List {
                 let (Some(context), Some(at)) = (context, self.selection.get_untracked()) else {
                     return Used::No;
                 };
-                let shift_f10 = rich_interact::Key::with(
-                    KeyCode::F(10),
-                    Modifiers {
-                        shift: true,
-                        ..Modifiers::NONE
-                    },
-                );
+                let shift_f10 = rich_interact::Key::with(KeyCode::F(10), Modifiers::SHIFT);
                 let menu = rich_interact::Key::new(KeyCode::Menu);
                 if (*key != shift_f10 && *key != menu) || at >= self.items.len() {
                     return Used::No;

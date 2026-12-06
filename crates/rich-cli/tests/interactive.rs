@@ -340,9 +340,7 @@ fn asset_help_names_what_takes_a_box_style() {
     assert!(!help.contains("--box"), "rich has no --box: {help}");
     assert!(help.contains("--panel"), "{help}");
     // Every box name `rich asset --kind box` offers, --panel takes.
-    let names = rich_interact::components::BOX_STYLES
-        .iter()
-        .map(|(name, _)| *name);
+    let names = rich_interact::BOX_STYLES.iter().map(|(name, _)| *name);
     for name in names {
         let (out, err, code) = piped(&["--panel", name, "--print", "x"], "");
         assert!(code == 0 && !out.is_empty(), "--panel {name}: {err}");

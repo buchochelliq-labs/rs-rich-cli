@@ -28,7 +28,7 @@ rs-rich-ext = { version = "0.0.17", features = ["yaml"] }
 
 ```rust
 use rich_ext::data::{parse, Format};
-use rich_interact::components::json_path;
+use rich_interact::json_path;
 use rich_interact::{run, DataExplorer, Outcome, RunOptions};
 
 let text = std::fs::read_to_string("config.yaml")?;
@@ -287,7 +287,8 @@ you:
 
 ```rust
 use std::sync::mpsc;
-use rich_interact::{Item, Key, Select};
+use rich_interact::{Key, Select};
+use rich_interact::item::Item;
 
 // On a key: the `select.reload` action, bound here to Ctrl+R.
 let branches = Select::new("Branch", ["main".to_string()]).reload_on(Key::ctrl('r'), || {

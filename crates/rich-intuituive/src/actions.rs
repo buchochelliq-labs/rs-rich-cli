@@ -13,8 +13,9 @@
 use std::cell::RefCell;
 
 use rich_interact::keymap::Binding;
+use rich_interact::keymap::Keymap;
 use rich_interact::overlay::{Command, Help, Palette};
-use rich_interact::{Component, Context, Event, Flow, Key, Keymap, View};
+use rich_interact::{Component, Context, Event, Flow, Key, View};
 
 use crate::app::Ctx;
 use crate::node::{BindingCondition, BindingReason, Node, component};

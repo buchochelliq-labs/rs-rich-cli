@@ -821,6 +821,6 @@ commands: `choose`, `filter`, `input`, `confirm`, `pager`, `write`, `file`,
   program (`Flow::Handoff`) from Python components.
 - The overlays and chrome (palette, help, status bar), `LayerHandle`,
   `Painted`, and components that plugins register (they are mounted from
-  Rust, with `rich_interact::plugin::PluginView`).
+  Rust, with `rich_interact::PluginView`).
 - A Python component's text cursor: `render` returns a renderable, and the
   cursor stays hidden.

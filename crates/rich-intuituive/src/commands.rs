@@ -23,9 +23,11 @@ use std::sync::{Arc, Mutex};
 
 use rich::Segment;
 use rich::cells::cell_len;
-use rich_interact::kit::{self, ListState, Theme};
+use rich_interact::ComponentTheme as Theme;
+use rich_interact::keymap::Keymap;
+use rich_interact::kit::{self, ListState};
 use rich_interact::overlay::palette_keymap;
-use rich_interact::{Component, Context, Event, Flow, Key, KeyCode, Keymap, MouseKind, View};
+use rich_interact::{Component, Context, Event, Flow, Key, KeyCode, MouseKind, View};
 
 use crate::app::Ctx;
 use crate::reactive::{Proxy, Runtime, Signal, signal, untracked};

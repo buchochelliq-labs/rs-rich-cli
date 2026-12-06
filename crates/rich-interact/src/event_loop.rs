@@ -29,6 +29,23 @@ pub enum Outcome<T> {
 }
 
 impl<T> Outcome<T> {
+    /// The outcome with its value turned into another by `f`; any other
+    /// ending as it is.
+    ///
+    /// ```
+    /// use rich_interact::Outcome;
+    ///
+    /// assert_eq!(Outcome::Done(2).map(|n| n * 10), Outcome::Done(20));
+    /// assert_eq!(Outcome::<u8>::Cancelled.map(|n| n * 10), Outcome::Cancelled);
+    /// ```
+    pub fn map<U>(self, f: impl FnOnce(T) -> U) -> Outcome<U> {
+        match self {
+            Outcome::Done(value) => Outcome::Done(f(value)),
+            Outcome::Cancelled => Outcome::Cancelled,
+            Outcome::Interrupted => Outcome::Interrupted,
+        }
+    }
+
     /// The value, if the component finished with one.
     pub fn value(self) -> Option<T> {
         match self {

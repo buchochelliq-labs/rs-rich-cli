@@ -1425,8 +1425,11 @@ fn key_parts(key: Key) -> (String, u32, Option<String>) {
             ModifierKey::Ctrl => named("Control", 17),
             ModifierKey::Alt => named("Alt", 18),
             ModifierKey::Super => named("Meta", 91),
+            _ => named("Unidentified", 0),
         },
         KeyCode::F(n) => (format!("F{n}"), 111 + n as u32, None),
+        // A key this version does not know: the DOM's name for one.
+        _ => named("Unidentified", 0),
     }
 }
 
@@ -1467,6 +1470,7 @@ pub(crate) fn mouse_event(mouse: Mouse, (cw, ch): (u32, u32)) -> Value {
         Button::Left => "left",
         Button::Middle => "middle",
         Button::Right => "right",
+        _ => "none",
     };
     let (kind, button, clicks) = match mouse.kind {
         MouseKind::Down(b) => ("mousePressed", button(b), 1),
@@ -1474,6 +1478,9 @@ pub(crate) fn mouse_event(mouse: Mouse, (cw, ch): (u32, u32)) -> Value {
         MouseKind::Drag(b) => ("mouseMoved", button(b), 0),
         MouseKind::Moved => ("mouseMoved", "none", 0),
         MouseKind::ScrollUp | MouseKind::ScrollDown => ("mouseWheel", "none", 0),
+        // A mouse event this version does not know: a move, which does
+        // nothing on its own.
+        _ => ("mouseMoved", "none", 0),
     };
     let mut event = json!({
         "type": kind,

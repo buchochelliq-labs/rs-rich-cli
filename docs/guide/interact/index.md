@@ -92,7 +92,8 @@ columns, below it on a narrower terminal. The preview can be text, markup, or
 any renderable, such as a `Syntax`.
 
 ```rust
-use rich_interact::{run, Item, Preview, RunOptions, Select};
+use rich_interact::{run, RunOptions, Select};
+use rich_interact::item::{Item, Preview};
 
 let items = paths.into_iter().map(|path| {
     let preview = Preview::Renderable(Arc::new(Syntax::new(read(&path), "rust")));
@@ -671,7 +672,8 @@ Actions can also target a whole region (`TargetKind::Region`), through
 `Overlays`: see [Overlays and chrome](overlays.md#actions-on-a-region).
 
 ```rust
-use rich_interact::{Action, Actions, FilePicker, Key, TargetKind};
+use rich_interact::{FilePicker, Key};
+use rich_interact::item::{Action, Actions, TargetKind};
 
 let actions = Actions::new()
     .action_for(TargetKind::File, Action::new("edit", "Open in $EDITOR", Key::ctrl('e')))
@@ -707,7 +709,7 @@ match run(Counter(0), &RunOptions::default())? {
 By default the component paints inline, below the cursor, and its last view
 stays on screen. The options can change that:
 
-- `SessionOptions { alternate_screen: true, .. }` takes over the whole screen
+- `SessionOptions::default().alternate_screen(true)` takes over the whole screen
   and restores it afterwards;
 - `output: Output::Stderr` paints on standard error, which leaves standard
   output to the answer a script captures (`choice=$(app)`);
@@ -720,7 +722,7 @@ stays on screen. The options can change that:
   [Synchronized output](#synchronized-output));
 - `backend: BackendKind::Termion` (or `Termwiz`) drives the terminal with
   another library (see [Backends](#backends-crossterm-termion-termwiz));
-- `LoopOptions { transient: true, .. }` clears the region at the end;
+- `LoopOptions::default().transient(true)` clears the region at the end;
 - `height` limits how many rows the inline region may take.
 
 ## Keys
@@ -749,10 +751,11 @@ matches them itself. The session asks for releases without asking for
 every key as an escape code (kitty's flag 8), so that typed text keeps
 its shifted and layout forms: a terminal reports the release of Escape,
 arrows, function keys and keys with Ctrl or Alt, and not of a plain
-letter, digit, Enter, Tab or Backspace. `SessionOptions { legacy_keys: true, .. }` keeps the
-protocol off. A loop of your own that reads crossterm uses
-`event::from_crossterm`, or `event::from_crossterm_kitty` after pushing
-the protocol's flags.
+letter, digit, Enter, Tab or Backspace. `SessionOptions::default().legacy_keys(true)` keeps the
+protocol off. A loop of your own that reads crossterm turns on the
+crate's opt-in `crossterm` feature and uses `from_crossterm`, or
+`from_crossterm_kitty` after pushing the protocol's flags; they follow
+crossterm 0.29.
 
 The question is asked once per process, and the session waits for the
 answer. Real terminals answer at once; a terminal emulator that answers
@@ -773,7 +776,7 @@ Which releases arrive depends on the terminal and the backend, and
 | `All` | crossterm with the kitty protocol and `all_keys`; the Windows console | every key's |
 
 `Releases::reported(&key)` asks it of one key. A game that moves while a
-key is held wants every release: `SessionOptions { all_keys: true, .. }`
+key is held wants every release: `SessionOptions::default().all_keys(true)`
 asks the terminal to report every key as an escape code (kitty's flags 1,
 2, 4 and 8), so letters report their releases too, and a modifier pressed
 on its own arrives as `KeyCode::Modifier(ModifierKey::Shift)` (`Ctrl`,
@@ -924,19 +927,13 @@ termion or termwiz, each behind an off-by-default feature of the same name.
 the build has:
 
 ```toml
-rs-rich-interact = { version = "0.0.8", features = ["termwiz"] }
+rs-rich-interact = { version = "0.1", features = ["termwiz"] }
 ```
 
 ```rust
 use rich_interact::{run, BackendKind, RunOptions, SessionOptions};
 
-let options = RunOptions {
-    session: SessionOptions {
-        backend: BackendKind::Termwiz,
-        ..SessionOptions::default()
-    },
-    ..RunOptions::default()
-};
+let options = RunOptions::default().session(SessionOptions::default().backend(BackendKind::Termwiz));
 run(Counter(0), &options)?;
 ```
 
@@ -966,11 +963,10 @@ before it is the Esc key. termwiz
 reads keys with the kitty protocol's first flag only, since it does not
 read the release reports of the second.
 
-A loop of your own reading one of these libraries translates its events
-with `event::from_termion` and `event::from_termwiz` (or
-`from_termwiz_kitty`). Neither termion nor termwiz says which button a
-release is of, so both take a `HeldButton` that remembers it between
-events.
+The termion and termwiz features select a backend only: since 0.1.0 their
+event converters are private, so a release of either library is not a
+release of this crate. A loop of your own on one of them builds `Event`s
+itself (`Key::with`, `Mouse::new`).
 
 The same PTY suite runs against every backend the build has: the bytes a
 terminal sends are checked to arrive as the same events (where the library
@@ -1006,7 +1002,7 @@ echo off returns `Err(NotInteractive::Interrupted)` on Ctrl+C, which `run`
 reports as `Outcome::Interrupted`.
 
 A picker that reads its list from a pipe (`ls | app`) can still take keys
-from the keyboard: `Policy { tty_keys: true, .. }` reads them from the
+from the keyboard: `Policy::default().tty_keys(true)` reads them from the
 controlling terminal when standard input is not one. `rich choose`,
 `rich filter`, `rich input`, `rich confirm`, `rich pager`, `rich write`,
 `rich file`, `rich color` and `rich asset` run this way,
@@ -1055,7 +1051,8 @@ palettes and history search alike. It holds:
 `Item::search_text()` is what a filter matches against.
 
 ```rust
-use rich_interact::{Action, Item, Key, Preview};
+use rich_interact::Key;
+use rich_interact::item::{Action, Item, Preview};
 
 let item = Item::new(path, "main.rs")
     .description("the entry point")

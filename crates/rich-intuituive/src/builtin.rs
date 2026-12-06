@@ -1887,6 +1887,8 @@ impl<C: Component> Hosted for Host<C> {
             // Handing the terminal to another program is not supported
             // inside an app yet; the component carries on.
             Flow::Handoff(_) => Used::Yes,
+            // An answer this version does not know: as `Continue`.
+            _ => Used::Yes,
         }
     }
 
@@ -1937,25 +1939,21 @@ impl Widget for HostWidget {
     }
 
     fn measure(&mut self, cx: &MeasureCx, axis: Axis, width: u16, height: u16) -> u16 {
-        let context = Context {
-            console: cx.console(),
-            width: width.max(1) as usize,
-            height: if height == 0 {
+        let context = Context::new(
+            cx.console(),
+            width.max(1) as usize,
+            if height == 0 {
                 u16::MAX as usize
             } else {
                 height as usize
             },
-        };
+        );
         extent(&self.host.render(&context).lines, axis)
     }
 
     fn draw(&mut self, cx: &mut DrawCx, canvas: &mut Canvas) {
         let (width, height) = (canvas.width(), canvas.height());
-        let context = Context {
-            console: cx.console(),
-            width: width as usize,
-            height: height as usize,
-        };
+        let context = Context::new(cx.console(), width as usize, height as usize);
         // A component that reads signals while it renders (a ratatui
         // widget drawing app state) draws again when they change.
         let view = self.host.render(&context);
@@ -1978,11 +1976,7 @@ impl Widget for HostWidget {
         };
         let console = cx.console().clone();
         let (width, height) = cx.size();
-        let context = Context {
-            console: &console,
-            width: width as usize,
-            height: height as usize,
-        };
+        let context = Context::new(&console, width as usize, height as usize);
         let used = self.host.handle(&event, &context, cx.app());
         if used == Used::Yes {
             cx.redraw();

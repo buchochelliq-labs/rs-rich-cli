@@ -84,7 +84,7 @@ adds capabilities through a `PluginRegistrar`:
 | `fence_renderer(language, renderer)` | a `FenceRenderer` for Markdown fences in that language |
 | `transform(name, transform)` | a `TextTransform`, chained by name into a text pipeline (0.0.12; see [Transforms](guide/ext/transforms.md)) |
 | `action(name, action)` | a `CustomAction` on interactive views: list items, table rows, tree nodes and file entries (0.0.13, #491; see [Actions](guide/interact/index.md#actions)). It has a default body, so a host without interactive views ignores it |
-| `component(name, factory)` | an interactive component (a `PluginComponent`, from `rich_plugin_api::component`) that an app mounts by name beside the built-ins with `rich_interact::plugin::PluginView` (0.0.14; see [Components from plugins](guide/interact/custom-components.md#components-from-plugins)). The factory makes a fresh one per mount. It has a default body, so a host without interactive views ignores it |
+| `component(name, factory)` | an interactive component (a `PluginComponent`, from `rich_plugin_api::component`) that an app mounts by name beside the built-ins with `rich_interact::PluginView` (0.0.14; see [Components from plugins](guide/interact/custom-components.md#components-from-plugins)). The factory makes a fresh one per mount. It has a default body, so a host without interactive views ignores it |
 
 ```rust
 use rich_ext::plugin::{Plugin, PluginError, PluginMetadata, PluginRegistrar};
