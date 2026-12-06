@@ -1,7 +1,7 @@
 //! The built-in library (#581), compiled in: the packs under
 //! `crates/rich-micro/builtin/`, drawn for this project by
 //! `examples/gen_builtin.rs` and read through the same package reader, under
-//! the same [`Limits`](crate::Limits), as any other pack.
+//! the same [`Limits`](crate::Limits) as any other pack.
 //!
 //! | Pack | Assets |
 //! |---|---|

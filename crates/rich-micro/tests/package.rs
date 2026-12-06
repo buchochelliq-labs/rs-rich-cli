@@ -84,7 +84,11 @@ fn malformed_manifests() {
     let cases: Vec<(serde_json::Value, &str)> = vec![
         (
             with("schema_version", json!(2)),
-            "unsupported schema_version 2",
+            "schema_version 2 needs a newer reader; this release reads 1",
+        ),
+        (
+            with("schema_version", json!(0)),
+            "schema_version 0 needs an older reader",
         ),
         (
             with("schema_version", json!("1")),
@@ -96,14 +100,15 @@ fn malformed_manifests() {
         (with("name", json!("Bad Name")), "invalid micro asset name"),
         (
             with("size", json!("2x3")),
-            "at most 4 columns and 2 rows (4x2)",
+            "size 2x3 is larger than this release's 4x2; the package needs a newer reader",
         ),
         (
             with("size", json!({"cols": 2, "rows": 3})),
-            "at most 4 columns and 2 rows (4x2)",
+            "needs a newer reader",
         ),
-        (with("size", json!("5x2")), "at most 4 columns and 2 rows"),
-        (with("size", json!("9x1")), "at most 4 columns"),
+        (with("size", json!("5x2")), "needs a newer reader"),
+        (with("size", json!("9x1")), "needs a newer reader"),
+        (with("size", json!("9999x1")), "write columns x rows"),
         (with("size", json!("2x0")), "at least 1"),
         (with("size", json!(2)), "size must be"),
         (
@@ -112,15 +117,13 @@ fn malformed_manifests() {
         ),
         (with("fallback", json!({"text": "a b"})), "whitespace"),
         (
-            with("fallback", json!({"glyph": "x"})),
-            "unknown field \"glyph\"",
+            with("kind", json!("moving")),
+            "kind \"moving\" is not \"static\" or \"animated\"; the package needs a newer reader",
         ),
-        (with("kind", json!("moving")), "unknown kind"),
         (
             with("kind", json!("animated")),
             "animated but has no animation",
         ),
-        (with("colour", json!("red")), "unknown field \"colour\""),
         (with("aliases", json!("ok")), "list of strings"),
         (without("static"), "missing \"static\""),
         (
@@ -141,6 +144,71 @@ fn malformed_manifests() {
     assert!(error.to_string().contains("invalid JSON"), "{error}");
     std::fs::write(dir.path().join("manifest.json"), "[1]").unwrap();
     assert!(load_package(dir.path(), Layer::User, &limits()).is_err());
+}
+
+#[test]
+fn unknown_keys_are_ignored_and_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut m = manifest("ok");
+    m["colour"] = json!("red");
+    m["frame_ms"] = json!(80);
+    m["fallback"]["glyph"] = json!("x");
+    package_dir(dir.path(), &m, &[("static.png", png(16, 16))]);
+    let asset = load_package(dir.path(), Layer::User, &limits()).unwrap();
+    assert_eq!(
+        asset.ignored_keys(),
+        ["colour", "frame_ms", "fallback.glyph"]
+    );
+    // A pack's unknown keys too.
+    let pack = tempfile::tempdir().unwrap();
+    simple_package(&pack.path().join("a"), "a");
+    std::fs::write(
+        pack.path().join("pack.json"),
+        serde_json::to_vec(&json!({
+            "schema_version": 1, "name": "p", "packages": ["a"], "homepage": "x"
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let loaded = load_pack(pack.path(), Layer::User, &limits()).unwrap();
+    assert_eq!(loaded.ignored_keys, ["homepage"]);
+    assert_eq!(loaded.assets.len(), 1);
+}
+
+#[test]
+fn a_newer_value_refuses_only_its_package() {
+    let pack = tempfile::tempdir().unwrap();
+    simple_package(&pack.path().join("a"), "a");
+    let mut newer = manifest("b");
+    newer["kind"] = json!("vector");
+    package_dir(
+        &pack.path().join("b"),
+        &newer,
+        &[("static.png", png(16, 16))],
+    );
+    std::fs::write(
+        pack.path().join("pack.json"),
+        serde_json::to_vec(&json!({"schema_version": 1, "name": "p", "packages": ["a", "b"]}))
+            .unwrap(),
+    )
+    .unwrap();
+    let loaded = load_pack(pack.path(), Layer::User, &limits()).unwrap();
+    assert_eq!(loaded.assets.len(), 1);
+    assert_eq!(loaded.rejected.len(), 1);
+    assert!(matches!(
+        loaded.rejected[0].1,
+        MicroError::NeedsNewerReader(_)
+    ));
+    // A pack index of a newer schema refuses the pack.
+    std::fs::write(
+        pack.path().join("pack.json"),
+        serde_json::to_vec(&json!({"schema_version": 2, "name": "p", "packages": ["a"]})).unwrap(),
+    )
+    .unwrap();
+    assert!(matches!(
+        load_pack(pack.path(), Layer::User, &limits()),
+        Err(MicroError::UnsupportedSchema { found: 2, .. })
+    ));
 }
 
 #[test]
@@ -455,5 +523,230 @@ fn control_characters_in_manifest_and_pack_strings_are_refused() {
         matches!(loaded.rejected[0].1, MicroError::UnsafePath(_)),
         "{:?}",
         loaded.rejected
+    );
+}
+
+#[test]
+fn package_files_are_checked_again_when_read_to_draw() {
+    let dir = tempfile::tempdir().unwrap();
+    simple_package(dir.path(), "ok");
+    let asset = load_package(dir.path(), Layer::User, &limits()).unwrap();
+    let image = asset.variants().static_image.clone().unwrap();
+    assert!(asset.read_variant(&image, &limits()).is_ok());
+    let file = dir.path().join("static.png");
+    // Larger than the limits since it was loaded.
+    std::fs::write(&file, png(20_000, 20_000)).unwrap();
+    let error = asset.read_variant(&image, &limits()).unwrap_err();
+    assert!(matches!(error, MicroError::Limit(_)), "{error}");
+    // Another format since it was loaded.
+    std::fs::write(&file, gif(16, 16, 1)).unwrap();
+    let error = asset.read_variant(&image, &limits()).unwrap_err();
+    assert!(error.to_string().contains("was png"), "{error}");
+    // Moving where it was still.
+    std::fs::write(&file, gif(16, 16, 3)).unwrap();
+    assert!(asset.read_variant(&image, &limits()).is_err());
+    // Not an image a package may hold at all.
+    std::fs::write(&file, b"\xff\xd8\xff\xe0 a JPEG").unwrap();
+    assert!(matches!(
+        asset.read_variant(&image, &limits()),
+        Err(MicroError::Image(_))
+    ));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_fifo_in_a_package_is_refused_without_waiting() {
+    let dir = tempfile::tempdir().unwrap();
+    simple_package(dir.path(), "ok");
+    let asset = load_package(dir.path(), Layer::User, &limits()).unwrap();
+    let image = asset.variants().static_image.clone().unwrap();
+    let file = dir.path().join("static.png");
+    std::fs::remove_file(&file).unwrap();
+    let made = std::process::Command::new("mkfifo").arg(&file).status();
+    if !made.is_ok_and(|status| status.success()) {
+        return; // no mkfifo here
+    }
+    // Neither loading nor reading to draw waits for a writer.
+    assert!(load_package(dir.path(), Layer::User, &limits()).is_err());
+    assert!(asset.read_variant(&image, &limits()).is_err());
+    let archive = dir.path().join("pipe.richmicro");
+    let made = std::process::Command::new("mkfifo").arg(&archive).status();
+    assert!(made.unwrap().success());
+    assert!(load(&archive, Layer::User, &limits()).is_err());
+}
+
+#[test]
+fn text_refuses_format_characters_too() {
+    let image = || vec![("static.png", png(16, 16))];
+    for value in [
+        "a\u{202e}b",
+        "\u{2066}x\u{2069}",
+        "x\u{200b}y",
+        "\u{feff}v",
+        "a\u{61c}",
+    ] {
+        for key in ["version", "license", "author", "alt"] {
+            let mut m = manifest("ok");
+            m[key] = json!(value);
+            let error = rejects(m, &image()).to_string();
+            assert!(
+                error.contains("format character"),
+                "{key}={value:?}: {error}"
+            );
+        }
+        let mut m = manifest("ok");
+        m["fallback"] = json!({"text": format!("o{value}")});
+        let error = rejects(m, &image()).to_string();
+        assert!(error.contains("control or format characters"), "{error}");
+        let mut index = json!({"schema_version": 1, "name": "p", "packages": []});
+        index["description"] = json!(value);
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("pack.json"), index.to_string()).unwrap();
+        assert!(load_pack(dir.path(), Layer::User, &limits()).is_err());
+    }
+    // Emoji keep what they are made of.
+    let mut m = manifest("ok");
+    m["fallback"] = json!({"emoji": "👨\u{200d}👩\u{200d}👧"});
+    rejects_not(m.clone(), &image());
+    m["fallback"] = json!({"emoji": "🏴\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}"});
+    rejects_not(m, &image());
+    // A path naming a format character is unsafe.
+    let mut m = manifest("ok");
+    m["static"] = json!("s\u{202e}gnp.png");
+    assert!(matches!(
+        rejects(m, &[("s\u{202e}gnp.png", png(16, 16))]),
+        MicroError::UnsafePath(_)
+    ));
+}
+
+fn rejects_not(manifest: serde_json::Value, files: &[(&str, Vec<u8>)]) {
+    let dir = tempfile::tempdir().unwrap();
+    package_dir(dir.path(), &manifest, files);
+    load_package(dir.path(), Layer::User, &limits()).unwrap();
+}
+
+#[test]
+fn code_built_assets_follow_the_same_text_rules() {
+    let asset = rich_micro::MicroAsset::new("ok", "alt").unwrap();
+    assert!(asset.clone().with_version("1.0\u{202e}").is_err());
+    assert!(asset.clone().with_license("MIT\u{1b}[2J").is_err());
+    assert!(asset.clone().with_author("a\u{200b}b").is_err());
+    assert_eq!(asset.with_author("Ana").unwrap().author(), Some("Ana"));
+}
+
+#[test]
+fn errors_and_records_show_controls_and_keep_the_raw_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let pack = dir.path().join("p");
+    simple_package(&pack.join("good"), "p/good");
+    let evil = "bad\u{1b}]0;title\u{7}\u{202e}";
+    std::fs::write(
+        pack.join("pack.json"),
+        json!({"schema_version": 1, "name": "p", "packages": ["good", evil]}).to_string(),
+    )
+    .unwrap();
+    let (_, report) = rich_micro::MicroRegistry::load(
+        &rich_micro::MicroRoots {
+            user: Some(dir.path().to_path_buf()),
+            ..rich_micro::MicroRoots::default()
+        },
+        &limits(),
+    );
+    let rejected = &report.rejected[0];
+    // The typed field keeps the entry as it was written.
+    assert_eq!(rejected.package.as_deref(), Some(evil));
+    // Shown, every control and format character is visible.
+    for shown in [rejected.to_string(), rejected.error.to_string()] {
+        assert!(!shown.contains('\u{1b}'), "{shown:?}");
+        assert!(!shown.contains('\u{7}'), "{shown:?}");
+        assert!(!shown.contains('\u{202e}'), "{shown:?}");
+    }
+    assert!(rejected.to_string().contains("\\u{202E}"));
+
+    // An error naming a file shows its name's controls, and keeps the raw
+    // path in its message field.
+    let error = MicroError::Io(format!("{evil}: no such file"));
+    assert!(!error.to_string().contains('\u{1b}'));
+    assert!(matches!(&error, MicroError::Io(raw) if raw.contains('\u{1b}')));
+}
+
+#[test]
+fn directory_packages_and_layers_are_bounded_in_all() {
+    // A directory package's files together, as an archive's are.
+    let dir = tempfile::tempdir().unwrap();
+    let mut m = manifest("ok");
+    let frames: Vec<String> = (0..8).map(|i| format!("f/{i}.png")).collect();
+    m["frames"] = json!(frames);
+    let mut files = vec![("static.png".to_string(), png(16, 16))];
+    for frame in &frames {
+        let mut big = png(16, 16);
+        big.resize(1000, 0);
+        files.push((frame.clone(), big));
+    }
+    let files: Vec<(&str, Vec<u8>)> = files.iter().map(|(n, b)| (n.as_str(), b.clone())).collect();
+    package_dir(dir.path(), &m, &files);
+    let tight = Limits {
+        max_total_bytes: 4000,
+        ..Limits::default()
+    };
+    let error = load_package(dir.path(), Layer::User, &tight).unwrap_err();
+    assert!(
+        error.to_string().contains("more than 4000 bytes"),
+        "{error}"
+    );
+    assert!(load_package(dir.path(), Layer::User, &limits()).is_ok());
+
+    // A layer: at most so many entries, and so many bytes in all.
+    let layer = tempfile::tempdir().unwrap();
+    for i in 0..5 {
+        simple_package(&layer.path().join(format!("p{i}")), &format!("p{i}"));
+    }
+    let few = Limits {
+        max_layer_packages: 3,
+        ..Limits::default()
+    };
+    let mut registry = rich_micro::MicroRegistry::new();
+    let mut report = rich_micro::LoadReport::default();
+    registry.load_dir(Layer::User, layer.path(), &few, &mut report);
+    assert_eq!(registry.layer(Layer::User).count(), 3);
+    assert_eq!(report.rejected.len(), 1);
+    assert!(report.rejected[0].error.to_string().contains("more than 3"));
+
+    let small = Limits {
+        max_layer_bytes: 400,
+        ..Limits::default()
+    };
+    let mut registry = rich_micro::MicroRegistry::new();
+    let mut report = rich_micro::LoadReport::default();
+    registry.load_dir(Layer::User, layer.path(), &small, &mut report);
+    assert!(registry.layer(Layer::User).count() < 5);
+    assert!(
+        report
+            .rejected
+            .iter()
+            .any(|r| r.error.to_string().contains("more than 400 bytes in all")),
+        "{:?}",
+        report.rejected
+    );
+}
+
+#[test]
+fn the_default_entry_limit_holds_a_large_pack_and_no_more() {
+    // 4,096 entries: a pack of 1,024 packages of four entries each fits one
+    // archive; one more entry is refused before any is read.
+    let m = || Entry::File("manifest.json", manifest_bytes(&manifest("ok")));
+    let names: Vec<String> = (0..4095).map(|i| format!("f/{i}")).collect();
+    let mut entries = vec![m()];
+    entries.extend(names.iter().map(|n| Entry::File(n, Vec::new())));
+    // The manifest names a missing image: what matters is that the archive
+    // is opened, not refused for its size.
+    let error = zip_rejects(&entries, &limits());
+    assert!(!matches!(error, MicroError::Limit(_)), "{error}");
+    let more = "f/extra".to_string();
+    entries.push(Entry::File(&more, Vec::new()));
+    let error = zip_rejects(&entries, &limits());
+    assert!(
+        error.to_string().contains("more than 4096 entries"),
+        "{error}"
     );
 }

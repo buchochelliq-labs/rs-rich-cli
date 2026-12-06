@@ -279,19 +279,14 @@ pub fn select(environment: &GraphicsEnvironment, env: &dyn Environment) -> Selec
 /// The animation clock: time since the session started.
 type Clock = Arc<dyn Fn() -> Duration + Send + Sync>;
 
-/// Kitty image ids: in the high byte a per-process base, so programs sharing
-/// a terminal rarely collide.
-fn kitty_base() -> u32 {
-    ((std::process::id() % 200) + 32) << 16
-}
-
 #[derive(Default)]
 struct KittyState {
-    /// Image key to id.
-    ids: HashMap<u64, u32>,
+    /// Image key to its id, leased from rs-rich-art's process-wide Kitty
+    /// namespace, so no picture or other session in this process draws
+    /// under the same id.
+    ids: HashMap<u64, rich_art::kitty::KittyResource>,
     /// Ids the terminal holds.
     transmitted: HashSet<u32>,
-    next: u32,
 }
 
 struct Inner {
@@ -344,10 +339,7 @@ impl MicroGraphics {
                 selection,
                 limits: Limits::default(),
                 cache: Mutex::new(ImageCache::new(ImageCache::DEFAULT_BUDGET, None)),
-                kitty: Mutex::new(KittyState {
-                    next: 0,
-                    ..KittyState::default()
-                }),
+                kitty: Mutex::new(KittyState::default()),
                 clock: Arc::new(move || started.elapsed()),
                 moving: Mutex::new(Vec::new()),
                 console,
@@ -477,18 +469,13 @@ impl Inner {
         let truecolor = self.selection.color_system == Some(ColorSystem::Truecolor);
         let mut state = lock(&self.kitty);
         let id = match state.ids.get(&prepared.key) {
-            Some(id) => *id,
+            Some(lease) => lease.id(),
             None => {
-                let id = if truecolor {
-                    kitty_base() | (state.next + 1)
-                } else {
-                    16 + state.next
-                };
-                if !truecolor && id > 255 || truecolor && state.next >= 0xFFFF {
-                    return None;
-                }
-                state.next += 1;
-                state.ids.insert(prepared.key, id);
+                // An id `id_color` can encode in this colour mode; `None`
+                // when every one is leased.
+                let lease = rich_art::kitty::reserve_for(truecolor)?;
+                let id = lease.id();
+                state.ids.insert(prepared.key, lease);
                 id
             }
         };
@@ -714,7 +701,8 @@ impl Inner {
         for id in ids {
             out.push_str(&rich_art::kitty::delete(id));
             state.transmitted.remove(&id);
-            state.ids.retain(|_, v| *v != id);
+            // The lease goes with it: the id may be given out again.
+            state.ids.retain(|_, lease| lease.id() != id);
         }
         out
     }

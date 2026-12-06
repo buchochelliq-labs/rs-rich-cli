@@ -1,5 +1,4 @@
 pub mod rich_micro
-pub use rich_micro::CellPixels
 pub mod rich_micro::api
 pub struct rich_micro::api::MicroAssetRef
 impl rich_micro::api::MicroAssetRef
@@ -105,7 +104,7 @@ pub fn rich_micro::create::PackageSpec::alias(self, impl core::convert::Into<all
 pub fn rich_micro::create::PackageSpec::author(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich_micro::create::PackageSpec::emoji(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich_micro::create::PackageSpec::license(self, impl core::convert::Into<alloc::string::String>) -> Self
-pub fn rich_micro::create::PackageSpec::manifest(&self, &rich_micro::pipeline::Processed) -> serde_json::value::Value
+pub fn rich_micro::create::PackageSpec::manifest(&self, &rich_micro::pipeline::Processed) -> alloc::vec::Vec<u8>
 pub fn rich_micro::create::PackageSpec::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> rich_micro::create::PackageSpec
 pub fn rich_micro::create::PackageSpec::text(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich_micro::create::PackageSpec::version(self, impl core::convert::Into<alloc::string::String>) -> Self
@@ -141,8 +140,13 @@ pub rich_micro::error::MicroError::InvalidSize(alloc::string::String)
 pub rich_micro::error::MicroError::Io(alloc::string::String)
 pub rich_micro::error::MicroError::Limit(alloc::string::String)
 pub rich_micro::error::MicroError::Manifest(alloc::string::String)
+pub rich_micro::error::MicroError::NeedsNewerReader(alloc::string::String)
 pub rich_micro::error::MicroError::UnknownAsset(alloc::string::String)
 pub rich_micro::error::MicroError::UnsafePath(alloc::string::String)
+pub rich_micro::error::MicroError::UnsupportedSchema
+pub rich_micro::error::MicroError::UnsupportedSchema::file: alloc::string::String
+pub rich_micro::error::MicroError::UnsupportedSchema::found: u64
+pub rich_micro::error::MicroError::UnsupportedSchema::supported: core::ops::range::RangeInclusive<u64>
 impl core::clone::Clone for rich_micro::error::MicroError
 pub fn rich_micro::error::MicroError::clone(&self) -> rich_micro::error::MicroError
 impl core::cmp::Eq for rich_micro::error::MicroError
@@ -413,7 +417,7 @@ impl core::marker::Unpin for rich_micro::model::ImageFormat
 impl core::marker::UnsafeUnpin for rich_micro::model::ImageFormat
 impl core::panic::unwind_safe::RefUnwindSafe for rich_micro::model::ImageFormat
 impl core::panic::unwind_safe::UnwindSafe for rich_micro::model::ImageFormat
-pub enum rich_micro::model::Layer
+#[non_exhaustive] pub enum rich_micro::model::Layer
 pub rich_micro::model::Layer::BuiltIn
 pub rich_micro::model::Layer::Inline
 pub rich_micro::model::Layer::Project
@@ -574,6 +578,7 @@ pub fn rich_micro::model::MicroAsset::alt(&self) -> &str
 pub fn rich_micro::model::MicroAsset::author(&self) -> core::option::Option<&str>
 pub fn rich_micro::model::MicroAsset::cols(&self) -> usize
 pub fn rich_micro::model::MicroAsset::fallback(&self) -> &rich_micro::model::Fallback
+pub fn rich_micro::model::MicroAsset::ignored_keys(&self) -> &[alloc::string::String]
 pub fn rich_micro::model::MicroAsset::kind(&self) -> rich_micro::model::AssetKind
 pub fn rich_micro::model::MicroAsset::license(&self) -> core::option::Option<&str>
 pub fn rich_micro::model::MicroAsset::name(&self) -> &str
@@ -586,15 +591,15 @@ pub fn rich_micro::model::MicroAsset::validate(&self) -> core::result::Result<()
 pub fn rich_micro::model::MicroAsset::variants(&self) -> &rich_micro::model::Variants
 pub fn rich_micro::model::MicroAsset::version(&self) -> core::option::Option<&str>
 pub fn rich_micro::model::MicroAsset::with_alias(self, &str) -> core::result::Result<Self, rich_micro::error::MicroError>
-pub fn rich_micro::model::MicroAsset::with_author(self, &str) -> Self
+pub fn rich_micro::model::MicroAsset::with_author(self, &str) -> core::result::Result<Self, rich_micro::error::MicroError>
 pub fn rich_micro::model::MicroAsset::with_emoji(self, &str) -> core::result::Result<Self, rich_micro::error::MicroError>
 pub fn rich_micro::model::MicroAsset::with_kind(self, rich_micro::model::AssetKind) -> Self
-pub fn rich_micro::model::MicroAsset::with_license(self, &str) -> Self
+pub fn rich_micro::model::MicroAsset::with_license(self, &str) -> core::result::Result<Self, rich_micro::error::MicroError>
 pub fn rich_micro::model::MicroAsset::with_origin(self, rich_micro::model::Origin) -> Self
 pub fn rich_micro::model::MicroAsset::with_size(self, rich_micro::model::CellSize) -> core::result::Result<Self, rich_micro::error::MicroError>
 pub fn rich_micro::model::MicroAsset::with_text(self, &str) -> core::result::Result<Self, rich_micro::error::MicroError>
 pub fn rich_micro::model::MicroAsset::with_variants(self, rich_micro::model::Variants) -> Self
-pub fn rich_micro::model::MicroAsset::with_version(self, &str) -> Self
+pub fn rich_micro::model::MicroAsset::with_version(self, &str) -> core::result::Result<Self, rich_micro::error::MicroError>
 impl core::clone::Clone for rich_micro::model::MicroAsset
 pub fn rich_micro::model::MicroAsset::clone(&self) -> rich_micro::model::MicroAsset
 impl core::cmp::Eq for rich_micro::model::MicroAsset
@@ -692,9 +697,13 @@ pub rich_micro::package::Limits::max_dimension: u32
 pub rich_micro::package::Limits::max_entries: usize
 pub rich_micro::package::Limits::max_file_bytes: u64
 pub rich_micro::package::Limits::max_frames: u32
+pub rich_micro::package::Limits::max_layer_bytes: u64
+pub rich_micro::package::Limits::max_layer_packages: usize
 pub rich_micro::package::Limits::max_manifest_bytes: u64
 pub rich_micro::package::Limits::max_packages: usize
 pub rich_micro::package::Limits::max_total_bytes: u64
+impl rich_micro::package::Limits
+pub fn rich_micro::package::Limits::decode_limits(&self) -> rich_art::decode::DecodeLimits
 impl core::clone::Clone for rich_micro::package::Limits
 pub fn rich_micro::package::Limits::clone(&self) -> rich_micro::package::Limits
 impl core::cmp::Eq for rich_micro::package::Limits
@@ -714,6 +723,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for rich_micro::package::Limits
 impl core::panic::unwind_safe::UnwindSafe for rich_micro::package::Limits
 pub struct rich_micro::package::Pack
 pub rich_micro::package::Pack::assets: alloc::vec::Vec<rich_micro::model::MicroAsset>
+pub rich_micro::package::Pack::ignored_keys: alloc::vec::Vec<alloc::string::String>
 pub rich_micro::package::Pack::name: alloc::string::String
 pub rich_micro::package::Pack::rejected: alloc::vec::Vec<(alloc::string::String, rich_micro::error::MicroError)>
 pub rich_micro::package::Pack::version: core::option::Option<alloc::string::String>
@@ -731,9 +741,11 @@ impl core::panic::unwind_safe::UnwindSafe for rich_micro::package::Pack
 pub const rich_micro::package::MANIFEST: &str
 pub const rich_micro::package::PACK_INDEX: &str
 pub const rich_micro::package::SCHEMA_VERSION: u64
+pub const rich_micro::package::SCHEMA_VERSIONS: core::ops::range::RangeInclusive<u64>
 pub fn rich_micro::package::load(&std::path::Path, rich_micro::model::Layer, &rich_micro::package::Limits) -> core::result::Result<rich_micro::package::Loaded, rich_micro::error::MicroError>
 pub fn rich_micro::package::load_pack(&std::path::Path, rich_micro::model::Layer, &rich_micro::package::Limits) -> core::result::Result<rich_micro::package::Pack, rich_micro::error::MicroError>
 pub fn rich_micro::package::load_package(&std::path::Path, rich_micro::model::Layer, &rich_micro::package::Limits) -> core::result::Result<rich_micro::model::MicroAsset, rich_micro::error::MicroError>
+pub fn rich_micro::package::reads_schema(u64) -> bool
 pub fn rich_micro::package::safe_relative(&str) -> core::result::Result<alloc::string::String, rich_micro::error::MicroError>
 pub mod rich_micro::pipeline
 pub enum rich_micro::pipeline::Transparency
@@ -793,6 +805,7 @@ pub fn rich_micro::pipeline::Pipeline::new(rich_micro::model::CellSize) -> rich_
 pub fn rich_micro::pipeline::Pipeline::process_bytes(&self, &[u8]) -> core::result::Result<rich_micro::pipeline::Processed, rich_micro::error::MicroError>
 pub fn rich_micro::pipeline::Pipeline::process_frames(&self, &[rich_art::graphics::AnimationFrame]) -> rich_micro::pipeline::Processed
 pub fn rich_micro::pipeline::Pipeline::process_image(&self, &rich_art::raster::Raster) -> rich_micro::pipeline::Processed
+pub fn rich_micro::pipeline::Pipeline::process_package_bytes(&self, &[u8], &rich_micro::package::Limits) -> core::result::Result<rich_micro::pipeline::Processed, rich_micro::error::MicroError>
 pub fn rich_micro::pipeline::Pipeline::validate(&self) -> core::result::Result<(), rich_micro::error::MicroError>
 impl core::clone::Clone for rich_micro::pipeline::Pipeline
 pub fn rich_micro::pipeline::Pipeline::clone(&self) -> rich_micro::pipeline::Pipeline
@@ -849,6 +862,8 @@ impl core::cmp::PartialEq for rich_micro::registry::Collision
 pub fn rich_micro::registry::Collision::eq(&self, &rich_micro::registry::Collision) -> bool
 impl core::fmt::Debug for rich_micro::registry::Collision
 pub fn rich_micro::registry::Collision::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_micro::registry::Collision
+pub fn rich_micro::registry::Collision::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for rich_micro::registry::Collision
 impl core::marker::Freeze for rich_micro::registry::Collision
 impl core::marker::Send for rich_micro::registry::Collision
@@ -861,6 +876,7 @@ pub struct rich_micro::registry::LoadReport
 pub rich_micro::registry::LoadReport::collisions: alloc::vec::Vec<rich_micro::registry::Collision>
 pub rich_micro::registry::LoadReport::rejected: alloc::vec::Vec<rich_micro::registry::Rejected>
 pub rich_micro::registry::LoadReport::untrusted_project: core::option::Option<std::path::PathBuf>
+pub rich_micro::registry::LoadReport::warnings: alloc::vec::Vec<rich_micro::registry::LoadWarning>
 impl core::clone::Clone for rich_micro::registry::LoadReport
 pub fn rich_micro::registry::LoadReport::clone(&self) -> rich_micro::registry::LoadReport
 impl core::cmp::Eq for rich_micro::registry::LoadReport
@@ -878,6 +894,28 @@ impl core::marker::Unpin for rich_micro::registry::LoadReport
 impl core::marker::UnsafeUnpin for rich_micro::registry::LoadReport
 impl core::panic::unwind_safe::RefUnwindSafe for rich_micro::registry::LoadReport
 impl core::panic::unwind_safe::UnwindSafe for rich_micro::registry::LoadReport
+pub struct rich_micro::registry::LoadWarning
+pub rich_micro::registry::LoadWarning::asset: core::option::Option<alloc::string::String>
+pub rich_micro::registry::LoadWarning::keys: alloc::vec::Vec<alloc::string::String>
+pub rich_micro::registry::LoadWarning::layer: rich_micro::model::Layer
+pub rich_micro::registry::LoadWarning::path: std::path::PathBuf
+impl core::clone::Clone for rich_micro::registry::LoadWarning
+pub fn rich_micro::registry::LoadWarning::clone(&self) -> rich_micro::registry::LoadWarning
+impl core::cmp::Eq for rich_micro::registry::LoadWarning
+impl core::cmp::PartialEq for rich_micro::registry::LoadWarning
+pub fn rich_micro::registry::LoadWarning::eq(&self, &rich_micro::registry::LoadWarning) -> bool
+impl core::fmt::Debug for rich_micro::registry::LoadWarning
+pub fn rich_micro::registry::LoadWarning::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_micro::registry::LoadWarning
+pub fn rich_micro::registry::LoadWarning::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for rich_micro::registry::LoadWarning
+impl core::marker::Freeze for rich_micro::registry::LoadWarning
+impl core::marker::Send for rich_micro::registry::LoadWarning
+impl core::marker::Sync for rich_micro::registry::LoadWarning
+impl core::marker::Unpin for rich_micro::registry::LoadWarning
+impl core::marker::UnsafeUnpin for rich_micro::registry::LoadWarning
+impl core::panic::unwind_safe::RefUnwindSafe for rich_micro::registry::LoadWarning
+impl core::panic::unwind_safe::UnwindSafe for rich_micro::registry::LoadWarning
 pub struct rich_micro::registry::MicroRegistry
 impl rich_micro::registry::MicroRegistry
 pub fn rich_micro::registry::MicroRegistry::add(&mut self, rich_micro::model::Layer, rich_micro::model::MicroAsset) -> core::result::Result<alloc::vec::Vec<rich_micro::registry::Collision>, rich_micro::error::MicroError>
@@ -912,6 +950,7 @@ impl core::panic::unwind_safe::UnwindSafe for rich_micro::registry::MicroRegistr
 pub struct rich_micro::registry::MicroRoots
 pub rich_micro::registry::MicroRoots::builtin: core::option::Option<std::path::PathBuf>
 pub rich_micro::registry::MicroRoots::builtin_set: bool
+pub rich_micro::registry::MicroRoots::packs: alloc::vec::Vec<std::path::PathBuf>
 pub rich_micro::registry::MicroRoots::project: core::option::Option<std::path::PathBuf>
 pub rich_micro::registry::MicroRoots::project_trusted: bool
 pub rich_micro::registry::MicroRoots::user: core::option::Option<std::path::PathBuf>
@@ -920,6 +959,7 @@ pub fn rich_micro::registry::MicroRoots::from_env(core::option::Option<&std::pat
 pub fn rich_micro::registry::MicroRoots::project_dir(&std::path::Path) -> std::path::PathBuf
 pub fn rich_micro::registry::MicroRoots::trust_project(self, bool) -> Self
 pub fn rich_micro::registry::MicroRoots::user_dir(&std::path::Path) -> std::path::PathBuf
+pub fn rich_micro::registry::MicroRoots::user_dir_from_env() -> core::option::Option<std::path::PathBuf>
 impl core::clone::Clone for rich_micro::registry::MicroRoots
 pub fn rich_micro::registry::MicroRoots::clone(&self) -> rich_micro::registry::MicroRoots
 impl core::cmp::Eq for rich_micro::registry::MicroRoots
@@ -948,6 +988,8 @@ impl core::cmp::Eq for rich_micro::registry::Rejected
 impl core::cmp::PartialEq for rich_micro::registry::Rejected
 pub fn rich_micro::registry::Rejected::eq(&self, &rich_micro::registry::Rejected) -> bool
 impl core::fmt::Debug for rich_micro::registry::Rejected
+pub fn rich_micro::registry::Rejected::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_micro::registry::Rejected
 pub fn rich_micro::registry::Rejected::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for rich_micro::registry::Rejected
 impl core::marker::Freeze for rich_micro::registry::Rejected
@@ -1201,7 +1243,7 @@ impl core::marker::Unpin for rich_micro::model::ImageFormat
 impl core::marker::UnsafeUnpin for rich_micro::model::ImageFormat
 impl core::panic::unwind_safe::RefUnwindSafe for rich_micro::model::ImageFormat
 impl core::panic::unwind_safe::UnwindSafe for rich_micro::model::ImageFormat
-pub enum rich_micro::Layer
+#[non_exhaustive] pub enum rich_micro::Layer
 pub rich_micro::Layer::BuiltIn
 pub rich_micro::Layer::Inline
 pub rich_micro::Layer::Project
@@ -1242,8 +1284,13 @@ pub rich_micro::MicroError::InvalidSize(alloc::string::String)
 pub rich_micro::MicroError::Io(alloc::string::String)
 pub rich_micro::MicroError::Limit(alloc::string::String)
 pub rich_micro::MicroError::Manifest(alloc::string::String)
+pub rich_micro::MicroError::NeedsNewerReader(alloc::string::String)
 pub rich_micro::MicroError::UnknownAsset(alloc::string::String)
 pub rich_micro::MicroError::UnsafePath(alloc::string::String)
+pub rich_micro::MicroError::UnsupportedSchema
+pub rich_micro::MicroError::UnsupportedSchema::file: alloc::string::String
+pub rich_micro::MicroError::UnsupportedSchema::found: u64
+pub rich_micro::MicroError::UnsupportedSchema::supported: core::ops::range::RangeInclusive<u64>
 impl core::clone::Clone for rich_micro::error::MicroError
 pub fn rich_micro::error::MicroError::clone(&self) -> rich_micro::error::MicroError
 impl core::cmp::Eq for rich_micro::error::MicroError
@@ -1357,6 +1404,8 @@ impl core::cmp::Eq for rich_micro::registry::Collision
 impl core::cmp::PartialEq for rich_micro::registry::Collision
 pub fn rich_micro::registry::Collision::eq(&self, &rich_micro::registry::Collision) -> bool
 impl core::fmt::Debug for rich_micro::registry::Collision
+pub fn rich_micro::registry::Collision::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_micro::registry::Collision
 pub fn rich_micro::registry::Collision::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for rich_micro::registry::Collision
 impl core::marker::Freeze for rich_micro::registry::Collision
@@ -1504,9 +1553,13 @@ pub rich_micro::Limits::max_dimension: u32
 pub rich_micro::Limits::max_entries: usize
 pub rich_micro::Limits::max_file_bytes: u64
 pub rich_micro::Limits::max_frames: u32
+pub rich_micro::Limits::max_layer_bytes: u64
+pub rich_micro::Limits::max_layer_packages: usize
 pub rich_micro::Limits::max_manifest_bytes: u64
 pub rich_micro::Limits::max_packages: usize
 pub rich_micro::Limits::max_total_bytes: u64
+impl rich_micro::package::Limits
+pub fn rich_micro::package::Limits::decode_limits(&self) -> rich_art::decode::DecodeLimits
 impl core::clone::Clone for rich_micro::package::Limits
 pub fn rich_micro::package::Limits::clone(&self) -> rich_micro::package::Limits
 impl core::cmp::Eq for rich_micro::package::Limits
@@ -1528,6 +1581,7 @@ pub struct rich_micro::LoadReport
 pub rich_micro::LoadReport::collisions: alloc::vec::Vec<rich_micro::registry::Collision>
 pub rich_micro::LoadReport::rejected: alloc::vec::Vec<rich_micro::registry::Rejected>
 pub rich_micro::LoadReport::untrusted_project: core::option::Option<std::path::PathBuf>
+pub rich_micro::LoadReport::warnings: alloc::vec::Vec<rich_micro::registry::LoadWarning>
 impl core::clone::Clone for rich_micro::registry::LoadReport
 pub fn rich_micro::registry::LoadReport::clone(&self) -> rich_micro::registry::LoadReport
 impl core::cmp::Eq for rich_micro::registry::LoadReport
@@ -1545,6 +1599,28 @@ impl core::marker::Unpin for rich_micro::registry::LoadReport
 impl core::marker::UnsafeUnpin for rich_micro::registry::LoadReport
 impl core::panic::unwind_safe::RefUnwindSafe for rich_micro::registry::LoadReport
 impl core::panic::unwind_safe::UnwindSafe for rich_micro::registry::LoadReport
+pub struct rich_micro::LoadWarning
+pub rich_micro::LoadWarning::asset: core::option::Option<alloc::string::String>
+pub rich_micro::LoadWarning::keys: alloc::vec::Vec<alloc::string::String>
+pub rich_micro::LoadWarning::layer: rich_micro::model::Layer
+pub rich_micro::LoadWarning::path: std::path::PathBuf
+impl core::clone::Clone for rich_micro::registry::LoadWarning
+pub fn rich_micro::registry::LoadWarning::clone(&self) -> rich_micro::registry::LoadWarning
+impl core::cmp::Eq for rich_micro::registry::LoadWarning
+impl core::cmp::PartialEq for rich_micro::registry::LoadWarning
+pub fn rich_micro::registry::LoadWarning::eq(&self, &rich_micro::registry::LoadWarning) -> bool
+impl core::fmt::Debug for rich_micro::registry::LoadWarning
+pub fn rich_micro::registry::LoadWarning::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_micro::registry::LoadWarning
+pub fn rich_micro::registry::LoadWarning::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for rich_micro::registry::LoadWarning
+impl core::marker::Freeze for rich_micro::registry::LoadWarning
+impl core::marker::Send for rich_micro::registry::LoadWarning
+impl core::marker::Sync for rich_micro::registry::LoadWarning
+impl core::marker::Unpin for rich_micro::registry::LoadWarning
+impl core::marker::UnsafeUnpin for rich_micro::registry::LoadWarning
+impl core::panic::unwind_safe::RefUnwindSafe for rich_micro::registry::LoadWarning
+impl core::panic::unwind_safe::UnwindSafe for rich_micro::registry::LoadWarning
 pub struct rich_micro::MarkdownView<R>
 impl<R: rich::protocol::Renderable> rich::protocol::Renderable for rich_micro::markup::MarkdownView<R>
 pub fn rich_micro::markup::MarkdownView<R>::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -1563,6 +1639,7 @@ pub fn rich_micro::model::MicroAsset::alt(&self) -> &str
 pub fn rich_micro::model::MicroAsset::author(&self) -> core::option::Option<&str>
 pub fn rich_micro::model::MicroAsset::cols(&self) -> usize
 pub fn rich_micro::model::MicroAsset::fallback(&self) -> &rich_micro::model::Fallback
+pub fn rich_micro::model::MicroAsset::ignored_keys(&self) -> &[alloc::string::String]
 pub fn rich_micro::model::MicroAsset::kind(&self) -> rich_micro::model::AssetKind
 pub fn rich_micro::model::MicroAsset::license(&self) -> core::option::Option<&str>
 pub fn rich_micro::model::MicroAsset::name(&self) -> &str
@@ -1575,15 +1652,15 @@ pub fn rich_micro::model::MicroAsset::validate(&self) -> core::result::Result<()
 pub fn rich_micro::model::MicroAsset::variants(&self) -> &rich_micro::model::Variants
 pub fn rich_micro::model::MicroAsset::version(&self) -> core::option::Option<&str>
 pub fn rich_micro::model::MicroAsset::with_alias(self, &str) -> core::result::Result<Self, rich_micro::error::MicroError>
-pub fn rich_micro::model::MicroAsset::with_author(self, &str) -> Self
+pub fn rich_micro::model::MicroAsset::with_author(self, &str) -> core::result::Result<Self, rich_micro::error::MicroError>
 pub fn rich_micro::model::MicroAsset::with_emoji(self, &str) -> core::result::Result<Self, rich_micro::error::MicroError>
 pub fn rich_micro::model::MicroAsset::with_kind(self, rich_micro::model::AssetKind) -> Self
-pub fn rich_micro::model::MicroAsset::with_license(self, &str) -> Self
+pub fn rich_micro::model::MicroAsset::with_license(self, &str) -> core::result::Result<Self, rich_micro::error::MicroError>
 pub fn rich_micro::model::MicroAsset::with_origin(self, rich_micro::model::Origin) -> Self
 pub fn rich_micro::model::MicroAsset::with_size(self, rich_micro::model::CellSize) -> core::result::Result<Self, rich_micro::error::MicroError>
 pub fn rich_micro::model::MicroAsset::with_text(self, &str) -> core::result::Result<Self, rich_micro::error::MicroError>
 pub fn rich_micro::model::MicroAsset::with_variants(self, rich_micro::model::Variants) -> Self
-pub fn rich_micro::model::MicroAsset::with_version(self, &str) -> Self
+pub fn rich_micro::model::MicroAsset::with_version(self, &str) -> core::result::Result<Self, rich_micro::error::MicroError>
 impl core::clone::Clone for rich_micro::model::MicroAsset
 pub fn rich_micro::model::MicroAsset::clone(&self) -> rich_micro::model::MicroAsset
 impl core::cmp::Eq for rich_micro::model::MicroAsset
@@ -1731,6 +1808,7 @@ impl core::panic::unwind_safe::UnwindSafe for rich_micro::registry::MicroRegistr
 pub struct rich_micro::MicroRoots
 pub rich_micro::MicroRoots::builtin: core::option::Option<std::path::PathBuf>
 pub rich_micro::MicroRoots::builtin_set: bool
+pub rich_micro::MicroRoots::packs: alloc::vec::Vec<std::path::PathBuf>
 pub rich_micro::MicroRoots::project: core::option::Option<std::path::PathBuf>
 pub rich_micro::MicroRoots::project_trusted: bool
 pub rich_micro::MicroRoots::user: core::option::Option<std::path::PathBuf>
@@ -1739,6 +1817,7 @@ pub fn rich_micro::registry::MicroRoots::from_env(core::option::Option<&std::pat
 pub fn rich_micro::registry::MicroRoots::project_dir(&std::path::Path) -> std::path::PathBuf
 pub fn rich_micro::registry::MicroRoots::trust_project(self, bool) -> Self
 pub fn rich_micro::registry::MicroRoots::user_dir(&std::path::Path) -> std::path::PathBuf
+pub fn rich_micro::registry::MicroRoots::user_dir_from_env() -> core::option::Option<std::path::PathBuf>
 impl core::clone::Clone for rich_micro::registry::MicroRoots
 pub fn rich_micro::registry::MicroRoots::clone(&self) -> rich_micro::registry::MicroRoots
 impl core::cmp::Eq for rich_micro::registry::MicroRoots
@@ -1835,6 +1914,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for rich_micro::model::Origin
 impl core::panic::unwind_safe::UnwindSafe for rich_micro::model::Origin
 pub struct rich_micro::Pack
 pub rich_micro::Pack::assets: alloc::vec::Vec<rich_micro::model::MicroAsset>
+pub rich_micro::Pack::ignored_keys: alloc::vec::Vec<alloc::string::String>
 pub rich_micro::Pack::name: alloc::string::String
 pub rich_micro::Pack::rejected: alloc::vec::Vec<(alloc::string::String, rich_micro::error::MicroError)>
 pub rich_micro::Pack::version: core::option::Option<alloc::string::String>
@@ -1930,6 +2010,8 @@ impl core::cmp::Eq for rich_micro::registry::Rejected
 impl core::cmp::PartialEq for rich_micro::registry::Rejected
 pub fn rich_micro::registry::Rejected::eq(&self, &rich_micro::registry::Rejected) -> bool
 impl core::fmt::Debug for rich_micro::registry::Rejected
+pub fn rich_micro::registry::Rejected::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for rich_micro::registry::Rejected
 pub fn rich_micro::registry::Rejected::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for rich_micro::registry::Rejected
 impl core::marker::Freeze for rich_micro::registry::Rejected

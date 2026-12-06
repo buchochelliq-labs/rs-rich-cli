@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "name": "formats",
+  "version": "1.0.0",
+  "description": "A pack using every pack.json key",
+  "license": "MIT",
+  "author": "rs-rich-cli contributors",
+  "packages": ["folder", "archived.richmicro"]
+}

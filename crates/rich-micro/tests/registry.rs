@@ -46,6 +46,7 @@ fn tree() -> Tree {
             user: Some(user),
             project: Some(project_dir),
             project_trusted: false,
+            packs: Vec::new(),
         },
         _dir: dir,
     }
@@ -283,4 +284,34 @@ fn fifos_and_sockets_in_a_layer_are_skipped_not_opened() {
         rejected.iter().all(|r| r.contains("not a regular file")),
         "{rejected:?}"
     );
+}
+
+#[test]
+fn installed_packs_load_into_the_user_layer_after_its_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    let user = dir.path().join("user");
+    with_alt(&user.join("ok"), "ok", "the user's own");
+    // An installed pack: a directory with `pack.json` and two packages.
+    let pack = dir.path().join("installed/team");
+    with_alt(&pack.join("ok"), "ok", "the pack's");
+    with_alt(&pack.join("extra"), "extra", "from the pack");
+    std::fs::write(
+        pack.join("pack.json"),
+        r#"{"schema_version": 1, "name": "team", "packages": ["ok", "extra"]}"#,
+    )
+    .unwrap();
+    let roots = MicroRoots {
+        user: Some(user),
+        packs: vec![pack.clone(), dir.path().join("missing.richmicro")],
+        ..MicroRoots::default()
+    };
+    let (registry, report) = MicroRegistry::load(&roots, &Limits::default());
+    // The user's own asset keeps its name; the pack adds the rest.
+    assert_eq!(registry.require("ok").unwrap().alt(), "the user's own");
+    let extra = registry.require("extra").unwrap();
+    assert_eq!(extra.origin().layer, Layer::User);
+    assert_eq!(extra.origin().pack.as_deref(), Some("team"));
+    assert_eq!(report.collisions.len(), 1);
+    // A pack that is not there is reported, not fatal.
+    assert_eq!(report.rejected.len(), 1);
 }

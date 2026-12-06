@@ -619,6 +619,7 @@ mod shell {
             .args(["shell", "link", "--tilde"])
             .current_dir(dir.path())
             .env("HOME", dir.path())
+            .env_remove("XDG_CONFIG_HOME")
             .output()
             .unwrap();
         assert_eq!(String::from_utf8(cwd_out.stdout).unwrap(), "~\n");
@@ -631,6 +632,7 @@ mod shell {
                 .args(["shell", "link", "--tilde"])
                 .current_dir(dir.path())
                 .env("HOME", &link)
+                .env_remove("XDG_CONFIG_HOME")
                 .output()
                 .unwrap();
             assert_eq!(String::from_utf8(linked_out.stdout).unwrap(), "~\n");

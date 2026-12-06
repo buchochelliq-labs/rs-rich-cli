@@ -1982,7 +1982,12 @@ collision = "suffix"
 
 Select a named profile with `--profile ci`, and ignore every config file with
 `--no-config`. Discovery checks `./rich.toml`, then
-`$HOME/.config/rich/config.toml` (falling back to `USERPROFILE` when needed).
+`$HOME/.config/rich/config.toml` (falling back to `USERPROFILE` when needed),
+or `$XDG_CONFIG_HOME/rich/config.toml` when `XDG_CONFIG_HOME` is an absolute
+path (a relative one is ignored). Micro assets' user layer,
+`rich/micro/`, moves with it. When `XDG_CONFIG_HOME` points elsewhere, the
+old directory holds files and the new one does not exist yet, `rich` reads
+the old one once, says so, and creates the new one: move the files there.
 Both `[profiles.NAME]` and `[profile.NAME]` are accepted; the default selected
 name is `default`.
 

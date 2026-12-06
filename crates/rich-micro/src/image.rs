@@ -6,8 +6,11 @@
 //! Frames larger than their canvas count at their own size: a decoder
 //! allocates them whole.
 
+use rich_art::graphics::{AnimationFrame, FrameBudget};
+
 use crate::error::MicroError;
 use crate::model::{ImageFormat, ImageInfo};
+use crate::package::Limits;
 
 /// Read `bytes`' header. `frame_cap` stops counting frames past it (the
 /// caller rejects the file anyway), so a hostile file cannot make this walk
@@ -24,6 +27,68 @@ pub fn sniff(bytes: &[u8], frame_cap: u32) -> Result<ImageInfo, MicroError> {
             "not a PNG, APNG, GIF or WebP image".to_string(),
         ))
     }
+}
+
+/// Check a package image's header against `limits`: its size, its frames,
+/// and, for a still image (`animation` false), that it does not move; for
+/// an animation, that it is not a still PNG. `shown` names the file in
+/// messages. The same checks run when a package is loaded and when an
+/// image is read again to be drawn.
+pub(crate) fn check_header(
+    info: &ImageInfo,
+    animation: bool,
+    limits: &Limits,
+    shown: &str,
+) -> Result<(), MicroError> {
+    if info.width > limits.max_dimension || info.height > limits.max_dimension {
+        return Err(MicroError::Limit(format!(
+            "{shown} is {}x{} pixels; the limit is {} on each side",
+            info.width, info.height, limits.max_dimension
+        )));
+    }
+    if info.frames > limits.max_frames {
+        return Err(MicroError::Limit(format!(
+            "{shown} has more than {} frames",
+            limits.max_frames
+        )));
+    }
+    if info.decoded_bytes() > limits.max_decoded_bytes {
+        return Err(MicroError::Limit(format!(
+            "{shown} takes {} bytes decoded; the limit is {}",
+            info.decoded_bytes(),
+            limits.max_decoded_bytes
+        )));
+    }
+    if !animation && info.frames > 1 {
+        return Err(MicroError::Image(format!(
+            "{shown} is animated; the static image and frames must be still images"
+        )));
+    }
+    if animation && info.format == ImageFormat::Png {
+        return Err(MicroError::Image(format!(
+            "{shown} is a still PNG; an animation is a GIF, APNG or WebP"
+        )));
+    }
+    Ok(())
+}
+
+/// Decode a package image: the one way micro decodes what a package holds.
+/// Its header is read and checked against `limits` first, so only PNG,
+/// APNG, GIF and WebP are ever decoded, and the decode runs under the
+/// package profile ([`Limits::decode_limits`]) and `budget`.
+pub(crate) fn decode_package(
+    bytes: &[u8],
+    limits: &Limits,
+    budget: FrameBudget,
+) -> Result<Vec<AnimationFrame>, MicroError> {
+    let info = sniff(bytes, limits.max_frames)?;
+    check_header(&info, info.frames > 1, limits, "the image")?;
+    let frames = rich_art::graphics::decode_animation_with(bytes, budget, &limits.decode_limits())
+        .map_err(|e| MicroError::Image(format!("cannot decode the image: {e}")))?;
+    if frames.is_empty() {
+        return Err(MicroError::Image("the image has no frames".into()));
+    }
+    Ok(frames)
 }
 
 fn truncated(format: &str) -> MicroError {

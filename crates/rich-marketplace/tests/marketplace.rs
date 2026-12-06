@@ -81,6 +81,16 @@ fn a_good_install_resolves_downloads_checks_and_locks() {
     }
     assert_eq!(installer.dir().lockfile().unwrap().entries().count(), 3);
 
+    // The micro pack is what a host's micro registry loads; a changed file
+    // is left out.
+    let packs = installer.dir().micro_packs().unwrap();
+    assert_eq!(packs.len(), 1);
+    assert!(packs[0].starts_with(&root) && packs[0].is_file());
+    let original = fs::read(&packs[0]).unwrap();
+    fs::write(&packs[0], b"changed").unwrap();
+    assert!(installer.dir().micro_packs().unwrap().is_empty());
+    fs::write(&packs[0], original).unwrap();
+
     // Nothing is left behind but the files and the lockfile.
     let mut names: Vec<_> = fs::read_dir(root.join("shout"))
         .unwrap()
@@ -856,4 +866,26 @@ fn the_hash_check_runs_behind_any_transport_and_checker() {
             .install(&index, version, now())
             .unwrap();
     }
+}
+
+#[test]
+fn a_micro_pack_is_compatible_within_the_host_schema_range() {
+    let market = Marketplace::build();
+    let index = verified(&market);
+    let listing = index
+        .read_listing("status", market.listing("status"))
+        .unwrap();
+    // The status pack requires schema 1.
+    assert!(resolve(&listing, &host(), &Request::Newest).is_ok());
+    // A host that reads schemas 1 and 2 still takes it.
+    let both = host().micro_schemas(1..=2);
+    assert_eq!(both.micro_schema, 2);
+    assert!(resolve(&listing, &both, &Request::Newest).is_ok());
+    // A host that reads only schema 2 does not.
+    let newer = host().micro_schemas(2..=2);
+    assert!(resolve(&listing, &newer, &Request::Newest).is_err());
+    assert_eq!(
+        rich_marketplace::MICRO_SCHEMA_VERSIONS,
+        1..=rich_marketplace::MICRO_SCHEMA_VERSION
+    );
 }

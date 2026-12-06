@@ -17,6 +17,9 @@
 //!   [`id_color`] the colour those cells must be printed in.
 //! - [`delete`] frees an image and its data when the view that showed it
 //!   closes.
+//! - [`reserve`] leases an image id from the process-wide namespace that
+//!   rs-rich-art's pictures share with every other user (rs-rich-micro's
+//!   assets), so no two images in one process get the same id.
 //!
 //! Every command carries `q=2`, so the terminal sends no replies back into
 //! the program's input.
@@ -33,6 +36,8 @@
 //!
 //! Requires the `kitty` feature.
 
+use std::collections::BTreeSet;
+use std::sync::Mutex;
 use std::time::Duration;
 
 use rich::color::Color;
@@ -125,6 +130,149 @@ pub fn id_color(id: u32, truecolor: bool) -> Option<Color> {
     } else {
         None
     }
+}
+
+/// The process's Kitty image ids: the ones leased, and where the next
+/// search starts, for [`reserve`] and for [`reserve_for`]'s true-colour
+/// range. Both search one set of leased ids, so no id is given out twice.
+#[derive(Default)]
+struct Namespace {
+    next: u32,
+    /// Where [`reserve_for`]`(true)` searches next; 0 until first used,
+    /// then seeded from the process id ([`truecolor_base`]).
+    truecolor_next: u32,
+    live: BTreeSet<u32>,
+}
+
+impl Namespace {
+    fn allocate(&mut self, first: u32, last: u32) -> Option<u32> {
+        let mut next = self.next;
+        let id = self.allocate_from(&mut next, first, last);
+        self.next = next;
+        id
+    }
+
+    /// A free id in the true-colour range, starting the first search at
+    /// `process`'s base.
+    fn allocate_truecolor(&mut self, process: u32) -> Option<u32> {
+        if self.truecolor_next == 0 {
+            self.truecolor_next = truecolor_base(process);
+        }
+        let mut next = self.truecolor_next;
+        let id = self.allocate_from(&mut next, 1, TRUECOLOR_LAST);
+        self.truecolor_next = next;
+        id
+    }
+
+    fn allocate_from(&mut self, next: &mut u32, first: u32, last: u32) -> Option<u32> {
+        let start = (*next).clamp(first, last);
+        let mut id = start;
+        loop {
+            if self.live.insert(id) {
+                *next = if id == last { first } else { id + 1 };
+                return Some(id);
+            }
+            id = if id == last { first } else { id + 1 };
+            if id == start {
+                return None;
+            }
+        }
+    }
+}
+
+/// The last id a true-colour placeholder can encode.
+const TRUECOLOR_LAST: u32 = 0x00ff_ffff;
+
+/// Where a process's true-colour ids start: a per-process high byte, so
+/// programs sharing one terminal (two `rich` runs printing images that stay
+/// on screen) rarely pick the same id.
+fn truecolor_base(process: u32) -> u32 {
+    (((process % 200) + 32) << 16) | 1
+}
+
+static IDS: Mutex<Namespace> = Mutex::new(Namespace {
+    next: 1,
+    truecolor_next: 0,
+    live: BTreeSet::new(),
+});
+
+/// A lease on one Kitty image id in the process-wide namespace that
+/// rs-rich-art's pictures and every other user of [`reserve`] share, so two
+/// images in one process never get the same id. Holding it keeps the id
+/// from being given out again; dropping it frees the id. It holds no
+/// pixels. A terminal owner keeps it until the [`delete`] for its image has
+/// been written.
+#[derive(Debug)]
+pub struct KittyResource {
+    id: u32,
+}
+
+impl KittyResource {
+    /// The id the terminal knows the image by.
+    pub fn id(&self) -> u32 {
+        self.id
+    }
+}
+
+impl Drop for KittyResource {
+    fn drop(&mut self) {
+        IDS.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .live
+            .remove(&self.id);
+        // The id may be given out again: its counters go with it.
+        #[cfg(feature = "picture")]
+        crate::picture::forget(self.id);
+    }
+}
+
+/// Lease a free id in `first..=last` from the process-wide namespace,
+/// searching on from the last id given out. `None` when every id in the
+/// range is leased.
+///
+/// ```
+/// use rich_art::kitty::{reserve, reserve_for};
+///
+/// let a = reserve_for(false).unwrap();
+/// let b = reserve_for(false).unwrap();
+/// assert_ne!(a.id(), b.id());
+/// assert!((16..=255).contains(&a.id()));
+/// let wide = reserve(1, 0x00ff_ffff).unwrap();
+/// assert!(rich_art::kitty::id_color(wide.id(), true).is_some());
+/// ```
+pub fn reserve(first: u32, last: u32) -> Option<KittyResource> {
+    if first > last {
+        return None;
+    }
+    IDS.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .allocate(first, last)
+        .map(|id| KittyResource { id })
+}
+
+/// Lease an id [`id_color`] can encode: `1..=0xFFFFFF` in true colour,
+/// `16..=255` in 256 colours.
+///
+/// The true-colour search starts at a per-process offset (the process id
+/// in the high byte), so images two programs leave on one terminal rarely
+/// share an id; it still draws from the one process-wide set of leases. The
+/// 256-colour range is too small to split and is searched from its start.
+pub fn reserve_for(truecolor: bool) -> Option<KittyResource> {
+    if truecolor {
+        IDS.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .allocate_truecolor(std::process::id())
+            .map(|id| KittyResource { id })
+    } else {
+        reserve(16, 255)
+    }
+}
+
+/// Where the next search starts (a test's way to reach the end of the
+/// namespace).
+#[cfg(all(test, feature = "picture"))]
+pub(crate) fn set_next_id(next: u32) {
+    IDS.lock().unwrap_or_else(|e| e.into_inner()).next = next;
 }
 
 /// One graphics command, its payload split into protocol-sized chunks.
@@ -371,6 +519,44 @@ pub fn delete(id: u32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn truecolor_ids_start_at_a_per_process_offset() {
+        // Two processes (two allocators seeded with different process ids)
+        // start their true-colour ids apart, as the old per-process base did.
+        let mut one = Namespace::default();
+        let mut two = Namespace::default();
+        let a = one.allocate_truecolor(1000).unwrap();
+        let b = two.allocate_truecolor(1001).unwrap();
+        assert_ne!(a, b);
+        assert_eq!(a, truecolor_base(1000));
+        assert!(id_color(a, true).is_some() && id_color(b, true).is_some());
+        // Within one allocator the offset search and `reserve`'s share the
+        // leases: neither hands out an id the other holds.
+        let mut shared = Namespace::default();
+        let first = shared.allocate_truecolor(0).unwrap();
+        shared.next = first;
+        assert_ne!(shared.allocate(1, TRUECOLOR_LAST), Some(first));
+        assert_eq!(shared.allocate_truecolor(0), Some(first + 2));
+    }
+
+    #[test]
+    fn bounded_namespace_wraps_without_reusing_live_or_unrepresentable_ids() {
+        let mut ids = Namespace {
+            next: 254,
+            ..Namespace::default()
+        };
+        assert_eq!(ids.allocate(16, 255), Some(254));
+        assert_eq!(ids.allocate(16, 255), Some(255));
+        assert_eq!(ids.allocate(16, 255), Some(16));
+        for _ in 0..237 {
+            assert!((16..=255).contains(&ids.allocate(16, 255).unwrap()));
+        }
+        assert_eq!(ids.allocate(16, 255), None);
+        ids.live.remove(&17);
+        assert_eq!(ids.allocate(16, 255), Some(17));
+        assert_eq!(ids.live.len(), 240);
+    }
     use rich::cells::cell_len;
 
     #[test]

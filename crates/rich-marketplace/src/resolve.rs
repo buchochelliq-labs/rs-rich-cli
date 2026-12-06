@@ -7,10 +7,15 @@ use crate::error::{Incompatibility, ResolveError};
 use crate::index::{VerifiedListing, VerifiedVersion};
 use crate::listing::{CRATE_CAPABILITIES, Kind, ListedVersion, PERMISSIONS, Requires};
 
-/// `rich_micro::package::SCHEMA_VERSION`, the `pack.json` schema the host
-/// reads. Restated here so this crate does not build rs-rich-micro (and its
-/// image decoders); rs-rich-cli's tests check that the two agree.
+/// `rich_micro::package::SCHEMA_VERSION`, the newest `pack.json` schema
+/// the host reads. Restated here so this crate does not build rs-rich-micro
+/// (and its image decoders); rs-rich-cli's tests check that the two agree.
 pub const MICRO_SCHEMA_VERSION: u64 = 1;
+
+/// `rich_micro::package::SCHEMA_VERSIONS`, every `pack.json` schema the
+/// host reads: a micro pack listing whose `micro_schema` is in it is
+/// compatible. Restated as [`MICRO_SCHEMA_VERSION`] is.
+pub const MICRO_SCHEMA_VERSIONS: std::ops::RangeInclusive<u64> = 1..=1;
 
 /// The theme format the host reads: `1`, upstream `rich`'s `[styles]` INI
 /// file, as `--theme-file` reads it.
@@ -61,9 +66,13 @@ pub struct Host {
     /// The WASM capability kinds the host knows (`abi::CapabilityKind`'s
     /// names): a version declaring another needs a newer host.
     pub wasm_capability_kinds: Vec<String>,
-    /// The micro pack schema the host reads; [`MICRO_SCHEMA_VERSION`] by
-    /// default.
+    /// The newest micro pack schema the host reads; [`MICRO_SCHEMA_VERSION`]
+    /// by default. A listing requiring exactly this one is compatible
+    /// whatever [`micro_schemas`](Self::micro_schemas) says.
     pub micro_schema: u64,
+    /// Every micro pack schema the host reads; [`MICRO_SCHEMA_VERSIONS`] by
+    /// default. A listing whose `micro_schema` is in it is compatible.
+    pub micro_schemas: std::ops::RangeInclusive<u64>,
     /// The theme format the host reads; [`THEME_FORMAT`] by default.
     pub theme_format: u64,
     /// The ACP version the host's client speaks; [`ACP_VERSION`] by default.
@@ -85,6 +94,7 @@ impl Host {
             abi_minor: abi.1,
             wasm_capability_kinds: wasm_capability_kinds.into_iter().map(Into::into).collect(),
             micro_schema: MICRO_SCHEMA_VERSION,
+            micro_schemas: MICRO_SCHEMA_VERSIONS,
             theme_format: THEME_FORMAT,
             acp: ACP_VERSION,
         }
@@ -121,10 +131,28 @@ impl Host {
         self
     }
 
-    /// The same host reading micro pack schema `version`.
+    /// The same host reading micro pack schema `version` and no other.
     #[must_use]
     pub fn micro_schema(mut self, version: u64) -> Self {
         self.micro_schema = version;
+        self.micro_schemas = version..=version;
+        self
+    }
+
+    /// The same host reading the micro pack schemas `versions`, the newest
+    /// of them as [`micro_schema`](Self::micro_schema).
+    ///
+    /// ```
+    /// use rich_marketplace::Host;
+    /// use rich_marketplace::semver::Version;
+    ///
+    /// let host = Host::new(Version::new(0, 1, 0), (1, 0), ["transform"]).micro_schemas(1..=2);
+    /// assert_eq!(host.micro_schema, 2);
+    /// ```
+    #[must_use]
+    pub fn micro_schemas(mut self, versions: std::ops::RangeInclusive<u64>) -> Self {
+        self.micro_schema = *versions.end();
+        self.micro_schemas = versions;
         self
     }
 
@@ -198,7 +226,9 @@ impl Host {
                     });
                 }
             }
-            Requires::MicroSchema(required) if *required != self.micro_schema => {
+            Requires::MicroSchema(required)
+                if *required != self.micro_schema && !self.micro_schemas.contains(required) =>
+            {
                 return Err(Incompatibility::MicroSchema {
                     required: *required,
                     host: self.micro_schema,

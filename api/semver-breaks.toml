@@ -1068,3 +1068,46 @@ version = "0.1.0"
 lint = "function_signature_changed"
 items = ["terminal::Terminal::screen", "terminal::Terminal::keyboard_flags", "keyboard::Press::bytes", "tape::parse", "record::record", "record::check", "render::Fonts::load", "Recording::text_grid", "screen::Tile::image"]
 why = "#956 items 3, 15 and 24: `Terminal::screen` returns the crate's `terminal::Screen` view, not vt100's; keyboard flags are `KeyboardFlags`, not `u8`; `parse` returns `ParseError`, `record` `RecordError`, `Fonts::load` `FontError`; `check`'s `Problem` gains variants; `text_grid` returns a `Result` (a mask past its backtracking limit); a tile's image is read with `Tile::pixels` and `Tile::image_size`. No lint reports a changed return type"
+
+# rs-rich-micro 0.1.0, formats, limits and decoding (#955 items 1–7, 9–12
+# and 16): what cargo-semver-checks 0.51 reports against main before the
+# change, plus the signature changes no lint reports. Behaviour that
+# changes with them, decided in #955: unknown keys within a schema are
+# ignored (with a warning) rather than refused; text fields and package
+# paths refuse format characters as well as control characters; two
+# backslashes before `:micro:` no longer escape it; `max_entries` is 4,096.
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "constructible_struct_adds_field"
+items = ["field MicroRoots.packs", "field LoadReport.warnings", "field Limits.max_layer_packages", "field Limits.max_layer_bytes", "field Pack.ignored_keys"]
+why = "#955 items 1, 7 and 16: installed packs (`MicroRoots::packs`, filled by the host from rs-rich-marketplace's `InstallDir::micro_packs`), the ignored-key warnings of a load (`LoadReport::warnings`, `Pack::ignored_keys`), and a per-layer bound on packages and bytes. A struct literal adds the field (cli 2 and py 1 `MicroRoots` literals moved); item 18, in the API-shape change, makes these structs `#[non_exhaustive]`"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "enum_marked_non_exhaustive"
+items = ["enum Layer"]
+why = "#955 item 6: a layer (a system-wide one) can be added in a minor release; the order (`Ord`) stays the promised precedence. A `match` on `Layer` outside the crate needs a `_` arm; the workspace has none"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "enum_variant_added"
+items = ["variant MicroError:UnsupportedSchema", "variant MicroError:NeedsNewerReader"]
+why = "#955 items 1 and 2: a package or pack of a schema outside `SCHEMA_VERSIONS`, and a known key's value this release does not know, are typed. Nothing in the workspace matches on a `MicroError` variant; item 19 makes the enum `#[non_exhaustive]` in the API-shape change"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "function_signature_changed"
+items = ["MicroAsset::with_version", "MicroAsset::with_license", "MicroAsset::with_author", "PackageSpec::manifest"]
+why = "#955 items 12 and 16: `with_version`, `with_license` and `with_author` check their text as the reader does and return `Result`; `PackageSpec::manifest` returns the manifest's bytes, so `serde_json` leaves the API. No lint reports a changed return type; the workspace had no callers outside the crate"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "pub_use_removed"
+items = ["pub use rich_micro::CellPixels"]
+why = "#955 item 12: one path to rs-rich-plugin-api's `CellPixels`, through rs-rich-art (`rich_art::graphics::CellPixels`) or rs-rich-ext (`rich_ext::environment::CellPixels`); rs-rich-interact's 2 and rs-rich-intuituive's 1 uses moved. No lint reports a removed re-export of a type that is still reachable"

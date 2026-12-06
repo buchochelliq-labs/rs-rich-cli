@@ -23,6 +23,7 @@ impl Workspace {
             .args(args)
             .current_dir(&self.0)
             .env("HOME", &self.0)
+            .env_remove("XDG_CONFIG_HOME")
             .env("COLUMNS", "80")
             .env_remove("NO_COLOR")
             .output()

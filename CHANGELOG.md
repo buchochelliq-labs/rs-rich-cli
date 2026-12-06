@@ -659,6 +659,87 @@ returns an error rather than panicking on an empty command, and
 `tests/dependencies.rs`; `#![deny(missing_docs)]`, docs.rs feature badges,
 runnable doctests and a compiled README.
 
+### rs-rich-micro: the 0.1.0 API review, formats, limits and decoding (#955)
+
+The maintainer's decisions of 2026-12-06 on rs-rich-micro, items 1–7, 9–12
+and 16; the API-shape items follow in a second change. Assets draw as
+before: no built-in asset, fixture or guide screenshot changed.
+
+**The `.richmicro` format** (items 1–4):
+
+- `docs/formats/richmicro.md` writes the format down as a 1.x promise:
+  containers, keys, schema versions, images, text, limits and the built-in
+  set. Fixtures under `tests/fixtures/formats/v1/` must load forever.
+- Within a schema, unknown keys are ignored and reported
+  (`MicroAsset::ignored_keys`, `Pack::ignored_keys`, `LoadReport::warnings`
+  with `LoadWarning`; the CLI prints them, in `rich micro add` and `install`
+  too). An unknown value of a known key (a `kind`, a `size` beyond 4×2)
+  refuses only that package (`MicroError::NeedsNewerReader`).
+- `package::SCHEMA_VERSIONS` and `reads_schema`: another schema is
+  `MicroError::UnsupportedSchema`. rs-rich-marketplace (a minor):
+  `MICRO_SCHEMA_VERSIONS` and `Host::micro_schemas`; a micro pack listing is
+  compatible when its schema is in the host's range.
+- `frames` has no frame times: documented, with room for an optional
+  `frame_ms` later.
+
+**Limits and decoding** (items 5 and 10):
+
+- `Limits::max_entries` is 4,096 (was 512), so a pack of 1,024 packages fits
+  one archive. `max_total_bytes` also bounds package and pack directories,
+  and `max_layer_packages` (4,096) and `max_layer_bytes` (256 MiB) bound one
+  layer.
+- `Limits::decode_limits` is the package profile of rs-rich-art's
+  `DecodeLimits`; every decode of a package image (the image cache,
+  intuiTUIve's sprites through the new `Pipeline::process_package_bytes`, the
+  disk cache) goes through rs-rich-art under it, reading only PNG, APNG, GIF
+  and WebP. Package files are checked again when drawn, as at load.
+- `rich micro create` streams: frames are fitted as they are decoded, and
+  the budget applies to the fitted frames, so long animated sources work.
+  The source limit is 33.5 megapixels and 8,192 pixels a side.
+- The disk cache reads a variant only as a PNG of the size its key says,
+  writes its temporary files safely, and ignores a relative
+  `XDG_CACHE_HOME`. Package files are opened without waiting on a FIFO.
+- rs-rich-art (minors): `graphics::decode_frames` (a frame iterator,
+  `Frames`), `graphics::decode_animation_with` public (it now also reads no
+  more than `DecodeLimits::max_frames` frames), and `kitty::reserve`,
+  `reserve_for` and `KittyResource` (still `picture::KittyResource`).
+
+**Directories and environment** (items 6 and 7):
+
+- An absolute `XDG_CONFIG_HOME` moves the CLI's config file and micro's user
+  layer together (`$XDG_CONFIG_HOME/rich/`); a relative one is ignored. The
+  first run after setting it reads the old directory once, says so, and
+  creates the new one (`MicroRoots::user_dir_from_env`). The crate docs gain
+  an Environment section; `Layer` is `#[non_exhaustive]`.
+- `MicroRoots::packs`: installed packs load into the user layer after the
+  user's directory. rs-rich-marketplace (a minor): `InstallDir::micro_packs`.
+  rs-rich-cli fills it from its lockfile check; rs-rich-py has
+  `MicroRegistry(packs=...)` and `micro_installed_packs()`.
+
+**Markup, graphics and dependencies** (items 9, 11 and 12):
+
+- The `:micro:name:` grammar is written down as a 1.x promise. The escape
+  follows core's odd/even backslash rule: `\\:micro:ok:` now draws the
+  asset after a backslash pair, `\\\:micro:ok:` stays literal.
+- Kitty image ids are leased from rs-rich-art's shared namespace, so a
+  picture and a micro asset in one process never share one.
+- `tests/dependencies.rs` pins the dependency list. `PackageSpec::manifest`
+  returns bytes (`serde_json` leaves the API), and the `CellPixels`
+  re-export goes (name rs-rich-art's or rs-rich-ext's).
+
+**Text** (item 16):
+
+- Text checks cover format characters (Unicode Cf, such as bidirectional
+  controls and zero-width spaces) as well as control characters, in alt
+  text, fallbacks, metadata and package paths; emoji keep the joiner and
+  tag characters they are made of. `MicroAsset::with_version`,
+  `with_license` and `with_author` apply the same rule and return `Result`.
+- `Display` of `MicroError`, `Origin`, `Rejected`, `Collision` and
+  `LoadWarning` shows control and format characters visibly; typed fields
+  keep the raw text. rs-rich-py's `MicroRegistry.rejected` uses that text.
+
+**Fuzzing:** `micro_package`, `micro_image` and `micro_markup` targets.
+
 ### Infrastructure: rab v2.4.5
 
 - The vendored release kit moves to rab v2.4.5, the first rab release that rab

@@ -219,6 +219,7 @@ fn doctor_color_overrides_match_rendering_precedence() {
         .current_dir(root.path())
         .env("NO_COLOR", "1")
         .env("HOME", root.path())
+        .env_remove("XDG_CONFIG_HOME")
         .output()
         .unwrap();
     assert!(output.status.success(), "{output:?}");

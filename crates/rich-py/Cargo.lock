@@ -1915,6 +1915,7 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "image",
+ "libc",
  "pulldown-cmark",
  "rs-rich",
  "rs-rich-art",
@@ -1949,6 +1950,7 @@ dependencies = [
  "rs-rich-interact",
  "rs-rich-intuituive",
  "rs-rich-lumis",
+ "rs-rich-marketplace",
  "rs-rich-mermaid",
  "rs-rich-micro",
  "rs-rich-plugin-api",

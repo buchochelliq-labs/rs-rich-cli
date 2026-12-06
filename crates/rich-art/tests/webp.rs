@@ -148,3 +148,78 @@ fn a_still_image_over_the_budget_is_refused_before_it_is_decoded() {
         1
     );
 }
+
+#[test]
+fn frames_arrive_one_at_a_time_within_the_limits() {
+    use rich_art::decode::{DecodeError, DecodeLimits};
+    use rich_art::graphics::decode_frames;
+
+    let bytes = std::fs::read(ball_gif()).unwrap();
+    let all = decode_animation(&bytes, FrameBudget::default()).unwrap();
+    let frames = decode_frames(&bytes, &DecodeLimits::default()).unwrap();
+    assert!(frames.is_animated());
+    let streamed: Vec<_> = frames.map(Result::unwrap).collect();
+    assert_eq!(
+        streamed, all,
+        "the iterator reads what decode_animation reads"
+    );
+
+    // The frame cap stops reading: no more frames than it allows.
+    let capped = decode_frames(&bytes, &DecodeLimits::default().max_frames(2)).unwrap();
+    assert_eq!(capped.count(), 2);
+    let budget = FrameBudget::default();
+    let fewer = rich_art::graphics::decode_animation_with(
+        &bytes,
+        budget,
+        &DecodeLimits::default().max_frames(3),
+    )
+    .unwrap();
+    assert_eq!(fewer.len(), 3);
+
+    // The canvas is checked from the header, before a frame is read.
+    let tiny = DecodeLimits::default().max_pixels(1);
+    assert!(matches!(
+        decode_frames(&bytes, &tiny),
+        Err(DecodeError::TooLarge)
+    ));
+
+    // A still image is one frame, decoded on the first call, refused when
+    // it takes more than the byte cap.
+    let still = std::fs::read(fixture("ball.webp")).unwrap();
+    let mut one = decode_frames(&still, &DecodeLimits::default()).unwrap();
+    assert!(!one.is_animated());
+    assert!(one.next().unwrap().is_ok());
+    assert!(one.next().is_none());
+    let mut refused = decode_frames(&still, &DecodeLimits::default().max_bytes(1)).unwrap();
+    assert!(matches!(refused.next(), Some(Err(DecodeError::TooLarge))));
+}
+
+#[test]
+fn only_the_animation_formats_are_read_frame_by_frame() {
+    use rich_art::decode::DecodeLimits;
+    use rich_art::graphics::decode_frames;
+
+    // A JPEG is a picture `decode_with` reads, but not one `decode_frames`
+    // reads: it is taken for a PNG and refused.
+    let mut jpeg = Vec::new();
+    image::DynamicImage::ImageRgba8(RgbaImage::from_pixel(4, 4, image::Rgba([1, 2, 3, 255])))
+        .to_rgb8()
+        .write_to(&mut std::io::Cursor::new(&mut jpeg), ImageFormat::Jpeg)
+        .unwrap();
+    assert!(rich_art::decode::decode_with(&jpeg, &DecodeLimits::default()).is_ok());
+    assert!(decode_frames(&jpeg, &DecodeLimits::default()).is_err());
+}
+
+#[cfg(feature = "kitty")]
+#[test]
+fn kitty_ids_come_from_one_namespace() {
+    use rich_art::kitty::{reserve, reserve_for};
+
+    let leases: Vec<_> = (0..8).map(|_| reserve_for(false).unwrap()).collect();
+    let mut ids: Vec<u32> = leases.iter().map(|lease| lease.id()).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), 8, "no id is given out twice while leased");
+    assert!(ids.iter().all(|id| (16..=255).contains(id)));
+    assert!(reserve(5, 4).is_none());
+}

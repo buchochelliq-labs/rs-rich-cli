@@ -345,6 +345,14 @@ every dependency. The table below is the groundwork's, before the review.
 
 #### rs-rich-micro
 
+**Decided (2026-12-06, #955 item 12):** the `serde_json` row is closed:
+`PackageSpec::manifest` returns the manifest's bytes, and `serde_json` is
+a private dependency. rs-rich, rs-rich-ext, rs-rich-plugin-api and
+rs-rich-art are public (a major of any is a major of rs-rich-micro, and a
+major of rs-rich-micro is one of rs-rich-interact's and
+rs-rich-intuituive's `micro` features); the `CellPixels` re-export is gone.
+`tests/dependencies.rs` classifies every dependency.
+
 **Decided (2026-12-05, #954 item 1):** the `image` rows are closed:
 `pipeline::Magnified`, `Processed::still` and `Pipeline::process_image` name
 rs-rich-art's `Raster`, and `image` is a private dependency of

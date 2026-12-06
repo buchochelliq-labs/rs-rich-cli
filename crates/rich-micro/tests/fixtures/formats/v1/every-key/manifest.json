@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "name": "formats/every-key",
+  "kind": "animated",
+  "size": "2x1",
+  "alt": "ring of dots turning",
+  "fallback": {
+    "emoji": "⏳",
+    "text": ".."
+  },
+  "static": "static.png",
+  "animation": "animation.gif",
+  "frames": ["frames/1.png", "frames/2.png"],
+  "aliases": ["formats/all", "every-key"],
+  "version": "1.0.0",
+  "license": "MIT",
+  "author": "rs-rich-cli contributors"
+}

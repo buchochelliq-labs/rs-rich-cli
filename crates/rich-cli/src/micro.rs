@@ -398,7 +398,7 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
     let no_color = cli_spec::no_color_requested(&merged);
     let context = Context {
         trusted: project_trusted(&merged),
-        home: roots.home.clone(),
+        config_dir: roots.config_dir(),
         cwd: roots.cwd.clone(),
         no_color,
         json: request.json,
@@ -442,7 +442,9 @@ pub(crate) fn project_trusted(merged: &[String]) -> bool {
 
 struct Context {
     trusted: bool,
-    home: Option<PathBuf>,
+    /// The user's `rich` configuration directory: its `micro/` is the user
+    /// layer.
+    config_dir: Option<PathBuf>,
     cwd: PathBuf,
     no_color: bool,
     json: bool,
@@ -453,9 +455,10 @@ impl Context {
         MicroRoots {
             builtin_set: true,
             builtin: None,
-            user: self.home.as_deref().map(MicroRoots::user_dir),
+            user: self.user_dir(),
             project: Some(MicroRoots::project_dir(&self.cwd)),
             project_trusted: self.trusted,
+            packs: Vec::new(),
         }
     }
 
@@ -472,12 +475,16 @@ impl Context {
         if project {
             Ok((Layer::Project, MicroRoots::project_dir(&self.cwd)))
         } else {
-            let home = self
-                .home
-                .as_deref()
+            let dir = self
+                .user_dir()
                 .ok_or_else(|| input("no home directory (HOME is not set) for the user layer"))?;
-            Ok((Layer::User, MicroRoots::user_dir(home)))
+            Ok((Layer::User, dir))
         }
+    }
+
+    /// The user layer: `micro/` in the configuration directory.
+    fn user_dir(&self) -> Option<PathBuf> {
+        self.config_dir.as_ref().map(|dir| dir.join("micro"))
     }
 
     fn console(&self) -> Console {
@@ -547,40 +554,33 @@ pub(crate) fn rows(text: Text) -> Box<dyn Renderable> {
 /// records), into the user layer after the user's own directory: within a
 /// layer the first claim keeps a name, so the user's own assets win.
 fn load_registry(roots: &MicroRoots, notes: bool) -> (MicroRegistry, rich_micro::LoadReport) {
-    let limits = Limits::default();
-    let (mut registry, mut report) = MicroRegistry::load(roots, &limits);
     let (installed, warnings) = crate::marketplace::installed_micro_packs();
     if notes {
         for warning in warnings {
             note(&format!("rich: warning: {warning}"));
         }
     }
-    for (_, path) in installed {
-        let rejected = |package, error| rich_micro::Rejected {
-            layer: Layer::User,
-            path: path.clone(),
-            package,
-            error,
-        };
-        match micro_package::load_pack(&path, Layer::User, &limits) {
-            Ok(pack) => {
-                for asset in pack.assets {
-                    match registry.add(Layer::User, asset) {
-                        Ok(collisions) => report.collisions.extend(collisions),
-                        Err(error) => report.rejected.push(rejected(None, error)),
-                    }
-                }
-                for (package, error) in pack.rejected {
-                    report.rejected.push(rejected(Some(package), error));
-                }
-            }
-            Err(error) => report.rejected.push(rejected(None, error)),
-        }
-    }
-    (registry, report)
+    let mut roots = roots.clone();
+    roots.packs = installed.into_iter().map(|(_, path)| path).collect();
+    MicroRegistry::load(&roots, &Limits::default())
+}
+
+/// A package or pack's keys this release ignored, so an author's typo is
+/// seen.
+fn ignored_keys_note(path: &Path, asset: Option<&str>, keys: &[String]) -> String {
+    let warning = rich_micro::LoadWarning {
+        layer: Layer::User,
+        path: path.to_path_buf(),
+        asset: asset.map(str::to_string),
+        keys: keys.to_vec(),
+    };
+    format!("rich: warning: micro package {warning}")
 }
 
 fn warn(report: &rich_micro::LoadReport) {
+    for warning in &report.warnings {
+        note(&format!("rich: warning: micro package {warning}"));
+    }
     for rejected in &report.rejected {
         let package = rejected
             .package
@@ -1178,6 +1178,9 @@ fn add(context: &Context, request: &Request) -> Result<(), Failure> {
         },
         &Limits::default(),
     );
+    if !context.json && !asset.ignored_keys().is_empty() {
+        note(&ignored_keys_note(&source, None, asset.ignored_keys()));
+    }
     if let Some(existing) = registry.get(layer, asset.name()) {
         return Err(usage(format!(
             "{} is already in the {layer} layer ({}); remove it first",
@@ -1330,6 +1333,18 @@ fn install(context: &Context, request: &Request) -> Result<(), Failure> {
     if let Err(error) = micro_package::load_pack(&dest, layer, &Limits::default()) {
         let _ = delete(&dest);
         return Err(data(error));
+    }
+    if !context.json {
+        if !pack.ignored_keys.is_empty() {
+            note(&ignored_keys_note(&source, None, &pack.ignored_keys));
+        }
+        for asset in pack.assets.iter().filter(|a| !a.ignored_keys().is_empty()) {
+            note(&ignored_keys_note(
+                &source,
+                Some(asset.name()),
+                asset.ignored_keys(),
+            ));
+        }
     }
     for (package, error) in &pack.rejected {
         if !context.json {
@@ -1491,7 +1506,7 @@ pub(crate) fn registry(trusted: bool) -> MicroRegistry {
     let roots = ConfigRoots::default();
     let context = Context {
         trusted,
-        home: roots.home,
+        config_dir: roots.config_dir(),
         cwd: roots.cwd,
         no_color: false,
         json: false,
@@ -1564,7 +1579,7 @@ fn markup_registry(trusted: bool) -> Arc<MicroRegistry> {
     let roots = ConfigRoots::default();
     let context = Context {
         trusted,
-        home: roots.home,
+        config_dir: roots.config_dir(),
         cwd: roots.cwd,
         no_color: false,
         json: true,

@@ -8,15 +8,15 @@ written `Deploying :micro:rocket:`. This crate is an rs-rich addition, not a
 port: `rich` has no micro assets. Core is untouched; `:micro:name:` is not an
 emoji code, so it passes through core as plain text.
 
-**0.0.1** holds the model, the package format, the layered registry, the
-markup and the drawing: `MicroGraphics` picks Kitty, iTerm2, Sixel,
-half-blocks or the emoji or text fallback for the terminal (`RICH_MICRO`
-overrides it; a pipe always gets the text), animates where it can, and
-carries images through `rich-ext`'s live regions and the interactive
-painter. It also has the image pipeline that makes packages from any
-picture (`pipeline`, `create`) and a built-in library (`builtin`), which
-`rich micro` in the `rich` CLI puts on the command line. **0.0.2** adds
-`:micro:name:` in Markdown (`PreparedMarkdown`, `MarkdownView`).
+It holds the model, the `.richmicro` package format, the layered registry,
+the markup (in Markdown too: `PreparedMarkdown`, `MarkdownView`) and the
+drawing: `MicroGraphics` picks Kitty, iTerm2, Sixel, half-blocks or the
+emoji or text fallback for the terminal (`RICH_MICRO` overrides it; a pipe
+always gets the text), animates where it can, and carries images through
+`rich-ext`'s live regions and the interactive painter. It also has the
+image pipeline that makes packages from any picture (`pipeline`, `create`)
+and a built-in library (`builtin`), which `rich micro` in the `rich` CLI
+puts on the command line.
 
 ```rust
 use rich::Console;
@@ -72,8 +72,9 @@ order wins. `MicroRegistry::explain(name)` shows the chain.
 
 ## Markup and API
 
-- `:micro:name:` is the one syntax; `\:micro:` escapes it. Unknown names stay
-  as written and come back as diagnostics.
+- `:micro:name:` is the one syntax; `\:micro:` escapes it, with core's
+  odd/even backslash rule. Unknown names stay as written and come back as
+  diagnostics. The grammar is a 1.x promise (the `markup` module docs).
 - `render_markup` / `markup_text` / `PreparedMarkup` swap tokens out before
   core parses the markup, so `:micro:ship::fire:` gets both.
 - `PreparedMarkdown` does the same for a Markdown document: each token
@@ -121,5 +122,15 @@ returns is what the registry accepts. `Processed::preview` magnifies it.
 Drawn for this project by `examples/gen_builtin.rs`, each with alt text, an
 emoji and a text fallback, and the MIT licence; no third-party logos, and
 no name is an emoji code.
+
+## Dependencies and SemVer
+
+rs-rich-micro's API names types of rs-rich, rs-rich-ext, rs-rich-plugin-api
+and rs-rich-art: a major release of any of them is a major release of
+rs-rich-micro, and a major release of rs-rich-micro is one of
+rs-rich-interact's and rs-rich-intuituive's `micro` features. Its other
+dependencies (`image`, `serde_json`, `zip`, …) are private. The
+`.richmicro` format is written down, with what 1.x promises, in
+[`docs/formats/richmicro.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/formats/richmicro.md).
 
 Licensed MIT.

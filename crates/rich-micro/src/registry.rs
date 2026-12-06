@@ -41,29 +41,54 @@ pub struct MicroRoots {
     /// Whether to load [`project`](Self::project). Off unless the caller
     /// decided the project is trusted.
     pub project_trusted: bool,
+    /// Packs installed for the user (each a pack archive or directory),
+    /// loaded into the user layer after [`user`](Self::user), so the
+    /// user's own assets keep their names. A host fills it from the
+    /// marketplace's install directory (rs-rich-marketplace's
+    /// `InstallDir::micro_packs`), so packs installed with
+    /// `rich plugin install` load wherever micro assets do. Empty in
+    /// `default()` and [`from_env`](Self::from_env): this crate does not
+    /// read the marketplace's files itself.
+    pub packs: Vec<PathBuf>,
 }
 
 impl MicroRoots {
-    /// The user layer from `HOME` (or `USERPROFILE`), as `rich`'s CLI finds
-    /// its config (`~/.config/rich/`), and the project layer under
-    /// `project_root`, **untrusted**: call
+    /// The user layer as `rich`'s CLI finds it ([`user_dir_from_env`](Self::user_dir_from_env)),
+    /// and the project layer under `project_root`, **untrusted**: call
     /// [`trust_project`](Self::trust_project) to load it.
     pub fn from_env(project_root: Option<&Path>) -> Self {
-        let home = std::env::var_os("HOME")
-            .or_else(|| std::env::var_os("USERPROFILE"))
-            .map(PathBuf::from);
         MicroRoots {
             builtin_set: true,
             builtin: None,
-            user: home.as_deref().map(Self::user_dir),
+            user: Self::user_dir_from_env(),
             project: project_root.map(Self::project_dir),
             project_trusted: false,
+            packs: Vec::new(),
         }
     }
 
-    /// `<home>/.config/rich/micro`.
+    /// `<home>/.config/rich/micro`: the user layer where `XDG_CONFIG_HOME`
+    /// does not say otherwise.
     pub fn user_dir(home: &Path) -> PathBuf {
         home.join(".config").join("rich").join("micro")
+    }
+
+    /// The user layer as `rich`'s CLI finds it, beside its config file:
+    /// `$XDG_CONFIG_HOME/rich/micro` when `XDG_CONFIG_HOME` is an absolute
+    /// path (a relative one is ignored), else `<home>/.config/rich/micro`
+    /// (`HOME`, else `USERPROFILE`). `None` when neither is set.
+    ///
+    /// While `$XDG_CONFIG_HOME/rich` does not exist and `<home>/.config/rich`
+    /// holds files, the old directory is used: the `rich` CLI moves to the
+    /// new one with a one-time notice, creating it.
+    pub fn user_dir_from_env() -> Option<PathBuf> {
+        let home = std::env::var_os("HOME")
+            .or_else(|| std::env::var_os("USERPROFILE"))
+            .map(PathBuf::from);
+        user_dir_from(
+            home.as_deref(),
+            std::env::var_os("XDG_CONFIG_HOME").as_deref(),
+        )
     }
 
     /// `<project>/.rich/micro`.
@@ -79,6 +104,31 @@ impl MicroRoots {
     }
 }
 
+/// [`MicroRoots::user_dir_from_env`] from these values.
+fn user_dir_from(
+    home: Option<&Path>,
+    xdg_config_home: Option<&std::ffi::OsStr>,
+) -> Option<PathBuf> {
+    let legacy = home.map(|home| home.join(".config").join("rich"));
+    let xdg = xdg_config_home
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .map(|path| path.join("rich"));
+    let dir = match (xdg, legacy) {
+        (Some(new), Some(old))
+            if new != old
+                && std::fs::symlink_metadata(&new).is_err()
+                && std::fs::read_dir(&old).is_ok_and(|mut entries| entries.next().is_some()) =>
+        {
+            old
+        }
+        (Some(new), _) => new,
+        (None, legacy) => legacy?,
+    };
+    Some(dir.join("micro"))
+}
+
 /// A package that could not be loaded, and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rejected {
@@ -90,6 +140,21 @@ pub struct Rejected {
     pub package: Option<String>,
     /// Why it was rejected.
     pub error: MicroError,
+}
+
+impl std::fmt::Display for Rejected {
+    /// `PATH (PACKAGE): ERROR`, with every control and format character in
+    /// the path, the package entry and the error made visible; the fields
+    /// keep the raw values.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let package = self
+            .package
+            .as_deref()
+            .map(|package| format!(" ({package})"))
+            .unwrap_or_default();
+        let text = format!("{}{package}: {}", self.path.display(), self.error);
+        f.write_str(&crate::text::shown(&text))
+    }
 }
 
 /// Two claims on one name within a layer. The first (in file-name order, or
@@ -106,6 +171,52 @@ pub struct Collision {
     pub dropped: String,
 }
 
+impl std::fmt::Display for Collision {
+    /// `NAME in the LAYER layer: kept KEPT, ignored DROPPED`, with every
+    /// control and format character made visible.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let text = format!(
+            "{} in the {} layer: kept {}, ignored {}",
+            self.name, self.layer, self.kept, self.dropped
+        );
+        f.write_str(&crate::text::shown(&text))
+    }
+}
+
+/// Keys a package's manifest or a pack's `pack.json` held that this
+/// release does not know, and ignored (a newer writer's optional keys, or a
+/// typo). The package loaded.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LoadWarning {
+    /// The layer it loaded into.
+    pub layer: Layer,
+    /// The package or pack.
+    pub path: PathBuf,
+    /// The asset whose manifest held them, for a package in a pack; `None`
+    /// for the pack's own `pack.json`, or a package on its own.
+    pub asset: Option<String>,
+    /// The keys, as written (`fallback.KEY` inside `fallback`).
+    pub keys: Vec<String>,
+}
+
+impl std::fmt::Display for LoadWarning {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let path = self.path.display().to_string();
+        let asset = self
+            .asset
+            .as_deref()
+            .map(|asset| format!(" ({asset})"))
+            .unwrap_or_default();
+        let keys: Vec<String> = self.keys.iter().map(|key| format!("{key:?}")).collect();
+        let text = format!(
+            "{path}{asset}: ignored keys this release does not read: {}",
+            keys.join(", ")
+        );
+        // File names and keys are untrusted: their controls are shown.
+        f.write_str(&crate::text::shown(&text))
+    }
+}
+
 /// What loading reported. Loading never fails as a whole: a bad package is
 /// rejected and the rest still load.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -114,6 +225,8 @@ pub struct LoadReport {
     pub rejected: Vec<Rejected>,
     /// The names claimed twice within a layer.
     pub collisions: Vec<Collision>,
+    /// Packages and packs that loaded with keys this release ignored.
+    pub warnings: Vec<LoadWarning>,
     /// A project directory that exists but was not loaded, because the
     /// project is not trusted.
     pub untrusted_project: Option<PathBuf>,
@@ -126,6 +239,22 @@ struct LayerAssets {
     assets: BTreeMap<String, Arc<MicroAsset>>,
     /// alias -> asset name in this layer.
     aliases: BTreeMap<String, String>,
+}
+
+/// What one layer's loading has used of [`Limits::max_layer_packages`] and
+/// [`Limits::max_layer_bytes`].
+struct LayerLoad {
+    entries: usize,
+    bytes: std::rc::Rc<package::LayerBudget>,
+}
+
+impl LayerLoad {
+    fn new(limits: &Limits) -> Self {
+        LayerLoad {
+            entries: 0,
+            bytes: package::LayerBudget::new(limits),
+        }
+    }
 }
 
 /// Assets by name, in layers. Cheap to clone (assets are shared).
@@ -181,19 +310,7 @@ impl MicroRegistry {
         {
             let path = PathBuf::from(format!("builtin:{pack}"));
             match loaded {
-                Ok(pack) => {
-                    for asset in pack.assets {
-                        report.collisions.extend(self.insert(Layer::BuiltIn, asset));
-                    }
-                    for (package, error) in pack.rejected {
-                        report.rejected.push(Rejected {
-                            layer: Layer::BuiltIn,
-                            path: path.clone(),
-                            package: Some(package),
-                            error,
-                        });
-                    }
-                }
+                Ok(pack) => self.add_loaded(Layer::BuiltIn, &path, Loaded::Pack(pack), report),
                 Err(error) => report.rejected.push(Rejected {
                     layer: Layer::BuiltIn,
                     path,
@@ -206,7 +323,9 @@ impl MicroRegistry {
 
     /// Load every file-backed layer in `roots`, and the built-in set when
     /// `roots.builtin_set`. The project layer loads only when
-    /// `roots.project_trusted`.
+    /// `roots.project_trusted`. The installed packs (`roots.packs`) load
+    /// into the user layer after its directory, within the same layer
+    /// limits.
     pub fn load(roots: &MicroRoots, limits: &Limits) -> (Self, LoadReport) {
         let mut registry = MicroRegistry::new();
         let mut report = LoadReport::default();
@@ -216,8 +335,44 @@ impl MicroRegistry {
         if let Some(dir) = &roots.builtin {
             registry.load_dir(Layer::BuiltIn, dir, limits, &mut report);
         }
+        let mut user = LayerLoad::new(limits);
         if let Some(dir) = &roots.user {
-            registry.load_dir(Layer::User, dir, limits, &mut report);
+            registry.load_dir_in(Layer::User, dir, limits, &mut report, &mut user);
+        }
+        for path in &roots.packs {
+            if user.entries >= limits.max_layer_packages {
+                report.rejected.push(Rejected {
+                    layer: Layer::User,
+                    path: path.clone(),
+                    package: None,
+                    error: MicroError::Limit(format!(
+                        "more than {} packages and packs in the user layer",
+                        limits.max_layer_packages
+                    )),
+                });
+                continue;
+            }
+            user.entries += 1;
+            match package::load_in(path, Layer::User, limits, &user.bytes) {
+                Ok(loaded @ Loaded::Pack(_)) => {
+                    registry.add_loaded(Layer::User, path, loaded, &mut report)
+                }
+                Ok(Loaded::Package(_)) => report.rejected.push(Rejected {
+                    layer: Layer::User,
+                    path: path.clone(),
+                    package: None,
+                    error: MicroError::Manifest(format!(
+                        "{} is a package, not a pack",
+                        path.display()
+                    )),
+                }),
+                Err(error) => report.rejected.push(Rejected {
+                    layer: Layer::User,
+                    path: path.clone(),
+                    package: None,
+                    error,
+                }),
+            }
         }
         if let Some(dir) = &roots.project {
             if roots.project_trusted {
@@ -235,7 +390,23 @@ impl MicroRegistry {
     /// like an archive that is not a regular file (a FIFO, socket or device)
     /// is rejected without being opened. A missing directory is an empty
     /// layer.
+    ///
+    /// At most [`Limits::max_layer_packages`] entries are read, in that
+    /// order, and they may read [`Limits::max_layer_bytes`] in all; the rest
+    /// are reported as one rejection.
     pub fn load_dir(&mut self, layer: Layer, dir: &Path, limits: &Limits, report: &mut LoadReport) {
+        let mut budget = LayerLoad::new(limits);
+        self.load_dir_in(layer, dir, limits, report, &mut budget);
+    }
+
+    fn load_dir_in(
+        &mut self,
+        layer: Layer,
+        dir: &Path,
+        limits: &Limits,
+        report: &mut LoadReport,
+        budget: &mut LayerLoad,
+    ) {
         if layer != Layer::BuiltIn || self.layers[layer.index()].assets.is_empty() {
             self.layers[layer.index()].origin = Some(dir.display().to_string());
         }
@@ -267,30 +438,79 @@ impl MicroRegistry {
             })
             .collect();
         paths.sort();
+        let left = limits.max_layer_packages.saturating_sub(budget.entries);
+        if paths.len() > left {
+            report.rejected.push(Rejected {
+                layer,
+                path: dir.to_path_buf(),
+                package: None,
+                error: MicroError::Limit(format!(
+                    "{}: more than {} packages and packs in the {layer} layer; the last {} \
+                     in file-name order were not loaded",
+                    dir.display(),
+                    limits.max_layer_packages,
+                    paths.len() - left,
+                )),
+            });
+            paths.truncate(left);
+        }
+        budget.entries += paths.len();
         for path in paths {
-            match package::load(&path, layer, limits) {
-                Ok(Loaded::Package(asset)) => {
-                    report.collisions.extend(self.insert(layer, *asset));
-                }
-                Ok(Loaded::Pack(pack)) => {
-                    for asset in pack.assets {
-                        report.collisions.extend(self.insert(layer, asset));
-                    }
-                    for (package, error) in pack.rejected {
-                        report.rejected.push(Rejected {
-                            layer,
-                            path: path.clone(),
-                            package: Some(package),
-                            error,
-                        });
-                    }
-                }
+            match package::load_in(&path, layer, limits, &budget.bytes) {
+                Ok(loaded) => self.add_loaded(layer, &path, loaded, report),
                 Err(error) => report.rejected.push(Rejected {
                     layer,
                     path,
                     package: None,
                     error,
                 }),
+            }
+        }
+    }
+
+    /// Add a loaded package or pack at `path` to `layer`, reporting what it
+    /// rejected, ignored or lost to an earlier claim.
+    fn add_loaded(&mut self, layer: Layer, path: &Path, loaded: Loaded, report: &mut LoadReport) {
+        match loaded {
+            Loaded::Package(asset) => {
+                if !asset.ignored_keys().is_empty() {
+                    report.warnings.push(LoadWarning {
+                        layer,
+                        path: path.to_path_buf(),
+                        asset: None,
+                        keys: asset.ignored_keys().to_vec(),
+                    });
+                }
+                report.collisions.extend(self.insert(layer, *asset));
+            }
+            Loaded::Pack(pack) => {
+                if !pack.ignored_keys.is_empty() {
+                    report.warnings.push(LoadWarning {
+                        layer,
+                        path: path.to_path_buf(),
+                        asset: None,
+                        keys: pack.ignored_keys,
+                    });
+                }
+                for asset in pack.assets {
+                    if !asset.ignored_keys().is_empty() {
+                        report.warnings.push(LoadWarning {
+                            layer,
+                            path: path.to_path_buf(),
+                            asset: Some(asset.name().to_string()),
+                            keys: asset.ignored_keys().to_vec(),
+                        });
+                    }
+                    report.collisions.extend(self.insert(layer, asset));
+                }
+                for (package, error) in pack.rejected {
+                    report.rejected.push(Rejected {
+                        layer,
+                        path: path.to_path_buf(),
+                        package: Some(package),
+                        error,
+                    });
+                }
             }
         }
     }
@@ -461,4 +681,47 @@ fn describe(asset: &MicroAsset) -> String {
         out.push_str(&format!(" (pack {pack})"));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_user_layer_follows_an_absolute_xdg_config_home() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().join("home");
+        let xdg = dir.path().join("xdg");
+        std::fs::create_dir_all(&home).unwrap();
+        let old = home.join(".config/rich/micro");
+        // No XDG_CONFIG_HOME, or a relative one: the old place.
+        assert_eq!(user_dir_from(Some(&home), None), Some(old.clone()));
+        assert_eq!(
+            user_dir_from(Some(&home), Some("relative".as_ref())),
+            Some(old.clone())
+        );
+        // An absolute one, nothing to move: the new place.
+        assert_eq!(
+            user_dir_from(Some(&home), Some(xdg.as_os_str())),
+            Some(xdg.join("rich/micro"))
+        );
+        // The old directory holds files and the new one does not exist yet:
+        // the old one, until the CLI makes the new one.
+        std::fs::create_dir_all(&old).unwrap();
+        assert_eq!(
+            user_dir_from(Some(&home), Some(xdg.as_os_str())),
+            Some(old.clone())
+        );
+        std::fs::create_dir_all(xdg.join("rich")).unwrap();
+        assert_eq!(
+            user_dir_from(Some(&home), Some(xdg.as_os_str())),
+            Some(xdg.join("rich/micro"))
+        );
+        // No home: only XDG_CONFIG_HOME.
+        assert_eq!(
+            user_dir_from(None, Some(xdg.as_os_str())),
+            Some(xdg.join("rich/micro"))
+        );
+        assert_eq!(user_dir_from(None, None), None);
+    }
 }
