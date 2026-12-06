@@ -3235,7 +3235,7 @@ pub fn noctiluca::video::Frames::cut(&mut self, &[noctiluca::video::Region], cor
 pub fn noctiluca::video::Frames::next_due(&self, &[noctiluca::video::Region], std::time::Instant) -> core::option::Option<core::time::Duration>
 pub fn noctiluca::video::Frames::number(&mut self) -> u64
 pub fn noctiluca::video::Frames::plan(&mut self, &[noctiluca::video::Region], std::time::Instant) -> noctiluca::video::Plan
-pub fn noctiluca::video::Frames::stamp(&mut self, noctiluca::engine::NodeId, rich_embed::pixels::Pixels, std::time::Instant) -> noctiluca::video::VideoFrame
+pub fn noctiluca::video::Frames::stamp(&mut self, noctiluca::engine::NodeId, rich_embed::pixels::RgbFrame, std::time::Instant) -> noctiluca::video::VideoFrame
 pub fn noctiluca::video::Frames::taken(&self, noctiluca::engine::NodeId) -> core::option::Option<std::time::Instant>
 impl core::default::Default for noctiluca::video::Frames
 pub fn noctiluca::video::Frames::default() -> noctiluca::video::Frames
@@ -3337,7 +3337,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::video::Region
 impl core::panic::unwind_safe::UnwindSafe for noctiluca::video::Region
 pub struct noctiluca::video::VideoFrame
 pub noctiluca::video::VideoFrame::node: noctiluca::engine::NodeId
-pub noctiluca::video::VideoFrame::pixels: rich_embed::pixels::Pixels
+pub noctiluca::video::VideoFrame::pixels: rich_embed::pixels::RgbFrame
 pub noctiluca::video::VideoFrame::seq: u64
 impl core::clone::Clone for noctiluca::video::VideoFrame
 pub fn noctiluca::video::VideoFrame::clone(&self) -> noctiluca::video::VideoFrame

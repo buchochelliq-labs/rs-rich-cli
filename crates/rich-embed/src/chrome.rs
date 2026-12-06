@@ -766,7 +766,7 @@ pub struct ChromeEngine {
     /// The app accepts DevTools on a port (Windows).
     debugging_port: bool,
     /// Driven from one thread: `Send`, not `Sync`.
-    _not_sync: std::marker::PhantomData<std::cell::Cell<()>>,
+    _not_sync: crate::NotSync,
 }
 
 impl fmt::Debug for ChromeEngine {
@@ -814,7 +814,7 @@ impl ChromeEngine {
             scale: 1.0,
             area: None,
             debugging_port: false,
-            _not_sync: std::marker::PhantomData,
+            _not_sync: crate::NotSync::default(),
         }
     }
 

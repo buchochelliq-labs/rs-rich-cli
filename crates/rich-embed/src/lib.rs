@@ -225,6 +225,16 @@ pub fn end_all() {
     browsh::end_all();
 }
 
+/// A marker for an engine driven from one thread: `Send`, not `Sync`, and
+/// nothing else changed (a `Cell` alone would take `RefUnwindSafe` away
+/// too; it holds nothing to observe after a panic).
+#[cfg(any(feature = "chrome", feature = "browsh"))]
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct NotSync(std::marker::PhantomData<std::cell::Cell<()>>);
+
+#[cfg(any(feature = "chrome", feature = "browsh"))]
+impl std::panic::RefUnwindSafe for NotSync {}
+
 /// This process's effective user id.
 #[cfg(all(unix, any(feature = "chrome", feature = "browsh")))]
 #[allow(unsafe_code)]

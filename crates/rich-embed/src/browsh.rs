@@ -148,7 +148,7 @@ pub struct BrowshEngine {
     /// The view needs a new frame.
     dirty: bool,
     /// Driven from one thread: `Send`, not `Sync`.
-    _not_sync: std::marker::PhantomData<std::cell::Cell<()>>,
+    _not_sync: crate::NotSync,
 }
 
 impl std::fmt::Debug for BrowshEngine {
@@ -191,7 +191,7 @@ impl BrowshEngine {
             loading: false,
             error: None,
             dirty: false,
-            _not_sync: std::marker::PhantomData,
+            _not_sync: crate::NotSync::default(),
         }
     }
 
