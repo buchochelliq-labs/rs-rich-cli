@@ -1,5 +1,6 @@
 //! The tape language as a promise (#956 item 4): every tape in `docs/tapes/`
-//! and `tests/fixtures/every-command.tape` parses to the steps recorded in
+//! (the live ones in `docs/tapes/live/` too) and
+//! `tests/fixtures/every-command.tape` parses to the steps recorded in
 //! `tests/golden/tapes.txt`, in every release of 1.x. A change to how one of
 //! them parses fails here. Run with `RICH_RECORD_BLESS=1` to rewrite the
 //! file only for a change the language promises (a new command, say), never
@@ -14,8 +15,10 @@ const GOLDEN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/tapes.tx
 /// The tapes, in name order: the docs' and the every-command fixture.
 fn tapes() -> Vec<PathBuf> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut tapes: Vec<PathBuf> = std::fs::read_dir(root.join("../../docs/tapes"))
-        .expect("docs/tapes")
+    let docs = root.join("../../docs/tapes");
+    let mut tapes: Vec<PathBuf> = [docs.clone(), docs.join("live")]
+        .iter()
+        .flat_map(|dir| std::fs::read_dir(dir).expect("docs/tapes"))
         .filter_map(Result::ok)
         .map(|entry| entry.path())
         .filter(|path| path.extension().is_some_and(|e| e == "tape"))
@@ -31,7 +34,11 @@ fn describe(path: &Path) -> String {
     let tape =
         rich_record::tape::parse(&source).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let mut out = String::new();
-    let name = path.file_name().unwrap().to_string_lossy();
+    let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/tapes");
+    let name = match path.strip_prefix(&docs) {
+        Ok(relative) => relative.to_string_lossy().replace('\\', "/"),
+        Err(_) => path.file_name().unwrap().to_string_lossy().into_owned(),
+    };
     let _ = writeln!(out, "== {name}");
     let _ = writeln!(out, "size {}x{}", tape.columns, tape.rows);
     let _ = writeln!(out, "title {:?}", tape.title);

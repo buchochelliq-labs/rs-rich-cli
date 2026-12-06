@@ -2026,6 +2026,298 @@ video fps=None kitty=false repeat=None audio=false
 62: Screenshot("beyond")
 63: Type("q")
 64: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== live/noctiluca-chrome.tape
+size 100x30
+title Some("Noctiluca · a real Chrome, local pages")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+21: TypingDelay(40ms)
+22: Timeout(30s)
+23: Hide
+24: Type("python3 -m http.server 8765 --bind 127.0.0.1 -d $REPO/crates/noctiluca/tests/fixtures >/dev/null 2>&1 & SERVER=$!; sleep 1; clear")
+25: Key { key: Enter, count: 1 }
+26: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+27: Show
+28: Type("noctiluca http://127.0.0.1:8765/page.html")
+29: Key { key: Enter, count: 1 }
+30: Wait { pattern: Pattern::regex("Where it lives"), timeout: None }
+31: Sleep(1.5s)
+32: Screenshot("live-projection")
+33: Type("o")
+34: Wait { pattern: Pattern::regex("Open: an address"), timeout: None }
+35: Type("127.0.0.1:8765/reader.html")
+36: Key { key: Enter, count: 1 }
+37: Wait { pattern: Pattern::regex("Tiny drifters"), timeout: None }
+38: Sleep(1s)
+39: Type("r")
+40: Wait { pattern: Pattern::regex("reader"), timeout: None }
+41: Sleep(1s)
+42: Type("f")
+43: Wait { pattern: Pattern::regex("type a label"), timeout: None }
+44: Sleep(600ms)
+45: Screenshot("live-hints")
+46: Type("a")
+47: Wait { pattern: Pattern::regex("You followed the link"), timeout: None }
+48: Sleep(1s)
+49: Type("H")
+50: Wait { pattern: Pattern::regex("Tiny drifters"), timeout: None }
+51: Sleep(800ms)
+52: Type("o")
+53: Wait { pattern: Pattern::regex("Open: an address"), timeout: None }
+54: Type("127.0.0.1:8765/form.html")
+55: Key { key: Enter, count: 1 }
+56: Wait { pattern: Pattern::regex("Schedule remote update"), timeout: None }
+57: Sleep(1s)
+58: Type("f")
+59: Wait { pattern: Pattern::regex("type a label"), timeout: None }
+60: Sleep(400ms)
+61: Type("a")
+62: Sleep(500ms)
+63: Type(" Lovelace")
+64: Wait { pattern: Pattern::regex("edited"), timeout: None }
+65: Sleep(800ms)
+66: Key { key: Enter, count: 1 }
+67: Sleep(1.5s)
+68: Key { key: Tab, count: 2 }
+69: Sleep(300ms)
+70: Key { key: Space, count: 1 }
+71: Wait { pattern: Pattern::regex("\\[[x✓✔■]\\] Send news"), timeout: None }
+72: Sleep(1s)
+73: Screenshot("live-form")
+74: Type("f")
+75: Wait { pattern: Pattern::regex("type a label"), timeout: None }
+76: Sleep(400ms)
+77: Type("k")
+78: Wait { pattern: Pattern::regex("Query:"), timeout: None }
+79: Sleep(1.5s)
+80: Screenshot("live-echo")
+81: Type("q")
+82: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+83: Type("noctiluca --reader --images kitty http://127.0.0.1:8765/article.html")
+84: Key { key: Enter, count: 1 }
+85: Wait { pattern: Pattern::regex("The glowing coast"), timeout: None }
+86: Sleep(2.5s)
+87: Screenshot("live-image")
+88: Type("q")
+89: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+90: Hide
+91: Type("kill $SERVER")
+92: Key { key: Enter, count: 1 }
+== live/real-bbc.tape
+size 120x40
+title Some("Noctiluca · BBC News")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs [Output { format: Png, path: None }]
+video fps=None kitty=false repeat=None audio=false
+12: TypingDelay(40ms)
+13: Timeout(90s)
+15: Type("noctiluca --images kitty https://www.bbc.com/news")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("BBC"), timeout: None }
+18: Sleep(12s)
+19: Screenshot("bbc-front")
+20: Key { key: Space, count: 1 }
+21: Sleep(10s)
+22: Screenshot("bbc-front-more")
+23: Type("q")
+24: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+25: Type("noctiluca --reader --images kitty https://www.bbc.com/news/articles/ckm23y3mg1yyo")
+26: Key { key: Enter, count: 1 }
+27: Wait { pattern: Pattern::regex("Lula"), timeout: None }
+28: Sleep(10s)
+29: Screenshot("bbc-article")
+30: Key { key: Space, count: 1 }
+31: Sleep(6s)
+32: Screenshot("bbc-article-more")
+33: Type("q")
+34: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== live/real-github.tape
+size 120x40
+title Some("Noctiluca · GitHub")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs [Output { format: Png, path: None }]
+video fps=None kitty=false repeat=None audio=false
+12: TypingDelay(40ms)
+13: Timeout(90s)
+15: Type("noctiluca --images kitty https://github.com/buchochelliq-labs/rs-rich-cli")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("rs-rich-cli"), timeout: None }
+18: Sleep(10s)
+19: Screenshot("github-projection")
+20: Type("r")
+21: Wait { pattern: Pattern::regex("READER"), timeout: None }
+22: Sleep(3s)
+23: Type("/")
+24: Wait { pattern: Pattern::regex("Find in page"), timeout: None }
+25: Type("Install and try")
+26: Key { key: Enter, count: 1 }
+27: Sleep(4s)
+28: Screenshot("github-readme")
+29: Type("q")
+30: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== live/real-guardian.tape
+size 120x40
+title Some("Noctiluca · The Guardian")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs [Output { format: Png, path: None }]
+video fps=None kitty=false repeat=None audio=false
+12: TypingDelay(40ms)
+13: Timeout(90s)
+15: Type("noctiluca --images sixel https://www.theguardian.com/international")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("Guardian"), timeout: None }
+18: Sleep(8s)
+19: Key { key: Space, count: 1 }
+20: Sleep(10s)
+21: Screenshot("guardian-front")
+22: Type("r")
+23: Wait { pattern: Pattern::regex("READER"), timeout: None }
+24: Sleep(4s)
+25: Key { key: Space, count: 1 }
+26: Sleep(8s)
+27: Screenshot("guardian-reader")
+28: Type("q")
+29: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== live/real-hackernews.tape
+size 120x40
+title Some("Noctiluca · Hacker News")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs [Output { format: Png, path: None }]
+video fps=None kitty=false repeat=None audio=false
+12: TypingDelay(40ms)
+13: Timeout(90s)
+15: Type("noctiluca https://news.ycombinator.com")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("points by"), timeout: None }
+18: Sleep(3s)
+19: Screenshot("hackernews")
+20: Type("f")
+21: Wait { pattern: Pattern::regex("type a label"), timeout: None }
+22: Sleep(1s)
+23: Screenshot("hackernews-hints")
+24: Key { key: Escape, count: 1 }
+25: Sleep(300ms)
+26: Type("q")
+27: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== live/real-mdn.tape
+size 120x40
+title Some("Noctiluca · MDN")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs [Output { format: Png, path: None }]
+video fps=None kitty=false repeat=None audio=false
+12: TypingDelay(40ms)
+13: Timeout(90s)
+15: Type("noctiluca --images sixel https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("Array.prototype.map"), timeout: None }
+18: Sleep(6s)
+19: Screenshot("mdn-projection")
+20: Type("r")
+21: Wait { pattern: Pattern::regex("READER"), timeout: None }
+22: Sleep(2s)
+23: Type("/")
+24: Wait { pattern: Pattern::regex("Find in page"), timeout: None }
+25: Type("const numbers")
+26: Key { key: Enter, count: 1 }
+27: Sleep(3s)
+28: Screenshot("mdn-reader")
+29: Type("q")
+30: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== live/real-twitch.tape
+size 120x40
+title Some("Noctiluca · Twitch")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs [Output { format: Png, path: None }, Output { format: Gif, path: None }]
+video fps=None kitty=false repeat=None audio=false
+14: TypingDelay(40ms)
+15: Timeout(90s)
+17: Type("noctiluca --images ansi https://www.twitch.tv/directory")
+18: Key { key: Enter, count: 1 }
+19: Wait { pattern: Pattern::regex("All Categories"), timeout: None }
+20: Sleep(15s)
+21: Screenshot("twitch-directory")
+22: Type("q")
+23: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+24: Type("noctiluca --images kitty https://www.twitch.tv/astronomiemuseum")
+25: Key { key: Enter, count: 1 }
+26: Wait { pattern: Pattern::regex("NOCTILUCA"), timeout: None }
+27: Wait { pattern: Pattern::regex("PLAYING"), timeout: None }
+28: Sleep(12s)
+29: Screenshot("twitch-channel")
+30: Type("q")
+31: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== live/real-wikipedia.tape
+size 120x40
+title Some("Noctiluca · Wikipedia")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs [Output { format: Png, path: None }, Output { format: Gif, path: None }]
+video fps=None kitty=false repeat=None audio=false
+13: TypingDelay(40ms)
+14: Timeout(90s)
+16: Type("noctiluca --images kitty https://en.wikipedia.org/wiki/Noctiluca_scintillans")
+17: Key { key: Enter, count: 1 }
+18: Wait { pattern: Pattern::regex("Noctiluca - Wikipedia"), timeout: None }
+19: Sleep(8s)
+20: Screenshot("wikipedia-projection")
+21: Type("f")
+22: Wait { pattern: Pattern::regex("type a label"), timeout: None }
+23: Sleep(1s)
+24: Screenshot("wikipedia-hints")
+25: Key { key: Escape, count: 1 }
+26: Sleep(500ms)
+27: Type("r")
+28: Wait { pattern: Pattern::regex("READER"), timeout: None }
+29: Sleep(6s)
+30: Type("/")
+31: Wait { pattern: Pattern::regex("Find in page"), timeout: None }
+32: Type("There are 2 colours")
+33: Key { key: Enter, count: 1 }
+34: Sleep(2s)
+35: Type("n")
+36: Sleep(8s)
+37: Screenshot("wikipedia-reader")
+38: Type("q")
+39: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== live/real-youtube.tape
+size 120x40
+title Some("Noctiluca · YouTube")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs [Output { format: Png, path: None }]
+video fps=None kitty=false repeat=None audio=false
+15: TypingDelay(40ms)
+16: Timeout(90s)
+18: Type("noctiluca --images kitty https://www.youtube.com/watch?v=aqz-KE-bpKQ")
+19: Key { key: Enter, count: 1 }
+20: Wait { pattern: Pattern::regex("NOCTILUCA"), timeout: None }
+21: Sleep(15s)
+22: Screenshot("youtube-watch")
+23: Type("?")
+24: Wait { pattern: Pattern::regex("Codecs"), timeout: None }
+25: Sleep(1s)
+26: Screenshot("youtube-codecs")
+27: Key { key: Escape, count: 1 }
+28: Sleep(500ms)
+29: Type("q")
+30: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
 == log.tape
 size 120x34
 title Some("rich log · filter, fold and group a log")

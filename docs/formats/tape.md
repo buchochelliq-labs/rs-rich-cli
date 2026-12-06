@@ -7,8 +7,9 @@ rs-rich-record reads and what a run promises, decided in
 5, 7, 9, 10, 12, 13 and 14. It is a promise for the life of rs-rich-record
 1.x.
 
-Every tape in `docs/tapes/`, and `crates/rich-record/tests/fixtures/every-command.tape`,
-which uses every command and setting, is a golden fixture: each parses to
+Every tape in `docs/tapes/` (the live ones in `docs/tapes/live/` too), and
+`crates/rich-record/tests/fixtures/every-command.tape`, which uses every
+command and setting, is a golden fixture: each parses to
 the steps recorded in `crates/rich-record/tests/golden/tapes.txt`
 (`tests/tape_golden.rs`), in every release of 1.x.
 
