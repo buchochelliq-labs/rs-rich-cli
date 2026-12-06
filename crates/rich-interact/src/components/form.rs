@@ -1431,7 +1431,11 @@ impl Component for Form {
     fn prompt(&mut self, io: &mut dyn LineIo) -> Result<Option<Answers>, NotInteractive> {
         io.write(&format!("{}\n", self.title));
         let masked = self.masked_names();
+        // Masked answers are kept apart from the rest until the end, with
+        // where each goes, so the answers a dynamic choice sees never hold
+        // one.
         let mut answers = Vec::new();
+        let mut hidden = Vec::new();
         let mut page = None;
         for at in 0..self.fields.len() {
             if page != Some(self.fields[at].page) {
@@ -1441,18 +1445,19 @@ impl Component for Form {
                     io.write(&format!("{title}\n"));
                 }
             }
-            // A masked field's answer is left out, as in `answers_before`.
-            let so_far = Answers(
-                answers
-                    .iter()
-                    .filter(|(name, _)| !masked.0.contains(name))
-                    .cloned()
-                    .collect(),
-                Masked::default(),
-            );
+            let so_far = Answers(answers.clone(), Masked::default());
             let field = &mut self.fields[at];
+            if let Kind::Text(input) = &mut field.kind
+                && input.is_masked()
+            {
+                match input.prompt_masked(io)? {
+                    Some(text) => hidden.push((answers.len(), field.name.clone(), text)),
+                    None => return Ok(None),
+                }
+                continue;
+            }
             let value = match &mut field.kind {
-                Kind::Text(input) => match input.prompt(io)? {
+                Kind::Text(input) => match input.prompt_plain(io)? {
                     Some(text) => FormValue::Text(text),
                     None => return Ok(None),
                 },
@@ -1521,6 +1526,11 @@ impl Component for Form {
                 }
             };
             answers.push((field.name.clone(), value));
+        }
+        // Each masked answer goes back where its field is: after the
+        // answers before it, and after the masked ones already put back.
+        for (placed, (at, name, text)) in hidden.into_iter().enumerate() {
+            answers.insert(at + placed, (name, FormValue::Text(text)));
         }
         Ok(Some(Answers(answers, masked)))
     }

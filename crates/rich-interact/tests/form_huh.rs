@@ -521,3 +521,29 @@ fn a_paginator_degrades_to_a_page_number() {
     );
     assert_eq!(paginator.default_value(), Some(2));
 }
+
+#[test]
+fn line_mode_answers_keep_the_fields_order_around_masked_ones() {
+    let mut form = Form::new("Keys")
+        .masked("a", "A")
+        .text("b", "B")
+        .masked("c", "C")
+        .masked("d", "D")
+        .text("e", "E");
+    let mut io = ScriptedLineIo::new(["1", "2", "3", "4", "5"]);
+    let answers = degrade(
+        &mut form,
+        Fallback::Prompt,
+        Reason::StdinNotTerminal,
+        &mut io,
+    )
+    .unwrap()
+    .value()
+    .unwrap();
+    let names: Vec<&str> = answers.iter().map(|(name, _)| name).collect();
+    assert_eq!(names, ["a", "b", "c", "d", "e"]);
+    for (name, text) in [("a", "1"), ("b", "2"), ("c", "3"), ("d", "4"), ("e", "5")] {
+        assert_eq!(answers.text(name), Some(text));
+    }
+    assert_eq!(io.secrets, 3);
+}
