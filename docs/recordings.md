@@ -1140,9 +1140,10 @@ From one run it writes, under `docs/media/tapes/<tape>/`:
 - an HTML page (`<tape>.html`, the **Page** links above): a small player and
   the screenshots, all inline, with text you can select. It fetches nothing
   and plays only when asked;
-- `provenance.json`: the tape's fingerprint, the recorder and `rich`
-  versions, the commit, and the screenshots written, so the next run removes
-  only the ones the tape no longer takes.
+- `provenance.json` ([its format](formats/provenance.md)): the tape's
+  fingerprint, the recorder and `rich` versions, the commit, and the
+  screenshots written, so the next run removes only the ones the tape no
+  longer takes.
 
 Box-drawing characters are drawn as lines rather than font glyphs, so table
 borders join between rows, and block, quadrant and braille characters are
@@ -1156,7 +1157,7 @@ wide as rich measures it, so the columns after it line up.
 |---|---|
 | `Set Size 100x28`, `Set Title "…"`, `Set TypingDelay 40ms`, `Set Timeout 15s`, `Set Env NAME value` | Configure the session |
 | `Set WindowFrame off`, `Set Caption "…"`, `Set KeyOverlay off` | Presentation: leave out the window frame (title bar and buttons) around PNGs, SVGs and video; add a line of text under them and under the page's player; leave out the keys shown in video and the player. The frame and the overlay are on by default |
-| `Output gif png`, `Output demo.html` | Write only these formats (`png`, `svg`, `cast`, `gif`, `apng`, `mp4`, `html`; text grids always; without an `Output` line, all of them but `apng`, which is written only when an `Output` line or `--format` names it), or name the file a per-tape format goes to, as in VHS. Several words or lines add up; `--format` can still narrow them |
+| `Output gif png`, `Output demo.html` | Write only these formats (`png`, `svg`, `cast`, `gif`, `apng`, `mp4`, `html`; text grids always; without an `Output` line, all of them but `apng`, which is written only when an `Output` line or `--format` names it), or name the file a per-tape format goes to. Several words or lines add up; `--format` can still narrow them. A word this recorder does not know is skipped with a warning |
 | `Set Framerate 35`, `Set FontSize 10` | Video: frames a second, 1 to 60 (12 by default; `--fps` overrides it), and the size of video text in pixels, 4 to 64 (16) |
 | `Set KittyKeyboard on`, `Set KeyRepeat 200ms 33ms` | Keys: report the kitty keyboard protocol, so a program can turn it on and hear releases (off by default); a held key's autorepeat delay and interval (200ms 33ms) |
 | `Set Audio on` | Sound: record what the program plays (off by default; `--audio` turns it on too). See [Sound](#sound) |
@@ -1171,7 +1172,16 @@ wide as rich measures it, so the columns after it line up.
 | `Screenshot NAME` | Save the screen |
 | `Hide`, `Show` | Leave steps out of the recording |
 | `Resize 80x24` | Resize the terminal |
-| `Mask /regex/ "text"` | Replace matches in the text grids `--check` compares, for output that differs on every run such as temporary paths or timings; images keep what was shown |
+| `Mask /regex/ "text"` | Replace matches in the text grids `--check` compares, for output that differs on every run such as temporary paths or timings; images keep what was shown. The replacement is literal: `$1` stays `$1` |
+| `Set TapeVersion 0.1` | Refuse to run on a recorder that reads an older tape version |
+
+The whole language (the word rules, every command and setting, the
+environment a tape runs in, the limits, and what each output promises) is
+written down in [The tape language](formats/tape.md). It is VHS-like, not
+VHS's: `Screenshot` takes a name, and VHS's `Require`, `Source`, `Copy` and
+`Paste` are not commands here. A setting a recorder does not know is
+ignored with a warning, and a command it does not know is an error saying
+the tape may need a newer recorder.
 
 ### Shells and emoji
 
@@ -1224,10 +1234,10 @@ rich record --check demo.tape               # fail if a screenshot changed
 | Option | Meaning |
 |---|---|
 | `--output DIR` | Write to `DIR/<tape>/` (default `recordings`) |
-| `--check` | Compare each screenshot's text with `DIR/<tape>/<name>.txt` instead of writing, and report screenshots the last write listed that the tape no longer takes; exits non-zero on any difference |
+| `--check` | Compare each screenshot's text with `DIR/<tape>/<name>.txt` instead of writing (text only: not colours or images), and report a grid that is missing or unreadable, and screenshots the last write listed that the tape no longer takes; exits non-zero on any difference |
 | `--format LIST` | Any of `png`, `svg`, `cast`, `gif`, `apng`, `mp4`, `html`, or `all` (every format, `apng` included). Text grids are always written. Without it, a tape writes its `Output` formats, or every format but `apng` when it has none. A tape's `Output` narrows `--format` further |
 | `--window-frame on\|off`, `--caption TEXT`, `--key-overlay on\|off` | Override the tape's `Set WindowFrame`, `Set Caption` and `Set KeyOverlay` |
-| `--no-video` | Skip the GIF, the APNG, the MP4 and the HTML page's player |
+| `--no-video` | Skip the GIF, the APNG, the MP4 and the HTML page |
 | `--fps N` | Video frames a second, 1 to 60, over the tape's `Set Framerate` |
 | `--audio` | Record the program's sound, as the tape's `Set Audio on` does |
 | `--bin-dir DIR` | Put `DIR` first on the session's `PATH` (default: the directory of the running `rich`) |
@@ -1253,8 +1263,10 @@ program can write the same files: each is a 24-byte header (the magic
 `RRAUDIO1`, the rate as a `u32`, the channels as a `u16`, two zero bytes,
 and when its first sample played, in nanoseconds since the Unix epoch, as a
 `u64`, all little-endian), then the samples, interleaved little-endian
-`f32`, in a file whose name ends `.pcm`. The format is documented in the
-`rs-rich-record` crate's `audio` module.
+`f32`, in a file whose name ends `.pcm`. The format is written down in
+[The sound format](formats/rraudio.md); the recorder checks each header and
+skips, with a warning, a stream of another version, one out of range, or
+one past its size limit.
 
 When the tape ends, the sound is put on the recording's clock: what played
 during `Hide` is cut, as the frames are, and the streams are mixed into one
@@ -1282,8 +1294,16 @@ on `PATH`, and is experimental. Use the recorder from Rust through the
 permissions. The recorder pins the environment and works in a temporary
 directory so recordings repeat, not to contain the tape.
 
-What the recorder does limit, so a mistake fails clearly rather than filling
-the disk or memory:
+What the recorder does not trust is what it takes in while it runs a
+trusted tape: what the recorded program writes to the terminal (output,
+escape sequences, images, queries), the files the program writes (its sound
+streams), and the committed `.txt` and `provenance.json` files `--check`
+and the next write read back. Each is bounded, so a mistake or a hostile
+program fails clearly rather than filling the disk or memory, and text from
+them shown in the terminal (a `--check` diff, the screen a `Wait` gave up
+on) shows its control characters visibly. The shell runs in a fresh
+workspace only you can read, with a pinned environment, so nothing secret
+in yours reaches a recording.
 
 | Limit | |
 |---|---|
@@ -1296,3 +1316,10 @@ the disk or memory:
 | Frames | At most 60 a second (`Set Framerate`); within one frame only the last update is kept, and output over 32 KiB is kept as a repaint of the screen. Frames are stored packed, about 12 bytes a cell, with unchanged rows shared |
 | Video | The first 5 minutes; a GIF, MP4 or HTML page of a longer recording is an error (use `--no-video`) |
 | Images | At most 100 million pixels; a GIF at most 65535 pixels a side |
+| A run | One hour, from the shell's start |
+| The cast | 256 MiB of output and input; past it no cast is written |
+| `Wait` and `Mask` patterns | 1,000,000 backtracking steps a match; past it, an error naming the line |
+| Sound | 512 MiB of streams; a track of 2²⁷ samples; 8 to 384 kHz, 1 to 8 channels |
+
+The full list, with the environment a tape sees and the programs a run
+starts, is in [The tape language](formats/tape.md#trust-and-limits).

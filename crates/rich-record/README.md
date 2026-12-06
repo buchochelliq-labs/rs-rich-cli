@@ -22,7 +22,8 @@ Screenshot after
 Ctrl+C
 ```
 
-The recorder runs it in `bash` on a real PTY with a pinned environment, follows
+The recorder runs it in `bash` (or `Set Shell zsh`, `fish`, `sh`) on a real
+PTY with a pinned environment, follows
 the screen with a VT emulator, and writes:
 
 - per `Screenshot`: a PNG in a window frame, an SVG with selectable text (drawn
@@ -78,12 +79,15 @@ held; without it, a release sends nothing, as on a legacy terminal.
 media cannot drift from the program it shows.
 
 ```rust,no_run
-use rich_record::{record, tape};
+use rich_record::{record, tape, Options};
 
 let tape = tape::parse(&std::fs::read_to_string("demo.tape")?)?;
-let recording = record::record(&tape, "demo", &record::Options::default())?;
+let recording = record::record(&tape, "demo", &Options::default())?;
 let problems = record::check(&recording, "media/demo".as_ref());
-assert!(problems.is_empty(), "{problems:?}");
+for problem in &problems {
+    eprintln!("{problem}");
+}
+assert!(problems.is_empty());
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
@@ -108,33 +112,35 @@ the files its `Output` lines ask for:
 
 ```toml
 [dependencies]
-rs-rich-record = "0.0.8"
+rs-rich-record = "0.1"
 ```
 
 ```rust,no_run
-use rich_record::record::{self, Options};
-use rich_record::render::raster::Fonts;
+use rich_record::{record, Options, Provenance, WriteOptions};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let tape = rich_record::tape::parse(&std::fs::read_to_string("demo.tape")?)?;
+    let source = std::fs::read("demo.tape")?;
+    let tape = rich_record::tape::parse(&String::from_utf8_lossy(&source))?;
+    // The programs the run needs: its shell, `sh` for `Exec`, FFmpeg for
+    // an MP4.
+    for requirement in record::requirements(&tape, &WriteOptions::default()) {
+        if !requirement.is_met() {
+            eprintln!("{requirement}");
+        }
+    }
     let recording = record::record(&tape, "demo", &Options::default())?;
+    for warning in &recording.warnings {
+        eprintln!("warning: {warning}");
+    }
     // The tape's `Output` formats, or every format but the APNG if it has
-    // none. `Formats::ALL` would add the APNG to a tape without `Output`.
-    // `record::write` instead takes formats as given.
-    let written = record::write_selected(
-        &recording,
-        "media/demo".as_ref(),
-        "demo",
-        recording.default_formats(),
-        &Fonts::embedded(),
-        &Default::default(),
-        None,
-    )?;
+    // none; `WriteOptions::formats` chooses others.
+    let options = WriteOptions::default().provenance(Provenance::new("demo.tape", source));
+    let written = record::write(&recording, "media/demo".as_ref(), &options)?;
     for path in &written.paths {
         println!("wrote {}", path.display());
     }
-    // An MP4 needs FFmpeg: without it the write succeeds and lists the video
-    // here, so check before relying on it.
+    // An MP4 needs FFmpeg with libx264: without it the write succeeds and
+    // lists the video here, so check before relying on it.
     if !written.is_complete() {
         for skipped in &written.skipped {
             eprintln!("skipped {}: {}", skipped.path.display(), skipped.reason);
@@ -147,23 +153,45 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 From the shell, the `rich` CLI (`rs-rich-cli`) has `rich record TAPE…`.
 
+## Just the emulator, or just the PNGs
+
+The recorder is the default `record` feature. With `default-features =
+false` the crate is the VT emulator alone, with no PTY, fonts or encoders:
+`terminal::Terminal` and its read-only `terminal::Screen` view (cells with
+their grapheme clusters resolved, the cursor, the input and mouse modes),
+and `Snapshot`. rs-rich-embed's terminal pane builds it so. The `render`
+feature adds the PNG rasteriser and the embedded fonts.
+
+```rust
+use rich_record::terminal::{MouseMode, Terminal};
+
+let mut terminal = Terminal::new(2, 20);
+terminal.process(b"\x1b[?1000h\x1b[1mready\x1b[0m")?;
+let screen = terminal.screen();
+assert_eq!(screen.mouse_mode(), MouseMode::PressRelease);
+assert!(screen.row(0)[0].bold());
+assert_eq!(screen.contents(), "ready");
+# Ok::<(), std::io::Error>(())
+```
+
 ## A PNG of rendered output
 
 The rasteriser also draws output that never ran on a PTY: the segments a
 `Console` recorded, or a rs-rich-ext `Frame`, in the screenshots' font,
-theme and window frame. The same output gives the same bytes everywhere.
-The `rich` CLI's `--export-png PATH` is this.
+theme and window frame. The same output gives the same bytes on every
+machine running the same version. The `rich` CLI's `--export-png PATH` is
+this.
 
-```rust,no_run
+```rust
 use rich::{Console, Text};
-use rich_record::render::png::{segments_png, PngOptions};
-use rich_record::render::raster::Fonts;
+use rich_record::render::{segments_png, Fonts, Look};
+use rich_record::Theme;
 
 let console = Console::builder().width(40).build();
 let segments = console.record_output(|c| c.print(&Text::new("hello")));
-let options = PngOptions { title: "hello", columns: Some(40), ..PngOptions::default() };
-let png = segments_png(&segments, &Fonts::embedded(), &options)?;
-std::fs::write("hello.png", png)?;
+let look = Look::default().title("hello");
+let png = segments_png(&segments, Some(40), &Theme::default(), &Fonts::embedded(), &look)?;
+assert_eq!(&png[1..4], b"PNG");
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 

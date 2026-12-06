@@ -230,7 +230,11 @@ nav:
       - Noctiluca on real sites: guide/noctiluca/real-sites.md
   - Cornacai: guide/cornacai.md
   - Gallery: gallery.md
-  - Terminal recordings: recordings.md
+  - Terminal recordings:
+      - recordings.md
+      - The tape language: formats/tape.md
+      - provenance.json: formats/provenance.md
+      - The sound format: formats/rraudio.md
   - CLI and art videos: demos.md
   - Using the CLI: cli.md
   - CLI reference: cli-reference.md
