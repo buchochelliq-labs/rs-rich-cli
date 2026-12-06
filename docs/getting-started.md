@@ -7,7 +7,7 @@ do not, [rustup.rs](https://rustup.rs) is the one-line installer.
 
 | | |
 |---|---|
-| **Rust** | 1.90 or later (the MSRV, checked in CI) |
+| **Rust** | 1.90 or later (the [MSRV](stability.md#msrv), checked in CI) |
 | **Terminal** | any VT-capable terminal. On Windows use Windows Terminal — the legacy `cmd.exe` console is [not supported](known-issues.md#windows-legacy-console-is-not-supported) |
 | **Tested on** | Linux (`ubuntu-latest`) and macOS in CI, the whole suite; Windows in CI for what differs there (the pager, batch paths, browser sessions, the interactive crates and time zones), and developed and exercised on Windows 11 |
 | **Cost** | none — MIT licensed, no account, no network calls except the optional URL-fetch feature |
@@ -23,7 +23,7 @@ do not, [rustup.rs](https://rustup.rs) is the one-line installer.
 === "CLI"
 
     ```bash
-    cargo install rs-rich-cli
+    cargo install --locked rs-rich-cli
     ```
 
 === "Cargo.toml"

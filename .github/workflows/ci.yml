@@ -173,6 +173,12 @@ jobs:
       - name: Test the failing-test report
         run: python3 -m unittest discover -s scripts -p 'test_test_failures.py' -v
 
+      # Every crate's `rust-version` is the MSRV policy's (docs/stability.md#msrv).
+      - name: Every crate declares the MSRV policy's value
+        run: |
+          python3 scripts/check_msrv.py
+          python3 -m unittest discover -s scripts -p 'test_check_msrv.py' -v
+
       - name: Test the public API and SemVer checks
         run: python3 -m unittest discover -s scripts -p 'test_api_checks.py' -v
 
@@ -638,15 +644,24 @@ jobs:
     needs: trim
     if: fromJSON(needs.trim.outputs.jobs)['msrv']
     runs-on: ubuntu-24.04
+    # Without debug info, as the `check` and `features` jobs: this job links
+    # every crate's all-features test binaries and doctests, which filled
+    # those jobs' runner disk (#825).
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.checkout_ref || github.ref }}
 
+      # scripts/check_msrv.py fails here, before any toolchain is installed,
+      # when a crate's `rust-version` has drifted from the policy's
+      # (docs/stability.md#msrv), and prints the workspace's value.
       - name: Read rust-version from the workspace
         id: msrv
         run: |
-          version="$(grep -m1 '^rust-version' Cargo.toml | cut -d'"' -f2)"
+          version="$(python3 scripts/check_msrv.py --print)"
           echo "Declared MSRV: $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -665,15 +680,28 @@ jobs:
       - name: Install ALSA and libdav1d headers
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libdav1d-dev
 
-      # The CLI's `lumis` feature pulls in rs-rich-lumis, so here the CLI is
-      # checked with every other feature, and with `lumis` on lumis's MSRV below.
-      - name: Check the whole workspace on the declared MSRV
+      # `--locked` everywhere: the committed lockfile is the graph the MSRV
+      # is promised for. The default features are checked on their own, since
+      # a `cfg(not(feature = ...))` path is only built there.
+      - name: Check the workspace's default features on the declared MSRV
+        run: cargo check --locked --workspace --all-targets --exclude rs-rich-lumis
+
+      # Tests, examples and benches are compiled, not run: the suite runs on
+      # stable (#966). The CLI's `lumis` feature pulls in rs-rich-lumis, so
+      # here the CLI gets every other feature, and `lumis` on lumis's MSRV below.
+      - name: Compile the workspace's tests with every feature on the declared MSRV
         run: |
-          cargo check --workspace --all-targets --all-features --exclude rs-rich-lumis --exclude rs-rich-cli
-          cargo check -p rs-rich-cli --all-targets --features "fetch art mermaid mmdc syntax-cache onig json-escape-safe dylib-plugins wasm-plugins arrow serve"
+          cargo test --locked --no-run --workspace --all-targets --all-features --exclude rs-rich-lumis --exclude rs-rich-cli
+          cargo test --locked --no-run -p rs-rich-cli --all-targets --features "fetch art avif mermaid mmdc syntax-cache onig json-escape-safe dylib-plugins wasm-plugins arrow serve"
+
+      # rustdoc has no stable way to compile edition 2024 doctests without
+      # running them, so the doctests are compiled and run here.
+      - name: Compile the doctests on the declared MSRV
+        run: cargo test --locked --doc --workspace --all-features --exclude rs-rich-lumis --exclude rs-rich-cli
 
       # rs-rich-lumis declares its own minimum, lumis's (newer than the
-      # workspace's), and is checked on exactly that.
+      # workspace's: it is on docs/stability.md's allowlist), and is checked
+      # on exactly that.
       - name: Read rust-version from rs-rich-lumis
         id: lumis-msrv
         run: |
@@ -687,7 +715,7 @@ jobs:
           toolchain: ${{ steps.lumis-msrv.outputs.version }}
 
       - name: Check rs-rich-lumis, and the CLI with every feature, on its declared MSRV
-        run: cargo +${{ steps.lumis-msrv.outputs.version }} check -p rs-rich-lumis -p rs-rich-cli --all-targets --all-features
+        run: cargo +${{ steps.lumis-msrv.outputs.version }} check --locked -p rs-rich-lumis -p rs-rich-cli --all-targets --all-features
 
   parity:
     name: golden parity vs upstream rich
