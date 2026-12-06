@@ -341,7 +341,7 @@ The animation may be a GIF, APNG or WebP, or a `"frames"` list of still
 images. A **pack** is a directory or zip archive with a `pack.json`
 (`schema_version`, `name`, `version` and a `packages` list).
 
-Packages are untrusted input. `Limits` bound the archive size, each file,
+Packages are untrusted input. `PackageLimits` bound the archive size, each file,
 the manifest, the number of entries, the bytes read from one archive, pixel
 dimensions, frame counts and the bytes an asset takes decoded. Images are
 checked by their headers without being decoded, so a decompression bomb is
@@ -368,10 +368,10 @@ order keeps it and the other is reported as a collision; a package that
 fails to load is reported and the rest still load.
 
 ```rust
-use rich_micro::{Layer, Limits, MicroRegistry, MicroRoots};
+use rich_micro::{MicroRegistry, MicroRoots, PackageLimits};
 
-let roots = MicroRoots::from_env(Some(std::path::Path::new("."))).trust_project(false);
-let (registry, report) = MicroRegistry::load(&roots, &Limits::default());
+let roots = MicroRoots::from_env(Some(std::path::Path::new("."))).project_trusted(false);
+let (registry, report) = MicroRegistry::load(&roots, &PackageLimits::default());
 for rejected in &report.rejected {
     eprintln!("{}: {}", rejected.path.display(), rejected.error);
 }

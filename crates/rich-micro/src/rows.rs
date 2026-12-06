@@ -1,37 +1,6 @@
 //! Assets two rows high (#711): reserving their rows in any layout.
 //!
-//! A micro asset in a [`Text`](rich::Text) is always its **first row**: its
-//! columns of placeholder cells, in the line it sits on, so it measures,
-//! wraps and crops as one unbreakable word of exactly its width. An asset
-//! two rows high (a 2×2 icon, a 3×2 animation) also needs the row below
-//! that line, and core's layout knows nothing of it. [`MicroRows`] adds it:
-//! it renders what it wraps, and after every line holding the first row of a
-//! two-row asset it inserts a **reserved row**:
-//!
-//! - under each such asset, its second row: [`PAD_CELL`] blanks at the same
-//!   columns, tagged with the asset's occurrence and row 1, so a
-//!   [`MicroView`](crate::MicroView) can draw the image over both rows;
-//! - everywhere else, blank: spaces under the text beside the asset (the
-//!   text stays on the first row and never flows into the reserved row),
-//!   keeping only the background colour of the cells above, and with no
-//!   blanks after the last asset unless they have a background.
-//!
-//! So a two-row asset never overlaps the line below it: that line moves
-//! down. The rule is the same at every width and in every container, and the
-//! output depends only on the input, so the same input renders the same way
-//! every time. [`MicroRows`] reports the extra row through its rendered
-//! height, which is what tables and panels lay out by, so a table row or a
-//! panel grows to hold it; its width is the inner renderable's.
-//!
-//! Wrap the [`Text`](rich::Text) that holds the asset (or a renderable that
-//! lays out like text), not a table or panel around it: a reserved row is
-//! blank across the whole line, borders included. A row already reserved is
-//! never reserved again, so wrapping twice is harmless.
-//! [`MicroAssetRef`](crate::MicroAssetRef) reserves its own rows.
-//!
-//! Where nothing reserves the rows (a bare `Text`, Markdown, a table or
-//! panel title), a two-row asset shows its first row only, as its fallback:
-//! the renderers draw an image over both rows only when both are there.
+//! The public documentation is in the crate docs, [Two-row assets](crate#two-row-assets).
 
 use rich::cells::cell_len;
 use rich::measure::Measurement;
@@ -189,7 +158,7 @@ fn reserved(line: &[Segment], pending: &[&Run], row: usize) -> Vec<Segment> {
 }
 
 /// Reserve the rows of every two-row asset in `segments` (rendered output):
-/// see the [module docs](self). Output with no two-row asset is returned as
+/// see the [crate docs](crate#two-row-assets). Output with no two-row asset is returned as
 /// it is.
 pub fn reserve_rows(segments: Vec<Segment>) -> Vec<Segment> {
     let multi_row = segments.iter().any(|segment| {
@@ -234,7 +203,7 @@ pub fn reserve_rows(segments: Vec<Segment>) -> Vec<Segment> {
 }
 
 /// A renderable with the rows of its two-row micro assets reserved: see the
-/// [module docs](self).
+/// [crate docs](crate#two-row-assets).
 ///
 /// ```
 /// use rich::{Console, Text};

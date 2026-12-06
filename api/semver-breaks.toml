@@ -1112,6 +1112,153 @@ lint = "pub_use_removed"
 items = ["pub use rich_micro::CellPixels"]
 why = "#955 item 12: one path to rs-rich-plugin-api's `CellPixels`, through rs-rich-art (`rich_art::graphics::CellPixels`) or rs-rich-ext (`rich_ext::environment::CellPixels`); rs-rich-interact's 2 and rs-rich-intuituive's 1 uses moved. No lint reports a removed re-export of a type that is still reachable"
 
+# rs-rich-micro 0.1.0, API shape (#955 items 8, 13–15 and 17–26): what
+# cargo-semver-checks 0.51 reports against main before the change
+# (0d321bbb), plus the changes no lint reports. The paths in the "missing"
+# lints are the old module paths: every one of those items is still public,
+# at the crate root (or, for `Pack`, `ImageCache` and `Prepared`, in their
+# namespace module), except where an entry says it is renamed or gone.
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "module_missing"
+items = ["*"]
+why = "#955 item 15: one path per type. The modules for the model, registry, markup, render, rows, graphics, error, name, image and the Rust API are private; the crate root is their items' one path. `package`, `pipeline`, `create`, `cache` and `builtin` stay public as namespaces"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "struct_missing"
+items = ["*"]
+why = "#955 items 15 and 25: the structs of the now-private modules are at the root only; `Pack` is `package::Pack` and `ImageCache`/`Prepared` are `cache::…` only (no root re-export); `Limits` is `PackageLimits` (root only), `Placement` is `MicroPlacement`, `Diagnostic` is `MarkupDiagnostic`. Callers in rs-rich-cli, rs-rich-interact, rs-rich-intuituive, rs-rich-py and fuzz moved"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "enum_missing"
+items = ["*"]
+why = "#955 items 15 and 25: the enums of the now-private modules are at the root only; `DiagnosticKind` is `MarkupDiagnosticKind`"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "trait_missing"
+items = ["*"]
+why = "#955 item 15: `MicroExt` and `MicroRenderer` are at the root only"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "function_missing"
+items = ["*"]
+why = "#955 item 15: the free functions of the now-private modules are at the root only (`rewrite`, `reserve_rows` and `fallback_row` stay public as the renderer seam); `image::sniff`, `package::safe_relative`, `name::check_name` and `create::package_files` are crate-private (0 users outside the crate; the image fuzz target reaches the sniffer through `Pipeline::process_package_bytes`, and `examples/gen_builtin.rs` writes the files itself)"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "pub_module_level_const_missing"
+items = ["*"]
+why = "#955 item 15: `MAX_COLS`, `MAX_ROWS`, `MAX_ALT_CHARS`, `MAX_NAME_LEN`, `TOKEN_PREFIX`, `MICRO_META_KEY` and `PAD_CELL` are at the root only"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "inherent_method_missing"
+items = ["MicroRoots::trust_project", "MicroAsset::with_variants", "MicroAsset::with_origin", "MicroGraphics::with_disk_cache", "MicroGraphics::with_limits", "MicroGraphics::with_cache_budget", "MicroGraphics::with_clock"]
+why = "#955 items 14 and 25: an asset's images and origin come only from a package or the registry (`with_variants`/`with_origin` crate-private, 0 outside uses); the `with_` rule: `MicroGraphics::disk_cache`/`limits`/`cache_budget`/`clock` (1 call, cli) and `MicroRoots::project_trusted` (rs-rich-py's `trust_project=` keyword stays)"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "enum_marked_non_exhaustive"
+items = ["*"]
+why = "#955 items 17 and 19: every public enum is `#[non_exhaustive]` (closed list: empty); the workspace's `match`es on `Loaded` gained a `_` arm"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "struct_marked_non_exhaustive"
+items = ["*"]
+why = "#955 items 8, 14 and 18: option structs (`PackageLimits`, `Pipeline`, `MicroRoots`, `FallbackRenderer`) have `Default` and field-named setters; `PackageSpec` keeps `new` and its setters; output records (`ImageInfo`, `ImageRef`, `Variants`, `Fallback`, `Origin`, `Pack`, `Rejected`, `Collision`, `LoadReport`, `LoadWarning`, `MarkupDiagnostic`, `Processed`, `Selection`, `MicroPlacement`, `MicroMeta`, `Prepared`) keep readable fields. Struct literals in the tests, rs-rich-cli (2) and rs-rich-py (2) moved to the setters"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "enum_tuple_variant_changed_kind"
+items = ["*"]
+why = "#955 item 19: `MicroError`'s string payloads are typed: `Manifest { path, problem: ManifestProblem }`, `NeedsNewerReader { path, key, value }`, `Limit { path, limit: LimitKind, value, max }`, `UnsafePath { path, reason: UnsafePathReason }`, `Image { path, source: ImageError }`, `Io { path, source: Arc<io::Error> }`. 0 matches on a variant outside the crate"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "enum_variant_marked_non_exhaustive"
+items = ["*"]
+why = "#955 item 19: `MicroError`'s struct variants are `#[non_exhaustive]`, so a field can be added; match them with `{ .. }`"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "enum_struct_variant_field_missing"
+items = ["field file of variant MicroError::UnsupportedSchema"]
+why = "#955 item 19: every variant names its file `path`; `UnsupportedSchema` (added by the formats PR, unreleased) follows"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "derive_trait_impl_removed"
+items = ["*"]
+why = "#955 item 19: `MicroError` is `Clone` (its causes are `Arc`s) but not `PartialEq`/`Eq`, as the other crates' errors with a source; `Rejected` and `LoadReport`, which hold one, follow. 0 comparisons outside the crate; its tests use `matches!`"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "auto_trait_impl_removed"
+items = ["*"]
+why = "#955 item 19: `MicroError` keeps its causes (an `io::Error`, rs-rich-art's `DecodeError`), which are not `UnwindSafe`/`RefUnwindSafe`, as rs-rich-marketplace's errors are not; the records holding one (`Rejected`, `LoadReport`, `Pack`, `Loaded`) follow. `Send` and `Sync` are kept and asserted (`tests/auto_traits.rs`)"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "struct_pub_field_missing"
+items = ["field keys of struct LoadWarning", "field 0 of struct Magnified"]
+why = "#955 items 8 and 18: `LoadWarning` says what it is in `kind: LoadWarningKind` (`IgnoredKeys(keys)`), so other warnings can be added; `Magnified` is built with `Magnified::new` and read with `raster()` (2 sites in rs-rich-interact, 1 in rs-rich-cli moved)"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "struct_pub_field_now_doc_hidden"
+items = ["field Magnified.0"]
+why = "#955 item 18: `Magnified`'s field is private (reported as hidden): `Magnified::new` and `raster()`"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "trait_newly_sealed"
+items = ["trait rich_micro::MicroExt"]
+why = "#955 item 20: `MicroExt` is implemented for core's `Text` only (0 outside impls), so methods can be added; `MicroRenderer` stays open"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "trait_added_supertrait"
+items = ["trait rich_micro::MicroExt gained Sealed"]
+why = "#955 item 20: the seal (see `trait_newly_sealed`)"
+
+[[break]]
+crate = "rs-rich-micro"
+version = "0.1.0"
+lint = "function_signature_changed"
+items = ["Layer::ALL", "Collision::kept", "Collision::dropped", "Pack::rejected", "MicroRenderer::render", "MicroExt::expand_micro", "expand", "render_markup", "markup_text", "PreparedMarkup::diagnostics", "PreparedMarkdown::diagnostics"]
+why = "#955 items 8, 17 and 25: `Layer::ALL` is a `&'static [Layer]`; `Collision` names the kept and dropped claims' `Origin`s and assets (`kept_asset`, `dropped_asset`, `via_alias`) rather than formatted text; `Pack::rejected` is a list of `RejectedPackage { path, error }`; the renamed `MicroPlacement` and `MarkupDiagnostic` appear in these signatures. No lint reports a changed type"
+
+[[break]]
+crate = "rs-rich-intuituive"
+version = "0.1.0"
+lint = "function_signature_changed"
+items = ["micro_sprite::micro_sprite_with", "micro_sprite::micro_pixels"]
+why = "#955 item 25: rs-rich-micro's `Limits` is `PackageLimits`, named in these `micro` feature functions. No lint reports a changed type"
+
 # rs-rich-acp 0.1.0: the API review (#960), with Cornacai adapted (not
 # reviewed: #962). Recorded from `cargo semver-checks check-release
 # --baseline-rev 61fd596a --all-features --release-type minor`.

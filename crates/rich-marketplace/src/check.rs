@@ -173,7 +173,7 @@ pub fn compare_wasm_manifest(
     Ok(())
 }
 
-/// The largest `pack.json` read (micro's `Limits::default().max_manifest_bytes`).
+/// The largest `pack.json` read (micro's `PackageLimits::default().max_manifest_bytes`).
 const MAX_PACK_JSON: u64 = 64 << 10;
 
 /// A micro pack archive whose root `pack.json` has `schema_version` 1 and

@@ -197,8 +197,8 @@ impl AssetPicker {
     /// its alt text; the preview magnifies its image.
     #[cfg(feature = "micro")]
     pub fn micro(prompt: impl Into<String>, registry: &rich_micro::MicroRegistry) -> AssetPicker {
-        let mut cache = rich_micro::ImageCache::new(8 << 20, None);
-        let limits = rich_micro::Limits::default();
+        let mut cache = rich_micro::cache::ImageCache::new(8 << 20, None);
+        let limits = rich_micro::PackageLimits::default();
         let mut icons = Vec::new();
         let items: Vec<Item<String>> = registry
             .assets()
@@ -211,7 +211,7 @@ impl AssetPicker {
                 let still = cache
                     .prepare(asset, rich_art_cell(), false, &limits)
                     .map(|prepared| {
-                        rich_micro::pipeline::Magnified(prepared.frames[0].image.clone())
+                        rich_micro::pipeline::Magnified::new(prepared.frames[0].image.clone())
                     });
                 let preview = MicroPreview {
                     asset: std::sync::Arc::clone(asset),

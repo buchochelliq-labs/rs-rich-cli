@@ -1,8 +1,8 @@
 //! Decoded, fitted images for drawing, cached (#584).
 //!
 //! An asset's image is read from its package and checked again as loading
-//! checked it, decoded under the package profile of [`Limits`]
-//! ([`Limits::decode_limits`]), fitted to exactly its cells at the terminal's cell size, and
+//! checked it, decoded under the package profile of [`PackageLimits`]
+//! ([`PackageLimits::decode_limits`]), fitted to exactly its cells at the terminal's cell size, and
 //! (for an animation) resampled: deduplicated and rate-limited under a
 //! memory budget. The result, a [`Prepared`], is kept in an in-memory cache
 //! bounded in bytes (the oldest entries go first). A still image fitted to
@@ -29,8 +29,8 @@ use rich_art::graphics::{
 
 use sha2::{Digest, Sha256};
 
+use crate::limits::PackageLimits;
 use crate::model::{ImageFormat, ImageRef, MicroAsset};
-use crate::package::Limits;
 
 /// SHA-256 of `parts`, each length-prefixed so ("ab", "c") and ("a", "bc")
 /// differ, after a tag naming this key's layout. Stable across builds, so
@@ -51,6 +51,7 @@ fn hex(bytes: &[u8]) -> String {
 
 /// An asset's image, ready to draw at one size.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Prepared {
     /// The first 64 bits of the SHA-256 of the source bytes, the size in
     /// cells and the cell size: an id for the image within a session.
@@ -137,6 +138,23 @@ struct Identity {
 }
 
 /// The in-memory cache, bounded in bytes, plus an optional on-disk cache.
+///
+/// ```
+/// use rich_art::graphics::CellPixels;
+/// use rich_micro::cache::ImageCache;
+/// use rich_micro::{MicroRegistry, PackageLimits};
+///
+/// let registry = MicroRegistry::builtin();
+/// let asset = registry.require("status/success")?;
+/// let mut cache = ImageCache::new(ImageCache::DEFAULT_BUDGET, None);
+/// let prepared = cache
+///     .prepare(asset, CellPixels::new(8, 16), false, &PackageLimits::default())
+///     .expect("a built-in asset decodes");
+/// // Fitted to its 2×1 cells at 8×16 pixels a cell.
+/// assert_eq!(prepared.frames[0].image.dimensions(), (16, 16));
+/// assert_eq!(cache.len(), 1);
+/// # Ok::<(), rich_micro::MicroError>(())
+/// ```
 #[derive(Debug)]
 pub struct ImageCache {
     entries: HashMap<Identity, Arc<Prepared>>,
@@ -188,7 +206,7 @@ impl ImageCache {
         asset: &MicroAsset,
         cell: CellPixels,
         animate: bool,
-        limits: &Limits,
+        limits: &PackageLimits,
     ) -> Option<Arc<Prepared>> {
         let (image, animated) = pick(asset, animate)?;
         let identity = Identity {
@@ -240,7 +258,7 @@ impl ImageCache {
         image: &ImageRef,
         animated: bool,
         identity: &Identity,
-        limits: &Limits,
+        limits: &PackageLimits,
     ) -> Option<Prepared> {
         let bytes = asset.read_variant(image, limits).ok()?;
         let (cols, rows) = (identity.cols, identity.rows);

@@ -30,6 +30,7 @@ let (text, diagnostics) =
     render_markup(&console, "Deploying :micro:ship: :fire:", &registry, FallbackPreference::Emoji);
 assert_eq!(text.plain(), "Deploying 🚀 🔥");
 assert!(diagnostics.is_empty());
+# Ok::<(), rich_micro::MicroError>(())
 ```
 
 ## Assets
@@ -56,7 +57,7 @@ success.richmicro/
 ```
 
 A pack is a directory or archive with a `pack.json` listing its packages.
-Packages are untrusted input: hard `Limits` bound archive and file sizes,
+Packages are untrusted input: hard `PackageLimits` bound archive and file sizes,
 entry counts, the manifest, pixel dimensions, frame counts and the bytes an
 asset takes decoded, all checked from headers without decoding; paths that
 are absolute, use `..`, or are links out of the package are refused.
@@ -74,7 +75,7 @@ order wins. `MicroRegistry::explain(name)` shows the chain.
 
 - `:micro:name:` is the one syntax; `\:micro:` escapes it, with core's
   odd/even backslash rule. Unknown names stay as written and come back as
-  diagnostics. The grammar is a 1.x promise (the `markup` module docs).
+  diagnostics. The grammar is a 1.x promise (the crate docs' Markup section).
 - `render_markup` / `markup_text` / `PreparedMarkup` swap tokens out before
   core parses the markup, so `:micro:ship::fire:` gets both.
 - `PreparedMarkdown` does the same for a Markdown document: each token
@@ -117,7 +118,7 @@ returns is what the registry accepts. `Processed::preview` magnifies it.
 |---|---|
 | `status` | `status/success`, `status/warning`, `status/error`, `status/info`, `status/loading` (animated) |
 | `dev` | `dev/bug`, `dev/branch`, `dev/terminal`, `dev/package` |
-| `fun` | `fun/heart` (animated), `fun/star`, `fun/cat`, `fun/coffee` (animated) |
+| `fun` | `fun/heart` (animated), `fun/star`, `fun/cat`, `fun/coffee` (animated), `fun/trophy` (2×2), `fun/campfire` (3×2, animated) |
 
 Drawn for this project by `examples/gen_builtin.rs`, each with alt text, an
 emoji and a text fallback, and the MIT licence; no third-party logos, and

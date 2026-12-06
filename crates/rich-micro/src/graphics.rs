@@ -1,78 +1,6 @@
 //! Drawing micro assets on a terminal (#572–#577): choosing a protocol, and
-//! the renderers and graphics source for each.
 //!
-//! # Choosing (#573)
-//!
-//! [`select`] picks one [`MicroMode`] per terminal, in this order: Kitty,
-//! iTerm2, Sixel, half-blocks, then the emoji or text fallback. It reads
-//! `rich-ext`'s [`GraphicsEnvironment`] (the protocol found, and the cell
-//! size in pixels) and honours `RICH_MICRO=kitty|iterm|sixel|blocks|text`.
-//! Nothing is drawn that the terminal was not found (or said by the user)
-//! to support, and output that is not a terminal (a pipe, a log, an export)
-//! always gets the text fallback, whatever the override says.
-//!
-//! # Drawing
-//!
-//! [`MicroGraphics`] holds one terminal's drawing state: the selection, the
-//! image cache, the Kitty ids it transmitted, and the animation clock.
-//!
-//! - For printing, [`MicroGraphics::renderer`] is a [`MicroRenderer`] for
-//!   [`MicroView`]: Kitty placeholders (transmitting each image once per
-//!   session), an iTerm2 or Sixel image drawn over blank cells with the
-//!   cursor saved and restored, block cells, or the fallback.
-//! - For `LiveCoordinator` and the interactive painter,
-//!   [`MicroGraphics::source`] is a [`PlacementSource`]: it swaps fallback
-//!   cells for the mode's cells before a frame is built, and reports iTerm2
-//!   and Sixel images (and Kitty uploads) as placements for the graphics side
-//!   channel, so diffs stay exact.
-//! - Every renderer checks [`Console::is_terminal`] at render time: an
-//!   export or a capture keeps the fallback.
-//!
-//! # Two rows (#711)
-//!
-//! An asset two rows high is drawn only when both its rows are in the
-//! output, the second right below the first (see [`crate::rows`]), and
-//! always over both: Kitty prints row 0 of its Unicode placeholders on the
-//! first row and row 1 on the second, for one image placed over `cols × 2`
-//! cells; iTerm2 and Sixel draw one image of the whole cell box (Sixel's
-//! `2 × cell height` pixels high) from the second row, once both rows' blank
-//! cells are on the screen, moving the cursor up to the first row to draw
-//! and back after; half-blocks draw two pixel rows per cell row, four for
-//! the asset; and the fallback is the emoji or text on the first row with
-//! blanks below. Animated two-row assets play as one-row ones do.
-//!
-//! # Fallback (#577)
-//!
-//! Where no protocol draws, an asset shows its emoji or text; failing both,
-//! a half-block rendering of its image at exactly its cells (when the
-//! terminal has colour); failing that, its alt text. `RICH_MICRO=blocks`
-//! puts the block rendering first.
-//!
-//! # Animation (#572)
-//!
-//! Frames are resampled to the cell size, deduplicated and rate-limited
-//! under the package's memory limits. Kitty (its frame protocol) and iTerm2
-//! (an animated GIF) play them themselves; Sixel and blocks show the frame
-//! the clock is on, like a spinner, whenever the view is redrawn, and the
-//! source tells an event loop when the next frame is due.
-//! `RICH_A11Y=reduced-motion` and `RICH_ANIMATION=0` show the still frame.
-//!
-//! ```no_run
-//! use std::sync::Arc;
-//! use rich::Console;
-//! use rich_micro::{render_markup, FallbackPreference, Layer, MicroAsset, MicroGraphics, MicroRegistry};
-//!
-//! let mut registry = MicroRegistry::new();
-//! registry.add(Layer::Inline, MicroAsset::new("ship", "rocket")?.with_emoji("🚀")?)?;
-//! let registry = Arc::new(registry);
-//!
-//! // Detects the terminal once: Kitty, iTerm2, Sixel, blocks or text.
-//! let graphics = MicroGraphics::detect(Arc::clone(&registry));
-//! let console = Console::new();
-//! let (text, _) = render_markup(&console, "Deploying :micro:ship:", &registry, FallbackPreference::Emoji);
-//! console.print(&graphics.view(text));
-//! # Ok::<(), rich_micro::MicroError>(())
-//! ```
+//! The public documentation is in the crate docs, [Drawing on a terminal](crate#drawing-on-a-terminal).
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
@@ -86,15 +14,16 @@ use rich_ext::frame::{Frame, Graphic, Placement as FramePlacement, PlacementSour
 use rich_ext::graphics::GraphicsEnvironment;
 
 use crate::cache::{ImageCache, Prepared, user_cache_dir};
+use crate::limits::PackageLimits;
 use crate::model::MicroAsset;
-use crate::package::Limits;
 use crate::registry::MicroRegistry;
 use crate::render::{
-    FallbackPreference, MicroMeta, MicroRenderer, MicroView, PAD_CELL, Placement, fallback_row,
+    FallbackPreference, MicroMeta, MicroPlacement, MicroRenderer, MicroView, PAD_CELL, fallback_row,
 };
 
 /// How micro assets are drawn on one terminal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum MicroMode {
     /// Kitty's graphics protocol, with Unicode placeholders.
     Kitty,
@@ -146,6 +75,7 @@ impl fmt::Display for MicroMode {
 
 /// What [`select`] chose, and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Selection {
     /// The mode chosen.
     pub mode: MicroMode,
@@ -208,8 +138,8 @@ impl Selection {
 }
 
 /// Choose how to draw micro assets on the terminal `environment`
-/// describes, reading `RICH_MICRO` from `env`. See the [module
-/// docs](self).
+/// describes, reading `RICH_MICRO` from `env`. See the [crate
+/// docs](crate#drawing-on-a-terminal).
 pub fn select(environment: &GraphicsEnvironment, env: &dyn Environment) -> Selection {
     let cell = environment.cell_pixels.value;
     let color_system = environment.color.color_system();
@@ -292,7 +222,7 @@ struct KittyState {
 struct Inner {
     registry: Arc<MicroRegistry>,
     selection: Selection,
-    limits: Limits,
+    limits: PackageLimits,
     cache: Mutex<ImageCache>,
     kitty: Mutex<KittyState>,
     clock: Clock,
@@ -310,7 +240,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// One terminal's micro-asset drawing state. Cheap to clone: clones share
-/// it. See the [module docs](self).
+/// it. See the [crate docs](crate#drawing-on-a-terminal).
 #[derive(Clone)]
 pub struct MicroGraphics {
     inner: Arc<Inner>,
@@ -337,7 +267,7 @@ impl MicroGraphics {
             inner: Arc::new(Inner {
                 registry,
                 selection,
-                limits: Limits::default(),
+                limits: PackageLimits::default(),
                 cache: Mutex::new(ImageCache::new(ImageCache::DEFAULT_BUDGET, None)),
                 kitty: Mutex::new(KittyState::default()),
                 clock: Arc::new(move || started.elapsed()),
@@ -352,7 +282,7 @@ impl MicroGraphics {
     /// directory.
     pub fn detect(registry: Arc<MicroRegistry>) -> MicroGraphics {
         let selection = select(&GraphicsEnvironment::system(), &SystemEnvironment);
-        MicroGraphics::new(registry, selection).with_disk_cache(user_cache_dir())
+        MicroGraphics::new(registry, selection).disk_cache(user_cache_dir())
     }
 
     fn rebuild(self, change: impl FnOnce(&mut Inner)) -> MicroGraphics {
@@ -371,7 +301,7 @@ impl MicroGraphics {
     /// Cache optimised images in `dir` (or not, with `None`). Only before
     /// the state is shared.
     #[must_use]
-    pub fn with_disk_cache(self, dir: Option<std::path::PathBuf>) -> MicroGraphics {
+    pub fn disk_cache(self, dir: Option<std::path::PathBuf>) -> MicroGraphics {
         self.rebuild(|inner| {
             let budget = ImageCache::DEFAULT_BUDGET;
             inner.cache = Mutex::new(ImageCache::new(budget, dir));
@@ -380,21 +310,21 @@ impl MicroGraphics {
 
     /// Read packages under `limits`. Only before the state is shared.
     #[must_use]
-    pub fn with_limits(self, limits: Limits) -> MicroGraphics {
+    pub fn limits(self, limits: PackageLimits) -> MicroGraphics {
         self.rebuild(|inner| inner.limits = limits)
     }
 
     /// Bound the in-memory image cache to `bytes`. Only before the state is
     /// shared.
     #[must_use]
-    pub fn with_cache_budget(self, bytes: usize) -> MicroGraphics {
+    pub fn cache_budget(self, bytes: usize) -> MicroGraphics {
         self.rebuild(|inner| inner.cache = Mutex::new(ImageCache::new(bytes, None)))
     }
 
     /// Drive animation from `clock` (time since start) instead of the wall
     /// clock. Only before the state is shared.
     #[must_use]
-    pub fn with_clock(self, clock: impl Fn() -> Duration + Send + Sync + 'static) -> MicroGraphics {
+    pub fn clock(self, clock: impl Fn() -> Duration + Send + Sync + 'static) -> MicroGraphics {
         self.rebuild(|inner| inner.clock = Arc::new(clock))
     }
 
@@ -408,7 +338,7 @@ impl MicroGraphics {
         &self.inner.registry
     }
 
-    /// A renderer for printing: see the [module docs](self).
+    /// A renderer for printing: see the [crate docs](crate#drawing-on-a-terminal).
     pub fn renderer(&self) -> Arc<dyn MicroRenderer> {
         Arc::new(ModeRenderer {
             inner: Arc::clone(&self.inner),
@@ -422,7 +352,7 @@ impl MicroGraphics {
     }
 
     /// The graphics source for `LiveCoordinator` and the interactive
-    /// painter: see the [module docs](self).
+    /// painter: see the [crate docs](crate#drawing-on-a-terminal).
     pub fn source(&self) -> Arc<dyn PlacementSource> {
         Arc::new(Source {
             inner: Arc::clone(&self.inner),
@@ -605,7 +535,7 @@ impl Inner {
 
     /// Cells for `placement` (one row of its asset) in this mode, and the
     /// escapes to write before and after them when printing inline.
-    fn draw(&self, placement: &Placement<'_>, inline: bool) -> Option<Drawn> {
+    fn draw(&self, placement: &MicroPlacement<'_>, inline: bool) -> Option<Drawn> {
         let style = placement.style.as_ref();
         let asset = placement.asset;
         let row = placement.meta.row;
@@ -787,7 +717,7 @@ impl MicroRenderer for ModeRenderer {
         self.inner.selection.mode.name()
     }
 
-    fn render(&self, placement: &Placement<'_>, console: &Console) -> Option<Vec<Segment>> {
+    fn render(&self, placement: &MicroPlacement<'_>, console: &Console) -> Option<Vec<Segment>> {
         // An export, a capture or a pipe keeps the fallback.
         if !console.is_terminal() {
             return None;

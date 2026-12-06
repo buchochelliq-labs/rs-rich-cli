@@ -1,7 +1,7 @@
 //! The built-in library (#581), compiled in: the packs under
 //! `crates/rich-micro/builtin/`, drawn for this project by
 //! `examples/gen_builtin.rs` and read through the same package reader, under
-//! the same [`Limits`](crate::Limits) as any other pack.
+//! the same [`PackageLimits`] as any other pack.
 //!
 //! | Pack | Assets |
 //! |---|---|
@@ -16,8 +16,9 @@
 //! confused with `:star:`).
 
 use crate::error::MicroError;
+use crate::limits::PackageLimits;
 use crate::model::Layer;
-use crate::package::{Limits, Pack, load_embedded_pack};
+use crate::package::{Pack, load_embedded_pack};
 
 /// Every file of the built-in library: `(path under builtin/, bytes)`.
 static FILES: &[(&str, &[u8])] = include!("../builtin/files.rs");
@@ -48,7 +49,7 @@ pub fn files() -> impl Iterator<Item = &'static str> {
 /// Each is `Ok` with its assets, or the error that rejected it; a package
 /// that fails is in its pack's `rejected`.
 pub fn packs(layer: Layer) -> Vec<Result<Pack, MicroError>> {
-    let limits = Limits::default();
+    let limits = PackageLimits::default();
     PACKS
         .iter()
         .map(|pack| load_embedded_pack(pack, layer, &limits))

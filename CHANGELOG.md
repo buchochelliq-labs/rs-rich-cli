@@ -764,6 +764,66 @@ before: no built-in asset, fixture or guide screenshot changed.
 
 **Fuzzing:** `micro_package`, `micro_image` and `micro_markup` targets.
 
+### rs-rich-micro: the 0.1.0 API review, API shape (#955)
+
+The maintainer's decisions of 2026-12-06 on rs-rich-micro, items 8, 13–15
+and 17–26, after the formats change. Assets draw as before: no built-in
+asset, fixture, tape or guide screenshot changed. Error messages are
+worded differently in places (their wording is not part of the promise).
+
+**One path per type** (items 14, 15 and 25):
+
+- The modules for the model, registry, markup, rendering, rows, graphics,
+  errors and names are private: their items are at the crate root.
+  `package`, `pipeline`, `create`, `cache` and `builtin` stay public as
+  namespaces; `Pack`, `ImageCache` and `Prepared` are only there.
+  `image::sniff`, `package::safe_relative`, `name::check_name` and
+  `create::package_files` are crate-private.
+- `MicroAsset::with_variants` and `with_origin` are crate-private: an
+  asset's images and origin come only from a package or the registry.
+- Renames: `Limits` → `PackageLimits` (at the root only), `Placement` →
+  `MicroPlacement`, `Diagnostic`/`DiagnosticKind` →
+  `MarkupDiagnostic`/`MarkupDiagnosticKind`, `MicroGraphics::with_disk_cache`
+  /`with_limits`/`with_cache_budget`/`with_clock` → `disk_cache`/`limits`/
+  `cache_budget`/`clock`, `MicroRoots::trust_project` → `project_trusted`
+  (rs-rich-py's `trust_project=` keyword stays).
+
+**Shape** (items 17, 18 and 20–22):
+
+- Every public enum is `#[non_exhaustive]`; `Layer::ALL` is a
+  `&'static [Layer]`.
+- `PackageLimits`, `Pipeline`, `MicroRoots` and `FallbackRenderer` are
+  `#[non_exhaustive]` option structs with `Default` and setters named after
+  their fields; `PackageSpec` keeps `new` and its setters; `Magnified::new`
+  and `raster()`. The records the crate makes are `#[non_exhaustive]` with
+  readable fields. `MicroAsset::emoji()` and `text()`.
+- `MicroExt` is sealed; `MicroRenderer` stays open. Every public type is
+  `Send + Sync` (`tests/auto_traits.rs`); `MarkdownView` and `MicroView`
+  implement `Debug`.
+
+**Errors and the load report** (items 8 and 19):
+
+- `MicroError` has typed payloads: `Io { path, source }`, `Image { path,
+  source: ImageError }`, `Limit { path, limit: LimitKind, value, max }`,
+  `Manifest { path, problem: ManifestProblem }`, `UnsafePath { path, reason:
+  UnsafePathReason }`, `UnsupportedSchema { path, found, supported }` and
+  `NeedsNewerReader { path, key, value }`, with `source()`. It is `Clone`
+  but no longer `PartialEq`.
+- `Collision` names the kept and dropped claims' `Origin`s and assets and
+  whether the loser was an alias; `Pack::rejected` holds `RejectedPackage`
+  records; `LoadWarning` carries a `LoadWarningKind` (`IgnoredKeys`).
+
+**Selection** (item 13): `select` stays on rs-rich-ext's
+`GraphicsEnvironment`; a test checks it names the same protocol as
+rs-rich-plugin-api's `TargetCapabilities` on the shared detection table.
+
+**Documentation** (items 23 and 24): `#![deny(missing_docs)]`; crate-doc
+sections for the registry, markup grammar, placeholders, two-row assets,
+drawing, features (none), types and traits, format and the in-process
+protocol; runnable examples (the drawing one no longer `no_run`); the
+README compiled as doctests; docs.rs builds with `--cfg docsrs`. The
+markup fuzz target also drives `PreparedMarkup` and `PreparedMarkdown`.
+
 ### rs-rich-acp: the 0.1.0 API review (#960)
 
 The maintainer's decisions of 2026-12-06 on rs-rich-acp's public API, all

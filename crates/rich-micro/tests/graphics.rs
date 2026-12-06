@@ -13,7 +13,7 @@ use rich_ext::frame::Frame;
 use rich_ext::graphics::GraphicsEnvironment;
 use rich_micro::package::load_package;
 use rich_micro::{
-    FallbackPreference, Layer, Limits, MicroGraphics, MicroMode, MicroRegistry, Selection,
+    FallbackPreference, Layer, MicroGraphics, MicroMode, MicroRegistry, PackageLimits, Selection,
     render_markup, select,
 };
 
@@ -23,7 +23,7 @@ fn registry() -> Arc<MicroRegistry> {
     let mut registry = MicroRegistry::new();
     for name in ["check", "dot", "spark"] {
         let path = common::fixtures().join(format!("builtin/{name}.richmicro"));
-        let asset = load_package(&path, Layer::Inline, &Limits::default()).expect("fixture");
+        let asset = load_package(&path, Layer::Inline, &PackageLimits::default()).expect("fixture");
         registry.add(Layer::Inline, asset).expect("adds");
     }
     Arc::new(registry)
@@ -82,6 +82,61 @@ fn render_line(console: &Console, renderable: &dyn Renderable) -> Vec<Segment> {
 
 fn selected(env: MapEnvironment) -> Selection {
     select(&GraphicsEnvironment::detect(&env), &env)
+}
+
+/// rs-rich-ext's graphics detection table, which its detector and
+/// rs-rich-art's fallback are checked against too.
+const DETECTION: &str = include_str!("../../rich-ext/tests/fixtures/graphics_detection.tsv");
+
+/// `select` reads rs-rich-ext's `GraphicsEnvironment` (it carries a reason
+/// for each answer, which `rich doctor` prints); a console with a render
+/// environment answers through plugin-api's `TargetCapabilities`. Both come
+/// from one detector, so on every row of the shared table they name the
+/// same protocol: a console and micro assets draw with the same one
+/// (#955 item 13).
+#[test]
+fn selection_agrees_with_target_capabilities_on_the_shared_table() {
+    use rich_ext::capabilities::Capabilities;
+    use rich_ext::environment::Support;
+    let mut rows = 0;
+    for line in DETECTION
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+    {
+        let columns: Vec<&str> = line.split('\t').collect();
+        let [tty, vars, ..] = columns[..] else {
+            panic!("bad row {line:?}");
+        };
+        let mut env = if tty == "yes" {
+            MapEnvironment::tty()
+        } else {
+            MapEnvironment::new()
+        };
+        // A known cell size, so Sixel is not ruled out for want of one.
+        env = env.var("COLORTERM", "truecolor").cell_pixels(9, 18);
+        for pair in vars.split(' ').filter(|p| *p != "-") {
+            let (name, value) = pair.split_once('=').expect("NAME=value");
+            env = env.var(name, value);
+        }
+        let caps = Capabilities::detect(&env).to_target_capabilities();
+        let supported = |support: Support| support != Support::Unsupported;
+        let expected = if tty != "yes" {
+            None
+        } else if supported(caps.kitty) {
+            Some(MicroMode::Kitty)
+        } else if supported(caps.iterm) {
+            Some(MicroMode::Iterm)
+        } else if supported(caps.sixel) {
+            Some(MicroMode::Sixel)
+        } else {
+            None
+        };
+        let mode = selected(env).mode;
+        let drawn = mode.is_graphics().then_some(mode);
+        assert_eq!(drawn, expected, "{line}");
+        rows += 1;
+    }
+    assert!(rows > 30, "the table has {rows} rows");
 }
 
 #[test]
@@ -196,7 +251,7 @@ fn text_mode_on_a_terminal_is_the_fallback() {
 fn blocks_draw_an_asset_without_emoji_or_text_and_keep_its_width() {
     let mut registry = (*registry()).clone();
     let path = common::fixtures().join("builtin/check.richmicro");
-    let bare = load_package(&path, Layer::Inline, &Limits::default()).unwrap();
+    let bare = load_package(&path, Layer::Inline, &PackageLimits::default()).unwrap();
     // The same image under another name, with only alt text to fall back on.
     let manifest = std::fs::read_to_string(path.join("manifest.json")).unwrap();
     let dir = tempfile::tempdir().unwrap();
@@ -211,7 +266,7 @@ fn blocks_draw_an_asset_without_emoji_or_text_and_keep_its_width() {
     registry
         .add(
             Layer::Inline,
-            load_package(&copy, Layer::Inline, &Limits::default()).unwrap(),
+            load_package(&copy, Layer::Inline, &PackageLimits::default()).unwrap(),
         )
         .unwrap();
     drop(bare);
@@ -303,7 +358,7 @@ fn kitty_placeholders_come_after_markup_substitution_and_are_never_reparsed() {
     assert!(
         diagnostics
             .iter()
-            .any(|d| d.kind == rich_micro::DiagnosticKind::Reserved)
+            .any(|d| d.kind == rich_micro::MarkupDiagnosticKind::Reserved)
     );
     assert!(again.plain().contains(rich_art::kitty::PLACEHOLDER));
 }
@@ -444,7 +499,7 @@ fn animation_is_time_indexed_and_stops_with_reduced_motion() {
         Arc::clone(&registry),
         Selection::forced(MicroMode::Sixel, CellPixels::new(8, 16)).animate(true),
     )
-    .with_clock(move || Duration::from_millis(at.load(Ordering::SeqCst)));
+    .clock(move || Duration::from_millis(at.load(Ordering::SeqCst)));
     let source = graphics.source();
     let console = terminal(40);
     let text = text(&console, &registry, ":micro:fun/spark:");
@@ -520,7 +575,7 @@ fn iterm_animates_with_a_gif() {
 fn images_are_cached_in_memory_and_on_disk() {
     let registry = registry();
     let dir = tempfile::tempdir().unwrap();
-    let graphics = graphics(MicroMode::Iterm).with_disk_cache(Some(dir.path().to_path_buf()));
+    let graphics = graphics(MicroMode::Iterm).disk_cache(Some(dir.path().to_path_buf()));
     let console = terminal(40);
     let text = text(&console, &registry, ":micro:check: :micro:dot:");
     let first = print(&console, &graphics.view(By(&text)));
@@ -544,7 +599,7 @@ fn images_are_cached_in_memory_and_on_disk() {
         Arc::clone(&registry),
         Selection::forced(MicroMode::Iterm, CellPixels::new(8, 16)),
     )
-    .with_disk_cache(Some(dir.path().to_path_buf()));
+    .disk_cache(Some(dir.path().to_path_buf()));
     assert_eq!(print(&console, &again.view(By(&text))), first);
     // A tiny budget keeps the cache bounded.
     let tight = graphics_with_budget(&registry, 1);
@@ -561,5 +616,5 @@ fn graphics_with_budget(registry: &Arc<MicroRegistry>, bytes: usize) -> MicroGra
         Arc::clone(registry),
         Selection::forced(MicroMode::Iterm, CellPixels::new(8, 16)),
     )
-    .with_cache_budget(bytes)
+    .cache_budget(bytes)
 }

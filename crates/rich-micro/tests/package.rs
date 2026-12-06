@@ -5,11 +5,11 @@ mod common;
 
 use common::*;
 use rich_micro::package::{Loaded, load, load_pack, load_package};
-use rich_micro::{AssetKind, ImageFormat, Layer, Limits, MicroError, PackageLocation};
+use rich_micro::{AssetKind, ImageFormat, Layer, MicroError, PackageLimits, PackageLocation};
 use serde_json::json;
 
-fn limits() -> Limits {
-    Limits::default()
+fn limits() -> PackageLimits {
+    PackageLimits::default()
 }
 
 #[test]
@@ -110,7 +110,7 @@ fn malformed_manifests() {
         (with("size", json!("9x1")), "needs a newer reader"),
         (with("size", json!("9999x1")), "write columns x rows"),
         (with("size", json!("2x0")), "at least 1"),
-        (with("size", json!(2)), "size must be"),
+        (with("size", json!(2)), "\"size\" must be"),
         (
             with("fallback", json!({"text": "TOOLONG"})),
             "must fit 2 columns",
@@ -118,7 +118,7 @@ fn malformed_manifests() {
         (with("fallback", json!({"text": "a b"})), "whitespace"),
         (
             with("kind", json!("moving")),
-            "kind \"moving\" is not \"static\" or \"animated\"; the package needs a newer reader",
+            "kind \"moving\" is not one this release reads; the package needs a newer reader",
         ),
         (
             with("kind", json!("animated")),
@@ -196,8 +196,8 @@ fn a_newer_value_refuses_only_its_package() {
     assert_eq!(loaded.assets.len(), 1);
     assert_eq!(loaded.rejected.len(), 1);
     assert!(matches!(
-        loaded.rejected[0].1,
-        MicroError::NeedsNewerReader(_)
+        loaded.rejected[0].error,
+        MicroError::NeedsNewerReader { .. }
     ));
     // A pack index of a newer schema refuses the pack.
     std::fs::write(
@@ -214,7 +214,7 @@ fn a_newer_value_refuses_only_its_package() {
 #[test]
 fn images_are_checked_by_header() {
     let error = rejects(manifest("ok"), &[("static.png", b"not an image".to_vec())]);
-    assert!(matches!(error, MicroError::Image(_)), "{error}");
+    assert!(matches!(error, MicroError::Image { .. }), "{error}");
     // A still PNG is not an animation, and an animation is not a static image.
     let mut m = manifest("ok");
     m["animation"] = json!("a.png");
@@ -228,8 +228,18 @@ fn images_are_checked_by_header() {
 fn hostile_dimensions_frames_and_decoded_size() {
     // A decompression bomb by its header: a 20000x20000 PNG of a few bytes.
     let error = rejects(manifest("ok"), &[("static.png", png(20_000, 20_000))]);
-    assert!(matches!(error, MicroError::Limit(_)), "{error}");
-    assert!(error.to_string().contains("20000x20000"), "{error}");
+    assert!(
+        matches!(
+            error,
+            MicroError::Limit {
+                limit: rich_micro::LimitKind::Dimension,
+                value: Some(20_000),
+                max: 256,
+                ..
+            }
+        ),
+        "{error}"
+    );
 
     let mut m = manifest("ok");
     m["animation"] = json!("a.gif");
@@ -263,16 +273,14 @@ fn hostile_dimensions_frames_and_decoded_size() {
 #[test]
 fn oversized_files_and_manifests() {
     let dir = tempfile::tempdir().unwrap();
-    let tight = Limits {
-        max_file_bytes: 1000,
-        max_manifest_bytes: 100,
-        ..Limits::default()
-    };
+    let tight = PackageLimits::default()
+        .max_file_bytes(1000)
+        .max_manifest_bytes(100);
     let mut big = png(16, 16);
     big.resize(5000, 0);
     package_dir(dir.path(), &manifest("ok"), &[("static.png", big)]);
     let error = load_package(dir.path(), Layer::User, &tight).unwrap_err();
-    assert!(matches!(error, MicroError::Limit(_)), "{error}");
+    assert!(matches!(error, MicroError::Limit { .. }), "{error}");
 
     let mut m = manifest("ok");
     m["author"] = json!("x".repeat(200));
@@ -284,7 +292,7 @@ fn oversized_files_and_manifests() {
     );
 }
 
-fn zip_rejects(entries: &[Entry<'_>], limits: &Limits) -> MicroError {
+fn zip_rejects(entries: &[Entry<'_>], limits: &PackageLimits) -> MicroError {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("hostile.richmicro");
     zip(&path, entries);
@@ -304,7 +312,7 @@ fn zip_slip_absolute_and_links_are_refused() {
     ] {
         let error = zip_rejects(&[m(), image(), Entry::File(name, vec![1])], &limits());
         assert!(
-            matches!(error, MicroError::UnsafePath(_)),
+            matches!(error, MicroError::UnsafePath { .. }),
             "{name}: {error}"
         );
         assert!(error.to_string().contains(why), "{name}: {error}");
@@ -334,16 +342,13 @@ fn zip_bombs_and_entry_counts() {
         ],
         &limits(),
     );
-    assert!(matches!(error, MicroError::Limit(_)), "{error}");
+    assert!(matches!(error, MicroError::Limit { .. }), "{error}");
 
     // Many entries.
     let names: Vec<String> = (0..20).map(|i| format!("x{i}")).collect();
     let mut entries = vec![m(), Entry::File("static.png", png(16, 16))];
     entries.extend(names.iter().map(|n| Entry::File(n, vec![0])));
-    let few = Limits {
-        max_entries: 10,
-        ..Limits::default()
-    };
+    let few = PackageLimits::default().max_entries(10);
     let error = zip_rejects(&entries, &few);
     assert!(
         error.to_string().contains("more than 10 entries"),
@@ -351,10 +356,7 @@ fn zip_bombs_and_entry_counts() {
     );
 
     // The archive itself.
-    let small = Limits {
-        max_archive_bytes: 100,
-        ..Limits::default()
-    };
+    let small = PackageLimits::default().max_archive_bytes(100);
     let error = zip_rejects(&[m(), Entry::File("static.png", png(16, 16))], &small);
     assert!(
         error.to_string().contains("larger than 100 bytes"),
@@ -362,12 +364,9 @@ fn zip_bombs_and_entry_counts() {
     );
 
     // Total uncompressed bytes read from one archive.
-    let total = Limits {
-        max_total_bytes: 150,
-        ..Limits::default()
-    };
+    let total = PackageLimits::default().max_total_bytes(150);
     let error = zip_rejects(&[m(), Entry::File("static.png", png(16, 16))], &total);
-    assert!(matches!(error, MicroError::Limit(_)), "{error}");
+    assert!(matches!(error, MicroError::Limit { .. }), "{error}");
 
     // Not a zip at all.
     let dir = tempfile::tempdir().unwrap();
@@ -386,7 +385,7 @@ fn directory_links_out_of_the_package_are_refused() {
     package_dir(&package, &manifest("ok"), &[]);
     std::os::unix::fs::symlink(&outside, package.join("static.png")).unwrap();
     let error = load_package(&package, Layer::User, &limits()).unwrap_err();
-    assert!(matches!(error, MicroError::UnsafePath(_)), "{error}");
+    assert!(matches!(error, MicroError::UnsafePath { .. }), "{error}");
 
     // A link that stays inside is fine.
     std::fs::remove_file(package.join("static.png")).unwrap();
@@ -431,9 +430,12 @@ fn packs_from_directories_and_archives() {
             .iter()
             .all(|a| a.origin().pack.as_deref() == Some("status"))
     );
-    let rejected: Vec<&str> = loaded.rejected.iter().map(|(p, _)| p.as_str()).collect();
+    let rejected: Vec<&str> = loaded.rejected.iter().map(|r| r.path.as_str()).collect();
     assert_eq!(rejected, ["bad", "../escape", "missing"]);
-    assert!(matches!(loaded.rejected[1].1, MicroError::UnsafePath(_)));
+    assert!(matches!(
+        loaded.rejected[1].error,
+        MicroError::UnsafePath { .. }
+    ));
 
     // The same pack as one archive, packages as folders.
     let archive = dir.path().join("status.zip");
@@ -458,7 +460,7 @@ fn packs_from_directories_and_archives() {
             let image = asset.variants().static_image.clone().unwrap();
             assert_eq!(asset.read_variant(&image, &limits()).unwrap(), png(16, 16));
         }
-        Loaded::Package(_) => panic!("expected a pack"),
+        _ => panic!("expected a pack"),
     }
 
     // A bad pack index.
@@ -498,7 +500,7 @@ fn control_characters_in_manifest_and_pack_strings_are_refused() {
     let mut m = manifest("ok");
     m["static"] = json!("s\u{1b}[2J.png");
     let error = rejects(m, &[("s\u{1b}[2J.png", png(16, 16))]);
-    assert!(matches!(error, MicroError::UnsafePath(_)), "{error}");
+    assert!(matches!(error, MicroError::UnsafePath { .. }), "{error}");
 
     let dir = tempfile::tempdir().unwrap();
     let pack = dir.path().join("evil");
@@ -520,7 +522,7 @@ fn control_characters_in_manifest_and_pack_strings_are_refused() {
     let loaded = load_pack(&pack, Layer::User, &limits()).unwrap();
     assert_eq!(loaded.assets.len(), 1);
     assert!(
-        matches!(loaded.rejected[0].1, MicroError::UnsafePath(_)),
+        matches!(loaded.rejected[0].error, MicroError::UnsafePath { .. }),
         "{:?}",
         loaded.rejected
     );
@@ -537,7 +539,7 @@ fn package_files_are_checked_again_when_read_to_draw() {
     // Larger than the limits since it was loaded.
     std::fs::write(&file, png(20_000, 20_000)).unwrap();
     let error = asset.read_variant(&image, &limits()).unwrap_err();
-    assert!(matches!(error, MicroError::Limit(_)), "{error}");
+    assert!(matches!(error, MicroError::Limit { .. }), "{error}");
     // Another format since it was loaded.
     std::fs::write(&file, gif(16, 16, 1)).unwrap();
     let error = asset.read_variant(&image, &limits()).unwrap_err();
@@ -549,7 +551,7 @@ fn package_files_are_checked_again_when_read_to_draw() {
     std::fs::write(&file, b"\xff\xd8\xff\xe0 a JPEG").unwrap();
     assert!(matches!(
         asset.read_variant(&image, &limits()),
-        Err(MicroError::Image(_))
+        Err(MicroError::Image { .. })
     ));
 }
 
@@ -615,7 +617,7 @@ fn text_refuses_format_characters_too() {
     m["static"] = json!("s\u{202e}gnp.png");
     assert!(matches!(
         rejects(m, &[("s\u{202e}gnp.png", png(16, 16))]),
-        MicroError::UnsafePath(_)
+        MicroError::UnsafePath { .. }
     ));
 }
 
@@ -646,10 +648,7 @@ fn errors_and_records_show_controls_and_keep_the_raw_text() {
     )
     .unwrap();
     let (_, report) = rich_micro::MicroRegistry::load(
-        &rich_micro::MicroRoots {
-            user: Some(dir.path().to_path_buf()),
-            ..rich_micro::MicroRoots::default()
-        },
+        &rich_micro::MicroRoots::default().user(Some(dir.path().to_path_buf())),
         &limits(),
     );
     let rejected = &report.rejected[0];
@@ -663,11 +662,13 @@ fn errors_and_records_show_controls_and_keep_the_raw_text() {
     }
     assert!(rejected.to_string().contains("\\u{202E}"));
 
-    // An error naming a file shows its name's controls, and keeps the raw
-    // path in its message field.
-    let error = MicroError::Io(format!("{evil}: no such file"));
-    assert!(!error.to_string().contains('\u{1b}'));
-    assert!(matches!(&error, MicroError::Io(raw) if raw.contains('\u{1b}')));
+    // The error naming the entry shows its controls, and keeps the raw path
+    // in its typed field.
+    assert!(
+        matches!(&rejected.error, MicroError::UnsafePath { path, .. } if path == evil),
+        "{:?}",
+        rejected.error
+    );
 }
 
 #[test]
@@ -685,10 +686,7 @@ fn directory_packages_and_layers_are_bounded_in_all() {
     }
     let files: Vec<(&str, Vec<u8>)> = files.iter().map(|(n, b)| (n.as_str(), b.clone())).collect();
     package_dir(dir.path(), &m, &files);
-    let tight = Limits {
-        max_total_bytes: 4000,
-        ..Limits::default()
-    };
+    let tight = PackageLimits::default().max_total_bytes(4000);
     let error = load_package(dir.path(), Layer::User, &tight).unwrap_err();
     assert!(
         error.to_string().contains("more than 4000 bytes"),
@@ -701,10 +699,7 @@ fn directory_packages_and_layers_are_bounded_in_all() {
     for i in 0..5 {
         simple_package(&layer.path().join(format!("p{i}")), &format!("p{i}"));
     }
-    let few = Limits {
-        max_layer_packages: 3,
-        ..Limits::default()
-    };
+    let few = PackageLimits::default().max_layer_packages(3);
     let mut registry = rich_micro::MicroRegistry::new();
     let mut report = rich_micro::LoadReport::default();
     registry.load_dir(Layer::User, layer.path(), &few, &mut report);
@@ -712,10 +707,7 @@ fn directory_packages_and_layers_are_bounded_in_all() {
     assert_eq!(report.rejected.len(), 1);
     assert!(report.rejected[0].error.to_string().contains("more than 3"));
 
-    let small = Limits {
-        max_layer_bytes: 400,
-        ..Limits::default()
-    };
+    let small = PackageLimits::default().max_layer_bytes(400);
     let mut registry = rich_micro::MicroRegistry::new();
     let mut report = rich_micro::LoadReport::default();
     registry.load_dir(Layer::User, layer.path(), &small, &mut report);
@@ -741,7 +733,7 @@ fn the_default_entry_limit_holds_a_large_pack_and_no_more() {
     // The manifest names a missing image: what matters is that the archive
     // is opened, not refused for its size.
     let error = zip_rejects(&entries, &limits());
-    assert!(!matches!(error, MicroError::Limit(_)), "{error}");
+    assert!(!matches!(error, MicroError::Limit { .. }), "{error}");
     let more = "f/extra".to_string();
     entries.push(Entry::File(&more, Vec::new()));
     let error = zip_rejects(&entries, &limits());

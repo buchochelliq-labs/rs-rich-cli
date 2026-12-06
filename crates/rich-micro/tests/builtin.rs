@@ -77,8 +77,8 @@ fn no_builtin_name_is_an_emoji_code_or_a_logo() {
 #[test]
 fn builtin_images_draw_through_the_cache() {
     let registry = MicroRegistry::builtin();
-    let mut cache = rich_micro::ImageCache::new(1 << 20, None);
-    let limits = rich_micro::Limits::default();
+    let mut cache = rich_micro::cache::ImageCache::new(1 << 20, None);
+    let limits = rich_micro::PackageLimits::default();
     for asset in registry.layer(Layer::BuiltIn) {
         let prepared = cache
             .prepare(

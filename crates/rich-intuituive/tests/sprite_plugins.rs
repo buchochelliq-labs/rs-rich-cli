@@ -104,13 +104,13 @@ mod micro {
     use intuituive::micro_sprite::{micro_pixels, micro_sprite};
     use intuituive::prelude::*;
     use intuituive::sprite::{Placed, stage};
-    use rich_micro::{Limits, MicroAsset, MicroRegistry};
+    use rich_micro::{MicroAsset, MicroRegistry, PackageLimits};
 
     #[test]
     fn a_built_in_micro_asset_is_a_sprite_of_its_cells() {
         let registry = MicroRegistry::builtin();
         let loading = registry.require("status/loading").unwrap().clone();
-        let pixels = micro_pixels(&loading, &Limits::default())
+        let pixels = micro_pixels(&loading, &PackageLimits::default())
             .unwrap()
             .expect("the built-in asset has images");
         assert_eq!(

@@ -4,7 +4,7 @@
 //! [`write_package`] writes `manifest.json`, `static.png` and, for an
 //! animation, `animation.gif`, as a package directory or a `.richmicro` zip
 //! archive, then reads what it wrote back through the package reader under
-//! the default [`Limits`], so a package it returns is one the registry
+//! the default [`PackageLimits`], so a package it returns is one the registry
 //! accepts.
 //!
 //! ```
@@ -29,12 +29,14 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value, json};
 
 use crate::error::MicroError;
+use crate::limits::PackageLimits;
 use crate::model::{Layer, MicroAsset};
-use crate::package::{self, Limits, MANIFEST, SCHEMA_VERSION};
+use crate::package::{self, MANIFEST, SCHEMA_VERSION};
 use crate::pipeline::Processed;
 
 /// What a package says about its asset, besides its images.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PackageSpec {
     /// The asset's name.
     pub name: String,
@@ -188,13 +190,17 @@ pub const STATIC: &str = "static.png";
 /// The animation's file name in a written package.
 pub const ANIMATION: &str = "animation.gif";
 
-fn io_error(path: &Path, error: impl std::fmt::Display) -> MicroError {
-    MicroError::Io(format!("{}: {error}", path.display()))
+fn io_error(path: &Path, error: std::io::Error) -> MicroError {
+    MicroError::io(path.display(), error)
+}
+
+fn zip_error(path: &Path, error: zip::result::ZipError) -> MicroError {
+    MicroError::io(path.display(), std::io::Error::other(error))
 }
 
 /// The files of a package for `spec` and `processed`: `(name, bytes)`,
 /// manifest first.
-pub fn package_files(
+pub(crate) fn package_files(
     spec: &PackageSpec,
     processed: &Processed,
 ) -> Result<Vec<(&'static str, Vec<u8>)>, MicroError> {
@@ -212,7 +218,7 @@ pub fn package_files(
 /// Write a package for `spec` and `processed` at `dest`: a directory, or
 /// with `archive` a zip file (`dest` should then end in `.richmicro`).
 /// `dest` must not exist, not even as a dangling symbolic link. The package
-/// is read back under the default [`Limits`] and returned, in the user
+/// is read back under the default [`PackageLimits`] and returned, in the user
 /// layer; a package that would not load is removed (only ever what this call
 /// created) and its error returned.
 pub fn write_package(
@@ -222,7 +228,12 @@ pub fn write_package(
     archive: bool,
 ) -> Result<MicroAsset, MicroError> {
     let files = package_files(spec, processed)?;
-    let exists = || MicroError::Io(format!("{} already exists", dest.display()));
+    let exists = || {
+        MicroError::io(
+            dest.display(),
+            std::io::Error::new(std::io::ErrorKind::AlreadyExists, "already exists"),
+        )
+    };
     // `symlink_metadata`: a dangling link does not `exist()`, but is there.
     if std::fs::symlink_metadata(dest).is_ok() {
         return Err(exists());
@@ -248,7 +259,7 @@ pub fn write_package(
         None => write_directory(dest, &files),
     };
     let loaded =
-        written.and_then(|()| package::load_package(dest, Layer::User, &Limits::default()));
+        written.and_then(|()| package::load_package(dest, Layer::User, &PackageLimits::default()));
     if loaded.is_err() {
         remove(dest);
     }
@@ -274,10 +285,10 @@ fn write_archive(
     for (name, bytes) in files {
         writer
             .start_file(*name, options)
-            .map_err(|e| io_error(dest, e))?;
+            .map_err(|e| zip_error(dest, e))?;
         writer.write_all(bytes).map_err(|e| io_error(dest, e))?;
     }
-    writer.finish().map_err(|e| io_error(dest, e))?;
+    writer.finish().map_err(|e| zip_error(dest, e))?;
     Ok(())
 }
 

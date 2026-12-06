@@ -5,7 +5,7 @@
 //!
 //! An asset with images is read from its package and checked again
 //! ([`MicroAsset::read_variant`]), then decoded under the package profile
-//! of [`Limits`] and fitted by rs-rich-micro's
+//! of [`PackageLimits`] and fitted by rs-rich-micro's
 //! [`Pipeline::process_package_bytes`] at two pixels a cell (one across, two down), so a 2x1
 //! asset is a 2x2 pixel sprite: an animation keeps its frames and their
 //! times. An asset with no images is its fallback (the emoji or text),
@@ -23,18 +23,18 @@
 
 use rich_art::graphics::CellPixels;
 use rich_micro::pipeline::Pipeline;
-use rich_micro::{FallbackPreference, Limits, MicroAsset, MicroError, fallback_cells};
+use rich_micro::{FallbackPreference, MicroAsset, MicroError, PackageLimits, fallback_cells};
 
 use crate::pixels::{PixelSprite, rgba_pixels};
 use crate::sprite::Sprite;
 
-/// `asset` as a sprite, its images read under the default [`Limits`].
+/// `asset` as a sprite, its images read under the default [`PackageLimits`].
 pub fn micro_sprite(asset: &MicroAsset) -> Result<Sprite, MicroError> {
-    micro_sprite_with(asset, &Limits::default())
+    micro_sprite_with(asset, &PackageLimits::default())
 }
 
 /// `asset` as a sprite, its images read under `limits`.
-pub fn micro_sprite_with(asset: &MicroAsset, limits: &Limits) -> Result<Sprite, MicroError> {
+pub fn micro_sprite_with(asset: &MicroAsset, limits: &PackageLimits) -> Result<Sprite, MicroError> {
     match micro_pixels(asset, limits)? {
         Some(pixels) => Ok(Sprite::from_pixels(&pixels)),
         None => {
@@ -69,7 +69,7 @@ fn covered(pixel: [u8; 4]) -> [u8; 4] {
 /// eighth covered or more is opaque, in the colour of what covers it.
 pub fn micro_pixels(
     asset: &MicroAsset,
-    limits: &Limits,
+    limits: &PackageLimits,
 ) -> Result<Option<PixelSprite>, MicroError> {
     let mut pipeline = Pipeline::new(asset.size());
     pipeline.cell = CellPixels::new(1, 2);
