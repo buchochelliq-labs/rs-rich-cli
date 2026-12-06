@@ -9,7 +9,7 @@ use rich::measure::Measurement;
 use rich::{Console, ConsoleOptions, Renderable, Segment, Text};
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{PreviewLayout, Select, Theme};
+use crate::components::{ComponentTheme, PreviewLayout, Select};
 use crate::event::Event;
 use crate::item::{Item, Preview};
 use crate::keymap::Keymap;
@@ -72,7 +72,7 @@ impl Renderable for Themed {
 ///
 /// ```
 /// use rich::{Style, Theme};
-/// use rich_interact::components::ThemePicker;
+/// use rich_interact::ThemePicker;
 /// use rich_interact::headless::{self, Script};
 ///
 /// let mut night = Theme::new();
@@ -157,7 +157,8 @@ impl ThemePicker {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.select = self.select.theme(theme);
         self
     }
@@ -221,5 +222,11 @@ impl Component for ThemePicker {
 
     fn prompt(&mut self, io: &mut dyn LineIo) -> Result<Option<String>, NotInteractive> {
         self.select.prompt(io)
+    }
+}
+
+impl std::fmt::Debug for ThemePicker {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ThemePicker").finish_non_exhaustive()
     }
 }

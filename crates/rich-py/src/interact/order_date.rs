@@ -12,8 +12,9 @@ use pyo3::types::{PyDict, PyList, PyString};
 use pyo3::{PyTraverseError, PyVisit};
 
 use rich_interact::datetime::{Date, DateTime, Time};
+use rich_interact::item::Item as CoreItem;
 use rich_interact::{
-    DatePicker as CoreDate, DateTimePicker as CoreDateTime, Item as CoreItem, Reorder as CoreOrder,
+    DatePicker as CoreDate, DateTimePicker as CoreDateTime, Reorder as CoreOrder,
     TimePicker as CoreTime,
 };
 

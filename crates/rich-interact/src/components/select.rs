@@ -27,7 +27,7 @@ use std::time::Duration;
 use rich::Segment;
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{Theme, fit, highlight, pad, plain, question, text};
+use crate::components::{ComponentTheme, fit, highlight, pad, plain, question, text};
 use crate::event::{Button, Event, Key, KeyCode, Modifiers, Mouse, MouseKind};
 use crate::fuzzy::rank;
 use crate::item::{Action, ActionTarget, Actions, Item, TargetKind};
@@ -37,12 +37,16 @@ use crate::policy::{LineIo, NotInteractive};
 
 /// Where the preview pane goes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PreviewLayout {
     /// Beside the list from 72 columns, below it when narrower.
     #[default]
     Auto,
+    /// Beside the list, on the right.
     Right,
+    /// Below the list.
     Below,
+    /// Not shown.
     Hidden,
 }
 
@@ -106,7 +110,7 @@ pub struct Select<T> {
     multi: bool,
     preview: PreviewLayout,
     preview_height: usize,
-    theme: Theme,
+    theme: ComponentTheme,
     action: Option<String>,
     default: Option<usize>,
     /// Repaint at least this often, for previews that change by themselves.
@@ -188,6 +192,7 @@ pub struct Select<T> {
 }
 
 impl<T> Select<T> {
+    /// A Select asking `prompt`, over `items`.
     pub fn new<I, V>(prompt: impl Into<String>, items: I) -> Select<T>
     where
         I: IntoIterator<Item = V>,
@@ -205,7 +210,7 @@ impl<T> Select<T> {
             multi: false,
             preview: PreviewLayout::Auto,
             preview_height: 10,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             action: None,
             default: None,
             repaint: None,
@@ -251,6 +256,7 @@ impl<T> Select<T> {
         self
     }
 
+    /// Show the focused item's preview, laid out as `layout`.
     pub fn preview(mut self, layout: PreviewLayout) -> Self {
         self.preview = layout;
         self
@@ -262,7 +268,8 @@ impl<T> Select<T> {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }
@@ -357,6 +364,7 @@ impl<T> Select<T> {
         self.action.as_deref()
     }
 
+    /// The items, in the order given.
     pub fn items(&self) -> &[Item<T>] {
         &self.items
     }
@@ -1225,7 +1233,7 @@ impl<T> Select<T> {
             crate::kit::place(&mut lines, x, y, &boxed, Some(&dim));
             return View::new(lines);
         }
-        View::new(lines).with_cursor(0, column.min(width.saturating_sub(1)))
+        View::new(lines).cursor(0, column.min(width.saturating_sub(1)))
     }
 
     /// The keys that apply now: no marking for a single choice, and the
@@ -1366,6 +1374,7 @@ impl<T: Clone> Component for Select<T> {
 pub struct MultiSelect<T>(Select<T>);
 
 impl<T> MultiSelect<T> {
+    /// A MultiSelect asking `prompt`, over `items`.
     pub fn new<I, V>(prompt: impl Into<String>, items: I) -> MultiSelect<T>
     where
         I: IntoIterator<Item = V>,
@@ -1376,18 +1385,22 @@ impl<T> MultiSelect<T> {
         MultiSelect(select)
     }
 
+    /// Show at most `rows` rows of items.
     pub fn height(self, rows: usize) -> Self {
         MultiSelect(self.0.height(rows))
     }
 
+    /// Show the focused item's preview, laid out as `layout`.
     pub fn preview(self, layout: PreviewLayout) -> Self {
         MultiSelect(self.0.preview(layout))
     }
 
-    pub fn theme(self, theme: Theme) -> Self {
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
+    pub fn theme(self, theme: ComponentTheme) -> Self {
         MultiSelect(self.0.theme(theme))
     }
 
+    /// Start with `query` typed in the filter.
     pub fn query(self, query: impl Into<String>) -> Self {
         MultiSelect(self.0.query(query))
     }
@@ -1438,10 +1451,12 @@ impl<T> MultiSelect<T> {
         self
     }
 
+    /// The action chosen from the action menu, once one was.
     pub fn action(&self) -> Option<&str> {
         self.0.action()
     }
 
+    /// The items, in the order given.
     pub fn items(&self) -> &[Item<T>] {
         self.0.items()
     }
@@ -1498,6 +1513,18 @@ impl<T: Clone> Component for MultiSelect<T> {
                 .map(|index| self.0.items[index].value.clone())
                 .collect()
         }))
+    }
+}
+
+impl<T> std::fmt::Debug for Select<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Select").finish_non_exhaustive()
+    }
+}
+
+impl<T> std::fmt::Debug for MultiSelect<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MultiSelect").finish_non_exhaustive()
     }
 }
 

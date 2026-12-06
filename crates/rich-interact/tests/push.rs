@@ -26,7 +26,7 @@ fn pushed<C: Component>(
     let handle = event_loop.mount(component);
     let mut now = Duration::ZERO;
     let mut running = event_loop.pump().unwrap();
-    for step in script.0 {
+    for step in script {
         if !running {
             break;
         }
@@ -51,6 +51,7 @@ fn pushed<C: Component>(
                 };
                 running = event_loop.step(event).unwrap();
             }
+            _ => {}
         }
     }
     event_loop.finish().unwrap();

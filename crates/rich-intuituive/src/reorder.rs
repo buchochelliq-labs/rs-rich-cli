@@ -34,7 +34,7 @@ impl Move {
     /// ```
     pub fn apply<T>(&self, items: &mut [T]) {
         if self.from < items.len() && self.to < items.len() {
-            rich_interact::components::move_item(items, self.from, self.to);
+            rich_interact::move_item(items, self.from, self.to);
         }
     }
 }
@@ -70,14 +70,7 @@ pub(crate) struct Reorderable {
 }
 
 fn key(code: KeyCode, alt: bool, ctrl: bool) -> Key {
-    Key::with(
-        code,
-        Modifiers {
-            alt,
-            ctrl,
-            shift: false,
-        },
-    )
+    Key::with(code, Modifiers::NONE.alt(alt).ctrl(ctrl))
 }
 
 impl Reorderable {

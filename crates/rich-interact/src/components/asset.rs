@@ -14,7 +14,7 @@ use rich::r#box::{self as boxes, Box as BoxSet};
 use rich::{Console, ConsoleOptions, Renderable, Segment};
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{PreviewLayout, Select, Theme};
+use crate::components::{ComponentTheme, PreviewLayout, Select};
 use crate::event::{Event, Key};
 use crate::item::{Actions, Item, Preview};
 use crate::keymap::Keymap;
@@ -23,11 +23,14 @@ use crate::policy::{LineIo, NotInteractive};
 
 /// What to pick.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum AssetKind {
+    /// Emoji, by name.
     #[default]
     Emoji,
     /// A box style for tables and panels.
     Box,
+    /// Core's spinners, by name.
     Spinner,
     /// A micro asset (`rs-rich-micro`), by name: drawn in the list and
     /// magnified in the preview. Needs the `micro` feature.
@@ -36,6 +39,7 @@ pub enum AssetKind {
 }
 
 impl AssetKind {
+    /// The kind named `name` (`emoji`, `spinner`, `box`, …), or `None`.
     pub fn parse(name: &str) -> Option<AssetKind> {
         Some(match name {
             "emoji" => AssetKind::Emoji,
@@ -146,6 +150,7 @@ pub struct AssetPicker {
 }
 
 impl AssetPicker {
+    /// A picker of `kind` assets asking `prompt`.
     pub fn new(prompt: impl Into<String>, kind: AssetKind) -> AssetPicker {
         #[cfg(feature = "micro")]
         if kind == AssetKind::Micro {
@@ -230,6 +235,7 @@ impl AssetPicker {
         }
     }
 
+    /// The kind of asset it picks.
     pub fn kind(&self) -> AssetKind {
         self.kind
     }
@@ -240,6 +246,7 @@ impl AssetPicker {
         self
     }
 
+    /// Show the focused item's preview, laid out as `layout`.
     pub fn preview(mut self, layout: PreviewLayout) -> Self {
         self.select = self.select.preview(layout);
         self
@@ -266,7 +273,8 @@ impl AssetPicker {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.select = self.select.theme(theme);
         self
     }
@@ -277,6 +285,7 @@ impl AssetPicker {
         self
     }
 
+    /// Open the focused item's actions with `key` instead of Ctrl+K.
     pub fn menu_key(mut self, key: Key) -> Self {
         self.select = self.select.menu_key(key);
         self
@@ -288,10 +297,12 @@ impl AssetPicker {
         self
     }
 
+    /// The action chosen from the action menu, once one was.
     pub fn action(&self) -> Option<&str> {
         self.select.action()
     }
 
+    /// The items, in the order given.
     pub fn items(&self) -> &[Item<String>] {
         self.select.items()
     }
@@ -375,6 +386,12 @@ fn plain(renderable: &dyn Renderable, width: usize) -> String {
         .map(|line| line.iter().map(|s| s.text.as_str()).collect::<String>())
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+impl std::fmt::Debug for AssetPicker {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AssetPicker").finish_non_exhaustive()
+    }
 }
 
 #[cfg(test)]

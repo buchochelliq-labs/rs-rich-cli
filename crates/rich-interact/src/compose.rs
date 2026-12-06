@@ -65,9 +65,10 @@ use std::time::Duration;
 use rich::{Segment, Style};
 
 use crate::component::{Component, Context, Flow, View};
+use crate::components::ComponentTheme;
 use crate::event::{Event, Key, Mouse, MouseKind};
 use crate::keymap::{Binding, Keymap, keys};
-use crate::kit::{self, Divider, Theme};
+use crate::kit::{self, Divider};
 use crate::policy::{LineIo, NotInteractive};
 
 /// The action that moves focus to the next focusable child (Tab).
@@ -82,13 +83,18 @@ pub type Child<'a, M> = Box<dyn Component<Output = M> + 'a>;
 /// A rectangle of cells, from the top left of the container's view.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Rect {
+    /// The left column.
     pub x: usize,
+    /// The top row.
     pub y: usize,
+    /// The width in columns.
     pub width: usize,
+    /// The height in rows.
     pub height: usize,
 }
 
 impl Rect {
+    /// A rectangle at `x`, `y`, `width` by `height`.
     pub const fn new(x: usize, y: usize, width: usize, height: usize) -> Rect {
         Rect {
             x,
@@ -119,11 +125,7 @@ impl Rect {
     /// The context a child in this rectangle renders and handles events
     /// with: the same console, this rectangle's size.
     pub fn context<'c>(&self, context: &Context<'c>) -> Context<'c> {
-        Context {
-            console: context.console,
-            width: self.width.max(1),
-            height: self.height.max(1),
-        }
+        Context::new(context.console, self.width.max(1), self.height.max(1))
     }
 }
 
@@ -139,6 +141,7 @@ pub enum Axis {
 
 /// How much of a [`Stack`] a child takes along its axis.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Size {
     /// Exactly this many cells (rows in a column, columns in a row), or
     /// what is left.
@@ -202,6 +205,7 @@ impl<'a, C: Component, M> Map<'a, C, M> {
         &self.inner
     }
 
+    /// The component inside, to change it.
     pub fn inner_mut(&mut self) -> &mut C {
         &mut self.inner
     }
@@ -282,7 +286,9 @@ impl<C: Component, M> Component for Map<'_, C, M> {
 }
 
 /// Adapters for putting any component in a container.
-pub trait ComponentExt: Component + Sized {
+///
+/// Sealed: implemented for every [`Component`], and by nothing else.
+pub trait ComponentExt: Component + Sized + sealed::Sealed {
     /// Turn this component's answer into `M`'s flow: `Flow::Done(m)` to
     /// finish the whole composition with `m`, `Flow::Continue` to carry on
     /// (the component stays, showing its answer, and focus moves past it).
@@ -322,13 +328,23 @@ pub trait ComponentExt: Component + Sized {
 
 impl<C: Component> ComponentExt for C {}
 
+mod sealed {
+    /// [`ComponentExt`](super::ComponentExt)'s seal: every component.
+    pub trait Sealed {}
+
+    impl<C: crate::Component> Sealed for C {}
+}
+
 /// Console markup that takes no focus and uses no events: a title, a note.
+/// The text is **markup**: text from outside goes through
+/// [`rich::markup::escape`] first.
 pub struct Label<M> {
     markup: String,
     _output: PhantomData<fn() -> M>,
 }
 
 impl<M> Label<M> {
+    /// A label showing `markup`.
     pub fn new(markup: impl Into<String>) -> Label<M> {
         Label {
             markup: markup.into(),
@@ -366,6 +382,7 @@ pub struct Painted<F, M> {
 }
 
 impl<F: Fn(&Context<'_>) -> View, M> Painted<F, M> {
+    /// A component that draws with `paint`.
     pub fn new(paint: F) -> Painted<F, M> {
         Painted {
             paint,
@@ -730,6 +747,7 @@ pub struct Stack<'a, M> {
 }
 
 impl<'a, M> Stack<'a, M> {
+    /// An empty stack along `axis`.
     pub fn new(axis: Axis) -> Stack<'a, M> {
         Stack {
             axis,
@@ -769,14 +787,17 @@ impl<'a, M> Stack<'a, M> {
 
     binding_builders!();
 
+    /// The axis its children are laid along.
     pub fn axis(&self) -> Axis {
         self.axis
     }
 
+    /// How many children it has.
     pub fn len(&self) -> usize {
         self.group.children.len()
     }
 
+    /// Whether it has no child.
     pub fn is_empty(&self) -> bool {
         self.group.children.is_empty()
     }
@@ -786,6 +807,7 @@ impl<'a, M> Stack<'a, M> {
         self.group.children.get(index).map(|child| &**child)
     }
 
+    /// The child at `index`, to change it.
     pub fn get_mut(&mut self, index: usize) -> Option<&mut (dyn Component<Output = M> + 'a)> {
         self.group.children.get_mut(index).map(|child| &mut **child)
     }
@@ -1046,6 +1068,12 @@ macro_rules! axis_stack {
         $(#[$doc])*
         pub struct $name<'a, M>(Stack<'a, M>);
 
+        impl<'a, M> std::fmt::Debug for $name<'a, M> {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.debug_struct(stringify!($name)).finish_non_exhaustive()
+            }
+        }
+
         impl<'a, M> Default for $name<'a, M> {
             fn default() -> Self {
                 Self::new()
@@ -1053,6 +1081,7 @@ macro_rules! axis_stack {
         }
 
         impl<'a, M> $name<'a, M> {
+            /// An empty container.
             pub fn new() -> Self {
                 $name(Stack::new($axis))
             }
@@ -1116,6 +1145,7 @@ macro_rules! axis_stack {
                 &self.0
             }
 
+            /// The stack inside, to change it.
             pub fn stack_mut(&mut self) -> &mut Stack<'a, M> {
                 &mut self.0
             }
@@ -1217,7 +1247,7 @@ impl<'a, M> Split<'a, M> {
             group,
             divider: Divider::new(1).min(1),
             ratio: 50,
-            style: Theme::default().border,
+            style: ComponentTheme::default().border,
             bindings,
             mouse: false,
         }
@@ -1280,6 +1310,7 @@ impl<'a, M> Split<'a, M> {
 
     binding_builders!();
 
+    /// The axis the two sides are laid along.
     pub fn axis(&self) -> Axis {
         self.axis
     }
@@ -1289,18 +1320,22 @@ impl<'a, M> Split<'a, M> {
         &self.divider
     }
 
+    /// The first side.
     pub fn first(&self) -> &(dyn Component<Output = M> + 'a) {
         &*self.group.children[0]
     }
 
+    /// The second side.
     pub fn second(&self) -> &(dyn Component<Output = M> + 'a) {
         &*self.group.children[1]
     }
 
+    /// The first side, to change it.
     pub fn first_mut(&mut self) -> &mut (dyn Component<Output = M> + 'a) {
         &mut *self.group.children[0]
     }
 
+    /// The second side, to change it.
     pub fn second_mut(&mut self) -> &mut (dyn Component<Output = M> + 'a) {
         &mut *self.group.children[1]
     }
@@ -1501,6 +1536,7 @@ impl<'a, M> Default for Tabs<'a, M> {
 }
 
 impl<'a, M> Tabs<'a, M> {
+    /// Tabs with no tab yet.
     pub fn new() -> Tabs<'a, M> {
         let mut bindings = Bindings::new("tabs").focus_keys();
         bindings.declare("next", keys("alt+right ctrl+pagedown"), "next tab", true);
@@ -1515,7 +1551,7 @@ impl<'a, M> Tabs<'a, M> {
             group: Group::new(),
             active: 0,
             selected: Style::parse("bold reverse").expect("a built-in style"),
-            unselected: Theme::default().hint,
+            unselected: ComponentTheme::default().hint,
             bindings,
             mouse: false,
         }
@@ -1573,14 +1609,17 @@ impl<'a, M> Tabs<'a, M> {
         self.active
     }
 
+    /// The tabs' titles, in order.
     pub fn titles(&self) -> &[String] {
         &self.titles
     }
 
+    /// How many tabs there are.
     pub fn len(&self) -> usize {
         self.titles.len()
     }
 
+    /// Whether there is no tab.
     pub fn is_empty(&self) -> bool {
         self.titles.is_empty()
     }
@@ -1590,6 +1629,7 @@ impl<'a, M> Tabs<'a, M> {
         self.group.children.get(index).map(|child| &**child)
     }
 
+    /// The tab at `index`, to change it.
     pub fn get_mut(&mut self, index: usize) -> Option<&mut (dyn Component<Output = M> + 'a)> {
         self.group.children.get_mut(index).map(|child| &mut **child)
     }
@@ -1756,6 +1796,7 @@ impl<M> Component for Tabs<'_, M> {
 
 /// How a [`Layer`] sits over what is under it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum LayerKind {
     /// Traps focus until dismissed, dims what is under it (a backdrop), and
     /// ignores clicks outside it.
@@ -1768,10 +1809,16 @@ pub enum LayerKind {
 
 /// Where a [`Layer`] goes, border included, cut to the space there is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Placement {
     /// This many cells, centred: horizontally in the width, vertically in
     /// the base's rows (or the layer's own height, if taller).
-    Center { width: usize, height: usize },
+    Center {
+        /// The width in columns.
+        width: usize,
+        /// The height in rows.
+        height: usize,
+    },
     /// At this rectangle of the host's view.
     At(Rect),
 }
@@ -1835,6 +1882,7 @@ impl<'a, M> Layer<'a, M> {
         self
     }
 
+    /// Place the layer as `placement` says.
     #[must_use]
     pub fn placement(mut self, placement: Placement) -> Self {
         self.placement = placement;
@@ -1869,6 +1917,7 @@ impl<'a, M> Layer<'a, M> {
         self
     }
 
+    /// What kind of layer it is.
     pub fn kind(&self) -> LayerKind {
         self.kind
     }
@@ -1932,6 +1981,7 @@ pub struct Layers<'a, M> {
 }
 
 impl<'a, M> Layers<'a, M> {
+    /// Layers over `base`.
     pub fn new(base: impl Component<Output = M> + 'a) -> Layers<'a, M> {
         let mut bindings = Bindings::new("layers").focus_keys();
         bindings.declare("dismiss", keys("escape"), "close the dialog", false);
@@ -2015,10 +2065,12 @@ impl<'a, M> Layers<'a, M> {
         self.layers.len()
     }
 
+    /// The component under the layers.
     pub fn base(&self) -> &(dyn Component<Output = M> + 'a) {
         &*self.base
     }
 
+    /// The component under the layers, to change it.
     pub fn base_mut(&mut self) -> &mut (dyn Component<Output = M> + 'a) {
         &mut *self.base
     }
@@ -2425,5 +2477,59 @@ impl<M> Layers<'_, M> {
             FOCUS_NEXT | FOCUS_PREVIOUS | "dismiss" => Flow::Ignored,
             _ => self.bindings.run(&action).unwrap_or(Flow::Ignored),
         }
+    }
+}
+
+impl<'a, M> std::fmt::Debug for Split<'a, M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Split").finish_non_exhaustive()
+    }
+}
+
+impl<'a, M> std::fmt::Debug for Tabs<'a, M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Tabs").finish_non_exhaustive()
+    }
+}
+
+impl<'a, M> std::fmt::Debug for Layer<'a, M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Layer").finish_non_exhaustive()
+    }
+}
+
+impl<'a, C: Component, M> std::fmt::Debug for Map<'a, C, M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Map").finish_non_exhaustive()
+    }
+}
+
+impl<'a, M> std::fmt::Debug for LayerHandle<'a, M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LayerHandle").finish_non_exhaustive()
+    }
+}
+
+impl<'a, M> std::fmt::Debug for Layers<'a, M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Layers").finish_non_exhaustive()
+    }
+}
+
+impl<M> std::fmt::Debug for Label<M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Label").finish_non_exhaustive()
+    }
+}
+
+impl<F, M> std::fmt::Debug for Painted<F, M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Painted").finish_non_exhaustive()
+    }
+}
+
+impl<'a, M> std::fmt::Debug for Stack<'a, M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Stack").finish_non_exhaustive()
     }
 }

@@ -14,7 +14,7 @@ mod support;
 
 use std::process::Command;
 
-use rich_interact::policy::Policy;
+use rich_interact::Policy;
 use rich_interact::{
     Component, Context, Event, Flow, KeyCode, Output, RunOptions, SessionOptions, View, run,
 };
@@ -31,19 +31,14 @@ struct Child {
 }
 
 fn child_options() -> RunOptions {
-    RunOptions {
-        policy: Policy {
-            interactive: Some(true),
-            ..Policy::default()
-        },
-        session: SessionOptions {
-            alternate_screen: true,
-            mouse: true,
-            bracketed_paste: true,
-            ..SessionOptions::default()
-        },
-        ..RunOptions::default()
-    }
+    RunOptions::default()
+        .policy(Policy::default().interactive(Some(true)))
+        .session(
+            SessionOptions::default()
+                .alternate_screen(true)
+                .mouse(true)
+                .bracketed_paste(true),
+        )
 }
 
 impl Component for Child {
@@ -108,11 +103,103 @@ fn child() {
         released: None,
     };
     let mut options = child_options();
-    if std::env::var_os("INTERACT_CHILD").is_some_and(|mode| mode == "piped") {
+    let mode = std::env::var("INTERACT_CHILD").unwrap_or_default();
+    if mode == "piped" {
         options.session.output = Output::Stderr;
     }
+    // The application's own SIGTERM handler, installed before the session.
+    let handled = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    if mode == "app-handler" {
+        signal_hook::flag::register(signal_hook::consts::SIGTERM, handled.clone()).unwrap();
+    }
+    if mode == "nohup" {
+        ignore_sighup();
+    }
+    let before = dispositions();
     let outcome = run(child, &options);
     println!("OUTCOME {outcome:?}");
+    println!("HANDLERS BACK {}", dispositions() == before);
+    if mode == "app-handler" {
+        println!(
+            "APP HANDLED {}",
+            handled.load(std::sync::atomic::Ordering::SeqCst)
+        );
+    }
+}
+
+/// The handlers of the signals a session handles, as addresses.
+#[allow(unsafe_code)] // reading dispositions with sigaction has no preconditions.
+fn dispositions() -> Vec<usize> {
+    [
+        libc::SIGTERM,
+        libc::SIGHUP,
+        libc::SIGQUIT,
+        libc::SIGINT,
+        libc::SIGTSTP,
+    ]
+    .into_iter()
+    .map(|signal| {
+        let mut current: libc::sigaction = unsafe { std::mem::zeroed() };
+        unsafe { libc::sigaction(signal, std::ptr::null(), &mut current) };
+        current.sa_sigaction
+    })
+    .collect()
+}
+
+/// SIGHUP ignored, as `nohup` leaves it.
+#[allow(unsafe_code)] // setting a disposition to SIG_IGN has no preconditions.
+fn ignore_sighup() {
+    unsafe { libc::signal(libc::SIGHUP, libc::SIG_IGN) };
+}
+
+/// SIGINT from outside (`kill -INT`; Ctrl+C is a key in raw mode) gives
+/// the terminal back before the default action ends the process.
+#[test]
+fn sigint_from_outside_restores_the_terminal() {
+    let pty = Pty::start("sigint");
+    pty.wait_for("child ready");
+    let pid = child_pid(&pty);
+    Command::new("kill").args(["-INT", &pid]).status().unwrap();
+    let (output, parser) = pty.finish();
+    assert!(!output.contains("OUTCOME"), "{output}");
+    assert_restored(&output, &parser);
+}
+
+/// A handler the application installed before the session runs instead of
+/// the default action, after the terminal is given back; and the session's
+/// handlers are gone once it ends.
+#[test]
+fn the_applications_own_handler_runs_after_the_restore() {
+    let mut pty = Pty::start("app-handler");
+    pty.wait_for("child ready");
+    let pid = child_pid(&pty);
+    Command::new("kill").args(["-TERM", &pid]).status().unwrap();
+    // The process lives on; the terminal is cooked again, so the key
+    // arrives with its line.
+    pty.wait_for("\x1b[?1049l");
+    pty.send("d\r");
+    let (output, _) = pty.finish();
+    assert!(output.contains("APP HANDLED true"), "{output}");
+    assert!(output.contains("HANDLERS BACK true"), "{output}");
+}
+
+/// A signal the application ignores (`nohup`'s SIGHUP) stays ignored: the
+/// session goes on, and its handlers are put back when it ends.
+#[test]
+fn an_ignored_sighup_stays_ignored() {
+    let mut pty = Pty::start("nohup");
+    pty.wait_for("child ready");
+    let pid = child_pid(&pty);
+    Command::new("kill").args(["-HUP", &pid]).status().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    pty.send("\r");
+    let (output, parser) = pty.finish();
+    assert!(
+        output.contains("OUTCOME Ok(Done(\"finished\"))"),
+        "{output}"
+    );
+    assert!(output.contains("HANDLERS BACK true"), "{output}");
+    assert_restored(&output, &parser);
 }
 
 #[test]
@@ -125,6 +212,7 @@ fn restored_after_finishing() {
         output.contains("OUTCOME Ok(Done(\"finished\"))"),
         "{output}"
     );
+    assert!(output.contains("HANDLERS BACK true"), "{output}");
     assert_restored(&output, &parser);
 }
 

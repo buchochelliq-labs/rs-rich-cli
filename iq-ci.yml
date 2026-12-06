@@ -207,6 +207,9 @@ jobs:
         - { crate: rs-rich-interact, args: "" }
         # The Vim preset for the text editors, off by default.
         - { crate: rs-rich-interact, args: "--features vim" }
+        # Every feature: the crossterm interop, data, micro, vim and both
+        # other backends together.
+        - { crate: rs-rich-interact, args: "--all-features" }
         # Micro assets (hostile-package conformance tests included).
         - { crate: rs-rich-micro, args: "" }
         # The graph model, layered layout and Diagram renderable.

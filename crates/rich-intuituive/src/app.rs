@@ -3335,21 +3335,19 @@ impl App {
     pub fn session_options(&self, backend: BackendKind) -> SessionOptions {
         // Linear, lines are written where the terminal's cursor is.
         let full = self.inline.is_none() && !self.linear;
-        SessionOptions {
-            alternate_screen: full,
-            mouse: self.captures_mouse(),
-            bracketed_paste: true,
-            output: Default::default(),
-            legacy_keys: self.legacy_keys,
-            all_keys: self.all_keys,
-            backend,
+        SessionOptions::default()
+            .alternate_screen(full)
+            .mouse(self.captures_mouse())
+            .bracketed_paste(true)
+            .legacy_keys(self.legacy_keys)
+            .all_keys(self.all_keys)
+            .backend(backend)
             // Linear, lines are appended as they come: nothing to hold.
-            synchronized_output: if self.linear {
+            .synchronized_output(if self.linear {
                 Some(false)
             } else {
                 self.synchronized_output
-            },
-        }
+            })
     }
 
     /// Before each event, wait for the [tasks](crate::spawn) in flight to
@@ -7480,11 +7478,9 @@ impl App {
             }
         };
         // Keeping its modifiers: Shift+wheel scrolls across.
-        let local = rich_interact::Mouse {
-            column: at(mouse.column, shift.0, rect.x),
-            row: at(mouse.row, shift.1, rect.y),
-            ..mouse
-        };
+        let local = mouse
+            .column(at(mouse.column, shift.0, rect.x))
+            .row(at(mouse.row, shift.1, rect.y));
         if let Some(quit) = self.give_to_widget_at(id, shift, &WidgetEvent::Mouse(local)) {
             return Some(quit);
         }
@@ -8318,7 +8314,7 @@ impl Driver {
         let Some(row) = mouse.row.checked_sub(top) else {
             return false;
         };
-        let mouse = rich_interact::Mouse { row, ..mouse };
+        let mouse = mouse.row(row);
         // Picking, or on the inspector's panel: the inspector's.
         if self.app.inspector_mouse(mouse) {
             return false;

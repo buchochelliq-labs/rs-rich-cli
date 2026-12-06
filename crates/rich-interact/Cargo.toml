@@ -44,21 +44,17 @@ micro = ["dep:rich-micro"]
 # `vim::Vim`: a Vim preset for the text editors (modes, motions, operators,
 # counts and `.`), a `KeyMode` over `edit::Buffer`. Off by default.
 vim = []
+# `event::from_crossterm` and `from_crossterm_kitty`, for a host that reads
+# the terminal with crossterm itself (or ratatui, which re-exports it).
+# Opt-in interop: the functions name crossterm 0.29's `Event`, so a
+# crossterm minor is a major of this feature only. The crossterm backend
+# itself is always built (but on wasm32) and needs no feature.
+crossterm = []
 # The termion backend (#677): `BackendKind::Termion`, Unix only (on other
 # platforms the feature compiles to nothing).
-termion = ["dep:termion"]
+termion = ["dep:termion", "dep:signal-hook"]
 # The termwiz backend (#678): `BackendKind::Termwiz`, on Unix and Windows.
-termwiz = ["dep:termwiz"]
-# `host`: a client for the terminal's own API (#820): open a split, send
-# text to a pane, focus one; over terminal-browser's socket protocol, or
-# tmux, kitty, WezTerm and zellij. Off by default.
-host = ["dep:serde_json"]
-# `control`: a control socket (#816), so scripts and agents of the same
-# user can drive a running program: JSON lines over rs-rich-ext's local
-# socket (a Unix socket in a private directory, a named pipe on Windows),
-# the peer's user checked, read-only sessions, bounded messages and
-# timeouts. Off by default.
-control = ["dep:serde_json", "rich-ext/local-socket"]
+termwiz = ["dep:termwiz", "dep:signal-hook"]
 
 [[example]]
 name = "explore"
@@ -77,14 +73,6 @@ name = "explore"
 required-features = ["data"]
 
 [[test]]
-name = "host"
-required-features = ["host"]
-
-[[test]]
-name = "control"
-required-features = ["control"]
-
-[[test]]
 name = "explore_scale"
 required-features = ["data"]
 
@@ -100,8 +88,6 @@ rich-micro = { workspace = true, optional = true }
 # The termwiz backend (MIT), off by default: wezterm's terminal layer, with
 # its own input parser and capability probe.
 termwiz = { version = "0.23", optional = true }
-# `host` and `control`: the socket protocols' JSON messages.
-serde_json = { workspace = true, optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # Raw mode, the alternate screen, and key and mouse events on every platform.
@@ -121,12 +107,12 @@ termion = { version = "4", optional = true }
 # A timed wait on the terminal, for the start-up query and the termion and
 # termwiz backends' reads (crossterm's `use-dev-tty` already depends on it).
 filedescriptor = "0.8"
-# Restore the terminal on SIGTERM, SIGHUP and SIGQUIT. crossterm 0.29 still
-# depends on 0.3; both share one signal-hook-registry, so their handlers
-# chain.
-signal-hook = "0.4"
-# O_NONBLOCK, to open a file for its preview without blocking (crossterm
-# already depends on it).
+# The termion and termwiz backends' SIGWINCH pipes. The session's own
+# terminating-signal handlers are plain `sigaction`s through libc, installed
+# only while a session lives and put back after.
+signal-hook = { version = "0.4", optional = true }
+# O_NONBLOCK, to open a file for its preview without blocking, and the
+# session's signal handlers (crossterm already depends on it).
 libc = "0.2"
 
 # The local time zone (`datetime::Zone::Local`) through
@@ -136,8 +122,6 @@ libc = "0.2"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Time"] }
 
 [dev-dependencies]
-# The terminal host tests' fake terminal speaks JSON.
-serde_json.workspace = true
 # Every format the data explorer reads, in its tests.
 rich-ext = { workspace = true, features = ["data", "yaml", "toml", "xml"] }
 # Plugin-registered actions (#491), in tests.
@@ -147,3 +131,14 @@ tempfile = "3"
 # PTY tests: the terminal is restored after every way out.
 portable-pty = "0.9"
 vt100 = "0.16"
+
+[target.'cfg(unix)'.dev-dependencies]
+# PTY tests: an application's own SIGTERM handler, installed before a
+# session, still runs.
+signal-hook = "0.4"
+
+[package.metadata.docs.rs]
+# Show every API on docs.rs, each item badged with the feature it needs
+# (`doc(cfg)` under `--cfg docsrs`).
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]

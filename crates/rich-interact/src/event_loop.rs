@@ -1,14 +1,3 @@
-//! The event loop, and the blocking [`run`] built on it.
-//!
-//! An [`EventLoop`] runs one or more mounted components at once: it renders
-//! them stacked, paints only what changed, waits for the next event, tick or
-//! timer, and routes keys to the first component still running and mouse
-//! events to the running component under the pointer. It is kept minimal on
-//! purpose (events, timers, repaint on change) so the intuiTUIve track can
-//! grow a component tree, reactive state and focus routing on top of it
-//! rather than beside it. [`run`] is the loop with one component, so a
-//! component behaves the same under both.
-
 use std::cell::RefCell;
 use std::fmt;
 use std::io;
@@ -25,8 +14,13 @@ use crate::policy::{Fallback, LineIo, NotInteractive, Policy, StdLineIo};
 use crate::session::{Backend, Session, SessionOptions};
 
 /// How a component ended.
+///
+/// `#[non_exhaustive]`: a later minor may add endings (a time-out, a
+/// hung-up terminal). A caller maps one it does not know to "no answer".
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Outcome<T> {
+    /// The component finished with a value.
     Done(T),
     /// The component cancelled (Escape, `q`).
     Cancelled,
@@ -35,6 +29,23 @@ pub enum Outcome<T> {
 }
 
 impl<T> Outcome<T> {
+    /// The outcome with its value turned into another by `f`; any other
+    /// ending as it is.
+    ///
+    /// ```
+    /// use rich_interact::Outcome;
+    ///
+    /// assert_eq!(Outcome::Done(2).map(|n| n * 10), Outcome::Done(20));
+    /// assert_eq!(Outcome::<u8>::Cancelled.map(|n| n * 10), Outcome::Cancelled);
+    /// ```
+    pub fn map<U>(self, f: impl FnOnce(T) -> U) -> Outcome<U> {
+        match self {
+            Outcome::Done(value) => Outcome::Done(f(value)),
+            Outcome::Cancelled => Outcome::Cancelled,
+            Outcome::Interrupted => Outcome::Interrupted,
+        }
+    }
+
     /// The value, if the component finished with one.
     pub fn value(self) -> Option<T> {
         match self {
@@ -76,8 +87,9 @@ impl<T> Handle<T> {
     }
 }
 
-/// How an [`EventLoop`] paints.
+/// How an [`EventLoop`] paints: `LoopOptions::default()` and the setters.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct LoopOptions {
     /// Rows the inline region may take (default: the terminal's height).
     pub height: Option<usize>,
@@ -87,7 +99,41 @@ pub struct LoopOptions {
     /// The colours to paint with. `None`: the headless driver paints
     /// truecolor, a terminal what rich detects.
     pub color_system: Option<Option<ColorSystem>>,
+    /// Paint without colour (styles kept). The default: whether `NO_COLOR`
+    /// is set and not empty.
     pub no_color: bool,
+}
+
+impl LoopOptions {
+    /// These options with the inline region at most `height` rows (`None`:
+    /// the terminal's height).
+    #[must_use]
+    pub fn height(mut self, height: Option<usize>) -> LoopOptions {
+        self.height = height;
+        self
+    }
+
+    /// These options clearing the region when the loop ends, or not.
+    #[must_use]
+    pub fn transient(mut self, transient: bool) -> LoopOptions {
+        self.transient = transient;
+        self
+    }
+
+    /// These options painting with `color_system` (`None` inside: no
+    /// colour; the outer `None`: detect).
+    #[must_use]
+    pub fn color_system(mut self, color_system: Option<Option<ColorSystem>>) -> LoopOptions {
+        self.color_system = color_system;
+        self
+    }
+
+    /// These options painting without colour, or not.
+    #[must_use]
+    pub fn no_color(mut self, no_color: bool) -> LoopOptions {
+        self.no_color = no_color;
+        self
+    }
 }
 
 impl Default for LoopOptions {
@@ -186,8 +232,20 @@ struct Timer<'a> {
     callback: Box<dyn FnMut() -> bool + 'a>,
 }
 
-/// Runs mounted components until every one has finished. See the
-/// [module docs](self).
+/// Runs mounted components until every one has finished.
+///
+/// # The event loop
+///
+/// The event loop, and the blocking [`run`] built on it.
+///
+/// An [`EventLoop`] runs one or more mounted components at once: it renders
+/// them stacked, paints only what changed, waits for the next event, tick or
+/// timer, and routes keys to the first component still running and mouse
+/// events to the running component under the pointer. It is kept minimal on
+/// purpose (events, timers, repaint on change) so the intuiTUIve track can
+/// grow a component tree, reactive state and focus routing on top of it
+/// rather than beside it. [`run`] is the loop with one component, so a
+/// component behaves the same under both.
 pub struct EventLoop<'a> {
     backend: Box<dyn Backend + 'a>,
     options: LoopOptions,
@@ -210,6 +268,7 @@ pub struct EventLoop<'a> {
 }
 
 impl<'a> EventLoop<'a> {
+    /// A loop on `backend`, painting with `options`.
     pub fn new(backend: impl Backend + 'a, options: LoopOptions) -> EventLoop<'a> {
         let size = backend.size();
         // Pinned unless the caller says otherwise, so headless output is
@@ -312,11 +371,7 @@ impl<'a> EventLoop<'a> {
 
     fn context(&self) -> Context<'_> {
         let (width, height) = self.space();
-        Context {
-            console: &self.console,
-            width,
-            height,
-        }
+        Context::new(&self.console, width, height)
     }
 
     fn paint(&mut self) -> io::Result<()> {
@@ -490,11 +545,7 @@ impl<'a> EventLoop<'a> {
                 continue;
             }
             let (width, height) = self.space();
-            let context = Context {
-                console: &self.console,
-                width,
-                height,
-            };
+            let context = Context::new(&self.console, width, height);
             if let Some(step) = self.mounted[index].0.start(&context) {
                 self.apply(index, step)?;
             }
@@ -506,14 +557,13 @@ impl<'a> EventLoop<'a> {
         let (width, height) = self.space();
         // Field by field, so the context can borrow the console while the
         // component is borrowed mutably.
-        let context = Context {
-            console: &self.console,
-            width,
-            height,
-        };
+        let context = Context::new(&self.console, width, height);
         // Copies made while handling go out once the handler returns
         // (#488): the component cannot write to the terminal itself.
-        crate::clipboard::open(self.backend.clipboard().err());
+        crate::clipboard::open(self.backend.clipboard().err().map(|error| match error {
+            rich_ext::clipboard::ClipboardError::Unsupported(reason) => reason,
+            other => other.to_string(),
+        }));
         let step = self.mounted[index].0.handle(event, &context);
         for text in crate::clipboard::close() {
             self.backend.copy(&text)?;
@@ -584,6 +634,7 @@ impl<'a> EventLoop<'a> {
     /// timed out) to the components, then the ticks and timers due, then
     /// start what was mounted meanwhile and paint.
     fn turn(&mut self, event: Option<Event>) -> io::Result<()> {
+        let event = event.map(cap_paste);
         match event {
             None => {}
             Some(Event::Key(key)) if key.is_interrupt() => {
@@ -714,10 +765,29 @@ impl<'a> EventLoop<'a> {
     }
 }
 
+/// A paste cut to [`MAX_PASTE`](crate::MAX_PASTE) bytes, at a character
+/// boundary; any other event as it is.
+fn cap_paste(event: Event) -> Event {
+    match event {
+        Event::Paste(mut text) if text.len() > crate::session::MAX_PASTE => {
+            let mut end = crate::session::MAX_PASTE;
+            while !text.is_char_boundary(end) {
+                end -= 1;
+            }
+            text.truncate(end);
+            Event::Paste(text)
+        }
+        event => event,
+    }
+}
+
 /// Why [`run`] returned no outcome.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum Error {
+    /// Reading or writing the terminal failed.
     Io(io::Error),
+    /// There was no terminal, and the policy's fallback gave no answer.
     NotInteractive(NotInteractive),
 }
 
@@ -730,7 +800,14 @@ impl fmt::Display for Error {
     }
 }
 
-impl std::error::Error for Error {}
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Error::Io(error) => Some(error),
+            Error::NotInteractive(error) => Some(error),
+        }
+    }
+}
 
 impl From<io::Error> for Error {
     fn from(error: io::Error) -> Error {
@@ -738,12 +815,48 @@ impl From<io::Error> for Error {
     }
 }
 
-/// Options for [`run`].
+/// Options for [`run`]: `RunOptions::default()` and the setters.
+///
+/// ```
+/// use rich_interact::{Fallback, LoopOptions, Policy, RunOptions};
+///
+/// let options = RunOptions::default()
+///     .policy(Policy::default().fallback(Fallback::Default))
+///     .paint(LoopOptions::default().transient(true));
+/// assert!(options.paint.transient);
+/// ```
 #[derive(Clone, Debug, Default)]
+#[non_exhaustive]
 pub struct RunOptions {
+    /// Whether to be interactive, and what to do when not.
     pub policy: Policy,
+    /// The terminal session.
     pub session: SessionOptions,
+    /// How the loop paints.
     pub paint: LoopOptions,
+}
+
+impl RunOptions {
+    /// These options with another policy.
+    #[must_use]
+    pub fn policy(mut self, policy: Policy) -> RunOptions {
+        self.policy = policy;
+        self
+    }
+
+    /// These options with another session.
+    #[must_use]
+    pub fn session(mut self, session: SessionOptions) -> RunOptions {
+        self.session = session;
+        self
+    }
+
+    /// These options painting another way.
+    #[must_use]
+    pub fn paint(mut self, paint: LoopOptions) -> RunOptions {
+        self.paint = paint;
+        self
+    }
 }
 
 /// Run one component on the terminal until it finishes: the blocking
@@ -849,4 +962,16 @@ fn link_at(line: &[Segment], column: usize) -> Option<String> {
         at += width;
     }
     None
+}
+
+impl<'a> std::fmt::Debug for EventLoop<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EventLoop").finish_non_exhaustive()
+    }
+}
+
+impl<T> std::fmt::Debug for Handle<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Handle").finish_non_exhaustive()
+    }
 }

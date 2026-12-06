@@ -1,7 +1,6 @@
 //! A control socket (#816): a running program answers requests from
 //! scripts and agents of the same user, one JSON line in and one JSON line
-//! out per connection. Behind the off-by-default `control` feature, on
-//! Unix and Windows: its transport is rs-rich-ext's
+//! out per connection. On Unix and Windows: its transport is rs-rich-ext's
 //! [`local_socket`](rich_ext::local_socket), a Unix domain socket on Unix
 //! and a named pipe on Windows, behind the same API.
 //!
@@ -41,7 +40,7 @@
 //!   nothing else.
 //!
 //! ```no_run
-//! use rich_interact::control::{self, ControlServer, Request, Verb};
+//! use noctiluca::control::socket::{self as control, ControlServer, Request, Verb};
 //! use serde_json::json;
 //!
 //! const VERBS: &[Verb] = &[Verb::read("info", "who is here"), Verb::write("open", "open a URL")];

@@ -27,7 +27,7 @@
 //! - [`ListState`]: a cursor over rows, the first row shown, and a
 //!   selection (what [`Select`](crate::Select) moves and marks with);
 //! - [`ScrollState`]: an offset into lines (what a
-//!   [`Viewport`](crate::Viewport) scrolls with);
+//!   [`Viewport`](crate::viewport::Viewport) scrolls with);
 //! - [`FilterState`]: a query, and the candidates that match it, ranked by
 //!   the [fuzzy](crate::fuzzy) matcher, with the characters to highlight;
 //! - [`TextBuffer`]: one line of text and a caret that moves by grapheme
@@ -58,9 +58,9 @@ use std::ops::Range;
 use rich::cells::{cell_len, split_graphemes};
 use rich::{Segment, Style};
 
-pub use crate::components::Theme;
+use crate::components::ComponentTheme;
 use crate::event::{Event, Key, KeyCode, Mouse, MouseKind};
-use crate::fuzzy::rank;
+use crate::fuzzy::{rank, rank_indexed};
 use crate::item::Action;
 
 // ---------------------------------------------------------------------------
@@ -341,7 +341,7 @@ pub fn shown(text: &str) -> String {
 }
 
 /// The question line every built-in component starts with: `? prompt › `.
-pub fn question(theme: &Theme, prompt: &str) -> Vec<Segment> {
+pub fn question(theme: &ComponentTheme, prompt: &str) -> Vec<Segment> {
     vec![
         text(theme.question.clone(), &theme.question_style),
         plain(" "),
@@ -371,6 +371,7 @@ pub struct ListState {
 }
 
 impl ListState {
+    /// An empty list.
     pub fn new() -> ListState {
         ListState::default()
     }
@@ -380,6 +381,7 @@ impl ListState {
         self.len
     }
 
+    /// Whether the list has no item.
     pub fn is_empty(&self) -> bool {
         self.len == 0
     }
@@ -407,6 +409,7 @@ impl ListState {
         self.offset
     }
 
+    /// Scroll so the first row shown is `offset`.
     pub fn set_offset(&mut self, offset: usize) {
         self.offset = offset;
     }
@@ -459,6 +462,7 @@ impl ListState {
         self.selected = vec![false; count];
     }
 
+    /// Whether the item at `index` is selected.
     pub fn is_selected(&self, index: usize) -> bool {
         self.selected.get(index).copied().unwrap_or(false)
     }
@@ -502,14 +506,17 @@ pub struct ScrollState {
 }
 
 impl ScrollState {
+    /// A scroll over `len` rows.
     pub fn new(len: usize) -> ScrollState {
         ScrollState { len, offset: 0 }
     }
 
+    /// How many rows there are.
     pub fn len(&self) -> usize {
         self.len
     }
 
+    /// Whether there is no row.
     pub fn is_empty(&self) -> bool {
         self.len == 0
     }
@@ -657,6 +664,11 @@ pub struct FilterState {
     context: Vec<bool>,
     /// The position of the best match.
     best: Option<usize>,
+    /// The last query matched, and the candidates that matched it, in
+    /// order: a query that extends it matches a subset of them (every
+    /// term of a fuzzy query matches a subsequence), so only those are
+    /// searched again. Cleared when the candidates change.
+    searched: Option<(String, Vec<usize>)>,
 }
 
 impl FilterState {
@@ -678,9 +690,11 @@ impl FilterState {
         S: Into<String>,
     {
         self.candidates = candidates.into_iter().map(Into::into).collect();
+        self.searched = None;
         self.refilter();
     }
 
+    /// The candidates, in the order given.
     pub fn candidates(&self) -> &[String] {
         &self.candidates
     }
@@ -722,6 +736,7 @@ impl FilterState {
         &mut self.query
     }
 
+    /// Whether a query is typed.
     pub fn is_filtering(&self) -> bool {
         !self.query.is_empty()
     }
@@ -765,18 +780,31 @@ impl FilterState {
         let hidden = &self.hidden;
         let limits = &self.limits;
         let candidates = &self.candidates;
-        let ranked: Vec<(usize, Vec<usize>)> =
-            rank(&self.query, candidates.iter().map(String::as_str))
-                .into_iter()
-                .filter(|(index, _)| filtering || !hidden.get(*index).copied().unwrap_or(false))
-                .map(|(index, found)| {
-                    let mut positions = found.positions;
-                    if let Some(limit) = limits.get(index) {
-                        positions.retain(|position| position < limit);
-                    }
-                    (index, positions)
-                })
-                .collect();
+        // Incremental: a query that extends the last one searches only
+        // what matched it, and finds the same matches in the same order.
+        let found = match &self.searched {
+            Some((last, matched)) if !last.is_empty() && self.query.starts_with(last.as_str()) => {
+                rank_indexed(
+                    &self.query,
+                    matched.iter().map(|&i| (i, candidates[i].as_str())),
+                )
+            }
+            _ => rank(&self.query, candidates.iter().map(String::as_str)),
+        };
+        let mut matched: Vec<usize> = found.iter().map(|(index, _)| *index).collect();
+        matched.sort_unstable();
+        self.searched = Some((self.query.clone(), matched));
+        let ranked: Vec<(usize, Vec<usize>)> = found
+            .into_iter()
+            .filter(|(index, _)| filtering || !hidden.get(*index).copied().unwrap_or(false))
+            .map(|(index, found)| {
+                let mut positions = found.positions;
+                if let Some(limit) = limits.get(index) {
+                    positions.retain(|position| position < limit);
+                }
+                (index, positions)
+            })
+            .collect();
         match &self.parents {
             Some(parents) if filtering => {
                 let best = ranked.first().map(|(index, _)| *index);
@@ -816,6 +844,7 @@ impl FilterState {
         self.matches.len()
     }
 
+    /// Whether nothing matches.
     pub fn is_empty(&self) -> bool {
         self.matches.is_empty()
     }
@@ -922,6 +951,7 @@ pub struct TextBuffer {
 }
 
 impl TextBuffer {
+    /// An empty buffer.
     pub fn new() -> TextBuffer {
         TextBuffer::default()
     }
@@ -933,10 +963,12 @@ impl TextBuffer {
         buffer
     }
 
+    /// The text.
     pub fn text(&self) -> &str {
         &self.value
     }
 
+    /// Whether the text is empty.
     pub fn is_empty(&self) -> bool {
         self.value.is_empty()
     }
@@ -1043,10 +1075,12 @@ impl TextBuffer {
         self.caret = self.next_stop().min(self.len());
     }
 
+    /// Move the caret to the start.
     pub fn home(&mut self) {
         self.caret = 0;
     }
 
+    /// Move the caret to the end.
     pub fn end(&mut self) {
         self.caret = self.len();
     }
@@ -1175,6 +1209,7 @@ impl TextBuffer {
 /// least their minimum while the total has room for that.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is rendered or used"]
+#[non_exhaustive]
 pub struct Divider {
     position: Option<usize>,
     dragging: bool,
@@ -1222,6 +1257,7 @@ impl Divider {
         self.position
     }
 
+    /// Move the divider to `position` (`None`: its default).
     pub fn set_position(&mut self, position: Option<usize>) {
         self.position = position;
     }
@@ -1306,6 +1342,7 @@ const MENU_HINTS: &str = "  ↑↓ move · enter run · esc close";
 
 /// What an [`ActionMenu`] did with an event.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MenuReply {
     /// Nothing to do (moved, or not its event).
     Stay,
@@ -1320,14 +1357,18 @@ pub enum MenuReply {
 /// key runs it, Escape or the key that opened it closes it, and a click
 /// runs the action under it or closes the menu.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct ActionMenu {
+    /// The actions offered.
     pub actions: Vec<Action>,
+    /// The focused action's index.
     pub focus: usize,
     /// The key that opened it, which closes it again.
     pub key: Key,
 }
 
 impl ActionMenu {
+    /// A menu of `actions`, opened with `key`.
     pub fn new(actions: Vec<Action>, key: Key) -> ActionMenu {
         ActionMenu {
             actions,
@@ -1391,7 +1432,7 @@ impl ActionMenu {
     }
 
     /// The menu's rows at `width`, and a line of hints under them.
-    pub fn render(&self, theme: &Theme, width: usize) -> Vec<Vec<Segment>> {
+    pub fn render(&self, theme: &ComponentTheme, width: usize) -> Vec<Vec<Segment>> {
         let label_width = self
             .actions
             .iter()
@@ -1444,6 +1485,7 @@ pub struct Expansion {
 }
 
 impl Expansion {
+    /// Nothing expanded.
     pub fn new() -> Expansion {
         Expansion::default()
     }

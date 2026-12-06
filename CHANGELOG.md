@@ -764,6 +764,91 @@ before: no built-in asset, fixture or guide screenshot changed.
 
 **Fuzzing:** `micro_package`, `micro_image` and `micro_markup` targets.
 
+### rs-rich-interact: the 0.1.0 API review (#957)
+
+The maintainer's decisions of 2026-12-06 on rs-rich-interact's public API,
+item by item, with every user adapted. Rendered frames are unchanged.
+
+**What the crate holds** (items 1-4):
+
+- `host` (the terminal host client) and `control` (the JSON-lines control
+  socket) moved into Noctiluca, their only user, as `noctiluca::host` and
+  `noctiluca::control::socket`; the `host` and `control` features and the
+  serde_json dependency are gone.
+- The termion and termwiz event converters are private (the features
+  select a backend only); `from_crossterm` and `from_crossterm_kitty` are
+  behind a new opt-in `crossterm` feature, following crossterm 0.29.
+- The dependency chain is written down and pinned by
+  `tests/dependencies.rs`: an interact major is an intuiTUIve, embed and
+  Noctiluca major. The `dates` grammar is a promise.
+
+**The component and input models** (items 5-11):
+
+- `View` and `Context` take plugin-api's shape: `#[non_exhaustive]`,
+  `Context::new`, `View::cursor` (was `with_cursor`), and `Context::text`
+  beside `markup`. `PluginView` stays the one bridge.
+- `Flow` and `Outcome` are `#[non_exhaustive]` (an unknown `Flow` is
+  `Continue`); `Outcome::map`. `Input`'s validator and `Form`'s options are
+  `Send`; `tests/auto_traits.rs` pins which types are `Send` and `Sync`.
+- The event enums, `Modifiers` and `Mouse` are `#[non_exhaustive]`;
+  `Modifiers` gains `SHIFT`, `ALT`, `SUPER`, `|`, setters and `super_key`;
+  `Mouse` gains setters.
+- The key-name grammar is written down on `Key`, `Display` spells every
+  name out, `f25`-`f35` parse, and a golden table pins every key; Ctrl+C and
+  Ctrl+Z are documented as reserved. Keymap ids and default keys are a
+  promise, pinned by a golden list; the overrides format is written down,
+  and its errors name their line. The `vim` command list is a promise.
+
+**The session and the non-terminal contract** (items 12-15):
+
+- The terminal's restoration is a written guarantee (a table on `Session`).
+  The signal handlers (now SIGINT too) are installed only while a session
+  lives and put back after it; a signal the application ignores stays
+  ignored, and one it handles reaches its handler after the terminal is
+  given back. `handle_signals(false)` and `SessionOptions::signals(false)`
+  opt out.
+- `LineIo::output`: a degraded `Pager`'s document and `LogView`'s rows go
+  to standard output. `Reason` (with `ScreenReader`), `Fallback` and
+  `NotInteractive` are `#[non_exhaustive]`; the decision order and the
+  environment variables are documented as promises.
+- `Backend` stays open; `Backend::clipboard` returns rs-rich-ext's
+  `ClipboardError`.
+
+**Text from outside, limits and accessibility** (items 16-19):
+
+- Drawn frames show invisible format characters too (rs-rich-ext's
+  `control_picture`: bidirectional controls, zero-width spaces, the byte
+  order mark, the soft hyphen as `-`); `StdLineIo` shows controls and those
+  characters on what it writes to a terminal. `StatusItem::plain`; the
+  markup-taking APIs say so.
+- Pastes are capped at `MAX_PASTE` (16 MiB). TZif files are read with
+  checked arithmetic and a size cap (`MAX_TZIF`); zone names are words
+  between slashes; a POSIX rule's offset at any moment no longer overflows.
+- Filtering is incremental, with a benchmark gate over a million lines.
+- `RICH_A11Y=screen-reader` degrades to the line prompts.
+- What components look like is not promised; their keys, outputs and
+  degraded forms are.
+
+**Mechanical** (items 20-30): `#[non_exhaustive]` on every enum but
+`CaretShape`, `Axis` and `FileMode`, and on the option, input and output
+structs, with `Default`, constructors and field-named setters
+(`SessionOptions`, `LoopOptions`, `RunOptions`, `Policy`, `ComponentTheme`,
+`DateOptions`, `edit_keys::Act`, `ModeCx::new`, `ActionTarget::new`,
+`Viewport::height`); `Answers` and `headless::Script` keep their fields
+private; typed errors (`KeyError`, `DateError` with a kind, `ZoneError`,
+`SearchError`, `Error::source`); `ComponentExt` and `KeyMode` sealed; one
+path per type (the components, the event model, the drivers and the session
+at the root; `chrome`, `compose`, `item`, `keymap`, `overlay` and `viewport`
+without root re-exports; `clipboard` no longer re-exports rs-rich-ext);
+`ComponentTheme`, `KeyOutcome` and `FormValue` renamed; `Debug` everywhere;
+`#![deny(missing_docs)]`, docs.rs badges, a features table, a compiled
+README; fuzz targets `interact_keys`, `interact_dates` and `interact_zone`.
+
+**Users:** intuiTUIve, rs-rich-embed (an unknown key or mouse event is
+sent as nothing), Noctiluca, rs-rich-cli (an unknown outcome is "no
+answer", exit 3), rs-rich-web, rs-rich-ratatui and rs-rich-py follow.
+Every break is in `api/semver-breaks.toml`.
+
 ### rs-rich-micro: the 0.1.0 API review, API shape (#955)
 
 The maintainer's decisions of 2026-12-06 on rs-rich-micro, items 8, 13–15

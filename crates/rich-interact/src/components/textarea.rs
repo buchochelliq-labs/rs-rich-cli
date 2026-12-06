@@ -14,7 +14,7 @@ use std::cell::Cell;
 use rich::Segment;
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{Theme, fit, plain, question, text};
+use crate::components::{ComponentTheme, fit, plain, question, text};
 use crate::edit::{Buffer, Pos, TAB, cells, clean, graphemes, length};
 use crate::event::{Event, Key, KeyCode};
 use crate::keymap::{Keymap, keys};
@@ -42,7 +42,7 @@ pub struct TextArea {
     submit: Key,
     height: usize,
     line_numbers: bool,
-    theme: Theme,
+    theme: ComponentTheme,
     /// The first row shown. Moved in `handle`, which knows the width, and
     /// read in `render`.
     top: Cell<usize>,
@@ -52,6 +52,7 @@ pub struct TextArea {
 }
 
 impl TextArea {
+    /// A text area asking `prompt`.
     pub fn new(prompt: impl Into<String>) -> TextArea {
         TextArea {
             prompt: prompt.into(),
@@ -61,7 +62,7 @@ impl TextArea {
             rebound: Keymap::new("textarea"),
             height: 5,
             line_numbers: false,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             top: Cell::new(0),
             answer: None,
         }
@@ -164,7 +165,8 @@ impl TextArea {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }
@@ -322,7 +324,7 @@ impl Component for TextArea {
                         page: height,
                         ..crate::edit_keys::Act::default()
                     },
-                ) == crate::edit_keys::Outcome::Used => {}
+                ) == crate::edit_keys::KeyOutcome::Used => {}
             _ => match key.code {
                 KeyCode::Char(c) if !key.modifiers.ctrl && !key.modifiers.alt => {
                     let mut buffer = [0; 4];
@@ -448,7 +450,7 @@ impl Component for TextArea {
         lines.push(fit(vec![text(hint, &theme.hint)], width));
         let view = View::new(lines);
         if caret_row >= top && caret_row < top + height {
-            view.with_cursor(
+            view.cursor(
                 1 + caret_row - top,
                 (gutter + caret_column).min(width.saturating_sub(1)),
             )
@@ -483,6 +485,12 @@ impl Component for TextArea {
             Some(limit) => TextArea::truncate(&text, limit).to_string(),
             None => text,
         }))
+    }
+}
+
+impl std::fmt::Debug for TextArea {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TextArea").finish_non_exhaustive()
     }
 }
 

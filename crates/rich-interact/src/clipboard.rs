@@ -33,14 +33,13 @@
 //! Outside an event loop, or when the terminal does not take OSC 52 (not a
 //! terminal, inside tmux, an unknown terminal: see
 //! [`rich_ext::clipboard::detect`]), [`copy`] returns
-//! [`ClipboardError::Unsupported`] and nothing is written.
+//! `ClipboardError::Unsupported` (rs-rich-ext's [`ClipboardError`]) and nothing is written.
 //! On a terminal, `RICH_CLIPBOARD=1` forces it on and `RICH_CLIPBOARD=0`
 //! off.
 
 use std::cell::RefCell;
 
-pub use rich_ext::clipboard::{CLIPBOARD_VAR, ClipboardError, CopyFormat, MAX_BYTES};
-pub use rich_ext::copy_as::CopyAs;
+use rich_ext::clipboard::{CLIPBOARD_VAR, ClipboardError, MAX_BYTES};
 
 #[derive(Default)]
 struct State {

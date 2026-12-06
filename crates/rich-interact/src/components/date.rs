@@ -36,7 +36,7 @@ use std::sync::Arc;
 use rich::{Segment, Style};
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{Theme, fit, plain, question, text};
+use crate::components::{ComponentTheme, fit, plain, question, text};
 use crate::compose::{FOCUS_NEXT, FOCUS_PREVIOUS};
 use crate::datetime::{Date, DateTime, Time};
 use crate::event::{Button, Event, Key, KeyCode, MouseKind};
@@ -116,7 +116,7 @@ struct Chooser {
     message: Option<String>,
     check: Option<Check>,
     default: Option<DateTime>,
-    theme: Theme,
+    theme: ComponentTheme,
     mouse: bool,
     keymap: Keymap,
     /// The day the last click selected: a click on it again picks it.
@@ -154,7 +154,7 @@ impl Chooser {
             message: None,
             check: None,
             default: None,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             mouse: false,
             keymap: date_keymap(),
             clicked: None,
@@ -808,6 +808,7 @@ impl Chooser {
                 .map(|time| DateTime::new(self.value.date, time)),
             Mode::DateTime => line.parse::<DateTime>(),
         }
+        .map_err(|error| error.to_string())
     }
 
     fn ask(&mut self, io: &mut dyn LineIo) -> Result<Option<DateTime>, NotInteractive> {
@@ -862,7 +863,8 @@ fn is_last_selected(week: usize, offset: usize, day: u32) -> bool {
 /// The builders every picker has.
 macro_rules! shared_builders {
     () => {
-        pub fn theme(mut self, theme: Theme) -> Self {
+        /// Draw with `theme` instead of the default [`ComponentTheme`].
+        pub fn theme(mut self, theme: ComponentTheme) -> Self {
             self.0.theme = theme;
             self
         }
@@ -933,6 +935,7 @@ macro_rules! date_builders {
 pub struct DatePicker(Chooser);
 
 impl DatePicker {
+    /// A date picker asking `prompt`, starting today.
     pub fn new(prompt: impl Into<String>) -> DatePicker {
         DatePicker(Chooser::new(prompt.into(), Mode::Date))
     }
@@ -1001,6 +1004,7 @@ impl DatePicker {
 pub struct TimePicker(Chooser);
 
 impl TimePicker {
+    /// A time picker asking `prompt`, starting now.
     pub fn new(prompt: impl Into<String>) -> TimePicker {
         TimePicker(Chooser::new(prompt.into(), Mode::Time))
     }
@@ -1073,6 +1077,7 @@ impl TimePicker {
 pub struct DateTimePicker(Chooser);
 
 impl DateTimePicker {
+    /// A date and time picker asking `prompt`, starting now.
     pub fn new(prompt: impl Into<String>) -> DateTimePicker {
         DateTimePicker(Chooser::new(prompt.into(), Mode::DateTime))
     }
@@ -1194,3 +1199,21 @@ macro_rules! picker_component {
 picker_component!(DatePicker, Date, |at: DateTime| at.date);
 picker_component!(TimePicker, Time, |at: DateTime| at.time);
 picker_component!(DateTimePicker, DateTime, |at: DateTime| at);
+
+impl std::fmt::Debug for TimePicker {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TimePicker").finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for DateTimePicker {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DateTimePicker").finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for DatePicker {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DatePicker").finish_non_exhaustive()
+    }
+}

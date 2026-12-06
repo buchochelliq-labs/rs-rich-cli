@@ -20,7 +20,9 @@ use crate::session::Backend;
 
 /// One step of a script.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Step {
+    /// Deliver an event.
     Event(Event),
     /// Let virtual time pass.
     Wait(Duration),
@@ -29,9 +31,20 @@ pub enum Step {
 /// A script of steps, built fluently: `Script::new().keys("down down
 /// enter")`.
 #[derive(Clone, Debug, Default)]
-pub struct Script(pub VecDeque<Step>);
+pub struct Script(VecDeque<Step>);
+
+impl IntoIterator for Script {
+    type Item = Step;
+    type IntoIter = std::collections::vec_deque::IntoIter<Step>;
+
+    /// The steps, in order: for a driver of your own (a [`PushBackend`](crate::PushBackend) fed step by step).
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.into_iter()
+    }
+}
 
 impl Script {
+    /// An empty script.
     pub fn new() -> Script {
         Script::default()
     }
@@ -68,18 +81,21 @@ impl Script {
         self
     }
 
+    /// Then deliver `event`.
     #[must_use]
     pub fn event(mut self, event: Event) -> Script {
         self.0.push_back(Step::Event(event));
         self
     }
 
+    /// Then let `duration` pass on the virtual clock.
     #[must_use]
     pub fn wait(mut self, duration: Duration) -> Script {
         self.0.push_back(Step::Wait(duration));
         self
     }
 
+    /// Then resize the terminal to `columns` by `rows`.
     #[must_use]
     pub fn resize(self, columns: u16, rows: u16) -> Script {
         self.event(Event::Resize { columns, rows })
@@ -128,10 +144,26 @@ impl Script {
         };
         self.mouse(kind, column, row)
     }
+
+    /// The steps, in order.
+    pub fn steps(&self) -> impl Iterator<Item = &Step> {
+        self.0.iter()
+    }
+
+    /// How many steps are left.
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Whether no step is left.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
 }
 
 /// What a headless run painted.
 #[derive(Clone, Debug, Default)]
+#[non_exhaustive]
 pub struct Record {
     /// Every write, in order: paints, finishing, hand-offs.
     pub writes: Vec<String>,
@@ -164,6 +196,7 @@ impl Record {
 }
 
 /// A backend with a scripted keyboard, a virtual clock and a recorder.
+#[non_exhaustive]
 pub struct Headless {
     script: VecDeque<Step>,
     clock: Duration,
@@ -203,6 +236,7 @@ pub struct Headless {
 }
 
 impl Headless {
+    /// A backend running `script` on a `columns` by `rows` terminal.
     pub fn new(script: Script, columns: u16, rows: u16) -> Headless {
         Headless {
             script: script.0,
@@ -344,11 +378,13 @@ impl Backend for Headless {
         Ok(())
     }
 
-    fn clipboard(&self) -> Result<(), String> {
+    fn clipboard(&self) -> Result<(), rich_ext::clipboard::ClipboardError> {
         if self.clipboard {
             Ok(())
         } else {
-            Err("the headless clipboard is off".into())
+            Err(rich_ext::clipboard::ClipboardError::Unsupported(
+                "the headless clipboard is off".into(),
+            ))
         }
     }
 
@@ -376,6 +412,12 @@ pub fn run<C: Component>(
     drop(event_loop);
     let record = record.borrow().clone();
     (result, record)
+}
+
+impl std::fmt::Debug for Headless {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Headless").finish_non_exhaustive()
+    }
 }
 
 #[cfg(test)]

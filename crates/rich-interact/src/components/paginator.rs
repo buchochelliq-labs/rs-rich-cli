@@ -14,13 +14,14 @@ use std::ops::Range;
 use rich::Segment;
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{Theme, fit, plain, question, text};
+use crate::components::{ComponentTheme, fit, plain, question, text};
 use crate::event::{Event, Key, MouseKind};
 use crate::keymap::{Keymap, keys};
 use crate::policy::{LineIo, NotInteractive};
 
 /// How a [`Paginator`] shows the page.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PaginatorStyle {
     /// A dot a page, the current one filled: `○ ● ○`. Falls back to
     /// [`Fraction`](PaginatorStyle::Fraction) when the dots do not fit.
@@ -73,7 +74,7 @@ pub struct Paginator {
     title: Option<String>,
     items: Vec<String>,
     per_page: usize,
-    theme: Theme,
+    theme: ComponentTheme,
     mouse: bool,
     rebound: Vec<(String, Vec<Key>)>,
     /// `Some(true)` once a page was chosen, `Some(false)` once cancelled.
@@ -92,7 +93,7 @@ impl Paginator {
             title: None,
             items: Vec::new(),
             per_page: 1,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             mouse: false,
             rebound: Vec::new(),
             answer: None,
@@ -137,7 +138,7 @@ impl Paginator {
 
     /// The current dot is drawn in the theme's `checked_style`, the others
     /// and the fraction's count in `hint`.
-    pub fn theme(mut self, theme: Theme) -> Self {
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }
@@ -193,10 +194,12 @@ impl Paginator {
         moved
     }
 
+    /// Whether the first page is shown.
     pub fn on_first(&self) -> bool {
         self.page == 0
     }
 
+    /// Whether the last page is shown.
     pub fn on_last(&self) -> bool {
         self.page + 1 == self.pages
     }
@@ -428,5 +431,11 @@ impl Component for Paginator {
                 self.pages
             ))),
         }
+    }
+}
+
+impl std::fmt::Debug for Paginator {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Paginator").finish_non_exhaustive()
     }
 }

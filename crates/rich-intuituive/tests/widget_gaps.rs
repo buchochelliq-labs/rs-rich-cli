@@ -35,13 +35,7 @@ fn a_view_that_scrolls_both_ways_shows_two_bars() {
 #[test]
 fn shift_and_the_wheel_scroll_across_and_arrows_too() {
     let app = App::new(|| scroll_both(label(wide_lines(40))));
-    let wheel = Mouse {
-        modifiers: Modifiers {
-            shift: true,
-            ..Modifiers::NONE
-        },
-        ..Mouse::new(MouseKind::ScrollDown, 2, 2)
-    };
+    let wheel = Mouse::new(MouseKind::ScrollDown, 2, 2).modifiers(Modifiers::NONE.shift(true));
     let script = Script::new().event(intuituive::interact::Event::Mouse(wheel));
     let rows = screen(&run_open(app, script, 12, 5));
     assert!(!rows[0].starts_with("line 0"), "moved across: {rows:?}");
@@ -593,13 +587,7 @@ fn shift_and_the_wheel_scroll_across_through_a_driver() {
     let mut driver = app.driver(12, 5);
     driver.update(Duration::ZERO);
     driver.render();
-    let wheel = Mouse {
-        modifiers: Modifiers {
-            shift: true,
-            ..Modifiers::NONE
-        },
-        ..Mouse::new(MouseKind::ScrollDown, 2, 2)
-    };
+    let wheel = Mouse::new(MouseKind::ScrollDown, 2, 2).modifiers(Modifiers::NONE.shift(true));
     driver.event(Event::Mouse(wheel));
     driver.update(Duration::ZERO);
     driver.render();

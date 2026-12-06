@@ -199,7 +199,7 @@ impl App {
             }
         };
         frame(&mut driver, now, &mut demo);
-        for step in script.0 {
+        for step in script {
             if driver.is_done() {
                 break;
             }
@@ -219,6 +219,7 @@ impl App {
                         frame(&mut driver, now, &mut demo);
                     }
                 }
+                _ => {}
             }
         }
         demo.elapsed = started.elapsed();
@@ -247,8 +248,8 @@ impl App {
 /// .unwrap();
 /// assert_eq!(size, (80, 24));
 /// // Two characters a wait apart, two downs, the sleep.
-/// assert_eq!(script.0.len(), 6);
-/// assert_eq!(script.0[5], Step::Wait(Duration::from_secs(1)));
+/// assert_eq!(script.len(), 6);
+/// assert_eq!(script.steps().nth(5), Some(&Step::Wait(Duration::from_secs(1))));
 /// ```
 ///
 /// # Errors
@@ -436,7 +437,7 @@ mod tests {
             .map(|k| Step::Event(Event::Key(Key::parse(k).unwrap())))
             .chain([Step::Event(Event::KeyUp(Key::char('w')))])
             .collect();
-        assert_eq!(Vec::from(script.0), keys);
+        assert_eq!(script.into_iter().collect::<Vec<_>>(), keys);
         assert!(script_from_tape("Sleep forever").is_err());
         assert!(script_from_tape("Type \"open").is_err());
     }

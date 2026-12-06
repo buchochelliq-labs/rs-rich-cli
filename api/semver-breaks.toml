@@ -1112,6 +1112,115 @@ lint = "pub_use_removed"
 items = ["pub use rich_micro::CellPixels"]
 why = "#955 item 12: one path to rs-rich-plugin-api's `CellPixels`, through rs-rich-art (`rich_art::graphics::CellPixels`) or rs-rich-ext (`rich_ext::environment::CellPixels`); rs-rich-interact's 2 and rs-rich-intuituive's 1 uses moved. No lint reports a removed re-export of a type that is still reachable"
 
+# rs-rich-interact 0.1.0: the API review (#957), from cargo-semver-checks
+# 0.51 against 61fd596a with every feature. rs-rich-interact moves from
+# 0.0.x to 0.1.0; each break is listed with the decision behind it.
+
+[[break]]
+crate = "rs-rich-interact"
+version = "0.1.0"
+lint = "enum_marked_non_exhaustive"
+items = ["enum AssetKind", "enum Button", "enum ColorFormat", "enum Error", "enum Event", "enum Fallback", "enum Flow", "enum KeyCode", "enum LayerKind", "enum LogEvent", "enum MenuReply", "enum ModeKey", "enum ModifierKey", "enum MouseKind", "enum NotInteractive", "enum Outcome", "enum Output", "enum PaginatorStyle", "enum Placement", "enum Preview", "enum PreviewLayout", "enum Reason", "enum Releases", "enum Size", "enum StatusItem", "enum Step", "enum TargetKind", "enum Verdict", "enum VimMode", "enum WrapMode", "enum Zone"]
+why = "#957 items 6, 8, 13 and 20: every public enum but `CaretShape`, `Axis` and `FileMode` is `#[non_exhaustive]`, so they can grow in a minor; a match outside the crate needs a `_` arm"
+
+[[break]]
+crate = "rs-rich-interact"
+version = "0.1.0"
+lint = "enum_missing"
+items = ["enum rich_interact::Axis", "enum rich_interact::Preview", "enum rich_interact::Size", "enum rich_interact::StatusItem", "enum rich_interact::TargetKind", "enum rich_interact::Value", "enum rich_interact::component::Flow", "enum rich_interact::components::AssetKind", "enum rich_interact::components::ColorFormat", "enum rich_interact::components::FileMode", "enum rich_interact::components::LogEvent", "enum rich_interact::components::PaginatorStyle", "enum rich_interact::components::PreviewLayout", "enum rich_interact::components::Value", "enum rich_interact::components::Verdict", "enum rich_interact::edit_keys::Outcome", "enum rich_interact::event::Button", "enum rich_interact::event::Event", "enum rich_interact::event::KeyCode", "enum rich_interact::event::ModifierKey", "enum rich_interact::event::MouseKind", "enum rich_interact::event::Releases", "enum rich_interact::event_loop::Error", "enum rich_interact::event_loop::Outcome", "enum rich_interact::host::Direction", "enum rich_interact::host::HostError", "enum rich_interact::host::Method", "enum rich_interact::policy::Fallback", "enum rich_interact::policy::NotInteractive", "enum rich_interact::policy::Reason", "enum rich_interact::session::BackendKind", "enum rich_interact::session::Output"]
+why = "#957 items 3, 26 and 27: `host`'s and `control`'s enums moved into Noctiluca; `components::Value` is `FormValue` and `edit_keys::Outcome` is `KeyOutcome`; the private modules' enums are at the root only"
+
+[[break]]
+crate = "rs-rich-interact"
+version = "0.1.0"
+lint = "feature_missing"
+items = ["feature control in the package's Cargo.toml", "feature host in the package's Cargo.toml"]
+why = "#957 item 3: `host` and `control` moved into Noctiluca, their only user"
+
+[[break]]
+crate = "rs-rich-interact"
+version = "0.1.0"
+lint = "function_missing"
+items = ["function rich_interact::components::approve_keymap", "function rich_interact::components::date_keymap", "function rich_interact::components::display_name", "function rich_interact::components::display_path", "function rich_interact::components::emoji", "function rich_interact::components::explore_keymap", "function rich_interact::components::input_keymap", "function rich_interact::components::json_path", "function rich_interact::components::jump_keymap", "function rich_interact::components::log_filter_keymap", "function rich_interact::components::log_view_keymap", "function rich_interact::components::move_item", "function rich_interact::components::pager_keymap", "function rich_interact::components::pager_search_keymap", "function rich_interact::components::paginator_keymap", "function rich_interact::components::reorder_keymap", "function rich_interact::components::select_keymap", "function rich_interact::components::table_header_rows", "function rich_interact::components::table_keymap", "function rich_interact::components::tree_keymap", "function rich_interact::control::call", "function rich_interact::control::check_private_dir", "function rich_interact::control::check_socket", "function rich_interact::control::current_uid", "function rich_interact::control::parse_reply", "function rich_interact::control::peer_allowed", "function rich_interact::control::peer_uid", "function rich_interact::control::private_dir", "function rich_interact::control::reply_line", "function rich_interact::control::runtime_dir", "function rich_interact::control::runtime_dir_in", "function rich_interact::control::sessions", "function rich_interact::event::from_crossterm", "function rich_interact::event::from_crossterm_kitty", "function rich_interact::event::from_termion", "function rich_interact::event::from_termwiz", "function rich_interact::event::from_termwiz_kitty", "function rich_interact::event::punctuation", "function rich_interact::event_loop::degrade", "function rich_interact::event_loop::run", "function rich_interact::event_loop::run_with_graphics", "function rich_interact::host::detect", "function rich_interact::host::detect_in", "function rich_interact::host::neighbor_of", "function rich_interact::host::panes_of", "function rich_interact::host::parse_reply", "function rich_interact::host::shell_quote", "function rich_interact::session::catch_panic", "function rich_interact::session::on_terminate", "function rich_interact::session::synchronized_update"]
+why = "#957 items 2, 3 and 26: the termion and termwiz converters are private and the crossterm ones behind the opt-in `crossterm` feature; `host`'s and `control`'s functions moved into Noctiluca; the private modules' functions are at the root only"
+
+[[break]]
+crate = "rs-rich-interact"
+version = "0.1.0"
+lint = "inherent_method_missing"
+items = ["View::with_cursor", "Viewport::with_height"]
+why = "#957 items 5 and 21: `View::with_cursor` is `View::cursor`, `Viewport::with_height` is `Viewport::height`; `HeldButton` is crate-private; methods of the types that moved into Noctiluca"
+
+[[break]]
+crate = "rs-rich-interact"
+version = "0.1.0"
+lint = "module_missing"
+items = ["mod rich_interact::component", "mod rich_interact::components", "mod rich_interact::control", "mod rich_interact::event", "mod rich_interact::event_loop", "mod rich_interact::host", "mod rich_interact::plugin", "mod rich_interact::policy", "mod rich_interact::push", "mod rich_interact::session"]
+why = "#957 items 3 and 26: `host` and `control` moved into Noctiluca; `component`, `components`, `event`, `event_loop`, `plugin`, `policy`, `push` and `session` are private, their items at the root"
+
+[[break]]
+crate = "rs-rich-interact"
+version = "0.1.0"
+lint = "pub_module_level_const_missing"
+items = ["BEGIN_SYNCHRONIZED_UPDATE in file /home/user/wt-interact-target/semver-checks/git-61fd596a/6f727c11b24fb9148d234acbd40b185713845f14/crates/rich-interact/src/session.rs:99", "BOX_STYLES in file /home/user/wt-interact-target/semver-checks/git-61fd596a/6f727c11b24fb9148d234acbd40b185713845f14/crates/rich-interact/src/components/asset.rs:52", "END_SYNCHRONIZED_UPDATE in file /home/user/wt-interact-target/semver-checks/git-61fd596a/6f727c11b24fb9148d234acbd40b185713845f14/crates/rich-interact/src/session.rs:102", "IO_TIMEOUT in file /home/user/wt-interact-target/semver-checks/git-61fd596a/6f727c11b24fb9148d234acbd40b185713845f14/crates/rich-interact/src/control.rs:73", "MAX_CONNECTIONS in file /home/user/wt-interact-target/semver-checks/git-61fd596a/6f727c11b24fb9148d234acbd40b185713845f14/crates/rich-interact/src/control.rs:75", "MAX_REPLY in file /home/user/wt-interact-target/semver-checks/git-61fd596a/6f727c11b24fb9148d234acbd40b185713845f14/crates/rich-interact/src/control.rs:71", "MAX_REQUEST in file /home/user/wt-interact-target/semver-checks/git-61fd596a/6f727c11b24fb9148d234acbd40b185713845f14/crates/rich-interact/src/control.rs:69", "PIXEL_MOUSE_ENV in file /home/user/wt-interact-target/semver-checks/git-61fd596a/6f727c11b24fb9148d234acbd40b185713845f14/crates/rich-interact/src/session.rs:119", "SOCKET_ENV in file /home/user/wt-interact-target/semver-checks/git-61fd596a/6f727c11b24fb9148d234acbd40b185713845f14/crates/rich-interact/src/host.rs:42", "SYNC_OUTPUT_ENV in file /home/user/wt-interact-target/semver-checks/git-61fd596a/6f727c11b24fb9148d234acbd40b185713845f14/crates/rich-interact/src/session.rs:111", "THEME_SAMPLE in file /home/user/wt-interact-target/semver-checks/git-61fd596a/6f727c11b24fb9148d234acbd40b185713845f14/crates/rich-interact/src/components/theme.rs:21"]
+why = "#957 items 3 and 26: `control`'s constants moved into Noctiluca; the private modules' constants are at the root only"
+
+[[break]]
+crate = "rs-rich-interact"
+version = "0.1.0"
+lint = "struct_marked_non_exhaustive"
+items = ["struct Act", "struct Action", "struct ActionMenu", "struct ActionTarget", "struct ApprovalReport", "struct Binding", "struct Choice", "struct Command", "struct Context", "struct DateError", "struct DateOptions", "struct Decision", "struct Item", "struct JumpIndex", "struct JumpSource", "struct Jumped", "struct LoopOptions", "struct Match", "struct ModeCx", "struct Modifiers", "struct Mouse", "struct Policy", "struct Record", "struct RunOptions", "struct SessionOptions", "struct Suggestion", "struct View"]
+why = "#957 items 5, 8, 13, 21 and 22: option, input and output structs are `#[non_exhaustive]`, built with `Default`, constructors and field-named setters"
+
+[[break]]
+crate = "rs-rich-interact"
+version = "0.1.0"
+lint = "struct_missing"
+items = ["struct rich_interact::Action", "struct rich_interact::ActionTarget", "struct rich_interact::Actions", "struct rich_interact::Binding", "struct rich_interact::Breadcrumbs", "struct rich_interact::Column", "struct rich_interact::Command", "struct rich_interact::HeldButton", "struct rich_interact::Help", "struct rich_interact::Item", "struct rich_interact::Keymap", "struct rich_interact::Label", "struct rich_interact::Layer", "struct rich_interact::LayerHandle", "struct rich_interact::Layers", "struct rich_interact::Menu", "struct rich_interact::Overlays", "struct rich_interact::Palette", "struct rich_interact::Rect", "struct rich_interact::Row", "struct rich_interact::Shortcuts", "struct rich_interact::Split", "struct rich_interact::Stack", "struct rich_interact::StatusBar", "struct rich_interact::Tabs", "struct rich_interact::Theme", "struct rich_interact::Viewport", "struct rich_interact::component::Context", "struct rich_interact::component::View", "struct rich_interact::components::Answers", "struct rich_interact::components::ApprovalQueue", "struct rich_interact::components::ApprovalReport", "struct rich_interact::components::AssetPicker", "struct rich_interact::components::Choice", "struct rich_interact::components::ColorPicker", "struct rich_interact::components::Confirm", "struct rich_interact::components::DataExplorer", "struct rich_interact::components::DatePicker", "struct rich_interact::components::DateTimePicker", "struct rich_interact::components::Decision", "struct rich_interact::components::FilePicker", "struct rich_interact::components::Form", "struct rich_interact::components::Input", "struct rich_interact::components::Jump", "struct rich_interact::components::JumpGroup", "struct rich_interact::components::JumpHit", "struct rich_interact::components::JumpIndex", "struct rich_interact::components::JumpSource", "struct rich_interact::components::Jumped", "struct rich_interact::components::LogView", "struct rich_interact::components::MultiFilePicker", "struct rich_interact::components::MultiSelect", "struct rich_interact::components::Pager", "struct rich_interact::components::Paginator", "struct rich_interact::components::Reorder", "struct rich_interact::components::Select", "struct rich_interact::components::Suggestion", "struct rich_interact::components::TableSelect", "struct rich_interact::components::TextArea", "struct rich_interact::components::Theme", "struct rich_interact::components::ThemePicker", "struct rich_interact::components::TimePicker", "struct rich_interact::components::TreeSelect", "struct rich_interact::control::Closer", "struct rich_interact::control::ControlServer", "struct rich_interact::control::Request", "struct rich_interact::control::Verb", "struct rich_interact::event::HeldButton", "struct rich_interact::event::Key", "struct rich_interact::event::Modifiers", "struct rich_interact::event::Mouse", "struct rich_interact::event::Subcell", "struct rich_interact::event_loop::EventLoop", "struct rich_interact::event_loop::Handle", "struct rich_interact::event_loop::LoopOptions", "struct rich_interact::event_loop::RunOptions", "struct rich_interact::host::Kitty", "struct rich_interact::host::Pane", "struct rich_interact::host::SocketHost", "struct rich_interact::host::Split", "struct rich_interact::host::Tmux", "struct rich_interact::host::WezTerm", "struct rich_interact::host::Zellij", "struct rich_interact::kit::Theme", "struct rich_interact::plugin::PluginView", "struct rich_interact::plugin::UnknownComponent", "struct rich_interact::policy::Policy", "struct rich_interact::policy::ScriptedLineIo", "struct rich_interact::policy::StdLineIo", "struct rich_interact::push::PushBackend", "struct rich_interact::push::PushPort", "struct rich_interact::session::Session", "struct rich_interact::session::SessionOptions", "struct rich_interact::session::Waker"]
+why = "#957 items 3, 26 and 27: `host`'s and `control`'s structs moved into Noctiluca; `components::Theme` is `ComponentTheme`; `HeldButton` is crate-private; the private modules' structs are at the root only"
+
+[[break]]
+crate = "rs-rich-interact"
+version = "0.1.0"
+lint = "struct_pub_field_missing"
+items = ["field 0 of struct Answers", "field 0 of struct Script"]
+why = "#957 items 3, 8 and 26: fields of the types that moved; `Modifiers` gained `super_key` behind `#[non_exhaustive]`"
+
+[[break]]
+crate = "rs-rich-interact"
+version = "0.1.0"
+lint = "struct_pub_field_now_doc_hidden"
+items = ["field Answers.0 in file /home/user/wt-interact/crates/rich-interact/src/components/form.rs:50", "field Script.0 in file /home/user/wt-interact/crates/rich-interact/src/headless.rs:34"]
+why = "#957 item 22: `Answers` and `headless::Script` keep their fields private, with accessors"
+
+[[break]]
+crate = "rs-rich-interact"
+version = "0.1.0"
+lint = "trait_added_supertrait"
+items = ["trait rich_interact::compose::ComponentExt gained Sealed in file /home/user/wt-interact/crates/rich-interact/src/compose.rs:291", "trait rich_interact::edit_keys::KeyMode gained Sealed in file /home/user/wt-interact/crates/rich-interact/src/edit_keys.rs:482"]
+why = "#957 item 25: `ComponentExt` and `KeyMode` are sealed"
+
+[[break]]
+crate = "rs-rich-interact"
+version = "0.1.0"
+lint = "trait_missing"
+items = ["trait rich_interact::ComponentExt", "trait rich_interact::component::Component", "trait rich_interact::host::TerminalHost", "trait rich_interact::policy::LineIo", "trait rich_interact::session::Backend"]
+why = "#957 items 3 and 26: `host::TerminalHost` moved into Noctiluca; the private modules' traits (`Component`, `Backend`, `LineIo`) are at the root only"
+
+[[break]]
+crate = "rs-rich-interact"
+version = "0.1.0"
+lint = "trait_newly_sealed"
+items = ["trait rich_interact::edit_keys::KeyMode in file /home/user/wt-interact/crates/rich-interact/src/edit_keys.rs:482"]
+why = "#957 item 25: `KeyMode` is sealed (no implementation outside the crate; the modes are ours to add)"
+
+[[break]]
+crate = "rs-rich-interact"
+version = "0.1.0"
+lint = "trait_removed_supertrait"
+items = ["supertrait rich_interact::component::Component of trait ComponentExt in file /home/user/wt-interact/crates/rich-interact/src/compose.rs:291"]
+why = "#957 items 25 and 26: `ComponentExt`'s supertrait `Component` is the same trait, now at `rich_interact::Component` only"
+
 # rs-rich-micro 0.1.0, API shape (#955 items 8, 13–15 and 17–26): what
 # cargo-semver-checks 0.51 reports against main before the change
 # (0d321bbb), plus the changes no lint reports. The paths in the "missing"

@@ -18,8 +18,9 @@
 //! `help.tape` and `statusbar.tape` record it.
 
 use rich_interact::chrome::{Breadcrumbs, StatusBar, StatusItem};
+use rich_interact::item::{Action, Actions};
 use rich_interact::overlay::{Command, Overlays};
-use rich_interact::{Action, Actions, Flow, Outcome, RunOptions, Select};
+use rich_interact::{Flow, Outcome, RunOptions, Select};
 
 /// The files listed.
 pub const FILES: [&str; 6] = [

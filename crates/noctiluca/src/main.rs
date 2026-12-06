@@ -30,7 +30,7 @@ fn main() -> ExitCode {
         panic(info);
         stop_browsers();
     }));
-    rich_intuituive::interact::session::on_terminate(stop_browsers);
+    rich_intuituive::interact::on_terminate(stop_browsers);
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = run(&args);
     stop_browsers();
@@ -129,7 +129,7 @@ fn listen(
 /// `--split DIR`: the same command line, less `--split`, in a new pane of
 /// the terminal beside this one; this process returns at once.
 fn split(args: &Args, line: &[String]) -> std::io::Result<()> {
-    use rich_interact::host::{Split, detect};
+    use noctiluca::host::{Split, detect};
     let direction = args.split.expect("--split");
     let host = detect().ok_or_else(|| {
         std::io::Error::new(

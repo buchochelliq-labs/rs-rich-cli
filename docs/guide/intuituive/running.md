@@ -177,7 +177,7 @@ loop, a socket, another framework), use `App::driver`. Each turn:
 
 ```rust
 use std::time::Instant;
-use intuituive::interact::event::from_crossterm;
+use intuituive::interact::from_crossterm;
 
 let mut driver = app.driver(width, height);
 let start = Instant::now();
@@ -231,9 +231,9 @@ out.write_all(driver.finish().as_bytes())?;
 - **`take_exit::<T>()`**, **`take_error()`** and **`take_printed()`** give
   you what the app ended with, and the lines it printed above itself.
 
-Reading termion or termwiz instead of crossterm, translate with
-`event::from_termion` or `event::from_termwiz`, which take a `HeldButton`
-to remember the mouse button between events.
+The crossterm converter is behind rs-rich-interact's opt-in `crossterm`
+feature. Reading termion or termwiz instead, build the events with
+`Key::with` and `Mouse::new`: their converters are private since 0.1.0.
 
 `run` and `run_on` are this loop, written for you, so an app behaves the
 same either way.

@@ -3863,7 +3863,6 @@ dependencies = [
  "rs-rich-ext",
  "rs-rich-micro",
  "rs-rich-plugin-api",
- "serde_json",
  "signal-hook 0.4.6",
  "tempfile",
  "termion",

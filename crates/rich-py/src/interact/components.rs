@@ -11,11 +11,12 @@ use pyo3::types::{PyDict, PyList, PyString, PyTuple};
 use pyo3::{PyTraverseError, PyVisit};
 
 use rich::Renderable;
+use rich_interact::item::{Item as CoreItem, Preview};
+use rich_interact::keymap::Keymap;
 use rich_interact::{
     Answers, Choice as CoreChoice, Component, Confirm as CoreConfirm, Context, Event as CoreEvent,
-    Flow, Form as CoreForm, Input as CoreInput, Item as CoreItem, Key, Keymap,
-    MultiSelect as CoreMulti, Pager as CorePager, Preview, PreviewLayout, Select as CoreSelect,
-    Suggestion, Value, View,
+    Flow, Form as CoreForm, FormValue as Value, Input as CoreInput, Key, MultiSelect as CoreMulti,
+    Pager as CorePager, PreviewLayout, Select as CoreSelect, Suggestion, View,
 };
 
 use super::compose::{self, Node};
@@ -209,7 +210,7 @@ impl Item {
             item = item.keyword(keyword.clone());
         }
         for action in &self.actions {
-            item = item.action(rich_interact::Action::new(
+            item = item.action(rich_interact::item::Action::new(
                 action.id.clone(),
                 action.label.clone(),
                 action.parsed,
@@ -1383,13 +1384,15 @@ impl Form {
 
 fn answers(py: Python<'_>, answers: Answers) -> PyResult<Py<PyAny>> {
     let dict = PyDict::new(py);
-    for (name, value) in answers.0 {
+    for (name, value) in answers.into_vec() {
         match value {
             Value::Text(text) => dict.set_item(name, text)?,
             Value::Flag(flag) => dict.set_item(name, flag)?,
             Value::List(list) => dict.set_item(name, list)?,
             // A `pathlib.Path`, as `FilePicker` answers.
             Value::Path(path) => dict.set_item(name, path)?,
+            // An answer this version does not know: its debug form.
+            other => dict.set_item(name, format!("{other:?}"))?,
         }
     }
     Ok(dict.into_any().unbind())
@@ -1611,6 +1614,7 @@ fn event(value: &CoreEvent) -> Event {
                 MouseKind::Moved => "moved",
                 MouseKind::ScrollUp => "scroll_up",
                 MouseKind::ScrollDown => "scroll_down",
+                _ => "other",
             });
             event.column = Some(mouse.column);
             event.row = Some(mouse.row);
@@ -1638,6 +1642,8 @@ fn event(value: &CoreEvent) -> Event {
             event.kind = "returned";
             event.code = *code;
         }
+        // An event this version does not know: kind "other".
+        _ => event.kind = "other",
     }
     event
 }

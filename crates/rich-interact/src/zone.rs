@@ -22,6 +22,7 @@ use std::sync::Arc;
 /// assert_eq!(cet.offset_at(summer.to_unix(&Zone::Utc)), 7200);
 /// ```
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Zone {
     /// Coordinated Universal Time.
     Utc,
@@ -89,8 +90,8 @@ impl Zone {
     /// The zone a POSIX `TZ` rule describes: `"CET-1CEST,M3.5.0,M10.5.0/3"`,
     /// `"EST5EDT,M3.2.0,M11.1.0"`, `"<+0330>-3:30"`, `"UTC0"`. A summer
     /// time with no days given starts and ends on the United States'.
-    pub fn posix(rule: &str) -> Result<Zone, String> {
-        let posix = parse_posix(rule).ok_or_else(|| format!("{rule:?} is not a POSIX TZ rule"))?;
+    pub fn posix(rule: &str) -> Result<Zone, ZoneError> {
+        let posix = parse_posix(rule).ok_or_else(|| ZoneError::NotARule(rule.to_string()))?;
         Ok(Zone::Rules(Arc::new(Rules {
             transitions: Vec::new(),
             before: posix.std,
@@ -100,25 +101,89 @@ impl Zone {
 
     /// The zone in a TZif file (`/usr/share/zoneinfo/Europe/Berlin`):
     /// its transitions, and the rule in its footer for the years after.
-    pub fn tzif(bytes: &[u8]) -> Result<Zone, String> {
+    /// Any bytes are read safely: a file that is not TZif, is cut short,
+    /// has counts that do not fit, or is over [`MAX_TZIF`] bytes is an
+    /// error.
+    pub fn tzif(bytes: &[u8]) -> Result<Zone, ZoneError> {
         parse_tzif(bytes)
             .map(|rules| Zone::Rules(Arc::new(rules)))
-            .ok_or_else(|| "not a TZif file".to_string())
+            .ok_or(ZoneError::NotTzif)
     }
 
     /// The zone named `name` in the zoneinfo database (`"Europe/London"`),
     /// read from `$TZDIR` or `/usr/share/zoneinfo`; an error where there is
-    /// no such file (as on Windows).
-    pub fn named(name: &str) -> Result<Zone, String> {
-        if name.split('/').any(|part| part == ".." || part.is_empty()) {
-            return Err(format!("{name:?} is not a zone name"));
+    /// no such file (as on Windows). A name is words of letters, digits,
+    /// `_`, `-` and `+` between `/`s: no `..`, no absolute path, no
+    /// backslash.
+    pub fn named(name: &str) -> Result<Zone, ZoneError> {
+        let word = |part: &str| {
+            !part.is_empty()
+                && part != "."
+                && part != ".."
+                && part
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '+' | '.'))
+        };
+        if !name.split('/').all(word) {
+            return Err(ZoneError::NotAName(name.to_string()));
         }
         let dir = std::env::var_os("TZDIR")
             .filter(|d| !d.is_empty())
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|| "/usr/share/zoneinfo".into());
-        let bytes = std::fs::read(dir.join(name)).map_err(|e| format!("{name}: {e}"))?;
+        let path = dir.join(name);
+        let file = std::fs::File::open(&path).map_err(|source| ZoneError::Read {
+            name: name.to_string(),
+            source,
+        })?;
+        let mut bytes = Vec::new();
+        use std::io::Read;
+        file.take(MAX_TZIF as u64 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|source| ZoneError::Read {
+                name: name.to_string(),
+                source,
+            })?;
         Zone::tzif(&bytes)
+    }
+}
+
+/// Why a time zone could not be read.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum ZoneError {
+    /// The text is not a POSIX `TZ` rule.
+    NotARule(String),
+    /// The bytes are not a TZif file (or one over [`MAX_TZIF`] bytes).
+    NotTzif,
+    /// The text is not a zone name.
+    NotAName(String),
+    /// The zone's file could not be read.
+    Read {
+        /// The zone's name.
+        name: String,
+        /// Why.
+        source: std::io::Error,
+    },
+}
+
+impl std::fmt::Display for ZoneError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ZoneError::NotARule(rule) => write!(f, "{rule:?} is not a POSIX TZ rule"),
+            ZoneError::NotTzif => f.write_str("not a TZif file"),
+            ZoneError::NotAName(name) => write!(f, "{name:?} is not a zone name"),
+            ZoneError::Read { name, source } => write!(f, "{name}: {source}"),
+        }
+    }
+}
+
+impl std::error::Error for ZoneError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            ZoneError::Read { source, .. } => Some(source),
+            _ => None,
+        }
     }
 }
 
@@ -143,9 +208,13 @@ impl Posix {
         let Some(dst) = &self.dst else {
             return self.std;
         };
-        // The year as the zone's standard time has it.
-        let year =
-            crate::datetime::Date::from_days((unix + self.std as i64).div_euclid(86_400)).year;
+        // The year as the zone's standard time has it, for a moment within
+        // the years a `Date` holds (1 to 9999): a moment outside them takes
+        // the nearest one's rules, and no arithmetic overflows.
+        const FIRST: i64 = -62_135_596_800;
+        const LAST: i64 = 253_402_300_799;
+        let at = unix.clamp(FIRST, LAST);
+        let year = crate::datetime::Date::from_days((at + self.std as i64).div_euclid(86_400)).year;
         // Summer time starts at a standard-time hour and ends at a summer one.
         let start = day_start(year, dst.start.0) + dst.start.1 as i64 - self.std as i64;
         let end = day_start(year, dst.end.0) + dst.end.1 as i64 - dst.offset as i64;
@@ -288,6 +357,10 @@ fn take_rule_day(s: &mut &str) -> Option<(Day, i32)> {
     Some((day, time))
 }
 
+/// The largest TZif file [`Zone::tzif`] reads: the zoneinfo database's
+/// largest is under 4 KiB.
+pub const MAX_TZIF: usize = 1 << 20;
+
 /// The rules in a TZif file, version 1 to 4.
 fn parse_tzif(bytes: &[u8]) -> Option<Rules> {
     struct Header {
@@ -315,24 +388,34 @@ fn parse_tzif(bytes: &[u8]) -> Option<Rules> {
             chars: count(5),
         })
     }
-    fn block_len(h: &Header, time_size: usize) -> usize {
-        h.time * time_size
-            + h.time
-            + h.types * 6
-            + h.chars
-            + h.leap * (time_size + 4)
-            + h.isstd
-            + h.isut
+    /// The data block's length, or `None` where the counts overflow (a
+    /// 32-bit target, a file that is not TZif).
+    fn block_len(h: &Header, time_size: usize) -> Option<usize> {
+        let parts = [
+            h.time.checked_mul(time_size)?,
+            h.time,
+            h.types.checked_mul(6)?,
+            h.chars,
+            h.leap.checked_mul(time_size.checked_add(4)?)?,
+            h.isstd,
+            h.isut,
+        ];
+        parts
+            .into_iter()
+            .try_fold(0usize, |total, part| total.checked_add(part))
+    }
+    if bytes.len() > MAX_TZIF {
+        return None;
     }
     let first = header(bytes)?;
     let (h, data, time_size) = if first.version >= b'2' {
-        let second_at = 44 + block_len(&first, 4);
+        let second_at = block_len(&first, 4)?.checked_add(44)?;
         let second = header(bytes.get(second_at..)?)?;
-        (second, bytes.get(second_at + 44..)?, 8)
+        (second, bytes.get(second_at.checked_add(44)?..)?, 8)
     } else {
         (first, &bytes[44..], 4)
     };
-    let len = block_len(&h, time_size);
+    let len = block_len(&h, time_size)?;
     if data.len() < len || h.types == 0 {
         return None;
     }

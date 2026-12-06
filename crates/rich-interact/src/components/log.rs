@@ -1,40 +1,3 @@
-//! A live log view (#724): records in a list that follows the end as they
-//! arrive, a filter line, a pause, and each record's fields on Enter.
-//!
-//! Records are [`rich_ext::log_stream::Record`]s, given up front
-//! ([`LogView::records`]), pushed ([`LogView::push`]) or sent from another
-//! thread as they are read ([`LogView::source`]). Each is one row: its
-//! time, level, message and fields, cut to the width. A run of identical
-//! records (the time aside) is one row with its count, `×12`. Enter shows
-//! the cursor's record's fields and the lines that followed it (a stack
-//! trace) under its row.
-//!
-//! `/` types a filter, applied as it is typed: words that parse as a
-//! [`Predicate`] (`service=api`, `latency_ms>500`, `msg~timeout`) test a
-//! field, and any other word must appear in the row, in any case. Every
-//! word must match. Enter keeps the filter and Escape clears it.
-//!
-//! The view follows the end until the cursor moves up; End (or Down on the
-//! last row) follows again. Space pauses it, counting what arrives, and
-//! Space again jumps to the end. `q` or Escape closes it.
-//!
-//! ```
-//! use rich_interact::components::LogView;
-//! use rich_interact::{headless, Outcome};
-//! use rich_ext::event::Value;
-//! use rich_ext::log_stream::Record;
-//!
-//! let record = |level: &str, message: &str| {
-//!     Record::new("json")
-//!         .field("level", Value::String(level.into()))
-//!         .field("msg", Value::String(message.into()))
-//! };
-//! let view = LogView::new().records([record("info", "started"), record("error", "failed")]);
-//! let (outcome, frames) = headless::run(view, headless::Script::new().keys("q"), 60, 6);
-//! assert_eq!(outcome.unwrap(), Outcome::Done(()));
-//! assert!(frames.last_frame().contains("ERROR failed"));
-//! ```
-
 use std::collections::VecDeque;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
@@ -47,7 +10,7 @@ use rich_ext::log_stream::{
 };
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{Theme, fit, plain, text};
+use crate::components::{ComponentTheme, fit, plain, text};
 use crate::event::{Event, KeyCode};
 use crate::keymap::{Keymap, keys};
 use crate::kit::{Expansion, TextBuffer, clip, more};
@@ -55,6 +18,7 @@ use crate::policy::{LineIo, NotInteractive};
 
 /// What a [`LogView`]'s source sends.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum LogEvent {
     /// A record.
     Record(Record),
@@ -68,7 +32,7 @@ pub enum LogEvent {
 /// [`LogView::source`] straight from `tracing` or `log`:
 ///
 /// ```
-/// use rich_interact::components::{LogEvent, LogView};
+/// use rich_interact::{LogEvent, LogView};
 /// use rich_ext::log_stream::{ChannelSink, Record};
 ///
 /// let (sink, records) = ChannelSink::<LogEvent>::bounded(1_000);
@@ -137,7 +101,46 @@ enum Term {
     Text(String),
 }
 
-/// A live view of log records. See the [module docs](self).
+/// A live view of log records.
+///
+/// # The log view
+///
+/// A live log view (#724): records in a list that follows the end as they
+/// arrive, a filter line, a pause, and each record's fields on Enter.
+///
+/// Records are [`rich_ext::log_stream::Record`]s, given up front
+/// ([`LogView::records`]), pushed ([`LogView::push`]) or sent from another
+/// thread as they are read ([`LogView::source`]). Each is one row: its
+/// time, level, message and fields, cut to the width. A run of identical
+/// records (the time aside) is one row with its count, `×12`. Enter shows
+/// the cursor's record's fields and the lines that followed it (a stack
+/// trace) under its row.
+///
+/// `/` types a filter, applied as it is typed: words that parse as a
+/// [`Predicate`] (`service=api`, `latency_ms>500`, `msg~timeout`) test a
+/// field, and any other word must appear in the row, in any case. Every
+/// word must match. Enter keeps the filter and Escape clears it.
+///
+/// The view follows the end until the cursor moves up; End (or Down on the
+/// last row) follows again. Space pauses it, counting what arrives, and
+/// Space again jumps to the end. `q` or Escape closes it.
+///
+/// ```
+/// use rich_interact::LogView;
+/// use rich_interact::{headless, Outcome};
+/// use rich_ext::event::Value;
+/// use rich_ext::log_stream::Record;
+///
+/// let record = |level: &str, message: &str| {
+///     Record::new("json")
+///         .field("level", Value::String(level.into()))
+///         .field("msg", Value::String(message.into()))
+/// };
+/// let view = LogView::new().records([record("info", "started"), record("error", "failed")]);
+/// let (outcome, frames) = headless::run(view, headless::Script::new().keys("q"), 60, 6);
+/// assert_eq!(outcome.unwrap(), Outcome::Done(()));
+/// assert!(frames.last_frame().contains("ERROR failed"));
+/// ```
 #[must_use = "a component does nothing until it is run or mounted"]
 pub struct LogView {
     /// The records kept; `first` is the number of the first, as older ones
@@ -164,7 +167,7 @@ pub struct LogView {
     dropped: usize,
     keymap: Keymap,
     filter_keymap: Keymap,
-    theme: Theme,
+    theme: ComponentTheme,
     tick: Duration,
 }
 
@@ -205,7 +208,7 @@ impl LogView {
             dropped: 0,
             keymap: log_view_keymap(),
             filter_keymap: log_filter_keymap(),
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             tick: Duration::from_millis(100),
         }
     }
@@ -244,7 +247,7 @@ impl LogView {
         self
     }
 
-    /// Start with this filter (see the [module docs](self)).
+    /// Start with this filter (see [`LogView`]).
     pub fn filter(mut self, filter: impl Into<String>) -> LogView {
         self.filter.set_text(filter);
         self.refilter();
@@ -258,7 +261,8 @@ impl LogView {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> LogView {
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
+    pub fn theme(mut self, theme: ComponentTheme) -> LogView {
         self.theme = theme;
         self
     }
@@ -268,6 +272,7 @@ impl LogView {
         self.entries.len()
     }
 
+    /// Whether no record has arrived.
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
@@ -287,6 +292,7 @@ impl LogView {
         self.following
     }
 
+    /// Whether the view is paused: new records are kept but not shown.
     pub fn is_paused(&self) -> bool {
         self.paused
     }
@@ -831,7 +837,7 @@ impl Component for LogView {
         if self.typing {
             let (_, caret) = self.filter.window(width.saturating_sub(3), None);
             let row = view.lines.len() - 1;
-            return view.with_cursor(row, 2 + caret);
+            return view.cursor(row, 2 + caret);
         }
         view
     }
@@ -866,8 +872,8 @@ impl Component for LogView {
                 .iter()
                 .map(|segment| segment.text.as_str())
                 .collect();
-            io.write(line.trim_start());
-            io.write("\n");
+            io.output(line.trim_start());
+            io.output("\n");
         }
         Ok(Some(()))
     }
@@ -1014,6 +1020,12 @@ fn words(filter: &str) -> Vec<String> {
             }
         })
         .collect()
+}
+
+impl std::fmt::Debug for LogView {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LogView").finish_non_exhaustive()
+    }
 }
 
 #[cfg(test)]

@@ -21,8 +21,9 @@ use std::sync::{Arc, OnceLock};
 use rich::{Console, ConsoleOptions, Renderable, Segment, Style, Text};
 use rich_ext::cli_doc::{ArgSpec, CommandSpec};
 use rich_ext::sanitize::sanitize_terminal_controls;
-use rich_interact::components::{ApprovalQueue, Jump, JumpSource, Verdict};
-use rich_interact::{Fallback, Item, Outcome, Preview};
+use rich_interact::item::{Item, Preview};
+use rich_interact::{ApprovalQueue, Jump, JumpSource, Verdict};
+use rich_interact::{Fallback, Outcome};
 use serde_json::Value;
 
 use super::interactive::{
@@ -356,6 +357,8 @@ fn exit_for<T>(outcome: Outcome<T>) -> Result<T, ExitCode> {
         Outcome::Done(value) => Ok(value),
         Outcome::Cancelled => Err(ExitCode::from(EXIT_CANCELLED)),
         Outcome::Interrupted => Err(ExitCode::from(EXIT_INTERRUPTED)),
+        // An ending this version does not know: no answer (exit 3).
+        _ => Err(ExitCode::from(3)),
     }
 }
 

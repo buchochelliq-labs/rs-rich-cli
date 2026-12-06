@@ -125,12 +125,24 @@ pub const BEGIN_SYNCHRONIZED_UPDATE: &str = "\x1b[?2026h";
 /// [`BEGIN_SYNCHRONIZED_UPDATE`] in one go.
 pub const END_SYNCHRONIZED_UPDATE: &str = "\x1b[?2026l";
 
-/// The visible stand-in for a terminal control, or `None` for any other
-/// character. One character for one, in the style of
+/// The visible stand-in for a terminal control or an invisible format
+/// character, or `None` for any other character. One character for one,
+/// in the style of
 /// [`sanitize_terminal_controls`](crate::sanitize::sanitize_terminal_controls): C0
 /// controls as their control pictures (`␛`, `␇`), DEL as `␡`, a tab as a
 /// space (it would move the cursor), and C1 controls (8-bit CSI and OSC
 /// among them) as `�`.
+///
+/// Format characters that print nothing are shown too, so one text cannot
+/// pass for another: the bidirectional controls
+/// ([`is_bidi_control`](crate::sanitize::is_bidi_control)), the zero-width
+/// space, word joiner and invisible operators (U+200B, U+2060–U+2064), the
+/// deprecated format characters (U+206A–U+206F), the byte order mark
+/// (U+FEFF) and the interlinear annotation marks (U+FFF9–U+FFFB) as `�`,
+/// and the soft hyphen (U+00AD) as `-`. The joiners (U+200C, U+200D), which
+/// emoji and several scripts need, the tag characters of subdivision
+/// flags, and the format characters scripts print (Arabic number signs,
+/// U+0600–U+0605) stay as they are.
 pub fn control_picture(c: char) -> Option<char> {
     match c {
         '\t' => Some(' '),
@@ -138,6 +150,12 @@ pub fn control_picture(c: char) -> Option<char> {
         '\u{7f}' => Some('␡'),
         '\0'..='\u{1f}' => char::from_u32(0x2400 + c as u32),
         '\u{80}'..='\u{9f}' => Some('\u{fffd}'),
+        '\u{ad}' => Some('-'),
+        '\u{200b}' | '\u{2060}'..='\u{2064}' | '\u{206a}'..='\u{206f}' | '\u{feff}' => {
+            Some('\u{fffd}')
+        }
+        '\u{fff9}'..='\u{fffb}' => Some('\u{fffd}'),
+        c if crate::sanitize::is_bidi_control(c) => Some('\u{fffd}'),
         _ => None,
     }
 }
@@ -718,6 +736,39 @@ fn clamp(cells: usize) -> u16 {
 mod tests {
     use super::*;
     use rich::Text;
+
+    /// Every format character (Unicode category Cf, Unicode 16) and what a
+    /// drawn frame shows for it: a stand-in for the ones that print nothing
+    /// and could make one text pass for another, itself for the ones emoji
+    /// and scripts need.
+    #[test]
+    fn every_format_character_has_a_decided_picture() {
+        let shown = |c: char| control_picture(c);
+        let replaced: Vec<u32> = [
+            0x200b, 0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2060, 0x2061, 0x2062,
+            0x2063, 0x2064, 0x2066, 0x2067, 0x2068, 0x2069, 0x206a, 0x206b, 0x206c, 0x206d, 0x206e,
+            0x206f, 0xfeff, 0xfff9, 0xfffa, 0xfffb, 0x061c,
+        ]
+        .to_vec();
+        for code in &replaced {
+            let c = char::from_u32(*code).unwrap();
+            assert_eq!(shown(c), Some('\u{fffd}'), "U+{code:04X}");
+        }
+        assert_eq!(shown('\u{ad}'), Some('-'));
+        let kept = [
+            0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x06dd, 0x070f, 0x0890, 0x0891, 0x08e2,
+            0x180e, 0x200c, 0x200d, 0x110bd, 0x110cd, 0x13430, 0x1343f, 0x1bca0, 0x1bca3, 0x1d173,
+            0x1d17a, 0xe0001, 0xe0020, 0xe007f,
+        ];
+        for code in kept {
+            let c = char::from_u32(code).unwrap();
+            assert_eq!(shown(c), None, "U+{code:04X}");
+        }
+        // One character for one, so offsets into the text still hold.
+        let mut line = vec![Segment::new("report\u{202e}fdp.exe", None)];
+        sanitize_line(&mut line);
+        assert_eq!(line[0].text.as_str(), "report\u{fffd}fdp.exe");
+    }
 
     fn output(surface: &mut Surface<Vec<u8>>) -> String {
         String::from_utf8(std::mem::take(surface.writer_mut())).unwrap()

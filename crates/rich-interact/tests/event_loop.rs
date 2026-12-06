@@ -8,11 +8,11 @@ use std::time::Duration;
 
 use rich::Segment;
 use rich_interact::headless::{self, Headless, Script};
-use rich_interact::policy::{Fallback, LineIo, NotInteractive, Reason, ScriptedLineIo};
+use rich_interact::viewport::Viewport;
 use rich_interact::{
-    Component, Context, Error, Event, EventLoop, Flow, KeyCode, LoopOptions, Outcome, View,
-    Viewport, degrade,
+    Component, Context, Error, Event, EventLoop, Flow, KeyCode, LoopOptions, Outcome, View, degrade,
 };
+use rich_interact::{Fallback, LineIo, NotInteractive, Reason, ScriptedLineIo};
 
 /// Counts Up presses and ticks; Enter returns the count, Escape cancels,
 /// `e` hands the terminal to `true`.
@@ -292,13 +292,7 @@ fn inline_height_cuts_the_view() {
         .collect();
     let backend = Headless::new(Script::new().keys("enter"), 40, 24);
     let record = backend.record();
-    let mut event_loop = EventLoop::new(
-        backend,
-        LoopOptions {
-            height: Some(4),
-            ..LoopOptions::default()
-        },
-    );
+    let mut event_loop = EventLoop::new(backend, LoopOptions::default().height(Some(4)));
     event_loop.mount(Viewport::new(lines));
     event_loop.run().unwrap();
     assert_eq!(
@@ -311,13 +305,7 @@ fn inline_height_cuts_the_view() {
 fn transient_loops_clear_their_region() {
     let backend = Headless::new(Script::new().keys("enter"), 30, 5);
     let record = backend.record();
-    let mut event_loop = EventLoop::new(
-        backend,
-        LoopOptions {
-            transient: true,
-            ..LoopOptions::default()
-        },
-    );
+    let mut event_loop = EventLoop::new(backend, LoopOptions::default().transient(true));
     event_loop.mount(Counter::default());
     event_loop.run().unwrap();
     assert!(record.borrow().output().ends_with("\r\x1b[J\x1b[?25h"));

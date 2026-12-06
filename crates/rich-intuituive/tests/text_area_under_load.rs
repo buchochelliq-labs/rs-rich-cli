@@ -78,13 +78,7 @@ fn wheel_down_in_a_long_last_line_does_not_scroll_up() {
     let _ = driver.render();
     step(&mut driver, press("ctrl+end"));
     let before = rows(&driver);
-    let wheel = Event::Mouse(Mouse {
-        kind: MouseKind::ScrollDown,
-        column: 1,
-        row: 1,
-        modifiers: Default::default(),
-        pixel: None,
-    });
+    let wheel = Event::Mouse(Mouse::new(MouseKind::ScrollDown, 1, 1));
     step(&mut driver, wheel);
     let after = rows(&driver);
     eprintln!("before {before:?}\nafter  {after:?}");

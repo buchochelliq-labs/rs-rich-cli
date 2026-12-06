@@ -54,8 +54,9 @@ the list (`[a] approve`, `[r] reject`, `[s] skip`, `[u] undo`, `[enter]
 submit`) are buttons.
 
 ```rust
-use rich_interact::components::{ApprovalQueue, Verdict};
-use rich_interact::{run, Item, Outcome, Preview, RunOptions};
+use rich_interact::{ApprovalQueue, Verdict};
+use rich_interact::{run, Outcome, RunOptions};
+use rich_interact::item::{Item, Preview};
 
 let items = requests.iter().map(|request| {
     Item::new(request.id, &request.title)
@@ -105,8 +106,9 @@ and `Item`s, with an optional prefix character and a limit.
 own or a test without the component. `Jump` is the component over it:
 
 ```rust
-use rich_interact::components::{Jump, JumpSource};
-use rich_interact::{run, Item, Outcome, Preview, RunOptions};
+use rich_interact::{Jump, JumpSource};
+use rich_interact::{run, Outcome, RunOptions};
+use rich_interact::item::{Item, Preview};
 
 let jump = Jump::new("Jump")
     .source(JumpSource::new("recent", "Recent").items(recent))
@@ -150,7 +152,7 @@ with (`.query(..)`), and has none when nothing was typed.
 Both run in the [headless](index.md#testing-components) driver:
 
 ```rust
-use rich_interact::components::{ApprovalQueue, Verdict};
+use rich_interact::{ApprovalQueue, Verdict};
 use rich_interact::{headless, Outcome};
 
 let queue = ApprovalQueue::new("Deploys", ["api", "web", "db"]);

@@ -339,13 +339,13 @@ mount:
 registrar.component("counter", Arc::new(|| Box::new(Counter::default())));
 ```
 
-`rich_interact::plugin::PluginView` mounts it from a registry. Its answer
+`rich_interact::PluginView` mounts it from a registry. Its answer
 is the plugin's text; map it into your container's output like any other
 child:
 
 ```rust
 use rich_interact::compose::{ComponentExt, Split};
-use rich_interact::plugin::PluginView;
+use rich_interact::PluginView;
 use rich_interact::{Flow, Select};
 
 let registry = rich_ext::ExtensionRegistry::with_linked_plugins()?;

@@ -21,11 +21,12 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use rich::Segment;
+use rich_interact::ComponentTheme;
 use rich_interact::compose::{
     Column, ComponentExt, Label, Layer, Layers, Painted, Size, Split, Tabs,
 };
 use rich_interact::keymap::{Keymap, keys};
-use rich_interact::kit::{self, FilterState, ListState, Theme};
+use rich_interact::kit::{self, FilterState, ListState};
 use rich_interact::{
     Component, Confirm, Context, Event, Flow, Input, KeyCode, Outcome, RunOptions, Select, View,
 };
@@ -37,7 +38,7 @@ pub struct Checklist {
     filter: FilterState,
     list: ListState,
     keymap: Keymap,
-    theme: Theme,
+    theme: ComponentTheme,
     /// What is ticked, shared with whoever wants to show it.
     ticked: Rc<RefCell<Vec<String>>>,
 }
@@ -58,7 +59,7 @@ impl Checklist {
             items,
             list,
             keymap: checklist_keymap(),
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             ticked: Rc::new(RefCell::new(Vec::new())),
         }
     }
@@ -176,7 +177,7 @@ impl Component for Checklist {
             self.items.len()
         );
         lines.push(kit::fit(vec![kit::text(hint, &theme.hint)], width));
-        View::new(lines).with_cursor(0, column.min(width.saturating_sub(1)))
+        View::new(lines).cursor(0, column.min(width.saturating_sub(1)))
     }
 
     fn keymap(&self) -> Keymap {

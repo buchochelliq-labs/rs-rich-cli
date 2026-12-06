@@ -122,13 +122,9 @@ fn component(console: &Console) {
     assert!(record.last_frame().contains("pressed 2"));
 
     // The same keys by hand, then the component's view, as the loop paints it.
-    let context = Context {
-        console,
-        width: 30,
-        height: 10,
-    };
+    let context = Context::new(console, 30, 10);
     let mut counter = counter();
-    for step in Script::new().keys("a b").0 {
+    for step in Script::new().keys("a b") {
         if let Step::Event(event) = step {
             counter.handle(&event, &context);
         }

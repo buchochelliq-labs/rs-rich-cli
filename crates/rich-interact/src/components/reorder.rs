@@ -22,7 +22,7 @@
 use std::cell::Cell;
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{Theme, fit, plain, question, text};
+use crate::components::{ComponentTheme, fit, plain, question, text};
 use crate::event::{Button, Event, Key, MouseKind};
 use crate::item::Item;
 use crate::keymap::{Keymap, keys};
@@ -68,7 +68,7 @@ pub fn reorder_keymap() -> Keymap {
 ///
 /// ```
 /// let mut items = vec!["a", "b", "c", "d"];
-/// rich_interact::components::move_item(&mut items, 0, 2);
+/// rich_interact::move_item(&mut items, 0, 2);
 /// assert_eq!(items, ["b", "c", "a", "d"]);
 /// ```
 pub fn move_item<T>(items: &mut [T], from: usize, to: usize) {
@@ -101,7 +101,7 @@ pub struct Reorder<T> {
     cursor: usize,
     offset: usize,
     height: usize,
-    theme: Theme,
+    theme: ComponentTheme,
     mouse: bool,
     /// Grabbed with Space: where the item was when it was grabbed.
     grabbed: Option<usize>,
@@ -116,6 +116,7 @@ pub struct Reorder<T> {
 }
 
 impl<T> Reorder<T> {
+    /// A Reorder asking `prompt`, over `items`.
     pub fn new<I, V>(prompt: impl Into<String>, items: I) -> Reorder<T>
     where
         I: IntoIterator<Item = V>,
@@ -129,7 +130,7 @@ impl<T> Reorder<T> {
             cursor: 0,
             offset: 0,
             height: 10,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             mouse: false,
             grabbed: None,
             dragging: false,
@@ -145,7 +146,8 @@ impl<T> Reorder<T> {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }
@@ -170,6 +172,7 @@ impl<T> Reorder<T> {
         self
     }
 
+    /// The items, in the order given.
     pub fn items(&self) -> &[Item<T>] {
         &self.items
     }
@@ -500,6 +503,12 @@ impl<T: Clone> Component for Reorder<T> {
 
     fn prompt(&mut self, io: &mut dyn LineIo) -> Result<Option<Vec<T>>, NotInteractive> {
         Ok(self.ask(io)?.map(|order| self.values(&order)))
+    }
+}
+
+impl<T> std::fmt::Debug for Reorder<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Reorder").finish_non_exhaustive()
     }
 }
 

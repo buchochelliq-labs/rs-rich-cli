@@ -34,7 +34,7 @@ use std::time::Duration;
 use rich::{Console, ConsoleOptions, Renderable, Segment, Text};
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{PreviewLayout, Select, Theme, text};
+use crate::components::{ComponentTheme, PreviewLayout, Select, text};
 use crate::event::{Event, Key};
 use crate::item::{Actions, Item, Preview, TargetKind};
 use crate::keymap::{Keymap, keys};
@@ -125,7 +125,7 @@ pub struct FilePicker {
     default: Option<PathBuf>,
     /// Why the directory could not be read, or that it was cut short.
     note: Option<String>,
-    theme: Theme,
+    theme: ComponentTheme,
     /// Preview reads still going, or finished and not yet drawn.
     wake: Arc<PreviewWake>,
     /// Keys rebound on this picker's own actions ([`FilePicker::rebind`]).
@@ -180,6 +180,7 @@ impl PreviewWake {
 }
 
 impl FilePicker {
+    /// A file picker asking `prompt`, inside `root` (it cannot leave it).
     pub fn new(prompt: impl Into<String>, root: impl Into<PathBuf>) -> FilePicker {
         let root = root.into();
         let root = if root.as_os_str().is_empty() {
@@ -201,7 +202,7 @@ impl FilePicker {
             select,
             default: None,
             note: None,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             wake: Arc::default(),
             rebound: Keymap::new("file"),
             multi: false,
@@ -268,6 +269,7 @@ impl FilePicker {
         self
     }
 
+    /// Show the focused item's preview, laid out as `layout`.
     pub fn preview(mut self, layout: PreviewLayout) -> Self {
         self.select = self.select.preview(layout);
         self
@@ -311,7 +313,8 @@ impl FilePicker {
         keymap
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme.clone();
         self.select = self.select.theme(theme);
         self.load();
@@ -815,6 +818,7 @@ impl FilePicker {
 }
 
 impl MultiFilePicker {
+    /// A picker of several files asking `prompt`, inside `root`.
     pub fn new(prompt: impl Into<String>, root: impl Into<PathBuf>) -> MultiFilePicker {
         FilePicker::new(prompt, root).multiple()
     }
@@ -1088,6 +1092,18 @@ impl Renderable for FilePreview {
     }
 }
 
+impl std::fmt::Debug for FilePicker {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FilePicker").finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for MultiFilePicker {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MultiFilePicker").finish_non_exhaustive()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1135,11 +1151,7 @@ mod tests {
         picker.wake.running.fetch_sub(1, Ordering::SeqCst);
         assert_eq!(picker.tick(), Some(PREVIEW_WAIT));
         let console = rich::Console::builder().width(40).build();
-        let context = Context {
-            console: &console,
-            width: 40,
-            height: 10,
-        };
+        let context = Context::new(&console, 40, 10);
         let _ = picker.render(&context);
         assert_eq!(picker.tick(), None);
         let _ = std::fs::remove_dir_all(&dir);

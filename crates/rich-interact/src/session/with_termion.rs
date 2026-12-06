@@ -161,6 +161,9 @@ pub(super) struct Reader {
     tty: File,
     /// Read but not yet an event.
     pending: Vec<u8>,
+    /// Dropping the rest of a paste over [`MAX_PASTE`](super::MAX_PASTE)
+    /// until its end marker.
+    discarding: bool,
     /// How much of `pending` was searched for a paste's end: see [`cut`].
     searched: usize,
     events: VecDeque<Event>,
@@ -185,6 +188,7 @@ impl Reader {
         Ok(Reader {
             tty,
             pending: Vec::new(),
+            discarding: false,
             searched: 0,
             events: VecDeque::new(),
             held: HeldButton::default(),
@@ -253,6 +257,26 @@ impl Reader {
     /// an event cut short is read as far as it goes.
     fn drain(&mut self, last: bool) {
         while !self.pending.is_empty() {
+            if self.discarding {
+                match self
+                    .pending
+                    .windows(PASTE_END.len())
+                    .position(|w| w == PASTE_END)
+                {
+                    Some(at) => {
+                        self.pending.drain(..at + PASTE_END.len());
+                        self.discarding = false;
+                        continue;
+                    }
+                    None => {
+                        // The end may have begun in the last bytes.
+                        let keep = (PASTE_END.len() - 1).min(self.pending.len());
+                        let drop = self.pending.len() - keep;
+                        self.pending.drain(..drop);
+                        return;
+                    }
+                }
+            }
             let cut = match cut(&self.pending, self.searched) {
                 // Nothing came after it: the Escape key.
                 Cut::Short if last && self.pending == [0x1b] => Cut::Event(1),
@@ -272,6 +296,23 @@ impl Reader {
                     n
                 }
                 Cut::Skip(n) => n,
+                // A paste over the cap: what came so far is the paste, and
+                // the rest is dropped as it comes, up to its end marker.
+                // Only once an end marker beginning within the cap would
+                // have come whole (and been found), so one cut short at the
+                // cap is never taken for pasted text.
+                Cut::Short
+                    if self.pending.starts_with(PASTE_START)
+                        && self.pending.len()
+                            >= PASTE_START.len() + super::MAX_PASTE + PASTE_END.len() - 1 =>
+                {
+                    let text =
+                        &self.pending[PASTE_START.len()..PASTE_START.len() + super::MAX_PASTE];
+                    let text = String::from_utf8_lossy(text).into_owned();
+                    self.events.push_back(Event::Paste(text));
+                    self.discarding = true;
+                    PASTE_START.len() + super::MAX_PASTE
+                }
                 Cut::Short if !last => {
                     self.searched = self.pending.len();
                     return;
@@ -421,6 +462,7 @@ mod tests {
         let mut reader = Reader {
             tty: tempfile_tty(),
             pending: b"a\x1b[Ab\x1b[200~hi\x1b[201~\x1b".to_vec(),
+            discarding: false,
             searched: 0,
             events: VecDeque::new(),
             held: HeldButton::default(),
@@ -484,6 +526,7 @@ mod tests {
         let mut reader = Reader {
             tty: tempfile_tty(),
             pending: b"a\x1b[?2026;2$yb\x1b[?0u\x1b[?62;22cc\x1b[?2026;0$y".to_vec(),
+            discarding: false,
             searched: 0,
             events: VecDeque::new(),
             held: HeldButton::default(),
@@ -555,12 +598,75 @@ mod tests {
         }
     }
 
+    /// A paste over the cap is cut there, and what follows it is dropped
+    /// as it comes, chunk by chunk, until its end marker: the buffer never
+    /// grows past the cap, and the keys after the paste still arrive.
+    #[test]
+    fn a_paste_over_the_cap_is_cut_and_the_rest_dropped_as_it_comes() {
+        let mut reader = reader(b"");
+        reader.unread(PASTE_START);
+        let chunk = vec![b'x'; 64 * 1024];
+        let mut fed = 0;
+        while fed < super::super::MAX_PASTE + 3 * chunk.len() {
+            reader.unread(&chunk);
+            fed += chunk.len();
+            assert!(
+                reader.pending.len() <= PASTE_START.len() + super::super::MAX_PASTE + chunk.len()
+            );
+        }
+        reader.unread(PASTE_END);
+        reader.unread(b"a");
+        let events: Vec<Event> = reader.events.drain(..).collect();
+        assert_eq!(
+            events.len(),
+            2,
+            "{:?}",
+            events
+                .iter()
+                .map(|e| match e {
+                    Event::Paste(text) => format!("paste of {}", text.len()),
+                    other => format!("{other:?}"),
+                })
+                .collect::<Vec<_>>()
+        );
+        assert!(matches!(&events[0], Event::Paste(text) if text.len() == super::super::MAX_PASTE));
+        assert_eq!(events[1], Event::Key(crate::Key::char('a')));
+        assert!(!reader.discarding);
+    }
+
+    /// A paste just under the cap whose end marker comes cut across two
+    /// reads is the whole paste, and the keys after it still arrive.
+    #[test]
+    fn an_end_marker_cut_short_at_the_cap_still_ends_the_paste() {
+        for split in 1..PASTE_END.len() {
+            let mut reader = reader(b"");
+            reader.unread(PASTE_START);
+            reader.unread(&vec![b'x'; super::super::MAX_PASTE - 1]);
+            reader.unread(&PASTE_END[..split]);
+            reader.unread(&PASTE_END[split..]);
+            reader.unread(b"a");
+            let events: Vec<Event> = reader.events.drain(..).collect();
+            assert_eq!(events.len(), 2, "split at {split}");
+            assert!(
+                matches!(&events[0], Event::Paste(text) if text.len() == super::super::MAX_PASTE - 1),
+                "split at {split}"
+            );
+            assert_eq!(
+                events[1],
+                Event::Key(crate::Key::char('a')),
+                "split at {split}"
+            );
+            assert!(!reader.discarding, "split at {split}");
+        }
+    }
+
     /// A reader on no terminal, with `pending` read.
     fn reader(pending: &[u8]) -> Reader {
         let (resized, notify) = UnixStream::pair().unwrap();
         Reader {
             tty: tempfile_tty(),
             pending: pending.to_vec(),
+            discarding: false,
             searched: 0,
             events: VecDeque::new(),
             held: HeldButton::default(),

@@ -73,9 +73,12 @@ fn vim_key(key: Key) -> String {
                 rich_interact::ModifierKey::Ctrl => "Ctrl",
                 rich_interact::ModifierKey::Alt => "Alt",
                 rich_interact::ModifierKey::Super => "Super",
+                _ => "Mod",
             }
             .to_string(),
         ),
+        // A key this crate does not know yet: shown by its canonical name.
+        _ => Some(rich_interact::Key::new(key.code).to_string()),
     };
     let mut held = String::new();
     if key.modifiers.ctrl {
@@ -411,6 +414,8 @@ fn symbol_key(key: Key) -> String {
         KeyCode::Modifier(ModifierKey::Ctrl) => "^".to_string(),
         KeyCode::Modifier(ModifierKey::Alt) => "⌥".to_string(),
         KeyCode::Modifier(ModifierKey::Super) => "⌘".to_string(),
+        // A key this crate does not know yet: its canonical name.
+        _ => Key::new(key.code).to_string(),
     };
     let mut held = String::new();
     if key.modifiers.ctrl {

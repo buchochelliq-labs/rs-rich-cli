@@ -18,6 +18,12 @@
 //! back: one register. `:` and `/` and keys it does not know go on to the
 //! app, which can open a command line or a search bar on them.
 //!
+//! **The promise.** The commands listed above are the feature's contract
+//! for 1.x: each keeps its meaning. More commands come in minors (and
+//! [`VimMode`] may gain modes: Replace is the obvious one), so a key not
+//! listed is not promised: it goes on to the app today and may start
+//! meaning something.
+//!
 //! ```
 //! use rich_interact::edit::Buffer;
 //! use rich_interact::edit_keys::{KeyMode, ModeCx};
@@ -27,7 +33,7 @@
 //! let mut vim = Vim::new();
 //! let mut buffer = Buffer::new("one two three");
 //! for key in "wdwP$x".chars() {
-//!     let mut cx = ModeCx { buffer: &mut buffer, editable: true, single_line: false, page: 10 };
+//!     let mut cx = ModeCx::new(&mut buffer, true, false, 10);
 //!     vim.key(Key::char(key), &mut cx);
 //! }
 //! assert_eq!(buffer.text(), "one two thre");
@@ -41,11 +47,16 @@ use crate::event::{Key, KeyCode};
 
 /// Which mode a [`Vim`] is in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum VimMode {
+    /// Normal mode: keys are commands.
     #[default]
     Normal,
+    /// Insert mode: keys type.
     Insert,
+    /// Visual mode: moves select characters.
     Visual,
+    /// Visual line mode: moves select lines.
     VisualLine,
 }
 
@@ -105,6 +116,7 @@ impl Vim {
         }
     }
 
+    /// The mode it is in.
     pub fn mode(&self) -> VimMode {
         self.mode
     }
@@ -914,6 +926,8 @@ impl Vim {
         }
     }
 }
+
+impl crate::edit_keys::sealed::Sealed for Vim {}
 
 impl KeyMode for Vim {
     fn key(&mut self, key: Key, cx: &mut ModeCx<'_>) -> ModeKey {

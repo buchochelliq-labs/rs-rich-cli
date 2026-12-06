@@ -187,11 +187,10 @@ fn tilde(n: u16) -> Option<KeyCode> {
 /// (2), Ctrl (4) and Meta (8, taken as Alt).
 fn modifier_bits(parameter: u16) -> Modifiers {
     let bits = parameter.saturating_sub(1);
-    Modifiers {
-        shift: bits & 1 != 0,
-        alt: bits & 2 != 0 || bits & 8 != 0,
-        ctrl: bits & 4 != 0,
-    }
+    Modifiers::NONE
+        .shift(bits & 1 != 0)
+        .alt(bits & 2 != 0 || bits & 8 != 0)
+        .ctrl(bits & 4 != 0)
 }
 
 /// `ESC [ 200 ~` text `ESC [ 201 ~`: one paste. `start` is where the text
@@ -238,17 +237,14 @@ fn sgr_mouse(params: &str, pressed: bool) -> Option<Mouse> {
     } else {
         MouseKind::Up(button?)
     };
-    Some(Mouse {
-        kind,
-        column,
-        row,
-        modifiers: Modifiers {
-            shift: code & 4 != 0,
-            alt: code & 8 != 0,
-            ctrl: code & 16 != 0,
-        },
-        pixel: None,
-    })
+    Some(
+        Mouse::new(kind, column, row).modifiers(
+            Modifiers::NONE
+                .shift(code & 4 != 0)
+                .alt(code & 8 != 0)
+                .ctrl(code & 16 != 0),
+        ),
+    )
 }
 
 #[cfg(test)]

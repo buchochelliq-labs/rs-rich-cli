@@ -27,8 +27,9 @@
 //! query it started with, if any.
 //!
 //! ```
-//! use rich_interact::components::{Jump, JumpSource};
-//! use rich_interact::{headless, Item, Outcome};
+//! use rich_interact::{Jump, JumpSource};
+//! use rich_interact::{headless, Outcome};
+//! use rich_interact::item::Item;
 //!
 //! let jump = Jump::new("Jump")
 //!     .source(JumpSource::new("files", "Files").items(["src/main.rs".to_string(), "README.md".into()]))
@@ -47,7 +48,9 @@ use std::cell::Cell;
 use rich::{Segment, Style};
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{PreviewLayout, Theme, fit, highlight, pad, pasted, plain, question, text};
+use crate::components::{
+    ComponentTheme, PreviewLayout, fit, highlight, pad, pasted, plain, question, text,
+};
 use crate::event::{Button, Event, KeyCode, Modifiers, MouseKind};
 use crate::fuzzy::rank;
 use crate::item::Item;
@@ -56,6 +59,7 @@ use crate::policy::{LineIo, NotInteractive};
 
 /// One source of a [`JumpIndex`]: files, headings, commands.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct JumpSource<T> {
     /// What the caller matches on: `files`.
     pub id: String,
@@ -66,10 +70,12 @@ pub struct JumpSource<T> {
     /// The most results the group shows while the search is over every
     /// source (default 5); narrowed to this source, all show.
     pub limit: usize,
+    /// The source's items.
     pub items: Vec<Item<T>>,
 }
 
 impl<T> JumpSource<T> {
+    /// A source called `id`, shown under `title`.
     pub fn new(id: impl Into<String>, title: impl Into<String>) -> JumpSource<T> {
         JumpSource {
             id: id.into(),
@@ -94,12 +100,14 @@ impl<T> JumpSource<T> {
         self
     }
 
+    /// Add `item`.
     #[must_use]
     pub fn item(mut self, item: impl Into<Item<T>>) -> Self {
         self.items.push(item.into());
         self
     }
 
+    /// Add `items`.
     #[must_use]
     pub fn items<I, V>(mut self, items: I) -> Self
     where
@@ -114,14 +122,19 @@ impl<T> JumpSource<T> {
 /// One result: an item of a source, how well it matched, and the label
 /// characters to highlight.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct JumpHit {
+    /// The item's index in its source.
     pub item: usize,
+    /// How well it matched: higher is better.
     pub score: i64,
+    /// The characters of its label that matched.
     pub positions: Vec<usize>,
 }
 
 /// One source's results, best first.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct JumpGroup {
     /// The source's position in the index.
     pub source: usize,
@@ -133,7 +146,9 @@ pub struct JumpGroup {
 
 /// A searchable index over several sources: what [`Jump`] searches.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct JumpIndex<T> {
+    /// The sources, in the order shown.
     pub sources: Vec<JumpSource<T>>,
 }
 
@@ -146,10 +161,12 @@ impl<T> Default for JumpIndex<T> {
 }
 
 impl<T> JumpIndex<T> {
+    /// An index with no source.
     pub fn new() -> JumpIndex<T> {
         JumpIndex::default()
     }
 
+    /// Add `source`.
     #[must_use]
     pub fn source(mut self, source: JumpSource<T>) -> Self {
         self.sources.push(source);
@@ -222,12 +239,15 @@ impl<T> JumpIndex<T> {
 
 /// What [`Jump`] returns: where to go.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Jumped<T> {
     /// The source's id.
     pub source: String,
     /// The item's index in its source.
     pub index: usize,
+    /// The item's label, as shown.
     pub label: String,
+    /// The item's value.
     pub value: T,
 }
 
@@ -279,7 +299,7 @@ pub struct Jump<T> {
     height: usize,
     preview: PreviewLayout,
     preview_height: usize,
-    theme: Theme,
+    theme: ComponentTheme,
     mouse: bool,
     keymap: Keymap,
     clicked: Option<usize>,
@@ -288,6 +308,7 @@ pub struct Jump<T> {
 }
 
 impl<T> Jump<T> {
+    /// A jump box asking `prompt`, with no source yet.
     pub fn new(prompt: impl Into<String>) -> Jump<T> {
         Jump {
             prompt: prompt.into(),
@@ -300,7 +321,7 @@ impl<T> Jump<T> {
             height: 12,
             preview: PreviewLayout::Auto,
             preview_height: 8,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             mouse: false,
             keymap: jump_keymap(),
             clicked: None,
@@ -337,6 +358,7 @@ impl<T> Jump<T> {
         self
     }
 
+    /// Show the focused item's preview, laid out as `layout`.
     pub fn preview(mut self, layout: PreviewLayout) -> Self {
         self.preview = layout;
         self
@@ -348,7 +370,8 @@ impl<T> Jump<T> {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }
@@ -370,6 +393,7 @@ impl<T> Jump<T> {
         self
     }
 
+    /// The sources it searches.
     pub fn search_index(&self) -> &JumpIndex<T> {
         &self.index
     }
@@ -785,7 +809,7 @@ impl<T> Jump<T> {
                 lines.push(footer);
             }
         }
-        View::new(lines).with_cursor(0, column.min(width.saturating_sub(1)))
+        View::new(lines).cursor(0, column.min(width.saturating_sub(1)))
     }
 }
 
@@ -848,6 +872,12 @@ impl<T: Clone> Component for Jump<T> {
                 line.trim()
             ))),
         }
+    }
+}
+
+impl<T> std::fmt::Debug for Jump<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Jump").finish_non_exhaustive()
     }
 }
 

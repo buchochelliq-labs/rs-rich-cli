@@ -3,12 +3,12 @@
 use std::path::{Path, PathBuf};
 
 use rich_interact::headless::{self, Script};
-use rich_interact::policy::{Fallback, Reason, ScriptedLineIo};
 use rich_interact::{
     AssetKind, AssetPicker, ColorFormat, ColorPicker, Component, Confirm, Context, Error, Event,
     FileMode, FilePicker, Input, Key, MultiFilePicker, NotInteractive, Outcome, PreviewLayout,
     Select, TextArea, degrade,
 };
+use rich_interact::{Fallback, Reason, ScriptedLineIo};
 
 /// The last view before the component collapsed to its answer.
 fn before_answer(record: &headless::Record) -> &str {
@@ -629,11 +629,7 @@ fn asset_picker_degrades_to_a_name() {
 /// The rows `component` renders in a terminal 40 by `rows`.
 fn rendered_rows<C: Component>(component: &C, rows: usize) -> usize {
     let console = rich::Console::new();
-    let context = Context {
-        console: &console,
-        width: 40,
-        height: rows,
-    };
+    let context = Context::new(&console, 40, rows);
     component.render(&context).lines.len()
 }
 

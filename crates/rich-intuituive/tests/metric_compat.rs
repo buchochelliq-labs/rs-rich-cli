@@ -53,13 +53,12 @@ fn existing_literals_and_trait_implementors_remain_usable() {
         .anchor(ImageAnchor::Center);
     assert_eq!(tag.cols, 4);
     use intuituive::interact::headless::{Script, Step};
-    let script = Script(std::collections::VecDeque::from([Step::Wait(
-        Duration::ZERO,
-    )]));
-    for step in script.0 {
+    let script = Script::new().wait(Duration::ZERO);
+    for step in script {
         match step {
             Step::Event(_) => (),
             Step::Wait(_) => (),
+            _ => (),
         }
     }
     assert_eq!(OldBackend.cell_pixels(), None);

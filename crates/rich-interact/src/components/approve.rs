@@ -25,7 +25,7 @@
 //! empty line skips, and `q` or the end of input leaves the rest pending.
 //!
 //! ```
-//! use rich_interact::components::{ApprovalQueue, Verdict};
+//! use rich_interact::{ApprovalQueue, Verdict};
 //! use rich_interact::{headless, Outcome};
 //!
 //! let queue = ApprovalQueue::new("Deploys", ["api", "web", "db"]);
@@ -42,7 +42,7 @@ use std::cell::Cell;
 use rich::{Segment, Style};
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{PreviewLayout, Theme, fit, pad, pasted, plain, question, text};
+use crate::components::{ComponentTheme, PreviewLayout, fit, pad, pasted, plain, question, text};
 use crate::event::{Button, Event, KeyCode, MouseKind};
 use crate::item::Item;
 use crate::keymap::{Keymap, keys};
@@ -51,12 +51,16 @@ use crate::policy::{LineIo, NotInteractive};
 
 /// What was decided about one item.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Verdict {
     /// Not decided yet.
     #[default]
     Pending,
+    /// The item is approved.
     Approved,
+    /// The item is rejected.
     Rejected,
+    /// The item was left without a verdict.
     Skipped,
 }
 
@@ -132,19 +136,26 @@ impl std::fmt::Display for Verdict {
 
 /// One item and what was decided about it.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Decision<T> {
     /// The item's index in the queue.
     pub index: usize,
+    /// The item's value.
     pub value: T,
+    /// The item's label, as shown.
     pub label: String,
+    /// What was decided.
     pub verdict: Verdict,
+    /// The reason given with the verdict, if any.
     pub reason: Option<String>,
 }
 
 /// What a review ended with: one [`Decision`] for every item, in the
 /// queue's order, pending ones included.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ApprovalReport<T> {
+    /// One decision for each item, in the items' order.
     pub decisions: Vec<Decision<T>>,
 }
 
@@ -245,7 +256,7 @@ pub struct ApprovalQueue<T> {
     height: usize,
     preview: PreviewLayout,
     preview_height: usize,
-    theme: Theme,
+    theme: ComponentTheme,
     mouse: bool,
     keymap: Keymap,
     /// Decisions that cannot be made without a reason.
@@ -264,6 +275,7 @@ pub struct ApprovalQueue<T> {
 }
 
 impl<T> ApprovalQueue<T> {
+    /// A ApprovalQueue asking `prompt`, over `items`.
     pub fn new<I, V>(prompt: impl Into<String>, items: I) -> ApprovalQueue<T>
     where
         I: IntoIterator<Item = V>,
@@ -282,7 +294,7 @@ impl<T> ApprovalQueue<T> {
             height: 10,
             preview: PreviewLayout::Auto,
             preview_height: 8,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             mouse: false,
             keymap: approve_keymap(),
             required: Vec::new(),
@@ -314,7 +326,8 @@ impl<T> ApprovalQueue<T> {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }
@@ -369,6 +382,7 @@ impl<T> ApprovalQueue<T> {
         self
     }
 
+    /// The items, in the order given.
     pub fn items(&self) -> &[Item<T>] {
         &self.items
     }
@@ -885,7 +899,7 @@ impl<T> ApprovalQueue<T> {
         }
         let view = View::new(lines);
         match caret {
-            Some(column) => view.with_cursor(1 + rows, column),
+            Some(column) => view.cursor(1 + rows, column),
             None => view,
         }
     }
@@ -1007,6 +1021,12 @@ impl<T: Clone> Component for ApprovalQueue<T> {
 
     fn prompt(&mut self, io: &mut dyn LineIo) -> Result<Option<ApprovalReport<T>>, NotInteractive> {
         Ok(self.ask(io)?.map(|_| self.report()))
+    }
+}
+
+impl<T> std::fmt::Debug for ApprovalQueue<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ApprovalQueue").finish_non_exhaustive()
     }
 }
 

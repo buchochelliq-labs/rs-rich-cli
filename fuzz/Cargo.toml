@@ -30,8 +30,12 @@ rich-mermaid = { package = "rs-rich-mermaid", path = "../crates/rich-mermaid" }
 rich-data = { package = "rs-rich-data", path = "../crates/rich-data" }
 intuituive = { package = "rs-rich-intuituive", path = "../crates/rich-intuituive", default-features = false }
 rich-record = { package = "rs-rich-record", path = "../crates/rich-record" }
-# The terminal host client's reply parser, and nothing that opens a socket.
-rich-interact = { package = "rs-rich-interact", path = "../crates/rich-interact", default-features = false, features = ["host"] }
+# Key names, keymap overrides, dates and time zones (no terminal is
+# opened).
+rich-interact = { package = "rs-rich-interact", path = "../crates/rich-interact", default-features = false }
+# The terminal host client's reply parser (Noctiluca's `host`, #820), and
+# nothing that opens a socket.
+noctiluca = { path = "../crates/noctiluca" }
 # Only the input decoder: no server, so no PTYs or sockets.
 rich-web = { package = "rs-rich-web", path = "../crates/rich-web", default-features = false }
 rich-marketplace = { package = "rs-rich-marketplace", path = "../crates/rich-marketplace", default-features = false }
@@ -239,6 +243,27 @@ bench = false
 [[bin]]
 name = "acp_transcript"
 path = "fuzz_targets/acp_transcript.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "interact_keys"
+path = "fuzz_targets/interact_keys.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "interact_dates"
+path = "fuzz_targets/interact_dates.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "interact_zone"
+path = "fuzz_targets/interact_zone.rs"
 test = false
 doc = false
 bench = false

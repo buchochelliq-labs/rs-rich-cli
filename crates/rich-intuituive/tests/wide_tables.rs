@@ -223,10 +223,7 @@ fn shift_and_the_wheel_scroll_across() {
     driver.update(Duration::ZERO);
     driver.render();
     let mut wheel = Mouse::new(MouseKind::ScrollDown, 4, 1);
-    wheel.modifiers = Modifiers {
-        shift: true,
-        ..Modifiers::NONE
-    };
+    wheel.modifiers = Modifiers::NONE.shift(true);
     driver.event(Event::Mouse(wheel));
     driver.event(Event::Mouse(wheel));
     driver.update(Duration::ZERO);

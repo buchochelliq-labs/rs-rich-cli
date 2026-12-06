@@ -1516,14 +1516,14 @@ fn send_to_agent(b: Browser, index: usize, cx: &mut Ctx) {
         return;
     };
     let to = b.config.with_untracked(|c| c.agent.send.clone());
-    let pane = |host: &dyn rich_interact::host::TerminalHost| -> Result<rich_interact::host::Pane, String> {
+    let pane = |host: &dyn crate::host::TerminalHost| -> Result<crate::host::Pane, String> {
         match &to {
-            SendTo::Pane(id) => Ok(rich_interact::host::Pane::new(id.clone())),
+            SendTo::Pane(id) => Ok(crate::host::Pane::new(id.clone())),
             _ => [
-                rich_interact::host::Direction::Right,
-                rich_interact::host::Direction::Left,
-                rich_interact::host::Direction::Down,
-                rich_interact::host::Direction::Up,
+                crate::host::Direction::Right,
+                crate::host::Direction::Left,
+                crate::host::Direction::Down,
+                crate::host::Direction::Up,
             ]
             .into_iter()
             .find_map(|d| host.neighbor(d).ok().flatten())
@@ -1536,7 +1536,7 @@ fn send_to_agent(b: Browser, index: usize, cx: &mut Ctx) {
             b.say("[cyan]Sent to the clipboard[/] for the agent");
         }
         SendTo::Neighbor | SendTo::Pane(_) => {
-            let sent = rich_interact::host::detect()
+            let sent = crate::host::detect()
                 .ok_or_else(|| "no terminal API here (tmux, WezTerm, kitty, a socket)".to_string())
                 .and_then(|host| {
                     let pane = pane(host.as_ref())?;
@@ -1560,7 +1560,7 @@ fn send_to_agent(b: Browser, index: usize, cx: &mut Ctx) {
 
 /// Answer the control socket: each request runs on the app's thread
 /// ([`crate::control::handle`]), and its connection waits for the answer.
-fn serve_control(b: Browser, server: rich_interact::control::ControlServer) {
+fn serve_control(b: Browser, server: crate::control::socket::ControlServer) {
     spawn_stream(move |stream| {
         let proxy = std::sync::Mutex::new(stream.proxy().clone());
         server.serve(move |request| {

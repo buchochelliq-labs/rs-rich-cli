@@ -19,7 +19,7 @@ use std::time::Duration;
 use rich::Segment;
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{Theme, fit, highlight, plain, question, text};
+use crate::components::{ComponentTheme, fit, highlight, plain, question, text};
 use crate::event::{Event, Key, KeyCode, Modifiers};
 use crate::fuzzy::rank;
 use crate::keymap::{Keymap, keys};
@@ -28,12 +28,16 @@ use crate::policy::{LineIo, NotInteractive};
 
 /// A completion: the text it inserts, and an optional note beside it.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Suggestion {
+    /// The text the suggestion fills in.
     pub value: String,
+    /// Shown beside it, if any.
     pub description: Option<String>,
 }
 
 impl Suggestion {
+    /// A suggestion of `value`.
     pub fn new(value: impl Into<String>) -> Suggestion {
         Suggestion {
             value: value.into(),
@@ -41,6 +45,7 @@ impl Suggestion {
         }
     }
 
+    /// Show `description` beside it.
     #[must_use]
     pub fn description(mut self, description: impl Into<String>) -> Suggestion {
         self.description = Some(description.into());
@@ -62,7 +67,7 @@ impl From<String> for Suggestion {
 
 /// Suggestions for what is typed so far, computed off the event thread.
 pub type Provider = Arc<dyn Fn(&str) -> Vec<Suggestion> + Send + Sync>;
-type Validator = Box<dyn Fn(&str) -> Result<(), String>>;
+type Validator = Box<dyn Fn(&str) -> Result<(), String> + Send>;
 
 /// The keys of an [`Input`], in context `input`.
 pub fn input_keymap() -> Keymap {
@@ -111,11 +116,12 @@ pub struct Input {
     shown: Vec<(Suggestion, Vec<usize>)>,
     selected: Option<usize>,
     limit: usize,
-    theme: Theme,
+    theme: ComponentTheme,
     answer: Option<Option<String>>,
 }
 
 impl Input {
+    /// A one-line input asking `prompt`.
     pub fn new(prompt: impl Into<String>) -> Input {
         let (sender, receiver) = channel();
         Input {
@@ -140,7 +146,7 @@ impl Input {
             shown: Vec::new(),
             selected: None,
             limit: 5,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             answer: None,
         }
     }
@@ -151,6 +157,7 @@ impl Input {
         Input::new(prompt).mask('•')
     }
 
+    /// Show each typed character as `mask` (a password).
     pub fn mask(mut self, mask: char) -> Self {
         self.mask = Some(mask);
         self
@@ -190,7 +197,10 @@ impl Input {
     }
 
     /// Check the answer on Enter; an `Err` message shows under the line.
-    pub fn validate(mut self, validator: impl Fn(&str) -> Result<(), String> + 'static) -> Self {
+    pub fn validate(
+        mut self,
+        validator: impl Fn(&str) -> Result<(), String> + Send + 'static,
+    ) -> Self {
         self.validator = Some(Box::new(validator));
         self
     }
@@ -228,7 +238,8 @@ impl Input {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }
@@ -586,7 +597,7 @@ impl Component for Input {
             lines.push(fit(vec![text(format!("  {help}"), &theme.hint)], width));
         }
         lines.extend(self.suggestion_rows(width, ""));
-        View::new(lines).with_cursor(0, column.min(width.saturating_sub(1)))
+        View::new(lines).cursor(0, column.min(width.saturating_sub(1)))
     }
 
     fn tick(&self) -> Option<Duration> {
@@ -634,5 +645,11 @@ impl Component for Input {
             validator(&line).map_err(NotInteractive::Invalid)?;
         }
         Ok(Some(line))
+    }
+}
+
+impl std::fmt::Debug for Input {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Input").finish_non_exhaustive()
     }
 }

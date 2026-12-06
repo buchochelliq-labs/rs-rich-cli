@@ -123,6 +123,8 @@ pub fn key_bytes(key: Key, application_cursor: bool) -> Vec<u8> {
                 _ => Vec::new(),
             }
         }
+        // A key this version does not know: send nothing, deliberately.
+        _ => Vec::new(),
     }
 }
 
@@ -138,13 +140,15 @@ pub fn paste_bytes(text: &str, bracketed: bool) -> Vec<u8> {
     }
 }
 
-/// The button number in a mouse report.
-fn button_code(button: Button) -> u8 {
-    match button {
+/// The button number in a mouse report; `None` for a button this version
+/// does not know, which is not reported.
+fn button_code(button: Button) -> Option<u8> {
+    Some(match button {
         Button::Left => 0,
         Button::Middle => 1,
         Button::Right => 2,
-    }
+        _ => return None,
+    })
 }
 
 /// The report for `mouse` (at its column and row in the pane), if the
@@ -164,20 +168,23 @@ pub fn mouse_bytes(
             MouseProtocolMode::ButtonMotion | MouseProtocolMode::AnyMotion
         ),
         MouseKind::Moved => mode == MouseProtocolMode::AnyMotion,
+        // A mouse event this version does not know: not reported.
+        _ => false,
     };
     if !wanted {
         return None;
     }
     let sgr = encoding == MouseProtocolEncoding::Sgr;
     let mut code = match mouse.kind {
-        MouseKind::Down(button) => button_code(button),
+        MouseKind::Down(button) => button_code(button)?,
         // X10's encoding cannot say which button went up.
-        MouseKind::Up(button) if sgr => button_code(button),
+        MouseKind::Up(button) if sgr => button_code(button)?,
         MouseKind::Up(_) => 3,
-        MouseKind::Drag(button) => 32 + button_code(button),
+        MouseKind::Drag(button) => 32 + button_code(button)?,
         MouseKind::Moved => 35,
         MouseKind::ScrollUp => 64,
         MouseKind::ScrollDown => 65,
+        _ => return None,
     };
     code += 4 * mouse.modifiers.shift as u8
         + 8 * mouse.modifiers.alt as u8

@@ -565,7 +565,6 @@ jobs:
           cargo clippy -p rs-rich-intuituive --all-features --all-targets --locked -- -D warnings
           cargo clippy -p rs-rich-cli --no-default-features --all-targets --locked -- -D warnings
           cargo clippy -p rs-rich-ext --features local-socket --all-targets --locked -- -D warnings
-          cargo clippy -p rs-rich-interact --features control --all-targets --locked -- -D warnings
 
       # One command a step: in a pwsh step of several, only the last one's
       # exit code would fail it.
@@ -582,8 +581,8 @@ jobs:
         shell: bash
         run: |
           cargo test -p rs-rich-ext --locked --features local-socket --lib local_socket
-          cargo test -p rs-rich-interact --locked --features control --lib control::
-          cargo test -p rs-rich-interact --locked --features control --test control
+          cargo test -p noctiluca --locked --lib control::socket
+          cargo test -p noctiluca --locked --test control_socket
           cargo test -p rs-rich-intuituive --locked --features tracing --lib log::console
           cargo test -p rs-rich-intuituive --locked --features tracing --test console
           cargo test -p rs-rich-cli --locked --no-default-features --lib console::tests

@@ -362,7 +362,7 @@ pub noctiluca::args::Args::no_js: bool
 pub noctiluca::args::Args::no_mouse: bool
 pub noctiluca::args::Args::profile: core::option::Option<alloc::string::String>
 pub noctiluca::args::Args::read_only: bool
-pub noctiluca::args::Args::split: core::option::Option<rich_interact::host::Direction>
+pub noctiluca::args::Args::split: core::option::Option<noctiluca::host::Direction>
 pub noctiluca::args::Args::ssh: core::option::Option<alloc::string::String>
 pub noctiluca::args::Args::ssh_args: alloc::vec::Vec<alloc::string::String>
 pub noctiluca::args::Args::target: alloc::vec::Vec<alloc::string::String>
@@ -805,6 +805,106 @@ pub fn noctiluca::config::remove_site_key(&std::path::Path, &str, &str) -> std::
 pub fn noctiluca::config::save_site_key(&std::path::Path, &str, &str, &noctiluca::config::Target) -> std::io::error::Result<core::option::Option<alloc::string::String>>
 pub fn noctiluca::config::site_match(&str, &str) -> core::option::Option<(u8, usize)>
 pub mod noctiluca::control
+pub mod noctiluca::control::socket
+pub struct noctiluca::control::socket::Closer
+impl noctiluca::control::socket::Closer
+pub fn noctiluca::control::socket::Closer::close(&self)
+pub fn noctiluca::control::socket::Closer::path(&self) -> &std::path::Path
+impl core::clone::Clone for noctiluca::control::socket::Closer
+pub fn noctiluca::control::socket::Closer::clone(&self) -> noctiluca::control::socket::Closer
+impl core::fmt::Debug for noctiluca::control::socket::Closer
+pub fn noctiluca::control::socket::Closer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for noctiluca::control::socket::Closer
+impl core::marker::Send for noctiluca::control::socket::Closer
+impl core::marker::Sync for noctiluca::control::socket::Closer
+impl core::marker::Unpin for noctiluca::control::socket::Closer
+impl core::marker::UnsafeUnpin for noctiluca::control::socket::Closer
+impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::control::socket::Closer
+impl core::panic::unwind_safe::UnwindSafe for noctiluca::control::socket::Closer
+pub struct noctiluca::control::socket::ControlServer
+impl noctiluca::control::socket::ControlServer
+pub fn noctiluca::control::socket::ControlServer::bind(impl core::convert::AsRef<std::path::Path>, &[noctiluca::control::socket::Verb]) -> std::io::error::Result<noctiluca::control::socket::ControlServer>
+pub fn noctiluca::control::socket::ControlServer::closer(&self) -> noctiluca::control::socket::Closer
+pub fn noctiluca::control::socket::ControlServer::is_read_only(&self) -> bool
+pub fn noctiluca::control::socket::ControlServer::path(&self) -> &std::path::Path
+pub fn noctiluca::control::socket::ControlServer::read_only(self, bool) -> noctiluca::control::socket::ControlServer
+pub fn noctiluca::control::socket::ControlServer::serve(self, impl core::ops::function::Fn(&noctiluca::control::socket::Request) -> noctiluca::control::socket::Reply + core::marker::Send + core::marker::Sync + 'static)
+pub fn noctiluca::control::socket::ControlServer::timeout(self, core::time::Duration) -> noctiluca::control::socket::ControlServer
+pub fn noctiluca::control::socket::ControlServer::verbs(&self) -> &[noctiluca::control::socket::Verb]
+impl core::fmt::Debug for noctiluca::control::socket::ControlServer
+pub fn noctiluca::control::socket::ControlServer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::drop::Drop for noctiluca::control::socket::ControlServer
+pub fn noctiluca::control::socket::ControlServer::drop(&mut self)
+impl core::marker::Freeze for noctiluca::control::socket::ControlServer
+impl core::marker::Send for noctiluca::control::socket::ControlServer
+impl core::marker::Sync for noctiluca::control::socket::ControlServer
+impl core::marker::Unpin for noctiluca::control::socket::ControlServer
+impl core::marker::UnsafeUnpin for noctiluca::control::socket::ControlServer
+impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::control::socket::ControlServer
+impl core::panic::unwind_safe::UnwindSafe for noctiluca::control::socket::ControlServer
+pub struct noctiluca::control::socket::Request
+pub noctiluca::control::socket::Request::args: serde_json::value::Value
+pub noctiluca::control::socket::Request::verb: alloc::string::String
+impl noctiluca::control::socket::Request
+pub fn noctiluca::control::socket::Request::new(impl core::convert::Into<alloc::string::String>, serde_json::value::Value) -> noctiluca::control::socket::Request
+pub fn noctiluca::control::socket::Request::parse(&str) -> std::io::error::Result<noctiluca::control::socket::Request>
+pub fn noctiluca::control::socket::Request::to_line(&self) -> alloc::string::String
+impl core::clone::Clone for noctiluca::control::socket::Request
+pub fn noctiluca::control::socket::Request::clone(&self) -> noctiluca::control::socket::Request
+impl core::cmp::PartialEq for noctiluca::control::socket::Request
+pub fn noctiluca::control::socket::Request::eq(&self, &noctiluca::control::socket::Request) -> bool
+impl core::fmt::Debug for noctiluca::control::socket::Request
+pub fn noctiluca::control::socket::Request::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for noctiluca::control::socket::Request
+impl core::marker::Freeze for noctiluca::control::socket::Request
+impl core::marker::Send for noctiluca::control::socket::Request
+impl core::marker::Sync for noctiluca::control::socket::Request
+impl core::marker::Unpin for noctiluca::control::socket::Request
+impl core::marker::UnsafeUnpin for noctiluca::control::socket::Request
+impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::control::socket::Request
+impl core::panic::unwind_safe::UnwindSafe for noctiluca::control::socket::Request
+pub struct noctiluca::control::socket::Verb
+pub noctiluca::control::socket::Verb::about: &'static str
+pub noctiluca::control::socket::Verb::mutates: bool
+pub noctiluca::control::socket::Verb::name: &'static str
+impl noctiluca::control::socket::Verb
+pub const fn noctiluca::control::socket::Verb::read(&'static str, &'static str) -> noctiluca::control::socket::Verb
+pub const fn noctiluca::control::socket::Verb::write(&'static str, &'static str) -> noctiluca::control::socket::Verb
+impl core::clone::Clone for noctiluca::control::socket::Verb
+pub fn noctiluca::control::socket::Verb::clone(&self) -> noctiluca::control::socket::Verb
+impl core::cmp::Eq for noctiluca::control::socket::Verb
+impl core::cmp::PartialEq for noctiluca::control::socket::Verb
+pub fn noctiluca::control::socket::Verb::eq(&self, &noctiluca::control::socket::Verb) -> bool
+impl core::fmt::Debug for noctiluca::control::socket::Verb
+pub fn noctiluca::control::socket::Verb::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for noctiluca::control::socket::Verb
+pub fn noctiluca::control::socket::Verb::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for noctiluca::control::socket::Verb
+impl core::marker::StructuralPartialEq for noctiluca::control::socket::Verb
+impl core::marker::Freeze for noctiluca::control::socket::Verb
+impl core::marker::Send for noctiluca::control::socket::Verb
+impl core::marker::Sync for noctiluca::control::socket::Verb
+impl core::marker::Unpin for noctiluca::control::socket::Verb
+impl core::marker::UnsafeUnpin for noctiluca::control::socket::Verb
+impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::control::socket::Verb
+impl core::panic::unwind_safe::UnwindSafe for noctiluca::control::socket::Verb
+pub const noctiluca::control::socket::IO_TIMEOUT: core::time::Duration
+pub const noctiluca::control::socket::MAX_CONNECTIONS: usize
+pub const noctiluca::control::socket::MAX_REPLY: u64
+pub const noctiluca::control::socket::MAX_REQUEST: u64
+pub fn noctiluca::control::socket::call(&std::path::Path, &noctiluca::control::socket::Request, core::time::Duration) -> std::io::error::Result<noctiluca::control::socket::Reply>
+pub fn noctiluca::control::socket::check_private_dir(&std::path::Path) -> std::io::error::Result<()>
+pub fn noctiluca::control::socket::check_socket(&std::path::Path) -> std::io::error::Result<()>
+pub fn noctiluca::control::socket::current_uid() -> u32
+pub fn noctiluca::control::socket::parse_reply(&str) -> std::io::error::Result<noctiluca::control::socket::Reply>
+pub fn noctiluca::control::socket::peer_allowed(std::io::error::Result<u32>, u32) -> std::io::error::Result<()>
+pub fn noctiluca::control::socket::peer_uid(&std::os::unix::net::stream::UnixStream) -> std::io::error::Result<u32>
+pub fn noctiluca::control::socket::private_dir(&std::path::Path) -> std::io::error::Result<()>
+pub fn noctiluca::control::socket::reply_line(&noctiluca::control::socket::Reply) -> alloc::string::String
+pub fn noctiluca::control::socket::runtime_dir(&str) -> std::io::error::Result<std::path::PathBuf>
+pub fn noctiluca::control::socket::runtime_dir_in(&str, core::option::Option<std::path::PathBuf>) -> std::io::error::Result<std::path::PathBuf>
+pub fn noctiluca::control::socket::sessions(&std::path::Path, &str) -> std::io::error::Result<alloc::vec::Vec<std::path::PathBuf>>
+pub type noctiluca::control::socket::Reply = core::result::Result<serde_json::value::Value, alloc::string::String>
 pub struct noctiluca::control::ActionArgs
 pub noctiluca::control::ActionArgs::args: serde_json::value::Value
 pub noctiluca::control::ActionArgs::json: bool
@@ -832,7 +932,7 @@ pub fn noctiluca::control::ControlLink::bind_at(&std::path::Path, bool) -> std::
 pub fn noctiluca::control::ControlLink::close(&self)
 pub fn noctiluca::control::ControlLink::is_read_only(&self) -> bool
 pub fn noctiluca::control::ControlLink::path(&self) -> core::option::Option<&std::path::Path>
-pub fn noctiluca::control::ControlLink::take(&self) -> core::option::Option<rich_interact::control::ControlServer>
+pub fn noctiluca::control::ControlLink::take(&self) -> core::option::Option<noctiluca::control::socket::ControlServer>
 impl core::clone::Clone for noctiluca::control::ControlLink
 pub fn noctiluca::control::ControlLink::clone(&self) -> noctiluca::control::ControlLink
 impl core::default::Default for noctiluca::control::ControlLink
@@ -849,7 +949,7 @@ impl core::panic::unwind_safe::UnwindSafe for noctiluca::control::ControlLink
 pub const noctiluca::control::ACTION_USAGE: &str
 pub const noctiluca::control::PREFIX: &str
 pub const noctiluca::control::SNAPSHOT_WIDTH: u16
-pub const noctiluca::control::VERBS: &[rich_interact::control::Verb]
+pub const noctiluca::control::VERBS: &[noctiluca::control::socket::Verb]
 pub fn noctiluca::control::action(&noctiluca::control::ActionArgs) -> std::io::error::Result<alloc::string::String>
 pub fn noctiluca::control::call(&std::path::Path, &str, serde_json::value::Value) -> std::io::error::Result<serde_json::value::Value>
 pub fn noctiluca::control::find_rows(&[alloc::string::String], &str) -> alloc::vec::Vec<serde_json::value::Value>
@@ -1311,6 +1411,307 @@ pub fn noctiluca::engine::PageReader::playback(&mut self, noctiluca::engine::Nod
 pub fn noctiluca::engine::PageReader::snapshot(&mut self) -> std::io::error::Result<noctiluca::engine::PageSnapshot>
 pub type noctiluca::engine::NodeId = i64
 pub type noctiluca::engine::ResourceReader = alloc::boxed::Box<(dyn core::ops::function::FnMut(&str) -> std::io::error::Result<alloc::vec::Vec<u8>> + core::marker::Send)>
+pub mod noctiluca::host
+pub enum noctiluca::host::Direction
+pub noctiluca::host::Direction::Down
+pub noctiluca::host::Direction::Left
+pub noctiluca::host::Direction::Right
+pub noctiluca::host::Direction::Up
+impl noctiluca::host::Direction
+pub fn noctiluca::host::Direction::name(self) -> &'static str
+pub fn noctiluca::host::Direction::parse(&str) -> core::option::Option<noctiluca::host::Direction>
+impl core::clone::Clone for noctiluca::host::Direction
+pub fn noctiluca::host::Direction::clone(&self) -> noctiluca::host::Direction
+impl core::cmp::Eq for noctiluca::host::Direction
+impl core::cmp::PartialEq for noctiluca::host::Direction
+pub fn noctiluca::host::Direction::eq(&self, &noctiluca::host::Direction) -> bool
+impl core::fmt::Debug for noctiluca::host::Direction
+pub fn noctiluca::host::Direction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for noctiluca::host::Direction
+pub fn noctiluca::host::Direction::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for noctiluca::host::Direction
+impl core::marker::StructuralPartialEq for noctiluca::host::Direction
+impl core::marker::Freeze for noctiluca::host::Direction
+impl core::marker::Send for noctiluca::host::Direction
+impl core::marker::Sync for noctiluca::host::Direction
+impl core::marker::Unpin for noctiluca::host::Direction
+impl core::marker::UnsafeUnpin for noctiluca::host::Direction
+impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::host::Direction
+impl core::panic::unwind_safe::UnwindSafe for noctiluca::host::Direction
+pub enum noctiluca::host::HostError
+pub noctiluca::host::HostError::Io(std::io::error::Error)
+pub noctiluca::host::HostError::Refused(alloc::string::String)
+pub noctiluca::host::HostError::Unsupported(&'static str)
+impl core::convert::From<std::io::error::Error> for noctiluca::host::HostError
+pub fn noctiluca::host::HostError::from(std::io::error::Error) -> noctiluca::host::HostError
+impl core::error::Error for noctiluca::host::HostError
+impl core::fmt::Debug for noctiluca::host::HostError
+pub fn noctiluca::host::HostError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for noctiluca::host::HostError
+pub fn noctiluca::host::HostError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for noctiluca::host::HostError
+impl core::marker::Send for noctiluca::host::HostError
+impl core::marker::Sync for noctiluca::host::HostError
+impl core::marker::Unpin for noctiluca::host::HostError
+impl core::marker::UnsafeUnpin for noctiluca::host::HostError
+impl !core::panic::unwind_safe::RefUnwindSafe for noctiluca::host::HostError
+impl !core::panic::unwind_safe::UnwindSafe for noctiluca::host::HostError
+pub enum noctiluca::host::Method
+pub noctiluca::host::Method::FocusPane
+pub noctiluca::host::Method::GetCurrentPane
+pub noctiluca::host::Method::ListPanes
+pub noctiluca::host::Method::Neighbor
+pub noctiluca::host::Method::PasteKey
+pub noctiluca::host::Method::SendText
+pub noctiluca::host::Method::Split
+impl noctiluca::host::Method
+pub const noctiluca::host::Method::ALL: [noctiluca::host::Method; 7]
+pub fn noctiluca::host::Method::name(self) -> &'static str
+impl core::clone::Clone for noctiluca::host::Method
+pub fn noctiluca::host::Method::clone(&self) -> noctiluca::host::Method
+impl core::cmp::Eq for noctiluca::host::Method
+impl core::cmp::PartialEq for noctiluca::host::Method
+pub fn noctiluca::host::Method::eq(&self, &noctiluca::host::Method) -> bool
+impl core::fmt::Debug for noctiluca::host::Method
+pub fn noctiluca::host::Method::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for noctiluca::host::Method
+pub fn noctiluca::host::Method::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for noctiluca::host::Method
+impl core::marker::StructuralPartialEq for noctiluca::host::Method
+impl core::marker::Freeze for noctiluca::host::Method
+impl core::marker::Send for noctiluca::host::Method
+impl core::marker::Sync for noctiluca::host::Method
+impl core::marker::Unpin for noctiluca::host::Method
+impl core::marker::UnsafeUnpin for noctiluca::host::Method
+impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::host::Method
+impl core::panic::unwind_safe::UnwindSafe for noctiluca::host::Method
+pub struct noctiluca::host::Kitty
+impl noctiluca::host::Kitty
+pub fn noctiluca::host::Kitty::new(core::option::Option<alloc::string::String>) -> noctiluca::host::Kitty
+pub fn noctiluca::host::Kitty::split_args(&self, &noctiluca::host::Split) -> core::option::Option<alloc::vec::Vec<alloc::string::String>>
+impl core::clone::Clone for noctiluca::host::Kitty
+pub fn noctiluca::host::Kitty::clone(&self) -> noctiluca::host::Kitty
+impl core::fmt::Debug for noctiluca::host::Kitty
+pub fn noctiluca::host::Kitty::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl noctiluca::host::TerminalHost for noctiluca::host::Kitty
+pub fn noctiluca::host::Kitty::current_pane(&self) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::Kitty::focus_pane(&self, &noctiluca::host::Pane) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::Kitty::list_panes(&self) -> noctiluca::host::Result<alloc::vec::Vec<noctiluca::host::Pane>>
+pub fn noctiluca::host::Kitty::name(&self) -> &str
+pub fn noctiluca::host::Kitty::neighbor(&self, noctiluca::host::Direction) -> noctiluca::host::Result<core::option::Option<noctiluca::host::Pane>>
+pub fn noctiluca::host::Kitty::send_text(&self, &noctiluca::host::Pane, &str) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::Kitty::split(&self, &noctiluca::host::Split) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::Kitty::supports(&self, noctiluca::host::Method) -> bool
+impl core::marker::Freeze for noctiluca::host::Kitty
+impl core::marker::Send for noctiluca::host::Kitty
+impl core::marker::Sync for noctiluca::host::Kitty
+impl core::marker::Unpin for noctiluca::host::Kitty
+impl core::marker::UnsafeUnpin for noctiluca::host::Kitty
+impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::host::Kitty
+impl core::panic::unwind_safe::UnwindSafe for noctiluca::host::Kitty
+pub struct noctiluca::host::Pane
+pub noctiluca::host::Pane::focused: bool
+pub noctiluca::host::Pane::id: alloc::string::String
+pub noctiluca::host::Pane::title: alloc::string::String
+impl noctiluca::host::Pane
+pub fn noctiluca::host::Pane::new(impl core::convert::Into<alloc::string::String>) -> noctiluca::host::Pane
+impl core::clone::Clone for noctiluca::host::Pane
+pub fn noctiluca::host::Pane::clone(&self) -> noctiluca::host::Pane
+impl core::cmp::Eq for noctiluca::host::Pane
+impl core::cmp::PartialEq for noctiluca::host::Pane
+pub fn noctiluca::host::Pane::eq(&self, &noctiluca::host::Pane) -> bool
+impl core::fmt::Debug for noctiluca::host::Pane
+pub fn noctiluca::host::Pane::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for noctiluca::host::Pane
+impl core::marker::Freeze for noctiluca::host::Pane
+impl core::marker::Send for noctiluca::host::Pane
+impl core::marker::Sync for noctiluca::host::Pane
+impl core::marker::Unpin for noctiluca::host::Pane
+impl core::marker::UnsafeUnpin for noctiluca::host::Pane
+impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::host::Pane
+impl core::panic::unwind_safe::UnwindSafe for noctiluca::host::Pane
+pub struct noctiluca::host::SocketHost
+impl noctiluca::host::SocketHost
+pub fn noctiluca::host::SocketHost::connect(impl core::convert::AsRef<std::path::Path>) -> noctiluca::host::Result<noctiluca::host::SocketHost>
+pub fn noctiluca::host::SocketHost::methods(&self) -> &[alloc::string::String]
+impl core::clone::Clone for noctiluca::host::SocketHost
+pub fn noctiluca::host::SocketHost::clone(&self) -> noctiluca::host::SocketHost
+impl core::fmt::Debug for noctiluca::host::SocketHost
+pub fn noctiluca::host::SocketHost::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl noctiluca::host::TerminalHost for noctiluca::host::SocketHost
+pub fn noctiluca::host::SocketHost::current_pane(&self) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::SocketHost::focus_pane(&self, &noctiluca::host::Pane) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::SocketHost::list_panes(&self) -> noctiluca::host::Result<alloc::vec::Vec<noctiluca::host::Pane>>
+pub fn noctiluca::host::SocketHost::name(&self) -> &str
+pub fn noctiluca::host::SocketHost::neighbor(&self, noctiluca::host::Direction) -> noctiluca::host::Result<core::option::Option<noctiluca::host::Pane>>
+pub fn noctiluca::host::SocketHost::send_text(&self, &noctiluca::host::Pane, &str) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::SocketHost::split(&self, &noctiluca::host::Split) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::SocketHost::supports(&self, noctiluca::host::Method) -> bool
+impl core::marker::Freeze for noctiluca::host::SocketHost
+impl core::marker::Send for noctiluca::host::SocketHost
+impl core::marker::Sync for noctiluca::host::SocketHost
+impl core::marker::Unpin for noctiluca::host::SocketHost
+impl core::marker::UnsafeUnpin for noctiluca::host::SocketHost
+impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::host::SocketHost
+impl core::panic::unwind_safe::UnwindSafe for noctiluca::host::SocketHost
+pub struct noctiluca::host::Split
+pub noctiluca::host::Split::command: alloc::vec::Vec<alloc::string::String>
+pub noctiluca::host::Split::direction: noctiluca::host::Direction
+pub noctiluca::host::Split::size: core::option::Option<u8>
+impl noctiluca::host::Split
+pub fn noctiluca::host::Split::new(noctiluca::host::Direction, alloc::vec::Vec<alloc::string::String>) -> noctiluca::host::Split
+impl core::clone::Clone for noctiluca::host::Split
+pub fn noctiluca::host::Split::clone(&self) -> noctiluca::host::Split
+impl core::cmp::Eq for noctiluca::host::Split
+impl core::cmp::PartialEq for noctiluca::host::Split
+pub fn noctiluca::host::Split::eq(&self, &noctiluca::host::Split) -> bool
+impl core::fmt::Debug for noctiluca::host::Split
+pub fn noctiluca::host::Split::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for noctiluca::host::Split
+impl core::marker::Freeze for noctiluca::host::Split
+impl core::marker::Send for noctiluca::host::Split
+impl core::marker::Sync for noctiluca::host::Split
+impl core::marker::Unpin for noctiluca::host::Split
+impl core::marker::UnsafeUnpin for noctiluca::host::Split
+impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::host::Split
+impl core::panic::unwind_safe::UnwindSafe for noctiluca::host::Split
+pub struct noctiluca::host::Tmux
+impl noctiluca::host::Tmux
+pub fn noctiluca::host::Tmux::new(core::option::Option<alloc::string::String>) -> noctiluca::host::Tmux
+pub fn noctiluca::host::Tmux::socket(self, impl core::convert::Into<std::path::PathBuf>) -> noctiluca::host::Tmux
+pub fn noctiluca::host::Tmux::split_args(&self, &noctiluca::host::Split) -> alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for noctiluca::host::Tmux
+pub fn noctiluca::host::Tmux::clone(&self) -> noctiluca::host::Tmux
+impl core::fmt::Debug for noctiluca::host::Tmux
+pub fn noctiluca::host::Tmux::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl noctiluca::host::TerminalHost for noctiluca::host::Tmux
+pub fn noctiluca::host::Tmux::current_pane(&self) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::Tmux::focus_pane(&self, &noctiluca::host::Pane) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::Tmux::list_panes(&self) -> noctiluca::host::Result<alloc::vec::Vec<noctiluca::host::Pane>>
+pub fn noctiluca::host::Tmux::name(&self) -> &str
+pub fn noctiluca::host::Tmux::neighbor(&self, noctiluca::host::Direction) -> noctiluca::host::Result<core::option::Option<noctiluca::host::Pane>>
+pub fn noctiluca::host::Tmux::send_text(&self, &noctiluca::host::Pane, &str) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::Tmux::split(&self, &noctiluca::host::Split) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::Tmux::supports(&self, noctiluca::host::Method) -> bool
+impl core::marker::Freeze for noctiluca::host::Tmux
+impl core::marker::Send for noctiluca::host::Tmux
+impl core::marker::Sync for noctiluca::host::Tmux
+impl core::marker::Unpin for noctiluca::host::Tmux
+impl core::marker::UnsafeUnpin for noctiluca::host::Tmux
+impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::host::Tmux
+impl core::panic::unwind_safe::UnwindSafe for noctiluca::host::Tmux
+pub struct noctiluca::host::WezTerm
+impl noctiluca::host::WezTerm
+pub fn noctiluca::host::WezTerm::new(core::option::Option<alloc::string::String>) -> noctiluca::host::WezTerm
+pub fn noctiluca::host::WezTerm::split_args(&self, &noctiluca::host::Split) -> alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for noctiluca::host::WezTerm
+pub fn noctiluca::host::WezTerm::clone(&self) -> noctiluca::host::WezTerm
+impl core::fmt::Debug for noctiluca::host::WezTerm
+pub fn noctiluca::host::WezTerm::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl noctiluca::host::TerminalHost for noctiluca::host::WezTerm
+pub fn noctiluca::host::WezTerm::current_pane(&self) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::WezTerm::focus_pane(&self, &noctiluca::host::Pane) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::WezTerm::list_panes(&self) -> noctiluca::host::Result<alloc::vec::Vec<noctiluca::host::Pane>>
+pub fn noctiluca::host::WezTerm::name(&self) -> &str
+pub fn noctiluca::host::WezTerm::neighbor(&self, noctiluca::host::Direction) -> noctiluca::host::Result<core::option::Option<noctiluca::host::Pane>>
+pub fn noctiluca::host::WezTerm::send_text(&self, &noctiluca::host::Pane, &str) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::WezTerm::split(&self, &noctiluca::host::Split) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::WezTerm::supports(&self, noctiluca::host::Method) -> bool
+impl core::marker::Freeze for noctiluca::host::WezTerm
+impl core::marker::Send for noctiluca::host::WezTerm
+impl core::marker::Sync for noctiluca::host::WezTerm
+impl core::marker::Unpin for noctiluca::host::WezTerm
+impl core::marker::UnsafeUnpin for noctiluca::host::WezTerm
+impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::host::WezTerm
+impl core::panic::unwind_safe::UnwindSafe for noctiluca::host::WezTerm
+pub struct noctiluca::host::Zellij
+impl noctiluca::host::Zellij
+pub fn noctiluca::host::Zellij::new() -> noctiluca::host::Zellij
+pub fn noctiluca::host::Zellij::split_args(&self, &noctiluca::host::Split) -> core::option::Option<alloc::vec::Vec<alloc::string::String>>
+impl core::clone::Clone for noctiluca::host::Zellij
+pub fn noctiluca::host::Zellij::clone(&self) -> noctiluca::host::Zellij
+impl core::default::Default for noctiluca::host::Zellij
+pub fn noctiluca::host::Zellij::default() -> noctiluca::host::Zellij
+impl core::fmt::Debug for noctiluca::host::Zellij
+pub fn noctiluca::host::Zellij::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl noctiluca::host::TerminalHost for noctiluca::host::Zellij
+pub fn noctiluca::host::Zellij::current_pane(&self) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::Zellij::focus_pane(&self, &noctiluca::host::Pane) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::Zellij::list_panes(&self) -> noctiluca::host::Result<alloc::vec::Vec<noctiluca::host::Pane>>
+pub fn noctiluca::host::Zellij::name(&self) -> &str
+pub fn noctiluca::host::Zellij::neighbor(&self, noctiluca::host::Direction) -> noctiluca::host::Result<core::option::Option<noctiluca::host::Pane>>
+pub fn noctiluca::host::Zellij::send_text(&self, &noctiluca::host::Pane, &str) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::Zellij::split(&self, &noctiluca::host::Split) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::Zellij::supports(&self, noctiluca::host::Method) -> bool
+impl core::marker::Freeze for noctiluca::host::Zellij
+impl core::marker::Send for noctiluca::host::Zellij
+impl core::marker::Sync for noctiluca::host::Zellij
+impl core::marker::Unpin for noctiluca::host::Zellij
+impl core::marker::UnsafeUnpin for noctiluca::host::Zellij
+impl core::panic::unwind_safe::RefUnwindSafe for noctiluca::host::Zellij
+impl core::panic::unwind_safe::UnwindSafe for noctiluca::host::Zellij
+pub const noctiluca::host::SOCKET_ENV: &str
+pub trait noctiluca::host::TerminalHost
+pub fn noctiluca::host::TerminalHost::current_pane(&self) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::TerminalHost::focus_pane(&self, &noctiluca::host::Pane) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::TerminalHost::list_panes(&self) -> noctiluca::host::Result<alloc::vec::Vec<noctiluca::host::Pane>>
+pub fn noctiluca::host::TerminalHost::name(&self) -> &str
+pub fn noctiluca::host::TerminalHost::neighbor(&self, noctiluca::host::Direction) -> noctiluca::host::Result<core::option::Option<noctiluca::host::Pane>>
+pub fn noctiluca::host::TerminalHost::send_text(&self, &noctiluca::host::Pane, &str) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::TerminalHost::split(&self, &noctiluca::host::Split) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::TerminalHost::supports(&self, noctiluca::host::Method) -> bool
+impl noctiluca::host::TerminalHost for noctiluca::host::Kitty
+pub fn noctiluca::host::Kitty::current_pane(&self) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::Kitty::focus_pane(&self, &noctiluca::host::Pane) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::Kitty::list_panes(&self) -> noctiluca::host::Result<alloc::vec::Vec<noctiluca::host::Pane>>
+pub fn noctiluca::host::Kitty::name(&self) -> &str
+pub fn noctiluca::host::Kitty::neighbor(&self, noctiluca::host::Direction) -> noctiluca::host::Result<core::option::Option<noctiluca::host::Pane>>
+pub fn noctiluca::host::Kitty::send_text(&self, &noctiluca::host::Pane, &str) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::Kitty::split(&self, &noctiluca::host::Split) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::Kitty::supports(&self, noctiluca::host::Method) -> bool
+impl noctiluca::host::TerminalHost for noctiluca::host::SocketHost
+pub fn noctiluca::host::SocketHost::current_pane(&self) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::SocketHost::focus_pane(&self, &noctiluca::host::Pane) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::SocketHost::list_panes(&self) -> noctiluca::host::Result<alloc::vec::Vec<noctiluca::host::Pane>>
+pub fn noctiluca::host::SocketHost::name(&self) -> &str
+pub fn noctiluca::host::SocketHost::neighbor(&self, noctiluca::host::Direction) -> noctiluca::host::Result<core::option::Option<noctiluca::host::Pane>>
+pub fn noctiluca::host::SocketHost::send_text(&self, &noctiluca::host::Pane, &str) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::SocketHost::split(&self, &noctiluca::host::Split) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::SocketHost::supports(&self, noctiluca::host::Method) -> bool
+impl noctiluca::host::TerminalHost for noctiluca::host::Tmux
+pub fn noctiluca::host::Tmux::current_pane(&self) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::Tmux::focus_pane(&self, &noctiluca::host::Pane) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::Tmux::list_panes(&self) -> noctiluca::host::Result<alloc::vec::Vec<noctiluca::host::Pane>>
+pub fn noctiluca::host::Tmux::name(&self) -> &str
+pub fn noctiluca::host::Tmux::neighbor(&self, noctiluca::host::Direction) -> noctiluca::host::Result<core::option::Option<noctiluca::host::Pane>>
+pub fn noctiluca::host::Tmux::send_text(&self, &noctiluca::host::Pane, &str) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::Tmux::split(&self, &noctiluca::host::Split) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::Tmux::supports(&self, noctiluca::host::Method) -> bool
+impl noctiluca::host::TerminalHost for noctiluca::host::WezTerm
+pub fn noctiluca::host::WezTerm::current_pane(&self) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::WezTerm::focus_pane(&self, &noctiluca::host::Pane) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::WezTerm::list_panes(&self) -> noctiluca::host::Result<alloc::vec::Vec<noctiluca::host::Pane>>
+pub fn noctiluca::host::WezTerm::name(&self) -> &str
+pub fn noctiluca::host::WezTerm::neighbor(&self, noctiluca::host::Direction) -> noctiluca::host::Result<core::option::Option<noctiluca::host::Pane>>
+pub fn noctiluca::host::WezTerm::send_text(&self, &noctiluca::host::Pane, &str) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::WezTerm::split(&self, &noctiluca::host::Split) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::WezTerm::supports(&self, noctiluca::host::Method) -> bool
+impl noctiluca::host::TerminalHost for noctiluca::host::Zellij
+pub fn noctiluca::host::Zellij::current_pane(&self) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::Zellij::focus_pane(&self, &noctiluca::host::Pane) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::Zellij::list_panes(&self) -> noctiluca::host::Result<alloc::vec::Vec<noctiluca::host::Pane>>
+pub fn noctiluca::host::Zellij::name(&self) -> &str
+pub fn noctiluca::host::Zellij::neighbor(&self, noctiluca::host::Direction) -> noctiluca::host::Result<core::option::Option<noctiluca::host::Pane>>
+pub fn noctiluca::host::Zellij::send_text(&self, &noctiluca::host::Pane, &str) -> noctiluca::host::Result<()>
+pub fn noctiluca::host::Zellij::split(&self, &noctiluca::host::Split) -> noctiluca::host::Result<noctiluca::host::Pane>
+pub fn noctiluca::host::Zellij::supports(&self, noctiluca::host::Method) -> bool
+pub fn noctiluca::host::detect() -> core::option::Option<alloc::boxed::Box<dyn noctiluca::host::TerminalHost>>
+pub fn noctiluca::host::detect_in(&dyn core::ops::function::Fn(&str) -> core::option::Option<alloc::string::String>) -> core::option::Option<alloc::boxed::Box<dyn noctiluca::host::TerminalHost>>
+pub fn noctiluca::host::neighbor_of(&str, &[(alloc::string::String, [i64; 4])], noctiluca::host::Direction) -> core::option::Option<alloc::string::String>
+pub fn noctiluca::host::panes_of(&serde_json::value::Value) -> noctiluca::host::Result<alloc::vec::Vec<noctiluca::host::Pane>>
+pub fn noctiluca::host::parse_reply(&str) -> noctiluca::host::Result<serde_json::value::Value>
+pub fn noctiluca::host::shell_quote(&[alloc::string::String]) -> alloc::string::String
+pub type noctiluca::host::Result<T> = core::result::Result<T, noctiluca::host::HostError>
 pub mod noctiluca::indicator
 pub enum noctiluca::indicator::Shape
 pub noctiluca::indicator::Shape::Bar

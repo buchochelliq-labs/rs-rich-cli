@@ -5,10 +5,10 @@
 use std::sync::Arc;
 
 use rich_ext::registry::ExtensionRegistry;
+use rich_interact::PluginView;
 use rich_interact::compose::{ComponentExt, Split};
 use rich_interact::headless::{self, Script};
 use rich_interact::keymap::keys;
-use rich_interact::plugin::PluginView;
 use rich_interact::{Component, Flow, Outcome, Select};
 use rich_plugin_api::component::{
     ComponentBinding, ComponentContext, ComponentEvent, ComponentFlow, ComponentView,

@@ -92,7 +92,8 @@ columns, below it on a narrower terminal. The preview can be text, markup, or
 any renderable, such as a `Syntax`.
 
 ```rust
-use rich_interact::{run, Item, Preview, RunOptions, Select};
+use rich_interact::{run, RunOptions, Select};
+use rich_interact::item::{Item, Preview};
 
 let items = paths.into_iter().map(|path| {
     let preview = Preview::Renderable(Arc::new(Syntax::new(read(&path), "rust")));
@@ -671,7 +672,8 @@ Actions can also target a whole region (`TargetKind::Region`), through
 `Overlays`: see [Overlays and chrome](overlays.md#actions-on-a-region).
 
 ```rust
-use rich_interact::{Action, Actions, FilePicker, Key, TargetKind};
+use rich_interact::{FilePicker, Key};
+use rich_interact::item::{Action, Actions, TargetKind};
 
 let actions = Actions::new()
     .action_for(TargetKind::File, Action::new("edit", "Open in $EDITOR", Key::ctrl('e')))
@@ -707,7 +709,7 @@ match run(Counter(0), &RunOptions::default())? {
 By default the component paints inline, below the cursor, and its last view
 stays on screen. The options can change that:
 
-- `SessionOptions { alternate_screen: true, .. }` takes over the whole screen
+- `SessionOptions::default().alternate_screen(true)` takes over the whole screen
   and restores it afterwards;
 - `output: Output::Stderr` paints on standard error, which leaves standard
   output to the answer a script captures (`choice=$(app)`);
@@ -720,7 +722,7 @@ stays on screen. The options can change that:
   [Synchronized output](#synchronized-output));
 - `backend: BackendKind::Termion` (or `Termwiz`) drives the terminal with
   another library (see [Backends](#backends-crossterm-termion-termwiz));
-- `LoopOptions { transient: true, .. }` clears the region at the end;
+- `LoopOptions::default().transient(true)` clears the region at the end;
 - `height` limits how many rows the inline region may take.
 
 ## Keys
@@ -749,10 +751,11 @@ matches them itself. The session asks for releases without asking for
 every key as an escape code (kitty's flag 8), so that typed text keeps
 its shifted and layout forms: a terminal reports the release of Escape,
 arrows, function keys and keys with Ctrl or Alt, and not of a plain
-letter, digit, Enter, Tab or Backspace. `SessionOptions { legacy_keys: true, .. }` keeps the
-protocol off. A loop of your own that reads crossterm uses
-`event::from_crossterm`, or `event::from_crossterm_kitty` after pushing
-the protocol's flags.
+letter, digit, Enter, Tab or Backspace. `SessionOptions::default().legacy_keys(true)` keeps the
+protocol off. A loop of your own that reads crossterm turns on the
+crate's opt-in `crossterm` feature and uses `from_crossterm`, or
+`from_crossterm_kitty` after pushing the protocol's flags; they follow
+crossterm 0.29.
 
 The question is asked once per process, and the session waits for the
 answer. Real terminals answer at once; a terminal emulator that answers
@@ -773,7 +776,7 @@ Which releases arrive depends on the terminal and the backend, and
 | `All` | crossterm with the kitty protocol and `all_keys`; the Windows console | every key's |
 
 `Releases::reported(&key)` asks it of one key. A game that moves while a
-key is held wants every release: `SessionOptions { all_keys: true, .. }`
+key is held wants every release: `SessionOptions::default().all_keys(true)`
 asks the terminal to report every key as an escape code (kitty's flags 1,
 2, 4 and 8), so letters report their releases too, and a modifier pressed
 on its own arrives as `KeyCode::Modifier(ModifierKey::Shift)` (`Ctrl`,
@@ -847,108 +850,16 @@ cell's centre without pixels. `RICH_PIXEL_MOUSE=0` turns it off, and the
 restore turns 1016 off before the other mouse modes. `Mouse::from_pixels`
 builds one from a pixel position, for a backend or a test of your own.
 
-## The terminal host: splits, panes and focus
+## The terminal host and the control socket
 
-Behind the `host` feature, `rich_interact::host` asks the terminal itself
-(or the multiplexer it runs in) to open a split beside the program, type
-into another pane, or move the focus: an app can open itself beside a
-coding agent, or hand it some text.
-
-```rust
-use rich_interact::host::{detect, Direction, Split};
-
-if let Some(host) = detect() {
-    let pane = host.split(&Split::new(Direction::Right, vec!["htop".into()]))?;
-    println!("opened {} in {}", pane.id, host.name());
-}
-```
-
-`detect` reads the environment, innermost first:
-
-| Host | Found by | What it can do |
-|---|---|---|
-| a terminal with terminal-browser's socket protocol (`SocketHost`) | `TERMINAL_BROWSER_TERMINAL_SOCKET` | what its `hello` lists |
-| tmux (`Tmux`) | `TMUX`, `TMUX_PANE` | splits, panes, neighbours, text, focus |
-| zellij (`Zellij`) | `ZELLIJ` | splits right and down |
-| WezTerm (`WezTerm`) | `WEZTERM_PANE` | splits, panes, text, focus |
-| kitty (`Kitty`) | `KITTY_WINDOW_ID`, with `allow_remote_control` on | splits right and down, text, focus |
-
-- **The socket protocol** is one JSON request a connection, ending in a
-  newline, and one JSON reply; `hello` first, which lists the terminal's
-  methods (`getCurrentPane`, `listPanes`, `neighbor`, `split`, `sendText`,
-  `pasteKey`, `focusPane`). A method it does not list is never sent: the
-  call fails with `HostError::Unsupported`, as it does for what an adapter
-  cannot do. An error reply is `HostError::Refused` with its reason.
-- **Commands are words, not shell lines.** A split's command is a list;
-  each adapter passes it as arguments, and tmux, which runs a pane's
-  command through a shell, gets each word quoted (`host::shell_quote`).
-- **Only this user's socket:** `SocketHost::connect` refuses a path that is
-  not a socket or is another user's.
-- **What it can do is real:** a split runs a command and `send_text` types
-  into a pane that may be a shell. Call them for what the user asked, never
-  for what a page, a file or a model's output says.
-
-Not verified here: the socket protocol's exact message shapes against
-terminal-browser's own implementation (the client reads `result` or the
-reply itself, and an `error` as a string or an object with a `message`),
-and the kitty, WezTerm and zellij adapters against those terminals (their
-arguments are unit tested; tmux is tested against a real server).
-
-## A control socket: driven by scripts and agents
-
-Behind the `control` feature, on Unix and Windows, `rich_interact::control`
-lets a running program answer requests from scripts and agents of the same
-user: one JSON line in, `{"verb": "open", "args": {…}}`, and one JSON line
-out, `{"ok": true, "result": …}` or `{"ok": false, "error": "…"}`. The
-program names its verbs and says which change anything; Noctiluca's
-`noctiluca action` is built on it.
-
-```rust
-use rich_interact::control::{self, ControlServer, Request, Verb};
-use serde_json::json;
-
-const VERBS: &[Verb] = &[Verb::read("info", "who is here"), Verb::write("open", "open it")];
-let dir = control::runtime_dir("my-app")?; // $XDG_RUNTIME_DIR/my-app, mode 700 (Windows: %TEMP%\my-app-SID)
-let server = ControlServer::bind(dir.join("my-app-1.sock"), VERBS)?.read_only(true);
-std::thread::spawn(move || server.serve(|request: &Request| match request.verb.as_str() {
-    "info" => Ok(json!({"name": "my-app"})),
-    _ => Err("not here".into()),
-}));
-let reply = control::call(&dir.join("my-app-1.sock"), &Request::new("info", json!({})), control::IO_TIMEOUT)?;
-```
-
-What it protects:
-
-- **This user only.** The socket's directory is made the user's own with
-  mode 700 before the socket is bound (`private_dir`); one that is
-  another user's, open to others, or a symbolic link is refused. Where the
-  platform tells (Linux, macOS, the BSDs), each peer's user is checked
-  (`peer_uid`, `peer_allowed`), and `call` checks the server's.
-- **On Windows, a named pipe.** The transport is rs-rich-ext's
-  `local_socket` (its `local-socket` feature), the same API on both: on
-  Windows the socket's path is a file naming a pipe,
-  `\\.\pipe\rich-local-` and 128 random bits. The directory is made
-  with an access list granting the user's SID alone, and refused when it
-  grants anyone else; the pipe's security descriptor makes the user its
-  owner and grants the user alone (`O:<sid>D:P(A;;GA;;;<sid>)`), it is
-  made with `FILE_FLAG_FIRST_PIPE_INSTANCE` (a name someone else took
-  first fails the bind) and `PIPE_REJECT_REMOTE_CLIENTS`; `call` reads
-  only such a file of the user's naming such a pipe, checks the pipe's
-  owner, and connects at `SECURITY_IDENTIFICATION`.
-- **No links followed:** the server and `call` refuse a symbolic link at
-  the socket's path or its directory, and `bind` replaces only a socket of
-  the user's that no one answers.
-- **Read-only sessions** (`ControlServer::read_only`) refuse every verb
-  that mutates before the handler runs; a verb the program did not name is
-  refused too.
-- **Bounded:** requests up to `MAX_REQUEST` (64 kB), replies up to
-  `MAX_REPLY` (16 MB), reads and writes timing out (`IO_TIMEOUT`, 5 s, or
-  `ControlServer::timeout`), at most `MAX_CONNECTIONS` answered at once.
-- **No network listener.**
-
-`sessions(dir, prefix)` lists the sockets of a program's running sessions
-(on Windows, their pipes' address files: the same directory listing);
-`Closer::close` stops `serve` from another thread and removes the socket.
+Up to 0.0.x, rs-rich-interact also had a client for the terminal's own
+API (the `host` feature: splits, panes and focus over tmux, kitty,
+WezTerm, zellij or terminal-browser's socket protocol) and a JSON-lines
+control socket (the `control` feature). Neither is about interactive
+components, and Noctiluca was their only user, so in 0.1.0 they moved
+there: `noctiluca::host` and `noctiluca::control::socket`, with the same
+API and the same protections (see Noctiluca's
+[privacy and security](../noctiluca/privacy.md) page).
 
 ## Several at once: the event loop
 
@@ -1016,19 +927,13 @@ termion or termwiz, each behind an off-by-default feature of the same name.
 the build has:
 
 ```toml
-rs-rich-interact = { version = "0.0.8", features = ["termwiz"] }
+rs-rich-interact = { version = "0.1", features = ["termwiz"] }
 ```
 
 ```rust
 use rich_interact::{run, BackendKind, RunOptions, SessionOptions};
 
-let options = RunOptions {
-    session: SessionOptions {
-        backend: BackendKind::Termwiz,
-        ..SessionOptions::default()
-    },
-    ..RunOptions::default()
-};
+let options = RunOptions::default().session(SessionOptions::default().backend(BackendKind::Termwiz));
 run(Counter(0), &options)?;
 ```
 
@@ -1058,11 +963,10 @@ before it is the Esc key. termwiz
 reads keys with the kitty protocol's first flag only, since it does not
 read the release reports of the second.
 
-A loop of your own reading one of these libraries translates its events
-with `event::from_termion` and `event::from_termwiz` (or
-`from_termwiz_kitty`). Neither termion nor termwiz says which button a
-release is of, so both take a `HeldButton` that remembers it between
-events.
+The termion and termwiz features select a backend only: since 0.1.0 their
+event converters are private, so a release of either library is not a
+release of this crate. A loop of your own on one of them builds `Event`s
+itself (`Key::with`, `Mouse::new`).
 
 The same PTY suite runs against every backend the build has: the bytes a
 terminal sends are checked to arrive as the same events (where the library
@@ -1098,7 +1002,7 @@ echo off returns `Err(NotInteractive::Interrupted)` on Ctrl+C, which `run`
 reports as `Outcome::Interrupted`.
 
 A picker that reads its list from a pipe (`ls | app`) can still take keys
-from the keyboard: `Policy { tty_keys: true, .. }` reads them from the
+from the keyboard: `Policy::default().tty_keys(true)` reads them from the
 controlling terminal when standard input is not one. `rich choose`,
 `rich filter`, `rich input`, `rich confirm`, `rich pager`, `rich write`,
 `rich file`, `rich color` and `rich asset` run this way,
@@ -1147,7 +1051,8 @@ palettes and history search alike. It holds:
 `Item::search_text()` is what a filter matches against.
 
 ```rust
-use rich_interact::{Action, Item, Key, Preview};
+use rich_interact::Key;
+use rich_interact::item::{Action, Item, Preview};
 
 let item = Item::new(path, "main.rs")
     .description("the entry point")

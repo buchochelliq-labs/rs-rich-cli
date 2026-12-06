@@ -2,8 +2,8 @@
 //! a running Noctiluca through its control socket, and read the page as
 //! the projection's text, far fewer tokens than a screenshot.
 //!
-//! The socket is rs-rich-interact's generic [`control`] piece
-//! (`rich_interact::control`): a Unix socket in a private directory
+//! The socket is [`socket`], a generic control socket that moved here from
+//! rs-rich-interact in its 0.1.0 review (#957): a Unix socket in a private directory
 //! (`$XDG_RUNTIME_DIR/noctiluca`, mode 0700), or on Windows a named pipe
 //! whose security descriptor admits this user alone, named by a file in a
 //! directory only this user can use (`%TEMP%\noctiluca-SID`); the peer's
@@ -16,7 +16,9 @@
 //! the client the `noctiluca ls` and `noctiluca action …` commands are.
 //! Each action an agent takes shows in the status bar as it happens.
 //!
-//! [`control`]: https://docs.rs/rs-rich-interact/latest/rich_interact/control/
+
+#[cfg(any(unix, windows))]
+pub mod socket;
 
 use std::time::Duration;
 
@@ -30,8 +32,8 @@ use crate::model::{Page, Role};
 /// The control socket's verbs. `info`, `snapshot` and `find` only read;
 /// every other verb changes something, and a read-only session refuses
 /// it.
-pub const VERBS: &[rich_interact::control::Verb] = {
-    use rich_interact::control::Verb;
+pub const VERBS: &[socket::Verb] = {
+    use socket::Verb;
     &[
         Verb::read("info", "the session: its pid, address, title and state"),
         Verb::read("snapshot", "the page as text, each control with its id"),
@@ -56,8 +58,8 @@ pub const SNAPSHOT_WIDTH: u16 = 100;
 /// it; the server is taken once, by the app that answers it.
 #[derive(Clone, Debug, Default)]
 pub struct ControlLink {
-    server: std::sync::Arc<std::sync::Mutex<Option<rich_interact::control::ControlServer>>>,
-    closer: Option<rich_interact::control::Closer>,
+    server: std::sync::Arc<std::sync::Mutex<Option<socket::ControlServer>>>,
+    closer: Option<socket::Closer>,
     path: Option<std::path::PathBuf>,
     read_only: bool,
 }
@@ -66,14 +68,14 @@ impl ControlLink {
     /// Listen on this process's socket, in Noctiluca's private runtime
     /// directory.
     pub fn bind(read_only: bool) -> std::io::Result<ControlLink> {
-        let dir = rich_interact::control::runtime_dir("noctiluca")?;
+        let dir = socket::runtime_dir("noctiluca")?;
         let path = dir.join(format!("{PREFIX}{}.sock", std::process::id()));
         ControlLink::bind_at(&path, read_only)
     }
 
     /// Listen on the socket at `path` (its directory must be private).
     pub fn bind_at(path: &std::path::Path, read_only: bool) -> std::io::Result<ControlLink> {
-        let server = rich_interact::control::ControlServer::bind(path, VERBS)?.read_only(read_only);
+        let server = socket::ControlServer::bind(path, VERBS)?.read_only(read_only);
         Ok(ControlLink {
             closer: Some(server.closer()),
             server: std::sync::Arc::new(std::sync::Mutex::new(Some(server))),
@@ -83,7 +85,7 @@ impl ControlLink {
     }
 
     /// The server, once: the app answering it takes it.
-    pub fn take(&self) -> Option<rich_interact::control::ControlServer> {
+    pub fn take(&self) -> Option<socket::ControlServer> {
         self.server.lock().unwrap_or_else(|e| e.into_inner()).take()
     }
 
@@ -398,7 +400,7 @@ pub fn handle(
         "key" => {
             let names = arg(args, "keys")?;
             let keys = rich_intuituive::interact::keymap::try_keys(names)
-                .map_err(|name| format!("{name:?} is not a key"))?;
+                .map_err(|error| format!("{:?} is not a key", error.name().unwrap_or(names)))?;
             say(format!("key {names}"));
             for key in keys {
                 b.send(Command::Key(key));
@@ -563,8 +565,8 @@ pub fn parse_action(words: &[String]) -> Result<ActionArgs, String> {
 
 /// The running sessions' sockets.
 pub fn sessions() -> std::io::Result<Vec<std::path::PathBuf>> {
-    let dir = rich_interact::control::runtime_dir("noctiluca")?;
-    rich_interact::control::sessions(&dir, PREFIX)
+    let dir = socket::runtime_dir("noctiluca")?;
+    socket::sessions(&dir, PREFIX)
 }
 
 /// The socket `--session` names, or the only one running.
@@ -575,7 +577,7 @@ fn session_path(session: Option<&str>) -> std::io::Result<std::path::PathBuf> {
             if pid.is_empty() || !pid.chars().all(|c| c.is_ascii_digit()) {
                 return Err(Error::new(ErrorKind::InvalidInput, "--session takes a pid"));
             }
-            let dir = rich_interact::control::runtime_dir("noctiluca")?;
+            let dir = socket::runtime_dir("noctiluca")?;
             Ok(dir.join(format!("{PREFIX}{pid}.sock")))
         }
         None => {
@@ -603,9 +605,8 @@ fn session_path(session: Option<&str>) -> std::io::Result<std::path::PathBuf> {
 
 /// One request to the socket at `path`; the verb's refusal is an error.
 pub fn call(path: &std::path::Path, verb: &str, args: Value) -> std::io::Result<Value> {
-    let request = rich_interact::control::Request::new(verb, args);
-    rich_interact::control::call(path, &request, Duration::from_secs(30))?
-        .map_err(std::io::Error::other)
+    let request = socket::Request::new(verb, args);
+    socket::call(path, &request, Duration::from_secs(30))?.map_err(std::io::Error::other)
 }
 
 /// `noctiluca ls`: each session's pid, address and title (one a line, or

@@ -12,8 +12,11 @@
 /// A candidate that matched: its score, and the character positions that
 /// matched (for highlighting), in order.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Match {
+    /// How well it matched: higher is better.
     pub score: i64,
+    /// The candidate's characters that matched, by index.
     pub positions: Vec<usize>,
 }
 
@@ -197,9 +200,17 @@ pub fn rank<'a>(
     pattern: &str,
     candidates: impl IntoIterator<Item = &'a str>,
 ) -> Vec<(usize, Match)> {
+    rank_indexed(pattern, candidates.into_iter().enumerate())
+}
+
+/// [`rank`] over some of the candidates, each with its index among all of
+/// them: the same ranking as `rank` gives those candidates.
+pub(crate) fn rank_indexed<'a>(
+    pattern: &str,
+    candidates: impl IntoIterator<Item = (usize, &'a str)>,
+) -> Vec<(usize, Match)> {
     let mut found: Vec<(usize, usize, Match)> = candidates
         .into_iter()
-        .enumerate()
         .filter_map(|(index, candidate)| {
             fuzzy(pattern, candidate).map(|m| (index, candidate.chars().count(), m))
         })

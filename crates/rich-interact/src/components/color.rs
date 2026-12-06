@@ -14,7 +14,7 @@ use rich::color::ColorType;
 use rich::{Color, ColorTriplet, Segment, Style};
 
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{Theme, fit, highlight, plain, question, text};
+use crate::components::{ComponentTheme, fit, highlight, plain, question, text};
 use crate::event::{Button, Event, Key, KeyCode, Modifiers, MouseKind};
 use crate::fuzzy::rank;
 use crate::keymap::{Keymap, keys};
@@ -23,6 +23,7 @@ use crate::policy::{LineIo, NotInteractive};
 
 /// How a picked colour is written.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ColorFormat {
     /// `#rrggbb`.
     #[default]
@@ -35,6 +36,7 @@ pub enum ColorFormat {
 }
 
 impl ColorFormat {
+    /// The format named `name` (`hex`, `rgb`, `name`), or `None`.
     pub fn parse(name: &str) -> Option<ColorFormat> {
         Some(match name {
             "hex" => ColorFormat::Hex,
@@ -137,7 +139,7 @@ pub struct ColorPicker {
     cell: u8,
     format: ColorFormat,
     default: Option<String>,
-    theme: Theme,
+    theme: ComponentTheme,
     mouse: bool,
     /// The row (a grid cell, or a list position) the last click focused,
     /// until a key: a click on it again picks it.
@@ -153,6 +155,7 @@ pub struct ColorPicker {
 const TOP: usize = 2;
 
 impl ColorPicker {
+    /// A colour picker asking `prompt`.
     pub fn new(prompt: impl Into<String>) -> ColorPicker {
         let mut picker = ColorPicker {
             prompt: prompt.into(),
@@ -166,7 +169,7 @@ impl ColorPicker {
             cell: 0,
             format: ColorFormat::Hex,
             default: None,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             mouse: false,
             clicked: None,
             space: Cell::new(usize::MAX),
@@ -177,6 +180,7 @@ impl ColorPicker {
         picker
     }
 
+    /// Answer in `format`.
     pub fn format(mut self, format: ColorFormat) -> Self {
         self.format = format;
         self
@@ -235,7 +239,8 @@ impl ColorPicker {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }
@@ -570,7 +575,7 @@ impl Component for ColorPicker {
             )
         };
         lines.push(fit(vec![text(hint, &theme.hint)], width));
-        View::new(lines).with_cursor(0, column.min(width.saturating_sub(1)))
+        View::new(lines).cursor(0, column.min(width.saturating_sub(1)))
     }
 
     fn mouse(&self) -> bool {
@@ -598,6 +603,12 @@ impl Component for ColorPicker {
         Picked::parse(line)
             .map(|picked| Some(picked.format(self.format)))
             .ok_or_else(|| NotInteractive::Invalid(format!("not a colour: {line:?}")))
+    }
+}
+
+impl std::fmt::Debug for ColorPicker {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ColorPicker").finish_non_exhaustive()
     }
 }
 

@@ -7,7 +7,9 @@
 //!
 //! Each prints its answer. Piped or under CI, each asks line by line.
 
-use rich_interact::{Answers, FilePicker, Form, Input, Outcome, Paginator, RunOptions, Value, run};
+use rich_interact::{
+    Answers, FilePicker, Form, FormValue, Input, Outcome, Paginator, RunOptions, run,
+};
 
 fn regions(answers: &Answers) -> Vec<String> {
     let names: &[&str] = match answers.text("cloud") {
@@ -83,12 +85,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         _ => {
             if let Outcome::Done(answers) = run(form(), &options)? {
-                for (name, value) in &answers.0 {
+                for (name, value) in answers.iter() {
                     match value {
-                        Value::Text(text) => println!("{name}: {text}"),
-                        Value::Flag(on) => println!("{name}: {on}"),
-                        Value::List(list) => println!("{name}: {}", list.join(", ")),
-                        Value::Path(path) => println!("{name}: {}", path.display()),
+                        FormValue::Text(text) => println!("{name}: {text}"),
+                        FormValue::Flag(on) => println!("{name}: {on}"),
+                        FormValue::List(list) => println!("{name}: {}", list.join(", ")),
+                        FormValue::Path(path) => println!("{name}: {}", path.display()),
+                        other => println!("{name}: {other:?}"),
                     }
                 }
             }

@@ -14,9 +14,9 @@ use noctiluca::app::{Options, app};
 use noctiluca::bookmarks::Bookmarks;
 use noctiluca::config::{Config, View};
 use noctiluca::control::ControlLink;
+use noctiluca::control::socket::{self as control, Request};
 use noctiluca::engine::PageAction;
 use noctiluca::testing::{FakeEngine, FakeState};
-use rich_interact::control::{self, Request};
 use rich_intuituive::Driver;
 use serde_json::{Value, json};
 

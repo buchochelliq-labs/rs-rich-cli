@@ -9,7 +9,7 @@
 //! the path. Without a file it explores a small sample.
 
 use rich_ext::data::{Format, parse};
-use rich_interact::components::json_path;
+use rich_interact::json_path;
 use rich_interact::{DataExplorer, Outcome, RunOptions, run};
 
 const SAMPLE: &str = r#"{
@@ -31,7 +31,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let explorer = DataExplorer::new(name, document);
     match run(explorer, &RunOptions::default())? {
         Outcome::Done(path) => println!("{}", json_path(&path)),
-        Outcome::Cancelled | Outcome::Interrupted => std::process::exit(1),
+        _ => std::process::exit(1),
     }
     Ok(())
 }

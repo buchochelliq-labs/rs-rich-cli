@@ -41,9 +41,10 @@ use rich::cells::cell_len;
 use rich::{Segment, Style};
 
 use crate::component::{Component, Context, Flow, View};
+use crate::components::ComponentTheme;
 use crate::event::{Event, Key, KeyCode};
 use crate::keymap::Keymap;
-use crate::kit::{self, Theme};
+use crate::kit::{self};
 
 /// Rendered markup, on one line and unwrapped, at no particular width.
 fn inline(context: &Context<'_>, markup: &str) -> Vec<Segment> {
@@ -108,6 +109,7 @@ pub fn keys_hint_of(keys: &[Key], sequence: bool) -> String {
 
 /// One part of a [`StatusBar`].
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum StatusItem {
     /// Console markup: `[bold]main.rs[/] · 12 lines`.
     Text(String),
@@ -118,27 +120,52 @@ pub enum StatusItem {
     /// A spinner (one of core's, by name: `dots`, `line`, ...) and markup
     /// after it. Its frame is picked by the time since the bar was made, as
     /// core's `Spinner` picks it, and the bar ticks while one shows.
-    Spinner { name: String, text: String },
+    Spinner {
+        /// The spinner's name.
+        name: String,
+        /// The markup after it.
+        text: String,
+    },
     /// A short label in a style of its own, padded by a space each side:
     /// a mode, a count, a state.
-    Badge { text: String, style: Style },
+    Badge {
+        /// The label.
+        text: String,
+        /// Its style.
+        style: Style,
+    },
     /// An icon, then markup: a micro asset's badge (`✅ deployed`). The
     /// icon is one line of cells ([`kit::icon`]) with its style metadata,
     /// so a micro asset's placeholder is drawn over by the painter's
     /// graphics where the terminal can show images, and shows its emoji or
     /// text fallback anywhere else.
-    Icon { icon: Vec<Segment>, text: String },
+    Icon {
+        /// The icon's cells, one line.
+        icon: Vec<Segment>,
+        /// The markup after it.
+        text: String,
+    },
 }
 
 impl StatusItem {
+    /// Console **markup**: styles and `[link=…]` hyperlinks in it take
+    /// effect. Text from outside (a file name, a branch) goes through
+    /// [`StatusItem::plain`], or [`rich::markup::escape`] first.
     pub fn text(markup: impl Into<String>) -> StatusItem {
         StatusItem::Text(markup.into())
     }
 
+    /// Plain text: nothing in it is read as markup.
+    pub fn plain(text: &str) -> StatusItem {
+        StatusItem::Text(rich::markup::escape(text))
+    }
+
+    /// Up to `max` key hints from the keymap.
     pub fn hints(max: usize) -> StatusItem {
         StatusItem::Hints(max)
     }
 
+    /// Core's spinner `name`, then `markup`.
     pub fn spinner(name: impl Into<String>, markup: impl Into<String>) -> StatusItem {
         StatusItem::Spinner {
             name: name.into(),
@@ -258,7 +285,7 @@ pub struct StatusBar<M = ()> {
     handle: StatusHandle,
     style: Style,
     separator: String,
-    theme: Theme,
+    theme: ComponentTheme,
     clock: Rc<dyn Fn() -> Duration>,
     /// Whether spinners turn; off, each shows its first frame.
     animate: bool,
@@ -272,13 +299,14 @@ impl<M> Default for StatusBar<M> {
 }
 
 impl<M> StatusBar<M> {
+    /// An empty status bar.
     pub fn new() -> StatusBar<M> {
         let started = Instant::now();
         StatusBar {
             handle: StatusHandle::default(),
             style: Style::default(),
             separator: "│".to_string(),
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             clock: Rc::new(move || started.elapsed()),
             animate: animation_allowed(&rich_ext::capabilities::SystemEnvironment),
             _output: PhantomData,
@@ -316,7 +344,8 @@ impl<M> StatusBar<M> {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }
@@ -411,11 +440,7 @@ impl<M> StatusBar<M> {
     /// The line at `width`, as plain text, for tests and logs.
     pub fn line_text(&self, width: usize) -> String {
         let console = rich::Console::new();
-        let context = Context {
-            console: &console,
-            width,
-            height: 1,
-        };
+        let context = Context::new(&console, width, 1);
         self.line(&context, None)
             .iter()
             .map(|segment| segment.text.as_str())
@@ -552,6 +577,7 @@ impl Crumbs {
         *self.path.borrow_mut() = path.into_iter().map(Into::into).collect();
     }
 
+    /// The path's segments.
     pub fn get(&self) -> Vec<String> {
         self.path.borrow().clone()
     }
@@ -570,13 +596,14 @@ pub struct Breadcrumbs<'a, M = ()> {
     crumbs: Crumbs,
     icons: Option<IconFor<'a>>,
     separator: String,
-    theme: Theme,
+    theme: ComponentTheme,
     current: Style,
     mouse: bool,
     on_pick: Option<PickHandler<'a, M>>,
 }
 
 impl<'a, M> Breadcrumbs<'a, M> {
+    /// Breadcrumbs for `path`, one segment a crumb.
     pub fn new<I, S>(path: I) -> Breadcrumbs<'a, M>
     where
         I: IntoIterator<Item = S>,
@@ -588,7 +615,7 @@ impl<'a, M> Breadcrumbs<'a, M> {
             crumbs,
             icons: None,
             separator: "›".to_string(),
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             current: style("bold"),
             mouse: false,
             on_pick: None,
@@ -609,7 +636,8 @@ impl<'a, M> Breadcrumbs<'a, M> {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.theme = theme;
         self
     }
@@ -735,6 +763,24 @@ impl<M> Component for Breadcrumbs<'_, M> {
 
     fn focusable(&self) -> bool {
         false
+    }
+}
+
+impl std::fmt::Debug for StatusHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StatusHandle").finish_non_exhaustive()
+    }
+}
+
+impl<M> std::fmt::Debug for StatusBar<M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StatusBar").finish_non_exhaustive()
+    }
+}
+
+impl<M> std::fmt::Debug for Breadcrumbs<'_, M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Breadcrumbs").finish_non_exhaustive()
     }
 }
 

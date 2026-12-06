@@ -1,5 +1,6 @@
 //! The terminal's own API (#820): open a split beside this program, send
-//! text to another pane, move the focus. Behind the `host` feature.
+//! text to another pane, move the focus. Moved here from rs-rich-interact's
+//! `host` feature in its 0.1.0 review (#957): Noctiluca is its only user.
 //!
 //! A [`TerminalHost`] is one of:
 //!
@@ -239,7 +240,7 @@ pub fn detect_in(var: &dyn Fn(&str) -> Option<String>) -> Option<Box<dyn Termina
 /// the shell runs exactly them: no expansion, no other command.
 ///
 /// ```
-/// use rich_interact::host::shell_quote;
+/// use noctiluca::host::shell_quote;
 ///
 /// let line = shell_quote(&["noctiluca".into(), "it's; rm -rf ~".into()]);
 /// assert_eq!(line, r#"'noctiluca' 'it'\''s; rm -rf ~'"#);

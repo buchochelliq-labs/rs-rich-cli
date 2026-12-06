@@ -83,7 +83,7 @@ that would change its meaning.
 
 ## The user-facing path
 
-The pager (`rich_interact::components::Pager`, behind `rich pager` and every
+The pager (`rich_interact::Pager`, behind `rich pager` and every
 `Pager::new`) gets three keys, in the shape `TableView` already uses for
 copying rows:
 

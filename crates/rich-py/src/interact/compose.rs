@@ -22,11 +22,12 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyMapping, PyTuple};
 use pyo3::{PyTraverseError, PyVisit};
 
+use rich_interact::compose::{Axis, Size};
 use rich_interact::compose::{
     Child, ComponentExt, Label as CoreLabel, Layer as CoreLayer, LayerKind, Layers as CoreLayers,
     Split as CoreSplit, Stack as CoreStack, Tabs as CoreTabs,
 };
-use rich_interact::{Axis, Component, Context, Flow, Key, Size};
+use rich_interact::{Component, Context, Flow, Key};
 
 use super::components::{self, Ignored, flow};
 use super::keymap::{Keymap, keys_arg};

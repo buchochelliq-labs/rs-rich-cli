@@ -16,7 +16,7 @@ use rich_ext::data::{
 
 use crate::clipboard;
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{PreviewLayout, Theme, TreeSelect};
+use crate::components::{ComponentTheme, PreviewLayout, TreeSelect};
 use crate::event::{Event, Key};
 use crate::item::{Item, Preview};
 use crate::keymap::{Keymap, keys};
@@ -32,7 +32,7 @@ pub fn explore_keymap() -> Keymap {
 ///
 /// ```
 /// use rich_ext::data::Path;
-/// use rich_interact::components::json_path;
+/// use rich_interact::json_path;
 ///
 /// assert_eq!(json_path(&Path::root()), "$");
 /// assert_eq!(json_path(&Path::root().child_key("a").child_index(0)), "$.a[0]");
@@ -206,7 +206,7 @@ impl Renderable for Subtree {
 ///
 /// ```
 /// use rich_ext::data::{parse, Format};
-/// use rich_interact::components::{json_path, DataExplorer};
+/// use rich_interact::{json_path, DataExplorer};
 /// use rich_interact::headless::{self, Script};
 ///
 /// let node = parse(Format::Json, r#"{"server": {"port": 8080}, "debug": true}"#).unwrap();
@@ -311,7 +311,8 @@ impl DataExplorer {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.tree = self.tree.theme(theme);
         self
     }
@@ -373,7 +374,7 @@ impl DataExplorer {
 ///
 /// ```
 /// use rich_ext::data::{parse, Format, OpenBranch};
-/// use rich_interact::components::DataExplorer;
+/// use rich_interact::DataExplorer;
 ///
 /// let node = parse(Format::Json, r#"{"a": {"b": {"c": 1}}}"#).unwrap();
 /// let mut explorer = DataExplorer::new("doc", node);
@@ -454,5 +455,11 @@ impl Component for DataExplorer {
 
     fn prompt(&mut self, io: &mut dyn LineIo) -> Result<Option<Path>, NotInteractive> {
         Ok(self.tree.prompt(io)?.map(|index| self.shape.path(index)))
+    }
+}
+
+impl std::fmt::Debug for DataExplorer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DataExplorer").finish_non_exhaustive()
     }
 }

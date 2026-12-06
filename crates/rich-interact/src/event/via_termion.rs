@@ -13,7 +13,7 @@ use super::{Button, Event, HeldButton, Key, KeyCode, Modifiers, Mouse, MouseKind
 /// [`Unsupported`](termion::event::Event::Unsupported), which translates
 /// to `None`. `held` is the button pressed, which termion's releases and
 /// drags do not say.
-pub fn from_termion(event: T, held: &mut HeldButton) -> Option<Event> {
+pub(crate) fn from_termion(event: T, held: &mut HeldButton) -> Option<Event> {
     match event {
         T::Key(key) => self::key(key).map(Event::Key),
         T::Mouse(mouse) => {
@@ -53,16 +53,8 @@ pub fn from_termion(event: T, held: &mut HeldButton) -> Option<Event> {
 }
 
 fn key(key: K) -> Option<Key> {
-    const SHIFT: Modifiers = Modifiers {
-        shift: true,
-        ctrl: false,
-        alt: false,
-    };
-    const ALT: Modifiers = Modifiers {
-        shift: false,
-        ctrl: false,
-        alt: true,
-    };
+    const SHIFT: Modifiers = Modifiers::SHIFT;
+    const ALT: Modifiers = Modifiers::ALT;
     const CTRL: Modifiers = Modifiers::CTRL;
     let with = |code, modifiers| Some(Key::with(code, modifiers));
     let plain = |code| Some(Key::new(code));

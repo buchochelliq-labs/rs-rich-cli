@@ -38,7 +38,7 @@ on passes `cargo clippy --all-targets --all-features -- -D warnings`
 | `rs-rich-art` | 5 | 63 | 0 | `warn` |
 | `rs-rich-micro` | 100 | 100 | 0 | `warn` |
 | `rs-rich-record` | 152 | 152 | 0 | `warn` |
-| `rs-rich-interact` | 323 | 361 | 361 | not yet |
+| `rs-rich-interact` | 323 | 361 | 361 | `deny` since 0.1.0 (#957) |
 | `rs-rich-intuituive` | 316 | 337 | 337 | not yet |
 | `rs-rich-embed` | 28 | 33 | 0 | `warn` |
 | `noctiluca` | 301 | 301 | 301 | not yet |
@@ -115,6 +115,16 @@ and its lint is `deny`, with every feature and with none. The crate root,
 `Snapshot::to_png` have runnable doctests (the recording examples stay
 `no_run`: they need a PTY); the README is compiled as doctests, and every
 feature-gated item carries a docs.rs badge.
+
+**Decided (2026-12-06, #957 item 28):** rs-rich-interact documents every
+public item (252 written on the review's branch, with every feature; the
+count had fallen from 363 as `host` and `control` left) and its lint is
+`deny`, with every feature, the default and none; every public type is
+`Debug` (`missing_debug_implementations` warned). The crate root, `Key`,
+`Session`, `PluginView`, `PushBackend`, `EventLoop` and the components keep
+runnable doctests; the README is compiled as doctests; every
+feature-gated item carries a docs.rs badge, and the crate docs have a
+features table.
 
 **Decided (2026-12-06, #960 item 22):** rs-rich-acp is still at zero, and
 its lint is `deny`, with the `unstable` feature and without. The crate
@@ -420,6 +430,15 @@ documented in `docs/formats/tape.md`, not unified.
 | `serde_json` | 1.0.154 | feature `control`, `host` | `serde_json::value::Value` | `control::Reply`, `control::Request::args`, `control::Request::new`, `host::panes_of`, and 1 more |
 | `termion` | 4.0.6 | feature `termion` | `termion::event::Event` | `event::from_termion` |
 | `termwiz` | 0.23.3 | feature `termwiz` | `termwiz::input::InputEvent` | `event::from_termwiz_kitty`, `event::from_termwiz` |
+
+**Decided (2026-12-06, #957 items 2 and 3):** the termion and termwiz rows
+are closed: their converters are crate-private, and the features select a
+backend only. The crossterm row stays, behind an opt-in `crossterm`
+interop feature (`from_crossterm`, `from_crossterm_kitty` at the root),
+documented as following crossterm 0.29; a default build names no backend
+type. The `serde_json` row moved with `host` and `control` into Noctiluca,
+their only user (`noctiluca::host`, `noctiluca::control::socket`), whose
+own review is #961.
 
 #### rs-rich-intuituive
 

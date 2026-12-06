@@ -391,13 +391,8 @@ fn clicks_on_the_arrows_and_the_wheel_with_shift_turn_pages() {
     // The wheel alone scrolls what the strip is in; with Shift, it pages.
     mouse(&mut driver, MouseKind::ScrollDown, 10, 1);
     assert_eq!(rows(&driver)[4].trim(), "1–2 of 12");
-    let shifted = Mouse {
-        modifiers: Modifiers {
-            shift: true,
-            ..Modifiers::default()
-        },
-        ..Mouse::new(MouseKind::ScrollDown, 10, 1)
-    };
+    let shifted =
+        Mouse::new(MouseKind::ScrollDown, 10, 1).modifiers(Modifiers::default().shift(true));
     driver.event(Event::Mouse(shifted));
     driver.settle();
     assert_eq!(rows(&driver)[4].trim(), "3–4 of 12");

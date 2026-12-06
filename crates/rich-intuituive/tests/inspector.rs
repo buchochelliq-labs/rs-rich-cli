@@ -400,10 +400,10 @@ fn the_trace_says_what_happened_and_what_took_it() {
     assert!(has(&trace, TraceKind::Mouse, "release left 1,1 on button"));
     // The wheel and a drag that nothing takes.
     mouse(&mut driver, MouseKind::ScrollDown, 2, 4);
-    driver.event(Event::Mouse(Mouse {
-        modifiers: intuituive::interact::Modifiers::CTRL,
-        ..Mouse::new(MouseKind::Drag(Button::Left), 3, 5)
-    }));
+    driver.event(Event::Mouse(
+        Mouse::new(MouseKind::Drag(Button::Left), 3, 5)
+            .modifiers(intuituive::interact::Modifiers::CTRL),
+    ));
     driver.settle();
     let trace = driver.inspector_trace();
     assert!(

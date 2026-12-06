@@ -1,31 +1,3 @@
-//! A backend for push driving: the host owns the clock and the screen.
-//!
-//! [`EventLoop::run`](crate::EventLoop::run) blocks in [`Backend::read`]. A
-//! host that cannot block (a browser tab driving components from wasm,
-//! another program's event loop) feeds events with
-//! [`EventLoop::step`](crate::EventLoop::step) instead, and moves time on
-//! with [`EventLoop::pump`](crate::EventLoop::pump). A [`PushBackend`] is the
-//! backend for that: it never reads, its time is what the host last set
-//! through its [`PushPort`], and what the loop paints collects in the port
-//! for the host to write to its terminal (xterm.js, in the docs
-//! playground).
-//!
-//! ```
-//! use std::time::Duration;
-//! use rich_interact::{Event, EventLoop, Key, LoopOptions, PushBackend, Select};
-//!
-//! let backend = PushBackend::new(24, 4);
-//! let port = backend.port();
-//! let mut event_loop = EventLoop::new(backend, LoopOptions::default());
-//! event_loop.mount(Select::new("Pick", vec!["one".to_string(), "two".to_string()]));
-//! event_loop.pump().unwrap();
-//! let first = port.take_output();
-//! assert!(first.contains("one"));
-//! port.set_elapsed(Duration::from_millis(16));
-//! event_loop.step(Event::Key(Key::char('t'))).unwrap();
-//! assert!(port.take_output().contains('t'));
-//! ```
-
 use std::cell::RefCell;
 use std::io;
 use std::process::Command;
@@ -42,7 +14,7 @@ struct State {
     copies: Vec<String>,
 }
 
-/// A [`Backend`] a host pushes to: see the [module docs](self).
+/// A [`Backend`] a host pushes to.
 ///
 /// It paints on the alternate screen unless told otherwise
 /// ([`inline`](Self::inline)), never reads (driving it with
@@ -50,6 +22,36 @@ struct State {
 /// [`Unsupported`](io::ErrorKind::Unsupported)), has a clipboard whose
 /// copies the host takes ([`PushPort::take_copies`]), and runs no command:
 /// a hand-off returns at once with no exit code.
+///
+/// # Push driving
+///
+/// A backend for push driving: the host owns the clock and the screen.
+///
+/// [`EventLoop::run`](crate::EventLoop::run) blocks in [`Backend::read`]. A
+/// host that cannot block (a browser tab driving components from wasm,
+/// another program's event loop) feeds events with
+/// [`EventLoop::step`](crate::EventLoop::step) instead, and moves time on
+/// with [`EventLoop::pump`](crate::EventLoop::pump). A [`PushBackend`] is the
+/// backend for that: it never reads, its time is what the host last set
+/// through its [`PushPort`], and what the loop paints collects in the port
+/// for the host to write to its terminal (xterm.js, in the docs
+/// playground).
+///
+/// ```
+/// use std::time::Duration;
+/// use rich_interact::{Event, EventLoop, Key, LoopOptions, PushBackend, Select};
+///
+/// let backend = PushBackend::new(24, 4);
+/// let port = backend.port();
+/// let mut event_loop = EventLoop::new(backend, LoopOptions::default());
+/// event_loop.mount(Select::new("Pick", vec!["one".to_string(), "two".to_string()]));
+/// event_loop.pump().unwrap();
+/// let first = port.take_output();
+/// assert!(first.contains("one"));
+/// port.set_elapsed(Duration::from_millis(16));
+/// event_loop.step(Event::Key(Key::char('t'))).unwrap();
+/// assert!(port.take_output().contains('t'));
+/// ```
 pub struct PushBackend {
     state: Rc<RefCell<State>>,
     alternate_screen: bool,
@@ -153,12 +155,24 @@ impl Backend for PushBackend {
         self.alternate_screen
     }
 
-    fn clipboard(&self) -> Result<(), String> {
+    fn clipboard(&self) -> Result<(), rich_ext::clipboard::ClipboardError> {
         Ok(())
     }
 
     fn copy(&mut self, text: &str) -> io::Result<()> {
         self.state.borrow_mut().copies.push(text.to_string());
         Ok(())
+    }
+}
+
+impl std::fmt::Debug for PushBackend {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PushBackend").finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for PushPort {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PushPort").finish_non_exhaustive()
     }
 }

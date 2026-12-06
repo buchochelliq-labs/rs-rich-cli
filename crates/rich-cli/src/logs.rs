@@ -667,20 +667,10 @@ fn interactive(cli: &Cli, console: &Console, redactor: Option<Redactor>) -> Opti
     use rich_interact::{
         LogEvent, LogView, LoopOptions, Outcome, Output, Policy, RunOptions, SessionOptions,
     };
-    let run_options = RunOptions {
-        policy: Policy {
-            tty_keys: true,
-            ..Policy::default()
-        },
-        session: SessionOptions {
-            alternate_screen: true,
-            ..SessionOptions::default()
-        },
-        paint: LoopOptions {
-            no_color: cli.no_color || LoopOptions::default().no_color,
-            ..LoopOptions::default()
-        },
-    };
+    let run_options = RunOptions::default()
+        .policy(Policy::default().tty_keys(true))
+        .session(SessionOptions::default().alternate_screen(true))
+        .paint(LoopOptions::default().no_color(cli.no_color || LoopOptions::default().no_color));
     run_options.policy.detect_for(Output::Stdout).ok()?;
     let path = cli.resource.clone().filter(|resource| resource != "-");
     // Records typed at the terminal the keys come from: no view.

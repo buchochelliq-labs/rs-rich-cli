@@ -18,13 +18,14 @@ use std::time::Duration;
 use rich::cells::cell_len;
 use rich::{Segment, Style};
 
-use crate::clipboard::{self, CopyFormat};
+use crate::clipboard;
 use crate::component::{Component, Context, Flow, View};
-use crate::components::{PreviewLayout, Select, Theme, fit, pad, plain, shown, text};
+use crate::components::{ComponentTheme, PreviewLayout, Select, fit, pad, plain, shown, text};
 use crate::event::{Event, Key, KeyCode, MouseKind};
 use crate::item::{Actions, Item, TargetKind};
 use crate::keymap::{Keymap, keys};
 use crate::policy::{LineIo, NotInteractive};
+use rich_ext::clipboard::CopyFormat;
 
 /// The builder methods both views pass on to their [`Select`].
 macro_rules! select_builders {
@@ -35,12 +36,14 @@ macro_rules! select_builders {
             self
         }
 
+        /// Show the focused item's preview, laid out as `layout`.
         pub fn preview(mut self, layout: PreviewLayout) -> Self {
             self.select = self.select.preview(layout);
             self
         }
 
-        pub fn theme(mut self, theme: Theme) -> Self {
+        /// Draw with `theme` instead of the default [`ComponentTheme`].
+        pub fn theme(mut self, theme: ComponentTheme) -> Self {
             self.select = self.select.theme(theme);
             self
         }
@@ -80,6 +83,7 @@ macro_rules! select_builders {
             self.select.action()
         }
 
+        /// The items, in the order given.
         pub fn items(&self) -> &[Item<T>] {
             self.select.items()
         }
@@ -665,7 +669,7 @@ impl<T> TableSelect<T> {
 
     /// The row of headings, the focused column underlined.
     fn heading(&mut self) {
-        let style = Theme::default().prompt;
+        let style = ComponentTheme::default().prompt;
         let Some(focused_column) = self.column else {
             // One segment, as before columns could be focused.
             let mut heading = String::new();
@@ -911,7 +915,7 @@ pub fn tree_keymap() -> Keymap {
 /// and the cursor goes to the best match. With
 /// [`breadcrumbs`](Self::breadcrumbs) on, a line under the question shows
 /// the path to the focused node (#464). Ctrl+Y copies that path (the
-/// node's [`ActionTarget::value`](crate::ActionTarget::value)) to the
+/// node's [`ActionTarget::value`](crate::item::ActionTarget::value)) to the
 /// terminal's [clipboard](crate::clipboard).
 #[must_use = "a component does nothing until it is run or mounted"]
 pub struct TreeSelect<T> {
@@ -1374,7 +1378,7 @@ impl<T: Clone> Component for TreeSelect<T> {
 /// (0.0.14 workstream 2, #482), the tree and the explorers draw theirs
 /// with it instead.
 fn breadcrumb_line(path: &[&str], width: usize) -> Vec<Segment> {
-    let theme = Theme::default();
+    let theme = ComponentTheme::default();
     let separator = " › ";
     let room = width.saturating_sub(2);
     let mut first = 0;
@@ -1409,4 +1413,16 @@ fn breadcrumb_line(path: &[&str], width: usize) -> Vec<Segment> {
         });
     }
     fit(line, room)
+}
+
+impl<T> std::fmt::Debug for TableSelect<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TableSelect").finish_non_exhaustive()
+    }
+}
+
+impl<T> std::fmt::Debug for TreeSelect<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TreeSelect").finish_non_exhaustive()
+    }
 }

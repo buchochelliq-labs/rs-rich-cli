@@ -576,6 +576,7 @@ impl AssetPicker {
                 AssetKind::Box => "Box style",
                 AssetKind::Spinner => "Spinner",
                 AssetKind::Micro => "Micro asset",
+                _ => "Asset",
             }
             .to_string()
         });

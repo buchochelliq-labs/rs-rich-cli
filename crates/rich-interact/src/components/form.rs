@@ -23,7 +23,8 @@ use rich::Segment;
 
 use crate::component::{Component, Context, Flow, View};
 use crate::components::{
-    FilePicker, Input, Paginator, PaginatorStyle, Theme, display_path, fit, plain, question, text,
+    ComponentTheme, FilePicker, Input, Paginator, PaginatorStyle, display_path, fit, plain,
+    question, text,
 };
 use crate::event::{Event, Key, KeyCode};
 use crate::keymap::{Keymap, keys};
@@ -31,7 +32,8 @@ use crate::policy::{LineIo, NotInteractive};
 
 /// A field's answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Value {
+#[non_exhaustive]
+pub enum FormValue {
     /// A text field's or a choice's answer.
     Text(String),
     /// A toggle's answer.
@@ -45,10 +47,36 @@ pub enum Value {
 /// A submitted form's answers, by field name, in field order. Notes have
 /// none.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Answers(pub Vec<(String, Value)>);
+pub struct Answers(Vec<(String, FormValue)>);
 
 impl Answers {
-    pub fn get(&self, name: &str) -> Option<&Value> {
+    /// Answers from `(field name, value)` pairs, in field order.
+    pub fn new(answers: impl IntoIterator<Item = (String, FormValue)>) -> Answers {
+        Answers(answers.into_iter().collect())
+    }
+
+    /// Every answer, by field name, in field order.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &FormValue)> {
+        self.0.iter().map(|(name, value)| (name.as_str(), value))
+    }
+
+    /// How many fields answered.
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Whether no field answered.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// The `(field name, value)` pairs, in field order.
+    pub fn into_vec(self) -> Vec<(String, FormValue)> {
+        self.0
+    }
+
+    /// The answer of the field `name`, if it answered.
+    pub fn get(&self, name: &str) -> Option<&FormValue> {
         self.0
             .iter()
             .find(|(key, _)| key == name)
@@ -58,7 +86,7 @@ impl Answers {
     /// A text or choice field's answer.
     pub fn text(&self, name: &str) -> Option<&str> {
         match self.get(name)? {
-            Value::Text(text) => Some(text),
+            FormValue::Text(text) => Some(text),
             _ => None,
         }
     }
@@ -66,7 +94,7 @@ impl Answers {
     /// A toggle's answer.
     pub fn flag(&self, name: &str) -> Option<bool> {
         match self.get(name)? {
-            Value::Flag(flag) => Some(*flag),
+            FormValue::Flag(flag) => Some(*flag),
             _ => None,
         }
     }
@@ -74,7 +102,7 @@ impl Answers {
     /// A multi-select's answer.
     pub fn list(&self, name: &str) -> Option<&[String]> {
         match self.get(name)? {
-            Value::List(list) => Some(list),
+            FormValue::List(list) => Some(list),
             _ => None,
         }
     }
@@ -82,14 +110,14 @@ impl Answers {
     /// A file field's answer.
     pub fn path(&self, name: &str) -> Option<&Path> {
         match self.get(name)? {
-            Value::Path(path) => Some(path),
+            FormValue::Path(path) => Some(path),
             _ => None,
         }
     }
 }
 
 /// Works out a dynamic choice's options from the answers above it.
-type Options = Box<dyn Fn(&Answers) -> Vec<String>>;
+type Options = Box<dyn Fn(&Answers) -> Vec<String> + Send>;
 
 enum Kind {
     Text(Box<Input>),
@@ -127,15 +155,15 @@ struct Field {
 }
 
 impl Field {
-    fn value(&self) -> Result<Value, String> {
+    fn value(&self) -> Result<FormValue, String> {
         match &self.kind {
-            Kind::Text(input) => input.resolve().map(Value::Text),
-            Kind::Choice { options, index, .. } => Ok(Value::Text(
+            Kind::Text(input) => input.resolve().map(FormValue::Text),
+            Kind::Choice { options, index, .. } => Ok(FormValue::Text(
                 options.get(*index).cloned().unwrap_or_default(),
             )),
             Kind::Multi {
                 options, chosen, ..
-            } => Ok(Value::List(
+            } => Ok(FormValue::List(
                 options
                     .iter()
                     .zip(chosen)
@@ -143,12 +171,12 @@ impl Field {
                     .map(|(option, _)| option.clone())
                     .collect(),
             )),
-            Kind::Toggle(on) => Ok(Value::Flag(*on)),
+            Kind::Toggle(on) => Ok(FormValue::Flag(*on)),
             Kind::Note(_) => Err(String::new()),
             Kind::File { .. } => self
                 .file_path()
                 .0
-                .map(Value::Path)
+                .map(FormValue::Path)
                 .ok_or_else(|| "nothing picked yet".to_string()),
         }
     }
@@ -171,11 +199,11 @@ impl Field {
     /// The answer as shown once submitted.
     fn summary(&self) -> String {
         match (&self.kind, self.value()) {
-            (Kind::Text(input), Ok(Value::Text(text))) => input.display_value(&text),
-            (_, Ok(Value::Text(text))) => text,
-            (_, Ok(Value::Flag(on))) => if on { "yes" } else { "no" }.to_string(),
-            (_, Ok(Value::List(list))) => list.join(", "),
-            (_, Ok(Value::Path(path))) => display_path(&path),
+            (Kind::Text(input), Ok(FormValue::Text(text))) => input.display_value(&text),
+            (_, Ok(FormValue::Text(text))) => text,
+            (_, Ok(FormValue::Flag(on))) => if on { "yes" } else { "no" }.to_string(),
+            (_, Ok(FormValue::List(list))) => list.join(", "),
+            (_, Ok(FormValue::Path(path))) => display_path(&path),
             (_, Err(_)) => String::new(),
         }
     }
@@ -221,7 +249,7 @@ pub struct Form {
     title: String,
     fields: Vec<Field>,
     focus: usize,
-    theme: Theme,
+    theme: ComponentTheme,
     answer: Option<bool>,
     mouse: bool,
     /// Actions rebound on this form ([`Form::rebind`]), with their keys.
@@ -265,12 +293,13 @@ const SUBMIT: &str = " Submit ";
 const CANCEL: &str = " Cancel ";
 
 impl Form {
+    /// An empty form titled `title`.
     pub fn new(title: impl Into<String>) -> Form {
         Form {
             title: title.into(),
             fields: Vec::new(),
             focus: 0,
-            theme: Theme::default(),
+            theme: ComponentTheme::default(),
             answer: None,
             mouse: false,
             rebound: Vec::new(),
@@ -426,7 +455,7 @@ impl Form {
         self,
         name: impl Into<String>,
         label: impl Into<String>,
-        options: impl Fn(&Answers) -> Vec<String> + 'static,
+        options: impl Fn(&Answers) -> Vec<String> + Send + 'static,
     ) -> Self {
         let kind = Kind::Choice {
             options: Vec::new(),
@@ -440,7 +469,7 @@ impl Form {
 
     /// Any number of `options` (Huh's multi-select): Left and Right move
     /// between them, Space (or `x`) chooses one. Answers a
-    /// [`Value::List`], in the options' order.
+    /// [`FormValue::List`], in the options' order.
     pub fn multi<I, S>(self, name: impl Into<String>, label: impl Into<String>, options: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -498,7 +527,7 @@ impl Form {
     /// A path picked with `picker` (a [`FilePicker`]: its root, mode,
     /// extensions and jail apply). Space (or a click) opens it under the
     /// field; picking closes it, and Escape closes it with no change.
-    /// Answers a [`Value::Path`]; with nothing picked, the picker's
+    /// Answers a [`FormValue::Path`]; with nothing picked, the picker's
     /// [`default`](FilePicker::default), and without one the field fails.
     pub fn file(
         self,
@@ -544,7 +573,8 @@ impl Form {
         self
     }
 
-    pub fn theme(mut self, theme: Theme) -> Self {
+    /// Draw with `theme` instead of the default [`ComponentTheme`].
+    pub fn theme(mut self, theme: ComponentTheme) -> Self {
         self.pager = std::mem::replace(&mut self.pager, Paginator::new(1)).theme(theme.clone());
         self.theme = theme;
         self
@@ -1194,7 +1224,7 @@ impl Form {
         io: &mut dyn LineIo,
         label: &str,
         default: Option<PathBuf>,
-    ) -> Result<Value, NotInteractive> {
+    ) -> Result<FormValue, NotInteractive> {
         match &default {
             Some(path) => io.write(&format!("{label} [{}]: ", display_path(path))),
             None => io.write(&format!("{label}: ")),
@@ -1202,8 +1232,8 @@ impl Form {
         let line = io.read_line();
         let typed = line.as_deref().map(str::trim).unwrap_or_default();
         match (typed.is_empty(), default) {
-            (false, _) => Ok(Value::Path(PathBuf::from(typed))),
-            (true, Some(path)) => Ok(Value::Path(path)),
+            (false, _) => Ok(FormValue::Path(PathBuf::from(typed))),
+            (true, Some(path)) => Ok(FormValue::Path(path)),
             (true, None) if line.is_none() => Err(NotInteractive::Ended),
             (true, None) => Err(NotInteractive::Invalid(format!("{label} needs a path"))),
         }
@@ -1216,7 +1246,7 @@ impl Form {
         options: &[String],
         chosen: &[bool],
         limit: Option<usize>,
-    ) -> Result<Value, NotInteractive> {
+    ) -> Result<FormValue, NotInteractive> {
         let current: Vec<String> = options
             .iter()
             .zip(chosen)
@@ -1238,7 +1268,7 @@ impl Form {
             picked.push(found.clone());
         }
         if line.trim().is_empty() {
-            return Ok(Value::List(current));
+            return Ok(FormValue::List(current));
         }
         // In the options' order, as the terminal form gives them.
         let picked: Vec<String> = options
@@ -1250,7 +1280,7 @@ impl Form {
             Some(limit) if picked.len() > limit => Err(NotInteractive::Invalid(format!(
                 "{label}: at most {limit} options"
             ))),
-            _ => Ok(Value::List(picked)),
+            _ => Ok(FormValue::List(picked)),
         }
     }
 }
@@ -1308,7 +1338,7 @@ impl Component for Form {
         let layout = self.layout(context);
         let view = View::new(layout.lines);
         match layout.cursor {
-            Some((row, column)) => view.with_cursor(row, column),
+            Some((row, column)) => view.cursor(row, column),
             None => view,
         }
     }
@@ -1351,7 +1381,7 @@ impl Component for Form {
             let field = &mut self.fields[at];
             let value = match &mut field.kind {
                 Kind::Text(input) => match input.prompt(io)? {
-                    Some(text) => Value::Text(text),
+                    Some(text) => FormValue::Text(text),
                     None => return Ok(None),
                 },
                 Kind::Note(body) => {
@@ -1378,7 +1408,7 @@ impl Component for Form {
                     let line = io.read_line().unwrap_or_default();
                     let line = line.trim();
                     if line.is_empty() {
-                        Value::Text(current)
+                        FormValue::Text(current)
                     } else {
                         let found = options
                             .iter()
@@ -1386,7 +1416,7 @@ impl Component for Form {
                             .ok_or_else(|| {
                                 NotInteractive::Invalid(format!("not an option: {line:?}"))
                             })?;
-                        Value::Text(found.clone())
+                        FormValue::Text(found.clone())
                     }
                 }
                 Kind::Multi {
@@ -1402,7 +1432,7 @@ impl Component for Form {
                         if *on { "Y/n" } else { "y/N" }
                     ));
                     let line = io.read_line().unwrap_or_default();
-                    Value::Flag(match line.trim().to_lowercase().as_str() {
+                    FormValue::Flag(match line.trim().to_lowercase().as_str() {
                         "" => *on,
                         "y" | "yes" => true,
                         "n" | "no" => false,
@@ -1421,5 +1451,11 @@ impl Component for Form {
             answers.push((field.name.clone(), value));
         }
         Ok(Some(Answers(answers)))
+    }
+}
+
+impl std::fmt::Debug for Form {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Form").finish_non_exhaustive()
     }
 }

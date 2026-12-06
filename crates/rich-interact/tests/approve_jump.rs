@@ -2,12 +2,11 @@
 //! keys, bulk decisions, reasons, the mouse, theme keys and the line
 //! prompts without a terminal.
 
-use rich_interact::components::{
-    ApprovalQueue, ApprovalReport, Jump, JumpIndex, JumpSource, Jumped, Verdict,
-};
 use rich_interact::headless::{self, Script};
-use rich_interact::policy::{Reason, ScriptedLineIo};
-use rich_interact::{Component, Context, Fallback, Item, Outcome, Preview, degrade};
+use rich_interact::item::{Item, Preview};
+use rich_interact::{ApprovalQueue, ApprovalReport, Jump, JumpIndex, JumpSource, Jumped, Verdict};
+use rich_interact::{Component, Context, Fallback, Outcome, degrade};
+use rich_interact::{Reason, ScriptedLineIo};
 
 fn queue() -> ApprovalQueue<&'static str> {
     ApprovalQueue::new(
@@ -169,11 +168,7 @@ fn decision_styles_come_from_the_theme() {
         .build();
     console.push_theme(theme, true);
     let mut queue = queue().decided(0, Verdict::Approved, None);
-    let context = Context {
-        console: &console,
-        width: 80,
-        height: 10,
-    };
+    let context = Context::new(&console, 80, 10);
     let _ = queue.start(&context);
     let view = queue.render(&context);
     let mark = view.lines[1]

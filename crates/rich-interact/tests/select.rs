@@ -1,10 +1,9 @@
 //! Select and MultiSelect, headless.
 
 use rich_interact::headless::{self, Script};
-use rich_interact::policy::{Fallback, Reason, ScriptedLineIo};
-use rich_interact::{
-    Action, Item, Key, MultiSelect, Outcome, Preview, PreviewLayout, Select, degrade,
-};
+use rich_interact::item::{Action, Item, Preview};
+use rich_interact::{Fallback, Reason, ScriptedLineIo};
+use rich_interact::{Key, MultiSelect, Outcome, PreviewLayout, Select, degrade};
 
 /// The last view before the component collapsed to its answer.
 fn before_answer(record: &headless::Record) -> &str {

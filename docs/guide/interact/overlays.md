@@ -120,7 +120,8 @@ item in it. Give `Overlays` a region and its actions:
 
 ```rust
 use rich_interact::overlay::Overlays;
-use rich_interact::{Action, Actions, Flow, Select};
+use rich_interact::{Flow, Select};
+use rich_interact::item::{Action, Actions};
 
 let app = Overlays::new(Select::new("File", ["a.rs", "b.rs"]))
     .region("Files", "file-list")
