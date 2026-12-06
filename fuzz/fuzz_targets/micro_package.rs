@@ -6,9 +6,9 @@
 use libfuzzer_sys::fuzz_target;
 use rich_fuzz::MAX_PARSE_INPUT;
 use rich_micro::package::{Loaded, load};
-use rich_micro::{Layer, Limits, MicroAsset};
+use rich_micro::{Layer, MicroAsset, PackageLimits};
 
-fn read_back(asset: &MicroAsset, limits: &Limits) {
+fn read_back(asset: &MicroAsset, limits: &PackageLimits) {
     for image in asset.variants().iter() {
         let _ = asset.read_variant(image, limits);
     }
@@ -22,7 +22,7 @@ fuzz_target!(|data: &[u8]| {
     if std::fs::write(&path, data).is_err() {
         return;
     }
-    let limits = Limits::default();
+    let limits = PackageLimits::default();
     match load(&path, Layer::User, &limits) {
         Ok(Loaded::Package(asset)) => read_back(&asset, &limits),
         Ok(Loaded::Pack(pack)) => {

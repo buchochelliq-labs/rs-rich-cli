@@ -1,43 +1,6 @@
 //! `:micro:name:` markup (#569, #570).
 //!
-//! `:micro:name:` is the one syntax (`[micro=…]` would collide with core's
-//! markup tags).
-//!
-//! # The grammar (a 1.x promise)
-//!
-//! - A token is [`TOKEN_PREFIX`] (`:micro:`), a NAME, and `:`. A NAME is one
-//!   or more segments of `a`–`z`, `0`–`9`, `_` and `-`, joined by `/`, at
-//!   most 128 bytes ([`is_valid_name`](crate::is_valid_name)).
-//! - **Escapes follow core's rule for `\[`:** an odd run of backslashes
-//!   before `:micro:` escapes it (one backslash is dropped and the rest
-//!   stays literal: `\:micro:ok:` is `:micro:ok:`, `\\\:micro:ok:` is
-//!   `\\:micro:ok:`); an even run is just backslashes, and the token is
-//!   real (`\\:micro:ok:` is `\\` and the asset).
-//! - A well-formed token naming no known asset stays literal and is
-//!   reported as a [`Diagnostic`] ([`DiagnosticKind::UnknownAsset`]);
-//!   `:micro:` followed by anything that is not `NAME:` stays literal as
-//!   [`DiagnosticKind::Malformed`]. A later minor release may give meaning
-//!   to such a form (`:micro:name@2x:`): that changes only output that was
-//!   already reported. The diagnostics' wording is not part of the promise.
-//! - Before parsing, text inside a core markup tag (`[link=…]`) is left
-//!   alone, and in Markdown, code spans and code blocks are.
-//! - Characters U+100000–U+10FFFD are reserved for the stand-ins of the
-//!   pre-parse path: input that already holds them is left for the
-//!   after-parse path and reported as [`DiagnosticKind::Reserved`].
-//!
-//! Two ways in:
-//!
-//! - **Before parsing** ([`PreparedMarkup`], [`render_markup`],
-//!   [`markup_text`]): tokens are swapped for private-use stand-ins, core
-//!   parses the rest (markup tags, `:emoji:` codes), and the stand-ins become
-//!   placeholders. This is the robust path: `:micro:rocket::fire:` gets both,
-//!   and core's emoji pass never sees a micro token.
-//! - **After parsing** ([`expand`], [`MicroTransform`], `MicroExt`): tokens in
-//!   a [`Text`]'s plain string are replaced. Use it for text that was never
-//!   markup, or in a transform pipeline. Core's emoji pass leaves
-//!   `:micro:name:` alone, but it consumes the colons it scans, so a
-//!   `:code:` written directly after a token (`:micro:rocket::fire:`) is not
-//!   an emoji on this path.
+//! The public documentation is in the crate docs, [Markup](crate#markup).
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -60,19 +23,19 @@ pub const TOKEN_PREFIX: &str = ":micro:";
 
 /// Something in the input that was left as written.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Diagnostic {
+pub struct MarkupDiagnostic {
     /// Byte offset of the token in the input (the markup, or the text's
     /// plain string).
     pub offset: usize,
     /// The token as written.
     pub token: String,
     /// What was wrong with it.
-    pub kind: DiagnosticKind,
+    pub kind: MarkupDiagnosticKind,
 }
 
 /// Why a token was left as written.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum DiagnosticKind {
+pub enum MarkupDiagnosticKind {
     /// A well-formed name no layer has.
     UnknownAsset(String),
     /// `:micro:` not followed by `name:`.
@@ -83,18 +46,18 @@ pub enum DiagnosticKind {
     Reserved,
 }
 
-impl std::fmt::Display for Diagnostic {
+impl std::fmt::Display for MarkupDiagnostic {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.kind {
-            DiagnosticKind::UnknownAsset(name) => {
+            MarkupDiagnosticKind::UnknownAsset(name) => {
                 write!(f, "unknown micro asset {name:?} at byte {}", self.offset)
             }
-            DiagnosticKind::Malformed => write!(
+            MarkupDiagnosticKind::Malformed => write!(
                 f,
                 "{:?} at byte {} is not a micro asset token (write :micro:name:)",
                 self.token, self.offset
             ),
-            DiagnosticKind::Reserved => write!(
+            MarkupDiagnosticKind::Reserved => write!(
                 f,
                 "{:?} at byte {} was left as written: the input holds reserved \
                  private-use characters",
@@ -255,7 +218,7 @@ pub fn expand(
     text: &Text,
     registry: &MicroRegistry,
     preference: FallbackPreference,
-) -> (Text, Vec<Diagnostic>) {
+) -> (Text, Vec<MarkupDiagnostic>) {
     let plain = text.plain();
     let mut edits = Vec::new();
     let mut diagnostics = Vec::new();
@@ -270,16 +233,16 @@ pub fn expand(
                     range,
                     insert: Some(placeholder_with(asset, preference, MicroMeta::new(asset))),
                 }),
-                None => diagnostics.push(Diagnostic {
+                None => diagnostics.push(MarkupDiagnostic {
                     offset: range.start,
                     token: plain[range].to_string(),
-                    kind: DiagnosticKind::UnknownAsset(name),
+                    kind: MarkupDiagnosticKind::UnknownAsset(name),
                 }),
             },
-            Token::Malformed(range) => diagnostics.push(Diagnostic {
+            Token::Malformed(range) => diagnostics.push(MarkupDiagnostic {
                 offset: range.start,
                 token: plain[range].to_string(),
-                kind: DiagnosticKind::Malformed,
+                kind: MarkupDiagnosticKind::Malformed,
             }),
         }
     }
@@ -306,7 +269,7 @@ pub struct PreparedMarkup {
     /// Stand-in, and the asset it stands for.
     tokens: Vec<(char, Arc<MicroAsset>)>,
     preference: FallbackPreference,
-    diagnostics: Vec<Diagnostic>,
+    diagnostics: Vec<MarkupDiagnostic>,
 }
 
 impl PreparedMarkup {
@@ -342,21 +305,21 @@ impl PreparedMarkup {
                         prepared.tokens.push((sentinel, Arc::clone(asset)));
                         cursor = range.end;
                     }
-                    Some(_) => prepared.diagnostics.push(Diagnostic {
+                    Some(_) => prepared.diagnostics.push(MarkupDiagnostic {
                         offset: range.start,
                         token: markup[range].to_string(),
-                        kind: DiagnosticKind::Reserved,
+                        kind: MarkupDiagnosticKind::Reserved,
                     }),
-                    None => prepared.diagnostics.push(Diagnostic {
+                    None => prepared.diagnostics.push(MarkupDiagnostic {
                         offset: range.start,
                         token: markup[range].to_string(),
-                        kind: DiagnosticKind::UnknownAsset(name),
+                        kind: MarkupDiagnosticKind::UnknownAsset(name),
                     }),
                 },
-                Token::Malformed(range) => prepared.diagnostics.push(Diagnostic {
+                Token::Malformed(range) => prepared.diagnostics.push(MarkupDiagnostic {
                     offset: range.start,
                     token: markup[range].to_string(),
-                    kind: DiagnosticKind::Malformed,
+                    kind: MarkupDiagnosticKind::Malformed,
                 }),
             }
         }
@@ -370,7 +333,7 @@ impl PreparedMarkup {
     }
 
     /// What was left as written.
-    pub fn diagnostics(&self) -> &[Diagnostic] {
+    pub fn diagnostics(&self) -> &[MarkupDiagnostic] {
         &self.diagnostics
     }
 
@@ -405,7 +368,7 @@ pub fn render_markup(
     markup: &str,
     registry: &MicroRegistry,
     preference: FallbackPreference,
-) -> (Text, Vec<Diagnostic>) {
+) -> (Text, Vec<MarkupDiagnostic>) {
     let prepared = PreparedMarkup::new(markup, registry, preference);
     let parsed = console.render_str(prepared.markup(), None);
     (prepared.finish(&parsed), prepared.diagnostics)
@@ -418,7 +381,7 @@ pub fn markup_text(
     registry: &MicroRegistry,
     emoji: bool,
     preference: FallbackPreference,
-) -> rich::errors::Result<(Text, Vec<Diagnostic>)> {
+) -> rich::errors::Result<(Text, Vec<MarkupDiagnostic>)> {
     let prepared = PreparedMarkup::new(markup, registry, preference);
     let source = prepared.markup();
     let parsed = if !source.contains('[') {
@@ -522,7 +485,7 @@ pub struct PreparedMarkdown {
     /// Stand-in, the asset, and its occurrence tag.
     tokens: Vec<(char, Arc<MicroAsset>, MicroMeta)>,
     preference: FallbackPreference,
-    diagnostics: Vec<Diagnostic>,
+    diagnostics: Vec<MarkupDiagnostic>,
 }
 
 impl PreparedMarkdown {
@@ -569,21 +532,21 @@ impl PreparedMarkdown {
                             .push((sentinel, Arc::clone(asset), MicroMeta::new(asset)));
                         cursor = range.end;
                     }
-                    Some(_) => prepared.diagnostics.push(Diagnostic {
+                    Some(_) => prepared.diagnostics.push(MarkupDiagnostic {
                         offset: range.start,
                         token: source[range].to_string(),
-                        kind: DiagnosticKind::Reserved,
+                        kind: MarkupDiagnosticKind::Reserved,
                     }),
-                    None => prepared.diagnostics.push(Diagnostic {
+                    None => prepared.diagnostics.push(MarkupDiagnostic {
                         offset: range.start,
                         token: source[range].to_string(),
-                        kind: DiagnosticKind::UnknownAsset(name),
+                        kind: MarkupDiagnosticKind::UnknownAsset(name),
                     }),
                 },
-                Token::Malformed(range) => prepared.diagnostics.push(Diagnostic {
+                Token::Malformed(range) => prepared.diagnostics.push(MarkupDiagnostic {
                     offset: range.start,
                     token: source[range].to_string(),
-                    kind: DiagnosticKind::Malformed,
+                    kind: MarkupDiagnosticKind::Malformed,
                 }),
             }
         }
@@ -602,7 +565,7 @@ impl PreparedMarkdown {
     }
 
     /// What was left as written.
-    pub fn diagnostics(&self) -> &[Diagnostic] {
+    pub fn diagnostics(&self) -> &[MarkupDiagnostic] {
         &self.diagnostics
     }
 

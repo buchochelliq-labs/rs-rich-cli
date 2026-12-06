@@ -424,9 +424,10 @@ impl MicroAsset {
         self
     }
 
-    /// Set the images it can be drawn from.
+    /// Set the images it can be drawn from: only the package reader does,
+    /// so an asset's images always come from a package.
     #[must_use]
-    pub fn with_variants(mut self, variants: Variants) -> Self {
+    pub(crate) fn with_variants(mut self, variants: Variants) -> Self {
         self.variants = variants;
         self
     }
@@ -440,9 +441,10 @@ impl MicroAsset {
         Ok(self)
     }
 
-    /// Set where it came from.
+    /// Set where it came from: the reader (its package) and the registry
+    /// (its layer) do.
     #[must_use]
-    pub fn with_origin(mut self, origin: Origin) -> Self {
+    pub(crate) fn with_origin(mut self, origin: Origin) -> Self {
         self.origin = origin;
         self
     }
@@ -569,7 +571,7 @@ impl MicroAsset {
     pub fn read_variant(
         &self,
         image: &ImageRef,
-        limits: &crate::Limits,
+        limits: &crate::PackageLimits,
     ) -> Result<Vec<u8>, MicroError> {
         let location =
             self.origin.location.as_ref().ok_or_else(|| {

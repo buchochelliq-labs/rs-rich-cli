@@ -7,7 +7,7 @@ use std::path::Path;
 
 use common::*;
 use rich::Console;
-use rich_micro::{Layer, Limits, MicroAsset, MicroError, MicroRegistry, MicroRoots};
+use rich_micro::{Layer, MicroAsset, MicroError, MicroRegistry, MicroRoots, PackageLimits};
 use serde_json::json;
 
 fn with_alt(dir: &Path, name: &str, alt: &str) {
@@ -55,7 +55,7 @@ fn tree() -> Tree {
 #[test]
 fn layers_resolve_in_order() {
     let tree = tree();
-    let limits = Limits::default();
+    let limits = PackageLimits::default();
 
     // Untrusted: the project layer is not loaded, and the report says so.
     let (registry, report) = MicroRegistry::load(&tree.roots, &limits);
@@ -65,7 +65,7 @@ fn layers_resolve_in_order() {
     assert!(report.rejected.is_empty(), "{:?}", report.rejected);
 
     // Trusted: the project wins over the user.
-    let trusted = tree.roots.clone().trust_project(true);
+    let trusted = tree.roots.clone().project_trusted(true);
     let (mut registry, report) = MicroRegistry::load(&trusted, &limits);
     assert!(report.untrusted_project.is_none());
     let ok = registry.resolve("ok").unwrap();
@@ -110,7 +110,7 @@ fn a_missing_layer_is_empty_and_the_builtin_layer_exists() {
         user: Some("/nonexistent/rich/micro".into()),
         ..MicroRoots::default()
     };
-    let (registry, report) = MicroRegistry::load(&roots, &Limits::default());
+    let (registry, report) = MicroRegistry::load(&roots, &PackageLimits::default());
     assert!(registry.names().is_empty());
     assert_eq!(report, Default::default());
     assert_eq!(registry.layer(Layer::BuiltIn).count(), 0);
@@ -154,7 +154,12 @@ fn collisions_are_deterministic_and_reported() {
     for _ in 0..3 {
         let mut registry = MicroRegistry::new();
         let mut report = Default::default();
-        registry.load_dir(Layer::User, dir.path(), &Limits::default(), &mut report);
+        registry.load_dir(
+            Layer::User,
+            dir.path(),
+            &PackageLimits::default(),
+            &mut report,
+        );
         assert_eq!(registry.resolve("ok").unwrap().alt(), "first");
         assert!(registry.resolve("hidden").is_none());
         assert_eq!(report.collisions.len(), 1);
@@ -217,8 +222,10 @@ fn aliases_resolve_within_their_layer() {
 #[test]
 fn explain_shows_the_chain() {
     let tree = tree();
-    let (registry, _) =
-        MicroRegistry::load(&tree.roots.clone().trust_project(true), &Limits::default());
+    let (registry, _) = MicroRegistry::load(
+        &tree.roots.clone().project_trusted(true),
+        &PackageLimits::default(),
+    );
     let explanation = registry.explain("ok").unwrap();
     let resolved = explanation.resolved();
     assert_eq!(resolved.winner, Layer::Project as usize);
@@ -264,9 +271,12 @@ fn fifos_and_sockets_in_a_layer_are_skipped_not_opened() {
     std::thread::spawn(move || {
         let mut registry = MicroRegistry::new();
         let mut report = Default::default();
-        registry.load_dir(Layer::User, &path, &Limits::default(), &mut report);
-        let direct =
-            rich_micro::package::load(&path.join("a.richmicro"), Layer::User, &Limits::default());
+        registry.load_dir(Layer::User, &path, &PackageLimits::default(), &mut report);
+        let direct = rich_micro::package::load(
+            &path.join("a.richmicro"),
+            Layer::User,
+            &PackageLimits::default(),
+        );
         let _ = send.send((registry.names().len(), report, direct.is_err()));
     });
     let (names, report, direct_failed) = receive
@@ -305,7 +315,7 @@ fn installed_packs_load_into_the_user_layer_after_its_directory() {
         packs: vec![pack.clone(), dir.path().join("missing.richmicro")],
         ..MicroRoots::default()
     };
-    let (registry, report) = MicroRegistry::load(&roots, &Limits::default());
+    let (registry, report) = MicroRegistry::load(&roots, &PackageLimits::default());
     // The user's own asset keeps its name; the pack adds the rest.
     assert_eq!(registry.require("ok").unwrap().alt(), "the user's own");
     let extra = registry.require("extra").unwrap();

@@ -30,8 +30,9 @@ use rich::segment::Segment as CoreSegment;
 use rich_micro::create::{PackageSpec, write_package};
 use rich_micro::pipeline::{Pipeline, Transparency};
 use rich_micro::{
-    CellSize, FallbackPreference, Layer, Limits, MicroAsset as CoreAsset, MicroAssetRef,
+    CellSize, FallbackPreference, Layer, MicroAsset as CoreAsset, MicroAssetRef,
     MicroError as CoreError, MicroGraphics, MicroRegistry as CoreRegistry, MicroRoots, MicroRows,
+    PackageLimits,
 };
 
 use crate::art::{bad_choice, buffer_bytes, path_arg, read_file};
@@ -276,7 +277,7 @@ impl MicroRegistry {
                     .ok_or_else(|| PyTypeError::new_err("expected a str or os.PathLike path"))?,
             );
         }
-        let (registry, report) = CoreRegistry::load(&roots, &Limits::default());
+        let (registry, report) = CoreRegistry::load(&roots, &PackageLimits::default());
         let mut rejected: Vec<String> = report
             .rejected
             .iter()
@@ -505,7 +506,7 @@ fn micro_markup(
 #[pyfunction]
 fn micro_load_package(path: &Bound<'_, PyAny>) -> PyResult<MicroAsset> {
     let path = path_arg(path)?.ok_or_else(|| PyTypeError::new_err("expected a path"))?;
-    rich_micro::package::load_package(&path, Layer::Inline, &Limits::default())
+    rich_micro::package::load_package(&path, Layer::Inline, &PackageLimits::default())
         .map(|asset| MicroAsset::wrap(Arc::new(asset)))
         .map_err(micro_error)
 }

@@ -80,19 +80,20 @@ fn the_pack_versions_are_the_pack_json_versions() {
 #[cfg(feature = "art")]
 #[test]
 fn every_micro_pack_archive_is_the_built_in_pack() {
-    use rich_micro::model::Layer;
-    use rich_micro::package::{Limits, load_pack};
+    use rich_micro::Layer;
+    use rich_micro::PackageLimits;
+    use rich_micro::package::load_pack;
     let dir = tempfile::tempdir().unwrap();
     let builtin = rich_micro::builtin::packs(Layer::BuiltIn);
     for ((name, version), expected) in official::PACKS.into_iter().zip(builtin) {
         let expected = expected.unwrap();
         let path = dir.path().join(format!("{name}.richmicro"));
         std::fs::write(&path, official::micro_pack(name)).unwrap();
-        let pack = load_pack(&path, Layer::User, &Limits::default()).unwrap();
+        let pack = load_pack(&path, Layer::User, &PackageLimits::default()).unwrap();
         assert!(pack.rejected.is_empty(), "{name}: {:?}", pack.rejected);
         assert_eq!(pack.name, name);
         assert_eq!(pack.version.as_deref(), Some(version));
-        let names = |p: &rich_micro::Pack| {
+        let names = |p: &rich_micro::package::Pack| {
             let mut n: Vec<String> = p.assets.iter().map(|a| a.name().to_string()).collect();
             n.sort();
             n

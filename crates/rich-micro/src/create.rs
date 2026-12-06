@@ -4,7 +4,7 @@
 //! [`write_package`] writes `manifest.json`, `static.png` and, for an
 //! animation, `animation.gif`, as a package directory or a `.richmicro` zip
 //! archive, then reads what it wrote back through the package reader under
-//! the default [`Limits`], so a package it returns is one the registry
+//! the default [`PackageLimits`], so a package it returns is one the registry
 //! accepts.
 //!
 //! ```
@@ -29,8 +29,9 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value, json};
 
 use crate::error::MicroError;
+use crate::limits::PackageLimits;
 use crate::model::{Layer, MicroAsset};
-use crate::package::{self, Limits, MANIFEST, SCHEMA_VERSION};
+use crate::package::{self, MANIFEST, SCHEMA_VERSION};
 use crate::pipeline::Processed;
 
 /// What a package says about its asset, besides its images.
@@ -194,7 +195,7 @@ fn io_error(path: &Path, error: impl std::fmt::Display) -> MicroError {
 
 /// The files of a package for `spec` and `processed`: `(name, bytes)`,
 /// manifest first.
-pub fn package_files(
+pub(crate) fn package_files(
     spec: &PackageSpec,
     processed: &Processed,
 ) -> Result<Vec<(&'static str, Vec<u8>)>, MicroError> {
@@ -212,7 +213,7 @@ pub fn package_files(
 /// Write a package for `spec` and `processed` at `dest`: a directory, or
 /// with `archive` a zip file (`dest` should then end in `.richmicro`).
 /// `dest` must not exist, not even as a dangling symbolic link. The package
-/// is read back under the default [`Limits`] and returned, in the user
+/// is read back under the default [`PackageLimits`] and returned, in the user
 /// layer; a package that would not load is removed (only ever what this call
 /// created) and its error returned.
 pub fn write_package(
@@ -248,7 +249,7 @@ pub fn write_package(
         None => write_directory(dest, &files),
     };
     let loaded =
-        written.and_then(|()| package::load_package(dest, Layer::User, &Limits::default()));
+        written.and_then(|()| package::load_package(dest, Layer::User, &PackageLimits::default()));
     if loaded.is_err() {
         remove(dest);
     }

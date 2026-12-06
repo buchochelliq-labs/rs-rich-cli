@@ -9,7 +9,7 @@ use rich::{Console, ConsoleOptions, Renderable, Segment, Text};
 use rich_plugin_api::{Plugin, PluginError, PluginMetadata, PluginRegistrar};
 
 use crate::error::MicroError;
-use crate::markup::{Diagnostic, MicroTransform, expand};
+use crate::markup::{MarkupDiagnostic, MicroTransform, expand};
 use crate::model::MicroAsset;
 use crate::registry::MicroRegistry;
 use crate::render::{FallbackPreference, placeholder};
@@ -41,8 +41,8 @@ pub trait MicroExt {
     fn append_micro_asset(&mut self, asset: &MicroAsset) -> &mut Self;
 
     /// Replace the `:micro:name:` tokens in this text (see
-    /// [`markup`](crate::markup) for when to prefer the markup path).
-    fn expand_micro(&mut self, registry: &MicroRegistry) -> Vec<Diagnostic>;
+    /// [Markup](crate#markup) for when to prefer the markup path).
+    fn expand_micro(&mut self, registry: &MicroRegistry) -> Vec<MarkupDiagnostic>;
 }
 
 impl MicroExt for Text {
@@ -62,7 +62,7 @@ impl MicroExt for Text {
         self
     }
 
-    fn expand_micro(&mut self, registry: &MicroRegistry) -> Vec<Diagnostic> {
+    fn expand_micro(&mut self, registry: &MicroRegistry) -> Vec<MarkupDiagnostic> {
         let (text, diagnostics) = expand(self, registry, FallbackPreference::Emoji);
         *self = text;
         diagnostics

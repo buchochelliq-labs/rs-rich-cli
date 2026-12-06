@@ -37,7 +37,7 @@
 //! holds a value it does not know ([`MicroError::NeedsNewerReader`]).
 //! `frames` gives its still images no times: see the format page.
 //!
-//! Everything is untrusted input. Hard [`Limits`] bound the archive, every
+//! Everything is untrusted input. Hard [`PackageLimits`] bound the archive, every
 //! file, the manifest, the entry count, pixel dimensions, frame counts and
 //! the bytes an asset takes decoded; images are checked by their headers,
 //! never decoded here. Paths must stay inside the package: absolute paths,
@@ -53,6 +53,7 @@ use serde_json::{Map, Value};
 
 use crate::error::MicroError;
 use crate::image::{check_header, sniff};
+use crate::limits::PackageLimits;
 use crate::model::{
     AssetKind, CellSize, ImageRef, Layer, MAX_COLS, MAX_ROWS, MicroAsset, Origin, PackageLocation,
     Variants,
@@ -78,77 +79,6 @@ pub const SCHEMA_VERSIONS: std::ops::RangeInclusive<u64> = 1..=1;
 /// Whether this release reads `schema_version` `version`.
 pub fn reads_schema(version: u64) -> bool {
     SCHEMA_VERSIONS.contains(&version)
-}
-
-/// Hard limits on untrusted packages. The defaults suit emoji-sized assets
-/// with generous headroom; anything beyond them is refused, not truncated.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Limits {
-    /// An archive's size on disk.
-    pub max_archive_bytes: u64,
-    /// Any one file, uncompressed.
-    pub max_file_bytes: u64,
-    /// `manifest.json` and `pack.json`.
-    pub max_manifest_bytes: u64,
-    /// Entries in one archive.
-    pub max_entries: usize,
-    /// Bytes read, uncompressed, from one archive or one directory (a
-    /// package's or a pack's) in total.
-    pub max_total_bytes: u64,
-    /// Width or height of any image, in pixels.
-    pub max_dimension: u32,
-    /// Frames in one asset: its animation's plus its frame sequence's.
-    pub max_frames: u32,
-    /// What one asset takes decoded (RGBA, every frame at canvas size).
-    pub max_decoded_bytes: u64,
-    /// Packages in one pack.
-    pub max_packages: usize,
-    /// Packages and packs read from one layer directory (and, for the user
-    /// layer, the installed packs after it).
-    pub max_layer_packages: usize,
-    /// Bytes read, uncompressed, by every package loaded into one layer.
-    pub max_layer_bytes: u64,
-}
-
-impl Limits {
-    /// The package profile of rs-rich-art's
-    /// [`DecodeLimits`](rich_art::decode::DecodeLimits): what drawing (the
-    /// image cache, intuiTUIve's sprites, the disk cache) decodes a package
-    /// image under. It allows no more than loading did: `max_dimension`²
-    /// pixels, `max_decoded_bytes` and `max_frames`.
-    ///
-    /// ```
-    /// use rich_micro::Limits;
-    ///
-    /// let decode = Limits::default().decode_limits();
-    /// assert_eq!(decode.max_pixels, 256 * 256);
-    /// assert_eq!(decode.max_bytes, 32 << 20);
-    /// assert_eq!(decode.max_frames, 240);
-    /// ```
-    pub fn decode_limits(&self) -> rich_art::decode::DecodeLimits {
-        rich_art::decode::DecodeLimits::default()
-            .max_pixels(u64::from(self.max_dimension).pow(2))
-            .max_bytes(self.max_decoded_bytes)
-            .max_frames(self.max_frames as usize)
-    }
-}
-
-impl Default for Limits {
-    fn default() -> Self {
-        Limits {
-            max_archive_bytes: 8 << 20,
-            max_file_bytes: 2 << 20,
-            max_manifest_bytes: 64 << 10,
-            max_entries: 4096,
-            max_total_bytes: 16 << 20,
-            max_dimension: 256,
-            max_frames: 240,
-            max_decoded_bytes: 32 << 20,
-            max_packages: 1024,
-            max_layer_packages: 4096,
-            max_layer_bytes: 256 << 20,
-        }
-    }
 }
 
 /// A loaded pack: its assets, and the packages in it that failed, each with
@@ -181,7 +111,7 @@ pub enum Loaded {
 /// empty, `.` or `..` segments, no backslashes, drive letters, NULs or other
 /// control characters.
 /// Returns it normalised (without a trailing `/`).
-pub fn safe_relative(path: &str) -> Result<String, MicroError> {
+pub(crate) fn safe_relative(path: &str) -> Result<String, MicroError> {
     let unsafe_path = |why: &str| MicroError::UnsafePath(format!("unsafe path {path:?}: {why}"));
     if path.is_empty() {
         return Err(unsafe_path("empty"));
@@ -256,7 +186,7 @@ fn read_bounded(mut reader: impl Read, limit: u64, what: &str) -> Result<Vec<u8>
 }
 
 /// What the packages loaded into one layer have read so far, against
-/// [`Limits::max_layer_bytes`]: shared by every source the layer opens.
+/// [`PackageLimits::max_layer_bytes`]: shared by every source the layer opens.
 #[derive(Debug)]
 pub(crate) struct LayerBudget {
     used: Cell<u64>,
@@ -264,7 +194,7 @@ pub(crate) struct LayerBudget {
 }
 
 impl LayerBudget {
-    pub(crate) fn new(limits: &Limits) -> std::rc::Rc<LayerBudget> {
+    pub(crate) fn new(limits: &PackageLimits) -> std::rc::Rc<LayerBudget> {
         std::rc::Rc::new(LayerBudget {
             used: Cell::new(0),
             max: limits.max_layer_bytes,
@@ -309,7 +239,7 @@ impl Source {
     /// the count, each name, and no links, encryption or duplicates.
     fn archive(
         path: &Path,
-        limits: &Limits,
+        limits: &PackageLimits,
         budget: &std::rc::Rc<LayerBudget>,
     ) -> Result<Self, MicroError> {
         let metadata = std::fs::metadata(path).map_err(|e| io_error(path, e))?;
@@ -410,7 +340,12 @@ impl Source {
     }
 
     /// Read `relative` (already [`safe_relative`]), at most `limit` bytes.
-    fn read(&mut self, relative: &str, limit: u64, limits: &Limits) -> Result<Vec<u8>, MicroError> {
+    fn read(
+        &mut self,
+        relative: &str,
+        limit: u64,
+        limits: &PackageLimits,
+    ) -> Result<Vec<u8>, MicroError> {
         let shown = self.display(relative);
         match self {
             Source::Directory {
@@ -521,7 +456,7 @@ fn within_totals(
     limit: u64,
     read_total: &Cell<u64>,
     budget: &LayerBudget,
-    limits: &Limits,
+    limits: &PackageLimits,
     shown: &str,
 ) -> Result<u64, MicroError> {
     let source_left = limits.max_total_bytes.saturating_sub(read_total.get());
@@ -536,7 +471,7 @@ fn within_totals(
 fn over_totals(
     read_total: &Cell<u64>,
     budget: &LayerBudget,
-    limits: &Limits,
+    limits: &PackageLimits,
     shown: &str,
 ) -> MicroError {
     if budget.max.saturating_sub(budget.used.get())
@@ -574,7 +509,7 @@ fn join(prefix: &str, relative: &str) -> String {
 pub(crate) fn read_file(
     location: &PackageLocation,
     relative: &str,
-    limits: &Limits,
+    limits: &PackageLimits,
 ) -> Result<Vec<u8>, MicroError> {
     let relative = safe_relative(relative)?;
     match location {
@@ -597,7 +532,7 @@ pub(crate) fn read_file(
 pub(crate) fn load_embedded_pack(
     root: &str,
     layer: Layer,
-    limits: &Limits,
+    limits: &PackageLimits,
 ) -> Result<Pack, MicroError> {
     let mut source = Source::Embedded {
         root: root.to_string(),
@@ -776,7 +711,7 @@ fn read_package(
     source: &mut Source,
     prefix: &str,
     origin: Origin,
-    limits: &Limits,
+    limits: &PackageLimits,
 ) -> Result<MicroAsset, MicroError> {
     let manifest_path = join(prefix, MANIFEST);
     let what = source.display(&manifest_path);
@@ -919,7 +854,7 @@ fn read_pack(
     source: &mut Source,
     pack_dir: Option<&Path>,
     layer: Layer,
-    limits: &Limits,
+    limits: &PackageLimits,
 ) -> Result<Pack, MicroError> {
     let what = source.display(PACK_INDEX);
     let bytes = source.read(PACK_INDEX, limits.max_manifest_bytes, limits)?;
@@ -987,7 +922,11 @@ fn read_pack(
 }
 
 /// Load a package from a directory or a zip archive.
-pub fn load_package(path: &Path, layer: Layer, limits: &Limits) -> Result<MicroAsset, MicroError> {
+pub fn load_package(
+    path: &Path,
+    layer: Layer,
+    limits: &PackageLimits,
+) -> Result<MicroAsset, MicroError> {
     match load(path, layer, limits)? {
         Loaded::Package(asset) => Ok(*asset),
         Loaded::Pack(_) => Err(MicroError::Manifest(format!(
@@ -998,7 +937,7 @@ pub fn load_package(path: &Path, layer: Layer, limits: &Limits) -> Result<MicroA
 }
 
 /// Load a pack from a directory or a zip archive.
-pub fn load_pack(path: &Path, layer: Layer, limits: &Limits) -> Result<Pack, MicroError> {
+pub fn load_pack(path: &Path, layer: Layer, limits: &PackageLimits) -> Result<Pack, MicroError> {
     match load(path, layer, limits)? {
         Loaded::Pack(pack) => Ok(pack),
         Loaded::Package(_) => Err(MicroError::Manifest(format!(
@@ -1010,7 +949,7 @@ pub fn load_pack(path: &Path, layer: Layer, limits: &Limits) -> Result<Pack, Mic
 
 /// Load whatever `path` holds: a package (`manifest.json`) or a pack
 /// (`pack.json`), as a directory or a zip archive.
-pub fn load(path: &Path, layer: Layer, limits: &Limits) -> Result<Loaded, MicroError> {
+pub fn load(path: &Path, layer: Layer, limits: &PackageLimits) -> Result<Loaded, MicroError> {
     load_in(path, layer, limits, &LayerBudget::new(limits))
 }
 
@@ -1018,7 +957,7 @@ pub fn load(path: &Path, layer: Layer, limits: &Limits) -> Result<Loaded, MicroE
 pub(crate) fn load_in(
     path: &Path,
     layer: Layer,
-    limits: &Limits,
+    limits: &PackageLimits,
     budget: &std::rc::Rc<LayerBudget>,
 ) -> Result<Loaded, MicroError> {
     let metadata = std::fs::symlink_metadata(path).map_err(|e| io_error(path, e))?;

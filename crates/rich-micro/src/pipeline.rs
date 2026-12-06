@@ -16,7 +16,7 @@
 //!
 //! [`Pipeline::process_package_bytes`] is the other way in, for an image
 //! read from a package (intuiTUIve's sprites): it decodes only the formats a
-//! package may hold, under the package profile of [`Limits`].
+//! package may hold, under the package profile of [`PackageLimits`].
 //!
 //! The result, [`Processed`], is what a package stores ([`crate::create`]),
 //! and what [`preview`](Processed::preview) shows magnified: the asset at
@@ -45,8 +45,8 @@ use rich_art::{
 };
 
 use crate::error::MicroError;
+use crate::limits::PackageLimits;
 use crate::model::CellSize;
-use crate::package::Limits;
 
 /// The largest source file [`Pipeline::process_bytes`] reads: authoring
 /// inputs may be much larger than a package's images.
@@ -209,12 +209,12 @@ impl Pipeline {
     /// run it through the pipeline. Only PNG, APNG, GIF and WebP are read,
     /// as a package may hold, after its header is checked against `limits`,
     /// and the decode runs under their package profile
-    /// ([`Limits::decode_limits`]), not the authoring limits of
+    /// ([`PackageLimits::decode_limits`]), not the authoring limits of
     /// [`process_bytes`](Self::process_bytes).
     pub fn process_package_bytes(
         &self,
         bytes: &[u8],
-        limits: &Limits,
+        limits: &PackageLimits,
     ) -> Result<Processed, MicroError> {
         self.validate()?;
         let frames = crate::image::decode_package(bytes, limits, self.budget)?;
@@ -543,7 +543,7 @@ mod tests {
             pipeline.process_bytes(&jpeg).unwrap().still().dimensions(),
             (16, 16)
         );
-        let limits = Limits::default();
+        let limits = PackageLimits::default();
         assert!(pipeline.process_package_bytes(&jpeg, &limits).is_err());
         let png = encode_png(&Raster::filled(16, 16, [0, 0, 0, 255])).unwrap();
         assert!(pipeline.process_package_bytes(&png, &limits).is_ok());

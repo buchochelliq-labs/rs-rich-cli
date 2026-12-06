@@ -21,12 +21,13 @@ use super::*;
 use std::sync::Arc;
 
 use rich_ext::cli_doc::{ArgSpec, CommandSpec};
+use rich_micro::cache::ImageCache;
 use rich_micro::create::{PackageSpec, package_path, write_package};
 use rich_micro::package::{self as micro_package, Loaded};
 use rich_micro::pipeline::{Magnified, Pipeline, Transparency};
 use rich_micro::{
-    CellSize, FallbackPreference, ImageCache, Layer, Limits, MicroAsset, MicroAssetRef,
-    MicroGraphics, MicroRegistry, MicroRoots, MicroRows, PackageLocation,
+    CellSize, FallbackPreference, Layer, MicroAsset, MicroAssetRef, MicroGraphics, MicroRegistry,
+    MicroRoots, MicroRows, PackageLimits, PackageLocation,
 };
 
 /// Whether the command line is `rich micro …`.
@@ -562,7 +563,7 @@ fn load_registry(roots: &MicroRoots, notes: bool) -> (MicroRegistry, rich_micro:
     }
     let mut roots = roots.clone();
     roots.packs = installed.into_iter().map(|(_, path)| path).collect();
-    MicroRegistry::load(&roots, &Limits::default())
+    MicroRegistry::load(&roots, &PackageLimits::default())
 }
 
 /// A package or pack's keys this release ignored, so an author's typo is
@@ -1032,8 +1033,8 @@ fn preview(context: &Context, request: &Request) -> Result<(), Failure> {
         return Ok(());
     }
     let asset = if path.exists() {
-        let asset =
-            micro_package::load_package(&path, Layer::Inline, &Limits::default()).map_err(data)?;
+        let asset = micro_package::load_package(&path, Layer::Inline, &PackageLimits::default())
+            .map_err(data)?;
         registry.add(Layer::Inline, asset.clone()).map_err(data)?;
         Arc::new(asset)
     } else {
@@ -1045,7 +1046,7 @@ fn preview(context: &Context, request: &Request) -> Result<(), Failure> {
         detected.cell
     };
     let mut cache = ImageCache::new(ImageCache::DEFAULT_BUDGET, None);
-    let prepared = cache.prepare(&asset, cell, true, &Limits::default());
+    let prepared = cache.prepare(&asset, cell, true, &PackageLimits::default());
     if context.json {
         context.out_json(&serde_json::json!({
             "asset": asset_json(&asset, &registry),
@@ -1159,16 +1160,17 @@ fn done(context: &Context, value: serde_json::Value, message: String) {
 fn add(context: &Context, request: &Request) -> Result<(), Failure> {
     let source = fs_path(request.one("a PACKAGE")?);
     let (layer, dir) = context.layer_dir(request.project)?;
-    let asset = match micro_package::load(&source, layer, &Limits::default()).map_err(data)? {
-        Loaded::Package(asset) => asset,
-        Loaded::Pack(pack) => {
-            return Err(usage(format!(
-                "{} is a pack ({}); use `rich micro install`",
-                source.display(),
-                pack.name
-            )));
-        }
-    };
+    let asset =
+        match micro_package::load(&source, layer, &PackageLimits::default()).map_err(data)? {
+            Loaded::Package(asset) => asset,
+            Loaded::Pack(pack) => {
+                return Err(usage(format!(
+                    "{} is a pack ({}); use `rich micro install`",
+                    source.display(),
+                    pack.name
+                )));
+            }
+        };
     let (registry, _) = MicroRegistry::load(
         &MicroRoots {
             user: (layer == Layer::User).then(|| dir.clone()),
@@ -1176,7 +1178,7 @@ fn add(context: &Context, request: &Request) -> Result<(), Failure> {
             project_trusted: true,
             ..MicroRoots::default()
         },
-        &Limits::default(),
+        &PackageLimits::default(),
     );
     if !context.json && !asset.ignored_keys().is_empty() {
         note(&ignored_keys_note(&source, None, asset.ignored_keys()));
@@ -1198,7 +1200,7 @@ fn add(context: &Context, request: &Request) -> Result<(), Failure> {
     }
     copy_into(&source, &dest)?;
     // Read back where it landed, so a copy that broke is not left behind.
-    if let Err(error) = micro_package::load_package(&dest, layer, &Limits::default()) {
+    if let Err(error) = micro_package::load_package(&dest, layer, &PackageLimits::default()) {
         let _ = delete(&dest);
         return Err(data(error));
     }
@@ -1220,7 +1222,7 @@ fn layer_registry(layer: Layer, dir: &Path) -> MicroRegistry {
     registry.load_dir(
         layer,
         dir,
-        &Limits::default(),
+        &PackageLimits::default(),
         &mut rich_micro::LoadReport::default(),
     );
     registry
@@ -1316,7 +1318,7 @@ fn create(context: &Context, request: &Request) -> Result<(), Failure> {
 fn install(context: &Context, request: &Request) -> Result<(), Failure> {
     let source = fs_path(request.one("a PACK")?);
     let (layer, dir) = context.layer_dir(request.project)?;
-    let pack = micro_package::load_pack(&source, layer, &Limits::default()).map_err(data)?;
+    let pack = micro_package::load_pack(&source, layer, &PackageLimits::default()).map_err(data)?;
     let dest = match archive_extension(&source) {
         Some(ext) => dir.join(format!("{}.{ext}", pack.name.replace('/', "."))),
         None => dir.join(pack.name.replace('/', ".")),
@@ -1330,7 +1332,7 @@ fn install(context: &Context, request: &Request) -> Result<(), Failure> {
         )));
     }
     copy_into(&source, &dest)?;
-    if let Err(error) = micro_package::load_pack(&dest, layer, &Limits::default()) {
+    if let Err(error) = micro_package::load_pack(&dest, layer, &PackageLimits::default()) {
         let _ = delete(&dest);
         return Err(data(error));
     }
@@ -1375,7 +1377,7 @@ fn install(context: &Context, request: &Request) -> Result<(), Failure> {
 }
 
 /// The packs installed in `dir`: `(path, pack)`.
-fn installed(layer: Layer, dir: &Path) -> Vec<(PathBuf, rich_micro::Pack)> {
+fn installed(layer: Layer, dir: &Path) -> Vec<(PathBuf, rich_micro::package::Pack)> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
@@ -1384,7 +1386,7 @@ fn installed(layer: Layer, dir: &Path) -> Vec<(PathBuf, rich_micro::Pack)> {
     paths
         .into_iter()
         .filter_map(
-            |path| match micro_package::load(&path, layer, &Limits::default()) {
+            |path| match micro_package::load(&path, layer, &PackageLimits::default()) {
                 Ok(Loaded::Pack(pack)) => Some((path, pack)),
                 _ => None,
             },
@@ -1443,7 +1445,7 @@ fn packs(context: &Context) -> Result<(), Failure> {
         layers.push((Layer::Project, project.clone()));
     }
     for (_, path) in crate::marketplace::installed_micro_packs().0 {
-        if let Ok(pack) = micro_package::load_pack(&path, Layer::User, &Limits::default()) {
+        if let Ok(pack) = micro_package::load_pack(&path, Layer::User, &PackageLimits::default()) {
             rows.push((
                 Layer::User,
                 pack.name.clone(),
@@ -1526,7 +1528,7 @@ pub(crate) fn picker_graphics(registry: Arc<MicroRegistry>) -> MicroGraphics {
         environment.interactive = true;
     }
     let selection = rich_micro::select(&environment, &SystemEnvironment);
-    MicroGraphics::new(registry, selection).with_disk_cache(rich_micro::cache::user_cache_dir())
+    MicroGraphics::new(registry, selection).disk_cache(rich_micro::cache::user_cache_dir())
 }
 
 /// Run `component` with `graphics` drawing its micro assets, then delete
@@ -1611,7 +1613,7 @@ pub(crate) fn drawing_pending() -> bool {
 }
 
 fn has_tokens(content: &str) -> bool {
-    content.contains(rich_micro::markup::TOKEN_PREFIX)
+    content.contains(rich_micro::TOKEN_PREFIX)
 }
 
 /// `:micro:name:` in `--print --emoji` markup: parse `content` with its

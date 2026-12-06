@@ -56,7 +56,7 @@ success.richmicro/
 ```
 
 A pack is a directory or archive with a `pack.json` listing its packages.
-Packages are untrusted input: hard `Limits` bound archive and file sizes,
+Packages are untrusted input: hard `PackageLimits` bound archive and file sizes,
 entry counts, the manifest, pixel dimensions, frame counts and the bytes an
 asset takes decoded, all checked from headers without decoding; paths that
 are absolute, use `..`, or are links out of the package are refused.
@@ -74,7 +74,7 @@ order wins. `MicroRegistry::explain(name)` shows the chain.
 
 - `:micro:name:` is the one syntax; `\:micro:` escapes it, with core's
   odd/even backslash rule. Unknown names stay as written and come back as
-  diagnostics. The grammar is a 1.x promise (the `markup` module docs).
+  diagnostics. The grammar is a 1.x promise (the crate docs' Markup section).
 - `render_markup` / `markup_text` / `PreparedMarkup` swap tokens out before
   core parses the markup, so `:micro:ship::fire:` gets both.
 - `PreparedMarkdown` does the same for a Markdown document: each token

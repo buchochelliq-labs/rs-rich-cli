@@ -1,6 +1,6 @@
 //! Image headers read without decoding (#580): the format, the canvas size
 //! and the frame count of a PNG, APNG, GIF or WebP, from its container
-//! structure alone. Limits are checked on these numbers before anything is
+//! structure alone. PackageLimits are checked on these numbers before anything is
 //! ever decoded, so a decompression bomb is refused by its header.
 //!
 //! Frames larger than their canvas count at their own size: a decoder
@@ -9,13 +9,13 @@
 use rich_art::graphics::{AnimationFrame, FrameBudget};
 
 use crate::error::MicroError;
+use crate::limits::PackageLimits;
 use crate::model::{ImageFormat, ImageInfo};
-use crate::package::Limits;
 
 /// Read `bytes`' header. `frame_cap` stops counting frames past it (the
 /// caller rejects the file anyway), so a hostile file cannot make this walk
 /// for long.
-pub fn sniff(bytes: &[u8], frame_cap: u32) -> Result<ImageInfo, MicroError> {
+pub(crate) fn sniff(bytes: &[u8], frame_cap: u32) -> Result<ImageInfo, MicroError> {
     if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         png(bytes)
     } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
@@ -37,7 +37,7 @@ pub fn sniff(bytes: &[u8], frame_cap: u32) -> Result<ImageInfo, MicroError> {
 pub(crate) fn check_header(
     info: &ImageInfo,
     animation: bool,
-    limits: &Limits,
+    limits: &PackageLimits,
     shown: &str,
 ) -> Result<(), MicroError> {
     if info.width > limits.max_dimension || info.height > limits.max_dimension {
@@ -75,10 +75,10 @@ pub(crate) fn check_header(
 /// Decode a package image: the one way micro decodes what a package holds.
 /// Its header is read and checked against `limits` first, so only PNG,
 /// APNG, GIF and WebP are ever decoded, and the decode runs under the
-/// package profile ([`Limits::decode_limits`]) and `budget`.
+/// package profile ([`PackageLimits::decode_limits`]) and `budget`.
 pub(crate) fn decode_package(
     bytes: &[u8],
-    limits: &Limits,
+    limits: &PackageLimits,
     budget: FrameBudget,
 ) -> Result<Vec<AnimationFrame>, MicroError> {
     let info = sniff(bytes, limits.max_frames)?;

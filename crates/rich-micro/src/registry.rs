@@ -1,17 +1,6 @@
 //! The layered registry (#567, #583).
 //!
-//! Four layers, in ascending precedence: built-in < user
-//! (`~/.config/rich/micro/`) < trusted project (`.rich/micro/`) < inline (added
-//! in code). A name resolves to the highest layer that has it, as an asset or
-//! as an alias; an alias resolves only within its own layer. Within a layer,
-//! packages load in file-name order and the first to claim a name keeps it;
-//! every later claim is reported as a [`Collision`]. A project's assets load
-//! only when the caller says the project is trusted, under the same rule as
-//! project config: a cloned repository cannot restyle `success` or put images
-//! in your terminal.
-//!
-//! [`MicroRegistry::explain`] shows how a name resolved, reusing
-//! `rich_ext::cli_doc::Precedence`.
+//! The public documentation is in the crate docs, [Registry](crate#registry).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -20,9 +9,10 @@ use std::sync::Arc;
 use rich_ext::cli_doc::{Explanation, Layer as PrecedenceLayer, Precedence};
 
 use crate::error::MicroError;
+use crate::limits::PackageLimits;
 use crate::model::{Layer, MicroAsset, Origin};
 use crate::name::check_name;
-use crate::package::{self, Limits, Loaded};
+use crate::package::{self, Loaded};
 
 /// Where each file-backed layer lives. Build one with
 /// [`MicroRoots::from_env`], or set the fields for tests and embedders.
@@ -55,7 +45,7 @@ pub struct MicroRoots {
 impl MicroRoots {
     /// The user layer as `rich`'s CLI finds it ([`user_dir_from_env`](Self::user_dir_from_env)),
     /// and the project layer under `project_root`, **untrusted**: call
-    /// [`trust_project`](Self::trust_project) to load it.
+    /// [`project_trusted`](Self::project_trusted) to load it.
     pub fn from_env(project_root: Option<&Path>) -> Self {
         MicroRoots {
             builtin_set: true,
@@ -98,7 +88,7 @@ impl MicroRoots {
 
     /// Load the project layer (or not).
     #[must_use]
-    pub fn trust_project(mut self, trusted: bool) -> Self {
+    pub fn project_trusted(mut self, trusted: bool) -> Self {
         self.project_trusted = trusted;
         self
     }
@@ -241,15 +231,15 @@ struct LayerAssets {
     aliases: BTreeMap<String, String>,
 }
 
-/// What one layer's loading has used of [`Limits::max_layer_packages`] and
-/// [`Limits::max_layer_bytes`].
+/// What one layer's loading has used of [`PackageLimits::max_layer_packages`] and
+/// [`PackageLimits::max_layer_bytes`].
 struct LayerLoad {
     entries: usize,
     bytes: std::rc::Rc<package::LayerBudget>,
 }
 
 impl LayerLoad {
-    fn new(limits: &Limits) -> Self {
+    fn new(limits: &PackageLimits) -> Self {
         LayerLoad {
             entries: 0,
             bytes: package::LayerBudget::new(limits),
@@ -326,7 +316,7 @@ impl MicroRegistry {
     /// `roots.project_trusted`. The installed packs (`roots.packs`) load
     /// into the user layer after its directory, within the same layer
     /// limits.
-    pub fn load(roots: &MicroRoots, limits: &Limits) -> (Self, LoadReport) {
+    pub fn load(roots: &MicroRoots, limits: &PackageLimits) -> (Self, LoadReport) {
         let mut registry = MicroRegistry::new();
         let mut report = LoadReport::default();
         if roots.builtin_set {
@@ -391,10 +381,16 @@ impl MicroRegistry {
     /// is rejected without being opened. A missing directory is an empty
     /// layer.
     ///
-    /// At most [`Limits::max_layer_packages`] entries are read, in that
-    /// order, and they may read [`Limits::max_layer_bytes`] in all; the rest
+    /// At most [`PackageLimits::max_layer_packages`] entries are read, in that
+    /// order, and they may read [`PackageLimits::max_layer_bytes`] in all; the rest
     /// are reported as one rejection.
-    pub fn load_dir(&mut self, layer: Layer, dir: &Path, limits: &Limits, report: &mut LoadReport) {
+    pub fn load_dir(
+        &mut self,
+        layer: Layer,
+        dir: &Path,
+        limits: &PackageLimits,
+        report: &mut LoadReport,
+    ) {
         let mut budget = LayerLoad::new(limits);
         self.load_dir_in(layer, dir, limits, report, &mut budget);
     }
@@ -403,7 +399,7 @@ impl MicroRegistry {
         &mut self,
         layer: Layer,
         dir: &Path,
-        limits: &Limits,
+        limits: &PackageLimits,
         report: &mut LoadReport,
         budget: &mut LayerLoad,
     ) {

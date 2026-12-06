@@ -5,11 +5,11 @@ mod common;
 
 use common::*;
 use rich_micro::package::{Loaded, load, load_pack, load_package};
-use rich_micro::{AssetKind, ImageFormat, Layer, Limits, MicroError, PackageLocation};
+use rich_micro::{AssetKind, ImageFormat, Layer, MicroError, PackageLimits, PackageLocation};
 use serde_json::json;
 
-fn limits() -> Limits {
-    Limits::default()
+fn limits() -> PackageLimits {
+    PackageLimits::default()
 }
 
 #[test]
@@ -263,10 +263,10 @@ fn hostile_dimensions_frames_and_decoded_size() {
 #[test]
 fn oversized_files_and_manifests() {
     let dir = tempfile::tempdir().unwrap();
-    let tight = Limits {
+    let tight = PackageLimits {
         max_file_bytes: 1000,
         max_manifest_bytes: 100,
-        ..Limits::default()
+        ..PackageLimits::default()
     };
     let mut big = png(16, 16);
     big.resize(5000, 0);
@@ -284,7 +284,7 @@ fn oversized_files_and_manifests() {
     );
 }
 
-fn zip_rejects(entries: &[Entry<'_>], limits: &Limits) -> MicroError {
+fn zip_rejects(entries: &[Entry<'_>], limits: &PackageLimits) -> MicroError {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("hostile.richmicro");
     zip(&path, entries);
@@ -340,9 +340,9 @@ fn zip_bombs_and_entry_counts() {
     let names: Vec<String> = (0..20).map(|i| format!("x{i}")).collect();
     let mut entries = vec![m(), Entry::File("static.png", png(16, 16))];
     entries.extend(names.iter().map(|n| Entry::File(n, vec![0])));
-    let few = Limits {
+    let few = PackageLimits {
         max_entries: 10,
-        ..Limits::default()
+        ..PackageLimits::default()
     };
     let error = zip_rejects(&entries, &few);
     assert!(
@@ -351,9 +351,9 @@ fn zip_bombs_and_entry_counts() {
     );
 
     // The archive itself.
-    let small = Limits {
+    let small = PackageLimits {
         max_archive_bytes: 100,
-        ..Limits::default()
+        ..PackageLimits::default()
     };
     let error = zip_rejects(&[m(), Entry::File("static.png", png(16, 16))], &small);
     assert!(
@@ -362,9 +362,9 @@ fn zip_bombs_and_entry_counts() {
     );
 
     // Total uncompressed bytes read from one archive.
-    let total = Limits {
+    let total = PackageLimits {
         max_total_bytes: 150,
-        ..Limits::default()
+        ..PackageLimits::default()
     };
     let error = zip_rejects(&[m(), Entry::File("static.png", png(16, 16))], &total);
     assert!(matches!(error, MicroError::Limit(_)), "{error}");
@@ -685,9 +685,9 @@ fn directory_packages_and_layers_are_bounded_in_all() {
     }
     let files: Vec<(&str, Vec<u8>)> = files.iter().map(|(n, b)| (n.as_str(), b.clone())).collect();
     package_dir(dir.path(), &m, &files);
-    let tight = Limits {
+    let tight = PackageLimits {
         max_total_bytes: 4000,
-        ..Limits::default()
+        ..PackageLimits::default()
     };
     let error = load_package(dir.path(), Layer::User, &tight).unwrap_err();
     assert!(
@@ -701,9 +701,9 @@ fn directory_packages_and_layers_are_bounded_in_all() {
     for i in 0..5 {
         simple_package(&layer.path().join(format!("p{i}")), &format!("p{i}"));
     }
-    let few = Limits {
+    let few = PackageLimits {
         max_layer_packages: 3,
-        ..Limits::default()
+        ..PackageLimits::default()
     };
     let mut registry = rich_micro::MicroRegistry::new();
     let mut report = rich_micro::LoadReport::default();
@@ -712,9 +712,9 @@ fn directory_packages_and_layers_are_bounded_in_all() {
     assert_eq!(report.rejected.len(), 1);
     assert!(report.rejected[0].error.to_string().contains("more than 3"));
 
-    let small = Limits {
+    let small = PackageLimits {
         max_layer_bytes: 400,
-        ..Limits::default()
+        ..PackageLimits::default()
     };
     let mut registry = rich_micro::MicroRegistry::new();
     let mut report = rich_micro::LoadReport::default();

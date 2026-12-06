@@ -8,8 +8,8 @@ use std::sync::Arc;
 use rich::style::StyleType;
 use rich::{Console, Text};
 use rich_micro::{
-    DiagnosticKind, FallbackPreference, Layer, Limits, MicroAsset, MicroError, MicroExt, MicroMeta,
-    MicroRegistry, MicroTransform, PAD_CELL, expand, markup_text, render_markup,
+    FallbackPreference, Layer, MarkupDiagnosticKind, MicroAsset, MicroError, MicroExt, MicroMeta,
+    MicroRegistry, MicroTransform, PAD_CELL, PackageLimits, expand, markup_text, render_markup,
 };
 
 /// The fixtures as the built-in layer: `status/check` (alias `check`, ✅ or
@@ -20,7 +20,7 @@ fn registry() -> MicroRegistry {
     registry.load_dir(
         Layer::BuiltIn,
         &common::fixtures().join("builtin"),
-        &Limits::default(),
+        &PackageLimits::default(),
         &mut report,
     );
     assert_eq!(report, Default::default());
@@ -31,7 +31,7 @@ fn console() -> Console {
     Console::builder().width(60).build()
 }
 
-fn parse(markup: &str) -> (Text, Vec<rich_micro::Diagnostic>) {
+fn parse(markup: &str) -> (Text, Vec<rich_micro::MarkupDiagnostic>) {
     markup_text(markup, &registry(), true, FallbackPreference::Emoji).unwrap()
 }
 
@@ -143,13 +143,13 @@ fn backslash_runs_follow_cores_rule() {
 fn unknown_and_malformed_names_stay_literal() {
     let (text, diagnostics) = parse(":micro:nope: and :micro:Bad: and :micro:");
     assert_eq!(text.plain(), ":micro:nope: and :micro:Bad: and :micro:");
-    let kinds: Vec<&DiagnosticKind> = diagnostics.iter().map(|d| &d.kind).collect();
+    let kinds: Vec<&MarkupDiagnosticKind> = diagnostics.iter().map(|d| &d.kind).collect();
     assert_eq!(
         kinds,
         [
-            &DiagnosticKind::UnknownAsset("nope".into()),
-            &DiagnosticKind::Malformed,
-            &DiagnosticKind::Malformed
+            &MarkupDiagnosticKind::UnknownAsset("nope".into()),
+            &MarkupDiagnosticKind::Malformed,
+            &MarkupDiagnosticKind::Malformed
         ]
     );
     assert_eq!(diagnostics[0].offset, 0);
@@ -195,7 +195,7 @@ fn render_markup_uses_the_console() {
 fn reserved_characters_leave_tokens_as_written() {
     let (text, diagnostics) = parse("\u{100000} :micro:check:");
     assert_eq!(text.plain(), "\u{100000} :micro:check:");
-    assert_eq!(diagnostics[0].kind, DiagnosticKind::Reserved);
+    assert_eq!(diagnostics[0].kind, MarkupDiagnosticKind::Reserved);
 }
 
 #[test]
@@ -321,7 +321,7 @@ fn markdown_tokens_become_tagged_placeholders() {
             .iter()
             .map(|d| &d.kind)
             .collect::<Vec<_>>(),
-        [&DiagnosticKind::UnknownAsset("nope".into())]
+        [&MarkupDiagnosticKind::UnknownAsset("nope".into())]
     );
     let console = Console::builder()
         .width(60)

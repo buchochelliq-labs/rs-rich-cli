@@ -1,43 +1,6 @@
 //! Placeholder cells and the renderer seam (#577, #578).
 //!
-//! # The placeholder representation
-//!
-//! An asset in a [`Text`] is **exactly `cols` cells of ordinary text**, under
-//! a span whose style carries [`MICRO_META_KEY`] in its metadata (the way
-//! core's regions tag segments with `rich.region`). Its value is a list:
-//! `[name, cols, rows, id]`, where `id` is unique per occurrence, so two
-//! adjacent copies of one asset stay distinguishable (see [`MicroMeta`]).
-//!
-//! That is the asset's first row. An asset two rows high (#711) also has a
-//! second row, which [`MicroRows`](crate::MicroRows) reserves below the line
-//! after layout: [`PAD_CELL`] blanks at the same columns, tagged
-//! `[name, cols, rows, id, 1]`, the fifth item being the row.
-//!
-//! The cells hold the asset's **fallback**: its emoji, or its text, padded to
-//! `cols` with [`PAD_CELL`] (U+2800, a blank that is not whitespace, so
-//! wrapping never splits an asset); failing both, its alt text cut to fit.
-//! Printed as is — to a pipe, a log, an export — that fallback is what
-//! appears. Metadata never renders, so the bytes are plain text.
-//!
-//! Because the cells are ordinary text, every layout (measure, wrap, crop,
-//! tables, panels) sizes an asset at exactly `cols`, whatever draws it.
-//!
-//! # Drawing images
-//!
-//! A [`MicroRenderer`] turns one complete placement into segments that take
-//! the same `cols` cells, for example a zero-width control escape followed
-//! by placeholder cells. [`MicroView`] wraps any renderable, finds each
-//! placement in its rendered segments, and offers it to its renderers in
-//! order; the first answer of the right width wins, and without one the
-//! fallback cells stay. A placement that was cut (cropped, or split across
-//! lines) is never offered: its fallback stays. A two-row asset is offered
-//! only when both its rows are there, the second directly below the first
-//! at the same column; its rows are offered top first, and the first
-//! renderer that draws both at the right width draws it. Otherwise its
-//! fallback stays, so an image never spills onto a line that did not make
-//! room for it. [`FallbackRenderer`] redraws the fallback; the terminal
-//! protocols (Kitty, iTerm2, Sixel) and block cells plug in here through
-//! [`crate::graphics::MicroGraphics::renderer`].
+//! The public documentation is in the crate docs, [Placeholders and renderers](crate#placeholders-and-renderers).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -256,7 +219,7 @@ pub(crate) fn placeholder_with(
 /// One complete placement found in rendered output: one row of an asset
 /// ([`MicroMeta::row`]).
 #[derive(Clone, Debug)]
-pub struct Placement<'a> {
+pub struct MicroPlacement<'a> {
     /// The asset placed.
     pub asset: &'a MicroAsset,
     /// What the placeholder's metadata says.
@@ -280,21 +243,21 @@ pub struct Placement<'a> {
 ///
 /// Return only what the target can show: a renderer is picked per console,
 /// and the console's capabilities are the renderer's to check. Keep the tag
-/// on visible cells ([`Placement::style`]) so later passes can still find
+/// on visible cells ([`MicroPlacement::style`]) so later passes can still find
 /// the asset.
 pub trait MicroRenderer: Send + Sync {
     /// A short name, for diagnostics (`fallback`, `kitty`, ...).
     fn name(&self) -> &str;
 
     /// Draw `placement`, or pass.
-    fn render(&self, placement: &Placement<'_>, console: &Console) -> Option<Vec<Segment>>;
+    fn render(&self, placement: &MicroPlacement<'_>, console: &Console) -> Option<Vec<Segment>>;
 }
 
 impl<T: MicroRenderer + ?Sized> MicroRenderer for Arc<T> {
     fn name(&self) -> &str {
         (**self).name()
     }
-    fn render(&self, placement: &Placement<'_>, console: &Console) -> Option<Vec<Segment>> {
+    fn render(&self, placement: &MicroPlacement<'_>, console: &Console) -> Option<Vec<Segment>> {
         (**self).render(placement, console)
     }
 }
@@ -320,7 +283,7 @@ impl MicroRenderer for FallbackRenderer {
         "fallback"
     }
 
-    fn render(&self, placement: &Placement<'_>, _console: &Console) -> Option<Vec<Segment>> {
+    fn render(&self, placement: &MicroPlacement<'_>, _console: &Console) -> Option<Vec<Segment>> {
         Some(vec![Segment::new(
             fallback_row(placement.asset, self.preference, placement.meta.row),
             placement.style.clone(),
@@ -410,7 +373,7 @@ pub(crate) fn rewrite_rows(
     }
     let placement = |index: usize, asset| {
         let run = &found[index];
-        Placement {
+        MicroPlacement {
             asset,
             meta: run.meta.clone(),
             style: segments[run.start].style.clone(),
@@ -461,7 +424,8 @@ pub(crate) fn rewrite_rows(
         if group.len() != meta.rows {
             continue;
         }
-        let placements: Vec<Placement<'_>> = group.iter().map(|&i| placement(i, asset)).collect();
+        let placements: Vec<MicroPlacement<'_>> =
+            group.iter().map(|&i| placement(i, asset)).collect();
         let rows = renderers.iter().find_map(|renderer| {
             placements
                 .iter()

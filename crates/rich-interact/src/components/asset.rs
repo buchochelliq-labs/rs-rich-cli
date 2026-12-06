@@ -197,8 +197,8 @@ impl AssetPicker {
     /// its alt text; the preview magnifies its image.
     #[cfg(feature = "micro")]
     pub fn micro(prompt: impl Into<String>, registry: &rich_micro::MicroRegistry) -> AssetPicker {
-        let mut cache = rich_micro::ImageCache::new(8 << 20, None);
-        let limits = rich_micro::Limits::default();
+        let mut cache = rich_micro::cache::ImageCache::new(8 << 20, None);
+        let limits = rich_micro::PackageLimits::default();
         let mut icons = Vec::new();
         let items: Vec<Item<String>> = registry
             .assets()

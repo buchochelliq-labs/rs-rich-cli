@@ -1,8 +1,8 @@
 //! Decoded, fitted images for drawing, cached (#584).
 //!
 //! An asset's image is read from its package and checked again as loading
-//! checked it, decoded under the package profile of [`Limits`]
-//! ([`Limits::decode_limits`]), fitted to exactly its cells at the terminal's cell size, and
+//! checked it, decoded under the package profile of [`PackageLimits`]
+//! ([`PackageLimits::decode_limits`]), fitted to exactly its cells at the terminal's cell size, and
 //! (for an animation) resampled: deduplicated and rate-limited under a
 //! memory budget. The result, a [`Prepared`], is kept in an in-memory cache
 //! bounded in bytes (the oldest entries go first). A still image fitted to
@@ -29,8 +29,8 @@ use rich_art::graphics::{
 
 use sha2::{Digest, Sha256};
 
+use crate::limits::PackageLimits;
 use crate::model::{ImageFormat, ImageRef, MicroAsset};
-use crate::package::Limits;
 
 /// SHA-256 of `parts`, each length-prefixed so ("ab", "c") and ("a", "bc")
 /// differ, after a tag naming this key's layout. Stable across builds, so
@@ -188,7 +188,7 @@ impl ImageCache {
         asset: &MicroAsset,
         cell: CellPixels,
         animate: bool,
-        limits: &Limits,
+        limits: &PackageLimits,
     ) -> Option<Arc<Prepared>> {
         let (image, animated) = pick(asset, animate)?;
         let identity = Identity {
@@ -240,7 +240,7 @@ impl ImageCache {
         image: &ImageRef,
         animated: bool,
         identity: &Identity,
-        limits: &Limits,
+        limits: &PackageLimits,
     ) -> Option<Prepared> {
         let bytes = asset.read_variant(image, limits).ok()?;
         let (cols, rows) = (identity.cols, identity.rows);
