@@ -1462,3 +1462,61 @@ version = "0.1.0"
 lint = "method_parameter_count_changed"
 items = ["*"]
 why = "#960 item 4, adapted: `AgentTerminals::wait_for_exit` takes the request's `RequestContext`, as rs-rich-acp's `Terminals::wait_for_exit` does, so a withdrawn request ends the wait"
+
+# rs-rich-embed 0.1.0: the API review (#959).
+
+[[break]]
+crate = "rs-rich-embed"
+version = "0.1.0"
+lint = "auto_trait_impl_removed"
+items = ["type ChromeEngine is no longer Sync,", "type BrowshEngine is no longer Sync,"]
+why = "#959 item 18: the engines and hosts promise `Send` only; they are driven through `&mut self`, and were `Sync` only because their state sat in an `Arc<Mutex<…>>`. No user relied on it (Noctiluca's `Engine` bound is `Send`). `tests/auto_traits.rs` pins every type"
+
+[[break]]
+crate = "rs-rich-embed"
+version = "0.1.0"
+lint = "enum_marked_non_exhaustive"
+items = ["enum WebFrame", "enum WebInput", "enum Downloads"]
+why = "#959 item 21: a frame, an input and a download policy can each gain a kind in a minor (an engine's own image, focus and blur, ask-first downloads); a match outside the crate needs a `_` arm"
+
+[[break]]
+crate = "rs-rich-embed"
+version = "0.1.0"
+lint = "struct_marked_non_exhaustive"
+items = ["struct FrameMeta", "struct PageState", "struct ScreencastFrame", "struct DevToolsEvent"]
+why = "#959 item 22: output records keep readable fields and may gain more; an engine builds `PageState` and `FrameMeta` from `default()` and their fields, and a frame with `ScreencastFrame::new`. Noctiluca's literals moved"
+
+[[break]]
+crate = "rs-rich-embed"
+version = "0.1.0"
+lint = "module_missing"
+items = ["mod rich_embed::browsh", "mod rich_embed::keys", "mod rich_embed::chrome"]
+why = "#959 items 1 and 20: one path per type. `chrome` and `browsh` are private, their types at the root; `keys` is private (no user outside the crate), which takes vt100 out of the API"
+
+[[break]]
+crate = "rs-rich-embed"
+version = "0.1.0"
+lint = "struct_missing"
+items = ["struct rich_embed::chrome::FrameMeta", "struct rich_embed::chrome::DevToolsEvent", "struct rich_embed::Pixels", "struct rich_embed::chrome::ScreencastArea", "struct rich_embed::chrome::ScreencastFrame", "struct rich_embed::chrome::ScreencastScope", "struct rich_embed::chrome::DevTools", "struct rich_embed::chrome::ChromeEngine", "struct rich_embed::browsh::BrowshEngine"]
+why = "#959 items 19 and 20: `Pixels` is `RgbFrame`, with private fields and getters; the `chrome` and `browsh` types are at the root only"
+
+[[break]]
+crate = "rs-rich-embed"
+version = "0.1.0"
+lint = "enum_missing"
+items = ["enum rich_embed::chrome::Downloads"]
+why = "#959 item 20: `Downloads` is at the root only (the name kept, beside `ChromeEngine::downloads`)"
+
+[[break]]
+crate = "rs-rich-embed"
+version = "0.1.0"
+lint = "function_missing"
+items = ["function rich_embed::chrome::key_events", "function rich_embed::keys::paste_bytes", "function rich_embed::keys::mouse_bytes", "function rich_embed::keys::key_bytes"]
+why = "#959 items 1 and 20: `key_events` is `ChromeEngine::key_events`; the `keys` functions are private (used only by the pane)"
+
+[[break]]
+crate = "rs-rich-embed"
+version = "0.1.0"
+lint = "pub_module_level_const_missing"
+items = ["*"]
+why = "#959 items 14 and 20: `BINARY_NAMES` is `ChromeEngine::BINARY_NAMES`, `KNOWN_BROWSERS` and `BROWSER_VARIABLE` are on `ProgramEngine`; `browsh::DEFAULT_SERVER` is gone, since each `BrowshEngine` now picks a free port of its own"
