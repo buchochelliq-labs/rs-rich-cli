@@ -60,7 +60,7 @@ use rich::{Segment, Style};
 
 use crate::components::ComponentTheme;
 use crate::event::{Event, Key, KeyCode, Mouse, MouseKind};
-use crate::fuzzy::rank;
+use crate::fuzzy::{rank, rank_indexed};
 use crate::item::Action;
 
 // ---------------------------------------------------------------------------
@@ -657,6 +657,11 @@ pub struct FilterState {
     context: Vec<bool>,
     /// The position of the best match.
     best: Option<usize>,
+    /// The last query matched, and the candidates that matched it, in
+    /// order: a query that extends it matches a subset of them (every
+    /// term of a fuzzy query matches a subsequence), so only those are
+    /// searched again. Cleared when the candidates change.
+    searched: Option<(String, Vec<usize>)>,
 }
 
 impl FilterState {
@@ -678,6 +683,7 @@ impl FilterState {
         S: Into<String>,
     {
         self.candidates = candidates.into_iter().map(Into::into).collect();
+        self.searched = None;
         self.refilter();
     }
 
@@ -765,18 +771,31 @@ impl FilterState {
         let hidden = &self.hidden;
         let limits = &self.limits;
         let candidates = &self.candidates;
-        let ranked: Vec<(usize, Vec<usize>)> =
-            rank(&self.query, candidates.iter().map(String::as_str))
-                .into_iter()
-                .filter(|(index, _)| filtering || !hidden.get(*index).copied().unwrap_or(false))
-                .map(|(index, found)| {
-                    let mut positions = found.positions;
-                    if let Some(limit) = limits.get(index) {
-                        positions.retain(|position| position < limit);
-                    }
-                    (index, positions)
-                })
-                .collect();
+        // Incremental: a query that extends the last one searches only
+        // what matched it, and finds the same matches in the same order.
+        let found = match &self.searched {
+            Some((last, matched)) if !last.is_empty() && self.query.starts_with(last.as_str()) => {
+                rank_indexed(
+                    &self.query,
+                    matched.iter().map(|&i| (i, candidates[i].as_str())),
+                )
+            }
+            _ => rank(&self.query, candidates.iter().map(String::as_str)),
+        };
+        let mut matched: Vec<usize> = found.iter().map(|(index, _)| *index).collect();
+        matched.sort_unstable();
+        self.searched = Some((self.query.clone(), matched));
+        let ranked: Vec<(usize, Vec<usize>)> = found
+            .into_iter()
+            .filter(|(index, _)| filtering || !hidden.get(*index).copied().unwrap_or(false))
+            .map(|(index, found)| {
+                let mut positions = found.positions;
+                if let Some(limit) = limits.get(index) {
+                    positions.retain(|position| position < limit);
+                }
+                (index, positions)
+            })
+            .collect();
         match &self.parents {
             Some(parents) if filtering => {
                 let best = ranked.first().map(|(index, _)| *index);
