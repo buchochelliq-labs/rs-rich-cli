@@ -16,6 +16,30 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   (Cargo's caret holds them to `>=0.1.0, <0.2.0`), and `rs-rich` on PyPI
   is 0.1.0. `rab.yml` names the release 0.1.0.
 
+### Infrastructure: the MSRV policy (#966)
+
+The maintainer's decisions of 2026-12-06, written in
+[`docs/stability.md`](docs/stability.md#msrv). The value is unchanged: Rust
+1.90 for the stable set, 1.91 for `rs-rich-lumis` and the `lumis` features.
+
+- **One minimum for the stable set**, at most the latest stable Rust minus
+  six releases. Raising it is a minor release, never a patch, announced in a
+  `### Minimum Rust` line of the release's CHANGELOG section. 0.x crates and
+  the optional features that turn them on may need more only from a written
+  allowlist: today `rs-rich-lumis`, and the `lumis` feature of the CLI and
+  of rs-rich-py. lumis 0.17 (Rust 1.95) waits for Rust 1.101.
+- **CI's `msrv` job** passes `--locked`, checks the default features too,
+  and compiles the tests, examples and benches with every feature on 1.90
+  (`cargo test --no-run`); the doctests are compiled, and run, on it too.
+  The rest of the suite runs on stable only. No `-Z minimal-versions`.
+- **`scripts/check_msrv.py`** (the `release-tests` job) fails when a crate's
+  `rust-version`, rs-rich-py's included, differs from the workspace's other
+  than by the allowlist, or when a doc states an old number.
+- **`python.yml`'s new `msrv` job** checks rs-rich-py on 1.90, and its
+  `lumis` feature on 1.91, with its lockfile.
+- The install docs say `cargo install --locked rs-rich-cli`, and the
+  README's MSRV badge links to the policy.
+
 ### rs-rich: the 0.1.0 API review (#949)
 
 The maintainer's decisions of 2026-12-04 on core's public API, item by item.
@@ -799,6 +823,92 @@ drawing, features (none), types and traits, format and the in-process
 protocol; runnable examples (the drawing one no longer `no_run`); the
 README compiled as doctests; docs.rs builds with `--cfg docsrs`. The
 markup fuzz target also drives `PreparedMarkup` and `PreparedMarkdown`.
+
+### rs-rich-acp: the 0.1.0 API review (#960)
+
+The maintainer's decisions of 2026-12-06 on rs-rich-acp's public API, all
+items accepted as proposed. Cornacai is adapted in the same change, not
+reviewed (its own review is #962).
+
+**The protocol promise** (items 1, 2, 3, 7, 11):
+
+- `SUPPORTED_PROTOCOL_VERSIONS` (`1..=1`): `initialize` accepts an answer in
+  the range and no newer than the offer; `Error::UnsupportedVersion` carries
+  the range. A 1.x minor may add ACP v2 beside v1. `InitializeRequest`'s
+  version is read-only (`protocol_version()`).
+- `SCHEMA_VERSION` (1.15.0) names the schema followed; an `unstable`
+  feature, outside SemVer, is reserved for spec-unstable parts (empty: every
+  typed item was checked against the stable schema).
+  `SessionUpdate::SessionInfoUpdate` is typed.
+- Unknown fields stay ignored, as the spec requires. `ResourceContents` and
+  `McpServer` gain `Unknown`; one list element of a `session/update` that
+  does not fit its type is skipped alone and reported. The promotion rule
+  (an `Unknown` kind may be typed in a minor) is written down.
+- `McpServer` is a union (`Stdio`, `Http`, `Sse`, `Unknown`) and
+  `AuthMethod::kind` an `AuthMethodKind`.
+- serde 1 and serde_json 1 are documented as public; serde_json is taken
+  without `preserve_order`.
+
+**The JSON-RPC layer** (items 4, 5, 8, 9, 10, 19, 21):
+
+- Every agent-to-client handler takes a `RequestContext` (id, method,
+  cancellation on the agent's `$/cancel_request`); the trait's growth rule
+  is written down; `Client` is implemented for `Arc<C: ?Sized>` and
+  `Box<C>`.
+- Typed empty responses: `AuthenticateResponse`, `SetSessionModeResponse`,
+  `KillTerminalResponse`, `ReleaseTerminalResponse`.
+- `ConnectionOptions` (`spawn_with`, `from_streams_with`): a message is
+  read up to 64 MiB, a log line up to 64 KiB, at most 64 requests are
+  handled at once (one past it answered "too many requests"), and a drop
+  hands the agent to a reaper thread after `shutdown_grace` instead of
+  blocking. `Connection::pid`; the kill reaches the direct child, as
+  documented.
+- `Client::protocol_error` takes a typed `ProtocolError`, with `source()`.
+  Panics in callbacks are contained; a request reusing an open id is
+  refused; a dropped `Pending` removes its entry, and a late answer is
+  reported as one.
+
+**The helpers** (items 12, 13, 14):
+
+- `Workspace` documents what it checks and what it does not. The `fs`
+  helpers refuse anything but regular files; `read_text_file` takes
+  `FsOptions` (16 MiB) and stops at the last line asked for;
+  `write_text_file_if` writes only if the file is still what was reviewed.
+- The crate docs say what rs-rich-acp enforces and what it leaves to the
+  app. `controls_execution`'s list only grows, and matches through the
+  non-ASCII letters that case-insensitive file systems fold to ASCII.
+- `Terminals::new(workspace, TerminalOptions)`: 32 terminals, 16 MiB of
+  output each; each command in a process group of its own on Unix;
+  `wait_for_exit` ends when the request is withdrawn.
+  `CreateTerminalRequest::command_line` shows a command in full, variables
+  and quoting included.
+
+**Text and transcripts** (items 15, 16, 18):
+
+- `Display` of the errors shows control and format characters as
+  `<U+XXXX>`; `Debug` of `EnvVariable` and `HttpHeader` redacts the value.
+- Transcripts are written down in `docs/formats/acp-transcript.md` and
+  strict: an unknown step is an error at `Transcript::parse`; an optional
+  `{"transcript": 1}` line names the format. `ReplayError` is
+  `#[non_exhaustive]` with `step: Option<NonZeroUsize>` and a
+  `ReplayErrorKind`; `connect_with` takes `ReplayOptions`.
+
+**Mechanical** (items 6, 17, 20, 22–24): `#[non_exhaustive]` on every
+message struct but the plain data, with constructors and setters for what
+the client builds (`ToolCall::new`, `ToolCall::from_update`); the eight
+unmarked enums `#[non_exhaustive]`; the capability structs no longer
+`Copy`; `WaitForTerminalExitResponse` removed; `tests/auto_traits.rs` and
+`tests/dependencies.rs`; `#![deny(missing_docs)]`, runnable doctests and a
+compiled README.
+
+**Cornacai:** a prompt whose request the agent withdraws says so and no
+longer asks; the command prompt shows every variable the agent sets and
+flags those that change which program runs, with arguments quoted; a
+reviewed write is made only if the file is still what the review showed;
+PTY terminals take the pipes' bounds; the session title is read typed.
+
+**Fuzzing:** `acp_route`, `acp_schema`, `acp_workspace` and
+`acp_transcript` targets.
 
 ### Infrastructure: rab v2.4.5
 

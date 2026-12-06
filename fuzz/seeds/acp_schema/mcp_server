@@ -1,0 +1,1 @@
+{"type": "http", "name": "web", "url": "https://example.invalid", "headers": [{"name": "Authorization", "value": "x"}]}

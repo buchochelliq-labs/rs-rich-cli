@@ -13,6 +13,49 @@ use crate::error::RpcError;
 /// The directories a session may touch: its working directory first, then
 /// any the user added. Every root is kept resolved (symbolic links
 /// followed), so a check compares real paths.
+///
+/// # What the workspace checks
+///
+/// [`check`](Workspace::check) guards the names an agent gives:
+///
+/// - the path must be absolute;
+/// - an existing path is resolved whole by the operating system, so
+///   symbolic links and `..` are followed;
+/// - a path that does not exist yet is resolved through its nearest
+///   existing ancestor, and may not hold `.` or `..` in the part that does
+///   not exist;
+/// - a dangling symbolic link is refused, since writing through it could
+///   create a file anywhere;
+/// - the result is compared with each root by component (`/root-not` is
+///   not inside `/root`). On Windows the resolved path is verbatim
+///   (`\?\`), so trailing dots, spaces and device names in a new name are
+///   taken literally.
+///
+/// It is not a boundary against processes:
+///
+/// - **Concurrent changes.** A path is checked, then used by name: a
+///   component swapped for a symbolic link in between is followed. Any
+///   process that can write in the workspace can do this, the agent itself
+///   included, and ACP's agent runs unsandboxed anyway.
+/// - **Hard links** inside a root to a file outside it are not detected.
+/// - **Special files.** A FIFO or a device inside a root passes the check;
+///   the [`fs`](crate::fs) helpers refuse anything that is not a regular
+///   file.
+/// - **Size.** The check reads nothing;
+///   [`FsOptions`](crate::fs::FsOptions) bounds the reads.
+/// - **Sessions.** A workspace serves every session it is given to: an app
+///   with sessions in different directories maps each to its own.
+///
+/// ```
+/// use rich_acp::Workspace;
+///
+/// let workspace = Workspace::new(std::env::temp_dir())?;
+/// let inside = workspace.cwd().join("new/file.txt");
+/// assert!(workspace.check(&inside).is_ok());
+/// assert!(!workspace.contains(&workspace.cwd().join("../outside.txt")));
+/// assert!(!workspace.contains(std::path::Path::new("relative.txt")));
+/// # Ok::<(), std::io::Error>(())
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Workspace {
     roots: Vec<PathBuf>,
@@ -117,9 +160,15 @@ fn resolve(path: &Path) -> Option<PathBuf> {
 /// Files whose change can run code or change what the user is asked: version
 /// control hooks and settings, editor and agent settings, MCP configuration,
 /// environment loaders. A client should ask the user before the agent
-/// writes one, even with writes allowed. Names match as a case-insensitive
-/// file system opens them: in any case, without the trailing dots and
-/// spaces Windows drops, and without an NTFS stream name (`name:stream`).
+/// writes one, even with writes allowed. Advisory: a predicate the client
+/// asks, not a gate the connection enforces.
+///
+/// Names match as a case-insensitive file system opens them: in any case
+/// (ASCII, plus the few other letters that case-fold to ASCII ones on APFS
+/// or NTFS, such as `ſ` and `ı`), without the trailing dots and spaces
+/// Windows drops, and without an NTFS stream name (`name:stream`). The list
+/// is a promise that only grows: a minor release may add a name, never
+/// remove one.
 pub fn controls_execution(path: &Path) -> bool {
     const DIRS: &[&str] = &[
         ".git", ".hg", ".svn", ".vscode", ".idea", ".zed", ".cursor", ".claude", ".gemini",
@@ -150,8 +199,8 @@ pub fn controls_execution(path: &Path) -> bool {
         // What follows a `:` names an NTFS stream of the file or directory
         // before it (`.mcp.json::$DATA` is `.mcp.json`'s own contents).
         let name = name.split(':').next().unwrap_or(name);
-        let name = name.trim_end_matches(['.', ' ']);
-        let listed = |names: &[&str]| names.iter().any(|n| n.eq_ignore_ascii_case(name));
+        let name = fold(name.trim_end_matches(['.', ' ']));
+        let listed = |names: &[&str]| names.iter().any(|n| n.eq_ignore_ascii_case(&name));
         if components.peek().is_some() {
             if listed(DIRS) {
                 return true;
@@ -161,6 +210,30 @@ pub fn controls_execution(path: &Path) -> bool {
         }
     }
     false
+}
+
+/// `name` with the non-ASCII letters that case-insensitive file systems may
+/// fold to ASCII ones written as those: the long s and the Kelvin sign,
+/// the dotless and dotted i, and the Latin ligatures (APFS folds with
+/// Unicode's case folding; NTFS's table maps the dotless i). Every listed
+/// name is ASCII, so nothing else can match one.
+fn fold(name: &str) -> String {
+    let mut folded = String::with_capacity(name.len());
+    for c in name.chars() {
+        match c {
+            '\u{017F}' => folded.push('s'),
+            '\u{212A}' => folded.push('k'),
+            '\u{0131}' | '\u{0130}' => folded.push('i'),
+            '\u{FB00}' => folded.push_str("ff"),
+            '\u{FB01}' => folded.push_str("fi"),
+            '\u{FB02}' => folded.push_str("fl"),
+            '\u{FB03}' => folded.push_str("ffi"),
+            '\u{FB04}' => folded.push_str("ffl"),
+            '\u{FB05}' | '\u{FB06}' => folded.push_str("st"),
+            c => folded.push(c),
+        }
+    }
+    folded
 }
 
 #[cfg(test)]
@@ -242,6 +315,22 @@ mod tests {
         )));
         assert!(!controls_execution(Path::new("/w/claude.md.bak")));
         assert!(!controls_execution(Path::new("/w/.gitx/config")));
+    }
+
+    #[test]
+    fn letters_that_fold_to_ascii_are_folded() {
+        // A name that does not exist yet keeps the agent's spelling, and a
+        // case-insensitive file system may open it as the listed one.
+        assert!(controls_execution(Path::new("/w/.v\u{17F}code/tasks.json")));
+        assert!(controls_execution(Path::new("/w/.mcp.j\u{17F}on")));
+        assert!(controls_execution(Path::new(
+            "/w/.g\u{131}t/hooks/pre-commit"
+        )));
+        assert!(controls_execution(Path::new(
+            "/w/.pre-commit-con\u{FB01}g.yaml"
+        )));
+        assert!(controls_execution(Path::new("/w/AGENT\u{17F}.md")));
+        assert!(!controls_execution(Path::new("/w/.v\u{17F}code")));
     }
 
     #[test]

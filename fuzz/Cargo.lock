@@ -1143,6 +1143,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rs-rich-acp"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "rs-rich-art"
 version = "0.1.0"
 dependencies = [
@@ -1194,6 +1202,7 @@ dependencies = [
  "libfuzzer-sys",
  "minisign",
  "rs-rich",
+ "rs-rich-acp",
  "rs-rich-data",
  "rs-rich-diagram",
  "rs-rich-ext",
@@ -1205,6 +1214,8 @@ dependencies = [
  "rs-rich-plugin-api",
  "rs-rich-record",
  "rs-rich-web",
+ "serde",
+ "serde_json",
  "tungstenite",
 ]
 

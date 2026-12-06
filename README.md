@@ -8,7 +8,7 @@
 [![CI](https://github.com/buchochelliq-labs/rs-rich-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/buchochelliq-labs/rs-rich-cli/actions/workflows/ci.yml)
 [![crates.io](https://img.shields.io/crates/v/rs-rich.svg)](https://crates.io/crates/rs-rich)
 [![docs.rs](https://img.shields.io/docsrs/rs-rich)](https://docs.rs/rs-rich)
-[![MSRV](https://img.shields.io/crates/msrv/rs-rich.svg)](https://github.com/buchochelliq-labs/rs-rich-cli#develop)
+[![MSRV](https://img.shields.io/crates/msrv/rs-rich.svg)](docs/stability.md#msrv)
 [![License](https://img.shields.io/crates/l/rs-rich.svg)](LICENSE)
 [![Docs site](https://img.shields.io/badge/docs-site-blue)](https://buchochelliq-labs.github.io/rs-rich-cli/)
 
@@ -35,7 +35,7 @@ by CI on every change.
 ## Install and try
 
 ```bash
-cargo install rs-rich-cli
+cargo install --locked rs-rich-cli
 rich --print '[bold magenta]Hello[/] [green]World[/]'
 rich README.md          # Markdown, JSON, CSV, source, notebooks, images…
 rich --demo             # the guided tour; Ctrl+C stops

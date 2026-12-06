@@ -1258,3 +1258,98 @@ version = "0.1.0"
 lint = "function_signature_changed"
 items = ["micro_sprite::micro_sprite_with", "micro_sprite::micro_pixels"]
 why = "#955 item 25: rs-rich-micro's `Limits` is `PackageLimits`, named in these `micro` feature functions. No lint reports a changed type"
+
+# rs-rich-acp 0.1.0: the API review (#960), with Cornacai adapted (not
+# reviewed: #962). Recorded from `cargo semver-checks check-release
+# --baseline-rev 61fd596a --all-features --release-type minor`.
+
+[[break]]
+crate = "rs-rich-acp"
+version = "0.1.0"
+lint = "struct_marked_non_exhaustive"
+items = ["struct AgentCapabilities", "struct AudioContent", "struct AuthCapabilities", "struct AuthMethod", "struct AuthenticateRequest", "struct AvailableCommand", "struct AvailableCommandsUpdate", "struct BlobResourceContents", "struct CancelNotification", "struct ClientCapabilities", "struct ContentChunk", "struct Cost", "struct CreateTerminalRequest", "struct CreateTerminalResponse", "struct CurrentModeUpdate", "struct Diff", "struct EmbeddedResource", "struct FileSystemCapabilities", "struct ImageContent", "struct Implementation", "struct InitializeRequest", "struct InitializeResponse", "struct LoadSessionRequest", "struct LoadSessionResponse", "struct McpCapabilities", "struct NewSessionRequest", "struct NewSessionResponse", "struct PermissionOption", "struct Plan", "struct PlanEntry", "struct PromptCapabilities", "struct PromptRequest", "struct PromptResponse", "struct ReadTextFileRequest", "struct ReadTextFileResponse", "struct ReplayError", "struct RequestPermissionRequest", "struct RequestPermissionResponse", "struct ResourceLink", "struct SessionMode", "struct SessionModeState", "struct SessionNotification", "struct SetSessionModeRequest", "struct TerminalContent", "struct TerminalExitStatus", "struct TerminalOutputResponse", "struct TerminalRequest", "struct TextContent", "struct TextResourceContents", "struct ToolCall", "struct ToolCallLocation", "struct ToolCallUpdate", "struct UsageUpdate", "struct WrappedContent", "struct WriteTextFileRequest", "struct WriteTextFileResponse"]
+why = "#960 item 6: every message struct but the plain data (`RpcError`, `EnvVariable`, `HttpHeader`, the id newtypes) is `#[non_exhaustive]`, so the spec's new fields are additive; what the client builds has a constructor and setters, what the agent builds keeps readable fields (fs and terminal requests also have constructors). `ReplayError` (item 18) too. Cornacai's 17 struct literals moved to the constructors"
+
+[[break]]
+crate = "rs-rich-acp"
+version = "0.1.0"
+lint = "enum_marked_non_exhaustive"
+items = ["enum PlanEntryPriority", "enum ResourceContents", "enum ToolCallStatus", "enum PermissionOptionKind", "enum PlanEntryStatus", "enum StopReason", "enum RequestPermissionOutcome", "enum ToolKind"]
+why = "#960 items 3 and 17: the six open string enums, `RequestPermissionOutcome` and `ResourceContents` (which gains `Unknown`) mirror wire values that grow. Cornacai's matches already had `_` arms"
+
+[[break]]
+crate = "rs-rich-acp"
+version = "0.1.0"
+lint = "enum_variant_marked_non_exhaustive"
+items = ["variant Error:UnsupportedVersion"]
+why = "#960 items 1 and 10: `UnsupportedVersion` carries the supported range (`supported`), and may carry more"
+
+[[break]]
+crate = "rs-rich-acp"
+version = "0.1.0"
+lint = "struct_with_pub_fields_changed_type"
+items = ["*"]
+why = "#960 item 7: `McpServer` is the spec's union (`Stdio`, `Http`, `Sse`, `Unknown`), with `McpServerStdio`/`McpServerHttp`/`McpServerSse`; `McpServer::stdio` and `http` stay. No user in the workspace"
+
+[[break]]
+crate = "rs-rich-acp"
+version = "0.1.0"
+lint = "struct_missing"
+items = ["struct rich_acp::WaitForTerminalExitResponse"]
+why = "#960 item 23: a second name (a type alias) for `TerminalExitStatus`; one name per type"
+
+[[break]]
+crate = "rs-rich-acp"
+version = "0.1.0"
+lint = "struct_pub_field_missing"
+items = ["field protocol_version of struct InitializeRequest"]
+why = "#960 items 1 and 6: the version offered is read-only (`InitializeRequest::protocol_version()`); `InitializeRequest::new` always offers the newest supported"
+
+[[break]]
+crate = "rs-rich-acp"
+version = "0.1.0"
+lint = "struct_pub_field_now_doc_hidden"
+items = ["*"]
+why = "#960 items 1 and 6: the same field, now crate-private (the lint reports it twice)"
+
+[[break]]
+crate = "rs-rich-acp"
+version = "0.1.0"
+lint = "derive_trait_impl_removed"
+items = ["type AuthCapabilities no longer derives Copy,", "type McpCapabilities no longer derives Copy,", "type FileSystemCapabilities no longer derives Copy,", "type PromptCapabilities no longer derives Copy,", "type ClientCapabilities no longer derives Copy,", "type ReplayError no longer derives PartialEq,", "type ReplayError no longer derives Eq,"]
+why = "#960 items 6 and 18: the capability objects carry `_meta` and grow nested objects in the spec, which would end `Copy` in a major (`Connection::client_capabilities` returns a clone); `ReplayError` holds its `source()`. Cornacai and the tests clone where they copied"
+
+[[break]]
+crate = "rs-rich-acp"
+version = "0.1.0"
+lint = "auto_trait_impl_removed"
+items = ["type Pending is no longer UnwindSafe,", "type Pending is no longer RefUnwindSafe,", "type ReplayError is no longer UnwindSafe,", "type ReplayError is no longer RefUnwindSafe,"]
+why = "#960 items 18 and 21: `Pending` holds a weak reference to the connection, to drop its entry when dropped; `ReplayError` holds its source. `Send` and `Sync` are unchanged (`tests/auto_traits.rs`)"
+
+[[break]]
+crate = "rs-rich-acp"
+version = "0.1.0"
+lint = "function_parameter_count_changed"
+items = ["rich_acp::fs::read_text_file now takes 3 parameters instead of 2,"]
+why = "#960 item 12: `read_text_file` takes `FsOptions` (a 16 MiB read cap by default)"
+
+[[break]]
+crate = "rs-rich-acp"
+version = "0.1.0"
+lint = "method_parameter_count_changed"
+items = ["*"]
+why = "#960 items 4 and 14: `Terminals::new` takes `TerminalOptions` (32 terminals, 16 MiB of output each), and `Terminals::wait_for_exit` the `RequestContext`, so a withdrawn request ends the wait. Cornacai's one constructor and its wrapper moved"
+
+[[break]]
+crate = "rs-rich-acp"
+version = "0.1.0"
+lint = "trait_method_parameter_count_changed"
+items = ["*"]
+why = "#960 item 4 (a): every agent-to-client handler of `Client` (the eight typed ones and `ext_method`) takes the request's `RequestContext`, now, while the trait is not frozen. Cornacai's bridge, the test harness and the example moved"
+
+[[break]]
+crate = "cornacai"
+version = "0.1.0"
+lint = "method_parameter_count_changed"
+items = ["*"]
+why = "#960 item 4, adapted: `AgentTerminals::wait_for_exit` takes the request's `RequestContext`, as rs-rich-acp's `Terminals::wait_for_exit` does, so a withdrawn request ends the wait"

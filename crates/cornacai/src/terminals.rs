@@ -13,14 +13,15 @@
 use std::collections::HashMap;
 use std::io;
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
 use rich_acp::{
-    CreateTerminalRequest, CreateTerminalResponse, DEFAULT_OUTPUT_LIMIT, RpcError,
-    TerminalExitStatus, TerminalId, TerminalOutputResponse, TerminalRequest, Terminals, Workspace,
+    CreateTerminalRequest, CreateTerminalResponse, KillTerminalResponse, ReleaseTerminalResponse,
+    RequestContext, RpcError, TerminalExitStatus, TerminalId, TerminalOptions,
+    TerminalOutputResponse, TerminalRequest, Terminals, Workspace,
 };
 use rich_embed::{LocalPty, PtyHost};
 
@@ -63,6 +64,9 @@ pub struct AgentTerminals {
     opener: Opener,
     next: AtomicU64,
     ptys: Mutex<HashMap<TerminalId, Arc<PtyTerminal>>>,
+    /// PTY slots taken by commands still starting; changed only under
+    /// `ptys`' lock, so a slot is counted from the check on.
+    starting: AtomicUsize,
 }
 
 impl AgentTerminals {
@@ -81,14 +85,24 @@ impl AgentTerminals {
     }
 
     fn with_opener(workspace: Workspace, pty: bool, opener: Opener) -> AgentTerminals {
+        AgentTerminals::with_options(workspace, pty, opener, TerminalOptions::default())
+    }
+
+    fn with_options(
+        workspace: Workspace,
+        pty: bool,
+        opener: Opener,
+        options: TerminalOptions,
+    ) -> AgentTerminals {
         AgentTerminals {
             runtime: 0,
-            pipes: Terminals::new(workspace.clone()),
+            pipes: Terminals::new(workspace.clone(), options),
             workspace,
             pty,
             opener,
             next: AtomicU64::new(1),
             ptys: Mutex::new(HashMap::new()),
+            starting: AtomicUsize::new(0),
         }
     }
 
@@ -111,16 +125,51 @@ impl AgentTerminals {
             Some(cwd) => self.workspace.check(cwd)?,
             None => self.workspace.cwd().to_path_buf(),
         };
-        let host = match (self.opener)(request, &cwd) {
-            Ok(host) => host,
+        let options = self.pipes.options();
+        {
+            // The slot is taken under the table's lock, before the command
+            // starts, so creates racing each other cannot pass the check
+            // together.
+            let ptys = lock(&self.ptys);
+            if ptys.len() + self.starting.load(Ordering::SeqCst) >= options.max_terminals {
+                return Err(RpcError::internal(format!(
+                    "too many terminals (at most {}): release one first",
+                    options.max_terminals
+                )));
+            }
+            self.starting.fetch_add(1, Ordering::SeqCst);
+        }
+        let started = self.start_pty(request, &cwd);
+        let mut ptys = lock(&self.ptys);
+        self.starting.fetch_sub(1, Ordering::SeqCst);
+        match started {
+            Ok(Some(terminal)) => {
+                let id = TerminalId(format!("pty_{}", self.next.fetch_add(1, Ordering::SeqCst)));
+                ptys.insert(id.clone(), terminal);
+                Ok(self.outward(CreateTerminalResponse::new(id)))
+            }
             // No PTY here (none left, or none on this system): pipes.
-            Err(_) => return self.pipes.create(request).map(|r| self.outward(r)),
+            Ok(None) => {
+                drop(ptys);
+                self.pipes.create(request).map(|r| self.outward(r))
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Starts `request`'s command on a PTY with its pump thread; `None`
+    /// when no PTY opens.
+    fn start_pty(
+        &self,
+        request: &CreateTerminalRequest,
+        cwd: &Path,
+    ) -> Result<Option<Arc<PtyTerminal>>, RpcError> {
+        let options = self.pipes.options();
+        let Ok(host) = (self.opener)(request, cwd) else {
+            return Ok(None);
         };
-        let limit = request
-            .output_byte_limit
-            .map_or(DEFAULT_OUTPUT_LIMIT, |limit| {
-                usize::try_from(limit).unwrap_or(usize::MAX)
-            });
+        // The agent's limit, below the same ceiling as on pipes.
+        let limit = options.output_limit(request);
         let terminal = Arc::new(PtyTerminal {
             host: Mutex::new(host),
             state: Mutex::new(PtyState {
@@ -130,13 +179,14 @@ impl AgentTerminals {
             changed: Condvar::new(),
         });
         let pumped = Arc::clone(&terminal);
-        thread::Builder::new()
+        if let Err(e) = thread::Builder::new()
             .name("cornacai-pty".into())
             .spawn(move || pump(&pumped))
-            .map_err(|e| RpcError::internal(format!("cannot watch the command: {e}")))?;
-        let id = TerminalId(format!("pty_{}", self.next.fetch_add(1, Ordering::SeqCst)));
-        lock(&self.ptys).insert(id.clone(), terminal);
-        Ok(self.outward(CreateTerminalResponse { terminal_id: id }))
+        {
+            let _ = lock(&terminal.host).kill();
+            return Err(RpcError::internal(format!("cannot watch the command: {e}")));
+        }
+        Ok(Some(terminal))
     }
 
     /// A terminal made here, with its id as the agent sees it.
@@ -150,10 +200,10 @@ impl AgentTerminals {
     fn inward(&self, request: &TerminalRequest) -> Result<TerminalRequest, RpcError> {
         let prefix = format!("r{}-", self.runtime);
         match request.terminal_id.0.strip_prefix(&prefix) {
-            Some(inner) => Ok(TerminalRequest {
-                session_id: request.session_id.clone(),
-                terminal_id: TerminalId(inner.to_owned()),
-            }),
+            Some(inner) => Ok(TerminalRequest::new(
+                request.session_id.clone(),
+                TerminalId(inner.to_owned()),
+            )),
             None => Err(RpcError::not_found(format!(
                 "no terminal {}",
                 request.terminal_id
@@ -172,50 +222,59 @@ impl AgentTerminals {
             return self.pipes.output(request);
         };
         let state = lock(&terminal.state);
-        Ok(TerminalOutputResponse {
-            output: state.plain.text.clone(),
-            truncated: state.plain.truncated,
-            exit_status: state.exit.clone(),
+        let output = TerminalOutputResponse::new(state.plain.text.clone(), state.plain.truncated);
+        Ok(match &state.exit {
+            Some(exit) => output.exit_status(exit.clone()),
+            None => output,
         })
     }
 
-    /// `terminal/wait_for_exit`.
-    pub fn wait_for_exit(&self, request: &TerminalRequest) -> Result<TerminalExitStatus, RpcError> {
+    /// `terminal/wait_for_exit`: until the command exits, or the agent
+    /// withdraws the request (`cx`), answered "cancelled".
+    pub fn wait_for_exit(
+        &self,
+        request: &TerminalRequest,
+        cx: &RequestContext,
+    ) -> Result<TerminalExitStatus, RpcError> {
         let request = &self.inward(request)?;
         let Some(terminal) = self.pty(&request.terminal_id) else {
-            return self.pipes.wait_for_exit(request);
+            return self.pipes.wait_for_exit(request, cx);
         };
         let mut state = lock(&terminal.state);
         loop {
             if let Some(exit) = &state.exit {
                 return Ok(exit.clone());
             }
+            if cx.is_cancelled() {
+                return Err(RpcError::cancelled());
+            }
             state = terminal
                 .changed
-                .wait(state)
-                .unwrap_or_else(PoisonError::into_inner);
+                .wait_timeout(state, Duration::from_millis(50))
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
         }
     }
 
     /// `terminal/kill`: ends the command; the terminal stays readable.
-    pub fn kill(&self, request: &TerminalRequest) -> Result<(), RpcError> {
+    pub fn kill(&self, request: &TerminalRequest) -> Result<KillTerminalResponse, RpcError> {
         let request = &self.inward(request)?;
         let Some(terminal) = self.pty(&request.terminal_id) else {
             return self.pipes.kill(request);
         };
         let _ = lock(&terminal.host).kill();
-        Ok(())
+        Ok(KillTerminalResponse::default())
     }
 
     /// `terminal/release`: ends the command if it still runs and forgets
     /// the terminal.
-    pub fn release(&self, request: &TerminalRequest) -> Result<(), RpcError> {
+    pub fn release(&self, request: &TerminalRequest) -> Result<ReleaseTerminalResponse, RpcError> {
         let request = &self.inward(request)?;
         let Some(terminal) = lock(&self.ptys).remove(&request.terminal_id) else {
             return self.pipes.release(request);
         };
         let _ = lock(&terminal.host).kill();
-        Ok(())
+        Ok(ReleaseTerminalResponse::default())
     }
 
     /// Ends every command still running, on pipes or a PTY: the agent
@@ -260,14 +319,8 @@ fn pump(terminal: &PtyTerminal) {
             state.plain.push(&bytes);
             if let Some(status) = &exit {
                 state.exit = Some(match status.signal() {
-                    Some(signal) => TerminalExitStatus {
-                        exit_code: None,
-                        signal: Some(signal.to_owned()),
-                    },
-                    None => TerminalExitStatus {
-                        exit_code: Some(status.code()),
-                        signal: None,
-                    },
+                    Some(signal) => TerminalExitStatus::default().signal(signal),
+                    None => TerminalExitStatus::default().exit_code(status.code()),
                 });
             }
             terminal.changed.notify_all();
@@ -491,21 +544,15 @@ mod tests {
     }
 
     fn echo(text: &str) -> CreateTerminalRequest {
-        CreateTerminalRequest {
-            session_id: "s".into(),
-            command: "echo".into(),
-            args: vec![text.into()],
-            ..CreateTerminalRequest::default()
-        }
+        CreateTerminalRequest::new("s", "echo").args([text])
     }
 
     fn run(terminals: &AgentTerminals, request: &CreateTerminalRequest) -> (TerminalId, String) {
         let id = terminals.create(request).unwrap().terminal_id;
-        let asked = TerminalRequest {
-            session_id: "s".into(),
-            terminal_id: id.clone(),
-        };
-        let exit = terminals.wait_for_exit(&asked).unwrap();
+        let asked = TerminalRequest::new("s", id.clone());
+        let exit = terminals
+            .wait_for_exit(&asked, &RequestContext::new(1, "terminal/wait_for_exit"))
+            .unwrap();
         assert_eq!(exit.exit_code, Some(0));
         let out = terminals.output(&asked).unwrap();
         terminals.release(&asked).unwrap();
@@ -542,6 +589,37 @@ mod tests {
         assert_eq!(out.trim_end(), "fell back");
     }
 
+    /// PTY creates racing each other make no more terminals than the
+    /// limit: a slot is taken before the command starts.
+    #[cfg(unix)]
+    #[test]
+    fn concurrent_pty_creates_respect_the_limit() {
+        let terminals = Arc::new(AgentTerminals::with_options(
+            workspace("pty-race"),
+            true,
+            open_local,
+            TerminalOptions::default().max_terminals(1),
+        ));
+        let start = Arc::new(std::sync::Barrier::new(8));
+        let handles: Vec<_> = (0..8)
+            .map(|_| {
+                let (terminals, start) = (Arc::clone(&terminals), Arc::clone(&start));
+                thread::spawn(move || {
+                    start.wait();
+                    terminals.create(&CreateTerminalRequest::new("s", "sleep").args(["5"]))
+                })
+            })
+            .collect();
+        let results: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+        let made: Vec<_> = results.iter().filter_map(|r| r.as_ref().ok()).collect();
+        // Every one opens a PTY here, as in `a_command_runs_on_a_pty_when_asked`.
+        assert_eq!(made.len(), 1, "{results:?}");
+        for refused in results.iter().filter_map(|r| r.as_ref().err()) {
+            assert!(refused.message.contains("too many terminals"), "{refused}");
+        }
+        terminals.kill_all();
+    }
+
     #[test]
     fn a_pty_terminal_stays_inside_the_workspace() {
         let terminals = AgentTerminals::new(workspace("outside"), true);
@@ -558,10 +636,7 @@ mod tests {
         let new = second.create(&echo("new")).unwrap().terminal_id;
         assert_ne!(old, new);
         // The old runtime's id names nothing in the new one.
-        let stale = TerminalRequest {
-            session_id: "s".into(),
-            terminal_id: old,
-        };
+        let stale = TerminalRequest::new("s", old);
         assert!(second.output(&stale).is_err());
         let (_, out) = run(&second, &echo("again"));
         assert_eq!(out.trim_end(), "again");

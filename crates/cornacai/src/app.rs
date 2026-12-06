@@ -508,6 +508,15 @@ impl Ui {
         running
     }
 
+    /// The agent withdrew its request `asking` (`$/cancel_request`): the
+    /// prompt answering it no longer asks anything.
+    pub fn withdraw(&self, generation: u64, asking: &str) {
+        invalidate_dialogs(
+            |d| d.generation == generation && d.request == asking,
+            "the agent withdrew the request",
+        );
+    }
+
     /// The agent of runtime `generation` has gone: every tab says so, a
     /// running turn ends as interrupted (what the agent finished is not
     /// known, and nothing is sent again), and every prompt still open for
@@ -596,6 +605,7 @@ impl Ui {
         &self,
         cx: &mut Ctx,
         generation: u64,
+        asking: String,
         request: RequestPermissionRequest,
         tx: Sender<RequestPermissionResponse>,
     ) {
@@ -610,11 +620,7 @@ impl Ui {
         let call = session
             .and_then(|s| s.tool(&request.tool_call.tool_call_id.0))
             .map(|c| c.get_untracked())
-            .unwrap_or_else(|| {
-                let mut call = ToolCall::default();
-                call.apply(&request.tool_call);
-                call
-            });
+            .unwrap_or_else(|| ToolCall::from_update(&request.tool_call));
         let answer = Rc::new(RefCell::new(Some(tx)));
         let asked = request.tool_call.tool_call_id.0.clone();
         if let Some(session) = session {
@@ -623,13 +629,19 @@ impl Ui {
                 a.insert(asked);
             });
         }
-        let (dialog, gone) = open_dialog(generation, &request.session_id, &answer, move || {
-            if let Some(session) = session {
-                session.asking.update(|a| {
-                    a.remove(&asked);
-                });
-            }
-        });
+        let (dialog, gone) = open_dialog(
+            generation,
+            &request.session_id,
+            &asking,
+            &answer,
+            move || {
+                if let Some(session) = session {
+                    session.asking.update(|a| {
+                        a.remove(&asked);
+                    });
+                }
+            },
+        );
         let options = request.options.clone();
         let reject = options
             .iter()
@@ -857,6 +869,7 @@ impl Ui {
         &self,
         cx: &mut Ctx,
         generation: u64,
+        asking: String,
         session: &SessionId,
         path: &Path,
         old: Option<String>,
@@ -878,7 +891,7 @@ impl Ui {
         let fresh = old.is_none();
         let old = old.unwrap_or_default();
         let answer = Rc::new(RefCell::new(Some(tx)));
-        let (dialog, gone) = open_dialog(generation, session, &answer, || {});
+        let (dialog, gone) = open_dialog(generation, session, &asking, &answer, || {});
         cx.modal(Size::Percent(90), Size::Percent(85), move || {
             let decisions = signal(Vec::<Decision>::new());
             let finish = {
@@ -961,6 +974,7 @@ impl Ui {
         &self,
         cx: &mut Ctx,
         generation: u64,
+        asking: String,
         request: CreateTerminalRequest,
         tx: Sender<bool>,
     ) {
@@ -970,12 +984,24 @@ impl Ui {
             .as_deref()
             .map(|d| display(d, &cwd))
             .unwrap_or_else(|| ".".into());
-        let line = std::iter::once(request.command.as_str())
-            .chain(request.args.iter().map(String::as_str))
-            .collect::<Vec<_>>()
-            .join(" ");
+        // In full: every variable the agent sets, and each argument quoted,
+        // so `["rm", "a b"]` and `["rm", "a", "b"]` read differently.
+        let line = request.command_line();
+        let flagged: Vec<String> = request
+            .env
+            .iter()
+            .filter(|var| changes_what_runs(&var.name))
+            .map(|var| var.name.clone())
+            .collect();
+        let warning = (!flagged.is_empty()).then(|| {
+            format!(
+                "[b yellow]It sets variables that change which program runs or what it \
+                 does:[/] {}",
+                markup(&crate::clean::clean(&flagged.join(", ")))
+            )
+        });
         let answer = Rc::new(RefCell::new(Some(tx)));
-        let (dialog, gone) = open_dialog(generation, &request.session_id, &answer, || {});
+        let (dialog, gone) = open_dialog(generation, &request.session_id, &asking, &answer, || {});
         cx.modal(Size::Percent(80), Size::Auto, move || {
             let say = {
                 let answer = answer.clone();
@@ -995,6 +1021,12 @@ impl Ui {
                 label("[b]The agent wants to run a command[/]").auto(),
                 label(format!("[b]$[/] {}", markup(&line))).auto(),
                 label(format!("[dim]in[/] {}", markup(&dir))).auto(),
+                label(warning.clone().unwrap_or_default())
+                    .auto()
+                    .shown_when({
+                        let shown = warning.is_some();
+                        move || shown
+                    }),
                 row([
                     button("y Run", {
                         let say = say.clone();
@@ -1044,6 +1076,8 @@ struct OpenDialog {
     id: u64,
     generation: u64,
     session: SessionId,
+    /// The JSON-RPC id of the agent's request it answers.
+    request: String,
     /// Why it no longer applies, once it does not.
     gone: Signal<Option<String>>,
     /// Drops the answer's sender.
@@ -1058,6 +1092,7 @@ struct OpenDialog {
 fn open_dialog<T: 'static>(
     generation: u64,
     session: &SessionId,
+    request: &str,
     answer: &Rc<RefCell<Option<Sender<T>>>>,
     cleanup: impl Fn() + 'static,
 ) -> (u64, Signal<Option<String>>) {
@@ -1072,6 +1107,7 @@ fn open_dialog<T: 'static>(
             id,
             generation,
             session: session.clone(),
+            request: request.to_owned(),
             gone,
             drop_answer: Box::new(move || drop(held.borrow_mut().take())),
             cleanup: Box::new(cleanup),
@@ -1127,6 +1163,40 @@ fn gone_line(gone: Signal<Option<String>>) -> Node {
     })
     .auto()
     .shown_when(move || gone.with(Option::is_some))
+}
+
+/// Whether an environment variable the agent sets for a command changes
+/// which program runs or what it does: the search path, the loaders'
+/// preloads and paths, a shell's startup file, Git's settings and hooks,
+/// and the interpreters' option variables. Compared in upper case, as
+/// Windows does.
+fn changes_what_runs(name: &str) -> bool {
+    let name = name.to_ascii_uppercase();
+    const EXACT: &[&str] = &[
+        "PATH",
+        "BASH_ENV",
+        "ENV",
+        "ZDOTDIR",
+        "IFS",
+        "PS4",
+        "SHELLOPTS",
+        "PROMPT_COMMAND",
+        "PYTHONPATH",
+        "PYTHONSTARTUP",
+        "PYTHONHOME",
+        "NODE_PATH",
+        "PERL5LIB",
+        "PERL5OPT",
+        "RUBYLIB",
+        "RUBYOPT",
+        "PATHEXT",
+        "COMSPEC",
+    ];
+    const PREFIXES: &[&str] = &["LD_", "DYLD_", "GIT_"];
+    EXACT.contains(&name.as_str())
+        || PREFIXES.iter().any(|prefix| name.starts_with(prefix))
+        || name.ends_with("_OPTIONS")
+        || name.ends_with("_PRELOAD")
 }
 
 /// The words for a tool's kind, after "The agent asks to".
@@ -1314,7 +1384,8 @@ fn connect(hub: Arc<Hub>, proxy: Proxy, ui: Ui, generation: u64, begin: Begin) {
                 None => Err("The replay has no recording left to start.".to_string()),
                 Some(transcript) => {
                     let transcript = transcript.var("$WORKSPACE", &cwd.display().to_string());
-                    rich_acp::replay::connect_with(transcript, bridge, *timeout)
+                    let options = rich_acp::replay::ReplayOptions::default().step_timeout(*timeout);
+                    rich_acp::replay::connect_with(transcript, bridge, options)
                         .map(|(connection, fake)| {
                             if let Ok(mut fakes) = hub.fake.lock() {
                                 fakes.push(fake);
@@ -1341,7 +1412,7 @@ fn connect(hub: Arc<Hub>, proxy: Proxy, ui: Ui, generation: u64, begin: Begin) {
     }
     watch_for_an_answer(&hub, &proxy, ui, generation);
     let init = match connection.initialize(InitializeRequest::new(
-        hub.capabilities,
+        hub.capabilities.clone(),
         Implementation::new("cornacai", env!("CARGO_PKG_VERSION")),
     )) {
         Ok(init) => init,
@@ -1679,11 +1750,7 @@ fn open_session(
             if !ready {
                 return;
             }
-            let request = LoadSessionRequest {
-                session_id: id.clone(),
-                cwd: hub.cwd.clone(),
-                mcp_servers: Vec::new(),
-            };
+            let request = LoadSessionRequest::new(id.clone(), hub.cwd.clone());
             match connection.load_session(request) {
                 Err(e) if auth_required(&e) => {
                     let retry = if restored {
@@ -1806,7 +1873,7 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, generation: u64, retry: Retry) {
             if m.in_terminal() {
                 hub.sign_in_command.is_some()
             } else {
-                m.kind.as_deref().is_none_or(|kind| kind == "agent")
+                m.kind == rich_acp::AuthMethodKind::Agent
             }
         })
         .cloned()
@@ -1873,7 +1940,7 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, generation: u64, retry: Retry) {
     }
     session.notice_from(proxy, format!("[dim]Signing in with {name}…[/]"));
     match connection.authenticate(method.id.clone()) {
-        Ok(()) => {
+        Ok(_) => {
             session.notice_from(proxy, format!("[green]Signed in[/] with {name}."));
             retry.run(hub, proxy, generation);
         }
@@ -2639,10 +2706,7 @@ fn dispatch_next(hub: &Arc<Hub>, proxy: &Proxy, s: Session) {
     s.queue.update(|q| drop(q.remove(0)));
     let mut prompt = vec![rich_acp::ContentBlock::text(&next.text)];
     prompt.extend(next.links);
-    let request = PromptRequest {
-        session_id: id,
-        prompt,
-    };
+    let request = PromptRequest::new(id, prompt);
     hub.touch(&request.session_id, Some(&next.text));
     start_turn(hub, proxy, s, next.text, request);
 }
@@ -2881,13 +2945,10 @@ fn set_mode(hub: &Arc<Hub>, s: Session, id: rich_acp::SessionModeId, cx: &mut Ct
             return;
         };
         let result = connection
-            .set_session_mode(rich_acp::SetSessionModeRequest {
-                session_id,
-                mode_id: id.clone(),
-            })
+            .set_session_mode(rich_acp::SetSessionModeRequest::new(session_id, id.clone()))
             .map_err(|e| control_error(&e));
         on_current(&hub, &proxy, generation, move || match result {
-            Ok(()) => {
+            Ok(_) => {
                 s.mode.set(Some(id.0));
                 s.notice(format!("[dim]Now in {name} mode.[/]"));
             }
@@ -3656,6 +3717,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn variables_that_change_what_runs_are_flagged() {
+        for name in [
+            "PATH",
+            "path",
+            "LD_PRELOAD",
+            "DYLD_INSERT_LIBRARIES",
+            "GIT_SSH_COMMAND",
+            "GIT_CONFIG_COUNT",
+            "BASH_ENV",
+            "ENV",
+            "NODE_OPTIONS",
+            "JAVA_TOOL_OPTIONS",
+            "PYTHONPATH",
+        ] {
+            assert!(changes_what_runs(name), "{name}");
+        }
+        for name in ["HOME", "RUST_LOG", "CI", "LANG"] {
+            assert!(!changes_what_runs(name), "{name}");
+        }
+    }
+
+    #[test]
     fn hints_say_keys_as_the_row_did() {
         assert_eq!(say_keys("ctrl+n"), "Ctrl+N");
         assert_eq!(say_keys("alt+enter"), "Alt+Enter");
@@ -3669,10 +3752,8 @@ mod tests {
 
     #[test]
     fn the_detail_view_rebuilds_for_whatever_it_shows() {
-        let call = ToolCall {
-            raw_input: Some(serde_json::json!({"pattern": "a"})),
-            ..ToolCall::default()
-        };
+        let mut call = ToolCall::default();
+        call.raw_input = Some(serde_json::json!({"pattern": "a"}));
         let (terminals, cut) = (HashMap::new(), std::collections::HashSet::new());
         let key = |c: &ToolCall| detail_key(c, &terminals, &cut);
         let base = key(&call);

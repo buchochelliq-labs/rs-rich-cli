@@ -40,6 +40,10 @@ rich-plugin-api = { package = "rs-rich-plugin-api", path = "../crates/rich-plugi
 rich-micro = { package = "rs-rich-micro", path = "../crates/rich-micro" }
 # The WASM loader (wasmi) and nothing else of rs-rich-ext's own.
 rich-ext = { package = "rs-rich-ext", path = "../crates/rich-ext", default-features = false, features = ["wasm-plugins"] }
+# The ACP client: its JSON-RPC reader, typed messages, workspace and transcripts.
+rich-acp = { package = "rs-rich-acp", path = "../crates/rich-acp" }
+serde = "1"
+serde_json = "1"
 # The WebSocket reader rs-rich-web's server uses, at its version and features.
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 # Signs fuzzed bytes with rs-rich-marketplace's test keys, so the parsers
@@ -207,6 +211,34 @@ bench = false
 [[bin]]
 name = "micro_markup"
 path = "fuzz_targets/micro_markup.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "acp_route"
+path = "fuzz_targets/acp_route.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "acp_schema"
+path = "fuzz_targets/acp_schema.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "acp_workspace"
+path = "fuzz_targets/acp_workspace.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "acp_transcript"
+path = "fuzz_targets/acp_transcript.rs"
 test = false
 doc = false
 bench = false

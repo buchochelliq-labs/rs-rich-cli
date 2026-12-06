@@ -229,7 +229,9 @@ nav:
       - Troubleshooting and FAQ: guide/noctiluca/troubleshooting.md
       - "What works today and what's next": guide/noctiluca/status.md
       - Noctiluca on real sites: guide/noctiluca/real-sites.md
-  - Cornacai: guide/cornacai.md
+  - Cornacai:
+      - guide/cornacai.md
+      - ACP transcripts: formats/acp-transcript.md
   - Gallery: gallery.md
   - Terminal recordings:
       - recordings.md
@@ -244,6 +246,7 @@ nav:
   - Comparing images: image-diff.md
   - Troubleshooting: troubleshooting.md
   - Known issues: known-issues.md
+  - Stability policy: stability.md
   - Development plans:
       - "Plan to 1.0.0": plans/1.0.0.md
       - "Noctiluca's video smooth, the browser recoverable": plans/0.0.27.md

@@ -8,7 +8,7 @@
 [CI](https://github.com/buchochelliq-labs/rs-rich-cli/actions/workflows/ci.yml)
 [crates.io](https://crates.io/crates/rs-rich)
 [docs.rs](https://docs.rs/rs-rich)
-[MSRV](https://github.com/buchochelliq-labs/rs-rich-cli#develop)
+[MSRV](stability.md#msrv)
 [MIT licence](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/LICENSE)
 [GitHub](https://github.com/buchochelliq-labs/rs-rich-cli)
 
@@ -27,7 +27,7 @@ the terminal.
 [Start with the CLI](cli.md) · [Learn the library](tutorial/index.md) · [Read the full guide](guide/index.md)
 
 ```bash
-cargo install rs-rich-cli
+cargo install --locked rs-rich-cli
 rich --print '[bold magenta]Hello[/] [green]World[/]'
 ```
 
