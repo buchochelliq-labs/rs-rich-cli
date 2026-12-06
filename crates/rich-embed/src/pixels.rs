@@ -9,43 +9,74 @@ use rich::{Color, Segment, Style};
 type Rgb = (u8, u8, u8);
 
 /// A frame of pixels: `width` x `height`, three bytes (red, green, blue)
-/// per pixel, rows top to bottom.
+/// per pixel, rows top to bottom. Its fields are private, so a frame always
+/// holds exactly `width * height * 3` bytes.
+///
+/// ```
+/// use rich_embed::RgbFrame;
+///
+/// // 2 x 1: red, then blue.
+/// let frame = RgbFrame::new(2, 1, vec![255, 0, 0, 0, 0, 255]).unwrap();
+/// assert_eq!((frame.width(), frame.height()), (2, 1));
+/// let blue = frame.crop(1, 0, 5, 5).unwrap();
+/// assert_eq!(blue.rgb(), [0, 0, 255]);
+/// assert!(RgbFrame::new(2, 2, vec![0; 3]).is_none());
+/// ```
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Pixels {
-    /// The frame's width in pixels.
-    pub width: u32,
-    /// The frame's height in pixels.
-    pub height: u32,
-    /// `width * height * 3` bytes: red, green and blue for each pixel.
-    pub rgb: Vec<u8>,
+pub struct RgbFrame {
+    width: u32,
+    height: u32,
+    rgb: Vec<u8>,
 }
 
-impl Pixels {
+impl RgbFrame {
     /// A frame from its RGB bytes. `None` when there are not
     /// `width * height * 3` of them.
-    pub fn new(width: u32, height: u32, rgb: Vec<u8>) -> Option<Pixels> {
-        (rgb.len() as u64 == width as u64 * height as u64 * 3).then_some(Pixels {
+    pub fn new(width: u32, height: u32, rgb: Vec<u8>) -> Option<RgbFrame> {
+        (rgb.len() as u128 == width as u128 * height as u128 * 3).then_some(RgbFrame {
             width,
             height,
             rgb,
         })
     }
 
+    /// The frame's width in pixels.
+    pub fn width(&self) -> u32 {
+        self.width
+    }
+
+    /// The frame's height in pixels.
+    pub fn height(&self) -> u32 {
+        self.height
+    }
+
+    /// The `width * height * 3` bytes: red, green and blue for each pixel,
+    /// rows top to bottom.
+    pub fn rgb(&self) -> &[u8] {
+        &self.rgb
+    }
+
+    /// The frame's bytes, as [`rgb`](Self::rgb) gives them.
+    pub fn into_rgb(self) -> Vec<u8> {
+        self.rgb
+    }
+
     /// The `width` x `height` pixels from (`x`, `y`), clipped to the
     /// frame. `None` when nothing of it is in the frame.
-    pub fn crop(&self, x: u32, y: u32, width: u32, height: u32) -> Option<Pixels> {
+    pub fn crop(&self, x: u32, y: u32, width: u32, height: u32) -> Option<RgbFrame> {
         let x1 = x.saturating_add(width).min(self.width);
         let y1 = y.saturating_add(height).min(self.height);
         if x >= x1 || y >= y1 {
             return None;
         }
-        let mut rgb = Vec::with_capacity(((x1 - x) * (y1 - y) * 3) as usize);
-        for row in y..y1 {
-            let start = ((row * self.width + x) * 3) as usize;
-            let end = ((row * self.width + x1) * 3) as usize;
+        let stride = self.width as usize * 3;
+        let mut rgb = Vec::with_capacity((x1 - x) as usize * (y1 - y) as usize * 3);
+        for row in y as usize..y1 as usize {
+            let start = row * stride + x as usize * 3;
+            let end = row * stride + x1 as usize * 3;
             rgb.extend_from_slice(&self.rgb[start..end]);
         }
-        Pixels::new(x1 - x, y1 - y, rgb)
+        RgbFrame::new(x1 - x, y1 - y, rgb)
     }
 
     /// The pixels as red, green, blue and alpha (opaque), for encoders that
@@ -67,7 +98,7 @@ impl Pixels {
         let mut sum = [0u64; 3];
         let mut n = 0u64;
         for y in y0..y1 {
-            let row = (y * self.width) as usize * 3;
+            let row = y as usize * self.width as usize * 3;
             for x in x0..x1 {
                 let at = row + x as usize * 3;
                 sum[0] += self.rgb[at] as u64;
@@ -90,8 +121,20 @@ fn span(i: u32, count: u32, size: u32) -> (u32, u32) {
     (start, end.max(start + 1).min(size))
 }
 
-/// `pixels` scaled to `columns` x `rows` cells of half blocks.
-pub fn half_blocks(pixels: &Pixels, columns: u16, rows: u16) -> Vec<Vec<Segment>> {
+/// `pixels` scaled to `columns` x `rows` cells of half blocks (`▀`): each
+/// cell's foreground is its upper pixel and its background its lower one,
+/// averaged down from the frame. Empty when the frame or the area is.
+///
+/// ```
+/// use rich_embed::{RgbFrame, half_blocks};
+///
+/// // 1 x 2: white over black, one cell.
+/// let frame = RgbFrame::new(1, 2, vec![255, 255, 255, 0, 0, 0]).unwrap();
+/// let lines = half_blocks(&frame, 1, 1);
+/// assert_eq!(lines[0][0].text, "▀");
+/// assert!(half_blocks(&frame, 0, 1).is_empty());
+/// ```
+pub fn half_blocks(pixels: &RgbFrame, columns: u16, rows: u16) -> Vec<Vec<Segment>> {
     if pixels.width == 0 || pixels.height == 0 || columns == 0 || rows == 0 {
         return Vec::new();
     }
@@ -147,7 +190,7 @@ mod tests {
                 rgb.extend_from_slice(half);
             }
         }
-        let pixels = Pixels::new(4, 2, rgb).unwrap();
+        let pixels = RgbFrame::new(4, 2, rgb).unwrap();
         let lines = half_blocks(&pixels, 2, 1);
         assert_eq!(lines.len(), 1);
         assert_eq!(lines[0].len(), 2);
@@ -159,19 +202,19 @@ mod tests {
         let wide = half_blocks(&pixels, 8, 3);
         assert_eq!(wide.len(), 3);
         assert_eq!(wide[0][0].text, "▀▀▀▀");
-        assert!(Pixels::new(2, 2, vec![0; 3]).is_none());
+        assert!(RgbFrame::new(2, 2, vec![0; 3]).is_none());
     }
 
     #[test]
     fn crops_clip_to_the_frame() {
         // 3 x 2, each pixel's red its index.
         let rgb = (0..6u8).flat_map(|i| [i, 0, 0]).collect();
-        let pixels = Pixels::new(3, 2, rgb).unwrap();
+        let pixels = RgbFrame::new(3, 2, rgb).unwrap();
         let part = pixels.crop(1, 0, 5, 1).unwrap();
         assert_eq!((part.width, part.height), (2, 1));
-        assert_eq!(part.rgb, vec![1, 0, 0, 2, 0, 0]);
+        assert_eq!(part.rgb(), [1, 0, 0, 2, 0, 0]);
         let lower = pixels.crop(0, 1, 1, 9).unwrap();
-        assert_eq!(lower.rgb, vec![3, 0, 0]);
+        assert_eq!(lower.rgb(), [3, 0, 0]);
         assert!(pixels.crop(3, 0, 1, 1).is_none());
         assert_eq!(part.to_rgba(), vec![1, 0, 0, 255, 2, 0, 0, 255]);
     }

@@ -27,6 +27,10 @@ name = "rich_embed"
 [lints]
 workspace = true
 
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
 [features]
 default = []
 # Headless Chrome or Chromium, which the user installs, driven over the
@@ -38,22 +42,35 @@ browsh = []
 
 [dependencies]
 rich.workspace = true
-rich-intuituive.workspace = true
+# Its widgets, nodes and signals; none of its optional parts. Declared
+# here rather than inherited: a member cannot turn off the workspace
+# entry's default features on the MSRV's Cargo.
+rich-intuituive = { package = "rs-rich-intuituive", path = "../rich-intuituive", version = "0.1.0", default-features = false }
 # Its VT emulator (`Terminal`: vt100 with rich's character widths) and its
-# screen view, without the recorder (no default features).
+# screen view, without the recorder or the renderers (no default
+# features). Private: none of its types is in this crate's API.
 rich-record.workspace = true
-# A PTY on Unix and ConPTY on Windows, as rs-rich-record uses.
+# A PTY on Unix and ConPTY on Windows, as rs-rich-record uses. Private.
 portable-pty = "0.9"
-# `keys::mouse_bytes` names vt100's mouse modes (until embed's own review).
-vt100 = "0.16"
+# Private: the Windows transport of the DevTools connection.
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"], optional = true }
-serde_json = { workspace = true, optional = true }
-# Decoding the screencast's JPEG frames.
-image = { workspace = true, optional = true }
+# Public with `chrome` (`DevTools::call`, `DevToolsEvent::params`,
+# `ChromeEngine::key_events`): follows serde_json 1.x. Plain, without
+# the workspace's `preserve_order` and `float_roundtrip`.
+serde_json = { version = "1", optional = true }
+# Decoding the screencast's JPEG frames, and nothing else. Private.
+image = { version = "0.25", default-features = false, features = ["jpeg"], optional = true }
 
 [target.'cfg(unix)'.dependencies]
-# Killing a program's whole process group, and Browsh's, with SIGKILL.
+# Killing a program's whole process group, and Browsh's, with SIGKILL;
+# the owner of a directory and of Browsh's port.
 libc = "0.2"
 # Chrome's DevTools pipe: descriptors 3 and 4 passed to the browser
-# without `unsafe` here. Pinned: it runs in the child between fork and exec.
-command-fds = { version = "=0.3.3", optional = true }
+# without `unsafe` here. Its code runs in the child between fork and exec,
+# so a new release is read before the lockfile takes it: patch releases
+# only (`~`), and `tests/dependencies.rs` names the version reviewed.
+command-fds = { version = "~0.3.3", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+# A job object per program, so ending it ends what it started.
+win32job = "2"

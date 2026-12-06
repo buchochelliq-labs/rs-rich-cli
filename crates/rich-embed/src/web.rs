@@ -8,8 +8,8 @@
 //! half blocks.
 
 use std::cell::RefCell;
-use std::io;
 use std::rc::{Rc, Weak};
+use std::{fmt, io};
 
 use rich::{Segment, Style};
 use rich_intuituive::interact::{Button, Key, KeyCode, Mouse, MouseKind};
@@ -17,23 +17,32 @@ use rich_intuituive::widget::{Canvas, DrawCx, EventCx, Used, Widget, WidgetEvent
 use rich_intuituive::{Ctx, Node, Signal, signal, watch};
 
 use crate::host::Notify;
-use crate::pixels::{Pixels, half_blocks};
+use crate::pixels::{RgbFrame, half_blocks};
 use crate::program::ProgramEngine;
 use crate::wake::{Fed, connect};
 
 /// Input for the page, in the page's own cells.
+///
+/// Not exhaustive: a later version may add kinds of input (focus and
+/// blur). An engine that does not know one ignores it.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum WebInput {
     /// A key, for the page's focused element.
     Key(Key),
     /// The mouse, at a cell of the page (the address bar is not counted).
     Mouse(Mouse),
-    /// Text pasted into the page.
+    /// Text pasted into the page: the user's text, to be inserted as
+    /// text, never read as keys.
     Paste(String),
 }
 
 /// What an engine draws.
+///
+/// Not exhaustive: a later version may add kinds of frame (an image of
+/// the engine's own). A view that does not know one keeps its last frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum WebFrame {
     /// Text: one line of rich segments per row, and the text cursor.
     Cells {
@@ -43,11 +52,29 @@ pub enum WebFrame {
         cursor: Option<(u16, u16)>,
     },
     /// An image of the page, scaled into the pane.
-    Pixels(Pixels),
+    Pixels(RgbFrame),
 }
 
-/// Where the page is and what it is doing.
+/// Where the page is and what it is doing: an output record, which an
+/// engine builds from [`PageState::default`] and its fields (it may gain
+/// fields in a minor release).
+///
+/// The text in it is the page's, or the browser's, and is untrusted: a
+/// title or an address can hold any character. The view's address bar
+/// draws it through intuiTUIve's screen, which shows control and invisible
+/// format characters as visible stand-ins; an app that prints it
+/// elsewhere filters it the same way.
+///
+/// ```
+/// use rich_embed::PageState;
+///
+/// let mut state = PageState::default();
+/// state.url = "https://example.com/".into();
+/// state.loading = true;
+/// assert!(state.error.is_none());
+/// ```
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PageState {
     /// The page's address.
     pub url: String,
@@ -74,8 +101,26 @@ pub struct PageState {
 ///
 /// The view calls [`resize`](Self::resize) before the first
 /// [`open`](Self::open), and again whenever the page's area changes.
+///
+/// The trait is open: an app, a test or another crate implements it (a
+/// browser on another machine, a recorded session). A method added in a
+/// later minor release comes with a default body, so an implementation
+/// keeps compiling. It has no `Send` bound: an engine lives on the app's
+/// thread.
+///
+/// Errors are [`io::Error`]s. The kinds this crate's engines give, and a
+/// view expects, are [`NotFound`](io::ErrorKind::NotFound) (no browser),
+/// [`InvalidInput`](io::ErrorKind::InvalidInput) (an address refused),
+/// [`NotConnected`](io::ErrorKind::NotConnected) (not started),
+/// [`BrokenPipe`](io::ErrorKind::BrokenPipe) (the browser has gone),
+/// [`TimedOut`](io::ErrorKind::TimedOut) and
+/// [`PermissionDenied`](io::ErrorKind::PermissionDenied) (a directory or a
+/// port the engine will not use); the view shows any error's text.
 pub trait WebEngine {
-    /// Go to `url`.
+    /// Go to `url`. An engine takes any address its browser accepts
+    /// (`ChromeEngine` takes every scheme Chrome navigates to, `file:`
+    /// included), so the address is the app's to trust: never pass it text
+    /// a page controls.
     fn open(&mut self, url: &str) -> io::Result<()>;
     /// The page's area is now `columns` x `rows` cells.
     fn resize(&mut self, columns: u16, rows: u16) -> io::Result<()>;
@@ -97,6 +142,11 @@ pub trait WebEngine {
 
 /// The page's state as signals, and what the app can ask of it. `Copy`,
 /// like a signal: move it into handlers.
+///
+/// Its signals hold the page's text, which is untrusted (see
+/// [`PageState`]). [`open`](Self::open) and setting the
+/// [`address`](Self::address) open any address the engine accepts: never
+/// with text a page controls.
 pub struct WebHandle {
     address: Signal<String>,
     title: Signal<String>,
@@ -105,6 +155,12 @@ pub struct WebHandle {
     can_go_forward: Signal<bool>,
     error: Signal<Option<String>>,
     view: Signal<Weak<RefCell<ViewState>>>,
+}
+
+impl fmt::Debug for WebHandle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WebHandle").finish_non_exhaustive()
+    }
 }
 
 impl Clone for WebHandle {
@@ -279,6 +335,16 @@ pub struct WebView {
     release: Vec<Key>,
 }
 
+impl fmt::Debug for WebView {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WebView")
+            .field("address", &self.state.borrow().current)
+            .field("address_bar", &self.bar)
+            .field("release", &self.release)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A web page at `url`, shown by a terminal browser named by the
 /// environment or found on `PATH` ([`ProgramEngine::detect`]). Name one
 /// with [`web_view_with`] and [`ProgramEngine::new`].
@@ -374,8 +440,10 @@ impl WebView {
         self
     }
 
-    /// Keys (space-separated names, as [`Node::on_key`] takes them) that
-    /// are not sent to the page but go on to the app's bindings.
+    /// Keys (space-separated names, as [`Node::on_key`] takes them, in
+    /// rs-rich-interact's key-name grammar) that are not sent to the page
+    /// but go on to the app's bindings. A name that does not parse is
+    /// ignored.
     #[must_use]
     pub fn release_keys(mut self, keys: &str) -> WebView {
         self.release

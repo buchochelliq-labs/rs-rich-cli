@@ -11,12 +11,12 @@
 //! the same trait, passed to [`terminal_with`](crate::terminal_with).
 
 use std::collections::VecDeque;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::io::{self, Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -27,54 +27,94 @@ use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_s
 /// thread.
 pub type Notify = Arc<dyn Fn() + Send + Sync>;
 
-/// How a program ended.
+/// How a program ended: its exit code, the signal that ended it, or why
+/// it could not be waited for.
+///
+/// ```
+/// use rich_embed::ExitStatus;
+///
+/// assert!(ExitStatus::with_code(0).success());
+/// let status = ExitStatus::with_code(2);
+/// assert_eq!((status.code(), status.to_string()), (2, "exited with code 2".into()));
+/// let killed = ExitStatus::with_signal("Killed");
+/// assert_eq!((killed.code(), killed.signal()), (1, Some("Killed")));
+/// assert_eq!(killed.to_string(), "ended by signal Killed");
+/// let lost = ExitStatus::with_wait_error("no such process");
+/// assert_eq!(lost.to_string(), "could not be waited for: no such process");
+/// ```
+///
+/// A signal's name is display text: [`LocalPty`] gives the platform's
+/// description of it (`strsignal` on Unix, which depends on the locale),
+/// not a stable identifier.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ExitStatus {
     code: u32,
-    signal: Option<String>,
+    end: End,
+}
+
+/// What ended a program, besides its exit code.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum End {
+    Exited,
+    Signal(String),
+    WaitFailed(String),
 }
 
 impl ExitStatus {
     /// It exited with `code`.
     pub fn with_code(code: u32) -> ExitStatus {
-        ExitStatus { code, signal: None }
+        ExitStatus {
+            code,
+            end: End::Exited,
+        }
     }
 
     /// It was ended by `signal` (its name, such as `"Terminated"`).
     pub fn with_signal(signal: impl Into<String>) -> ExitStatus {
         ExitStatus {
             code: 1,
-            signal: Some(signal.into()),
+            end: End::Signal(signal.into()),
         }
     }
 
-    /// The exit code (1 when a signal ended it).
+    /// It could not be waited for, for `error`: whether and how it ended
+    /// is not known. Its code is 1.
+    pub fn with_wait_error(error: impl Into<String>) -> ExitStatus {
+        ExitStatus {
+            code: 1,
+            end: End::WaitFailed(error.into()),
+        }
+    }
+
+    /// The exit code (1 when a signal ended it, or it could not be waited
+    /// for).
     pub fn code(&self) -> u32 {
         self.code
     }
 
     /// The signal that ended it, if one did.
     pub fn signal(&self) -> Option<&str> {
-        self.signal.as_deref()
+        match &self.end {
+            End::Signal(signal) => Some(signal),
+            _ => None,
+        }
+    }
+
+    /// Why it could not be waited for, if it could not.
+    pub fn wait_error(&self) -> Option<&str> {
+        match &self.end {
+            End::WaitFailed(error) => Some(error),
+            _ => None,
+        }
     }
 
     /// Whether it exited with code 0.
     pub fn success(&self) -> bool {
-        self.code == 0 && self.signal.is_none()
+        self.code == 0 && self.end == End::Exited
     }
-}
 
-impl fmt::Display for ExitStatus {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.signal {
-            Some(signal) => write!(f, "ended by signal {signal}"),
-            None => write!(f, "exited with code {}", self.code),
-        }
-    }
-}
-
-impl From<portable_pty::ExitStatus> for ExitStatus {
-    fn from(status: portable_pty::ExitStatus) -> ExitStatus {
+    /// portable-pty's status, as [`LocalPty`]'s waiter reads it.
+    fn from_pty(status: &portable_pty::ExitStatus) -> ExitStatus {
         match status.signal() {
             Some(signal) => ExitStatus::with_signal(signal),
             None => ExitStatus::with_code(status.exit_code()),
@@ -82,8 +122,32 @@ impl From<portable_pty::ExitStatus> for ExitStatus {
     }
 }
 
+impl fmt::Display for ExitStatus {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.end {
+            End::Signal(signal) => write!(f, "ended by signal {signal}"),
+            End::WaitFailed(error) => write!(f, "could not be waited for: {error}"),
+            End::Exited => write!(f, "exited with code {}", self.code),
+        }
+    }
+}
+
 /// Starts a program and carries its bytes and its size: what a terminal
 /// pane talks to. Every method is called on the app's thread.
+///
+/// The trait is open: an SSH session, a container's exec stream or a test
+/// implements it. A method added in a later minor release comes with a
+/// default body, so an implementation keeps compiling. It has no `Send`
+/// bound.
+///
+/// Errors are [`io::Error`]s. The kinds a pane expects are
+/// [`WouldBlock`](io::ErrorKind::WouldBlock) (input full: nothing sent),
+/// [`NotConnected`](io::ErrorKind::NotConnected) (not started) and
+/// [`BrokenPipe`](io::ErrorKind::BrokenPipe) (the program has gone); the
+/// pane shows any other error's text.
+///
+/// [`LocalPty`]'s docs promise its lifecycle; another host documents its
+/// own.
 pub trait PtyHost {
     /// Start the program on a screen `columns` x `rows` cells. Called once,
     /// when the pane is first laid out.
@@ -118,6 +182,22 @@ pub trait PtyHost {
 /// A program and its arguments, environment and directory, for
 /// [`LocalPty`]. A string is a program name; an array or a vector is the
 /// program and its arguments.
+///
+/// The program inherits the app's whole environment, with
+/// `TERM=xterm-256color` and the variables set here on top.
+///
+/// ```
+/// use std::ffi::OsStr;
+///
+/// use rich_embed::Command;
+///
+/// let command = Command::from(["git", "log", "--oneline"]).env("PAGER", "cat").cwd("/tmp");
+/// assert_eq!(command.program(), "git");
+/// assert_eq!(command.get_args().collect::<Vec<_>>(), ["log", "--oneline"]);
+/// let envs: Vec<(&OsStr, &OsStr)> = command.get_envs().collect();
+/// assert_eq!(envs, [(OsStr::new("PAGER"), OsStr::new("cat"))]);
+/// assert_eq!(command.get_current_dir(), Some(std::path::Path::new("/tmp")));
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Command {
     program: OsString,
@@ -167,8 +247,25 @@ impl Command {
     }
 
     /// The program's name.
-    pub fn program(&self) -> &OsString {
+    pub fn program(&self) -> &OsStr {
         &self.program
+    }
+
+    /// The arguments, in order.
+    pub fn get_args(&self) -> impl ExactSizeIterator<Item = &OsStr> {
+        self.args.iter().map(OsString::as_os_str)
+    }
+
+    /// The variables set for the program, in the order they were set
+    /// (a later one wins). The rest of its environment is the app's.
+    pub fn get_envs(&self) -> impl ExactSizeIterator<Item = (&OsStr, &OsStr)> {
+        self.env.iter().map(|(k, v)| (k.as_os_str(), v.as_os_str()))
+    }
+
+    /// The directory it runs in, if one was set (else the app's current
+    /// directory when it starts).
+    pub fn get_current_dir(&self) -> Option<&Path> {
+        self.cwd.as_deref()
     }
 
     fn builder(&self) -> CommandBuilder {
@@ -226,10 +323,10 @@ impl Command {
 /// Output kept for the pane at most, in bytes: past it the oldest goes,
 /// so a program that floods a pane the app is not reading costs a bounded
 /// amount of memory.
-const MAX_BUFFERED: usize = 16 * 1024 * 1024;
+pub(crate) const MAX_BUFFERED: usize = 16 * 1024 * 1024;
 /// Input held for a program that has not read it yet, in bytes: past it,
 /// [`LocalPty::write`](PtyHost::write) refuses more.
-const MAX_INPUT: usize = 1024 * 1024;
+pub(crate) const MAX_INPUT: usize = 1024 * 1024;
 /// How long a program has to end once hung up on before it is killed.
 const KILL_GRACE: Duration = Duration::from_secs(1);
 /// How often the waiter looks whether the program has ended.
@@ -246,8 +343,43 @@ struct Output {
     closed: bool,
     /// When the program was hung up on ([`LocalPty::kill`]).
     hung_up: Option<Instant>,
+    /// The waiter has reaped the program: its id may name another process
+    /// now, so nothing is sent to it. Set under this lock in the same
+    /// step as the reap.
+    reaped: bool,
+    /// The program's id, which names its process group on Unix.
+    leader: Option<u32>,
+    /// On Windows, the job object the program and what it starts are in:
+    /// dropping it ends them all.
+    #[cfg(windows)]
+    tree: Option<win32job::Job>,
+    /// On Windows, the program's own killer, in case its job object could
+    /// not be made.
+    #[cfg(windows)]
+    killer: Option<Box<dyn ChildKiller + Send + Sync>>,
     status: Option<ExitStatus>,
     notify: Option<Notify>,
+}
+
+impl Output {
+    /// End the program and everything in its process group (its job
+    /// object on Windows) at once, unless it has been reaped.
+    fn end_tree(&mut self) {
+        #[cfg(windows)]
+        {
+            drop(self.tree.take());
+            if !self.reaped
+                && let Some(killer) = &mut self.killer
+            {
+                let _ = killer.kill();
+            }
+        }
+        if !self.reaped
+            && let Some(leader) = self.leader
+        {
+            kill_group(leader);
+        }
+    }
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -262,8 +394,68 @@ fn notify(shared: &Mutex<Output>) {
     }
 }
 
+/// Every program a [`LocalPty`] started and has not seen end, for
+/// [`end_all`](crate::end_all).
+static RUNNING: Mutex<Vec<Weak<Mutex<Output>>>> = Mutex::new(Vec::new());
+
+/// End every program a [`LocalPty`] started that is still running, with
+/// its process group (job object), now: [`end_all`](crate::end_all)'s part.
+pub(crate) fn end_all() {
+    let all = std::mem::take(&mut *lock(&RUNNING));
+    for output in all.iter().filter_map(Weak::upgrade) {
+        lock(&output).end_tree();
+    }
+}
+
 /// A program on this machine, on a PTY (ConPTY on Windows), through
 /// portable-pty as rs-rich-record's tapes run theirs.
+///
+/// # Lifecycle
+///
+/// What follows is promised. The numbers are defaults that may change in
+/// a minor release; the order of events does not.
+///
+/// - **Start.** Once, at [`start`](PtyHost::start) (a pane's first
+///   layout), at the pane's size, at least 1 x 1. On Unix the program
+///   calls `setsid`: it leads a session and a process group of its own.
+///   On Windows it is put in a job object of its own as soon as it has
+///   started, so what it starts is in the job too (what it starts in the
+///   moment before is not). It inherits the app's whole environment, with
+///   `TERM=xterm-256color` and the [`Command`]'s variables on top, and
+///   runs in the [`Command`]'s directory, else the app's current one.
+/// - **Threads.** Three per program: a writer, a reader and a waiter.
+///   They are detached, and each ends on its own once the program has.
+/// - **Resize.** Passed on until the program has exited.
+/// - **Output.** Read on the reader thread. Up to 16 MiB unread is kept,
+///   then the oldest is dropped; with [`backpressure`](Self::backpressure),
+///   reading stops until there is room, and nothing is dropped.
+/// - **Input.** Written on the writer thread, so a program that does not
+///   read never blocks the app. Past 1 MiB unread,
+///   [`write`](PtyHost::write) refuses with
+///   [`WouldBlock`](io::ErrorKind::WouldBlock); a pane drops what is
+///   refused.
+/// - **Exit.** The waiter looks every 20 ms and reaps the program as soon
+///   as it ends, so no zombie is left while the app runs. Its status is
+///   reported after its last output: the waiter waits up to 500 ms for the
+///   reader to reach the end, and as long as it takes while the reader is
+///   paused for room.
+/// - **Kill.** [`kill`](PtyHost::kill) hangs up on the program (SIGHUP, as
+///   a terminal closing does). One still running 1 s later has its whole
+///   process group killed with SIGKILL. On Windows the program's job
+///   object is closed, which ends the program and everything in the job
+///   at once. Once the program has been reaped, `kill` sends nothing: its
+///   id may name another process by then.
+/// - **Drop.** Calls `kill` and returns at once: nothing blocks the app's
+///   thread. On Windows the job object closes with it.
+/// - **[`end_all`](crate::end_all).** Kills every program still running,
+///   with its process group (job object), at once.
+/// - **The app exiting without `Drop` or `end_all`.** On Unix the kernel
+///   closes the PTY and hangs up on the program's session; a program that
+///   ignores SIGHUP, or a background job that left its group, lives on. On
+///   Windows the job object closes with the app, ending the whole tree.
+///
+/// `LocalPty` is `Send`, not `Sync`: build it on any thread, and drive it
+/// from one.
 pub struct LocalPty {
     command: Command,
     shared: Arc<Mutex<Output>>,
@@ -276,6 +468,18 @@ pub struct LocalPty {
     killer: Option<Box<dyn ChildKiller + Send + Sync>>,
     /// Hold at most this much unread output, then stop reading.
     backpressure: Option<usize>,
+}
+
+impl fmt::Debug for LocalPty {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let output = lock(&self.shared);
+        f.debug_struct("LocalPty")
+            .field("command", &self.command)
+            .field("started", &self.master.is_some())
+            .field("backpressure", &self.backpressure)
+            .field("status", &output.status)
+            .finish_non_exhaustive()
+    }
 }
 
 impl LocalPty {
@@ -318,6 +522,17 @@ impl LocalPty {
     }
 }
 
+/// The job object that ends `child` and what it starts, on Windows.
+#[cfg(windows)]
+fn job_for(child: &dyn portable_pty::Child) -> Option<win32job::Job> {
+    let handle = child.as_raw_handle()?;
+    let mut limits = win32job::ExtendedLimitInfo::new();
+    limits.limit_kill_on_job_close();
+    let job = win32job::Job::create_with_limit_info(&limits).ok()?;
+    job.assign_process(handle as isize).ok()?;
+    Some(job)
+}
+
 impl PtyHost for LocalPty {
     fn start(&mut self, columns: u16, rows: u16) -> io::Result<()> {
         if self.master.is_some() {
@@ -330,6 +545,16 @@ impl PtyHost for LocalPty {
             .slave
             .spawn_command(self.command.builder())
             .map_err(io::Error::other)?;
+        {
+            let mut output = lock(&self.shared);
+            output.leader = child.process_id();
+            #[cfg(windows)]
+            {
+                output.tree = job_for(child.as_ref());
+                output.killer = Some(child.clone_killer());
+            }
+        }
+        lock(&RUNNING).push(Arc::downgrade(&self.shared));
         // The child holds the only other end: its exit ends the output.
         drop(pty.slave);
         let mut reader = pty.master.try_clone_reader().map_err(io::Error::other)?;
@@ -376,24 +601,30 @@ impl PtyHost for LocalPty {
         });
 
         let shared = Arc::clone(&self.shared);
-        let leader = child.process_id();
         thread::spawn(move || {
             // Polled rather than waited for, so that a program still
             // running a moment after it was hung up on (one that ignores
             // SIGHUP) is killed: the waiter never waits for ever.
             let mut killed = false;
             let status = loop {
-                match child.try_wait() {
-                    Ok(Some(status)) => break ExitStatus::from(status),
-                    Ok(None) => {}
-                    Err(error) => break ExitStatus::with_signal(error.to_string()),
-                }
-                let hung_up = lock(&shared).hung_up;
-                if !killed && hung_up.is_some_and(|at| at.elapsed() >= KILL_GRACE) {
-                    if let Some(leader) = leader {
-                        kill_group(leader);
+                {
+                    // Reaped under the lock, and marked so in the same
+                    // step: `kill` and `end_all` never signal an id that
+                    // may have been reused.
+                    let mut output = lock(&shared);
+                    let reaped = match child.try_wait() {
+                        Ok(Some(status)) => Some(ExitStatus::from_pty(&status)),
+                        Ok(None) => None,
+                        Err(error) => Some(ExitStatus::with_wait_error(error.to_string())),
+                    };
+                    if let Some(status) = reaped {
+                        output.reaped = true;
+                        break status;
                     }
-                    killed = true;
+                    if !killed && output.hung_up.is_some_and(|at| at.elapsed() >= KILL_GRACE) {
+                        output.end_tree();
+                        killed = true;
+                    }
                 }
                 thread::sleep(WAIT_TURN);
             };
@@ -416,6 +647,7 @@ impl PtyHost for LocalPty {
                 thread::sleep(Duration::from_millis(10));
             }
             lock(&shared).status = Some(status);
+            lock(&RUNNING).retain(|running| !std::ptr::eq(running.as_ptr(), Arc::as_ptr(&shared)));
             notify(&shared);
         });
         Ok(())
@@ -481,23 +713,23 @@ impl PtyHost for LocalPty {
     }
 
     /// Hang up on the program (SIGHUP on Unix, as a terminal closing does;
-    /// on Windows it ends at once). One still running a second later, such
-    /// as one that ignores SIGHUP, is killed with SIGKILL, with everything
-    /// in its process group.
+    /// on Windows its job object is closed, ending it and what it started
+    /// at once). One still running a second later, such as one that
+    /// ignores SIGHUP, is killed with SIGKILL, with everything in its
+    /// process group. Nothing is sent once the program has been reaped.
     fn kill(&mut self) -> io::Result<()> {
-        {
-            let mut output = lock(&self.shared);
-            if output.status.is_some() {
-                return Ok(());
-            }
-            if self.killer.is_some() {
-                output.hung_up.get_or_insert_with(Instant::now);
-            }
+        let mut output = lock(&self.shared);
+        if output.reaped || output.status.is_some() {
+            return Ok(());
         }
-        match &mut self.killer {
-            Some(killer) => killer.kill(),
-            None => Ok(()),
-        }
+        let Some(killer) = &mut self.killer else {
+            return Ok(());
+        };
+        output.hung_up.get_or_insert_with(Instant::now);
+        #[cfg(windows)]
+        drop(output.tree.take());
+        // Under the lock: the waiter cannot reap the program in between.
+        killer.kill()
     }
 }
 
@@ -505,6 +737,8 @@ impl Drop for LocalPty {
     fn drop(&mut self) {
         lock(&self.shared).closed = true;
         let _ = self.kill();
+        #[cfg(windows)]
+        drop(lock(&self.shared).tree.take());
     }
 }
 
@@ -515,14 +749,15 @@ impl Drop for LocalPty {
 fn kill_group(leader: u32) {
     if let Ok(group) = libc::pid_t::try_from(leader) {
         // SAFETY: `killpg` takes plain integers. The leader has not been
-        // reaped (its waiter is the caller), so its id names its group.
+        // reaped (the caller holds the lock the waiter reaps under, and
+        // checked), so its id names its group.
         unsafe {
             libc::killpg(group, libc::SIGKILL);
         }
     }
 }
 
-/// On Windows the program ended when it was killed.
+/// On Windows the job object ends the tree.
 #[cfg(not(unix))]
 fn kill_group(_leader: u32) {}
 
@@ -591,6 +826,26 @@ pub struct ReplayHost {
     state: Arc<Mutex<Replay>>,
 }
 
+impl fmt::Debug for Replay {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Replay")
+            .field("started", &self.started)
+            .field("pending", &self.pending.len())
+            .field("written", &self.written.len())
+            .field("status", &self.status)
+            .field("killed", &self.killed)
+            .finish_non_exhaustive()
+    }
+}
+
+impl fmt::Debug for ReplayHost {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("ReplayHost")
+            .field(&*lock(&self.state))
+            .finish()
+    }
+}
+
 impl ReplayHost {
     /// A host with nothing to replay yet.
     pub fn new() -> ReplayHost {
@@ -624,6 +879,14 @@ impl ReplayHost {
 #[derive(Clone)]
 pub struct ReplayHandle {
     state: Arc<Mutex<Replay>>,
+}
+
+impl fmt::Debug for ReplayHandle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("ReplayHandle")
+            .field(&*lock(&self.state))
+            .finish()
+    }
 }
 
 impl ReplayHandle {
@@ -750,6 +1013,55 @@ impl PtyHost for ReplayHost {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A killer that counts its calls.
+    #[derive(Debug, Clone, Default)]
+    struct Counting(Arc<AtomicUsize>);
+
+    impl ChildKiller for Counting {
+        fn kill(&mut self) -> io::Result<()> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+
+        fn clone_killer(&self) -> Box<dyn ChildKiller + Send + Sync> {
+            Box::new(self.clone())
+        }
+    }
+
+    #[test]
+    fn a_reaped_program_is_never_signalled() {
+        // Reaped, its status not yet recorded (the waiter waits for the
+        // reader, which may wait for room): its id may name another
+        // process now, so `kill` sends nothing.
+        let calls = Counting::default();
+        let mut pty = LocalPty::new("x");
+        pty.killer = Some(Box::new(calls.clone()));
+        lock(&pty.shared).reaped = true;
+        lock(&pty.shared).leader = Some(u32::MAX);
+        pty.kill().unwrap();
+        assert_eq!(calls.0.load(Ordering::SeqCst), 0);
+        assert!(lock(&pty.shared).hung_up.is_none());
+        // `end_all` neither: its group is not killed.
+        lock(&pty.shared).end_tree();
+        // Not reaped: hung up on, once.
+        lock(&pty.shared).reaped = false;
+        lock(&pty.shared).leader = None;
+        pty.kill().unwrap();
+        assert_eq!(calls.0.load(Ordering::SeqCst), 1);
+        assert!(lock(&pty.shared).hung_up.is_some());
+        drop(pty);
+        assert_eq!(calls.0.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn a_failed_wait_is_not_a_signal() {
+        let status = ExitStatus::with_wait_error("gone");
+        assert_eq!(status.signal(), None);
+        assert_eq!(status.wait_error(), Some("gone"));
+        assert!(!status.success());
+        assert_eq!(status.to_string(), "could not be waited for: gone");
+    }
 
     #[test]
     fn backpressure_never_drops_output_past_the_legacy_limit() {

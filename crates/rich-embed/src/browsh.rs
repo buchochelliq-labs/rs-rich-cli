@@ -10,18 +10,19 @@
 //!
 //! Browsh is a program the user installs; nothing is downloaded. The
 //! engine starts it with a configuration of its own, in a temporary
-//! directory removed when the engine goes, that binds its server to
-//! `127.0.0.1` (Browsh's own default is every interface: anyone who could
-//! reach the machine could have it fetch pages); the user's own Browsh
-//! configuration is not read. To use that, start Browsh yourself and
+//! directory removed when the engine goes, that binds its server to a free
+//! port of `127.0.0.1` chosen for this engine (Browsh's own default is
+//! port 4333 on every interface: anyone who could reach the machine could
+//! have it fetch pages); the user's own Browsh configuration is not read.
+//! To use that, start Browsh yourself and
 //! [`connect`](BrowshEngine::connect).
 
 use std::io::{self, Read, Write};
-use std::net::TcpStream;
+use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -31,8 +32,8 @@ use rich_intuituive::interact::{KeyCode, MouseKind};
 use crate::host::Notify;
 use crate::web::{PageState, WebEngine, WebFrame, WebInput};
 
-/// Where Browsh's HTTP server listens unless told otherwise.
-pub const DEFAULT_SERVER: &str = "127.0.0.1:4333";
+/// The largest answer read from Browsh: a larger page is an error.
+pub(crate) const MAX_PAGE: usize = 16 * 1024 * 1024;
 /// How long a page may take, including Browsh starting its browser.
 const FETCH_TIMEOUT: Duration = Duration::from_secs(90);
 /// The variable Browsh finds its configuration directory by, and where in
@@ -44,11 +45,53 @@ const CONFIG_HOME: (&str, &str) = if cfg!(windows) {
 } else {
     ("XDG_CONFIG_HOME", "browsh")
 };
-/// The engine's configuration for Browsh: its HTTP server on this
-/// computer only. Browsh reads its sample configuration first, so the rest
-/// keeps Browsh's defaults.
-const CONFIG: &str = "# Written by rs-rich-embed's BrowshEngine.\n\
-                      [http-server]\nport = 4333\nbind = \"127.0.0.1\"\n";
+/// The engine's configuration for Browsh: its HTTP server on `port` of
+/// this computer only. Browsh reads its sample configuration first, so the
+/// rest keeps Browsh's defaults.
+fn config(port: u16) -> String {
+    format!(
+        "# Written by rs-rich-embed's BrowshEngine.\n\
+         [http-server]\nport = {port}\nbind = \"127.0.0.1\"\n"
+    )
+}
+
+/// A port of `127.0.0.1` free now, for Browsh's server.
+fn free_port() -> io::Result<u16> {
+    Ok(TcpListener::bind(("127.0.0.1", 0))?.local_addr()?.port())
+}
+
+/// The Browsh an engine started: its process and its configuration, so
+/// that [`end_all`](crate::end_all) can end it too.
+#[derive(Default)]
+struct Server {
+    child: Option<Child>,
+    config: Option<PathBuf>,
+}
+
+impl Server {
+    /// End Browsh and its group, reap it, and remove its configuration.
+    fn end(&mut self) {
+        if let Some(mut child) = self.child.take() {
+            kill_group(&child);
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        if let Some(config) = self.config.take() {
+            let _ = std::fs::remove_dir_all(config);
+        }
+    }
+}
+
+/// Every Browsh an engine started and has not ended.
+static RUNNING: Mutex<Vec<Weak<Mutex<Server>>>> = Mutex::new(Vec::new());
+
+/// End every Browsh an engine started: [`end_all`](crate::end_all)'s part.
+pub(crate) fn end_all() {
+    let all = std::mem::take(&mut *RUNNING.lock().unwrap_or_else(PoisonError::into_inner));
+    for server in all.iter().filter_map(Weak::upgrade) {
+        server.lock().unwrap_or_else(PoisonError::into_inner).end();
+    }
+}
 
 #[derive(Default)]
 struct Shared {
@@ -64,13 +107,36 @@ fn lock(shared: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
 }
 
 /// Pages as text from Browsh's HTTP server mode.
+///
+/// # Trust model
+///
+/// The engine starts Browsh with its HTTP server on a free port of
+/// `127.0.0.1`, chosen for this engine. Browsh's server has no
+/// authentication: while it runs, other programs and other users on this
+/// machine can reach that port and have Browsh fetch pages as this user.
+/// On Linux, before each page, the engine checks that the port is held by
+/// this user, and asks nothing of a port another user holds. Use it on a
+/// machine you do not share. An address goes to Browsh as it is: any
+/// scheme Browsh's Firefox takes, `file:` included, so it is the app's to
+/// trust ([`WebEngine::open`]).
+///
+/// # Lifecycle and limits
+///
+/// Browsh starts at the first page, in a process group of its own on Unix
+/// with the Firefox it starts. Dropping the engine, or
+/// [`end_all`](crate::end_all), ends the group (SIGKILL), reaps Browsh and
+/// removes its configuration. A page's answer is read up to 16 MiB; a
+/// larger one is an error.
+///
+/// `BrowshEngine` is `Send`, not `Sync`.
 pub struct BrowshEngine {
     server: String,
     /// The program to start the server with; `None`: one is running.
     program: Option<String>,
-    child: Option<Child>,
-    /// The temporary configuration directory the server was started with.
-    config: Option<PathBuf>,
+    /// The Browsh this engine started, if it started one.
+    running: Arc<Mutex<Server>>,
+    /// The engine chose the port, and checks who listens on it.
+    own_port: bool,
     shared: Arc<Mutex<Shared>>,
     lines: Vec<String>,
     scroll: usize,
@@ -81,6 +147,22 @@ pub struct BrowshEngine {
     error: Option<String>,
     /// The view needs a new frame.
     dirty: bool,
+    /// Driven from one thread: `Send`, not `Sync`.
+    _not_sync: std::marker::PhantomData<std::cell::Cell<()>>,
+}
+
+impl std::fmt::Debug for BrowshEngine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BrowshEngine")
+            .field("server", &self.server)
+            .field("program", &self.program)
+            .field("size", &self.size)
+            .field("history", &self.history)
+            .field("at", &self.at)
+            .field("loading", &self.loading)
+            .field("error", &self.error)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Default for BrowshEngine {
@@ -91,15 +173,15 @@ impl Default for BrowshEngine {
 
 impl BrowshEngine {
     /// Start `browsh --http-server-mode` (from `PATH`) with the first
-    /// page, and ask it at [`DEFAULT_SERVER`]. It is started with the
-    /// engine's own configuration, which binds it to `127.0.0.1` only, and
-    /// ended, with the Firefox it started, when the engine goes.
+    /// page. It is started with the engine's own configuration, which binds
+    /// it to a free port of `127.0.0.1` only, and ended, with the Firefox it
+    /// started, when the engine goes.
     pub fn new() -> BrowshEngine {
         BrowshEngine {
-            server: DEFAULT_SERVER.to_string(),
+            server: String::new(),
             program: Some("browsh".to_string()),
-            child: None,
-            config: None,
+            running: Arc::default(),
+            own_port: false,
             shared: Arc::default(),
             lines: Vec::new(),
             scroll: 0,
@@ -109,6 +191,7 @@ impl BrowshEngine {
             loading: false,
             error: None,
             dirty: false,
+            _not_sync: std::marker::PhantomData,
         }
     }
 
@@ -132,13 +215,14 @@ impl BrowshEngine {
         let Some(program) = &self.program else {
             return Ok(());
         };
-        if self.child.is_some() {
+        if lock_server(&self.running).child.is_some() {
             return Ok(());
         }
         // Its address is Browsh's own setting (`http-server` in its
-        // config): the engine's own config says 127.0.0.1:4333. For
-        // another, start it yourself and `connect`.
-        let config = temporary_config()?;
+        // config): the engine's own config says a free port of 127.0.0.1.
+        // For another, start it yourself and `connect`.
+        let port = free_port()?;
+        let config = temporary_config(port)?;
         let mut command = Command::new(program);
         command
             .arg("--http-server-mode")
@@ -156,8 +240,17 @@ impl BrowshEngine {
                 format!("could not start {program} (install Browsh, or connect to a running server): {error}"),
             )
         })?;
-        self.child = Some(child);
-        self.config = Some(config);
+        {
+            let mut running = lock_server(&self.running);
+            running.child = Some(child);
+            running.config = Some(config);
+        }
+        RUNNING
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(Arc::downgrade(&self.running));
+        self.server = format!("127.0.0.1:{port}");
+        self.own_port = true;
         Ok(())
     }
 
@@ -180,8 +273,9 @@ impl BrowshEngine {
         };
         let shared = Arc::clone(&self.shared);
         let server = self.server.clone();
+        let own_port = self.own_port;
         thread::spawn(move || {
-            let result = fetch_page(&server, &url);
+            let result = fetch_page(&server, &url, own_port);
             let notify = {
                 let mut shared = lock(&shared);
                 if shared.generation != generation {
@@ -209,15 +303,16 @@ impl BrowshEngine {
 
 impl Drop for BrowshEngine {
     fn drop(&mut self) {
-        if let Some(mut child) = self.child.take() {
-            kill_group(&child);
-            let _ = child.kill();
-            let _ = child.wait();
-        }
-        if let Some(config) = &self.config {
-            let _ = std::fs::remove_dir_all(config);
-        }
+        RUNNING
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|running| !std::ptr::eq(running.as_ptr(), Arc::as_ptr(&self.running)));
+        lock_server(&self.running).end();
     }
+}
+
+fn lock_server(server: &Mutex<Server>) -> MutexGuard<'_, Server> {
+    server.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Kill the process group Browsh leads (it and the Firefox it started),
@@ -238,9 +333,9 @@ fn kill_group(child: &Child) {
 #[cfg(not(unix))]
 fn kill_group(_child: &Child) {}
 
-/// A new directory holding the engine's configuration for Browsh, to set
-/// as its configuration home.
-fn temporary_config() -> io::Result<PathBuf> {
+/// A new directory holding the engine's configuration for Browsh (its
+/// server on `port`), to set as its configuration home.
+fn temporary_config(port: u16) -> io::Result<PathBuf> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -258,7 +353,7 @@ fn temporary_config() -> io::Result<PathBuf> {
         std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
         match builder.create(&dir) {
             Ok(()) => {
-                let written = write_config(&dir);
+                let written = write_config(&dir, port);
                 if written.is_err() {
                     let _ = std::fs::remove_dir_all(&dir);
                 }
@@ -270,10 +365,10 @@ fn temporary_config() -> io::Result<PathBuf> {
     }
 }
 
-fn write_config(home: &Path) -> io::Result<()> {
+fn write_config(home: &Path, port: u16) -> io::Result<()> {
     let dir = home.join(CONFIG_HOME.1);
     std::fs::create_dir_all(&dir)?;
-    std::fs::write(dir.join("config.toml"), CONFIG)
+    std::fs::write(dir.join("config.toml"), config(port))
 }
 
 /// The request for `url`: the page as plain text. Spaces and control
@@ -294,10 +389,20 @@ pub(crate) fn request(server: &str, url: &str) -> String {
     format!("GET /{target} HTTP/1.0\r\nHost: {server}\r\nX-Browsh-Raw-Mode: PLAIN\r\n\r\n")
 }
 
-/// Ask the server for `url`, retrying while it starts.
-fn fetch_page(server: &str, url: &str) -> Result<String, String> {
+/// Ask the server for `url`, retrying while it starts. With `own_port`
+/// (the engine started Browsh on a port it chose), a port another user
+/// holds is never asked (Linux).
+fn fetch_page(server: &str, url: &str, own_port: bool) -> Result<String, String> {
     let start = Instant::now();
     let mut stream = loop {
+        if own_port
+            && let Some(uid) = listener_owner(server)
+            && uid != crate::effective_uid()
+        {
+            return Err(format!(
+                "another user's program listens at {server}: not asking it for the page"
+            ));
+        }
         match TcpStream::connect(server) {
             Ok(stream) => break stream,
             Err(error) if start.elapsed() > FETCH_TIMEOUT => {
@@ -310,11 +415,52 @@ fn fetch_page(server: &str, url: &str) -> Result<String, String> {
     stream
         .write_all(request(server, url).as_bytes())
         .map_err(|error| error.to_string())?;
+    let response = read_capped(&mut stream, MAX_PAGE)?;
+    parse_response(&response)
+}
+
+/// All of `read`, if it is at most `cap` bytes.
+pub(crate) fn read_capped(read: &mut impl Read, cap: usize) -> Result<Vec<u8>, String> {
     let mut response = Vec::new();
-    stream
+    read.take(cap as u64 + 1)
         .read_to_end(&mut response)
         .map_err(|error| error.to_string())?;
-    parse_response(&response)
+    if response.len() > cap {
+        return Err(format!(
+            "Browsh's answer is over {} MiB",
+            cap / (1024 * 1024)
+        ));
+    }
+    Ok(response)
+}
+
+/// The user whose socket listens at `server` (`127.0.0.1:port`), read
+/// from `/proc/net/tcp` on Linux; `None` elsewhere, or when none does.
+#[cfg(target_os = "linux")]
+fn listener_owner(server: &str) -> Option<u32> {
+    let port: u16 = server.rsplit_once(':')?.1.parse().ok()?;
+    let table = std::fs::read_to_string("/proc/net/tcp").ok()?;
+    listener_owner_in(&table, port)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn listener_owner(_server: &str) -> Option<u32> {
+    None
+}
+
+/// [`listener_owner`] over the text of `/proc/net/tcp`: the owner of the
+/// socket in state `0A` (listening) on a loopback or any address at `port`.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) fn listener_owner_in(table: &str, port: u16) -> Option<u32> {
+    table.lines().skip(1).find_map(|line| {
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        let (local, state, uid) = (fields.get(1)?, fields.get(3)?, fields.get(7)?);
+        let (address, at) = local.split_once(':')?;
+        let at = u16::from_str_radix(at, 16).ok()?;
+        let raw = u32::from_str_radix(address, 16).ok()?;
+        let loopback = raw == 0 || raw.to_le_bytes()[0] == 127 || raw.to_be_bytes()[0] == 127;
+        (*state == "0A" && at == port && loopback).then(|| uid.parse().ok())?
+    })
 }
 
 /// The body of an HTTP response, or why there is none.
@@ -521,6 +667,38 @@ mod tests {
             "Browsh answered 500: no browser"
         );
         assert!(parse_response(b"garbage").is_err());
+    }
+
+    #[test]
+    fn answers_are_read_up_to_a_cap() {
+        let mut small = &b"HTTP/1.0 200 OK\r\n\r\nhi"[..];
+        assert!(read_capped(&mut small, 64).is_ok());
+        let mut big = io::repeat(b'x').take(65);
+        assert_eq!(
+            read_capped(&mut big, 64).unwrap_err(),
+            "Browsh's answer is over 0 MiB"
+        );
+        // An endless answer stops at the cap too.
+        assert!(read_capped(&mut io::repeat(b'x'), 1024).is_err());
+    }
+
+    #[test]
+    fn each_engine_gets_a_port_of_its_own() {
+        let config = config(40_123);
+        assert!(config.contains("port = 40123"), "{config}");
+        assert!(config.contains("bind = \"127.0.0.1\""), "{config}");
+        assert_ne!(free_port().unwrap(), 0);
+    }
+
+    #[test]
+    fn the_listener_of_a_port_is_read_from_the_kernels_table() {
+        let table = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid\n\
+                     0: 0100007F:10E1 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1001\n\
+                     1: 0100007F:1F90 0100007F:9C40 01 00000000:00000000 00:00000000 00000000  1000\n";
+        assert_eq!(listener_owner_in(table, 4321), Some(1001));
+        // Connected, not listening.
+        assert_eq!(listener_owner_in(table, 8080), None);
+        assert_eq!(listener_owner_in(table, 1), None);
     }
 
     #[test]

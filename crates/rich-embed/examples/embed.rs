@@ -11,7 +11,7 @@
 //! w3m is not part of this crate: install it (`apt install w3m`,
 //! `brew install w3m`) or name another browser in `RICH_EMBED_BROWSER`.
 
-use rich_embed::{BROWSER_VARIABLE, ProgramEngine, terminal, web_view_with};
+use rich_embed::{ProgramEngine, terminal, web_view_with};
 use rich_intuituive as intuituive;
 
 use intuituive::prelude::*;
@@ -22,7 +22,7 @@ fn main() -> std::io::Result<()> {
         .unwrap_or_else(|| "https://example.com".to_string());
     let shell = std::env::var("SHELL").unwrap_or_else(|_| "sh".to_string());
     App::new(move || {
-        let browser = match std::env::var_os(BROWSER_VARIABLE) {
+        let browser = match std::env::var_os(ProgramEngine::BROWSER_VARIABLE) {
             Some(_) => ProgramEngine::detect(),
             None => ProgramEngine::new("w3m"),
         };

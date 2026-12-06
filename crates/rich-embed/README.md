@@ -16,6 +16,7 @@ rather than a port.
   the address, title, loading state, back and forward as signals.
 
 ```rust,no_run
+# extern crate rich_intuituive as intuituive;
 use intuituive::prelude::*;
 use rich_embed::{terminal, web_view_with, ProgramEngine};
 
@@ -27,7 +28,10 @@ fn main() -> std::io::Result<()> {
             page.node().panel("web"),
         ])
     })
-    .run()
+    .run()?;
+    // On the way out, end whatever is still running.
+    rich_embed::end_all();
+    Ok(())
 }
 ```
 
@@ -42,12 +46,22 @@ Each sits on a trait an app can implement itself:
     Browsh, Chawan, w3m) run in a pane;
   - `ChromeEngine` (feature `chrome`): a headless Chrome or Chromium you
     install, over the DevTools protocol (a pipe on Linux and macOS, no
-    port; a `127.0.0.1` port on Windows), sandbox on, temporary private
-    profile, downloads off;
+    port; a `127.0.0.1` port on Windows, only when the app allows it),
+    sandbox on, switches from an allow-list, temporary private profile,
+    downloads off;
   - `BrowshEngine` (feature `browsh`): Browsh's HTTP mode, a page as text,
-    its server bound to `127.0.0.1`.
+    its server on a free port of `127.0.0.1` chosen for each engine.
 
 No browser ships with this crate, and none is downloaded.
+
+| feature | default | what it adds | what it pulls in |
+|---|---|---|---|
+| `chrome` | | `ChromeEngine`, `DevTools` and their types | tungstenite, serde_json, image (JPEG only); command-fds on Unix |
+| `browsh` | | `BrowshEngine` | nothing |
+
+The crate docs hold what is promised: the processes' lifecycle, what the
+pane forwards to the terminal and to the program, the trust model, the
+limits, and which dependencies are public.
 
 See [the guide](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/guide/intuituive/embed.md).
 MIT licensed.
