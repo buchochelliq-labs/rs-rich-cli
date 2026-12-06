@@ -1,0 +1,3812 @@
+== access.tape
+size 90x24
+title Some("intuiTUIve · text mode and linear mode")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+11: TypingDelay(40ms)
+12: Hide
+13: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/access\" bin/access")
+14: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+15: Key { key: Enter, count: 1 }
+16: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+17: Show
+18: Type("access --accessible")
+19: Key { key: Enter, count: 1 }
+20: Wait { pattern: Pattern::regex("q quits"), timeout: None }
+21: Sleep(800ms)
+22: Key { key: Tab, count: 1 }
+23: Sleep(400ms)
+24: Key { key: Right, count: 1 }
+25: Wait { pattern: Pattern::regex("main\\.rs"), timeout: None }
+26: Sleep(400ms)
+27: Key { key: Down, count: 1 }
+28: Sleep(600ms)
+29: Screenshot("text-mode")
+30: Type("q")
+31: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+32: Hide
+33: Type("clear")
+34: Key { key: Enter, count: 1 }
+35: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+36: Show
+37: Type("access --linear")
+38: Key { key: Enter, count: 1 }
+39: Wait { pattern: Pattern::regex("q quits"), timeout: None }
+40: Sleep(800ms)
+41: Key { key: Tab, count: 1 }
+42: Wait { pattern: Pattern::regex("→ Folders"), timeout: None }
+43: Sleep(400ms)
+44: Key { key: Right, count: 1 }
+45: Wait { pattern: Pattern::regex("expanded"), timeout: None }
+46: Sleep(400ms)
+47: Key { key: Down, count: 1 }
+48: Wait { pattern: Pattern::regex("main\\.rs, selected"), timeout: None }
+49: Sleep(400ms)
+50: Type("s")
+51: Wait { pattern: Pattern::regex("Saved"), timeout: None }
+52: Sleep(600ms)
+53: Screenshot("linear")
+54: Type("q")
+55: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== align.tape
+size 72x18
+title Some("intuiTUIve · flex alignment")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+8: TypingDelay(40ms)
+9: Hide
+10: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/align\" bin/align")
+11: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+12: Key { key: Enter, count: 1 }
+13: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+14: Show
+15: Type("align")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("items Stretch"), timeout: None }
+18: Sleep(800ms)
+19: Screenshot("stretch")
+20: Type("aa")
+21: Wait { pattern: Pattern::regex("items Center"), timeout: None }
+22: Sleep(800ms)
+23: Screenshot("center")
+24: Type("jjj")
+25: Wait { pattern: Pattern::regex("justify SpaceBetween"), timeout: None }
+26: Sleep(800ms)
+27: Screenshot("between")
+28: Type("++w")
+29: Wait { pattern: Pattern::regex("wrap true"), timeout: None }
+30: Sleep(800ms)
+31: Screenshot("wrap")
+32: Type("cc")
+33: Wait { pattern: Pattern::regex("lines Center"), timeout: None }
+34: Sleep(800ms)
+35: Screenshot("lines")
+36: Type("q")
+37: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== answer.tape
+size 72x24
+title Some("answer · streaming Markdown on intuiTUIve")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+8: TypingDelay(40ms)
+9: Hide
+10: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/answer\" bin/answer")
+11: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+12: Key { key: Enter, count: 1 }
+13: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+14: Show
+15: Type("answer")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("Space for the next"), timeout: None }
+18: Key { key: Space, count: 1 }
+19: Key { key: Space, count: 1 }
+20: Key { key: Space, count: 1 }
+21: Wait { pattern: Pattern::regex("Keep its comments"), timeout: None }
+22: Sleep(300ms)
+23: Screenshot("list")
+24: Key { key: Space, count: 1 }
+25: Key { key: Space, count: 1 }
+26: Wait { pattern: Pattern::regex("3 of|5 of"), timeout: None }
+27: Sleep(300ms)
+28: Screenshot("code")
+29: Key { key: Space, count: 1 }
+30: Wait { pattern: Pattern::regex("Space for the next"), timeout: None }
+31: Key { key: Space, count: 1 }
+32: Wait { pattern: Pattern::regex("done"), timeout: None }
+33: Sleep(300ms)
+34: Screenshot("done")
+35: Key { key: Tab, count: 1 }
+36: Key { key: Enter, count: 1 }
+37: Wait { pattern: Pattern::regex("link: "), timeout: None }
+38: Sleep(300ms)
+39: Screenshot("link")
+40: Key { key: Ctrl('Q'), count: 1 }
+== approve.tape
+size 110x22
+title Some("rich approve · review a queue")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+6: TypingDelay(45ms)
+7: Hide
+8: Exec("cp $REPO/docs/tapes/fixtures/approve/requests.jsonl .")
+9: Type("clear")
+10: Key { key: Enter, count: 1 }
+11: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+12: Show
+13: Type("rich approve --header Requests --require-reason < requests.jsonl > decisions.jsonl")
+14: Key { key: Enter, count: 1 }
+15: Wait { pattern: Pattern::regex("0\\/5 decided"), timeout: None }
+16: Sleep(500ms)
+17: Screenshot("queue")
+18: Type("a")
+19: Wait { pattern: Pattern::regex("1\\/5 decided"), timeout: None }
+20: Type("r")
+21: Wait { pattern: Pattern::regex("Reason to reject"), timeout: None }
+22: Type("needs a migration plan")
+23: Sleep(300ms)
+24: Screenshot("reason")
+25: Key { key: Enter, count: 1 }
+26: Wait { pattern: Pattern::regex("2\\/5 decided"), timeout: None }
+27: Key { key: Ctrl('A'), count: 1 }
+28: Wait { pattern: Pattern::regex("3 marked"), timeout: None }
+29: Sleep(500ms)
+30: Screenshot("marked")
+31: Type("a")
+32: Wait { pattern: Pattern::regex("5\\/5 decided"), timeout: None }
+33: Sleep(500ms)
+34: Screenshot("decided")
+35: Key { key: Enter, count: 1 }
+36: Wait { pattern: Pattern::regex("4 approved · 1 rejected"), timeout: None }
+37: Type("cat decisions.jsonl")
+38: Key { key: Enter, count: 1 }
+39: Wait { pattern: Pattern::regex("needs a migration plan"), timeout: None }
+40: Sleep(500ms)
+41: Screenshot("output")
+== apps.tape
+size 100x32
+title Some("apps · ratatui's smaller apps on intuiTUIve")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+9: TypingDelay(40ms)
+10: Hide
+11: Exec("mkdir -p bin && for app in colors canvas form calendar; do ln -sf \"$(dirname \"$(command -v rich)\")/examples/$app\" bin/$app; done")
+12: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+13: Key { key: Enter, count: 1 }
+14: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+15: Show
+18: Type("colors")
+19: Key { key: Enter, count: 1 }
+20: Wait { pattern: Pattern::regex("bright_magenta"), timeout: None }
+21: Sleep(1.5s)
+22: Key { key: Right, count: 1 }
+23: Wait { pattern: Pattern::regex("the greys"), timeout: None }
+24: Sleep(1.5s)
+25: Type("4")
+26: Wait { pattern: Pattern::regex("Crossed out"), timeout: None }
+27: Sleep(1.5s)
+28: Key { key: Right, count: 1 }
+29: Wait { pattern: Pattern::regex("fuchsia"), timeout: None }
+30: Sleep(1.5s)
+31: Type("q")
+32: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+33: Type("colors --frozen")
+34: Key { key: Enter, count: 1 }
+35: Wait { pattern: Pattern::regex("bright_magenta"), timeout: None }
+36: Sleep(300ms)
+37: Screenshot("colors-named")
+38: Type("3")
+39: Wait { pattern: Pattern::regex("stopped"), timeout: None }
+40: Sleep(300ms)
+41: Screenshot("colors-rgb")
+42: Type("q")
+43: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+46: Type("canvas")
+47: Key { key: Enter, count: 1 }
+48: Wait { pattern: Pattern::regex("You are here"), timeout: None }
+49: Sleep(2s)
+50: Type("l")
+51: Type("l")
+52: Type("k")
+53: Sleep(1s)
+54: Key { key: Enter, count: 1 }
+55: Sleep(800ms)
+56: Key { key: Enter, count: 1 }
+57: Sleep(800ms)
+58: Key { key: Enter, count: 1 }
+59: Sleep(800ms)
+60: Key { key: Enter, count: 1 }
+61: Sleep(800ms)
+62: Type("q")
+63: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+64: Type("canvas --frozen")
+65: Key { key: Enter, count: 1 }
+66: Wait { pattern: Pattern::regex("You are here"), timeout: None }
+67: Sleep(300ms)
+68: Screenshot("canvas")
+69: Type("q")
+70: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+74: Type("form")
+75: Key { key: Enter, count: 1 }
+76: Wait { pattern: Pattern::regex("First name"), timeout: None }
+77: Type("Ada1")
+78: Sleep(1s)
+79: Screenshot("form-error")
+80: Key { key: Backspace, count: 1 }
+81: Key { key: Tab, count: 1 }
+82: Type("Lovelace")
+83: Key { key: Tab, count: 1 }
+84: Type("36")
+85: Sleep(1s)
+86: Key { key: Enter, count: 1 }
+87: Wait { pattern: Pattern::regex("36 years old"), timeout: None }
+88: Sleep(1.5s)
+91: Type("calendar --today 2026-10-17")
+92: Key { key: Enter, count: 1 }
+93: Wait { pattern: Pattern::regex("December 2026"), timeout: None }
+94: Sleep(1.5s)
+95: Type("l")
+96: Type("l")
+97: Type("j")
+98: Sleep(1s)
+99: Type("s")
+100: Sleep(1s)
+101: Type("s")
+102: Sleep(1s)
+103: Screenshot("calendar")
+104: Type("s")
+105: Sleep(1s)
+106: Type("s")
+107: Sleep(1s)
+108: Type("s")
+109: Sleep(1s)
+110: Type("q")
+111: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== asset.tape
+size 100x20
+title Some("rich asset · emoji, boxes and spinners")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+5: TypingDelay(45ms)
+6: Type("icon=$(rich asset)")
+7: Key { key: Enter, count: 1 }
+8: Wait { pattern: Pattern::regex("enter pick"), timeout: None }
+9: Type("rocket")
+10: Wait { pattern: Pattern::regex("rocket"), timeout: None }
+11: Sleep(500ms)
+12: Screenshot("emoji")
+13: Key { key: Enter, count: 1 }
+14: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+15: Hide
+16: Type("clear")
+17: Key { key: Enter, count: 1 }
+18: Show
+19: Type("style=$(rich asset --kind box)")
+20: Key { key: Enter, count: 1 }
+21: Wait { pattern: Pattern::regex("enter pick"), timeout: None }
+22: Type("heavy")
+23: Wait { pattern: Pattern::regex("heavy_head"), timeout: None }
+24: Sleep(500ms)
+25: Screenshot("box")
+26: Key { key: Enter, count: 1 }
+27: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+28: Type("rich --print \"$icon Launch day\" --panel \"$style\"")
+29: Key { key: Enter, count: 1 }
+30: Wait { pattern: Pattern::regex("Launch day"), timeout: None }
+31: Sleep(500ms)
+32: Screenshot("answer")
+== banner.tape
+size 100x30
+title Some("rich banner · FIGlet banners")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+9: TypingDelay(40ms)
+10: Type("rich banner --gradient rainbow --align center 'rs-rich'")
+11: Key { key: Enter, count: 1 }
+12: Wait { pattern: Pattern::regex("\\|_\\|"), timeout: None }
+13: Sleep(500ms)
+14: Screenshot("gradient")
+15: Type("clear")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+18: Type("rich banner --gradient sunset --direction vertical --style bold 0.0.19")
+19: Key { key: Enter, count: 1 }
+20: Wait { pattern: Pattern::regex("\\|_\\|"), timeout: None }
+21: Sleep(500ms)
+22: Screenshot("vertical")
+23: Type("clear")
+24: Key { key: Enter, count: 1 }
+25: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+26: Type("rich banner -w 30 --fit plain 'Too wide to draw'")
+27: Key { key: Enter, count: 1 }
+28: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+29: Type("rich shell status --exit 101 --duration 4.2 --command 'cargo test'")
+30: Key { key: Enter, count: 1 }
+31: Wait { pattern: Pattern::regex("error \\$ cargo test"), timeout: None }
+32: Sleep(500ms)
+33: Screenshot("fit-and-status")
+34: Type("clear")
+35: Key { key: Enter, count: 1 }
+36: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+37: Type("rich banner --wave --specks --seed 7 'rs-rich'")
+38: Key { key: Enter, count: 1 }
+39: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+40: Sleep(500ms)
+41: Screenshot("animated")
+== blocks.tape
+size 80x30
+title Some("blocks · rata-tetris on intuiTUIve")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs [Output { format: Gif, path: None }, Output { format: Png, path: None }, Output { format: Svg, path: None }]
+video fps=None kitty=false repeat=None audio=false
+11: TypingDelay(40ms)
+13: Hide
+14: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/blocks\" bin/blocks")
+15: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+18: Show
+19: Type("blocks --seed 7 --no-score-file")
+20: Key { key: Enter, count: 1 }
+21: Wait { pattern: Pattern::regex("start: space"), timeout: None }
+22: Sleep(1.5s)
+23: Screenshot("title")
+24: Key { key: Space, count: 1 }
+25: Wait { pattern: Pattern::regex("STATISTICS"), timeout: None }
+26: Sleep(500ms)
+27: Key { key: Up, count: 1 }
+28: Sleep(400ms)
+29: Key { key: Left, count: 3 }
+30: Sleep(300ms)
+31: Key { key: Up, count: 1 }
+32: Sleep(400ms)
+33: Key { key: Right, count: 3 }
+34: Sleep(300ms)
+35: Key { key: Up, count: 1 }
+36: Sleep(400ms)
+37: Key { key: PageDown, count: 1 }
+38: Sleep(300ms)
+39: Key { key: Left, count: 1 }
+40: Sleep(300ms)
+41: Key { key: Up, count: 1 }
+42: Sleep(400ms)
+43: Type("c")
+44: Sleep(150ms)
+45: Screenshot("playing")
+46: Key { key: Space, count: 1 }
+47: Sleep(500ms)
+48: Screenshot("paused")
+49: Key { key: Space, count: 1 }
+50: Sleep(300ms)
+51: Key { key: Up, count: 30 }
+52: Wait { pattern: Pattern::regex("You scored"), timeout: None }
+53: Sleep(1s)
+54: Screenshot("game-over")
+55: Type("q")
+56: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== board.tape
+size 104x18
+title Some("intuiTUIve · a lazy tree, tooltips and drag-and-drop")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+10: TypingDelay(40ms)
+11: Hide
+12: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/board\" bin/board")
+13: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+14: Key { key: Enter, count: 1 }
+15: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+16: Show
+17: Type("board")
+18: Key { key: Enter, count: 1 }
+19: Wait { pattern: Pattern::regex("Past sprints"), timeout: None }
+20: Sleep(800ms)
+21: Key { key: Right, count: 1 }
+22: Wait { pattern: Pattern::regex("loading…"), timeout: None }
+23: Screenshot("loading")
+24: Wait { pattern: Pattern::regex("Gift cards"), timeout: None }
+25: Sleep(600ms)
+26: Key { key: Down, count: 5 }
+27: Wait { pattern: Pattern::regex("tree: Sprint 39"), timeout: None }
+28: Key { key: Right, count: 1 }
+29: Wait { pattern: Pattern::regex("archive offline"), timeout: None }
+30: Sleep(600ms)
+31: Screenshot("lazy")
+32: Mouse(Mouse { action: Move, at: (58, 1), count: 1 })
+33: Wait { pattern: Pattern::regex("Seen when the cart"), timeout: None }
+34: Sleep(600ms)
+35: Screenshot("tooltip")
+36: Mouse(Mouse { action: Drag { to: (88, 5) }, at: (58, 1), count: 1 })
+37: Wait { pattern: Pattern::regex("moved to Done"), timeout: None }
+38: Sleep(600ms)
+39: Screenshot("dropped")
+40: Type("q")
+41: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== chart.tape
+size 100x28
+title Some("rich chart · data to charts")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+5: TypingDelay(40ms)
+6: Write { path: "sales.csv", content: "month,api,web\nJan,30,12\nFeb,42,18\nMar,35,25\nApr,51,22\nMay,48,31\nJun,57,29\n" }
+7: Type("rich chart sales.csv --kind bar --y api --width 60")
+8: Key { key: Enter, count: 1 }
+9: Wait { pattern: Pattern::text("Jun"), timeout: None }
+10: Sleep(1s)
+11: Screenshot("bars")
+12: Hide
+13: Type("clear")
+14: Key { key: Enter, count: 1 }
+15: Show
+16: Type("rich chart sales.csv --width 70")
+17: Key { key: Enter, count: 1 }
+18: Wait { pattern: Pattern::regex("api\\s+\\S web"), timeout: None }
+19: Sleep(1s)
+20: Screenshot("lines")
+21: Hide
+22: Type("clear")
+23: Key { key: Enter, count: 1 }
+24: Show
+25: Type("printf '3 1 4 1 5 9 2 6 5 3 5 8 9 7 9' | rich chart --kind spark")
+26: Key { key: Enter, count: 1 }
+27: Wait { pattern: Pattern::regex("█"), timeout: None }
+28: Type("rich chart sales.csv --kind heatmap")
+29: Key { key: Enter, count: 1 }
+30: Wait { pattern: Pattern::regex("\\] 57"), timeout: None }
+31: Type("rich chart sales.csv --y mobile")
+32: Key { key: Enter, count: 1 }
+33: Wait { pattern: Pattern::regex("no column \"mobile\""), timeout: None }
+34: Sleep(1.5s)
+35: Screenshot("pipe")
+== charts.tape
+size 100x30
+title Some("charts · ratatui's chart examples on intuiTUIve")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+6: TypingDelay(40ms)
+7: Hide
+8: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/charts\" bin/charts")
+9: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+10: Key { key: Enter, count: 1 }
+11: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+12: Show
+13: Type("charts")
+14: Key { key: Enter, count: 1 }
+15: Wait { pattern: Pattern::regex("Percentage"), timeout: None }
+16: Sleep(3s)
+17: Type("5")
+18: Wait { pattern: Pattern::regex("A moving window"), timeout: None }
+19: Sleep(3s)
+20: Type("6")
+21: Wait { pattern: Pattern::regex("You are here"), timeout: None }
+22: Sleep(1s)
+23: Type("m")
+24: Sleep(800ms)
+25: Type("m")
+26: Sleep(800ms)
+27: Type("q")
+28: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+29: Type("charts --frozen")
+30: Key { key: Enter, count: 1 }
+31: Wait { pattern: Pattern::regex("42%"), timeout: None }
+32: Sleep(300ms)
+33: Screenshot("gauge")
+34: Key { key: Right, count: 1 }
+35: Wait { pattern: Pattern::regex("Left to right"), timeout: None }
+36: Sleep(300ms)
+37: Screenshot("sparkline")
+38: Key { key: Right, count: 1 }
+39: Wait { pattern: Pattern::regex("Weather"), timeout: None }
+40: Sleep(300ms)
+41: Screenshot("bars")
+42: Key { key: Right, count: 1 }
+43: Wait { pattern: Pattern::regex("Revenue by quarter"), timeout: None }
+44: Sleep(300ms)
+45: Screenshot("groups")
+46: Key { key: Right, count: 1 }
+47: Wait { pattern: Pattern::regex("A moving window"), timeout: None }
+48: Sleep(300ms)
+49: Screenshot("chart")
+50: Key { key: Right, count: 1 }
+51: Wait { pattern: Pattern::regex("You are here"), timeout: None }
+52: Sleep(300ms)
+53: Screenshot("canvas")
+54: Type("m")
+55: Type("m")
+56: Wait { pattern: Pattern::regex("Marker: Block"), timeout: None }
+57: Sleep(300ms)
+58: Screenshot("canvas-block")
+59: Type("q")
+60: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== color.tape
+size 100x26
+title Some("rich color · pick a colour")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+5: TypingDelay(45ms)
+6: Type("accent=$(rich color --format name)")
+7: Key { key: Enter, count: 1 }
+8: Wait { pattern: Pattern::regex("tab palette"), timeout: None }
+9: Type("orange")
+10: Wait { pattern: Pattern::regex("dark_orange"), timeout: None }
+11: Sleep(500ms)
+12: Screenshot("names")
+13: Key { key: Tab, count: 1 }
+14: Key { key: Right, count: 4 }
+15: Key { key: Down, count: 12 }
+16: Wait { pattern: Pattern::regex("red1"), timeout: None }
+17: Sleep(500ms)
+18: Screenshot("palette")
+19: Key { key: Enter, count: 1 }
+20: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+21: Type("rich --print \"[bold $accent]Hello from $accent[/]\"")
+22: Key { key: Enter, count: 1 }
+23: Wait { pattern: Pattern::regex("Hello from"), timeout: None }
+24: Sleep(500ms)
+25: Screenshot("answer")
+== components.tape
+size 100x22
+title Some("rs-rich-interact · components")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+8: TypingDelay(45ms)
+9: Hide
+10: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/components\" bin/c")
+11: Exec("cp -r $REPO/docs/tapes/fixtures/project/. .")
+12: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+13: Key { key: Enter, count: 1 }
+14: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+15: Show
+16: Type("c select")
+17: Key { key: Enter, count: 1 }
+18: Wait { pattern: Pattern::regex("enter pick"), timeout: None }
+19: Type("evlp")
+20: Wait { pattern: Pattern::regex("1\\/\\d+ ·"), timeout: None }
+21: Screenshot("select")
+22: Key { key: Enter, count: 1 }
+23: Wait { pattern: Pattern::regex("\"src/event_loop.rs\""), timeout: None }
+24: Hide
+25: Type("clear")
+26: Key { key: Enter, count: 1 }
+27: Show
+28: Type("c multi")
+29: Key { key: Enter, count: 1 }
+30: Wait { pattern: Pattern::regex("tab mark"), timeout: None }
+31: Key { key: Tab, count: 1 }
+32: Key { key: Down, count: 1 }
+33: Key { key: Tab, count: 1 }
+34: Key { key: Tab, count: 1 }
+35: Wait { pattern: Pattern::regex("3 marked"), timeout: None }
+36: Screenshot("multi")
+37: Key { key: Enter, count: 1 }
+38: Wait { pattern: Pattern::regex("\\[\"rs-rich\""), timeout: None }
+39: Hide
+40: Type("clear")
+41: Key { key: Enter, count: 1 }
+42: Show
+43: Type("c input")
+44: Key { key: Enter, count: 1 }
+45: Wait { pattern: Pattern::regex("a crate name"), timeout: None }
+46: Type("recrd")
+47: Wait { pattern: Pattern::regex("rs-rich-record"), timeout: None }
+48: Screenshot("input-suggestions")
+49: Key { key: Enter, count: 1 }
+50: Wait { pattern: Pattern::regex("not one of"), timeout: None }
+51: Screenshot("input-error")
+52: Key { key: Tab, count: 1 }
+53: Key { key: Enter, count: 1 }
+54: Wait { pattern: Pattern::regex("\"rs-rich-record\""), timeout: None }
+55: Hide
+56: Type("clear")
+57: Key { key: Enter, count: 1 }
+58: Show
+59: Type("c confirm")
+60: Key { key: Enter, count: 1 }
+61: Wait { pattern: Pattern::regex("Dry run"), timeout: None }
+62: Screenshot("confirm")
+63: Key { key: Right, count: 1 }
+64: Key { key: Enter, count: 1 }
+65: Wait { pattern: Pattern::regex("\"edit\""), timeout: None }
+66: Hide
+67: Type("clear")
+68: Key { key: Enter, count: 1 }
+69: Show
+70: Type("c form")
+71: Key { key: Enter, count: 1 }
+72: Wait { pattern: Pattern::regex("enter next"), timeout: None }
+73: Type("API")
+74: Key { key: Enter, count: 1 }
+75: Key { key: Enter, count: 1 }
+76: Key { key: Right, count: 1 }
+77: Key { key: Right, count: 1 }
+78: Key { key: Enter, count: 1 }
+79: Key { key: Enter, count: 1 }
+80: Type("hunter2")
+81: Key { key: Enter, count: 1 }
+82: Wait { pattern: Pattern::regex("lowercase letters"), timeout: None }
+83: Screenshot("form-error")
+84: Key { key: Backspace, count: 3 }
+85: Type("api")
+86: Key { key: Enter, count: 1 }
+87: Key { key: Enter, count: 1 }
+88: Key { key: Enter, count: 1 }
+89: Key { key: Enter, count: 1 }
+90: Key { key: Enter, count: 1 }
+91: Wait { pattern: Pattern::regex("token: \\(set\\)"), timeout: None }
+92: Screenshot("form-done")
+93: Hide
+94: Type("clear")
+95: Key { key: Enter, count: 1 }
+96: Show
+97: Type("c pager README.md")
+98: Key { key: Enter, count: 1 }
+99: Wait { pattern: Pattern::regex("search · q quit"), timeout: None }
+100: Type("/job")
+101: Key { key: Enter, count: 1 }
+102: Wait { pattern: Pattern::regex("match 1\\/"), timeout: None }
+103: Type("n")
+104: Wait { pattern: Pattern::regex("match 2\\/"), timeout: None }
+105: Screenshot("pager")
+106: Type("q")
+107: Wait { pattern: Pattern::regex("\\(\\)"), timeout: None }
+== conflicts.tape
+size 100x28
+title Some("rich diff --conflicts · merge conflicts, side by side")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+6: TypingDelay(40ms)
+7: Hide
+8: Exec("cp $REPO/docs/tapes/fixtures/data/merge.rs .")
+9: Type("clear")
+10: Key { key: Enter, count: 1 }
+11: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+12: Show
+13: Type("rich diff --conflicts merge.rs")
+14: Key { key: Enter, count: 1 }
+15: Wait { pattern: Pattern::text("merge.rs: 2 conflicts (1 with a base)"), timeout: None }
+16: Sleep(1.5s)
+17: Screenshot("conflicts")
+== cornacai.tape
+size 110x34
+title Some("Cornacai · a session with a coding agent")
+shell Bash
+env []
+mask Mask { pattern: "[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]", replacement: "⠋", line: 14 }
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+13: TypingDelay(40ms)
+15: Hide
+16: Exec("sh $REPO/docs/tapes/fixtures/cornacai/setup.sh $REPO")
+17: Type("export CORNACAI_FAKE_AGENT=$PWD/demo.jsonl XDG_CONFIG_HOME=$PWD/config; clear")
+18: Key { key: Enter, count: 1 }
+19: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+20: Show
+21: Type("cornacai")
+22: Key { key: Enter, count: 1 }
+23: Wait { pattern: Pattern::regex("demo-agent 1.0"), timeout: None }
+24: Wait { pattern: Pattern::regex("mode Ask"), timeout: None }
+25: Sleep(500ms)
+26: Type("Greet by name in @src/ma")
+27: Wait { pattern: Pattern::regex("src\\/main.rs"), timeout: None }
+28: Sleep(800ms)
+29: Screenshot("mention")
+30: Key { key: Enter, count: 1 }
+31: Type("please")
+32: Sleep(300ms)
+33: Key { key: Enter, count: 1 }
+34: Wait { pattern: Pattern::regex("Review the edit"), timeout: None }
+35: Sleep(800ms)
+36: Screenshot("review")
+37: Type("A")
+38: Wait { pattern: Pattern::regex("The agent asks to run"), timeout: None }
+39: Sleep(800ms)
+40: Screenshot("permission")
+41: Type("1")
+42: Wait { pattern: Pattern::regex("and the tests pass"), timeout: None }
+43: Sleep(1s)
+44: Screenshot("done")
+45: Key { key: Ctrl('Q'), count: 1 }
+46: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== csv.tape
+size 90x22
+title Some("csv · csvlens on intuiTUIve")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs [Output { format: Gif, path: None }, Output { format: Png, path: None }, Output { format: Svg, path: None }]
+video fps=None kitty=false repeat=None audio=false
+7: TypingDelay(40ms)
+9: Hide
+10: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/csv\" bin/csv")
+11: Exec("cp $REPO/docs/tapes/fixtures/data/orders.csv orders.csv")
+12: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+13: Key { key: Enter, count: 1 }
+14: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+15: Show
+16: Type("csv orders.csv")
+17: Key { key: Enter, count: 1 }
+18: Wait { pattern: Pattern::regex("order_id"), timeout: None }
+19: Sleep(1s)
+20: Screenshot("table")
+21: Type("/")
+22: Wait { pattern: Pattern::regex("Find:"), timeout: None }
+23: Type("apac")
+24: Key { key: Enter, count: 1 }
+25: Wait { pattern: Pattern::regex("apac"), timeout: None }
+26: Sleep(500ms)
+27: Type("n")
+28: Sleep(500ms)
+29: Screenshot("find")
+30: Type("&")
+31: Wait { pattern: Pattern::regex("Filter:"), timeout: None }
+32: Type("pending")
+33: Key { key: Enter, count: 1 }
+34: Sleep(800ms)
+35: Screenshot("filter")
+36: Type("r")
+37: Sleep(300ms)
+38: Key { key: Tab, count: 1 }
+39: Key { key: Tab, count: 1 }
+40: Sleep(300ms)
+41: Type("lll")
+42: Sleep(800ms)
+43: Type("H")
+44: Wait { pattern: Pattern::regex("csvlens"), timeout: None }
+45: Sleep(500ms)
+46: Screenshot("help")
+47: Key { key: Escape, count: 1 }
+48: Sleep(300ms)
+49: Type("q")
+50: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== date.tape
+size 100x26
+title Some("rich date · pick a date and a time")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+6: TypingDelay(45ms)
+7: Type("due=$(rich date --header Due --value 2026-10-17 --min 2026-10-05 --max 2026-11-20)")
+8: Key { key: Enter, count: 1 }
+9: Wait { pattern: Pattern::regex("enter pick"), timeout: None }
+10: Key { key: Right, count: 3 }
+11: Key { key: Down, count: 1 }
+12: Key { key: PageDown, count: 1 }
+13: Wait { pattern: Pattern::regex("November 2026"), timeout: None }
+14: Sleep(500ms)
+15: Screenshot("grid")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+18: Type("echo \"due $due\"")
+19: Key { key: Enter, count: 1 }
+20: Wait { pattern: Pattern::regex("due 2026-"), timeout: None }
+21: Type("rich date --kind datetime --value '2026-10-17 08:00' --min '2026-10-17 09:00'")
+22: Key { key: Enter, count: 1 }
+23: Wait { pattern: Pattern::regex("tab time"), timeout: None }
+24: Key { key: Tab, count: 1 }
+25: Key { key: Enter, count: 1 }
+26: Wait { pattern: Pattern::regex("the earliest is"), timeout: None }
+27: Sleep(500ms)
+28: Screenshot("refused")
+29: Key { key: Up, count: 1 }
+30: Key { key: Enter, count: 1 }
+31: Wait { pattern: Pattern::regex("2026-10-17 09:00"), timeout: None }
+32: Sleep(500ms)
+33: Screenshot("answer")
+== demo.tape
+size 100x32
+title Some("demo · ratatui's classic demo on intuiTUIve")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+7: TypingDelay(40ms)
+8: Hide
+9: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/demo\" bin/demo")
+10: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+11: Key { key: Enter, count: 1 }
+12: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+13: Show
+14: Type("demo")
+15: Key { key: Enter, count: 1 }
+16: Wait { pattern: Pattern::regex("Sparkline:"), timeout: None }
+17: Sleep(3s)
+18: Key { key: Down, count: 1 }
+19: Key { key: Down, count: 1 }
+20: Sleep(1s)
+21: Type("t")
+22: Sleep(1.5s)
+23: Type("t")
+24: Sleep(1.5s)
+25: Key { key: Right, count: 1 }
+26: Wait { pattern: Pattern::regex("Servers"), timeout: None }
+27: Sleep(2s)
+28: Key { key: Right, count: 1 }
+29: Wait { pattern: Pattern::regex("bright_white"), timeout: None }
+30: Sleep(1.5s)
+31: Type("q")
+32: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+33: Type("demo --frozen")
+34: Key { key: Enter, count: 1 }
+35: Wait { pattern: Pattern::regex("12\\.00%"), timeout: None }
+36: Key { key: Down, count: 1 }
+37: Key { key: Down, count: 1 }
+38: Sleep(300ms)
+39: Screenshot("graphs")
+40: Type("t")
+41: Sleep(300ms)
+42: Screenshot("no-chart")
+43: Type("t")
+44: Key { key: Right, count: 1 }
+45: Wait { pattern: Pattern::regex("Servers"), timeout: None }
+46: Sleep(300ms)
+47: Screenshot("world")
+48: Key { key: Right, count: 1 }
+49: Wait { pattern: Pattern::regex("bright_white"), timeout: None }
+50: Sleep(300ms)
+51: Screenshot("colours")
+52: Type("?")
+53: Wait { pattern: Pattern::regex("show or hide the chart"), timeout: None }
+54: Sleep(300ms)
+55: Screenshot("keys")
+56: Key { key: Escape, count: 1 }
+57: Type("q")
+58: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== demo2.tape
+size 81x18
+title Some("demo2 · ratatui's showcase on intuiTUIve")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+7: TypingDelay(40ms)
+8: Hide
+9: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/demo2\" bin/demo2")
+10: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+11: Key { key: Enter, count: 1 }
+12: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+13: Show
+14: Type("demo2 --today 2026-10-18")
+15: Key { key: Enter, count: 1 }
+16: Wait { pattern: Pattern::regex("reactive terminal interfaces"), timeout: None }
+17: Sleep(1s)
+18: Type("j")
+19: Sleep(300ms)
+20: Screenshot("about")
+21: Type("l")
+22: Wait { pattern: Pattern::regex("Tomato and lentil soup"), timeout: None }
+23: Sleep(1s)
+24: Type("j")
+25: Type("j")
+26: Sleep(300ms)
+27: Screenshot("recipe")
+28: Type("l")
+29: Wait { pattern: Pattern::regex("Inbox"), timeout: None }
+30: Sleep(1s)
+31: Type("j")
+32: Wait { pattern: Pattern::regex("From: Sam"), timeout: None }
+33: Sleep(300ms)
+34: Screenshot("email")
+35: Type("l")
+36: Wait { pattern: Pattern::regex("Traceroute cdn"), timeout: None }
+37: Sleep(1s)
+38: Type("j")
+39: Type("j")
+40: Type("j")
+41: Sleep(300ms)
+42: Screenshot("traceroute")
+43: Type("l")
+44: Wait { pattern: Pattern::regex("October 2026"), timeout: None }
+45: Sleep(500ms)
+46: Type("jjjjjjjjjj")
+47: Wait { pattern: Pattern::regex("Downloading: 30%"), timeout: None }
+48: Sleep(300ms)
+49: Screenshot("weather")
+50: Type("d")
+51: Sleep(6s)
+52: Type("d")
+53: Sleep(1s)
+54: Type("q")
+55: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== deps-features.tape
+size 100x44
+title Some("rich deps --features · who turned that on")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+6: TypingDelay(40ms)
+7: Hide
+8: Exec("cp $REPO/crates/rich-ext/tests/fixtures/supply-chain/cargo-metadata.json metadata.json")
+9: Type("clear")
+10: Key { key: Enter, count: 1 }
+11: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+12: Show
+13: Type("rich deps --metadata metadata.json --features --package syn")
+14: Key { key: Enter, count: 1 }
+15: Wait { pattern: Pattern::text("thiserror-impl v1.0.64: default features"), timeout: None }
+16: Sleep(1.5s)
+17: Screenshot("features")
+== deps-policy.tape
+size 100x44
+title Some("rich deps · sizes, baselines and licence policy")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+7: TypingDelay(40ms)
+8: Hide
+9: Exec("cp $REPO/crates/rich-ext/tests/fixtures/deps/bloat.json bloat.json")
+10: Exec("cp $REPO/crates/rich-ext/tests/fixtures/deps/bloat-baseline.json bloat-baseline.json")
+11: Exec("cp $REPO/crates/rich-ext/tests/fixtures/deps/policy.toml policy.toml")
+12: Exec("cp $REPO/crates/rich-ext/tests/fixtures/deps/sbom.cdx.json sbom.cdx.json")
+13: Type("clear")
+14: Key { key: Enter, count: 1 }
+15: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+16: Show
+17: Type("rich deps --sizes bloat.json --top 8")
+18: Key { key: Enter, count: 1 }
+19: Wait { pattern: Pattern::text("and 9 more, 212.0 KiB in all"), timeout: None }
+20: Sleep(1.5s)
+21: Screenshot("sizes")
+22: Hide
+23: Type("clear")
+24: Key { key: Enter, count: 1 }
+25: Show
+26: Type("rich deps --sizes bloat.json --baseline bloat-baseline.json --top 6")
+27: Key { key: Enter, count: 1 }
+28: Wait { pattern: Pattern::text("regex_automata, the total"), timeout: None }
+29: Sleep(1.5s)
+30: Screenshot("baseline")
+31: Hide
+32: Type("clear")
+33: Key { key: Enter, count: 1 }
+34: Show
+35: Type("rich deps --policy policy.toml --sbom sbom.cdx.json")
+36: Key { key: Enter, count: 1 }
+37: Wait { pattern: Pattern::text("2 licence policy violations"), timeout: None }
+38: Sleep(1.5s)
+39: Screenshot("policy")
+== deps.tape
+size 100x30
+title Some("rich deps · what depends on what")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+5: TypingDelay(40ms)
+6: Hide
+7: Exec("cp $REPO/crates/rich-ext/tests/fixtures/sources/cargo-metadata.json metadata.json")
+8: Type("clear")
+9: Key { key: Enter, count: 1 }
+10: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+11: Show
+12: Type("rich deps --metadata metadata.json --depth 2")
+13: Key { key: Enter, count: 1 }
+14: Wait { pattern: Pattern::text("duplicate: syn"), timeout: None }
+15: Sleep(1s)
+16: Screenshot("tree")
+17: Hide
+18: Type("clear")
+19: Key { key: Enter, count: 1 }
+20: Show
+21: Type("rich deps --metadata metadata.json --why syn")
+22: Key { key: Enter, count: 1 }
+23: Wait { pattern: Pattern::text("thiserror-impl"), timeout: None }
+24: Sleep(1s)
+25: Screenshot("why")
+26: Hide
+27: Type("clear")
+28: Key { key: Enter, count: 1 }
+29: Show
+30: Type("rich deps --metadata metadata.json --graph --depth 1")
+31: Key { key: Enter, count: 1 }
+32: Wait { pattern: Pattern::text("serde v1.0.210"), timeout: None }
+33: Sleep(1.5s)
+34: Screenshot("graph")
+== disk.tape
+size 90x24
+title Some("disk · diskonaut on intuiTUIve")
+shell Bash
+env []
+mask Mask { pattern: "Total: [^|]*\\|", replacement: "Total: …|", line: 13 }
+mask Mask { pattern: "\\/\\S*\\/space", replacement: "<tmp>/space", line: 14 }
+look window=None caption=None keys=None font=None
+outputs [Output { format: Gif, path: None }, Output { format: Png, path: None }, Output { format: Svg, path: None }]
+video fps=None kitty=false repeat=None audio=false
+11: TypingDelay(40ms)
+15: Hide
+16: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/disk\" bin/disk")
+17: Exec("mkdir -p space/target/debug space/target/release space/assets/video space/assets/audio space/src space/docs")
+18: Exec("cd space && truncate -s 900M target/debug/app && truncate -s 300M target/debug/deps.rlib && truncate -s 400M target/release/app && truncate -s 600M assets/video/intro.mp4 && truncate -s 250M assets/audio/theme.wav && truncate -s 40M assets/audio/click.wav && truncate -s 120M docs/manual.pdf && truncate -s 2M src/main.rs && truncate -s 1M src/lib.rs && truncate -s 30M notes.tar && for i in 1 2 3 4 5 6; do truncate -s ${i}00K small-$i.txt; done")
+19: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+20: Key { key: Enter, count: 1 }
+21: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+22: Show
+23: Type("disk -a space")
+24: Key { key: Enter, count: 1 }
+25: Wait { pattern: Pattern::regex("Total: "), timeout: None }
+26: Sleep(1s)
+27: Screenshot("map")
+28: Key { key: Right, count: 1 }
+29: Wait { pattern: Pattern::regex("SELECTED: target"), timeout: None }
+30: Key { key: Right, count: 1 }
+31: Wait { pattern: Pattern::regex("SELECTED: assets"), timeout: None }
+32: Key { key: Down, count: 1 }
+33: Wait { pattern: Pattern::regex("SELECTED: docs"), timeout: None }
+34: Sleep(500ms)
+35: Screenshot("selected")
+36: Key { key: Left, count: 1 }
+37: Wait { pattern: Pattern::regex("SELECTED: target"), timeout: None }
+38: Key { key: Enter, count: 1 }
+39: Wait { pattern: Pattern::regex("release"), timeout: None }
+40: Sleep(800ms)
+41: Screenshot("folder")
+42: Key { key: Escape, count: 1 }
+43: Sleep(500ms)
+44: Key { key: Right, count: 1 }
+45: Wait { pattern: Pattern::regex("SELECTED: assets"), timeout: None }
+46: Sleep(300ms)
+47: Key { key: Backspace, count: 1 }
+48: Wait { pattern: Pattern::regex("\\(y\\/n\\)"), timeout: None }
+49: Sleep(500ms)
+50: Screenshot("delete")
+51: Type("n")
+52: Sleep(500ms)
+53: Type("q")
+54: Wait { pattern: Pattern::regex("quit"), timeout: None }
+55: Type("y")
+56: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== documents.tape
+size 100x40
+title Some("rich · Org, AsciiDoc and man pages")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+7: TypingDelay(40ms)
+8: Hide
+9: Exec("cp $REPO/crates/rich-ext/tests/fixtures/documents/sample.org notes.org")
+10: Exec("cp $REPO/crates/rich-ext/tests/fixtures/documents/sample.adoc guide.adoc")
+11: Exec("cp $REPO/crates/rich-ext/tests/fixtures/documents/sample.1 greet.1")
+12: Type("clear")
+13: Key { key: Enter, count: 1 }
+14: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+15: Show
+16: Type("rich --force-terminal notes.org | head -36")
+17: Key { key: Enter, count: 1 }
+18: Wait { pattern: Pattern::text("Unterminated blocks"), timeout: None }
+19: Sleep(1.5s)
+20: Screenshot("org")
+21: Hide
+22: Type("clear")
+23: Key { key: Enter, count: 1 }
+24: Show
+25: Type("rich --force-terminal guide.adoc | head -36")
+26: Key { key: Enter, count: 1 }
+27: Wait { pattern: Pattern::text("Getting started"), timeout: None }
+28: Sleep(1.5s)
+29: Screenshot("asciidoc")
+30: Hide
+31: Type("clear")
+32: Key { key: Enter, count: 1 }
+33: Show
+34: Type("rich --force-terminal greet.1 | head -36")
+35: Key { key: Enter, count: 1 }
+36: Wait { pattern: Pattern::text("Repeat each greeting"), timeout: None }
+37: Sleep(1.5s)
+38: Screenshot("man")
+39: Hide
+40: Type("clear")
+41: Key { key: Enter, count: 1 }
+42: Show
+43: Type("rich --force-terminal --syntax greet.1 | head -14")
+44: Key { key: Enter, count: 1 }
+45: Wait { pattern: Pattern::text(".SH NAME"), timeout: None }
+46: Sleep(1.5s)
+47: Screenshot("source")
+== dot-fence.tape
+size 100x28
+title Some("rich · DOT in Markdown")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+5: TypingDelay(40ms)
+6: Write { path: "release.md", content: "# Release pipeline\n\nEvery change goes through the same stages:\n\n```dot\ndigraph release {\n  rankdir=LR;\n  node [shape=box];\n  commit -> build -> test -> ship;\n  test -> fix [style=dashed, label=\"fails\"];\n  fix -> build;\n}\n```\n\nA failed test sends the change back to *build*.\n" }
+7: Type("rich release.md")
+8: Key { key: Enter, count: 1 }
+9: Wait { pattern: Pattern::text("sends the change back"), timeout: None }
+10: Sleep(1.5s)
+11: Screenshot("drawn")
+12: Hide
+13: Type("clear")
+14: Key { key: Enter, count: 1 }
+15: Show
+16: Type("rich release.md --dot-backend off")
+17: Key { key: Enter, count: 1 }
+18: Wait { pattern: Pattern::text("sends the change back"), timeout: None }
+19: Sleep(1.5s)
+20: Screenshot("code")
+== editor.tape
+size 80x32
+title Some("intuiTUIve · a text area")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+7: TypingDelay(40ms)
+8: Hide
+9: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/editor\" bin/editor")
+10: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+11: Key { key: Enter, count: 1 }
+12: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+13: Show
+14: Type("editor")
+15: Key { key: Enter, count: 1 }
+16: Wait { pattern: Pattern::regex("count\\.rs \\d+ lines"), timeout: None }
+17: Sleep(800ms)
+18: Screenshot("editor")
+19: Key { key: Modified { key: End, mods: 5 }, count: 1 }
+20: Type("// ties sort by word")
+21: Wait { pattern: Pattern::regex("ties sort by word"), timeout: None }
+22: Sleep(500ms)
+23: Key { key: Up, count: 4 }
+24: Key { key: End, count: 1 }
+25: Key { key: Modified { key: Home, mods: 2 }, count: 1 }
+26: Sleep(800ms)
+27: Screenshot("selected")
+28: Key { key: Ctrl('Z'), count: 1 }
+29: Sleep(800ms)
+30: Screenshot("undone")
+31: Key { key: Escape, count: 1 }
+32: Key { key: Tab, count: 1 }
+33: Type("Check the ties: bat, cat and hat come out in that order.")
+34: Wait { pattern: Pattern::regex("notes 12 words"), timeout: None }
+35: Sleep(800ms)
+36: Screenshot("notes")
+37: Key { key: Ctrl('Q'), count: 1 }
+38: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== embed.tape
+size 100x22
+title Some("rs-rich-embed · a terminal pane beside a web view")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+12: TypingDelay(40ms)
+13: Hide
+14: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/embed\" bin/embed")
+15: Exec("cp $REPO/docs/tapes/fixtures/embed/* .")
+16: Write { path: "bin/pane-shell", content: "#!/bin/sh\nexport PS1='$ '\nexec bash --norc --noprofile\n" }
+17: Exec("chmod +x bin/pane-shell")
+18: Type("export PATH=\"$PWD/bin:$PATH\" SHELL=pane-shell; clear")
+19: Key { key: Enter, count: 1 }
+20: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+21: Show
+22: Type("embed runbook.html")
+23: Key { key: Enter, count: 1 }
+24: Wait { pattern: Pattern::regex("Checkout runbook"), timeout: None }
+25: Sleep(1s)
+26: Type("ls")
+27: Key { key: Enter, count: 1 }
+28: Wait { pattern: Pattern::regex("deploys\\.csv"), timeout: None }
+29: Sleep(400ms)
+30: Type("rich deploys.csv")
+31: Key { key: Enter, count: 1 }
+32: Wait { pattern: Pattern::regex("v1\\.9\\.3"), timeout: None }
+33: Sleep(1s)
+34: Screenshot("pane")
+35: Key { key: F(6), count: 1 }
+36: Sleep(600ms)
+37: Key { key: Ctrl('L'), count: 1 }
+38: Sleep(400ms)
+39: Key { key: Backspace, count: 12 }
+40: Type("file:deploys.html")
+41: Key { key: Enter, count: 1 }
+42: Wait { pattern: Pattern::regex("Recent deploys"), timeout: None }
+43: Wait { pattern: Pattern::regex("· file:deploys\\.html ·"), timeout: None }
+44: Sleep(1s)
+45: Screenshot("followed")
+46: Key { key: F(10), count: 1 }
+47: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== explore-icons.tape
+size 100x22
+title Some("rich explore · micro-asset icons")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+8: TypingDelay(45ms)
+9: Hide
+10: Exec("cp $REPO/docs/tapes/fixtures/explore/config.yaml .")
+11: Type("clear")
+12: Key { key: Enter, count: 1 }
+13: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+14: Show
+15: Type("rich explore --icons config.yaml")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("6 keys"), timeout: None }
+18: Key { key: Down, count: 6 }
+19: Key { key: Right, count: 1 }
+20: Wait { pattern: Pattern::regex("recommendations"), timeout: None }
+21: Sleep(500ms)
+22: Screenshot("icons")
+23: Key { key: Escape, count: 1 }
+24: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== explore.tape
+size 100x22
+title Some("rich explore · browse a document")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+5: TypingDelay(45ms)
+6: Hide
+7: Exec("cp $REPO/docs/tapes/fixtures/explore/config.yaml .")
+8: Type("export RICH_CLIPBOARD=1; clear")
+9: Key { key: Enter, count: 1 }
+10: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+11: Show
+12: Type("path=$(rich explore config.yaml)")
+13: Key { key: Enter, count: 1 }
+14: Wait { pattern: Pattern::regex("6 keys"), timeout: None }
+15: Sleep(500ms)
+16: Screenshot("tree")
+17: Key { key: Down, count: 3 }
+18: Key { key: Right, count: 1 }
+19: Wait { pattern: Pattern::regex("port: 8080"), timeout: None }
+20: Key { key: Down, count: 2 }
+21: Wait { pattern: Pattern::regex("server › port"), timeout: None }
+22: Sleep(500ms)
+23: Screenshot("expanded")
+24: Key { key: Ctrl('Y'), count: 1 }
+25: Wait { pattern: Pattern::regex("copied path"), timeout: None }
+26: Sleep(500ms)
+27: Type("grace")
+28: Wait { pattern: Pattern::regex("1\\/\\d+ ·|name: \"grace\""), timeout: None }
+29: Sleep(500ms)
+30: Screenshot("search")
+31: Key { key: Enter, count: 1 }
+32: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+33: Type("echo \"$path\"")
+34: Key { key: Enter, count: 1 }
+35: Wait { pattern: Pattern::regex("\\$\\.users\\[1\\]\\.name\\s*\\n[^\\n]*❯"), timeout: None }
+36: Sleep(500ms)
+37: Screenshot("answer")
+== file-multi.tape
+size 100x20
+title Some("rich file --multi · pick several paths")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+5: TypingDelay(45ms)
+6: Hide
+7: Exec("cp -r $REPO/docs/tapes/fixtures/project/. .")
+8: Type("clear")
+9: Key { key: Enter, count: 1 }
+10: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+11: Show
+12: Type("rich file --multi --header Review")
+13: Key { key: Enter, count: 1 }
+14: Wait { pattern: Pattern::regex("README\\.md"), timeout: None }
+15: Sleep(500ms)
+16: Type("README")
+17: Wait { pattern: Pattern::regex("1\\/\\d+ ·"), timeout: None }
+18: Key { key: Tab, count: 1 }
+19: Wait { pattern: Pattern::regex("1 marked"), timeout: None }
+20: Key { key: Ctrl('U'), count: 1 }
+21: Type("src")
+22: Wait { pattern: Pattern::regex("1\\/\\d+ ·"), timeout: None }
+23: Key { key: Right, count: 1 }
+24: Wait { pattern: Pattern::regex("event_loop\\.rs"), timeout: None }
+25: Type("lib")
+26: Wait { pattern: Pattern::regex("1\\/\\d+ ·"), timeout: None }
+27: Key { key: Tab, count: 1 }
+28: Key { key: Ctrl('U'), count: 1 }
+29: Type("render")
+30: Wait { pattern: Pattern::regex("1\\/\\d+ ·"), timeout: None }
+31: Key { key: Tab, count: 1 }
+32: Wait { pattern: Pattern::regex("3 marked"), timeout: None }
+33: Key { key: Ctrl('U'), count: 1 }
+34: Wait { pattern: Pattern::regex("\\.\\."), timeout: None }
+35: Sleep(500ms)
+36: Screenshot("marked")
+37: Key { key: Enter, count: 1 }
+38: Wait { pattern: Pattern::regex("src\\/render\\.rs\\s*\\n[^\\n]*❯"), timeout: None }
+39: Sleep(500ms)
+40: Screenshot("answer")
+== file.tape
+size 100x20
+title Some("rich file · pick a path")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+5: TypingDelay(45ms)
+6: Hide
+7: Exec("cp -r $REPO/docs/tapes/fixtures/project/. .")
+8: Type("clear")
+9: Key { key: Enter, count: 1 }
+10: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+11: Show
+12: Type("path=$(rich file --header Open)")
+13: Key { key: Enter, count: 1 }
+14: Wait { pattern: Pattern::regex("Cargo\\.toml"), timeout: None }
+15: Sleep(500ms)
+16: Screenshot("browse")
+17: Type("src")
+18: Wait { pattern: Pattern::regex("1\\/\\d+ ·"), timeout: None }
+19: Key { key: Right, count: 1 }
+20: Wait { pattern: Pattern::regex("event_loop\\.rs"), timeout: None }
+21: Type("loop")
+22: Wait { pattern: Pattern::regex("1\\/\\d+ ·"), timeout: None }
+23: Sleep(500ms)
+24: Screenshot("preview")
+25: Key { key: Enter, count: 1 }
+26: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+27: Type("echo \"$path\"")
+28: Key { key: Enter, count: 1 }
+29: Wait { pattern: Pattern::regex("src\\/event_loop\\.rs\\s*\\n[^\\n]*❯"), timeout: None }
+30: Sleep(500ms)
+31: Screenshot("answer")
+== files.tape
+size 100x26
+title Some("files · a Yazi-style file manager on intuiTUIve")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+15: TypingDelay(40ms)
+16: Hide
+17: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/files\" bin/files")
+18: Exec("mkdir -p .home/project && cp -r $REPO/docs/tapes/fixtures/project/. .home/project/")
+19: Exec("cd .home/project && ln -s README.md readme-link && printf '#!/bin/sh\\necho hi\\n' > run.sh && chmod 755 run.sh && cp $REPO/crates/rich-micro/builtin/fun/coffee/static.png logo.png && tar --format=ustar --owner=0 --group=0 --numeric-owner --mtime=@0 -cf - run.sh | gzip -n > scripts.tar.gz")
+20: Type("export PATH=\"$PWD/bin:$PATH\"; cd ~/project; clear")
+21: Key { key: Enter, count: 1 }
+22: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+23: Show
+24: Type("files")
+25: Key { key: Enter, count: 1 }
+26: Wait { pattern: Pattern::regex("NOR"), timeout: None }
+27: Type("l")
+28: Wait { pattern: Pattern::regex("event_loop"), timeout: None }
+29: Type("jj")
+30: Wait { pattern: Pattern::regex("fn main"), timeout: None }
+31: Sleep(500ms)
+32: Screenshot("files")
+33: Type("h")
+34: Wait { pattern: Pattern::regex("Cargo"), timeout: None }
+35: Type(",")
+36: Wait { pattern: Pattern::regex("Sort by size"), timeout: None }
+37: Sleep(300ms)
+38: Screenshot("files-which")
+39: Type("s")
+40: Wait { pattern: Pattern::regex("1\\.4K"), timeout: None }
+41: Type("~")
+42: Wait { pattern: Pattern::regex("mgr\\.help"), timeout: None }
+43: Sleep(300ms)
+44: Screenshot("files-help")
+45: Key { key: Escape, count: 1 }
+46: Key { key: Space, count: 1 }
+47: Key { key: Space, count: 1 }
+48: Sleep(300ms)
+49: Screenshot("files-select")
+50: Key { key: Escape, count: 1 }
+51: Type("f")
+52: Wait { pattern: Pattern::regex("Filter:"), timeout: None }
+53: Type("md")
+54: Wait { pattern: Pattern::regex("filter: md"), timeout: None }
+55: Wait { pattern: Pattern::regex("# orbit"), timeout: None }
+56: Sleep(300ms)
+57: Screenshot("files-filter")
+58: Key { key: Enter, count: 1 }
+59: Key { key: Escape, count: 1 }
+60: Type("f")
+61: Wait { pattern: Pattern::regex("Filter:"), timeout: None }
+62: Type("logo")
+63: Wait { pattern: Pattern::regex("filter: logo"), timeout: None }
+64: Key { key: Enter, count: 1 }
+65: Wait { pattern: Pattern::regex("NOR.*logo\\.png"), timeout: None }
+66: Sleep(1s)
+67: Screenshot("files-image")
+68: Key { key: Escape, count: 1 }
+69: Type("G")
+70: Type("d")
+71: Wait { pattern: Pattern::regex("Trash 1 selected file"), timeout: None }
+72: Wait { pattern: Pattern::regex("# orbit"), timeout: None }
+73: Sleep(300ms)
+74: Screenshot("files-confirm")
+75: Type("n")
+76: Type("r")
+77: Wait { pattern: Pattern::regex("Rename:"), timeout: None }
+78: Sleep(300ms)
+79: Screenshot("files-rename")
+80: Key { key: Escape, count: 1 }
+81: Type("O")
+82: Wait { pattern: Pattern::regex("Open with:"), timeout: None }
+83: Sleep(300ms)
+84: Screenshot("files-open")
+85: Key { key: Escape, count: 1 }
+86: Mouse(Mouse { action: Click(Right), at: (30, 3), count: 1 })
+87: Wait { pattern: Pattern::regex("Copy path"), timeout: None }
+88: Wait { pattern: Pattern::regex("echo hi"), timeout: None }
+89: Sleep(300ms)
+90: Screenshot("files-menu")
+91: Key { key: Escape, count: 1 }
+92: Key { key: Ctrl('P'), count: 1 }
+93: Wait { pattern: Pattern::regex("Commands"), timeout: None }
+94: Sleep(300ms)
+95: Screenshot("files-palette")
+96: Key { key: Escape, count: 1 }
+97: Type("z")
+98: Wait { pattern: Pattern::regex("\\(walking|\\d+\\/\\d+"), timeout: None }
+99: Type("evloop")
+100: Wait { pattern: Pattern::regex("src\\/event_loop\\.rs"), timeout: None }
+101: Sleep(300ms)
+102: Screenshot("files-finder")
+103: Key { key: Escape, count: 1 }
+104: Type("f")
+105: Wait { pattern: Pattern::regex("Filter:"), timeout: None }
+106: Type("tar")
+107: Wait { pattern: Pattern::regex("filter: tar"), timeout: None }
+108: Key { key: Enter, count: 1 }
+109: Wait { pattern: Pattern::regex("NOR.*scripts\\.tar\\.gz"), timeout: None }
+110: Wait { pattern: Pattern::regex("run\\.sh"), timeout: None }
+111: Sleep(300ms)
+112: Screenshot("files-archive")
+113: Key { key: Escape, count: 1 }
+114: Type("gg")
+115: Type("tt")
+116: Type("l")
+117: Wait { pattern: Pattern::regex("2 src"), timeout: None }
+118: Sleep(300ms)
+119: Screenshot("files-tabs")
+120: Type("a")
+121: Wait { pattern: Pattern::regex("Create:"), timeout: None }
+122: Type("../outside")
+123: Key { key: Enter, count: 1 }
+124: Wait { pattern: Pattern::regex("must stay"), timeout: None }
+125: Sleep(300ms)
+126: Screenshot("files-notify")
+127: Sleep(4s)
+128: Type("h")
+129: Wait { pattern: Pattern::regex("2 project"), timeout: None }
+130: Type("x")
+131: Type("l")
+132: Type("p")
+133: Wait { pattern: Pattern::regex("can't go inside itself"), timeout: None }
+134: Type("w")
+135: Wait { pattern: Pattern::regex("failed"), timeout: None }
+136: Sleep(300ms)
+137: Screenshot("files-tasks")
+138: Key { key: Escape, count: 1 }
+139: Type("Y")
+140: Type("q")
+141: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== git.tape
+size 100x26
+title Some("git · gitui on intuiTUIve")
+shell Bash
+env [("TZ", "UTC"), ("GIT_AUTHOR_NAME", "Ada Lovelace"), ("GIT_AUTHOR_EMAIL", "ada@example.com"), ("GIT_COMMITTER_NAME", "Ada Lovelace"), ("GIT_COMMITTER_EMAIL", "ada@example.com"), ("GIT_CONFIG_NOSYSTEM", "1")]
+mask Mask { pattern: "\\S*\\/orbit", replacement: "<tmp>/orbit", line: 17 }
+look window=None caption=None keys=None font=None
+outputs [Output { format: Gif, path: None }, Output { format: Png, path: None }, Output { format: Svg, path: None }]
+video fps=None kitty=false repeat=None audio=false
+9: TypingDelay(40ms)
+18: Hide
+19: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/git\" bin/git-ui")
+20: Exec("mkdir orbit && cd orbit && git init -q -b main && git config commit.gpgsign false && cp $REPO/docs/tapes/fixtures/project/README.md README.md && mkdir src && cp $REPO/docs/tapes/fixtures/project/src/*.rs src/ && cp $REPO/docs/tapes/fixtures/project/Cargo.toml Cargo.toml && git add -A && GIT_AUTHOR_DATE='2026-09-01T09:00:00Z' GIT_COMMITTER_DATE='2026-09-01T09:00:00Z' git commit -q -m 'Start orbit' && git tag v0.1.0 && printf '\\n## Usage\\n\\nRun `orbit` in a project.\\n' >> README.md && git add README.md && GIT_AUTHOR_DATE='2026-09-03T14:30:00Z' GIT_COMMITTER_DATE='2026-09-03T14:30:00Z' git commit -q -m 'Document usage' && printf 'pub fn tick() -> u32 {\\n    1\\n}\\n' >> src/lib.rs && printf 'todo: tests\\n' > NOTES.md && sed -i 's/orbit/Orbit/' Cargo.toml")
+21: Type("export PATH=\"$PWD/bin:$PATH\"; cd orbit; clear")
+22: Key { key: Enter, count: 1 }
+23: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+24: Show
+25: Type("git-ui")
+26: Key { key: Enter, count: 1 }
+27: Wait { pattern: Pattern::regex("Unstaged Changes"), timeout: None }
+28: Sleep(1s)
+29: Screenshot("status")
+30: Key { key: Down, count: 1 }
+31: Sleep(500ms)
+32: Key { key: Enter, count: 1 }
+33: Wait { pattern: Pattern::regex("To stage \\[w\\] Commit"), timeout: None }
+34: Type("w")
+35: Wait { pattern: Pattern::regex("Diff: NOTES\\.md"), timeout: None }
+36: Sleep(800ms)
+37: Screenshot("staged")
+38: Type("2")
+39: Wait { pattern: Pattern::regex("Start orbit"), timeout: None }
+40: Sleep(800ms)
+41: Screenshot("log")
+42: Key { key: Enter, count: 1 }
+43: Wait { pattern: Pattern::regex("Ada Lovelace"), timeout: None }
+44: Sleep(800ms)
+45: Screenshot("details")
+46: Type("q")
+47: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== help.tape
+size 100x26
+title Some("rich_interact · the help overlay")
+shell Bash
+env []
+mask Mask { pattern: "[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] indexing", replacement: "* indexing", line: 9 }
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+8: TypingDelay(45ms)
+10: Hide
+11: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/overlays\" bin/overlays")
+12: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+13: Key { key: Enter, count: 1 }
+14: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+15: Show
+16: Type("overlays")
+17: Key { key: Enter, count: 1 }
+18: Wait { pattern: Pattern::regex("FILES"), timeout: None }
+19: Key { key: Ctrl('O'), count: 1 }
+20: Wait { pattern: Pattern::regex("Commands"), timeout: None }
+21: Type("help")
+22: Wait { pattern: Pattern::regex("overlays\\s+help"), timeout: None }
+23: Key { key: Enter, count: 1 }
+24: Wait { pattern: Pattern::regex("Search keys"), timeout: None }
+25: Screenshot("help")
+26: Type("page")
+27: Wait { pattern: Pattern::regex("Search keys › page"), timeout: None }
+28: Wait { pattern: Pattern::regex("2 keys · type"), timeout: None }
+29: Screenshot("search")
+30: Key { key: Escape, count: 1 }
+31: Wait { pattern: Pattern::regex("16 keys"), timeout: None }
+32: Key { key: Escape, count: 1 }
+33: Wait { pattern: Pattern::regex("enter pick · esc cancel"), timeout: None }
+34: Key { key: Escape, count: 1 }
+35: Wait { pattern: Pattern::regex("Cancelled"), timeout: None }
+== hero.tape
+size 100x26
+title Some("rich · the terminal toolbox")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+4: Write { path: "notes.md", content: "# Release 0.0.13\n\nInteractive **tapes**, *frames* and a `rich choose` preview.\n\n| Crate | Version |\n|---|---|\n| rs-rich-ext | 0.0.11 |\n| rs-rich-cli | 0.0.13 |\n\n> Every frame in this recording is real output.\n\n- [x] frames with a cell diff\n- [ ] interactive components\n" }
+5: Write { path: "orders.csv", content: "order,customer,total,status\n1001,Ada Lovelace,129.00,shipped\n1002,Grace Hopper,54.50,pending\n1003,Alan Turing,310.25,shipped\n1004,Edsger Dijkstra,12.99,refunded\n" }
+6: Write { path: "fib.py", content: "from functools import cache\n\n\n@cache\ndef fib(n: int) -> int:\n    \"\"\"The n-th Fibonacci number.\"\"\"\n    return n if n < 2 else fib(n - 1) + fib(n - 2)\n\n\nprint([fib(n) for n in range(10)])\n" }
+7: Type("rich notes.md")
+8: Key { key: Enter, count: 1 }
+9: Wait { pattern: Pattern::text("Every frame"), timeout: None }
+10: Sleep(1.5s)
+11: Screenshot("markdown")
+12: Hide
+13: Type("clear")
+14: Key { key: Enter, count: 1 }
+15: Show
+16: Type("rich orders.csv")
+17: Key { key: Enter, count: 1 }
+18: Wait { pattern: Pattern::text("Dijkstra"), timeout: None }
+19: Sleep(1.5s)
+20: Screenshot("table")
+21: Hide
+22: Type("clear")
+23: Key { key: Enter, count: 1 }
+24: Show
+25: Type("rich fib.py")
+26: Key { key: Enter, count: 1 }
+27: Wait { pattern: Pattern::text("range(10)"), timeout: None }
+28: Sleep(2s)
+29: Screenshot("code")
+== http.tape
+size 100x30
+title Some("http · Slumber on intuiTUIve")
+shell Bash
+env []
+mask Mask { pattern: "\\d+ms ([^│║]*?) +([│║])", replacement: "Nms ${1} ${2}", line: 13 }
+mask Mask { pattern: "\\d+ms ", replacement: "Nms ", line: 14 }
+mask Mask { pattern: "127\\.0\\.0\\.1:\\d+", replacement: "127.0.0.1:PORT", line: 15 }
+look window=None caption=None keys=None font=None
+outputs [Output { format: Gif, path: None }, Output { format: Png, path: None }, Output { format: Svg, path: None }]
+video fps=None kitty=false repeat=None audio=false
+9: TypingDelay(40ms)
+16: Hide
+17: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/http\" bin/http")
+18: Exec("cp -r $REPO/docs/tapes/fixtures/http/. .")
+19: Exec("port=$(python3 -c 'import socket; s = socket.socket(); s.bind((\"127.0.0.1\", 0)); print(s.getsockname()[1])') && sed -i \"s/8765/$port/\" slumber.yml && (timeout 120 python3 -m http.server $port --bind 127.0.0.1 --directory api >/dev/null 2>&1 & echo $! > server.pid)")
+20: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+21: Key { key: Enter, count: 1 }
+22: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+23: Show
+24: Type("http slumber.yml")
+25: Key { key: Enter, count: 1 }
+26: Wait { pattern: Pattern::regex("List Fish"), timeout: None }
+27: Sleep(800ms)
+28: Key { key: Right, count: 1 }
+29: Wait { pattern: Pattern::regex("say"), timeout: None }
+30: Sleep(800ms)
+31: Screenshot("recipe")
+32: Key { key: Enter, count: 1 }
+33: Wait { pattern: Pattern::regex("200 OK"), timeout: None }
+34: Wait { pattern: Pattern::regex("\"Barry\""), timeout: None }
+35: Sleep(1s)
+36: Screenshot("response")
+37: Type("2")
+38: Sleep(300ms)
+39: Type("/")
+40: Sleep(300ms)
+41: Type("$.fish[*].name")
+42: Key { key: Enter, count: 1 }
+43: Wait { pattern: Pattern::regex("\"Wanda\""), timeout: None }
+44: Sleep(1s)
+45: Screenshot("filtered")
+46: Key { key: Escape, count: 1 }
+47: Sleep(300ms)
+48: Type("p")
+49: Wait { pattern: Pattern::regex("Staging"), timeout: None }
+50: Sleep(800ms)
+51: Screenshot("profiles")
+52: Key { key: Escape, count: 1 }
+53: Sleep(300ms)
+54: Type("q")
+55: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+56: Exec("kill $(cat server.pid)")
+== image-pixels.tape
+size 100x20
+title Some("rich image · Kitty, iTerm2 and the fallback")
+shell Bash
+env [("RICH_CELL_PIXELS", "8x16")]
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+13: TypingDelay(35ms)
+15: Hide
+16: Exec("cp $REPO/crates/rich-art/examples/assets/ball.gif .")
+17: Type("clear")
+18: Key { key: Enter, count: 1 }
+19: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+20: Show
+21: Type("rich image ball.gif --width 24")
+22: Key { key: Enter, count: 1 }
+23: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+24: Sleep(600ms)
+25: Screenshot("cells")
+26: Hide
+27: Type("clear")
+28: Key { key: Enter, count: 1 }
+29: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+30: Show
+31: Type("RICH_GRAPHICS=kitty rich image ball.gif --width 24")
+32: Key { key: Enter, count: 1 }
+33: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+34: Sleep(600ms)
+35: Screenshot("kitty")
+36: Hide
+37: Type("clear")
+38: Key { key: Enter, count: 1 }
+39: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+40: Show
+41: Type("RICH_GRAPHICS=iterm rich image ball.gif --width 24")
+42: Key { key: Enter, count: 1 }
+43: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+44: Sleep(600ms)
+45: Screenshot("iterm")
+== input.tape
+size 88x8
+title Some("rich input · ask for a line")
+shell Bash
+env []
+look window=None caption=Some("--placeholder shows a hint, --required refuses an empty line") keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+7: TypingDelay(35ms)
+8: Hide
+9: Type("clear")
+10: Key { key: Enter, count: 1 }
+11: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+12: Show
+13: Type("name=$(rich input --prompt 'Project name' --placeholder rs-rich-demo --required)")
+14: Key { key: Enter, count: 1 }
+15: Wait { pattern: Pattern::regex("rs-rich-demo"), timeout: None }
+16: Screenshot("placeholder")
+17: Key { key: Enter, count: 1 }
+18: Wait { pattern: Pattern::regex("an answer is required"), timeout: None }
+19: Screenshot("required")
+20: Type("tapes")
+21: Wait { pattern: Pattern::regex("tapes"), timeout: None }
+22: Screenshot("typed")
+23: Key { key: Enter, count: 1 }
+24: Type("echo \"creating $name (exit $?)\"")
+25: Key { key: Enter, count: 1 }
+26: Wait { pattern: Pattern::regex("creating tapes \\(exit 0\\)"), timeout: None }
+27: Screenshot("answer")
+== intuituive.tape
+size 100x22
+title Some("rs-rich-intuituive · terminal apps")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+9: TypingDelay(40ms)
+10: Hide
+11: Exec("mkdir -p bin && for e in todo screens inline meters planner; do ln -sf \"$(dirname \"$(command -v rich)\")/examples/$e\" bin/$e; done")
+12: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+13: Key { key: Enter, count: 1 }
+14: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+15: Show
+16: Type("todo")
+17: Key { key: Enter, count: 1 }
+18: Wait { pattern: Pattern::regex("ctrl\\+q quits"), timeout: None }
+19: Type("Record the docs")
+20: Key { key: Enter, count: 1 }
+21: Wait { pattern: Pattern::regex("Record the docs"), timeout: None }
+22: Key { key: Tab, count: 1 }
+23: Key { key: Space, count: 1 }
+24: Wait { pattern: Pattern::regex("2 left"), timeout: None }
+25: Sleep(300ms)
+26: Screenshot("todo")
+27: Key { key: Ctrl('Q'), count: 1 }
+28: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+29: Hide
+30: Type("clear")
+31: Key { key: Enter, count: 1 }
+32: Show
+33: Type("INTUITUIVE_INSPECT=1 todo")
+34: Key { key: Enter, count: 1 }
+35: Wait { pattern: Pattern::regex("inspector"), timeout: None }
+36: Key { key: Tab, count: 1 }
+37: Key { key: Space, count: 1 }
+38: Wait { pattern: Pattern::regex("1 left"), timeout: None }
+39: Sleep(300ms)
+40: Screenshot("inspector")
+41: Key { key: Ctrl('Q'), count: 1 }
+42: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+43: Hide
+44: Type("clear")
+45: Key { key: Enter, count: 1 }
+46: Show
+47: Type("screens")
+48: Key { key: Enter, count: 1 }
+49: Wait { pattern: Pattern::regex("services"), timeout: None }
+50: Key { key: Tab, count: 1 }
+51: Type("q")
+52: Wait { pattern: Pattern::regex("Quit\\?"), timeout: None }
+53: Sleep(300ms)
+54: Screenshot("modal")
+55: Type("y")
+56: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+57: Hide
+58: Type("clear")
+59: Key { key: Enter, count: 1 }
+60: Show
+61: Type("echo 'an inline app keeps the scrollback'")
+62: Key { key: Enter, count: 1 }
+63: Type("inline")
+64: Key { key: Enter, count: 1 }
+65: Wait { pattern: Pattern::regex("finished"), timeout: None }
+66: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+67: Sleep(300ms)
+68: Screenshot("inline")
+69: Hide
+70: Type("clear")
+71: Key { key: Enter, count: 1 }
+72: Show
+73: Type("meters --frozen")
+74: Key { key: Enter, count: 1 }
+75: Wait { pattern: Pattern::regex("alarm 80%"), timeout: None }
+76: Key { key: Left, count: 1 }
+77: Wait { pattern: Pattern::regex("alarm 75%"), timeout: None }
+78: Sleep(300ms)
+79: Screenshot("meters")
+80: Type("q")
+81: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+82: Hide
+83: Type("clear")
+84: Key { key: Enter, count: 1 }
+85: Show
+86: Type("planner")
+87: Key { key: Enter, count: 1 }
+88: Wait { pattern: Pattern::regex("log rows"), timeout: None }
+89: Key { key: Space, count: 1 }
+90: Wait { pattern: Pattern::regex("4 open"), timeout: None }
+91: Sleep(300ms)
+92: Screenshot("planner")
+93: Key { key: Ctrl('P'), count: 1 }
+94: Wait { pattern: Pattern::regex("add a task"), timeout: None }
+95: Sleep(300ms)
+96: Screenshot("planner-palette")
+97: Key { key: Escape, count: 1 }
+98: Key { key: F(10), count: 1 }
+99: Key { key: Enter, count: 1 }
+100: Wait { pattern: Pattern::regex("New task"), timeout: None }
+101: Sleep(300ms)
+102: Screenshot("planner-menu")
+103: Key { key: Escape, count: 1 }
+104: Type("q")
+105: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== jump.tape
+size 110x26
+title Some("rich jump · jump to anything")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+6: TypingDelay(45ms)
+7: Hide
+8: Exec("cp $REPO/docs/tapes/fixtures/jump/commands .")
+9: Exec("mkdir docs && cp -r $REPO/docs/guide docs/ && cp -r $REPO/crates/rich-interact/src .")
+10: Type("clear")
+11: Key { key: Enter, count: 1 }
+12: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+13: Show
+14: Type("place=$(rich jump --commands commands --recent .jump-recent docs src)")
+15: Key { key: Enter, count: 1 }
+16: Wait { pattern: Pattern::regex("results"), timeout: None }
+17: Sleep(500ms)
+18: Screenshot("groups")
+19: Type("approval")
+20: Wait { pattern: Pattern::regex("Approval queues"), timeout: None }
+21: Sleep(500ms)
+22: Screenshot("search")
+23: Key { key: Tab, count: 1 }
+24: Wait { pattern: Pattern::regex("\\[Recent\\]|\\[Files\\]"), timeout: None }
+25: Sleep(500ms)
+26: Screenshot("narrowed")
+27: Key { key: Ctrl('U'), count: 1 }
+28: Type(">test")
+29: Wait { pattern: Pattern::regex("cargo test"), timeout: None }
+30: Sleep(500ms)
+31: Screenshot("commands")
+32: Key { key: Ctrl('U'), count: 1 }
+33: Type("@ApprovalQueue")
+34: Wait { pattern: Pattern::regex("struct"), timeout: None }
+35: Sleep(500ms)
+36: Screenshot("symbol")
+37: Key { key: Enter, count: 1 }
+38: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+39: Type("echo \"$place\"")
+40: Key { key: Enter, count: 1 }
+41: Wait { pattern: Pattern::regex("approve\\.rs:\\d+"), timeout: None }
+42: Sleep(500ms)
+43: Screenshot("answer")
+== kit.tape
+size 80x24
+title Some("kit · notices, steps, chips, toasts on intuiTUIve")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+7: TypingDelay(40ms)
+8: Hide
+9: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/kit\" bin/kit")
+10: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+11: Key { key: Enter, count: 1 }
+12: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+13: Show
+14: Type("kit")
+15: Key { key: Enter, count: 1 }
+16: Wait { pattern: Pattern::regex("Changed on disk"), timeout: None }
+17: Sleep(800ms)
+18: Screenshot("kit")
+19: Key { key: Enter, count: 1 }
+20: Wait { pattern: Pattern::regex("keep your edits"), timeout: None }
+21: Sleep(300ms)
+22: Screenshot("notice")
+23: Mouse(Mouse { action: Click(Left), at: (25, 4), count: 1 })
+24: Mouse(Mouse { action: Click(Left), at: (2, 16), count: 1 })
+25: Sleep(400ms)
+26: Screenshot("steps")
+27: Type("t")
+28: Wait { pattern: Pattern::regex("Undo"), timeout: None }
+29: Sleep(300ms)
+30: Screenshot("toast")
+31: Mouse(Mouse { action: Click(Left), at: (76, 12), count: 1 })
+32: Type("docs,")
+33: Sleep(400ms)
+34: Screenshot("tags")
+35: Key { key: Ctrl('Q'), count: 1 }
+== layout.tape
+size 100x30
+title Some("layout · ratatui's constraint explorer on intuiTUIve")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+7: TypingDelay(40ms)
+8: Hide
+9: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/layout\" bin/layout")
+10: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+11: Key { key: Enter, count: 1 }
+12: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+13: Show
+14: Type("layout")
+15: Key { key: Enter, count: 1 }
+16: Wait { pattern: Pattern::regex("SpaceEvenly"), timeout: None }
+17: Sleep(1.5s)
+18: Screenshot("explorer")
+19: Type("++")
+20: Sleep(500ms)
+21: Key { key: Right, count: 1 }
+22: Key { key: Up, count: 1 }
+23: Key { key: Up, count: 1 }
+24: Sleep(500ms)
+25: Screenshot("explorer-gap")
+26: Key { key: Right, count: 1 }
+27: Type("4")
+28: Sleep(800ms)
+29: Type("a")
+30: Sleep(800ms)
+31: Screenshot("explorer-flex")
+32: Key { key: Tab, count: 1 }
+33: Wait { pattern: Pattern::regex("Fixed │ Percent"), timeout: None }
+34: Sleep(500ms)
+35: Key { key: Right, count: 1 }
+36: Key { key: Right, count: 1 }
+37: Wait { pattern: Pattern::regex("Four quarters"), timeout: None }
+38: Sleep(300ms)
+39: Screenshot("sizes-ratio")
+40: Key { key: Right, count: 1 }
+41: Key { key: Right, count: 1 }
+42: Key { key: Right, count: 1 }
+43: Wait { pattern: Pattern::regex("At most 20"), timeout: None }
+44: Sleep(300ms)
+45: Screenshot("sizes-max")
+46: Key { key: Tab, count: 1 }
+47: Wait { pattern: Pattern::regex("Start, gap 0"), timeout: None }
+48: Sleep(300ms)
+49: Screenshot("flex")
+50: Key { key: Down, count: 1 }
+51: Key { key: Down, count: 1 }
+52: Key { key: Down, count: 1 }
+53: Key { key: Down, count: 1 }
+54: Key { key: Down, count: 1 }
+55: Key { key: Down, count: 1 }
+56: Key { key: Down, count: 1 }
+57: Key { key: Down, count: 1 }
+58: Sleep(300ms)
+59: Key { key: Tab, count: 1 }
+60: Wait { pattern: Pattern::regex("align_items"), timeout: None }
+61: Sleep(300ms)
+62: Screenshot("beyond")
+63: Type("q")
+64: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== log.tape
+size 120x34
+title Some("rich log · filter, fold and group a log")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+8: TypingDelay(40ms)
+9: Hide
+10: Exec("cp $REPO/docs/tapes/fixtures/log/app.log .")
+11: Type("clear")
+12: Key { key: Enter, count: 1 }
+13: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+14: Show
+15: Type("rich log app.log")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::text("WARN disk 91% full"), timeout: None }
+18: Sleep(1.5s)
+19: Screenshot("records")
+20: Hide
+21: Type("clear")
+22: Key { key: Enter, count: 1 }
+23: Show
+24: Type("rich log app.log --level warn+ --where 'service=api'")
+25: Key { key: Enter, count: 1 }
+26: Wait { pattern: Pattern::text("TimeoutError"), timeout: None }
+27: Sleep(1.5s)
+28: Screenshot("filtered")
+29: Hide
+30: Type("clear")
+31: Key { key: Enter, count: 1 }
+32: Show
+33: Type("rich log app.log --where 'msg~health' --collapse --time relative")
+34: Key { key: Enter, count: 1 }
+35: Wait { pattern: Pattern::regex("× 3"), timeout: None }
+36: Sleep(1.5s)
+37: Screenshot("folded")
+38: Hide
+39: Type("clear")
+40: Key { key: Enter, count: 1 }
+41: Show
+42: Type("rich log app.log --group trace")
+43: Key { key: Enter, count: 1 }
+44: Wait { pattern: Pattern::text("traces with errors"), timeout: None }
+45: Sleep(2s)
+46: Screenshot("groups")
+== media-grid.tape
+size 100x40
+title Some("Noctiluca · a video page")
+shell Bash
+env []
+mask Mask { pattern: "\\d:\\d\\d \\/ \\d:\\d\\d", replacement: "<time>", line: 14 }
+mask Mask { pattern: "(?s)(Search videos \\[_\\][^\\n]*\\n).*?(\\n The bloom from the air)", replacement: "${1}<player rows>${2}", line: 19 }
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+13: TypingDelay(40ms)
+20: Hide
+21: Type("export NOCTILUCA_FAKE_ENGINE=$REPO/crates/noctiluca/tests/snapshots XDG_CONFIG_HOME=$PWD/config; clear")
+22: Key { key: Enter, count: 1 }
+23: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+24: Show
+25: Type("noctiluca --images sixel https://fixture.example/media-grid.html")
+26: Key { key: Enter, count: 1 }
+27: Wait { pattern: Pattern::regex("^(?![\\s\\S]*░)[\\s\\S]*PAUSED"), timeout: Some(60s) }
+28: Sleep(1s)
+29: Screenshot("watch")
+30: Type("p")
+31: Wait { pattern: Pattern::regex("PLAYING"), timeout: None }
+34: Screenshot("playing")
+37: Type("p")
+38: Wait { pattern: Pattern::regex("PAUSED"), timeout: None }
+39: Type("G")
+40: Wait { pattern: Pattern::regex("^(?![\\s\\S]*░)[\\s\\S]*Harbour time-lapse"), timeout: Some(60s) }
+41: Screenshot("grid")
+42: Type("q")
+43: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== micro-chrome.tape
+size 100x24
+title Some("rich_interact · micro assets in the chrome")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+12: TypingDelay(45ms)
+13: Hide
+14: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/micro_showcase\" bin/micro_showcase")
+15: Type("export PATH=\"$PWD/bin:$PATH\" RICH_ANIMATION=0; clear")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+18: Show
+19: Type("micro_showcase")
+20: Key { key: Enter, count: 1 }
+21: Wait { pattern: Pattern::regex("3 checks passed"), timeout: None }
+22: Sleep(500ms)
+23: Screenshot("chrome")
+24: Key { key: Ctrl('O'), count: 1 }
+25: Wait { pattern: Pattern::regex("Commands"), timeout: None }
+26: Sleep(500ms)
+27: Screenshot("palette")
+28: Type("deploy")
+29: Wait { pattern: Pattern::regex("Mark the deploy done"), timeout: None }
+30: Sleep(300ms)
+31: Screenshot("search")
+32: Key { key: Enter, count: 1 }
+33: Wait { pattern: Pattern::regex("3 checks passed"), timeout: None }
+34: Key { key: Escape, count: 1 }
+35: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== micro-create.tape
+size 96x18
+title Some("rich micro · make your own asset")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+11: TypingDelay(40ms)
+12: Hide
+13: Exec("cp $REPO/docs/tapes/fixtures/micro/rocket.png .")
+14: Type("clear")
+15: Key { key: Enter, count: 1 }
+16: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+17: Show
+18: Type("rich micro preview rocket.png --sharpen 0.8")
+19: Key { key: Enter, count: 1 }
+20: Wait { pattern: Pattern::regex("2x1 cells, 16×16 pixels"), timeout: None }
+21: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+22: Sleep(600ms)
+23: Screenshot("pipeline")
+24: Type("rich micro create rocket.png --name team/rocket --alt 'teal rocket, lifting off' --emoji 🚀 --text '^^' --license MIT --sharpen 0.8 --add")
+25: Key { key: Enter, count: 1 }
+26: Wait { pattern: Pattern::regex("created team\\/rocket"), timeout: None }
+27: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+28: Sleep(1s)
+29: Hide
+30: Type("clear")
+31: Key { key: Enter, count: 1 }
+32: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+33: Show
+34: Type("rich micro list --layer user")
+35: Key { key: Enter, count: 1 }
+36: Wait { pattern: Pattern::regex("team\\/rocket"), timeout: None }
+37: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+38: Type("rich -p --emoji 'Launched :micro:team/rocket: by the team'")
+39: Key { key: Enter, count: 1 }
+40: Wait { pattern: Pattern::regex("Launched 🚀"), timeout: None }
+41: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+42: Sleep(800ms)
+43: Screenshot("added")
+== micro-doctor.tape
+size 110x13
+title Some("rich doctor · which micro mode, and why")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+12: TypingDelay(35ms)
+13: Hide
+14: Type("micro() { script -qc 'rich doctor' /dev/null | grep 'Micro assets'; }; clear")
+15: Key { key: Enter, count: 1 }
+16: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+17: Show
+18: Type("micro")
+19: Key { key: Enter, count: 1 }
+20: Wait { pattern: Pattern::regex("Micro assets: blocks"), timeout: None }
+21: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+22: Type("TERM=xterm-kitty micro")
+23: Key { key: Enter, count: 1 }
+24: Wait { pattern: Pattern::regex("Micro assets: kitty"), timeout: None }
+25: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+26: Type("TERM_PROGRAM=iTerm.app micro")
+27: Key { key: Enter, count: 1 }
+28: Wait { pattern: Pattern::regex("Micro assets: iterm"), timeout: None }
+29: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+30: Type("TERM=xterm-kitty RICH_CELL_PIXELS=10x20 micro")
+31: Key { key: Enter, count: 1 }
+32: Wait { pattern: Pattern::regex("cell size 10x20"), timeout: None }
+33: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+34: Type("RICH_MICRO=text micro")
+35: Key { key: Enter, count: 1 }
+36: Wait { pattern: Pattern::regex("Micro assets: text"), timeout: None }
+37: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+38: Sleep(800ms)
+39: Screenshot("doctor")
+== micro-modes.tape
+size 92x31
+title Some("rich micro · drawing modes")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+11: TypingDelay(40ms)
+12: Hide
+13: Type("export RICH_ANIMATION=0 LINE='Build :micro:status/success:  tests :micro:status/warning:  deploy :micro:status/error:  :micro:fun/heart: :micro:dev/bug: :micro:fun/coffee:'; clear")
+14: Key { key: Enter, count: 1 }
+15: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+16: Show
+17: Type("rich -p --emoji \"$LINE\"")
+18: Key { key: Enter, count: 1 }
+19: Wait { pattern: Pattern::regex("Build ✅"), timeout: None }
+20: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+21: Type("RICH_MICRO=blocks rich -p --emoji \"$LINE\"")
+22: Key { key: Enter, count: 1 }
+23: Wait { pattern: Pattern::regex("❯.*\\n.*Build [▀▄█ ]"), timeout: None }
+24: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+25: Type("rich micro preview fun/heart")
+26: Key { key: Enter, count: 1 }
+27: Wait { pattern: Pattern::regex("Magnified"), timeout: None }
+28: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+29: Sleep(800ms)
+30: Screenshot("modes")
+== micro-rows.tape
+size 92x34
+title Some("rich micro · two rows")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+12: TypingDelay(40ms)
+13: Hide
+14: Type("export RICH_ANIMATION=0 LINE='Release :micro:fun/trophy: shipped, team night at the :micro:fun/campfire: :micro:status/success:'; clear")
+15: Key { key: Enter, count: 1 }
+16: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+17: Show
+18: Type("rich -p --emoji \"$LINE\"")
+19: Key { key: Enter, count: 1 }
+20: Wait { pattern: Pattern::regex("Release 🏆"), timeout: None }
+21: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+22: Type("RICH_MICRO=blocks rich -p --emoji \"$LINE\"")
+23: Key { key: Enter, count: 1 }
+24: Wait { pattern: Pattern::regex("❯.*\\n.*Release [▀▄█ ]"), timeout: None }
+25: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+26: Type("rich micro show fun/trophy")
+27: Key { key: Enter, count: 1 }
+28: Wait { pattern: Pattern::regex("Alt text"), timeout: None }
+29: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+30: Sleep(800ms)
+31: Screenshot("icon")
+32: Type("clear; rich micro preview fun/campfire")
+33: Key { key: Enter, count: 1 }
+34: Wait { pattern: Pattern::regex("Magnified"), timeout: None }
+35: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+36: Sleep(800ms)
+37: Screenshot("animation")
+== micro.tape
+size 100x30
+title Some("rich micro · emoji-sized images")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+11: TypingDelay(45ms)
+12: Hide
+13: Type("export RICH_ANIMATION=0; clear")
+14: Key { key: Enter, count: 1 }
+15: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+16: Show
+17: Type("rich micro list --layer built-in")
+18: Key { key: Enter, count: 1 }
+19: Wait { pattern: Pattern::regex("status\\/warning"), timeout: None }
+20: Sleep(500ms)
+21: Screenshot("list")
+22: Hide
+23: Type("clear")
+24: Key { key: Enter, count: 1 }
+25: Show
+26: Type("rich micro preview status/loading")
+27: Key { key: Enter, count: 1 }
+28: Wait { pattern: Pattern::regex("Magnified"), timeout: None }
+29: Sleep(500ms)
+30: Screenshot("preview")
+31: Hide
+32: Type("clear")
+33: Key { key: Enter, count: 1 }
+34: Show
+35: Type("rich -p --emoji \"Deploying :micro:status/loading: then :micro:status/success: :sparkles:\"")
+36: Key { key: Enter, count: 1 }
+37: Wait { pattern: Pattern::regex("Deploying ⏳"), timeout: None }
+38: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+39: Type("RICH_MICRO=blocks rich -p --emoji \"Blocks: :micro:dev/bug: :micro:fun/cat: :micro:status/warning:\"")
+40: Key { key: Enter, count: 1 }
+41: Wait { pattern: Pattern::regex("Blocks: [▀▄█ ]"), timeout: None }
+42: Sleep(500ms)
+43: Screenshot("markup")
+== music.tape
+size 110x30
+title Some("music · termusic on intuiTUIve")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs [Output { format: Gif, path: None }, Output { format: Png, path: None }, Output { format: Svg, path: None }]
+video fps=None kitty=false repeat=None audio=false
+12: TypingDelay(40ms)
+14: Hide
+15: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/music\" bin/music")
+16: Exec("python3 $REPO/docs/tapes/fixtures/music/make.py library && cp $REPO/crates/rich-micro/builtin/fun/coffee/static.png 'library/Orbit Lights/cover.png'")
+17: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+18: Key { key: Enter, count: 1 }
+19: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+20: Show
+21: Type("music library")
+22: Key { key: Enter, count: 1 }
+23: Wait { pattern: Pattern::regex("Harbour Songs"), timeout: None }
+24: Sleep(500ms)
+25: Key { key: Down, count: 2 }
+26: Key { key: Right, count: 1 }
+27: Wait { pattern: Pattern::regex("Perigee"), timeout: None }
+28: Sleep(800ms)
+29: Screenshot("library")
+30: Type("L")
+31: Wait { pattern: Pattern::regex("3 tracks added"), timeout: None }
+32: Sleep(500ms)
+33: Key { key: Up, count: 1 }
+34: Type("L")
+35: Wait { pattern: Pattern::regex("Total 5 tracks"), timeout: None }
+36: Sleep(3.5s)
+37: Key { key: Tab, count: 1 }
+38: Sleep(300ms)
+39: Key { key: Down, count: 1 }
+40: Sleep(300ms)
+41: Type("l")
+42: Wait { pattern: Pattern::regex("Lyrics of Nova Hale"), timeout: None }
+43: Sleep(1.5s)
+44: Key { key: Space, count: 1 }
+45: Wait { pattern: Pattern::regex("Status: Paused"), timeout: None }
+46: Type("0")
+47: Sleep(300ms)
+48: Type("f")
+49: Wait { pattern: Pattern::regex("00:05"), timeout: None }
+50: Sleep(1s)
+51: Screenshot("playing")
+52: Key { key: Ctrl('H'), count: 1 }
+53: Wait { pattern: Pattern::regex("Loop mode cycle"), timeout: None }
+54: Sleep(800ms)
+55: Screenshot("help")
+56: Key { key: Escape, count: 1 }
+57: Sleep(300ms)
+58: Type("q")
+59: Wait { pattern: Pattern::regex("quit\\?"), timeout: None }
+60: Sleep(500ms)
+61: Screenshot("quit")
+62: Type("y")
+63: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== news.tape
+size 100x40
+title Some("Noctiluca · a news page")
+shell Bash
+env []
+mask Mask { pattern: "\\d:\\d\\d \\/ \\d:\\d\\d", replacement: "<time>", line: 14 }
+mask Mask { pattern: "▀", replacement: " ", line: 20 }
+mask Mask { pattern: "(?m) +$", replacement: "", line: 21 }
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+13: TypingDelay(40ms)
+22: Hide
+23: Type("export NOCTILUCA_FAKE_ENGINE=$REPO/crates/noctiluca/tests/snapshots XDG_CONFIG_HOME=$PWD/config; clear")
+24: Key { key: Enter, count: 1 }
+25: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+26: Show
+27: Type("noctiluca --images sixel https://fixture.example/news.html")
+28: Key { key: Enter, count: 1 }
+29: Wait { pattern: Pattern::regex("^(?![\\s\\S]*░)[\\s\\S]*PAUSED"), timeout: Some(60s) }
+30: Sleep(1s)
+31: Screenshot("news")
+32: Type("p")
+33: Wait { pattern: Pattern::regex("PLAYING"), timeout: None }
+34: Sleep(3s)
+35: Screenshot("playing")
+36: Type("G")
+37: Wait { pattern: Pattern::regex("^(?![\\s\\S]*░)[\\s\\S]*Why the tides"), timeout: Some(60s) }
+38: Sleep(2s)
+39: Screenshot("stories")
+40: Type("q")
+41: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== noctiluca-forms.tape
+size 100x30
+title Some("Noctiluca · page controls as widgets")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+12: TypingDelay(40ms)
+13: Hide
+14: Exec("python3 $REPO/docs/tapes/fixtures/noctiluca/make.py $REPO .")
+15: Type("export NOCTILUCA_FAKE_ENGINE=$PWD/pages XDG_CONFIG_HOME=$PWD/config; clear")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+18: Show
+19: Type("noctiluca --reader https://fixture.example/form.html")
+20: Key { key: Enter, count: 1 }
+21: Wait { pattern: Pattern::regex("Schedule remote update"), timeout: None }
+22: Sleep(1s)
+23: Screenshot("form")
+24: Type("f")
+25: Wait { pattern: Pattern::regex("type a label"), timeout: None }
+26: Sleep(600ms)
+27: Screenshot("form-hints")
+28: Type("a")
+29: Sleep(600ms)
+30: Type(" Lovelace")
+31: Wait { pattern: Pattern::regex("edited"), timeout: None }
+32: Sleep(800ms)
+33: Screenshot("draft")
+34: Key { key: Tab, count: 4 }
+35: Sleep(400ms)
+36: Key { key: Enter, count: 1 }
+37: Wait { pattern: Pattern::regex("Unavailable mirror"), timeout: None }
+38: Sleep(800ms)
+39: Screenshot("select")
+40: Key { key: Escape, count: 1 }
+41: Sleep(300ms)
+42: Key { key: Escape, count: 1 }
+43: Sleep(300ms)
+44: Type("r")
+45: Wait { pattern: Pattern::regex("projection"), timeout: None }
+46: Sleep(800ms)
+47: Screenshot("form-projection")
+48: Type("f")
+49: Wait { pattern: Pattern::regex("type a label"), timeout: None }
+50: Sleep(400ms)
+51: Type("h")
+52: Wait { pattern: Pattern::regex("The \"Mirror\" select"), timeout: None }
+53: Sleep(800ms)
+54: Screenshot("control-box")
+55: Key { key: Escape, count: 1 }
+56: Sleep(300ms)
+57: Type("q")
+58: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== noctiluca-keys.tape
+size 100x30
+title Some("Noctiluca · keywords and site keys")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+12: TypingDelay(40ms)
+13: Hide
+14: Exec("python3 $REPO/docs/tapes/fixtures/noctiluca/make.py $REPO .")
+15: Type("export NOCTILUCA_FAKE_ENGINE=$PWD/pages XDG_CONFIG_HOME=$PWD/config; clear")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+18: Show
+19: Type("noctiluca --reader https://fixture.example/reader.html")
+20: Key { key: Enter, count: 1 }
+21: Wait { pattern: Pattern::regex("Tiny drifters of the open sea"), timeout: None }
+22: Sleep(800ms)
+23: Type("o")
+24: Wait { pattern: Pattern::regex("Open: an address"), timeout: None }
+25: Sleep(300ms)
+26: Type("lamp shine")
+27: Sleep(800ms)
+28: Screenshot("keyword")
+29: Key { key: Enter, count: 1 }
+30: Wait { pattern: Pattern::regex("A lamp that glows"), timeout: None }
+31: Sleep(1s)
+32: Screenshot("keyword-result")
+33: Type("H")
+34: Wait { pattern: Pattern::regex("Tiny drifters"), timeout: None }
+35: Sleep(600ms)
+36: Key { key: Ctrl('K'), count: 1 }
+37: Wait { pattern: Pattern::regex("to what"), timeout: None }
+38: Sleep(800ms)
+39: Screenshot("bind-picker")
+40: Key { key: Down, count: 1 }
+41: Sleep(300ms)
+42: Key { key: Enter, count: 1 }
+43: Wait { pattern: Pattern::regex("Press the key"), timeout: None }
+44: Sleep(300ms)
+45: Type("n")
+46: Wait { pattern: Pattern::regex("already does"), timeout: None }
+47: Sleep(1s)
+48: Screenshot("bind-confirm")
+49: Key { key: Enter, count: 1 }
+50: Wait { pattern: Pattern::regex("now does"), timeout: None }
+51: Sleep(1.5s)
+52: Type("n")
+53: Wait { pattern: Pattern::regex("You followed the link"), timeout: None }
+54: Sleep(800ms)
+55: Type("H")
+56: Wait { pattern: Pattern::regex("Tiny drifters"), timeout: None }
+57: Sleep(600ms)
+58: Type("K")
+59: Wait { pattern: Pattern::regex("Site shortcuts"), timeout: None }
+60: Sleep(800ms)
+61: Screenshot("site-keys")
+62: Key { key: Escape, count: 1 }
+63: Sleep(300ms)
+64: Key { key: F(1), count: 1 }
+65: Wait { pattern: Pattern::regex("Link hints"), timeout: None }
+66: Sleep(1s)
+67: Screenshot("actions-site")
+68: Key { key: Escape, count: 1 }
+69: Sleep(300ms)
+70: Type("q")
+71: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== noctiluca-reading.tape
+size 100x30
+title Some("Noctiluca · reading a page")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+10: TypingDelay(40ms)
+11: Hide
+12: Exec("python3 $REPO/docs/tapes/fixtures/noctiluca/make.py $REPO .")
+13: Type("export NOCTILUCA_FAKE_ENGINE=$PWD/pages XDG_CONFIG_HOME=$PWD/config; clear")
+14: Key { key: Enter, count: 1 }
+15: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+16: Show
+17: Type("noctiluca https://fixture.example/page.html")
+18: Key { key: Enter, count: 1 }
+19: Wait { pattern: Pattern::regex("Where it lives"), timeout: None }
+20: Sleep(1s)
+21: Screenshot("two-columns")
+22: Type("o")
+23: Wait { pattern: Pattern::regex("Open: an address"), timeout: None }
+24: Sleep(300ms)
+25: Type("https://fixture.example/article.html")
+26: Key { key: Enter, count: 1 }
+27: Wait { pattern: Pattern::regex("The glowing coast"), timeout: None }
+28: Sleep(1s)
+29: Screenshot("article-projection")
+30: Type("r")
+31: Wait { pattern: Pattern::regex("reader"), timeout: None }
+32: Sleep(1s)
+33: Screenshot("article-reader")
+34: Type("/")
+35: Wait { pattern: Pattern::regex("Find in page"), timeout: None }
+36: Sleep(300ms)
+37: Type("bloom")
+38: Key { key: Enter, count: 1 }
+39: Wait { pattern: Pattern::regex("match 1 of 2"), timeout: None }
+40: Sleep(800ms)
+41: Screenshot("find")
+42: Type("n")
+43: Wait { pattern: Pattern::regex("match 2 of 2"), timeout: None }
+44: Sleep(800ms)
+45: Type("o")
+46: Wait { pattern: Pattern::regex("Open: an address"), timeout: None }
+47: Sleep(300ms)
+48: Type("https://fixture.example/audio.html")
+49: Key { key: Enter, count: 1 }
+50: Wait { pattern: Pattern::regex("A test tone"), timeout: None }
+51: Sleep(1s)
+52: Screenshot("audio")
+53: Type("q")
+54: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== noctiluca-start.tape
+size 120x36
+title Some("Noctiluca · the start page")
+shell Bash
+env []
+mask Mask { pattern: "Browser: .*", replacement: "Browser: (replayed)", line: 15 }
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+14: TypingDelay(40ms)
+16: Hide
+17: Exec("python3 $REPO/docs/tapes/fixtures/noctiluca/make.py $REPO .")
+18: Type("export NOCTILUCA_FAKE_ENGINE=$PWD/pages XDG_CONFIG_HOME=$PWD/config XDG_DATA_HOME=$PWD/data RICH_ANIMATION=1; clear")
+19: Key { key: Enter, count: 1 }
+20: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+21: Show
+22: Type("noctiluca")
+23: Key { key: Enter, count: 1 }
+24: Wait { pattern: Pattern::regex("a web browser for the terminal"), timeout: None }
+25: Sleep(3s)
+26: Screenshot("start")
+27: Key { key: Tab, count: 1 }
+28: Sleep(400ms)
+29: Key { key: Enter, count: 1 }
+30: Wait { pattern: Pattern::regex("Codecs"), timeout: None }
+31: Sleep(800ms)
+32: Screenshot("about")
+33: Key { key: Escape, count: 1 }
+34: Wait { pattern: Pattern::regex("a web browser for the terminal"), timeout: None }
+35: Sleep(800ms)
+36: Screenshot("back")
+37: Type("q")
+38: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== noctiluca.tape
+size 100x30
+title Some("Noctiluca · a terminal web browser")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+12: TypingDelay(40ms)
+13: Hide
+14: Type("export NOCTILUCA_FAKE_ENGINE=$REPO/crates/noctiluca/tests/snapshots XDG_CONFIG_HOME=$PWD/config; clear")
+15: Key { key: Enter, count: 1 }
+16: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+17: Show
+18: Type("noctiluca --reader https://fixture.example/reader.html")
+19: Key { key: Enter, count: 1 }
+20: Wait { pattern: Pattern::regex("Tiny drifters of the open sea"), timeout: None }
+21: Sleep(1s)
+22: Screenshot("reader")
+23: Type("f")
+24: Wait { pattern: Pattern::regex("\\[a\\]open sea"), timeout: None }
+25: Sleep(600ms)
+26: Screenshot("hints")
+27: Type("a")
+28: Wait { pattern: Pattern::regex("You followed the link"), timeout: None }
+29: Sleep(800ms)
+30: Type("H")
+31: Wait { pattern: Pattern::regex("Tiny drifters"), timeout: None }
+32: Sleep(400ms)
+33: Key { key: F(1), count: 1 }
+34: Wait { pattern: Pattern::regex("Link hints"), timeout: None }
+35: Sleep(1s)
+36: Screenshot("actions")
+37: Key { key: Escape, count: 1 }
+38: Sleep(300ms)
+39: Type("r")
+40: Wait { pattern: Pattern::regex("projection"), timeout: None }
+41: Sleep(1s)
+42: Screenshot("projection")
+43: Type("q")
+44: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== pager.tape
+size 100x24
+title Some("rich view --pager · scroll and search")
+shell Bash
+env [("PAGER", "less"), ("LESS", "-R")]
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+7: Exec("cp $REPO/docs/tapes/fixtures/rule.rs rule.rs")
+8: Type("rich view --pager rule.rs")
+9: Key { key: Enter, count: 1 }
+10: Wait { pattern: Pattern::text("Port of upstream"), timeout: None }
+11: Sleep(800ms)
+12: Screenshot("top")
+13: Key { key: PageDown, count: 1 }
+14: Sleep(800ms)
+15: Screenshot("scrolled")
+16: Type("/")
+17: Sleep(300ms)
+18: Type("characters")
+19: Sleep(300ms)
+20: Key { key: Enter, count: 1 }
+21: Wait { pattern: Pattern::text("characters"), timeout: None }
+22: Sleep(800ms)
+23: Screenshot("search")
+24: Type("q")
+25: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== palette.tape
+size 100x26
+title Some("rich_interact · the command palette")
+shell Bash
+env []
+mask Mask { pattern: "[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] indexing", replacement: "* indexing", line: 9 }
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+8: TypingDelay(45ms)
+10: Hide
+11: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/overlays\" bin/overlays")
+12: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+13: Key { key: Enter, count: 1 }
+14: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+15: Show
+16: Type("overlays")
+17: Key { key: Enter, count: 1 }
+18: Wait { pattern: Pattern::regex("FILES"), timeout: None }
+19: Key { key: Ctrl('O'), count: 1 }
+20: Wait { pattern: Pattern::regex("Commands"), timeout: None }
+21: Screenshot("palette")
+22: Type("move down")
+23: Wait { pattern: Pattern::regex("Command › move down"), timeout: None }
+24: Wait { pattern: Pattern::regex("1\\/17 · ↑↓ move"), timeout: None }
+25: Screenshot("search")
+26: Key { key: Enter, count: 1 }
+27: Wait { pattern: Pattern::regex("❯ src\\/overlay\\.rs"), timeout: None }
+28: Screenshot("ran")
+29: Key { key: Enter, count: 1 }
+30: Wait { pattern: Pattern::regex("opened src\\/overlay\\.rs"), timeout: None }
+== plugin-search.tape
+size 104x30
+title Some("rich plugin search · find a plugin, pack or theme")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+11: TypingDelay(35ms)
+12: Hide
+13: Type("cp $REPO/docs/tapes/fixtures/marketplace/keys/keys-1.json tape-keys.json; export RICH_MARKETPLACE=$REPO/docs/tapes/fixtures/marketplace RICH_MARKETPLACE_KEYS=tape-keys.json RICH_PLUGIN_DIR=$PWD/plugins; clear")
+14: Key { key: Enter, count: 1 }
+15: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+16: Show
+17: Type("rich plugin search --kind theme")
+18: Key { key: Enter, count: 1 }
+19: Wait { pattern: Pattern::regex("solarized"), timeout: None }
+20: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+21: Sleep(800ms)
+22: Screenshot("themes")
+23: Hide
+24: Type("clear")
+25: Key { key: Enter, count: 1 }
+26: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+27: Show
+28: Type("rich plugin search --recommended")
+29: Key { key: Enter, count: 1 }
+30: Wait { pattern: Pattern::regex("textcase"), timeout: None }
+31: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+32: Sleep(800ms)
+33: Screenshot("recommended")
+34: Hide
+35: Type("clear")
+36: Key { key: Enter, count: 1 }
+37: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+38: Show
+39: Type("rich plugin info shout")
+40: Key { key: Enter, count: 1 }
+41: Wait { pattern: Pattern::regex("Yanked"), timeout: None }
+42: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+43: Sleep(800ms)
+44: Screenshot("info")
+45: Hide
+46: Type("clear")
+47: Key { key: Enter, count: 1 }
+48: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+49: Show
+50: Type("rich plugin browse")
+51: Key { key: Enter, count: 1 }
+52: Wait { pattern: Pattern::regex("Publisher"), timeout: None }
+53: Sleep(800ms)
+54: Screenshot("browse")
+55: Type("rot13")
+56: Wait { pattern: Pattern::regex("wordplay"), timeout: None }
+57: Sleep(800ms)
+58: Screenshot("filter")
+59: Key { key: Escape, count: 1 }
+60: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+61: Sleep(500ms)
+== profile-nested.tape
+size 100x50
+title Some("rich profile · nested JSON Lines and style rules")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+7: TypingDelay(40ms)
+8: Hide
+9: Exec("cp $REPO/docs/tapes/fixtures/data/requests.jsonl $REPO/docs/tapes/fixtures/data/orders.csv .")
+10: Type("clear")
+11: Key { key: Enter, count: 1 }
+12: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+13: Show
+14: Type("rich profile requests.jsonl --width 100 --force-terminal | head -25")
+15: Key { key: Enter, count: 1 }
+16: Wait { pattern: Pattern::regex("└─+┴"), timeout: None }
+17: Sleep(1.5s)
+18: Screenshot("nested")
+19: Hide
+20: Type("clear")
+21: Key { key: Enter, count: 1 }
+22: Show
+23: Type("rich orders.csv --head 10 --style-rule 'amount>100:bold red' --style-rule 'status=cancelled:row:dim'")
+24: Key { key: Enter, count: 1 }
+25: Wait { pattern: Pattern::regex("└─+┴"), timeout: None }
+26: Sleep(1.5s)
+27: Screenshot("rules")
+== profile.tape
+size 100x50
+title Some("rich profile · what a data file holds")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+7: TypingDelay(40ms)
+8: Hide
+9: Exec("cp $REPO/docs/tapes/fixtures/data/orders.csv .")
+10: Type("clear")
+11: Key { key: Enter, count: 1 }
+12: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+13: Show
+14: Type("rich profile orders.csv --columns region,amount,express --top 3")
+15: Key { key: Enter, count: 1 }
+16: Wait { pattern: Pattern::text("0 [ ░▒▓█] 100"), timeout: None }
+17: Sleep(1.5s)
+18: Screenshot("profile")
+19: Hide
+20: Type("clear")
+21: Key { key: Enter, count: 1 }
+22: Show
+23: Type("rich orders.csv --infer --head 8")
+24: Key { key: Enter, count: 1 }
+25: Wait { pattern: Pattern::regex("└─+┴"), timeout: None }
+26: Sleep(1.5s)
+27: Screenshot("infer")
+== raycast-iterm.tape
+size 100x30
+title Some("rs-rich raycaster · iTerm2 images")
+shell Bash
+env []
+mask Mask { pattern: "\\s+\\d+ fps", replacement: " NN fps", line: 17 }
+mask Mask { pattern: "\\d+:\\d\\d", replacement: "N:NN", line: 18 }
+look window=None caption=None keys=None font=Some(8)
+outputs [Output { format: Gif, path: None }, Output { format: Png, path: None }]
+video fps=Some(24.0) kitty=true repeat=None audio=false
+12: TypingDelay(60ms)
+19: Hide
+20: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/raycast\" bin/raycast")
+21: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+22: Key { key: Enter, count: 1 }
+23: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+24: Show
+25: Type("raycast --mode iterm")
+26: Key { key: Enter, count: 1 }
+27: Wait { pattern: Pattern::regex("Enter start"), timeout: None }
+28: Sleep(1s)
+29: Key { key: Enter, count: 1 }
+30: Wait { pattern: Pattern::regex("Kills 0\\/4"), timeout: None }
+31: Sleep(2s)
+32: Screenshot("start")
+40: Hold { key: Key(Up), duration: 2s }
+41: Key { key: Space, count: 1 }
+42: KeyDown(Char('f'))
+43: Wait { pattern: Pattern::regex("Kills 1\\/4"), timeout: Some(20s) }
+44: KeyUp(Char('f'))
+45: Hold { key: Key(Up), duration: 3s }
+46: Key { key: Space, count: 1 }
+47: KeyDown(Char('f'))
+48: Sleep(5.5s)
+49: KeyUp(Char('f'))
+50: Key { key: Space, count: 1 }
+51: Sleep(1.5s)
+52: Hold { key: Key(Up), duration: 1.5s }
+53: Hold { key: Key(Modified { key: Left, mods: 3 }), duration: 340ms }
+54: Hold { key: Key(Up), duration: 1.5s }
+55: Sleep(1.5s)
+56: Key { key: Escape, count: 1 }
+57: Wait { pattern: Pattern::regex("Paused"), timeout: None }
+58: Sleep(500ms)
+59: Type("q")
+60: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== raycast.tape
+size 100x30
+title Some("rs-rich raycaster · a ray caster on intuiTUIve")
+shell Bash
+env []
+mask Mask { pattern: "\\s+\\d+ fps", replacement: " NN fps", line: 22 }
+mask Mask { pattern: "\\d+:\\d\\d", replacement: "N:NN", line: 23 }
+look window=None caption=None keys=None font=Some(10)
+outputs [Output { format: Gif, path: None }, Output { format: Apng, path: None }, Output { format: Png, path: None }, Output { format: Svg, path: None }]
+video fps=Some(35.0) kitty=true repeat=None audio=false
+17: TypingDelay(60ms)
+24: Hide
+25: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/raycast\" bin/raycast")
+26: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+27: Key { key: Enter, count: 1 }
+28: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+29: Show
+30: Type("raycast --mode blocks")
+31: Key { key: Enter, count: 1 }
+32: Wait { pattern: Pattern::regex("Enter start"), timeout: None }
+33: Sleep(2s)
+34: Screenshot("title")
+35: Key { key: Enter, count: 1 }
+36: Wait { pattern: Pattern::regex("Kills 0\\/4"), timeout: None }
+37: Sleep(3s)
+38: Screenshot("start")
+39: Key { key: Tab, count: 1 }
+40: Wait { pattern: Pattern::regex("Map"), timeout: None }
+41: Sleep(500ms)
+42: Screenshot("map")
+43: Key { key: Tab, count: 1 }
+44: Type("?")
+45: Wait { pattern: Pattern::regex("Walk forward"), timeout: None }
+46: Sleep(500ms)
+47: Screenshot("keys")
+48: Key { key: Escape, count: 1 }
+49: Sleep(300ms)
+50: Key { key: Escape, count: 1 }
+51: Wait { pattern: Pattern::regex("Paused"), timeout: None }
+52: Sleep(300ms)
+53: Screenshot("paused")
+54: Key { key: Escape, count: 1 }
+55: Sleep(500ms)
+63: Hold { key: Key(Up), duration: 2s }
+64: Key { key: Space, count: 1 }
+65: KeyDown(Char('f'))
+66: Wait { pattern: Pattern::regex("Kills 1\\/4"), timeout: Some(20s) }
+67: KeyUp(Char('f'))
+68: Hold { key: Key(Up), duration: 3s }
+69: Key { key: Space, count: 1 }
+70: KeyDown(Char('f'))
+71: Sleep(5.5s)
+72: KeyUp(Char('f'))
+73: Key { key: Space, count: 1 }
+74: Sleep(1.5s)
+75: Hold { key: Key(Up), duration: 1.5s }
+76: Hold { key: Key(Modified { key: Left, mods: 3 }), duration: 340ms }
+77: Hold { key: Key(Up), duration: 1.5s }
+78: Sleep(1.5s)
+79: Key { key: Escape, count: 1 }
+80: Wait { pattern: Pattern::regex("Paused"), timeout: None }
+81: Sleep(500ms)
+82: Type("q")
+83: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== release-0.0.13.tape
+size 96x24
+title Some("rich 0.0.13 · ask, choose and browse")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+7: TypingDelay(35ms)
+8: Hide
+9: Write { path: "fruits.txt", content: "apple\nbanana\nblueberry\ncherry\ndragonfruit\nelderberry\nfig\ngrape\nraspberry\nstrawberry\n" }
+10: Write { path: "service.log", content: "INFO  api listening on :8080\nINFO  worker 1 ready\nERROR upstream timeout after 30s\nINFO  retrying upstream\nWARN  slow query: 1.8s\nERROR connection refused by db:5432\nINFO  recovered\nINFO  worker 2 ready\n" }
+11: Write { path: "release.rst", content: "Release 0.0.13\n==============\n\nAsk, choose and browse from a script:\n\n* ``rich choose`` picks one item\n* ``rich filter`` narrows a list as you type\n* ``rich confirm`` answers with its exit code\n\n.. note:: Keys come from the terminal even when stdin is the list.\n" }
+12: Write { path: "retry.py", content: "import time\n\n\ndef retry(job, attempts=3, delay=1.0):\n    for n in range(attempts):\n        try:\n            return job()\n        except ConnectionError:\n            time.sleep(delay * 2**n)\n    raise RuntimeError(f\"gave up after {attempts}\")\n" }
+13: Type("clear")
+14: Key { key: Enter, count: 1 }
+15: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+16: Show
+17: Type("fruit=$(rich choose apple banana cherry --header 'Pick a fruit')")
+18: Key { key: Enter, count: 1 }
+19: Wait { pattern: Pattern::regex("enter pick"), timeout: None }
+20: Key { key: Down, count: 1 }
+21: Wait { pattern: Pattern::regex("❯ banana"), timeout: None }
+22: Screenshot("choose")
+23: Key { key: Enter, count: 1 }
+24: Type("echo \"picked: $fruit (exit $?)\"")
+25: Key { key: Enter, count: 1 }
+26: Wait { pattern: Pattern::regex("picked: banana \\(exit 0\\)"), timeout: None }
+27: Screenshot("choose-answer")
+28: Hide
+29: Type("clear")
+30: Key { key: Enter, count: 1 }
+31: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+32: Show
+33: Type("berry=$(rich filter < fruits.txt)")
+34: Key { key: Enter, count: 1 }
+35: Wait { pattern: Pattern::regex("enter pick"), timeout: None }
+36: Type("rry")
+37: Wait { pattern: Pattern::regex("\\d+\\/10 ·"), timeout: None }
+38: Screenshot("filter")
+39: Key { key: Enter, count: 1 }
+40: Type("echo \"$berry\"")
+41: Key { key: Enter, count: 1 }
+42: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+43: Hide
+44: Type("clear")
+45: Key { key: Enter, count: 1 }
+46: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+47: Show
+48: Type("rich confirm 'Deploy 0.0.13?' && echo deploying")
+49: Key { key: Enter, count: 1 }
+50: Wait { pattern: Pattern::regex("Deploy 0\\.0\\.13\\?"), timeout: None }
+51: Screenshot("confirm")
+52: Type("y")
+53: Wait { pattern: Pattern::regex("deploying"), timeout: None }
+54: Hide
+55: Type("clear")
+56: Key { key: Enter, count: 1 }
+57: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+58: Show
+59: Type("rich pager --search ERROR service.log")
+60: Key { key: Enter, count: 1 }
+61: Wait { pattern: Pattern::regex("match 1\\/"), timeout: None }
+62: Screenshot("pager")
+63: Type("q")
+64: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+65: Hide
+66: Type("clear")
+67: Key { key: Enter, count: 1 }
+68: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+69: Show
+70: Type("rich --syntax retry.py -n --guides --head 8")
+71: Key { key: Enter, count: 1 }
+72: Wait { pattern: Pattern::regex("raise|except"), timeout: None }
+73: Screenshot("options")
+74: Hide
+75: Type("clear")
+76: Key { key: Enter, count: 1 }
+77: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+78: Show
+79: Type("rich --rst release.rst")
+80: Key { key: Enter, count: 1 }
+81: Wait { pattern: Pattern::regex("Keys come from the terminal"), timeout: None }
+82: Screenshot("rst")
+== schema.tape
+size 160x30
+title Some("rich schema · DDL as a tree and an ER diagram")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+6: TypingDelay(40ms)
+7: Hide
+8: Exec("cp $REPO/docs/tapes/fixtures/data/shop.sql .")
+9: Type("clear")
+10: Key { key: Enter, count: 1 }
+11: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+12: Show
+13: Type("rich schema shop.sql")
+14: Key { key: Enter, count: 1 }
+15: Wait { pattern: Pattern::text("CREATE INDEX statement skipped"), timeout: None }
+16: Sleep(1.5s)
+17: Screenshot("tree")
+18: Hide
+19: Type("clear")
+20: Key { key: Enter, count: 1 }
+21: Show
+22: Type("rich schema --er shop.sql")
+23: Key { key: Enter, count: 1 }
+24: Wait { pattern: Pattern::text("CREATE INDEX statement skipped"), timeout: None }
+25: Sleep(1.5s)
+26: Screenshot("er")
+== scope.tape
+size 110x26
+title Some("scope · scope-tui on intuiTUIve")
+shell Bash
+env []
+mask Mask { pattern: "\\d+fps", replacement: "NNfps", line: 10 }
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+9: TypingDelay(40ms)
+11: Hide
+12: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/scope\" bin/scope")
+13: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+14: Key { key: Enter, count: 1 }
+15: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+16: Show
+17: Type("scope")
+18: Key { key: Enter, count: 1 }
+19: Wait { pattern: Pattern::regex("oscillo::scope-tui"), timeout: None }
+20: Sleep(1.5s)
+21: Key { key: Tab, count: 1 }
+22: Wait { pattern: Pattern::regex("vector::scope-tui"), timeout: None }
+23: Sleep(2s)
+24: Key { key: Tab, count: 1 }
+25: Wait { pattern: Pattern::regex("spectro::scope-tui"), timeout: None }
+26: Sleep(1s)
+27: Type("q")
+28: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+29: Type("scope --still")
+30: Key { key: Enter, count: 1 }
+31: Wait { pattern: Pattern::regex("oscillo::scope-tui"), timeout: None }
+32: Sleep(500ms)
+33: Key { key: Space, count: 1 }
+34: Wait { pattern: Pattern::regex("\\|\\|"), timeout: None }
+35: Sleep(1.2s)
+36: Screenshot("oscilloscope")
+37: Key { key: Tab, count: 1 }
+38: Wait { pattern: Pattern::regex("vector::scope-tui"), timeout: None }
+39: Sleep(300ms)
+40: Screenshot("vectorscope")
+41: Key { key: Tab, count: 1 }
+42: Wait { pattern: Pattern::regex("spectro::scope-tui"), timeout: None }
+43: Sleep(300ms)
+44: Screenshot("spectroscope")
+45: Type("?")
+46: Wait { pattern: Pattern::regex("Help"), timeout: None }
+47: Key { key: Down, count: 8 }
+48: Wait { pattern: Pattern::regex("Hann window"), timeout: None }
+49: Sleep(300ms)
+50: Screenshot("keys")
+51: Key { key: Escape, count: 1 }
+52: Type("q")
+53: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== serve.tape
+size 90x16
+title Some("rich serve · a program in a browser tab")
+shell Bash
+env []
+mask Mask { pattern: "token=[0-9a-f]{32}", replacement: "token=…", line: 14 }
+mask Mask { pattern: "\\[1\\] \\d+", replacement: "[1] …", line: 15 }
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+13: TypingDelay(30ms)
+16: Hide
+17: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/todo\" bin/todo")
+18: Type("export PATH=\"$PWD/bin:$PATH\"; session() { curl -si --max-time 2 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H \"Origin: $1\" \"${url/\\?/ws?}\" | head -1; }; clear")
+19: Key { key: Enter, count: 1 }
+20: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+21: Show
+22: Type("rich serve -- todo | tee serve.log & sleep 1")
+23: Key { key: Enter, count: 1 }
+24: Wait { pattern: Pattern::regex("Serving todo at http"), timeout: None }
+25: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+26: Sleep(1s)
+27: Screenshot("started")
+28: Type("url=$(grep -o 'http://[^ ]*' serve.log)")
+29: Key { key: Enter, count: 1 }
+30: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+31: Type("curl -s http://127.0.0.1:8080/")
+32: Key { key: Enter, count: 1 }
+33: Wait { pattern: Pattern::regex("with its token\\."), timeout: None }
+34: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+35: Type("curl -s \"$url\" | grep -o '<title>.*</title>'")
+36: Key { key: Enter, count: 1 }
+37: Wait { pattern: Pattern::regex("<title>todo<\\/title>"), timeout: None }
+38: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+39: Type("session http://127.0.0.1:8080")
+40: Key { key: Enter, count: 1 }
+41: Wait { pattern: Pattern::regex("101 Switching Protocols"), timeout: None }
+42: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+43: Type("session https://elsewhere.example")
+44: Key { key: Enter, count: 1 }
+45: Wait { pattern: Pattern::regex("403 Forbidden"), timeout: None }
+46: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+47: Sleep(1s)
+48: Screenshot("sessions")
+49: Type("fg")
+50: Key { key: Enter, count: 1 }
+51: Wait { pattern: Pattern::regex("tee serve\\.log\\s*$"), timeout: None }
+52: Sleep(500ms)
+53: Key { key: Ctrl('C'), count: 1 }
+54: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+55: Sleep(1s)
+== share.tape
+size 96x30
+title Some("rich capture · preview, then share")
+shell Bash
+env []
+mask Mask { pattern: "· \\d+ms", replacement: "· Nms", line: 10 }
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+9: TypingDelay(40ms)
+11: Write { path: "deploy.sh", content: "echo 'deploying build 42'\necho 'GITHUB_TOKEN=ghp_0123456789abcdefghijklmnopqrstuvwxyzAB'\necho 'db: postgres://app:s3cret@db/app'\necho 'done'\n" }
+12: Type("rich capture --redact --redact-preview --export-png deploy.png -- sh deploy.sh")
+13: Key { key: Enter, count: 1 }
+14: Wait { pattern: Pattern::regex("dry run, nothing was written"), timeout: None }
+15: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+16: Sleep(800ms)
+17: Screenshot("preview")
+18: Type("clear; rich capture --redact --export-png deploy.png -- sh deploy.sh && file deploy.png")
+19: Key { key: Enter, count: 1 }
+20: Wait { pattern: Pattern::regex("PNG image data"), timeout: None }
+21: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+22: Sleep(800ms)
+23: Screenshot("shared")
+== show-more.tape
+size 64x16
+title Some("rich choose · show more")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+6: TypingDelay(30ms)
+7: Hide
+8: Exec("printf '%s\\n' 'fix(record): a tape that waits for text drawn across two rows now matches it' 'docs: say which keys hide a column' 'feat(interact): ctrl+e shows the focused row in full, folded to the width, under the list' > commits.txt")
+9: Type("clear")
+10: Key { key: Enter, count: 1 }
+11: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+12: Show
+13: Type("rich choose --header Revert < commits.txt")
+14: Key { key: Enter, count: 1 }
+15: Wait { pattern: Pattern::regex("ctrl\\+e more"), timeout: None }
+16: Sleep(500ms)
+17: Screenshot("cut")
+18: Key { key: Ctrl('E'), count: 1 }
+19: Wait { pattern: Pattern::regex("ctrl\\+e less"), timeout: None }
+20: Sleep(500ms)
+21: Screenshot("full")
+22: Key { key: Down, count: 1 }
+23: Key { key: Down, count: 1 }
+24: Wait { pattern: Pattern::regex("│ feat"), timeout: None }
+25: Sleep(500ms)
+26: Screenshot("follows")
+27: Key { key: Enter, count: 1 }
+28: Wait { pattern: Pattern::regex("under the list\\s*\\n[^\\n]*❯"), timeout: None }
+== statusbar.tape
+size 100x26
+title Some("rich_interact · status bar and breadcrumbs")
+shell Bash
+env []
+mask Mask { pattern: "[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] indexing", replacement: "* indexing", line: 10 }
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+9: TypingDelay(45ms)
+11: Hide
+12: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/overlays\" bin/overlays")
+13: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+14: Key { key: Enter, count: 1 }
+15: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+16: Show
+17: Type("overlays")
+18: Key { key: Enter, count: 1 }
+19: Wait { pattern: Pattern::regex("FILES"), timeout: None }
+20: Screenshot("status")
+21: Key { key: Ctrl('K'), count: 1 }
+22: Wait { pattern: Pattern::regex("Actions · Files"), timeout: None }
+23: Key { key: Down, count: 1 }
+24: Wait { pattern: Pattern::regex("❯ Show hidden files"), timeout: None }
+25: Screenshot("actions")
+26: Key { key: Enter, count: 1 }
+27: Wait { pattern: Pattern::regex("Show hidden files · Files"), timeout: None }
+28: Key { key: Ctrl('O'), count: 1 }
+29: Wait { pattern: Pattern::regex("Commands"), timeout: None }
+30: Type("refresh")
+31: Wait { pattern: Pattern::regex("Command › refresh"), timeout: None }
+32: Wait { pattern: Pattern::regex("1\\/17 · ↑↓ move"), timeout: None }
+33: Key { key: Enter, count: 1 }
+34: Wait { pattern: Pattern::regex("refreshed"), timeout: None }
+35: Screenshot("refreshed")
+36: Key { key: Enter, count: 1 }
+37: Wait { pattern: Pattern::regex("opened src\\/lib\\.rs"), timeout: None }
+== stream-with-log.tape
+size 110x32
+title Some("Noctiluca · a live log beside a stream")
+shell Bash
+env []
+mask Mask { pattern: "\\d:\\d\\d \\/ \\d:\\d\\d", replacement: "<time>", line: 15 }
+mask Mask { pattern: "\\d:\\d\\d \\/ live", replacement: "<time>-live", line: 16 }
+mask Mask { pattern: "▀", replacement: " ", line: 23 }
+mask Mask { pattern: "(?m) +$", replacement: "", line: 24 }
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+14: TypingDelay(40ms)
+25: Hide
+26: Type("export NOCTILUCA_FAKE_ENGINE=$REPO/crates/noctiluca/tests/snapshots XDG_CONFIG_HOME=$PWD/config; clear")
+27: Key { key: Enter, count: 1 }
+28: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+29: Show
+30: Type("noctiluca --images sixel https://fixture.example/stream-with-log.html")
+31: Key { key: Enter, count: 1 }
+32: Wait { pattern: Pattern::regex("hello from the harbour"), timeout: None }
+35: Wait { pattern: Pattern::regex("▀{30}"), timeout: None }
+36: Sleep(1s)
+37: Screenshot("stream")
+38: Type("{")
+39: Wait { pattern: Pattern::regex("paused"), timeout: None }
+40: Sleep(600ms)
+41: Screenshot("paused")
+42: Type("}")
+43: Wait { pattern: Pattern::regex("following"), timeout: None }
+44: Sleep(400ms)
+45: Type("?")
+46: Wait { pattern: Pattern::regex("About Noctiluca"), timeout: None }
+47: Sleep(800ms)
+48: Screenshot("about")
+49: Key { key: Escape, count: 1 }
+50: Sleep(300ms)
+51: Type("a")
+52: Wait { pattern: Pattern::regex("faithful"), timeout: None }
+56: Wait { pattern: Pattern::regex("▀{30}[▀ ]*Chat"), timeout: None }
+57: Sleep(800ms)
+58: Screenshot("faithful")
+59: Type("q")
+60: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== stylesheet.tape
+size 90x20
+title Some("intuiTUIve · a stylesheet, reloaded live")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+11: TypingDelay(40ms)
+12: Hide
+13: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/styled\" bin/styled")
+14: Exec("cp $REPO/crates/rich-intuituive/examples/styled.tcss app.tcss")
+15: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+18: Show
+19: Type("styled app.tcss")
+20: Key { key: Enter, count: 1 }
+21: Wait { pattern: Pattern::regex("shop · production"), timeout: None }
+22: Sleep(1s)
+23: Screenshot("styled")
+24: Key { key: Tab, count: 1 }
+25: Sleep(600ms)
+26: Mouse(Mouse { action: Move, at: (50, 3), count: 1 })
+27: Sleep(1s)
+28: Screenshot("states")
+29: Exec("sed -i 's/round grey50/heavy grey50/; s/background: $accent; color: white/background: magenta; color: white/' app.tcss")
+30: Wait { pattern: Pattern::regex("┏━ checkout"), timeout: None }
+31: Sleep(1s)
+32: Screenshot("reloaded")
+33: Exec("echo '#status { colour: grey50; }' >> app.tcss")
+34: Wait { pattern: Pattern::regex("unknown property"), timeout: None }
+35: Sleep(1s)
+36: Screenshot("error")
+37: Type("q")
+38: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== surface.tape
+size 64x18
+title Some("rs-rich-ext · a surface")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+8: TypingDelay(40ms)
+9: Hide
+10: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/guide_surface\" bin/guide_surface")
+11: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+12: Key { key: Enter, count: 1 }
+13: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+14: Show
+15: Type("echo 'earlier output stays above'")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+18: Type("guide_surface")
+19: Key { key: Enter, count: 1 }
+20: Wait { pattern: Pattern::regex("tick 1 "), timeout: None }
+21: Sleep(200ms)
+22: Screenshot("ticking")
+23: Wait { pattern: Pattern::regex("tick 4 "), timeout: None }
+24: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+25: Sleep(600ms)
+26: Screenshot("done")
+== table-columns.tape
+size 60x16
+title Some("rs-rich-interact · table columns")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+8: TypingDelay(45ms)
+9: Hide
+10: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/components\" bin/c")
+11: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+12: Key { key: Enter, count: 1 }
+13: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+14: Show
+15: Type("c table")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("2 hidden to fit"), timeout: None }
+18: Sleep(500ms)
+19: Screenshot("fit")
+20: Key { key: Alt('p'), count: 1 }
+21: Wait { pattern: Pattern::regex("columns: names"), timeout: None }
+22: Sleep(500ms)
+23: Screenshot("preset")
+24: Key { key: Alt('s'), count: 1 }
+25: Wait { pattern: Pattern::regex("every column"), timeout: None }
+26: Key { key: Modified { key: Right, mods: 5 }, count: 1 }
+27: Key { key: Alt('h'), count: 1 }
+28: Wait { pattern: Pattern::regex("hid kind"), timeout: None }
+29: Key { key: Down, count: 1 }
+30: Wait { pattern: Pattern::regex("1 hidden · alt\\+s show"), timeout: None }
+31: Sleep(500ms)
+32: Screenshot("hidden")
+33: Key { key: Enter, count: 1 }
+34: Wait { pattern: Pattern::regex("\"rs-rich-ext\"\\s*\\n[^\\n]*❯"), timeout: None }
+== tables.tape
+size 80x20
+title Some("intuiTUIve · sorting, resizing and a cell cursor")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+8: TypingDelay(40ms)
+9: Hide
+10: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/tables\" bin/tables")
+11: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+12: Key { key: Enter, count: 1 }
+13: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+14: Show
+15: Type("tables")
+16: Key { key: Enter, count: 1 }
+17: Wait { pattern: Pattern::regex("sorted by CPU % ▼"), timeout: None }
+18: Sleep(800ms)
+19: Mouse(Mouse { action: Click(Left), at: (45, 1), count: 1 })
+20: Wait { pattern: Pattern::regex("sorted by Memory ▲"), timeout: None }
+21: Sleep(600ms)
+22: Mouse(Mouse { action: Click(Left), at: (45, 1), count: 1 })
+23: Wait { pattern: Pattern::regex("sorted by Memory ▼"), timeout: None }
+24: Sleep(600ms)
+25: Screenshot("sorted")
+26: Key { key: Left, count: 2 }
+27: Key { key: Down, count: 2 }
+28: Wait { pattern: Pattern::regex("User: dev"), timeout: None }
+29: Sleep(400ms)
+30: Type("s")
+31: Wait { pattern: Pattern::regex("sorted by User ▲"), timeout: None }
+32: Sleep(600ms)
+33: Screenshot("cells")
+34: Mouse(Mouse { action: Drag { to: (35, 1) }, at: (25, 1), count: 1 })
+35: Wait { pattern: Pattern::regex("server\\.js           app"), timeout: None }
+36: Sleep(600ms)
+37: Screenshot("resized")
+38: Type("q")
+39: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== tasks.tape
+size 110x28
+title Some("tasks · taskwarrior-tui on intuiTUIve")
+shell Bash
+env [("TZ", "UTC")]
+mask Mask { pattern: "\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d", replacement: "YYYY-MM-DD hh:mm:ss", line: 15 }
+look window=None caption=None keys=None font=None
+outputs [Output { format: Gif, path: None }, Output { format: Png, path: None }, Output { format: Svg, path: None }]
+video fps=None kitty=false repeat=None audio=false
+12: TypingDelay(40ms)
+16: Hide
+17: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/tasks\" bin/tasks")
+18: Exec("python3 $REPO/docs/tapes/fixtures/tasks/make.py store")
+19: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+20: Key { key: Enter, count: 1 }
+21: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+22: Show
+23: Type("tasks store")
+24: Key { key: Enter, count: 1 }
+25: Wait { pattern: Pattern::regex("Pay the rent"), timeout: None }
+26: Sleep(1s)
+27: Screenshot("report")
+28: Type("/")
+29: Wait { pattern: Pattern::regex("Filter Tasks"), timeout: None }
+30: Sleep(300ms)
+31: Type(" project:work or +phone")
+32: Key { key: Enter, count: 1 }
+33: Wait { pattern: Pattern::regex("3 *5d *work"), timeout: None }
+34: Sleep(800ms)
+35: Screenshot("filter")
+36: Type("/")
+37: Wait { pattern: Pattern::regex("Filter Tasks"), timeout: None }
+38: Key { key: Ctrl('U'), count: 1 }
+39: Type("status:pending")
+40: Key { key: Enter, count: 1 }
+41: Wait { pattern: Pattern::regex("Pay the rent"), timeout: None }
+42: Sleep(300ms)
+43: Type("a")
+44: Wait { pattern: Pattern::regex("Add Task"), timeout: None }
+45: Sleep(300ms)
+46: Type("Water the plants project:h")
+47: Key { key: Tab, count: 1 }
+48: Sleep(800ms)
+49: Screenshot("add")
+50: Key { key: Escape, count: 1 }
+51: Sleep(300ms)
+52: Key { key: Escape, count: 1 }
+53: Sleep(300ms)
+54: Type("]")
+55: Wait { pattern: Pattern::regex("5 projects"), timeout: None }
+56: Sleep(800ms)
+57: Screenshot("projects")
+58: Type("q")
+59: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== top.tape
+size 100x30
+title Some("top · bottom on intuiTUIve")
+shell Bash
+env []
+mask Mask { pattern: "(?m)^.{10}(.{80}).*$", replacement: "$1", line: 14 }
+mask Mask { pattern: "(?m)^[^│┌└].*$", replacement: "", line: 15 }
+look window=None caption=None keys=None font=None
+outputs [Output { format: Gif, path: None }, Output { format: Png, path: None }, Output { format: Svg, path: None }]
+video fps=None kitty=false repeat=None audio=false
+12: TypingDelay(40ms)
+16: Hide
+17: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/top\" bin/top")
+18: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+19: Key { key: Enter, count: 1 }
+20: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+21: Show
+22: Type("top")
+23: Key { key: Enter, count: 1 }
+24: Wait { pattern: Pattern::regex("Processes"), timeout: None }
+25: Sleep(3s)
+26: Type("?")
+27: Wait { pattern: Pattern::regex("1 - General"), timeout: None }
+28: Sleep(800ms)
+29: Screenshot("help")
+30: Key { key: PageDown, count: 1 }
+31: Wait { pattern: Pattern::regex("3 - Process widget"), timeout: None }
+32: Sleep(800ms)
+33: Screenshot("help-processes")
+34: Key { key: Escape, count: 1 }
+35: Sleep(500ms)
+36: Key { key: Modified { key: Down, mods: 5 }, count: 1 }
+37: Sleep(300ms)
+38: Key { key: Modified { key: Down, mods: 5 }, count: 1 }
+39: Sleep(300ms)
+40: Key { key: Modified { key: Right, mods: 5 }, count: 1 }
+41: Sleep(1s)
+42: Type("s")
+43: Sleep(1.5s)
+44: Key { key: Escape, count: 1 }
+45: Sleep(300ms)
+46: Type("e")
+47: Sleep(2s)
+48: Key { key: Escape, count: 1 }
+49: Sleep(1s)
+50: Type("q")
+51: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== tour.tape
+size 88x28
+title Some("rich --demo · the guided tour")
+shell Bash
+env []
+mask Mask { pattern: "\\/tmp\\/\\.tmp\\w+", replacement: "<tmp>", line: 10 }
+mask Mask { pattern: "─+ exit (\\d+) · \\d+ms ─+", replacement: "── exit · Nms ──", line: 11 }
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+6: TypingDelay(30ms)
+7: Timeout(60s)
+12: Type("rich --demo --demo-delay 1.5")
+13: Key { key: Enter, count: 1 }
+14: Wait { pattern: Pattern::text("progress.log: shipped"), timeout: Some(120s) }
+15: Sleep(400ms)
+16: Screenshot("log")
+17: Wait { pattern: Pattern::text("export_svg_recorded"), timeout: Some(60s) }
+18: Sleep(400ms)
+19: Screenshot("record")
+20: Wait { pattern: Pattern::text("Inspect structured data"), timeout: Some(120s) }
+21: Sleep(400ms)
+22: Screenshot("inspect")
+23: Wait { pattern: Pattern::text("Text diffs"), timeout: Some(60s) }
+24: Sleep(400ms)
+25: Screenshot("diff")
+26: Wait { pattern: Pattern::text("Mermaid flowcharts"), timeout: Some(120s) }
+27: Sleep(400ms)
+28: Screenshot("mermaid")
+29: Wait { pattern: Pattern::text("Filter and highlight"), timeout: Some(60s) }
+30: Sleep(400ms)
+31: Screenshot("filter")
+32: Wait { pattern: Pattern::text("Ask in a script"), timeout: Some(60s) }
+33: Sleep(400ms)
+34: Screenshot("ask")
+35: Wait { pattern: Pattern::text("FIGlet banners"), timeout: Some(60s) }
+36: Sleep(400ms)
+37: Screenshot("banner")
+38: Wait { pattern: Pattern::text("Image diff"), timeout: Some(120s) }
+39: Sleep(400ms)
+40: Screenshot("image-diff")
+41: Wait { pattern: Pattern::text("Tour complete"), timeout: Some(120s) }
+42: Sleep(400ms)
+43: Screenshot("complete")
+44: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: Some(60s) }
+== viewport.tape
+size 76x18
+title Some("rich_interact::Viewport · the example pager")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+7: Hide
+8: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/viewport\" bin/viewport")
+9: Exec("cp $REPO/docs/tapes/fixtures/project/README.md .")
+10: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+11: Key { key: Enter, count: 1 }
+12: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+13: Show
+14: Type("viewport README.md")
+15: Key { key: Enter, count: 1 }
+16: Wait { pattern: Pattern::regex("lines 1–17"), timeout: None }
+17: Screenshot("top")
+18: Key { key: PageDown, count: 1 }
+19: Wait { pattern: Pattern::regex("lines 18–34"), timeout: None }
+20: Screenshot("paged")
+21: Key { key: Down, count: 3 }
+22: Wait { pattern: Pattern::regex("lines 21–37"), timeout: None }
+23: Key { key: End, count: 1 }
+24: Wait { pattern: Pattern::regex("lines \\d+–\\d+ of \\d+"), timeout: None }
+25: Sleep(300ms)
+26: Key { key: Enter, count: 1 }
+27: Wait { pattern: Pattern::regex("left at line"), timeout: None }
+28: Screenshot("returned")
+== watch.tape
+size 90x22
+title Some("rich --watch · re-render on save")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+4: Write { path: "service.json", content: "{\"service\": \"checkout\", \"replicas\": 2, \"healthy\": true, \"regions\": [\"eu-west-1\", \"us-east-1\"]}" }
+5: Type("rich --watch service.json")
+6: Sleep(300ms)
+7: Key { key: Enter, count: 1 }
+8: Wait { pattern: Pattern::regex("\"replicas\": 2"), timeout: None }
+9: Sleep(1s)
+10: Screenshot("before")
+11: Exec("sed -i 's/\"replicas\": 2/\"replicas\": 5/' service.json")
+12: Wait { pattern: Pattern::regex("\"replicas\": 5"), timeout: None }
+13: Sleep(1s)
+14: Screenshot("after")
+15: Key { key: Ctrl('C'), count: 1 }
+16: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== widgets.tape
+size 80x24
+title Some("widgets · ratatui's widget examples on intuiTUIve")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+6: TypingDelay(40ms)
+7: Hide
+8: Exec("mkdir -p bin && ln -sf \"$(dirname \"$(command -v rich)\")/examples/widgets\" bin/widgets")
+9: Type("export PATH=\"$PWD/bin:$PATH\"; clear")
+10: Key { key: Enter, count: 1 }
+11: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+12: Show
+13: Type("widgets")
+14: Key { key: Enter, count: 1 }
+15: Wait { pattern: Pattern::regex("Bordered"), timeout: None }
+16: Sleep(1.5s)
+17: Screenshot("block")
+18: Key { key: Right, count: 1 }
+19: Wait { pattern: Pattern::regex("Centred"), timeout: None }
+20: Sleep(500ms)
+21: Type("m")
+22: Sleep(300ms)
+23: Screenshot("text")
+24: Type("m")
+25: Key { key: Right, count: 1 }
+26: Wait { pattern: Pattern::regex("> Apples"), timeout: None }
+27: Key { key: Down, count: 1 }
+28: Key { key: Down, count: 1 }
+29: Key { key: Tab, count: 1 }
+30: Key { key: Up, count: 1 }
+31: Sleep(300ms)
+32: Screenshot("list")
+33: Key { key: Right, count: 1 }
+34: Wait { pattern: Pattern::regex("Lentil soup"), timeout: None }
+35: Key { key: Down, count: 1 }
+36: Key { key: Down, count: 1 }
+37: Key { key: Right, count: 1 }
+38: Sleep(300ms)
+39: Screenshot("table")
+40: Type("v")
+41: Wait { pattern: Pattern::regex("Table app"), timeout: None }
+42: Key { key: Down, count: 1 }
+43: Type("c")
+44: Sleep(300ms)
+45: Screenshot("table-app")
+46: Type("5")
+47: Wait { pattern: Pattern::regex("In the middle"), timeout: None }
+48: Type("n")
+49: Type("n")
+50: Sleep(300ms)
+51: Screenshot("tabs")
+52: Type("6")
+53: Wait { pattern: Pattern::regex("with arrows"), timeout: None }
+54: Type("jjjll")
+55: Sleep(300ms)
+56: Screenshot("scrollbar")
+57: Type("7")
+58: Wait { pattern: Pattern::regex("October 2026"), timeout: None }
+59: Sleep(300ms)
+60: Screenshot("calendar")
+61: Type("8")
+62: Wait { pattern: Pattern::regex("Behind"), timeout: None }
+63: Type("p")
+64: Wait { pattern: Pattern::regex("p or Esc closes it"), timeout: None }
+65: Sleep(300ms)
+66: Screenshot("popup")
+67: Key { key: Escape, count: 1 }
+68: Type("9")
+69: Wait { pattern: Pattern::regex("Top left"), timeout: None }
+70: Key { key: Down, count: 1 }
+71: Key { key: Down, count: 1 }
+72: Sleep(300ms)
+73: Screenshot("borders")
+74: Type("0")
+75: Wait { pattern: Pattern::regex("Press a button"), timeout: None }
+76: Key { key: Down, count: 1 }
+77: Key { key: Enter, count: 1 }
+78: Sleep(300ms)
+79: Screenshot("custom")
+80: Type("?")
+81: Wait { pattern: Pattern::regex("the Block tab"), timeout: None }
+82: Sleep(300ms)
+83: Screenshot("keys")
+84: Key { key: Escape, count: 1 }
+85: Type("q")
+86: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+== write.tape
+size 90x16
+title Some("rich write · several lines for a script")
+shell Bash
+env []
+look window=None caption=None keys=None font=None
+outputs []
+video fps=None kitty=false repeat=None audio=false
+5: TypingDelay(40ms)
+6: Type("msg=$(rich write --header 'Commit message' --show-line-numbers --char-limit 200)")
+7: Key { key: Enter, count: 1 }
+8: Wait { pattern: Pattern::regex("ctrl\\+d submit"), timeout: None }
+9: Type("Add rich write")
+10: Key { key: Enter, count: 1 }
+11: Key { key: Enter, count: 1 }
+12: Type("A multi-line editor for shell scripts,")
+13: Key { key: Enter, count: 1 }
+14: Type("in the manner of gum.")
+15: Wait { pattern: Pattern::regex("gum\\."), timeout: None }
+16: Sleep(500ms)
+17: Screenshot("editing")
+18: Key { key: Ctrl('D'), count: 1 }
+19: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+20: Type("printf '%s\\n' \"$msg\"")
+21: Key { key: Enter, count: 1 }
+22: Wait { pattern: Pattern::regex("in the manner of gum\\.\\s*\\n[^\\n]*❯"), timeout: None }
+23: Sleep(500ms)
+24: Screenshot("answer")
+== every-command.tape
+size 80x24
+title Some("Every command")
+shell Zsh
+env [("GREETING", "hello world")]
+mask Mask { pattern: "\\/tmp\\/\\S+", replacement: "<tmp>", line: 69 }
+mask Mask { pattern: "\\d+ms", replacement: "$Nms", line: 70 }
+look window=Some(false) caption=Some("A caption") keys=Some(true) font=Some(12)
+outputs [Output { format: Gif, path: None }, Output { format: Png, path: None }, Output { format: Html, path: Some("media/demo.html") }]
+video fps=Some(30.0) kitty=true repeat=Some((250ms, 30ms)) audio=true
+16: TypingDelay(10ms)
+17: Timeout(5s)
+18: Write { path: "data.json", content: "{\"a\": 1}\n" }
+19: Write { path: "sub/dir/notes.txt", content: "tab\there" }
+20: Exec("sed -i s/1/2/ data.json")
+21: Type("echo hi")
+22: Type("unquoted words joined")
+23: Key { key: Enter, count: 1 }
+24: Key { key: Tab, count: 2 }
+25: Key { key: Space, count: 1 }
+26: Key { key: Backspace, count: 1 }
+27: Key { key: Delete, count: 1 }
+28: Key { key: Insert, count: 1 }
+29: Key { key: Escape, count: 1 }
+30: Key { key: Up, count: 1 }
+31: Key { key: Down, count: 3 }
+32: Key { key: Left, count: 1 }
+33: Key { key: Right, count: 1 }
+34: Key { key: Home, count: 1 }
+35: Key { key: End, count: 1 }
+36: Key { key: PageUp, count: 1 }
+37: Key { key: PageDown, count: 1 }
+38: Key { key: ShiftTab, count: 1 }
+39: Key { key: F(1), count: 1 }
+40: Key { key: F(12), count: 1 }
+41: Key { key: F(24), count: 1 }
+42: Key { key: Ctrl('C'), count: 1 }
+43: Key { key: Alt('x'), count: 1 }
+44: Key { key: Modified { key: Left, mods: 3 }, count: 1 }
+45: Key { key: Modified { key: PageDown, mods: 6 }, count: 1 }
+46: Key { key: Modified { key: F(5), mods: 2 }, count: 1 }
+47: KeyDown(Key(Up))
+48: KeyUp(Key(Up))
+49: KeyDown(Char('w'))
+50: KeyUp(Char('w'))
+51: Hold { key: Key(Ctrl('F')), duration: 100ms }
+52: Mouse(Mouse { action: Click(Left), at: (3, 1), count: 1 })
+53: Mouse(Mouse { action: Click(Right), at: (0, 0), count: 1 })
+54: Mouse(Mouse { action: Click(Middle), at: (1, 1), count: 2 })
+55: Mouse(Mouse { action: DoubleClick, at: (5, 2), count: 1 })
+56: Mouse(Mouse { action: Drag { to: (3, 2) }, at: (1, 1), count: 1 })
+57: Mouse(Mouse { action: Scroll { up: true }, at: (4, 4), count: 1 })
+58: Mouse(Mouse { action: Scroll { up: false }, at: (4, 4), count: 3 })
+59: Mouse(Mouse { action: Move, at: (9, 9), count: 1 })
+60: Sleep(500ms)
+61: Wait { pattern: Pattern::text("done"), timeout: None }
+62: Wait { pattern: Pattern::text("done"), timeout: Some(2s) }
+63: Wait { pattern: Pattern::regex("x\\s+y"), timeout: None }
+64: Wait { pattern: Pattern::regex("^(?![\\s\\S]*░)[\\s\\S]*PAUSED"), timeout: Some(3s) }
+65: Screenshot("first")
+66: Hide
+67: Show
+68: Resize { columns: 40, rows: 10 }
+71: Screenshot("second-shot")
