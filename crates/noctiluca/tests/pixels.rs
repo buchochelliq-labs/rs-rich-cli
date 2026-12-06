@@ -56,19 +56,20 @@ fn kitty_app(engine: FakeEngine) -> rich_intuituive::App {
 
 /// A screencast frame of `image`.
 fn frame(image: &RgbImage) -> ScreencastFrame {
-    ScreencastFrame {
-        pixels: rich_embed::Pixels::new(image.width(), image.height(), image.as_raw().clone())
-            .unwrap(),
-        meta: FrameMeta {
-            scroll_x: 0.0,
-            scroll_y: 0.0,
-            offset_top: 0.0,
-            page_scale: 1.0,
-            device_width: image.width() as f64,
-            device_height: image.height() as f64,
-            timestamp: None,
+    ScreencastFrame::new(
+        rich_embed::RgbFrame::new(image.width(), image.height(), image.as_raw().clone()).unwrap(),
+        {
+            let mut value = FrameMeta::default();
+            value.scroll_x = 0.0;
+            value.scroll_y = 0.0;
+            value.offset_top = 0.0;
+            value.page_scale = 1.0;
+            value.device_width = image.width() as f64;
+            value.device_height = image.height() as f64;
+            value.timestamp = None;
+            value
         },
-    }
+    )
 }
 
 /// What the driver writes until `until` holds, over at most `rounds`.

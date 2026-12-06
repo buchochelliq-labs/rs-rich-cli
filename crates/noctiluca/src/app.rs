@@ -2246,7 +2246,7 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
             Update::Frame(f) => crate::trace::media(&format!(
                 "{{\"stage\":\"frame_apply\",\"seq\":{},\"bytes\":{}}}",
                 f.seq,
-                f.pixels.rgb.len()
+                f.pixels.rgb().len()
             )),
             Update::Page(_) => crate::trace::media(r#"{"stage":"page_apply"}"#),
             _ => {}
@@ -4522,19 +4522,22 @@ mod tests {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots");
         let inner = crate::testing::FakeEngine::from_dir(&root).unwrap();
         let state = inner.state.clone();
-        let make_frame = |width, height| ScreencastFrame {
-            pixels: rich_embed::Pixels::new(
-                width,
-                height,
-                [10, 70, 200].repeat(width as usize * height as usize),
+        let make_frame = |width, height| {
+            ScreencastFrame::new(
+                rich_embed::RgbFrame::new(
+                    width,
+                    height,
+                    [10, 70, 200].repeat(width as usize * height as usize),
+                )
+                .unwrap(),
+                {
+                    let mut value = FrameMeta::default();
+                    value.device_width = f64::from(width);
+                    value.device_height = f64::from(height);
+                    value.page_scale = 1.0;
+                    value
+                },
             )
-            .unwrap(),
-            meta: FrameMeta {
-                device_width: f64::from(width),
-                device_height: f64::from(height),
-                page_scale: 1.0,
-                ..FrameMeta::default()
-            },
         };
         state.lock().unwrap().frames.push(make_frame(
             120 * crate::cdp::CELL.0,
@@ -4629,7 +4632,7 @@ mod tests {
         let frame = |seq| crate::video::VideoFrame {
             node: 7,
             seq,
-            pixels: rich_embed::Pixels::new(4, 4, vec![255; 48]).unwrap(),
+            pixels: rich_embed::RgbFrame::new(4, 4, vec![255; 48]).unwrap(),
         };
         let offer = |pacing: &mut Pacing, seq| {
             pacing
@@ -4693,7 +4696,7 @@ mod tests {
         let frame = VideoFrame {
             node: 7,
             seq: 1,
-            pixels: rich_embed::Pixels::new(4, 4, vec![255; 48]).unwrap(),
+            pixels: rich_embed::RgbFrame::new(4, 4, vec![255; 48]).unwrap(),
         };
         for view in [View::Reader, View::Pixels] {
             let (picture, _) = offer_video_frame(
@@ -4737,7 +4740,7 @@ mod tests {
         let frame = |seq| VideoFrame {
             node: 7,
             seq,
-            pixels: rich_embed::Pixels::new(4, 4, vec![255; 48]).unwrap(),
+            pixels: rich_embed::RgbFrame::new(4, 4, vec![255; 48]).unwrap(),
         };
         let picture = pacing
             .offer(&frame(1), 2, 2, Instant::now(), |_| 0)
@@ -4794,7 +4797,7 @@ mod tests {
         let frame = |seq| VideoFrame {
             node: 7,
             seq,
-            pixels: rich_embed::Pixels::new(4, 4, vec![255; 48]).unwrap(),
+            pixels: rich_embed::RgbFrame::new(4, 4, vec![255; 48]).unwrap(),
         };
         let now = Instant::now();
         let picture = pacing.offer(&frame(1), 20, 10, now, |_| 0).unwrap();
@@ -4925,7 +4928,7 @@ mod tests {
         let frame = |seq| crate::video::VideoFrame {
             node: 7,
             seq,
-            pixels: rich_embed::Pixels::new(4, 4, vec![255; 48]).unwrap(),
+            pixels: rich_embed::RgbFrame::new(4, 4, vec![255; 48]).unwrap(),
         };
         let old = pacing
             .offer(&frame(1), 2, 2, Instant::now(), |_| 0)
@@ -5292,7 +5295,7 @@ mod update_measurements {
             offer(Update::Frame(Arc::new(VideoFrame {
                 node: p.media[1].node,
                 seq: n,
-                pixels: rich_embed::Pixels::new(2, 2, vec![n as u8; 12]).unwrap(),
+                pixels: rich_embed::RgbFrame::new(2, 2, vec![n as u8; 12]).unwrap(),
             })));
         }
         let until = Instant::now() + Duration::from_secs(2);
@@ -5535,11 +5538,11 @@ mod update_measurements {
             for seq in 1..=60u64 {
                 sent.lock().unwrap().insert(seq, Instant::now());
                 let pixels =
-                    rich_embed::Pixels::new(480, 270, [seq as u8, 77, 91].repeat(480 * 270))
+                    rich_embed::RgbFrame::new(480, 270, [seq as u8, 77, 91].repeat(480 * 270))
                         .unwrap();
                 crate::trace::media(&format!(
                     "{{\"stage\":\"frame_offer\",\"seq\":{seq},\"bytes\":{}}}",
-                    pixels.rgb.len()
+                    pixels.rgb().len()
                 ));
                 offer(Update::Frame(Arc::new(VideoFrame { node, pixels, seq })));
                 if seq % 3 == 0 {

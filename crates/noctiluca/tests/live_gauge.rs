@@ -73,7 +73,7 @@ impl Live {
                     .frames
                     .entry(frame.node)
                     .or_default()
-                    .push(frame.pixels.rgb.clone()),
+                    .push(frame.pixels.rgb().to_vec()),
                 _ => {}
             }
         }

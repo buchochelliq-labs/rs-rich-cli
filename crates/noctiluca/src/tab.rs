@@ -1879,12 +1879,15 @@ impl Worker<'_> {
         &mut self,
         node: NodeId,
         rect: Rect,
-        pixels: &rich_embed::Pixels,
+        pixels: &rich_embed::RgbFrame,
         now: Instant,
     ) -> bool {
         let hash = {
             let mut hasher = std::collections::hash_map::DefaultHasher::new();
-            std::hash::Hash::hash(&(pixels.width, pixels.height, &pixels.rgb), &mut hasher);
+            std::hash::Hash::hash(
+                &(pixels.width(), pixels.height(), &pixels.rgb()),
+                &mut hasher,
+            );
             std::hash::Hasher::finish(&hasher)
         };
         let interval = self.intervals.get(&node).copied().unwrap_or_default();
@@ -1948,7 +1951,7 @@ impl Worker<'_> {
             crate::trace::event(
                 "frame",
                 serde_json::json!({"node": video.node, "seq": video.seq,
-                    "w": video.pixels.width, "h": video.pixels.height}),
+                    "w": video.pixels.width(), "h": video.pixels.height()}),
             );
         }
         (self.update)(Update::Frame(Arc::new(video)));
@@ -2059,7 +2062,7 @@ impl Worker<'_> {
             crate::trace::event(
                 "cast",
                 serde_json::json!({"take_ms": crate::trace::ms(at),
-                    "w": f.pixels.width, "h": f.pixels.height}),
+                    "w": f.pixels.width(), "h": f.pixels.height()}),
             );
         }
         // No new frame for a while: what Chrome's viewport does not hold
@@ -2228,7 +2231,7 @@ impl Worker<'_> {
     /// Chrome's pixels of `rect`, as RGB: JPEG for a video's frame, PNG
     /// for a canvas's (its edges and text kept, and its bytes the same
     /// while its pixels are).
-    fn capture_pixels(&mut self, rect: Rect, format: Format) -> Option<rich_embed::Pixels> {
+    fn capture_pixels(&mut self, rect: Rect, format: Format) -> Option<rich_embed::RgbFrame> {
         let region = Rect::new(
             rect.x,
             rect.y,
@@ -2237,7 +2240,7 @@ impl Worker<'_> {
         );
         let frame = self.engine.capture_model(TabId(0), region, format).ok()?;
         let image = image::load_from_memory(&frame.bytes).ok()?.to_rgb8();
-        rich_embed::Pixels::new(image.width(), image.height(), image.into_raw())
+        rich_embed::RgbFrame::new(image.width(), image.height(), image.into_raw())
     }
 
     /// A paused region on screen whose time moved (a seek) gets one new
@@ -3938,7 +3941,7 @@ mod tests {
     #[test]
     fn video_captures_due_whole_regions_missing_from_fresh_or_quiet_screencasts() {
         use crate::{engine::Playback, testing::PageBuilder};
-        use rich_embed::{FrameMeta, Pixels, ScreencastFrame};
+        use rich_embed::{FrameMeta, RgbFrame as Pixels, ScreencastFrame};
         use std::cell::RefCell;
 
         for (name, rect, fresh, visible, capture) in [
@@ -4025,15 +4028,14 @@ mod tests {
                 ready: 4,
                 ..Playback::default()
             });
-            let frame = ScreencastFrame {
-                pixels: Pixels::new(100, 100, vec![7; 100 * 100 * 3]).unwrap(),
-                meta: FrameMeta {
-                    page_scale: 1.0,
-                    device_width: 100.0,
-                    device_height: 100.0,
-                    ..FrameMeta::default()
-                },
-            };
+            let frame =
+                ScreencastFrame::new(Pixels::new(100, 100, vec![7; 100 * 100 * 3]).unwrap(), {
+                    let mut value = FrameMeta::default();
+                    value.page_scale = 1.0;
+                    value.device_width = 100.0;
+                    value.device_height = 100.0;
+                    value
+                });
             {
                 let mut state = state.lock().unwrap();
                 state.screencast = true;
@@ -4118,10 +4120,15 @@ mod tests {
             if visible {
                 let frames = delivered.borrow();
                 let pixels = &frames[0].pixels;
-                assert_eq!((pixels.width, pixels.height), (20, 20), "{name}");
+                assert_eq!((pixels.width(), pixels.height()), (20, 20), "{name}");
                 let expected = if capture { [30, 90, 220] } else { [7; 3] };
                 assert!(
-                    pixels.rgb.as_chunks::<3>().0.iter().all(|p| *p == expected),
+                    pixels
+                        .rgb()
+                        .as_chunks::<3>()
+                        .0
+                        .iter()
+                        .all(|p| *p == expected),
                     "{name}"
                 );
             }
@@ -4326,7 +4333,7 @@ mod tests {
     fn fresh_screen_waits_for_initial_or_navigation_model() {
         use crate::engine::{Frame, HistoryStep, PageSnapshot};
         use crate::testing::feed_snapshot;
-        use rich_embed::{Pixels, ScreencastFrame};
+        use rich_embed::{RgbFrame as Pixels, ScreencastFrame};
         use std::io;
         struct Source {
             old: bool,
@@ -4393,10 +4400,10 @@ mod tests {
                     on: false,
                     navigation: false,
                     during_read,
-                    frame: Some(ScreencastFrame {
-                        pixels: Pixels::new(1, 1, vec![0, 0, 255]).unwrap(),
-                        meta: Default::default(),
-                    }),
+                    frame: Some(ScreencastFrame::new(
+                        Pixels::new(1, 1, vec![0, 0, 255]).unwrap(),
+                        Default::default(),
+                    )),
                 };
                 let (send, receive) = mpsc::channel();
                 // Existing A is genuinely read before the navigation command.
@@ -4411,7 +4418,7 @@ mod tests {
                         }
                     }
                     Update::Screen(frame) => {
-                        assert_eq!(frame.pixels.rgb, [0, 0, 255]);
+                        assert_eq!(frame.pixels.rgb(), [0, 0, 255]);
                         updates.lock().unwrap().push("screen B".into());
                         stop.store(true, Ordering::SeqCst);
                     }
@@ -5241,18 +5248,19 @@ mod tests {
     /// A frame of the screencast's area as Chrome sends it, stamped `at`.
     fn area_frame(area: Rect, at: Option<f64>) -> rich_embed::ScreencastFrame {
         let (w, h) = (area.width.ceil() as u32, area.height.ceil() as u32);
-        rich_embed::ScreencastFrame {
-            pixels: rich_embed::Pixels::new(w, h, vec![7; (w * h * 3) as usize]).unwrap(),
-            meta: rich_embed::FrameMeta {
-                scroll_x: area.x.floor(),
-                scroll_y: area.y.floor(),
-                page_scale: 1.0,
-                device_width: f64::from(w),
-                device_height: f64::from(h),
-                timestamp: at,
-                ..rich_embed::FrameMeta::default()
+        rich_embed::ScreencastFrame::new(
+            rich_embed::RgbFrame::new(w, h, vec![7; (w * h * 3) as usize]).unwrap(),
+            {
+                let mut value = rich_embed::FrameMeta::default();
+                value.scroll_x = area.x.floor();
+                value.scroll_y = area.y.floor();
+                value.page_scale = 1.0;
+                value.device_width = f64::from(w);
+                value.device_height = f64::from(h);
+                value.timestamp = at;
+                value
             },
-        }
+        )
     }
 
     #[test]
@@ -5330,16 +5338,17 @@ mod tests {
         worker.on_screen.insert(node);
         let viewport = |state: &crate::testing::FakeState| {
             let (w, h) = (state.viewport_width as u32, state.viewport_height as u32);
-            rich_embed::ScreencastFrame {
-                pixels: rich_embed::Pixels::new(w, h, vec![7; (w * h * 3) as usize]).unwrap(),
-                meta: rich_embed::FrameMeta {
-                    scroll_y: state.scroll_y,
-                    page_scale: 1.0,
-                    device_width: f64::from(w),
-                    device_height: f64::from(h),
-                    ..rich_embed::FrameMeta::default()
+            rich_embed::ScreencastFrame::new(
+                rich_embed::RgbFrame::new(w, h, vec![7; (w * h * 3) as usize]).unwrap(),
+                {
+                    let mut value = rich_embed::FrameMeta::default();
+                    value.scroll_y = state.scroll_y;
+                    value.page_scale = 1.0;
+                    value.device_width = f64::from(w);
+                    value.device_height = f64::from(h);
+                    value
                 },
-            }
+            )
         };
         // It plays, its area cast.
         worker.video();
@@ -5419,15 +5428,16 @@ mod tests {
         let push_frame = |k: u32| {
             let mut state = state.lock().unwrap();
             let (w, h) = (state.viewport_width as u32, state.viewport_height as u32);
-            state.frames.push(rich_embed::ScreencastFrame {
-                pixels: rich_embed::Pixels::new(w, h, vec![k as u8; (w * h * 3) as usize]).unwrap(),
-                meta: rich_embed::FrameMeta {
-                    page_scale: 1.0,
-                    device_width: f64::from(w),
-                    device_height: f64::from(h),
-                    ..rich_embed::FrameMeta::default()
+            state.frames.push(rich_embed::ScreencastFrame::new(
+                rich_embed::RgbFrame::new(w, h, vec![k as u8; (w * h * 3) as usize]).unwrap(),
+                {
+                    let mut value = rich_embed::FrameMeta::default();
+                    value.page_scale = 1.0;
+                    value.device_width = f64::from(w);
+                    value.device_height = f64::from(h);
+                    value
                 },
-            });
+            ));
         };
         let deadline = Instant::now() + Duration::from_secs(20);
         let mut times: Vec<Instant> = Vec::new();

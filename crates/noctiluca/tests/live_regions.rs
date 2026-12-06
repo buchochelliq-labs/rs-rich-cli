@@ -158,7 +158,7 @@ impl Seen {
                 Ok(Update::Page(page)) => self.pages.push(page),
                 Ok(Update::Frame(frame)) => self
                     .frames
-                    .push((frame.node, frame.pixels.rgb[..3].to_vec())),
+                    .push((frame.node, frame.pixels.rgb()[..3].to_vec())),
                 Ok(Update::Still(node)) => self.stills.push(node),
                 _ => {}
             }

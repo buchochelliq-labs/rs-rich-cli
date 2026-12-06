@@ -51,7 +51,7 @@ fn stop_browsers() {
         link.close();
     }
     noctiluca::tab::stop_all(STOP);
-    rich_embed::ChromeEngine::end_all();
+    rich_embed::end_all();
 }
 
 fn run(args: &[String]) -> std::io::Result<ExitCode> {

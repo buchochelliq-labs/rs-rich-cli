@@ -832,18 +832,20 @@ impl FakeState {
             );
         }
         let scroll_y = top;
-        Some(ScreencastFrame {
-            pixels: rich_embed::Pixels::new(width, height, canvas.into_raw())?,
-            meta: rich_embed::FrameMeta {
-                scroll_x: 0.0,
-                scroll_y,
-                offset_top: 0.0,
-                page_scale: 1.0,
-                device_width: width as f64,
-                device_height: height as f64,
-                timestamp: None,
+        Some(ScreencastFrame::new(
+            rich_embed::RgbFrame::new(width, height, canvas.into_raw())?,
+            {
+                let mut value = rich_embed::FrameMeta::default();
+                value.scroll_x = 0.0;
+                value.scroll_y = scroll_y;
+                value.offset_top = 0.0;
+                value.page_scale = 1.0;
+                value.device_width = width as f64;
+                value.device_height = height as f64;
+                value.timestamp = None;
+                value
             },
-        })
+        ))
     }
 }
 
@@ -925,13 +927,14 @@ impl Engine for FakeEngine {
                     .to_string()
             })
             .unwrap_or_default();
-        PageState {
-            url,
-            can_go_back: state.at > 0,
-            can_go_forward: state.at + 1 < state.history.len(),
-            error: state.stopped.clone(),
-            crashed: state.crashed,
-            ..PageState::default()
+        {
+            let mut value = PageState::default();
+            value.url = url;
+            value.can_go_back = state.at > 0;
+            value.can_go_forward = state.at + 1 < state.history.len();
+            value.error = state.stopped.clone();
+            value.crashed = state.crashed;
+            value
         }
     }
 

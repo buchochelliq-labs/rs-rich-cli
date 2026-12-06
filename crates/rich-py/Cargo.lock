@@ -1829,7 +1829,7 @@ dependencies = [
  "rs-rich",
  "rs-rich-intuituive",
  "rs-rich-record",
- "vt100",
+ "win32job",
 ]
 
 [[package]]

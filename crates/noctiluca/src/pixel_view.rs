@@ -143,17 +143,17 @@ impl Screen {
 /// A screencast frame's pixels as RGBA.
 pub fn rgba(frame: &rich_embed::ScreencastFrame) -> Option<Raster> {
     let pixels = &frame.pixels;
-    let size = (pixels.width as usize)
-        .checked_mul(pixels.height as usize)?
+    let size = (pixels.width() as usize)
+        .checked_mul(pixels.height() as usize)?
         .checked_mul(3)?;
-    let rgb = pixels.rgb.get(..size)?;
+    let rgb = pixels.rgb().get(..size)?;
     let rgba = rgb
         .as_chunks::<3>()
         .0
         .iter()
         .flat_map(|&[r, g, b]| [r, g, b, u8::MAX])
         .collect();
-    Raster::from_rgba(pixels.width, pixels.height, rgba)
+    Raster::from_rgba(pixels.width(), pixels.height(), rgba)
 }
 
 /// The point of the viewport, in CSS pixels, at fractional cell `column`,

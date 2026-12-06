@@ -162,18 +162,19 @@ fn motion_plays_pauses_and_seeks_and_its_frames_change() {
     // The region's own size, cut from the screencast.
     // (A box at a fractional pixel takes in the pixel it starts in.)
     assert!(
-        (320..=321).contains(&first.pixels.width),
+        (320..=321).contains(&first.pixels.width()),
         "{}",
-        first.pixels.width
+        first.pixels.width()
     );
     assert!(
-        (180..=181).contains(&first.pixels.height),
+        (180..=181).contains(&first.pixels.height()),
         "{}",
-        first.pixels.height
+        first.pixels.height()
     );
     assert!(last.seq > first.seq);
     assert_ne!(
-        first.pixels.rgb, last.pixels.rgb,
+        first.pixels.rgb(),
+        last.pixels.rgb(),
         "the frames did not change"
     );
     // Frames keep coming, and no faster than the cap (MAX_FPS, 30 a
@@ -212,7 +213,7 @@ fn motion_plays_pauses_and_seeks_and_its_frames_change() {
     w.until("a frame of the seek", |w| {
         w.frames
             .last()
-            .is_some_and(|f| f.pixels.rgb != before.pixels.rgb)
+            .is_some_and(|f| f.pixels.rgb() != before.pixels.rgb())
     });
     w.media(MediaOp::Seek(100.0));
     w.until("at the end", |w| {

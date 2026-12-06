@@ -844,7 +844,7 @@ fn traced(
             json!({"method": method, "ms": ms, "from": from, "ok": answer.is_ok()}),
         );
     }
-    answer
+    Ok(answer?)
 }
 
 /// When tracing, a `chrome_frame` line for each screencast frame Chrome
@@ -1022,7 +1022,7 @@ impl Engine for ChromeBackend {
             PageAction::ClickAt { node, x, y } => self.click_at(*node, *x, *y),
             PageAction::ClickPoint { x, y } => self.mouse_click(*x, *y),
             PageAction::Key(key) => {
-                for event in rich_embed::chrome::key_events(*key) {
+                for event in ChromeEngine::key_events(*key) {
                     self.call("Input.dispatchKeyEvent", event)?;
                 }
                 Ok(())

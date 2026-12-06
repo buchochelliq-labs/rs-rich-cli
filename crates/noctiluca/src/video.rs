@@ -67,7 +67,7 @@ pub struct VideoFrame {
     /// The video element.
     pub node: NodeId,
     /// The region's pixels (RGB).
-    pub pixels: rich_embed::Pixels,
+    pub pixels: rich_embed::RgbFrame,
     /// Counts the region's frames from 1.
     pub seq: u64,
 }
@@ -350,7 +350,12 @@ impl Frames {
     }
 
     /// A frame of `node` taken some other way (a capture of its region).
-    pub fn stamp(&mut self, node: NodeId, pixels: rich_embed::Pixels, now: Instant) -> VideoFrame {
+    pub fn stamp(
+        &mut self,
+        node: NodeId,
+        pixels: rich_embed::RgbFrame,
+        now: Instant,
+    ) -> VideoFrame {
         let every = self
             .last
             .iter()
@@ -368,7 +373,7 @@ impl Frames {
         &mut self,
         node: NodeId,
         every: Duration,
-        pixels: rich_embed::Pixels,
+        pixels: rich_embed::RgbFrame,
         now: Instant,
         ts: Option<f64>,
     ) -> VideoFrame {
@@ -531,7 +536,7 @@ impl Pacing {
         now: Instant,
         counted: ByteCounter,
     ) -> Option<Picture> {
-        let (w, h) = (frame.pixels.width, frame.pixels.height);
+        let (w, h) = (frame.pixels.width(), frame.pixels.height());
         let rgba = frame.pixels.to_rgba();
         if !self.regions.contains_key(&frame.node) {
             let picture = Picture::from_rgba(w, h, rgba.clone())?;
@@ -887,36 +892,34 @@ impl std::fmt::Debug for Encoder {
 
 /// Whether `pixels`, cut from `frame` for `rect`, is all of `rect`: within
 /// a pixel of its size at the frame's scale.
-fn whole(pixels: &rich_embed::Pixels, frame: Option<&ScreencastFrame>, rect: Rect) -> bool {
+fn whole(pixels: &rich_embed::RgbFrame, frame: Option<&ScreencastFrame>, rect: Rect) -> bool {
     let Some(frame) = frame else {
         return false;
     };
     let device = if frame.meta.device_width > 0.0 {
         frame.meta.device_width
     } else {
-        frame.pixels.width as f64
+        frame.pixels.width() as f64
     };
-    let scale = frame.pixels.width as f64 / device * frame.meta.page_scale.max(f64::MIN_POSITIVE);
-    (pixels.width as f64 + 1.5) >= rect.width * scale
-        && (pixels.height as f64 + 1.5) >= rect.height * scale
+    let scale = frame.pixels.width() as f64 / device * frame.meta.page_scale.max(f64::MIN_POSITIVE);
+    (pixels.width() as f64 + 1.5) >= rect.width * scale
+        && (pixels.height() as f64 + 1.5) >= rect.height * scale
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rich_embed::{FrameMeta, Pixels as Rgb};
+    use rich_embed::{FrameMeta, RgbFrame as Rgb};
 
     fn frame(scroll_y: f64) -> ScreencastFrame {
-        ScreencastFrame {
-            pixels: Rgb::new(100, 100, vec![7; 100 * 100 * 3]).unwrap(),
-            meta: FrameMeta {
-                scroll_y,
-                page_scale: 1.0,
-                device_width: 100.0,
-                device_height: 100.0,
-                ..FrameMeta::default()
-            },
-        }
+        ScreencastFrame::new(Rgb::new(100, 100, vec![7; 100 * 100 * 3]).unwrap(), {
+            let mut value = FrameMeta::default();
+            value.scroll_y = scroll_y;
+            value.page_scale = 1.0;
+            value.device_width = 100.0;
+            value.device_height = 100.0;
+            value
+        })
     }
 
     fn region(node: NodeId, y: f64, playing: bool, on_screen: bool) -> Region {
@@ -1354,7 +1357,7 @@ mod tests {
         let (cut, missing) = frames.cut(&regions, Some(&frame(0.0)), now);
         assert_eq!(cut.len(), 1);
         assert_eq!((cut[0].node, cut[0].seq), (1, 1));
-        assert_eq!((cut[0].pixels.width, cut[0].pixels.height), (40, 20));
+        assert_eq!((cut[0].pixels.width(), cut[0].pixels.height()), (40, 20));
         assert_eq!(missing.len(), 1);
         assert_eq!(missing[0].node, 2);
         // Scrolled so it is half out: captured too, not cut short.
