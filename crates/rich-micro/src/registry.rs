@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use rich_ext::cli_doc::{Explanation, Layer as PrecedenceLayer, Precedence};
 
-use crate::error::MicroError;
+use crate::error::{LimitKind, ManifestProblem, MicroError};
 use crate::limits::PackageLimits;
 use crate::model::{Layer, MicroAsset, Origin};
 use crate::name::check_name;
@@ -156,7 +156,7 @@ fn user_dir_from(
 }
 
 /// A package that could not be loaded, and why.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct Rejected {
     /// The layer it was to load into.
@@ -186,6 +186,18 @@ impl std::fmt::Display for Rejected {
 
 /// Two claims on one name within a layer. The first (in file-name order, or
 /// the order of [`MicroRegistry::add`] calls) keeps it.
+///
+/// ```
+/// use rich_micro::{Layer, MicroAsset, MicroRegistry};
+///
+/// let mut registry = MicroRegistry::new();
+/// registry.add(Layer::Inline, MicroAsset::new("ok", "a check")?)?;
+/// let collisions = registry.add(Layer::Inline, MicroAsset::new("ok", "a tick")?)?;
+/// assert_eq!(collisions[0].name, "ok");
+/// assert_eq!(collisions[0].kept.layer, Layer::Inline);
+/// assert!(!collisions[0].via_alias);
+/// # Ok::<(), rich_micro::MicroError>(())
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Collision {
@@ -193,27 +205,43 @@ pub struct Collision {
     pub layer: Layer,
     /// The name both claim.
     pub name: String,
-    /// The claim that kept the name.
-    pub kept: String,
-    /// The claim that lost it.
-    pub dropped: String,
+    /// Where the asset that kept the name came from.
+    pub kept: Origin,
+    /// The asset that kept it: [`name`](Self::name), or the asset it is an
+    /// alias of.
+    pub kept_asset: String,
+    /// Where the asset whose claim lost came from.
+    pub dropped: Origin,
+    /// The asset whose claim lost: [`name`](Self::name), or, when
+    /// [`via_alias`](Self::via_alias), the asset whose alias it is.
+    pub dropped_asset: String,
+    /// Whether the losing claim is an alias (the asset itself loaded, under
+    /// its own name).
+    pub via_alias: bool,
 }
 
 impl std::fmt::Display for Collision {
-    /// `NAME in the LAYER layer: kept KEPT, ignored DROPPED`, with every
-    /// control and format character made visible.
+    /// `NAME in the LAYER layer: kept KEPT from ORIGIN, ignored DROPPED from
+    /// ORIGIN`, with every control and format character made visible.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let dropped = if self.via_alias {
+            format!(
+                "alias {} of {} from {}",
+                self.name, self.dropped_asset, self.dropped
+            )
+        } else {
+            format!("{} from {}", self.dropped_asset, self.dropped)
+        };
         let text = format!(
-            "{} in the {} layer: kept {}, ignored {}",
-            self.name, self.layer, self.kept, self.dropped
+            "{} in the {} layer: kept {} from {}, ignored {dropped}",
+            self.name, self.layer, self.kept_asset, self.kept
         );
         f.write_str(&crate::text::shown(&text))
     }
 }
 
-/// Keys a package's manifest or a pack's `pack.json` held that this
-/// release does not know, and ignored (a newer writer's optional keys, or a
-/// typo). The package loaded.
+/// Something a package or pack loaded with, but that its author should
+/// see. The package loaded.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct LoadWarning {
@@ -221,14 +249,26 @@ pub struct LoadWarning {
     pub layer: Layer,
     /// The package or pack.
     pub path: PathBuf,
-    /// The asset whose manifest held them, for a package in a pack; `None`
-    /// for the pack's own `pack.json`, or a package on its own.
+    /// The asset it is about, for a package in a pack; `None` for the
+    /// pack's own `pack.json`, or a package on its own.
     pub asset: Option<String>,
-    /// The keys, as written (`fallback.KEY` inside `fallback`).
-    pub keys: Vec<String>,
+    /// What it is.
+    pub kind: LoadWarningKind,
+}
+
+/// What a [`LoadWarning`] is about.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum LoadWarningKind {
+    /// Keys of a manifest or `pack.json` this release does not know, and
+    /// ignored (a newer writer's optional keys, or a typo): as written
+    /// (`fallback.KEY` inside `fallback`).
+    IgnoredKeys(Vec<String>),
 }
 
 impl std::fmt::Display for LoadWarning {
+    /// `PATH (ASSET): WHAT`, with every control and format character made
+    /// visible (file names and keys are untrusted).
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let path = self.path.display().to_string();
         let asset = self
@@ -236,19 +276,22 @@ impl std::fmt::Display for LoadWarning {
             .as_deref()
             .map(|asset| format!(" ({asset})"))
             .unwrap_or_default();
-        let keys: Vec<String> = self.keys.iter().map(|key| format!("{key:?}")).collect();
-        let text = format!(
-            "{path}{asset}: ignored keys this release does not read: {}",
-            keys.join(", ")
-        );
-        // File names and keys are untrusted: their controls are shown.
-        f.write_str(&crate::text::shown(&text))
+        let what = match &self.kind {
+            LoadWarningKind::IgnoredKeys(keys) => {
+                let keys: Vec<String> = keys.iter().map(|key| format!("{key:?}")).collect();
+                format!(
+                    "ignored keys this release does not read: {}",
+                    keys.join(", ")
+                )
+            }
+        };
+        f.write_str(&crate::text::shown(&format!("{path}{asset}: {what}")))
     }
 }
 
 /// What loading reported. Loading never fails as a whole: a bad package is
 /// rejected and the rest still load.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default)]
 #[non_exhaustive]
 pub struct LoadReport {
     /// The packages that could not be loaded.
@@ -375,10 +418,12 @@ impl MicroRegistry {
                     layer: Layer::User,
                     path: path.clone(),
                     package: None,
-                    error: MicroError::Limit(format!(
-                        "more than {} packages and packs in the user layer",
-                        limits.max_layer_packages
-                    )),
+                    error: MicroError::limit(
+                        path.display(),
+                        LimitKind::LayerPackages,
+                        None,
+                        limits.max_layer_packages as u64,
+                    ),
                 });
                 continue;
             }
@@ -391,10 +436,7 @@ impl MicroRegistry {
                     layer: Layer::User,
                     path: path.clone(),
                     package: None,
-                    error: MicroError::Manifest(format!(
-                        "{} is a package, not a pack",
-                        path.display()
-                    )),
+                    error: MicroError::manifest(path.display(), ManifestProblem::NotAPack),
                 }),
                 Err(error) => report.rejected.push(Rejected {
                     layer: Layer::User,
@@ -454,7 +496,7 @@ impl MicroRegistry {
                     layer,
                     path: dir.to_path_buf(),
                     package: None,
-                    error: MicroError::Io(format!("{}: {error}", dir.display())),
+                    error: MicroError::io(dir.display(), error),
                 });
                 return;
             }
@@ -480,13 +522,12 @@ impl MicroRegistry {
                 layer,
                 path: dir.to_path_buf(),
                 package: None,
-                error: MicroError::Limit(format!(
-                    "{}: more than {} packages and packs in the {layer} layer; the last {} \
-                     in file-name order were not loaded",
+                error: MicroError::limit(
                     dir.display(),
-                    limits.max_layer_packages,
-                    paths.len() - left,
-                )),
+                    LimitKind::LayerPackages,
+                    Some(paths.len() as u64 + budget.entries as u64),
+                    limits.max_layer_packages as u64,
+                ),
             });
             paths.truncate(left);
         }
@@ -514,7 +555,7 @@ impl MicroRegistry {
                         layer,
                         path: path.to_path_buf(),
                         asset: None,
-                        keys: asset.ignored_keys().to_vec(),
+                        kind: LoadWarningKind::IgnoredKeys(asset.ignored_keys().to_vec()),
                     });
                 }
                 report.collisions.extend(self.insert(layer, *asset));
@@ -525,7 +566,7 @@ impl MicroRegistry {
                         layer,
                         path: path.to_path_buf(),
                         asset: None,
-                        keys: pack.ignored_keys,
+                        kind: LoadWarningKind::IgnoredKeys(pack.ignored_keys),
                     });
                 }
                 for asset in pack.assets {
@@ -534,17 +575,17 @@ impl MicroRegistry {
                             layer,
                             path: path.to_path_buf(),
                             asset: Some(asset.name().to_string()),
-                            keys: asset.ignored_keys().to_vec(),
+                            kind: LoadWarningKind::IgnoredKeys(asset.ignored_keys().to_vec()),
                         });
                     }
                     report.collisions.extend(self.insert(layer, asset));
                 }
-                for (package, error) in pack.rejected {
+                for rejected in pack.rejected {
                     report.rejected.push(Rejected {
                         layer,
                         path: path.to_path_buf(),
-                        package: Some(package),
-                        error,
+                        package: Some(rejected.path),
+                        error: rejected.error,
                     });
                 }
             }
@@ -567,7 +608,6 @@ impl MicroRegistry {
         let asset = asset.with_origin(origin);
         let slot = &mut self.layers[layer.index()];
         let mut collisions = Vec::new();
-        let claim = |name: &str, asset: &MicroAsset| format!("{name} from {}", asset.origin());
         let name = asset.name().to_string();
         let existing = slot.assets.get(&name).cloned().or_else(|| {
             slot.aliases
@@ -578,8 +618,11 @@ impl MicroRegistry {
             collisions.push(Collision {
                 layer,
                 name: name.clone(),
-                kept: claim(existing.name(), &existing),
-                dropped: claim(&name, &asset),
+                kept: existing.origin().clone(),
+                kept_asset: existing.name().to_string(),
+                dropped: asset.origin().clone(),
+                dropped_asset: name.clone(),
+                via_alias: false,
             });
             return collisions;
         }
@@ -593,8 +636,11 @@ impl MicroRegistry {
                 Some(existing) => collisions.push(Collision {
                     layer,
                     name: alias.clone(),
-                    kept: claim(existing.name(), &existing),
-                    dropped: format!("alias {alias} of {}", claim(&name, &asset)),
+                    kept: existing.origin().clone(),
+                    kept_asset: existing.name().to_string(),
+                    dropped: asset.origin().clone(),
+                    dropped_asset: name.clone(),
+                    via_alias: true,
                 }),
                 None => {
                     slot.aliases.insert(alias.clone(), name.clone());

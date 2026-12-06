@@ -592,10 +592,7 @@ fn warn(report: &rich_micro::LoadReport) {
         ));
     }
     for collision in &report.collisions {
-        note(&format!(
-            "rich: warning: micro asset {} in the {} layer: kept {}, ignored {}",
-            collision.name, collision.layer, collision.kept, collision.dropped
-        ));
+        note(&format!("rich: warning: micro asset {collision}"));
     }
 }
 
@@ -1346,11 +1343,11 @@ fn install(context: &Context, request: &Request) -> Result<(), Failure> {
             ));
         }
     }
-    for (package, error) in &pack.rejected {
+    for rejected in &pack.rejected {
         if !context.json {
             note(&format!(
-                "rich: warning: {package} in pack {} not loaded: {error}",
-                pack.name
+                "rich: warning: {} in pack {} not loaded: {}",
+                rejected.path, pack.name, rejected.error
             ));
         }
     }
@@ -1362,7 +1359,7 @@ fn install(context: &Context, request: &Request) -> Result<(), Failure> {
             "layer": layer.as_str(),
             "path": dest.display().to_string(),
             "assets": pack.assets.iter().map(|a| a.name()).collect::<Vec<_>>(),
-            "rejected": pack.rejected.iter().map(|(p, e)| serde_json::json!({"package": p, "error": e.to_string()})).collect::<Vec<_>>(),
+            "rejected": pack.rejected.iter().map(|r| serde_json::json!({"package": r.path, "error": r.error.to_string()})).collect::<Vec<_>>(),
         }),
         format!(
             "installed pack {} ({} assets) in the {layer} layer: {}",

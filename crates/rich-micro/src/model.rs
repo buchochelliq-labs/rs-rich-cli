@@ -47,9 +47,13 @@ impl FromStr for AssetKind {
         match value {
             "static" => Ok(AssetKind::Static),
             "animated" => Ok(AssetKind::Animated),
-            other => Err(MicroError::Manifest(format!(
-                "unknown kind {other:?}: use \"static\" or \"animated\""
-            ))),
+            other => Err(MicroError::manifest(
+                "",
+                crate::error::ManifestProblem::UnknownValue {
+                    key: "kind".to_string(),
+                    value: other.to_string(),
+                },
+            )),
         }
     }
 }
@@ -483,10 +487,10 @@ impl MicroAsset {
             && self.variants.animation.is_none()
             && self.variants.frames.is_empty()
         {
-            return Err(MicroError::Manifest(format!(
-                "micro asset {:?} is animated but has no animation or frames",
-                self.name
-            )));
+            return Err(MicroError::manifest(
+                "",
+                crate::error::ManifestProblem::AnimatedWithoutImages(self.name.clone()),
+            ));
         }
         Ok(())
     }
@@ -591,20 +595,24 @@ impl MicroAsset {
         image: &ImageRef,
         limits: &crate::PackageLimits,
     ) -> Result<Vec<u8>, MicroError> {
-        let location =
-            self.origin.location.as_ref().ok_or_else(|| {
-                MicroError::Io(format!("micro asset {:?} has no package", self.name))
-            })?;
+        let location = self.origin.location.as_ref().ok_or_else(|| {
+            MicroError::io(
+                format!("micro asset {:?}", self.name),
+                std::io::Error::new(std::io::ErrorKind::NotFound, "it has no package"),
+            )
+        })?;
         let bytes = crate::package::read_file(location, &image.path, limits)?;
         let shown = format!("micro asset {:?}: {}", self.name, image.path);
         let info = crate::image::sniff(&bytes, limits.max_frames)
-            .map_err(|e| MicroError::Image(format!("{shown}: {e}")))?;
+            .map_err(|e| MicroError::image(&shown, e))?;
         if info.format != image.info.format {
-            return Err(MicroError::Image(format!(
-                "{shown} was {} when the package was loaded and is now {}",
-                image.info.format.as_str(),
-                info.format.as_str()
-            )));
+            return Err(MicroError::image(
+                &shown,
+                crate::error::ImageError::Changed {
+                    was: image.info.format,
+                    now: info.format,
+                },
+            ));
         }
         let animation = image.info.frames > 1 || self.variants.animation.as_ref() == Some(image);
         crate::image::check_header(&info, animation, limits, &shown)?;
@@ -616,10 +624,13 @@ impl MicroAsset {
 /// or format character (see the crate's text rules).
 pub(crate) fn check_plain(key: &str, value: &str) -> Result<String, MicroError> {
     match crate::text::forbidden(value) {
-        Some(c) => Err(MicroError::Manifest(format!(
-            "the {key} holds a control or format character (U+{:04X})",
-            c as u32
-        ))),
+        Some(character) => Err(MicroError::manifest(
+            "",
+            crate::error::ManifestProblem::ControlCharacter {
+                key: key.to_string(),
+                character,
+            },
+        )),
         None => Ok(value.to_string()),
     }
 }

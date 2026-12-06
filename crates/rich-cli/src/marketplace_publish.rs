@@ -363,10 +363,12 @@ fn describe_pack(file: &Path, bytes: &[u8]) -> Outcome<Described> {
     use rich_micro::package::load_pack;
     let pack = load_pack(file, Layer::User, &PackageLimits::default())
         .map_err(|e| data(format!("{}: {e}", file.display())))?;
-    if let Some((package, why)) = pack.rejected.first() {
+    if let Some(rejected) = pack.rejected.first() {
         return Err(data(format!(
-            "{}: package {package} is refused: {why}",
-            file.display()
+            "{}: package {} is refused: {}",
+            file.display(),
+            rejected.path,
+            rejected.error
         )));
     }
     let version = pack

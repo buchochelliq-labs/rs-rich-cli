@@ -44,9 +44,9 @@ use rich_art::{
     BlockArt, ColorDistance, Dither, ImageAnchor, ImageColorMode, ImageFit, ImageTransforms, Raster,
 };
 
-use crate::error::MicroError;
+use crate::error::{ImageError, LimitKind, MicroError};
 use crate::limits::PackageLimits;
-use crate::model::CellSize;
+use crate::model::{CellSize, ImageFormat};
 
 /// The largest source file [`Pipeline::process_bytes`] reads: authoring
 /// inputs may be much larger than a package's images.
@@ -219,18 +219,24 @@ impl Pipeline {
     /// radius.
     pub fn validate(&self) -> Result<(), MicroError> {
         if !self.transforms.adjustments_valid() {
-            return Err(MicroError::Image(
-                "brightness and contrast must be finite and not negative, gamma finite and \
-                 positive"
-                    .into(),
+            return Err(MicroError::image(
+                "",
+                ImageError::InvalidSettings(
+                    "brightness and contrast must be finite and not negative, gamma finite and \
+                     positive"
+                        .into(),
+                ),
             ));
         }
         if let Some(sigma) = self.sharpen
             && (!sigma.is_finite() || sigma <= 0.0 || sigma > 10.0)
         {
-            return Err(MicroError::Image(format!(
-                "sharpen radius {sigma} is not between 0 and 10 pixels"
-            )));
+            return Err(MicroError::image(
+                "",
+                ImageError::InvalidSettings(format!(
+                    "sharpen radius {sigma} is not between 0 and 10 pixels"
+                )),
+            ));
         }
         Ok(())
     }
@@ -243,14 +249,15 @@ impl Pipeline {
     pub fn process_bytes(&self, bytes: &[u8]) -> Result<Processed, MicroError> {
         self.validate()?;
         if bytes.len() > MAX_SOURCE_BYTES {
-            return Err(MicroError::Limit(format!(
-                "the source image is larger than {MAX_SOURCE_BYTES} bytes"
-            )));
+            return Err(MicroError::limit(
+                "the source image",
+                LimitKind::SourceBytes,
+                Some(bytes.len() as u64),
+                MAX_SOURCE_BYTES as u64,
+            ));
         }
         let limits = rich_art::decode::DecodeLimits::default();
-        let bad = |e: rich_art::decode::DecodeError| {
-            MicroError::Image(format!("cannot decode the image: {e}"))
-        };
+        let bad = |e: rich_art::decode::DecodeError| MicroError::image("", ImageError::Decode(e));
         if !animation_format(bytes) {
             // A still picture in any format the decoder reads (JPEG).
             let image = rich_art::decode::decode_with(bytes, &limits).map_err(bad)?;
@@ -267,10 +274,12 @@ impl Pipeline {
             let image = self.frame(&frame.image);
             used = used.saturating_add(image.rgba().len());
             if used > self.budget.max_bytes {
-                return Err(MicroError::Limit(format!(
-                    "the fitted frames take more than {} bytes",
-                    self.budget.max_bytes
-                )));
+                return Err(MicroError::limit(
+                    "the source image",
+                    LimitKind::FittedBytes,
+                    None,
+                    self.budget.max_bytes as u64,
+                ));
             }
             fitted.push(AnimationFrame {
                 image,
@@ -278,7 +287,7 @@ impl Pipeline {
             });
         }
         if fitted.is_empty() {
-            return Err(MicroError::Image("the image has no frames".into()));
+            return Err(MicroError::image("", ImageError::NoFrames));
         }
         Ok(self.resampled(fitted))
     }
@@ -383,10 +392,12 @@ fn animation_format(bytes: &[u8]) -> bool {
 /// A source's size, checked against [`MAX_SOURCE_DIMENSION`].
 fn source_size(width: u32, height: u32) -> Result<(), MicroError> {
     if width > MAX_SOURCE_DIMENSION || height > MAX_SOURCE_DIMENSION {
-        return Err(MicroError::Limit(format!(
-            "the source image is {width}x{height} pixels; the limit is \
-             {MAX_SOURCE_DIMENSION} on each side"
-        )));
+        return Err(MicroError::limit(
+            "the source image",
+            LimitKind::SourceDimension,
+            Some(u64::from(width.max(height))),
+            u64::from(MAX_SOURCE_DIMENSION),
+        ));
     }
     Ok(())
 }
@@ -445,7 +456,8 @@ impl Processed {
 
     /// The still image as PNG bytes.
     pub fn png(&self) -> Result<Vec<u8>, MicroError> {
-        encode_png(self.still()).ok_or_else(|| MicroError::Image("cannot encode a PNG".into()))
+        encode_png(self.still())
+            .ok_or_else(|| MicroError::image("", ImageError::Encode(ImageFormat::Png)))
     }
 
     /// The animation as a looping GIF, when there is one.
@@ -455,7 +467,7 @@ impl Processed {
         }
         encode_gif(&self.frames)
             .map(Some)
-            .ok_or_else(|| MicroError::Image("cannot encode a GIF".into()))
+            .ok_or_else(|| MicroError::image("", ImageError::Encode(ImageFormat::Gif)))
     }
 
     /// The still image magnified: one image pixel per half-block cell, so a
@@ -606,7 +618,7 @@ mod tests {
         pipeline.budget = FrameBudget::default().max_bytes(2048).max_frames(240);
         assert!(matches!(
             pipeline.process_bytes(&gif),
-            Err(MicroError::Limit(_))
+            Err(MicroError::Limit { .. })
         ));
         // At most `max_frames` source frames are read.
         pipeline.budget = FrameBudget::default().max_frames(3);
@@ -641,7 +653,7 @@ mod tests {
         let big = encode_png(&Raster::filled(300, 10, [0, 0, 0, 255])).unwrap();
         assert!(matches!(
             pipeline.process_package_bytes(&big, &limits),
-            Err(MicroError::Limit(_))
+            Err(MicroError::Limit { .. })
         ));
     }
 

@@ -8,14 +8,14 @@
 
 use rich_art::graphics::{AnimationFrame, FrameBudget};
 
-use crate::error::MicroError;
+use crate::error::{ImageError, LimitKind, MicroError};
 use crate::limits::PackageLimits;
 use crate::model::{ImageFormat, ImageInfo};
 
 /// Read `bytes`' header. `frame_cap` stops counting frames past it (the
 /// caller rejects the file anyway), so a hostile file cannot make this walk
 /// for long.
-pub(crate) fn sniff(bytes: &[u8], frame_cap: u32) -> Result<ImageInfo, MicroError> {
+pub(crate) fn sniff(bytes: &[u8], frame_cap: u32) -> Result<ImageInfo, ImageError> {
     if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         png(bytes)
     } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
@@ -23,9 +23,7 @@ pub(crate) fn sniff(bytes: &[u8], frame_cap: u32) -> Result<ImageInfo, MicroErro
     } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
         webp(bytes, frame_cap)
     } else {
-        Err(MicroError::Image(
-            "not a PNG, APNG, GIF or WebP image".to_string(),
-        ))
+        Err(ImageError::UnknownFormat)
     }
 }
 
@@ -41,33 +39,34 @@ pub(crate) fn check_header(
     shown: &str,
 ) -> Result<(), MicroError> {
     if info.width > limits.max_dimension || info.height > limits.max_dimension {
-        return Err(MicroError::Limit(format!(
-            "{shown} is {}x{} pixels; the limit is {} on each side",
-            info.width, info.height, limits.max_dimension
-        )));
+        return Err(MicroError::limit(
+            shown,
+            LimitKind::Dimension,
+            Some(u64::from(info.width.max(info.height))),
+            u64::from(limits.max_dimension),
+        ));
     }
     if info.frames > limits.max_frames {
-        return Err(MicroError::Limit(format!(
-            "{shown} has more than {} frames",
-            limits.max_frames
-        )));
+        return Err(MicroError::limit(
+            shown,
+            LimitKind::Frames,
+            Some(u64::from(info.frames)),
+            u64::from(limits.max_frames),
+        ));
     }
     if info.decoded_bytes() > limits.max_decoded_bytes {
-        return Err(MicroError::Limit(format!(
-            "{shown} takes {} bytes decoded; the limit is {}",
-            info.decoded_bytes(),
-            limits.max_decoded_bytes
-        )));
+        return Err(MicroError::limit(
+            shown,
+            LimitKind::DecodedBytes,
+            Some(info.decoded_bytes()),
+            limits.max_decoded_bytes,
+        ));
     }
     if !animation && info.frames > 1 {
-        return Err(MicroError::Image(format!(
-            "{shown} is animated; the static image and frames must be still images"
-        )));
+        return Err(MicroError::image(shown, ImageError::Animated));
     }
     if animation && info.format == ImageFormat::Png {
-        return Err(MicroError::Image(format!(
-            "{shown} is a still PNG; an animation is a GIF, APNG or WebP"
-        )));
+        return Err(MicroError::image(shown, ImageError::StillAnimation));
     }
     Ok(())
 }
@@ -81,18 +80,14 @@ pub(crate) fn decode_package(
     limits: &PackageLimits,
     budget: FrameBudget,
 ) -> Result<Vec<AnimationFrame>, MicroError> {
-    let info = sniff(bytes, limits.max_frames)?;
+    let info = sniff(bytes, limits.max_frames).map_err(|e| MicroError::image("", e))?;
     check_header(&info, info.frames > 1, limits, "the image")?;
     let frames = rich_art::graphics::decode_animation_with(bytes, budget, &limits.decode_limits())
-        .map_err(|e| MicroError::Image(format!("cannot decode the image: {e}")))?;
+        .map_err(|e| MicroError::image("", ImageError::Decode(e)))?;
     if frames.is_empty() {
-        return Err(MicroError::Image("the image has no frames".into()));
+        return Err(MicroError::image("", ImageError::NoFrames));
     }
     Ok(frames)
-}
-
-fn truncated(format: &str) -> MicroError {
-    MicroError::Image(format!("truncated or malformed {format} header"))
 }
 
 fn be32(bytes: &[u8], at: usize) -> Option<u32> {
@@ -119,8 +114,8 @@ fn le24(bytes: &[u8], at: usize) -> Option<u32> {
         .map(|b| b[0] as u32 | (b[1] as u32) << 8 | (b[2] as u32) << 16)
 }
 
-fn png(bytes: &[u8]) -> Result<ImageInfo, MicroError> {
-    let bad = || truncated("PNG");
+fn png(bytes: &[u8]) -> Result<ImageInfo, ImageError> {
+    let bad = || ImageError::Malformed(ImageFormat::Png);
     // The first chunk must be IHDR.
     if bytes.get(12..16) != Some(b"IHDR") {
         return Err(bad());
@@ -128,7 +123,7 @@ fn png(bytes: &[u8]) -> Result<ImageInfo, MicroError> {
     let width = be32(bytes, 16).ok_or_else(bad)?;
     let height = be32(bytes, 20).ok_or_else(bad)?;
     if width == 0 || height == 0 {
-        return Err(MicroError::Image("PNG with a zero dimension".to_string()));
+        return Err(ImageError::ZeroDimension(ImageFormat::Png));
     }
     // acTL, if any, comes before the first IDAT.
     let mut at = 8usize;
@@ -140,7 +135,7 @@ fn png(bytes: &[u8]) -> Result<ImageInfo, MicroError> {
             b"acTL" => {
                 frames = be32(bytes, at + 8).ok_or_else(bad)?;
                 if frames == 0 {
-                    return Err(MicroError::Image("APNG with no frames".to_string()));
+                    return Err(ImageError::NoFrames);
                 }
                 format = ImageFormat::Apng;
                 break;
@@ -161,8 +156,8 @@ fn png(bytes: &[u8]) -> Result<ImageInfo, MicroError> {
     })
 }
 
-fn gif(bytes: &[u8], frame_cap: u32) -> Result<ImageInfo, MicroError> {
-    let bad = || truncated("GIF");
+fn gif(bytes: &[u8], frame_cap: u32) -> Result<ImageInfo, ImageError> {
+    let bad = || ImageError::Malformed(ImageFormat::Gif);
     let mut width = le16(bytes, 6).ok_or_else(bad)?;
     let mut height = le16(bytes, 8).ok_or_else(bad)?;
     let packed = *bytes.get(10).ok_or_else(bad)?;
@@ -171,7 +166,7 @@ fn gif(bytes: &[u8], frame_cap: u32) -> Result<ImageInfo, MicroError> {
         at += 3 << ((packed & 7) + 1);
     }
     // Skip data sub-blocks: a length byte, that many bytes, until a zero.
-    let skip_blocks = |mut at: usize| -> Result<usize, MicroError> {
+    let skip_blocks = |mut at: usize| -> Result<usize, ImageError> {
         loop {
             let length = *bytes.get(at).ok_or_else(bad)? as usize;
             at += 1;
@@ -207,10 +202,10 @@ fn gif(bytes: &[u8], frame_cap: u32) -> Result<ImageInfo, MicroError> {
         }
     }
     if frames == 0 {
-        return Err(MicroError::Image("GIF with no frames".to_string()));
+        return Err(ImageError::NoFrames);
     }
     if width == 0 || height == 0 {
-        return Err(MicroError::Image("GIF with a zero dimension".to_string()));
+        return Err(ImageError::ZeroDimension(ImageFormat::Gif));
     }
     Ok(ImageInfo {
         format: ImageFormat::Gif,
@@ -220,8 +215,8 @@ fn gif(bytes: &[u8], frame_cap: u32) -> Result<ImageInfo, MicroError> {
     })
 }
 
-fn webp(bytes: &[u8], frame_cap: u32) -> Result<ImageInfo, MicroError> {
-    let bad = || truncated("WebP");
+fn webp(bytes: &[u8], frame_cap: u32) -> Result<ImageInfo, ImageError> {
+    let bad = || ImageError::Malformed(ImageFormat::WebP);
     let mut at = 12usize;
     let mut size: Option<(u32, u32)> = None;
     let mut animated = false;
@@ -273,13 +268,11 @@ fn webp(bytes: &[u8], frame_cap: u32) -> Result<ImageInfo, MicroError> {
     }
     let (width, height) = size.ok_or_else(bad)?;
     if animated && frames == 0 {
-        return Err(MicroError::Image(
-            "animated WebP with no frames".to_string(),
-        ));
+        return Err(ImageError::NoFrames);
     }
     let (width, height) = (width.max(max_w), height.max(max_h));
     if width == 0 || height == 0 {
-        return Err(MicroError::Image("WebP with a zero dimension".to_string()));
+        return Err(ImageError::ZeroDimension(ImageFormat::WebP));
     }
     Ok(ImageInfo {
         format: ImageFormat::WebP,

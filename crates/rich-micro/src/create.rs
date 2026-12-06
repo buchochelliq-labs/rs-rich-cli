@@ -190,8 +190,12 @@ pub const STATIC: &str = "static.png";
 /// The animation's file name in a written package.
 pub const ANIMATION: &str = "animation.gif";
 
-fn io_error(path: &Path, error: impl std::fmt::Display) -> MicroError {
-    MicroError::Io(format!("{}: {error}", path.display()))
+fn io_error(path: &Path, error: std::io::Error) -> MicroError {
+    MicroError::io(path.display(), error)
+}
+
+fn zip_error(path: &Path, error: zip::result::ZipError) -> MicroError {
+    MicroError::io(path.display(), std::io::Error::other(error))
 }
 
 /// The files of a package for `spec` and `processed`: `(name, bytes)`,
@@ -224,7 +228,12 @@ pub fn write_package(
     archive: bool,
 ) -> Result<MicroAsset, MicroError> {
     let files = package_files(spec, processed)?;
-    let exists = || MicroError::Io(format!("{} already exists", dest.display()));
+    let exists = || {
+        MicroError::io(
+            dest.display(),
+            std::io::Error::new(std::io::ErrorKind::AlreadyExists, "already exists"),
+        )
+    };
     // `symlink_metadata`: a dangling link does not `exist()`, but is there.
     if std::fs::symlink_metadata(dest).is_ok() {
         return Err(exists());
@@ -276,10 +285,10 @@ fn write_archive(
     for (name, bytes) in files {
         writer
             .start_file(*name, options)
-            .map_err(|e| io_error(dest, e))?;
+            .map_err(|e| zip_error(dest, e))?;
         writer.write_all(bytes).map_err(|e| io_error(dest, e))?;
     }
-    writer.finish().map_err(|e| io_error(dest, e))?;
+    writer.finish().map_err(|e| zip_error(dest, e))?;
     Ok(())
 }
 

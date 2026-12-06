@@ -105,7 +105,8 @@ fn a_missing_layer_is_empty_and_the_builtin_layer_exists() {
     let roots = MicroRoots::default().user(Some("/nonexistent/rich/micro".into()));
     let (registry, report) = MicroRegistry::load(&roots, &PackageLimits::default());
     assert!(registry.names().is_empty());
-    assert_eq!(report, Default::default());
+    assert!(report.rejected.is_empty() && report.collisions.is_empty());
+    assert!(report.warnings.is_empty() && report.untrusted_project.is_none());
     assert_eq!(registry.layer(Layer::BuiltIn).count(), 0);
     // `explain` knows all four layers even when empty.
     assert_eq!(registry.precedence().layers.len(), 4);
@@ -161,8 +162,22 @@ fn collisions_are_deterministic_and_reported() {
             (collision.layer, collision.name.as_str()),
             (Layer::User, "ok")
         );
-        assert!(collision.kept.contains("a-first"), "{collision:?}");
-        assert!(collision.dropped.contains("b-second"), "{collision:?}");
+        // Typed records: where each claim came from, not prose.
+        let dir_of = |origin: &rich_micro::Origin| match &origin.location {
+            Some(rich_micro::PackageLocation::Directory(path)) => path.clone(),
+            other => panic!("{other:?}"),
+        };
+        assert!(
+            dir_of(&collision.kept).ends_with("a-first"),
+            "{collision:?}"
+        );
+        assert!(
+            dir_of(&collision.dropped).ends_with("b-second"),
+            "{collision:?}"
+        );
+        assert_eq!(collision.kept.layer, Layer::User);
+        assert!(!collision.via_alias);
+        assert!(collision.to_string().contains("a-first"), "{collision}");
         assert_eq!(report.rejected.len(), 1);
         assert!(report.rejected[0].path.ends_with("c-broken"));
     }

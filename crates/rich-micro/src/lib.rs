@@ -346,7 +346,7 @@ mod rows;
 mod text;
 
 pub use api::{MicroAssetRef, MicroExt, MicroPlugin};
-pub use error::MicroError;
+pub use error::{ImageError, LimitKind, ManifestProblem, MicroError, UnsafePathReason};
 pub use graphics::{MicroGraphics, MicroMode, Selection, select};
 pub use limits::PackageLimits;
 pub use markup::{
@@ -358,7 +358,9 @@ pub use model::{
     MAX_COLS, MAX_ROWS, MicroAsset, Origin, PackageLocation, Variants,
 };
 pub use name::{MAX_NAME_LEN, is_valid_name};
-pub use registry::{Collision, LoadReport, LoadWarning, MicroRegistry, MicroRoots, Rejected};
+pub use registry::{
+    Collision, LoadReport, LoadWarning, LoadWarningKind, MicroRegistry, MicroRoots, Rejected,
+};
 pub use render::{
     FallbackPreference, FallbackRenderer, MICRO_META_KEY, MicroMeta, MicroPlacement, MicroRenderer,
     MicroView, PAD_CELL, fallback_cells, fallback_row, placeholder, rewrite,

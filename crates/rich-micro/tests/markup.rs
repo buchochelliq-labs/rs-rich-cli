@@ -23,7 +23,7 @@ fn registry() -> MicroRegistry {
         &PackageLimits::default(),
         &mut report,
     );
-    assert_eq!(report, Default::default());
+    assert!(report.rejected.is_empty() && report.collisions.is_empty());
     registry
 }
 
