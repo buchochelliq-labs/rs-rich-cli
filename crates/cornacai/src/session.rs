@@ -298,8 +298,8 @@ impl Session {
             SessionUpdate::CurrentModeUpdate(mode) => {
                 self.mode.set(Some(mode.current_mode_id.0));
             }
-            SessionUpdate::Unknown { kind, value } if kind == "session_info_update" => {
-                if let Some(title) = value.get("title").and_then(|t| t.as_str()) {
+            SessionUpdate::SessionInfoUpdate(info) => {
+                if let Some(title) = &info.title {
                     self.title.set(clean(title).replace('\n', " "));
                 }
             }

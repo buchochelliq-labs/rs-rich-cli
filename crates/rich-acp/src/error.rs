@@ -118,12 +118,17 @@ pub enum Error {
     Json(serde_json::Error),
     /// The agent answered with an error.
     Rpc(RpcError),
-    /// The agent chose a protocol version this crate does not speak.
+    /// The agent chose a protocol version this crate does not speak, or a
+    /// newer one than the client offered.
+    #[non_exhaustive]
     UnsupportedVersion {
         /// What the client offered.
         offered: u16,
         /// What the agent answered.
         answered: u16,
+        /// Every version this crate speaks
+        /// ([`SUPPORTED_PROTOCOL_VERSIONS`](crate::SUPPORTED_PROTOCOL_VERSIONS)).
+        supported: std::ops::RangeInclusive<u16>,
     },
     /// The connection is closed: the agent exited or closed its output.
     Closed,
@@ -137,9 +142,16 @@ impl fmt::Display for Error {
             Error::Io(error) => write!(f, "agent I/O failed: {error}"),
             Error::Json(error) => write!(f, "bad ACP message: {error}"),
             Error::Rpc(error) => write!(f, "the agent answered: {error}"),
-            Error::UnsupportedVersion { offered, answered } => write!(
+            Error::UnsupportedVersion {
+                offered,
+                answered,
+                supported,
+            } => write!(
                 f,
-                "the agent speaks ACP version {answered}; this client speaks version {offered}"
+                "the agent answered ACP version {answered}; this client offered version \
+                 {offered} and speaks versions {} to {}",
+                supported.start(),
+                supported.end()
             ),
             Error::Closed => f.write_str("the agent closed the connection"),
             Error::Timeout => f.write_str("the agent did not answer in time"),

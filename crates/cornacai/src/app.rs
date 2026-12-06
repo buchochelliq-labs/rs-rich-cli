@@ -1806,7 +1806,7 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, generation: u64, retry: Retry) {
             if m.in_terminal() {
                 hub.sign_in_command.is_some()
             } else {
-                m.kind.as_deref().is_none_or(|kind| kind == "agent")
+                m.kind == rich_acp::AuthMethodKind::Agent
             }
         })
         .cloned()

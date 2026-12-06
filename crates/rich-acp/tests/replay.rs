@@ -248,7 +248,7 @@ fn errors_from_the_agent() {
     let (agent, replay) = start(&fixture("errors.jsonl"), None, Arc::clone(&recorder));
     let init = init(&agent, ClientCapabilities::none());
     assert_eq!(init.auth_methods.len(), 2);
-    assert_eq!(init.auth_methods[1].kind.as_deref(), Some("terminal"));
+    assert!(init.auth_methods[1].in_terminal());
 
     let refused = agent.new_session(NewSessionRequest::new("/w")).unwrap_err();
     let Error::Rpc(rpc) = &refused else {
@@ -362,11 +362,13 @@ fn an_unsupported_version_is_refused() {
         .unwrap_err();
     assert!(
         matches!(
-            error,
+            &error,
             Error::UnsupportedVersion {
                 offered: 1,
-                answered: 2
-            }
+                answered: 2,
+                supported,
+                ..
+            } if *supported == SUPPORTED_PROTOCOL_VERSIONS
         ),
         "{error}"
     );

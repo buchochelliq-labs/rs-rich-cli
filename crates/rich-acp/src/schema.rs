@@ -1,18 +1,28 @@
 //! The ACP version 1 messages a client sends and receives, as serde types.
 //!
 //! Written from the public specification (agentclientprotocol.com, schema
-//! 1.15.0). Field names follow the wire's `camelCase`; discriminators its
-//! `snake_case`. Reading is tolerant, as the spec's evolution rules need:
+//! [`SCHEMA_VERSION`]). Field names follow the wire's `camelCase`;
+//! discriminators its `snake_case`. Reading is tolerant, as the spec's
+//! evolution rules need:
 //!
-//! - unknown fields are ignored;
+//! - unknown fields are ignored, silently, as the spec requires (`_meta`
+//!   included, which a round trip drops);
 //! - an unknown variant of a tagged union ([`SessionUpdate`],
-//!   [`ContentBlock`], [`ToolCallContent`]) arrives as `Unknown`, with its
-//!   tag and the raw JSON;
+//!   [`ContentBlock`], [`ToolCallContent`], [`McpServer`]) arrives as
+//!   `Unknown`, with its tag and the raw JSON, and an unknown shape of
+//!   [`ResourceContents`] as `ResourceContents::Unknown`;
 //! - an unknown string in an open enum ([`ToolKind`], [`StopReason`], …)
 //!   arrives as `Unknown(String)`, kept as sent;
 //! - an omitted optional field and `null` both read as `None`.
+//!
+//! **Promotion.** A kind that arrives as `Unknown` in this release may
+//! become a named variant in a minor one, when this crate types it. Code
+//! that matches `Unknown { kind: "x", .. }` then stops matching it: match
+//! on [`SessionUpdate::kind`] and read the raw value with
+//! `serde_json::to_value(&update)`, which works before and after.
 
 use std::fmt;
+use std::ops::RangeInclusive;
 use std::path::PathBuf;
 
 use serde::de::Error as _;
@@ -20,8 +30,20 @@ use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
-/// The protocol version this crate speaks: ACP's major version 1.
+/// The newest protocol version this crate speaks: the top of
+/// [`SUPPORTED_PROTOCOL_VERSIONS`], what [`InitializeRequest::new`] offers.
 pub const PROTOCOL_VERSION: u16 = 1;
+
+/// Every protocol version this crate speaks. `initialize` accepts an agent's
+/// answer in this range and no higher than what was offered. A 1.x minor
+/// release may widen it (ACP v2 beside v1, in a module of its own); v2 that
+/// cannot live beside v1 is rs-rich-acp 2.0.
+pub const SUPPORTED_PROTOCOL_VERSIONS: RangeInclusive<u16> = 1..=PROTOCOL_VERSION;
+
+/// The ACP schema release the typed messages follow. A minor release of
+/// this crate follows the schema's additive changes within protocol v1 (new
+/// fields, variants, methods and capabilities) and raises this.
+pub const SCHEMA_VERSION: &str = "1.15.0";
 
 macro_rules! id_type {
     ($(#[$m:meta])* $name:ident) => {
@@ -86,6 +108,7 @@ macro_rules! open_enum {
     ($(#[$m:meta])* $name:ident { $($(#[$vm:meta])* $variant:ident = $wire:literal),* $(,)? }) => {
         $(#[$m])*
         #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+        #[non_exhaustive]
         pub enum $name {
             $($(#[$vm])* $variant,)*
             /// A value this version does not know, kept as sent.
@@ -416,10 +439,10 @@ pub struct AuthMethod {
     /// More about it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    /// `agent` (the default when absent: the agent handles it through
-    /// `authenticate`) or `terminal`.
-    #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
-    pub kind: Option<String>,
+    /// Who runs it: the agent through `authenticate` (the default, when
+    /// absent) or the client in a terminal.
+    #[serde(rename = "type", default)]
+    pub kind: AuthMethodKind,
     /// For a `terminal` method: the arguments to run the agent's own
     /// command with, in a terminal, for the user to sign in. The client
     /// then retries what needed it; it does not call `authenticate`.
@@ -431,7 +454,25 @@ impl AuthMethod {
     /// Whether the client runs it in a terminal (`type` `terminal`),
     /// rather than the agent through `authenticate`.
     pub fn in_terminal(&self) -> bool {
-        self.kind.as_deref() == Some("terminal")
+        self.kind == AuthMethodKind::Terminal
+    }
+}
+
+open_enum! {
+    /// How an [`AuthMethod`] is run.
+    AuthMethodKind {
+        /// The agent handles it, through `authenticate` (the default).
+        Agent = "agent",
+        /// The client runs the agent's own command with the method's
+        /// [`args`](AuthMethod::args), in a terminal the user types in.
+        Terminal = "terminal",
+    }
+}
+
+#[allow(clippy::derivable_impls)]
+impl Default for AuthMethodKind {
+    fn default() -> AuthMethodKind {
+        AuthMethodKind::Agent
     }
 }
 
@@ -491,32 +532,133 @@ pub struct HttpHeader {
     pub value: String,
 }
 
-/// An MCP server for the agent to connect to. `kind` is `None` for stdio
-/// (the default transport, which every agent supports), else `"http"` or
-/// `"sse"` with a `url`.
+/// An MCP server the agent runs over stdio: every agent supports it.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct McpServer {
-    /// `http` or `sse`; `None` for stdio.
-    #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
-    pub kind: Option<String>,
+#[non_exhaustive]
+pub struct McpServerStdio {
     /// A name for people.
     pub name: String,
-    /// The server's executable (stdio): an absolute path.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub command: Option<PathBuf>,
-    /// Its arguments (stdio).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub args: Option<Vec<String>>,
-    /// Its environment (stdio).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub env: Option<Vec<EnvVariable>>,
-    /// Its URL (HTTP, SSE).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub url: Option<String>,
-    /// Headers to send (HTTP, SSE).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub headers: Option<Vec<HttpHeader>>,
+    /// The server's executable: an absolute path.
+    pub command: PathBuf,
+    /// Its arguments.
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub args: Vec<String>,
+    /// Its environment.
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub env: Vec<EnvVariable>,
+}
+
+impl McpServerStdio {
+    /// `command` (an absolute path), with no arguments and no environment.
+    pub fn new(name: impl Into<String>, command: impl Into<PathBuf>) -> McpServerStdio {
+        McpServerStdio {
+            name: name.into(),
+            command: command.into(),
+            args: Vec::new(),
+            env: Vec::new(),
+        }
+    }
+
+    /// With these arguments.
+    #[must_use]
+    pub fn args(mut self, args: impl IntoIterator<Item = impl Into<String>>) -> McpServerStdio {
+        self.args = args.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// With this environment.
+    #[must_use]
+    pub fn env(mut self, env: Vec<EnvVariable>) -> McpServerStdio {
+        self.env = env;
+        self
+    }
+}
+
+/// An MCP server over HTTP (needs the agent's `mcpCapabilities.http`).
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct McpServerHttp {
+    /// A name for people.
+    pub name: String,
+    /// Its URL.
+    pub url: String,
+    /// Headers to send.
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub headers: Vec<HttpHeader>,
+}
+
+impl McpServerHttp {
+    /// A server at `url`, with no headers.
+    pub fn new(name: impl Into<String>, url: impl Into<String>) -> McpServerHttp {
+        McpServerHttp {
+            name: name.into(),
+            url: url.into(),
+            headers: Vec::new(),
+        }
+    }
+
+    /// With these headers.
+    #[must_use]
+    pub fn headers(mut self, headers: Vec<HttpHeader>) -> McpServerHttp {
+        self.headers = headers;
+        self
+    }
+}
+
+/// An MCP server over SSE (needs the agent's `mcpCapabilities.sse`; MCP
+/// deprecates it).
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct McpServerSse {
+    /// A name for people.
+    pub name: String,
+    /// Its URL.
+    pub url: String,
+    /// Headers to send.
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub headers: Vec<HttpHeader>,
+}
+
+impl McpServerSse {
+    /// A server at `url`, with no headers.
+    pub fn new(name: impl Into<String>, url: impl Into<String>) -> McpServerSse {
+        McpServerSse {
+            name: name.into(),
+            url: url.into(),
+            headers: Vec::new(),
+        }
+    }
+
+    /// With these headers.
+    #[must_use]
+    pub fn headers(mut self, headers: Vec<HttpHeader>) -> McpServerSse {
+        self.headers = headers;
+        self
+    }
+}
+
+/// An MCP server for the agent to connect to: one of the spec's transports,
+/// told apart by `type` (absent for stdio).
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum McpServer {
+    /// Over stdio, which every agent supports.
+    Stdio(McpServerStdio),
+    /// Over HTTP.
+    Http(McpServerHttp),
+    /// Over SSE.
+    Sse(McpServerSse),
+    /// A transport this version does not know: its `type` and the object
+    /// as sent.
+    Unknown {
+        /// The `type`.
+        kind: String,
+        /// The whole object.
+        value: Value,
+    },
 }
 
 impl McpServer {
@@ -526,23 +668,82 @@ impl McpServer {
         command: impl Into<PathBuf>,
         args: Vec<String>,
     ) -> McpServer {
-        McpServer {
-            name: name.into(),
-            command: Some(command.into()),
-            args: Some(args),
-            env: Some(Vec::new()),
-            ..McpServer::default()
-        }
+        McpServer::Stdio(McpServerStdio::new(name, command).args(args))
     }
 
     /// A server over HTTP (needs the agent's `mcpCapabilities.http`).
     pub fn http(name: impl Into<String>, url: impl Into<String>) -> McpServer {
-        McpServer {
-            kind: Some("http".to_owned()),
-            name: name.into(),
-            url: Some(url.into()),
-            headers: Some(Vec::new()),
-            ..McpServer::default()
+        McpServer::Http(McpServerHttp::new(name, url))
+    }
+
+    /// A server over SSE (needs the agent's `mcpCapabilities.sse`).
+    pub fn sse(name: impl Into<String>, url: impl Into<String>) -> McpServer {
+        McpServer::Sse(McpServerSse::new(name, url))
+    }
+
+    /// The transport as `type` writes it: `stdio` for stdio (which is sent
+    /// without a `type`).
+    pub fn kind(&self) -> &str {
+        match self {
+            McpServer::Stdio(_) => "stdio",
+            McpServer::Http(_) => "http",
+            McpServer::Sse(_) => "sse",
+            McpServer::Unknown { kind, .. } => kind,
+        }
+    }
+}
+
+impl From<McpServerStdio> for McpServer {
+    fn from(server: McpServerStdio) -> McpServer {
+        McpServer::Stdio(server)
+    }
+}
+
+impl From<McpServerHttp> for McpServer {
+    fn from(server: McpServerHttp) -> McpServer {
+        McpServer::Http(server)
+    }
+}
+
+impl From<McpServerSse> for McpServer {
+    fn from(server: McpServerSse) -> McpServer {
+        McpServer::Sse(server)
+    }
+}
+
+impl Serialize for McpServer {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            McpServer::Stdio(server) => server.serialize(serializer),
+            McpServer::Http(server) => tagged("type", "http", server, serializer),
+            McpServer::Sse(server) => tagged("type", "sse", server, serializer),
+            McpServer::Unknown { value, .. } => value.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for McpServer {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = Value::deserialize(deserializer)?;
+        let kind = match value.get("type") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(kind)) => Some(kind.clone()),
+            Some(_) => return Err(D::Error::custom("`type` must be a string")),
+        };
+        match kind.as_deref() {
+            None | Some("stdio") => serde_json::from_value(value)
+                .map(McpServer::Stdio)
+                .map_err(D::Error::custom),
+            Some("http") => serde_json::from_value(value)
+                .map(McpServer::Http)
+                .map_err(D::Error::custom),
+            Some("sse") => serde_json::from_value(value)
+                .map(McpServer::Sse)
+                .map_err(D::Error::custom),
+            Some(_) => Ok(McpServer::Unknown {
+                kind: kind.unwrap_or_default(),
+                value,
+            }),
         }
     }
 }
@@ -734,11 +935,14 @@ pub struct BlobResourceContents {
 /// An embedded resource's contents: text or bytes.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
+#[non_exhaustive]
 pub enum ResourceContents {
     /// Text.
     Text(TextResourceContents),
     /// Bytes.
     Blob(BlobResourceContents),
+    /// A shape this version does not know, as sent.
+    Unknown(Value),
 }
 
 /// A resource embedded in a message (needs the agent's `embeddedContext`
@@ -1174,6 +1378,19 @@ pub struct UsageUpdate {
     pub cost: Option<Cost>,
 }
 
+/// The session's title or other metadata changed. Each field is a partial
+/// update: `None` when the agent left it out or cleared it.
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionInfoUpdate {
+    /// A title for people (the agent's words).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// When the session was last active, as the agent wrote it (ISO 8601).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<String>,
+}
+
 tagged_enum! {
     /// What a `session/update` reports.
     SessionUpdate, tag = "sessionUpdate" {
@@ -1193,6 +1410,8 @@ tagged_enum! {
         AvailableCommandsUpdate(AvailableCommandsUpdate) = "available_commands_update",
         /// The mode changed.
         CurrentModeUpdate(CurrentModeUpdate) = "current_mode_update",
+        /// The session's title or other metadata.
+        SessionInfoUpdate(SessionInfoUpdate) = "session_info_update",
         /// Context use and cost.
         UsageUpdate(UsageUpdate) = "usage_update",
     }
@@ -1217,7 +1436,8 @@ open_enum! {
 }
 
 impl PermissionOptionKind {
-    /// Whether choosing it allows the operation.
+    /// Whether choosing it allows the operation. False for a kind this
+    /// version does not know (`Unknown`): it fails closed.
     pub fn allows(&self) -> bool {
         matches!(
             self,
@@ -1260,6 +1480,7 @@ impl RequestPermissionRequest {
 /// The user's decision.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "outcome", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum RequestPermissionOutcome {
     /// The turn was cancelled.
     Cancelled,
@@ -1432,18 +1653,81 @@ mod tests {
     }
 
     #[test]
-    fn known_update_round_trips_with_tag_first() {
+    fn known_update_round_trips_with_its_tag() {
         let raw = json!({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "hi"}, "extra": true});
         let update: SessionUpdate = serde_json::from_value(raw).unwrap();
         let SessionUpdate::AgentMessageChunk(chunk) = &update else {
             panic!("{update:?}");
         };
         assert_eq!(chunk.content.as_text(), Some("hi"));
-        let text = serde_json::to_string(&update).unwrap();
-        assert!(
-            text.starts_with(r#"{"sessionUpdate":"agent_message_chunk""#),
-            "{text}"
+        // The unknown field is dropped; the order of keys is not promised.
+        assert_eq!(
+            serde_json::to_value(&update).unwrap(),
+            json!({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "hi"}})
         );
+    }
+
+    #[test]
+    fn session_info_updates_are_typed() {
+        let update: SessionUpdate = serde_json::from_value(
+            json!({"sessionUpdate": "session_info_update", "title": "Planning"}),
+        )
+        .unwrap();
+        let SessionUpdate::SessionInfoUpdate(info) = &update else {
+            panic!("{update:?}");
+        };
+        assert_eq!(info.title.as_deref(), Some("Planning"));
+        assert_eq!(update.kind(), "session_info_update");
+    }
+
+    #[test]
+    fn mcp_servers_are_a_union() {
+        let stdio = McpServer::stdio("files", "/bin/mcp", vec!["--root".into()]);
+        let raw = serde_json::to_value(&stdio).unwrap();
+        assert!(raw.get("type").is_none(), "{raw}");
+        assert_eq!(serde_json::from_value::<McpServer>(raw).unwrap(), stdio);
+        let http = McpServer::http("web", "https://example.invalid/mcp");
+        let raw = serde_json::to_value(&http).unwrap();
+        assert_eq!(raw["type"], "http");
+        assert_eq!(serde_json::from_value::<McpServer>(raw).unwrap(), http);
+        let sse = McpServer::sse("old", "https://example.invalid/sse");
+        assert_eq!(
+            serde_json::from_value::<McpServer>(serde_json::to_value(&sse).unwrap()).unwrap(),
+            sse
+        );
+        let raw = json!({"type": "websocket", "name": "ws", "url": "wss://x"});
+        let unknown: McpServer = serde_json::from_value(raw.clone()).unwrap();
+        assert_eq!(unknown.kind(), "websocket");
+        assert_eq!(serde_json::to_value(&unknown).unwrap(), raw);
+    }
+
+    #[test]
+    fn unknown_resource_contents_are_kept() {
+        let raw = json!({"type": "resource", "resource": {"uri": "x:y", "stream": 1}});
+        let block: ContentBlock = serde_json::from_value(raw).unwrap();
+        let ContentBlock::Resource(resource) = &block else {
+            panic!("{block:?}");
+        };
+        assert!(matches!(resource.resource, ResourceContents::Unknown(_)));
+    }
+
+    #[test]
+    fn auth_method_kinds() {
+        let method: AuthMethod = serde_json::from_value(json!({"id": "a", "name": "A"})).unwrap();
+        assert_eq!(method.kind, AuthMethodKind::Agent);
+        assert!(!method.in_terminal());
+        let method: AuthMethod =
+            serde_json::from_value(json!({"id": "t", "name": "T", "type": "terminal"})).unwrap();
+        assert!(method.in_terminal());
+        let method: AuthMethod =
+            serde_json::from_value(json!({"id": "o", "name": "O", "type": "oauth"})).unwrap();
+        assert_eq!(method.kind, AuthMethodKind::Unknown("oauth".into()));
+    }
+
+    #[test]
+    fn the_version_range_tops_out_at_the_offered_version() {
+        assert_eq!(*SUPPORTED_PROTOCOL_VERSIONS.end(), PROTOCOL_VERSION);
+        assert!(SUPPORTED_PROTOCOL_VERSIONS.contains(&1));
     }
 
     #[test]

@@ -26,8 +26,9 @@ use crate::error::{Error, RpcError};
 use crate::schema::{
     AgentCapabilities, AuthMethodId, AuthenticateRequest, CancelNotification, ClientCapabilities,
     InitializeRequest, InitializeResponse, LoadSessionRequest, LoadSessionResponse,
-    NewSessionRequest, NewSessionResponse, PROTOCOL_VERSION, PromptRequest, PromptResponse,
-    RequestPermissionResponse, SessionId, SessionNotification, SetSessionModeRequest,
+    NewSessionRequest, NewSessionResponse, PromptRequest, PromptResponse,
+    RequestPermissionResponse, SUPPORTED_PROTOCOL_VERSIONS, SessionId, SessionNotification,
+    SetSessionModeRequest,
 };
 
 type Reply = Result<Value, RpcError>;
@@ -165,20 +166,25 @@ impl Connection {
         })
     }
 
-    /// `initialize`: offers `request`'s protocol version and capabilities.
+    /// `initialize`: offers `request`'s protocol version (the newest this
+    /// crate speaks) and capabilities.
     /// The capabilities offered here are the only ones the agent may use:
     /// a file or terminal request they do not cover is refused with
     /// "method not found" before the client sees it. An agent that answers
-    /// with a version this crate does not speak is refused with
+    /// with a version outside
+    /// [`SUPPORTED_PROTOCOL_VERSIONS`](crate::SUPPORTED_PROTOCOL_VERSIONS),
+    /// or newer than the one offered, is refused with
     /// [`Error::UnsupportedVersion`].
     pub fn initialize(&self, request: InitializeRequest) -> Result<InitializeResponse, Error> {
         *lock(&self.shared.offered) = request.client_capabilities;
         let offered = request.protocol_version;
         let response: InitializeResponse = self.control(self.request("initialize", &request)?)?;
-        if response.protocol_version != PROTOCOL_VERSION {
+        let answered = response.protocol_version;
+        if !SUPPORTED_PROTOCOL_VERSIONS.contains(&answered) || answered > offered {
             return Err(Error::UnsupportedVersion {
                 offered,
-                answered: response.protocol_version,
+                answered,
+                supported: SUPPORTED_PROTOCOL_VERSIONS,
             });
         }
         *lock(&self.shared.agent) = Some(response.agent_capabilities.clone());

@@ -141,9 +141,8 @@ pub(crate) fn how_it_ended(status: Option<std::process::ExitStatus>) -> String {
 
 impl rich_acp::Client for Bridge {
     fn session_update(&self, notification: SessionNotification) {
-        if let SessionUpdate::Unknown { kind, value } = &notification.update
-            && kind == "session_info_update"
-            && let Some(title) = value.get("title").and_then(|t| t.as_str())
+        if let SessionUpdate::SessionInfoUpdate(info) = &notification.update
+            && let Some(title) = &info.title
             && let Some(hub) = self.hub.upgrade()
             && hub.is_current(self.generation)
         {
