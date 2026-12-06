@@ -596,3 +596,40 @@ fn a_spawned_agent_that_exits_says_how() {
     }
     assert_eq!(*recorder.disconnects.lock().unwrap(), [0]);
 }
+
+/// Every recorded fixture is format 1 and must replay in every 1.x
+/// release (docs/formats/acp-transcript.md); here, that each still parses.
+#[test]
+fn every_fixture_parses_strictly() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let mut count = 0;
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|e| e == "jsonl") {
+            rich_acp::replay::Transcript::read(&path)
+                .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            count += 1;
+        }
+    }
+    assert_eq!(count, 10);
+}
+
+#[test]
+fn transcripts_are_strict() {
+    use rich_acp::replay::{ReplayErrorKind, Transcript};
+    let unknown = Transcript::parse("{\"note\": \"x\"}\n{\"pause\": 5}").unwrap_err();
+    assert_eq!(unknown.kind, ReplayErrorKind::UnknownStep);
+    assert_eq!(unknown.step.map(|s| s.get()), Some(2));
+    assert!(
+        unknown.to_string().contains("newer rs-rich-acp"),
+        "{unknown}"
+    );
+    let newer = Transcript::parse("{\"transcript\": 2}\n{\"note\": \"x\"}").unwrap_err();
+    assert_eq!(newer.kind, ReplayErrorKind::UnsupportedVersion);
+    let named = Transcript::parse("{\"transcript\": 1}\n{\"note\": \"x\"}").unwrap();
+    assert_eq!(named.len(), 1);
+    let shape = Transcript::parse("{\"quiet\": \"long\"}").unwrap_err();
+    assert_eq!(shape.kind, ReplayErrorKind::Malformed);
+    let two = Transcript::parse("{\"note\": \"x\", \"raw\": \"y\"}").unwrap_err();
+    assert_eq!(two.kind, ReplayErrorKind::Malformed);
+}

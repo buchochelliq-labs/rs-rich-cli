@@ -18,6 +18,14 @@
 //!   exited: the client sees the connection close;
 //! - `{"note": "..."}`: ignored.
 //!
+//! The first line may name the format, `{"transcript": 1}`, so that a newer
+//! format is refused up front. The format is a promise, written down in
+//! [`docs/formats/acp-transcript.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/formats/acp-transcript.md),
+//! and the crate's recorded fixtures must replay in every 1.x release.
+//! Reading is strict: an unknown step is an error at
+//! [`Transcript::parse`], naming the step, rather than a step skipped (a
+//! test that skipped one would pass without checking it).
+//!
 //! After the last step the agent's output stays open, as a real agent's
 //! does between turns, until the [`FakeAgent`] is finished or dropped.
 //!
@@ -57,6 +65,7 @@
 
 use std::fmt;
 use std::io::{BufRead, BufReader, Write};
+use std::num::NonZeroUsize;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
@@ -66,10 +75,17 @@ use serde_json::Value;
 
 use crate::client::Client;
 use crate::connection::{Connection, ConnectionOptions};
-use crate::error::Error;
+use crate::error::{Error, visible};
 
 /// How long a `client` step waits for the client's message by default.
 pub const STEP_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The newest transcript format this crate reads: what the optional first
+/// line `{"transcript": 1}` names.
+pub const TRANSCRIPT_VERSION: u64 = 1;
+
+/// The step kinds of format 1.
+const STEPS: &[&str] = &["agent", "client", "raw", "quiet", "close", "note"];
 
 /// A recorded conversation, parsed: the steps a fake agent replays.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -78,19 +94,57 @@ pub struct Transcript {
 }
 
 impl Transcript {
-    /// Parses JSON Lines, one step per line; blank lines are skipped.
-    pub fn parse(text: &str) -> Result<Transcript, Error> {
-        let steps = text
+    /// Parses JSON Lines, one step per line; blank lines are skipped. The
+    /// first line may name the format (`{"transcript": 1}`).
+    ///
+    /// Strict: a step this version does not know, a format newer than
+    /// [`TRANSCRIPT_VERSION`], or a step of the wrong shape is an error
+    /// here, before anything replays ([`ReplayErrorKind::UnknownStep`],
+    /// [`UnsupportedVersion`](ReplayErrorKind::UnsupportedVersion),
+    /// [`Malformed`](ReplayErrorKind::Malformed)). A test that skipped a step
+    /// would pass without checking it.
+    pub fn parse(text: &str) -> Result<Transcript, ReplayError> {
+        let mut steps = Vec::new();
+        let mut lines = text
             .lines()
             .filter(|line| !line.trim().is_empty())
-            .map(serde_json::from_str)
-            .collect::<Result<Vec<Value>, _>>()?;
+            .peekable();
+        if let Some(first) = lines.peek()
+            && let Ok(Value::Object(header)) = serde_json::from_str::<Value>(first)
+            && let Some(version) = header.get("transcript")
+        {
+            lines.next();
+            match version.as_u64() {
+                Some(version) if (1..=TRANSCRIPT_VERSION).contains(&version) => {}
+                _ => {
+                    return Err(ReplayError::new(
+                        None,
+                        ReplayErrorKind::UnsupportedVersion,
+                        format!(
+                            "transcript format {version}: this rs-rich-acp reads format \
+                             {TRANSCRIPT_VERSION}; a newer rs-rich-acp is needed"
+                        ),
+                    ));
+                }
+            }
+        }
+        for (index, line) in lines.enumerate() {
+            let step = NonZeroUsize::new(index + 1);
+            let value: Value = serde_json::from_str(line).map_err(|e| {
+                ReplayError::new(step, ReplayErrorKind::Malformed, format!("not JSON: {e}"))
+            })?;
+            check_step(&value).map_err(|(kind, message)| ReplayError::new(step, kind, message))?;
+            steps.push(value);
+        }
         Ok(Transcript { steps })
     }
 
     /// Reads and parses the file at `path`.
-    pub fn read(path: impl AsRef<std::path::Path>) -> Result<Transcript, Error> {
-        Transcript::parse(&std::fs::read_to_string(path)?)
+    pub fn read(path: impl AsRef<std::path::Path>) -> Result<Transcript, ReplayError> {
+        let text = std::fs::read_to_string(path.as_ref()).map_err(|error| {
+            ReplayError::new(None, ReplayErrorKind::Io, error.to_string()).with_source(error)
+        })?;
+        Transcript::parse(&text)
     }
 
     /// Replaces `name` with `value` in every string of every step.
@@ -126,22 +180,116 @@ impl Transcript {
     }
 }
 
-/// Why a replay stopped short: the step (1-based) and what went wrong.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// Whether `step` is one step of format 1, of the right shape.
+fn check_step(step: &Value) -> Result<(), (ReplayErrorKind, String)> {
+    let malformed = |message: String| (ReplayErrorKind::Malformed, message);
+    let Some(object) = step.as_object() else {
+        return Err(malformed("a step must be an object".into()));
+    };
+    let mut keys = object.keys();
+    let (Some(key), None) = (keys.next(), keys.next()) else {
+        return Err(malformed("a step has exactly one key".into()));
+    };
+    if !STEPS.contains(&key.as_str()) {
+        return Err((
+            ReplayErrorKind::UnknownStep,
+            format!(
+                "unknown step {:?}: it needs a newer rs-rich-acp (this one knows {})",
+                key,
+                STEPS.join(", ")
+            ),
+        ));
+    }
+    let value = &object[key];
+    let fits = match key.as_str() {
+        "agent" | "client" => value.is_object(),
+        "raw" | "note" => value.is_string(),
+        "quiet" => value.is_u64(),
+        _ => matches!(value.as_str(), Some("input" | "output")),
+    };
+    if fits {
+        Ok(())
+    } else {
+        Err(malformed(format!(
+            "a {key:?} step of the wrong shape: {value}"
+        )))
+    }
+}
+
+/// What went wrong in a replay, or in reading a transcript.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ReplayErrorKind {
+    /// The transcript could not be read.
+    Io,
+    /// A line is not JSON, or a step not of its kind's shape.
+    Malformed,
+    /// A step this version does not know: a newer rs-rich-acp is needed.
+    UnknownStep,
+    /// A transcript format newer than [`TRANSCRIPT_VERSION`].
+    UnsupportedVersion,
+    /// The client sent something else than the step expected, or sent
+    /// something during a `quiet` step.
+    Mismatch,
+    /// Nothing came in time for a `client` step.
+    Timeout,
+    /// The client closed its end before a `client` step.
+    ClientClosed,
+    /// The agent's output could not be written (closed, or the client
+    /// gone).
+    Output,
+    /// The fake agent's thread panicked.
+    Panicked,
+}
+
+/// Why a replay stopped short, or a transcript was refused: the step and
+/// what went wrong. `Display` makes control and format characters visible.
+#[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct ReplayError {
-    /// The step that failed, counted from 1 (0: the fake agent panicked).
-    pub step: usize,
+    /// The step, counted from 1 among the transcript's steps (the format
+    /// line and blank lines not counted); `None` when no step is to blame
+    /// (the file, the format, a panic).
+    pub step: Option<NonZeroUsize>,
+    /// What sort of failure.
+    pub kind: ReplayErrorKind,
     /// What happened.
     pub message: String,
+    source: Option<Arc<dyn std::error::Error + Send + Sync>>,
+}
+
+impl ReplayError {
+    fn new(step: Option<NonZeroUsize>, kind: ReplayErrorKind, message: String) -> ReplayError {
+        ReplayError {
+            step,
+            kind,
+            message,
+            source: None,
+        }
+    }
+
+    fn with_source(mut self, source: impl std::error::Error + Send + Sync + 'static) -> Self {
+        self.source = Some(Arc::new(source));
+        self
+    }
 }
 
 impl fmt::Display for ReplayError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "step {}: {}", self.step, self.message)
+        match self.step {
+            Some(step) => write!(f, "step {step}: {}", visible(&self.message)),
+            None => f.write_str(&visible(&self.message)),
+        }
     }
 }
 
-impl std::error::Error for ReplayError {}
+impl std::error::Error for ReplayError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.source
+            .as_deref()
+            .map(|source| source as &(dyn std::error::Error + 'static))
+    }
+}
 
 /// What the replay thread hands back: how it went, and the agent's output
 /// while it is still open.
@@ -162,10 +310,11 @@ impl FakeAgent {
                 drop(output);
                 result
             }
-            Err(_) => Err(ReplayError {
-                step: 0,
-                message: "the fake agent panicked".into(),
-            }),
+            Err(_) => Err(ReplayError::new(
+                None,
+                ReplayErrorKind::Panicked,
+                "the fake agent panicked".into(),
+            )),
         }
     }
 
@@ -370,46 +519,70 @@ fn replay(
     gate: &Mutex<Gate>,
 ) -> Result<(), ReplayError> {
     for (n, step) in steps.into_iter().enumerate() {
-        let n = n + 1;
-        let fail = |message: String| ReplayError { step: n, message };
+        let n = NonZeroUsize::new(n + 1);
+        let fail = |kind: ReplayErrorKind, message: String| ReplayError::new(n, kind, message);
         let line = match (step.get("agent"), step.get("raw").and_then(Value::as_str)) {
             (Some(message), _) => Some(message.to_string()),
             (None, Some(raw)) => Some(raw.to_string()),
             (None, None) => None,
         };
         if let Some(line) = line {
-            let out = output
-                .as_mut()
-                .ok_or_else(|| fail("the agent's output is closed".into()))?;
-            writeln!(out, "{line}").map_err(|e| fail(e.to_string()))?;
-            out.flush().map_err(|e| fail(e.to_string()))?;
+            let out = output.as_mut().ok_or_else(|| {
+                fail(
+                    ReplayErrorKind::Output,
+                    "the agent's output is closed".into(),
+                )
+            })?;
+            writeln!(out, "{line}").map_err(|e| fail(ReplayErrorKind::Output, e.to_string()))?;
+            out.flush()
+                .map_err(|e| fail(ReplayErrorKind::Output, e.to_string()))?;
         } else if let Some(expected) = step.get("client") {
             let line = match inbox.recv(timeout) {
                 Ok(line) => line,
                 Err(RecvTimeoutError::Timeout) => {
-                    return Err(fail(format!("nothing came, expected {expected}")));
+                    return Err(fail(
+                        ReplayErrorKind::Timeout,
+                        format!("nothing came, expected {expected}"),
+                    ));
                 }
                 Err(RecvTimeoutError::Disconnected) => {
-                    return Err(fail(format!("the client closed, expected {expected}")));
+                    return Err(fail(
+                        ReplayErrorKind::ClientClosed,
+                        format!("the client closed, expected {expected}"),
+                    ));
                 }
             };
-            let actual: Value =
-                serde_json::from_str(&line).map_err(|e| fail(format!("not JSON ({e}): {line}")))?;
+            let actual: Value = serde_json::from_str(&line)
+                .map_err(|e| fail(ReplayErrorKind::Mismatch, format!("not JSON ({e}): {line}")))?;
             if !matches(expected, &actual) {
-                return Err(fail(format!("\n expected {expected}\n      got {actual}")));
+                return Err(fail(
+                    ReplayErrorKind::Mismatch,
+                    format!("\n expected {expected}\n      got {actual}"),
+                ));
             }
         } else if let Some(ms) = step.get("quiet").and_then(Value::as_u64) {
             if let Ok(line) = inbox.recv(Some(Duration::from_millis(ms))) {
-                return Err(fail(format!("expected nothing, got {}", line.trim())));
+                return Err(fail(
+                    ReplayErrorKind::Mismatch,
+                    format!("expected nothing, got {}", line.trim()),
+                ));
             }
         } else if let Some(what) = step.get("close") {
             match what.as_str() {
                 Some("input") => inbox.close(gate),
                 Some("output") => drop(output.take()),
-                _ => return Err(fail(format!("close \"input\" or \"output\", not {what}"))),
+                _ => {
+                    return Err(fail(
+                        ReplayErrorKind::Malformed,
+                        format!("close \"input\" or \"output\", not {what}"),
+                    ));
+                }
             }
         } else if step.get("note").is_none() {
-            return Err(fail(format!("unknown step {step}")));
+            return Err(fail(
+                ReplayErrorKind::UnknownStep,
+                format!("unknown step {step}"),
+            ));
         }
     }
     Ok(())

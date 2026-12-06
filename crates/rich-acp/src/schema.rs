@@ -543,8 +543,10 @@ impl AuthenticateRequest {
 // ---------------------------------------------------------------------------
 // sessions
 
-/// An environment variable, for MCP servers and terminals.
-#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+/// An environment variable, for MCP servers and terminals. Its `Debug`
+/// leaves the value out (`"<redacted>"`): an MCP server's variables are
+/// often its secrets.
+#[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct EnvVariable {
     /// Its name.
     pub name: String,
@@ -562,13 +564,42 @@ impl EnvVariable {
     }
 }
 
-/// An HTTP header, for MCP servers over HTTP or SSE.
-#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+/// An HTTP header, for MCP servers over HTTP or SSE. Its `Debug` leaves the
+/// value out (`"<redacted>"`): headers carry credentials.
+#[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct HttpHeader {
     /// Its name.
     pub name: String,
     /// Its value.
     pub value: String,
+}
+
+impl HttpHeader {
+    /// A name and a value.
+    pub fn new(name: impl Into<String>, value: impl Into<String>) -> HttpHeader {
+        HttpHeader {
+            name: name.into(),
+            value: value.into(),
+        }
+    }
+}
+
+impl fmt::Debug for EnvVariable {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("EnvVariable")
+            .field("name", &self.name)
+            .field("value", &"<redacted>")
+            .finish()
+    }
+}
+
+impl fmt::Debug for HttpHeader {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("HttpHeader")
+            .field("name", &self.name)
+            .field("value", &"<redacted>")
+            .finish()
+    }
 }
 
 /// An MCP server the agent runs over stdio: every agent supports it.
@@ -807,6 +838,13 @@ impl NewSessionRequest {
             mcp_servers: Vec::new(),
         }
     }
+
+    /// With these MCP servers.
+    #[must_use]
+    pub fn mcp_servers(mut self, servers: Vec<McpServer>) -> NewSessionRequest {
+        self.mcp_servers = servers;
+        self
+    }
 }
 
 /// A mode a session can be in.
@@ -858,6 +896,24 @@ pub struct LoadSessionRequest {
     /// MCP servers for the agent to connect to.
     #[serde(default)]
     pub mcp_servers: Vec<McpServer>,
+}
+
+impl LoadSessionRequest {
+    /// Load `session_id` in `cwd`, with no MCP servers.
+    pub fn new(session_id: impl Into<SessionId>, cwd: impl Into<PathBuf>) -> LoadSessionRequest {
+        LoadSessionRequest {
+            session_id: session_id.into(),
+            cwd: cwd.into(),
+            mcp_servers: Vec::new(),
+        }
+    }
+
+    /// With these MCP servers.
+    #[must_use]
+    pub fn mcp_servers(mut self, servers: Vec<McpServer>) -> LoadSessionRequest {
+        self.mcp_servers = servers;
+        self
+    }
 }
 
 /// `session/load`'s result, sent after the history has been replayed as
@@ -1971,6 +2027,24 @@ mod tests {
         let method: AuthMethod =
             serde_json::from_value(json!({"id": "o", "name": "O", "type": "oauth"})).unwrap();
         assert_eq!(method.kind, AuthMethodKind::Unknown("oauth".into()));
+    }
+
+    #[test]
+    fn secrets_stay_out_of_debug() {
+        let server = McpServer::Stdio(
+            McpServerStdio::new("db", "/bin/db").env(vec![EnvVariable::new("TOKEN", "s3cret")]),
+        );
+        let http = McpServer::Http(
+            McpServerHttp::new("api", "https://example.invalid")
+                .headers(vec![HttpHeader::new("Authorization", "Bearer s3cret")]),
+        );
+        let request = NewSessionRequest::new("/w").mcp_servers(vec![server, http]);
+        let shown = format!("{request:?}");
+        assert!(!shown.contains("s3cret"), "{shown}");
+        assert!(
+            shown.contains("TOKEN") && shown.contains("<redacted>"),
+            "{shown}"
+        );
     }
 
     #[test]

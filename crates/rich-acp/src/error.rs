@@ -88,9 +88,11 @@ impl RpcError {
     }
 }
 
+/// The agent's message with its control and format characters made
+/// visible (`<U+001B>`); `message` keeps the raw text.
 impl fmt::Display for RpcError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} ({})", self.message, self.code)
+        write!(f, "{} ({})", visible(&self.message), self.code)
     }
 }
 
@@ -109,6 +111,10 @@ impl From<io::Error> for RpcError {
 }
 
 /// What a call on a [`Connection`](crate::Connection) can fail with.
+///
+/// `Display` makes control and format characters in the agent's text
+/// visible (`<U+001B>`), so printing an error cannot drive the terminal;
+/// the wrapped values keep the raw text.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum Error {
@@ -143,8 +149,8 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Io(error) => write!(f, "agent I/O failed: {error}"),
-            Error::Json(error) => write!(f, "bad ACP message: {error}"),
+            Error::Io(error) => write!(f, "agent I/O failed: {}", visible(&error.to_string())),
+            Error::Json(error) => write!(f, "bad ACP message: {}", visible(&error.to_string())),
             Error::Rpc(error) => write!(f, "the agent answered: {error}"),
             Error::UnsupportedVersion {
                 offered,
@@ -377,4 +383,27 @@ pub(crate) fn visible(text: &str) -> std::borrow::Cow<'_, str> {
         }
     }
     std::borrow::Cow::Owned(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn display_shows_the_agents_controls_visibly() {
+        let error = RpcError::new(-32603, "bad\u{1b}]52;c;aGk=\u{7} \u{202e}txt");
+        assert_eq!(
+            error.to_string(),
+            "bad<U+001B>]52;c;aGk=<U+0007> <U+202E>txt (-32603)"
+        );
+        // The typed field keeps the raw text.
+        assert!(error.message.contains('\u{1b}'));
+        assert!(!Error::Rpc(error).to_string().contains('\u{1b}'));
+        let json = serde_json::from_str::<u8>("\"\u{9b}x\"").unwrap_err();
+        assert!(!Error::Json(json).to_string().contains('\u{9b}'));
+        let skipped = ProtocolError::UnknownResponse {
+            id: Value::from("\u{1b}[2J"),
+        };
+        assert!(!skipped.to_string().contains('\u{1b}'));
+    }
 }
