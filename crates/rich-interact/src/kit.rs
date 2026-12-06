@@ -1306,6 +1306,7 @@ const MENU_HINTS: &str = "  ↑↓ move · enter run · esc close";
 
 /// What an [`ActionMenu`] did with an event.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MenuReply {
     /// Nothing to do (moved, or not its event).
     Stay,

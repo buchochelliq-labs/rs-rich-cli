@@ -25,8 +25,13 @@ use crate::policy::{Fallback, LineIo, NotInteractive, Policy, StdLineIo};
 use crate::session::{Backend, Session, SessionOptions};
 
 /// How a component ended.
+///
+/// `#[non_exhaustive]`: a later minor may add endings (a time-out, a
+/// hung-up terminal). A caller maps one it does not know to "no answer".
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Outcome<T> {
+    /// The component finished with a value.
     Done(T),
     /// The component cancelled (Escape, `q`).
     Cancelled,
@@ -76,8 +81,9 @@ impl<T> Handle<T> {
     }
 }
 
-/// How an [`EventLoop`] paints.
+/// How an [`EventLoop`] paints: `LoopOptions::default()` and the setters.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct LoopOptions {
     /// Rows the inline region may take (default: the terminal's height).
     pub height: Option<usize>,
@@ -87,7 +93,41 @@ pub struct LoopOptions {
     /// The colours to paint with. `None`: the headless driver paints
     /// truecolor, a terminal what rich detects.
     pub color_system: Option<Option<ColorSystem>>,
+    /// Paint without colour (styles kept). The default: whether `NO_COLOR`
+    /// is set and not empty.
     pub no_color: bool,
+}
+
+impl LoopOptions {
+    /// These options with the inline region at most `height` rows (`None`:
+    /// the terminal's height).
+    #[must_use]
+    pub fn height(mut self, height: Option<usize>) -> LoopOptions {
+        self.height = height;
+        self
+    }
+
+    /// These options clearing the region when the loop ends, or not.
+    #[must_use]
+    pub fn transient(mut self, transient: bool) -> LoopOptions {
+        self.transient = transient;
+        self
+    }
+
+    /// These options painting with `color_system` (`None` inside: no
+    /// colour; the outer `None`: detect).
+    #[must_use]
+    pub fn color_system(mut self, color_system: Option<Option<ColorSystem>>) -> LoopOptions {
+        self.color_system = color_system;
+        self
+    }
+
+    /// These options painting without colour, or not.
+    #[must_use]
+    pub fn no_color(mut self, no_color: bool) -> LoopOptions {
+        self.no_color = no_color;
+        self
+    }
 }
 
 impl Default for LoopOptions {
@@ -513,7 +553,10 @@ impl<'a> EventLoop<'a> {
         };
         // Copies made while handling go out once the handler returns
         // (#488): the component cannot write to the terminal itself.
-        crate::clipboard::open(self.backend.clipboard().err());
+        crate::clipboard::open(self.backend.clipboard().err().map(|error| match error {
+            rich_ext::clipboard::ClipboardError::Unsupported(reason) => reason,
+            other => other.to_string(),
+        }));
         let step = self.mounted[index].0.handle(event, &context);
         for text in crate::clipboard::close() {
             self.backend.copy(&text)?;
@@ -716,8 +759,11 @@ impl<'a> EventLoop<'a> {
 
 /// Why [`run`] returned no outcome.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum Error {
+    /// Reading or writing the terminal failed.
     Io(io::Error),
+    /// There was no terminal, and the policy's fallback gave no answer.
     NotInteractive(NotInteractive),
 }
 
@@ -730,7 +776,14 @@ impl fmt::Display for Error {
     }
 }
 
-impl std::error::Error for Error {}
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Error::Io(error) => Some(error),
+            Error::NotInteractive(error) => Some(error),
+        }
+    }
+}
 
 impl From<io::Error> for Error {
     fn from(error: io::Error) -> Error {
@@ -738,12 +791,48 @@ impl From<io::Error> for Error {
     }
 }
 
-/// Options for [`run`].
+/// Options for [`run`]: `RunOptions::default()` and the setters.
+///
+/// ```
+/// use rich_interact::{Fallback, LoopOptions, Policy, RunOptions};
+///
+/// let options = RunOptions::default()
+///     .policy(Policy::default().fallback(Fallback::Default))
+///     .paint(LoopOptions::default().transient(true));
+/// assert!(options.paint.transient);
+/// ```
 #[derive(Clone, Debug, Default)]
+#[non_exhaustive]
 pub struct RunOptions {
+    /// Whether to be interactive, and what to do when not.
     pub policy: Policy,
+    /// The terminal session.
     pub session: SessionOptions,
+    /// How the loop paints.
     pub paint: LoopOptions,
+}
+
+impl RunOptions {
+    /// These options with another policy.
+    #[must_use]
+    pub fn policy(mut self, policy: Policy) -> RunOptions {
+        self.policy = policy;
+        self
+    }
+
+    /// These options with another session.
+    #[must_use]
+    pub fn session(mut self, session: SessionOptions) -> RunOptions {
+        self.session = session;
+        self
+    }
+
+    /// These options painting another way.
+    #[must_use]
+    pub fn paint(mut self, paint: LoopOptions) -> RunOptions {
+        self.paint = paint;
+        self
+    }
 }
 
 /// Run one component on the terminal until it finishes: the blocking

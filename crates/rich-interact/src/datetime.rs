@@ -28,7 +28,9 @@ use std::fmt;
 use std::str::FromStr;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub use crate::zone::{Rules, Zone};
+use crate::dates::{DateError, DateErrorKind};
+
+pub use crate::zone::{MAX_TZIF, Rules, Zone, ZoneError};
 
 /// A day of the proleptic Gregorian calendar. Months and days count from 1.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -189,16 +191,16 @@ impl fmt::Display for Date {
 }
 
 impl FromStr for Date {
-    type Err = String;
+    type Err = DateError;
 
     /// `YYYY-MM-DD` (the year four digits, 0001 to 9999; the month and day
     /// may have one), or `today` (in UTC).
-    fn from_str(text: &str) -> Result<Date, String> {
+    fn from_str(text: &str) -> Result<Date, DateError> {
         let text = text.trim();
         if text.eq_ignore_ascii_case("today") {
             return Ok(Date::today_utc());
         }
-        let bad = || format!("{text:?} is not a date (YYYY-MM-DD)");
+        let bad = || DateError::new(text, DateErrorKind::Date);
         let mut parts = text.split('-');
         let (Some(year), Some(month), Some(day), None) =
             (parts.next(), parts.next(), parts.next(), parts.next())
@@ -219,7 +221,7 @@ impl FromStr for Date {
         };
         let date = Date::new(year as i32, month, day);
         if !date.is_valid() {
-            return Err(format!("{text:?} is not a day of the calendar"));
+            return Err(DateError::new(text, DateErrorKind::NoSuchDay));
         }
         Ok(date)
     }
@@ -310,16 +312,16 @@ impl fmt::Display for Time {
 }
 
 impl FromStr for Time {
-    type Err = String;
+    type Err = DateError;
 
     /// `HH:MM` or `HH:MM:SS` on a 24-hour clock, or with `am` or `pm` after
     /// it on a 12-hour one (`2:30 pm`, `2pm`, `12:05AM`), or `now` (in UTC).
-    fn from_str(text: &str) -> Result<Time, String> {
+    fn from_str(text: &str) -> Result<Time, DateError> {
         let text = text.trim();
         if text.eq_ignore_ascii_case("now") {
             return Ok(Time::now_utc());
         }
-        let bad = || format!("{text:?} is not a time (HH:MM)");
+        let bad = || DateError::new(text, DateErrorKind::Time);
         let lower = text.to_ascii_lowercase();
         let (clock, half) = if let Some(rest) = lower.strip_suffix("am") {
             (rest.trim_end().trim_end_matches('.'), Some(false))
@@ -343,13 +345,13 @@ impl FromStr for Time {
         let [mut hour, minute, second] = numbers;
         if let Some(pm) = half {
             if !(1..=12).contains(&hour) {
-                return Err(format!("{text:?}: a 12-hour clock goes from 1 to 12"));
+                return Err(DateError::new(text, DateErrorKind::TwelveHour));
             }
             hour = hour % 12 + if pm { 12 } else { 0 };
         }
         let time = Time::new(hour, minute, second);
         if !time.is_valid() {
-            return Err(format!("{text:?} is not a time of day"));
+            return Err(DateError::new(text, DateErrorKind::NoSuchTime));
         }
         Ok(time)
     }
@@ -459,12 +461,12 @@ impl fmt::Display for DateTime {
 }
 
 impl FromStr for DateTime {
-    type Err = String;
+    type Err = DateError;
 
     /// A [`Date`], then a space or `T`, then a [`Time`]
     /// (`2026-10-17 14:30`, `2026-10-17T14:30:05`, `2026-10-17 2:30 pm`);
     /// a date alone is at midnight; `now` is now (in UTC).
-    fn from_str(text: &str) -> Result<DateTime, String> {
+    fn from_str(text: &str) -> Result<DateTime, DateError> {
         let text = text.trim();
         if text.eq_ignore_ascii_case("now") {
             return Ok(DateTime::now_utc());

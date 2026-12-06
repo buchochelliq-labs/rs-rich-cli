@@ -176,7 +176,7 @@ impl Component for Checklist {
             self.items.len()
         );
         lines.push(kit::fit(vec![kit::text(hint, &theme.hint)], width));
-        View::new(lines).with_cursor(0, column.min(width.saturating_sub(1)))
+        View::new(lines).cursor(0, column.min(width.saturating_sub(1)))
     }
 
     fn keymap(&self) -> Keymap {

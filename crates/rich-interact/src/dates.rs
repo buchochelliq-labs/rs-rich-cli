@@ -95,11 +95,14 @@ pub const NAMES: &[&str] = &[
 /// for Sunday, as [`Date::weekday`] counts (Taskwarrior's default is
 /// Sunday, 6).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct DateOptions {
+    /// The day weeks start on, 0 (Monday) to 6 (Sunday).
     pub week_start: u32,
 }
 
 impl DateOptions {
+    /// Weeks from Monday.
     pub fn new() -> DateOptions {
         DateOptions::default()
     }
@@ -112,15 +115,55 @@ impl DateOptions {
     }
 }
 
-/// Why a text is not a date.
+/// Why a text is not a date, a time or a moment: from [`parse`] and the
+/// `FromStr` of [`Date`], [`Time`] and [`DateTime`].
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct DateError {
+    /// The text, trimmed.
     pub text: String,
+    /// What is wrong with it.
+    pub kind: DateErrorKind,
+}
+
+/// What is wrong with a text ([`DateError::kind`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum DateErrorKind {
+    /// Not a date as people type it ([`parse`]).
+    Natural,
+    /// Not `YYYY-MM-DD` ([`Date`]'s `FromStr`).
+    Date,
+    /// A date of no calendar: the 30th of February.
+    NoSuchDay,
+    /// Not `HH:MM` ([`Time`]'s `FromStr`).
+    Time,
+    /// An hour of a 12-hour clock outside 1 to 12.
+    TwelveHour,
+    /// A time of no day: 25:00, 12:61.
+    NoSuchTime,
+}
+
+impl DateError {
+    pub(crate) fn new(text: &str, kind: DateErrorKind) -> DateError {
+        DateError {
+            text: text.to_string(),
+            kind,
+        }
+    }
 }
 
 impl fmt::Display for DateError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:?} is not a date", self.text)
+        let text = &self.text;
+        match self.kind {
+            DateErrorKind::Natural => write!(f, "{text:?} is not a date"),
+            DateErrorKind::Date => write!(f, "{text:?} is not a date (YYYY-MM-DD)"),
+            DateErrorKind::NoSuchDay => write!(f, "{text:?} is not a day of the calendar"),
+            DateErrorKind::Time => write!(f, "{text:?} is not a time (HH:MM)"),
+            DateErrorKind::TwelveHour => write!(f, "{text:?}: a 12-hour clock goes from 1 to 12"),
+            DateErrorKind::NoSuchTime => write!(f, "{text:?} is not a time of day"),
+        }
     }
 }
 
@@ -144,9 +187,7 @@ pub fn parse(text: &str, now: DateTime) -> Result<DateTime, DateError> {
 /// assert_eq!(parse_with("sow", now, sunday).unwrap().date, Date::new(2026, 10, 25));
 /// ```
 pub fn parse_with(text: &str, now: DateTime, options: DateOptions) -> Result<DateTime, DateError> {
-    let bad = || DateError {
-        text: text.to_string(),
-    };
+    let bad = || DateError::new(text, DateErrorKind::Natural);
     let word = text.trim().to_ascii_lowercase();
     if word.is_empty() {
         return Err(bad());

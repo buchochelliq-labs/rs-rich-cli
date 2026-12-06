@@ -785,7 +785,7 @@ impl<T> Jump<T> {
                 lines.push(footer);
             }
         }
-        View::new(lines).with_cursor(0, column.min(width.saturating_sub(1)))
+        View::new(lines).cursor(0, column.min(width.saturating_sub(1)))
     }
 }
 

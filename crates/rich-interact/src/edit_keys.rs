@@ -289,6 +289,7 @@ impl Default for Act {
 
 /// What [`perform`] did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Outcome {
     /// It was done (an undo with nothing to undo is still done).
     Used,
@@ -413,6 +414,7 @@ pub struct ModeCx<'a> {
 
 /// What a [`KeyMode`] did with a key.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ModeKey {
     /// It used the key.
     Used,

@@ -55,6 +55,7 @@ use crate::policy::{LineIo, NotInteractive};
 
 /// What a [`LogView`]'s source sends.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum LogEvent {
     /// A record.
     Record(Record),
@@ -831,7 +832,7 @@ impl Component for LogView {
         if self.typing {
             let (_, caret) = self.filter.window(width.saturating_sub(3), None);
             let row = view.lines.len() - 1;
-            return view.with_cursor(row, 2 + caret);
+            return view.cursor(row, 2 + caret);
         }
         view
     }
@@ -866,8 +867,8 @@ impl Component for LogView {
                 .iter()
                 .map(|segment| segment.text.as_str())
                 .collect();
-            io.write(line.trim_start());
-            io.write("\n");
+            io.output(line.trim_start());
+            io.output("\n");
         }
         Ok(Some(()))
     }

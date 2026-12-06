@@ -808,6 +808,7 @@ impl Chooser {
                 .map(|time| DateTime::new(self.value.date, time)),
             Mode::DateTime => line.parse::<DateTime>(),
         }
+        .map_err(|error| error.to_string())
     }
 
     fn ask(&mut self, io: &mut dyn LineIo) -> Result<Option<DateTime>, NotInteractive> {

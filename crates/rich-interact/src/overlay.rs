@@ -574,7 +574,7 @@ impl Component for Palette {
             self.listed.len()
         );
         lines.push(kit::fit(vec![kit::text(hint, &theme.hint)], width));
-        View::new(lines).with_cursor(0, column.min(width.saturating_sub(1)))
+        View::new(lines).cursor(0, column.min(width.saturating_sub(1)))
     }
 
     fn mouse(&self) -> bool {
@@ -1076,7 +1076,7 @@ impl Component for Help {
         lines.push(kit::fit(vec![kit::text(hint, &theme.hint)], width));
         let view = View::new(lines);
         if self.searching {
-            view.with_cursor(0, column.min(width.saturating_sub(1)))
+            view.cursor(0, column.min(width.saturating_sub(1)))
         } else {
             view
         }

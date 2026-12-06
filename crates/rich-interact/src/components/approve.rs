@@ -51,6 +51,7 @@ use crate::policy::{LineIo, NotInteractive};
 
 /// What was decided about one item.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Verdict {
     /// Not decided yet.
     #[default]
@@ -885,7 +886,7 @@ impl<T> ApprovalQueue<T> {
         }
         let view = View::new(lines);
         match caret {
-            Some(column) => view.with_cursor(1 + rows, column),
+            Some(column) => view.cursor(1 + rows, column),
             None => view,
         }
     }

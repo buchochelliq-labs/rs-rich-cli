@@ -41,6 +41,7 @@ use crate::event::{Key, KeyCode};
 
 /// Which mode a [`Vim`] is in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum VimMode {
     #[default]
     Normal,

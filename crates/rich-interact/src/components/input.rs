@@ -62,7 +62,7 @@ impl From<String> for Suggestion {
 
 /// Suggestions for what is typed so far, computed off the event thread.
 pub type Provider = Arc<dyn Fn(&str) -> Vec<Suggestion> + Send + Sync>;
-type Validator = Box<dyn Fn(&str) -> Result<(), String>>;
+type Validator = Box<dyn Fn(&str) -> Result<(), String> + Send>;
 
 /// The keys of an [`Input`], in context `input`.
 pub fn input_keymap() -> Keymap {
@@ -190,7 +190,10 @@ impl Input {
     }
 
     /// Check the answer on Enter; an `Err` message shows under the line.
-    pub fn validate(mut self, validator: impl Fn(&str) -> Result<(), String> + 'static) -> Self {
+    pub fn validate(
+        mut self,
+        validator: impl Fn(&str) -> Result<(), String> + Send + 'static,
+    ) -> Self {
         self.validator = Some(Box::new(validator));
         self
     }
@@ -586,7 +589,7 @@ impl Component for Input {
             lines.push(fit(vec![text(format!("  {help}"), &theme.hint)], width));
         }
         lines.extend(self.suggestion_rows(width, ""));
-        View::new(lines).with_cursor(0, column.min(width.saturating_sub(1)))
+        View::new(lines).cursor(0, column.min(width.saturating_sub(1)))
     }
 
     fn tick(&self) -> Option<Duration> {

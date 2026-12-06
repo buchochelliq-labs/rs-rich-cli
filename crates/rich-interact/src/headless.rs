@@ -20,6 +20,7 @@ use crate::session::Backend;
 
 /// One step of a script.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Step {
     Event(Event),
     /// Let virtual time pass.
@@ -344,11 +345,13 @@ impl Backend for Headless {
         Ok(())
     }
 
-    fn clipboard(&self) -> Result<(), String> {
+    fn clipboard(&self) -> Result<(), rich_ext::clipboard::ClipboardError> {
         if self.clipboard {
             Ok(())
         } else {
-            Err("the headless clipboard is off".into())
+            Err(rich_ext::clipboard::ClipboardError::Unsupported(
+                "the headless clipboard is off".into(),
+            ))
         }
     }
 

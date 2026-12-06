@@ -31,6 +31,7 @@ use crate::policy::{LineIo, NotInteractive};
 
 /// A field's answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Value {
     /// A text field's or a choice's answer.
     Text(String),
@@ -89,7 +90,7 @@ impl Answers {
 }
 
 /// Works out a dynamic choice's options from the answers above it.
-type Options = Box<dyn Fn(&Answers) -> Vec<String>>;
+type Options = Box<dyn Fn(&Answers) -> Vec<String> + Send>;
 
 enum Kind {
     Text(Box<Input>),
@@ -426,7 +427,7 @@ impl Form {
         self,
         name: impl Into<String>,
         label: impl Into<String>,
-        options: impl Fn(&Answers) -> Vec<String> + 'static,
+        options: impl Fn(&Answers) -> Vec<String> + Send + 'static,
     ) -> Self {
         let kind = Kind::Choice {
             options: Vec::new(),
@@ -1308,7 +1309,7 @@ impl Component for Form {
         let layout = self.layout(context);
         let view = View::new(layout.lines);
         match layout.cursor {
-            Some((row, column)) => view.with_cursor(row, column),
+            Some((row, column)) => view.cursor(row, column),
             None => view,
         }
     }

@@ -108,6 +108,7 @@ pub fn keys_hint_of(keys: &[Key], sequence: bool) -> String {
 
 /// One part of a [`StatusBar`].
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum StatusItem {
     /// Console markup: `[bold]main.rs[/] · 12 lines`.
     Text(String),

@@ -22,13 +22,13 @@ use std::sync::Arc;
 use rich::cells::cell_len;
 use rich::{Renderable, Segment, Style};
 
-use crate::clipboard::CopyAs;
 use crate::component::{Component, Context, Flow, View};
 use crate::components::{Theme, fit, plain, text};
 use crate::event::{Event, Key, KeyCode};
 use crate::keymap::{Keymap, keys};
 use crate::policy::{LineIo, NotInteractive};
 use crate::viewport::Viewport;
+use rich_ext::copy_as::CopyAs;
 
 /// One match: a line, and its cells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -614,7 +614,7 @@ impl Component for Pager {
             let line = vec![text("/", &theme.prompt), plain(typing.clone())];
             let column = 1 + cell_len(typing);
             out.push(fit(line, width));
-            return View::new(out).with_cursor(page.min(plain_lines.max(1)), column);
+            return View::new(out).cursor(page.min(plain_lines.max(1)), column);
         } else {
             let viewport_status = if self.viewport.is_empty() && self.source.is_some() {
                 format!("all {plain_lines} lines")
@@ -657,8 +657,8 @@ impl Component for Pager {
             self.set(lines);
         }
         for line in &self.plain {
-            io.write(line);
-            io.write("\n");
+            io.output(line);
+            io.output("\n");
         }
         Ok(Some(()))
     }

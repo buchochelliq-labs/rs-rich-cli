@@ -410,7 +410,7 @@ mod tests {
     #[test]
     fn places_the_caret_and_finishes_below() {
         let mut painter = Painter::new(None, false);
-        let out = painter.paint(&view(&["name: ab", "hint"]).with_cursor(0, 8), 10);
+        let out = painter.paint(&view(&["name: ab", "hint"]).cursor(0, 8), 10);
         assert_eq!(out, "\rname: ab\r\n\rhint\x1b[1A\r\x1b[8C\x1b[?25h");
         let out = painter.finish(false);
         assert_eq!(out, "\x1b[1B\r\r\n");

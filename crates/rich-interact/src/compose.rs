@@ -139,6 +139,7 @@ pub enum Axis {
 
 /// How much of a [`Stack`] a child takes along its axis.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Size {
     /// Exactly this many cells (rows in a column, columns in a row), or
     /// what is left.
@@ -1756,6 +1757,7 @@ impl<M> Component for Tabs<'_, M> {
 
 /// How a [`Layer`] sits over what is under it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum LayerKind {
     /// Traps focus until dismissed, dims what is under it (a backdrop), and
     /// ignores clicks outside it.
@@ -1768,6 +1770,7 @@ pub enum LayerKind {
 
 /// Where a [`Layer`] goes, border included, cut to the space there is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Placement {
     /// This many cells, centred: horizontally in the width, vertically in
     /// the base's rows (or the layer's own height, if taller).

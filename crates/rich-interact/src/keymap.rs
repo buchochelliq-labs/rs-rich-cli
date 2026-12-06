@@ -44,11 +44,81 @@ use crate::event::Key;
 /// On a name that does not parse: bindings are written in code. Use
 /// [`try_keys`] for text from a user.
 pub fn keys(names: &str) -> Vec<Key> {
-    try_keys(names).unwrap_or_else(|name| panic!("unknown key {name:?}"))
+    try_keys(names).unwrap_or_else(|error| panic!("{error}"))
 }
 
-/// Keys from names separated by spaces or commas, or the first name that
-/// does not parse. The comma key is named `comma` (`ctrl+comma`). A name in
+/// Why key names, or a line of [`Overrides`], could not be read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct KeyError {
+    /// The line it is on (1-based), for [`Overrides::parse`].
+    pub line: Option<usize>,
+    /// What is wrong.
+    pub kind: KeyErrorKind,
+}
+
+/// What is wrong with key names or an override ([`KeyError::kind`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum KeyErrorKind {
+    /// A name that is not a key (see [`Key::parse`]), for the binding
+    /// `id` when there is one. A name holding a separator or a quote is
+    /// shown with how to write the comma key.
+    UnknownKey {
+        /// The binding, `context.action`.
+        id: Option<String>,
+        /// The name, or the text with no name in it.
+        name: String,
+    },
+    /// A binding that is not `context.action`.
+    NotContextAction {
+        /// The text given.
+        id: String,
+    },
+    /// A line of overrides with no keys after `=` (`none` unbinds).
+    NoKeys {
+        /// The binding, `context.action`.
+        id: String,
+    },
+    /// A line of overrides with no `=`.
+    Syntax,
+}
+
+impl KeyError {
+    fn new(kind: KeyErrorKind) -> KeyError {
+        KeyError { line: None, kind }
+    }
+}
+
+impl fmt::Display for KeyError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(line) = self.line {
+            write!(f, "line {line}: ")?;
+        }
+        match &self.kind {
+            KeyErrorKind::UnknownKey { id: None, name } => write!(f, "unknown key {name:?}"),
+            KeyErrorKind::UnknownKey { id: Some(id), name } if name.contains([',', '"', '\'']) => {
+                write!(
+                    f,
+                    "{id}: no key in {name:?} (the comma key is `comma`, or quoted: \",\")"
+                )
+            }
+            KeyErrorKind::UnknownKey { id: Some(id), name } => {
+                write!(f, "{id}: unknown key {name:?}")
+            }
+            KeyErrorKind::NotContextAction { id } => write!(f, "{id:?} is not context.action"),
+            KeyErrorKind::NoKeys { id } => {
+                write!(f, "{id} has no keys (quote a \"#\" key; `none` unbinds)")
+            }
+            KeyErrorKind::Syntax => f.write_str("expected context.action = keys"),
+        }
+    }
+}
+
+impl std::error::Error for KeyError {}
+
+/// Keys from names separated by spaces or commas, or an error naming the
+/// first name that does not parse ([`KeyErrorKind::UnknownKey`]). The comma key is named `comma` (`ctrl+comma`). A name in
 /// quotes (`"#"`, `','`, `"ctrl+,"`) is taken as it is, which is the other
 /// way to write the comma key, and how to write the hash key in a file
 /// where `#` starts a comment. Text that holds only separators (a bare `,`)
@@ -63,11 +133,12 @@ pub fn keys(names: &str) -> Vec<Key> {
 /// assert_eq!(try_keys("").unwrap(), []);
 /// assert!(try_keys(",").is_err());
 /// ```
-pub fn try_keys(names: &str) -> Result<Vec<Key>, String> {
-    let names = key_names(names)?;
+pub fn try_keys(names: &str) -> Result<Vec<Key>, KeyError> {
+    let unknown = |name: String| KeyError::new(KeyErrorKind::UnknownKey { id: None, name });
+    let names = key_names(names).map_err(unknown)?;
     names
         .iter()
-        .map(|name| Key::parse(name).ok_or_else(|| name.clone()))
+        .map(|name| Key::parse(name).ok_or_else(|| unknown(name.clone())))
         .collect()
 }
 
@@ -448,6 +519,7 @@ pub struct Overrides {
 }
 
 impl Overrides {
+    /// No overrides.
     pub fn new() -> Overrides {
         Overrides::default()
     }
@@ -469,13 +541,14 @@ impl Overrides {
         self.keys.get(id).map(Vec::as_slice)
     }
 
+    /// Whether nothing is overridden.
     pub fn is_empty(&self) -> bool {
         self.keys.is_empty()
     }
 
     /// `(context.action, keys)` pairs, as a configuration table holds them
     /// (`"select.down" = "ctrl+n, down"`).
-    pub fn from_pairs<I, A, K>(pairs: I) -> Result<Overrides, String>
+    pub fn from_pairs<I, A, K>(pairs: I) -> Result<Overrides, KeyError>
     where
         I: IntoIterator<Item = (A, K)>,
         A: AsRef<str>,
@@ -483,30 +556,38 @@ impl Overrides {
     {
         let mut overrides = Overrides::new();
         for (id, names) in pairs {
-            let id = id.as_ref().trim();
-            let Some((context, action)) = id.rsplit_once('.') else {
-                return Err(format!("{id:?} is not context.action"));
-            };
-            if context.is_empty() || action.is_empty() {
-                return Err(format!("{id:?} is not context.action"));
-            }
-            let keys = try_keys(names.as_ref()).map_err(|name| {
-                if name.contains([',', '"', '\'']) {
-                    format!("{id}: no key in {name:?} (the comma key is `comma`, or quoted: \",\")")
-                } else {
-                    format!("{id}: unknown key {name:?}")
-                }
-            })?;
-            overrides.set(context, action, keys);
+            overrides.set_named(id.as_ref(), names.as_ref())?;
         }
         Ok(overrides)
     }
 
-    /// One `context.action = key, key` per line; blank lines are skipped,
-    /// and `#` at the start of a line or after a space starts a comment
-    /// (`ctrl+#` is a key). Quote a key that is a separator or a comment:
-    /// `"#"`, `","`. `none` unbinds the action; a line with no keys is an
-    /// error, so a stray `#` or `,` never unbinds one by accident.
+    /// Set `id` (`context.action`) to the keys `names`.
+    fn set_named(&mut self, id: &str, names: &str) -> Result<(), KeyError> {
+        let id = id.trim();
+        let not_an_action = || KeyError::new(KeyErrorKind::NotContextAction { id: id.to_string() });
+        let (context, action) = id.rsplit_once('.').ok_or_else(not_an_action)?;
+        if context.is_empty() || action.is_empty() {
+            return Err(not_an_action());
+        }
+        let keys = try_keys(names).map_err(|error| match error.kind {
+            KeyErrorKind::UnknownKey { name, .. } => KeyError::new(KeyErrorKind::UnknownKey {
+                id: Some(id.to_string()),
+                name,
+            }),
+            _ => error,
+        })?;
+        self.set(context, action, keys);
+        Ok(())
+    }
+
+    /// The overrides format, a 1.x promise: one `context.action = key, key`
+    /// per line; blank lines are skipped, and `#` at the start of a line or
+    /// after a space starts a comment (`ctrl+#` is a key). Keys are
+    /// separated by spaces or commas, by the grammar of [`Key::parse`];
+    /// quote a key that is a separator or a comment: `"#"`, `","`. `none`
+    /// unbinds the action; a line with no keys is an error, so a stray `#`
+    /// or `,` never unbinds one by accident. A later line for the same
+    /// action replaces an earlier one. An error names its line.
     ///
     /// ```
     /// use rich_interact::keymap::Overrides;
@@ -515,36 +596,37 @@ impl Overrides {
     /// let overrides = Overrides::parse("select.down = \"#\" j # keys\nselect.up = none").unwrap();
     /// assert_eq!(overrides.get("select.down").unwrap(), [Key::char('#'), Key::char('j')]);
     /// assert_eq!(overrides.get("select.up").unwrap(), []);
-    /// assert!(Overrides::parse("select.down = #").is_err());
+    /// let error = Overrides::parse("select.down = j\nselect.up = #").unwrap_err();
+    /// assert_eq!(error.line, Some(2));
     /// ```
-    pub fn parse(text: &str) -> Result<Overrides, String> {
-        let mut pairs = Vec::new();
+    pub fn parse(text: &str) -> Result<Overrides, KeyError> {
+        let mut overrides = Overrides::new();
         for (number, line) in text.lines().enumerate() {
+            let at_line = |mut error: KeyError| {
+                error.line = Some(number + 1);
+                error
+            };
             let line = strip_comment(line).trim();
             if line.is_empty() {
                 continue;
             }
             let Some((id, names)) = line.split_once('=') else {
-                return Err(format!(
-                    "line {}: expected context.action = keys",
-                    number + 1
-                ));
+                return Err(at_line(KeyError::new(KeyErrorKind::Syntax)));
             };
             let (id, names) = (id.trim(), names.trim());
             if names.is_empty() {
-                return Err(format!(
-                    "line {}: {id} has no keys (quote a \"#\" key; `none` unbinds)",
-                    number + 1
-                ));
+                return Err(at_line(KeyError::new(KeyErrorKind::NoKeys {
+                    id: id.to_string(),
+                })));
             }
             let names = if names.eq_ignore_ascii_case("none") {
                 ""
             } else {
                 names
             };
-            pairs.push((id.to_string(), names.to_string()));
+            overrides.set_named(id, names).map_err(at_line)?;
         }
-        Overrides::from_pairs(pairs)
+        Ok(overrides)
     }
 }
 

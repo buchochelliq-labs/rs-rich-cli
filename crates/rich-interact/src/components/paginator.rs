@@ -21,6 +21,7 @@ use crate::policy::{LineIo, NotInteractive};
 
 /// How a [`Paginator`] shows the page.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PaginatorStyle {
     /// A dot a page, the current one filled: `○ ● ○`. Falls back to
     /// [`Fraction`](PaginatorStyle::Fraction) when the dots do not fit.

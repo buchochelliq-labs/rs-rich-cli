@@ -448,7 +448,7 @@ impl Component for TextArea {
         lines.push(fit(vec![text(hint, &theme.hint)], width));
         let view = View::new(lines);
         if caret_row >= top && caret_row < top + height {
-            view.with_cursor(
+            view.cursor(
                 1 + caret_row - top,
                 (gutter + caret_column).min(width.saturating_sub(1)),
             )

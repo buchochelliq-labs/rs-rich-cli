@@ -18,13 +18,14 @@ use std::time::Duration;
 use rich::cells::cell_len;
 use rich::{Segment, Style};
 
-use crate::clipboard::{self, CopyFormat};
+use crate::clipboard;
 use crate::component::{Component, Context, Flow, View};
 use crate::components::{PreviewLayout, Select, Theme, fit, pad, plain, shown, text};
 use crate::event::{Event, Key, KeyCode, MouseKind};
 use crate::item::{Actions, Item, TargetKind};
 use crate::keymap::{Keymap, keys};
 use crate::policy::{LineIo, NotInteractive};
+use rich_ext::clipboard::CopyFormat;
 
 /// The builder methods both views pass on to their [`Select`].
 macro_rules! select_builders {

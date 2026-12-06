@@ -37,6 +37,7 @@ use crate::policy::{LineIo, NotInteractive};
 
 /// Where the preview pane goes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PreviewLayout {
     /// Beside the list from 72 columns, below it when narrower.
     #[default]
@@ -1225,7 +1226,7 @@ impl<T> Select<T> {
             crate::kit::place(&mut lines, x, y, &boxed, Some(&dim));
             return View::new(lines);
         }
-        View::new(lines).with_cursor(0, column.min(width.saturating_sub(1)))
+        View::new(lines).cursor(0, column.min(width.saturating_sub(1)))
     }
 
     /// The keys that apply now: no marking for a single choice, and the

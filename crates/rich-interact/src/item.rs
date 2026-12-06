@@ -21,6 +21,7 @@ use crate::event::Key;
 
 /// What a preview pane shows for an item.
 #[derive(Clone)]
+#[non_exhaustive]
 pub enum Preview {
     /// Plain text.
     Text(String),
@@ -86,6 +87,7 @@ impl Action {
 
 /// What kind of thing an action is done to.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum TargetKind {
     /// An item of a list ([`Select`](crate::Select)).
     #[default]

@@ -721,7 +721,7 @@ impl Component for ProviderPalette {
             hint.push_str(" · searching…");
         }
         lines.push(kit::fit(vec![kit::text(hint, &theme.hint)], width));
-        View::new(lines).with_cursor(0, column.min(width.saturating_sub(1)))
+        View::new(lines).cursor(0, column.min(width.saturating_sub(1)))
     }
 
     fn mouse(&self) -> bool {

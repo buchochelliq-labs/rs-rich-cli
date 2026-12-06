@@ -23,6 +23,7 @@ use crate::policy::{LineIo, NotInteractive};
 
 /// What to pick.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum AssetKind {
     #[default]
     Emoji,

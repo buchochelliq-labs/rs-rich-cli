@@ -23,6 +23,7 @@ use crate::policy::{LineIo, NotInteractive};
 
 /// How a picked colour is written.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ColorFormat {
     /// `#rrggbb`.
     #[default]
@@ -570,7 +571,7 @@ impl Component for ColorPicker {
             )
         };
         lines.push(fit(vec![text(hint, &theme.hint)], width));
-        View::new(lines).with_cursor(0, column.min(width.saturating_sub(1)))
+        View::new(lines).cursor(0, column.min(width.saturating_sub(1)))
     }
 
     fn mouse(&self) -> bool {

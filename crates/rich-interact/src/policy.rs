@@ -6,6 +6,9 @@
 //! caller says so, [`run`](crate::run) does not start the terminal session.
 //! It follows the [`Fallback`] instead: ask line by line, return the
 //! component's default, or fail with the reason.
+//!
+//! The order [`Policy::detect_for`] decides in, and what each step
+//! answers, is documented at the crate root's "Without a terminal".
 
 #[cfg(target_arch = "wasm32")]
 use crate::crossterm_stub as crossterm;
@@ -13,9 +16,15 @@ use std::fmt;
 use std::io::{BufRead, IsTerminal, Write};
 
 /// Why a session is not interactive.
+///
+/// `#[non_exhaustive]`: a later minor may add reasons (a hung-up terminal).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Reason {
+    /// Standard input is not a terminal (and keys are not read from the
+    /// controlling terminal: [`Policy::tty_keys`] is off).
     StdinNotTerminal,
+    /// Standard output, the stream painted to, is not a terminal.
     StdoutNotTerminal,
     /// Painting to standard error ([`Output::Stderr`](crate::session::Output)),
     /// which is not a terminal.
@@ -28,6 +37,9 @@ pub enum Reason {
     DumbTerminal,
     /// The caller asked for it ([`Policy::interactive`] is `Some(false)`).
     Requested,
+    /// `RICH_A11Y` names `screen-reader`: the line prompts, which a screen
+    /// reader reads best, instead of a painted view.
+    ScreenReader,
 }
 
 impl fmt::Display for Reason {
@@ -40,12 +52,14 @@ impl fmt::Display for Reason {
             Reason::Ci => "running under CI",
             Reason::DumbTerminal => "TERM is dumb",
             Reason::Requested => "interactive mode is turned off",
+            Reason::ScreenReader => "RICH_A11Y asks for a screen reader",
         })
     }
 }
 
 /// What to do when the terminal is not interactive.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Fallback {
     /// Ask line by line on stdin and stderr, through
     /// [`Component::prompt`](crate::Component::prompt); a component without
@@ -59,11 +73,22 @@ pub enum Fallback {
 }
 
 /// How [`run`](crate::run) decides whether to be interactive.
+///
+/// `Policy::default()` and the setters:
+///
+/// ```
+/// use rich_interact::{Fallback, Policy};
+///
+/// let policy = Policy::default().fallback(Fallback::Default).tty_keys(true);
+/// assert_eq!(policy.fallback, Fallback::Default);
+/// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Policy {
     /// `Some(true)` forces interactive mode (when both ends are terminals
     /// anyway: raw mode needs one), `Some(false)` forbids it, `None` detects.
     pub interactive: Option<bool>,
+    /// What to do when the terminal is not interactive.
     pub fallback: Fallback,
     /// Read keys from the controlling terminal when standard input is a
     /// pipe, as pagers and pickers do: `ls | app` can still be driven from
@@ -73,6 +98,29 @@ pub struct Policy {
 }
 
 impl Policy {
+    /// This policy, forcing (`Some(true)`), forbidding (`Some(false)`) or
+    /// detecting (`None`) interactive mode.
+    #[must_use]
+    pub fn interactive(mut self, interactive: Option<bool>) -> Policy {
+        self.interactive = interactive;
+        self
+    }
+
+    /// This policy with another fallback.
+    #[must_use]
+    pub fn fallback(mut self, fallback: Fallback) -> Policy {
+        self.fallback = fallback;
+        self
+    }
+
+    /// This policy reading keys from the controlling terminal when
+    /// standard input is a pipe, or not.
+    #[must_use]
+    pub fn tty_keys(mut self, tty_keys: bool) -> Policy {
+        self.tty_keys = tty_keys;
+        self
+    }
+
     /// Detect from the process's own stdin, stdout and environment.
     pub fn detect(&self) -> Result<(), Reason> {
         self.decide(
@@ -135,12 +183,25 @@ impl Policy {
         {
             return Err(Reason::Ci);
         }
+        if env("RICH_A11Y").is_some_and(|value| screen_reader(&value)) {
+            return Err(Reason::ScreenReader);
+        }
         Ok(())
     }
 }
 
+/// Whether a `RICH_A11Y` value names a screen reader: its comma list has
+/// `screen-reader`, case ignored, as rs-rich-ext's `AccessibilityPolicy`
+/// reads it.
+pub(crate) fn screen_reader(value: &str) -> bool {
+    value
+        .split(',')
+        .any(|item| item.trim().eq_ignore_ascii_case("screen-reader"))
+}
+
 /// Why a component could not produce a value without a terminal.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum NotInteractive {
     /// The policy says to fail.
     Terminal(Reason),
@@ -179,8 +240,24 @@ impl std::error::Error for NotInteractive {}
 
 /// Line-based input and output for a degraded component: plain text, no
 /// control sequences.
+///
+/// Open: implement it to drive line prompts from somewhere other than the
+/// process's standard streams (a test, a GUI). A new method comes with a
+/// default body, in a minor.
 pub trait LineIo {
+    /// Write part of a prompt: a question, a list of choices, a hint.
+    /// [`StdLineIo`] writes it to standard error, with terminal controls
+    /// and invisible format characters shown as text.
     fn write(&mut self, text: &str);
+    /// Write content that is the component's data rather than a question:
+    /// a pager's document, a log view's rows. [`StdLineIo`] writes it to
+    /// standard output (controls shown as text only when that is a
+    /// terminal), so `run(Pager::new(…))` with standard output redirected
+    /// puts the document where the redirect goes. The default writes it
+    /// as [`write`](Self::write) does.
+    fn output(&mut self, text: &str) {
+        self.write(text);
+    }
     /// One line without its line break, or `None` at end of input.
     fn read_line(&mut self) -> Option<String>;
     /// One line for a secret, typed without echo where there is echo to
@@ -209,14 +286,13 @@ pub(crate) struct Shown<'a>(pub(crate) &'a mut dyn LineIo);
 
 impl LineIo for Shown<'_> {
     fn write(&mut self, text: &str) {
-        let shown: String = text
-            .chars()
-            .map(|c| match c {
-                '\n' => c,
-                _ => crate::paint::visible(c).unwrap_or(c),
-            })
-            .collect();
-        self.0.write(&shown);
+        self.0.write(&shown(text));
+    }
+
+    /// Data is passed on as it is: the stream it goes to decides
+    /// ([`StdLineIo::output`] shows controls only on a terminal).
+    fn output(&mut self, text: &str) {
+        self.0.output(text);
     }
 
     fn read_line(&mut self) -> Option<String> {
@@ -228,26 +304,53 @@ impl LineIo for Shown<'_> {
     }
 
     fn prompt_secret(&mut self, prompt: &str) -> Result<Option<String>, NotInteractive> {
-        let shown: String = prompt
-            .chars()
-            .map(|c| match c {
-                '\n' => c,
-                _ => crate::paint::visible(c).unwrap_or(c),
-            })
-            .collect();
-        self.0.prompt_secret(&shown)
+        self.0.prompt_secret(&shown(prompt))
     }
 }
 
+/// `text` with terminal controls and invisible format characters shown as
+/// text, as a painted view shows them, line breaks kept.
+pub(crate) fn shown(text: &str) -> std::borrow::Cow<'_, str> {
+    if !text
+        .chars()
+        .any(|c| c != '\n' && crate::paint::visible(c).is_some())
+    {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    text.chars()
+        .map(|c| match c {
+            '\n' => c,
+            _ => crate::paint::visible(c).unwrap_or(c),
+        })
+        .collect::<String>()
+        .into()
+}
+
 /// [`LineIo`] on the process: prompts to stderr (stdout may be the data a
-/// script is capturing), answers from stdin.
+/// script is capturing), data ([`LineIo::output`]) to stdout, answers from
+/// stdin. What it writes to a terminal has terminal controls and invisible
+/// format characters shown as text, so a label from outside (a file name,
+/// a log line) cannot drive the terminal; data written to a file or a pipe
+/// is left as it is.
+#[derive(Clone, Copy, Debug, Default)]
 pub struct StdLineIo;
 
 impl LineIo for StdLineIo {
     fn write(&mut self, text: &str) {
         let mut stderr = std::io::stderr().lock();
-        let _ = stderr.write_all(text.as_bytes());
+        let _ = stderr.write_all(shown(text).as_bytes());
         let _ = stderr.flush();
+    }
+
+    fn output(&mut self, text: &str) {
+        let mut stdout = std::io::stdout().lock();
+        let text = if stdout.is_terminal() {
+            shown(text)
+        } else {
+            std::borrow::Cow::Borrowed(text)
+        };
+        let _ = stdout.write_all(text.as_bytes());
+        let _ = stdout.flush();
     }
 
     fn read_line(&mut self) -> Option<String> {
@@ -419,6 +522,41 @@ mod tests {
             ..Policy::default()
         };
         assert_eq!(off.decide(true, true, env(&[])), Err(Reason::Requested));
+    }
+
+    #[test]
+    fn a_screen_reader_degrades_to_line_prompts() {
+        let auto = Policy::default();
+        for value in [
+            "screen-reader",
+            "compact, Screen-Reader",
+            "screen-reader,ascii-symbols",
+        ] {
+            assert_eq!(
+                auto.decide(true, true, env(&[("RICH_A11Y", value)])),
+                Err(Reason::ScreenReader),
+                "{value}"
+            );
+        }
+        for value in ["", "reduced-motion", "screenreader-ish"] {
+            assert_eq!(
+                auto.decide(true, true, env(&[("RICH_A11Y", value)])),
+                Ok(())
+            );
+        }
+    }
+
+    /// Line prompts on the process's streams show terminal controls and
+    /// invisible format characters as text, line breaks kept.
+    #[test]
+    fn line_output_shows_controls_and_format_characters() {
+        assert_eq!(shown("plain\nlines"), "plain\nlines");
+        assert_eq!(
+            shown("\x1b]0;title\x07a\u{202e}b\u{200b}c\u{ad}d"),
+            "␛]0;title␇a\u{fffd}b\u{fffd}c-d"
+        );
+        // Joiners stay: emoji and scripts need them.
+        assert_eq!(shown("👩\u{200d}💻"), "👩\u{200d}💻");
     }
 
     #[test]

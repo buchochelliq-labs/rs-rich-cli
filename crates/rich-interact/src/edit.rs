@@ -85,6 +85,7 @@ pub fn cells_with(text: &str, tab: usize) -> usize {
 
 /// How a line longer than the room is shown: [`wrap_line`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum WrapMode {
     /// One row a line, scrolled sideways.
     None,
@@ -222,20 +223,48 @@ pub struct Search {
     compiled: fancy_regex::Regex,
 }
 
+/// A regular expression that does not compile ([`Search::regex`]).
+#[derive(Debug)]
+pub struct SearchError {
+    pattern: String,
+    source: Box<dyn std::error::Error + Send + Sync>,
+}
+
+impl SearchError {
+    /// The pattern as given.
+    pub fn pattern(&self) -> &str {
+        &self.pattern
+    }
+}
+
+impl std::fmt::Display for SearchError {
+    /// Why it does not compile, as the regular expression library says.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.source)
+    }
+}
+
+impl std::error::Error for SearchError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&*self.source)
+    }
+}
+
 impl Search {
     /// Find `text` as it is.
     pub fn plain(text: &str) -> Search {
         Search::build(text, false, false).expect("an escaped pattern compiles")
     }
 
-    /// Find matches of the regular expression `pattern`; the error says
-    /// why it does not compile.
-    pub fn regex(pattern: &str) -> Result<Search, String> {
+    /// Find matches of the regular expression `pattern` (the syntax of
+    /// the `fancy-regex` crate, which stays private); the error says why
+    /// it does not compile.
+    pub fn regex(pattern: &str) -> Result<Search, SearchError> {
         Search::build(pattern, true, false)
     }
 
     /// Plain when `regex` is false, else a regular expression.
-    pub fn new(pattern: &str, regex: bool) -> Result<Search, String> {
+    pub fn new(pattern: &str, regex: bool) -> Result<Search, SearchError> {
         Search::build(pattern, regex, false)
     }
 
@@ -245,7 +274,7 @@ impl Search {
         Search::build(&self.source, self.regex, on).unwrap_or(self)
     }
 
-    fn build(source: &str, regex: bool, ignore_case: bool) -> Result<Search, String> {
+    fn build(source: &str, regex: bool, ignore_case: bool) -> Result<Search, SearchError> {
         let body = if regex {
             std::borrow::Cow::Borrowed(source)
         } else {
@@ -256,7 +285,10 @@ impl Search {
         } else {
             body.into_owned()
         };
-        let compiled = fancy_regex::Regex::new(&pattern).map_err(|e| e.to_string())?;
+        let compiled = fancy_regex::Regex::new(&pattern).map_err(|error| SearchError {
+            pattern: source.to_string(),
+            source: Box::new(error),
+        })?;
         Ok(Search {
             source: source.to_string(),
             regex,

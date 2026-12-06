@@ -153,7 +153,7 @@ impl Backend for PushBackend {
         self.alternate_screen
     }
 
-    fn clipboard(&self) -> Result<(), String> {
+    fn clipboard(&self) -> Result<(), rich_ext::clipboard::ClipboardError> {
         Ok(())
     }
 

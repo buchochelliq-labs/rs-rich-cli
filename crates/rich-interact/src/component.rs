@@ -1,5 +1,17 @@
 //! The component contract: one event in, one view out.
+//!
+//! [`Component`] is the Rust API: a typed output, a hand-off to another
+//! program, and the degraded line form ([`Component::prompt`]).
+//! rs-rich-plugin-api's `PluginComponent` is the plugin ABI's string
+//! contract, `Send + Sync`. The two stay apart on purpose, and
+//! [`PluginView`](crate::PluginView) is the one bridge between them (a
+//! test pins its event and flow mapping). [`View`] and [`Context`] have
+//! the shape of plugin-api's `ComponentView` and `ComponentContext`.
+//!
+//! `Component` is open: a new method comes with a default body, in a
+//! minor.
 
+use std::fmt;
 use std::time::Duration;
 
 use rich::{Console, Renderable, Segment};
@@ -9,10 +21,16 @@ use crate::keymap::Keymap;
 use crate::policy::{LineIo, NotInteractive};
 
 /// What a component wants after handling an event.
+///
+/// `#[non_exhaustive]`: a later minor may add answers (ending the whole
+/// loop, moving the focus). The event loop and the containers treat one
+/// they do not know as [`Continue`](Flow::Continue); a container of your
+/// own should too.
 // Windows' `Command` is large (clippy 1.100 flags it there); boxing it
 // would change this public type for one platform.
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum Flow<T> {
     /// Keep going. The view is rendered again, and repainted only if it
     /// changed.
@@ -34,14 +52,19 @@ pub enum Flow<T> {
 
 /// A rendered view: lines of segments, and where the terminal cursor goes
 /// (a text caret), or `None` to hide it.
+///
+/// Built with [`View::new`] and [`View::cursor`]; the fields stay readable.
 #[derive(Clone, Debug, Default)]
+#[non_exhaustive]
 pub struct View {
+    /// The lines, top to bottom.
     pub lines: Vec<Vec<Segment>>,
     /// (row, column) within the view.
     pub cursor: Option<(usize, usize)>,
 }
 
 impl View {
+    /// A view of `lines`, with the cursor hidden.
     pub fn new(lines: Vec<Vec<Segment>>) -> View {
         View {
             lines,
@@ -49,8 +72,9 @@ impl View {
         }
     }
 
+    /// This view with the terminal cursor at `row`, `column` (a caret).
     #[must_use]
-    pub fn with_cursor(mut self, row: usize, column: usize) -> View {
+    pub fn cursor(mut self, row: usize, column: usize) -> View {
         self.cursor = Some((row, column));
         self
     }
@@ -69,7 +93,11 @@ impl View {
 
 /// What a component renders for: the console to render with, and the space
 /// it may use.
+///
+/// Built with [`Context::new`]; the fields stay readable.
+#[non_exhaustive]
 pub struct Context<'a> {
+    /// The console to render with.
     pub console: &'a Console,
     /// Columns available.
     pub width: usize,
@@ -78,7 +106,26 @@ pub struct Context<'a> {
     pub height: usize,
 }
 
-impl Context<'_> {
+impl fmt::Debug for Context<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Context")
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<'a> Context<'a> {
+    /// A context: `console` to render with, `width` columns and `height`
+    /// rows.
+    pub fn new(console: &'a Console, width: usize, height: usize) -> Context<'a> {
+        Context {
+            console,
+            width,
+            height,
+        }
+    }
+
     /// Render `renderable` at the context's width into lines.
     pub fn lines(&self, renderable: &dyn Renderable) -> Vec<Vec<Segment>> {
         self.lines_at(renderable, self.width)
@@ -90,10 +137,18 @@ impl Context<'_> {
         self.console.render_lines(renderable, &options, false)
     }
 
-    /// Render console markup into lines.
+    /// Render console markup into lines. The text is **markup**: styles
+    /// and `[link=…]` hyperlinks in it take effect, so text from outside
+    /// goes through [`rich::markup::escape`] first, or through
+    /// [`Context::text`].
     pub fn markup(&self, markup: &str) -> Vec<Vec<Segment>> {
         let text = rich::Text::from_markup(markup).unwrap_or_else(|_| rich::Text::new(markup));
         self.lines(&text)
+    }
+
+    /// Render plain text into lines: nothing in it is read as markup.
+    pub fn text(&self, text: &str) -> Vec<Vec<Segment>> {
+        self.lines(&rich::Text::new(text))
     }
 }
 
@@ -102,6 +157,7 @@ impl Context<'_> {
 /// [`run`](crate::run) and in an [`EventLoop`](crate::EventLoop), and in the
 /// [headless](crate::headless) driver for tests.
 pub trait Component {
+    /// What the component answers with.
     type Output;
 
     /// Handle one event. Ctrl+C never arrives here: the event loop ends the

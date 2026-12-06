@@ -9,12 +9,41 @@
 //! (a panic caught by [`catch_panic`], which the session survives, leaves
 //! it alone).
 //! Ctrl+C arrives as a key in raw mode, so it ends the event loop the
-//! ordinary way. On Unix, SIGTERM, SIGHUP and SIGQUIT restore the terminal
-//! too, from a thread that then takes the signal's default action. Ctrl+Z
-//! (a key in raw mode) and SIGTSTP suspend: the terminal is given back, the
-//! process stops as the shell expects, and on `fg` the modes come back and
-//! the view repaints. [`Session::handoff`] gives the terminal to another program
-//! (`$EDITOR`, a pager) and takes it back.
+//! ordinary way. Ctrl+Z (a key in raw mode) and SIGTSTP suspend: the
+//! terminal is given back, the process stops as the shell expects, and on
+//! `fg` the modes come back and the view repaints. [`Session::handoff`]
+//! gives the terminal to another program (`$EDITOR`, a pager) and takes it
+//! back.
+//!
+//! # What is restored, and when
+//!
+//! A written guarantee. What a session turned on (raw mode, the alternate
+//! screen and autowrap, mouse reporting and SGR-Pixels, bracketed paste,
+//! the kitty keyboard flags, the cursor's visibility, a synchronized update
+//! left open) is undone on each of these ways out, each covered by a PTY
+//! test:
+//!
+//! | way out | restored | then |
+//! |---|---|---|
+//! | [`Session::leave`], or the session dropped (an early return, `?`) | yes | the program goes on |
+//! | a panic nothing catches | yes, by a hook that chains to the one before it, also under `panic = "abort"` | the panic message prints |
+//! | Ctrl+C (a key in raw mode) | yes | the loop ends with [`Outcome::Interrupted`](crate::Outcome::Interrupted) |
+//! | SIGTERM, SIGHUP, SIGQUIT, SIGINT (Unix) | yes, on a thread of the session's | the default action, or the handler the application installed first; an ignored signal stays ignored |
+//! | Ctrl+Z, SIGTSTP (Unix) | yes, and the modes come back on `fg` | the process stops, or the application's handler runs |
+//! | [`Flow::Handoff`](crate::Flow::Handoff) | yes, for the other program | taken back and repainted when it exits |
+//!
+//! Not covered, because nothing can be or nothing is yet: SIGKILL and
+//! SIGSTOP; [`std::process::exit`] while a session lives (no unwinding,
+//! no hook: leave the session first); on Windows, the console's close and
+//! log-off events; and the cursor's shape (DECSCUSR), which this crate
+//! never sets but a caller may.
+//!
+//! The signal handlers are installed only while a session (or a line read
+//! without echo) lives, and the ones that were there before are put back
+//! when it ends. [`handle_signals`] turns them off process-wide, and
+//! [`SessionOptions::signals`] for one session. The panic hook is
+//! installed on the first session and kept: outside a session it only
+//! calls the hook that was there before it.
 //!
 //! A session drives the terminal with one library, its
 //! [`BackendKind`]: crossterm by default, or termion (#677) or termwiz
@@ -338,6 +367,7 @@ impl fmt::Display for BackendKind {
 
 /// Where a session paints.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Output {
     /// Standard output.
     #[default]
@@ -469,48 +499,326 @@ fn undo(active: u8, library: BackendKind) -> String {
 /// ([`StdLineIo::read_secret`](crate::policy::StdLineIo)), outside any
 /// session: the signal thread turns it off too.
 static RAW_LINE: AtomicBool = AtomicBool::new(false);
-#[cfg(unix)]
-static SIGNALS: Once = Once::new();
+/// The raw line's hold on the signal handlers.
+static RAW_LINE_SIGNALS: std::sync::Mutex<Option<signals::Watch>> = std::sync::Mutex::new(None);
 
 /// Record that a line is being read in raw mode (`on`), or no longer is.
 pub(crate) fn raw_line(on: bool) {
+    let mut held = RAW_LINE_SIGNALS.lock().unwrap_or_else(|e| e.into_inner());
     if on {
-        watch_signals();
+        *held = signals::Watch::start();
     }
     RAW_LINE.store(on, Ordering::SeqCst);
+    if !on {
+        held.take();
+    }
 }
 
-/// SIGTERM, SIGHUP and SIGQUIT end the process without unwinding, so
-/// neither `Drop` nor the panic hook would give the terminal back. From
-/// the first session on, a thread waits for them: it restores whatever is
-/// on, then takes the signal's default action (the process ends as it
-/// would have). The handlers stay installed once the session ends, since
-/// removing them would leave the signals ignored; with nothing on they
-/// only take the default action.
-fn watch_signals() {
+/// Whether sessions (and the line read without echo) handle terminating
+/// signals, process-wide: on by default. An application that manages
+/// signals itself turns it off before its first session; a session's
+/// [`SessionOptions::signals`] turns it off for that session alone.
+///
+/// While on and a session is live, SIGTERM, SIGHUP, SIGQUIT and SIGINT
+/// give the terminal back and then do what they would have done without
+/// the session: the default action (the process ends), or the handler the
+/// application installed before the session, which then runs. A signal
+/// the application ignores (`nohup`'s SIGHUP) is left ignored. SIGTSTP
+/// gives the terminal back, stops the process (or runs the application's
+/// handler) and turns the modes back on when it continues. The handlers
+/// are installed when a session starts and the ones that were there are
+/// put back when it ends. Unix only; elsewhere this does nothing.
+pub fn handle_signals(on: bool) {
+    signals::ENABLED.store(on, Ordering::SeqCst);
+}
+
+/// The terminating and stopping signals a live session handles (Unix).
+mod signals {
+    use std::sync::atomic::AtomicBool;
+
+    /// [`handle_signals`](super::handle_signals).
+    pub(super) static ENABLED: AtomicBool = AtomicBool::new(true);
+
+    /// A hold on the signal handlers: they are installed while one
+    /// exists, and the application's put back when the last is dropped.
+    pub(crate) struct Watch(());
+
+    impl Watch {
+        /// Hold the handlers, installing them if this is the first hold;
+        /// `None` when signal handling is turned off.
+        pub(crate) fn start() -> Option<Watch> {
+            if !ENABLED.load(std::sync::atomic::Ordering::SeqCst) {
+                return None;
+            }
+            #[cfg(unix)]
+            unix::hold();
+            Some(Watch(()))
+        }
+    }
+
+    impl Drop for Watch {
+        fn drop(&mut self) {
+            #[cfg(unix)]
+            unix::release();
+        }
+    }
+
     #[cfg(unix)]
-    SIGNALS.call_once(|| {
-        use signal_hook::consts::{SIGHUP, SIGQUIT, SIGTERM, SIGTSTP};
-        let Ok(mut signals) =
-            signal_hook::iterator::Signals::new([SIGTERM, SIGHUP, SIGQUIT, SIGTSTP])
-        else {
-            return;
-        };
-        let _ = std::thread::Builder::new()
-            .name("rich-interact-signals".into())
-            .spawn(move || {
-                for signal in signals.forever() {
-                    if signal == SIGTSTP {
-                        suspend();
-                        RESUMED.store(true, Ordering::SeqCst);
-                    } else {
-                        restore_for_signal();
-                        run_teardowns();
-                        let _ = signal_hook::low_level::emulate_default_handler(signal);
+    pub(super) use unix::stop;
+
+    // `sigaction`, `pipe`, `read`, `write` and `raise` through libc: the
+    // handlers must be put back as they were when the last session ends,
+    // which signal-hook's registry cannot do (it keeps its own handler, and
+    // with nothing registered a signal whose action was the default would
+    // be ignored). The handler itself only writes one byte to a pipe.
+    #[cfg(unix)]
+    #[allow(unsafe_code)]
+    mod unix {
+        use std::os::raw::c_int;
+        use std::sync::Mutex;
+        use std::sync::atomic::{AtomicI32, Ordering};
+
+        use crate::session::{RESUMED, restore_for_signal, run_teardowns, suspend};
+
+        /// The signals handled, in the order of `Installed::previous`.
+        const WATCHED: [c_int; 5] = [
+            libc::SIGTERM,
+            libc::SIGHUP,
+            libc::SIGQUIT,
+            libc::SIGINT,
+            libc::SIGTSTP,
+        ];
+
+        /// The write end of the pipe the handler writes a signal's number
+        /// to, for the signal thread (-1 before it exists).
+        static PIPE: AtomicI32 = AtomicI32::new(-1);
+
+        /// How many holds there are, and the handlers that were there
+        /// before ours (`None` for a signal left alone: it was ignored).
+        struct State {
+            holds: usize,
+            previous: Option<[Option<libc::sigaction>; 5]>,
+        }
+
+        static STATE: Mutex<State> = Mutex::new(State {
+            holds: 0,
+            previous: None,
+        });
+
+        fn state() -> std::sync::MutexGuard<'static, State> {
+            STATE.lock().unwrap_or_else(|e| e.into_inner())
+        }
+
+        /// The handler: async-signal-safe, it only writes the signal's
+        /// number to the pipe, keeping `errno` for the code it interrupted.
+        extern "C" fn on_signal(signal: c_int) {
+            let fd = PIPE.load(Ordering::SeqCst);
+            if fd >= 0 {
+                let errno = errno();
+                let byte = signal as u8;
+                // SAFETY: `write` is async-signal-safe; one byte from `byte`.
+                let _ = unsafe { libc::write(fd, (&raw const byte).cast(), 1) };
+                if let Some((location, value)) = errno {
+                    // SAFETY: the thread's own errno.
+                    unsafe { *location = value };
+                }
+            }
+        }
+
+        /// This thread's errno and its value, where libc names it.
+        fn errno() -> Option<(*mut c_int, c_int)> {
+            #[cfg(any(target_os = "linux", target_os = "android", target_os = "emscripten"))]
+            // SAFETY: libc's thread-local errno.
+            let location = unsafe { libc::__errno_location() };
+            #[cfg(any(
+                target_os = "macos",
+                target_os = "ios",
+                target_os = "freebsd",
+                target_os = "dragonfly"
+            ))]
+            // SAFETY: as above.
+            let location = unsafe { libc::__error() };
+            #[cfg(any(target_os = "openbsd", target_os = "netbsd"))]
+            // SAFETY: as above.
+            let location = unsafe { libc::__errno() };
+            #[cfg(not(any(
+                target_os = "linux",
+                target_os = "android",
+                target_os = "emscripten",
+                target_os = "macos",
+                target_os = "ios",
+                target_os = "freebsd",
+                target_os = "dragonfly",
+                target_os = "openbsd",
+                target_os = "netbsd"
+            )))]
+            let location: *mut c_int = std::ptr::null_mut();
+            if location.is_null() {
+                return None;
+            }
+            // SAFETY: a non-null errno location.
+            Some((location, unsafe { *location }))
+        }
+
+        /// The pipe and the thread that reads it, made once.
+        fn thread() -> bool {
+            static STARTED: std::sync::Once = std::sync::Once::new();
+            STARTED.call_once(|| {
+                let mut ends = [0 as c_int; 2];
+                // SAFETY: `ends` has room for the two descriptors.
+                if unsafe { libc::pipe(ends.as_mut_ptr()) } != 0 {
+                    return;
+                }
+                for fd in ends {
+                    // SAFETY: descriptors this function just made.
+                    unsafe {
+                        libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC);
                     }
                 }
+                // SAFETY: as above; a full pipe drops the byte rather than
+                // blocking the handler.
+                unsafe {
+                    let flags = libc::fcntl(ends[1], libc::F_GETFL);
+                    libc::fcntl(ends[1], libc::F_SETFL, flags | libc::O_NONBLOCK);
+                }
+                let read = ends[0];
+                let spawned = std::thread::Builder::new()
+                    .name("rich-interact-signals".into())
+                    .spawn(move || {
+                        loop {
+                            let mut byte = 0u8;
+                            // SAFETY: one byte into `byte`.
+                            let n = unsafe { libc::read(read, (&raw mut byte).cast(), 1) };
+                            if n == 1 {
+                                deliver(c_int::from(byte));
+                            } else if n == 0 {
+                                return;
+                            }
+                        }
+                    });
+                if spawned.is_ok() {
+                    PIPE.store(ends[1], Ordering::SeqCst);
+                }
             });
-    });
+            PIPE.load(Ordering::SeqCst) >= 0
+        }
+
+        /// What the signal thread does with a signal.
+        fn deliver(signal: c_int) {
+            if signal == libc::SIGTSTP {
+                suspend();
+                RESUMED.store(true, Ordering::SeqCst);
+                return;
+            }
+            restore_for_signal();
+            run_teardowns();
+            // The application's handlers back, then the signal again: the
+            // default action ends the process, or the application's own
+            // handler runs, as it would have without the session.
+            let previous = {
+                let mut state = state();
+                let previous = state.previous.take();
+                if let Some(previous) = &previous {
+                    put_back(previous);
+                }
+                previous
+            };
+            let index = WATCHED.iter().position(|&s| s == signal);
+            let ignored = matches!(
+                (previous, index),
+                (Some(previous), Some(i)) if previous[i].is_none()
+            );
+            if !ignored {
+                // SAFETY: raising a signal on this thread.
+                unsafe {
+                    libc::raise(signal);
+                }
+            }
+        }
+
+        fn put_back(previous: &[Option<libc::sigaction>; 5]) {
+            for (signal, action) in WATCHED.iter().zip(previous) {
+                if let Some(action) = action {
+                    // SAFETY: an action read back from `sigaction`.
+                    unsafe {
+                        libc::sigaction(*signal, action, std::ptr::null_mut());
+                    }
+                }
+            }
+        }
+
+        fn ours() -> libc::sigaction {
+            // SAFETY: a zeroed `sigaction` is a valid empty one.
+            let mut action: libc::sigaction = unsafe { std::mem::zeroed() };
+            action.sa_sigaction = on_signal as *const () as libc::sighandler_t;
+            action.sa_flags = libc::SA_RESTART;
+            // SAFETY: the mask is the action's own.
+            unsafe {
+                libc::sigemptyset(&mut action.sa_mask);
+            }
+            action
+        }
+
+        pub(super) fn hold() {
+            let mut state = state();
+            state.holds += 1;
+            if state.previous.is_some() || !thread() {
+                return;
+            }
+            let mut previous = [None; 5];
+            for (slot, &signal) in previous.iter_mut().zip(&WATCHED) {
+                // SAFETY: reading the current action into a zeroed one.
+                let mut current: libc::sigaction = unsafe { std::mem::zeroed() };
+                if unsafe { libc::sigaction(signal, std::ptr::null(), &mut current) } != 0 {
+                    continue;
+                }
+                // An ignored signal stays ignored (`nohup`).
+                if current.sa_sigaction == libc::SIG_IGN {
+                    continue;
+                }
+                let ours = ours();
+                // SAFETY: installing a handler that only writes to a pipe.
+                if unsafe { libc::sigaction(signal, &ours, std::ptr::null_mut()) } == 0 {
+                    *slot = Some(current);
+                }
+            }
+            state.previous = Some(previous);
+        }
+
+        pub(super) fn release() {
+            let mut state = state();
+            state.holds = state.holds.saturating_sub(1);
+            if state.holds == 0
+                && let Some(previous) = state.previous.take()
+            {
+                put_back(&previous);
+            }
+        }
+
+        /// Stop the process as SIGTSTP would without the session: run the
+        /// application's own SIGTSTP handler if it had one, else stop.
+        pub(in crate::session) fn stop() {
+            let previous = state()
+                .previous
+                .and_then(|previous| previous[4])
+                .filter(|action| action.sa_sigaction != libc::SIG_DFL);
+            match previous {
+                Some(action) => {
+                    // SAFETY: the application's action for the one signal,
+                    // then ours back.
+                    unsafe {
+                        libc::sigaction(libc::SIGTSTP, &action, std::ptr::null_mut());
+                        libc::raise(libc::SIGTSTP);
+                        libc::sigaction(libc::SIGTSTP, &ours(), std::ptr::null_mut());
+                    }
+                }
+                // SAFETY: stops the process until SIGCONT.
+                None => unsafe {
+                    libc::raise(libc::SIGSTOP);
+                },
+            }
+        }
+    }
 }
 
 /// What [`on_terminate`] registered.
@@ -593,7 +901,7 @@ fn suspend() {
     let library = BackendKind::live();
     restore_for_signal();
     // Stops here until SIGCONT.
-    let _ = signal_hook::low_level::emulate_default_handler(signal_hook::consts::SIGTSTP);
+    signals::stop();
     if active & RAW != 0 {
         let _ = library.raw_mode(true, true);
     }
@@ -1043,8 +1351,16 @@ fn install_hook() {
     });
 }
 
-/// What a session turns on.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// What a session turns on: `SessionOptions::default()` and the setters.
+///
+/// ```
+/// use rich_interact::{Output, SessionOptions};
+///
+/// let options = SessionOptions::default().alternate_screen(true).output(Output::Stderr);
+/// assert!(options.alternate_screen && options.signals);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SessionOptions {
     /// Take over the whole screen, and give it back as it was on exit.
     /// Without it, components paint inline, below the cursor.
@@ -1081,6 +1397,95 @@ pub struct SessionOptions {
     /// crossterm only (termwiz reads no releases); see
     /// [`Session::releases_reported`].
     pub all_keys: bool,
+    /// Handle terminating signals while the session lives (see
+    /// [`handle_signals`]): on by default. Off, an application that
+    /// manages SIGTERM, SIGHUP, SIGQUIT, SIGINT and SIGTSTP itself keeps
+    /// them, and gives the terminal back on them itself
+    /// ([`Session::leave`]).
+    pub signals: bool,
+}
+
+impl Default for SessionOptions {
+    fn default() -> SessionOptions {
+        SessionOptions {
+            alternate_screen: false,
+            mouse: false,
+            bracketed_paste: false,
+            output: Output::default(),
+            legacy_keys: false,
+            backend: BackendKind::default(),
+            synchronized_output: None,
+            all_keys: false,
+            signals: true,
+        }
+    }
+}
+
+impl SessionOptions {
+    /// These options taking the whole screen, or painting inline.
+    #[must_use]
+    pub fn alternate_screen(mut self, on: bool) -> SessionOptions {
+        self.alternate_screen = on;
+        self
+    }
+
+    /// These options reporting the mouse, or not.
+    #[must_use]
+    pub fn mouse(mut self, on: bool) -> SessionOptions {
+        self.mouse = on;
+        self
+    }
+
+    /// These options with bracketed paste on, or off.
+    #[must_use]
+    pub fn bracketed_paste(mut self, on: bool) -> SessionOptions {
+        self.bracketed_paste = on;
+        self
+    }
+
+    /// These options painting to `output`.
+    #[must_use]
+    pub fn output(mut self, output: Output) -> SessionOptions {
+        self.output = output;
+        self
+    }
+
+    /// These options reading keys as a legacy terminal sends them, or not.
+    #[must_use]
+    pub fn legacy_keys(mut self, on: bool) -> SessionOptions {
+        self.legacy_keys = on;
+        self
+    }
+
+    /// These options driving the terminal with `backend`.
+    #[must_use]
+    pub fn backend(mut self, backend: BackendKind) -> SessionOptions {
+        self.backend = backend;
+        self
+    }
+
+    /// These options forcing synchronized updates on (`Some(true)`), off
+    /// (`Some(false)`), or leaving it to the environment and the terminal.
+    #[must_use]
+    pub fn synchronized_output(mut self, on: Option<bool>) -> SessionOptions {
+        self.synchronized_output = on;
+        self
+    }
+
+    /// These options having every key reported, or not.
+    #[must_use]
+    pub fn all_keys(mut self, on: bool) -> SessionOptions {
+        self.all_keys = on;
+        self
+    }
+
+    /// These options handling terminating signals, or leaving them to the
+    /// application.
+    #[must_use]
+    pub fn signals(mut self, on: bool) -> SessionOptions {
+        self.signals = on;
+        self
+    }
 }
 
 /// Ends a [`Backend::read`] under way early, from any thread: a value made
@@ -1311,9 +1716,12 @@ pub trait Backend {
         false
     }
     /// Whether [`copy`](Backend::copy) reaches a clipboard (#488): `Ok`
-    /// when it does, or why not. The default: it does not.
-    fn clipboard(&self) -> Result<(), String> {
-        Err("this backend has no clipboard".into())
+    /// when it does, or why not (`ClipboardError::Unsupported` with the
+    /// reason). The default: it does not.
+    fn clipboard(&self) -> Result<(), rich_ext::clipboard::ClipboardError> {
+        Err(rich_ext::clipboard::ClipboardError::Unsupported(
+            "this backend has no clipboard".into(),
+        ))
     }
     /// Put `text` on the clipboard. Only called when
     /// [`clipboard`](Backend::clipboard) is `Ok`.
@@ -1398,6 +1806,10 @@ pub struct Session {
     /// to wait on it beside the waker.
     #[cfg(unix)]
     tty: Option<std::fs::File>,
+    /// The hold on the signal handlers, while the session lives: dropped
+    /// after the terminal is given back, which puts the application's
+    /// handlers back.
+    _signals: Option<signals::Watch>,
 }
 
 /// What the terminal answered the start-up query, asked once a process
@@ -1446,7 +1858,11 @@ impl Session {
             ));
         }
         install_hook();
-        watch_signals();
+        let signals = if options.signals {
+            signals::Watch::start()
+        } else {
+            None
+        };
         // From here on, dropping the session releases ownership, including
         // when `enter` fails part way.
         let mut session = Session {
@@ -1467,6 +1883,7 @@ impl Session {
             looked: Instant::now(),
             #[cfg(unix)]
             tty: None,
+            _signals: signals,
         };
         session.enter()?;
         Ok(session)
@@ -1913,12 +2330,14 @@ impl Backend for Session {
         self.sync
     }
 
-    fn clipboard(&self) -> Result<(), String> {
+    fn clipboard(&self) -> Result<(), rich_ext::clipboard::ClipboardError> {
         let field = self.clipboard.field();
         if field.value {
             Ok(())
         } else {
-            Err(field.reason.clone())
+            Err(rich_ext::clipboard::ClipboardError::Unsupported(
+                field.reason.clone(),
+            ))
         }
     }
 
