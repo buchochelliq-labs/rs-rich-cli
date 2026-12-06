@@ -116,6 +116,29 @@ fn escapes() {
     assert_eq!(parse(r"\[b] :micro:dot:").0.plain(), "[b] *");
 }
 
+/// The escape follows core's odd/even rule for `\[` (#955 item 9): an even
+/// run of backslashes is backslashes and the token expands; an odd run
+/// escapes it, dropping one.
+#[test]
+fn backslash_runs_follow_cores_rule() {
+    // Two: both backslashes stay, and the asset is drawn.
+    let (text, diagnostics) = parse(r"a \\:micro:check: b");
+    assert_eq!(text.plain(), r"a \\✅ b");
+    assert!(diagnostics.is_empty());
+    assert_eq!(placements(&text).len(), 1);
+    // Three: one is dropped, and the token stays literal.
+    let (text, _) = parse(r"a \\\:micro:check: b");
+    assert_eq!(text.plain(), r"a \\:micro:check: b");
+    assert!(placements(&text).is_empty());
+    // Core's tag escape, beside: `\\[b]` is a backslash and bold.
+    assert_eq!(parse(r"\\[b]x[/b] :micro:dot:").0.plain(), r"\x *");
+    // The same rule after parsing, on plain text.
+    let registry = registry();
+    let plain = Text::new(r"\\:micro:check: \\\:micro:check:");
+    let (expanded, _) = expand(&plain, &registry, FallbackPreference::Emoji);
+    assert_eq!(expanded.plain(), r"\\✅ \\:micro:check:");
+}
+
 #[test]
 fn unknown_and_malformed_names_stay_literal() {
     let (text, diagnostics) = parse(":micro:nope: and :micro:Bad: and :micro:");

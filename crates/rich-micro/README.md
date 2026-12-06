@@ -72,8 +72,9 @@ order wins. `MicroRegistry::explain(name)` shows the chain.
 
 ## Markup and API
 
-- `:micro:name:` is the one syntax; `\:micro:` escapes it. Unknown names stay
-  as written and come back as diagnostics.
+- `:micro:name:` is the one syntax; `\:micro:` escapes it, with core's
+  odd/even backslash rule. Unknown names stay as written and come back as
+  diagnostics. The grammar is a 1.x promise (the `markup` module docs).
 - `render_markup` / `markup_text` / `PreparedMarkup` swap tokens out before
   core parses the markup, so `:micro:ship::fire:` gets both.
 - `PreparedMarkdown` does the same for a Markdown document: each token

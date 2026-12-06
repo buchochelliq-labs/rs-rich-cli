@@ -1,10 +1,29 @@
 //! `:micro:name:` markup (#569, #570).
 //!
 //! `:micro:name:` is the one syntax (`[micro=…]` would collide with core's
-//! markup tags). `\:micro:` escapes it: the backslash is dropped and the rest
-//! stays literal. A well-formed token naming no known asset stays literal
-//! too, and is reported as a [`Diagnostic`]; so is `:micro:` followed by
-//! something that is not a name.
+//! markup tags).
+//!
+//! # The grammar (a 1.x promise)
+//!
+//! - A token is [`TOKEN_PREFIX`] (`:micro:`), a NAME, and `:`. A NAME is one
+//!   or more segments of `a`–`z`, `0`–`9`, `_` and `-`, joined by `/`, at
+//!   most 128 bytes ([`is_valid_name`](crate::is_valid_name)).
+//! - **Escapes follow core's rule for `\[`:** an odd run of backslashes
+//!   before `:micro:` escapes it (one backslash is dropped and the rest
+//!   stays literal: `\:micro:ok:` is `:micro:ok:`, `\\\:micro:ok:` is
+//!   `\\:micro:ok:`); an even run is just backslashes, and the token is
+//!   real (`\\:micro:ok:` is `\\` and the asset).
+//! - A well-formed token naming no known asset stays literal and is
+//!   reported as a [`Diagnostic`] ([`DiagnosticKind::UnknownAsset`]);
+//!   `:micro:` followed by anything that is not `NAME:` stays literal as
+//!   [`DiagnosticKind::Malformed`]. A later minor release may give meaning
+//!   to such a form (`:micro:name@2x:`): that changes only output that was
+//!   already reported. The diagnostics' wording is not part of the promise.
+//! - Before parsing, text inside a core markup tag (`[link=…]`) is left
+//!   alone, and in Markdown, code spans and code blocks are.
+//! - Characters U+100000–U+10FFFD are reserved for the stand-ins of the
+//!   pre-parse path: input that already holds them is left for the
+//!   after-parse path and reported as [`DiagnosticKind::Reserved`].
 //!
 //! Two ways in:
 //!
@@ -122,7 +141,14 @@ fn scan(s: &str, skip_tags: bool) -> Vec<Token> {
             }
         }
         if s[at..].starts_with(TOKEN_PREFIX) {
-            if at > 0 && bytes[at - 1] == b'\\' {
+            // Core's rule for `\[`: an odd run of backslashes escapes (one
+            // is dropped), an even run is backslashes, and the token is real.
+            let backslashes = bytes[..at]
+                .iter()
+                .rev()
+                .take_while(|b| **b == b'\\')
+                .count();
+            if backslashes % 2 == 1 {
                 tokens.push(Token::Escape(at - 1));
                 at += TOKEN_PREFIX.len();
                 continue;
