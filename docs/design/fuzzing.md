@@ -43,6 +43,9 @@ bounds are in `fuzz/src/lib.rs`.
 | `plugin_manifest` | rs-rich-plugin-api | the ABI's manifest text; one that parses must read back the same after `to_manifest` |
 | `plugin_wasm` | rs-rich-ext | a WASM plugin loaded with the default limits (fuel cut to 5 million per call), each capability called |
 | `terminal_host` | rs-rich-interact | the terminal host client's reply parser (`host::parse_reply`), then a reply's panes (`host::panes_of`) |
+| `micro_package` | rs-rich-micro | a `.richmicro` archive (a package or a pack) read with the default limits, then every image of what loads read back as drawing reads it |
+| `micro_image` | rs-rich-micro | the image header reader (`image::sniff`), then a package image's decode under the package limits (`Pipeline::process_package_bytes`) |
+| `micro_markup` | rs-rich-micro | `:micro:` markup before parsing (`render_markup`) and after (`expand`) over the built-in library, then drawn |
 
 Not reached, because they are crate-private: rs-rich-web's own message
 parser (`parse_message`) and HTTP request-head reader. `web_frames` reaches
