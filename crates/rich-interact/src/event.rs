@@ -1,63 +1,213 @@
 //! Input events: keys, mouse, resizes, pastes and ticks.
 //!
-//! These are the crate's own types, so a component never sees `crossterm`,
+//! These are the crate's own types, so a component never sees crossterm,
 //! termion or termwiz, and a test can write `Key::parse("ctrl+c")` instead
-//! of building one. Each library's events translate here:
-//! [`from_crossterm`], and behind their features `from_termion` and
-//! `from_termwiz`.
+//! of building one. The backends translate their library's events
+//! privately; a host that reads the terminal with crossterm itself (or
+//! with ratatui, which re-exports it) turns on the opt-in `crossterm`
+//! feature for `from_crossterm` and `from_crossterm_kitty`, which follow
+//! crossterm 0.29.
+//!
+//! The enums and [`Modifiers`] and [`Mouse`] are `#[non_exhaustive]`:
+//! terminals report more than they hold today (focus changes, keypad and
+//! media keys, horizontal scrolling), and a match on them keeps a `_` arm.
+//! A component ignores what it does not know.
+//!
+//! # Key names
+//!
+//! Key names appear in configuration files (keymap overrides), in
+//! rs-rich-plugin-api's `ComponentEvent::Key`, in help overlays and in
+//! [`headless::Script`](crate::headless::Script). [`Key::parse`] reads
+//! them and [`Key`]'s `Display` writes them. The grammar is a promise for
+//! 1.x: every name `parse` accepts keeps meaning that key, new names may
+//! be added in a minor, and `Display`'s output is canonical and stable
+//! (`Key::parse(&key.to_string()) == Some(key)`, pinned by a golden table
+//! of every key and modifier combination).
+//!
+//! - A name is modifiers and a key joined by `+`: `ctrl+c`, `alt+shift+x`.
+//!   Case does not matter in names.
+//! - Modifiers: `ctrl` (or `control`), `alt` (or `meta`), `shift`, `super`
+//!   (or `cmd`, `win`). `Display` writes them in that order.
+//! - Keys: `enter` (or `return`), `tab`, `backtab` (written `shift+tab`),
+//!   `backspace`, `delete` (or `del`), `insert`, `menu`, `escape` (or
+//!   `esc`), `space`, `up`, `down`, `left`, `right`, `home`, `end`,
+//!   `pageup`, `pagedown`, `f1` to `f35`, the modifier keys alone (`shift`,
+//!   `ctrl`, `alt`, `super`), any single character, and the punctuation
+//!   names of [`punctuation`] (`comma`, `equals`, `minus`, …).
+//! - `shift` with a letter is the capital letter (`shift+a` is `A`; Ctrl
+//!   with a capital is written `ctrl+shift+a`); `shift` with any other
+//!   character is not a name, since it depends on the keyboard layout.
+//!   `ctrl++` is Ctrl and the plus key.
+//! - A list of names ([`keymap::try_keys`](crate::keymap::try_keys)) is
+//!   split on spaces or commas; a name in quotes keeps them.
+//!
+//! **Reserved:** Ctrl+C ends the loop with
+//! [`Outcome::Interrupted`](crate::Outcome::Interrupted), and Ctrl+Z
+//! suspends the program where the backend can
+//! ([`Backend::can_suspend`](crate::Backend::can_suspend)). A binding on
+//! either is never reached.
 
 use std::fmt;
+use std::ops::{BitOr, BitOrAssign};
 
 #[cfg(all(unix, feature = "termion"))]
 mod via_termion;
 #[cfg(all(unix, feature = "termion"))]
-pub use via_termion::from_termion;
+pub(crate) use via_termion::from_termion;
 #[cfg(feature = "termwiz")]
 mod via_termwiz;
 #[cfg(feature = "termwiz")]
-pub use via_termwiz::{from_termwiz, from_termwiz_kitty};
+pub(crate) use via_termwiz::{from_termwiz, from_termwiz_kitty};
 
 /// Modifier keys held with a key or mouse event.
+///
+/// Built from the constants and `|`, or with the setters:
+///
+/// ```
+/// use rich_interact::Modifiers;
+///
+/// let held = Modifiers::CTRL | Modifiers::SHIFT;
+/// assert_eq!(held, Modifiers::NONE.ctrl(true).shift(true));
+/// assert!(held.ctrl && !held.alt);
+/// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Modifiers {
+    /// Shift. A capital letter carries no Shift: it is the capital
+    /// ([`Key::parse`]).
     pub shift: bool,
+    /// Ctrl (Control).
     pub ctrl: bool,
+    /// Alt (Option, Meta).
     pub alt: bool,
+    /// The Super key (Windows, Command). Parsed and written as `super+`.
+    /// The backends drop a key pressed with Super held today (Super+A is
+    /// not A to a component that reads the letter alone); one that reports
+    /// it sets this.
+    pub super_key: bool,
 }
 
 impl Modifiers {
+    /// No modifier.
     pub const NONE: Modifiers = Modifiers {
         shift: false,
         ctrl: false,
         alt: false,
+        super_key: false,
     };
+    /// Shift alone.
+    pub const SHIFT: Modifiers = Modifiers {
+        shift: true,
+        ..Modifiers::NONE
+    };
+    /// Ctrl alone.
     pub const CTRL: Modifiers = Modifiers {
-        shift: false,
         ctrl: true,
-        alt: false,
+        ..Modifiers::NONE
     };
+    /// Alt alone.
+    pub const ALT: Modifiers = Modifiers {
+        alt: true,
+        ..Modifiers::NONE
+    };
+    /// Super alone.
+    pub const SUPER: Modifiers = Modifiers {
+        super_key: true,
+        ..Modifiers::NONE
+    };
+
+    /// These modifiers with Shift held or not.
+    #[must_use]
+    pub const fn shift(mut self, held: bool) -> Modifiers {
+        self.shift = held;
+        self
+    }
+
+    /// These modifiers with Ctrl held or not.
+    #[must_use]
+    pub const fn ctrl(mut self, held: bool) -> Modifiers {
+        self.ctrl = held;
+        self
+    }
+
+    /// These modifiers with Alt held or not.
+    #[must_use]
+    pub const fn alt(mut self, held: bool) -> Modifiers {
+        self.alt = held;
+        self
+    }
+
+    /// These modifiers with Super held or not.
+    #[must_use]
+    pub const fn super_key(mut self, held: bool) -> Modifiers {
+        self.super_key = held;
+        self
+    }
+
+    /// Whether no modifier is held.
+    pub const fn is_empty(self) -> bool {
+        !(self.shift || self.ctrl || self.alt || self.super_key)
+    }
+}
+
+impl BitOr for Modifiers {
+    type Output = Modifiers;
+
+    fn bitor(self, other: Modifiers) -> Modifiers {
+        Modifiers {
+            shift: self.shift || other.shift,
+            ctrl: self.ctrl || other.ctrl,
+            alt: self.alt || other.alt,
+            super_key: self.super_key || other.super_key,
+        }
+    }
+}
+
+impl BitOrAssign for Modifiers {
+    fn bitor_assign(&mut self, other: Modifiers) {
+        *self = *self | other;
+    }
 }
 
 /// A key, without its modifiers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum KeyCode {
+    /// A character: a letter (a capital for Shift with it), a digit, a
+    /// punctuation key or Space.
     Char(char),
+    /// Enter (Return).
     Enter,
+    /// Tab.
     Tab,
     /// Shift+Tab, as terminals send it.
     BackTab,
+    /// Backspace.
     Backspace,
+    /// Delete (forward delete).
     Delete,
+    /// Insert.
     Insert,
+    /// Escape.
     Escape,
+    /// The up arrow.
     Up,
+    /// The down arrow.
     Down,
+    /// The left arrow.
     Left,
+    /// The right arrow.
     Right,
+    /// Home.
     Home,
+    /// End.
     End,
+    /// Page Up.
     PageUp,
+    /// Page Down.
     PageDown,
+    /// A function key, 1 to 35 (F25 to F35 only from a terminal with the
+    /// kitty keyboard protocol).
     F(u8),
     /// The menu key (the context-menu key beside the right Ctrl), parsed
     /// as `menu`. Terminals with the kitty keyboard protocol report it;
@@ -74,9 +224,13 @@ pub enum KeyCode {
 
 /// A modifier key pressed or let go on its own ([`KeyCode::Modifier`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ModifierKey {
+    /// Either Shift key.
     Shift,
+    /// Either Ctrl key.
     Ctrl,
+    /// Either Alt (or Meta) key.
     Alt,
     /// The Windows, Command or Super key.
     Super,
@@ -87,6 +241,7 @@ pub enum ModifierKey {
 /// held falls back on the terminal's repeats, or on releases it makes up
 /// itself, for the keys it is not told about.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Releases {
     /// None: a terminal without the kitty keyboard protocol (or a backend
     /// that does not read releases).
@@ -142,7 +297,9 @@ impl Releases {
 /// key marked [`exact`](Key::exact) is only itself.
 #[derive(Clone, Copy, Debug)]
 pub struct Key {
+    /// The key.
     pub code: KeyCode,
+    /// The modifiers held with it.
     pub modifiers: Modifiers,
     /// Reported by a terminal that tells every key apart.
     exact: bool,
@@ -164,6 +321,7 @@ impl std::hash::Hash for Key {
 }
 
 impl Key {
+    /// A key with no modifier.
     pub const fn new(code: KeyCode) -> Key {
         Key::with(code, Modifiers::NONE)
     }
@@ -177,16 +335,19 @@ impl Key {
         }
     }
 
+    /// Ctrl and a character: `Key::ctrl('c')` is Ctrl+C.
     pub const fn ctrl(c: char) -> Key {
         Key::with(KeyCode::Char(c), Modifiers::CTRL)
     }
 
+    /// A character key with no modifier.
     pub const fn char(c: char) -> Key {
         Key::new(KeyCode::Char(c))
     }
 
     /// Parse a key name such as `enter`, `ctrl+c`, `shift+tab`, `pagedown`,
-    /// `f5` or a single character. Case does not matter for names. The
+    /// `f5` or a single character, by the grammar in [the module
+    /// docs](self#key-names). Case does not matter for names. The
     /// comma key is `,` or `comma` (`ctrl+comma`), the name a list of key
     /// names can hold without quotes; the other punctuation keys have names
     /// too, for where the character is awkward (a key list, a TOML string,
@@ -213,6 +374,7 @@ impl Key {
                 "ctrl" | "control" => modifiers.ctrl = true,
                 "alt" | "meta" => modifiers.alt = true,
                 "shift" => modifiers.shift = true,
+                "super" | "cmd" | "win" => modifiers.super_key = true,
                 _ => return None,
             }
         }
@@ -265,8 +427,9 @@ impl Key {
                 "pageup" => KeyCode::PageUp,
                 "pagedown" => KeyCode::PageDown,
                 other => match other.strip_prefix('f')?.parse().ok()? {
-                    // The function keys terminals send.
-                    n @ 1..=24 => KeyCode::F(n),
+                    // The function keys terminals send (F25 to F35 with
+                    // the kitty keyboard protocol).
+                    n @ 1..=35 => KeyCode::F(n),
                     _ => return None,
                 },
             },
@@ -433,6 +596,9 @@ pub fn punctuation(name: &str) -> Option<char> {
 }
 
 impl fmt::Display for Key {
+    /// The key's canonical name: modifiers in the order `ctrl+`, `alt+`,
+    /// `shift+`, `super+`, then the key, lower case. [`Key::parse`] reads
+    /// it back to the same key.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.modifiers.ctrl {
             f.write_str("ctrl+")?;
@@ -447,50 +613,86 @@ impl fmt::Display for Key {
         if self.modifiers.shift || self.code == KeyCode::BackTab || capital {
             f.write_str("shift+")?;
         }
-        match self.code {
-            KeyCode::BackTab => f.write_str("tab"),
-            KeyCode::Char(' ') => f.write_str("space"),
-            KeyCode::Char(c) if capital => write!(f, "{}", c.to_ascii_lowercase()),
-            KeyCode::Char(c) => write!(f, "{c}"),
-            KeyCode::F(n) => write!(f, "f{n}"),
-            KeyCode::Modifier(key) => f.write_str(match key {
-                ModifierKey::Shift => "shift",
-                ModifierKey::Ctrl => "ctrl",
-                ModifierKey::Alt => "alt",
-                ModifierKey::Super => "super",
-            }),
-            code => f.write_str(&format!("{code:?}").to_ascii_lowercase()),
+        if self.modifiers.super_key {
+            f.write_str("super+")?;
         }
+        // Spelled out, never through `Debug`: a renamed variant must not
+        // change a written name.
+        let name = match self.code {
+            KeyCode::Char(' ') => "space",
+            KeyCode::Char(c) if capital => return write!(f, "{}", c.to_ascii_lowercase()),
+            KeyCode::Char(c) => return write!(f, "{c}"),
+            KeyCode::F(n) => return write!(f, "f{n}"),
+            KeyCode::Enter => "enter",
+            KeyCode::Tab | KeyCode::BackTab => "tab",
+            KeyCode::Backspace => "backspace",
+            KeyCode::Delete => "delete",
+            KeyCode::Insert => "insert",
+            KeyCode::Escape => "escape",
+            KeyCode::Up => "up",
+            KeyCode::Down => "down",
+            KeyCode::Left => "left",
+            KeyCode::Right => "right",
+            KeyCode::Home => "home",
+            KeyCode::End => "end",
+            KeyCode::PageUp => "pageup",
+            KeyCode::PageDown => "pagedown",
+            KeyCode::Menu => "menu",
+            KeyCode::Modifier(ModifierKey::Shift) => "shift",
+            KeyCode::Modifier(ModifierKey::Ctrl) => "ctrl",
+            KeyCode::Modifier(ModifierKey::Alt) => "alt",
+            KeyCode::Modifier(ModifierKey::Super) => "super",
+        };
+        f.write_str(name)
     }
 }
 
 /// A mouse button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Button {
+    /// The left (primary) button.
     Left,
+    /// The right (secondary) button.
     Right,
+    /// The middle button (the wheel pressed).
     Middle,
 }
 
 /// What the mouse did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum MouseKind {
+    /// A button went down.
     Down(Button),
+    /// A button went up.
     Up(Button),
+    /// The pointer moved with a button down.
     Drag(Button),
+    /// The pointer moved with no button down (reported only with motion
+    /// tracking on).
     Moved,
+    /// The wheel turned up (away from the user).
     ScrollUp,
+    /// The wheel turned down.
     ScrollDown,
 }
 
 /// A mouse event, at a column and row (0-based). The event loop reports
 /// them to a component relative to the top left of its own view (#476), so
 /// row 0 is the view's first line wherever the view is on screen.
+///
+/// Built with [`Mouse::new`] (or [`Mouse::from_pixels`]) and the setters.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Mouse {
+    /// What the mouse did.
     pub kind: MouseKind,
+    /// The column, 0-based.
     pub column: u16,
+    /// The row, 0-based.
     pub row: u16,
+    /// The modifiers held.
     pub modifiers: Modifiers,
     /// Where in its cell the pointer was, from a terminal that reports the
     /// mouse in pixels (SGR-Pixels, mode 1016; #819); `None` from one that
@@ -516,6 +718,7 @@ pub struct Subcell {
 }
 
 impl Mouse {
+    /// A mouse event at a column and row, with no modifier and no pixel.
     pub const fn new(kind: MouseKind, column: u16, row: u16) -> Mouse {
         Mouse {
             kind,
@@ -524,6 +727,41 @@ impl Mouse {
             modifiers: Modifiers::NONE,
             pixel: None,
         }
+    }
+
+    /// This event with another kind.
+    #[must_use]
+    pub const fn kind(mut self, kind: MouseKind) -> Mouse {
+        self.kind = kind;
+        self
+    }
+
+    /// This event at another column.
+    #[must_use]
+    pub const fn column(mut self, column: u16) -> Mouse {
+        self.column = column;
+        self
+    }
+
+    /// This event at another row.
+    #[must_use]
+    pub const fn row(mut self, row: u16) -> Mouse {
+        self.row = row;
+        self
+    }
+
+    /// This event with these modifiers held.
+    #[must_use]
+    pub const fn modifiers(mut self, modifiers: Modifiers) -> Mouse {
+        self.modifiers = modifiers;
+        self
+    }
+
+    /// This event with this place in its cell ([`Mouse::pixel`]).
+    #[must_use]
+    pub const fn pixel(mut self, pixel: Option<Subcell>) -> Mouse {
+        self.pixel = pixel;
+        self
     }
 
     /// A mouse event a terminal reported in pixels (SGR-Pixels, mode
@@ -599,6 +837,7 @@ impl Mouse {
 
 /// One input event.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Event {
     /// A key pressed, or held down long enough to repeat.
     Key(Key),
@@ -607,10 +846,13 @@ pub enum Event {
     /// the Windows console always. Nothing binds it: a component that wants
     /// it matches it itself.
     KeyUp(Key),
+    /// The mouse: a button, a drag, a move or the wheel.
     Mouse(Mouse),
     /// The terminal is now this size.
     Resize {
+        /// The width in cells.
         columns: u16,
+        /// The height in cells.
         rows: u16,
     },
     /// Text pasted with bracketed paste on.
@@ -748,11 +990,7 @@ pub(crate) fn from_legacy_bytes(bytes: &[u8]) -> Vec<Event> {
                 at += 3;
             }
             Some(&c) => {
-                let alt = Modifiers {
-                    alt: true,
-                    ..Modifiers::NONE
-                };
-                events.push(Event::Key(char_key(c, alt)));
+                events.push(Event::Key(char_key(c, Modifiers::ALT)));
                 at += 2;
             }
         }
@@ -769,11 +1007,10 @@ fn csi_key(parameters: &str, last: char) -> Option<Key> {
     let modifiers = match parts.next().map(str::parse::<u8>) {
         Some(Ok(code)) => {
             let bits = code.saturating_sub(1);
-            Modifiers {
-                shift: bits & 1 != 0,
-                alt: bits & 2 != 0,
-                ctrl: bits & 4 != 0,
-            }
+            Modifiers::NONE
+                .shift(bits & 1 != 0)
+                .alt(bits & 2 != 0)
+                .ctrl(bits & 4 != 0)
         }
         Some(Err(_)) => return None,
         None => Modifiers::NONE,
@@ -807,11 +1044,10 @@ fn csi_key(parameters: &str, last: char) -> Option<Key> {
 #[cfg(not(target_arch = "wasm32"))]
 fn modifiers(state: crossterm::event::KeyModifiers) -> Modifiers {
     use crossterm::event::KeyModifiers as M;
-    Modifiers {
-        shift: state.contains(M::SHIFT),
-        ctrl: state.contains(M::CONTROL),
-        alt: state.contains(M::ALT),
-    }
+    Modifiers::NONE
+        .shift(state.contains(M::SHIFT))
+        .ctrl(state.contains(M::CONTROL))
+        .alt(state.contains(M::ALT))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -830,7 +1066,11 @@ fn button(button: crossterm::event::MouseButton) -> Button {
 /// [`Key::matches`]). With the kitty protocol pushed, use
 /// [`from_crossterm_kitty`]. Repeats arrive as presses, releases as
 /// [`Event::KeyUp`]; focus changes are dropped.
-#[cfg(not(target_arch = "wasm32"))]
+///
+/// Behind the opt-in `crossterm` feature, which follows crossterm 0.29: a
+/// crossterm minor is an rs-rich-interact major for this function only.
+#[cfg(all(feature = "crossterm", not(target_arch = "wasm32")))]
+#[cfg_attr(docsrs, doc(cfg(feature = "crossterm")))]
 pub fn from_crossterm(event: crossterm::event::Event) -> Option<Event> {
     translate(event, false)
 }
@@ -838,13 +1078,18 @@ pub fn from_crossterm(event: crossterm::event::Event) -> Option<Event> {
 /// [`from_crossterm`] for a terminal with the kitty keyboard protocol
 /// pushed (`PushKeyboardEnhancementFlags` with at least
 /// `DISAMBIGUATE_ESCAPE_CODES`): every key is [`exact`](Key::exact).
-#[cfg(not(target_arch = "wasm32"))]
+///
+/// Behind the opt-in `crossterm` feature, as [`from_crossterm`].
+#[cfg(all(feature = "crossterm", not(target_arch = "wasm32")))]
+#[cfg_attr(docsrs, doc(cfg(feature = "crossterm")))]
 pub fn from_crossterm_kitty(event: crossterm::event::Event) -> Option<Event> {
     translate(event, true)
 }
 
+/// The session's own translation of crossterm's events (`exact` with the
+/// kitty keyboard protocol pushed).
 #[cfg(not(target_arch = "wasm32"))]
-fn translate(event: crossterm::event::Event, exact: bool) -> Option<Event> {
+pub(crate) fn translate(event: crossterm::event::Event, exact: bool) -> Option<Event> {
     use crossterm::event::{
         Event as E, KeyCode as K, KeyEventKind, KeyModifiers as M, MouseEventKind as MK,
     };
@@ -922,21 +1167,22 @@ fn translate(event: crossterm::event::Event, exact: bool) -> Option<Event> {
                 Event::Key(read)
             }
         }
-        E::Mouse(mouse) => Event::Mouse(Mouse {
-            kind: match mouse.kind {
-                MK::Down(b) => MouseKind::Down(button(b)),
-                MK::Up(b) => MouseKind::Up(button(b)),
-                MK::Drag(b) => MouseKind::Drag(button(b)),
-                MK::Moved => MouseKind::Moved,
-                MK::ScrollUp => MouseKind::ScrollUp,
-                MK::ScrollDown => MouseKind::ScrollDown,
-                _ => return None,
-            },
-            column: mouse.column,
-            row: mouse.row,
-            modifiers: modifiers(mouse.modifiers),
-            pixel: None,
-        }),
+        E::Mouse(mouse) => Event::Mouse(
+            Mouse::new(
+                match mouse.kind {
+                    MK::Down(b) => MouseKind::Down(button(b)),
+                    MK::Up(b) => MouseKind::Up(button(b)),
+                    MK::Drag(b) => MouseKind::Drag(button(b)),
+                    MK::Moved => MouseKind::Moved,
+                    MK::ScrollUp => MouseKind::ScrollUp,
+                    MK::ScrollDown => MouseKind::ScrollDown,
+                    _ => return None,
+                },
+                mouse.column,
+                mouse.row,
+            )
+            .modifiers(modifiers(mouse.modifiers)),
+        ),
         E::Resize(columns, rows) => Event::Resize { columns, rows },
         E::Paste(text) => Event::Paste(text),
         _ => return None,

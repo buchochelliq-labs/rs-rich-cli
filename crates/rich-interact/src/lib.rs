@@ -258,10 +258,9 @@ pub(crate) mod crossterm_stub {
         }
     }
     /// The stub event is uninhabited: nothing to translate.
-    pub fn from_crossterm(event: event::Event) -> Option<crate::event::Event> {
+    pub fn translate(event: event::Event, _exact: bool) -> Option<crate::event::Event> {
         match event {}
     }
-    pub use from_crossterm as from_crossterm_kitty;
     pub mod event {
         pub enum Event {}
         pub fn poll(_: std::time::Duration) -> std::io::Result<bool> {

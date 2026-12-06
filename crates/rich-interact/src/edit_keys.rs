@@ -41,14 +41,7 @@ pub const CONTEXT: &str = "text_area";
 
 /// Ctrl+Shift+Z as a terminal that tells it apart reports it: the letter
 /// in lower case, with Ctrl and Shift.
-const CTRL_SHIFT_Z: Key = Key::with(
-    KeyCode::Char('z'),
-    Modifiers {
-        shift: true,
-        ctrl: true,
-        alt: false,
-    },
-);
+const CTRL_SHIFT_Z: Key = Key::with(KeyCode::Char('z'), Modifiers::NONE.shift(true).ctrl(true));
 
 /// Every action, with what it does: the ones neither preset binds a key to
 /// are listed too, to be rebound onto one.

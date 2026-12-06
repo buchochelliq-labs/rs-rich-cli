@@ -165,10 +165,7 @@ fn the_view_follows_the_focused_column() {
 fn shift_and_the_wheel_scroll_across() {
     let wheel = |kind| {
         let mut mouse = Mouse::new(kind, 4, 3);
-        mouse.modifiers = Modifiers {
-            shift: true,
-            ..Modifiers::NONE
-        };
+        mouse.modifiers = Modifiers::SHIFT;
         Event::Mouse(mouse)
     };
     let table = people().scroll_x(true).with_mouse(true);

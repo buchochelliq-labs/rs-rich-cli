@@ -49,10 +49,10 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::time::{Duration, Instant};
 
 #[cfg(target_arch = "wasm32")]
-use crate::crossterm_stub::{from_crossterm, from_crossterm_kitty};
+use crate::crossterm_stub::translate;
 use crate::event::Event;
 #[cfg(not(target_arch = "wasm32"))]
-use crate::event::{from_crossterm, from_crossterm_kitty};
+use crate::event::translate;
 
 #[cfg(all(unix, feature = "termion"))]
 mod with_termion;
@@ -1726,11 +1726,7 @@ impl Session {
                     }
                 }
                 let event = crossterm::event::read()?;
-                Ok(if kitty {
-                    from_crossterm_kitty(event)
-                } else {
-                    from_crossterm(event)
-                })
+                Ok(translate(event, kitty))
             }
         }
     }

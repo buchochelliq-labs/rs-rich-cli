@@ -15,7 +15,7 @@ use super::{Button, Event, HeldButton, Key, KeyCode, Modifiers, Mouse, MouseKind
 /// `held` keeps the last report's, which tells a press from a drag and a
 /// release from a move. termwiz reports no key releases; wakes and pixel
 /// mouse reports translate to `None`.
-pub fn from_termwiz(event: InputEvent, held: &mut HeldButton) -> Option<Event> {
+pub(crate) fn from_termwiz(event: InputEvent, held: &mut HeldButton) -> Option<Event> {
     translate(event, held, false)
 }
 
@@ -23,7 +23,7 @@ pub fn from_termwiz(event: InputEvent, held: &mut HeldButton) -> Option<Event> {
 /// first flag pushed (`CSI > 1 u`, disambiguate): every key is
 /// [`exact`](Key::exact). termwiz reads that flag's keys, not the release
 /// reports of the second, so push only the first.
-pub fn from_termwiz_kitty(event: InputEvent, held: &mut HeldButton) -> Option<Event> {
+pub(crate) fn from_termwiz_kitty(event: InputEvent, held: &mut HeldButton) -> Option<Event> {
     translate(event, held, true)
 }
 
@@ -86,11 +86,10 @@ fn translate(event: InputEvent, held: &mut HeldButton, exact: bool) -> Option<Ev
 }
 
 fn modifiers(held: M) -> Modifiers {
-    Modifiers {
-        shift: held.contains(M::SHIFT),
-        ctrl: held.contains(M::CTRL),
-        alt: held.contains(M::ALT),
-    }
+    Modifiers::NONE
+        .shift(held.contains(M::SHIFT))
+        .ctrl(held.contains(M::CTRL))
+        .alt(held.contains(M::ALT))
 }
 
 fn key(key: K, held: M) -> Option<Key> {

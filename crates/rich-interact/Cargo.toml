@@ -44,6 +44,12 @@ micro = ["dep:rich-micro"]
 # `vim::Vim`: a Vim preset for the text editors (modes, motions, operators,
 # counts and `.`), a `KeyMode` over `edit::Buffer`. Off by default.
 vim = []
+# `event::from_crossterm` and `from_crossterm_kitty`, for a host that reads
+# the terminal with crossterm itself (or ratatui, which re-exports it).
+# Opt-in interop: the functions name crossterm 0.29's `Event`, so a
+# crossterm minor is a major of this feature only. The crossterm backend
+# itself is always built (but on wasm32) and needs no feature.
+crossterm = []
 # The termion backend (#677): `BackendKind::Termion`, Unix only (on other
 # platforms the feature compiles to nothing).
 termion = ["dep:termion"]

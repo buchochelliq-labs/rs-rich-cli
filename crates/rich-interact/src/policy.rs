@@ -287,9 +287,9 @@ impl LineIo for StdLineIo {
 /// once raw mode is on (it writes the prompt).
 fn read_hidden(shown: impl FnOnce()) -> Result<Option<String>, NotInteractive> {
     #[cfg(target_arch = "wasm32")]
-    use crate::crossterm_stub::from_crossterm;
+    use crate::crossterm_stub::translate;
     #[cfg(not(target_arch = "wasm32"))]
-    use crate::event::from_crossterm;
+    use crate::event::translate;
     use crate::event::{Event, KeyCode};
 
     /// Raw mode off again on every way out, a panic and a terminating
@@ -311,7 +311,7 @@ fn read_hidden(shown: impl FnOnce()) -> Result<Option<String>, NotInteractive> {
     let mut line = String::new();
     loop {
         let event = crossterm::event::read().map_err(|_| NotInteractive::Ended)?;
-        match from_crossterm(event) {
+        match translate(event, false) {
             Some(Event::Key(key)) => {
                 let ctrl = key.modifiers.ctrl;
                 match key.code {

@@ -170,13 +170,7 @@ fn mouse(kind: MouseKind, column: u16, row: u16) -> Event {
 }
 
 fn shifted(kind: MouseKind, column: u16, row: u16) -> Event {
-    Event::Mouse(Mouse {
-        modifiers: Modifiers {
-            shift: true,
-            ..Modifiers::NONE
-        },
-        ..Mouse::new(kind, column, row)
-    })
+    Event::Mouse(Mouse::new(kind, column, row).modifiers(Modifiers::SHIFT))
 }
 
 /// Finish the child with `d`, and check the terminal was given back.
