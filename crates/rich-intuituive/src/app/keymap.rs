@@ -65,7 +65,9 @@ where
             } else {
                 names
             };
-            let keys = try_keys(names).map_err(|name| format!("{id}: unknown key {name:?}"))?;
+            let keys = try_keys(names).map_err(|error| {
+                format!("{id}: unknown key {:?}", error.name().unwrap_or(names))
+            })?;
             Ok((id.to_string(), keys))
         })
         .collect()

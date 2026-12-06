@@ -18,7 +18,12 @@ use super::iterable;
 /// `"ctrl+n, down"`) or an iterable of names.
 pub(super) fn keys_arg(value: &Bound<'_, PyAny>) -> PyResult<Vec<Key>> {
     let parse = |names: &str| {
-        try_keys(names).map_err(|name| PyValueError::new_err(format!("unknown key name {name:?}")))
+        try_keys(names).map_err(|error| {
+            PyValueError::new_err(format!(
+                "unknown key name {:?}",
+                error.name().unwrap_or(names)
+            ))
+        })
     };
     if let Ok(names) = value.cast::<PyString>() {
         return parse(&names.to_cow()?);

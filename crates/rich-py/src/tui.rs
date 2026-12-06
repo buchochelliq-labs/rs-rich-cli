@@ -455,8 +455,9 @@ impl Drop for Loan {
 /// Key names separated by spaces, checked: a `ValueError` for a name that
 /// is not a key, or for none at all (Rust panics on both).
 pub(crate) fn keys(names: &str) -> PyResult<Vec<Key>> {
-    let keys = rich_intuituive::interact::keymap::try_keys(names)
-        .map_err(|name| PyValueError::new_err(format!("unknown key {name:?}")))?;
+    let keys = rich_intuituive::interact::keymap::try_keys(names).map_err(|error| {
+        PyValueError::new_err(format!("unknown key {:?}", error.name().unwrap_or(names)))
+    })?;
     if keys.is_empty() {
         return Err(PyValueError::new_err(format!(
             "no keys in {names:?}: name them separated by spaces; the space key is \"space\""

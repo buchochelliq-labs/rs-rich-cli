@@ -400,7 +400,7 @@ pub fn handle(
         "key" => {
             let names = arg(args, "keys")?;
             let keys = rich_intuituive::interact::keymap::try_keys(names)
-                .map_err(|name| format!("{name:?} is not a key"))?;
+                .map_err(|error| format!("{:?} is not a key", error.name().unwrap_or(names)))?;
             say(format!("key {names}"));
             for key in keys {
                 b.send(Command::Key(key));

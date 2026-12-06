@@ -264,7 +264,8 @@ pub fn keymap(preset: Preset, overrides: &[(String, String)]) -> (Keymap, Vec<St
             keys.as_str()
         };
         // A key name that is not one skips only its own line.
-        if let Err(name) = try_keys(keys) {
+        if let Err(error) = try_keys(keys) {
+            let name = error.name().unwrap_or(keys);
             warnings.push(format!("keys.{id}: {name:?} is not a key"));
             continue;
         }

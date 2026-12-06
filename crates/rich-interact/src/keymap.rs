@@ -95,6 +95,14 @@ impl KeyError {
     fn new(kind: KeyErrorKind) -> KeyError {
         KeyError { line: None, kind }
     }
+
+    /// The name that is not a key, for [`KeyErrorKind::UnknownKey`].
+    pub fn name(&self) -> Option<&str> {
+        match &self.kind {
+            KeyErrorKind::UnknownKey { name, .. } => Some(name),
+            _ => None,
+        }
+    }
 }
 
 impl fmt::Display for KeyError {

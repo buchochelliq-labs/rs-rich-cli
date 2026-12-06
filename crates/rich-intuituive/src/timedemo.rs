@@ -248,8 +248,8 @@ impl App {
 /// .unwrap();
 /// assert_eq!(size, (80, 24));
 /// // Two characters a wait apart, two downs, the sleep.
-/// assert_eq!(script.0.len(), 6);
-/// assert_eq!(script.0[5], Step::Wait(Duration::from_secs(1)));
+/// assert_eq!(script.len(), 6);
+/// assert_eq!(script.steps().nth(5), Some(&Step::Wait(Duration::from_secs(1))));
 /// ```
 ///
 /// # Errors
