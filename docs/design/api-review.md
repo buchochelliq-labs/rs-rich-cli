@@ -42,7 +42,7 @@ on passes `cargo clippy --all-targets --all-features -- -D warnings`
 | `rs-rich-intuituive` | 316 | 337 | 337 | not yet |
 | `rs-rich-embed` | 28 | 33 | 0 | `warn` |
 | `noctiluca` | 301 | 301 | 301 | not yet |
-| `rs-rich-acp` | 0 | 0 | 0 | `warn` |
+| `rs-rich-acp` | 0 | 0 | 0 | `deny` (0.1.0, #960 item 22) |
 | `cornacai` | 0 | 0 | 0 | `warn` |
 
 What is left, by kind and by file (all features):
@@ -105,6 +105,14 @@ and its lint is `deny`, with every feature and with none. The crate root,
 `Snapshot::to_png` have runnable doctests (the recording examples stay
 `no_run`: they need a PTY); the README is compiled as doctests, and every
 feature-gated item carries a docs.rs badge.
+
+**Decided (2026-12-06, #960 item 22):** rs-rich-acp is still at zero, and
+its lint is `deny`, with the `unstable` feature and without. The crate
+root, `Client`, `Connection`, `ConnectionOptions`, `Workspace`,
+`Terminals`, `fs` and `ToolCall::from_update` have runnable doctests,
+driven by the fake agent instead of `no_run`; the README is compiled as
+doctests. The crate docs carry Stability, Limits and "What this crate
+enforces" sections.
 
 Ten of the fifteen are at zero with the lint on. For 0.1.0, the order
 that costs least: noctiluca, rs-rich-intuituive and rs-rich-interact
@@ -431,6 +439,14 @@ rs-rich-record's review (#956 item 15) leaves embed's own API to its review
 | `serde_json` | 1.0.154 | always | `serde_json::value::Value` | `control::ActionArgs::args`, `control::call`, `control::find_rows`, `control::handle`, and 6 more |
 
 #### rs-rich-acp
+
+**Decided (2026-12-06, #960 item 11):** the rows stay, as a promise:
+serde and serde_json are the protocol here, documented as public in the
+crate docs' Stability section (a major of either is a major of
+rs-rich-acp), and `tests/dependencies.rs` classifies every dependency.
+`serde_json` is taken without `preserve_order` (and `float_roundtrip`), so
+depending on rs-rich-acp no longer changes a program's `Map` order. The
+table below is the groundwork's, before the review.
 
 | foreign crate | version | in the API | type | items |
 |---|---|---|---|---|

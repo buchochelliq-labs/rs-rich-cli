@@ -740,6 +740,92 @@ before: no built-in asset, fixture or guide screenshot changed.
 
 **Fuzzing:** `micro_package`, `micro_image` and `micro_markup` targets.
 
+### rs-rich-acp: the 0.1.0 API review (#960)
+
+The maintainer's decisions of 2026-12-06 on rs-rich-acp's public API, all
+items accepted as proposed. Cornacai is adapted in the same change, not
+reviewed (its own review is #962).
+
+**The protocol promise** (items 1, 2, 3, 7, 11):
+
+- `SUPPORTED_PROTOCOL_VERSIONS` (`1..=1`): `initialize` accepts an answer in
+  the range and no newer than the offer; `Error::UnsupportedVersion` carries
+  the range. A 1.x minor may add ACP v2 beside v1. `InitializeRequest`'s
+  version is read-only (`protocol_version()`).
+- `SCHEMA_VERSION` (1.15.0) names the schema followed; an `unstable`
+  feature, outside SemVer, is reserved for spec-unstable parts (empty: every
+  typed item was checked against the stable schema).
+  `SessionUpdate::SessionInfoUpdate` is typed.
+- Unknown fields stay ignored, as the spec requires. `ResourceContents` and
+  `McpServer` gain `Unknown`; one list element of a `session/update` that
+  does not fit its type is skipped alone and reported. The promotion rule
+  (an `Unknown` kind may be typed in a minor) is written down.
+- `McpServer` is a union (`Stdio`, `Http`, `Sse`, `Unknown`) and
+  `AuthMethod::kind` an `AuthMethodKind`.
+- serde 1 and serde_json 1 are documented as public; serde_json is taken
+  without `preserve_order`.
+
+**The JSON-RPC layer** (items 4, 5, 8, 9, 10, 19, 21):
+
+- Every agent-to-client handler takes a `RequestContext` (id, method,
+  cancellation on the agent's `$/cancel_request`); the trait's growth rule
+  is written down; `Client` is implemented for `Arc<C: ?Sized>` and
+  `Box<C>`.
+- Typed empty responses: `AuthenticateResponse`, `SetSessionModeResponse`,
+  `KillTerminalResponse`, `ReleaseTerminalResponse`.
+- `ConnectionOptions` (`spawn_with`, `from_streams_with`): a message is
+  read up to 64 MiB, a log line up to 64 KiB, at most 64 requests are
+  handled at once (one past it answered "too many requests"), and a drop
+  hands the agent to a reaper thread after `shutdown_grace` instead of
+  blocking. `Connection::pid`; the kill reaches the direct child, as
+  documented.
+- `Client::protocol_error` takes a typed `ProtocolError`, with `source()`.
+  Panics in callbacks are contained; a request reusing an open id is
+  refused; a dropped `Pending` removes its entry, and a late answer is
+  reported as one.
+
+**The helpers** (items 12, 13, 14):
+
+- `Workspace` documents what it checks and what it does not. The `fs`
+  helpers refuse anything but regular files; `read_text_file` takes
+  `FsOptions` (16 MiB) and stops at the last line asked for;
+  `write_text_file_if` writes only if the file is still what was reviewed.
+- The crate docs say what rs-rich-acp enforces and what it leaves to the
+  app. `controls_execution`'s list only grows, and matches through the
+  non-ASCII letters that case-insensitive file systems fold to ASCII.
+- `Terminals::new(workspace, TerminalOptions)`: 32 terminals, 16 MiB of
+  output each; each command in a process group of its own on Unix;
+  `wait_for_exit` ends when the request is withdrawn.
+  `CreateTerminalRequest::command_line` shows a command in full, variables
+  and quoting included.
+
+**Text and transcripts** (items 15, 16, 18):
+
+- `Display` of the errors shows control and format characters as
+  `<U+XXXX>`; `Debug` of `EnvVariable` and `HttpHeader` redacts the value.
+- Transcripts are written down in `docs/formats/acp-transcript.md` and
+  strict: an unknown step is an error at `Transcript::parse`; an optional
+  `{"transcript": 1}` line names the format. `ReplayError` is
+  `#[non_exhaustive]` with `step: Option<NonZeroUsize>` and a
+  `ReplayErrorKind`; `connect_with` takes `ReplayOptions`.
+
+**Mechanical** (items 6, 17, 20, 22–24): `#[non_exhaustive]` on every
+message struct but the plain data, with constructors and setters for what
+the client builds (`ToolCall::new`, `ToolCall::from_update`); the eight
+unmarked enums `#[non_exhaustive]`; the capability structs no longer
+`Copy`; `WaitForTerminalExitResponse` removed; `tests/auto_traits.rs` and
+`tests/dependencies.rs`; `#![deny(missing_docs)]`, runnable doctests and a
+compiled README.
+
+**Cornacai:** a prompt whose request the agent withdraws says so and no
+longer asks; the command prompt shows every variable the agent sets and
+flags those that change which program runs, with arguments quoted; a
+reviewed write is made only if the file is still what the review showed;
+PTY terminals take the pipes' bounds; the session title is read typed.
+
+**Fuzzing:** `acp_route`, `acp_schema`, `acp_workspace` and
+`acp_transcript` targets.
+
 ### Infrastructure: rab v2.4.5
 
 - The vendored release kit moves to rab v2.4.5, the first rab release that rab
