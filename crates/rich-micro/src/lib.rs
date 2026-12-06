@@ -71,6 +71,20 @@
 //! when the caller says the project is trusted), inline. That order and the
 //! trust rule are promised for 1.x.
 //!
+//! # Dependencies and SemVer
+//!
+//! Its public dependencies are rs-rich, rs-rich-ext, rs-rich-plugin-api and
+//! rs-rich-art, whose types appear in its API: a major release of any of
+//! them is a major release of rs-rich-micro, and a major release of
+//! rs-rich-micro is one of rs-rich-interact's and rs-rich-intuituive's
+//! `micro` features. Everything else (`image` for pixel work, `serde_json`,
+//! `pulldown-cmark`, `zip`, `flate2`, `sha2`, `libc`) is private:
+//! [`PackageSpec::manifest`](create::PackageSpec::manifest) gives the
+//! manifest's bytes. `tests/dependencies.rs` keeps the list. It turns on
+//! rs-rich-art's `image`, `image-interop`, `animation`, `sixel`, `kitty` and
+//! `iterm` features, which Cargo adds to a program's own rs-rich-art; it has
+//! no features of its own.
+//!
 //! # Limits
 //!
 //! Packages are untrusted input, read under [`Limits`]; every bound and its
@@ -121,6 +135,4 @@ pub use render::{
     FallbackPreference, FallbackRenderer, MICRO_META_KEY, MicroMeta, MicroRenderer, MicroView,
     PAD_CELL, Placement, fallback_cells, fallback_row, placeholder,
 };
-/// The size of a terminal cell in pixels, as the cache and pipeline take it.
-pub use rich_art::graphics::CellPixels;
 pub use rows::{MicroRows, reserve_rows};

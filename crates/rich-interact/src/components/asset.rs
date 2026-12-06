@@ -81,8 +81,8 @@ pub fn emoji(name: &str) -> Option<String> {
 /// The cell size micro previews are magnified at: the default guess, so a
 /// preview looks the same everywhere.
 #[cfg(feature = "micro")]
-fn rich_art_cell() -> rich_micro::CellPixels {
-    rich_micro::CellPixels::DEFAULT
+fn rich_art_cell() -> rich_ext::environment::CellPixels {
+    rich_ext::environment::CellPixels::DEFAULT
 }
 
 /// A micro asset's preview: the asset inline, its image magnified, and what

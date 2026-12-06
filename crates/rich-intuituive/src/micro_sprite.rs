@@ -21,8 +21,9 @@
 //! assert_eq!(sprite.size(), (loading.cols() as u16, loading.rows() as u16));
 //! ```
 
+use rich_art::graphics::CellPixels;
 use rich_micro::pipeline::Pipeline;
-use rich_micro::{CellPixels, FallbackPreference, Limits, MicroAsset, MicroError, fallback_cells};
+use rich_micro::{FallbackPreference, Limits, MicroAsset, MicroError, fallback_cells};
 
 use crate::pixels::{PixelSprite, rgba_pixels};
 use crate::sprite::Sprite;

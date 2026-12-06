@@ -10,9 +10,10 @@ use std::sync::Arc;
 
 use rich::table::Cell;
 use rich::{ColorSystem, Console, Table};
+use rich_art::graphics::CellPixels;
 use rich_micro::{
-    CellPixels, FallbackPreference, MicroAssetRef, MicroGraphics, MicroMode, MicroRegistry,
-    MicroRows, Selection, render_markup,
+    FallbackPreference, MicroAssetRef, MicroGraphics, MicroMode, MicroRegistry, MicroRows,
+    Selection, render_markup,
 };
 
 // --8<-- [start:table]

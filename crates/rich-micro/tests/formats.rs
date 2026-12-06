@@ -121,7 +121,7 @@ fn create_writes_the_manifest_1_0_wrote() {
         .version("1.0.0")
         .license("MIT")
         .author("rs-rich-cli contributors");
-    let written = serde_json::to_vec_pretty(&spec.manifest(&processed)).unwrap();
+    let written = spec.manifest(&processed);
     let path = v1().join("created/manifest.json");
     if std::env::var_os("RICH_MICRO_BLESS").is_some() {
         std::fs::write(&path, &written).unwrap();
