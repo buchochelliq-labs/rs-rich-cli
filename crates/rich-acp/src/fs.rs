@@ -42,5 +42,5 @@ pub fn write_text_file(
         fs::create_dir_all(parent)?;
     }
     fs::write(&path, &request.content)?;
-    Ok(WriteTextFileResponse {})
+    Ok(WriteTextFileResponse::default())
 }

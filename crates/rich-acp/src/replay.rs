@@ -33,6 +33,7 @@
 //! impl Client for Quiet {
 //!     fn request_permission(
 //!         &self,
+//!         _: &RequestContext,
 //!         _: RequestPermissionRequest,
 //!     ) -> Result<RequestPermissionResponse, RpcError> {
 //!         Ok(RequestPermissionResponse::cancelled())
@@ -64,7 +65,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use crate::client::Client;
-use crate::connection::Connection;
+use crate::connection::{Connection, ConnectionOptions};
 use crate::error::Error;
 
 /// How long a `client` step waits for the client's message by default.
@@ -174,24 +175,60 @@ impl FakeAgent {
     }
 }
 
+/// How [`connect_with`] replays a transcript.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ReplayOptions {
+    /// How long a `client` step waits for the client's message:
+    /// [`STEP_TIMEOUT`] by default, or for ever with `None` (a person
+    /// typing the prompts the transcript expects).
+    pub step_timeout: Option<Duration>,
+    /// The client's connection to the fake agent.
+    pub connection: ConnectionOptions,
+}
+
+impl Default for ReplayOptions {
+    fn default() -> ReplayOptions {
+        ReplayOptions {
+            step_timeout: Some(STEP_TIMEOUT),
+            connection: ConnectionOptions::default(),
+        }
+    }
+}
+
+impl ReplayOptions {
+    /// Each `client` step waits `timeout` ([`ReplayOptions::step_timeout`]).
+    #[must_use]
+    pub fn step_timeout(mut self, timeout: Option<Duration>) -> ReplayOptions {
+        self.step_timeout = timeout;
+        self
+    }
+
+    /// The client's connection uses `options`.
+    #[must_use]
+    pub fn connection(mut self, options: ConnectionOptions) -> ReplayOptions {
+        self.connection = options;
+        self
+    }
+}
+
 /// Starts a fake agent replaying `transcript`, and a connection from
-/// `client` to it over in-process pipes. A `client` step waits
-/// [`STEP_TIMEOUT`] for its message.
+/// `client` to it over in-process pipes, with the default
+/// [`ReplayOptions`].
 pub fn connect(
     transcript: Transcript,
     client: impl Client,
 ) -> Result<(Connection, FakeAgent), Error> {
-    connect_with(transcript, client, Some(STEP_TIMEOUT))
+    connect_with(transcript, client, ReplayOptions::default())
 }
 
-/// [`connect`], with each `client` step waiting `timeout` for its message,
-/// or for ever with `None` (a person typing the prompts the transcript
-/// expects).
+/// [`connect`], with `options`.
 pub fn connect_with(
     transcript: Transcript,
     client: impl Client,
-    timeout: Option<Duration>,
+    options: ReplayOptions,
 ) -> Result<(Connection, FakeAgent), Error> {
+    let timeout = options.step_timeout;
     let (from_agent, to_client) = std::io::pipe()?;
     let (from_client, to_agent) = std::io::pipe()?;
     let (lines, received) = mpsc::channel();
@@ -225,7 +262,7 @@ pub fn connect_with(
             let result = replay(steps, &mut output, &mut inbox, timeout, &gate);
             (result, output)
         })?;
-    let connection = Connection::from_streams(from_agent, input, client)?;
+    let connection = Connection::from_streams_with(from_agent, input, client, options.connection)?;
     Ok((connection, FakeAgent { replay }))
 }
 

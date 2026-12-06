@@ -21,15 +21,16 @@
 //! is dropped.
 
 use std::path::Path;
-use std::sync::{Weak, mpsc};
+use std::sync::Weak;
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::Duration;
 
 use rich_acp::{
-    CreateTerminalRequest, CreateTerminalResponse, Error, ReadTextFileRequest,
-    ReadTextFileResponse, RequestPermissionRequest, RequestPermissionResponse, RpcError,
-    SessionNotification, SessionUpdate, TerminalExitStatus, TerminalOutputResponse,
-    TerminalRequest, Workspace, WriteTextFileRequest, WriteTextFileResponse, controls_execution,
-    fs,
+    CreateTerminalRequest, CreateTerminalResponse, KillTerminalResponse, ProtocolError,
+    ReadTextFileRequest, ReadTextFileResponse, ReleaseTerminalResponse, RequestContext,
+    RequestPermissionRequest, RequestPermissionResponse, RpcError, SessionNotification,
+    SessionUpdate, TerminalExitStatus, TerminalOutputResponse, TerminalRequest, Workspace,
+    WriteTextFileRequest, WriteTextFileResponse, controls_execution, fs,
 };
 use rich_intuituive::{Ctx, Proxy};
 
@@ -100,6 +101,27 @@ impl Bridge {
         })
     }
 
+    /// The user's answer to the prompt for request `cx`, or `None` when
+    /// the prompt closed without one. When the agent withdraws the request
+    /// meanwhile, the prompt is told, and no longer asks anything.
+    fn answer<T>(&self, cx: &RequestContext, rx: &Receiver<T>) -> Option<T> {
+        let mut withdrawn = false;
+        loop {
+            match rx.recv_timeout(Duration::from_millis(100)) {
+                Ok(answer) => return Some(answer),
+                Err(RecvTimeoutError::Disconnected) => return None,
+                Err(RecvTimeoutError::Timeout) => {
+                    if !withdrawn && cx.is_cancelled() {
+                        withdrawn = true;
+                        let (ui, generation) = (self.ui, self.generation);
+                        let asking = cx.id().to_string();
+                        self.proxy.run(move || ui.withdraw(generation, &asking));
+                    }
+                }
+            }
+        }
+    }
+
     fn log(&self, line: String) {
         let ui = self.ui;
         // The log is the agent's whatever its runtime: kept.
@@ -154,22 +176,25 @@ impl rich_acp::Client for Bridge {
 
     fn request_permission(
         &self,
+        cx: &RequestContext,
         request: RequestPermissionRequest,
     ) -> Result<RequestPermissionResponse, RpcError> {
         let (tx, rx) = mpsc::channel();
         let ui = self.ui;
-        if !self.ask(move |cx, generation| ui.ask_permission(cx, generation, request, tx)) {
+        let asking = cx.id().to_string();
+        if !self.ask(move |cx, generation| ui.ask_permission(cx, generation, asking, request, tx)) {
             return Ok(RequestPermissionResponse::cancelled());
         }
-        // The app gone, or the prompt closed without an answer: the turn
-        // is over for this request.
-        Ok(rx
-            .recv()
-            .unwrap_or_else(|_| RequestPermissionResponse::cancelled()))
+        // The app gone, the prompt closed without an answer, or the
+        // request withdrawn: the turn is over for this request.
+        Ok(self
+            .answer(cx, &rx)
+            .unwrap_or_else(RequestPermissionResponse::cancelled))
     }
 
     fn read_text_file(
         &self,
+        _cx: &RequestContext,
         request: ReadTextFileRequest,
     ) -> Result<ReadTextFileResponse, RpcError> {
         fs::read_text_file(&self.workspace, &request)
@@ -177,6 +202,7 @@ impl rich_acp::Client for Bridge {
 
     fn write_text_file(
         &self,
+        cx: &RequestContext,
         request: WriteTextFileRequest,
     ) -> Result<WriteTextFileResponse, RpcError> {
         let path = self.workspace.check(&request.path)?;
@@ -189,10 +215,12 @@ impl rich_acp::Client for Bridge {
         let ui = self.ui;
         let shown = request.clone();
         let executes = controls_execution(&path);
+        let asking = cx.id().to_string();
         if !self.ask(move |cx, generation| {
             ui.review_write(
                 cx,
                 generation,
+                asking,
                 &shown.session_id,
                 &shown.path,
                 old,
@@ -204,8 +232,8 @@ impl rich_acp::Client for Bridge {
             return Err(refused("the write"));
         }
         let shown_path = markup(&display(&request.path, self.workspace.cwd()));
-        match rx.recv() {
-            Ok(Review::Write { text, accepted }) => {
+        match self.answer(cx, &rx) {
+            Some(Review::Write { text, accepted }) => {
                 let written = fs::write_text_file(
                     &self.workspace,
                     &WriteTextFileRequest {
@@ -224,7 +252,7 @@ impl rich_acp::Client for Bridge {
                 self.notice(&request.session_id, what);
                 written
             }
-            Ok(Review::Reject) | Err(_) => {
+            Some(Review::Reject) | None => {
                 self.notice(
                     &request.session_id,
                     format!("[yellow]Rejected[/] the write to {shown_path}"),
@@ -236,6 +264,7 @@ impl rich_acp::Client for Bridge {
 
     fn create_terminal(
         &self,
+        cx: &RequestContext,
         request: CreateTerminalRequest,
     ) -> Result<CreateTerminalResponse, RpcError> {
         if let Some(cwd) = &request.cwd {
@@ -244,10 +273,11 @@ impl rich_acp::Client for Bridge {
         let (tx, rx) = mpsc::channel();
         let ui = self.ui;
         let shown = request.clone();
-        if !self.ask(move |cx, generation| ui.ask_command(cx, generation, shown, tx)) {
+        let asking = cx.id().to_string();
+        if !self.ask(move |cx, generation| ui.ask_command(cx, generation, asking, shown, tx)) {
             return Err(refused("the command"));
         }
-        if rx.recv().unwrap_or(false) {
+        if self.answer(cx, &rx).unwrap_or(false) {
             self.terminals.create(&request)
         } else {
             let line = std::iter::once(request.command.as_str())
@@ -264,6 +294,7 @@ impl rich_acp::Client for Bridge {
 
     fn terminal_output(
         &self,
+        _cx: &RequestContext,
         request: TerminalRequest,
     ) -> Result<TerminalOutputResponse, RpcError> {
         let out = self.terminals.output(&request)?;
@@ -275,6 +306,7 @@ impl rich_acp::Client for Bridge {
 
     fn wait_for_terminal_exit(
         &self,
+        _cx: &RequestContext,
         request: TerminalRequest,
     ) -> Result<TerminalExitStatus, RpcError> {
         let status = self.terminals.wait_for_exit(&request)?;
@@ -282,13 +314,21 @@ impl rich_acp::Client for Bridge {
         Ok(status)
     }
 
-    fn kill_terminal(&self, request: TerminalRequest) -> Result<(), RpcError> {
-        self.terminals.kill(&request)?;
+    fn kill_terminal(
+        &self,
+        _cx: &RequestContext,
+        request: TerminalRequest,
+    ) -> Result<KillTerminalResponse, RpcError> {
+        let killed = self.terminals.kill(&request)?;
         self.show_output(&request);
-        Ok(())
+        Ok(killed)
     }
 
-    fn release_terminal(&self, request: TerminalRequest) -> Result<(), RpcError> {
+    fn release_terminal(
+        &self,
+        _cx: &RequestContext,
+        request: TerminalRequest,
+    ) -> Result<ReleaseTerminalResponse, RpcError> {
         self.show_output(&request);
         self.terminals.release(&request)
     }
@@ -300,7 +340,7 @@ impl rich_acp::Client for Bridge {
         self.log(crate::clean::clean(line));
     }
 
-    fn protocol_error(&self, error: &Error) {
+    fn protocol_error(&self, error: &ProtocolError) {
         self.log(format!("protocol error: {error}"));
     }
 

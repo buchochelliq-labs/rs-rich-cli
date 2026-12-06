@@ -43,6 +43,7 @@
 //!
 //!     fn request_permission(
 //!         &self,
+//!         _cx: &RequestContext,
 //!         request: RequestPermissionRequest,
 //!     ) -> Result<RequestPermissionResponse, RpcError> {
 //!         // A real client asks the user. This one refuses.
@@ -77,9 +78,9 @@ mod schema;
 mod terminals;
 mod workspace;
 
-pub use client::Client;
-pub use connection::{Connection, Pending};
-pub use error::{Error, RpcError};
+pub use client::{Client, RequestContext};
+pub use connection::{Connection, ConnectionOptions, Pending};
+pub use error::{Error, ProtocolError, RpcError};
 pub use schema::*;
 pub use terminals::{DEFAULT_OUTPUT_LIMIT, Terminals};
 pub use workspace::{Workspace, controls_execution};

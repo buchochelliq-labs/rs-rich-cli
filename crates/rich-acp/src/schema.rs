@@ -234,6 +234,31 @@ macro_rules! tagged_enum {
     };
 }
 
+macro_rules! empty_response {
+    ($(#[$m:meta])* $name:ident) => {
+        $(#[$m])*
+        ///
+        /// Empty in this version; it may gain fields in a minor release.
+        /// Any object (or `null`) reads as it.
+        #[derive(Clone, Debug, PartialEq, Eq, Default)]
+        #[non_exhaustive]
+        pub struct $name {}
+
+        impl Serialize for $name {
+            fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                Map::new().serialize(serializer)
+            }
+        }
+
+        impl<'de> Deserialize<'de> for $name {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                serde::de::IgnoredAny::deserialize(deserializer)?;
+                Ok($name {})
+            }
+        }
+    };
+}
+
 // ---------------------------------------------------------------------------
 // initialize, authenticate
 
@@ -268,7 +293,7 @@ impl Implementation {
 }
 
 /// The file-system methods a client offers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FileSystemCapabilities {
     /// `fs/read_text_file` is available.
@@ -280,7 +305,7 @@ pub struct FileSystemCapabilities {
 }
 
 /// How a client can help the user sign in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthCapabilities {
     /// The client runs an agent's `terminal` sign-in methods: the agent's
@@ -299,7 +324,7 @@ impl AuthCapabilities {
 
 /// What a client offers the agent. The default offers nothing: every
 /// capability is opt-in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClientCapabilities {
     /// File reads and writes.
@@ -385,7 +410,7 @@ impl InitializeRequest {
 
 /// The content types an agent accepts in a prompt beyond text and resource
 /// links.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PromptCapabilities {
     /// `image` blocks.
@@ -400,7 +425,7 @@ pub struct PromptCapabilities {
 }
 
 /// The MCP transports an agent connects to beyond stdio.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct McpCapabilities {
     /// HTTP.
     #[serde(default)]
@@ -493,12 +518,26 @@ pub struct InitializeResponse {
     pub agent_info: Option<Implementation>,
 }
 
+empty_response!(
+    /// `authenticate`'s result.
+    AuthenticateResponse
+);
+
 /// `authenticate`'s parameters.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthenticateRequest {
     /// One of the methods `initialize` advertised.
     pub method_id: AuthMethodId,
+}
+
+impl AuthenticateRequest {
+    /// Authenticate with `method_id`.
+    pub fn new(method_id: impl Into<AuthMethodId>) -> AuthenticateRequest {
+        AuthenticateRequest {
+            method_id: method_id.into(),
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -831,6 +870,11 @@ pub struct LoadSessionResponse {
     pub modes: Option<SessionModeState>,
 }
 
+empty_response!(
+    /// `session/set_mode`'s result.
+    SetSessionModeResponse
+);
+
 /// `session/set_mode`'s parameters.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1057,6 +1101,15 @@ pub struct PromptResponse {
 pub struct CancelNotification {
     /// The session whose turn to cancel.
     pub session_id: SessionId,
+}
+
+impl CancelNotification {
+    /// Cancel `session_id`'s turn.
+    pub fn new(session_id: impl Into<SessionId>) -> CancelNotification {
+        CancelNotification {
+            session_id: session_id.into(),
+        }
+    }
 }
 
 /// `session/update`'s parameters.
@@ -1555,9 +1608,10 @@ pub struct WriteTextFileRequest {
     pub content: String,
 }
 
-/// `fs/write_text_file`'s result (empty).
-#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct WriteTextFileResponse {}
+empty_response!(
+    /// `fs/write_text_file`'s result.
+    WriteTextFileResponse
+);
 
 // ---------------------------------------------------------------------------
 // terminal
@@ -1603,7 +1657,8 @@ pub struct TerminalRequest {
     pub terminal_id: TerminalId,
 }
 
-/// How a terminal's command ended.
+/// How a terminal's command ended: `terminal/wait_for_exit`'s result, and
+/// part of `terminal/output`'s.
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TerminalExitStatus {
@@ -1628,8 +1683,15 @@ pub struct TerminalOutputResponse {
     pub exit_status: Option<TerminalExitStatus>,
 }
 
-/// `terminal/wait_for_exit`'s result.
-pub type WaitForTerminalExitResponse = TerminalExitStatus;
+empty_response!(
+    /// `terminal/kill`'s result.
+    KillTerminalResponse
+);
+
+empty_response!(
+    /// `terminal/release`'s result.
+    ReleaseTerminalResponse
+);
 
 fn null_as_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
 where
@@ -1759,7 +1821,7 @@ mod tests {
     fn capabilities_are_opt_in() {
         let none = ClientCapabilities::default();
         assert_eq!(
-            serde_json::to_value(none).unwrap(),
+            serde_json::to_value(&none).unwrap(),
             json!({"fs": {"readTextFile": false, "writeTextFile": false}, "terminal": false})
         );
         assert!(!none.allows("fs/read_text_file"));

@@ -508,6 +508,15 @@ impl Ui {
         running
     }
 
+    /// The agent withdrew its request `asking` (`$/cancel_request`): the
+    /// prompt answering it no longer asks anything.
+    pub fn withdraw(&self, generation: u64, asking: &str) {
+        invalidate_dialogs(
+            |d| d.generation == generation && d.request == asking,
+            "the agent withdrew the request",
+        );
+    }
+
     /// The agent of runtime `generation` has gone: every tab says so, a
     /// running turn ends as interrupted (what the agent finished is not
     /// known, and nothing is sent again), and every prompt still open for
@@ -596,6 +605,7 @@ impl Ui {
         &self,
         cx: &mut Ctx,
         generation: u64,
+        asking: String,
         request: RequestPermissionRequest,
         tx: Sender<RequestPermissionResponse>,
     ) {
@@ -623,13 +633,19 @@ impl Ui {
                 a.insert(asked);
             });
         }
-        let (dialog, gone) = open_dialog(generation, &request.session_id, &answer, move || {
-            if let Some(session) = session {
-                session.asking.update(|a| {
-                    a.remove(&asked);
-                });
-            }
-        });
+        let (dialog, gone) = open_dialog(
+            generation,
+            &request.session_id,
+            &asking,
+            &answer,
+            move || {
+                if let Some(session) = session {
+                    session.asking.update(|a| {
+                        a.remove(&asked);
+                    });
+                }
+            },
+        );
         let options = request.options.clone();
         let reject = options
             .iter()
@@ -857,6 +873,7 @@ impl Ui {
         &self,
         cx: &mut Ctx,
         generation: u64,
+        asking: String,
         session: &SessionId,
         path: &Path,
         old: Option<String>,
@@ -878,7 +895,7 @@ impl Ui {
         let fresh = old.is_none();
         let old = old.unwrap_or_default();
         let answer = Rc::new(RefCell::new(Some(tx)));
-        let (dialog, gone) = open_dialog(generation, session, &answer, || {});
+        let (dialog, gone) = open_dialog(generation, session, &asking, &answer, || {});
         cx.modal(Size::Percent(90), Size::Percent(85), move || {
             let decisions = signal(Vec::<Decision>::new());
             let finish = {
@@ -961,6 +978,7 @@ impl Ui {
         &self,
         cx: &mut Ctx,
         generation: u64,
+        asking: String,
         request: CreateTerminalRequest,
         tx: Sender<bool>,
     ) {
@@ -975,7 +993,7 @@ impl Ui {
             .collect::<Vec<_>>()
             .join(" ");
         let answer = Rc::new(RefCell::new(Some(tx)));
-        let (dialog, gone) = open_dialog(generation, &request.session_id, &answer, || {});
+        let (dialog, gone) = open_dialog(generation, &request.session_id, &asking, &answer, || {});
         cx.modal(Size::Percent(80), Size::Auto, move || {
             let say = {
                 let answer = answer.clone();
@@ -1044,6 +1062,8 @@ struct OpenDialog {
     id: u64,
     generation: u64,
     session: SessionId,
+    /// The JSON-RPC id of the agent's request it answers.
+    request: String,
     /// Why it no longer applies, once it does not.
     gone: Signal<Option<String>>,
     /// Drops the answer's sender.
@@ -1058,6 +1078,7 @@ struct OpenDialog {
 fn open_dialog<T: 'static>(
     generation: u64,
     session: &SessionId,
+    request: &str,
     answer: &Rc<RefCell<Option<Sender<T>>>>,
     cleanup: impl Fn() + 'static,
 ) -> (u64, Signal<Option<String>>) {
@@ -1072,6 +1093,7 @@ fn open_dialog<T: 'static>(
             id,
             generation,
             session: session.clone(),
+            request: request.to_owned(),
             gone,
             drop_answer: Box::new(move || drop(held.borrow_mut().take())),
             cleanup: Box::new(cleanup),
@@ -1314,7 +1336,8 @@ fn connect(hub: Arc<Hub>, proxy: Proxy, ui: Ui, generation: u64, begin: Begin) {
                 None => Err("The replay has no recording left to start.".to_string()),
                 Some(transcript) => {
                     let transcript = transcript.var("$WORKSPACE", &cwd.display().to_string());
-                    rich_acp::replay::connect_with(transcript, bridge, *timeout)
+                    let options = rich_acp::replay::ReplayOptions::default().step_timeout(*timeout);
+                    rich_acp::replay::connect_with(transcript, bridge, options)
                         .map(|(connection, fake)| {
                             if let Ok(mut fakes) = hub.fake.lock() {
                                 fakes.push(fake);
@@ -1341,7 +1364,7 @@ fn connect(hub: Arc<Hub>, proxy: Proxy, ui: Ui, generation: u64, begin: Begin) {
     }
     watch_for_an_answer(&hub, &proxy, ui, generation);
     let init = match connection.initialize(InitializeRequest::new(
-        hub.capabilities,
+        hub.capabilities.clone(),
         Implementation::new("cornacai", env!("CARGO_PKG_VERSION")),
     )) {
         Ok(init) => init,
@@ -1873,7 +1896,7 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, generation: u64, retry: Retry) {
     }
     session.notice_from(proxy, format!("[dim]Signing in with {name}…[/]"));
     match connection.authenticate(method.id.clone()) {
-        Ok(()) => {
+        Ok(_) => {
             session.notice_from(proxy, format!("[green]Signed in[/] with {name}."));
             retry.run(hub, proxy, generation);
         }
@@ -2887,7 +2910,7 @@ fn set_mode(hub: &Arc<Hub>, s: Session, id: rich_acp::SessionModeId, cx: &mut Ct
             })
             .map_err(|e| control_error(&e));
         on_current(&hub, &proxy, generation, move || match result {
-            Ok(()) => {
+            Ok(_) => {
                 s.mode.set(Some(id.0));
                 s.notice(format!("[dim]Now in {name} mode.[/]"));
             }

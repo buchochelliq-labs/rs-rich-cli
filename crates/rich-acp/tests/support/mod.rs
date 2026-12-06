@@ -172,6 +172,7 @@ impl Client for Recorder {
 
     fn request_permission(
         &self,
+        _cx: &RequestContext,
         request: RequestPermissionRequest,
     ) -> Result<RequestPermissionResponse, RpcError> {
         self.permissions.lock().unwrap().push(request);
@@ -193,6 +194,7 @@ impl Client for Recorder {
 
     fn read_text_file(
         &self,
+        _cx: &RequestContext,
         request: ReadTextFileRequest,
     ) -> Result<ReadTextFileResponse, RpcError> {
         fs::read_text_file(self.workspace()?, &request)
@@ -200,6 +202,7 @@ impl Client for Recorder {
 
     fn write_text_file(
         &self,
+        _cx: &RequestContext,
         request: WriteTextFileRequest,
     ) -> Result<WriteTextFileResponse, RpcError> {
         fs::write_text_file(self.workspace()?, &request)
@@ -207,6 +210,7 @@ impl Client for Recorder {
 
     fn create_terminal(
         &self,
+        _cx: &RequestContext,
         request: CreateTerminalRequest,
     ) -> Result<CreateTerminalResponse, RpcError> {
         self.terminals()?.create(&request)
@@ -214,6 +218,7 @@ impl Client for Recorder {
 
     fn terminal_output(
         &self,
+        _cx: &RequestContext,
         request: TerminalRequest,
     ) -> Result<TerminalOutputResponse, RpcError> {
         self.terminals()?.output(&request)
@@ -221,16 +226,25 @@ impl Client for Recorder {
 
     fn wait_for_terminal_exit(
         &self,
+        _cx: &RequestContext,
         request: TerminalRequest,
     ) -> Result<TerminalExitStatus, RpcError> {
         self.terminals()?.wait_for_exit(&request)
     }
 
-    fn kill_terminal(&self, request: TerminalRequest) -> Result<(), RpcError> {
+    fn kill_terminal(
+        &self,
+        _cx: &RequestContext,
+        request: TerminalRequest,
+    ) -> Result<KillTerminalResponse, RpcError> {
         self.terminals()?.kill(&request)
     }
 
-    fn release_terminal(&self, request: TerminalRequest) -> Result<(), RpcError> {
+    fn release_terminal(
+        &self,
+        _cx: &RequestContext,
+        request: TerminalRequest,
+    ) -> Result<ReleaseTerminalResponse, RpcError> {
         self.terminals()?.release(&request)
     }
 
@@ -238,7 +252,7 @@ impl Client for Recorder {
         self.logs.lock().unwrap().push(line.to_owned());
     }
 
-    fn protocol_error(&self, error: &Error) {
+    fn protocol_error(&self, error: &ProtocolError) {
         self.errors.lock().unwrap().push(error.to_string());
     }
 

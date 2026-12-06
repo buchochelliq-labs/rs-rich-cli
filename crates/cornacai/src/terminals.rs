@@ -19,8 +19,9 @@ use std::thread;
 use std::time::Duration;
 
 use rich_acp::{
-    CreateTerminalRequest, CreateTerminalResponse, DEFAULT_OUTPUT_LIMIT, RpcError,
-    TerminalExitStatus, TerminalId, TerminalOutputResponse, TerminalRequest, Terminals, Workspace,
+    CreateTerminalRequest, CreateTerminalResponse, DEFAULT_OUTPUT_LIMIT, KillTerminalResponse,
+    ReleaseTerminalResponse, RpcError, TerminalExitStatus, TerminalId, TerminalOutputResponse,
+    TerminalRequest, Terminals, Workspace,
 };
 use rich_embed::{LocalPty, PtyHost};
 
@@ -198,24 +199,24 @@ impl AgentTerminals {
     }
 
     /// `terminal/kill`: ends the command; the terminal stays readable.
-    pub fn kill(&self, request: &TerminalRequest) -> Result<(), RpcError> {
+    pub fn kill(&self, request: &TerminalRequest) -> Result<KillTerminalResponse, RpcError> {
         let request = &self.inward(request)?;
         let Some(terminal) = self.pty(&request.terminal_id) else {
             return self.pipes.kill(request);
         };
         let _ = lock(&terminal.host).kill();
-        Ok(())
+        Ok(KillTerminalResponse::default())
     }
 
     /// `terminal/release`: ends the command if it still runs and forgets
     /// the terminal.
-    pub fn release(&self, request: &TerminalRequest) -> Result<(), RpcError> {
+    pub fn release(&self, request: &TerminalRequest) -> Result<ReleaseTerminalResponse, RpcError> {
         let request = &self.inward(request)?;
         let Some(terminal) = lock(&self.ptys).remove(&request.terminal_id) else {
             return self.pipes.release(request);
         };
         let _ = lock(&terminal.host).kill();
-        Ok(())
+        Ok(ReleaseTerminalResponse::default())
     }
 
     /// Ends every command still running, on pipes or a PTY: the agent

@@ -17,8 +17,8 @@ use std::time::Duration;
 
 use crate::error::RpcError;
 use crate::schema::{
-    CreateTerminalRequest, CreateTerminalResponse, TerminalExitStatus, TerminalId,
-    TerminalOutputResponse, TerminalRequest,
+    CreateTerminalRequest, CreateTerminalResponse, KillTerminalResponse, ReleaseTerminalResponse,
+    TerminalExitStatus, TerminalId, TerminalOutputResponse, TerminalRequest,
 };
 use crate::workspace::Workspace;
 
@@ -189,20 +189,20 @@ impl Terminals {
     }
 
     /// `terminal/kill`: stops the command; the terminal stays readable.
-    pub fn kill(&self, request: &TerminalRequest) -> Result<(), RpcError> {
+    pub fn kill(&self, request: &TerminalRequest) -> Result<KillTerminalResponse, RpcError> {
         let terminal = self.get(&request.terminal_id)?;
         let _ = lock(&terminal.child).kill();
-        Ok(())
+        Ok(KillTerminalResponse::default())
     }
 
     /// `terminal/release`: stops the command if it still runs and forgets
     /// the terminal.
-    pub fn release(&self, request: &TerminalRequest) -> Result<(), RpcError> {
+    pub fn release(&self, request: &TerminalRequest) -> Result<ReleaseTerminalResponse, RpcError> {
         let terminal = lock(&self.terminals)
             .remove(&request.terminal_id)
             .ok_or_else(|| RpcError::not_found(format!("no terminal {}", request.terminal_id)))?;
         let _ = lock(&terminal.child).kill();
-        Ok(())
+        Ok(ReleaseTerminalResponse::default())
     }
 
     /// Stops every command still running, as for an agent that has gone:

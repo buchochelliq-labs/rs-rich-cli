@@ -183,7 +183,7 @@ fn file_reads_and_writes_stay_in_the_workspace() {
     let capabilities = ClientCapabilities::none()
         .read_files(true)
         .write_files(true);
-    init(&agent, capabilities);
+    init(&agent, capabilities.clone());
     assert_eq!(agent.client_capabilities(), capabilities);
     let session = agent.new_session(NewSessionRequest::new(&dir)).unwrap();
     let done = agent
@@ -554,7 +554,7 @@ fn a_control_call_times_out_but_a_prompt_waits() {
     }
     let errors = recorder.errors.lock().unwrap();
     assert!(
-        errors.iter().any(|e| e.contains("unknown request")),
+        errors.iter().any(|e| e.contains("no longer waited for")),
         "{errors:?}"
     );
 }

@@ -62,6 +62,7 @@ impl Client for Cli {
 
     fn request_permission(
         &self,
+        _cx: &RequestContext,
         request: RequestPermissionRequest,
     ) -> Result<RequestPermissionResponse, RpcError> {
         println!(
@@ -97,6 +98,7 @@ impl Client for Cli {
 
     fn read_text_file(
         &self,
+        _cx: &RequestContext,
         request: ReadTextFileRequest,
     ) -> Result<ReadTextFileResponse, RpcError> {
         println!("\n[read] {}", request.path.display());
@@ -107,7 +109,7 @@ impl Client for Cli {
         eprintln!("\x1b[2m[agent] {line}\x1b[0m");
     }
 
-    fn protocol_error(&self, error: &Error) {
+    fn protocol_error(&self, error: &ProtocolError) {
         eprintln!("[protocol] {error}");
     }
 }
