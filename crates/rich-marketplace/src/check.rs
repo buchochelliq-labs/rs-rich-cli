@@ -203,7 +203,9 @@ pub fn check_pack_json(bytes: &[u8], id: &str, version: &str) -> Result<(), Chec
     let value = parse_json(&text)
         .map_err(|e| CheckError::pack(format!("pack.json: {}", e.message), e.source))?;
     let field = |key: &str| value.get(key);
-    if field("schema_version").and_then(Value::as_u64) != Some(crate::resolve::MICRO_SCHEMA_VERSION)
+    if !field("schema_version")
+        .and_then(Value::as_u64)
+        .is_some_and(|version| crate::resolve::MICRO_SCHEMA_VERSIONS.contains(&version))
     {
         return Err(pack(
             "pack.json: unsupported or missing schema_version".into(),

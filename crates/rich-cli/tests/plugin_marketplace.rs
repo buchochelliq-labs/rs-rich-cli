@@ -1416,7 +1416,7 @@ fn publish_writes_a_listing_the_marketplace_accepts() {
     assert_code(&out, 4);
 }
 
-/// rs-rich-marketplace restates micro's pack schema so it need not build
+/// rs-rich-marketplace restates micro's pack schemas so it need not build
 /// rs-rich-micro; the two must agree.
 #[cfg(feature = "art")]
 #[test]
@@ -1424,6 +1424,10 @@ fn the_marketplace_reads_the_micro_pack_schema_micro_writes() {
     assert_eq!(
         rich_micro::package::SCHEMA_VERSION,
         rich_marketplace::MICRO_SCHEMA_VERSION
+    );
+    assert_eq!(
+        rich_micro::package::SCHEMA_VERSIONS,
+        rich_marketplace::MICRO_SCHEMA_VERSIONS
     );
 }
 

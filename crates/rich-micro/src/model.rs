@@ -350,6 +350,7 @@ pub struct MicroAsset {
     version: Option<String>,
     license: Option<String>,
     author: Option<String>,
+    ignored_keys: Vec<String>,
 }
 
 impl MicroAsset {
@@ -370,6 +371,7 @@ impl MicroAsset {
             version: None,
             license: None,
             author: None,
+            ignored_keys: Vec::new(),
         })
     }
 
@@ -529,6 +531,19 @@ impl MicroAsset {
     /// Its author, if its package states one.
     pub fn author(&self) -> Option<&str> {
         self.author.as_deref()
+    }
+
+    /// Keys of its package's manifest this release does not know, and
+    /// ignored: a newer writer's optional keys, or a typo. A key inside
+    /// `fallback` is written `fallback.KEY`. Empty for an asset built in
+    /// code.
+    pub fn ignored_keys(&self) -> &[String] {
+        &self.ignored_keys
+    }
+
+    pub(crate) fn with_ignored_keys(mut self, keys: Vec<String>) -> Self {
+        self.ignored_keys = keys;
+        self
     }
 
     /// Read one of this asset's images from its package, under `limits`.

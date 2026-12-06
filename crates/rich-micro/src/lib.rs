@@ -81,7 +81,7 @@ pub use model::{
 };
 pub use name::is_valid_name;
 pub use package::{Limits, Pack};
-pub use registry::{Collision, LoadReport, MicroRegistry, MicroRoots, Rejected};
+pub use registry::{Collision, LoadReport, LoadWarning, MicroRegistry, MicroRoots, Rejected};
 pub use render::{
     FallbackPreference, FallbackRenderer, MICRO_META_KEY, MicroMeta, MicroRenderer, MicroView,
     PAD_CELL, Placement, fallback_cells, fallback_row, placeholder,

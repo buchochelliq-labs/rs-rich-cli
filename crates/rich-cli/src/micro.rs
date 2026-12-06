@@ -580,7 +580,22 @@ fn load_registry(roots: &MicroRoots, notes: bool) -> (MicroRegistry, rich_micro:
     (registry, report)
 }
 
+/// A package or pack's keys this release ignored, so an author's typo is
+/// seen.
+fn ignored_keys_note(path: &Path, asset: Option<&str>, keys: &[String]) -> String {
+    let warning = rich_micro::LoadWarning {
+        layer: Layer::User,
+        path: path.to_path_buf(),
+        asset: asset.map(str::to_string),
+        keys: keys.to_vec(),
+    };
+    format!("rich: warning: micro package {warning}")
+}
+
 fn warn(report: &rich_micro::LoadReport) {
+    for warning in &report.warnings {
+        note(&format!("rich: warning: micro package {warning}"));
+    }
     for rejected in &report.rejected {
         let package = rejected
             .package
@@ -1178,6 +1193,9 @@ fn add(context: &Context, request: &Request) -> Result<(), Failure> {
         },
         &Limits::default(),
     );
+    if !context.json && !asset.ignored_keys().is_empty() {
+        note(&ignored_keys_note(&source, None, asset.ignored_keys()));
+    }
     if let Some(existing) = registry.get(layer, asset.name()) {
         return Err(usage(format!(
             "{} is already in the {layer} layer ({}); remove it first",
@@ -1330,6 +1348,18 @@ fn install(context: &Context, request: &Request) -> Result<(), Failure> {
     if let Err(error) = micro_package::load_pack(&dest, layer, &Limits::default()) {
         let _ = delete(&dest);
         return Err(data(error));
+    }
+    if !context.json {
+        if !pack.ignored_keys.is_empty() {
+            note(&ignored_keys_note(&source, None, &pack.ignored_keys));
+        }
+        for asset in pack.assets.iter().filter(|a| !a.ignored_keys().is_empty()) {
+            note(&ignored_keys_note(
+                &source,
+                Some(asset.name()),
+                asset.ignored_keys(),
+            ));
+        }
     }
     for (package, error) in &pack.rejected {
         if !context.json {

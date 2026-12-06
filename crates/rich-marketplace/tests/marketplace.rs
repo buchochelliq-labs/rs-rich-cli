@@ -857,3 +857,25 @@ fn the_hash_check_runs_behind_any_transport_and_checker() {
             .unwrap();
     }
 }
+
+#[test]
+fn a_micro_pack_is_compatible_within_the_host_schema_range() {
+    let market = Marketplace::build();
+    let index = verified(&market);
+    let listing = index
+        .read_listing("status", market.listing("status"))
+        .unwrap();
+    // The status pack requires schema 1.
+    assert!(resolve(&listing, &host(), &Request::Newest).is_ok());
+    // A host that reads schemas 1 and 2 still takes it.
+    let both = host().micro_schemas(1..=2);
+    assert_eq!(both.micro_schema, 2);
+    assert!(resolve(&listing, &both, &Request::Newest).is_ok());
+    // A host that reads only schema 2 does not.
+    let newer = host().micro_schemas(2..=2);
+    assert!(resolve(&listing, &newer, &Request::Newest).is_err());
+    assert_eq!(
+        rich_marketplace::MICRO_SCHEMA_VERSIONS,
+        1..=rich_marketplace::MICRO_SCHEMA_VERSION
+    );
+}

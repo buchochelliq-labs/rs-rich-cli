@@ -1,6 +1,7 @@
 //! Errors.
 
 use std::fmt;
+use std::ops::RangeInclusive;
 
 /// Why an asset, a package or a lookup was rejected. Messages name the
 /// offending value and, where it helps, what would be accepted.
@@ -18,6 +19,22 @@ pub enum MicroError {
     InvalidFallback(String),
     /// A malformed or unsupported manifest or pack file.
     Manifest(String),
+    /// A manifest or pack index whose `schema_version` this release does
+    /// not read: written for a newer reader (or an older one this release
+    /// no longer reads).
+    UnsupportedSchema {
+        /// The file, as it is named in messages.
+        file: String,
+        /// The `schema_version` it states.
+        found: u64,
+        /// The schema versions this release reads
+        /// ([`SCHEMA_VERSIONS`](crate::package::SCHEMA_VERSIONS)).
+        supported: RangeInclusive<u64>,
+    },
+    /// A value of a known key that this release does not know (a `kind`,
+    /// or a `size` beyond 4×2): the package needs a newer reader. Only that
+    /// package is refused; a pack still loads its others.
+    NeedsNewerReader(String),
     /// A package that breaks a hard limit (sizes, dimensions, frames).
     Limit(String),
     /// A path that escapes the package: absolute, `..`, or a link out of it.
@@ -46,6 +63,31 @@ impl fmt::Display for MicroError {
             | MicroError::UnsafePath(message)
             | MicroError::Image(message)
             | MicroError::Io(message) => f.write_str(message),
+            MicroError::UnsupportedSchema {
+                file,
+                found,
+                supported,
+            } => {
+                write!(f, "{file}: schema_version {found} needs ")?;
+                if found > supported.end() {
+                    f.write_str("a newer reader")?;
+                } else {
+                    f.write_str("an older reader")?;
+                }
+                if supported.start() == supported.end() {
+                    write!(f, "; this release reads {}", supported.start())
+                } else {
+                    write!(
+                        f,
+                        "; this release reads {} to {}",
+                        supported.start(),
+                        supported.end()
+                    )
+                }
+            }
+            MicroError::NeedsNewerReader(message) => {
+                write!(f, "{message}; the package needs a newer reader")
+            }
             MicroError::UnknownAsset(name) => write!(f, "unknown micro asset {name:?}"),
         }
     }

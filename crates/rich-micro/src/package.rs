@@ -28,6 +28,15 @@
 //!   "packages": ["success", "warning.richmicro"] }
 //! ```
 //!
+//! The format, and what 1.x promises about it, is written down in
+//! [`docs/formats/richmicro.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/formats/richmicro.md).
+//! In short: a reader reads the schemas in [`SCHEMA_VERSIONS`]; within a
+//! schema it ignores keys it does not know (and reports them:
+//! [`MicroAsset::ignored_keys`](crate::MicroAsset::ignored_keys),
+//! [`Pack::ignored_keys`]), and refuses only the one package whose known key
+//! holds a value it does not know ([`MicroError::NeedsNewerReader`]).
+//! `frames` gives its still images no times: see the format page.
+//!
 //! Everything is untrusted input. Hard [`Limits`] bound the archive, every
 //! file, the manifest, the entry count, pixel dimensions, frame counts and
 //! the bytes an asset takes decoded; images are checked by their headers,
@@ -45,8 +54,8 @@ use serde_json::{Map, Value};
 use crate::error::MicroError;
 use crate::image::sniff;
 use crate::model::{
-    AssetKind, CellSize, ImageFormat, ImageRef, Layer, MicroAsset, Origin, PackageLocation,
-    Variants,
+    AssetKind, CellSize, ImageFormat, ImageRef, Layer, MAX_COLS, MAX_ROWS, MicroAsset, Origin,
+    PackageLocation, Variants,
 };
 use crate::name::check_name;
 
@@ -54,8 +63,22 @@ use crate::name::check_name;
 pub const MANIFEST: &str = "manifest.json";
 /// A pack's index file name.
 pub const PACK_INDEX: &str = "pack.json";
-/// The only manifest and pack schema this release reads.
+/// The schema [`create`](crate::create) writes: the lowest that expresses
+/// a package. Within a schema, a newer writer only adds optional keys,
+/// which a reader of that schema ignores (and reports).
 pub const SCHEMA_VERSION: u64 = 1;
+
+/// The `schema_version`s this release reads, for `manifest.json` and
+/// `pack.json` alike (one shared number). A package or pack outside it is
+/// refused with [`MicroError::UnsupportedSchema`]. A 1.x reader reads
+/// schema 1 for the life of the major; schema 2 exists only for a change an
+/// older reader must not ignore.
+pub const SCHEMA_VERSIONS: std::ops::RangeInclusive<u64> = 1..=1;
+
+/// Whether this release reads `schema_version` `version`.
+pub fn reads_schema(version: u64) -> bool {
+    SCHEMA_VERSIONS.contains(&version)
+}
 
 /// Hard limits on untrusted packages. The defaults suit emoji-sized assets
 /// with generous headroom; anything beyond them is refused, not truncated.
@@ -87,7 +110,7 @@ impl Default for Limits {
             max_archive_bytes: 8 << 20,
             max_file_bytes: 2 << 20,
             max_manifest_bytes: 64 << 10,
-            max_entries: 512,
+            max_entries: 4096,
             max_total_bytes: 16 << 20,
             max_dimension: 256,
             max_frames: 240,
@@ -109,6 +132,9 @@ pub struct Pack {
     pub assets: Vec<MicroAsset>,
     /// `(package path within the pack, why it was rejected)`.
     pub rejected: Vec<(String, MicroError)>,
+    /// Keys of `pack.json` this release does not know, and ignored: a newer
+    /// writer's optional keys, or a typo.
+    pub ignored_keys: Vec<String>,
 }
 
 /// What a path held: one package or a pack.
@@ -432,9 +458,19 @@ fn parse_json(bytes: &[u8], what: &str) -> Result<Map<String, Value>, MicroError
 
 fn check_schema(map: &Map<String, Value>, what: &str) -> Result<(), MicroError> {
     match map.get("schema_version") {
-        Some(Value::Number(n)) if n.as_u64() == Some(SCHEMA_VERSION) => Ok(()),
+        Some(Value::Number(n)) => match n.as_u64() {
+            Some(version) if reads_schema(version) => Ok(()),
+            Some(version) => Err(MicroError::UnsupportedSchema {
+                file: what.to_string(),
+                found: version,
+                supported: SCHEMA_VERSIONS,
+            }),
+            None => Err(MicroError::Manifest(format!(
+                "{what}: unsupported schema_version {n}: it is a whole number"
+            ))),
+        },
         Some(other) => Err(MicroError::Manifest(format!(
-            "{what}: unsupported schema_version {other}; this release reads {SCHEMA_VERSION}"
+            "{what}: unsupported schema_version {other}: it is a whole number"
         ))),
         None => Err(MicroError::Manifest(format!(
             "{what}: missing schema_version"
@@ -442,13 +478,14 @@ fn check_schema(map: &Map<String, Value>, what: &str) -> Result<(), MicroError> 
     }
 }
 
-fn check_keys(map: &Map<String, Value>, allowed: &[&str], what: &str) -> Result<(), MicroError> {
-    match map.keys().find(|key| !allowed.contains(&key.as_str())) {
-        Some(key) => Err(MicroError::Manifest(format!(
-            "{what}: unknown field {key:?}"
-        ))),
-        None => Ok(()),
-    }
+/// The keys of `map` not in `known`, prefixed with `prefix`: within a
+/// schema they are ignored, so a newer writer's optional keys do not refuse
+/// the package, and reported, so a typo is seen.
+fn unknown_keys(map: &Map<String, Value>, known: &[&str], prefix: &str) -> Vec<String> {
+    map.keys()
+        .filter(|key| !known.contains(&key.as_str()))
+        .map(|key| format!("{prefix}{key}"))
+        .collect()
 }
 
 fn string<'a>(
@@ -504,11 +541,36 @@ fn strings(map: &Map<String, Value>, key: &str, what: &str) -> Result<Vec<String
     }
 }
 
+/// A size of `cols × rows`, both at least 1, beyond [`MAX_COLS`] ×
+/// [`MAX_ROWS`]: well formed, but for a newer reader.
+fn newer_size(what: &str, cols: u64, rows: u64) -> Option<MicroError> {
+    let beyond = cols > u64::from(MAX_COLS) || rows > u64::from(MAX_ROWS);
+    (cols >= 1 && rows >= 1 && beyond).then(|| {
+        MicroError::NeedsNewerReader(format!(
+            "{what}: size {cols}x{rows} is larger than this release's {MAX_COLS}x{MAX_ROWS}"
+        ))
+    })
+}
+
 fn size(map: &Map<String, Value>, what: &str) -> Result<CellSize, MicroError> {
     let in_manifest = |e: MicroError| MicroError::InvalidSize(format!("{what}: {e}"));
     match map.get("size") {
         None | Some(Value::Null) => Ok(CellSize::default()),
-        Some(Value::String(s)) => s.parse().map_err(in_manifest),
+        Some(Value::String(s)) => {
+            // `COLSxROWS` with one to three digits each, as the parser reads it.
+            let digits = |part: &str| {
+                (!part.is_empty() && part.len() <= 3 && part.bytes().all(|b| b.is_ascii_digit()))
+                    .then(|| part.parse::<u64>().ok())
+                    .flatten()
+            };
+            if let Some((cols, rows)) = s.split_once(['x', 'X'])
+                && let (Some(cols), Some(rows)) = (digits(cols), digits(rows))
+                && let Some(newer) = newer_size(what, cols, rows)
+            {
+                return Err(newer);
+            }
+            s.parse().map_err(in_manifest)
+        }
         Some(Value::Object(size)) => {
             let get = |key: &str| match size.get(key) {
                 Some(Value::Number(n)) => n
@@ -522,7 +584,11 @@ fn size(map: &Map<String, Value>, what: &str) -> Result<CellSize, MicroError> {
                     "{what}: size.{key} must be a number"
                 ))),
             };
-            CellSize::new(get("cols")?, get("rows")?).map_err(in_manifest)
+            let (cols, rows) = (get("cols")?, get("rows")?);
+            if let Some(newer) = newer_size(what, u64::from(cols), u64::from(rows)) {
+                return Err(newer);
+            }
+            CellSize::new(cols, rows).map_err(in_manifest)
         }
         Some(_) => Err(MicroError::InvalidSize(format!(
             "{what}: size must be \"COLSxROWS\" or {{\"cols\": …, \"rows\": …}}"
@@ -558,7 +624,7 @@ fn read_package(
     let bytes = source.read(&manifest_path, limits.max_manifest_bytes, limits)?;
     let map = parse_json(&bytes, &what)?;
     check_schema(&map, &what)?;
-    check_keys(&map, MANIFEST_KEYS, &what)?;
+    let mut ignored = unknown_keys(&map, MANIFEST_KEYS, "");
 
     let name = required(&map, "name", &what)?;
     let alt = required(&map, "alt", &what)?;
@@ -573,7 +639,7 @@ fn read_package(
     match map.get("fallback") {
         None | Some(Value::Null) => {}
         Some(Value::Object(fallback)) => {
-            check_keys(fallback, &["emoji", "text"], &format!("{what}: fallback"))?;
+            ignored.extend(unknown_keys(fallback, &["emoji", "text"], "fallback."));
             if let Some(emoji) = string(fallback, "emoji", &what)? {
                 asset = asset.with_emoji(emoji).map_err(in_manifest)?;
             }
@@ -680,12 +746,17 @@ fn read_package(
     }
 
     let kind = match string(&map, "kind", &what)? {
-        Some(kind) => kind.parse().map_err(in_manifest)?,
+        Some(kind) => kind.parse().map_err(|_| {
+            MicroError::NeedsNewerReader(format!(
+                "{what}: kind {kind:?} is not \"static\" or \"animated\""
+            ))
+        })?,
         None if variants.animation.is_some() || !variants.frames.is_empty() => AssetKind::Animated,
         None => AssetKind::Static,
     };
     let asset = asset
         .with_kind(kind)
+        .with_ignored_keys(ignored)
         .with_variants(variants)
         .with_origin(Origin {
             location: Some(source.location(prefix)),
@@ -716,7 +787,7 @@ fn read_pack(
     let bytes = source.read(PACK_INDEX, limits.max_manifest_bytes, limits)?;
     let map = parse_json(&bytes, &what)?;
     check_schema(&map, &what)?;
-    check_keys(&map, PACK_KEYS, &what)?;
+    let ignored_keys = unknown_keys(&map, PACK_KEYS, "");
     let name = required(&map, "name", &what)?;
     check_name(name)?;
     for key in ["description", "license", "author"] {
@@ -734,6 +805,7 @@ fn read_pack(
         version: plain(&map, "version", &what)?.map(str::to_string),
         assets: Vec::new(),
         rejected: Vec::new(),
+        ignored_keys,
     };
     for package in packages {
         let origin = Origin {

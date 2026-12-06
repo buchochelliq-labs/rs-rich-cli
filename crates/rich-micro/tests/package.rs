@@ -84,7 +84,11 @@ fn malformed_manifests() {
     let cases: Vec<(serde_json::Value, &str)> = vec![
         (
             with("schema_version", json!(2)),
-            "unsupported schema_version 2",
+            "schema_version 2 needs a newer reader; this release reads 1",
+        ),
+        (
+            with("schema_version", json!(0)),
+            "schema_version 0 needs an older reader",
         ),
         (
             with("schema_version", json!("1")),
@@ -96,14 +100,15 @@ fn malformed_manifests() {
         (with("name", json!("Bad Name")), "invalid micro asset name"),
         (
             with("size", json!("2x3")),
-            "at most 4 columns and 2 rows (4x2)",
+            "size 2x3 is larger than this release's 4x2; the package needs a newer reader",
         ),
         (
             with("size", json!({"cols": 2, "rows": 3})),
-            "at most 4 columns and 2 rows (4x2)",
+            "needs a newer reader",
         ),
-        (with("size", json!("5x2")), "at most 4 columns and 2 rows"),
-        (with("size", json!("9x1")), "at most 4 columns"),
+        (with("size", json!("5x2")), "needs a newer reader"),
+        (with("size", json!("9x1")), "needs a newer reader"),
+        (with("size", json!("9999x1")), "write columns x rows"),
         (with("size", json!("2x0")), "at least 1"),
         (with("size", json!(2)), "size must be"),
         (
@@ -112,15 +117,13 @@ fn malformed_manifests() {
         ),
         (with("fallback", json!({"text": "a b"})), "whitespace"),
         (
-            with("fallback", json!({"glyph": "x"})),
-            "unknown field \"glyph\"",
+            with("kind", json!("moving")),
+            "kind \"moving\" is not \"static\" or \"animated\"; the package needs a newer reader",
         ),
-        (with("kind", json!("moving")), "unknown kind"),
         (
             with("kind", json!("animated")),
             "animated but has no animation",
         ),
-        (with("colour", json!("red")), "unknown field \"colour\""),
         (with("aliases", json!("ok")), "list of strings"),
         (without("static"), "missing \"static\""),
         (
@@ -141,6 +144,71 @@ fn malformed_manifests() {
     assert!(error.to_string().contains("invalid JSON"), "{error}");
     std::fs::write(dir.path().join("manifest.json"), "[1]").unwrap();
     assert!(load_package(dir.path(), Layer::User, &limits()).is_err());
+}
+
+#[test]
+fn unknown_keys_are_ignored_and_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut m = manifest("ok");
+    m["colour"] = json!("red");
+    m["frame_ms"] = json!(80);
+    m["fallback"]["glyph"] = json!("x");
+    package_dir(dir.path(), &m, &[("static.png", png(16, 16))]);
+    let asset = load_package(dir.path(), Layer::User, &limits()).unwrap();
+    assert_eq!(
+        asset.ignored_keys(),
+        ["colour", "frame_ms", "fallback.glyph"]
+    );
+    // A pack's unknown keys too.
+    let pack = tempfile::tempdir().unwrap();
+    simple_package(&pack.path().join("a"), "a");
+    std::fs::write(
+        pack.path().join("pack.json"),
+        serde_json::to_vec(&json!({
+            "schema_version": 1, "name": "p", "packages": ["a"], "homepage": "x"
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let loaded = load_pack(pack.path(), Layer::User, &limits()).unwrap();
+    assert_eq!(loaded.ignored_keys, ["homepage"]);
+    assert_eq!(loaded.assets.len(), 1);
+}
+
+#[test]
+fn a_newer_value_refuses_only_its_package() {
+    let pack = tempfile::tempdir().unwrap();
+    simple_package(&pack.path().join("a"), "a");
+    let mut newer = manifest("b");
+    newer["kind"] = json!("vector");
+    package_dir(
+        &pack.path().join("b"),
+        &newer,
+        &[("static.png", png(16, 16))],
+    );
+    std::fs::write(
+        pack.path().join("pack.json"),
+        serde_json::to_vec(&json!({"schema_version": 1, "name": "p", "packages": ["a", "b"]}))
+            .unwrap(),
+    )
+    .unwrap();
+    let loaded = load_pack(pack.path(), Layer::User, &limits()).unwrap();
+    assert_eq!(loaded.assets.len(), 1);
+    assert_eq!(loaded.rejected.len(), 1);
+    assert!(matches!(
+        loaded.rejected[0].1,
+        MicroError::NeedsNewerReader(_)
+    ));
+    // A pack index of a newer schema refuses the pack.
+    std::fs::write(
+        pack.path().join("pack.json"),
+        serde_json::to_vec(&json!({"schema_version": 2, "name": "p", "packages": ["a"]})).unwrap(),
+    )
+    .unwrap();
+    assert!(matches!(
+        load_pack(pack.path(), Layer::User, &limits()),
+        Err(MicroError::UnsupportedSchema { found: 2, .. })
+    ));
 }
 
 #[test]

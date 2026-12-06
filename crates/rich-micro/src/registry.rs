@@ -106,6 +106,40 @@ pub struct Collision {
     pub dropped: String,
 }
 
+/// Keys a package's manifest or a pack's `pack.json` held that this
+/// release does not know, and ignored (a newer writer's optional keys, or a
+/// typo). The package loaded.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LoadWarning {
+    /// The layer it loaded into.
+    pub layer: Layer,
+    /// The package or pack.
+    pub path: PathBuf,
+    /// The asset whose manifest held them, for a package in a pack; `None`
+    /// for the pack's own `pack.json`, or a package on its own.
+    pub asset: Option<String>,
+    /// The keys, as written (`fallback.KEY` inside `fallback`).
+    pub keys: Vec<String>,
+}
+
+impl std::fmt::Display for LoadWarning {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let path = self.path.display().to_string();
+        let asset = self
+            .asset
+            .as_deref()
+            .map(|asset| format!(" ({asset})"))
+            .unwrap_or_default();
+        let keys: Vec<String> = self.keys.iter().map(|key| format!("{key:?}")).collect();
+        let text = format!(
+            "{path}{asset}: ignored keys this release does not read: {}",
+            keys.join(", ")
+        );
+        // File names and keys are untrusted: their controls are shown.
+        f.write_str(&rich_ext::sanitize::sanitize_terminal_controls(&text))
+    }
+}
+
 /// What loading reported. Loading never fails as a whole: a bad package is
 /// rejected and the rest still load.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -114,6 +148,8 @@ pub struct LoadReport {
     pub rejected: Vec<Rejected>,
     /// The names claimed twice within a layer.
     pub collisions: Vec<Collision>,
+    /// Packages and packs that loaded with keys this release ignored.
+    pub warnings: Vec<LoadWarning>,
     /// A project directory that exists but was not loaded, because the
     /// project is not trusted.
     pub untrusted_project: Option<PathBuf>,
@@ -181,19 +217,7 @@ impl MicroRegistry {
         {
             let path = PathBuf::from(format!("builtin:{pack}"));
             match loaded {
-                Ok(pack) => {
-                    for asset in pack.assets {
-                        report.collisions.extend(self.insert(Layer::BuiltIn, asset));
-                    }
-                    for (package, error) in pack.rejected {
-                        report.rejected.push(Rejected {
-                            layer: Layer::BuiltIn,
-                            path: path.clone(),
-                            package: Some(package),
-                            error,
-                        });
-                    }
-                }
+                Ok(pack) => self.add_loaded(Layer::BuiltIn, &path, Loaded::Pack(pack), report),
                 Err(error) => report.rejected.push(Rejected {
                     layer: Layer::BuiltIn,
                     path,
@@ -269,28 +293,60 @@ impl MicroRegistry {
         paths.sort();
         for path in paths {
             match package::load(&path, layer, limits) {
-                Ok(Loaded::Package(asset)) => {
-                    report.collisions.extend(self.insert(layer, *asset));
-                }
-                Ok(Loaded::Pack(pack)) => {
-                    for asset in pack.assets {
-                        report.collisions.extend(self.insert(layer, asset));
-                    }
-                    for (package, error) in pack.rejected {
-                        report.rejected.push(Rejected {
-                            layer,
-                            path: path.clone(),
-                            package: Some(package),
-                            error,
-                        });
-                    }
-                }
+                Ok(loaded) => self.add_loaded(layer, &path, loaded, report),
                 Err(error) => report.rejected.push(Rejected {
                     layer,
                     path,
                     package: None,
                     error,
                 }),
+            }
+        }
+    }
+
+    /// Add a loaded package or pack at `path` to `layer`, reporting what it
+    /// rejected, ignored or lost to an earlier claim.
+    fn add_loaded(&mut self, layer: Layer, path: &Path, loaded: Loaded, report: &mut LoadReport) {
+        match loaded {
+            Loaded::Package(asset) => {
+                if !asset.ignored_keys().is_empty() {
+                    report.warnings.push(LoadWarning {
+                        layer,
+                        path: path.to_path_buf(),
+                        asset: None,
+                        keys: asset.ignored_keys().to_vec(),
+                    });
+                }
+                report.collisions.extend(self.insert(layer, *asset));
+            }
+            Loaded::Pack(pack) => {
+                if !pack.ignored_keys.is_empty() {
+                    report.warnings.push(LoadWarning {
+                        layer,
+                        path: path.to_path_buf(),
+                        asset: None,
+                        keys: pack.ignored_keys,
+                    });
+                }
+                for asset in pack.assets {
+                    if !asset.ignored_keys().is_empty() {
+                        report.warnings.push(LoadWarning {
+                            layer,
+                            path: path.to_path_buf(),
+                            asset: Some(asset.name().to_string()),
+                            keys: asset.ignored_keys().to_vec(),
+                        });
+                    }
+                    report.collisions.extend(self.insert(layer, asset));
+                }
+                for (package, error) in pack.rejected {
+                    report.rejected.push(Rejected {
+                        layer,
+                        path: path.to_path_buf(),
+                        package: Some(package),
+                        error,
+                    });
+                }
             }
         }
     }
