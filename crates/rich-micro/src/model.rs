@@ -306,12 +306,24 @@ impl Default for Origin {
 }
 
 impl fmt::Display for Origin {
+    /// The layer, the pack and the package's path, with any control or
+    /// format character in the pack's name or the path made visible.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.layer.as_str())?;
-        if let Some(pack) = &self.pack {
+        f.write_str(&crate::text::shown(&OriginText(self).to_string()))
+    }
+}
+
+/// [`Origin`]'s text before its controls are made visible.
+struct OriginText<'a>(&'a Origin);
+
+impl fmt::Display for OriginText<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let origin = self.0;
+        f.write_str(origin.layer.as_str())?;
+        if let Some(pack) = &origin.pack {
             write!(f, " pack {pack}")?;
         }
-        match &self.location {
+        match &origin.location {
             Some(PackageLocation::Directory(path)) => write!(f, " ({})", path.display()),
             Some(PackageLocation::Archive { path, prefix }) if prefix.is_empty() => {
                 write!(f, " ({})", path.display())
@@ -431,25 +443,23 @@ impl MicroAsset {
         self
     }
 
-    /// Set its version.
-    #[must_use]
-    pub fn with_version(mut self, version: &str) -> Self {
-        self.version = Some(version.to_string());
-        self
+    /// Set its version: plain text, as a package's must be (no control or
+    /// format characters).
+    pub fn with_version(mut self, version: &str) -> Result<Self, MicroError> {
+        self.version = Some(check_plain("version", version)?);
+        Ok(self)
     }
 
-    /// Set its licence.
-    #[must_use]
-    pub fn with_license(mut self, license: &str) -> Self {
-        self.license = Some(license.to_string());
-        self
+    /// Set its licence: plain text, as a package's must be.
+    pub fn with_license(mut self, license: &str) -> Result<Self, MicroError> {
+        self.license = Some(check_plain("license", license)?);
+        Ok(self)
     }
 
-    /// Set its author.
-    #[must_use]
-    pub fn with_author(mut self, author: &str) -> Self {
-        self.author = Some(author.to_string());
-        self
+    /// Set its author: plain text, as a package's must be.
+    pub fn with_author(mut self, author: &str) -> Result<Self, MicroError> {
+        self.author = Some(check_plain("author", author)?);
+        Ok(self)
     }
 
     /// Check what the builder methods cannot check one at a time: an animated
@@ -578,6 +588,18 @@ impl MicroAsset {
     }
 }
 
+/// `value` for the free-text field `key`, refused when it holds a control
+/// or format character (see the crate's text rules).
+pub(crate) fn check_plain(key: &str, value: &str) -> Result<String, MicroError> {
+    match crate::text::forbidden(value) {
+        Some(c) => Err(MicroError::Manifest(format!(
+            "the {key} holds a control or format character (U+{:04X})",
+            c as u32
+        ))),
+        None => Ok(value.to_string()),
+    }
+}
+
 fn check_alt(alt: &str) -> Result<(), MicroError> {
     let trimmed = alt.trim();
     if trimmed.is_empty() {
@@ -585,9 +607,10 @@ fn check_alt(alt: &str) -> Result<(), MicroError> {
             "micro asset alt text is required".to_string(),
         ));
     }
-    if trimmed.chars().any(char::is_control) {
+    if let Some(c) = crate::text::forbidden(trimmed) {
         return Err(MicroError::InvalidAlt(format!(
-            "micro asset alt text {trimmed:?} holds control characters"
+            "micro asset alt text {trimmed:?} holds a control or format character (U+{:04X})",
+            c as u32
         )));
     }
     if trimmed.chars().count() > MAX_ALT_CHARS {
@@ -606,12 +629,13 @@ pub(crate) fn check_fallback(value: &str, size: CellSize) -> Result<(), MicroErr
             "micro asset fallback is empty".to_string(),
         ));
     }
-    if value
-        .chars()
-        .any(|c| c.is_whitespace() || c.is_control() || crate::render::is_sentinel(c))
+    if crate::text::forbidden(value).is_some()
+        || value
+            .chars()
+            .any(|c| c.is_whitespace() || crate::render::is_sentinel(c))
     {
         return Err(MicroError::InvalidFallback(format!(
-            "micro asset fallback {value:?} holds whitespace or control characters"
+            "micro asset fallback {value:?} holds whitespace, control or format characters"
         )));
     }
     let width = cell_len(value);

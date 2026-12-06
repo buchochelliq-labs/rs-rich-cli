@@ -66,6 +66,7 @@ pub mod pipeline;
 pub mod registry;
 pub mod render;
 pub mod rows;
+mod text;
 
 pub use api::{MicroAssetRef, MicroExt, MicroPlugin};
 pub use cache::{ImageCache, Prepared};

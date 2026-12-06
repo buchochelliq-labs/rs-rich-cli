@@ -119,19 +119,14 @@ impl PackageSpec {
         for alias in &self.aliases {
             asset = asset.with_alias(alias)?;
         }
-        for (key, value) in [
-            ("version", &self.version),
-            ("license", &self.license),
-            ("author", &self.author),
-        ] {
-            if value
-                .as_deref()
-                .is_some_and(|value| value.chars().any(char::is_control))
-            {
-                return Err(MicroError::Manifest(format!(
-                    "the {key} holds control characters"
-                )));
-            }
+        if let Some(version) = &self.version {
+            asset = asset.with_version(version)?;
+        }
+        if let Some(license) = &self.license {
+            asset = asset.with_license(license)?;
+        }
+        if let Some(author) = &self.author {
+            asset.with_author(author)?;
         }
         Ok(())
     }

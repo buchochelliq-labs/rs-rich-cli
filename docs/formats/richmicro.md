@@ -169,7 +169,7 @@ Packages are refused, not truncated, when they break a limit
 | `max_file_bytes` | 2 MiB | any one file, uncompressed |
 | `max_manifest_bytes` | 64 KiB | `manifest.json` and `pack.json` |
 | `max_entries` | 4,096 | entries in one archive |
-| `max_total_bytes` | 16 MiB | bytes read from one archive or one package directory in total |
+| `max_total_bytes` | 16 MiB | bytes read from one archive or one directory (a package's or a pack's) in total |
 | `max_dimension` | 256 px | width or height of any image |
 | `max_frames` | 240 | frames in one asset: its animation's and its sequence's, less one |
 | `max_decoded_bytes` | 32 MiB | what one asset takes decoded (RGBA, every frame at canvas size) |

@@ -124,6 +124,26 @@ def test_project_assets_load_only_when_trusted(tmp_path):
     assert trusted.require("team/star").layer == "project"
 
 
+def test_rejected_shows_control_characters_from_file_names(tmp_path):
+    user = tmp_path / "user"
+    pack = user / "p"
+    good = pack / "good"
+    good.mkdir(parents=True)
+    (good / "static.png").write_bytes((BUILTIN / "fun" / "star" / "static.png").read_bytes())
+    (good / "manifest.json").write_text(
+        json.dumps({"schema_version": 1, "name": "p/good", "alt": "a star", "static": "static.png"})
+    )
+    entry = "bad\x1b]0;title\x07\u202e"
+    (pack / "pack.json").write_text(
+        json.dumps({"schema_version": 1, "name": "p", "packages": ["good", entry]})
+    )
+    registry = micro.MicroRegistry(user=user)
+    assert "p/good" in registry
+    assert registry.rejected
+    for reason in registry.rejected:
+        assert "\x1b" not in reason and "\x07" not in reason and "\u202e" not in reason
+
+
 def test_create_runs_the_pipeline_and_writes_a_package(tmp_path):
     gif = BUILTIN / "fun" / "heart" / "animation.gif"
     dest = tmp_path / "love.richmicro"

@@ -574,3 +574,158 @@ fn a_fifo_in_a_package_is_refused_without_waiting() {
     assert!(made.unwrap().success());
     assert!(load(&archive, Layer::User, &limits()).is_err());
 }
+
+#[test]
+fn text_refuses_format_characters_too() {
+    let image = || vec![("static.png", png(16, 16))];
+    for value in [
+        "a\u{202e}b",
+        "\u{2066}x\u{2069}",
+        "x\u{200b}y",
+        "\u{feff}v",
+        "a\u{61c}",
+    ] {
+        for key in ["version", "license", "author", "alt"] {
+            let mut m = manifest("ok");
+            m[key] = json!(value);
+            let error = rejects(m, &image()).to_string();
+            assert!(
+                error.contains("format character"),
+                "{key}={value:?}: {error}"
+            );
+        }
+        let mut m = manifest("ok");
+        m["fallback"] = json!({"text": format!("o{value}")});
+        let error = rejects(m, &image()).to_string();
+        assert!(error.contains("control or format characters"), "{error}");
+        let mut index = json!({"schema_version": 1, "name": "p", "packages": []});
+        index["description"] = json!(value);
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("pack.json"), index.to_string()).unwrap();
+        assert!(load_pack(dir.path(), Layer::User, &limits()).is_err());
+    }
+    // Emoji keep what they are made of.
+    let mut m = manifest("ok");
+    m["fallback"] = json!({"emoji": "👨\u{200d}👩\u{200d}👧"});
+    rejects_not(m.clone(), &image());
+    m["fallback"] = json!({"emoji": "🏴\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}"});
+    rejects_not(m, &image());
+    // A path naming a format character is unsafe.
+    let mut m = manifest("ok");
+    m["static"] = json!("s\u{202e}gnp.png");
+    assert!(matches!(
+        rejects(m, &[("s\u{202e}gnp.png", png(16, 16))]),
+        MicroError::UnsafePath(_)
+    ));
+}
+
+fn rejects_not(manifest: serde_json::Value, files: &[(&str, Vec<u8>)]) {
+    let dir = tempfile::tempdir().unwrap();
+    package_dir(dir.path(), &manifest, files);
+    load_package(dir.path(), Layer::User, &limits()).unwrap();
+}
+
+#[test]
+fn code_built_assets_follow_the_same_text_rules() {
+    let asset = rich_micro::MicroAsset::new("ok", "alt").unwrap();
+    assert!(asset.clone().with_version("1.0\u{202e}").is_err());
+    assert!(asset.clone().with_license("MIT\u{1b}[2J").is_err());
+    assert!(asset.clone().with_author("a\u{200b}b").is_err());
+    assert_eq!(asset.with_author("Ana").unwrap().author(), Some("Ana"));
+}
+
+#[test]
+fn errors_and_records_show_controls_and_keep_the_raw_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let pack = dir.path().join("p");
+    simple_package(&pack.join("good"), "p/good");
+    let evil = "bad\u{1b}]0;title\u{7}\u{202e}";
+    std::fs::write(
+        pack.join("pack.json"),
+        json!({"schema_version": 1, "name": "p", "packages": ["good", evil]}).to_string(),
+    )
+    .unwrap();
+    let (_, report) = rich_micro::MicroRegistry::load(
+        &rich_micro::MicroRoots {
+            user: Some(dir.path().to_path_buf()),
+            ..rich_micro::MicroRoots::default()
+        },
+        &limits(),
+    );
+    let rejected = &report.rejected[0];
+    // The typed field keeps the entry as it was written.
+    assert_eq!(rejected.package.as_deref(), Some(evil));
+    // Shown, every control and format character is visible.
+    for shown in [rejected.to_string(), rejected.error.to_string()] {
+        assert!(!shown.contains('\u{1b}'), "{shown:?}");
+        assert!(!shown.contains('\u{7}'), "{shown:?}");
+        assert!(!shown.contains('\u{202e}'), "{shown:?}");
+    }
+    assert!(rejected.to_string().contains("\\u{202E}"));
+
+    // An error naming a file shows its name's controls, and keeps the raw
+    // path in its message field.
+    let error = MicroError::Io(format!("{evil}: no such file"));
+    assert!(!error.to_string().contains('\u{1b}'));
+    assert!(matches!(&error, MicroError::Io(raw) if raw.contains('\u{1b}')));
+}
+
+#[test]
+fn directory_packages_and_layers_are_bounded_in_all() {
+    // A directory package's files together, as an archive's are.
+    let dir = tempfile::tempdir().unwrap();
+    let mut m = manifest("ok");
+    let frames: Vec<String> = (0..8).map(|i| format!("f/{i}.png")).collect();
+    m["frames"] = json!(frames);
+    let mut files = vec![("static.png".to_string(), png(16, 16))];
+    for frame in &frames {
+        let mut big = png(16, 16);
+        big.resize(1000, 0);
+        files.push((frame.clone(), big));
+    }
+    let files: Vec<(&str, Vec<u8>)> = files.iter().map(|(n, b)| (n.as_str(), b.clone())).collect();
+    package_dir(dir.path(), &m, &files);
+    let tight = Limits {
+        max_total_bytes: 4000,
+        ..Limits::default()
+    };
+    let error = load_package(dir.path(), Layer::User, &tight).unwrap_err();
+    assert!(
+        error.to_string().contains("more than 4000 bytes"),
+        "{error}"
+    );
+    assert!(load_package(dir.path(), Layer::User, &limits()).is_ok());
+
+    // A layer: at most so many entries, and so many bytes in all.
+    let layer = tempfile::tempdir().unwrap();
+    for i in 0..5 {
+        simple_package(&layer.path().join(format!("p{i}")), &format!("p{i}"));
+    }
+    let few = Limits {
+        max_layer_packages: 3,
+        ..Limits::default()
+    };
+    let mut registry = rich_micro::MicroRegistry::new();
+    let mut report = rich_micro::LoadReport::default();
+    registry.load_dir(Layer::User, layer.path(), &few, &mut report);
+    assert_eq!(registry.layer(Layer::User).count(), 3);
+    assert_eq!(report.rejected.len(), 1);
+    assert!(report.rejected[0].error.to_string().contains("more than 3"));
+
+    let small = Limits {
+        max_layer_bytes: 400,
+        ..Limits::default()
+    };
+    let mut registry = rich_micro::MicroRegistry::new();
+    let mut report = rich_micro::LoadReport::default();
+    registry.load_dir(Layer::User, layer.path(), &small, &mut report);
+    assert!(registry.layer(Layer::User).count() < 5);
+    assert!(
+        report
+            .rejected
+            .iter()
+            .any(|r| r.error.to_string().contains("more than 400 bytes in all")),
+        "{:?}",
+        report.rejected
+    );
+}

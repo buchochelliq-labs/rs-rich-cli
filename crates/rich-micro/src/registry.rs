@@ -92,6 +92,21 @@ pub struct Rejected {
     pub error: MicroError,
 }
 
+impl std::fmt::Display for Rejected {
+    /// `PATH (PACKAGE): ERROR`, with every control and format character in
+    /// the path, the package entry and the error made visible; the fields
+    /// keep the raw values.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let package = self
+            .package
+            .as_deref()
+            .map(|package| format!(" ({package})"))
+            .unwrap_or_default();
+        let text = format!("{}{package}: {}", self.path.display(), self.error);
+        f.write_str(&crate::text::shown(&text))
+    }
+}
+
 /// Two claims on one name within a layer. The first (in file-name order, or
 /// the order of [`MicroRegistry::add`] calls) keeps it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -104,6 +119,18 @@ pub struct Collision {
     pub kept: String,
     /// The claim that lost it.
     pub dropped: String,
+}
+
+impl std::fmt::Display for Collision {
+    /// `NAME in the LAYER layer: kept KEPT, ignored DROPPED`, with every
+    /// control and format character made visible.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let text = format!(
+            "{} in the {} layer: kept {}, ignored {}",
+            self.name, self.layer, self.kept, self.dropped
+        );
+        f.write_str(&crate::text::shown(&text))
+    }
 }
 
 /// Keys a package's manifest or a pack's `pack.json` held that this
@@ -136,7 +163,7 @@ impl std::fmt::Display for LoadWarning {
             keys.join(", ")
         );
         // File names and keys are untrusted: their controls are shown.
-        f.write_str(&rich_ext::sanitize::sanitize_terminal_controls(&text))
+        f.write_str(&crate::text::shown(&text))
     }
 }
 
@@ -162,6 +189,22 @@ struct LayerAssets {
     assets: BTreeMap<String, Arc<MicroAsset>>,
     /// alias -> asset name in this layer.
     aliases: BTreeMap<String, String>,
+}
+
+/// What one layer's loading has used of [`Limits::max_layer_packages`] and
+/// [`Limits::max_layer_bytes`].
+struct LayerLoad {
+    entries: usize,
+    bytes: std::rc::Rc<package::LayerBudget>,
+}
+
+impl LayerLoad {
+    fn new(limits: &Limits) -> Self {
+        LayerLoad {
+            entries: 0,
+            bytes: package::LayerBudget::new(limits),
+        }
+    }
 }
 
 /// Assets by name, in layers. Cheap to clone (assets are shared).
@@ -259,7 +302,23 @@ impl MicroRegistry {
     /// like an archive that is not a regular file (a FIFO, socket or device)
     /// is rejected without being opened. A missing directory is an empty
     /// layer.
+    ///
+    /// At most [`Limits::max_layer_packages`] entries are read, in that
+    /// order, and they may read [`Limits::max_layer_bytes`] in all; the rest
+    /// are reported as one rejection.
     pub fn load_dir(&mut self, layer: Layer, dir: &Path, limits: &Limits, report: &mut LoadReport) {
+        let mut budget = LayerLoad::new(limits);
+        self.load_dir_in(layer, dir, limits, report, &mut budget);
+    }
+
+    fn load_dir_in(
+        &mut self,
+        layer: Layer,
+        dir: &Path,
+        limits: &Limits,
+        report: &mut LoadReport,
+        budget: &mut LayerLoad,
+    ) {
         if layer != Layer::BuiltIn || self.layers[layer.index()].assets.is_empty() {
             self.layers[layer.index()].origin = Some(dir.display().to_string());
         }
@@ -291,8 +350,25 @@ impl MicroRegistry {
             })
             .collect();
         paths.sort();
+        let left = limits.max_layer_packages.saturating_sub(budget.entries);
+        if paths.len() > left {
+            report.rejected.push(Rejected {
+                layer,
+                path: dir.to_path_buf(),
+                package: None,
+                error: MicroError::Limit(format!(
+                    "{}: more than {} packages and packs in the {layer} layer; the last {} \
+                     in file-name order were not loaded",
+                    dir.display(),
+                    limits.max_layer_packages,
+                    paths.len() - left,
+                )),
+            });
+            paths.truncate(left);
+        }
+        budget.entries += paths.len();
         for path in paths {
-            match package::load(&path, layer, limits) {
+            match package::load_in(&path, layer, limits, &budget.bytes) {
                 Ok(loaded) => self.add_loaded(layer, &path, loaded, report),
                 Err(error) => report.rejected.push(Rejected {
                     layer,

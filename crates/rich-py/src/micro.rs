@@ -270,13 +270,16 @@ impl MicroRegistry {
         let mut rejected: Vec<String> = report
             .rejected
             .iter()
-            .map(|r| format!("{}: {}", r.path.display(), r.error))
+            // `Rejected`'s text: file names and pack entries are untrusted,
+            // so their control and format characters are shown, not kept.
+            .map(|r| r.to_string())
             .collect();
-        rejected.extend(
-            report
-                .untrusted_project
-                .map(|dir| format!("{}: not loaded, the project is not trusted", dir.display())),
-        );
+        rejected.extend(report.untrusted_project.map(|dir| {
+            format!(
+                "{}: not loaded, the project is not trusted",
+                rich_ext::sanitize::sanitize_single_line(&dir.display().to_string())
+            )
+        }));
         Ok(MicroRegistry {
             inner: std::sync::RwLock::new(Arc::new(registry)),
             rejected,

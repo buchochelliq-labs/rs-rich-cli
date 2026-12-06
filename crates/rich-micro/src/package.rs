@@ -92,7 +92,8 @@ pub struct Limits {
     pub max_manifest_bytes: u64,
     /// Entries in one archive.
     pub max_entries: usize,
-    /// Bytes read, uncompressed, from one archive in total.
+    /// Bytes read, uncompressed, from one archive or one directory (a
+    /// package's or a pack's) in total.
     pub max_total_bytes: u64,
     /// Width or height of any image, in pixels.
     pub max_dimension: u32,
@@ -102,6 +103,11 @@ pub struct Limits {
     pub max_decoded_bytes: u64,
     /// Packages in one pack.
     pub max_packages: usize,
+    /// Packages and packs read from one layer directory (and, for the user
+    /// layer, the installed packs after it).
+    pub max_layer_packages: usize,
+    /// Bytes read, uncompressed, by every package loaded into one layer.
+    pub max_layer_bytes: u64,
 }
 
 impl Limits {
@@ -139,6 +145,8 @@ impl Default for Limits {
             max_frames: 240,
             max_decoded_bytes: 32 << 20,
             max_packages: 1024,
+            max_layer_packages: 4096,
+            max_layer_bytes: 256 << 20,
         }
     }
 }
@@ -185,9 +193,9 @@ pub fn safe_relative(path: &str) -> Result<String, MicroError> {
         return Err(unsafe_path("backslashes, colons and NULs are not allowed"));
     }
     // Paths are quoted in messages and `rich micro show`: no C0 or C1
-    // control or DEL may reach the terminal through one.
-    if path.chars().any(char::is_control) {
-        return Err(unsafe_path("control characters are not allowed"));
+    // control, DEL or format character (a bidi control) may be in one.
+    if crate::text::forbidden(path).is_some() {
+        return Err(unsafe_path("control and format characters are not allowed"));
     }
     let trimmed = path.strip_suffix('/').unwrap_or(path);
     for segment in trimmed.split('/') {
@@ -247,38 +255,63 @@ fn read_bounded(mut reader: impl Read, limit: u64, what: &str) -> Result<Vec<u8>
     Ok(out)
 }
 
+/// What the packages loaded into one layer have read so far, against
+/// [`Limits::max_layer_bytes`]: shared by every source the layer opens.
+#[derive(Debug)]
+pub(crate) struct LayerBudget {
+    used: Cell<u64>,
+    max: u64,
+}
+
+impl LayerBudget {
+    pub(crate) fn new(limits: &Limits) -> std::rc::Rc<LayerBudget> {
+        std::rc::Rc::new(LayerBudget {
+            used: Cell::new(0),
+            max: limits.max_layer_bytes,
+        })
+    }
+}
+
 /// Where files are read from: a directory, or a checked zip archive.
 enum Source {
     Directory {
         root: PathBuf,
         canonical: PathBuf,
+        /// Bytes read from it so far, against `max_total_bytes`.
+        read_total: Cell<u64>,
+        budget: std::rc::Rc<LayerBudget>,
     },
     Archive {
         path: PathBuf,
         archive: Box<zip::ZipArchive<File>>,
         read_total: Cell<u64>,
+        budget: std::rc::Rc<LayerBudget>,
         /// Every folder an entry is in (`a`, `a/b` for `a/b/c.png`), made
         /// in one pass when the archive is opened.
         folders: std::collections::HashSet<String>,
     },
     /// The compiled-in built-in set ([`crate::builtin`]), under `root`.
-    Embedded {
-        root: String,
-    },
+    Embedded { root: String },
 }
 
 impl Source {
-    fn directory(root: &Path) -> Result<Self, MicroError> {
+    fn directory(root: &Path, budget: &std::rc::Rc<LayerBudget>) -> Result<Self, MicroError> {
         let canonical = root.canonicalize().map_err(|e| io_error(root, e))?;
         Ok(Source::Directory {
             root: root.to_path_buf(),
             canonical,
+            read_total: Cell::new(0),
+            budget: std::rc::Rc::clone(budget),
         })
     }
 
     /// Open an archive and check every entry before reading any: the size,
     /// the count, each name, and no links, encryption or duplicates.
-    fn archive(path: &Path, limits: &Limits) -> Result<Self, MicroError> {
+    fn archive(
+        path: &Path,
+        limits: &Limits,
+        budget: &std::rc::Rc<LayerBudget>,
+    ) -> Result<Self, MicroError> {
         let metadata = std::fs::metadata(path).map_err(|e| io_error(path, e))?;
         if !metadata.is_file() {
             return Err(not_a_file(path));
@@ -347,6 +380,7 @@ impl Source {
             path: path.to_path_buf(),
             archive: Box::new(archive),
             read_total: Cell::new(0),
+            budget: std::rc::Rc::clone(budget),
             folders,
         })
     }
@@ -379,7 +413,13 @@ impl Source {
     fn read(&mut self, relative: &str, limit: u64, limits: &Limits) -> Result<Vec<u8>, MicroError> {
         let shown = self.display(relative);
         match self {
-            Source::Directory { root, canonical } => {
+            Source::Directory {
+                root,
+                canonical,
+                read_total,
+                budget,
+            } => {
+                let left = within_totals(limit, read_total, budget, limits, &shown)?;
                 let path = root.join(relative);
                 let resolved = path.canonicalize().map_err(|e| io_error(&path, e))?;
                 if !resolved.starts_with(&*canonical) {
@@ -403,11 +443,17 @@ impl Source {
                         "{shown} is larger than {limit} bytes"
                     )));
                 }
-                read_bounded(file, limit, &shown)
+                if metadata.len() > left {
+                    return Err(over_totals(read_total, budget, limits, &shown));
+                }
+                let bytes = read_bounded(file, left, &shown)?;
+                spend(read_total, budget, bytes.len());
+                Ok(bytes)
             }
             Source::Archive {
                 archive,
                 read_total,
+                budget,
                 ..
             } => {
                 let entry = archive
@@ -416,18 +462,15 @@ impl Source {
                 if !entry.is_file() {
                     return Err(MicroError::Io(format!("{shown} is not a file")));
                 }
-                let left = limits.max_total_bytes.saturating_sub(read_total.get());
-                let bytes = read_bounded(entry, limit.min(left), &shown).map_err(|e| {
+                let left = within_totals(limit, read_total, budget, limits, &shown)?;
+                let bytes = read_bounded(entry, left, &shown).map_err(|e| {
                     if limit > left {
-                        MicroError::Limit(format!(
-                            "{shown}: the archive holds more than {} bytes uncompressed",
-                            limits.max_total_bytes
-                        ))
+                        over_totals(read_total, budget, limits, &shown)
                     } else {
                         e
                     }
                 })?;
-                read_total.set(read_total.get() + bytes.len() as u64);
+                spend(read_total, budget, bytes.len());
                 Ok(bytes)
             }
             Source::Embedded { root } => {
@@ -440,6 +483,19 @@ impl Source {
                 }
                 Ok(bytes.to_vec())
             }
+        }
+    }
+
+    /// The layer budget this source counts against.
+    fn budget(&self) -> std::rc::Rc<LayerBudget> {
+        match self {
+            Source::Directory { budget, .. } | Source::Archive { budget, .. } => {
+                std::rc::Rc::clone(budget)
+            }
+            Source::Embedded { .. } => std::rc::Rc::new(LayerBudget {
+                used: Cell::new(0),
+                max: u64::MAX,
+            }),
         }
     }
 
@@ -459,6 +515,52 @@ impl Source {
     }
 }
 
+/// `limit` lowered to what the source's total (`max_total_bytes`) and the
+/// layer's (`max_layer_bytes`) still allow; an error when nothing is left.
+fn within_totals(
+    limit: u64,
+    read_total: &Cell<u64>,
+    budget: &LayerBudget,
+    limits: &Limits,
+    shown: &str,
+) -> Result<u64, MicroError> {
+    let source_left = limits.max_total_bytes.saturating_sub(read_total.get());
+    let layer_left = budget.max.saturating_sub(budget.used.get());
+    if source_left == 0 || layer_left == 0 {
+        return Err(over_totals(read_total, budget, limits, shown));
+    }
+    Ok(limit.min(source_left).min(layer_left))
+}
+
+/// Which total a read went over.
+fn over_totals(
+    read_total: &Cell<u64>,
+    budget: &LayerBudget,
+    limits: &Limits,
+    shown: &str,
+) -> MicroError {
+    if budget.max.saturating_sub(budget.used.get())
+        < limits.max_total_bytes.saturating_sub(read_total.get())
+    {
+        MicroError::Limit(format!(
+            "{shown}: the layer's packages hold more than {} bytes in all",
+            budget.max
+        ))
+    } else {
+        MicroError::Limit(format!(
+            "{shown}: the package or pack holds more than {} bytes uncompressed",
+            limits.max_total_bytes
+        ))
+    }
+}
+
+fn spend(read_total: &Cell<u64>, budget: &LayerBudget, bytes: usize) {
+    read_total.set(read_total.get().saturating_add(bytes as u64));
+    budget
+        .used
+        .set(budget.used.get().saturating_add(bytes as u64));
+}
+
 fn join(prefix: &str, relative: &str) -> String {
     if prefix.is_empty() {
         relative.to_string()
@@ -476,14 +578,14 @@ pub(crate) fn read_file(
 ) -> Result<Vec<u8>, MicroError> {
     let relative = safe_relative(relative)?;
     match location {
-        PackageLocation::Directory(root) => {
-            Source::directory(root)?.read(&relative, limits.max_file_bytes, limits)
-        }
-        PackageLocation::Archive { path, prefix } => Source::archive(path, limits)?.read(
-            &join(prefix, &relative),
-            limits.max_file_bytes,
+        PackageLocation::Directory(root) => Source::directory(root, &LayerBudget::new(limits))?
+            .read(&relative, limits.max_file_bytes, limits),
+        PackageLocation::Archive { path, prefix } => Source::archive(
+            path,
             limits,
-        ),
+            &LayerBudget::new(limits),
+        )?
+        .read(&join(prefix, &relative), limits.max_file_bytes, limits),
         PackageLocation::BuiltIn(prefix) => Source::Embedded {
             root: prefix.clone(),
         }
@@ -559,16 +661,18 @@ fn string<'a>(
 
 /// [`string`] for free text shown to people (`version`, `license`,
 /// `author`, `description`): no C0 or C1 control or DEL, which a terminal
-/// would run rather than show.
+/// would run rather than show, and no format character (a bidi control, a
+/// zero-width space), which would make the text display as other text.
 fn plain<'a>(
     map: &'a Map<String, Value>,
     key: &str,
     what: &str,
 ) -> Result<Option<&'a str>, MicroError> {
     let value = string(map, key, what)?;
-    if value.is_some_and(|value| value.chars().any(char::is_control)) {
+    if let Some(c) = value.and_then(crate::text::forbidden) {
         return Err(MicroError::Manifest(format!(
-            "{what}: {key:?} holds control characters"
+            "{what}: {key:?} holds a control or format character (U+{:04X})",
+            c as u32
         )));
     }
     Ok(value)
@@ -712,13 +816,13 @@ fn read_package(
         asset = asset.with_alias(&alias).map_err(in_manifest)?;
     }
     if let Some(version) = plain(&map, "version", &what)? {
-        asset = asset.with_version(version);
+        asset = asset.with_version(version).map_err(in_manifest)?;
     }
     if let Some(license) = plain(&map, "license", &what)? {
-        asset = asset.with_license(license);
+        asset = asset.with_license(license).map_err(in_manifest)?;
     }
     if let Some(author) = plain(&map, "author", &what)? {
-        asset = asset.with_author(author);
+        asset = asset.with_author(author).map_err(in_manifest)?;
     }
 
     // Images: header-checked against the limits, never decoded.
@@ -865,7 +969,7 @@ fn read_pack(
                             path.display()
                         )));
                     }
-                    let mut inner = Source::archive(&path, limits)?;
+                    let mut inner = Source::archive(&path, limits, &source.budget())?;
                     read_package(&mut inner, "", origin, limits)
                 }
                 _ => Err(MicroError::Io(format!(
@@ -907,6 +1011,16 @@ pub fn load_pack(path: &Path, layer: Layer, limits: &Limits) -> Result<Pack, Mic
 /// Load whatever `path` holds: a package (`manifest.json`) or a pack
 /// (`pack.json`), as a directory or a zip archive.
 pub fn load(path: &Path, layer: Layer, limits: &Limits) -> Result<Loaded, MicroError> {
+    load_in(path, layer, limits, &LayerBudget::new(limits))
+}
+
+/// [`load`], counting what it reads against a layer's `budget`.
+pub(crate) fn load_in(
+    path: &Path,
+    layer: Layer,
+    limits: &Limits,
+    budget: &std::rc::Rc<LayerBudget>,
+) -> Result<Loaded, MicroError> {
     let metadata = std::fs::symlink_metadata(path).map_err(|e| io_error(path, e))?;
     let metadata = if metadata.file_type().is_symlink() {
         std::fs::metadata(path).map_err(|e| io_error(path, e))?
@@ -920,9 +1034,9 @@ pub fn load(path: &Path, layer: Layer, limits: &Limits) -> Result<Loaded, MicroE
         return Err(not_a_file(path));
     }
     let mut source = if is_dir {
-        Source::directory(path)?
+        Source::directory(path, budget)?
     } else {
-        Source::archive(path, limits)?
+        Source::archive(path, limits, budget)?
     };
     let origin = Origin {
         layer,

@@ -48,8 +48,19 @@ pub enum MicroError {
 }
 
 impl fmt::Display for MicroError {
+    /// The message, with every control and format character it quotes (from
+    /// a file name or a package) made visible. The fields keep the raw text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
+        f.write_str(&crate::text::shown(&Message(self).to_string()))
+    }
+}
+
+/// [`MicroError`]'s message before its controls are made visible.
+struct Message<'a>(&'a MicroError);
+
+impl fmt::Display for Message<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {
             MicroError::InvalidName(name) => write!(
                 f,
                 "invalid micro asset name {name:?}: use lowercase letters, digits, `_` and `-`, \
