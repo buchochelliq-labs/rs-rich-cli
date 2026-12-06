@@ -613,6 +613,10 @@ impl LineIo for GuardedIo<'_> {
         self.0.write(text);
     }
 
+    fn output(&mut self, text: &str) {
+        self.0.output(text);
+    }
+
     fn read_line(&mut self) -> Option<String> {
         if renderable::has_pending() {
             return None;
