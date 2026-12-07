@@ -487,7 +487,7 @@ impl Stylesheet {
     /// assert!(Stylesheet::parse("label { color: red; }").is_ok());
     /// let sheet = Stylesheet::parse("label {\n  colour: red;\n  color: blue;\n}").unwrap();
     /// let warning = &sheet.warnings()[0];
-    /// assert_eq!((warning.line(), warning.message()), (2, "unknown property `colour`"));
+    /// assert_eq!((warning.line(), warning.message()), (2, "unknown property `colour`: skipped"));
     /// let error = Stylesheet::parse("label {\n  color: nope;\n}").unwrap_err();
     /// assert_eq!((error.line(), error.message()), (2, "`nope` is not a colour"));
     /// ```

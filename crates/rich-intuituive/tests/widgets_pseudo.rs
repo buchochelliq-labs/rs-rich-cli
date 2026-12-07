@@ -46,7 +46,7 @@ fn ansi_follows_the_theme_and_inline_the_app() {
 }
 
 #[test]
-fn the_new_states_parse_and_unknown_ones_still_fail() {
+fn the_new_states_parse_and_unknown_ones_are_skipped_with_a_warning() {
     for state in [
         ":ansi",
         ":nocolor",
@@ -59,5 +59,13 @@ fn the_new_states_parse_and_unknown_ones_still_fail() {
             "{state}"
         );
     }
-    assert!(Stylesheet::parse("label:nth-of-type { color: red; }").is_err());
+    let sheet = Stylesheet::parse("label:nth-of-type { color: red; }").unwrap();
+    assert!(sheet.is_empty());
+    assert!(
+        sheet.warnings()[0]
+            .message()
+            .starts_with("unknown state `:nth-of-type`"),
+        "{:?}",
+        sheet.warnings()
+    );
 }
