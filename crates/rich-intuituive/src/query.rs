@@ -137,6 +137,9 @@ impl Value {
 
 /// What a query is tested against: anything with fields, a text for
 /// bare words, and tags.
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait Record {
     /// The value of field `name` (the grammar's name, after aliases);
     /// `None` when the record has none.

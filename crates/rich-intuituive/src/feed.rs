@@ -40,6 +40,9 @@ impl FeedState {
 
 /// What a [`latest_with_state`] thread's end means: `()` (or `Ok(())`) is
 /// [`FeedState::Ended`], an `Err` [`FeedState::Failed`] with its message.
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait FeedEnd: Send + 'static {
     fn state(self) -> FeedState;
 }

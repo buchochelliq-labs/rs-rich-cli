@@ -193,6 +193,9 @@ impl Hit {
 /// driver.press("ctrl+p g r e");
 /// assert!(driver.screen().plain().join("\n").contains("colour green"));
 /// ```
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait Provider: 'static {
     /// What its hits are listed under, unless a hit says otherwise.
     fn name(&self) -> &str {

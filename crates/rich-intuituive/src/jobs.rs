@@ -16,6 +16,9 @@ use crate::sizing::TextAlign;
 use crate::task::spawn_stream;
 
 /// How far a job has got, as a [`jobs_panel`] shows it.
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait JobProgress: Clone + PartialEq + Default + Send + 'static {
     /// The share done, from 0 to 1.
     fn fraction(&self) -> f64;
@@ -38,6 +41,9 @@ impl JobProgress for f64 {
 }
 
 /// How a job ended, as a [`Jobs`] list takes it.
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait JobOutcome: Send + 'static {
     /// What went wrong; a job with errors (and not cancelled) stays on
     /// the list, [`Failed`](JobState::Failed).

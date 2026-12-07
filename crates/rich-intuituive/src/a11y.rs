@@ -414,6 +414,9 @@ pub struct Announcement {
 /// Where announcements go as they happen, besides
 /// [`Driver::take_announcements`](crate::Driver::take_announcements): a
 /// speech command, a log, a browser's live region.
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait Announcer {
     fn announce(&mut self, announcement: &Announcement);
 }

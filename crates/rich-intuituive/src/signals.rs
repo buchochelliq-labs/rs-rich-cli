@@ -153,9 +153,17 @@ impl<T: PartialEq + Clone + 'static> History<T> {
 }
 
 /// How many: a number, or a signal or memo of one that may change.
-pub trait Count: 'static {
+///
+/// Sealed: implemented for `usize`, `Signal<usize>` and `Memo<usize>`
+/// only, so a method may be added in a minor.
+pub trait Count: crate::sealed::Count + 'static {
+    /// The number now (reading a signal or memo subscribes the reader).
     fn count(&self) -> usize;
 }
+
+impl crate::sealed::Count for usize {}
+impl crate::sealed::Count for Signal<usize> {}
+impl crate::sealed::Count for Memo<usize> {}
 
 impl Count for usize {
     fn count(&self) -> usize {

@@ -261,6 +261,18 @@
 
 pub mod a11y;
 mod actions;
+/// The supertraits that seal the crate's conversion and extension traits
+/// ([`Count`], [`Scaled`], [`Stepped`], [`widget::MouseExt`],
+/// [`testing::ScreenRows`], [`testing::StyledRows`]): public traits in a
+/// private module, so no other crate can implement them.
+mod sealed {
+    pub trait Count {}
+    pub trait Scaled {}
+    pub trait Stepped {}
+    pub trait MouseExt {}
+    pub trait ScreenRows {}
+    pub trait StyledRows {}
+}
 mod app;
 #[cfg(feature = "pcm")]
 pub mod audio;

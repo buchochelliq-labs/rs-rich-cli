@@ -109,6 +109,9 @@ pub enum WidgetEvent {
 }
 
 /// A node's behaviour. Every method but [`draw`](Self::draw) has a default.
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait Widget: Any {
     /// What the inspector calls it (`"table"`, `"chart"`).
     fn name(&self) -> &'static str {
@@ -1384,12 +1387,17 @@ pub fn markup_line(console: &Console, markup: &str, width: u16) -> Vec<Segment> 
 }
 
 /// Handy questions about a mouse event.
-pub trait MouseExt {
+///
+/// Sealed: implemented for rs-rich-interact's [`Mouse`] only, so a method
+/// may be added in a minor.
+pub trait MouseExt: crate::sealed::MouseExt {
     /// A button went down.
     fn is_press(&self) -> bool;
     /// The wheel turned: -1 up, 1 down, 0 otherwise.
     fn wheel(&self) -> i32;
 }
+
+impl crate::sealed::MouseExt for Mouse {}
 
 impl MouseExt for Mouse {
     fn is_press(&self) -> bool {

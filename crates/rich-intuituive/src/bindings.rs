@@ -667,15 +667,22 @@ pub type ModePage<'a, T> = (T, &'a str, &'a dyn Fn(Node) -> Node);
 /// modifiers that make its keys, its value, and how the help says it.
 /// `("shift", 10.0)` is listed `shift ×10`; `("alt", 0.2, "⅕")` is listed
 /// `alt ⅕`.
-pub trait Scaled {
+///
+/// Sealed: implemented for `(&str, f64)` and `(&str, f64, &str)` only, so
+/// a method may be added in a minor.
+pub trait Scaled: crate::sealed::Scaled {
     /// `""` for none, `"shift"`, `"ctrl"`, `"alt"`, `"ctrl+alt"`.
     fn modifiers(&self) -> &str;
+    /// The value its keys move by.
     fn value(&self) -> f64;
     /// What the help says in place of `×value`.
     fn label(&self) -> Option<&str> {
         None
     }
 }
+
+impl crate::sealed::Scaled for (&str, f64) {}
+impl crate::sealed::Scaled for (&str, f64, &str) {}
 
 impl Scaled for (&str, f64) {
     fn modifiers(&self) -> &str {
@@ -703,7 +710,10 @@ impl Scaled for (&str, f64, &str) {
 
 /// A number [`bind_step`](Node::bind_step) can move: the integer and float
 /// types.
-pub trait Stepped: Copy + PartialOrd + 'static {
+///
+/// Sealed: implemented for Rust's integer and float types only, so a
+/// method may be added in a minor.
+pub trait Stepped: crate::sealed::Stepped + Copy + PartialOrd + 'static {
     /// This moved by `by`: rounded, and kept within the type, for an
     /// integer.
     #[must_use]
@@ -712,6 +722,7 @@ pub trait Stepped: Copy + PartialOrd + 'static {
 
 macro_rules! stepped_integers {
     ($($t:ty),*) => {$(
+        impl crate::sealed::Stepped for $t {}
         impl Stepped for $t {
             fn stepped(self, by: f64) -> $t {
                 // Exact for every integer: whole steps, in a wider type.
@@ -723,6 +734,9 @@ macro_rules! stepped_integers {
 }
 
 stepped_integers!(i8, i16, i32, i64, isize, u8, u16, u32, u64, usize);
+
+impl crate::sealed::Stepped for f32 {}
+impl crate::sealed::Stepped for f64 {}
 
 impl Stepped for f32 {
     fn stepped(self, by: f64) -> f32 {

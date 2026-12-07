@@ -57,6 +57,9 @@ impl fmt::Display for RowCount {
 /// draws the table again as it grows. A source given to [`view_of`] is also
 /// read by `row` on a worker thread, so it is `Send + Sync` and its `row`
 /// reads no signals.
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait TableSource {
     /// How many rows there are.
     fn len(&self) -> RowCount;

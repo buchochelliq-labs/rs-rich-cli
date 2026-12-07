@@ -18,6 +18,9 @@ use crate::split::hsplit;
 /// items named by a string. A directory tree is one (the `files`
 /// plugin's), and so are a menu, a JSON document, a bucket's prefixes or
 /// a category tree.
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait MillerSource: 'static {
     /// Where a level is: a directory's path, a node's id.
     type Key: Clone + PartialEq + Eq + Hash + 'static;

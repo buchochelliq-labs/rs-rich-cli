@@ -12,6 +12,9 @@ use super::{AudioError, Matrix};
 /// ([`wav`](super::wav) with the `wav` feature), a [`clip`] in memory, or
 /// a decoder of your own (another codec). Buffers are a row a channel,
 /// each sample from -1 to 1, as everywhere in the plugin.
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait Source: Send {
     /// Samples a second.
     fn rate(&self) -> u32;
