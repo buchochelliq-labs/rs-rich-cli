@@ -124,14 +124,17 @@ pub fn open_source(path: &Path) -> Result<Box<dyn Source>, AudioError> {
     match ext.as_str() {
         #[cfg(feature = "wav")]
         "wav" | "wave" => Ok(Box::new(super::wav(path, 1024)?)),
-        _ => Err(AudioError(format!(
-            "no decoder for {:?} files in this build (WAV with the `wav` feature)",
-            if ext.is_empty() {
-                "unnamed"
-            } else {
-                ext.as_str()
-            }
-        ))),
+        _ => Err(AudioError::new(
+            super::AudioErrorKind::Unsupported,
+            format!(
+                "no decoder for {:?} files in this build (WAV with the `wav` feature)",
+                if ext.is_empty() {
+                    "unnamed"
+                } else {
+                    ext.as_str()
+                }
+            ),
+        )),
     }
 }
 

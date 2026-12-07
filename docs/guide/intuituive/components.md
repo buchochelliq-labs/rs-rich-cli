@@ -534,7 +534,7 @@ let shown: Vec<&Task> = tasks.iter().filter(|t| query.matches(*t)).collect();
   `.below:`, `.is:`/`.not:`, `.has:`/`.hasnt:`, `.startswith:`/
   `.endswith:`, `.none:`/`.any:`; comparisons `field > 5`, `<=`, `!=`;
   `+tag`/`-tag`; `and`, `or` (looser), `not` or `!`, and parentheses.
-  Errors are `QueryError { message, at }`, `at` the byte range.
+  Errors are a `QueryError`, with `message()` and `at()`, the byte range.
 - **The grammar** names the fields, their aliases and kinds, reads
   values (`.read(|text| ..)` for one field's sizes or levels, `.dates(..)`
   for dates), gives some bare words a test of their own (`.words(..)`,

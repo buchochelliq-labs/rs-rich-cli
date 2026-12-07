@@ -524,7 +524,10 @@ mod tests {
     fn opener(path: &Path) -> Result<Box<dyn Source>, AudioError> {
         let name = path.to_string_lossy();
         if name == "broken" {
-            return Err(AudioError("not a sound".into()));
+            return Err(AudioError::new(
+                super::super::AudioErrorKind::Other,
+                "not a sound",
+            ));
         }
         let seconds: usize = name.parse().unwrap_or(1);
         Ok(Box::new(clip(10, vec![vec![0.0; 10 * seconds]])))

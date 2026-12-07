@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use rich_interact::Key;
-use rich_interact::keymap::{Overrides, try_keys};
+use rich_interact::keymap::{KeyError, KeyErrorKind, Overrides, try_keys};
 
 use super::{App, Ctx, Driver, Duration, Note, ThemeFile, with_node};
 use crate::node::{KeyBinding, Node};
@@ -46,7 +46,7 @@ pub(super) enum Request {
 
 /// `(id, keys)` pairs from `(id, key names)`: `ctrl+s f2`, or `none` (or
 /// nothing) to unbind.
-fn parse_pairs<I, A, K>(pairs: I) -> Result<Vec<(String, Vec<Key>)>, String>
+fn parse_pairs<I, A, K>(pairs: I) -> Result<Vec<(String, Vec<Key>)>, KeyError>
 where
     I: IntoIterator<Item = (A, K)>,
     A: AsRef<str>,
@@ -57,7 +57,9 @@ where
         .map(|(id, names)| {
             let id = id.as_ref().trim();
             if id.is_empty() {
-                return Err("a keymap entry has no id".to_string());
+                return Err(key_error(KeyErrorKind::NotContextAction {
+                    id: String::new(),
+                }));
             }
             let names = names.as_ref().trim();
             let names = if names.eq_ignore_ascii_case("none") {
@@ -65,12 +67,24 @@ where
             } else {
                 names
             };
-            let keys = try_keys(names).map_err(|error| {
-                format!("{id}: unknown key {:?}", error.name().unwrap_or(names))
+            let keys = try_keys(names).map_err(|mut error| {
+                if let KeyErrorKind::UnknownKey { id: of, .. } = &mut error.kind {
+                    *of = Some(id.to_string());
+                }
+                error
             })?;
             Ok((id.to_string(), keys))
         })
         .collect()
+}
+
+/// A [`KeyError`] of `kind`: rs-rich-interact makes them, so this starts
+/// from one of its own (text of separators only is never keys) and sets
+/// the kind.
+fn key_error(kind: KeyErrorKind) -> KeyError {
+    let mut error = try_keys(",").expect_err("a bare separator is not keys");
+    error.kind = kind;
+    error
 }
 
 /// A keys file: one `id = keys` a line, the keys separated by spaces or
@@ -258,7 +272,7 @@ impl App {
                 self.keymap.code = pairs;
                 self.rekey();
             }
-            Err(error) => self.keymap_error(&error),
+            Err(error) => self.keymap_error(&error.to_string()),
         }
         self
     }
@@ -472,6 +486,11 @@ impl Ctx {
     /// of the map set in code (a keys file's still goes over it). A key
     /// name that does not parse is an error, and nothing changes.
     ///
+    /// # Errors
+    /// rs-rich-interact's [`KeyError`]: a name that is not a key
+    /// ([`KeyErrorKind::UnknownKey`], with the id), or an empty id
+    /// ([`KeyErrorKind::NotContextAction`]).
+    ///
     /// ```
     /// use intuituive::prelude::*;
     ///
@@ -485,7 +504,7 @@ impl Ctx {
     /// driver.press("+ m + u");
     /// assert_eq!(driver.screen().plain()[0].trim_end(), "2");
     /// ```
-    pub fn set_keymap<I, A, K>(&mut self, pairs: I) -> Result<(), String>
+    pub fn set_keymap<I, A, K>(&mut self, pairs: I) -> Result<(), KeyError>
     where
         I: IntoIterator<Item = (A, K)>,
         A: AsRef<str>,

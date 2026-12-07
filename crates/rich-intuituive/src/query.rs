@@ -62,7 +62,7 @@
 //! assert!(!matches("not (project:home and paint)"));
 //! // Errors say where.
 //! let error = query::parse("urgency.above:soon", &grammar).unwrap_err();
-//! assert_eq!(error.at, 14..18);
+//! assert_eq!(error.at(), 14..18);
 //! ```
 
 use std::fmt;
@@ -333,9 +333,22 @@ impl Grammar {
 
 /// Why a text is not a query, and where: a byte range of it.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct QueryError {
-    pub message: String,
-    pub at: Range<usize>,
+    pub(crate) message: String,
+    pub(crate) at: Range<usize>,
+}
+
+impl QueryError {
+    /// What is wrong, without the place.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    /// Where: a byte range of the query's text, for a filter box to mark.
+    pub fn at(&self) -> Range<usize> {
+        self.at.clone()
+    }
 }
 
 impl fmt::Display for QueryError {

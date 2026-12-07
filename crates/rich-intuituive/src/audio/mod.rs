@@ -129,19 +129,109 @@ pub struct Frame {
     pub samples: Matrix,
 }
 
-/// Why sound could not be opened, read or written.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AudioError(String);
+/// Why sound could not be opened, read or written: a [kind](Self::kind),
+/// a message, and the sound system's or the WAV reader's own error as the
+/// [`source`](std::error::Error::source) where there is one. That source's
+/// type is not promised (cpal's and hound's errors, an `io::Error`), so a
+/// bump of either crate is not a change of this type.
+///
+/// A [`Source`] of an app's own, or an opener given to a
+/// [`Player`], makes one with [`new`](Self::new):
+///
+/// ```
+/// use intuituive::audio::{AudioError, AudioErrorKind};
+///
+/// let error = AudioError::new(AudioErrorKind::Unsupported, "no decoder for .ogg files");
+/// assert_eq!(error.kind(), AudioErrorKind::Unsupported);
+/// assert_eq!(error.to_string(), "no decoder for .ogg files");
+/// ```
+#[derive(Clone, Debug)]
+pub struct AudioError {
+    kind: AudioErrorKind,
+    message: String,
+    source: Option<std::sync::Arc<dyn std::error::Error + Send + Sync + 'static>>,
+}
 
-impl fmt::Display for AudioError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+/// What kind of [`AudioError`] happened.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum AudioErrorKind {
+    /// No device by that name, no default one, or the device went away.
+    NotFound,
+    /// Not something this build plays, captures or reads: a sample format,
+    /// a rate, a file type, a host.
+    Unsupported,
+    /// The sound system refused: listing devices, reading their
+    /// configurations, building or starting a stream.
+    Device,
+    /// A file could not be read or written, or is not a WAV file.
+    File,
+    /// More than a documented bound ([`MAX_WAV_CHANNELS`](crate::audio::MAX_WAV_CHANNELS)
+    /// channels).
+    Limit,
+    /// The audio thread could not start, or stopped.
+    Stopped,
+    /// Anything else (an app's own source).
+    Other,
+}
+
+impl AudioError {
+    /// An error of `kind` saying `message`, with no source.
+    pub fn new(kind: AudioErrorKind, message: impl Into<String>) -> AudioError {
+        AudioError {
+            kind,
+            message: message.into(),
+            source: None,
+        }
+    }
+
+    /// The same error, caused by `source`.
+    #[must_use]
+    pub fn with_source(
+        mut self,
+        source: impl std::error::Error + Send + Sync + 'static,
+    ) -> AudioError {
+        self.source = Some(std::sync::Arc::new(source));
+        self
+    }
+
+    /// What kind of error it is.
+    pub fn kind(&self) -> AudioErrorKind {
+        self.kind
+    }
+
+    /// What went wrong, without the source's text.
+    pub fn message(&self) -> &str {
+        &self.message
     }
 }
 
-impl std::error::Error for AudioError {}
+impl fmt::Display for AudioError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
 
+impl std::error::Error for AudioError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.source
+            .as_deref()
+            .map(|source| source as &(dyn std::error::Error + 'static))
+    }
+}
+
+/// An error of `kind` saying `what`.
 #[cfg(any(feature = "audio", feature = "wav"))]
-fn error(what: impl fmt::Display) -> AudioError {
-    AudioError(what.to_string())
+fn error(kind: AudioErrorKind, what: impl Into<String>) -> AudioError {
+    AudioError::new(kind, what)
+}
+
+/// For `map_err`: an error of `kind` saying `what`, caused by the error
+/// it is given.
+#[cfg(any(feature = "audio", feature = "wav"))]
+fn failed<E: std::error::Error + Send + Sync + 'static>(
+    kind: AudioErrorKind,
+    what: &'static str,
+) -> impl FnOnce(E) -> AudioError {
+    move |source| AudioError::new(kind, what).with_source(source)
 }

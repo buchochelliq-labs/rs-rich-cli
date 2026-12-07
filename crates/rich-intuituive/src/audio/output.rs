@@ -19,7 +19,7 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, OutputStreamTimestamp, SampleFormat, SizedSample};
 
 use super::capture::{id_of, quiet, quiet_stream_thread};
-use super::{AudioError, Device, Host, Matrix, error};
+use super::{AudioError, AudioErrorKind, Device, Host, Matrix, error, failed};
 
 /// What [`output`] opens, and how.
 #[derive(Clone, Debug, PartialEq)]
@@ -119,7 +119,10 @@ pub fn output_devices(host: Host) -> Result<Vec<Device>, AudioError> {
     let _quiet = quiet();
     let opened = host.open()?;
     let default = opened.default_output_device().and_then(|d| id_of(&d));
-    let outputs = opened.output_devices().map_err(error)?;
+    let outputs = opened.output_devices().map_err(failed(
+        AudioErrorKind::Device,
+        "the audio outputs could not be listed",
+    ))?;
     Ok(outputs
         .filter_map(|device| {
             let id = id_of(&device)?;
@@ -526,11 +529,20 @@ impl Tap {
             bits_per_sample: 32,
             sample_format: hound::SampleFormat::Float,
         };
-        let mut writer = hound::WavWriter::create(path, spec).map_err(error)?;
+        let mut writer = hound::WavWriter::create(path, spec).map_err(failed(
+            AudioErrorKind::File,
+            "the WAV file could not be created",
+        ))?;
         for sample in self.samples() {
-            writer.write_sample(sample).map_err(error)?;
+            writer.write_sample(sample).map_err(failed(
+                AudioErrorKind::File,
+                "the WAV file could not be written",
+            ))?;
         }
-        writer.finalize().map_err(error)
+        writer.finalize().map_err(failed(
+            AudioErrorKind::File,
+            "the WAV file could not be finished",
+        ))
     }
 }
 
@@ -634,10 +646,13 @@ fn open_output(options: OutputOptions, render: Option<Render>) -> Result<Output,
             }
             drop(stream);
         })
-        .map_err(error)?;
+        .map_err(failed(
+            AudioErrorKind::Stopped,
+            "the audio thread could not start",
+        ))?;
     let shared = match result
         .recv()
-        .unwrap_or_else(|_| Err(error("the audio thread stopped")))
+        .unwrap_or_else(|_| Err(error(AudioErrorKind::Stopped, "the audio thread stopped")))
     {
         Ok(shared) => shared,
         // Recording with no device: the recording alone, on the clock.
@@ -720,9 +735,15 @@ fn start(
     let device = match &options.device {
         None => host
             .default_output_device()
-            .ok_or_else(|| error("no default audio output"))?,
+            .ok_or_else(|| error(AudioErrorKind::NotFound, "no default audio output"))?,
         Some(wanted) => {
-            let devices: Vec<cpal::Device> = host.output_devices().map_err(error)?.collect();
+            let devices: Vec<cpal::Device> = host
+                .output_devices()
+                .map_err(failed(
+                    AudioErrorKind::Device,
+                    "the audio outputs could not be listed",
+                ))?
+                .collect();
             let lower = wanted.to_lowercase();
             let name = |d: &cpal::Device| {
                 d.description()
@@ -738,31 +759,43 @@ fn start(
                         .iter()
                         .position(|d| name(d).to_lowercase().contains(&lower))
                 })
-                .ok_or_else(|| error(format!("no audio output named {wanted:?}")))?;
+                .ok_or_else(|| {
+                    error(
+                        AudioErrorKind::NotFound,
+                        format!("no audio output named {wanted:?}"),
+                    )
+                })?;
             devices
                 .into_iter()
                 .nth(at)
-                .ok_or_else(|| error("the device went away"))?
+                .ok_or_else(|| error(AudioErrorKind::NotFound, "the device went away"))?
         }
     };
     let label = device
         .description()
         .map(|d| d.name().to_string())
         .unwrap_or_else(|_| id_of(&device).unwrap_or_default());
-    let default = device.default_output_config().map_err(error)?;
+    let default = device.default_output_config().map_err(failed(
+        AudioErrorKind::Device,
+        "the device's default output could not be read",
+    ))?;
     let rate = options.rate.unwrap_or(default.sample_rate());
     let channels = options.channels.unwrap_or(default.channels());
     let format = device
         .supported_output_configs()
-        .map_err(error)?
+        .map_err(failed(
+            AudioErrorKind::Device,
+            "the device's outputs could not be read",
+        ))?
         .filter(|r| r.min_sample_rate() <= rate && rate <= r.max_sample_rate())
         .filter(|r| r.channels() == channels)
         .map(|r| r.sample_format())
         .min_by_key(|f| FORMATS.iter().position(|p| p == f).unwrap_or(usize::MAX))
         .ok_or_else(|| {
-            error(format!(
-                "the device has no output of {channels} channels at {rate} Hz"
-            ))
+            error(
+                AudioErrorKind::Unsupported,
+                format!("the device has no output of {channels} channels at {rate} Hz"),
+            )
         })?;
     let config = cpal::StreamConfig {
         channels,
@@ -785,7 +818,10 @@ fn start(
         SampleFormat::U8 => build::<u8>(&device, &config, &shared),
         SampleFormat::I8 => build::<i8>(&device, &config, &shared),
         SampleFormat::U32 => build::<u32>(&device, &config, &shared),
-        other => Err(error(format!("unsupported sample format {other}"))),
+        other => Err(error(
+            AudioErrorKind::Unsupported,
+            format!("unsupported sample format {other}"),
+        )),
     };
     // The stream file, before the stream plays, so its first block is
     // recorded.
@@ -797,7 +833,12 @@ fn start(
         *lock(&shared.recording) = Some(Recorder::new(file, rate, channels));
         path
     });
-    let stream = built.and_then(|stream| stream.play().map(|()| stream).map_err(error));
+    let stream = built.and_then(|stream| {
+        stream
+            .play()
+            .map(|()| stream)
+            .map_err(failed(AudioErrorKind::Device, "the stream could not start"))
+    });
     match stream {
         Ok(stream) => Ok((stream, shared)),
         Err(e) => {
@@ -853,7 +894,10 @@ where
             },
             None,
         )
-        .map_err(error)
+        .map_err(failed(
+            AudioErrorKind::Device,
+            "the stream could not be built",
+        ))
 }
 
 impl Output {

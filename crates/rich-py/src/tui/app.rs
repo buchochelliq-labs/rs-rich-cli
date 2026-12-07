@@ -316,7 +316,7 @@ impl PyTheme {
             .clone()
             .with_config(config)
             .map(PyTheme)
-            .map_err(PyValueError::new_err)
+            .map_err(theme_error)
     }
 
     /// A theme file, read once.
@@ -324,7 +324,7 @@ impl PyTheme {
     fn load(path: std::path::PathBuf) -> PyResult<PyTheme> {
         intuituive::Theme::load(path)
             .map(PyTheme)
-            .map_err(PyValueError::new_err)
+            .map_err(theme_error)
     }
 
     #[getter]
@@ -1579,4 +1579,14 @@ pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("TuiSheetError", error)?;
     m.add_function(wrap_pyfunction!(tui_run, m)?)?;
     Ok(())
+}
+
+/// A theme file's error as Python's `ValueError`, with its cause: what
+/// rich found wrong, or why the file could not be read.
+fn theme_error(error: intuituive::ThemeError) -> PyErr {
+    use std::error::Error;
+    match error.source() {
+        Some(source) => PyValueError::new_err(format!("{error}: {source}")),
+        None => PyValueError::new_err(error.to_string()),
+    }
 }

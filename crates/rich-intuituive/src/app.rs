@@ -1480,6 +1480,50 @@ impl Ctx {
     }
 }
 
+/// Why a theme file could not be used ([`Theme::with_config`],
+/// [`Theme::load`]): it could not be read (an `io::Error` is the
+/// [`source`](std::error::Error::source)), or it is not rich's theme format
+/// (rich's error is). The message names the file, when there is one.
+///
+/// ```
+/// use std::error::Error;
+/// use intuituive::Theme;
+///
+/// let error = Theme::dark().with_config("[styles]\nbad = not-a-colour\n").unwrap_err();
+/// assert_eq!(error.to_string(), "not a theme file");
+/// assert!(error.source().is_some());
+/// ```
+#[derive(Debug)]
+#[non_exhaustive]
+pub struct ThemeError {
+    path: Option<std::path::PathBuf>,
+    source: Box<dyn std::error::Error + Send + Sync + 'static>,
+}
+
+impl ThemeError {
+    /// The file it was read from, for [`Theme::load`].
+    pub fn path(&self) -> Option<&std::path::Path> {
+        self.path.as_deref()
+    }
+}
+
+impl std::fmt::Display for ThemeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let unread = self.source.is::<io::Error>();
+        match (&self.path, unread) {
+            (Some(path), true) => write!(f, "the theme file {} could not be read", path.display()),
+            (Some(path), false) => write!(f, "{} is not a theme file", path.display()),
+            (None, _) => f.write_str("not a theme file"),
+        }
+    }
+}
+
+impl std::error::Error for ThemeError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&*self.source)
+    }
+}
+
 /// The app's look: the styles of the parts the framework draws (borders,
 /// the focused border, panel titles), and named styles for markup.
 ///
@@ -1847,8 +1891,15 @@ impl Theme {
     /// assert_eq!(theme.border, rich::Style::parse("green").unwrap());
     /// assert!(Theme::dark().with_config("[styles]\nbad = not-a-colour\n").is_err());
     /// ```
-    pub fn with_config(mut self, config: &str) -> Result<Theme, String> {
-        let parsed = rich::Theme::from_file(config, false).map_err(|e| e.to_string())?;
+    ///
+    /// # Errors
+    /// A [`ThemeError`] when the text is not a theme file, with rich's own
+    /// error as its source.
+    pub fn with_config(mut self, config: &str) -> Result<Theme, ThemeError> {
+        let parsed = rich::Theme::from_file(config, false).map_err(|e| ThemeError {
+            path: None,
+            source: Box::new(e),
+        })?;
         let mut names: Vec<&str> = parsed.names().collect();
         names.sort_unstable();
         for name in names {
@@ -1865,9 +1916,20 @@ impl Theme {
 
     /// The dark theme with a theme file's styles over it (see
     /// [`with_config`](Self::with_config)).
-    pub fn load(path: impl AsRef<std::path::Path>) -> Result<Theme, String> {
-        let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-        Theme::dark().with_config(&text)
+    ///
+    /// # Errors
+    /// A [`ThemeError`] when the file cannot be read (the `io::Error` its
+    /// source) or is not a theme (rich's error its source).
+    pub fn load(path: impl AsRef<std::path::Path>) -> Result<Theme, ThemeError> {
+        let path = path.as_ref();
+        let text = std::fs::read_to_string(path).map_err(|e| ThemeError {
+            path: Some(path.to_path_buf()),
+            source: Box::new(e),
+        })?;
+        Theme::dark().with_config(&text).map_err(|mut e| {
+            e.path = Some(path.to_path_buf());
+            e
+        })
     }
 
     /// The named style `name`, or `fallback` when the theme has none.
@@ -6186,7 +6248,16 @@ impl App {
         file.stamp = stamp;
         let read = std::fs::read_to_string(&file.path).map_err(|e| e.to_string());
         file.read = read.as_ref().ok().cloned();
-        match read.and_then(|text| self.theme_base.clone().with_config(&text).map(|_| text)) {
+        match read.and_then(|text| {
+            self.theme_base
+                .clone()
+                .with_config(&text)
+                .map(|_| text)
+                .map_err(|e| {
+                    // rich's own message, as the inspector showed it.
+                    std::error::Error::source(&e).map_or_else(|| e.to_string(), |s| s.to_string())
+                })
+        }) {
             Ok(text) => {
                 file.good = Some(text);
                 file.error = None;

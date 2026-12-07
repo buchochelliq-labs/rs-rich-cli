@@ -804,7 +804,7 @@ pub fn grammar(now: Time, zone: &Zone) -> Grammar {
 
 /// A filter as Taskwarrior reads one: `query::parse` by [`grammar`].
 pub fn parse_filter(text: &str, now: Time, zone: &Zone) -> Result<Query, String> {
-    query::parse(text, &grammar(now, zone)).map_err(|e| e.message)
+    query::parse(text, &grammar(now, zone)).map_err(|e| e.message().to_string())
 }
 
 /// Whether `task` passes `filter`.
