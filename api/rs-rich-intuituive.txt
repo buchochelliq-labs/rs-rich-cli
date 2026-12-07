@@ -66,7 +66,7 @@ impl core::marker::Unpin for intuituive::a11y::Role
 impl core::marker::UnsafeUnpin for intuituive::a11y::Role
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::a11y::Role
 impl core::panic::unwind_safe::UnwindSafe for intuituive::a11y::Role
-pub struct intuituive::a11y::AccessNode
+#[non_exhaustive] pub struct intuituive::a11y::AccessNode
 pub intuituive::a11y::AccessNode::depth: usize
 pub intuituive::a11y::AccessNode::disabled: bool
 pub intuituive::a11y::AccessNode::error: core::option::Option<alloc::string::String>
@@ -80,6 +80,7 @@ pub intuituive::a11y::AccessNode::value: core::option::Option<alloc::string::Str
 impl intuituive::a11y::AccessNode
 pub fn intuituive::a11y::AccessNode::aria_attributes(&self) -> alloc::vec::Vec<(&'static str, alloc::string::String)>
 pub fn intuituive::a11y::AccessNode::describe(&self) -> alloc::string::String
+pub fn intuituive::a11y::AccessNode::new(intuituive::NodeId, intuituive::a11y::Role, impl core::convert::Into<alloc::string::String>) -> intuituive::a11y::AccessNode
 impl core::clone::Clone for intuituive::a11y::AccessNode
 pub fn intuituive::a11y::AccessNode::clone(&self) -> intuituive::a11y::AccessNode
 impl core::cmp::Eq for intuituive::a11y::AccessNode
@@ -95,7 +96,7 @@ impl core::marker::Unpin for intuituive::a11y::AccessNode
 impl core::marker::UnsafeUnpin for intuituive::a11y::AccessNode
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::a11y::AccessNode
 impl core::panic::unwind_safe::UnwindSafe for intuituive::a11y::AccessNode
-pub struct intuituive::a11y::AccessState
+#[non_exhaustive] pub struct intuituive::a11y::AccessState
 pub intuituive::a11y::AccessState::busy: bool
 pub intuituive::a11y::AccessState::checked: core::option::Option<bool>
 pub intuituive::a11y::AccessState::expanded: core::option::Option<bool>
@@ -104,7 +105,14 @@ pub intuituive::a11y::AccessState::mixed: bool
 pub intuituive::a11y::AccessState::position: core::option::Option<(usize, usize)>
 pub intuituive::a11y::AccessState::selected: bool
 impl intuituive::a11y::AccessState
+pub fn intuituive::a11y::AccessState::busy(self, bool) -> intuituive::a11y::AccessState
+pub fn intuituive::a11y::AccessState::checked(self, core::option::Option<bool>) -> intuituive::a11y::AccessState
+pub fn intuituive::a11y::AccessState::expanded(self, core::option::Option<bool>) -> intuituive::a11y::AccessState
+pub fn intuituive::a11y::AccessState::invalid(self, bool) -> intuituive::a11y::AccessState
 pub fn intuituive::a11y::AccessState::item(usize, usize) -> intuituive::a11y::AccessState
+pub fn intuituive::a11y::AccessState::mixed(self, bool) -> intuituive::a11y::AccessState
+pub fn intuituive::a11y::AccessState::position(self, core::option::Option<(usize, usize)>) -> intuituive::a11y::AccessState
+pub fn intuituive::a11y::AccessState::selected(self, bool) -> intuituive::a11y::AccessState
 impl core::clone::Clone for intuituive::a11y::AccessState
 pub fn intuituive::a11y::AccessState::clone(&self) -> intuituive::a11y::AccessState
 impl core::cmp::Eq for intuituive::a11y::AccessState
@@ -123,7 +131,7 @@ impl core::marker::Unpin for intuituive::a11y::AccessState
 impl core::marker::UnsafeUnpin for intuituive::a11y::AccessState
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::a11y::AccessState
 impl core::panic::unwind_safe::UnwindSafe for intuituive::a11y::AccessState
-pub struct intuituive::a11y::Announcement
+#[non_exhaustive] pub struct intuituive::a11y::Announcement
 pub intuituive::a11y::Announcement::text: alloc::string::String
 pub intuituive::a11y::Announcement::urgent: bool
 impl core::clone::Clone for intuituive::a11y::Announcement
@@ -150,7 +158,33 @@ pub fn intuituive::a11y::motion_allowed_in(&dyn rich_ext::capabilities::Environm
 pub fn intuituive::a11y::set_motion(core::option::Option<bool>)
 pub fn intuituive::a11y::text_mode() -> bool
 pub mod intuituive::audio
-pub enum intuituive::audio::Format
+#[non_exhaustive] pub enum intuituive::audio::AudioErrorKind
+pub intuituive::audio::AudioErrorKind::Device
+pub intuituive::audio::AudioErrorKind::File
+pub intuituive::audio::AudioErrorKind::Limit
+pub intuituive::audio::AudioErrorKind::NotFound
+pub intuituive::audio::AudioErrorKind::Other
+pub intuituive::audio::AudioErrorKind::Stopped
+pub intuituive::audio::AudioErrorKind::Unsupported
+impl core::clone::Clone for intuituive::audio::AudioErrorKind
+pub fn intuituive::audio::AudioErrorKind::clone(&self) -> intuituive::audio::AudioErrorKind
+impl core::cmp::Eq for intuituive::audio::AudioErrorKind
+impl core::cmp::PartialEq for intuituive::audio::AudioErrorKind
+pub fn intuituive::audio::AudioErrorKind::eq(&self, &intuituive::audio::AudioErrorKind) -> bool
+impl core::fmt::Debug for intuituive::audio::AudioErrorKind
+pub fn intuituive::audio::AudioErrorKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for intuituive::audio::AudioErrorKind
+pub fn intuituive::audio::AudioErrorKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for intuituive::audio::AudioErrorKind
+impl core::marker::StructuralPartialEq for intuituive::audio::AudioErrorKind
+impl core::marker::Freeze for intuituive::audio::AudioErrorKind
+impl core::marker::Send for intuituive::audio::AudioErrorKind
+impl core::marker::Sync for intuituive::audio::AudioErrorKind
+impl core::marker::Unpin for intuituive::audio::AudioErrorKind
+impl core::marker::UnsafeUnpin for intuituive::audio::AudioErrorKind
+impl core::panic::unwind_safe::RefUnwindSafe for intuituive::audio::AudioErrorKind
+impl core::panic::unwind_safe::UnwindSafe for intuituive::audio::AudioErrorKind
+#[non_exhaustive] pub enum intuituive::audio::Format
 pub intuituive::audio::Format::F32Be
 pub intuituive::audio::Format::F32Le
 pub intuituive::audio::Format::F64Le
@@ -185,7 +219,7 @@ impl core::marker::Unpin for intuituive::audio::Format
 impl core::marker::UnsafeUnpin for intuituive::audio::Format
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::audio::Format
 impl core::panic::unwind_safe::UnwindSafe for intuituive::audio::Format
-pub enum intuituive::audio::Host
+#[non_exhaustive] pub enum intuituive::audio::Host
 pub intuituive::audio::Host::Alsa
 pub intuituive::audio::Host::Default
 pub intuituive::audio::Host::Pulse
@@ -209,25 +243,27 @@ impl core::marker::Unpin for intuituive::audio::Host
 impl core::marker::UnsafeUnpin for intuituive::audio::Host
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::audio::Host
 impl core::panic::unwind_safe::UnwindSafe for intuituive::audio::Host
-pub struct intuituive::audio::AudioError(_)
+pub struct intuituive::audio::AudioError
+impl intuituive::audio::AudioError
+pub fn intuituive::audio::AudioError::kind(&self) -> intuituive::audio::AudioErrorKind
+pub fn intuituive::audio::AudioError::message(&self) -> &str
+pub fn intuituive::audio::AudioError::new(intuituive::audio::AudioErrorKind, impl core::convert::Into<alloc::string::String>) -> intuituive::audio::AudioError
+pub fn intuituive::audio::AudioError::with_source(self, impl core::error::Error + core::marker::Send + core::marker::Sync + 'static) -> intuituive::audio::AudioError
 impl core::clone::Clone for intuituive::audio::AudioError
 pub fn intuituive::audio::AudioError::clone(&self) -> intuituive::audio::AudioError
-impl core::cmp::Eq for intuituive::audio::AudioError
-impl core::cmp::PartialEq for intuituive::audio::AudioError
-pub fn intuituive::audio::AudioError::eq(&self, &intuituive::audio::AudioError) -> bool
 impl core::error::Error for intuituive::audio::AudioError
+pub fn intuituive::audio::AudioError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Debug for intuituive::audio::AudioError
 pub fn intuituive::audio::AudioError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for intuituive::audio::AudioError
 pub fn intuituive::audio::AudioError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for intuituive::audio::AudioError
 impl core::marker::Freeze for intuituive::audio::AudioError
 impl core::marker::Send for intuituive::audio::AudioError
 impl core::marker::Sync for intuituive::audio::AudioError
 impl core::marker::Unpin for intuituive::audio::AudioError
 impl core::marker::UnsafeUnpin for intuituive::audio::AudioError
-impl core::panic::unwind_safe::RefUnwindSafe for intuituive::audio::AudioError
-impl core::panic::unwind_safe::UnwindSafe for intuituive::audio::AudioError
+impl !core::panic::unwind_safe::RefUnwindSafe for intuituive::audio::AudioError
+impl !core::panic::unwind_safe::UnwindSafe for intuituive::audio::AudioError
 pub struct intuituive::audio::AudioOptions
 impl intuituive::audio::AudioOptions
 pub fn intuituive::audio::AudioOptions::buffer(self, usize) -> Self
@@ -301,7 +337,7 @@ impl core::marker::Unpin for intuituive::audio::Clip
 impl core::marker::UnsafeUnpin for intuituive::audio::Clip
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::audio::Clip
 impl core::panic::unwind_safe::UnwindSafe for intuituive::audio::Clip
-pub struct intuituive::audio::Device
+#[non_exhaustive] pub struct intuituive::audio::Device
 pub intuituive::audio::Device::default: bool
 pub intuituive::audio::Device::host: intuituive::audio::Host
 pub intuituive::audio::Device::id: alloc::string::String
@@ -323,7 +359,7 @@ impl core::marker::Unpin for intuituive::audio::Device
 impl core::marker::UnsafeUnpin for intuituive::audio::Device
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::audio::Device
 impl core::panic::unwind_safe::UnwindSafe for intuituive::audio::Device
-pub struct intuituive::audio::DeviceConfig
+#[non_exhaustive] pub struct intuituive::audio::DeviceConfig
 pub intuituive::audio::DeviceConfig::buffer: core::option::Option<(u32, u32)>
 pub intuituive::audio::DeviceConfig::channels: u16
 pub intuituive::audio::DeviceConfig::format: alloc::string::String
@@ -348,7 +384,7 @@ impl core::marker::Unpin for intuituive::audio::DeviceConfig
 impl core::marker::UnsafeUnpin for intuituive::audio::DeviceConfig
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::audio::DeviceConfig
 impl core::panic::unwind_safe::UnwindSafe for intuituive::audio::DeviceConfig
-pub struct intuituive::audio::Frame
+#[non_exhaustive] pub struct intuituive::audio::Frame
 pub intuituive::audio::Frame::number: u64
 pub intuituive::audio::Frame::samples: intuituive::audio::Matrix
 impl core::clone::Clone for intuituive::audio::Frame
@@ -482,6 +518,8 @@ pub fn intuituive::audio::Player::transport(&self) -> intuituive::Transport
 pub fn intuituive::audio::Player::volume(&self) -> f64
 impl core::clone::Clone for intuituive::audio::Player
 pub fn intuituive::audio::Player::clone(&self) -> intuituive::audio::Player
+impl core::fmt::Debug for intuituive::audio::Player
+pub fn intuituive::audio::Player::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for intuituive::audio::Player
 impl core::marker::Freeze for intuituive::audio::Player
 impl core::marker::Send for intuituive::audio::Player
@@ -582,8 +620,8 @@ impl core::marker::Send for intuituive::audio::Wav
 impl core::marker::Sync for intuituive::audio::Wav
 impl core::marker::Unpin for intuituive::audio::Wav
 impl core::marker::UnsafeUnpin for intuituive::audio::Wav
-impl core::panic::unwind_safe::RefUnwindSafe for intuituive::audio::Wav
-impl core::panic::unwind_safe::UnwindSafe for intuituive::audio::Wav
+impl !core::panic::unwind_safe::RefUnwindSafe for intuituive::audio::Wav
+impl !core::panic::unwind_safe::UnwindSafe for intuituive::audio::Wav
 pub struct intuituive::audio::WavWriter
 impl intuituive::audio::WavWriter
 pub fn intuituive::audio::WavWriter::finish(self) -> core::result::Result<(), intuituive::audio::AudioError>
@@ -652,6 +690,8 @@ pub fn intuituive::banner::BannerPlay::skip(&self)
 pub fn intuituive::banner::BannerPlay::skip_on_key(&self, intuituive::Node) -> intuituive::Node
 impl core::clone::Clone for intuituive::banner::BannerPlay
 pub fn intuituive::banner::BannerPlay::clone(&self) -> intuituive::banner::BannerPlay
+impl core::fmt::Debug for intuituive::banner::BannerPlay
+pub fn intuituive::banner::BannerPlay::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::banner::BannerPlay
 impl !core::marker::Send for intuituive::banner::BannerPlay
 impl !core::marker::Sync for intuituive::banner::BannerPlay
@@ -678,6 +718,8 @@ impl core::clone::Clone for intuituive::command_line::CommandLine
 pub fn intuituive::command_line::CommandLine::clone(&self) -> intuituive::command_line::CommandLine
 impl core::default::Default for intuituive::command_line::CommandLine
 pub fn intuituive::command_line::CommandLine::default() -> intuituive::command_line::CommandLine
+impl core::fmt::Debug for intuituive::command_line::CommandLine
+pub fn intuituive::command_line::CommandLine::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for intuituive::command_line::CommandLine
 impl core::marker::Freeze for intuituive::command_line::CommandLine
 impl core::marker::Send for intuituive::command_line::CommandLine
@@ -721,6 +763,8 @@ pub fn intuituive::command_line::Mode::on_submit(self, impl core::ops::function:
 pub fn intuituive::command_line::Mode::title(self, impl core::convert::Into<alloc::string::String>) -> intuituive::command_line::Mode
 impl core::default::Default for intuituive::command_line::Mode
 pub fn intuituive::command_line::Mode::default() -> intuituive::command_line::Mode
+impl core::fmt::Debug for intuituive::command_line::Mode
+pub fn intuituive::command_line::Mode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::command_line::Mode
 impl !core::marker::Send for intuituive::command_line::Mode
 impl !core::marker::Sync for intuituive::command_line::Mode
@@ -755,7 +799,7 @@ impl core::marker::Unpin for intuituive::complete::CompleteOptions
 impl core::marker::UnsafeUnpin for intuituive::complete::CompleteOptions
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::complete::CompleteOptions
 impl core::panic::unwind_safe::UnwindSafe for intuituive::complete::CompleteOptions
-pub struct intuituive::complete::Completion
+#[non_exhaustive] pub struct intuituive::complete::Completion
 pub intuituive::complete::Completion::detail: core::option::Option<alloc::string::String>
 pub intuituive::complete::Completion::replace: core::ops::range::Range<usize>
 pub intuituive::complete::Completion::text: alloc::string::String
@@ -787,6 +831,8 @@ impl core::clone::Clone for intuituive::complete::InputHistory
 pub fn intuituive::complete::InputHistory::clone(&self) -> intuituive::complete::InputHistory
 impl core::convert::From<&str> for intuituive::complete::InputHistory
 pub fn intuituive::complete::InputHistory::from(&str) -> intuituive::complete::InputHistory
+impl core::fmt::Debug for intuituive::complete::InputHistory
+pub fn intuituive::complete::InputHistory::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for intuituive::complete::InputHistory
 impl core::marker::Freeze for intuituive::complete::InputHistory
 impl core::marker::Send for intuituive::complete::InputHistory
@@ -1757,6 +1803,8 @@ pub fn intuituive::files::DirModel::sniff(self) -> intuituive::files::DirModel
 pub fn intuituive::files::DirModel::watch(self) -> intuituive::files::DirModel
 impl core::clone::Clone for intuituive::files::DirModel
 pub fn intuituive::files::DirModel::clone(&self) -> intuituive::files::DirModel
+impl core::fmt::Debug for intuituive::files::DirModel
+pub fn intuituive::files::DirModel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for intuituive::files::DirModel
 impl core::marker::Freeze for intuituive::files::DirModel
 impl core::marker::Send for intuituive::files::DirModel
@@ -1771,6 +1819,8 @@ pub fn intuituive::files::DirTreeView::filter(self, impl core::ops::function::Fn
 pub fn intuituive::files::DirTreeView::on_open(self, impl core::ops::function::Fn(std::path::PathBuf, &mut intuituive::Ctx) + 'static) -> intuituive::files::DirTreeView
 pub fn intuituive::files::DirTreeView::selected(&self) -> intuituive::Signal<core::option::Option<alloc::string::String>>
 pub fn intuituive::files::DirTreeView::view(self) -> intuituive::Node
+impl core::fmt::Debug for intuituive::files::DirTreeView
+pub fn intuituive::files::DirTreeView::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::files::DirTreeView
 impl !core::marker::Send for intuituive::files::DirTreeView
 impl !core::marker::Sync for intuituive::files::DirTreeView
@@ -1845,6 +1895,8 @@ impl core::clone::Clone for intuituive::files::FileListOptions
 pub fn intuituive::files::FileListOptions::clone(&self) -> intuituive::files::FileListOptions
 impl core::default::Default for intuituive::files::FileListOptions
 pub fn intuituive::files::FileListOptions::default() -> intuituive::files::FileListOptions
+impl core::fmt::Debug for intuituive::files::FileListOptions
+pub fn intuituive::files::FileListOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::files::FileListOptions
 impl !core::marker::Send for intuituive::files::FileListOptions
 impl !core::marker::Sync for intuituive::files::FileListOptions
@@ -1860,6 +1912,8 @@ impl intuituive::files::FileTab
 pub fn intuituive::files::FileTab::title(&self) -> alloc::string::String
 impl core::clone::Clone for intuituive::files::FileTab
 pub fn intuituive::files::FileTab::clone(&self) -> intuituive::files::FileTab
+impl core::fmt::Debug for intuituive::files::FileTab
+pub fn intuituive::files::FileTab::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for intuituive::files::FileTab
 impl core::marker::Freeze for intuituive::files::FileTab
 impl core::marker::Send for intuituive::files::FileTab
@@ -1887,6 +1941,8 @@ pub fn intuituive::files::FileTabs::swap(&self, isize)
 pub fn intuituive::files::FileTabs::switch(&self, usize)
 impl core::clone::Clone for intuituive::files::FileTabs
 pub fn intuituive::files::FileTabs::clone(&self) -> intuituive::files::FileTabs
+impl core::fmt::Debug for intuituive::files::FileTabs
+pub fn intuituive::files::FileTabs::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for intuituive::files::FileTabs
 impl core::marker::Freeze for intuituive::files::FileTabs
 impl core::marker::Send for intuituive::files::FileTabs
@@ -1907,6 +1963,8 @@ pub fn intuituive::files::Frecency::visit(&self, &std::path::Path)
 pub fn intuituive::files::Frecency::visits(&self) -> alloc::vec::Vec<intuituive::files::DirVisit>
 impl core::clone::Clone for intuituive::files::Frecency
 pub fn intuituive::files::Frecency::clone(&self) -> intuituive::files::Frecency
+impl core::fmt::Debug for intuituive::files::Frecency
+pub fn intuituive::files::Frecency::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for intuituive::files::Frecency
 impl core::marker::Freeze for intuituive::files::Frecency
 impl core::marker::Send for intuituive::files::Frecency
@@ -1955,6 +2013,8 @@ pub fn intuituive::files::Miller::view_with(self, intuituive::files::MillerOptio
 pub fn intuituive::files::Miller::visited(&self) -> intuituive::Signal<alloc::vec::Vec<std::path::PathBuf>>
 impl core::clone::Clone for intuituive::files::Miller
 pub fn intuituive::files::Miller::clone(&self) -> intuituive::files::Miller
+impl core::fmt::Debug for intuituive::files::Miller
+pub fn intuituive::files::Miller::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for intuituive::files::Miller
 impl core::marker::Freeze for intuituive::files::Miller
 impl core::marker::Send for intuituive::files::Miller
@@ -1980,6 +2040,8 @@ impl core::clone::Clone for intuituive::files::MillerOptions
 pub fn intuituive::files::MillerOptions::clone(&self) -> intuituive::files::MillerOptions
 impl core::default::Default for intuituive::files::MillerOptions
 pub fn intuituive::files::MillerOptions::default() -> intuituive::files::MillerOptions
+impl core::fmt::Debug for intuituive::files::MillerOptions
+pub fn intuituive::files::MillerOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::files::MillerOptions
 impl !core::marker::Send for intuituive::files::MillerOptions
 impl !core::marker::Sync for intuituive::files::MillerOptions
@@ -2008,6 +2070,8 @@ impl core::clone::Clone for intuituive::files::PreviewOptions
 pub fn intuituive::files::PreviewOptions::clone(&self) -> intuituive::files::PreviewOptions
 impl core::default::Default for intuituive::files::PreviewOptions
 pub fn intuituive::files::PreviewOptions::default() -> intuituive::files::PreviewOptions
+impl core::fmt::Debug for intuituive::files::PreviewOptions
+pub fn intuituive::files::PreviewOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::files::PreviewOptions
 impl !core::marker::Send for intuituive::files::PreviewOptions
 impl !core::marker::Sync for intuituive::files::PreviewOptions
@@ -2058,6 +2122,8 @@ pub fn intuituive::files::Previewer::new(impl core::ops::function::Fn(&std::path
 pub fn intuituive::files::Previewer::preview(&self, &std::path::Path, &str, &intuituive::files::PreviewSettings) -> core::option::Option<intuituive::files::Preview>
 impl core::clone::Clone for intuituive::files::Previewer
 pub fn intuituive::files::Previewer::clone(&self) -> intuituive::files::Previewer
+impl core::fmt::Debug for intuituive::files::Previewer
+pub fn intuituive::files::Previewer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::files::Previewer
 impl core::marker::Send for intuituive::files::Previewer
 impl core::marker::Sync for intuituive::files::Previewer
@@ -2077,6 +2143,8 @@ pub fn intuituive::files::Search::root(&self) -> std::path::PathBuf
 pub fn intuituive::files::Search::running(&self) -> bool
 impl core::clone::Clone for intuituive::files::Search
 pub fn intuituive::files::Search::clone(&self) -> intuituive::files::Search
+impl core::fmt::Debug for intuituive::files::Search
+pub fn intuituive::files::Search::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for intuituive::files::Search
 impl core::marker::Freeze for intuituive::files::Search
 impl core::marker::Send for intuituive::files::Search
@@ -2096,6 +2164,8 @@ pub fn intuituive::files::ShellOptions::prompt(self, intuituive::PromptOptions) 
 pub fn intuituive::files::ShellOptions::tasks(self, intuituive::files::Tasks) -> intuituive::files::ShellOptions
 impl core::default::Default for intuituive::files::ShellOptions
 pub fn intuituive::files::ShellOptions::default() -> intuituive::files::ShellOptions
+impl core::fmt::Debug for intuituive::files::ShellOptions
+pub fn intuituive::files::ShellOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::files::ShellOptions
 impl !core::marker::Send for intuituive::files::ShellOptions
 impl !core::marker::Sync for intuituive::files::ShellOptions
@@ -2118,6 +2188,8 @@ pub fn intuituive::files::Tasks::running(&self) -> usize
 pub fn intuituive::files::Tasks::summary(&self) -> (f64, usize, usize)
 impl core::clone::Clone for intuituive::files::Tasks
 pub fn intuituive::files::Tasks::clone(&self) -> intuituive::files::Tasks
+impl core::fmt::Debug for intuituive::files::Tasks
+pub fn intuituive::files::Tasks::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for intuituive::files::Tasks
 impl core::marker::Freeze for intuituive::files::Tasks
 impl core::marker::Send for intuituive::files::Tasks
@@ -2195,13 +2267,15 @@ pub fn intuituive::files::tasks_panel_with(intuituive::files::Tasks, intuituive:
 pub type intuituive::files::Finder = intuituive::finder::Finder<alloc::string::String>
 pub type intuituive::files::Job = intuituive::Job<intuituive::files::file_ops::Progress>
 pub mod intuituive::finder
-pub struct intuituive::finder::Finder<T: 'static>
+#[non_exhaustive] pub struct intuituive::finder::Finder<T: 'static>
 pub intuituive::finder::Finder::cursor: intuituive::Signal<usize>
 pub intuituive::finder::Finder::found: intuituive::Signal<alloc::vec::Vec<T>>
 pub intuituive::finder::Finder::query: intuituive::Signal<alloc::string::String>
 pub intuituive::finder::Finder::streaming: intuituive::Signal<bool>
 impl<T: core::clone::Clone + 'static> intuituive::finder::Finder<T>
 pub fn intuituive::finder::Finder<T>::hovered(&self) -> core::option::Option<T>
+impl<T: 'static> core::fmt::Debug for intuituive::finder::Finder<T>
+pub fn intuituive::finder::Finder<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T> core::clone::Clone for intuituive::finder::Finder<T>
 pub fn intuituive::finder::Finder<T>::clone(&self) -> Self
 impl<T> core::marker::Copy for intuituive::finder::Finder<T>
@@ -2221,6 +2295,8 @@ pub fn intuituive::finder::FuzzyOptions::prompt(self, &str) -> intuituive::finde
 pub fn intuituive::finder::FuzzyOptions::title(self, &str) -> intuituive::finder::FuzzyOptions
 impl core::default::Default for intuituive::finder::FuzzyOptions
 pub fn intuituive::finder::FuzzyOptions::default() -> intuituive::finder::FuzzyOptions
+impl core::fmt::Debug for intuituive::finder::FuzzyOptions
+pub fn intuituive::finder::FuzzyOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::finder::FuzzyOptions
 impl !core::marker::Send for intuituive::finder::FuzzyOptions
 impl !core::marker::Sync for intuituive::finder::FuzzyOptions
@@ -2232,6 +2308,8 @@ pub struct intuituive::finder::FuzzySource<T>
 impl<T: core::marker::Send + 'static> intuituive::finder::FuzzySource<T>
 pub fn intuituive::finder::FuzzySource<T>::feed(impl core::ops::function::FnOnce(&mut intuituive::finder::ItemFeed<T>) + core::marker::Send + 'static) -> intuituive::finder::FuzzySource<T>
 pub fn intuituive::finder::FuzzySource<T>::iter<I>(I) -> intuituive::finder::FuzzySource<T> where I: core::iter::traits::collect::IntoIterator<Item = T> + core::marker::Send + 'static
+impl<T> core::fmt::Debug for intuituive::finder::FuzzySource<T>
+pub fn intuituive::finder::FuzzySource<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T> core::marker::Freeze for intuituive::finder::FuzzySource<T>
 impl<T> core::marker::Send for intuituive::finder::FuzzySource<T>
 impl<T> !core::marker::Sync for intuituive::finder::FuzzySource<T>
@@ -2243,6 +2321,8 @@ pub struct intuituive::finder::ItemFeed<T>
 impl<T> intuituive::finder::ItemFeed<T>
 pub fn intuituive::finder::ItemFeed<T>::cancelled(&self) -> bool
 pub fn intuituive::finder::ItemFeed<T>::push(&mut self, T) -> bool
+impl<T> core::fmt::Debug for intuituive::finder::ItemFeed<T>
+pub fn intuituive::finder::ItemFeed<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T> core::marker::Freeze for intuituive::finder::ItemFeed<T>
 impl<T> core::marker::Send for intuituive::finder::ItemFeed<T> where T: core::marker::Send
 impl<T> !core::marker::Sync for intuituive::finder::ItemFeed<T>
@@ -2314,6 +2394,8 @@ pub fn intuituive::fx::Fx::repeat(self, u32) -> intuituive::fx::Fx
 pub fn intuituive::fx::Fx::reversed(self) -> intuituive::fx::Fx
 impl core::clone::Clone for intuituive::fx::Fx
 pub fn intuituive::fx::Fx::clone(&self) -> intuituive::fx::Fx
+impl core::fmt::Debug for intuituive::fx::Fx
+pub fn intuituive::fx::Fx::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::fx::Fx
 impl !core::marker::Send for intuituive::fx::Fx
 impl !core::marker::Sync for intuituive::fx::Fx
@@ -2375,7 +2457,7 @@ impl core::marker::Unpin for intuituive::inspect::TraceKind
 impl core::marker::UnsafeUnpin for intuituive::inspect::TraceKind
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::inspect::TraceKind
 impl core::panic::unwind_safe::UnwindSafe for intuituive::inspect::TraceKind
-pub struct intuituive::inspect::NodeTiming
+#[non_exhaustive] pub struct intuituive::inspect::NodeTiming
 pub intuituive::inspect::NodeTiming::draws: u64
 pub intuituive::inspect::NodeTiming::id: intuituive::NodeId
 pub intuituive::inspect::NodeTiming::last: core::time::Duration
@@ -2396,7 +2478,7 @@ impl core::marker::Unpin for intuituive::inspect::NodeTiming
 impl core::marker::UnsafeUnpin for intuituive::inspect::NodeTiming
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::inspect::NodeTiming
 impl core::panic::unwind_safe::UnwindSafe for intuituive::inspect::NodeTiming
-pub struct intuituive::inspect::TraceEntry
+#[non_exhaustive] pub struct intuituive::inspect::TraceEntry
 pub intuituive::inspect::TraceEntry::at: core::time::Duration
 pub intuituive::inspect::TraceEntry::frame: u64
 pub intuituive::inspect::TraceEntry::kind: intuituive::inspect::TraceKind
@@ -2493,7 +2575,7 @@ pub fn intuituive::layout::split_with_spacers(rich_ext::surface::screen::Rect, i
 pub fn intuituive::layout::squarify(rich_ext::surface::screen::Rect, &[f64], (u16, u16), f64) -> intuituive::layout::Squarified
 pub mod intuituive::log
 pub use intuituive::log::Severity
-pub enum intuituive::log::TargetLevel
+#[non_exhaustive] pub enum intuituive::log::TargetLevel
 pub intuituive::log::TargetLevel::From(rich_ext::event::Severity)
 pub intuituive::log::TargetLevel::Inherit
 pub intuituive::log::TargetLevel::Off
@@ -2555,6 +2637,8 @@ pub fn intuituive::log::Log::write(&self, impl rich::protocol::Renderable + 'sta
 pub fn intuituive::log::Log::write_with(&self, impl rich::protocol::Renderable + 'static, impl core::convert::Into<intuituive::log::LogLine>)
 impl core::clone::Clone for intuituive::log::Log
 pub fn intuituive::log::Log::clone(&self) -> intuituive::log::Log
+impl core::fmt::Debug for intuituive::log::Log
+pub fn intuituive::log::Log::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for intuituive::log::Log
 impl core::marker::Freeze for intuituive::log::Log
 impl core::marker::Send for intuituive::log::Log
@@ -2597,6 +2681,8 @@ pub fn intuituive::log::TracingFeed::install(self) -> core::result::Result<(), i
 pub fn intuituive::log::TracingFeed::layer(self) -> rich_ext::adapters::tracing::EventLayer
 pub fn intuituive::log::TracingFeed::new(intuituive::log::Log, intuituive::Proxy) -> intuituive::log::TracingFeed
 pub fn intuituive::log::TracingFeed::spans(self, bool) -> intuituive::log::TracingFeed
+impl core::fmt::Debug for intuituive::log::TracingFeed
+pub fn intuituive::log::TracingFeed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::log::TracingFeed
 impl core::marker::Send for intuituive::log::TracingFeed
 impl core::marker::Sync for intuituive::log::TracingFeed
@@ -2614,13 +2700,15 @@ pub fn intuituive::log::install_console() -> std::io::error::Result<bool>
 pub fn intuituive::log::install_tracing(intuituive::log::Log, intuituive::Proxy) -> core::result::Result<(), intuituive::log::InstallError>
 pub fn intuituive::log::tracing_layer(intuituive::log::Log, intuituive::Proxy) -> rich_ext::adapters::tracing::EventLayer
 pub mod intuituive::menu
-pub struct intuituive::menu::Menu
+#[non_exhaustive] pub struct intuituive::menu::Menu
 pub intuituive::menu::Menu::items: alloc::vec::Vec<intuituive::menu::MenuItem>
 pub intuituive::menu::Menu::title: alloc::string::String
 impl intuituive::menu::Menu
 pub fn intuituive::menu::Menu::new(&str, alloc::vec::Vec<intuituive::menu::MenuItem>) -> intuituive::menu::Menu
 impl core::clone::Clone for intuituive::menu::Menu
 pub fn intuituive::menu::Menu::clone(&self) -> intuituive::menu::Menu
+impl core::fmt::Debug for intuituive::menu::Menu
+pub fn intuituive::menu::Menu::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::menu::Menu
 impl !core::marker::Send for intuituive::menu::Menu
 impl !core::marker::Sync for intuituive::menu::Menu
@@ -2636,6 +2724,8 @@ pub fn intuituive::menu::MenuItem::new(&str, impl core::ops::function::FnMut(&mu
 pub fn intuituive::menu::MenuItem::separator() -> intuituive::menu::MenuItem
 impl core::clone::Clone for intuituive::menu::MenuItem
 pub fn intuituive::menu::MenuItem::clone(&self) -> intuituive::menu::MenuItem
+impl core::fmt::Debug for intuituive::menu::MenuItem
+pub fn intuituive::menu::MenuItem::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::menu::MenuItem
 impl !core::marker::Send for intuituive::menu::MenuItem
 impl !core::marker::Sync for intuituive::menu::MenuItem
@@ -2651,7 +2741,7 @@ pub fn intuituive::micro_sprite::micro_pixels(&rich_micro::model::MicroAsset, &r
 pub fn intuituive::micro_sprite::micro_sprite(&rich_micro::model::MicroAsset) -> core::result::Result<intuituive::sprite::Sprite, rich_micro::error::MicroError>
 pub fn intuituive::micro_sprite::micro_sprite_with(&rich_micro::model::MicroAsset, &rich_micro::limits::PackageLimits) -> core::result::Result<intuituive::sprite::Sprite, rich_micro::error::MicroError>
 pub mod intuituive::miller
-pub enum intuituive::miller::Move
+#[non_exhaustive] pub enum intuituive::miller::Move
 pub intuituive::miller::Move::Bottom
 pub intuituive::miller::Move::Down
 pub intuituive::miller::Move::Enter
@@ -2732,6 +2822,8 @@ pub fn intuituive::miller::Miller<S>::view_with(self, intuituive::miller::Miller
 pub fn intuituive::miller::Miller<S>::visited(&self) -> intuituive::Signal<alloc::vec::Vec<<S as intuituive::miller::MillerSource>::Key>>
 impl<S: intuituive::miller::MillerSource> core::clone::Clone for intuituive::miller::Miller<S>
 pub fn intuituive::miller::Miller<S>::clone(&self) -> Self
+impl<S: intuituive::miller::MillerSource> core::fmt::Debug for intuituive::miller::Miller<S>
+pub fn intuituive::miller::Miller<S>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<S: intuituive::miller::MillerSource> core::marker::Copy for intuituive::miller::Miller<S>
 impl<S> core::marker::Freeze for intuituive::miller::Miller<S>
 impl<S> core::marker::Send for intuituive::miller::Miller<S>
@@ -2753,6 +2845,8 @@ impl core::clone::Clone for intuituive::miller::MillerOptions
 pub fn intuituive::miller::MillerOptions::clone(&self) -> intuituive::miller::MillerOptions
 impl core::default::Default for intuituive::miller::MillerOptions
 pub fn intuituive::miller::MillerOptions::default() -> intuituive::miller::MillerOptions
+impl core::fmt::Debug for intuituive::miller::MillerOptions
+pub fn intuituive::miller::MillerOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::miller::MillerOptions
 impl !core::marker::Send for intuituive::miller::MillerOptions
 impl !core::marker::Sync for intuituive::miller::MillerOptions
@@ -2965,7 +3059,7 @@ pub type intuituive::pixels::Rgba = [u8; 4]
 pub mod intuituive::prelude
 pub use intuituive::prelude::Overflow
 pub macro intuituive::prelude::text!
-pub enum intuituive::prelude::Align
+#[non_exhaustive] pub enum intuituive::prelude::Align
 pub intuituive::prelude::Align::Center
 pub intuituive::prelude::Align::End
 pub intuituive::prelude::Align::Start
@@ -3026,7 +3120,7 @@ impl core::marker::Unpin for intuituive::Border
 impl core::marker::UnsafeUnpin for intuituive::Border
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Border
 impl core::panic::unwind_safe::UnwindSafe for intuituive::Border
-pub enum intuituive::prelude::Edge
+#[non_exhaustive] pub enum intuituive::prelude::Edge
 pub intuituive::prelude::Edge::Bottom
 pub intuituive::prelude::Edge::Top
 impl core::clone::Clone for intuituive::Edge
@@ -3049,7 +3143,7 @@ impl core::marker::Unpin for intuituive::Edge
 impl core::marker::UnsafeUnpin for intuituive::Edge
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Edge
 impl core::panic::unwind_safe::UnwindSafe for intuituive::Edge
-pub enum intuituive::prelude::Justify
+#[non_exhaustive] pub enum intuituive::prelude::Justify
 pub intuituive::prelude::Justify::Center
 pub intuituive::prelude::Justify::End
 pub intuituive::prelude::Justify::SpaceAround
@@ -3074,7 +3168,7 @@ impl core::marker::Unpin for intuituive::Justify
 impl core::marker::UnsafeUnpin for intuituive::Justify
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Justify
 impl core::panic::unwind_safe::UnwindSafe for intuituive::Justify
-pub enum intuituive::prelude::Load<T>
+#[non_exhaustive] pub enum intuituive::prelude::Load<T>
 pub intuituive::prelude::Load::Failed(alloc::string::String)
 pub intuituive::prelude::Load::Loading
 pub intuituive::prelude::Load::Ready(T)
@@ -3143,7 +3237,7 @@ impl core::marker::Unpin for intuituive::Size
 impl core::marker::UnsafeUnpin for intuituive::Size
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Size
 impl core::panic::unwind_safe::UnwindSafe for intuituive::Size
-pub enum intuituive::prelude::TextAlign
+#[non_exhaustive] pub enum intuituive::prelude::TextAlign
 pub intuituive::prelude::TextAlign::Center
 pub intuituive::prelude::TextAlign::Justify
 pub intuituive::prelude::TextAlign::Left
@@ -3227,6 +3321,8 @@ pub fn intuituive::App::keymap<I, A, K>(self, I) -> intuituive::App where I: cor
 pub fn intuituive::App::keymap_file(self, impl core::convert::Into<std::path::PathBuf>) -> intuituive::App
 impl intuituive::App
 pub fn intuituive::App::timedemo(self, rich_interact::headless::Script, u16, u16) -> intuituive::timedemo::Timedemo
+impl core::fmt::Debug for intuituive::App
+pub fn intuituive::App::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::ops::drop::Drop for intuituive::App
 pub fn intuituive::App::drop(&mut self)
 impl !core::marker::Freeze for intuituive::App
@@ -3317,7 +3413,9 @@ impl intuituive::Ctx
 pub fn intuituive::Ctx::log(&mut self, impl core::fmt::Display)
 impl intuituive::Ctx
 pub fn intuituive::Ctx::reload_keymap(&mut self)
-pub fn intuituive::Ctx::set_keymap<I, A, K>(&mut self, I) -> core::result::Result<(), alloc::string::String> where I: core::iter::traits::collect::IntoIterator<Item = (A, K)>, A: core::convert::AsRef<str>, K: core::convert::AsRef<str>
+pub fn intuituive::Ctx::set_keymap<I, A, K>(&mut self, I) -> core::result::Result<(), rich_interact::keymap::KeyError> where I: core::iter::traits::collect::IntoIterator<Item = (A, K)>, A: core::convert::AsRef<str>, K: core::convert::AsRef<str>
+impl core::fmt::Debug for intuituive::Ctx
+pub fn intuituive::Ctx::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::Ctx
 impl !core::marker::Send for intuituive::Ctx
 impl !core::marker::Sync for intuituive::Ctx
@@ -3353,6 +3451,8 @@ pub fn intuituive::log::Log::write(&self, impl rich::protocol::Renderable + 'sta
 pub fn intuituive::log::Log::write_with(&self, impl rich::protocol::Renderable + 'static, impl core::convert::Into<intuituive::log::LogLine>)
 impl core::clone::Clone for intuituive::log::Log
 pub fn intuituive::log::Log::clone(&self) -> intuituive::log::Log
+impl core::fmt::Debug for intuituive::log::Log
+pub fn intuituive::log::Log::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for intuituive::log::Log
 impl core::marker::Freeze for intuituive::log::Log
 impl core::marker::Send for intuituive::log::Log
@@ -3374,6 +3474,8 @@ impl<T: core::fmt::Display + 'static> core::fmt::Display for intuituive::Memo<T>
 pub fn intuituive::Memo<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T> core::clone::Clone for intuituive::Memo<T>
 pub fn intuituive::Memo<T>::clone(&self) -> Self
+impl<T> core::fmt::Debug for intuituive::Memo<T>
+pub fn intuituive::Memo<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T> core::marker::Copy for intuituive::Memo<T>
 impl<T> core::marker::Freeze for intuituive::Memo<T>
 impl<T> core::marker::Send for intuituive::Memo<T>
@@ -3680,6 +3782,8 @@ pub fn intuituive::Node::wrap_label(self, bool) -> intuituive::Node
 impl intuituive::Node
 pub fn intuituive::Node::vim(self) -> intuituive::Node
 pub fn intuituive::Node::vim_inserting(self) -> intuituive::Node
+impl core::fmt::Debug for intuituive::Node
+pub fn intuituive::Node::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl !core::marker::Freeze for intuituive::Node
 impl !core::marker::Send for intuituive::Node
 impl !core::marker::Sync for intuituive::Node
@@ -3695,6 +3799,8 @@ pub fn intuituive::Proxy::run(&self, impl core::ops::function::FnOnce() + core::
 pub fn intuituive::Proxy::run_with(&self, impl core::ops::function::FnOnce(&mut intuituive::Ctx) + core::marker::Send + 'static) -> bool
 impl core::clone::Clone for intuituive::Proxy
 pub fn intuituive::Proxy::clone(&self) -> intuituive::Proxy
+impl core::fmt::Debug for intuituive::Proxy
+pub fn intuituive::Proxy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::Proxy
 impl core::marker::Send for intuituive::Proxy
 impl core::marker::Sync for intuituive::Proxy
@@ -3709,6 +3815,8 @@ pub fn intuituive::Resource<T>::stale_after(self, impl core::convert::Into<core:
 pub fn intuituive::Resource<T>::with<R>(&self, impl core::ops::function::FnOnce(&intuituive::Load<T>) -> R) -> R
 impl<T: core::clone::Clone + 'static> intuituive::Resource<T>
 pub fn intuituive::Resource<T>::get(&self) -> intuituive::Load<T>
+impl<T: 'static> core::fmt::Debug for intuituive::Resource<T>
+pub fn intuituive::Resource<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T> core::clone::Clone for intuituive::Resource<T>
 pub fn intuituive::Resource<T>::clone(&self) -> Self
 impl<T> core::marker::Copy for intuituive::Resource<T>
@@ -3800,22 +3908,26 @@ impl core::marker::Unpin for intuituive::Task
 impl core::marker::UnsafeUnpin for intuituive::Task
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Task
 impl core::panic::unwind_safe::UnwindSafe for intuituive::Task
-pub struct intuituive::prelude::Theme
+#[non_exhaustive] pub struct intuituive::prelude::Theme
 pub intuituive::prelude::Theme::border: rich::style::Style
 pub intuituive::prelude::Theme::border_focused: rich::style::Style
 pub intuituive::prelude::Theme::styles: alloc::vec::Vec<(alloc::string::String, rich::style::Style)>
 pub intuituive::prelude::Theme::title: rich::style::Style
 impl intuituive::Theme
+pub fn intuituive::Theme::border(self, rich::style::Style) -> intuituive::Theme
+pub fn intuituive::Theme::border_focused(self, rich::style::Style) -> intuituive::Theme
 pub fn intuituive::Theme::builtin() -> alloc::vec::Vec<(&'static str, intuituive::Theme)>
 pub fn intuituive::Theme::builtin_names() -> alloc::vec::Vec<&'static str>
 pub fn intuituive::Theme::dark() -> intuituive::Theme
 pub fn intuituive::Theme::from_palette(intuituive::Palette) -> intuituive::Theme
 pub fn intuituive::Theme::light() -> intuituive::Theme
-pub fn intuituive::Theme::load(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<intuituive::Theme, alloc::string::String>
+pub fn intuituive::Theme::load(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<intuituive::Theme, intuituive::ThemeError>
 pub fn intuituive::Theme::mono() -> intuituive::Theme
 pub fn intuituive::Theme::named(&str) -> core::option::Option<intuituive::Theme>
 pub fn intuituive::Theme::style(self, &str, rich::style::Style) -> intuituive::Theme
-pub fn intuituive::Theme::with_config(self, &str) -> core::result::Result<intuituive::Theme, alloc::string::String>
+pub fn intuituive::Theme::styles(self, alloc::vec::Vec<(alloc::string::String, rich::style::Style)>) -> intuituive::Theme
+pub fn intuituive::Theme::title(self, rich::style::Style) -> intuituive::Theme
+pub fn intuituive::Theme::with_config(self, &str) -> core::result::Result<intuituive::Theme, intuituive::ThemeError>
 impl core::clone::Clone for intuituive::Theme
 pub fn intuituive::Theme::clone(&self) -> intuituive::Theme
 impl core::default::Default for intuituive::Theme
@@ -3925,7 +4037,7 @@ pub fn intuituive::prelude::viewport() -> intuituive::Memo<(u16, u16)>
 pub fn intuituive::prelude::watch<T: core::cmp::PartialEq + core::clone::Clone + 'static>(impl core::ops::function::Fn() -> T + 'static, impl core::ops::function::FnMut(T, &mut intuituive::Ctx) + 'static)
 pub fn intuituive::prelude::widget(impl intuituive::widget::Widget) -> intuituive::Node
 pub mod intuituive::query
-pub enum intuituive::query::Kind
+#[non_exhaustive] pub enum intuituive::query::Kind
 pub intuituive::query::Kind::Bool
 pub intuituive::query::Kind::Date
 pub intuituive::query::Kind::Number
@@ -3946,7 +4058,7 @@ impl core::marker::Unpin for intuituive::query::Kind
 impl core::marker::UnsafeUnpin for intuituive::query::Kind
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::query::Kind
 impl core::panic::unwind_safe::UnwindSafe for intuituive::query::Kind
-pub enum intuituive::query::TextMatch
+#[non_exhaustive] pub enum intuituive::query::TextMatch
 pub intuituive::query::TextMatch::Contains
 pub intuituive::query::TextMatch::Exact
 pub intuituive::query::TextMatch::Prefix
@@ -3968,7 +4080,7 @@ impl core::marker::Unpin for intuituive::query::TextMatch
 impl core::marker::UnsafeUnpin for intuituive::query::TextMatch
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::query::TextMatch
 impl core::panic::unwind_safe::UnwindSafe for intuituive::query::TextMatch
-pub enum intuituive::query::Value
+#[non_exhaustive] pub enum intuituive::query::Value
 pub intuituive::query::Value::Bool(bool)
 pub intuituive::query::Value::Date(rich_interact::datetime::DateTime)
 pub intuituive::query::Value::Number(f64)
@@ -4048,9 +4160,10 @@ impl core::marker::Unpin for intuituive::query::Query
 impl core::marker::UnsafeUnpin for intuituive::query::Query
 impl !core::panic::unwind_safe::RefUnwindSafe for intuituive::query::Query
 impl !core::panic::unwind_safe::UnwindSafe for intuituive::query::Query
-pub struct intuituive::query::QueryError
-pub intuituive::query::QueryError::at: core::ops::range::Range<usize>
-pub intuituive::query::QueryError::message: alloc::string::String
+#[non_exhaustive] pub struct intuituive::query::QueryError
+impl intuituive::query::QueryError
+pub fn intuituive::query::QueryError::at(&self) -> core::ops::range::Range<usize>
+pub fn intuituive::query::QueryError::message(&self) -> &str
 impl core::clone::Clone for intuituive::query::QueryError
 pub fn intuituive::query::QueryError::clone(&self) -> intuituive::query::QueryError
 impl core::cmp::Eq for intuituive::query::QueryError
@@ -4089,7 +4202,7 @@ pub use intuituive::screen::PremeasuredError
 pub use intuituive::screen::Rect
 pub use intuituive::screen::Screen
 pub mod intuituive::select
-pub enum intuituive::select::Mark
+#[non_exhaustive] pub enum intuituive::select::Mark
 pub intuituive::select::Mark::None
 pub intuituive::select::Mark::Selected
 pub intuituive::select::Mark::Unset
@@ -4123,6 +4236,8 @@ pub fn intuituive::select::ListSearch::previous(&self) -> core::option::Option<u
 pub fn intuituive::select::ListSearch::previous_from(&self, bool) -> core::option::Option<usize>
 impl core::clone::Clone for intuituive::select::ListSearch
 pub fn intuituive::select::ListSearch::clone(&self) -> intuituive::select::ListSearch
+impl core::fmt::Debug for intuituive::select::ListSearch
+pub fn intuituive::select::ListSearch::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::select::ListSearch
 impl !core::marker::Send for intuituive::select::ListSearch
 impl !core::marker::Sync for intuituive::select::ListSearch
@@ -4154,6 +4269,8 @@ pub fn intuituive::select::MultiSelect<K>::toggle(&self, K)
 pub fn intuituive::select::MultiSelect<K>::unselect(&self, &K)
 pub fn intuituive::select::MultiSelect<K>::visual(&self, bool)
 pub fn intuituive::select::MultiSelect<K>::visual_unsets(&self) -> bool
+impl<K: 'static> core::fmt::Debug for intuituive::select::MultiSelect<K>
+pub fn intuituive::select::MultiSelect<K>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<K> core::clone::Clone for intuituive::select::MultiSelect<K>
 pub fn intuituive::select::MultiSelect<K>::clone(&self) -> Self
 impl<K> core::marker::Copy for intuituive::select::MultiSelect<K>
@@ -4167,7 +4284,7 @@ impl<K> core::panic::unwind_safe::UnwindSafe for intuituive::select::MultiSelect
 pub fn intuituive::select::list_search(impl core::ops::function::Fn() -> alloc::string::String + 'static, impl core::ops::function::Fn() -> alloc::vec::Vec<alloc::string::String> + 'static, intuituive::Signal<usize>) -> intuituive::select::ListSearch
 pub fn intuituive::select::multi_select<K: core::clone::Clone + core::cmp::Eq + core::hash::Hash + 'static>() -> intuituive::select::MultiSelect<K>
 pub mod intuituive::source
-pub enum intuituive::source::RowCount
+#[non_exhaustive] pub enum intuituive::source::RowCount
 pub intuituive::source::RowCount::AtLeast(usize)
 pub intuituive::source::RowCount::Exact(usize)
 impl intuituive::source::RowCount
@@ -4205,6 +4322,8 @@ pub fn intuituive::source::View<S>::previous_found(&self, usize) -> core::option
 pub fn intuituive::source::View<S>::source_row(&self, usize) -> core::option::Option<usize>
 impl<S: 'static> core::clone::Clone for intuituive::source::View<S>
 pub fn intuituive::source::View<S>::clone(&self) -> Self
+impl<S: 'static> core::fmt::Debug for intuituive::source::View<S>
+pub fn intuituive::source::View<S>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<S: 'static> core::marker::Copy for intuituive::source::View<S>
 impl<S: intuituive::source::TableSource + 'static> intuituive::source::TableSource for intuituive::source::View<S>
 pub fn intuituive::source::View<S>::is_empty(&self) -> bool
@@ -4218,7 +4337,7 @@ impl<S> core::marker::Unpin for intuituive::source::View<S>
 impl<S> core::marker::UnsafeUnpin for intuituive::source::View<S>
 impl<S> core::panic::unwind_safe::RefUnwindSafe for intuituive::source::View<S>
 impl<S> core::panic::unwind_safe::UnwindSafe for intuituive::source::View<S>
-pub struct intuituive::source::ViewQuery
+#[non_exhaustive] pub struct intuituive::source::ViewQuery
 pub intuituive::source::ViewQuery::compare: core::option::Option<intuituive::source::CellOrder>
 pub intuituive::source::ViewQuery::find: core::option::Option<intuituive::source::RowTest>
 pub intuituive::source::ViewQuery::keep: core::option::Option<intuituive::source::RowTest>
@@ -4234,6 +4353,8 @@ impl core::cmp::PartialEq for intuituive::source::ViewQuery
 pub fn intuituive::source::ViewQuery::eq(&self, &intuituive::source::ViewQuery) -> bool
 impl core::default::Default for intuituive::source::ViewQuery
 pub fn intuituive::source::ViewQuery::default() -> intuituive::source::ViewQuery
+impl core::fmt::Debug for intuituive::source::ViewQuery
+pub fn intuituive::source::ViewQuery::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::source::ViewQuery
 impl core::marker::Send for intuituive::source::ViewQuery
 impl core::marker::Sync for intuituive::source::ViewQuery
@@ -4383,6 +4504,8 @@ pub fn intuituive::sprite::StageOptions<K>::on_sprite_click(self, impl core::ops
 pub fn intuituive::sprite::StageOptions<K>::on_sprite_hover(self, impl core::ops::function::FnMut(core::option::Option<K>, &mut intuituive::Ctx) + 'static) -> intuituive::sprite::StageOptions<K>
 impl<K> core::default::Default for intuituive::sprite::StageOptions<K>
 pub fn intuituive::sprite::StageOptions<K>::default() -> Self
+impl<K> core::fmt::Debug for intuituive::sprite::StageOptions<K>
+pub fn intuituive::sprite::StageOptions<K>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<K> !core::marker::Freeze for intuituive::sprite::StageOptions<K>
 impl<K> !core::marker::Send for intuituive::sprite::StageOptions<K>
 impl<K> !core::marker::Sync for intuituive::sprite::StageOptions<K>
@@ -4466,6 +4589,8 @@ pub fn intuituive::state::FrecencyStore::visit(&self, &str)
 pub fn intuituive::state::FrecencyStore::visits(&self) -> alloc::vec::Vec<intuituive::state::Visit>
 impl core::clone::Clone for intuituive::state::FrecencyStore
 pub fn intuituive::state::FrecencyStore::clone(&self) -> intuituive::state::FrecencyStore
+impl core::fmt::Debug for intuituive::state::FrecencyStore
+pub fn intuituive::state::FrecencyStore::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for intuituive::state::FrecencyStore
 impl core::marker::Freeze for intuituive::state::FrecencyStore
 impl core::marker::Send for intuituive::state::FrecencyStore
@@ -4506,7 +4631,7 @@ pub fn intuituive::state::write_atomic(&std::path::Path, &[u8]) -> std::io::erro
 pub fn intuituive::state::write_state(&str, &str, &[u8]) -> std::io::error::Result<()>
 pub mod intuituive::testing
 pub const intuituive::testing::UPDATE_VAR: &str
-pub trait intuituive::testing::ScreenRows
+pub trait intuituive::testing::ScreenRows: intuituive::sealed::ScreenRows
 pub fn intuituive::testing::ScreenRows::plain_rows(&self) -> alloc::vec::Vec<alloc::string::String>
 impl intuituive::testing::ScreenRows for [alloc::string::String]
 pub fn [alloc::string::String]::plain_rows(&self) -> alloc::vec::Vec<alloc::string::String>
@@ -4518,7 +4643,7 @@ impl intuituive::testing::ScreenRows for rich_ext::surface::screen::Screen
 pub fn rich_ext::surface::screen::Screen::plain_rows(&self) -> alloc::vec::Vec<alloc::string::String>
 impl<T: intuituive::testing::ScreenRows + ?core::marker::Sized> intuituive::testing::ScreenRows for &T
 pub fn &T::plain_rows(&self) -> alloc::vec::Vec<alloc::string::String>
-pub trait intuituive::testing::StyledRows
+pub trait intuituive::testing::StyledRows: intuituive::sealed::StyledRows
 pub fn intuituive::testing::StyledRows::screen_cells(&self) -> &rich_ext::surface::screen::Screen
 impl intuituive::testing::StyledRows for intuituive::Driver
 pub fn intuituive::Driver::screen_cells(&self) -> &rich_ext::surface::screen::Screen
@@ -4534,7 +4659,7 @@ pub fn intuituive::testing::plain(&impl intuituive::testing::ScreenRows) -> allo
 pub fn intuituive::testing::report_dir() -> std::path::PathBuf
 pub fn intuituive::testing::styled(&impl intuituive::testing::StyledRows) -> alloc::string::String
 pub mod intuituive::timedemo
-pub struct intuituive::timedemo::DemoFrame
+#[non_exhaustive] pub struct intuituive::timedemo::DemoFrame
 pub intuituive::timedemo::DemoFrame::at: core::time::Duration
 pub intuituive::timedemo::DemoFrame::bytes: usize
 pub intuituive::timedemo::DemoFrame::draw: core::time::Duration
@@ -4559,7 +4684,7 @@ impl core::marker::Unpin for intuituive::timedemo::DemoFrame
 impl core::marker::UnsafeUnpin for intuituive::timedemo::DemoFrame
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::timedemo::DemoFrame
 impl core::panic::unwind_safe::UnwindSafe for intuituive::timedemo::DemoFrame
-pub struct intuituive::timedemo::Timedemo
+#[non_exhaustive] pub struct intuituive::timedemo::Timedemo
 pub intuituive::timedemo::Timedemo::covered: core::time::Duration
 pub intuituive::timedemo::Timedemo::elapsed: core::time::Duration
 pub intuituive::timedemo::Timedemo::frames: alloc::vec::Vec<intuituive::timedemo::DemoFrame>
@@ -4591,7 +4716,7 @@ pub mod intuituive::vim
 pub use intuituive::vim::Vim
 pub use intuituive::vim::VimMode
 pub mod intuituive::widget
-pub enum intuituive::widget::Used
+#[non_exhaustive] pub enum intuituive::widget::Used
 pub intuituive::widget::Used::No
 pub intuituive::widget::Used::Yes
 impl core::clone::Clone for intuituive::widget::Used
@@ -4657,6 +4782,8 @@ pub fn intuituive::widget::Canvas<'_>::set(&mut self, u16, u16, char, core::opti
 pub fn intuituive::widget::Canvas<'_>::set_cell(&mut self, u16, u16, &str, core::option::Option<&rich::style::Style>)
 pub fn intuituive::widget::Canvas<'_>::width(&self) -> u16
 pub fn intuituive::widget::Canvas<'_>::write_premeasured(&mut self, &[rich_ext::surface::screen::PremeasuredCell<'_>]) -> core::result::Result<(), rich_ext::surface::screen::PremeasuredError>
+impl<'a> core::fmt::Debug for intuituive::widget::Canvas<'a>
+pub fn intuituive::widget::Canvas<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Freeze for intuituive::widget::Canvas<'a>
 impl<'a> core::marker::Send for intuituive::widget::Canvas<'a>
 impl<'a> core::marker::Sync for intuituive::widget::Canvas<'a>
@@ -4697,6 +4824,8 @@ pub fn intuituive::widget::DrawCx<'_>::repaint(&self) -> bool
 pub fn intuituive::widget::DrawCx<'_>::report_movement(&self)
 pub fn intuituive::widget::DrawCx<'_>::style(&self, &str, &str) -> rich::style::Style
 pub fn intuituive::widget::DrawCx<'_>::theme(&self) -> &intuituive::Theme
+impl<'a> core::fmt::Debug for intuituive::widget::DrawCx<'a>
+pub fn intuituive::widget::DrawCx<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Freeze for intuituive::widget::DrawCx<'a>
 impl<'a> !core::marker::Send for intuituive::widget::DrawCx<'a>
 impl<'a> !core::marker::Sync for intuituive::widget::DrawCx<'a>
@@ -4714,6 +4843,8 @@ pub fn intuituive::widget::EventCx<'_>::rect(&self) -> rich_ext::surface::screen
 pub fn intuituive::widget::EventCx<'_>::redraw(&mut self)
 pub fn intuituive::widget::EventCx<'_>::release_mouse(&mut self)
 pub fn intuituive::widget::EventCx<'_>::size(&self) -> (u16, u16)
+impl<'a> core::fmt::Debug for intuituive::widget::EventCx<'a>
+pub fn intuituive::widget::EventCx<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Freeze for intuituive::widget::EventCx<'a>
 impl<'a> !core::marker::Send for intuituive::widget::EventCx<'a>
 impl<'a> !core::marker::Sync for intuituive::widget::EventCx<'a>
@@ -4728,6 +4859,8 @@ pub fn intuituive::widget::MeasureCx<'_>::extent(&self, &intuituive::Node, intui
 pub fn intuituive::widget::MeasureCx<'_>::measure(&self, &intuituive::Node, intuituive::Axis, u16, u16) -> u16
 pub fn intuituive::widget::MeasureCx<'_>::stack(&self, intuituive::Axis, u16, &[intuituive::Node], rich_ext::surface::screen::Rect) -> alloc::vec::Vec<rich_ext::surface::screen::Rect>
 pub fn intuituive::widget::MeasureCx<'_>::stack_flow(&self, intuituive::Axis, intuituive::StackLayout, &[intuituive::Node], rich_ext::surface::screen::Rect) -> alloc::vec::Vec<rich_ext::surface::screen::Rect>
+impl<'a> core::fmt::Debug for intuituive::widget::MeasureCx<'a>
+pub fn intuituive::widget::MeasureCx<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Freeze for intuituive::widget::MeasureCx<'a>
 impl<'a> core::marker::Send for intuituive::widget::MeasureCx<'a>
 impl<'a> core::marker::Sync for intuituive::widget::MeasureCx<'a>
@@ -4739,6 +4872,8 @@ pub struct intuituive::widget::ScrollCx
 impl intuituive::widget::ScrollCx
 pub fn intuituive::widget::ScrollCx::content(&self) -> (u16, u16)
 pub fn intuituive::widget::ScrollCx::focused(&self) -> core::option::Option<(intuituive::NodeId, rich_ext::surface::screen::Rect)>
+impl core::fmt::Debug for intuituive::widget::ScrollCx
+pub fn intuituive::widget::ScrollCx::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::widget::ScrollCx
 impl core::marker::Send for intuituive::widget::ScrollCx
 impl core::marker::Sync for intuituive::widget::ScrollCx
@@ -4746,7 +4881,7 @@ impl core::marker::Unpin for intuituive::widget::ScrollCx
 impl core::marker::UnsafeUnpin for intuituive::widget::ScrollCx
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::widget::ScrollCx
 impl core::panic::unwind_safe::UnwindSafe for intuituive::widget::ScrollCx
-pub trait intuituive::widget::MouseExt
+pub trait intuituive::widget::MouseExt: intuituive::sealed::MouseExt
 pub fn intuituive::widget::MouseExt::is_press(&self) -> bool
 pub fn intuituive::widget::MouseExt::wheel(&self) -> i32
 impl intuituive::widget::MouseExt for rich_interact::event::Mouse
@@ -4780,7 +4915,7 @@ pub fn intuituive::widget::markup_line(&rich::console::Console, &str, u16) -> al
 pub fn intuituive::widget::markup_width(&str) -> u16
 pub fn intuituive::widget::widget(impl intuituive::widget::Widget) -> intuituive::Node
 pub mod intuituive::widgets
-pub enum intuituive::widgets::Caps
+#[non_exhaustive] pub enum intuituive::widgets::Caps
 pub intuituive::widgets::Caps::None
 pub intuituive::widgets::Caps::Powerline
 pub intuituive::widgets::Caps::Rounded
@@ -4804,7 +4939,7 @@ impl core::marker::Unpin for intuituive::widgets::Caps
 impl core::marker::UnsafeUnpin for intuituive::widgets::Caps
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::widgets::Caps
 impl core::panic::unwind_safe::UnwindSafe for intuituive::widgets::Caps
-pub enum intuituive::widgets::Decision
+#[non_exhaustive] pub enum intuituive::widgets::Decision
 pub intuituive::widgets::Decision::Accepted
 pub intuituive::widgets::Decision::Pending
 pub intuituive::widgets::Decision::Rejected
@@ -4828,7 +4963,7 @@ impl core::marker::Unpin for intuituive::widgets::Decision
 impl core::marker::UnsafeUnpin for intuituive::widgets::Decision
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::widgets::Decision
 impl core::panic::unwind_safe::UnwindSafe for intuituive::widgets::Decision
-pub enum intuituive::widgets::HighlightLayer
+#[non_exhaustive] pub enum intuituive::widgets::HighlightLayer
 pub intuituive::widgets::HighlightLayer::Over
 pub intuituive::widgets::HighlightLayer::Under
 impl core::clone::Clone for intuituive::widgets::HighlightLayer
@@ -4851,7 +4986,7 @@ impl core::marker::Unpin for intuituive::widgets::HighlightLayer
 impl core::marker::UnsafeUnpin for intuituive::widgets::HighlightLayer
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::widgets::HighlightLayer
 impl core::panic::unwind_safe::UnwindSafe for intuituive::widgets::HighlightLayer
-pub enum intuituive::widgets::HighlightSpacing
+#[non_exhaustive] pub enum intuituive::widgets::HighlightSpacing
 pub intuituive::widgets::HighlightSpacing::Always
 pub intuituive::widgets::HighlightSpacing::Never
 pub intuituive::widgets::HighlightSpacing::WhenSelected
@@ -4875,7 +5010,7 @@ impl core::marker::Unpin for intuituive::widgets::HighlightSpacing
 impl core::marker::UnsafeUnpin for intuituive::widgets::HighlightSpacing
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::widgets::HighlightSpacing
 impl core::panic::unwind_safe::UnwindSafe for intuituive::widgets::HighlightSpacing
-pub enum intuituive::widgets::ListDirection
+#[non_exhaustive] pub enum intuituive::widgets::ListDirection
 pub intuituive::widgets::ListDirection::BottomToTop
 pub intuituive::widgets::ListDirection::TopToBottom
 impl core::clone::Clone for intuituive::widgets::ListDirection
@@ -4898,7 +5033,7 @@ impl core::marker::Unpin for intuituive::widgets::ListDirection
 impl core::marker::UnsafeUnpin for intuituive::widgets::ListDirection
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::widgets::ListDirection
 impl core::panic::unwind_safe::UnwindSafe for intuituive::widgets::ListDirection
-pub enum intuituive::widgets::MonthTitle
+#[non_exhaustive] pub enum intuituive::widgets::MonthTitle
 pub intuituive::widgets::MonthTitle::Name
 pub intuituive::widgets::MonthTitle::NameYear
 pub intuituive::widgets::MonthTitle::None
@@ -4941,7 +5076,7 @@ impl core::marker::Unpin for intuituive::widgets::Order
 impl core::marker::UnsafeUnpin for intuituive::widgets::Order
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::widgets::Order
 impl core::panic::unwind_safe::UnwindSafe for intuituive::widgets::Order
-pub enum intuituive::widgets::Show
+#[non_exhaustive] pub enum intuituive::widgets::Show
 pub intuituive::widgets::Show::Always
 pub intuituive::widgets::Show::Auto
 pub intuituive::widgets::Show::Never
@@ -5026,7 +5161,7 @@ impl core::marker::Unpin for intuituive::widgets::Weekday
 impl core::marker::UnsafeUnpin for intuituive::widgets::Weekday
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::widgets::Weekday
 impl core::panic::unwind_safe::UnwindSafe for intuituive::widgets::Weekday
-pub struct intuituive::widgets::CalendarOptions
+#[non_exhaustive] pub struct intuituive::widgets::CalendarOptions
 pub intuituive::widgets::CalendarOptions::max: core::option::Option<rich_interact::datetime::Date>
 pub intuituive::widgets::CalendarOptions::min: core::option::Option<rich_interact::datetime::Date>
 pub intuituive::widgets::CalendarOptions::today: core::option::Option<rich_interact::datetime::Date>
@@ -5062,7 +5197,7 @@ impl core::marker::Unpin for intuituive::widgets::CalendarOptions
 impl core::marker::UnsafeUnpin for intuituive::widgets::CalendarOptions
 impl !core::panic::unwind_safe::RefUnwindSafe for intuituive::widgets::CalendarOptions
 impl !core::panic::unwind_safe::UnwindSafe for intuituive::widgets::CalendarOptions
-pub struct intuituive::widgets::Column
+#[non_exhaustive] pub struct intuituive::widgets::Column
 pub intuituive::widgets::Column::align: intuituive::Align
 pub intuituive::widgets::Column::max: u16
 pub intuituive::widgets::Column::max_percent: core::option::Option<u8>
@@ -5095,7 +5230,7 @@ impl core::marker::Unpin for intuituive::widgets::Column
 impl core::marker::UnsafeUnpin for intuituive::widgets::Column
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::widgets::Column
 impl core::panic::unwind_safe::UnwindSafe for intuituive::widgets::Column
-pub struct intuituive::widgets::DateTimeOptions
+#[non_exhaustive] pub struct intuituive::widgets::DateTimeOptions
 pub intuituive::widgets::DateTimeOptions::max: core::option::Option<rich_interact::datetime::DateTime>
 pub intuituive::widgets::DateTimeOptions::min: core::option::Option<rich_interact::datetime::DateTime>
 pub intuituive::widgets::DateTimeOptions::seconds: bool
@@ -5172,7 +5307,7 @@ impl core::marker::Unpin for intuituive::widgets::KeyHintsOptions
 impl core::marker::UnsafeUnpin for intuituive::widgets::KeyHintsOptions
 impl !core::panic::unwind_safe::RefUnwindSafe for intuituive::widgets::KeyHintsOptions
 impl !core::panic::unwind_safe::UnwindSafe for intuituive::widgets::KeyHintsOptions
-pub struct intuituive::widgets::LazyItem
+#[non_exhaustive] pub struct intuituive::widgets::LazyItem
 pub intuituive::widgets::LazyItem::has_children: bool
 pub intuituive::widgets::LazyItem::key: alloc::string::String
 pub intuituive::widgets::LazyItem::label: alloc::string::String
@@ -5204,6 +5339,8 @@ impl core::clone::Clone for intuituive::widgets::LazyTree
 pub fn intuituive::widgets::LazyTree::clone(&self) -> intuituive::widgets::LazyTree
 impl core::default::Default for intuituive::widgets::LazyTree
 pub fn intuituive::widgets::LazyTree::default() -> intuituive::widgets::LazyTree
+impl core::fmt::Debug for intuituive::widgets::LazyTree
+pub fn intuituive::widgets::LazyTree::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for intuituive::widgets::LazyTree
 impl core::marker::Freeze for intuituive::widgets::LazyTree
 impl core::marker::Send for intuituive::widgets::LazyTree
@@ -5212,7 +5349,7 @@ impl core::marker::Unpin for intuituive::widgets::LazyTree
 impl core::marker::UnsafeUnpin for intuituive::widgets::LazyTree
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::widgets::LazyTree
 impl core::panic::unwind_safe::UnwindSafe for intuituive::widgets::LazyTree
-pub struct intuituive::widgets::ListRow
+#[non_exhaustive] pub struct intuituive::widgets::ListRow
 pub intuituive::widgets::ListRow::marker: core::option::Option<alloc::string::String>
 pub intuituive::widgets::ListRow::selected_style: core::option::Option<alloc::string::String>
 pub intuituive::widgets::ListRow::style: core::option::Option<alloc::string::String>
@@ -5271,6 +5408,8 @@ impl core::clone::Clone for intuituive::widgets::RowRects
 pub fn intuituive::widgets::RowRects::clone(&self) -> intuituive::widgets::RowRects
 impl core::default::Default for intuituive::widgets::RowRects
 pub fn intuituive::widgets::RowRects::default() -> intuituive::widgets::RowRects
+impl core::fmt::Debug for intuituive::widgets::RowRects
+pub fn intuituive::widgets::RowRects::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::widgets::RowRects
 impl !core::marker::Send for intuituive::widgets::RowRects
 impl !core::marker::Sync for intuituive::widgets::RowRects
@@ -5283,6 +5422,8 @@ impl<S: core::clone::Clone + 'static> intuituive::widgets::Scoped<S>
 pub fn intuituive::widgets::Scoped<S>::get(&self) -> S
 pub fn intuituive::widgets::Scoped<S>::of(&self, usize) -> core::option::Option<S>
 pub fn intuituive::widgets::Scoped<S>::update(&self, impl core::ops::function::FnOnce(&mut S))
+impl<S: 'static> core::fmt::Debug for intuituive::widgets::Scoped<S>
+pub fn intuituive::widgets::Scoped<S>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<S> core::clone::Clone for intuituive::widgets::Scoped<S>
 pub fn intuituive::widgets::Scoped<S>::clone(&self) -> Self
 impl<S> core::marker::Copy for intuituive::widgets::Scoped<S>
@@ -5351,7 +5492,7 @@ impl core::marker::Unpin for intuituive::widgets::ScrollbarSymbols
 impl core::marker::UnsafeUnpin for intuituive::widgets::ScrollbarSymbols
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::widgets::ScrollbarSymbols
 impl core::panic::unwind_safe::UnwindSafe for intuituive::widgets::ScrollbarSymbols
-pub struct intuituive::widgets::ShownRow<K>
+#[non_exhaustive] pub struct intuituive::widgets::ShownRow<K>
 pub intuituive::widgets::ShownRow::cells: alloc::vec::Vec<alloc::string::String>
 pub intuituive::widgets::ShownRow::depth: usize
 pub intuituive::widgets::ShownRow::key: K
@@ -5380,6 +5521,8 @@ pub fn intuituive::widgets::StatusSegment::style(self, &str) -> intuituive::widg
 pub fn intuituive::widgets::StatusSegment::style_with(self, impl core::ops::function::Fn() -> alloc::string::String + 'static) -> intuituive::widgets::StatusSegment
 pub fn intuituive::widgets::StatusSegment::when(self, impl core::ops::function::Fn() -> bool + 'static) -> intuituive::widgets::StatusSegment
 pub fn intuituive::widgets::StatusSegment::width(self, u16) -> intuituive::widgets::StatusSegment
+impl core::fmt::Debug for intuituive::widgets::StatusSegment
+pub fn intuituive::widgets::StatusSegment::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::widgets::StatusSegment
 impl !core::marker::Send for intuituive::widgets::StatusSegment
 impl !core::marker::Sync for intuituive::widgets::StatusSegment
@@ -5409,6 +5552,8 @@ pub fn intuituive::widgets::TabSet<T>::update_active(&self, impl core::ops::func
 pub fn intuituive::widgets::TabSet<T>::with_active<R>(&self, impl core::ops::function::FnOnce(&T) -> R) -> R
 impl<T: core::clone::Clone + 'static> intuituive::widgets::TabSet<T>
 pub fn intuituive::widgets::TabSet<T>::current(&self) -> T
+impl<T: 'static> core::fmt::Debug for intuituive::widgets::TabSet<T>
+pub fn intuituive::widgets::TabSet<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T> core::clone::Clone for intuituive::widgets::TabSet<T>
 pub fn intuituive::widgets::TabSet<T>::clone(&self) -> Self
 impl<T> core::marker::Copy for intuituive::widgets::TabSet<T>
@@ -5430,6 +5575,8 @@ impl core::clone::Clone for intuituive::widgets::TableLayout
 pub fn intuituive::widgets::TableLayout::clone(&self) -> intuituive::widgets::TableLayout
 impl core::default::Default for intuituive::widgets::TableLayout
 pub fn intuituive::widgets::TableLayout::default() -> intuituive::widgets::TableLayout
+impl core::fmt::Debug for intuituive::widgets::TableLayout
+pub fn intuituive::widgets::TableLayout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::widgets::TableLayout
 impl !core::marker::Send for intuituive::widgets::TableLayout
 impl !core::marker::Sync for intuituive::widgets::TableLayout
@@ -5437,7 +5584,7 @@ impl core::marker::Unpin for intuituive::widgets::TableLayout
 impl core::marker::UnsafeUnpin for intuituive::widgets::TableLayout
 impl !core::panic::unwind_safe::RefUnwindSafe for intuituive::widgets::TableLayout
 impl !core::panic::unwind_safe::UnwindSafe for intuituive::widgets::TableLayout
-pub struct intuituive::widgets::TableOptions
+#[non_exhaustive] pub struct intuituive::widgets::TableOptions
 pub intuituive::widgets::TableOptions::cells_when: core::option::Option<alloc::boxed::Box<dyn core::ops::function::Fn() -> bool>>
 pub intuituive::widgets::TableOptions::column: core::option::Option<intuituive::Signal<usize>>
 pub intuituive::widgets::TableOptions::column_highlight: bool
@@ -5511,6 +5658,8 @@ pub fn intuituive::widgets::TableOptions::symbol_for(self, u16, impl core::ops::
 pub fn intuituive::widgets::TableOptions::widths(self, intuituive::Signal<alloc::vec::Vec<core::option::Option<u16>>>) -> intuituive::widgets::TableOptions
 impl core::default::Default for intuituive::widgets::TableOptions
 pub fn intuituive::widgets::TableOptions::default() -> intuituive::widgets::TableOptions
+impl core::fmt::Debug for intuituive::widgets::TableOptions
+pub fn intuituive::widgets::TableOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::widgets::TableOptions
 impl !core::marker::Send for intuituive::widgets::TableOptions
 impl !core::marker::Sync for intuituive::widgets::TableOptions
@@ -5518,7 +5667,7 @@ impl core::marker::Unpin for intuituive::widgets::TableOptions
 impl core::marker::UnsafeUnpin for intuituive::widgets::TableOptions
 impl !core::panic::unwind_safe::RefUnwindSafe for intuituive::widgets::TableOptions
 impl !core::panic::unwind_safe::UnwindSafe for intuituive::widgets::TableOptions
-pub struct intuituive::widgets::TimeOptions
+#[non_exhaustive] pub struct intuituive::widgets::TimeOptions
 pub intuituive::widgets::TimeOptions::max: core::option::Option<rich_interact::datetime::Time>
 pub intuituive::widgets::TimeOptions::min: core::option::Option<rich_interact::datetime::Time>
 pub intuituive::widgets::TimeOptions::seconds: bool
@@ -5547,7 +5696,7 @@ impl core::marker::Unpin for intuituive::widgets::TimeOptions
 impl core::marker::UnsafeUnpin for intuituive::widgets::TimeOptions
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::widgets::TimeOptions
 impl core::panic::unwind_safe::UnwindSafe for intuituive::widgets::TimeOptions
-pub struct intuituive::widgets::TreeItem
+#[non_exhaustive] pub struct intuituive::widgets::TreeItem
 pub intuituive::widgets::TreeItem::children: alloc::vec::Vec<intuituive::widgets::TreeItem>
 pub intuituive::widgets::TreeItem::key: alloc::string::String
 pub intuituive::widgets::TreeItem::label: alloc::string::String
@@ -5576,14 +5725,17 @@ impl core::marker::Unpin for intuituive::widgets::TreeItem
 impl core::marker::UnsafeUnpin for intuituive::widgets::TreeItem
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::widgets::TreeItem
 impl core::panic::unwind_safe::UnwindSafe for intuituive::widgets::TreeItem
-pub struct intuituive::widgets::TreeKeys
+#[non_exhaustive] pub struct intuituive::widgets::TreeKeys
 pub intuituive::widgets::TreeKeys::letters: bool
 pub intuituive::widgets::TreeKeys::open_close: bool
 pub intuituive::widgets::TreeKeys::toggle: bool
 impl intuituive::widgets::TreeKeys
+pub fn intuituive::widgets::TreeKeys::letters(self, bool) -> intuituive::widgets::TreeKeys
 pub fn intuituive::widgets::TreeKeys::no_letters(self) -> intuituive::widgets::TreeKeys
 pub fn intuituive::widgets::TreeKeys::no_open_close(self) -> intuituive::widgets::TreeKeys
 pub fn intuituive::widgets::TreeKeys::no_toggle(self) -> intuituive::widgets::TreeKeys
+pub fn intuituive::widgets::TreeKeys::open_close(self, bool) -> intuituive::widgets::TreeKeys
+pub fn intuituive::widgets::TreeKeys::toggle(self, bool) -> intuituive::widgets::TreeKeys
 impl core::clone::Clone for intuituive::widgets::TreeKeys
 pub fn intuituive::widgets::TreeKeys::clone(&self) -> intuituive::widgets::TreeKeys
 impl core::cmp::Eq for intuituive::widgets::TreeKeys
@@ -5604,7 +5756,7 @@ impl core::marker::Unpin for intuituive::widgets::TreeKeys
 impl core::marker::UnsafeUnpin for intuituive::widgets::TreeKeys
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::widgets::TreeKeys
 impl core::panic::unwind_safe::UnwindSafe for intuituive::widgets::TreeKeys
-pub struct intuituive::widgets::TreeRow<K>
+#[non_exhaustive] pub struct intuituive::widgets::TreeRow<K>
 pub intuituive::widgets::TreeRow::cells: alloc::vec::Vec<alloc::string::String>
 pub intuituive::widgets::TreeRow::children: alloc::vec::Vec<intuituive::widgets::TreeRow<K>>
 pub intuituive::widgets::TreeRow::key: K
@@ -5635,6 +5787,8 @@ pub fn intuituive::widgets::TreeTableOptions::table(self, intuituive::widgets::T
 pub fn intuituive::widgets::TreeTableOptions::tree_column(self, usize) -> intuituive::widgets::TreeTableOptions
 impl core::default::Default for intuituive::widgets::TreeTableOptions
 pub fn intuituive::widgets::TreeTableOptions::default() -> intuituive::widgets::TreeTableOptions
+impl core::fmt::Debug for intuituive::widgets::TreeTableOptions
+pub fn intuituive::widgets::TreeTableOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::widgets::TreeTableOptions
 impl !core::marker::Send for intuituive::widgets::TreeTableOptions
 impl !core::marker::Sync for intuituive::widgets::TreeTableOptions
@@ -5729,7 +5883,7 @@ pub macro intuituive::assert_screen!
 pub macro intuituive::assert_screen_styled!
 pub macro intuituive::assert_screen_svg!
 pub macro intuituive::text!
-pub enum intuituive::Align
+#[non_exhaustive] pub enum intuituive::Align
 pub intuituive::Align::Center
 pub intuituive::Align::End
 pub intuituive::Align::Start
@@ -5752,7 +5906,7 @@ impl core::marker::Unpin for intuituive::Align
 impl core::marker::UnsafeUnpin for intuituive::Align
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Align
 impl core::panic::unwind_safe::UnwindSafe for intuituive::Align
-pub enum intuituive::AlignContent
+#[non_exhaustive] pub enum intuituive::AlignContent
 pub intuituive::AlignContent::Center
 pub intuituive::AlignContent::End
 pub intuituive::AlignContent::SpaceAround
@@ -5778,7 +5932,7 @@ impl core::marker::Unpin for intuituive::AlignContent
 impl core::marker::UnsafeUnpin for intuituive::AlignContent
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::AlignContent
 impl core::panic::unwind_safe::UnwindSafe for intuituive::AlignContent
-pub enum intuituive::Anchor
+#[non_exhaustive] pub enum intuituive::Anchor
 pub intuituive::Anchor::Node(intuituive::NodeId)
 pub intuituive::Anchor::Rect(rich_ext::surface::screen::Rect)
 impl core::clone::Clone for intuituive::Anchor
@@ -5884,7 +6038,7 @@ impl core::marker::Unpin for intuituive::ButtonVariant
 impl core::marker::UnsafeUnpin for intuituive::ButtonVariant
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::ButtonVariant
 impl core::panic::unwind_safe::UnwindSafe for intuituive::ButtonVariant
-pub enum intuituive::Caret
+#[non_exhaustive] pub enum intuituive::Caret
 pub intuituive::Caret::At(usize)
 pub intuituive::Caret::End
 pub intuituive::Caret::Start
@@ -5904,7 +6058,7 @@ impl core::marker::Unpin for intuituive::Caret
 impl core::marker::UnsafeUnpin for intuituive::Caret
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Caret
 impl core::panic::unwind_safe::UnwindSafe for intuituive::Caret
-pub enum intuituive::ChangeKind
+#[non_exhaustive] pub enum intuituive::ChangeKind
 pub intuituive::ChangeKind::Created
 pub intuituive::ChangeKind::Modified
 pub intuituive::ChangeKind::Other
@@ -6041,7 +6195,7 @@ pub intuituive::Easing::OutQuart
 pub intuituive::Easing::OutQuint
 pub intuituive::Easing::OutSine
 impl intuituive::Easing
-pub const intuituive::Easing::ALL: [intuituive::Easing; 34]
+pub const intuituive::Easing::ALL: &'static [intuituive::Easing]
 pub fn intuituive::Easing::at(self, f64) -> f64
 impl core::clone::Clone for intuituive::Easing
 pub fn intuituive::Easing::clone(&self) -> intuituive::Easing
@@ -6061,7 +6215,7 @@ impl core::marker::Unpin for intuituive::Easing
 impl core::marker::UnsafeUnpin for intuituive::Easing
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Easing
 impl core::panic::unwind_safe::UnwindSafe for intuituive::Easing
-pub enum intuituive::Edge
+#[non_exhaustive] pub enum intuituive::Edge
 pub intuituive::Edge::Bottom
 pub intuituive::Edge::Top
 impl core::clone::Clone for intuituive::Edge
@@ -6084,7 +6238,7 @@ impl core::marker::Unpin for intuituive::Edge
 impl core::marker::UnsafeUnpin for intuituive::Edge
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Edge
 impl core::panic::unwind_safe::UnwindSafe for intuituive::Edge
-pub enum intuituive::FeedState
+#[non_exhaustive] pub enum intuituive::FeedState
 pub intuituive::FeedState::Ended
 pub intuituive::FeedState::Failed(alloc::string::String)
 pub intuituive::FeedState::Running
@@ -6106,7 +6260,7 @@ impl core::marker::Unpin for intuituive::FeedState
 impl core::marker::UnsafeUnpin for intuituive::FeedState
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::FeedState
 impl core::panic::unwind_safe::UnwindSafe for intuituive::FeedState
-pub enum intuituive::JobState
+#[non_exhaustive] pub enum intuituive::JobState
 pub intuituive::JobState::Failed(alloc::vec::Vec<alloc::string::String>)
 pub intuituive::JobState::Running
 impl core::clone::Clone for intuituive::JobState
@@ -6124,7 +6278,7 @@ impl core::marker::Unpin for intuituive::JobState
 impl core::marker::UnsafeUnpin for intuituive::JobState
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::JobState
 impl core::panic::unwind_safe::UnwindSafe for intuituive::JobState
-pub enum intuituive::Justify
+#[non_exhaustive] pub enum intuituive::Justify
 pub intuituive::Justify::Center
 pub intuituive::Justify::End
 pub intuituive::Justify::SpaceAround
@@ -6149,7 +6303,7 @@ impl core::marker::Unpin for intuituive::Justify
 impl core::marker::UnsafeUnpin for intuituive::Justify
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Justify
 impl core::panic::unwind_safe::UnwindSafe for intuituive::Justify
-pub enum intuituive::KeyFormat
+#[non_exhaustive] pub enum intuituive::KeyFormat
 pub intuituive::KeyFormat::Default
 pub intuituive::KeyFormat::Vim
 impl intuituive::KeyFormat
@@ -6197,7 +6351,7 @@ impl core::marker::Unpin for intuituive::Level
 impl core::marker::UnsafeUnpin for intuituive::Level
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Level
 impl core::panic::unwind_safe::UnwindSafe for intuituive::Level
-pub enum intuituive::Load<T>
+#[non_exhaustive] pub enum intuituive::Load<T>
 pub intuituive::Load::Failed(alloc::string::String)
 pub intuituive::Load::Loading
 pub intuituive::Load::Ready(T)
@@ -6219,7 +6373,7 @@ impl<T> core::marker::Unpin for intuituive::Load<T> where T: core::marker::Unpin
 impl<T> core::marker::UnsafeUnpin for intuituive::Load<T> where T: core::marker::UnsafeUnpin
 impl<T> core::panic::unwind_safe::RefUnwindSafe for intuituive::Load<T> where T: core::panic::unwind_safe::RefUnwindSafe
 impl<T> core::panic::unwind_safe::UnwindSafe for intuituive::Load<T> where T: core::panic::unwind_safe::UnwindSafe
-pub enum intuituive::Origin
+#[non_exhaustive] pub enum intuituive::Origin
 pub intuituive::Origin::At(rich_ext::surface::screen::Rect)
 pub intuituive::Origin::BottomCenter
 pub intuituive::Origin::BottomLeft
@@ -6244,7 +6398,7 @@ impl core::marker::Unpin for intuituive::Origin
 impl core::marker::UnsafeUnpin for intuituive::Origin
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Origin
 impl core::panic::unwind_safe::UnwindSafe for intuituive::Origin
-pub enum intuituive::Pace
+#[non_exhaustive] pub enum intuituive::Pace
 pub intuituive::Pace::Every(core::time::Duration)
 pub intuituive::Pace::Free
 impl core::clone::Clone for intuituive::Pace
@@ -6285,7 +6439,7 @@ impl core::marker::Unpin for intuituive::PlaceholderVariant
 impl core::marker::UnsafeUnpin for intuituive::PlaceholderVariant
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::PlaceholderVariant
 impl core::panic::unwind_safe::UnwindSafe for intuituive::PlaceholderVariant
-pub enum intuituive::Placement
+#[non_exhaustive] pub enum intuituive::Placement
 pub intuituive::Placement::Above
 pub intuituive::Placement::Below
 pub intuituive::Placement::Left
@@ -6306,7 +6460,7 @@ impl core::marker::Unpin for intuituive::Placement
 impl core::marker::UnsafeUnpin for intuituive::Placement
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Placement
 impl core::panic::unwind_safe::UnwindSafe for intuituive::Placement
-pub enum intuituive::ProcessOutcome
+#[non_exhaustive] pub enum intuituive::ProcessOutcome
 pub intuituive::ProcessOutcome::Cancelled(intuituive::ProcessOutput)
 pub intuituive::ProcessOutcome::Done(intuituive::ProcessOutput)
 pub intuituive::ProcessOutcome::Failed(alloc::string::String, intuituive::ProcessOutput)
@@ -6467,7 +6621,7 @@ impl core::marker::Unpin for intuituive::StepState
 impl core::marker::UnsafeUnpin for intuituive::StepState
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::StepState
 impl core::panic::unwind_safe::UnwindSafe for intuituive::StepState
-pub enum intuituive::TextAlign
+#[non_exhaustive] pub enum intuituive::TextAlign
 pub intuituive::TextAlign::Center
 pub intuituive::TextAlign::Justify
 pub intuituive::TextAlign::Left
@@ -6510,7 +6664,7 @@ impl core::marker::Unpin for intuituive::Window
 impl core::marker::UnsafeUnpin for intuituive::Window
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Window
 impl core::panic::unwind_safe::UnwindSafe for intuituive::Window
-pub struct intuituive::Action
+#[non_exhaustive] pub struct intuituive::Action
 pub intuituive::Action::id: alloc::string::String
 pub intuituive::Action::keys: alloc::vec::Vec<rich_interact::event::Key>
 pub intuituive::Action::label: alloc::string::String
@@ -6593,6 +6747,8 @@ pub fn intuituive::App::keymap<I, A, K>(self, I) -> intuituive::App where I: cor
 pub fn intuituive::App::keymap_file(self, impl core::convert::Into<std::path::PathBuf>) -> intuituive::App
 impl intuituive::App
 pub fn intuituive::App::timedemo(self, rich_interact::headless::Script, u16, u16) -> intuituive::timedemo::Timedemo
+impl core::fmt::Debug for intuituive::App
+pub fn intuituive::App::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::ops::drop::Drop for intuituive::App
 pub fn intuituive::App::drop(&mut self)
 impl !core::marker::Freeze for intuituive::App
@@ -6602,11 +6758,12 @@ impl core::marker::Unpin for intuituive::App
 impl core::marker::UnsafeUnpin for intuituive::App
 impl !core::panic::unwind_safe::RefUnwindSafe for intuituive::App
 impl !core::panic::unwind_safe::UnwindSafe for intuituive::App
-pub struct intuituive::BoardMove
+#[non_exhaustive] pub struct intuituive::BoardMove
 pub intuituive::BoardMove::from: (usize, usize)
 pub intuituive::BoardMove::to: (usize, usize)
 impl intuituive::BoardMove
 pub fn intuituive::BoardMove::apply<T>(&self, &mut [alloc::vec::Vec<T>])
+pub fn intuituive::BoardMove::new((usize, usize), (usize, usize)) -> intuituive::BoardMove
 impl core::clone::Clone for intuituive::BoardMove
 pub fn intuituive::BoardMove::clone(&self) -> intuituive::BoardMove
 impl core::cmp::Eq for intuituive::BoardMove
@@ -6664,14 +6821,16 @@ impl core::marker::Unpin for intuituive::BorderSet
 impl core::marker::UnsafeUnpin for intuituive::BorderSet
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::BorderSet
 impl core::panic::unwind_safe::UnwindSafe for intuituive::BorderSet
-pub struct intuituive::ConfirmOptions
+#[non_exhaustive] pub struct intuituive::ConfirmOptions
 pub intuituive::ConfirmOptions::height: intuituive::Size
 pub intuituive::ConfirmOptions::title_style: core::option::Option<alloc::string::String>
 pub intuituive::ConfirmOptions::width: intuituive::Size
 impl intuituive::ConfirmOptions
+pub fn intuituive::ConfirmOptions::height(self, intuituive::Size) -> intuituive::ConfirmOptions
 pub fn intuituive::ConfirmOptions::new() -> intuituive::ConfirmOptions
 pub fn intuituive::ConfirmOptions::size(self, intuituive::Size, intuituive::Size) -> intuituive::ConfirmOptions
 pub fn intuituive::ConfirmOptions::title_style(self, impl core::convert::Into<alloc::string::String>) -> intuituive::ConfirmOptions
+pub fn intuituive::ConfirmOptions::width(self, intuituive::Size) -> intuituive::ConfirmOptions
 impl core::clone::Clone for intuituive::ConfirmOptions
 pub fn intuituive::ConfirmOptions::clone(&self) -> intuituive::ConfirmOptions
 impl core::cmp::Eq for intuituive::ConfirmOptions
@@ -6770,7 +6929,9 @@ impl intuituive::Ctx
 pub fn intuituive::Ctx::log(&mut self, impl core::fmt::Display)
 impl intuituive::Ctx
 pub fn intuituive::Ctx::reload_keymap(&mut self)
-pub fn intuituive::Ctx::set_keymap<I, A, K>(&mut self, I) -> core::result::Result<(), alloc::string::String> where I: core::iter::traits::collect::IntoIterator<Item = (A, K)>, A: core::convert::AsRef<str>, K: core::convert::AsRef<str>
+pub fn intuituive::Ctx::set_keymap<I, A, K>(&mut self, I) -> core::result::Result<(), rich_interact::keymap::KeyError> where I: core::iter::traits::collect::IntoIterator<Item = (A, K)>, A: core::convert::AsRef<str>, K: core::convert::AsRef<str>
+impl core::fmt::Debug for intuituive::Ctx
+pub fn intuituive::Ctx::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::Ctx
 impl !core::marker::Send for intuituive::Ctx
 impl !core::marker::Sync for intuituive::Ctx
@@ -6845,6 +7006,8 @@ pub fn intuituive::Driver::wait_for_animations(&mut self)
 pub fn intuituive::Driver::wheel(&mut self, u16, u16, i32)
 impl intuituive::Driver
 pub fn intuituive::Driver::keymap_report(&self) -> &[alloc::string::String]
+impl core::fmt::Debug for intuituive::Driver
+pub fn intuituive::Driver::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl intuituive::testing::ScreenRows for intuituive::Driver
 pub fn intuituive::Driver::plain_rows(&self) -> alloc::vec::Vec<alloc::string::String>
 impl intuituive::testing::StyledRows for intuituive::Driver
@@ -6865,9 +7028,15 @@ pub intuituive::EditorTheme::gutter: core::option::Option<rich::style::Style>
 pub intuituive::EditorTheme::selection: core::option::Option<rich::style::Style>
 impl intuituive::EditorTheme
 pub fn intuituive::EditorTheme::apply(&self, intuituive::Theme) -> intuituive::Theme
+pub fn intuituive::EditorTheme::base(self, rich::style::Style) -> intuituive::EditorTheme
+pub fn intuituive::EditorTheme::bracket(self, rich::style::Style) -> intuituive::EditorTheme
+pub fn intuituive::EditorTheme::cursor(self, rich::style::Style) -> intuituive::EditorTheme
+pub fn intuituive::EditorTheme::cursor_line(self, rich::style::Style) -> intuituive::EditorTheme
+pub fn intuituive::EditorTheme::gutter(self, rich::style::Style) -> intuituive::EditorTheme
 pub fn intuituive::EditorTheme::named(&str) -> core::option::Option<intuituive::EditorTheme>
 pub fn intuituive::EditorTheme::names() -> &'static [&'static str]
 pub fn intuituive::EditorTheme::new() -> intuituive::EditorTheme
+pub fn intuituive::EditorTheme::selection(self, rich::style::Style) -> intuituive::EditorTheme
 pub fn intuituive::EditorTheme::styles(&self) -> alloc::vec::Vec<(alloc::string::String, rich::style::Style)>
 impl core::clone::Clone for intuituive::EditorTheme
 pub fn intuituive::EditorTheme::clone(&self) -> intuituive::EditorTheme
@@ -6893,6 +7062,8 @@ pub fn intuituive::Feed<T>::state(&self) -> intuituive::Signal<intuituive::FeedS
 pub fn intuituive::Feed<T>::value(&self) -> intuituive::Signal<core::option::Option<T>>
 impl<T: 'static> core::convert::From<(intuituive::Signal<core::option::Option<T>>, intuituive::Signal<intuituive::FeedState>)> for intuituive::Feed<T>
 pub fn intuituive::Feed<T>::from((intuituive::Signal<core::option::Option<T>>, intuituive::Signal<intuituive::FeedState>)) -> Self
+impl<T: 'static> core::fmt::Debug for intuituive::Feed<T>
+pub fn intuituive::Feed<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T> core::clone::Clone for intuituive::Feed<T>
 pub fn intuituive::Feed<T>::clone(&self) -> Self
 impl<T> core::marker::Copy for intuituive::Feed<T>
@@ -6906,6 +7077,8 @@ impl<T> core::panic::unwind_safe::UnwindSafe for intuituive::Feed<T>
 pub struct intuituive::FeedTeller
 impl intuituive::FeedTeller
 pub fn intuituive::FeedTeller::tell(&self, intuituive::FeedState)
+impl core::fmt::Debug for intuituive::FeedTeller
+pub fn intuituive::FeedTeller::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::FeedTeller
 impl core::marker::Send for intuituive::FeedTeller
 impl core::marker::Sync for intuituive::FeedTeller
@@ -6918,6 +7091,8 @@ impl intuituive::FinishOutput
 pub fn intuituive::FinishOutput::as_str(&self) -> &str
 pub fn intuituive::FinishOutput::output_written(&mut self)
 pub fn intuituive::FinishOutput::write_to(&mut self, &mut impl std::io::Write) -> std::io::error::Result<()>
+impl core::fmt::Debug for intuituive::FinishOutput
+pub fn intuituive::FinishOutput::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::FinishOutput
 impl core::marker::Send for intuituive::FinishOutput
 impl core::marker::Sync for intuituive::FinishOutput
@@ -6925,7 +7100,7 @@ impl core::marker::Unpin for intuituive::FinishOutput
 impl core::marker::UnsafeUnpin for intuituive::FinishOutput
 impl !core::panic::unwind_safe::RefUnwindSafe for intuituive::FinishOutput
 impl !core::panic::unwind_safe::UnwindSafe for intuituive::FinishOutput
-pub struct intuituive::FrameStats
+#[non_exhaustive] pub struct intuituive::FrameStats
 pub intuituive::FrameStats::bytes: usize
 pub intuituive::FrameStats::draw: core::time::Duration
 pub intuituive::FrameStats::drawn: usize
@@ -7023,6 +7198,8 @@ pub fn intuituive::History<T>::can_forward(&self) -> bool
 pub fn intuituive::History<T>::entries(&self) -> (alloc::vec::Vec<T>, usize)
 pub fn intuituive::History<T>::forward(&self) -> bool
 pub fn intuituive::History<T>::limit(self, usize) -> intuituive::History<T>
+impl<T: 'static> core::fmt::Debug for intuituive::History<T>
+pub fn intuituive::History<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T> core::clone::Clone for intuituive::History<T>
 pub fn intuituive::History<T>::clone(&self) -> Self
 impl<T> core::marker::Copy for intuituive::History<T>
@@ -7033,7 +7210,7 @@ impl<T> core::marker::Unpin for intuituive::History<T>
 impl<T> core::marker::UnsafeUnpin for intuituive::History<T>
 impl<T> core::panic::unwind_safe::RefUnwindSafe for intuituive::History<T>
 impl<T> core::panic::unwind_safe::UnwindSafe for intuituive::History<T>
-pub struct intuituive::Hit
+#[non_exhaustive] pub struct intuituive::Hit
 pub intuituive::Hit::group: alloc::string::String
 pub intuituive::Hit::help: alloc::string::String
 pub intuituive::Hit::id: alloc::string::String
@@ -7071,6 +7248,8 @@ pub fn intuituive::HitSink::cancelled(&self) -> bool
 pub fn intuituive::HitSink::send(&self, intuituive::Hit) -> bool
 impl core::clone::Clone for intuituive::HitSink
 pub fn intuituive::HitSink::clone(&self) -> intuituive::HitSink
+impl core::fmt::Debug for intuituive::HitSink
+pub fn intuituive::HitSink::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::HitSink
 impl core::marker::Send for intuituive::HitSink
 impl core::marker::Sync for intuituive::HitSink
@@ -7110,6 +7289,7 @@ pub fn intuituive::ImagePresentation::formats(self) -> rich_art::picture::PixelF
 pub fn intuituive::ImagePresentation::from_environment(&dyn rich_ext::capabilities::Environment) -> Self
 pub fn intuituive::ImagePresentation::graphics(self) -> alloc::sync::Arc<dyn rich_ext::frame::graphics::PlacementSource>
 pub fn intuituive::ImagePresentation::kitty_features(self) -> rich_ext::capabilities::KittyFeatures
+pub fn intuituive::ImagePresentation::native_kitty_animation(self) -> bool
 pub fn intuituive::ImagePresentation::new(rich_art::picture::Pixels, rich_ext::capabilities::KittyFeatures, rich_art::picture::PixelFormats) -> Self
 pub fn intuituive::ImagePresentation::picture(self, &rich_art::picture::Picture) -> rich_art::picture::Picture
 pub fn intuituive::ImagePresentation::pixels(self) -> rich_art::picture::Pixels
@@ -7131,7 +7311,7 @@ impl core::marker::Unpin for intuituive::ImagePresentation
 impl core::marker::UnsafeUnpin for intuituive::ImagePresentation
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::ImagePresentation
 impl core::panic::unwind_safe::UnwindSafe for intuituive::ImagePresentation
-pub struct intuituive::Job<P>
+#[non_exhaustive] pub struct intuituive::Job<P>
 pub intuituive::Job::id: u64
 pub intuituive::Job::progress: P
 pub intuituive::Job::state: intuituive::JobState
@@ -7163,6 +7343,8 @@ pub fn intuituive::Jobs<P>::run<R: intuituive::JobOutcome>(&self, &str, impl cor
 pub fn intuituive::Jobs<P>::run_process(&self, &str, std::process::Command, impl core::ops::function::FnOnce(intuituive::ProcessOutcome, &mut intuituive::Ctx) + core::marker::Send + 'static) -> u64
 pub fn intuituive::Jobs<P>::run_process_with(&self, &str, std::process::Command, impl core::ops::function::FnMut(&str) -> core::option::Option<P> + core::marker::Send + 'static, impl core::ops::function::FnOnce(intuituive::ProcessOutcome, &mut intuituive::Ctx) + core::marker::Send + 'static) -> u64
 pub fn intuituive::Jobs<P>::running(&self) -> usize
+impl<P: 'static> core::fmt::Debug for intuituive::Jobs<P>
+pub fn intuituive::Jobs<P>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<P> core::clone::Clone for intuituive::Jobs<P>
 pub fn intuituive::Jobs<P>::clone(&self) -> Self
 impl<P> core::marker::Copy for intuituive::Jobs<P>
@@ -7197,6 +7379,8 @@ pub fn intuituive::Latest<T>::notifier(&self) -> intuituive::Notifier
 pub fn intuituive::Latest<T>::send(&self, T) -> bool
 pub fn intuituive::Latest<T>::sleep(&self, core::time::Duration) -> bool
 pub fn intuituive::Latest<T>::wait_for(&self, impl core::ops::function::FnMut() -> bool, impl core::convert::Into<core::option::Option<core::time::Duration>>) -> bool
+impl<T> core::fmt::Debug for intuituive::Latest<T>
+pub fn intuituive::Latest<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T> !core::marker::Freeze for intuituive::Latest<T>
 impl<T> core::marker::Send for intuituive::Latest<T> where T: core::marker::Send
 impl<T> !core::marker::Sync for intuituive::Latest<T>
@@ -7204,7 +7388,7 @@ impl<T> core::marker::Unpin for intuituive::Latest<T>
 impl<T> core::marker::UnsafeUnpin for intuituive::Latest<T>
 impl<T> !core::panic::unwind_safe::RefUnwindSafe for intuituive::Latest<T>
 impl<T> core::panic::unwind_safe::UnwindSafe for intuituive::Latest<T>
-pub struct intuituive::Lockstep
+#[non_exhaustive] pub struct intuituive::Lockstep
 pub intuituive::Lockstep::max_catch_up: u64
 pub intuituive::Lockstep::period: core::time::Duration
 pub intuituive::Lockstep::timeout: core::time::Duration
@@ -7227,7 +7411,7 @@ impl core::marker::Unpin for intuituive::Lockstep
 impl core::marker::UnsafeUnpin for intuituive::Lockstep
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Lockstep
 impl core::panic::unwind_safe::UnwindSafe for intuituive::Lockstep
-pub struct intuituive::MarkdownHeading
+#[non_exhaustive] pub struct intuituive::MarkdownHeading
 pub intuituive::MarkdownHeading::anchor: alloc::string::String
 pub intuituive::MarkdownHeading::level: u8
 pub intuituive::MarkdownHeading::text: alloc::string::String
@@ -7253,6 +7437,8 @@ pub fn intuituive::MarkdownStream::finish(self)
 pub fn intuituive::MarkdownStream::new(intuituive::Signal<alloc::string::String>) -> intuituive::MarkdownStream
 impl core::clone::Clone for intuituive::MarkdownStream
 pub fn intuituive::MarkdownStream::clone(&self) -> intuituive::MarkdownStream
+impl core::fmt::Debug for intuituive::MarkdownStream
+pub fn intuituive::MarkdownStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::MarkdownStream
 impl core::marker::Send for intuituive::MarkdownStream
 impl core::marker::Sync for intuituive::MarkdownStream
@@ -7277,6 +7463,8 @@ pub fn intuituive::MarkdownViewer::toc(self, bool) -> intuituive::MarkdownViewer
 pub fn intuituive::MarkdownViewer::view(&self) -> intuituive::Node
 impl core::clone::Clone for intuituive::MarkdownViewer
 pub fn intuituive::MarkdownViewer::clone(&self) -> intuituive::MarkdownViewer
+impl core::fmt::Debug for intuituive::MarkdownViewer
+pub fn intuituive::MarkdownViewer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::MarkdownViewer
 impl !core::marker::Send for intuituive::MarkdownViewer
 impl !core::marker::Sync for intuituive::MarkdownViewer
@@ -7297,6 +7485,8 @@ impl<T: core::fmt::Display + 'static> core::fmt::Display for intuituive::Memo<T>
 pub fn intuituive::Memo<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T> core::clone::Clone for intuituive::Memo<T>
 pub fn intuituive::Memo<T>::clone(&self) -> Self
+impl<T> core::fmt::Debug for intuituive::Memo<T>
+pub fn intuituive::Memo<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T> core::marker::Copy for intuituive::Memo<T>
 impl<T> core::marker::Freeze for intuituive::Memo<T>
 impl<T> core::marker::Send for intuituive::Memo<T>
@@ -7625,6 +7815,8 @@ pub fn intuituive::Node::wrap_label(self, bool) -> intuituive::Node
 impl intuituive::Node
 pub fn intuituive::Node::vim(self) -> intuituive::Node
 pub fn intuituive::Node::vim_inserting(self) -> intuituive::Node
+impl core::fmt::Debug for intuituive::Node
+pub fn intuituive::Node::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl !core::marker::Freeze for intuituive::Node
 impl !core::marker::Send for intuituive::Node
 impl !core::marker::Sync for intuituive::Node
@@ -7637,6 +7829,8 @@ impl intuituive::Notification
 pub fn intuituive::Notification::action(self, impl core::convert::Into<alloc::string::String>, impl core::ops::function::FnMut(&mut intuituive::Ctx) + 'static) -> intuituive::Notification
 pub fn intuituive::Notification::new(intuituive::Level, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> intuituive::Notification
 pub fn intuituive::Notification::timeout(self, core::time::Duration) -> intuituive::Notification
+impl core::fmt::Debug for intuituive::Notification
+pub fn intuituive::Notification::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::Notification
 impl !core::marker::Send for intuituive::Notification
 impl !core::marker::Sync for intuituive::Notification
@@ -7669,6 +7863,8 @@ impl intuituive::Notifier
 pub fn intuituive::Notifier::notify(&self)
 impl core::clone::Clone for intuituive::Notifier
 pub fn intuituive::Notifier::clone(&self) -> intuituive::Notifier
+impl core::fmt::Debug for intuituive::Notifier
+pub fn intuituive::Notifier::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::Notifier
 impl core::marker::Send for intuituive::Notifier
 impl core::marker::Sync for intuituive::Notifier
@@ -7733,7 +7929,7 @@ impl core::marker::Unpin for intuituive::Palette
 impl core::marker::UnsafeUnpin for intuituive::Palette
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Palette
 impl core::panic::unwind_safe::UnwindSafe for intuituive::Palette
-pub struct intuituive::PathChange
+#[non_exhaustive] pub struct intuituive::PathChange
 pub intuituive::PathChange::kind: intuituive::ChangeKind
 pub intuituive::PathChange::path: std::path::PathBuf
 impl core::clone::Clone for intuituive::PathChange
@@ -7751,7 +7947,7 @@ impl core::marker::Unpin for intuituive::PathChange
 impl core::marker::UnsafeUnpin for intuituive::PathChange
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::PathChange
 impl core::panic::unwind_safe::UnwindSafe for intuituive::PathChange
-pub struct intuituive::PathEvent
+#[non_exhaustive] pub struct intuituive::PathEvent
 pub intuituive::PathEvent::changes: alloc::vec::Vec<intuituive::PathChange>
 impl intuituive::PathEvent
 pub fn intuituive::PathEvent::paths(&self) -> impl core::iter::traits::iterator::Iterator<Item = &std::path::Path>
@@ -7791,7 +7987,7 @@ impl core::marker::Unpin for intuituive::PathWatch
 impl core::marker::UnsafeUnpin for intuituive::PathWatch
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::PathWatch
 impl core::panic::unwind_safe::UnwindSafe for intuituive::PathWatch
-pub struct intuituive::PickOptions
+#[non_exhaustive] pub struct intuituive::PickOptions
 pub intuituive::PickOptions::offset: core::option::Option<intuituive::Offset>
 pub intuituive::PickOptions::title_style: core::option::Option<alloc::string::String>
 impl intuituive::PickOptions
@@ -7824,6 +8020,8 @@ pub fn intuituive::Play<T>::then<I>(self, I) -> intuituive::Signal<core::option:
 pub fn intuituive::Play<T>::then_at<I>(self, intuituive::Pace, I) -> intuituive::Play<T> where I: core::iter::traits::collect::IntoIterator<Item = T>, <I as core::iter::traits::collect::IntoIterator>::IntoIter: core::marker::Send + 'static
 pub fn intuituive::Play<T>::then_with(self, impl core::ops::function::FnOnce(&intuituive::Latest<T>) + core::marker::Send + 'static) -> intuituive::Signal<core::option::Option<T>>
 pub fn intuituive::Play<T>::with_state(self) -> (intuituive::Signal<core::option::Option<T>>, intuituive::Signal<intuituive::FeedState>)
+impl<T> core::fmt::Debug for intuituive::Play<T>
+pub fn intuituive::Play<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T> core::marker::Freeze for intuituive::Play<T>
 impl<T> core::marker::Send for intuituive::Play<T>
 impl<T> !core::marker::Sync for intuituive::Play<T>
@@ -7840,6 +8038,8 @@ pub fn intuituive::PreviewOfOptions<K, T>::on_loaded(self, impl core::ops::funct
 pub fn intuituive::PreviewOfOptions<K, T>::state(self, intuituive::Signal<T>) -> intuituive::PreviewOfOptions<K, T>
 impl<K, T> core::default::Default for intuituive::PreviewOfOptions<K, T>
 pub fn intuituive::PreviewOfOptions<K, T>::default() -> Self
+impl<K: 'static, T: 'static> core::fmt::Debug for intuituive::PreviewOfOptions<K, T>
+pub fn intuituive::PreviewOfOptions<K, T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<K, T> core::marker::Freeze for intuituive::PreviewOfOptions<K, T>
 impl<K, T> !core::marker::Send for intuituive::PreviewOfOptions<K, T>
 impl<K, T> !core::marker::Sync for intuituive::PreviewOfOptions<K, T>
@@ -7847,7 +8047,7 @@ impl<K, T> core::marker::Unpin for intuituive::PreviewOfOptions<K, T>
 impl<K, T> core::marker::UnsafeUnpin for intuituive::PreviewOfOptions<K, T>
 impl<K, T> !core::panic::unwind_safe::RefUnwindSafe for intuituive::PreviewOfOptions<K, T>
 impl<K, T> !core::panic::unwind_safe::UnwindSafe for intuituive::PreviewOfOptions<K, T>
-pub struct intuituive::ProcessOutput
+#[non_exhaustive] pub struct intuituive::ProcessOutput
 pub intuituive::ProcessOutput::code: core::option::Option<i32>
 pub intuituive::ProcessOutput::stderr: alloc::vec::Vec<alloc::string::String>
 pub intuituive::ProcessOutput::stdout: alloc::vec::Vec<alloc::string::String>
@@ -7881,6 +8081,8 @@ pub fn intuituive::PromptOptions::on_change(self, impl core::ops::function::FnMu
 pub fn intuituive::PromptOptions::title_style(self, impl core::convert::Into<alloc::string::String>) -> intuituive::PromptOptions
 impl core::default::Default for intuituive::PromptOptions
 pub fn intuituive::PromptOptions::default() -> intuituive::PromptOptions
+impl core::fmt::Debug for intuituive::PromptOptions
+pub fn intuituive::PromptOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::PromptOptions
 impl !core::marker::Send for intuituive::PromptOptions
 impl !core::marker::Sync for intuituive::PromptOptions
@@ -7896,6 +8098,8 @@ pub fn intuituive::Proxy::run(&self, impl core::ops::function::FnOnce() + core::
 pub fn intuituive::Proxy::run_with(&self, impl core::ops::function::FnOnce(&mut intuituive::Ctx) + core::marker::Send + 'static) -> bool
 impl core::clone::Clone for intuituive::Proxy
 pub fn intuituive::Proxy::clone(&self) -> intuituive::Proxy
+impl core::fmt::Debug for intuituive::Proxy
+pub fn intuituive::Proxy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::Proxy
 impl core::marker::Send for intuituive::Proxy
 impl core::marker::Sync for intuituive::Proxy
@@ -7931,6 +8135,8 @@ pub fn intuituive::Resource<T>::stale_after(self, impl core::convert::Into<core:
 pub fn intuituive::Resource<T>::with<R>(&self, impl core::ops::function::FnOnce(&intuituive::Load<T>) -> R) -> R
 impl<T: core::clone::Clone + 'static> intuituive::Resource<T>
 pub fn intuituive::Resource<T>::get(&self) -> intuituive::Load<T>
+impl<T: 'static> core::fmt::Debug for intuituive::Resource<T>
+pub fn intuituive::Resource<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T> core::clone::Clone for intuituive::Resource<T>
 pub fn intuituive::Resource<T>::clone(&self) -> Self
 impl<T> core::marker::Copy for intuituive::Resource<T>
@@ -7941,7 +8147,7 @@ impl<T> core::marker::Unpin for intuituive::Resource<T>
 impl<T> core::marker::UnsafeUnpin for intuituive::Resource<T>
 impl<T> core::panic::unwind_safe::RefUnwindSafe for intuituive::Resource<T>
 impl<T> core::panic::unwind_safe::UnwindSafe for intuituive::Resource<T>
-pub struct intuituive::SelectOption<K>
+#[non_exhaustive] pub struct intuituive::SelectOption<K>
 pub intuituive::SelectOption::enabled: bool
 pub intuituive::SelectOption::key: K
 pub intuituive::SelectOption::label: alloc::string::String
@@ -8053,13 +8259,20 @@ impl<T> core::marker::Unpin for intuituive::Signal<T>
 impl<T> core::marker::UnsafeUnpin for intuituive::Signal<T>
 impl<T> core::panic::unwind_safe::RefUnwindSafe for intuituive::Signal<T>
 impl<T> core::panic::unwind_safe::UnwindSafe for intuituive::Signal<T>
-pub struct intuituive::StackLayout
+#[non_exhaustive] pub struct intuituive::StackLayout
 pub intuituive::StackLayout::align_content: intuituive::AlignContent
 pub intuituive::StackLayout::align_items: intuituive::Align
 pub intuituive::StackLayout::gap: u16
 pub intuituive::StackLayout::justify: intuituive::Justify
 pub intuituive::StackLayout::solver: intuituive::Solver
 pub intuituive::StackLayout::wrap: bool
+impl intuituive::StackLayout
+pub fn intuituive::StackLayout::align_content(self, intuituive::AlignContent) -> intuituive::StackLayout
+pub fn intuituive::StackLayout::align_items(self, intuituive::Align) -> intuituive::StackLayout
+pub fn intuituive::StackLayout::gap(self, u16) -> intuituive::StackLayout
+pub fn intuituive::StackLayout::justify(self, intuituive::Justify) -> intuituive::StackLayout
+pub fn intuituive::StackLayout::solver(self, intuituive::Solver) -> intuituive::StackLayout
+pub fn intuituive::StackLayout::wrap(self, bool) -> intuituive::StackLayout
 impl core::clone::Clone for intuituive::StackLayout
 pub fn intuituive::StackLayout::clone(&self) -> intuituive::StackLayout
 impl core::cmp::Eq for intuituive::StackLayout
@@ -8098,6 +8311,8 @@ pub struct intuituive::Steps<T>
 impl<T> intuituive::Steps<T>
 pub fn intuituive::Steps<T>::publish(&self, T)
 pub fn intuituive::Steps<T>::wait(&self) -> core::option::Option<u64>
+impl<T> core::fmt::Debug for intuituive::Steps<T>
+pub fn intuituive::Steps<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T> core::ops::drop::Drop for intuituive::Steps<T>
 pub fn intuituive::Steps<T>::drop(&mut self)
 impl<T> core::marker::Freeze for intuituive::Steps<T>
@@ -8113,6 +8328,8 @@ pub fn intuituive::Stream::cancelled(&self) -> bool
 pub fn intuituive::Stream::proxy(&self) -> &intuituive::Proxy
 impl core::clone::Clone for intuituive::Stream
 pub fn intuituive::Stream::clone(&self) -> intuituive::Stream
+impl core::fmt::Debug for intuituive::Stream
+pub fn intuituive::Stream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::Stream
 impl core::marker::Send for intuituive::Stream
 impl core::marker::Sync for intuituive::Stream
@@ -8140,7 +8357,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Stylesheet
 impl core::panic::unwind_safe::UnwindSafe for intuituive::Stylesheet
 pub struct intuituive::SystemCommands
 impl intuituive::SystemCommands
-pub const intuituive::SystemCommands::NAMES: [&'static str; 7]
+pub const intuituive::SystemCommands::NAMES: &'static [&'static str]
 pub fn intuituive::SystemCommands::is_on(&self, &str) -> bool
 pub fn intuituive::SystemCommands::none() -> intuituive::SystemCommands
 pub fn intuituive::SystemCommands::with(self, &str) -> intuituive::SystemCommands
@@ -8194,6 +8411,8 @@ impl core::clone::Clone for intuituive::TextSearch
 pub fn intuituive::TextSearch::clone(&self) -> intuituive::TextSearch
 impl core::default::Default for intuituive::TextSearch
 pub fn intuituive::TextSearch::default() -> intuituive::TextSearch
+impl core::fmt::Debug for intuituive::TextSearch
+pub fn intuituive::TextSearch::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for intuituive::TextSearch
 impl core::marker::Freeze for intuituive::TextSearch
 impl core::marker::Send for intuituive::TextSearch
@@ -8202,22 +8421,26 @@ impl core::marker::Unpin for intuituive::TextSearch
 impl core::marker::UnsafeUnpin for intuituive::TextSearch
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::TextSearch
 impl core::panic::unwind_safe::UnwindSafe for intuituive::TextSearch
-pub struct intuituive::Theme
+#[non_exhaustive] pub struct intuituive::Theme
 pub intuituive::Theme::border: rich::style::Style
 pub intuituive::Theme::border_focused: rich::style::Style
 pub intuituive::Theme::styles: alloc::vec::Vec<(alloc::string::String, rich::style::Style)>
 pub intuituive::Theme::title: rich::style::Style
 impl intuituive::Theme
+pub fn intuituive::Theme::border(self, rich::style::Style) -> intuituive::Theme
+pub fn intuituive::Theme::border_focused(self, rich::style::Style) -> intuituive::Theme
 pub fn intuituive::Theme::builtin() -> alloc::vec::Vec<(&'static str, intuituive::Theme)>
 pub fn intuituive::Theme::builtin_names() -> alloc::vec::Vec<&'static str>
 pub fn intuituive::Theme::dark() -> intuituive::Theme
 pub fn intuituive::Theme::from_palette(intuituive::Palette) -> intuituive::Theme
 pub fn intuituive::Theme::light() -> intuituive::Theme
-pub fn intuituive::Theme::load(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<intuituive::Theme, alloc::string::String>
+pub fn intuituive::Theme::load(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<intuituive::Theme, intuituive::ThemeError>
 pub fn intuituive::Theme::mono() -> intuituive::Theme
 pub fn intuituive::Theme::named(&str) -> core::option::Option<intuituive::Theme>
 pub fn intuituive::Theme::style(self, &str, rich::style::Style) -> intuituive::Theme
-pub fn intuituive::Theme::with_config(self, &str) -> core::result::Result<intuituive::Theme, alloc::string::String>
+pub fn intuituive::Theme::styles(self, alloc::vec::Vec<(alloc::string::String, rich::style::Style)>) -> intuituive::Theme
+pub fn intuituive::Theme::title(self, rich::style::Style) -> intuituive::Theme
+pub fn intuituive::Theme::with_config(self, &str) -> core::result::Result<intuituive::Theme, intuituive::ThemeError>
 impl core::clone::Clone for intuituive::Theme
 pub fn intuituive::Theme::clone(&self) -> intuituive::Theme
 impl core::default::Default for intuituive::Theme
@@ -8231,6 +8454,22 @@ impl core::marker::Unpin for intuituive::Theme
 impl core::marker::UnsafeUnpin for intuituive::Theme
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Theme
 impl core::panic::unwind_safe::UnwindSafe for intuituive::Theme
+#[non_exhaustive] pub struct intuituive::ThemeError
+impl intuituive::ThemeError
+pub fn intuituive::ThemeError::path(&self) -> core::option::Option<&std::path::Path>
+impl core::error::Error for intuituive::ThemeError
+pub fn intuituive::ThemeError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Debug for intuituive::ThemeError
+pub fn intuituive::ThemeError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for intuituive::ThemeError
+pub fn intuituive::ThemeError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for intuituive::ThemeError
+impl core::marker::Send for intuituive::ThemeError
+impl core::marker::Sync for intuituive::ThemeError
+impl core::marker::Unpin for intuituive::ThemeError
+impl core::marker::UnsafeUnpin for intuituive::ThemeError
+impl !core::panic::unwind_safe::RefUnwindSafe for intuituive::ThemeError
+impl !core::panic::unwind_safe::UnwindSafe for intuituive::ThemeError
 pub struct intuituive::Themes
 impl core::clone::Clone for intuituive::Themes
 pub fn intuituive::Themes::clone(&self) -> intuituive::Themes
@@ -8297,6 +8536,8 @@ pub fn intuituive::Transport::tick(self, core::time::Duration) -> intuituive::Tr
 pub fn intuituive::Transport::toggle(&self)
 impl core::clone::Clone for intuituive::Transport
 pub fn intuituive::Transport::clone(&self) -> Self
+impl core::fmt::Debug for intuituive::Transport
+pub fn intuituive::Transport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for intuituive::Transport
 impl core::marker::Freeze for intuituive::Transport
 impl core::marker::Send for intuituive::Transport
@@ -8324,7 +8565,7 @@ impl core::marker::Unpin for intuituive::TreemapOptions
 impl core::marker::UnsafeUnpin for intuituive::TreemapOptions
 impl !core::panic::unwind_safe::RefUnwindSafe for intuituive::TreemapOptions
 impl !core::panic::unwind_safe::UnwindSafe for intuituive::TreemapOptions
-pub struct intuituive::WatchOptions
+#[non_exhaustive] pub struct intuituive::WatchOptions
 pub intuituive::WatchOptions::debounce: core::time::Duration
 pub intuituive::WatchOptions::recursive: bool
 impl intuituive::WatchOptions
@@ -8350,7 +8591,7 @@ impl core::marker::UnsafeUnpin for intuituive::WatchOptions
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::WatchOptions
 impl core::panic::unwind_safe::UnwindSafe for intuituive::WatchOptions
 pub const intuituive::DEFAULT_MODE: &str
-pub trait intuituive::Count: 'static
+pub trait intuituive::Count: intuituive::sealed::Count + 'static
 pub fn intuituive::Count::count(&self) -> usize
 impl intuituive::Count for intuituive::Memo<usize>
 pub fn intuituive::Memo<usize>::count(&self) -> usize
@@ -8399,7 +8640,7 @@ impl intuituive::Provider for intuituive::Themes
 pub fn intuituive::Themes::discover(&self) -> alloc::vec::Vec<intuituive::Hit>
 pub fn intuituive::Themes::name(&self) -> &str
 pub fn intuituive::Themes::search(&self, &str, &intuituive::HitSink)
-pub trait intuituive::Scaled
+pub trait intuituive::Scaled: intuituive::sealed::Scaled
 pub fn intuituive::Scaled::label(&self) -> core::option::Option<&str>
 pub fn intuituive::Scaled::modifiers(&self) -> &str
 pub fn intuituive::Scaled::value(&self) -> f64
@@ -8411,7 +8652,7 @@ impl intuituive::Scaled for (&str, f64, &str)
 pub fn (&str, f64, &str)::label(&self) -> core::option::Option<&str>
 pub fn (&str, f64, &str)::modifiers(&self) -> &str
 pub fn (&str, f64, &str)::value(&self) -> f64
-pub trait intuituive::Stepped: core::marker::Copy + core::cmp::PartialOrd + 'static
+pub trait intuituive::Stepped: intuituive::sealed::Stepped + core::marker::Copy + core::cmp::PartialOrd + 'static
 pub fn intuituive::Stepped::stepped(self, f64) -> Self
 impl intuituive::Stepped for f32
 pub fn f32::stepped(self, f64) -> f32
