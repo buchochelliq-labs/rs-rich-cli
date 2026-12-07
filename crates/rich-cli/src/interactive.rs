@@ -466,7 +466,8 @@ struct Args {
     prompt: Option<String>,
     placeholder: Option<String>,
     default: Option<String>,
-    password: bool,
+    /// `rich input --password`: what is typed is masked.
+    masked: bool,
     /// `rich input --required`.
     required: bool,
     affirmative: Option<String>,
@@ -638,7 +639,7 @@ fn parse_args(command: &'static str, args: &[String]) -> Result<Args, String> {
         match name {
             "--header" => parsed.header = Some(value()?),
             "--multi" => parsed.multi = true,
-            "--password" => parsed.password = true,
+            "--password" => parsed.masked = true,
             "--mouse" => parsed.mouse = true,
             "--icons" => parsed.icons = true,
             "--micro-project" => parsed.micro_project = true,
@@ -1065,7 +1066,7 @@ fn pick(args: &Args) -> Answer {
 
 fn input(args: &Args) -> Answer {
     let prompt = args.prompt.clone().unwrap_or_else(|| "Input".into());
-    let mut input = if args.password {
+    let mut input = if args.masked {
         Input::masked(prompt)
     } else {
         Input::new(prompt)
