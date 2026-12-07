@@ -7,11 +7,11 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use noctiluca::__private::engine::PageAction;
+use noctiluca::__private::testing::FakeEngine;
 use noctiluca::app::{Options, app};
 use noctiluca::bookmarks::Bookmarks;
 use noctiluca::config::{Config, View};
-use noctiluca::engine::PageAction;
-use noctiluca::testing::FakeEngine;
 use rich_intuituive::Driver;
 
 fn snapshots() -> PathBuf {
@@ -35,15 +35,12 @@ fn engine() -> FakeEngine {
 }
 
 fn options(config: Config, url: &str) -> Options {
-    Options {
-        config,
-        bookmarks: Bookmarks::default(),
-        url: Some(url.to_string()),
-        view: Some(View::Reader),
-        images: Some(noctiluca::config::Images::Ansi),
-        tunnel: None,
-        control: None,
-    }
+    Options::default()
+        .config(config)
+        .bookmarks(Bookmarks::default())
+        .url(url)
+        .view(View::Reader)
+        .images(noctiluca::config::Images::Ansi)
 }
 
 fn screen(driver: &Driver) -> String {
@@ -178,7 +175,7 @@ fn a_site_key_overrides_a_global_one_only_on_its_site() {
         "#,
     )
     .unwrap();
-    assert!(config.warnings.is_empty(), "{:?}", config.warnings);
+    assert!(config.warnings().is_empty(), "{:?}", config.warnings());
     let mut driver = app(Box::new(engine()), options(config, "reader.html")).driver(220, 40);
     wait_for(&mut driver, "Tiny drifters");
     // On its site, f is the site's: it follows "the second page".
@@ -319,7 +316,7 @@ fn audio_engine() -> FakeEngine {
     let engine = engine();
     engine.state.lock().unwrap().media.insert(
         3,
-        noctiluca::engine::Playback {
+        noctiluca::__private::engine::Playback {
             paused: true,
             muted: false,
             volume: 1.0,
@@ -380,10 +377,11 @@ fn the_media_keys_and_status_stay_on_the_video_that_has_a_source() {
     // #889: a source-less preview <video> sits before the main one. After
     // a pause the keys and the status line stay on the main video: the
     // status says its length, and a second `p` plays it again.
-    use noctiluca::engine::{MediaOp, Playback};
+    use noctiluca::__private::engine::{MediaOp, Playback};
     use noctiluca::model::{MediaKind, Revisions, build};
     let page = build(
-        &noctiluca::testing::snapshot_file(&snapshots().join("two-videos.json")).unwrap(),
+        &noctiluca::__private::testing::snapshot_file(&snapshots().join("two-videos.json"))
+            .unwrap(),
         &mut Revisions::new(),
     );
     let videos: Vec<_> = page
@@ -454,10 +452,11 @@ fn the_media_keys_stay_on_the_video_the_page_paused() {
     // never played. The page's own button pauses the main one: the status
     // line goes on saying the main video, and `p` plays it again, not the
     // preview.
-    use noctiluca::engine::{MediaOp, Playback};
+    use noctiluca::__private::engine::{MediaOp, Playback};
     use noctiluca::model::{MediaKind, Revisions, build};
     let page = build(
-        &noctiluca::testing::snapshot_file(&snapshots().join("two-videos.json")).unwrap(),
+        &noctiluca::__private::testing::snapshot_file(&snapshots().join("two-videos.json"))
+            .unwrap(),
         &mut Revisions::new(),
     );
     let videos: Vec<_> = page
@@ -530,10 +529,7 @@ fn a_shops_ratings_read_natively_beside_a_cookie_banner() {
     // are not left blank.
     let mut driver = app(
         Box::new(engine()),
-        Options {
-            images: Some(noctiluca::config::Images::Ansi),
-            ..projection(Config::default(), "product-grid.html")
-        },
+        projection(Config::default(), "product-grid.html").images(noctiluca::config::Images::Ansi),
     )
     .driver(120, 40);
     wait_for(&mut driver, "12,408");
@@ -562,10 +558,7 @@ fn a_site_with_audio_off_keeps_its_media_muted() {
 }
 
 fn projection(config: Config, url: &str) -> Options {
-    Options {
-        view: Some(View::Projection),
-        ..options(config, url)
-    }
+    options(config, url).view(View::Projection)
 }
 
 #[test]
@@ -612,7 +605,7 @@ fn a_key_toggles_the_adapted_and_the_faithful_projection_and_about_lists_the_rul
 #[test]
 fn the_config_switches_a_rule_off() {
     let config = Config::parse("[adapt]\ncollapse-nav = false\n").unwrap();
-    assert!(config.warnings.is_empty(), "{:?}", config.warnings);
+    assert!(config.warnings().is_empty(), "{:?}", config.warnings());
     let mut driver = app(Box::new(engine()), projection(config, "adapt.html")).driver(72, 40);
     wait_for(&mut driver, "Before the");
     assert!(!screen(&driver).contains('≡'));
@@ -648,8 +641,7 @@ fn a_live_log_scrolls_up_and_holds_then_follows_again() {
 
 #[test]
 fn a_page_opened_in_reader_mode_is_the_one_the_projection_shows() {
-    let mut options = options(Config::default(), "second.html");
-    options.view = Some(View::Projection);
+    let options = options(Config::default(), "second.html").view(View::Projection);
     let mut driver = app(Box::new(engine()), options).driver(80, 30);
     wait_for(&mut driver, "You followed the link");
     driver.press("r");
@@ -692,9 +684,9 @@ fn a_page_opened_in_reader_mode_is_the_one_the_projection_shows() {
 
 /// `tests/fixtures/no-background.html` (`background` `None`) or
 /// `with-background.html`, as Chrome lays them out at 800 CSS pixels.
-fn plan(background: Option<&str>) -> noctiluca::engine::PageSnapshot {
-    use noctiluca::engine::Rect;
-    use noctiluca::testing::PageBuilder;
+fn plan(background: Option<&str>) -> noctiluca::__private::engine::PageSnapshot {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
     let name = if background.is_some() {
         "with-background"
     } else {
@@ -745,11 +737,9 @@ fn page_backgrounds(transparent: bool, background: Option<&str>) -> Vec<Option<S
         .unwrap()
         .pages
         .insert(name.into(), plan(background));
-    let config = Config {
-        transparent,
-        adapt: noctiluca::adapt::Adapt::none(),
-        ..Config::default()
-    };
+    let config = Config::default()
+        .with_transparent(transparent)
+        .with_adapt(noctiluca::__private::adapt::Adapt::none());
     let url = format!("https://fixture.example/{name}.html");
     let mut driver = app(Box::new(engine), projection(config, &url)).driver(100, 20);
     wait_for(&mut driver, "Ship the release");
@@ -788,18 +778,18 @@ fn transparent_lets_the_terminals_background_show_where_the_page_sets_none() {
 #[test]
 fn transparent_is_read_from_the_config() {
     let config = Config::parse("[startup]\ntransparent = true\n").unwrap();
-    assert!(config.warnings.is_empty(), "{:?}", config.warnings);
-    assert!(config.transparent);
-    assert!(!Config::default().transparent);
+    assert!(config.warnings().is_empty(), "{:?}", config.warnings());
+    assert!(config.transparent());
+    assert!(!Config::default().transparent());
 }
 
 /// A page `height` pixels long with a top bar and a cookie bar fixed to
 /// the screen (a viewport 360 pixels tall: the driver's 24 rows less the
 /// header and status bar's four, 18 pixels each), and a paragraph every
 /// 100 pixels.
-fn barred(height: f64) -> noctiluca::engine::PageSnapshot {
-    use noctiluca::engine::Rect;
-    use noctiluca::testing::PageBuilder;
+fn barred(height: f64) -> noctiluca::__private::engine::PageSnapshot {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
     let mut p = PageBuilder::new("https://fixture.example/barred.html", "Bars", 800.0, height);
     p.view(0.0, 360.0);
     let body = p.body();
@@ -996,10 +986,7 @@ fn a_crashed_page_shows_a_notice_and_reload_brings_it_back() {
 fn shop(config: Config, columns: u16, rows: u16) -> Driver {
     let mut driver = app(
         Box::new(engine()),
-        Options {
-            images: Some(noctiluca::config::Images::Ansi),
-            ..projection(config, "product-grid.html")
-        },
+        projection(config, "product-grid.html").images(noctiluca::config::Images::Ansi),
     )
     .driver(columns, rows);
     wait_for(&mut driver, "12,408");

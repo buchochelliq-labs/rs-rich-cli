@@ -8,10 +8,10 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use noctiluca::__private::testing::FakeEngine;
 use noctiluca::app::{Options, app};
 use noctiluca::bookmarks::Bookmarks;
 use noctiluca::config::{Config, Images, View};
-use noctiluca::testing::FakeEngine;
 use rich_intuituive::Driver;
 
 fn snapshots() -> PathBuf {
@@ -23,15 +23,12 @@ fn options(url: &str, images: Images) -> Options {
 }
 
 fn options_with(url: &str, images: Images, config: Config) -> Options {
-    Options {
-        config,
-        bookmarks: Bookmarks::default(),
-        url: Some(url.to_string()),
-        view: Some(View::Projection),
-        images: Some(images),
-        tunnel: None,
-        control: None,
-    }
+    Options::default()
+        .config(config)
+        .bookmarks(Bookmarks::default())
+        .url(url)
+        .view(View::Projection)
+        .images(images)
 }
 
 fn driver(url: &str, images: Images, columns: u16, rows: u16) -> Driver {
@@ -43,10 +40,7 @@ fn driver(url: &str, images: Images, columns: u16, rows: u16) -> Driver {
 /// `bandwidth` bytes a second for moving pictures.
 fn news_with_gif(images: Images, bandwidth: u64) -> Driver {
     let engine = FakeEngine::from_dir(&snapshots()).unwrap();
-    let config = Config {
-        bandwidth: Some(bandwidth),
-        ..Config::default()
-    };
+    let config = Config::default().with_bandwidth(Some(bandwidth));
     let options = options_with("news.html", images, config);
     let app = if images == Images::Kitty {
         noctiluca::app::app_with_presentation(
@@ -144,7 +138,7 @@ fn an_animated_gif_moves_within_its_budget() {
     let frames: Vec<&str> = out.split("\x1bP").skip(1).collect();
     let distinct: std::collections::HashSet<&str> = frames.iter().copied().collect();
     assert!(distinct.len() >= 2, "{} frames", frames.len());
-    let ceiling = noctiluca::config::Config::default().fps as usize;
+    let ceiling = noctiluca::config::Config::default().fps() as usize;
     assert!(
         frames.len() <= ceiling + 1,
         "{} frames in a second",
@@ -238,8 +232,12 @@ fn small_pictures_in_a_logs_lines_are_drawn_in_their_cells() {
 fn with_badge_text_off_a_badge_is_drawn_as_its_picture() {
     // The same log with the `badge-text` rule off: the badge in front of
     // its author is drawn in its two cells, as an emote is.
-    let mut config = Config::default();
-    config.adapt.set(noctiluca::adapt::Rule::BadgeText, false);
+    let config = Config::default();
+    let config = config.clone().with_adapt(
+        config
+            .adapt()
+            .with(noctiluca::__private::adapt::Rule::BadgeText, false),
+    );
     let engine = FakeEngine::from_dir(&snapshots()).unwrap();
     let options = options_with("stream-with-log.html", Images::Ansi, config);
     let mut driver = app(Box::new(engine), options).driver(120, 40);
@@ -257,7 +255,7 @@ fn with_badge_text_off_a_badge_is_drawn_as_its_picture() {
 /// A page of one tall picture, 400 x 600 CSS pixels, with a long alt text
 /// and no caption of its own.
 fn tall_picture() -> noctiluca::model::Page {
-    use noctiluca::engine::Rect;
+    use noctiluca::__private::engine::Rect;
     use noctiluca::model::{Block, BlockKind, Media, MediaKind, Page};
     let rect = Rect::new(0.0, 0.0, 400.0, 600.0);
     let mut page = Page::default();
@@ -296,8 +294,8 @@ fn tall_picture() -> noctiluca::model::Page {
 
 #[test]
 fn a_capped_pictures_caption_wraps_to_its_box_and_the_rule_switches_it_off() {
-    use noctiluca::adapt::{Adapt, Rule};
-    use noctiluca::layout::{Marks, project};
+    use noctiluca::__private::adapt::{Adapt, Rule};
+    use noctiluca::__private::layout::{Marks, project};
     let page = tall_picture();
     let marks = Marks::default();
     let projection = project(&page, 100, (8.0, 18.0), &marks);
@@ -404,7 +402,7 @@ fn both_fixture_videos_have_recorded_frames_and_the_generated_one_autoplays() {
 
 #[test]
 fn a_replayed_video_shows_the_frame_at_its_clock() {
-    use noctiluca::engine::{Engine, MediaOp, PageAction, TabId};
+    use noctiluca::__private::engine::{Engine, MediaOp, PageAction, TabId};
     use noctiluca::model::{MediaKind, Revisions, build};
     // Four recorded frames over the five seconds, one colour each.
     let dir = std::env::temp_dir().join(format!("noctiluca-replay-{}", std::process::id()));

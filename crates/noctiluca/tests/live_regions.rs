@@ -10,11 +10,11 @@ use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use noctiluca::engine::{EngineEvent, NodeId, PageSnapshot, Rect};
-use noctiluca::layout::{Line, Marks, Piece, reader};
+use noctiluca::__private::engine::{EngineEvent, NodeId, PageSnapshot, Rect};
+use noctiluca::__private::layout::{Line, Marks, Piece, reader};
+use noctiluca::__private::tab::{Command, Tab, Update};
+use noctiluca::__private::testing::{FakeEngine, FakeState, PageBuilder};
 use noctiluca::model::{MediaKind, Page, Revisions, build};
-use noctiluca::tab::{Command, Tab, Update};
-use noctiluca::testing::{FakeEngine, FakeState, PageBuilder};
 
 /// `gauge-svg.html` as Chrome lays it out, reading `value`: a dial drawn
 /// as an inline `<svg>` with its tick labels and the number as `<text>`,

@@ -235,8 +235,8 @@ jobs:
         - { crate: rs-rich-marketplace, args: "--no-default-features" }
         # The ACP client.
         - { crate: rs-rich-acp, args: "" }
-        # Noctiluca on Chrome's saved snapshots (`fake-engine`).
-        - { crate: noctiluca, args: "--features fake-engine" }
+        # Noctiluca on Chrome's saved snapshots (`__fake-engine`).
+        - { crate: noctiluca, args: "--features __fake-engine" }
         # Every lumis language (its default).
         - { crate: rs-rich-lumis, args: "" }
         # The CLI without network or image decoders; with `serve`; with all.
@@ -249,7 +249,7 @@ jobs:
       key: crate
       include:
         - { crate: rs-rich-art, args: "--features avif" }
-        - { crate: noctiluca, args: "--features fake-engine,avif" }
+        - { crate: noctiluca, args: "--features __fake-engine,avif" }
 
   backends:
     packages: [rs-rich-interact, rs-rich-intuituive]

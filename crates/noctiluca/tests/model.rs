@@ -2,7 +2,7 @@
 //! (`tests/snapshots`, captured from `tests/fixtures` by a live run): no
 //! browser needed.
 
-use noctiluca::engine::PageSnapshot;
+use noctiluca::__private::engine::PageSnapshot;
 use noctiluca::model::{BlockKind, Check, Page, Revisions, Role, build};
 
 fn page(name: &str) -> Page {
@@ -202,8 +202,8 @@ fn no_control_character_reaches_the_model() {
 /// at 800 CSS pixels: four channel links in a sidebar, each with a hint
 /// hidden a different way, and an icon link named by hidden text only.
 fn hidden_text() -> Page {
-    use noctiluca::engine::Rect;
-    use noctiluca::testing::PageBuilder;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
     let hint = "Use the Right Arrow Key to show more information.";
     let mut p = PageBuilder::new(
         "file:///noctiluca/fixtures/hidden-text.html",
@@ -356,7 +356,7 @@ fn hidden_text() -> Page {
 
 #[test]
 fn visually_hidden_text_is_left_out_unless_it_names_a_link() {
-    use noctiluca::layout::{Line, Marks, Piece, projection, reader};
+    use noctiluca::__private::layout::{Line, Marks, Piece, projection, reader};
     let page = hidden_text();
     let all: String = page.blocks.iter().map(|b| b.text() + "\n").collect();
     assert!(!all.contains("Right Arrow"), "{all}");
@@ -403,8 +403,8 @@ fn a_root_that_hides_its_overflow_over_a_placed_body_still_shows_the_page() {
     // embedded player page: `html { overflow: hidden }` and a body placed
     // absolutely, so the root's box is 0 pixels tall. The root's overflow
     // clips the viewport, not its box: the page shows, as in Chrome.
-    use noctiluca::engine::Rect;
-    use noctiluca::testing::PageBuilder;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
     let mut p = PageBuilder::new(
         "file:///noctiluca/fixtures/root-overflow.html",
         "Root overflow fixture",
@@ -459,8 +459,8 @@ fn a_root_that_hides_its_overflow_over_a_placed_body_still_shows_the_page() {
 fn a_script_value_for_alt_text_is_no_alt_text() {
     // A video site's search results bind a boolean to their thumbnails'
     // `alt`, so each says "true"; the captions would read "Image: true".
-    use noctiluca::engine::Rect;
-    use noctiluca::testing::PageBuilder;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
     let mut p = PageBuilder::new("file:///noctiluca/alt.html", "Alt", 800.0, 400.0);
     let body = p.body();
     for (k, alt) in ["true", "undefined", "A harbour at night"]
@@ -486,8 +486,8 @@ fn a_script_value_for_alt_text_is_no_alt_text() {
 /// the bottom, a bar fixed to the top, a menu fixed but slid off screen,
 /// and a sidebar fixed down the whole viewport.
 fn layered() -> Page {
-    use noctiluca::engine::Rect;
-    use noctiluca::testing::PageBuilder;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
     let mut p = PageBuilder::new(
         "https://fixture.example/layers.html",
         "Layers",
@@ -571,8 +571,8 @@ fn fixed_and_sticky_boxes_are_layers_placed_by_where_they_are_on_screen() {
 
 #[test]
 fn a_box_painted_above_covers_what_it_holds_and_a_badge_lies_over_its_picture() {
-    use noctiluca::engine::Rect;
-    use noctiluca::testing::PageBuilder;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
     let mut p = PageBuilder::new("https://fixture.example/stack.html", "Stack", 800.0, 600.0);
     let body = p.body();
     p.paint(body, 1);
@@ -690,10 +690,10 @@ fn a_players_overlay_frame_lies_over_its_video_and_hides_nothing() {
     // transparent: it covers nothing, lies over the video, not the
     // poster the video hides, and takes no rows; the video keeps its
     // place, and its frames go on.
-    use noctiluca::engine::Rect;
-    use noctiluca::layout::Marks;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::layout::Marks;
+    use noctiluca::__private::testing::PageBuilder;
     use noctiluca::model::MediaKind;
-    use noctiluca::testing::PageBuilder;
     let mut p = PageBuilder::new("https://fixture.example/live.html", "Live", 800.0, 600.0);
     let body = p.body();
     p.paint(body, 1);
@@ -746,7 +746,8 @@ fn a_players_overlay_frame_lies_over_its_video_and_hides_nothing() {
     assert!(!stack(video).covered, "the frame hides the video");
     assert!(!stack(frame).covered);
     assert_eq!(stack(frame).over, Some(video));
-    let projection = noctiluca::layout::project(&page, 100, (8.0, 18.0), &Marks::default());
+    let projection =
+        noctiluca::__private::layout::project(&page, 100, (8.0, 18.0), &Marks::default());
     let placed: Vec<usize> = projection.regions.iter().map(|r| r.media).collect();
     assert_eq!(placed, [video], "{:#?}", projection.regions);
 }
@@ -755,9 +756,9 @@ fn a_players_overlay_frame_lies_over_its_video_and_hides_nothing() {
 fn two_pictures_as_big_as_each_other_in_one_paint_order_are_both_drawn() {
     // Neither lies over the other: each would, and the projection would
     // then skip both as art in the other's pixels.
-    use noctiluca::engine::Rect;
-    use noctiluca::layout::Marks;
-    use noctiluca::testing::PageBuilder;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::layout::Marks;
+    use noctiluca::__private::testing::PageBuilder;
     let mut p = PageBuilder::new("https://fixture.example/pair.html", "Pair", 800.0, 600.0);
     let body = p.body();
     p.paint(body, 1);
@@ -773,7 +774,8 @@ fn two_pictures_as_big_as_each_other_in_one_paint_order_are_both_drawn() {
         .map(|b| b.stack.over)
         .collect();
     assert_eq!(overs, [None, None], "{:#?}", page.blocks);
-    let projection = noctiluca::layout::project(&page, 100, (8.0, 18.0), &Marks::default());
+    let projection =
+        noctiluca::__private::layout::project(&page, 100, (8.0, 18.0), &Marks::default());
     assert!(!projection.regions.is_empty(), "{:#?}", projection.regions);
 }
 
@@ -782,9 +784,9 @@ fn an_app_shells_bars_above_and_under_its_scrolling_main_box_are_layers() {
     // The page does not scroll; its main box does (a streaming site's
     // directory): the top bar above it is pinned, the sign-up bar under it
     // docked, the sidebar beside it stays in the flow.
-    use noctiluca::engine::Rect;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
     use noctiluca::model::Place;
-    use noctiluca::testing::PageBuilder;
     let mut p = PageBuilder::new("https://fixture.example/shell.html", "Shell", 800.0, 648.0);
     p.view(0.0, 648.0);
     let body = p.body();
@@ -852,8 +854,8 @@ fn an_app_shells_bars_above_and_under_its_scrolling_main_box_are_layers() {
 
 #[test]
 fn source_dialog_semantics_are_preserved_without_inference_from_geometry() {
-    use noctiluca::engine::Rect;
-    use noctiluca::testing::PageBuilder;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
     for (role, modal, expected) in [
         ("dialog", false, true),
         ("dialog", true, true),
@@ -891,8 +893,8 @@ fn source_dialog_semantics_are_preserved_without_inference_from_geometry() {
 
 #[test]
 fn visual_fixed_overlays_respect_opacity_paint_order_and_size_without_implying_dialog() {
-    use noctiluca::engine::Rect;
-    use noctiluca::testing::PageBuilder;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
     for (position, height, colour, opacity, order, expected) in [
         ("fixed", 532.0, "rgb(55, 57, 82)", "1", 100, true),
         ("fixed", 900.0, "rgb(55, 57, 82)", "1", 100, true),
@@ -942,9 +944,9 @@ fn visual_fixed_overlays_respect_opacity_paint_order_and_size_without_implying_d
 #[test]
 fn semantic_dialogs_do_not_require_fixed_geometry() {
     use noctiluca::{
-        engine::Rect,
-        layout::{Marks, project, project_overlay},
-        testing::PageBuilder,
+        __private::engine::Rect,
+        __private::layout::{Marks, project, project_overlay},
+        __private::testing::PageBuilder,
     };
     for (tag, position, attrs, modal) in [
         (
@@ -1003,7 +1005,7 @@ fn semantic_dialogs_do_not_require_fixed_geometry() {
 
 #[test]
 fn opacity_requires_supported_positive_evidence_and_never_removes_semantic_dialogs() {
-    use noctiluca::{engine::Rect, testing::PageBuilder};
+    use noctiluca::{__private::engine::Rect, __private::testing::PageBuilder};
     for (colour, solid) in [
         ("rgba(10, 20, 30, 1)", true),
         ("rgba(10, 20, 30, 0.5)", false),
@@ -1053,8 +1055,8 @@ fn opacity_requires_supported_positive_evidence_and_never_removes_semantic_dialo
 
 #[test]
 fn links_laid_out_as_blocks_each_take_a_line() {
-    use noctiluca::engine::Rect;
-    use noctiluca::testing::PageBuilder;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
     // A sidebar's links, `display: block` one under another, and a row of
     // links that are a flex box's items (blocks too, side by side).
     let mut p = PageBuilder::new("https://example.test/", "links", 800.0, 400.0);

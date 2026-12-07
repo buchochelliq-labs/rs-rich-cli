@@ -5,24 +5,19 @@
 use std::path::Path;
 use std::time::Duration;
 
+use noctiluca::__private::testing::FakeEngine;
 use noctiluca::app::{Options, app};
 use noctiluca::bookmarks::Bookmarks;
 use noctiluca::config::Config;
-use noctiluca::testing::FakeEngine;
 
 #[test]
 fn with_no_motion_the_start_page_is_still_from_the_start() {
     rich_intuituive::a11y::set_motion(Some(false));
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots");
-    let options = Options {
-        config: Config::default(),
-        bookmarks: Bookmarks::default(),
-        url: None,
-        view: None,
-        images: Some(noctiluca::config::Images::Ansi),
-        tunnel: None,
-        control: None,
-    };
+    let options = Options::default()
+        .config(Config::default())
+        .bookmarks(Bookmarks::default())
+        .images(noctiluca::config::Images::Ansi);
     let mut driver = app(Box::new(FakeEngine::from_dir(&dir).unwrap()), options).driver(120, 40);
     driver.settle();
     let still = driver.screen().plain();

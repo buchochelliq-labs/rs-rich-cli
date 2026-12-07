@@ -6,10 +6,10 @@
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use noctiluca::engine::{HistoryStep, PageSnapshot, Rect};
+use noctiluca::__private::engine::{HistoryStep, PageSnapshot, Rect};
+use noctiluca::__private::tab::{Command, ERROR_NOTICE, Tab, Update};
+use noctiluca::__private::testing::{FakeEngine, PageBuilder};
 use noctiluca::model::Page;
-use noctiluca::tab::{Command, ERROR_NOTICE, Tab, Update};
-use noctiluca::testing::{FakeEngine, PageBuilder};
 
 /// Chrome's error page as it reads after a redirect to a bot check the
 /// network refused (the YouTube `/watch` case, reduced).

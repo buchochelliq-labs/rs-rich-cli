@@ -3,11 +3,11 @@
 //! (SGR-Pixels), at the cell's centre from one that reports cells. On
 //! intuiTUIve's driver over the scripted engine, in both views.
 
+use noctiluca::__private::engine::{PageAction, Rect};
+use noctiluca::__private::testing::{FakeEngine, PageBuilder};
 use noctiluca::app::{Options, app};
 use noctiluca::bookmarks::Bookmarks;
 use noctiluca::config::{Config, Images, View};
-use noctiluca::engine::{PageAction, Rect};
-use noctiluca::testing::{FakeEngine, PageBuilder};
 use rich_intuituive::Driver;
 use std::time::{Duration, Instant};
 
@@ -65,15 +65,12 @@ fn engine(view: View) -> FakeEngine {
 }
 
 fn options(view: View) -> Options {
-    Options {
-        config: Config::default(),
-        bookmarks: Bookmarks::default(),
-        url: Some("canvas.html".to_string()),
-        view: Some(view),
-        images: Some(Images::Ansi),
-        tunnel: None,
-        control: None,
-    }
+    Options::default()
+        .config(Config::default())
+        .bookmarks(Bookmarks::default())
+        .url("canvas.html")
+        .view(view)
+        .images(Images::Ansi)
 }
 
 fn screen(driver: &Driver) -> String {
@@ -113,7 +110,7 @@ fn find(driver: &Driver, text: &str) -> (u16, u16) {
 
 /// The last point click the page was sent.
 fn last_point(
-    state: &std::sync::Arc<std::sync::Mutex<noctiluca::testing::FakeState>>,
+    state: &std::sync::Arc<std::sync::Mutex<noctiluca::__private::testing::FakeState>>,
 ) -> Option<(f64, f64)> {
     state
         .lock()

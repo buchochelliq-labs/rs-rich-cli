@@ -21,11 +21,11 @@ use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use rich_embed::{
-    ChromeEngine, DevTools, DevToolsEvent, Downloads, PageState, ScreencastFrame, ScreencastScope,
-    WebEngine,
+    ChromeEngine, DevTools, DevToolsEvent, PageState, ScreencastFrame, ScreencastScope, WebEngine,
 };
 use serde_json::{Value, json};
 
+use crate::Error;
 use crate::engine::{
     Engine, EngineEvent, Format, Frame, HistoryStep, LiveRead, MediaOp, Metrics, PageAction,
     PageSnapshot, Playback, Rect, TabId,
@@ -38,18 +38,23 @@ const CALL: Duration = Duration::from_secs(30);
 /// How long a call of the tab's periodic work may take (a media element's
 /// state, Chrome's view, a frame's capture, a live log's entries): a page
 /// that hangs or whose renderer crashed holds the tab's frames no longer.
+#[doc(hidden)]
 pub const PERIODIC: Duration = Duration::from_secs(3);
 /// How long each of a reading's calls may take: a large page's snapshot
 /// takes hundreds of milliseconds.
+#[doc(hidden)]
 pub const READING: Duration = Duration::from_secs(10);
 
 /// The isolated world Noctiluca's script runs in.
+#[doc(hidden)]
 pub const WORLD: &str = "noctiluca";
 /// The binding the script calls when something changed.
+#[doc(hidden)]
 pub const BINDING: &str = "__noctilucaChanged";
 
 /// The computed styles a snapshot asks for, in this order: the
 /// [model](crate::model) reads them by position.
+#[doc(hidden)]
 pub const SNAPSHOT_STYLES: &[&str] = &[
     "display",
     "visibility",
@@ -84,6 +89,7 @@ pub const SNAPSHOT_STYLES: &[&str] = &[
 /// value inside an entry is never read, and a log with controls (a link,
 /// a button, a field) says so: the tab reads it from snapshots instead,
 /// which bind its controls.
+#[doc(hidden)]
 pub const PING_SCRIPT: &str = r#"(function start(tries) {
   const ping = globalThis.__noctilucaChanged;
   if (globalThis.__noctilucaWatching) return;
@@ -303,6 +309,7 @@ pub const PING_SCRIPT: &str = r#"(function start(tries) {
 
 /// Seek a media element by `d` seconds, within what it can seek: its
 /// seekable ranges, else its duration. Paused stays paused.
+#[doc(hidden)]
 pub const SEEK_SCRIPT: &str = "function(d) { \
   if (typeof d !== 'number' || !isFinite(d)) throw new Error('A seek needs a number of seconds.'); \
   if (this.readyState < 1) throw new Error('The media cannot seek yet.'); \
@@ -312,10 +319,12 @@ pub const SEEK_SCRIPT: &str = "function(d) { \
 
 /// What the browser can play: `canPlayType` for each of `TYPES` (a JSON
 /// array), on a video element that is never added to the page.
+#[doc(hidden)]
 pub const CAN_PLAY_SCRIPT: &str = "(() => { const v = document.createElement('video'); return TYPES.map(t => v.canPlayType(t)); })()";
 
 /// Read a live log's entries in the isolated world, with the log's node
 /// as `this` (see [`PING_SCRIPT`]).
+#[doc(hidden)]
 pub const LIVE_READ: &str = "function(full) { const live = globalThis.__noctilucaLive; return live ? live.read(this, full) : null; }";
 
 /// The object group of a live read's handles, released after each.
@@ -325,31 +334,90 @@ const LIVE_GROUP: &str = "noctiluca-live";
 /// terminal's size times this. Narrower than rs-rich-embed's 10 x 20,
 /// so a proportional 16 px font's average glyph is about one cell, and a
 /// line of Chrome's is about one row.
+#[doc(hidden)]
 pub const CELL: (u32, u32) = (8, 18);
 
-/// How the browser is started.
+/// How the browser is started: [`ChromeBackend::start`]'s options.
+///
+/// ```
+/// use noctiluca::cdp::ChromeOptions;
+///
+/// let options = ChromeOptions::new(100, 40).audio(true).no_js(true);
+/// assert_eq!(options.size(), (100, 40));
+/// ```
 #[derive(Clone, Debug, Default)]
 pub struct ChromeOptions {
+    binary: Option<PathBuf>,
+    audio: bool,
+    profile: Option<PathBuf>,
+    no_js: bool,
+    transparent: bool,
+    /// More switches for Chrome: only `--ssh`'s proxy ([`crate::ssh`]).
+    /// rs-rich-embed passes only the switches on its list.
+    switches: Vec<String>,
+    columns: u16,
+    rows: u16,
+}
+
+impl ChromeOptions {
+    /// The defaults, with the page laid out at `columns` x `rows` cells.
+    pub fn new(columns: u16, rows: u16) -> ChromeOptions {
+        ChromeOptions {
+            columns,
+            rows,
+            ..ChromeOptions::default()
+        }
+    }
+
     /// The browser to run; else the one found ([`find_chrome`]).
-    pub binary: Option<PathBuf>,
+    #[must_use]
+    pub fn binary(mut self, binary: impl Into<PathBuf>) -> ChromeOptions {
+        self.binary = Some(binary.into());
+        self
+    }
+
     /// Let pages play sound. Off by default.
-    pub audio: bool,
-    /// A kept profile directory, opt-in. `None`: a temporary one.
-    pub profile: Option<PathBuf>,
-    /// Where downloads wait; `None` denies them.
-    pub quarantine: Option<PathBuf>,
+    #[must_use]
+    pub fn audio(mut self, on: bool) -> ChromeOptions {
+        self.audio = on;
+        self
+    }
+
+    /// A kept profile directory, opt-in (else a temporary one, removed when
+    /// the browser ends). An existing directory that other users can enter,
+    /// or that is not the user's, is refused.
+    #[must_use]
+    pub fn profile(mut self, dir: impl Into<PathBuf>) -> ChromeOptions {
+        self.profile = Some(dir.into());
+        self
+    }
+
     /// Turn the page's script off.
-    pub no_js: bool,
+    #[must_use]
+    pub fn no_js(mut self, on: bool) -> ChromeOptions {
+        self.no_js = on;
+        self
+    }
+
     /// Chrome's default background transparent, not white: where a page
     /// sets none, its captured pixels keep their alpha (`--transparent`).
-    pub transparent: bool,
-    /// More switches for Chrome: `--ssh`'s proxy ([`crate::ssh`]).
-    /// rs-rich-embed still drops any that would turn the sandbox off or
-    /// open DevTools.
-    pub switches: Vec<String>,
-    /// The page's size in cells.
-    pub columns: u16,
-    pub rows: u16,
+    #[must_use]
+    pub fn transparent(mut self, on: bool) -> ChromeOptions {
+        self.transparent = on;
+        self
+    }
+
+    /// The page's size in cells (at least 20 x 5).
+    pub fn size(&self) -> (u16, u16) {
+        (self.columns, self.rows)
+    }
+
+    /// `--ssh`'s switches.
+    #[must_use]
+    pub(crate) fn switches(mut self, switches: Vec<String>) -> ChromeOptions {
+        self.switches = switches;
+        self
+    }
 }
 
 /// The browser to use when none is named: a system Chrome first, for its
@@ -384,7 +452,24 @@ impl Drop for Wait {
     }
 }
 
+/// Whether this process runs as root, where Chrome refuses its sandbox.
+#[cfg(unix)]
+#[allow(unsafe_code)] // geteuid has no preconditions and cannot fail.
+fn running_as_root() -> bool {
+    // SAFETY: geteuid reads the process's own id.
+    unsafe { libc::geteuid() == 0 }
+}
+
+/// Whether this process runs as root: never, off Unix.
+#[cfg(not(unix))]
+fn running_as_root() -> bool {
+    false
+}
+
 /// The [`Engine`] over a headless Chrome, sandboxed, through rs-rich-embed.
+///
+/// It owns its browser: dropping it ends Chrome and removes the temporary
+/// profile. `Send`, not `Sync`: one thread drives it.
 pub struct ChromeBackend {
     model_scope: Option<ScreencastScope>,
     /// The capture scope of the reading out on the reader's thread, by its
@@ -405,9 +490,42 @@ pub struct ChromeBackend {
     wait: Arc<AtomicU64>,
 }
 
+impl std::fmt::Debug for ChromeBackend {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // The browser and its options; not the DevTools channel.
+        f.debug_struct("ChromeBackend")
+            .field("engine", &self.engine)
+            .field("no_js", &self.no_js)
+            .field("transparent", &self.transparent)
+            .field("reads", &self.reads)
+            .finish_non_exhaustive()
+    }
+}
+
 impl ChromeBackend {
     /// Start the browser and set up the isolated world.
-    pub fn start(options: ChromeOptions) -> io::Result<ChromeBackend> {
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NoBrowser`] when none is named and none is found;
+    /// [`Error::Sandbox`] when it will not start as root;
+    /// [`Error::Browser`] when it fails to start otherwise.
+    pub fn start(options: ChromeOptions) -> Result<ChromeBackend, Error> {
+        let binary = options
+            .binary
+            .clone()
+            .or_else(find_chrome)
+            .ok_or(Error::NoBrowser)?;
+        ChromeBackend::start_with(binary, options).map_err(|error| {
+            if running_as_root() {
+                Error::Sandbox(error)
+            } else {
+                Error::Browser(error)
+            }
+        })
+    }
+
+    fn start_with(binary: PathBuf, options: ChromeOptions) -> io::Result<ChromeBackend> {
         // Noctiluca reads the page, not its pixels: no screencast, so
         // Chrome encodes no frame and the engine decodes none. It runs only
         // while a video plays, on demand: Chrome paints the next frame
@@ -420,14 +538,9 @@ impl ChromeBackend {
             .cell_pixels(CELL.0, CELL.1)
             .screencast(false)
             .screencast_on_demand(true);
-        if let Some(binary) = options.binary.clone().or_else(find_chrome) {
-            engine = engine.binary(binary);
-        }
+        engine = engine.binary(binary);
         if let Some(dir) = options.profile {
             engine = engine.profile(dir);
-        }
-        if let Some(dir) = options.quarantine {
-            engine = engine.downloads(Downloads::Quarantine(dir));
         }
         if !options.switches.is_empty() {
             engine = engine.args(options.switches.clone());
@@ -509,8 +622,8 @@ impl ChromeBackend {
         self.set_up()
     }
 
-    /// The page's DevTools, for calls of one's own.
-    pub fn devtools(&self) -> &DevTools {
+    /// The page's DevTools, for this crate's own calls.
+    pub(crate) fn devtools(&self) -> &DevTools {
         &self.devtools
     }
 
@@ -889,6 +1002,7 @@ fn trace_snapshot(dom: &Value, ax: &Value, dom_ms: f64, ax_ms: f64) {
 }
 
 /// Standard base64, as DevTools sends captures.
+#[doc(hidden)]
 pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(text.len() / 4 * 3);
     let (mut buffer, mut bits) = (0u32, 0);
@@ -936,6 +1050,7 @@ fn capture_when_current<T>(
     Ok(captured)
 }
 
+impl crate::engine::sealed::Sealed for ChromeBackend {}
 impl Engine for ChromeBackend {
     fn resize(&mut self, columns: u16, rows: u16) -> io::Result<()> {
         self.engine.resize(columns.max(20), rows.max(5))

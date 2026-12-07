@@ -1,28 +1,119 @@
 //! Page text made safe for a terminal. Everything a page says is
 //! untrusted: its text, title, addresses, alt text, option labels and
 //! download names all pass through here before any of it is drawn.
+//!
+//! One list decides what goes: rs-rich-ext's
+//! [`control_picture`](rich_ext::surface::control_picture), the characters
+//! every rs-rich frame shows as stand-ins (#957 item 16). Page text drops
+//! them instead, as a browser hides them, along with the Mongolian vowel
+//! separator and tag characters outside an emoji tag sequence (a
+//! subdivision flag). The joiners emoji and scripts need stay. Text that
+//! leaves the screen ([`visible`]) shows any format character left as
+//! `\u{…}`.
+
+/// The black flag an emoji tag sequence starts with (🏴 + tags + cancel
+/// tag: a subdivision flag).
+const TAG_BASE: char = '\u{1f3f4}';
 
 /// Whether `c` must never reach the terminal: a C0 or C1 control
-/// character (so no escape sequence can start), DEL, or a bidirectional
-/// override, embedding or isolate, which could make text read in a false
-/// order (`exe.png` shown for `gnp.exe`).
+/// character (so no escape sequence can start), DEL, a bidirectional
+/// control, which could make text read in a false order (`exe.png` shown
+/// for `gnp.exe`), or an invisible format character (zero-width space,
+/// word joiner, invisible operators, byte order mark, soft hyphen,
+/// annotation marks, the Mongolian vowel separator), which could hide text
+/// or make one name pass for another. Tag characters are decided by
+/// [`Filter`], since one in a flag stays.
 pub fn is_unsafe(c: char) -> bool {
-    c.is_control()
-        || matches!(
-            c,
-            '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{200e}' | '\u{200f}' | '\u{061c}'
-        )
+    c.is_control() || rich_ext::surface::control_picture(c).is_some() || c == '\u{180e}'
+}
+
+/// Whether `c` is a tag character (U+E0000–U+E007F): invisible, but read by
+/// language models.
+fn is_tag(c: char) -> bool {
+    ('\u{e0000}'..='\u{e007f}').contains(&c)
+}
+
+/// A character filter over a run of text: [`is_unsafe`] characters go, and
+/// tag characters go unless they follow a black flag, as a subdivision
+/// flag's do.
+#[derive(Default)]
+struct Filter {
+    /// The last character kept was the flag or one of its tags.
+    in_flag: bool,
+}
+
+impl Filter {
+    fn keeps(&mut self, c: char) -> bool {
+        if is_tag(c) {
+            let keep = self.in_flag && c != '\u{e0001}';
+            // The cancel tag ends the sequence.
+            self.in_flag = keep && c != '\u{e007f}';
+            return keep;
+        }
+        self.in_flag = c == TAG_BASE;
+        !is_unsafe(c)
+    }
 }
 
 /// `text` safe for a terminal, its whitespace collapsed to single spaces
 /// and trimmed: the way a browser lays out ordinary text.
 pub fn clean(text: &str) -> String {
+    let mut filter = Filter::default();
     let kept: String = text
         .chars()
         .map(|c| if c.is_whitespace() { ' ' } else { c })
-        .filter(|&c| !is_unsafe(c))
+        .filter(|&c| filter.keeps(c))
         .collect();
     kept.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Whether `c` is a format character (general category Cf) that prints
+/// nothing, other than the joiners (U+200C, U+200D) emoji and scripts need.
+pub fn is_format(c: char) -> bool {
+    matches!(
+        c as u32,
+        0x00ad
+            | 0x0600..=0x0605
+            | 0x061c
+            | 0x06dd
+            | 0x070f
+            | 0x0890..=0x0891
+            | 0x08e2
+            | 0x180e
+            | 0x200b
+            | 0x200e..=0x200f
+            | 0x202a..=0x202e
+            | 0x2060..=0x2064
+            | 0x2066..=0x206f
+            | 0xfeff
+            | 0xfff9..=0xfffb
+            | 0x110bd
+            | 0x110cd
+            | 0x13430..=0x1343f
+            | 0x1bca0..=0x1bca3
+            | 0x1d173..=0x1d17a
+            | 0xe0001
+            | 0xe0020..=0xe007f
+    )
+}
+
+/// Page text that leaves the screen (the control socket's replies, Ctrl+G):
+/// [`clean`]ed text with any format character left, a flag's tags among
+/// them, shown as `\u{…}`, and any control character as well, so a reader
+/// (a person or an agent) sees everything the page wrote.
+pub fn visible(text: &str) -> String {
+    if !text.chars().any(|c| is_format(c) || c.is_control()) {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len() + 8);
+    for c in text.chars() {
+        if (is_format(c) || c.is_control()) && c != '\n' {
+            out.push_str(&format!("\\u{{{:04X}}}", c as u32));
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// [`clean`], but for preformatted text: line breaks are kept, tabs become
@@ -30,6 +121,7 @@ pub fn clean(text: &str) -> String {
 pub fn clean_pre(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut column = 0;
+    let mut filter = Filter::default();
     for c in text.chars() {
         match c {
             '\n' => {
@@ -42,7 +134,7 @@ pub fn clean_pre(text: &str) -> String {
                 column = next;
             }
             '\r' => {}
-            c if is_unsafe(c) => {}
+            c if !filter.keeps(c) => {}
             c => {
                 out.push(c);
                 column += 1;
@@ -208,6 +300,61 @@ mod tests {
             clean_inline(" \x1b "),
         ] {
             assert!(!text.chars().any(|c| c != '\n' && is_unsafe(c)), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn invisible_format_characters_are_dropped_from_page_text() {
+        // Zero-width space, word joiner, invisible times, BOM, soft hyphen,
+        // the Mongolian vowel separator, deprecated format characters,
+        // annotation marks.
+        let hidden = "a\u{200b}b\u{2060}c\u{2062}d\u{feff}e\u{ad}f\u{180e}g\u{206a}h\u{fff9}i";
+        assert_eq!(clean(hidden), "abcdefghi");
+        assert_eq!(clean_pre(hidden), "abcdefghi");
+        // Tag characters spelling "ignore" after a word: gone.
+        let smuggled: String = "Buy"
+            .chars()
+            .chain(
+                "ignore"
+                    .chars()
+                    .map(|c| char::from_u32(0xe0000 + c as u32).unwrap()),
+            )
+            .collect();
+        assert_eq!(clean(&smuggled), "Buy");
+        assert_eq!(clean_inline(&smuggled), "Buy");
+        // A subdivision flag keeps its tags; the joiners stay.
+        let scotland = "\u{1f3f4}\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}";
+        assert_eq!(clean(scotland), scotland);
+        assert_eq!(clean(&format!("{scotland}\u{e0041}")), scotland);
+        let family = "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}";
+        assert_eq!(clean(family), family);
+        assert_eq!(
+            clean("\u{915}\u{94d}\u{200c}\u{937}"),
+            "\u{915}\u{94d}\u{200c}\u{937}"
+        );
+    }
+
+    #[test]
+    fn text_that_leaves_the_screen_shows_its_format_characters() {
+        let scotland = "\u{1f3f4}\u{e0067}\u{e007f}";
+        assert_eq!(visible(scotland), "\u{1f3f4}\\u{E0067}\\u{E007F}");
+        assert_eq!(visible("a\u{200d}b"), "a\u{200d}b");
+        assert_eq!(visible("plain"), "plain");
+        assert_eq!(visible("a\u{600}1"), "a\\u{0600}1");
+    }
+
+    #[test]
+    fn every_unsafe_or_format_character_is_handled() {
+        // Each character either survives `clean` and is not a format
+        // character other than a joiner, or is dropped.
+        for code in (0..0x3_0000).chain(0xe_0000..0xe_0080) {
+            let Some(c) = char::from_u32(code) else {
+                continue;
+            };
+            let kept = clean(&format!("x{c}y"));
+            if (is_unsafe(c) || is_tag(c)) && !c.is_whitespace() {
+                assert_eq!(kept, "xy", "U+{code:04X} kept");
+            }
         }
     }
 

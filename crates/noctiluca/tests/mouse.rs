@@ -6,11 +6,11 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use noctiluca::__private::engine::PageAction;
+use noctiluca::__private::testing::FakeEngine;
 use noctiluca::app::{Options, app};
 use noctiluca::bookmarks::Bookmarks;
 use noctiluca::config::{Config, Images, View};
-use noctiluca::engine::PageAction;
-use noctiluca::testing::FakeEngine;
 use rich_intuituive::Driver;
 
 fn snapshots() -> PathBuf {
@@ -31,15 +31,12 @@ fn engine() -> FakeEngine {
 }
 
 fn options(view: View, url: &str) -> Options {
-    Options {
-        config: Config::default(),
-        bookmarks: Bookmarks::default(),
-        url: Some(url.to_string()),
-        view: Some(view),
-        images: Some(Images::Ansi),
-        tunnel: None,
-        control: None,
-    }
+    Options::default()
+        .config(Config::default())
+        .bookmarks(Bookmarks::default())
+        .url(url)
+        .view(view)
+        .images(Images::Ansi)
 }
 
 fn screen(driver: &Driver) -> String {
@@ -82,7 +79,9 @@ fn click_page_text(driver: &mut Driver, text: &str) {
     driver.click(column + 1, row);
 }
 
-fn clicks(state: &std::sync::Arc<std::sync::Mutex<noctiluca::testing::FakeState>>) -> usize {
+fn clicks(
+    state: &std::sync::Arc<std::sync::Mutex<noctiluca::__private::testing::FakeState>>,
+) -> usize {
     state
         .lock()
         .unwrap()

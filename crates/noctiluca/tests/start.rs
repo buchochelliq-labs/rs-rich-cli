@@ -5,10 +5,10 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use noctiluca::__private::testing::FakeEngine;
 use noctiluca::app::{Options, app};
 use noctiluca::bookmarks::{Bookmark, Bookmarks};
 use noctiluca::config::Config;
-use noctiluca::testing::FakeEngine;
 use rich_intuituive::Driver;
 use rich_intuituive::interact::{Button, Event, Mouse, MouseKind};
 
@@ -21,16 +21,8 @@ fn marks() -> Bookmarks {
     Bookmarks {
         path: None,
         items: vec![
-            Bookmark {
-                url: "https://fixture.example/reader.html".into(),
-                title: "Plankton".into(),
-                keyword: None,
-            },
-            Bookmark {
-                url: "https://fixture.example/form.html".into(),
-                title: "A form".into(),
-                keyword: None,
-            },
+            Bookmark::new("https://fixture.example/reader.html", "Plankton"),
+            Bookmark::new("https://fixture.example/form.html", "A form"),
         ],
     }
 }
@@ -40,21 +32,16 @@ fn start(
     height: u16,
 ) -> (
     Driver,
-    std::sync::Arc<std::sync::Mutex<noctiluca::testing::FakeState>>,
+    std::sync::Arc<std::sync::Mutex<noctiluca::__private::testing::FakeState>>,
 ) {
     // Every test in this file moves, whatever the machine's variables say.
     rich_intuituive::a11y::set_motion(Some(true));
     let engine = engine();
     let state = engine.state.clone();
-    let options = Options {
-        config: Config::default(),
-        bookmarks: marks(),
-        url: None,
-        view: None,
-        images: Some(noctiluca::config::Images::Ansi),
-        tunnel: None,
-        control: None,
-    };
+    let options = Options::default()
+        .config(Config::default())
+        .bookmarks(marks())
+        .images(noctiluca::config::Images::Ansi);
     let mut driver = app(Box::new(engine), options).driver(width, height);
     driver.settle();
     (driver, state)
@@ -234,15 +221,11 @@ fn an_address_typed_leaves_the_start_page() {
 
 #[test]
 fn a_url_given_skips_the_start_page() {
-    let options = Options {
-        config: Config::default(),
-        bookmarks: marks(),
-        url: Some("reader.html".into()),
-        view: None,
-        images: Some(noctiluca::config::Images::Ansi),
-        tunnel: None,
-        control: None,
-    };
+    let options = Options::default()
+        .config(Config::default())
+        .bookmarks(marks())
+        .url("reader.html")
+        .images(noctiluca::config::Images::Ansi);
     let mut driver = app(Box::new(engine()), options).driver(100, 30);
     wait_for(&mut driver, "Tiny drifters");
     assert!(!screen(&driver).contains("a web browser for the terminal"));

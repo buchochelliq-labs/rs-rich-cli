@@ -1,0 +1,16 @@
+# bookmarks.toml as Noctiluca 0.1 writes it: a [[bookmark]] per bookmark,
+# with a url, a title and an optional keyword. Every 1.x reads it.
+
+[[bookmark]]
+url = "https://docs.rs/serde"
+title = "serde - Rust"
+
+[[bookmark]]
+url = "https://docs.rs/{}"
+title = "docs.rs"
+keyword = "d"
+
+[[bookmark]]
+url = "https://en.wikipedia.org/wiki/Noctiluca_scintillans"
+title = "Sea sparkle"
+keyword = "sparkle"

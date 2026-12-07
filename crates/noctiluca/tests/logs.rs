@@ -3,10 +3,10 @@
 //! same; the newest entries show, and scrolling up holds still while new
 //! ones come. No browser needed (`tests/live_logs.rs` runs them live).
 
-use noctiluca::adapt::{Adapt, Rule};
-use noctiluca::layout::{Line, LogScroll, Marks, log_lines, project, scroll_log};
+use noctiluca::__private::adapt::{Adapt, Rule};
+use noctiluca::__private::layout::{Line, LogScroll, Marks, log_lines, project, scroll_log};
+use noctiluca::__private::testing::snapshot_file;
 use noctiluca::model::{Entry, LogKind, Page, Revisions, Run, build};
-use noctiluca::testing::snapshot_file;
 
 fn page(name: &str) -> Page {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

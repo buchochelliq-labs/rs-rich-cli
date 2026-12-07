@@ -35,6 +35,7 @@ use std::sync::Arc;
 use serde_json::Value;
 
 pub(crate) mod source;
+#[doc(hidden)]
 pub use source::SourcePage;
 use source::{Extraction, Origins, RunLocation};
 
@@ -42,7 +43,12 @@ use crate::clean::{clean, clean_inline, clean_pre, truncate};
 use crate::engine::{NodeId, PageSnapshot, Rect};
 
 /// At most this many blocks are read from one page.
+#[doc(hidden)]
 pub const MAX_BLOCKS: usize = 20_000;
+/// At most this many controls are read from one page.
+pub(crate) const MAX_CONTROLS: usize = 20_000;
+/// At most this many pictures, videos and audio are read from one page.
+pub(crate) const MAX_MEDIA: usize = 2_000;
 /// At most this many characters of one text.
 const MAX_TEXT: usize = 8192;
 /// The gap, in CSS pixels, between two text boxes on one line that keeps
@@ -58,6 +64,7 @@ const SNAPSHOT_OVERFLOW_CLIP_MARGIN: usize = 16;
 
 /// A run of text with one style.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[doc(hidden)]
 pub struct Run {
     /// Cleaned text; `\n` is a line break of the page's.
     pub text: String,
@@ -86,6 +93,7 @@ pub struct Run {
 /// drawn apart, read together as `$2999`). Only a pair whose digits agree
 /// is a pair, so a hidden hint ("Use the Right Arrow Key…") never is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[doc(hidden)]
 pub enum Twin {
     /// The visually hidden text, for screen readers.
     Spoken,
@@ -95,6 +103,7 @@ pub enum Twin {
 
 /// A small picture inside a line of text.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[doc(hidden)]
 pub struct Picture {
     /// Its source address, cleaned.
     pub src: String,
@@ -117,6 +126,7 @@ impl Run {
 
 /// A table cell.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[doc(hidden)]
 pub struct Cell {
     pub runs: Vec<Run>,
     pub header: bool,
@@ -131,6 +141,7 @@ impl Cell {
 
 /// A table: its caption and rows of cells.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[doc(hidden)]
 pub struct Table {
     pub caption: String,
     pub rows: Vec<Vec<Cell>>,
@@ -138,6 +149,7 @@ pub struct Table {
 
 /// What a block is.
 #[derive(Clone, Debug, PartialEq)]
+#[doc(hidden)]
 pub enum BlockKind {
     /// `<h1>` to `<h6>`, or a `heading` role: the level.
     Heading(u8),
@@ -164,6 +176,7 @@ pub enum BlockKind {
 
 /// A block of the page, in reading order.
 #[derive(Clone, Debug, PartialEq)]
+#[doc(hidden)]
 pub struct Block {
     pub kind: BlockKind,
     pub runs: Vec<Run>,
@@ -186,6 +199,7 @@ pub struct Block {
 /// A block's place in the page's stack of boxes, from computed `position`
 /// and the snapshot's paint orders.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[doc(hidden)]
 pub struct Stack {
     /// The fixed or sticky box it is in: an index into [`Page::layers`].
     pub layer: Option<usize>,
@@ -204,6 +218,7 @@ pub struct Stack {
 
 /// Where a fixed or sticky layer is drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub enum Place {
     /// In the page's flow, at [`Layer::top`]: a sticky box at its static
     /// place, a fixed box too tall to pin where it is on screen.
@@ -220,6 +235,7 @@ pub enum Place {
 /// A box the page takes out of its flow with `position: fixed` or
 /// `sticky`, and every block in it.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[doc(hidden)]
 pub struct Layer {
     pub node: NodeId,
     /// `fixed`; else `sticky`.
@@ -236,6 +252,7 @@ pub struct Layer {
 /// A source-declared dialog or an opaque, large fixed visual layer.
 /// `dialog` and `modal` reflect source semantics, never geometry alone.
 #[derive(Clone, Debug, PartialEq)]
+#[doc(hidden)]
 pub struct SourceOverlay {
     pub node: NodeId,
     pub layer: usize,
@@ -258,6 +275,7 @@ impl Block {
 }
 
 /// The text of `runs`: of a pair of [twins](Twin), the spoken one.
+#[doc(hidden)]
 pub fn plain(runs: &[Run]) -> String {
     runs.iter()
         .filter(|r| r.twin != Some(Twin::Shown))
@@ -267,6 +285,7 @@ pub fn plain(runs: &[Run]) -> String {
 
 /// A control's role, as the accessibility tree names it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[doc(hidden)]
 pub enum Role {
     Button,
     Link,
@@ -338,69 +357,106 @@ impl Role {
 
 /// A check box's state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Check {
+    /// Not checked.
     Off,
+    /// Checked.
     On,
+    /// Neither: a tri-state box in between.
     Mixed,
 }
 
 /// One option of a select, keyed by its own node.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Choice {
+    #[doc(hidden)]
     pub key: NodeId,
+    /// Its label, cleaned.
     pub label: String,
+    /// Whether it cannot be chosen.
     pub disabled: bool,
+    /// Whether it is the one chosen.
     pub selected: bool,
 }
 
-/// A control of the page.
+/// A control of the page: a link, a button, a field, a check box, a select.
+///
+/// Its [`role`](Control::role), name, value, state and link, as the
+/// accessibility tree (else the DOM) has them, cleaned.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Control {
+    #[doc(hidden)]
     pub node: NodeId,
+    #[doc(hidden)]
     pub role: Role,
     /// Its accessible name, cleaned.
     pub name: String,
     /// Its value; always `None` for a password.
     pub value: Option<String>,
+    /// A check box's or a radio button's state.
     pub checked: Option<Check>,
+    /// Whether it is disabled.
     pub disabled: bool,
+    #[doc(hidden)]
     pub readonly: bool,
     /// A select's options, in order.
     pub options: Vec<Choice>,
+    #[doc(hidden)]
     pub min: Option<f64>,
+    #[doc(hidden)]
     pub max: Option<f64>,
+    #[doc(hidden)]
     pub step: Option<f64>,
     /// Where a link goes, resolved and cleaned.
     pub href: Option<String>,
+    #[doc(hidden)]
     /// A radio button's group (its `name`).
     pub group: Option<String>,
+    #[doc(hidden)]
     pub rect: Rect,
+    #[doc(hidden)]
     /// Whether the accessibility tree had it (else it is from the DOM).
     pub from_ax: bool,
+    #[doc(hidden)]
     /// A button with no text of its own: its name comes from a label or
     /// a title (an icon button).
     pub icon_only: bool,
+    #[doc(hidden)]
     /// An icon-only button's face, when its name or its icon's name is a
     /// known one: `⋯` for "More actions", `✕` for "Close", `🔍` for
     /// "Search". Its name stays its name, in hints and lists.
     pub glyph: Option<String>,
+    #[doc(hidden)]
     /// Laid out but transparent until hovered (`opacity: 0` on it or an
     /// ancestor: a card's "More actions"): not drawn, as Chrome draws it,
     /// but on the page's lists (site keys) to bind and use.
     pub hover_only: bool,
+    #[doc(hidden)]
     /// The meaning's revision: role, name, type, destination, options.
     pub revision: u32,
+    #[doc(hidden)]
     /// The state's revision: value, checked, choice.
     pub state_revision: u32,
 }
 
 impl Control {
+    /// Its role's name, as ARIA spells it: `link`, `button`, `textbox`,
+    /// `checkbox`, `radio`, `combobox`, `slider`, … The names are the ones
+    /// [`Page::find`] takes and `--dump ax` prints.
+    pub fn role(&self) -> &'static str {
+        self.role.name()
+    }
+
     /// The chosen option, for a select.
     pub fn selected(&self) -> Option<&Choice> {
         self.options.iter().find(|o| o.selected)
     }
 
     /// The binding an action on it carries: see [`Page::check`].
+    #[doc(hidden)]
     pub fn binding(&self, page: &Page) -> Binding {
         Binding {
             document: page.document,
@@ -412,6 +468,7 @@ impl Control {
 
 /// What a media region holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub enum MediaKind {
     Image,
     Video,
@@ -423,6 +480,7 @@ pub enum MediaKind {
 
 /// An opaque box of the page: an image, a video, a canvas, a frame.
 #[derive(Clone, Debug, PartialEq)]
+#[doc(hidden)]
 pub struct Media {
     pub node: NodeId,
     pub kind: MediaKind,
@@ -477,6 +535,7 @@ pub struct Media {
 
 /// What an [`Indicator`] is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[doc(hidden)]
 pub enum IndicatorKind {
     /// `<meter>` or `role=meter`: a measurement in a known range.
     Meter,
@@ -493,6 +552,7 @@ pub enum IndicatorKind {
 /// `role=progressbar` with `aria-value*`, a rating. Read again at every
 /// reading, so a moving bar moves.
 #[derive(Clone, Debug, PartialEq)]
+#[doc(hidden)]
 pub struct Indicator {
     /// The node it is on.
     pub node: NodeId,
@@ -571,6 +631,7 @@ impl Indicator {
 }
 
 /// A number as people write it: `4.5`, `4`, `287.4`; at most two decimals.
+#[doc(hidden)]
 pub fn number_text(value: f64) -> String {
     let text = format!("{value:.2}");
     text.trim_end_matches('0').trim_end_matches('.').to_string()
@@ -580,6 +641,7 @@ pub fn number_text(value: f64) -> String {
 /// stars", "Rated 4 out of 5", "4.5 / 5", "4.5/5 stars". `None` when it
 /// is not one: no pair of numbers, the value above the scale, or a scale
 /// of more than 10 (a count, not stars).
+#[doc(hidden)]
 pub fn rating_of(name: &str) -> Option<(f64, f64)> {
     let lower = name.to_ascii_lowercase();
     let (before, after) = lower
@@ -607,6 +669,7 @@ pub fn rating_of(name: &str) -> Option<(f64, f64)> {
 
 /// What made a box a live log.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub enum LogKind {
     /// `role=log`.
     Log,
@@ -618,6 +681,7 @@ pub enum LogKind {
 
 /// One entry of a live log: a child of its box, as one line of runs.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[doc(hidden)]
 pub struct Entry {
     /// Stable while the entry's node stays: its `backendNodeId` from a
     /// snapshot, or the isolated world's own number for it.
@@ -634,6 +698,7 @@ impl Entry {
 /// A live log: a box whose entries the page appends, followed through
 /// the live change ping and read incrementally.
 #[derive(Clone, Debug, PartialEq)]
+#[doc(hidden)]
 pub struct Log {
     pub node: NodeId,
     pub kind: LogKind,
@@ -649,6 +714,7 @@ pub struct Log {
 }
 
 /// At most this many entries of a live log are kept: the newest.
+#[doc(hidden)]
 pub const MAX_ENTRIES: usize = 500;
 
 /// `next`, the log `previous` read again, keeps the entries the page
@@ -711,6 +777,7 @@ pub(crate) fn keep_scrollback(previous: &Log, next: &mut Log) {
 
 /// What a landmark is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub enum RegionKind {
     /// `<nav>` or `role=navigation`.
     Navigation,
@@ -720,6 +787,7 @@ pub enum RegionKind {
 
 /// A landmark of the page whose blocks can collapse together.
 #[derive(Clone, Debug, PartialEq)]
+#[doc(hidden)]
 pub struct Region {
     pub node: NodeId,
     pub kind: RegionKind,
@@ -733,6 +801,7 @@ pub struct Region {
 /// A source grid, wrapping flex row, or two named video/log sections in
 /// a flex container: its direct items' boxes in source order.
 #[derive(Clone, Debug, PartialEq)]
+#[doc(hidden)]
 pub struct Grid {
     pub node: NodeId,
     pub rect: Rect,
@@ -745,6 +814,7 @@ pub struct Grid {
 /// draws the items in its box, as Chrome shows them, with a strip under
 /// it that pages it (`‹ 1–3 of 6 ›`).
 #[derive(Clone, Debug, PartialEq)]
+#[doc(hidden)]
 pub struct Shelf {
     /// The scrolling box's node.
     pub node: NodeId,
@@ -803,6 +873,7 @@ impl Shelf {
     /// cut at that edge, so an item past the screen counts as out of view
     /// (a page laid out wider than the terminal), and a page of it is
     /// what the screen shows.
+    #[must_use]
     pub fn clipped(&self, right: f64) -> Shelf {
         let mut shelf = self.clone();
         shelf.rect.width = (right.min(self.rect.right()) - self.rect.x).max(0.0);
@@ -821,65 +892,105 @@ impl Shelf {
 /// An action's binding to its target: the document, the node, and the
 /// meaning revision it was chosen at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[doc(hidden)]
 pub struct Binding {
     pub document: u64,
     pub node: NodeId,
     pub revision: u32,
 }
 
-/// The page, as read.
+/// The page, as read: a read view of what Noctiluca understood of it.
+///
+/// Its address, title and text, and its controls ([`Page::controls`],
+/// [`Page::find`]). Every string in it was cleaned: no control or
+/// invisible format character. Built by [`read_page`](crate::dump::read_page)
+/// and the browser; not by hand outside this crate.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Page {
+    /// Its address.
     pub url: String,
+    /// Its title.
     pub title: String,
+    #[doc(hidden)]
     /// Which document this is: it changes when the tab goes to another.
     pub document: u64,
+    #[doc(hidden)]
     pub blocks: Vec<Block>,
+    #[doc(hidden)]
     pub controls: Vec<Control>,
+    #[doc(hidden)]
     pub media: Vec<Media>,
+    #[doc(hidden)]
     /// The document's size in CSS pixels.
     pub width: f64,
+    #[doc(hidden)]
     pub height: f64,
     /// Whether the page had more than the model reads.
     pub truncated: bool,
+    #[doc(hidden)]
     /// Whether the accessibility tree came with the snapshot.
     pub has_ax: bool,
+    #[doc(hidden)]
     /// The page's own background colour, as CSS: its root's, else its
     /// body's, as browsers paint the canvas; `None` when both are
     /// transparent (the page sets none).
     pub background: Option<String>,
+    #[doc(hidden)]
     /// Its live logs.
     pub logs: Vec<Log>,
+    #[doc(hidden)]
     /// The small pictures in its lines ([`Run::picture`]: emotes, badges,
     /// avatars), decoded on the tab's worker, by source address.
     pub inline_pictures: HashMap<String, rich_intuituive::Picture>,
+    #[doc(hidden)]
     /// Its navigation and complementary landmarks.
     pub regions: Vec<Region>,
+    #[doc(hidden)]
     /// Its grids and wrapping flex rows.
     pub grids: Vec<Grid>,
+    #[doc(hidden)]
     /// Its meters, progress bars and ratings.
     pub indicators: Vec<Indicator>,
+    #[doc(hidden)]
     /// Its boxes that scroll sideways over alike items ([`Shelf`]).
     pub shelves: Vec<Shelf>,
+    #[doc(hidden)]
     /// Its fixed and sticky boxes ([`Stack::layer`]).
     pub layers: Vec<Layer>,
+    #[doc(hidden)]
     /// Visible source dialogs and opaque large fixed layers.
     pub overlays: Vec<SourceOverlay>,
+    #[doc(hidden)]
     /// How far down the page Chrome was scrolled when it was read, in CSS
     /// pixels.
     pub scroll_y: f64,
+    #[doc(hidden)]
     /// The viewport's height in CSS pixels (0 when the snapshot does not
     /// say).
     pub view_height: f64,
 }
 
 impl Page {
+    /// Its controls, in reading order.
+    ///
+    /// ```
+    /// let page = noctiluca::model::Page::default();
+    /// assert!(page.controls().is_empty() && page.text().is_empty());
+    /// assert!(page.find("link", "Home").is_empty());
+    /// ```
+    pub fn controls(&self) -> &[Control] {
+        &self.controls
+    }
+
     /// Source-declared dialogs, distinct from purely visual fixed layers.
+    #[doc(hidden)]
     pub fn dialogs(&self) -> impl Iterator<Item = &SourceOverlay> {
         self.overlays.iter().filter(|overlay| overlay.dialog)
     }
 
     /// The control on `node`, if the page has one.
+    #[doc(hidden)]
     pub fn control(&self, node: NodeId) -> Option<&Control> {
         self.controls.iter().find(|c| c.node == node)
     }
@@ -887,6 +998,7 @@ impl Page {
     /// Whether an action bound by `binding` may run on this page: the same
     /// document, the node still there, and its meaning unchanged.
     /// Otherwise, why not.
+    #[doc(hidden)]
     pub fn check(&self, binding: &Binding) -> Result<&Control, String> {
         if binding.document != self.document {
             return Err("Stale document: the tab went to another page.".into());
@@ -935,6 +1047,7 @@ impl Page {
 /// The revisions of one tab's controls, kept from one snapshot to the
 /// next while the document stays the same.
 #[derive(Clone, Debug, Default)]
+#[doc(hidden)]
 pub struct Revisions {
     document: Option<(String, i64)>,
     generation: u64,
@@ -2184,7 +2297,8 @@ impl Walker<'_> {
         }
         // Controls: an interactive role in the AX tree, or a form element.
         let role = self.ax.role(backend).or_else(|| dom_role(dom, i));
-        if let Some(role) = role {
+        // Past the controls' limit, an element is read as what it holds.
+        if let Some(role) = role.filter(|_| self.room_for_control(backend)) {
             // Transparent until hovered: on the page's lists, not drawn.
             if laid_out
                 && dom.faded[i]
@@ -2460,7 +2574,21 @@ impl Walker<'_> {
         self.flush(&inner);
     }
 
+    /// Whether a control on `backend` can be read: it was already, or the
+    /// page has fewer than [`MAX_CONTROLS`]. Else the page is truncated.
+    fn room_for_control(&mut self, backend: NodeId) -> bool {
+        if self.by_node.contains_key(&backend) || self.page.controls.len() < MAX_CONTROLS {
+            return true;
+        }
+        self.page.truncated = true;
+        false
+    }
+
     fn media(&mut self, i: usize, kind: MediaKind, context: &Context) {
+        if self.page.media.len() >= MAX_MEDIA {
+            self.page.truncated = true;
+            return;
+        }
         let dom = self.dom;
         let backend = dom.backend[i];
         let alt = dom
@@ -3347,6 +3475,7 @@ fn layout_table(dom: &Dom, i: usize) -> bool {
 /// The runs of a live log's entry as the engine's isolated world reads it
 /// (`[{t, c, b, i}, {img: {src, alt, w, h, hidden}}, …]`, untrusted):
 /// cleaned, with whitespace collapsed as a browser does.
+#[doc(hidden)]
 pub fn live_runs(value: &Value, base: &str) -> Vec<Run> {
     let mut runs = Vec::new();
     for part in value.as_array().into_iter().flatten().take(400) {
@@ -3546,6 +3675,7 @@ fn glyph_for(name: &str) -> Option<&'static str> {
 /// Which way a button named `name` pages, when its name says so
 /// ("Previous items", "Next", "Back"): `Some(false)` back, `Some(true)`
 /// on.
+#[doc(hidden)]
 pub fn pages_by_name(name: &str) -> Option<bool> {
     match glyph_for(name) {
         Some("‹") => Some(false),
@@ -4188,12 +4318,14 @@ fn static_top(dom: &Dom, r: usize, rect: Rect) -> f64 {
 }
 
 /// The page in `snapshot`, its control revisions kept in `revisions`.
+#[doc(hidden)]
 pub fn build(snapshot: &PageSnapshot, revisions: &mut Revisions) -> Page {
     build_with(snapshot, revisions, &HashSet::new())
 }
 
 /// [`build`], with the scroll boxes the page has appended entries to,
 /// as the engine saw them: they are live logs too.
+#[doc(hidden)]
 pub fn build_with(
     snapshot: &PageSnapshot,
     revisions: &mut Revisions,
@@ -4203,11 +4335,13 @@ pub fn build_with(
 }
 
 /// Build an immutable page paired with its exact source relationships.
+#[doc(hidden)]
 pub fn build_source(snapshot: &PageSnapshot, revisions: &mut Revisions) -> SourcePage {
     build_source_with(snapshot, revisions, &HashSet::new())
 }
 
 /// [`build_source`], recognizing the engine's appended scroll boxes as live logs.
+#[doc(hidden)]
 pub fn build_source_with(
     snapshot: &PageSnapshot,
     revisions: &mut Revisions,

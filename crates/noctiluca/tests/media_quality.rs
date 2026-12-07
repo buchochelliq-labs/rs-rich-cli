@@ -1,8 +1,8 @@
 //! Deterministic projection baselines over saved Chrome snapshots. These do
 //! not exercise terminal graphics placement or asynchronous browser reads.
-use noctiluca::layout::{Line, LogScroll, Marks, log_lines, scroll_log};
+use noctiluca::__private::layout::{Line, LogScroll, Marks, log_lines, scroll_log};
+use noctiluca::__private::testing::snapshot_file;
 use noctiluca::model::{Entry, Page, Revisions, Run, build};
-use noctiluca::testing::snapshot_file;
 
 fn page(name: &str) -> Page {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -48,52 +48,57 @@ fn chat_scrollback_survives_media_updates() {
 // Gate resource delivery so navigation can be queued before the old image
 // is handed to the independent decode worker.
 struct GatedEngine {
-    inner: noctiluca::testing::FakeEngine,
+    inner: noctiluca::__private::testing::FakeEngine,
     entered: std::sync::mpsc::SyncSender<()>,
     release: Option<std::sync::mpsc::Receiver<()>>,
     async_gate: bool,
     gated: bool,
 }
 
-impl noctiluca::engine::Engine for GatedEngine {
+impl noctiluca::__private::Sealed for GatedEngine {}
+impl noctiluca::Engine for GatedEngine {
     fn resize(&mut self, c: u16, r: u16) -> std::io::Result<()> {
         self.inner.resize(c, r)
     }
-    fn open(&mut self, t: noctiluca::engine::TabId, u: &str) -> std::io::Result<()> {
+    fn open(&mut self, t: noctiluca::__private::engine::TabId, u: &str) -> std::io::Result<()> {
         self.inner.open(t, u)
     }
     fn history(
         &mut self,
-        t: noctiluca::engine::TabId,
-        h: noctiluca::engine::HistoryStep,
+        t: noctiluca::__private::engine::TabId,
+        h: noctiluca::__private::engine::HistoryStep,
     ) -> std::io::Result<()> {
         self.inner.history(t, h)
     }
-    fn state(&self, t: noctiluca::engine::TabId) -> rich_embed::PageState {
+    fn state(&self, t: noctiluca::__private::engine::TabId) -> rich_embed::PageState {
         self.inner.state(t)
     }
     fn snapshot(
         &mut self,
-        t: noctiluca::engine::TabId,
-    ) -> std::io::Result<noctiluca::engine::PageSnapshot> {
+        t: noctiluca::__private::engine::TabId,
+    ) -> std::io::Result<noctiluca::__private::engine::PageSnapshot> {
         self.inner.snapshot(t)
     }
     fn capture(
         &mut self,
-        t: noctiluca::engine::TabId,
-        r: noctiluca::engine::Rect,
-        f: noctiluca::engine::Format,
-    ) -> std::io::Result<noctiluca::engine::Frame> {
+        t: noctiluca::__private::engine::TabId,
+        r: noctiluca::__private::engine::Rect,
+        f: noctiluca::__private::engine::Format,
+    ) -> std::io::Result<noctiluca::__private::engine::Frame> {
         self.inner.capture(t, r, f)
     }
     fn act(
         &mut self,
-        t: noctiluca::engine::TabId,
-        a: &noctiluca::engine::PageAction,
+        t: noctiluca::__private::engine::TabId,
+        a: &noctiluca::__private::engine::PageAction,
     ) -> std::io::Result<()> {
         self.inner.act(t, a)
     }
-    fn resource(&mut self, t: noctiluca::engine::TabId, u: &str) -> std::io::Result<Vec<u8>> {
+    fn resource(
+        &mut self,
+        t: noctiluca::__private::engine::TabId,
+        u: &str,
+    ) -> std::io::Result<Vec<u8>> {
         if !self.gated {
             self.gated = true;
             self.entered.send(()).unwrap();
@@ -105,7 +110,7 @@ impl noctiluca::engine::Engine for GatedEngine {
         }
         self.inner.resource(t, u)
     }
-    fn optional_resources(&mut self) -> Option<noctiluca::engine::ResourceReader> {
+    fn optional_resources(&mut self) -> Option<noctiluca::__private::engine::ResourceReader> {
         if !self.async_gate {
             return None;
         }
@@ -129,21 +134,26 @@ impl noctiluca::engine::Engine for GatedEngine {
                 .ok_or_else(|| std::io::Error::other("no resource"))
         }))
     }
-    fn image_ready(&mut self, t: noctiluca::engine::TabId, n: i64) -> std::io::Result<bool> {
+    fn image_ready(
+        &mut self,
+        t: noctiluca::__private::engine::TabId,
+        n: i64,
+    ) -> std::io::Result<bool> {
         self.inner.image_ready(t, n)
     }
-    fn events(&mut self) -> Vec<noctiluca::engine::EngineEvent> {
+    fn events(&mut self) -> Vec<noctiluca::__private::engine::EngineEvent> {
         self.inner.events()
     }
 }
 
 #[test]
 fn navigation_queued_during_resource_load_keeps_new_document() {
-    use noctiluca::tab::{Command, Tab, Update};
+    use noctiluca::__private::tab::{Command, Tab, Update};
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let engine = noctiluca::testing::FakeEngine::from_dir(&root.join("snapshots")).unwrap();
+    let engine =
+        noctiluca::__private::testing::FakeEngine::from_dir(&root.join("snapshots")).unwrap();
     engine.state.lock().unwrap().resource_root = Some(root.join("fixtures"));
     let (entered_tx, entered_rx) = mpsc::sync_channel(1);
     let (release_tx, release_rx) = mpsc::sync_channel(1);
@@ -190,10 +200,10 @@ fn navigation_queued_during_resource_load_keeps_new_document() {
 
 #[test]
 fn media_lifecycle_matches_clean_render() {
+    use noctiluca::__private::testing::FakeEngine;
     use noctiluca::app::{Options, app};
     use noctiluca::bookmarks::Bookmarks;
     use noctiluca::config::{Config, Images, View};
-    use noctiluca::testing::FakeEngine;
     use rich_intuituive::Driver;
     use std::time::{Duration, Instant};
     fn wait(driver: &mut Driver, predicate: impl Fn(&Driver) -> bool) {
@@ -214,15 +224,12 @@ fn media_lifecycle_matches_clean_render() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let engine = FakeEngine::from_dir(&root.join("snapshots")).unwrap();
     engine.state.lock().unwrap().resource_root = Some(root.join("fixtures"));
-    let options = Options {
-        config: Config::default(),
-        bookmarks: Bookmarks::default(),
-        url: Some("reader.html".into()),
-        view: Some(View::Projection),
-        images: Some(Images::Ansi),
-        tunnel: None,
-        control: None,
-    };
+    let options = Options::default()
+        .config(Config::default())
+        .bookmarks(Bookmarks::default())
+        .url("reader.html")
+        .view(View::Projection)
+        .images(Images::Ansi);
     let mut d = app(Box::new(engine), options).driver(80, 30);
     wait(&mut d, |d| d.screen().plain().join("\n").contains("▀▀▀▀▀"));
     let baseline = d.screen().plain();
@@ -241,11 +248,12 @@ fn media_lifecycle_matches_clean_render() {
 
 #[test]
 fn slow_optional_inline_load_allows_text_and_navigation_before_completion() {
-    use noctiluca::tab::{Command, Tab, Update};
+    use noctiluca::__private::tab::{Command, Tab, Update};
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let engine = noctiluca::testing::FakeEngine::from_dir(&root.join("snapshots")).unwrap();
+    let engine =
+        noctiluca::__private::testing::FakeEngine::from_dir(&root.join("snapshots")).unwrap();
     let (entered, started) = mpsc::sync_channel(1);
     let (release, gate) = mpsc::sync_channel(1);
     let (send, receive) = mpsc::channel();
@@ -293,52 +301,57 @@ fn slow_optional_inline_load_allows_text_and_navigation_before_completion() {
 
 // Deliberately implements only the original resource API. No optional_resources override.
 struct LegacyEngine {
-    inner: noctiluca::testing::FakeEngine,
+    inner: noctiluca::__private::testing::FakeEngine,
     entered: std::sync::mpsc::SyncSender<()>,
     release: Option<std::sync::mpsc::Receiver<()>>,
 }
-impl noctiluca::engine::Engine for LegacyEngine {
+impl noctiluca::__private::Sealed for LegacyEngine {}
+impl noctiluca::Engine for LegacyEngine {
     fn resize(&mut self, c: u16, r: u16) -> std::io::Result<()> {
         self.inner.resize(c, r)
     }
-    fn open(&mut self, t: noctiluca::engine::TabId, u: &str) -> std::io::Result<()> {
+    fn open(&mut self, t: noctiluca::__private::engine::TabId, u: &str) -> std::io::Result<()> {
         self.inner.open(t, u)
     }
     fn history(
         &mut self,
-        t: noctiluca::engine::TabId,
-        h: noctiluca::engine::HistoryStep,
+        t: noctiluca::__private::engine::TabId,
+        h: noctiluca::__private::engine::HistoryStep,
     ) -> std::io::Result<()> {
         self.inner.history(t, h)
     }
-    fn state(&self, t: noctiluca::engine::TabId) -> rich_embed::PageState {
+    fn state(&self, t: noctiluca::__private::engine::TabId) -> rich_embed::PageState {
         self.inner.state(t)
     }
     fn snapshot(
         &mut self,
-        t: noctiluca::engine::TabId,
-    ) -> std::io::Result<noctiluca::engine::PageSnapshot> {
+        t: noctiluca::__private::engine::TabId,
+    ) -> std::io::Result<noctiluca::__private::engine::PageSnapshot> {
         self.inner.snapshot(t)
     }
     fn capture(
         &mut self,
-        t: noctiluca::engine::TabId,
-        r: noctiluca::engine::Rect,
-        f: noctiluca::engine::Format,
-    ) -> std::io::Result<noctiluca::engine::Frame> {
+        t: noctiluca::__private::engine::TabId,
+        r: noctiluca::__private::engine::Rect,
+        f: noctiluca::__private::engine::Format,
+    ) -> std::io::Result<noctiluca::__private::engine::Frame> {
         self.inner.capture(t, r, f)
     }
     fn act(
         &mut self,
-        t: noctiluca::engine::TabId,
-        a: &noctiluca::engine::PageAction,
+        t: noctiluca::__private::engine::TabId,
+        a: &noctiluca::__private::engine::PageAction,
     ) -> std::io::Result<()> {
         self.inner.act(t, a)
     }
-    fn events(&mut self) -> Vec<noctiluca::engine::EngineEvent> {
+    fn events(&mut self) -> Vec<noctiluca::__private::engine::EngineEvent> {
         self.inner.events()
     }
-    fn resource(&mut self, t: noctiluca::engine::TabId, url: &str) -> std::io::Result<Vec<u8>> {
+    fn resource(
+        &mut self,
+        t: noctiluca::__private::engine::TabId,
+        url: &str,
+    ) -> std::io::Result<Vec<u8>> {
         assert_eq!(url, "https://legacy.example/emote.png");
         if let Some(release) = self.release.take() {
             self.entered.send(()).unwrap();
@@ -353,11 +366,11 @@ impl noctiluca::engine::Engine for LegacyEngine {
 #[test]
 fn legacy_resource_only_engine_keeps_inline_pictures_after_publishing_text() {
     use noctiluca::{
+        __private::engine::Rect,
+        __private::testing::{FakeEngine, PageBuilder},
         app::{Options, app_with_presentation},
         bookmarks::Bookmarks,
         config::{Config, Images, View},
-        engine::Rect,
-        testing::{FakeEngine, PageBuilder},
     };
     use std::{
         sync::mpsc,
@@ -403,15 +416,12 @@ fn legacy_resource_only_engine_keeps_inline_pictures_after_publishing_text() {
     }
     let (entered, started) = mpsc::sync_channel(1);
     let (release, gate) = mpsc::sync_channel(1);
-    let options = Options {
-        config: Config::default(),
-        bookmarks: Bookmarks::default(),
-        url: Some("legacy.html".into()),
-        view: Some(View::Projection),
-        images: Some(Images::Kitty),
-        tunnel: None,
-        control: None,
-    };
+    let options = Options::default()
+        .config(Config::default())
+        .bookmarks(Bookmarks::default())
+        .url("legacy.html")
+        .view(View::Projection)
+        .images(Images::Kitty);
     let mut d = app_with_presentation(
         Box::new(LegacyEngine {
             inner: engine,

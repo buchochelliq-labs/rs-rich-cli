@@ -199,7 +199,11 @@ pub trait TerminalHost {
     fn neighbor(&self, direction: Direction) -> Result<Option<Pane>>;
     /// Open `split`; the new pane.
     fn split(&self, split: &Split) -> Result<Pane>;
-    /// Type `text` into `pane`, as if pasted there (no Enter added).
+    /// Paste `text` into `pane`, as one line: its line ends and other
+    /// control characters become spaces ([`one_line`]), so no Enter is
+    /// pressed. A bracketed paste where the adapter can send one (tmux,
+    /// kitty, WezTerm), so a program that asks for bracketed pastes reads
+    /// it as pasted text, not as keys.
     fn send_text(&self, pane: &Pane, text: &str) -> Result<()>;
     /// Move the focus to `pane`.
     fn focus_pane(&self, pane: &Pane) -> Result<()>;
@@ -240,7 +244,7 @@ pub fn detect_in(var: &dyn Fn(&str) -> Option<String>) -> Option<Box<dyn Termina
 /// the shell runs exactly them: no expansion, no other command.
 ///
 /// ```
-/// use noctiluca::host::shell_quote;
+/// use noctiluca::__private::host::shell_quote;
 ///
 /// let line = shell_quote(&["noctiluca".into(), "it's; rm -rf ~".into()]);
 /// assert_eq!(line, r#"'noctiluca' 'it'\''s; rm -rf ~'"#);
@@ -253,10 +257,40 @@ pub fn shell_quote(words: &[String]) -> String {
         .join(" ")
 }
 
+/// `text` as one line for [`TerminalHost::send_text`]: line ends, Esc and
+/// every other control character become spaces, so what is sent can press
+/// no key but the characters it shows.
+pub fn one_line(text: &str) -> String {
+    text.chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect()
+}
+
 /// Run `program` with `args`; what it printed, trimmed, or an error with
 /// what it said.
 fn run(program: &Path, args: &[String]) -> Result<String> {
-    let out = Command::new(program).args(args).output().map_err(|error| {
+    run_with_input(program, args, None)
+}
+
+/// [`run`], with `input` written to the program's standard input.
+fn run_with_input(program: &Path, args: &[String], input: Option<&str>) -> Result<String> {
+    let mut command = Command::new(program);
+    command.args(args);
+    let out = match input {
+        None => command.output(),
+        Some(input) => command
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .and_then(|mut child| {
+                if let Some(mut stdin) = child.stdin.take() {
+                    stdin.write_all(input.as_bytes())?;
+                }
+                child.wait_with_output()
+            }),
+    };
+    let out = out.map_err(|error| {
         if error.kind() == io::ErrorKind::NotFound {
             HostError::Io(io::Error::new(
                 error.kind(),
@@ -497,8 +531,11 @@ impl TerminalHost for SocketHost {
     }
 
     fn send_text(&self, pane: &Pane, text: &str) -> Result<()> {
-        self.call(Method::SendText, json!({"paneId": pane.id, "text": text}))
-            .map(drop)
+        self.call(
+            Method::SendText,
+            json!({"paneId": pane.id, "text": one_line(text)}),
+        )
+        .map(drop)
     }
 
     fn focus_pane(&self, pane: &Pane) -> Result<()> {
@@ -574,6 +611,19 @@ impl Tmux {
             args.push(shell_quote(&split.command));
         }
         args
+    }
+
+    /// The tmux commands [`send_text`](TerminalHost::send_text) runs: the
+    /// text into a buffer of its own, then pasted into `pane` (`-p`:
+    /// bracketed, when the program there asked for it; `-d`: the buffer
+    /// deleted after).
+    pub fn send_text_args(&self, pane: &Pane, text: &str) -> Vec<Vec<String>> {
+        const BUFFER: &str = "noctiluca-send";
+        let mut set = strings(&["set-buffer", "-b", BUFFER, "--"]);
+        set.push(one_line(text));
+        let mut paste = strings(&["paste-buffer", "-p", "-d", "-b", BUFFER, "-t"]);
+        paste.push(pane.id.clone());
+        vec![set, paste]
     }
 
     fn tmux(&self, rest: &[String]) -> Result<String> {
@@ -690,11 +740,10 @@ impl TerminalHost for Tmux {
     }
 
     fn send_text(&self, pane: &Pane, text: &str) -> Result<()> {
-        let mut args = strings(&["send-keys", "-l", "-t"]);
-        args.push(pane.id.clone());
-        args.push("--".into());
-        args.push(text.into());
-        self.tmux(&args).map(drop)
+        for args in self.send_text_args(pane, text) {
+            self.tmux(&args)?;
+        }
+        Ok(())
     }
 
     fn focus_pane(&self, pane: &Pane) -> Result<()> {
@@ -715,6 +764,16 @@ pub struct WezTerm {
 }
 
 impl WezTerm {
+    /// `wezterm`'s arguments for [`send_text`](TerminalHost::send_text):
+    /// `cli send-text` pastes, bracketed when the program asked for it.
+    pub fn send_text_args(&self, pane: &Pane, text: &str) -> Vec<String> {
+        let mut args = strings(&["cli", "send-text", "--pane-id"]);
+        args.push(pane.id.clone());
+        args.push("--".into());
+        args.push(one_line(text));
+        args
+    }
+
     pub fn new(pane: Option<String>) -> WezTerm {
         WezTerm {
             program: PathBuf::from("wezterm"),
@@ -813,11 +872,7 @@ impl TerminalHost for WezTerm {
     }
 
     fn send_text(&self, pane: &Pane, text: &str) -> Result<()> {
-        let mut args = strings(&["cli", "send-text", "--pane-id"]);
-        args.push(pane.id.clone());
-        args.push("--".into());
-        args.push(text.into());
-        run(&self.program, &args).map(drop)
+        run(&self.program, &self.send_text_args(pane, text)).map(drop)
     }
 
     fn focus_pane(&self, pane: &Pane) -> Result<()> {
@@ -839,6 +894,16 @@ pub struct Kitty {
 }
 
 impl Kitty {
+    /// `kitten`'s arguments for [`send_text`](TerminalHost::send_text): the
+    /// text comes on standard input (`--stdin`), where kitty takes it as it
+    /// is, with no escapes read in it, and is pasted bracketed when the
+    /// program asked for it.
+    pub fn send_text_args(&self, pane: &Pane) -> Vec<String> {
+        let mut args = strings(&["@", "send-text", "--bracketed-paste=auto", "--stdin"]);
+        args.push(format!("--match=id:{}", pane.id));
+        args
+    }
+
     pub fn new(window: Option<String>) -> Kitty {
         Kitty {
             program: PathBuf::from("kitten"),
@@ -908,11 +973,12 @@ impl TerminalHost for Kitty {
     }
 
     fn send_text(&self, pane: &Pane, text: &str) -> Result<()> {
-        let mut args = strings(&["@", "send-text"]);
-        args.push(format!("--match=id:{}", pane.id));
-        args.push("--".into());
-        args.push(text.into());
-        run(&self.program, &args).map(drop)
+        run_with_input(
+            &self.program,
+            &self.send_text_args(pane),
+            Some(&one_line(text)),
+        )
+        .map(drop)
     }
 
     fn focus_pane(&self, pane: &Pane) -> Result<()> {
@@ -1002,6 +1068,67 @@ impl TerminalHost for Zellij {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Page text with what a shell or a terminal would act on: command
+    /// substitution, a backtick, a line end, a carriage return and Esc.
+    const PAGE_TEXT: &str = "Noctiluca: link '$(touch x)' `id`\n\r\x1b[2J\\x1b done";
+
+    fn assert_one_line(text: &str) {
+        assert!(!text.chars().any(char::is_control), "{text:?}");
+        assert!(
+            text.contains("$(touch x)") && text.contains("\\x1b"),
+            "{text:?}"
+        );
+    }
+
+    #[test]
+    fn tmux_pastes_one_line_from_a_buffer_bracketed() {
+        let commands = Tmux::new(None).send_text_args(&Pane::new("%3"), PAGE_TEXT);
+        assert_eq!(commands.len(), 2);
+        assert_eq!(
+            commands[0][..4],
+            ["set-buffer", "-b", "noctiluca-send", "--"]
+        );
+        assert_one_line(&commands[0][4]);
+        assert_eq!(
+            commands[1],
+            [
+                "paste-buffer",
+                "-p",
+                "-d",
+                "-b",
+                "noctiluca-send",
+                "-t",
+                "%3"
+            ]
+        );
+    }
+
+    #[test]
+    fn kitty_sends_on_standard_input_bracketed_and_reads_no_escapes() {
+        let args = Kitty::new(Some("7".into())).send_text_args(&Pane::new("7"));
+        assert!(args.contains(&"--stdin".to_string()), "{args:?}");
+        assert!(
+            args.contains(&"--bracketed-paste=auto".to_string()),
+            "{args:?}"
+        );
+        // The text is not an argument kitty would read escapes in.
+        assert!(!args.iter().any(|a| a.contains("touch")), "{args:?}");
+        assert_one_line(&one_line(PAGE_TEXT));
+    }
+
+    #[test]
+    fn wezterm_pastes_one_line() {
+        let args = WezTerm::new(None).send_text_args(&Pane::new("12"), PAGE_TEXT);
+        assert_eq!(args[..5], ["cli", "send-text", "--pane-id", "12", "--"]);
+        assert!(!args.contains(&"--no-paste".to_string()));
+        assert_one_line(&args[5]);
+    }
+
+    #[test]
+    fn one_line_presses_no_key() {
+        assert_eq!(one_line("a\nb\r\x1bc\u{9b}d\te"), "a b  c d e");
+    }
 
     fn split(direction: Direction) -> Split {
         Split {

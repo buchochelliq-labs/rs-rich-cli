@@ -7,15 +7,15 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use noctiluca::adapt::{Adapt, Rule};
+use noctiluca::__private::adapt::{Adapt, Rule};
+use noctiluca::__private::engine::{PageAction, Rect};
+use noctiluca::__private::layout::{Line, Marks, project};
+use noctiluca::__private::shelf::page_by;
+use noctiluca::__private::testing::{FakeEngine, PageBuilder, snapshot_file};
 use noctiluca::app::{Options, app};
 use noctiluca::bookmarks::Bookmarks;
 use noctiluca::config::{Config, View};
-use noctiluca::engine::{PageAction, Rect};
-use noctiluca::layout::{Line, Marks, project};
 use noctiluca::model::{Page, Revisions, build};
-use noctiluca::shelf::page_by;
-use noctiluca::testing::{FakeEngine, PageBuilder, snapshot_file};
 
 fn snapshots() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots")
@@ -211,15 +211,12 @@ fn a_box_that_does_not_scroll_sideways_or_holds_unlike_children_is_no_shelf() {
 }
 
 fn options(url: &str) -> Options {
-    Options {
-        config: Config::default(),
-        bookmarks: Bookmarks::default(),
-        url: Some(url.to_string()),
-        view: Some(View::Projection),
-        images: Some(noctiluca::config::Images::Ansi),
-        tunnel: None,
-        control: None,
-    }
+    Options::default()
+        .config(Config::default())
+        .bookmarks(Bookmarks::default())
+        .url(url)
+        .view(View::Projection)
+        .images(noctiluca::config::Images::Ansi)
 }
 
 #[test]

@@ -291,10 +291,10 @@ fn choose_agent(
     Ok(agent)
 }
 
-/// With the test-only `fake-agent` feature: the transcript
+/// With the test-only `__fake-agent` feature: the transcript
 /// The recordings `CORNACAI_FAKE_AGENT` names (a list, as `PATH` is),
 /// replayed instead of an agent: the first, then one per restart.
-#[cfg(feature = "fake-agent")]
+#[cfg(feature = "__fake-agent")]
 fn fake_agent() -> Option<(Launch, Vec<rich_acp::replay::Transcript>)> {
     let paths = std::env::var_os("CORNACAI_FAKE_AGENT")?;
     let mut transcripts = std::env::split_paths(&paths).map(|path| {
@@ -309,7 +309,7 @@ fn fake_agent() -> Option<(Launch, Vec<rich_acp::replay::Transcript>)> {
     Some((launch, transcripts.collect()))
 }
 
-#[cfg(not(feature = "fake-agent"))]
+#[cfg(not(feature = "__fake-agent"))]
 fn fake_agent() -> Option<(Launch, Vec<rich_acp::replay::Transcript>)> {
     None
 }

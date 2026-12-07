@@ -9,7 +9,7 @@ use rich_fuzz::{MAX_PARSE_INPUT, text};
 
 fuzz_target!(|data: &[u8]| {
     let line = text(data, MAX_PARSE_INPUT);
-    if let Ok(result) = noctiluca::host::parse_reply(&line) {
-        let _ = noctiluca::host::panes_of(&result);
+    if let Ok(result) = noctiluca::__private::host::parse_reply(&line) {
+        let _ = noctiluca::__private::host::panes_of(&result);
     }
 });

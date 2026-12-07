@@ -28,11 +28,11 @@ name = "cornacai"
 path = "src/main.rs"
 
 [features]
-# Test-only: the binary replays the transcript the variable
-# `CORNACAI_FAKE_AGENT` names (rs-rich-acp's fake agent) instead of starting
-# an agent: the docs tape, with no agent installed. Off, the variable is
-# ignored.
-fake-agent = []
+# Test-only, outside SemVer (the leading `__`): the binary replays the
+# transcript the variable `CORNACAI_FAKE_AGENT` names (rs-rich-acp's fake
+# agent) instead of starting an agent: the docs tape, with no agent
+# installed. Off, the variable is ignored.
+__fake-agent = []
 
 [dependencies]
 rich-acp.workspace = true

@@ -77,11 +77,22 @@ A fallback is a still: animation returns only if the original becomes available.
 
 ## Cargo features
 
-- `fake-engine` (off; **test-only**): the binary replays saved page
-  snapshots from the directory `NOCTILUCA_FAKE_ENGINE` names instead of
-  starting Chrome. The PTY test and the docs tapes use it. A normal build
-  ignores the variable. The library's `testing::FakeEngine` is there
-  with or without it.
+| feature | default | what it adds |
+|---|---|---|
+| `avif` | off | AVIF pictures decoded from the bytes the page loaded (rs-rich-art's `avif`, which links libdav1d: `apt install libdav1d-dev`, `brew install dav1d`); off, an AVIF picture is drawn from Chrome's own pixels of its box |
+| `__fake-engine` | off | **test-only, outside SemVer**: the binary replays saved page snapshots from the directory `NOCTILUCA_FAKE_ENGINE` names instead of starting Chrome (the PTY test and the docs tapes). Never enable it in a build for users |
+
+## What is promised
+
+Noctiluca is a binary first. For 1.x it promises its command line (flags,
+`noctiluca keys`, `noctiluca ls`, `noctiluca action`, exit codes),
+`config.toml` and `bookmarks.toml`, the control socket's protocol
+([`docs/formats/noctiluca-control.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/formats/noctiluca-control.md)),
+`--dump json`'s keys
+([`docs/formats/noctiluca-dump.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/formats/noctiluca-dump.md)),
+action ids and adaptation rule names. What pages look like is not
+promised. The library is small: start Chrome, read a page, embed the
+browser in an intuiTUIve app (see [the docs](https://docs.rs/noctiluca)).
 
 ## Limitations
 

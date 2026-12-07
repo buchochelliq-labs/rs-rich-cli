@@ -9,12 +9,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
-use noctiluca::engine::{
+use noctiluca::__private::engine::{
     Engine, EngineEvent, Format, Frame, HistoryStep, PageAction, PageSnapshot, Rect, TabId,
 };
+use noctiluca::__private::tab::{Command, Intent, Tab, Update};
+use noctiluca::__private::testing::FakeEngine;
 use noctiluca::model::Role;
-use noctiluca::tab::{Command, Intent, Tab, Update};
-use noctiluca::testing::FakeEngine;
 
 /// The scripted engine, refusing the next `refusals` snapshots as Chrome
 /// does while it applies new viewport metrics.
@@ -23,6 +23,7 @@ struct Settling {
     refusals: Arc<AtomicUsize>,
 }
 
+impl noctiluca::__private::Sealed for Settling {}
 impl Engine for Settling {
     fn resize(&mut self, columns: u16, rows: u16) -> io::Result<()> {
         self.inner.resize(columns, rows)

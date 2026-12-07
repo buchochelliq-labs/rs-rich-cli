@@ -26,6 +26,7 @@ use rich_intuituive::prelude::*;
 use serde_json::{Value, json};
 
 use crate::adapt::Adapt;
+use crate::config::Destination;
 use crate::layout::{self, Marks, Piece};
 use crate::model::{Page, Role};
 
@@ -306,6 +307,7 @@ pub fn handle(
                     .as_ref()
                     .is_some_and(|p| p.url == state.url || state.url.is_empty());
             Ok(json!({
+                "protocol": PROTOCOL,
                 "pid": std::process::id(),
                 "url": state.url,
                 "title": page.as_ref().map(|p| p.title.clone()).unwrap_or(state.title),
@@ -340,10 +342,13 @@ pub fn handle(
         "open" => {
             let typed = arg(args, "url")?;
             let here = b.url();
-            let destination = b.config.with_untracked(|c| {
-                b.bookmarks
-                    .with_untracked(|m| c.destination(typed, &here, &m.items))
+            let (destination, schemes) = b.config.with_untracked(|c| {
+                let destination = b
+                    .bookmarks
+                    .with_untracked(|m| c.destination(typed, &here, &m.items));
+                (destination, c.agent.schemes.clone())
             });
+            opens(&destination, &schemes)?;
             let url = destination.url().to_string();
             say(format!("open {url}"));
             b.send(Command::Open(url));
@@ -434,6 +439,50 @@ pub fn handle(
             sent()
         }
         other => Err(format!("unknown verb {other:?}")),
+    }
+}
+
+/// The control socket protocol's version, which `info` says
+/// (`docs/formats/noctiluca-control.md`).
+pub const PROTOCOL: u64 = 1;
+
+/// The schemes the control socket's `open` takes with no `[agent] schemes`.
+pub const OPEN_SCHEMES: &[&str] = &["http", "https", "about"];
+
+/// Whether the control socket's `open` may go to `destination`: an
+/// `http`, `https` or `about:` address, a keyword or a search, or a scheme
+/// `[agent] schemes` names. The address bar is not limited so; a script or
+/// an agent is, since what a page says can steer it.
+pub fn opens(destination: &Destination, schemes: &[String]) -> Result<(), String> {
+    let Destination::Url(url) = destination else {
+        return Ok(());
+    };
+    let scheme = url
+        .split_once(':')
+        .map(|(scheme, _)| scheme.to_ascii_lowercase())
+        .unwrap_or_default();
+    if OPEN_SCHEMES.contains(&scheme.as_str()) || schemes.contains(&scheme) {
+        return Ok(());
+    }
+    Err(format!(
+        "open takes http, https and about: addresses, keywords and searches; \
+         {scheme}: needs [agent] schemes = [\"{scheme}\"] in the config"
+    ))
+}
+
+/// A reply as it leaves the socket: every string in it with any format
+/// character shown as `\u{…}` ([`crate::clean::visible`]), so an agent
+/// reads what the user would not see.
+pub fn visible_json(value: Value) -> Value {
+    match value {
+        Value::String(text) => Value::String(crate::clean::visible(&text)),
+        Value::Array(items) => Value::Array(items.into_iter().map(visible_json).collect()),
+        Value::Object(map) => Value::Object(
+            map.into_iter()
+                .map(|(key, value)| (crate::clean::visible(&key), visible_json(value)))
+                .collect(),
+        ),
+        other => other,
     }
 }
 

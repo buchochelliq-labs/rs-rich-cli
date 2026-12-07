@@ -8,7 +8,7 @@ use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use noctiluca::control::socket::{
+use noctiluca::__private::control::socket::{
     self as control, ControlServer, MAX_REQUEST, Request, Verb, check_private_dir, private_dir,
 };
 use rich_ext::local_socket::LocalStream;

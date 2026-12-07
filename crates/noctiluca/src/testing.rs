@@ -869,6 +869,7 @@ pub fn follow(action: &PageAction, state: &mut FakeState) {
     }
 }
 
+impl crate::engine::sealed::Sealed for FakeEngine {}
 impl Engine for FakeEngine {
     fn resize(&mut self, columns: u16, rows: u16) -> io::Result<()> {
         let mut state = self.lock();

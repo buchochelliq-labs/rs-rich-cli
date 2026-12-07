@@ -2,7 +2,7 @@
 
 The pages are Chrome's saved snapshots of the crate's fixture pages
 (crates/noctiluca/tests/snapshots), which the binary built with the
-test-only `fake-engine` feature replays when NOCTILUCA_FAKE_ENGINE names
+test-only `__fake-engine` feature replays when NOCTILUCA_FAKE_ENGINE names
 their directory. The snapshots were taken of local files; here their
 addresses become https://fixture.example/..., so a page has a host and the
 tapes can show site keys and keywords. The config adds a keyword, `lamp`,

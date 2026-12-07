@@ -10,11 +10,11 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
+use noctiluca::__private::engine::NodeId;
+use noctiluca::__private::tab::{Command, Tab, Update};
+use noctiluca::__private::url::file_url;
 use noctiluca::cdp::{ChromeBackend, ChromeOptions};
-use noctiluca::engine::NodeId;
-use noctiluca::file_url;
 use noctiluca::model::{MediaKind, Page};
-use noctiluca::tab::{Command, Tab, Update};
 
 fn chrome() -> Option<PathBuf> {
     let binary = std::env::var_os("RICH_EMBED_CHROME");
@@ -44,13 +44,7 @@ struct Live {
 
 impl Live {
     fn start(binary: PathBuf) -> Live {
-        let backend = ChromeBackend::start(ChromeOptions {
-            binary: Some(binary),
-            columns: 100,
-            rows: 40,
-            ..ChromeOptions::default()
-        })
-        .unwrap();
+        let backend = ChromeBackend::start(ChromeOptions::new(100, 40).binary(binary)).unwrap();
         let (send, updates) = mpsc::channel();
         let tab = Tab::spawn(Box::new(backend), move |u| {
             let _ = send.send(u);
@@ -209,15 +203,15 @@ fn a_canvas_gauge_with_a_meter_role_is_drawn_as_intuituives_dial() {
         .find(|i| i.label == "Upload")
         .unwrap();
     assert!(upload.media.is_some(), "the canvas is the meter");
-    let lines: Vec<String> = noctiluca::layout::project(
+    let lines: Vec<String> = noctiluca::__private::layout::project(
         &page,
         100,
         (8.0, 16.0),
-        &noctiluca::layout::Marks::default(),
+        &noctiluca::__private::layout::Marks::default(),
     )
     .lines
     .iter()
-    .map(noctiluca::layout::Line::plain)
+    .map(noctiluca::__private::layout::Line::plain)
     .collect();
     let braille = |c: char| ('\u{2801}'..='\u{28ff}').contains(&c);
     assert!(

@@ -1,9 +1,9 @@
 //! Reader mode and the projection, on snapshots Chrome made of the
 //! fixture pages: no browser needed.
 
-use noctiluca::layout::{Line, Marks, Piece, projection, reader};
+use noctiluca::__private::layout::{Line, Marks, Piece, projection, reader};
+use noctiluca::__private::testing::snapshot_file;
 use noctiluca::model::{Page, Revisions, build};
-use noctiluca::testing::snapshot_file;
 
 fn page(name: &str) -> Page {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -110,7 +110,7 @@ fn the_projection_never_puts_two_texts_in_one_cell_and_keeps_reading_order() {
 /// A page of one paragraph saying `text`, at `y` CSS pixels down, 80 pixels
 /// wide (ten cells of 8).
 fn one_paragraph(text: &str, y: f64) -> Page {
-    use noctiluca::engine::Rect;
+    use noctiluca::__private::engine::Rect;
     use noctiluca::model::{Block, BlockKind, Run};
     let mut page = page("reader");
     let mut block = page
@@ -233,7 +233,7 @@ fn a_tables_rows_keep_their_order_among_blocks_on_the_same_terminal_row() {
     // compare a table's rows by index but everything else by position,
     // which is not transitive and can make the sort panic), and every row
     // must come after the one before it.
-    use noctiluca::engine::Rect;
+    use noctiluca::__private::engine::Rect;
     use noctiluca::model::{BlockKind, Cell, Run, Table};
     let mut page = page("reader");
     let template = page
@@ -302,7 +302,7 @@ fn a_tables_rows_keep_their_order_among_blocks_on_the_same_terminal_row() {
 
 #[test]
 fn a_cell_belongs_to_the_control_its_span_is() {
-    use noctiluca::layout::{Line, Span, control_at};
+    use noctiluca::__private::layout::{Line, Span, control_at};
     let link = Span {
         control: Some(3),
         ..Span::new("open sea", "underline")
@@ -326,8 +326,8 @@ fn a_cell_belongs_to_the_control_its_span_is() {
 /// and a narrow one (264), the wide one's picture 297 pixels tall with
 /// long alt text and no caption of the page's.
 fn caption_grid() -> Page {
-    use noctiluca::engine::Rect;
-    use noctiluca::testing::PageBuilder;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
     let mut p = PageBuilder::new(
         "file:///noctiluca/fixtures/caption-grid.html",
         "Caption grid fixture",
@@ -444,8 +444,8 @@ fn a_pictures_caption_in_a_narrowed_grid_item_wraps_and_shows_in_full() {
 /// sidebar of six links beside one short paragraph, an empty 180-pixel
 /// spacer, and a last paragraph.
 fn gaps() -> Page {
-    use noctiluca::engine::Rect;
-    use noctiluca::testing::PageBuilder;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
     let mut p = PageBuilder::new(
         "file:///noctiluca/fixtures/gaps.html",
         "Gaps fixture",
@@ -582,7 +582,7 @@ fn gaps() -> Page {
 
 #[test]
 fn rows_blank_in_every_column_collapse_and_rows_beside_a_sidebar_stay() {
-    use noctiluca::adapt::{Adapt, Rule};
+    use noctiluca::__private::adapt::{Adapt, Rule};
     let page = gaps();
     let lines_with = |marks: &Marks| -> Vec<String> {
         projection(&page, 100, (8.0, 18.0), marks)
@@ -627,8 +627,8 @@ fn rows_blank_in_every_column_collapse_and_rows_beside_a_sidebar_stay() {
 /// height), beside a sidebar (`position`) holding a table of contents
 /// and a tall picture, then a paragraph after the code.
 fn beside_a_sidebar(position: &str) -> Page {
-    use noctiluca::engine::Rect;
-    use noctiluca::testing::PageBuilder;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
     let mut p = PageBuilder::new(
         "file:///noctiluca/fixtures/sidebar-gaps.html",
         "Sidebar gaps",
@@ -733,8 +733,8 @@ fn rows_blank_beside_a_sticky_sidebar_collapse() {
 
 #[test]
 fn a_sticky_sidebars_text_wraps_in_it_and_holds_no_gap_open_beside_it() {
-    use noctiluca::engine::Rect;
-    use noctiluca::testing::PageBuilder;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
     // A sticky sidebar 25 cells wide: a picture, then an ad's line whose
     // words need more cells than Chrome's glyphs took. Beside it, a
     // heading and, further down the page, code (#786: MDN read scrolled,
@@ -813,7 +813,7 @@ fn a_sticky_sidebars_text_wraps_in_it_and_holds_no_gap_open_beside_it() {
 /// The projection of a saved snapshot at `columns`: the page's lines, its
 /// pinned strip's and its docked strip's.
 fn strips(name: &str, columns: u16) -> (Vec<String>, Vec<String>, Vec<String>) {
-    use noctiluca::layout::project;
+    use noctiluca::__private::layout::project;
     let projection = project(&page(name), columns, (8.0, 18.0), &Marks::default());
     let plain = |lines: &[Line]| lines.iter().map(Line::plain).collect::<Vec<_>>();
     (
@@ -851,7 +851,8 @@ fn a_sticky_header_read_while_scrolled_is_pinned_not_mid_page() {
 #[test]
 fn a_source_dialog_at_the_bottom_is_projected_separately_and_header_stays_pinned() {
     let page = page("product-grid-scrolled");
-    let projection = noctiluca::layout::project(&page, 100, (8.0, 18.0), &Marks::default());
+    let projection =
+        noctiluca::__private::layout::project(&page, 100, (8.0, 18.0), &Marks::default());
     let lines = projection
         .lines
         .iter()
@@ -872,7 +873,13 @@ fn a_source_dialog_at_the_bottom_is_projected_separately_and_header_stays_pinned
         .iter()
         .enumerate()
         .filter_map(|(index, _)| {
-            noctiluca::layout::project_overlay(&page, index, 100, (8.0, 18.0), &Marks::default())
+            noctiluca::__private::layout::project_overlay(
+                &page,
+                index,
+                100,
+                (8.0, 18.0),
+                &Marks::default(),
+            )
         })
         .map(|p| {
             p.lines
@@ -891,7 +898,7 @@ fn a_source_dialog_at_the_bottom_is_projected_separately_and_header_stays_pinned
 
 #[test]
 fn badges_over_a_picture_stay_in_its_cells() {
-    use noctiluca::layout::project;
+    use noctiluca::__private::layout::project;
     let page = page("overlays");
     let projection = project(&page, 100, (8.0, 18.0), &Marks::default());
     let lines: Vec<String> = projection.lines.iter().map(Line::plain).collect();
@@ -903,7 +910,7 @@ fn badges_over_a_picture_stay_in_its_cells() {
             .unwrap();
         *projection.regions.iter().find(|r| r.media == m).unwrap()
     };
-    let inside = |text: &str, r: noctiluca::layout::Region| {
+    let inside = |text: &str, r: noctiluca::__private::layout::Region| {
         (r.row..r.row + r.rows).any(|row| {
             // In cells, not bytes (the shading is three bytes a cell).
             lines[row].find(text).is_some_and(|at| {
@@ -927,7 +934,7 @@ fn badges_over_a_picture_stay_in_its_cells() {
 
 #[test]
 fn art_over_a_player_takes_none_of_its_rows() {
-    use noctiluca::layout::project;
+    use noctiluca::__private::layout::project;
     let page = page("overlays");
     let projection = project(&page, 100, (8.0, 18.0), &Marks::default());
     let art = page
@@ -990,8 +997,8 @@ fn icon_buttons_at_the_right_edge_shorten_rather_than_being_cut() {
 
 #[test]
 fn two_runs_that_touch_in_cells_keep_a_space_between_them() {
-    use noctiluca::engine::Rect;
-    use noctiluca::testing::PageBuilder;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
     // "16" views and "13y ago", 2 pixels apart in Chrome: snapped, the
     // first fills its cells up to where the second starts.
     let mut p = PageBuilder::new("https://fixture.example/meta.html", "Meta", 800.0, 100.0);
@@ -1022,9 +1029,9 @@ fn two_runs_that_touch_in_cells_keep_a_space_between_them() {
 
 #[test]
 fn opaque_tall_fixed_dialog_does_not_mix_covered_underlay() {
-    use noctiluca::engine::Rect;
-    use noctiluca::layout::project;
-    use noctiluca::testing::PageBuilder;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::layout::project;
+    use noctiluca::__private::testing::PageBuilder;
     let mut p = PageBuilder::new("https://example.test/layers", "Layers", 960.0, 720.0);
     p.view(0.0, 720.0);
     let body = p.body();
@@ -1087,7 +1094,8 @@ fn opaque_tall_fixed_dialog_does_not_mix_covered_underlay() {
         "dialog remained in page flow: {text}"
     );
     let popup =
-        noctiluca::layout::project_overlay(&page, 0, 70, (8.0, 18.0), &Marks::default()).unwrap();
+        noctiluca::__private::layout::project_overlay(&page, 0, 70, (8.0, 18.0), &Marks::default())
+            .unwrap();
     let popup_text = popup
         .lines
         .iter()
@@ -1100,11 +1108,11 @@ fn opaque_tall_fixed_dialog_does_not_mix_covered_underlay() {
 
 fn source_dialog_layer(modal: bool, higher: bool) {
     use noctiluca::{
+        __private::engine::{PageAction, Rect},
+        __private::testing::{FakeEngine, PageBuilder},
         app::{Options, app},
         bookmarks::Bookmarks,
         config::{Config, Images, View},
-        engine::{PageAction, Rect},
-        testing::{FakeEngine, PageBuilder},
     };
     use std::time::{Duration, Instant};
     let mut p = PageBuilder::new("https://example.test/popup.html", "Popup", 960.0, 720.0);
@@ -1245,7 +1253,7 @@ fn source_dialog_layer(modal: bool, higher: bool) {
             .iter()
             .position(|control| control.node == node)
             .unwrap();
-        noctiluca::layout::hint_labels(controls.len())[index].clone()
+        noctiluca::__private::layout::hint_labels(controls.len())[index].clone()
     });
     let lower_node = model.find("button", "Underlying action")[0].node;
     assert!(
@@ -1268,7 +1276,7 @@ fn source_dialog_layer(modal: bool, higher: bool) {
             .filter(|c| !c.disabled && !c.hover_only)
             .collect::<Vec<_>>();
         let index = controls.iter().position(|c| c.node == node).unwrap();
-        noctiluca::layout::hint_labels(controls.len())[index].clone()
+        noctiluca::__private::layout::hint_labels(controls.len())[index].clone()
     };
     let choose_hint = hint_for(choose);
     let deep_hint = deep.map(hint_for);
@@ -1292,15 +1300,12 @@ fn source_dialog_layer(modal: bool, higher: bool) {
         .insert("popup".into(), visible.clone());
     let mut driver = app(
         Box::new(engine),
-        Options {
-            config: Config::default(),
-            bookmarks: Bookmarks::default(),
-            url: Some("popup.html".into()),
-            view: Some(View::Projection),
-            images: Some(Images::None),
-            tunnel: None,
-            control: None,
-        },
+        Options::default()
+            .config(Config::default())
+            .bookmarks(Bookmarks::default())
+            .url("popup.html")
+            .view(View::Projection)
+            .images(Images::None),
     )
     .driver(120, 40);
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -1625,7 +1630,9 @@ fn source_dialog_layer(modal: bool, higher: bool) {
         {
             let mut state = state.lock().unwrap();
             state.pages.insert("popup".into(), snapshot);
-            state.events.push(noctiluca::engine::EngineEvent::Changed);
+            state
+                .events
+                .push(noctiluca::__private::engine::EngineEvent::Changed);
         }
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
@@ -1657,15 +1664,12 @@ fn source_dialog_layer(modal: bool, higher: bool) {
         );
         let mut pixels = noctiluca::app::app_with_presentation(
             Box::new(engine),
-            Options {
-                config: Config::default(),
-                bookmarks: Bookmarks::default(),
-                url: Some("popup.html".into()),
-                view: Some(View::Pixels),
-                images: Some(Images::Kitty),
-                tunnel: None,
-                control: None,
-            },
+            Options::default()
+                .config(Config::default())
+                .bookmarks(Bookmarks::default())
+                .url("popup.html")
+                .view(View::Pixels)
+                .images(Images::Kitty),
             policy,
         )
         .driver(120, 40);
@@ -1698,11 +1702,11 @@ fn source_nonmodal_dialog_is_shown_as_an_interactive_layer() {
 #[test]
 fn oversized_nonmodal_popup_has_a_keyboard_scroll_route() {
     use noctiluca::{
+        __private::engine::{PageAction, Rect},
+        __private::testing::{FakeEngine, PageBuilder},
         app::{Options, app},
         bookmarks::Bookmarks,
         config::{Config, Images, View},
-        engine::{PageAction, Rect},
-        testing::{FakeEngine, PageBuilder},
     };
     use std::time::{Duration, Instant};
 
@@ -1769,7 +1773,7 @@ fn oversized_nonmodal_popup_has_a_keyboard_scroll_route() {
         .iter()
         .filter(|c| !c.disabled && !c.hover_only)
         .collect::<Vec<_>>();
-    let hints = noctiluca::layout::hint_labels(controls.len());
+    let hints = noctiluca::__private::layout::hint_labels(controls.len());
     let hint_for = |node| hints[controls.iter().position(|c| c.node == node).unwrap()].clone();
     let deep_hint = hint_for(deep_node);
     let outside_hint = hint_for(outside_node);
@@ -1785,15 +1789,12 @@ fn oversized_nonmodal_popup_has_a_keyboard_scroll_route() {
         .insert("keyboard".into(), p.snapshot());
     let mut driver = app(
         Box::new(engine),
-        Options {
-            config: Config::default(),
-            bookmarks: Bookmarks::default(),
-            url: Some("keyboard.html".into()),
-            view: Some(View::Projection),
-            images: Some(Images::None),
-            tunnel: None,
-            control: None,
-        },
+        Options::default()
+            .config(Config::default())
+            .bookmarks(Bookmarks::default())
+            .url("keyboard.html")
+            .view(View::Projection)
+            .images(Images::None),
     )
     .driver(40, 24);
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -1956,11 +1957,11 @@ fn source_modal_dialog_blocks_outside_and_keeps_its_actions() {
 #[test]
 fn opening_and_closing_a_fixed_dialog_keeps_the_underlay_scroll_anchor() {
     use noctiluca::{
+        __private::engine::{EngineEvent, Rect},
+        __private::testing::{FakeEngine, PageBuilder},
         app::{Options, app},
         bookmarks::Bookmarks,
         config::{Config, Images, View},
-        engine::{EngineEvent, Rect},
-        testing::{FakeEngine, PageBuilder},
     };
     use std::time::{Duration, Instant};
     let mut p = PageBuilder::new("https://example.test/anchor.html", "Anchor", 960.0, 4000.0);
@@ -2002,15 +2003,12 @@ fn opening_and_closing_a_fixed_dialog_keeps_the_underlay_scroll_anchor() {
         .insert("anchor".into(), hidden.clone());
     let mut driver = app(
         Box::new(engine),
-        Options {
-            config: Config::default(),
-            bookmarks: Bookmarks::default(),
-            url: Some("anchor.html".into()),
-            view: Some(View::Projection),
-            images: Some(Images::None),
-            tunnel: None,
-            control: None,
-        },
+        Options::default()
+            .config(Config::default())
+            .bookmarks(Bookmarks::default())
+            .url("anchor.html")
+            .view(View::Projection)
+            .images(Images::None),
     )
     .driver(120, 40);
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -2066,11 +2064,11 @@ fn higher_painted_source_control_remains_above_a_nonmodal_popup() {
 #[test]
 fn source_dialog_fits_narrow_off_right_and_short_viewports_with_reachable_controls() {
     use noctiluca::{
+        __private::engine::{PageAction, Rect},
+        __private::testing::{FakeEngine, PageBuilder},
         app::{Options, app},
         bookmarks::Bookmarks,
         config::{Config, Images, View},
-        engine::{PageAction, Rect},
-        testing::{FakeEngine, PageBuilder},
     };
     use std::time::{Duration, Instant};
     for (columns, rows, source_x, source_y) in [
@@ -2117,15 +2115,12 @@ fn source_dialog_fits_narrow_off_right_and_short_viewports_with_reachable_contro
             .insert("fit".into(), p.snapshot());
         let mut driver = app(
             Box::new(engine),
-            Options {
-                config: Config::default(),
-                bookmarks: Bookmarks::default(),
-                url: Some("fit.html".into()),
-                view: Some(View::Projection),
-                images: Some(Images::None),
-                tunnel: None,
-                control: None,
-            },
+            Options::default()
+                .config(Config::default())
+                .bookmarks(Bookmarks::default())
+                .url("fit.html")
+                .view(View::Projection)
+                .images(Images::None),
         )
         .driver(columns, rows);
         let deadline = Instant::now() + Duration::from_secs(2);
@@ -2170,7 +2165,8 @@ fn a_skip_link_parked_above_a_top_bar_is_not_drawn() {
     // is inside the document, far above the viewport). Chrome draws it
     // nowhere; the bar's other controls stay.
     let page = page("masthead");
-    let projected = noctiluca::layout::project(&page, 120, (8.0, 18.0), &Marks::default());
+    let projected =
+        noctiluca::__private::layout::project(&page, 120, (8.0, 18.0), &Marks::default());
     let bar: Vec<String> = projected
         .pinned
         .as_ref()
@@ -2200,7 +2196,7 @@ fn wrapping_action_labels_keep_their_row_and_source_order() {
     // `[Unavailable]`, and media-grid's "Like this video" wrapped over
     // three rows in its narrow box.
     let rows = |name: &str| -> Vec<String> {
-        noctiluca::layout::project(&page(name), 100, (8.0, 18.0), &Marks::default())
+        noctiluca::__private::layout::project(&page(name), 100, (8.0, 18.0), &Marks::default())
             .lines
             .iter()
             .map(Line::plain)
@@ -2232,7 +2228,8 @@ fn a_bars_centred_items_share_one_row_and_the_search_field_keeps_its_place() {
     // search field stays where Chrome put it (the sign-in run at the
     // right edge moves into its own free cells, not the whole row left).
     let page = page("masthead");
-    let projected = noctiluca::layout::project(&page, 120, (8.0, 18.0), &Marks::default());
+    let projected =
+        noctiluca::__private::layout::project(&page, 120, (8.0, 18.0), &Marks::default());
     let bar: Vec<String> = projected
         .pinned
         .as_ref()
@@ -2298,12 +2295,12 @@ fn only_a_shelfs_paging_buttons_give_way_to_its_strip() {
             .clone()
     };
     // The shelf's own arrows, above and under it at its left end.
-    assert!(noctiluca::shelf::pages_a_shelf(
+    assert!(noctiluca::__private::shelf::pages_a_shelf(
         &page.shelves,
         &named("Previous items"),
         cell
     ));
-    assert!(noctiluca::shelf::pages_a_shelf(
+    assert!(noctiluca::__private::shelf::pages_a_shelf(
         &page.shelves,
         &named("Next items"),
         cell
@@ -2311,7 +2308,7 @@ fn only_a_shelfs_paging_buttons_give_way_to_its_strip() {
     // A close button in the same place is not one.
     let mut close = named("Previous items");
     close.name = "Close".into();
-    assert!(!noctiluca::shelf::pages_a_shelf(
+    assert!(!noctiluca::__private::shelf::pages_a_shelf(
         &page.shelves,
         &close,
         cell
@@ -2319,7 +2316,11 @@ fn only_a_shelfs_paging_buttons_give_way_to_its_strip() {
     // Nor a "Next" button at the far end from where it pages, above the shelf.
     let mut next = named("Previous items");
     next.name = "Next".into();
-    assert!(!noctiluca::shelf::pages_a_shelf(&page.shelves, &next, cell));
+    assert!(!noctiluca::__private::shelf::pages_a_shelf(
+        &page.shelves,
+        &next,
+        cell
+    ));
 }
 
 /// reflow.html read 80 columns wide: lines of short boxes whose words need

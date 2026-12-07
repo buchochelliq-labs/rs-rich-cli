@@ -7,10 +7,10 @@ use std::sync::Arc;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use noctiluca::engine::EngineEvent;
+use noctiluca::__private::engine::EngineEvent;
+use noctiluca::__private::tab::{Command, Tab, Update};
+use noctiluca::__private::testing::FakeEngine;
 use noctiluca::model::{Page, Revisions, build};
-use noctiluca::tab::{Command, Tab, Update};
-use noctiluca::testing::FakeEngine;
 
 #[test]
 fn a_lazy_image_gets_its_still_once_its_picture_has_loaded() {
@@ -287,9 +287,9 @@ fn an_animated_webp_keeps_its_frames() {
 fn an_inline_svg_drawing_gets_chromes_pixels() {
     // tests/fixtures/svg-logo.html as Chrome lays it out: two inline
     // <svg> drawings in the header (a logo and a wordmark), a link.
-    use noctiluca::engine::Rect;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
     use noctiluca::model::MediaKind;
-    use noctiluca::testing::PageBuilder;
     let mut p = PageBuilder::new(
         "file:///noctiluca/fixtures/svg-logo.html",
         "SVG logo fixture",
@@ -356,8 +356,8 @@ fn every_picture_of_a_long_page_gets_its_still_with_no_more_pings() {
     // tests/fixtures/many-pictures.html as Chrome lays it out: thirty
     // stories down the page, each with a picture, all loaded. One batch
     // of stills follows each reading; the rest follow on their own.
-    use noctiluca::engine::Rect;
-    use noctiluca::testing::PageBuilder;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
     let mut p = PageBuilder::new(
         "file:///noctiluca/fixtures/many-pictures.html",
         "Many pictures fixture",
@@ -420,8 +420,8 @@ fn every_picture_of_a_long_page_gets_its_still_with_no_more_pings() {
 #[test]
 fn an_avif_picture_is_decoded_with_the_feature_and_taken_from_chrome_without() {
     // tests/fixtures/avif.html as Chrome lays it out.
-    use noctiluca::engine::Rect;
-    use noctiluca::testing::PageBuilder;
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
     let src = "file:///noctiluca/fixtures/glow.avif";
     let mut p = PageBuilder::new(
         src.replace("glow.avif", "avif.html").as_str(),

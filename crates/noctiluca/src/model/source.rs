@@ -11,6 +11,7 @@ pub struct SourcePage {
     pub(crate) relations: Arc<SourceRelations>,
 }
 impl SourcePage {
+    /// The page this pairs with its source relationships.
     pub fn page(&self) -> &Arc<Page> {
         &self.page
     }

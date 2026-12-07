@@ -3,11 +3,11 @@
 //! the rule on and off: no browser needed. Every rule is generic: the
 //! fixture is ordinary HTML, and nothing here names a site.
 
-use noctiluca::adapt::{Adapt, MAX_PICTURE_ROWS, Rule, decorative};
-use noctiluca::args::{Run, adapt_of, parse_args};
-use noctiluca::layout::{Line, Marks, Projection, project};
+use noctiluca::__private::adapt::{Adapt, MAX_PICTURE_ROWS, Rule, decorative};
+use noctiluca::__private::args::{Run, adapt_of, parse_args};
+use noctiluca::__private::layout::{Line, Marks, Projection, project};
+use noctiluca::__private::testing::snapshot_file;
 use noctiluca::model::{Page, Revisions, build};
-use noctiluca::testing::snapshot_file;
 
 fn page(name: &str) -> Page {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

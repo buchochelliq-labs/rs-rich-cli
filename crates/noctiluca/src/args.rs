@@ -4,17 +4,7 @@
 use std::path::PathBuf;
 
 use crate::config::{Images, View};
-
-/// What `--dump` prints.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Dump {
-    /// The page's text, block by block.
-    Text,
-    /// Its controls, as the accessibility tree has them.
-    Ax,
-    /// The whole model, as JSON.
-    Json,
-}
+use crate::dump::Format as Dump;
 
 /// The browser's switches.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

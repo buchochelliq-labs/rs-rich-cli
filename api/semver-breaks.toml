@@ -1520,3 +1520,133 @@ version = "0.1.0"
 lint = "pub_module_level_const_missing"
 items = ["*"]
 why = "#959 items 14 and 20: `BINARY_NAMES` is `ChromeEngine::BINARY_NAMES`, `KNOWN_BROWSERS` and `BROWSER_VARIABLE` are on `ProgramEngine`; `browsh::DEFAULT_SERVER` is gone, since each `BrowshEngine` now picks a free port of its own"
+
+# noctiluca 0.1.0: the API review (#961). A breaking bump from 0.0.x; every
+# break is listed with the maintainer's decision behind it. Nothing outside
+# the crate used its library.
+
+[[break]]
+crate = "noctiluca"
+version = "0.1.0"
+lint = "enum_marked_non_exhaustive"
+items = ["*"]
+why = "#961 item 21: every enum that stays public is non_exhaustive (config::{View, Images, Preset, SendTo, Target}, model::Check); the named closed list is none"
+
+[[break]]
+crate = "noctiluca"
+version = "0.1.0"
+lint = "enum_missing"
+items = ["*"]
+why = "#961 items 1, 3 and 11: the enums of the modules made crate-private (args, engine, layout, adapt, control, host, tab, …) leave the API; args::Dump is dump::Format"
+
+[[break]]
+crate = "noctiluca"
+version = "0.1.0"
+lint = "enum_now_doc_hidden"
+items = ["*"]
+why = "#961 items 1 and 4: the internals of the public modules (the model's blocks, media, logs, …) are doc(hidden), outside SemVer"
+
+[[break]]
+crate = "noctiluca"
+version = "0.1.0"
+lint = "function_missing"
+items = ["*"]
+why = "#961 items 1, 5 and 25: the free functions of the modules made crate-private leave the API; noctiluca::clean and noctiluca::file_url are gone from the root"
+
+[[break]]
+crate = "noctiluca"
+version = "0.1.0"
+lint = "function_now_doc_hidden"
+items = ["*"]
+why = "#961 items 1 and 4: the public modules' other functions (model::build*, dump::json_of, config::config_dir, …) are doc(hidden), for the crate's tests"
+
+[[break]]
+crate = "noctiluca"
+version = "0.1.0"
+lint = "inherent_method_missing"
+items = ["*"]
+why = "#961 items 15 and 23: ChromeBackend::devtools is crate-private; Config's and ChromeOptions' fields became accessors and setters"
+
+[[break]]
+crate = "noctiluca"
+version = "0.1.0"
+lint = "inherent_method_now_doc_hidden"
+items = ["*"]
+why = "#961 items 1 and 4: methods outside the read view (Page::check, Page::control, Page::dialogs, Control::binding, Config::site, …) are doc(hidden)"
+
+[[break]]
+crate = "noctiluca"
+version = "0.1.0"
+lint = "module_missing"
+items = ["*"]
+why = "#961 items 1, 3 and 5: 22 modules are crate-private, the binary's insides; the crate's tests reach them through __private, outside SemVer"
+
+[[break]]
+crate = "noctiluca"
+version = "0.1.0"
+lint = "pub_module_level_const_missing"
+items = ["*"]
+why = "#961 items 5 and 17: tuning constants (tab::SETTLE_MAX, adapt::ICON_PX, cdp scripts, …) go private with their modules; the limits are documented as values"
+
+[[break]]
+crate = "noctiluca"
+version = "0.1.0"
+lint = "pub_module_level_const_now_doc_hidden"
+items = ["*"]
+why = "#961 items 5 and 17: the public modules' constants (model::MAX_BLOCKS, cdp::CELL, config::DEFAULT_SEARCH, …) are doc(hidden)"
+
+[[break]]
+crate = "noctiluca"
+version = "0.1.0"
+lint = "struct_marked_non_exhaustive"
+items = ["*"]
+why = "#961 items 4 and 23: Page, Control, Choice and Bookmark are non_exhaustive output records"
+
+[[break]]
+crate = "noctiluca"
+version = "0.1.0"
+lint = "struct_missing"
+items = ["*"]
+why = "#961 items 1 and 3: the structs of the modules made crate-private leave the API (testing::FakeEngine included, item 6)"
+
+[[break]]
+crate = "noctiluca"
+version = "0.1.0"
+lint = "struct_now_doc_hidden"
+items = ["*"]
+why = "#961 items 3 and 4: the model's other records and the engine's types (TabId, Rect, PageSnapshot, …) are doc(hidden)"
+
+[[break]]
+crate = "noctiluca"
+version = "0.1.0"
+lint = "struct_pub_field_missing"
+items = ["*"]
+why = "#961 items 15, 22 and 23: ChromeOptions, app::Options and Config have private fields with setters or accessors; ChromeOptions loses switches and quarantine"
+
+[[break]]
+crate = "noctiluca"
+version = "0.1.0"
+lint = "struct_pub_field_now_doc_hidden"
+items = ["*"]
+why = "#961 item 4: Page and Control keep their read view's fields (url, title, truncated; name, value, checked, disabled, href, options); the rest are doc(hidden)"
+
+[[break]]
+crate = "noctiluca"
+version = "0.1.0"
+lint = "trait_missing"
+items = ["*"]
+why = "#961 items 3 and 7: Engine is sealed and at the root (noctiluca::Engine); PageReader and the terminal host trait are crate-private"
+
+[[break]]
+crate = "noctiluca"
+version = "0.1.0"
+lint = "feature_missing"
+items = ["feature fake-engine in the package's Cargo.toml"]
+why = "#961 item 6: the test-only feature is `__fake-engine`, outside SemVer"
+
+[[break]]
+crate = "cornacai"
+version = "0.1.0"
+lint = "feature_missing"
+items = ["feature fake-agent in the package's Cargo.toml"]
+why = "#961 item 6: Cornacai's test-only feature is `__fake-agent`, outside SemVer, as Noctiluca's is"

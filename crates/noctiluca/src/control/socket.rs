@@ -40,7 +40,7 @@
 //!   nothing else.
 //!
 //! ```no_run
-//! use noctiluca::control::socket::{self as control, ControlServer, Request, Verb};
+//! use noctiluca::__private::control::socket::{self as control, ControlServer, Request, Verb};
 //! use serde_json::json;
 //!
 //! const VERBS: &[Verb] = &[Verb::read("info", "who is here"), Verb::write("open", "open a URL")];
@@ -378,7 +378,10 @@ fn answer(
     let reply = match read_line(&stream, MAX_REQUEST).and_then(|line| Request::parse(&line)) {
         Err(e) => Err(format!("bad request: {e}")),
         Ok(request) => match verbs.iter().find(|v| v.name == request.verb) {
-            None => Err(format!("unknown verb {:?}", request.verb)),
+            None => Err(format!(
+                "unknown verb {:?} (a newer version may know it)",
+                request.verb
+            )),
             Some(verb) if verb.mutates && read_only => Err(format!(
                 "read-only session: {:?} would change the page",
                 verb.name

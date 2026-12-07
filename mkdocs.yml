@@ -226,6 +226,8 @@ nav:
       - Scripts and coding agents: guide/noctiluca/agents.md
       - Privacy and security: guide/noctiluca/privacy.md
       - Using it as a library: guide/noctiluca/library.md
+      - The control socket protocol: formats/noctiluca-control.md
+      - The --dump formats: formats/noctiluca-dump.md
       - Troubleshooting and FAQ: guide/noctiluca/troubleshooting.md
       - "What works today and what's next": guide/noctiluca/status.md
       - Noctiluca on real sites: guide/noctiluca/real-sites.md

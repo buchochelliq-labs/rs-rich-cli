@@ -64,8 +64,10 @@ rich-cli ──▶ rich-data ──▶ rich-ext ──▶ rich       (tabular da
                   └ ─ ▶ tungstenite, image       (portable-pty), `WebEngine`; Chrome over DevTools behind
                                                  its `chrome` feature, Browsh behind `browsh`)
              noctiluca ──▶ rich-intuituive, rich-embed   (Noctiluca, the terminal web browser: its engine
-                  └──▶ rich                       trait over embed's ChromeEngine, the page model, reader
-                                                 mode and the projection, web widgets over stock ones.
+                  └──▶ rich, rich-ext             trait over embed's ChromeEngine, the page model, reader
+                                                 mode and the projection, web widgets over stock ones;
+                                                 the control socket and terminal hosts (rich-ext's
+                                                 `local-socket`).
                                                  A leaf: nothing depends on it, and it adds nothing to
                                                  intuiTUIve core)
 rich-cli ─ ─ ▶ rich-web ──▶ rich-intuituive, rich-embed   (serving to a browser: a WebSocket session per

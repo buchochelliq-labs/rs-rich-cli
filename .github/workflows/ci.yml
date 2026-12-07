@@ -839,12 +839,12 @@ jobs:
       # example, with `art`), and rs-rich-ext's `yaml` and `jsonpath` (the
       # http example) and `data` (the tasks example), named by the
       # dependency's name, as their `required-features` name them; and
-      # Noctiluca and Cornacai with their test-only replays (`fake-engine`,
-      # `fake-agent`), so their tapes need no browser and no agent.
+      # Noctiluca and Cornacai with their test-only replays (`__fake-engine`,
+      # `__fake-agent`), so their tapes need no browser and no agent.
       - name: Build the CLI and the examples the tapes run
         run: >-
           cargo build -p rs-rich-cli -p rs-rich-interact -p rs-rich-intuituive
-          -p rs-rich-embed -p noctiluca -p cornacai --features rs-rich-cli/serve,rs-rich-intuituive/files,rs-rich-intuituive/archive,rs-rich-intuituive/watch,rs-rich-intuituive/art,rs-rich-intuituive/pcm,rs-rich-intuituive/viz,rs-rich-intuituive/wav,rs-rich-intuituive/vim,rich-ext/yaml,rich-ext/jsonpath,rich-ext/data,noctiluca/fake-engine,cornacai/fake-agent
+          -p rs-rich-embed -p noctiluca -p cornacai --features rs-rich-cli/serve,rs-rich-intuituive/files,rs-rich-intuituive/archive,rs-rich-intuituive/watch,rs-rich-intuituive/art,rs-rich-intuituive/pcm,rs-rich-intuituive/viz,rs-rich-intuituive/wav,rs-rich-intuituive/vim,rich-ext/yaml,rich-ext/jsonpath,rich-ext/data,noctiluca/__fake-engine,cornacai/__fake-agent
           --bins --examples --locked
 
       # rs-rich-ext's examples are guide programs; the surface tape runs one.
@@ -901,7 +901,7 @@ jobs:
         run: |
           test "$(id -u)" != 0
           cargo test --locked -p rs-rich-embed --features chrome
-          cargo test --locked -p noctiluca --features fake-engine
+          cargo test --locked -p noctiluca --features __fake-engine
 
       # What reading a page costs, per fixture: reported, never failed.
       - name: Snapshot cost (reported)

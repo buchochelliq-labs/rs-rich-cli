@@ -1,6 +1,6 @@
 # Cornacai (0.0.24), a terminal client for coding agents, against a fake
 # agent: rs-rich-acp's replay of docs/tapes/fixtures/cornacai/demo.jsonl,
-# which needs the binary built with the test-only `fake-agent` feature. A
+# which needs the binary built with the test-only `__fake-agent` feature. A
 # prompt with an `@` file mention completed from the workspace, a plan and
 # an answer streaming in as Markdown, the agent's edit reviewed as a diff
 # and accepted, a permission prompt for a command (what it runs, the

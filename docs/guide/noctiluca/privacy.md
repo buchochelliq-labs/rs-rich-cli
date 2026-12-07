@@ -26,10 +26,17 @@ runs, so you stay signed in. It lives in Noctiluca's data directory under
 private to your user. A name is letters, digits, `-` and `_`. Delete the
 folder to forget everything in it.
 
+A kept profile is only ever kept there. When there is no data directory
+(no `HOME` and no absolute `XDG_DATA_HOME`, as in some services and
+containers), `--profile` is refused rather than placed in a shared
+directory. An existing profile folder that is not your user's, or that
+other users can enter, is refused too.
+
 ## Downloads
 
-**Downloads are refused** in 0.0.22: Chrome is told to deny every one, and
-nothing is written. There is no switch to allow them yet.
+**Downloads are refused**: Chrome is told to deny every one, and nothing
+is written. There is no switch to allow them yet, in the binary or the
+library.
 
 What is designed for later: a download goes into a private quarantine
 folder, under its download id so a page cannot choose its name or place,
@@ -50,6 +57,8 @@ on Windows run it on a machine you do not share.
 
 Chrome starts with no extensions, no sync, no first-run screens and its
 background networking switched off, and muted unless you ask for sound.
+Only switches on rs-rich-embed's reviewed list are passed to it; the
+library has no way to add others.
 
 ## Page text is cleaned
 
@@ -61,7 +70,16 @@ bookmarks file. Before any of it reaches your terminal, Noctiluca strips:
   a page cannot move your cursor, change your terminal's title, clear the
   screen or make a terminal link;
 - bidirectional overrides, embeddings, isolates and marks, so text cannot
-  read in a false order (`exe.png` shown for `gnp.exe`).
+  read in a false order (`exe.png` shown for `gnp.exe`);
+- invisible format characters, as a browser hides them: zero-width
+  spaces, word joiners, invisible operators, the byte order mark, soft
+  hyphens, and tag characters (which a person cannot see but a language
+  model reads). The joiners emoji and scripts need stay, and a
+  subdivision flag keeps its tags.
+
+What leaves the screen (a control socket reply, `Ctrl+G`'s line) shows
+any format character still in it as `\u{…}`, so an agent reads nothing you
+could not see.
 
 Square brackets in page text are shown as they are, never read as rich
 markup, so a page cannot style itself in your terminal either.

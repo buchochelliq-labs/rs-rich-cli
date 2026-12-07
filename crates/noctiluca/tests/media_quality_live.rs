@@ -1,7 +1,7 @@
 //! Opt-in fixture checks against a sandboxed Chrome and a local HTTP server.
 //! Set NOCTILUCA_FIXTURE_HTTP and RICH_EMBED_CHROME to run.
+use noctiluca::__private::engine::{Engine, TabId};
 use noctiluca::cdp::{ChromeBackend, ChromeOptions};
-use noctiluca::engine::{Engine, TabId};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
@@ -16,13 +16,7 @@ fn browser(page: &str) -> Option<ChromeBackend> {
         return None;
     };
     let url = format!("{}/{}", base.trim_end_matches('/'), page);
-    let mut engine = ChromeBackend::start(ChromeOptions {
-        binary: Some(binary.into()),
-        columns: 100,
-        rows: 40,
-        ..ChromeOptions::default()
-    })
-    .unwrap();
+    let mut engine = ChromeBackend::start(ChromeOptions::new(100, 40).binary(binary)).unwrap();
     engine.open(TabId(0), &url).unwrap();
     let start = Instant::now();
     loop {
@@ -41,7 +35,7 @@ fn browser(page: &str) -> Option<ChromeBackend> {
 
 // A resize is applied asynchronously; only capture once the source scope
 // confirms the requested viewport is active.
-fn snapshot_ready(engine: &mut ChromeBackend) -> noctiluca::engine::PageSnapshot {
+fn snapshot_ready(engine: &mut ChromeBackend) -> noctiluca::__private::engine::PageSnapshot {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         match engine.snapshot(TabId(0)) {
@@ -57,8 +51,7 @@ fn snapshot_ready(engine: &mut ChromeBackend) -> noctiluca::engine::PageSnapshot
 }
 
 fn evaluate(engine: &ChromeBackend, expression: &str) -> Value {
-    let result = engine
-        .devtools()
+    let result = noctiluca::__private::devtools(engine)
         .call(
             "Runtime.evaluate",
             json!({"expression": expression, "returnByValue": true, "awaitPromise": true}),
@@ -151,7 +144,7 @@ fn source_pane_reflow_keeps_real_browser_draft_focus_and_action_target() {
         return;
     };
     evaluate(&engine, "window.beforeAppNavigation = true");
-    let devtools = engine.devtools().clone();
+    let devtools = noctiluca::__private::devtools(&engine).clone();
     let eval = |expression: &str| {
         let r = devtools
             .call(
@@ -166,15 +159,12 @@ fn source_pane_reflow_keeps_real_browser_draft_focus_and_action_target() {
     let url = engine.state(TabId(0)).url;
     let mut d = app(
         Box::new(engine),
-        Options {
-            config: Config::default(),
-            bookmarks: Bookmarks::default(),
-            url: Some(url),
-            view: Some(View::Projection),
-            images: Some(Images::None),
-            tunnel: None,
-            control: None,
-        },
+        Options::default()
+            .config(Config::default())
+            .bookmarks(Bookmarks::default())
+            .url(url)
+            .view(View::Projection)
+            .images(Images::None),
     )
     .driver(160, 50);
     fn wait(d: &mut rich_intuituive::Driver, ok: impl Fn(&rich_intuituive::Driver) -> bool) {
@@ -248,8 +238,8 @@ fn source_pane_reflow_keeps_real_browser_draft_focus_and_action_target() {
 #[test]
 fn gauge_updates_and_fixed_action_survive_all_projection_widths() {
     use noctiluca::{
-        engine::PageAction,
-        layout::{Marks, control_at, project},
+        __private::engine::PageAction,
+        __private::layout::{Marks, control_at, project},
         model::{Revisions, build},
     };
     for fixture in ["gauge-canvas.html?quiet", "gauge-svg.html?quiet"] {
@@ -300,12 +290,12 @@ fn gauge_updates_and_fixed_action_survive_all_projection_widths() {
 #[test]
 fn narrow_original_chat_is_readable_and_send_is_reachable_after_scrolling() {
     use noctiluca::{
+        __private::layout::{Marks, project},
+        __private::testing::FakeEngine,
         app::{Options, app},
         bookmarks::Bookmarks,
         config::{Config, Images, View},
-        layout::{Marks, project},
         model::{Revisions, build},
-        testing::FakeEngine,
     };
     let Some(mut engine) = browser("stream-with-log.html?quiet") else {
         return;
@@ -342,15 +332,12 @@ fn narrow_original_chat_is_readable_and_send_is_reachable_after_scrolling() {
         .insert("stream-with-log".into(), snapshot);
     let mut d = app(
         Box::new(fake),
-        Options {
-            config: Config::default(),
-            bookmarks: Bookmarks::default(),
-            url: Some("stream-with-log.html".into()),
-            view: Some(View::Projection),
-            images: Some(Images::None),
-            tunnel: None,
-            control: None,
-        },
+        Options::default()
+            .config(Config::default())
+            .bookmarks(Bookmarks::default())
+            .url("stream-with-log.html")
+            .view(View::Projection)
+            .images(Images::None),
     )
     .driver(40, 24);
     let until = Instant::now() + Duration::from_secs(10);

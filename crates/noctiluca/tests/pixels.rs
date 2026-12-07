@@ -9,12 +9,12 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use image::{Rgb, RgbImage, Rgba, RgbaImage};
+use noctiluca::__private::engine::PageAction;
+use noctiluca::__private::testing::FakeEngine;
 use noctiluca::app::{Options, app};
 use noctiluca::bookmarks::Bookmarks;
 use noctiluca::cdp::CELL;
 use noctiluca::config::{Config, Images, View};
-use noctiluca::engine::PageAction;
-use noctiluca::testing::FakeEngine;
 use rich_art::picture::{Picture, Pixels};
 use rich_art::tiles::Tiler;
 use rich_embed::{FrameMeta, ScreencastFrame};
@@ -29,15 +29,12 @@ fn engine() -> FakeEngine {
 }
 
 fn options(images: Images) -> Options {
-    Options {
-        config: Config::default(),
-        bookmarks: Bookmarks::default(),
-        url: Some("reader.html".into()),
-        view: Some(View::Pixels),
-        images: Some(images),
-        tunnel: None,
-        control: None,
-    }
+    Options::default()
+        .config(Config::default())
+        .bookmarks(Bookmarks::default())
+        .url("reader.html")
+        .view(View::Pixels)
+        .images(images)
 }
 
 fn kitty_app(engine: FakeEngine) -> rich_intuituive::App {

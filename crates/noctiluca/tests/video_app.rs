@@ -7,12 +7,12 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use noctiluca::__private::engine::{MediaOp, PageAction, Playback};
+use noctiluca::__private::testing::{FakeEngine, FakeState};
 use noctiluca::app::{Options, app};
 use noctiluca::bookmarks::Bookmarks;
 use noctiluca::config::{Config, Images, View};
-use noctiluca::engine::{MediaOp, PageAction, Playback};
 use noctiluca::model::{Revisions, build};
-use noctiluca::testing::{FakeEngine, FakeState};
 use rich_embed::{FrameMeta, RgbFrame as Pixels, ScreencastFrame};
 use rich_intuituive::Driver;
 
@@ -49,15 +49,12 @@ fn engine() -> FakeEngine {
 }
 
 fn options(view: View) -> Options {
-    Options {
-        config: Config::default(),
-        bookmarks: Bookmarks::default(),
-        url: Some(URL.into()),
-        view: Some(view),
-        images: Some(Images::Ansi),
-        tunnel: None,
-        control: None,
-    }
+    Options::default()
+        .config(Config::default())
+        .bookmarks(Bookmarks::default())
+        .url(URL)
+        .view(view)
+        .images(Images::Ansi)
 }
 
 fn screen(driver: &Driver) -> String {

@@ -11,7 +11,7 @@ use std::net::{Ipv4Addr, SocketAddrV4, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use noctiluca::ssh::{SshOptions, Tunnel, TunnelState, socks_greets};
+use noctiluca::__private::ssh::{SshOptions, Tunnel, TunnelState, socks_greets};
 
 /// The far side's port that leads to the dev server. Not one of the
 /// ports Chrome refuses as unsafe (port 1 is), so Chrome asks for it.
@@ -277,19 +277,16 @@ fn chrome_opens_the_far_side_s_localhost() {
     if !unix() {
         return;
     }
+    use noctiluca::__private::tab::{Command, Tab, Update};
     use noctiluca::cdp::{ChromeBackend, ChromeOptions};
-    use noctiluca::tab::{Command, Tab, Update};
     let dev = dev_server();
     let mut options = SshOptions::new("me@devbox");
     options.program = fake_ssh_program(dev);
     let tunnel = Tunnel::open(options, Duration::from_secs(20)).unwrap();
-    let backend = ChromeBackend::start(ChromeOptions {
-        binary: Some(binary),
-        switches: tunnel.chrome_switches(),
-        columns: 100,
-        rows: 40,
-        ..ChromeOptions::default()
-    })
+    let backend = ChromeBackend::start(noctiluca::__private::with_switches(
+        ChromeOptions::new(100, 40).binary(binary),
+        tunnel.chrome_switches(),
+    ))
     .unwrap();
     let (send, updates) = std::sync::mpsc::channel();
     let tab = Tab::spawn(Box::new(backend), move |u| {
@@ -314,9 +311,9 @@ fn the_status_bar_says_where_the_network_goes_and_when_it_drops() {
     if !unix() {
         return;
     }
+    use noctiluca::__private::ssh::TunnelLink;
+    use noctiluca::__private::testing::FakeEngine;
     use noctiluca::app::{Options, app};
-    use noctiluca::ssh::TunnelLink;
-    use noctiluca::testing::FakeEngine;
     let screen = |d: &rich_intuituive::Driver| d.screen().plain().join("\n");
     let wait = |d: &mut rich_intuituive::Driver, what: &str| {
         let end = Instant::now() + Duration::from_secs(15);
@@ -340,15 +337,11 @@ fn the_status_bar_says_where_the_network_goes_and_when_it_drops() {
         let tunnel = TunnelLink::new(Tunnel::open(ssh, Duration::from_secs(20)).unwrap());
         let snapshots = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots");
         let engine = FakeEngine::from_dir(&snapshots).unwrap();
-        let options = Options {
-            config: Default::default(),
-            bookmarks: Default::default(),
-            url: Some("reader.html".into()),
-            view: None,
-            images: None,
-            tunnel: Some(tunnel),
-            control: None,
-        };
+        let options = Options::default()
+            .config(Default::default())
+            .bookmarks(Default::default())
+            .url("reader.html")
+            .tunnel(Some(tunnel));
         let mut driver = app(Box::new(engine), options).driver(100, 20);
         if drops {
             wait(&mut driver, "ssh me@devbox dropped");

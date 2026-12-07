@@ -5,7 +5,7 @@
 # directory); then the lanternfish, reached with Tab, opens the about page
 # with Enter, and Esc comes back. It replays Chrome's saved snapshots of
 # the crate's fixture pages, which needs the binary built with the
-# test-only `fake-engine` feature. The animation plays on the real clock,
+# test-only `__fake-engine` feature. The animation plays on the real clock,
 # so no screenshot is taken mid-animation: the GIF shows it, and the
 # screenshots are of the still page. The about page's browser line is
 # masked: it names whatever the replay reports.
