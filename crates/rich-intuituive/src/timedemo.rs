@@ -10,9 +10,10 @@
 //! bytes and painter counts are kept. Any app becomes a benchmark scene
 //! with no code, and a slow case becomes a report anyone can run again.
 //!
-//! The input comes from a script built in code, or from a rich-record tape
-//! ([`script_from_tape`]): its keys, typing, sleeps and resizes, without
-//! the shell or the program it would start.
+//! The input is a script built in code. A rich-record tape's input can be
+//! replayed too: rs-rich-record reads the tape language
+//! (`rich_record::tape::parse`), and its key, typing, sleep and resize
+//! steps become a [`Script`]'s, as the `timedemo` example does.
 //!
 //! ```
 //! use intuituive::interact::headless::Script;
@@ -32,8 +33,8 @@
 use std::fmt;
 use std::time::Duration;
 
+use rich_interact::Event;
 use rich_interact::headless::{Script, Step};
-use rich_interact::{Event, Key};
 
 use crate::app::App;
 use crate::clock::Instant;
@@ -226,219 +227,5 @@ impl App {
         demo.covered = now;
         let _ = driver.finish();
         demo
-    }
-}
-
-/// The input of a rich-record tape as a [`Script`], with the size it asks
-/// for (`Set Size`, 100x28 when it does not say): `Type` (a key a
-/// character, `Set TypingDelay` apart, 40 ms by default), key steps with
-/// their counts (`Down 3`, `Ctrl+C`), `KeyDown`, `KeyUp` and `Hold`,
-/// `Sleep` and `Resize`. Steps about the shell, the recording or its
-/// output (`Wait`, `Screenshot`, `Exec`, `Output`, other `Set`s) are
-/// skipped: a timedemo replays input only.
-///
-/// ```
-/// use std::time::Duration;
-/// use intuituive::interact::headless::Step;
-/// use intuituive::timedemo::script_from_tape;
-///
-/// let (script, size) = script_from_tape(
-///     "Set Size 80x24\nSet TypingDelay 10ms\nType \"hi\"\nDown 2\nSleep 1s\nScreenshot x\n",
-/// )
-/// .unwrap();
-/// assert_eq!(size, (80, 24));
-/// // Two characters a wait apart, two downs, the sleep.
-/// assert_eq!(script.len(), 6);
-/// assert_eq!(script.steps().nth(5), Some(&Step::Wait(Duration::from_secs(1))));
-/// ```
-///
-/// # Errors
-/// A line it cannot read, with its number.
-pub fn script_from_tape(tape: &str) -> Result<(Script, (u16, u16)), String> {
-    let mut script = Script::new();
-    let mut size = (100, 28);
-    let mut typing = Duration::from_millis(40);
-    for (number, line) in tape.lines().enumerate() {
-        let fail = |why: &str| format!("line {}: {why}: {line:?}", number + 1);
-        let words = words(line).map_err(fail)?;
-        let Some((step, args)) = words.split_first() else {
-            continue;
-        };
-        let arg = |i: usize| args.get(i).map(String::as_str);
-        match step.as_str() {
-            "Set" => match (arg(0), arg(1)) {
-                (Some("Size"), Some(value)) => {
-                    size = parse_size(value).ok_or_else(|| fail("bad size"))?
-                }
-                (Some("TypingDelay"), Some(value)) => {
-                    typing = parse_duration(value).ok_or_else(|| fail("bad duration"))?;
-                }
-                _ => {}
-            },
-            "Type" => {
-                let text = arg(0).ok_or_else(|| fail("nothing to type"))?;
-                for (i, c) in text.chars().enumerate() {
-                    if i > 0 && !typing.is_zero() {
-                        script = script.wait(typing);
-                    }
-                    script = script.event(Event::Key(Key::char(c)));
-                }
-            }
-            "Sleep" => {
-                let wait = arg(0)
-                    .and_then(parse_duration)
-                    .ok_or_else(|| fail("bad duration"))?;
-                script = script.wait(wait);
-            }
-            "Resize" => {
-                let (columns, rows) = arg(0)
-                    .and_then(parse_size)
-                    .ok_or_else(|| fail("bad size"))?;
-                script = script.resize(columns, rows);
-            }
-            "KeyDown" | "KeyUp" | "Hold" => {
-                let key = arg(0)
-                    .and_then(tape_key)
-                    .ok_or_else(|| fail("unknown key"))?;
-                if step != "KeyUp" {
-                    script = script.event(Event::Key(key));
-                }
-                if step == "Hold" {
-                    let wait = arg(1)
-                        .and_then(parse_duration)
-                        .ok_or_else(|| fail("bad duration"))?;
-                    script = script.wait(wait);
-                }
-                if step != "KeyDown" {
-                    script = script.event(Event::KeyUp(key));
-                }
-            }
-            name => {
-                // A key with an optional count; anything else is not input.
-                let Some(key) = tape_key(name) else {
-                    continue;
-                };
-                let count = match arg(0) {
-                    Some(n) => n.parse::<usize>().map_err(|_| fail("bad count"))?,
-                    None => 1,
-                };
-                for _ in 0..count {
-                    script = script.event(Event::Key(key));
-                }
-            }
-        }
-    }
-    Ok((script, size))
-}
-
-/// A tape's key step (`Enter`, `PageDown`, `Ctrl+Shift+Left`, `F5`) as a
-/// key; steps that are not keys (`Wait`, `Screenshot`) are `None`.
-fn tape_key(name: &str) -> Option<Key> {
-    let last = name.rsplit('+').next()?;
-    // Key steps are capitalised; a single character is one only after a
-    // modifier (`Ctrl+C`) or in `KeyDown w`.
-    let named = matches!(
-        last.to_ascii_lowercase().as_str(),
-        "enter"
-            | "tab"
-            | "space"
-            | "backspace"
-            | "escape"
-            | "up"
-            | "down"
-            | "left"
-            | "right"
-            | "home"
-            | "end"
-            | "pageup"
-            | "pagedown"
-            | "delete"
-            | "insert"
-    ) || last.len() > 1 && last.starts_with('F') && last[1..].parse::<u8>().is_ok()
-        || last.chars().count() == 1;
-    if !named {
-        return None;
-    }
-    Key::parse(name)
-}
-
-/// The words of a tape line, a quoted string (in `"` or `'`) as one,
-/// without a trailing `#` comment.
-fn words(line: &str) -> Result<Vec<String>, &'static str> {
-    let mut words = Vec::new();
-    let mut chars = line.trim().chars().peekable();
-    while let Some(&c) = chars.peek() {
-        if c.is_whitespace() {
-            chars.next();
-        } else if c == '#' {
-            break;
-        } else if c == '"' || c == '\'' {
-            chars.next();
-            let mut word = String::new();
-            loop {
-                match chars.next() {
-                    Some(q) if q == c => break,
-                    Some('\\') if c == '"' => match chars.next() {
-                        Some('n') => word.push('\n'),
-                        Some('t') => word.push('\t'),
-                        Some(other) => word.push(other),
-                        None => return Err("unterminated string"),
-                    },
-                    Some(other) => word.push(other),
-                    None => return Err("unterminated string"),
-                }
-            }
-            words.push(word);
-        } else {
-            let mut word = String::new();
-            while let Some(&c) = chars.peek() {
-                if c.is_whitespace() {
-                    break;
-                }
-                word.push(c);
-                chars.next();
-            }
-            words.push(word);
-        }
-    }
-    Ok(words)
-}
-
-/// `500ms` or `2s`.
-fn parse_duration(text: &str) -> Option<Duration> {
-    let (number, scale) = match text.strip_suffix("ms") {
-        Some(ms) => (ms, 0.001),
-        None => (text.strip_suffix('s')?, 1.0),
-    };
-    let value: f64 = number.parse().ok()?;
-    (value.is_finite() && value >= 0.0)
-        .then(|| Duration::try_from_secs_f64(value * scale).ok())
-        .flatten()
-}
-
-/// `80x24`.
-fn parse_size(text: &str) -> Option<(u16, u16)> {
-    let (columns, rows) = text.split_once('x')?;
-    let size = (columns.parse().ok()?, rows.parse().ok()?);
-    (size.0 > 0 && size.1 > 0).then_some(size)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn tape_keys_and_counts() {
-        let (script, size) =
-            script_from_tape("# c\nEnter\nCtrl+C\nPageDown 2\nF5\nWait \"x\"\nKeyUp w\n").unwrap();
-        assert_eq!(size, (100, 28));
-        let keys: Vec<Step> = ["enter", "ctrl+c", "pagedown", "pagedown", "f5"]
-            .iter()
-            .map(|k| Step::Event(Event::Key(Key::parse(k).unwrap())))
-            .chain([Step::Event(Event::KeyUp(Key::char('w')))])
-            .collect();
-        assert_eq!(script.into_iter().collect::<Vec<_>>(), keys);
-        assert!(script_from_tape("Sleep forever").is_err());
-        assert!(script_from_tape("Type \"open").is_err());
     }
 }

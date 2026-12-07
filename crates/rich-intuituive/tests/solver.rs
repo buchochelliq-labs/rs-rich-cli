@@ -178,3 +178,43 @@ fn the_native_solver_is_unchanged() {
     let areas = split(Rect::new(0, 0, 20, 1), Axis::Horizontal, &tracks, flow);
     assert_eq!(areas, [Rect::new(0, 0, 9, 1), Rect::new(10, 0, 9, 1)]);
 }
+
+/// The first row an app shows at `width` columns.
+fn first_row(app: intuituive::App, width: u16) -> String {
+    let mut driver = app.driver(width, 1);
+    driver.settle();
+    driver.screen().plain()[0].trim_end().to_string()
+}
+
+#[test]
+fn cells_lay_out_as_a_hand_made_ratatui_header() {
+    use intuituive::prelude::*;
+    use intuituive::widgets::{cell, cells};
+
+    for width in [40, 61, 80, 117, 160] {
+        let by_hand = App::new(|| {
+            row([
+                cell(|| "oscilloscope::scope-tui".into()).percent(35),
+                cell(|| "live".into()).percent(25),
+                cell(|| "-1.00x+".into()).percent(7),
+                cell(|| "60fps".into()).percent(33),
+            ])
+            .solver(Solver::Ratatui)
+            .gap(1)
+            .fixed(1)
+        });
+        let with_cells = App::new(|| {
+            cells([
+                (35, label("oscilloscope::scope-tui")),
+                (25, label("live")),
+                (7, label("-1.00x+")),
+                (33, text!("60fps")),
+            ])
+        });
+        assert_eq!(
+            first_row(by_hand, width),
+            first_row(with_cells, width),
+            "at {width}"
+        );
+    }
+}

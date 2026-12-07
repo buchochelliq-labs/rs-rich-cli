@@ -8,13 +8,13 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
+use intuituive::Driver;
 use intuituive::interact::{Button, Event, Mouse, MouseKind};
 use intuituive::prelude::*;
 use intuituive::widgets::{
-    Caps, HighlightLayer, ListRow, breadcrumb, cell, cells, key_hints, list_lazy, list_rows, live,
-    seg, status_bar, tabs,
+    Caps, HighlightLayer, ListRow, breadcrumb, key_hints, list_lazy, list_rows, live, seg,
+    status_bar, tabs,
 };
-use intuituive::{Driver, Solver};
 
 fn shown(app: App, width: u16, height: u16) -> Driver {
     let mut driver = app.driver(width, height);
@@ -292,36 +292,6 @@ fn key_hints_follow_the_focus_and_a_pop_up() {
             .bind("s", "save", |_| {})
     });
     assert_eq!(rows(&shown(app, 12, 2))[1], "q quit");
-}
-
-#[test]
-fn cells_lay_out_as_a_hand_made_ratatui_header() {
-    for width in [40, 61, 80, 117, 160] {
-        let by_hand = App::new(|| {
-            row([
-                cell(|| "oscilloscope::scope-tui".into()).percent(35),
-                cell(|| "live".into()).percent(25),
-                cell(|| "-1.00x+".into()).percent(7),
-                cell(|| "60fps".into()).percent(33),
-            ])
-            .solver(Solver::Ratatui)
-            .gap(1)
-            .fixed(1)
-        });
-        let with_cells = App::new(|| {
-            cells([
-                (35, label("oscilloscope::scope-tui")),
-                (25, label("live")),
-                (7, label("-1.00x+")),
-                (33, text!("60fps")),
-            ])
-        });
-        assert_eq!(
-            rows(&shown(by_hand, width, 1)),
-            rows(&shown(with_cells, width, 1)),
-            "at {width}"
-        );
-    }
 }
 
 #[test]

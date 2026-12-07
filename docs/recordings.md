@@ -1204,7 +1204,7 @@ Regenerate everything, or check it as CI does:
 
 ```bash
 cargo build -p rs-rich-cli -p rs-rich-interact -p rs-rich-intuituive -p rs-rich-embed \
-  --features rs-rich-cli/serve,rs-rich-intuituive/files,rs-rich-intuituive/archive,rs-rich-intuituive/watch,rs-rich-intuituive/art,rs-rich-intuituive/pcm,rs-rich-intuituive/viz \
+  --features rs-rich-cli/serve,rs-rich-intuituive/files,rs-rich-intuituive/archive,rs-rich-intuituive/watch,rs-rich-intuituive/art,rs-rich-intuituive/pcm,rs-rich-intuituive/ratatui-layout,rs-rich-intuituive/viz \
   --bins --examples
 cargo build -p rs-rich-ext --example guide_surface
 rich=target/debug/rich

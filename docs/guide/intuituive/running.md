@@ -151,8 +151,10 @@ styles and text, as notcurses counts a render, with the strategy used.
 `App::timedemo` replays input against an app as fast as it can draw, as
 Doom's `-timedemo` does: a `Script` of keys and waits runs on the
 driver's virtual clock, so a minute of timers takes no minute, and each
-frame's times, bytes and counts come back. `timedemo::script_from_tape`
-reads the keys, typing, sleeps and resizes of a rich-record tape.
+frame's times, bytes and counts come back. A rich-record tape's input
+can be replayed too: rs-rich-record reads the tape
+(`rich_record::tape::parse`), and the `timedemo` example turns its keys,
+typing, sleeps and resizes into a `Script`.
 
 ```rust
 use intuituive::interact::headless::Script;

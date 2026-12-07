@@ -441,10 +441,10 @@ impl MeasureCx<'_> {
             .map(|&i| self.main_track(&children[i], axis, rect))
             .collect();
         let (start, total) = main_span(axis, rect);
-        if flow.solver != crate::solver::Solver::Native {
+        if let Some(placed) =
+            crate::solver::placed(start, total, gap, &tracks, flow.solver, flow.justify)
+        {
             // Ratatui's solver places them all, justified as its `Flex`.
-            let placed =
-                crate::solver::split(start, total, gap, &tracks, flow.solver, flow.justify);
             let (across, room) = cross_span(axis, rect);
             let mut areas = vec![Rect::default(); children.len()];
             for ((at, n), &i) in placed.into_iter().zip(&order) {

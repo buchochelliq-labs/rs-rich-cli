@@ -22,9 +22,10 @@ use crate::reactive::Signal;
 use crate::scrollbar::Bar;
 use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEvent, widget};
 
+#[cfg(feature = "ratatui-layout")]
+pub use crate::bars::cells;
 pub use crate::bars::{
-    Caps, StatusSegment, breadcrumb, cells, key_hints, key_hints_with, live, seg, seg_gauge,
-    status_bar,
+    Caps, StatusSegment, breadcrumb, key_hints, key_hints_with, live, seg, seg_gauge, status_bar,
 };
 pub use crate::calendar::{
     CalendarOptions, Date, DateTime, MonthTitle, Time, Weekday, YearOptions, agenda, calendar,
