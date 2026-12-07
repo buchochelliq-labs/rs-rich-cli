@@ -49,6 +49,12 @@ pub enum Decision {
 /// What a diff view calls when the last pending hunk is decided.
 type Done = Rc<dyn Fn(&[Decision], &mut Ctx)>;
 
+/// How a diff view shows a line, when not as it is.
+type Reveal = Rc<dyn Fn(&str) -> Option<String>>;
+
+/// How many columns Left and Right move a diff's lines sideways.
+const SIDE_STEP: usize = 8;
+
 /// The options of a [`diff_view_with`]: its layout, highlighting, context,
 /// and where its decisions go.
 #[derive(Clone)]
@@ -62,6 +68,7 @@ pub struct DiffOptions {
     decisions: Option<Signal<Vec<Decision>>>,
     cursor: Option<Signal<Option<usize>>>,
     on_done: Option<Done>,
+    reveal: Option<Reveal>,
 }
 
 impl Default for DiffOptions {
@@ -80,6 +87,7 @@ impl std::fmt::Debug for DiffOptions {
             .field("line_numbers", &self.line_numbers)
             .field("decisions", &self.decisions.is_some())
             .field("on_done", &self.on_done.is_some())
+            .field("reveal", &self.reveal.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -97,6 +105,7 @@ impl DiffOptions {
             decisions: None,
             cursor: None,
             on_done: None,
+            reveal: None,
         }
     }
 
@@ -154,6 +163,32 @@ impl DiffOptions {
     /// decided (and again whenever a decision changes after that).
     pub fn on_done(mut self, done: impl Fn(&[Decision], &mut Ctx) + 'static) -> DiffOptions {
         self.on_done = Some(Rc::new(done));
+        self
+    }
+
+    /// Show each line as `reveal` returns it, when it returns one: text
+    /// that would hide something (bidirectional controls, zero-width
+    /// characters) spelled out, say as `<U+202E>`. The diff, its hunks and
+    /// [`accepted_text`] stay on the texts as given; a line shown another
+    /// way loses its highlighting and word emphasis.
+    ///
+    /// ```
+    /// use intuituive::prelude::*;
+    /// use intuituive::widgets::{DiffOptions, diff_view_with};
+    ///
+    /// let options = DiffOptions::new().reveal_with(|line| {
+    ///     line.contains('\u{202e}').then(|| line.replace('\u{202e}', "<U+202E>"))
+    /// });
+    /// let app = App::new(move || {
+    ///     let (old, new) = (signal("a\n".to_string()), signal("a\u{202e}b\n".to_string()));
+    ///     diff_view_with(old, new, options.clone())
+    /// });
+    /// let mut driver = app.driver(30, 4);
+    /// driver.settle();
+    /// assert!(driver.screen().plain().join("\n").contains("a<U+202E>b"));
+    /// ```
+    pub fn reveal_with(mut self, reveal: impl Fn(&str) -> Option<String> + 'static) -> DiffOptions {
+        self.reveal = Some(Rc::new(reveal));
         self
     }
 }
@@ -549,6 +584,8 @@ struct DiffWidget {
     /// The cursor at the last draw: a new one is scrolled into view.
     drawn_cursor: Option<Option<usize>>,
     highlight: [Option<Highlight>; 2],
+    /// How many columns of each line's text are scrolled off to the left.
+    left: usize,
 }
 
 /// The styles a view draws in.
@@ -600,8 +637,14 @@ impl Looks {
     }
 }
 
-/// One line of `text` at `width` cells, cropped, padded when `pad`.
+/// One line of `text` at `width` cells, cropped, padded when `pad`. A
+/// line cut short ends in `›`, so nothing past the edge goes unnoticed.
 fn one_line(console: &Console, text: Text, width: usize, pad: bool) -> Vec<Segment> {
+    let mut text = text;
+    if width >= 2 && text.cell_len() > width {
+        text.truncate(width - 1, Some(rich::Overflow::Crop), false);
+        text.append("›", Some(Style::parse("bold").unwrap_or_default().into()));
+    }
     let text = text.no_wrap(true).overflow(rich::Overflow::Crop);
     let options = console.options().update_width(width.max(1));
     console
@@ -730,6 +773,9 @@ impl DiffWidget {
             Side::Old => &model.old[index],
             Side::New => &model.new[index],
         };
+        if let Some(shown) = self.core.options.reveal.as_ref().and_then(|r| r(line)) {
+            return self.shifted(Text::styled(shown, looks.kind(kind).clone()));
+        }
         let mut text = Text::new(line.clone());
         let spans = self.highlight[side as usize].as_ref().and_then(|h| {
             h.lines
@@ -752,7 +798,51 @@ impl DiffWidget {
         for range in emphasis {
             text.stylize(em.clone(), range.start, range.end.min(line.len()));
         }
-        text
+        self.shifted(text)
+    }
+
+    /// `text` with the columns scrolled off to the left taken away, and a
+    /// `‹` in their place.
+    fn shifted(&self, text: Text) -> Text {
+        if self.left == 0 {
+            return text;
+        }
+        let mut cells = 0;
+        let mut cut = text.plain().len();
+        for (at, c) in text.plain().char_indices() {
+            if cells >= self.left {
+                cut = at;
+                break;
+            }
+            cells += rich::cells::cell_len(c.encode_utf8(&mut [0; 4]));
+        }
+        let mut out = Text::new("‹");
+        out.stylize(Style::parse("bold").unwrap_or_default(), 0, "‹".len());
+        out.append_text(&text.slice(cut, text.plain().len()))
+    }
+
+    /// The most cells a line of either text takes.
+    fn widest(&self) -> usize {
+        let model = self.core.model();
+        model
+            .old
+            .iter()
+            .chain(&model.new)
+            .map(|line| rich::cells::cell_len(line))
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// Moves the lines `by` columns sideways, no further than the widest
+    /// line's end.
+    fn shift_by(&mut self, by: isize) -> Used {
+        let widest = self.widest();
+        let to = (self.left as isize + by).clamp(0, widest.saturating_sub(1) as isize) as usize;
+        if to == self.left {
+            return Used::No;
+        }
+        self.left = to;
+        Used::Yes
     }
 
     /// The emphasis of a changed line: against its partner on the other
@@ -1171,6 +1261,10 @@ impl DiffWidget {
             _ if letter('g') => self.scroll_by(-(self.top as isize)),
             KeyCode::End => self.scroll_by(self.max_top() as isize),
             _ if letter('G') => self.scroll_by(self.max_top() as isize),
+            KeyCode::Left => self.shift_by(-(SIDE_STEP as isize)),
+            KeyCode::Right => self.shift_by(SIDE_STEP as isize),
+            _ if letter('h') => self.shift_by(-(SIDE_STEP as isize)),
+            _ if letter('l') => self.shift_by(SIDE_STEP as isize),
             _ => Used::No,
         }
     }
@@ -1213,9 +1307,11 @@ pub fn diff_view(old: Signal<String>, new: Signal<String>) -> Node {
 /// [keymap](crate::App::keymap): `diff.next`, `diff.previous`,
 /// `diff.fold`, `diff.accept`, `diff.reject`, `diff.accept_all` and
 /// `diff.reject_all`. Up, Down, `j`, `k`, PageUp, PageDown,
-/// Home and End scroll, and so does the wheel; a click puts the cursor on
-/// a hunk. Only the rows in view are rendered. [`accepted_text`] applies
-/// the decisions.
+/// Home and End scroll, and so does the wheel; Left, Right, `h` and `l`
+/// move the lines sideways, eight columns at a time, with `‹` where text is
+/// scrolled off. A line cut at the view's edge ends in `›`. A click puts
+/// the cursor on a hunk. Only the rows in view are rendered.
+/// [`accepted_text`] applies the decisions.
 ///
 /// ```
 /// use intuituive::prelude::*;
@@ -1257,6 +1353,7 @@ pub fn diff_view_with(old: Signal<String>, new: Signal<String>, options: DiffOpt
         height: 0,
         drawn_cursor: None,
         highlight: [None, None],
+        left: 0,
     };
     let mut node = Node::from_widget(Box::new(widget), "diff_view").focusable();
     let c = core.clone();
@@ -1358,5 +1455,29 @@ mod tests {
         assert_eq!(rows.last(), Some(&Row::Fold { gap: 1, lines: 8 }));
         let open = build_rows(&model, 2, &BTreeSet::from([0, 1]), false);
         assert_eq!(open.len(), 1 + 19 + 2);
+    }
+
+    /// What is past the edge is marked, and Left and Right bring it in:
+    /// nothing at the end of a long line goes unseen in a review.
+    #[test]
+    fn a_line_past_the_edge_is_marked_and_scrolls_sideways() {
+        use crate::prelude::*;
+        let tail = "PAYLOAD";
+        let app = App::new(move || {
+            let old = signal("a\n".to_string());
+            let new = signal(format!("a{}{tail}\n", " ".repeat(40)));
+            diff_view_with(old, new, DiffOptions::new().line_numbers(false))
+        });
+        let mut driver = app.driver(30, 4);
+        driver.settle();
+        let screen = driver.screen().plain().join("\n");
+        assert!(screen.contains('›'), "{screen}");
+        assert!(!screen.contains(tail), "{screen}");
+        driver.press("right right right right");
+        let screen = driver.screen().plain().join("\n");
+        assert!(screen.contains(tail), "{screen}");
+        assert!(screen.contains('‹'), "{screen}");
+        driver.press("left left left left");
+        assert!(!driver.screen().plain().join("\n").contains('‹'));
     }
 }
