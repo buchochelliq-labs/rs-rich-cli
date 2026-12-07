@@ -150,7 +150,11 @@ does:
 | churn, every cell | **326 µs**, 62 kB | 3,042 µs, 66 kB |
 | a chart redrawn | **81 µs**, 4.2 kB | 463 µs, **3.1 kB** |
 
-The test asserts this bar, and CI runs it. The design, and the ratatui
+The test asserts this bar, and CI runs it, with `tests/paint_bench.rs`
+(the `best` paint strategy within 5% of the best fixed one on every
+scene). The bar is a project commitment, not a SemVer promise: a
+regression past it is a bug, fixed in a patch, and a ratatui bump in the
+dev-dependency moves the baseline, which its pull request says. The design, and the ratatui
 problems it is built to avoid, are in
 [`docs/design/intuituive.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/design/intuituive.md).
 

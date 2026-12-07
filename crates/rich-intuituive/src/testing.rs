@@ -32,6 +32,16 @@
 //!
 //! The screen can be a [`Driver`], a [`Screen`], or the rows
 //! [`App::render_with`](crate::App::render_with) returns.
+//!
+//! What the built-in widgets look like is not promised from one minor to
+//! the next (glyphs, colours, hint text, spacing): a snapshot of one may
+//! need re-blessing on a minor, and such a minor says so in its
+//! CHANGELOG. Within a version the frames are deterministic. Keys,
+//! outputs, roles and layout arithmetic are promised; where a test is
+//! about those, assert on them (a signal, a
+//! [`Ctx::quit_with`](crate::Ctx::quit_with) value, a row's text) rather
+//! than on a whole screen. Count on the screen, not on how many times a
+//! node draws.
 //! [`assert_snapshot`] compares any text with any file.
 
 use std::path::Path;

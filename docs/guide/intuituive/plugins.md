@@ -387,7 +387,11 @@ App::new(|| {
   `refresh()`. `.watch()` follows the disk (`watch` feature); `.sniff()`
   types each file by its first bytes on a worker thread, so a PNG named
   `.txt` still gets the image colour. `git_status(model)` loads `git
-  status` beside it.
+  status` beside it; it is opt-in, as git reads the repository's own
+  configuration (a clean filter in its `.gitattributes` can run), so an
+  app that browses directories it did not make leaves it off or makes it
+  a setting. A directory lists at most 100,000 entries
+  (`model.limit` sets another); `model.more()` counts the rest.
 - **A file list:** `file_list(model, cursor, FileListOptions::new()
   .icons(true).linemode(mode).find(query).git(status).markers(..))` is a
   lazy list of rows as Yazi draws them: the type's colour across the row
@@ -409,7 +413,8 @@ App::new(|| {
   `file`) instead of a hex dump. `Previewer::command("application/pdf",
   &["pdftoppm", "-png", "-singlefile", "-f", "1", "-l", "1", "%s"])` runs
   an external previewer, as Yazi's `pdftoppm` and `ffmpegthumbnailer`
-  (`video/*` with `-o %o`): output that is an image is shown as one
+  (`video/*` with `-o %o`; its output, at most 16 MiB, goes in a
+  directory of the process's own): output that is an image is shown as one
   (with `art`), anything else as text; `%s` is the path, `%o` a file to
   write to, `%w` the pane's width.
 - **Opening:** `open_with(cx, &opener, paths, |cx| ..)` runs one of
@@ -474,7 +479,8 @@ App::new(|| {
   re-exported.
 - **The trash everywhere:** `Op::Trash` uses `files::trash::send`:
   the FreeDesktop trash on Linux and the BSDs, the Finder's on macOS, the
-  Recycle Bin on Windows.
+  Recycle Bin on Windows (on a drive that has one: elsewhere it refuses,
+  rather than letting the shell delete for good).
 
 Image previews draw in pixels with the `art` feature's `Pixels` and
 `image_graphics` (see [Images](#images-art)).
@@ -659,7 +665,9 @@ one on another mount to that mount's `.Trash/$uid` or `.Trash-$uid`, so
 nothing is copied across devices. On macOS and Windows, whose bins the
 Finder and the shell keep, `put` and `list` return an `Unsupported` error
 that says so. `Trash::at(dir)` is a trash directory you name, anywhere
-(the tests use one).
+(the tests use one). A mount's trash was written by whoever prepared the
+drive: an item whose path is absolute or climbs out of the mount is not
+listed, and `restore` never replaces a file that took its place.
 
 ### Git status
 
@@ -670,7 +678,10 @@ outside a work tree. `status.of(path)` says what happened to a path:
 `Conflicted`; a directory takes the greatest change inside it, and a file
 in an untracked or ignored directory takes the directory's. `letter()`,
 `glyph()` and `style()` are the sign and colour Yazi's git plugin shows.
-`parse_porcelain(root, bytes)` reads output taken some other way.
+`parse_porcelain(root, bytes)` reads output taken some other way. git
+runs with `core.fsmonitor` off, so no monitor the repository names is
+started; a clean filter its `.gitattributes` picks can still run, as in a
+shell.
 
 ### Archives
 
@@ -687,7 +698,10 @@ let done = extract(path, &default_dest(path))?; // `docs.tar.gz` → `docs/`
 Extraction is careful with what an archive says: an entry that is absolute
 or climbs out with `..` is refused, links are not made, nothing is
 overwritten and set-id bits are dropped; `done.skipped` lists what was
-left out and why. `extract_with` reports progress and can be cancelled,
+left out and why. It is bounded: 4 GiB and 1,000,000 entries by default,
+checked while it writes (`extract_with_options` and `ExtractOptions` set
+others), and a preview lists an archive's first 1,000 entries
+(`entries_up_to`). `extract_with` reports progress and can be cancelled,
 as `file_ops::run` does. Tar is read by the module itself (ustar, GNU long
 names, pax paths).
 
