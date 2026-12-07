@@ -405,6 +405,7 @@ impl<T: Clone + 'static> Resource<T> {
 ///         Load::Loading => "loading…".into(),
 ///         Load::Ready(name) => format!("Hello, {name}"),
 ///         Load::Failed(error) => format!("[red]{error}"),
+///         _ => String::new(),
 ///     })
 ///     .on_key("q", |cx| cx.quit())
 /// })

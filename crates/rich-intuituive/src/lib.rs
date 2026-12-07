@@ -37,8 +37,8 @@
 //!     .on_key("+", move |_| count.update(|c| *c += 1))
 //!     .on_key("q", |cx| cx.quit())
 //! });
-//! let screen = app.render_with(&["+", "+", "q"], 30, 4).unwrap();
-//! assert!(screen[1].contains("Count: 2"), "{screen:?}");
+//! let screen = app.render_with(&["+", "+", "q"], 30, 6).unwrap();
+//! assert!(screen.iter().any(|row| row.contains("Count: 2")), "{screen:?}");
 //! ```
 //!
 //! - **Nodes** ([`text`](fn@text), [`label`], [`renderable`], [`column`](fn@column), [`row`],

@@ -475,7 +475,7 @@ impl Capture {
     ///     watch(move || status.get(), |status, cx| match status {
     ///         FeedState::Stalled(_) => cx.fail("no audio for 5 s"),
     ///         FeedState::Failed(why) => cx.fail(why),
-    ///         FeedState::Running | FeedState::Ended => {}
+    ///         _ => {}
     ///     });
     ///     text(move || format!("{:?}", samples.with(|f| f.as_ref().map(|f| f.number))))
     /// })

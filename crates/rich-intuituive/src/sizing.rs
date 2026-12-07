@@ -712,7 +712,7 @@ pub fn split(rect: Rect, axis: Axis, tracks: &[Track], flow: StackLayout) -> Vec
 /// use intuituive::screen::Rect;
 /// use intuituive::{Justify, Size, StackLayout};
 ///
-/// let flow = StackLayout { justify: Justify::Center, ..StackLayout::default() };
+/// let flow = StackLayout::default().justify(Justify::Center);
 /// let tracks = [Track::new(Size::Fixed(4)), Track::new(Size::Fixed(4))];
 /// let (areas, spacers) = split_with_spacers(Rect::new(0, 0, 20, 1), Axis::Horizontal, &tracks, flow);
 /// assert_eq!(areas, [Rect::new(6, 0, 4, 1), Rect::new(10, 0, 4, 1)]);
