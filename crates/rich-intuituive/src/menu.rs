@@ -116,7 +116,9 @@ impl MenuItem {
 #[derive(Clone)]
 #[non_exhaustive]
 pub struct Menu {
+    /// The menu's title in the bar.
     pub title: String,
+    /// Its items.
     pub items: Vec<MenuItem>,
 }
 
@@ -127,6 +129,7 @@ impl std::fmt::Debug for Menu {
 }
 
 impl Menu {
+    /// A menu titled `title` holding `items`.
     pub fn new(title: &str, items: Vec<MenuItem>) -> Menu {
         Menu {
             title: title.to_string(),

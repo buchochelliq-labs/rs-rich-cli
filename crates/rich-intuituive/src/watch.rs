@@ -42,7 +42,9 @@ pub enum ChangeKind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct PathChange {
+    /// The path.
     pub path: PathBuf,
+    /// What happened to it last.
     pub kind: ChangeKind,
 }
 
@@ -52,6 +54,7 @@ pub struct PathChange {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct PathEvent {
+    /// Each path changed, once.
     pub changes: Vec<PathChange>,
 }
 
@@ -90,6 +93,7 @@ impl Default for WatchOptions {
 }
 
 impl WatchOptions {
+    /// The default: the path and its direct entries.
     pub fn new() -> WatchOptions {
         WatchOptions::default()
     }

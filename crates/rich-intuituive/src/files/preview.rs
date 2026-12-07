@@ -39,7 +39,12 @@ pub enum Preview {
     Archive(Vec<Vec<Segment>>),
     /// An image file, and what it is (shown when it is not drawn: without
     /// the `art` feature).
-    Image { path: PathBuf, note: String },
+    Image {
+        /// The image file.
+        path: PathBuf,
+        /// What it is, in markup.
+        note: String,
+    },
     /// A line about the file (an error, say), in markup.
     Note(String),
 }
@@ -766,6 +771,7 @@ impl std::fmt::Debug for PreviewOptions {
 }
 
 impl PreviewOptions {
+    /// The default options.
     pub fn new() -> PreviewOptions {
         PreviewOptions::default()
     }

@@ -20,7 +20,9 @@ use crate::widgets::{cell_line, over};
 #[must_use = "builder methods return a new value; it does nothing until it is used"]
 #[non_exhaustive]
 pub struct TreeItem {
+    /// What it shows: console markup.
     pub label: String,
+    /// Its children.
     pub children: Vec<TreeItem>,
     /// What names it in a [`tree_keyed`] (a path, an id); empty for none.
     pub key: String,
@@ -885,8 +887,11 @@ mod tests {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct LazyItem {
+    /// What its children are loaded by.
     pub key: String,
+    /// What it shows: console markup.
     pub label: String,
+    /// Whether it has children to load.
     pub has_children: bool,
 }
 

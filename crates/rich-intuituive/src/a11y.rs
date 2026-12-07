@@ -26,21 +26,37 @@ pub enum Role {
     Group,
     /// A titled part of the screen: a panel.
     Region,
+    /// Text: a label, a paragraph.
     Text,
+    /// Something to press.
     Button,
+    /// A list of items.
     List,
+    /// An item of a list.
     ListItem,
+    /// A table.
     Table,
+    /// A row of a table.
     Row,
+    /// A cell of a table.
     Cell,
+    /// A tree.
     Tree,
+    /// An item of a tree.
     TreeItem,
+    /// A tab.
     Tab,
+    /// A row of tabs.
     TabList,
+    /// A dialog: a modal, a confirmation.
     Dialog,
+    /// A menu.
     Menu,
+    /// A bar of menus.
     MenuBar,
+    /// An item of a menu.
     MenuItem,
+    /// Text to edit: an input, a text area.
     TextBox,
     /// A region whose changes are announced: [`live`](crate::Node::live).
     Status,
@@ -265,7 +281,7 @@ pub struct AccessNode {
 impl AccessNode {
     /// A node of `role` named `name`, at the root, with no value, state or
     /// place: what a renderer's tests start from (an app's tree comes from
-    /// [`Driver::access_tree`](crate::Driver::access_tree)).
+    /// [`Driver::accessibility`](crate::Driver::accessibility)).
     ///
     /// ```
     /// use intuituive::a11y::{AccessNode, AccessState, Role};
@@ -405,6 +421,7 @@ impl AccessNode {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Announcement {
+    /// What to say.
     pub text: String,
     /// Say it now, interrupting (a dialog, an error), rather than when the
     /// reader is idle.
@@ -418,6 +435,7 @@ pub struct Announcement {
 /// Open: implement it for types of your own. A method added in a
 /// minor comes with a default body.
 pub trait Announcer {
+    /// Say `announcement`.
     fn announce(&mut self, announcement: &Announcement);
 }
 
@@ -469,7 +487,7 @@ pub(crate) fn screen_text(screen: &Screen, rect: Rect, hidden: &[Rect]) -> Strin
 /// when set (`0`/`false` or `1`/`true`), else not when rs-rich's
 /// `RICH_A11Y` asks for `reduced-motion`, `no-animation` or
 /// `screen-reader`, or `NO_COLOR` is set. Animations that honour it
-/// ([`banner::BannerPlay`](crate::banner::BannerPlay)) hold their still final frame
+/// (`banner::BannerPlay`, with `art`) hold their still final frame
 /// instead; text mode ([`text_mode`]) holds them still too.
 /// [`set_motion`] overrides it for the process.
 pub fn motion_allowed() -> bool {

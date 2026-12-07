@@ -313,12 +313,14 @@ fn block_on<F: Future>(future: F) -> F::Output {
 pub enum Load<T> {
     /// Not arrived yet.
     Loading,
+    /// Loaded.
     Ready(T),
     /// The fetch failed, with its error.
     Failed(String),
 }
 
 impl<T> Load<T> {
+    /// Whether it is loading.
     pub fn is_loading(&self) -> bool {
         matches!(self, Load::Loading)
     }

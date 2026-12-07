@@ -442,8 +442,11 @@ impl Widget for ButtonWidget {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum CheckState {
     #[default]
+    /// Not checked.
     Off,
+    /// Checked.
     On,
+    /// Partly checked: some of its children are.
     Mixed,
 }
 

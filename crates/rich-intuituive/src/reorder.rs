@@ -18,7 +18,9 @@ use crate::widget::{EventCx, MeasureCx, Used, Widget, WidgetEvent};
 /// and those between shift a place towards `from`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Move {
+    /// The item's place before the move.
     pub from: usize,
+    /// The item's place after it.
     pub to: usize,
 }
 

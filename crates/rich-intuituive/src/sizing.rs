@@ -39,6 +39,15 @@ pub fn adaptive_columns(available: u16, min_track: u16, gap: u16, max_tracks: us
 /// How much of its parent's axis a child takes.
 ///
 /// More kinds may come: match with a wildcard arm.
+///
+/// ```
+/// use intuituive::prelude::*;
+///
+/// let app = App::new(|| row([label("a").fixed(3), label("b").flex(1), label("c").percent(20)]));
+/// let mut driver = app.driver(20, 1);
+/// driver.settle();
+/// assert_eq!(driver.screen().plain()[0], "a  b            c   ");
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Size {
@@ -167,11 +176,17 @@ pub enum Justify {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum AlignContent {
+    /// At the start.
     Start,
+    /// In the middle.
     Center,
+    /// At the end.
     End,
+    /// Spread out, the first and last at the edges.
     SpaceBetween,
+    /// Spread out, half a gap at the edges.
     SpaceAround,
+    /// Spread out, a whole gap at the edges.
     SpaceEvenly,
     /// The lines grow to share the room: the default.
     #[default]
@@ -754,7 +769,9 @@ pub fn split_with_spacers(
 /// and the tile the rest share, with how many weights it holds.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Squarified {
+    /// A tile for each weight, in the order given.
     pub tiles: Vec<Rect>,
+    /// The tile the rest share, and how many weights it holds.
     pub rest: Option<(Rect, usize)>,
 }
 

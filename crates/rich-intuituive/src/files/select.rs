@@ -85,6 +85,7 @@ pub fn selection(miller: Miller) -> MultiSelect<PathBuf> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Yank {
+    /// The paths yanked.
     pub paths: Vec<PathBuf>,
     /// Moved, not copied, when pasted.
     pub cut: bool,

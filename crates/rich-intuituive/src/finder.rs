@@ -27,6 +27,7 @@ const EVERY: Duration = Duration::from_millis(50);
 /// so far, and whether it is still going.
 #[non_exhaustive]
 pub struct Finder<T: 'static> {
+    /// What is typed in the finder.
     pub query: Signal<String>,
     /// The items found, in the order found.
     pub found: Signal<Vec<T>>,

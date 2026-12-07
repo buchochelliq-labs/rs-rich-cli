@@ -18,7 +18,7 @@ use crate::task::Latest;
 /// at whether the capture has stopped.
 const POLL: Duration = Duration::from_millis(100);
 
-/// A running capture, from [`open`](super::open) (a sound card, with the
+/// A running capture, from `open` (a sound card, with the
 /// `audio` feature) or [`simulated`](Capture::simulated). Clones are the
 /// same capture. It captures until [`stop`](Self::stop) is called or,
 /// once its signals are in an app, until the app ends; a capture never put
@@ -416,7 +416,7 @@ impl Capture {
     /// How long without a buffer before the [`status`](Self::status) is
     /// `Stalled` (`None`: never, as a source that blocks with no timeout),
     /// for a capture whose signals are not yet taken (a device's is set by
-    /// [`AudioOptions::stall_after`](super::AudioOptions::stall_after) when
+    /// `AudioOptions::stall_after` when
     /// the `audio` feature is on). At least a millisecond.
     #[must_use]
     pub fn stall_after(self, quiet: impl Into<Option<Duration>>) -> Capture {
@@ -505,6 +505,7 @@ impl Capture {
 
     /// Send ALSA's messages to `log` from now on, the ones already kept
     /// first (see [`messages`](super::messages)).
+    #[cfg_attr(docsrs, doc(cfg(feature = "audio")))]
     #[cfg(feature = "audio")]
     pub fn log(&self, log: Log) {
         *lock(&self.shared.log) = Some(log);

@@ -269,7 +269,7 @@ pub fn report_dir() -> std::path::PathBuf {
     target.join("intuituive-snapshots")
 }
 
-/// Compare a screen's [styled](styled) rows with `<dir>/<name>.styled.txt`
+/// Compare a screen's [styled] rows with `<dir>/<name>.styled.txt`
 /// and keep its SVG picture beside it, `<dir>/<name>.svg`, for review.
 /// Pass or fail comes from the styled text alone, since an SVG's bytes
 /// change with fonts and versions. When it differs, the error names an

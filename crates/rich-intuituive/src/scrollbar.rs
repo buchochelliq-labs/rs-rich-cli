@@ -27,9 +27,13 @@ use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEven
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Side {
     #[default]
+    /// On the right (the default for a vertical bar).
     Right,
+    /// On the left.
     Left,
+    /// At the bottom (the default for a horizontal bar).
     Bottom,
+    /// At the top.
     Top,
 }
 
@@ -61,9 +65,13 @@ pub enum Show {
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ScrollbarSymbols {
+    /// The track the thumb moves along.
     pub track: &'static str,
+    /// The thumb.
     pub thumb: &'static str,
+    /// The arrow at the start.
     pub begin: &'static str,
+    /// The arrow at the end.
     pub end: &'static str,
 }
 

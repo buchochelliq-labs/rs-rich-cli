@@ -300,6 +300,7 @@ pub struct CommandLineOptions {
 }
 
 impl CommandLineOptions {
+    /// The default options.
     pub fn new() -> CommandLineOptions {
         CommandLineOptions::default()
     }

@@ -49,7 +49,9 @@ type Run = Arc<dyn Fn(&mut Ctx) + Send + Sync>;
 #[derive(Clone)]
 #[non_exhaustive]
 pub struct Hit {
+    /// What identifies it: what the provider is told when it is chosen.
     pub id: String,
+    /// What it says: console markup.
     pub label: String,
     /// A line of help, shown dim after the label.
     pub help: String,
@@ -107,12 +109,14 @@ impl Hit {
     }
 
     #[must_use]
+    /// A line of help shown under it.
     pub fn help(mut self, help: impl Into<String>) -> Hit {
         self.help = help.into();
         self
     }
 
     #[must_use]
+    /// The group it is listed under.
     pub fn group(mut self, group: impl Into<String>) -> Hit {
         self.group = group.into();
         self
@@ -129,12 +133,14 @@ impl Hit {
     }
 
     #[must_use]
+    /// Listed greyed, saying `reason`, and not run.
     pub fn unavailable(mut self, reason: impl Into<String>) -> Hit {
         self.unavailable = Some(reason.into());
         self
     }
 
     #[must_use]
+    /// Its score: higher is listed first.
     pub fn score(mut self, score: i64) -> Hit {
         self.score = score;
         self

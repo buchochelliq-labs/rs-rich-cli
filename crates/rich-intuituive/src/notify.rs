@@ -21,8 +21,11 @@ use crate::screen::{Rect, Screen};
 #[non_exhaustive]
 pub enum Level {
     #[default]
+    /// For information (the default).
     Info,
+    /// A warning.
     Warn,
+    /// An error.
     Error,
     /// Something finished well (Textual has no such severity; Toad's
     /// and most toolkits' toasts do).
@@ -81,10 +84,14 @@ impl Level {
 /// exhaustive.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Corner {
+    /// The top left corner.
     TopLeft,
+    /// The top right corner.
     TopRight,
+    /// The bottom left corner.
     BottomLeft,
     #[default]
+    /// The bottom right corner (the default).
     BottomRight,
 }
 

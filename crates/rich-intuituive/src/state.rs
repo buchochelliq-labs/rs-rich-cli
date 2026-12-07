@@ -231,8 +231,11 @@ impl Drop for Lock {
 /// last, in seconds since 1970.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Visit {
+    /// The key.
     pub key: String,
+    /// How often it was used, aged.
     pub rank: f64,
+    /// When it was last used, in seconds since 1970.
     pub last: u64,
 }
 

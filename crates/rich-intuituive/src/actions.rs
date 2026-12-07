@@ -27,13 +27,18 @@ use crate::reactive::untracked;
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Action {
+    /// What identifies it: what `run` is called with.
     pub id: String,
+    /// What it says: console markup.
     pub label: String,
+    /// The keys shown as its shortcut.
     pub keys: Vec<Key>,
+    /// Why it cannot run now, when it cannot.
     pub unavailable: Option<String>,
 }
 
 impl Action {
+    /// An action `id` saying `label`, with no keys, that can run.
     pub fn new(id: impl Into<String>, label: impl Into<String>) -> Action {
         Action {
             id: id.into(),

@@ -74,9 +74,13 @@ pub fn has_focus(id: NodeId) -> bool {
 /// exhaustive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Direction {
+    /// To the left.
     Left,
+    /// To the right.
     Right,
+    /// Up.
     Up,
+    /// Down.
     Down,
 }
 

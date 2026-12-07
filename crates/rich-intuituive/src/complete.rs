@@ -21,8 +21,11 @@ use crate::text_area::TextArea;
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Completion {
+    /// The bytes of what is typed it replaces.
     pub replace: Range<usize>,
+    /// What it puts there.
     pub text: String,
+    /// What the pop-up shows beside it.
     pub detail: Option<String>,
 }
 

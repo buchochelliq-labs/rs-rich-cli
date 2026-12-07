@@ -44,6 +44,7 @@ impl FeedState {
 /// Open: implement it for types of your own. A method added in a
 /// minor comes with a default body.
 pub trait FeedEnd: Send + 'static {
+    /// What the end means for the feed.
     fn state(self) -> FeedState;
 }
 

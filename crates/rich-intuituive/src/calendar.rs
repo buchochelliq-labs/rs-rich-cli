@@ -24,12 +24,19 @@ use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEven
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Weekday {
     #[default]
+    /// Monday.
     Monday,
+    /// Tuesday.
     Tuesday,
+    /// Wednesday.
     Wednesday,
+    /// Thursday.
     Thursday,
+    /// Friday.
     Friday,
+    /// Saturday.
     Saturday,
+    /// Sunday.
     Sunday,
 }
 
@@ -101,8 +108,11 @@ type Styler = Rc<dyn Fn(Date) -> Option<String>>;
 #[must_use = "options do nothing until they are passed to what takes them"]
 #[non_exhaustive]
 pub struct CalendarOptions {
+    /// The day marked as today; `None` marks none.
     pub today: Option<Date>,
+    /// The first day that may be chosen.
     pub min: Option<Date>,
+    /// The last day that may be chosen.
     pub max: Option<Date>,
     pub(crate) events: Vec<(Date, String)>,
     pub(crate) styler: Option<Styler>,
@@ -162,6 +172,7 @@ impl PartialEq for CalendarOptions {
 }
 
 impl CalendarOptions {
+    /// The default: no today, no bounds.
     pub fn new() -> CalendarOptions {
         CalendarOptions::default()
     }

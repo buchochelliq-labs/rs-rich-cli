@@ -15,8 +15,11 @@ use crate::widgets::{Column, TableOptions, table_with};
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct TreeRow<K> {
+    /// What identifies it.
     pub key: K,
+    /// Its cells, the first in the tree column.
     pub cells: Vec<String>,
+    /// Its children.
     pub children: Vec<TreeRow<K>>,
 }
 
@@ -68,6 +71,7 @@ impl Default for TreeTableOptions {
 }
 
 impl TreeTableOptions {
+    /// The default options.
     pub fn new() -> TreeTableOptions {
         TreeTableOptions::default()
     }
@@ -118,13 +122,17 @@ impl TreeTableOptions {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ShownRow<K> {
+    /// What identifies it.
     pub key: K,
+    /// Its parent's key, at the top level `None`.
     pub parent: Option<K>,
     /// 0 for a row at the top level.
     pub depth: usize,
     /// It has children, and they are shown.
     pub parent_of: bool,
+    /// It has children and they are shown.
     pub open: bool,
+    /// Its cells, with the guides and the marker in the tree column.
     pub cells: Vec<String>,
 }
 

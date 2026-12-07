@@ -40,6 +40,7 @@ pub enum Linemode {
 #[non_exhaustive]
 pub enum Marker {
     #[default]
+    /// No mark (the default).
     None,
     /// Selected (Space).
     Selected,

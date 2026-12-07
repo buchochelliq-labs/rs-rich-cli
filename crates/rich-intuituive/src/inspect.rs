@@ -126,6 +126,7 @@ pub struct TraceEntry {
     pub frame: u64,
     /// The app's clock when it happened.
     pub at: Duration,
+    /// What kind of event it is.
     pub kind: TraceKind,
     /// What happened, as the trace shows it: `key ctrl+s → editor on_key`.
     /// Nodes are named by their [name](crate::Node::name), else by their
@@ -138,6 +139,7 @@ pub struct TraceEntry {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct NodeTiming {
+    /// The node's id.
     pub id: NodeId,
     /// Its name, else its builder and id (`text#7`); `#7` once it has left
     /// the tree.

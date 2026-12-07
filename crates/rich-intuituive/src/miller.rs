@@ -90,6 +90,7 @@ pub struct Miller<S: MillerSource> {
     pub hovered: Memo<Option<String>>,
     /// The first row in view of the current column, and of the parent.
     pub first: Signal<usize>,
+    /// The parent column's first row in view.
     pub parent_first: Signal<usize>,
     /// The item last hovered in each level visited.
     remember: Signal<HashMap<S::Key, String>>,

@@ -54,7 +54,11 @@ pub enum LinkKind {
     /// A symbolic link to the file: to its absolute path (Yazi's `-`), or
     /// with `relative`, to its path from the link's directory (`_`), so the
     /// two can move together.
-    Symbolic { relative: bool },
+    Symbolic {
+        /// The link's target is the path from the link's directory, not
+        /// the absolute path.
+        relative: bool,
+    },
     /// A hard link (Yazi's Ctrl+-): another name for the same file. A
     /// directory is made again with hard links to the files in it, as
     /// directories cannot be hard linked; a symbolic link is copied as a
@@ -69,15 +73,21 @@ pub enum Op {
     /// Copy each of `from` into the directory `into`: files, links as
     /// links, directories with everything in them.
     Copy {
+        /// The paths to copy.
         from: Vec<PathBuf>,
+        /// The directory they go into.
         into: PathBuf,
+        /// What to do with a name that is taken.
         conflict: Conflict,
     },
     /// Move each of `from` into `into`: a rename where it can be, else a
     /// copy and a delete (across file systems).
     Move {
+        /// The paths to move.
         from: Vec<PathBuf>,
+        /// The directory they go into.
         into: PathBuf,
+        /// What to do with a name that is taken.
         conflict: Conflict,
     },
     /// Delete for good: a link itself (never what it points to), a file,
@@ -90,9 +100,13 @@ pub enum Op {
     /// as `kind` says (Yazi's `-`, `_` and Ctrl+- on the files yanked). A
     /// name that is taken is treated as `conflict` says.
     Link {
+        /// The paths to link to.
         from: Vec<PathBuf>,
+        /// The directory the links go into.
         into: PathBuf,
+        /// What kind of link.
         kind: LinkKind,
+        /// What to do with a name that is taken.
         conflict: Conflict,
     },
 }
@@ -145,9 +159,11 @@ impl Op {
 pub struct Progress {
     /// Bytes copied (copies and moves across file systems).
     pub bytes: u64,
+    /// Bytes to copy in all.
     pub total_bytes: u64,
     /// Files, links and directories done.
     pub items: usize,
+    /// Files, links and directories in all.
     pub total_items: usize,
     /// What it is working on.
     pub current: Option<PathBuf>,

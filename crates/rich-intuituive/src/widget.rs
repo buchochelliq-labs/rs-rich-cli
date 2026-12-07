@@ -74,7 +74,9 @@ use crate::sizing::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Used {
+    /// It used the event: it goes no further.
     Yes,
+    /// It did not: the event goes on.
     No,
 }
 
@@ -101,7 +103,12 @@ pub enum WidgetEvent {
     /// left (`false`).
     Hover(bool),
     /// It was laid out at a new size (after its first layout).
-    Resize { width: u16, height: u16 },
+    Resize {
+        /// The new width, in cells.
+        width: u16,
+        /// The new height, in cells.
+        height: u16,
+    },
     /// A key on its way to the focused node inside this widget, offered
     /// first, outermost widget first; using it stops it there. Only to
     /// widgets whose [`previews_keys`](Widget::previews_keys) is true.
@@ -971,6 +978,7 @@ impl EventCx<'_> {
         self.capture = Some(true);
     }
 
+    /// Stop capturing the mouse.
     pub fn release_mouse(&mut self) {
         self.capture = Some(false);
     }
@@ -1007,10 +1015,12 @@ impl<'a> std::fmt::Debug for Canvas<'a> {
 }
 
 impl Canvas<'_> {
+    /// Its width, in cells.
     pub fn width(&self) -> u16 {
         self.rect.width
     }
 
+    /// Its height, in cells.
     pub fn height(&self) -> u16 {
         self.rect.height
     }

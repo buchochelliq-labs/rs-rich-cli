@@ -498,10 +498,12 @@ pub struct PickOptions {
     /// Where it goes from its origin and its size; `None` sizes it to the
     /// items and the title.
     pub offset: Option<Offset>,
+    /// A style or theme style name for the title.
     pub title_style: Option<String>,
 }
 
 impl PickOptions {
+    /// The default: sized to the items and the title.
     pub fn new() -> PickOptions {
         PickOptions::default()
     }

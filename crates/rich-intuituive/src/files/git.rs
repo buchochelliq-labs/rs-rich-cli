@@ -90,7 +90,9 @@ impl Change {
 /// (`Y`), as `git status --porcelain` writes them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct FileStatus {
+    /// The status in the index: git's first status letter (`M`, `A`, `?`, ` `).
     pub index: char,
+    /// The status in the work tree: git's second status letter.
     pub worktree: char,
 }
 

@@ -73,6 +73,7 @@ impl<T: Send + 'static> JobOutcome for Result<T, String> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum JobState {
+    /// Still working.
     Running,
     /// Ended with these errors (a job that ends cleanly, or is cancelled,
     /// leaves the list).
@@ -83,10 +84,13 @@ pub enum JobState {
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct Job<P> {
+    /// Its id in the list.
     pub id: u64,
     /// What it does: `Copy 3 items to docs`.
     pub title: String,
+    /// How far it has got.
     pub progress: P,
+    /// Running, or failed.
     pub state: JobState,
     cancel: CancelToken,
 }

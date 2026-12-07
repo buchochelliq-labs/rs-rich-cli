@@ -398,26 +398,31 @@ impl Palette {
         }
     }
 
+    /// This palette with `color` as its secondary colour.
     pub fn secondary(mut self, color: Color) -> Palette {
         self.secondary = Some(color);
         self
     }
 
+    /// This palette with `color` as its warning colour.
     pub fn warning(mut self, color: Color) -> Palette {
         self.warning = Some(color);
         self
     }
 
+    /// This palette with `color` as its error colour.
     pub fn error(mut self, color: Color) -> Palette {
         self.error = Some(color);
         self
     }
 
+    /// This palette with `color` as its success colour.
     pub fn success(mut self, color: Color) -> Palette {
         self.success = Some(color);
         self
     }
 
+    /// This palette with `color` as its accent colour.
     pub fn accent(mut self, color: Color) -> Palette {
         self.accent = Some(color);
         self

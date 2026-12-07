@@ -151,6 +151,7 @@ impl Search {
         self.query.get_untracked()
     }
 
+    /// What kind of search it is.
     pub fn kind(&self) -> SearchKind {
         self.kind
     }

@@ -20,34 +20,35 @@
 //!   [`fail`](Capture::fail), so what an app does on a stall or a failure
 //!   is tested in any build.
 //!
-//! Behind the off-by-default `audio` feature, on
+//! Behind the off-by-default `audio` feature (not built on docs.rs, which
+//! has no ALSA headers, so its items are named here by hand), on
 //! [cpal](https://docs.rs/cpal) (ALSA on Linux, CoreAudio on macOS, WASAPI
 //! on Windows; building it on Linux needs ALSA's headers,
 //! `libasound2-dev` or `alsa-lib-devel`):
 //!
-//! - [`input`] opens a device and returns a `Signal<Option<Frame>>`: `None`
+//! - `input` opens a device and returns a `Signal<Option<Frame>>`: `None`
 //!   until the first buffer, then the newest, numbered, so two equal
 //!   buffers (digital silence) are still two frames. It has the shape of
 //!   [`latest`](crate::latest)'s signal, so a sound card and a reader
 //!   thread are one kind of source. The app always gets the newest buffer:
 //!   one that arrives while the last is still waiting for the app's thread
 //!   replaces it, so a slow frame drops buffers instead of falling behind.
-//! - [`open`] does the same before an app exists, so a missing device
+//! - `open` does the same before an app exists, so a missing device
 //!   fails before the terminal is taken, and gives a [`Capture`] with a
 //!   [`status`](Capture::status) signal (the core's
 //!   [`FeedState`](crate::FeedState): running, stalled since a time on the
 //!   app's clock, failed, or ended once stopped) to end the app on.
-//! - [`devices`] lists the inputs by [`Device`] (an id to open, a name to
-//!   show), [`Device::configs`] what each can do, and [`picker`] is a list
+//! - `devices` lists the inputs by `Device` (an id to open, a name to
+//!   show), `Device::configs` what each can do, and `picker` is a list
 //!   to choose one in the app.
 //! - ALSA's complaints on stderr (`ALSA lib conf.c: …`) are kept off the
-//!   screen while devices are listed and opened; [`messages`] has them,
-//!   and [`Capture::log`] sends them to a [`Log`](crate::log::Log).
+//!   screen while devices are listed and opened; `messages` has them,
+//!   and `Capture::log` sends them to a [`Log`](crate::log::Log).
 //!
 //! The `pulse` feature adds PulseAudio (and PipeWire's PulseAudio server)
-//! as [`Host::Pulse`], through cpal's own client, which needs no system
+//! as `Host::Pulse`, through cpal's own client, which needs no system
 //! library: every source is listed, a sink's monitor among them, and
-//! [`AudioOptions::latency`] sets the server's buffer. The `wav` feature
+//! `AudioOptions::latency` sets the server's buffer. The `wav` feature
 //! adds [`wav`] (WAV files in) and [`wav_writer`] and [`record`] (out),
 //! through hound.
 //!
@@ -93,21 +94,25 @@ mod source;
 #[cfg(feature = "wav")]
 mod wav;
 
+#[cfg_attr(docsrs, doc(cfg(feature = "audio")))]
 #[cfg(feature = "audio")]
 pub use capture::{
     AudioOptions, Device, DeviceConfig, Host, devices, devices_on, input, messages, open,
 };
 pub use live::Capture;
 pub use mixer::{Mixer, Voice};
+#[cfg_attr(docsrs, doc(cfg(feature = "audio")))]
 #[cfg(feature = "audio")]
 pub use output::{
     Output, OutputOptions, RECORD_AUDIO_ENV, Tap, output, output_devices, output_with,
 };
 pub use pcm::{Format, Pcm, deinterleave, pcm, play};
+#[cfg_attr(docsrs, doc(cfg(feature = "audio")))]
 #[cfg(feature = "audio")]
 pub use picker::picker;
 pub use player::{Player, PlayerOptions, player};
 pub use source::{Clip, Source, clip, open_source};
+#[cfg_attr(docsrs, doc(cfg(feature = "wav")))]
 #[cfg(feature = "wav")]
 pub use wav::{
     MAX_WAV_BUFFER, MAX_WAV_CHANNELS, Recording, Wav, WavWriter, record, wav, wav_writer,
@@ -166,7 +171,7 @@ pub enum AudioErrorKind {
     Device,
     /// A file could not be read or written, or is not a WAV file.
     File,
-    /// More than a documented bound ([`MAX_WAV_CHANNELS`](crate::audio::MAX_WAV_CHANNELS)
+    /// More than a documented bound (`MAX_WAV_CHANNELS` (`wav`)
     /// channels).
     Limit,
     /// The audio thread could not start, or stopped.

@@ -1029,6 +1029,7 @@ impl Widget for KeyHints {
 /// driver.settle();
 /// assert_eq!(driver.screen().plain()[0].trim_end(), "oscillosc 60fps |>");
 /// ```
+#[cfg_attr(docsrs, doc(cfg(feature = "ratatui-layout")))]
 #[cfg(feature = "ratatui-layout")]
 pub fn cells(cells: impl IntoIterator<Item = (u16, Node)>) -> Node {
     let children: Vec<Node> = cells

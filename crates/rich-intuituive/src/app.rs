@@ -59,6 +59,23 @@ pub(crate) use keymap::parse_keys_file;
 pub(crate) const POPUP_TITLE: &str = "popup.title";
 
 /// What a key or click handler can do.
+///
+/// ```
+/// use intuituive::prelude::*;
+///
+/// let app = App::new(|| {
+///     label("home")
+///         .on_key("o", |cx| cx.push(|| label("pushed").on_key("esc", |cx| cx.pop())))
+///         .on_key("q", |cx| cx.quit())
+/// });
+/// let mut driver = app.driver(10, 1);
+/// driver.press("o");
+/// assert_eq!(driver.screen().plain()[0].trim_end(), "pushed");
+/// driver.press("esc");
+/// assert_eq!(driver.screen().plain()[0].trim_end(), "home");
+/// driver.press("q");
+/// assert!(driver.is_done());
+/// ```
 pub struct Ctx {
     quit: bool,
     focus: Option<FocusMove>,
@@ -201,6 +218,7 @@ pub struct ModalOptions {
 }
 
 impl ModalOptions {
+    /// The default: no shadow and no backdrop.
     pub fn new() -> ModalOptions {
         ModalOptions::default()
     }
@@ -225,7 +243,9 @@ impl ModalOptions {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Anchor {
+    /// Next to this node, by its [`id`](crate::Node::id).
     Node(NodeId),
+    /// Next to this rectangle of the screen.
     Rect(Rect),
 }
 
@@ -247,40 +267,74 @@ impl From<Rect> for Anchor {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Easing {
+    /// The same speed throughout.
     Linear,
+    /// Cubic, slow at the start.
     EaseIn,
+    /// Cubic, slow at the end.
     EaseOut,
     #[default]
+    /// Cubic, slow at both ends (the default).
     EaseInOut,
+    /// Sine, slow at the start.
     InSine,
+    /// Sine, slow at the end.
     OutSine,
+    /// Sine, slow at both ends.
     InOutSine,
+    /// Quadratic, slow at the start.
     InQuad,
+    /// Quadratic, slow at the end.
     OutQuad,
+    /// Quadratic, slow at both ends.
     InOutQuad,
+    /// Cubic, slow at the start.
     InCubic,
+    /// Cubic, slow at the end.
     OutCubic,
+    /// Cubic, slow at both ends.
     InOutCubic,
+    /// Quartic, slow at the start.
     InQuart,
+    /// Quartic, slow at the end.
     OutQuart,
+    /// Quartic, slow at both ends.
     InOutQuart,
+    /// Quintic, slow at the start.
     InQuint,
+    /// Quintic, slow at the end.
     OutQuint,
+    /// Quintic, slow at both ends.
     InOutQuint,
+    /// Exponential, slow at the start.
     InExpo,
+    /// Exponential, slow at the end.
     OutExpo,
+    /// Exponential, slow at both ends.
     InOutExpo,
+    /// Circular, slow at the start.
     InCirc,
+    /// Circular, slow at the end.
     OutCirc,
+    /// Circular, slow at both ends.
     InOutCirc,
+    /// Overshooting a little, at the start.
     InBack,
+    /// Overshooting a little, at the end.
     OutBack,
+    /// Overshooting a little, at both ends.
     InOutBack,
+    /// Springing, at the start.
     InElastic,
+    /// Springing, at the end.
     OutElastic,
+    /// Springing, at both ends.
     InOutElastic,
+    /// Bouncing, at the start.
     InBounce,
+    /// Bouncing, at the end.
     OutBounce,
+    /// Bouncing, at both ends.
     InOutBounce,
 }
 
@@ -435,9 +489,13 @@ type Build = Box<dyn FnOnce() -> Node>;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Placement {
+    /// Under the anchor.
     Below,
+    /// Over the anchor.
     Above,
+    /// To the right of the anchor.
     Right,
+    /// To the left of the anchor.
     Left,
 }
 
@@ -1541,6 +1599,15 @@ impl std::error::Error for ThemeError {
 /// own as `border`, `border.focused` and `title` (and `tooltip` and
 /// `drop.target`, reverse unless a theme sets them), so an app restyles by
 /// name and switches themes at run time with [`Ctx::set_theme`].
+///
+/// ```
+/// use intuituive::prelude::*;
+///
+/// let theme = Theme::light().style("brand", rich::Style::parse("bold magenta").unwrap());
+/// assert!(theme.styles.iter().any(|(name, _)| name == "brand"));
+/// let app = App::new(|| label("[brand]intuiTUIve[/]")).theme(theme);
+/// # drop(app);
+/// ```
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct Theme {
@@ -7896,6 +7963,14 @@ impl Proxy {
 ///
 /// [`screen`](Self::screen) is the frame as cells, for a loop that shows
 /// it some other way (inside another program's frame, in a test).
+///
+/// ```
+/// use intuituive::prelude::*;
+///
+/// let mut driver = App::new(|| label("ready")).driver(10, 2);
+/// driver.settle();
+/// assert_eq!(driver.screen().plain()[0].trim_end(), "ready");
+/// ```
 pub struct Driver {
     app: App,
     painter: Painter,
@@ -10131,6 +10206,7 @@ mod tests {
         /// The cell size once the terminal is back.
         after: (u16, u16),
     }
+    #[cfg_attr(docsrs, doc(cfg(feature = "art")))]
     #[cfg(feature = "art")]
     impl rich_interact::Backend for TransitionBackend {
         fn size(&self) -> (u16, u16) {

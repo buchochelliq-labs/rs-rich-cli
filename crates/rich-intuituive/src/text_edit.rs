@@ -172,6 +172,7 @@ impl TextSearch {
         self.regex.set(on);
     }
 
+    /// Whether the search is a regular expression.
     pub fn is_regex(&self) -> bool {
         self.regex.get()
     }
@@ -181,6 +182,7 @@ impl TextSearch {
         self.ignore_case.set(on);
     }
 
+    /// Whether the search ignores case.
     pub fn is_ignore_case(&self) -> bool {
         self.ignore_case.get()
     }

@@ -46,7 +46,7 @@ impl std::fmt::Debug for PlayerOptions {
 impl PlayerOptions {
     /// Gapless, tracks opened by [`open_source`], and no output: the
     /// transport alone (for a test, or a machine with no sound card),
-    /// until one is given ([`output`](Self::output), `audio` feature).
+    /// until one is given (`output`, `audio` feature).
     pub fn new() -> PlayerOptions {
         PlayerOptions {
             opener: Arc::new(open_source),
@@ -75,6 +75,7 @@ impl PlayerOptions {
 
     /// Play through `output` (a sound card opened by
     /// [`output`](super::output)).
+    #[cfg_attr(docsrs, doc(cfg(feature = "audio")))]
     #[cfg(feature = "audio")]
     pub fn output(mut self, output: super::Output) -> PlayerOptions {
         self.output = Some(output);
@@ -117,7 +118,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// playing, and its [`transport`](Self::transport) (the core's
 /// [`Transport`]: position, play and pause, seek, rate) on the app's
 /// clock; a [`volume`](Self::set_volume), a [`speed`](Self::set_speed)
-/// and gapless playback. With an output ([`PlayerOptions::output`],
+/// and gapless playback. With an output (`PlayerOptions::output`,
 /// `audio` feature) a thread decodes the tracks ([`Source`]s: WAV with
 /// the `wav` feature, or an opener of your own) and plays them; without
 /// one the transport runs alone, which is what a test steps. When a track

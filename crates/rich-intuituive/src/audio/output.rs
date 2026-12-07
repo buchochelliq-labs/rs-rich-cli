@@ -521,6 +521,7 @@ impl Tap {
     ///
     /// # Errors
     /// The file cannot be written.
+    #[cfg_attr(docsrs, doc(cfg(feature = "wav")))]
     #[cfg(feature = "wav")]
     pub fn to_wav(&self, path: impl AsRef<std::path::Path>) -> Result<(), AudioError> {
         let spec = hound::WavSpec {

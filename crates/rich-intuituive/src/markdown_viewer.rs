@@ -28,8 +28,11 @@ type OnLink = Rc<RefCell<Option<Box<dyn FnMut(&str, &mut Ctx)>>>>;
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct MarkdownHeading {
+    /// Its level: 1 for `#`, up to 6.
     pub level: u8,
+    /// Its text.
     pub text: String,
+    /// Its anchor, as a link to it names it (`#getting-started`).
     pub anchor: String,
     block: usize,
 }

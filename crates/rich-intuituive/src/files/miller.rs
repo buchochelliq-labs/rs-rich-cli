@@ -145,6 +145,7 @@ pub struct Miller {
     pub hovered: Memo<Option<Entry>>,
     /// Show hidden files, in all three columns.
     pub hidden: Signal<bool>,
+    /// How the entries are sorted, in all three columns.
     pub sort: Signal<Sort>,
     /// The current column's line mode.
     pub linemode: Signal<Linemode>,
@@ -152,6 +153,7 @@ pub struct Miller {
     pub find: Signal<Option<String>>,
     /// What the preview shows, and its first line in view (J and K).
     pub preview: Signal<Preview>,
+    /// The preview's first line in view.
     pub preview_top: Signal<u16>,
     columns: crate::miller::Miller<DirTree>,
     preview_cursor: Signal<usize>,
@@ -195,6 +197,7 @@ impl std::fmt::Debug for MillerOptions {
 }
 
 impl MillerOptions {
+    /// The default options.
     pub fn new() -> MillerOptions {
         MillerOptions::default()
     }

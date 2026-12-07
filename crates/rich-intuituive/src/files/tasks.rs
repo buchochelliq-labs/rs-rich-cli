@@ -225,6 +225,7 @@ impl Tasks {
     /// Extract the archive at `path` into `dest` as a job (with the
     /// `archive` feature): Yazi's `extract` opener. What was left out of
     /// it is in the report's errors; `made` is `dest`.
+    #[cfg_attr(docsrs, doc(cfg(feature = "archive")))]
     #[cfg(feature = "archive")]
     pub fn extract(
         &self,

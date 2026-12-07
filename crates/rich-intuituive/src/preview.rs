@@ -39,6 +39,7 @@ impl<K, T> Default for PreviewOfOptions<K, T> {
 }
 
 impl<K, T> PreviewOfOptions<K, T> {
+    /// The default options.
     pub fn new() -> PreviewOfOptions<K, T> {
         PreviewOfOptions::default()
     }

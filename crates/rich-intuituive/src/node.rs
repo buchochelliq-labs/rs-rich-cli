@@ -60,7 +60,9 @@ use crate::widget::{Canvas, DrawCx, MeasureCx, ScrollCx, Watchers, Widget};
 /// exhaustive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Axis {
+    /// Down: a column.
     Vertical,
+    /// Across: a row.
     Horizontal,
 }
 
@@ -209,6 +211,17 @@ pub(crate) struct DropTarget {
 
 /// One node of the tree: a [`Widget`] with a place in the layout, key
 /// bindings and handlers.
+///
+/// ```
+/// use intuituive::prelude::*;
+///
+/// let app = App::new(|| column([label("one"), label("two")]).panel("List"));
+/// let mut driver = app.driver(12, 4);
+/// driver.settle();
+/// let rows = driver.screen().plain();
+/// assert!(rows[0].contains("List"));
+/// assert_eq!(rows[1].trim_end(), "│one       │");
+/// ```
 #[must_use = "a `Node` does nothing until it is placed in a tree"]
 pub struct Node {
     pub(crate) id: NodeId,
@@ -2954,6 +2967,7 @@ impl Node {
         self.rect.get()
     }
 
+    /// The node's id: what [`Ctx::focus`](crate::Ctx::focus), a pop-up's [`Anchor`](crate::Anchor) and the accessibility tree name it by.
     pub fn id(&self) -> NodeId {
         self.id
     }

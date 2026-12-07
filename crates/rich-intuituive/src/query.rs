@@ -75,9 +75,13 @@ use rich_interact::datetime::{Date, DateTime};
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum Value {
+    /// Text.
     Text(String),
+    /// A number.
     Number(f64),
+    /// A date and time.
     Date(DateTime),
+    /// True or false.
     Bool(bool),
 }
 
@@ -173,10 +177,13 @@ pub trait Record {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Kind {
+    /// Text, matched as the grammar says.
     Text,
+    /// A number.
     Number,
     /// Read by the grammar's [`dates`](Grammar::dates) (ISO by default).
     Date,
+    /// True or false.
     Bool,
 }
 
@@ -238,6 +245,7 @@ impl fmt::Debug for Grammar {
 }
 
 impl Grammar {
+    /// A grammar with no field: words match the text.
     pub fn new() -> Grammar {
         Grammar::default()
     }

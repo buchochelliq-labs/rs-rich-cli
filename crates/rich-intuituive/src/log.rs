@@ -66,6 +66,7 @@ mod console;
 mod from_tracing;
 mod targets;
 
+#[cfg_attr(docsrs, doc(cfg(feature = "tracing")))]
 #[cfg(feature = "tracing")]
 pub use console::{
     CONSOLE_VAR, TRACE_TARGET, console_layer, console_socket, default_console_socket,
@@ -73,6 +74,7 @@ pub use console::{
 };
 #[cfg(feature = "tracing")]
 pub(crate) use console::{console_tracing, send_trace};
+#[cfg_attr(docsrs, doc(cfg(feature = "tracing")))]
 #[cfg(feature = "tracing")]
 pub use from_tracing::{InstallError, TracingFeed, install_tracing, tracing_layer};
 /// How serious a line is, from rs-rich-ext's events: `Trace` up to
@@ -108,11 +110,13 @@ impl LogLine {
         LogLine::new(rich::markup::escape(text))
     }
 
+    /// The line at `level`.
     pub fn level(mut self, level: Severity) -> LogLine {
         self.level = Some(level);
         self
     }
 
+    /// The line from `target` (a module, a subsystem).
     pub fn target(mut self, target: impl Into<String>) -> LogLine {
         self.target = Some(target.into());
         self
@@ -464,6 +468,23 @@ pub fn filter_grammar() -> Grammar {
 
 /// A bounded log of console-markup lines. A `Copy` handle, like a signal:
 /// move it into as many closures as you like.
+///
+/// ```
+/// use intuituive::prelude::*;
+/// use intuituive::log::Log;
+///
+/// let app = App::new(|| {
+///     let log = Log::new(2);
+///     for line in ["one", "two", "three"] {
+///         log.push(line);
+///     }
+///     log.view()
+/// });
+/// let mut driver = app.driver(8, 3);
+/// driver.settle();
+/// let rows = driver.screen().plain();
+/// assert_eq!((rows[0].trim_end(), rows[1].trim_end()), ("two", "three"));
+/// ```
 #[derive(Clone, Copy)]
 pub struct Log {
     pub(crate) data: Signal<LogData>,
@@ -603,6 +624,7 @@ impl Log {
         self.data.with_untracked(|data| data.lines.len())
     }
 
+    /// Whether the log holds no line.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }

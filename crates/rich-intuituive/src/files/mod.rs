@@ -12,7 +12,7 @@
 //!
 //! - [`dir_model`]: a directory's entries as signals, sorted and filtered,
 //!   read again on [`refresh`](DirModel::refresh), followed on disk with
-//!   the `watch` feature ([`DirModel::watch`]), and typed by their first
+//!   the `watch` feature (`DirModel::watch`), and typed by their first
 //!   bytes in the background ([`DirModel::sniff`]).
 //! - [`file_list`]: a lazy list of entries as Yazi draws them: icon, type
 //!   colour, marker, find highlights, a git sign and a line mode
@@ -115,6 +115,7 @@
 
 // The plumbing under the components, which needs no terminal (moved
 // here from rs-rich-ext in 0.1.0, #952).
+#[cfg_attr(docsrs, doc(cfg(feature = "archive")))]
 #[cfg(feature = "archive")]
 pub mod archive;
 pub mod file_ops;

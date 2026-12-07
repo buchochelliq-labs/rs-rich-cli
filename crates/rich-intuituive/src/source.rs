@@ -21,7 +21,9 @@ use crate::widgets::{Column, Order, TableOptions, virtual_table_with};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum RowCount {
+    /// Exactly this many.
     Exact(usize),
+    /// At least this many: more may come.
     AtLeast(usize),
 }
 
@@ -211,11 +213,14 @@ pub type CellOrder = Arc<dyn Fn(&str, &str) -> Ordering + Send + Sync>;
 #[must_use = "builder methods return a new value; it does nothing until it is used"]
 #[non_exhaustive]
 pub struct ViewQuery {
+    /// Keep only the rows this test passes.
     pub keep: Option<RowTest>,
+    /// Sort by this column, in this order.
     pub sort: Option<(usize, Order)>,
     /// How the sort compares two cells; by default as numbers when both
     /// are, else as text without case or markup.
     pub compare: Option<CellOrder>,
+    /// Find the rows this test passes.
     pub find: Option<RowTest>,
 }
 

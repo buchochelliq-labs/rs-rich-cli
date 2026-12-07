@@ -20,7 +20,9 @@ const MIN_COLUMN: u16 = 18;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct BoardMove {
+    /// The square it left: (column, row).
     pub from: (usize, usize),
+    /// The square it went to: (column, row).
     pub to: (usize, usize),
 }
 

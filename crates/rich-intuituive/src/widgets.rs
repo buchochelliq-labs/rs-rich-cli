@@ -22,6 +22,7 @@ use crate::scrollbar::Bar;
 use crate::sizing::{Align, Size, Track, solve};
 use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEvent, widget};
 
+#[cfg_attr(docsrs, doc(cfg(feature = "ratatui-layout")))]
 #[cfg(feature = "ratatui-layout")]
 pub use crate::bars::cells;
 pub use crate::bars::{
@@ -60,10 +61,13 @@ pub use crate::tree_table::{ShownRow, TreeRow, TreeTableOptions, tree_table, tre
 #[must_use = "builder methods return a new value; it does nothing until it is used"]
 #[non_exhaustive]
 pub struct Column {
+    /// Its title, in the header.
     pub title: String,
+    /// Its size, as a column or row sizes a child.
     pub size: Size,
     /// The fewest cells it takes, and the most.
     pub min: u16,
+    /// The most cells it takes.
     pub max: u16,
     /// Where its cells (and its title) sit: [`Align::Start`] (the
     /// default), [`Align::Center`] or [`Align::End`] (numbers on the
@@ -76,6 +80,7 @@ pub struct Column {
     /// The fewest and the most it takes as a percentage of the table's
     /// width, as well as [`min`](Self::min) and [`max`](Self::max) cells.
     pub min_percent: Option<u8>,
+    /// The most it takes, as a percentage of the table's width.
     pub max_percent: Option<u8>,
     /// How long it stays when the columns do not fit: `None` (the
     /// default) is never dropped; of the others, the lowest goes first,
@@ -84,6 +89,7 @@ pub struct Column {
 }
 
 impl Column {
+    /// A column titled `title`, of `size`, left-aligned and never dropped.
     pub fn new(title: &str, size: Size) -> Column {
         Column {
             title: title.to_string(),
@@ -291,7 +297,9 @@ pub(crate) struct Table {
 /// exhaustive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Order {
+    /// Smallest first.
     Ascending,
+    /// Largest first.
     Descending,
 }
 

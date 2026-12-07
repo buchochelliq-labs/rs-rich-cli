@@ -69,6 +69,19 @@ use crate::sizing::{Align, AlignContent, Justify, Size, TextAlign};
 ///
 /// `Send + Sync`: a sheet can be parsed off the app's thread, or kept in a
 /// `static`.
+///
+/// ```
+/// use intuituive::Stylesheet;
+/// use intuituive::prelude::*;
+///
+/// let sheet = Stylesheet::parse("#status { dock: bottom; size: 1; }").unwrap();
+/// assert!(sheet.warnings().is_empty());
+/// let app = App::new(|| column([label("status").name("status"), label("body")]))
+///     .stylesheet("#status { dock: bottom; size: 1; }");
+/// let mut driver = app.driver(10, 3);
+/// driver.settle();
+/// assert_eq!(driver.screen().plain()[2].trim_end(), "status");
+/// ```
 #[derive(Clone, Debug, Default)]
 pub struct Stylesheet {
     /// One per selector, most specific (then latest) last.
@@ -230,9 +243,13 @@ enum Paint {
 /// exhaustive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Dock {
+    /// Along the top.
     Top,
+    /// Along the bottom.
     Bottom,
+    /// Down the left.
     Left,
+    /// Down the right.
     Right,
 }
 
