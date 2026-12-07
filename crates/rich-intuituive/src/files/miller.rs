@@ -74,7 +74,7 @@ impl MillerSource for DirTree {
     }
 
     fn child(&self, at: &PathBuf, name: &str) -> Option<PathBuf> {
-        let dir = match self.model(at, false) {
+        match self.model(at, false) {
             Some(model) => model.entries().with_untracked(|e| {
                 e.iter()
                     .find(|e| e.name == name)
@@ -84,8 +84,7 @@ impl MillerSource for DirTree {
                 let path = at.join(name);
                 path.is_dir().then_some(path)
             }
-        };
-        dir
+        }
     }
 
     fn parent(&self, at: &PathBuf) -> Option<(PathBuf, String)> {
