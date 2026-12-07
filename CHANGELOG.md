@@ -1106,6 +1106,94 @@ tapes follow.
 guides (library, agents, config, privacy), the threat model and AGENTS.md's
 graph follow.
 
+### Cornacai: the 0.1.0 API review (#962)
+
+The maintainer's decisions of 2026-12-06 on Cornacai, item by item; every
+recommendation was taken. Nothing outside the crate used its library, so
+the breaks are the crate's own (each in `api/semver-breaks.toml`).
+
+**A binary with a small library** (items 1, 2, 21-28, 30, 31):
+
+- The promise is the binary's: its flags, the `--` form, the exit codes
+  (0, 1, 2), the keymap ids, `config.toml`, `sessions.jsonl`, the
+  permission model, privacy and the environment variables. The text of
+  `--sessions` and `--agents`, the look of the screen and the agents
+  Cornacai knows by name are not promised.
+- The library is `cornacai::{app, Options, Launch, Handle}`. The modules
+  `app`, `bridge`, `clean`, `config`, `mention`, `session`, `store` and
+  `terminals` are crate-private; the binary lives in the library
+  (`src/cli.rs`, behind a hidden `__main()`), and the tests reach the rest
+  through `__private::testing`, outside SemVer (`wait_for`,
+  `finish_replay`, `replay_finished`). `Handle::connection` is gone.
+- `Launch` and its `Replay` variant are `#[non_exhaustive]`, made with
+  `Launch::command` and `Launch::replay`. `Options` has private fields,
+  `Debug` and by-value setters: `read_files`, `write_files` and
+  `terminals` (the fields `read`, `write` and `terminal`), `session_file`
+  (for `session_store`), and `then_replay` for `replays`. `Options` is not
+  `Send` (`tests/auto_traits.rs`); `Handle` and `Launch` are.
+- `#![deny(missing_docs)]`, docs.rs metadata, a features table, the
+  crate-root and `Options`/`Launch` doctests. `__fake-agent` says so in
+  `--version` (`cornacai 0.1.0 (+__fake-agent)`), and an unreadable
+  recording is an error, not a panic.
+- rs-rich-marketplace is taken with a caret requirement, not the
+  workspace's exact pin; `tests/dependencies.rs` classifies every
+  dependency.
+
+**What the agent asks** (items 3-9, 11):
+
+- The permission model is written down in the guide, as promised for 1.x:
+  every write reviewed, every command asked about, every permission
+  request shown, every read shown, no allow-list.
+- Every prompt for the agent takes no key for half a second after it
+  opens, nor before it is drawn (intuiTUIve's new
+  `ModalOptions::input_guard`); its hint row says so. A reviewed write is
+  written on `y` only, not on its last hunk's decision.
+- Each read through Cornacai shows in the conversation, and a file whose
+  name usually holds secrets (`.env*`, `.netrc`, `.ssh/`, `.aws/`,
+  `.gnupg/`, `*.pem`, `*.key`, `id_*`) is read only if the user says so. A
+  workspace at the home directory or the root is warned about.
+- The command prompt names a program given by a relative path, and the
+  output kept; `PYTHON*`, `PERL5*` and `NODE_*` variables are flagged too.
+- Diff lines show hidden characters as `<U+…>` (intuiTUIve's
+  `DiffOptions::reveal_with`), a line cut at the edge ends in `›` and
+  Left/Right scroll sideways; a permission diff is made against the file
+  on disk, saying when the agent's copy differs; paths name a link's
+  target and say when they are outside the workspace; a file that is not
+  text is named as one.
+- Shift+Tab steps only through the session's first mode, plan mode and
+  modes picked with Alt+M; another mode shows in the warning style.
+- The agent and its commands on pipes start with no controlling terminal
+  (rs-rich-acp's new `ConnectionOptions::detach` and
+  `TerminalOptions::detach`).
+- The sign-in prompt shows the exact command a terminal method runs.
+
+**Files, links and limits** (items 10, 12-20, 29):
+
+- A marketplace agent is saved as `agent = { listing = "ID" }` and
+  resolved from `agents.json` on each start; `--agents` and the first-run
+  picker show its listing, tier and variables.
+- `config.toml` is written down (`docs/formats/cornacai-config.md`):
+  unknown keys warn in the first tab (louder in `[capabilities]`), errors
+  are typed with their line, and saving the agent edits the TOML in place
+  (toml_edit). `%APPDATA%` and `%LOCALAPPDATA%` on Windows, absolute XDG
+  values only.
+- `sessions.jsonl` is written down (`docs/formats/cornacai-sessions.md`,
+  golden file): `"schema": 1` on each line, unknown keys and newer lines
+  kept, an advisory lock around each change, the file `0600` and its
+  directory `0700` checked on each write, ids over 1 KiB or holding
+  control or invisible characters not kept.
+- Limits: an answer's or thought's text 8 MiB, a tab title 120
+  characters, 1,000 updates for sessions not open yet, a write over 4 MiB
+  taken or left whole; the crate docs' and the guide's `Limits`.
+- Everything printed outside the app goes through rs-rich-ext's
+  single-line sanitizer; agent links show their targets, and only
+  `http`, `https` and `mailto` stay hyperlinks (intuiTUIve's new
+  `Node::source_filter` on the Markdown node). `clean` follows rs-rich-ext's
+  shared list (U+061C, U+00AD and the other invisible format characters).
+- The guide gains the shell pane's promise, files and the environment,
+  what runs, privacy and limits, and documents that tabs share one agent.
+- Fuzz targets `cornacai_files` and `cornacai_text`, with seeds.
+
 ### rs-rich-intuituive: the 0.1.0 API review, structure (#958)
 
 The maintainer's decisions of 2026-12-06 on intuiTUIve's shape, items 1–3

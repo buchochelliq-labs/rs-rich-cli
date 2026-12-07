@@ -1802,3 +1802,45 @@ version = "0.1.0"
 lint = "derive_trait_impl_removed"
 items = ["type AudioError no longer derives PartialEq", "type AudioError no longer derives Eq"]
 why = "#958 item 22: `AudioError` has a kind, a message and a source; an error with a source is not compared. Compare `kind()` and `message()`"
+
+# cornacai 0.1.0: the API review (#962), the maintainer's decisions of
+# 2026-12-06, from cargo-semver-checks 0.51 against main (4ebc8d0e) with
+# every feature. The library is `cornacai::{app, Options, Launch, Handle}`;
+# nothing outside the crate used the rest. `Launch` and its `Replay`
+# variant becoming `#[non_exhaustive]`, and `Options`' fields becoming
+# setters, show as the old paths' removal (`cornacai::app::*`).
+
+[[break]]
+crate = "cornacai"
+version = "0.1.0"
+lint = "module_missing"
+items = ["*"]
+why = "#962 items 1 and 26: the modules app, bridge, clean, config, mention, session, store and terminals are crate-private; `app`, `Options`, `Launch` and `Handle` are at the root, the command line is the hidden `__main()`, and the tests' helpers are `__private::testing`"
+
+[[break]]
+crate = "cornacai"
+version = "0.1.0"
+lint = "struct_missing"
+items = ["*"]
+why = "#962 items 1, 22 and 26: `Options` and `Handle` are at the root (`Options` with private fields and setters, `Handle` with no public method); Session, Asks, Config, KnownAgent, AgentChoice, Mention, SessionStore, StoredSession, AgentTerminals and Plain are crate-private"
+
+[[break]]
+crate = "cornacai"
+version = "0.1.0"
+lint = "enum_missing"
+items = ["*"]
+why = "#962 items 1, 21 and 26: `Launch` is at the root, `#[non_exhaustive]` with its `Replay` variant, made with `Launch::command` and `Launch::replay`; Entry and Review are crate-private"
+
+[[break]]
+crate = "cornacai"
+version = "0.1.0"
+lint = "function_missing"
+items = ["*"]
+why = "#962 items 1 and 26: `app` is at the root; `wait_for` is `__private::testing::wait_for`, outside SemVer; the config, store, clean, session and mention helpers are crate-private"
+
+[[break]]
+crate = "cornacai"
+version = "0.1.0"
+lint = "pub_module_level_const_missing"
+items = ["*"]
+why = "#962 items 1 and 17: CANCEL_GRACE, KNOWN_AGENTS, MAX_SESSIONS and PTY_SIZE are crate-private; the bounds are the crate docs' Limits, not constants of the API"
