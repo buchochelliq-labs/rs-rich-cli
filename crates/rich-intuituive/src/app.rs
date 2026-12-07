@@ -772,7 +772,10 @@ impl Ctx {
     /// `vi`; Notepad on Windows): it goes in a temporary file, the editor
     /// gets the terminal on it as with [`handoff_then`](Self::handoff_then),
     /// and `done` gets the file's text once the editor ends (or why it
-    /// could not run), back on the app's thread. The file is removed. A
+    /// could not run), back on the app's thread. The file is removed (and
+    /// on SIGTERM, SIGHUP or SIGQUIT). It is made new in a directory of
+    /// this process's own, under the system's temporary directory, with a
+    /// name no one can guess and, on Unix, only the user's permissions. A
     /// commit message, a note, a list of names to rename, a command to
     /// change before it runs (Bubble Tea's `tea.ExecProcess`).
     ///
@@ -819,12 +822,25 @@ impl Ctx {
         use std::sync::atomic::{AtomicUsize, Ordering};
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let n = NEXT.fetch_add(1, Ordering::SeqCst);
-        let extension = extension.trim_start_matches('.');
-        let file = std::env::temp_dir().join(format!(
-            "intuituive-edit-{}-{n}.{extension}",
-            std::process::id()
-        ));
-        if let Err(error) = std::fs::write(&file, text) {
+        // The extension is a name's end, never a path.
+        let extension: String = extension
+            .trim_start_matches('.')
+            .chars()
+            .filter(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.'))
+            .collect();
+        // In this process's private temporary directory, made new.
+        let file = match crate::temp::dir() {
+            Ok(dir) => dir.join(format!("edit-{n}.{extension}")),
+            Err(error) => return done(Err(error), self),
+        };
+        let written = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&file)
+            .and_then(|mut out| io::Write::write_all(&mut out, text.as_bytes()));
+        if let Err(error) = written {
+            let _ = std::fs::remove_file(&file);
+            crate::temp::tidy();
             return done(Err(error), self);
         }
         let mut editor = editor_command();
@@ -832,6 +848,7 @@ impl Ctx {
         self.handoff_then(editor, move |ended, cx| {
             let edited = ended.and_then(|_| std::fs::read_to_string(&file));
             let _ = std::fs::remove_file(&file);
+            crate::temp::tidy();
             done(edited, cx);
         });
     }

@@ -22,6 +22,13 @@
 //!   time out of range is an [`InvalidData`](io::ErrorKind::InvalidData)
 //!   error, never a panic. A long name, long link or pax header keeps its
 //!   first [`MAX_EXTENDED_HEADER`] bytes; the rest is skipped.
+//! - What is read is bounded: [`entries`] lists at most [`MAX_ENTRIES`];
+//!   [`entries_up_to`] lists the start of an archive (a preview's); an
+//!   extraction writes at most [`MAX_EXTRACT_BYTES`] and [`MAX_ENTRIES`]
+//!   entries unless [`ExtractOptions`] say otherwise, checked while it
+//!   writes, not only from the listing.
+//! - On Windows, an entry named for a device (`CON`, `aux.txt`, `COM1`) or
+//!   ending in a dot or a space is left out.
 //!
 //! ```
 //! # fn main() -> std::io::Result<()> {
@@ -125,15 +132,118 @@ pub struct ArchiveEntry {
 
 /// The entries of the archive at `path`, in the order they are stored.
 /// An error of kind [`InvalidData`](io::ErrorKind::InvalidData) for a
-/// file that is not one of the [formats](Format).
+/// file that is not one of the [formats](Format), and of kind
+/// [`QuotaExceeded`](io::ErrorKind::QuotaExceeded) for one of more than
+/// [`MAX_ENTRIES`] entries.
 pub fn entries(path: &Path) -> io::Result<Vec<ArchiveEntry>> {
+    let listing = entries_up_to(path, MAX_ENTRIES, u64::MAX)?;
+    if !listing.complete {
+        return Err(io::Error::new(
+            io::ErrorKind::QuotaExceeded,
+            format!("{} holds more than {MAX_ENTRIES} entries", path.display()),
+        ));
+    }
+    Ok(listing.entries)
+}
+
+/// The most entries [`entries`] lists, and [`extract`] takes out by
+/// default (1,000,000).
+pub const MAX_ENTRIES: usize = 1_000_000;
+
+/// The most bytes [`extract`] writes by default (4 GiB): an archive that
+/// holds more stops with an error of kind
+/// [`FileTooLarge`](io::ErrorKind::FileTooLarge), however small it is
+/// compressed. [`ExtractOptions::max_bytes`] sets another.
+pub const MAX_EXTRACT_BYTES: u64 = 4 << 30;
+
+/// The start of an archive's listing: [`entries_up_to`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct Listing {
+    /// The entries read, in the order they are stored.
+    pub entries: Vec<ArchiveEntry>,
+    /// Whether they are all of them: `false` when the listing stopped at
+    /// a bound.
+    pub complete: bool,
+}
+
+/// The first entries of the archive at `path`: at most `max_entries`, and,
+/// for a tar, no more than `max_bytes` read of it (uncompressed: a
+/// `.tar.gz`'s data is read past to reach each header). A preview lists
+/// an archive so, without reading a big one to its end.
+///
+/// ```
+/// # fn main() -> std::io::Result<()> {
+/// use intuituive::files::archive::entries_up_to;
+///
+/// let dir = std::env::temp_dir().join(format!("intuituive-archive-up-to-{}", std::process::id()));
+/// std::fs::create_dir_all(&dir)?;
+/// let path = dir.join("three.zip");
+/// let mut zip = zip::ZipWriter::new(std::fs::File::create(&path)?);
+/// for name in ["a", "b", "c"] {
+///     zip.start_file(name, zip::write::SimpleFileOptions::default())?;
+/// }
+/// zip.finish()?;
+/// let listing = entries_up_to(&path, 2, u64::MAX)?;
+/// assert_eq!((listing.entries.len(), listing.complete), (2, false));
+/// # std::fs::remove_dir_all(&dir).ok();
+/// # Ok(())
+/// # }
+/// ```
+pub fn entries_up_to(path: &Path, max_entries: usize, max_bytes: u64) -> io::Result<Listing> {
     match Format::of(path)? {
-        Some(Format::Zip) => zip_entries(path),
-        Some(Format::Tar) => tar_entries(BufReader::new(std::fs::File::open(path)?)),
-        Some(Format::TarGz) => tar_entries(flate2::read::GzDecoder::new(BufReader::new(
-            std::fs::File::open(path)?,
-        ))),
+        Some(Format::Zip) => zip_entries(path, max_entries),
+        Some(Format::Tar) => tar_entries(
+            BufReader::new(std::fs::File::open(path)?),
+            max_entries,
+            max_bytes,
+        ),
+        Some(Format::TarGz) => tar_entries(
+            flate2::read::GzDecoder::new(BufReader::new(std::fs::File::open(path)?)),
+            max_entries,
+            max_bytes,
+        ),
         None => Err(not_an_archive(path)),
+    }
+}
+
+/// How much an extraction may take out: [`extract_with_options`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct ExtractOptions {
+    /// The most bytes written, all files together.
+    pub max_bytes: u64,
+    /// The most entries (files, directories, and entries left out).
+    pub max_entries: usize,
+}
+
+impl Default for ExtractOptions {
+    fn default() -> Self {
+        ExtractOptions {
+            max_bytes: MAX_EXTRACT_BYTES,
+            max_entries: MAX_ENTRIES,
+        }
+    }
+}
+
+impl ExtractOptions {
+    /// The defaults: [`MAX_EXTRACT_BYTES`] and [`MAX_ENTRIES`].
+    pub fn new() -> ExtractOptions {
+        ExtractOptions::default()
+    }
+
+    /// The most bytes written, all files together.
+    #[must_use]
+    pub fn max_bytes(mut self, bytes: u64) -> ExtractOptions {
+        self.max_bytes = bytes;
+        self
+    }
+
+    /// The most entries taken out.
+    #[must_use]
+    pub fn max_entries(mut self, entries: usize) -> ExtractOptions {
+        self.max_entries = entries;
+        self
     }
 }
 
@@ -171,14 +281,42 @@ pub fn extract_with(
     cancel: &CancelToken,
     progress: &mut dyn FnMut(&Progress),
 ) -> io::Result<Extracted> {
-    let listed = entries(path)?;
+    extract_with_options(path, dest, &ExtractOptions::default(), cancel, progress)
+}
+
+/// [`extract_with`], within `options`' bounds. An archive whose listing
+/// passes them is refused before anything is written; one that passes
+/// them while it is written (a size its listing did not say) stops there,
+/// the file being written removed: an error of kind
+/// [`FileTooLarge`](io::ErrorKind::FileTooLarge) for the bytes, of kind
+/// [`QuotaExceeded`](io::ErrorKind::QuotaExceeded) for the entries.
+pub fn extract_with_options(
+    path: &Path,
+    dest: &Path,
+    options: &ExtractOptions,
+    cancel: &CancelToken,
+    progress: &mut dyn FnMut(&Progress),
+) -> io::Result<Extracted> {
+    let listing = entries_up_to(path, options.max_entries, u64::MAX)?;
+    if !listing.complete {
+        return Err(too_many(options.max_entries));
+    }
+    let listed = listing.entries;
+    let total: u64 = listed
+        .iter()
+        .filter(|e| !e.dir)
+        .fold(0u64, |sum, e| sum.saturating_add(e.size));
+    if total > options.max_bytes {
+        return Err(too_big(options.max_bytes));
+    }
     let mut out = Out {
+        limits: *options,
         dest: dest.to_path_buf(),
         cancel,
         emit: progress,
         progress: Progress {
             total_items: listed.len(),
-            total_bytes: listed.iter().filter(|e| !e.dir).map(|e| e.size).sum(),
+            total_bytes: total,
             ..Progress::default()
         },
         done: Extracted::default(),
@@ -218,8 +356,23 @@ pub fn default_dest(path: &Path) -> PathBuf {
     super::file_ops::unique(&path.with_file_name(stem))
 }
 
+fn too_many(max: usize) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::QuotaExceeded,
+        format!("the archive holds more than {max} entries"),
+    )
+}
+
+fn too_big(max: u64) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::FileTooLarge,
+        format!("the archive holds more than {max} bytes"),
+    )
+}
+
 /// Where an extraction is.
 struct Out<'a> {
+    limits: ExtractOptions,
     dest: PathBuf,
     cancel: &'a CancelToken,
     emit: &'a mut dyn FnMut(&Progress),
@@ -235,6 +388,9 @@ impl Out<'_> {
             return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
         }
         self.progress.items += 1;
+        if self.progress.items > self.limits.max_entries {
+            return Err(too_many(self.limits.max_entries));
+        }
         let skip = |done: &mut Extracted, why: &str| {
             done.skipped.push((entry.path.clone(), why.to_string()));
         };
@@ -267,6 +423,9 @@ impl Out<'_> {
                         let _ = std::fs::remove_file(&target);
                         if error.kind() == io::ErrorKind::Interrupted {
                             self.done.cancelled = true;
+                            return Err(error);
+                        }
+                        if error.kind() == io::ErrorKind::FileTooLarge {
                             return Err(error);
                         }
                         skip(&mut self.done, &error.to_string());
@@ -303,6 +462,9 @@ impl Out<'_> {
             if n == 0 {
                 return Ok(());
             }
+            if self.progress.bytes.saturating_add(n as u64) > self.limits.max_bytes {
+                return Err(too_big(self.limits.max_bytes));
+            }
             io::Write::write_all(file, &buffer[..n])?;
             self.progress.bytes += n as u64;
             (self.emit)(&self.progress);
@@ -327,7 +489,43 @@ fn safe_path(path: &str) -> Option<PathBuf> {
     if out.as_os_str().is_empty() || text.contains(':') || text.starts_with('\\') {
         return None;
     }
+    // On Windows, a device name (`CON`, `aux.txt`) opens the device, and a
+    // name ending in a dot or a space is not the name it makes.
+    if cfg!(windows)
+        && out
+            .components()
+            .any(|part| windows_unsafe(&part.as_os_str().to_string_lossy()))
+    {
+        return None;
+    }
     Some(out)
+}
+
+/// Whether Windows reads `name` (one path component) as something other
+/// than a file of that name: a reserved device name, with or without an
+/// extension (`CON`, `nul.txt`, `COM1`, `LPT9.log`, `CONIN$`), or a name
+/// ending in a dot or a space, which Windows trims. Checked on every
+/// system, applied on Windows.
+fn windows_unsafe(name: &str) -> bool {
+    if name.ends_with(['.', ' ']) {
+        return true;
+    }
+    let stem = name.split('.').next().unwrap_or(name).trim_end_matches(' ');
+    let upper = stem.to_ascii_uppercase();
+    if matches!(
+        upper.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$" | "CLOCK$"
+    ) {
+        return true;
+    }
+    let mut chars = upper.chars();
+    let prefix: String = chars.by_ref().take(3).collect();
+    let rest: String = chars.collect();
+    (prefix == "COM" || prefix == "LPT")
+        && matches!(
+            rest.as_str(),
+            "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "\u{b9}" | "\u{b2}" | "\u{b3}"
+        )
 }
 
 fn zip_error(error: zip::result::ZipError) -> io::Error {
@@ -337,15 +535,19 @@ fn zip_error(error: zip::result::ZipError) -> io::Error {
     }
 }
 
-fn zip_entries(path: &Path) -> io::Result<Vec<ArchiveEntry>> {
+fn zip_entries(path: &Path, max_entries: usize) -> io::Result<Listing> {
     let mut archive =
         zip::ZipArchive::new(BufReader::new(std::fs::File::open(path)?)).map_err(zip_error)?;
-    (0..archive.len())
+    let entries = (0..archive.len().min(max_entries))
         .map(|i| {
             let file = archive.by_index_raw(i).map_err(zip_error)?;
             Ok(zip_entry(&file))
         })
-        .collect()
+        .collect::<io::Result<Vec<_>>>()?;
+    Ok(Listing {
+        entries,
+        complete: archive.len() <= max_entries,
+    })
 }
 
 fn zip_entry<R: Read>(file: &zip::read::ZipFile<'_, R>) -> ArchiveEntry {
@@ -408,13 +610,53 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-fn tar_entries(reader: impl Read) -> io::Result<Vec<ArchiveEntry>> {
+fn tar_entries(reader: impl Read, max_entries: usize, max_bytes: u64) -> io::Result<Listing> {
     let mut found = Vec::new();
-    tar_walk(reader, &mut |entry, _| {
+    let mut counted = Counted {
+        inner: reader,
+        left: max_bytes,
+    };
+    let mut complete = true;
+    let walked = tar_walk(&mut counted, &mut |entry, _| {
+        if found.len() == max_entries {
+            complete = false;
+            return Err(io::Error::new(io::ErrorKind::Interrupted, "enough"));
+        }
         found.push(entry.clone());
         Ok(())
-    })?;
-    Ok(found)
+    });
+    match walked {
+        // The byte bound reached: what was found so far.
+        Err(_) if counted.left == 0 => complete = false,
+        other => other?,
+    }
+    Ok(Listing {
+        entries: found,
+        complete,
+    })
+}
+
+/// A reader that ends with an error once `left` bytes have been read.
+struct Counted<R> {
+    inner: R,
+    left: u64,
+}
+
+impl<R: Read> Read for Counted<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.left == 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::FileTooLarge,
+                "read past the listing's bound",
+            ));
+        }
+        let want = buf
+            .len()
+            .min(usize::try_from(self.left).unwrap_or(usize::MAX));
+        let n = self.inner.read(&mut buf[..want])?;
+        self.left -= n as u64;
+        Ok(n)
+    }
 }
 
 /// A number in a tar header: octal text, or base-256 when the first
@@ -632,14 +874,14 @@ mod tests {
     fn a_size_out_of_range_is_invalid_data_not_a_panic() {
         let mut stream = huge(header("big.bin", b'0', 0, ""));
         stream.extend([0u8; 1024]);
-        let error = tar_entries(&stream[..]).unwrap_err();
+        let error = tar_entries(&stream[..], MAX_ENTRIES, u64::MAX).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::InvalidData);
         // A time past what SystemTime holds, too.
         let mut h = header("late.txt", b'0', 0, "");
         h[136..148].fill(0xff);
         let mut stream = h;
         stream.extend([0u8; 1024]);
-        let error = tar_entries(&stream[..]).unwrap_err();
+        let error = tar_entries(&stream[..], MAX_ENTRIES, u64::MAX).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::InvalidData);
     }
 
@@ -652,7 +894,9 @@ mod tests {
             ("././@LongLink", b'L', &name, ""),
             ("short", b'0', b"x", ""),
         ]);
-        let found = tar_entries(&stream[..]).unwrap();
+        let found = tar_entries(&stream[..], MAX_ENTRIES, u64::MAX)
+            .unwrap()
+            .entries;
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].path.len() as u64, MAX_EXTENDED_HEADER);
         assert_eq!(found[0].size, 1);
@@ -779,5 +1023,127 @@ mod tests {
         assert_eq!(days_from_civil(1970, 1, 1), 0);
         assert_eq!(days_from_civil(2004, 8, 31), 12_661);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_listing_stops_at_its_bounds() {
+        let data = vec![b'x'; 4096];
+        let names: Vec<String> = (0..10).map(|i| format!("f{i}")).collect();
+        let entries: Vec<(&str, u8, &[u8], &str)> = names
+            .iter()
+            .map(|n| (n.as_str(), b'0', &data[..], ""))
+            .collect();
+        let stream = tar(&entries);
+        let all = tar_entries(&stream[..], MAX_ENTRIES, u64::MAX).unwrap();
+        assert_eq!((all.entries.len(), all.complete), (10, true));
+        let first = tar_entries(&stream[..], 3, u64::MAX).unwrap();
+        assert_eq!((first.entries.len(), first.complete), (3, false));
+        // Each entry is a header and 4 KiB: 10 KiB reaches three headers.
+        let read = tar_entries(&stream[..], MAX_ENTRIES, 10 << 10).unwrap();
+        assert_eq!((read.entries.len(), read.complete), (3, false));
+        let exact = tar_entries(&stream[..], 10, u64::MAX).unwrap();
+        assert!(exact.complete);
+    }
+
+    #[test]
+    fn extraction_stops_at_its_bounds() {
+        let dir = base("bounds");
+        let data = vec![b'x'; 10_000];
+        let path = dir.join("many.tar");
+        std::fs::write(
+            &path,
+            tar(&[
+                ("a", b'0', &data, ""),
+                ("b", b'0', &data, ""),
+                ("c", b'0', &data, ""),
+            ]),
+        )
+        .unwrap();
+        let run = |options: ExtractOptions, out: &str| {
+            extract_with_options(
+                &path,
+                &dir.join(out),
+                &options,
+                &CancelToken::new(),
+                &mut |_| {},
+            )
+        };
+        // Refused from the listing, before anything is written.
+        let error = run(ExtractOptions::new().max_entries(2), "entries").unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::QuotaExceeded);
+        assert!(!dir.join("entries/a").exists());
+        let error = run(ExtractOptions::new().max_bytes(25_000), "bytes").unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::FileTooLarge);
+        assert!(!dir.join("bytes/a").exists());
+        let done = run(
+            ExtractOptions::new().max_bytes(30_000).max_entries(3),
+            "fits",
+        )
+        .unwrap();
+        assert_eq!(done.files, 3);
+        // A size the listing did not say (a zip's, here a writer's bound
+        // below the listing's): the copy stops at the bound and the file
+        // being written goes.
+        let mut out = Out {
+            limits: ExtractOptions::new().max_bytes(15_000),
+            dest: dir.join("during"),
+            cancel: &CancelToken::new(),
+            emit: &mut |_| {},
+            progress: Progress::default(),
+            done: Extracted::default(),
+        };
+        std::fs::create_dir_all(dir.join("during")).unwrap();
+        let entry = |name: &str| ArchiveEntry {
+            path: name.into(),
+            size: 0,
+            dir: false,
+            link: None,
+            mode: None,
+            mtime: None,
+        };
+        out.write(&entry("a"), &mut &data[..]).unwrap();
+        let error = out.write(&entry("b"), &mut &data[..]).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::FileTooLarge);
+        assert!(dir.join("during/a").exists() && !dir.join("during/b").exists());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn windows_device_names_and_trimmed_names_are_known() {
+        for name in [
+            "CON",
+            "con",
+            "aux.txt",
+            "NUL.tar.gz",
+            "com1",
+            "LPT9.log",
+            "COM\u{b9}",
+            "conin$",
+            "PRN ",
+            "name.",
+            "name ",
+            "nul .txt",
+        ] {
+            assert!(windows_unsafe(name), "{name:?}");
+        }
+        for name in [
+            "console",
+            "auxiliary.txt",
+            "com10",
+            "lpt",
+            "a.con",
+            "nul_",
+            ".nul",
+        ] {
+            assert!(!windows_unsafe(name), "{name:?}");
+        }
+        #[cfg(windows)]
+        {
+            assert_eq!(safe_path("docs/CON"), None);
+            assert_eq!(safe_path("aux.txt"), None);
+            assert_eq!(safe_path("end."), None);
+        }
+        #[cfg(not(windows))]
+        assert!(safe_path("docs/CON").is_some(), "a plain name elsewhere");
     }
 }

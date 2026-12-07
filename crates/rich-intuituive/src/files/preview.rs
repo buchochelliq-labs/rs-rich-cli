@@ -257,12 +257,30 @@ fn run_previewer(
     settings: &PreviewSettings,
 ) -> Option<Preview> {
     use std::process::{Command, Stdio};
-    let out_file = argv
-        .iter()
-        .any(|a| a.contains("%o"))
-        .then(|| previews_dir().join(format!("out-{}", key_of(path, settings))));
+    // A relative path that starts with `-` would reach the program as an
+    // option: `./` before it.
+    let path_arg = if path.is_relative() && path.as_os_str().as_encoded_bytes().starts_with(b"-") {
+        Path::new(".").join(path)
+    } else {
+        path.to_path_buf()
+    };
+    let previews = match argv.iter().any(|a| a.contains("%o")) {
+        true => match previews_dir() {
+            Ok(dir) => Some(dir),
+            Err(error) => {
+                return Some(Preview::Note(format!(
+                    "[red]{}",
+                    escape(&error.to_string())
+                )));
+            }
+        },
+        false => None,
+    };
+    let out_file = previews
+        .as_ref()
+        .map(|dir| dir.join(format!("out-{}", key_of(path, settings))));
     let fill = |arg: &str| {
-        let mut arg = arg.replace("%s", &path.to_string_lossy());
+        let mut arg = arg.replace("%s", &path_arg.to_string_lossy());
         arg = arg.replace("%w", &settings.width.to_string());
         if let Some(out) = &out_file {
             arg = arg.replace("%o", &out.to_string_lossy());
@@ -272,17 +290,16 @@ fn run_previewer(
     let mut command = Command::new(&argv[0]);
     command.args(argv[1..].iter().map(|a| fill(a)));
     if !argv.iter().any(|a| a.contains("%s")) {
-        command.arg(path);
+        command.arg(&path_arg);
     }
     if let Some(out) = &out_file {
-        let _ = std::fs::create_dir_all(previews_dir());
         let _ = std::fs::remove_file(out);
     }
-    let ran = command
+    command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .output();
+        .stderr(Stdio::piped());
+    let ran = run_capped(command, MAX_PREVIEWER_OUTPUT);
     let ran = match ran {
         Ok(ran) => ran,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return None,
@@ -295,13 +312,16 @@ fn run_previewer(
     };
     let bytes = match &out_file {
         Some(out) => {
-            let bytes = std::fs::read(out).unwrap_or_default();
+            let mut bytes = Vec::new();
+            if let Ok(file) = std::fs::File::open(out) {
+                let _ = file.take(MAX_PREVIEWER_OUTPUT).read_to_end(&mut bytes);
+            }
             let _ = std::fs::remove_file(out);
             bytes
         }
         None => ran.stdout,
     };
-    if !ran.status.success() || bytes.is_empty() {
+    if !(ran.status.success() || ran.capped) || bytes.is_empty() {
         let said = String::from_utf8_lossy(&ran.stderr);
         let why = said
             .lines()
@@ -315,7 +335,16 @@ fn run_previewer(
         )));
     }
     if let Some(ext) = image_kind(&bytes) {
-        let image = previews_dir().join(format!("{}.{ext}", key_of(path, settings)));
+        let dir = match previews.map_or_else(previews_dir, Ok) {
+            Ok(dir) => dir,
+            Err(error) => {
+                return Some(Preview::Note(format!(
+                    "[red]{}",
+                    escape(&error.to_string())
+                )));
+            }
+        };
+        let image = dir.join(format!("preview-{}.{ext}", key_of(path, settings)));
         let size = readable_size(bytes.len() as u64);
         return Some(match crate::state::write_atomic(&image, &bytes) {
             Ok(()) => Preview::Image {
@@ -334,10 +363,101 @@ fn run_previewer(
     Some(Preview::Code(lines))
 }
 
-/// Where command previewers' images are kept: this process's folder in
-/// the temporary directory.
-fn previews_dir() -> PathBuf {
-    std::env::temp_dir().join(format!("intuituive-previews-{}", std::process::id()))
+/// The most bytes of an external previewer's output read (16 MiB), on its
+/// standard output or in its output file; the program is stopped once
+/// its standard output passes it.
+pub const MAX_PREVIEWER_OUTPUT: u64 = 16 << 20;
+
+/// Where command previewers' output is kept: this process's private
+/// temporary directory (made new, mode 0700 on Unix, never one another
+/// user made), removed on SIGTERM, SIGHUP or SIGQUIT, and once the last
+/// [`preview`] pane goes.
+fn previews_dir() -> std::io::Result<PathBuf> {
+    crate::temp::dir()
+}
+
+/// What a finished previewer gave.
+struct Ran {
+    status: std::process::ExitStatus,
+    /// It was stopped at the cap: what it wrote is kept, its status not
+    /// read as a failure.
+    capped: bool,
+    stdout: Vec<u8>,
+    stderr: Vec<u8>,
+}
+
+/// Run `command` (its output piped), keeping at most `cap` bytes of each
+/// stream: past it on standard output, the program is stopped.
+fn run_capped(mut command: std::process::Command, cap: u64) -> std::io::Result<Ran> {
+    let mut child = command.spawn()?;
+    let stderr = child.stderr.take().map(|err| {
+        std::thread::spawn(move || {
+            let mut kept = Vec::new();
+            let mut err = err;
+            let _ = (&mut err).take(cap).read_to_end(&mut kept);
+            // The rest is read and dropped, so the program never blocks.
+            let _ = std::io::copy(&mut err, &mut std::io::sink());
+            kept
+        })
+    });
+    let mut stdout = Vec::new();
+    let mut capped = false;
+    if let Some(out) = child.stdout.take() {
+        let mut out = out.take(cap + 1);
+        let _ = out.read_to_end(&mut stdout);
+        if stdout.len() as u64 > cap {
+            stdout.truncate(cap as usize);
+            capped = true;
+            let _ = child.kill();
+        }
+    }
+    let status = child.wait()?;
+    let stderr = stderr.and_then(|t| t.join().ok()).unwrap_or_default();
+    Ok(Ran {
+        status,
+        capped,
+        stdout,
+        stderr,
+    })
+}
+
+/// The preview panes alive: the last to go removes the previewers' files.
+static PANES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Held by a [`preview`] pane while it lives.
+struct PaneFiles;
+
+impl PaneFiles {
+    fn hold() -> PaneFiles {
+        PANES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        PaneFiles
+    }
+}
+
+impl Drop for PaneFiles {
+    fn drop(&mut self) {
+        if PANES.fetch_sub(1, std::sync::atomic::Ordering::SeqCst) == 1 {
+            remove_preview_files();
+        }
+    }
+}
+
+/// Remove the previewers' files from the private directory, and the
+/// directory if that empties it.
+fn remove_preview_files() {
+    let Ok(dir) = previews_dir() else {
+        return;
+    };
+    if let Ok(read) = std::fs::read_dir(&dir) {
+        for entry in read.flatten() {
+            let name = entry.file_name();
+            let name = name.as_encoded_bytes();
+            if name.starts_with(b"preview-") || name.starts_with(b"out-") {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+    crate::temp::tidy();
 }
 
 /// A name for `path`'s preview at these settings, changing with the file.
@@ -421,11 +541,19 @@ const HEAD: u64 = 256 * 1024;
 /// (with the `archive` feature); the start of a text file highlighted for
 /// the width; the start of anything else as a hex dump, or what it is
 /// ([`BinaryPreview`]). `previewers` are asked first, in order.
+///
+/// Only directories and regular files are opened (a link is followed to
+/// what it names). A FIFO, a socket or a device is described by its type
+/// and never opened or handed to a previewer, so a pipe with no writer
+/// cannot hold the worker, and a terminal or `/dev/zero` is not read.
 pub fn load_preview(path: &Path, settings: &PreviewSettings, previewers: &[Previewer]) -> Preview {
     let meta = match std::fs::metadata(path) {
         Ok(meta) => meta,
         Err(error) => return Preview::Note(format!("[red]{}", escape(&error.to_string()))),
     };
+    if let Some(kind) = special_kind(&meta) {
+        return Preview::Note(format!("[yellow]{kind}"));
+    }
     let mime = filetype::mime_for(path).unwrap_or("application/octet-stream");
     for previewer in previewers {
         if let Some(preview) = previewer.preview(path, mime, settings) {
@@ -438,7 +566,7 @@ pub fn load_preview(path: &Path, settings: &PreviewSettings, previewers: &[Previ
         );
     }
     let mut head = Vec::new();
-    let read = std::fs::File::open(path).and_then(|file| file.take(HEAD).read_to_end(&mut head));
+    let read = open_regular(path).and_then(|file| file.take(HEAD).read_to_end(&mut head));
     if let Err(error) = read {
         return Preview::Note(format!("[red]{}", escape(&error.to_string())));
     }
@@ -486,6 +614,50 @@ pub fn load_preview(path: &Path, settings: &PreviewSettings, previewers: &[Previ
     Preview::Code(console.render_lines(&syntax, &options, false))
 }
 
+/// What a file that is neither a directory nor a regular file is: `None`
+/// for those two.
+fn special_kind(meta: &std::fs::Metadata) -> Option<&'static str> {
+    if meta.is_dir() || meta.is_file() {
+        return None;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::FileTypeExt;
+        let kind = meta.file_type();
+        if kind.is_fifo() {
+            return Some("a named pipe (FIFO)");
+        }
+        if kind.is_socket() {
+            return Some("a socket");
+        }
+        if kind.is_char_device() {
+            return Some("a character device");
+        }
+        if kind.is_block_device() {
+            return Some("a block device");
+        }
+    }
+    Some("not a regular file")
+}
+
+/// Open `path` to read, only if it is a regular file: without blocking on
+/// Unix (a FIFO swapped in since it was looked at opens at once), and
+/// checked again once open.
+fn open_regular(path: &Path) -> std::io::Result<std::fs::File> {
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::custom_flags(&mut options, libc::O_NONBLOCK);
+    let file = options.open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "not a regular file",
+        ));
+    }
+    Ok(file)
+}
+
 /// Whether a type is shown as text (else as a hex dump).
 fn looks_textual(mime: &str) -> bool {
     mime.starts_with("text/")
@@ -508,8 +680,8 @@ fn archive_preview(path: &Path) -> Option<Preview> {
     use crate::files::archive;
     use rich::Style;
     archive::Format::of(path).ok()??;
-    let entries = match archive::entries(path) {
-        Ok(entries) => entries,
+    let listing = match archive::entries_up_to(path, ARCHIVE_ENTRIES, ARCHIVE_BYTES) {
+        Ok(listing) => listing,
         Err(error) => {
             return Some(Preview::Note(format!(
                 "[red]{}",
@@ -519,7 +691,8 @@ fn archive_preview(path: &Path) -> Option<Preview> {
     };
     let size_style = Style::parse("bright_black").ok();
     let dir_style = Style::parse("blue").ok();
-    let lines = entries
+    let mut lines: Vec<Vec<Segment>> = listing
+        .entries
         .iter()
         .map(|e| {
             let size = if e.dir {
@@ -539,8 +712,19 @@ fn archive_preview(path: &Path) -> Option<Preview> {
             line
         })
         .collect();
+    if !listing.complete {
+        lines.push(vec![Segment::new("       …", size_style)]);
+    }
     Some(Preview::Archive(lines))
 }
+
+/// The most entries an archive's preview lists.
+#[cfg(feature = "archive")]
+const ARCHIVE_ENTRIES: usize = 1000;
+
+/// The most bytes of an archive (uncompressed) its preview reads.
+#[cfg(feature = "archive")]
+const ARCHIVE_BYTES: u64 = 64 << 20;
 
 /// What a preview is loaded for: the path, the settings, and the refresh
 /// tick.
@@ -827,8 +1011,10 @@ pub fn preview(path: impl Fn() -> Option<PathBuf> + 'static, options: PreviewOpt
     let clear_after = options.clear_after.unwrap_or(Duration::from_millis(150));
     let max_lines = options.max_lines.unwrap_or(500);
     let binary = options.binary;
+    let files = PaneFiles::hold();
     // The key: the path, and what its preview is loaded for.
     let key = move |width: u16| {
+        let _held = &files;
         let path = path()?;
         let settings = PreviewSettings {
             width,

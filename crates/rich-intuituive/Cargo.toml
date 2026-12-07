@@ -154,15 +154,16 @@ tracing = { version = "0.1", default-features = false, features = ["std"], optio
 tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"], optional = true }
 
 # The `files` feature on Unix: owner and group names and local times
-# (libc), and the user id the FreeDesktop trash is named by (rustix).
+# (libc), and the user id the FreeDesktop trash is named by and a restore
+# that never replaces a file (rustix).
 [target.'cfg(unix)'.dependencies]
 libc = { version = "0.2", optional = true }
-rustix = { version = "1", default-features = false, features = ["std", "process"], optional = true }
+rustix = { version = "1", default-features = false, features = ["std", "process", "fs"], optional = true }
 
 # The `files` feature's `trash::send` on Windows: the shell's Recycle Bin
-# (`SHFileOperationW`).
+# (`SHFileOperationW`), on drives that have one (`GetDriveTypeW`).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_Shell"], optional = true }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_Storage_FileSystem"], optional = true }
 
 # The `audio` feature's ALSA error handler (`snd_lib_error_set_local`);
 # cpal links the same library already.

@@ -197,7 +197,14 @@ fn run_quietly(mut command: Command) -> Result<(), String> {
 
 /// The command [`shell`] runs: `run` in the platform's shell, with the
 /// hovered file as `$0` and `paths` as `$1`… (`"$@"`); on Windows `%0`,
-/// `%1`… and `%*` replaced by them, quoted.
+/// `%1`… and `%*` replaced by them, quoted for `cmd`.
+///
+/// No path is ever read as shell text. On Unix the paths are arguments,
+/// never part of the command. On Windows the line is given to
+/// `cmd /D /S /C` as it is (not through Rust's argument quoting, which
+/// `cmd` does not read), each path in double quotes, with a `%` or `!` in
+/// a name put outside them escaped (`"a"^%"b"`), so `&`, `|`, `<`, `>`,
+/// `^`, parentheses and `%NAME%` in a file name stay part of the name.
 ///
 /// ```
 /// # #[cfg(unix)]
@@ -212,21 +219,12 @@ fn run_quietly(mut command: Command) -> Result<(), String> {
 /// # }
 /// ```
 pub fn shell_command(run: &str, hovered: Option<&Path>, paths: &[PathBuf]) -> Command {
-    if cfg!(windows) {
-        let quote = |p: &Path| format!("\"{}\"", p.display());
-        let all: Vec<String> = paths.iter().map(|p| quote(p)).collect();
-        let mut line = run.replace("%*", &all.join(" "));
-        // `%10` before `%1`.
-        for (i, path) in paths.iter().enumerate().take(9).rev() {
-            line = line.replace(&format!("%{}", i + 1), &quote(path));
-        }
-        if let Some(hovered) = hovered {
-            line = line.replace("%0", &quote(hovered));
-        }
-        let mut command = Command::new("cmd");
-        command.arg("/C").arg(line);
-        command
-    } else {
+    #[cfg(windows)]
+    {
+        cmd_command(&cmd_line(run, hovered, paths))
+    }
+    #[cfg(not(windows))]
+    {
         let mut command = Command::new("sh");
         command.arg("-c").arg(run);
         match hovered {
@@ -236,6 +234,81 @@ pub fn shell_command(run: &str, hovered: Option<&Path>, paths: &[PathBuf]) -> Co
         command.args(paths);
         command
     }
+}
+
+/// `cmd /D /S /C "line"`, the line passed as it is: `/S` takes the outer
+/// quotes off and reads the rest as typed; `/D` runs no AutoRun command.
+#[cfg(windows)]
+pub(crate) fn cmd_command(line: &str) -> Command {
+    use std::os::windows::process::CommandExt;
+    let mut command = Command::new("cmd");
+    command.raw_arg(format!("/D /S /C \"{line}\""));
+    command
+}
+
+/// `run` with `%0`, `%1`… `%9` and `%*` replaced by the paths, each
+/// quoted for `cmd` ([`cmd_quote`]).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn cmd_line(run: &str, hovered: Option<&Path>, paths: &[PathBuf]) -> String {
+    // One pass over the template, so a path's own `%1` is never replaced.
+    let mut out = String::with_capacity(run.len());
+    let mut chars = run.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '%' {
+            out.push(c);
+            continue;
+        }
+        match chars.peek().copied() {
+            Some('*') => {
+                chars.next();
+                let all: Vec<String> = paths.iter().map(|p| cmd_quote(p)).collect();
+                out.push_str(&all.join(" "));
+            }
+            Some(d @ '0'..='9') => {
+                chars.next();
+                let n = d as usize - '0' as usize;
+                let path = match n {
+                    0 => hovered,
+                    n => paths.get(n - 1).map(PathBuf::as_path),
+                };
+                match path {
+                    Some(path) => out.push_str(&cmd_quote(path)),
+                    // Nothing to put there: left as written.
+                    None => {
+                        out.push('%');
+                        out.push(d);
+                    }
+                }
+            }
+            _ => out.push('%'),
+        }
+    }
+    out
+}
+
+/// `path` as one word for `cmd`: in double quotes, where `cmd` reads `&`,
+/// `|`, `<`, `>`, `^` and parentheses as text, with each `%` and `!` put
+/// outside the quotes and escaped with `^`, as inside them `cmd` would
+/// still expand `%NAME%` (and `!NAME!` with delayed expansion). A `"`
+/// cannot be in a Windows name; one is dropped.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn cmd_quote(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '%' | '!' => {
+                out.push('"');
+                out.push('^');
+                out.push(c);
+                out.push('"');
+            }
+            '"' => {}
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 /// Rename `paths` in `$EDITOR`, as Yazi's bulk rename: their names are
@@ -442,5 +515,43 @@ mod tests {
         assert_eq!(plan.len(), 1);
         assert_eq!(problems, ["b: z is taken"]);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn windows_command_lines_keep_names_whole() {
+        let p = |s: &str| PathBuf::from(s);
+        assert_eq!(cmd_quote(&p(r"C:\a b.txt")), r#""C:\a b.txt""#);
+        assert_eq!(cmd_quote(&p("x & calc.txt")), r#""x & calc.txt""#);
+        assert_eq!(cmd_quote(&p("50%PATH%.txt")), r#""50"^%"PATH"^%".txt""#);
+        assert_eq!(cmd_quote(&p("hi!.txt")), r#""hi"^!".txt""#);
+        assert_eq!(cmd_quote(&p("a(1)^|b")), r#""a(1)^|b""#);
+        let paths = [p("one %1.txt"), p("two&2.txt")];
+        assert_eq!(
+            cmd_line("type %1 %2 %* %0 100%", Some(Path::new("h.md")), &paths),
+            r#"type "one "^%"1.txt" "two&2.txt" "one "^%"1.txt" "two&2.txt" "h.md" 100%"#
+        );
+        assert_eq!(cmd_line("echo %0 %3", None, &paths), "echo %0 %3");
+    }
+
+    /// `cmd` reads each name back as it is: `&` runs nothing, `%PATH%` is
+    /// not expanded.
+    #[cfg(windows)]
+    #[test]
+    fn cmd_echoes_names_as_they_are() {
+        let paths = [
+            PathBuf::from("a & echo injected.txt"),
+            PathBuf::from("%PATH%.txt"),
+            PathBuf::from("b|c(d)^e!f.txt"),
+        ];
+        let out = shell_command("echo %1 %2 %3", None, &paths)
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stdout);
+        // One line, echoed: no second command ran, no variable expanded.
+        assert_eq!(said.trim().lines().count(), 1, "{said}");
+        assert!(said.contains("a & echo injected.txt"), "{said}");
+        assert!(said.contains("PATH") && said.contains("b|c(d)"), "{said}");
+        let path = std::env::var("PATH").unwrap_or_default();
+        assert!(path.is_empty() || !said.contains(&path), "{said}");
     }
 }
