@@ -19,7 +19,12 @@ use crate::widget::{Canvas, DrawCx, EventCx, Used, WidgetEvent};
 pub enum SpanTarget {
     /// `[@click=name]` or `[@click=name('a', 2)]`: an action, with its
     /// arguments (a string as it is, anything else as Python writes it).
-    Action { name: String, args: Vec<String> },
+    Action {
+        /// The action's name.
+        name: String,
+        /// Its arguments.
+        args: Vec<String>,
+    },
     /// `[link=url]`: a hyperlink.
     Link(String),
 }
@@ -207,7 +212,7 @@ impl Spans {
 }
 
 impl Node {
-    /// For a [`text`](crate::text) or [`label`](crate::label): run
+    /// For a [`text`](fn@crate::text) or [`label`](crate::label): run
     /// `handler` when one of its spans is clicked (or, with
     /// [`focus_spans`](Self::focus_spans), picked with Enter), with what
     /// the span does, in place of running the action or opening the link.
@@ -244,7 +249,7 @@ impl Node {
         self
     }
 
-    /// For a [`text`](crate::text) or [`label`](crate::label) with
+    /// For a [`text`](fn@crate::text) or [`label`](crate::label) with
     /// clickable spans: let it take the focus, as Textual's links do. With
     /// the focus, ← and → pick a span (drawn in the theme's `link.focus`
     /// style, reversed by default) and Enter or Space runs it; its

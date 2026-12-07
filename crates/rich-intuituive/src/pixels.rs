@@ -85,6 +85,7 @@ pub struct PixelBuf {
 }
 
 impl PixelBuf {
+    /// A buffer of `width` × `height` transparent pixels.
     pub fn new(width: u16, height: u16) -> PixelBuf {
         PixelBuf {
             width,
@@ -93,10 +94,12 @@ impl PixelBuf {
         }
     }
 
+    /// Its width, in pixels.
     pub fn width(&self) -> u16 {
         self.width
     }
 
+    /// Its height, in pixels.
     pub fn height(&self) -> u16 {
         self.height
     }
@@ -454,14 +457,17 @@ impl PixelSprite {
         self
     }
 
+    /// Its width, in pixels.
     pub fn width(&self) -> u16 {
         self.width
     }
 
+    /// Its height, in pixels.
     pub fn height(&self) -> u16 {
         self.height
     }
 
+    /// How many frames it has.
     pub fn frame_count(&self) -> usize {
         self.frames.len()
     }
@@ -574,7 +580,9 @@ pub struct Fitted {
     /// for cells twice as tall as wide. A terminal's measured cell size
     /// gives the real one.
     pub cell_aspect: f64,
+    /// How the picture fits the buffer.
     pub fit: PixelFit,
+    /// How pixels are sampled when scaled.
     pub filter: Filter,
 }
 
@@ -609,11 +617,13 @@ impl Fitted {
         self
     }
 
+    /// Fitted by `fit`.
     pub fn fit(mut self, fit: PixelFit) -> Fitted {
         self.fit = fit;
         self
     }
 
+    /// Sampled with `filter`.
     pub fn filter(mut self, filter: Filter) -> Fitted {
         self.filter = filter;
         self

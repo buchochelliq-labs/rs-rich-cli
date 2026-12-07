@@ -84,11 +84,11 @@ fn collapsed_focus() {
         .border(Border::Plain)
         .focus_border(Border::Thick)
     })
-    .theme(Theme {
-        border: style("blue"),
-        border_focused: style("yellow"),
-        ..Theme::default()
-    });
+    .theme(
+        Theme::default()
+            .border(style("blue"))
+            .border_focused(style("yellow")),
+    );
     let mut driver = shown(app, 24, 9);
     assert_screen!(driver, "collapsed_focus_top");
     // The top pane has the focus: its edges are thick and lit.

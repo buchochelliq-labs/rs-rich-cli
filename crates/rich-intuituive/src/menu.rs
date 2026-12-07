@@ -60,6 +60,12 @@ pub struct MenuItem {
     disabled: Option<String>,
 }
 
+impl std::fmt::Debug for MenuItem {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MenuItem").finish_non_exhaustive()
+    }
+}
+
 impl MenuItem {
     /// An item labelled `label` (console markup) that runs `action`; the
     /// menu closes first, so the action may open a screen of its own.
@@ -108,12 +114,22 @@ impl MenuItem {
 
 /// A titled menu for a [`menu_bar`].
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct Menu {
+    /// The menu's title in the bar.
     pub title: String,
+    /// Its items.
     pub items: Vec<MenuItem>,
 }
 
+impl std::fmt::Debug for Menu {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Menu").finish_non_exhaustive()
+    }
+}
+
 impl Menu {
+    /// A menu titled `title` holding `items`.
     pub fn new(title: &str, items: Vec<MenuItem>) -> Menu {
         Menu {
             title: title.to_string(),

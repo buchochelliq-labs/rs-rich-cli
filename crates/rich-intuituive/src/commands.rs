@@ -47,8 +47,11 @@ type Run = Arc<dyn Fn(&mut Ctx) + Send + Sync>;
 /// assert!(Hit::new("open", "Open a file", |_| {}).matching("xyz").is_none());
 /// ```
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct Hit {
+    /// What identifies it: what the provider is told when it is chosen.
     pub id: String,
+    /// What it says: console markup.
     pub label: String,
     /// A line of help, shown dim after the label.
     pub help: String,
@@ -106,12 +109,14 @@ impl Hit {
     }
 
     #[must_use]
+    /// A line of help shown under it.
     pub fn help(mut self, help: impl Into<String>) -> Hit {
         self.help = help.into();
         self
     }
 
     #[must_use]
+    /// The group it is listed under.
     pub fn group(mut self, group: impl Into<String>) -> Hit {
         self.group = group.into();
         self
@@ -128,12 +133,14 @@ impl Hit {
     }
 
     #[must_use]
+    /// Listed greyed, saying `reason`, and not run.
     pub fn unavailable(mut self, reason: impl Into<String>) -> Hit {
         self.unavailable = Some(reason.into());
         self
     }
 
     #[must_use]
+    /// Its score: higher is listed first.
     pub fn score(mut self, score: i64) -> Hit {
         self.score = score;
         self
@@ -192,6 +199,9 @@ impl Hit {
 /// driver.press("ctrl+p g r e");
 /// assert!(driver.screen().plain().join("\n").contains("colour green"));
 /// ```
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait Provider: 'static {
     /// What its hits are listed under, unless a hit says otherwise.
     fn name(&self) -> &str {
@@ -237,6 +247,12 @@ pub struct HitSink {
     changed: Signal<u64>,
     /// Set off the app's thread: what bumps `changed` there.
     proxy: Option<Proxy>,
+}
+
+impl std::fmt::Debug for HitSink {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HitSink").finish_non_exhaustive()
+    }
 }
 
 impl HitSink {
@@ -373,7 +389,7 @@ impl Default for SystemCommands {
 impl SystemCommands {
     /// Every system command's name, in the order the palette lists them
     /// (`bell` off by default).
-    pub const NAMES: [&'static str; 7] = [
+    pub const NAMES: &'static [&'static str] = &[
         "theme",
         "keys",
         "maximize",

@@ -23,6 +23,24 @@
 //! }
 //! ```
 //!
+//! The same app without a terminal, as a test drives it:
+//!
+//! ```
+//! use intuituive::prelude::*;
+//!
+//! let app = App::new(|| {
+//!     let count = signal(0);
+//!     column([
+//!         text!("[b]Count:[/] {count}").panel("Counter"),
+//!         label("[dim]+ adds one · q quits"),
+//!     ])
+//!     .on_key("+", move |_| count.update(|c| *c += 1))
+//!     .on_key("q", |cx| cx.quit())
+//! });
+//! let screen = app.render_with(&["+", "+", "q"], 30, 6).unwrap();
+//! assert!(screen.iter().any(|row| row.contains("Count: 2")), "{screen:?}");
+//! ```
+//!
 //! - **Nodes** ([`text`](fn@text), [`label`], [`renderable`], [`column`](fn@column), [`row`],
 //!   [`grid`], [`each`], [`switch`], [`Node::panel`]) are built once and
 //!   kept. Any rich renderable is a node: a `Table`, `Markdown`, `Syntax`, a
@@ -85,6 +103,42 @@
 //!
 //! The design, and how it compares with ratatui, is in
 //! `docs/design/intuituive.md`.
+//!
+//! # Features
+//!
+//! | feature | default | what it adds | pulls in |
+//! |---|---|---|---|
+//! | `syntax` | yes | syntax highlighting in text areas, code and Markdown (rs-rich-ext's `syntax` and `markdown`, rs-rich-interact's `syntax`; the same name as theirs). The docs playground turns it off for wasm. | syntect |
+//! | `termion` | | `App::run_with(BackendKind::Termion)`: selects rs-rich-interact's termion backend (Unix only); no termion type is in the API | termion |
+//! | `termwiz` | | `App::run_with(BackendKind::Termwiz)`, likewise | termwiz |
+//! | `vim` | | `Node::vim`: Vim's keys for text areas and inputs (rs-rich-interact's `vim`) | |
+//! | `tracing` | | `log::tracing_layer`, `log::install_tracing`, `log::TracingFeed` and the log console (`log::install_console`) | tracing, tracing-subscriber |
+//! | `art` | | `image`, `image_graphics`, `big_text`, `banner`, `sprite_sheet`: pictures in cells or a graphics protocol (rs-rich-art's types are public under it) | rs-rich-art |
+//! | `micro` | | `micro_sprite`: rs-rich-micro's assets as sprites (its types public under it); turns on `art` | rs-rich-micro |
+//! | `pcm` | | `audio`: raw PCM a buffer at a time, playback timing and a simulated capture; no dependency | |
+//! | `audio` | | capture and playback on a sound card (`audio::input`, `audio::output`, `audio::devices`); not built on docs.rs | cpal, alsa-sys (Linux) |
+//! | `pulse` | | `audio::Host::Pulse`: PulseAudio and PipeWire sources; turns on `audio` | cpal's PulseAudio client |
+//! | `wav` | | `audio::wav`, `audio::wav_writer`, `audio::record` | hound |
+//! | `viz` | | `meter`, `sparkline`, `spectrogram`, `bar_spectrum` and their `_with` forms, `Node::hold` | |
+//! | `watch` | | `watch_path`: wake the app when files change | notify |
+//! | `files` | | the `files` module: a file manager's components and the plumbing under them | chrono, libc, rustix (Unix), windows-sys (Windows) |
+//! | `archive` | | `files::archive`: tar, tar.gz and zip previews and extraction; turns on `files` | zip, flate2 |
+//! | `ratatui-layout` | | `Solver::Ratatui`, `Solver::RatatuiLegacy` and `widgets::cells`: rows laid out as ratatui-core 0.30 lays them out (its behaviour, followed in a minor) | kasuari |
+//!
+//! `pcm`, `audio`, `pulse`, `wav`, `viz`, `watch` and `files` are domain
+//! plugins: the core stays generic. Names shared with other crates mean
+//! the same there (`syntax`, `vim`, `tracing`, `micro`, `archive`, `art`).
+//! Items behind a feature carry a badge on docs.rs.
+//!
+//! # Names
+//!
+//! Some names are also used by the crates an app imports beside this one,
+//! and keep them: the crate path tells them apart. [`Theme`] (rs-rich's
+//! `Theme` styles a console; rs-rich-interact's is `ComponentTheme`),
+//! [`log::Log`], [`Status`], [`Size`], [`focus::Direction`], [`Level`],
+//! [`Palette`] and [`Placement`]. Within the crate each name has one path
+//! (`finder::ItemFeed`, `banner::BannerPlay` and `files::DirVisit` were
+//! renamed in 0.1.0 so that none is shared).
 //!
 //! # Dependencies and SemVer
 //!
@@ -171,6 +225,29 @@
 //! a node that keeps writing what it reads from redrawing itself; and the
 //! inspector's trace. Tests count on the screen, not on redraws.
 //!
+//! # Threads
+//!
+//! - **The app's thread** holds the tree and what builds it: [`App`],
+//!   [`Ctx`], [`Driver`], [`Node`], the drawing and event contexts, and the
+//!   option structs that hold closures ([`widgets::TableOptions`],
+//!   [`PromptOptions`], …). They are neither `Send` nor `Sync`.
+//! - **Handles are `Send + Sync`**: [`Signal`], [`Memo`], [`Resource`],
+//!   [`Task`], [`Notifier`], [`log::Log`], [`Jobs`], [`Feed`] and
+//!   [`FeedTeller`] may travel inside a [`Proxy`] closure; used on any
+//!   other thread than their app's they panic (above). [`Proxy`] is the
+//!   way in: [`Proxy::run`] runs a closure on the app's thread.
+//! - **Values** ([`Theme`], [`EditorTheme`], [`Stylesheet`], [`Lockstep`])
+//!   are `Send + Sync`: parse a stylesheet on a worker, or keep one in a
+//!   static.
+//! - **Worker plumbing** ([`spawn`] and its kin, [`latest`], [`jobs`](fn@jobs),
+//!   [`stepped_worker`], [`Proxy::run`]) takes `FnOnce + Send + 'static`,
+//!   and what a worker holds ([`Latest`], [`Play`],
+//!   [`finder::ItemFeed`], [`finder::FuzzySource`]) is `Send`, moved to it
+//!   rather than shared.
+//!
+//! `tests/auto_traits.rs` pins the table: a type that loses or gains
+//! `Send` or `Sync` fails it.
+//!
 //! # Environment
 //!
 //! The names and the values listed hold for 1.x; new values may be added;
@@ -220,7 +297,8 @@
 //!   names;
 //! - the parsers above are bounded, never panic on what they read, and
 //!   have fuzz targets (`fuzz/`: `stylesheet`, `intuituive_query`,
-//!   `intuituive_keymap`, `intuituive_tar`, `intuituive_trash`);
+//!   `intuituive_keymap`, `intuituive_tar`, `intuituive_zip`,
+//!   `intuituive_trash`, `intuituive_filetype`, `intuituive_wav`);
 //! - [`state`] takes plain file names only;
 //! - the `files` components' handling of the disk (special files,
 //!   archives, a mount's trash, external previewers, shell commands, git)
@@ -255,15 +333,32 @@
 //! hosted in a [`component`] node follows rs-rich-interact's own
 //! accessibility promises.
 
+#![deny(missing_docs)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
+#![warn(missing_debug_implementations)]
 // A builder method that returns `Self` is `#[must_use]`: dropping its
 // result drops the value (CONTRIBUTING.md, "API conventions").
 #![warn(clippy::return_self_not_must_use)]
 
 pub mod a11y;
 mod actions;
+/// The supertraits that seal the crate's conversion and extension traits
+/// ([`Count`], [`Scaled`], [`Stepped`], [`widget::MouseExt`],
+/// [`testing::ScreenRows`], [`testing::StyledRows`]): public traits in a
+/// private module, so no other crate can implement them.
+mod sealed {
+    pub trait Count {}
+    pub trait Scaled {}
+    pub trait Stepped {}
+    pub trait MouseExt {}
+    pub trait ScreenRows {}
+    pub trait StyledRows {}
+}
 mod app;
+#[cfg_attr(docsrs, doc(cfg(feature = "pcm")))]
 #[cfg(feature = "pcm")]
 pub mod audio;
+#[cfg_attr(docsrs, doc(cfg(feature = "art")))]
 #[cfg(feature = "art")]
 pub mod banner;
 mod bars;
@@ -294,6 +389,7 @@ mod editor_theme;
 mod effect;
 mod facts;
 mod feed;
+#[cfg_attr(docsrs, doc(cfg(feature = "files")))]
 #[cfg(feature = "files")]
 pub mod files;
 pub mod finder;
@@ -324,6 +420,7 @@ mod markdown;
 #[cfg(feature = "syntax")]
 mod markdown_viewer;
 pub mod menu;
+#[cfg_attr(docsrs, doc(cfg(feature = "micro")))]
 #[cfg(feature = "micro")]
 pub mod micro_sprite;
 pub mod miller;
@@ -358,6 +455,7 @@ mod spans;
 mod spinner;
 mod split;
 pub mod sprite;
+#[cfg_attr(docsrs, doc(cfg(feature = "art")))]
 #[cfg(feature = "art")]
 pub mod sprite_sheet;
 pub mod state;
@@ -374,6 +472,7 @@ mod transport;
 mod tree;
 mod tree_table;
 mod treemap;
+#[cfg_attr(docsrs, doc(cfg(feature = "vim")))]
 #[cfg(feature = "vim")]
 pub mod vim;
 #[cfg(feature = "viz")]
@@ -413,14 +512,17 @@ pub use actions::{Action, action_overlay};
 pub use app::DEFAULT_MODE;
 pub use app::{
     Anchor, App, Ctx, Driver, Easing, FinishOutput, FrameStats, Handoff, Holds, ModalOptions,
-    Placement, StatsHandle, Theme, Timer, after, every, fixed_step, held_keys, plain_key, rate,
+    Placement, StatsHandle, Theme, ThemeError, Timer, after, every, fixed_step, held_keys,
+    plain_key, rate,
 };
+#[cfg_attr(docsrs, doc(cfg(feature = "art")))]
 #[cfg(feature = "art")]
 pub use big_text::big_text;
 pub use bindings::{ModePage, Scaled, Stepped};
 pub use board::{BoardMove, board};
 pub use border::{Border, BorderSet, Edge, Shadow, Sides};
 pub use carousel::carousel;
+#[cfg_attr(docsrs, doc(cfg(feature = "viz")))]
 #[cfg(feature = "viz")]
 pub use chart_nodes::{
     HeatGrid, Window, bar_chart, bar_chart_with, heatmap, heatmap_with, line_chart, line_chart_with,
@@ -443,6 +545,7 @@ pub use feed::{
     Feed, FeedEnd, FeedState, FeedTeller, Pace, Play, latest_feed, latest_iter, latest_with_state,
 };
 pub use help::{HelpOptions, KeyFormat};
+#[cfg_attr(docsrs, doc(cfg(feature = "art")))]
 #[cfg(feature = "art")]
 pub use image::{
     ImageAnchor, ImageFit, ImageMode, ImagePresentation, ImageView, KittyFeatures, Picture,
@@ -455,8 +558,10 @@ pub use jobs::{
     ProcessOutput, job_line, job_line_with, jobs, jobs_panel, jobs_panel_with,
 };
 pub use lockstep::{Lockstep, Steps, stepped_worker, stepped_worker_with};
+#[cfg_attr(docsrs, doc(cfg(feature = "syntax")))]
 #[cfg(feature = "syntax")]
 pub use markdown::{MarkdownStream, markdown};
+#[cfg_attr(docsrs, doc(cfg(feature = "syntax")))]
 #[cfg(feature = "syntax")]
 pub use markdown_viewer::{MarkdownHeading, MarkdownViewer, markdown_viewer};
 pub use node::{
@@ -497,11 +602,13 @@ pub use text_area::Caret;
 pub use text_edit::{TextSearch, search_bar};
 pub use transport::{Transport, transport};
 pub use treemap::{TreemapOptions, treemap, treemap_with};
+#[cfg_attr(docsrs, doc(cfg(feature = "viz")))]
 #[cfg(feature = "viz")]
 pub use viz::{
     bar_spectrum, bar_spectrum_with, meter, meter_with, persistence, persistence_with, sparkline,
     sparkline_with, spectrogram, spectrogram_with, tuner,
 };
+#[cfg_attr(docsrs, doc(cfg(feature = "watch")))]
 #[cfg(feature = "watch")]
 pub use watch::{
     ChangeKind, PathChange, PathEvent, PathWatch, WatchOptions, watch_path, watch_path_with,
@@ -519,6 +626,7 @@ pub mod __private {
 
     /// A `.trashinfo` file's `Path` and `DeletionDate`, as the trash reads
     /// them.
+    #[cfg_attr(docsrs, doc(cfg(feature = "files")))]
     #[cfg(feature = "files")]
     pub fn trash_info(text: &str) -> Option<(std::path::PathBuf, String)> {
         crate::files::trash::parse_info(text)
@@ -526,6 +634,7 @@ pub mod __private {
 
     /// The entries of a tar stream, as a preview lists them (bounded):
     /// how many, and whether all.
+    #[cfg_attr(docsrs, doc(cfg(feature = "archive")))]
     #[cfg(feature = "archive")]
     pub fn tar_entries(data: &[u8], gzipped: bool) -> std::io::Result<(usize, bool)> {
         crate::files::archive::tar_listing(data, gzipped)

@@ -24,6 +24,7 @@ use crate::reactive::{Runtime, signal};
 
 /// What happened to a path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ChangeKind {
     /// It appeared.
     Created,
@@ -39,8 +40,11 @@ pub enum ChangeKind {
 
 /// One changed path in a [`PathEvent`].
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PathChange {
+    /// The path.
     pub path: PathBuf,
+    /// What happened to it last.
     pub kind: ChangeKind,
 }
 
@@ -48,7 +52,9 @@ pub struct PathChange {
 /// once, in the order it first changed, with what last happened to it (a
 /// path created and then written is still [`Created`](ChangeKind::Created)).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PathEvent {
+    /// Each path changed, once.
     pub changes: Vec<PathChange>,
 }
 
@@ -67,6 +73,7 @@ impl PathEvent {
 /// How [`watch_path_with`] watches.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct WatchOptions {
     /// Watch every directory below too (off: the path itself, and a
     /// directory's direct entries).
@@ -86,6 +93,7 @@ impl Default for WatchOptions {
 }
 
 impl WatchOptions {
+    /// The default: the path and its direct entries.
     pub fn new() -> WatchOptions {
         WatchOptions::default()
     }

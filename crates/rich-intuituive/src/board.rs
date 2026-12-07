@@ -18,19 +18,28 @@ const MIN_COLUMN: u16 = 18;
 /// now sits at index `to.1` of column `to.0` (in the same column, those
 /// between shift a place towards where it was).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct BoardMove {
+    /// The square it left: (column, row).
     pub from: (usize, usize),
+    /// The square it went to: (column, row).
     pub to: (usize, usize),
 }
 
 impl BoardMove {
+    /// The move of the card at `from` to `to`, each (column, row): for an
+    /// app that replays or undoes moves on its own cards.
+    pub fn new(from: (usize, usize), to: (usize, usize)) -> BoardMove {
+        BoardMove { from, to }
+    }
+
     /// Make the same move in `columns`, the app's own cards.
     ///
     /// ```
     /// use intuituive::BoardMove;
     ///
     /// let mut columns = vec![vec!["a", "b"], vec!["c"]];
-    /// BoardMove { from: (0, 0), to: (1, 1) }.apply(&mut columns);
+    /// BoardMove::new((0, 0), (1, 1)).apply(&mut columns);
     /// assert_eq!(columns, [vec!["b"], vec!["c", "a"]]);
     /// ```
     pub fn apply<T>(&self, columns: &mut [Vec<T>]) {

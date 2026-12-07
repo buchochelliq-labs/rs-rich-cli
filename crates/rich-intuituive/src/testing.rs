@@ -55,9 +55,19 @@ pub const UPDATE_VAR: &str = "UPDATE_SNAPSHOTS";
 
 /// Something with rows of plain text: a [`Driver`] (its last frame), a
 /// [`Screen`], or rows already taken.
-pub trait ScreenRows {
+///
+/// Sealed: implemented for the types listed here only, so a method may be
+/// added in a minor.
+pub trait ScreenRows: crate::sealed::ScreenRows {
+    /// Its rows of plain text, top to bottom.
     fn plain_rows(&self) -> Vec<String>;
 }
+
+impl crate::sealed::ScreenRows for Screen {}
+impl crate::sealed::ScreenRows for Driver {}
+impl crate::sealed::ScreenRows for [String] {}
+impl crate::sealed::ScreenRows for Vec<String> {}
+impl<T: ScreenRows + ?Sized> crate::sealed::ScreenRows for &T {}
 
 impl ScreenRows for Screen {
     fn plain_rows(&self) -> Vec<String> {
@@ -90,9 +100,17 @@ impl<T: ScreenRows + ?Sized> ScreenRows for &T {
 }
 
 /// Something with styled cells: a [`Driver`] or a [`Screen`].
-pub trait StyledRows {
+///
+/// Sealed: implemented for the types listed here only, so a method may be
+/// added in a minor.
+pub trait StyledRows: crate::sealed::StyledRows {
+    /// Its screen, cell by cell.
     fn screen_cells(&self) -> &Screen;
 }
+
+impl crate::sealed::StyledRows for Screen {}
+impl crate::sealed::StyledRows for Driver {}
+impl<T: StyledRows + ?Sized> crate::sealed::StyledRows for &T {}
 
 impl StyledRows for Screen {
     fn screen_cells(&self) -> &Screen {
@@ -251,7 +269,7 @@ pub fn report_dir() -> std::path::PathBuf {
     target.join("intuituive-snapshots")
 }
 
-/// Compare a screen's [styled](styled) rows with `<dir>/<name>.styled.txt`
+/// Compare a screen's [styled] rows with `<dir>/<name>.styled.txt`
 /// and keep its SVG picture beside it, `<dir>/<name>.svg`, for review.
 /// Pass or fail comes from the styled text alone, since an SVG's bytes
 /// change with fonts and versions. When it differs, the error names an

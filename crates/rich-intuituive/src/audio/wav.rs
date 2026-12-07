@@ -7,7 +7,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::Duration;
 
-use super::{AudioError, Frame, Matrix, error};
+use super::{AudioError, AudioErrorKind, Frame, Matrix, error, failed};
 use crate::reactive::{Signal, watch};
 
 /// Read a WAV file as buffers of `buffer` frames, a row a channel, each
@@ -33,13 +33,19 @@ use crate::reactive::{Signal, watch};
 /// The file cannot be opened, is not a WAV file hound reads, or has more
 /// than [`MAX_WAV_CHANNELS`] channels.
 pub fn wav(path: impl AsRef<Path>, buffer: usize) -> Result<Wav, AudioError> {
-    let reader = hound::WavReader::open(path).map_err(error)?;
+    let reader = hound::WavReader::open(path).map_err(failed(
+        AudioErrorKind::File,
+        "the WAV file could not be read",
+    ))?;
     let spec = reader.spec();
     if usize::from(spec.channels) > MAX_WAV_CHANNELS {
-        return Err(error(format!(
-            "a WAV file with {} channels: at most {MAX_WAV_CHANNELS} are read",
-            spec.channels
-        )));
+        return Err(error(
+            AudioErrorKind::Limit,
+            format!(
+                "a WAV file with {} channels: at most {MAX_WAV_CHANNELS} are read",
+                spec.channels
+            ),
+        ));
     }
     let scale = match spec.sample_format {
         hound::SampleFormat::Int => (1i64 << (spec.bits_per_sample.clamp(1, 32) - 1)) as f64,
@@ -107,7 +113,10 @@ impl Wav {
     pub fn seek(&mut self, to: Duration) -> Result<(), AudioError> {
         let frame = (to.as_secs_f64() * f64::from(self.spec.sample_rate)).round() as u64;
         let frame = frame.min(u64::from(self.reader.duration())) as u32;
-        self.reader.seek(frame).map_err(error)?;
+        self.reader.seek(frame).map_err(failed(
+            AudioErrorKind::File,
+            "the WAV file could not be sought",
+        ))?;
         // A read error belonged to where the stream was: reading from the
         // new place starts afresh.
         self.failed = None;
@@ -165,7 +174,13 @@ impl Wav {
                     match sample {
                         Ok(s) => samples.push(f64::from(s)),
                         Err(e) => {
-                            failed = Some(error(e));
+                            failed = Some(
+                                AudioError::new(
+                                    AudioErrorKind::File,
+                                    "the WAV file could not be read",
+                                )
+                                .with_source(e),
+                            );
                             break;
                         }
                     }
@@ -176,7 +191,13 @@ impl Wav {
                     match sample {
                         Ok(s) => samples.push(f64::from(s) / self.scale),
                         Err(e) => {
-                            failed = Some(error(e));
+                            failed = Some(
+                                AudioError::new(
+                                    AudioErrorKind::File,
+                                    "the WAV file could not be read",
+                                )
+                                .with_source(e),
+                            );
                             break;
                         }
                     }
@@ -234,7 +255,10 @@ pub fn wav_writer(
         bits_per_sample: 16,
         sample_format: hound::SampleFormat::Int,
     };
-    let writer = hound::WavWriter::create(path, spec).map_err(error)?;
+    let writer = hound::WavWriter::create(path, spec).map_err(failed(
+        AudioErrorKind::File,
+        "the WAV file could not be created",
+    ))?;
     Ok(WavWriter { writer, spec })
 }
 
@@ -268,7 +292,10 @@ impl WavWriter {
                 let sample = buffer.get(c).and_then(|row| row.get(i)).copied();
                 let sample = sample.unwrap_or(0.0).clamp(-1.0, 1.0);
                 let value = (sample * 32767.0).round() as i16;
-                self.writer.write_sample(value).map_err(error)?;
+                self.writer.write_sample(value).map_err(failed(
+                    AudioErrorKind::File,
+                    "the WAV file could not be written",
+                ))?;
             }
         }
         Ok(())
@@ -279,7 +306,10 @@ impl WavWriter {
     /// # Errors
     /// The file could not be written.
     pub fn finish(self) -> Result<(), AudioError> {
-        self.writer.finalize().map_err(error)
+        self.writer.finalize().map_err(failed(
+            AudioErrorKind::File,
+            "the WAV file could not be finished",
+        ))
     }
 }
 

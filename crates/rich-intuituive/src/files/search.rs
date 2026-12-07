@@ -46,6 +46,12 @@ pub struct Search {
     task: Signal<Option<Task>>,
 }
 
+impl std::fmt::Debug for Search {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Search").finish_non_exhaustive()
+    }
+}
+
 /// Search below `root` for `query`, by name or by content, on a thread of
 /// its own, the results reaching [`found`](Search::found) in batches while
 /// it goes on: with `fd` (or `fdfind`) and `rg` where they are installed,
@@ -145,6 +151,7 @@ impl Search {
         self.query.get_untracked()
     }
 
+    /// What kind of search it is.
     pub fn kind(&self) -> SearchKind {
         self.kind
     }

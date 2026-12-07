@@ -18,6 +18,7 @@ use crate::reactive::{Signal, signal};
 /// How [`stepped_worker_with`] paces its worker.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is used"]
+#[non_exhaustive]
 pub struct Lockstep {
     /// One tick of the app's clock.
     pub period: Duration,
@@ -82,6 +83,12 @@ impl<T> Shared<T> {
 /// function returning, or panicking) tells the app the worker has ended.
 pub struct Steps<T> {
     shared: Arc<Shared<T>>,
+}
+
+impl<T> std::fmt::Debug for Steps<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Steps").finish_non_exhaustive()
+    }
 }
 
 impl<T> Steps<T> {

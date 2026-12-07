@@ -112,10 +112,12 @@ impl SpriteSheet {
         self.rows
     }
 
+    /// How many sprites it holds.
     pub fn len(&self) -> usize {
         self.tiles.len()
     }
 
+    /// Whether it holds none.
     pub fn is_empty(&self) -> bool {
         self.tiles.is_empty()
     }

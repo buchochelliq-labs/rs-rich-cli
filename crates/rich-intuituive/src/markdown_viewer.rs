@@ -26,9 +26,13 @@ type OnLink = Rc<RefCell<Option<Box<dyn FnMut(&str, &mut Ctx)>>>>;
 /// A heading of the document shown: its level (1 for `#`), its text, its
 /// anchor (`#install`) and the block it starts.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MarkdownHeading {
+    /// Its level: 1 for `#`, up to 6.
     pub level: u8,
+    /// Its text.
     pub text: String,
+    /// Its anchor, as a link to it names it (`#getting-started`).
     pub anchor: String,
     block: usize,
 }
@@ -101,6 +105,12 @@ pub struct MarkdownViewer {
     toc_selected: Signal<usize>,
     state: Rc<RefCell<State>>,
     on_link: OnLink,
+}
+
+impl std::fmt::Debug for MarkdownViewer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MarkdownViewer").finish_non_exhaustive()
+    }
 }
 
 /// A [`MarkdownViewer`] whose documents `load` reads: given a location (a

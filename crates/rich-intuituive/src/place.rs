@@ -16,13 +16,21 @@ use crate::sizing::Size;
 /// the centre, or a rectangle (a node's, from [`Node::rect_handle`]), below
 /// which it goes, or above when there is no room below. Yazi's `Origin`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Origin {
+    /// At the top left.
     TopLeft,
+    /// At the top, centred.
     TopCenter,
+    /// At the top right.
     TopRight,
+    /// In the centre.
     Center,
+    /// At the bottom left.
     BottomLeft,
+    /// At the bottom, centred.
     BottomCenter,
+    /// At the bottom right.
     BottomRight,
     /// Below this rectangle, from its left edge; above it when there is no
     /// room below. A box wider than the room right of the rectangle's edge
@@ -39,9 +47,13 @@ pub enum Origin {
 /// moved back inside, and made smaller if it is larger.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Offset {
+    /// Cells across from the origin (negative: left).
     pub x: i16,
+    /// Cells down from the origin (negative: up).
     pub y: i16,
+    /// Its width.
     pub w: Size,
+    /// Its height.
     pub h: Size,
 }
 

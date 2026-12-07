@@ -41,13 +41,21 @@ use crate::sizing::Align;
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct BorderSet {
+    /// The top left corner.
     pub top_left: &'static str,
+    /// The top edge.
     pub top: &'static str,
+    /// The top right corner.
     pub top_right: &'static str,
+    /// The left edge.
     pub left: &'static str,
+    /// The right edge.
     pub right: &'static str,
+    /// The bottom left corner.
     pub bottom_left: &'static str,
+    /// The bottom edge.
     pub bottom: &'static str,
+    /// The bottom right corner.
     pub bottom_right: &'static str,
 }
 
@@ -70,16 +78,27 @@ impl BorderSet {
         }
     }
 
+    /// Rounded corners, light lines: `╭─╮`.
     pub const ROUNDED: BorderSet = BorderSet::lines(["╭", "╮", "╰", "╯"], "─", "│");
+    /// Square corners, light lines: `┌─┐`.
     pub const PLAIN: BorderSet = BorderSet::lines(["┌", "┐", "└", "┘"], "─", "│");
+    /// Heavy lines: `┏━┓`.
     pub const THICK: BorderSet = BorderSet::lines(["┏", "┓", "┗", "┛"], "━", "┃");
+    /// Double lines: `╔═╗`.
     pub const DOUBLE: BorderSet = BorderSet::lines(["╔", "╗", "╚", "╝"], "═", "║");
+    /// ASCII: `+-+`.
     pub const ASCII: BorderSet = BorderSet::lines(["+", "+", "+", "+"], "-", "|");
+    /// Light lines dashed in two: `┌╌┐`.
     pub const LIGHT_DOUBLE_DASHED: BorderSet = BorderSet::lines(["┌", "┐", "└", "┘"], "╌", "╎");
+    /// Heavy lines dashed in two: `┏╍┓`.
     pub const HEAVY_DOUBLE_DASHED: BorderSet = BorderSet::lines(["┏", "┓", "┗", "┛"], "╍", "╏");
+    /// Light lines dashed in three: `┌┄┐`.
     pub const LIGHT_TRIPLE_DASHED: BorderSet = BorderSet::lines(["┌", "┐", "└", "┘"], "┄", "┆");
+    /// Heavy lines dashed in three: `┏┅┓`.
     pub const HEAVY_TRIPLE_DASHED: BorderSet = BorderSet::lines(["┏", "┓", "┗", "┛"], "┅", "┇");
+    /// Light lines dashed in four: `┌┈┐`.
     pub const LIGHT_QUADRUPLE_DASHED: BorderSet = BorderSet::lines(["┌", "┐", "└", "┘"], "┈", "┊");
+    /// Heavy lines dashed in four: `┏┉┓`.
     pub const HEAVY_QUADRUPLE_DASHED: BorderSet = BorderSet::lines(["┏", "┓", "┗", "┛"], "┉", "┋");
     /// Half blocks on the inside of the box's cells.
     pub const QUADRANT_INSIDE: BorderSet = BorderSet {
@@ -117,18 +136,31 @@ impl BorderSet {
 #[non_exhaustive]
 pub enum Border {
     #[default]
+    /// Rounded corners, light lines (the default; `round`).
     Rounded,
+    /// Square corners, light lines (`square`, `plain`).
     Plain,
+    /// Heavy lines (`heavy`, `thick`).
     Thick,
+    /// Double lines (`double`).
     Double,
+    /// ASCII (`ascii`).
     Ascii,
+    /// Light lines dashed in two (`light-double-dashed`, `dashed`).
     LightDoubleDashed,
+    /// Heavy lines dashed in two (`heavy-double-dashed`).
     HeavyDoubleDashed,
+    /// Light lines dashed in three (`light-triple-dashed`).
     LightTripleDashed,
+    /// Heavy lines dashed in three (`heavy-triple-dashed`).
     HeavyTripleDashed,
+    /// Light lines dashed in four (`light-quadruple-dashed`).
     LightQuadrupleDashed,
+    /// Heavy lines dashed in four (`heavy-quadruple-dashed`).
     HeavyQuadrupleDashed,
+    /// Quadrant blocks inside the box's cells (`quadrant-inside`).
     QuadrantInside,
+    /// Quadrant blocks outside the box's cells (`quadrant-outside`).
     QuadrantOutside,
     /// Glyphs of your own.
     Custom(BorderSet),
@@ -229,11 +261,17 @@ impl Border {
 pub struct Sides(u8);
 
 impl Sides {
+    /// No side.
     pub const NONE: Sides = Sides(0);
+    /// The top side.
     pub const TOP: Sides = Sides(1);
+    /// The right side.
     pub const RIGHT: Sides = Sides(2);
+    /// The bottom side.
     pub const BOTTOM: Sides = Sides(4);
+    /// The left side.
     pub const LEFT: Sides = Sides(8);
+    /// All four sides.
     pub const ALL: Sides = Sides(15);
 
     /// Whether every side of `other` is in this.
@@ -289,9 +327,12 @@ impl fmt::Debug for Sides {
 
 /// The edge of a box a title sits on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Edge {
     #[default]
+    /// On the top edge (the default).
     Top,
+    /// On the bottom edge.
     Bottom,
 }
 

@@ -139,10 +139,8 @@ fn the_view_follows_the_cell_cursor() {
 fn a_table_that_fits_lays_out_as_before() {
     let render = |scroll: bool| {
         App::new(move || {
-            let options = TableOptions {
-                scroll_x: scroll,
-                ..TableOptions::default()
-            };
+            let mut options = TableOptions::default();
+            options.scroll_x = scroll;
             table_with(columns(), people, signal(0), options).on_key("q", |cx| cx.quit())
         })
         .render_with(&["right", "q"], 80, 3)

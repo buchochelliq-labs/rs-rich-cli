@@ -498,6 +498,8 @@ impl PyNode {
                 intuituive::Justify::SpaceBetween => intuituive::AlignContent::SpaceBetween,
                 intuituive::Justify::SpaceAround => intuituive::AlignContent::SpaceAround,
                 intuituive::Justify::SpaceEvenly => intuituive::AlignContent::SpaceEvenly,
+                // A justification added in a later version: its own start.
+                _ => intuituive::AlignContent::Start,
             },
         };
         slf.borrow().map(|n| n.align_content(align))?;

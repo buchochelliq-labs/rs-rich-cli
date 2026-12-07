@@ -732,6 +732,18 @@ impl Runtime {
 /// travel to another thread inside a [`Proxy`] closure, which runs back on
 /// the app's thread. Read or write it there, never on the other thread.
 ///
+/// ```
+/// use intuituive::prelude::*;
+///
+/// let app = App::new(|| {
+///     let count = signal(0);
+///     text!("{count}").on_key("+", move |_| count.update(|n| *n += 1))
+/// });
+/// let mut driver = app.driver(4, 1);
+/// driver.press("+ +");
+/// assert_eq!(driver.screen().plain()[0].trim_end(), "2");
+/// ```
+///
 /// # Panics
 /// Reading or writing a handle on a thread other than its app's panics,
 /// with a message that names both threads, even when that thread runs an
@@ -917,8 +929,27 @@ struct Updating;
 ///
 /// Like a [`Signal`], a memo is read on its app's thread only: a read
 /// elsewhere panics with a message that says so.
+///
+/// ```
+/// use intuituive::prelude::*;
+///
+/// let app = App::new(|| {
+///     let count = signal(3);
+///     let double = memo(move || count.get() * 2);
+///     text(move || double.get().to_string()).on_key("+", move |_| count.update(|n| *n += 1))
+/// });
+/// let mut driver = app.driver(4, 1);
+/// driver.press("+");
+/// assert_eq!(driver.screen().plain()[0].trim_end(), "8");
+/// ```
 pub struct Memo<T> {
     inner: Signal<T>,
+}
+
+impl<T> std::fmt::Debug for Memo<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Memo").field(&self.inner).finish()
+    }
 }
 
 impl<T> Clone for Memo<T> {
@@ -1235,6 +1266,7 @@ impl<T: 'static> Memo<T> {
         Memo { inner: signal }
     }
 
+    /// Read the value through `f`, subscribing the reader.
     pub fn with<R>(&self, f: impl FnOnce(&T) -> R) -> R {
         self.inner.with(f)
     }
@@ -1246,6 +1278,7 @@ impl<T: 'static> Memo<T> {
 }
 
 impl<T: Clone + 'static> Memo<T> {
+    /// A copy of the value, subscribing the reader.
     pub fn get(&self) -> T {
         self.inner.get()
     }
@@ -1278,6 +1311,12 @@ pub struct Proxy {
     outbox: mpsc::Sender<Job>,
     pending_jobs: Arc<AtomicUsize>,
     wake: Arc<WakeSlot>,
+}
+
+impl std::fmt::Debug for Proxy {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Proxy").finish_non_exhaustive()
+    }
 }
 
 /// What wakes the app's loop from a wait on the terminal (the backend's

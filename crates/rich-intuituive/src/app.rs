@@ -59,6 +59,23 @@ pub(crate) use keymap::parse_keys_file;
 pub(crate) const POPUP_TITLE: &str = "popup.title";
 
 /// What a key or click handler can do.
+///
+/// ```
+/// use intuituive::prelude::*;
+///
+/// let app = App::new(|| {
+///     label("home")
+///         .on_key("o", |cx| cx.push(|| label("pushed").on_key("esc", |cx| cx.pop())))
+///         .on_key("q", |cx| cx.quit())
+/// });
+/// let mut driver = app.driver(10, 1);
+/// driver.press("o");
+/// assert_eq!(driver.screen().plain()[0].trim_end(), "pushed");
+/// driver.press("esc");
+/// assert_eq!(driver.screen().plain()[0].trim_end(), "home");
+/// driver.press("q");
+/// assert!(driver.is_done());
+/// ```
 pub struct Ctx {
     quit: bool,
     focus: Option<FocusMove>,
@@ -111,6 +128,14 @@ pub struct Ctx {
     bells: u32,
     /// The toasts shown are dismissed ([`Ctx::dismiss_toasts`]).
     dismiss_toasts: bool,
+}
+
+impl std::fmt::Debug for Ctx {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Ctx")
+            .field("quit", &self.quit)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The user's editor: `$VISUAL` (a program and its arguments), else
@@ -193,6 +218,7 @@ pub struct ModalOptions {
 }
 
 impl ModalOptions {
+    /// The default: no shadow and no backdrop.
     pub fn new() -> ModalOptions {
         ModalOptions::default()
     }
@@ -215,8 +241,11 @@ impl ModalOptions {
 /// What a [pop-up](Ctx::popup) is placed next to: a node (by its
 /// [`id`](crate::Node::id)) or a rectangle of the screen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Anchor {
+    /// Next to this node, by its [`id`](crate::Node::id).
     Node(NodeId),
+    /// Next to this rectangle of the screen.
     Rect(Rect),
 }
 
@@ -238,40 +267,74 @@ impl From<Rect> for Anchor {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Easing {
+    /// The same speed throughout.
     Linear,
+    /// Cubic, slow at the start.
     EaseIn,
+    /// Cubic, slow at the end.
     EaseOut,
     #[default]
+    /// Cubic, slow at both ends (the default).
     EaseInOut,
+    /// Sine, slow at the start.
     InSine,
+    /// Sine, slow at the end.
     OutSine,
+    /// Sine, slow at both ends.
     InOutSine,
+    /// Quadratic, slow at the start.
     InQuad,
+    /// Quadratic, slow at the end.
     OutQuad,
+    /// Quadratic, slow at both ends.
     InOutQuad,
+    /// Cubic, slow at the start.
     InCubic,
+    /// Cubic, slow at the end.
     OutCubic,
+    /// Cubic, slow at both ends.
     InOutCubic,
+    /// Quartic, slow at the start.
     InQuart,
+    /// Quartic, slow at the end.
     OutQuart,
+    /// Quartic, slow at both ends.
     InOutQuart,
+    /// Quintic, slow at the start.
     InQuint,
+    /// Quintic, slow at the end.
     OutQuint,
+    /// Quintic, slow at both ends.
     InOutQuint,
+    /// Exponential, slow at the start.
     InExpo,
+    /// Exponential, slow at the end.
     OutExpo,
+    /// Exponential, slow at both ends.
     InOutExpo,
+    /// Circular, slow at the start.
     InCirc,
+    /// Circular, slow at the end.
     OutCirc,
+    /// Circular, slow at both ends.
     InOutCirc,
+    /// Overshooting a little, at the start.
     InBack,
+    /// Overshooting a little, at the end.
     OutBack,
+    /// Overshooting a little, at both ends.
     InOutBack,
+    /// Springing, at the start.
     InElastic,
+    /// Springing, at the end.
     OutElastic,
+    /// Springing, at both ends.
     InOutElastic,
+    /// Bouncing, at the start.
     InBounce,
+    /// Bouncing, at the end.
     OutBounce,
+    /// Bouncing, at both ends.
     InOutBounce,
 }
 
@@ -369,7 +432,7 @@ impl Easing {
     }
 
     /// Every easing, in the order declared.
-    pub const ALL: [Easing; 34] = [
+    pub const ALL: &'static [Easing] = &[
         Easing::Linear,
         Easing::EaseIn,
         Easing::EaseOut,
@@ -424,10 +487,15 @@ type Build = Box<dyn FnOnce() -> Node>;
 /// Where a [pop-up](Ctx::popup) goes, next to its anchor. It flips to the
 /// other side when there is no room.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Placement {
+    /// Under the anchor.
     Below,
+    /// Over the anchor.
     Above,
+    /// To the right of the anchor.
     Right,
+    /// To the left of the anchor.
     Left,
 }
 
@@ -1478,6 +1546,50 @@ impl Ctx {
     }
 }
 
+/// Why a theme file could not be used ([`Theme::with_config`],
+/// [`Theme::load`]): it could not be read (an `io::Error` is the
+/// [`source`](std::error::Error::source)), or it is not rich's theme format
+/// (rich's error is). The message names the file, when there is one.
+///
+/// ```
+/// use std::error::Error;
+/// use intuituive::Theme;
+///
+/// let error = Theme::dark().with_config("[styles]\nbad = not-a-colour\n").unwrap_err();
+/// assert_eq!(error.to_string(), "not a theme file");
+/// assert!(error.source().is_some());
+/// ```
+#[derive(Debug)]
+#[non_exhaustive]
+pub struct ThemeError {
+    path: Option<std::path::PathBuf>,
+    source: Box<dyn std::error::Error + Send + Sync + 'static>,
+}
+
+impl ThemeError {
+    /// The file it was read from, for [`Theme::load`].
+    pub fn path(&self) -> Option<&std::path::Path> {
+        self.path.as_deref()
+    }
+}
+
+impl std::fmt::Display for ThemeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let unread = self.source.is::<io::Error>();
+        match (&self.path, unread) {
+            (Some(path), true) => write!(f, "the theme file {} could not be read", path.display()),
+            (Some(path), false) => write!(f, "{} is not a theme file", path.display()),
+            (None, _) => f.write_str("not a theme file"),
+        }
+    }
+}
+
+impl std::error::Error for ThemeError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&*self.source)
+    }
+}
+
 /// The app's look: the styles of the parts the framework draws (borders,
 /// the focused border, panel titles), and named styles for markup.
 ///
@@ -1487,10 +1599,23 @@ impl Ctx {
 /// own as `border`, `border.focused` and `title` (and `tooltip` and
 /// `drop.target`, reverse unless a theme sets them), so an app restyles by
 /// name and switches themes at run time with [`Ctx::set_theme`].
+///
+/// ```
+/// use intuituive::prelude::*;
+///
+/// let theme = Theme::light().style("brand", rich::Style::parse("bold magenta").unwrap());
+/// assert!(theme.styles.iter().any(|(name, _)| name == "brand"));
+/// let app = App::new(|| label("[brand]intuiTUIve[/]")).theme(theme);
+/// # drop(app);
+/// ```
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Theme {
+    /// A border's style, where no node sets one.
     pub border: Style,
+    /// The focused node's border.
     pub border_focused: Style,
+    /// A panel's title.
     pub title: Style,
     /// Named styles for markup, in addition to rich's defaults.
     pub styles: Vec<(String, Style)>,
@@ -1507,6 +1632,35 @@ fn style(definition: &str) -> Style {
 }
 
 impl Theme {
+    /// This theme with borders drawn in `style`.
+    #[must_use]
+    pub fn border(mut self, style: Style) -> Theme {
+        self.border = style;
+        self
+    }
+
+    /// This theme with the focused border drawn in `style`.
+    #[must_use]
+    pub fn border_focused(mut self, style: Style) -> Theme {
+        self.border_focused = style;
+        self
+    }
+
+    /// This theme with panel titles drawn in `style`.
+    #[must_use]
+    pub fn title(mut self, style: Style) -> Theme {
+        self.title = style;
+        self
+    }
+
+    /// This theme with `styles` as its named styles, in place of its own
+    /// ([`style`](Self::style) adds one).
+    #[must_use]
+    pub fn styles(mut self, styles: Vec<(String, Style)>) -> Theme {
+        self.styles = styles;
+        self
+    }
+
     fn preset(border: &str, focused: &str, names: &[(&str, &str)]) -> Theme {
         Theme {
             border: style(border),
@@ -1812,8 +1966,15 @@ impl Theme {
     /// assert_eq!(theme.border, rich::Style::parse("green").unwrap());
     /// assert!(Theme::dark().with_config("[styles]\nbad = not-a-colour\n").is_err());
     /// ```
-    pub fn with_config(mut self, config: &str) -> Result<Theme, String> {
-        let parsed = rich::Theme::from_file(config, false).map_err(|e| e.to_string())?;
+    ///
+    /// # Errors
+    /// A [`ThemeError`] when the text is not a theme file, with rich's own
+    /// error as its source.
+    pub fn with_config(mut self, config: &str) -> Result<Theme, ThemeError> {
+        let parsed = rich::Theme::from_file(config, false).map_err(|e| ThemeError {
+            path: None,
+            source: Box::new(e),
+        })?;
         let mut names: Vec<&str> = parsed.names().collect();
         names.sort_unstable();
         for name in names {
@@ -1830,9 +1991,20 @@ impl Theme {
 
     /// The dark theme with a theme file's styles over it (see
     /// [`with_config`](Self::with_config)).
-    pub fn load(path: impl AsRef<std::path::Path>) -> Result<Theme, String> {
-        let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-        Theme::dark().with_config(&text)
+    ///
+    /// # Errors
+    /// A [`ThemeError`] when the file cannot be read (the `io::Error` its
+    /// source) or is not a theme (rich's error its source).
+    pub fn load(path: impl AsRef<std::path::Path>) -> Result<Theme, ThemeError> {
+        let path = path.as_ref();
+        let text = std::fs::read_to_string(path).map_err(|e| ThemeError {
+            path: Some(path.to_path_buf()),
+            source: Box::new(e),
+        })?;
+        Theme::dark().with_config(&text).map_err(|mut e| {
+            e.path = Some(path.to_path_buf());
+            e
+        })
     }
 
     /// The named style `name`, or `fallback` when the theme has none.
@@ -1856,7 +2028,7 @@ impl Theme {
             .unwrap_or_else(|| style("bold red"))
     }
 
-    pub(crate) fn border(&self, focused: bool) -> Style {
+    pub(crate) fn border_style(&self, focused: bool) -> Style {
         if focused {
             self.border_focused.clone()
         } else {
@@ -2419,6 +2591,7 @@ pub fn rate<T: 'static>(source: Signal<T>) -> Signal<u32> {
 /// frame's bytes, which only [`App::run`] and [`App::run_on`] see: a
 /// [`Driver`] hands its bytes back and leaves it at zero.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FrameStats {
     /// Nodes that drew.
     pub drawn: usize,
@@ -2675,6 +2848,14 @@ pub struct App {
     repeating_key: bool,
     /// Bindings repeating under the app's control ([`Node::repeat`]).
     repeats: Vec<Repeat>,
+}
+
+impl std::fmt::Debug for App {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("App")
+            .field("screens", &self.layers.len())
+            .finish_non_exhaustive()
+    }
 }
 
 /// A key held down: as a [plain key](plain_key), when it was last pressed
@@ -6150,7 +6331,16 @@ impl App {
         file.stamp = stamp;
         let read = std::fs::read_to_string(&file.path).map_err(|e| e.to_string());
         file.read = read.as_ref().ok().cloned();
-        match read.and_then(|text| self.theme_base.clone().with_config(&text).map(|_| text)) {
+        match read.and_then(|text| {
+            self.theme_base
+                .clone()
+                .with_config(&text)
+                .map(|_| text)
+                .map_err(|e| {
+                    // rich's own message, as the inspector showed it.
+                    std::error::Error::source(&e).map_or_else(|| e.to_string(), |s| s.to_string())
+                })
+        }) {
             Ok(text) => {
                 file.good = Some(text);
                 file.error = None;
@@ -7773,6 +7963,14 @@ impl Proxy {
 ///
 /// [`screen`](Self::screen) is the frame as cells, for a loop that shows
 /// it some other way (inside another program's frame, in a test).
+///
+/// ```
+/// use intuituive::prelude::*;
+///
+/// let mut driver = App::new(|| label("ready")).driver(10, 2);
+/// driver.settle();
+/// assert_eq!(driver.screen().plain()[0].trim_end(), "ready");
+/// ```
 pub struct Driver {
     app: App,
     painter: Painter,
@@ -7798,6 +7996,15 @@ pub struct Driver {
     damage_log: std::collections::VecDeque<(u64, Vec<Rect>)>,
 }
 
+impl std::fmt::Debug for Driver {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Driver")
+            .field("app", &self.app)
+            .field("rows", &self.rows)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Final terminal output and the graphics resources it retires. Keep this
 /// value until the output has been written successfully, in order.
 #[must_use]
@@ -7805,6 +8012,12 @@ pub struct FinishOutput {
     output: String,
     written: usize,
     graphics: Option<std::sync::Arc<dyn rich_ext::frame::PlacementSource>>,
+}
+
+impl std::fmt::Debug for FinishOutput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FinishOutput").finish_non_exhaustive()
+    }
 }
 
 impl FinishOutput {
@@ -9993,6 +10206,7 @@ mod tests {
         /// The cell size once the terminal is back.
         after: (u16, u16),
     }
+    #[cfg_attr(docsrs, doc(cfg(feature = "art")))]
     #[cfg(feature = "art")]
     impl rich_interact::Backend for TransitionBackend {
         fn size(&self) -> (u16, u16) {

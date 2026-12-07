@@ -18,15 +18,25 @@ use crate::reactive::Signal;
 use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEvent, widget};
 
 /// A day of the week, for [`CalendarOptions::first_weekday`].
+///
+/// Closed: no variant is added in 1.x, so a `match` on it may be
+/// exhaustive.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Weekday {
     #[default]
+    /// Monday.
     Monday,
+    /// Tuesday.
     Tuesday,
+    /// Wednesday.
     Wednesday,
+    /// Thursday.
     Thursday,
+    /// Friday.
     Friday,
+    /// Saturday.
     Saturday,
+    /// Sunday.
     Sunday,
 }
 
@@ -73,6 +83,7 @@ impl Weekday {
 
 /// What a month's title says, for [`CalendarOptions::title`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum MonthTitle {
     /// `October 2026`.
     #[default]
@@ -95,9 +106,13 @@ type Styler = Rc<dyn Fn(Date) -> Option<String>>;
 /// It is `Clone` but not `Copy` (0.0.19): it holds strings and a function.
 #[derive(Clone, Default)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct CalendarOptions {
+    /// The day marked as today; `None` marks none.
     pub today: Option<Date>,
+    /// The first day that may be chosen.
     pub min: Option<Date>,
+    /// The last day that may be chosen.
     pub max: Option<Date>,
     pub(crate) events: Vec<(Date, String)>,
     pub(crate) styler: Option<Styler>,
@@ -157,6 +172,7 @@ impl PartialEq for CalendarOptions {
 }
 
 impl CalendarOptions {
+    /// The default: no today, no bounds.
     pub fn new() -> CalendarOptions {
         CalendarOptions::default()
     }

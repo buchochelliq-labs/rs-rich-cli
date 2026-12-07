@@ -308,8 +308,11 @@ impl Ctx {
 /// style (the theme's `popup.title` by default).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct ConfirmOptions {
+    /// The box's width.
     pub width: Size,
+    /// The box's height.
     pub height: Size,
     /// A style or theme style name for the title.
     pub title_style: Option<String>,
@@ -338,6 +341,18 @@ impl ConfirmOptions {
         self
     }
 
+    /// The box's width alone.
+    pub fn width(mut self, width: Size) -> ConfirmOptions {
+        self.width = width;
+        self
+    }
+
+    /// The box's height alone.
+    pub fn height(mut self, height: Size) -> ConfirmOptions {
+        self.height = height;
+        self
+    }
+
     /// The title's style (or theme style name), over the border's.
     pub fn title_style(mut self, style: impl Into<String>) -> ConfirmOptions {
         self.title_style = Some(style.into());
@@ -363,6 +378,12 @@ pub struct PromptOptions {
     cancel: Option<OnCancel>,
     complete: Option<(crate::complete::Completer, crate::complete::CompleteOptions)>,
     history: Option<crate::complete::InputHistory>,
+}
+
+impl std::fmt::Debug for PromptOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PromptOptions").finish_non_exhaustive()
+    }
 }
 
 impl Default for PromptOptions {
@@ -472,14 +493,17 @@ impl PromptOptions {
 /// The size and title style of a [`pick_with`](Ctx::pick_with) menu.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct PickOptions {
     /// Where it goes from its origin and its size; `None` sizes it to the
     /// items and the title.
     pub offset: Option<Offset>,
+    /// A style or theme style name for the title.
     pub title_style: Option<String>,
 }
 
 impl PickOptions {
+    /// The default: sized to the items and the title.
     pub fn new() -> PickOptions {
         PickOptions::default()
     }

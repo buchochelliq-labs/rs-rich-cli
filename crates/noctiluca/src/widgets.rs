@@ -296,11 +296,13 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
                         group
                             .iter()
                             .filter_map(|n| control_of(p, *n))
-                            .map(|c| SelectOption {
-                                key: c.node,
-                                label: markup(&c.name),
-                                enabled: !c.disabled,
-                                reason: c.disabled.then(|| "disabled".to_string()),
+                            .map(|c| {
+                                let option = SelectOption::new(c.node, markup(&c.name));
+                                if c.disabled {
+                                    option.disabled("disabled")
+                                } else {
+                                    option
+                                }
                             })
                             .collect()
                     })
@@ -333,11 +335,13 @@ pub fn web_widget(browser: Browser, nodes: Vec<NodeId>) -> Node {
                         .map(|c| {
                             c.options
                                 .iter()
-                                .map(|o| SelectOption {
-                                    key: o.key,
-                                    label: markup(&o.label),
-                                    enabled: !o.disabled,
-                                    reason: o.disabled.then(|| "disabled on the page".to_string()),
+                                .map(|o| {
+                                    let option = SelectOption::new(o.key, markup(&o.label));
+                                    if o.disabled {
+                                        option.disabled("disabled on the page")
+                                    } else {
+                                        option
+                                    }
                                 })
                                 .collect()
                         })

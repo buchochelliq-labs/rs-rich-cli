@@ -58,10 +58,12 @@ pub struct ImagePresentation {
 }
 
 impl ImagePresentation {
+    /// What this terminal shows, from the environment: the best protocol it has, or cells.
     pub fn detect() -> Self {
         Self::from_environment(&rich_ext::capabilities::SystemEnvironment)
     }
 
+    /// What a terminal shows, from `env`'s variables and answers.
     pub fn from_environment(env: &dyn rich_ext::capabilities::Environment) -> Self {
         use rich_ext::capabilities::{Capabilities, Graphics};
         let report = Capabilities::detect(env);
@@ -86,6 +88,7 @@ impl ImagePresentation {
         Self::new(pixels, features.kitty_features(), formats)
     }
 
+    /// Images in `pixels`, given what the terminal has: cells when `formats` lacks it, or Kitty without its placeholders.
     pub fn new(pixels: Pixels, kitty: KittyFeatures, formats: PixelFormats) -> Self {
         let pixels = if formats.contains(pixels)
             && (pixels != Pixels::Kitty || kitty.unicode_placeholders)
@@ -100,14 +103,21 @@ impl ImagePresentation {
             formats,
         }
     }
+    /// How images are drawn: a protocol, or cells.
     pub fn pixels(self) -> Pixels {
         self.pixels
     }
+    /// What Kitty's protocol offers in this terminal.
     pub fn kitty_features(self) -> KittyFeatures {
         self.kitty
     }
+    /// The protocols this terminal has.
     pub fn formats(self) -> PixelFormats {
         self.formats
+    }
+    /// Whether Kitty's own animation may be used, where the terminal has it.
+    pub fn native_kitty_animation(self) -> bool {
+        self.kitty.native_animation
     }
     /// Explicitly select a codec. Kitty still requires independent placeholder evidence.
     #[must_use]
@@ -115,10 +125,12 @@ impl ImagePresentation {
         Self::new(pixels, self.kitty, self.formats.with(pixels))
     }
     #[must_use]
+    /// The same, using Kitty's own animation where the terminal has it, or not.
     pub fn with_native_kitty_animation(mut self, allowed: bool) -> Self {
         self.kitty.native_animation = allowed;
         self
     }
+    /// How a picture is encoded for a cell of `cell`'s pixel size.
     pub fn encoding(self, cell: rich_art::graphics::CellPixels) -> PictureEncoding {
         PictureEncoding::new(cell).native_kitty_animation(self.kitty.native_animation)
     }
@@ -128,6 +140,7 @@ impl ImagePresentation {
         picture.bound(self.kitty.native_animation)
     }
 
+    /// The source of placements an app with graphics draws with.
     pub fn graphics(self) -> Arc<dyn PlacementSource> {
         graphics_with_animation(self.kitty.native_animation)
     }

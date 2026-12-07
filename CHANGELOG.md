@@ -1229,6 +1229,62 @@ rs-rich-py follows `SheetError`'s accessors. Every break is in
 `api/semver-breaks.toml`; `api/rs-rich-intuituive.txt` and
 `api/rs-rich-interact.txt` are re-blessed.
 
+### rs-rich-intuituive: the 0.1.0 API review, API mechanics (#958)
+
+The maintainer's decisions of 2026-12-06, items 10 and 19–28, the third
+and last of three pull requests. Item 6 (typed per-widget builders) was
+left out, as decided.
+
+- **Growing enums** (item 19): every public enum is `#[non_exhaustive]`
+  but a closed list that says so (`Axis`, `focus::Direction`, `Corner`,
+  `Dock`, `widgets::Side`, `Weekday`, `Order`, `CheckState`,
+  `files::filetype::Appearance`); `Load`, `FeedState`, `JobState`,
+  `Justify`, `Align`, `TextAlign`, `Placement`, `Anchor` and the rest need a
+  wildcard arm. `Easing::ALL` and `SystemCommands::NAMES` are slices.
+- **Option, input and output structs** (items 20, 21): option structs are
+  `#[non_exhaustive]` with `Default` and field-named setters
+  (`StackLayout`'s six, `Theme::{border, border_focused, title, styles}`,
+  `EditorTheme`'s six parts, `TreeKeys::{toggle, letters, open_close}`,
+  `ConfirmOptions::{width, height}`); input structs keep their
+  constructors (`Action`, `SelectOption`, `Hit`, `widgets::Column`,
+  `ListRow`, `TreeItem`, `LazyItem`, `menu::Menu`, `ViewQuery`, `Lockstep`,
+  `a11y::AccessState` with a setter per state; `a11y::AccessNode::new` and
+  `BoardMove::new` are new); output records (`FrameStats`, `Completion`,
+  `MarkdownHeading`, `ProcessOutput`, `Job`, the inspector's and
+  timedemo's records, `PathEvent`, `PathChange`, `ShownRow`, `TreeRow`,
+  `finder::Finder`, `a11y::{AccessNode, Announcement}`,
+  `audio::{Device, DeviceConfig, Frame}`) are `#[non_exhaustive]` with
+  readable fields. `ImagePresentation::native_kitty_animation` reads what
+  `with_native_kitty_animation` sets.
+- **Errors** (item 22): `audio::AudioError` has a kind
+  (`AudioErrorKind`), a message and cpal's, hound's or the disk's error as
+  its `source()`, with `AudioError::new` for an app's own source;
+  `query::QueryError` has `message()` and `at()` (its fields are private);
+  `Theme::with_config` and `Theme::load` return a `ThemeError` (rich's
+  error or the `io::Error` as `source()`); `Ctx::set_keymap` returns
+  rs-rich-interact's `KeyError`.
+- **Threads, `Debug`, traits** (items 10, 23, 24): the crate docs' Threads
+  section, pinned by `tests/auto_traits.rs`; every public type is `Debug`
+  (handles print their signal; `App`, `Ctx`, `Driver`, `Node` a summary);
+  `Count`, `Scaled`, `Stepped`, `widget::MouseExt`, `testing::ScreenRows`
+  and `testing::StyledRows` are sealed, and the open traits say a method
+  added in a minor has a default body.
+- **Documentation and features** (items 25–27): `#![deny(missing_docs)]`
+  (345 items documented); runnable doctests at the crate root and on the
+  main types; docs.rs badges for feature-gated items (`--cfg docsrs`), with
+  `wav` added to the docs.rs features and `audio` named by hand; the crate
+  docs' Features and Names sections; `cargo doc -D warnings` is clean.
+- **Fuzz targets** (item 28): `intuituive_zip`, `intuituive_filetype` and
+  `intuituive_wav`, beside the stylesheet, query, keymap, tar and trash
+  targets.
+
+Users follow: Noctiluca (actions and select options built with
+constructors), rs-rich-web (its DOM tests), rs-rich-py (`AccessState`,
+the time pickers' options, `layout_split`, theme errors with their cause,
+wildcard arms for `Load` and `Justify`), the guides and the fuzz crate.
+Every break is in `api/semver-breaks.toml`; `api/rs-rich-intuituive.txt`
+is re-blessed.
+
 ### rs-rich-interact: the caret's shape and a caller's sequence restored (#958 item 16)
 
 Additive, a minor. Every way out of a `Session` (leave, drop, the panic

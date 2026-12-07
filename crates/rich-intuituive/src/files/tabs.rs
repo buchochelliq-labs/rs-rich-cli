@@ -24,6 +24,12 @@ pub struct FileTab {
     pub name: Signal<Option<String>>,
 }
 
+impl std::fmt::Debug for FileTab {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FileTab").finish_non_exhaustive()
+    }
+}
+
 impl FileTab {
     fn at(dir: PathBuf) -> FileTab {
         let cwd = signal(dir);
@@ -56,6 +62,12 @@ impl FileTab {
 pub struct FileTabs {
     set: TabSet<FileTab>,
     miller: Miller,
+}
+
+impl std::fmt::Debug for FileTabs {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FileTabs").finish_non_exhaustive()
+    }
 }
 
 /// [`FileTabs`] over `miller`: one tab, at its directory. Call it while

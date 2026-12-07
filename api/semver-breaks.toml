@@ -1738,3 +1738,67 @@ version = "0.1.0"
 lint = "struct_pub_field_now_doc_hidden"
 items = ["field SheetError.line", "field SheetError.column", "field SheetError.message"]
 why = "#958 item 8: `SheetError`'s fields are private now (reported as hidden); read them with `line()`, `column()` and `message()`"
+
+# rs-rich-intuituive 0.1.0: the API review's API-mechanics PR (#958 items
+# 10 and 19-28), checked against main after the promises PR (03778b27)
+# with every feature. Changes no lint reports: `Easing::ALL` and
+# `SystemCommands::NAMES` are slices, not arrays (item 19);
+# `Theme::with_config`/`Theme::load` return `ThemeError` and
+# `Ctx::set_keymap` rs-rich-interact's `KeyError`, not `String`, and
+# `AudioError`'s tuple field is gone for `AudioError::new` (item 22).
+
+[[break]]
+crate = "rs-rich-intuituive"
+version = "0.1.0"
+lint = "enum_marked_non_exhaustive"
+items = ["enum Kind", "enum Used", "enum Move", "enum Host", "enum MonthTitle", "enum Mark", "enum ChangeKind", "enum Pace", "enum Placement", "enum Justify", "enum Edge", "enum TargetLevel", "enum Format", "enum Anchor", "enum TextAlign", "enum Value", "enum JobState", "enum ListDirection", "enum Decision", "enum HighlightSpacing", "enum Show", "enum Caps", "enum Origin", "enum RowCount", "enum TextMatch", "enum Align", "enum Load", "enum FeedState", "enum HighlightLayer", "enum KeyFormat", "enum AlignContent", "enum Caret", "enum ProcessOutcome"]
+why = "#958 item 19: every public enum is `#[non_exhaustive]` but the closed list its docs name (`Axis`, `focus::Direction`, `Corner`, `Dock`, `widgets::Side`, `Weekday`, `Order`, `CheckState`, `files::filetype::Appearance`); a match outside the crate needs a `_` arm. rs-rich-py's `Load` and `Justify` matches, intuiTUIve's own tests, examples and the guide gained theirs"
+
+[[break]]
+crate = "rs-rich-intuituive"
+version = "0.1.0"
+lint = "struct_marked_non_exhaustive"
+items = ["struct TimeOptions", "struct QueryError", "struct DateTimeOptions", "struct TreeItem", "struct TreeRow", "struct Theme", "struct Announcement", "struct NodeTiming", "struct LazyItem", "struct StackLayout", "struct ListRow", "struct Frame", "struct TableOptions", "struct ProcessOutput", "struct DeviceConfig", "struct TraceEntry", "struct PathChange", "struct WatchOptions", "struct Completion", "struct PathEvent", "struct DemoFrame", "struct Lockstep", "struct BoardMove", "struct Column", "struct Menu", "struct Device", "struct TreeKeys", "struct Timedemo", "struct ConfirmOptions", "struct PickOptions", "struct AccessState", "struct Action", "struct FrameStats", "struct AccessNode", "struct SelectOption", "struct ViewQuery", "struct ShownRow"]
+why = "#958 items 20-22: option structs are `#[non_exhaustive]` with `Default` and field-named setters, input structs with their constructors (`AccessNode::new`, `BoardMove::new` new), output records with readable fields, `QueryError` with accessors. Literals outside the crate (Noctiluca's actions and select options, rs-rich-web's DOM tests, rs-rich-py's `AccessState`, time pickers and `layout_split`) moved to constructors and setters"
+
+[[break]]
+crate = "rs-rich-intuituive"
+version = "0.1.0"
+lint = "struct_pub_field_missing"
+items = ["field message of struct QueryError", "field at of struct QueryError"]
+why = "#958 item 22: `QueryError`'s fields are private; read them with `message()` and `at()` (the top and tasks examples do)"
+
+[[break]]
+crate = "rs-rich-intuituive"
+version = "0.1.0"
+lint = "struct_pub_field_now_doc_hidden"
+items = ["field QueryError.message", "field QueryError.at"]
+why = "#958 item 22: `QueryError`'s fields are private now (reported as hidden); read them with `message()` and `at()`"
+
+[[break]]
+crate = "rs-rich-intuituive"
+version = "0.1.0"
+lint = "trait_added_supertrait"
+items = ["trait intuituive::Stepped gained Stepped", "trait intuituive::Scaled gained Scaled", "trait intuituive::testing::ScreenRows gained ScreenRows", "trait intuituive::Count gained Count", "trait intuituive::testing::StyledRows gained StyledRows", "trait intuituive::widget::MouseExt gained MouseExt"]
+why = "#958 item 24: the conversion and extension traits are sealed by a supertrait in a private module; nothing outside the crate implements them"
+
+[[break]]
+crate = "rs-rich-intuituive"
+version = "0.1.0"
+lint = "trait_newly_sealed"
+items = ["trait intuituive::Scaled", "trait intuituive::widget::MouseExt", "trait intuituive::testing::StyledRows", "trait intuituive::Stepped", "trait intuituive::Count", "trait intuituive::testing::ScreenRows"]
+why = "#958 item 24: `Count`, `Scaled`, `Stepped`, `widget::MouseExt`, `testing::ScreenRows` and `testing::StyledRows` are sealed, so a method may be added in a minor; no implementation outside the crate existed"
+
+[[break]]
+crate = "rs-rich-intuituive"
+version = "0.1.0"
+lint = "auto_trait_impl_removed"
+items = ["type Wav is no longer UnwindSafe", "type Wav is no longer RefUnwindSafe", "type AudioError is no longer UnwindSafe", "type AudioError is no longer RefUnwindSafe"]
+why = "#958 item 22: `AudioError` carries its source (cpal's, hound's or the disk's error) as an `Arc<dyn Error + Send + Sync>`, which is not unwind-safe; `Wav` holds one for a read error met mid-file. `Send`, `Sync` and `Clone` stay"
+
+[[break]]
+crate = "rs-rich-intuituive"
+version = "0.1.0"
+lint = "derive_trait_impl_removed"
+items = ["type AudioError no longer derives PartialEq", "type AudioError no longer derives Eq"]
+why = "#958 item 22: `AudioError` has a kind, a message and a source; an error with a source is not compared. Compare `kind()` and `message()`"

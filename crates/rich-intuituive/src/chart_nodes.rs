@@ -37,7 +37,9 @@ pub enum Window {
 #[non_exhaustive]
 #[must_use = "builder methods return a new value; it does nothing until a heatmap shows it"]
 pub struct HeatGrid {
+    /// The columns' headers.
     pub columns: Vec<String>,
+    /// The rows: a label, and a value for each column.
     pub rows: Vec<(String, Vec<f64>)>,
 }
 

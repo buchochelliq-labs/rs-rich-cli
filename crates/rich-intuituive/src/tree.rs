@@ -18,8 +18,11 @@ use crate::widgets::{cell_line, over};
 /// a key for a [`tree_keyed`] and markup drawn before its indent.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is used"]
+#[non_exhaustive]
 pub struct TreeItem {
+    /// What it shows: console markup.
     pub label: String,
+    /// Its children.
     pub children: Vec<TreeItem>,
     /// What names it in a [`tree_keyed`] (a path, an id); empty for none.
     pub key: String,
@@ -114,6 +117,7 @@ impl TreeItem {
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[must_use = "builder methods return a new value; it does nothing until it is used"]
+#[non_exhaustive]
 pub struct TreeKeys {
     /// Enter and Space toggle an item with children.
     pub toggle: bool,
@@ -135,6 +139,27 @@ impl Default for TreeKeys {
 }
 
 impl TreeKeys {
+    /// These keys with Enter and Space toggling an item, or going on to the
+    /// tree's ancestors.
+    pub fn toggle(mut self, on: bool) -> TreeKeys {
+        self.toggle = on;
+        self
+    }
+
+    /// These keys with the letters (h j k l g G) moving, or going on to the
+    /// tree's ancestors.
+    pub fn letters(mut self, on: bool) -> TreeKeys {
+        self.letters = on;
+        self
+    }
+
+    /// These keys with ← and → collapsing and expanding, or going on to the
+    /// tree's ancestors.
+    pub fn open_close(mut self, on: bool) -> TreeKeys {
+        self.open_close = on;
+        self
+    }
+
     /// Enter and Space go on to the tree's ancestors.
     pub fn no_toggle(mut self) -> TreeKeys {
         self.toggle = false;
@@ -860,9 +885,13 @@ mod tests {
 /// An item of a [`tree_lazy`]: what it shows, the key its children are
 /// loaded by (a path, an id), and whether it has children to load.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LazyItem {
+    /// What its children are loaded by.
     pub key: String,
+    /// What it shows: console markup.
     pub label: String,
+    /// Whether it has children to load.
     pub has_children: bool,
 }
 
@@ -927,6 +956,12 @@ pub struct LazyTree {
     loaded: Signal<std::collections::HashMap<String, crate::task::Load<Vec<LazyItem>>>>,
     /// Bumped by a reload, so the levels open are looked at again.
     generation: Signal<u64>,
+}
+
+impl std::fmt::Debug for LazyTree {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LazyTree").finish_non_exhaustive()
+    }
 }
 
 impl LazyTree {

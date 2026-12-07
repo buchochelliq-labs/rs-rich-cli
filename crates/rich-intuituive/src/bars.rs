@@ -18,6 +18,7 @@ use rich_interact::{Button as MouseButton, MouseKind};
 
 /// The glyphs between a [`status_bar`]'s segments.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Caps {
     /// None: the segments side by side (the default).
     #[default]
@@ -54,6 +55,12 @@ pub struct StatusSegment {
     when: Option<Box<dyn Fn() -> bool>>,
     /// Run when it is clicked ([`on_click`](StatusSegment::on_click)).
     click: Option<OnClick>,
+}
+
+impl std::fmt::Debug for StatusSegment {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StatusSegment").finish_non_exhaustive()
+    }
 }
 
 /// A [`status_bar`] segment showing console `markup`, which may read
@@ -1022,6 +1029,7 @@ impl Widget for KeyHints {
 /// driver.settle();
 /// assert_eq!(driver.screen().plain()[0].trim_end(), "oscillosc 60fps |>");
 /// ```
+#[cfg_attr(docsrs, doc(cfg(feature = "ratatui-layout")))]
 #[cfg(feature = "ratatui-layout")]
 pub fn cells(cells: impl IntoIterator<Item = (u16, Node)>) -> Node {
     let children: Vec<Node> = cells

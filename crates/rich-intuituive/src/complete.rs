@@ -19,9 +19,13 @@ use crate::text_area::TextArea;
 /// `replace` of what is typed (usually the word before the caret), with a
 /// `detail` shown beside it in the pop-up (a type, a description).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Completion {
+    /// The bytes of what is typed it replaces.
     pub replace: Range<usize>,
+    /// What it puts there.
     pub text: String,
+    /// What the pop-up shows beside it.
     pub detail: Option<String>,
 }
 
@@ -256,6 +260,12 @@ pub struct InputHistory {
     file: Signal<Option<PathBuf>>,
     limit: Signal<usize>,
     status: Signal<Option<(usize, usize)>>,
+}
+
+impl std::fmt::Debug for InputHistory {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("InputHistory").finish_non_exhaustive()
+    }
 }
 
 /// A history kept for the session only.

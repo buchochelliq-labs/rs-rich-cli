@@ -21,6 +21,12 @@ pub struct PreviewOfOptions<K: 'static, T: 'static> {
     on_loaded: Option<OnLoaded<K, T>>,
 }
 
+impl<K: 'static, T: 'static> std::fmt::Debug for PreviewOfOptions<K, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PreviewOfOptions").finish_non_exhaustive()
+    }
+}
+
 impl<K, T> Default for PreviewOfOptions<K, T> {
     fn default() -> Self {
         PreviewOfOptions {
@@ -33,6 +39,7 @@ impl<K, T> Default for PreviewOfOptions<K, T> {
 }
 
 impl<K, T> PreviewOfOptions<K, T> {
+    /// The default options.
     pub fn new() -> PreviewOfOptions<K, T> {
         PreviewOfOptions::default()
     }

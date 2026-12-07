@@ -53,9 +53,16 @@ pub use crate::sizing::Size;
 use crate::sizing::{Align, AlignContent, Justify, StackLayout, TextAlign, Track};
 use crate::widget::{Canvas, DrawCx, MeasureCx, ScrollCx, Watchers, Widget};
 
+/// The direction a stack lays its children out in: down a
+/// [`column`](fn@crate::column) or across a [`row`](crate::row).
+///
+/// Closed: no variant is added in 1.x, so a `match` on it may be
+/// exhaustive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Axis {
+    /// Down: a column.
     Vertical,
+    /// Across: a row.
     Horizontal,
 }
 
@@ -204,6 +211,17 @@ pub(crate) struct DropTarget {
 
 /// One node of the tree: a [`Widget`] with a place in the layout, key
 /// bindings and handlers.
+///
+/// ```
+/// use intuituive::prelude::*;
+///
+/// let app = App::new(|| column([label("one"), label("two")]).panel("List"));
+/// let mut driver = app.driver(12, 4);
+/// driver.settle();
+/// let rows = driver.screen().plain();
+/// assert!(rows[0].contains("List"));
+/// assert_eq!(rows[1].trim_end(), "│one       │");
+/// ```
 #[must_use = "a `Node` does nothing until it is placed in a tree"]
 pub struct Node {
     pub(crate) id: NodeId,
@@ -341,6 +359,15 @@ pub struct Node {
     pub(crate) place: Option<(Align, Align)>,
     /// What runs when it leaves the tree ([`on_unmount`](Node::on_unmount)).
     unmount: Vec<Unmount>,
+}
+
+impl std::fmt::Debug for Node {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Node")
+            .field("id", &self.id)
+            .field("size", &self.size)
+            .finish_non_exhaustive()
+    }
 }
 
 /// An [`on_unmount`](Node::on_unmount) handler, run when its node is
@@ -2940,6 +2967,7 @@ impl Node {
         self.rect.get()
     }
 
+    /// The node's id: what [`Ctx::focus`](crate::Ctx::focus), a pop-up's [`Anchor`](crate::Anchor) and the accessibility tree name it by.
     pub fn id(&self) -> NodeId {
         self.id
     }

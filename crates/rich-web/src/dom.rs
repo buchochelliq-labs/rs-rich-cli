@@ -361,18 +361,11 @@ mod tests {
     fn items_take_the_item_states() {
         use intuituive::a11y::AccessState;
         use intuituive::screen::Rect;
-        let list = AccessNode {
-            depth: 0,
-            id: 7,
-            role: Role::List,
-            name: "Files".into(),
-            value: Some("b.txt".into()),
-            focused: true,
-            disabled: false,
-            state: AccessState::item(1, 3),
-            rect: Rect::new(0, 1, 10, 3),
-            error: None,
-        };
+        let mut list = AccessNode::new(7, Role::List, "Files");
+        list.value = Some("b.txt".into());
+        list.focused = true;
+        list.state = AccessState::item(1, 3);
+        list.rect = Rect::new(0, 1, 10, 3);
         let json = node(&list);
         assert_eq!(
             json["attrs"],
@@ -388,17 +381,13 @@ mod tests {
         );
         assert_eq!(json["rect"], json!([0, 1, 10, 3]));
         // A radio group's chosen option is a checked radio.
-        let group = AccessNode {
-            role: Role::RadioGroup,
-            name: "Size".into(),
-            value: Some("Medium".into()),
-            state: AccessState {
-                checked: Some(true),
-                position: Some((2, 3)),
-                ..AccessState::default()
-            },
-            ..list.clone()
-        };
+        let mut group = list.clone();
+        group.role = Role::RadioGroup;
+        group.name = "Size".into();
+        group.value = Some("Medium".into());
+        group.state = AccessState::default()
+            .checked(Some(true))
+            .position(Some((2, 3)));
         let json = node(&group);
         assert_eq!(json["item"]["role"], "radio");
         assert_eq!(
@@ -411,17 +400,13 @@ mod tests {
         );
         // A combo box's current option is a selected option; whether it
         // is open stays on the combo box.
-        let combo = AccessNode {
-            role: Role::ComboBox,
-            name: "Theme".into(),
-            value: Some("Dark".into()),
-            state: AccessState {
-                expanded: Some(false),
-                position: Some((2, 3)),
-                ..AccessState::default()
-            },
-            ..list.clone()
-        };
+        let mut combo = list.clone();
+        combo.role = Role::ComboBox;
+        combo.name = "Theme".into();
+        combo.value = Some("Dark".into());
+        combo.state = AccessState::default()
+            .expanded(Some(false))
+            .position(Some((2, 3)));
         let json = node(&combo);
         assert_eq!(json["item"]["role"], "option");
         assert_eq!(json["item"]["text"], "Dark");
@@ -440,13 +425,11 @@ mod tests {
                 .contains(&json!(["aria-expanded", "false"]))
         );
         // A button keeps its own attributes and reads by its label.
-        let button = AccessNode {
-            role: Role::Button,
-            name: "Save".into(),
-            value: None,
-            state: AccessState::default(),
-            ..list.clone()
-        };
+        let mut button = list.clone();
+        button.role = Role::Button;
+        button.name = "Save".into();
+        button.value = None;
+        button.state = AccessState::default();
         let json = node(&button);
         assert_eq!(
             json["attrs"],
@@ -455,11 +438,9 @@ mod tests {
         assert!(json.get("item").is_none());
         assert_eq!(json["text"], "");
         // Text reads as linear mode writes it.
-        let text = AccessNode {
-            role: Role::Text,
-            name: "Hello".into(),
-            ..button
-        };
+        let mut text = button;
+        text.role = Role::Text;
+        text.name = "Hello".into();
         assert_eq!(node(&text)["text"], "Hello");
     }
 }

@@ -21,8 +21,11 @@ use crate::screen::{Rect, Screen};
 #[non_exhaustive]
 pub enum Level {
     #[default]
+    /// For information (the default).
     Info,
+    /// A warning.
     Warn,
+    /// An error.
     Error,
     /// Something finished well (Textual has no such severity; Toad's
     /// and most toolkits' toasts do).
@@ -76,12 +79,19 @@ impl Level {
 /// The corner of the screen toasts stack in, newest nearest the corner:
 /// [`App::toasts_at`](crate::App::toasts_at). Bottom right by default;
 /// Yazi's are top right.
+///
+/// Closed: no variant is added in 1.x, so a `match` on it may be
+/// exhaustive.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Corner {
+    /// The top left corner.
     TopLeft,
+    /// The top right corner.
     TopRight,
+    /// The bottom left corner.
     BottomLeft,
     #[default]
+    /// The bottom right corner (the default).
     BottomRight,
 }
 
@@ -118,6 +128,12 @@ pub struct Notification {
     body: String,
     duration: Duration,
     actions: Vec<(String, Run)>,
+}
+
+impl std::fmt::Debug for Notification {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Notification").finish_non_exhaustive()
+    }
 }
 
 impl Notification {
@@ -418,7 +434,7 @@ pub(crate) fn draw(
         let rect = Rect::new(x, y, w, h);
         match &note.notice {
             None => {
-                let style = theme.border(false);
+                let style = theme.border_style(false);
                 let lines = crate::node::border("", &style, &style, rect);
                 screen.write_lines(rect, &lines);
                 let mut options = console.options().update_width(rect.width as usize - 4);

@@ -933,6 +933,7 @@ impl PyLoad {
             Load::Loading => "loading",
             Load::Ready(_) => "ready",
             Load::Failed(_) => "failed",
+            _ => "unknown",
         }
     }
 
@@ -974,6 +975,7 @@ impl PyLoad {
                     .map_or_else(|_| "?".to_string(), |r| r.to_string())
             ),
             Load::Failed(error) => format!("Load.Failed({error:?})"),
+            _ => "Load(?)".to_string(),
         }
     }
 }

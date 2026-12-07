@@ -64,9 +64,11 @@ use rich_ext::cancel::CancelToken;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Format {
+    /// A tar archive, gzipped or not (`.tar`, `.tar.gz`, `.tgz`).
     Tar,
     /// A tar compressed with gzip (`.tar.gz`, `.tgz`).
     TarGz,
+    /// A zip archive.
     Zip,
 }
 
@@ -119,6 +121,7 @@ pub struct ArchiveEntry {
     pub path: String,
     /// Its size, uncompressed.
     pub size: u64,
+    /// It is a directory.
     pub dir: bool,
     /// Where a link points: a symbolic link's target, or a hard link's
     /// other path.
@@ -260,6 +263,7 @@ fn not_an_archive(path: &Path) -> io::Error {
 pub struct Extracted {
     /// Files written, and directories made.
     pub files: usize,
+    /// Directories made.
     pub dirs: usize,
     /// Entries left out, and why: unsafe paths, links, names taken.
     pub skipped: Vec<(String, String)>,

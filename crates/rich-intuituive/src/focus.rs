@@ -69,11 +69,18 @@ pub fn has_focus(id: NodeId) -> bool {
 
 /// A side of the screen to move toward: [`Ctx::focus_direction`](crate::Ctx::focus_direction),
 /// [`neighbour`].
+///
+/// Closed: no variant is added in 1.x, so a `match` on it may be
+/// exhaustive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Direction {
+    /// To the left.
     Left,
+    /// To the right.
     Right,
+    /// Up.
     Up,
+    /// Down.
     Down,
 }
 

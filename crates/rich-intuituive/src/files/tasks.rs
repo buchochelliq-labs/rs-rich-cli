@@ -66,6 +66,12 @@ pub struct Tasks {
     on_fail: Signal<Option<OnFail>>,
 }
 
+impl std::fmt::Debug for Tasks {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Tasks").finish_non_exhaustive()
+    }
+}
+
 /// A task list. Call it while the app is built.
 ///
 /// ```
@@ -219,6 +225,7 @@ impl Tasks {
     /// Extract the archive at `path` into `dest` as a job (with the
     /// `archive` feature): Yazi's `extract` opener. What was left out of
     /// it is in the report's errors; `made` is `dest`.
+    #[cfg_attr(docsrs, doc(cfg(feature = "archive")))]
     #[cfg(feature = "archive")]
     pub fn extract(
         &self,

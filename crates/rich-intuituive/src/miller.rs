@@ -18,6 +18,9 @@ use crate::split::hsplit;
 /// items named by a string. A directory tree is one (the `files`
 /// plugin's), and so are a menu, a JSON document, a bucket's prefixes or
 /// a category tree.
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait MillerSource: 'static {
     /// Where a level is: a directory's path, a node's id.
     type Key: Clone + PartialEq + Eq + Hash + 'static;
@@ -87,6 +90,7 @@ pub struct Miller<S: MillerSource> {
     pub hovered: Memo<Option<String>>,
     /// The first row in view of the current column, and of the parent.
     pub first: Signal<usize>,
+    /// The parent column's first row in view.
     pub parent_first: Signal<usize>,
     /// The item last hovered in each level visited.
     remember: Signal<HashMap<S::Key, String>>,
@@ -102,6 +106,12 @@ pub struct Miller<S: MillerSource> {
     inner: Signal<f64>,
     /// Items listed at a level in place of its own ([`overlay`](Miller::overlay)).
     overlay: Signal<Option<Overlay<S::Key>>>,
+}
+
+impl<S: MillerSource> std::fmt::Debug for Miller<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Miller").finish_non_exhaustive()
+    }
 }
 
 /// What a [`Miller::overlay`] lists at a level: each item's name, and the
@@ -875,6 +885,7 @@ impl<S: MillerSource> Miller<S> {
 /// A move of the [`Miller`] columns, for [`Miller::go`] and the table of
 /// [`Miller::navigation_with`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Move {
     /// The item above.
     Up,
@@ -910,6 +921,12 @@ pub struct MillerOptions {
     current: Option<Hook>,
     parent: Option<Hook>,
     preview: Option<Hook>,
+}
+
+impl std::fmt::Debug for MillerOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MillerOptions").finish_non_exhaustive()
+    }
 }
 
 impl MillerOptions {

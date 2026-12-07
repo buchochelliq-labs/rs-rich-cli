@@ -165,9 +165,9 @@ impl Stream {
 /// A mixer of voices on numbered channels and of streams, at one rate in
 /// one layout: see [`Mixer::play`] and [`Mixer::source`]. Clips at any
 /// rate are resampled linearly. With the `audio` feature,
-/// [`Mixer::new`] mixes into an output on a thread of its own; a mixer
+/// `Mixer::new` mixes into an output on a thread of its own; a mixer
 /// made with [`Mixer::detached`] is mixed by calling [`Mixer::mix`] (from
-/// a renderer, [`output_with`](super::output_with), or a test). Clones
+/// a renderer, `output_with`, or a test). Clones
 /// are the same mixer.
 ///
 /// ```
@@ -219,6 +219,7 @@ impl Mixer {
     /// A mixer that mixes into `output` on a thread of its own, 256
     /// frames at a time, until the output stops or the mixer's last
     /// clone is dropped.
+    #[cfg_attr(docsrs, doc(cfg(feature = "audio")))]
     #[cfg(feature = "audio")]
     pub fn new(output: &super::Output) -> Mixer {
         let mixer = Mixer::detached(output.rate(), output.channels());

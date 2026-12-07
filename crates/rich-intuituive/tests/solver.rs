@@ -17,6 +17,7 @@ fn compare(sizes: &[Size], gap: u16, justify: Justify, solver: Solver, widths: &
         (_, Justify::SpaceBetween) => Flex::SpaceBetween,
         (_, Justify::SpaceAround) => Flex::SpaceAround,
         (_, Justify::SpaceEvenly) => Flex::SpaceEvenly,
+        _ => unreachable!("a justification ratatui has no flex for"),
     };
     let constraints: Vec<Constraint> = sizes
         .iter()
@@ -29,12 +30,10 @@ fn compare(sizes: &[Size], gap: u16, justify: Justify, solver: Solver, widths: &
         })
         .collect();
     let tracks: Vec<Track> = sizes.iter().map(|&size| Track::new(size)).collect();
-    let flow = StackLayout {
-        gap,
-        justify,
-        solver,
-        ..StackLayout::default()
-    };
+    let flow = StackLayout::default()
+        .gap(gap)
+        .justify(justify)
+        .solver(solver);
     for &width in widths {
         let area = ratatui::layout::Rect::new(3, 0, width, 1);
         // When ratatui's solver has more than one best answer (fixed
@@ -171,10 +170,7 @@ fn a_row_with_the_ratatui_solver_lays_out_its_children_so() {
 fn the_native_solver_is_unchanged() {
     // Percentages of what the gap leaves, rounded down, as before.
     let tracks = [Track::new(Size::Percent(50)), Track::new(Size::Percent(50))];
-    let flow = StackLayout {
-        gap: 1,
-        ..StackLayout::default()
-    };
+    let flow = StackLayout::default().gap(1);
     let areas = split(Rect::new(0, 0, 20, 1), Axis::Horizontal, &tracks, flow);
     assert_eq!(areas, [Rect::new(0, 0, 9, 1), Rect::new(10, 0, 9, 1)]);
 }

@@ -251,7 +251,8 @@ and every name works in markup. The app reads the file again whenever it
 changes, so you can tune colours while it runs. A file that does not parse
 leaves the last good styles in place, and the [inspector](testing.md#inspector) shows
 the error. `Theme::load(path)` and `theme.with_config(text)` read the same
-format without watching.
+format without watching; their `ThemeError` has rich's error (or the
+file's `io::Error`) as its `source()`.
 
 ### A style on a node
 

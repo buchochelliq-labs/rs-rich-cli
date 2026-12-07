@@ -238,6 +238,12 @@ pub struct Stream {
     cancelled: Arc<AtomicBool>,
 }
 
+impl std::fmt::Debug for Stream {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Stream").finish_non_exhaustive()
+    }
+}
+
 impl Stream {
     /// The proxy to the app: [`run`](crate::Proxy::run) a closure on the
     /// app's thread with each result.
@@ -303,15 +309,18 @@ fn block_on<F: Future>(future: F) -> F::Output {
 
 /// The state of a [`Resource`].
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Load<T> {
     /// Not arrived yet.
     Loading,
+    /// Loaded.
     Ready(T),
     /// The fetch failed, with its error.
     Failed(String),
 }
 
 impl<T> Load<T> {
+    /// Whether it is loading.
     pub fn is_loading(&self) -> bool {
         matches!(self, Load::Loading)
     }
@@ -333,6 +342,12 @@ pub struct Resource<T: 'static> {
     /// How long the last value stays while the next loads
     /// ([`stale_after`](Resource::stale_after)).
     stale: Signal<Option<Duration>>,
+}
+
+impl<T: 'static> std::fmt::Debug for Resource<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Resource").field(&self.state).finish()
+    }
 }
 
 impl<T> Clone for Resource<T> {
@@ -390,6 +405,7 @@ impl<T: Clone + 'static> Resource<T> {
 ///         Load::Loading => "loading…".into(),
 ///         Load::Ready(name) => format!("Hello, {name}"),
 ///         Load::Failed(error) => format!("[red]{error}"),
+///         _ => String::new(),
 ///     })
 ///     .on_key("q", |cx| cx.quit())
 /// })
@@ -539,6 +555,12 @@ pub struct Latest<T> {
     /// last beat it slept to.
     clock: Arc<ThreadClock>,
     due: Cell<Option<Duration>>,
+}
+
+impl<T> std::fmt::Debug for Latest<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Latest").finish_non_exhaustive()
+    }
 }
 
 /// Marks the app gone if the delivery it rides with is dropped unrun.
@@ -736,6 +758,12 @@ impl<T: Send + 'static> Latest<T> {
 #[derive(Clone)]
 pub struct Notifier {
     clock: Arc<ThreadClock>,
+}
+
+impl std::fmt::Debug for Notifier {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Notifier").finish_non_exhaustive()
+    }
 }
 
 impl Notifier {

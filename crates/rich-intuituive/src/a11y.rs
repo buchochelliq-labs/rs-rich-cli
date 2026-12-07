@@ -26,21 +26,37 @@ pub enum Role {
     Group,
     /// A titled part of the screen: a panel.
     Region,
+    /// Text: a label, a paragraph.
     Text,
+    /// Something to press.
     Button,
+    /// A list of items.
     List,
+    /// An item of a list.
     ListItem,
+    /// A table.
     Table,
+    /// A row of a table.
     Row,
+    /// A cell of a table.
     Cell,
+    /// A tree.
     Tree,
+    /// An item of a tree.
     TreeItem,
+    /// A tab.
     Tab,
+    /// A row of tabs.
     TabList,
+    /// A dialog: a modal, a confirmation.
     Dialog,
+    /// A menu.
     Menu,
+    /// A bar of menus.
     MenuBar,
+    /// An item of a menu.
     MenuItem,
+    /// Text to edit: an input, a text area.
     TextBox,
     /// A region whose changes are announced: [`live`](crate::Node::live).
     Status,
@@ -148,6 +164,7 @@ impl Role {
 /// a table, a tree, tabs, a menu) they are its selected item's: a DOM
 /// renderer puts them on that item's element.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AccessState {
     /// Open (`Some(true)`) or closed: a tree item with children, a
     /// collapsible. `None` when it cannot open.
@@ -158,6 +175,7 @@ pub struct AccessState {
     /// Neither on nor off: a [three-state check box](crate::checkbox_tri)
     /// whose children are partly checked (ARIA's `aria-checked="mixed"`).
     pub mixed: bool,
+    /// Chosen: a list's or a table's selected row, the active tab.
     pub selected: bool,
     /// Working: loading, a task running.
     pub busy: bool,
@@ -179,14 +197,66 @@ impl AccessState {
             ..AccessState::default()
         }
     }
+
+    /// This state open (`Some(true)`), closed, or neither.
+    #[must_use]
+    pub fn expanded(mut self, expanded: Option<bool>) -> AccessState {
+        self.expanded = expanded;
+        self
+    }
+
+    /// This state on (`Some(true)`), off, or neither.
+    #[must_use]
+    pub fn checked(mut self, checked: Option<bool>) -> AccessState {
+        self.checked = checked;
+        self
+    }
+
+    /// This state neither on nor off.
+    #[must_use]
+    pub fn mixed(mut self, mixed: bool) -> AccessState {
+        self.mixed = mixed;
+        self
+    }
+
+    /// This state selected.
+    #[must_use]
+    pub fn selected(mut self, selected: bool) -> AccessState {
+        self.selected = selected;
+        self
+    }
+
+    /// This state working.
+    #[must_use]
+    pub fn busy(mut self, busy: bool) -> AccessState {
+        self.busy = busy;
+        self
+    }
+
+    /// This state in error.
+    #[must_use]
+    pub fn invalid(mut self, invalid: bool) -> AccessState {
+        self.invalid = invalid;
+        self
+    }
+
+    /// This state at this place among its widget's items (from 1, of how many).
+    #[must_use]
+    pub fn position(mut self, position: Option<(usize, usize)>) -> AccessState {
+        self.position = position;
+        self
+    }
 }
 
 /// One node of the accessibility tree.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AccessNode {
     /// How many shown ancestors it has in the tree.
     pub depth: usize,
+    /// The node's id in the app's tree.
     pub id: NodeId,
+    /// What kind of thing it is.
     pub role: Role,
     /// Its [label](crate::Node::label), else the text it shows (for text,
     /// buttons and text boxes) or its title (a panel).
@@ -194,7 +264,9 @@ pub struct AccessNode {
     /// What is selected in it (a list's row, a table's row), or what a text
     /// box holds.
     pub value: Option<String>,
+    /// It has the focus.
     pub focused: bool,
+    /// It takes no input now.
     pub disabled: bool,
     /// Expanded, checked, selected, busy, and the selected item's place.
     pub state: AccessState,
@@ -207,6 +279,33 @@ pub struct AccessNode {
 }
 
 impl AccessNode {
+    /// A node of `role` named `name`, at the root, with no value, state or
+    /// place: what a renderer's tests start from (an app's tree comes from
+    /// [`Driver::accessibility`](crate::Driver::accessibility)).
+    ///
+    /// ```
+    /// use intuituive::a11y::{AccessNode, AccessState, Role};
+    ///
+    /// let mut list = AccessNode::new(7, Role::List, "Files");
+    /// list.value = Some("b.txt".into());
+    /// list.state = AccessState::item(1, 3);
+    /// assert_eq!(list.describe(), "Files, list, 2 of 3: b.txt, selected");
+    /// ```
+    pub fn new(id: NodeId, role: Role, name: impl Into<String>) -> AccessNode {
+        AccessNode {
+            depth: 0,
+            id,
+            role,
+            name: name.into(),
+            value: None,
+            focused: false,
+            disabled: false,
+            state: AccessState::default(),
+            rect: Rect::default(),
+            error: None,
+        }
+    }
+
     /// The node as one line of plain text, as [linear](crate::App::linear)
     /// mode writes it: its name, its role (unless it is text), the selected
     /// item's place, its value after a colon, then its states.
@@ -320,7 +419,9 @@ impl AccessNode {
 
 /// Something to say: a toast, a dialog opening, a status that changed.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Announcement {
+    /// What to say.
     pub text: String,
     /// Say it now, interrupting (a dialog, an error), rather than when the
     /// reader is idle.
@@ -330,7 +431,11 @@ pub struct Announcement {
 /// Where announcements go as they happen, besides
 /// [`Driver::take_announcements`](crate::Driver::take_announcements): a
 /// speech command, a log, a browser's live region.
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait Announcer {
+    /// Say `announcement`.
     fn announce(&mut self, announcement: &Announcement);
 }
 
@@ -382,7 +487,7 @@ pub(crate) fn screen_text(screen: &Screen, rect: Rect, hidden: &[Rect]) -> Strin
 /// when set (`0`/`false` or `1`/`true`), else not when rs-rich's
 /// `RICH_A11Y` asks for `reduced-motion`, `no-animation` or
 /// `screen-reader`, or `NO_COLOR` is set. Animations that honour it
-/// ([`banner::BannerPlay`](crate::banner::BannerPlay)) hold their still final frame
+/// (`banner::BannerPlay`, with `art`) hold their still final frame
 /// instead; text mode ([`text_mode`]) holds them still too.
 /// [`set_motion`] overrides it for the process.
 pub fn motion_allowed() -> bool {

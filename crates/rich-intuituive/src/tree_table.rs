@@ -13,9 +13,13 @@ use crate::widgets::{Column, TableOptions, table_with};
 /// One row of a [`tree_table`]: what identifies it (`key`), its cells
 /// (console markup, one a column), and the rows under it.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TreeRow<K> {
+    /// What identifies it.
     pub key: K,
+    /// Its cells, the first in the tree column.
     pub cells: Vec<String>,
+    /// Its children.
     pub children: Vec<TreeRow<K>>,
 }
 
@@ -48,6 +52,12 @@ pub struct TreeTableOptions {
     closed: String,
 }
 
+impl std::fmt::Debug for TreeTableOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TreeTableOptions").finish_non_exhaustive()
+    }
+}
+
 impl Default for TreeTableOptions {
     fn default() -> TreeTableOptions {
         TreeTableOptions {
@@ -61,6 +71,7 @@ impl Default for TreeTableOptions {
 }
 
 impl TreeTableOptions {
+    /// The default options.
     pub fn new() -> TreeTableOptions {
         TreeTableOptions::default()
     }
@@ -109,14 +120,19 @@ impl TreeTableOptions {
 /// has children and shows them, and its cells with the guides and the
 /// marker in the tree column.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ShownRow<K> {
+    /// What identifies it.
     pub key: K,
+    /// Its parent's key, at the top level `None`.
     pub parent: Option<K>,
     /// 0 for a row at the top level.
     pub depth: usize,
     /// It has children, and they are shown.
     pub parent_of: bool,
+    /// It has children and they are shown.
     pub open: bool,
+    /// Its cells, with the guides and the marker in the tree column.
     pub cells: Vec<String>,
 }
 

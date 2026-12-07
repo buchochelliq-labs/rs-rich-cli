@@ -516,10 +516,7 @@ pub(super) fn allocate(
                 Cells::new(x0 as u16, 0, (x1 - x0) as u16, 1),
                 Axis::Horizontal,
                 &tracks,
-                StackLayout {
-                    gap: 1,
-                    ..Default::default()
-                },
+                StackLayout::default().gap(1),
             );
             for (index, (&root, &original)) in grid.items.iter().zip(&boxes).enumerate() {
                 let area = cells[index % fit];

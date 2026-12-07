@@ -175,14 +175,17 @@ impl SpriteCell {
         SpriteCell::default()
     }
 
+    /// Whether it draws nothing (the backdrop shows).
     pub fn is_transparent(&self) -> bool {
         self.symbol.is_empty()
     }
 
+    /// Its text.
     pub fn symbol(&self) -> &str {
         &self.symbol
     }
 
+    /// Its style, if it has one.
     pub fn style(&self) -> Option<&Style> {
         self.style.as_ref()
     }
@@ -630,6 +633,7 @@ impl Sprite {
         })
     }
 
+    /// How many frames it has.
     pub fn frame_count(&self) -> usize {
         self.0.frames.len()
     }
@@ -680,15 +684,20 @@ impl Sprite {
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tween {
+    /// Where it starts: (column, row).
     pub from: (f64, f64),
+    /// Where it ends.
     pub to: (f64, f64),
     /// When it starts, on the app's clock.
     pub start: Duration,
+    /// How long it takes.
     pub duration: Duration,
+    /// How it moves between the two.
     pub easing: Easing,
 }
 
 impl Tween {
+    /// From `from` to `to`, starting at `start` on the app's clock and taking `duration`, moving by `easing`.
     pub fn new(
         from: (f64, f64),
         to: (f64, f64),
@@ -787,6 +796,7 @@ impl<K> Placed<K> {
         self
     }
 
+    /// Drawn over sprites of a lower `z` (0 by default).
     pub fn z(mut self, z: i32) -> Placed<K> {
         self.z = z;
         self
@@ -811,10 +821,12 @@ impl<K> Placed<K> {
         self
     }
 
+    /// Its id.
     pub fn id(&self) -> &K {
         &self.id
     }
 
+    /// Its sprite.
     pub fn sprite(&self) -> &Sprite {
         &self.sprite
     }
@@ -871,13 +883,18 @@ impl<K> Placed<K> {
 /// A rectangle of cells that may start off the stage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct Rect32 {
+    /// The left column (negative: off the stage).
     pub x: i32,
+    /// The top row (negative: off the stage).
     pub y: i32,
+    /// Its width, in cells.
     pub width: u16,
+    /// Its height, in cells.
     pub height: u16,
 }
 
 impl Rect32 {
+    /// Whether it shares a cell with `other`.
     pub fn intersects(&self, other: &Rect32) -> bool {
         self.x < other.x + other.width as i32
             && other.x < self.x + self.width as i32
@@ -940,6 +957,12 @@ pub struct StageOptions<K> {
     on_hover: Option<Hover<K>>,
 }
 
+impl<K> std::fmt::Debug for StageOptions<K> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StageOptions").finish_non_exhaustive()
+    }
+}
+
 impl<K> Default for StageOptions<K> {
     fn default() -> Self {
         StageOptions {
@@ -952,6 +975,7 @@ impl<K> Default for StageOptions<K> {
 }
 
 impl<K> StageOptions<K> {
+    /// The default options.
     pub fn new() -> StageOptions<K> {
         StageOptions::default()
     }

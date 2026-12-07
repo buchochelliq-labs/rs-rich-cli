@@ -39,7 +39,7 @@ on passes `cargo clippy --all-targets --all-features -- -D warnings`
 | `rs-rich-micro` | 100 | 100 | 0 | `warn` |
 | `rs-rich-record` | 152 | 152 | 0 | `warn` |
 | `rs-rich-interact` | 323 | 361 | 361 | `deny` since 0.1.0 (#957) |
-| `rs-rich-intuituive` | 316 | 337 | 337 | not yet |
+| `rs-rich-intuituive` | 316 | 337 | 337 | `deny` since 0.1.0 (#958) |
 | `rs-rich-embed` | 28 | 33 | 0 | `deny` since 0.1.0 (#959) |
 | `noctiluca` | 301 | 301 | 0 | `deny` since 0.1.0 (#961); most of the 301 went crate-private |
 | `rs-rich-acp` | 0 | 0 | 0 | `deny` (0.1.0, #960 item 22) |
@@ -125,6 +125,19 @@ count had fallen from 363 as `host` and `control` left) and its lint is
 runnable doctests; the README is compiled as doctests; every
 feature-gated item carries a docs.rs badge, and the crate docs have a
 features table.
+
+**Decided (2026-12-06, #958 item 26; the API-mechanics PR):**
+rs-rich-intuituive documents every public item and its lint is `deny`
+(345 items re-counted there with every feature, after the structure PR's
+moves: variants, fields, the border sets and easings, the option structs'
+methods), with every feature, the default and none; every public type is
+`Debug` (`missing_debug_implementations` warned). The crate root (a
+headless twin of the `no_run` example), `Signal`, `Memo`, `Ctx`, `Driver`,
+`Node`, `Theme`, `Stylesheet`, `log::Log` and `Size` have runnable
+doctests; every feature-gated item carries a docs.rs badge, `wav` joins
+the docs.rs features and `audio`, which docs.rs cannot build, is named by
+hand; the crate docs have Features and Names sections, and
+`cargo doc -D warnings` is clean.
 
 **Decided (2026-12-06, #960 item 22):** rs-rich-acp is still at zero, and
 its lint is `deny`, with the `unstable` feature and without. The crate
@@ -466,6 +479,13 @@ restore that never replaces a file) and `windows-sys` (its
 `Win32_Storage_FileSystem` feature, for the Recycle Bin check) stay
 private. `Stylesheet` is `Send + Sync`. The `__private` module the fuzz
 targets use is `#[doc(hidden)]` and outside SemVer.
+
+**Decided (2026-12-06, #958 items 10 and 19–28):** no foreign type is
+added. `audio::AudioError` and `ThemeError` keep cpal's, hound's and
+rich's errors behind `source()` (an opaque `dyn Error`), so a bump of
+either is not a change of their types; `Ctx::set_keymap` returns
+rs-rich-interact's `KeyError`, which the curated `interact::keymap`
+already makes public.
 
 | foreign crate | version | in the API | type | items |
 |---|---|---|---|---|

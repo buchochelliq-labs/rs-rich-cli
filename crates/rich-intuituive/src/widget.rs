@@ -72,8 +72,11 @@ use crate::sizing::{
 /// Whether a widget or handler used an event. One it did not use bubbles
 /// to the node's ancestors.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Used {
+    /// It used the event: it goes no further.
     Yes,
+    /// It did not: the event goes on.
     No,
 }
 
@@ -100,7 +103,12 @@ pub enum WidgetEvent {
     /// left (`false`).
     Hover(bool),
     /// It was laid out at a new size (after its first layout).
-    Resize { width: u16, height: u16 },
+    Resize {
+        /// The new width, in cells.
+        width: u16,
+        /// The new height, in cells.
+        height: u16,
+    },
     /// A key on its way to the focused node inside this widget, offered
     /// first, outermost widget first; using it stops it there. Only to
     /// widgets whose [`previews_keys`](Widget::previews_keys) is true.
@@ -108,6 +116,9 @@ pub enum WidgetEvent {
 }
 
 /// A node's behaviour. Every method but [`draw`](Self::draw) has a default.
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait Widget: Any {
     /// What the inspector calls it (`"table"`, `"chart"`).
     fn name(&self) -> &'static str {
@@ -371,6 +382,12 @@ pub fn widget(widget: impl Widget) -> Node {
 /// What a widget sees while it measures or lays out.
 pub struct MeasureCx<'a> {
     pub(crate) console: &'a Console,
+}
+
+impl<'a> std::fmt::Debug for MeasureCx<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MeasureCx").finish_non_exhaustive()
+    }
 }
 
 impl MeasureCx<'_> {
@@ -711,6 +728,12 @@ pub struct DrawCx<'a> {
     pub(crate) disabled: bool,
 }
 
+impl<'a> std::fmt::Debug for DrawCx<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DrawCx").finish_non_exhaustive()
+    }
+}
+
 impl DrawCx<'_> {
     /// The app's clock: the time since it started, as its loop (or a test's
     /// [`Driver::update`](crate::Driver::update) and
@@ -893,6 +916,12 @@ pub struct ScrollCx {
     pub(crate) focused: Option<(NodeId, Rect)>,
 }
 
+impl std::fmt::Debug for ScrollCx {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ScrollCx").finish_non_exhaustive()
+    }
+}
+
 impl ScrollCx {
     /// The content's width and height: as far as its children reach.
     pub fn content(&self) -> (u16, u16) {
@@ -919,6 +948,12 @@ pub struct EventCx<'a> {
     pub(crate) capture: Option<bool>,
 }
 
+impl<'a> std::fmt::Debug for EventCx<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EventCx").finish_non_exhaustive()
+    }
+}
+
 impl EventCx<'_> {
     /// Quit, open a screen or a modal, move the focus, set the theme.
     pub fn app(&mut self) -> &mut Ctx {
@@ -943,6 +978,7 @@ impl EventCx<'_> {
         self.capture = Some(true);
     }
 
+    /// Stop capturing the mouse.
     pub fn release_mouse(&mut self) {
         self.capture = Some(false);
     }
@@ -972,11 +1008,19 @@ pub struct Canvas<'a> {
     pub(crate) written: &'a mut Vec<Rect>,
 }
 
+impl<'a> std::fmt::Debug for Canvas<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Canvas").finish_non_exhaustive()
+    }
+}
+
 impl Canvas<'_> {
+    /// Its width, in cells.
     pub fn width(&self) -> u16 {
         self.rect.width
     }
 
+    /// Its height, in cells.
     pub fn height(&self) -> u16 {
         self.rect.height
     }
@@ -1383,12 +1427,17 @@ pub fn markup_line(console: &Console, markup: &str, width: u16) -> Vec<Segment> 
 }
 
 /// Handy questions about a mouse event.
-pub trait MouseExt {
+///
+/// Sealed: implemented for rs-rich-interact's [`Mouse`] only, so a method
+/// may be added in a minor.
+pub trait MouseExt: crate::sealed::MouseExt {
     /// A button went down.
     fn is_press(&self) -> bool;
     /// The wheel turned: -1 up, 1 down, 0 otherwise.
     fn wheel(&self) -> i32;
 }
+
+impl crate::sealed::MouseExt for Mouse {}
 
 impl MouseExt for Mouse {
     fn is_press(&self) -> bool {

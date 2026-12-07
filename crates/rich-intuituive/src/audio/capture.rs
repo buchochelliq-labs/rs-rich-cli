@@ -9,11 +9,12 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample};
 
 use super::live::Shared;
-use super::{AudioError, Capture, Frame, Matrix, error};
+use super::{AudioError, AudioErrorKind, Capture, Frame, Matrix, error, failed};
 use crate::reactive::{Runtime, Signal};
 
 /// The sound system a device is reached through.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Host {
     /// The platform's default: ALSA on Linux (PulseAudio when the `pulse`
     /// feature is on and a server is running), CoreAudio on macOS, WASAPI
@@ -33,13 +34,18 @@ impl Host {
         match self {
             Host::Default => Ok(cpal::default_host()),
             #[cfg(target_os = "linux")]
-            Host::Alsa => cpal::host_from_id(cpal::HostId::Alsa).map_err(error),
+            Host::Alsa => cpal::host_from_id(cpal::HostId::Alsa)
+                .map_err(failed(AudioErrorKind::Unsupported, "ALSA is not available")),
             #[cfg(not(target_os = "linux"))]
-            Host::Alsa => Err(error("ALSA is only on Linux")),
+            Host::Alsa => Err(error(AudioErrorKind::Unsupported, "ALSA is only on Linux")),
             #[cfg(all(feature = "pulse", target_os = "linux"))]
-            Host::Pulse => cpal::host_from_id(cpal::HostId::PulseAudio).map_err(error),
+            Host::Pulse => cpal::host_from_id(cpal::HostId::PulseAudio).map_err(failed(
+                AudioErrorKind::Unsupported,
+                "PulseAudio is not available",
+            )),
             #[cfg(not(all(feature = "pulse", target_os = "linux")))]
             Host::Pulse => Err(error(
+                AudioErrorKind::Unsupported,
                 "PulseAudio needs intuiTUIve's `pulse` feature (on Linux)",
             )),
         }
@@ -48,6 +54,7 @@ impl Host {
 
 /// A sound card input, as [`devices`] lists it.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Device {
     /// What [`input`] and [`AudioOptions::device`] take: ALSA's PCM name
     /// (`default`, `pulse`, `hw:CARD=PCH,DEV=0`), PulseAudio's source name
@@ -103,6 +110,7 @@ impl Device {
 
 /// One configuration a [`Device`] can capture in.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct DeviceConfig {
     /// Channels.
     pub channels: u16,
@@ -153,7 +161,10 @@ pub fn devices_on(host: Host) -> Result<Vec<Device>, AudioError> {
     let _quiet = quiet();
     let opened = host.open()?;
     let default = opened.default_input_device().and_then(|d| id_of(&d));
-    let inputs = opened.input_devices().map_err(error)?;
+    let inputs = opened.input_devices().map_err(failed(
+        AudioErrorKind::Device,
+        "the audio inputs could not be listed",
+    ))?;
     Ok(inputs
         .filter_map(|device| {
             let id = id_of(&device)?;
@@ -294,10 +305,13 @@ pub fn open(options: AudioOptions) -> Result<Capture, AudioError> {
             let _ = opened.send(Ok(shared.clone()));
             keep(stream, &shared);
         })
-        .map_err(error)?;
+        .map_err(failed(
+            AudioErrorKind::Stopped,
+            "the audio thread could not start",
+        ))?;
     let shared = result
         .recv()
-        .unwrap_or_else(|_| Err(error("the audio thread stopped")))?;
+        .unwrap_or_else(|_| Err(error(AudioErrorKind::Stopped, "the audio thread stopped")))?;
     Ok(Capture::from_shared(shared))
 }
 
@@ -420,7 +434,7 @@ fn start(
     let device = match &options.device {
         None => host
             .default_input_device()
-            .ok_or_else(|| error("no default audio input"))?,
+            .ok_or_else(|| error(AudioErrorKind::NotFound, "no default audio input"))?,
         Some(wanted) => find(&host, wanted)?,
     };
     let name = device
@@ -448,15 +462,28 @@ fn start(
         SampleFormat::U8 => build::<u8>(&device, &config, framer, &shared),
         SampleFormat::U16 => build::<u16>(&device, &config, framer, &shared),
         SampleFormat::U32 => build::<u32>(&device, &config, framer, &shared),
-        other => return Err(error(format!("unsupported sample format {other}"))),
+        other => {
+            return Err(error(
+                AudioErrorKind::Unsupported,
+                format!("unsupported sample format {other}"),
+            ));
+        }
     }?;
-    stream.play().map_err(error)?;
+    stream
+        .play()
+        .map_err(failed(AudioErrorKind::Device, "the stream could not start"))?;
     Ok((stream, shared))
 }
 
 /// The input device `wanted` means (see [`pick`]).
 fn find(host: &cpal::Host, wanted: &str) -> Result<cpal::Device, AudioError> {
-    let devices: Vec<cpal::Device> = host.input_devices().map_err(error)?.collect();
+    let devices: Vec<cpal::Device> = host
+        .input_devices()
+        .map_err(failed(
+            AudioErrorKind::Device,
+            "the audio inputs could not be listed",
+        ))?
+        .collect();
     let ids: Vec<String> = devices
         .iter()
         .map(|d| id_of(d).unwrap_or_default())
@@ -475,19 +502,22 @@ fn find(host: &cpal::Host, wanted: &str) -> Result<cpal::Device, AudioError> {
             .zip(&names)
             .map(|(id, name)| format!("{id} ({name})"))
             .collect();
-        error(format!(
-            "no audio input named {wanted:?} (there are: {})",
-            if listed.is_empty() {
-                "none".to_string()
-            } else {
-                listed.join(", ")
-            }
-        ))
+        error(
+            AudioErrorKind::NotFound,
+            format!(
+                "no audio input named {wanted:?} (there are: {})",
+                if listed.is_empty() {
+                    "none".to_string()
+                } else {
+                    listed.join(", ")
+                }
+            ),
+        )
     })?;
     devices
         .into_iter()
         .nth(index)
-        .ok_or_else(|| error("the device went away"))
+        .ok_or_else(|| error(AudioErrorKind::NotFound, "the device went away"))
 }
 
 /// Which device `wanted` means, given their `ids` and `names`: an exact
@@ -524,7 +554,10 @@ type Chosen = (cpal::StreamConfig, SampleFormat, Option<(u32, u32)>);
 fn choose(device: &cpal::Device, rate: u32, channels: u16) -> Result<Chosen, AudioError> {
     let ranges: Vec<_> = device
         .supported_input_configs()
-        .map_err(error)?
+        .map_err(failed(
+            AudioErrorKind::Device,
+            "the device's inputs could not be read",
+        ))?
         .filter(|r| r.min_sample_rate() <= rate && rate <= r.max_sample_rate())
         .filter(|r| FORMATS.contains(&r.sample_format()))
         .collect();
@@ -534,7 +567,12 @@ fn choose(device: &cpal::Device, rate: u32, channels: u16) -> Result<Chosen, Aud
             let format = FORMATS.iter().position(|f| *f == r.sample_format());
             (r.channels().abs_diff(channels), format)
         })
-        .ok_or_else(|| error(format!("the device has no input at {rate} Hz")))?;
+        .ok_or_else(|| {
+            error(
+                AudioErrorKind::Unsupported,
+                format!("the device has no input at {rate} Hz"),
+            )
+        })?;
     let config = cpal::StreamConfig {
         channels: best.channels(),
         sample_rate: rate,
@@ -583,7 +621,10 @@ where
             },
             None,
         )
-        .map_err(error)
+        .map_err(failed(
+            AudioErrorKind::Device,
+            "the stream could not be built",
+        ))
 }
 
 /// Turns interleaved frames from a device into buffers of rows.

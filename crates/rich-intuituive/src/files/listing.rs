@@ -13,7 +13,7 @@
 //!   and sorts a directory, hidden files left out unless asked for.
 //! - [`Sort`] and [`SortBy`] are Yazi's `sort_by` orders (natural,
 //!   modified, created, extension, size, random), directories first;
-//!   rs-rich-ext's [`natural_cmp`](rich_ext::table::sort::natural_cmp)
+//!   rs-rich-ext's [`natural_cmp`]
 //!   compares names with their digits as numbers.
 //! - [`readable_size`] (`1.4K`), [`permissions`] (`drwxr-xr-x`) and
 //!   [`owner`] (`user:group`) are the line modes' cells; [`find_ranges`]

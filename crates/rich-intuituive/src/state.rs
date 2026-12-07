@@ -231,8 +231,11 @@ impl Drop for Lock {
 /// last, in seconds since 1970.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Visit {
+    /// The key.
     pub key: String,
+    /// How often it was used, aged.
     pub rank: f64,
+    /// When it was last used, in seconds since 1970.
     pub last: u64,
 }
 
@@ -275,6 +278,12 @@ pub struct FrecencyStore {
     visits: Signal<Vec<Visit>>,
     file: Signal<Option<PathBuf>>,
     limits: Signal<Limits>,
+}
+
+impl std::fmt::Debug for FrecencyStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FrecencyStore").finish_non_exhaustive()
+    }
 }
 
 /// A frecency store kept in `file` (made on the first visit), read now.

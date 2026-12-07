@@ -132,6 +132,12 @@ pub struct TextSearch {
     error: Signal<Option<String>>,
 }
 
+impl std::fmt::Debug for TextSearch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TextSearch").finish_non_exhaustive()
+    }
+}
+
 impl Default for TextSearch {
     fn default() -> TextSearch {
         TextSearch::new()
@@ -166,6 +172,7 @@ impl TextSearch {
         self.regex.set(on);
     }
 
+    /// Whether the search is a regular expression.
     pub fn is_regex(&self) -> bool {
         self.regex.get()
     }
@@ -175,6 +182,7 @@ impl TextSearch {
         self.ignore_case.set(on);
     }
 
+    /// Whether the search ignores case.
     pub fn is_ignore_case(&self) -> bool {
         self.ignore_case.get()
     }

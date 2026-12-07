@@ -5,7 +5,7 @@
 //! handoff of the terminal ([`Ctx::handoff_then`](crate::Ctx::handoff_then)).
 //!
 //! Generic: any app opens links and edits text, so these are in the core;
-//! the `files` feature's [opener rules](crate::files) pick between them by
+//! the `files` feature's opener rules (`files::open`) pick between them by
 //! file type. Moved here from rs-rich-ext's `open` module in 0.1.0.
 //!
 //! ```

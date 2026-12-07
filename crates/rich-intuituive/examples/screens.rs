@@ -23,6 +23,7 @@ fn detail(name: &'static str) -> Node {
             Load::Loading => "[muted]loading…".into(),
             Load::Ready(line) => format!("[good]{line}"),
             Load::Failed(error) => format!("[bad]{error}"),
+            _ => String::new(),
         })
         .auto()
         .padding(1, 2)

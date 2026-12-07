@@ -52,6 +52,7 @@ text(move || match user.get() {
     Load::Loading => "[muted]loading…".into(),
     Load::Ready(user) => format!("Hello, {}", user.name),
     Load::Failed(error) => format!("[bad]{error}"),
+    _ => String::new(), // `Load` may grow: match with a wildcard arm
 })
 .on_key("r", move |_| user.reload())
 ```

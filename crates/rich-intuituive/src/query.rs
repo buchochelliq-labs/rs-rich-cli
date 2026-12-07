@@ -62,7 +62,7 @@
 //! assert!(!matches("not (project:home and paint)"));
 //! // Errors say where.
 //! let error = query::parse("urgency.above:soon", &grammar).unwrap_err();
-//! assert_eq!(error.at, 14..18);
+//! assert_eq!(error.at(), 14..18);
 //! ```
 
 use std::fmt;
@@ -73,10 +73,15 @@ use rich_interact::datetime::{Date, DateTime};
 
 /// A field's value, as a [`Record`] gives it.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Value {
+    /// Text.
     Text(String),
+    /// A number.
     Number(f64),
+    /// A date and time.
     Date(DateTime),
+    /// True or false.
     Bool(bool),
 }
 
@@ -136,6 +141,9 @@ impl Value {
 
 /// What a query is tested against: anything with fields, a text for
 /// bare words, and tags.
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait Record {
     /// The value of field `name` (the grammar's name, after aliases);
     /// `None` when the record has none.
@@ -167,16 +175,21 @@ pub trait Record {
 
 /// A field's type: how a query's value for it is read and compared.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Kind {
+    /// Text, matched as the grammar says.
     Text,
+    /// A number.
     Number,
     /// Read by the grammar's [`dates`](Grammar::dates) (ISO by default).
     Date,
+    /// True or false.
     Bool,
 }
 
 /// How `field:value` compares a text field.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TextMatch {
     /// The whole value.
     #[default]
@@ -232,6 +245,7 @@ impl fmt::Debug for Grammar {
 }
 
 impl Grammar {
+    /// A grammar with no field: words match the text.
     pub fn new() -> Grammar {
         Grammar::default()
     }
@@ -330,9 +344,22 @@ impl Grammar {
 
 /// Why a text is not a query, and where: a byte range of it.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct QueryError {
-    pub message: String,
-    pub at: Range<usize>,
+    pub(crate) message: String,
+    pub(crate) at: Range<usize>,
+}
+
+impl QueryError {
+    /// What is wrong, without the place.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    /// Where: a byte range of the query's text, for a filter box to mark.
+    pub fn at(&self) -> Range<usize> {
+        self.at.clone()
+    }
 }
 
 impl fmt::Display for QueryError {

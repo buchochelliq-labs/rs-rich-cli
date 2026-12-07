@@ -145,6 +145,7 @@ pub struct Miller {
     pub hovered: Memo<Option<Entry>>,
     /// Show hidden files, in all three columns.
     pub hidden: Signal<bool>,
+    /// How the entries are sorted, in all three columns.
     pub sort: Signal<Sort>,
     /// The current column's line mode.
     pub linemode: Signal<Linemode>,
@@ -152,6 +153,7 @@ pub struct Miller {
     pub find: Signal<Option<String>>,
     /// What the preview shows, and its first line in view (J and K).
     pub preview: Signal<Preview>,
+    /// The preview's first line in view.
     pub preview_top: Signal<u16>,
     columns: crate::miller::Miller<DirTree>,
     preview_cursor: Signal<usize>,
@@ -164,6 +166,12 @@ pub struct Miller {
     pub(crate) tabs: Signal<Option<TabSet<FileTab>>>,
     /// The search whose results the current column lists.
     search: Signal<Option<Search>>,
+}
+
+impl std::fmt::Debug for Miller {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Miller").finish_non_exhaustive()
+    }
 }
 
 /// What [`MillerOptions::on_context`] runs.
@@ -182,7 +190,14 @@ pub struct MillerOptions {
     hooks: crate::miller::MillerOptions,
 }
 
+impl std::fmt::Debug for MillerOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MillerOptions").finish_non_exhaustive()
+    }
+}
+
 impl MillerOptions {
+    /// The default options.
     pub fn new() -> MillerOptions {
         MillerOptions::default()
     }

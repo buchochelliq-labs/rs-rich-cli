@@ -12,6 +12,9 @@ use super::{AudioError, Matrix};
 /// ([`wav`](super::wav) with the `wav` feature), a [`clip`] in memory, or
 /// a decoder of your own (another codec). Buffers are a row a channel,
 /// each sample from -1 to 1, as everywhere in the plugin.
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait Source: Send {
     /// Samples a second.
     fn rate(&self) -> u32;
@@ -124,14 +127,17 @@ pub fn open_source(path: &Path) -> Result<Box<dyn Source>, AudioError> {
     match ext.as_str() {
         #[cfg(feature = "wav")]
         "wav" | "wave" => Ok(Box::new(super::wav(path, 1024)?)),
-        _ => Err(AudioError(format!(
-            "no decoder for {:?} files in this build (WAV with the `wav` feature)",
-            if ext.is_empty() {
-                "unnamed"
-            } else {
-                ext.as_str()
-            }
-        ))),
+        _ => Err(AudioError::new(
+            super::AudioErrorKind::Unsupported,
+            format!(
+                "no decoder for {:?} files in this build (WAV with the `wav` feature)",
+                if ext.is_empty() {
+                    "unnamed"
+                } else {
+                    ext.as_str()
+                }
+            ),
+        )),
     }
 }
 

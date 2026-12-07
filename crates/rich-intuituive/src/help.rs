@@ -5,6 +5,7 @@ use rich_interact::{Key, KeyCode, ModifierKey};
 
 /// How the help says a binding's keys.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum KeyFormat {
     /// As the framework names them: `ctrl+u`, `↑/k`, `g g`.
     #[default]

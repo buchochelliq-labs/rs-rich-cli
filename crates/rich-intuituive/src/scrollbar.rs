@@ -21,12 +21,19 @@ use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEven
 /// The edge of its widget a [`Scrollbar`] sits on: [`Right`](Side::Right)
 /// and [`Left`](Side::Left) scroll down, [`Bottom`](Side::Bottom) and
 /// [`Top`](Side::Top) across.
+///
+/// Closed: no variant is added in 1.x, so a `match` on it may be
+/// exhaustive.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Side {
     #[default]
+    /// On the right (the default for a vertical bar).
     Right,
+    /// On the left.
     Left,
+    /// At the bottom (the default for a horizontal bar).
     Bottom,
+    /// At the top.
     Top,
 }
 
@@ -39,6 +46,7 @@ impl Side {
 
 /// When a [`Scrollbar`] is shown, and keeps its column or row.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Show {
     /// While the content does not fit.
     #[default]
@@ -57,9 +65,13 @@ pub enum Show {
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ScrollbarSymbols {
+    /// The track the thumb moves along.
     pub track: &'static str,
+    /// The thumb.
     pub thumb: &'static str,
+    /// The arrow at the start.
     pub begin: &'static str,
+    /// The arrow at the end.
     pub end: &'static str,
 }
 

@@ -35,6 +35,7 @@ const WHEEL_STEP: isize = 3;
 
 /// What was decided about one hunk of a [`diff_view`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Decision {
     /// Not decided yet: [`accepted_text`] keeps the old lines.
     #[default]

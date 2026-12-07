@@ -19,8 +19,11 @@ use crate::widgets::{Column, Order, TableOptions, virtual_table_with};
 /// How many rows a [`TableSource`] has: all of them, or as many as it has
 /// found so far (a file still being indexed).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum RowCount {
+    /// Exactly this many.
     Exact(usize),
+    /// At least this many: more may come.
     AtLeast(usize),
 }
 
@@ -56,6 +59,9 @@ impl fmt::Display for RowCount {
 /// draws the table again as it grows. A source given to [`view_of`] is also
 /// read by `row` on a worker thread, so it is `Send + Sync` and its `row`
 /// reads no signals.
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait TableSource {
     /// How many rows there are.
     fn len(&self) -> RowCount;
@@ -205,13 +211,23 @@ pub type CellOrder = Arc<dyn Fn(&str, &str) -> Ordering + Send + Sync>;
 /// is off by default.
 #[derive(Clone, Default)]
 #[must_use = "builder methods return a new value; it does nothing until it is used"]
+#[non_exhaustive]
 pub struct ViewQuery {
+    /// Keep only the rows this test passes.
     pub keep: Option<RowTest>,
+    /// Sort by this column, in this order.
     pub sort: Option<(usize, Order)>,
     /// How the sort compares two cells; by default as numbers when both
     /// are, else as text without case or markup.
     pub compare: Option<CellOrder>,
+    /// Find the rows this test passes.
     pub find: Option<RowTest>,
+}
+
+impl std::fmt::Debug for ViewQuery {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ViewQuery").finish_non_exhaustive()
+    }
 }
 
 impl ViewQuery {
@@ -281,6 +297,12 @@ pub struct View<S: 'static> {
     source: Signal<Arc<S>>,
     pass: Signal<Pass>,
     busy: Signal<bool>,
+}
+
+impl<S: 'static> std::fmt::Debug for View<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("View").field(&self.source).finish()
+    }
 }
 
 impl<S: 'static> Clone for View<S> {

@@ -39,7 +39,12 @@ pub enum Preview {
     Archive(Vec<Vec<Segment>>),
     /// An image file, and what it is (shown when it is not drawn: without
     /// the `art` feature).
-    Image { path: PathBuf, note: String },
+    Image {
+        /// The image file.
+        path: PathBuf,
+        /// What it is, in markup.
+        note: String,
+    },
     /// A line about the file (an error, say), in markup.
     Note(String),
 }
@@ -149,6 +154,12 @@ impl PreviewSettings {
 /// ([`file_type`](Self::file_type)).
 #[derive(Clone)]
 pub struct Previewer(PreviewFn);
+
+impl std::fmt::Debug for Previewer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Previewer").finish_non_exhaustive()
+    }
+}
 
 type PreviewFn = Arc<dyn Fn(&Path, &str, &PreviewSettings) -> Option<Preview> + Send + Sync>;
 
@@ -753,7 +764,14 @@ pub struct PreviewOptions {
     pub(crate) binary: BinaryPreview,
 }
 
+impl std::fmt::Debug for PreviewOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PreviewOptions").finish_non_exhaustive()
+    }
+}
+
 impl PreviewOptions {
+    /// The default options.
     pub fn new() -> PreviewOptions {
         PreviewOptions::default()
     }

@@ -16,6 +16,9 @@ use crate::sizing::TextAlign;
 use crate::task::spawn_stream;
 
 /// How far a job has got, as a [`jobs_panel`] shows it.
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait JobProgress: Clone + PartialEq + Default + Send + 'static {
     /// The share done, from 0 to 1.
     fn fraction(&self) -> f64;
@@ -38,6 +41,9 @@ impl JobProgress for f64 {
 }
 
 /// How a job ended, as a [`Jobs`] list takes it.
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait JobOutcome: Send + 'static {
     /// What went wrong; a job with errors (and not cancelled) stays on
     /// the list, [`Failed`](JobState::Failed).
@@ -65,7 +71,9 @@ impl<T: Send + 'static> JobOutcome for Result<T, String> {
 
 /// Where a [`Job`] is.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum JobState {
+    /// Still working.
     Running,
     /// Ended with these errors (a job that ends cleanly, or is cancelled,
     /// leaves the list).
@@ -74,11 +82,15 @@ pub enum JobState {
 
 /// A job in a [`Jobs`] list.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Job<P> {
+    /// Its id in the list.
     pub id: u64,
     /// What it does: `Copy 3 items to docs`.
     pub title: String,
+    /// How far it has got.
     pub progress: P,
+    /// Running, or failed.
     pub state: JobState,
     cancel: CancelToken,
 }
@@ -119,6 +131,7 @@ impl<P> Job<P> {
 
 /// What a process run by [`Jobs::run_process`] printed, and how it ended.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ProcessOutput {
     /// Its exit code (`None` when a signal ended it).
     pub code: Option<i32>,
@@ -131,6 +144,7 @@ pub struct ProcessOutput {
 /// How a process run by [`Jobs::run_process`] ended: it is the job's
 /// [`JobOutcome`], so one that failed stays on the list with its error.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ProcessOutcome {
     /// It exited with 0.
     Done(ProcessOutput),
@@ -178,6 +192,12 @@ const KEPT_LINES: usize = 1000;
 pub struct Jobs<P: 'static> {
     jobs: Signal<Vec<Job<P>>>,
     next: Signal<u64>,
+}
+
+impl<P: 'static> std::fmt::Debug for Jobs<P> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Jobs").field(&self.jobs).finish()
+    }
 }
 
 impl<P> Clone for Jobs<P> {

@@ -69,9 +69,13 @@ impl Typeahead {
 /// disabled option is shown, greyed, with its `reason`, and keys, clicks
 /// and typing pass it by.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SelectOption<K> {
+    /// What identifies it.
     pub key: K,
+    /// What it says: console markup.
     pub label: String,
+    /// Whether it may be chosen.
     pub enabled: bool,
     /// Why it is disabled, shown beside it.
     pub reason: Option<String>,

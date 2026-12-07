@@ -34,6 +34,7 @@ pub struct DirModel {
     dir: Memo<Option<PathBuf>>,
     /// Show the entries whose name starts with a dot.
     pub hidden: Signal<bool>,
+    /// How the entries are sorted.
     pub sort: Signal<Sort>,
     /// Keep only the entries whose name contains this (smart case: case
     /// counts only when it has a capital). Empty keeps all.
@@ -50,6 +51,12 @@ pub struct DirModel {
     /// A listing of its own in place of the directory's (a search's
     /// results), its names paths from the directory.
     pub(crate) results: Signal<Option<Signal<Vec<Entry>>>>,
+}
+
+impl std::fmt::Debug for DirModel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DirModel").finish_non_exhaustive()
+    }
 }
 
 /// The entries of the directory `dir` gives (which may read signals, so
@@ -319,6 +326,7 @@ impl DirModel {
     /// Follow the directory on disk: read it again when its entries
     /// change (through [`watch_path`](crate::watch_path); the watch moves
     /// with the directory). With the `watch` feature.
+    #[cfg_attr(docsrs, doc(cfg(feature = "watch")))]
     #[cfg(feature = "watch")]
     #[must_use]
     pub fn watch(self) -> DirModel {

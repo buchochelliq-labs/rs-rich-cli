@@ -70,6 +70,12 @@ struct PlayState {
 #[derive(Clone)]
 pub struct BannerPlay(Rc<PlayState>);
 
+impl std::fmt::Debug for BannerPlay {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BannerPlay").finish_non_exhaustive()
+    }
+}
+
 impl BannerPlay {
     /// A run of `duration`, played once, with motion as
     /// [`a11y::motion_allowed`](crate::a11y::motion_allowed) says.

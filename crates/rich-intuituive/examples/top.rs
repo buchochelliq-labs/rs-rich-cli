@@ -847,7 +847,7 @@ impl Query {
     }
 
     pub fn error(&self) -> Option<String> {
-        self.parsed().err().map(|e| e.message)
+        self.parsed().err().map(|e| e.message().to_string())
     }
 }
 

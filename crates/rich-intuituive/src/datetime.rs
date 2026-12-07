@@ -12,25 +12,31 @@ use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEven
 /// How a [`time_picker_with`] shows and limits the time.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct TimeOptions {
     /// Pick the seconds too.
     pub seconds: bool,
     /// A 12-hour clock with AM and PM.
     pub twelve_hour: bool,
+    /// The earliest time that may be chosen.
     pub min: Option<Time>,
+    /// The latest time that may be chosen.
     pub max: Option<Time>,
 }
 
 impl TimeOptions {
+    /// The default: hours and minutes, on the 24-hour clock, unbounded.
     pub fn new() -> TimeOptions {
         TimeOptions::default()
     }
 
+    /// Pick the seconds too.
     pub fn seconds(mut self) -> TimeOptions {
         self.seconds = true;
         self
     }
 
+    /// Show the 12-hour clock, with AM and PM.
     pub fn twelve_hour(mut self) -> TimeOptions {
         self.twelve_hour = true;
         self
@@ -52,42 +58,52 @@ impl TimeOptions {
 /// How a [`datetime_picker`] shows and limits the moment.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct DateTimeOptions {
     /// The day the calendar marks as today.
     pub today: Option<Date>,
     /// The earliest moment: days before its day are dimmed, and on its day
     /// an earlier time moves up to it.
     pub min: Option<DateTime>,
+    /// The latest moment that may be chosen.
     pub max: Option<DateTime>,
+    /// Pick the seconds too.
     pub seconds: bool,
+    /// Show the 12-hour clock, with AM and PM.
     pub twelve_hour: bool,
 }
 
 impl DateTimeOptions {
+    /// The default: no today, unbounded, hours and minutes on the 24-hour clock.
     pub fn new() -> DateTimeOptions {
         DateTimeOptions::default()
     }
 
+    /// Mark `today` in the calendar.
     pub fn today(mut self, today: Date) -> DateTimeOptions {
         self.today = Some(today);
         self
     }
 
+    /// The earliest moment that may be chosen.
     pub fn min(mut self, min: DateTime) -> DateTimeOptions {
         self.min = Some(min);
         self
     }
 
+    /// The latest moment that may be chosen.
     pub fn max(mut self, max: DateTime) -> DateTimeOptions {
         self.max = Some(max);
         self
     }
 
+    /// Pick the seconds too.
     pub fn seconds(mut self) -> DateTimeOptions {
         self.seconds = true;
         self
     }
 
+    /// Show the 12-hour clock, with AM and PM.
     pub fn twelve_hour(mut self) -> DateTimeOptions {
         self.twelve_hour = true;
         self

@@ -17,6 +17,7 @@ use crate::task::{Latest, latest};
 /// How a thread feeding a signal is doing: [`latest_with_state`]'s second
 /// signal.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FeedState {
     /// Sending values (or not yet sent one, and not stalled).
     Running,
@@ -39,7 +40,11 @@ impl FeedState {
 
 /// What a [`latest_with_state`] thread's end means: `()` (or `Ok(())`) is
 /// [`FeedState::Ended`], an `Err` [`FeedState::Failed`] with its message.
+///
+/// Open: implement it for types of your own. A method added in a
+/// minor comes with a default body.
 pub trait FeedEnd: Send + 'static {
+    /// What the end means for the feed.
     fn state(self) -> FeedState;
 }
 
@@ -112,6 +117,12 @@ pub fn latest_with_state<T: Send + 'static, R: FeedEnd>(
 pub struct Feed<T: 'static> {
     value: Signal<Option<T>>,
     state: Signal<FeedState>,
+}
+
+impl<T: 'static> std::fmt::Debug for Feed<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Feed").field(&self.value).finish()
+    }
 }
 
 impl<T> Clone for Feed<T> {
@@ -192,6 +203,12 @@ pub struct FeedTeller {
     proxy: crate::reactive::Proxy,
 }
 
+impl std::fmt::Debug for FeedTeller {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("FeedTeller").field(&self.state).finish()
+    }
+}
+
 impl FeedTeller {
     /// Set the feed's state to `now`, after the values sent before (the
     /// thread's end still sets the last state).
@@ -262,6 +279,7 @@ fn check_stall(cx: &mut Ctx, state: Signal<FeedState>, last: Rc<Cell<Duration>>,
 
 /// How fast [`latest_iter`] plays its values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Pace {
     /// One every this long, on the app's clock in an app that
     /// [waits for its tasks](crate::App::wait_for_tasks) (as
@@ -285,6 +303,12 @@ pub struct Play<T> {
     /// For [`with_state`](Play::with_state): stalled after this long
     /// with no value.
     stall_after: Option<Duration>,
+}
+
+impl<T> std::fmt::Debug for Play<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Play").finish_non_exhaustive()
+    }
 }
 
 /// Play `values` onto a signal on a thread of its own, at `pace`: a

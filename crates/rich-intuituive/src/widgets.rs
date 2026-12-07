@@ -22,6 +22,7 @@ use crate::scrollbar::Bar;
 use crate::sizing::{Align, Size, Track, solve};
 use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEvent, widget};
 
+#[cfg_attr(docsrs, doc(cfg(feature = "ratatui-layout")))]
 #[cfg(feature = "ratatui-layout")]
 pub use crate::bars::cells;
 pub use crate::bars::{
@@ -58,11 +59,15 @@ pub use crate::tree_table::{ShownRow, TreeRow, TreeTableOptions, tree_table, tre
 /// it.
 #[derive(Clone, Debug, PartialEq)]
 #[must_use = "builder methods return a new value; it does nothing until it is used"]
+#[non_exhaustive]
 pub struct Column {
+    /// Its title, in the header.
     pub title: String,
+    /// Its size, as a column or row sizes a child.
     pub size: Size,
     /// The fewest cells it takes, and the most.
     pub min: u16,
+    /// The most cells it takes.
     pub max: u16,
     /// Where its cells (and its title) sit: [`Align::Start`] (the
     /// default), [`Align::Center`] or [`Align::End`] (numbers on the
@@ -75,6 +80,7 @@ pub struct Column {
     /// The fewest and the most it takes as a percentage of the table's
     /// width, as well as [`min`](Self::min) and [`max`](Self::max) cells.
     pub min_percent: Option<u8>,
+    /// The most it takes, as a percentage of the table's width.
     pub max_percent: Option<u8>,
     /// How long it stays when the columns do not fit: `None` (the
     /// default) is never dropped; of the others, the lowest goes first,
@@ -83,6 +89,7 @@ pub struct Column {
 }
 
 impl Column {
+    /// A column titled `title`, of `size`, left-aligned and never dropped.
     pub fn new(title: &str, size: Size) -> Column {
         Column {
             title: title.to_string(),
@@ -285,9 +292,14 @@ pub(crate) struct Table {
 }
 
 /// Which way a table's column is sorted.
+///
+/// Closed: no variant is added in 1.x, so a `match` on it may be
+/// exhaustive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Order {
+    /// Smallest first.
     Ascending,
+    /// Largest first.
     Descending,
 }
 
@@ -300,6 +312,7 @@ type RowStyle = Box<dyn Fn(usize) -> Option<String>>;
 /// What a [`table_with`] adds to a [`table`]. Every field is off by default.
 #[derive(Default)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct TableOptions {
     /// The column and order rows are sorted by, which a click on a header
     /// (or `s`) sets and the header shows with an arrow. The rows closure
@@ -420,6 +433,12 @@ pub struct TableOptions {
     pub renderables: Option<CellRenderable>,
 }
 
+impl std::fmt::Debug for TableOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TableOptions").finish_non_exhaustive()
+    }
+}
+
 /// A row's label, for the row at this index among the rows given.
 pub type RowLabel = Box<dyn Fn(usize) -> String>;
 /// The renderable for the cell at a row (among the rows given) and a
@@ -460,6 +479,12 @@ pub type Symbols = Box<dyn Fn(usize, bool) -> Option<String>>;
 /// ```
 #[derive(Clone, Default)]
 pub struct TableLayout(Rc<RefCell<LaidOut>>);
+
+impl std::fmt::Debug for TableLayout {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TableLayout").finish_non_exhaustive()
+    }
+}
 
 #[derive(Default)]
 struct LaidOut {

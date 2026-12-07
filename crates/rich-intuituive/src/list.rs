@@ -21,6 +21,7 @@ const WHEEL_STEP: isize = 3;
 /// When a list's or a table's highlight symbol keeps its column: ratatui's
 /// `HighlightSpacing`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum HighlightSpacing {
     /// Always, even with nothing selected: the items never move.
     Always,
@@ -44,6 +45,7 @@ impl HighlightSpacing {
 
 /// Which way a list's items run: ratatui's `ListDirection`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ListDirection {
     /// The first item at the top (the default).
     #[default]
@@ -56,6 +58,7 @@ pub enum ListDirection {
 /// ratatui's), or under it, so markup that sets its own colours (Yazi's
 /// rounded ends, `[not reverse blue]`) keeps them on the selected row.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum HighlightLayer {
     /// Over the markup and the row style: the selected row is all in the
     /// highlight (the default).
@@ -352,6 +355,12 @@ impl Fetched<'_> {
 #[derive(Clone, Default)]
 pub struct RowRects(Rc<RefCell<Vec<(usize, Rect)>>>);
 
+impl std::fmt::Debug for RowRects {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RowRects").finish_non_exhaustive()
+    }
+}
+
 impl RowRects {
     /// A handle with no rows yet.
     pub fn new() -> RowRects {
@@ -525,6 +534,7 @@ pub fn list_lazy(
 /// [`selected_style_for`](Node::selected_style_for) would give it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is used"]
+#[non_exhaustive]
 pub struct ListRow {
     /// The item's console markup.
     pub text: String,
@@ -1242,7 +1252,7 @@ impl Widget for List {
         let carrying = self.carried.get().is_some_and(|carried| carried.get());
         let marked = crate::a11y::text_mode();
         let highlight = cx.style("selected", "reverse");
-        let separator_style = cx.theme().border(false);
+        let separator_style = cx.theme().border_style(false);
         // A range from its anchor to the cursor, the cursor's own row
         // aside.
         let range = options

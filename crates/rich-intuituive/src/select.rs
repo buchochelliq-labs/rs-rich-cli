@@ -42,6 +42,7 @@ impl<K: Clone + Eq + Hash> Chosen<K> {
 
 /// How an item stands in a [`MultiSelect`], for its marker.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Mark {
     /// Not selected.
     None,
@@ -76,6 +77,12 @@ pub struct MultiSelect<K: 'static> {
     visual: Signal<Option<Visual>>,
     keys: Signal<Option<Keys<K>>>,
     cursor: Signal<Option<Signal<usize>>>,
+}
+
+impl<K: 'static> std::fmt::Debug for MultiSelect<K> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("MultiSelect").field(&self.chosen).finish()
+    }
 }
 
 impl<K> Clone for MultiSelect<K> {
@@ -494,6 +501,12 @@ pub struct ListSearch {
     query: Rc<dyn Fn() -> String>,
     items: Rc<dyn Fn() -> Vec<String>>,
     cursor: Signal<usize>,
+}
+
+impl std::fmt::Debug for ListSearch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ListSearch").finish_non_exhaustive()
+    }
 }
 
 /// Find over a list: `query` (which may read signals; empty finds

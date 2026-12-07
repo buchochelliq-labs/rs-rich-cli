@@ -39,6 +39,15 @@ pub fn adaptive_columns(available: u16, min_track: u16, gap: u16, max_tracks: us
 /// How much of its parent's axis a child takes.
 ///
 /// More kinds may come: match with a wildcard arm.
+///
+/// ```
+/// use intuituive::prelude::*;
+///
+/// let app = App::new(|| row([label("a").fixed(3), label("b").flex(1), label("c").percent(20)]));
+/// let mut driver = app.driver(20, 1);
+/// driver.settle();
+/// assert_eq!(driver.screen().plain()[0], "a  b            c   ");
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Size {
@@ -107,6 +116,7 @@ fn ratios_of(total: u32, ratios: &[(u32, u32)]) -> u32 {
 /// How the lines of a text sit across its width: CSS's `text-align`, and
 /// ratatui's `Alignment` on a paragraph.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum TextAlign {
     /// At the left: the default.
     #[default]
@@ -124,6 +134,7 @@ pub enum TextAlign {
 /// [`column`](crate::column)'s width, or a [`row`](crate::row)'s height.
 /// CSS's `align-items` and `align-self`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Align {
     /// At the start (left in a column, top in a row), as wide or tall as
     /// its content.
@@ -141,6 +152,7 @@ pub enum Align {
 /// CSS's `justify-content`. A container with a flexible child has none left
 /// over (the child takes it), as in CSS.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Justify {
     /// Packed at the start: the default.
     #[default]
@@ -162,12 +174,19 @@ pub enum Justify {
 /// Where the lines of a [wrapping](crate::Node::wrap) row or column sit
 /// across its axis when they leave room over: CSS's `align-content`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum AlignContent {
+    /// At the start.
     Start,
+    /// In the middle.
     Center,
+    /// At the end.
     End,
+    /// Spread out, the first and last at the edges.
     SpaceBetween,
+    /// Spread out, half a gap at the edges.
     SpaceAround,
+    /// Spread out, a whole gap at the edges.
     SpaceEvenly,
     /// The lines grow to share the room: the default.
     #[default]
@@ -179,14 +198,64 @@ pub enum AlignContent {
 /// and wrapping. [`MeasureCx::stack_flow`](crate::widget::MeasureCx::stack_flow)
 /// takes one.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct StackLayout {
+    /// Cells between two children.
     pub gap: u16,
+    /// Where each child sits across the axis.
     pub align_items: Align,
+    /// Where the children sit along the axis when they leave room.
     pub justify: Justify,
+    /// Children that do not fit go on to another line.
     pub wrap: bool,
+    /// Where the lines of a wrapped stack sit across the axis.
     pub align_content: AlignContent,
     /// How the lengths are solved (`Solver::Native` by default).
     pub solver: crate::solver::Solver,
+}
+
+impl StackLayout {
+    /// This layout with `cells` between two children.
+    #[must_use]
+    pub fn gap(mut self, cells: u16) -> StackLayout {
+        self.gap = cells;
+        self
+    }
+
+    /// This layout aligning each child across the axis by `align`.
+    #[must_use]
+    pub fn align_items(mut self, align: Align) -> StackLayout {
+        self.align_items = align;
+        self
+    }
+
+    /// This layout placing the children along the axis by `justify`.
+    #[must_use]
+    pub fn justify(mut self, justify: Justify) -> StackLayout {
+        self.justify = justify;
+        self
+    }
+
+    /// This layout wrapping its children onto more lines, or not.
+    #[must_use]
+    pub fn wrap(mut self, on: bool) -> StackLayout {
+        self.wrap = on;
+        self
+    }
+
+    /// This layout placing a wrapped stack's lines by `align`.
+    #[must_use]
+    pub fn align_content(mut self, align: AlignContent) -> StackLayout {
+        self.align_content = align;
+        self
+    }
+
+    /// This layout solving its lengths with `solver`.
+    #[must_use]
+    pub fn solver(mut self, solver: crate::solver::Solver) -> StackLayout {
+        self.solver = solver;
+        self
+    }
 }
 
 /// One track to lay out with [`split`]: a [`Size`] and its clamps, as a
@@ -643,7 +712,7 @@ pub fn split(rect: Rect, axis: Axis, tracks: &[Track], flow: StackLayout) -> Vec
 /// use intuituive::screen::Rect;
 /// use intuituive::{Justify, Size, StackLayout};
 ///
-/// let flow = StackLayout { justify: Justify::Center, ..StackLayout::default() };
+/// let flow = StackLayout::default().justify(Justify::Center);
 /// let tracks = [Track::new(Size::Fixed(4)), Track::new(Size::Fixed(4))];
 /// let (areas, spacers) = split_with_spacers(Rect::new(0, 0, 20, 1), Axis::Horizontal, &tracks, flow);
 /// assert_eq!(areas, [Rect::new(6, 0, 4, 1), Rect::new(10, 0, 4, 1)]);
@@ -700,7 +769,9 @@ pub fn split_with_spacers(
 /// and the tile the rest share, with how many weights it holds.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Squarified {
+    /// A tile for each weight, in the order given.
     pub tiles: Vec<Rect>,
+    /// The tile the rest share, and how many weights it holds.
     pub rest: Option<(Rect, usize)>,
 }
 

@@ -74,7 +74,7 @@ impl Widget for Rule {
     fn draw(&mut self, cx: &mut DrawCx, canvas: &mut Canvas) {
         let kind = self.kind.unwrap_or(Border::Rounded);
         let line = glyph(kind, [false, true, false, true]);
-        let style = cx.theme().border(false);
+        let style = cx.theme().border_style(false);
         for x in 0..canvas.width() {
             canvas.set_cell(x, 0, line, Some(&style));
         }
