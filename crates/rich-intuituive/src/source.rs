@@ -19,6 +19,7 @@ use crate::widgets::{Column, Order, TableOptions, virtual_table_with};
 /// How many rows a [`TableSource`] has: all of them, or as many as it has
 /// found so far (a file still being indexed).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum RowCount {
     Exact(usize),
     AtLeast(usize),

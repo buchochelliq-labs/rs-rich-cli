@@ -373,7 +373,7 @@ impl Default for SystemCommands {
 impl SystemCommands {
     /// Every system command's name, in the order the palette lists them
     /// (`bell` off by default).
-    pub const NAMES: [&'static str; 7] = [
+    pub const NAMES: &'static [&'static str] = &[
         "theme",
         "keys",
         "maximize",

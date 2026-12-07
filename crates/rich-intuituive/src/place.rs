@@ -16,6 +16,7 @@ use crate::sizing::Size;
 /// the centre, or a rectangle (a node's, from [`Node::rect_handle`]), below
 /// which it goes, or above when there is no room below. Yazi's `Origin`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Origin {
     TopLeft,
     TopCenter,

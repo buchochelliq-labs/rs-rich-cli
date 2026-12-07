@@ -8,6 +8,7 @@ use super::Matrix;
 /// How a sample is stored in raw PCM, by the names `parec --format`,
 /// `arecord -f` and `ffmpeg -f` use (see [`Format::parse`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Format {
     /// Unsigned 8-bit, 128 the middle.
     U8,

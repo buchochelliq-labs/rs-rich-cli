@@ -107,6 +107,7 @@ fn ratios_of(total: u32, ratios: &[(u32, u32)]) -> u32 {
 /// How the lines of a text sit across its width: CSS's `text-align`, and
 /// ratatui's `Alignment` on a paragraph.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum TextAlign {
     /// At the left: the default.
     #[default]
@@ -124,6 +125,7 @@ pub enum TextAlign {
 /// [`column`](crate::column)'s width, or a [`row`](crate::row)'s height.
 /// CSS's `align-items` and `align-self`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Align {
     /// At the start (left in a column, top in a row), as wide or tall as
     /// its content.
@@ -141,6 +143,7 @@ pub enum Align {
 /// CSS's `justify-content`. A container with a flexible child has none left
 /// over (the child takes it), as in CSS.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Justify {
     /// Packed at the start: the default.
     #[default]
@@ -162,6 +165,7 @@ pub enum Justify {
 /// Where the lines of a [wrapping](crate::Node::wrap) row or column sit
 /// across its axis when they leave room over: CSS's `align-content`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum AlignContent {
     Start,
     Center,

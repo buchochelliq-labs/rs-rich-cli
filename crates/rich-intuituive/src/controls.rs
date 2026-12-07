@@ -436,6 +436,9 @@ impl Widget for ButtonWidget {
 /// whose children are partly ticked (a folder of files, a group of
 /// permissions). Drawn `[x]`, `[ ]` and `[-]`; assistive technology reads
 /// checked, not checked and mixed (ARIA's `aria-checked="mixed"`).
+///
+/// Closed: no variant is added in 1.x, so a `match` on it may be
+/// exhaustive.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum CheckState {
     #[default]

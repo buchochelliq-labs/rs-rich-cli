@@ -18,6 +18,9 @@ use crate::reactive::Signal;
 use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEvent, widget};
 
 /// A day of the week, for [`CalendarOptions::first_weekday`].
+///
+/// Closed: no variant is added in 1.x, so a `match` on it may be
+/// exhaustive.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Weekday {
     #[default]
@@ -73,6 +76,7 @@ impl Weekday {
 
 /// What a month's title says, for [`CalendarOptions::title`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum MonthTitle {
     /// `October 2026`.
     #[default]

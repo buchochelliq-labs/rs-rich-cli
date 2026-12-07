@@ -148,6 +148,7 @@ fn status(load: &Load<Vec<Pull>>) -> String {
         Load::Loading => "[yellow]Loading…[/]".into(),
         Load::Ready(pulls) => format!("[green]Loaded {}[/]", pulls.len()),
         Load::Failed(_) => "[red]Failed[/]".into(),
+        _ => String::new(),
     }
 }
 

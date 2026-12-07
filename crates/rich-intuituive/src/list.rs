@@ -21,6 +21,7 @@ const WHEEL_STEP: isize = 3;
 /// When a list's or a table's highlight symbol keeps its column: ratatui's
 /// `HighlightSpacing`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum HighlightSpacing {
     /// Always, even with nothing selected: the items never move.
     Always,
@@ -44,6 +45,7 @@ impl HighlightSpacing {
 
 /// Which way a list's items run: ratatui's `ListDirection`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ListDirection {
     /// The first item at the top (the default).
     #[default]
@@ -56,6 +58,7 @@ pub enum ListDirection {
 /// ratatui's), or under it, so markup that sets its own colours (Yazi's
 /// rounded ends, `[not reverse blue]`) keeps them on the selected row.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum HighlightLayer {
     /// Over the markup and the row style: the selected row is all in the
     /// highlight (the default).

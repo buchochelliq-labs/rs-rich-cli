@@ -225,6 +225,9 @@ enum Paint {
 /// Which edge a node keeps to in a [`column`](crate::column) (`top`,
 /// `bottom`) or [`row`](crate::row) (`left`, `right`):
 /// [`Node::dock`](crate::Node::dock), or a stylesheet's `dock`.
+///
+/// Closed: no variant is added in 1.x, so a `match` on it may be
+/// exhaustive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Dock {
     Top,

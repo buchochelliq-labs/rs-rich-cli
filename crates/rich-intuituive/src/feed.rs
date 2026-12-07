@@ -17,6 +17,7 @@ use crate::task::{Latest, latest};
 /// How a thread feeding a signal is doing: [`latest_with_state`]'s second
 /// signal.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FeedState {
     /// Sending values (or not yet sent one, and not stalled).
     Running,
@@ -262,6 +263,7 @@ fn check_stall(cx: &mut Ctx, state: Signal<FeedState>, last: Rc<Cell<Duration>>,
 
 /// How fast [`latest_iter`] plays its values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Pace {
     /// One every this long, on the app's clock in an app that
     /// [waits for its tasks](crate::App::wait_for_tasks) (as

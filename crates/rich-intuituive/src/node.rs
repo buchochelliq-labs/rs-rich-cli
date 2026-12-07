@@ -53,6 +53,11 @@ pub use crate::sizing::Size;
 use crate::sizing::{Align, AlignContent, Justify, StackLayout, TextAlign, Track};
 use crate::widget::{Canvas, DrawCx, MeasureCx, ScrollCx, Watchers, Widget};
 
+/// The direction a stack lays its children out in: down a
+/// [`column`](fn@crate::column) or across a [`row`](crate::row).
+///
+/// Closed: no variant is added in 1.x, so a `match` on it may be
+/// exhaustive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Axis {
     Vertical,

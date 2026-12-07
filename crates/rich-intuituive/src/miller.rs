@@ -875,6 +875,7 @@ impl<S: MillerSource> Miller<S> {
 /// A move of the [`Miller`] columns, for [`Miller::go`] and the table of
 /// [`Miller::navigation_with`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Move {
     /// The item above.
     Up,

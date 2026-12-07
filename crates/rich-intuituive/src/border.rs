@@ -289,6 +289,7 @@ impl fmt::Debug for Sides {
 
 /// The edge of a box a title sits on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Edge {
     #[default]
     Top,

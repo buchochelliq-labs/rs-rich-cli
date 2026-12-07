@@ -42,6 +42,7 @@ impl<K: Clone + Eq + Hash> Chosen<K> {
 
 /// How an item stands in a [`MultiSelect`], for its marker.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Mark {
     /// Not selected.
     None,

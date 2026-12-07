@@ -17,6 +17,7 @@ fn compare(sizes: &[Size], gap: u16, justify: Justify, solver: Solver, widths: &
         (_, Justify::SpaceBetween) => Flex::SpaceBetween,
         (_, Justify::SpaceAround) => Flex::SpaceAround,
         (_, Justify::SpaceEvenly) => Flex::SpaceEvenly,
+        _ => unreachable!("a justification ratatui has no flex for"),
     };
     let constraints: Vec<Constraint> = sizes
         .iter()

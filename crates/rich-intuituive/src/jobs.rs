@@ -65,6 +65,7 @@ impl<T: Send + 'static> JobOutcome for Result<T, String> {
 
 /// Where a [`Job`] is.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum JobState {
     Running,
     /// Ended with these errors (a job that ends cleanly, or is cancelled,
@@ -131,6 +132,7 @@ pub struct ProcessOutput {
 /// How a process run by [`Jobs::run_process`] ended: it is the job's
 /// [`JobOutcome`], so one that failed stays on the list with its error.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ProcessOutcome {
     /// It exited with 0.
     Done(ProcessOutput),

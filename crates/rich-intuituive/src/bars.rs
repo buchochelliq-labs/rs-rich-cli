@@ -18,6 +18,7 @@ use rich_interact::{Button as MouseButton, MouseKind};
 
 /// The glyphs between a [`status_bar`]'s segments.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Caps {
     /// None: the segments side by side (the default).
     #[default]

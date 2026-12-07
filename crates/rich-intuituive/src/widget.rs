@@ -72,6 +72,7 @@ use crate::sizing::{
 /// Whether a widget or handler used an event. One it did not use bubbles
 /// to the node's ancestors.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Used {
     Yes,
     No,

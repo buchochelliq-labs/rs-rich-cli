@@ -111,6 +111,7 @@ fn a_resource_reloads_and_reports_failures() {
             Load::Loading => "loading".into(),
             Load::Ready(n) => format!("got {n}"),
             Load::Failed(error) => format!("failed: {error}"),
+            _ => unreachable!(),
         })
         .on_key("r", move |_| data.reload())
         .on_key("q", |cx| cx.quit())
@@ -218,6 +219,7 @@ fn keyed(gate: Gate, stale: Option<Duration>) -> App {
             Load::Loading => "loading".into(),
             Load::Ready(name) => name,
             Load::Failed(error) => error,
+            _ => unreachable!(),
         })
         .on_key("n", move |_| id.update(|i| *i += 1))
     })

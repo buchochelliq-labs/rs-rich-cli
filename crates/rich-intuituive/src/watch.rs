@@ -24,6 +24,7 @@ use crate::reactive::{Runtime, signal};
 
 /// What happened to a path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ChangeKind {
     /// It appeared.
     Created,

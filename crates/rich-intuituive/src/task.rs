@@ -303,6 +303,7 @@ fn block_on<F: Future>(future: F) -> F::Output {
 
 /// The state of a [`Resource`].
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Load<T> {
     /// Not arrived yet.
     Loading,

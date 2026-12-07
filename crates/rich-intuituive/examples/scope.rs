@@ -736,7 +736,7 @@ pub fn scope_app(options: Options, input: Input) -> App {
                     |status, cx| match status {
                         FeedState::Stalled(_) => cx.fail(STALLED),
                         FeedState::Failed(why) => cx.fail(why),
-                        FeedState::Running | FeedState::Ended => {}
+                        _ => {}
                     },
                 );
                 rate(samples)

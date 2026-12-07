@@ -285,6 +285,9 @@ pub(crate) struct Table {
 }
 
 /// Which way a table's column is sorted.
+///
+/// Closed: no variant is added in 1.x, so a `match` on it may be
+/// exhaustive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Order {
     Ascending,

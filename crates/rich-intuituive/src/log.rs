@@ -133,6 +133,7 @@ impl From<String> for LogLine {
 
 /// Which of a target's lines a [`Log`] shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TargetLevel {
     /// As the log's own level ([`Log::set_level`]) says.
     Inherit,

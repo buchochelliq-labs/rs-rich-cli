@@ -76,6 +76,9 @@ impl Level {
 /// The corner of the screen toasts stack in, newest nearest the corner:
 /// [`App::toasts_at`](crate::App::toasts_at). Bottom right by default;
 /// Yazi's are top right.
+///
+/// Closed: no variant is added in 1.x, so a `match` on it may be
+/// exhaustive.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Corner {
     TopLeft,

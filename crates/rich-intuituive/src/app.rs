@@ -215,6 +215,7 @@ impl ModalOptions {
 /// What a [pop-up](Ctx::popup) is placed next to: a node (by its
 /// [`id`](crate::Node::id)) or a rectangle of the screen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Anchor {
     Node(NodeId),
     Rect(Rect),
@@ -369,7 +370,7 @@ impl Easing {
     }
 
     /// Every easing, in the order declared.
-    pub const ALL: [Easing; 34] = [
+    pub const ALL: &'static [Easing] = &[
         Easing::Linear,
         Easing::EaseIn,
         Easing::EaseOut,
@@ -424,6 +425,7 @@ type Build = Box<dyn FnOnce() -> Node>;
 /// Where a [pop-up](Ctx::popup) goes, next to its anchor. It flips to the
 /// other side when there is no room.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Placement {
     Below,
     Above,

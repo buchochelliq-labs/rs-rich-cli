@@ -14,6 +14,7 @@ use crate::reactive::{Runtime, Signal};
 
 /// The sound system a device is reached through.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Host {
     /// The platform's default: ALSA on Linux (PulseAudio when the `pulse`
     /// feature is on and a server is running), CoreAudio on macOS, WASAPI

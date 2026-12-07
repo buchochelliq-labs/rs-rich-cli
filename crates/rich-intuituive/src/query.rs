@@ -73,6 +73,7 @@ use rich_interact::datetime::{Date, DateTime};
 
 /// A field's value, as a [`Record`] gives it.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Value {
     Text(String),
     Number(f64),
@@ -167,6 +168,7 @@ pub trait Record {
 
 /// A field's type: how a query's value for it is read and compared.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Kind {
     Text,
     Number,
@@ -177,6 +179,7 @@ pub enum Kind {
 
 /// How `field:value` compares a text field.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TextMatch {
     /// The whole value.
     #[default]

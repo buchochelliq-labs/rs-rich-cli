@@ -102,6 +102,7 @@ pub(crate) struct Options {
 /// made, and when the signal is set from elsewhere): [`Node::caret`].
 /// Positions count characters (grapheme clusters), a line break as one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Caret {
     /// Before the first character: a text area's default.
     Start,

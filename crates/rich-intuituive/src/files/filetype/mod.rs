@@ -34,6 +34,9 @@ use std::path::{Path, PathBuf};
 
 /// Which of Yazi's presets an icon's colour comes from: most glyphs have a
 /// darker colour for a light terminal background.
+///
+/// Closed: no variant is added in 1.x, so a `match` on it may be
+/// exhaustive.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Appearance {
     /// `theme-dark.toml`: for a dark background (the default).
