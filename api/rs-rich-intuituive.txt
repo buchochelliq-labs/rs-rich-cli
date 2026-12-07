@@ -597,6 +597,8 @@ impl core::marker::Unpin for intuituive::audio::WavWriter
 impl core::marker::UnsafeUnpin for intuituive::audio::WavWriter
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::audio::WavWriter
 impl core::panic::unwind_safe::UnwindSafe for intuituive::audio::WavWriter
+pub const intuituive::audio::MAX_WAV_BUFFER: usize
+pub const intuituive::audio::MAX_WAV_CHANNELS: usize
 pub const intuituive::audio::RECORD_AUDIO_ENV: &str
 pub trait intuituive::audio::Source: core::marker::Send
 pub fn intuituive::audio::Source::channels(&self) -> u16
@@ -848,6 +850,33 @@ impl core::marker::Unpin for intuituive::files::archive::ArchiveEntry
 impl core::marker::UnsafeUnpin for intuituive::files::archive::ArchiveEntry
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::files::archive::ArchiveEntry
 impl core::panic::unwind_safe::UnwindSafe for intuituive::files::archive::ArchiveEntry
+#[non_exhaustive] pub struct intuituive::files::archive::ExtractOptions
+pub intuituive::files::archive::ExtractOptions::max_bytes: u64
+pub intuituive::files::archive::ExtractOptions::max_entries: usize
+impl intuituive::files::archive::ExtractOptions
+pub fn intuituive::files::archive::ExtractOptions::max_bytes(self, u64) -> intuituive::files::archive::ExtractOptions
+pub fn intuituive::files::archive::ExtractOptions::max_entries(self, usize) -> intuituive::files::archive::ExtractOptions
+pub fn intuituive::files::archive::ExtractOptions::new() -> intuituive::files::archive::ExtractOptions
+impl core::clone::Clone for intuituive::files::archive::ExtractOptions
+pub fn intuituive::files::archive::ExtractOptions::clone(&self) -> intuituive::files::archive::ExtractOptions
+impl core::cmp::Eq for intuituive::files::archive::ExtractOptions
+impl core::cmp::PartialEq for intuituive::files::archive::ExtractOptions
+pub fn intuituive::files::archive::ExtractOptions::eq(&self, &intuituive::files::archive::ExtractOptions) -> bool
+impl core::default::Default for intuituive::files::archive::ExtractOptions
+pub fn intuituive::files::archive::ExtractOptions::default() -> Self
+impl core::fmt::Debug for intuituive::files::archive::ExtractOptions
+pub fn intuituive::files::archive::ExtractOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for intuituive::files::archive::ExtractOptions
+pub fn intuituive::files::archive::ExtractOptions::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for intuituive::files::archive::ExtractOptions
+impl core::marker::StructuralPartialEq for intuituive::files::archive::ExtractOptions
+impl core::marker::Freeze for intuituive::files::archive::ExtractOptions
+impl core::marker::Send for intuituive::files::archive::ExtractOptions
+impl core::marker::Sync for intuituive::files::archive::ExtractOptions
+impl core::marker::Unpin for intuituive::files::archive::ExtractOptions
+impl core::marker::UnsafeUnpin for intuituive::files::archive::ExtractOptions
+impl core::panic::unwind_safe::RefUnwindSafe for intuituive::files::archive::ExtractOptions
+impl core::panic::unwind_safe::UnwindSafe for intuituive::files::archive::ExtractOptions
 #[non_exhaustive] pub struct intuituive::files::archive::Extracted
 pub intuituive::files::archive::Extracted::cancelled: bool
 pub intuituive::files::archive::Extracted::dirs: usize
@@ -872,11 +901,37 @@ impl core::marker::Unpin for intuituive::files::archive::Extracted
 impl core::marker::UnsafeUnpin for intuituive::files::archive::Extracted
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::files::archive::Extracted
 impl core::panic::unwind_safe::UnwindSafe for intuituive::files::archive::Extracted
+#[non_exhaustive] pub struct intuituive::files::archive::Listing
+pub intuituive::files::archive::Listing::complete: bool
+pub intuituive::files::archive::Listing::entries: alloc::vec::Vec<intuituive::files::archive::ArchiveEntry>
+impl core::clone::Clone for intuituive::files::archive::Listing
+pub fn intuituive::files::archive::Listing::clone(&self) -> intuituive::files::archive::Listing
+impl core::cmp::Eq for intuituive::files::archive::Listing
+impl core::cmp::PartialEq for intuituive::files::archive::Listing
+pub fn intuituive::files::archive::Listing::eq(&self, &intuituive::files::archive::Listing) -> bool
+impl core::default::Default for intuituive::files::archive::Listing
+pub fn intuituive::files::archive::Listing::default() -> intuituive::files::archive::Listing
+impl core::fmt::Debug for intuituive::files::archive::Listing
+pub fn intuituive::files::archive::Listing::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for intuituive::files::archive::Listing
+pub fn intuituive::files::archive::Listing::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for intuituive::files::archive::Listing
+impl core::marker::Freeze for intuituive::files::archive::Listing
+impl core::marker::Send for intuituive::files::archive::Listing
+impl core::marker::Sync for intuituive::files::archive::Listing
+impl core::marker::Unpin for intuituive::files::archive::Listing
+impl core::marker::UnsafeUnpin for intuituive::files::archive::Listing
+impl core::panic::unwind_safe::RefUnwindSafe for intuituive::files::archive::Listing
+impl core::panic::unwind_safe::UnwindSafe for intuituive::files::archive::Listing
+pub const intuituive::files::archive::MAX_ENTRIES: usize
 pub const intuituive::files::archive::MAX_EXTENDED_HEADER: u64
+pub const intuituive::files::archive::MAX_EXTRACT_BYTES: u64
 pub fn intuituive::files::archive::default_dest(&std::path::Path) -> std::path::PathBuf
 pub fn intuituive::files::archive::entries(&std::path::Path) -> std::io::error::Result<alloc::vec::Vec<intuituive::files::archive::ArchiveEntry>>
+pub fn intuituive::files::archive::entries_up_to(&std::path::Path, usize, u64) -> std::io::error::Result<intuituive::files::archive::Listing>
 pub fn intuituive::files::archive::extract(&std::path::Path, &std::path::Path) -> std::io::error::Result<intuituive::files::archive::Extracted>
 pub fn intuituive::files::archive::extract_with(&std::path::Path, &std::path::Path, &rich_ext::cancel::CancelToken, &mut dyn core::ops::function::FnMut(&intuituive::files::file_ops::Progress)) -> std::io::error::Result<intuituive::files::archive::Extracted>
+pub fn intuituive::files::archive::extract_with_options(&std::path::Path, &std::path::Path, &intuituive::files::archive::ExtractOptions, &rich_ext::cancel::CancelToken, &mut dyn core::ops::function::FnMut(&intuituive::files::file_ops::Progress)) -> std::io::error::Result<intuituive::files::archive::Extracted>
 pub mod intuituive::files::file_ops
 #[non_exhaustive] pub enum intuituive::files::file_ops::Conflict
 pub intuituive::files::file_ops::Conflict::Overwrite
@@ -1281,6 +1336,25 @@ impl core::marker::Unpin for intuituive::files::listing::SortBy
 impl core::marker::UnsafeUnpin for intuituive::files::listing::SortBy
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::files::listing::SortBy
 impl core::panic::unwind_safe::UnwindSafe for intuituive::files::listing::SortBy
+#[non_exhaustive] pub struct intuituive::files::listing::DirListing
+pub intuituive::files::listing::DirListing::entries: alloc::vec::Vec<intuituive::files::listing::Entry>
+pub intuituive::files::listing::DirListing::more: usize
+impl core::clone::Clone for intuituive::files::listing::DirListing
+pub fn intuituive::files::listing::DirListing::clone(&self) -> intuituive::files::listing::DirListing
+impl core::cmp::PartialEq for intuituive::files::listing::DirListing
+pub fn intuituive::files::listing::DirListing::eq(&self, &intuituive::files::listing::DirListing) -> bool
+impl core::default::Default for intuituive::files::listing::DirListing
+pub fn intuituive::files::listing::DirListing::default() -> intuituive::files::listing::DirListing
+impl core::fmt::Debug for intuituive::files::listing::DirListing
+pub fn intuituive::files::listing::DirListing::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for intuituive::files::listing::DirListing
+impl core::marker::Freeze for intuituive::files::listing::DirListing
+impl core::marker::Send for intuituive::files::listing::DirListing
+impl core::marker::Sync for intuituive::files::listing::DirListing
+impl core::marker::Unpin for intuituive::files::listing::DirListing
+impl core::marker::UnsafeUnpin for intuituive::files::listing::DirListing
+impl core::panic::unwind_safe::RefUnwindSafe for intuituive::files::listing::DirListing
+impl core::panic::unwind_safe::UnwindSafe for intuituive::files::listing::DirListing
 #[non_exhaustive] pub struct intuituive::files::listing::Entry
 pub intuituive::files::listing::Entry::btime: core::option::Option<std::time::SystemTime>
 pub intuituive::files::listing::Entry::dir: bool
@@ -1360,10 +1434,12 @@ impl core::marker::Unpin for intuituive::files::listing::Walk
 impl core::marker::UnsafeUnpin for intuituive::files::listing::Walk
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::files::listing::Walk
 impl core::panic::unwind_safe::UnwindSafe for intuituive::files::listing::Walk
+pub const intuituive::files::listing::MAX_DIR_ENTRIES: usize
 pub fn intuituive::files::listing::find_ranges(&str, &str) -> alloc::vec::Vec<(usize, usize)>
 pub fn intuituive::files::listing::owner(u32, u32) -> alloc::string::String
 pub fn intuituive::files::listing::permissions(u32) -> alloc::string::String
 pub fn intuituive::files::listing::read_dir(&std::path::Path, bool, intuituive::files::listing::Sort) -> std::io::error::Result<alloc::vec::Vec<intuituive::files::listing::Entry>>
+pub fn intuituive::files::listing::read_dir_up_to(&std::path::Path, bool, intuituive::files::listing::Sort, usize) -> std::io::error::Result<intuituive::files::listing::DirListing>
 pub fn intuituive::files::listing::readable_size(u64) -> alloc::string::String
 pub fn intuituive::files::listing::smart_contains(&str, &str) -> bool
 pub fn intuituive::files::listing::sort_entries(&mut [intuituive::files::listing::Entry], intuituive::files::listing::Sort)
@@ -1661,6 +1737,7 @@ impl core::panic::unwind_safe::UnwindSafe for intuituive::files::SearchKind
 #[non_exhaustive] pub struct intuituive::files::DirModel
 pub intuituive::files::DirModel::filter: intuituive::Signal<alloc::string::String>
 pub intuituive::files::DirModel::hidden: intuituive::Signal<bool>
+pub intuituive::files::DirModel::limit: intuituive::Signal<usize>
 pub intuituive::files::DirModel::sort: intuituive::Signal<intuituive::files::listing::Sort>
 impl intuituive::files::DirModel
 pub fn intuituive::files::DirModel::dir(&self) -> core::option::Option<std::path::PathBuf>
@@ -1672,6 +1749,7 @@ pub fn intuituive::files::DirModel::is_empty(&self) -> bool
 pub fn intuituive::files::DirModel::len(&self) -> usize
 pub fn intuituive::files::DirModel::listing(&self) -> intuituive::Memo<core::result::Result<alloc::vec::Vec<intuituive::files::listing::Entry>, alloc::string::String>>
 pub fn intuituive::files::DirModel::mime(&self, &intuituive::files::listing::Entry) -> &'static str
+pub fn intuituive::files::DirModel::more(&self) -> usize
 pub fn intuituive::files::DirModel::path_of(&self, &intuituive::files::listing::Entry) -> core::option::Option<std::path::PathBuf>
 pub fn intuituive::files::DirModel::position(&self, &str) -> core::option::Option<usize>
 pub fn intuituive::files::DirModel::refresh(&self)
@@ -2075,6 +2153,7 @@ impl core::marker::Unpin for intuituive::files::Yank
 impl core::marker::UnsafeUnpin for intuituive::files::Yank
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::files::Yank
 impl core::panic::unwind_safe::UnwindSafe for intuituive::files::Yank
+pub const intuituive::files::MAX_PREVIEWER_OUTPUT: u64
 pub fn intuituive::files::bulk_rename(&mut intuituive::Ctx, alloc::vec::Vec<std::path::PathBuf>, impl core::ops::function::FnOnce(alloc::vec::Vec<(std::path::PathBuf, std::path::PathBuf)>, &mut intuituive::Ctx) + 'static)
 pub fn intuituive::files::coloured_permissions(u32) -> alloc::string::String
 pub fn intuituive::files::dir_model(impl core::ops::function::Fn() -> core::option::Option<std::path::PathBuf> + 'static) -> intuituive::files::DirModel
@@ -3990,6 +4069,8 @@ impl core::marker::Unpin for intuituive::query::QueryError
 impl core::marker::UnsafeUnpin for intuituive::query::QueryError
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::query::QueryError
 impl core::panic::unwind_safe::UnwindSafe for intuituive::query::QueryError
+pub const intuituive::query::MAX_NESTING: usize
+pub const intuituive::query::MAX_QUERY_LEN: usize
 pub trait intuituive::query::Record
 pub fn intuituive::query::Record::field(&self, &str) -> core::option::Option<intuituive::query::Value>
 pub fn intuituive::query::Record::has_tag(&self, &str, bool) -> bool
@@ -7883,10 +7964,11 @@ impl<K> core::marker::Unpin for intuituive::SelectOption<K> where K: core::marke
 impl<K> core::marker::UnsafeUnpin for intuituive::SelectOption<K> where K: core::marker::UnsafeUnpin
 impl<K> core::panic::unwind_safe::RefUnwindSafe for intuituive::SelectOption<K> where K: core::panic::unwind_safe::RefUnwindSafe
 impl<K> core::panic::unwind_safe::UnwindSafe for intuituive::SelectOption<K> where K: core::panic::unwind_safe::UnwindSafe
-pub struct intuituive::SheetError
-pub intuituive::SheetError::column: usize
-pub intuituive::SheetError::line: usize
-pub intuituive::SheetError::message: alloc::string::String
+#[non_exhaustive] pub struct intuituive::SheetError
+impl intuituive::SheetError
+pub fn intuituive::SheetError::column(&self) -> usize
+pub fn intuituive::SheetError::line(&self) -> usize
+pub fn intuituive::SheetError::message(&self) -> &str
 impl core::clone::Clone for intuituive::SheetError
 pub fn intuituive::SheetError::clone(&self) -> intuituive::SheetError
 impl core::cmp::Eq for intuituive::SheetError
@@ -8042,6 +8124,7 @@ pub struct intuituive::Stylesheet
 impl intuituive::Stylesheet
 pub fn intuituive::Stylesheet::is_empty(&self) -> bool
 pub fn intuituive::Stylesheet::parse(&str) -> core::result::Result<intuituive::Stylesheet, intuituive::SheetError>
+pub fn intuituive::Stylesheet::warnings(&self) -> &[intuituive::SheetError]
 impl core::clone::Clone for intuituive::Stylesheet
 pub fn intuituive::Stylesheet::clone(&self) -> intuituive::Stylesheet
 impl core::default::Default for intuituive::Stylesheet
@@ -8049,8 +8132,8 @@ pub fn intuituive::Stylesheet::default() -> intuituive::Stylesheet
 impl core::fmt::Debug for intuituive::Stylesheet
 pub fn intuituive::Stylesheet::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for intuituive::Stylesheet
-impl !core::marker::Send for intuituive::Stylesheet
-impl !core::marker::Sync for intuituive::Stylesheet
+impl core::marker::Send for intuituive::Stylesheet
+impl core::marker::Sync for intuituive::Stylesheet
 impl core::marker::Unpin for intuituive::Stylesheet
 impl core::marker::UnsafeUnpin for intuituive::Stylesheet
 impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Stylesheet
