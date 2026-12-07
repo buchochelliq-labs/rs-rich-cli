@@ -9276,6 +9276,14 @@ impl Driver {
         if self.app.caret_shape.take().is_some() {
             out.push_str(rich_interact::caret::RESET);
         }
+        // The session deletes Kitty images on its way out (the restore
+        // sequence `run` registers): released here too, so the source and
+        // the last frame's placements forget them, and the first frame
+        // back uploads and places them again.
+        if let Some(source) = &self.app.graphics {
+            out.push_str(&source.release(&[]));
+            self.app.placements.clear();
+        }
         self.painter.invalidate();
         self.first = true;
         self.started = false;
@@ -9982,6 +9990,8 @@ mod tests {
     #[cfg(feature = "art")]
     struct TransitionBackend {
         inner: rich_interact::headless::Headless,
+        /// The cell size once the terminal is back.
+        after: (u16, u16),
     }
     #[cfg(feature = "art")]
     impl rich_interact::Backend for TransitionBackend {
@@ -10001,7 +10011,7 @@ mod tests {
             self.inner.elapsed()
         }
         fn handoff(&mut self, _: &mut std::process::Command) -> std::io::Result<Option<i32>> {
-            self.inner.set_cell_pixels(Some((12, 24)));
+            self.inner.set_cell_pixels(Some(self.after));
             Ok(Some(0))
         }
         fn alternate_screen(&self) -> bool {
@@ -10011,7 +10021,7 @@ mod tests {
             true
         }
         fn suspend(&mut self) -> std::io::Result<()> {
-            self.inner.set_cell_pixels(Some((12, 24)));
+            self.inner.set_cell_pixels(Some(self.after));
             Ok(())
         }
     }
@@ -10049,7 +10059,11 @@ mod tests {
         let mut inner = Headless::new(script, 4, 2);
         inner.set_cell_pixels(Some((8, 16)));
         let record = inner.record();
-        app.run_on(&mut TransitionBackend { inner }).unwrap();
+        app.run_on(&mut TransitionBackend {
+            inner,
+            after: (12, 24),
+        })
+        .unwrap();
         let out = record.borrow().output();
         (out, callback.get())
     }
@@ -10063,6 +10077,42 @@ mod tests {
             out.contains("s=48,v=48"),
             "missing resized upload during wait"
         );
+    }
+
+    /// The session deletes Kitty images on a suspend, so the picture is
+    /// uploaded again on return even when the cell size is unchanged.
+    #[cfg(feature = "art")]
+    #[test]
+    fn a_suspend_uploads_the_pictures_again_on_return() {
+        use rich_interact::headless::{Headless, Script};
+        let picture = crate::Picture::from_rgba(4, 4, vec![255; 64]).unwrap();
+        let app = App::new(move || {
+            let shown = picture.clone();
+            crate::picture_of(
+                move || Some(shown.clone()),
+                crate::ImageView::new()
+                    .fit(crate::ImageFit::Stretch)
+                    .pixels(crate::Pixels::Kitty),
+            )
+            .fixed(2)
+            .on_key("q", |cx| cx.quit())
+        })
+        .graphics(crate::image_graphics());
+        let script = Script::new()
+            .keys("ctrl+z")
+            .wait(Duration::from_millis(100))
+            .keys("q");
+        let mut inner = Headless::new(script, 4, 2);
+        inner.set_cell_pixels(Some((8, 16)));
+        let record = inner.record();
+        // The same cell size after the suspend as before it.
+        app.run_on(&mut TransitionBackend {
+            inner,
+            after: (8, 16),
+        })
+        .unwrap();
+        let out = record.borrow().output();
+        assert_eq!(out.matches("s=32,v=32").count(), 2, "{out:?}");
     }
 
     #[cfg(feature = "art")]

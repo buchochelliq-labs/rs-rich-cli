@@ -107,7 +107,12 @@ impl Wav {
     pub fn seek(&mut self, to: Duration) -> Result<(), AudioError> {
         let frame = (to.as_secs_f64() * f64::from(self.spec.sample_rate)).round() as u64;
         let frame = frame.min(u64::from(self.reader.duration())) as u32;
-        self.reader.seek(frame).map_err(error)
+        self.reader.seek(frame).map_err(error)?;
+        // A read error belonged to where the stream was: reading from the
+        // new place starts afresh.
+        self.failed = None;
+        self.ended = false;
+        Ok(())
     }
 }
 
@@ -518,6 +523,9 @@ mod bounds {
         assert_eq!(buffers, 3, "10 samples in buffers of 4");
         assert!(!error.to_string().is_empty());
         assert!(read.next_buffer().is_none());
+        // A seek back reads the intact part again, up to the cut.
+        read.seek(Duration::ZERO).unwrap();
+        assert!(matches!(read.next_buffer(), Some(Ok(_))));
         // The iterator ends at the cut.
         assert_eq!(wav(&path, 4).unwrap().count(), 3);
         std::fs::remove_file(&path).ok();
