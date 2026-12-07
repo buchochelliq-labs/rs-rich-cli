@@ -459,6 +459,14 @@ SemVer section says so, and `tests/dependencies.rs` classifies every
 dependency and checks the API snapshot for private crates' types. The
 table below is the groundwork's, before the review.
 
+**Decided (2026-12-06, #958 items 4–9 and 14–18):** no foreign type is
+added. The archive bounds are intuiTUIve's own (`ExtractOptions`,
+`Listing`, the `MAX_*` constants); `rustix` (its `fs` feature, for a trash
+restore that never replaces a file) and `windows-sys` (its
+`Win32_Storage_FileSystem` feature, for the Recycle Bin check) stay
+private. `Stylesheet` is `Send + Sync`. The `__private` module the fuzz
+targets use is `#[doc(hidden)]` and outside SemVer.
+
 | foreign crate | version | in the API | type | items |
 |---|---|---|---|---|
 | `image` | 0.25.10 | rs-rich-art's `pub use image` | `image::images::dynimage::DynamicImage` | `sprite_sheet::SpriteSheet::from_image` |
