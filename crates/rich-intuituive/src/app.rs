@@ -51,6 +51,7 @@ use crate::sizing::Size;
 use crate::widget::{Used, WidgetEvent};
 
 mod keymap;
+pub(crate) use keymap::parse_keys_file;
 
 /// The theme style a pop-up's title is drawn in: the palette's, the
 /// help's, a modal's or pop-up's panel, a [confirm](Ctx::confirm) dialog's.
@@ -1933,6 +1934,11 @@ struct TimerData {
     /// A [`fixed_step`]'s most ticks for one call; `None`, all that are due.
     max_catch_up: Option<u64>,
 }
+
+/// The Kitty graphics protocol's "delete every placement and free its
+/// image", quietly: what a session writes if the app ends without
+/// releasing its images (a panic, a signal).
+const KITTY_DELETE_ALL: &str = "\x1b_Ga=d,d=A,q=2\x1b\\";
 
 /// The shortest period: a zero one would never move the timer on (and
 /// spin the loop).
@@ -3978,6 +3984,11 @@ impl App {
     }
 
     /// Run in a terminal session on `backend`; what the app ended with.
+    ///
+    /// The terminal is given back on every way out as rs-rich-interact's
+    /// session promises (raw mode, the alternate screen, the mouse, the
+    /// caret's shape, …); an app with [graphics](Self::graphics) also has
+    /// its Kitty images deleted then.
     fn run_terminal(self, backend: BackendKind) -> io::Result<Option<Box<dyn std::any::Any>>> {
         let mut session = Session::start(self.session_options(backend))?;
         if self.linear {
@@ -3986,7 +3997,20 @@ impl App {
         }
         let mut app = self;
         app.text_frames = false;
+        // Images placed with the Kitty protocol stay on the terminal after
+        // the app unless deleted: on a panic or a terminating signal, the
+        // session deletes them as it gives the terminal back. Sixel and
+        // iTerm2 images are cells, which the alternate screen takes away.
+        let graphics = app.graphics.is_some();
+        if graphics {
+            rich_interact::set_restore_sequence(KITTY_DELETE_ALL);
+        }
         let ended = app.run_loop(&mut session, false);
+        // A finish that ran released them itself (or kept an inline
+        // frame's on purpose).
+        if graphics {
+            rich_interact::set_restore_sequence("");
+        }
         // Lines printed above a full-screen app go to the terminal once it
         // is back.
         drop(session);

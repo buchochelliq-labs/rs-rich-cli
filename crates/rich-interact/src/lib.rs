@@ -327,7 +327,7 @@ pub use push::{PushBackend, PushPort};
 pub use session::{
     BEGIN_SYNCHRONIZED_UPDATE, Backend, BackendKind, END_SYNCHRONIZED_UPDATE, MAX_PASTE, Output,
     PIXEL_MOUSE_ENV, SYNC_OUTPUT_ENV, Session, SessionOptions, Waker, catch_panic, handle_signals,
-    on_terminate, synchronized_update,
+    on_terminate, set_restore_sequence, synchronized_update,
 };
 
 /// Forward every [`Component`] method to `(**self)`.
