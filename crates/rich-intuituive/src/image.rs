@@ -109,6 +109,10 @@ impl ImagePresentation {
     pub fn formats(self) -> PixelFormats {
         self.formats
     }
+    /// Whether Kitty's own animation may be used, where the terminal has it.
+    pub fn native_kitty_animation(self) -> bool {
+        self.kitty.native_animation
+    }
     /// Explicitly select a codec. Kitty still requires independent placeholder evidence.
     #[must_use]
     pub fn with_pixels(self, pixels: Pixels) -> Self {

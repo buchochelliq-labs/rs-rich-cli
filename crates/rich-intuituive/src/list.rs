@@ -528,6 +528,7 @@ pub fn list_lazy(
 /// [`selected_style_for`](Node::selected_style_for) would give it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is used"]
+#[non_exhaustive]
 pub struct ListRow {
     /// The item's console markup.
     pub text: String,
@@ -1245,7 +1246,7 @@ impl Widget for List {
         let carrying = self.carried.get().is_some_and(|carried| carried.get());
         let marked = crate::a11y::text_mode();
         let highlight = cx.style("selected", "reverse");
-        let separator_style = cx.theme().border(false);
+        let separator_style = cx.theme().border_style(false);
         // A range from its anchor to the cursor, the cursor's own row
         // aside.
         let range = options

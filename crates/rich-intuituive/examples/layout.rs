@@ -295,11 +295,7 @@ impl Widget for Rows {
                 break;
             }
             canvas.print(0, y, name, bold.as_ref());
-            let flow = StackLayout {
-                gap,
-                justify: *justify,
-                ..StackLayout::default()
-            };
+            let flow = StackLayout::default().gap(gap).justify(*justify);
             let band = Rect::new(0, y + 1, width, 3);
             let (areas, spacers) = split_with_spacers(band, Axis::Horizontal, &tracks, flow);
             for spacer in spacers.iter().filter(|s| s.width > 0) {

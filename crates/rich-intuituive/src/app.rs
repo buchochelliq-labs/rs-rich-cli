@@ -1490,9 +1490,13 @@ impl Ctx {
 /// `drop.target`, reverse unless a theme sets them), so an app restyles by
 /// name and switches themes at run time with [`Ctx::set_theme`].
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Theme {
+    /// A border's style, where no node sets one.
     pub border: Style,
+    /// The focused node's border.
     pub border_focused: Style,
+    /// A panel's title.
     pub title: Style,
     /// Named styles for markup, in addition to rich's defaults.
     pub styles: Vec<(String, Style)>,
@@ -1509,6 +1513,35 @@ fn style(definition: &str) -> Style {
 }
 
 impl Theme {
+    /// This theme with borders drawn in `style`.
+    #[must_use]
+    pub fn border(mut self, style: Style) -> Theme {
+        self.border = style;
+        self
+    }
+
+    /// This theme with the focused border drawn in `style`.
+    #[must_use]
+    pub fn border_focused(mut self, style: Style) -> Theme {
+        self.border_focused = style;
+        self
+    }
+
+    /// This theme with panel titles drawn in `style`.
+    #[must_use]
+    pub fn title(mut self, style: Style) -> Theme {
+        self.title = style;
+        self
+    }
+
+    /// This theme with `styles` as its named styles, in place of its own
+    /// ([`style`](Self::style) adds one).
+    #[must_use]
+    pub fn styles(mut self, styles: Vec<(String, Style)>) -> Theme {
+        self.styles = styles;
+        self
+    }
+
     fn preset(border: &str, focused: &str, names: &[(&str, &str)]) -> Theme {
         Theme {
             border: style(border),
@@ -1858,7 +1891,7 @@ impl Theme {
             .unwrap_or_else(|| style("bold red"))
     }
 
-    pub(crate) fn border(&self, focused: bool) -> Style {
+    pub(crate) fn border_style(&self, focused: bool) -> Style {
         if focused {
             self.border_focused.clone()
         } else {
@@ -2421,6 +2454,7 @@ pub fn rate<T: 'static>(source: Signal<T>) -> Signal<u32> {
 /// frame's bytes, which only [`App::run`] and [`App::run_on`] see: a
 /// [`Driver`] hands its bytes back and leaves it at zero.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FrameStats {
     /// Nodes that drew.
     pub drawn: usize,

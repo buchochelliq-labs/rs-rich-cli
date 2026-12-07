@@ -945,12 +945,11 @@ fn tui_time_picker(
             .map(crate::interact::time_from)
             .transpose()
     };
-    let options = core::TimeOptions {
-        seconds,
-        twelve_hour,
-        min: time(min)?,
-        max: time(max)?,
-    };
+    let mut options = core::TimeOptions::default();
+    options.seconds = seconds;
+    options.twelve_hour = twelve_hour;
+    options.min = time(min)?;
+    options.max = time(max)?;
     if let (Some(min), Some(max)) = (options.min, options.max)
         && min > max
     {
@@ -981,13 +980,12 @@ fn tui_datetime_picker(
             .map(crate::interact::datetime_from)
             .transpose()
     };
-    let options = core::DateTimeOptions {
-        today: today.filter(|v| !v.is_none()).map(date_arg).transpose()?,
-        min: moment(min)?,
-        max: moment(max)?,
-        seconds,
-        twelve_hour,
-    };
+    let mut options = core::DateTimeOptions::default();
+    options.today = today.filter(|v| !v.is_none()).map(date_arg).transpose()?;
+    options.min = moment(min)?;
+    options.max = moment(max)?;
+    options.seconds = seconds;
+    options.twelve_hour = twelve_hour;
     if let (Some(min), Some(max)) = (options.min, options.max)
         && min > max
     {

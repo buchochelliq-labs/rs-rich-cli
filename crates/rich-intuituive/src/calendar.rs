@@ -99,6 +99,7 @@ type Styler = Rc<dyn Fn(Date) -> Option<String>>;
 /// It is `Clone` but not `Copy` (0.0.19): it holds strings and a function.
 #[derive(Clone, Default)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct CalendarOptions {
     pub today: Option<Date>,
     pub min: Option<Date>,

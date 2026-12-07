@@ -108,6 +108,7 @@ impl MenuItem {
 
 /// A titled menu for a [`menu_bar`].
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct Menu {
     pub title: String,
     pub items: Vec<MenuItem>,

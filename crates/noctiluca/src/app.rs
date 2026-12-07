@@ -1887,12 +1887,13 @@ pub fn overlay_actions(b: Browser) -> Vec<Action> {
     let mut out = Vec::new();
     if let Some(site) = b.site() {
         for (n, key) in site.keys.iter().enumerate() {
-            out.push(Action {
-                id: format!("site:{n}"),
-                label: format!("{} [site {}]", key.target.describe(), site.pattern),
-                keys: try_keys(&key.keys).unwrap_or_default(),
-                unavailable: target_availability(b, &key.target).err(),
-            });
+            let mut entry = Action::new(
+                format!("site:{n}"),
+                format!("{} [site {}]", key.target.describe(), site.pattern),
+            );
+            entry.keys = try_keys(&key.keys).unwrap_or_default();
+            entry.unavailable = target_availability(b, &key.target).err();
+            out.push(entry);
         }
     }
     for action in ACTIONS {
@@ -1910,12 +1911,10 @@ pub fn overlay_actions(b: Browser) -> Vec<Action> {
             ("media.mute", Some(_)) => "Mute the media",
             _ => action.label,
         };
-        out.push(Action {
-            id: action.id.to_string(),
-            label: label.to_string(),
-            keys,
-            unavailable: availability(b, action.id).err(),
-        });
+        let mut entry = Action::new(action.id, label);
+        entry.keys = keys;
+        entry.unavailable = availability(b, action.id).err();
+        out.push(entry);
     }
     out
 }

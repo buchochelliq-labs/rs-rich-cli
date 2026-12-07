@@ -18,6 +18,7 @@ use crate::widgets::{cell_line, over};
 /// a key for a [`tree_keyed`] and markup drawn before its indent.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is used"]
+#[non_exhaustive]
 pub struct TreeItem {
     pub label: String,
     pub children: Vec<TreeItem>,
@@ -114,6 +115,7 @@ impl TreeItem {
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[must_use = "builder methods return a new value; it does nothing until it is used"]
+#[non_exhaustive]
 pub struct TreeKeys {
     /// Enter and Space toggle an item with children.
     pub toggle: bool,
@@ -135,6 +137,27 @@ impl Default for TreeKeys {
 }
 
 impl TreeKeys {
+    /// These keys with Enter and Space toggling an item, or going on to the
+    /// tree's ancestors.
+    pub fn toggle(mut self, on: bool) -> TreeKeys {
+        self.toggle = on;
+        self
+    }
+
+    /// These keys with the letters (h j k l g G) moving, or going on to the
+    /// tree's ancestors.
+    pub fn letters(mut self, on: bool) -> TreeKeys {
+        self.letters = on;
+        self
+    }
+
+    /// These keys with ← and → collapsing and expanding, or going on to the
+    /// tree's ancestors.
+    pub fn open_close(mut self, on: bool) -> TreeKeys {
+        self.open_close = on;
+        self
+    }
+
     /// Enter and Space go on to the tree's ancestors.
     pub fn no_toggle(mut self) -> TreeKeys {
         self.toggle = false;
@@ -860,6 +883,7 @@ mod tests {
 /// An item of a [`tree_lazy`]: what it shows, the key its children are
 /// loaded by (a path, an id), and whether it has children to load.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LazyItem {
     pub key: String,
     pub label: String,

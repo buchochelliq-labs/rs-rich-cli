@@ -49,6 +49,7 @@ impl Host {
 
 /// A sound card input, as [`devices`] lists it.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Device {
     /// What [`input`] and [`AudioOptions::device`] take: ALSA's PCM name
     /// (`default`, `pulse`, `hw:CARD=PCH,DEV=0`), PulseAudio's source name
@@ -104,6 +105,7 @@ impl Device {
 
 /// One configuration a [`Device`] can capture in.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct DeviceConfig {
     /// Channels.
     pub channels: u16,

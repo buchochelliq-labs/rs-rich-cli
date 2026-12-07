@@ -414,15 +414,16 @@ impl PyAccessState {
         invalid: bool,
         mixed: bool,
     ) -> PyAccessState {
-        PyAccessState(intuituive::a11y::AccessState {
-            expanded,
-            checked,
-            mixed,
-            selected,
-            busy,
-            invalid,
-            position,
-        })
+        PyAccessState(
+            intuituive::a11y::AccessState::default()
+                .expanded(expanded)
+                .checked(checked)
+                .mixed(mixed)
+                .selected(selected)
+                .busy(busy)
+                .invalid(invalid)
+                .position(position),
+        )
     }
 
     /// The state of a widget of `count` items with item `index` selected.

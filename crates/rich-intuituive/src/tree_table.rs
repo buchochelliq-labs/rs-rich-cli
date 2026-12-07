@@ -13,6 +13,7 @@ use crate::widgets::{Column, TableOptions, table_with};
 /// One row of a [`tree_table`]: what identifies it (`key`), its cells
 /// (console markup, one a column), and the rows under it.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TreeRow<K> {
     pub key: K,
     pub cells: Vec<String>,
@@ -109,6 +110,7 @@ impl TreeTableOptions {
 /// has children and shows them, and its cells with the guides and the
 /// marker in the tree column.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ShownRow<K> {
     pub key: K,
     pub parent: Option<K>,

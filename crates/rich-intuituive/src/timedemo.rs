@@ -43,6 +43,7 @@ use crate::screen::PaintStats;
 
 /// One frame of a [`Timedemo`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct DemoFrame {
     /// When it was drawn, on the app's virtual clock.
     pub at: Duration,
@@ -61,6 +62,7 @@ pub struct DemoFrame {
 
 /// What [`App::timedemo`] measured: every frame drawn, in order.
 #[derive(Clone, Debug, Default)]
+#[non_exhaustive]
 pub struct Timedemo {
     /// The terminal's size the demo ended at.
     pub size: (u16, u16),

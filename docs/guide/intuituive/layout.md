@@ -271,7 +271,7 @@ ticks) uses the same solver as columns and rows:
 use intuituive::layout::{split_with_spacers, Track};
 
 let tracks = [Track::new(Size::Fixed(4)), Track::new(Size::Fixed(4)).min(2)];
-let flow = StackLayout { justify: Justify::Center, ..StackLayout::default() };
+let flow = StackLayout::default().justify(Justify::Center);
 let (areas, spacers) = split_with_spacers(rect, Axis::Horizontal, &tracks, flow);
 // spacers[0] and spacers[2] are the room left at the two ends.
 ```

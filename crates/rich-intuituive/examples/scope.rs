@@ -1215,13 +1215,38 @@ fn pulse_options(opening: audio::AudioOptions) -> audio::AudioOptions {
     opening.device("pulse")
 }
 
+/// One configuration as `audio --list` prints it: an
+/// [`audio::DeviceConfig`]'s numbers (a record the library fills, so a test
+/// builds this instead).
+#[cfg(feature = "audio")]
+pub struct Listed {
+    pub channels: u16,
+    pub min_rate: u32,
+    pub max_rate: u32,
+    pub buffer: Option<(u32, u32)>,
+    pub format: String,
+}
+
+#[cfg(feature = "audio")]
+impl From<&audio::DeviceConfig> for Listed {
+    fn from(c: &audio::DeviceConfig) -> Listed {
+        Listed {
+            channels: c.channels,
+            min_rate: c.min_rate,
+            max_rate: c.max_rate,
+            buffer: c.buffer,
+            format: c.format.clone(),
+        }
+    }
+}
+
 /// `audio --list` as scope-tui prints it: each input's id after `>`, then
 /// each configuration it offers.
 #[cfg(feature = "audio")]
-pub fn list_devices(devices: &[(audio::Device, Vec<audio::DeviceConfig>)]) -> String {
+pub fn list_devices(devices: &[(String, Vec<Listed>)]) -> String {
     let mut out = String::new();
-    for (device, configs) in devices {
-        out += &format!("> {}\n", device.id);
+    for (id, configs) in devices {
+        out += &format!("> {id}\n");
         for c in configs {
             let (min, max) = c.buffer.unwrap_or((0, 0));
             out += &format!(
@@ -1246,8 +1271,8 @@ fn main() -> std::io::Result<()> {
     if let Source::Audio { list: true, .. } = command.source {
         let devices: Vec<_> = (audio::devices().into_iter())
             .map(|device| {
-                let configs = device.configs();
-                (device, configs)
+                let configs = device.configs().iter().map(Listed::from).collect();
+                (device.id, configs)
             })
             .collect();
         print!("{}", list_devices(&devices));

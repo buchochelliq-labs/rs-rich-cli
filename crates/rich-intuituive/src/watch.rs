@@ -40,6 +40,7 @@ pub enum ChangeKind {
 
 /// One changed path in a [`PathEvent`].
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PathChange {
     pub path: PathBuf,
     pub kind: ChangeKind,
@@ -49,6 +50,7 @@ pub struct PathChange {
 /// once, in the order it first changed, with what last happened to it (a
 /// path created and then written is still [`Created`](ChangeKind::Created)).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PathEvent {
     pub changes: Vec<PathChange>,
 }
@@ -68,6 +70,7 @@ impl PathEvent {
 /// How [`watch_path_with`] watches.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct WatchOptions {
     /// Watch every directory below too (off: the path itself, and a
     /// directory's direct entries).

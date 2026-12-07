@@ -121,6 +121,7 @@ pub type Matrix = Vec<Vec<f64>>;
 /// the same samples included. Numbers skip the buffers the app had no
 /// time for.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Frame {
     /// Its place among the buffers captured, from 1.
     pub number: u64,

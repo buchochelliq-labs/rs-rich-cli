@@ -119,6 +119,7 @@ impl TraceKind {
 
 /// One line of the inspector's event trace.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TraceEntry {
     /// The frame that drew after it: the number the inspector's header
     /// shows.
@@ -135,6 +136,7 @@ pub struct TraceEntry {
 /// What the inspector measured of one node since it opened (or since its
 /// timings were cleared).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct NodeTiming {
     pub id: NodeId,
     /// Its name, else its builder and id (`text#7`); `#7` once it has left

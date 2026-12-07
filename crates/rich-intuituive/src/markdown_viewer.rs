@@ -26,6 +26,7 @@ type OnLink = Rc<RefCell<Option<Box<dyn FnMut(&str, &mut Ctx)>>>>;
 /// A heading of the document shown: its level (1 for `#`), its text, its
 /// anchor (`#install`) and the block it starts.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MarkdownHeading {
     pub level: u8,
     pub text: String,

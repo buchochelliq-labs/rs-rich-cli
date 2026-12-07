@@ -1050,11 +1050,9 @@ fn tracks(value: &Bound<'_, PyAny>) -> PyResult<Vec<intuituive::layout::Track>> 
 
 /// A column's or row's flow for `layout_split`: its gap and justification.
 fn flow(gap: u16, justify: &str) -> PyResult<intuituive::StackLayout> {
-    Ok(intuituive::StackLayout {
-        gap,
-        justify: node::justify_arg(justify)?,
-        ..intuituive::StackLayout::default()
-    })
+    Ok(intuituive::StackLayout::default()
+        .gap(gap)
+        .justify(node::justify_arg(justify)?))
 }
 
 /// `layout_split(rect, axis, tracks, gap=0, justify="flex-start")`: lay

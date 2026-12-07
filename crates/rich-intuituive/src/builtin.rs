@@ -224,9 +224,9 @@ impl Collapse {
             (Some(name), _, _) => cx.style(name, ""),
             (None, Some(style), _) if !style.is_null() => style,
             (None, _, Some(look)) => look.2,
-            _ => cx.theme().border(false),
+            _ => cx.theme().border_style(false),
         };
-        let lit_style = cx.theme().border(true);
+        let lit_style = cx.theme().border_style(true);
         let origin = (cx.rect.x, cx.rect.y);
         let local = |rect: Rect| {
             Rect::new(
@@ -1064,7 +1064,7 @@ impl Panel {
         let mut style = match (&self.code.border_style, sheet) {
             (Some(name), _) if !focused => cx.style(name, ""),
             (None, Some(style)) if !focused && !style.is_null() => style.clone(),
-            _ => cx.theme().border(focused),
+            _ => cx.theme().border_style(focused),
         };
         if self.invalid {
             style = style.combine(&cx.theme().error_style("border.error"));

@@ -421,7 +421,7 @@ pub(crate) fn draw(
         let rect = Rect::new(x, y, w, h);
         match &note.notice {
             None => {
-                let style = theme.border(false);
+                let style = theme.border_style(false);
                 let lines = crate::node::border("", &style, &style, rect);
                 screen.write_lines(rect, &lines);
                 let mut options = console.options().update_width(rect.width as usize - 4);

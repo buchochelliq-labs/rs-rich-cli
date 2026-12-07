@@ -50,10 +50,7 @@ fn row_of(rows: &[String], needle: &str) -> Option<usize> {
 /// The widths `blocks` get in `width` cells with `gap` between them.
 fn widths(blocks: &[Block], width: u16, gap: u16) -> Vec<u16> {
     let tracks: Vec<_> = blocks.iter().map(|b| b.track()).collect();
-    let flow = StackLayout {
-        gap,
-        ..StackLayout::default()
-    };
+    let flow = StackLayout::default().gap(gap);
     split(Rect::new(0, 0, width, 3), Axis::Horizontal, &tracks, flow)
         .iter()
         .map(|r| r.width)

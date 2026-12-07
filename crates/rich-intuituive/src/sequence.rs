@@ -250,7 +250,7 @@ pub(crate) fn draw_which_key(
     let height = (rows as u16).saturating_add(2);
     let offset = Offset::new(0, -1, width, height);
     let rect = place(console, None, area, Origin::BottomCenter, offset);
-    let border = theme.border(false);
+    let border = theme.border_style(false);
     let lines = crate::node::border("", &border, &border, rect);
     screen.write_lines(rect, &lines);
     let own = |name: &str| {

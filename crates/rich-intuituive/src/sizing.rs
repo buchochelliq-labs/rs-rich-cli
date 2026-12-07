@@ -183,14 +183,64 @@ pub enum AlignContent {
 /// and wrapping. [`MeasureCx::stack_flow`](crate::widget::MeasureCx::stack_flow)
 /// takes one.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct StackLayout {
+    /// Cells between two children.
     pub gap: u16,
+    /// Where each child sits across the axis.
     pub align_items: Align,
+    /// Where the children sit along the axis when they leave room.
     pub justify: Justify,
+    /// Children that do not fit go on to another line.
     pub wrap: bool,
+    /// Where the lines of a wrapped stack sit across the axis.
     pub align_content: AlignContent,
     /// How the lengths are solved (`Solver::Native` by default).
     pub solver: crate::solver::Solver,
+}
+
+impl StackLayout {
+    /// This layout with `cells` between two children.
+    #[must_use]
+    pub fn gap(mut self, cells: u16) -> StackLayout {
+        self.gap = cells;
+        self
+    }
+
+    /// This layout aligning each child across the axis by `align`.
+    #[must_use]
+    pub fn align_items(mut self, align: Align) -> StackLayout {
+        self.align_items = align;
+        self
+    }
+
+    /// This layout placing the children along the axis by `justify`.
+    #[must_use]
+    pub fn justify(mut self, justify: Justify) -> StackLayout {
+        self.justify = justify;
+        self
+    }
+
+    /// This layout wrapping its children onto more lines, or not.
+    #[must_use]
+    pub fn wrap(mut self, on: bool) -> StackLayout {
+        self.wrap = on;
+        self
+    }
+
+    /// This layout placing a wrapped stack's lines by `align`.
+    #[must_use]
+    pub fn align_content(mut self, align: AlignContent) -> StackLayout {
+        self.align_content = align;
+        self
+    }
+
+    /// This layout solving its lengths with `solver`.
+    #[must_use]
+    pub fn solver(mut self, solver: crate::solver::Solver) -> StackLayout {
+        self.solver = solver;
+        self
+    }
 }
 
 /// One track to lay out with [`split`]: a [`Size`] and its clamps, as a

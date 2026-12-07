@@ -308,8 +308,11 @@ impl Ctx {
 /// style (the theme's `popup.title` by default).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct ConfirmOptions {
+    /// The box's width.
     pub width: Size,
+    /// The box's height.
     pub height: Size,
     /// A style or theme style name for the title.
     pub title_style: Option<String>,
@@ -335,6 +338,18 @@ impl ConfirmOptions {
     /// screen, or the content's.
     pub fn size(mut self, width: Size, height: Size) -> ConfirmOptions {
         (self.width, self.height) = (width, height);
+        self
+    }
+
+    /// The box's width alone.
+    pub fn width(mut self, width: Size) -> ConfirmOptions {
+        self.width = width;
+        self
+    }
+
+    /// The box's height alone.
+    pub fn height(mut self, height: Size) -> ConfirmOptions {
+        self.height = height;
         self
     }
 
@@ -472,6 +487,7 @@ impl PromptOptions {
 /// The size and title style of a [`pick_with`](Ctx::pick_with) menu.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct PickOptions {
     /// Where it goes from its origin and its size; `None` sizes it to the
     /// items and the title.

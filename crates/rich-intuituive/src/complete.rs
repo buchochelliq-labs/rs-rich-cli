@@ -19,6 +19,7 @@ use crate::text_area::TextArea;
 /// `replace` of what is typed (usually the word before the caret), with a
 /// `detail` shown beside it in the pop-up (a type, a description).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Completion {
     pub replace: Range<usize>,
     pub text: String,

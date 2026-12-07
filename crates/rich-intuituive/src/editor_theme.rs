@@ -87,6 +87,48 @@ impl EditorTheme {
         EditorTheme::default()
     }
 
+    /// This theme drawing the text and the empty rows in `style`.
+    #[must_use]
+    pub fn base(mut self, style: Style) -> EditorTheme {
+        self.base = Some(style);
+        self
+    }
+
+    /// This theme drawing the line numbers in `style`.
+    #[must_use]
+    pub fn gutter(mut self, style: Style) -> EditorTheme {
+        self.gutter = Some(style);
+        self
+    }
+
+    /// This theme drawing the caret in `style`.
+    #[must_use]
+    pub fn cursor(mut self, style: Style) -> EditorTheme {
+        self.cursor = Some(style);
+        self
+    }
+
+    /// This theme drawing the caret's line in `style`.
+    #[must_use]
+    pub fn cursor_line(mut self, style: Style) -> EditorTheme {
+        self.cursor_line = Some(style);
+        self
+    }
+
+    /// This theme drawing the selection in `style`.
+    #[must_use]
+    pub fn selection(mut self, style: Style) -> EditorTheme {
+        self.selection = Some(style);
+        self
+    }
+
+    /// This theme drawing the bracket at the caret and its match in `style`.
+    #[must_use]
+    pub fn bracket(mut self, style: Style) -> EditorTheme {
+        self.bracket = Some(style);
+        self
+    }
+
     /// The presets' names, for a picker.
     pub fn names() -> &'static [&'static str] {
         &["monokai", "dracula", "vscode_dark", "github_light"]

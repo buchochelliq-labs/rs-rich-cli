@@ -18,6 +18,7 @@ use crate::reactive::{Signal, signal};
 /// How [`stepped_worker_with`] paces its worker.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[must_use = "builder methods return a new value; it does nothing until it is used"]
+#[non_exhaustive]
 pub struct Lockstep {
     /// One tick of the app's clock.
     pub period: Duration,

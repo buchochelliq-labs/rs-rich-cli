@@ -25,6 +25,7 @@ const EVERY: Duration = Duration::from_millis(50);
 
 /// The state of a [`finder_of`]: what is typed, what the stream has given
 /// so far, and whether it is still going.
+#[non_exhaustive]
 pub struct Finder<T: 'static> {
     pub query: Signal<String>,
     /// The items found, in the order found.

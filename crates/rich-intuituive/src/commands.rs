@@ -47,6 +47,7 @@ type Run = Arc<dyn Fn(&mut Ctx) + Send + Sync>;
 /// assert!(Hit::new("open", "Open a file", |_| {}).matching("xyz").is_none());
 /// ```
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct Hit {
     pub id: String,
     pub label: String,

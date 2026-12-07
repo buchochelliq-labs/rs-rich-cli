@@ -206,6 +206,7 @@ pub type CellOrder = Arc<dyn Fn(&str, &str) -> Ordering + Send + Sync>;
 /// is off by default.
 #[derive(Clone, Default)]
 #[must_use = "builder methods return a new value; it does nothing until it is used"]
+#[non_exhaustive]
 pub struct ViewQuery {
     pub keep: Option<RowTest>,
     pub sort: Option<(usize, Order)>,

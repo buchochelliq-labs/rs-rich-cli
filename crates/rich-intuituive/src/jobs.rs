@@ -75,6 +75,7 @@ pub enum JobState {
 
 /// A job in a [`Jobs`] list.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Job<P> {
     pub id: u64,
     /// What it does: `Copy 3 items to docs`.
@@ -120,6 +121,7 @@ impl<P> Job<P> {
 
 /// What a process run by [`Jobs::run_process`] printed, and how it ended.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ProcessOutput {
     /// Its exit code (`None` when a signal ended it).
     pub code: Option<i32>,

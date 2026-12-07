@@ -58,6 +58,7 @@ pub use crate::tree_table::{ShownRow, TreeRow, TreeTableOptions, tree_table, tre
 /// it.
 #[derive(Clone, Debug, PartialEq)]
 #[must_use = "builder methods return a new value; it does nothing until it is used"]
+#[non_exhaustive]
 pub struct Column {
     pub title: String,
     pub size: Size,
@@ -303,6 +304,7 @@ type RowStyle = Box<dyn Fn(usize) -> Option<String>>;
 /// What a [`table_with`] adds to a [`table`]. Every field is off by default.
 #[derive(Default)]
 #[must_use = "options do nothing until they are passed to what takes them"]
+#[non_exhaustive]
 pub struct TableOptions {
     /// The column and order rows are sorted by, which a click on a header
     /// (or `s`) sets and the header shows with an arrow. The rows closure

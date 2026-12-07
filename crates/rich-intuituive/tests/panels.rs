@@ -196,11 +196,11 @@ fn the_focus_still_recolours_the_border() {
                 .title_align(Align::Center),
         ])
     })
-    .theme(Theme {
-        border: style("blue"),
-        border_focused: style("red"),
-        ..Theme::default()
-    });
+    .theme(
+        Theme::default()
+            .border(style("blue"))
+            .border_focused(style("red")),
+    );
     let mut driver = shown(app, 16, 6);
     // The first has the focus: red, thick; the other blue.
     assert_eq!(style_at(&driver, 0, 0), Some(style("red")));

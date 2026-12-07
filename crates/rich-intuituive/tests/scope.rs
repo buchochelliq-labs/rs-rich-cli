@@ -825,13 +825,8 @@ fn an_audio_input_that_cannot_open_fails_before_the_app() {
 #[cfg(feature = "audio")]
 #[test]
 fn audio_list_prints_as_scope_tuis() {
-    let device = audio::Device {
-        id: "hw:CARD=PCH,DEV=0".into(),
-        name: "HDA Intel PCH, ALC892 Analog".into(),
-        default: false,
-        host: audio::Host::Default,
-    };
-    let config = |channels, buffer| audio::DeviceConfig {
+    let device = "hw:CARD=PCH,DEV=0".to_string();
+    let config = |channels, buffer| Listed {
         channels,
         min_rate: 8000,
         max_rate: 192000,

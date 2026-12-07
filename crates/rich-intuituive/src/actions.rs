@@ -25,6 +25,7 @@ use crate::reactive::untracked;
 /// it says (`label`), the keys shown as its shortcut, and why it cannot
 /// run now, when it cannot.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Action {
     pub id: String,
     pub label: String,

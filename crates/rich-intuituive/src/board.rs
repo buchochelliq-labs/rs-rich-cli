@@ -18,6 +18,7 @@ const MIN_COLUMN: u16 = 18;
 /// now sits at index `to.1` of column `to.0` (in the same column, those
 /// between shift a place towards where it was).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct BoardMove {
     pub from: (usize, usize),
     pub to: (usize, usize),
