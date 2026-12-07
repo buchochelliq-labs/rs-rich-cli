@@ -32,6 +32,10 @@ bounds are in `fuzz/src/lib.rs`.
 | `csv` | rs-rich-data | the sniffer, `CsvReader::read` and `source` (CSV and TSV), then type inference |
 | `jsonl` | rs-rich-data | `jsonl::read` and `jsonl::source`, then type inference |
 | `stylesheet` | rs-rich-intuituive | `Stylesheet::parse` |
+| `intuituive_query` | rs-rich-intuituive | `query::parse` with a grammar of every field kind, then the query matched against a record |
+| `intuituive_keymap` | rs-rich-intuituive | a keymap file, as `App::keymap_file` reads it, through `__private` |
+| `intuituive_tar` | rs-rich-intuituive | a tar stream, plain or gzipped (the first byte picks), listed as a preview lists one (bounded), through `__private` |
+| `intuituive_trash` | rs-rich-intuituive | a `.trashinfo` file, as the trash reads it, through `__private` |
 | `vt` | rs-rich-record | the VT emulator (`Terminal::process`, in chunks, at a size a tape may ask for), then its screen view (text, each row's cells, the cursor and modes) and snapshot |
 | `tape` | rs-rich-record | the tape parser, then each `Mask` applied to, and each `Wait` pattern matched against, the input's text (a pattern past its backtracking limit is an error) |
 | `web_input` | rs-rich-web | the input decoder (`input::decode`) |

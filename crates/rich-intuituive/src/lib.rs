@@ -106,6 +106,154 @@
 //! Noctiluca and Cornacai name this crate's types, so a major here is a
 //! major of each. `tests/dependencies.rs` pins the list and checks the API
 //! snapshot for private crates.
+//!
+//! # What is promised
+//!
+//! For 1.x:
+//!
+//! - **The reactive model**, below.
+//! - **What a widget does**: its keys and keymap ids (each built-in id is
+//!   pinned in `tests/golden/keymap_ids.txt`; an id leaves only in a
+//!   major, and a default binding only gains keys in a minor), its outputs
+//!   (the values [`Ctx::quit_with`] ends with, the signals it writes, its
+//!   callbacks), its accessibility role, name and state ([`a11y`]), and the
+//!   node kind names ([`widget::Widget::name`]: `label`, `table`, `panel`,
+//!   …) that stylesheets select by.
+//! - **Layout arithmetic**: what [`Size`], the alignments and
+//!   [`Solver::Native`] give, as documented.
+//! - **The formats it reads**: stylesheets (`docs/formats/stylesheet.md`,
+//!   where what a newer minor adds is skipped with a warning), keymap and
+//!   theme files, the [`query`] language, the [`state`] files and the log
+//!   console's lines (`docs/formats/intuituive.md`), and the environment
+//!   variables below.
+//!
+//! **What widgets look like is not promised.** The cells a built-in draws
+//! (glyphs, colours, hint text, spacing), and what the accessible text and
+//! linear modes draw, may change in any minor; they are deterministic
+//! within a version. A snapshot test ([`testing`]) may need re-blessing on
+//! a minor, and such a minor says so in its CHANGELOG. Assert on outcomes
+//! (signals, [`Ctx::quit_with`] values, a row's text) where you can.
+//!
+//! **Performance is not a SemVer promise.** CI gates it
+//! (`tests/versus_ratatui.rs`: no slower than ratatui on a tick or a
+//! selection move, within 1.5× on a log append, never more bytes;
+//! `tests/paint_bench.rs`: the `best` paint strategy within 5% of the best
+//! fixed one), and a regression past those bars is a bug fixed in a
+//! patch. [`FrameStats`] and [`screen::PaintStats`] are informational.
+//!
+//! # The reactive model
+//!
+//! - [`Signal`] and [`Memo`] are `Copy` handles, equal when they are the
+//!   same signal.
+//! - A read while a node draws or lays out, or while a memo computes,
+//!   subscribes the reader; subscriptions are recorded again on every
+//!   draw, so a branch that stops reading a value stops depending on it.
+//!   [`Signal::with_untracked`] and [`Signal::get_untracked`] subscribe
+//!   nobody.
+//! - Writes inside [`Signal::update`] (and the updates nested in it) are
+//!   seen by readers once the outermost update ends.
+//! - A memo notifies its readers only when its value changes (by
+//!   `PartialEq`).
+//! - [`watch`] and [`on_write`] callbacks run between frames, on the app's
+//!   thread.
+//! - [`Proxy::run`] and [`Proxy::run_with`] run a closure on the app's
+//!   thread, between frames, and return `false` once the app has ended.
+//! - Signals live on their app's thread. A handle may travel inside a
+//!   [`Proxy`] closure; read or written on any other thread it panics,
+//!   with a message that says so (handles of different apps never name
+//!   the same value).
+//! - [`signal()`] and [`memo()`] outside an app panic with a message; so
+//!   does a write while a memo computes; writing a signal inside its own
+//!   [`Signal::with`] is not allowed (a panic).
+//!
+//! Not promised: how many times, or in what order, nodes draw; when a
+//! watch runs relative to another within a frame; the heuristic that stops
+//! a node that keeps writing what it reads from redrawing itself; and the
+//! inspector's trace. Tests count on the screen, not on redraws.
+//!
+//! # Environment
+//!
+//! The names and the values listed hold for 1.x; new values may be added;
+//! a value not listed is ignored. The full table is in
+//! `docs/formats/intuituive.md`.
+//!
+//! | variable | values |
+//! |---|---|
+//! | `INTUITUIVE_INSPECT` | set and not `0`: the inspector opens |
+//! | `INTUITUIVE_CONSOLE` | `1` or a socket's path: the log console (`tracing`) |
+//! | `INTUITUIVE_ACCESSIBLE`, `RICH_A11Y` | the accessible modes ([`a11y`]) |
+//! | `RICH_ANIMATION` | animation on or off |
+//! | `RICH_PAINT_STRATEGY` | the painter's strategy (rs-rich-ext's) |
+//! | `RICH_RECORD_AUDIO` | played sound written for a recorder (`audio`) |
+//! | `RICH_NERD_FONT`, `NERD_FONT` | icons on or off (`files`) |
+//! | `UPDATE_SNAPSHOTS` | snapshot assertions write their files ([`testing`]) |
+//! | `VISUAL`, `EDITOR`, `OPENER` | the editor and the opener ([`open`]) |
+//! | `TMUX` | no terminal scrolling |
+//! | `XDG_STATE_HOME`, `XDG_DATA_HOME`, `HOME`, `LOCALAPPDATA`, `USERPROFILE`, `WINDIR` | where state, the trash and fonts are |
+//!
+//! # Limits
+//!
+//! | what | bound |
+//! |---|---|
+//! | a stylesheet | rules nested 32 deep; nesting and variables expand to at most 4× its length (64 KiB for a shorter one) |
+//! | a query ([`query::parse`]) | [`query::MAX_QUERY_LEN`] (64 KiB), nested [`query::MAX_NESTING`] (64) deep |
+//! | a [`log::Log`] | its capacity; a `TracingFeed` keeps 1,024 events |
+//! | a frecency store, a history | `keep` and `max_age`; `limit` |
+//! | a WAV file (`wav`) | `audio::MAX_WAV_CHANNELS` (32) channels, buffers of `audio::MAX_WAV_BUFFER` frames |
+//! | a directory listing (`files`) | `files::listing::MAX_DIR_ENTRIES` (100,000), the rest counted |
+//! | a file preview (`files`) | 256 KiB of a file, `max_lines` lines, `hex_bytes` bytes; an archive's first 1,000 entries or 64 MiB |
+//! | an external previewer (`files`) | `files::MAX_PREVIEWER_OUTPUT` (16 MiB) of output |
+//! | an archive (`archive`) | `MAX_ENTRIES` (1,000,000) entries listed; extraction `MAX_EXTRACT_BYTES` (4 GiB) and `MAX_ENTRIES` unless `ExtractOptions` say otherwise; an extended tar header `MAX_EXTENDED_HEADER` (1 MiB) |
+//!
+//! Work an app starts ([`spawn`], a preview, a git status) runs on a
+//! thread of its own; thread reuse may come in a minor.
+//!
+//! # Input from outside
+//!
+//! What holds for text and files from outside (names, file contents,
+//! pasted queries, stylesheets and keymaps an app loads):
+//!
+//! - every painted frame shows terminal controls and invisible format
+//!   characters (bidirectional controls, zero-width characters) as
+//!   visible stand-ins, so a name can neither drive the terminal nor pass
+//!   for another; markup in a name is escaped by the widgets that show
+//!   names;
+//! - the parsers above are bounded, never panic on what they read, and
+//!   have fuzz targets (`fuzz/`: `stylesheet`, `intuituive_query`,
+//!   `intuituive_keymap`, `intuituive_tar`, `intuituive_trash`);
+//! - [`state`] takes plain file names only;
+//! - the `files` components' handling of the disk (special files,
+//!   archives, a mount's trash, external previewers, shell commands, git)
+//!   is in the `files` module's "Input from the disk";
+//! - temporary files ([`Ctx::edit_text`]'s, the previewers') go in a
+//!   directory of this process's own, made new with a name no one can
+//!   guess (mode 0700 on Unix), and are removed on SIGTERM, SIGHUP and
+//!   SIGQUIT too.
+//!
+//! # Terminal
+//!
+//! An app runs on rs-rich-interact's [`Session`](interact::Session), and
+//! its written restoration guarantee covers raw mode, the alternate
+//! screen, the mouse reporting intuiTUIve turns on (motion included),
+//! paste, the keyboard flags, the cursor and its shape, and synchronized
+//! output, on a normal finish, a panic, a terminating signal and a
+//! suspend. intuiTUIve adds, through
+//! [`set_restore_sequence`](rich_interact::set_restore_sequence): an app
+//! with [graphics](App::graphics) has its Kitty images deleted on those
+//! ways out too (Sixel and iTerm2 images are cells, which the alternate
+//! screen takes away). Lines queued with [`Ctx::print_above`] and an
+//! inline region's cursor are put right on a normal finish or a suspend
+//! only.
+//!
+//! # Accessibility
+//!
+//! Promised: each built-in widget's role, accessible name and state
+//! ([`a11y::Role`], [`widget::Widget`]'s `role`, `access_text`,
+//! `access_state` and `access_value`), and the accepted values of
+//! `INTUITUIVE_ACCESSIBLE` and `RICH_A11Y`. Not promised: what the
+//! accessible text and linear modes draw. An rs-rich-interact component
+//! hosted in a [`component`] node follows rs-rich-interact's own
+//! accessibility promises.
 
 // A builder method that returns `Self` is `#[must_use]`: dropping its
 // result drops the value (CONTRIBUTING.md, "API conventions").
@@ -358,6 +506,31 @@ pub use viz::{
 pub use watch::{
     ChangeKind, PathChange, PathEvent, PathWatch, WatchOptions, watch_path, watch_path_with,
 };
+
+/// The crate's insides, for its fuzz targets (`fuzz/`). Outside SemVer:
+/// any of it may change or go in any release.
+#[doc(hidden)]
+pub mod __private {
+    /// Read a keymap file's text as [`App::keymap_file`](crate::App::keymap_file) does: how many
+    /// pairs, or why not.
+    pub fn keymap_file(text: &str) -> Result<usize, String> {
+        crate::app::parse_keys_file(text).map(|pairs| pairs.len())
+    }
+
+    /// A `.trashinfo` file's `Path` and `DeletionDate`, as the trash reads
+    /// them.
+    #[cfg(feature = "files")]
+    pub fn trash_info(text: &str) -> Option<(std::path::PathBuf, String)> {
+        crate::files::trash::parse_info(text)
+    }
+
+    /// The entries of a tar stream, as a preview lists them (bounded):
+    /// how many, and whether all.
+    #[cfg(feature = "archive")]
+    pub fn tar_entries(data: &[u8], gzipped: bool) -> std::io::Result<(usize, bool)> {
+        crate::files::archive::tar_listing(data, gzipped)
+    }
+}
 
 /// Everything an app usually needs.
 pub mod prelude {

@@ -316,7 +316,7 @@ fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
 }
 
 /// The `Path` and `DeletionDate` of a `.trashinfo` file.
-fn parse_info(text: &str) -> Option<(PathBuf, String)> {
+pub(crate) fn parse_info(text: &str) -> Option<(PathBuf, String)> {
     let mut lines = text.lines().map(str::trim);
     lines.by_ref().find(|l| *l == "[Trash Info]")?;
     let (mut path, mut deleted) = (None, String::new());

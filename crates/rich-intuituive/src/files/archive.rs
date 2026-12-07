@@ -636,6 +636,17 @@ fn tar_entries(reader: impl Read, max_entries: usize, max_bytes: u64) -> io::Res
     })
 }
 
+/// A tar (or gzipped tar) stream's entries, bounded as a preview's are:
+/// how many, and whether all. For the fuzz targets.
+pub(crate) fn tar_listing(data: &[u8], gzipped: bool) -> io::Result<(usize, bool)> {
+    let listing = if gzipped {
+        tar_entries(flate2::read::GzDecoder::new(data), 1000, 64 << 20)?
+    } else {
+        tar_entries(data, 1000, 64 << 20)?
+    };
+    Ok((listing.entries.len(), listing.complete))
+}
+
 /// A reader that ends with an error once `left` bytes have been read.
 struct Counted<R> {
     inner: R,

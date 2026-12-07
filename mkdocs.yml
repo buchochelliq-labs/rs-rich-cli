@@ -191,6 +191,7 @@ nav:
       - Nodes and layout: guide/intuituive/layout.md
       - Panels, themes and stylesheets: guide/intuituive/panels.md
       - The stylesheet language: formats/stylesheet.md
+      - Keymaps, themes, queries and state files: formats/intuituive.md
       - State, keys and the mouse: guide/intuituive/input.md
       - Inputs, text and dates: guide/intuituive/components.md
       - "Editing text: keys, search and presets": guide/intuituive/text-editing.md

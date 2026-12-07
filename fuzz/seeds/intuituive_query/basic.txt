@@ -1,0 +1,1 @@
+proj:home +next cpu > 5 and not (done:yes or "timed out")
