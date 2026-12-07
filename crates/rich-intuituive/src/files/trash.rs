@@ -291,26 +291,33 @@ fn plain_absolute(path: &Path) -> bool {
             .any(|part| matches!(part, std::path::Component::ParentDir))
 }
 
-/// Move `from` to `to`, never replacing what is at `to`: on Linux the
-/// rename itself refuses (`RENAME_NOREPLACE`); elsewhere `to` was checked
-/// just before.
+/// Move `from` to `to`, never replacing what is at `to`: on Linux and
+/// Apple systems the rename itself refuses (`RENAME_NOREPLACE`,
+/// `RENAME_EXCL`); elsewhere, or on a file system without the flag, `to`
+/// is checked just before the rename.
 fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
-    #[cfg(any(target_os = "linux", target_os = "android"))]
+    let exists = || {
+        io::Error::new(
+            io::ErrorKind::AlreadyExists,
+            format!("{} exists already", to.display()),
+        )
+    };
+    #[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
     {
         use rustix::fs::{CWD, RenameFlags, renameat_with};
         match renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE) {
             Ok(()) => return Ok(()),
-            Err(rustix::io::Errno::EXIST) => {
-                return Err(io::Error::new(
-                    io::ErrorKind::AlreadyExists,
-                    format!("{} exists already", to.display()),
-                ));
-            }
-            // A file system without the flag: the plain rename, after
-            // the check above.
-            Err(rustix::io::Errno::INVAL | rustix::io::Errno::NOSYS) => {}
+            Err(rustix::io::Errno::EXIST) => return Err(exists()),
+            // A file system or system without the flag: the plain rename,
+            // after the check below.
+            Err(
+                rustix::io::Errno::INVAL | rustix::io::Errno::NOSYS | rustix::io::Errno::NOTSUP,
+            ) => {}
             Err(errno) => return Err(errno.into()),
         }
+    }
+    if to.symlink_metadata().is_ok() {
+        return Err(exists());
     }
     std::fs::rename(from, to)
 }
