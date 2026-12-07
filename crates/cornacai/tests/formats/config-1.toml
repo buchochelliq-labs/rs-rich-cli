@@ -1,0 +1,14 @@
+# A configuration as Cornacai 0.1 reads it: every key, no warning.
+agent = ["claude-agent-acp"]
+shell = ["bash", "-l"]
+
+[capabilities]
+read = true
+write = true
+terminal = false
+
+[terminal]
+pty = true
+
+[turn]
+cancel_grace = 2.5

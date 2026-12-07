@@ -21,8 +21,9 @@ cornacai --agent "gemini --experimental-acp"
   `resource_link`.
 - **What the agent asks is shown before it happens:** permission prompts
   with one button per option; every write reviewed as a diff, hunk by
-  hunk; every command asked about. Reads and writes are kept inside the
-  workspace.
+  hunk; every command asked about, its environment shown; every read
+  shown, and secret-looking ones asked about. Reads and writes are kept
+  inside the workspace, and keys typed as a prompt opens do not answer it.
 - **Sessions reopen** (Ctrl+O, `--resume ID`) with `session/load` when
   the agent offers it, from a store of the sessions opened.
 - **Sign-in** with the agent's own methods when it asks, then the request
@@ -35,9 +36,14 @@ cornacai --agent "gemini --experimental-acp"
   With `--pty`, the agent's commands run on a terminal of their own too.
 - **Agents from the marketplace:** `rich plugin install` records an
   `agent` listing's command, and Cornacai offers it.
-- **Agent text is untrusted:** control sequences are neutralised and
-  hidden characters revealed.
+- **Agent text is untrusted:** control sequences are neutralised, hidden
+  characters revealed, and links show where they go.
+- **Private:** no network connection of its own, no telemetry, no
+  conversation on disk.
 
+It is a binary first; the small library (`cornacai::{app, Options,
+Launch, Handle}`) is described in the guide's
+[As a library](https://buchochelliq-labs.github.io/rs-rich-cli/guide/cornacai/#as-a-library).
 The user guide is
 [Cornacai](https://buchochelliq-labs.github.io/rs-rich-cli/guide/cornacai/)
 on the docs site, and the design is

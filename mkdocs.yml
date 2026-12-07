@@ -236,6 +236,8 @@ nav:
   - Cornacai:
       - guide/cornacai.md
       - ACP transcripts: formats/acp-transcript.md
+      - config.toml: formats/cornacai-config.md
+      - sessions.jsonl: formats/cornacai-sessions.md
   - Gallery: gallery.md
   - Terminal recordings:
       - recordings.md
