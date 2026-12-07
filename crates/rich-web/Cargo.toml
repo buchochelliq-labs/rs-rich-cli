@@ -129,4 +129,4 @@ sha2 = "0.11"
 # The serve example and the DOM test host rs-rich-interact's `Input`, which
 # intuiTUIve's curated `interact` module leaves out.
 [dev-dependencies]
-rich-interact = { workspace = true, default-features = false }
+rich-interact = { package = "rs-rich-interact", path = "../rich-interact", default-features = false }
