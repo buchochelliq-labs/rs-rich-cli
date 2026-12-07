@@ -11,7 +11,9 @@
 //! - A terminal command is asked about, then runs on [`AgentTerminals`]
 //!   (pipes, or a PTY when the setting is on); its output, as the agent
 //!   reads it, is shown in its tool call.
-//! - Reads are answered inside the workspace, without asking.
+//! - Reads are answered inside the workspace, and each is noted in the
+//!   session; a file whose name usually holds secrets (`.env`, `.ssh/`,
+//!   `*.pem`, …) is read only if the user says so.
 //! - When the agent goes, the app is told why (its exit status and last
 //!   words), and its commands are ended.
 //!
@@ -40,7 +42,7 @@ use crate::terminals::AgentTerminals;
 
 /// What the user decided about a write.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Review {
+pub(crate) enum Review {
     /// Write this text: the new text, or the hunks accepted of it.
     Write {
         /// The text to write.
@@ -194,10 +196,32 @@ impl rich_acp::Client for Bridge {
 
     fn read_text_file(
         &self,
-        _cx: &RequestContext,
+        cx: &RequestContext,
         request: ReadTextFileRequest,
     ) -> Result<ReadTextFileResponse, RpcError> {
-        fs::read_text_file(&self.workspace, &request, &fs::FsOptions::default())
+        let path = self.workspace.check(&request.path)?;
+        if looks_secret(&path, self.workspace.cwd()) {
+            let (tx, rx) = mpsc::channel();
+            let (ui, session, shown) = (self.ui, request.session_id.clone(), path.clone());
+            let asking = cx.id().to_string();
+            let asked = self.ask(move |cx, generation| {
+                ui.ask_read(cx, generation, asking, &session, &shown, tx)
+            });
+            if !asked || !self.answer(cx, &rx).unwrap_or(false) {
+                self.notice(
+                    &request.session_id,
+                    format!(
+                        "[yellow]Refused[/] the read of {}",
+                        markup(&display(&path, self.workspace.cwd()))
+                    ),
+                );
+                return Err(refused("the read"));
+            }
+        }
+        let read = fs::read_text_file(&self.workspace, &request, &fs::FsOptions::default())?;
+        let (ui, session, bytes) = (self.ui, request.session_id.clone(), read.content.len());
+        self.run(move || ui.note_read(&session, &path, bytes));
+        Ok(read)
     }
 
     fn write_text_file(
@@ -211,6 +235,20 @@ impl rich_acp::Client for Bridge {
         let old = match fs::read_text_file(&self.workspace, &reading, &fs::FsOptions::default()) {
             Ok(read) => Some(read.content),
             Err(e) if e.code == RpcError::RESOURCE_NOT_FOUND => None,
+            Err(_) if !is_text(&path) => {
+                let shown = markup(&display(&request.path, self.workspace.cwd()));
+                self.notice(
+                    &request.session_id,
+                    format!(
+                        "[yellow]Not written:[/] {shown} is not a text file (it is not UTF-8), \
+                         and Cornacai writes text files only."
+                    ),
+                );
+                return Err(RpcError::new(
+                    RpcError::INVALID_PARAMS,
+                    "The file is not a text file (not UTF-8): it can only be written as text.",
+                ));
+            }
             Err(e) => return Err(e),
         };
         // What the review is made against: the write happens only if the
@@ -221,6 +259,7 @@ impl rich_acp::Client for Bridge {
         let shown = request.clone();
         let executes = controls_execution(&path);
         let asking = cx.id().to_string();
+        let written = path.clone();
         if !self.ask(move |cx, generation| {
             ui.review_write(
                 cx,
@@ -228,6 +267,7 @@ impl rich_acp::Client for Bridge {
                 asking,
                 &shown.session_id,
                 &shown.path,
+                &written,
                 old,
                 shown.content,
                 executes,
@@ -378,4 +418,148 @@ pub(crate) fn display(path: &Path, cwd: &Path) -> String {
     path.strip_prefix(cwd)
         .map(|p| p.display().to_string())
         .unwrap_or_else(|_| path.display().to_string())
+}
+
+/// What a prompt adds after a path the agent names (console markup): where
+/// a symbolic link on it leads, and whether it is outside the workspace.
+/// Nothing for a plain path inside it.
+pub(crate) fn where_it_is(path: &Path, cwd: &Path) -> String {
+    let path = cwd.join(path);
+    let resolved = resolve(&path);
+    let mut out = String::new();
+    if let Some(target) = resolved.as_deref().filter(|r| *r != path) {
+        out.push_str(&format!(" [b]→[/] {}", markup(&display(target, cwd))));
+    }
+    if !resolved.as_deref().unwrap_or(&path).starts_with(cwd) {
+        out.push_str(" [b yellow](outside the workspace)[/]");
+    }
+    out
+}
+
+/// `path` with its symbolic links resolved, for the part of it that
+/// exists; `None` when nothing of it does.
+fn resolve(path: &Path) -> Option<std::path::PathBuf> {
+    let mut rest = Vec::new();
+    let mut at = path;
+    loop {
+        if let Ok(real) = at.canonicalize() {
+            let mut real = real;
+            real.extend(rest.iter().rev());
+            return Some(real);
+        }
+        rest.push(at.file_name()?.to_owned());
+        at = at.parent()?;
+    }
+}
+
+/// Whether the file at `path` is text: its first 8 KiB are UTF-8 (a
+/// character cut at the end aside).
+fn is_text(path: &Path) -> bool {
+    use std::io::Read;
+    let mut head = Vec::with_capacity(8192);
+    let Ok(file) = std::fs::File::open(path) else {
+        return true;
+    };
+    if file.take(8192).read_to_end(&mut head).is_err() {
+        return true;
+    }
+    match std::str::from_utf8(&head) {
+        Ok(_) => true,
+        Err(e) => e.error_len().is_none(),
+    }
+}
+
+/// Whether `path` names a file that usually holds secrets: `.env` and
+/// `.env.*`, `.netrc`, anything under `.ssh`, `.aws` or `.gnupg`, keys and
+/// certificates (`*.pem`, `*.key`) and SSH keys (`id_*`). Compared in lower
+/// case, below the workspace `cwd`.
+pub(crate) fn looks_secret(path: &Path, cwd: &Path) -> bool {
+    let inside = path.strip_prefix(cwd).unwrap_or(path);
+    let names: Vec<String> = inside
+        .components()
+        .filter_map(|c| match c {
+            std::path::Component::Normal(name) => Some(name.to_string_lossy().to_lowercase()),
+            _ => None,
+        })
+        .collect();
+    let Some(file) = names.last() else {
+        return false;
+    };
+    let dirs = &names[..names.len() - 1];
+    dirs.iter()
+        .any(|d| matches!(d.as_str(), ".ssh" | ".aws" | ".gnupg"))
+        || file == ".env"
+        || file.starts_with(".env.")
+        || file == ".netrc"
+        || file.ends_with(".pem")
+        || file.ends_with(".key")
+        || file.starts_with("id_")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn secret_looking_names_are_known() {
+        let cwd = Path::new("/w");
+        for secret in [
+            "/w/.env",
+            "/w/.env.local",
+            "/w/app/.ENV",
+            "/w/.netrc",
+            "/w/.ssh/config",
+            "/w/.aws/credentials",
+            "/w/.gnupg/pubring.kbx",
+            "/w/certs/server.pem",
+            "/w/tls.key",
+            "/w/id_ed25519",
+        ] {
+            assert!(looks_secret(Path::new(secret), cwd), "{secret}");
+        }
+        for plain in [
+            "/w/src/main.rs",
+            "/w/environment.md",
+            "/w/keys.rs",
+            "/w/.envrc",
+        ] {
+            assert!(!looks_secret(Path::new(plain), cwd), "{plain}");
+        }
+        // The workspace's own name does not count.
+        assert!(!looks_secret(
+            Path::new("/home/me/.ssh/x/notes.md"),
+            Path::new("/home/me/.ssh/x")
+        ));
+    }
+
+    #[test]
+    fn a_path_says_where_it_is() {
+        let dir = std::env::temp_dir().join(format!("cornacai-where-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("w")).unwrap();
+        let cwd = dir.join("w").canonicalize().unwrap();
+        assert_eq!(where_it_is(&cwd.join("new.txt"), &cwd), "");
+        let outside = cwd.parent().unwrap().join("other.txt");
+        assert!(where_it_is(&outside, &cwd).contains("outside the workspace"));
+        #[cfg(unix)]
+        {
+            std::fs::write(dir.join("target.txt"), "x").unwrap();
+            std::os::unix::fs::symlink(dir.join("target.txt"), cwd.join("link.txt")).unwrap();
+            let said = where_it_is(&cwd.join("link.txt"), &cwd);
+            assert!(said.contains("→") && said.contains("target.txt"), "{said}");
+            assert!(said.contains("outside the workspace"), "{said}");
+        }
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_file_that_is_not_utf8_is_not_text() {
+        let dir = std::env::temp_dir().join(format!("cornacai-text-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.bin"), [0x89, b'P', b'N', b'G', 0xff, 0xfe]).unwrap();
+        std::fs::write(dir.join("a.txt"), "héllo").unwrap();
+        assert!(!is_text(&dir.join("a.bin")));
+        assert!(is_text(&dir.join("a.txt")));
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

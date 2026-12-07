@@ -32,19 +32,34 @@ use rich_intuituive::widgets::{
     Decision, DiffOptions, KeyHintsOptions, accepted_text, diff_view_with, key_hints_with, tabs,
 };
 use rich_intuituive::{
-    Driver, Origin, Status, StepState, button, collapsible_with, markdown, scroll_virtual_with,
-    steps, switch,
+    Driver, ModalOptions, Origin, Status, StepState, button, collapsible_with, markdown,
+    scroll_virtual_with, steps, switch,
 };
 
 use crate::ask;
-use crate::bridge::{Bridge, Review, display};
-use crate::clean::{clean, markup, reveal};
+use crate::bridge::{Bridge, Review, display, where_it_is};
+use crate::clean::{clean, markup, reveal, reveal_line};
 use crate::mention::prompt_request;
 use crate::session::{Entry, Queued, Session, Turn};
 use crate::store::{SessionStore, StoredSession, ago, now};
 use crate::terminals::AgentTerminals;
 
 /// How Cornacai reaches its agent.
+///
+/// ```
+/// use std::time::Duration;
+///
+/// use cornacai::Launch;
+/// use rich_acp::replay::Transcript;
+///
+/// let command = Launch::command(["gemini", "--experimental-acp"]);
+/// assert!(matches!(command, Launch::Command(argv) if argv[0] == "gemini"));
+/// let transcript = Transcript::parse(r#"{"client": {"method": "initialize"}}"#).unwrap();
+/// let replay = Launch::replay(transcript, Some(Duration::from_secs(10)));
+/// assert!(matches!(replay, Launch::Replay { .. }));
+/// ```
+#[derive(Debug)]
+#[non_exhaustive]
 pub enum Launch {
     /// Start this command (the program and its arguments) and speak ACP
     /// on its standard input and output.
@@ -52,6 +67,7 @@ pub enum Launch {
     /// Replay a recorded transcript with rs-rich-acp's fake agent: tests,
     /// tapes and demonstrations, with no agent installed. Each step the
     /// client must send waits `timeout` for it, or for ever with `None`.
+    #[non_exhaustive]
     Replay {
         /// The recording.
         transcript: Transcript,
@@ -60,58 +76,129 @@ pub enum Launch {
     },
 }
 
-/// Builds the shell pane, on the app's thread.
-pub type ShellPane = Box<dyn FnOnce() -> TerminalPane>;
+impl Launch {
+    /// Start `argv`'s program with its arguments.
+    pub fn command<I, S>(argv: I) -> Launch
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        Launch::Command(argv.into_iter().map(Into::into).collect())
+    }
 
-/// What [`app`] runs with.
+    /// Replay `transcript` as the agent, each client step waiting
+    /// `timeout` for its turn (`None`: for ever).
+    pub fn replay(transcript: Transcript, timeout: Option<Duration>) -> Launch {
+        Launch::Replay {
+            transcript,
+            timeout,
+        }
+    }
+}
+
+/// Builds the shell pane, on the app's thread.
+type ShellPane = Box<dyn FnOnce() -> TerminalPane>;
+
+/// What [`app`] runs with: the agent, the workspace, what the agent may
+/// ask for, and the shell pane. Built with [`Options::new`] and by-value
+/// setters.
+///
+/// `Options` is not `Send`: it may hold the shell pane's builder, which
+/// runs on the app's thread.
+///
+/// ```
+/// use std::time::Duration;
+///
+/// use cornacai::{Launch, Options};
+///
+/// let options = Options::new(Launch::command(["claude-agent-acp"]), "/home/me/project")
+///     .write_files(false)
+///     .terminals(false)
+///     .cancel_grace(Duration::from_secs(5));
+/// assert!(format!("{options:?}").contains("write: false"));
+/// ```
+#[must_use = "options do nothing until they are passed to `app`"]
 pub struct Options {
-    /// The agent.
-    pub launch: Launch,
-    /// The workspace: the sessions' working directory and the root the
-    /// agent's reads and writes are kept inside.
-    pub cwd: PathBuf,
-    /// Offer `fs/read_text_file` (answered without asking).
-    pub read: bool,
-    /// Offer `fs/write_text_file` (each write reviewed as a diff).
-    pub write: bool,
-    /// Offer `terminal/*` (each command asked about).
-    pub terminal: bool,
-    /// The shell pane, if there is one.
-    pub shell: Option<ShellPane>,
-    /// Run the agent's `terminal/*` commands on a PTY (colour, programs
-    /// that want a terminal), falling back to pipes for a command whose
-    /// PTY cannot be opened. Off: pipes.
-    pub pty: bool,
-    /// Where the sessions opened are kept, so one can be reopened
-    /// (Ctrl+O). `None`: nothing is kept.
-    pub store: Option<SessionStore>,
-    /// Reopen this session (`session/load`) instead of opening a new one,
-    /// when the agent offers it.
-    pub resume: Option<String>,
-    /// The command an agent's `terminal` sign-in methods run with their
-    /// arguments, given the terminal for the user to sign in: the agent's
-    /// launch command by default. `None`: no terminal sign-in is offered,
-    /// and the agent leaves those methods out.
-    pub sign_in_command: Option<Vec<String>>,
-    /// How long after Esc asks the agent to cancel a turn Cornacai says
-    /// the agent has not stopped, and offers to restart it. The turn stays
-    /// open: only the agent's answer ends it.
-    pub cancel_grace: Duration,
-    /// For [`Launch::Replay`]: the recordings a restart (Ctrl+R) replays,
-    /// one per restart, in order. A command is started again as it was.
-    pub replays: Vec<Transcript>,
+    launch: Launch,
+    cwd: PathBuf,
+    read: bool,
+    write: bool,
+    terminal: bool,
+    shell: Option<ShellPane>,
+    pty: bool,
+    store: Option<SessionStore>,
+    resume: Option<String>,
+    sign_in_command: Option<Vec<String>>,
+    cancel_grace: Duration,
+    replays: Vec<Transcript>,
+    notices: Vec<String>,
+}
+
+impl std::fmt::Debug for Options {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Options")
+            .field("launch", &self.launch)
+            .field("cwd", &self.cwd)
+            .field("read", &self.read)
+            .field("write", &self.write)
+            .field("terminal", &self.terminal)
+            .field("shell", &self.shell.is_some())
+            .field("pty", &self.pty)
+            .field("store", &self.store.as_ref().map(SessionStore::path))
+            .field("resume", &self.resume)
+            .field("sign_in_command", &self.sign_in_command)
+            .field("cancel_grace", &self.cancel_grace)
+            .field("replays", &self.replays.len())
+            .finish_non_exhaustive()
+    }
 }
 
 /// [`Options::cancel_grace`] by default.
-pub const CANCEL_GRACE: Duration = Duration::from_secs(10);
+pub(crate) const CANCEL_GRACE: Duration = Duration::from_secs(10);
+
+/// How long a prompt for the agent (a permission, a write, a command, a
+/// sign-in) takes no key after it opens: what was being typed for the
+/// prompt editor when it popped up does not answer it.
+pub const PROMPT_GUARD: Duration = Duration::from_millis(500);
+
+/// The most updates kept for sessions not open yet.
+const MAX_ORPHANS: usize = 1000;
+
+/// The largest text, old or new, a write is reviewed hunk by hunk at;
+/// a larger write is shown as statistics, to accept or reject whole.
+const REVIEW_BYTES: usize = 4 << 20;
+
+/// A prompt for the agent: it takes no key for [`PROMPT_GUARD`], nor
+/// before it is drawn.
+fn guarded() -> ModalOptions {
+    ModalOptions::new().input_guard(PROMPT_GUARD)
+}
+
+/// A prompt's hint row: until the prompt takes keys, that it does not yet;
+/// then `keys`.
+fn hint_row(keys: &str) -> Node {
+    let ready = signal(false);
+    let _ = rich_intuituive::after(PROMPT_GUARD, move |_| ready.set(true));
+    let keys = format!("[dim]{keys}[/]");
+    text(move || {
+        if ready.get() {
+            keys.clone()
+        } else {
+            "[dim]Keys in a moment: what was typed before this opened is not taken.[/]".to_string()
+        }
+    })
+}
 
 /// How long a control call (initialise, sign in, open, reopen, change the
 /// mode) waits for the agent. A prompt is never bounded.
 const CONTROL_WAIT: Duration = Duration::from_secs(120);
 
 impl Options {
-    /// `launch` in `cwd`, reads answered, writes and terminals asking, no
-    /// shell pane.
+    /// `launch` in `cwd`, the workspace: the sessions' working directory
+    /// and the root the agent's reads and writes through Cornacai are kept
+    /// inside. Reads answered (secret-looking files asked about), writes
+    /// reviewed, commands asked about; no shell pane, no session file, a
+    /// 10 s cancel grace.
     pub fn new(launch: Launch, cwd: impl Into<PathBuf>) -> Options {
         let sign_in_command = match &launch {
             Launch::Command(argv) => Some(argv.clone()),
@@ -130,55 +217,80 @@ impl Options {
             resume: None,
             cancel_grace: CANCEL_GRACE,
             replays: Vec::new(),
+            notices: Vec::new(),
         }
     }
 
-    /// Say the agent has not stopped `grace` after a cancel.
-    #[must_use]
+    /// Offer `fs/read_text_file` (default on): reads inside the workspace,
+    /// each shown in the conversation; secret-looking files asked about.
+    pub fn read_files(mut self, on: bool) -> Options {
+        self.read = on;
+        self
+    }
+
+    /// Offer `fs/write_text_file` (default on): each write reviewed as a
+    /// diff, inside the workspace.
+    pub fn write_files(mut self, on: bool) -> Options {
+        self.write = on;
+        self
+    }
+
+    /// Offer `terminal/*` (default on): each command asked about.
+    pub fn terminals(mut self, on: bool) -> Options {
+        self.terminal = on;
+        self
+    }
+
+    /// How long after Esc asks the agent to cancel a turn Cornacai says
+    /// the agent has not stopped, and offers to restart it. The turn stays
+    /// open: only the agent's answer ends it.
     pub fn cancel_grace(mut self, grace: Duration) -> Options {
         self.cancel_grace = grace;
         self
     }
 
-    /// For a replay: what the next restart replays.
-    #[must_use]
+    /// For [`Launch::Replay`]: what the next restart (Ctrl+R) replays, one
+    /// recording per restart, in order. A command is started again as it
+    /// was.
     pub fn then_replay(mut self, transcript: Transcript) -> Options {
         self.replays.push(transcript);
         self
     }
 
-    /// Keep the sessions opened in `store`.
-    #[must_use]
-    pub fn session_store(mut self, store: SessionStore) -> Options {
-        self.store = Some(store);
+    /// Keep the sessions opened in the file at `path` (its format is
+    /// `docs/formats/cornacai-sessions.md`), so one can be reopened
+    /// (Ctrl+O). By default nothing is kept.
+    pub fn session_file(mut self, path: impl Into<PathBuf>) -> Options {
+        self.store = Some(SessionStore::new(path));
         self
     }
 
-    /// Run the agent's `terminal` sign-in methods with `command` (`None`:
-    /// offer none).
-    #[must_use]
+    /// Run the agent's `terminal` sign-in methods with `command` and their
+    /// arguments, given the terminal (`None`: offer none, and the agent
+    /// leaves those methods out). The agent's launch command by default.
     pub fn sign_in_command(mut self, command: Option<Vec<String>>) -> Options {
         self.sign_in_command = command;
         self
     }
 
-    /// Reopen session `id` at the start, instead of opening a new one.
-    #[must_use]
+    /// Reopen session `id` at the start (`session/load`), instead of
+    /// opening a new one, when the agent offers it.
     pub fn resume(mut self, id: impl Into<String>) -> Options {
         self.resume = Some(id.into());
         self
     }
 
-    /// Run the agent's terminal commands on a PTY when `on`.
-    #[must_use]
+    /// Run the agent's `terminal/*` commands on a PTY each (colour,
+    /// programs that want a terminal) when `on`, falling back to pipes for
+    /// a command whose PTY cannot be opened. Off by default: pipes.
     pub fn pty(mut self, on: bool) -> Options {
         self.pty = on;
         self
     }
 
-    /// A shell pane running `command` on a PTY ([`rich_embed::LocalPty`]),
-    /// started in the workspace (`cwd`), as the agent is.
-    #[must_use]
+    /// A shell pane (Ctrl+T) running `command` on a PTY
+    /// ([`rich_embed::LocalPty`]), started in the workspace, with
+    /// Cornacai's environment.
     pub fn shell_command(mut self, command: Vec<String>) -> Options {
         let cwd = self.cwd.clone();
         self.shell = Some(Box::new(move || {
@@ -188,10 +300,16 @@ impl Options {
     }
 
     /// A shell pane built by `pane` (a [`rich_embed::terminal_with`] over
-    /// any host).
-    #[must_use]
+    /// any host), on the app's thread.
     pub fn shell_pane(mut self, pane: impl FnOnce() -> TerminalPane + 'static) -> Options {
         self.shell = Some(Box::new(pane));
+        self
+    }
+
+    /// Notices the first tab shows at the start (console markup): the
+    /// binary's warnings about its configuration.
+    pub(crate) fn notices(mut self, notices: Vec<String>) -> Options {
+        self.notices = notices;
         self
     }
 
@@ -255,7 +373,7 @@ pub(crate) struct Hub {
     store_lock: Mutex<()>,
     /// The sign-in methods `initialize` advertised.
     auth_methods: Mutex<Vec<AuthMethod>>,
-    /// What a `terminal` sign-in method runs ([`Options::sign_in_command`]).
+    /// What a `terminal` sign-in method runs (`Options::sign_in_command`).
     sign_in_command: Option<Vec<String>>,
     /// Whether the agent offers `session/load`.
     can_load: AtomicBool,
@@ -347,13 +465,13 @@ impl Hub {
             Some(kept) if !kept.title.is_empty() => kept.title,
             _ => fallback.map(title_from).unwrap_or_default(),
         };
-        let _ = store.remember(StoredSession {
-            id: id.as_str().to_owned(),
-            agent: self.agent_key.clone(),
-            cwd: self.cwd.clone(),
+        let _ = store.remember(StoredSession::new(
+            id.as_str(),
+            self.agent_key.clone(),
+            self.cwd.clone(),
             title,
-            last_used: now(),
-        });
+            now(),
+        ));
     }
 
     /// The agent gave session `id` a title.
@@ -366,13 +484,13 @@ impl Hub {
         let _ = match store.get(&self.agent_key, id.as_str()) {
             Some(_) => store.retitle(&self.agent_key, id.as_str(), &title),
             // Before `session/new`'s answer was noted.
-            None => store.remember(StoredSession {
-                id: id.as_str().to_owned(),
-                agent: self.agent_key.clone(),
-                cwd: self.cwd.clone(),
+            None => store.remember(StoredSession::new(
+                id.as_str(),
+                self.agent_key.clone(),
+                self.cwd.clone(),
                 title,
-                last_used: now(),
-            }),
+                now(),
+            )),
         };
     }
 
@@ -396,16 +514,27 @@ fn title_from(text: &str) -> String {
     title
 }
 
-/// A handle on a running [`app`]'s connection, for tests and embedders.
+/// A handle on a running [`app`]: what it returns beside the app. Holding
+/// it keeps nothing running; the app and its agent stop when the app is
+/// dropped or quits. The helpers that read a replay's outcome through it
+/// are for this crate's tests, outside SemVer.
 #[derive(Clone)]
 pub struct Handle {
     hub: Arc<Hub>,
 }
 
+impl std::fmt::Debug for Handle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Handle")
+            .field("cwd", &self.hub.cwd)
+            .field("generation", &self.hub.generation())
+            .finish_non_exhaustive()
+    }
+}
+
 impl Handle {
-    /// The current connection, once the agent has started (a restart
-    /// replaces it).
-    pub fn connection(&self) -> Option<Arc<Connection>> {
+    /// The current connection, once the agent has started.
+    pub(crate) fn connection(&self) -> Option<Arc<Connection>> {
         self.hub.current().map(|(_, connection)| connection)
     }
 
@@ -413,7 +542,7 @@ impl Handle {
     /// (the first, then each restart's) to end, and says whether every
     /// step of each replayed: the first failure, if any (once; `None`
     /// after, or for a command).
-    pub fn finish_replay(&self) -> Option<Result<(), ReplayError>> {
+    pub(crate) fn finish_replay(&self) -> Option<Result<(), ReplayError>> {
         let fakes = std::mem::take(&mut *self.hub.fake.lock().ok()?);
         if fakes.is_empty() {
             return None;
@@ -423,7 +552,7 @@ impl Handle {
 
     /// For [`Launch::Replay`]: whether every transcript replayed so far
     /// has ended.
-    pub fn replay_finished(&self) -> bool {
+    pub(crate) fn replay_finished(&self) -> bool {
         self.hub
             .fake
             .lock()
@@ -488,6 +617,13 @@ impl Ui {
         match self.session(&notification.session_id) {
             Some(session) if session.restoring.get_untracked() => {}
             Some(session) => session.apply(notification.update),
+            None if self.orphans.with_untracked(Vec::len) >= MAX_ORPHANS => {
+                self.log(format!(
+                    "dropped an update for session {}: {MAX_ORPHANS} are waiting for sessions \
+                     not open yet",
+                    clean(notification.session_id.as_str())
+                ));
+            }
             None => self.orphans.update(|o| o.push(notification)),
         }
     }
@@ -687,7 +823,7 @@ impl Ui {
         } else {
             Size::Percent(80)
         };
-        cx.modal(width, height, move || {
+        cx.modal_with(width, height, guarded(), move || {
             let pick = {
                 let answer = answer.clone();
                 let options = options.clone();
@@ -759,13 +895,25 @@ impl Ui {
             // Shown for keys a diff would take hunk by hunk.
             let whole = signal(String::new());
             for diff in &changes {
-                let old = diff.old_text.clone().unwrap_or_default();
-                parts.push(label(format!("[b]{}[/]", markup(&display(&diff.path, &cwd)))).auto());
+                // The file as it is, when it is in the workspace: what the
+                // change is made to, whatever the agent says it holds.
+                let (old, differs) = on_disk(diff, &cwd);
+                parts.push(
+                    label(format!(
+                        "[b]{}[/]{}",
+                        markup(&display(&diff.path, &cwd)),
+                        where_it_is(&diff.path, &cwd)
+                    ))
+                    .auto(),
+                );
+                if let Some(differs) = differs {
+                    parts.push(label(format!("[b yellow]{differs}[/]")).auto());
+                }
                 parts.push(
                     diff_view_with(
                         signal(old),
                         signal(diff.new_text.clone()),
-                        DiffOptions::new().context(3),
+                        DiffOptions::new().context(3).reveal_with(reveal_line),
                     )
                     .autofocus()
                     .flex(1),
@@ -774,9 +922,13 @@ impl Ui {
             if let Some(plan) = &plan {
                 parts.push(label("[b]The plan[/] [dim](the agent's words)[/]").auto());
                 parts.push(
-                    scroll(markdown(signal(plan.clone())).auto())
-                        .autofocus()
-                        .flex(1),
+                    scroll(
+                        markdown(signal(plan.clone()))
+                            .source_filter(crate::links::safe_links)
+                            .auto(),
+                    )
+                    .autofocus()
+                    .flex(1),
                 );
             }
             parts.push(label(meanings.join("\n")).auto());
@@ -798,14 +950,14 @@ impl Ui {
                         .shown_when(move || !whole.with(String::is_empty)),
                 );
                 parts.push(
-                    label(
-                        "[dim]y accept the change · x or Esc reject it · 1–9 choose · \
-                         n/p next or previous hunk[/]",
+                    hint_row(
+                        "y accept the change · x or Esc reject it · 1–9 choose · n/p next or \
+                         previous hunk · ←→ long lines",
                     )
                     .fixed(1),
                 );
             } else {
-                parts.push(label("[dim]1–9 choose · Esc rejects once[/]").fixed(1));
+                parts.push(hint_row("1–9 choose · Esc rejects once").fixed(1));
             }
             let panel = format!(
                 "{}The agent asks to {} · {}",
@@ -864,7 +1016,10 @@ impl Ui {
     }
 
     /// A write to review: the file's text and the agent's, as an
-    /// interactive diff whose hunks are accepted or rejected.
+    /// interactive diff whose hunks are accepted or rejected; `y` writes
+    /// what was accepted, and only `y`. `written` is where the write lands
+    /// (the path with its links resolved). A write too large to review
+    /// hunk by hunk is shown as statistics, to accept or reject whole.
     #[allow(clippy::too_many_arguments)]
     pub fn review_write(
         &self,
@@ -873,6 +1028,7 @@ impl Ui {
         asking: String,
         session: &SessionId,
         path: &Path,
+        written: &Path,
         old: Option<String>,
         new: String,
         executes: bool,
@@ -888,12 +1044,18 @@ impl Ui {
                 a.reviewed.insert(path);
             });
         }
-        let shown = markup(&display(path, &self.cwd_of()));
+        let cwd = self.cwd_of();
+        let mut shown = markup(&display(path, &cwd));
+        if written != path {
+            shown.push_str(&format!(" [b]→[/] {}", markup(&display(written, &cwd))));
+        }
         let fresh = old.is_none();
         let old = old.unwrap_or_default();
+        let whole = old.len() > REVIEW_BYTES || new.len() > REVIEW_BYTES;
+        let place = where_it_is(written, &cwd);
         let answer = Rc::new(RefCell::new(Some(tx)));
         let (dialog, gone) = open_dialog(generation, session, &asking, &answer, || {});
-        cx.modal(Size::Percent(90), Size::Percent(85), move || {
+        cx.modal_with(Size::Percent(90), Size::Percent(85), guarded(), move || {
             let decisions = signal(Vec::<Decision>::new());
             let finish = {
                 let (answer, old, new) = (answer.clone(), old.clone(), new.clone());
@@ -904,6 +1066,11 @@ impl Ui {
                     close_dialog(dialog);
                     let review = match decided {
                         None => Review::Reject,
+                        // Too large for hunks: `y` takes it whole.
+                        Some(_) if whole => Review::Write {
+                            text: new.clone(),
+                            accepted: (1, 1),
+                        },
                         // No decision at all: only a diff with no hunks
                         // (the texts are the same) is written; otherwise
                         // nothing was accepted.
@@ -930,31 +1097,47 @@ impl Ui {
                     cx.pop();
                 }
             };
-            let options = DiffOptions::new().context(3).decide(decisions).on_done({
-                let finish = finish.clone();
-                move |decided, cx| finish(cx, Some(decided.to_vec()))
-            });
             let warning = if executes {
                 " [b red]⚠ this file controls what runs (hooks, settings)[/]"
             } else {
                 ""
             };
             let what = if fresh { "create" } else { "change" };
+            let (body, keys) = if whole {
+                let (added, removed) = diff_size(&old, &new);
+                let size = |n: usize| format!("{:.1} MiB", n as f64 / (1 << 20) as f64);
+                let body = label(format!(
+                    "[b yellow]Too large to review line by line[/] ({} now, {} after): \
+                     {added} lines added, {removed} removed. It is taken or left whole.",
+                    size(old.len()),
+                    size(new.len())
+                ))
+                .flex(1);
+                (body, "y write it whole · x or Esc reject the write")
+            } else {
+                // Deciding the last hunk writes nothing: `y` does.
+                let options = DiffOptions::new()
+                    .context(3)
+                    .decide(decisions)
+                    .reveal_with(reveal_line);
+                let body = diff_view_with(signal(old.clone()), signal(new.clone()), options)
+                    .autofocus()
+                    .flex(1);
+                (
+                    body,
+                    "n/p next or previous hunk · a/r accept or reject it · A/R all of them · \
+                     ←→ long lines · y write what is accepted · x or Esc reject the write",
+                )
+            };
             column([
                 gone_line(gone),
                 label(format!(
-                    "[b]The agent wants to {what}[/] {shown}{warning} [dim]· {}[/]",
+                    "[b]The agent wants to {what}[/] {shown}{place}{warning} [dim]· {}[/]",
                     markup(&title)
                 ))
                 .auto(),
-                diff_view_with(signal(old.clone()), signal(new.clone()), options)
-                    .autofocus()
-                    .flex(1),
-                label(
-                    "[dim]n/p next or previous hunk · a/r accept or reject it · A/R all of \
-                     them · y write what is accepted · x or Esc reject the write[/]",
-                )
-                .auto(),
+                body,
+                hint_row(keys).auto(),
             ])
             .padding(0, 1)
             .panel("Review the edit")
@@ -994,16 +1177,35 @@ impl Ui {
             .filter(|var| changes_what_runs(&var.name))
             .map(|var| var.name.clone())
             .collect();
-        let warning = (!flagged.is_empty()).then(|| {
-            format!(
+        let mut warnings = Vec::new();
+        if !flagged.is_empty() {
+            warnings.push(format!(
                 "[b yellow]It sets variables that change which program runs or what it \
                  does:[/] {}",
                 markup(&crate::clean::clean(&flagged.join(", ")))
-            )
-        });
+            ));
+        }
+        // `./build.sh`, `bin/x`: a program in the workspace the agent may
+        // have written itself, not one found on `PATH`.
+        let program = Path::new(&request.command);
+        if !program.is_absolute() && request.command.contains(['/', '\\']) {
+            warnings.push(
+                "[b yellow]The program is given by a relative path:[/] it is a file in the \
+                 directory it runs in, not one found on PATH."
+                    .to_string(),
+            );
+        }
+        let limit = match request.output_byte_limit {
+            Some(bytes) => format!(
+                "{} of its output kept (the agent's limit; at most 16 MiB)",
+                size_words(bytes)
+            ),
+            None => "the last 16 MiB of its output kept".to_string(),
+        };
+        let warning = (!warnings.is_empty()).then(|| warnings.join("\n"));
         let answer = Rc::new(RefCell::new(Some(tx)));
         let (dialog, gone) = open_dialog(generation, &request.session_id, &asking, &answer, || {});
-        cx.modal(Size::Percent(80), Size::Auto, move || {
+        cx.modal_with(Size::Percent(80), Size::Auto, guarded(), move || {
             let say = {
                 let answer = answer.clone();
                 move |cx: &mut Ctx, yes: bool| {
@@ -1021,7 +1223,7 @@ impl Ui {
                 gone_line(gone),
                 label("[b]The agent wants to run a command[/]").auto(),
                 label(format!("[b]$[/] {}", markup(&line))).auto(),
-                label(format!("[dim]in[/] {}", markup(&dir))).auto(),
+                label(format!("[dim]in[/] {} [dim]· {limit}[/]", markup(&dir))).auto(),
                 label(warning.clone().unwrap_or_default())
                     .auto()
                     .shown_when({
@@ -1039,10 +1241,99 @@ impl Ui {
                     }),
                 ])
                 .fixed(3),
+                hint_row("y run it · n or Esc refuse").fixed(1),
             ])
             .auto()
             .padding(0, 1)
             .panel("Command")
+            .on_key("y", {
+                let say = say.clone();
+                move |cx| say(cx, true)
+            })
+            .on_key("n escape", {
+                let say = say.clone();
+                move |cx| say(cx, false)
+            })
+        });
+    }
+
+    /// The agent read `path` (`bytes` long) through Cornacai: noted in the
+    /// session, a run of reads on one line.
+    pub fn note_read(&self, session: &SessionId, path: &Path, bytes: usize) {
+        let Some(s) = self.session(session) else {
+            return;
+        };
+        let shown = format!(
+            "{} [dim]({})[/]",
+            markup(&display(path, &self.cwd_of())),
+            size_words(bytes as u64)
+        );
+        let appended = s
+            .entries
+            .with_untracked(|e| matches!(e.last(), Some(Entry::Reads(_))));
+        if appended {
+            s.entries.update(|entries| {
+                if let Some(Entry::Reads(reads)) = entries.last_mut() {
+                    reads.push(shown);
+                }
+            });
+        } else {
+            s.push(Entry::Reads(vec![shown]));
+        }
+    }
+
+    /// The agent asks to read `path`, whose name usually holds secrets:
+    /// read only if the user says so.
+    pub fn ask_read(
+        &self,
+        cx: &mut Ctx,
+        generation: u64,
+        asking: String,
+        session: &SessionId,
+        path: &Path,
+        tx: Sender<bool>,
+    ) {
+        let shown = markup(&display(path, &self.cwd_of()));
+        let answer = Rc::new(RefCell::new(Some(tx)));
+        let (dialog, gone) = open_dialog(generation, session, &asking, &answer, || {});
+        cx.modal_with(Size::Percent(70), Size::Auto, guarded(), move || {
+            let say = {
+                let answer = answer.clone();
+                move |cx: &mut Ctx, yes: bool| {
+                    if gone.get_untracked().is_some() {
+                        return cx.pop();
+                    }
+                    close_dialog(dialog);
+                    if let Some(tx) = answer.borrow_mut().take() {
+                        let _ = tx.send(yes);
+                    }
+                    cx.pop();
+                }
+            };
+            column([
+                gone_line(gone),
+                label(format!("[b]The agent wants to read[/] {shown}")).auto(),
+                label(
+                    "[yellow]Files of this name usually hold secrets[/] (keys, tokens, \
+                     passwords). What it reads goes to the agent, and from it to its provider.",
+                )
+                .auto(),
+                row([
+                    button("y Let it read", {
+                        let say = say.clone();
+                        move |cx| say(cx, true)
+                    }),
+                    button("n Refuse", {
+                        let say = say.clone();
+                        move |cx| say(cx, false)
+                    }),
+                ])
+                .fixed(3),
+                hint_row("y let it read · n or Esc refuse").fixed(1),
+            ])
+            .auto()
+            .padding(0, 1)
+            .panel("Read a secret-looking file")
             .on_key("y", {
                 let say = say.clone();
                 move |cx| say(cx, true)
@@ -1193,11 +1484,57 @@ fn changes_what_runs(name: &str) -> bool {
         "PATHEXT",
         "COMSPEC",
     ];
-    const PREFIXES: &[&str] = &["LD_", "DYLD_", "GIT_"];
+    const PREFIXES: &[&str] = &["LD_", "DYLD_", "GIT_", "PYTHON", "PERL5", "NODE_"];
     EXACT.contains(&name.as_str())
         || PREFIXES.iter().any(|prefix| name.starts_with(prefix))
         || name.ends_with("_OPTIONS")
         || name.ends_with("_PRELOAD")
+}
+
+/// A size in words: `512 B`, `3.2 KiB`, `16.0 MiB`.
+fn size_words(bytes: u64) -> String {
+    match bytes {
+        0..1024 => format!("{bytes} B"),
+        1024..1_048_576 => format!("{:.1} KiB", bytes as f64 / 1024.0),
+        _ => format!("{:.1} MiB", bytes as f64 / 1_048_576.0),
+    }
+}
+
+/// A permission diff's old text as the review shows it: the file on disk
+/// when it is in the workspace, with what differs from the agent's claim
+/// said in words; else the agent's own `old_text`.
+fn on_disk(diff: &rich_acp::Diff, cwd: &Path) -> (String, Option<String>) {
+    let claimed = diff.old_text.clone().unwrap_or_default();
+    let Ok(workspace) = Workspace::new(cwd) else {
+        return (claimed, None);
+    };
+    let Ok(path) = workspace.check(&diff.path) else {
+        return (claimed, None);
+    };
+    let reading = rich_acp::ReadTextFileRequest::new(SessionId::from(""), &path);
+    match rich_acp::fs::read_text_file(&workspace, &reading, &rich_acp::fs::FsOptions::default()) {
+        Ok(read) if diff.old_text.as_deref() == Some(read.content.as_str()) => (claimed, None),
+        Ok(read) if diff.old_text.is_none() => (
+            read.content,
+            Some(
+                "The agent shows a new file, but the file is on disk: the diff is against it."
+                    .to_string(),
+            ),
+        ),
+        Ok(read) => (
+            read.content,
+            Some(
+                "The file on disk differs from what the agent shows: the diff is against the \
+                 file."
+                    .to_string(),
+            ),
+        ),
+        Err(e) if e.code == rich_acp::RpcError::RESOURCE_NOT_FOUND && diff.old_text.is_some() => (
+            String::new(),
+            Some("The agent shows a change to a file that is not on disk.".to_string()),
+        ),
+        Err(_) => (claimed, None),
+    }
 }
 
 /// The words for a tool's kind, after "The agent asks to".
@@ -1221,7 +1558,11 @@ fn kind_word(kind: &ToolKind) -> &str {
 fn describe(call: &ToolCall, cwd: &Path) -> Option<Node> {
     let mut lines = Vec::new();
     for location in &call.locations {
-        let mut line = format!("[dim]file[/] {}", markup(&display(&location.path, cwd)));
+        let mut line = format!(
+            "[dim]file[/] {}{}",
+            markup(&display(&location.path, cwd)),
+            where_it_is(&location.path, cwd)
+        );
         if let Some(n) = location.line {
             line.push_str(&format!("[dim]:{n}[/]"));
         }
@@ -1270,8 +1611,12 @@ pub fn app(options: Options) -> (App, Handle) {
         sign_in_command,
         cancel_grace,
         replays,
+        mut notices,
         ..
     } = options;
+    if let Some(warning) = wide_workspace(&cwd) {
+        notices.insert(0, warning);
+    }
     let launch = match launch {
         Launch::Command(argv) => Relaunch::Command(argv),
         Launch::Replay {
@@ -1307,6 +1652,9 @@ pub fn app(options: Options) -> (App, Handle) {
     let view_hub = hub.clone();
     let app = App::new(move || {
         let ui = Ui::new();
+        for notice in &notices {
+            ui.current().notice(notice.clone());
+        }
         *built.borrow_mut() = Some(ui);
         view(ui, view_hub, shell)
     });
@@ -1318,6 +1666,28 @@ pub fn app(options: Options) -> (App, Handle) {
         .spawn(move || connect(thread_hub, proxy, ui, 0, Begin::First(resume)))
         .expect("a thread to start the agent");
     (app, Handle { hub })
+}
+
+/// The warning for a workspace that holds far more than a project: the
+/// home directory or the root, where the agent's reads and writes through
+/// Cornacai reach every file, dotfiles and keys among them.
+fn wide_workspace(cwd: &Path) -> Option<String> {
+    let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+        .and_then(|h| h.canonicalize().ok());
+    let what = if cwd.parent().is_none() {
+        "the root of the file system"
+    } else if home.as_deref() == Some(cwd) {
+        "your home directory"
+    } else {
+        return None;
+    };
+    Some(format!(
+        "[b yellow]The workspace is {what}:[/] the agent's reads and writes through Cornacai \
+         reach every file under it, dotfiles and keys among them. Start Cornacai in a \
+         project's directory, or give one with --cwd."
+    ))
 }
 
 /// What a runtime does once the agent has initialised.
@@ -1374,8 +1744,12 @@ fn connect(hub: Arc<Hub>, proxy: Proxy, ui: Ui, generation: u64, begin: Begin) {
                 None => Err("No agent command.".to_string()),
                 Some(mut command) => {
                     command.current_dir(&cwd);
-                    Connection::spawn(command, bridge)
-                        .map_err(|e| format!("Starting `{}` failed: {e}", argv.join(" ")))
+                    // No controlling terminal: neither the agent nor what it
+                    // runs can draw over the app or read the user's keys.
+                    let options = rich_acp::ConnectionOptions::default().detach(true);
+                    Connection::spawn_with(command, bridge, options).map_err(|e| {
+                        format!("Starting `{}` failed: {e}", crate::clean::shell_line(argv))
+                    })
                 }
             },
             Relaunch::Replays {
@@ -1889,7 +2263,8 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, generation: u64, retry: Retry) {
     }
     let (tx, rx) = std::sync::mpsc::channel();
     let shown = usable.clone();
-    if !proxy.run_with(move |cx| ask_sign_in(cx, shown, tx)) {
+    let command = hub.sign_in_command.clone();
+    if !proxy.run_with(move |cx| ask_sign_in(cx, shown, command, tx)) {
         return;
     }
     let Ok(Some(method)) = rx.recv() else {
@@ -1902,8 +2277,8 @@ fn sign_in(hub: &Arc<Hub>, proxy: &Proxy, generation: u64, retry: Retry) {
         let Some(argv) = hub.sign_in_command.clone() else {
             return;
         };
-        let shown = markup(&clean(
-            &[argv.clone(), method.args.clone()].concat().join(" "),
+        let shown = markup(&crate::clean::shell_line(
+            &[argv.clone(), method.args.clone()].concat(),
         ));
         let Some(mut command) = crate::config::agent_command(&[argv, method.args.clone()].concat())
         else {
@@ -1988,10 +2363,17 @@ fn how_to_sign_in(hub: &Hub, methods: &[AuthMethod]) -> String {
     out
 }
 
-/// The sign-in prompt: one button per method; Esc signs in with none.
-fn ask_sign_in(cx: &mut Ctx, methods: Vec<AuthMethod>, tx: Sender<Option<AuthMethod>>) {
+/// The sign-in prompt: one button per method; Esc signs in with none. A
+/// method that runs in the terminal shows the exact command it runs, before
+/// the terminal is handed over.
+fn ask_sign_in(
+    cx: &mut Ctx,
+    methods: Vec<AuthMethod>,
+    command: Option<Vec<String>>,
+    tx: Sender<Option<AuthMethod>>,
+) {
     let answer = Rc::new(RefCell::new(Some(tx)));
-    cx.modal(Size::Percent(70), Size::Auto, move || {
+    cx.modal_with(Size::Percent(70), Size::Auto, guarded(), move || {
         let pick = {
             let answer = answer.clone();
             move |cx: &mut Ctx, method: Option<AuthMethod>| {
@@ -2009,6 +2391,11 @@ fn ask_sign_in(cx: &mut Ctx, methods: Vec<AuthMethod>, tx: Sender<Option<AuthMet
             }
             if method.in_terminal() {
                 line.push_str(" [dim](in this terminal; Cornacai comes back after)[/]");
+                if let Some(argv) = &command {
+                    let runs =
+                        crate::clean::shell_line(&[argv.clone(), method.args.clone()].concat());
+                    line.push_str(&format!("\n    [dim]runs[/] [b]$[/] {}", markup(&runs)));
+                }
             }
             lines.push(line);
         }
@@ -2026,7 +2413,7 @@ fn ask_sign_in(cx: &mut Ctx, methods: Vec<AuthMethod>, tx: Sender<Option<AuthMet
             label("[b]The agent asks you to sign in[/]").auto(),
             label(lines.join("\n")).auto(),
             row(buttons).fixed(3),
-            label("[dim]1–9 choose · Esc not now[/]").fixed(1),
+            hint_row("1–9 choose · Esc not now").fixed(1),
         ])
         .auto()
         .padding(0, 1)
@@ -2377,13 +2764,19 @@ fn session_view(
     prompts.borrow_mut().insert(s.key, prompt.id());
     let prompt = prompt.panel_with(move || {
         let status = prompt_status(ui.link.get(), s);
+        // A mode other than the first and plan mode may stop the agent
+        // asking: it shows in the warning style.
+        let style = match s.mode.get() {
+            Some(id) if !s.usual_mode(&id) => "b yellow",
+            _ => "none",
+        };
         match s.mode_name() {
             Some(mode) if s.modes.with(|m| m.len() > 1) => format!(
-                "{status} [dim]· mode[/] {} [dim]({})[/]",
+                "{status} [dim]· mode[/] [{style}]{}[/] [dim]({})[/]",
                 markup(&mode),
                 mode_hint(s)
             ),
-            Some(mode) => format!("{status} [dim]· mode[/] {}", markup(&mode)),
+            Some(mode) => format!("{status} [dim]· mode[/] [{style}]{}[/]", markup(&mode)),
             None => status,
         }
     });
@@ -2851,11 +3244,6 @@ fn first_line(text: &str) -> String {
     reveal(&cut)
 }
 
-/// Whether `mode` is a planning mode: its id or name is "plan".
-fn is_plan(mode: &rich_acp::SessionMode) -> bool {
-    mode.id.0.eq_ignore_ascii_case("plan") || mode.name.trim().eq_ignore_ascii_case("plan")
-}
-
 /// The title's word on modes: the keys, and plan mode's name when the
 /// agent offers one and it is not the current mode.
 fn mode_hint(s: Session) -> String {
@@ -2863,7 +3251,7 @@ fn mode_hint(s: Session) -> String {
     s.modes.with(|modes| {
         let plan = modes
             .iter()
-            .find(|m| is_plan(m) && current.as_deref() != Some(m.id.0.as_str()));
+            .find(|m| crate::session::is_plan(m) && current.as_deref() != Some(m.id.0.as_str()));
         match plan {
             Some(plan) => format!(
                 "Shift+Tab, Alt+M · {} mode too",
@@ -2874,11 +3262,27 @@ fn mode_hint(s: Session) -> String {
     })
 }
 
-/// Shift+Tab: the next of the session's modes, round to the first.
+/// Shift+Tab: the next of the modes it steps through (the session's
+/// first, plan mode, and those picked with Alt+M), in the agent's order,
+/// round to the first. A mode never picked is not stepped into: it may
+/// stop the agent asking, so it is chosen with Alt+M, which says what each
+/// does.
 fn next_mode(hub: &Arc<Hub>, s: Session, cx: &mut Ctx) {
-    let modes = s.modes.get_untracked();
+    let cycle = s.cycle.get_untracked();
+    let modes: Vec<rich_acp::SessionMode> = s
+        .modes
+        .get_untracked()
+        .into_iter()
+        .filter(|m| cycle.contains(&m.id.0))
+        .collect();
     if modes.len() < 2 {
-        s.notice("[dim]This agent offers no modes to switch between.[/]");
+        let more = s.modes.with_untracked(Vec::len) > modes.len();
+        s.notice(if more {
+            "[dim]Shift+Tab steps through the modes you have used: Alt+M picks another, and \
+             says what each does.[/]"
+        } else {
+            "[dim]This agent offers no modes to switch between.[/]"
+        });
         return;
     }
     let current = s.mode.get_untracked();
@@ -2886,7 +3290,7 @@ fn next_mode(hub: &Arc<Hub>, s: Session, cx: &mut Ctx) {
         .iter()
         .position(|m| Some(&m.id.0) == current.as_ref())
         .map_or(0, |i| (i + 1) % modes.len());
-    set_mode(hub, s, modes[at].id.clone(), cx);
+    set_mode(hub, s, modes[at].id.clone(), false, cx);
 }
 
 /// Alt+M: the session's modes, with what each does; the one picked is
@@ -2921,13 +3325,14 @@ fn choose_mode(hub: &Arc<Hub>, s: Session, cx: &mut Ctx) {
         .collect();
     let hub = hub.clone();
     cx.pick("Mode", Origin::Center, items, move |i, cx| {
-        set_mode(&hub, s, modes[i].id.clone(), cx)
+        set_mode(&hub, s, modes[i].id.clone(), true, cx)
     });
 }
 
 /// Asks the agent to put `s` in mode `id` (`session/set_mode`), and shows
-/// it once the agent agrees; a refusal is a notice.
-fn set_mode(hub: &Arc<Hub>, s: Session, id: rich_acp::SessionModeId, cx: &mut Ctx) {
+/// it once the agent agrees; a refusal is a notice. A mode `picked` by
+/// hand joins those Shift+Tab steps through.
+fn set_mode(hub: &Arc<Hub>, s: Session, id: rich_acp::SessionModeId, picked: bool, cx: &mut Ctx) {
     let Some(session_id) = s.id.get_untracked() else {
         s.notice("[yellow]The session has not opened yet.[/]");
         return;
@@ -2950,6 +3355,9 @@ fn set_mode(hub: &Arc<Hub>, s: Session, id: rich_acp::SessionModeId, cx: &mut Ct
             .map_err(|e| control_error(&e));
         on_current(&hub, &proxy, generation, move || match result {
             Ok(_) => {
+                if picked {
+                    s.picked_mode(&id.0);
+                }
                 s.mode.set(Some(id.0));
                 s.notice(format!("[dim]Now in {name} mode.[/]"));
             }
@@ -3376,7 +3784,7 @@ fn inspect(cx: &mut Ctx, s: Session, i: usize) {
                     Detail::Diff(old, new, h) => diff_view_with(
                         signal(old.clone()),
                         signal(new.clone()),
-                        DiffOptions::new().context(3),
+                        DiffOptions::new().context(3).reveal_with(reveal_line),
                     )
                     .fixed(*h),
                 },
@@ -3424,15 +3832,30 @@ fn entry_view(s: Session, i: usize) -> Node {
             }
             label(shown).padding(1, 0)
         }
-        Entry::Agent { doc, .. } => markdown(doc).padding(1, 0),
+        Entry::Agent { doc, .. } => markdown(doc)
+            .source_filter(crate::links::safe_links)
+            .padding(1, 0),
         Entry::Thought { doc, open, .. } => collapsible_with(
             || "[dim i]Thinking[/]".to_string(),
             open,
-            markdown(doc).style("dim"),
+            markdown(doc)
+                .source_filter(crate::links::safe_links)
+                .style("dim"),
         )
         .summary(move || doc.with(|d| last_line(d, 60))),
         Entry::Tool { call, open } => tool_view(s, i, call, open),
         Entry::Notice(markup) => label(markup).style("dim"),
+        Entry::Reads(reads) => {
+            const SHOWN: usize = 8;
+            let mut line = format!(
+                "Read through Cornacai: {}",
+                reads[..reads.len().min(SHOWN)].join(", ")
+            );
+            if reads.len() > SHOWN {
+                line.push_str(&format!(" and {} more", reads.len() - SHOWN));
+            }
+            label(line).style("dim")
+        }
     }
 }
 
@@ -3653,7 +4076,7 @@ fn tool_body(s: Session, call: Signal<ToolCall>) -> Node {
                     diff_view_with(
                         signal(old),
                         signal(diff.new_text),
-                        DiffOptions::new().context(2),
+                        DiffOptions::new().context(2).reveal_with(reveal_line),
                     )
                     .fixed(rows as u16),
                 );
@@ -3697,7 +4120,7 @@ fn tail(text: &str) -> String {
 
 /// Waits for the screen of `driver` to hold `text`, settling it; panics
 /// with the screen after `timeout`. For tests.
-pub fn wait_for(driver: &mut Driver, text: &str, timeout: Duration) {
+pub(crate) fn wait_for(driver: &mut Driver, text: &str, timeout: Duration) {
     let start = Instant::now();
     loop {
         driver.settle();
@@ -3737,6 +4160,43 @@ mod tests {
         for name in ["HOME", "RUST_LOG", "CI", "LANG"] {
             assert!(!changes_what_runs(name), "{name}");
         }
+    }
+
+    /// Updates for sessions not open yet are kept for when they open, up
+    /// to a bound: an agent cannot fill memory with made-up ids.
+    #[test]
+    fn updates_for_unknown_sessions_are_bounded() {
+        let ui = Rc::new(RefCell::new(None));
+        let held = ui.clone();
+        let _app = App::new(move || {
+            let ui = Ui::new();
+            for n in 0..MAX_ORPHANS + 5 {
+                let update: SessionNotification = serde_json::from_value(serde_json::json!({
+                    "sessionId": format!("made-up-{n}"),
+                    "update": {"sessionUpdate": "agent_message_chunk",
+                        "content": {"type": "text", "text": "x"}}
+                }))
+                .unwrap();
+                ui.route(update);
+            }
+            *held.borrow_mut() = Some((
+                ui.orphans.with_untracked(Vec::len),
+                ui.logs.with_untracked(Vec::len),
+            ));
+            label("")
+        });
+        assert_eq!(ui.borrow().unwrap(), (MAX_ORPHANS, 5));
+    }
+
+    #[test]
+    fn a_workspace_at_the_root_is_warned_about() {
+        let root = std::path::Path::new(if cfg!(windows) { "C:\\" } else { "/" });
+        assert!(
+            wide_workspace(root)
+                .unwrap()
+                .contains("the root of the file system")
+        );
+        assert_eq!(wide_workspace(&std::env::temp_dir().join("project")), None);
     }
 
     #[test]

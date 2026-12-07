@@ -1,10 +1,12 @@
 //! The configuration file, `cornacai/config.toml` in the user's config
-//! directory (`$XDG_CONFIG_HOME`, else `~/.config`), and the agents
-//! Cornacai knows how to start: built in, and recorded from the
-//! marketplace's `agent` listings (`rich plugin install ID`).
+//! directory, and the agents Cornacai knows how to start: built in, and
+//! recorded from the marketplace's `agent` listings (`rich plugin install
+//! ID`). The format is `docs/formats/cornacai-config.md`:
 //!
 //! ```toml
-//! # The agent's launch command: the program and its arguments.
+//! # The agent's launch command: the program and its arguments (a string
+//! # is split on whitespace), or a marketplace listing, resolved on each
+//! # start: agent = { listing = "gemini" }
 //! agent = ["claude-agent-acp"]
 //! # The shell pane's command (default: $SHELL, else sh).
 //! shell = ["bash", "-l"]
@@ -27,16 +29,129 @@
 //! [turn]
 //! cancel_grace = 10
 //! ```
+//!
+//! An unknown key is ignored with a warning in the first tab (a louder one
+//! inside `[capabilities]`, where a misspelling leaves a capability on); a
+//! known key whose value does not read is an error.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use rich_marketplace::{AgentList, InstallDir, ListedAgent};
 
+/// Why the configuration did not read, or could not be saved.
+#[derive(Debug)]
+#[non_exhaustive]
+pub(crate) enum ConfigError {
+    /// The file is there but could not be read or written.
+    Read {
+        /// The file.
+        path: PathBuf,
+        /// Why.
+        source: std::io::Error,
+    },
+    /// It is not TOML.
+    Parse {
+        /// The file, when read from one.
+        path: Option<PathBuf>,
+        /// The line the parser stopped at, from 1.
+        line: Option<usize>,
+        /// The parser's words.
+        message: String,
+    },
+    /// A known key whose value does not read.
+    Invalid {
+        /// The file, when read from one.
+        path: Option<PathBuf>,
+        /// The key, dotted (`capabilities.read`).
+        key: String,
+        /// What it takes.
+        expected: String,
+    },
+}
+
+impl ConfigError {
+    fn invalid(key: &str, expected: &str) -> ConfigError {
+        ConfigError::Invalid {
+            path: None,
+            key: key.to_string(),
+            expected: expected.to_string(),
+        }
+    }
+
+    /// The same error, read from `file`.
+    fn in_file(self, file: &Path) -> ConfigError {
+        match self {
+            ConfigError::Parse { line, message, .. } => ConfigError::Parse {
+                path: Some(file.to_path_buf()),
+                line,
+                message,
+            },
+            ConfigError::Invalid { key, expected, .. } => ConfigError::Invalid {
+                path: Some(file.to_path_buf()),
+                key,
+                expected,
+            },
+            other => other,
+        }
+    }
+}
+
+impl std::fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let place = |path: &Option<PathBuf>| match path {
+            Some(path) => format!("{}: ", path.display()),
+            None => String::new(),
+        };
+        match self {
+            ConfigError::Read { path, source } => write!(f, "{}: {source}", path.display()),
+            ConfigError::Parse {
+                path,
+                line: Some(line),
+                message,
+            } => write!(f, "{}line {line}: {message}", place(path)),
+            ConfigError::Parse { path, message, .. } => write!(f, "{}{message}", place(path)),
+            ConfigError::Invalid {
+                path,
+                key,
+                expected,
+            } => write!(f, "{}`{key}`: {expected}", place(path)),
+        }
+    }
+}
+
+impl std::error::Error for ConfigError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            ConfigError::Read { source, .. } => Some(source),
+            _ => None,
+        }
+    }
+}
+
+/// The agent the configuration names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum AgentSetting {
+    /// A launch command: the program and its arguments.
+    Command(Vec<String>),
+    /// A marketplace listing's id, resolved through `agents.json` on each
+    /// start.
+    Listing(String),
+}
+
+/// A warning about the configuration: plain text, and whether it is loud
+/// (a key that may have meant to turn a capability off).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Warning {
+    pub text: String,
+    pub loud: bool,
+}
+
 /// The settings the app runs with.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Config {
-    /// The agent's launch command, if one was chosen.
-    pub agent: Option<Vec<String>>,
+pub(crate) struct Config {
+    /// The agent, if one was chosen.
+    pub agent: Option<AgentSetting>,
     /// The shell pane's command.
     pub shell: Option<Vec<String>>,
     /// Offer `fs/read_text_file`.
@@ -49,6 +164,7 @@ pub struct Config {
     pub pty: bool,
     /// How long after a cancel the agent is said not to have stopped.
     pub cancel_grace: std::time::Duration,
+    warnings: Vec<Warning>,
 }
 
 impl Default for Config {
@@ -63,16 +179,30 @@ impl Default for Config {
             terminal: true,
             pty: false,
             cancel_grace: crate::app::CANCEL_GRACE,
+            warnings: Vec::new(),
         }
     }
 }
 
+/// The keys each table knows.
+const TOP_KEYS: &[&str] = &["agent", "shell", "capabilities", "terminal", "turn"];
+
 impl Config {
-    /// Reads a configuration; unknown keys are ignored.
-    pub fn parse(text: &str) -> Result<Config, String> {
-        let table: toml::Table = text.parse().map_err(|e: toml::de::Error| e.to_string())?;
+    /// Reads a configuration: unknown keys warn ([`Config::warnings`]), a
+    /// known key whose value does not read is an error.
+    pub(crate) fn parse(text: &str) -> Result<Config, ConfigError> {
+        let table: toml::Table = text.parse().map_err(|e: toml::de::Error| {
+            let line = e
+                .span()
+                .map(|span| text[..span.start.min(text.len())].matches('\n').count() + 1);
+            ConfigError::Parse {
+                path: None,
+                line,
+                message: e.message().trim().to_string(),
+            }
+        })?;
         let mut config = Config::default();
-        let words = |key: &str, value: &toml::Value| -> Result<Vec<String>, String> {
+        let words = |key: &str, value: &toml::Value| -> Result<Vec<String>, ConfigError> {
             match value {
                 toml::Value::String(line) => {
                     Ok(line.split_whitespace().map(str::to_owned).collect())
@@ -82,107 +212,260 @@ impl Config {
                     .map(|item| {
                         item.as_str()
                             .map(str::to_owned)
-                            .ok_or_else(|| format!("`{key}`: every argument is a string"))
+                            .ok_or_else(|| ConfigError::invalid(key, "every argument is a string"))
                     })
                     .collect(),
-                _ => Err(format!("`{key}`: a command, as a string or a list")),
+                _ => Err(ConfigError::invalid(
+                    key,
+                    "a command, as a list or a string",
+                )),
             }
         };
+        for key in table.keys() {
+            if !TOP_KEYS.contains(&key.as_str()) {
+                config.warn(format!("unknown key `{key}`: ignored"), false);
+            }
+        }
         if let Some(agent) = table.get("agent") {
-            config.agent = Some(words("agent", agent)?).filter(|a| !a.is_empty());
+            config.agent = match agent {
+                toml::Value::Table(listed) => {
+                    for key in listed.keys().filter(|k| *k != "listing") {
+                        config.warn(format!("unknown key `agent.{key}`: ignored"), false);
+                    }
+                    let id = listed
+                        .get("listing")
+                        .and_then(toml::Value::as_str)
+                        .filter(|id| !id.trim().is_empty())
+                        .ok_or_else(|| {
+                            ConfigError::invalid("agent.listing", "a marketplace listing's id")
+                        })?;
+                    Some(AgentSetting::Listing(id.to_string()))
+                }
+                other => Some(words("agent", other)?)
+                    .filter(|a| !a.is_empty())
+                    .map(AgentSetting::Command),
+            };
         }
         if let Some(shell) = table.get("shell") {
             config.shell = Some(words("shell", shell)?).filter(|s| !s.is_empty());
         }
-        if let Some(caps) = table.get("capabilities").and_then(toml::Value::as_table) {
+        let section = |name: &str| -> Result<Option<&toml::Table>, ConfigError> {
+            match table.get(name) {
+                None => Ok(None),
+                Some(toml::Value::Table(t)) => Ok(Some(t)),
+                Some(_) => Err(ConfigError::invalid(name, "a table")),
+            }
+        };
+        if let Some(caps) = section("capabilities")? {
+            for key in caps.keys() {
+                if !["read", "write", "terminal"].contains(&key.as_str()) {
+                    config.warn(
+                        format!(
+                            "unknown key `capabilities.{key}`: ignored, so what it may have                              meant to turn off stays on (the keys are read, write and terminal)"
+                        ),
+                        true,
+                    );
+                }
+            }
             for (key, slot) in [
                 ("read", &mut config.read),
                 ("write", &mut config.write),
                 ("terminal", &mut config.terminal),
             ] {
                 if let Some(value) = caps.get(key) {
-                    *slot = value
-                        .as_bool()
-                        .ok_or_else(|| format!("`capabilities.{key}`: true or false"))?;
+                    *slot = value.as_bool().ok_or_else(|| {
+                        ConfigError::invalid(&format!("capabilities.{key}"), "true or false")
+                    })?;
                 }
             }
         }
-        if let Some(terminal) = table.get("terminal").and_then(toml::Value::as_table)
-            && let Some(value) = terminal.get("pty")
-        {
-            config.pty = value.as_bool().ok_or("`terminal.pty`: true or false")?;
-        }
-        if let Some(turn) = table.get("turn").and_then(toml::Value::as_table)
-            && let Some(value) = turn.get("cancel_grace")
-        {
-            let seconds = match value {
-                toml::Value::Integer(n) => *n as f64,
-                toml::Value::Float(f) => *f,
-                _ => f64::NAN,
-            };
-            if !(seconds.is_finite() && seconds > 0.0 && seconds <= 3600.0) {
-                return Err("`turn.cancel_grace`: seconds, more than 0 and at most 3600".into());
+        if let Some(terminal) = section("terminal")? {
+            for key in terminal.keys().filter(|k| *k != "pty") {
+                config.warn(format!("unknown key `terminal.{key}`: ignored"), false);
             }
-            config.cancel_grace = std::time::Duration::from_secs_f64(seconds);
+            if let Some(value) = terminal.get("pty") {
+                config.pty = value
+                    .as_bool()
+                    .ok_or_else(|| ConfigError::invalid("terminal.pty", "true or false"))?;
+            }
+        }
+        if let Some(turn) = section("turn")? {
+            for key in turn.keys().filter(|k| *k != "cancel_grace") {
+                config.warn(format!("unknown key `turn.{key}`: ignored"), false);
+            }
+            if let Some(value) = turn.get("cancel_grace") {
+                let seconds = match value {
+                    toml::Value::Integer(n) => *n as f64,
+                    toml::Value::Float(f) => *f,
+                    _ => f64::NAN,
+                };
+                if !(seconds.is_finite() && seconds > 0.0 && seconds <= 3600.0) {
+                    return Err(ConfigError::invalid(
+                        "turn.cancel_grace",
+                        "seconds, more than 0 and at most 3600",
+                    ));
+                }
+                config.cancel_grace = std::time::Duration::from_secs_f64(seconds);
+            }
         }
         Ok(config)
     }
 
+    fn warn(&mut self, text: String, loud: bool) {
+        self.warnings.push(Warning { text, loud });
+    }
+
+    /// What did not read but was not an error: unknown keys.
+    pub(crate) fn warnings(&self) -> &[Warning] {
+        &self.warnings
+    }
+
     /// Reads the file at `path`; a missing file is the default.
-    pub fn load(path: &Path) -> Result<Config, String> {
+    pub(crate) fn load(path: &Path) -> Result<Config, ConfigError> {
         match std::fs::read_to_string(path) {
-            Ok(text) => Config::parse(&text).map_err(|e| format!("{}: {e}", path.display())),
+            Ok(text) => Config::parse(&text).map_err(|e| e.in_file(path)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Config::default()),
-            Err(e) => Err(format!("{}: {e}", path.display())),
+            Err(source) => Err(ConfigError::Read {
+                path: path.to_path_buf(),
+                source,
+            }),
         }
     }
 
-    /// Saves `agent` as the agent in the file at `path`, keeping the rest
-    /// of the file as it is.
-    pub fn save_agent(path: &Path, agent: &[String]) -> std::io::Result<()> {
-        let old = std::fs::read_to_string(path).unwrap_or_default();
-        let line = format!(
-            "agent = [{}]",
-            agent
-                .iter()
-                .map(|a| toml::Value::String(a.clone()).to_string())
-                .collect::<Vec<_>>()
-                .join(", ")
-        );
-        let mut replaced = false;
-        let mut lines: Vec<String> = old
-            .lines()
-            .map(|l| {
-                if !replaced && l.trim_start().starts_with("agent") && l.contains('=') {
-                    replaced = true;
-                    line.clone()
-                } else {
-                    l.to_string()
-                }
-            })
-            .collect();
-        if !replaced {
-            lines.insert(0, line);
+    /// Saves `agent` as the agent in the file at `path`, editing the TOML
+    /// where it stands: comments, layout and the other keys stay. A file
+    /// that is not TOML is left alone, and the error says what to add.
+    pub(crate) fn save_agent(path: &Path, agent: &AgentSetting) -> Result<(), ConfigError> {
+        let old = match std::fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(source) => {
+                return Err(ConfigError::Read {
+                    path: path.to_path_buf(),
+                    source,
+                });
+            }
+        };
+        let value = agent_value(agent);
+        let mut doc: toml_edit::DocumentMut = old.parse().map_err(|_| ConfigError::Parse {
+            path: Some(path.to_path_buf()),
+            line: None,
+            message: format!(
+                "not saved, as the file does not read as TOML: put `agent = {value}` at its top"
+            ),
+        })?;
+        let item = toml_edit::value(value);
+        match doc.get_mut("agent") {
+            Some(slot) => *slot = item,
+            None => {
+                doc.insert("agent", item);
+            }
         }
+        let fail = |source| ConfigError::Read {
+            path: path.to_path_buf(),
+            source,
+        };
         if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
+            std::fs::create_dir_all(dir).map_err(fail)?;
         }
-        std::fs::write(path, lines.join("\n") + "\n")
+        std::fs::write(path, doc.to_string()).map_err(fail)
     }
 }
 
-/// `cornacai/config.toml` in the user's config directory.
-pub fn config_path() -> Option<PathBuf> {
-    let dir = std::env::var_os("XDG_CONFIG_HOME")
-        .filter(|d| !d.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
+/// `agent` as the configuration writes it: a list of strings, or an
+/// inline table naming a listing.
+fn agent_value(agent: &AgentSetting) -> toml_edit::Value {
+    match agent {
+        AgentSetting::Command(argv) => {
+            toml_edit::Value::Array(argv.iter().map(String::as_str).collect())
+        }
+        AgentSetting::Listing(id) => {
+            let mut table = toml_edit::InlineTable::new();
+            table.insert("listing", id.as_str().into());
+            toml_edit::Value::InlineTable(table)
+        }
+    }
+}
+
+/// The user's directory for `kind` files: `xdg` when it is absolute (the
+/// XDG specification ignores a relative one), else the system's.
+fn base_dir(
+    xdg: Option<OsString>,
+    windows_base: Option<OsString>,
+    home: Option<OsString>,
+    home_tail: &[&str],
+    windows: bool,
+) -> Option<PathBuf> {
+    let absolute = |v: Option<OsString>| {
+        v.filter(|d| !d.is_empty())
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+    };
+    if let Some(dir) = absolute(xdg) {
+        return Some(dir);
+    }
+    if windows {
+        return absolute(windows_base);
+    }
+    let mut dir = absolute(home)?;
+    dir.extend(home_tail);
+    Some(dir)
+}
+
+/// `cornacai/config.toml` in the user's config directory:
+/// `$XDG_CONFIG_HOME` when absolute, else `%APPDATA%` on Windows and
+/// `~/.config` elsewhere.
+pub(crate) fn config_path() -> Option<PathBuf> {
+    let dir = base_dir(
+        std::env::var_os("XDG_CONFIG_HOME"),
+        std::env::var_os("APPDATA"),
+        std::env::var_os("HOME"),
+        &[".config"],
+        cfg!(windows),
+    )?;
     Some(dir.join("cornacai").join("config.toml"))
+}
+
+/// `cornacai/sessions.jsonl` in the user's state directory:
+/// `$XDG_STATE_HOME` when absolute, else `%LOCALAPPDATA%` on Windows and
+/// `~/.local/state` elsewhere.
+pub(crate) fn sessions_path() -> Option<PathBuf> {
+    let dir = base_dir(
+        std::env::var_os("XDG_STATE_HOME"),
+        std::env::var_os("LOCALAPPDATA"),
+        std::env::var_os("HOME"),
+        &[".local", "state"],
+        cfg!(windows),
+    )?;
+    Some(dir.join("cornacai").join("sessions.jsonl"))
+}
+
+/// On Windows, where Cornacai once kept a file under `HOME` (set by Git
+/// Bash): `tail` under `$HOME`. Copied to the new place once, with a
+/// notice, when only the old one exists.
+pub(crate) fn move_from_home(new: &Path, tail: &[&str]) -> Option<String> {
+    if !cfg!(windows) || new.exists() {
+        return None;
+    }
+    let mut old = PathBuf::from(std::env::var_os("HOME").filter(|h| !h.is_empty())?);
+    old.extend(tail);
+    if !old.is_file() {
+        return None;
+    }
+    if let Some(dir) = new.parent() {
+        std::fs::create_dir_all(dir).ok()?;
+    }
+    std::fs::copy(&old, new).ok()?;
+    Some(format!(
+        "{} is now read from {}; it was copied there, and the old file can go.",
+        old.display(),
+        new.display()
+    ))
 }
 
 /// An agent Cornacai knows how to start.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct KnownAgent {
+pub(crate) struct KnownAgent {
     /// Its name, for people.
     pub name: &'static str,
     /// Its launch command.
@@ -194,7 +477,7 @@ pub struct KnownAgent {
 /// The agents looked for on `PATH` when none is configured. The
 /// marketplace's `agent` listings are the longer list
 /// (`rich plugin search --kind agent`).
-pub const KNOWN_AGENTS: &[KnownAgent] = &[
+pub(crate) const KNOWN_AGENTS: &[KnownAgent] = &[
     KnownAgent {
         name: "Claude Agent (ACP adapter)",
         command: &["claude-agent-acp"],
@@ -226,7 +509,7 @@ pub const KNOWN_AGENTS: &[KnownAgent] = &[
 /// name (with or without a path or an extension such as `.cmd`). For
 /// Claude's adapter the step is that same command with its own sign-in
 /// arguments, ready to paste: it needs no separate `claude` install.
-pub fn sign_in_hint(argv: &[String]) -> Option<String> {
+pub(crate) fn sign_in_hint(argv: &[String]) -> Option<String> {
     let program = argv.first()?;
     // Either separator: a Windows path is read on any system.
     let file = program.rsplit(['/', '\\']).next().unwrap_or(program);
@@ -270,7 +553,7 @@ fn quoted(word: &str) -> String {
 /// records the marketplace's agents: `RICH_PLUGIN_DIR`, else
 /// `%LOCALAPPDATA%\\rich\\plugins` on Windows, else
 /// `$XDG_DATA_HOME/rich/plugins`, else `~/.local/share/rich/plugins`.
-pub fn rich_plugin_dir() -> Option<PathBuf> {
+pub(crate) fn rich_plugin_dir() -> Option<PathBuf> {
     // The rule is rs-rich-marketplace's, shared with `rich plugin`.
     InstallDir::from_env().map(|dir| dir.root().to_path_buf())
 }
@@ -278,7 +561,7 @@ pub fn rich_plugin_dir() -> Option<PathBuf> {
 /// The agents recorded from the marketplace in `dir`
 /// ([`rich_plugin_dir`]): none when there is no record or it does not
 /// read.
-pub fn marketplace_agents(dir: &Path) -> Vec<ListedAgent> {
+pub(crate) fn marketplace_agents(dir: &Path) -> Vec<ListedAgent> {
     AgentList::load(dir)
         .map(|list| list.agents().to_vec())
         .unwrap_or_default()
@@ -286,7 +569,7 @@ pub fn marketplace_agents(dir: &Path) -> Vec<ListedAgent> {
 
 /// An agent to offer: built in, or recorded from the marketplace.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AgentChoice {
+pub(crate) struct AgentChoice {
     /// Its name, for people.
     pub name: String,
     /// Its launch command.
@@ -295,18 +578,21 @@ pub struct AgentChoice {
     pub install: String,
     /// The marketplace listing it came from, if one did: its id and tier.
     pub listing: Option<(String, String)>,
+    /// The environment variables the listing says the agent reads (names
+    /// only: Cornacai sets none of them).
+    pub env: Vec<String>,
 }
 
 impl AgentChoice {
     /// Whether its program is installed.
-    pub fn installed(&self) -> bool {
+    pub(crate) fn installed(&self) -> bool {
         self.command.first().is_some_and(|program| on_path(program))
     }
 }
 
 /// Every agent Cornacai can offer: [`KNOWN_AGENTS`], then the marketplace's
 /// `listed` agents whose command is not one of those.
-pub fn agent_choices(listed: &[ListedAgent]) -> Vec<AgentChoice> {
+pub(crate) fn agent_choices(listed: &[ListedAgent]) -> Vec<AgentChoice> {
     let mut choices: Vec<AgentChoice> = KNOWN_AGENTS
         .iter()
         .map(|agent| AgentChoice {
@@ -314,6 +600,7 @@ pub fn agent_choices(listed: &[ListedAgent]) -> Vec<AgentChoice> {
             command: agent.command.iter().map(|s| s.to_string()).collect(),
             install: agent.install.to_string(),
             listing: None,
+            env: Vec::new(),
         })
         .collect();
     for agent in listed {
@@ -321,18 +608,51 @@ pub fn agent_choices(listed: &[ListedAgent]) -> Vec<AgentChoice> {
         if choices.iter().any(|c| c.command == command) {
             continue;
         }
-        choices.push(AgentChoice {
-            name: crate::clean::clean(agent.name()),
-            command,
-            install: crate::clean::clean(agent.install()),
-            listing: Some((agent.id().to_string(), agent.tier().as_str().to_string())),
-        });
+        choices.push(listed_choice(agent));
     }
     choices
 }
 
+/// A marketplace listing as an agent to offer.
+fn listed_choice(agent: &ListedAgent) -> AgentChoice {
+    AgentChoice {
+        name: crate::clean::clean(agent.name()),
+        command: agent.argv(),
+        install: crate::clean::clean(agent.install()),
+        listing: Some((agent.id().to_string(), agent.tier().as_str().to_string())),
+        env: agent.env().to_vec(),
+    }
+}
+
+/// The agent recorded from marketplace listing `id` in `dir`
+/// ([`rich_plugin_dir`]), read and checked again on each start; an error
+/// in words when the record does not read or no longer holds it.
+pub(crate) fn listed_agent(dir: Option<&Path>, id: &str) -> Result<AgentChoice, String> {
+    let gone = || {
+        format!(
+            "the configuration names the marketplace agent `{id}`, which is not installed: \
+             `rich plugin install {id}` records it again, or give another agent with --agent"
+        )
+    };
+    let dir = dir.ok_or_else(gone)?;
+    let list = match AgentList::load(dir) {
+        Ok(list) => list,
+        Err(e) => {
+            return Err(format!(
+                "the marketplace agents in {} did not read ({e}), so `{id}` cannot start",
+                dir.display()
+            ));
+        }
+    };
+    list.agents()
+        .iter()
+        .find(|agent| agent.id() == id)
+        .map(listed_choice)
+        .ok_or_else(gone)
+}
+
 /// Whether `program` is an executable file on `PATH` (or a path to one).
-pub fn on_path(program: &str) -> bool {
+pub(crate) fn on_path(program: &str) -> bool {
     find_program(program).is_some()
 }
 
@@ -340,7 +660,7 @@ pub fn on_path(program: &str) -> bool {
 /// first match on `PATH`. On Windows only a name with one of `PATHEXT`'s
 /// extensions runs (`.exe`, and npm's `.cmd` shims, which sit beside a
 /// shell script of the same name that Windows cannot run).
-pub fn find_program(program: &str) -> Option<PathBuf> {
+pub(crate) fn find_program(program: &str) -> Option<PathBuf> {
     let paths = std::env::var_os("PATH").unwrap_or_default();
     let pathext = std::env::var_os("PATHEXT");
     find_in(program, &paths, pathext.as_deref(), cfg!(windows), runnable)
@@ -409,21 +729,12 @@ fn find_in(
 /// The command that starts `argv`: its program found as [`find_program`]
 /// finds it, so that on Windows an npm-installed agent (a `.cmd` shim)
 /// starts; the program as given when it is not found, for the error.
-pub fn agent_command(argv: &[String]) -> Option<std::process::Command> {
+pub(crate) fn agent_command(argv: &[String]) -> Option<std::process::Command> {
     let (program, args) = argv.split_first()?;
     let found = find_program(program);
     let mut command = std::process::Command::new(found.as_deref().unwrap_or(Path::new(program)));
     command.args(args);
     Some(command)
-}
-
-/// The [`KNOWN_AGENTS`] whose program is installed.
-pub fn installed_agents() -> Vec<KnownAgent> {
-    KNOWN_AGENTS
-        .iter()
-        .filter(|agent| on_path(agent.command[0]))
-        .copied()
-        .collect()
 }
 
 #[cfg(test)]
@@ -544,7 +855,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             config.agent.unwrap(),
-            ["gemini", "--experimental-acp"].map(String::from)
+            AgentSetting::Command(["gemini", "--experimental-acp"].map(String::from).to_vec())
         );
         assert_eq!(config.shell.unwrap(), ["bash", "-l"].map(String::from));
         assert!(config.read && config.write && !config.terminal);
@@ -555,12 +866,12 @@ mod tests {
         assert_eq!(config.cancel_grace, crate::app::CANCEL_GRACE);
         let grace = |text: &str| Config::parse(text).map(|c| c.cancel_grace);
         assert_eq!(
-            grace("[turn]\ncancel_grace = 2.5\n"),
-            Ok(std::time::Duration::from_millis(2500))
+            grace("[turn]\ncancel_grace = 2.5\n").unwrap(),
+            std::time::Duration::from_millis(2500)
         );
         assert_eq!(
-            grace("[turn]\ncancel_grace = 30\n"),
-            Ok(std::time::Duration::from_secs(30))
+            grace("[turn]\ncancel_grace = 30\n").unwrap(),
+            std::time::Duration::from_secs(30)
         );
         for bad in ["0", "-1", "\"10\"", "99999"] {
             assert!(
@@ -612,18 +923,101 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("cornacai-config-{}", std::process::id()));
         let path = dir.join("config.toml");
         std::fs::create_dir_all(&dir).unwrap();
+        // A multi-line list, and a key that starts with `agent` too.
         std::fs::write(
             &path,
-            "# mine\nagent = [\"old\"]\n[capabilities]\nwrite = false\n",
+            "# mine\nagent = [\n  \"old\",\n  \"--x\",\n]\nagents_note = 1\n\
+             [capabilities]\nwrite = false\n",
         )
         .unwrap();
-        Config::save_agent(&path, &["new".into(), "--acp".into()]).unwrap();
+        let new = AgentSetting::Command(vec!["new".into(), "--acp".into()]);
+        Config::save_agent(&path, &new).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.starts_with("# mine\n"), "{text}");
+        assert!(text.contains("agents_note = 1"), "{text}");
+        let config = Config::load(&path).unwrap();
+        assert_eq!(config.agent, Some(new));
+        assert!(!config.write);
+        // A listing, saved as an inline table.
+        let listed = AgentSetting::Listing("echo-agent".into());
+        Config::save_agent(&path, &listed).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(
-            text.starts_with("# mine\nagent = [\"new\", \"--acp\"]\n"),
+            text.contains("agent = { listing = \"echo-agent\" }"),
             "{text}"
         );
-        assert!(!Config::load(&path).unwrap().write);
+        assert_eq!(Config::load(&path).unwrap().agent, Some(listed));
+        // A file that is not TOML is left as it is, and the error says what
+        // to add.
+        std::fs::write(&path, "agent = [\n").unwrap();
+        let error = Config::save_agent(&path, &AgentSetting::Command(vec!["x".into()]))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("agent = [\"x\"]"), "{error}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "agent = [\n");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A misspelt key is not silent: it warns, and louder where it could
+    /// leave a capability on.
+    #[test]
+    fn unknown_keys_warn_and_known_ones_must_read() {
+        let config = Config::parse("agnet = \"x\"\n[capabilities]\nwrites = false\n").unwrap();
+        let warnings = config.warnings();
+        assert_eq!(warnings.len(), 2, "{warnings:?}");
+        assert!(warnings[0].text.contains("`agnet`") && !warnings[0].loud);
+        assert!(warnings[1].text.contains("`capabilities.writes`") && warnings[1].loud);
+        assert!(config.write);
+        let error = Config::parse("[capabilities]\nwrite = \"no\"\n").unwrap_err();
+        assert!(matches!(&error, ConfigError::Invalid { key, .. } if key == "capabilities.write"));
+        let error = Config::parse("a = 1\nb = = 2\n").unwrap_err();
+        assert!(
+            matches!(error, ConfigError::Parse { line: Some(2), .. }),
+            "{error:?}"
+        );
+        assert!(Config::parse("capabilities = 1\n").is_err());
+        assert!(Config::parse("agent = { listing = \"\" }\n").is_err());
+        let error = Config::load(Path::new("/")).unwrap_err();
+        assert!(std::error::Error::source(&error).is_some(), "{error}");
+    }
+
+    /// Only an absolute XDG directory counts; Windows has its own bases.
+    #[test]
+    fn files_live_where_each_system_keeps_them() {
+        let os = |s: &str| Some(OsString::from(s));
+        assert_eq!(
+            base_dir(os("/x"), None, os("/h"), &[".config"], false),
+            Some(PathBuf::from("/x"))
+        );
+        assert_eq!(
+            base_dir(os("rel"), None, os("/h"), &[".config"], false),
+            Some(PathBuf::from("/h/.config"))
+        );
+        assert_eq!(base_dir(None, None, os("rel"), &[".config"], false), None);
+        let appdata = std::env::temp_dir();
+        let windows = base_dir(None, Some(appdata.clone().into()), None, &[".config"], true);
+        assert_eq!(windows, Some(appdata));
+        assert_eq!(base_dir(None, None, os("/h"), &[".config"], true), None);
+    }
+
+    #[test]
+    fn a_listing_is_resolved_from_the_marketplace_record() {
+        let dir = std::env::temp_dir().join(format!("cornacai-listing-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("agents.json"),
+            r#"{"schema_version": 1, "agents": [
+                {"id": "echo-agent", "name": "Echo", "tier": "community", "version": "1.0.0",
+                 "command": "echo-agent", "args": ["--acp"], "env": ["ECHO_KEY"]}
+            ]}"#,
+        )
+        .unwrap();
+        let found = listed_agent(Some(&dir), "echo-agent").unwrap();
+        assert_eq!(found.command, ["echo-agent", "--acp"]);
+        assert_eq!(found.env, ["ECHO_KEY"]);
+        let gone = listed_agent(Some(&dir), "removed").unwrap_err();
+        assert!(gone.contains("rich plugin install removed"), "{gone}");
         std::fs::remove_dir_all(&dir).ok();
     }
 }

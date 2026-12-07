@@ -19,9 +19,19 @@ use rich_intuituive::prelude::*;
 
 use crate::clean::clean;
 
+/// The most of an answer's or a thought's text kept, in bytes: past it the
+/// rest is dropped, and the entry says so.
+const ENTRY_BYTES: usize = 8 << 20;
+
+/// What an entry cut at [`ENTRY_BYTES`] ends with.
+const CUT_NOTE: &str = "\n\n*[Cut at 8 MiB: the rest of this is not shown.]*\n";
+
+/// The longest title a tab shows, in characters.
+const TITLE_CHARS: usize = 120;
+
 /// One entry of a conversation.
 #[derive(Clone)]
-pub enum Entry {
+pub(crate) enum Entry {
     /// The user's prompt, as typed, and the files it mentions.
     User {
         /// The prompt.
@@ -55,6 +65,9 @@ pub enum Entry {
     /// Something Cornacai says: a turn's end, an error, a write applied.
     /// Console markup, already escaped.
     Notice(String),
+    /// Files the agent read through Cornacai, one after another: each as
+    /// console markup, already escaped.
+    Reads(Vec<String>),
 }
 
 /// Where a session's prompt turn is. A turn ends only when the agent
@@ -86,7 +99,7 @@ pub(crate) struct Queued {
 /// One session: its id (once `session/new` answers), its title and its
 /// conversation. `Copy`: every field is a signal.
 #[derive(Clone, Copy)]
-pub struct Session {
+pub(crate) struct Session {
     /// A key that never changes, for the views.
     pub key: u64,
     /// The agent's id for it, once known.
@@ -102,6 +115,11 @@ pub struct Session {
     /// The modes the agent offers for it, from `session/new` or
     /// `session/load`.
     pub modes: Signal<Vec<SessionMode>>,
+    /// The modes Shift+Tab steps through, by id: the one the session
+    /// started in, plan mode, and those picked with Alt+M since. Another
+    /// mode (one that may stop the agent asking) is reached with Alt+M
+    /// first.
+    pub(crate) cycle: Signal<Vec<String>>,
     /// What the user was asked this session, so a change the agent made
     /// without asking can say so.
     pub(crate) asks: Signal<Asks>,
@@ -152,7 +170,7 @@ pub struct Session {
 
 /// What the user was asked in a session, and what they chose.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Asks {
+pub(crate) struct Asks {
     /// The tool calls a permission prompt was shown for.
     pub asked: HashSet<String>,
     /// The files whose write was reviewed (`fs/write_text_file`) since
@@ -177,6 +195,7 @@ impl Session {
             plan: signal(Vec::new()),
             mode: signal(None),
             modes: signal(Vec::new()),
+            cycle: signal(Vec::new()),
             asks: signal(Asks::default()),
             replaying: signal(false),
             busy: signal(false),
@@ -241,20 +260,6 @@ impl Session {
         self.push(Entry::Notice(markup.into()));
     }
 
-    /// The agent's answers, joined: what a test reads.
-    pub fn agent_text(&self) -> String {
-        self.entries.with_untracked(|entries| {
-            entries
-                .iter()
-                .filter_map(|entry| match entry {
-                    Entry::Agent { doc, .. } => Some(doc.get_untracked()),
-                    _ => None,
-                })
-                .collect::<Vec<_>>()
-                .join("\n\n")
-        })
-    }
-
     /// Apply one `session/update`.
     pub fn apply(&self, update: SessionUpdate) {
         match update {
@@ -300,7 +305,7 @@ impl Session {
             }
             SessionUpdate::SessionInfoUpdate(info) => {
                 if let Some(title) = &info.title {
-                    self.title.set(clean(title).replace('\n', " "));
+                    self.title.set(title_of(title));
                 }
             }
             _ => {}
@@ -324,10 +329,42 @@ impl Session {
     /// The modes `session/new` or `session/load` gave: the current one,
     /// and the list, kept unless the answer has none.
     pub fn set_modes(&self, modes: rich_acp::SessionModeState) {
-        self.mode.set(Some(modes.current_mode_id.0));
         if !modes.available_modes.is_empty() {
             self.modes.set(modes.available_modes);
         }
+        let current = modes.current_mode_id.0;
+        // The cycle starts from the mode the session opened in, and the
+        // agent's plan mode.
+        if self.cycle.with_untracked(Vec::is_empty) {
+            let mut cycle = vec![current.clone()];
+            self.modes.with_untracked(|all| {
+                cycle.extend(
+                    all.iter()
+                        .filter(|m| is_plan(m) && m.id.0 != current)
+                        .map(|m| m.id.0.clone()),
+                )
+            });
+            self.cycle.set(cycle);
+        }
+        self.mode.set(Some(current));
+    }
+
+    /// Mode `id` was picked by hand: Shift+Tab steps through it from now
+    /// on.
+    pub(crate) fn picked_mode(&self, id: &str) {
+        if !self.cycle.with_untracked(|c| c.iter().any(|m| m == id)) {
+            self.cycle.update(|c| c.push(id.to_string()));
+        }
+    }
+
+    /// Whether mode `id` is one the session started in or plan mode: any
+    /// other is shown in the warning style.
+    pub(crate) fn usual_mode(&self, id: &str) -> bool {
+        let first = self.cycle.with(|c| c.first().is_some_and(|m| m == id));
+        first
+            || self
+                .modes
+                .with(|all| all.iter().any(|m| m.id.0 == id && is_plan(m)))
     }
 
     /// The current mode, as the agent names it (its id when it gave no
@@ -403,7 +440,7 @@ impl Session {
     }
 
     fn chunk(&self, chunk: ContentChunk, thought: bool) {
-        let text = chunk_text(&chunk.content);
+        let mut text = chunk_text(&chunk.content);
         let id = chunk.message_id;
         let open = self.entries.with_untracked(|entries| match entries.last() {
             Some(Entry::Agent { message_id, doc }) if !thought && *message_id == id => Some(*doc),
@@ -413,22 +450,72 @@ impl Session {
             _ => None,
         });
         match open {
-            Some(doc) => doc.update(|doc| doc.push_str(&text)),
-            None if thought => self.push(Entry::Thought {
+            Some(doc) => {
+                let room = ENTRY_BYTES.saturating_sub(doc.with_untracked(String::len));
+                if room == 0 {
+                    return;
+                }
+                if text.len() > room {
+                    cut_to(&mut text, room);
+                    text.push_str(CUT_NOTE);
+                }
+                doc.update(|doc| doc.push_str(&text));
+            }
+            None if text.len() > ENTRY_BYTES => {
+                cut_to(&mut text, ENTRY_BYTES);
+                text.push_str(CUT_NOTE);
+                return self.chunk_entry(id, text, thought);
+            }
+            None => self.chunk_entry(id, text, thought),
+        }
+    }
+
+    /// A new answer or thought entry, holding `text`.
+    fn chunk_entry(&self, id: Option<String>, text: String, thought: bool) {
+        if thought {
+            self.push(Entry::Thought {
                 message_id: id,
                 doc: signal(text),
                 open: signal(false),
-            }),
-            None => self.push(Entry::Agent {
+            });
+        } else {
+            self.push(Entry::Agent {
                 message_id: id,
                 doc: signal(text),
-            }),
+            });
         }
     }
 }
 
+/// `text` cut to at most `bytes`, on a character's boundary.
+fn cut_to(text: &mut String, bytes: usize) {
+    let mut at = bytes.min(text.len());
+    while !text.is_char_boundary(at) {
+        at -= 1;
+    }
+    text.truncate(at);
+}
+
+/// A title from the agent as a tab shows it: cleaned, on one line, at most
+/// [`TITLE_CHARS`] characters.
+fn title_of(title: &str) -> String {
+    let line = clean(title).replace(['\n', '\t'], " ");
+    let line = line.trim();
+    if line.chars().count() <= TITLE_CHARS {
+        return line.to_string();
+    }
+    let mut cut: String = line.chars().take(TITLE_CHARS).collect();
+    cut.push('…');
+    cut
+}
+
+/// Whether `mode` is a planning mode: its id or name is "plan".
+pub(crate) fn is_plan(mode: &SessionMode) -> bool {
+    mode.id.0.eq_ignore_ascii_case("plan") || mode.name.trim().eq_ignore_ascii_case("plan")
+}
+
 /// Mode `id`'s name among `modes`, cleaned: its id when it has none.
-pub fn mode_name(modes: &[SessionMode], id: &str) -> String {
+pub(crate) fn mode_name(modes: &[SessionMode], id: &str) -> String {
     let name = modes
         .iter()
         .find(|m| m.id.0 == id)
@@ -440,7 +527,7 @@ pub fn mode_name(modes: &[SessionMode], id: &str) -> String {
 
 /// A content block as text for the conversation: text cleaned of control
 /// characters; other kinds named.
-pub fn chunk_text(content: &ContentBlock) -> String {
+pub(crate) fn chunk_text(content: &ContentBlock) -> String {
     match content {
         ContentBlock::Text(text) => clean(&text.text),
         ContentBlock::Image(image) => format!("*[an image, {}]*", clean(&image.mime_type)),
@@ -448,5 +535,26 @@ pub fn chunk_text(content: &ContentBlock) -> String {
         ContentBlock::ResourceLink(link) => format!("`{}`", clean(&link.uri)),
         ContentBlock::Resource(_) => "*[an embedded resource]*".to_string(),
         other => format!("*[{}]*", clean(other.kind())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_title_is_cut_and_kept_on_one_line() {
+        assert_eq!(title_of("Fix\nthe\x1b[2J bug"), "Fix the\u{fffd}[2J bug");
+        let long = "x".repeat(500);
+        let cut = title_of(&long);
+        assert_eq!(cut.chars().count(), TITLE_CHARS + 1);
+        assert!(cut.ends_with('…'));
+    }
+
+    #[test]
+    fn a_cut_falls_on_a_character() {
+        let mut text = "aé".repeat(10);
+        cut_to(&mut text, 2);
+        assert_eq!(text, "a");
     }
 }
