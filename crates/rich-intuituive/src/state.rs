@@ -18,6 +18,12 @@ use crate::reactive::{Signal, signal};
 /// `%LOCALAPPDATA%\app` on Windows; `None` where there is no such place
 /// (no home directory). Nothing is made until something is written.
 ///
+/// `app` must be one plain name: an empty name, `.`, `..`, or one with a
+/// `/`, a `\`, a NUL or a drive gives `None` (and [`read_state`],
+/// [`write_state`] and [`update_state`] an error of kind
+/// [`InvalidInput`](io::ErrorKind::InvalidInput)), so a name never
+/// reaches outside the state directory.
+///
 /// ```
 /// use intuituive::state::state_dir;
 ///
@@ -26,6 +32,9 @@ use crate::reactive::{Signal, signal};
 /// }
 /// ```
 pub fn state_dir(app: &str) -> Option<PathBuf> {
+    if !plain_name(app) {
+        return None;
+    }
     let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
     let base = if cfg!(windows) {
         var("LOCALAPPDATA").map(PathBuf::from)
@@ -43,14 +52,43 @@ pub fn state_dir(app: &str) -> Option<PathBuf> {
     base.map(|dir| dir.join(app))
 }
 
-/// The file `name` in app `app`'s [`state_dir`].
+/// The file `name` in app `app`'s [`state_dir`]. Both must be plain
+/// names (see [`state_dir`]); `None` if either is not.
 pub fn state_file(app: &str, name: &str) -> Option<PathBuf> {
+    if !plain_name(name) {
+        return None;
+    }
     state_dir(app).map(|dir| dir.join(name))
 }
 
+/// Whether `name` is one plain file name: not empty, `.` or `..`, with no
+/// separator of any platform, no NUL, and no drive.
+fn plain_name(name: &str) -> bool {
+    let mut parts = Path::new(name).components();
+    !name.contains(['/', '\\', '\0'])
+        && matches!(parts.next(), Some(std::path::Component::Normal(_)))
+        && parts.next().is_none()
+}
+
+/// An error of kind `InvalidInput` unless `app` and `name` are plain
+/// names.
+fn check_names(app: &str, name: &str) -> io::Result<()> {
+    for (what, text) in [("app", app), ("state file", name)] {
+        if !plain_name(text) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("{what} name {text:?} is not one plain file name"),
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// The bytes of state file `name` of app `app`; `None` when it has not
-/// been written (or there is no state directory).
+/// been written (or there is no state directory). An error of kind
+/// `InvalidInput` for a name that is not plain (see [`state_dir`]).
 pub fn read_state(app: &str, name: &str) -> io::Result<Option<Vec<u8>>> {
+    check_names(app, name)?;
     match state_file(app, name) {
         Some(file) => read_file(&file),
         None => Ok(None),
@@ -61,6 +99,7 @@ pub fn read_state(app: &str, name: &str) -> io::Result<Option<Vec<u8>>> {
 /// temporary file beside it, renamed over it ([`write_atomic`]). An error
 /// of kind `NotFound` where there is no state directory.
 pub fn write_state(app: &str, name: &str, bytes: &[u8]) -> io::Result<()> {
+    check_names(app, name)?;
     write_atomic(&state_file(app, name).ok_or_else(no_state_dir)?, bytes)
 }
 
@@ -74,6 +113,7 @@ pub fn update_state(
     name: &str,
     change: impl FnOnce(Option<Vec<u8>>) -> Vec<u8>,
 ) -> io::Result<Vec<u8>> {
+    check_names(app, name)?;
     update_file(&state_file(app, name).ok_or_else(no_state_dir)?, change)
 }
 
@@ -511,5 +551,32 @@ mod tests {
         lock.push(".lock");
         assert!(!PathBuf::from(lock).exists());
         std::fs::remove_file(&file).ok();
+    }
+
+    #[test]
+    fn state_names_stay_inside_the_state_directory() {
+        for bad in ["", ".", "..", "../x", "a/b", "a\\b", "/etc/passwd", "x\0y"] {
+            assert_eq!(state_file("app", bad), None, "{bad:?}");
+            assert_eq!(state_dir(bad), None, "{bad:?}");
+            for result in [
+                read_state("app", bad).map(|_| ()),
+                write_state("app", bad, b"x"),
+                update_state("app", bad, |_| Vec::new()).map(|_| ()),
+                read_state(bad, "file").map(|_| ()),
+            ] {
+                assert_eq!(
+                    result.unwrap_err().kind(),
+                    io::ErrorKind::InvalidInput,
+                    "{bad:?}"
+                );
+            }
+        }
+        #[cfg(windows)]
+        assert_eq!(state_file("app", "C:x"), None);
+        for good in ["history", "a.b", ".hidden", "frecency.tsv", "a..b"] {
+            if let Some(dir) = state_dir("app") {
+                assert_eq!(state_file("app", good), Some(dir.join(good)), "{good:?}");
+            }
+        }
     }
 }

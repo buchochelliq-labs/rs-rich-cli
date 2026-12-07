@@ -25,11 +25,22 @@ use crate::reactive::{Signal, watch};
 /// # Ok::<(), intuituive::audio::AudioError>(())
 /// ```
 ///
+/// The channel count comes from the file's header: one over
+/// [`MAX_WAV_CHANNELS`] is an error, as is a header hound refuses.
+/// `buffer` is at most [`MAX_WAV_BUFFER`] frames (more is cut to it).
+///
 /// # Errors
-/// The file cannot be opened or is not a WAV file hound reads.
+/// The file cannot be opened, is not a WAV file hound reads, or has more
+/// than [`MAX_WAV_CHANNELS`] channels.
 pub fn wav(path: impl AsRef<Path>, buffer: usize) -> Result<Wav, AudioError> {
     let reader = hound::WavReader::open(path).map_err(error)?;
     let spec = reader.spec();
+    if usize::from(spec.channels) > MAX_WAV_CHANNELS {
+        return Err(error(format!(
+            "a WAV file with {} channels: at most {MAX_WAV_CHANNELS} are read",
+            spec.channels
+        )));
+    }
     let scale = match spec.sample_format {
         hound::SampleFormat::Int => (1i64 << (spec.bits_per_sample.clamp(1, 32) - 1)) as f64,
         hound::SampleFormat::Float => 1.0,
@@ -38,9 +49,18 @@ pub fn wav(path: impl AsRef<Path>, buffer: usize) -> Result<Wav, AudioError> {
         reader,
         spec,
         scale,
-        buffer: buffer.max(1),
+        buffer: buffer.clamp(1, MAX_WAV_BUFFER),
+        failed: None,
+        ended: false,
     })
 }
+
+/// The most channels [`wav`] reads from a file (32): a header that says
+/// more is refused, as each channel is a row of every buffer.
+pub const MAX_WAV_CHANNELS: usize = 32;
+
+/// The most frames a buffer [`wav`] reads holds (65,536).
+pub const MAX_WAV_BUFFER: usize = 1 << 16;
 
 /// A WAV file read a buffer at a time: see [`wav`].
 pub struct Wav {
@@ -49,6 +69,11 @@ pub struct Wav {
     /// What an integer sample is divided by.
     scale: f64,
     buffer: usize,
+    /// A read error met after some samples of a buffer: given by the next
+    /// [`next_buffer`](super::Source::next_buffer).
+    failed: Option<AudioError>,
+    /// A read error was met: the stream has ended.
+    ended: bool,
 }
 
 impl std::fmt::Debug for Wav {
@@ -103,36 +128,61 @@ impl super::Source for Wav {
         Wav::seek(self, to)
     }
 
+    /// The next buffer; a file cut short or unreadable in the middle is an
+    /// error (after the buffer read up to it), where the iterator ends.
     fn next_buffer(&mut self) -> Option<Result<Matrix, AudioError>> {
-        self.next().map(Ok)
+        if let Some(failed) = self.failed.take() {
+            return Some(Err(failed));
+        }
+        match self.read() {
+            Ok(Some(buffer)) => Some(Ok(buffer)),
+            Ok(None) => self.failed.take().map(Err),
+            Err(failed) => Some(Err(failed)),
+        }
     }
 }
 
-impl Iterator for Wav {
-    type Item = Matrix;
-
-    fn next(&mut self) -> Option<Matrix> {
+impl Wav {
+    /// The next buffer, `None` at the end. A read error with nothing read
+    /// is `Err`; after some samples, the buffer, and the error is kept in
+    /// `failed`.
+    fn read(&mut self) -> Result<Option<Matrix>, AudioError> {
+        if self.ended {
+            return Ok(None);
+        }
         let channels = usize::from(self.spec.channels.max(1));
         let wanted = self.buffer * channels;
-        let samples: Vec<f64> = match self.spec.sample_format {
-            hound::SampleFormat::Float => self
-                .reader
-                .samples::<f32>()
-                .take(wanted)
-                .map_while(Result::ok)
-                .map(f64::from)
-                .collect(),
-            hound::SampleFormat::Int => self
-                .reader
-                .samples::<i32>()
-                .take(wanted)
-                .map_while(Result::ok)
-                .map(|s| f64::from(s) / self.scale)
-                .collect(),
-        };
-        if samples.is_empty() {
-            return None;
+        let mut samples: Vec<f64> = Vec::with_capacity(wanted.min(1 << 16));
+        let mut failed = None;
+        match self.spec.sample_format {
+            hound::SampleFormat::Float => {
+                for sample in self.reader.samples::<f32>().take(wanted) {
+                    match sample {
+                        Ok(s) => samples.push(f64::from(s)),
+                        Err(e) => {
+                            failed = Some(error(e));
+                            break;
+                        }
+                    }
+                }
+            }
+            hound::SampleFormat::Int => {
+                for sample in self.reader.samples::<i32>().take(wanted) {
+                    match sample {
+                        Ok(s) => samples.push(f64::from(s) / self.scale),
+                        Err(e) => {
+                            failed = Some(error(e));
+                            break;
+                        }
+                    }
+                }
+            }
         }
+        self.ended = failed.is_some();
+        if samples.is_empty() {
+            return failed.map_or(Ok(None), Err);
+        }
+        self.failed = failed;
         let mut rows = vec![Vec::with_capacity(self.buffer); channels];
         for (i, sample) in samples.iter().enumerate() {
             rows[i % channels].push(sample.clamp(-1.0, 1.0));
@@ -140,7 +190,18 @@ impl Iterator for Wav {
         for row in &mut rows {
             row.resize(self.buffer, 0.0);
         }
-        Some(rows)
+        Ok(Some(rows))
+    }
+}
+
+impl Iterator for Wav {
+    type Item = Matrix;
+
+    /// The next buffer; the iterator ends at the end of the file, or at a
+    /// read error ([`next_buffer`](super::Source::next_buffer) reports
+    /// it).
+    fn next(&mut self) -> Option<Matrix> {
+        self.read().ok().flatten()
     }
 }
 
@@ -394,5 +455,71 @@ mod tests {
         let file = wav(&path, 16).unwrap();
         assert_eq!(file.duration(), Duration::from_secs_f64(4.0 / 1000.0));
         std::fs::remove_file(path).ok();
+    }
+}
+
+#[cfg(test)]
+mod bounds {
+    use super::*;
+    use crate::audio::Source;
+
+    fn temp(name: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("intuituive-wav-{name}-{}.wav", std::process::id()))
+    }
+
+    /// A canonical 44-byte header: PCM, `channels` channels of 16 bits at
+    /// 8 kHz, with `data` bytes of samples said to follow.
+    fn header(channels: u16, data: u32) -> Vec<u8> {
+        let align = u32::from(channels) * 2;
+        let mut out = Vec::new();
+        out.extend_from_slice(b"RIFF");
+        out.extend_from_slice(&(36 + data).to_le_bytes());
+        out.extend_from_slice(b"WAVEfmt ");
+        out.extend_from_slice(&16u32.to_le_bytes());
+        out.extend_from_slice(&1u16.to_le_bytes());
+        out.extend_from_slice(&channels.to_le_bytes());
+        out.extend_from_slice(&8000u32.to_le_bytes());
+        out.extend_from_slice(&(8000 * align).to_le_bytes());
+        out.extend_from_slice(&(align as u16).to_le_bytes());
+        out.extend_from_slice(&16u16.to_le_bytes());
+        out.extend_from_slice(b"data");
+        out.extend_from_slice(&data.to_le_bytes());
+        out
+    }
+
+    #[test]
+    fn a_header_with_too_many_channels_is_refused_before_any_buffer() {
+        let path = temp("channels");
+        std::fs::write(&path, header(30_000, 0)).unwrap();
+        let error = wav(&path, 1 << 30).unwrap_err().to_string();
+        assert!(error.contains("30000 channels"), "{error}");
+        std::fs::write(&path, header(MAX_WAV_CHANNELS as u16, 0)).unwrap();
+        let read = wav(&path, usize::MAX).unwrap();
+        assert_eq!(read.buffer, MAX_WAV_BUFFER, "the buffer is capped");
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn a_file_cut_short_reports_the_error_after_what_was_read() {
+        let path = temp("cut");
+        // 100 samples said, 10 there and half of an eleventh.
+        let mut bytes = header(1, 200);
+        bytes.extend(std::iter::repeat_n(0x10, 21));
+        std::fs::write(&path, bytes).unwrap();
+        let mut read = wav(&path, 4).unwrap();
+        let mut buffers = 0;
+        let error = loop {
+            match read.next_buffer() {
+                Some(Ok(_)) => buffers += 1,
+                Some(Err(error)) => break error,
+                None => panic!("the cut is reported"),
+            }
+        };
+        assert_eq!(buffers, 3, "10 samples in buffers of 4");
+        assert!(!error.to_string().is_empty());
+        assert!(read.next_buffer().is_none());
+        // The iterator ends at the cut.
+        assert_eq!(wav(&path, 4).unwrap().count(), 3);
+        std::fs::remove_file(&path).ok();
     }
 }

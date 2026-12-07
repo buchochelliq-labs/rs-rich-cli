@@ -24,6 +24,11 @@
 //! - **`and`**, **`or`** (`and` binds tighter, and two terms side by side
 //!   are an `and`), **`not`** (or `!` before a term), and parentheses.
 //!
+//! A query is at most [`MAX_QUERY_LEN`] bytes, and its parentheses and
+//! `not`s nest at most [`MAX_NESTING`] deep; past either, [`parse`] is an
+//! error. The syntax above is a promise for 1.x: what parses keeps its
+//! meaning, and new modifiers come in minors (`docs/formats/intuituive.md`).
+//!
 //! ```
 //! use intuituive::query::{self, Grammar, Kind, Record, Value};
 //!
@@ -602,9 +607,25 @@ fn tokens(text: &str) -> Result<Vec<(Token, Range<usize>)>, QueryError> {
     Ok(out)
 }
 
+/// The most parentheses and `not`s a query nests, one inside another:
+/// past it, [`parse`] is an error, so a pasted query never runs the
+/// parser (or [`Query::matches`]) out of stack.
+pub const MAX_NESTING: usize = 64;
+
+/// The longest query text [`parse`] reads, in bytes (64 KiB): past it,
+/// an error.
+pub const MAX_QUERY_LEN: usize = 64 * 1024;
+
 /// Read `text` by `grammar`. An empty text is the query that matches
-/// everything.
+/// everything. A text longer than [`MAX_QUERY_LEN`], or nested deeper
+/// than [`MAX_NESTING`], is an error.
 pub fn parse(text: &str, grammar: &Grammar) -> Result<Query, QueryError> {
+    if text.len() > MAX_QUERY_LEN {
+        return Err(QueryError {
+            message: format!("a query is at most {MAX_QUERY_LEN} bytes"),
+            at: MAX_QUERY_LEN..text.len(),
+        });
+    }
     let tokens = tokens(text)?;
     let mut parser = Parser {
         tokens,
@@ -612,6 +633,7 @@ pub fn parse(text: &str, grammar: &Grammar) -> Result<Query, QueryError> {
         grammar,
         len: text.len(),
         depth: 0,
+        nested: 0,
     };
     let expr = parser.any()?;
     if let Some((_, span)) = parser.tokens.get(parser.at) {
@@ -633,6 +655,8 @@ struct Parser<'a> {
     len: usize,
     /// How many parentheses are open.
     depth: usize,
+    /// How many parentheses and `not`s the term being read is inside.
+    nested: usize,
 }
 
 impl Parser<'_> {
@@ -710,6 +734,25 @@ impl Parser<'_> {
 
     fn unary(&mut self) -> Result<Expr, QueryError> {
         let (token, span) = self.tokens[self.at].clone();
+        let nests = matches!(&token, Token::Open)
+            || matches!(&token, Token::Word(w, false) if w.eq_ignore_ascii_case("not"));
+        if nests {
+            if self.nested >= MAX_NESTING {
+                return Err(QueryError {
+                    message: format!("parentheses and `not`s nest at most {MAX_NESTING} deep"),
+                    at: span,
+                });
+            }
+            self.nested += 1;
+        }
+        let result = self.unary_term(token, span);
+        if nests {
+            self.nested -= 1;
+        }
+        result
+    }
+
+    fn unary_term(&mut self, token: Token, span: Range<usize>) -> Result<Expr, QueryError> {
         match token {
             Token::Word(w, false) if w.eq_ignore_ascii_case("not") => {
                 self.at += 1;
@@ -781,9 +824,20 @@ impl Parser<'_> {
 
     /// An unquoted word: a negation, a tag, a field, or a bare word.
     fn word(&mut self, word: String, span: Range<usize>) -> Result<Expr, QueryError> {
-        if let Some(rest) = word.strip_prefix('!').filter(|r| !r.is_empty()) {
-            let inner = self.word(rest.to_string(), span.start + 1..span.end)?;
-            return Ok(Expr::Not(Box::new(inner)));
+        let bangs = word.len() - word.trim_start_matches('!').len();
+        if bangs > 0 && bangs < word.len() {
+            // `!!x`: each `!` is a `not`, counted against the nesting.
+            if self.nested + bangs > MAX_NESTING {
+                return Err(QueryError {
+                    message: format!("parentheses and `not`s nest at most {MAX_NESTING} deep"),
+                    at: span,
+                });
+            }
+            let mut inner = self.word(word[bangs..].to_string(), span.start + bangs..span.end)?;
+            for _ in 0..bangs {
+                inner = Expr::Not(Box::new(inner));
+            }
+            return Ok(inner);
         }
         if !self.grammar.no_tags && word.len() > 1 {
             if let Some(tag) = word.strip_prefix('+') {
@@ -1080,5 +1134,41 @@ mod tests {
             grammar.field_names(),
             vec!["project", "cpu", "due", "done", "proj"]
         );
+    }
+
+    #[test]
+    fn nesting_and_length_are_bounded() {
+        let grammar = Grammar::new();
+        let deep =
+            |n: usize, open: &str, close: &str| format!("{}a{}", open.repeat(n), close.repeat(n));
+        // At the limit, each form parses and matches.
+        for text in [
+            deep(MAX_NESTING, "(", ")"),
+            deep(MAX_NESTING, "not ", ""),
+            deep(MAX_NESTING, "!", ""),
+            format!(
+                "{}!a{}",
+                "(".repeat(MAX_NESTING - 1),
+                ")".repeat(MAX_NESTING - 1)
+            ),
+        ] {
+            let query = parse(&text, &grammar).unwrap_or_else(|e| panic!("{text}: {e}"));
+            let _ = query.matches(&rows()[0]);
+        }
+        // Past it, and far past it (a stack's worth), an error, not an abort.
+        for n in [MAX_NESTING + 1, 10_000] {
+            for text in [
+                deep(n, "(", ")"),
+                deep(n, "not ", ""),
+                deep(n, "!", ""),
+                deep(n, "(not ", ")"),
+            ] {
+                let error = parse(&text, &grammar).unwrap_err();
+                assert!(error.message.contains("nest at most"), "{error}");
+            }
+        }
+        let long = "a ".repeat(MAX_QUERY_LEN);
+        let error = parse(&long, &grammar).unwrap_err();
+        assert!(error.message.contains("at most"), "{error}");
     }
 }

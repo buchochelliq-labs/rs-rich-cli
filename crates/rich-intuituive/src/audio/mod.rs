@@ -109,7 +109,9 @@ pub use picker::picker;
 pub use player::{Player, PlayerOptions, player};
 pub use source::{Clip, Source, clip, open_source};
 #[cfg(feature = "wav")]
-pub use wav::{Recording, Wav, WavWriter, record, wav, wav_writer};
+pub use wav::{
+    MAX_WAV_BUFFER, MAX_WAV_CHANNELS, Recording, Wav, WavWriter, record, wav, wav_writer,
+};
 
 /// One buffer of samples: one row a channel, each sample from -1 to 1.
 pub type Matrix = Vec<Vec<f64>>;
