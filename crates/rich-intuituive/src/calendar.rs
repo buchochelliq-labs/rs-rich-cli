@@ -232,7 +232,8 @@ impl CalendarOptions {
     ///
     /// ```
     /// use intuituive::prelude::*;
-    /// use intuituive::widgets::{month, CalendarOptions, Date};
+    /// use intuituive::interact::datetime::Date;
+    /// use intuituive::widgets::{CalendarOptions, month};
     ///
     /// let this_month = Date::new(2026, 10, 1);
     /// let options = CalendarOptions::new()
@@ -257,7 +258,8 @@ impl CalendarOptions {
     ///
     /// ```
     /// use intuituive::prelude::*;
-    /// use intuituive::widgets::{month, CalendarOptions, Date, MonthTitle};
+    /// use intuituive::interact::datetime::Date;
+    /// use intuituive::widgets::{CalendarOptions, MonthTitle, month};
     ///
     /// let options = CalendarOptions::new().title(MonthTitle::Name);
     /// let app = App::new(move || month(|| Date::new(2026, 10, 1), options.clone()));
@@ -451,7 +453,8 @@ const HEIGHT: u16 = 8;
 ///
 /// ```
 /// use intuituive::prelude::*;
-/// use intuituive::widgets::{calendar, Date};
+/// use intuituive::interact::datetime::Date;
+/// use intuituive::widgets::calendar;
 ///
 /// let app = App::new(|| {
 ///     let day = signal(Date::new(2026, 10, 7));
@@ -470,7 +473,8 @@ pub fn calendar(selected: Signal<Date>) -> Node {
 ///
 /// ```
 /// use intuituive::prelude::*;
-/// use intuituive::widgets::{calendar_with, Date};
+/// use intuituive::interact::datetime::Date;
+/// use intuituive::widgets::calendar_with;
 ///
 /// let app = App::new(|| {
 ///     let day = signal(Date::new(2026, 10, 7));
@@ -503,7 +507,8 @@ pub fn calendar_with(selected: Signal<Date>, today: Option<Date>) -> Node {
 ///
 /// ```
 /// use intuituive::prelude::*;
-/// use intuituive::widgets::{calendar_options, CalendarOptions, Date};
+/// use intuituive::interact::datetime::Date;
+/// use intuituive::widgets::{CalendarOptions, calendar_options};
 ///
 /// let app = App::new(|| {
 ///     let day = signal(Date::new(2026, 10, 7));
@@ -525,7 +530,8 @@ pub fn calendar_with(selected: Signal<Date>, today: Option<Date>) -> Node {
 ///
 /// ```
 /// use intuituive::prelude::*;
-/// use intuituive::widgets::{calendar_options, CalendarOptions, Date, Weekday};
+/// use intuituive::interact::datetime::Date;
+/// use intuituive::widgets::{CalendarOptions, Weekday, calendar_options};
 ///
 /// let app = App::new(|| {
 ///     let day = signal(Date::new(2026, 12, 1));
@@ -554,7 +560,8 @@ pub fn calendar_options(selected: Signal<Date>, options: CalendarOptions) -> Nod
 ///
 /// ```
 /// use intuituive::prelude::*;
-/// use intuituive::widgets::{calendar_options_with, CalendarOptions, Date};
+/// use intuituive::interact::datetime::Date;
+/// use intuituive::widgets::{CalendarOptions, calendar_options_with};
 ///
 /// let app = App::new(|| {
 ///     let day = signal(Date::new(2026, 10, 7));
@@ -599,7 +606,8 @@ pub(crate) fn moment_calendar(source: DaySource, options: CalendarOptions) -> No
 ///
 /// ```
 /// use intuituive::prelude::*;
-/// use intuituive::widgets::{month, CalendarOptions, Date};
+/// use intuituive::interact::datetime::Date;
+/// use intuituive::widgets::{CalendarOptions, month};
 ///
 /// let app = App::new(|| {
 ///     let shown = signal(Date::new(2026, 2, 1));
@@ -620,7 +628,8 @@ pub fn month(shown: impl Fn() -> Date + 'static, options: CalendarOptions) -> No
 ///
 /// ```
 /// use intuituive::prelude::*;
-/// use intuituive::widgets::{month_with, CalendarOptions, Date};
+/// use intuituive::interact::datetime::Date;
+/// use intuituive::widgets::{CalendarOptions, month_with};
 /// use intuituive::Driver;
 ///
 /// let app = App::new(|| {
@@ -1026,7 +1035,8 @@ impl YearOptions {
 ///
 /// ```
 /// use intuituive::prelude::*;
-/// use intuituive::widgets::{year_view, Date, YearOptions};
+/// use intuituive::interact::datetime::Date;
+/// use intuituive::widgets::{YearOptions, year_view};
 ///
 /// let options = YearOptions::new().marks(|d: Date| (d == Date::new(2026, 1, 9)).then_some("red"));
 /// let app = App::new(move || year_view(|| 2026, options.clone()));
@@ -1132,7 +1142,8 @@ impl Widget for Year {
 ///
 /// ```
 /// use intuituive::prelude::*;
-/// use intuituive::widgets::{agenda, Date};
+/// use intuituive::interact::datetime::Date;
+/// use intuituive::widgets::agenda;
 ///
 /// let app = App::new(|| {
 ///     agenda(|| Date::new(2026, 10, 19), 7, |day: Date| match day.day {

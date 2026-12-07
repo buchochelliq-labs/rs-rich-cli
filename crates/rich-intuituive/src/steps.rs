@@ -5,9 +5,9 @@ use rich::Segment;
 use rich_interact::{Button as MouseButton, KeyCode, MouseKind};
 
 use crate::a11y::Role;
-use crate::layout::Size;
 use crate::node::{Axis, Node};
 use crate::reactive::Signal;
+use crate::sizing::Size;
 use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEvent, widget};
 
 /// Where a step of [`steps`] is.

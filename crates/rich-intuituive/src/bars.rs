@@ -8,9 +8,11 @@ use std::time::Duration;
 use rich::{Console, Renderable, Segment, Style};
 
 use crate::help::KeyHintsOptions;
-use crate::layout::Size;
-use crate::node::{Axis, Node, leaf, row};
+#[cfg(feature = "ratatui-layout")]
+use crate::node::row;
+use crate::node::{Axis, Node, leaf};
 use crate::reactive::{Runtime, Signal};
+use crate::sizing::Size;
 use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEvent, theme_style};
 use rich_interact::{Button as MouseButton, MouseKind};
 
@@ -1003,6 +1005,7 @@ impl Widget for KeyHints {
 /// cell of space between them (ratatui's `column_spacing`; change it with
 /// [`gap`](Node::gap)), one row tall. Text in a cell is cut at its edge,
 /// with no `…`, as in [`cell`](crate::widgets::cell): scope-tui's header.
+/// With the `ratatui-layout` feature.
 ///
 /// ```
 /// use intuituive::prelude::*;
@@ -1019,6 +1022,7 @@ impl Widget for KeyHints {
 /// driver.settle();
 /// assert_eq!(driver.screen().plain()[0].trim_end(), "oscillosc 60fps |>");
 /// ```
+#[cfg(feature = "ratatui-layout")]
 pub fn cells(cells: impl IntoIterator<Item = (u16, Node)>) -> Node {
     let children: Vec<Node> = cells
         .into_iter()

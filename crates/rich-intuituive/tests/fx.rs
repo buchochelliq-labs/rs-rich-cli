@@ -8,10 +8,11 @@ mod gallery;
 use std::path::Path;
 use std::time::Duration;
 
+use intuituive::focus::Direction;
 use intuituive::fx::{self, Frame, Fx};
 use intuituive::prelude::*;
 use intuituive::testing::{assert_snapshot, plain};
-use intuituive::{Direction, Driver, Easing};
+use intuituive::{Driver, Easing};
 
 fn ms(n: u64) -> Duration {
     Duration::from_millis(n)

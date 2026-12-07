@@ -49,20 +49,21 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use intuituive::NodeId;
 use intuituive::command_line::Mode;
+use intuituive::command_line::{CommandLine, CommandLineOptions, command_line_with};
 use intuituive::complete::{Completion, word_before};
+use intuituive::interact::dates;
+use intuituive::interact::datetime::Date;
 use intuituive::prelude::*;
 use intuituive::query::{self, Grammar, Kind, Query, Record, TextMatch, Value};
-use intuituive::reactive::NodeId;
 use intuituive::rich::markup::escape;
+use intuituive::select::{MultiSelect, multi_select};
 use intuituive::widgets::{
-    CalendarOptions, Column, Date, HighlightSpacing, MonthTitle, TableLayout, TableOptions,
-    TreeRow, TreeTableOptions, Weekday, YearOptions, table_with, tabs, tree_table, year_view_with,
+    CalendarOptions, Column, HighlightSpacing, MonthTitle, TableLayout, TableOptions, TreeRow,
+    TreeTableOptions, Weekday, YearOptions, table_with, tabs, tree_table, year_view_with,
 };
-use intuituive::{
-    CommandLine, CommandLineOptions, HelpOptions, MultiSelect, command_line_with, dates, keyed,
-    multi_select,
-};
+use intuituive::{HelpOptions, keyed};
 use rich_ext::data::{Node as Json, Value as JsonValue, parse_json};
 use rich_interact::dates::DateOptions;
 use rich_interact::datetime::{DateTime, Zone};
@@ -1700,7 +1701,8 @@ impl Tw {
                             let text = escape(&cell(t, c, now, &zone));
                             match (c, marking) {
                                 (Col::Id, true)
-                                    if self.marked.mark(&t.uuid) != intuituive::Mark::None =>
+                                    if self.marked.mark(&t.uuid)
+                                        != intuituive::select::Mark::None =>
                                 {
                                     format!("✔ {text}")
                                 }
@@ -1797,7 +1799,8 @@ fn report_table(tw: Tw, layout: &TableLayout) -> Node {
         .columns_shown(move || tw.visible())
         .symbol("• ")
         .symbol_for(2, move |i, selected| {
-            let marked = uuid(i).is_some_and(|u| tw.marked.mark(&u) != intuituive::Mark::None);
+            let marked =
+                uuid(i).is_some_and(|u| tw.marked.mark(&u) != intuituive::select::Mark::None);
             match (selected, tw.marked.is_empty(), marked) {
                 (false, _, _) | (true, true, _) => None,
                 (true, false, true) => Some("⦿ ".into()),

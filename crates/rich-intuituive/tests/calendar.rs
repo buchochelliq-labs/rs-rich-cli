@@ -11,8 +11,8 @@
 mod calendar;
 
 use calendar::{LOOKS, Options, calendar_app, date_at, day_name, season};
+use intuituive::interact::datetime::Date;
 use intuituive::interact::{Button, Event, Mouse, MouseKind};
-use intuituive::widgets::Date;
 use intuituive::{Driver, assert_screen, assert_screen_styled};
 
 const WIDTH: u16 = 88;

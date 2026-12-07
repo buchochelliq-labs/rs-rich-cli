@@ -1,32 +1,32 @@
 //! An animated banner: rs-rich-art's [`AnimatedBanner`] played on the
 //! app's clock.
 //!
-//! A [`Play`] is the clock of one run of an animation: it starts when
+//! A [`BannerPlay`] is the clock of one run of an animation: it starts when
 //! something first reads it, runs for the animation's length (once, or
-//! [looping](Play::looping)), and then holds still. [`banner`] draws an
+//! [looping](BannerPlay::looping)), and then holds still. [`banner`] draws an
 //! [`AnimatedBanner`]'s frame at the play's time; anything else that
 //! should keep time with it (a light that pulses with the glow, a sprite
-//! that swims in) reads the same play's [`elapsed`](Play::elapsed) or
-//! [`progress`](Play::progress), and draws again with each frame. While it
+//! that swims in) reads the same play's [`elapsed`](BannerPlay::elapsed) or
+//! [`progress`](BannerPlay::progress), and draws again with each frame. While it
 //! runs, a frame is asked for every [`FRAME`]; once still, nothing wakes
 //! the app for it.
 //!
 //! There is no motion, only the still final frame, when
 //! [`a11y::motion_allowed`](crate::a11y::motion_allowed) says so (reduced
 //! motion or no animation in `RICH_A11Y`, `RICH_ANIMATION=0`, `NO_COLOR`)
-//! and in text mode. [`Play::skip_on_key`] makes any key jump to the end.
+//! and in text mode. [`BannerPlay::skip_on_key`] makes any key jump to the end.
 //!
 //! ```
 //! use std::time::Duration;
 //!
 //! use intuituive::prelude::*;
-//! use intuituive::banner::{banner, Play};
+//! use intuituive::banner::{banner, BannerPlay};
 //! use rich_art::animate::AnimatedBanner;
 //! use rich_art::FigletFont;
 //!
 //! let app = App::new(|| {
 //!     let art = AnimatedBanner::new("Hi", &FigletFont::standard());
-//!     let play = Play::new(art.duration()).motion(true);
+//!     let play = BannerPlay::new(art.duration()).motion(true);
 //!     play.skip_on_key(banner(art, play.clone()))
 //! });
 //! let mut driver = app.driver(12, 5);
@@ -68,16 +68,16 @@ struct PlayState {
 /// The clock of one run of an animation. Cloning it shares the run. See
 /// the [module docs](self).
 #[derive(Clone)]
-pub struct Play(Rc<PlayState>);
+pub struct BannerPlay(Rc<PlayState>);
 
-impl Play {
+impl BannerPlay {
     /// A run of `duration`, played once, with motion as
     /// [`a11y::motion_allowed`](crate::a11y::motion_allowed) says.
     ///
     /// # Panics
     /// Outside a running or building app.
-    pub fn new(duration: Duration) -> Play {
-        Play(Rc::new(PlayState {
+    pub fn new(duration: Duration) -> BannerPlay {
+        BannerPlay(Rc::new(PlayState {
             duration,
             looping: Cell::new(false),
             motion: Cell::new(crate::a11y::motion_allowed()),
@@ -91,7 +91,7 @@ impl Play {
     /// Whether it plays again after holding its last frame for
     /// [`LOOP_HOLD`], until [skipped](Self::skip).
     #[must_use]
-    pub fn looping(self, on: bool) -> Play {
+    pub fn looping(self, on: bool) -> BannerPlay {
         self.0.looping.set(on);
         self
     }
@@ -99,7 +99,7 @@ impl Play {
     /// Whether it moves at all, whatever the environment says: `false`
     /// holds the still frame from the start.
     #[must_use]
-    pub fn motion(self, on: bool) -> Play {
+    pub fn motion(self, on: bool) -> BannerPlay {
         self.0.motion.set(on);
         self
     }
@@ -160,7 +160,7 @@ impl Play {
         }
     }
 
-    /// Play from the start again.
+    /// BannerPlay from the start again.
     pub fn restart(&self) {
         self.0.start.set(None);
         self.0.skipped.set(false);
@@ -181,7 +181,7 @@ impl Play {
 /// What [`banner`] draws.
 struct Banner {
     art: AnimatedBanner,
-    play: Play,
+    play: BannerPlay,
     themed: Option<AnimatedBanner>,
 }
 
@@ -192,7 +192,7 @@ struct Banner {
 /// Sized [`Auto`](crate::Size::Auto), it is as big as the art; what does
 /// not fit is cut. Its accessible name is `name` given with
 /// [`label`](Node::label), else nothing: label it with the text it shows.
-pub fn banner(art: AnimatedBanner, play: Play) -> Node {
+pub fn banner(art: AnimatedBanner, play: BannerPlay) -> Node {
     crate::widget::widget(Banner {
         art,
         play,
@@ -282,7 +282,7 @@ mod tests {
     #[test]
     fn it_plays_on_the_clock_then_holds_the_still_frame() {
         let app = App::new(|| {
-            let play = Play::new(Duration::from_secs(2)).motion(true);
+            let play = BannerPlay::new(Duration::from_secs(2)).motion(true);
             banner(art(), play)
         });
         let mut driver = app.driver(12, 5);
@@ -305,7 +305,7 @@ mod tests {
     #[test]
     fn any_key_skips_to_the_still_frame() {
         let app = App::new(|| {
-            let play = Play::new(Duration::from_secs(2)).motion(true);
+            let play = BannerPlay::new(Duration::from_secs(2)).motion(true);
             play.skip_on_key(banner(art(), play.clone()))
         });
         let mut driver = app.driver(12, 5);
@@ -317,12 +317,12 @@ mod tests {
 
     #[test]
     fn with_no_motion_it_is_still_from_the_start() {
-        let app = App::new(|| banner(art(), Play::new(Duration::from_secs(2)).motion(false)));
+        let app = App::new(|| banner(art(), BannerPlay::new(Duration::from_secs(2)).motion(false)));
         let mut driver = app.driver(12, 5);
         driver.settle();
         assert_eq!(fg(&driver, 0, 1), rgb(BannerPalette::default().lit));
         // In text mode too, with no colour.
-        let app = App::new(|| banner(art(), Play::new(Duration::from_secs(2)).motion(true)))
+        let app = App::new(|| banner(art(), BannerPlay::new(Duration::from_secs(2)).motion(true)))
             .accessible(true);
         let mut driver = app.driver(12, 5);
         driver.settle();
@@ -335,7 +335,9 @@ mod tests {
         let app = App::new(|| {
             banner(
                 art(),
-                Play::new(Duration::from_secs(1)).looping(true).motion(true),
+                BannerPlay::new(Duration::from_secs(1))
+                    .looping(true)
+                    .motion(true),
             )
         });
         let mut driver = app.driver(12, 5);

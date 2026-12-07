@@ -15,21 +15,21 @@ use std::rc::Rc;
 use rich::{Console, Overflow, Segment, Style};
 use rich_interact::{Button, Key, KeyCode, Modifiers, MouseKind};
 
-use crate::layout::{Align, Size, Track, solve};
 use crate::list::Selection;
 use crate::node::{Axis, Node};
 use crate::reactive::Signal;
 use crate::scrollbar::Bar;
+use crate::sizing::{Align, Size, Track, solve};
 use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEvent, widget};
 
+#[cfg(feature = "ratatui-layout")]
+pub use crate::bars::cells;
 pub use crate::bars::{
-    Caps, StatusSegment, breadcrumb, cells, key_hints, key_hints_with, live, seg, seg_gauge,
-    status_bar,
+    Caps, StatusSegment, breadcrumb, key_hints, key_hints_with, live, seg, seg_gauge, status_bar,
 };
 pub use crate::calendar::{
-    CalendarOptions, Date, DateTime, MonthTitle, Time, Weekday, YearOptions, agenda, calendar,
-    calendar_options, calendar_options_with, calendar_with, month, month_with, year_view,
-    year_view_with,
+    CalendarOptions, MonthTitle, Weekday, YearOptions, agenda, calendar, calendar_options,
+    calendar_options_with, calendar_with, month, month_with, year_view, year_view_with,
 };
 pub use crate::datetime::{
     DateTimeOptions, TimeOptions, datetime_picker, time_picker, time_picker_with,
@@ -43,9 +43,8 @@ pub use crate::list::{
 };
 pub use crate::reorder::Move;
 pub use crate::scrollbar::{Scrollbar, ScrollbarSymbols, Show, Side, scrollbar};
-pub use crate::source::{RowCount, TableSource, View, ViewQuery, source_table, view_of};
 pub use crate::split::{hsplit, split, split_with, vsplit};
-pub use crate::tab_set::{TabSet, tab_set, tabs_for};
+pub use crate::tab_set::{Scoped, TabSet, tab_set, tabs_for, tabs_for_indexed};
 pub use crate::text_area::text_area;
 pub use crate::tree::{
     LazyItem, LazyTree, TreeItem, TreeKeys, tree, tree_keyed, tree_lazy, tree_lazy_with,

@@ -614,12 +614,12 @@ pub(crate) fn place(columns: usize, spans: &[(u16, u16)]) -> (Vec<Cellspan>, usi
 /// apart, and what they leave over placed by `flow.justify`. Each takes the
 /// whole of `rect` across the axis (tracks have no content across it, so
 /// `flow.align_items` and wrapping do not apply). ratatui's `Layout::split`;
-/// with `flow.solver` [`Solver::Ratatui`](crate::Solver::Ratatui), solved as
-/// it solves it.
+/// with `flow.solver` `Solver::Ratatui` (the `ratatui-layout` feature),
+/// solved as it solves it.
 ///
 /// ```
 /// use intuituive::layout::{split, Track};
-/// use intuituive::node::Axis;
+/// use intuituive::Axis;
 /// use intuituive::screen::Rect;
 /// use intuituive::{Size, StackLayout};
 ///
@@ -639,7 +639,7 @@ pub fn split(rect: Rect, axis: Axis, tracks: &[Track], flow: StackLayout) -> Vec
 ///
 /// ```
 /// use intuituive::layout::{split_with_spacers, Track};
-/// use intuituive::node::Axis;
+/// use intuituive::Axis;
 /// use intuituive::screen::Rect;
 /// use intuituive::{Justify, Size, StackLayout};
 ///
@@ -664,15 +664,15 @@ pub fn split_with_spacers(
         Axis::Vertical => Rect::new(across, at, breadth, length),
         Axis::Horizontal => Rect::new(at, across, length, breadth),
     };
-    let (at, sizes): (Vec<u16>, Vec<u16>) = if flow.solver == crate::solver::Solver::Native {
-        let sizes = solve(total, flow.gap, tracks);
-        let at = justify_offsets(start, total, flow.gap, &sizes, flow.justify);
-        (at, sizes)
-    } else {
-        crate::solver::split(start, total, flow.gap, tracks, flow.solver, flow.justify)
-            .into_iter()
-            .unzip()
-    };
+    let (at, sizes): (Vec<u16>, Vec<u16>) =
+        match crate::solver::placed(start, total, flow.gap, tracks, flow.solver, flow.justify) {
+            Some(placed) => placed.into_iter().unzip(),
+            None => {
+                let sizes = solve(total, flow.gap, tracks);
+                let at = justify_offsets(start, total, flow.gap, &sizes, flow.justify);
+                (at, sizes)
+            }
+        };
     let end = start.saturating_add(total);
     let areas: Vec<Rect> = at
         .iter()

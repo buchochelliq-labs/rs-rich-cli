@@ -74,7 +74,7 @@ pub use console::{
 #[cfg(feature = "tracing")]
 pub(crate) use console::{console_tracing, send_trace};
 #[cfg(feature = "tracing")]
-pub use from_tracing::{TracingFeed, install_tracing, tracing_layer};
+pub use from_tracing::{InstallError, TracingFeed, install_tracing, tracing_layer};
 /// How serious a line is, from rs-rich-ext's events: `Trace` up to
 /// `Fatal`, in that order.
 pub use rich_ext::event::Severity;

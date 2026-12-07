@@ -5,12 +5,12 @@
 
 use std::time::{Duration, Instant};
 
+use intuituive::finder::finder_of;
 use intuituive::interact::{Button, Event, Mouse, MouseKind};
 use intuituive::miller::MillerSource;
+use intuituive::miller::miller_of;
 use intuituive::prelude::*;
-use intuituive::{
-    Driver, PreviewOfOptions, finder_of, jobs, jobs_panel, miller_of, preview_of, preview_of_with,
-};
+use intuituive::{Driver, PreviewOfOptions, jobs, jobs_panel, preview_of, preview_of_with};
 
 fn rows(driver: &Driver) -> Vec<String> {
     driver

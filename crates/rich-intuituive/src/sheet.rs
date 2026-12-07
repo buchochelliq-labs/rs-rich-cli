@@ -62,8 +62,8 @@ use std::rc::Rc;
 use rich::{Color, Overflow, Style};
 
 use crate::border::{Border, Edge, Sides, Title};
-use crate::layout::{Align, AlignContent, Justify, Size, TextAlign};
 use crate::reactive::NodeId;
+use crate::sizing::{Align, AlignContent, Justify, Size, TextAlign};
 
 /// A parsed stylesheet: give it to [`App::stylesheet`](crate::App::stylesheet).
 #[derive(Clone, Debug, Default)]

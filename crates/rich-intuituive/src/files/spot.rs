@@ -41,9 +41,9 @@ pub fn spot_facts(path: &Path) -> Vec<(String, String)> {
         || path.display().to_string(),
         |n| n.to_string_lossy().into_owned(),
     );
-    let entry = match path.parent() {
-        Some(dir) => Entry::read(dir, name.clone()),
-        None => Entry::read(path, ""),
+    let entry = match (path.parent(), path.file_name()) {
+        (Some(dir), Some(file)) => Entry::read(dir, file),
+        _ => Entry::read(path, ""),
     };
     let mime = if entry.dir {
         "inode/directory"

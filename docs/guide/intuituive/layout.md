@@ -293,7 +293,11 @@ same constraints at the same strengths and the same solver (kasuari): a
 `Fill`, the gap its `spacing`, and `.justify(..)` its `Flex` (`Start`, as a
 `Table`'s columns, by default; `Solver::RatatuiLegacy` is `Flex::Legacy`,
 a `Layout`'s default). It is off by default, so no existing layout
-changes, and `layout::split` takes it too (`StackLayout::solver`).
+changes, and `layout::split` takes it too (`StackLayout::solver`). It is
+behind the off-by-default `ratatui-layout` feature, since it follows
+ratatui's behaviour (ratatui-core 0.30's `Layout::split`) rather than
+intuiTUIve's own; a change in ratatui's layout is followed in a minor
+release.
 
 ```rust
 row([label("scope").percent(35), label("1ms").percent(25), label("60fps").percent(40)])

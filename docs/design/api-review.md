@@ -446,6 +446,19 @@ own review is #961.
 `SpriteSheet::from_image` takes rs-rich-art's `Raster`, and intuiTUIve has
 no `image` dependency (a dev-dependency only, for its tests).
 
+**Decided (2026-12-06, #958 items 2 and 3):** the `tracing-core` row is
+closed: `TracingFeed::install` and `install_tracing` return intuiTUIve's
+own `log::InstallError`, with tracing's error as its `source()`. kasuari is
+optional, behind the off-by-default `ratatui-layout` feature, and private.
+rs-rich-interact is public through the curated `intuituive::interact`
+module only (the event model, `Component` and its context, the session
+and its backends, `keymap`, `caret`, `edit`, `edit_keys`, `datetime`,
+`dates`, `headless`, `on_terminate`); its built-in components are no
+longer re-exported. `pub use rich` stays. The crate docs' Dependencies and
+SemVer section says so, and `tests/dependencies.rs` classifies every
+dependency and checks the API snapshot for private crates' types. The
+table below is the groundwork's, before the review.
+
 | foreign crate | version | in the API | type | items |
 |---|---|---|---|---|
 | `image` | 0.25.10 | rs-rich-art's `pub use image` | `image::images::dynimage::DynamicImage` | `sprite_sheet::SpriteSheet::from_image` |

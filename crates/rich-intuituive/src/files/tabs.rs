@@ -12,6 +12,7 @@ use crate::tab_set::{TabSet, tab_set, tabs_for};
 
 /// A tab of [`FileTabs`]: its directory and where it has been.
 #[derive(Clone, Copy)]
+#[non_exhaustive]
 pub struct FileTab {
     /// The tab's directory: the columns' while it is active.
     pub cwd: Signal<PathBuf>,

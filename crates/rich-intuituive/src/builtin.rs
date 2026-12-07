@@ -13,13 +13,13 @@ use rich_interact::{Component, Context, Event, Flow, KeyCode, MouseKind};
 
 use crate::app::Ctx;
 use crate::border::{Border, Edge, Lattice, Shadow, Sides, Title};
-use crate::layout::{
-    Align, AlignContent, Justify, Size, StackLayout, TextAlign, Track, grow_for_span, offsets,
-    place, solve,
-};
 use crate::node::{Axis, Handler, Node};
 use crate::reactive::{NodeId, Runtime, Signal};
 use crate::screen::Rect;
+use crate::sizing::{
+    Align, AlignContent, Justify, Size, StackLayout, TextAlign, Track, grow_for_span, offsets,
+    place, solve,
+};
 use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, ScrollCx, Used, Widget, WidgetEvent};
 
 pub(crate) type Draw = Box<dyn Fn(&Console, u16, u16) -> Vec<Vec<Segment>>>;
@@ -611,7 +611,7 @@ pub(crate) struct Grid {
 impl Grid {
     pub(crate) fn column_count(&self, width: u16) -> usize {
         match self.adaptive {
-            Some((min, max)) => crate::layout::adaptive_columns(
+            Some((min, max)) => crate::sizing::adaptive_columns(
                 width,
                 min,
                 if self.collapse.on { 0 } else { self.gap.1 },
@@ -1514,8 +1514,8 @@ impl Layers {
             Align::Stretch => rect.height,
             _ => cx.measure(child, Axis::Vertical, width, 0).min(rect.height),
         };
-        let (x, width) = crate::layout::align_cross(rect.x, rect.width, width, across);
-        let (y, height) = crate::layout::align_cross(rect.y, rect.height, height, down);
+        let (x, width) = crate::sizing::align_cross(rect.x, rect.width, width, across);
+        let (y, height) = crate::sizing::align_cross(rect.y, rect.height, height, down);
         Rect::new(x, y, width, height)
     }
 }

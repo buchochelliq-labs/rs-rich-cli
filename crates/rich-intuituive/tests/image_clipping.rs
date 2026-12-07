@@ -496,7 +496,7 @@ fn driver_four_moves_count_actual_protocol_work() {
             let offset = intuituive::signal(0usize);
             copy.set(Some(offset));
             let picture = picture.clone();
-            intuituive::node::leaf(move |console, _, _| {
+            intuituive::leaf(move |console, _, _| {
                 let mut lines = vec![vec![]; offset.get()];
                 lines.extend(picture.lines(
                     console,

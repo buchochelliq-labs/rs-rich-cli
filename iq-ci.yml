@@ -225,6 +225,8 @@ jobs:
         # The file manager's components and plumbing without `archive`
         # (moved from rs-rich-ext in 0.1.0; `files::archive` left out).
         - { crate: rs-rich-intuituive, args: "--features files" }
+        # ratatui's layout solver (`Solver::Ratatui`), against ratatui.
+        - { crate: rs-rich-intuituive, args: "--features ratatui-layout" }
         # Serving apps and programs to a browser.
         - { crate: rs-rich-web, args: "--all-features" }
         # The terminal pane and the web view.

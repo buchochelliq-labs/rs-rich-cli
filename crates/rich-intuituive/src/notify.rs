@@ -434,7 +434,7 @@ pub(crate) fn draw(
                 screen.write_lines(rect, &lines);
                 let titles = [crate::border::Title::new(
                     crate::border::Edge::Top,
-                    crate::layout::Align::Start,
+                    crate::sizing::Align::Start,
                     title.clone(),
                 )];
                 if !title.is_empty() {

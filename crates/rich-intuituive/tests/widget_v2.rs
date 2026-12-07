@@ -9,9 +9,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use common::{run, run_open, screen};
+use intuituive::Axis;
 use intuituive::interact::headless::Script;
 use intuituive::interact::{Event, Key, MouseKind};
-use intuituive::node::Axis;
 use intuituive::prelude::*;
 use intuituive::screen::Rect;
 use intuituive::widget::{
@@ -404,7 +404,7 @@ fn built_in_nodes_are_widgets_too() {
     // A panel round a log round nothing special: the same nodes as before,
     // now each a widget, still drawing as they did.
     let app = App::new(|| {
-        let log = intuituive::Log::new(10);
+        let log = intuituive::log::Log::new(10);
         for i in 0..5 {
             log.push(format!("line {i}"));
         }

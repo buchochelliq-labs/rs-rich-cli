@@ -6,8 +6,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use intuituive::multi_select;
 use intuituive::prelude::*;
+use intuituive::select::multi_select;
 use intuituive::widgets::{
     Column, HighlightLayer, Order, TableLayout, TableOptions, table_with, virtual_table_with,
 };

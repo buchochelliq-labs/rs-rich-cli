@@ -15,8 +15,9 @@ use std::time::{Duration, Instant};
 
 use intuituive::interact::Event;
 use intuituive::miller::MillerSource;
+use intuituive::miller::miller_of;
 use intuituive::prelude::*;
-use intuituive::{Driver, Notifier, miller_of};
+use intuituive::{Driver, Notifier};
 
 fn rows(driver: &Driver) -> Vec<String> {
     driver
@@ -506,7 +507,7 @@ fn an_overlay_lists_other_items_at_a_level_until_the_columns_leave_it() {
 
 #[test]
 fn marks_by_key_show_a_selection_in_another_list_visual_range_too() {
-    use intuituive::{Mark, multi_select};
+    use intuituive::select::{Mark, multi_select};
     let app = App::new(|| {
         let items = signal(names(&["a", "b", "c"]));
         let cursor = signal(0usize);
@@ -538,7 +539,7 @@ fn marks_by_key_show_a_selection_in_another_list_visual_range_too() {
 
 #[test]
 fn find_from_the_hovered_item_stays_on_a_match() {
-    use intuituive::list_search;
+    use intuituive::select::list_search;
     let app = App::new(|| {
         let items = || names(&["main.rs", "lib.rs", "mod.rs"]);
         let cursor = signal(0usize);
@@ -567,7 +568,7 @@ fn find_from_the_hovered_item_stays_on_a_match() {
 #[test]
 fn numbered_tabs_and_a_segment_that_shows_only_while_it_should() {
     use intuituive::widgets::{Caps, seg, status_bar};
-    use intuituive::{tab_set, tabs_for_indexed};
+    use intuituive::widgets::{tab_set, tabs_for_indexed};
     let app = App::new(|| {
         let set = tab_set(|| "src".to_string());
         set.open_with("docs".to_string());
@@ -647,7 +648,7 @@ fn temp(name: &str) -> std::path::PathBuf {
 
 #[test]
 fn two_frecency_stores_on_one_file_add_up_rather_than_clobber() {
-    use intuituive::frecency_store;
+    use intuituive::state::frecency_store;
     let file = temp("frecency.tsv");
     let path = file.clone();
     let app = App::new(move || {
@@ -672,7 +673,7 @@ fn two_frecency_stores_on_one_file_add_up_rather_than_clobber() {
 
 #[test]
 fn a_frecency_store_keeps_at_most_its_cap() {
-    use intuituive::frecency_session;
+    use intuituive::state::frecency_session;
     let app = App::new(|| {
         let store = frecency_session().keep(2);
         for key in ["a", "b", "b", "c", "c", "c"] {
@@ -688,7 +689,7 @@ fn a_frecency_store_keeps_at_most_its_cap() {
 
 #[test]
 fn update_state_reads_changes_and_writes_a_state_file() {
-    use intuituive::{update_file, write_atomic};
+    use intuituive::state::{update_file, write_atomic};
     let file = temp("history");
     write_atomic(&file, b"ls\n").unwrap();
     let written = update_file(&file, |old| {

@@ -382,7 +382,7 @@ pub(crate) fn screen_text(screen: &Screen, rect: Rect, hidden: &[Rect]) -> Strin
 /// when set (`0`/`false` or `1`/`true`), else not when rs-rich's
 /// `RICH_A11Y` asks for `reduced-motion`, `no-animation` or
 /// `screen-reader`, or `NO_COLOR` is set. Animations that honour it
-/// ([`banner::Play`](crate::banner::Play)) hold their still final frame
+/// ([`banner::BannerPlay`](crate::banner::BannerPlay)) hold their still final frame
 /// instead; text mode ([`text_mode`]) holds them still too.
 /// [`set_motion`] overrides it for the process.
 pub fn motion_allowed() -> bool {

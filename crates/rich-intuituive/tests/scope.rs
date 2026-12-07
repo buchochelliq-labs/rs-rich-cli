@@ -1,8 +1,9 @@
 //! The scope-tui rebuild (examples/scope.rs): its signal processing, its
 //! sources, and the app driven by keys on the test signal.
 
-// The example reads raw PCM, behind the `pcm` feature.
-#![cfg(feature = "pcm")]
+// The example reads raw PCM, behind the `pcm` feature, and lays its
+// header out with ratatui's solver (`ratatui-layout`).
+#![cfg(all(feature = "pcm", feature = "ratatui-layout"))]
 
 mod common;
 

@@ -27,13 +27,13 @@ use std::ops::{BitOr, BitOrAssign};
 
 use rich::{Console, Segment, Style};
 
-use crate::layout::Align;
 use crate::screen::{Rect, Screen};
+use crate::sizing::Align;
 
 /// The glyphs of a box: its four corners and its four sides.
 ///
 /// ```
-/// use intuituive::border::{Border, BorderSet};
+/// use intuituive::{Border, BorderSet};
 ///
 /// // Plain corners with a wavy top and bottom.
 /// let wavy = Border::Custom(BorderSet { top: "~", bottom: "~", ..BorderSet::PLAIN });

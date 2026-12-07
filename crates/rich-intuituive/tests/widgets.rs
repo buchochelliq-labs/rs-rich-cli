@@ -7,9 +7,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use common::{run, screen};
+use intuituive::Axis;
 use intuituive::interact::headless::Script;
 use intuituive::interact::{Button, Key, MouseKind};
-use intuituive::node::Axis;
 use intuituive::prelude::*;
 use intuituive::screen::Rect;
 use intuituive::widget::{

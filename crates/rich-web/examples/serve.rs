@@ -14,7 +14,7 @@
 
 use std::time::Duration;
 
-use rich_web::intuituive::interact::Input;
+use rich_interact::Input;
 use rich_web::intuituive::prelude::*;
 use rich_web::intuituive::rich::markup::escape;
 

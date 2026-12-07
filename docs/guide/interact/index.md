@@ -548,7 +548,7 @@ let at = run(picker, &RunOptions::default())?;
 `now`: `tomorrow`, `friday`, `eom`, `3d`, `2026-11-01 14:30`. It is
 generic, for a to-do list's due dates, a log viewer's `since` or a
 calendar's jump, and its words are Taskwarrior's, which most such tools
-share. intuiTUIve re-exports the module as `intuituive::dates`.
+share. intuiTUIve re-exports the module as `intuituive::interact::dates`.
 
 ```rust
 use rich_interact::dates::{self, DateOptions};

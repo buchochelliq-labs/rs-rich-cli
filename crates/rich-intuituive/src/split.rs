@@ -34,7 +34,7 @@ struct Split {
 /// leaves the whole split to the other, with no divider.
 ///
 /// ```
-/// use intuituive::node::Axis;
+/// use intuituive::Axis;
 /// use intuituive::prelude::*;
 /// use intuituive::widgets::split;
 ///
@@ -53,7 +53,7 @@ pub fn split(axis: Axis, first: Node, second: Node, ratio: Signal<f64>) -> Node 
 /// room.
 ///
 /// ```
-/// use intuituive::node::Axis;
+/// use intuituive::Axis;
 /// use intuituive::prelude::*;
 /// use intuituive::widgets::split_with;
 ///

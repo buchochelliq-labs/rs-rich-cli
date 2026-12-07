@@ -45,11 +45,12 @@
 
 use rich_ext::palette::tailwind::{BLUE, EMERALD, INDIGO, Palette, RED, SLATE};
 
-use intuituive::border::Shadow as ShadowKind;
+use intuituive::Shadow as ShadowKind;
+use intuituive::interact::datetime::Date;
 use intuituive::prelude::*;
 use intuituive::widgets::{
-    CalendarOptions, Column, Date, ListDirection, Scrollbar, ScrollbarSymbols, Show, Side,
-    TableOptions, Weekday, month, table_with, tabs,
+    CalendarOptions, Column, ListDirection, Scrollbar, ScrollbarSymbols, Show, Side, TableOptions,
+    Weekday, month, table_with, tabs,
 };
 use intuituive::{ModalOptions, Sides, scroll_both_with};
 

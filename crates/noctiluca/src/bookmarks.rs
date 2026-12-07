@@ -196,7 +196,7 @@ fn write(path: Option<&Path>, items: &[Bookmark]) -> io::Result<()> {
             MAX_FILE >> 20
         )));
     }
-    rich_intuituive::write_atomic(path, text.as_bytes())
+    rich_intuituive::state::write_atomic(path, text.as_bytes())
 }
 
 /// `items` as a `bookmarks.toml`.

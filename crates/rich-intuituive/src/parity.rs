@@ -9,9 +9,9 @@ use rich::Style;
 use rich_interact::{Button, KeyCode, MouseKind};
 
 use crate::app::Ctx;
-use crate::layout::Size;
 use crate::node::{Axis, Node};
 use crate::reactive::{Runtime, Signal, signal};
+use crate::sizing::Size;
 use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEvent, widget};
 
 /// Ask for a draw `after` from now, once: `tick` changes then. For a

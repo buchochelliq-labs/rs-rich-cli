@@ -1,5 +1,5 @@
 //! Vim's keys for the text editors (the off-by-default `vim` feature):
-//! [`Node::vim`] gives a [`text_area`](crate::text_area) or an
+//! [`Node::vim`] gives a [`text_area`](crate::widgets::text_area) or an
 //! [`input`](crate::input) rs-rich-interact's [`Vim`] preset, a
 //! [key mode](Node::key_mode) with normal, insert and visual modes,
 //! motions, operators, counts and `.`.
@@ -35,7 +35,7 @@ pub use rich_interact::vim::{Vim, VimMode};
 
 use crate::node::Node;
 
-/// Vim's keys, on a [`text_area`](crate::text_area) or an
+/// Vim's keys, on a [`text_area`](crate::widgets::text_area) or an
 /// [`input`](crate::input). On any other node it does nothing.
 impl Node {
     /// Edit with Vim's keys, starting in normal mode.

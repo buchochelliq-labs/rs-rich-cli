@@ -2,15 +2,20 @@
 
 use std::time::Duration;
 
+// The example's tape reader: rs-rich-record parses the tape, the example
+// keeps its input.
+#[path = "../examples/timedemo.rs"]
+#[allow(dead_code)]
+mod timedemo_example;
+
 use intuituive::interact::headless::{Headless, Script};
 use intuituive::prelude::*;
-use intuituive::timedemo::script_from_tape;
 use intuituive::widget::{Canvas, DrawCx};
 
 /// A widget that takes 5 ms to draw.
 struct Slow(Signal<u32>);
 
-impl intuituive::Widget for Slow {
+impl intuituive::widget::Widget for Slow {
     fn draw(&mut self, _cx: &mut DrawCx, canvas: &mut Canvas) {
         let n = self.0.get();
         std::thread::sleep(Duration::from_millis(5));
@@ -21,7 +26,7 @@ impl intuituive::Widget for Slow {
 fn slow_app() -> App {
     App::new(|| {
         let n = signal(0u32);
-        intuituive::widget(Slow(n))
+        intuituive::widget::widget(Slow(n))
             .on_key("+", move |_| n.update(|n| *n += 1))
             .on_key("q", |cx| cx.quit())
     })
@@ -105,7 +110,7 @@ fn a_timedemo_runs_timers_on_the_virtual_clock() {
 fn a_timedemo_replays_a_tape() {
     let tape =
         "Set Size 30x3\nSet TypingDelay 0ms\nType \"++++\"\nSleep 1s\nType \"q\"\nType \"+\"\n";
-    let (script, (w, h)) = script_from_tape(tape).unwrap();
+    let (script, (w, h)) = timedemo_example::tape_script(&rich_record::tape::parse(tape).unwrap());
     let demo = slow_app().timedemo(script, w, h);
     // The first frame and four presses; the app quit before the last.
     assert_eq!(demo.frames.len(), 5, "{demo}");
@@ -117,4 +122,33 @@ fn a_timedemo_replays_a_tape() {
     );
     let text = demo.to_string();
     assert!(text.starts_with("5 frames in "), "{text}");
+}
+
+#[test]
+fn a_tapes_keys_and_counts_become_events() {
+    use intuituive::interact::headless::Step;
+    use intuituive::interact::{Event, Key};
+
+    let tape = rich_record::tape::parse(
+        "# c\nEnter\nCtrl+C\nPageDown 2\nF5\nCtrl+Shift+Left\nWait \"x\"\nKeyDown w\nKeyUp w\n",
+    )
+    .unwrap();
+    let (script, size) = timedemo_example::tape_script(&tape);
+    assert_eq!(size, (100, 28));
+    let keys: Vec<Step> = [
+        "enter",
+        "ctrl+c",
+        "pagedown",
+        "pagedown",
+        "f5",
+        "ctrl+shift+left",
+    ]
+    .iter()
+    .map(|k| Step::Event(Event::Key(Key::parse(k).unwrap())))
+    .chain([
+        Step::Event(Event::Key(Key::char('w'))),
+        Step::Event(Event::KeyUp(Key::char('w'))),
+    ])
+    .collect();
+    assert_eq!(script.into_iter().collect::<Vec<_>>(), keys);
 }

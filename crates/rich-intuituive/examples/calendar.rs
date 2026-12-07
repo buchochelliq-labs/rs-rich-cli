@@ -31,9 +31,10 @@
 //! months it leaves and enters and the line under them, not the year
 //! (`tests/calendar.rs` checks it). The months have labels for linear mode.
 
+use intuituive::interact::datetime::Date;
 use intuituive::interact::{Button, MouseKind};
 use intuituive::prelude::*;
-use intuituive::widgets::{CalendarOptions, Date, month};
+use intuituive::widgets::{CalendarOptions, month};
 
 /// The looks `s` goes round, by name.
 pub const LOOKS: [&str; 6] = [

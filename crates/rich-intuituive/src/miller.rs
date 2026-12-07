@@ -152,7 +152,7 @@ impl<S: MillerSource> Copy for Miller<S> {}
 ///
 /// ```
 /// use intuituive::miller::MillerSource;
-/// use intuituive::miller_of;
+/// use intuituive::miller::miller_of;
 /// use intuituive::prelude::*;
 ///
 /// /// A two-level menu.
@@ -348,7 +348,7 @@ impl<S: MillerSource> Miller<S> {
     ///
     /// ```
     /// # use intuituive::miller::MillerSource;
-    /// # use intuituive::miller_of;
+    /// # use intuituive::miller::miller_of;
     /// # use intuituive::prelude::*;
     /// # struct Menu;
     /// # impl MillerSource for Menu {
@@ -442,7 +442,7 @@ impl<S: MillerSource> Miller<S> {
     ///
     /// ```
     /// # use intuituive::miller::MillerSource;
-    /// # use intuituive::miller_of;
+    /// # use intuituive::miller::miller_of;
     /// # use intuituive::prelude::*;
     /// # struct Menu;
     /// # impl MillerSource for Menu {
@@ -652,7 +652,7 @@ impl<S: MillerSource> Miller<S> {
     ///
     /// ```
     /// # use intuituive::miller::MillerSource;
-    /// # use intuituive::miller_of;
+    /// # use intuituive::miller::miller_of;
     /// # use intuituive::prelude::*;
     /// # struct Menu;
     /// # impl MillerSource for Menu {
@@ -739,7 +739,7 @@ impl<S: MillerSource> Miller<S> {
     ///
     /// ```
     /// # use intuituive::miller::MillerSource;
-    /// # use intuituive::miller_of;
+    /// # use intuituive::miller::miller_of;
     /// # use intuituive::prelude::*;
     /// # struct Menu;
     /// # impl MillerSource for Menu {

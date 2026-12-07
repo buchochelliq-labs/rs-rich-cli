@@ -6,10 +6,10 @@ use std::cell::Cell;
 
 use rich::Console;
 
-use crate::layout::Size;
 use crate::node::{Axis, Node};
 use crate::reactive::Signal;
 use crate::screen::Rect;
+use crate::sizing::Size;
 
 /// The point of the screen a [pop-up](crate::Ctx::popup_at) is placed
 /// from, before its [`Offset`] moves it: a corner, the middle of an edge,
@@ -68,7 +68,7 @@ pub(crate) fn resolve(size: Size, total: u16, measure: &dyn Fn() -> u16) -> u16 
     match size {
         Size::Fixed(n) => n,
         Size::Percent(p) => (total as u32 * p.min(100) as u32 / 100) as u16,
-        Size::Ratio(a, b) => crate::layout::ratio_of(total as u32, a, b) as u16,
+        Size::Ratio(a, b) => crate::sizing::ratio_of(total as u32, a, b) as u16,
         Size::Auto => measure(),
         Size::Flex(_) => total,
     }

@@ -693,9 +693,9 @@ py_enum! {
 py_enum! {
     /// Which way children are laid out: `Horizontal` (side by side) or
     /// `Vertical`.
-    Axis = "Axis" for intuituive::node::Axis {
-        Horizontal = "horizontal" => intuituive::node::Axis::Horizontal,
-        Vertical = "vertical" => intuituive::node::Axis::Vertical,
+    Axis = "Axis" for intuituive::Axis {
+        Horizontal = "horizontal" => intuituive::Axis::Horizontal,
+        Vertical = "vertical" => intuituive::Axis::Vertical,
     }
     axis_arg
 }
@@ -886,11 +886,11 @@ py_enum! {
     /// What a text does with what does not fit a line: `Fold` (break long
     /// words, the default), `Crop`, `Ellipsis` (cut, with `…`) or
     /// `Ignore`.
-    Overflow = "Overflow" for intuituive::Overflow {
-        Fold = "fold" => intuituive::Overflow::Fold,
-        Crop = "crop" => intuituive::Overflow::Crop,
-        Ellipsis = "ellipsis" => intuituive::Overflow::Ellipsis,
-        Ignore = "ignore" => intuituive::Overflow::Ignore,
+    Overflow = "Overflow" for intuituive::rich::Overflow {
+        Fold = "fold" => intuituive::rich::Overflow::Fold,
+        Crop = "crop" => intuituive::rich::Overflow::Crop,
+        Ellipsis = "ellipsis" => intuituive::rich::Overflow::Ellipsis,
+        Ignore = "ignore" => intuituive::rich::Overflow::Ignore,
     }
     overflow_arg
 }

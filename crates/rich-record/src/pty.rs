@@ -802,6 +802,7 @@ mod tests {
     use super::*;
 
     /// Whether any screen shown since the last mark has `text`.
+    #[cfg(unix)]
     fn shown(session: &Session, text: &str) -> bool {
         session
             .seen_after(None)

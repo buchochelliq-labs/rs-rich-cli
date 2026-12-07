@@ -18,11 +18,11 @@ use std::io;
 use std::time::Instant;
 
 use intuituive::interact::Event;
-use intuituive::interact::from_crossterm;
 use intuituive::prelude::*;
 use ratatui::crossterm::event;
 use ratatui::layout::{Constraint, Layout};
 use ratatui::widgets::{Block, Paragraph};
+use rich_interact::from_crossterm;
 
 /// The intuiTUIve half: reactive state, focus and key bindings, as in any
 /// app.

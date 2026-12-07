@@ -12,9 +12,9 @@ use rich_ext::chart::{Bar, BarChart, Heatmap, LineChart, Series, ValueFormat};
 use rich_interact::{KeyCode, MouseKind};
 
 use crate::a11y::Role;
-use crate::layout::Size;
 use crate::node::{Axis, Node};
 use crate::reactive::{Memo, memo};
+use crate::sizing::Size;
 use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEvent, widget};
 
 /// What of a chart's data shows, for data that streams in: the newest

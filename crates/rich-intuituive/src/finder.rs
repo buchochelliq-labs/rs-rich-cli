@@ -82,7 +82,7 @@ pub struct FuzzySource<T> {
 }
 
 /// What feeds a [`FuzzySource`]'s items, on its thread.
-type Produce<T> = Box<dyn FnOnce(&mut Feed<T>) + Send>;
+type Produce<T> = Box<dyn FnOnce(&mut ItemFeed<T>) + Send>;
 
 /// What Esc runs on a [`fuzzy_list`], instead of closing its screen.
 type OnCancel = Box<dyn FnMut(&mut Ctx)>;
@@ -103,9 +103,9 @@ impl<T: Send + 'static> FuzzySource<T> {
         })
     }
 
-    /// The items `produce` pushes into its [`Feed`], on a thread: a
+    /// The items `produce` pushes into its [`ItemFeed`], on a thread: a
     /// search's results as a program prints them, a socket's messages.
-    /// It should stop once [`push`](Feed::push) says false.
+    /// It should stop once [`push`](ItemFeed::push) says false.
     ///
     /// ```
     /// use intuituive::finder::{fuzzy_list, FuzzySource};
@@ -124,7 +124,7 @@ impl<T: Send + 'static> FuzzySource<T> {
     /// driver.settle();
     /// assert_eq!(driver.screen().plain()[1].trim(), "3/3");
     /// ```
-    pub fn feed(produce: impl FnOnce(&mut Feed<T>) + Send + 'static) -> FuzzySource<T> {
+    pub fn feed(produce: impl FnOnce(&mut ItemFeed<T>) + Send + 'static) -> FuzzySource<T> {
         FuzzySource {
             run: Box::new(produce),
         }
@@ -133,7 +133,7 @@ impl<T: Send + 'static> FuzzySource<T> {
 
 /// What a [`FuzzySource::feed`] producer pushes its items into: they reach
 /// the list in batches, every 50 ms while it goes on.
-pub struct Feed<T> {
+pub struct ItemFeed<T> {
     batch: Vec<T>,
     last: Instant,
     /// Sends a batch to the list; false once the list is gone.
@@ -142,7 +142,7 @@ pub struct Feed<T> {
     open: bool,
 }
 
-impl<T> Feed<T> {
+impl<T> ItemFeed<T> {
     /// Add `item`; false once the list's screen has closed (stop then).
     pub fn push(&mut self, item: T) -> bool {
         if !self.open || self.stream.cancelled() {
@@ -427,7 +427,7 @@ pub fn fuzzy_list_with<T: Clone + Send + 'static>(
 /// the hovered item, Esc closes the screen or modal.
 ///
 /// ```
-/// use intuituive::finder_of;
+/// use intuituive::finder::finder_of;
 /// use intuituive::prelude::*;
 ///
 /// let app = App::new(|| {
@@ -490,7 +490,7 @@ fn stream<T>(
                 found.update(|f| f.extend(batch));
             })
         };
-        let mut feed = Feed {
+        let mut feed = ItemFeed {
             batch: Vec::new(),
             last: Instant::now(),
             send: Box::new(send),

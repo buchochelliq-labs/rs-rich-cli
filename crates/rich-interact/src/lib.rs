@@ -115,10 +115,13 @@
 //! major of this crate. rs-rich-micro is public under `micro`, and
 //! crossterm under `crossterm`. fancy-regex, termion, termwiz,
 //! filedescriptor, signal-hook, libc and windows-sys are private.
-//! Downstream, rs-rich-intuituive re-exports this crate whole as
-//! `interact`, so a major here is a major of rs-rich-intuituive, and
-//! through it of rs-rich-embed and Noctiluca. `tests/dependencies.rs` pins
-//! both.
+//! Downstream, rs-rich-intuituive re-exports a curated part of this crate
+//! as `interact` (the event model, [`Component`], the session, [`keymap`],
+//! [`caret`], [`edit`], [`edit_keys`], [`datetime`], [`dates`] and
+//! [`headless`]), so a major that changes those is a major of
+//! rs-rich-intuituive, and through it of rs-rich-embed and Noctiluca; one
+//! that changes only the built-in components is not.
+//! `tests/dependencies.rs` pins both.
 //!
 //! # What is promised
 //!

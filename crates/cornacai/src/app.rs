@@ -25,14 +25,15 @@ use rich_acp::{
     ToolCallContent, ToolCallStatus, ToolKind, Workspace,
 };
 use rich_embed::TerminalPane;
+use rich_intuituive::complete::history_session;
 use rich_intuituive::files::path_completer;
 use rich_intuituive::prelude::*;
 use rich_intuituive::widgets::{
     Decision, DiffOptions, KeyHintsOptions, accepted_text, diff_view_with, key_hints_with, tabs,
 };
 use rich_intuituive::{
-    Driver, Origin, Status, StepState, button, collapsible_with, history_session, markdown,
-    scroll_virtual_with, steps, switch,
+    Driver, Origin, Status, StepState, button, collapsible_with, markdown, scroll_virtual_with,
+    steps, switch,
 };
 
 use crate::ask;

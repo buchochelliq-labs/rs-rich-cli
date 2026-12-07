@@ -50,7 +50,7 @@ pub(crate) fn console_tracing() -> bool {
 }
 
 /// Where `rich console` listens unless told otherwise:
-/// `console/console.sock` in intuiTUIve's [state directory](crate::state_dir)
+/// `console/console.sock` in intuiTUIve's [state directory](crate::state::state_dir)
 /// (`$XDG_STATE_HOME/intuituive`, else `~/.local/state/intuituive`;
 /// `~/Library/Application Support/intuituive` on macOS), in a directory of
 /// its own that only the user can use.
@@ -247,7 +247,7 @@ pub(crate) fn send_trace(entries: Vec<(crate::inspect::TraceKind, String)>) {
 impl crate::app::Ctx {
     /// Log `message` as a `tracing` event at `DEBUG`, with the target
     /// `app`: what Textual's `self.log(..)` does, shown by `rich console`
-    /// (see [`install_console`]) or a [`Log`](crate::Log) fed by
+    /// (see [`install_console`]) or a [`Log`](crate::log::Log) fed by
     /// [`install_tracing`](crate::log::install_tracing). The `tracing`
     /// plugin.
     pub fn log(&mut self, message: impl std::fmt::Display) {

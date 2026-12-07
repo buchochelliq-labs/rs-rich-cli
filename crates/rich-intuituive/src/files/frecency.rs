@@ -8,19 +8,23 @@ use super::miller::Miller;
 use crate::reactive::watch;
 use crate::state::{FrecencyStore, frecency_session, frecency_store};
 
-/// The app name intuiTUIve's own state is kept under ([`state_dir`]).
+/// The app name intuiTUIve's own state is kept under ([`frecency_dir`]).
 const APP: &str = "intuituive";
 
 /// A directory in a [`Frecency`] store: how often it was visited (aged),
 /// and when last, in seconds since 1970.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Visit {
+#[non_exhaustive]
+pub struct DirVisit {
+    /// The directory.
     pub path: PathBuf,
+    /// How often it was visited, aged.
     pub rank: f64,
+    /// When last, in seconds since 1970.
     pub last: u64,
 }
 
-impl Visit {
+impl DirVisit {
     /// Its score at `now` (zoxide's): the rank, four times over within the
     /// hour, twice within the day, halved within the week, else quartered.
     pub fn score(&self, now: u64) -> f64 {
@@ -47,11 +51,11 @@ pub struct Frecency {
 }
 
 /// The user's frecency store: `frecency.tsv` in intuiTUIve's state
-/// directory ([`state_dir`]), read now; for the session only where there
+/// directory ([`frecency_dir`]), read now; for the session only where there
 /// is none. Call it while the app is built.
 pub fn frecency() -> Frecency {
     Frecency {
-        store: match state_dir() {
+        store: match frecency_dir() {
             Some(dir) => frecency_store(dir.join("frecency.tsv")),
             None => frecency_session(),
         },
@@ -85,12 +89,16 @@ pub fn frecency_at(file: impl Into<PathBuf>) -> Frecency {
     }
 }
 
-/// Where intuiTUIve keeps state between sessions: the core's
-/// [`state_dir`](crate::state_dir) for `intuituive`, so
+/// Where [`frecency`] keeps its file: the core's
+/// [`state::state_dir`](crate::state::state_dir) for `intuituive`, so
 /// `$XDG_STATE_HOME/intuituive` (else `~/.local/state/intuituive`),
 /// `~/Library/Application Support/intuituive` on macOS,
-/// `%LOCALAPPDATA%\intuituive` on Windows.
-pub fn state_dir() -> Option<PathBuf> {
+/// `%LOCALAPPDATA%\intuituive` on Windows. One directory, and one
+/// `frecency.tsv` in it, shared by every app that uses [`frecency`], as
+/// zoxide keeps one list for every shell: a directory visited in one app
+/// ranks in the others. An app that wants its own passes a file to
+/// [`frecency_at`].
+pub fn frecency_dir() -> Option<PathBuf> {
     crate::state::state_dir(APP)
 }
 
@@ -121,11 +129,11 @@ impl Frecency {
     }
 
     /// Every visit kept, subscribing.
-    pub fn visits(&self) -> Vec<Visit> {
+    pub fn visits(&self) -> Vec<DirVisit> {
         self.store
             .visits()
             .into_iter()
-            .map(|v| Visit {
+            .map(|v| DirVisit {
                 path: PathBuf::from(v.key),
                 rank: v.rank,
                 last: v.last,
@@ -165,7 +173,7 @@ mod tests {
 
     #[test]
     fn scores_favour_recent_visits() {
-        let visit = |rank, last| Visit {
+        let visit = |rank, last| DirVisit {
             path: PathBuf::from("/x"),
             rank,
             last,

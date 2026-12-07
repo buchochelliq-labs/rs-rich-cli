@@ -29,6 +29,7 @@
 //! ```
 
 use std::cmp::Ordering;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -38,8 +39,20 @@ use super::filetype::{self, FileFlags};
 use rich_ext::table::sort::natural_cmp;
 
 /// One entry of a directory: its name and what a listing shows of it.
+/// Read from the disk ([`Entry::read`], [`read_dir`]), not built.
+///
+/// An entry has two names: [`file_name`](Self::file_name), its name on
+/// the disk, which every action uses ([`path_in`](Self::path_in)), and
+/// [`name`](Self::name), the same name for showing, sorting and finding,
+/// where bytes that are not UTF-8 become U+FFFD. Two entries whose names
+/// differ only in such bytes show the same, but each acts on its own file.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Entry {
+    /// Its name on the disk: what a path to it joins.
+    pub file_name: OsString,
+    /// Its name as shown: [`file_name`](Self::file_name), lossily decoded
+    /// where it is not UTF-8.
     pub name: String,
     /// A directory, or a link to one.
     pub dir: bool,
@@ -53,19 +66,24 @@ pub struct Entry {
     pub exec: bool,
     /// The Unix mode bits of the entry itself (a link's are `l…`).
     pub mode: u32,
+    /// When it was last modified, where the system says.
     pub mtime: Option<SystemTime>,
+    /// When it was created, where the system says.
     pub btime: Option<SystemTime>,
+    /// Its owner's user id (Unix; 0 elsewhere).
     pub uid: u32,
+    /// Its group's id (Unix; 0 elsewhere).
     pub gid: u32,
 }
 
 impl Entry {
-    /// The entry `name` of `dir`, read from the disk. Links are followed
-    /// for whether it is a directory, its size and times; what cannot be
-    /// read is left at zero.
-    pub fn read(dir: &Path, name: impl Into<String>) -> Entry {
-        let name = name.into();
-        let path = dir.join(&name);
+    /// The entry `file_name` of `dir`, read from the disk. Links are
+    /// followed for whether it is a directory, its size and times; what
+    /// cannot be read is left at zero.
+    pub fn read(dir: &Path, file_name: impl Into<OsString>) -> Entry {
+        let file_name = file_name.into();
+        let name = file_name.to_string_lossy().into_owned();
+        let path = dir.join(&file_name);
         let own = std::fs::symlink_metadata(&path).ok();
         let is_link = own.as_ref().is_some_and(|m| m.file_type().is_symlink());
         // Follow links, so a link to a directory opens like one.
@@ -86,6 +104,7 @@ impl Entry {
             (mode, mode, 0, 0)
         };
         Entry {
+            file_name,
             name,
             dir: dir_,
             size: meta.map_or(0, |m| m.len()),
@@ -98,6 +117,12 @@ impl Entry {
             uid,
             gid,
         }
+    }
+
+    /// Its path in `dir`, by its name on the disk: the path every action
+    /// on it (open, copy, trash, delete) takes.
+    pub fn path_in(&self, dir: &Path) -> PathBuf {
+        dir.join(&self.file_name)
     }
 
     /// Whether the name starts with a dot.
@@ -132,6 +157,7 @@ impl Entry {
 
 /// What a directory is sorted by, as Yazi's `sort_by` names them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum SortBy {
     /// By name, ignoring case (Yazi's default).
     #[default]
@@ -153,9 +179,13 @@ pub enum SortBy {
 /// A sort order: what by, whether reversed, and whether directories come
 /// first (whichever way the rest goes).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Sort {
+    /// What by.
     pub by: SortBy,
+    /// Reversed.
     pub reverse: bool,
+    /// Directories first.
     pub dirs_first: bool,
 }
 
@@ -185,6 +215,13 @@ impl Sort {
         self.reverse = on;
         self
     }
+
+    /// Directories first, whichever way the rest goes (or mixed in).
+    #[must_use]
+    pub fn dirs_first(mut self, on: bool) -> Sort {
+        self.dirs_first = on;
+        self
+    }
 }
 
 /// The entries of `dir`, sorted by `sort`, with the ones whose name starts
@@ -193,8 +230,8 @@ impl Sort {
 pub fn read_dir(dir: &Path, hidden: bool, sort: Sort) -> std::io::Result<Vec<Entry>> {
     let mut entries: Vec<Entry> = std::fs::read_dir(dir)?
         .filter_map(Result::ok)
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .filter(|name| hidden || !name.starts_with('.'))
+        .map(|e| e.file_name())
+        .filter(|name| hidden || !name.as_encoded_bytes().starts_with(b"."))
         .map(|name| Entry::read(dir, name))
         .collect();
     sort_entries(&mut entries, sort);
@@ -220,7 +257,8 @@ pub fn sort_entries(entries: &mut [Entry], sort: Sort) {
             SortBy::Size => a.size.cmp(&b.size),
             SortBy::Random => scramble(&a.name).cmp(&scramble(&b.name)),
         }
-        .then_with(|| alpha(a, b));
+        .then_with(|| alpha(a, b))
+        .then_with(|| a.file_name.cmp(&b.file_name));
         let by = if sort.reverse { by.reverse() } else { by };
         match (a.dir, b.dir) {
             (true, false) if sort.dirs_first => Ordering::Less,

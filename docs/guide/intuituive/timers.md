@@ -100,7 +100,7 @@ play's `elapsed()` or `progress()` and draws again with each frame.
 key then does what it does.
 
 ```rust
-use intuituive::banner::{banner, Play};
+use intuituive::banner::{BannerPlay, banner};
 use rich_art::animate::AnimatedBanner;
 use rich_art::FigletFont;
 

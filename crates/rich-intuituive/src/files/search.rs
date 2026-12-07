@@ -22,6 +22,7 @@ const READ_AT_MOST: u64 = 4 * 1024 * 1024;
 
 /// What a [`search`] matches.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum SearchKind {
     /// Paths whose name matches (Yazi's `s`, through `fd`).
     #[default]
@@ -120,7 +121,7 @@ impl Search {
     /// The paths found so far, from the root, subscribing.
     pub fn paths(&self) -> Vec<PathBuf> {
         self.found
-            .with(|f| f.iter().map(|e| PathBuf::from(&e.name)).collect())
+            .with(|f| f.iter().map(|e| PathBuf::from(&e.file_name)).collect())
     }
 
     /// Whether it goes on, subscribing.

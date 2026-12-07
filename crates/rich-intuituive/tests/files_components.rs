@@ -8,8 +8,10 @@ use std::path::PathBuf;
 use intuituive::interact::{Button, Event, Mouse, MouseKind};
 
 use intuituive::Driver;
+use intuituive::files::listing::{Sort, SortBy};
 use intuituive::files::*;
 use intuituive::prelude::*;
+use intuituive::widgets::hex_view;
 
 /// root/
 ///   alpha/a.txt  beta/  .hidden  notes.md  data.bin  z.txt

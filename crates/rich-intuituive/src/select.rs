@@ -93,7 +93,7 @@ impl<K> Copy for MultiSelect<K> {}
 ///
 /// ```
 /// use intuituive::prelude::*;
-/// use intuituive::multi_select;
+/// use intuituive::select::multi_select;
 ///
 /// let app = App::new(|| {
 ///     let names = signal(vec!["a.txt", "b.txt", "c.txt", "d.txt"]);
@@ -272,7 +272,8 @@ impl<K: Clone + Eq + Hash + 'static> MultiSelect<K> {
     ///
     /// ```
     /// use intuituive::prelude::*;
-    /// use intuituive::{multi_select, tab_set};
+    /// use intuituive::select::multi_select;
+    /// use intuituive::widgets::tab_set;
     ///
     /// let app = App::new(|| {
     ///     let pages = tab_set(|| ());
@@ -457,7 +458,7 @@ impl Node {
     ///
     /// ```
     /// use intuituive::prelude::*;
-    /// use intuituive::multi_select;
+    /// use intuituive::select::multi_select;
     ///
     /// let app = App::new(|| {
     ///     let picked = multi_select::<String>();
@@ -505,7 +506,7 @@ pub struct ListSearch {
 ///
 /// ```
 /// use intuituive::prelude::*;
-/// use intuituive::list_search;
+/// use intuituive::select::list_search;
 ///
 /// let app = App::new(|| {
 ///     let items = || ["main.rs", "lib.rs", "README.md", "Cargo.toml"].map(String::from).to_vec();
@@ -598,7 +599,7 @@ impl ListSearch {
     ///
     /// ```
     /// use intuituive::prelude::*;
-    /// use intuituive::list_search;
+    /// use intuituive::select::list_search;
     ///
     /// let app = App::new(|| {
     ///     let items = || ["lib.rs", "main.rs", "mod.rs"].map(String::from).to_vec();

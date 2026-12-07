@@ -161,7 +161,7 @@ mod scenes {
             let state = signal(state);
             copy.set(Some(state));
             let picture = picture.clone();
-            intuituive::node::leaf(move |console, _, _| {
+            intuituive::leaf(move |console, _, _| {
                 let (cover, scroll, visible) = state.get();
                 if !visible {
                     return vec![vec![Segment::new("gone", None)]];
@@ -283,7 +283,7 @@ mod scenes {
                         let cover = signal(covered);
                         copy.set(Some(cover));
                         let image = image.clone();
-                        intuituive::node::leaf(move |console, _, _| {
+                        intuituive::leaf(move |console, _, _| {
                             let lines = image.lines(
                                 console,
                                 ImageView::new()
@@ -389,8 +389,8 @@ mod scroll {
     //! protocols: an unchanged picture is encoded once for each part of it
     //! shown, and the terminal ends each step as a fresh draw of it would.
     use image::{DynamicImage, Rgb, RgbImage};
-    use intuituive::node::{column, label, scroll_with};
     use intuituive::{App, Driver, ImageFit, ImageView, Picture, Pixels, image_graphics};
+    use intuituive::{column, label, scroll_with};
     use rich_art::picture::picture_encodes;
     use rich_record::{
         Theme,

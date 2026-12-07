@@ -38,8 +38,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime};
 
+use intuituive::NodeId;
 use intuituive::prelude::*;
-use intuituive::reactive::NodeId;
 use intuituive::rich::markup::escape;
 use intuituive::widgets::{
     KeyHintsOptions, ListRow, TreeItem, key_hints_with, list_rows, tabs, tree_keyed,

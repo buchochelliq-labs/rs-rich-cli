@@ -42,7 +42,7 @@ impl<T> Copy for TabSet<T> {}
 ///
 /// ```
 /// use intuituive::prelude::*;
-/// use intuituive::{tab_set, tabs_for};
+/// use intuituive::widgets::{tab_set, tabs_for};
 ///
 /// let app = App::new(|| {
 ///     let pages = tab_set(|| String::from("new"));
@@ -223,13 +223,13 @@ impl<T: 'static> TabSet<T> {
     /// included), so it may make signals: a selection per tab, a scroll
     /// position, a draft. A closed tab's value goes. For a value made of
     /// signals, a `Copy` handle such as a
-    /// [`MultiSelect`](crate::MultiSelect), `get` returns the active tab's
+    /// [`MultiSelect`](crate::select::MultiSelect), `get` returns the active tab's
     /// handle; to keep one handle and switch what it holds instead, see
-    /// [`MultiSelect::scoped`](crate::MultiSelect::scoped).
+    /// [`MultiSelect::scoped`](crate::select::MultiSelect::scoped).
     ///
     /// ```
     /// use intuituive::prelude::*;
-    /// use intuituive::tab_set;
+    /// use intuituive::widgets::tab_set;
     ///
     /// let app = App::new(|| {
     ///     let pages = tab_set(|| ());
@@ -359,7 +359,7 @@ pub fn tabs_for<T: 'static>(set: &TabSet<T>, title: impl Fn(&T) -> String + 'sta
 ///
 /// ```
 /// use intuituive::prelude::*;
-/// use intuituive::{tab_set, tabs_for_indexed};
+/// use intuituive::widgets::{tab_set, tabs_for_indexed};
 ///
 /// let app = App::new(|| {
 ///     let set = tab_set(|| "src".to_string());

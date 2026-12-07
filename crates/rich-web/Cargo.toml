@@ -125,3 +125,8 @@ win32job = { version = "2", optional = true }
 [build-dependencies]
 # build.rs checks the vendored xterm.js files against their pinned hashes.
 sha2 = "0.11"
+
+# The serve example and the DOM test host rs-rich-interact's `Input`, which
+# intuiTUIve's curated `interact` module leaves out.
+[dev-dependencies]
+rich-interact = { package = "rs-rich-interact", path = "../rich-interact", default-features = false }

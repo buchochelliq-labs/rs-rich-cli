@@ -121,11 +121,16 @@ impl TracingFeed {
     }
 
     /// Make a subscriber of the [`layer`](Self::layer) alone the global
-    /// default. An error if one is set already: then add the layer to
-    /// yours.
-    pub fn install(self) -> Result<(), tracing::subscriber::SetGlobalDefaultError> {
+    /// default.
+    ///
+    /// # Errors
+    /// [`InstallError`] if a global default is set already: then add the
+    /// layer to yours.
+    pub fn install(self) -> Result<(), InstallError> {
         let subscriber = tracing_subscriber::registry().with(self.layer());
-        tracing::subscriber::set_global_default(subscriber)
+        tracing::subscriber::set_global_default(subscriber).map_err(|source| InstallError {
+            source: Box::new(source),
+        })
     }
 }
 
@@ -152,11 +157,33 @@ pub fn tracing_layer(log: Log, proxy: Proxy) -> EventLayer {
 
 /// Make a subscriber feeding `log` the global default (see
 /// [`TracingFeed::install`]).
-pub fn install_tracing(
-    log: Log,
-    proxy: Proxy,
-) -> Result<(), tracing::subscriber::SetGlobalDefaultError> {
+///
+/// # Errors
+/// [`InstallError`] if a global default is set already.
+pub fn install_tracing(log: Log, proxy: Proxy) -> Result<(), InstallError> {
     TracingFeed::new(log, proxy).install()
+}
+
+/// Why [`TracingFeed::install`] or [`install_tracing`] set no subscriber:
+/// the process has a global default already. tracing's own error is its
+/// [`source`](std::error::Error::source), so a bump of tracing is not a
+/// change of this type.
+#[derive(Debug)]
+#[non_exhaustive]
+pub struct InstallError {
+    source: Box<dyn std::error::Error + Send + Sync + 'static>,
+}
+
+impl std::fmt::Display for InstallError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("a global default tracing subscriber is set already")
+    }
+}
+
+impl std::error::Error for InstallError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&*self.source)
+    }
 }
 
 /// On the app's thread: everything waiting into the log, then a line for

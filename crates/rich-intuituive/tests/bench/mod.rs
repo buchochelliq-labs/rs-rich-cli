@@ -64,7 +64,7 @@ pub struct Swatch {
     pub rich: bool,
 }
 
-impl intuituive::Widget for Swatch {
+impl intuituive::widget::Widget for Swatch {
     fn draw(&mut self, _cx: &mut DrawCx, canvas: &mut Canvas) {
         let shift = self.tick.get() as usize;
         let (width, rows) = (canvas.width() as usize, canvas.height() as usize);
@@ -121,7 +121,7 @@ pub fn churn_rich_app() -> App {
 fn swatch_app(rich: bool) -> App {
     App::new(move || {
         let tick = signal(0u64);
-        intuituive::widget(Swatch {
+        intuituive::widget::widget(Swatch {
             tick,
             grid: Vec::new(),
             rich,
@@ -150,7 +150,7 @@ pub fn wave_chart(tick: u64, width: u16, height: u16) -> rich_ext::chart::Chart 
 pub fn chart_app() -> App {
     App::new(|| {
         let tick = signal(0u64);
-        intuituive::widget(WaveChart { tick })
+        intuituive::widget::widget(WaveChart { tick })
             .on_key("t", move |_| tick.update(|t| *t += 1))
             .on_key("q", |cx| cx.quit())
     })
@@ -161,7 +161,7 @@ struct WaveChart {
     tick: Signal<u64>,
 }
 
-impl intuituive::Widget for WaveChart {
+impl intuituive::widget::Widget for WaveChart {
     fn draw(&mut self, cx: &mut DrawCx, canvas: &mut Canvas) {
         let chart = wave_chart(self.tick.get(), canvas.width(), canvas.height());
         canvas.draw(cx.console(), &chart);

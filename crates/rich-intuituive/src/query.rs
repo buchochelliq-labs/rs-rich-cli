@@ -267,7 +267,7 @@ impl Grammar {
         self
     }
 
-    /// Read date values with `read`: [`dates::parse`](crate::dates::parse)
+    /// Read date values with `read`: [`dates::parse`](crate::interact::dates::parse)
     /// relative to a now, for `due.before:eow`. By default dates are ISO
     /// (`2026-11-01`, `2026-11-01 14:30`).
     pub fn dates(mut self, read: impl Fn(&str) -> Option<DateTime> + 'static) -> Grammar {
@@ -970,7 +970,7 @@ mod tests {
             .field("cpu", Kind::Number)
             .field("due", Kind::Date)
             .field("done", Kind::Bool)
-            .dates(move |text| crate::dates::parse(text, now).ok())
+            .dates(move |text| crate::interact::dates::parse(text, now).ok())
     }
 
     /// The indexes of the rows `text` matches.

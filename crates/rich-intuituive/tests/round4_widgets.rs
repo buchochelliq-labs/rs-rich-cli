@@ -8,12 +8,13 @@ use std::time::{Duration, Instant};
 
 use intuituive::finder::{FuzzyOptions, FuzzySource, fuzzy_list_with};
 use intuituive::interact::{Button, Event, Mouse, MouseKind};
+use intuituive::miller::miller_of;
 use intuituive::miller::{MillerOptions, MillerSource, Move};
 use intuituive::prelude::*;
+use intuituive::select::{Mark, list_search, multi_select};
 use intuituive::widgets::{HighlightLayer, seg, seg_gauge, status_bar, tabs};
-use intuituive::{
-    Driver, Mark, digits, facts, list_search, miller_of, multi_select, tab_set, tabs_for,
-};
+use intuituive::widgets::{tab_set, tabs_for};
+use intuituive::{Driver, digits, facts};
 
 fn rows(driver: &Driver) -> Vec<String> {
     driver

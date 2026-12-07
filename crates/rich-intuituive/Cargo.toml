@@ -24,7 +24,7 @@ include = ["src/**/*", "README.md", "LICENSE", "THIRD_PARTY.md", "Cargo.toml"]
 # meters and spectra on docs.rs too; `audio` is left out, as its ALSA
 # headers may not be there to build it.
 [package.metadata.docs.rs]
-features = ["art", "micro", "watch", "files", "archive", "pcm", "viz", "tracing", "vim"]
+features = ["art", "micro", "watch", "files", "archive", "pcm", "viz", "tracing", "vim", "ratatui-layout"]
 
 [lib]
 name = "intuituive"
@@ -97,6 +97,13 @@ files = ["syntax", "dep:chrono", "dep:libc", "dep:rustix", "dep:windows-sys"]
 # tar.gz, zip) through zip and flate2. Off by default.
 archive = ["files", "dep:zip", "dep:flate2"]
 
+# `Solver::Ratatui` and `Solver::RatatuiLegacy` (and `widgets::cells`):
+# rows and columns laid out as ratatui-core 0.30's `Layout::split` lays
+# them out, through kasuari, ratatui's constraint solver. It follows
+# ratatui's behaviour, not intuiTUIve's own; a change in ratatui's layout
+# is followed in a minor release. Off by default.
+ratatui-layout = ["dep:kasuari"]
+
 # `log::tracing_layer`, `log::install_tracing` and `log::TracingFeed`: a
 # `tracing_subscriber` layer feeding a `Log`, so an app shows its own
 # `tracing` events, through rs-rich-ext's `EventLayer` and `ChannelSink`.
@@ -117,7 +124,7 @@ required-features = ["vim"]
 # The scope-tui rebuild reads raw PCM (`audio::pcm`), the `pcm` plugin's.
 [[example]]
 name = "scope"
-required-features = ["pcm"]
+required-features = ["pcm", "ratatui-layout"]
 
 [dependencies]
 rich.workspace = true
@@ -130,9 +137,10 @@ hound = { version = "3.5", optional = true }
 notify = { workspace = true, optional = true }
 rich-art = { workspace = true, optional = true }
 rich-micro = { workspace = true, optional = true }
-# Node::solver(Solver::Ratatui): ratatui's constraint solver (its fork of
-# cassowary), so a row ported from ratatui lays out as it did.
-kasuari = "0.4"
+# `ratatui-layout`: Node::solver(Solver::Ratatui), ratatui's constraint
+# solver (its fork of cassowary), so a row ported from ratatui lays out as
+# it did. Private: no kasuari type is in the API.
+kasuari = { version = "0.4", optional = true }
 # The `files` feature's local times (`files::fs::local_time`): the local
 # time zone, through chrono's `clock` (iana-time-zone).
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"], optional = true }
@@ -172,7 +180,8 @@ image = { workspace = true }
 rich-art = { workspace = true, features = ["image", "image-interop"] }
 # Decode actual public widget output in the terminal recorder, including
 # alpha, and draw it (`render`, without the recorder).
-rich-record = { package = "rs-rich-record", path = "../rich-record", default-features = false, features = ["render"] }
+# The timedemo example and test read tapes with its parser (`record`).
+rich-record = { package = "rs-rich-record", path = "../rich-record", default-features = false, features = ["render", "record"] }
 # A tap's WAV read back (tests/audio_null.rs).
 hound = "3.5"
 # The benchmarks' allocation counter (rs-rich-ext's `qa::profile`).
@@ -199,8 +208,17 @@ name = "tracing"
 required-features = ["tracing"]
 
 [[test]]
+name = "tracing_install"
+required-features = ["tracing"]
+
+[[test]]
 name = "widgets_charts"
 required-features = ["viz"]
+
+# Rows laid out as ratatui's `Layout` lays them out, against ratatui.
+[[test]]
+name = "solver"
+required-features = ["ratatui-layout"]
 
 # The Yazi clone is built from the `files` feature's components.
 [[example]]

@@ -36,6 +36,7 @@ use crate::open::{editor, system_opener};
 
 /// How an [`Opener`] opens files.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Launch {
     /// `$EDITOR` with the files.
     Editor,
@@ -53,11 +54,13 @@ pub enum Launch {
 
 /// A way to open files: Yazi's `[opener]` entries.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Opener {
     /// The name rules use for it (`edit`, `open`, `reveal`, …).
     pub name: String,
     /// What a picker shows (`$EDITOR`, `Open`, `Reveal`).
     pub desc: String,
+    /// How it opens them.
     pub launch: Launch,
     /// It takes the terminal until it ends (an editor, a pager), rather
     /// than running in the background.
@@ -147,13 +150,26 @@ fn shell(run: &str, paths: &[PathBuf]) -> Command {
 /// opened with the openers called `openers`, in order. A rule without a
 /// `mime` or `name` matches any.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Rule {
+    /// A glob the MIME type matches; any when `None`.
     pub mime: Option<String>,
+    /// A glob the name matches; any when `None`.
     pub name: Option<String>,
+    /// The openers' names, in order.
     pub openers: Vec<String>,
 }
 
 impl Rule {
+    /// Any file, opened with `openers`.
+    pub fn new(openers: &[&str]) -> Rule {
+        Rule {
+            mime: None,
+            name: None,
+            openers: openers.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
     /// Files whose MIME type matches `glob`.
     pub fn mime(glob: impl Into<String>, openers: &[&str]) -> Rule {
         Rule {
@@ -184,8 +200,11 @@ impl Rule {
 /// file decides; [`Rules::prepend`] puts a rule of your own before the
 /// defaults, as Yazi's `prepend_rules`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Rules {
+    /// The openers, by name.
     pub openers: Vec<Opener>,
+    /// The rules, first match first.
     pub rules: Vec<Rule>,
 }
 

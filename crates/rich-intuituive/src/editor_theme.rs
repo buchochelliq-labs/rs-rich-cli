@@ -261,7 +261,7 @@ pub(crate) fn matching_bracket(buffer: &Buffer, caret: Pos) -> Option<(Pos, Pos)
 }
 
 impl Node {
-    /// On a [`text_area`](crate::text_area): style the bracket at the caret
+    /// On a [`text_area`](crate::widgets::text_area): style the bracket at the caret
     /// and the one that matches it (`()`, `[]`, `{}`, nested pairs
     /// counted), in the [editor theme](EditorTheme)'s bracket style
     /// (`editor.bracket`, else `text_area.bracket`, bold and underlined
@@ -270,7 +270,7 @@ impl Node {
         self.editing(|e| e.match_brackets = true)
     }
 
-    /// On a [`text_area`](crate::text_area): draw it with `theme`'s parts,
+    /// On a [`text_area`](crate::widgets::text_area): draw it with `theme`'s parts,
     /// over the app theme's `editor.*` styles.
     pub fn editor_theme(self, theme: EditorTheme) -> Node {
         self.editing(move |e| e.editor_theme = Some(theme))

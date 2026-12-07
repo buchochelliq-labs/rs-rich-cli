@@ -98,7 +98,7 @@ pub(crate) struct Options {
 }
 
 /// Where the caret of an [`input`](crate::input) or a
-/// [`text_area`](crate::text_area) goes when its text is set (when it is
+/// [`text_area`](crate::widgets::text_area) goes when its text is set (when it is
 /// made, and when the signal is set from elsewhere): [`Node::caret`].
 /// Positions count characters (grapheme clusters), a line break as one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

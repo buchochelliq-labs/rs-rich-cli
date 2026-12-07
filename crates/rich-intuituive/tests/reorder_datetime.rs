@@ -5,12 +5,13 @@ mod common;
 
 use common::{run, screen};
 use intuituive::a11y::Role;
+use intuituive::interact::datetime::{Date, DateTime, Time};
 use intuituive::interact::headless::Script;
 use intuituive::interact::{Button, Event, Key, MouseKind};
 use intuituive::prelude::*;
 use intuituive::widgets::{
-    CalendarOptions, Date, DateTime, DateTimeOptions, Move, Time, TimeOptions, calendar_options,
-    datetime_picker, time_picker, time_picker_with,
+    CalendarOptions, DateTimeOptions, Move, TimeOptions, calendar_options, datetime_picker,
+    time_picker, time_picker_with,
 };
 
 // ---- Reorderable lists ----

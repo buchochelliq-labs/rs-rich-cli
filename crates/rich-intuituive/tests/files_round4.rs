@@ -9,6 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use intuituive::Driver;
+use intuituive::JobsPanelOptions;
 use intuituive::files::*;
 use intuituive::interact::headless::Script;
 use intuituive::prelude::*;

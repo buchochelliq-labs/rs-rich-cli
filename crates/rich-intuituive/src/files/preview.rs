@@ -16,14 +16,15 @@ use rich_ext::hex::HexView;
 use super::model::dir_model_of;
 use super::row::{FileListOptions, file_list};
 use crate::app::Ctx;
-use crate::layout::TextAlign;
 use crate::node::{Node, leaf, scroll_with, switch, text};
 use crate::preview::{PreviewOfOptions, preview_of_with};
 use crate::reactive::{Signal, signal};
 use crate::scrollbar::{Scrollbar, Show};
+use crate::sizing::TextAlign;
 
 /// What a preview pane shows.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub enum Preview {
     /// Nothing hovered, an empty file, or a preview still loading.
     #[default]
@@ -46,10 +47,13 @@ pub enum Preview {
 /// What a preview is loaded for: the pane's width, and how a directory's
 /// entries are listed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct PreviewSettings {
     /// Columns to highlight and lay a hex dump out for.
     pub width: u16,
+    /// List a directory's hidden entries.
     pub hidden: bool,
+    /// How a directory's entries are sorted.
     pub sort: Sort,
     /// The most lines of a text file highlighted (Yazi scrolls through
     /// them with J and K).
@@ -63,6 +67,7 @@ pub struct PreviewSettings {
 /// How a [`preview`] shows a binary file (one that is not text, an image
 /// or an archive this build reads): [`PreviewOptions::binary`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum BinaryPreview {
     /// Its start as a hex dump (the default).
     #[default]
@@ -84,6 +89,56 @@ impl Default for PreviewSettings {
             hex_bytes: 4096,
             binary: BinaryPreview::Hex,
         }
+    }
+}
+
+impl PreviewSettings {
+    /// The defaults: 80 columns, hidden files left out, Yazi's sort, 500
+    /// lines highlighted, 4 KiB dumped, a hex dump for binary files.
+    pub fn new() -> PreviewSettings {
+        PreviewSettings::default()
+    }
+
+    /// Columns to highlight and lay a hex dump out for.
+    #[must_use]
+    pub fn width(mut self, width: u16) -> PreviewSettings {
+        self.width = width;
+        self
+    }
+
+    /// List a directory's hidden entries (or not).
+    #[must_use]
+    pub fn hidden(mut self, on: bool) -> PreviewSettings {
+        self.hidden = on;
+        self
+    }
+
+    /// How a directory's entries are sorted.
+    #[must_use]
+    pub fn sort(mut self, sort: Sort) -> PreviewSettings {
+        self.sort = sort;
+        self
+    }
+
+    /// The most lines of a text file highlighted.
+    #[must_use]
+    pub fn max_lines(mut self, lines: usize) -> PreviewSettings {
+        self.max_lines = lines;
+        self
+    }
+
+    /// The most bytes of a binary file dumped.
+    #[must_use]
+    pub fn hex_bytes(mut self, bytes: usize) -> PreviewSettings {
+        self.hex_bytes = bytes;
+        self
+    }
+
+    /// How a binary file is shown.
+    #[must_use]
+    pub fn binary(mut self, binary: BinaryPreview) -> PreviewSettings {
+        self.binary = binary;
+        self
     }
 }
 

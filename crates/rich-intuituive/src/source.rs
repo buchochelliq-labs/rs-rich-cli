@@ -71,7 +71,7 @@ pub trait TableSource {
     ///
     /// ```
     /// use std::ops::Range;
-    /// use intuituive::widgets::{RowCount, TableSource};
+    /// use intuituive::source::{RowCount, TableSource};
     ///
     /// /// Lines of one string, handed out a sweep at a time.
     /// struct Lines(String);
@@ -156,7 +156,8 @@ impl TableSource for Vec<Vec<String>> {
 ///
 /// ```
 /// use intuituive::prelude::*;
-/// use intuituive::widgets::{source_table, Column, RowCount, TableOptions, TableSource};
+/// use intuituive::source::{RowCount, TableSource, source_table};
+/// use intuituive::widgets::{Column, TableOptions};
 ///
 /// struct Squares;
 /// impl TableSource for Squares {
@@ -303,7 +304,8 @@ impl<S: 'static> Copy for View<S> {}
 ///
 /// ```
 /// use intuituive::prelude::*;
-/// use intuituive::widgets::{source_table, view_of, Column, TableOptions, ViewQuery};
+/// use intuituive::source::{ViewQuery, source_table, view_of};
+/// use intuituive::widgets::{Column, TableOptions};
 ///
 /// let app = App::new(|| {
 ///     let rows: Vec<Vec<String>> = (0..100).map(|i| vec![i.to_string()]).collect();

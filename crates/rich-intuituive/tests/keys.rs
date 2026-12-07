@@ -5,9 +5,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
+use intuituive::Axis;
 use intuituive::interact::headless::{Headless, Script};
 use intuituive::interact::{Event, Key};
-use intuituive::node::Axis;
 use intuituive::prelude::*;
 use intuituive::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEvent, widget};
 

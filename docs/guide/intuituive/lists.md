@@ -168,7 +168,7 @@ with a move to its ancestors.
 ### Picking several items, and finding in a list
 
 ```rust
-use intuituive::{list_search, multi_select};
+use intuituive::select::{list_search, multi_select};
 
 let picked = multi_select::<String>()
     .over(move || names.get())                // the items' keys, in order
@@ -373,7 +373,7 @@ own markup.
 ### A set of tabs
 
 ```rust
-use intuituive::{tab_set, tabs_for};
+use intuituive::widgets::{tab_set, tabs_for};
 
 let pages = tab_set(|| Page::new());          // one tab to start
 column([

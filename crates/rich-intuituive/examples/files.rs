@@ -53,16 +53,17 @@
 
 use std::path::{Path, PathBuf};
 
+use intuituive::JobsPanelOptions;
 use intuituive::files::file_ops::{Conflict, Op, under};
 use intuituive::files::filetype;
+use intuituive::files::listing::{Sort, SortBy};
 use intuituive::files::listing::{readable_size, smart_contains, walk};
 use intuituive::files::open::Opener;
 use intuituive::files::{
-    BinaryPreview, FileTabs, Frecency, JobsPanelOptions, Linemode, Miller, MillerOptions,
-    SearchKind, ShellOptions, Sort, SortBy, Tasks, Yank, bulk_rename, coloured_permissions,
-    finder_with, frecency, git_status, home_dir, miller, open_with_tasks, opener_rules, path_crumb,
-    path_parts, search, selection, shell, spot, spot_facts, tabs as file_tabs, tasks,
-    tasks_panel_with,
+    BinaryPreview, FileTabs, Frecency, Linemode, Miller, MillerOptions, SearchKind, ShellOptions,
+    Tasks, Yank, bulk_rename, coloured_permissions, finder_with, frecency, git_status, home_dir,
+    miller, open_with_tasks, opener_rules, path_crumb, path_parts, search, selection, shell, spot,
+    spot_facts, tabs as file_tabs, tasks, tasks_panel_with,
 };
 use intuituive::finder::{FuzzyOptions, FuzzySource, fuzzy_list_with};
 use intuituive::interact::BackendKind;
@@ -70,10 +71,11 @@ use intuituive::menu::{MenuItem, context_menu, open_menu};
 use intuituive::prelude::*;
 use intuituive::rich::Style;
 use intuituive::rich::markup::escape;
+use intuituive::select::MultiSelect;
 use intuituive::widgets::{Caps, seg, seg_gauge, status_bar, tabs};
 use intuituive::{
-    Caret, ConfirmOptions, Corner, HelpOptions, KeyFormat, Level, MultiSelect, Offset, Origin,
-    PickOptions, Placement, PromptOptions,
+    Caret, ConfirmOptions, Corner, HelpOptions, KeyFormat, Level, Offset, Origin, PickOptions,
+    Placement, PromptOptions,
 };
 
 // ---------------------------------------------------------------------
@@ -106,7 +108,7 @@ impl Fm {
         // notification, as Yazi's tasks report one.
         let jobs = tasks().on_fail(|job, cx| {
             let errors = match &job.state {
-                intuituive::files::JobState::Failed(errors) => errors.join("\n"),
+                intuituive::JobState::Failed(errors) => errors.join("\n"),
                 _ => String::new(),
             };
             cx.notify(Level::Error, escape(&job.title), escape(&errors));
@@ -400,7 +402,7 @@ fn run(fm: Fm, act: Act, cx: &mut Ctx) {
             cx.prompt_with("Create:", "", input_look(), move |typed, cx| {
                 let path = match under(&dir, &typed) {
                     Ok(path) => path,
-                    Err(e) => return cx.notify(Level::Warn, "Create", escape(&e)),
+                    Err(e) => return cx.notify(Level::Warn, "Create", escape(&e.to_string())),
                 };
                 if path.exists() {
                     let body = format!("{} already exists", escape(&typed));
@@ -507,8 +509,8 @@ fn run(fm: Fm, act: Act, cx: &mut Ctx) {
         }
         Act::Search(kind) => {
             let title = match kind {
-                SearchKind::Name => "Search via fd:",
                 SearchKind::Grep => "Search via ripgrep:",
+                _ => "Search via fd:",
             };
             let root = fm.cwd();
             cx.prompt_with(title, "", input_look(), move |typed, _| {
@@ -626,7 +628,7 @@ fn rename(fm: Fm, cx: &mut Ctx) {
         }
         let to = match under(&dir, &typed) {
             Ok(to) => to,
-            Err(e) => return cx.notify(Level::Warn, "Rename", escape(&e)),
+            Err(e) => return cx.notify(Level::Warn, "Rename", escape(&e.to_string())),
         };
         if std::fs::symlink_metadata(&to).is_ok() {
             let body = format!("{} already exists", escape(&typed));

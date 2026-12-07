@@ -4020,6 +4020,7 @@ dependencies = [
  "getrandom 0.4.3",
  "httparse",
  "rs-rich-embed",
+ "rs-rich-interact",
  "rs-rich-intuituive",
  "rustix",
  "serde_json",

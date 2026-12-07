@@ -9,7 +9,7 @@ mod tasks;
 use std::path::PathBuf;
 
 use intuituive::Driver;
-use intuituive::widgets::Date;
+use intuituive::interact::datetime::Date;
 use rich_interact::datetime::Zone;
 use tasks::*;
 

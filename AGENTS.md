@@ -219,7 +219,13 @@ data source). A domain component is a plugin (an off-by-default feature
 module such as `files`, `pcm`/`audio`, `watch`, `art`, or another crate),
 built on a generic core piece where one exists (`files::miller` on
 `miller_of`, `files::tasks` on `jobs`). A non-generic proposal is not
-accepted into core; reshape it as a generic core piece plus a plugin. See
+accepted into core; reshape it as a generic core piece plus a plugin.
+Paths for the app's own storage and configuration (its theme, keymap and
+stylesheet files, its state and history files, its screenshot directory,
+the editor and opener it starts) are generic infrastructure and stay in
+core; paths as content the app shows or acts on are a plugin's. A
+reproduction of another library's behaviour (ratatui's layout solver) is
+an off-by-default feature too. See
 [the demo gaps' intro](docs/design/intuituive-demo-gaps.md).
 
 ---

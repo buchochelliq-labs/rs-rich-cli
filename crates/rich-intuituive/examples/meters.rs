@@ -26,9 +26,9 @@
 
 use std::time::Duration;
 
+use intuituive::Axis;
 use intuituive::Easing;
 use intuituive::interact::{Key, KeyCode};
-use intuituive::node::Axis;
 use intuituive::prelude::*;
 use intuituive::screen::Rect;
 use intuituive::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEvent, widget};

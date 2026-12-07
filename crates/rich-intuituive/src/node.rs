@@ -45,12 +45,12 @@ use crate::builtin::Described;
 use crate::builtin::{
     Each, Grid, Host, HostWidget, Layers, Leaf, Pad, Panel, ScrollView, Stack, Switch, TextNode,
 };
-pub use crate::layout::Size;
-use crate::layout::{Align, AlignContent, Justify, StackLayout, TextAlign, Track};
 pub use crate::list::list;
 use crate::reactive::{NodeId, Runtime, Signal, next_node};
 use crate::screen::{Rect, Screen};
 use crate::sheet::{Dock, Element, Layout, States, Stylesheet, Watch};
+pub use crate::sizing::Size;
+use crate::sizing::{Align, AlignContent, Justify, StackLayout, TextAlign, Track};
 use crate::widget::{Canvas, DrawCx, MeasureCx, ScrollCx, Watchers, Widget};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -893,11 +893,11 @@ impl Node {
 
     /// For a [`grid`]: where its child `id` is placed, its first column and
     /// row and how many of each it spans (0-based), if it is shown.
-    pub(crate) fn grid_place(&self, id: NodeId) -> Option<crate::layout::Cellspan> {
+    pub(crate) fn grid_place(&self, id: NodeId) -> Option<crate::sizing::Cellspan> {
         self.widget_ref(|grid: &Grid| {
             let shown: Vec<&Node> = grid.children.iter().filter(|c| !c.hidden()).collect();
             let spans: Vec<(u16, u16)> = shown.iter().map(|c| c.span).collect();
-            let (places, _) = crate::layout::place(grid.placed_columns, &spans);
+            let (places, _) = crate::sizing::place(grid.placed_columns, &spans);
             shown
                 .iter()
                 .position(|c| c.id == id)
@@ -1224,13 +1224,15 @@ impl Node {
     }
 
     /// For a [`column`](fn@column) or [`row`]: how the lengths of its
-    /// children are solved. [`Solver::Ratatui`](crate::Solver::Ratatui)
-    /// solves them as ratatui's `Layout` does: percentages and ratios of
-    /// the whole length rather than of what the gaps leave, and what does
-    /// not fit squeezed as ratatui squeezes it, so a row ported from a
-    /// ratatui `Table` or `Layout` puts its cells in the same columns. The
-    /// [`justify`](Self::justify) is its `Flex` (`Start` by default). A
-    /// wrapping stack keeps the native solver. Ignored on other nodes.
+    /// children are solved. [`Solver::Native`](crate::Solver::Native), the
+    /// default, is intuiTUIve's own. With the `ratatui-layout` feature,
+    /// `Solver::Ratatui` solves them as ratatui's `Layout` does:
+    /// percentages and ratios of the whole length rather than of what the
+    /// gaps leave, and what does not fit squeezed as ratatui squeezes it,
+    /// so a row ported from a ratatui `Table` or `Layout` puts its cells in
+    /// the same columns. The [`justify`](Self::justify) is its `Flex`
+    /// (`Start` by default). A wrapping stack keeps the native solver.
+    /// Ignored on other nodes.
     ///
     /// ```
     /// use intuituive::prelude::*;
@@ -1238,15 +1240,10 @@ impl Node {
     ///
     /// let cells = || [label("a").percent(50), label("b").percent(50)];
     /// // Native: half each of the 19 cells the gap leaves.
-    /// let native = App::new(move || row(cells()).gap(1));
+    /// let native = App::new(move || row(cells()).gap(1).solver(Solver::Native));
     /// let mut driver = native.driver(20, 1);
     /// driver.settle();
     /// assert_eq!(driver.screen().plain()[0], "a         b         ");
-    /// // Ratatui: half each of the 20, the second squeezed by the gap.
-    /// let ratatui = App::new(move || row(cells()).gap(1).solver(Solver::Ratatui));
-    /// let mut driver = ratatui.driver(20, 1);
-    /// driver.settle();
-    /// assert_eq!(driver.screen().plain()[0], "a          b        ");
     /// ```
     pub fn solver(self, solver: crate::solver::Solver) -> Node {
         self.widget_mut(|stack: &mut Stack| stack.flow.solver = solver);
@@ -3469,7 +3466,7 @@ impl Node {
         let cells = match size {
             Size::Fixed(n) => n,
             Size::Percent(p) => (along as u32 * p.min(100) as u32 / 100) as u16,
-            Size::Ratio(a, b) => crate::layout::ratio_of(along as u32, a, b) as u16,
+            Size::Ratio(a, b) => crate::sizing::ratio_of(along as u32, a, b) as u16,
             Size::Auto | Size::Flex(_) => self.measure(console, axis, width, height),
         };
         cells.min(max).max(min)

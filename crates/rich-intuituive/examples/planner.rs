@@ -17,10 +17,11 @@
 
 use std::collections::HashSet;
 
+use intuituive::interact::datetime::Date;
 use intuituive::menu::{Menu, MenuItem, menu_bar};
 use intuituive::prelude::*;
 use intuituive::rich::markup::escape;
-use intuituive::widgets::{Date, TreeItem, calendar_with, hsplit, tree_with, virtual_list, vsplit};
+use intuituive::widgets::{TreeItem, calendar_with, hsplit, tree_with, virtual_list, vsplit};
 
 /// A task, with its due date.
 #[derive(Clone, Debug, PartialEq)]

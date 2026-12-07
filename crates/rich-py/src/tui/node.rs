@@ -1326,7 +1326,7 @@ impl<C: Component> Component for Hosted<C> {
     }
 }
 
-type Child = rich_intuituive::interact::compose::Child<'static, Py<PyAny>>;
+type Child = rich_interact::compose::Child<'static, Py<PyAny>>;
 
 /// `component` (an `rs_rich.interact` component) as a Rust one.
 fn hosted(py: Python<'_>, component: &Bound<'_, PyAny>) -> PyResult<Hosted<Child>> {
@@ -1523,7 +1523,9 @@ fn tui_list_optional(items: &Bound<'_, PyAny>, selected: &Bound<'_, PyAny>) -> P
     let selected = signal_arg(selected, "list's selected")?
         .borrow()
         .maybe(py, "a list's selection")?;
-    Ok(PyNode::new(intuituive::list_optional(items, selected)))
+    Ok(PyNode::new(intuituive::widgets::list_optional(
+        items, selected,
+    )))
 }
 
 /// `input(text)`: a one-line text box on the str signal `text`, both ways.
@@ -1651,7 +1653,7 @@ fn tui_repeating(make: &Bound<'_, PyAny>, on_done: &Bound<'_, PyAny>) -> PyResul
                 |value| hosted(value.py(), value),
             );
             made.unwrap_or_else(|| Hosted {
-                component: Box::new(rich_intuituive::interact::compose::Label::new("")),
+                component: Box::new(rich_interact::compose::Label::new("")),
                 app: app.clone(),
             })
         },

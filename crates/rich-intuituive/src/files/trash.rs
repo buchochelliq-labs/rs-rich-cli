@@ -52,6 +52,7 @@ use std::time::SystemTime;
 /// Something in a trash: its name under `files/`, where it was, and when
 /// it was trashed.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct TrashItem {
     /// The trash directory it is in (the one with `files/` and `info/`).
     pub trash: PathBuf,

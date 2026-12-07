@@ -38,6 +38,15 @@ operations, `files::finder` the core's `finder_of` over a walk,
 `files::preview` the core's `preview_of` keyed by a path, and
 `files::path_crumb` the core's `breadcrumb` over a path's parts.
 
+Paths are not all domain. The app's own storage and configuration (its
+theme, keymap and stylesheet files, `state`'s files, the input history,
+`FrecencyStore`, the screenshot directory, the editor and opener it
+starts) are generic infrastructure every app has, and stay in core. Paths
+as content the app shows or acts on (directory listings, previews, file
+operations) are the `files` plugin's. Reproducing another library's
+behaviour is a plugin too: ratatui's layout solver (`Solver::Ratatui`) is
+behind the off-by-default `ratatui-layout` feature.
+
 This is a gate, not a preference. A proposal for core that is not generic
 is not accepted into core: it is reshaped as a generic core piece plus a
 plugin built on it, or kept as a plugin. So every gap report and every

@@ -81,7 +81,8 @@ column([
   scrolling node: any bytes as `hexdump -C` lays them out.
 - **`cells([(35, a), (25, b), ..])`** is ratatui's one-row `Table`: a row
   of nodes sized by percentages with `Solver::Ratatui` and a cell between
-  (`.gap(n)` changes it), text cut at each cell's edge with no `…`.
+  (`.gap(n)` changes it), text cut at each cell's edge with no `…`
+  (the `ratatui-layout` feature).
 - **`live(fps_cap, || renderable)`** draws a renderable at most `fps_cap`
   times a second of the app's clock: a plot fed by a fast source draws at
   the cap and drops the changes between, the next draw showing the newest,

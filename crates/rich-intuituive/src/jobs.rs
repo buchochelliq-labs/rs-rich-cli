@@ -9,10 +9,10 @@ use rich::markup::escape;
 pub use rich_ext::cancel::CancelToken;
 
 use crate::app::Ctx;
-use crate::layout::TextAlign;
 use crate::list::list_lazy;
 use crate::node::{Node, switch, text};
 use crate::reactive::{Signal, signal};
+use crate::sizing::TextAlign;
 use crate::task::spawn_stream;
 
 /// How far a job has got, as a [`jobs_panel`] shows it.

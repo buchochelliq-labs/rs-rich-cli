@@ -358,7 +358,8 @@ fn menus_count_their_items_without_separators() {
 
 #[test]
 fn a_calendar_puts_the_cursor_on_the_selected_day() {
-    use intuituive::widgets::{Date, calendar};
+    use intuituive::interact::datetime::Date;
+    use intuituive::widgets::calendar;
 
     let app = App::new(|| calendar(signal(Date::new(2026, 10, 8))).label("Due")).accessible(true);
     let mut driver = app.driver(24, 9);
@@ -373,7 +374,7 @@ fn a_calendar_puts_the_cursor_on_the_selected_day() {
 
 #[test]
 fn an_input_is_a_text_box() {
-    use intuituive::interact::Input;
+    use rich_interact::Input;
 
     let app = App::new(|| component(Input::new("Find"), |_: String, _| {}).label("Search"));
     let mut driver = app.driver(20, 2);
