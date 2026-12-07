@@ -190,6 +190,7 @@ nav:
       - "Tutorial: a to-do app": guide/intuituive/tutorial.md
       - Nodes and layout: guide/intuituive/layout.md
       - Panels, themes and stylesheets: guide/intuituive/panels.md
+      - The stylesheet language: formats/stylesheet.md
       - State, keys and the mouse: guide/intuituive/input.md
       - Inputs, text and dates: guide/intuituive/components.md
       - "Editing text: keys, search and presets": guide/intuituive/text-editing.md

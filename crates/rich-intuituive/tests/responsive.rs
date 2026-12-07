@@ -405,12 +405,18 @@ fn a_media_query_needs_no_space_after_media() {
     let mut driver = app.driver(40, 1);
     driver.settle();
     assert_eq!(driver.screen().plain()[0].trim_end(), "main");
-    // Another at-rule, or `@media` run into a word, is still refused.
-    for css in ["@import(x) { }", "@mediax (max-width: 3) { }"] {
-        let error = Stylesheet::parse(css).unwrap_err().to_string();
+    // Another at-rule, or `@media` run into a word, is skipped with a
+    // warning.
+    for (css, word) in [
+        ("@import(x) { }", "@import"),
+        ("@mediax (max-width: 3) { }", "@mediax"),
+    ] {
+        let sheet = Stylesheet::parse(css).unwrap();
+        assert!(sheet.is_empty());
+        let warning = sheet.warnings()[0].to_string();
         assert!(
-            error.contains("only `@media` rules are supported"),
-            "{error}"
+            warning.contains(&format!("unknown at-rule `{word}`")),
+            "{warning}"
         );
     }
 }

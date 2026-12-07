@@ -54,10 +54,10 @@
 //! and several are joined with `and`. Width and height are the app's
 //! [`viewport`](crate::viewport()).
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fmt;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use rich::{Color, Overflow, Style};
 
@@ -66,18 +66,43 @@ use crate::reactive::NodeId;
 use crate::sizing::{Align, AlignContent, Justify, Size, TextAlign};
 
 /// A parsed stylesheet: give it to [`App::stylesheet`](crate::App::stylesheet).
+///
+/// `Send + Sync`: a sheet can be parsed off the app's thread, or kept in a
+/// `static`.
 #[derive(Clone, Debug, Default)]
 pub struct Stylesheet {
     /// One per selector, most specific (then latest) last.
     rules: Vec<Rule>,
+    /// What was skipped: unknown properties, states, media features and
+    /// at-rules.
+    warnings: Vec<SheetError>,
 }
 
-/// Where a stylesheet stopped parsing, and why.
+/// Where a stylesheet stopped parsing, and why; or, in
+/// [`Stylesheet::warnings`], something it skipped.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SheetError {
-    pub line: usize,
-    pub column: usize,
-    pub message: String,
+    line: usize,
+    column: usize,
+    message: String,
+}
+
+impl SheetError {
+    /// The line it is on, from 1.
+    pub fn line(&self) -> usize {
+        self.line
+    }
+
+    /// The column (in characters) it starts at, from 1.
+    pub fn column(&self) -> usize {
+        self.column
+    }
+
+    /// What is wrong, without the place.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
 }
 
 impl fmt::Display for SheetError {
@@ -91,9 +116,9 @@ impl std::error::Error for SheetError {}
 #[derive(Clone, Debug)]
 struct Rule {
     selector: Selector,
-    decls: Rc<Decls>,
+    decls: Arc<Decls>,
     /// The `@media` block it is in, if any.
-    media: Option<Rc<Media>>,
+    media: Option<Arc<Media>>,
 }
 
 /// An `@media` block's conditions, in cells, inclusive; all must hold.
@@ -404,7 +429,7 @@ pub(crate) struct Watch {
     /// The rules with colours or a text style that could ever match it
     /// (states and conditional classes as if they held), in the sheet's
     /// order; `None` when none could.
-    pub rules: Option<Rc<[u32]>>,
+    pub rules: Option<std::rc::Rc<[u32]>>,
     /// Whether one of them asks about the focus, or the pointer.
     pub focus: bool,
     pub hover: bool,
@@ -441,6 +466,14 @@ pub(crate) type Vars<'a> = &'a dyn Fn(&str) -> Option<Style>;
 impl Stylesheet {
     /// Parse `css`, or say where and why it does not parse.
     ///
+    /// What a newer version may add is skipped, not refused: a property,
+    /// a state, an `@media` feature or an at-rule this version does not
+    /// know leaves out its declaration, its selector, its `@media` block or
+    /// its at-rule, and the rest of the sheet applies. Each is in
+    /// [`warnings`](Self::warnings). A mistake in what this version knows
+    /// (a bad value, an unclosed block, a malformed selector) is an error.
+    /// The grammar is written down in `docs/formats/stylesheet.md`.
+    ///
     /// Nesting and variables are bounded, so a stylesheet parses in time
     /// linear in its length: rules nest at most 32 deep, and the text they
     /// expand to (each nested selector, read with its parents' as `&`
@@ -452,8 +485,11 @@ impl Stylesheet {
     /// use intuituive::Stylesheet;
     ///
     /// assert!(Stylesheet::parse("label { color: red; }").is_ok());
-    /// let error = Stylesheet::parse("label {\n  colour: red;\n}").unwrap_err();
-    /// assert_eq!((error.line, error.message.as_str()), (2, "unknown property `colour`"));
+    /// let sheet = Stylesheet::parse("label {\n  colour: red;\n  color: blue;\n}").unwrap();
+    /// let warning = &sheet.warnings()[0];
+    /// assert_eq!((warning.line(), warning.message()), (2, "unknown property `colour`"));
+    /// let error = Stylesheet::parse("label {\n  color: nope;\n}").unwrap_err();
+    /// assert_eq!((error.line(), error.message()), (2, "`nope` is not a colour"));
     /// ```
     pub fn parse(css: &str) -> Result<Stylesheet, SheetError> {
         let plain = without_comments(css)
@@ -466,12 +502,20 @@ impl Stylesheet {
         self.rules.is_empty()
     }
 
+    /// What parsing skipped, in the order met: each unknown property,
+    /// state, `@media` feature or at-rule, with where it is.
+    /// [`App::stylesheet`](crate::App::stylesheet) shows them in a toast,
+    /// and the inspector lists them.
+    pub fn warnings(&self) -> &[SheetError] {
+        &self.warnings
+    }
+
     /// Whether each of its `@media` blocks holds at `viewport`, in order:
     /// what the layout depends on beyond the nodes. Empty when it has none.
     pub(crate) fn media_key(&self, viewport: (u16, u16)) -> Vec<bool> {
-        let mut seen: Vec<&Rc<Media>> = Vec::new();
+        let mut seen: Vec<&Arc<Media>> = Vec::new();
         for media in self.rules.iter().filter_map(|rule| rule.media.as_ref()) {
-            if !seen.iter().any(|m| Rc::ptr_eq(m, media)) {
+            if !seen.iter().any(|m| Arc::ptr_eq(m, media)) {
                 seen.push(media);
             }
         }
@@ -838,6 +882,14 @@ struct Parser<'a> {
     budget: usize,
     /// How many of them they have taken so far.
     spent: Cell<usize>,
+    /// What was skipped (see [`Stylesheet::warnings`]).
+    warnings: RefCell<Vec<SheetError>>,
+}
+
+/// Whether a parse error is about something this version does not know
+/// (a property, a state, a media feature): a warning, not an error.
+fn unknown(message: &str) -> bool {
+    message.starts_with("unknown ")
 }
 
 /// The rules parsed so far, each with its specificity and its order.
@@ -851,6 +903,17 @@ impl<'a> Parser<'a> {
             vars: HashMap::new(),
             budget: text.len().saturating_mul(4).max(MIN_EXPANSION),
             spent: Cell::new(0),
+            warnings: RefCell::new(Vec::new()),
+        }
+    }
+
+    /// Note that something at `at` was skipped; the same note at the same
+    /// place (a nested rule under a skipped selector) once.
+    fn warn(&self, at: usize, message: impl Into<String>) {
+        let warning = self.error(at, message);
+        let mut warnings = self.warnings.borrow_mut();
+        if !warnings.contains(&warning) {
+            warnings.push(warning);
         }
     }
 
@@ -888,6 +951,7 @@ impl<'a> Parser<'a> {
         rules.sort_by_key(|(_, specificity, order)| (*specificity, *order));
         Ok(Stylesheet {
             rules: rules.into_iter().map(|(rule, _, _)| rule).collect(),
+            warnings: self.warnings.into_inner(),
         })
     }
 
@@ -896,7 +960,7 @@ impl<'a> Parser<'a> {
     fn rules(
         &mut self,
         rules: &mut Parsed,
-        media: Option<(Rc<Media>, usize)>,
+        media: Option<(Arc<Media>, usize)>,
     ) -> Result<(), SheetError> {
         loop {
             self.skip();
@@ -916,6 +980,34 @@ impl<'a> Parser<'a> {
                 continue;
             }
             if self.rest().starts_with('@') {
+                let mark = find_unquoted_either(self.rest(), '{', ';');
+                let word_end = self.rest()[1..]
+                    .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+                    .map_or(self.rest().len(), |end| end + 1);
+                let word = &self.rest()[..word_end];
+                if word != "@media" {
+                    // An at-rule this version does not know: skipped,
+                    // statement (`@name …;`) or block (`@name … { … }`).
+                    match mark {
+                        Some((semi, ';')) => self.at += semi + 1,
+                        Some((open, _)) => {
+                            let inner = self.at + open + 1;
+                            let Some(close) = find_close(&self.text[inner..]) else {
+                                return Err(
+                                    self.error(start, format!("a `{word}` block with no `}}`"))
+                                );
+                            };
+                            self.at = inner + close + 1;
+                        }
+                        None => {
+                            return Err(
+                                self.error(start, format!("a `{word}` rule with no `;` or `{{`"))
+                            );
+                        }
+                    }
+                    self.warn(start, format!("unknown at-rule `{word}`: skipped"));
+                    continue;
+                }
                 if media.is_some() {
                     return Err(self.error(start, "an `@media` block inside another"));
                 }
@@ -940,9 +1032,19 @@ impl<'a> Parser<'a> {
                         ));
                     }
                 };
-                let conditions = parse_media(query.trim()).map_err(|e| self.error(start, e))?;
                 self.at += open + 1;
-                self.rules(rules, Some((Rc::new(conditions), start)))?;
+                match parse_media(query.trim()) {
+                    Ok(conditions) => {
+                        self.rules(rules, Some((Arc::new(conditions), start)))?;
+                    }
+                    Err(e) if unknown(&e) => {
+                        // Read (its syntax still checked) and left out.
+                        self.warn(start, format!("{e}: the block is skipped"));
+                        let mut skipped = Vec::new();
+                        self.rules(&mut skipped, Some((Arc::new(Media::default()), start)))?;
+                    }
+                    Err(e) => return Err(self.error(start, e)),
+                }
                 continue;
             }
             let Some(open) = find_unquoted(self.rest(), '{') else {
@@ -957,7 +1059,7 @@ impl<'a> Parser<'a> {
             let Some(close) = find_close(&self.text[body_start..]) else {
                 return Err(self.error(start, "a rule with no `}`"));
             };
-            let media_now = media.as_ref().map(|(media, _)| Rc::clone(media));
+            let media_now = media.as_ref().map(|(media, _)| Arc::clone(media));
             self.rule(
                 rules,
                 start,
@@ -1046,22 +1148,29 @@ impl<'a> Parser<'a> {
         selectors: &[String],
         body_start: usize,
         body_end: usize,
-        media: &Option<Rc<Media>>,
+        media: &Option<Arc<Media>>,
         depth: usize,
     ) -> Result<(), SheetError> {
-        let parsed = selectors
-            .iter()
-            .map(|s| parse_selector(s).map_err(|e| self.error(start, e)))
-            .collect::<Result<Vec<_>, _>>()?;
+        let mut parsed = Vec::new();
+        for selector in selectors {
+            match parse_selector(selector) {
+                Ok(selector) => parsed.push(selector),
+                // A selector with a state this version does not know
+                // matches nothing: left out.
+                Err(e) if unknown(&e) => self.warn(start, format!("{e}: `{selector}` is skipped")),
+                Err(e) => return Err(self.error(start, e)),
+            }
+        }
         // This rule's place comes before its nested rules'.
         let first = rules.len();
+        let count = parsed.len();
         for selector in parsed {
             let specificity = selector.specificity();
             let order = rules.len();
             rules.push((
                 Rule {
                     selector,
-                    decls: Rc::new(Decls::default()),
+                    decls: Arc::new(Decls::default()),
                     media: media.clone(),
                 },
                 specificity,
@@ -1121,15 +1230,18 @@ impl<'a> Parser<'a> {
                     let value = self
                         .substitute(value.trim())
                         .map_err(|e| self.error(at, e))?;
-                    declare(&mut decls, property.trim(), &value).map_err(|e| self.error(at, e))?;
+                    match declare(&mut decls, property.trim(), &value) {
+                        Ok(()) => {}
+                        Err(e) if unknown(&e) => self.warn(at, format!("{e}: skipped")),
+                        Err(e) => return Err(self.error(at, e)),
+                    }
                     at += semi + 1;
                 }
             }
         }
-        let decls = Rc::new(decls);
-        let count = selectors.len();
+        let decls = Arc::new(decls);
         for (rule, _, _) in &mut rules[first..first + count] {
-            rule.decls = Rc::clone(&decls);
+            rule.decls = Arc::clone(&decls);
         }
         Ok(())
     }
@@ -2061,7 +2173,6 @@ mod tests {
                 "label { size: big; }",
                 "`big` is not a size (3, 50%, 1/3, 2fr or auto)",
             ),
-            ("label:active { color: red; }", "unknown state `:active`"),
             (
                 "label + text { color: red; }",
                 "`+`: `+` (a sibling combinator) is not supported; descendants (spaces) and children (`>`) are",
@@ -2212,11 +2323,17 @@ mod tests {
             .style(&[hover_card], &states, &no_vars, WIDE)
             .unwrap();
         assert_eq!(style, Style::parse("on blue").unwrap());
-        // A nested rule's mistake says where it is.
-        let error =
-            Stylesheet::parse(".a {\n  color: red;\n  &:active { color: blue; }\n}").unwrap_err();
-        assert_eq!((error.line, error.column), (3, 3), "{error}");
-        assert_eq!(error.message, "unknown state `:active`");
+        // A nested rule's unknown state says where it is, and the rest
+        // applies.
+        let sheet =
+            Stylesheet::parse(".a {\n  color: red;\n  &:active { color: blue; }\n}").unwrap();
+        let warning = &sheet.warnings()[0];
+        assert_eq!((warning.line, warning.column), (3, 3), "{warning}");
+        assert_eq!(
+            warning.message,
+            "unknown state `:active`: `.a:active` is skipped"
+        );
+        assert_eq!(sheet.rules.len(), 1);
         let error = Stylesheet::parse(".a { &:hover { color: red; }").unwrap_err();
         assert_eq!(error.message, "a rule with no `}`");
     }
@@ -2524,7 +2641,6 @@ mod tests {
                 "@media screen { a { color: red; } }",
                 "`@media` takes conditions",
             ),
-            ("@media (width: 80) { }", "unknown media feature `width`"),
             (
                 "@media (max-width: wide) { }",
                 "`wide` is not a number of cells",
@@ -2541,15 +2657,11 @@ mod tests {
                 "@media (max-width: 80) { @media (min-width: 9) { } }",
                 "an `@media` block inside another",
             ),
-            (
-                "@import \"x.css\" { }",
-                "`@import`: only `@media` rules are supported",
-            ),
         ] {
             let error = Stylesheet::parse(css).unwrap_err().to_string();
             assert!(error.contains(message), "{css}: {error}");
         }
-        let error = Stylesheet::parse("a { color: red; }\n@media (max: 3) { }").unwrap_err();
+        let error = Stylesheet::parse("a { color: red; }\n@media (max-width: x) { }").unwrap_err();
         assert_eq!((error.line, error.column), (2, 1));
         // `:error` and CSS's `:invalid` are the same state.
         let sheet =
@@ -2614,5 +2726,49 @@ mod tests {
             Some(Style::parse("underline green on grey11").unwrap())
         );
         assert_eq!(style(&[row(), at(1, 3, &["a", "n", "i"])], &states), None);
+    }
+
+    #[test]
+    fn what_this_version_does_not_know_is_skipped_with_a_warning() {
+        let css = "$c: red;\n\
+                   @import \"x.css\";\n\
+                   @layer base { label { color: blue; } }\n\
+                   label { colour: green; color: $c; }\n\
+                   label:active, text { color: yellow; }\n\
+                   @media (width: 80) { label { color: white; } }\n\
+                   @media (max-width: 80) { text { text-style: bold; } }\n";
+        let sheet = Stylesheet::parse(css).unwrap();
+        let messages: Vec<(usize, &str)> = sheet
+            .warnings()
+            .iter()
+            .map(|w| (w.line(), w.message()))
+            .collect();
+        assert_eq!(
+            messages,
+            [
+                (2, "unknown at-rule `@import`: skipped"),
+                (3, "unknown at-rule `@layer`: skipped"),
+                (4, "unknown property `colour`: skipped"),
+                (5, "unknown state `:active`: `label:active` is skipped"),
+                (
+                    6,
+                    "unknown media feature `width`: min-width, max-width, min-height or max-height: the block is skipped"
+                ),
+            ]
+        );
+        // `label { color: red }`, `text { color: yellow }` and the
+        // `@media` block that is known.
+        assert_eq!(sheet.rules.len(), 3);
+        // A mistake inside a skipped block is still an error.
+        assert!(Stylesheet::parse("@layer x { label { color: nope; }").is_err());
+        assert!(Stylesheet::parse("@media (width: 3) { a { color: red; }").is_err());
+        assert!(Stylesheet::parse("@charset").is_err());
+    }
+
+    #[test]
+    fn a_stylesheet_is_send_and_sync() {
+        fn send_sync<T: Send + Sync>() {}
+        send_sync::<Stylesheet>();
+        send_sync::<SheetError>();
     }
 }

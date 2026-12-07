@@ -3069,7 +3069,9 @@ impl App {
     /// Style and lay out the app's nodes with a stylesheet: a CSS subset
     /// (see [`Stylesheet`](crate::Stylesheet)). Builders in code win over
     /// it, as an inline style beats CSS. A sheet that does not parse is
-    /// reported in a toast, and the app runs without it.
+    /// reported in a toast, and the app runs without it; what a sheet
+    /// skipped ([`Stylesheet::warnings`](crate::Stylesheet::warnings)) is
+    /// reported in a toast too, and the rest applies.
     ///
     /// ```
     /// use intuituive::prelude::*;
@@ -3085,6 +3087,7 @@ impl App {
     pub fn stylesheet(mut self, css: &str) -> App {
         match crate::Stylesheet::parse(css) {
             Ok(sheet) => {
+                self.sheet_warnings(&sheet);
                 self.sheet = Some(SheetSource::new(sheet, None));
             }
             Err(error) => self.sheet_error(&error.to_string()),
@@ -3114,6 +3117,24 @@ impl App {
     /// Say in a toast that the stylesheet does not parse.
     fn sheet_error(&mut self, error: &str) {
         let markup = format!("[bad]stylesheet:[/] {}", rich::markup::escape(error));
+        self.push_toast(Note::plain(markup), self.now + Duration::from_secs(6));
+    }
+
+    /// Say in a toast what a stylesheet skipped, if anything: the first
+    /// warning, and how many more.
+    fn sheet_warnings(&mut self, sheet: &crate::Stylesheet) {
+        let Some(first) = sheet.warnings().first() else {
+            return;
+        };
+        let more = match sheet.warnings().len() - 1 {
+            0 => String::new(),
+            1 => " (and 1 more)".to_string(),
+            n => format!(" (and {n} more)"),
+        };
+        let markup = format!(
+            "[warn]stylesheet:[/] {}{more}",
+            rich::markup::escape(&first.to_string())
+        );
         self.push_toast(Note::plain(markup), self.now + Duration::from_secs(6));
     }
 
@@ -3272,6 +3293,7 @@ impl App {
             Ok((sheet, text)) => {
                 file.good = Some(text);
                 file.error = None;
+                self.sheet_warnings(&sheet);
                 let source = self.sheet.as_mut().expect("a stylesheet");
                 source.sheet = sheet;
                 source.generation = sheet_generation();

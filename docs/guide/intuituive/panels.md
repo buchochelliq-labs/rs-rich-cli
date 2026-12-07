@@ -451,6 +451,12 @@ and other `@` rules are an error.
   not parse is reported in a toast with its line and column, and the last
   good sheet stays. `App::stylesheet(css)` takes a string.
   `Stylesheet::parse` checks one in a test.
+- **Newer sheets.** A property, state, `@media` feature or at-rule this
+  version does not know (one a later version added, or a misspelt
+  property) is skipped with a warning, and the rest of the sheet applies:
+  the toast names the first, and `Stylesheet::warnings()` lists them. The
+  grammar, and what it promises, is
+  [the stylesheet language](../../formats/stylesheet.md).
 - **Cost.** Rules are matched once per node and sheet (and again when an
   `@media` rule starts or stops holding), which also keeps the few rules
   with colours that could ever match the node. Its style is worked out
@@ -480,8 +486,8 @@ The code names the nodes and gives them classes:
 ```
 
 The recording edits the sheet while the app runs: the borders and the
-title change, then a misspelt property is reported and the last good
-sheet stays.
+title change, then a colour the sheet cannot read is reported and the
+last good sheet stays.
 
 <div class="tape-player" data-cast="../../media/tapes/stylesheet/stylesheet.cast" data-poster="npt:0:3">
   <img src="../../media/tapes/stylesheet/stylesheet.gif" alt="A status page styled by a stylesheet, restyled when the sheet changes">

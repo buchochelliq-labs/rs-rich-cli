@@ -15,7 +15,9 @@ fn parse_quickly(css: &str) -> Result<(), String> {
     let parsed = Stylesheet::parse(css);
     let took = start.elapsed();
     assert!(took < QUICK, "{} bytes took {took:?}", css.len());
-    parsed.map(|_| ()).map_err(|error| error.message)
+    parsed
+        .map(|_| ())
+        .map_err(|error| error.message().to_string())
 }
 
 fn expands_too_far(result: Result<(), String>) {
@@ -98,7 +100,7 @@ fn nesting_is_at_most_32_deep() {
         );
     }
     let error = Stylesheet::parse(&deep(32)).unwrap_err();
-    assert_eq!((error.line, error.column), (1, 129), "{error}");
+    assert_eq!((error.line(), error.column()), (1, 129), "{error}");
 }
 
 #[test]

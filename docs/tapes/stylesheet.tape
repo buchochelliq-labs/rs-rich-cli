@@ -30,8 +30,8 @@ Exec "sed -i 's/round grey50/heavy grey50/; s/background: $accent; color: white/
 Wait /┏━ checkout/
 Sleep 1s
 Screenshot reloaded
-Exec "echo '#status { colour: grey50; }' >> app.tcss"
-Wait /unknown property/
+Exec "echo '#status { color: grey500; }' >> app.tcss"
+Wait /is not a colour/
 Sleep 1s
 Screenshot error
 Type "q"

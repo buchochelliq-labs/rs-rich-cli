@@ -272,13 +272,31 @@ fn a_disabled_node_takes_no_focus_and_no_clicks() {
 
 #[test]
 fn a_sheet_that_does_not_parse_says_so_in_a_toast() {
-    let app = App::new(|| label("hi")).stylesheet("label { colour: red; }");
+    let app = App::new(|| label("hi")).stylesheet("label { color: nope; }");
     let mut driver = app.driver(60, 6);
     let rows = frame(&mut driver, None);
     assert!(
-        row_of(&rows, "stylesheet: line 1:9: unknown property `colour`").is_some(),
+        row_of(&rows, "stylesheet: line 1:9: `nope` is not a colour").is_some(),
         "{rows:?}"
     );
+    assert_eq!(style_at(&driver, 0, 0), Style::default());
+}
+
+#[test]
+fn what_a_sheet_skips_is_said_in_a_toast_and_the_rest_applies() {
+    let app = App::new(|| label("hi"))
+        .stylesheet("label { colour: red; color: green; }\nlabel:pressed { color: blue; }");
+    let mut driver = app.driver(90, 6);
+    let rows = frame(&mut driver, None);
+    assert!(
+        row_of(
+            &rows,
+            "stylesheet: line 1:9: unknown property `colour`: skipped (and 1 more)"
+        )
+        .is_some(),
+        "{rows:?}"
+    );
+    assert_eq!(style_at(&driver, 0, 0), style("green"));
 }
 
 #[test]
@@ -489,7 +507,7 @@ fn comments_and_quoted_values_hold_any_character() {
     assert!(rows[0].contains("a; b /* c */"), "{rows:?}");
     // An unfinished comment is still an error, where it starts.
     let error = intuituive::Stylesheet::parse("label { color: red; }\n  /* open").unwrap_err();
-    assert_eq!((error.line, error.column), (2, 3), "{error}");
+    assert_eq!((error.line(), error.column()), (2, 3), "{error}");
 }
 
 #[test]
