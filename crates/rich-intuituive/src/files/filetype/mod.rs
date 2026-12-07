@@ -281,7 +281,7 @@ pub fn icon_for(path: &Path, is_dir: bool) -> (&'static str, &'static str) {
 /// use std::path::Path;
 /// use intuituive::files::filetype::{icon_with, Appearance, FileFlags};
 ///
-/// let exec = FileFlags { exec: true, ..FileFlags::default() };
+/// let exec = FileFlags::new().exec(true);
 /// assert_eq!(icon_with(Path::new("runme"), exec, Appearance::Dark).color, "#8bc34a");
 /// assert_eq!(icon_with(Path::new("x.rs"), exec, Appearance::Light).color, "#6f5242");
 /// ```

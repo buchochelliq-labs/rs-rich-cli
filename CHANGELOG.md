@@ -1096,6 +1096,82 @@ tapes follow.
 guides (library, agents, config, privacy), the threat model and AGENTS.md's
 graph follow.
 
+### rs-rich-intuituive: the 0.1.0 API review, structure (#958)
+
+The maintainer's decisions of 2026-12-06 on intuiTUIve's shape, items 1–3
+and 11–13, the first of three pull requests (promises and behaviour, then
+API mechanics, follow). Rendered output is unchanged: no tape or guide
+screenshot changed.
+
+- **Ratatui's layout is a feature** (item 1a): `Solver::Ratatui` and
+  `Solver::RatatuiLegacy`, and `widgets::cells`, which lays out with them,
+  are behind the off-by-default `ratatui-layout` feature; kasuari is
+  optional. They reproduce ratatui-core 0.30's `Layout::split`, and a
+  change in ratatui's layout is followed in a minor. The `scope` example
+  needs the feature.
+- **Tapes are rs-rich-record's** (item 1b): `timedemo::script_from_tape`
+  is gone. `rich_record::tape::parse` reads a tape, and the `timedemo`
+  example turns its input into a `Script`.
+- **Paths in core** (item 1c): AGENTS.md and the demo-gaps intro say that
+  paths for the app's own storage and configuration are generic, and paths
+  as content are a plugin's.
+- **A curated `interact`** (item 2): `intuituive::interact` holds what the
+  API names from rs-rich-interact (the event model, `Component`, `Context`,
+  `Flow`, `View`, `Backend`, `BackendKind`, `Session`, `SessionOptions`,
+  `Waker`, `on_terminate`, `keymap`, `caret`, `edit`, `edit_keys`,
+  `datetime`, `dates`, `headless`) rather than the whole crate. An app that
+  hosts one of rs-rich-interact's components (`Input`, `Select`, …) depends
+  on rs-rich-interact; the app template does. The root's `dates` goes
+  (`interact::dates`). `pub use rich` stays. The crate docs write the
+  dependency chain down, and `tests/dependencies.rs` pins it.
+- **tracing's error wrapped** (item 3): `TracingFeed::install` and
+  `install_tracing` return `log::InstallError`, with tracing's error as its
+  `source()`.
+- **`files` follows #952's rules** (item 11): the enums that grow are
+  `#[non_exhaustive]` (`archive::Format`, `Conflict`, `LinkKind`, `Op`,
+  `git::Change`, `SortBy`, `Launch`, `NerdFont`, `Preview`, `BinaryPreview`,
+  `Linemode`, `Marker`, `SearchKind`; `Appearance` stays closed); output
+  records are `#[non_exhaustive]` with readable fields (`ArchiveEntry`,
+  `Extracted`, `Progress`, `Report`, `TrashItem`, `GitStatus`, `Yank`,
+  `FileTab`, `Miller`, `DirModel`); option and input structs get
+  constructors and setters (`Sort::dirs_first`, `PreviewSettings`,
+  `EntryLook`, `FileFlags`, `Rule::new`). `file_ops::under` returns a
+  typed `NameError`. `files::state_dir` is `files::frecency_dir`, its one
+  shared file documented, and `files::Visit` is `files::DirVisit`. `git`'s
+  status runs with `core.fsmonitor` off, and a tar header's size and time
+  are read with checked arithmetic (an `InvalidData` error, not a panic),
+  a long name or pax header keeping its first MiB (`MAX_EXTENDED_HEADER`).
+- **One path per type** (item 12): the root is the path for building an
+  app (nodes, `App`/`Ctx`/`Driver`, signals and tasks, `Theme`, the sizes
+  and alignments, the errors); `app`, `node`, `reactive`, `task`, `jobs`,
+  `border`, `preview`, `text_edit`, `transport` and `tab_set` are private,
+  and `Axis`, `NodeId`, `CancelToken`, `job_line` and `job_line_with` are
+  at the root. `layout` keeps only its own arithmetic (`split`,
+  `split_with_spacers`, `squarify`, `Squarified`, `Track`,
+  `adaptive_columns`). Modules with families of their own keep their items
+  without root copies: `log::Log`, `fx::Fx`, `widget::{Widget, widget}`,
+  `focus::Direction`, `select::*`, `state::*`, `finder::*`,
+  `command_line::*`, `complete::*`, `miller::{MillerSource, miller_in,
+  miller_of}`, `screen::{PaintStats, PaintStrategy}`, and
+  `widgets::{KeyHintsOptions, list_optional, text_area, TabSet, tab_set,
+  tabs_for, tabs_for_indexed, Scoped}`; `source`'s table types are no
+  longer in `widgets`, and the dates are `interact::datetime`'s. The six
+  `files` names of #975 are at `files::{listing, git, file_ops}` only, and
+  `files::{Move, hex_view, JobState, JobsPanelOptions}` are gone (the
+  core's). The prelude imports functions by their full path, so no private
+  module leaks into it. `finder::Feed` is `finder::ItemFeed`,
+  `banner::Play` is `banner::BannerPlay`, and `Overflow` is reached through
+  `rich` (and the prelude).
+- **Entries keep their real name** (item 13): `listing::Entry` has
+  `file_name: OsString` beside the `name` it shows, and `Entry::path_in`
+  joins the real one; the components act on it, so a name that is not
+  UTF-8 never targets another file.
+
+Noctiluca, Cornacai, rs-rich-embed, rs-rich-web (whose serve example and
+DOM test now depend on rs-rich-interact), rs-rich-py, the playground and
+the fuzz crate follow. Every break is in `api/semver-breaks.toml`;
+`api/rs-rich-intuituive.txt` is re-blessed.
+
 ### rs-rich-embed: the 0.1.0 API review (#959)
 
 The maintainer's decisions of 2026-12-06 on rs-rich-embed's public API, item
