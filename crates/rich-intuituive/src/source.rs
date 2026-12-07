@@ -219,6 +219,12 @@ pub struct ViewQuery {
     pub find: Option<RowTest>,
 }
 
+impl std::fmt::Debug for ViewQuery {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ViewQuery").finish_non_exhaustive()
+    }
+}
+
 impl ViewQuery {
     /// Keep the rows `test` passes.
     pub fn keep(mut self, test: impl Fn(&[String]) -> bool + Send + Sync + 'static) -> ViewQuery {
@@ -286,6 +292,12 @@ pub struct View<S: 'static> {
     source: Signal<Arc<S>>,
     pass: Signal<Pass>,
     busy: Signal<bool>,
+}
+
+impl<S: 'static> std::fmt::Debug for View<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("View").field(&self.source).finish()
+    }
 }
 
 impl<S: 'static> Clone for View<S> {

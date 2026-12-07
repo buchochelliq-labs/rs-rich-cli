@@ -425,6 +425,12 @@ pub struct TableOptions {
     pub renderables: Option<CellRenderable>,
 }
 
+impl std::fmt::Debug for TableOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TableOptions").finish_non_exhaustive()
+    }
+}
+
 /// A row's label, for the row at this index among the rows given.
 pub type RowLabel = Box<dyn Fn(usize) -> String>;
 /// The renderable for the cell at a row (among the rows given) and a
@@ -465,6 +471,12 @@ pub type Symbols = Box<dyn Fn(usize, bool) -> Option<String>>;
 /// ```
 #[derive(Clone, Default)]
 pub struct TableLayout(Rc<RefCell<LaidOut>>);
+
+impl std::fmt::Debug for TableLayout {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TableLayout").finish_non_exhaustive()
+    }
+}
 
 #[derive(Default)]
 struct LaidOut {

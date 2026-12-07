@@ -166,6 +166,12 @@ pub struct Miller {
     search: Signal<Option<Search>>,
 }
 
+impl std::fmt::Debug for Miller {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Miller").finish_non_exhaustive()
+    }
+}
+
 /// What [`MillerOptions::on_context`] runs.
 type OnEntryContext = Rc<std::cell::RefCell<dyn FnMut(&Entry, &mut Ctx)>>;
 
@@ -180,6 +186,12 @@ pub struct MillerOptions {
     caps: Option<(String, String)>,
     context: Option<OnEntryContext>,
     hooks: crate::miller::MillerOptions,
+}
+
+impl std::fmt::Debug for MillerOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MillerOptions").finish_non_exhaustive()
+    }
 }
 
 impl MillerOptions {

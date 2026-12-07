@@ -940,6 +940,12 @@ pub struct StageOptions<K> {
     on_hover: Option<Hover<K>>,
 }
 
+impl<K> std::fmt::Debug for StageOptions<K> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StageOptions").finish_non_exhaustive()
+    }
+}
+
 impl<K> Default for StageOptions<K> {
     fn default() -> Self {
         StageOptions {

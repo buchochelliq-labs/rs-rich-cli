@@ -29,6 +29,12 @@ pub struct TabSet<T: 'static> {
     next_id: Signal<u64>,
 }
 
+impl<T: 'static> std::fmt::Debug for TabSet<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("TabSet").field(&self.tabs).finish()
+    }
+}
+
 impl<T> Clone for TabSet<T> {
     fn clone(&self) -> Self {
         *self
@@ -281,6 +287,12 @@ pub struct Scoped<S: 'static> {
     ids: Signal<Vec<u64>>,
     active: Signal<usize>,
     make: Signal<Make<S>>,
+}
+
+impl<S: 'static> std::fmt::Debug for Scoped<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Scoped").field(&self.values).finish()
+    }
 }
 
 impl<S> Clone for Scoped<S> {

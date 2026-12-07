@@ -39,6 +39,12 @@ pub struct Finder<T: 'static> {
     ranked: Memo<Ranked>,
 }
 
+impl<T: 'static> std::fmt::Debug for Finder<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Finder").field(&self.found).finish()
+    }
+}
+
 impl<T> Clone for Finder<T> {
     fn clone(&self) -> Self {
         *self
@@ -80,6 +86,12 @@ impl<T: Clone + 'static> Finder<T> {
 /// stops when the list's screen closes.
 pub struct FuzzySource<T> {
     run: Produce<T>,
+}
+
+impl<T> std::fmt::Debug for FuzzySource<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FuzzySource").finish_non_exhaustive()
+    }
 }
 
 /// What feeds a [`FuzzySource`]'s items, on its thread.
@@ -143,6 +155,12 @@ pub struct ItemFeed<T> {
     open: bool,
 }
 
+impl<T> std::fmt::Debug for ItemFeed<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ItemFeed").finish_non_exhaustive()
+    }
+}
+
 impl<T> ItemFeed<T> {
     /// Add `item`; false once the list's screen has closed (stop then).
     pub fn push(&mut self, item: T) -> bool {
@@ -172,6 +190,12 @@ pub struct FuzzyOptions {
     border: Option<Border>,
     prompt: String,
     on_cancel: Option<OnCancel>,
+}
+
+impl std::fmt::Debug for FuzzyOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FuzzyOptions").finish_non_exhaustive()
+    }
 }
 
 impl Default for FuzzyOptions {

@@ -118,6 +118,12 @@ pub struct Feed<T: 'static> {
     state: Signal<FeedState>,
 }
 
+impl<T: 'static> std::fmt::Debug for Feed<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Feed").field(&self.value).finish()
+    }
+}
+
 impl<T> Clone for Feed<T> {
     fn clone(&self) -> Self {
         *self
@@ -194,6 +200,12 @@ pub fn latest_feed<T: Send + 'static, R: FeedEnd>(
 pub struct FeedTeller {
     state: Signal<FeedState>,
     proxy: crate::reactive::Proxy,
+}
+
+impl std::fmt::Debug for FeedTeller {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("FeedTeller").field(&self.state).finish()
+    }
 }
 
 impl FeedTeller {
@@ -290,6 +302,12 @@ pub struct Play<T> {
     /// For [`with_state`](Play::with_state): stalled after this long
     /// with no value.
     stall_after: Option<Duration>,
+}
+
+impl<T> std::fmt::Debug for Play<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Play").finish_non_exhaustive()
+    }
 }
 
 /// Play `values` onto a signal on a thread of its own, at `pace`: a

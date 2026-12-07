@@ -921,6 +921,12 @@ pub struct Memo<T> {
     inner: Signal<T>,
 }
 
+impl<T> std::fmt::Debug for Memo<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Memo").field(&self.inner).finish()
+    }
+}
+
 impl<T> Clone for Memo<T> {
     fn clone(&self) -> Self {
         *self
@@ -1278,6 +1284,12 @@ pub struct Proxy {
     outbox: mpsc::Sender<Job>,
     pending_jobs: Arc<AtomicUsize>,
     wake: Arc<WakeSlot>,
+}
+
+impl std::fmt::Debug for Proxy {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Proxy").finish_non_exhaustive()
+    }
 }
 
 /// What wakes the app's loop from a wait on the terminal (the backend's

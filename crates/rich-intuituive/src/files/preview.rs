@@ -150,6 +150,12 @@ impl PreviewSettings {
 #[derive(Clone)]
 pub struct Previewer(PreviewFn);
 
+impl std::fmt::Debug for Previewer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Previewer").finish_non_exhaustive()
+    }
+}
+
 type PreviewFn = Arc<dyn Fn(&Path, &str, &PreviewSettings) -> Option<Preview> + Send + Sync>;
 
 impl Previewer {
@@ -751,6 +757,12 @@ pub struct PreviewOptions {
     pub(crate) remembered: Option<Remembered>,
     pub(crate) max_lines: Option<usize>,
     pub(crate) binary: BinaryPreview,
+}
+
+impl std::fmt::Debug for PreviewOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PreviewOptions").finish_non_exhaustive()
+    }
 }
 
 impl PreviewOptions {

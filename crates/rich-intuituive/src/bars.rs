@@ -57,6 +57,12 @@ pub struct StatusSegment {
     click: Option<OnClick>,
 }
 
+impl std::fmt::Debug for StatusSegment {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StatusSegment").finish_non_exhaustive()
+    }
+}
+
 /// A [`status_bar`] segment showing console `markup`, which may read
 /// signals; with no [`style`](StatusSegment::style) it is plain text, with
 /// no cap round it. Pad it yourself: `seg(|| " NOR ".into())`.

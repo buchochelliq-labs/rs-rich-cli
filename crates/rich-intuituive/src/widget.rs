@@ -377,6 +377,12 @@ pub struct MeasureCx<'a> {
     pub(crate) console: &'a Console,
 }
 
+impl<'a> std::fmt::Debug for MeasureCx<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MeasureCx").finish_non_exhaustive()
+    }
+}
+
 impl MeasureCx<'_> {
     /// The console the app renders with: its width, styles and theme.
     pub fn console(&self) -> &Console {
@@ -715,6 +721,12 @@ pub struct DrawCx<'a> {
     pub(crate) disabled: bool,
 }
 
+impl<'a> std::fmt::Debug for DrawCx<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DrawCx").finish_non_exhaustive()
+    }
+}
+
 impl DrawCx<'_> {
     /// The app's clock: the time since it started, as its loop (or a test's
     /// [`Driver::update`](crate::Driver::update) and
@@ -897,6 +909,12 @@ pub struct ScrollCx {
     pub(crate) focused: Option<(NodeId, Rect)>,
 }
 
+impl std::fmt::Debug for ScrollCx {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ScrollCx").finish_non_exhaustive()
+    }
+}
+
 impl ScrollCx {
     /// The content's width and height: as far as its children reach.
     pub fn content(&self) -> (u16, u16) {
@@ -921,6 +939,12 @@ pub struct EventCx<'a> {
     pub(crate) focused: bool,
     pub(crate) redraw: bool,
     pub(crate) capture: Option<bool>,
+}
+
+impl<'a> std::fmt::Debug for EventCx<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EventCx").finish_non_exhaustive()
+    }
 }
 
 impl EventCx<'_> {
@@ -974,6 +998,12 @@ pub struct Canvas<'a> {
     pub(crate) screen: &'a mut Screen,
     pub(crate) rect: Rect,
     pub(crate) written: &'a mut Vec<Rect>,
+}
+
+impl<'a> std::fmt::Debug for Canvas<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Canvas").finish_non_exhaustive()
+    }
 }
 
 impl Canvas<'_> {

@@ -50,6 +50,12 @@ pub struct Frecency {
     store: FrecencyStore,
 }
 
+impl std::fmt::Debug for Frecency {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Frecency").finish_non_exhaustive()
+    }
+}
+
 /// The user's frecency store: `frecency.tsv` in intuiTUIve's state
 /// directory ([`frecency_dir`]), read now; for the session only where there
 /// is none. Call it while the app is built.

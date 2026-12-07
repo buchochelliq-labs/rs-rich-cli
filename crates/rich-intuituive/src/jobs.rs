@@ -190,6 +190,12 @@ pub struct Jobs<P: 'static> {
     next: Signal<u64>,
 }
 
+impl<P: 'static> std::fmt::Debug for Jobs<P> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Jobs").field(&self.jobs).finish()
+    }
+}
+
 impl<P> Clone for Jobs<P> {
     fn clone(&self) -> Self {
         *self

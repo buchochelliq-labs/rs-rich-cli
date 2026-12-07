@@ -104,6 +104,12 @@ pub struct MarkdownViewer {
     on_link: OnLink,
 }
 
+impl std::fmt::Debug for MarkdownViewer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MarkdownViewer").finish_non_exhaustive()
+    }
+}
+
 /// A [`MarkdownViewer`] whose documents `load` reads: given a location (a
 /// path relative to the documents' root, as links name them, without its
 /// `#anchor`), the text, or an error, which the viewer shows in place of

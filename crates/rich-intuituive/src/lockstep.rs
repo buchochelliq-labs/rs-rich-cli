@@ -85,6 +85,12 @@ pub struct Steps<T> {
     shared: Arc<Shared<T>>,
 }
 
+impl<T> std::fmt::Debug for Steps<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Steps").finish_non_exhaustive()
+    }
+}
+
 impl<T> Steps<T> {
     /// Block until the app gives ticks, and return how many: the ticks
     /// handed over before this call are counted as done, and the app's

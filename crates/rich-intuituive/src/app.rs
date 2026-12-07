@@ -113,6 +113,14 @@ pub struct Ctx {
     dismiss_toasts: bool,
 }
 
+impl std::fmt::Debug for Ctx {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Ctx")
+            .field("quit", &self.quit)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The user's editor: `$VISUAL` (a program and its arguments), else
 /// `$EDITOR`, else `vi` (Notepad on Windows).
 fn editor_command() -> std::process::Command {
@@ -2773,6 +2781,14 @@ pub struct App {
     repeating_key: bool,
     /// Bindings repeating under the app's control ([`Node::repeat`]).
     repeats: Vec<Repeat>,
+}
+
+impl std::fmt::Debug for App {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("App")
+            .field("screens", &self.layers.len())
+            .finish_non_exhaustive()
+    }
 }
 
 /// A key held down: as a [plain key](plain_key), when it was last pressed
@@ -7905,6 +7921,15 @@ pub struct Driver {
     damage_log: std::collections::VecDeque<(u64, Vec<Rect>)>,
 }
 
+impl std::fmt::Debug for Driver {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Driver")
+            .field("app", &self.app)
+            .field("rows", &self.rows)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Final terminal output and the graphics resources it retires. Keep this
 /// value until the output has been written successfully, in order.
 #[must_use]
@@ -7912,6 +7937,12 @@ pub struct FinishOutput {
     output: String,
     written: usize,
     graphics: Option<std::sync::Arc<dyn rich_ext::frame::PlacementSource>>,
+}
+
+impl std::fmt::Debug for FinishOutput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FinishOutput").finish_non_exhaustive()
+    }
 }
 
 impl FinishOutput {

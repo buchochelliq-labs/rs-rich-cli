@@ -348,6 +348,15 @@ pub struct Node {
     unmount: Vec<Unmount>,
 }
 
+impl std::fmt::Debug for Node {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Node")
+            .field("id", &self.id)
+            .field("size", &self.size)
+            .finish_non_exhaustive()
+    }
+}
+
 /// An [`on_unmount`](Node::on_unmount) handler, run when its node is
 /// dropped: when it leaves the tree.
 struct Unmount(Option<Box<dyn FnOnce()>>);

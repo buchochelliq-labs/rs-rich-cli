@@ -953,6 +953,12 @@ pub struct LazyTree {
     generation: Signal<u64>,
 }
 
+impl std::fmt::Debug for LazyTree {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LazyTree").finish_non_exhaustive()
+    }
+}
+
 impl LazyTree {
     /// A handle with nothing loaded. Call it while the app is built.
     pub fn new() -> LazyTree {

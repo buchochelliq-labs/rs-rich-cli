@@ -171,6 +171,29 @@
 //! a node that keeps writing what it reads from redrawing itself; and the
 //! inspector's trace. Tests count on the screen, not on redraws.
 //!
+//! # Threads
+//!
+//! - **The app's thread** holds the tree and what builds it: [`App`],
+//!   [`Ctx`], [`Driver`], [`Node`], the drawing and event contexts, and the
+//!   option structs that hold closures ([`widgets::TableOptions`],
+//!   [`PromptOptions`], …). They are neither `Send` nor `Sync`.
+//! - **Handles are `Send + Sync`**: [`Signal`], [`Memo`], [`Resource`],
+//!   [`Task`], [`Notifier`], [`log::Log`], [`Jobs`], [`Feed`] and
+//!   [`FeedTeller`] may travel inside a [`Proxy`] closure; used on any
+//!   other thread than their app's they panic (above). [`Proxy`] is the
+//!   way in: [`Proxy::run`] runs a closure on the app's thread.
+//! - **Values** ([`Theme`], [`EditorTheme`], [`Stylesheet`], [`Lockstep`])
+//!   are `Send + Sync`: parse a stylesheet on a worker, or keep one in a
+//!   static.
+//! - **Worker plumbing** ([`spawn`] and its kin, [`latest`], [`jobs`](fn@jobs),
+//!   [`stepped_worker`], [`Proxy::run`]) takes `FnOnce + Send + 'static`,
+//!   and what a worker holds ([`Latest`], [`Play`],
+//!   [`finder::ItemFeed`], [`finder::FuzzySource`]) is `Send`, moved to it
+//!   rather than shared.
+//!
+//! `tests/auto_traits.rs` pins the table: a type that loses or gains
+//! `Send` or `Sync` fails it.
+//!
 //! # Environment
 //!
 //! The names and the values listed hold for 1.x; new values may be added;
@@ -255,6 +278,7 @@
 //! hosted in a [`component`] node follows rs-rich-interact's own
 //! accessibility promises.
 
+#![warn(missing_debug_implementations)]
 // A builder method that returns `Self` is `#[must_use]`: dropping its
 // result drops the value (CONTRIBUTING.md, "API conventions").
 #![warn(clippy::return_self_not_must_use)]

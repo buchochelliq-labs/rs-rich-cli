@@ -107,6 +107,12 @@ pub struct Miller<S: MillerSource> {
     overlay: Signal<Option<Overlay<S::Key>>>,
 }
 
+impl<S: MillerSource> std::fmt::Debug for Miller<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Miller").finish_non_exhaustive()
+    }
+}
+
 /// What a [`Miller::overlay`] lists at a level: each item's name, and the
 /// level it opens (`None`, a leaf).
 #[derive(Clone, PartialEq)]
@@ -914,6 +920,12 @@ pub struct MillerOptions {
     current: Option<Hook>,
     parent: Option<Hook>,
     preview: Option<Hook>,
+}
+
+impl std::fmt::Debug for MillerOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MillerOptions").finish_non_exhaustive()
+    }
 }
 
 impl MillerOptions {

@@ -52,6 +52,12 @@ pub struct Mode {
     cancel: Option<OnCancel>,
 }
 
+impl std::fmt::Debug for Mode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Mode").finish_non_exhaustive()
+    }
+}
+
 impl Mode {
     /// A mode whose line starts with `prefix` (`":"`, `"/"`, or `""`).
     pub fn new(prefix: impl Into<String>) -> Mode {
@@ -161,6 +167,12 @@ pub struct CommandLine {
     id: Signal<Option<NodeId>>,
     /// Where the focus was when it opened, to give it back.
     before: Signal<Option<NodeId>>,
+}
+
+impl std::fmt::Debug for CommandLine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CommandLine").finish_non_exhaustive()
+    }
 }
 
 impl Default for CommandLine {

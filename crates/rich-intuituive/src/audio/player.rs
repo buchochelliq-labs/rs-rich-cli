@@ -137,6 +137,12 @@ pub struct Player {
     output: Signal<Option<super::Output>>,
 }
 
+impl std::fmt::Debug for Player {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Player").finish_non_exhaustive()
+    }
+}
+
 /// A [`Player`] with no tracks, as `options` says. Call it while the app
 /// is built.
 ///

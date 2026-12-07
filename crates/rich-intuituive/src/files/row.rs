@@ -230,6 +230,12 @@ pub struct FileListOptions {
     pub(crate) caps: Option<(String, String)>,
 }
 
+impl std::fmt::Debug for FileListOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FileListOptions").finish_non_exhaustive()
+    }
+}
+
 impl FileListOptions {
     /// Plain text, no line mode, no markers; the list takes the focus.
     pub fn new() -> FileListOptions {

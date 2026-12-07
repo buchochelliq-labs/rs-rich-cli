@@ -95,6 +95,12 @@ pub struct Frame {
 #[must_use = "builder methods return a new value; it does nothing until it is used"]
 pub struct Fx(Rc<Kind>);
 
+impl std::fmt::Debug for Fx {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Fx").finish_non_exhaustive()
+    }
+}
+
 enum Kind {
     /// What it does at each moment, over `length` seconds (`None`:
     /// endless).

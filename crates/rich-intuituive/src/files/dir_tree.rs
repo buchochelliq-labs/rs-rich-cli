@@ -22,6 +22,12 @@ pub struct DirTreeView {
     selected: Signal<Option<String>>,
 }
 
+impl std::fmt::Debug for DirTreeView {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DirTreeView").finish_non_exhaustive()
+    }
+}
+
 /// A tree of the directory `root`, as Textual's `DirectoryTree`: `root`
 /// is its one item, and a folder's entries are read when it is first
 /// opened, on a worker thread (`loading…` until then), folders first, then

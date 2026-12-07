@@ -355,6 +355,12 @@ impl Fetched<'_> {
 #[derive(Clone, Default)]
 pub struct RowRects(Rc<RefCell<Vec<(usize, Rect)>>>);
 
+impl std::fmt::Debug for RowRects {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RowRects").finish_non_exhaustive()
+    }
+}
+
 impl RowRects {
     /// A handle with no rows yet.
     pub fn new() -> RowRects {

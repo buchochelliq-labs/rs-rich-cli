@@ -238,6 +238,12 @@ pub struct Stream {
     cancelled: Arc<AtomicBool>,
 }
 
+impl std::fmt::Debug for Stream {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Stream").finish_non_exhaustive()
+    }
+}
+
 impl Stream {
     /// The proxy to the app: [`run`](crate::Proxy::run) a closure on the
     /// app's thread with each result.
@@ -334,6 +340,12 @@ pub struct Resource<T: 'static> {
     /// How long the last value stays while the next loads
     /// ([`stale_after`](Resource::stale_after)).
     stale: Signal<Option<Duration>>,
+}
+
+impl<T: 'static> std::fmt::Debug for Resource<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Resource").field(&self.state).finish()
+    }
 }
 
 impl<T> Clone for Resource<T> {
@@ -542,6 +554,12 @@ pub struct Latest<T> {
     due: Cell<Option<Duration>>,
 }
 
+impl<T> std::fmt::Debug for Latest<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Latest").finish_non_exhaustive()
+    }
+}
+
 /// Marks the app gone if the delivery it rides with is dropped unrun.
 struct Delivery {
     /// `None` once it ran.
@@ -737,6 +755,12 @@ impl<T: Send + 'static> Latest<T> {
 #[derive(Clone)]
 pub struct Notifier {
     clock: Arc<ThreadClock>,
+}
+
+impl std::fmt::Debug for Notifier {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Notifier").finish_non_exhaustive()
+    }
 }
 
 impl Notifier {

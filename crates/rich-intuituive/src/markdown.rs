@@ -659,6 +659,12 @@ pub struct MarkdownStream {
     pending: Arc<Mutex<(String, bool)>>,
 }
 
+impl std::fmt::Debug for MarkdownStream {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MarkdownStream").finish_non_exhaustive()
+    }
+}
+
 impl MarkdownStream {
     /// A stream into `doc`, made on the app's thread.
     pub fn new(doc: Signal<String>) -> MarkdownStream {

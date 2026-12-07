@@ -19,6 +19,12 @@ pub struct History<T: 'static> {
     state: Signal<Past<T>>,
 }
 
+impl<T: 'static> std::fmt::Debug for History<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("History").field(&self.state).finish()
+    }
+}
+
 impl<T> Clone for History<T> {
     fn clone(&self) -> Self {
         *self

@@ -277,6 +277,12 @@ pub struct FrecencyStore {
     limits: Signal<Limits>,
 }
 
+impl std::fmt::Debug for FrecencyStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FrecencyStore").finish_non_exhaustive()
+    }
+}
+
 /// A frecency store kept in `file` (made on the first visit), read now.
 ///
 /// ```

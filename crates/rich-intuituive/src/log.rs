@@ -469,6 +469,12 @@ pub struct Log {
     pub(crate) data: Signal<LogData>,
 }
 
+impl std::fmt::Debug for Log {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Log").field(&self.data).finish()
+    }
+}
+
 impl Log {
     /// A log keeping the last `capacity` lines (its scrollback). Call it
     /// while the app is being built (it makes a signal).
