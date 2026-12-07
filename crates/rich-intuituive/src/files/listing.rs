@@ -226,16 +226,47 @@ impl Sort {
 
 /// The entries of `dir`, sorted by `sort`, with the ones whose name starts
 /// with a dot only if `hidden`. Entries that vanish while it reads are
-/// left out.
+/// left out. At most [`MAX_DIR_ENTRIES`] are read (see [`read_dir_up_to`]).
 pub fn read_dir(dir: &Path, hidden: bool, sort: Sort) -> std::io::Result<Vec<Entry>> {
-    let mut entries: Vec<Entry> = std::fs::read_dir(dir)?
+    read_dir_up_to(dir, hidden, sort, MAX_DIR_ENTRIES).map(|listed| listed.entries)
+}
+
+/// The most entries of a directory [`read_dir`] reads, and a
+/// [`DirModel`](crate::files::DirModel) lists unless its `limit` says
+/// otherwise (100,000): each is a file's metadata read, and a row kept.
+pub const MAX_DIR_ENTRIES: usize = 100_000;
+
+/// Entries of a directory, and how many more it holds: [`read_dir_up_to`].
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DirListing {
+    /// The entries read, sorted.
+    pub entries: Vec<Entry>,
+    /// How many more there are (counted, not read): 0 when all are there.
+    pub more: usize,
+}
+
+/// [`read_dir`], reading at most `max` entries (the first the system
+/// gives, then sorted): the others are counted, by name only, as
+/// [`DirListing::more`].
+pub fn read_dir_up_to(
+    dir: &Path,
+    hidden: bool,
+    sort: Sort,
+    max: usize,
+) -> std::io::Result<DirListing> {
+    let mut names = std::fs::read_dir(dir)?
         .filter_map(Result::ok)
         .map(|e| e.file_name())
-        .filter(|name| hidden || !name.as_encoded_bytes().starts_with(b"."))
+        .filter(|name| hidden || !name.as_encoded_bytes().starts_with(b"."));
+    let mut entries: Vec<Entry> = names
+        .by_ref()
+        .take(max)
         .map(|name| Entry::read(dir, name))
         .collect();
+    let more = names.count();
     sort_entries(&mut entries, sort);
-    Ok(entries)
+    Ok(DirListing { entries, more })
 }
 
 /// Sort `entries` by `sort`; ties go by name.

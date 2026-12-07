@@ -23,8 +23,9 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::marker::PhantomData;
 use std::panic::Location;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, mpsc};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, mpsc};
+use std::thread::ThreadId;
 
 use crate::app::Ctx;
 use crate::clock::Instant;
@@ -156,9 +157,40 @@ pub(crate) struct Runtime {
 }
 
 thread_local! {
-    static RUNTIMES: RefCell<Vec<Option<Rc<Runtime>>>> = const { RefCell::new(Vec::new()) };
+    /// The runtimes of this thread's apps, by id.
+    static RUNTIMES: RefCell<Vec<Rc<Runtime>>> = const { RefCell::new(Vec::new()) };
     /// The runtime `signal()` and `memo()` create in.
     static CURRENT: RefCell<Vec<Rc<Runtime>>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The next runtime's id: process-wide, so a handle from one thread's app
+/// never names another thread's.
+static NEXT_RUNTIME: AtomicU32 = AtomicU32::new(0);
+
+/// Every live runtime's id and the thread it lives on, so a handle read on
+/// the wrong thread panics with a message that says so. Only read when a
+/// handle's runtime is not on the reading thread.
+static LIVE: Mutex<Vec<(u32, ThreadId)>> = Mutex::new(Vec::new());
+
+/// The panic of a handle whose runtime `id` is not on this thread.
+#[cold]
+#[track_caller]
+fn missing_runtime(id: u32) -> ! {
+    let owner = LIVE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .find(|(live, _)| *live == id)
+        .map(|(_, thread)| *thread);
+    match owner {
+        Some(thread) => panic!(
+            "a signal or memo of an app on thread {thread:?} was used on thread {:?}: \
+             signals are read and written on their app's thread only (send a closure \
+             there with a Proxy)",
+            std::thread::current().id()
+        ),
+        None => panic!("a signal or memo used after its app was dropped"),
+    }
 }
 
 impl Runtime {
@@ -175,10 +207,15 @@ impl Runtime {
 
     pub(crate) fn new() -> Rc<Runtime> {
         let (outbox, inbox) = mpsc::channel();
+        let id = NEXT_RUNTIME.fetch_add(1, Ordering::Relaxed);
+        assert!(id != u32::MAX, "too many apps in one process");
+        LIVE.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push((id, std::thread::current().id()));
         RUNTIMES.with(|all| {
             let mut all = all.borrow_mut();
             let runtime = Rc::new(Runtime {
-                id: all.len() as u32,
+                id,
                 values: RefCell::new(Vec::new()),
                 graph: RefCell::new(Graph::default()),
                 inbox,
@@ -217,23 +254,21 @@ impl Runtime {
             // Metrics may first be read while another signal is borrowed.
             // Allocate the slot before any observer or drawing callback runs.
             runtime.cell_pixels();
-            all.push(Some(runtime.clone()));
+            all.push(runtime.clone());
             runtime
         })
     }
 
+    /// Runtime `id`; a panic that says why when it is not on this thread
+    /// (another thread's, or its app was dropped).
+    #[track_caller]
     fn get(id: u32) -> Rc<Runtime> {
-        RUNTIMES.with(|all| {
-            all.borrow()
-                .get(id as usize)
-                .and_then(Clone::clone)
-                .expect("a signal used after its app was dropped")
-        })
+        Runtime::try_get(id).unwrap_or_else(|| missing_runtime(id))
     }
 
-    /// Runtime `id`, if its app is still there.
+    /// Runtime `id`, if its app is still there and on this thread.
     pub(crate) fn try_get(id: u32) -> Option<Rc<Runtime>> {
-        RUNTIMES.with(|all| all.borrow().get(id as usize).and_then(Clone::clone))
+        RUNTIMES.with(|all| all.borrow().iter().find(|r| r.id == id).cloned())
     }
 
     pub(crate) fn current() -> Rc<Runtime> {
@@ -329,11 +364,10 @@ impl Runtime {
     /// Drop the runtime from the registry (the app is finished).
     pub(crate) fn close(&self) {
         self.clock.close();
-        RUNTIMES.with(|all| {
-            if let Some(slot) = all.borrow_mut().get_mut(self.id as usize) {
-                *slot = None;
-            }
-        });
+        RUNTIMES.with(|all| all.borrow_mut().retain(|r| r.id != self.id));
+        LIVE.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|(id, _)| *id != self.id);
     }
 
     fn insert(&self, value: Box<dyn Any>, site: Option<&'static Location<'static>>) -> usize {
@@ -697,6 +731,12 @@ impl Runtime {
 /// A signal is a handle; its value lives on the app's thread. A handle may
 /// travel to another thread inside a [`Proxy`] closure, which runs back on
 /// the app's thread. Read or write it there, never on the other thread.
+///
+/// # Panics
+/// Reading or writing a handle on a thread other than its app's panics,
+/// with a message that names both threads, even when that thread runs an
+/// app of its own: handles of different apps never name the same value.
+/// So does using a handle after its app was dropped.
 pub struct Signal<T> {
     runtime: u32,
     slot: usize,
@@ -874,6 +914,9 @@ struct Updating;
 
 /// A value derived from signals (or other memos), recomputed when they
 /// change. Readers update only when the result is different.
+///
+/// Like a [`Signal`], a memo is read on its app's thread only: a read
+/// elsewhere panics with a message that says so.
 pub struct Memo<T> {
     inner: Signal<T>,
 }
@@ -1215,6 +1258,11 @@ impl<T: Clone + 'static> Memo<T> {
 
 /// A handle another thread can use to change the app's state: the closure
 /// runs on the app's thread, between frames, where it may write signals.
+///
+/// This is the one way to reach signals from another thread: a
+/// [`Signal`] or [`Memo`] handle may be moved into the closure, and is
+/// read or written when it runs, never on the sending thread (where a read
+/// panics).
 ///
 /// ```no_run
 /// # use intuituive::prelude::*;

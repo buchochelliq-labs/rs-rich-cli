@@ -26,7 +26,7 @@
 //!
 //! The commands are the core's: [`editor`] is `$EDITOR` (else `vi`,
 //! Notepad on Windows), [`system_opener`] `$OPENER` (else `xdg-open`,
-//! `open` on macOS, `cmd /C start` on Windows). A [`Launch::Shell`] command runs as Yazi's do, in
+//! `open` on macOS, `explorer` on Windows). A [`Launch::Shell`] command runs as Yazi's do, in
 //! `sh -c` with the files as `"$@"` (`cmd /C` with `%*` on Windows).
 
 use std::path::{Path, PathBuf};
@@ -126,17 +126,16 @@ impl Opener {
     }
 }
 
-/// `run` in the platform's shell with `paths` as its arguments.
+/// `run` in the platform's shell with `paths` as its arguments: on Windows
+/// `%*` (and `%1`…) replaced by them, quoted for `cmd` as
+/// [`shell_command`](super::shell_command) does.
 fn shell(run: &str, paths: &[PathBuf]) -> Command {
-    if cfg!(windows) {
-        let quoted: Vec<String> = paths
-            .iter()
-            .map(|p| format!("\"{}\"", p.display()))
-            .collect();
-        let mut command = Command::new("cmd");
-        command.arg("/C").arg(run.replace("%*", &quoted.join(" ")));
-        command
-    } else {
+    #[cfg(windows)]
+    {
+        super::shell::cmd_command(&super::shell::cmd_line(run, None, paths))
+    }
+    #[cfg(not(windows))]
+    {
         let mut command = Command::new("sh");
         // `$0` is the command's name; the files are `$1…`, `"$@"`.
         command.arg("-c").arg(run).arg("sh").args(paths);

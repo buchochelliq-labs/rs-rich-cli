@@ -51,6 +51,7 @@ use crate::sizing::Size;
 use crate::widget::{Used, WidgetEvent};
 
 mod keymap;
+pub(crate) use keymap::parse_keys_file;
 
 /// The theme style a pop-up's title is drawn in: the palette's, the
 /// help's, a modal's or pop-up's panel, a [confirm](Ctx::confirm) dialog's.
@@ -772,7 +773,10 @@ impl Ctx {
     /// `vi`; Notepad on Windows): it goes in a temporary file, the editor
     /// gets the terminal on it as with [`handoff_then`](Self::handoff_then),
     /// and `done` gets the file's text once the editor ends (or why it
-    /// could not run), back on the app's thread. The file is removed. A
+    /// could not run), back on the app's thread. The file is removed (and
+    /// on SIGTERM, SIGHUP or SIGQUIT). It is made new in a directory of
+    /// this process's own, under the system's temporary directory, with a
+    /// name no one can guess and, on Unix, only the user's permissions. A
     /// commit message, a note, a list of names to rename, a command to
     /// change before it runs (Bubble Tea's `tea.ExecProcess`).
     ///
@@ -819,12 +823,25 @@ impl Ctx {
         use std::sync::atomic::{AtomicUsize, Ordering};
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let n = NEXT.fetch_add(1, Ordering::SeqCst);
-        let extension = extension.trim_start_matches('.');
-        let file = std::env::temp_dir().join(format!(
-            "intuituive-edit-{}-{n}.{extension}",
-            std::process::id()
-        ));
-        if let Err(error) = std::fs::write(&file, text) {
+        // The extension is a name's end, never a path.
+        let extension: String = extension
+            .trim_start_matches('.')
+            .chars()
+            .filter(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.'))
+            .collect();
+        // In this process's private temporary directory, made new.
+        let file = match crate::temp::dir() {
+            Ok(dir) => dir.join(format!("edit-{n}.{extension}")),
+            Err(error) => return done(Err(error), self),
+        };
+        let written = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&file)
+            .and_then(|mut out| io::Write::write_all(&mut out, text.as_bytes()));
+        if let Err(error) = written {
+            let _ = std::fs::remove_file(&file);
+            crate::temp::tidy();
             return done(Err(error), self);
         }
         let mut editor = editor_command();
@@ -832,6 +849,7 @@ impl Ctx {
         self.handoff_then(editor, move |ended, cx| {
             let edited = ended.and_then(|_| std::fs::read_to_string(&file));
             let _ = std::fs::remove_file(&file);
+            crate::temp::tidy();
             done(edited, cx);
         });
     }
@@ -1916,6 +1934,11 @@ struct TimerData {
     /// A [`fixed_step`]'s most ticks for one call; `None`, all that are due.
     max_catch_up: Option<u64>,
 }
+
+/// The Kitty graphics protocol's "delete every placement and free its
+/// image", quietly: what a session writes if the app ends without
+/// releasing its images (a panic, a signal).
+const KITTY_DELETE_ALL: &str = "\x1b_Ga=d,d=A,q=2\x1b\\";
 
 /// The shortest period: a zero one would never move the timer on (and
 /// spin the loop).
@@ -3069,7 +3092,9 @@ impl App {
     /// Style and lay out the app's nodes with a stylesheet: a CSS subset
     /// (see [`Stylesheet`](crate::Stylesheet)). Builders in code win over
     /// it, as an inline style beats CSS. A sheet that does not parse is
-    /// reported in a toast, and the app runs without it.
+    /// reported in a toast, and the app runs without it; what a sheet
+    /// skipped ([`Stylesheet::warnings`](crate::Stylesheet::warnings)) is
+    /// reported in a toast too, and the rest applies.
     ///
     /// ```
     /// use intuituive::prelude::*;
@@ -3085,6 +3110,7 @@ impl App {
     pub fn stylesheet(mut self, css: &str) -> App {
         match crate::Stylesheet::parse(css) {
             Ok(sheet) => {
+                self.sheet_warnings(&sheet);
                 self.sheet = Some(SheetSource::new(sheet, None));
             }
             Err(error) => self.sheet_error(&error.to_string()),
@@ -3114,6 +3140,24 @@ impl App {
     /// Say in a toast that the stylesheet does not parse.
     fn sheet_error(&mut self, error: &str) {
         let markup = format!("[bad]stylesheet:[/] {}", rich::markup::escape(error));
+        self.push_toast(Note::plain(markup), self.now + Duration::from_secs(6));
+    }
+
+    /// Say in a toast what a stylesheet skipped, if anything: the first
+    /// warning, and how many more.
+    fn sheet_warnings(&mut self, sheet: &crate::Stylesheet) {
+        let Some(first) = sheet.warnings().first() else {
+            return;
+        };
+        let more = match sheet.warnings().len() - 1 {
+            0 => String::new(),
+            1 => " (and 1 more)".to_string(),
+            n => format!(" (and {n} more)"),
+        };
+        let markup = format!(
+            "[warn]stylesheet:[/] {}{more}",
+            rich::markup::escape(&first.to_string())
+        );
         self.push_toast(Note::plain(markup), self.now + Duration::from_secs(6));
     }
 
@@ -3272,6 +3316,7 @@ impl App {
             Ok((sheet, text)) => {
                 file.good = Some(text);
                 file.error = None;
+                self.sheet_warnings(&sheet);
                 let source = self.sheet.as_mut().expect("a stylesheet");
                 source.sheet = sheet;
                 source.generation = sheet_generation();
@@ -3939,6 +3984,11 @@ impl App {
     }
 
     /// Run in a terminal session on `backend`; what the app ended with.
+    ///
+    /// The terminal is given back on every way out as rs-rich-interact's
+    /// session promises (raw mode, the alternate screen, the mouse, the
+    /// caret's shape, …); an app with [graphics](Self::graphics) also has
+    /// its Kitty images deleted then.
     fn run_terminal(self, backend: BackendKind) -> io::Result<Option<Box<dyn std::any::Any>>> {
         let mut session = Session::start(self.session_options(backend))?;
         if self.linear {
@@ -3947,7 +3997,20 @@ impl App {
         }
         let mut app = self;
         app.text_frames = false;
+        // Images placed with the Kitty protocol stay on the terminal after
+        // the app unless deleted: on a panic or a terminating signal, the
+        // session deletes them as it gives the terminal back. Sixel and
+        // iTerm2 images are cells, which the alternate screen takes away.
+        let graphics = app.graphics.is_some();
+        if graphics {
+            rich_interact::set_restore_sequence(KITTY_DELETE_ALL);
+        }
         let ended = app.run_loop(&mut session, false);
+        // A finish that ran released them itself (or kept an inline
+        // frame's on purpose).
+        if graphics {
+            rich_interact::set_restore_sequence("");
+        }
         // Lines printed above a full-screen app go to the terminal once it
         // is back.
         drop(session);
@@ -9213,6 +9276,14 @@ impl Driver {
         if self.app.caret_shape.take().is_some() {
             out.push_str(rich_interact::caret::RESET);
         }
+        // The session deletes Kitty images on its way out (the restore
+        // sequence `run` registers): released here too, so the source and
+        // the last frame's placements forget them, and the first frame
+        // back uploads and places them again.
+        if let Some(source) = &self.app.graphics {
+            out.push_str(&source.release(&[]));
+            self.app.placements.clear();
+        }
         self.painter.invalidate();
         self.first = true;
         self.started = false;
@@ -9919,6 +9990,8 @@ mod tests {
     #[cfg(feature = "art")]
     struct TransitionBackend {
         inner: rich_interact::headless::Headless,
+        /// The cell size once the terminal is back.
+        after: (u16, u16),
     }
     #[cfg(feature = "art")]
     impl rich_interact::Backend for TransitionBackend {
@@ -9938,7 +10011,7 @@ mod tests {
             self.inner.elapsed()
         }
         fn handoff(&mut self, _: &mut std::process::Command) -> std::io::Result<Option<i32>> {
-            self.inner.set_cell_pixels(Some((12, 24)));
+            self.inner.set_cell_pixels(Some(self.after));
             Ok(Some(0))
         }
         fn alternate_screen(&self) -> bool {
@@ -9948,7 +10021,7 @@ mod tests {
             true
         }
         fn suspend(&mut self) -> std::io::Result<()> {
-            self.inner.set_cell_pixels(Some((12, 24)));
+            self.inner.set_cell_pixels(Some(self.after));
             Ok(())
         }
     }
@@ -9986,7 +10059,11 @@ mod tests {
         let mut inner = Headless::new(script, 4, 2);
         inner.set_cell_pixels(Some((8, 16)));
         let record = inner.record();
-        app.run_on(&mut TransitionBackend { inner }).unwrap();
+        app.run_on(&mut TransitionBackend {
+            inner,
+            after: (12, 24),
+        })
+        .unwrap();
         let out = record.borrow().output();
         (out, callback.get())
     }
@@ -10000,6 +10077,42 @@ mod tests {
             out.contains("s=48,v=48"),
             "missing resized upload during wait"
         );
+    }
+
+    /// The session deletes Kitty images on a suspend, so the picture is
+    /// uploaded again on return even when the cell size is unchanged.
+    #[cfg(feature = "art")]
+    #[test]
+    fn a_suspend_uploads_the_pictures_again_on_return() {
+        use rich_interact::headless::{Headless, Script};
+        let picture = crate::Picture::from_rgba(4, 4, vec![255; 64]).unwrap();
+        let app = App::new(move || {
+            let shown = picture.clone();
+            crate::picture_of(
+                move || Some(shown.clone()),
+                crate::ImageView::new()
+                    .fit(crate::ImageFit::Stretch)
+                    .pixels(crate::Pixels::Kitty),
+            )
+            .fixed(2)
+            .on_key("q", |cx| cx.quit())
+        })
+        .graphics(crate::image_graphics());
+        let script = Script::new()
+            .keys("ctrl+z")
+            .wait(Duration::from_millis(100))
+            .keys("q");
+        let mut inner = Headless::new(script, 4, 2);
+        inner.set_cell_pixels(Some((8, 16)));
+        let record = inner.record();
+        // The same cell size after the suspend as before it.
+        app.run_on(&mut TransitionBackend {
+            inner,
+            after: (8, 16),
+        })
+        .unwrap();
+        let out = record.borrow().output();
+        assert_eq!(out.matches("s=32,v=32").count(), 2, "{out:?}");
     }
 
     #[cfg(feature = "art")]

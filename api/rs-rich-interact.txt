@@ -5256,6 +5256,7 @@ pub fn rich_interact::reorder_keymap() -> rich_interact::keymap::Keymap
 pub fn rich_interact::run<C: rich_interact::Component>(C, &rich_interact::RunOptions) -> core::result::Result<rich_interact::Outcome<<C as rich_interact::Component>::Output>, rich_interact::Error>
 pub fn rich_interact::run_with_graphics<C: rich_interact::Component>(C, &rich_interact::RunOptions, alloc::sync::Arc<dyn rich_ext::frame::graphics::PlacementSource>) -> core::result::Result<rich_interact::Outcome<<C as rich_interact::Component>::Output>, rich_interact::Error>
 pub fn rich_interact::select_keymap() -> rich_interact::keymap::Keymap
+pub fn rich_interact::set_restore_sequence(&str)
 pub fn rich_interact::synchronized_update(&str) -> alloc::string::String
 pub fn rich_interact::table_header_rows(&[alloc::vec::Vec<rich::segment::Segment>]) -> core::option::Option<usize>
 pub fn rich_interact::table_keymap() -> rich_interact::keymap::Keymap

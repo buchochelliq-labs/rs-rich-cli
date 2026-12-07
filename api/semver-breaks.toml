@@ -1714,3 +1714,27 @@ version = "0.1.0"
 lint = "trait_missing"
 items = ["trait intuituive::MillerSource", "trait intuituive::Widget", "trait intuituive::jobs::JobOutcome", "trait intuituive::jobs::JobProgress", "trait intuituive::prelude::widget::MouseExt", "trait intuituive::prelude::widget::Widget", "trait intuituive::widgets::TableSource"]
 why = "#958 item 12: `Widget` is `widget::Widget`, `MillerSource` is `miller::MillerSource`, `JobProgress`/`JobOutcome` are at the root (`jobs` is private), `TableSource` is `source::TableSource`; the prelude's leaked `widget` module is gone"
+
+# rs-rich-intuituive 0.1.0: the API review's promises and behaviour PR (#958
+# items 4-9 and 14-18), checked against main after the structure PR.
+
+[[break]]
+crate = "rs-rich-intuituive"
+version = "0.1.0"
+lint = "struct_marked_non_exhaustive"
+items = ["struct SheetError"]
+why = "#958 item 8: `SheetError` is `#[non_exhaustive]` with `line()`, `column()` and `message()`, as it also reports a stylesheet's warnings (`Stylesheet::warnings`); rs-rich-py and the crate's tests read the accessors"
+
+[[break]]
+crate = "rs-rich-intuituive"
+version = "0.1.0"
+lint = "struct_pub_field_missing"
+items = ["field line of struct SheetError", "field column of struct SheetError", "field message of struct SheetError"]
+why = "#958 item 8: `SheetError`'s fields are private; read them with `line()`, `column()` and `message()`"
+
+[[break]]
+crate = "rs-rich-intuituive"
+version = "0.1.0"
+lint = "struct_pub_field_now_doc_hidden"
+items = ["field SheetError.line", "field SheetError.column", "field SheetError.message"]
+why = "#958 item 8: `SheetError`'s fields are private now (reported as hidden); read them with `line()`, `column()` and `message()`"

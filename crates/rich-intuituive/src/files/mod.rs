@@ -53,7 +53,8 @@
 //! - [`pick_file`]: a file picker, Miller's columns in a modal;
 //!   [`pick_files`] picks several, marked with Space or Tab.
 //! - [`path_crumb`]: a path as a header, the home directory as `~`.
-//! - [`git_status`]: `git status` per file, loaded in the background.
+//! - [`git_status`]: `git status` per file, loaded in the background
+//!   (opt-in: it runs git, which reads the repository's configuration).
 //! - The core's [`hex_view`](crate::widgets::hex_view) shows any bytes,
 //!   a file's among them, as a scrolling hex dump.
 //!
@@ -65,6 +66,34 @@
 //! owners) and `archive` (tar and zip listing and extraction; `archive`
 //! feature). The editor and the system's opener are the core's
 //! ([`crate::open`]).
+//!
+//! # Input from the disk
+//!
+//! A directory being shown is not trusted: its names, its files and what
+//! is inside them may have been made by someone else (an archive, a
+//! download, a shared drive).
+//!
+//! - Names are shown, never obeyed: controls and invisible format
+//!   characters are drawn as stand-ins, markup is escaped, and every
+//!   action uses the name on disk ([`listing::Entry::file_name`]).
+//! - Previews open regular files and directories only: a FIFO, a socket or
+//!   a device is described by its type. They read at most 256 KiB of a
+//!   file, list at most [`listing::MAX_DIR_ENTRIES`] entries of a
+//!   directory and the first 1,000 entries (or 64 MiB) of an archive.
+//! - An external previewer ([`Previewer::command`]) gets the path as one
+//!   argument (`./` before a relative one that starts with `-`); at most
+//!   [`MAX_PREVIEWER_OUTPUT`] of its output is read, and its files go in a
+//!   directory of this process's own (made new, mode 0700 on Unix),
+//!   removed when the last preview pane goes or a signal ends the process.
+//! - Shell commands ([`shell`], [`open::Launch::Shell`]) get paths as
+//!   arguments on Unix (`"$@"`), and quoted for `cmd` on Windows, where a
+//!   name's `&`, `|`, `%NAME%` and the like stay part of the name.
+//! - No component runs git unless the app calls [`git_status`].
+//! - A mount's trash ([`trash`]) lists only items whose path stays inside
+//!   the mount; a restore never replaces a file. On Windows, [`trash::send`]
+//!   refuses a drive with no Recycle Bin rather than deleting for good.
+//! - Archives (`archive`) are extracted inside their destination only,
+//!   without links, and within a size and an entry count.
 //!
 //! ```
 //! use intuituive::files::miller;
@@ -126,7 +155,8 @@ pub use model::{DirModel, dir_model, dir_model_with, git_status};
 pub use open_with::{open_with, open_with_tasks, opener_rules};
 pub use pick::{pick_file, pick_files};
 pub use preview::{
-    BinaryPreview, Preview, PreviewOptions, PreviewSettings, Previewer, load_preview, preview,
+    BinaryPreview, MAX_PREVIEWER_OUTPUT, Preview, PreviewOptions, PreviewSettings, Previewer,
+    load_preview, preview,
 };
 pub use row::{
     EntryLook, FileListOptions, Linemode, Marker, coloured_permissions, entry_markup, file_list,

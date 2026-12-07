@@ -18,11 +18,17 @@
 //!   specification says: a trashed file is never copied across devices.
 //! - Each item is `files/NAME` with `info/NAME.trashinfo` beside it, which
 //!   holds the original path (percent-encoded) and the local deletion time.
+//!   A mount's trash is written by whoever prepared the drive, so an item
+//!   whose path is absolute or climbs out of the mount, or any path with a
+//!   `..`, is not listed, and [`TrashItem::restore`] refuses such a path.
 //!   A name already in the trash gets `.2`, `.3`… after it.
 //! - On macOS and Windows, whose bins are kept by the Finder and the
 //!   shell, [`send`] hands a file to them: the Finder through `osascript`
 //!   (so it can be put back from the Finder), the Recycle Bin through
-//!   `SHFileOperationW`. [`put`], [`list`] and [`home`] return an error
+//!   `SHFileOperationW` (only on a local fixed drive: elsewhere the shell
+//!   would delete the file for good, so [`send`] refuses with
+//!   [`Unsupported`](std::io::ErrorKind::Unsupported)). [`put`], [`list`]
+//!   and [`home`] return an error
 //!   of kind [`Unsupported`](std::io::ErrorKind::Unsupported) there, as
 //!   those bins keep no `.trashinfo` this could read, rather than writing
 //!   a trash nothing else reads. [`Trash::at`] works anywhere: it is a
@@ -80,8 +86,20 @@ impl TrashItem {
     /// Put it back where it was (making its directory again if that went
     /// too), and return that path. An error of kind
     /// [`AlreadyExists`](io::ErrorKind::AlreadyExists) if something has
-    /// taken its place since.
+    /// taken its place since (on Linux, checked by the rename itself, so
+    /// nothing that appears meanwhile is replaced), and of kind
+    /// [`InvalidData`](io::ErrorKind::InvalidData) if its recorded path is
+    /// not absolute or has a `..` in it.
     pub fn restore(&self) -> io::Result<PathBuf> {
+        if !plain_absolute(&self.original) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "{} is not a plain absolute path: not restored",
+                    self.original.display()
+                ),
+            ));
+        }
         if std::fs::symlink_metadata(&self.original).is_ok() {
             return Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
@@ -91,7 +109,7 @@ impl TrashItem {
         if let Some(parent) = self.original.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        std::fs::rename(self.path(), &self.original)?;
+        rename_new(&self.path(), &self.original)?;
         std::fs::remove_file(self.info_path())?;
         Ok(self.original.clone())
     }
@@ -229,10 +247,17 @@ impl Trash {
                 let name = file.strip_suffix(".trashinfo")?.to_string();
                 let text = std::fs::read_to_string(entry.path()).ok()?;
                 let (path, deleted) = parse_info(&text)?;
+                // A mount's trash records paths under the mount: one that
+                // is absolute or climbs out is not listed (whoever made
+                // the drive wrote it), nor is any path with a `..`.
                 let original = match &self.topdir {
-                    Some(top) if path.is_relative() => top.join(path),
-                    _ => path,
+                    Some(top) if path.is_relative() && plain_relative(&path) => top.join(path),
+                    Some(_) => return None,
+                    None => path,
                 };
+                if !plain_absolute(&original) {
+                    return None;
+                }
                 Some(TrashItem {
                     trash: self.dir.clone(),
                     name,
@@ -246,8 +271,59 @@ impl Trash {
     }
 }
 
+/// Whether `path` is relative and made of plain names only (no `..`, no
+/// root, no drive).
+fn plain_relative(path: &Path) -> bool {
+    path.components().all(|part| {
+        matches!(
+            part,
+            std::path::Component::Normal(_) | std::path::Component::CurDir
+        )
+    })
+}
+
+/// Whether `path` is absolute with no `..` in it, so it names where it
+/// seems to.
+fn plain_absolute(path: &Path) -> bool {
+    path.is_absolute()
+        && !path
+            .components()
+            .any(|part| matches!(part, std::path::Component::ParentDir))
+}
+
+/// Move `from` to `to`, never replacing what is at `to`: on Linux and
+/// Apple systems the rename itself refuses (`RENAME_NOREPLACE`,
+/// `RENAME_EXCL`); elsewhere, or on a file system without the flag, `to`
+/// is checked just before the rename.
+fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
+    let exists = || {
+        io::Error::new(
+            io::ErrorKind::AlreadyExists,
+            format!("{} exists already", to.display()),
+        )
+    };
+    #[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
+    {
+        use rustix::fs::{CWD, RenameFlags, renameat_with};
+        match renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE) {
+            Ok(()) => return Ok(()),
+            Err(rustix::io::Errno::EXIST) => return Err(exists()),
+            // A file system or system without the flag: the plain rename,
+            // after the check below.
+            Err(
+                rustix::io::Errno::INVAL | rustix::io::Errno::NOSYS | rustix::io::Errno::NOTSUP,
+            ) => {}
+            Err(errno) => return Err(errno.into()),
+        }
+    }
+    if to.symlink_metadata().is_ok() {
+        return Err(exists());
+    }
+    std::fs::rename(from, to)
+}
+
 /// The `Path` and `DeletionDate` of a `.trashinfo` file.
-fn parse_info(text: &str) -> Option<(PathBuf, String)> {
+pub(crate) fn parse_info(text: &str) -> Option<(PathBuf, String)> {
     let mut lines = text.lines().map(str::trim);
     lines.by_ref().find(|l| *l == "[Trash Info]")?;
     let (mut path, mut deleted) = (None, String::new());
@@ -439,6 +515,11 @@ pub fn put(path: &Path) -> io::Result<TrashItem> {
 /// so the Finder can put it back), the Recycle Bin on Windows (through
 /// the shell's `SHFileOperationW`, silently). What a file manager's
 /// "trash" does everywhere; [`put`] also says where the item went.
+///
+/// On Windows, a file on a drive with no Recycle Bin (a network share, a
+/// removable drive) is an error of kind
+/// [`Unsupported`](io::ErrorKind::Unsupported), never deleted for good;
+/// one the bin cannot take (bigger than it) is asked about by the shell.
 pub fn send(path: &Path) -> io::Result<()> {
     let original = std::path::absolute(path)?;
     // Not found is an error before anything runs (the bins differ in
@@ -470,9 +551,13 @@ fn send_to_bin(original: &Path) -> io::Result<()> {
 #[allow(unsafe_code)]
 fn send_to_bin(original: &Path) -> io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
+    // `GetDriveTypeW`'s answer for a local fixed drive (windows-sys keeps
+    // the constant under another feature).
+    const DRIVE_FIXED: u32 = 3;
     use windows_sys::Win32::UI::Shell::{
-        FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, SHFILEOPSTRUCTW,
-        SHFileOperationW,
+        FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT,
+        FOF_WANTNUKEWARNING, SHFILEOPSTRUCTW, SHFileOperationW,
     };
     // The shell takes no `\\?\` paths.
     let shown = original.to_string_lossy();
@@ -480,13 +565,33 @@ fn send_to_bin(original: &Path) -> io::Result<()> {
         Some(rest) if !rest.starts_with("UNC") => PathBuf::from(rest),
         _ => original.to_path_buf(),
     };
+    // Only a local fixed drive has a Recycle Bin: on a share, a removable
+    // drive or a RAM disk, the shell would delete the file for good.
+    let Some(root) = bin_root(&plain.to_string_lossy()) else {
+        return Err(no_bin(original));
+    };
+    let wide_root: Vec<u16> = std::ffi::OsStr::new(&root)
+        .encode_wide()
+        .chain(Some(0))
+        .collect();
+    // SAFETY: `wide_root` is a NUL-ended UTF-16 string that outlives the
+    // call, which only reads it.
+    if unsafe { GetDriveTypeW(wide_root.as_ptr()) } != DRIVE_FIXED {
+        return Err(no_bin(original));
+    }
     let from = nul_list([plain.as_os_str().encode_wide().collect()]);
     let mut op = SHFILEOPSTRUCTW {
         hwnd: std::ptr::null_mut(),
         wFunc: FO_DELETE,
         pFrom: from.as_ptr(),
         pTo: std::ptr::null(),
-        fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT) as u16,
+        // FOF_WANTNUKEWARNING: a file the bin cannot take (too big for
+        // it) is asked about, not deleted for good without a word.
+        fFlags: (FOF_ALLOWUNDO
+            | FOF_NOCONFIRMATION
+            | FOF_WANTNUKEWARNING
+            | FOF_NOERRORUI
+            | FOF_SILENT) as u16,
         fAnyOperationsAborted: 0,
         hNameMappings: std::ptr::null_mut(),
         lpszProgressTitle: std::ptr::null(),
@@ -509,6 +614,32 @@ fn send_to_bin(original: &Path) -> io::Result<()> {
 #[cfg(not(any(unix, windows)))]
 fn send_to_bin(_original: &Path) -> io::Result<()> {
     Err(unsupported())
+}
+
+/// The drive root a path is on (`C:\`), for asking whether it has a
+/// Recycle Bin: `None` for a share (`\\server\share`, `\\?\UNC\…`), a
+/// device path or a relative one, which have none.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn bin_root(path: &str) -> Option<String> {
+    let bytes = path.as_bytes();
+    match bytes {
+        [drive, b':', b'\\' | b'/', ..] if drive.is_ascii_alphabetic() => {
+            Some(format!("{}:\\", *drive as char))
+        }
+        _ => None,
+    }
+}
+
+/// The error for a file whose volume has no Recycle Bin.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn no_bin(path: &Path) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::Unsupported,
+        format!(
+            "{} is on a drive with no Recycle Bin: not deleted",
+            path.display()
+        ),
+    )
 }
 
 /// The command that has the Finder move `original` (absolute) to the
@@ -700,5 +831,92 @@ mod tests {
         // Read only: a test must not trash into the real home.
         let trash = home().unwrap();
         assert!(trash.dir().ends_with("Trash"));
+    }
+
+    #[test]
+    fn a_mount_trash_lists_only_paths_inside_the_mount() {
+        let base =
+            std::env::temp_dir().join(format!("intuituive-trash-mount-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let top = base.join("drive");
+        let trash = Trash::of_mount(top.join(".Trash-1000"), &top);
+        let info = trash.dir().join("info");
+        std::fs::create_dir_all(&info).unwrap();
+        std::fs::create_dir_all(trash.dir().join("files")).unwrap();
+        let absolute = if cfg!(windows) { "C:/x" } else { "/etc/x" };
+        for (name, path) in [
+            ("inside", "docs/a.txt"),
+            ("climbs", "../../home/user/.profile"),
+            ("hidden", "docs/../../out"),
+            ("absolute", absolute),
+        ] {
+            std::fs::write(
+                info.join(format!("{name}.trashinfo")),
+                format!("[Trash Info]\nPath={path}\nDeletionDate=2026-01-01T00:00:00\n"),
+            )
+            .unwrap();
+            std::fs::write(trash.dir().join("files").join(name), "x").unwrap();
+        }
+        let listed: Vec<String> = trash.list().unwrap().into_iter().map(|i| i.name).collect();
+        assert_eq!(listed, ["inside"]);
+        // A home trash's path with a `..` is left out too.
+        let home = Trash::at(base.join("home-trash"));
+        std::fs::create_dir_all(home.dir().join("info")).unwrap();
+        std::fs::write(
+            home.dir().join("info/up.trashinfo"),
+            "[Trash Info]\nPath=/tmp/a/../b\nDeletionDate=2026-01-01T00:00:00\n",
+        )
+        .unwrap();
+        assert!(home.list().unwrap().is_empty());
+        // And restore refuses one made by hand.
+        let item = TrashItem {
+            trash: trash.dir().to_path_buf(),
+            name: "climbs".into(),
+            original: top.join("../outside"),
+            deleted: String::new(),
+        };
+        assert_eq!(
+            item.restore().unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+        assert!(!base.join("outside").exists());
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    #[test]
+    fn restore_never_replaces_what_took_the_place() {
+        let base =
+            std::env::temp_dir().join(format!("intuituive-trash-noreplace-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let from = base.join("from");
+        let to = base.join("to");
+        std::fs::write(&from, "trashed").unwrap();
+        std::fs::write(&to, "kept").unwrap();
+        assert_eq!(
+            rename_new(&from, &to).unwrap_err().kind(),
+            io::ErrorKind::AlreadyExists
+        );
+        assert_eq!(std::fs::read_to_string(&to).unwrap(), "kept");
+        std::fs::remove_file(&to).unwrap();
+        rename_new(&from, &to).unwrap();
+        assert_eq!(std::fs::read_to_string(&to).unwrap(), "trashed");
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    #[test]
+    fn only_a_drive_path_has_a_bin_root() {
+        assert_eq!(bin_root(r"C:\Users\a\x.txt").as_deref(), Some(r"C:\"));
+        assert_eq!(bin_root("d:/x").as_deref(), Some(r"d:\"));
+        for path in [
+            r"\\server\share\x",
+            r"\\?\UNC\server\x",
+            r"\\.\COM1",
+            "x.txt",
+            r"\x",
+        ] {
+            assert_eq!(bin_root(path), None, "{path}");
+        }
+        assert_eq!(no_bin(Path::new("x")).kind(), io::ErrorKind::Unsupported);
     }
 }

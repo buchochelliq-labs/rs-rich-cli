@@ -3616,8 +3616,8 @@ video fps=None kitty=false repeat=None audio=false
 30: Wait { pattern: Pattern::regex("┏━ checkout"), timeout: None }
 31: Sleep(1s)
 32: Screenshot("reloaded")
-33: Exec("echo '#status { colour: grey50; }' >> app.tcss")
-34: Wait { pattern: Pattern::regex("unknown property"), timeout: None }
+33: Exec("echo '#status { color: grey500; }' >> app.tcss")
+34: Wait { pattern: Pattern::regex("is not a colour"), timeout: None }
 35: Sleep(1s)
 36: Screenshot("error")
 37: Type("q")

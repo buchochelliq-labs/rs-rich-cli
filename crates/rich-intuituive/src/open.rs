@@ -30,14 +30,14 @@ fn command_from(var: &str, fallback: &str) -> Command {
 }
 
 /// The system's opener: `$OPENER` (a program and its arguments), else
-/// `xdg-open`, `open` on macOS, `cmd /C start ""` on Windows. Add the file.
+/// `xdg-open`, `open` on macOS, `explorer` on Windows. Add the file.
+///
+/// No shell reads the argument: on Windows the opener is not run through
+/// `cmd`, whose own parsing would read `&`, `|` or `%NAME%` in a link or
+/// a file name.
 pub fn system_opener() -> Command {
     if cfg!(windows) {
-        let mut command = command_from("OPENER", "cmd");
-        if std::env::var_os("OPENER").is_none() {
-            command.args(["/C", "start", ""]);
-        }
-        command
+        command_from("OPENER", "explorer")
     } else if cfg!(target_os = "macos") {
         command_from("OPENER", "open")
     } else {

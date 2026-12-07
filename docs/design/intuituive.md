@@ -259,7 +259,10 @@ The maintainer decided:
 3. **The framework in a new crate** on top of `rs-rich-interact`, so the
    component API stays stable while the framework's settles.
 4. **The scorecard is the public bar,** with the benchmark in CI as a
-   regression gate. "Better" also means **easier to learn and use**, and
+   regression gate (`tests/versus_ratatui.rs`, `tests/paint_bench.rs`).
+   It is a project commitment, not a SemVer promise (#958 item 17): a
+   regression past it is a bug fixed in a patch, and a ratatui bump in the
+   dev-dependency moves the baseline, as its pull request says. "Better" also means **easier to learn and use**, and
    **free of the architectural problems ratatui apps hit** (next section).
 
 ## The architectural problems we design out

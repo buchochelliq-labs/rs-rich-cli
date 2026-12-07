@@ -77,6 +77,15 @@ colours. Both take a `Driver`, a `Screen`, or the rows `render_with`
 returns; `intuituive::testing::assert_snapshot(path, text)` compares any
 text with any file.
 
+**What a snapshot pins.** How the built-in widgets look (glyphs, colours,
+hint text, spacing) is not promised from one minor to the next, so a
+snapshot of a built-in may need re-blessing on a minor, and that minor's
+CHANGELOG says so. What is promised (keys and keymap ids, the values an
+app ends with, the signals a widget writes, accessibility roles and
+names, layout arithmetic) is better asserted directly: a signal, a
+`quit_with` value, one row's text. Assert on the screen, never on how
+many times a node draws.
+
 **SVG snapshots and screenshots.** `assert_screen_svg!(driver, "name")`
 checks the styled rows against `tests/snapshots/name.styled.txt`, as
 `assert_screen_styled!` does, and keeps the screen's picture as

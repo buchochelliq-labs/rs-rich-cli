@@ -411,6 +411,12 @@ fn undo(active: u8, library: BackendKind) -> String {
     if active & SYNC != 0 {
         out.push_str(END_SYNCHRONIZED_UPDATE);
     }
+    // What the caller set the terminal to that the session does not know
+    // ([`set_restore_sequence`]). Never waited for: this runs in the panic
+    // hook and on the signal thread.
+    if let Ok(extra) = EXTRA_RESTORE.try_lock() {
+        out.push_str(&extra);
+    }
     if active & KITTY != 0 {
         out.push_str(POP_KITTY);
     }
@@ -424,6 +430,9 @@ fn undo(active: u8, library: BackendKind) -> String {
         out.push_str("\x1b[?2004l");
     }
     out.push_str("\x1b[?25h");
+    // The caret's shape, as its user had it (a component or an app may
+    // have set a bar or an underline).
+    out.push_str(crate::caret::RESET);
     if active & ALTERNATE != 0 {
         out.push_str("\x1b[?7h");
     }
@@ -757,6 +766,35 @@ mod signals {
             }
         }
     }
+}
+
+/// What [`set_restore_sequence`] set.
+static EXTRA_RESTORE: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+/// Bytes to write on every way out of a session, before the session's own
+/// restoration: terminal state the caller set that the session does not
+/// know about, such as image placements to delete (rs-rich-intuituive
+/// sets the Kitty graphics protocol's "delete all placements" while an
+/// app may show images). Written by [`Session::leave`], a dropped
+/// session, the panic hook, the terminating signals and a suspend, as the
+/// [restoration table](Session#what-is-restored-and-when) says. It
+/// replaces what was set before; an empty `sequence` clears it. It is
+/// process-wide, as the terminal's modes are, and stays set across
+/// sessions until cleared: a caller that puts its state back itself on a
+/// normal finish clears it first.
+///
+/// ```
+/// use rich_interact::set_restore_sequence;
+///
+/// // While images may be on the screen:
+/// set_restore_sequence("\x1b_Ga=d,d=a,q=2\x1b\\");
+/// // Once they are gone:
+/// set_restore_sequence("");
+/// ```
+pub fn set_restore_sequence(sequence: &str) {
+    let mut extra = EXTRA_RESTORE.lock().unwrap_or_else(|e| e.into_inner());
+    extra.clear();
+    extra.push_str(sequence);
 }
 
 /// What [`on_terminate`] registered.
@@ -1747,7 +1785,9 @@ impl Input {
 /// screen and autowrap, mouse reporting and SGR-Pixels, bracketed paste,
 /// the kitty keyboard flags, the cursor's visibility, a synchronized update
 /// left open) is undone on each of these ways out, each covered by a PTY
-/// test:
+/// test. So are the cursor's shape (DECSCUSR: put back to the user's with
+/// [`caret::RESET`](crate::caret::RESET), whoever set it) and what the
+/// caller asked for with [`set_restore_sequence`], written first:
 ///
 /// | way out | restored | then |
 /// |---|---|---|
@@ -1760,9 +1800,8 @@ impl Input {
 ///
 /// Not covered, because nothing can be or nothing is yet: SIGKILL and
 /// SIGSTOP; [`std::process::exit`] while a session lives (no unwinding,
-/// no hook: leave the session first); on Windows, the console's close and
-/// log-off events; and the cursor's shape (DECSCUSR), which this crate
-/// never sets but a caller may.
+/// no hook: leave the session first); and on Windows, the console's close
+/// and log-off events.
 ///
 /// The signal handlers are installed only while a session (or a line read
 /// without echo) lives, and the ones that were there before are put back
@@ -2433,8 +2472,9 @@ mod tests {
 
     #[test]
     fn every_backend_leaves_the_same_modes() {
+        let _held = EXTRA_TEST.lock().unwrap_or_else(|e| e.into_inner());
         let all = RAW | ALTERNATE | MOUSE | PASTE | KITTY;
-        let expected = "\x1b[<1u\x1b[?1006l\x1b[?1015l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[?25h\x1b[?7h";
+        let expected = "\x1b[<1u\x1b[?1006l\x1b[?1015l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[?25h\x1b[0 q\x1b[?7h";
         for kind in BackendKind::ALL {
             let out = undo(all, *kind);
             assert!(out.starts_with(expected), "{kind}: {out:?}");
@@ -2638,7 +2678,25 @@ mod tests {
     }
 
     #[test]
+    fn the_restore_puts_the_caret_back_and_writes_the_callers_sequence() {
+        let _held = EXTRA_TEST.lock().unwrap_or_else(|e| e.into_inner());
+        for kind in BackendKind::ALL {
+            assert!(undo(RAW, *kind).contains(crate::caret::RESET));
+        }
+        set_restore_sequence("<extra>");
+        let out = undo(RAW | SYNC | MOUSE, BackendKind::default());
+        // After the synchronized update ends, before the session's own.
+        assert!(out.starts_with("\x1b[?2026l<extra>\x1b[?1006l"), "{out:?}");
+        set_restore_sequence("");
+        assert!(!undo(RAW, BackendKind::default()).contains("<extra>"));
+    }
+
+    /// Held by the tests that set or read the caller's sequence.
+    static EXTRA_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[test]
     fn the_restore_ends_a_synchronized_update_first() {
+        let _held = EXTRA_TEST.lock().unwrap_or_else(|e| e.into_inner());
         for kind in BackendKind::ALL {
             let out = undo(RAW | SYNC | MOUSE, *kind);
             assert!(out.starts_with("\x1b[?2026l\x1b[?1006l"), "{kind}: {out:?}");

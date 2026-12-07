@@ -8,7 +8,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::files::filetype;
 use crate::files::git::GitStatus;
-use crate::files::listing::{Entry, Sort, read_dir, smart_contains, sort_entries};
+use crate::files::listing::{
+    Entry, MAX_DIR_ENTRIES, Sort, read_dir_up_to, smart_contains, sort_entries,
+};
 
 use crate::reactive::{Memo, Signal, memo, signal};
 use crate::task::spawn;
@@ -36,8 +38,13 @@ pub struct DirModel {
     /// Keep only the entries whose name contains this (smart case: case
     /// counts only when it has a capital). Empty keeps all.
     pub filter: Signal<String>,
+    /// The most entries read from the directory
+    /// ([`MAX_DIR_ENTRIES`] by default); the others are counted in
+    /// [`more`](Self::more).
+    pub limit: Signal<usize>,
     tick: Signal<u64>,
     listing: Memo<Result<Vec<Entry>, String>>,
+    more: Memo<usize>,
     entries: Memo<Vec<Entry>>,
     sniffed: Signal<Sniffed>,
     /// A listing of its own in place of the directory's (a search's
@@ -82,22 +89,30 @@ pub fn dir_model_with(
 ) -> DirModel {
     let dir = memo(dir);
     let tick = signal(0u64);
+    let limit = signal(MAX_DIR_ENTRIES);
     let results: Signal<Option<Signal<Vec<Entry>>>> = signal(None);
-    let listing = memo(move || {
+    let read = memo(move || {
         tick.get();
-        let (hidden, sort) = (hidden.get(), sort.get());
+        let (hidden, sort, limit) = (hidden.get(), sort.get(), limit.get());
         if let Some(found) = results.get() {
             let mut found = found.get();
             sort_entries(&mut found, sort);
-            return Ok(found);
+            return Ok((found, 0));
         }
         match dir.get() {
-            Some(dir) => read_dir(&dir, hidden, sort).map_err(|e| e.to_string()),
-            None => Ok(Vec::new()),
+            Some(dir) => read_dir_up_to(&dir, hidden, sort, limit)
+                .map(|listed| (listed.entries, listed.more))
+                .map_err(|e| e.to_string()),
+            None => Ok((Vec::new(), 0)),
         }
     });
+    let listing =
+        memo(move || read.with(|r| r.as_ref().map(|(e, _)| e.clone()).map_err(Clone::clone)));
+    let more = memo(move || read.with(|r| r.as_ref().map_or(0, |(_, more)| *more)));
     let mut model = with_listing(dir, listing, hidden, sort, tick);
     model.results = results;
+    model.limit = limit;
+    model.more = more;
     model
 }
 
@@ -137,8 +152,10 @@ fn with_listing(
         hidden,
         sort,
         filter,
+        limit: signal(MAX_DIR_ENTRIES),
         tick,
         listing,
+        more: memo(|| 0),
         entries,
         sniffed: signal(Sniffed::default()),
         results: signal(None),
@@ -165,6 +182,12 @@ impl DirModel {
     /// cannot be read.
     pub fn listing(&self) -> Memo<Result<Vec<Entry>, String>> {
         self.listing
+    }
+
+    /// How many entries of the directory were left out, past
+    /// [`limit`](Self::limit) (subscribing): an app shows "N more".
+    pub fn more(&self) -> usize {
+        self.more.get()
     }
 
     /// How many entries are shown (subscribing).
@@ -321,6 +344,15 @@ impl DirModel {
 /// repository (or before the first answer). A
 /// [`file_list`](crate::files::file_list) shows it with
 /// [`FileListOptions::git`](crate::files::FileListOptions::git).
+///
+/// Opt-in: no component runs git unless the app calls this. `git status`
+/// reads the repository's own configuration (see
+/// [`git::status`](crate::files::git::status)): the file-system monitor
+/// it names is turned off, but a clean filter its `.gitattributes` picks
+/// can run, as it does for `git status` in a shell. A directory from an
+/// archive or a shared drive is such a repository: an app that browses
+/// directories it did not make leaves this off, or offers it as a
+/// setting.
 pub fn git_status(model: DirModel) -> Signal<Option<GitStatus>> {
     let status: Signal<Option<GitStatus>> = signal(None);
     crate::reactive::watch(

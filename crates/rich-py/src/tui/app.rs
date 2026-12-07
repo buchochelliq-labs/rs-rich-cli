@@ -371,9 +371,9 @@ impl PyStylesheet {
                 let err = TuiSheetError::new_err(error.to_string());
                 Python::attach(|py| {
                     let value = err.value(py);
-                    let _ = value.setattr("line", error.line);
-                    let _ = value.setattr("column", error.column);
-                    let _ = value.setattr("message", error.message.clone());
+                    let _ = value.setattr("line", error.line());
+                    let _ = value.setattr("column", error.column());
+                    let _ = value.setattr("message", error.message().to_string());
                 });
                 err
             })

@@ -1,0 +1,5 @@
+# keys
+[keys]
+editor.save = "ctrl+s f2"
+text_area.undo = ctrl+z
+app.quit = none

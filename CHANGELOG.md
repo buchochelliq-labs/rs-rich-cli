@@ -1172,6 +1172,72 @@ DOM test now depend on rs-rich-interact), rs-rich-py, the playground and
 the fuzz crate follow. Every break is in `api/semver-breaks.toml`;
 `api/rs-rich-intuituive.txt` is re-blessed.
 
+### rs-rich-intuituive: the 0.1.0 API review, promises and behaviour (#958)
+
+The maintainer's decisions of 2026-12-06, items 4, 5, 7, 8, 9 and 14–18,
+the second of three pull requests (API mechanics follow). Item 6 (typed
+per-widget builders) is not in any of them.
+
+- **The promises written down** (items 4, 7, 17, 18): the crate docs' What
+  is promised, The reactive model (and what is not promised: redraw counts
+  and order, the "quiet" heuristic, the inspector's trace), Environment,
+  Limits, Input from outside, Terminal and Accessibility. What widgets look
+  like is not promised: a snapshot of a built-in may need re-blessing on a
+  minor (the `testing` docs and the guide say so). Performance is gated by
+  CI (`versus_ratatui`, `paint_bench`), not a SemVer promise.
+- **Signals on the wrong thread** (item 5): runtime ids are process-wide,
+  so a handle read on a thread running another app no longer reads that
+  app's value; any read on the wrong thread panics with a message naming
+  both threads.
+- **Stylesheets** (item 8): `docs/formats/stylesheet.md` is the grammar. An
+  unknown property, state, `@media` feature or at-rule is skipped with a
+  warning (`Stylesheet::warnings()`, shown in a toast) and the rest
+  applies; malformed input in what is known stays an error. `Stylesheet`
+  is `Send + Sync`; `SheetError` is `#[non_exhaustive]` with `line()`,
+  `column()` and `message()`. **Behaviour change:** a sheet with a
+  misspelt property now loads, with a warning, rather than being refused.
+- **The other formats** (item 9): `docs/formats/intuituive.md` (keymap
+  files, theme style names, queries, state files, the log console,
+  environment); `tests/keymap_ids.rs` pins every built-in keymap and action
+  id; the shared frecency file is documented as deliberate.
+- **Input handling and limits** (items 14, 15): `query::parse` bounds a
+  query's length (`MAX_QUERY_LEN`) and nesting (`MAX_NESTING`); `audio::wav`
+  refuses more than `MAX_WAV_CHANNELS` channels, caps a buffer
+  (`MAX_WAV_BUFFER`) and reports a read error mid-file through
+  `Source::next_buffer`; `state` takes plain names only. In `files`:
+  previews open regular files only (a FIFO or a device is described); an
+  external previewer's `-`-led relative path gets `./`, its output is
+  capped (`MAX_PREVIEWER_OUTPUT`) and its files, like `Ctx::edit_text`'s,
+  go in a private directory of the process's own, removed on SIGTERM,
+  SIGHUP and SIGQUIT; directory listings stop at `MAX_DIR_ENTRIES`
+  (`read_dir_up_to`, `DirModel::limit`, `DirModel::more`); archives list at
+  most `MAX_ENTRIES`, a preview the first 1,000 (`entries_up_to`,
+  `Listing`), and extract within `ExtractOptions` (`MAX_EXTRACT_BYTES`,
+  `extract_with_options`), leaving out Windows device names; a mount's
+  trash lists only paths inside the mount and a restore never replaces a
+  file; on Windows, shell commands quote paths for `cmd` (`raw_arg`), the
+  system opener is `explorer` rather than `cmd /C start`, and
+  `trash::send` refuses a drive without a Recycle Bin instead of deleting
+  for good; `git_status` is documented as opt-in, and a test shows no
+  component runs git unasked. Fuzz targets `intuituive_query`,
+  `intuituive_keymap`, `intuituive_tar` and `intuituive_trash`.
+- **The terminal** (item 16): an app with graphics has its Kitty images
+  deleted on a panic or a terminating signal, through rs-rich-interact's
+  new `set_restore_sequence`.
+
+rs-rich-py follows `SheetError`'s accessors. Every break is in
+`api/semver-breaks.toml`; `api/rs-rich-intuituive.txt` and
+`api/rs-rich-interact.txt` are re-blessed.
+
+### rs-rich-interact: the caret's shape and a caller's sequence restored (#958 item 16)
+
+Additive, a minor. Every way out of a `Session` (leave, drop, the panic
+hook, SIGTERM/SIGHUP/SIGQUIT/SIGINT, a suspend) now also puts the caret's
+shape back (`caret::RESET`), which the restoration table listed as not
+covered, and first writes what a caller registered with the new
+`set_restore_sequence`: terminal state the caller set that the session
+does not know (rs-rich-intuituive registers its Kitty image deletion).
+
 ### rs-rich-embed: the 0.1.0 API review (#959)
 
 The maintainer's decisions of 2026-12-06 on rs-rich-embed's public API, item
