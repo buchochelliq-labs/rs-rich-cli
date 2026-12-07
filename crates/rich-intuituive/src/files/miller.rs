@@ -75,12 +75,17 @@ impl MillerSource for DirTree {
 
     fn child(&self, at: &PathBuf, name: &str) -> Option<PathBuf> {
         let dir = match self.model(at, false) {
-            Some(model) => model
-                .entries()
-                .with_untracked(|e| e.iter().find(|e| e.name == name).map(|e| e.dir))?,
-            None => at.join(name).is_dir(),
+            Some(model) => model.entries().with_untracked(|e| {
+                e.iter()
+                    .find(|e| e.name == name)
+                    .map(|e| e.dir.then(|| e.path_in(at)))
+            })?,
+            None => {
+                let path = at.join(name);
+                path.is_dir().then_some(path)
+            }
         };
-        dir.then(|| at.join(name))
+        dir
     }
 
     fn parent(&self, at: &PathBuf) -> Option<(PathBuf, String)> {
@@ -127,6 +132,7 @@ impl MillerSource for DirTree {
 ///   current one's file types are [sniffed](DirModel::sniff) in the
 ///   background.
 #[derive(Clone, Copy)]
+#[non_exhaustive]
 pub struct Miller {
     /// The current directory.
     pub cwd: Signal<PathBuf>,
@@ -320,7 +326,7 @@ pub fn miller(start: impl Into<PathBuf>) -> Miller {
                 found.with(|entries| {
                     entries
                         .iter()
-                        .map(|e| (e.name.clone(), e.dir.then(|| dir.join(&e.name))))
+                        .map(|e| (e.name.clone(), e.dir.then(|| e.path_in(&dir))))
                         .collect::<Vec<_>>()
                 })
             })
@@ -377,7 +383,7 @@ impl Miller {
 
     /// The path of `entry` in the current directory.
     pub fn path_of(&self, entry: &Entry) -> PathBuf {
-        self.cwd.get_untracked().join(&entry.name)
+        entry.path_in(&self.cwd.get_untracked())
     }
 
     /// The hovered entry's path, without subscribing.
@@ -414,7 +420,7 @@ impl Miller {
     /// can count them.
     pub fn targets(&self) -> Vec<PathBuf> {
         let cwd = self.cwd;
-        let hovered = self.hovered.get().map(|e| cwd.with(|d| d.join(e.name)));
+        let hovered = self.hovered.get().map(|e| cwd.with(|d| e.path_in(d)));
         match self.selection.get_untracked() {
             Some(selection) => selection.targets(hovered),
             None => hovered.into_iter().collect(),
@@ -633,7 +639,7 @@ impl Miller {
         // An entry's key: its path, so a cursor or a mark never follows a
         // name into another directory.
         let path_at = move |i: usize| {
-            let name = entries.with(|e| e.get(i).map(|e| e.name.clone()));
+            let name = entries.with(|e| e.get(i).map(|e| e.file_name.clone()));
             cwd.with(|dir| name.map(|n| dir.join(n)).unwrap_or_default())
         };
         // The list's own wheel and clicks move the cursor; a re-sort, a
@@ -674,7 +680,7 @@ impl Miller {
             // `marker.selected`, before any other marker.
             let (parent, entries) = (self.parent, self.parent.entries());
             node = node.marks_by(selection, move |i| {
-                let name = entries.with(|e| e.get(i).map(|e| e.name.clone()));
+                let name = entries.with(|e| e.get(i).map(|e| e.file_name.clone()));
                 match (parent.dir(), name) {
                     (Some(dir), Some(name)) => dir.join(name),
                     _ => PathBuf::new(),
@@ -698,7 +704,7 @@ impl Miller {
         let hovered = self.hovered;
         let path = move || {
             let entry = hovered.get()?;
-            Some(m.cwd.get().join(entry.name))
+            Some(entry.path_in(&m.cwd.get()))
         };
         let pane = preview(
             path,

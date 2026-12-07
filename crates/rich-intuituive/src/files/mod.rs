@@ -123,7 +123,7 @@ pub use crate::widgets::hex_view;
 pub use crumb::{home_dir, path_crumb, path_crumb_at, path_parts};
 pub use dir_tree::{DirTreeView, dir_tree};
 pub use finder::{Finder, finder, finder_with, path_completer};
-pub use frecency::{Frecency, Visit, frecency, frecency_at, state_dir};
+pub use frecency::{DirVisit, Frecency, frecency, frecency_at, frecency_dir};
 pub use markdown::markdown_loader;
 pub use miller::{Miller, MillerOptions, miller};
 pub use model::{DirModel, dir_model, dir_model_with, git_status};

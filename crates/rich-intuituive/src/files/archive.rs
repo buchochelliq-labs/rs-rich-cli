@@ -18,6 +18,10 @@
 //!   bits are dropped. What was left out is listed in [`Extracted::skipped`].
 //! - [`extract_with`] reports [`Progress`] and stops when cancelled, as
 //!   [`file_ops::run`](super::file_ops::run) does.
+//! - A tar header's numbers are read with checked arithmetic: a size or a
+//!   time out of range is an [`InvalidData`](io::ErrorKind::InvalidData)
+//!   error, never a panic. A long name, long link or pax header keeps its
+//!   first [`MAX_EXTENDED_HEADER`] bytes; the rest is skipped.
 //!
 //! ```
 //! # fn main() -> std::io::Result<()> {
@@ -51,6 +55,7 @@ use rich_ext::cancel::CancelToken;
 
 /// An archive format this module reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Format {
     Tar,
     /// A tar compressed with gzip (`.tar.gz`, `.tgz`).
@@ -100,6 +105,7 @@ fn gz_holds_tar(path: &Path) -> bool {
 
 /// One entry of an archive.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct ArchiveEntry {
     /// Its path in the archive, `/`-separated, as written (a directory's
     /// without its trailing `/`).
@@ -140,6 +146,7 @@ fn not_an_archive(path: &Path) -> io::Error {
 
 /// What an extraction did.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Extracted {
     /// Files written, and directories made.
     pub files: usize,
@@ -431,6 +438,19 @@ fn tar_text(field: &[u8]) -> String {
     String::from_utf8_lossy(&field[..end]).into_owned()
 }
 
+/// The most bytes of a GNU long name or link, or of a pax header, that a
+/// tar listing keeps (1 MiB; POSIX paths are far shorter). The rest of a
+/// bigger one is read past, not kept.
+pub const MAX_EXTENDED_HEADER: u64 = 1 << 20;
+
+/// A tar header whose numbers are out of range.
+fn bad_header(what: &str) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!("a tar header's {what} is out of range"),
+    )
+}
+
 /// Go through a tar stream, calling `each` with every entry and a reader
 /// of its data (read or not: the rest is skipped). Stops at the end
 /// marker, the end of the stream, or when `each` returns
@@ -449,12 +469,16 @@ fn tar_walk(
         }
         let size = tar_number(&header[124..136]);
         let kind = header[156];
-        let padded = size.div_ceil(512) * 512;
-        // Extensions that name the next entry.
+        let padded = size
+            .checked_next_multiple_of(512)
+            .ok_or_else(|| bad_header("size"))?;
+        // Extensions that name the next entry: the first
+        // MAX_EXTENDED_HEADER bytes kept, the rest read past.
         if matches!(kind, b'L' | b'K' | b'x') {
+            let kept = size.min(MAX_EXTENDED_HEADER);
             let mut data = Vec::new();
-            (&mut reader).take(size).read_to_end(&mut data)?;
-            io::copy(&mut (&mut reader).take(padded - size), &mut io::sink())?;
+            (&mut reader).take(kept).read_to_end(&mut data)?;
+            io::copy(&mut (&mut reader).take(padded - kept), &mut io::sink())?;
             match kind {
                 b'L' => long_name = Some(tar_text(&data)),
                 b'K' => long_link = Some(tar_text(&data)),
@@ -491,7 +515,9 @@ fn tar_walk(
             link: is_link.then_some(link),
             mode: Some(tar_number(&header[100..108]) as u32),
             mtime: Some(
-                SystemTime::UNIX_EPOCH + Duration::from_secs(tar_number(&header[136..148])),
+                SystemTime::UNIX_EPOCH
+                    .checked_add(Duration::from_secs(tar_number(&header[136..148])))
+                    .ok_or_else(|| bad_header("time"))?,
             ),
         };
         let mut data = (&mut reader).take(size);
@@ -594,6 +620,42 @@ mod tests {
         }
         out.extend([0u8; 1024]);
         out
+    }
+
+    /// `header` with its size field in GNU's base-256 form, all ones.
+    fn huge(mut h: Vec<u8>) -> Vec<u8> {
+        h[124..136].fill(0xff);
+        h
+    }
+
+    #[test]
+    fn a_size_out_of_range_is_invalid_data_not_a_panic() {
+        let mut stream = huge(header("big.bin", b'0', 0, ""));
+        stream.extend([0u8; 1024]);
+        let error = tar_entries(&stream[..]).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        // A time past what SystemTime holds, too.
+        let mut h = header("late.txt", b'0', 0, "");
+        h[136..148].fill(0xff);
+        let mut stream = h;
+        stream.extend([0u8; 1024]);
+        let error = tar_entries(&stream[..]).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+    }
+
+    #[test]
+    fn a_long_name_keeps_its_first_mebibyte() {
+        // A GNU long name of 3 MiB: the first MiB kept, the rest read past,
+        // and the entry it names still listed.
+        let name = vec![b'n'; 3 << 20];
+        let stream = tar(&[
+            ("././@LongLink", b'L', &name, ""),
+            ("short", b'0', b"x", ""),
+        ]);
+        let found = tar_entries(&stream[..]).unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].path.len() as u64, MAX_EXTENDED_HEADER);
+        assert_eq!(found[0].size, 1);
     }
 
     #[test]

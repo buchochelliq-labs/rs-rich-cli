@@ -1,6 +1,7 @@
 //! A directory's entries as signals: Yazi's `Folder`.
 
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,7 +17,7 @@ use crate::task::spawn;
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Sniffed {
     dir: Option<PathBuf>,
-    types: HashMap<String, &'static str>,
+    types: HashMap<OsString, &'static str>,
 }
 
 /// A directory's entries, read from the disk into signals: sorted by
@@ -26,6 +27,7 @@ struct Sniffed {
 /// [`refresh`](Self::refresh) is called. `Copy`, so any handler takes
 /// one. See [`dir_model`].
 #[derive(Clone, Copy)]
+#[non_exhaustive]
 pub struct DirModel {
     dir: Memo<Option<PathBuf>>,
     /// Show the entries whose name starts with a dot.
@@ -188,7 +190,7 @@ impl DirModel {
 
     /// The path of `entry` in the directory, without subscribing.
     pub fn path_of(&self, entry: &Entry) -> Option<PathBuf> {
-        self.dir.get_untracked().map(|d| d.join(&entry.name))
+        self.dir.get_untracked().map(|d| entry.path_in(&d))
     }
 
     /// Read the directory again (after changing it, say).
@@ -215,7 +217,9 @@ impl DirModel {
         if entry.dir {
             return "inode/directory";
         }
-        let sniffed = self.sniffed.with(|s| s.types.get(&entry.name).copied());
+        let sniffed = self
+            .sniffed
+            .with(|s| s.types.get(&entry.file_name).copied());
         sniffed.unwrap_or_else(|| entry.mime_by_name())
     }
 
@@ -239,12 +243,12 @@ impl DirModel {
                 let Some(dir) = dir else {
                     return;
                 };
-                let names: Vec<String> = model.listing.with_untracked(|l| {
+                let names: Vec<OsString> = model.listing.with_untracked(|l| {
                     l.as_ref()
                         .map(|all| {
                             all.iter()
                                 .filter(|e| !e.dir)
-                                .map(|e| e.name.clone())
+                                .map(|e| e.file_name.clone())
                                 .collect()
                         })
                         .unwrap_or_default()
@@ -265,7 +269,7 @@ impl DirModel {
                             return;
                         }
                         let paths: Vec<PathBuf> = chunk.iter().map(|n| dir.join(n)).collect();
-                        let found: Vec<(String, &'static str)> = chunk
+                        let found: Vec<(OsString, &'static str)> = chunk
                             .iter()
                             .cloned()
                             .zip(filetype::mime_batch(&paths))

@@ -54,8 +54,10 @@ pub struct Icon {
 
 /// What kind of file an entry is, beyond its name: what Yazi's icon
 /// conditions and type colours test. [`FileFlags::of`] reads them from the
-/// file system; build one by hand for entries that are not on disk.
+/// file system; build one with [`new`](Self::new) and the setters for
+/// entries that are not on disk.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct FileFlags {
     /// A directory (or a link to one).
     pub dir: bool,
@@ -77,6 +79,84 @@ pub struct FileFlags {
     pub sticky: bool,
     /// Under the cursor: Yazi shows an open folder for a hovered directory.
     pub hovered: bool,
+}
+
+impl FileFlags {
+    /// None of them: a regular file, not hovered. Build the rest with the
+    /// setters, for entries that are not on disk.
+    pub fn new() -> FileFlags {
+        FileFlags::default()
+    }
+
+    /// A directory (or a link to one) (or not).
+    #[must_use]
+    pub fn dir(mut self, on: bool) -> FileFlags {
+        self.dir = on;
+        self
+    }
+
+    /// A symbolic link (or not).
+    #[must_use]
+    pub fn link(mut self, on: bool) -> FileFlags {
+        self.link = on;
+        self
+    }
+
+    /// A symbolic link whose target is missing (or not).
+    #[must_use]
+    pub fn orphan(mut self, on: bool) -> FileFlags {
+        self.orphan = on;
+        self
+    }
+
+    /// Executable by its owner (Unix) (or not).
+    #[must_use]
+    pub fn exec(mut self, on: bool) -> FileFlags {
+        self.exec = on;
+        self
+    }
+
+    /// A block device (or not).
+    #[must_use]
+    pub fn block(mut self, on: bool) -> FileFlags {
+        self.block = on;
+        self
+    }
+
+    /// A character device (or not).
+    #[must_use]
+    pub fn char(mut self, on: bool) -> FileFlags {
+        self.char = on;
+        self
+    }
+
+    /// A named pipe (or not).
+    #[must_use]
+    pub fn fifo(mut self, on: bool) -> FileFlags {
+        self.fifo = on;
+        self
+    }
+
+    /// A socket (or not).
+    #[must_use]
+    pub fn socket(mut self, on: bool) -> FileFlags {
+        self.socket = on;
+        self
+    }
+
+    /// The sticky bit is set (or not).
+    #[must_use]
+    pub fn sticky(mut self, on: bool) -> FileFlags {
+        self.sticky = on;
+        self
+    }
+
+    /// Under the cursor (or not).
+    #[must_use]
+    pub fn hovered(mut self, on: bool) -> FileFlags {
+        self.hovered = on;
+        self
+    }
 }
 
 impl FileFlags {
@@ -605,6 +685,7 @@ pub fn mime_batch<P: AsRef<Path>>(paths: &[P]) -> Vec<Option<&'static str>> {
 /// (which a terminal may still not use, and which a remote session over
 /// SSH cannot see at all).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum NerdFont {
     /// `RICH_NERD_FONT` (or `NERD_FONT`) says so: `1`, `true`, `yes`, `on`;
     /// or `0`, `false`, `no`, `off`.

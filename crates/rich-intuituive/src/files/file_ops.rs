@@ -36,6 +36,7 @@ use rich_ext::cancel::CancelToken;
 
 /// What to do when the target's name is taken.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Conflict {
     /// Take a free name: `name_1.ext`, `name_2.ext`… (Yazi's default).
     #[default]
@@ -48,6 +49,7 @@ pub enum Conflict {
 
 /// What kind of link [`Op::Link`] makes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum LinkKind {
     /// A symbolic link to the file: to its absolute path (Yazi's `-`), or
     /// with `relative`, to its path from the link's directory (`_`), so the
@@ -62,6 +64,7 @@ pub enum LinkKind {
 
 /// A file operation over some paths.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Op {
     /// Copy each of `from` into the directory `into`: files, links as
     /// links, directories with everything in them.
@@ -138,6 +141,7 @@ impl Op {
 
 /// How far an operation has got. Totals are counted before it starts.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Progress {
     /// Bytes copied (copies and moves across file systems).
     pub bytes: u64,
@@ -164,6 +168,7 @@ impl Progress {
 
 /// How an operation ended.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Report {
     /// What it made: each copy or moved item at its new path.
     pub made: Vec<PathBuf>,
@@ -638,20 +643,47 @@ pub fn unique(path: &Path) -> PathBuf {
 /// assert!(under(Path::new("/home/a"), "../b").is_err());
 /// assert!(under(Path::new("/home/a"), "/etc/passwd").is_err());
 /// ```
-pub fn under(dir: &Path, typed: &str) -> Result<PathBuf, String> {
+///
+/// # Errors
+/// [`NameError::Empty`] for no name, [`NameError::Outside`] for one that
+/// would leave `dir`.
+pub fn under(dir: &Path, typed: &str) -> Result<PathBuf, NameError> {
     let typed = typed.trim_end_matches(['/', '\\']);
     let rel = Path::new(typed);
     if typed.is_empty() {
-        return Err("No name given".into());
+        return Err(NameError::Empty);
     }
     if rel
         .components()
         .any(|c| !matches!(c, Component::Normal(_) | Component::CurDir))
     {
-        return Err(format!("{typed:?} must stay inside this directory"));
+        return Err(NameError::Outside(typed.to_string()));
     }
     Ok(dir.join(rel))
 }
+
+/// Why [`under`] refused a typed name. Its message is for the user: `No
+/// name given`, or `"../b" must stay inside this directory`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum NameError {
+    /// Nothing was typed.
+    Empty,
+    /// The name (as typed) climbs out of the directory, or is a root or a
+    /// drive.
+    Outside(String),
+}
+
+impl std::fmt::Display for NameError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            NameError::Empty => f.write_str("No name given"),
+            NameError::Outside(typed) => write!(f, "{typed:?} must stay inside this directory"),
+        }
+    }
+}
+
+impl std::error::Error for NameError {}
 
 #[cfg(test)]
 mod tests {

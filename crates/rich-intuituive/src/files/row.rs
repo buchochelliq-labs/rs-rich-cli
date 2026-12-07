@@ -18,6 +18,7 @@ use crate::reactive::Signal;
 
 /// What a file list shows at the right of each entry: Yazi's line modes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Linemode {
     /// Nothing (Yazi's default).
     #[default]
@@ -36,6 +37,7 @@ pub enum Linemode {
 
 /// The mark in the one-cell column at the left of an entry.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Marker {
     #[default]
     None,
@@ -64,6 +66,7 @@ impl Marker {
 
 /// How [`entry_markup`] draws an entry.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct EntryLook<'a> {
     /// Nerd Font icons before names.
     pub icons: bool,
@@ -76,6 +79,42 @@ pub struct EntryLook<'a> {
     pub found: Option<(usize, usize)>,
 }
 
+impl<'a> EntryLook<'a> {
+    /// No icons, not hovered, no find.
+    pub fn new() -> EntryLook<'a> {
+        EntryLook::default()
+    }
+
+    /// Nerd Font icons before names (or not).
+    #[must_use]
+    pub fn icons(mut self, on: bool) -> EntryLook<'a> {
+        self.icons = on;
+        self
+    }
+
+    /// Under the cursor (or not).
+    #[must_use]
+    pub fn hovered(mut self, on: bool) -> EntryLook<'a> {
+        self.hovered = on;
+        self
+    }
+
+    /// What a find highlights in the name.
+    #[must_use]
+    pub fn find(mut self, query: Option<&'a str>) -> EntryLook<'a> {
+        self.find = query;
+        self
+    }
+
+    /// The hovered entry's place among the find's matches, and their
+    /// count: `[2/5]`.
+    #[must_use]
+    pub fn found(mut self, found: Option<(usize, usize)>) -> EntryLook<'a> {
+        self.found = found;
+        self
+    }
+}
+
 /// An entry as Yazi's entity draws it, in console markup: the icon, the
 /// name with a find's matches picked out, the place among them, and where
 /// a link points. The type's colour is the row's, not the markup's (see
@@ -85,7 +124,7 @@ pub struct EntryLook<'a> {
 /// use intuituive::files::{entry_markup, Entry, EntryLook};
 ///
 /// let entry = Entry::read(&std::env::temp_dir(), "no-such-file.md");
-/// let look = EntryLook { find: Some("such"), ..EntryLook::default() };
+/// let look = EntryLook::new().find(Some("such"));
 /// assert_eq!(entry_markup(&entry, &look), "no-[bold italic underline yellow]such[/]-file.md");
 /// ```
 pub fn entry_markup(entry: &Entry, look: &EntryLook) -> String {
@@ -435,7 +474,7 @@ fn build(model: DirModel, cursor: Signal<usize>, options: Rc<FileListOptions>) -
                 let (Some(e), Some(dir)) = (f.get(i), dir.as_ref()) else {
                     return String::new();
                 };
-                let path = dir.join(&e.name);
+                let path = e.path_in(dir);
                 let sign = git
                     .and_then(|g| g.with(|s| s.as_ref().map(|s| git_cell(s, &path, icons))))
                     .unwrap_or_default();
@@ -449,7 +488,7 @@ fn build(model: DirModel, cursor: Signal<usize>, options: Rc<FileListOptions>) -
     if let Some(marker) = options.markers.clone() {
         node = node.marker(move |i| {
             let dir = model.dir()?;
-            let path = entries.with(|f| f.get(i).map(|e| dir.join(&e.name)))?;
+            let path = entries.with(|f| f.get(i).map(|e| e.path_in(&dir)))?;
             marker(Some(i), &path).style().map(str::to_string)
         });
     }

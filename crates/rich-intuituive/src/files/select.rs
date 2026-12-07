@@ -55,7 +55,7 @@ pub fn selection(miller: Miller) -> MultiSelect<PathBuf> {
     let selection = multi_select::<PathBuf>()
         .over(move || {
             let dir = cwd.get();
-            entries.with(|e| e.iter().map(|e| dir.join(&e.name)).collect())
+            entries.with(|e| e.iter().map(|e| e.path_in(&dir)).collect())
         })
         .range_from(miller.cursor);
     // A visual range ends when its tab's directory changes: with tabs,
@@ -83,6 +83,7 @@ pub fn selection(miller: Miller) -> MultiSelect<PathBuf> {
 /// Miller's columns and [`paste`](Self::paste) makes the operation that
 /// pastes them, for [`Tasks::run`](crate::files::Tasks::run).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Yank {
     pub paths: Vec<PathBuf>,
     /// Moved, not copied, when pasted.

@@ -32,6 +32,7 @@ use std::process::{Command, Stdio};
 /// least pressing to the most: a directory shows the greatest change
 /// inside it (ignored files say nothing about their directory).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum Change {
     /// Ignored by a `.gitignore`.
     Ignored,
@@ -116,6 +117,7 @@ impl FileStatus {
 /// The status of a working tree: its top directory and the paths `git
 /// status` lists under it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct GitStatus {
     /// The work tree's top directory.
     pub root: PathBuf,
@@ -175,6 +177,12 @@ impl GitStatus {
 /// rev-parse --show-toplevel` and `git status --porcelain=v1 -z
 /// --ignored=matching`; takes as long as git does, so run it off a UI's
 /// thread.
+///
+/// git reads the repository's own configuration. `core.fsmonitor` is
+/// turned off for these commands, so no file-system monitor the
+/// repository names is started; a clean filter a repository's
+/// `.gitattributes` picks can still run while git re-reads a changed
+/// file, as it does for `git status` in a shell.
 pub fn status(dir: &Path) -> io::Result<Option<GitStatus>> {
     let Some(root) = toplevel(dir)? else {
         return Ok(None);
@@ -217,6 +225,8 @@ fn git(dir: &Path) -> Command {
     command
         .arg("-C")
         .arg(dir)
+        // No file-system monitor from the repository's configuration.
+        .args(["-c", "core.fsmonitor=false"])
         // Never wait for a lock or a pager, never ask anything.
         .env("GIT_OPTIONAL_LOCKS", "0")
         .env("GIT_TERMINAL_PROMPT", "0")
@@ -270,6 +280,44 @@ mod tests {
             index: x,
             worktree: y,
         }
+    }
+
+    /// A repository whose configuration names a file-system monitor: the
+    /// status is read without starting it.
+    #[cfg(unix)]
+    #[test]
+    fn status_starts_no_monitor_the_repository_names() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = std::env::temp_dir().join(format!("intuituive-git-fsm-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let ran = dir.join("monitor-ran");
+        let hook = dir.join("monitor.sh");
+        std::fs::write(&hook, format!("#!/bin/sh\ntouch '{}'\n", ran.display())).unwrap();
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let init = Command::new("git")
+            .arg("-C")
+            .arg(&dir)
+            .args(["init", "-q"])
+            .status();
+        if !init.is_ok_and(|s| s.success()) {
+            // No git here: nothing to check.
+            return;
+        }
+        let config = Command::new("git")
+            .arg("-C")
+            .arg(&dir)
+            .args(["config", "core.fsmonitor"])
+            .arg(&hook)
+            .status()
+            .unwrap();
+        assert!(config.success());
+        std::fs::write(dir.join("a.txt"), "a").unwrap();
+        let status = status(&dir).unwrap().expect("a work tree");
+        assert!(!status.files.is_empty());
+        assert!(!ran.exists(), "the repository's monitor ran");
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
