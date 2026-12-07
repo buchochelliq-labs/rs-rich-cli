@@ -30,7 +30,7 @@ type OnCancel = Box<dyn FnMut(&mut Ctx)>;
 ///
 /// ```
 /// use intuituive::command_line::Mode;
-/// use intuituive::complete_words;
+/// use intuituive::complete::complete_words;
 ///
 /// let filter = Mode::new("/")
 ///     .title("Filter Tasks")

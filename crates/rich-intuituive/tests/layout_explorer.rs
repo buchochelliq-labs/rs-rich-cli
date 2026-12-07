@@ -10,9 +10,9 @@
 #[allow(dead_code)]
 mod layout;
 
+use intuituive::Axis;
 use intuituive::interact::{Button, Event, Key, KeyCode, Mouse, MouseKind};
 use intuituive::layout::split;
-use intuituive::node::Axis;
 use intuituive::screen::Rect;
 use intuituive::{Driver, StackLayout, assert_screen};
 use layout::{BLOCKS, Block, Kind, Options, TABS, layout_app, size_examples};

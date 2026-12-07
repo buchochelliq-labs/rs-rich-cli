@@ -8,11 +8,11 @@ use std::time::Duration;
 use rich::{Console, Renderable, Segment, Style};
 
 use crate::help::KeyHintsOptions;
-use crate::layout::Size;
 #[cfg(feature = "ratatui-layout")]
 use crate::node::row;
 use crate::node::{Axis, Node, leaf};
 use crate::reactive::{Runtime, Signal};
+use crate::sizing::Size;
 use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEvent, theme_style};
 use rich_interact::{Button as MouseButton, MouseKind};
 

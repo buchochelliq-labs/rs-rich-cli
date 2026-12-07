@@ -42,12 +42,12 @@ use rich_interact::{
 };
 
 use crate::inspect::{Handled, Inspector, Names, NodeTiming, Probe, TraceEntry, Traced};
-use crate::layout::Size;
 use crate::node::{Axis, FrameState, Node, with_node};
 use crate::notify::{Corner, Level, Note};
 use crate::place::{Offset, Origin};
 use crate::reactive::{Memo, NodeId, Proxy, Runtime, Signal, signal};
 use crate::screen::{PaintStats, PaintStrategy, Painter, Rect, Screen};
+use crate::sizing::Size;
 use crate::widget::{Used, WidgetEvent};
 
 mod keymap;
@@ -2729,7 +2729,7 @@ struct Repeat {
 ///
 /// ```
 /// use intuituive::interact::Key;
-/// use intuituive::app::plain_key;
+/// use intuituive::plain_key;
 ///
 /// let k = |name| Key::parse(name).unwrap();
 /// assert_eq!(plain_key(k("W")), k("w"));
@@ -3452,7 +3452,7 @@ impl App {
     ///
     /// ```
     /// use intuituive::prelude::*;
-    /// use intuituive::PaintStrategy;
+    /// use intuituive::screen::PaintStrategy;
     ///
     /// let app = App::new(|| label("hello")).paint_strategy(PaintStrategy::Cells);
     /// let mut driver = app.driver(10, 1);
@@ -6563,7 +6563,7 @@ impl App {
     /// root; Tab and Shift+Tab move the focus if no binding used them.
     /// Whether to quit.
     /// Whether a node on the path keys take binds `key`, or its widget
-    /// [claims](crate::Widget::claims_key) it.
+    /// [claims](crate::widget::Widget::claims_key) it.
     fn binds(&self, key: Key) -> bool {
         let mut bound = false;
         let path = self.key_path();
@@ -9819,7 +9819,7 @@ fn popup_rect(
         match size {
             Size::Fixed(n) => n,
             Size::Percent(p) => (total as u32 * p.min(100) as u32 / 100) as u16,
-            Size::Ratio(a, b) => crate::layout::ratio_of(total as u32, a, b) as u16,
+            Size::Ratio(a, b) => crate::sizing::ratio_of(total as u32, a, b) as u16,
             Size::Auto => measure(),
             Size::Flex(_) => total,
         }
@@ -9877,7 +9877,7 @@ fn modal_rect(console: &Console, root: &Node, area: Rect, width: Size, height: S
         match size {
             Size::Fixed(n) => n,
             Size::Percent(p) => (total as u32 * p.min(100) as u32 / 100) as u16,
-            Size::Ratio(a, b) => crate::layout::ratio_of(total as u32, a, b) as u16,
+            Size::Ratio(a, b) => crate::sizing::ratio_of(total as u32, a, b) as u16,
             Size::Auto => measure(),
             Size::Flex(_) => total,
         }

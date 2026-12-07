@@ -21,8 +21,8 @@ use pyo3::types::{PyDict, PyString, PyTuple};
 
 use rich::Style as CoreStyle;
 use rich_intuituive as intuituive;
+use rich_intuituive::Axis as CoreAxis;
 use rich_intuituive::Node;
-use rich_intuituive::node::Axis as CoreAxis;
 use rich_intuituive::screen::Rect;
 use rich_intuituive::widget::{
     Canvas, DrawCx, EventCx, MeasureCx, ScrollCx, Used, Widget as CoreWidget, WidgetEvent,

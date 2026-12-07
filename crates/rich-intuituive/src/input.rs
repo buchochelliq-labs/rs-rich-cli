@@ -13,7 +13,7 @@ use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEven
 
 /// A single-line text box bound to `text`, both ways: what is typed is set
 /// on the signal, and text set on the signal from elsewhere replaces what
-/// the box holds. It is a [`text_area`](crate::text_area) in a single-line
+/// the box holds. It is a [`text_area`](crate::widgets::text_area) in a single-line
 /// mode: the same editing keys, undo, selection and mouse, but Enter
 /// submits rather than starting a line (to [`on_submit`](Node::on_submit),
 /// else to the app's bindings), Tab moves the focus on, pasted line breaks

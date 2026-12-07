@@ -61,13 +61,13 @@ use rich::{Console, Renderable, Segment, Style};
 use rich_interact::{Key, Mouse, MouseKind};
 
 use crate::app::{Ctx, Theme};
-use crate::layout::{
-    Align, Justify, Size, StackLayout, Track, align_cross, break_lines, justify_offsets, offsets,
-    place_lines, solve,
-};
 use crate::node::{Axis, Node};
 use crate::reactive::{NodeId, Signal};
 use crate::screen::{PremeasuredCell, PremeasuredError, Rect, Screen};
+use crate::sizing::{
+    Align, Justify, Size, StackLayout, Track, align_cross, break_lines, justify_offsets, offsets,
+    place_lines, solve,
+};
 
 /// Whether a widget or handler used an event. One it did not use bubbles
 /// to the node's ancestors.
@@ -579,7 +579,7 @@ impl MeasureCx<'_> {
                 let wanted = match t.size {
                     Size::Fixed(cells) => cells as u32,
                     Size::Percent(p) => total as u32 * p.min(100) as u32 / 100,
-                    Size::Ratio(a, b) => crate::layout::ratio_of(total as u32, a, b),
+                    Size::Ratio(a, b) => crate::sizing::ratio_of(total as u32, a, b),
                     Size::Auto | Size::Flex(_) => t.content as u32,
                 };
                 wanted

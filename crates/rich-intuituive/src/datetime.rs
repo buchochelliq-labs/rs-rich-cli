@@ -528,7 +528,8 @@ impl Widget for TimeField {
 ///
 /// ```
 /// use intuituive::prelude::*;
-/// use intuituive::widgets::{time_picker, Time};
+/// use intuituive::interact::datetime::Time;
+/// use intuituive::widgets::time_picker;
 ///
 /// let app = App::new(|| {
 ///     let at = signal(Time::new(9, 0, 0));
@@ -558,7 +559,8 @@ pub fn time_picker(selected: Signal<Time>) -> Node {
 ///
 /// ```
 /// use intuituive::prelude::*;
-/// use intuituive::widgets::{time_picker_with, Time, TimeOptions};
+/// use intuituive::interact::datetime::Time;
+/// use intuituive::widgets::{TimeOptions, time_picker_with};
 ///
 /// let app = App::new(|| {
 ///     let at = signal(Time::new(17, 0, 0));
@@ -588,7 +590,8 @@ pub fn time_picker_with(selected: Signal<Time>, options: TimeOptions) -> Node {
 ///
 /// ```
 /// use intuituive::prelude::*;
-/// use intuituive::widgets::{datetime_picker, Date, DateTime, DateTimeOptions, Time};
+/// use intuituive::interact::datetime::{Date, DateTime, Time};
+/// use intuituive::widgets::{DateTimeOptions, datetime_picker};
 ///
 /// let app = App::new(|| {
 ///     let at = signal(DateTime::new(Date::new(2026, 10, 18), Time::new(9, 0, 0)));

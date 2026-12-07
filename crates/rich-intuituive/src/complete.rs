@@ -263,7 +263,7 @@ pub fn history_session() -> InputHistory {
     history_at(None)
 }
 
-/// History `name` of app `app`, in its [state directory](crate::state_dir)
+/// History `name` of app `app`, in its [state directory](crate::state::state_dir)
 /// (for the session only where there is none).
 pub fn history_in(app: &str, name: &str) -> InputHistory {
     history_at(crate::state::state_file(app, name))
@@ -332,7 +332,7 @@ impl InputHistory {
     /// more than one line in a history kept in a file (one entry a line);
     /// one kept for the session holds them (a [`text_area`]'s prompt).
     ///
-    /// [`text_area`]: crate::text_area
+    /// [`text_area`]: crate::widgets::text_area
     pub fn push(&self, entry: &str) {
         let lines = entry.contains(['\n', '\r']);
         if entry.trim().is_empty() || (lines && self.file.get_untracked().is_some()) {
@@ -433,7 +433,7 @@ impl Node {
     }
 
     /// Complete what follows `trigger` in an [`input`](crate::input) or a
-    /// [`text_area`](crate::text_area): once a word starts with `trigger`
+    /// [`text_area`](crate::widgets::text_area): once a word starts with `trigger`
     /// (`@` for a mention, `/` for a command), the pop-up opens at it with
     /// the candidates `source` gives for the query, what is typed from the
     /// trigger to the caret. A candidate's `replace` counts bytes of the

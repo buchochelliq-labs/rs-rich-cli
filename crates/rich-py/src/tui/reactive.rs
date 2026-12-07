@@ -17,7 +17,8 @@ use pyo3::types::{PyList, PySet, PyTuple};
 
 use rich_embed::ExitStatus;
 use rich_intuituive as intuituive;
-use rich_intuituive::widgets::{Date, DateTime, Order, Time};
+use rich_intuituive::interact::datetime::{Date, DateTime, Time};
+use rich_intuituive::widgets::Order;
 use rich_intuituive::{Load, Memo, Resource, Signal};
 
 use super::app::PyCtx;
@@ -721,7 +722,7 @@ fn tui_every(interval: &Bound<'_, PyAny>, tick: &Bound<'_, PyAny>) -> PyResult<(
 /// showing the latest lines, which on an append renders only the new ones.
 #[pyclass(name = "Log", module = "rs_rich.tui", frozen)]
 pub(crate) struct PyLog {
-    log: intuituive::Log,
+    log: intuituive::log::Log,
     app: Option<Handle>,
     home: Home,
 }
@@ -745,7 +746,7 @@ impl PyLog {
     fn new(capacity: usize) -> PyResult<PyLog> {
         let app = require("Log()")?;
         Ok(PyLog {
-            log: intuituive::Log::new(capacity),
+            log: intuituive::log::Log::new(capacity),
             app: Some(app),
             home: Home::here(),
         })

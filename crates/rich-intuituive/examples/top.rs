@@ -38,12 +38,12 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use intuituive::Level;
+use intuituive::NodeId;
 use intuituive::interact::MouseKind;
 use intuituive::prelude::*;
 use intuituive::query::{
     self, Grammar, Kind as FieldKind, Matcher, QueryError, Record, TextMatch, Value,
 };
-use intuituive::reactive::NodeId;
 use intuituive::rich::Style;
 use intuituive::rich::markup::escape;
 use intuituive::widgets::{

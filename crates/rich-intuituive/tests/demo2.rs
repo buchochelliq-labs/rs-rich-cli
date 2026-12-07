@@ -10,8 +10,8 @@ mod demo2;
 use std::time::Duration;
 
 use demo2::{EMAILS, HOPS, INGREDIENTS, Options, SHEET, demo2_app};
+use intuituive::interact::datetime::Date;
 use intuituive::interact::{Button, Event, Mouse, MouseKind};
-use intuituive::widgets::Date;
 use intuituive::{Driver, Stylesheet, assert_screen, assert_screen_styled};
 
 const WIDTH: u16 = 81;

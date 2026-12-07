@@ -14,12 +14,12 @@ use crate::jobs::{JobOutcome, JobProgress, Jobs, jobs, jobs_panel_with};
 use crate::node::Node;
 use crate::reactive::{Signal, signal};
 
-pub use crate::jobs::{JobState, JobsPanelOptions};
+use crate::jobs::{JobState, JobsPanelOptions};
 
 /// What [`Tasks::on_fail`] runs.
 type OnFail = Rc<RefCell<dyn FnMut(&Job, &mut Ctx)>>;
 
-/// A file job in a [`Tasks`] list: the core's [`Job`](crate::jobs::Job)
+/// A file job in a [`Tasks`] list: the core's [`Job`](crate::Job)
 /// with a file operation's [`Progress`].
 pub type Job = crate::jobs::Job<Progress>;
 

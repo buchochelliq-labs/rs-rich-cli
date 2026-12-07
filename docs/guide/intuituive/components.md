@@ -75,7 +75,7 @@ column([
 
 ```rust
 use intuituive::command_line::{command_line_with, CommandLine, CommandLineOptions, Mode};
-use intuituive::{complete_words, history_in, Completion};
+use intuituive::complete::{Completion, complete_words, history_in};
 
 // An input that completes and remembers.
 input(query)
@@ -388,7 +388,8 @@ diff_view_with(
 ## Calendars and dates
 
 ```rust
-use intuituive::widgets::{calendar_options, CalendarOptions, Date, Weekday};
+use intuituive::interact::datetime::Date;
+use intuituive::widgets::{CalendarOptions, Weekday, calendar_options};
 
 let day = signal(Date::new(2026, 10, 7));
 calendar_options(
@@ -426,7 +427,8 @@ calendar_options(
   read a signal. Twelve in a `grid` make a year:
 
   ```rust
-  use intuituive::widgets::{month, CalendarOptions, Date};
+  use intuituive::interact::datetime::Date;
+  use intuituive::widgets::{CalendarOptions, month};
 
   let year = signal(2026);
   let months = (1..=12).map(move |m| {
@@ -456,7 +458,8 @@ calendar_options(
 A year and an agenda beside it, as taskwarrior-tui and calcurse draw them:
 
 ```rust
-use intuituive::widgets::{agenda, year_view, Date, YearOptions};
+use intuituive::interact::datetime::Date;
+use intuituive::widgets::{YearOptions, agenda, year_view};
 
 let today = Date::new(2026, 10, 19);
 row([
@@ -473,7 +476,8 @@ and `Weekday::of(date)` finds one.
 ### Times, and a date with a time
 
 ```rust
-use intuituive::widgets::{datetime_picker, time_picker, DateTime, DateTimeOptions, Time};
+use intuituive::interact::datetime::{DateTime, Time};
+use intuituive::widgets::{DateTimeOptions, datetime_picker, time_picker};
 
 let start = signal(Time::new(9, 0, 0));
 let meeting = signal(DateTime::new(Date::new(2026, 10, 17), Time::new(9, 0, 0)));
@@ -515,7 +519,7 @@ let grammar = Grammar::new()
     .field("project", Kind::Text).matching(TextMatch::Prefix).alias("proj", "project")
     .field("due", Kind::Date)
     .field("urgency", Kind::Number)
-    .dates(move |word| intuituive::dates::parse(word, now).ok());
+    .dates(move |word| intuituive::interact::dates::parse(word, now).ok());
 let query = query::parse("proj:home +next (due.before:eow or urgency > 5)", &grammar)?;
 let shown: Vec<&Task> = tasks.iter().filter(|t| query.matches(*t)).collect();
 ```
@@ -537,7 +541,7 @@ let shown: Vec<&Task> = tasks.iter().filter(|t| query.matches(*t)).collect();
   Taskwarrior's ids), and says whether case counts, whether an unknown
   `name:value` is a word (`.lenient()`), and whether `+word` is a tag. A
   Taskwarrior or a process list's syntax is a grammar, not core code.
-- **Dates as typed:** `intuituive::dates` (rs-rich-interact's) reads
+- **Dates as typed:** `intuituive::interact::dates` (rs-rich-interact's) reads
   `now`, `today`, `tomorrow`, `eod`, `monday`, `eow`, `som`, `eoy`,
   `2026-11-01`, `14:30`, `3d`, `2w` and the rest relative to a given now
   (`dates::parse(word, now)`, `parse_with(.., DateOptions::new()

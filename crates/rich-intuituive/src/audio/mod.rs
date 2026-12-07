@@ -42,7 +42,7 @@
 //!   to choose one in the app.
 //! - ALSA's complaints on stderr (`ALSA lib conf.c: …`) are kept off the
 //!   screen while devices are listed and opened; [`messages`] has them,
-//!   and [`Capture::log`] sends them to a [`Log`](crate::Log).
+//!   and [`Capture::log`] sends them to a [`Log`](crate::log::Log).
 //!
 //! The `pulse` feature adds PulseAudio (and PipeWire's PulseAudio server)
 //! as [`Host::Pulse`], through cpal's own client, which needs no system

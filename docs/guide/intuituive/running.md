@@ -124,7 +124,7 @@ environment variable, when the app does not choose):
 
 ```rust
 use intuituive::prelude::*;
-use intuituive::PaintStrategy;
+use intuituive::screen::PaintStrategy;
 
 let app = App::new(|| label("hello")).paint_strategy(PaintStrategy::Cells);
 ```
@@ -179,7 +179,7 @@ loop, a socket, another framework), use `App::driver`. Each turn:
 
 ```rust
 use std::time::Instant;
-use intuituive::interact::from_crossterm;
+use rich_interact::from_crossterm;
 
 let mut driver = app.driver(width, height);
 let start = Instant::now();

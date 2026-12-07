@@ -9,10 +9,10 @@ use rich_interact::{Button as MouseButton, KeyCode, MouseKind};
 
 use crate::a11y::{AccessState, Role};
 use crate::app::Ctx;
-use crate::layout::Size;
 use crate::node::{Axis, Node};
 use crate::notify::Level;
 use crate::reactive::{Signal, signal};
+use crate::sizing::Size;
 use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEvent, widget};
 
 type Read = Box<dyn Fn() -> String>;

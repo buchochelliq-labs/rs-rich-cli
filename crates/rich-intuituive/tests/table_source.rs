@@ -5,9 +5,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering as Atomic};
 
 use intuituive::prelude::*;
-use intuituive::widgets::{
-    Column, Order, RowCount, TableOptions, TableSource, ViewQuery, source_table, view_of,
-};
+use intuituive::source::{RowCount, TableSource, ViewQuery, source_table, view_of};
+use intuituive::widgets::{Column, Order, TableOptions};
 
 /// A source of `total` rows, `found` of them known yet, read by `len` on
 /// the app's thread (`row`, read on a worker, reads no signals); it counts

@@ -32,8 +32,8 @@ use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
+use intuituive::NodeId;
 use intuituive::prelude::*;
-use intuituive::reactive::NodeId;
 use intuituive::widgets::{
     Column, RowRects, TableOptions, TreeItem, table_with, tabs, tree_keyed, tree_reveal, vsplit,
 };

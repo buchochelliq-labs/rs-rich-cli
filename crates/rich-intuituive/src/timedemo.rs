@@ -4,7 +4,8 @@
 //! Doom's `-timedemo` replays a recorded demo (its inputs only) with no
 //! waits and reports frames per second; every Doom port has been compared
 //! that way since. [`App::timedemo`] does the same for an intuiTUIve app:
-//! a [`Script`] of events and waits runs on the headless [`Driver`]'s
+//! a [`Script`] of events and waits runs on the headless
+//! [`Driver`](crate::Driver)'s
 //! virtual clock, so a `wait` of a minute fires a minute of timers and
 //! animation frames at once, and each frame's build and encode time,
 //! bytes and painter counts are kept. Any app becomes a benchmark scene

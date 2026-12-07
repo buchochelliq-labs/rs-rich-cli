@@ -50,9 +50,9 @@ use intuituive::command_line::{CommandLine, Mode as Line, command_line};
 use intuituive::prelude::*;
 use intuituive::rich::markup::escape;
 use intuituive::rich::{Style, Text};
+use intuituive::source::{RowCount, TableSource, View, ViewQuery, view_of};
 use intuituive::widgets::{
-    Column, Order, RowCount, Scrollbar, Show, TableLayout, TableOptions, TableSource, View,
-    ViewQuery, view_of, virtual_table_with,
+    Column, Order, Scrollbar, Show, TableLayout, TableOptions, virtual_table_with,
 };
 use intuituive::{HelpOptions, rule, spawn_stream};
 use rich_ext::plugin::TextTransform;

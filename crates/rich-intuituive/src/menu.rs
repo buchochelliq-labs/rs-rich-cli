@@ -41,9 +41,9 @@ use rich::Segment;
 use rich_interact::{KeyCode, MouseKind};
 
 use crate::app::{Anchor, Ctx, Placement};
-use crate::layout::Size;
 use crate::node::{Axis, Node};
 use crate::screen::Rect;
+use crate::sizing::Size;
 use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEvent, widget};
 
 type Action = Rc<RefCell<dyn FnMut(&mut Ctx)>>;

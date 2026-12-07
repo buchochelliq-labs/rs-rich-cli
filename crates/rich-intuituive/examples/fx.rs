@@ -10,7 +10,7 @@
 
 use std::time::Duration;
 
-use intuituive::Direction;
+use intuituive::focus::Direction;
 use intuituive::fx::{self, Fx};
 use intuituive::prelude::*;
 

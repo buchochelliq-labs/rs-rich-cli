@@ -28,9 +28,9 @@ fn serial() -> std::sync::MutexGuard<'static, ()> {
 
 use std::time::Duration;
 
-use intuituive::PaintStrategy;
 use intuituive::interact::headless::Script;
 use intuituive::prelude::*;
+use intuituive::screen::PaintStrategy;
 use intuituive::screen::{PaintStats, Painter, Screen};
 use intuituive::widget::{Canvas, DrawCx};
 use rich_ext::qa::profile::{AllocStats, CountingAllocator};
@@ -169,7 +169,7 @@ fn app(scene: Scene, rows: u16) -> App {
         Scene::ListPage | Scene::ListRow => App::new(move || {
             let top = signal(0usize);
             let page = rows as usize;
-            intuituive::widget(Rows {
+            intuituive::widget::widget(Rows {
                 top,
                 lines: Vec::new(),
             })
@@ -244,7 +244,7 @@ struct Rows {
     lines: Vec<Vec<rich::Segment>>,
 }
 
-impl intuituive::Widget for Rows {
+impl intuituive::widget::Widget for Rows {
     fn draw(&mut self, cx: &mut DrawCx, canvas: &mut Canvas) {
         let top = self.top.get();
         if self.lines.is_empty() {

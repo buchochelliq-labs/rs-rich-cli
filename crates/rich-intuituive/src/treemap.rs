@@ -5,10 +5,10 @@
 use std::hash::Hash;
 use std::rc::Rc;
 
-use crate::layout::squarify;
 use crate::node::Node;
 use crate::reactive::Runtime;
 use crate::screen::Rect;
+use crate::sizing::squarify;
 use crate::widget::{Canvas, DrawCx, MeasureCx, Widget};
 
 /// How a [`treemap_with`] lays its tiles out: the smallest tile, a cell's

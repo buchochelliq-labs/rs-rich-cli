@@ -11,10 +11,10 @@ use crate::files::listing::{
 use rich::markup::escape;
 
 use super::model::DirModel;
-use crate::layout::TextAlign;
 use crate::list::{RowRects, list_lazy};
 use crate::node::{Node, switch, text};
 use crate::reactive::Signal;
+use crate::sizing::TextAlign;
 
 /// What a file list shows at the right of each entry: Yazi's line modes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -121,7 +121,8 @@ impl<'a> EntryLook<'a> {
 /// [`file_list`]), so the hovered row's bar takes it.
 ///
 /// ```
-/// use intuituive::files::{entry_markup, Entry, EntryLook};
+/// use intuituive::files::{EntryLook, entry_markup};
+/// use intuituive::files::listing::Entry;
 ///
 /// let entry = Entry::read(&std::env::temp_dir(), "no-such-file.md");
 /// let look = EntryLook::new().find(Some("such"));

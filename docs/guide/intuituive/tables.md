@@ -344,7 +344,8 @@ The top clone's process tree is built so.
 ### Rows from a source
 
 ```rust
-use intuituive::widgets::{source_table, view_of, Order, RowCount, TableSource, ViewQuery};
+use intuituive::source::{RowCount, TableSource, ViewQuery, source_table, view_of};
+use intuituive::widgets::Order;
 
 struct Indexed { /* an index of record offsets, built on a task */ }
 impl TableSource for Indexed {

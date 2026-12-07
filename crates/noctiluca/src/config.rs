@@ -1068,7 +1068,7 @@ fn edit<T>(path: &Path, change: impl FnOnce(&mut toml_edit::DocumentMut) -> T) -
         io::Error::new(io::ErrorKind::InvalidData, e.to_string())
     })?;
     let out = change(&mut doc);
-    rich_intuituive::write_atomic(path, doc.to_string().as_bytes())?;
+    rich_intuituive::state::write_atomic(path, doc.to_string().as_bytes())?;
     Ok(out)
 }
 

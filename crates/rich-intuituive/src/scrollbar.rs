@@ -685,8 +685,8 @@ impl Node {
     /// [`list`]: crate::list
     /// [`virtual_list`]: crate::widgets::virtual_list
     /// [`tree`]: crate::widgets::tree
-    /// [`text_area`]: crate::text_area
-    /// [`Log`]: crate::Log
+    /// [`text_area`]: crate::widgets::text_area
+    /// [`Log`]: crate::log::Log
     pub fn scrollbar(self, bar: Scrollbar) -> Node {
         let set = |slot: &mut Bar| *slot = Bar::new(Some(bar.clone()));
         let done = self

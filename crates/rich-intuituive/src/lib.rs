@@ -57,16 +57,18 @@
 //!   `bar_spectrum` show levels and spectra (`viz`), and `files` has a
 //!   file manager's components: Miller columns, file lists, previews,
 //!   background file jobs and a streaming finder (`files`).
-//! - **Generic building blocks**: [`miller_of`] (Miller columns over any
-//!   [`MillerSource`] tree), [`jobs`](fn@jobs) and [`jobs_panel`]
-//!   (cancellable work with progress), [`fuzzy_list`] and [`finder_of`]
-//!   (a fuzzy list over any stream of items), [`preview_of`] (a value
-//!   loaded off the app's thread for the current key), [`multi_select`]
-//!   (a selection by key with a visual range), [`list_search`] (find next
-//!   and previous over a list), [`tab_set`](fn@tab_set) (tabs' states with one
-//!   active), [`facts`] (a description list), [`digits`] (big digits
+//! - **Generic building blocks**: [`miller_of`](miller::miller_of)
+//!   (Miller columns over any [`MillerSource`](miller::MillerSource)
+//!   tree), [`jobs`](fn@jobs) and [`jobs_panel`] (cancellable work with
+//!   progress), [`fuzzy_list`](finder::fuzzy_list) and
+//!   [`finder_of`](finder::finder_of) (a fuzzy list over any stream of
+//!   items), [`preview_of`] (a value loaded off the app's thread for the
+//!   current key), [`multi_select`](select::multi_select) (a selection by
+//!   key with a visual range), [`list_search`](select::list_search) (find
+//!   next and previous over a list), [`tab_set`](widgets::tab_set) (tabs'
+//!   states with one active), [`facts`] (a description list), [`digits`] (big digits
 //!   in any build), [`dial`] (a value on an arc), [`rating`] (a score
-//!   in stars), [`carousel`] (a paged strip of items), and [`state`]'s files and [`FrecencyStore`] (an
+//!   in stars), [`carousel`] (a paged strip of items), and [`state`]'s files and [`FrecencyStore`](state::FrecencyStore) (an
 //!   app's state between sessions). The core is generic only; the domain
 //!   plugins above build on these.
 //! - **Sprites and pixels**: [`sprite::stage`] draws [`sprite::Sprite`]s
@@ -111,7 +113,7 @@
 
 pub mod a11y;
 mod actions;
-pub mod app;
+mod app;
 #[cfg(feature = "pcm")]
 pub mod audio;
 #[cfg(feature = "art")]
@@ -121,7 +123,7 @@ mod bars;
 mod big_text;
 mod bindings;
 mod board;
-pub mod border;
+mod border;
 mod builtin;
 mod calendar;
 mod carousel;
@@ -156,8 +158,16 @@ mod hex;
 mod image;
 mod input;
 pub mod inspect;
-pub mod jobs;
-pub mod layout;
+mod jobs;
+/// Layout arithmetic outside a node: lay tracks out along an axis as a
+/// [`column`](fn@column) or [`row`] does ([`split`](layout::split)), and squarify
+/// weights into a treemap's rectangles ([`squarify`](layout::squarify)). The sizes and alignments themselves
+/// ([`Size`], [`Align`], [`Justify`], …) are at the crate root.
+pub mod layout {
+    pub use crate::sizing::{
+        Squarified, Track, adaptive_columns, split, split_with_spacers, squarify,
+    };
+}
 mod list;
 mod lockstep;
 pub mod log;
@@ -169,7 +179,7 @@ pub mod menu;
 #[cfg(feature = "micro")]
 pub mod micro_sprite;
 pub mod miller;
-pub mod node;
+mod node;
 mod node_list;
 mod notice;
 mod notify;
@@ -179,10 +189,10 @@ mod palette;
 mod parity;
 pub mod pixels;
 mod place;
-pub mod preview;
+mod preview;
 pub mod query;
 mod rating;
-pub mod reactive;
+mod reactive;
 mod reorder;
 mod rule;
 pub mod screen;
@@ -193,6 +203,7 @@ mod select_field;
 mod sequence;
 mod sheet;
 mod signals;
+mod sizing;
 mod solver;
 pub mod source;
 mod spans;
@@ -203,14 +214,14 @@ pub mod sprite;
 pub mod sprite_sheet;
 pub mod state;
 mod steps;
-pub mod tab_set;
+mod tab_set;
 mod table_scroll;
-pub mod task;
+mod task;
 pub mod testing;
 mod text_area;
-pub mod text_edit;
+mod text_edit;
 pub mod timedemo;
-pub mod transport;
+mod transport;
 mod tree;
 mod tree_table;
 mod treemap;
@@ -230,8 +241,7 @@ pub use rich;
 /// What intuiTUIve's API names from rs-rich-interact, and the headless
 /// driver its tests run on: the event model ([`Key`](interact::Key),
 /// [`Mouse`](interact::Mouse), [`Event`](interact::Event), …), the
-/// [`Component`](interact::Component) trait a
-/// [`component`](crate::component) node hosts, the session and its
+/// [`Component`](interact::Component) trait a [`component`] node hosts, the session and its
 /// backends, [`keymap`](interact::keymap), [`caret`](interact::caret),
 /// [`edit`](interact::edit) and [`edit_keys`](interact::edit_keys),
 /// [`datetime`](interact::datetime) and [`dates`](interact::dates),
@@ -269,12 +279,7 @@ pub use chart_nodes::{
 pub use chips::{chip, chip_of, tag_input};
 pub use collapsible::{Status, accordion, collapsible, collapsible_with};
 pub use color_picker::color_picker;
-pub use command_line::{CommandLine, CommandLineOptions, command_line, command_line_with};
 pub use commands::{Hit, HitSink, Provider, SystemCommands, Themes};
-pub use complete::{
-    CompleteOptions, Completion, InputHistory, complete_words, history_file, history_in,
-    history_session,
-};
 pub use controls::{
     ButtonVariant, CheckState, button, button_of, checkbox, checkbox_of, checkbox_tri, radio,
     radio_keyed, range_slider, slider, switch_of, switch_toggle,
@@ -288,10 +293,7 @@ pub use facts::{facts, facts_of};
 pub use feed::{
     Feed, FeedEnd, FeedState, FeedTeller, Pace, Play, latest_feed, latest_iter, latest_with_state,
 };
-pub use finder::{FuzzyOptions, FuzzySource, finder_of, fuzzy_list, fuzzy_list_with};
-pub use focus::Direction;
-pub use fx::Fx;
-pub use help::{HelpOptions, KeyFormat, KeyHintsOptions};
+pub use help::{HelpOptions, KeyFormat};
 #[cfg(feature = "art")]
 pub use image::{
     ImageAnchor, ImageFit, ImageMode, ImagePresentation, ImageView, KittyFeatures, Picture,
@@ -300,21 +302,18 @@ pub use image::{
 };
 pub use input::{input, number_input};
 pub use jobs::{
-    Job, JobOutcome, JobProgress, JobState, Jobs, JobsPanelOptions, ProcessOutcome, ProcessOutput,
-    jobs, jobs_panel, jobs_panel_with,
+    CancelToken, Job, JobOutcome, JobProgress, JobState, Jobs, JobsPanelOptions, ProcessOutcome,
+    ProcessOutput, job_line, job_line_with, jobs, jobs_panel, jobs_panel_with,
 };
-pub use layout::{Align, AlignContent, Justify, Size, StackLayout, TextAlign};
-pub use list::list_optional;
 pub use lockstep::{Lockstep, Steps, stepped_worker, stepped_worker_with};
-pub use log::Log;
 #[cfg(feature = "syntax")]
 pub use markdown::{MarkdownStream, markdown};
 #[cfg(feature = "syntax")]
 pub use markdown_viewer::{MarkdownHeading, MarkdownViewer, markdown_viewer};
-pub use miller::{MillerSource, miller_in, miller_of};
 pub use node::{
-    Node, column, component, each, fit_text, grid, keyed, label, layers, leaf, list, renderable,
-    repeating, row, scroll, scroll_both, scroll_both_with, scroll_with, scroll_x, switch, text,
+    Axis, Node, column, component, each, fit_text, grid, keyed, label, layers, leaf, list,
+    renderable, repeating, row, scroll, scroll_both, scroll_both_with, scroll_with, scroll_x,
+    switch, text,
 };
 pub use node::{described, drawn, drawn_described};
 pub use node_list::{list_of, list_of_virtual};
@@ -329,26 +328,18 @@ pub use place::{Offset, Origin, RectHandle};
 pub use preview::{PreviewOfOptions, preview_of, preview_of_with};
 pub use rating::{rating, rating_input};
 pub use reactive::{
-    Memo, Proxy, Signal, cell_pixels, memo, on_write, on_write_ref, signal, viewport, watch,
+    Memo, NodeId, Proxy, Signal, cell_pixels, memo, on_write, on_write_ref, signal, viewport, watch,
 };
-/// What a text does with what does not fit a line: rich's.
-pub use rich::Overflow;
 pub use rule::rule;
-pub use screen::{PaintStats, PaintStrategy};
 pub use scroll_virtual::{scroll_virtual, scroll_virtual_with};
-pub use select::{ListSearch, Mark, MultiSelect, list_search, multi_select};
 pub use select_field::{SelectOption, select_field, select_field_keyed};
 pub use sheet::{Dock, SheetError, Stylesheet};
 pub use signals::{Count, History, falling, history, recent, recent_of, recent_timed, smoothed};
+pub use sizing::{Align, AlignContent, Justify, Size, StackLayout, TextAlign};
 pub use solver::Solver;
 pub use spans::SpanTarget;
 pub use spinner::spinner;
-pub use state::{
-    FrecencyStore, frecency_in, frecency_session, frecency_store, read_state, state_dir,
-    state_file, update_file, update_state, write_atomic, write_state,
-};
 pub use steps::{StepState, steps};
-pub use tab_set::{Scoped, TabSet, tab_set, tabs_for, tabs_for_indexed};
 pub use task::{
     Latest, Load, Notifier, Resource, Stream, Task, latest, latest_every, resource, resource_for,
     spawn, spawn_future, spawn_stream, spawn_then,
@@ -366,22 +357,31 @@ pub use viz::{
 pub use watch::{
     ChangeKind, PathChange, PathEvent, PathWatch, WatchOptions, watch_path, watch_path_with,
 };
-pub use widget::{Widget, widget};
-pub use widgets::text_area;
 
 /// Everything an app usually needs.
 pub mod prelude {
+    // Functions by their full path: a root name that is also a private
+    // module's (`input`, `list`, `widget`, …) would bring the module too.
     // `text` is both the function and the `text!` macro.
+    pub use crate::effect::{effect, fill};
+    pub use crate::input::{input, number_input};
+    pub use crate::list::list_optional;
+    pub use crate::log::Log;
+    pub use crate::node::list;
+    pub use crate::reactive::watch;
+    pub use crate::scroll_virtual::scroll_virtual;
+    pub use crate::text_area::text_area;
+    pub use crate::widget::{Widget, widget};
     pub use crate::{
-        Align, App, Border, Ctx, Edge, Justify, Load, Log, Memo, Node, Overflow, Proxy, Resource,
-        Shadow, Sides, Signal, Size, Task, TextAlign, Theme, Timer, Widget, after, column,
-        component, each, effect, every, fill, fixed_step, grid, input, keyed, label, latest,
-        latest_every, layers, leaf, list, list_optional, memo, number_input, on_write,
+        Align, App, Border, Ctx, Edge, Justify, Load, Memo, Node, Proxy, Resource, Shadow, Sides,
+        Signal, Size, Task, TextAlign, Theme, Timer, after, column, component, each, every,
+        fixed_step, grid, keyed, label, latest, latest_every, layers, leaf, memo, on_write,
         on_write_ref, rate, renderable, repeating, resource, resource_for, row, scroll,
-        scroll_both, scroll_virtual, scroll_with, scroll_x, signal, spawn, switch, text, text_area,
-        viewport, watch, widget,
+        scroll_both, scroll_with, scroll_x, signal, spawn, switch, text, viewport,
     };
     pub use crate::{described, drawn, drawn_described};
+    /// What a text does with what does not fit a line: rich's.
+    pub use rich::Overflow;
 }
 
 /// Console markup with `format!` arguments, read again whenever a signal it
@@ -389,7 +389,7 @@ pub mod prelude {
 #[macro_export]
 macro_rules! text {
     ($($arg:tt)*) => {
-        $crate::node::text(move || format!($($arg)*))
+        $crate::text(move || format!($($arg)*))
     };
 }
 

@@ -19,7 +19,7 @@ use crate::reactive::{Signal, signal};
 /// (no home directory). Nothing is made until something is written.
 ///
 /// ```
-/// use intuituive::state_dir;
+/// use intuituive::state::state_dir;
 ///
 /// if let Some(dir) = state_dir("notes") {
 ///     assert!(dir.ends_with("notes"));
@@ -95,7 +95,7 @@ fn read_file(file: &Path) -> io::Result<Option<Vec<u8>>> {
 /// or the new, never half of one.
 ///
 /// ```
-/// use intuituive::write_atomic;
+/// use intuituive::state::write_atomic;
 ///
 /// let file = std::env::temp_dir().join(format!("intuituive-atomic-doc-{}", std::process::id()));
 /// write_atomic(&file, b"one").unwrap();
@@ -240,7 +240,7 @@ pub struct FrecencyStore {
 /// A frecency store kept in `file` (made on the first visit), read now.
 ///
 /// ```
-/// use intuituive::frecency_store;
+/// use intuituive::state::frecency_store;
 /// use intuituive::prelude::*;
 ///
 /// let file = std::env::temp_dir().join(format!("intuituive-frecency-store-doc-{}.tsv", std::process::id()));

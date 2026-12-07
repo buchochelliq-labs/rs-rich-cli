@@ -15,12 +15,12 @@
 #[cfg(feature = "ratatui-layout")]
 mod ratatui;
 
-use crate::layout::{Justify, Track};
+use crate::sizing::{Justify, Track};
 
 /// How a [`column`](crate::column) or [`row`](crate::row) shares its
 /// length among its children: [`Node::solver`](crate::Node::solver).
-/// [`Ratatui`](Self::Ratatui) and [`RatatuiLegacy`](Self::RatatuiLegacy)
-/// are there with the `ratatui-layout` feature only (kasuari, ratatui's
+/// `Ratatui` and `RatatuiLegacy` are there with the `ratatui-layout`
+/// feature only (kasuari, ratatui's
 /// constraint solver, is its dependency).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
@@ -34,8 +34,11 @@ pub enum Solver {
     /// (`Start` by default: a ratatui `Table`'s columns). Percentages and
     /// ratios are of the whole length, gaps are its `spacing`, and what
     /// does not fit is squeezed as ratatui's solver squeezes it.
-    /// [`Size::Fixed`] is `Length`, [`Size::Percent`] `Percentage`,
-    /// [`Size::Ratio`] `Ratio`, [`Size::Flex`] `Fill`, [`Size::Auto`] a
+    /// [`Size::Fixed`](crate::Size::Fixed) is `Length`,
+    /// [`Size::Percent`](crate::Size::Percent) `Percentage`,
+    /// [`Size::Ratio`](crate::Size::Ratio) `Ratio`,
+    /// [`Size::Flex`](crate::Size::Flex) `Fill`,
+    /// [`Size::Auto`](crate::Size::Auto) a
     /// `Length` of the content; a minimum or maximum is a `Min` or `Max`
     /// over it. Not for wrapping stacks, which keep the native solver.
     /// Where the answer is not unique (fixed lengths against equal spacers,
@@ -63,12 +66,10 @@ pub enum Solver {
     /// assert_eq!(driver.screen().plain()[0], "a          b        ");
     /// ```
     #[cfg(feature = "ratatui-layout")]
-    #[cfg_attr(docsrs, doc(cfg(feature = "ratatui-layout")))]
     Ratatui,
     /// [`Ratatui`](Self::Ratatui) with `Flex::Legacy`, ratatui's default
     /// for a `Layout`: the last child takes what is left over.
     #[cfg(feature = "ratatui-layout")]
-    #[cfg_attr(docsrs, doc(cfg(feature = "ratatui-layout")))]
     RatatuiLegacy,
 }
 

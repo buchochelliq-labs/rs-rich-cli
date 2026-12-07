@@ -19,9 +19,8 @@
 use std::time::Duration;
 
 use intuituive::Driver;
-use intuituive::interact::{
-    Event, EventLoop, Key, LoopOptions, MultiSelect, Outcome, Pager, PushBackend, PushPort, Select,
-};
+use intuituive::interact::{Event, Key};
+use rich_interact::{EventLoop, LoopOptions, MultiSelect, Outcome, Pager, PushBackend, PushPort, Select};
 use rich::Text;
 use rich_ext::data::{Format, parse};
 use wasm_bindgen::prelude::*;
@@ -169,7 +168,7 @@ impl Session {
                     .or_else(|json| parse(Format::Yaml, input).map_err(|_| json))
                     .map_err(|e| e.to_string())?;
                 component(columns, rows, |event_loop| {
-                    let explorer = intuituive::interact::DataExplorer::new("data", node);
+                    let explorer = rich_interact::DataExplorer::new("data", node);
                     let handle = event_loop.mount(explorer);
                     Box::new(move || outcome(handle.take(), |path| path.to_string()))
                 })

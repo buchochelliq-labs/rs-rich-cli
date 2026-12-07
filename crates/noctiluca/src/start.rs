@@ -32,7 +32,7 @@ use std::time::Duration;
 
 use rich_art::FigletFont;
 use rich_art::animate::{AnimatedBanner, mix};
-use rich_intuituive::banner::{Play, banner};
+use rich_intuituive::banner::{BannerPlay, banner};
 use rich_intuituive::interact::keymap::Keymap;
 use rich_intuituive::pixels::{PixelSprite, Rgba};
 use rich_intuituive::prelude::*;
@@ -187,7 +187,7 @@ pub fn page(start: StartPage) -> Node {
         .seed(7);
     let (art_w, art_h) = art.size();
     let title = (art_w as u16, art_h as u16 + TAG_ROWS);
-    let play = Play::new(art.duration());
+    let play = BannerPlay::new(art.duration());
     let port = viewport();
     let chrome = start.chrome_rows;
     let fish_play = play.clone();
@@ -223,7 +223,7 @@ pub fn page(start: StartPage) -> Node {
 
 /// The banner (or, too narrow for it, the title in plain letters) and
 /// the tagline.
-fn title_block(art: AnimatedBanner, play: Play) -> Node {
+fn title_block(art: AnimatedBanner, play: BannerPlay) -> Node {
     let (art_w, _) = art.size();
     let port = viewport();
     let tagline = label(format!(
@@ -248,7 +248,7 @@ fn title_block(art: AnimatedBanner, play: Play) -> Node {
 /// The lanternfish: swimming in from the right while `play` runs, then
 /// still, its lure pulsing with the banner's glow. Enter or a click runs
 /// `about`.
-fn fish(art: AnimatedBanner, play: Play, about: Rc<dyn Fn(&mut Ctx)>, at: FishPlace) -> Node {
+fn fish(art: AnimatedBanner, play: BannerPlay, about: Rc<dyn Fn(&mut Ctx)>, at: FishPlace) -> Node {
     let port = viewport();
     let fish_w = FISH_CELLS.0;
     let sprites = move || {

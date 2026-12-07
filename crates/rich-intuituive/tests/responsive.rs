@@ -5,9 +5,9 @@
 use std::cell::Cell;
 use std::time::Duration;
 
+use intuituive::Axis;
 use intuituive::a11y::Role;
 use intuituive::interact::{Button, Event, Mouse, MouseKind};
-use intuituive::node::Axis;
 use intuituive::prelude::*;
 use intuituive::widgets::split;
 use intuituive::{Driver, Placement, Stylesheet, assert_screen, assert_screen_styled};

@@ -53,10 +53,10 @@ use rich_interact::{Button, Key, KeyCode, Mouse, MouseKind};
 
 use crate::a11y::Role;
 use crate::app::FrameStats;
-use crate::layout::{Align, AlignContent, Justify, Size, StackLayout};
 use crate::node::{Axis, Node};
 use crate::reactive::NodeId;
 use crate::screen::{Rect, Screen};
+use crate::sizing::{Align, AlignContent, Justify, Size, StackLayout};
 
 /// How many events the trace keeps; the oldest go first.
 pub const TRACE_LIMIT: usize = 1000;

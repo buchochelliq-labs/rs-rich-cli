@@ -16,11 +16,11 @@ use rich_ext::hex::HexView;
 use super::model::dir_model_of;
 use super::row::{FileListOptions, file_list};
 use crate::app::Ctx;
-use crate::layout::TextAlign;
 use crate::node::{Node, leaf, scroll_with, switch, text};
 use crate::preview::{PreviewOfOptions, preview_of_with};
 use crate::reactive::{Signal, signal};
 use crate::scrollbar::{Scrollbar, Show};
+use crate::sizing::TextAlign;
 
 /// What a preview pane shows.
 #[derive(Clone, Debug, Default, PartialEq)]

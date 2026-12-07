@@ -3,11 +3,11 @@
 //! (`examples/files.rs`) took a few hundred lines each to write. A plugin:
 //! each component with a generic shape underneath is that core component
 //! with a file system plugged in ([`miller`] on
-//! [`miller_of`](crate::miller_of), [`tasks`] on [`jobs`](crate::jobs::jobs),
+//! [`miller_of`](crate::miller::miller_of), [`tasks`] on [`jobs`](crate::jobs),
 //! [`finder`] on [`fuzzy_list`](crate::finder::fuzzy_list), [`preview`]
 //! on [`preview_of`](crate::preview_of), [`tabs`] on
-//! [`tab_set`](crate::tab_set()), [`selection`] on
-//! [`multi_select`](crate::multi_select), [`path_crumb`] on
+//! [`tab_set`](crate::widgets::tab_set()), [`selection`] on
+//! [`multi_select`](crate::select::multi_select), [`path_crumb`] on
 //! [`breadcrumb`](crate::widgets::breadcrumb)).
 //!
 //! - [`dir_model`]: a directory's entries as signals, sorted and filtered,
@@ -37,15 +37,15 @@
 //!   in while the walk goes on (Yazi's `z` over fd and fzf), titled and
 //!   bordered with [`finder_with`].
 //! - [`tabs`]: tabs over Miller's columns, each with its directory and a
-//!   back/forward history (on the core's [`tab_set`](crate::tab_set()) and
+//!   back/forward history (on the core's [`tab_set`](crate::widgets::tab_set()) and
 //!   [`history`](crate::history)).
 //! - [`selection`] and [`Yank`]: what actions act on
 //!   ([`Miller::targets`]), on the core's
-//!   [`multi_select`](crate::multi_select), one per tab with [`tabs`];
+//!   [`multi_select`](crate::select::multi_select), one per tab with [`tabs`];
 //!   files yanked to paste, or to link ([`Yank::link`]).
 //! - [`frecency`]: directories ranked by visits, kept across sessions
 //!   (Yazi's `Z` over zoxide), on the core's
-//!   [`FrecencyStore`](crate::FrecencyStore).
+//!   [`FrecencyStore`](crate::state::FrecencyStore).
 //! - [`search`]: a search by name or content (`fd`, `rg`, else a walk)
 //!   whose results Miller lists ([`Miller::show_search`]).
 //! - [`spot`], [`bulk_rename`] and [`shell`]: a file's details, renaming
@@ -54,7 +54,8 @@
 //!   [`pick_files`] picks several, marked with Space or Tab.
 //! - [`path_crumb`]: a path as a header, the home directory as `~`.
 //! - [`git_status`]: `git status` per file, loaded in the background.
-//! - [`hex_view`]: the core's scrolling hex dump, re-exported.
+//! - The core's [`hex_view`](crate::widgets::hex_view) shows any bytes,
+//!   a file's among them, as a scrolling hex dump.
 //!
 //! The parts that need no terminal are modules of their own, moved here
 //! from rs-rich-ext in 0.1.0: [`filetype`] (icons, colours, MIME types),
@@ -115,11 +116,6 @@ mod tasks;
 
 use std::sync::atomic::Ordering;
 
-/// The moves of Miller's columns, for [`Miller::go`] and
-/// [`Miller::navigation_with`]: the core's.
-pub use crate::miller::Move;
-/// The core's [`hex_view`], here too.
-pub use crate::widgets::hex_view;
 pub use crumb::{home_dir, path_crumb, path_crumb_at, path_parts};
 pub use dir_tree::{DirTreeView, dir_tree};
 pub use finder::{Finder, finder, finder_with, path_completer};
@@ -141,13 +137,7 @@ pub use select::{Yank, selection};
 pub use shell::{ShellOptions, bulk_rename, shell, shell_command};
 pub use spot::{spot, spot_facts};
 pub use tabs::{FileTab, FileTabs, tabs};
-pub use tasks::{Job, JobState, JobsPanelOptions, Tasks, tasks, tasks_panel, tasks_panel_with};
-
-/// What kind of link [`Yank::link`] makes, from [`file_ops`].
-pub use file_ops::LinkKind;
-/// The listing types the components take, from [`git`] and [`listing`].
-pub use git::{Change, GitStatus};
-pub use listing::{Entry, Sort, SortBy};
+pub use tasks::{Job, Tasks, tasks, tasks_panel, tasks_panel_with};
 
 use crate::reactive::{Proxy, Runtime};
 

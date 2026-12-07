@@ -15,11 +15,11 @@ use std::time::Duration;
 use rich_interact::{KeyCode, MouseKind};
 
 use crate::app::Ctx;
-use crate::layout::Size;
 use crate::node::{Axis, Node};
 use crate::reactive::{Runtime, Signal};
 use crate::screen::Rect;
 use crate::scrollbar::{Bar, Scrollbar};
+use crate::sizing::Size;
 use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, ScrollCx, Used, Widget, WidgetEvent};
 
 /// Items per block of summed heights: finding a row walks the blocks, then

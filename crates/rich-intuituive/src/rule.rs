@@ -3,9 +3,9 @@
 //! `├──┤`, the help box's divider.
 
 use crate::border::Border;
-use crate::layout::Size;
 use crate::node::{Axis, Node};
 use crate::screen::Rect;
+use crate::sizing::Size;
 use crate::widget::{Canvas, DrawCx, MeasureCx, Widget};
 
 /// A line across, one row tall, in the theme's `border` style: a divider

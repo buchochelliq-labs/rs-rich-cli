@@ -8,13 +8,13 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use common::{run, screen};
+use intuituive::Axis;
+use intuituive::interact::datetime::Date;
 use intuituive::interact::headless::Script;
 use intuituive::interact::{Button, MouseKind};
-use intuituive::node::Axis;
 use intuituive::prelude::*;
 use intuituive::widgets::{
-    Date, TreeItem, calendar, calendar_with, split, split_with, tree, tree_with, virtual_list,
-    vsplit,
+    TreeItem, calendar, calendar_with, split, split_with, tree, tree_with, virtual_list, vsplit,
 };
 
 fn items() -> Vec<TreeItem> {

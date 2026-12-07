@@ -11,9 +11,9 @@ use super::crumb::path_crumb;
 use super::miller::miller;
 use super::select::selection;
 use crate::app::Ctx;
-use crate::layout::Size;
 use crate::node::{Node, column, label};
 use crate::notify::Level;
+use crate::sizing::Size;
 
 /// What [`pick_file`] runs with the file picked.
 type Picked = Rc<RefCell<Option<Box<dyn FnOnce(PathBuf, &mut Ctx)>>>>;

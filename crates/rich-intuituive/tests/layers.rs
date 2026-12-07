@@ -606,13 +606,13 @@ impl intuituive::widget::Widget for Word {
     fn measure(
         &mut self,
         _cx: &intuituive::widget::MeasureCx,
-        axis: intuituive::node::Axis,
+        axis: intuituive::Axis,
         _width: u16,
         _height: u16,
     ) -> u16 {
         match axis {
-            intuituive::node::Axis::Horizontal => 12,
-            intuituive::node::Axis::Vertical => 1,
+            intuituive::Axis::Horizontal => 12,
+            intuituive::Axis::Vertical => 1,
         }
     }
 

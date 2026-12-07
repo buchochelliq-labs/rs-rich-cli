@@ -15,7 +15,7 @@ use intuituive::widget::{Canvas, DrawCx};
 /// A widget that takes 5 ms to draw.
 struct Slow(Signal<u32>);
 
-impl intuituive::Widget for Slow {
+impl intuituive::widget::Widget for Slow {
     fn draw(&mut self, _cx: &mut DrawCx, canvas: &mut Canvas) {
         let n = self.0.get();
         std::thread::sleep(Duration::from_millis(5));
@@ -26,7 +26,7 @@ impl intuituive::Widget for Slow {
 fn slow_app() -> App {
     App::new(|| {
         let n = signal(0u32);
-        intuituive::widget(Slow(n))
+        intuituive::widget::widget(Slow(n))
             .on_key("+", move |_| n.update(|n| *n += 1))
             .on_key("q", |cx| cx.quit())
     })

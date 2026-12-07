@@ -96,7 +96,7 @@ pub struct WebControl {
     /// it is answered.
     pub pending: Cell<bool>,
     /// The widget's node, to focus it.
-    pub widget: Cell<Option<rich_intuituive::reactive::NodeId>>,
+    pub widget: Cell<Option<rich_intuituive::NodeId>>,
 }
 
 impl WebControl {

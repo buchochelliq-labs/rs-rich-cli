@@ -9,9 +9,9 @@ use rich_interact::{Button as MouseButton, KeyCode, MouseKind};
 
 use crate::a11y::Role;
 use crate::app::Ctx;
-use crate::layout::Size;
 use crate::node::{Axis, Node};
 use crate::reactive::Signal;
+use crate::sizing::Size;
 use crate::widget::{Canvas, DrawCx, EventCx, MeasureCx, Used, Widget, WidgetEvent, widget};
 
 /// A badge's cells, with a `×` before its closing pad when it can be
@@ -218,7 +218,7 @@ struct Piece {
 /// while it has the focus. The chips wrap onto more rows when they do not
 /// fit its width; it is one row unless sized otherwise, and
 /// [`grow(min, max)`](Node::grow) makes it as tall as its rows, from `min`
-/// to `max`, as a [`text_area`](crate::text_area)'s. Where there are more
+/// to `max`, as a [`text_area`](crate::widgets::text_area)'s. Where there are more
 /// rows than room, the rest go on the last row, cut at the width; while
 /// something is typed, that row starts at a later chip if it must, so
 /// what is typed shows. Its role is a text box, its value the tags.

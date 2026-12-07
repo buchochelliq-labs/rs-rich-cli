@@ -31,8 +31,8 @@
 
 use std::cell::RefCell;
 
+use intuituive::NodeId;
 use intuituive::prelude::*;
-use intuituive::reactive::NodeId;
 use intuituive::widgets::tabs;
 
 /// The tabs, in order.

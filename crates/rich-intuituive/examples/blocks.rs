@@ -33,9 +33,10 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
+use intuituive::Ctx;
 use intuituive::prelude::*;
 use intuituive::sprite::{Placed, Sprite, StageOptions, stage_with};
-use intuituive::{Ctx, state_file, write_atomic};
+use intuituive::state::{state_file, write_atomic};
 
 // The model: no framework in it.
 

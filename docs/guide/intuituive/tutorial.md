@@ -165,7 +165,7 @@ title like `[x]` from being read as markup.
 New to-dos are typed into an `Input`, one of rs-rich-interact's components:
 
 ```rust
-use intuituive::interact::Input;
+use rich_interact::Input;
 
 let entry = repeating(
     || Input::new("Add"),

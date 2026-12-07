@@ -1,7 +1,7 @@
 //! The text editors' editing options: rebindable keys and presets, a
 //! modal preset's hook, search with a find bar, word wrap, the cursor line,
 //! the caret's shape, tabs, the undo history and an input's validation
-//! message. Builders on [`Node`] for a [`text_area`](crate::text_area) or
+//! message. Builders on [`Node`] for a [`text_area`](crate::widgets::text_area) or
 //! an [`input`](crate::input); on any other node they do nothing.
 //!
 //! The editing itself is rs-rich-interact's: `Buffer` for the text and
@@ -373,7 +373,7 @@ pub(crate) fn apply_app_keymap(
     });
 }
 
-/// The editing options of a [`text_area`](crate::text_area) or an
+/// The editing options of a [`text_area`](crate::widgets::text_area) or an
 /// [`input`](crate::input). On any other node they do nothing.
 impl Node {
     /// Use `keymap` for the editing keys (its actions are

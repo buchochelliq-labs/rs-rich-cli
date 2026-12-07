@@ -5,7 +5,7 @@ use kasuari::WeightedRelation::{EQ, GE, LE};
 use kasuari::{Expression, Solver as Kasuari, Strength, Variable};
 
 use super::Solver;
-use crate::layout::{Justify, Size, Track};
+use crate::sizing::{Justify, Size, Track};
 
 /// Ratatui's `Flex`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

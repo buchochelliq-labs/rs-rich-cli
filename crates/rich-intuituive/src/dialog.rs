@@ -5,12 +5,12 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::app::Ctx;
-use crate::layout::{Align, Justify, Size, TextAlign};
 use crate::node::{Node, column, label, row};
 use crate::place::{Offset, Origin};
 use crate::reactive::{signal, watch};
 use crate::rich::Overflow;
 use crate::rich::markup::escape;
+use crate::sizing::{Align, Justify, Size, TextAlign};
 use crate::text_area::Caret;
 
 /// What a confirm dialog runs on yes.
@@ -427,7 +427,8 @@ impl PromptOptions {
     ///
     /// ```
     /// use intuituive::prelude::*;
-    /// use intuituive::{complete_words, PromptOptions};
+    /// use intuituive::PromptOptions;
+    /// use intuituive::complete::complete_words;
     ///
     /// let app = App::new(|| {
     ///     let picked = signal(String::new());
@@ -461,7 +462,7 @@ impl PromptOptions {
 
     /// Go through `history` with ↑ and ↓, and add what is entered to it,
     /// as [`Node::history`](crate::Node::history): a name for the
-    /// session's, or [`history_in`](crate::history_in) the app's state.
+    /// session's, or [`history_in`](crate::complete::history_in) the app's state.
     pub fn history(mut self, history: impl Into<crate::complete::InputHistory>) -> PromptOptions {
         self.history = Some(history.into());
         self

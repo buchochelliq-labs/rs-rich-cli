@@ -562,7 +562,8 @@ impl Miller {
     /// and `K` are not bound (see [`navigation`](Self::navigation)).
     ///
     /// ```
-    /// use intuituive::files::{miller, Move};
+    /// use intuituive::files::miller;
+    /// use intuituive::miller::Move;
     /// use intuituive::prelude::*;
     ///
     /// let dir = std::env::temp_dir().join(format!("intuituive-files-moves-doc-{}", std::process::id()));

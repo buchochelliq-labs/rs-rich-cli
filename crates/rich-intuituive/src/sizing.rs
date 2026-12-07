@@ -619,7 +619,7 @@ pub(crate) fn place(columns: usize, spans: &[(u16, u16)]) -> (Vec<Cellspan>, usi
 ///
 /// ```
 /// use intuituive::layout::{split, Track};
-/// use intuituive::node::Axis;
+/// use intuituive::Axis;
 /// use intuituive::screen::Rect;
 /// use intuituive::{Size, StackLayout};
 ///
@@ -639,7 +639,7 @@ pub fn split(rect: Rect, axis: Axis, tracks: &[Track], flow: StackLayout) -> Vec
 ///
 /// ```
 /// use intuituive::layout::{split_with_spacers, Track};
-/// use intuituive::node::Axis;
+/// use intuituive::Axis;
 /// use intuituive::screen::Rect;
 /// use intuituive::{Justify, Size, StackLayout};
 ///

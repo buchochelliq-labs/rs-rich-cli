@@ -139,7 +139,7 @@ type RowStyle = Box<dyn Fn(usize) -> Option<String>>;
 type OnContext = Rc<RefCell<dyn FnMut(usize, &mut crate::app::Ctx)>>;
 
 /// A marker cell's theme style for item `i`, with the style used when the
-/// theme has none: a [`MultiSelect`](crate::MultiSelect)'s markers.
+/// theme has none: a [`MultiSelect`](crate::select::MultiSelect)'s markers.
 pub(crate) type Marks = Rc<dyn Fn(usize) -> Option<(&'static str, &'static str)>>;
 
 /// A list option, kept so a node that wraps a list can give it on: given
