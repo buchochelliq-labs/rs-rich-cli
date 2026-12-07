@@ -81,6 +81,13 @@ pub struct ConnectionOptions {
     /// input is closed, before killing it: 2 s by default. The drop does
     /// not wait: a thread of its own does.
     pub shutdown_grace: Duration,
+    /// Start a spawned agent with no controlling terminal: off by default.
+    /// On Unix it runs in a session of its own (`setsid`), so neither it
+    /// nor what it starts can open `/dev/tty` to draw over the app or read
+    /// the user's keys; a password prompt it runs (`sudo`, `ssh`) fails
+    /// instead of taking the screen. On Windows it gets no console window.
+    /// Only [`Connection::spawn_with`] reads it.
+    pub detach: bool,
 }
 
 impl Default for ConnectionOptions {
@@ -91,11 +98,20 @@ impl Default for ConnectionOptions {
             max_log_line_bytes: 64 << 10,
             max_concurrent_requests: 64,
             shutdown_grace: Duration::from_secs(2),
+            detach: false,
         }
     }
 }
 
 impl ConnectionOptions {
+    /// Start the agent with no controlling terminal
+    /// ([`ConnectionOptions::detach`]).
+    #[must_use]
+    pub fn detach(mut self, on: bool) -> ConnectionOptions {
+        self.detach = on;
+        self
+    }
+
     /// Bound the control calls ([`ConnectionOptions::control_timeout`]).
     #[must_use]
     pub fn control_timeout(mut self, timeout: Option<Duration>) -> ConnectionOptions {
@@ -305,6 +321,9 @@ impl Connection {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        if options.detach {
+            crate::detach::detach(&mut command);
+        }
         let mut child = command.spawn()?;
         match Connection::attach(&mut child, Arc::new(client), options) {
             Ok(mut connection) => {

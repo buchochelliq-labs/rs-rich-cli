@@ -150,7 +150,9 @@
 //! reviewing writes (with [`fs::write_text_file_if`] against what was
 //! reviewed); which commands may run; which environment the agent and its
 //! commands see (the agent's is the spawning `Command`'s; a command's is
-//! the client's plus the agent's variables); and that
+//! the client's plus the agent's variables); whether they keep the
+//! controlling terminal ([`ConnectionOptions::detach`],
+//! [`TerminalOptions::detach`]: off by default); and that
 //! `session/request_permission` is advisory in ACP: an agent runs
 //! unsandboxed, with the user's rights, and can run its own tools without
 //! asking. The agent's text in every typed field is untrusted: sanitise it
@@ -161,6 +163,7 @@
 
 mod client;
 mod connection;
+mod detach;
 mod error;
 pub mod fs;
 pub mod replay;
