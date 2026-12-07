@@ -464,7 +464,7 @@ impl Session {
             None if text.len() > ENTRY_BYTES => {
                 cut_to(&mut text, ENTRY_BYTES);
                 text.push_str(CUT_NOTE);
-                return self.chunk_entry(id, text, thought);
+                self.chunk_entry(id, text, thought);
             }
             None => self.chunk_entry(id, text, thought),
         }

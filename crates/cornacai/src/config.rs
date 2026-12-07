@@ -984,20 +984,21 @@ mod tests {
     /// Only an absolute XDG directory counts; Windows has its own bases.
     #[test]
     fn files_live_where_each_system_keeps_them() {
-        let os = |s: &str| Some(OsString::from(s));
+        let abs = std::env::temp_dir();
+        let os = |p: &Path| Some(OsString::from(p));
+        let rel = || Some(OsString::from("rel"));
         assert_eq!(
-            base_dir(os("/x"), None, os("/h"), &[".config"], false),
-            Some(PathBuf::from("/x"))
+            base_dir(os(&abs.join("x")), None, os(&abs), &[".config"], false),
+            Some(abs.join("x"))
         );
         assert_eq!(
-            base_dir(os("rel"), None, os("/h"), &[".config"], false),
-            Some(PathBuf::from("/h/.config"))
+            base_dir(rel(), None, os(&abs), &[".config"], false),
+            Some(abs.join(".config"))
         );
-        assert_eq!(base_dir(None, None, os("rel"), &[".config"], false), None);
-        let appdata = std::env::temp_dir();
-        let windows = base_dir(None, Some(appdata.clone().into()), None, &[".config"], true);
-        assert_eq!(windows, Some(appdata));
-        assert_eq!(base_dir(None, None, os("/h"), &[".config"], true), None);
+        assert_eq!(base_dir(None, None, rel(), &[".config"], false), None);
+        let windows = base_dir(None, os(&abs), None, &[".config"], true);
+        assert_eq!(windows, Some(abs.clone()));
+        assert_eq!(base_dir(rel(), rel(), os(&abs), &[".config"], true), None);
     }
 
     #[test]

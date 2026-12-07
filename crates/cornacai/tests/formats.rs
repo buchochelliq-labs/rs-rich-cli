@@ -22,7 +22,13 @@ fn a_config_of_0_1_reads_with_no_warning() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/formats/cornacai-config.md"),
     )
     .unwrap();
-    let example = doc.split("```toml\n").nth(1).unwrap().split("```").next().unwrap();
+    let example = doc
+        .split("```toml\n")
+        .nth(1)
+        .unwrap()
+        .split("```")
+        .next()
+        .unwrap();
     assert_eq!(parse_config(example), Ok(Vec::new()));
 }
 
@@ -38,7 +44,12 @@ fn sessions_of_0_1_read_and_write_back_the_same() {
     let value: serde_json::Value = serde_json::from_str(&read).unwrap();
     assert_eq!(value["schema"], 1);
     // The keys the document lists, and no more.
-    let mut keys: Vec<&str> = value.as_object().unwrap().keys().map(String::as_str).collect();
+    let mut keys: Vec<&str> = value
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
     keys.sort_unstable();
     assert_eq!(keys, ["agent", "cwd", "id", "lastUsed", "schema", "title"]);
 }
