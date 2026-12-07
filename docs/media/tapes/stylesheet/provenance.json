@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "tape": "docs/tapes/stylesheet.tape",
-  "tape_fnv1a64": "b27bbd12667c5440",
+  "tape_fnv1a64": "9d9953ab594de6be",
   "recorder": "rs-rich-record 0.1.0",
   "rich": "rich (rs-rich-cli) 0.1.0",
-  "commit": "72d6d2b9674cfe254372ea55646314020c1d52ae",
+  "commit": "f54838cd8deb7585ed2b5004e5db7deaddc0cffa",
   "screenshots": [
     "styled",
     "states",
