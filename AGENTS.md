@@ -325,6 +325,16 @@ restarted container). Work that exists only in a worktree is lost with it.
 - **Delegated agents** are told the same in their brief: commit at
   milestones, mark WIP, and list what is left.
 
+## Credentials in workflows: secrets only
+
+The maintainer's rule (2026-12-07): every credential or credential
+identifier a workflow is given, App client and installation ids included,
+is an Actions **secret** (environment-level where an environment exists),
+never a variable. Workflows read them as `secrets.NAME`, setup docs tell
+the maintainer to add them as secrets, and a check that names a missing
+one says `secret:NAME`. Variables are only for plain settings such as a
+ref to check out.
+
 ## Before you commit
 
 ```bash

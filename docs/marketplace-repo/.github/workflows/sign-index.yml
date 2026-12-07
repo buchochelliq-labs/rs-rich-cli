@@ -17,7 +17,7 @@
 #
 # The signed index is pushed to main with a short-lived installation token
 # of the signer's GitHub App, which main's ruleset lets bypass it. The App's
-# client id (the environment variable SIGNER_APP_CLIENT_ID) and private key
+# client id (the environment secret SIGNER_APP_CLIENT_ID) and private key
 # (the environment secret SIGNER_APP_PRIVATE_KEY) live in the same
 # environment; the App has one repository permission, Contents: read and
 # write, and is installed on this repository only. The token is asked for
@@ -110,14 +110,14 @@ jobs:
         env:
           HAS_MINISIGN_KEY: ${{ secrets.MARKETPLACE_MINISIGN_KEY != '' }}
           HAS_MINISIGN_PASSWORD: ${{ secrets.MARKETPLACE_MINISIGN_PASSWORD != '' }}
-          HAS_APP_CLIENT_ID: ${{ vars.SIGNER_APP_CLIENT_ID != '' }}
+          HAS_APP_CLIENT_ID: ${{ secrets.SIGNER_APP_CLIENT_ID != '' }}
           HAS_APP_PRIVATE_KEY: ${{ secrets.SIGNER_APP_PRIVATE_KEY != '' }}
         run: |
           set -euo pipefail
           missing=""
           [ "$HAS_MINISIGN_KEY" = "true" ] || missing="$missing secret:MARKETPLACE_MINISIGN_KEY"
           [ "$HAS_MINISIGN_PASSWORD" = "true" ] || missing="$missing secret:MARKETPLACE_MINISIGN_PASSWORD"
-          [ "$HAS_APP_CLIENT_ID" = "true" ] || missing="$missing variable:SIGNER_APP_CLIENT_ID"
+          [ "$HAS_APP_CLIENT_ID" = "true" ] || missing="$missing secret:SIGNER_APP_CLIENT_ID"
           [ "$HAS_APP_PRIVATE_KEY" = "true" ] || missing="$missing secret:SIGNER_APP_PRIVATE_KEY"
           if [ -n "$missing" ]; then
             echo "::error::the marketplace-signing environment has no$missing (see the marketplace README, \"Installing it\", steps 3 and 4)"
@@ -132,7 +132,7 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
-          client-id: ${{ vars.SIGNER_APP_CLIENT_ID }}
+          client-id: ${{ secrets.SIGNER_APP_CLIENT_ID }}
           private-key: ${{ secrets.SIGNER_APP_PRIVATE_KEY }}
           repositories: ${{ github.event.repository.name }}
           permission-contents: write
