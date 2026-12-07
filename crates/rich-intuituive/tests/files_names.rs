@@ -1,8 +1,11 @@
 //! File names that are not UTF-8 (#958 item 13): an entry keeps its name on
 //! the disk beside the name it shows, and every action takes the real one,
 //! so two names that show the same never act on each other's file.
+//!
+//! Not on macOS: its file systems refuse a name that is not UTF-8
+//! (`EILSEQ`), so the case cannot arise there.
 
-#![cfg(all(unix, feature = "files"))]
+#![cfg(all(unix, not(target_os = "macos"), feature = "files"))]
 
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStringExt;
