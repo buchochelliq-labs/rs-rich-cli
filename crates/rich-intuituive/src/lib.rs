@@ -297,7 +297,8 @@
 //!   names;
 //! - the parsers above are bounded, never panic on what they read, and
 //!   have fuzz targets (`fuzz/`: `stylesheet`, `intuituive_query`,
-//!   `intuituive_keymap`, `intuituive_tar`, `intuituive_trash`);
+//!   `intuituive_keymap`, `intuituive_tar`, `intuituive_zip`,
+//!   `intuituive_trash`, `intuituive_filetype`, `intuituive_wav`);
 //! - [`state`] takes plain file names only;
 //! - the `files` components' handling of the disk (special files,
 //!   archives, a mount's trash, external previewers, shell commands, git)

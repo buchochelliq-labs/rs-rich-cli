@@ -29,8 +29,9 @@ rich-diagram = { package = "rs-rich-diagram", path = "../crates/rich-diagram" }
 rich-mermaid = { package = "rs-rich-mermaid", path = "../crates/rich-mermaid" }
 rich-data = { package = "rs-rich-data", path = "../crates/rich-data" }
 # The stylesheet, query and keymap readers, and (`files`, `archive`) the
-# trash's info files and the tar reader, through its `__private` module.
-intuituive = { package = "rs-rich-intuituive", path = "../crates/rich-intuituive", default-features = false, features = ["files", "archive"] }
+# trash's info files and the tar reader, through its `__private` module;
+# the zip listing, file-type sniffing and (`wav`) the WAV reader.
+intuituive = { package = "rs-rich-intuituive", path = "../crates/rich-intuituive", default-features = false, features = ["files", "archive", "wav"] }
 rich-record = { package = "rs-rich-record", path = "../crates/rich-record" }
 # Key names, keymap overrides, dates and time zones (no terminal is
 # opened).
@@ -149,6 +150,27 @@ bench = false
 [[bin]]
 name = "intuituive_trash"
 path = "fuzz_targets/intuituive_trash.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "intuituive_zip"
+path = "fuzz_targets/intuituive_zip.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "intuituive_filetype"
+path = "fuzz_targets/intuituive_filetype.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "intuituive_wav"
+path = "fuzz_targets/intuituive_wav.rs"
 test = false
 doc = false
 bench = false
