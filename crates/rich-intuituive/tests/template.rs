@@ -14,6 +14,9 @@ fn the_template_names_this_crate_as_its_dependency() {
         manifest.contains(&format!("rs-rich-intuituive = \"{version}\"")),
         "templates/intuituive-app/Cargo.toml.liquid should depend on rs-rich-intuituive {version}"
     );
+    // The `Input` it hosts is rs-rich-interact's own: intuiTUIve's
+    // `interact` module holds only what its API names.
+    assert!(manifest.contains("rs-rich-interact = \""), "{manifest}");
 }
 
 #[test]

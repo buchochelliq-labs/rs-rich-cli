@@ -8868,7 +8868,7 @@ impl Driver {
     /// what a test does to fill in a text box.
     ///
     /// ```
-    /// use intuituive::interact::Input;
+    /// use rich_interact::Input;
     /// use intuituive::prelude::*;
     ///
     /// let app = App::new(|| {

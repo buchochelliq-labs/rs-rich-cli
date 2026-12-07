@@ -83,6 +83,27 @@
 //!
 //! The design, and how it compares with ratatui, is in
 //! `docs/design/intuituive.md`.
+//!
+//! # Dependencies and SemVer
+//!
+//! rs-rich (re-exported whole as [`rich`], since an app needs only this
+//! crate), rs-rich-ext (the screen, the painter and the charts) and,
+//! through rs-rich-ext, rs-rich-plugin-api (`CellPixels`) are public
+//! dependencies: a major of any of them is a major of this crate.
+//! rs-rich-interact is public through the curated [`interact`] module only
+//! (the event model, the component trait, the session, keymaps, the caret,
+//! editing, dates and the headless driver): a major of rs-rich-interact
+//! that changes those is a major here, and one that changes only its
+//! built-in components is not. rs-rich-art is public under `art`, and
+//! rs-rich-micro under `micro`. Every other dependency is private, and no
+//! type of theirs is in the API: cpal and alsa-sys (`audio`), hound
+//! (`wav`), notify (`watch`), kasuari (`ratatui-layout`), chrono, libc,
+//! rustix and windows-sys (`files`), zip and flate2 (`archive`), tracing
+//! and tracing-subscriber (`tracing`; its install error is wrapped in
+//! `log::InstallError`). Downstream, rs-rich-embed, rs-rich-web,
+//! Noctiluca and Cornacai name this crate's types, so a major here is a
+//! major of each. `tests/dependencies.rs` pins the list and checks the API
+//! snapshot for private crates.
 
 // A builder method that returns `Self` is `#[must_use]`: dropping its
 // result drops the value (CONTRIBUTING.md, "API conventions").
@@ -205,11 +226,29 @@ pub mod widgets;
 /// rs-rich, for renderables, styles and markup helpers, so an app needs
 /// only this crate as a dependency.
 pub use rich;
-/// rs-rich-interact, for its components (`interact::Input`,
-/// `interact::Select`, …) and the headless test driver.
-pub use rich_interact as interact;
-/// Dates as people type them (`tomorrow`, `eow`, `3d`): rs-rich-interact's.
-pub use rich_interact::dates;
+
+/// What intuiTUIve's API names from rs-rich-interact, and the headless
+/// driver its tests run on: the event model ([`Key`](interact::Key),
+/// [`Mouse`](interact::Mouse), [`Event`](interact::Event), …), the
+/// [`Component`](interact::Component) trait a
+/// [`component`](crate::component) node hosts, the session and its
+/// backends, [`keymap`](interact::keymap), [`caret`](interact::caret),
+/// [`edit`](interact::edit) and [`edit_keys`](interact::edit_keys),
+/// [`datetime`](interact::datetime) and [`dates`](interact::dates),
+/// [`headless`](interact::headless) and
+/// [`on_terminate`](interact::on_terminate).
+///
+/// rs-rich-interact's built-in components and pickers (`Input`, `Select`,
+/// `FilePicker`, …) are not here: an app that hosts one depends on
+/// rs-rich-interact itself, so a major of rs-rich-interact that changes
+/// only those is not a major of this crate.
+pub mod interact {
+    pub use rich_interact::{
+        Backend, BackendKind, Button, Component, Context, Event, Flow, Key, KeyCode, ModifierKey,
+        Modifiers, Mouse, MouseKind, Releases, Session, SessionOptions, View, Waker, on_terminate,
+    };
+    pub use rich_interact::{caret, dates, datetime, edit, edit_keys, headless, keymap};
+}
 
 pub use actions::{Action, action_overlay};
 pub use app::DEFAULT_MODE;

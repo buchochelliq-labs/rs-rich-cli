@@ -14,11 +14,13 @@
 //! - **Private:** fancy-regex (behind `edit::Search`), termion and termwiz
 //!   (the backends), filedescriptor, signal-hook, libc and windows-sys.
 //!
-//! Downstream, rs-rich-intuituive re-exports the whole crate as
-//! `rich_intuituive::interact`, so a major of rs-rich-interact is a major
-//! of rs-rich-intuituive, and through it of rs-rich-embed and Noctiluca;
-//! the last test pins that re-export, so the chain is written down again
-//! if it goes.
+//! Downstream, rs-rich-intuituive re-exports a curated part of the crate
+//! as `rich_intuituive::interact` (the event model, `Component`, the
+//! session, `keymap`, `caret`, `edit`, `edit_keys`, `datetime`, `dates`,
+//! `headless`), so a major of rs-rich-interact that changes those is a
+//! major of rs-rich-intuituive, and through it of rs-rich-embed and
+//! Noctiluca; the last test pins that re-export, so the chain is written
+//! down again if it changes.
 
 /// The keys of every dependency table (`[dependencies]` and the
 /// target-specific ones), in order.
@@ -84,18 +86,20 @@ fn the_crossterm_feature_is_opt_in() {
     assert!(manifest.lines().any(|line| line == "crossterm = []"));
 }
 
-/// rs-rich-intuituive re-exports this crate whole: an rs-rich-interact
-/// major is an intuiTUIve major (and so rs-rich-embed's and Noctiluca's).
+/// rs-rich-intuituive re-exports a curated part of this crate: an
+/// rs-rich-interact major that changes it is an intuiTUIve major (and so
+/// rs-rich-embed's and Noctiluca's); one that changes only the built-in
+/// components is not.
 #[test]
-fn intuituive_re_exports_this_crate() {
+fn intuituive_re_exports_a_curated_part_of_this_crate() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../rich-intuituive/src/lib.rs");
     let Ok(lib) = std::fs::read_to_string(path) else {
         // Outside the workspace (a packaged crate): nothing to check.
         return;
     };
     assert!(
-        lib.contains("pub use rich_interact as interact"),
-        "intuiTUIve no longer re-exports rs-rich-interact: update the chain in the crate docs \
+        lib.contains("pub mod interact {") && !lib.contains("pub use rich_interact as interact"),
+        "intuiTUIve's re-export of rs-rich-interact changed: update the chain in the crate docs \
          and this test"
     );
 }

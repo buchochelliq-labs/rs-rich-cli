@@ -373,7 +373,7 @@ fn a_calendar_puts_the_cursor_on_the_selected_day() {
 
 #[test]
 fn an_input_is_a_text_box() {
-    use intuituive::interact::Input;
+    use rich_interact::Input;
 
     let app = App::new(|| component(Input::new("Find"), |_: String, _| {}).label("Search"));
     let mut driver = app.driver(20, 2);

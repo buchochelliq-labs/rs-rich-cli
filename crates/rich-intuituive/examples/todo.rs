@@ -5,9 +5,9 @@
 //! Type a to-do and press Enter to add it. Tab moves to the list, where
 //! Space ticks a to-do off and d deletes it (after asking). Ctrl+Q quits.
 
-use intuituive::interact::Input;
 use intuituive::prelude::*;
 use intuituive::rich::markup::escape;
+use rich_interact::Input;
 
 /// One to-do.
 #[derive(Clone, Debug, PartialEq)]

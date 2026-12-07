@@ -208,6 +208,10 @@ name = "tracing"
 required-features = ["tracing"]
 
 [[test]]
+name = "tracing_install"
+required-features = ["tracing"]
+
+[[test]]
 name = "widgets_charts"
 required-features = ["viz"]
 

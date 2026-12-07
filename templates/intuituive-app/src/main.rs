@@ -6,9 +6,9 @@
 //!
 //! Edit theme.ini while it runs: the app redraws in the new styles.
 
-use intuituive::interact::Input;
 use intuituive::prelude::*;
 use intuituive::rich::markup::escape;
+use rich_interact::Input;
 
 /// The app: a list you add to.
 fn app() -> App {
