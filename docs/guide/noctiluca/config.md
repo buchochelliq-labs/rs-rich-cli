@@ -209,7 +209,8 @@ One `[[bookmark]]` per bookmark: its `url`, its `title`, and an optional
 `keyword` (typed in the address bar, it opens the bookmark; with `{}` in
 the address, the words after it fill it in). An entry with no `url` is
 skipped and unknown keys are ignored. The file is at most 4 MiB, and
-10,000 bookmarks are kept. Like the config, the format holds for every
+10,000 bookmarks are kept; Noctiluca refuses a bookmark that would go
+past either, and leaves the file as it was. Like the config, the format holds for every
 1.x: a file written by 0.1
 ([`tests/formats/bookmarks-1.toml`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/noctiluca/tests/formats/bookmarks-1.toml))
 loads in every 1.x.

@@ -5,7 +5,8 @@
 //!
 //! The format is a promise (the config guide): a file written by any 1.x
 //! loads in every 1.x. An entry with no `url` is skipped; unknown keys are
-//! ignored. The file is at most 4 MiB and 10,000 bookmarks are kept.
+//! ignored. The file is at most 4 MiB and 10,000 bookmarks are kept; adding
+//! one that would go past either is refused, and nothing is written.
 
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -147,11 +148,21 @@ impl Bookmarks {
     ///
     /// # Errors
     ///
-    /// When the file cannot be written.
+    /// When the file cannot be written, or when the bookmarks would no
+    /// longer load: more than 10,000 of them, or a file over 4 MiB. The
+    /// bookmarks and the file are then left as they were.
     pub fn add(&mut self, bookmark: Bookmark) -> io::Result<()> {
-        self.items.retain(|b| b.url != bookmark.url);
-        self.items.push(bookmark);
-        self.save()
+        let mut items = self.items.clone();
+        items.retain(|b| b.url != bookmark.url);
+        if items.len() >= MAX_BOOKMARKS {
+            return Err(io::Error::other(format!(
+                "not bookmarked: at most {MAX_BOOKMARKS} bookmarks are kept"
+            )));
+        }
+        items.push(bookmark);
+        write(self.path.as_deref(), &items)?;
+        self.items = items;
+        Ok(())
     }
 
     /// Remove the bookmark of `url` and save; whether there was one.
@@ -162,7 +173,7 @@ impl Bookmarks {
     pub fn remove(&mut self, url: &str) -> io::Result<bool> {
         let before = self.items.len();
         self.items.retain(|b| b.url != url);
-        self.save()?;
+        write(self.path.as_deref(), &self.items)?;
         Ok(self.items.len() != before)
     }
 
@@ -170,25 +181,39 @@ impl Bookmarks {
     pub fn contains(&self, url: &str) -> bool {
         self.items.iter().any(|b| b.url == url)
     }
+}
 
-    fn save(&self) -> io::Result<()> {
-        let Some(path) = &self.path else {
-            return Ok(());
-        };
-        let mut doc = toml_edit::DocumentMut::new();
-        let mut all = toml_edit::ArrayOfTables::new();
-        for b in &self.items {
-            let mut t = toml_edit::Table::new();
-            t.insert("url", toml_edit::value(b.url.as_str()));
-            t.insert("title", toml_edit::value(b.title.as_str()));
-            if let Some(k) = &b.keyword {
-                t.insert("keyword", toml_edit::value(k.as_str()));
-            }
-            all.push(t);
-        }
-        doc.insert("bookmark", toml_edit::Item::ArrayOfTables(all));
-        rich_intuituive::write_atomic(path, doc.to_string().as_bytes())
+/// Write `items` to `path`, unless the file would be over [`MAX_FILE`]
+/// and so refused when loaded.
+fn write(path: Option<&Path>, items: &[Bookmark]) -> io::Result<()> {
+    let Some(path) = path else {
+        return Ok(());
+    };
+    let text = to_toml(items);
+    if text.len() as u64 > MAX_FILE {
+        return Err(io::Error::other(format!(
+            "not saved: the bookmarks would be over {} MiB",
+            MAX_FILE >> 20
+        )));
     }
+    rich_intuituive::write_atomic(path, text.as_bytes())
+}
+
+/// `items` as a `bookmarks.toml`.
+fn to_toml(items: &[Bookmark]) -> String {
+    let mut doc = toml_edit::DocumentMut::new();
+    let mut all = toml_edit::ArrayOfTables::new();
+    for b in items {
+        let mut t = toml_edit::Table::new();
+        t.insert("url", toml_edit::value(b.url.as_str()));
+        t.insert("title", toml_edit::value(b.title.as_str()));
+        if let Some(k) = &b.keyword {
+            t.insert("keyword", toml_edit::value(k.as_str()));
+        }
+        all.push(t);
+    }
+    doc.insert("bookmark", toml_edit::Item::ArrayOfTables(all));
+    doc.to_string()
 }
 
 #[cfg(test)]
@@ -218,6 +243,49 @@ mod tests {
         );
         assert!(marks.remove("https://docs.rs/serde").unwrap());
         assert!(Bookmarks::load(&path).unwrap().items.is_empty());
+        std::fs::remove_file(&path).ok();
+    }
+
+    fn mark(n: usize) -> Bookmark {
+        Bookmark::new(format!("https://example.org/{n}"), format!("page {n}"))
+    }
+
+    #[test]
+    fn a_bookmark_past_the_limit_is_refused_and_nothing_changes() {
+        let path =
+            std::env::temp_dir().join(format!("noctiluca-marks-full-{}.toml", std::process::id()));
+        let full: Vec<Bookmark> = (0..MAX_BOOKMARKS).map(mark).collect();
+        std::fs::write(&path, to_toml(&full)).unwrap();
+        let mut marks = Bookmarks::load(&path).unwrap();
+        assert_eq!(marks.items.len(), MAX_BOOKMARKS);
+        let before = std::fs::read(&path).unwrap();
+        assert!(marks.add(mark(MAX_BOOKMARKS)).is_err());
+        assert_eq!(marks.items, full);
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        // Replacing one that is there is not adding: it is saved and loads.
+        let mut again = mark(0);
+        again.title = "renamed".into();
+        marks.add(again.clone()).unwrap();
+        let loaded = Bookmarks::load(&path).unwrap();
+        assert_eq!(loaded.items.len(), MAX_BOOKMARKS);
+        assert!(loaded.items.contains(&again));
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn a_save_that_would_not_load_is_refused() {
+        let path =
+            std::env::temp_dir().join(format!("noctiluca-marks-big-{}.toml", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let mut marks = Bookmarks::load(&path).unwrap();
+        marks.add(mark(1)).unwrap();
+        let huge = Bookmark::new(
+            format!("https://example.org/{}", "a".repeat(MAX_FILE as usize)),
+            "huge",
+        );
+        assert!(marks.add(huge).is_err());
+        assert_eq!(marks.items, [mark(1)]);
+        assert_eq!(Bookmarks::load(&path).unwrap().items, [mark(1)]);
         std::fs::remove_file(&path).ok();
     }
 }
