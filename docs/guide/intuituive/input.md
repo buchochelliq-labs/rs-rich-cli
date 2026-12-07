@@ -635,7 +635,7 @@ label("editor")
 App::new(build)
     .keymap([("editor.save", "ctrl+s f2"), ("app.quit", "ctrl+q")])
     .keymap_file(state_dir("myapp")?.join("keys.toml"));  // read again on change
-cx.set_keymap([("editor.save", "f2")])?;                 // at run time
+cx.set_keymap([("editor.save", "f2")])?;                 // at run time (a KeyError)
 cx.reload_keymap();                                      // read the file now
 ```
 
