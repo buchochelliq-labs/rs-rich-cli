@@ -154,8 +154,9 @@ after it, with no secret:
        reads (two lines: the untrusted comment and the encrypted key).
      - `MARKETPLACE_MINISIGN_PASSWORD`: its password.
      - `SIGNER_APP_PRIVATE_KEY`: the signer App's private key (step 4).
-   - **Environment variables:**
-     - `SIGNER_APP_CLIENT_ID`: the signer App's client id (step 4).
+     - `SIGNER_APP_CLIENT_ID`: the signer App's client id (step 4). It is a
+       secret, like everything the signing job is given: the environment has
+       no variables.
 
    Do not add the secrets at repository level: there, any workflow on any
    branch could read them.
@@ -184,7 +185,7 @@ after it, with no secret:
    3. **Install it on the marketplace repository only.** Install App,
       **Only select repositories**, `rs-rich-marketplace`.
    4. **Add it to the `marketplace-signing` environment** (step 3): the
-      client id as the variable `SIGNER_APP_CLIENT_ID`, and the whole of
+      client id as the secret `SIGNER_APP_CLIENT_ID`, and the whole of
       the `.pem` file as the secret `SIGNER_APP_PRIVATE_KEY`. Keep a copy
       of the `.pem` in the password manager, then delete the local file.
    5. **Let it bypass main's ruleset.** Settings, Rules, main's ruleset,

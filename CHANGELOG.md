@@ -16,6 +16,16 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   (Cargo's caret holds them to `>=0.1.0, <0.2.0`), and `rs-rich` on PyPI
   is 0.1.0. `rab.yml` names the release 0.1.0.
 
+### Infrastructure: the signer App's client id is a secret
+
+- **`docs/marketplace-repo/.github/workflows/sign-index.yml`** reads
+  `SIGNER_APP_CLIENT_ID` from the `marketplace-signing` environment's
+  secrets, not its variables, as the maintainer keeps it; the setup check
+  names it as `secret:SIGNER_APP_CLIENT_ID`, and the mirror's README says to
+  add it as a secret. The signing run of 30 Nov stopped at that check, so
+  the index went unsigned past its expiry on 1 Dec. AGENTS.md now states
+  the rule: credentials and their ids are secrets, never variables.
+
 ### Infrastructure: the MSRV policy (#966)
 
 The maintainer's decisions of 2026-12-06, written in
