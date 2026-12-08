@@ -80,6 +80,8 @@ pub struct rich_acp::replay::FakeAgent
 impl rich_acp::replay::FakeAgent
 pub fn rich_acp::replay::FakeAgent::finish(self) -> core::result::Result<(), rich_acp::replay::ReplayError>
 pub fn rich_acp::replay::FakeAgent::is_finished(&self) -> bool
+impl core::fmt::Debug for rich_acp::replay::FakeAgent
+pub fn rich_acp::replay::FakeAgent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for rich_acp::replay::FakeAgent
 impl core::marker::Send for rich_acp::replay::FakeAgent
 impl core::marker::Sync for rich_acp::replay::FakeAgent
