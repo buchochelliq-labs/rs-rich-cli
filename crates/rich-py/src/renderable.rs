@@ -195,6 +195,19 @@ fn lookup(value: &Bound<'_, PyAny>) -> Option<Converter> {
         .map(|entry| entry.convert)
 }
 
+/// Whether `class` is one of the bindings' own renderable classes (or a
+/// subclass of one).
+pub(crate) fn is_registered_class(class: &Bound<'_, pyo3::types::PyType>) -> bool {
+    let registry = REGISTRY
+        .read()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    registry.iter().any(|entry| {
+        class
+            .is_subclass(entry.class.bind(class.py()))
+            .unwrap_or(false)
+    })
+}
+
 /// Whether `value` is one of the bindings' own renderable classes.
 pub(crate) fn is_registered(value: &Bound<'_, PyAny>) -> bool {
     lookup(value).is_some()

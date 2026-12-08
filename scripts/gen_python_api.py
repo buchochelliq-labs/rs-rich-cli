@@ -9,6 +9,7 @@ Python modules under crates/rich-py/python, so no compiled wheel is needed.
     python scripts/gen_python_api.py --check  # fail if they are out of date
 """
 import argparse
+import ast
 import sys
 from pathlib import Path
 
@@ -33,24 +34,52 @@ def modules():
     return found
 
 
-def page(name):
+def provisional():
+    """`rs_rich._stability.PROVISIONAL`, read without importing the package."""
+    tree = ast.parse((PACKAGE / "_stability.py").read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") == "PROVISIONAL":
+            return ast.literal_eval(node.value)
+    raise SystemExit("rs_rich/_stability.py has no PROVISIONAL table")
+
+
+def badge(name, table):
+    """The provisional mark for a module's page (#965 item 2), or ''."""
+    if name not in table:
+        return ""
+    names = table[name]
+    if names is None:
+        return ('!!! warning "Provisional"\n\n'
+                "    This module is provisional: it may change in a minor release "
+                "([Stability](../" + "../" * name.count(".") + "stability.md)).\n\n")
+    listed = ", ".join(f"`{n}`" for n in names)
+    return ('!!! warning "Provisional names"\n\n'
+            f"    {listed} are provisional: they may change in a minor release "
+            "([Stability](../" + "../" * name.count(".") + "stability.md)). "
+            "The rest of the module is stable.\n\n")
+
+
+def page(name, table):
     return (
         f"# `{name}`\n\n"
         "Generated from the type stubs by `scripts/gen_python_api.py`; do not edit.\n\n"
-        f"::: {name}\n"
+        + badge(name, table)
+        + f"::: {name}\n"
     )
 
 
 def expected():
     pages = {}
     names = modules()
+    table = provisional()
     for name in names:
-        pages[OUT / (name.replace(".", "/") + ".md")] = page(name)
+        pages[OUT / (name.replace(".", "/") + ".md")] = page(name, table)
     index = ["# API reference\n",
              "Every public module of `rs_rich`, with the signatures from its type stubs.",
              "The guides in the other sections explain how to use them.\n"]
     for name in names:
-        index.append(f"- [`{name}`]({name.replace('.', '/')}.md)")
+        mark = " (provisional)" if table.get(name, ()) is None and name in table else ""
+        index.append(f"- [`{name}`]({name.replace('.', '/')}.md){mark}")
     pages[OUT / "index.md"] = "\n".join(index) + "\n"
     return pages
 
