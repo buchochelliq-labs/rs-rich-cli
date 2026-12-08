@@ -510,7 +510,7 @@ mod tests {
     #[test]
     fn secret_looking_names_are_known() {
         let cwd = Path::new("/w");
-        for secret in [
+        for name in [
             "/w/.env",
             "/w/.env.local",
             "/w/app/.ENV",
@@ -522,7 +522,7 @@ mod tests {
             "/w/tls.key",
             "/w/id_ed25519",
         ] {
-            assert!(looks_secret(Path::new(secret), cwd), "{secret}");
+            assert!(looks_secret(Path::new(name), cwd), "{name}");
         }
         for plain in [
             "/w/src/main.rs",
