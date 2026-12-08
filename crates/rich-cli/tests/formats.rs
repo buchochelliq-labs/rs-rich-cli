@@ -135,4 +135,32 @@ fn the_fuzz_targets_properties_hold_on_their_seeds() {
         "{shown:?}"
     );
     assert!(shown.contains("👩\u{200d}💻"), "{shown:?}");
+    // The shared tokenizer (#964): idempotent, and `--` ends it.
+    use rich_cli::__private::testing::{report_json, tokenize};
+    let args = std::fs::read(seeds.join("args")).unwrap();
+    let args: Vec<String> = String::from_utf8_lossy(&args[1..])
+        .split('\n')
+        .map(str::to_string)
+        .collect();
+    let once = tokenize(args).unwrap();
+    assert_eq!(tokenize(once.clone()), Ok(once.clone()));
+    assert_eq!(
+        once,
+        [
+            "--report", "json", "spin", "--title", "Build ☕", "make", "--jobs=4", "--",
+            "--width=3"
+        ]
+    );
+    // The envelope's JSON: no DEL or C1 character, and the same value.
+    let report = std::fs::read(seeds.join("report")).unwrap();
+    let text = String::from_utf8_lossy(&report[1..]).into_owned();
+    let written = report_json(&serde_json::Value::String(text.clone()));
+    assert!(
+        !written
+            .chars()
+            .any(|c| c == '\u{7f}' || ('\u{80}'..='\u{9f}').contains(&c)),
+        "{written:?}"
+    );
+    let back: serde_json::Value = serde_json::from_str(&written).unwrap();
+    assert_eq!(back, serde_json::Value::String(text));
 }

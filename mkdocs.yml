@@ -249,6 +249,7 @@ nav:
   - CLI and art videos: demos.md
   - Using the CLI: cli.md
   - CLI reference: cli-reference.md
+  - CLI contract: cli-contract.md
   - Python (rs_rich): https://buchochelliq-labs.github.io/rs-rich-cli/python/
   - Workflow recipes: recipes.md
   - Comparing images: image-diff.md

@@ -219,7 +219,9 @@ other rich-cli 1.8.1 option. Beyond upstream it has subcommands to:
   browser, behind the off-by-default `serve` feature).
 
 See [Using the CLI](docs/cli.md), the [CLI walkthrough](docs/guide/cli/walkthrough.md)
-and the [CLI reference](docs/cli-reference.md).
+and the [CLI reference](docs/cli-reference.md). What the command line promises
+(stable and experimental commands, exit codes, the `--report json` envelope,
+flags and precedence) is [the CLI contract](docs/cli-contract.md).
 
 ## Develop
 

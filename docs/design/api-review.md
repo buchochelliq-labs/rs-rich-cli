@@ -352,6 +352,23 @@ one table (README, `docs/cli.md#features`), `rich doctor`'s list checked
 against `Cargo.toml`, `json-escape-safe` removed (item 4), `mmdc` no longer
 changing the default backend (item 3).
 
+**Decided (2026-12-06, #964):** the command line's contract is
+[`docs/cli-contract.md`](../cli-contract.md): rich-cli 1.8.1's options and
+the stable-set commands are stable; `mermaid`, `dot`, `deps --graph`,
+`schema --er` and Arrow input, `profile`, `--infer`, `--highlighter lumis`
+and `serve` are experimental, labelled `(experimental)` in `--help` and the
+reference and `"experimental": true` in reports, with no namespace and no
+gate. Exit codes are a table (`--check`-style mismatches in 5, `error.kind`
+for why within a class); the `--report json` envelope is version 1
+(`schema_version`, `command`, `result`, `notices` as `{level, message}`),
+exactly one on every exit, on stderr (`schemas/cli/report.schema.json`);
+`--opt=value` is accepted everywhere through one shared tokenizer; a
+deprecated flag warns for at least one minor; precedence is command line >
+profile > `[defaults]` > environment > default. Tested by
+`tests/contract.rs`, a table-driven exit-code test and `smoke_cli.py` in
+CI. Still no public Rust type: the envelope and tokenizer are
+crate-private (`report`, `cli_args`).
+
 #### rs-rich-marketplace
 
 | foreign crate | version | in the API | type | items |

@@ -1191,6 +1191,18 @@ pub mod __private {
         pub fn visible(text: &str) -> String {
             crate::controls::visible(text)
         }
+
+        /// A command line through the shared tokenizer every parser reads
+        /// (`--opt=value` split, deprecated spellings replaced): the
+        /// arguments, or the usage error.
+        pub fn tokenize(args: Vec<String>) -> Result<Vec<String>, String> {
+            crate::cli_args::tokenize(args).map(|tokens| tokens.args)
+        }
+
+        /// A JSON value as the report envelope writes it: terminal-safe.
+        pub fn report_json(value: &serde_json::Value) -> String {
+            crate::report::to_json(value)
+        }
     }
 }
 

@@ -78,6 +78,57 @@ stable and experimental commands) is #964's.
   `cli_files` fuzz target covers the config reader, the state file and the
   sanitizer.
 
+### rs-rich-cli: the command-line contract (#964)
+
+The maintainer's decisions of 2026-12-06 on the `rich` command line as the
+1.0 promise, every recommendation accepted, written down in
+[`docs/cli-contract.md`](docs/cli-contract.md).
+
+- **Stable and experimental.** rich-cli 1.8.1's options and the stable-set
+  commands are stable. `mermaid`, `dot`, `deps --graph`, `schema --er` and
+  an Arrow schema, `profile`, `--infer`, `--highlighter lumis` and `serve`
+  are experimental: `(experimental)` at the start of their help in `--help`
+  and the reference, and `"experimental": true` in their report. rich-cli's
+  options are marked `(rich-cli)` (#963 item 16's origin, now shown). The
+  reference has a `rich serve` section (generated from a `serve` build).
+- **Exit codes.** One table, in `--help`'s footer and the contract page.
+  **`rich record --check` and `rich plugin verify` mismatches exit 5**, not
+  4, with `error.kind: "mismatch"`. Marketplace refusals stay in 4, with
+  `error.kind` `verification`, `rollback` or `expired`.
+- **The report envelope, version 1.** Every `--report json` envelope has
+  `schema_version: 1`, `command` (the canonical command path) and `result`
+  (`{}` when empty); **`notices` are `{level, message}` objects** (they
+  were strings, unreleased); and every run writes **exactly one** envelope
+  on stderr, including cancelled (1) and interrupted (130) runs, `spin`'s
+  and `capture`'s `command` class, and success for the commands that only
+  reported failures (`banner`, `console`, `record`, `shell`, `micro`,
+  `plugins`, `config`, `docs`, `completions`, `spin`, `doctor`, `profile`).
+  Warnings and notes that were raw stderr lines, or dropped under
+  `--report json` (config and document warnings), are in `notices`.
+  The JSON Schema is `schemas/cli/report.schema.json`. `rich doctor`
+  honours `--machine-json`; `rich plugins` takes `--report human`; `rich
+  record` takes `--report`.
+- **Flags.** `--opt=value` is accepted for every long option that takes a
+  value, in every command, through one shared tokenizer (DIVERGENCES §34
+  updated); a flag given a value is a usage error. A deprecated flag stays
+  as a warning alias for at least one minor; none is deprecated.
+- **Untrusted text.** The envelope and the JSON documents on stdout escape
+  DEL, the C1 controls and the bidirectional and invisible format
+  characters as `\uXXXX` (the value is unchanged). The degraded `rich
+  pager` (no terminal for keys, `TERM=dumb` or `CI`) writes through the
+  shared sanitizer when stdout is a terminal, and byte for byte into a pipe.
+- **Records.** DIVERGENCES §56 (`FORCE_COLOR` is not read, checked against
+  the rich-cli 1.8.1 oracle). `tests/contract.rs`, a table-driven exit-code
+  test, and `scripts/smoke_cli.py` now runs in CI. The `cli_files` fuzz
+  target covers the tokenizer and the envelope's writer.
+
+### rs-rich-marketplace: a listing line refuses C1 controls
+
+- A listing's one-line text (`description`, `recommended.note`, and the
+  other `line` fields) is refused when it holds a C1 control (U+0080 to
+  U+009F), as it already was for C0 and DEL; `listing.schema.json` says
+  the same, with an invalid example.
+
 ### Infrastructure: the signer App's client id is a secret
 
 - **`docs/marketplace-repo/.github/workflows/sign-index.yml`** reads
