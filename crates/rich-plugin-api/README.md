@@ -21,13 +21,31 @@ A plugin is a type that implements [`Plugin`]: it describes itself with
   `rs-rich-interact`.
 
 This crate depends only on `rs-rich`. A plugin never depends on `rs-rich-ext`,
-which is where plugins are hosted:
+which is where plugins are hosted. A plugin adding a theme:
 
-```rust,ignore
-let mut registry = rich_ext::ExtensionRegistry::with_defaults();
-registry.add_plugin(&my_plugin::MyPlugin)?;
-registry.install(&mut console);
+```rust
+use rich::Theme;
+use rich_plugin_api::{Plugin, PluginError, PluginMetadata, PluginRegistrar};
+
+pub struct MyPlugin;
+
+impl Plugin for MyPlugin {
+    fn metadata(&self) -> PluginMetadata {
+        PluginMetadata::new("my-plugin", "A theme of my own", "1.0.0")
+    }
+
+    fn register(&self, registrar: &mut dyn PluginRegistrar) -> Result<(), PluginError> {
+        let theme = Theme::from_styles([("repr.number", "#268bd2")], true)
+            .map_err(PluginError::from_error)?;
+        registrar.theme("mine", theme);
+        Ok(())
+    }
+}
 ```
+
+A host built on `rs-rich-ext` adds it with
+`ExtensionRegistry::with_defaults().add_plugin(&MyPlugin)?` and installs the
+registry on a console (`registry.install(&mut console)`).
 
 Registration is explicit by default. Each plugin declares the
 `PLUGIN_API_VERSION` it was built for, and the host refuses a plugin built for

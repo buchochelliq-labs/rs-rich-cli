@@ -388,6 +388,12 @@ pub use inspect::{Inspect, Inspectable, inspect};
 #[cfg_attr(docsrs, doc(cfg(feature = "macros")))]
 pub use rich_macros::{Inspectable, inspect};
 
+/// The README's examples, compiled and run as doctests (#967 D7). The
+/// second is `data`'s.
+#[cfg(all(doctest, feature = "data"))]
+#[doc = include_str!("../README.md")]
+pub struct ReadmeDoctests;
+
 /// Paths the macros expand to. Not a public API.
 #[doc(hidden)]
 pub mod __private {

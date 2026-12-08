@@ -40,7 +40,7 @@ pub enum RowLevel {
 /// for it: upstream documents them as a group, in its template, and so does
 /// this note, rather than one line per field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[allow(
+#[expect(
     missing_docs,
     reason = "the glyph fields are named for their place in the grid above, documented as a group"
 )]

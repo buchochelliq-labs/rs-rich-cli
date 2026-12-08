@@ -1,0 +1,28 @@
+# The stable set: the fifteen Rust crates of 1.0.0's "What 1.0.0 covers"
+# (docs/plans/1.0.0.md, decision 9), as data. The sixteenth package,
+# `rs-rich` on PyPI, has no Rust API of its own and is not listed.
+#
+# scripts/check_docs_policy.py reads it (#967): each crate here denies
+# `missing_docs` and `missing_debug_implementations`, has docs.rs metadata
+# when it has features, and compiles its README's Rust blocks; CI's `docs`
+# job builds each one's docs with `-D warnings`. A 0.x crate joins the set
+# by a line here and those attributes.
+#
+#   name = "path to the crate"
+
+[crates]
+rs-rich = "crates/rich"
+rs-rich-plugin-api = "crates/rich-plugin-api"
+rs-rich-macros = "crates/rich-macros"
+rs-rich-ext = "crates/rich-ext"
+rs-rich-cli = "crates/rich-cli"
+rs-rich-marketplace = "crates/rich-marketplace"
+rs-rich-art = "crates/rich-art"
+rs-rich-micro = "crates/rich-micro"
+rs-rich-record = "crates/rich-record"
+rs-rich-interact = "crates/rich-interact"
+rs-rich-intuituive = "crates/rich-intuituive"
+rs-rich-embed = "crates/rich-embed"
+rs-rich-acp = "crates/rich-acp"
+noctiluca = "crates/noctiluca"
+cornacai = "crates/cornacai"

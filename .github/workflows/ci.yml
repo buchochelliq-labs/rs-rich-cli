@@ -182,6 +182,15 @@ jobs:
       - name: Test the public API and SemVer checks
         run: python3 -m unittest discover -s scripts -p 'test_api_checks.py' -v
 
+      # The stable set (api/stable.toml) denies missing_docs and
+      # missing_debug_implementations, lists every exception and hidden item
+      # with a reason (api/docs-exceptions.toml), compiles its READMEs and
+      # has docs.rs metadata (#967; CONTRIBUTING.md, "Documentation").
+      - name: The stable set keeps the documentation policy
+        run: |
+          python3 scripts/check_docs_policy.py
+          python3 -m unittest discover -s scripts -p 'test_check_docs_policy.py' -v
+
       # The listing format (docs/design/marketplace.md): the examples against
       # the schema, with jsonschema as well as the script's own evaluator.
       - name: Marketplace listings validate, and the bad examples do not
@@ -1240,12 +1249,71 @@ jobs:
       - name: SemVer against each crate's last release
         run: python3 scripts/semver_check.py
 
+  # Each stable crate's rustdoc as docs.rs builds it (#967 D4): the API
+  # job's pinned nightly, `--cfg docsrs` (so the `doc_cfg` badges build) and
+  # `-D warnings` (the workspace's rustdoc lints, D1), with the features of
+  # the crate's `[package.metadata.docs.rs]`, which check_docs_policy.py
+  # reads so the list lives in the manifest only. No codegen: the cheapest
+  # of the Rust jobs. Doctests run on stable in `check` and `features`.
+  docs:
+    name: rustdoc
+    needs: trim
+    if: fromJSON(needs.trim.outputs.jobs)['docs']
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      # The entries live in iq-ci.yml's `jobs.docs`, one per stable crate;
+      # a pull request gets the entries of its affected crates.
+      matrix: ${{ fromJSON(needs.trim.outputs.matrices)['docs'] }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.checkout_ref || github.ref }}
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Read the pinned nightly
+        id: tools
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import tomllib
+          print("nightly=" + tomllib.load(open("api/tools.toml", "rb"))["nightly"])
+          PY
+
+      - name: Install the pinned nightly
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.tools.outputs.nightly }}
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: docs-${{ matrix.crate }}
+
+      # intuiTUIve's docs.rs features include `audio`, whose cpal needs
+      # ALSA's headers (docs.rs's build image has them).
+      - name: Install ALSA headers
+        if: matrix.crate == 'rs-rich-intuituive'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+
+      - name: Rustdoc (${{ matrix.crate }})
+        env:
+          CRATE: ${{ matrix.crate }}
+          NIGHTLY: ${{ steps.tools.outputs.nightly }}
+          RUSTDOCFLAGS: "-D warnings --cfg docsrs"
+        run: |
+          read -r -a features <<< "$(python3 scripts/check_docs_policy.py --doc-args "$CRATE")"
+          echo "cargo +$NIGHTLY doc -p $CRATE --no-deps --locked ${features[*]}"
+          cargo "+$NIGHTLY" doc -p "$CRATE" --no-deps --locked "${features[@]}"
+
   ci-ok:
     name: ci-ok
     # `trim` and every job iq-ci.yml plans. `backends` was missing from this
     # list before (its failures did not reach ci-ok); verify below now fails
     # on any iq-ci.yml job left out of `needs`.
-    needs: [trim, check, features, avif, backends, macos, msrv, parity, release-tests, api, windows-pager, windows-web, packages, mermaid-cli, tapes, guide-screenshots, ratatui-gate, paint-bench, wasm, wasm-plugins-release, plugin-compatibility, browser]
+    needs: [trim, check, features, avif, backends, macos, msrv, parity, release-tests, api, docs, windows-pager, windows-web, packages, mermaid-cli, tapes, guide-screenshots, ratatui-gate, paint-bench, wasm, wasm-plugins-release, plugin-compatibility, browser]
     # `always()` so this reports failure rather than being skipped when a
     # dependency fails — a skipped required check blocks the PR forever.
     if: always()

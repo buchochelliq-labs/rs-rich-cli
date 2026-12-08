@@ -9,7 +9,7 @@ controls are intuiTUIve widgets, and images are media regions.
 [Watch the promo](https://raw.githubusercontent.com/buchochelliq-labs/rs-rich-cli/main/docs/assets/noctiluca/promo.mp4)
 (36 s, AI-generated for rs-rich, MIT).
 
-```
+```sh
 noctiluca https://docs.rs/serde        # an address
 noctiluca ./page.html                  # a local file
 noctiluca gh rs-rich                   # a keyword and its words

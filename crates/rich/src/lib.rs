@@ -211,3 +211,8 @@ pub use crate::terminal_theme::{
 pub use crate::text::Text;
 pub use crate::theme::Theme;
 pub use crate::tree::Tree;
+
+/// The README's example, compiled and run as a doctest (#967 D7).
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+pub struct ReadmeDoctests;

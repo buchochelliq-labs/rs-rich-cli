@@ -116,6 +116,12 @@ pub mod __private {
 #[cfg(feature = "contract")]
 pub use linked::{LinkedPlugin, linked_plugins};
 
+/// The README's example, compiled as a doctest (#967 D7). It is written in
+/// the contract's types, so it needs `contract`.
+#[cfg(all(doctest, feature = "contract"))]
+#[doc = include_str!("../README.md")]
+pub struct ReadmeDoctests;
+
 #[cfg(feature = "contract")]
 use rich::r#box::Box as BoxStyle;
 #[cfg(feature = "contract")]

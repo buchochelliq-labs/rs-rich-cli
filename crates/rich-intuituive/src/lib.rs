@@ -614,6 +614,12 @@ pub use watch::{
     ChangeKind, PathChange, PathEvent, PathWatch, WatchOptions, watch_path, watch_path_with,
 };
 
+/// The README's example, compiled as a doctest (#967 D7); `no_run`, as it
+/// needs a terminal.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+pub struct ReadmeDoctests;
+
 /// The crate's insides, for its fuzz targets (`fuzz/`). Outside SemVer:
 /// any of it may change or go in any release.
 #[doc(hidden)]
