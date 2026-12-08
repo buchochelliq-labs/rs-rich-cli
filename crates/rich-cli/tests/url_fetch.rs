@@ -10,7 +10,7 @@
 #![cfg(feature = "fetch")]
 
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpListener;
 use std::path::PathBuf;
 use std::process::{Command, Output};
 use std::sync::Arc;
@@ -106,7 +106,7 @@ fn serve_https_redirect(location: String) -> u16 {
     not(target_os = "android")
 ))]
 fn redirect(
-    mut tcp: TcpStream,
+    mut tcp: std::net::TcpStream,
     config: Arc<rustls::ServerConfig>,
     location: &str,
 ) -> std::io::Result<()> {
