@@ -78,6 +78,10 @@ fn serve_https_redirect(location: String) -> u16 {
     use rustls::pki_types::pem::PemObject;
     use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 
+    // ureq, the client under test, builds on rustls with ring, so the test
+    // server does too; rustls 0.23.48 deprecates ring's provider only for its
+    // lack of post-quantum key exchange, which a local test CA does not need.
+    #[allow(deprecated, reason = "ring matches ureq's provider; see above")]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let certs = vec![CertificateDer::from_pem_file(tls_fixture("server.pem")).unwrap()];
     let key = PrivateKeyDer::from_pem_file(tls_fixture("server.key")).unwrap();
