@@ -8,6 +8,35 @@
 //! Local features and the plugin registry live in the separate `rich-ext` crate
 //! — do **not** add non-upstream behavior here. See `AGENTS.md`.
 //!
+//! ## Example
+//!
+//! A [`Console`] prints console markup and any renderable, such as a
+//! [`Table`]. This one captures its output as plain text, 50 columns wide,
+//! so the example can check it; `Console::builder().build()` writes to the
+//! terminal.
+//!
+//! ```
+//! use rich::{Console, Table};
+//!
+//! let console = Console::builder().width(50).build();
+//! let text = console.export_text(|console| {
+//!     console.print_str("Hello, [bold magenta]World[/bold magenta]!");
+//!
+//!     let mut table = Table::new().title("Star Wars Movies");
+//!     table.add_column("Released");
+//!     table.add_column("Title");
+//!     table.add_row(&["May 25, 1977", "Star Wars Ep. IV: A New Hope"]);
+//!     console.print(&table);
+//! });
+//! assert!(text.starts_with("Hello, World!\n"));
+//! assert!(text.contains("│ May 25, 1977 │ Star Wars Ep. IV: A New Hope │"));
+//! ```
+//!
+//! Each main type has an example of its own, taken from upstream's docs
+//! where it has one: [`Console`], [`Text`], [`Table`], [`Panel`], [`Tree`],
+//! [`Progress`], [`Syntax`], [`Markdown`](markdown::Markdown), [`Columns`],
+//! [`Layout`] and [`Live`].
+//!
 //! ## What is ported
 //!
 //! - Console and styling: [`console`], [`style`], [`color`], [`segment`],

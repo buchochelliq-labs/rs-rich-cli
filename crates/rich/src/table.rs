@@ -383,6 +383,24 @@ impl Default for ColumnOptions {
 }
 
 /// A grid of cells rendered inside a box. Mirrors `rich.table.Table`.
+///
+/// From upstream's "Tables" page:
+///
+/// ```
+/// use rich::{Console, Table};
+///
+/// let mut table = Table::new().title("Star Wars Movies");
+/// table.add_column("Released");
+/// table.add_column("Title");
+/// table.add_column("Box Office");
+/// table.add_row(&["Dec 20, 2019", "Star Wars: The Rise of Skywalker", "$952,110,690"]);
+/// table.add_row(&["May 25, 2018", "Solo: A Star Wars Story", "$393,151,347"]);
+///
+/// let console = Console::builder().width(80).build();
+/// let text = console.export_text(|c| c.print(&table));
+/// assert!(text.contains("Star Wars Movies"));
+/// assert!(text.contains("│ Dec 20, 2019 │ Star Wars: The Rise of Skywalker │ $952,110,690 │"));
+/// ```
 #[derive(Debug)]
 pub struct Table {
     columns: Vec<Column>,

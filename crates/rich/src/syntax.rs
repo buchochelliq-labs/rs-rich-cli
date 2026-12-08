@@ -63,6 +63,18 @@ const DEFAULT_TAB_SIZE: usize = 4;
 /// let out = console.render_to_string(&Syntax::new("SELECT 1", "sql").padding(1));
 /// assert!(out.contains(" SELECT 1"));
 /// ```
+///
+/// From upstream's "Syntax" page: line numbers and a theme.
+///
+/// ```
+/// use rich::{Console, Syntax};
+///
+/// let code = "def hello():\n    print('Hello, World!')\n";
+/// let syntax = Syntax::new(code, "python").theme("monokai").line_numbers(true);
+/// let console = Console::builder().width(40).build();
+/// let text = console.export_text(|c| c.print(&syntax));
+/// assert!(text.contains("1 def hello():"));
+/// ```
 pub struct Syntax {
     code: String,
     language: Option<String>,

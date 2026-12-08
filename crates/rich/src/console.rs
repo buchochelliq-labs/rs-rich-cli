@@ -431,6 +431,19 @@ fn current_capture(captures: &mut CaptureStacks) -> Option<&mut Vec<Segment>> {
 
 /// The high-level interface for rendering to a terminal. Mirrors
 /// `rich.console.Console`.
+///
+/// A console that records what it prints, as upstream's
+/// `Console(record=True)`, read back with
+/// [`export_text_recorded`](Self::export_text_recorded):
+///
+/// ```
+/// use rich::Console;
+///
+/// let console = Console::builder().record(true).width(40).build();
+/// console.print_str("Where there is a [bold cyan]Will[/bold cyan] there [u]is[/u] a [i]way[/i].");
+/// let text = console.export_text_recorded(true, false).unwrap();
+/// assert_eq!(text, "Where there is a Will there is a way.\n");
+/// ```
 pub struct Console {
     /// Values extensions keep on the console, one per type (see
     /// `ConsoleExtensions`); none by default. Core never reads them.

@@ -140,6 +140,18 @@ impl<S: Into<StyleType>> From<(&str, S)> for TextPart {
 }
 
 /// Styled text. Mirrors `rich.text.Text`.
+///
+/// From upstream's "Rich Text" page: style part of a string.
+///
+/// ```
+/// use rich::{Console, Text};
+///
+/// let mut text = Text::new("Hello, World!");
+/// text.stylize("bold magenta", 0, 6);
+/// let console = Console::builder().width(20).build();
+/// assert_eq!(console.export_text(|c| c.print(&text)), "Hello, World!\n");
+/// assert!(console.export_text_styled(|c| c.print(&text)).contains("\x1b[1;35mHello,\x1b[0m"));
+/// ```
 #[derive(Debug, Clone, Default)]
 pub struct Text {
     plain: String,

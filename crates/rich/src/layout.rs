@@ -109,6 +109,21 @@ pub struct LayoutRender {
 }
 
 /// A node in a layout tree. Mirrors `rich.layout.Layout`.
+///
+/// From upstream's "Layout" page: split the screen, then split a part of it
+/// by name.
+///
+/// ```
+/// use rich::{Console, Layout};
+///
+/// let mut layout = Layout::new();
+/// layout.split_column(vec![Layout::new().name("upper"), Layout::new().name("lower")]);
+/// layout["lower"].split_row(vec![Layout::new().name("left"), Layout::new().name("right")]);
+/// let console = Console::builder().width(40).height(10).build();
+/// let text = console.export_text(|c| c.print(&layout));
+/// assert_eq!(text.lines().count(), 10);
+/// assert!(text.contains("'left'"));
+/// ```
 pub struct Layout {
     renderable: Option<Box<dyn Renderable>>,
     name: Option<String>,

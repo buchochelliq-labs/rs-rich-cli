@@ -920,6 +920,21 @@ impl TaskUpdate {
 }
 
 /// A progress display over one or more [`Task`]s. Mirrors `rich.progress.Progress`.
+///
+/// A task half done, rendered once (upstream draws it in a `with Progress()`
+/// block, which [`start`](Self::start) is):
+///
+/// ```
+/// use rich::{Console, Progress};
+///
+/// let mut progress = Progress::new();
+/// let task = progress.add_task("Downloading...", 1000.0, 0.0);
+/// progress.advance(task, 500.0);
+/// let console = Console::builder().width(60).build();
+/// let text = console.export_text(|c| c.print(&progress));
+/// assert!(text.starts_with("Downloading..."));
+/// assert!(text.contains(" 50%"));
+/// ```
 pub struct Progress {
     tasks: Vec<Task>,
     next_id: usize,

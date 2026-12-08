@@ -237,6 +237,21 @@ fn alignment_justify(alignment: Alignment) -> Justify {
 }
 
 /// A rendered Markdown document. Mirrors `rich.markdown.Markdown`.
+///
+/// From upstream's "Markdown" page:
+///
+/// ```
+/// use rich::Console;
+/// use rich::markdown::Markdown;
+///
+/// let markdown = Markdown::new(
+///     "# This is an h1\n\nRich can do a pretty *decent* job of rendering markdown.\n\n1. This is a list item\n2. This is another list item\n",
+/// );
+/// let console = Console::builder().width(60).build();
+/// let text = console.export_text(|c| c.print(&markdown));
+/// assert!(text.contains("This is an h1"));
+/// assert!(text.contains(" 1 This is a list item"));
+/// ```
 pub struct Markdown {
     source: String,
     options: MarkdownOptions,

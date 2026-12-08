@@ -18,6 +18,19 @@ use crate::segment::Segment;
 use crate::table::{Cell, Table};
 
 /// Arranges items into a grid of columns. Mirrors `rich.columns.Columns`.
+///
+/// From upstream's "Columns" page: items flowed into as many columns as fit.
+///
+/// ```
+/// use rich::{Columns, Console};
+///
+/// let files = ["README.md", "Cargo.toml", "src", "tests", "LICENSE", "CHANGELOG.md"];
+/// let columns = Columns::new(files.iter().map(|f| f.to_string()).collect()).equal(true);
+/// let console = Console::builder().width(40).build();
+/// let text = console.export_text(|c| c.print(&columns));
+/// assert!(text.lines().next().unwrap().starts_with("README.md"));
+/// assert!(text.lines().count() < files.len());
+/// ```
 #[derive(Debug)]
 pub struct Columns {
     items: Vec<Cell>,

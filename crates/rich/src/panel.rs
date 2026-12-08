@@ -17,6 +17,21 @@ use crate::style::{Style, StyleType};
 use crate::text::{DEFAULT_TAB_SIZE, Text};
 
 /// A bordered box around a renderable. Mirrors `rich.panel.Panel`.
+///
+/// From upstream's "Panel" page: a panel with a title and a subtitle, fitted
+/// to its content.
+///
+/// ```
+/// use rich::{Console, Panel, Text};
+///
+/// let panel = Panel::fit(Box::new(Text::from_markup("Hello, [red]World!").unwrap()))
+///     .title("Welcome")
+///     .subtitle("Thank you");
+/// let console = Console::builder().width(40).build();
+/// let text = console.export_text(|c| c.print(&panel));
+/// assert_eq!(text.lines().nth(1), Some("│ Hello, World! │"));
+/// assert!(text.starts_with("╭"));
+/// ```
 pub struct Panel {
     child: Box<dyn Renderable>,
     box_set: BoxSet,

@@ -30,6 +30,20 @@ const FORK: usize = 2;
 const END: usize = 3;
 
 /// A node in a hierarchy. Mirrors `rich.tree.Tree`.
+///
+/// From upstream's "Tree" page: each `add` returns the new branch.
+///
+/// ```
+/// use rich::{Console, Tree};
+///
+/// let mut tree = Tree::new("Rich Tree");
+/// tree.add("foo");
+/// tree.add("bar");
+/// tree.add("baz").add("[red]Red").add("[green]Green").add("[blue]Blue");
+/// let console = Console::builder().width(40).build();
+/// let text = console.export_text(|c| c.print(&tree));
+/// assert!(text.starts_with("Rich Tree\n├── foo\n├── bar\n└── baz\n    └── Red\n"));
+/// ```
 #[derive(Debug)]
 pub struct Tree {
     label: Cell,

@@ -415,6 +415,24 @@ fn render_frame(
 /// draws its renderable below its own. A refresh of a nested display draws
 /// the first display's frame to the nested display's sink, so displays that
 /// nest should write to one terminal.
+///
+/// Drawing into a byte buffer (upstream's `with Live(table) as live:`), with
+/// an update in between. The console is a terminal, so each frame redraws
+/// the last in place; off a terminal only the last frame is written, as
+/// upstream's.
+///
+/// ```
+/// use rich::{Console, Live, Text};
+///
+/// let console = Console::builder().width(40).force_terminal(true).build();
+/// let mut live = Live::new(Box::new(Text::new("working...")), console, Vec::new());
+/// live.start();
+/// live.update(Box::new(Text::new("done")));
+/// live.stop();
+/// let written = String::from_utf8(live.into_writer()).unwrap();
+/// assert!(written.contains("working..."));
+/// assert!(written.ends_with("done\n\u{1b}[?25h"));
+/// ```
 pub struct Live<W: Write> {
     console: Console,
     writer: W,
