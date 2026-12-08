@@ -309,7 +309,8 @@ def test_huge_sizes_raise_instead_of_aborting(body):
     # reach core uncapped: "memory allocation of N bytes failed" + SIGABRT.
     source = (
         "import io, resource\n"
-        "resource.setrlimit(resource.RLIMIT_AS, (4 << 30, 4 << 30))\n"
+        "try:\n    resource.setrlimit(resource.RLIMIT_AS, (4 << 30, 4 << 30))\n"
+        "except (ValueError, OSError):\n    pass  # macOS does not take an RLIMIT_AS; the cap is a safety net\n"
         "from rs_rich.console import Console\n"
         "try:\n    " + body + "\n"
         "except (MemoryError, ValueError, OverflowError) as e:\n    print('raised', type(e).__name__)\n"
