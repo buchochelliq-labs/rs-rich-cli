@@ -198,6 +198,16 @@ The maintainer's decisions of 2026-12-06 on the `rich` command line as the
   `agents.json` entries follow the same rules, so Cornacai skips an
   installed agent whose name holds one.
 
+### Infrastructure: the marketplace's validator pin has no variable override
+
+- **`docs/marketplace-repo/.github/workflows/sign-index.yml` and
+  `check-listings.yml`** write `RS_RICH_CLI_REF` as a commit only, no longer
+  `vars.RS_RICH_CLI_REF || …`. The repository variable had been set by hand
+  to `release-0.0.24`, before listing schema 2, and overrode the reviewed
+  pin. The mirror's copies move to the marketplace's pin, `6cd429e4` (#978's
+  merge), and its README's setup step says the pin moves by a change to
+  both files, with each release (rs-rich-marketplace#34).
+
 ### Infrastructure: the signer App's client id is a secret
 
 - **`docs/marketplace-repo/.github/workflows/sign-index.yml`** reads
