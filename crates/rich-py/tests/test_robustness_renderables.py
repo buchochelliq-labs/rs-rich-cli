@@ -177,11 +177,12 @@ def test_a_huge_panel_height_fails_fast_instead_of_eating_all_memory():
     # a 2 GB address-space limit so a regression aborts instead of swapping.
     result = run_isolated(
         """
-        import io, resource
+        import io
         try:
+            import resource
             resource.setrlimit(resource.RLIMIT_AS, (2 << 30, 2 << 30))
-        except (ValueError, OSError):
-            pass  # macOS does not take an RLIMIT_AS; the cap is a safety net
+        except (ImportError, ValueError, OSError):
+            pass  # no RLIMIT_AS on macOS, no resource module on Windows; the cap is a safety net
         from rs_rich.console import Console
         from rs_rich.panel import Panel
         try:
@@ -204,11 +205,12 @@ def test_huge_sizes_raise_python_errors_not_panics():
     ]:
         result = run_isolated(
             f"""
-            import io, resource
+            import io
             try:
+                import resource
                 resource.setrlimit(resource.RLIMIT_AS, (2 << 30, 2 << 30))
-            except (ValueError, OSError):
-                pass  # macOS does not take an RLIMIT_AS; the cap is a safety net
+            except (ImportError, ValueError, OSError):
+                pass  # no RLIMIT_AS on macOS, no resource module on Windows; the cap is a safety net
             from rs_rich.align import Align
             from rs_rich.console import Console
             from rs_rich.text import Text

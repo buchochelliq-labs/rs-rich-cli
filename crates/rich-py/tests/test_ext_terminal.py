@@ -7,6 +7,7 @@ Expected output comes from `rich-ext` itself (see test_ext_expected.py).
 from __future__ import annotations
 
 import io
+import sys
 
 import pytest
 from conftest import render
@@ -103,6 +104,14 @@ def test_accessibility_policy():
     assert out.getvalue() == EXPECTED["a11y/mono-render"]
 
 
+def same_float(actual: float, expected: str) -> bool:
+    """A value from `powf`/`cbrt`, against one captured with glibc's libm:
+    exactly, except on Windows, whose C runtime can differ in the last bit."""
+    if sys.platform == "win32":
+        return actual == pytest.approx(float(expected), rel=1e-12)
+    return actual == float(expected)
+
+
 def test_contrast():
     findings = a11y.check_theme()
     assert str(len(findings)) == EXPECTED["a11y/findings-count"]
@@ -110,11 +119,13 @@ def test_contrast():
     assert described == EXPECTED["a11y/findings"]
     check("a11y/contrast", a11y.ContrastReport(findings), 100)
     numbers = EXPECTED["a11y/numbers"].split("|")
-    assert a11y.contrast_ratio("#ff0000", "#ffffff") == float(numbers[0])
-    assert a11y.contrast_ratio((255, 0, 0), "#ffffff") == float(numbers[0])
-    assert a11y.relative_luminance((0, 0, 128)) == float(numbers[1])
-    assert a11y.delta_e((255, 0, 0), (0, 0, 128)) == float(numbers[2])
-    assert a11y.to_lab((255, 0, 0)) == [float(x) for x in numbers[3].strip("[]").split(", ")]
+    assert same_float(a11y.contrast_ratio("#ff0000", "#ffffff"), numbers[0])
+    assert same_float(a11y.contrast_ratio((255, 0, 0), "#ffffff"), numbers[0])
+    assert same_float(a11y.relative_luminance((0, 0, 128)), numbers[1])
+    assert same_float(a11y.delta_e((255, 0, 0), (0, 0, 128)), numbers[2])
+    lab = numbers[3].strip("[]").split(", ")
+    assert len(a11y.to_lab((255, 0, 0))) == len(lab)
+    assert all(same_float(value, x) for value, x in zip(a11y.to_lab((255, 0, 0)), lab))
     red_deutan = numbers[4]
     simulated = a11y.simulate_deficiency((255, 0, 0), "deutan")
     assert red_deutan == f"ColorTriplet {{ red: {simulated[0]}, green: {simulated[1]}, blue: {simulated[2]} }}"

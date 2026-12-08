@@ -280,13 +280,16 @@ def run(case: dict) -> dict:
             "height": report.height,
             "changed_fraction": report.changed_fraction,
             "naive_changed_fraction": report.naive_changed_fraction,
-            "mean_delta_e": report.mean_delta_e,
-            "max_delta_e": report.max_delta_e,
+            # Rounded as the ΔE values are below: the last bits of the
+            # overall ΔE differ with the platform's libm (Windows' C runtime).
+            "mean_delta_e": round(report.mean_delta_e, 3),
+            "max_delta_e": round(report.max_delta_e, 3),
             "regions": [
                 [r.x, r.y, r.width, r.height, r.area_px, r.share_of_change, r.mean_delta_e] for r in report.regions
             ],
             # Rounded: the last bits of a ΔE differ with the platform's libm
-            # (macOS arm64 against glibc), the image hashes below do not.
+            # (macOS arm64 and Windows against glibc), the image hashes below
+            # do not.
             "delta_e_3dp": ",".join(f"{value:.3f}" for value in delta),
             "heatmap_hex": report.heatmap().tobytes().hex(),
             "highlight_hex": report.highlight(after).tobytes().hex(),
@@ -641,8 +644,8 @@ EXPECTED: dict = {'adjust_brightness': {'out': {'len': 11812,
                    'height': 40,
                    'highlight_hex': {'len': 11520,
                                      'sha256': 'f62d8401c27dbd7c79b1e9a046f886c4a4a44383d4a8f0c8f530fe8a48290709'},
-                   'max_delta_e': 47.931095123291016,
-                   'mean_delta_e': 6.5645880699157715,
+                   'max_delta_e': 47.931,
+                   'mean_delta_e': 6.565,
                    'naive_changed_fraction': 0.0625,
                    'regions': [],
                    'width': 48},
@@ -667,8 +670,8 @@ EXPECTED: dict = {'adjust_brightness': {'out': {'len': 11812,
                'height': 40,
                'highlight_hex': {'len': 11520,
                                  'sha256': '6eb61151f6578c694fa04fdaf8b2a1f6972225281ca058ec8e4db5faf68e002c'},
-               'max_delta_e': 113.0997314453125,
-               'mean_delta_e': 7.2309770584106445,
+               'max_delta_e': 113.1,
+               'mean_delta_e': 7.231,
                'naive_changed_fraction': 0.0625,
                'regions': [[11, 9, 14, 12, 156, 1.0, 76.95532989501953]],
                'width': 48},
