@@ -264,8 +264,8 @@ mod tests {
         );
         // Subcommands' own options too.
         assert_eq!(
-            split(&["banner", "--font=slant", "Hi"]).unwrap(),
-            words(&["banner", "--font", "slant", "Hi"])
+            split(&["spin", "--spinner=dots", "true"]).unwrap(),
+            words(&["spin", "--spinner", "dots", "true"])
         );
     }
 

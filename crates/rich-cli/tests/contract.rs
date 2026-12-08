@@ -212,12 +212,23 @@ const CASES: &[(&[&str], u8, &str, bool)] = &[
     (&["--batch", "a.md", "missing.md"], 3, "", false),
 ];
 
+/// Whether this build has the command `args` runs.
+fn built(args: &[&str]) -> bool {
+    match args.first().copied().unwrap_or_default() {
+        "banner" | "micro" => cfg!(feature = "art"),
+        "mermaid" | "x.mmd" => cfg!(feature = "mermaid"),
+        "record" => cfg!(feature = "record"),
+        "deps" => !cfg!(windows),
+        _ => true,
+    }
+}
+
 #[test]
 fn every_command_writes_exactly_one_envelope_with_its_class() {
     let dir = fixtures("envelopes");
     let mut failures = Vec::new();
     for (args, code, command, experimental) in CASES {
-        if cfg!(windows) && args.first() == Some(&"deps") {
+        if !built(args) {
             continue;
         }
         let mut full = vec!["--report", "json"];
@@ -301,6 +312,7 @@ fn warnings_are_notices_not_raw_lines() {
     assert!(stderr.starts_with("rich: warning: "), "{stderr}");
 }
 
+#[cfg(feature = "interact")]
 #[test]
 fn interactive_commands_report_their_cancel_and_failure() {
     let dir = fixtures("interactive");
