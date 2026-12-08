@@ -1141,6 +1141,29 @@ pub mod __private {
         let _host = super::HostRun;
         super::run_turn(args)
     }
+
+    /// The readers the fuzz targets drive (`fuzz/fuzz_targets/cli_files.rs`).
+    pub mod testing {
+        /// A `config.toml`'s text read as `rich` reads it (unknown keys
+        /// skipped), with every profile selected in turn: its warnings, or
+        /// its error.
+        pub fn parse_config(text: &str) -> Result<Vec<String>, String> {
+            crate::config::parse_text(text)
+        }
+
+        /// `marketplace.state.json`'s bytes read and written back, as a
+        /// `rich plugin` command rewrites it; `None` when they are refused.
+        pub fn state_round_trip(bytes: &[u8]) -> Option<String> {
+            crate::marketplace::State::parse(bytes, "state")
+                .ok()
+                .map(|state| state.to_json())
+        }
+
+        /// Text as every sanitized path shows it.
+        pub fn visible(text: &str) -> String {
+            crate::controls::visible(text)
+        }
+    }
 }
 
 /// Whether this run is inside a host process ([`__private::run_embedded`]), whose

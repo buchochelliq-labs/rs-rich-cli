@@ -176,6 +176,7 @@ fn doctor_reports_capabilities_with_their_sources() {
         .args(["--no-config", "doctor", "--report", "json"])
         .current_dir(temp.path())
         .env("RICH_HYPERLINKS", "1")
+        .env("RICH_GRAPHICS", "sixel")
         .env_remove("NO_COLOR")
         .output()
         .unwrap();
@@ -197,12 +198,20 @@ fn doctor_reports_capabilities_with_their_sources() {
     ] {
         assert!(!caps[key]["origin"].is_null(), "{key}: {caps}");
     }
-    assert_eq!(caps["hyperlinks"]["value"], true, "{caps}");
+    // RICH_HYPERLINKS is not read by rendering, so doctor leaves it out
+    // (#963 item 6); RICH_GRAPHICS is, and is reported as its source.
     assert!(
-        caps["hyperlinks"]["reason"]
+        !caps["hyperlinks"]["reason"]
             .as_str()
             .unwrap()
             .contains("RICH_HYPERLINKS"),
+        "{caps}"
+    );
+    assert!(
+        caps["graphics"]["reason"]
+            .as_str()
+            .unwrap()
+            .contains("RICH_GRAPHICS"),
         "{caps}"
     );
     // The long-standing keys stay.

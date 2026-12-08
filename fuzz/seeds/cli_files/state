@@ -1,0 +1,1 @@
+{"schema_version": 1, "disabled": ["a"], "accepted": {"K": {"serial": 3, "sha256": "ab"}}, "yanked": {"a": {"version": "0.1.0", "reason": "r"}}, "later": [1]}

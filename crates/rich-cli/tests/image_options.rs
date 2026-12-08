@@ -635,6 +635,7 @@ fn new_image_options_load_from_config_and_validate_there() {
         "image_fit = 'squash'",
     ] {
         std::fs::write(&config, format!("[defaults]\n{bad}\n")).unwrap();
+        // Rendering ignores the value with a warning (#963 item 5)...
         let out = Command::new(env!("CARGO_BIN_EXE_rich"))
             .args([
                 "--config",
@@ -642,6 +643,16 @@ fn new_image_options_load_from_config_and_validate_there() {
                 "image",
                 source.to_str().unwrap(),
             ])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0), "{bad}");
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains("ignored"),
+            "{bad}: {out:?}"
+        );
+        // ...and `config validate` refuses it.
+        let out = Command::new(env!("CARGO_BIN_EXE_rich"))
+            .args(["config", "validate", "--config", config.to_str().unwrap()])
             .output()
             .unwrap();
         assert_eq!(out.status.code(), Some(2), "{bad}");

@@ -25,7 +25,9 @@ use pyo3::prelude::*;
 #[pyfunction]
 fn cli_main(py: Python<'_>, program: Vec<OsString>, argv: Vec<OsString>) -> i32 {
     py.detach(|| {
-        let status = catch_unwind(AssertUnwindSafe(|| rich_cli::__private::run_embedded(program, argv)));
+        let status = catch_unwind(AssertUnwindSafe(|| {
+            rich_cli::__private::run_embedded(program, argv)
+        }));
         // The binary's stdout is flushed when the process ends; in-process,
         // Rust's line buffer must be emptied before Python writes again.
         let _ = std::io::stdout().flush();

@@ -110,3 +110,29 @@ fn a_later_files_keys_warn_once_and_still_load() {
         "{output:?}"
     );
 }
+
+/// The fuzz target's properties (`fuzz/fuzz_targets/cli_files.rs`) on its
+/// seeds: a state file reads to what it writes, and shown text carries no
+/// hidden character.
+#[test]
+fn the_fuzz_targets_properties_hold_on_their_seeds() {
+    use rich_cli::__private::testing::{parse_config, state_round_trip, visible};
+    let seeds = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fuzz/seeds/cli_files");
+    let config = std::fs::read(seeds.join("config")).unwrap();
+    let warnings = parse_config(&String::from_utf8_lossy(&config[1..])).unwrap();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    let state = std::fs::read(seeds.join("state")).unwrap();
+    let written = state_round_trip(&state[1..]).unwrap();
+    assert!(written.contains("\"later\""), "{written}");
+    assert_eq!(
+        state_round_trip(written.as_bytes()).as_deref(),
+        Some(written.as_str())
+    );
+    let text = std::fs::read(seeds.join("text")).unwrap();
+    let shown = visible(&String::from_utf8_lossy(&text[1..]));
+    assert!(
+        !shown.contains('\u{202e}') && !shown.contains('\u{1b}'),
+        "{shown:?}"
+    );
+    assert!(shown.contains("👩\u{200d}💻"), "{shown:?}");
+}

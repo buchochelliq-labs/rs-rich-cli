@@ -818,8 +818,13 @@ impl State {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(State::default()),
             Err(e) => return Err(input(format!("{}: {e}", path.display()))),
         };
-        let bad = |why: &str| data(format!("{}: {why}", path.display()));
-        let value: Value = serde_json::from_slice(&bytes).map_err(|e| bad(&e.to_string()))?;
+        State::parse(&bytes, &path.display().to_string())
+    }
+
+    /// The state in `bytes`, the file `label` names.
+    pub(crate) fn parse(bytes: &[u8], label: &str) -> Outcome<State> {
+        let bad = |why: &str| data(format!("{label}: {why}"));
+        let value: Value = serde_json::from_slice(bytes).map_err(|e| bad(&e.to_string()))?;
         let newer = match value.get("schema_version").and_then(Value::as_u64) {
             Some(STATE_SCHEMA_VERSION) => None,
             Some(version) if version > STATE_SCHEMA_VERSION => Some(version),
@@ -924,7 +929,7 @@ impl State {
         Ok(state)
     }
 
-    fn to_json(&self) -> String {
+    pub(crate) fn to_json(&self) -> String {
         let mut markets = serde_json::Map::new();
         for (location, market) in &self.markets {
             let mut entry = serde_json::Map::new();

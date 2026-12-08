@@ -289,9 +289,17 @@ fn a_project_config_cannot_list_plugins() {
         text(&out.stdout)
     );
 
-    // A list of anything but paths is a config error.
+    // A list of anything but paths is an invalid value: ignored with a
+    // warning, and refused by `config validate` (#963 item 5).
     std::fs::write(work.join("rich.toml"), "[defaults]\nplugins = \"x.wasm\"\n").unwrap();
     let out = rich(&work, &home, &["-p", "hi"]);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    assert!(
+        text(&out.stderr).contains("plugins"),
+        "{}",
+        text(&out.stderr)
+    );
+    let out = rich(&work, &home, &["config", "validate"]);
     assert_eq!(out.status.code(), Some(2), "{}", text(&out.stderr));
 }
 

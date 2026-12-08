@@ -1698,10 +1698,11 @@ fn an_installed_theme_is_selected_by_theme_until_disabled_or_changed() {
         page.contains("color: #000080") && !page.contains(MAGENTA),
         "{page}"
     );
-    // A config's own `theme = "..."` names only a config theme.
+    // A config's own `theme = "..."` names only a config theme: an unknown
+    // one is ignored, with a warning (#963 item 5).
     std::fs::write(w.root.join("rich.toml"), "[defaults]\ntheme = 'dusk'\n").unwrap();
     let (out, page) = render(&w, &[]);
-    assert_code(&out, 2);
+    assert_code(&out, 0);
     assert!(!page.contains(MAGENTA), "{page}");
     assert!(
         text(&out.stderr).contains("unknown theme \"dusk\""),

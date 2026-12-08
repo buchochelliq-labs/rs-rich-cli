@@ -16,6 +16,68 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   (Cargo's caret holds them to `>=0.1.0, <0.2.0`), and `rs-rich` on PyPI
   is 0.1.0. `rab.yml` names the release 0.1.0.
 
+### rs-rich-cli: the 0.1.0 API review (#963)
+
+The maintainer's decisions of 2026-12-06 on rs-rich-cli as a crate, every
+recommendation accepted. The command line itself (flags, exit codes,
+stable and experimental commands) is #964's.
+
+- **No Rust API.** `rich_cli::run` and `run_embedded` move to the hidden
+  `rich_cli::__private`, outside SemVer; the public API snapshot is empty
+  and the crate docs and README say the contract is the `rich` command line.
+  `deny(missing_docs)`, docs.rs metadata. rs-rich-py calls
+  `__private::run_embedded`.
+- **Safe inside a host.** Both entry points take one turn lock. Inside a
+  host (the Python wheel) no command installs a Ctrl+C handler (`--batch`,
+  `--watch`, `rich log -f`, `rich spin` and the demo leave Python's
+  handling alone, and a second `--batch` run in one process no longer
+  fails), and `rich bench compare` and `rich docs man DIR` return their exit
+  status instead of ending the process.
+- **Features.** `json-escape-safe` is removed from the CLI (rs-rich-ext
+  keeps it), so every `rich` prints `--json` alike. `--features mmdc` no
+  longer makes `mmdc` the default Mermaid backend: `text` is the default in
+  every build. One features table in the README and `docs/cli.md`;
+  `rich doctor` lists every feature (`png`, `avif` and `arrow` were missing)
+  from one list a test checks against `Cargo.toml`. The wheel turns on
+  `wasm-plugins` (installed plugins load in `python -m rs_rich` too) and
+  forwards `mmdc` to the command line.
+- **Config.** Your `~/.config/rich/config.toml` is read, then a project's
+  `./rich.toml` on top of it, instead of the first one found: a project
+  file no longer drops your `sanitize = true`, plugins or themes, and its
+  restricted keys are still ignored. A key, table or value this `rich` does
+  not know is ignored with one warning per file, so a newer file still
+  loads; `rich config validate` stays strict. `version = 2` or higher is
+  refused with "needs a newer rich". A project file that cannot be read or
+  parsed is ignored with a warning. Config files are read up to 1 MiB.
+  `rich config show` adds `sources` and `warnings`; `config explain` shows
+  one layer per file. The format is written down in
+  `docs/formats/rich-config.md`, with a golden file holding every key.
+- **Environment.** `cli_spec::ENVIRONMENT` lists every variable the
+  binary honours, its own and its libraries', each promised, experimental
+  or internal; `--help` and the CLI reference print it, and a test scans
+  the source for every variable read. `RS_RICH_BATCH_TERMINAL` is
+  `RS_RICH_INTERNAL_BATCH_TERMINAL`. `rich doctor` no longer reports
+  `RICH_WIDTH`, `RICH_HEIGHT`, `RICH_COLOR`, `RICH_UNICODE` or
+  `RICH_HYPERLINKS`, which rendering does not read.
+- **marketplace.state.json** is a promised format
+  (`docs/formats/rich-marketplace-state.md`): keys this release does not
+  know are kept when it is rewritten, and a newer `schema_version` is read
+  (installed packages still load) but not written.
+- **What reaches the terminal.** Every sanitized path (a URL's content,
+  `view`, `log`, `schema`, text `diff`, names, labels, error text, plugin
+  output) shows bidirectional controls and the other invisible format
+  characters as `\u{…}` escapes, through rs-rich-ext's shared sanitizer;
+  joiners and variation selectors stay. `rich deps` runs `cargo metadata`
+  with `--config build.rustc="rustc"`, so a project's `.cargo/config.toml`
+  does not choose the program it runs.
+- **Records.** `cli_spec` marks rich-cli 1.8.1's 42 options as upstream and
+  the rest as ours (shown with #964's marks); PORTING lists the code that
+  could move to another crate after 1.0; CI's MSRV job reads the CLI's
+  features from `Cargo.toml`; `scripts/release.py plan` refuses a
+  requirement on a 0.x crate of ours that could reach a second minor. A
+  `cli_files` fuzz target covers the config reader, the state file and the
+  sanitizer.
+
 ### Infrastructure: the signer App's client id is a secret
 
 - **`docs/marketplace-repo/.github/workflows/sign-index.yml`** reads

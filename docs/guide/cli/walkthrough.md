@@ -838,6 +838,10 @@ rich config show --config rich.toml --profile ci
 {
   "valid": true,
   "source": "/…/rich-tour/rich.toml",
+  "sources": [
+    "/…/rich-tour/rich.toml"
+  ],
+  "warnings": [],
   "profile": "ci",
   "disabled": false,
   "theme": "night",

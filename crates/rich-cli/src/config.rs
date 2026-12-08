@@ -693,6 +693,30 @@ fn decode(text: &str, selected: Option<&str>) -> Result<Settings, String> {
     decode_configuration(text, selected).map(|configuration| configuration.settings)
 }
 
+/// One file's text read as `rich` reads a config (not strictly): the
+/// warnings it gives, or its error. For the fuzz target.
+pub(crate) fn parse_text(text: &str) -> Result<Vec<String>, String> {
+    let mut problems = Vec::new();
+    let mut reading = Reading {
+        strict: false,
+        ignored: &mut problems,
+    };
+    let file = decode_file(text, &mut reading)?;
+    let profiles: Vec<String> = file.profiles.keys().cloned().collect();
+    combine(vec![(PathBuf::new(), file)], None, &mut reading)?;
+    // Every profile selects too (its warnings are the ones above).
+    let mut again = Vec::new();
+    let mut reading = Reading {
+        strict: false,
+        ignored: &mut again,
+    };
+    for name in profiles {
+        let file = decode_file(text, &mut reading)?;
+        combine(vec![(PathBuf::new(), file)], Some(&name), &mut reading)?;
+    }
+    Ok(problems)
+}
+
 /// A config file's text, at most [`CONFIG_FILE_LIMIT`] bytes.
 fn read_config(path: &std::path::Path) -> Result<String, String> {
     use std::io::Read;
