@@ -43,7 +43,7 @@ on passes `cargo clippy --all-targets --all-features -- -D warnings`
 | `rs-rich-embed` | 28 | 33 | 0 | `deny` since 0.1.0 (#959) |
 | `noctiluca` | 301 | 301 | 0 | `deny` since 0.1.0 (#961); most of the 301 went crate-private |
 | `rs-rich-acp` | 0 | 0 | 0 | `deny` (0.1.0, #960 item 22) |
-| `cornacai` | 0 | 0 | 0 | `warn` |
+| `cornacai` | 0 | 0 | 0 | `deny` since 0.1.0 (#962); its library is `app`, `Options`, `Launch` and `Handle`, the rest crate-private |
 
 What is left, by kind and by file (all features):
 
@@ -559,4 +559,11 @@ table below is the groundwork's, before the review.
 
 #### cornacai
 
-No foreign type.
+No foreign type. **Decided (2026-12-06, #962 items 1 and 27):** the library
+is `cornacai::{app, Options, Launch, Handle}`; it names intuiTUIve's `App`,
+rs-rich-acp's `Transcript` and rs-rich-embed's `TerminalPane`, so a major
+of any of them is a Cornacai major, as the crate docs' Dependencies and
+SemVer section says. rs-rich-marketplace (taken with a caret requirement,
+not the workspace's exact pin), rs-rich-ext, serde_json, toml, toml_edit and
+pulldown-cmark are private; `tests/dependencies.rs` classifies every
+dependency.

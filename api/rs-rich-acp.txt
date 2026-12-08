@@ -997,12 +997,14 @@ impl !core::panic::unwind_safe::RefUnwindSafe for rich_acp::Connection
 impl !core::panic::unwind_safe::UnwindSafe for rich_acp::Connection
 #[non_exhaustive] pub struct rich_acp::ConnectionOptions
 pub rich_acp::ConnectionOptions::control_timeout: core::option::Option<core::time::Duration>
+pub rich_acp::ConnectionOptions::detach: bool
 pub rich_acp::ConnectionOptions::max_concurrent_requests: usize
 pub rich_acp::ConnectionOptions::max_log_line_bytes: usize
 pub rich_acp::ConnectionOptions::max_message_bytes: usize
 pub rich_acp::ConnectionOptions::shutdown_grace: core::time::Duration
 impl rich_acp::ConnectionOptions
 pub fn rich_acp::ConnectionOptions::control_timeout(self, core::option::Option<core::time::Duration>) -> rich_acp::ConnectionOptions
+pub fn rich_acp::ConnectionOptions::detach(self, bool) -> rich_acp::ConnectionOptions
 pub fn rich_acp::ConnectionOptions::max_concurrent_requests(self, usize) -> rich_acp::ConnectionOptions
 pub fn rich_acp::ConnectionOptions::max_log_line_bytes(self, usize) -> rich_acp::ConnectionOptions
 pub fn rich_acp::ConnectionOptions::max_message_bytes(self, usize) -> rich_acp::ConnectionOptions
@@ -2307,9 +2309,11 @@ impl core::marker::UnsafeUnpin for rich_acp::TerminalId
 impl core::panic::unwind_safe::RefUnwindSafe for rich_acp::TerminalId
 impl core::panic::unwind_safe::UnwindSafe for rich_acp::TerminalId
 #[non_exhaustive] pub struct rich_acp::TerminalOptions
+pub rich_acp::TerminalOptions::detach: bool
 pub rich_acp::TerminalOptions::max_output_bytes: usize
 pub rich_acp::TerminalOptions::max_terminals: usize
 impl rich_acp::TerminalOptions
+pub fn rich_acp::TerminalOptions::detach(self, bool) -> rich_acp::TerminalOptions
 pub fn rich_acp::TerminalOptions::max_output_bytes(self, usize) -> rich_acp::TerminalOptions
 pub fn rich_acp::TerminalOptions::max_terminals(self, usize) -> rich_acp::TerminalOptions
 pub fn rich_acp::TerminalOptions::output_limit(&self, &rich_acp::CreateTerminalRequest) -> usize

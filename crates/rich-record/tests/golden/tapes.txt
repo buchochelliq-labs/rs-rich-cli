@@ -710,43 +710,45 @@ size 110x34
 title Some("Cornacai · a session with a coding agent")
 shell Bash
 env []
-mask Mask { pattern: "[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]", replacement: "⠋", line: 14 }
+mask Mask { pattern: "[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]", replacement: "⠋", line: 16 }
 look window=None caption=None keys=None font=None
 outputs []
 video fps=None kitty=false repeat=None audio=false
-13: TypingDelay(40ms)
-15: Hide
-16: Exec("sh $REPO/docs/tapes/fixtures/cornacai/setup.sh $REPO")
-17: Type("export CORNACAI_FAKE_AGENT=$PWD/demo.jsonl XDG_CONFIG_HOME=$PWD/config; clear")
-18: Key { key: Enter, count: 1 }
-19: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
-20: Show
-21: Type("cornacai")
-22: Key { key: Enter, count: 1 }
-23: Wait { pattern: Pattern::regex("demo-agent 1.0"), timeout: None }
-24: Wait { pattern: Pattern::regex("mode Ask"), timeout: None }
-25: Sleep(500ms)
-26: Type("Greet by name in @src/ma")
-27: Wait { pattern: Pattern::regex("src\\/main.rs"), timeout: None }
-28: Sleep(800ms)
-29: Screenshot("mention")
-30: Key { key: Enter, count: 1 }
-31: Type("please")
-32: Sleep(300ms)
-33: Key { key: Enter, count: 1 }
-34: Wait { pattern: Pattern::regex("Review the edit"), timeout: None }
-35: Sleep(800ms)
-36: Screenshot("review")
-37: Type("A")
-38: Wait { pattern: Pattern::regex("The agent asks to run"), timeout: None }
-39: Sleep(800ms)
-40: Screenshot("permission")
-41: Type("1")
-42: Wait { pattern: Pattern::regex("and the tests pass"), timeout: None }
-43: Sleep(1s)
-44: Screenshot("done")
-45: Key { key: Ctrl('Q'), count: 1 }
-46: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+15: TypingDelay(40ms)
+17: Hide
+18: Exec("sh $REPO/docs/tapes/fixtures/cornacai/setup.sh $REPO")
+19: Type("export CORNACAI_FAKE_AGENT=$PWD/demo.jsonl XDG_CONFIG_HOME=$PWD/config; clear")
+20: Key { key: Enter, count: 1 }
+21: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+22: Show
+23: Type("cornacai")
+24: Key { key: Enter, count: 1 }
+25: Wait { pattern: Pattern::regex("demo-agent 1.0"), timeout: None }
+26: Wait { pattern: Pattern::regex("mode Ask"), timeout: None }
+27: Sleep(500ms)
+28: Type("Greet by name in @src/ma")
+29: Wait { pattern: Pattern::regex("src\\/main.rs"), timeout: None }
+30: Sleep(800ms)
+31: Screenshot("mention")
+32: Key { key: Enter, count: 1 }
+33: Type("please")
+34: Sleep(300ms)
+35: Key { key: Enter, count: 1 }
+36: Wait { pattern: Pattern::regex("Review the edit"), timeout: None }
+37: Sleep(800ms)
+38: Screenshot("review")
+39: Type("A")
+40: Sleep(300ms)
+41: Type("y")
+42: Wait { pattern: Pattern::regex("The agent asks to run"), timeout: None }
+43: Sleep(800ms)
+44: Screenshot("permission")
+45: Type("1")
+46: Wait { pattern: Pattern::regex("and the tests pass"), timeout: None }
+47: Sleep(1s)
+48: Screenshot("done")
+49: Key { key: Ctrl('Q'), count: 1 }
+50: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
 == csv.tape
 size 90x22
 title Some("csv · csvlens on intuiTUIve")

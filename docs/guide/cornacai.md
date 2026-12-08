@@ -40,8 +40,9 @@ cornacai --pty                # the agent's commands on a terminal
 The first time, with no agent configured, Cornacai looks on `PATH` for the
 agents it knows, offers the ones it finds, and saves the choice in
 `cornacai/config.toml` in your config directory (`$XDG_CONFIG_HOME`, else
-`~/.config`). An agent given with `--agent` is saved the same way when none
-is configured yet. Cornacai never installs an agent: `--agents` says what to
+`~/.config`; `%APPDATA%` on Windows; see [Files and the
+environment](#files-and-the-environment)). An agent given with `--agent` is
+saved the same way when none is configured yet. Cornacai never installs an agent: `--agents` says what to
 install, and you do it. For Claude, that is the ACP adapter,
 `npm install -g @agentclientprotocol/claude-agent-acp` (the command
 `claude-agent-acp`); the older `@zed-industries/claude-code-acp`
@@ -67,7 +68,14 @@ Installing an agent listing downloads nothing and runs nothing: `rich`
 records the listing's verified command in `agents.json` in its plugin
 directory, and prints the install hint for you to follow. `cornacai
 --agents` and the first-run choice then offer it after the built-in ones,
-once its program is on `PATH`. `rich plugin remove ID` forgets it.
+once its program is on `PATH`, saying where it came from: the listing's
+id, its tier, and the environment variables the listing says it reads
+(Cornacai sets none of them). An agent picked from the marketplace is saved
+by its listing, `agent = { listing = "echo-agent" }`, not by its command:
+each start reads it again from `agents.json`, with the checks `rich plugin`
+applies, so `rich plugin remove ID` stops Cornacai running it (the error
+says how to install it again or give another agent), and a newer version
+of the listing takes effect.
 
 The workspace is the current directory (or `--cwd DIR`): the sessions'
 working directory, and the root the agent's file reads and writes through
@@ -112,8 +120,8 @@ Cornacai are kept inside.
 | Esc | Ask the agent to cancel the running turn (again, if it has not stopped) |
 | Alt+Q | Queue the prompt as a follow-up; with none typed, resume a paused queue |
 | F5 | The session's queued follow-ups: reorder, remove, edit, resume |
-| Shift+Tab | The session's next mode |
-| Alt+M | Choose the session's mode from a list |
+| Shift+Tab | The next of the modes this session uses (its first, plan mode, those picked) |
+| Alt+M | Choose any of the session's modes from a list, with what each does |
 | Ctrl+N | A new session |
 | Ctrl+O | Reopen an earlier session of this agent in this workspace |
 | Alt+N, Alt+P, Alt+1 … Alt+9 | The next, the previous, or the numbered session |
@@ -146,8 +154,12 @@ prompt.queue = "alt+q"
 queue.show = "f5"
 tool.inspect = "f4"
 transcript.latest = "alt+l"
+mode.next = "shift+tab"
+mode.choose = "alt+m"
 turn.cancel = "escape"
 ```
+
+These ids are promised for 1.x: none is renamed or removed.
 
 Enter and Alt+Enter are the prompt's own keys and are not remapped
 there.
@@ -164,9 +176,40 @@ which files went with the prompt.
 
 ## What the agent asks
 
-The agent runs with whatever its own process may do; ACP does not sandbox
-it. Cornacai guards what the agent asks the *client* to do, and shows you
-the rest.
+The agent runs with whatever its own process may do: ACP does not sandbox
+it, and it can read, write and run anything you can, through its own
+tools, without asking Cornacai. Cornacai guards what the agent asks the
+*client* to do, shows you the rest, and makes sure your yes means what it
+says. The workspace check keeps a confused or misled agent's reads and
+writes through Cornacai inside the workspace; it is not a sandbox against
+the agent's process.
+
+This is the model, promised for 1.x:
+
+| The agent asks | Refused before Cornacai sees it | What Cornacai does | Default |
+|---|---|---|---|
+| any `fs/*` or `terminal/*` not offered | yes: "method not found" | the offer comes from `--no-read`, `--no-write`, `--no-terminal` and `[capabilities]` | all three offered |
+| `session/request_permission` (the agent then acts itself) | answered *cancelled* when you cancel the turn | always shown; Esc rejects once; a prompt that no longer applies answers *cancelled* | ask |
+| `fs/read_text_file` | a path outside the workspace (absolute, links resolved) | answered, and noted in the conversation; a secret-looking file asks first | read, shown |
+| `fs/write_text_file` | a path outside the workspace, checked again just before writing | always reviewed as a diff, hunk by hunk; written only on `y` | ask |
+| `terminal/create` | a directory outside the workspace | always asked, with the whole command line and its environment | ask |
+| a sign-in in the terminal | | the exact command shown first; it runs only once you pick it | ask |
+
+- Every write through Cornacai is reviewed, every command is asked about,
+  every permission request is shown, every read is shown.
+- Cornacai keeps no allow-list. An "always" option is the agent's to
+  remember (usually for the session); Cornacai only labels the changes it
+  then makes without asking, and writes nothing of it to disk.
+- An auto-approve setting, if one is ever added, will be off by default,
+  scoped to one kind of request and the workspace, and never matched on
+  the agent's title or option names.
+
+**Prompts take no typed-ahead keys.** You can type while the agent works,
+so a prompt may pop up under your fingers. Every prompt for the agent (a
+permission, a write, a command, a read, a sign-in) takes no key for half
+a second after it opens, nor before it is drawn: what you were typing for
+the prompt editor is dropped, not taken as an answer. Its hint row reads
+*Keys in a moment* until it takes them.
 
 - **Permission prompts.** Every `session/request_permission` opens a
   prompt. It leads with what will happen, in words: "Edit src/app.rs: 12
@@ -178,8 +221,8 @@ the rest.
   means: once (it asks again next time), always (it stops asking for
   this; the agent keeps the choice, usually for the session), or refuse.
   Last, dimmed, the technical detail: the agent's title for the call, the
-  files and the command in full. Esc rejects once. "Always" choices are
-  the agent's to remember; Cornacai keeps no allow-list of its own.
+  files (a link's target after `→`, and *outside the workspace* for a
+  path that is) and the command in full. Esc rejects once.
 - **Changes in a permission prompt.** Some agents (Claude's adapter is
   one) apply their edits themselves, after asking; the request then
   carries the change as a diff, which the prompt shows, to be taken or
@@ -188,7 +231,9 @@ the rest.
   ("allow all edits during this session", say). `n` and `p` move between
   its hunks. A permission is all or nothing, so `a`, `r`, `A` and `R` only
   say so; an edit the agent writes through Cornacai (below) is reviewed
-  hunk by hunk.
+  hunk by hunk. For a file in the workspace the diff is made against the
+  file as it is on disk, not the agent's copy of it, and says so when the
+  two differ.
 - **Changes made without asking.** In a mode that accepts edits, or once
   you chose an "always" option, the agent asks nothing and its change
   shows only in the conversation. Its card then says so: "applied
@@ -196,24 +241,49 @@ the rest.
   chose “Yes, allow all edits during this session” earlier".
 - **Edits.** Every `fs/write_text_file` opens the file's text and the
   agent's as a diff. `n` and `p` move between hunks, `a` and `r` accept or
-  reject the one under the cursor, `A` and `R` all of them; the last
-  decision writes what you accepted. `y` writes as decided so far
-  (undecided hunks keep the old lines), `x` or Esc refuses the write. A
+  reject the one under the cursor, `A` and `R` all of them; `y` writes
+  what you accepted (undecided hunks keep the old lines), and deciding
+  the last hunk writes nothing by itself. `x` or Esc refuses the write. A
   write refused whole is answered with an error, so the agent knows; a
   partial one is written and noted in the conversation (the agent is told
   the write succeeded). Files that control what runs (`.git/`, editor and
-  agent settings, MCP configuration) are flagged.
+  agent settings, MCP configuration) are flagged, and a path through a
+  symbolic link shows where the write lands (`→ target`). A file that is
+  not text (not UTF-8) is not written, and the notice says why. A write
+  of more than 4 MiB is shown as its size and lines added and removed,
+  to accept or reject whole.
+- **What a diff could hide.** A line cut at the diff's edge ends in `›`,
+  and Left and Right (`h`, `l`) move the lines sideways. Characters that
+  hide or reorder text (bidirectional controls, zero-width and other
+  invisible format characters, tags) and control characters show as
+  their code point, `<U+202E>`, in every diff: a review, a permission
+  prompt, a tool card, F4.
 - **Commands.** Every `terminal/create` asks first, with the command line
-  and its directory. An allowed command runs in the workspace, on pipes by
-  default, and its output, as the agent reads it, shows in its card. With
-  `--pty` (or `pty = true` under `[terminal]` in the config) each command
-  runs on a terminal of its own (120 x 40), so programs that look for one
-  colour their output and draw their progress; what they write is read as
-  the terminal shows it, as plain text (colour and cursor movement dropped,
-  a progress bar at its last state). A command whose terminal cannot be
-  opened runs on pipes instead.
-- **Reads** inside the workspace are answered without asking. A path
-  outside it is refused, whatever the agent says.
+  as a shell would need it typed (`rm 'a b'` is one argument, `rm a b`
+  two), every environment variable the agent sets with its value, a
+  warning for those that change which program runs or what it does
+  (`PATH`, `LD_*`, `DYLD_*`, `GIT_*`, `BASH_ENV`, `ENV`, `NODE_OPTIONS`,
+  `PYTHON*`, `PERL5*`, `RUBYOPT`, …), a note when the program is given
+  by a relative path (a file in the directory it runs in, perhaps one the
+  agent wrote), its directory, and how much of its output is kept. An
+  allowed command runs in the workspace, on pipes by default, with no
+  controlling terminal: a command that asks for a password on the
+  terminal (`sudo`, `ssh`, a Git credential prompt) fails instead of
+  drawing over Cornacai and reading your next keys. Its output, as the
+  agent reads it, shows in its card. With `--pty` (or `pty = true` under
+  `[terminal]` in the config) each command runs on a terminal of its own
+  (120 x 40), so programs that look for one colour their output and draw
+  their progress; what they write is read as the terminal shows it, as
+  plain text (colour and cursor movement dropped, a progress bar at its
+  last state). A command whose terminal cannot be opened runs on pipes
+  instead.
+- **Reads** inside the workspace are answered, and each shows in the
+  conversation (*Read through Cornacai: src/main.rs (3.1 KiB), …*). A
+  file whose name usually holds secrets (`.env` and `.env.*`, `.netrc`,
+  anything under `.ssh`, `.aws` or `.gnupg`, `*.pem`, `*.key`, `id_*`)
+  is read only if you say so. A path outside the workspace is refused,
+  whatever the agent says. When the workspace is your home directory or
+  the root of the file system, the first tab warns you at the start.
 
 `--no-read`, `--no-write` and `--no-terminal` (or `[capabilities]` in the
 config) stop offering a capability at all: the agent is then refused before
@@ -221,16 +291,22 @@ Cornacai sees the request.
 
 Everything the agent says is untrusted: control characters in its text and
 in command output are neutralised, so it cannot move the cursor or retitle
-the terminal, and characters that hide or reorder text (bidirectional
-controls, zero-width characters, tags) are shown as `<U+202E>` in titles,
-paths, commands and options.
+the terminal, and characters that hide or reorder text are shown as
+`<U+202E>` in titles, paths, commands, options and diffs. A link in its
+answer shows where it goes: `[the docs](https://…)` reads *the docs
+(https://…)*, and only `http`, `https` and `mailto` links stay links a
+terminal opens; any other (`file:`, an app's own scheme) is plain text.
 
 ## Modes
 
 Agents that have modes (Claude's adapter: Manual, Accept edits, Plan,
 Auto, Bypass permissions) say which ones when a session opens. The
-prompt's title names the current one; Shift+Tab moves to the next, and
-Alt+M lists them with what each does, to pick one. Cornacai asks the
+prompt's title names the current one. Shift+Tab steps through the mode the
+session started in, plan mode, and the modes you have picked yourself this
+run; any other mode (one that may stop the agent asking, such as Bypass
+permissions) is reached with Alt+M, which lists every mode with what it
+does, to pick one. A mode other than the starting one and plan mode shows
+in the title in the warning style. Cornacai asks the
 agent (`session/set_mode`) and shows the new mode once it agrees; if it
 refuses, a notice says why and the mode stays. The agent can change the
 mode itself, too, and the title follows.
@@ -244,26 +320,42 @@ agent's options (to start in which mode, or to keep planning).
 ## The shell pane
 
 Ctrl+T opens a shell beside the conversation: your `$SHELL` (or `--shell
-CMD`, or `shell` in the config) on a real terminal, which lives as long as
-Cornacai does, so `cd` and environment changes stick. It is yours, not the
-agent's: nothing typed there or printed by it reaches the agent. While it
-has the focus every key goes to the shell except Ctrl+T (back to the
-prompt), Ctrl+Q, Alt+N and Alt+P.
+CMD`, or `shell` in the config, else `sh`) on a real terminal, started in
+the workspace with Cornacai's environment, which lives as long as Cornacai
+does, so `cd` and environment changes stick. While it has the focus every
+key goes to the shell except Ctrl+T (back to the prompt), Ctrl+Q, Alt+N
+and Alt+P. Promised for 1.x:
+
+- it runs your shell, on a terminal of its own (rs-rich-embed's), in the
+  workspace, with Cornacai's environment;
+- its output is drawn from the terminal emulator's cells, so no byte of
+  it reaches your real terminal raw (what a program in it may do with the
+  clipboard or the title is rs-rich-embed's to define);
+- nothing typed there or printed by it reaches the agent.
 
 ## Sessions
 
 Ctrl+N opens another session on the same agent connection; each has its
-own conversation, plan, prompt and history, and its tab. A permission
-prompt or an edit from a session in the background still opens at once,
-naming its session.
+own conversation, plan, prompt and history, and its tab. All tabs share
+one agent process: a restart (Ctrl+R) restarts it for every tab. Tabs are
+not limited in number. A permission prompt or an edit from a session in
+the background still opens at once, naming its session.
 
 ### Reopening a session
 
 Cornacai keeps the sessions it opens in `cornacai/sessions.jsonl` in your
-state directory (`$XDG_STATE_HOME`, else `~/.local/state`): each one's id,
-the agent's command, the workspace, its title (the agent's, else your
-first prompt) and when it was last used; the 200 most recent. The
-conversation itself is the agent's to keep.
+state directory (`$XDG_STATE_HOME`, else `~/.local/state`; `%LOCALAPPDATA%`
+on Windows): each one's id, the agent's command, the workspace, its title
+and when it was last used; the 200 most recent. **The title is the
+agent's, or else the first line of your first prompt in it (60
+characters at most)**: that much of what you typed is on disk. The
+conversation itself is the agent's to keep. The file is readable by you
+alone (on Unix, `0600` in a `0700` directory, checked on each write), and
+two Cornacai processes share it safely: each change takes a lock. An id
+longer than 1 KiB, or holding a control or invisible character, is not
+kept. The format is written down in
+[`docs/formats/cornacai-sessions.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/formats/cornacai-sessions.md),
+and every 1.x reads it.
 
 When the agent offers `session/load` (its `loadSession` capability),
 Ctrl+O lists the sessions of this agent in this workspace, newest first,
@@ -360,8 +452,9 @@ again: the session opens, or your prompt goes through. Esc signs in with
 none.
 
 A method marked *in this terminal* is one the agent asks the client to
-run: Cornacai gives the terminal to the agent's own command with that
-method's arguments (for the Claude adapter, `claude-agent-acp --cli auth
+run: the prompt shows the exact command it runs (as a shell would need it
+typed), and once you pick it Cornacai gives the terminal to the agent's
+own command with that method's arguments (for the Claude adapter, `claude-agent-acp --cli auth
 login --claudeai` for a Claude subscription, or `--console` for the
 Anthropic Console), you sign in there, and Cornacai comes back and sends
 what failed again. Agents offer these methods only to a client that says
@@ -385,7 +478,8 @@ Codex it names their own sign-in and API-key variable.
 
 ```toml
 # cornacai/config.toml
-agent = ["claude-agent-acp"]  # or a string, split on spaces
+agent = ["claude-agent-acp"]  # or a string, split on spaces;
+                              # or { listing = "ID" }, a marketplace agent
 shell = ["bash", "-l"]
 
 [capabilities]
@@ -400,29 +494,114 @@ pty = true        # the agent's commands on a terminal (default: pipes)
 cancel_grace = 10 # seconds after Esc before "the agent has not stopped"
 ```
 
+Every key, its type and its default are written down in
+[`docs/formats/cornacai-config.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/formats/cornacai-config.md).
+An unknown key is ignored, and the first tab says so; inside
+`[capabilities]` the warning is louder, as a misspelt `writes = false`
+leaves writes on. A known key whose value does not read stops Cornacai
+with an error naming the key and the line. When Cornacai saves the agent,
+it edits the file where the key stands, keeping your comments and layout;
+a file that is not TOML is left alone, and the error says what to add.
+
+## Files and the environment
+
+| file | where | what |
+|---|---|---|
+| `config.toml` | `cornacai/` in `$XDG_CONFIG_HOME` when absolute, else `~/.config`; `%APPDATA%` on Windows | the configuration; written only to save the agent |
+| `keys.toml` | beside `config.toml` | key remapping, read only |
+| `sessions.jsonl` | `cornacai/` in `$XDG_STATE_HOME` when absolute, else `~/.local/state`; `%LOCALAPPDATA%` on Windows | the sessions kept to reopen |
+| `agents.json` | rs-rich's plugin directory (`RICH_PLUGIN_DIR`, else the marketplace's own) | the marketplace's agents, read only |
+
+A relative `XDG_*` value is ignored, as the XDG specification says. On
+Windows, a file Cornacai once kept under `HOME` (as Git Bash sets it) is
+copied to its new place the first time, and the first tab says so.
+
+The environment variables Cornacai reads: `XDG_CONFIG_HOME`,
+`XDG_STATE_HOME`, `HOME`, `APPDATA`, `LOCALAPPDATA`, `SHELL` (the shell
+pane), `PATH` and `PATHEXT` (finding the agent), and `RICH_PLUGIN_DIR`.
+`CORNACAI_FAKE_AGENT` is read only by a test build (the `__fake-agent`
+feature, which `--version` names).
+
+## What runs
+
+The agent is its launch command (configured, given with `--agent` or after
+`--`, or a marketplace listing's), with nothing added: its program found
+on `PATH` (with `PATHEXT` on Windows), started in the workspace with
+Cornacai's whole environment (agents need their API keys). Its standard
+input and output carry ACP, and its standard error goes to the agent log
+(F2, the last 500 lines, in memory). It starts with no controlling
+terminal: on Unix in a session of its own, so neither it nor anything it
+runs can open `/dev/tty`, draw over Cornacai or read your keys; on Windows
+with no console window. Its commands on pipes start the same way.
+
+## Privacy
+
+Promised for 1.x:
+
+- Cornacai opens no network connection of its own: the agent talks to its
+  provider, and Cornacai only to the agent, over its standard streams.
+- It sends no telemetry.
+- It writes no conversation to disk: the conversations, the agent log and
+  the queued follow-ups live in memory, and go when Cornacai quits. On
+  disk are `config.toml` (when it saves the agent) and `sessions.jsonl`
+  (ids, titles, workspaces; see above). A conversation store, if one is
+  ever added, will be opt-in.
+
+What you send the agent, and what it reads, goes to the agent and from it
+to its provider, under the agent's own terms.
+
+## Limits
+
+What an agent can make Cornacai keep is bounded; the values may change in
+a minor release.
+
+| what | bound |
+|---|---|
+| an answer's or a thought's text | 8 MiB, then cut, with a note |
+| a tab's title from the agent | 120 characters |
+| updates for a session not open yet | 1,000, then dropped, with a log line |
+| a command's output | 16 MiB, whatever the agent asks for |
+| commands at once | 32 |
+| the agent's requests at once (prompts open among them) | 64 |
+| a message from the agent | 64 MiB |
+| a write reviewed line by line | 4 MiB of old or new text; a larger one is taken or left whole |
+| the agent log | 500 lines |
+| sessions kept | 200 |
+
 ## As a library
 
-The app is a library too: `cornacai::app::app(Options)` returns the
-intuiTUIve `App` and a handle on its connection. With `Launch::Replay`,
-rs-rich-acp's fake agent plays a recorded transcript, which is how the
-crate's tests drive it on intuiTUIve's `Driver` (no agent, no network) and
-how the tape above runs (the binary's test-only `__fake-agent` feature reads
-the transcripts named by `CORNACAI_FAKE_AGENT`, a list as `PATH` is: the
-first is the agent, each next one a restart's, as `Options::then_replay`
-gives them). A transcript's `{"close": "output"}` step is the agent
-exiting.
+Cornacai is a binary first: the library is the small part a program uses
+to run it inside its own intuiTUIve setup, or against a recorded agent:
+`cornacai::{app, Options, Launch, Handle}`. `app(Options)` returns the
+intuiTUIve `App` (run it with `.run()`, or drive it) and a `Handle`.
+`Launch::command(argv)` starts an agent; `Launch::replay(transcript,
+timeout)` has rs-rich-acp's fake agent play a recorded transcript, which is
+how the crate's tests drive it on intuiTUIve's `Driver` (no agent, no
+network) and how the tape above runs (the binary's test-only
+`__fake-agent` feature reads the transcripts named by
+`CORNACAI_FAKE_AGENT`, a list as `PATH` is: the first is the agent, each
+next one a restart's, as `Options::then_replay` gives them). A
+transcript's `{"close": "output"}` step is the agent exiting.
 
 ```rust
 use std::time::Duration;
-use cornacai::app::{Launch, Options, app, wait_for};
+use cornacai::{Launch, Options, app};
 use rich_acp::replay::Transcript;
 
 let transcript = Transcript::read("conversation.jsonl")?;
-let launch = Launch::Replay { transcript, timeout: Some(Duration::from_secs(10)) };
-let (app, handle) = app(Options::new(launch, "/path/to/workspace"));
+let launch = Launch::replay(transcript, Some(Duration::from_secs(10)));
+let options = Options::new(launch, "/path/to/workspace").terminals(false);
+let (app, _handle) = app(options);
 let mut driver = app.driver(100, 30);
-wait_for(&mut driver, "Prompt", Duration::from_secs(10));
+driver.settle();
 ```
+
+`Options` is built with by-value setters (`read_files`, `write_files`,
+`terminals`, `pty`, `cancel_grace`, `session_file`, `resume`,
+`sign_in_command`, `shell_command`, `shell_pane`). The rest of the crate is
+its own; the API, what it promises, and the public dependencies (intuiTUIve,
+rs-rich-acp and rs-rich-embed, whose majors are Cornacai's) are on
+[docs.rs](https://docs.rs/cornacai).
 
 ## What is not there yet
 

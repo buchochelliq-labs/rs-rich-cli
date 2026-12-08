@@ -747,6 +747,7 @@ dependencies = [
 name = "cornacai"
 version = "0.1.0"
 dependencies = [
+ "pulldown-cmark",
  "rs-rich-acp",
  "rs-rich-embed",
  "rs-rich-ext",
@@ -754,6 +755,7 @@ dependencies = [
  "rs-rich-marketplace",
  "serde_json",
  "toml",
+ "toml_edit",
 ]
 
 [[package]]
@@ -3722,6 +3724,7 @@ dependencies = [
 name = "rs-rich-acp"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "serde",
  "serde_json",
 ]

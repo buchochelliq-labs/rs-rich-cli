@@ -53,6 +53,8 @@ bounds are in `fuzz/src/lib.rs`.
 | `noctiluca_model` | noctiluca | a page's snapshot (`{"dom": …, "ax": …}`) read into the model (`model::build`, `build_source`), then its text, `--dump json` and `--dump ax`, and the control socket's snapshot at a width the input picks |
 | `noctiluca_files` | noctiluca | `config.toml` (`Config::parse`, then the address bar on a word of it) or `bookmarks.toml` (the bookmarks reader, then each keyword expanded) |
 | `noctiluca_control` | noctiluca | a control socket request line (`Request::parse`), its `open` address checked as the socket checks it, the reply made visible (`visible_json`), and `noctiluca action`'s words (`parse_action`) |
+| `cornacai_files` | cornacai | `config.toml` (the configuration reader, its error or warnings) or `sessions.jsonl`, each line read and written back as a rewrite would, which must read again to itself; through `__private` |
+| `cornacai_text` | cornacai | what an agent sends, made safe to show: its text cleaned and revealed, a diff line revealed, a printed line, a command's PTY output read as plain text, and its Markdown's links rewritten; no control or hidden character is left where the user reads it |
 | `interact_keys` | rs-rich-interact | key names (`Key::parse`, then the canonical name read back), `keymap::try_keys` and `keymap::Overrides::parse` |
 | `interact_dates` | rs-rich-interact | `dates::parse`, `parse_with` and `parse_date` against a fixed now, and the `FromStr` of `Date`, `Time` and `DateTime` |
 | `interact_zone` | rs-rich-interact | `Zone::tzif` and `Zone::posix`, then offsets at moments across and beyond the years a `Date` holds |

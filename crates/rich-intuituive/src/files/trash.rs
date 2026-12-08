@@ -836,7 +836,7 @@ mod tests {
     #[test]
     fn a_mount_trash_lists_only_paths_inside_the_mount() {
         let base =
-            std::env::temp_dir().join(format!("intuituive-trash-mount-{}", std::process::id()));
+            std::env::temp_dir().join(format!("intuituive-trash-inside-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let top = base.join("drive");
         let trash = Trash::of_mount(top.join(".Trash-1000"), &top);

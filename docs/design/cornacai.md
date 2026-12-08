@@ -183,13 +183,16 @@ agent asks the *client* to do, and be honest about the rest.
    (`-32601`), any `fs/*` or `terminal/*` request that the client did not
    advertise in `initialize`, before the app's code sees it, so a
    capability turned off cannot be reached by a misbehaving agent.
-2. **Sandboxed to the workspace.** The session's root set is its `cwd`
+2. **Kept to the workspace.** The session's root set is its `cwd`
    plus any directories the user added. `Workspace::check` requires an
    absolute path, resolves symbolic links at the time of use (for a write,
    the nearest existing ancestor), compares by component, and fails closed:
    a path outside the roots is refused with "invalid params". The same
    check applies to `terminal/create`'s `cwd`, and a missing `cwd` means
-   the session's.
+   the session's. The check guards against mistakes and a confused or
+   misled agent, not against the agent's process: it is not a sandbox, and
+   a path swapped for a link between the check and the write by a process
+   of the agent's lands where the link leads (#960).
 3. **Permission prompts, no auto-approve by default.** Every
    `session/request_permission` is shown to the user. The prompt describes
    the operation in words from the tool call's `kind`, `locations`, content
@@ -214,12 +217,28 @@ agent asks the *client* to do, and be honest about the rest.
    app's late answer is dropped.
 6. **Agent text is untrusted.** Markdown is rendered without raw HTML;
    links open only on user action, with the full target shown;
-   bidirectional, zero-width and tag characters in commands, paths, diffs
-   and permission prompts are revealed; control sequences in agent text and
+   bidirectional, zero-width, tag and other invisible format characters in
+   commands, paths, diffs and permission prompts are revealed (rs-rich-ext's
+   shared list); a link shows its target when its text differs, and only
+   `http`, `https` and `mailto` targets are hyperlinks; control sequences in agent text and
    terminal output are neutralised; images are drawn only from inline
    `data`, never fetched from an agent-supplied URL without the user.
 7. **The agent is identified by its launch command,** never by its
    self-reported `agentInfo`.
+8. **A yes means what it says** (#962). Prompts take no keys for half a
+   second after they open, so what was being typed does not answer them;
+   a write is written on `y`, not on its last hunk's decision. Command
+   prompts show the whole argv quoted, the environment and the output
+   kept; diffs mark cut lines, reveal hidden characters, compare with the
+   file on disk and name link targets. Shift+Tab never steps into a mode
+   not picked by hand. Reads are shown, and secret-looking ones ask.
+9. **No controlling terminal.** The agent and its commands on pipes start
+   in a session of their own (no `/dev/tty`) on Unix, with no console
+   window on Windows: nothing they run can draw over the app or read the
+   user's keys.
+
+The whole model, as promised for 1.x, is the guide's "What the agent
+asks".
 
 ## The marketplace's `agent` kind (phase 4)
 

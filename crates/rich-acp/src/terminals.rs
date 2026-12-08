@@ -44,6 +44,13 @@ pub struct TerminalOptions {
     /// [`DEFAULT_OUTPUT_LIMIT`] by default. The agent's `outputByteLimit`
     /// is honoured below it, and is the default when it sets none.
     pub max_output_bytes: usize,
+    /// Start each command with no controlling terminal: off by default.
+    /// On Unix it runs in a session of its own (`setsid`, which also gives
+    /// it a process group of its own), so it cannot open `/dev/tty`; a
+    /// command that asks for a password there (`sudo`, `ssh`, a Git
+    /// credential prompt) fails instead of drawing over the app and reading
+    /// the user's keys. On Windows it gets no console window.
+    pub detach: bool,
 }
 
 impl Default for TerminalOptions {
@@ -51,6 +58,7 @@ impl Default for TerminalOptions {
         TerminalOptions {
             max_terminals: 32,
             max_output_bytes: DEFAULT_OUTPUT_LIMIT,
+            detach: false,
         }
     }
 }
@@ -68,6 +76,14 @@ impl TerminalOptions {
     #[must_use]
     pub fn max_output_bytes(mut self, bytes: usize) -> TerminalOptions {
         self.max_output_bytes = bytes;
+        self
+    }
+
+    /// Start commands with no controlling terminal
+    /// ([`TerminalOptions::detach`]).
+    #[must_use]
+    pub fn detach(mut self, on: bool) -> TerminalOptions {
+        self.detach = on;
         self
     }
 
@@ -135,7 +151,8 @@ impl Terminal {
 /// environment answers `terminal/create` itself.
 ///
 /// **Ending a command.** On Unix each command starts in a process group of
-/// its own, so it is not sent the terminal's signals; [`kill`](Terminals::kill),
+/// its own (with [`TerminalOptions::detach`], a session of its own, with no
+/// controlling terminal), so it is not sent the terminal's signals; [`kill`](Terminals::kill),
 /// [`release`](Terminals::release) and dropping the table end the direct
 /// child only, and a grandchild it started may keep running.
 ///
@@ -230,10 +247,15 @@ impl Terminals {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            command.process_group(0);
+        if self.options.detach {
+            // A session of its own is a process group of its own too.
+            crate::detach::detach(&mut command);
+        } else {
+            #[cfg(unix)]
+            {
+                use std::os::unix::process::CommandExt;
+                command.process_group(0);
+            }
         }
         let mut child = command.spawn().map_err(|error| {
             RpcError::internal(format!("cannot run {}: {error}", request.command))
@@ -528,6 +550,28 @@ mod tests {
         terminals
             .create(&CreateTerminalRequest::new("s", "true"))
             .unwrap();
+    }
+
+    /// Detached, a command on pipes cannot reach the terminal, and is
+    /// still read and ended as any other.
+    #[cfg(unix)]
+    #[test]
+    fn a_detached_command_has_no_terminal() {
+        let terminals = Terminals::new(
+            Workspace::new(std::env::temp_dir()).unwrap(),
+            TerminalOptions::default().detach(true),
+        );
+        let made = terminals
+            .create(&CreateTerminalRequest::new("s", "sh").args([
+                "-c",
+                "if (: < /dev/tty) 2>/dev/null; then echo tty; else echo none; fi",
+            ]))
+            .unwrap();
+        let request = TerminalRequest::new("s", made.terminal_id);
+        let cx = RequestContext::new(1, "terminal/wait_for_exit");
+        terminals.wait_for_exit(&request, &cx).unwrap();
+        assert_eq!(terminals.output(&request).unwrap().output, "none\n");
+        terminals.release(&request).unwrap();
     }
 
     #[cfg(unix)]

@@ -304,6 +304,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "cornacai"
+version = "0.1.0"
+dependencies = [
+ "pulldown-cmark",
+ "rs-rich-acp",
+ "rs-rich-embed",
+ "rs-rich-ext",
+ "rs-rich-intuituive",
+ "rs-rich-marketplace",
+ "serde_json",
+ "toml",
+ "toml_edit",
+]
+
+[[package]]
 name = "cpufeatures"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1232,6 +1247,7 @@ dependencies = [
 name = "rs-rich-acp"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "serde",
  "serde_json",
 ]
@@ -1301,6 +1317,7 @@ dependencies = [
 name = "rs-rich-fuzz"
 version = "0.0.0"
 dependencies = [
+ "cornacai",
  "libfuzzer-sys",
  "minisign",
  "noctiluca",

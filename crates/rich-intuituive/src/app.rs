@@ -215,6 +215,7 @@ impl std::fmt::Debug for Handoff {
 pub struct ModalOptions {
     shadow: Option<String>,
     backdrop: Option<String>,
+    input_guard: Option<Duration>,
 }
 
 impl ModalOptions {
@@ -234,6 +235,49 @@ impl ModalOptions {
     /// (`"dim"`).
     pub fn backdrop(mut self, style: &str) -> ModalOptions {
         self.backdrop = Some(style.to_string());
+        self
+    }
+
+    /// Take no keys and no pastes for `wait` after the box opens, nor
+    /// before it is first drawn: what was typed for the screen below (a
+    /// reply being written when a question pops up) is dropped instead of
+    /// answering it. Mouse presses still reach it. A timer made while the
+    /// box is built ([`after`](crate::after)`(wait, ..)`) fires as it
+    /// starts taking keys, to say so.
+    ///
+    /// ```
+    /// use std::cell::Cell;
+    /// use std::rc::Rc;
+    /// use std::time::Duration;
+    ///
+    /// use intuituive::prelude::*;
+    /// use intuituive::ModalOptions;
+    ///
+    /// let answered = Rc::new(Cell::new(false));
+    /// let yes = answered.clone();
+    /// let app = App::new(move || {
+    ///     let yes = yes.clone();
+    ///     label("below").on_key("o", move |cx| {
+    ///         let yes = yes.clone();
+    ///         let guard = ModalOptions::new().input_guard(Duration::from_millis(500));
+    ///         cx.modal_with(Size::Fixed(8), Size::Fixed(3), guard, move || {
+    ///             label("sure?").panel("").on_key("y", move |cx| {
+    ///                 yes.set(true);
+    ///                 cx.pop();
+    ///             })
+    ///         })
+    ///     })
+    /// });
+    /// let mut driver = app.driver(20, 6);
+    /// // Typed on as the box opens: dropped.
+    /// driver.press("o y");
+    /// assert!(!answered.get());
+    /// driver.advance(Duration::from_millis(500));
+    /// driver.press("y");
+    /// assert!(answered.get());
+    /// ```
+    pub fn input_guard(mut self, wait: Duration) -> ModalOptions {
+        self.input_guard = Some(wait);
         self
     }
 }
@@ -2381,6 +2425,9 @@ struct Layer {
     modal: Option<(Size, Size)>,
     /// A modal's shadow and backdrop.
     look: ModalOptions,
+    /// When a modal with an [input guard](ModalOptions::input_guard)
+    /// starts taking keys, on the app's clock.
+    takes_keys_at: Option<Duration>,
     /// Where a modal was last drawn.
     drawn: Option<Rect>,
     /// For a pop-up: what it is next to, and on which side.
@@ -3089,6 +3136,7 @@ impl App {
                 controlled_scopes: Vec::new(),
                 modal: None,
                 look: ModalOptions::default(),
+                takes_keys_at: None,
                 drawn: None,
                 anchor: None,
                 origin: None,
@@ -5116,7 +5164,9 @@ impl App {
             for (layer, rect) in self.layers[base..].iter_mut().zip(&rects) {
                 // A modal's backdrop and shadow restyle what is below it,
                 // where it was drawn this frame (all of it in a full one).
-                if layer.modal.is_some() && layer.look != ModalOptions::default() {
+                if layer.modal.is_some()
+                    && (layer.look.backdrop.is_some() || layer.look.shadow.is_some())
+                {
                     let damaged: Vec<Rect> = if full {
                         vec![area]
                     } else {
@@ -5632,12 +5682,17 @@ impl App {
             Nav::Push(build) => self.open(build, None),
             Nav::Modal(width, height, look, build) => {
                 self.open(build, Some((width, height)));
-                self.top_mut().look = look;
+                let now = self.now;
+                let top = self.top_mut();
+                top.takes_keys_at = look.input_guard.map(|wait| now + wait);
+                top.look = look;
             }
             Nav::Popup(anchor, placement, width, height, look, build) => {
                 self.open(build, Some((width, height)));
+                let now = self.now;
                 let top = self.top_mut();
                 top.anchor = Some((anchor, placement));
+                top.takes_keys_at = look.input_guard.map(|wait| now + wait);
                 top.look = look;
             }
             Nav::Pop | Nav::Dismiss(_) => {
@@ -5691,8 +5746,10 @@ impl App {
             Nav::Help(options) => self.open_help(options),
             Nav::PopupAt(origin, offset, look, build) => {
                 self.open(build, Some((offset.w, offset.h)));
+                let now = self.now;
                 let top = self.top_mut();
                 top.origin = Some((origin, offset));
+                top.takes_keys_at = look.input_guard.map(|wait| now + wait);
                 top.look = look;
             }
             Nav::Run(id, index, sequence) => return self.run_binding(id, index, sequence),
@@ -6211,6 +6268,7 @@ impl App {
             controlled_scopes: Vec::new(),
             modal,
             look: ModalOptions::default(),
+            takes_keys_at: None,
             drawn: None,
             anchor: None,
             origin: None,
@@ -6884,6 +6942,15 @@ impl App {
         }
     }
 
+    /// Whether the top screen is a modal whose [input
+    /// guard](ModalOptions::input_guard) still holds: not drawn yet, or
+    /// opened less than its wait ago.
+    fn guarding(&self) -> bool {
+        let top = self.top();
+        top.takes_keys_at
+            .is_some_and(|at| top.drawn.is_none() || self.now < at)
+    }
+
     fn key(&mut self, key: Key) -> bool {
         self.remap_nodes(&self.key_path());
         self.repeating_key = self.press_held(key);
@@ -6918,6 +6985,10 @@ impl App {
                 self.inspector_key(key);
                 return false;
             }
+        }
+        // A modal with an input guard takes no key yet.
+        if self.guarding() {
+            return false;
         }
         // A focused node disabled since the last frame (nothing need have
         // drawn since) gives the focus up before the key is routed.
@@ -8547,6 +8618,7 @@ impl Driver {
             // While the inspector has the keys, none reaches the app.
             Event::KeyUp(_) | Event::Paste(_) if owned => false,
             Event::KeyUp(key) => self.app.key_up(key),
+            Event::Paste(_) if self.app.guarding() => false,
             Event::Paste(text) => self.app.bubble(&WidgetEvent::Paste(text)),
             Event::Mouse(mouse) => self.mouse(mouse),
             _ => false,

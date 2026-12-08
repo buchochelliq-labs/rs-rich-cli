@@ -1,12 +1,12 @@
-{"note": "Modes: Shift+Tab moves to the next, Alt+M picks one (a refusal, then plan mode); in plan mode the agent asks to leave it with its plan."}
+{"note": "Modes: Shift+Tab steps only through the first mode, plan mode and those picked (a refusal of plan mode first); Alt+M picks another, with what each does; in plan mode the agent asks to leave it with its plan."}
 {"client": {"id": 0, "method": "initialize"}}
 {"agent": {"jsonrpc": "2.0", "id": 0, "result": {"protocolVersion": 1, "agentInfo": {"name": "replay-agent", "version": "0.1"}}}}
 {"client": {"id": 1, "method": "session/new"}}
-{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "sess_m", "modes": {"currentModeId": "default", "availableModes": [{"id": "default", "name": "Manual", "description": "Always ask before making changes"}, {"id": "acceptEdits", "name": "Accept edits", "description": "Automatically accept all file edits"}, {"id": "plan", "name": "Plan", "description": "Create a plan before making changes"}]}}}}
-{"client": {"id": 2, "method": "session/set_mode", "params": {"sessionId": "sess_m", "modeId": "acceptEdits"}}}
-{"agent": {"jsonrpc": "2.0", "id": 2, "result": {}}}
-{"client": {"id": 3, "method": "session/set_mode", "params": {"sessionId": "sess_m", "modeId": "plan"}}}
-{"agent": {"jsonrpc": "2.0", "id": 3, "error": {"code": -32603, "message": "Plan mode is busy"}}}
+{"agent": {"jsonrpc": "2.0", "id": 1, "result": {"sessionId": "sess_m", "modes": {"currentModeId": "default", "availableModes": [{"id": "default", "name": "Manual", "description": "Always ask before making changes"}, {"id": "acceptEdits", "name": "Accept edits", "description": "Automatically accept all file edits"}, {"id": "plan", "name": "Plan", "description": "Create a plan before making changes"}, {"id": "bypassPermissions", "name": "Bypass permissions", "description": "Skip every permission prompt"}]}}}}
+{"client": {"id": 2, "method": "session/set_mode", "params": {"sessionId": "sess_m", "modeId": "plan"}}}
+{"agent": {"jsonrpc": "2.0", "id": 2, "error": {"code": -32603, "message": "Plan mode is busy"}}}
+{"client": {"id": 3, "method": "session/set_mode", "params": {"sessionId": "sess_m", "modeId": "acceptEdits"}}}
+{"agent": {"jsonrpc": "2.0", "id": 3, "result": {}}}
 {"client": {"id": 4, "method": "session/set_mode", "params": {"sessionId": "sess_m", "modeId": "plan"}}}
 {"agent": {"jsonrpc": "2.0", "id": 4, "result": {}}}
 {"client": {"id": 5, "method": "session/prompt", "params": {"sessionId": "sess_m", "prompt": [{"type": "text", "text": "Plan the fix"}]}}}

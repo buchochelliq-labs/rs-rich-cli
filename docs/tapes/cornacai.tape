@@ -2,12 +2,14 @@
 # agent: rs-rich-acp's replay of docs/tapes/fixtures/cornacai/demo.jsonl,
 # which needs the binary built with the test-only `__fake-agent` feature. A
 # prompt with an `@` file mention completed from the workspace, a plan and
-# an answer streaming in as Markdown, the agent's edit reviewed as a diff
-# and accepted, a permission prompt for a command (what it runs, the
+# an answer streaming in as Markdown, the agent's edit reviewed as a diff,
+# accepted and written with `y`, a permission prompt for a command (what it runs, the
 # agent's reason and what each option means), and the finished turn. The
 # session offers a plan mode, which the hints name.
 # The same transcript is driven by the crate's test `the_docs_tape_replays`.
 # A running tool call's spinner turns on the real clock, so it is masked.
+# A prompt takes no keys for half a second after it opens: the tape waits
+# longer than that before answering one.
 Set Title "Cornacai · a session with a coding agent"
 Set Size 110x34
 Set TypingDelay 40ms
@@ -35,6 +37,8 @@ Wait /Review the edit/
 Sleep 800ms
 Screenshot review
 Type "A"
+Sleep 300ms
+Type "y"
 Wait /The agent asks to run/
 Sleep 800ms
 Screenshot permission

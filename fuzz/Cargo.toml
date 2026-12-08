@@ -41,6 +41,10 @@ rich-interact = { package = "rs-rich-interact", path = "../crates/rich-interact"
 # requests (#961 item 17), through its `__private` module; nothing that
 # opens a socket or starts a browser.
 noctiluca = { path = "../crates/noctiluca" }
+# Cornacai's configuration and session files, and its sanitizer over what
+# an agent sends (#962), through its `__private` module; nothing that starts
+# an agent.
+cornacai = { path = "../crates/cornacai" }
 # Only the input decoder: no server, so no PTYs or sockets.
 rich-web = { package = "rs-rich-web", path = "../crates/rich-web", default-features = false }
 rich-marketplace = { package = "rs-rich-marketplace", path = "../crates/rich-marketplace", default-features = false }
@@ -269,6 +273,20 @@ bench = false
 [[bin]]
 name = "noctiluca_control"
 path = "fuzz_targets/noctiluca_control.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cornacai_files"
+path = "fuzz_targets/cornacai_files.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cornacai_text"
+path = "fuzz_targets/cornacai_text.rs"
 test = false
 doc = false
 bench = false

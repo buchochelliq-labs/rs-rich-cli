@@ -36,6 +36,9 @@ type OnLink = Box<dyn FnMut(&str, &mut Ctx)>;
 /// Told each block's first row (from the node's top) as it is laid out.
 type OnRows = Box<dyn FnMut(&[u16])>;
 
+/// What each block's source passes through before it renders.
+type SourceFilter = Box<dyn Fn(&str) -> String>;
+
 /// A block's rendered lines.
 type Lines = Rc<Vec<Vec<Segment>>>;
 
@@ -48,6 +51,7 @@ struct Shared {
     definitions: RefCell<String>,
     on_link: RefCell<Option<OnLink>>,
     on_rows: RefCell<Option<OnRows>>,
+    filter: RefCell<Option<SourceFilter>>,
 }
 
 /// Markdown `doc` holds (CommonMark, as rs-rich's
@@ -106,6 +110,32 @@ impl Node {
     pub(crate) fn on_block_rows(self, on_rows: impl FnMut(&[u16]) + 'static) -> Node {
         self.widget_mut(|view: &mut MarkdownView| {
             *view.shared.on_rows.borrow_mut() = Some(Box::new(on_rows));
+        });
+        self
+    }
+
+    /// On a [`markdown`] node: pass each block's source through `filter`
+    /// before it renders (with the document's reference definitions when
+    /// the block may use one), so a block renders as `filter` rewrites it:
+    /// a policy on links, say. Called again only when a block's source
+    /// changes, so only the last block of a growing document is filtered
+    /// again.
+    ///
+    /// ```
+    /// use intuituive::prelude::*;
+    /// use intuituive::markdown;
+    ///
+    /// let app = App::new(|| {
+    ///     let doc = signal("Say *hello*.".to_string());
+    ///     markdown(doc).source_filter(|source| source.replace("hello", "goodbye"))
+    /// });
+    /// let mut driver = app.driver(30, 3);
+    /// driver.settle();
+    /// assert!(driver.screen().plain()[0].contains("Say goodbye."));
+    /// ```
+    pub fn source_filter(self, filter: impl Fn(&str) -> String + 'static) -> Node {
+        self.widget_mut(|view: &mut MarkdownView| {
+            *view.shared.filter.borrow_mut() = Some(Box::new(filter));
         });
         self
     }
@@ -459,9 +489,10 @@ impl Block {
             .as_ref()
             .is_some_and(|(w, s, _)| *w == width && *s == source);
         if !fresh {
+            let filtered = self.shared.filter.borrow().as_ref().map(|f| f(&source));
             let lines = render(
                 console,
-                &source,
+                filtered.as_deref().unwrap_or(&source),
                 width,
                 self.shared.code_theme.borrow().as_deref(),
             );

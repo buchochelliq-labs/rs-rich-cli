@@ -26,7 +26,7 @@ use rich_acp::{
 use rich_embed::{LocalPty, PtyHost};
 
 /// The size of a command's PTY: columns, rows.
-pub const PTY_SIZE: (u16, u16) = (120, 40);
+pub(crate) const PTY_SIZE: (u16, u16) = (120, 40);
 
 /// How often a PTY's output and exit are looked at.
 const PUMP_TURN: Duration = Duration::from_millis(15);
@@ -56,7 +56,7 @@ fn open_local(request: &CreateTerminalRequest, cwd: &Path) -> io::Result<Box<dyn
 /// Their ids carry the runtime that made them (`r2-term_1`): a restarted
 /// agent's counters start again, and a retained conversation must not
 /// take a new command's output for an old one's.
-pub struct AgentTerminals {
+pub(crate) struct AgentTerminals {
     runtime: u64,
     workspace: Workspace,
     pipes: Terminals,
@@ -85,7 +85,14 @@ impl AgentTerminals {
     }
 
     fn with_opener(workspace: Workspace, pty: bool, opener: Opener) -> AgentTerminals {
-        AgentTerminals::with_options(workspace, pty, opener, TerminalOptions::default())
+        // Commands on pipes have no controlling terminal: a password prompt
+        // fails instead of drawing over the app and reading the next keys.
+        AgentTerminals::with_options(
+            workspace,
+            pty,
+            opener,
+            TerminalOptions::default().detach(true),
+        )
     }
 
     fn with_options(
@@ -104,11 +111,6 @@ impl AgentTerminals {
             ptys: Mutex::new(HashMap::new()),
             starting: AtomicUsize::new(0),
         }
-    }
-
-    /// Whether commands go on PTYs.
-    pub fn uses_pty(&self) -> bool {
-        self.pty
     }
 
     /// `terminal/create`: starts the command, on a PTY when the setting is
@@ -350,7 +352,7 @@ enum Escape {
 
 /// A terminal's output read as plain text, kept to a byte limit.
 #[derive(Clone, Debug)]
-pub struct Plain {
+pub(crate) struct Plain {
     text: String,
     truncated: bool,
     limit: usize,
@@ -379,13 +381,20 @@ impl Plain {
     }
 
     /// The text so far.
+    #[cfg(test)]
     pub fn text(&self) -> &str {
         &self.text
     }
 
     /// Whether older text was dropped for the limit.
+    #[cfg(test)]
     pub fn truncated(&self) -> bool {
         self.truncated
+    }
+
+    /// The text read so far.
+    pub(crate) fn into_text(self) -> String {
+        self.text
     }
 
     /// Reads `bytes`, as they came from the terminal.
@@ -495,6 +504,31 @@ impl Plain {
 
 #[cfg(test)]
 mod tests {
+
+    /// A command on pipes cannot reach the terminal: it leads a session of
+    /// its own, with none.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_command_on_pipes_leads_a_session_with_no_terminal() {
+        use rich_acp::{CreateTerminalRequest, RequestContext, TerminalRequest};
+        let terminals = AgentTerminals::new(Workspace::new(std::env::temp_dir()).unwrap(), false);
+        let made = terminals
+            .create(&CreateTerminalRequest::new("s", "sh").args([
+                "-c",
+                "cut -d' ' -f6 /proc/$$/stat; echo $$; (: < /dev/tty) 2>/dev/null || echo none",
+            ]))
+            .unwrap();
+        let request = TerminalRequest::new("s", made.terminal_id);
+        terminals
+            .wait_for_exit(&request, &RequestContext::new(1, "terminal/wait_for_exit"))
+            .unwrap();
+        let out = terminals.output(&request).unwrap().output;
+        let lines: Vec<&str> = out.lines().collect();
+        assert_eq!(lines[0], lines[1], "{out}");
+        assert_eq!(lines[2], "none", "{out}");
+        terminals.release(&request).unwrap();
+    }
+
     use super::*;
 
     fn plain(bytes: &[u8]) -> String {
