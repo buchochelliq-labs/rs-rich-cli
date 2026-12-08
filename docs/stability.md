@@ -113,6 +113,8 @@ cargo +1.90 check --locked --workspace --all-targets --exclude rs-rich-lumis
 
 `rs-rich-py` has a workspace of its own, so it cannot inherit the value; it
 declares it, and `scripts/check_msrv.py` holds the two equal. The package
-ships as wheels only, so no Python user compiles it: its MSRV matters to
-contributors and to builds from a git checkout. Its minimum CPython is a
-separate policy.
+ships wheels for the common platforms, so most Python users never compile
+it: its MSRV matters to contributors, to builds from a git checkout and to
+pip building the sdist on a platform without a wheel. Its minimum CPython
+(3.11) and its other promises are the Python package's own
+([Stability, for Python](https://buchochelliq-labs.github.io/rs-rich-cli/python/stability/)).

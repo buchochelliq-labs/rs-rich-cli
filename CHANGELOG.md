@@ -16,6 +16,73 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   (Cargo's caret holds them to `>=0.1.0, <0.2.0`), and `rs-rich` on PyPI
   is 0.1.0. `rab.yml` names the release 0.1.0.
 
+### rs-rich (Python): the 0.1.0 API review (#965)
+
+The maintainer's decisions on the `rs-rich` wheel, every recommendation
+accepted except item 7: free-threaded CPython is supported in this release.
+
+- **CPython 3.11 and later.** `requires-python = ">=3.11"`, `abi3-py311`,
+  one classifier per version; 3.9 and 3.10 users stay on 0.0.x. Dropping
+  an end-of-life CPython is a minor release, announced the release before.
+  PyPy and GraalPy are not supported. The stubs use `X | None` and builtin
+  generics.
+- **Free-threaded 3.14t.** `_native` declares `gil_used = false`, a `cp314t`
+  wheel is built for every platform, and the whole suite runs on 3.14t in
+  CI. The `unsafe impl Send/Sync`s that core's `Send + Sync` renderables
+  made unnecessary are gone, so a render hook's item from `log` or
+  `print(justify=...)` now prints on any thread instead of raising
+  `RuntimeError`. `docs/python/threads.md` states what may be shared.
+- **Stability.** `rs_rich.data`, `rs_rich.diagram`, `rs_rich.mermaid`,
+  lumis and `rs_rich.tui`'s `Server`, `ServerHandle`, `serve`,
+  `XTERM_VERSION` and `DEFAULT_MAX_SESSIONS` are provisional (they may
+  change in a minor release), marked by `__stability__` and in the API
+  reference; everything else follows SemVer with a `DeprecationWarning`
+  first. `rs_rich._native` is private. At release, the stubs and every
+  `__all__` are compared with the last `python-v…` tag
+  (`scripts/python_api_diff.py`). `docs/python/stability.md`.
+- **Rich's surface, checked.** `tests/test_rich_surface.py` compares every
+  public name and signature of the covered Rich modules with the real Rich
+  15.0.0; the differences are listed with reasons. New modules:
+  `rs_rich.cells`, `filesize`, `ansi`, `protocol`, `abc`, `color_triplet`
+  and `region`. The Rich modules not covered are listed in
+  compatibility.md.
+- **Exceptions.** `rs_rich.errors.RichError` is the base of every
+  exception the package defines; `HighlighterChoiceError` and
+  `tui.SheetError` are both `RichError` and `ValueError`; `PromptError`
+  derives from it too. `kind` on `MicroError`, `DotError`,
+  `DiagramLayoutError`, `DataSourceError`, `InteractError` (and
+  `Cancelled`, `NotInteractive`) and `FigletFontError`. A Rust error's
+  causes are in `__notes__`; an I/O failure's `OSError` is `__cause__`.
+  The messages of the port's own exceptions show terminal and bidi
+  controls in the text they quote as visible escapes (a DOT identifier or
+  Mermaid label with U+009B or U+202E no longer reaches the terminal as
+  is). `docs/python/errors.md` lists every class, its bases and `kind`s.
+- **Limits.** `FigletFont.parse` and `from_path` refuse a font over 4 MiB
+  (`FigletFontError(kind="too_large")`, the CLI's cap), and `from_path`
+  reads Latin-1 through rs-rich-art. A Pillow image over rs-rich-art's
+  decode cap (33.5 MP) is refused before it is converted or copied
+  (`ImageArtError(kind="picture_too_large")`).
+- **Renames.** `MicroRegistry(project_trusted=...)`, rs-rich-micro's name;
+  `trust_project=` still works for at least one minor release, with a
+  `DeprecationWarning`. `MicroRegistry.rejected` is a list of
+  `MicroRejected` records (`layer`, `path`, `package`, `kind`, `message`;
+  `str()` is the old line).
+- **Wheels.** musllinux x86-64 and aarch64 and Windows arm64 wheels join
+  the five. Every wheel and the sdist carry `LICENSE` and `THIRD_PARTY.md`
+  (PEP 639), the notices of everything compiled into `_native`
+  (`scripts/gen_python_notices.py`). The crates behind provisional names
+  are pinned to one minor. CI builds a wheel from the sdist and runs the
+  suite on macOS and Windows.
+- **Nesting depth on 3.11.** Rich's frames around the outermost renderable
+  on CPython 3.11 are 12 (3.9's were 11), so `RecursionError` comes at
+  Rich's depth from every call depth on the new minimum.
+- **Earlier wheels.** `rs-rich` 0.0.16 and earlier bundle the rs-rich-cli,
+  rs-rich-marketplace and rs-rich-art code of the 0.0.28 cohort and
+  earlier, so the notes posted on #953 and #954 apply to them (through
+  `python -m rs_rich plugin …`, the `rich-rs` script and `rs_rich.art`'s
+  fonts, images and `image_diff`). Programs that load fonts or images from
+  untrusted sources, or run the `plugin` command, should move to 0.1.0.
+
 ### rs-rich-cli: the 0.1.0 API review (#963)
 
 The maintainer's decisions of 2026-12-06 on rs-rich-cli as a crate, every

@@ -107,12 +107,17 @@ checkers see the signatures documented here.
 
 ## Wheels and releases
 
-- **Wheels.** One abi3 wheel per platform covers CPython 3.9 and later: Linux
-  (x86-64 and arm64, manylinux), macOS (arm64 and x86-64) and Windows
-  (x86-64). The `lumis` (tree-sitter) code highlighter is a separate, larger
-  build (`--features lumis`); Mermaid's `mmdc` backend needs `--features mmdc`
-  and Mermaid's own CLI. The `python` workflow builds each wheel on every change to core or
-  the bindings, then installs it and renders with it on Python 3.9 and 3.13.
+- **Wheels.** One abi3 wheel per platform covers CPython 3.11 and later: Linux
+  (x86-64 and arm64, manylinux and musllinux), macOS (arm64 and x86-64) and
+  Windows (x86-64 and arm64); a `cp314t` wheel per platform covers
+  free-threaded 3.14t ([Threads](threads.md)). Each wheel carries the
+  package's licence and the third-party notices of what is compiled into it.
+  The `lumis` (tree-sitter) code highlighter is a separate, larger build
+  (`--features lumis`); Mermaid's `mmdc` backend needs `--features mmdc` and
+  Mermaid's own CLI; both are provisional ([Stability](stability.md)). The
+  `python` workflow builds each wheel on every change to core or the
+  bindings, then installs it and renders with it on Python 3.11 and 3.15,
+  and builds one from the sdist.
 - **Releases.** The package is part of each release of the repository
   (rab, formerly release-kit, from 0.0.25 on): when its version is not yet
   on PyPI, the release run builds the wheels and the sdist, installs and imports every
