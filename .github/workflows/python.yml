@@ -170,7 +170,9 @@ jobs:
           cargo build -p rs-rich-cli --bin rich --no-default-features --features fetch,art,mermaid,png,interact,wasm-plugins
           suffix=""
           if [ "$RUNNER_OS" = Windows ]; then suffix=".exe"; fi
-          echo "RS_RICH_CLI_BIN=$PWD/target/debug/rich$suffix" >> "$GITHUB_ENV"
+          # GITHUB_WORKSPACE, not $PWD: in bash on Windows $PWD is an MSYS
+          # path (/d/a/...) that Python's subprocess cannot start.
+          echo "RS_RICH_CLI_BIN=$GITHUB_WORKSPACE/target/debug/rich$suffix" >> "$GITHUB_ENV"
       - name: Install the bindings and the reference
         run: python -m pip install ./crates/rich-py "rich==15.0.0" pytest pillow
       - name: Compatibility and API tests
