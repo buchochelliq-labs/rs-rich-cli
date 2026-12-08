@@ -26,8 +26,8 @@ main │  3 4   }                                                               
      │                                                                                                 │
 Plan │                                                                                                 │
  ✓ Re│ 1 hunks · 0 of 1 decided                                                                        │
- ▸ Ta│ n/p next or previous hunk · a/r accept or reject it · A/R all of them · y write what is         │
- ○ Ru│ accepted · x or Esc reject the write                                                            │
+ ▸ Ta│ n/p next or previous hunk · a/r accept or reject it · A/R all of them · ←→ long lines · y write │
+ ○ Ru│ what is accepted · x or Esc reject the write                                                    │
 ╭─ th╰─────────────────────────────────────────────────────────────────────────────────────────────────╯─────╮
 │Ask the agent…  @ names a file                                                                              │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
