@@ -560,7 +560,7 @@ fn titled(preview: CorePreview, title: Option<String>) -> RedactPreview {
 }
 
 fn pattern_error(error: rich_ext::redact::PatternError) -> PyErr {
-    RedactPatternError::new_err(error.to_string())
+    crate::errors::port::<RedactPatternError>(error.to_string())
 }
 
 impl Redactor {

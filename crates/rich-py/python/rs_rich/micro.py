@@ -5,6 +5,8 @@ Emoji-sized inline images and animations, written ``:micro:name:``:
 - ``MicroRegistry`` holds assets in layers, built-in < user < trusted
   project < inline; ``MicroRegistry()`` has the built-in library
   (``status/success``, ``status/loading``, ``dev/bug``, ``fun/heart``, ...).
+  A project's assets load only with ``project_trusted=True``; ``rejected``
+  lists what did not load as ``MicroRejected`` records.
 - ``MicroAsset`` is one asset: name, size in cells (``"2x1"`` by default),
   kind, alt text, emoji and text fallbacks, licence. It is a renderable that
   always takes exactly its cells.
@@ -28,6 +30,7 @@ from ._native import (
     MicroError,
     MicroMarkup,
     MicroRegistry,
+    MicroRejected,
     micro_create_package,
     micro_installed_packs,
     micro_load_package,
@@ -48,6 +51,7 @@ __all__ = [
     "MicroError",
     "MicroMarkup",
     "MicroRegistry",
+    "MicroRejected",
     "micro_create_package",
     "micro_installed_packs",
     "micro_load_package",

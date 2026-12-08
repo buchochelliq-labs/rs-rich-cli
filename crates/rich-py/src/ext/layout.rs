@@ -38,7 +38,7 @@ names!(alignment, alignment_name, Alignment, "alignment", {
 });
 
 fn constraint_error(error: CoreConstraintError) -> PyErr {
-    ConstraintError::new_err(error.to_string())
+    crate::errors::port::<ConstraintError>(error.to_string())
 }
 
 /// `Constraint(*, min=0, max=None, preferred=None, flex=1)`: how much of an
@@ -414,7 +414,7 @@ impl Write for PyTextWriter {
 }
 
 fn live_error(error: LiveError) -> PyErr {
-    LiveCoordinatorError::new_err(error.to_string())
+    crate::errors::port::<LiveCoordinatorError>(error.to_string())
 }
 
 /// A region of a `LiveCoordinator` (`add` returns one).

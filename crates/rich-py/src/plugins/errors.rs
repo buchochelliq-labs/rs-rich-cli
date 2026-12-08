@@ -20,7 +20,6 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use pyo3::create_exception;
-use pyo3::exceptions::{PyException, PyValueError};
 use pyo3::prelude::*;
 
 use rich::protocol::HighlightError as CoreHighlightError;
@@ -28,10 +27,11 @@ use rich_plugin_api::{Capability, PluginError as CorePluginError};
 
 use crate::renderable::{self, Ambient};
 
-create_exception!(_native, PluginError, PyException);
-create_exception!(_native, HighlightError, PyException);
+create_exception!(_native, PluginError, crate::errors::RichError);
+create_exception!(_native, HighlightError, crate::errors::RichError);
 create_exception!(_native, UnknownThemeError, HighlightError);
-create_exception!(_native, HighlighterChoiceError, PyValueError);
+// A `ValueError` and a `RichError` (#965 item 10): made in `register`.
+pyo3::import_exception!(rs_rich._native, HighlighterChoiceError);
 
 /// The `kind` of a `PluginError`, one per Rust variant.
 fn kind(error: &CorePluginError) -> &'static str {
@@ -49,7 +49,7 @@ fn kind(error: &CorePluginError) -> &'static str {
 /// variant's fields are attributes (`kind`, `plugin`, `name`, ...). Its
 /// `__cause__` is the Python exception behind it, if one was stashed.
 pub(crate) fn plugin_error(py: Python<'_>, error: &CorePluginError) -> PyErr {
-    let raised = PluginError::new_err(error.to_string());
+    let raised = crate::errors::port::<PluginError>(error.to_string());
     let value = raised.value(py);
     // Setting an attribute on a fresh exception cannot fail in practice;
     // an error here would only lose a detail, never the exception.
@@ -118,8 +118,10 @@ pub(crate) fn plugin_error(py: Python<'_>, error: &CorePluginError) -> PyErr {
 /// A Python `HighlightError` (or `UnknownThemeError`) for a Rust one.
 pub(crate) fn highlight_error(py: Python<'_>, error: &CoreHighlightError) -> PyErr {
     let raised = match error {
-        CoreHighlightError::UnknownTheme(name) => UnknownThemeError::new_err(name.clone()),
-        _ => HighlightError::new_err(error.to_string()),
+        CoreHighlightError::UnknownTheme(name) => {
+            crate::errors::port::<UnknownThemeError>(name.clone())
+        }
+        _ => crate::errors::port::<HighlightError>(error.to_string()),
     };
     if let Some(cause) = take_stashed() {
         raised.set_cause(py, Some(cause));
@@ -234,7 +236,11 @@ pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("UnknownThemeError", py.get_type::<UnknownThemeError>())?;
     m.add(
         "HighlighterChoiceError",
-        py.get_type::<HighlighterChoiceError>(),
+        crate::errors::value_error_class(
+            py,
+            "HighlighterChoiceError",
+            "``set_default_code_highlighter`` named an unknown highlighter or theme.",
+        )?,
     )?;
     Ok(())
 }

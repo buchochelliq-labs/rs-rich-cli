@@ -9,7 +9,7 @@ use std::borrow::Cow;
 use std::str::FromStr;
 
 use pyo3::create_exception;
-use pyo3::exceptions::{PyException, PyTypeError, PyValueError};
+use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyString};
 
@@ -31,11 +31,11 @@ use crate::ext::common::names;
 use crate::ext::data::node_arg;
 use crate::renderable::{self, AsRenderable};
 
-create_exception!(_native, SchemaError, PyException);
-create_exception!(_native, ConflictError, PyException);
+create_exception!(_native, SchemaError, crate::errors::RichError);
+create_exception!(_native, ConflictError, crate::errors::RichError);
 
 fn sql_error(error: &SqlError) -> PyErr {
-    let exception = SchemaError::new_err(error.to_string());
+    let exception = crate::errors::port::<SchemaError>(error.to_string());
     Python::attach(|py| {
         let value = exception.value(py);
         let _ = value.setattr("line", error.line());
@@ -44,7 +44,7 @@ fn sql_error(error: &SqlError) -> PyErr {
 }
 
 fn conflict_error(error: &CoreConflictError) -> PyErr {
-    let exception = ConflictError::new_err(error.to_string());
+    let exception = crate::errors::port::<ConflictError>(error.to_string());
     Python::attach(|py| {
         let value = exception.value(py);
         let _ = value.setattr("line", error.line);
@@ -65,7 +65,7 @@ fn json_schema(value: &Bound<'_, PyAny>) -> PyResult<serde_json::Value> {
     };
     core_schema::parse(&text).map_err(|e| {
         // `line` is on every SchemaError; a JSON Schema's error has none.
-        let exception = SchemaError::new_err(e.to_string());
+        let exception = crate::errors::port::<SchemaError>(e.to_string());
         let _ = exception
             .value(value.py())
             .setattr("line", value.py().None());

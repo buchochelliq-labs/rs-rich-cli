@@ -41,9 +41,10 @@ pub(crate) const FRAMES_PER_LEVEL: usize = 8;
 /// Frames Rich's print takes around the outermost renderable, counted from
 /// what is left of the recursion limit where the caller prints: fitted to
 /// rich 15.0.0 frame by frame, so the port stops at the same depth as Rich
-/// from every call depth (`tests/test_panel.py`). CPython 3.12 and later
-/// spend two fewer here ([`RENDER_BASE_FRAMES_312`]).
-pub(crate) const RENDER_BASE_FRAMES: usize = 11;
+/// from every call depth (`tests/test_panel.py`). This is CPython 3.11's
+/// (the oldest supported; 3.9 spent 11), and CPython 3.12 and later spend
+/// three fewer ([`RENDER_BASE_FRAMES_312`]).
+pub(crate) const RENDER_BASE_FRAMES: usize = 12;
 
 /// [`RENDER_BASE_FRAMES`] on CPython 3.12 and later.
 pub(crate) const RENDER_BASE_FRAMES_312: usize = 9;
@@ -105,3 +106,8 @@ pub(crate) fn check_alloc(what: &str, value: usize, limit: usize) -> pyo3::PyRes
     }
     check_size(what, value, limit)
 }
+
+/// The largest FIGfont `FigletFont.parse` and `from_path` read, in bytes:
+/// the `rich` command line's cap (`banner.rs`'s `FONT_LIMIT`). Real fonts
+/// are tens of kilobytes; parsing holds the whole font in memory.
+pub(crate) const MAX_FIGLET_FONT_BYTES: usize = 4 << 20;

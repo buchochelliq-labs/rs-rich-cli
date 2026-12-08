@@ -18,7 +18,7 @@ use std::io::Write;
 use std::sync::Arc;
 
 use pyo3::create_exception;
-use pyo3::exceptions::{PyException, PyTypeError, PyValueError};
+use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyByteArray, PyBytes, PyMemoryView, PyString};
 
@@ -33,7 +33,7 @@ mod gif;
 mod image;
 pub(crate) mod mermaid;
 
-create_exception!(_native, ArtError, PyException);
+create_exception!(_native, ArtError, crate::errors::RichError);
 create_exception!(_native, ImageArtError, ArtError);
 create_exception!(_native, ImageDecodeError, ArtError);
 create_exception!(_native, FigletFontError, ArtError);
@@ -52,13 +52,7 @@ impl<T: Renderable> Renderable for Shared<T> {
     }
 }
 
-/// An exception with a machine-readable `kind` attribute.
-pub(crate) fn kinded<E: pyo3::PyTypeInfo>(py: Python<'_>, message: String, kind: &str) -> PyErr {
-    let error = PyErr::from_type(py.get_type::<E>(), message);
-    // Setting an attribute on a fresh exception instance cannot fail.
-    let _ = error.value(py).setattr("kind", kind);
-    error
-}
+pub(crate) use crate::errors::kinded;
 
 /// Bytes from `bytes`, `bytearray` or `memoryview`, or `None` for anything else.
 pub(crate) fn buffer_bytes(value: &Bound<'_, PyAny>) -> PyResult<Option<Vec<u8>>> {
@@ -92,19 +86,26 @@ pub(crate) fn path_arg(value: &Bound<'_, PyAny>) -> PyResult<Option<std::path::P
 /// Read a file, raising `OSError` (`FileNotFoundError`, ...) with `errno`,
 /// `strerror` and `filename`, as Python's own `open` does.
 pub(crate) fn read_file(path: &std::path::Path) -> PyResult<Vec<u8>> {
-    std::fs::read(path).map_err(|error| {
-        Python::attach(|py| {
-            let Some(code) = error.raw_os_error() else {
-                return PyErr::from(error);
-            };
-            let raised = (|| {
-                let class = PyErr::from(std::io::Error::from(error.kind())).get_type(py);
-                let strerror = py.import("os")?.call_method1("strerror", (code,))?;
-                let filename = path.to_string_lossy().into_owned();
-                Ok::<_, PyErr>(PyErr::from_value(class.call1((code, strerror, filename))?))
-            })();
-            raised.unwrap_or_else(|failure| failure)
-        })
+    std::fs::read(path).map_err(|error| io_error(path, error))
+}
+
+/// [`read_file`], reading at most `limit + 1` bytes: a caller with a cap
+/// sees the file is over it without reading it whole.
+pub(crate) fn read_file_capped(path: &std::path::Path, limit: usize) -> PyResult<Vec<u8>> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|file| file.take(limit as u64 + 1).read_to_end(&mut bytes))
+        .map_err(|error| io_error(path, error))?;
+    Ok(bytes)
+}
+
+fn io_error(path: &std::path::Path, error: std::io::Error) -> PyErr {
+    Python::attach(|py| {
+        if error.raw_os_error().is_none() {
+            return PyErr::from(error);
+        }
+        crate::errors::os_error(py, &error, Some(&path.to_string_lossy()))
     })
 }
 
@@ -301,7 +302,7 @@ where
             Err(writer
                 .error
                 .take()
-                .unwrap_or_else(|| ArtError::new_err("playback stopped")))
+                .unwrap_or_else(|| crate::errors::port::<ArtError>("playback stopped")))
         }
         Err(payload) => std::panic::resume_unwind(payload),
     }

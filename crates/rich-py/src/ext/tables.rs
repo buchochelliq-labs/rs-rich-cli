@@ -571,7 +571,7 @@ impl Sort {
         CoreSortTransform(self.keys.clone())
             .apply(data_arg(data)?)
             .map(|inner| TableData { inner })
-            .map_err(|e| TransformError::new_err(e.message().to_string()))
+            .map_err(|e| crate::errors::port::<TransformError>(e.message().to_string()))
     }
 
     fn __call__(&self, data: &Bound<'_, PyAny>) -> PyResult<TableData> {
@@ -598,7 +598,7 @@ impl Group {
         CoreGroupTransform(self.group.clone())
             .apply(data_arg(data)?)
             .map(|inner| TableData { inner })
-            .map_err(|e| TransformError::new_err(e.message().to_string()))
+            .map_err(|e| crate::errors::port::<TransformError>(e.message().to_string()))
     }
 
     fn __call__(&self, data: &Bound<'_, PyAny>) -> PyResult<TableData> {

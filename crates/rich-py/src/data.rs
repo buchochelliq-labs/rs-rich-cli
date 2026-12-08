@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use pyo3::create_exception;
-use pyo3::exceptions::{PyException, PyKeyError, PyValueError};
+use pyo3::exceptions::{PyKeyError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
@@ -42,17 +42,24 @@ use crate::renderable::{self, AsRenderable};
 
 mod views;
 
-create_exception!(_native, DataSourceError, PyException);
+create_exception!(_native, DataSourceError, crate::errors::RichError);
 
 /// A Python `DataSourceError`, with `line` (1-based, or `None`) and `reason`.
 fn source_error(error: &CoreDataError) -> PyErr {
-    let exception = DataSourceError::new_err(error.to_string());
+    // `malformed`: the input does not read at a line or record (`line`);
+    // `other`: anything else, until rs-rich-data types its errors.
+    let kind = if error.line().is_some() {
+        "malformed"
+    } else {
+        "other"
+    };
     Python::attach(|py| {
+        let exception = crate::errors::kinded::<DataSourceError>(py, error, kind);
         let value = exception.value(py);
         let _ = value.setattr("line", error.line());
         let _ = value.setattr("reason", error.message().to_string());
-    });
-    exception
+        exception
+    })
 }
 
 /// A JSON value as plain Python, through the `json` module.

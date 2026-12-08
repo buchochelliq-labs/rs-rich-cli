@@ -55,8 +55,13 @@ pub(crate) fn glue_module(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
     GLUE.get_or_try_init(py, || {
         let code = CString::new(include_str!("live/glue.py"))
             .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
-        let module =
-            PyModule::from_code(py, &code, c"rs_rich/_live_glue.py", c"rs_rich._live_glue")?;
+        // `RichError` is given to the glue before it runs: `PromptError`
+        // derives from it (#965 item 10), and `_native` is not importable
+        // while it is being initialised.
+        let module = PyModule::new(py, "rs_rich._live_glue")?;
+        module.setattr("__file__", "rs_rich/_live_glue.py")?;
+        module.add("RichError", py.get_type::<crate::errors::RichError>())?;
+        py.run(&code, Some(&module.dict()), None)?;
         Ok::<_, PyErr>(module.unbind())
     })
     .map(|module| module.bind(py).clone().into_any())
