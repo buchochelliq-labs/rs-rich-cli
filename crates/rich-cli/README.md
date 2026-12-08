@@ -52,6 +52,12 @@ rich record demo.tape                                   # run a scripted termina
 rich serve -- htop                                      # a program in a browser tab (the `serve` feature)
 ```
 
+rs-rich-cli has **no supported Rust API**: its contract is the `rich`
+command line (flags, exit codes, reports, its config file and environment
+variables), written down in the
+[CLI reference](https://buchochelliq-labs.github.io/rs-rich-cli/cli-reference/).
+The library target exists only so the Python wheel can run it in-process.
+
 This source is **`0.1.0`**, prepared but not yet published (the latest
 published version is 0.0.28). It follows independent SemVer; its version does
 not mirror Python `rich-cli`. The tracked upstream release is **`rich-cli`
@@ -248,29 +254,36 @@ publication.
 
 ## Features
 
-These are on by default and can be dropped for a smaller binary:
+| feature | default | adds | pulls in | notes |
+|---|:-:|---|---|---|
+| `fetch` | yes | network access: `rich URL`, `--watch URL`, `rich plugin` over HTTPS, marketplace stats | ureq, rustls (the system certificate store first, then Mozilla's roots) | in the wheel |
+| `art` | yes | pictures and micro assets: `--image`, `--gif`, image `--diff`, `rich micro`, `:micro:` names, `rich banner`, the demo's pictures | rs-rich-art, rs-rich-micro, image decoders, zip | in the wheel |
+| `mermaid` | yes | `rich mermaid` and ```` ```mermaid ```` fences, drawn as text | rs-rich-mermaid (0.x) | in the wheel; its commands are experimental |
+| `record` | yes | `rich record TAPE` (implies `png`) | rs-rich-record's recorder: a PTY, a VT emulator, an embedded font | not in the wheel |
+| `png` | yes | `--export-png PATH` | rs-rich-record's rasteriser and font | in the wheel |
+| `interact` | yes | `choose`, `filter`, `input`, `confirm`, `pager`, `write`, `file`, `color`, `asset`, `date`, `explore`, `approve`, `jump`, `plugin browse` | rs-rich-interact | in the wheel |
+| `wasm-plugins` | yes | sandboxed WASM plugins: `--plugin PATH`, your config's `plugins`, `rich plugin install` | wasmi (no imports, fuel and memory limits) | in the wheel |
+| `dylib-plugins` | no | native plugins, which run their own code with your permissions | libloading | |
+| `serve` | no | `rich serve -- PROGRAM`: a program in a browser tab | rs-rich-web (0.x) | experimental command; never in the wheel |
+| `lumis` | no | `--highlighter lumis` | rs-rich-lumis (0.x) and its grammars (a much larger binary); **Rust 1.91** | experimental flag; the wheel's `lumis` build |
+| `mmdc` | no | `--mermaid-backend mmdc` (the default stays `text`) | Mermaid's CLI at run time: Node and headless Chromium, installed separately | the wheel's `mmdc` build |
+| `avif` | no | AVIF pictures (implies `art`) | **libdav1d**, a system library (`apt install libdav1d-dev`, `brew install dav1d`) | |
+| `arrow` | no | `rich schema` reading Arrow IPC files | rs-rich-data's Arrow adapter (the Arrow array and IPC crates) | |
+| `syntax-cache` | no | nothing new: a caching syntect highlighter for repetitive source | nothing | performance only (DIVERGENCES §23) |
+| `onig` | no | nothing new: syntect's Oniguruma engine, 2–4× faster highlighting, the same output | **a C compiler** (Oniguruma is built from source) | performance only |
 
-- **`fetch`** — URL support (`rich <url>`), via `ureq` with bundled TLS roots.
-- **`art`** — `--gif` playback and `--diff`/`--image` picture rendering, via [`rs-rich-art`](https://crates.io/crates/rs-rich-art), and micro assets (`rich micro`, `:micro:name:` with `--emoji`), via [`rs-rich-micro`](https://crates.io/crates/rs-rich-micro).
-- **`mermaid`** — `rich mermaid` and Mermaid fences in Markdown, drawn as text, via [`rs-rich-mermaid`](https://crates.io/crates/rs-rich-mermaid).
-- **`record`** — `rich record TAPE`: scripted terminal sessions rendered as screenshots, casts, GIF and MP4, via [`rs-rich-record`](https://crates.io/crates/rs-rich-record).
-- **`wasm-plugins`** — sandboxed WASM plugins (wasmi: no imports, fuel and memory limits), loaded with `--plugin PATH`, from a trusted config, or installed with `rich plugin install`. On by default since 0.0.22.
-- **`interact`** — `rich choose`, `filter`, `input`, `confirm`, `pager`, `write`, `file`, `color`, `asset`, `date` and `explore`, via [`rs-rich-interact`](https://crates.io/crates/rs-rich-interact).
-
-`rich dot`, `rich deps`, `rich schema` and `rich chart` are in every build:
-DOT through [`rs-rich-diagram`](https://crates.io/crates/rs-rich-diagram)
-(with its `plugin` and `graphviz` features), the rest through `rs-rich-ext`.
-
-Off by default:
-
-- **`lumis`** — the tree-sitter highlighter (`--highlighter lumis`), via [`rs-rich-lumis`](https://crates.io/crates/rs-rich-lumis). It compiles many grammars, so the binary is much larger, and it needs Rust 1.91.
-- **`mmdc`** — the `mmdc` Mermaid backend. It starts Mermaid's CLI, which must be installed separately.
-- **`arrow`** — `rich schema` reading Arrow IPC files and streams (`.arrow`, `.feather`, `.arrows`, `.ipc`), via [`rs-rich-data`](https://crates.io/crates/rs-rich-data)'s Arrow adapter. It compiles the Arrow array and IPC crates.
-- **`dylib-plugins`** — native-library plugins loaded with `--plugin PATH` or from a trusted config. They run their own code with your permissions.
-- **`serve`** — `rich serve [--bind ADDR] [--port N] [--max-sessions N] [--allow-origin ORIGIN]... -- PROGRAM`: a terminal program in a web browser, one copy per tab on a pseudo-terminal of its own, via [`rs-rich-web`](https://crates.io/crates/rs-rich-web). It listens on 127.0.0.1 with a random token in the printed address; off by default so a default build has no network server.
+`--all-features` is not an install option: `avif` needs libdav1d and `lumis`
+needs Rust 1.91. The rs-rich-ext features rs-rich-cli turns on for itself
+(`data`, `deps`, `yaml`, `toml`, `xml`, `jsonpath`, `serde`, `testing`, `qa`,
+`local-socket`) are internal: they are not rs-rich-cli features and carry no
+promise. `rich dot`, `rich deps`, `rich schema`, `rich chart`, `rich profile`
+and `--csv` are in every build (rs-rich-diagram and rs-rich-data, both 0.x,
+always linked). `rich doctor` lists every feature and whether this build has
+it.
 
 ```bash
 cargo install rs-rich-cli --no-default-features   # installs `rich`; no network or image decoders
+cargo install rs-rich-cli --features serve,arrow  # the defaults, and two more
 ```
 
 ## Licence

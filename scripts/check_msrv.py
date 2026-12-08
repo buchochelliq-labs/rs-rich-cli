@@ -130,10 +130,28 @@ def check(root: Path = ROOT) -> tuple[str, list[str]]:
     return value, problems
 
 
+# rs-rich-cli's features that need more than the stable set's MSRV: `lumis`
+# pulls in rs-rich-lumis (its own, newer value), checked on that toolchain.
+CLI_NEWER_FEATURES = ("lumis",)
+
+
+def cli_features(root: Path = ROOT) -> list[str]:
+    """Every rs-rich-cli feature the declared MSRV compiles: all of them but
+    `default` and `CLI_NEWER_FEATURES`, read from its Cargo.toml so a new
+    feature is checked without editing CI (#963 item 17)."""
+    features = load(root / "crates" / "rich-cli" / "Cargo.toml").get("features", {})
+    return [name for name in features if name != "default" and name not in CLI_NEWER_FEATURES]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--print", action="store_true", help="print the policy value and exit")
+    parser.add_argument("--cli-features", action="store_true",
+                        help="print rs-rich-cli's features the MSRV compiles, space-separated, and exit")
     args = parser.parse_args(argv)
+    if args.cli_features:
+        print(" ".join(cli_features()))
+        return 0
     value, problems = check()
     if args.print and value:
         print(value)

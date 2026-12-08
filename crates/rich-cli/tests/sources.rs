@@ -461,3 +461,41 @@ fn deps_does_not_run_the_projects_rustc_wrappers() {
     assert!(text.starts_with("wrapped v0.1.0"), "{text}");
     assert!(!marker.exists(), "the project's rustc wrapper ran");
 }
+
+/// `cargo metadata` runs rustc, and a project's `.cargo/config.toml` could
+/// name the program (`build.rustc`): `rich deps` runs the rustc on PATH
+/// instead, so looking at a checkout's dependencies runs none of its code.
+#[cfg(unix)]
+#[test]
+fn deps_runs_no_rustc_a_project_names() {
+    use std::os::unix::fs::PermissionsExt;
+    let (root, work, home) = setup();
+    std::fs::create_dir_all(work.join("src")).unwrap();
+    std::fs::create_dir_all(work.join(".cargo")).unwrap();
+    std::fs::write(
+        work.join("Cargo.toml"),
+        "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    )
+    .unwrap();
+    std::fs::write(work.join("src/main.rs"), "fn main() {}\n").unwrap();
+    let marker = root.path().join("ran");
+    let fake = root.path().join("fake-rustc");
+    std::fs::write(
+        &fake,
+        format!(
+            "#!/bin/sh\necho ran >> '{}'\nexec rustc \"$@\"\n",
+            marker.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::write(
+        work.join(".cargo/config.toml"),
+        format!("[build]\nrustc = \"{}\"\n", fake.display()),
+    )
+    .unwrap();
+    let out = run_in(&work, &home, &["deps", "--depth", "1"]);
+    assert!(!marker.exists(), "the project's rustc ran");
+    let text = stdout(&out);
+    assert!(text.starts_with("probe v0.1.0"), "{text}");
+}

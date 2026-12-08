@@ -117,6 +117,26 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(workspace_manifest["workspace"]["dependencies"]["rich-marketplace"]["version"],
                          f"={version}")
 
+    def test_a_zero_x_requirement_stays_within_one_minor(self):
+        # #963 item 18: no requirement on a 0.x crate of ours may reach a
+        # second minor.
+        self.assertEqual(release.wide_zero_requirements(workspace()[1]), [])
+        for version in (">=0.1.0", "0.*", "*", ">=0.1, <0.3", "<0.4"):
+            with self.subTest(version=version):
+                _, root = workspace()
+                root["workspace"]["dependencies"]["rich-data"]["version"] = version
+                self.assertEqual(len(release.wide_zero_requirements(root)), 1)
+        for version in ("0.1.0", "^0.1", "=0.1.0", "0.2.0-rc.1", "1.0.0", ">=1.0"):
+            with self.subTest(version=version):
+                _, root = workspace()
+                root["workspace"]["dependencies"]["rich-data"]["version"] = version
+                self.assertEqual(release.wide_zero_requirements(root), [])
+
+    def test_the_repository_holds_its_zero_x_crates_to_one_minor(self):
+        root = Path(__file__).resolve().parent.parent
+        manifest = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))
+        self.assertEqual(release.wide_zero_requirements(manifest), [])
+
     def test_a_release_tag_selects_what_the_gate_handed_it_in_order(self):
         metadata, root = workspace()
         wanted = {"rs-rich-ext": "0.0.2", "rs-rich": "0.0.2", "rs-rich-cli": "0.0.2"}

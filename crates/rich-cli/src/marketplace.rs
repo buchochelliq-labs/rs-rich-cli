@@ -785,7 +785,25 @@ pub(crate) struct State {
     chains: BTreeMap<String, Vec<CachedRotation>>,
     /// The yank reason last seen for an installed version: `(version, reason)`.
     yanked: BTreeMap<String, (String, String)>,
+    /// Top-level keys this release does not know (a later one's), kept as
+    /// they were on rewrite, so an older `rich` never drops a newer one's
+    /// rollback memory (#963 item 7).
+    unknown: serde_json::Map<String, Value>,
+    /// The file's `schema_version` is newer than this release's: what it
+    /// knows is read (installed packages still load), and writes are
+    /// refused.
+    newer: Option<u64>,
 }
+
+/// The keys `State` reads and writes; any other top-level key is kept.
+const STATE_KEYS: &[&str] = &[
+    "schema_version",
+    "disabled",
+    "accepted",
+    "marketplaces",
+    "key_chains",
+    "yanked",
+];
 
 impl State {
     fn path(dir: &Path) -> PathBuf {
@@ -802,9 +820,11 @@ impl State {
         };
         let bad = |why: &str| data(format!("{}: {why}", path.display()));
         let value: Value = serde_json::from_slice(&bytes).map_err(|e| bad(&e.to_string()))?;
-        if value.get("schema_version").and_then(Value::as_u64) != Some(STATE_SCHEMA_VERSION) {
-            return Err(bad("unsupported or missing schema_version"));
-        }
+        let newer = match value.get("schema_version").and_then(Value::as_u64) {
+            Some(STATE_SCHEMA_VERSION) => None,
+            Some(version) if version > STATE_SCHEMA_VERSION => Some(version),
+            _ => return Err(bad("unsupported or missing schema_version")),
+        };
         let strings = |v: Option<&Value>| -> Vec<String> {
             v.and_then(Value::as_array)
                 .map(|a| {
@@ -817,6 +837,17 @@ impl State {
         };
         let mut state = State {
             disabled: strings(value.get("disabled")),
+            newer,
+            unknown: value
+                .as_object()
+                .map(|object| {
+                    object
+                        .iter()
+                        .filter(|(key, _)| !STATE_KEYS.contains(&key.as_str()))
+                        .map(|(key, value)| (key.clone(), value.clone()))
+                        .collect()
+                })
+                .unwrap_or_default(),
             ..State::default()
         };
         if let Some(markets) = value.get("marketplaces").and_then(Value::as_object) {
@@ -937,7 +968,7 @@ impl State {
                 )
             })
             .collect();
-        let value = json!({
+        let mut value = json!({
             "schema_version": STATE_SCHEMA_VERSION,
             "disabled": self.disabled,
             "accepted": accepted,
@@ -945,10 +976,25 @@ impl State {
             "key_chains": chains,
             "yanked": yanked,
         });
+        if let Some(object) = value.as_object_mut() {
+            for (key, unknown) in &self.unknown {
+                object.insert(key.clone(), unknown.clone());
+            }
+        }
         serde_json::to_string_pretty(&value).unwrap_or_default() + "\n"
     }
 
+    /// Write the state back, keeping the keys this release does not know.
+    /// A file of a newer schema is never written: it needs a newer rich.
     pub(crate) fn save(&self, dir: &Path) -> Outcome<()> {
+        if let Some(version) = self.newer {
+            return Err(input(format!(
+                "{}: schema_version {version} needs a newer rich (this one writes \
+                 {STATE_SCHEMA_VERSION}); installed packages still load, but rich plugin cannot \
+                 change them",
+                State::path(dir).display()
+            )));
+        }
         write_atomically(&State::path(dir), self.to_json().as_bytes())
             .map_err(|e| input(format!("{}: {e}", State::path(dir).display())))
     }
@@ -3134,5 +3180,50 @@ mod tests {
         state.save(dir.path()).unwrap();
         assert_eq!(State::load(dir.path()).unwrap(), state);
         assert!(!state.is_enabled("shout"));
+    }
+
+    #[test]
+    fn a_newer_release_keeps_its_keys_and_its_schema() {
+        let dir = tempfile::Builder::new()
+            .prefix("rich-state-newer")
+            .tempdir()
+            .unwrap();
+        let path = dir.path().join(STATE_NAME);
+        // A later 1.x's file, with a key this release does not know.
+        std::fs::write(
+            &path,
+            r#"{"schema_version": 1, "disabled": ["a"], "revoked": {"root": [3, 4]}}"#,
+        )
+        .unwrap();
+        let mut state = State::load(dir.path()).unwrap();
+        state.set_enabled("b", false);
+        state.save(dir.path()).unwrap();
+        let written: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(written["revoked"], json!({"root": [3, 4]}));
+        assert_eq!(written["disabled"], json!(["a", "b"]));
+        // A newer schema reads (what it knows), and is never written.
+        std::fs::write(
+            &path,
+            r#"{"schema_version": 2, "disabled": ["a"], "elsewhere": true}"#,
+        )
+        .unwrap();
+        let state = State::load(dir.path()).unwrap();
+        assert!(!state.is_enabled("a"));
+        let failure = state.save(dir.path()).unwrap_err();
+        assert!(
+            failure.message.contains("needs a newer rich"),
+            "{}",
+            failure.message
+        );
+        assert!(
+            std::fs::read_to_string(&path)
+                .unwrap()
+                .contains("elsewhere")
+        );
+        // No schema, or an older one, is still refused.
+        for text in [r#"{"disabled": []}"#, r#"{"schema_version": 0}"#] {
+            std::fs::write(&path, text).unwrap();
+            assert!(State::load(dir.path()).is_err(), "{text}");
+        }
     }
 }

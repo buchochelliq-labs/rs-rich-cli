@@ -446,6 +446,13 @@ fn metadata(cli: &Cli) -> Result<String, Failure> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let mut command = std::process::Command::new(cargo);
     command.args(["metadata", "--format-version", "1"]);
+    // `cargo metadata` runs rustc for the target's details, so a project's
+    // `.cargo/config.toml` could name the program it runs (`build.rustc`,
+    // or a wrapper). A `--config` on the command line outranks every config
+    // file: rustc is the one on PATH (or the user's own `RUSTC`), and no
+    // wrapper runs. The toolchain itself is rustup's choice, as for any
+    // cargo command in that directory; `--metadata FILE` runs nothing.
+    command.args(["--config", "build.rustc=\"rustc\""]);
     for wrapper in [
         "RUSTC_WRAPPER",
         "CARGO_BUILD_RUSTC_WRAPPER",

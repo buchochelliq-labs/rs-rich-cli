@@ -249,6 +249,33 @@ but lets in-flight workers finish. Config inspection includes configured setting
 and explicit overrides, not a materialized list of built-in defaults.
 
 
+### The boundary in code, and what could move later (#963 items 9 and 16)
+
+`cli_spec.rs` records the same boundary as these tables: `UPSTREAM_OPTIONS`
+lists rich-cli 1.8.1's 41 options and `--version` (read from its
+`rich_cli/__main__.py`), `option_origin` marks every other root option
+`Ours`, and `command_origin` every subcommand (rich-cli has none). A unit
+test checks both against the spec. The marks will show beside #964's
+stable/experimental marks in `--help` and the CLI reference.
+
+rs-rich-cli has no supported Rust API (#963 item 1), so moving code out of
+it later costs nothing, while moving code into a stable crate adds a promise
+there. Nothing moves before 1.0. These are the candidates, each to move in a
+later minor of the receiving crate when a second user appears:
+
+| code | could go to | why |
+|---|---|---|
+| `logs.rs`: tail and follow, continuation lifting (1,700 lines) | rs-rich-ext, beside `log_stream` | the same records and streams |
+| `batch_paths.rs`: the filename-template grammar | rs-rich-ext | a reusable naming grammar |
+| `banner.rs`: the FIGlet font search (`FIGLET_FONTDIR`) | rs-rich-art, beside its FIGlet | fonts belong with the renderer |
+| `documents.rs`: detection by content | rs-rich-ext, beside `rich_ext::document` | the same registry |
+| `sources.rs`: the `cargo metadata` runner, sizes and licence policy | rs-rich-ext, beside `rich_ext::deps` | `deps` already has its own feature (#952 item 2) |
+| `console.rs`: the default socket path | rs-rich-intuituive, which has the same path | one definition instead of two kept equal by a test |
+
+The other way round, rs-rich-ext's `deps` module is used only by the CLI;
+`ansi_explain`, `env_inspect`, `hex`, `unicode_inspect` and `source_view`
+are used by rs-rich-py too.
+
 ### Image, theme and doctor boundaries (CLI 0.0.9–0.0.11)
 
 | Convenience | Owner | Boundary |

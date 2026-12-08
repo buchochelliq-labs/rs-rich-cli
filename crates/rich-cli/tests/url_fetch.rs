@@ -234,3 +234,31 @@ fn a_urls_terminal_controls_are_shown_not_sent_unless_asked() {
         String::from_utf8_lossy(&out.stdout)
     );
 }
+
+/// A body whose bidirectional overrides would show `evil()` as something
+/// else, with an emoji sequence and a joiner that must stay whole.
+const REORDERED: &[u8] =
+    "access \u{202e}lave\u{202c} ok \u{2066}x\u{2069} 👩\u{200d}💻 zero\u{200b}width\n".as_bytes();
+
+#[test]
+fn a_urls_bidirectional_controls_are_shown_not_sent() {
+    let (port, _) = serve_http(REORDERED, "text/plain");
+    let url = format!("http://127.0.0.1:{port}/reordered");
+    let out = run(&[&url]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let shown = String::from_utf8_lossy(&out.stdout);
+    for hidden in ['\u{202e}', '\u{202c}', '\u{2066}', '\u{2069}', '\u{200b}'] {
+        assert!(
+            !shown.contains(hidden),
+            "{hidden:?} reached the terminal: {shown:?}"
+        );
+    }
+    for escape in ["\\u{202E}", "\\u{2066}", "\\u{200B}"] {
+        assert!(shown.contains(escape), "{escape}: {shown:?}");
+    }
+    assert!(shown.contains("👩\u{200d}💻"), "{shown:?}");
+}

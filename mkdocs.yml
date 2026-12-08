@@ -184,6 +184,8 @@ nav:
           - guide/cli/index.md
           - Walkthrough: guide/cli/walkthrough.md
           - Smoke test: guide/cli/smoke.md
+          - config.toml: formats/rich-config.md
+          - marketplace.state.json: formats/rich-marketplace-state.md
       - Write a plugin: guide/write-a-plugin.md
   - intuiTUIve:
       - guide/intuituive/index.md

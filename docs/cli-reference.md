@@ -108,7 +108,7 @@ Choose at most one; the default auto-detects .md/.rst/.json/.csv/.tsv/.ipynb, .m
 | `--rule-style <STYLE>` | With --rule, the line's style. Default: `bright_green`. |
 | `--rule-char <CHARACTER>` | With --rule, the character(s) the line is drawn with. Default: `─`. |
 | `--log-presentation <MODE>` | With --log, select log presentation. Default: `plain`. Config: `log_presentation`. Possible values: `plain`, `rich`. |
-| `--mermaid-backend <BACKEND>` | How Mermaid diagrams (`rich mermaid`, ```mermaid fences in Markdown) are drawn: text draws flowcharts, sequence and ER diagrams as text, mmdc uses Mermaid's own CLI (a build with the mmdc feature; `rich mermaid` tries it first there), off leaves fences as code. Config: `mermaid_backend`. Possible values: `text`, `mmdc`, `off`. |
+| `--mermaid-backend <BACKEND>` | How Mermaid diagrams (`rich mermaid`, ```mermaid fences in Markdown) are drawn: text draws flowcharts, sequence and ER diagrams as text, mmdc uses Mermaid's own CLI (a build with the mmdc feature; text stays the default there), off leaves fences as code. Config: `mermaid_backend`. Possible values: `text`, `mmdc`, `off`. |
 | `--dot-backend <BACKEND>` | How DOT graphs (`rich dot`, ```dot fences in Markdown) are drawn: text draws them natively, graphviz also makes --export-svg write Graphviz's own SVG (the `dot` program, installed separately), off leaves fences as code. Config: `dot_backend`. Possible values: `text`, `graphviz`, `off`. |
 | `--highlighter <NAME>` | The code highlighter for source, Markdown code, view and diff: syntect (the default), or lumis in a build with the lumis feature. Config: `highlighter`. |
 | `--code-theme <NAME>` | A theme of the chosen code highlighter, e.g. ansi_dark (`rich doctor --report json` lists them) Config: `code_theme`. |
@@ -392,14 +392,40 @@ Self-contained examples; ignores config; accepts --no-color.
 
 ### Environment
 
+Each variable's name, meaning and accepted values hold for every 1.x (values may be added) unless marked experimental or internal.
+
 - NO_COLOR: any non-empty value disables colour
 - COLUMNS: console width (default 80 when unavailable)
+- LINES: console height (default 25 when unavailable)
 - MANPAGER, PAGER: pager command; fallback is less (Unix), more.com (Windows)
 - FORCE_COLOR: not supported; redirected stdout stays plain
+- RICH_WIDTH, RICH_HEIGHT, RICH_COLOR, RICH_UNICODE, RICH_HYPERLINKS: not read: rs-rich-ext's detector honours them for library users, but rich's own consoles do not, and rich doctor leaves them out
+- TERM: names the terminal in Sixel messages and rich doctor
+- TMUX, STY: inside tmux or screen, Kitty and iTerm2 images warn that the multiplexer may drop them
 - RICH_GRAPHICS: sixel forces Sixel on; none (or kitty, iterm) rules it out
 - RICH_SIXEL: 0/1 overrides Sixel detection when RICH_GRAPHICS is unset
+- RICH_KITTY_ANIMATION, RICH_KITTY_PLACEHOLDERS: 0/1: Kitty animation frames and Unicode placeholders, over detection
 - RICH_MICRO: kitty, iterm, sixel, blocks or text: how micro assets are drawn on a terminal (never off one)
 - RICH_CELL_PIXELS: WxH, the cell size in pixels micro assets are fitted to
+- RICH_A11Y: a comma list (screen-reader, reduced-motion, no-animation, high-contrast, compact, monochrome, ascii-symbols, word-symbols) the interactive commands, spin, banner and rich shell follow
+- RICH_ANIMATION: 0 stops spinners and animations (spin, banner, the interactive commands)
+- RICH_SYNC_OUTPUT, RICH_PIXEL_MOUSE: 0/1: synchronized output and pixel mouse reports for the interactive commands, over detection
+- TZ, TZDIR: rich date's local zone (a POSIX rule, :name or a zone name) and zoneinfo directory
+- HOME, USERPROFILE: the home directory: ~/.config/rich (config.toml, micro assets) and ~/.cache
+- XDG_CONFIG_HOME: when absolute, $XDG_CONFIG_HOME/rich replaces ~/.config/rich (announced once)
+- XDG_DATA_HOME, LOCALAPPDATA: where rich plugin installs: $XDG_DATA_HOME/rich/plugins (absolute), %LOCALAPPDATA%\rich\plugins on Windows
+- XDG_CACHE_HOME, RICH_CACHE_DIR: micro assets' disk cache: RICH_CACHE_DIR, else $XDG_CACHE_HOME/rich/micro (absolute), %LOCALAPPDATA% on Windows, ~/.cache/rich/micro
+- XDG_STATE_HOME: rich console's socket: under $XDG_STATE_HOME/intuituive (absolute), else ~/.local/state (Library/Application Support on macOS, %LOCALAPPDATA% on Windows)
+- RICH_PLUGIN_DIR: the plugin directory rich plugin installs to and loads from
+- RICH_MARKETPLACE: the plugin marketplace's index URL, for rich plugin
+- RICH_MARKETPLACE_KEYS: a file of trusted marketplace keys (a root other than the official one is announced on every run)
+- SSL_CERT_FILE, SSL_CERT_DIR: on Linux, the system certificate store HTTPS (rich URL, rich plugin) trusts first
+- RICH_SHELL_COMMAND: rich shell status's command line, when --command is not given (its shell hooks set it)
+- PWD: rich shell link shows the working directory as the shell spells it
+- FIGLET_FONTDIR: another directory rich banner searches for fonts
+- CARGO: the cargo rich deps runs for cargo metadata (else cargo on PATH)
+- RICH_RECORD_AUDIO: set by rich record for the program a tape runs: where its audio is written
+- RS_RICH_INTERNAL_BATCH_TERMINAL: set by --batch for its workers: whether the parent's output is a terminal [internal]
 
 With no RESOURCE and no mode flag, a capability demo is shown. Layout, style, paging, hyperlinks and export options require a resource or render mode.
 
@@ -991,7 +1017,7 @@ rich mermaid [OPTIONS] [RESOURCE]
 
 | Option | Description |
 | --- | --- |
-| `--mermaid-backend <BACKEND>` | How Mermaid diagrams (`rich mermaid`, ```mermaid fences in Markdown) are drawn: text draws flowcharts, sequence and ER diagrams as text, mmdc uses Mermaid's own CLI (a build with the mmdc feature; `rich mermaid` tries it first there), off leaves fences as code. Possible values: `text`, `mmdc`, `off`. |
+| `--mermaid-backend <BACKEND>` | How Mermaid diagrams (`rich mermaid`, ```mermaid fences in Markdown) are drawn: text draws flowcharts, sequence and ER diagrams as text, mmdc uses Mermaid's own CLI (a build with the mmdc feature; text stays the default there), off leaves fences as code. Possible values: `text`, `mmdc`, `off`. |
 
 #### Layout
 
@@ -2883,15 +2909,18 @@ rich doctor [--report json] [--config PATH] [--profile NAME] [--no-config] [--no
 
 Settings are TOML: `version = 1`, a `[defaults]` table, optional `[profile.NAME]` tables and `[themes.NAME]` style tables. `rich config explain` shows where each effective value comes from.
 
+Compatibility: a file that rich 1.0 reads is read by every 1.x. Keys and values are only added. A key, table or value this rich does not know is ignored, with one warning per file and run, so a file written for a later 1.x still loads; `rich config validate` is strict and exits 2 on it. `version = 2` or higher is refused with "needs a newer rich". A file is read up to 1 MiB.
+
 ### Sources
 
 Settings are read from these sources, lowest precedence first; a later source overrides an earlier one:
 
 1. **defaults** — Built-in defaults
 2. **environment** (`NO_COLOR`) — A non-empty value sets no_color = true. A no_color = false in ./rich.toml cannot undo it; ~/.config/rich/config.toml, --config PATH and --color can
-3. **config file** (`./rich.toml, else ~/.config/rich/config.toml`) — The [defaults] table. Only the first file found is read; --config PATH reads that file instead and --no-config reads none
-4. **profile** (`[profile.NAME]`) — The profile selected with --profile (default: default) overrides the [defaults] table
-5. **command line** — Explicit flags override every other source
+3. **config file** (`~/.config/rich/config.toml ($XDG_CONFIG_HOME/rich when set and absolute)`) — The user's [defaults] table. --config PATH reads that file instead of both files, and --no-config reads none
+4. **config file** (`./rich.toml`) — A project's [defaults] table, on top of the user's. It may not name files to read or write, load plugins, turn sanitizing off, start mmdc or Graphviz, trust project micro assets, or undo NO_COLOR: those keys are ignored with a warning, and the user's stay. A project file that cannot be read is ignored with a warning
+5. **profile** (`[profile.NAME]`) — The profile selected with --profile (default: default), its tables from both files (the project's on top), overrides the [defaults] tables
+6. **command line** — Explicit flags override every other source
 
 ### Keys
 
@@ -2903,7 +2932,7 @@ Settings are read from these sources, lowest precedence first; a later source ov
 | `panel` | enum: `ascii`, `ascii2`, `square`, `rounded`, `heavy`, `double`, `ascii_double_head`, `square_double_head`, `minimal`, `minimal_heavy_head`, `minimal_double_head`, `simple`, `simple_head`, `simple_heavy`, `horizontals`, `heavy_edge`, `heavy_head`, `double_edge`, `markdown`, `none` | | | `--panel` | Wrap output in a panel, shrunk to fit its content (none = no panel) |
 | `padding` | string | | | `--padding` | Wrap output in padding (1, 2, or 4 comma-separated ints) |
 | `log_presentation` | enum: `plain`, `rich` | `plain` | | `--log-presentation` | With --log, select log presentation |
-| `mermaid_backend` | enum: `text`, `mmdc`, `off` | | | `--mermaid-backend` | How Mermaid diagrams (`rich mermaid`, ```mermaid fences in Markdown) are drawn: text draws flowcharts, sequence and ER diagrams as text, mmdc uses Mermaid's own CLI (a build with the mmdc feature; `rich mermaid` tries it first there), off leaves fences as code |
+| `mermaid_backend` | enum: `text`, `mmdc`, `off` | | | `--mermaid-backend` | How Mermaid diagrams (`rich mermaid`, ```mermaid fences in Markdown) are drawn: text draws flowcharts, sequence and ER diagrams as text, mmdc uses Mermaid's own CLI (a build with the mmdc feature; text stays the default there), off leaves fences as code |
 | `dot_backend` | enum: `text`, `graphviz`, `off` | | | `--dot-backend` | How DOT graphs (`rich dot`, ```dot fences in Markdown) are drawn: text draws them natively, graphviz also makes --export-svg write Graphviz's own SVG (the `dot` program, installed separately), off leaves fences as code |
 | `rules` | array of rule tables | | | `--style-rule` | Style the cells, rows or columns of a data table by value: COLUMN OP VALUE:STYLE or COLUMN OP VALUE:row:STYLE (e.g. 'latency>500:bold red', 'status=failed:row:on red'); OP is == != < <= > >= *= ^= $= or a word such as contains or empty. Repeatable; applies to --csv, `rich profile`'s table and `rich inspect --table`, and has no effect elsewhere |
 | `highlighter` | string | | | `--highlighter` | The code highlighter for source, Markdown code, view and diff: syntect (the default), or lumis in a build with the lumis feature |

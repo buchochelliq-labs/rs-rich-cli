@@ -691,7 +691,8 @@ jobs:
       - name: Compile the workspace's tests with every feature on the declared MSRV
         run: |
           cargo test --locked --no-run --workspace --all-targets --all-features --exclude rs-rich-lumis --exclude rs-rich-cli
-          cargo test --locked --no-run -p rs-rich-cli --all-targets --features "fetch art avif mermaid mmdc syntax-cache onig json-escape-safe dylib-plugins wasm-plugins arrow serve"
+          # Every CLI feature but `lumis`, read from its Cargo.toml (#963 item 17).
+          cargo test --locked --no-run -p rs-rich-cli --all-targets --features "$(python3 scripts/check_msrv.py --cli-features)"
 
       # rustdoc has no stable way to compile edition 2024 doctests without
       # running them, so the doctests are compiled and run here.

@@ -32,11 +32,10 @@ features can be turned off for a smaller, network-free binary:
 | `interact` | the interactive commands (`rich choose`, `filter`, `input`, `confirm`, `pager`, `write`, `file`, `color`, `asset`, `explore`, `date`) |
 
 `rich chart`, `rich dot`, `rich deps` and `rich schema` are in every build.
-`lumis`, `mmdc`, `arrow`, `dylib-plugins`, `syntax-cache`,
-`onig`, `json-escape-safe` and `serve` (`rich
-serve`, a program in a web browser) are off by default; the
-[crate README](https://github.com/buchochelliq-labs/rs-rich-cli/tree/main/crates/rich-cli#features)
-lists what each adds.
+`lumis`, `mmdc`, `avif`, `arrow`, `dylib-plugins`, `syntax-cache`,
+`onig` and `serve` (`rich serve`, a program in a web browser) are off by
+default; the [features table](../../cli.md#features) lists what each adds
+and pulls in.
 
 ```bash
 cargo install rs-rich-cli --no-default-features   # text only, no network

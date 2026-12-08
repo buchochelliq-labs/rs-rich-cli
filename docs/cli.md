@@ -2206,6 +2206,28 @@ an endless input such as `/dev/zero` or `yes` ends instead of exhausting memory.
 | `pager` (paging) | 64 MiB of FILE or stdin; without a terminal it streams any amount | input error (exit 3) |
 | `capture` | 1 MiB or 20,000 lines of output | stops the command, with a notice (the exit status is then its signal's) |
 | `--theme-file`, `theme_file` | 1 MiB, regular files only | usage error (exit 2) |
+| `config.toml`, `./rich.toml` | 1 MiB | your file: usage error (exit 2); a project's: ignored, with a warning |
+| a URL (`rich URL`, `--watch URL`) | 16 MiB decoded, 30 s, 10 redirects, never https to http | input error (exit 3) |
+
+What reaches the terminal: a local file or stdin in the modes rich-cli has
+(plain print, `--print`, Markdown, syntax, JSON, CSV, notebooks) keeps
+rich-cli's handling, so escape sequences in it reach the terminal as they
+do with rich-cli 1.8.1 (a window title, an OSC 8 link, a clipboard write
+where the terminal allows one). `--sanitize`, or `sanitize = true` in your
+own config (a project's `rich.toml` cannot turn it off), shows them
+instead. A URL's content, `view`, `log`, `schema` and text `diff` are
+sanitized by default (DIVERGENCES §50): C0 and C1 controls show as
+pictures or escapes, and bidirectional controls and the other invisible
+format characters (zero-width space, word joiner, byte order mark) as
+`\u{202E}`-style escapes, while the joiners and variation selectors that
+emoji and many scripts need stay. Names, labels, error text and plugin
+output are shown the same way.
+
+`rich deps` runs `cargo metadata` in the working directory, which reads the
+project's `.cargo/config.toml`; it runs the `rustc` on `PATH` (or your own
+`RUSTC`) whatever that file names, and no rustc wrapper. The toolchain
+itself is rustup's choice there, as for any cargo command;
+`rich deps --metadata FILE` runs nothing.
 
 `hex` reads only the window it shows: a file is read from `--offset` by
 seeking (a pipe or FIFO by skipping), so `rich hex /dev/urandom --length 16`
@@ -2708,6 +2730,42 @@ command line, so they cannot disagree. `rich <command> --help` shows one
 command, such as `rich config explain --help`, `rich bench compare --help`,
 `rich doctor --help` or `rich hex --help`; the viewer and tool commands list
 their own options there, and every other `rich` option still applies.
+
+## Features
+
+What a `cargo install rs-rich-cli` build has depends on its Cargo features.
+
+| feature | default | adds | pulls in | notes |
+|---|:-:|---|---|---|
+| `fetch` | yes | network access: `rich URL`, `--watch URL`, `rich plugin` over HTTPS, marketplace stats | ureq, rustls (the system certificate store first, then Mozilla's roots) | in the wheel |
+| `art` | yes | pictures and micro assets: `--image`, `--gif`, image `--diff`, `rich micro`, `:micro:` names, `rich banner`, the demo's pictures | rs-rich-art, rs-rich-micro, image decoders, zip | in the wheel |
+| `mermaid` | yes | `rich mermaid` and ```` ```mermaid ```` fences, drawn as text | rs-rich-mermaid (0.x) | in the wheel; its commands are experimental |
+| `record` | yes | `rich record TAPE` (implies `png`) | rs-rich-record's recorder: a PTY, a VT emulator, an embedded font | not in the wheel |
+| `png` | yes | `--export-png PATH` | rs-rich-record's rasteriser and font | in the wheel |
+| `interact` | yes | `choose`, `filter`, `input`, `confirm`, `pager`, `write`, `file`, `color`, `asset`, `date`, `explore`, `approve`, `jump`, `plugin browse` | rs-rich-interact | in the wheel |
+| `wasm-plugins` | yes | sandboxed WASM plugins: `--plugin PATH`, your config's `plugins`, `rich plugin install` | wasmi (no imports, fuel and memory limits) | in the wheel |
+| `dylib-plugins` | no | native plugins, which run their own code with your permissions | libloading | |
+| `serve` | no | `rich serve -- PROGRAM`: a program in a browser tab | rs-rich-web (0.x) | experimental command; never in the wheel |
+| `lumis` | no | `--highlighter lumis` | rs-rich-lumis (0.x) and its grammars (a much larger binary); **Rust 1.91** | experimental flag; the wheel's `lumis` build |
+| `mmdc` | no | `--mermaid-backend mmdc` (the default stays `text`) | Mermaid's CLI at run time: Node and headless Chromium, installed separately | the wheel's `mmdc` build |
+| `avif` | no | AVIF pictures (implies `art`) | **libdav1d**, a system library (`apt install libdav1d-dev`, `brew install dav1d`) | |
+| `arrow` | no | `rich schema` reading Arrow IPC files | rs-rich-data's Arrow adapter (the Arrow array and IPC crates) | |
+| `syntax-cache` | no | nothing new: a caching syntect highlighter for repetitive source | nothing | performance only (DIVERGENCES §23) |
+| `onig` | no | nothing new: syntect's Oniguruma engine, 2–4× faster highlighting, the same output | **a C compiler** (Oniguruma is built from source) | performance only |
+
+`--all-features` is not an install option: `avif` needs libdav1d and `lumis`
+needs Rust 1.91. The rs-rich-ext features rs-rich-cli turns on for itself
+(`data`, `deps`, `yaml`, `toml`, `xml`, `jsonpath`, `serde`, `testing`, `qa`,
+`local-socket`) are internal: they are not rs-rich-cli features and carry no
+promise. `rich dot`, `rich deps`, `rich schema`, `rich chart`, `rich profile`
+and `--csv` are in every build (rs-rich-diagram and rs-rich-data, both 0.x,
+always linked). `rich doctor` lists every feature and whether this build has
+it.
+
+```bash
+cargo install rs-rich-cli --no-default-features   # installs `rich`; no network or image decoders
+cargo install rs-rich-cli --features serve,arrow  # the defaults, and two more
+```
 
 ## Where to go next
 

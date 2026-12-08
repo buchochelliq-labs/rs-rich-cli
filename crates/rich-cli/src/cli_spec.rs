@@ -2044,13 +2044,95 @@ pub(crate) fn spec() -> CommandSpec {
     )
 }
 
+/// Where a command or option comes from (#963 item 16): what mirrors
+/// rich-cli 1.8.1 and what is this port's own, the boundary
+/// `docs/PORTING.md`'s CLI section writes down. Shown beside #964's
+/// stable/experimental mark when that lands; until then only its test reads
+/// it.
+#[cfg_attr(not(test), allow(dead_code))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Origin {
+    /// One of rich-cli 1.8.1's options (its meaning may differ, as
+    /// DIVERGENCES records).
+    Upstream,
+    /// This port's own.
+    Ours,
+}
+
+/// rich-cli 1.8.1's options, by long name: its `--help`, read from its
+/// `rich_cli/__main__.py`. rich-cli has no subcommands.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) const UPSTREAM_OPTIONS: &[&str] = &[
+    "print",
+    "rule",
+    "json",
+    "markdown",
+    "rst",
+    "csv",
+    "ipynb",
+    "syntax",
+    "inspect",
+    "head",
+    "tail",
+    "emoji",
+    "left",
+    "right",
+    "center",
+    "text-left",
+    "text-right",
+    "text-center",
+    "text-full",
+    "soft",
+    "expand",
+    "width",
+    "max-width",
+    "style",
+    "rule-style",
+    "rule-char",
+    "padding",
+    "panel",
+    "panel-style",
+    "theme",
+    "line-numbers",
+    "guides",
+    "lexer",
+    "hyperlinks",
+    "no-wrap",
+    "title",
+    "caption",
+    "force-terminal",
+    "export-html",
+    "export-svg",
+    "pager",
+    "version",
+];
+
+/// Where the root option with long name `long` comes from.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn option_origin(long: &str) -> Origin {
+    if UPSTREAM_OPTIONS.contains(&long) {
+        Origin::Upstream
+    } else {
+        Origin::Ours
+    }
+}
+
+/// Where a subcommand comes from: rich-cli 1.8.1 has none, so every one is
+/// this port's (the render-mode words are aliases of upstream's flags).
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn command_origin(_name: &str) -> Origin {
+    Origin::Ours
+}
+
 /// How long an environment variable's name, meaning and accepted values
 /// hold (#963 item 6).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum EnvStatus {
     /// Held for every 1.x: values may be added, none removed or changed.
     Promised,
-    /// Reaches a 0.x crate, so it may change in a minor.
+    /// Reaches a 0.x crate, so it may change in a minor. No variable does
+    /// today.
+    #[allow(dead_code)]
     Experimental,
     /// The binary's own plumbing, under the reserved `RS_RICH_INTERNAL_`
     /// prefix: it may change in any release.
@@ -2186,6 +2268,10 @@ pub(crate) const ENVIRONMENT: &[EnvVar] = &[
          announced on every run)",
     ),
     env(
+        &["SSL_CERT_FILE", "SSL_CERT_DIR"],
+        "on Linux, the system certificate store HTTPS (rich URL, rich plugin) trusts first",
+    ),
+    env(
         &["RICH_SHELL_COMMAND"],
         "rich shell status's command line, when --command is not given (its shell hooks \
          set it)",
@@ -2218,7 +2304,7 @@ pub(crate) const ENVIRONMENT: &[EnvVar] = &[
 fn environment_section() -> String {
     let mut lines = vec![
         "Each variable's name, meaning and accepted values hold for every 1.x (values may be \
-         added) unless marked experimental or internal."
+         added) unless marked experimental or internal.\n"
             .to_string(),
     ];
     for var in ENVIRONMENT {
@@ -2741,6 +2827,33 @@ mod tests {
                     "{name}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn every_upstream_option_is_one_of_ours_marked_upstream() {
+        let spec = super::spec();
+        let longs: Vec<String> = super::root_args()
+            .into_iter()
+            .filter_map(|arg| arg.long)
+            .collect();
+        // rich-cli 1.8.1's 41 options and `--version` (its `--help` aside).
+        assert_eq!(super::UPSTREAM_OPTIONS.len(), 42);
+        for name in super::UPSTREAM_OPTIONS {
+            assert!(
+                longs.iter().any(|long| long == name) || *name == "version",
+                "rich-cli's --{name} is not a root option"
+            );
+            assert_eq!(super::option_origin(name), super::Origin::Upstream);
+        }
+        let ours = longs
+            .iter()
+            .filter(|long| super::option_origin(long) == super::Origin::Ours)
+            .count();
+        assert!(ours > 50, "{ours} options of our own");
+        assert_eq!(super::option_origin("batch"), super::Origin::Ours);
+        for command in &spec.subcommands {
+            assert_eq!(super::command_origin(&command.name), super::Origin::Ours);
         }
     }
 }
