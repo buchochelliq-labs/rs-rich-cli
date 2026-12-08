@@ -418,6 +418,9 @@ fn every_row_of_the_exit_code_table() {
         (&["spin", "--", "sh", "-c", "exit 7"], 7, "command"),
         // A child's 1 to 5 are its own, not the CLI's classes.
         (&["spin", "--", "sh", "-c", "exit 2"], 2, "command"),
+        // A `--help` after the program is the program's: the run still
+        // ends with rich's envelope.
+        (&["spin", "sh", "-c", "exit 7", "--help"], 7, "command"),
         (&["capture", "--", "sh", "-c", "exit 7"], 7, "command"),
         (
             &["capture", "--", "sh", "-c", "kill -TERM $$"],

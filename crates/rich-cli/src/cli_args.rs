@@ -223,10 +223,44 @@ pub(crate) fn experimental(args: &[String], command: &str) -> bool {
             .any(|pair| pair == ["--highlighter", "lumis"])
 }
 
+/// How many of `args` are rich's own: up to a bare `--`, or up to the
+/// program `rich spin COMMAND …` runs, whose arguments are its own (as the
+/// tokenizer and `spin`'s parser read them).
+fn rich_part(args: &[String]) -> usize {
+    let spec = cli_spec::spec();
+    let top = crate::subcommand_word(args)
+        .and_then(|word| spec.find_subcommand(word))
+        .map(|command| command.name.clone())
+        .unwrap_or_default();
+    let program_after = PROGRAM_COMMANDS.contains(&top.as_str());
+    let known = switches(&spec, &top);
+    let mut positionals = 0usize;
+    let mut i = 0;
+    while i < args.len() {
+        let arg = &args[i];
+        if arg == "--" {
+            return i;
+        }
+        if !arg.starts_with('-') || arg == "-" {
+            positionals += 1;
+            if program_after && positionals > 1 {
+                return i;
+            }
+        } else if !arg.contains('=')
+            && (known.get(arg).copied().unwrap_or(false)
+                || crate::VALUE_OPTIONS.contains(&arg.as_str()))
+        {
+            i += 1;
+        }
+        i += 1;
+    }
+    args.len()
+}
+
 /// Whether the command line only asks for help or the version, which print
 /// their text and no envelope.
 pub(crate) fn informational(args: &[String], command: &str) -> bool {
-    let options = || args.iter().take_while(|arg| *arg != "--");
+    let options = || args[..rich_part(args)].iter();
     // `-h` is `--head` for the render commands, as in rich-cli.
     let short_help = matches!(
         command.split(' ').next().unwrap_or_default(),
@@ -245,6 +279,26 @@ mod tests {
 
     fn split(args: &[&str]) -> Result<Vec<String>, String> {
         tokenize(words(args)).map(|tokens| tokens.args)
+    }
+
+    #[test]
+    fn help_after_spins_program_is_the_programs() {
+        let informational = |args: &[&str]| {
+            let args = words(args);
+            informational(&args, &command_path(&args))
+        };
+        assert!(informational(&["spin", "--help"]));
+        assert!(informational(&["--report", "json", "spin", "-h"]));
+        assert!(!informational(&["spin", "sh", "-c", "exit 7", "--help"]));
+        assert!(!informational(&[
+            "--report",
+            "json",
+            "spin",
+            "true",
+            "--version"
+        ]));
+        assert!(!informational(&["spin", "--", "prog", "--help"]));
+        assert!(informational(&["--help"]));
     }
 
     #[test]
