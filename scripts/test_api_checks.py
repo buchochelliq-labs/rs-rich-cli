@@ -224,6 +224,29 @@ class PythonApiDiffTests(unittest.TestCase):
         self.assertEqual(changed, ["_native:f"])
         self.assertEqual(breaks, ["_native:f"])
 
+    def test_calls_that_stop_working_are_changes(self):
+        # Each pair: an old and a new stub of a stable `f`, and whether
+        # every old call still works and binds the same way.
+        cases = [
+            ("a", "a, b", False),                 # a new required parameter
+            ("a, b", "b, a", False),              # reordered positionals
+            ("a, b=1", "a, b", False),            # optional becomes required
+            ("a, *, b", "a, b", True),            # keyword-only may become positional
+            ("a, b", "a, *, b", False),           # ... not the reverse
+            ("a", "a, b=1", True),                # a new optional positional
+            ("a", "a, *, b", False),              # a new required keyword-only
+            ("a, *args", "a, b=1, *args", False),  # binds a call's extra argument
+            ("a, **kw", "a", False),              # **kwargs dropped
+            ("a, b", "a, b=1", True),             # required becomes optional
+        ]
+        for before, after, ok in cases:
+            with self.subTest(before=before, after=after):
+                old = self.tree("1.0.0", f"def f({before}) -> None: ...\n", {"console": ["f"]})
+                new = self.tree("1.1.0", f"def f({after}) -> None: ...\n", {"console": ["f"]})
+                _, _, changed, breaks = python_api_diff.compare(old, new)
+                self.assertEqual(changed, [] if ok else ["_native:f"])
+                self.assertEqual(breaks, changed)
+
     def test_provisional_and_private_names_may_go_in_a_minor(self):
         old = self.tree("1.0.0", "class Rows: ...\ndef serve() -> None: ...\ndef TuiThing() -> None: ...\n",
                         {"data": ["Rows"], "tui": ["serve"]})

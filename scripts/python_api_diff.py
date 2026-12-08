@@ -177,6 +177,52 @@ def is_stable(key: str, table: dict[str, tuple[str, ...] | None], exports: dict[
     return True
 
 
+def split(params: tuple[str, ...]) -> tuple[list[tuple[str, bool]], dict[str, bool], bool, bool]:
+    """(positional [(name, optional)], keyword-only {name: optional},
+    has *args, has **kwargs) of a `parameters()` tuple."""
+    positional: list[tuple[str, bool]] = []
+    keyword: dict[str, bool] = {}
+    star = double = keyword_only = False
+    for param in params:
+        if param.startswith("**"):
+            double = True
+        elif param.startswith("*"):
+            star = param != "*"
+            keyword_only = True
+        elif keyword_only:
+            keyword[param.rstrip("=")] = param.endswith("=")
+        else:
+            positional.append((param.rstrip("="), param.endswith("=")))
+    return positional, keyword, star, double
+
+
+def compatible(old: tuple[str, ...], new: tuple[str, ...]) -> bool:
+    """Whether every call valid against `old` is still valid against `new`
+    and binds the same way: the old positional parameters stay first, in
+    order; nothing optional becomes required; a new parameter is optional;
+    a keyword-only one may become positional (after the old ones), not the
+    reverse; `*args` and `**kwargs` stay, and nothing new goes before an
+    old `*args`."""
+    old_pos, old_kw, old_star, old_double = split(old)
+    new_pos, new_kw, new_star, new_double = split(new)
+    if (old_star and not new_star) or (old_double and not new_double):
+        return False
+    if [name for name, _ in new_pos[: len(old_pos)]] != [name for name, _ in old_pos]:
+        return False
+    if any(old_opt and not new_opt for (_, old_opt), (_, new_opt) in zip(old_pos, new_pos)):
+        return False
+    extra = dict(new_pos[len(old_pos):])
+    if old_star and extra:
+        return False
+    if any(not optional and name not in old_kw for name, optional in extra.items()):
+        return False
+    for name, old_opt in old_kw.items():
+        new_opt = new_kw.get(name, extra.get(name))
+        if new_opt is None or (old_opt and not new_opt):
+            return False
+    return all(optional or name in old_kw for name, optional in new_kw.items())
+
+
 def compare(old_files, new_files):
     """(added, removed, changed, breaks) between two trees."""
     old, new = snapshot(old_files), snapshot(new_files)
@@ -190,7 +236,7 @@ def compare(old_files, new_files):
     removed = sorted(set(old) - set(new))
     changed = sorted(
         key for key in set(old) & set(new)
-        if old[key] is not None and new[key] is not None and not set(old[key]) <= set(new[key])
+        if old[key] is not None and new[key] is not None and not compatible(old[key], new[key])
     )
     breaks = [key for key in removed + changed if is_stable(key, table, exports)]
     return added, removed, changed, breaks
