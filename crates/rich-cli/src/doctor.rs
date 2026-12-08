@@ -21,27 +21,16 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
         }
         return ExitCode::SUCCESS;
     }
-    // Consume values before interpreting report flags, even option-looking values.
-    let mut json = false;
-    let mut iter = args.iter();
-    while let Some(arg) = iter.next() {
-        if arg == "--" {
-            break;
-        }
-        if VALUE_OPTIONS.contains(&arg.as_str()) {
-            let value = iter.next();
-            if arg == "--report" {
-                json = value.map(String::as_str) == Some("json");
-            }
-        }
-    }
+    // `--report json` or its alias `--machine-json`: the diagnostic document
+    // on stdout, and the envelope on stderr, as every command's.
+    let json = wants_json_report(args);
     match report(args) {
         Ok((report, capabilities, no_color)) => {
             // Written as one piece, and a closed pipe (`rich doctor | head`)
             // is not a panic.
             let mut text = String::new();
             if json {
-                text.push_str(&serde_json::to_string_pretty(&report).expect("diagnostic JSON"));
+                text.push_str(&crate::report::to_json_pretty(&report));
                 text.push('\n');
             } else {
                 let lines = [
@@ -205,15 +194,16 @@ fn report(args: &[String]) -> Result<(serde_json::Value, Report, bool), String> 
                 image_mode = format!("{parsed:?}").to_lowercase();
             }
             "--report" => {
-                if iter.next().map(String::as_str) != Some("json") {
-                    return Err("--report requires json".into());
+                if !matches!(iter.next().map(String::as_str), Some("json" | "human")) {
+                    return Err("--report requires one of: human, json".into());
                 }
             }
+            "--machine-json" => {}
             "--no-config" | "--no-color" | "--color" | "--pager" | "--no-pager"
             | "--auto-pager" | "--no-auto-pager" => inspect_args.push(arg.clone()),
             _ => {
                 return Err(format!(
-                    "unexpected argument {arg:?}; use doctor [--report json] [--config PATH] [--profile NAME] [--highlighter NAME] [--code-theme NAME] [--no-config] [--no-color]"
+                    "unexpected argument {arg:?}; use doctor [--report json|--machine-json] [--config PATH] [--profile NAME] [--highlighter NAME] [--code-theme NAME] [--no-config] [--no-color]"
                 ));
             }
         }

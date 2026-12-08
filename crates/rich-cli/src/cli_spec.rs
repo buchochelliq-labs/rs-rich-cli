@@ -972,7 +972,7 @@ fn mode_options() -> Vec<ArgSpec> {
             "NAME",
             MODE_OPTIONS,
             "The code highlighter for source, Markdown code, view and diff: syntect (the \
-             default), or lumis in a build with the lumis feature",
+             default), or lumis (experimental) in a build with the lumis feature",
         )
         .config_key("highlighter"),
         option(
@@ -1895,7 +1895,7 @@ pub(crate) fn spec() -> CommandSpec {
             .usage("schema [OPTIONS] SCHEMA [NEW_SCHEMA]")
             .arg(ArgSpec::positional("schema").value(ValueHint::Path).help(
                 "A JSON Schema, SQL DDL (.sql, .ddl, or text starting with CREATE) or \
-                         Arrow IPC file (.arrow, .feather, .arrows, .ipc; the `arrow` feature), \
+                         Arrow IPC file (experimental: .arrow, .feather, .arrows, .ipc; the `arrow` feature), \
                          an http(s) URL, or `-` for stdin",
             ))
             .arg(
@@ -1957,7 +1957,7 @@ pub(crate) fn spec() -> CommandSpec {
     {
         spec = spec.subcommand(super::serve::command());
     }
-    spec.subcommand(
+    let spec = spec.subcommand(
         CommandSpec::new("record")
             .about(
                 "Run tapes (scripted terminal sessions: type, press and hold keys, wait for \
@@ -1994,7 +1994,9 @@ pub(crate) fn spec() -> CommandSpec {
         CommandSpec::new("plugins")
             .about(
                 "List the plugins this build has — built in, linked, and any --plugin PATH \
-                 loads — with their source, version, ABI and capabilities",
+                 loads — with their source, version, ABI and capabilities; --report json writes \
+                 them as JSON to stdout (`rich plugin list` puts its list in the report's \
+                 result instead)",
             )
             .usage(
                 "plugins [list | info NAME] [--plugin PATH]... [--report json] [--config PATH] \
@@ -2031,25 +2033,32 @@ pub(crate) fn spec() -> CommandSpec {
          paging, hyperlinks and export options require a resource or render mode.",
     )
     .section(
-        "Exit codes",
-        "- 0: success\n\
-         - 1: cancelled, or answered no (choose, filter, input, confirm, write, file, color, \
-           asset, date, plugin install and update)\n\
-         - 2: usage/config error\n\
-         - 3: input/read/write error\n\
-         - 4: parse/render data error\n\
-         - 5: threshold/gate failure\n\
-         - 130: interrupted with Ctrl+C (choose, filter, input, confirm, pager, write, file, \
-           color, asset, date)",
+        "Marks",
+        "- (experimental): outside the 1.0 promise; its flags, exit codes and report may \
+           change in any minor release (a report says `\"experimental\": true`)\n\
+         - (rich-cli): one of rich-cli 1.8.1's options; every command and every other option \
+           is this port's own",
     )
+    .section(
+        "Exit codes",
+        "- 0: success (a reader closing the pipe early too)\n\
+         - 1: cancelled, or answered no\n\
+         - 2: usage or config error\n\
+         - 3: input: cannot read or write\n\
+         - 4: data: malformed, cannot be rendered, or failed verification\n\
+         - 5: a check found a failure (threshold, policy, audit, --check)\n\
+         - 126, 127 and the command's own: spin and capture\n\
+         - 130: interrupted with Ctrl+C\n\n\
+         The contract (exit codes, the --report json envelope, streams, flags, precedence): \
+         https://buchochelliq-labs.github.io/rs-rich-cli/cli-contract/",
+    );
+    mark(spec)
 }
 
 /// Where a command or option comes from (#963 item 16): what mirrors
 /// rich-cli 1.8.1 and what is this port's own, the boundary
-/// `docs/PORTING.md`'s CLI section writes down. Shown beside #964's
-/// stable/experimental mark when that lands; until then only its test reads
-/// it.
-#[cfg_attr(not(test), allow(dead_code))]
+/// `docs/PORTING.md`'s CLI section writes down. `--help` and the reference
+/// show it as [`UPSTREAM_LABEL`] on rich-cli's options.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Origin {
     /// One of rich-cli 1.8.1's options (its meaning may differ, as
@@ -2061,7 +2070,6 @@ pub(crate) enum Origin {
 
 /// rich-cli 1.8.1's options, by long name: its `--help`, read from its
 /// `rich_cli/__main__.py`. rich-cli has no subcommands.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) const UPSTREAM_OPTIONS: &[&str] = &[
     "print",
     "rule",
@@ -2108,7 +2116,6 @@ pub(crate) const UPSTREAM_OPTIONS: &[&str] = &[
 ];
 
 /// Where the root option with long name `long` comes from.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn option_origin(long: &str) -> Origin {
     if UPSTREAM_OPTIONS.contains(&long) {
         Origin::Upstream
@@ -2122,6 +2129,98 @@ pub(crate) fn option_origin(long: &str) -> Origin {
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn command_origin(_name: &str) -> Origin {
     Origin::Ours
+}
+
+/// The label at the start of an experimental command's or option's help
+/// (#964 item 2): outside the 1.0 promise, so its flags, exit codes and
+/// report may change in a minor release. No namespace and no gate: a
+/// promotion is only this label going.
+pub(crate) const EXPERIMENTAL_LABEL: &str = "(experimental)";
+
+/// The label at the start of the help of rich-cli 1.8.1's options
+/// ([`Origin::Upstream`]).
+pub(crate) const UPSTREAM_LABEL: &str = "(rich-cli)";
+
+/// The experimental commands (#964 item 1): `mermaid` (rs-rich-mermaid),
+/// `dot` (rs-rich-diagram), `profile` (rs-rich-data) and `serve`
+/// (rs-rich-web). Reports of them say `"experimental": true`.
+pub(crate) const EXPERIMENTAL_COMMANDS: &[&str] = &["mermaid", "dot", "profile", "serve"];
+
+/// The experimental options, as `(command, long name)` (`""` for any
+/// command): `deps --graph` and `schema --er` (rs-rich-diagram) and
+/// `--infer` (rs-rich-data). `--highlighter lumis` and an Arrow schema are
+/// experimental values, marked in their option's help.
+pub(crate) const EXPERIMENTAL_OPTIONS: &[(&str, &str)] =
+    &[("deps", "graph"), ("schema", "er"), ("", "infer")];
+
+/// Deprecated long options, `(old, new)` without dashes (#964 item 11): the
+/// old spelling still works, as the new one, with a warning (`--old is
+/// deprecated; use --new (removed in 2.0)`), for at least one minor release
+/// and until the next major. `--help` leaves the old spelling out; the
+/// reference lists it. None today.
+pub(crate) const DEPRECATED: &[(&str, &str)] = &[];
+
+/// Put [`EXPERIMENTAL_LABEL`] and [`UPSTREAM_LABEL`] at the start of the
+/// help of what they mark, for `--help`, completions and the reference
+/// alike.
+fn mark(mut spec: CommandSpec) -> CommandSpec {
+    fn label(text: &mut String, label: &str) {
+        if !text.starts_with(label) {
+            *text = format!("{label} {text}");
+        }
+    }
+    let experimental = |command: &str, long: &str| {
+        EXPERIMENTAL_OPTIONS
+            .iter()
+            .any(|(scope, option)| *option == long && (scope.is_empty() || *scope == command))
+    };
+    // The root's rich-cli options, by their help before marking: a
+    // command's copy of one (`rich markdown --help`) is marked too.
+    let mut upstream = std::collections::BTreeMap::new();
+    for arg in &mut spec.args {
+        let Some(long) = arg.long.clone() else {
+            continue;
+        };
+        if option_origin(&long) == Origin::Upstream {
+            upstream.insert(long.clone(), arg.help.clone());
+            label(&mut arg.help, UPSTREAM_LABEL);
+        }
+        if EXPERIMENTAL_OPTIONS
+            .iter()
+            .any(|(_, option)| *option == long)
+        {
+            label(&mut arg.help, EXPERIMENTAL_LABEL);
+        }
+    }
+    for command in &mut spec.subcommands {
+        if EXPERIMENTAL_COMMANDS.contains(&command.name.as_str()) {
+            label(&mut command.about, EXPERIMENTAL_LABEL);
+        }
+        for arg in &mut command.args {
+            let Some(long) = arg.long.clone() else {
+                continue;
+            };
+            if upstream.get(&long) == Some(&arg.help) {
+                label(&mut arg.help, UPSTREAM_LABEL);
+            }
+            if experimental(&command.name, &long) {
+                label(&mut arg.help, EXPERIMENTAL_LABEL);
+            }
+        }
+    }
+    spec
+}
+
+/// The reference's list of deprecated spellings, when there are any:
+/// `--help` leaves them out.
+pub(crate) fn deprecated_section() -> Option<String> {
+    (!DEPRECATED.is_empty()).then(|| {
+        DEPRECATED
+            .iter()
+            .map(|(old, new)| format!("- `--{old}`: use `--{new}` (removed in 2.0)"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    })
 }
 
 /// How long an environment variable's name, meaning and accepted values
@@ -2748,10 +2847,91 @@ mod tests {
             "[config: watch_interval]",
             "[env: NO_COLOR]",
             "RICH_SIXEL",
-            "5: threshold/gate failure",
+            "5: a check found a failure",
+            "cli-contract",
+            "(experimental):",
             "a capability demo is shown",
         ] {
             assert!(flat.contains(phrase), "missing {phrase:?}:\n{out}");
+        }
+    }
+
+    /// #964 item 13: every row of the experimental set is labelled, and
+    /// nothing else is; rich-cli's options carry their origin.
+    #[test]
+    fn the_experimental_set_and_upstream_options_are_labelled() {
+        let spec = spec();
+        let labelled = |text: &str| text.starts_with(EXPERIMENTAL_LABEL);
+        for command in &spec.subcommands {
+            let expected = EXPERIMENTAL_COMMANDS.contains(&command.name.as_str());
+            assert_eq!(labelled(&command.about), expected, "{}", command.name);
+        }
+        for name in EXPERIMENTAL_COMMANDS {
+            if *name == "serve" && !cfg!(feature = "serve") {
+                continue;
+            }
+            assert!(spec.find_subcommand(name).is_some(), "{name}");
+        }
+        for (scope, long) in EXPERIMENTAL_OPTIONS {
+            let root = spec
+                .args
+                .iter()
+                .find(|arg| arg.long.as_deref() == Some(*long))
+                .unwrap_or_else(|| panic!("no --{long}"));
+            assert!(labelled(&root.help), "--{long}");
+            if !scope.is_empty() {
+                let command = spec.find_subcommand(scope).unwrap();
+                let own = command
+                    .args
+                    .iter()
+                    .find(|arg| arg.long.as_deref() == Some(*long))
+                    .unwrap_or_else(|| panic!("{scope} --{long}"));
+                assert!(labelled(&own.help), "{scope} --{long}");
+            }
+        }
+        // Only those: no other root option is labelled experimental.
+        for arg in &spec.args {
+            let long = arg.long.as_deref().unwrap_or_default();
+            let expected = EXPERIMENTAL_OPTIONS.iter().any(|(_, o)| *o == long);
+            assert_eq!(
+                arg.help.starts_with(EXPERIMENTAL_LABEL),
+                expected,
+                "--{long}"
+            );
+        }
+        let highlighter = spec
+            .args
+            .iter()
+            .find(|arg| arg.long.as_deref() == Some("highlighter"))
+            .unwrap();
+        assert!(highlighter.help.contains("lumis (experimental)"));
+        for arg in &spec.args {
+            let Some(long) = arg.long.as_deref() else {
+                continue;
+            };
+            assert_eq!(
+                arg.help.starts_with(UPSTREAM_LABEL),
+                option_origin(long) == Origin::Upstream,
+                "--{long}"
+            );
+        }
+        // The contract page lists the same set.
+        let page = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/cli-contract.md"),
+        )
+        .unwrap();
+        for name in EXPERIMENTAL_COMMANDS {
+            assert!(
+                page.contains(&format!("`rich {name}`")),
+                "{name} not on the page"
+            );
+        }
+        for (scope, long) in EXPERIMENTAL_OPTIONS {
+            let spelled = match scope {
+                &"" => format!("`--{long}`"),
+                scope => format!("`rich {scope} --{long}`"),
+            };
+            assert!(page.contains(&spelled), "{spelled} not on the page");
         }
     }
 

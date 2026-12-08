@@ -5,6 +5,7 @@ use super::*;
 
 use std::path::{Path, PathBuf};
 
+use crate::report::Level::{Note, Warning};
 use rich_record::record as recorder;
 use rich_record::render::Fonts;
 use rich_record::{Formats, Options, Problem, Provenance, Tape, WriteOptions, tape};
@@ -137,7 +138,11 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
             "--window-frame" => parsed.window_frame = Some(parse_switch(name, &value()?)?),
             "--key-overlay" => parsed.key_overlay = Some(parse_switch(name, &value()?)?),
             "--caption" => parsed.caption = Some(value()?),
-            "--no-color" | "--no-config" => {}
+            "--no-color" | "--no-config" | "--machine-json" => {}
+            // Read by `wants_json_report`, as every command's.
+            "--report" => {
+                ReportFormat::Human.apply_option(name, Some(&value()?))?;
+            }
             other => return Err(format!("unknown option {other} for `rich record`")),
         }
     }
@@ -272,6 +277,7 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
         }
     }
     let mut failures = 0;
+    let mut mismatches = 0;
     // Every tape read and parsed first, and the programs they need reported
     // before any runs, each once.
     let mut tapes = Vec::with_capacity(args.tapes.len());
@@ -301,7 +307,7 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
                 if !matches!(requirement.availability, recorder::Availability::Found)
                     && warned.insert(line.clone())
                 {
-                    eprintln!("warning: {line}");
+                    crate::report::line(Warning, format!("warning: {line}"), line.clone());
                 }
             }
         }
@@ -311,13 +317,17 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
     for (path, source, parsed) in tapes {
         let stem = stem(path);
         let shown = path.display();
-        eprintln!("{shown}");
+        crate::report::line(Note, &shown, shown.to_string());
         // A tape that does not parse fails, as one that does not run does;
         // the others still run.
         let parsed: Tape = match parsed {
             Ok(parsed) => parsed,
             Err(error) => {
-                eprintln!("  FAILED: {error}");
+                crate::report::line(
+                    Warning,
+                    format!("  FAILED: {error}"),
+                    format!("{shown}: {error}"),
+                );
                 failures += 1;
                 continue;
             }
@@ -325,34 +335,59 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
         if let Some(warning) =
             no_shared_format(parsed.outputs.as_deref().unwrap_or_default(), args.formats)
         {
-            eprintln!("  warning: {warning}");
+            crate::report::line(
+                Warning,
+                format!("  warning: {warning}"),
+                format!("{shown}: {warning}"),
+            );
         }
         let recording = match recorder::record(&parsed, &stem, &options) {
             Ok(recording) => recording,
             Err(error) => {
-                eprintln!("  FAILED: {error}");
+                crate::report::line(
+                    Warning,
+                    format!("  FAILED: {error}"),
+                    format!("{shown}: {error}"),
+                );
                 failures += 1;
                 continue;
             }
         };
         for warning in &recording.warnings {
-            eprintln!("  warning: {warning}");
+            crate::report::line(
+                Warning,
+                format!("  warning: {warning}"),
+                format!("{shown}: {warning}"),
+            );
         }
         let dir = args.output.join(&stem);
         if args.check {
             let problems = recorder::check(&recording, &dir);
             for (name, _) in &recording.shots {
-                eprintln!("  {name}: {}", status(&problems, name));
+                let status = status(&problems, name);
+                crate::report::line(
+                    Note,
+                    format!("  {name}: {status}"),
+                    format!("{stem}/{name}: {status}"),
+                );
             }
             for problem in &problems {
                 if let Problem::Orphaned { name } = problem {
-                    eprintln!("  {name}: ORPHANED");
+                    crate::report::line(
+                        Note,
+                        format!("  {name}: ORPHANED"),
+                        format!("{stem}/{name}: ORPHANED"),
+                    );
                 }
             }
             for problem in &problems {
-                eprintln!("{stem}: {problem}");
+                crate::report::line(
+                    Warning,
+                    format!("{stem}: {problem}"),
+                    format!("{stem}: {problem}"),
+                );
             }
-            failures += problems.len();
+            mismatches += problems.len();
             continue;
         }
         let mut look = recording.look.clone();
@@ -374,11 +409,16 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
         match recorder::write(&recording, &dir, &options) {
             Ok(written) => {
                 for file in &written.paths {
-                    eprintln!("  {}", file.display());
+                    crate::report::line(
+                        Note,
+                        format!("  {}", file.display()),
+                        file.display().to_string(),
+                    );
                 }
                 for skipped in &written.skipped {
                     let file = skipped.path.strip_prefix(&dir).unwrap_or(&skipped.path);
-                    eprintln!("  {}: skipped {}", skipped.reason, file.display());
+                    let line = format!("{}: skipped {}", skipped.reason, file.display());
+                    crate::report::line(Note, format!("  {line}"), line);
                 }
             }
             Err(error) => {
@@ -394,8 +434,21 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
         return emit_error(
             json,
             ExitClass::Data,
-            &format!("{failures} tape problem(s)"),
+            &format!("{} tape problem(s)", failures + mismatches),
         );
+    }
+    // `--check` found screenshots that differ: a check's failure, exit 5
+    // (#964 item 5a), with `error.kind` "mismatch".
+    if mismatches > 0 {
+        return crate::emit_failure(
+            json,
+            ExitClass::Gate,
+            Some("mismatch"),
+            &format!("{mismatches} screenshot problem(s)"),
+        );
+    }
+    if json {
+        emit_success_report(ReportFormat::Json);
     }
     ExitCode::SUCCESS
 }

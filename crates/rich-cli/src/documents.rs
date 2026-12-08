@@ -112,8 +112,8 @@ pub(crate) fn render(
     let rendered = DocumentRegistry::with_builtins()
         .render(content, id, &options)
         .expect("a built-in format");
-    let quiet = cli.report_format == super::ReportFormat::Json || super::watch::capturing();
-    if !quiet {
+    // With `--report json` the warnings are the report's notices.
+    if !super::watch::capturing() {
         let name = cli
             .resource
             .as_deref()
@@ -139,15 +139,15 @@ fn warn(name: &str, diagnostics: &[rich_ext::document::Diagnostic]) {
             Some(line) => format!("{name}:{line}"),
             None => name.to_string(),
         };
-        let message = format!("rich: warning: {location}: {}", diagnostic.message);
-        eprintln!("{}", controls::shown(&message));
+        let message = format!("{location}: {}", diagnostic.message);
+        crate::report::warn(controls::shown(&message));
     }
     if warnings.len() > MAX_WARNINGS {
-        eprintln!(
-            "rich: warning: {}: {} more warnings",
+        crate::report::warn(format!(
+            "{}: {} more warnings",
             controls::shown(name),
             warnings.len() - MAX_WARNINGS
-        );
+        ));
     }
 }
 

@@ -483,8 +483,8 @@ header is noted rather than refused.
 how many common values are shown (5). `--report json` writes the profile
 itself to stdout (`rows`, `sample`, `sampled`, and per column `type`,
 `nulls`, `null_rate`, `distinct`, the statistics and the `distribution`),
-as `doctor --report json` writes its diagnostics; a failure is the usual
-error envelope on stderr. A column `--columns` names that is not there is a
+as `doctor --report json` writes its diagnostics, with the envelope on
+stderr (`"experimental": true`: `rich profile` is experimental). A column `--columns` names that is not there is a
 data error (exit 4).
 
 `--style-rule` and `--rules` style the table of columns
@@ -1831,22 +1831,18 @@ can be separated:
 rich --csv data.csv > table.txt 2> errors.txt
 ```
 
-Exit codes are stable by failure class:
+Exit codes are stable by failure class, and written down with the rest of
+the command line's promise in [the CLI contract](cli-contract.md#exit-codes):
+`0` success, `1` cancelled or answered no, `2` usage, `3` input, `4` data, `5`
+a check that found a failure (`--diff --threshold`, `rich deps --audit`,
+`--policy` and `--baseline`, `rich record --check`, `rich plugin verify`),
+`130` interrupted with Ctrl+C.
 
-| Code | Meaning |
-|---|---|
-| `0` | Success. With `--diff --threshold`, the change is within the threshold. |
-| `1` | Cancelled, or answered no: the interactive commands, and `rich plugin install` or `update` declined. |
-| `2` | Usage/config error, such as an invalid flag or unsupported combination. |
-| `3` | Input/read/write error, such as a missing file or failed output write. |
-| `4` | Parse/render data error, such as malformed JSON or JSONL. |
-| `5` | Threshold/gate failure, such as `--diff --threshold` exceeded, a vulnerability in `rich deps --audit FILE`, a regression in `rich deps --baseline FILE` or a violation of `rich deps --policy FILE`. |
-| `130` | Batch interrupted with Ctrl+C. Started workers are stopped and reaped. |
-
-`rich capture -- CMD` is the exception: once its output is shown and exported
-it exits with the command's own status, or 128 + the signal number if a signal
-killed it, as `time` and `env` do. With `--report json` that failure's envelope
-has `"code": "command"` and the command's `status` and `signal` in `result`.
+`rich capture -- CMD` and `rich spin -- CMD` are the exception: they exit with
+the command's own status, or 128 + the signal number if a signal killed it, as
+`time` and `env` do (and `rich spin` exits 126 or 127 when the command cannot
+be run). With `--report json` that failure's envelope has `"code": "command"`;
+`capture`'s has the command's `status` and `signal` in `result`.
 
 Check them:
 
@@ -1858,25 +1854,36 @@ else
 fi
 ```
 
-For automation, `--report json` emits a result/error envelope on stderr while
-leaving stdout for rendered content:
+Name a file as `./FILE`, or after `--`, in a script: a later release that adds
+a command named like the file would otherwise run the command.
+
+For automation, `--report json` (or `--machine-json`) writes exactly one
+result/error envelope to stderr on every exit, while leaving stdout for
+rendered content:
 
 ```bash { .rich-playground data-kind="cli" }
 rich --report json jsonl events.ndjson > rendered.txt 2> report.json
 ```
 
-Successful reports include `ok`, `code`, `exit_code` and a `result` object.
-Failures include the same status fields plus `message` and an `error` object.
-The top-level `message` is retained for simple shell consumers; structured
-consumers can read `error.message`. Informational exits such as `--help` and
-`--version` print their normal text and do not emit a report envelope.
+Every report has `schema_version`, `ok`, `code`, `exit_code`, `command` and a
+`result` object. Failures add `message` and an `error` object (`error.kind`
+says why, where the command knows). Warnings and notes are in `notices`
+instead of on stderr, and an experimental command's report says
+`"experimental": true`. The top-level `message` is retained for simple shell
+consumers; structured consumers can read `error.message`. Informational exits
+such as `--help` and `--version` print their normal text and do not emit a
+report envelope. The envelope, its schema and its rules for change are in
+[the CLI contract](cli-contract.md#the-report-envelope).
 
-`--machine-json` is an alias for `--report json`. Doctor is an informational
-exception: its JSON diagnostics are the stdout document; see below.
+Commands whose output is a JSON document (`rich doctor`, `rich profile`,
+`rich config show`, `rich plugins list` with `--report json`) write it to
+stdout, and the envelope to stderr. `rich plugin` puts its data in the
+envelope's `result` instead.
 
 Colour is disabled automatically when output is not a terminal, and by
-a non-empty `NO_COLOR` or `--no-color` when it is. `FORCE_COLOR` is unsupported;
-setting it does not add escape sequences to redirected stdout. `COLUMNS` sets
+a non-empty `NO_COLOR` or `--no-color` when it is. `FORCE_COLOR` is not read
+(rich-cli's honours it; [DIVERGENCES §56](DIVERGENCES.md#56-force_color-is-not-read)):
+`--force-terminal` adds escape sequences to redirected stdout. `COLUMNS` sets
 the console width (80 when neither terminal width nor the variable is available).
 
 `--pager` tries a non-empty `MANPAGER`, then `PAGER`, then `less` on Unix or
@@ -2335,9 +2342,8 @@ Sixel inference does not prove terminal support. It performs no terminal probes,
 URL fetches or pager launches and does not dump the environment. It validates
 configuration, so malformed config produces an actionable usage error.
 
-Successful `doctor --report json` writes the diagnostics document to stdout,
-not the rendered-content/report split used by rendering commands. Errors retain
-the existing usage/error reporting contract. `--no-config` helps diagnose an
+`doctor --report json` (or `--machine-json`) writes the diagnostics document to
+stdout, and the report envelope to stderr as every command does. `--no-config` helps diagnose an
 invalid local configuration independently.
 
 ## Run a program in a browser (0.0.18)
@@ -2380,7 +2386,9 @@ rich --plugin ~/plugins/shout.wasm -m README.md   # a sandboxed WASM plugin
 linked into a custom build, and the runtime plugins loaded for this run, with
 each one's source (`built-in`, `linked`, `native`, `wasm`), version, ABI and
 capabilities. `rich plugins info NAME` shows one, with its path and
-description.
+description. With `--report json` the list is a JSON document on stdout (and
+the envelope on stderr); `rich plugin list --report json`, which lists what
+the marketplace installed, puts its list in the envelope's `result`.
 
 A default build loads sandboxed WASM modules (the `wasm-plugins` feature, on
 by default since 0.0.22). Native libraries, which run their own code with
@@ -2532,8 +2540,9 @@ installed: `rich plugin install mermaid` exits 2 and prints the `cargo add`
 line to use instead.
 
 `rich plugin verify` checks every installed file and every installed
-version. It exits 4 when a file changed or a version is no longer listed
-as it was installed, and reports a version yanked since with its reason
+version. It exits 5 (a check that found a mismatch, `error.kind`
+`"mismatch"`) when a file changed or a version is no longer listed as it
+was installed, and reports a version yanked since with its reason
 (exit 0); `rich plugin update` moves off it.
 
 | Setting | Flag | Environment | Default |

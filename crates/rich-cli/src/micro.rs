@@ -502,7 +502,7 @@ impl Context {
     }
 
     fn out_json(&self, value: &serde_json::Value) {
-        authoring::out(&(serde_json::to_string_pretty(value).expect("micro JSON") + "\n"));
+        authoring::out(&(crate::report::to_json_pretty(value) + "\n"));
     }
 }
 
@@ -510,7 +510,8 @@ impl Context {
 /// paths, pack entries, manifest fields, errors) is untrusted, so its
 /// terminal controls are shown, never run.
 fn note(line: &str) {
-    eprintln!("{}", controls::shown(line));
+    let line = controls::shown(line);
+    crate::report::line(crate::report::Level::Note, &line, line.clone());
 }
 
 /// Untrusted text for a table cell, its controls shown.

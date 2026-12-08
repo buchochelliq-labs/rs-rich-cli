@@ -187,7 +187,15 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
     match run(&spin, terminal, animate, no_color) {
         Ok(code) => code,
         Err((code, message)) => {
-            eprintln!("rich: {}", controls::shown(&message));
+            // 126/127 (and the others) are the `command` class: in the
+            // envelope with `--report json`, as every failure is.
+            crate::report::set_json(json);
+            if crate::report::json() {
+                let class = if code == 2 { "usage" } else { "command" };
+                crate::report::record(crate::report::Envelope::failure(class, code, message));
+            } else {
+                eprintln!("rich: {}", controls::shown(&message));
+            }
             ExitCode::from(code)
         }
     }

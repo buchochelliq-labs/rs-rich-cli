@@ -40,7 +40,7 @@
       "additionalProperties": false,
       "properties": {
         "since": {"description": "The day it was given, YYYY-MM-DD.", "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"},
-        "note": {"description": "Why, in one line.", "type": "string", "minLength": 1, "maxLength": 140, "pattern": "^[^\\u0000-\\u001f\\u007f]*$"}
+        "note": {"description": "Why, in one line.", "type": "string", "minLength": 1, "maxLength": 140, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"}
       }
     },
     "keywords": {
@@ -125,7 +125,7 @@
     }
   ],
   "$defs": {
-    "line": {"type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^[^\\u0000-\\u001f\\u007f]*$"},
+    "line": {"type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"},
     "https_url": {"type": "string", "maxLength": 2048, "pattern": "^https://[^\\s]+$"},
     "sha256": {"description": "Lowercase hex SHA-256.", "type": "string", "pattern": "^[0-9a-f]{64}$"},
     "plugin_name": {"type": "string", "maxLength": 64, "pattern": "^[a-z0-9][a-z0-9._-]*$"},

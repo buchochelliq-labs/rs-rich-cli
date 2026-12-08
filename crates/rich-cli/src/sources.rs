@@ -1271,6 +1271,8 @@ fn sql_whitespace_as_spaces(content: &str) -> String {
 /// An Arrow IPC file's schema, in the model.
 #[cfg(feature = "arrow")]
 fn arrow_schema(resource: &str, label: &str) -> Result<Schema, Failure> {
+    // An Arrow schema is experimental (#964 item 1).
+    crate::report::mark_experimental();
     let file = std::fs::File::open(fs_path(resource))
         .map_err(|err| (ExitClass::Input, format!("cannot read {label}: {err}")))?;
     let schema = rich_data::arrow::read_schema(std::io::BufReader::new(file))
@@ -1282,6 +1284,7 @@ fn arrow_schema(resource: &str, label: &str) -> Result<Schema, Failure> {
 /// error that names the feature, rather than a JSON parse error.
 #[cfg(not(feature = "arrow"))]
 fn arrow_schema(_resource: &str, label: &str) -> Result<Schema, Failure> {
+    crate::report::mark_experimental();
     Err((
         ExitClass::Usage,
         format!(
@@ -1429,12 +1432,14 @@ pub(crate) fn graphviz_svg(source: &str, path: &str) -> bool {
         Ok(svg) => match std::fs::write(fs_path(path), svg) {
             Ok(()) => true,
             Err(err) => {
-                eprintln!("rich: warning: cannot write {path}: {err}; exporting the text drawing");
+                crate::report::warn(format!(
+                    "cannot write {path}: {err}; exporting the text drawing"
+                ));
                 false
             }
         },
         Err(err) => {
-            eprintln!("rich: warning: {err}; exporting the text drawing as SVG");
+            crate::report::warn(format!("{err}; exporting the text drawing as SVG"));
             false
         }
     }

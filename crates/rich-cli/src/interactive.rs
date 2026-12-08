@@ -1116,6 +1116,37 @@ fn confirm(args: &Args) -> Answer {
     }
 }
 
+/// The degraded pager's copy of `reader` to standard output: as it is,
+/// or with `terminal`, line by line through
+/// [`crate::controls::neutralize_for_decoder`].
+fn copy_degraded(reader: &mut dyn Read, terminal: bool) -> std::io::Result<u64> {
+    let mut stdout = std::io::stdout().lock();
+    if !terminal {
+        return std::io::copy(reader, &mut stdout);
+    }
+    copy_sanitized(reader, &mut stdout)
+}
+
+/// `reader` to `out`, each line decoded (lossily) and passed through
+/// [`crate::controls::neutralize_for_decoder`].
+fn copy_sanitized(reader: &mut dyn Read, out: &mut dyn Write) -> std::io::Result<u64> {
+    let mut reader = std::io::BufReader::new(reader);
+    let mut line = Vec::new();
+    let mut total = 0;
+    loop {
+        line.clear();
+        let read = reader.read_until(b'\n', &mut line)?;
+        if read == 0 {
+            break;
+        }
+        total += read as u64;
+        let text = crate::controls::neutralize_for_decoder(&String::from_utf8_lossy(&line));
+        out.write_all(text.as_bytes())?;
+    }
+    out.flush()?;
+    Ok(total)
+}
+
 fn pager(args: &Args) -> Answer {
     let path = args
         .positionals
@@ -1139,10 +1170,15 @@ fn pager(args: &Args) -> Answer {
         .session(SessionOptions::default().alternate_screen(true).mouse(true))
         .paint(LoopOptions::default().no_color(args.no_color || LoopOptions::default().no_color));
     if options.policy.detect_for(Output::Stdout).is_err() {
-        // Byte for byte, whatever the encoding, streamed rather than held.
+        // Into a pipe or a file: byte for byte, whatever the encoding,
+        // streamed rather than held (#957 item 13). Onto a terminal (under
+        // `TERM=dumb` or `CI`, or with stdin redirected), each line through
+        // the shared sanitizer, as the interactive pager shows it: styles
+        // kept, other escape sequences shown rather than run.
+        let terminal = std::io::stdout().is_terminal();
         let copied = match path {
-            Some(path) => std::io::copy(&mut open(path)?, &mut std::io::stdout().lock()),
-            None => std::io::copy(&mut std::io::stdin().lock(), &mut std::io::stdout().lock()),
+            Some(path) => copy_degraded(&mut open(path)?, terminal),
+            None => copy_degraded(&mut std::io::stdin().lock(), terminal),
         };
         return match copied {
             Ok(_) => Ok(ExitCode::SUCCESS),
@@ -2021,6 +2057,19 @@ mod tests {
 
     fn args(words: &[&str]) -> Vec<String> {
         words.iter().map(|word| word.to_string()).collect()
+    }
+
+    #[test]
+    fn the_degraded_pager_on_a_terminal_keeps_styles_and_shows_other_escapes() {
+        let content = b"\x1b[31mred\x1b[0m\n\x1b]52;c;aGk=\x07clip\n\x1b]0;title\x07\xff\n";
+        let mut out = Vec::new();
+        let copied = copy_sanitized(&mut &content[..], &mut out).unwrap();
+        assert_eq!(copied, content.len() as u64);
+        let text = String::from_utf8(out).unwrap();
+        assert!(text.contains("\x1b[31mred\x1b[0m"), "{text:?}");
+        assert!(!text.contains("\x1b]"), "{text:?}");
+        assert!(!text.contains('\x07'), "{text:?}");
+        assert_eq!(text.lines().count(), 3, "{text:?}");
     }
 
     #[test]
