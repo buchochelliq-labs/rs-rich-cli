@@ -1168,6 +1168,7 @@ pub mod __private {
 
 /// Whether this run is inside a host process ([`__private::run_embedded`]), whose
 /// process-wide state (its Ctrl+C handling) a command must leave alone.
+#[cfg_attr(target_os = "wasi", allow(dead_code))]
 pub(crate) fn in_host() -> bool {
     IN_HOST.load(std::sync::atomic::Ordering::SeqCst)
 }
