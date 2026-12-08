@@ -177,11 +177,11 @@ fn the_global_report_options_are_honoured() {
     assert_eq!(code, 3);
     let envelope: serde_json::Value = serde_json::from_str(err.trim()).expect(&err);
     assert_eq!(envelope["ok"], false, "{err}");
-    for report in [&["--report", "xml"][..], &["--report=json"]] {
-        let args: Vec<&str> = report.iter().copied().chain(["choose", "a"]).collect();
-        let (_, err, code) = piped(&args, "");
-        assert_eq!(code, 2, "{report:?}: {err}");
-    }
+    let (_, err, code) = piped(&["--report", "xml", "choose", "a"], "");
+    assert_eq!(code, 2, "{err}");
+    // `--opt=value` is accepted everywhere (#964 item 10).
+    let (out, err, code) = piped(&["--report=json", "choose", "--selected=b", "a", "b"], "");
+    assert_eq!((out.as_str(), code), ("b\n", 0), "{err}");
 }
 
 #[test]

@@ -393,7 +393,7 @@ fn read_stdin(mut each: impl FnMut(Tailed<'_>) -> io::Result<()>) -> io::Result<
         } else {
             "Ctrl-D"
         };
-        eprintln!("rich: reading stdin; finish input with {eof}");
+        crate::note(format!("reading stdin; finish input with {eof}"));
     }
     if cfg!(target_os = "wasi") {
         return read_stdin_inline(each);
@@ -467,7 +467,7 @@ fn follow(cli: &Cli, path: &str, mut stream: Stream<'_>) -> ExitCode {
             Tailed::Quiet => stream.idle(),
             Tailed::Notice(notice) => {
                 stream.idle()?;
-                eprintln!("rich: {}", crate::controls::shown(&notice));
+                crate::note(crate::controls::shown(&notice));
                 stream.moved_on();
                 Ok(())
             }

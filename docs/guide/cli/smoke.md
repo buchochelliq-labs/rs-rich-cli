@@ -108,7 +108,10 @@ RICH_BINARY=target/release/rich python3 scripts/test_smoke_cli.py
 
 ## Run it in CI
 
-After the binary is built, one step is enough; the job fails on a non-zero exit:
+This repository's CI runs it on Linux against the debug binary on every
+change to the CLI (its exit-code and report cases are part of
+[the CLI contract](../../cli-contract.md)). After the binary is built, one
+step is enough; the job fails on a non-zero exit:
 
 ```yaml
 - name: Smoke-test every CLI command

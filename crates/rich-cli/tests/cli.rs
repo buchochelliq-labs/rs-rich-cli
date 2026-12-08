@@ -64,7 +64,10 @@ fn assert_error_report(report: &serde_json::Value, code: &str, exit_code: i32) {
     assert_eq!(report["code"], code);
     assert_eq!(report["exit_code"], exit_code);
     assert_eq!(report["error"]["message"], report["message"]);
-    assert!(report.get("result").is_none(), "report: {report:?}");
+    // Envelope v1 (#964): `result` is always there, `{}` when there is
+    // nothing to say.
+    assert_eq!(report["schema_version"], 1, "report: {report:?}");
+    assert!(report["result"].is_object(), "report: {report:?}");
 }
 
 #[test]

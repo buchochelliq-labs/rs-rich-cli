@@ -5,9 +5,11 @@ this replaces documented 12 of the tool's 30 options and showed `--style` doing
 what `--panel-style` now does. The binary describes itself once (`cli_spec.rs`)
 and renders `--help`, `rich docs markdown` and `rich docs config` from that one
 description, so this page is those two Markdown outputs, headings shifted down
-one level, between the fixed HEADER and FOOTER. Re-run after any CLI change:
+one level, between the fixed HEADER and FOOTER. Re-run after any CLI change,
+with a binary built with the `serve` feature, so `rich serve` (off by default)
+has its section too:
 
-    cargo build --release -p rs-rich-cli
+    cargo build --release -p rs-rich-cli --features serve
     python scripts/gen_cli_reference.py
 
 The prose that cannot be derived from the command description — interactions and
@@ -33,7 +35,12 @@ description as the binary's own `--help` (`rich docs markdown` and
 `rich docs config`) so that this page cannot drift from it.
 
 Looking for how to *do* something rather than what a flag is called? Start at
-[Using the CLI](cli.md).
+[Using the CLI](cli.md). What the command line promises (exit codes, the
+report envelope, streams, flags, precedence) is [the CLI contract](cli-contract.md).
+
+`(experimental)` at the start of a command's or option's description marks it
+outside the 1.0 promise; `(rich-cli)` marks one of rich-cli 1.8.1's options.
+`rich serve` is described as a build with the `serve` feature has it.
 
 """
 
@@ -41,15 +48,13 @@ FOOTER = """
 `rich` writes diagnostics to stderr and rendered output to stdout, so
 `rich --csv data.csv > table.txt` keeps the two apart.
 
-`--report json` writes the result/error envelope to stderr for the same reason:
-stdout remains the rendered payload. `rich doctor --report json` is an
-informational command: its diagnostic document is written to stdout instead.
-
-Successful reports include `ok`, `code`, `exit_code` and a `result` object.
-Failures include the same status fields plus `message` and an `error` object.
-The top-level `message` is retained for simple shell consumers; structured
-consumers can read `error.message`. Informational exits such as `--help` and
-`--version` print their normal text and do not emit a report envelope.
+`--report json` writes exactly one result/error envelope to stderr on every
+exit, for the same reason: stdout remains the rendered payload, or the
+command's JSON document (`rich doctor`, `rich profile`, `rich config show`,
+`rich plugins list`). Its fields, schema and rules for change are in
+[the CLI contract](cli-contract.md#the-report-envelope). Informational exits
+such as `--help` and `--version` print their normal text and do not emit a
+report envelope.
 
 !!! note "A failure always exits non-zero"
 

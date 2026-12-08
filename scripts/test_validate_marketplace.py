@@ -68,6 +68,7 @@ class ExamplesTest(unittest.TestCase):
             "agent-field-on-theme": "agent",
             "crate-schema-1-plugin-api-requirement": "plugin_api: expected integer",
             "crate-schema-2-plugin-api-number": "plugin_api: expected string",
+            "c1-control-in-description": "description:",
         }
         self.assertEqual(set(reasons), {p.stem for p in INVALID})
         for path in INVALID:

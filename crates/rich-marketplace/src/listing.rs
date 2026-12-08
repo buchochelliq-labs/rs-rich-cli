@@ -735,7 +735,9 @@ pub(crate) fn line<'a>(text: &'a str, at: &str) -> Result<&'a str, ListingError>
     if count == 0 || count > 1024 {
         return Err(invalid(at, "must be 1 to 1024 characters"));
     }
-    if text.chars().any(|c| c <= '\u{1f}' || c == '\u{7f}') {
+    // C0, DEL and C1 (U+0080 to U+009F, such as the 8-bit CSI U+009B,
+    // which some terminals act on): `char::is_control`.
+    if text.chars().any(char::is_control) {
         return Err(invalid(at, "has a control character"));
     }
     Ok(text)
@@ -1250,6 +1252,15 @@ mod tests {
             .collect();
         files.sort();
         files
+    }
+
+    #[test]
+    fn a_line_refuses_c0_del_and_c1_controls() {
+        assert_eq!(line("plain text é", "x").unwrap(), "plain text é");
+        for control in ['\u{1b}', '\u{7f}', '\u{85}', '\u{9b}', '\u{9f}'] {
+            let text = format!("a{control}b");
+            assert!(line(&text, "x").is_err(), "{control:?} was accepted");
+        }
     }
 
     #[test]

@@ -159,13 +159,18 @@ pub(crate) fn dispatch(args: &[String]) -> Result<Option<ExitCode>, String> {
     let spec = cli_spec::spec();
     match command {
         Command::Help(path) => {
+            crate::report::informational();
             let no_color = cli_spec::no_color_requested(args);
             if let Some(help) = cli_spec::subcommand_help(&path, no_color) {
                 out(&format!("{help}\n"));
             }
         }
         Command::Completions(shell) => out(&generate(&spec, shell)),
-        Command::Markdown => out(&to_markdown(&spec)),
+        // The reference lists deprecated spellings; `--help` does not.
+        Command::Markdown => out(&to_markdown(&match cli_spec::deprecated_section() {
+            Some(body) => spec.clone().section("Deprecated options", body),
+            None => spec.clone(),
+        })),
         Command::ConfigMarkdown => out(&cli_spec::config_reference().to_markdown()),
         Command::Man(None) => out(&to_man(&spec, "1", None)),
         Command::Man(Some(dir)) => {

@@ -286,11 +286,14 @@ jobs:
         if: fromJSON(needs.trim.outputs.jobs)['check-cli']
         run: cargo test -p rs-rich-cli --features serve --locked --lib --test serve
 
+      # Generated from a `serve` build, so `rich serve` has its section; the
+      # default build is put back for the steps after it.
       - name: Check generated CLI reference
         if: fromJSON(needs.trim.outputs.jobs)['check-cli']
         run: |
-          cargo build -p rs-rich-cli --locked
+          cargo build -p rs-rich-cli --features serve --locked
           python3 scripts/gen_cli_reference.py --binary target/debug/rich --check
+          cargo build -p rs-rich-cli --locked
 
       # `default-features = false` must actually drop syntect (and with it
       # bincode 1.x and a second fancy-regex) and pulldown-cmark, for core and
@@ -363,6 +366,15 @@ jobs:
       - name: Verify workflow output snapshots
         if: fromJSON(needs.trim.outputs.jobs)['check-cli']
         run: python3 scripts/snapshot_cli.py --cases scripts/fixtures/workflow_snapshots.jsonl --snapshots scripts/fixtures/workflow_snapshots --command target/debug/rich
+
+      # The release smoke run (docs/guide/cli/smoke.md), every case,
+      # including the exit-code and report cases the CLI contract promises
+      # (docs/cli-contract.md, #964 item 13), and its own tests.
+      - name: Smoke-test the CLI
+        if: fromJSON(needs.trim.outputs.jobs)['check-cli']
+        run: |
+          python3 scripts/test_smoke_cli.py
+          python3 scripts/smoke_cli.py --binary target/debug/rich
 
       - name: Verify watch recovery in a terminal
         if: fromJSON(needs.trim.outputs.jobs)['check-cli']

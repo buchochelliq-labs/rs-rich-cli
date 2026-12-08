@@ -79,9 +79,6 @@ const MAX_KEYS_BYTES: u64 = 64 << 10;
 /// keep a client fetching.
 const MAX_ROTATIONS: u64 = 64;
 
-/// The exit code of an install or update the user declined.
-const EXIT_DECLINED: u8 = 1;
-
 /// The subcommands, in the order help lists them.
 pub(super) const COMMANDS: &[&str] = &[
     "search", "info", "install", "update", "remove", "list", "enable", "disable", "verify",
@@ -210,7 +207,7 @@ pub(crate) fn spec() -> rich_ext::cli_doc::CommandSpec {
         ))
         .subcommand(with_common(
             CommandSpec::new("list")
-                .about("What is installed: version, kind, tier, enabled, whether the file still matches the lockfile, and yank reasons last seen; no network")
+                .about("What is installed: version, kind, tier, enabled, whether the file still matches the lockfile, and yank reasons last seen; no network; with --report json, in the report's result on stderr (`rich plugins list` writes its JSON to stdout)")
                 .usage("list"),
         ))
         .subcommand(with_common(
@@ -302,6 +299,9 @@ pub(crate) fn spec() -> rich_ext::cli_doc::CommandSpec {
 pub(crate) struct Failure {
     pub class: ExitClass,
     pub message: String,
+    /// Why, within the class, for the report's `error.kind`
+    /// (`verification`, `rollback`, `expired`, `mismatch`).
+    pub kind: Option<&'static str>,
 }
 
 pub(crate) type Outcome<T> = Result<T, Failure>;
@@ -310,6 +310,7 @@ pub(crate) fn usage(message: impl Into<String>) -> Failure {
     Failure {
         class: ExitClass::Usage,
         message: message.into(),
+        kind: None,
     }
 }
 
@@ -317,6 +318,7 @@ pub(crate) fn input(message: impl Into<String>) -> Failure {
     Failure {
         class: ExitClass::Input,
         message: message.into(),
+        kind: None,
     }
 }
 
@@ -324,15 +326,47 @@ pub(crate) fn data(message: impl Into<String>) -> Failure {
     Failure {
         class: ExitClass::Data,
         message: message.into(),
+        kind: None,
+    }
+}
+
+impl Failure {
+    /// This failure with `error.kind` set to `kind`.
+    fn kind(mut self, kind: &'static str) -> Self {
+        self.kind = Some(kind);
+        self
+    }
+}
+
+/// `data`, with `kind` when there is one.
+fn data_kind(message: String, kind: Option<&'static str>) -> Failure {
+    Failure {
+        kind,
+        ..data(message)
     }
 }
 
 fn index_failure(error: IndexError) -> Failure {
-    data(format!("marketplace index refused: {error}"))
+    let kind = match &error {
+        IndexError::Signature(_)
+        | IndexError::TrustedComment(_)
+        | IndexError::SerialMismatch { .. } => Some("verification"),
+        IndexError::Rollback { .. } | IndexError::SerialReused { .. } => Some("rollback"),
+        IndexError::Expired { .. } => Some("expired"),
+        _ => None,
+    };
+    data_kind(format!("marketplace index refused: {error}"), kind)
 }
 
 fn keys_failure(error: KeyChainError) -> Failure {
-    data(format!("marketplace keys refused: {error}"))
+    let kind = match &error {
+        KeyChainError::Signature { .. }
+        | KeyChainError::GenerationOrder { .. }
+        | KeyChainError::MainSignatureRequired { .. }
+        | KeyChainError::BackupReplacedWithoutMain { .. } => Some("verification"),
+        _ => None,
+    };
+    data_kind(format!("marketplace keys refused: {error}"), kind)
 }
 
 fn listing_failure(error: ListingError) -> Failure {
@@ -341,6 +375,9 @@ fn listing_failure(error: ListingError) -> Failure {
             "no package {:?} in the marketplace",
             controls::shown(&id)
         )),
+        ListingError::HashMismatch { .. } | ListingError::IdMismatch { .. } => {
+            data(error.to_string()).kind("verification")
+        }
         other => data(other.to_string()),
     }
 }
@@ -375,6 +412,9 @@ fn install_failure(error: InstallError) -> Failure {
         InstallError::Resolve(e) => resolve_failure(e),
         InstallError::Fetch(e) => fetch_failure(e),
         InstallError::Lockfile(e) => lockfile_failure(e),
+        InstallError::SizeMismatch { .. }
+        | InstallError::HashMismatch { .. }
+        | InstallError::OtherIndex { .. } => data(error.to_string()).kind("verification"),
         other => data(other.to_string()),
     }
 }
@@ -620,58 +660,36 @@ impl Done {
 }
 
 /// What a run says beside its result: on standard error (`rich: note:`),
-/// or with `--report json`, in the report's `notices`, so standard error
-/// stays one JSON document.
-static NOTICES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-
+/// or with `--report json` in the report's `notices`, so standard error
+/// stays one JSON document (the shared sink, [`crate::report::notice`]).
 fn notice(options: &Options, message: String) {
-    if options.json {
-        NOTICES
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .push(message);
-    } else {
-        eprintln!("rich: note: {message}");
-    }
+    crate::report::set_json(options.json);
+    crate::report::notice(crate::report::Level::Note, message);
 }
 
 /// A warning: on standard error (`rich: warning:`), or with `--report json`
 /// in the report's `notices`, as [`notice`] does.
 fn warn(options: &Options, message: String) {
-    if options.json {
-        NOTICES
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .push(format!("warning: {message}"));
-    } else {
-        eprintln!("rich: warning: {message}");
-    }
+    crate::report::set_json(options.json);
+    crate::report::warn(message);
 }
 
-/// `report` with this run's notices, when there are any.
-fn with_notices(mut report: Value) -> Value {
-    let notices = std::mem::take(&mut *NOTICES.lock().unwrap_or_else(|e| e.into_inner()));
-    if !notices.is_empty() {
-        report["notices"] = json!(notices);
-    }
-    report
+/// The envelope of a failure, with `error.kind` when the failure says why.
+fn failure_envelope(failure: &Failure) -> crate::report::Envelope {
+    crate::report::Envelope::failure(failure.class.name(), failure.class.code(), &failure.message)
+        .kind(failure.kind)
 }
 
 fn finish(options: &Options, result: Outcome<Done>) -> ExitCode {
+    crate::report::set_json(options.json);
     match result {
         Err(failure) if options.json => {
-            let message = controls::shown(&failure.message);
-            eprintln!(
-                "{}",
-                with_notices(json!({
-                    "ok": false, "code": failure.class.name(),
-                    "exit_code": failure.class.code(), "message": message,
-                    "error": {"message": message},
-                }))
-            );
+            crate::report::record(failure_envelope(&failure));
             failure.class.exit_code()
         }
-        Err(failure) => emit_error(options.json, failure.class, &failure.message),
+        Err(failure) => {
+            crate::emit_failure(options.json, failure.class, failure.kind, &failure.message)
+        }
         Ok(done) => {
             if !options.json {
                 authoring::out(&done.text);
@@ -679,45 +697,31 @@ fn finish(options: &Options, result: Outcome<Done>) -> ExitCode {
             if done.declined {
                 let message = "cancelled; nothing was installed";
                 if options.json {
-                    eprintln!(
-                        "{}",
-                        with_notices(json!({
-                            "ok": false, "code": "cancelled", "exit_code": EXIT_DECLINED,
-                            "message": message, "error": {"message": message},
-                            "result": done.result,
-                        }))
+                    crate::report::record(
+                        crate::report::Envelope::failure(
+                            ExitClass::Cancelled.name(),
+                            ExitClass::Cancelled.code(),
+                            message,
+                        )
+                        .result(done.result),
                     );
                 } else {
                     eprintln!("rich: {message}");
                 }
-                return ExitCode::from(EXIT_DECLINED);
+                return ExitClass::Cancelled.exit_code();
             }
             match done.problem {
                 Some(failure) => {
-                    let message = controls::shown(&failure.message);
                     if options.json {
-                        eprintln!(
-                            "{}",
-                            with_notices(json!({
-                                "ok": false, "code": failure.class.name(),
-                                "exit_code": failure.class.code(), "message": message,
-                                "error": {"message": message}, "result": done.result,
-                            }))
-                        );
+                        crate::report::record(failure_envelope(&failure).result(done.result));
                     } else {
-                        eprintln!("rich: {message}");
+                        eprintln!("rich: {}", controls::shown(&failure.message));
                     }
                     failure.class.exit_code()
                 }
                 None => {
                     if options.json {
-                        eprintln!(
-                            "{}",
-                            with_notices(json!({
-                                "ok": true, "code": ExitClass::Success.name(),
-                                "exit_code": ExitClass::Success.code(), "result": done.result,
-                            }))
-                        );
+                        crate::report::record(crate::report::Envelope::success(done.result));
                     }
                     ExitCode::SUCCESS
                 }
@@ -1398,11 +1402,11 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
     let (mut keys, mut chain) = match replay(&root, state.chains.get(&root_id)) {
         Ok(replayed) => replayed,
         Err(why) => {
-            eprintln!(
-                "rich: warning: the key chain cached in {} does not verify from the trust \
-                 root ({why}); it is ignored and fetched again",
+            crate::report::warn(format!(
+                "the key chain cached in {} does not verify from the trust root ({why}); it \
+                 is ignored and fetched again",
                 State::path(dir).display()
-            );
+            ));
             // Dropped now, whatever the index below turns out to be.
             state.chains.remove(&root_id);
             let _ = state.save(dir);
@@ -1473,10 +1477,10 @@ pub(crate) fn open(options: &Options, dir: &Path, state: &mut State) -> Outcome<
     // Without this, a rollback could not be noticed next time; a directory
     // that cannot be written is still searched.
     if let Err(failure) = state.save(dir) {
-        eprintln!("rich: warning: {}", failure.message);
+        crate::report::warn(failure.message);
     }
-    for notice in &notices {
-        eprintln!("rich: warning: {notice}");
+    for notice in notices {
+        crate::report::warn(notice);
     }
     Ok(Market {
         location,
@@ -1569,12 +1573,12 @@ impl Market {
             }
         }
         if !skipped.is_empty() {
-            eprintln!(
-                "rich: warning: left out {} listing(s) of a kind or format this rich does not \
-                 know (update rich to see them): {}",
+            crate::report::warn(format!(
+                "left out {} listing(s) of a kind or format this rich does not know (update \
+                 rich to see them): {}",
                 skipped.len(),
                 skipped.join(", ")
-            );
+            ));
         }
         Ok(out)
     }
@@ -2277,10 +2281,13 @@ fn search(options: &Options) -> Outcome<Done> {
     let by_downloads = options.sort.as_deref() == Some("downloads");
     let stats = if by_downloads {
         let stats = stats::load(&market.location);
-        if stats.is_none() && !options.json {
-            eprintln!(
-                "rich: the marketplace's stats.json is not available; sorted by id ({})",
-                stats::stats_source(&market.location)
+        if stats.is_none() {
+            notice(
+                options,
+                format!(
+                    "the marketplace's stats.json is not available; sorted by id ({})",
+                    stats::stats_source(&market.location)
+                ),
             );
         }
         stats
@@ -2998,11 +3005,17 @@ fn verify(options: &Options) -> Outcome<Done> {
     });
     let mut done = Done::new(text, result);
     if !problems.is_empty() {
-        done.problem = Some(data(format!(
-            "{} installed package{} failed verification",
-            problems.len(),
-            if problems.len() == 1 { "" } else { "s" }
-        )));
+        // A check that found something: the gate class, as `--check`
+        // mismatches are (#964 item 5a).
+        done.problem = Some(Failure {
+            class: ExitClass::Gate,
+            message: format!(
+                "{} installed package{} failed verification",
+                problems.len(),
+                if problems.len() == 1 { "" } else { "s" }
+            ),
+            kind: Some("mismatch"),
+        });
     } else if let Some(failure) = index_problem {
         done.problem = Some(failure);
     }

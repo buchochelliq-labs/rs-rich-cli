@@ -8,7 +8,12 @@ description as the binary's own `--help` (`rich docs markdown` and
 `rich docs config`) so that this page cannot drift from it.
 
 Looking for how to *do* something rather than what a flag is called? Start at
-[Using the CLI](cli.md).
+[Using the CLI](cli.md). What the command line promises (exit codes, the
+report envelope, streams, flags, precedence) is [the CLI contract](cli-contract.md).
+
+`(experimental)` at the start of a command's or option's description marks it
+outside the 1.0 promise; `(rich-cli)` marks one of rich-cli 1.8.1's options.
+`rich serve` is described as a build with the `serve` feature has it.
 
 ## rich
 
@@ -39,23 +44,23 @@ Choose at most one; the default auto-detects .md/.rst/.json/.csv/.tsv/.ipynb, .m
 
 | Option | Description |
 | --- | --- |
-| `-p`, `--print` | Treat RESOURCE as literal markup TEXT, not a file path. |
-| `-m`, `--markdown` | Render RESOURCE as Markdown. |
-| `--rst` | Render RESOURCE as reStructuredText. |
+| `-p`, `--print` | (rich-cli) Treat RESOURCE as literal markup TEXT, not a file path. |
+| `-m`, `--markdown` | (rich-cli) Render RESOURCE as Markdown. |
+| `--rst` | (rich-cli) Render RESOURCE as reStructuredText. |
 | `--org` | Render RESOURCE as an Org document (headlines, TODO keywords, lists, blocks, tables, drawers) |
 | `--asciidoc`, `--adoc` | Render RESOURCE as AsciiDoc (sections, attributes, lists, source blocks with callouts, tables, admonitions) |
 | `--man`, `--roff` | Render RESOURCE as a man page from its roff source (man and mdoc macros, tbl tables) |
-| `-j`, `-J`, `--json` | Pretty-print RESOURCE as JSON. |
-| `-x`, `--syntax` | Syntax-highlight RESOURCE (language from its extension) |
-| `--csv` | Render RESOURCE as a CSV/TSV table. |
-| `--ipynb` | Render RESOURCE as a Jupyter notebook. |
+| `-j`, `-J`, `--json` | (rich-cli) Pretty-print RESOURCE as JSON. |
+| `-x`, `--syntax` | (rich-cli) Syntax-highlight RESOURCE (language from its extension) |
+| `--csv` | (rich-cli) Render RESOURCE as a CSV/TSV table. |
+| `--ipynb` | (rich-cli) Render RESOURCE as a Jupyter notebook. |
 | `--jsonl`, `--ndjson` | Stream JSON Lines / NDJSON records. |
 | `--log` | Stream log records: JSON Lines, logfmt and common text formats, filtered, followed and grouped. |
 | `--gif` | Animate GIFs (and animated WebPs) side by side; pipes receive the first frame. |
-| `-u`, `--rule` | Draw a horizontal rule (RESOURCE is its title) |
+| `-u`, `--rule` | (rich-cli) Draw a horizontal rule (RESOURCE is its title) |
 | `--diff` | Compare two images perceptually, two text files as a diff (syntax-aware; ANSI captures by visible text and style), or render one patch such as `git diff` output. |
 | `--image` | Render RESOURCE (PNG, JPEG, GIF or WebP) as a still image (ASCII/Braille/blocks/quadrants/Sixel) |
-| `--inspect` | Explore structured data (JSON, YAML, TOML, XML, INI, dotenv) as a tree. |
+| `--inspect` | (rich-cli) Explore structured data (JSON, YAML, TOML, XML, INI, dotenv) as a tree. |
 | `--ansi-explain` | Decode every escape sequence in RESOURCE and show the visible text. |
 
 ### Input
@@ -69,48 +74,48 @@ Choose at most one; the default auto-detects .md/.rst/.json/.csv/.tsv/.ipynb, .m
 
 | Option | Description |
 | --- | --- |
-| `-w`, `--width <N>` | Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) Config: `width`. |
-| `-W`, `--max-width <SIZE>` | Print at most SIZE columns wide (upstream's `console.print(width=…)`) |
-| `-l`, `--left` | Left-justify output. |
-| `-c`, `--center` | Center output. |
-| `-r`, `--right` | Right-justify output. |
-| `-L`, `--text-left` | Justify --print and --rule text to the left. |
-| `-C`, `--text-center` | Justify --print and --rule text to the center. |
-| `-R`, `--text-right` | Justify --print and --rule text to the right. |
-| `-F`, `--text-full` | Justify --print text to both edges (a rule centres its title) |
-| `--soft` | Soft wrap: no line is wrapped or cut, so the terminal wraps it. |
-| `--emoji` | Replace :emoji: codes, e.g. :sparkles: (off by default, as upstream) |
-| `-a`, `--panel <BOX>` | Wrap output in a panel, shrunk to fit its content (none = no panel) Config: `panel`. Possible values: `ascii`, `ascii2`, `square`, `rounded`, `heavy`, `double`, `ascii_double_head`, `square_double_head`, `minimal`, `minimal_heavy_head`, `minimal_double_head`, `simple`, `simple_head`, `simple_heavy`, `horizontals`, `heavy_edge`, `heavy_head`, `double_edge`, `markdown`, `none`. |
-| `-d`, `--padding <P>` | Wrap output in padding (1, 2, or 4 comma-separated ints) Config: `padding`. |
-| `-e`, `--expand` | Make --panel/--padding fill the width instead of fitting (implied by --width) |
-| `--title <T>` | Panel title; also the CSV table's title. |
-| `--caption <T>` | Panel subtitle; also the CSV table's caption. |
-| `-s`, `--style <S>` | Style laid under the whole output, e.g. "bold red". |
-| `-S`, `--panel-style <S>` | Panel border style, e.g. "dim" (with --panel) |
-| `-y`, `--hyperlinks` | Render a Markdown link as a clickable OSC 8 hyperlink. Off by default, which shows the URL as `text (url)`. |
+| `-w`, `--width <N>` | (rich-cli) Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) Config: `width`. |
+| `-W`, `--max-width <SIZE>` | (rich-cli) Print at most SIZE columns wide (upstream's `console.print(width=…)`) |
+| `-l`, `--left` | (rich-cli) Left-justify output. |
+| `-c`, `--center` | (rich-cli) Center output. |
+| `-r`, `--right` | (rich-cli) Right-justify output. |
+| `-L`, `--text-left` | (rich-cli) Justify --print and --rule text to the left. |
+| `-C`, `--text-center` | (rich-cli) Justify --print and --rule text to the center. |
+| `-R`, `--text-right` | (rich-cli) Justify --print and --rule text to the right. |
+| `-F`, `--text-full` | (rich-cli) Justify --print text to both edges (a rule centres its title) |
+| `--soft` | (rich-cli) Soft wrap: no line is wrapped or cut, so the terminal wraps it. |
+| `--emoji` | (rich-cli) Replace :emoji: codes, e.g. :sparkles: (off by default, as upstream) |
+| `-a`, `--panel <BOX>` | (rich-cli) Wrap output in a panel, shrunk to fit its content (none = no panel) Config: `panel`. Possible values: `ascii`, `ascii2`, `square`, `rounded`, `heavy`, `double`, `ascii_double_head`, `square_double_head`, `minimal`, `minimal_heavy_head`, `minimal_double_head`, `simple`, `simple_head`, `simple_heavy`, `horizontals`, `heavy_edge`, `heavy_head`, `double_edge`, `markdown`, `none`. |
+| `-d`, `--padding <P>` | (rich-cli) Wrap output in padding (1, 2, or 4 comma-separated ints) Config: `padding`. |
+| `-e`, `--expand` | (rich-cli) Make --panel/--padding fill the width instead of fitting (implied by --width) |
+| `--title <T>` | (rich-cli) Panel title; also the CSV table's title. |
+| `--caption <T>` | (rich-cli) Panel subtitle; also the CSV table's caption. |
+| `-s`, `--style <S>` | (rich-cli) Style laid under the whole output, e.g. "bold red". |
+| `-S`, `--panel-style <S>` | (rich-cli) Panel border style, e.g. "dim" (with --panel) |
+| `-y`, `--hyperlinks` | (rich-cli) Render a Markdown link as a clickable OSC 8 hyperlink. Off by default, which shows the URL as `text (url)`. |
 
 ### Source
 
 | Option | Description |
 | --- | --- |
-| `-h`, `--head <LINES>` | Show the first LINES of a source file or CSV (as upstream, `-h` is --head, not help) |
-| `-t`, `--tail <LINES>` | Show the end of a source file or CSV (as upstream, --tail N shows the last N-1 source lines) |
-| `-n`, `--line-numbers` | Number the lines of source. |
-| `-g`, `--guides` | Draw indentation guides in source. |
-| `--lexer <LEXER>` | Highlight source as LEXER instead of guessing from the file name; with --rst, --org, --asciidoc or --man, highlight code blocks that name no language as LEXER. |
-| `--no-wrap` | Crop long lines of source instead of wrapping them; with --print, don't wrap text. |
-| `--infer` | With --csv (or a .csv/.tsv file), infer each column's type (integer, float, boolean, date, timestamp, text) and show it under the heading; number columns right-align even with null tokens such as NA. Without it the table is rich-cli's. |
+| `-h`, `--head <LINES>` | (rich-cli) Show the first LINES of a source file or CSV (as upstream, `-h` is --head, not help) |
+| `-t`, `--tail <LINES>` | (rich-cli) Show the end of a source file or CSV (as upstream, --tail N shows the last N-1 source lines) |
+| `-n`, `--line-numbers` | (rich-cli) Number the lines of source. |
+| `-g`, `--guides` | (rich-cli) Draw indentation guides in source. |
+| `--lexer <LEXER>` | (rich-cli) Highlight source as LEXER instead of guessing from the file name; with --rst, --org, --asciidoc or --man, highlight code blocks that name no language as LEXER. |
+| `--no-wrap` | (rich-cli) Crop long lines of source instead of wrapping them; with --print, don't wrap text. |
+| `--infer` | (experimental) With --csv (or a .csv/.tsv file), infer each column's type (integer, float, boolean, date, timestamp, text) and show it under the heading; number columns right-align even with null tokens such as NA. Without it the table is rich-cli's. |
 
 ### Mode options
 
 | Option | Description |
 | --- | --- |
-| `--rule-style <STYLE>` | With --rule, the line's style. Default: `bright_green`. |
-| `--rule-char <CHARACTER>` | With --rule, the character(s) the line is drawn with. Default: `─`. |
+| `--rule-style <STYLE>` | (rich-cli) With --rule, the line's style. Default: `bright_green`. |
+| `--rule-char <CHARACTER>` | (rich-cli) With --rule, the character(s) the line is drawn with. Default: `─`. |
 | `--log-presentation <MODE>` | With --log, select log presentation. Default: `plain`. Config: `log_presentation`. Possible values: `plain`, `rich`. |
 | `--mermaid-backend <BACKEND>` | How Mermaid diagrams (`rich mermaid`, ```mermaid fences in Markdown) are drawn: text draws flowcharts, sequence and ER diagrams as text, mmdc uses Mermaid's own CLI (a build with the mmdc feature; text stays the default there), off leaves fences as code. Config: `mermaid_backend`. Possible values: `text`, `mmdc`, `off`. |
 | `--dot-backend <BACKEND>` | How DOT graphs (`rich dot`, ```dot fences in Markdown) are drawn: text draws them natively, graphviz also makes --export-svg write Graphviz's own SVG (the `dot` program, installed separately), off leaves fences as code. Config: `dot_backend`. Possible values: `text`, `graphviz`, `off`. |
-| `--highlighter <NAME>` | The code highlighter for source, Markdown code, view and diff: syntect (the default), or lumis in a build with the lumis feature. Config: `highlighter`. |
+| `--highlighter <NAME>` | The code highlighter for source, Markdown code, view and diff: syntect (the default), or lumis (experimental) in a build with the lumis feature. Config: `highlighter`. |
 | `--code-theme <NAME>` | A theme of the chosen code highlighter, e.g. ansi_dark (`rich doctor --report json` lists them) Config: `code_theme`. |
 | `--loop <N>` | With --gif, repeat N times (default 1; 0 = forever) |
 | `--speed <X>` | With --gif, play X times as fast (0.5 = half speed; default 1) |
@@ -125,7 +130,7 @@ Choose at most one; the default auto-detects .md/.rst/.json/.csv/.tsv/.ipynb, .m
 | --- | --- |
 | `--metadata <FILE>` | With `rich deps`, read `cargo metadata --format-version 1` JSON from FILE (`-` for stdin) instead of running cargo. |
 | `--why <CRATE>` | With `rich deps`, show what pulls CRATE (`name` or `name@version`) in: every path from the workspace to it. |
-| `--graph` | With `rich deps`, draw the dependencies (or --why's paths) as a diagram instead of a tree. |
+| `--graph` | (experimental) With `rich deps`, draw the dependencies (or --why's paths) as a diagram instead of a tree. |
 | `--depth <N>` | With `rich deps`, show at most N levels below each workspace member; with `rich profile`, profile JSON paths at most N steps deep (default 4), an object or array at the last step counting as its JSON text. |
 | `--duplicates` | With `rich deps`, keep only the branches that lead to a crate resolved at more than one version, and add a consolidation summary: who pulls each version, and which version most of them already use. |
 | `--no-dev` | With `rich deps`, leave dev-dependencies out. |
@@ -141,7 +146,7 @@ Choose at most one; the default auto-detects .md/.rst/.json/.csv/.tsv/.ipynb, .m
 | `--save <FILE>` | With `rich deps --timings` or `--sizes`, also write the report as JSON to FILE, to keep as a --baseline. |
 | `--policy <FILE>` | With `rich deps`, check every crate's licence against a policy: a TOML allow and deny list, or cargo-deny's deny.toml; conflicts with the root crate's licence are shown too (a heuristic, not legal advice). Exits 5 on a violation. |
 | `--sbom <FILE>` | With `rich deps --licenses` or `--policy`, read the packages from an SPDX (2.2, 2.3) or CycloneDX (1.4 to 1.6) JSON document instead of `cargo metadata`. |
-| `--er` | With `rich schema`, draw the schema as an ER diagram: a box per table with its columns and keys, an edge per foreign key. |
+| `--er` | (experimental) With `rich schema`, draw the schema as an ER diagram: a box per table with its columns and keys, an edge per foreign key. |
 
 ### Chart
 
@@ -249,15 +254,15 @@ Choose at most one; the default auto-detects .md/.rst/.json/.csv/.tsv/.ipynb, .m
 
 | Option | Description |
 | --- | --- |
-| `-o`, `--export-html <PATH>` | Also write a self-contained HTML document to PATH. Config: `export_html`. |
-| `--export-svg <PATH>` | Also write an SVG document to PATH. Unlike the HTML, it references its font from a CDN, so it is not self-contained offline. Config: `export_svg`. |
+| `-o`, `--export-html <PATH>` | (rich-cli) Also write a self-contained HTML document to PATH. Config: `export_html`. |
+| `--export-svg <PATH>` | (rich-cli) Also write an SVG document to PATH. Unlike the HTML, it references its font from a CDN, so it is not self-contained offline. Config: `export_svg`. |
 | `--export-png <PATH>` | Also write a PNG image of the output to PATH: the terminal's width, rich's SVG export theme, in a window titled like the SVG's, drawn with an embedded DejaVu Sans Mono so it is the same on every machine (the png feature; not with --batch) |
 
 ### Paging
 
 | Option | Description |
 | --- | --- |
-| `--pager` | Page terminal output via MANPAGER, PAGER, then less/more.com. Config: `pager`. |
+| `--pager` | (rich-cli) Page terminal output via MANPAGER, PAGER, then less/more.com. Config: `pager`. |
 | `--no-pager` | Disable explicit and automatic paging. |
 | `--auto-pager` | Page only terminal output taller than the viewport. Config: `auto_pager`. |
 | `--no-auto-pager` | Disable automatic paging. |
@@ -295,7 +300,7 @@ Choose at most one; the default auto-detects .md/.rst/.json/.csv/.tsv/.ipynb, .m
 | `--config <PATH>` | Read versioned TOML defaults from PATH. |
 | `--profile <NAME>` | Select a config profile. Default: `default`. |
 | `--no-config` | Disable config discovery. |
-| `--theme <NAME>` | Select a named theme from config; --theme also finds installed themes. Config: `theme`. |
+| `--theme <NAME>` | (rich-cli) Select a named theme from config; --theme also finds installed themes. Config: `theme`. |
 | `--theme-style <NAME=STYLE>...` | Override a theme binding; repeatable and worker-safe. |
 | `--theme-file <PATH>` | Load styles from an upstream rich theme file ([styles] section); --theme and --theme-style override it. Config: `theme_file`. |
 | `--plugin <PATH>...` | Load a runtime plugin: a WASM module (.wasm, sandboxed; the default wasm-plugins feature) or a native library (.so, .dylib, .dll, which runs its own code; a build with the dylib-plugins feature); repeatable. `rich plugins list` shows what is loaded. Config: `plugins`. |
@@ -327,8 +332,8 @@ Self-contained examples; ignores config; accepts --no-color.
 | Option | Description |
 | --- | --- |
 | `--help` | Show this help. |
-| `-V`, `-v`, `--version` | Show the rs-rich-cli package version. |
-| `--force-terminal` | Write colour and styles even when output is not a terminal. |
+| `-V`, `-v`, `--version` | (rich-cli) Show the rs-rich-cli package version. |
+| `--force-terminal` | (rich-cli) Write colour and styles even when output is not a terminal. |
 
 ### Commands
 
@@ -357,12 +362,12 @@ Self-contained examples; ignores config; accepts --no-color.
 | `unicode` | Show graphemes, code points, UTF-8 bytes, widths and invalid sequences |
 | `env` | List environment variables, secrets masked; `rich env PATH` checks each PATH entry |
 | `capture` | Run `rich capture -- COMMAND ARGS…` and show or export its output (--cast FILE records it, --redact masks secrets), then exit with the command's status |
-| `mermaid`, `mmd` | Draw a Mermaid diagram: flowcharts, sequence and ER diagrams as text, every type through mmdc where built in (.mmd and .mermaid files are detected) |
-| `dot`, `graphviz` | Draw a DOT (Graphviz) graph as text (.dot and .gv files are detected); what the native parser does not support is refused with its line |
+| `mermaid`, `mmd` | (experimental) Draw a Mermaid diagram: flowcharts, sequence and ER diagrams as text, every type through mmdc where built in (.mmd and .mermaid files are detected) |
+| `dot`, `graphviz` | (experimental) Draw a DOT (Graphviz) graph as text (.dot and .gv files are detected); what the native parser does not support is refused with its line |
 | `deps` | A Cargo dependency tree from `cargo metadata`, crates resolved at several versions marked; --why CRATE for what pulls a crate in, --graph to draw it; --features, --licenses, --policy FILE, --timings FILE, --sizes and --audit FILE for supply-chain reports, --baseline FILE to compare timings or sizes |
 | `schema` | A JSON Schema, SQL DDL or Arrow schema as a tree: types, required markers, constraints, keys, $refs resolved; with two schemas (of any of these formats), what changed between them and which changes break; --er draws an ER diagram |
 | `chart` | A chart from CSV, JSON or stdin: a sparkline, bars, lines, points, a heatmap, a pie or stacked bars; --x and --y pick the columns, a missing column or a value that is not a number is refused with its row and column |
-| `profile` | A profile of CSV, TSV or JSON Lines: each column's type, nulls, distinct values, statistics and distribution, and a map of where the nulls are; a long input is sampled. --report json writes the profile as JSON to stdout |
+| `profile` | (experimental) A profile of CSV, TSV or JSON Lines: each column's type, nulls, distinct values, statistics and distribution, and a map of where the nulls are; a long input is sampled. --report json writes the profile as JSON to stdout |
 | `config` | Show, validate, explain or document configuration |
 | `choose` | Pick from ITEMs with a fuzzy-filtered list and print the choice; exits 1 when cancelled |
 | `filter` | Type to filter ITEMs and print the choice; without a terminal, print the lines that match --value |
@@ -385,8 +390,9 @@ Self-contained examples; ignores config; accepts --no-color.
 | `shell` | Shell integration: `init` prints a script with completions, OSC 133 prompt marks, OSC 7 and a status line after each command; `status` and `link` are its helpers |
 | `spin` | Run a command with a spinner and a title until it exits, and exit with its status (like gum spin); without a terminal it just runs the command |
 | `console` | Print the tracing events an intuiTUIve app sends from another terminal (like textual console): run the app with INTUITUIVE_CONSOLE=1 |
+| `serve` | (experimental) Run PROGRAM in a web browser: one copy per tab, each on a pseudo-terminal of its own, drawn by xterm.js. Prints the address to open, with its token; Ctrl+C stops it. Built with the `serve` feature |
 | `record` | Run tapes (scripted terminal sessions: type, press and hold keys, wait for screen text, take screenshots) in a real terminal and write PNG, SVG and text screenshots, an asciinema cast, a GIF, an animated PNG (when asked), an MP4 (with FFmpeg) and an HTML page with a player; video has every screen update at the tape's frame rate, and Kitty, Sixel and iTerm2 images; --audio records the program's sound too; --check compares screenshots with committed ones instead |
-| `plugins` | List the plugins this build has — built in, linked, and any --plugin PATH loads — with their source, version, ABI and capabilities |
+| `plugins` | List the plugins this build has — built in, linked, and any --plugin PATH loads — with their source, version, ABI and capabilities; --report json writes them as JSON to stdout (`rich plugin list` puts its list in the report's result instead) |
 | `plugin` | Find, install, update and check plugins and asset packs from the plugin marketplace: a signed index, every file checked by SHA-256; an installed, enabled WASM plugin loads on every run without --plugin, after its file is checked against the lockfile |
 | `doctor` | Read-only build, terminal, config and pager diagnostics; --report json writes diagnostic data to stdout |
 
@@ -429,15 +435,23 @@ Each variable's name, meaning and accepted values hold for every 1.x (values may
 
 With no RESOURCE and no mode flag, a capability demo is shown. Layout, style, paging, hyperlinks and export options require a resource or render mode.
 
+### Marks
+
+- (experimental): outside the 1.0 promise; its flags, exit codes and report may change in any minor release (a report says `"experimental": true`)
+- (rich-cli): one of rich-cli 1.8.1's options; every command and every other option is this port's own
+
 ### Exit codes
 
-- 0: success
-- 1: cancelled, or answered no (choose, filter, input, confirm, write, file, color, asset, date, plugin install and update)
-- 2: usage/config error
-- 3: input/read/write error
-- 4: parse/render data error
-- 5: threshold/gate failure
-- 130: interrupted with Ctrl+C (choose, filter, input, confirm, pager, write, file, color, asset, date)
+- 0: success (a reader closing the pipe early too)
+- 1: cancelled, or answered no
+- 2: usage or config error
+- 3: input: cannot read or write
+- 4: data: malformed, cannot be rendered, or failed verification
+- 5: a check found a failure (threshold, policy, audit, --check)
+- 126, 127 and the command's own: spin and capture
+- 130: interrupted with Ctrl+C
+
+The contract (exit codes, the --report json envelope, streams, flags, precedence): https://buchochelliq-labs.github.io/rs-rich-cli/cli-contract/
 
 ### rich print
 
@@ -670,7 +684,7 @@ rich log [OPTIONS] [RESOURCE]
 
 | Option | Description |
 | --- | --- |
-| `-w`, `--width <N>` | Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
+| `-w`, `--width <N>` | (rich-cli) Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
 
 #### Arguments
 
@@ -852,20 +866,20 @@ rich view [OPTIONS] [RESOURCE]
 
 | Option | Description |
 | --- | --- |
-| `--pager` | Page terminal output via MANPAGER, PAGER, then less/more.com. |
+| `--pager` | (rich-cli) Page terminal output via MANPAGER, PAGER, then less/more.com. |
 
 #### Mode options
 
 | Option | Description |
 | --- | --- |
-| `--highlighter <NAME>` | The code highlighter for source, Markdown code, view and diff: syntect (the default), or lumis in a build with the lumis feature. |
+| `--highlighter <NAME>` | The code highlighter for source, Markdown code, view and diff: syntect (the default), or lumis (experimental) in a build with the lumis feature. |
 | `--code-theme <NAME>` | A theme of the chosen code highlighter, e.g. ansi_dark (`rich doctor --report json` lists them) |
 
 #### Layout
 
 | Option | Description |
 | --- | --- |
-| `-w`, `--width <N>` | Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
+| `-w`, `--width <N>` | (rich-cli) Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
 
 #### Arguments
 
@@ -897,7 +911,7 @@ rich hex [OPTIONS] [RESOURCE]
 
 | Option | Description |
 | --- | --- |
-| `-w`, `--width <N>` | Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
+| `-w`, `--width <N>` | (rich-cli) Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
 
 #### Arguments
 
@@ -925,7 +939,7 @@ rich unicode [OPTIONS] [RESOURCE]
 
 | Option | Description |
 | --- | --- |
-| `-w`, `--width <N>` | Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
+| `-w`, `--width <N>` | (rich-cli) Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
 
 #### Arguments
 
@@ -953,7 +967,7 @@ rich env [OPTIONS] [RESOURCE]
 
 | Option | Description |
 | --- | --- |
-| `-w`, `--width <N>` | Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
+| `-w`, `--width <N>` | (rich-cli) Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
 
 #### Arguments
 
@@ -995,7 +1009,7 @@ rich capture [OPTIONS] [RESOURCE]
 
 | Option | Description |
 | --- | --- |
-| `-w`, `--width <N>` | Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
+| `-w`, `--width <N>` | (rich-cli) Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
 
 #### Arguments
 
@@ -1005,7 +1019,7 @@ rich capture [OPTIONS] [RESOURCE]
 
 ### rich mermaid
 
-Draw a Mermaid diagram: flowcharts, sequence and ER diagrams as text, every type through mmdc where built in (.mmd and .mermaid files are detected)
+(experimental) Draw a Mermaid diagram: flowcharts, sequence and ER diagrams as text, every type through mmdc where built in (.mmd and .mermaid files are detected)
 
 #### Usage
 
@@ -1023,7 +1037,7 @@ rich mermaid [OPTIONS] [RESOURCE]
 
 | Option | Description |
 | --- | --- |
-| `-w`, `--width <N>` | Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
+| `-w`, `--width <N>` | (rich-cli) Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
 
 #### Arguments
 
@@ -1033,7 +1047,7 @@ rich mermaid [OPTIONS] [RESOURCE]
 
 ### rich dot
 
-Draw a DOT (Graphviz) graph as text (.dot and .gv files are detected); what the native parser does not support is refused with its line
+(experimental) Draw a DOT (Graphviz) graph as text (.dot and .gv files are detected); what the native parser does not support is refused with its line
 
 #### Usage
 
@@ -1051,13 +1065,13 @@ rich dot [OPTIONS] [RESOURCE]
 
 | Option | Description |
 | --- | --- |
-| `--export-svg <PATH>` | Also write an SVG document to PATH. Unlike the HTML, it references its font from a CDN, so it is not self-contained offline. |
+| `--export-svg <PATH>` | (rich-cli) Also write an SVG document to PATH. Unlike the HTML, it references its font from a CDN, so it is not self-contained offline. |
 
 #### Layout
 
 | Option | Description |
 | --- | --- |
-| `-w`, `--width <N>` | Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
+| `-w`, `--width <N>` | (rich-cli) Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
 
 #### Arguments
 
@@ -1081,7 +1095,7 @@ rich deps [OPTIONS] [MANIFEST]
 | --- | --- |
 | `--metadata <FILE>` | With `rich deps`, read `cargo metadata --format-version 1` JSON from FILE (`-` for stdin) instead of running cargo. |
 | `--why <CRATE>` | With `rich deps`, show what pulls CRATE (`name` or `name@version`) in: every path from the workspace to it. |
-| `--graph` | With `rich deps`, draw the dependencies (or --why's paths) as a diagram instead of a tree. |
+| `--graph` | (experimental) With `rich deps`, draw the dependencies (or --why's paths) as a diagram instead of a tree. |
 | `--depth <N>` | With `rich deps`, show at most N levels below each workspace member; with `rich profile`, profile JSON paths at most N steps deep (default 4), an object or array at the last step counting as its JSON text. |
 | `--duplicates` | With `rich deps`, keep only the branches that lead to a crate resolved at more than one version, and add a consolidation summary: who pulls each version, and which version most of them already use. |
 | `--no-dev` | With `rich deps`, leave dev-dependencies out. |
@@ -1104,7 +1118,7 @@ rich deps [OPTIONS] [MANIFEST]
 
 | Option | Description |
 | --- | --- |
-| `-w`, `--width <N>` | Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
+| `-w`, `--width <N>` | (rich-cli) Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
 
 #### Arguments
 
@@ -1126,19 +1140,19 @@ rich schema [OPTIONS] SCHEMA [NEW_SCHEMA]
 
 | Option | Description |
 | --- | --- |
-| `--er` | With `rich schema`, draw the schema as an ER diagram: a box per table with its columns and keys, an edge per foreign key. |
+| `--er` | (experimental) With `rich schema`, draw the schema as an ER diagram: a box per table with its columns and keys, an edge per foreign key. |
 
 #### Layout
 
 | Option | Description |
 | --- | --- |
-| `-w`, `--width <N>` | Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
+| `-w`, `--width <N>` | (rich-cli) Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
 
 #### Arguments
 
 | Argument | Description |
 | --- | --- |
-| `[SCHEMA]` | A JSON Schema, SQL DDL (.sql, .ddl, or text starting with CREATE) or Arrow IPC file (.arrow, .feather, .arrows, .ipc; the `arrow` feature), an http(s) URL, or `-` for stdin. |
+| `[SCHEMA]` | A JSON Schema, SQL DDL (.sql, .ddl, or text starting with CREATE) or Arrow IPC file (experimental: .arrow, .feather, .arrows, .ipc; the `arrow` feature), an http(s) URL, or `-` for stdin. |
 | `[NEW_SCHEMA]` | A second version: show what changed from SCHEMA to it. |
 
 ### rich chart
@@ -1163,7 +1177,7 @@ rich chart [OPTIONS] [FILE]
 
 | Option | Description |
 | --- | --- |
-| `-w`, `--width <N>` | Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
+| `-w`, `--width <N>` | (rich-cli) Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
 
 #### Arguments
 
@@ -1173,7 +1187,7 @@ rich chart [OPTIONS] [FILE]
 
 ### rich profile
 
-A profile of CSV, TSV or JSON Lines: each column's type, nulls, distinct values, statistics and distribution, and a map of where the nulls are; a long input is sampled. --report json writes the profile as JSON to stdout
+(experimental) A profile of CSV, TSV or JSON Lines: each column's type, nulls, distinct values, statistics and distribution, and a map of where the nulls are; a long input is sampled. --report json writes the profile as JSON to stdout
 
 #### Usage
 
@@ -1204,7 +1218,7 @@ rich profile [OPTIONS] [FILE]
 
 | Option | Description |
 | --- | --- |
-| `-w`, `--width <N>` | Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
+| `-w`, `--width <N>` | (rich-cli) Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
 
 #### Arguments
 
@@ -2479,6 +2493,47 @@ The app's trace too, without hyper's events
 rich console --trace -x hyper
 ```
 
+### rich serve
+
+(experimental) Run PROGRAM in a web browser: one copy per tab, each on a pseudo-terminal of its own, drawn by xterm.js. Prints the address to open, with its token; Ctrl+C stops it. Built with the `serve` feature
+
+#### Usage
+
+```text
+rich serve [--bind ADDR] [--port N] [--max-sessions N] [--allow-origin ORIGIN]... [--allow-host HOST]... [--compress] -- PROGRAM [ARGS...]
+```
+
+#### Options
+
+| Option | Description |
+| --- | --- |
+| `--bind <ADDR>` | The address to listen on (default 127.0.0.1, this computer only). Anything else lets other machines reach it: put a reverse proxy with TLS and authentication in front. |
+| `--port <N>` | The port to listen on (default 8080; 0 picks a free one) |
+| `--max-sessions <N>` | Run at most N programs (browser tabs) at once (default 8) |
+| `--allow-origin <ORIGIN>...` | Also accept the page from ORIGIN, such as https://term.example.com: where a reverse proxy serves it. The token is still required. |
+| `--allow-host <HOST>...` | Also answer to HOST, such as box.lan (the port is added unless given): a name this computer is reached by. Bound to every interface, the server otherwise answers only to its addresses, localhost and this computer's name, against DNS rebinding. |
+| `--compress` | Compress frames of 1 KiB or more with deflate, for pages that can undo it: worth it over a slow link, extra work on this computer. |
+
+#### Arguments
+
+| Argument | Description |
+| --- | --- |
+| `[PROGRAM]...` | The program and its arguments, after `--`. |
+
+#### Examples
+
+htop in a browser tab
+
+```sh
+rich serve -- htop
+```
+
+A login shell on port 9000 (anyone with the address can use it)
+
+```sh
+rich serve --port 9000 -- bash -l
+```
+
 ### rich record
 
 Run tapes (scripted terminal sessions: type, press and hold keys, wait for screen text, take screenshots) in a real terminal and write PNG, SVG and text screenshots, an asciinema cast, a GIF, an animated PNG (when asked), an MP4 (with FFmpeg) and an HTML page with a player; video has every screen update at the tape's frame rate, and Kitty, Sixel and iTerm2 images; --audio records the program's sound too; --check compares screenshots with committed ones instead
@@ -2502,7 +2557,7 @@ rich record [--check] [--output DIR] [--bin-dir DIR] [--format png,svg,cast,gif,
 
 ### rich plugins
 
-List the plugins this build has — built in, linked, and any --plugin PATH loads — with their source, version, ABI and capabilities
+List the plugins this build has — built in, linked, and any --plugin PATH loads — with their source, version, ABI and capabilities; --report json writes them as JSON to stdout (`rich plugin list` puts its list in the report's result instead)
 
 #### Usage
 
@@ -2562,7 +2617,7 @@ rich plugin COMMAND [ARGS] [--marketplace LOCATION] [--marketplace-keys FILE] [-
 | `install` | Show the tier, permissions and capabilities, ask, then download, check (size, SHA-256, the WASM manifest in the sandbox) and install; a crate is refused with its `cargo add` line |
 | `update` | Move installed packages (or those named) to the newest version this host loads, asking first; a yanked version is replaced |
 | `remove` | Uninstall packages: the lockfile entry, then the file |
-| `list` | What is installed: version, kind, tier, enabled, whether the file still matches the lockfile, and yank reasons last seen; no network |
+| `list` | What is installed: version, kind, tier, enabled, whether the file still matches the lockfile, and yank reasons last seen; no network; with --report json, in the report's result on stderr (`rich plugins list` writes its JSON to stdout) |
 | `enable` | Load an installed package again on every run |
 | `disable` | Keep a package installed but do not load it |
 | `verify` | Check every installed file against the lockfile, and every installed version against the current index; yanked versions are reported with their reason; exits 4 when a file or listing does not match |
@@ -2740,7 +2795,7 @@ rich plugin remove ID...
 
 #### rich plugin list
 
-What is installed: version, kind, tier, enabled, whether the file still matches the lockfile, and yank reasons last seen; no network
+What is installed: version, kind, tier, enabled, whether the file still matches the lockfile, and yank reasons last seen; no network; with --report json, in the report's result on stderr (`rich plugins list` writes its JSON to stdout)
 
 ##### Usage
 
@@ -2928,14 +2983,14 @@ Settings are read from these sources, lowest precedence first; a later source ov
 | --- | --- | --- | --- | --- | --- |
 | `mode` | enum: `print`, `markdown`, `rst`, `org`, `asciidoc`, `man`, `json`, `syntax`, `csv`, `ipynb`, `jsonl`, `log`, `rule`, `image`, `gif`, `diff`, `inspect`, `ansi` | `auto` | | `--print, --markdown, ... or a command word` | Render mode, as the flag or command of the same name |
 | `format` | enum: `auto`, `json`, `yaml`, `toml`, `xml`, `ini`, `env`, `markdown`, `rst`, `org`, `asciidoc`, `man` | `auto` | | `--format` | Input format. With --inspect, the parser (default auto-detect); otherwise `auto` detects piped or extensionless input and routes it (JSON to --json, other formats to highlighting, likely Markdown, reStructuredText, Org, AsciiDoc and man pages to their renderers, anything else to plain text), and a named format overrides the extension. A document format (markdown, rst, org, asciidoc, man) is the same as its mode flag |
-| `width` | positive integer | | | `--width` | Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
-| `panel` | enum: `ascii`, `ascii2`, `square`, `rounded`, `heavy`, `double`, `ascii_double_head`, `square_double_head`, `minimal`, `minimal_heavy_head`, `minimal_double_head`, `simple`, `simple_head`, `simple_heavy`, `horizontals`, `heavy_edge`, `heavy_head`, `double_edge`, `markdown`, `none` | | | `--panel` | Wrap output in a panel, shrunk to fit its content (none = no panel) |
-| `padding` | string | | | `--padding` | Wrap output in padding (1, 2, or 4 comma-separated ints) |
+| `width` | positive integer | | | `--width` | (rich-cli) Render the output N columns wide (the console keeps its own width, so --left/--center/--right still use it) |
+| `panel` | enum: `ascii`, `ascii2`, `square`, `rounded`, `heavy`, `double`, `ascii_double_head`, `square_double_head`, `minimal`, `minimal_heavy_head`, `minimal_double_head`, `simple`, `simple_head`, `simple_heavy`, `horizontals`, `heavy_edge`, `heavy_head`, `double_edge`, `markdown`, `none` | | | `--panel` | (rich-cli) Wrap output in a panel, shrunk to fit its content (none = no panel) |
+| `padding` | string | | | `--padding` | (rich-cli) Wrap output in padding (1, 2, or 4 comma-separated ints) |
 | `log_presentation` | enum: `plain`, `rich` | `plain` | | `--log-presentation` | With --log, select log presentation |
 | `mermaid_backend` | enum: `text`, `mmdc`, `off` | | | `--mermaid-backend` | How Mermaid diagrams (`rich mermaid`, ```mermaid fences in Markdown) are drawn: text draws flowcharts, sequence and ER diagrams as text, mmdc uses Mermaid's own CLI (a build with the mmdc feature; text stays the default there), off leaves fences as code |
 | `dot_backend` | enum: `text`, `graphviz`, `off` | | | `--dot-backend` | How DOT graphs (`rich dot`, ```dot fences in Markdown) are drawn: text draws them natively, graphviz also makes --export-svg write Graphviz's own SVG (the `dot` program, installed separately), off leaves fences as code |
 | `rules` | array of rule tables | | | `--style-rule` | Style the cells, rows or columns of a data table by value: COLUMN OP VALUE:STYLE or COLUMN OP VALUE:row:STYLE (e.g. 'latency>500:bold red', 'status=failed:row:on red'); OP is == != < <= > >= *= ^= $= or a word such as contains or empty. Repeatable; applies to --csv, `rich profile`'s table and `rich inspect --table`, and has no effect elsewhere |
-| `highlighter` | string | | | `--highlighter` | The code highlighter for source, Markdown code, view and diff: syntect (the default), or lumis in a build with the lumis feature |
+| `highlighter` | string | | | `--highlighter` | The code highlighter for source, Markdown code, view and diff: syntect (the default), or lumis (experimental) in a build with the lumis feature |
 | `code_theme` | string | | | `--code-theme` | A theme of the chosen code highlighter, e.g. ansi_dark (`rich doctor --report json` lists them) |
 | `height` | positive integer | | | `--height` | With --image, render this many rows instead of the backend's default |
 | `image_fit` | enum: `contain`, `cover`, `stretch`, `native` | | | `--image-fit` | With --image and --height: contain letterboxes, cover crops at --image-anchor, stretch fills ignoring aspect. native needs no --height: it renders the image at its own pixel size (never enlarged), capped by --width, the terminal and --image-max-width/--image-max-height |
@@ -2953,9 +3008,9 @@ Settings are read from these sources, lowest precedence first; a later source ov
 | `image_flip_horizontal` | bool | | | `--image-flip-horizontal` | Flip still images horizontally, after rotation |
 | `image_flip_vertical` | bool | | | `--image-flip-vertical` | Flip still images vertically, after rotation |
 | `image_grayscale` | bool | | | `--image-grayscale` | Composite and convert still images to grayscale |
-| `export_html` | path | | | `--export-html` | Also write a self-contained HTML document to PATH |
-| `export_svg` | path | | | `--export-svg` | Also write an SVG document to PATH. Unlike the HTML, it references its font from a CDN, so it is not self-contained offline. |
-| `pager` | bool | | | `--pager` | Page terminal output via MANPAGER, PAGER, then less/more.com |
+| `export_html` | path | | | `--export-html` | (rich-cli) Also write a self-contained HTML document to PATH |
+| `export_svg` | path | | | `--export-svg` | (rich-cli) Also write an SVG document to PATH. Unlike the HTML, it references its font from a CDN, so it is not self-contained offline. |
+| `pager` | bool | | | `--pager` | (rich-cli) Page terminal output via MANPAGER, PAGER, then less/more.com |
 | `auto_pager` | bool | | | `--auto-pager` | Page only terminal output taller than the viewport |
 | `watch` | bool | | | `--watch` | Re-render changing files (several allowed) or one URL while stdout is a terminal; each file gets its own live region |
 | `watch_interval` | number | `1` | | `--watch-interval` | Poll interval in seconds |
@@ -2972,7 +3027,7 @@ Settings are read from these sources, lowest precedence first; a later source ov
 | `continue_on_error` | bool | | | `--continue-on-error` | Process all planned inputs and aggregate failures |
 | `overwrite` | bool | | | `--overwrite` | Allow existing batch export destinations |
 | `collision` | enum: `error`, `overwrite`, `suffix` | `error` | | `--collision` | Batch policy for existing destinations |
-| `theme` | string | | | `--theme` | Select a named theme from config; --theme also finds installed themes |
+| `theme` | string | | | `--theme` | (rich-cli) Select a named theme from config; --theme also finds installed themes |
 | `theme_file` | string | | | `--theme-file` | Load styles from an upstream rich theme file ([styles] section); --theme and --theme-style override it |
 | `plugins` | list of paths | | | `--plugin` | Load a runtime plugin: a WASM module (.wasm, sandboxed; the default wasm-plugins feature) or a native library (.so, .dylib, .dll, which runs its own code; a build with the dylib-plugins feature); repeatable. `rich plugins list` shows what is loaded |
 | `micro_project` | bool | | | `--micro-project` | Load micro assets from the project's .rich/micro/ (off by default: a project's assets load only when you trust it; ./rich.toml cannot turn this on) |
@@ -2982,15 +3037,13 @@ Settings are read from these sources, lowest precedence first; a later source ov
 `rich` writes diagnostics to stderr and rendered output to stdout, so
 `rich --csv data.csv > table.txt` keeps the two apart.
 
-`--report json` writes the result/error envelope to stderr for the same reason:
-stdout remains the rendered payload. `rich doctor --report json` is an
-informational command: its diagnostic document is written to stdout instead.
-
-Successful reports include `ok`, `code`, `exit_code` and a `result` object.
-Failures include the same status fields plus `message` and an `error` object.
-The top-level `message` is retained for simple shell consumers; structured
-consumers can read `error.message`. Informational exits such as `--help` and
-`--version` print their normal text and do not emit a report envelope.
+`--report json` writes exactly one result/error envelope to stderr on every
+exit, for the same reason: stdout remains the rendered payload, or the
+command's JSON document (`rich doctor`, `rich profile`, `rich config show`,
+`rich plugins list`). Its fields, schema and rules for change are in
+[the CLI contract](cli-contract.md#the-report-envelope). Informational exits
+such as `--help` and `--version` print their normal text and do not emit a
+report envelope.
 
 !!! note "A failure always exits non-zero"
 

@@ -160,11 +160,10 @@ fn a_large_input_is_sampled_and_the_sample_size_printed() {
 #[test]
 fn report_json_writes_the_profile_to_stdout() {
     let out = run(&["profile", "orders.csv", "--report", "json"]);
-    assert!(
-        out.stderr.is_empty(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
+    // The envelope on stderr, marked experimental (#964).
+    let envelope: serde_json::Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert_eq!(envelope["command"], "profile");
+    assert_eq!(envelope["experimental"], true);
     let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(json["name"], "orders.csv");
     assert_eq!(json["rows"], 24);

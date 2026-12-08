@@ -182,10 +182,10 @@ pub(crate) fn line_end(bytes: &[u8], limit: usize) -> Option<usize> {
 
 /// Tell the reader on stderr that only part of `name` is shown.
 pub(crate) fn notice(name: &str, shown: &str, hint: &str) {
-    eprintln!(
-        "rich: showing the first {shown} of {}; {hint}",
+    crate::note(format!(
+        "showing the first {shown} of {}; {hint}",
         crate::controls::visible(name)
-    );
+    ));
 }
 
 /// Whether the local file at `path` is an animated WebP: a RIFF `WEBP`
@@ -582,24 +582,19 @@ pub(crate) fn capture_view(captured: &Captured) -> Box<dyn Renderable> {
 
 /// The `--report json` envelope for a command that failed: `code` is
 /// `"command"` and `exit_code` the status `rich capture` exits with.
-pub(crate) fn capture_report(captured: &Captured) -> serde_json::Value {
+pub(crate) fn capture_report(captured: &Captured) -> crate::report::Envelope {
     let message = match (captured.status, captured.signal) {
         (Some(code), _) => format!("command exited with status {code}"),
         (None, Some(signal)) => format!("command was killed by signal {signal}"),
         (None, None) => "command was killed by a signal".to_string(),
     };
-    serde_json::json!({
-        "ok": false,
-        "code": "command",
-        "exit_code": captured.exit_code(),
-        "message": message,
-        "error": { "message": message },
-        "result": {
+    crate::report::Envelope::failure("command", captured.exit_code(), message).result(
+        serde_json::json!({
             "command": captured.command,
             "status": captured.status,
             "signal": captured.signal,
-        },
-    })
+        }),
+    )
 }
 
 /// The capture as an asciicast v2 recording (`asciinema play FILE`).
@@ -901,7 +896,7 @@ mod tests {
             "80",
         ];
         assert_eq!(capture.command, masked);
-        let report = capture_report(&capture).to_string();
+        let report = format!("{:?}", capture_report(&capture));
         assert!(
             !report.contains("hunter2") && !report.contains("abc123"),
             "{report}"

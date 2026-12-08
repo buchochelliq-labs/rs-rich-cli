@@ -106,7 +106,7 @@ pub(crate) fn emit(
 ) -> ExitCode {
     if cli.report_format == ReportFormat::Json {
         let document = json(&named, would_write);
-        let text = serde_json::to_string_pretty(&document).unwrap_or_default();
+        let text = crate::report::to_json_pretty(&document);
         authoring::out(&format!("{text}\n"));
     } else {
         for (index, (_, preview)) in named.iter().enumerate() {

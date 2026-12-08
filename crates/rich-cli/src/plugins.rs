@@ -61,16 +61,16 @@ pub(crate) fn load(paths: &[String]) -> Result<Vec<RuntimePlugin>, (ExitClass, S
     let named: Vec<String> = loaded.iter().map(|p| p.abi().name.clone()).collect();
     let (installed, warnings) = crate::marketplace::installed_plugins(&named);
     for warning in warnings {
-        eprintln!("rich: warning: {}", controls::shown(&warning));
+        crate::report::warn(controls::shown(&warning));
     }
     for plugin in installed {
         match registry.add_plugin(&plugin) {
             Ok(()) => loaded.push(plugin),
-            Err(error) => eprintln!(
-                "rich: warning: installed plugin {} is not loaded: {}",
+            Err(error) => crate::report::warn(format!(
+                "installed plugin {} is not loaded: {}",
                 plugin.abi().name,
                 controls::shown(&error.to_string())
-            ),
+            )),
         }
     }
     Ok(loaded)
@@ -152,11 +152,13 @@ fn request(args: &[String]) -> Result<Request, String> {
                 }
             }
             "--report" => {
-                if iter.next().map(String::as_str) != Some("json") {
-                    return Err("--report requires json".into());
-                }
-                json = true;
+                json = match iter.next().map(String::as_str) {
+                    Some("json") => true,
+                    Some("human") => false,
+                    _ => return Err("--report requires one of: human, json".into()),
+                };
             }
+            "--machine-json" => json = true,
             "--no-config" | "--no-color" | "--color" => {}
             "--" => positionals.extend(iter.by_ref().cloned()),
             other if other.starts_with('-') && other != "-" => {
@@ -275,7 +277,7 @@ pub(super) fn dispatch(args: &[String]) -> ExitCode {
                 "plugins": value,
             })
         };
-        serde_json::to_string_pretty(&value).expect("plugin JSON") + "\n"
+        crate::report::to_json_pretty(&value) + "\n"
     } else if request.info.is_some() {
         shown[0].info(no_color)
     } else {
