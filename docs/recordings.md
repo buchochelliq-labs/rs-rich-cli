@@ -1234,7 +1234,7 @@ rich record --check demo.tape               # fail if a screenshot changed
 | Option | Meaning |
 |---|---|
 | `--output DIR` | Write to `DIR/<tape>/` (default `recordings`) |
-| `--check` | Compare each screenshot's text with `DIR/<tape>/<name>.txt` instead of writing (text only: not colours or images), and report a grid that is missing or unreadable, and screenshots the last write listed that the tape no longer takes; exits non-zero on any difference |
+| `--check` | Compare each screenshot's text with `DIR/<tape>/<name>.txt` instead of writing (text only: not colours or images), and report a grid that is missing or unreadable, and screenshots the last write listed that the tape no longer takes; exits 5 on any difference (4 when a tape cannot run) |
 | `--format LIST` | Any of `png`, `svg`, `cast`, `gif`, `apng`, `mp4`, `html`, or `all` (every format, `apng` included). Text grids are always written. Without it, a tape writes its `Output` formats, or every format but `apng` when it has none. A tape's `Output` narrows `--format` further |
 | `--window-frame on\|off`, `--caption TEXT`, `--key-overlay on\|off` | Override the tape's `Set WindowFrame`, `Set Caption` and `Set KeyOverlay` |
 | `--no-video` | Skip the GIF, the APNG, the MP4 and the HTML page |

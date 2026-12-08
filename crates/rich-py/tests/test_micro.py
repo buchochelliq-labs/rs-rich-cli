@@ -119,9 +119,19 @@ def test_project_assets_load_only_when_trusted(tmp_path):
     assert asset.name == "team/star"
     untrusted = micro.MicroRegistry(project=project)
     assert "team/star" not in untrusted
-    assert any("not trusted" in reason for reason in untrusted.rejected)
-    trusted = micro.MicroRegistry(project=project, trust_project=True)
+    assert any("not trusted" in str(reason) for reason in untrusted.rejected)
+    [record] = [r for r in untrusted.rejected if r.kind == "untrusted_project"]
+    assert (record.layer, record.path, record.package) == ("project", project, None)
+    trusted = micro.MicroRegistry(project=project, project_trusted=True)
     assert trusted.require("team/star").layer == "project"
+
+
+def test_trust_project_is_a_deprecated_alias(tmp_path):
+    with pytest.warns(DeprecationWarning, match="project_trusted"):
+        registry = micro.MicroRegistry(project=tmp_path, trust_project=True)
+    assert not [r for r in registry.rejected if r.kind == "untrusted_project"]
+    with pytest.raises(TypeError):
+        micro.MicroRegistry(project=tmp_path, trust_project=True, project_trusted=True)
 
 
 def test_rejected_shows_control_characters_from_file_names(tmp_path):
@@ -141,7 +151,9 @@ def test_rejected_shows_control_characters_from_file_names(tmp_path):
     assert "p/good" in registry
     assert registry.rejected
     for reason in registry.rejected:
-        assert "\x1b" not in reason and "\x07" not in reason and "\u202e" not in reason
+        text = str(reason)
+        assert "\x1b" not in text and "\x07" not in text and "\u202e" not in text
+        assert reason.kind in {"manifest", "io", "unsafe_path", "other"}
 
 
 def test_installed_packs_load_into_the_user_layer(tmp_path, monkeypatch):

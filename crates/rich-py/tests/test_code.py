@@ -620,7 +620,11 @@ def test_deep_nesting_pretty_prints_as_rich_does_instead_of_crashing():
     # called), give or take a few frames that differ between Python
     # versions. On some Pythons (3.13) Rich's own walk instead lets the
     # RecursionError escape from `typing`; rs_rich still prints, and the
-    # depths are compared only where Rich finishes.
+    # depths are compared only where Rich finishes. From 3.14 `repr` checks
+    # the native stack instead of the recursion limit, so Rich prints every
+    # level, and so does rs_rich (up to its 3000-level cap).
+    import sys
+
     import rich.pretty
     from rs_rich.pretty import pretty_repr, traverse
 
@@ -630,13 +634,14 @@ def test_deep_nesting_pretty_prints_as_rich_does_instead_of_crashing():
         inner.append([])
         inner = inner[0]
     text = pretty_repr(deep)
-    assert "<repr-error 'maximum recursion depth exceeded" in text
+    error = "<repr-error 'maximum recursion depth exceeded"
+    assert (error in text) == (sys.version_info < (3, 14))
     try:
         expected = rich.pretty.pretty_repr(deep)
     except RecursionError:
         expected = None
     if expected is not None:
-        assert "<repr-error 'maximum recursion depth exceeded" in expected
+        assert (error in expected) == (error in text)
         assert abs(text.count("[") - expected.count("[")) <= 8
     node = traverse(deep)
     assert node == traverse(deep) and node.children[0].children is not None

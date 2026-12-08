@@ -430,7 +430,7 @@ impl Write for PyFile {
 
 fn transfer_io_error(error: std::io::Error) -> PyErr {
     if is_cancelled(&error) {
-        return super::common::TransferCancelled::new_err("transfer cancelled");
+        return crate::errors::port::<super::common::TransferCancelled>("transfer cancelled");
     }
     PyIOError::new_err(error.to_string())
 }

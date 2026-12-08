@@ -53,7 +53,7 @@ and `fun/…`). Layers resolve built-in < user < trusted project < inline:
 ```python
 from rs_rich.micro import MicroAsset, MicroRegistry
 
-registry = MicroRegistry(project=".rich/micro", trust_project=False)
+registry = MicroRegistry(project=".rich/micro", project_trusted=False)
 print(registry.names()[:3])
 asset = registry.require("status/loading")
 print(asset.kind, asset.size, asset.alt, asset.license)
@@ -68,9 +68,12 @@ animated 2x1 ring of dots turning, for work in progress MIT
 inline
 ```
 
-A project's assets load only with `trust_project=True`; `rejected` lists
-what did not load, including an untrusted project, with any control or
-format character in a file name shown, never sent raw. The packs `rich
+A project's assets load only with `project_trusted=True` (`trust_project=`
+is its deprecated name, and warns); `rejected` lists what did not load,
+including an untrusted project, as `MicroRejected` records: `layer`, `path`,
+`package`, `kind` (a `MicroError` kind, or `untrusted_project`) and
+`message`. Their `str()` shows any control or format character in a file
+name, never sent raw. The packs `rich
 plugin install` installed load too with
 `MicroRegistry(packs=micro_installed_packs())`. `explain(name)` shows
 which layer won. A `MicroAsset` is a renderable that always takes exactly

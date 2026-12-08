@@ -62,6 +62,7 @@ mod batch_paths;
 #[cfg(test)]
 mod batch_races;
 mod chart;
+mod cli_args;
 mod cli_ext;
 mod cli_spec;
 mod config;
@@ -84,6 +85,7 @@ mod profile;
 mod record;
 mod redact_preview;
 mod render_target;
+mod report;
 #[cfg(feature = "serve")]
 mod serve;
 mod shell;
@@ -417,34 +419,56 @@ impl ReportFormat {
     }
 }
 
+/// The exit classes of the contract's table (`docs/cli-contract.md`, #964
+/// item 5): each number keeps its meaning for 1.x, and a failure never
+/// moves to another class in a minor release. `spin` and `capture` also
+/// exit with their command's status (class `command`), and `serve` with
+/// 128+N when stopped by signal N; [`report::Envelope::from_status`] names
+/// those.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ExitClass {
+    /// 0: done. A reader closing the pipe early is not a failure.
     Success,
+    /// 1: the user declined or cancelled.
+    #[cfg_attr(not(feature = "interact"), allow(dead_code))]
+    Cancelled,
+    /// 2: bad flags or config, an unsupported combination, a feature not
+    /// in this build.
     Usage,
+    /// 3: cannot read or write; no terminal and no default.
     Input,
+    /// 4: the input was read but is malformed, cannot be rendered, or
+    /// failed verification (`error.kind` says which).
     Data,
-    #[cfg_attr(not(feature = "art"), allow(dead_code))]
+    /// 5: a check ran and found a failure: a threshold, policy, audit,
+    /// baseline, regression or `--check` mismatch.
     Gate,
+    /// 130: interrupted with Ctrl+C.
+    Interrupted,
 }
 
 impl ExitClass {
     fn code(self) -> u8 {
         match self {
             Self::Success => 0,
+            Self::Cancelled => 1,
             Self::Usage => 2,
             Self::Input => 3,
             Self::Data => 4,
             Self::Gate => 5,
+            Self::Interrupted => 130,
         }
     }
 
     fn name(self) -> &'static str {
         match self {
             Self::Success => "success",
+            Self::Cancelled => "cancelled",
             Self::Usage => "usage",
             Self::Input => "input",
             Self::Data => "data",
             Self::Gate => "gate",
+            Self::Interrupted => "interrupted",
         }
     }
 
@@ -862,6 +886,10 @@ fn code_highlighting(
     }
     let mut registry = plugin_registry(MermaidBackend::Off);
     let name = highlighter.unwrap_or("syntect");
+    if name == "lumis" {
+        // `--highlighter lumis` (or the config's): experimental (#964).
+        report::mark_experimental();
+    }
     if let Err(error) = registry.set_default_code_highlighter(name, theme) {
         return Err(match error {
             rich_ext::registry::HighlighterChoiceError::UnknownHighlighter { .. }
@@ -1163,6 +1191,18 @@ pub mod __private {
         pub fn visible(text: &str) -> String {
             crate::controls::visible(text)
         }
+
+        /// A command line through the shared tokenizer every parser reads
+        /// (`--opt=value` split, deprecated spellings replaced): the
+        /// arguments, or the usage error.
+        pub fn tokenize(args: Vec<String>) -> Result<Vec<String>, String> {
+            crate::cli_args::tokenize(args).map(|tokens| tokens.args)
+        }
+
+        /// A JSON value as the report envelope writes it: terminal-safe.
+        pub fn report_json(value: &serde_json::Value) -> String {
+            crate::report::to_json(value)
+        }
     }
 }
 
@@ -1176,7 +1216,31 @@ pub(crate) fn in_host() -> bool {
 /// The command [`__private::run_embedded`] was given; empty for the binary.
 static SELF_PROGRAM: std::sync::Mutex<Vec<std::ffi::OsString>> = std::sync::Mutex::new(Vec::new());
 
+/// Run one command line: through the shared tokenizer ([`cli_args`]),
+/// then the command, then its one `--report json` envelope ([`report`]).
 fn dispatch(args: Vec<String>) -> ExitCode {
+    match cli_args::tokenize(args.clone()) {
+        Ok(tokens) => {
+            report::begin(&tokens.args);
+            for warning in tokens.warnings {
+                report::warn(warning);
+            }
+            let code = dispatch_command(tokens.args);
+            report::end(code)
+        }
+        Err(message) => {
+            report::begin(&args);
+            let code = emit_error(
+                wants_json_report(&args),
+                ExitClass::Usage,
+                &format!("{message} (try --help)"),
+            );
+            report::end(code)
+        }
+    }
+}
+
+fn dispatch_command(args: Vec<String>) -> ExitCode {
     // An in-process host (`run_embedded`, the Python wheel) runs many
     // command lines: a run's plugins are only the ones it names.
     plugins::install(Vec::new());
@@ -1242,7 +1306,11 @@ fn dispatch(args: Vec<String>) -> ExitCode {
         }
     }
     match parse(&args) {
-        Ok(None) => ExitCode::SUCCESS, // help/version already printed
+        Ok(None) => {
+            // help/version already printed: no envelope.
+            report::informational();
+            ExitCode::SUCCESS
+        }
         Ok(Some(cli)) => {
             if let Err(message) = plugins::check_linked() {
                 return fail(&cli, ExitClass::Usage, message);
@@ -1516,39 +1584,41 @@ fn mode_flag_alias(arg: &str) -> Option<&'static str> {
 }
 
 fn emit_error(json: bool, class: ExitClass, message: &str) -> ExitCode {
+    emit_failure(json, class, None, message)
+}
+
+/// A failure of `class`: with `--report json`, this run's envelope (with
+/// `error.kind` when `kind` says why within the class); else `rich:
+/// MESSAGE` on standard error.
+fn emit_failure(
+    json: bool,
+    class: ExitClass,
+    kind: Option<&'static str>,
+    message: &str,
+) -> ExitCode {
     // Messages quote paths and other input, which may carry terminal controls
     // (a file named `x\e]0;title\a.txt`): show them, never execute them.
     let message = &controls::shown(message);
-    if json {
-        eprintln!(
-            "{}",
-            serde_json::json!({
-                "ok": false,
-                "code": class.name(),
-                "exit_code": class.code(),
-                "message": message,
-                "error": {
-                    "message": message,
-                },
-            })
-        );
+    report::set_json(json);
+    if report::json() {
+        report::record(report::Envelope::failure(class.name(), class.code(), message).kind(kind));
     } else {
         eprintln!("rich: {message}");
     }
     class.exit_code()
 }
 
+/// A note: `rich: MESSAGE` on standard error, or with `--report json` one
+/// of the report's notices.
+fn note(message: impl Into<String>) {
+    let message = message.into();
+    report::line(report::Level::Note, format!("rich: {message}"), message);
+}
+
 fn emit_success_report(format: ReportFormat) {
     if format == ReportFormat::Json {
-        eprintln!(
-            "{}",
-            serde_json::json!({
-                "ok": true,
-                "code": ExitClass::Success.name(),
-                "exit_code": ExitClass::Success.code(),
-                "result": {},
-            })
-        );
+        report::set_json(true);
+        report::record(report::Envelope::success(serde_json::json!({})));
     }
 }
 
@@ -1937,7 +2007,13 @@ fn wants_json_report(args: &[String]) -> bool {
                 let _ = format.apply_option("--machine-json", None);
             }
             "--" => break,
-            _ => {}
+            // The inline spelling, seen before the tokenizer splits it (a
+            // tokenizer error reports with the original arguments).
+            other => {
+                if let Some(value) = other.strip_prefix("--report=") {
+                    let _ = format.apply_option("--report", Some(value));
+                }
+            }
         }
     }
     format == ReportFormat::Json
@@ -2059,6 +2135,8 @@ fn parse(args: &[String]) -> Result<Option<Cli>, String> {
     let roots = ConfigRoots::default();
     if let Some(output) = config::inspect(args, &roots)? {
         authoring::out(&format!("{output}\n"));
+        // A document on stdout, and the envelope on stderr (#964 item 8).
+        report::record(report::Envelope::success(serde_json::json!({})));
         return Ok(None);
     }
     let merged = config_args(args, &roots)?;
@@ -3502,10 +3580,11 @@ fn read_resource_limited(
                 return encoding.decode(&bytes).map(normalize_newlines);
             }
             if has_utf16_bom(&bytes) {
-                eprintln!(
-                    "rich: {} has a UTF-16 BOM; use --encoding utf-16 to decode it (default remains UTF-8 replacement)",
+                report::warn(format!(
+                    "{} has a UTF-16 BOM; use --encoding utf-16 to decode it (default remains \
+                     UTF-8 replacement)",
                     controls::shown(path)
-                );
+                ));
             }
             match String::from_utf8(bytes) {
                 Ok(text) => text,
@@ -3530,7 +3609,7 @@ fn read_resource_limited(
                 } else {
                     "Ctrl-D"
                 };
-                eprintln!("rich: reading stdin; finish input with {eof}");
+                crate::note(format!("reading stdin; finish input with {eof}"));
             }
             let buffer = read_limited(std::io::stdin(), limit)?;
             decode_strict(buffer, encoding)?
@@ -4360,7 +4439,7 @@ fn run_watch(mut cli: Cli) -> ExitCode {
             if status != ExitClass::Success.exit_code() {
                 // A temporary disappearance or parse failure is a frame error,
                 // not a reason to abandon a watch that may recover.
-                eprintln!("rich: watch will retry after the next change");
+                crate::note("watch will retry after the next change");
             }
         }
         std::thread::sleep(interval);
@@ -4826,7 +4905,11 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
             Err(err) => return fail(&cli, ExitClass::Input, err),
         };
         if let Some(notice) = &captured.notice {
-            eprintln!("rich: capture: {notice}");
+            report::line(
+                report::Level::Note,
+                format!("rich: capture: {notice}"),
+                format!("capture: {notice}"),
+            );
         }
         if let (true, Some(redactor)) = (preview, &redactor) {
             let would_write: Vec<String> = [
@@ -4870,7 +4953,7 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
             }
             // A failed command's report replaces the success envelope.
             if cli.report_format == ReportFormat::Json {
-                eprintln!("{}", viewers::capture_report(&captured));
+                report::record(viewers::capture_report(&captured));
             }
             ExitCode::from(code)
         });
@@ -4894,7 +4977,7 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
         };
         // As `doctor --report json`: the profile is the stdout document.
         if cli.report_format == ReportFormat::Json {
-            let json = serde_json::to_string_pretty(&profile.to_json()).unwrap_or_default();
+            let json = report::to_json_pretty(&profile.to_json());
             authoring::out(&format!("{json}\n"));
             return ExitClass::Success.exit_code();
         }
@@ -5188,6 +5271,7 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
         }
         #[cfg(feature = "mermaid")]
         Mode::Mermaid => {
+            report::mark_experimental();
             // `text` in every build: the `mmdc` feature only makes
             // `--mermaid-backend mmdc` available (#963 item 3).
             let backend = match cli.mermaid_backend.unwrap_or(MermaidBackend::Text) {
@@ -5199,6 +5283,7 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
             (Box::new(diagram), None)
         }
         Mode::Dot => {
+            report::mark_experimental();
             // `--dot-backend graphviz` gives `--export-svg` Graphviz's own
             // SVG; the terminal still shows the native drawing.
             let graphviz = cli.dot_backend == Some(sources::DotBackend::Graphviz);
@@ -5214,7 +5299,7 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
                 // Graphviz drew what the native parser refuses: say so, and
                 // keep its SVG.
                 Err((_, err)) if svg_done => {
-                    eprintln!("rich: warning: {err}; only Graphviz's SVG was written");
+                    report::warn(format!("{err}; only Graphviz's SVG was written"));
                     return success(&cli);
                 }
                 Err((class, err)) => return fail(&cli, class, err),
@@ -5407,7 +5492,7 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
                 }
                 Some(viewers::ViewAs::Source(ref lexer)) => {
                     if let Some(summary) = viewers::search_summary(&cli.viewers, &content) {
-                        eprintln!("{summary}");
+                        report::line(report::Level::Note, &summary, summary.clone());
                     }
                     viewers::source(&cli.viewers, &content, lexer)
                 }
@@ -5559,7 +5644,7 @@ fn run_json_lines(cli: &Cli, console: &Console, log_mode: bool) -> ExitCode {
                 } else {
                     "Ctrl-D"
                 };
-                eprintln!("rich: reading stdin; finish input with {eof}");
+                crate::note(format!("reading stdin; finish input with {eof}"));
             }
             Box::new(std::io::BufReader::new(std::io::stdin()))
         }
@@ -6236,13 +6321,10 @@ fn image_graphics(
     let multiplexed = ["TMUX", "STY"]
         .iter()
         .any(|name| std::env::var_os(name).is_some_and(|v| !v.is_empty()));
-    if multiplexed
-        && matches!(cli.image_mode, ImageMode::Kitty | ImageMode::Iterm)
-        && cli.report_format == ReportFormat::Human
-    {
-        eprintln!(
-            "rich: tmux and screen passthrough is not attempted; the image escapes are \
-             sent as they are and the multiplexer may drop them"
+    if multiplexed && matches!(cli.image_mode, ImageMode::Kitty | ImageMode::Iterm) {
+        note(
+            "tmux and screen passthrough is not attempted; the image escapes are sent as they \
+             are and the multiplexer may drop them",
         );
     }
     let environment = rich_ext::graphics::GraphicsEnvironment::system();
@@ -6479,10 +6561,8 @@ fn run_diff(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
         let is_terminal = c.is_terminal();
         let mut mode = cli.image_mode;
         if mode == ImageMode::Auto {
-            if !has_color && !for_export && cli.report_format == ReportFormat::Human {
-                eprintln!(
-                    "rich: auto image mode has no terminal colour, drawing the diff as ASCII instead"
-                );
+            if !has_color && !for_export {
+                note("auto image mode has no terminal colour, drawing the diff as ASCII instead");
             }
             // rs-rich-art's own choice (`ImageMode::resolve`) over the
             // detector's capabilities: Kitty, iTerm2, Sixel, then blocks.
@@ -6508,17 +6588,17 @@ fn run_diff(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
         // than emit a rectangle of identical blocks or nothing at all, and say
         // why on stderr so the change is visible rather than mysterious.
         if matches!(mode, ImageMode::Blocks | ImageMode::Quadrants) && !has_color {
-            if !for_export && cli.report_format == ReportFormat::Human {
-                eprintln!("rich: no colour available, drawing the diff as ASCII art");
+            if !for_export {
+                note("no colour available, drawing the diff as ASCII art");
             }
             mode = ImageMode::Ascii;
         }
         if matches!(mode, ImageMode::Sixel | ImageMode::Kitty | ImageMode::Iterm) && !is_terminal {
-            if cli.image_mode != mode && !for_export && cli.report_format == ReportFormat::Human {
-                eprintln!(
-                    "rich: terminal graphics need a terminal, drawing the diff as {} instead",
+            if cli.image_mode != mode && !for_export {
+                note(format!(
+                    "terminal graphics need a terminal, drawing the diff as {} instead",
                     if has_color { "blocks" } else { "ASCII art" }
-                );
+                ));
             }
             mode = if has_color {
                 ImageMode::Blocks
@@ -6558,9 +6638,7 @@ fn run_diff(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
                 if art.encode(width).is_some() {
                     c.print(&art);
                 } else {
-                    if cli.report_format == ReportFormat::Human {
-                        eprintln!("rich: could not encode Sixel, drawing the diff as blocks");
-                    }
+                    note("could not encode Sixel, drawing the diff as blocks");
                     c.print(
                         &BlockArt::new(report.heatmap())
                             .width(width)
@@ -6581,9 +6659,7 @@ fn run_diff(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
                 match art.render(c, &c.options()) {
                     Ok(_) => c.print(&art),
                     Err(err) => {
-                        if cli.report_format == ReportFormat::Human {
-                            eprintln!("rich: {err}, drawing the diff as blocks");
-                        }
+                        note(format!("{err}, drawing the diff as blocks"));
                         c.print(
                             &BlockArt::new(report.heatmap())
                                 .width(width)
@@ -6783,8 +6859,8 @@ fn play_gifs(cli: &Cli, console: &Console) -> ExitCode {
         }
     }
 
-    if !console.is_terminal() && cli.report_format == ReportFormat::Human {
-        eprintln!("rich: GIF animation needs a terminal; rendering the first frame only");
+    if !console.is_terminal() {
+        note("GIF animation needs a terminal; rendering the first frame only");
     }
 
     // `play` needs its own console (it moves into the Live display).

@@ -1,4 +1,4 @@
-"""``rs_rich.mermaid``: ``rich-mermaid`` diagrams (no Rich counterpart).
+"""``rs_rich.mermaid`` (provisional): ``rich-mermaid`` diagrams (no Rich counterpart).
 
 ``Mermaid`` draws flowcharts, sequence diagrams and ER diagrams as text (and,
 in a wheel built with the ``mmdc`` feature and ``backend="mmdc"``, every
@@ -8,6 +8,9 @@ a note. The parsers (``parse_flowchart``, ``parse_sequence``, ``parse_er``, and
 (``draw_flowchart``, ``draw_sequence``, ``draw_er`` and ``draw``) raise
 instead. ``MermaidFences`` renders ````mermaid`` fences in Markdown;
 ``MermaidPlugin`` registers them with a plugin host.
+
+Provisional: this module may change in a minor release (see the
+Stability page of the documentation).
 """
 
 from . import _native
@@ -64,6 +67,10 @@ MAX_SOURCE = MERMAID_MAX_SOURCE
 MAX_NODES = MERMAID_MAX_NODES
 MAX_EDGES = MERMAID_MAX_EDGES
 MAX_LINK_LENGTH = MERMAID_MAX_LINK_LENGTH
+
+# A provisional module: it may change in a minor release
+# (rs_rich._stability; docs/python/stability.md).
+__stability__ = "provisional"
 
 __all__ = [
     "EntityDiagram",

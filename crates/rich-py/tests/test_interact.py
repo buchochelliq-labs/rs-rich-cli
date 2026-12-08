@@ -618,7 +618,8 @@ def test_ask_prompts_on_stdin_without_a_terminal():
         [sys.executable, "-c", program], input=b"3\nn\n", capture_output=True, env=env, timeout=60
     )
     assert result.returncode == 0, result.stderr
-    assert result.stdout == b"30\nno\nno answer\n"
+    # Python's print ends its lines as the platform does (text mode).
+    assert result.stdout == os.linesep.join(["30", "no", "no answer", ""]).encode()
     assert b"Number or name: " in result.stderr and b"Sure? [y=Yes, n=No]: " in result.stderr
 
 

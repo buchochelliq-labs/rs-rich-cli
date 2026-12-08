@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use pyo3::create_exception;
-use pyo3::exceptions::{PyException, PyTypeError, PyValueError};
+use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple};
 
@@ -21,7 +21,7 @@ use crate::renderable::{self, Ambient};
 use crate::style::resolved_style;
 use crate::text::Text;
 
-create_exception!(_native, ExtError, PyException);
+create_exception!(_native, ExtError, crate::errors::RichError);
 create_exception!(_native, DiagnosticSpanError, ExtError);
 create_exception!(_native, TransformError, ExtError);
 create_exception!(_native, PipelineError, TransformError);

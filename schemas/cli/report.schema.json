@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/buchochelliq-labs/rs-rich-cli/main/schemas/cli/report.schema.json",
+  "title": "rich --report json envelope",
+  "description": "The one JSON object `rich --report json` writes to standard error on every exit (docs/cli-contract.md). Version 1. Consumers ignore unknown fields and treat an unknown `code` by its `exit_code`'s class.",
+  "type": "object",
+  "required": ["schema_version", "ok", "code", "exit_code", "command", "result"],
+  "properties": {
+    "schema_version": {"description": "The envelope's version: removing or retyping a field needs a new one.", "const": 1},
+    "ok": {"description": "Whether the run succeeded.", "type": "boolean"},
+    "code": {
+      "description": "The exit class: success, cancelled, usage, input, data, gate, command or interrupted. Values may be added.",
+      "type": "string",
+      "minLength": 1
+    },
+    "exit_code": {"description": "The process's exit status.", "type": "integer", "minimum": 0, "maximum": 255},
+    "command": {"description": "The canonical command path (`markdown`, `plugin install`), or empty for the root render.", "type": "string"},
+    "message": {"description": "On failure: what went wrong, equal to error.message.", "type": "string"},
+    "error": {
+      "type": "object",
+      "required": ["message"],
+      "properties": {
+        "message": {"type": "string"},
+        "kind": {"description": "Why, within the class: verification, rollback, expired or mismatch. Values may be added.", "type": "string", "minLength": 1}
+      }
+    },
+    "result": {"description": "The command's data; `{}` when it has none. Its shape is per command.", "type": "object"},
+    "notices": {
+      "description": "The run's warnings and notes.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["level", "message"],
+        "properties": {
+          "level": {"enum": ["note", "warning"]},
+          "message": {"type": "string"}
+        }
+      }
+    },
+    "experimental": {"description": "Present, and true, when the run used an experimental command or flag.", "const": true}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"ok": {"const": false}}},
+      "then": {"required": ["message", "error"]}
+    },
+    {
+      "if": {"properties": {"ok": {"const": true}}},
+      "then": {"properties": {"code": {"const": "success"}, "exit_code": {"const": 0}}}
+    }
+  ]
+}

@@ -105,6 +105,12 @@ snapshots in `api/` match, and every 0.0.x break is listed in
 `api/semver-breaks.toml` and has a migration note. After the release, the
 entries for the published versions are spent: remove them.
 
+For the PyPI `rs-rich`, also run `python3 scripts/python_api_diff.py` (the
+stubs and every `__all__` against the last `python-v…` tag; it fails a
+removed stable name outside a major bump) and give the CHANGELOG entry a
+**Python** section: added and removed names, deprecations and provisional
+changes (docs/BRANCHING.md, "Python package").
+
 These commands plan only; they do not create a tag or publish. Confirm the JSON
 selection, then regenerate version docs and CLI help. Move only the selected
 changes from `Unreleased` under the appropriate release heading when finalizing

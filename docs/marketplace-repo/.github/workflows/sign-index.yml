@@ -57,13 +57,12 @@ permissions:
 # and rs-rich-cli's validator is fetched at a fixed commit, not a branch.
 # Moving any of them is a reviewed change to this repository.
 env:
-  # The rs-rich-cli revision whose validator and schemas apply: the commit
-  # of rs-rich-cli's release-0.0.24 tag, unless the repository variable
-  # names another. Set the variable to the release the marketplace serves
-  # (a tag, or better its commit), and move it with that release; this
-  # default moves only by a change to this file, never by a push to
-  # rs-rich-cli's main.
-  RS_RICH_CLI_REF: ${{ vars.RS_RICH_CLI_REF || 'c2d65880a1e6416fac548ef362fe578b2db7cd76' }}
+  # The rs-rich-cli commit whose validator and schemas apply: the merge of
+  # rs-rich-cli #978 (listing schema 2). It moves only by a reviewed change
+  # to this file (and check-listings.yml), with each release the marketplace
+  # serves, never by a push to rs-rich-cli's main. There is no repository
+  # variable to override it: a hand-set one drifted from this pin once.
+  RS_RICH_CLI_REF: 6cd429e487c3e5090cc3a2130ee373d858a4cc9a
 
 jobs:
   validate:
@@ -130,7 +129,7 @@ jobs:
       # App might be granted, and is revoked when the job ends.
       - name: Mint the signer App's token
         id: app-token
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.SIGNER_APP_CLIENT_ID }}
           private-key: ${{ secrets.SIGNER_APP_PRIVATE_KEY }}

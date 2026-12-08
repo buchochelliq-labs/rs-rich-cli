@@ -1,6 +1,8 @@
 """``rs_rich.tui``: intuiTUIve, the TUI framework (``rs-rich-intuituive``; no Rich counterpart).
 
-The same API as the Rust crate, name for name, so one guide serves both::
+The same API as the Rust crate, name for name, so one guide serves both.
+Python names follow the Rust names until 1.0; after it, a Rust rename reaches
+Python as an alias that warns (``DeprecationWarning``), never as a break::
 
     from rs_rich.tui import App, column, label, signal, text
 
@@ -48,8 +50,9 @@ The same API as the Rust crate, name for name, so one guide serves both::
   ``assert_screen_styled`` and ``assert_snapshot`` for snapshots
   (``UPDATE_SNAPSHOTS=1`` writes them).
 - **Elsewhere**: ``serve`` and ``Server`` put apps in a browser
-  (``rs-rich-web``); ``terminal`` and ``web_view`` embed a program or a web
-  page (``rs-rich-embed``).
+  (``rs-rich-web``; provisional, with ``ServerHandle``, ``XTERM_VERSION`` and
+  ``DEFAULT_MAX_SESSIONS``: they may change in a minor release); ``terminal``
+  and ``web_view`` embed a program or a web page (``rs-rich-embed``).
 
 The app runs on the Python thread that called ``run()``. A Python exception in
 any of its callbacks stops the app and is raised from ``run()`` (or from the

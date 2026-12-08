@@ -170,7 +170,9 @@ def test_keyboard_interrupt_while_waiting_for_another_threads_write():
         c = Console(file=Slow(), width=40)
         threading.Thread(target=c.print, args=("bg",), daemon=True).start()
         time.sleep(0.3)
-        threading.Timer(0.3, lambda: os.kill(os.getpid(), signal.SIGINT)).start()
+        # raise_signal, not os.kill: on Windows os.kill(pid, SIGINT)
+        # terminates the process instead of raising Ctrl-C in it.
+        threading.Timer(0.3, lambda: signal.raise_signal(signal.SIGINT)).start()
         start = time.time()
         try:
             c.print("main")
@@ -308,8 +310,10 @@ def test_huge_sizes_raise_instead_of_aborting(body):
     # process", but tab_size, line(count) and ConsoleOptions widths/heights
     # reach core uncapped: "memory allocation of N bytes failed" + SIGABRT.
     source = (
-        "import io, resource\n"
-        "resource.setrlimit(resource.RLIMIT_AS, (4 << 30, 4 << 30))\n"
+        "import io\n"
+        "try:\n    import resource\n    resource.setrlimit(resource.RLIMIT_AS, (4 << 30, 4 << 30))\n"
+        "except (ImportError, ValueError, OSError):\n"
+        "    pass  # no RLIMIT_AS on macOS, no resource module on Windows; the cap is a safety net\n"
         "from rs_rich.console import Console\n"
         "try:\n    " + body + "\n"
         "except (MemoryError, ValueError, OverflowError) as e:\n    print('raised', type(e).__name__)\n"

@@ -1,0 +1,7 @@
+--report=json
+spin
+--title=Build ☕
+make
+--jobs=4
+--
+--width=3

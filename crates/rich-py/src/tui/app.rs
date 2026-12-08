@@ -6,7 +6,6 @@ use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
 use std::time::Duration;
 
-use pyo3::create_exception;
 use pyo3::exceptions::{PyAssertionError, PyOSError, PyRuntimeError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyList, PyTuple};
@@ -24,7 +23,8 @@ use super::{
 };
 use crate::ext::common::{scoped, seconds};
 
-create_exception!(_native, TuiSheetError, PyValueError);
+// A `ValueError` and a `RichError` (#965 item 10): made in `register`.
+pyo3::import_exception!(rs_rich._native, TuiSheetError);
 
 // ---------------------------------------------------------------------------
 // What handlers get
@@ -368,7 +368,7 @@ impl PyStylesheet {
         intuituive::Stylesheet::parse(css)
             .map(PyStylesheet)
             .map_err(|error| {
-                let err = TuiSheetError::new_err(error.to_string());
+                let err = crate::errors::port::<TuiSheetError>(error.to_string());
                 Python::attach(|py| {
                     let value = err.value(py);
                     let _ = value.setattr("line", error.line());
@@ -1572,7 +1572,11 @@ pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
         m.add(name, class)?;
     }
     // Set on each raised one; a bare `SheetError(...)` has none.
-    let error = py.get_type::<TuiSheetError>();
+    let error = crate::errors::value_error_class(
+        py,
+        "TuiSheetError",
+        "``SheetError``: where a stylesheet stopped parsing.",
+    )?;
     error.setattr("line", py.None())?;
     error.setattr("column", py.None())?;
     error.setattr("message", py.None())?;

@@ -61,7 +61,7 @@ pub(crate) fn visible_line(input: &str) -> String {
 /// Whether `c` is a format character that prints nothing and is shown as an
 /// escape: what `control_picture` replaces, apart from the controls (already
 /// pictured) and the soft hyphen (a hyphenation hint, harmless).
-fn hidden_format(c: char) -> bool {
+pub(crate) fn hidden_format(c: char) -> bool {
     !c.is_control() && c != '\u{ad}' && rich_ext::surface::control_picture(c).is_some()
 }
 

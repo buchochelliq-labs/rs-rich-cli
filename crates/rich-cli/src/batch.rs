@@ -44,20 +44,24 @@ fn interrupted_report(
     failures: &[Failure],
 ) -> ExitCode {
     if cli.report_format == ReportFormat::Json {
-        eprintln!(
-            "{}",
-            serde_json::json!({
-                "ok": false, "code": "interrupted", "exit_code": 130,
-                "result": {"planned": planned, "attempted": attempted,
-                    "completed": settled - failures.len(), "failed": failures.len(),
-                    "interrupted": attempted - settled, "skipped": planned - attempted,
-                    "failures": failure_json(failures)}
-            })
+        crate::report::set_json(true);
+        crate::report::record(
+            crate::report::Envelope::failure(
+                ExitClass::Interrupted.name(),
+                ExitClass::Interrupted.code(),
+                "batch interrupted",
+            )
+            .result(
+                serde_json::json!({"planned": planned, "attempted": attempted,
+                "completed": settled - failures.len(), "failed": failures.len(),
+                "interrupted": attempted - settled, "skipped": planned - attempted,
+                "failures": failure_json(failures)}),
+            ),
         );
     } else {
         eprintln!("rich: batch interrupted");
     }
-    ExitCode::from(130)
+    ExitClass::Interrupted.exit_code()
 }
 
 type Failure = (String, ExitClass, Option<String>);
@@ -110,6 +114,21 @@ fn failure_class(failures: &[Failure]) -> ExitClass {
         .map(|(_, class, _)| *class)
         .max_by_key(|class| class.code())
         .unwrap_or(ExitClass::Success)
+}
+
+/// The batch's envelope: a success, or a failure of `class` saying
+/// `message`, with `result` either way.
+fn batch_envelope(
+    class: ExitClass,
+    message: String,
+    result: serde_json::Value,
+) -> crate::report::Envelope {
+    match class {
+        ExitClass::Success => crate::report::Envelope::success(result),
+        class => {
+            crate::report::Envelope::failure(class.name(), class.code(), message).result(result)
+        }
+    }
 }
 
 fn failure_json(failures: &[Failure]) -> Vec<serde_json::Value> {
@@ -318,17 +337,20 @@ pub(super) fn run_batch(cli: &Cli) -> ExitCode {
     if cli.dry_run {
         let class = failure_class(&errors);
         if cli.report_format == ReportFormat::Json {
-            let mut report = serde_json::json!({
-                "ok": errors.is_empty(), "code": class.name(), "exit_code": class.code(),
-                "result": { "dry_run": true, "planned": resources.len(), "attempted": 0,
-                    "resources": resources.iter().zip(&plans).map(|(input, out)| serde_json::json!({
-                        "resource": input, "html": out.html, "svg": out.svg,
-                    })).collect::<Vec<_>>(), "errors": failure_json(&errors) }
-            });
+            let mut result = serde_json::json!({ "dry_run": true, "planned": resources.len(),
+                "attempted": 0,
+                "resources": resources.iter().zip(&plans).map(|(input, out)| serde_json::json!({
+                    "resource": input, "html": out.html, "svg": out.svg,
+                })).collect::<Vec<_>>(), "errors": failure_json(&errors) });
             if cli.batch_paths.preserve_dirs {
-                report["result"]["directories"] = serde_json::json!(planned_directories);
+                result["directories"] = serde_json::json!(planned_directories);
             }
-            eprintln!("{report}");
+            crate::report::set_json(true);
+            crate::report::record(batch_envelope(
+                class,
+                format!("{} error(s) in the batch plan", errors.len()),
+                result,
+            ));
         } else {
             // Paths and messages quote input, which may carry terminal
             // controls: show them, as errors are shown, never execute them.
@@ -386,15 +408,18 @@ pub(super) fn run_batch(cli: &Cli) -> ExitCode {
     }
     let class = failure_class(&failures);
     if cli.report_format == ReportFormat::Json {
-        eprintln!(
-            "{}",
-            serde_json::json!({
-                "ok": failures.is_empty(), "code": class.name(), "exit_code": class.code(),
-                "result": { "planned": resources.len(), "attempted": attempted,
-                    "completed": attempted - failures.len(), "failed": failures.len(),
-                    "skipped": resources.len() - attempted, "failures": failure_json(&failures) }
-            })
-        );
+        crate::report::set_json(true);
+        crate::report::record(batch_envelope(
+            class,
+            format!(
+                "{} of {} resource(s) failed",
+                failures.len(),
+                resources.len()
+            ),
+            serde_json::json!({ "planned": resources.len(), "attempted": attempted,
+                "completed": attempted - failures.len(), "failed": failures.len(),
+                "skipped": resources.len() - attempted, "failures": failure_json(&failures) }),
+        ));
     } else {
         for (input, class, message) in &failures {
             eprintln!(

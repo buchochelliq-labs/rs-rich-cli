@@ -147,8 +147,10 @@ fn installed_table() -> std::sync::MutexGuard<'static, Vec<(Py<Console>, Arc<Ins
 }
 
 fn refcount(_py: Python<'_>, object: &Py<Console>) -> isize {
-    // SAFETY: the pointer is a live object (we hold a reference) and the
-    // GIL is held.
+    // SAFETY: the pointer is a live object (we hold a reference) and this
+    // thread is attached to the interpreter. Without the GIL (3.14t) the
+    // count can move under us, but a count of 1 cannot: only this table,
+    // whose lock the caller holds, still refers to the console.
     unsafe { pyo3::ffi::Py_REFCNT(object.as_ptr()) }
 }
 
@@ -198,40 +200,13 @@ fn add_installed(py: Python<'_>, console: &Bound<'_, Console>, added: Installed)
 // ---------------------------------------------------------------------------
 // The registry
 
-/// rich-ext's registry, shareable across threads.
-///
-/// `rich_ext::ExtensionRegistry` is not `Send` only because it boxes its
-/// highlighter factories as `Box<dyn Fn() -> ...>` without `Send`. Every
-/// factory in this one is `Send + Sync`: plugins register through [`Tee`],
-/// which hands the host the shared `HighlighterFactory` (an `Arc` of a
-/// `Send + Sync` closure), and `register_highlighter` a closure over one; the registry itself only wraps each in another such closure.
-/// Everything else it holds is `Send + Sync` by its trait bounds.
-struct Host(CoreRegistry);
-
-// SAFETY: see above; nothing non-`Send`/`Sync` is ever put in the registry.
-unsafe impl Send for Host {}
-// SAFETY: as above; shared access only calls the factories and reads.
-unsafe impl Sync for Host {}
-
-impl std::ops::Deref for Host {
-    type Target = CoreRegistry;
-    fn deref(&self) -> &CoreRegistry {
-        &self.0
-    }
-}
-
-impl std::ops::DerefMut for Host {
-    fn deref_mut(&mut self) -> &mut CoreRegistry {
-        &mut self.0
-    }
-}
-
 /// A collection of extensions to install onto a `Console`: plugins add
 /// highlighters, code highlighters, themes, box styles, renderers, fence
 /// renderers and transforms. Adding a plugin is all-or-nothing.
 #[pyclass(name = "ExtensionRegistry", module = "rs_rich.plugins")]
 pub(crate) struct ExtensionRegistry {
-    inner: Host,
+    /// rich-ext's registry: `Send + Sync` since #977, so it is held as is.
+    inner: CoreRegistry,
     /// Every highlighter factory, in registration order.
     factories: Vec<HighlighterFactory>,
 }
@@ -258,7 +233,7 @@ impl ExtensionRegistry {
 }
 
 fn choice_error(py: Python<'_>, error: &CoreChoiceError) -> PyErr {
-    let raised = HighlighterChoiceError::new_err(error.to_string());
+    let raised = crate::errors::port::<HighlighterChoiceError>(error.to_string());
     let value = raised.value(py);
     match error {
         CoreChoiceError::UnknownHighlighter { name, available } => {
@@ -282,7 +257,7 @@ impl ExtensionRegistry {
     #[new]
     fn new() -> Self {
         ExtensionRegistry {
-            inner: Host(CoreRegistry::new()),
+            inner: CoreRegistry::new(),
             factories: Vec::new(),
         }
     }

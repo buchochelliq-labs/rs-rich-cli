@@ -39,7 +39,7 @@ pub(crate) fn decode(bytes: &[u8]) -> PyResult<DynamicImage> {
 }
 
 pub(crate) fn decode_error(error: &rich_art::decode::DecodeError) -> PyErr {
-    ImageDecodeError::new_err(format!("could not decode the image: {error}"))
+    crate::errors::port::<ImageDecodeError>(format!("could not decode the image: {error}"))
 }
 
 /// Whether `value` looks like a Pillow image.
@@ -53,7 +53,21 @@ fn is_pillow(value: &Bound<'_, PyAny>) -> PyResult<bool> {
 }
 
 /// A Pillow image, through its raw RGBA bytes (Pillow itself is optional).
+/// Its size is checked against rs-rich-art's default decode cap before it
+/// is converted or copied (`ImageArtError(kind="picture_too_large")`), as
+/// an encoded image's is before it is decoded.
 fn from_pillow(value: &Bound<'_, PyAny>) -> PyResult<DynamicImage> {
+    let (width, height): (u32, u32) = value.getattr("size")?.extract()?;
+    let max_pixels = rich_art::decode::DecodeLimits::DEFAULT_MAX_PIXELS;
+    if u64::from(width) * u64::from(height) > max_pixels {
+        return Err(image_art_error(
+            value.py(),
+            &rich_art::ImageArtError::PictureTooLarge {
+                size: (width, height),
+                max_pixels,
+            },
+        ));
+    }
     let mode: String = value.getattr("mode")?.extract()?;
     let rgba = if mode == "RGBA" {
         value.clone()
@@ -529,7 +543,7 @@ pub(crate) fn image_art_error(py: Python<'_>, error: &rich_art::ImageArtError) -
         E::PictureTooLarge { .. } => "picture_too_large",
         _ => "other",
     };
-    kinded::<ImageArtError>(py, error.to_string(), kind)
+    crate::errors::with_source_notes(py, kinded::<ImageArtError>(py, error, kind), error)
 }
 
 // ---------------------------------------------------------------------------

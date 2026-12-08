@@ -907,6 +907,13 @@ fn rollback_memory_is_kept_per_trust_root() {
         "{}",
         text(&out.stderr)
     );
+    // The report says why within the data class (#964 item 5b).
+    let out = w.plugin(&["search", "--report", "json"]);
+    assert_code(&out, 4);
+    let report: Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert_eq!(report["code"], "data", "{report}");
+    assert_eq!(report["error"]["kind"], "rollback", "{report}");
+    assert_eq!(report["command"], "plugin search", "{report}");
     let state: Value =
         serde_json::from_slice(&std::fs::read(w.plugins.join("marketplace.state.json")).unwrap())
             .unwrap();
@@ -995,10 +1002,11 @@ fn a_trust_root_that_is_not_the_official_one_is_said() {
     assert_code(&out, 0);
     let report: Value = serde_json::from_slice(&out.stderr).unwrap();
     assert!(
-        report["notices"][0]
+        report["notices"][0]["message"]
             .as_str()
             .unwrap()
-            .starts_with("trusting the marketplace keys in"),
+            .starts_with("trusting the marketplace keys in")
+            && report["notices"][0]["level"] == "note",
         "{report}"
     );
     let out = w.plugin(&["info", "nothing-here", "--report", "json"]);
@@ -1318,8 +1326,9 @@ fn verify_reports_a_changed_file_and_a_version_yanked_since() {
         b"[styles]\n",
     )
     .unwrap();
+    // A check that found a mismatch: the gate class, 5 (#964 item 5a).
     let out = w.plugin(&["verify"]);
-    assert_code(&out, 4);
+    assert_code(&out, 5);
     assert!(
         text(&out.stdout).contains("solarized"),
         "{}",
@@ -1528,7 +1537,7 @@ mod wasm {
             "{}",
             text(&out.stderr)
         );
-        assert_code(&w.plugin(&["verify"]), 4);
+        assert_code(&w.plugin(&["verify"]), 5);
     }
 
     /// The official WASM plugin installs as listed and runs on the next

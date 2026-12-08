@@ -12,7 +12,8 @@ from io import RawIOBase, UnsupportedOperation
 from typing import Any, BinaryIO, ClassVar, Iterable, List, Optional
 
 
-class PromptError(Exception):
+# `RichError` is set on this module by `live.rs` before this code runs.
+class PromptError(RichError):  # noqa: F821
     """Exception base class for prompt related errors."""
 
 

@@ -381,7 +381,7 @@ impl Presenter for Viewport {
         if !cli.watch_exit_on_error {
             // A temporary disappearance or parse failure is a frame error,
             // not a reason to abandon a watch that may recover.
-            eprintln!("rich: watch will retry after the next change");
+            crate::note("watch will retry after the next change");
         }
         Rendered::Failed(status, String::new())
     }
@@ -593,10 +593,10 @@ pub(super) fn watch_files(cli: Cli) -> ExitCode {
     let targets = Targets::new(&resources);
     let (backend, fallback) = start_backend(&targets, cli.watch_poll, sender.clone());
     if let Some(reason) = fallback {
-        eprintln!(
-            "rich: file events unavailable ({reason}); polling every {}s",
+        crate::note(format!(
+            "file events unavailable ({reason}); polling every {}s",
             cli.watch_interval
-        );
+        ));
     }
     if resources.len() == 1 {
         return run_loop(&cli, &backend, &receiver, &mut Viewport);
@@ -628,7 +628,11 @@ fn run_loop(
     let stop = |presenter: &mut dyn Presenter, status: ExitCode, message: &str| {
         presenter.finish();
         if !message.is_empty() {
-            eprintln!("rich: {}", crate::controls::shown(message));
+            crate::report::line(
+                crate::report::Level::Warning,
+                format!("rich: {}", crate::controls::shown(message)),
+                message,
+            );
         }
         status
     };

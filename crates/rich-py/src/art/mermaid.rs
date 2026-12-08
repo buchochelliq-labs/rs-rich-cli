@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use pyo3::create_exception;
-use pyo3::exceptions::{PyException, PyTypeError, PyValueError};
+use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyString};
 
@@ -26,7 +26,7 @@ use rich_mermaid::{Backend, Flowchart as CoreFlowchart, MermaidOptions, ParseErr
 use super::{bad_choice, kinded, normalized, repr_float, repr_opt, repr_str};
 use crate::renderable::{self, AsRenderable};
 
-create_exception!(_native, MermaidError, PyException);
+create_exception!(_native, MermaidError, crate::errors::RichError);
 create_exception!(_native, MermaidParseError, MermaidError);
 create_exception!(_native, MermaidLayoutError, MermaidError);
 create_exception!(_native, MmdcError, MermaidError);
@@ -1219,7 +1219,7 @@ fn mmdc_render_png<'py>(
                     E::Failed(_) => "failed",
                     E::Io(_) => "io",
                 };
-                kinded::<MmdcError>(py, error.to_string(), kind)
+                kinded::<MmdcError>(py, &error, kind)
             })?;
         Ok(PyBytes::new(py, &png))
     }

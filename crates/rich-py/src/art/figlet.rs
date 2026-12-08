@@ -9,7 +9,8 @@ use rich::protocol::Renderable;
 use rich::style::Style as CoreStyle;
 use rich_art::{FigletFont as CoreFont, FigletJustify, FontError};
 
-use super::{FigletFontError, Shared, bad_choice, path_arg, read_file, repr_str};
+use super::{FigletFontError, Shared, bad_choice, path_arg, read_file_capped, repr_str};
+use crate::limits::MAX_FIGLET_FONT_BYTES;
 use crate::renderable::{self, AsRenderable};
 use crate::style::resolved_style;
 
@@ -30,8 +31,26 @@ fn justify_name(justify: FigletJustify) -> &'static str {
     }
 }
 
+/// A `FigletFontError` with its `kind`, one per Rust variant.
 fn font_error(error: FontError) -> PyErr {
-    FigletFontError::new_err(error.to_string())
+    let kind = match error {
+        FontError::BadSignature => "bad_signature",
+        FontError::BadHeader { .. } => "bad_header",
+        FontError::Truncated => "truncated",
+        _ => "other",
+    };
+    Python::attach(|py| crate::errors::kinded::<FigletFontError>(py, error, kind))
+}
+
+/// A font over [`MAX_FIGLET_FONT_BYTES`]: `FigletFontError(kind="too_large")`.
+fn too_large() -> PyErr {
+    Python::attach(|py| {
+        crate::errors::kinded::<FigletFontError>(
+            py,
+            format!("the font is larger than {MAX_FIGLET_FONT_BYTES} bytes"),
+            "too_large",
+        )
+    })
 }
 
 /// A parsed FIGfont (`.flf`); `FigletFont()` is the bundled `standard` font.
@@ -48,6 +67,7 @@ impl FigletFont {
     #[pyo3(signature = (source=None))]
     fn new(source: Option<&str>) -> PyResult<Self> {
         let font = match source {
+            Some(source) if source.len() > MAX_FIGLET_FONT_BYTES => return Err(too_large()),
             Some(source) => CoreFont::parse(source).map_err(font_error)?,
             None => CoreFont::standard(),
         };
@@ -74,13 +94,16 @@ impl FigletFont {
     #[staticmethod]
     fn from_path(path: &Bound<'_, PyAny>) -> PyResult<Self> {
         let path = path_arg(path)?.ok_or_else(|| PyTypeError::new_err("expected a path"))?;
-        let bytes = read_file(&path)?;
-        // FIGfonts are Latin-1 as often as UTF-8; read either.
-        let source = match String::from_utf8(bytes) {
-            Ok(text) => text,
-            Err(error) => error.into_bytes().iter().map(|&b| char::from(b)).collect(),
-        };
-        FigletFont::new(Some(&source))
+        // Read at most one byte past the cap, so a huge file is never read
+        // whole.
+        let bytes = read_file_capped(&path, MAX_FIGLET_FONT_BYTES)?;
+        if bytes.len() > MAX_FIGLET_FONT_BYTES {
+            return Err(too_large());
+        }
+        // FIGfonts are Latin-1 as often as UTF-8: rs-rich-art reads either.
+        Ok(FigletFont {
+            inner: Arc::new(CoreFont::from_bytes(&bytes).map_err(font_error)?),
+        })
     }
 
     /// Rows in every character.

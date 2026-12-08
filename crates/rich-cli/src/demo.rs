@@ -195,7 +195,9 @@ fn tour(no_color: bool, delay: Duration, group: Option<&str>) -> std::io::Result
             let _ = terminal.flush();
         }
         // Never installed inside a host (`host::on_interrupt`): this ends
-        // only the `rich` binary's own process.
+        // only the `rich` binary's own process, with the run's one
+        // envelope when `--report json` asked for it.
+        let _ = crate::report::end(std::process::ExitCode::from(130));
         std::process::exit(130);
     })
     .map_err(std::io::Error::other)?;

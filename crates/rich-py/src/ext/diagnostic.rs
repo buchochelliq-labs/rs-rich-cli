@@ -366,7 +366,7 @@ fn location_arg(value: &Bound<'_, PyAny>) -> PyResult<CoreLocation> {
 }
 
 fn span_error(error: rich_ext::diagnostic::DiagnosticError) -> PyErr {
-    DiagnosticSpanError::new_err(error.to_string())
+    crate::errors::port::<DiagnosticSpanError>(error.to_string())
 }
 
 /// `SourceSnippet(name, source, start, end, *, context_lines=1, label=None)`:

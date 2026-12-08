@@ -569,7 +569,8 @@ fn parse_patch(py: Python<'_>, text: &str) -> PyResult<Patch> {
     parse_unified(text)
         .map(|inner| Patch { inner })
         .map_err(|e| {
-            let err = PatchParseError::new_err(format!("line {}: {}", e.line, e.message));
+            let err =
+                crate::errors::port::<PatchParseError>(format!("line {}: {}", e.line, e.message));
             let _ = err.value(py).setattr("line", e.line);
             err
         })
@@ -751,7 +752,7 @@ impl KeepFiles {
         CoreKeepFiles(self.patterns.clone())
             .apply(patch)
             .map(|inner| Patch { inner })
-            .map_err(|e| TransformError::new_err(e.message().to_string()))
+            .map_err(|e| crate::errors::port::<TransformError>(e.message().to_string()))
     }
 
     fn __call__(&self, py: Python<'_>, patch: &Bound<'_, PyAny>) -> PyResult<Patch> {
@@ -939,7 +940,7 @@ pub(crate) struct TestRun {
 }
 
 fn parse_error(error: reports::TestParseError) -> PyErr {
-    TestParseError::new_err(format!("{}: {}", error.format, error.message))
+    crate::errors::port::<TestParseError>(format!("{}: {}", error.format, error.message))
 }
 
 #[pymethods]

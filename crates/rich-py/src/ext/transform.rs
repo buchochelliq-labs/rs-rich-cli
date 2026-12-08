@@ -17,11 +17,11 @@ use super::common::{self, PipelineError, TransformError};
 use crate::text::Text;
 
 fn transform_error(error: rich_ext::transform::TransformError) -> PyErr {
-    TransformError::new_err(error.message().to_string())
+    crate::errors::port::<TransformError>(error.message().to_string())
 }
 
 fn plugin_error(error: rich_ext::plugin::PluginError) -> PyErr {
-    TransformError::new_err(error.to_string())
+    crate::errors::port::<TransformError>(error.to_string())
 }
 
 /// Apply a text transform to a `str` or `Text` argument, returning a `Text`.
@@ -160,7 +160,7 @@ impl Pipeline {
                 Ok(next) => next.unbind(),
                 Err(error) if error.is_instance_of::<TransformError>(py) => {
                     let reason = error.value(py).str()?.to_string();
-                    let wrapped = PipelineError::new_err(format!("{name}: {reason}"));
+                    let wrapped = crate::errors::port::<PipelineError>(format!("{name}: {reason}"));
                     let instance = wrapped.value(py);
                     instance.setattr("stage", name)?;
                     instance.setattr("reason", reason)?;

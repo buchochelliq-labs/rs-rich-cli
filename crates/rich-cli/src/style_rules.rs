@@ -75,15 +75,15 @@ impl RuleOptions {
 /// they never match, and a typo should not pass for "nothing matched".
 pub(crate) fn warn_unresolved(resolved: &ResolvedRules<'_>, headers: &[&str]) {
     for rule in resolved.unresolved() {
-        eprintln!(
-            "rich: warning: style rule {} names no column of this table (columns: {})",
+        crate::report::warn(format!(
+            "style rule {} names no column of this table (columns: {})",
             super::controls::shown(&format!("{:?}", rule.to_string())),
             headers
                 .iter()
                 .map(|h| super::controls::shown(h))
                 .collect::<Vec<_>>()
                 .join(", ")
-        );
+        ));
     }
 }
 

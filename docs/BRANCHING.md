@@ -627,8 +627,18 @@ builds, tests and publishes them when their version is not yet on PyPI. Their
 record tag is `python-vX.Y.Z`; it starts nothing.
 
 1. Bump `version` in `crates/rich-py/pyproject.toml` and `Cargo.toml` (CI's
-   `check` fails if they differ), then `release.py sync`.
-2. Release as above.
+   `check` fails if they differ), then `release.py sync`. The Python API
+   follows SemVer on its own ([Stability, for Python](https://buchochelliq-labs.github.io/rs-rich-cli/python/stability/)):
+   `python3 scripts/python_api_diff.py` compares the stubs and every
+   `__all__` with the last `python-v…` tag and fails a removed stable name
+   outside a major bump (for 0.x, a minor one); the release's Linux x86-64
+   wheel job runs it too.
+2. Give the CHANGELOG entry a **Python** section: what `python_api_diff.py`
+   reports as added and removed, deprecations (with the release that may
+   remove them) and changes to provisional names.
+3. Release as above. Besides the abi3 wheels (eight targets) and the sdist,
+   rab.yml builds a `cp314t` wheel per platform as `command` artifacts
+   (`scripts/build_free_threaded_wheel.py`).
 
 The `pypi` environment (Settings → Environments) is protected like
 `crates-io`: release tags only, with a required reviewer if wanted. Uploads

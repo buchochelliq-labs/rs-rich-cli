@@ -1,7 +1,11 @@
 # The Python bindings (`crates/rich-py`, the `rs-rich` wheel): lint, the
-# compatibility tests against Python rich 15.0.0, and a wheel for every
-# release target that must install and import on the oldest and newest
-# supported Python. `release.yml` (rab's build) builds the same wheels for a release.
+# compatibility tests against Python rich 15.0.0 (Linux on the oldest and
+# newest supported CPython, macOS and Windows on the newest, and the
+# free-threaded 3.14t), a wheel for every release target that must install
+# and import on the oldest and newest supported Python, the free-threaded
+# wheel, and a build from the sdist. `release.yml` (rab's build) builds the
+# same wheels for a release. The supported CPythons (#965 item 6): 3.11, the
+# oldest not at end of life, to 3.15.
 name: python
 
 on:
@@ -28,6 +32,8 @@ on:
       - "docs/python/**"
       - "scripts/capture_python_docs.py"
       - "scripts/check_python_stubs.py"
+      - "scripts/gen_python_notices.py"
+      - "scripts/build_free_threaded_wheel.py"
       - ".github/workflows/python.yml"
   push:
     branches: [main]
@@ -53,6 +59,8 @@ on:
       - "docs/python/**"
       - "scripts/capture_python_docs.py"
       - "scripts/check_python_stubs.py"
+      - "scripts/gen_python_notices.py"
+      - "scripts/build_free_threaded_wheel.py"
       - ".github/workflows/python.yml"
 
 # A pull request's newer run cancels its older one. Every other event gets a
@@ -84,6 +92,9 @@ jobs:
       - run: cargo fmt --manifest-path crates/rich-py/Cargo.toml --check
       - run: cargo clippy --manifest-path crates/rich-py/Cargo.toml --all-targets -- -D warnings
       - run: cargo clippy --manifest-path crates/rich-py/Cargo.toml --all-targets --features mmdc -- -D warnings
+      # The wheel's third-party notices follow its lockfile (#965 item 21).
+      - name: Third-party notices are current
+        run: python scripts/gen_python_notices.py --check
 
   # rs-rich-py's `rust-version` on exactly that toolchain, with the committed
   # lockfile, and its `lumis` feature (the lumis wheel) on rs-rich-lumis's
@@ -123,20 +134,27 @@ jobs:
         run: cargo +${{ steps.msrv.outputs.lumis }} check --locked --manifest-path crates/rich-py/Cargo.toml --all-targets --features lumis
 
   compat:
-    name: compatibility with rich 15.0.0 (Python ${{ matrix.python }})
-    # Ubuntu 24.04, not ubuntu-latest: actions/setup-python has no CPython
-    # 3.9 for Ubuntu 26.04, and the abi3 wheels promise 3.9 and later.
-    runs-on: ubuntu-24.04
+    name: compatibility with rich 15.0.0 (Python ${{ matrix.python }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.9", "3.13"]
+        # The whole suite on the oldest and newest supported CPython on Linux,
+        # and on the newest on macOS and Windows, where `rs_rich.tui`'s
+        # terminal pane and the console's file handling differ (#965 item 24).
+        # The stub check runs on the oldest and the newest.
+        include:
+          - { os: ubuntu-24.04, python: "3.11", stubs: true }
+          - { os: ubuntu-24.04, python: "3.15", stubs: true }
+          - { os: macos-15, python: "3.15", stubs: false }
+          - { os: windows-latest, python: "3.15", stubs: false }
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
+          allow-prereleases: true
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
@@ -144,24 +162,58 @@ jobs:
             .
       # test_cli.py compares `python -m rs_rich` with the `rich` binary.
       - name: Build the rich binary
+        shell: bash
         run: |
           # The wheel's CLI features exactly (crates/rich-py/Cargo.toml: the
           # defaults without `record`, plus `wasm-plugins`), so `rich doctor`
           # reports the same build.
           cargo build -p rs-rich-cli --bin rich --no-default-features --features fetch,art,mermaid,png,interact,wasm-plugins
-          echo "RS_RICH_CLI_BIN=$PWD/target/debug/rich" >> "$GITHUB_ENV"
+          suffix=""
+          if [ "$RUNNER_OS" = Windows ]; then suffix=".exe"; fi
+          # GITHUB_WORKSPACE, not $PWD: in bash on Windows $PWD is an MSYS
+          # path (/d/a/...) that Python's subprocess cannot start.
+          echo "RS_RICH_CLI_BIN=$GITHUB_WORKSPACE/target/debug/rich$suffix" >> "$GITHUB_ENV"
       - name: Install the bindings and the reference
         run: python -m pip install ./crates/rich-py "rich==15.0.0" pytest pillow
       - name: Compatibility and API tests
         run: python -m pytest -q crates/rich-py/tests
       # The stubs against the installed wheel (mypy's stubtest), and a typed
-      # program under mypy --strict: scripts/check_python_stubs.py. Once, on
-      # the newest Python.
+      # program under mypy --strict: scripts/check_python_stubs.py. On the
+      # oldest and the newest Python.
       - name: Type stubs match the wheel
-        if: matrix.python == '3.13'
+        if: matrix.stubs
         run: |
           python -m pip install "mypy==2.4.0"
           python scripts/check_python_stubs.py
+
+  # The whole suite on free-threaded CPython, with the GIL off (#965 item 7):
+  # `_native` declares `gil_used = false`, and this job is what shows it.
+  free-threaded:
+    name: compatibility with rich 15.0.0 (Python 3.14t, free-threaded)
+    runs-on: ubuntu-24.04
+    env:
+      PYTHON_GIL: "0"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14t"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            crates/rich-py
+            .
+      - name: Build the rich binary
+        run: |
+          cargo build -p rs-rich-cli --bin rich --no-default-features --features fetch,art,mermaid,png,interact,wasm-plugins
+          echo "RS_RICH_CLI_BIN=$PWD/target/debug/rich" >> "$GITHUB_ENV"
+      - name: Install the bindings and the reference
+        run: python -m pip install ./crates/rich-py "rich==15.0.0" pytest pillow
+      - name: The GIL stays off
+        run: python -c "import sys, rs_rich; assert not sys._is_gil_enabled()"
+      - name: Compatibility and API tests
+        run: python -m pytest -q crates/rich-py/tests
 
   wheels:
     name: wheel (${{ matrix.name }})
@@ -170,13 +222,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: linux-x86_64, os: ubuntu-24.04, target: x86_64 }
+          - { name: linux-x86_64, os: ubuntu-24.04, target: x86_64, smoke: host }
           # Cross-build from x86_64: maturin-action's aarch64 musl bootstrap
           # download fails inside the native ARM manylinux container.
-          - { name: linux-aarch64, os: ubuntu-24.04, target: aarch64 }
-          - { name: macos-arm64, os: macos-15, target: aarch64 }
-          - { name: macos-x86_64, os: macos-15-intel, target: x86_64 }
-          - { name: windows-x86_64, os: windows-latest, target: x64 }
+          - { name: linux-aarch64, os: ubuntu-24.04, target: aarch64, smoke: artifact }
+          # musllinux (#965 item 23): smoke-tested in an Alpine container.
+          - { name: linux-musl-x86_64, os: ubuntu-24.04, target: x86_64-unknown-linux-musl, smoke: alpine }
+          - { name: linux-musl-aarch64, os: ubuntu-24.04, target: aarch64-unknown-linux-musl, smoke: artifact }
+          - { name: macos-arm64, os: macos-15, target: aarch64, smoke: host }
+          - { name: macos-x86_64, os: macos-15-intel, target: x86_64, smoke: host }
+          - { name: windows-x86_64, os: windows-latest, target: x64, smoke: host }
+          - { name: windows-arm64, os: windows-11-arm, target: aarch64-pc-windows-msvc, smoke: host }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -189,25 +245,34 @@ jobs:
         with:
           target: ${{ matrix.target }}
           manylinux: auto
-          args: --release --out dist --manifest-path crates/rich-py/Cargo.toml
+          args: --release --locked --out dist --manifest-path crates/rich-py/Cargo.toml
       - uses: actions/setup-python@v7
+        if: matrix.smoke == 'host'
         with:
-          python-version: "3.9"
-      - name: Install and import on Python 3.9
-        if: matrix.name != 'linux-aarch64'
+          python-version: "3.11"
+      - name: Install and import on Python 3.11
+        if: matrix.smoke == 'host'
         shell: bash
         run: python crates/rich-py/tests/smoke.py dist
       - uses: actions/setup-python@v7
+        if: matrix.smoke == 'host'
         with:
-          python-version: "3.13"
-      - name: Install and import on Python 3.13
-        if: matrix.name != 'linux-aarch64'
+          python-version: "3.15"
+          allow-prereleases: true
+      - name: Install and import on Python 3.15
+        if: matrix.smoke == 'host'
         shell: bash
         run: python crates/rich-py/tests/smoke.py dist
+      - name: Install and import on Alpine (Python 3.11 and 3.13)
+        if: matrix.smoke == 'alpine'
+        run: |
+          for version in 3.11 3.13; do
+            docker run --rm -v "$PWD:/io" -w /io "python:$version-alpine" python crates/rich-py/tests/smoke.py dist
+          done
       - uses: actions/upload-artifact@v7
-        if: matrix.name == 'linux-aarch64'
+        if: matrix.smoke == 'artifact'
         with:
-          name: wheel-linux-aarch64
+          name: wheel-${{ matrix.name }}
           path: dist/*.whl
           if-no-files-found: error
       # The Python site's pictures (docs/python/media) are rendered by the
@@ -226,15 +291,82 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.9"
+          python-version: "3.11"
       - uses: actions/download-artifact@v8
         with:
           name: wheel-linux-aarch64
           path: dist
-      - name: Install and import on Python 3.9
+      - uses: actions/download-artifact@v8
+        with:
+          name: wheel-linux-musl-aarch64
+          path: dist-musl
+      - name: Install and import the musllinux wheel on Alpine
+        run: |
+          for version in 3.11 3.13; do
+            docker run --rm -v "$PWD:/io" -w /io "python:$version-alpine" python crates/rich-py/tests/smoke.py dist-musl
+          done
+      - name: Install and import on Python 3.11
         run: python crates/rich-py/tests/smoke.py dist
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
-      - name: Install and import on Python 3.13
+          python-version: "3.15"
+          allow-prereleases: true
+      - name: Install and import on Python 3.15
         run: python crates/rich-py/tests/smoke.py dist
+
+  # The free-threaded (cp314t) wheel, built as the release builds it
+  # (scripts/build_free_threaded_wheel.py; rab.yml's `command` artifacts),
+  # then installed and imported on 3.14t.
+  free-threaded-wheels:
+    name: wheel (${{ matrix.name }}, cp314t)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, os: ubuntu-24.04 }
+          - { name: macos-arm64, os: macos-15 }
+          - { name: windows-x86_64, os: windows-latest }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Build the cp314t wheel
+        shell: bash
+        run: python scripts/build_free_threaded_wheel.py build --out dist
+      - name: Install and import on Python 3.14t
+        shell: bash
+        run: python scripts/build_free_threaded_wheel.py smoke dist
+
+  # The sdist builds a wheel that works (#965 item 23): the release builds
+  # one, and pip builds from it wherever no wheel fits.
+  sdist:
+    name: build from the sdist
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/rich-py
+      - name: Build the sdist
+        run: |
+          python -m pip install "maturin>=1.9,<2"
+          maturin sdist --manifest-path crates/rich-py/Cargo.toml --out sdist
+      - name: Install from the sdist and import
+        run: |
+          python -m pip install sdist/rs_rich-*.tar.gz
+          python - <<'PY'
+          import io
+          from importlib.metadata import files
+          from rs_rich.console import Console
+          out = io.StringIO()
+          Console(file=out, width=20).print("[bold]sdist[/]")
+          assert out.getvalue() == "sdist\n", out.getvalue()
+          assert {"LICENSE", "THIRD_PARTY.md"} <= {f.name for f in files("rs-rich")}
+          PY

@@ -11,7 +11,9 @@ fn doctor_json_reports_redirected_capabilities_without_environment_secrets() {
         .output()
         .unwrap();
     assert!(output.status.success(), "{output:?}");
-    assert!(output.stderr.is_empty(), "{output:?}");
+    // The document on stdout, the envelope on stderr (#964 item 8).
+    let envelope: serde_json::Value = serde_json::from_slice(&output.stderr).unwrap();
+    assert_eq!(envelope["command"], "doctor", "{output:?}");
     let text = String::from_utf8(output.stdout).unwrap();
     let report: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert_eq!(report["terminal"]["stdout_tty"], false);

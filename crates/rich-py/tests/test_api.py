@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 import rs_rich
+from conftest import RICH_ON_A_MODERN_TERMINAL
 from rs_rich.console import Console
 from rs_rich.errors import MarkupError, StyleSyntaxError
 from rs_rich.panel import Panel
@@ -40,9 +41,10 @@ def test_a_rich_example_runs_with_only_its_imports_changed():
         if old != new
     ]
     assert changed and all(old.startswith("from rich.") for old, _ in changed)
-    output = run(source)
+    # Both runs start the same, with Rich on a modern terminal (conftest).
+    output = run(RICH_ON_A_MODERN_TERMINAL + source)
     assert b"Star Wars Movies" in output
-    assert run(ported) == output
+    assert run(RICH_ON_A_MODERN_TERMINAL + ported) == output
 
 
 def test_print_writes_to_stdout_and_the_global_console():

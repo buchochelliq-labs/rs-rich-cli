@@ -9,7 +9,7 @@
 //! because the flat native module already has a `Node`.
 
 use pyo3::create_exception;
-use pyo3::exceptions::{PyException, PyValueError};
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 use rich::protocol::Renderable;
@@ -23,7 +23,7 @@ use crate::art::{repr_opt, repr_str};
 use crate::ext::common::names;
 use crate::renderable::{self, AsRenderable};
 
-create_exception!(_native, DiagramError, PyException);
+create_exception!(_native, DiagramError, crate::errors::RichError);
 create_exception!(_native, DotError, DiagramError);
 create_exception!(_native, DiagramLayoutError, DiagramError);
 
@@ -326,7 +326,13 @@ impl Graph {
 }
 
 fn layout_error(error: impl std::fmt::Display) -> PyErr {
-    DiagramLayoutError::new_err(format!("too large to draw: {error}"))
+    Python::attach(|py| {
+        crate::errors::kinded::<DiagramLayoutError>(
+            py,
+            format!("too large to draw: {error}"),
+            "too_large",
+        )
+    })
 }
 
 /// Lay out and draw `graph` as lines of text (`rich_diagram::draw`). Raises
@@ -414,13 +420,20 @@ impl Diagram {
 }
 
 fn dot_error(error: &CoreDotError) -> PyErr {
-    let exception = DotError::new_err(error.to_string());
+    // `unsupported`: a construct this parser does not read (`construct`
+    // names it); `syntax`: anything else.
+    let kind = if error.construct.is_some() {
+        "unsupported"
+    } else {
+        "syntax"
+    };
     Python::attach(|py| {
+        let exception = crate::errors::kinded::<DotError>(py, error, kind);
         let value = exception.value(py);
         let _ = value.setattr("line", error.line);
         let _ = value.setattr("construct", error.construct.clone());
-    });
-    exception
+        exception
+    })
 }
 
 /// A cluster of a parsed DOT graph: a `subgraph cluster…` and its nodes.

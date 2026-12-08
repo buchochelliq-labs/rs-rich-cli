@@ -172,12 +172,15 @@ fn process_config_dir(home: Option<&std::path::Path>) -> Option<PathBuf> {
     DIR.get_or_init(|| {
         let found = user_config_dir(home, std::env::var_os("XDG_CONFIG_HOME").as_deref())?;
         if let Some(new) = &found.moved_to {
-            eprintln!(
-                "rich: note: XDG_CONFIG_HOME is set, so rich's configuration and micro assets \
-                 are now read from {}; {} still holds them and was read this once: move its \
-                 files there",
-                super::controls::shown(&new.display().to_string()),
-                super::controls::shown(&found.dir.display().to_string()),
+            crate::report::notice(
+                crate::report::Level::Note,
+                format!(
+                    "XDG_CONFIG_HOME is set, so rich's configuration and micro assets are now \
+                     read from {}; {} still holds them and was read this once: move its files \
+                     there",
+                    super::controls::shown(&new.display().to_string()),
+                    super::controls::shown(&found.dir.display().to_string()),
+                ),
             );
             let _ = std::fs::create_dir_all(new);
         }
@@ -1114,7 +1117,7 @@ fn selected_theme(
     let (installed, warnings) = super::marketplace::installed_theme(name);
     if warn {
         for warning in warnings {
-            eprintln!("rich: warning: {}", super::controls::shown(&warning));
+            crate::report::warn(super::controls::shown(&warning));
         }
     }
     installed.ok_or_else(|| {
@@ -1144,43 +1147,42 @@ fn explicit_theme_styles(args: &[String]) -> Result<ThemeStyles, String> {
 }
 
 pub(crate) fn config_args(args: &[String], roots: &ConfigRoots) -> Result<Vec<String>, String> {
-    let json_report = super::wants_json_report(args);
     let args = arguments(args)?;
     let (mut configuration, sources) = load(&args, roots, false)?;
-    if !json_report {
-        for warning in config_warnings(&configuration) {
-            eprintln!("rich: warning: {}", super::controls::shown(&warning));
-        }
+    // Warnings go to standard error, or with `--report json` into the
+    // report's notices (#964 item 7b): never dropped.
+    for warning in config_warnings(&configuration) {
+        crate::report::warn(super::controls::shown(&warning));
     }
     // Only a trusted file (the user's, or `--config`'s) may name a theme
     // file, and it is the first.
     let source = sources.first().cloned();
-    let theme_styles = selected_theme(&mut configuration, &args, !json_report)?;
+    let theme_styles = selected_theme(&mut configuration, &args, true)?;
     explicit_theme_styles(&args.cleaned)?;
     let mut settings = configuration.settings;
     let overrides = overrides(&args.cleaned);
     normalize_watch(&mut settings, &overrides)?;
     let explicit: BTreeSet<_> = overrides.into_keys().collect();
     // Moot when the command line names its own theme file.
-    if configuration.ignored_theme_file && !json_report && !explicit.contains("theme_file") {
-        eprintln!("rich: warning: {UNTRUSTED_THEME_FILE}");
+    if configuration.ignored_theme_file && !explicit.contains("theme_file") {
+        crate::report::warn(UNTRUSTED_THEME_FILE);
     }
     for key in &configuration.ignored_export {
-        if !json_report && !explicit.contains(*key) {
-            eprintln!("rich: warning: {}", untrusted_export(key));
+        if !explicit.contains(*key) {
+            crate::report::warn(untrusted_export(key));
         }
     }
-    if configuration.ignored_mmdc && !json_report && !explicit.contains("mermaid_backend") {
-        eprintln!("rich: warning: {UNTRUSTED_MMDC}");
+    if configuration.ignored_mmdc && !explicit.contains("mermaid_backend") {
+        crate::report::warn(UNTRUSTED_MMDC);
     }
-    if configuration.ignored_graphviz && !json_report && !explicit.contains("dot_backend") {
-        eprintln!("rich: warning: {UNTRUSTED_GRAPHVIZ}");
+    if configuration.ignored_graphviz && !explicit.contains("dot_backend") {
+        crate::report::warn(UNTRUSTED_GRAPHVIZ);
     }
-    if configuration.ignored_plugins && !json_report {
-        eprintln!("rich: warning: {UNTRUSTED_PLUGINS}");
+    if configuration.ignored_plugins {
+        crate::report::warn(UNTRUSTED_PLUGINS);
     }
-    if configuration.ignored_micro_project && !json_report && !explicit.contains("micro_project") {
-        eprintln!("rich: warning: {UNTRUSTED_MICRO_PROJECT}");
+    if configuration.ignored_micro_project && !explicit.contains("micro_project") {
+        crate::report::warn(UNTRUSTED_MICRO_PROJECT);
     }
     let mut result = Vec::new();
     for (name, style) in theme_styles {
@@ -1207,12 +1209,10 @@ pub(crate) fn config_args(args: &[String], roots: &ConfigRoots) -> Result<Vec<St
         // A config shared from an mmdc build must not break this one: fall
         // back to the default text backend. On the command line it is an error.
         if key == "mermaid_backend" && value.as_str() == Some("mmdc") && !cfg!(feature = "mmdc") {
-            if !json_report {
-                eprintln!(
-                    "rich: warning: config mermaid_backend = \"mmdc\" needs a build with the \
-                     mmdc feature; drawing Mermaid as text"
-                );
-            }
+            crate::report::warn(
+                "config mermaid_backend = \"mmdc\" needs a build with the mmdc feature; \
+                 drawing Mermaid as text",
+            );
             continue;
         }
         if let (Some(file), Some(config)) =
@@ -1401,9 +1401,8 @@ pub(crate) fn inspect(args: &[String], roots: &ConfigRoots) -> Result<Option<Str
         "theme_styles": theme_styles,
         "settings": settings,
     });
-    serde_json::to_string_pretty(&output)
-        .map(Some)
-        .map_err(|e| e.to_string())
+    // Terminal-safe, as the report envelope is (#964).
+    Ok(Some(crate::report::to_json_pretty(&output)))
 }
 
 /// What `config explain` layers, lowest precedence first after the defaults.

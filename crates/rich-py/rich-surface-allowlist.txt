@@ -1,0 +1,88 @@
+# Where rs_rich's names and signatures differ from Rich's, for the covered
+# Rich modules (tests/test_rich_surface.py, #965 item 4). One entry per line:
+# the rs_rich name (a method as `Class.method`), two spaces, `# ` and why.
+# An entry the test no longer needs fails it, so the list only shrinks.
+
+# rich.box: core's boxes are fixed values; a Box cannot be built from its
+# characters, and the drawing helpers belong to core.
+rs_rich.box.Box  # custom boxes are not supported: core's boxes are fixed (compatibility.md)
+rs_rich.box.Box.substitute  # core substitutes boxes (safe_box, ascii) when it renders
+rs_rich.box.Box.get_plain_headed_box  # core picks the plain-headed box when it renders
+rs_rich.box.Box.get_top  # core draws a box's edges when it renders
+rs_rich.box.Box.get_row  # core draws a box's rows when it renders
+rs_rich.box.Box.get_bottom  # core draws a box's edges when it renders
+
+# rich.cells
+rs_rich.cells.CellTable  # Rich's width-table cache; core measures with its own tables
+
+# rich.console
+rs_rich.console.NoChange  # ConsoleOptions.update takes keyword arguments; there is no NO_CHANGE sentinel
+rs_rich.console.ConsoleOptions  # made by the console (Console.options), not by hand
+rs_rich.console.ConsoleOptions.update  # takes the changed fields as keyword arguments (**changes)
+rs_rich.console.RichCast  # a typing protocol: in the type stubs only
+rs_rich.console.ConsoleRenderable  # a typing protocol: in the type stubs only
+rs_rich.console.NewLine  # Console.line's internal renderable
+rs_rich.console.ScreenUpdate  # Console.update_screen_lines' internal renderable
+rs_rich.console.Capture  # made by Console.capture(), not by hand
+rs_rich.console.ThemeContext  # made by Console.use_theme(), not by hand
+rs_rich.console.ConsoleThreadLocals  # the theme stack and buffer belong to the console (compatibility.md)
+rs_rich.console.RenderHook  # push_render_hook takes any object with process_renderables; there is no base class
+rs_rich.console.get_windows_console_features  # the legacy Windows console API is not supported: the port writes VT sequences
+rs_rich.console.detect_legacy_windows  # the legacy Windows console API is not supported: the port writes VT sequences
+rs_rich.console.Console.control  # takes rich.control objects, which are not covered; use the console's own methods
+rs_rich.console.Console.on_broken_pipe  # Rich's internal handler for a closed stdout
+rs_rich.console.Console.render_str  # highlighter= is not taken: render_str uses the console's highlighter
+
+# rich.layout
+rs_rich.layout.Splitter.get_tree_icon  # core's splitters draw the layout tree
+rs_rich.layout.Splitter.divide  # core's splitters divide the region when it renders
+
+# rich.markdown: Markdown renders in core; Rich's element classes, which a
+# program subclasses to change Rich's renderer, are not exposed.
+rs_rich.markdown.MarkdownElement  # core renders Markdown; no element classes
+rs_rich.markdown.UnknownElement  # core renders Markdown; no element classes
+rs_rich.markdown.TextElement  # core renders Markdown; no element classes
+rs_rich.markdown.Paragraph  # core renders Markdown; no element classes
+rs_rich.markdown.HeadingFormat  # core renders Markdown; no element classes
+rs_rich.markdown.Heading  # core renders Markdown; no element classes
+rs_rich.markdown.CodeBlock  # core renders Markdown; no element classes
+rs_rich.markdown.BlockQuote  # core renders Markdown; no element classes
+rs_rich.markdown.HorizontalRule  # core renders Markdown; no element classes
+rs_rich.markdown.TableElement  # core renders Markdown; no element classes
+rs_rich.markdown.TableHeaderElement  # core renders Markdown; no element classes
+rs_rich.markdown.TableBodyElement  # core renders Markdown; no element classes
+rs_rich.markdown.TableRowElement  # core renders Markdown; no element classes
+rs_rich.markdown.TableDataElement  # core renders Markdown; no element classes
+rs_rich.markdown.ListElement  # core renders Markdown; no element classes
+rs_rich.markdown.ListItem  # core renders Markdown; no element classes
+rs_rich.markdown.Link  # core renders Markdown; no element classes
+rs_rich.markdown.ImageItem  # core renders Markdown; no element classes
+rs_rich.markdown.MarkdownContext  # core renders Markdown; no element classes
+
+# rich.pretty
+rs_rich.pretty.is_expandable  # a helper of Rich's pretty-printing walk, which is core's here
+
+# rich.progress
+rs_rich.progress.ProgressSample  # core keeps a task's speed samples
+
+# rich.segment
+rs_rich.segment.ControlType  # rich.control is not covered (compatibility.md)
+rs_rich.segment.Segment  # text defaults to "" (Rich requires it)
+rs_rich.segment.Segment.split_cells  # not exposed: core splits segments when it renders
+rs_rich.segment.Segments  # print the segments, or a Group of them
+rs_rich.segment.SegmentLines  # print the segments, or a Group of them
+
+# rich.syntax: code colours come from syntect, not Pygments (compatibility.md).
+rs_rich.syntax.SyntaxTheme  # Syntax takes syntect theme names
+rs_rich.syntax.PygmentsSyntaxTheme  # Syntax takes syntect theme names
+rs_rich.syntax.ANSISyntaxTheme  # Syntax takes syntect theme names
+rs_rich.syntax.PaddingProperty  # Rich's internal descriptor for Syntax.padding
+
+# rich.table: Table.columns and Table.rows are read-only copies (compatibility.md).
+rs_rich.table.Column  # made by Table.add_column; read back from Table.columns
+rs_rich.table.Column.copy  # Table.columns already returns copies
+rs_rich.table.Row  # read back from Table.rows
+rs_rich.table.Table.get_row_style  # core works out row styles when it renders
+
+# rich.traceback
+rs_rich.traceback.PathHighlighter  # Traceback highlights paths in core

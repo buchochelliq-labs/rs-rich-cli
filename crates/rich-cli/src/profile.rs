@@ -175,7 +175,7 @@ pub(crate) fn profile(cli: &Cli) -> Result<Profile, Failure> {
             } else {
                 "Ctrl-D"
             };
-            eprintln!("rich: reading stdin; finish input with {eof}");
+            crate::note(format!("reading stdin; finish input with {eof}"));
         }
         Box::new(BufReader::new(std::io::stdin()))
     } else {

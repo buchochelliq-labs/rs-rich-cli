@@ -12,7 +12,7 @@
 # weaken its own checks.
 #
 # 1. Every listing validates with rs-rich-cli's scripts/validate_marketplace.py
-#    at `vars.RS_RICH_CLI_REF`, as the signing workflow does.
+#    at the pinned `RS_RICH_CLI_REF` commit, as the signing workflow does.
 # 2. Each new or changed version's artifact is downloaded (or, for this
 #    repository's own artifacts/, read from the pull request) and its size
 #    and SHA-256 checked; a crate's hash must be crates.io's index checksum.
@@ -43,9 +43,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # As sign-index.yml: rs-rich-cli's release-0.0.24 commit unless the variable
-  # names another.
-  RS_RICH_CLI_REF: ${{ vars.RS_RICH_CLI_REF || 'c2d65880a1e6416fac548ef362fe578b2db7cd76' }}
+  # As sign-index.yml, and moved with it: rs-rich-cli's #978 merge (listing
+  # schema 2).
+  RS_RICH_CLI_REF: 6cd429e487c3e5090cc3a2130ee373d858a4cc9a
 
 jobs:
   check:
