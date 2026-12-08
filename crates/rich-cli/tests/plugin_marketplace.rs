@@ -778,6 +778,43 @@ fn install_list_disable_enable_and_remove_a_theme() {
 }
 
 #[test]
+fn a_newer_state_schema_is_refused_before_anything_changes() {
+    let w = world();
+    assert_code(&w.plugin(&["install", "solarized", "--yes"]), 0);
+    let state = w.plugins.join("marketplace.state.json");
+    std::fs::write(&state, r#"{"schema_version": 2, "elsewhere": true}"#).unwrap();
+    let lock = std::fs::read(w.plugins.join("marketplace.lock.json")).unwrap();
+    let artifact = w.plugins.join("solarized/solarized-1.2.0.ini");
+    for args in [
+        &["remove", "solarized"][..],
+        &["disable", "solarized"],
+        &["install", "echo-agent", "--yes"],
+        &["update", "--yes"],
+    ] {
+        let out = w.plugin(args);
+        assert_code(&out, 3);
+        assert!(
+            text(&out.stderr).contains("needs a newer rich"),
+            "{args:?}: {}",
+            text(&out.stderr)
+        );
+        assert_eq!(
+            std::fs::read(w.plugins.join("marketplace.lock.json")).unwrap(),
+            lock,
+            "{args:?}"
+        );
+        assert_eq!(std::fs::read(&artifact).unwrap(), THEME, "{args:?}");
+        assert!(
+            std::fs::read_to_string(&state)
+                .unwrap()
+                .contains("elsewhere")
+        );
+    }
+    // Reading still works.
+    assert_code(&w.plugin(&["list"]), 0);
+}
+
+#[test]
 fn a_bad_hash_is_refused_and_nothing_is_written() {
     let w = world();
     let out = w.plugin(&["install", "broken", "--yes", "--report", "json"]);

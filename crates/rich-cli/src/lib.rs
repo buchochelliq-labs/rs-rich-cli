@@ -4986,8 +4986,15 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
     };
     // `ansi explain` shows escapes visibly; neutralising them first would
     // leave nothing to explain.
+    // JSON and notebooks are sanitized after parsing (their decoded strings),
+    // so the unsanitized source is kept: an escape spelling such as
+    // `\u{202E}` inside a JSON string is not valid JSON.
+    let mut structured_source = None;
     if cli.sanitize && mode != Mode::AnsiExplain {
-        content = crate::controls::visible(&content);
+        let sanitized = crate::controls::visible(&content);
+        if sanitized != content {
+            structured_source = Some(std::mem::replace(&mut content, sanitized));
+        }
     }
 
     // `--format` routes input automatic mode would print as text (stdin, no
@@ -5038,9 +5045,13 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
         mode = Mode::Syntax;
     }
 
+    // Only JSON and notebooks read the unsanitized source.
+    let structured_source = structured_source.filter(|_| matches!(mode, Mode::Json | Mode::Ipynb));
+    let parse_source = structured_source.as_deref().unwrap_or(&content);
+
     // Pre-parse JSON so a parse error surfaces before any (HTML) rendering.
     let json_content = if mode == Mode::Json && cli.sanitize {
-        match sanitize_json_source(content.trim()) {
+        match sanitize_json_source(parse_source.trim()) {
             Ok(content) => Some(content),
             Err(err) => {
                 return fail(&cli, ExitClass::Data, format!("invalid JSON: {err}"));
@@ -5067,7 +5078,7 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
     // a broken notebook reported an error and exited 0, while a broken .json
     // exited 1. A malformed input must not look like success to a script.
     if mode == Mode::Ipynb {
-        let notebook = match serde_json::from_str::<serde_json::Value>(&content) {
+        let notebook = match serde_json::from_str::<serde_json::Value>(parse_source) {
             Ok(mut value) if value.get("cells").and_then(|c| c.as_array()).is_some() => {
                 if cli.sanitize {
                     sanitize_json_value(&mut value);

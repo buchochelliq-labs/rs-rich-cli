@@ -336,6 +336,29 @@ fn sanitize_covers_decoded_json_strings() {
 }
 
 #[test]
+fn sanitize_parses_json_and_notebooks_with_literal_bidi_characters() {
+    // A literal U+202E inside a JSON string is valid JSON: it is parsed, and
+    // shown as an escape once decoded.
+    let (out, ok) = run(
+        &["--no-color", "--json", "--sanitize", "-"],
+        "{\"v\":\"a\u{202e}b\"}",
+    );
+    assert!(ok, "got: {out:?}");
+    // JSON output spells the escape's backslash as `\\`.
+    assert!(out.contains(r#"a\\u{202E}b"#), "got: {out:?}");
+    assert!(!out.contains('\u{202e}'), "got: {out:?}");
+
+    let notebook = concat!(
+        r#"{"cells":[{"cell_type":"markdown","metadata":{},"source":["x"#,
+        "\u{202e}",
+        r#"y"]}],"metadata":{},"nbformat":4,"nbformat_minor":5}"#
+    );
+    let (out, ok) = run(&["--no-color", "--ipynb", "--sanitize", "-"], notebook);
+    assert!(ok, "got: {out:?}");
+    assert!(out.contains("x\\u{202E}y"), "got: {out:?}");
+}
+
+#[test]
 fn sanitize_covers_titles_and_captions() {
     let (out, ok) = run(
         &[

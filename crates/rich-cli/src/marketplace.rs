@@ -989,17 +989,25 @@ impl State {
         serde_json::to_string_pretty(&value).unwrap_or_default() + "\n"
     }
 
-    /// Write the state back, keeping the keys this release does not know.
-    /// A file of a newer schema is never written: it needs a newer rich.
-    pub(crate) fn save(&self, dir: &Path) -> Outcome<()> {
-        if let Some(version) = self.newer {
-            return Err(input(format!(
+    /// Refused when the file is of a newer schema, which this release never
+    /// writes: a command that changes installed packages checks this before
+    /// it changes anything, so a refusal leaves them as they were.
+    pub(crate) fn writable(&self, dir: &Path) -> Outcome<()> {
+        match self.newer {
+            Some(version) => Err(input(format!(
                 "{}: schema_version {version} needs a newer rich (this one writes \
                  {STATE_SCHEMA_VERSION}); installed packages still load, but rich plugin cannot \
                  change them",
                 State::path(dir).display()
-            )));
+            ))),
+            None => Ok(()),
         }
+    }
+
+    /// Write the state back, keeping the keys this release does not know.
+    /// A file of a newer schema is never written: it needs a newer rich.
+    pub(crate) fn save(&self, dir: &Path) -> Outcome<()> {
+        self.writable(dir)?;
         write_atomically(&State::path(dir), self.to_json().as_bytes())
             .map_err(|e| input(format!("{}: {e}", State::path(dir).display())))
     }
@@ -2533,6 +2541,7 @@ fn install(options: &Options) -> Outcome<Done> {
         .collect::<Outcome<Vec<_>>>()?;
     let dir = require_dir(options)?;
     let mut state = State::load(&dir)?;
+    state.writable(&dir)?;
     let market = open(options, &dir, &mut state)?;
     let host = host();
     let mut text = String::new();
@@ -2677,6 +2686,7 @@ fn update(options: &Options) -> Outcome<Done> {
         options.positionals.clone()
     };
     let mut state = State::load(&dir)?;
+    state.writable(&dir)?;
     let market = open(options, &dir, &mut state)?;
     let host = host();
     let mut text = String::new();
@@ -2760,6 +2770,7 @@ fn remove(options: &Options) -> Outcome<Done> {
     let dir = require_dir(options)?;
     let install_dir = rich_marketplace::InstallDir::new(&dir);
     let mut state = State::load(&dir)?;
+    state.writable(&dir)?;
     let mut text = String::new();
     let mut removed = Vec::new();
     let mut agents = load_agents(options, &dir)?;
@@ -2870,6 +2881,7 @@ fn set_enabled(options: &Options, enabled: bool) -> Outcome<Done> {
     let dir = require_dir(options)?;
     let lock = lockfile(options, &dir)?;
     let mut state = State::load(&dir)?;
+    state.writable(&dir)?;
     let mut text = String::new();
     let mut changed = Vec::new();
     for id in &options.positionals {
