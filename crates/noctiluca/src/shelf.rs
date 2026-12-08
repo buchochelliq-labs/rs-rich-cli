@@ -54,6 +54,8 @@ pub fn pages_a_shelf(shelves: &[Shelf], control: &crate::model::Control, cell: (
         })
 }
 
+/// The shelf drawn as one line `width` cells wide (at least 8): the items shown
+/// and where they are in the whole.
 pub fn strip(shelf: &Shelf, width: usize) -> Line {
     let width = width.max(8);
     let (first, shown) = shelf.shown();

@@ -104,6 +104,7 @@ pub const MAX_LABEL_CELLS: usize = 16;
 /// What a rule is, for the config, the command line and the about page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RuleInfo {
+    /// The rule this describes.
     pub rule: Rule,
     /// Its name in the config and on the command line.
     pub name: &'static str,
@@ -239,6 +240,7 @@ pub const RULES: &[RuleInfo] = &[
 ];
 
 impl Rule {
+    /// What the rule is: its entry in [`RULES`].
     pub fn info(self) -> &'static RuleInfo {
         RULES
             .iter()
@@ -246,6 +248,7 @@ impl Rule {
             .expect("every rule is listed")
     }
 
+    /// Its name in the config and on the command line (`fold-labels`).
     pub fn name(self) -> &'static str {
         self.info().name
     }
@@ -292,10 +295,12 @@ impl Adapt {
         Adapt(0)
     }
 
+    /// Whether `rule` is on.
     pub fn on(self, rule: Rule) -> bool {
         self.0 & rule.bit() != 0
     }
 
+    /// Turn `rule` on or off.
     pub fn set(&mut self, rule: Rule, on: bool) {
         if on {
             self.0 |= rule.bit();
@@ -305,11 +310,13 @@ impl Adapt {
     }
 
     #[must_use]
+    /// These rules, with `rule` turned on or off.
     pub fn with(mut self, rule: Rule, on: bool) -> Adapt {
         self.set(rule, on);
         self
     }
 
+    /// Whether no rule is on: the faithful projection.
     pub fn is_none(self) -> bool {
         self.0 == 0
     }
@@ -423,7 +430,9 @@ pub fn picture_cells(
 /// The terminal's background, light or dark.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Background {
+    /// Light text on a dark background.
     Dark,
+    /// Dark text on a light background.
     Light,
 }
 

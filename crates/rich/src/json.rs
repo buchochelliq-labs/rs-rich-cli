@@ -1344,7 +1344,7 @@ mod tests {
         for (open, close, what) in [("[", "]", "array"), ("{\"a\":", "}", "object")] {
             for depth in [MAX_DEPTH + 1, 100_000] {
                 let payload = format!("{}1{}", open.repeat(depth), close.repeat(depth));
-                let error = Json::new(&payload).err().expect("too deep");
+                let error = Json::new(&payload).expect_err("too deep");
                 assert!(
                     error.to_string().contains(&format!(
                         "maximum recursion depth exceeded while decoding a JSON {what}"

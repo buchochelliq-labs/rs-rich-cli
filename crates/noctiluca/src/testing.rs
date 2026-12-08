@@ -15,17 +15,22 @@ use crate::engine::{
 };
 
 /// What a [`FakeEngine`] shows, shared with the test.
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub struct FakeState {
     /// Snapshots by name (`"reader"`); a URL opens the one whose name its
     /// last path segment starts with.
     pub pages: HashMap<String, PageSnapshot>,
+    /// The name of the snapshot shown now.
     pub current: Option<String>,
+    /// The addresses visited, oldest first.
     pub history: Vec<String>,
+    /// Where in `history` the page is.
     pub at: usize,
     /// Every action the engine was asked for, in order.
     pub actions: Vec<PageAction>,
+    /// Every address opened, in order.
     pub opened: Vec<String>,
+    /// Events waiting for the tab to take them.
     pub events: Vec<EngineEvent>,
     /// Media elements' playback, by node; media ops change it.
     pub media: HashMap<i64, Playback>,
@@ -294,6 +299,7 @@ pub fn feed_snapshot_of(url: &str, first: i64, last: i64) -> PageSnapshot {
 /// the inherited ones from their parent as CSS does; a text node takes
 /// its parent's, as Chrome reports a text's style. Nodes are in document
 /// order, each `backendNodeId` its index plus one.
+#[derive(Debug)]
 pub struct PageBuilder {
     url: String,
     title: String,
@@ -590,8 +596,17 @@ pub type OnAct = Box<dyn FnMut(&PageAction, &mut FakeState) + Send>;
 
 /// A browser that is not one.
 pub struct FakeEngine {
+    /// What it shows, shared with the test.
     pub state: Arc<Mutex<FakeState>>,
     on_act: Option<OnAct>,
+}
+
+impl std::fmt::Debug for FakeEngine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FakeEngine")
+            .field("state", &self.state)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The current page's snapshot, after [`FakeState::read_cost`].

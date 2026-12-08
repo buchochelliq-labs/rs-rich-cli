@@ -34,7 +34,9 @@ mod source;
 /// A run of text on a line with one style (a rich style definition).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Span {
+    /// The text.
     pub text: String,
+    /// Its style, as a rich style definition (`bold blue`); empty: none.
     pub style: String,
     /// The control it belongs to.
     pub control: Option<usize>,
@@ -45,6 +47,7 @@ pub struct Span {
 }
 
 impl Span {
+    /// A run of `text` in `style`, with no control and no picture.
     pub fn new(text: impl Into<String>, style: impl Into<String>) -> Span {
         Span {
             text: text.into(),
@@ -58,14 +61,17 @@ impl Span {
 /// A line of spans.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Line {
+    /// The spans, left to right.
     pub spans: Vec<Span>,
 }
 
 impl Line {
+    /// The line's text, without its styles.
     pub fn plain(&self) -> String {
         self.spans.iter().map(|s| s.text.as_str()).collect()
     }
 
+    /// The line's width in cells.
     pub fn width(&self) -> usize {
         self.spans.iter().map(|s| cell_len(&s.text)).sum()
     }
@@ -535,10 +541,13 @@ pub fn wrap(spans: &[Span], width: usize, first: &[Span], rest: &[Span]) -> Vec<
 /// A piece of the reader view.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Piece {
+    /// Lines of text.
     Text(Vec<Line>),
     /// A media region: an index into [`Page::media`], `rows` tall.
     Media {
+        /// The region's index into [`Page::media`].
         index: usize,
+        /// How many rows it takes.
         rows: u16,
     },
     /// Controls drawn as widgets: one control, or a group of radios.
@@ -1114,10 +1123,15 @@ pub fn projection(page: &Page, columns: u16, cell: (f64, f64), marks: &Marks) ->
 /// picture is drawn over these cells.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Region {
+    /// Its first row.
     pub row: usize,
+    /// Its first column.
     pub column: usize,
+    /// Its width in cells.
     pub cols: usize,
+    /// Its height in cells.
     pub rows: usize,
+    /// Which of [`Page::media`] it shows.
     pub media: usize,
 }
 

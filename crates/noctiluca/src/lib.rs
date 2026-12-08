@@ -221,7 +221,7 @@
 //!   is refused when there is none; an existing profile folder others can
 //!   enter is refused (rs-rich-embed).
 #![deny(missing_docs)]
-#![warn(missing_debug_implementations)]
+#![deny(missing_debug_implementations)]
 #![warn(clippy::return_self_not_must_use)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
@@ -233,59 +233,33 @@ pub mod dump;
 mod error;
 pub mod model;
 
-#[allow(missing_docs, missing_debug_implementations)]
 mod about;
-#[allow(missing_docs, missing_debug_implementations)]
 mod actions;
-#[allow(missing_docs, missing_debug_implementations)]
 mod adapt;
-#[allow(missing_docs, missing_debug_implementations)]
 mod args;
-#[allow(missing_docs, missing_debug_implementations)]
 mod bars;
-#[allow(missing_docs, missing_debug_implementations)]
 mod clean;
-#[allow(missing_docs, missing_debug_implementations)]
 mod cli;
-#[allow(missing_docs, missing_debug_implementations)]
 mod control;
-#[allow(missing_docs, missing_debug_implementations)]
 mod delivery;
-#[allow(missing_docs, missing_debug_implementations)]
 mod draft;
 mod engine;
 #[cfg(not(target_arch = "wasm32"))]
-#[allow(missing_docs, missing_debug_implementations)]
 mod host;
-#[allow(missing_docs, missing_debug_implementations)]
 mod indicator;
-#[allow(missing_docs, missing_debug_implementations)]
 mod inline_resources;
-#[allow(missing_docs, missing_debug_implementations)]
 mod layout;
-#[allow(missing_docs, missing_debug_implementations)]
 mod pictures;
-#[allow(missing_docs, missing_debug_implementations)]
 mod pixel_view;
-#[allow(missing_docs, missing_debug_implementations)]
 mod presentation;
-#[allow(missing_docs, missing_debug_implementations)]
 mod shelf;
-#[allow(missing_docs, missing_debug_implementations)]
 mod ssh;
-#[allow(missing_docs, missing_debug_implementations)]
 mod start;
-#[allow(missing_docs, missing_debug_implementations)]
 mod tab;
-#[allow(missing_docs, missing_debug_implementations)]
 mod testing;
-#[allow(missing_docs, missing_debug_implementations)]
 mod trace;
-#[allow(missing_docs, missing_debug_implementations)]
 mod url;
-#[allow(missing_docs, missing_debug_implementations)]
 mod video;
-#[allow(missing_docs, missing_debug_implementations)]
 mod widgets;
 
 pub use engine::Engine;
@@ -306,7 +280,6 @@ pub fn stop_all(timeout: std::time::Duration) {
 /// The crate's insides, for its own binary and tests. Outside SemVer: any
 /// of it may change or go in any release.
 #[doc(hidden)]
-#[allow(missing_docs)]
 pub mod __private {
     pub use crate::cli::main;
     pub use crate::engine::sealed::Sealed;

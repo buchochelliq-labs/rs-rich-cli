@@ -79,16 +79,23 @@ fn stock_input(text: Signal<String>) -> Node {
 
 /// The state behind one control's widget, kept across readings of the
 /// page while the control is there.
+#[derive(Debug)]
 pub struct WebControl {
+    /// The control's node in the page.
     pub node: NodeId,
+    /// A text field's text.
     pub text: Signal<String>,
+    /// A check box's state.
     pub check: Signal<CheckState>,
+    /// A switch's state.
     pub on: Signal<bool>,
     /// The chosen option of a select, or radio of a group, by its node.
     pub key: Signal<Option<NodeId>>,
     /// A radio group's radios, by node.
     pub group: RefCell<Vec<NodeId>>,
+    /// A range's or a number field's value.
     pub number: Signal<f64>,
+    /// A text field's edit, committed to the page with a check.
     pub draft: RefCell<DraftField<String>>,
     /// The draft's state, for the line beside the field.
     pub status: Signal<String>,
@@ -100,6 +107,7 @@ pub struct WebControl {
 }
 
 impl WebControl {
+    /// The state for `control`, from the page's reading of it.
     pub fn new(control: &Control) -> WebControl {
         let value = control.value.clone().unwrap_or_default();
         WebControl {

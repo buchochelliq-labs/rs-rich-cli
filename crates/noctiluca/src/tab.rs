@@ -153,35 +153,47 @@ pub const MAX_LIVE_CANVASES: usize = 4;
 pub enum Intent {
     /// Click it: a button, a link, a check box, a radio.
     Click,
+    /// Give it the page's focus.
     Focus,
     /// Replace a field's value. `base` is the value the edit started from;
     /// if the page's value is no longer that, the commit is a conflict.
     SetValue {
+        /// The new value.
         value: String,
+        /// The value the edit started from, if known.
         base: Option<String>,
     },
     /// Choose an option, by its key.
     Select {
+        /// The option's node.
         option: NodeId,
     },
+    /// Set a range input's value.
     SetRange(f64),
 }
 
 /// What the tab is asked to do.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
+    /// Open an address.
     Open(String),
+    /// Go back, forward, or reload.
     History(HistoryStep),
     /// An action on a control, guarded by its binding.
     Act {
+        /// What the action is on, checked before it runs.
         binding: Binding,
+        /// What it does.
         intent: Intent,
     },
     /// Activate the `nth` control (from 0) with this role and accessible
     /// name, looked up now: a site key's target.
     Activate {
+        /// The control's role (`button`, `link`).
         role: String,
+        /// Its accessible name.
         name: String,
+        /// Which of the controls with this role and name, from 0.
         nth: usize,
     },
     /// Scroll the page so this many CSS pixels are above its viewport: a
@@ -197,27 +209,38 @@ pub enum Command {
     /// Play, pause, mute or set the volume of the video or audio element
     /// `node` of the document `document`.
     Media {
+        /// The document the element is in.
         document: u64,
+        /// The element's node.
         node: NodeId,
+        /// What to do to it.
         op: MediaOp,
     },
     /// Click the media box `node` (a picture, a canvas, a frame) of the
     /// document `document` at `x`, `y` CSS pixels from its top left
     /// corner ([`PageAction::ClickAt`]).
     ClickAt {
+        /// The document the box is in.
         document: u64,
+        /// The box's node.
         node: NodeId,
+        /// CSS pixels from the box's left edge.
         x: f64,
+        /// CSS pixels from the box's top edge.
         y: f64,
     },
     /// Scroll the box `node` of the document `document` sideways by `by`
     /// CSS pixels ([`PageAction::ScrollBox`]): a shelf paged. The page is
     /// read again, as a sideways scroll changes no DOM.
     ScrollBox {
+        /// The document the box is in.
         document: u64,
+        /// The box's node.
         node: NodeId,
+        /// CSS pixels to scroll it by; negative scrolls left.
         by: f64,
     },
+    /// The view is now this many columns and rows.
     Resize(u16, u16),
     /// Read the page again now.
     Refresh,
@@ -228,7 +251,9 @@ pub enum Command {
     /// A left click at `x`, `y` CSS pixels of the viewport
     /// ([`PageAction::ClickPoint`]): the pixel view's pointer.
     Point {
+        /// CSS pixels from the viewport's left edge.
         x: f64,
+        /// CSS pixels from the viewport's top edge.
         y: f64,
     },
     /// A key pressed in the page ([`PageAction::Key`]).
@@ -241,8 +266,11 @@ pub enum Command {
     /// and the screencast's scale: the fraction of the page's pixels the
     /// regions are drawn in (character art needs two pixels a cell).
     Regions {
+        /// The media regions the view shows.
         on_screen: Vec<NodeId>,
+        /// How long the pacing wants between two frames of each.
         intervals: Vec<(NodeId, Duration)>,
+        /// The screencast's scale, from 0 to 1.
         scale: f64,
     },
 }
@@ -255,7 +283,10 @@ pub enum Refusal {
     /// The control is disabled, read-only, or not on the page.
     Unavailable(String),
     /// The page changed the value under the edit: this is its value now.
-    Conflict { remote: String },
+    Conflict {
+        /// The page's value.
+        remote: String,
+    },
     /// The page or the engine refused it.
     Failed(String),
 }
@@ -288,12 +319,18 @@ pub enum Update {
     Metrics(Metrics),
     /// A download began, and waits in the quarantine.
     Download {
+        /// The download's id.
         guid: String,
+        /// The name the page gave the file.
         name: String,
+        /// Where it comes from.
         url: String,
     },
+    /// A download finished.
     DownloadDone {
+        /// The download's id.
         guid: String,
+        /// Where the file was saved, in the quarantine.
         path: String,
     },
     /// A new frame of a playing region.
@@ -306,7 +343,9 @@ pub enum Update {
     /// browser's answers to `canPlayType` for each of
     /// [`crate::about::CODECS`], in order, and its name and version.
     About {
+        /// The browser's answer for each codec, in order.
         answers: Vec<String>,
+        /// The browser's name and version.
         product: String,
     },
 }

@@ -186,23 +186,19 @@
 //! Tabs are not bounded: they are opened by the user.
 
 #![deny(missing_docs)]
-#![warn(missing_debug_implementations)]
+#![deny(missing_debug_implementations)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
-#[allow(missing_debug_implementations)]
 mod app;
 mod ask;
-#[allow(missing_debug_implementations)]
 mod bridge;
 mod clean;
 mod cli;
 mod config;
 mod links;
 mod mention;
-#[allow(missing_debug_implementations)]
 mod session;
 mod store;
-#[allow(missing_debug_implementations)]
 mod terminals;
 
 pub use app::{Handle, Launch, Options, app};
@@ -217,7 +213,6 @@ pub fn __main() -> std::process::ExitCode {
 /// The crate's insides, for its own tests and fuzz targets. Outside
 /// SemVer: any of it may change or go in any release.
 #[doc(hidden)]
-#[allow(missing_docs)]
 pub mod __private {
     pub mod testing {
         use std::time::Duration;

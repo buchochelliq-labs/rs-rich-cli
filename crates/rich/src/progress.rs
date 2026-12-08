@@ -2210,8 +2210,7 @@ mod tests {
             .start(quiet_console(), Vec::new(), 1.0);
         let err = live
             .wrap_read(&b""[..], None, None, "x")
-            .err()
-            .expect("no total");
+            .expect_err("no total");
         assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput);
         let task = live.add_task("sized", 5.0, 0.0);
         assert!(live.wrap_read(&b""[..], None, Some(task), "x").is_ok());

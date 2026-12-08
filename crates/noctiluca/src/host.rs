@@ -48,9 +48,13 @@ const CALL_TIMEOUT: Duration = Duration::from_secs(5);
 /// Where a split opens, beside the current pane.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Direction {
+    /// To the right of the current pane.
     Right,
+    /// To the left of the current pane.
     Left,
+    /// Above the current pane.
     Up,
+    /// Below the current pane.
     Down,
 }
 
@@ -66,6 +70,7 @@ impl Direction {
         })
     }
 
+    /// `right`, `left`, `up` or `down`.
     pub fn name(self) -> &'static str {
         match self {
             Direction::Right => "right",
@@ -81,12 +86,14 @@ impl Direction {
 pub struct Pane {
     /// The terminal's id for it: tmux's `%3`, WezTerm's `12`.
     pub id: String,
+    /// Its title, where the terminal reports one; else empty.
     pub title: String,
     /// Whether it has the focus.
     pub focused: bool,
 }
 
 impl Pane {
+    /// A pane with this id, no title and no focus.
     pub fn new(id: impl Into<String>) -> Pane {
         Pane {
             id: id.into(),
@@ -99,6 +106,7 @@ impl Pane {
 /// A split to open: a new pane beside the current one, running `command`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Split {
+    /// Which side of the current pane it opens on.
     pub direction: Direction,
     /// The program and its arguments; empty: the terminal's shell.
     pub command: Vec<String>,
@@ -107,6 +115,8 @@ pub struct Split {
 }
 
 impl Split {
+    /// A split on `direction` running `command`, at the terminal's default
+    /// size.
     pub fn new(direction: Direction, command: Vec<String>) -> Split {
         Split {
             direction,
@@ -119,16 +129,24 @@ impl Split {
 /// What a host can be asked, by the socket protocol's names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Method {
+    /// `getCurrentPane`: the pane this program runs in.
     GetCurrentPane,
+    /// `listPanes`: every pane.
     ListPanes,
+    /// `neighbor`: the pane beside the current one.
     Neighbor,
+    /// `split`: open a new pane.
     Split,
+    /// `sendText`: type text into a pane.
     SendText,
+    /// `pasteKey`: press a key in a pane.
     PasteKey,
+    /// `focusPane`: give a pane the focus.
     FocusPane,
 }
 
 impl Method {
+    /// Every method, in the protocol's order.
     pub const ALL: [Method; 7] = [
         Method::GetCurrentPane,
         Method::ListPanes,
@@ -183,6 +201,7 @@ impl From<io::Error> for HostError {
     }
 }
 
+/// A host call's result.
 pub type Result<T> = std::result::Result<T, HostError>;
 
 /// A terminal, or a multiplexer, that can be asked to split, type and
@@ -191,9 +210,12 @@ pub type Result<T> = std::result::Result<T, HostError>;
 pub trait TerminalHost {
     /// Its name: `tmux`, `wezterm`, or the socket's terminal's own.
     fn name(&self) -> &str;
+    /// Whether it can do `method`; one it cannot fails with
+    /// [`HostError::Unsupported`].
     fn supports(&self, method: Method) -> bool;
     /// The pane this program runs in.
     fn current_pane(&self) -> Result<Pane>;
+    /// Every pane of the terminal (or the multiplexer's session).
     fn list_panes(&self) -> Result<Vec<Pane>>;
     /// The pane beside the current one in `direction`, if any.
     fn neighbor(&self, direction: Direction) -> Result<Option<Pane>>;
@@ -557,6 +579,7 @@ pub struct Tmux {
 }
 
 impl Tmux {
+    /// tmux, through `tmux` on `PATH`, for the pane `pane` (`$TMUX_PANE`).
     pub fn new(pane: Option<String>) -> Tmux {
         Tmux {
             program: PathBuf::from("tmux"),
@@ -774,6 +797,7 @@ impl WezTerm {
         args
     }
 
+    /// WezTerm, through `wezterm cli`, for the pane `pane` (`$WEZTERM_PANE`).
     pub fn new(pane: Option<String>) -> WezTerm {
         WezTerm {
             program: PathBuf::from("wezterm"),
@@ -904,6 +928,7 @@ impl Kitty {
         args
     }
 
+    /// Kitty, through `kitten @`, for the window `window` (`$KITTY_WINDOW_ID`).
     pub fn new(window: Option<String>) -> Kitty {
         Kitty {
             program: PathBuf::from("kitten"),
@@ -998,6 +1023,7 @@ pub struct Zellij {
 }
 
 impl Zellij {
+    /// Zellij, through `zellij action`, for the session this program runs in.
     pub fn new() -> Zellij {
         Zellij {
             program: PathBuf::from("zellij"),
