@@ -723,6 +723,22 @@ pub struct Pretty {
     insert_line: bool,
 }
 
+impl std::fmt::Debug for Pretty {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Pretty")
+            .field("indent_size", &self.indent_size)
+            .field("justify", &self.justify)
+            .field("overflow", &self.overflow)
+            .field("no_wrap", &self.no_wrap)
+            .field("indent_guides", &self.indent_guides)
+            .field("limits", &self.limits)
+            .field("expand_all", &self.expand_all)
+            .field("margin", &self.margin)
+            .field("insert_line", &self.insert_line)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Pretty {
     /// Pretty-print `value` (`{:#?}`, multi-line and indented) and highlight
     /// it. Not upstream's layout; see [`Pretty::from_value`].

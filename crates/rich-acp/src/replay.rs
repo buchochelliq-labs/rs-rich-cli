@@ -301,6 +301,14 @@ pub struct FakeAgent {
     replay: JoinHandle<Replayed>,
 }
 
+impl std::fmt::Debug for FakeAgent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FakeAgent")
+            .field("finished", &self.replay.is_finished())
+            .finish_non_exhaustive()
+    }
+}
+
 impl FakeAgent {
     /// Waits for the transcript to end, closes the agent's output, and
     /// says whether every step replayed.

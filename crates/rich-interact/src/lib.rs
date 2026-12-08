@@ -259,7 +259,7 @@
 // result drops the value (CONTRIBUTING.md, "API conventions").
 #![warn(clippy::return_self_not_must_use)]
 #![deny(missing_docs)]
-#![warn(missing_debug_implementations)]
+#![deny(missing_debug_implementations)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 pub mod caret;

@@ -133,6 +133,7 @@
 // A builder method that returns `Self` is `#[must_use]`: dropping its
 // result drops the value (CONTRIBUTING.md, "API conventions").
 #![deny(missing_docs)]
+#![deny(missing_debug_implementations)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![warn(clippy::return_self_not_must_use)]
 

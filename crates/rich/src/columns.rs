@@ -18,6 +18,7 @@ use crate::segment::Segment;
 use crate::table::{Cell, Table};
 
 /// Arranges items into a grid of columns. Mirrors `rich.columns.Columns`.
+#[derive(Debug)]
 pub struct Columns {
     items: Vec<Cell>,
     /// `(top, right, bottom, left)`; only left/right are used for gap sizing.

@@ -314,6 +314,19 @@ pub struct RenderStrOptions<'a> {
     pub highlighter: Option<&'a dyn Highlighter>,
 }
 
+impl<'a> std::fmt::Debug for RenderStrOptions<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RenderStrOptions")
+            .field("style", &self.style)
+            .field("justify", &self.justify)
+            .field("overflow", &self.overflow)
+            .field("emoji", &self.emoji)
+            .field("markup", &self.markup)
+            .field("highlight", &self.highlight)
+            .finish_non_exhaustive()
+    }
+}
+
 /// An environment to detect the terminal from, in place of the process's:
 /// upstream's `Console(_environ=…)`. See [`ConsoleBuilder::environ`].
 pub type Environ = std::collections::HashMap<String, String>;
@@ -508,6 +521,37 @@ pub struct Console {
     live_stack: LiveStack,
 }
 
+impl std::fmt::Debug for Console {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Console")
+            .field("code_highlighting", &self.code_highlighting)
+            .field("color_system", &self.color_system)
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("terminal_size", &self.terminal_size)
+            .field("environ", &self.environ)
+            .field("is_terminal", &self.is_terminal)
+            .field("no_color", &self.no_color)
+            .field("quiet", &self.quiet)
+            .field("soft_wrap", &self.soft_wrap)
+            .field("style", &self.style)
+            .field("emoji", &self.emoji)
+            .field("highlight", &self.highlight)
+            .field("legacy_windows", &self.legacy_windows)
+            .field("safe_box", &self.safe_box)
+            .field("ascii_only", &self.ascii_only)
+            .field("base_style", &self.base_style)
+            .field("markup", &self.markup)
+            .field("emoji_variant", &self.emoji_variant)
+            .field("tab_size", &self.tab_size)
+            .field("is_alt_screen", &self.is_alt_screen)
+            .field("record", &self.record)
+            .field("log_time", &self.log_time)
+            .field("log_path", &self.log_path)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A console's live stack, shared by its clones.
 type LiveStack =
     std::sync::Arc<std::sync::Mutex<Vec<std::sync::Arc<dyn std::any::Any + Send + Sync>>>>;
@@ -521,6 +565,7 @@ fn no_alt_screen() -> crate::errors::RichError {
 
 /// Rendered lines placed at an offset on the screen: each line is preceded
 /// by a cursor move to its row. Port of `rich.console.ScreenUpdate`.
+#[derive(Debug)]
 pub struct ScreenUpdate {
     lines: Vec<Vec<Segment>>,
     x: usize,
@@ -603,6 +648,7 @@ impl Clone for Console {
 
 /// A theme in use on a [`Console`] until this guard drops. Returned by
 /// [`Console::use_theme`]; upstream's `ThemeContext`.
+#[derive(Debug)]
 pub struct ThemeContext<'a> {
     console: &'a mut Console,
 }
@@ -631,6 +677,7 @@ impl Drop for ThemeContext<'_> {
 
 /// The alternate screen in use on a [`Console`] until this guard drops.
 /// Returned by [`Console::screen`]; upstream's `ScreenContext`.
+#[derive(Debug)]
 pub struct ScreenContext<'a> {
     console: &'a Console,
     hide_cursor: bool,
@@ -2509,7 +2556,7 @@ impl Renderable for Text {
 
 /// The keyword arguments of upstream's `Console.export_html` and
 /// `save_html`, for [`Console::export_html_recorded`].
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct ExportHtmlOptions<'a> {
     /// `theme=`: the palette, or `None` for
     /// [`DEFAULT_TERMINAL_THEME`](crate::terminal_theme::DEFAULT_TERMINAL_THEME).
@@ -2537,7 +2584,7 @@ impl Default for ExportHtmlOptions<'_> {
 
 /// The keyword arguments of upstream's `Console.export_svg` and `save_svg`,
 /// for [`Console::export_svg_recorded`].
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct ExportSvgOptions<'a> {
     /// `title=`: the window title (default `"Rich"`).
     pub title: &'a str,
@@ -2600,6 +2647,35 @@ pub struct ConsoleBuilder {
     log_path: bool,
     log_time_format: Option<LogTimeFormat>,
     get_datetime: Option<GetDateTime>,
+}
+
+impl std::fmt::Debug for ConsoleBuilder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ConsoleBuilder")
+            .field("force_terminal", &self.force_terminal)
+            .field("color_system", &self.color_system)
+            .field("color_system_set", &self.color_system_set)
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("no_color", &self.no_color)
+            .field("emoji", &self.emoji)
+            .field("highlight", &self.highlight)
+            .field("legacy_windows", &self.legacy_windows)
+            .field("safe_box", &self.safe_box)
+            .field("ascii_only", &self.ascii_only)
+            .field("theme", &self.theme)
+            .field("markup", &self.markup)
+            .field("emoji_variant", &self.emoji_variant)
+            .field("tab_size", &self.tab_size)
+            .field("environ", &self.environ)
+            .field("quiet", &self.quiet)
+            .field("soft_wrap", &self.soft_wrap)
+            .field("style", &self.style)
+            .field("record", &self.record)
+            .field("log_time", &self.log_time)
+            .field("log_path", &self.log_path)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ConsoleBuilder {
@@ -3076,8 +3152,18 @@ pub enum PrintObject<'a> {
     Renderable(&'a dyn Renderable),
 }
 
+impl std::fmt::Debug for PrintObject<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            PrintObject::Str(s) => f.debug_tuple("Str").field(s).finish(),
+            PrintObject::Text(t) => f.debug_tuple("Text").field(t).finish(),
+            PrintObject::Renderable(_) => f.debug_tuple("Renderable").finish_non_exhaustive(),
+        }
+    }
+}
+
 /// The keyword arguments of upstream's `Console.print`, after defaults.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct PrintOptions<'a> {
     /// String to write between print data (`sep`, default `" "`).
     pub sep: &'a str,
@@ -3148,11 +3234,21 @@ pub enum LogObject<'a> {
     Renderable(std::sync::Arc<dyn Renderable>),
 }
 
+impl std::fmt::Debug for LogObject<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            LogObject::Str(s) => f.debug_tuple("Str").field(s).finish(),
+            LogObject::Text(t) => f.debug_tuple("Text").field(t).finish(),
+            LogObject::Renderable(_) => f.debug_tuple("Renderable").finish_non_exhaustive(),
+        }
+    }
+}
+
 /// The keyword arguments of upstream's `Console.log`, after defaults.
 /// `log_locals` is not ported ([DIVERGENCES §43]).
 ///
 /// [DIVERGENCES §43]: https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/DIVERGENCES.md#43-console-features-tied-to-python-objects-or-jupyter
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct LogOptions<'a> {
     /// String to write between log data (`sep`, default `" "`).
     pub sep: &'a str,

@@ -25,6 +25,7 @@ use crate::table::{Cell, Table};
 use crate::text::Text;
 
 /// Lays out log records. Port of `rich._log_render.LogRender`.
+#[derive(Debug)]
 pub struct LogRender {
     show_time: bool,
     show_level: bool,
@@ -412,6 +413,7 @@ impl LogLevel {
 /// One log record, rendered through a fresh [`LogRender`] with the level
 /// shown. A convenience for printing a single record; a stream of records
 /// should share one [`LogRender`] so repeated times are omitted.
+#[derive(Debug)]
 pub struct LogRecord {
     level: LogLevel,
     message: String,

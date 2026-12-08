@@ -45,6 +45,17 @@ pub struct Spinner {
     update_speed: AtomicF64,
 }
 
+impl std::fmt::Debug for Spinner {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Spinner")
+            .field("frames", &self.frames)
+            .field("interval", &self.interval)
+            .field("text", &self.text)
+            .field("style", &self.style)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Console markup as upstream's `Text.from_markup(text)`; malformed markup is
 /// kept literally rather than failing a spinner.
 fn markup(text: &str) -> Text {

@@ -203,6 +203,7 @@
 
 // Every public item is documented (#952 item 23).
 #![deny(missing_docs)]
+#![deny(missing_debug_implementations)]
 // docs.rs shows which feature each gated item needs.
 #![cfg_attr(docsrs, feature(doc_cfg))]
 // A builder method that returns `Self` is `#[must_use]`: dropping its

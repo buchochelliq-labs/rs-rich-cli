@@ -19,6 +19,16 @@ pub struct Padding {
     expand: bool,
 }
 
+impl std::fmt::Debug for Padding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Padding")
+            .field("pad", &self.pad)
+            .field("style", &self.style)
+            .field("expand", &self.expand)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Padding {
     /// Pad `child` by an explicit `(top, right, bottom, left)`.
     pub fn new(child: Box<dyn Renderable>, pad: (usize, usize, usize, usize)) -> Self {

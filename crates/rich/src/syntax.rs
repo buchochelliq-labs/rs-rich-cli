@@ -85,6 +85,28 @@ pub struct Syntax {
     stylized_ranges: Vec<StylizedRange>,
 }
 
+impl std::fmt::Debug for Syntax {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Syntax")
+            .field("code", &self.code)
+            .field("language", &self.language)
+            .field("theme", &self.theme)
+            .field("word_wrap", &self.word_wrap)
+            .field("padding", &self.padding)
+            .field("tab_size", &self.tab_size)
+            .field("dedent", &self.dedent)
+            .field("line_numbers", &self.line_numbers)
+            .field("start_line", &self.start_line)
+            .field("line_range", &self.line_range)
+            .field("highlight_lines", &self.highlight_lines)
+            .field("code_width", &self.code_width)
+            .field("background_color", &self.background_color)
+            .field("indent_guides", &self.indent_guides)
+            .field("stylized_ranges", &self.stylized_ranges)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A `(line, column)` position in the code: 1-based line, 0-based column.
 /// Upstream's `SyntaxPosition`: a 1-based line and a 0-based column. Both
 /// are signed, as upstream's are (see [`Syntax::stylize_range`]).

@@ -59,6 +59,7 @@ use crate::text::{Span, Text};
 /// Like upstream, the document is re-serialized (`json.dumps`) with the
 /// [`JsonOptions`] and highlighted with `JSONHighlighter` when it is built;
 /// [`text`](Json::text) is that highlighted `Text`.
+#[derive(Debug)]
 pub struct Json {
     value: Node,
     options: JsonOptions,

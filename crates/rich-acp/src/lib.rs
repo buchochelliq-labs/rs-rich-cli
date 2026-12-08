@@ -160,6 +160,7 @@
 //! show control characters visibly).
 
 #![deny(missing_docs)]
+#![deny(missing_debug_implementations)]
 
 mod client;
 mod connection;

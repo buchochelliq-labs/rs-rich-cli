@@ -546,6 +546,14 @@ pub struct RegionGuard<'a> {
     id: RegionId,
 }
 
+impl<'a> std::fmt::Debug for RegionGuard<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RegionGuard")
+            .field("id", &self.id)
+            .finish_non_exhaustive()
+    }
+}
+
 impl RegionGuard<'_> {
     /// The id the sink gave the region.
     pub fn id(&self) -> RegionId {

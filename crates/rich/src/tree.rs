@@ -30,6 +30,7 @@ const FORK: usize = 2;
 const END: usize = 3;
 
 /// A node in a hierarchy. Mirrors `rich.tree.Tree`.
+#[derive(Debug)]
 pub struct Tree {
     label: Cell,
     style: StyleType,

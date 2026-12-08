@@ -153,7 +153,7 @@ fn tokenize(line: &str) -> Vec<Token> {
 ///
 /// The decoder is stateful: a style set on one line persists to the next, just
 /// like a real terminal (and like upstream).
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub struct AnsiDecoder {
     style: Style,
 }

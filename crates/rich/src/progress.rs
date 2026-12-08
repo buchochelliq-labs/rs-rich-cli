@@ -47,6 +47,7 @@ pub struct TaskId(pub usize);
 
 /// Estimated time remaining. Port of `TimeRemainingColumn`, including its
 /// half-second render cache (`max_refresh = 0.5`).
+#[derive(Debug)]
 pub struct TimeRemainingColumn {
     compact: bool,
     elapsed_when_finished: bool,
@@ -67,6 +68,7 @@ impl TimeRemainingColumn {
 
 /// An animated spinner. Port of `SpinnerColumn`: one spinner shared by every
 /// row, whose animation starts at its first render.
+#[derive(Debug)]
 pub struct SpinnerColumn {
     spinner: Spinner,
     style: StyleType,
@@ -101,6 +103,7 @@ impl SpinnerColumn {
 /// is expanded against the task as `text_format.format(task=task)`, so it can
 /// use any task attribute (`{task.completed}`, `{task.percentage:>3.0f}`) and
 /// per-task fields (`{task.fields[name]}`).
+#[derive(Debug)]
 pub struct TextColumn {
     text_format: String,
     style: StyleType,
@@ -204,6 +207,41 @@ pub enum ProgressColumn {
     Custom(CustomColumn),
 }
 
+impl std::fmt::Debug for ProgressColumn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ProgressColumn::Description => f.write_str("Description"),
+            ProgressColumn::Text(text, style) => {
+                f.debug_tuple("Text").field(text).field(style).finish()
+            }
+            ProgressColumn::TextFormat(c) => f.debug_tuple("TextFormat").field(c).finish(),
+            ProgressColumn::Renderable(_) => f.debug_tuple("Renderable").finish_non_exhaustive(),
+            ProgressColumn::Bar => f.write_str("Bar"),
+            ProgressColumn::Percentage => f.write_str("Percentage"),
+            ProgressColumn::TaskProgress { show_speed } => f
+                .debug_struct("TaskProgress")
+                .field("show_speed", show_speed)
+                .finish(),
+            ProgressColumn::MofN => f.write_str("MofN"),
+            ProgressColumn::Download => f.write_str("Download"),
+            ProgressColumn::BinaryDownload => f.write_str("BinaryDownload"),
+            ProgressColumn::TimeElapsed => f.write_str("TimeElapsed"),
+            ProgressColumn::TimeRemaining(c) => f.debug_tuple("TimeRemaining").field(c).finish(),
+            ProgressColumn::TransferSpeed => f.write_str("TransferSpeed"),
+            ProgressColumn::FileSize => f.write_str("FileSize"),
+            ProgressColumn::TotalFileSize => f.write_str("TotalFileSize"),
+            ProgressColumn::Spinner(c) => f.debug_tuple("Spinner").field(c).finish(),
+            ProgressColumn::BarWith(c) => f.debug_tuple("BarWith").field(c).finish(),
+            ProgressColumn::WithTableColumn(column, options) => f
+                .debug_tuple("WithTableColumn")
+                .field(column)
+                .field(options)
+                .finish(),
+            ProgressColumn::Custom(c) => f.debug_tuple("Custom").field(c).finish(),
+        }
+    }
+}
+
 /// A user-defined progress column. Port of subclassing upstream's abstract
 /// `ProgressColumn`: implement [`render`](Self::render), and optionally the
 /// table column and `max_refresh`.
@@ -233,6 +271,14 @@ pub trait CustomProgressColumn: Send + Sync {
 pub struct CustomColumn {
     column: Arc<dyn CustomProgressColumn>,
     cache: Mutex<HashMap<TaskId, (f64, Cell)>>,
+}
+
+impl std::fmt::Debug for CustomColumn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CustomColumn")
+            .field("cache", &self.cache)
+            .finish_non_exhaustive()
+    }
 }
 
 impl CustomColumn {
@@ -604,6 +650,24 @@ pub struct Task {
     get_time: GetTime,
 }
 
+impl std::fmt::Debug for Task {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Task")
+            .field("id", &self.id)
+            .field("description", &self.description)
+            .field("total", &self.total)
+            .field("completed", &self.completed)
+            .field("visible", &self.visible)
+            .field("start_time", &self.start_time)
+            .field("stop_time", &self.stop_time)
+            .field("finished_time", &self.finished_time)
+            .field("finished_speed", &self.finished_speed)
+            .field("samples", &self.samples)
+            .field("fields", &self.fields)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Task {
     /// This task's custom fields (upstream `Task.fields`).
     pub fn fields(&self) -> &BTreeMap<String, FormatValue> {
@@ -867,6 +931,22 @@ pub struct Progress {
     disable: bool,
     redirect_stdout: bool,
     redirect_stderr: bool,
+}
+
+impl std::fmt::Debug for Progress {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Progress")
+            .field("tasks", &self.tasks)
+            .field("next_id", &self.next_id)
+            .field("columns", &self.columns)
+            .field("speed_estimate_period", &self.speed_estimate_period)
+            .field("expand", &self.expand)
+            .field("transient", &self.transient)
+            .field("disable", &self.disable)
+            .field("redirect_stdout", &self.redirect_stdout)
+            .field("redirect_stderr", &self.redirect_stderr)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Default for Progress {
@@ -1256,6 +1336,7 @@ impl Progress {
 
 /// A running [`Progress`] display. Task changes made through it are picked up
 /// by the next refresh, as with upstream's `refresh=False` updates.
+#[derive(Debug)]
 pub struct LiveProgress<W: std::io::Write + Send + 'static> {
     progress: Arc<std::sync::Mutex<Progress>>,
     live: Option<crate::live::AutoLive<W>>,
@@ -1610,6 +1691,7 @@ impl<W: std::io::Write + Send + 'static> LiveProgress<W> {
 
 /// A reader that advances a task by the bytes read through it. Returned by
 /// [`LiveProgress::wrap_read`] and [`LiveProgress::open`] (upstream `_Reader`).
+#[derive(Debug)]
 pub struct ProgressReader<'a, R, W: std::io::Write + Send + 'static> {
     reader: R,
     progress: &'a LiveProgress<W>,
@@ -1738,6 +1820,12 @@ pub struct Track<'a, I: Iterator, W: std::io::Write + Send + 'static> {
     state: TrackState,
 }
 
+impl<'a, I: Iterator, W: std::io::Write + Send + 'static> std::fmt::Debug for Track<'a, I, W> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Track").finish_non_exhaustive()
+    }
+}
+
 impl<I: Iterator, W: std::io::Write + Send + 'static> Track<'_, I, W> {
     /// The task this iterator advances.
     pub fn task(&self) -> TaskId {
@@ -1806,6 +1894,14 @@ pub struct TrackStdout<I: Iterator> {
     iter: I,
     live: Option<LiveProgress<std::io::Stdout>>,
     state: TrackState,
+}
+
+impl<I: Iterator> std::fmt::Debug for TrackStdout<I> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TrackStdout")
+            .field("live", &self.live)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<I: Iterator> Iterator for TrackStdout<I> {

@@ -445,6 +445,23 @@ pub struct Live<W: Write> {
     pending: Option<Box<dyn Renderable>>,
 }
 
+impl<W: Write> std::fmt::Debug for Live<W> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Live")
+            .field("console", &self.console)
+            .field("started", &self.started)
+            .field("hooked", &self.hooked)
+            .field("nested", &self.nested)
+            .field("transient", &self.transient)
+            .field("screen", &self.screen)
+            .field("alt_screen", &self.alt_screen)
+            .field("redirect_stdout", &self.redirect_stdout)
+            .field("redirect_stderr", &self.redirect_stderr)
+            .field("vertical_overflow", &self.vertical_overflow)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Upstream's `get_renderable` callable.
 type GetRenderable = Box<dyn Fn() -> Box<dyn Renderable>>;
 
@@ -1199,6 +1216,7 @@ impl<W: Write + Send + 'static> Live<W> {
 /// the [`FileProxy`] writers it hands out. Once the display has stopped,
 /// proxies built on it write to their files, as upstream's restored
 /// `sys.stdout` does.
+#[derive(Debug)]
 pub struct LiveHandle<W: Write> {
     sender: Option<mpsc::Sender<LiveMessage<W>>>,
     redirect_stdout: bool,
@@ -1355,6 +1373,7 @@ impl<W: Write + Send + 'static> ProxyTarget for LiveHandle<W> {
 
 /// A handle to an auto-refreshing [`Live`] running on a background thread.
 /// Dropping the handle (or calling [`stop`](Self::stop)) finalizes the display.
+#[derive(Debug)]
 pub struct AutoLive<W: Write + Send + 'static> {
     handle: LiveHandle<W>,
     thread: Option<JoinHandle<(W, Option<String>)>>,

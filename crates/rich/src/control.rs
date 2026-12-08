@@ -91,6 +91,7 @@ pub(crate) fn move_to_code(x: u128, y: u128) -> String {
 /// Mirrors `rich.control.Control`. Construct it via the factory methods
 /// ([`Control::clear`], [`Control::move`], …) or [`Control::new`] with an
 /// explicit list of codes, which are concatenated in order.
+#[derive(Debug)]
 pub struct Control {
     segment: Segment,
 }

@@ -87,6 +87,7 @@
 //! so hand-written `RichRecord` and `Inspectable` impls need no macros.
 
 #![deny(missing_docs)]
+#![deny(missing_debug_implementations)]
 
 use proc_macro::TokenStream;
 

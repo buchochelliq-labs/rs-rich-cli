@@ -243,6 +243,14 @@ pub struct Markdown {
     blocks: Vec<Block>,
 }
 
+impl std::fmt::Debug for Markdown {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Markdown")
+            .field("source", &self.source)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The constructor options of `rich.markdown.Markdown` that change what the
 /// parsed blocks contain, so changing one re-parses the document.
 #[derive(Clone, Default)]

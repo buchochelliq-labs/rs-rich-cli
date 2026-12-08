@@ -17,6 +17,7 @@ use crate::style::StyleType;
 use crate::text::{DEFAULT_TAB_SIZE, Text};
 
 /// A horizontal rule, optionally titled. Mirrors `rich.rule.Rule`.
+#[derive(Debug)]
 pub struct Rule {
     title: Option<String>,
     /// A literal title (upstream `Rule(Text(…))`), in place of `title`.

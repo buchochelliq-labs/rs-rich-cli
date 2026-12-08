@@ -125,6 +125,21 @@ pub struct Layout {
     render_map: Mutex<Vec<LayoutRender>>,
 }
 
+impl std::fmt::Debug for Layout {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Layout")
+            .field("name", &self.name)
+            .field("visible", &self.visible)
+            .field("children", &self.children)
+            .field("splitter", &self.splitter)
+            .field("size", &self.size)
+            .field("ratio", &self.ratio)
+            .field("minimum_size", &self.minimum_size)
+            .field("render_map", &self.render_map)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Default for Layout {
     fn default() -> Self {
         Layout::new()

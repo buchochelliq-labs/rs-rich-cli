@@ -19,6 +19,15 @@ pub struct Screen {
     application_mode: bool,
 }
 
+impl std::fmt::Debug for Screen {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Screen")
+            .field("style", &self.style)
+            .field("application_mode", &self.application_mode)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Screen {
     /// A screen filled with `renderable`.
     pub fn new(renderable: Box<dyn Renderable>) -> Self {

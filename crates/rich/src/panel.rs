@@ -39,6 +39,28 @@ pub struct Panel {
     highlight: bool,
 }
 
+impl std::fmt::Debug for Panel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Panel")
+            .field("box_set", &self.box_set)
+            .field("title", &self.title)
+            .field("title_value", &self.title_value)
+            .field("title_align", &self.title_align)
+            .field("subtitle", &self.subtitle)
+            .field("subtitle_value", &self.subtitle_value)
+            .field("subtitle_align", &self.subtitle_align)
+            .field("safe_box", &self.safe_box)
+            .field("padding", &self.padding)
+            .field("border_style", &self.border_style)
+            .field("style", &self.style)
+            .field("expand", &self.expand)
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("highlight", &self.highlight)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Panel {
     /// A panel around `child` with default box (`ROUNDED`) and padding `(0,1)`.
     pub fn new(child: Box<dyn Renderable>) -> Self {

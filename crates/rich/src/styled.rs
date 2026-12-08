@@ -16,6 +16,14 @@ pub struct Styled {
     style: Style,
 }
 
+impl std::fmt::Debug for Styled {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Styled")
+            .field("style", &self.style)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Styled {
     /// Wrap `renderable`, applying `style` beneath its own styling.
     pub fn new(renderable: Box<dyn Renderable>, style: Style) -> Self {

@@ -17,6 +17,7 @@ use crate::style::{Style, StyleType};
 const PULSE_SIZE: usize = 20;
 
 /// A progress bar. Mirrors `rich.progress_bar.ProgressBar`.
+#[derive(Debug)]
 pub struct ProgressBar {
     /// `None` renders the pulse, as upstream's `total=None` does.
     total: Option<f64>,

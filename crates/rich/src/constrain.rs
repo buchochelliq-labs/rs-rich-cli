@@ -14,6 +14,14 @@ pub struct Constrain {
     width: Option<usize>,
 }
 
+impl std::fmt::Debug for Constrain {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Constrain")
+            .field("width", &self.width)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Constrain {
     /// Constrain `child` to `width` cells (or leave unconstrained when `None`).
     pub fn new(child: Box<dyn Renderable>, width: Option<usize>) -> Self {

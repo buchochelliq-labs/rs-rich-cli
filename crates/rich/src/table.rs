@@ -37,6 +37,7 @@ use crate::text::Text;
 /// A column of a [`Table`], as upstream's `rich.table.Column`. Read it with
 /// [`Table::columns`]; columns are added with the table's `add_column*`
 /// methods.
+#[derive(Debug)]
 pub struct Column {
     header: Cell,
     /// The footer cell (port of `Column.footer`), shown with `show_footer`.
@@ -161,6 +162,7 @@ impl Column {
 /// upstream keeps apart from the cells, stored per column).
 /// A body row of a [`Table`], as upstream's `rich.table.Row` plus the row's
 /// cells (upstream keeps them per column). Read it with [`Table::rows`].
+#[derive(Debug)]
 pub struct Row {
     cells: Vec<Cell>,
     /// A style for the whole row (`add_row(..., style=…)`).
@@ -193,6 +195,16 @@ pub enum Cell {
     /// A renderable cell, measured with `__rich_measure__` and rendered at the
     /// column width, as upstream's `Padding(renderable)` cell is.
     Renderable(Arc<dyn Renderable>),
+}
+
+impl std::fmt::Debug for Cell {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Cell::Text(t) => f.debug_tuple("Text").field(t).finish(),
+            Cell::Markup(s) => f.debug_tuple("Markup").field(s).finish(),
+            Cell::Renderable(_) => f.debug_tuple("Renderable").finish_non_exhaustive(),
+        }
+    }
 }
 
 impl From<Text> for Cell {
@@ -371,6 +383,7 @@ impl Default for ColumnOptions {
 }
 
 /// A grid of cells rendered inside a box. Mirrors `rich.table.Table`.
+#[derive(Debug)]
 pub struct Table {
     columns: Vec<Column>,
     rows: Vec<Row>,

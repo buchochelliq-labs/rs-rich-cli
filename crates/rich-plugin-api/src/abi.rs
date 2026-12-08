@@ -865,6 +865,14 @@ pub(crate) mod exported {
     // SAFETY: as above; shared access is read-only.
     unsafe impl Sync for Exported {}
 
+    impl std::fmt::Debug for Exported {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.debug_struct("Exported")
+                .field("exports", &self.exports)
+                .finish_non_exhaustive()
+        }
+    }
+
     impl Exported {
         pub fn new(exports: Exports, call: AbiCallFn) -> Self {
             let entries: Vec<AbiCapabilityEntry> = exports

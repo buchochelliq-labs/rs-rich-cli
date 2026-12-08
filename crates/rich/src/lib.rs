@@ -73,6 +73,7 @@
 //! status and parity evidence are in `docs/PORTING.md`.
 
 #![deny(missing_docs)]
+#![deny(missing_debug_implementations)]
 
 pub mod align;
 pub mod ansi;
