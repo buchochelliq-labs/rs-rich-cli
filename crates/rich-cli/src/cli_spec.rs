@@ -737,7 +737,7 @@ fn mode_options() -> Vec<ArgSpec> {
             MODE_OPTIONS,
             "How Mermaid diagrams (`rich mermaid`, ```mermaid fences in Markdown) are drawn: text \
              draws flowcharts, sequence and ER diagrams as text, mmdc uses Mermaid's own CLI (a build with the mmdc \
-             feature; `rich mermaid` tries it first there), off leaves fences as code",
+             feature; text stays the default there), off leaves fences as code",
         )
         .choices(["text", "mmdc", "off"])
         .config_key("mermaid_backend"),

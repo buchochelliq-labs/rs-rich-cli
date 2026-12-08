@@ -32,7 +32,6 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use rich_ext::cli_doc::{ArgSpec, CommandSpec};
-use rich_ext::sanitize::sanitize_terminal_controls;
 use rich_interact::datetime::{Date, DateTime, Time};
 use rich_interact::item::{Item, Preview};
 use rich_interact::{
@@ -1006,7 +1005,7 @@ fn pick(args: &Args) -> Answer {
         .map(|item| {
             // Items are often names from elsewhere (files, branches): paint
             // their controls as text, but answer with the item as it came.
-            let entry = Item::new(item.clone(), sanitize_terminal_controls(item));
+            let entry = Item::new(item.clone(), crate::controls::visible(item));
             match &args.preview {
                 Some(command) => entry.preview(Preview::Renderable(Arc::new(CommandPreview::new(
                     command.clone(),
@@ -2010,7 +2009,7 @@ fn quote_item(item: &str, windows: bool) -> Result<String, String> {
     if item.contains(unsafe_for_cmd) {
         return Err(format!(
             "no preview: {:?} holds characters cmd.exe cannot be given safely",
-            sanitize_terminal_controls(item)
+            crate::controls::visible(item)
         ));
     }
     Ok(format!("\"{item}\""))

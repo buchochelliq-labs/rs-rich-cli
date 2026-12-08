@@ -1754,7 +1754,7 @@ fn load_entry(_: &Path, _: &LockEntry) -> Result<RuntimePlugin, String> {
 
 /// One line of listing text, safe to print.
 pub(crate) fn line(text: &str) -> String {
-    rich_ext::sanitize::sanitize_single_line(text)
+    crate::controls::visible_line(text)
 }
 
 fn escape(text: &str) -> String {

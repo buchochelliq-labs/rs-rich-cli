@@ -1,9 +1,12 @@
 //! Running the `rich` CLI from Python: `python -m rs_rich` and the `rich-rs`
 //! console script (`rs_rich/cli.py` calls [`cli_main`]).
 //!
-//! The command line is `rich_cli::run_embedded`, which is `rich_cli::run` (all
-//! the `rich` binary's `main` does) told how to start itself again, so output
-//! and exit codes are the binary's. It writes to the
+//! The command line is `rich_cli::__private::run_embedded` (rs-rich-cli has
+//! no supported Rust API; this crate is released from the same commit), which
+//! is `rich_cli::__private::run` (all the `rich` binary's `main` does) told
+//! how to start itself again, so output and exit codes are the binary's. It
+//! installs no Ctrl+C handler and never ends the process, so the
+//! interpreter's own `KeyboardInterrupt` handling stands. It writes to the
 //! process's real stdout and stderr (file descriptors 1 and 2) and reads its
 //! stdin; Python's `sys.stdout` is flushed around it by `cli.py`.
 
@@ -22,7 +25,7 @@ use pyo3::prelude::*;
 #[pyfunction]
 fn cli_main(py: Python<'_>, program: Vec<OsString>, argv: Vec<OsString>) -> i32 {
     py.detach(|| {
-        let status = catch_unwind(AssertUnwindSafe(|| rich_cli::run_embedded(program, argv)));
+        let status = catch_unwind(AssertUnwindSafe(|| rich_cli::__private::run_embedded(program, argv)));
         // The binary's stdout is flushed when the process ends; in-process,
         // Rust's line buffer must be emptied before Python writes again.
         let _ = std::io::stdout().flush();

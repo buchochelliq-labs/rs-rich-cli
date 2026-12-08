@@ -312,7 +312,7 @@ mod wasm {
             let mut all: Vec<std::ffi::OsString> = vec!["--no-config".into()];
             all.extend(args.iter().map(Into::into));
             all.extend(["-o".into(), out.clone().into_os_string()]);
-            rich_cli::run_embedded(Vec::new(), all)
+            rich_cli::__private::run_embedded(Vec::new(), all)
         };
         let first = run(&["--plugin", plugin, "--transform", "upper", "-p", "hi"]);
         assert_eq!(first, ExitCode::SUCCESS);
@@ -336,7 +336,7 @@ mod wasm {
             let mut all: Vec<std::ffi::OsString> = vec!["--no-config".into()];
             all.extend(args.iter().map(Into::into));
             all.extend(["-o".into(), work.join(name).into_os_string()]);
-            rich_cli::run_embedded(Vec::new(), all)
+            rich_cli::__private::run_embedded(Vec::new(), all)
         };
         let plugin = plugin.to_str().unwrap();
         std::thread::scope(|scope| {

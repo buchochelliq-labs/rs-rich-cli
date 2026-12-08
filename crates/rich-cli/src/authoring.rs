@@ -9,6 +9,7 @@ use rich_ext::cli_doc::{
     ParseShellError, Shell, generate, suggest, to_man, to_man_pages, to_markdown,
 };
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
 /// A parsed authoring command.
 #[derive(Debug, PartialEq, Eq)]
@@ -147,12 +148,13 @@ pub(crate) fn parse(args: &[String]) -> Result<Option<Command>, String> {
     }
 }
 
-/// Run an authoring command. `Ok(false)` means the arguments are not one;
+/// Run an authoring command. `Ok(None)` means the arguments are not one;
 /// `Err` is a usage error for the caller to report. A failure to write man
-/// pages is an input/output error, reported here with its own exit code.
-pub(crate) fn dispatch(args: &[String]) -> Result<bool, String> {
+/// pages is an input/output error, reported here and returned as its exit
+/// status (never ending the process, which may be a host's: `run_embedded`).
+pub(crate) fn dispatch(args: &[String]) -> Result<Option<ExitCode>, String> {
     let Some(command) = parse(args)? else {
-        return Ok(false);
+        return Ok(None);
     };
     let spec = cli_spec::spec();
     match command {
@@ -168,12 +170,15 @@ pub(crate) fn dispatch(args: &[String]) -> Result<bool, String> {
         Command::Man(None) => out(&to_man(&spec, "1", None)),
         Command::Man(Some(dir)) => {
             if let Err(message) = write_man_pages(&spec, &dir) {
-                let _ = emit_error(wants_json_report(args), ExitClass::Input, &message);
-                std::process::exit(i32::from(ExitClass::Input.code()));
+                return Ok(Some(emit_error(
+                    wants_json_report(args),
+                    ExitClass::Input,
+                    &message,
+                )));
             }
         }
     }
-    Ok(true)
+    Ok(Some(ExitCode::SUCCESS))
 }
 
 /// Write to stdout, ignoring a closed pipe (`rich docs markdown | head`).

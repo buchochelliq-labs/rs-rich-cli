@@ -283,11 +283,9 @@ fn run(
     let stderr = drain(child.stderr.take());
     // Ctrl+C reaches the command too (it shares the terminal's process
     // group): rich stays to clean up the line and report how it ended. In a
-    // host process (the Python wheel) the handler would outlive the command
-    // and replace the host's own, so the host's handling stands instead.
-    if !crate::in_host() {
-        let _ = crate::host::on_interrupt(|| {});
-    }
+    // host process (the Python wheel) `on_interrupt` installs nothing, so
+    // the host's own handling stands.
+    let _ = crate::host::on_interrupt(|| {});
     let console = crate::console_builder()
         .force_terminal(true)
         .no_color(no_color)

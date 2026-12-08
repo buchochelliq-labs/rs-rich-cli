@@ -194,6 +194,8 @@ fn tour(no_color: bool, delay: Duration, group: Option<&str>) -> std::io::Result
             let _ = terminal.write_all(b"\x1b[?25h\x1b[0m\n");
             let _ = terminal.flush();
         }
+        // Never installed inside a host (`host::on_interrupt`): this ends
+        // only the `rich` binary's own process.
         std::process::exit(130);
     })
     .map_err(std::io::Error::other)?;

@@ -1156,7 +1156,7 @@ fn schema_file(cli: &Cli, resource: &str) -> Result<(LoadedSchema, SchemaSource)
     // terminal controls as inert text, whatever the format.
     let inert = |text: &str| {
         if cli.sanitize {
-            sanitize_terminal_controls(text)
+            crate::controls::visible(text)
         } else {
             text.to_string()
         }
@@ -1198,7 +1198,7 @@ fn schema_file(cli: &Cli, resource: &str) -> Result<(LoadedSchema, SchemaSource)
         // text; the whitespace the reader separates words by stays
         // whitespace, or a statement split by it would be skipped.
         let content = if cli.sanitize {
-            sanitize_terminal_controls(&sql_whitespace_as_spaces(&content))
+            crate::controls::visible(&sql_whitespace_as_spaces(&content))
         } else {
             content
         };
@@ -1221,7 +1221,7 @@ fn schema_file(cli: &Cli, resource: &str) -> Result<(LoadedSchema, SchemaSource)
 /// as inert text, for `--sanitize`.
 fn sanitize_json_schema(value: &mut serde_json::Value) {
     match value {
-        serde_json::Value::String(text) => *text = sanitize_terminal_controls(text),
+        serde_json::Value::String(text) => *text = crate::controls::visible(text),
         serde_json::Value::Array(values) => values.iter_mut().for_each(sanitize_json_schema),
         serde_json::Value::Object(map) => {
             let entries = std::mem::take(map);
@@ -1229,12 +1229,12 @@ fn sanitize_json_schema(value: &mut serde_json::Value) {
             // takes the place of one written that way.
             let taken: std::collections::HashSet<String> = entries
                 .keys()
-                .filter(|key| sanitize_terminal_controls(key) == **key)
+                .filter(|key| crate::controls::visible(key) == **key)
                 .cloned()
                 .collect();
             for (key, mut value) in entries {
                 sanitize_json_schema(&mut value);
-                let mut shown = sanitize_terminal_controls(&key);
+                let mut shown = crate::controls::visible(&key);
                 if shown != key {
                     // Two keys that read the same once sanitized are both
                     // kept: the later one numbered.

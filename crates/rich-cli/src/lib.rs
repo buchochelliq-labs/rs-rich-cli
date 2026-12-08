@@ -1,8 +1,17 @@
 //! `rich` — a Rust port of the `rich-cli` terminal toolbox.
 //!
-//! The command line lives in this library target so the Python wheel can run
-//! it in-process ([`run`] and [`run_embedded`] are its only public items);
-//! `main.rs` is the `rich` binary and only calls [`run`].
+//! **rs-rich-cli has no supported Rust API.** Its contract is the `rich`
+//! command line: its flags, exit codes, reports, the files it reads and the
+//! environment it honours, written down in the [CLI reference][reference].
+//! Install it with `cargo install rs-rich-cli`; its Cargo features are in
+//! the [features table][features].
+//!
+//! The command line lives in this library target only so the Python wheel
+//! (rs-rich-py, released from the same commit) can run it in-process. Its
+//! two entry points sit in the hidden `__private` module, outside SemVer.
+//!
+//! [reference]: https://buchochelliq-labs.github.io/rs-rich-cli/cli-reference/
+//! [features]: https://buchochelliq-labs.github.io/rs-rich-cli/cli/#features
 //!
 //! This binary mirrors the upstream `rich-cli` command-line tool and is built on
 //! the [`rich`] library crate. It implements the rendering modes `--print`,
@@ -32,8 +41,9 @@
 
 // A builder method that returns `Self` is `#[must_use]`: dropping its
 // result drops the value (CONTRIBUTING.md, "API conventions").
-#![warn(missing_docs)]
+#![deny(missing_docs)]
 #![warn(clippy::return_self_not_must_use)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
 
 use std::io::{BufRead, IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
@@ -107,7 +117,6 @@ use rich_data::infer::{InferredType, Inferrer};
 use rich_ext::ConsoleExt;
 use rich_ext::Traceback;
 use rich_ext::encoding::{Encoding, has_utf16_bom};
-use rich_ext::sanitize::sanitize_terminal_controls;
 use rich_ext::table::OwnedTableRows;
 
 /// Boxed `Text` helper to cut down on `Box::new(Text::new(...))` noise.
@@ -765,10 +774,9 @@ struct Cli {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MermaidBackend {
     /// Flowcharts, sequence and ER diagrams as text; other diagrams as
-    /// source. The default for fences.
+    /// source. The default in every build.
     Text,
-    /// Mermaid's own CLI first (the `mmdc` feature). The default for
-    /// `rich mermaid` in a build that has it.
+    /// Mermaid's own CLI first (the `mmdc` feature), when asked for.
     Mmdc,
     /// Markdown fences stay code blocks, as upstream renders them.
     Off,
@@ -934,21 +942,14 @@ fn build_markdown(source: &str, hyperlinks: bool) -> Markdown {
     Markdown::new(source).hyperlinks(hyperlinks)
 }
 
-/// Run the `rich` command line with `args` (the arguments after the program
-/// name) and return its exit status. The `rich` binary's `main` is only this.
-///
-/// This library target exists for the Python wheel (`crates/rich-py`), which
-/// runs the CLI in-process through [`run_embedded`]; it is not a supported
-/// Rust API, and everything else in it is private. Output goes to the
-/// process's real stdout and stderr and input comes from its stdin; some modes
-/// (`--batch`, `--watch`, the demo) install a process-wide Ctrl-C handler, and
-/// a few error paths end the process.
+/// Run one command line: the body of [`__private::run`] and
+/// [`__private::run_embedded`], which take turns through [`RUN_TURN`].
 ///
 /// Arguments that are not valid Unicode are parsed by their escaped
 /// spelling (see [`path_arg`]), and a file named by one is opened by its
 /// original bytes (see [`fs_path`]), as upstream's click does through
 /// `surrogateescape`; text such as `--print`'s shows lossily ([`text_arg`]).
-pub fn run(args: Vec<std::ffi::OsString>) -> ExitCode {
+fn run_turn(args: Vec<std::ffi::OsString>) -> ExitCode {
     dispatch(remember_raw_args(args))
 }
 
@@ -1068,41 +1069,87 @@ fn escaped_path(path: &std::ffi::OsStr) -> String {
     format!("\0{}", path.to_string_lossy())
 }
 
-/// [`run`] for a host process that is not the `rich` executable: `program` is
-/// the command that starts this CLI again (for the Python wheel,
-/// `[sys.executable, "-m", "rs_rich"]`), used for `--batch` workers and the
-/// demo's child `--watch`, where the binary runs its own executable. An empty
-/// `program` means the current executable, as in [`run`].
-///
-/// A host may call this from several threads at once (the wheel releases the
-/// GIL), but a run's plugins, program and colour settings are process-wide:
-/// runs take turns, each whole, so one never clears another's plugins.
-pub fn run_embedded(program: Vec<std::ffi::OsString>, args: Vec<std::ffi::OsString>) -> ExitCode {
-    // A run that panicked left nothing half-set that the next run does not
-    // reset first, so a poisoned lock is still usable.
-    let _turn = EMBEDDED_RUN.lock().unwrap_or_else(|e| e.into_inner());
-    if let Ok(mut slot) = SELF_PROGRAM.lock() {
-        *slot = program;
-    }
-    IN_HOST.store(true, std::sync::atomic::Ordering::SeqCst);
-    let code = run(args);
-    IN_HOST.store(false, std::sync::atomic::Ordering::SeqCst);
-    code
-}
+/// Held for the whole of one run, by [`__private::run`] and
+/// [`__private::run_embedded`] alike: a run's plugins, raw arguments,
+/// program and colour settings are process-wide, so runs take turns, each
+/// whole, and one never clears another's.
+static RUN_TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-/// Held for the whole of one [`run_embedded`] call.
-static EMBEDDED_RUN: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-/// Set while [`run_embedded`] runs a command line in a host process.
+/// Set while [`__private::run_embedded`] runs a command line in a host
+/// process.
 static IN_HOST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Whether this run is inside a host process ([`run_embedded`]), whose
+/// Clears [`IN_HOST`] when a host's run ends, a panicking one included.
+struct HostRun;
+
+impl Drop for HostRun {
+    fn drop(&mut self) {
+        IN_HOST.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// The turn lock. A run that panicked left nothing half-set that the next
+/// run does not reset first, so a poisoned lock is still usable.
+fn take_turn() -> std::sync::MutexGuard<'static, ()> {
+    RUN_TURN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The entry points of the `rich` binary and the Python wheel.
+///
+/// **Not a supported Rust API, and outside SemVer**: any of it may change
+/// or go in any release. rs-rich-cli's contract is the `rich` command line
+/// (its flags, exit codes and reports), not a library. The `rich` binary
+/// calls [`run`](__private::run); rs-rich-py (`crates/rich-py`), released
+/// from the same commit, calls [`run_embedded`](__private::run_embedded).
+///
+/// A run reads the process's real stdin and writes its real stdout and
+/// stderr. Under [`run_embedded`](__private::run_embedded) no command
+/// installs a Ctrl+C handler (the host's handling stands, and `--batch`,
+/// `--watch`, `rich log -f`, `rich spin` and the demo run to their end
+/// instead of stopping early), and no command ends the process: every
+/// error is an exit status.
+#[doc(hidden)]
+pub mod __private {
+    use std::ffi::OsString;
+    use std::process::ExitCode;
+
+    /// Run the `rich` command line with `args` (the arguments after the
+    /// program name) and return its exit status. The `rich` binary's
+    /// `main` is only this.
+    pub fn run(args: Vec<OsString>) -> ExitCode {
+        let _turn = super::take_turn();
+        if let Ok(mut slot) = super::SELF_PROGRAM.lock() {
+            slot.clear();
+        }
+        super::run_turn(args)
+    }
+
+    /// [`run`] for a host process that is not the `rich` executable:
+    /// `program` is the command that starts this CLI again (for the Python
+    /// wheel, `[sys.executable, "-m", "rs_rich"]`), used for `--batch`
+    /// workers and the demo's child `--watch`, where the binary runs its own
+    /// executable. An empty `program` means the current executable.
+    ///
+    /// A host may call this from several threads at once (the wheel
+    /// releases the GIL): runs take turns, each whole.
+    pub fn run_embedded(program: Vec<OsString>, args: Vec<OsString>) -> ExitCode {
+        let _turn = super::take_turn();
+        if let Ok(mut slot) = super::SELF_PROGRAM.lock() {
+            *slot = program;
+        }
+        super::IN_HOST.store(true, std::sync::atomic::Ordering::SeqCst);
+        let _host = super::HostRun;
+        super::run_turn(args)
+    }
+}
+
+/// Whether this run is inside a host process ([`__private::run_embedded`]), whose
 /// process-wide state (its Ctrl+C handling) a command must leave alone.
 pub(crate) fn in_host() -> bool {
     IN_HOST.load(std::sync::atomic::Ordering::SeqCst)
 }
 
-/// The command [`run_embedded`] was given; empty for the binary.
+/// The command [`__private::run_embedded`] was given; empty for the binary.
 static SELF_PROGRAM: std::sync::Mutex<Vec<std::ffi::OsString>> = std::sync::Mutex::new(Vec::new());
 
 fn dispatch(args: Vec<String>) -> ExitCode {
@@ -1154,6 +1201,22 @@ fn dispatch(args: Vec<String>) -> ExitCode {
     if serve::requested(&args) {
         return serve::dispatch(&args);
     }
+    // `rich docs …`, `rich completions …` and `rich bench compare` end with
+    // their own status, returned (never `process::exit`: a host's process).
+    match authoring::dispatch(&args).and_then(|done| match done {
+        Some(code) => Ok(Some(code)),
+        None => tools::bench_dispatch(&args),
+    }) {
+        Ok(Some(code)) => return code,
+        Ok(None) => {}
+        Err(message) => {
+            return emit_error(
+                wants_json_report(&args),
+                ExitClass::Usage,
+                &format!("{message} (try --help)"),
+            );
+        }
+    }
     match parse(&args) {
         Ok(None) => ExitCode::SUCCESS, // help/version already printed
         Ok(Some(cli)) => {
@@ -1198,7 +1261,7 @@ fn dispatch(args: Vec<String>) -> ExitCode {
 
 /// A command that runs this CLI again: a `--batch` worker, or the demo's
 /// child `--watch`. In the `rich` binary that is the current executable; under
-/// [`run_embedded`] it is the host's command.
+/// [`__private::run_embedded`] it is the host's command.
 fn self_command() -> std::io::Result<std::process::Command> {
     let program = SELF_PROGRAM
         .lock()
@@ -1970,12 +2033,6 @@ fn set_mode(current: &mut Mode, mode: Mode) -> Result<(), String> {
 /// Parse args into a [`Cli`], or `Ok(None)` when `--help`/`--version` handled it.
 fn parse(args: &[String]) -> Result<Option<Cli>, String> {
     let roots = ConfigRoots::default();
-    if authoring::dispatch(args)? {
-        return Ok(None);
-    }
-    if tools::bench_dispatch(args)? {
-        return Ok(None);
-    }
     if let Some(output) = config::inspect(args, &roots)? {
         authoring::out(&format!("{output}\n"));
         return Ok(None);
@@ -3464,7 +3521,7 @@ fn read_resource_limited(
 
 fn sanitize_json_value(value: &mut serde_json::Value) {
     match value {
-        serde_json::Value::String(text) => *text = sanitize_terminal_controls(text),
+        serde_json::Value::String(text) => *text = crate::controls::visible(text),
         serde_json::Value::Array(values) => values.iter_mut().for_each(sanitize_json_value),
         serde_json::Value::Object(values) => values.values_mut().for_each(sanitize_json_value),
         _ => {}
@@ -4432,11 +4489,11 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
         cli.title = cli
             .title
             .take()
-            .map(|title| sanitize_terminal_controls(&title));
+            .map(|title| crate::controls::visible(&title));
         cli.caption = cli
             .caption
             .take()
-            .map(|caption| sanitize_terminal_controls(&caption));
+            .map(|caption| crate::controls::visible(&caption));
     }
 
     if cli.batch {
@@ -4604,7 +4661,7 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
         .map(|r| r.rsplit(['/', '\\']).next().unwrap_or(r).to_string())
         .unwrap_or_else(|| "rich".to_string());
     if cli.sanitize {
-        svg_title = sanitize_terminal_controls(&svg_title);
+        svg_title = crate::controls::visible(&svg_title);
     }
     #[allow(unused_mut)]
     let mut export = Export {
@@ -4671,7 +4728,7 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
     if mode == Mode::Rule {
         let mut rule = match cli.resource.as_deref() {
             Some(title) if title != "-" && cli.sanitize => {
-                Rule::new(sanitize_terminal_controls(title))
+                Rule::new(crate::controls::visible(title))
             }
             Some(title) if title != "-" => Rule::new(title),
             _ => Rule::line(),
@@ -4689,7 +4746,7 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
             // The line repeats its characters across the terminal, so a
             // control in them acts once per cell unless shown.
             if cli.sanitize {
-                rule = rule.characters(sanitize_terminal_controls(characters));
+                rule = rule.characters(crate::controls::visible(characters));
             } else {
                 rule = rule.characters(characters);
             }
@@ -4906,7 +4963,7 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
     // `ansi explain` shows escapes visibly; neutralising them first would
     // leave nothing to explain.
     if cli.sanitize && mode != Mode::AnsiExplain {
-        content = sanitize_terminal_controls(&content);
+        content = crate::controls::visible(&content);
     }
 
     // `--format` routes input automatic mode would print as text (stdin, no
@@ -5096,13 +5153,9 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
         }
         #[cfg(feature = "mermaid")]
         Mode::Mermaid => {
-            // The command itself asks for a diagram, so it may use mmdc.
-            let default = if cfg!(feature = "mmdc") {
-                MermaidBackend::Mmdc
-            } else {
-                MermaidBackend::Text
-            };
-            let backend = match cli.mermaid_backend.unwrap_or(default) {
+            // `text` in every build: the `mmdc` feature only makes
+            // `--mermaid-backend mmdc` available (#963 item 3).
+            let backend = match cli.mermaid_backend.unwrap_or(MermaidBackend::Text) {
                 MermaidBackend::Off => MermaidBackend::Text,
                 chosen => chosen,
             };
@@ -5156,8 +5209,6 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
                 || cli.pager
                 || cli.auto_pager;
             let json = json.expect("json parsed above").no_wrap(nested);
-            #[cfg(feature = "json-escape-safe")]
-            let json = rich_ext::json::EscapeSafeJson::new(json).no_wrap(nested);
             let fit = measure_rendered(&console, &json);
             (Box::new(json), Some(fit))
         }
@@ -7521,7 +7572,7 @@ mod tests {
             words.extend(interactive::requested(args));
             #[cfg(feature = "interact")]
             words.extend(approve_jump::requested(args));
-            if tools::bench_dispatch(args).unwrap_or(true) {
+            if tools::bench_dispatch(args).map_or(true, |done| done.is_some()) {
                 words.push("bench");
             }
             let roots = ConfigRoots {

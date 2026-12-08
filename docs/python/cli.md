@@ -168,15 +168,15 @@ Runs the command line and returns its exit status. It does not call
   released. Python's `sys.stdout` and `sys.stderr` are flushed before and
   after, so output interleaves in order. For the run, Ctrl-C has its default
   action, ending the process as it ends the binary; Python's handler is put
-  back afterwards.
+  back afterwards. Run in-process, the command line installs no Ctrl-C
+  handler of its own and never ends the process itself: every error is an
+  exit status.
 - **`main(argv)`**, with a list of argument strings (without the program
   name), is the call for a running program. The command line runs in a child
   `python -m rs_rich` process that shares this one's standard input, output
-  and error, so the output lands in the same place. It is a child because the
-  command line keeps process-wide state no library call should leave behind:
-  `--batch`, `--watch` and the demo install a Ctrl-C handler that replaces
-  Python's and can be installed only once per process (a config file can turn
-  those modes on without any flag), and a few error paths end the process.
+  and error, so the output lands in the same place. It is a child so that a
+  running program keeps its own Ctrl-C handling: in-process, Ctrl-C has its
+  default action (ending the process) for the run.
 
 Neither form captures output: to capture it, run the command line with
 `subprocess` as above.
@@ -184,8 +184,12 @@ Neither form captures output: to capture it, run the command line with
 <a id="what-the-build-includes"></a>
 The build includes the default features of the `rich` binary but one: URL
 fetching (`rich-rs https://…`), images, GIFs and micro assets, Mermaid
-diagrams drawn as text, and the interactive commands. `rich chart`,
-`rich dot`, `rich deps` and `rich schema` are in every build. `rich record`
-is not: its recorder runs the `rich` binaries beside the running executable,
-which in a wheel is Python. The `lumis` highlighter and the `mmdc` Mermaid
-backend are not in the wheel's command line either.
+diagrams drawn as text, the interactive commands, and sandboxed WASM
+plugins, so plugins installed with `rich plugin install` load here too.
+`rich chart`, `rich dot`, `rich deps` and `rich schema` are in every build.
+`rich record` is not: its recorder runs the `rich` binaries beside the
+running executable, which in a wheel is Python. The `lumis` highlighter and
+the `mmdc` Mermaid backend are only in wheels built with those features
+(`--features lumis`, `--features mmdc`); in an `mmdc` wheel,
+`--mermaid-backend mmdc` works on the command line too, and `text` stays
+the default.

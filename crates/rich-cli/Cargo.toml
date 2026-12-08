@@ -14,12 +14,19 @@ homepage.workspace = true
 authors.workspace = true
 rust-version.workspace = true
 readme = "README.md"
+documentation = "https://docs.rs/rs-rich-cli"
 keywords = ["cli", "terminal", "markdown", "syntax", "pretty-print"]
 categories = ["command-line-utilities", "text-processing"]
 include = ["src/**/*", "README.md", "LICENSE", "Cargo.toml"]
 
+[package.metadata.docs.rs]
+# No feature adds API: rs-rich-cli has no supported Rust API (#963 item 1).
+rustdoc-args = ["--cfg", "docsrs"]
+
 # The command line is a library target so the Python wheel (`crates/rich-py`)
-# can run it in-process; its only public item is `rich_cli::run`.
+# can run it in-process. rs-rich-cli has no supported Rust API: the two entry
+# points are `rich_cli::__private::{run, run_embedded}`, hidden and outside
+# SemVer. Its contract is the `rich` command line.
 [lib]
 name = "rich_cli"
 path = "src/lib.rs"
@@ -32,6 +39,12 @@ path = "src/main.rs"
 [lints]
 workspace = true
 
+# Every feature below is an install option (`cargo install rs-rich-cli
+# --features ...`), named and documented in the features table (README,
+# docs/cli.md); `rich doctor` lists them all (`doctor::FEATURES`, tested
+# against this table). The rs-rich-ext features turned on under
+# [dependencies] are internal: they carry no promise. `--all-features` is not
+# an install option: `avif` needs libdav1d and `lumis` needs Rust 1.91.
 [features]
 # Optional parser reuse; disabled in the default mirror (DIVERGENCES #23).
 # rs-rich-ext's caching syntect highlighter (rs-rich's own feature until 0.1.0).
@@ -39,13 +52,11 @@ syntax-cache = ["rich-ext/syntax-cache"]
 # Oniguruma regex engine for syntax highlighting (DIVERGENCES #26).
 onig = ["rich/onig"]
 default = ["fetch", "art", "mermaid", "record", "png", "interact", "wasm-plugins"]
-# Optional JSON display divergence; never enabled by default (DIVERGENCES #22).
-# rs-rich-ext's `EscapeSafeJson` (rs-rich's own feature until 0.1.0).
-json-escape-safe = ["rich-ext/json-escape-safe"]
-# `fetch` enables the CLI's URL support (`rich <url>`); disable it
-# (`--no-default-features`) for a lean, network-free build.
+# Network access: `rich URL`, `--watch URL`, `rich plugin` over HTTPS and
+# the marketplace's stats. Disable it (`--no-default-features`) for a
+# network-free build.
 fetch = ["dep:ureq", "rich-marketplace/http"]
-# `art` enables `--gif` (animated GIF playback), `--diff` (perceptual image
+# Pictures and micro assets. `art` enables `--gif` (animated GIF playback), `--diff` (perceptual image
 # diffing) and the image renderers behind `--image-mode`, including Sixel,
 # and the micro assets: `rich micro`, `:micro:` in `--print --emoji`, and
 # (with `interact`) `rich asset --kind micro` and `rich explore --icons`.
@@ -56,9 +67,12 @@ art = ["dep:rich-art", "dep:rich-micro", "dep:zip", "dep:image", "rich-interact?
 # `brew install dav1d`).
 avif = ["art", "rich-art/avif"]
 # `rich mermaid FILE` and ```mermaid fences in `rich --markdown`, drawn as text.
+# Reaches rs-rich-mermaid (0.x): its commands are experimental.
 mermaid = ["dep:rich-mermaid"]
 # The `mmdc` Mermaid backend (Mermaid's CLI: Node and headless Chromium,
-# installed separately). Off by default because it starts a browser.
+# installed separately). Off by default because it starts a browser. It only
+# makes `--mermaid-backend mmdc` (and the trusted config key) available: the
+# default backend stays `text` in every build.
 mmdc = ["mermaid", "art", "rich-mermaid/mmdc"]
 # `rich record TAPE`: run scripted terminal sessions and render screenshots,
 # asciinema casts, GIF and MP4 (rs-rich-record, #599). Pulls in a PTY, a VT

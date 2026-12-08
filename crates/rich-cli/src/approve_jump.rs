@@ -20,7 +20,6 @@ use std::sync::{Arc, OnceLock};
 
 use rich::{Console, ConsoleOptions, Renderable, Segment, Style, Text};
 use rich_ext::cli_doc::{ArgSpec, CommandSpec};
-use rich_ext::sanitize::sanitize_terminal_controls;
 use rich_interact::item::{Item, Preview};
 use rich_interact::{ApprovalQueue, Jump, JumpSource, Verdict};
 use rich_interact::{Fallback, Outcome};
@@ -399,7 +398,7 @@ fn scalar(value: &Value) -> Option<String> {
 /// `line`'s item: a JSON object's label, description, fields and preview,
 /// or the line itself.
 fn approve_item(index: usize, pending: &Pending, label_field: Option<&str>) -> Item<usize> {
-    let shown = |text: &str| sanitize_terminal_controls(text);
+    let shown = |text: &str| crate::controls::visible(text);
     let Value::Object(object) = &pending.json else {
         return Item::new(index, shown(&pending.raw));
     };
@@ -578,7 +577,7 @@ impl FileExcerpt {
             .lines()
             .skip(from)
             .take(PREVIEW_LINES)
-            .map(sanitize_terminal_controls)
+            .map(crate::controls::visible)
             .collect())
     }
 }
@@ -841,7 +840,7 @@ fn stdin_entries(built: &mut Built, limit: usize) -> Result<(), (ExitClass, Stri
             None => {
                 let id = group.to_lowercase();
                 let at = built
-                    .source(JumpSource::new(id, sanitize_terminal_controls(&group)).limit(limit));
+                    .source(JumpSource::new(id, crate::controls::visible(&group)).limit(limit));
                 by_name.push((group, at));
                 at
             }
@@ -861,13 +860,13 @@ fn stdin_entries(built: &mut Built, limit: usize) -> Result<(), (ExitClass, Stri
                 command: false,
             },
             |id| {
-                let mut item = Item::new(id, sanitize_terminal_controls(&label))
-                    .keyword(sanitize_terminal_controls(&location));
+                let mut item = Item::new(id, crate::controls::visible(&label))
+                    .keyword(crate::controls::visible(&location));
                 if let Some(detail) = detail {
-                    item = item.description(sanitize_terminal_controls(&detail));
+                    item = item.description(crate::controls::visible(&detail));
                 }
                 if let Some(preview) = preview {
-                    item = item.preview(Preview::Text(sanitize_terminal_controls(&preview)));
+                    item = item.preview(Preview::Text(crate::controls::visible(&preview)));
                 }
                 item
             },
@@ -913,7 +912,7 @@ fn build_sources(args: &Args) -> Result<(Built, bool), (ExitClass, String)> {
                     file,
                     command: false,
                 },
-                |id| Item::new(id, sanitize_terminal_controls(&location)),
+                |id| Item::new(id, crate::controls::visible(&location)),
             );
         }
     }
@@ -961,7 +960,7 @@ fn build_sources(args: &Args) -> Result<(Built, bool), (ExitClass, String)> {
             )
         });
         for (path, shown) in &found {
-            let shown_text = sanitize_terminal_controls(shown);
+            let shown_text = crate::controls::visible(shown);
             if let Some(at) = files_at {
                 let place = Place {
                     location: shown.clone(),
@@ -995,7 +994,7 @@ fn build_sources(args: &Args) -> Result<(Built, bool), (ExitClass, String)> {
                     };
                     let detail = format!("{} {shown_text}:{line}", "#".repeat(level));
                     built.add(at, place, |id| {
-                        Item::new(id, sanitize_terminal_controls(&title))
+                        Item::new(id, crate::controls::visible(&title))
                             .description(detail)
                             .keyword(shown_text.clone())
                     });
@@ -1037,11 +1036,11 @@ fn build_sources(args: &Args) -> Result<(Built, bool), (ExitClass, String)> {
                     command: true,
                 },
                 |id| {
-                    let item = Item::new(id, sanitize_terminal_controls(&label));
+                    let item = Item::new(id, crate::controls::visible(&label));
                     if label == command {
                         item
                     } else {
-                        item.description(sanitize_terminal_controls(&command))
+                        item.description(crate::controls::visible(&command))
                     }
                 },
             );

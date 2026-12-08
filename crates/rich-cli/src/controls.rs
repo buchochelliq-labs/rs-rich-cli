@@ -2,8 +2,7 @@
 //! adds (`view`, text `diff`, `capture`, `hex`, `unicode`, `inspect`) and for
 //! its error messages. Not upstream: upstream `rich-cli` has none of these
 //! commands, so this is a binary-boundary convenience composing
-//! `rich_ext::sanitize::sanitize_terminal_controls`.
-use rich_ext::sanitize::sanitize_terminal_controls;
+//! rs-rich-ext's shared sanitizer (`rich_ext::sanitize`).
 
 // The limits below keep what these commands read, and so what they render,
 // bounded: an endless input (`/dev/zero`, `yes`) ends, and rendering stays
@@ -38,12 +37,70 @@ pub(crate) fn size(bytes: u64) -> String {
     }
 }
 
+/// Text made safe to show, for every path the CLI sanitizes (fetched URL
+/// content, `view`, `log`, `schema`, text `diff`, `--sanitize`, names and
+/// labels): rs-rich-ext's shared sanitizer, so C0 and C1 controls show as
+/// pictures or escapes, and bidirectional controls as `\u{202E}` escapes.
+/// The other format characters that print nothing (zero-width space, word
+/// joiner, invisible operators, byte order mark, …) show as escapes too, as
+/// [`rich_ext::surface::control_picture`] classifies them; the joiners
+/// (U+200C, U+200D) and variation selectors, which emoji sequences and
+/// several scripts need, stay as they are. LF and TAB are kept.
+pub(crate) fn visible(input: &str) -> String {
+    escape_format(rich_ext::sanitize::sanitize_terminal_and_bidi_controls(
+        input,
+    ))
+}
+
+/// [`visible`] for one line (a label, a listing's text): LF and TAB show as
+/// `␊` and `␉` too, as `rich_ext::sanitize::sanitize_single_line` shows them.
+pub(crate) fn visible_line(input: &str) -> String {
+    escape_format(rich_ext::sanitize::sanitize_single_line(input))
+}
+
+/// Whether `c` is a format character that prints nothing and is shown as an
+/// escape: what `control_picture` replaces, apart from the controls (already
+/// pictured) and the soft hyphen (a hyphenation hint, harmless).
+fn hidden_format(c: char) -> bool {
+    !c.is_control() && c != '\u{ad}' && rich_ext::surface::control_picture(c).is_some()
+}
+
+fn escape_format(text: String) -> String {
+    if !text.chars().any(hidden_format) {
+        return text;
+    }
+    let mut out = String::with_capacity(text.len() + 8);
+    for c in text.chars() {
+        if hidden_format(c) {
+            out.push_str(&format!("\\u{{{:04X}}}", c as u32));
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// Neutralise terminal controls in ANSI-styled text while keeping what the
 /// ANSI decoder turns into styles; see
 /// [`rich_ext::sanitize::sanitize_ansi_for_decoder`], which runtime plugins'
-/// ANSI output goes through too.
+/// ANSI output goes through too. Bidirectional and the other hidden format
+/// characters show as escapes, as [`visible`] shows them.
 pub(crate) fn neutralize_for_decoder(input: &str) -> String {
-    rich_ext::sanitize::sanitize_ansi_for_decoder(input)
+    let text = rich_ext::sanitize::sanitize_ansi_for_decoder(input);
+    let text = if text.chars().any(rich_ext::sanitize::is_bidi_control) {
+        text.chars()
+            .map(|c| {
+                if rich_ext::sanitize::is_bidi_control(c) {
+                    format!("\\u{{{:04X}}}", c as u32)
+                } else {
+                    c.to_string()
+                }
+            })
+            .collect()
+    } else {
+        text
+    };
+    escape_format(text)
 }
 
 /// `path` for an error message, with any terminal controls in it made
@@ -51,7 +108,7 @@ pub(crate) fn neutralize_for_decoder(input: &str) -> String {
 /// valid Unicode (no argument or path can contain one), so it is dropped and
 /// the path shows as its `\xNN` spelling.
 pub(crate) fn shown(text: &str) -> String {
-    sanitize_terminal_controls(&text.replace('\0', ""))
+    visible(&text.replace('\0', ""))
 }
 
 #[cfg(test)]
@@ -77,6 +134,38 @@ mod tests {
             "x0;no end\ny"
         );
         assert_eq!(neutralize_for_decoder("a\r\n\tb"), "a\r\n\tb");
+        assert_eq!(neutralize_for_decoder("a\u{202e}b"), "a\\u{202E}b");
+    }
+
+    #[test]
+    fn bidi_and_hidden_format_characters_are_shown() {
+        // A fetched page or a log line carrying U+202E cannot reorder what
+        // the reader sees.
+        assert_eq!(visible("ab\u{202e}cd"), "ab\\u{202E}cd");
+        assert_eq!(visible("a\u{2066}b\u{2069}"), "a\\u{2066}b\\u{2069}");
+        assert_eq!(
+            visible("a\u{200b}b\u{feff}c\u{2060}"),
+            "a\\u{200B}b\\u{FEFF}c\\u{2060}"
+        );
+        assert_eq!(visible("a\u{1b}[2J\tb\n"), "a␛[2J\tb\n");
+        assert_eq!(visible_line("a\tb\nc\u{202e}"), "a␉b␊c\\u{202E}");
+        assert_eq!(shown("x\u{202e}y\u{7}"), "x\\u{202E}y␇");
+    }
+
+    #[test]
+    fn joiners_and_variation_selectors_stay() {
+        // Emoji sequences and Indic or Persian text need them.
+        for text in [
+            "👩\u{200d}💻",
+            "👨\u{200d}👩\u{200d}👧",
+            "❤\u{fe0f}",
+            "क्\u{200d}ष",
+            "می\u{200c}خواهم",
+            "a\u{ad}b",
+        ] {
+            assert_eq!(visible(text), text);
+            assert_eq!(visible_line(text), text);
+        }
     }
 
     #[test]

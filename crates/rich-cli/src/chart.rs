@@ -244,7 +244,7 @@ pub(crate) fn chart(cli: &Cli) -> Result<Box<dyn Renderable>, Failure> {
     // `--sanitize` (the default for a URL): column names and labels show
     // terminal controls instead of sending them.
     let content = if cli.sanitize {
-        rich_ext::sanitize::sanitize_terminal_controls(&content)
+        crate::controls::visible(&content)
     } else {
         content
     };

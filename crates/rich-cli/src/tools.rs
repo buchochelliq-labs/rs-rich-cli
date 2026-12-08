@@ -139,17 +139,14 @@ pub(crate) fn text_diff(
         // Names and contents both reach the terminal. ANSI captures keep the
         // styles they are compared by; everything else in them is shown.
         let ansi = contents.len() == 2 && contents.iter().any(|c| has_ansi(c));
-        let names: Vec<String> = names
-            .iter()
-            .map(|n| rich_ext::sanitize::sanitize_terminal_controls(n))
-            .collect();
+        let names: Vec<String> = names.iter().map(|n| crate::controls::visible(n)).collect();
         let contents: Vec<String> = contents
             .iter()
             .map(|c| {
                 if ansi {
                     crate::controls::neutralize_for_decoder(c)
                 } else {
-                    rich_ext::sanitize::sanitize_terminal_controls(c)
+                    crate::controls::visible(c)
                 }
             })
             .collect();
@@ -325,12 +322,13 @@ fn is_bench(args: &[String]) -> bool {
 
 /// `rich bench compare BASELINE CANDIDATE [--threshold PCT]`: compare two
 /// benchmark runs (`rich_ext::qa::bench` JSON files, or criterion output
-/// directories) and exit 5 when any benchmark regressed. `Ok(false)` when the
-/// command line is not this command.
-pub(crate) fn bench_dispatch(args: &[String]) -> Result<bool, String> {
+/// directories) and exit 5 when any benchmark regressed. `Ok(None)` when the
+/// command line is not this command; else the exit status, returned rather
+/// than ending the process (which may be a host's: `run_embedded`).
+pub(crate) fn bench_dispatch(args: &[String]) -> Result<Option<std::process::ExitCode>, String> {
     use rich_ext::qa::bench::{BenchRun, CompareOptions, ComparisonView, compare};
     if !is_bench(args) {
-        return Ok(false);
+        return Ok(None);
     }
     // `rich bench --help` and `rich bench compare --help` show that command.
     if args
@@ -347,7 +345,7 @@ pub(crate) fn bench_dispatch(args: &[String]) -> Result<bool, String> {
         if let Some(help) = super::cli_spec::subcommand_help(&path, no_color) {
             super::authoring::out(&format!("{help}\n"));
         }
-        return Ok(true);
+        return Ok(Some(std::process::ExitCode::SUCCESS));
     }
     let mut positionals = Vec::new();
     let mut threshold = None;
@@ -405,12 +403,11 @@ pub(crate) fn bench_dispatch(args: &[String]) -> Result<bool, String> {
     let (mut baseline, mut candidate) = match (load(baseline), load(candidate)) {
         (Ok(a), Ok(b)) => (a, b),
         (Err(err), _) | (_, Err(err)) => {
-            let _ = super::emit_error(
+            return Ok(Some(super::emit_error(
                 super::wants_json_report(args),
                 super::ExitClass::Input,
                 &err,
-            );
-            std::process::exit(i32::from(super::ExitClass::Input.code()));
+            )));
         }
     };
     let mut options = CompareOptions::default();
@@ -420,7 +417,7 @@ pub(crate) fn bench_dispatch(args: &[String]) -> Result<bool, String> {
     // Benchmark names come from the files; show any controls in them.
     for run in [&mut baseline, &mut candidate] {
         for measurement in &mut run.measurements {
-            measurement.name = rich_ext::sanitize::sanitize_terminal_controls(&measurement.name);
+            measurement.name = crate::controls::visible(&measurement.name);
         }
     }
     let mut comparison = compare(&baseline, &candidate, &options);
@@ -431,17 +428,16 @@ pub(crate) fn bench_dispatch(args: &[String]) -> Result<bool, String> {
     }
     console.build().print(&ComparisonView::new(&comparison));
     if comparison.has_regressions() {
-        let _ = super::emit_error(
+        return Ok(Some(super::emit_error(
             super::wants_json_report(args),
             super::ExitClass::Gate,
             "benchmark regression",
-        );
-        std::process::exit(i32::from(super::ExitClass::Gate.code()));
+        )));
     }
     if super::wants_json_report(args) {
         super::emit_success_report(super::ReportFormat::Json);
     }
-    Ok(true)
+    Ok(Some(std::process::ExitCode::SUCCESS))
 }
 
 /// `compare` calls any change from a 0 ns baseline 0% and so unchanged, but
