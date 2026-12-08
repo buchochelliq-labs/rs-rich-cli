@@ -128,6 +128,8 @@ The maintainer's decisions of 2026-12-06 on the `rich` command line as the
   other `line` fields) is refused when it holds a C1 control (U+0080 to
   U+009F), as it already was for C0 and DEL; `listing.schema.json` says
   the same, with an invalid example.
+  `agents.json` entries follow the same rules, so Cornacai skips an
+  installed agent whose name holds one.
 
 ### Infrastructure: the signer App's client id is a secret
 

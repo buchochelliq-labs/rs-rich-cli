@@ -887,15 +887,18 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         assert!(marketplace_agents(&dir).is_empty());
         std::fs::create_dir_all(&dir).unwrap();
-        // As `rich plugin install` writes it: one new agent (its name with
-        // a C1 control the listing's rules let through), one that is a
-        // built-in one again (left out), and a broken entry (skipped).
+        // As `rich plugin install` writes it: one new agent, one whose name
+        // holds a C1 control (refused by the listing's rules since #964, so
+        // skipped), one that is a built-in one again (left out), and a
+        // broken entry (skipped).
         std::fs::write(
             dir.join("agents.json"),
             r#"{"schema_version": 1, "agents": [
-                {"id": "echo-agent", "name": "Echo\u009b2J Agent", "tier": "community",
+                {"id": "echo-agent", "name": "Echo Agent", "tier": "community",
                  "version": "1.4.0", "command": "echo-agent", "args": ["--acp"],
                  "install": "npm install -g @example/echo-agent"},
+                {"id": "c1-agent", "name": "C1\u009b2J Agent", "tier": "community",
+                 "version": "1.0.0", "command": "c1-agent"},
                 {"id": "claude", "name": "Claude again", "tier": "reviewed", "version": "1.0.0",
                  "command": "claude-code-acp"},
                 {"id": "broken"}
@@ -912,8 +915,10 @@ mod tests {
             echo.listing,
             Some(("echo-agent".to_string(), "community".to_string()))
         );
-        // The listing's text is shown, so it is cleaned.
-        assert!(!echo.name.contains('\u{9b}'), "{:?}", echo.name);
+        assert!(
+            !choices.iter().any(|choice| choice.name.contains('\u{9b}')),
+            "a C1 control reached a choice"
+        );
         assert!(!echo.installed());
         std::fs::remove_dir_all(&dir).ok();
     }
