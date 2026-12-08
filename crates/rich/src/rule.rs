@@ -81,7 +81,7 @@ impl Rule {
         self
     }
 
-    /// Override the rule style: a [`Style`], or a theme name / definition
+    /// Override the rule style: a [`Style`](crate::style::Style), or a theme name / definition
     /// (default `"rule.line"`).
     pub fn style(mut self, style: impl Into<StyleType>) -> Self {
         self.style = style.into();

@@ -1120,7 +1120,7 @@ fn chosen_formats(outputs: Option<&[Output]>, requested: Option<Formats>) -> For
     }
 }
 
-/// Which files [`write`] produces: a set of [`Format`]s. Text grids are
+/// Which files [`write()`] produces: a set of [`Format`]s. Text grids are
 /// always written: `--check` needs them.
 ///
 /// ```
@@ -1202,7 +1202,7 @@ impl FromIterator<Format> for Formats {
     }
 }
 
-/// The screenshots [`write`] last wrote into `dir`, from the `screenshots`
+/// The screenshots [`write()`] last wrote into `dir`, from the `screenshots`
 /// list in its `provenance.json` (any schema; the rest is ignored).
 fn manifest(dir: &Path) -> BTreeSet<String> {
     let Ok(text) = std::fs::read_to_string(dir.join("provenance.json")) else {
@@ -1223,7 +1223,7 @@ fn manifest(dir: &Path) -> BTreeSet<String> {
 }
 
 /// Names of committed screenshots the recording no longer takes: those the
-/// last [`write`] listed in `provenance.json` and this recording does not
+/// last [`write()`] listed in `provenance.json` and this recording does not
 /// take. Other files in the directory are never counted, or removed, however
 /// they are named.
 fn orphans(recording: &Recording, dir: &Path) -> Vec<String> {
@@ -1451,7 +1451,7 @@ impl Provenance {
     }
 }
 
-/// How [`write`] writes a recording.
+/// How [`write()`] writes a recording.
 #[derive(Clone, Debug, Default)]
 #[non_exhaustive]
 pub struct WriteOptions {
@@ -1513,7 +1513,7 @@ impl WriteOptions {
     }
 }
 
-/// What [`write`] produced.
+/// What [`write()`] produced.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Written {
@@ -1533,7 +1533,7 @@ impl Written {
     }
 }
 
-/// Why [`write`] could not make a file.
+/// Why [`write()`] could not make a file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum SkipReason {
@@ -1552,7 +1552,7 @@ impl fmt::Display for SkipReason {
     }
 }
 
-/// A file [`write`] could not make, and why.
+/// A file [`write()`] could not make, and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Skipped {
@@ -1564,7 +1564,7 @@ pub struct Skipped {
     pub reason: SkipReason,
 }
 
-/// Why [`write`] wrote nothing, or stopped.
+/// Why [`write()`] wrote nothing, or stopped.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum WriteError {

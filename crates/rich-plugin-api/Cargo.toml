@@ -20,6 +20,12 @@ keywords = ["terminal", "console", "plugin", "rich"]
 categories = ["command-line-interface"]
 include = ["src/**/*", "README.md", "LICENSE", "Cargo.toml"]
 
+# Every API on docs.rs, the `contract` items badged (`doc(cfg)` under
+# `--cfg docsrs`).
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
 [lib]
 name = "rich_plugin_api"
 

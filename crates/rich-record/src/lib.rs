@@ -361,7 +361,7 @@ pub mod keyboard {
 #[cfg(feature = "record")]
 #[cfg_attr(docsrs, doc(cfg(feature = "record")))]
 pub mod record {
-    //! Running a tape ([`record()`]), writing what it produced ([`write`]),
+    //! Running a tape ([`record()`]), writing what it produced ([`write()`]),
     //! checking it against committed text grids ([`check`]), and the
     //! programs a run needs ([`requirements`]).
 

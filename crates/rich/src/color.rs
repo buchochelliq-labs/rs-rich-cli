@@ -107,7 +107,7 @@ impl ColorTriplet {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Color {
     /// The original name/spec the color was created from: a
-    /// [`CompactString`](crate::CompactString), kept inline up to 24 bytes,
+    /// [`CompactString`], kept inline up to 24 bytes,
     /// so a colour's name (`#rrggbb`, `bright_red`) allocates nothing.
     pub name: crate::CompactString,
     /// The type of the color.

@@ -367,7 +367,7 @@ impl Renderable for Mermaid {
     }
 }
 
-/// Renders ```` ```mermaid ```` fences in [`rich::markdown::Markdown`].
+/// Renders ```` ```mermaid ```` fences in rich's `Markdown`.
 #[derive(Clone, Debug, Default)]
 pub struct MermaidFences {
     pub options: MermaidOptions,

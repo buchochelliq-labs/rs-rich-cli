@@ -5,7 +5,7 @@
 //! and a named pipe on Windows, behind the same API.
 //!
 //! The program names its [`Verb`]s, says which of them change anything
-//! ([`Verb::mutates`]), binds a [`ControlServer`] and [`serve`]s it with a
+//! ([`Verb::mutates`]), binds a [`ControlServer`] and [`serve`](ControlServer::serve)s it with a
 //! handler; a client [`call`]s it. The protocol:
 //!
 //! - **A request** is `{"verb": "open", "args": {…}}` and a newline.

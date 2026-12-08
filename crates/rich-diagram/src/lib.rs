@@ -32,8 +32,8 @@
 //!
 //! - [`dot`]: DOT (Graphviz) sources, parsed natively ([`dot::parse`]) and
 //!   drawn by the [`Dot`] renderable. With the `plugin` feature,
-//!   [`plugin::DotPlugin`] registers a `dot` fence renderer and source
-//!   renderer; with the `graphviz` feature, [`graphviz::render_svg`] runs
+//!   `plugin::DotPlugin` registers a `dot` fence renderer and source
+//!   renderer; with the `graphviz` feature, `graphviz::render_svg` runs
 //!   Graphviz's own `dot` for SVG.
 //! - [`er`]: entity-relationship diagrams. An [`ErModel`] of entities,
 //!   columns and keys, relationships and groups, built in code (a schema

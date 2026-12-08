@@ -572,8 +572,8 @@ pub(crate) struct Frame<'a> {
     pub caption: Option<&'a str>,
 }
 
-/// The most pixels [`render`] is asked to draw for one image: 300 MB of RGB.
-/// Callers check [`size`] against it first, so a huge terminal or font is an
+/// The most pixels `render` is asked to draw for one image: 300 MB of RGB.
+/// Callers check `size` against it first, so a huge terminal or font is an
 /// error rather than an allocation that fails.
 pub const MAX_PIXELS: usize = 100_000_000;
 

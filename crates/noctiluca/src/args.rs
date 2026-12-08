@@ -42,7 +42,7 @@ pub struct Args {
     /// own shows.
     pub transparent: bool,
     /// `--ssh HOST`: Chrome runs here, its network goes through HOST
-    /// ([`crate::ssh`]).
+    /// (the crate's `ssh` module).
     pub ssh: Option<String>,
     /// `--ssh-arg ARG`, repeatable: the user's own options for that ssh.
     pub ssh_args: Vec<String>,
@@ -50,7 +50,7 @@ pub struct Args {
     /// (`right`, `left`, `up`, `down`), and return.
     pub split: Option<crate::host::Direction>,
     /// `--control`: listen on the control socket, for `noctiluca action`
-    /// ([`crate::control`]).
+    /// (the crate's `control` module).
     pub control: bool,
     /// `--read-only`: listen, and refuse every verb that changes anything.
     pub read_only: bool,

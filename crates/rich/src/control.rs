@@ -3,7 +3,7 @@
 //! Port of upstream `rich/control.py`. A [`Control`] is a renderable that emits
 //! a non-printable control sequence (cursor movement, screen clear, show/hide
 //! cursor, alt-screen toggle). It renders to a single *control* [`Segment`],
-//! which the [`Console`](crate::console::Console) writes verbatim only when the
+//! which the [`Console`] writes verbatim only when the
 //! output is a real terminal (control codes are meaningless when captured to a
 //! file).
 
@@ -89,7 +89,7 @@ pub(crate) fn move_to_code(x: u128, y: u128) -> String {
 /// A renderable that inserts terminal control codes.
 ///
 /// Mirrors `rich.control.Control`. Construct it via the factory methods
-/// ([`Control::clear`], [`Control::move`], …) or [`Control::new`] with an
+/// ([`Control::clear`], [`Control::move_`], …) or [`Control::new`] with an
 /// explicit list of codes, which are concatenated in order.
 #[derive(Debug)]
 pub struct Control {

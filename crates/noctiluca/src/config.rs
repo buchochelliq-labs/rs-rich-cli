@@ -11,7 +11,7 @@
 //!   `bandwidth` (bytes a second for moving pictures: `"512K"`, `"4M"`).
 //! - `[profile]`: `name`, a kept profile (opt-in).
 //! - `[adapt]`: each terminal adaptation by name (`collapse-nav = false`),
-//!   on or off; see [`crate::adapt`].
+//!   on or off; see the crate's `adapt` module.
 //! - `[site."PATTERN"]`: per-site `view`, `images`, `audio`, `fps`,
 //!   `width`, `keyword` and `[site."PATTERN".keys]`.
 //!

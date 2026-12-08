@@ -7,7 +7,7 @@
 //! rich's themes in the terminal's own 16 colours.
 //!
 //! Give it to [`Syntax`](rich::syntax::Syntax) or
-//! [`Markdown`](rich::markdown::Markdown) directly, or register [`LumisPlugin`]
+//! `Markdown` directly, or register [`LumisPlugin`]
 //! with a plugin host so it can be chosen by name (`"lumis"`).
 //!
 //! ```

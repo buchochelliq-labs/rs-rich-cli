@@ -208,7 +208,7 @@ pub fn steps(indicator: &Indicator) -> Line {
 }
 
 /// A dial of `cols` x `rows` cells (at least [`DIAL_COLUMNS`] x
-/// [`DIAL_ROWS`]): intuiTUIve's `dial`, drawn offscreen ([`offscreen`]).
+/// [`DIAL_ROWS`]): intuiTUIve's `dial`, drawn offscreen (`offscreen`).
 /// Its arc runs over the indicator's range, filled to its value; its
 /// reading is the indicator's [readout](Indicator::readout) (`250.0
 /// Mbps`, `72%`, `busy`), its caption the label, and a `<meter>`'s

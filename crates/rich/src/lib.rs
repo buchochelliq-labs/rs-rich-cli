@@ -74,6 +74,8 @@
 
 #![deny(missing_docs)]
 #![deny(missing_debug_implementations)]
+// docs.rs badges each feature-gated item with the feature it needs.
+#![cfg_attr(docsrs, feature(doc_cfg))]
 
 pub mod align;
 pub mod ansi;

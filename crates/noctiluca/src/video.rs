@@ -445,7 +445,7 @@ pub fn screencast_area(regions: &[Region], view: Option<Rect>) -> Option<Rect> {
 ///   screen get no frames (the tab sends none).
 /// - The newest frame is offered first; one that is not due is dropped.
 /// - What a frame cost is what the painter counted for its picture
-///   ([`picture_bytes`]), taken when the next frame comes: a frame not
+///   (`picture_bytes`), taken when the next frame comes: a frame not
 ///   yet painted is counted at the pacer's estimate.
 /// - When the share allows fewer than the budget's floor of frames a
 ///   second, the region steps down: Kitty, iTerm2, Sixel, then cells.

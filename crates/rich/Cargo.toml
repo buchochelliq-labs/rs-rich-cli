@@ -24,6 +24,13 @@ categories = ["command-line-interface", "text-processing"]
 # this, `tests/golden/*` fixtures and any stray files would ship too.
 include = ["src/**/*", "README.md", "LICENSE", "Cargo.toml"]
 
+# The default features on docs.rs, each gated module badged with the feature
+# it needs (`doc(cfg)` under `--cfg docsrs`). `onig` swaps syntect's regex
+# engine (a C build) and adds no API.
+[package.metadata.docs.rs]
+features = ["syntax", "markdown"]
+rustdoc-args = ["--cfg", "docsrs"]
+
 [lib]
 # The package is `rs-rich` on crates.io (plain `rich` is taken), but the
 # library target keeps the short name so users write `use rich::…`.

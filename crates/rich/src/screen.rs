@@ -50,7 +50,7 @@ impl Screen {
     }
 
     /// Set a background style applied under the whole screen (upstream
-    /// `style=`): a [`Style`](crate::style::Style), or a theme name or style
+    /// `style=`): a [`Style`], or a theme name or style
     /// definition resolved at render time.
     pub fn style(mut self, style: impl Into<StyleType>) -> Self {
         self.style = Some(style.into());

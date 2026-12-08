@@ -1,9 +1,10 @@
 //! Live (in-place updating) displays.
 //!
-//! Port of `rich/live.py`. A [`Live`] drives a [`LiveRender`], writing the
-//! control codes to redraw a renderable in place as it changes: `start` hides
-//! the cursor (and, with [`screen`](Live::screen), switches to the alternate
-//! screen) and draws, `update`/`refresh` reposition the cursor and redraw,
+//! Port of `rich/live.py`. A [`Live`] drives a
+//! [`LiveRender`](crate::live_render::LiveRender), writing the control codes
+//! to redraw a renderable in place as it changes: `start` hides the cursor
+//! (and, with [`screen`](Live::screen), switches to the alternate screen)
+//! and draws, `update`/`refresh` reposition the cursor and redraw,
 //! and `stop` commits the final render and restores the cursor.
 //!
 //! The manual-refresh path is byte-parity with upstream's `auto_refresh=False`
@@ -1302,7 +1303,7 @@ impl<W: Write + Send + 'static> LiveHandle<W> {
     }
 
     /// [`Live::log`] on the refresh thread. A log queued from the thread
-    /// holding the renderable's lock (see [`run`](Self::run)) reports no
+    /// holding the renderable's lock (see `run`) reports no
     /// error.
     #[track_caller]
     pub fn log(

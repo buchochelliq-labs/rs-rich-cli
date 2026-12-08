@@ -116,7 +116,7 @@
 //! | `art` | | `image`, `image_graphics`, `big_text`, `banner`, `sprite_sheet`: pictures in cells or a graphics protocol (rs-rich-art's types are public under it) | rs-rich-art |
 //! | `micro` | | `micro_sprite`: rs-rich-micro's assets as sprites (its types public under it); turns on `art` | rs-rich-micro |
 //! | `pcm` | | `audio`: raw PCM a buffer at a time, playback timing and a simulated capture; no dependency | |
-//! | `audio` | | capture and playback on a sound card (`audio::input`, `audio::output`, `audio::devices`); not built on docs.rs | cpal, alsa-sys (Linux) |
+//! | `audio` | | capture and playback on a sound card (`audio::input`, `audio::output`, `audio::devices`) | cpal, alsa-sys (Linux) |
 //! | `pulse` | | `audio::Host::Pulse`: PulseAudio and PipeWire sources; turns on `audio` | cpal's PulseAudio client |
 //! | `wav` | | `audio::wav`, `audio::wav_writer`, `audio::record` | hound |
 //! | `viz` | | `meter`, `sparkline`, `spectrogram`, `bar_spectrum` and their `_with` forms, `Node::hold` | |

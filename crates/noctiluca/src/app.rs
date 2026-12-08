@@ -2,7 +2,7 @@
 //! projection by default, reader mode one key away), the status line, and
 //! the action registry's keys, hints, find, F1 overlay and site keys.
 //!
-//! The tab runs on a thread of its own ([`crate::tab`]); its updates come
+//! The tab runs on a thread of its own (the crate's `tab` module); its updates come
 //! to the app's thread through a proxy, into signals the nodes read.
 
 use std::cell::RefCell;

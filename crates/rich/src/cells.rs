@@ -1,7 +1,7 @@
 //! Terminal cell measurement.
 //!
 //! Port of upstream `rich/cells.py`. The width data is upstream's own, vendored
-//! into [`cell_widths`](crate::cell_widths) by `scripts/gen_cell_widths.py` —
+//! into `cell_widths` by `scripts/gen_cell_widths.py` —
 //! all 21 Unicode versions `rich._unicode_data` ships, selected at runtime by
 //! `UNICODE_VERSION` exactly as upstream's `load()` does.
 //!

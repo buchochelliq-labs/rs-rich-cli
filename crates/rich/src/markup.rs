@@ -1,7 +1,7 @@
 //! Console markup parsing.
 //!
 //! Port of upstream `rich/markup.py`. Turns `"[bold]Hello[/] [red]World[/]"`
-//! into a [`Text`] with spans. Tags are resolved against a [`Theme`] first (so
+//! into a [`Text`] with spans. Tags are resolved against a [`Theme`](crate::theme::Theme) first (so
 //! named styles like `[warning]` work) and otherwise parsed as inline style
 //! definitions via [`Style::parse`].
 //!

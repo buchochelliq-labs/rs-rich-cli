@@ -5,7 +5,7 @@
 //!
 //! - `{"agent": {...}}`: the agent writes this message;
 //! - `{"client": {...}}`: the client must send a message that
-//!   [`matches`] this one (every field given must be equal; fields left
+//!   [`matches()`] this one (every field given must be equal; fields left
 //!   out are not checked);
 //! - `{"raw": "..."}`: the agent writes this text as a line, as is (for
 //!   messages that are not JSON);
