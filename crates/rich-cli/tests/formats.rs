@@ -147,7 +147,14 @@ fn the_fuzz_targets_properties_hold_on_their_seeds() {
     assert_eq!(
         once,
         [
-            "--report", "json", "spin", "--title", "Build ☕", "make", "--jobs=4", "--",
+            "--report",
+            "json",
+            "spin",
+            "--title",
+            "Build ☕",
+            "make",
+            "--jobs=4",
+            "--",
             "--width=3"
         ]
     );

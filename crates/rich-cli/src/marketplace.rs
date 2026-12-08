@@ -79,8 +79,6 @@ const MAX_KEYS_BYTES: u64 = 64 << 10;
 /// keep a client fetching.
 const MAX_ROTATIONS: u64 = 64;
 
-/// The exit code of an install or update the user declined.
-
 /// The subcommands, in the order help lists them.
 pub(super) const COMMANDS: &[&str] = &[
     "search", "info", "install", "update", "remove", "list", "enable", "disable", "verify",

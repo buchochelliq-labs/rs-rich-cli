@@ -22,7 +22,7 @@ From 1.0 on, within a major release:
 - **Removing** a stable flag or command, or changing what an existing flag
   means, needs a major release.
 - **Short flags** are never reassigned outside a major release
-  ([DIVERGENCES §34](DIVERGENCES.md#34-rich--j-is---json-and-rich--x-is---syntax)'s
+  ([DIVERGENCES §34](DIVERGENCES.md#34-rich-j-is-json-and-rich-x-is-syntax)'s
   `-j` and `-x` are the precedent).
 - **Experimental** commands and flags (below) can change or go in any
   minor release, with a CHANGELOG line.
@@ -44,7 +44,7 @@ changes what `rich foo` does, so **scripts name a file as `./FILE`, or
 after `--`**:
 
 ```bash
-rich ./notes.md
+rich ./"$name".md
 rich --markdown -- "$file"
 ```
 

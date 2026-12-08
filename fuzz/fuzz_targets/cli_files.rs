@@ -11,7 +11,9 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use rich_cli::__private::testing::{parse_config, report_json, state_round_trip, tokenize, visible};
+use rich_cli::__private::testing::{
+    parse_config, report_json, state_round_trip, tokenize, visible,
+};
 use rich_fuzz::{MAX_PARSE_INPUT, take_byte, text};
 
 fuzz_target!(|data: &[u8]| {
