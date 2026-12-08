@@ -272,8 +272,9 @@ publication.
 | `syntax-cache` | no | nothing new: a caching syntect highlighter for repetitive source | nothing | performance only (DIVERGENCES §23) |
 | `onig` | no | nothing new: syntect's Oniguruma engine, 2–4× faster highlighting, the same output | **a C compiler** (Oniguruma is built from source) | performance only |
 
+**`lumis`** needs Rust 1.91 (rs-rich-lumis's minimum, above the stable set's).
 `--all-features` is not an install option: `avif` needs libdav1d and `lumis`
-needs Rust 1.91. The rs-rich-ext features rs-rich-cli turns on for itself
+a newer Rust. The rs-rich-ext features rs-rich-cli turns on for itself
 (`data`, `deps`, `yaml`, `toml`, `xml`, `jsonpath`, `serde`, `testing`, `qa`,
 `local-socket`) are internal: they are not rs-rich-cli features and carry no
 promise. `rich dot`, `rich deps`, `rich schema`, `rich chart`, `rich profile`
