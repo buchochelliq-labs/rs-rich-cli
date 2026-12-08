@@ -71,8 +71,11 @@ class Config(unittest.TestCase):
 
     def test_the_wheels_are_built_where_pypi_release_built_them(self):
         pypi = next(p for p in CONFIG.packages if p.registry == "pypi")
-        (artifact,) = pypi.artifacts
-        self.assertEqual(artifact["kind"], "maturin")
+        # One maturin artifact (the abi3 wheels); the free-threaded cp314t
+        # wheels are command artifacts (#965 item 7), one per runner.
+        (artifact,) = [a for a in pypi.artifacts if a["kind"] == "maturin"]
+        self.assertEqual(pypi.artifacts[0], artifact)
+        self.assertEqual({a["kind"] for a in pypi.artifacts}, {"maturin", "command"})
         with tempfile.TemporaryDirectory() as scratch, contextlib.redirect_stdout(io.StringIO()):
             jobs = KIT.plan(release_rehearsal.full_selection(KIT, KIT.files_on_disk(ROOT)),
                             read=KIT.files_on_disk(ROOT), output=str(Path(scratch) / "out"))
@@ -83,7 +86,15 @@ class Config(unittest.TestCase):
             "aarch64-apple-darwin": "macos-latest",
             "x86_64-apple-darwin": "macos-15-intel",
             "x86_64-pc-windows-msvc": "windows-latest",
+            "x86_64-unknown-linux-musl": "ubuntu-latest",
+            "aarch64-unknown-linux-musl": "ubuntu-latest",
+            "aarch64-pc-windows-msvc": "windows-11-arm",
         })
+        free_threaded = sorted(j["os"] for j in jobs if j["kind"] == "command" and j["id"].startswith("rs-rich-"))
+        self.assertEqual(free_threaded, sorted([
+            "ubuntu-latest", "ubuntu-24.04-arm", "macos-latest", "macos-15-intel",
+            "windows-latest", "windows-11-arm",
+        ]))
         self.assertIn("rs-rich-sdist", [j["id"] for j in jobs])
 
     def test_every_wheel_is_installed_and_imported(self):
