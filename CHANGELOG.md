@@ -16,6 +16,48 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   (Cargo's caret holds them to `>=0.1.0, <0.2.0`), and `rs-rich` on PyPI
   is 0.1.0. `rab.yml` names the release 0.1.0.
 
+### Documentation across the stable set: the 0.1.0 review (#967)
+
+The maintainer's decisions D1–D8, every recommendation accepted.
+
+- **Lints (D1, D3).** Every stable crate (now listed in `api/stable.toml`)
+  denies `missing_docs` and `missing_debug_implementations` in its
+  `lib.rs`. `[workspace.lints.rustdoc]` denies broken and private
+  intra-doc links, invalid code blocks and HTML, bare URLs and missing
+  crate docs; what the first run found is fixed (core, rs-rich-record,
+  rs-rich-acp, noctiluca and the 0.x crates' default builds).
+- **`Debug` everywhere.** `rs-rich` gains `Debug` on its 63 public types
+  without it (derived, or by hand where a field is a renderable or a
+  callback); rs-rich-acp's `FakeAgent` and noctiluca's eight remaining
+  types too. An addition: no output changes.
+- **Exceptions (D2).** Only an item-level `#[expect(<lint>, reason)]` or a
+  group doc; core's `Box` glyph fields are the one exception. noctiluca's 27
+  and cornacai's four module-level allows are gone (the 157 items they
+  covered are documented). `scripts/check_docs_policy.py`, in
+  `release-tests`, checks the policy and that every exception and
+  `#[doc(hidden)]` item is in `api/docs-exceptions.toml` with its reason.
+- **A `docs` CI job (D4)** builds each stable crate's rustdoc on the API
+  job's pinned nightly with `-D warnings --cfg docsrs` and its docs.rs
+  features.
+- **docs.rs (D5).** `rs-rich` (`syntax`, `markdown`), rs-rich-plugin-api
+  and rs-rich-acp (all features) gain metadata and `doc_cfg` badges;
+  rs-rich-intuituive adds `audio` (docs.rs's build image has ALSA's
+  headers), `termion` and `termwiz`; rs-rich-cli builds with no default
+  features.
+- **Examples (D6, D7).** `rs-rich`'s crate docs open with an example, and
+  `Console`, `Text`, `Table`, `Panel`, `Tree`, `Progress`, `Syntax`,
+  `Markdown`, `Columns`, `Layout` and `Live` each have one, from upstream's
+  docs where it has them. The READMEs of `rs-rich`, rs-rich-plugin-api,
+  rs-rich-ext and rs-rich-intuituive are compiled as doctests (every stable
+  README with Rust blocks now is); rs-rich-plugin-api's `ignore` block
+  became a compiled plugin.
+- **Site and rustdoc (D8).** Rustdoc's plain repository paths are links:
+  site pages to the site, other files to GitHub at the crate's record tag
+  (`scripts/gen_versions.py` moves them with the version). Crate roots link
+  their guide, guide pages link docs.rs, and `docs/index.md`'s crate table
+  lists rs-rich-marketplace, rs-rich-acp, noctiluca and cornacai.
+  CONTRIBUTING's "API conventions" has a Documentation paragraph.
+
 ### rs-rich (Python): the 0.1.0 API review (#965)
 
 The maintainer's decisions on the `rs-rich` wheel, every recommendation
