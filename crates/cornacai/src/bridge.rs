@@ -454,8 +454,15 @@ fn resolve(path: &Path) -> Option<std::path::PathBuf> {
 
 /// Whether the file at `path` is text: its first 8 KiB are UTF-8 (a
 /// character cut at the end aside).
+///
+/// Only a regular file is opened: anything else (a FIFO, a device) counts
+/// as text here, so the caller reports the read's own refusal instead of
+/// blocking on an `open` that waits for a writer.
 fn is_text(path: &Path) -> bool {
     use std::io::Read;
+    if !std::fs::metadata(path).is_ok_and(|meta| meta.is_file()) {
+        return true;
+    }
     let mut head = Vec::with_capacity(8192);
     let Ok(file) = std::fs::File::open(path) else {
         return true;
@@ -561,5 +568,26 @@ mod tests {
         assert!(!is_text(&dir.join("a.bin")));
         assert!(is_text(&dir.join("a.txt")));
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A FIFO is never opened to sniff it: with no writer, `open` would
+    /// wait for ever.
+    #[cfg(unix)]
+    #[test]
+    fn a_fifo_is_not_opened_to_sniff_it() {
+        let dir = std::env::temp_dir().join(format!("cornacai-fifo-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let fifo = dir.join("pipe");
+        let made = std::process::Command::new("mkfifo").arg(&fifo).status();
+        if !made.is_ok_and(|status| status.success()) {
+            std::fs::remove_dir_all(&dir).ok();
+            return;
+        }
+        let (send, receive) = std::sync::mpsc::channel();
+        let path = fifo.clone();
+        std::thread::spawn(move || send.send(is_text(&path)).ok());
+        let answer = receive.recv_timeout(std::time::Duration::from_secs(5));
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(answer, Ok(true), "is_text blocked on a FIFO");
     }
 }

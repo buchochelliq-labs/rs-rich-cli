@@ -821,14 +821,19 @@ impl DiffWidget {
         out.append_text(&text.slice(cut, text.plain().len()))
     }
 
-    /// The most cells a line of either text takes.
+    /// The most cells a line of either text takes, as it is shown: a line
+    /// `reveal_with` expands is measured expanded.
     fn widest(&self) -> usize {
         let model = self.core.model();
+        let reveal = self.core.options.reveal.as_ref();
         model
             .old
             .iter()
             .chain(&model.new)
-            .map(|line| rich::cells::cell_len(line))
+            .map(|line| match reveal.and_then(|r| r(line)) {
+                Some(shown) => rich::cells::cell_len(&shown),
+                None => rich::cells::cell_len(line),
+            })
             .max()
             .unwrap_or(0)
     }
@@ -1479,5 +1484,31 @@ mod tests {
         assert!(screen.contains('‹'), "{screen}");
         driver.press("left left left left");
         assert!(!driver.screen().plain().join("\n").contains('‹'));
+    }
+
+    /// A line `reveal_with` expands scrolls to the end of what is shown,
+    /// not of the shorter text it came from.
+    #[test]
+    fn a_revealed_line_scrolls_to_its_shown_end() {
+        use crate::prelude::*;
+        let tail = "PAYLOAD";
+        let app = App::new(move || {
+            let old = signal("a\n".to_string());
+            let new = signal(format!("{}{tail}\n", "\u{202E}".repeat(20)));
+            let options = DiffOptions::new().line_numbers(false).reveal_with(|line| {
+                line.contains('\u{202E}')
+                    .then(|| line.replace('\u{202E}', "<U+202E>"))
+            });
+            diff_view_with(old, new, options)
+        });
+        let mut driver = app.driver(30, 4);
+        driver.settle();
+        assert!(!driver.screen().plain().join("\n").contains(tail));
+        let mut seen = false;
+        for _ in 0..40 {
+            driver.press("right");
+            seen |= driver.screen().plain().join("\n").contains(tail);
+        }
+        assert!(seen, "{}", driver.screen().plain().join("\n"));
     }
 }
