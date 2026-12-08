@@ -262,9 +262,11 @@ fn report(args: &[String]) -> Result<(serde_json::Value, Report, bool), String> 
             .unwrap_or_else(|| "none".into())
     };
     // The shared detection (rich_ext::capabilities), the same API library
-    // users call; config width, height and no_color are its overrides.
+    // users call; config width, height and no_color are its overrides. It
+    // sees the environment the rendering consoles see: they do not read the
+    // `RICH_WIDTH` family, so doctor does not report it as configured.
     let capabilities = Capabilities::detect_with(
-        &SystemEnvironment,
+        &RenderingEnvironment,
         &Overrides::default()
             .width(settings["width"].as_u64().map(|v| v as usize))
             .height(settings["height"].as_u64().map(|v| v as usize))
@@ -372,7 +374,10 @@ fn report(args: &[String]) -> Result<(serde_json::Value, Report, bool), String> 
         });
     let json = serde_json::json!({
         "package": {"name": env!("CARGO_PKG_NAME"), "version": env!("CARGO_PKG_VERSION")},
-        "features": {"art": cfg!(feature="art"), "fetch": cfg!(feature="fetch"), "syntax-cache": cfg!(feature="syntax-cache"), "onig": cfg!(feature="onig"), "json-escape-safe": cfg!(feature="json-escape-safe"), "mermaid": cfg!(feature="mermaid"), "mmdc": cfg!(feature="mmdc"), "lumis": cfg!(feature="lumis"), "record": cfg!(feature="record"), "interact": cfg!(feature="interact"), "dylib-plugins": cfg!(feature="dylib-plugins"), "wasm-plugins": cfg!(feature="wasm-plugins"), "serve": cfg!(feature="serve")},
+        "features": FEATURES
+            .iter()
+            .map(|(name, on)| ((*name).to_string(), serde_json::Value::Bool(*on)))
+            .collect::<serde_json::Map<_, _>>(),
         "terminal": {"stdout_tty": console.is_terminal(), "width": console.width(), "height": console.height(), "color": color, "no_color": no_color, "detection": "local terminal and environment; no probe", "provenance": provenance},
         "image": {"requested_mode": requested_mode, "selected_mode": selected_mode, "sixel_inferred": sixel, "graphics_inferred": capabilities.graphics.value.name(), "detection": "inferred from environment; no probe"},
         "micro": micro,
@@ -421,6 +426,64 @@ fn micro_report(_capabilities: &Report) -> serde_json::Value {
     })
 }
 
+/// The detector's override variables that the consoles `rich` renders
+/// through do not read: core's console takes its size from the terminal,
+/// `COLUMNS`/`LINES` and the flags, and its colour from `NO_COLOR` and the
+/// flags. Doctor leaves them out, so it reports only what rendering uses
+/// (#963 item 6).
+pub(crate) const UNREAD_BY_RENDERING: &[&str] = &[
+    "RICH_WIDTH",
+    "RICH_HEIGHT",
+    "RICH_COLOR",
+    "RICH_UNICODE",
+    "RICH_HYPERLINKS",
+];
+
+/// The process environment without [`UNREAD_BY_RENDERING`].
+struct RenderingEnvironment;
+
+impl rich_ext::capabilities::Environment for RenderingEnvironment {
+    fn var(&self, name: &str) -> Option<String> {
+        if UNREAD_BY_RENDERING.contains(&name) {
+            return None;
+        }
+        rich_ext::capabilities::Environment::var(&SystemEnvironment, name)
+    }
+    fn is_terminal(&self) -> bool {
+        rich_ext::capabilities::Environment::is_terminal(&SystemEnvironment)
+    }
+    fn size(&self) -> Option<(usize, usize)> {
+        rich_ext::capabilities::Environment::size(&SystemEnvironment)
+    }
+    fn is_windows(&self) -> bool {
+        rich_ext::capabilities::Environment::is_windows(&SystemEnvironment)
+    }
+    fn cell_pixels(&self) -> Option<(u16, u16)> {
+        rich_ext::capabilities::Environment::cell_pixels(&SystemEnvironment)
+    }
+}
+
+/// Every Cargo feature of rs-rich-cli but `default`, and whether this build
+/// has it: `rich doctor`'s "Build features". One list, checked against
+/// `Cargo.toml` by a test, so a new feature cannot be left out.
+pub(crate) const FEATURES: &[(&str, bool)] = &[
+    ("arrow", cfg!(feature = "arrow")),
+    ("art", cfg!(feature = "art")),
+    ("avif", cfg!(feature = "avif")),
+    ("dylib-plugins", cfg!(feature = "dylib-plugins")),
+    ("fetch", cfg!(feature = "fetch")),
+    ("interact", cfg!(feature = "interact")),
+    ("lumis", cfg!(feature = "lumis")),
+    ("mermaid", cfg!(feature = "mermaid")),
+    ("mmdc", cfg!(feature = "mmdc")),
+    ("onig", cfg!(feature = "onig")),
+    ("png", cfg!(feature = "png")),
+    ("record", cfg!(feature = "record")),
+    ("serve", cfg!(feature = "serve")),
+    ("syntax-cache", cfg!(feature = "syntax-cache")),
+    ("wasm-plugins", cfg!(feature = "wasm-plugins")),
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -439,5 +502,20 @@ mod tests {
             let args = args.into_iter().map(str::to_owned).collect::<Vec<_>>();
             assert_eq!(requested(&args), expected, "{args:?}");
         }
+    }
+
+    #[test]
+    fn the_feature_list_is_cargo_tomls() {
+        let manifest: toml::Value = toml::from_str(include_str!("../Cargo.toml")).unwrap();
+        let mut declared: Vec<&str> = manifest["features"]
+            .as_table()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .filter(|name| *name != "default")
+            .collect();
+        declared.sort_unstable();
+        let listed: Vec<&str> = super::FEATURES.iter().map(|(name, _)| *name).collect();
+        assert_eq!(listed, declared);
     }
 }

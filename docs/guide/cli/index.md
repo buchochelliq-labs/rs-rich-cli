@@ -62,8 +62,9 @@ rich  [MODE]  RESOURCE  [decoration and export options]  [--config/--profile]
    `--width`, `--left/--center/--right`, `--panel`, `--padding`, `--title`,
    `--caption`, `--style`, and `--export-html` / `--export-svg` to also write the
    output to a file.
-4. **Configuration** — defaults from a `rich.toml` in the current directory or
-   `~/.config/rich/config.toml`, a named `--profile`, and named `--theme`s.
+4. **Configuration** — defaults from `~/.config/rich/config.toml`, with a
+   project's `rich.toml` in the current directory layered on top, a named
+   `--profile`, and named `--theme`s.
    Explicit flags always win.
 
 Rendered output goes to stdout and diagnostics to stderr, so pipes and

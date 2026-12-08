@@ -124,9 +124,12 @@ Batch
 
 Configuration
 : `--config PATH` and `--profile NAME` select strict TOML defaults and profiles.
-  Precedence is defaults, selected profile, then explicit CLI settings; profile
+  `~/.config/rich/config.toml` is read, then a project's `./rich.toml` on top
+  (which may not set file, plugin or sanitizing keys). Precedence is each
+  file's defaults, the selected profile, then explicit CLI settings; profile
   `false` and inverse flags can disable inherited booleans. Unknown keys and
-  invalid values fail even in inactive profiles. `rich config show` and
+  invalid values are ignored with a warning, so a newer file still loads;
+  `rich config validate` refuses them. `rich config show` and
   `rich config validate` return JSON; `settings` includes configured values and
   explicit overrides, not every built-in default. `--no-config` disables config.
   `[themes.NAME]` maps style names to styles. Select with defaults/profile `theme`

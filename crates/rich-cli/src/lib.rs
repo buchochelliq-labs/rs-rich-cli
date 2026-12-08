@@ -4620,7 +4620,7 @@ fn run_once_with_fetch(mut cli: Cli, prefetched: Option<(String, Option<String>)
     }
     // Parallel workers spool output, but render for the parent's destination.
     // Pager policy still checks the real stdout handle before starting a pager.
-    if let Ok(terminal) = std::env::var("RS_RICH_BATCH_TERMINAL") {
+    if let Ok(terminal) = std::env::var("RS_RICH_INTERNAL_BATCH_TERMINAL") {
         builder = builder.force_terminal(terminal == "1");
     }
     if cli.force_terminal {
@@ -6759,7 +6759,7 @@ fn play_gifs(cli: &Cli, console: &Console) -> ExitCode {
     }
     // Parallel workers spool output, but render for the parent's destination.
     // Pager policy still checks the real stdout handle before starting a pager.
-    if let Ok(terminal) = std::env::var("RS_RICH_BATCH_TERMINAL") {
+    if let Ok(terminal) = std::env::var("RS_RICH_INTERNAL_BATCH_TERMINAL") {
         builder = builder.force_terminal(terminal == "1");
     }
     if let Some(width) = cli.width {
@@ -7945,16 +7945,31 @@ mod tests {
                 .any(|pair| pair[0] == "--jobs" && pair[1] == "4")
         );
 
+        // An unknown key is skipped (a later rich may know it), and
+        // `rich config validate` still refuses it.
         let bad = root.join("bad.toml");
-        std::fs::write(&bad, "[defaults]\nnot-a-setting = true\n").unwrap();
-        let error = config_args(
-            &["--config".to_string(), bad.to_string_lossy().into_owned()],
-            &ConfigRoots {
-                home: None,
-                cwd: root.clone(),
-                no_color_env: false,
-                config_dir: None,
-            },
+        std::fs::write(&bad, "[defaults]\nnot-a-setting = true\nwidth = 50\n").unwrap();
+        let roots = ConfigRoots {
+            home: None,
+            cwd: root.clone(),
+            no_color_env: false,
+            config_dir: None,
+        };
+        let config = bad.to_string_lossy().into_owned();
+        let merged = config_args(&["--config".to_string(), config.clone()], &roots).unwrap();
+        assert!(
+            merged
+                .windows(2)
+                .any(|pair| pair[0] == "--width" && pair[1] == "50")
+        );
+        let error = config::inspect(
+            &[
+                "config".into(),
+                "validate".into(),
+                "--config".into(),
+                config,
+            ],
+            &roots,
         )
         .unwrap_err();
         assert!(error.contains("config "));

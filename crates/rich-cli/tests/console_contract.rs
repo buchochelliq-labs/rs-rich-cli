@@ -9,7 +9,7 @@ fn bin() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_rich"));
     command
         .env_remove("NO_COLOR")
-        .env_remove("RS_RICH_BATCH_TERMINAL")
+        .env_remove("RS_RICH_INTERNAL_BATCH_TERMINAL")
         .env("COLUMNS", "80")
         .env("TERM", "xterm-256color")
         .env("COLORTERM", "truecolor");

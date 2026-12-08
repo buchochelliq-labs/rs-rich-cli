@@ -380,7 +380,7 @@ mod gif_controls {
         let mut args = vec!["--gif", BALL, "--width", "12", "--no-color"];
         args.extend(extra);
         let start = Instant::now();
-        let out = rich(&args, "", &[("RS_RICH_BATCH_TERMINAL", "1")]);
+        let out = rich(&args, "", &[("RS_RICH_INTERNAL_BATCH_TERMINAL", "1")]);
         (out, start.elapsed())
     }
 

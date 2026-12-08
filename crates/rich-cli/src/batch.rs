@@ -427,7 +427,10 @@ impl Drop for Worker {
 // Spooling changes the child's physical stdout, so forward the parent's
 // rendering context separately. Paging continues to inspect the real TTY.
 fn worker_terminal(command: &mut Command, terminal: bool, width: usize) {
-    command.env("RS_RICH_BATCH_TERMINAL", if terminal { "1" } else { "0" });
+    command.env(
+        "RS_RICH_INTERNAL_BATCH_TERMINAL",
+        if terminal { "1" } else { "0" },
+    );
     command.env("COLUMNS", width.to_string());
 }
 
@@ -738,7 +741,7 @@ mod tests {
                 })
                 .collect();
             assert_eq!(
-                env["RS_RICH_BATCH_TERMINAL"],
+                env["RS_RICH_INTERNAL_BATCH_TERMINAL"],
                 if terminal { "1" } else { "0" }
             );
             assert_eq!(env["COLUMNS"], "117");

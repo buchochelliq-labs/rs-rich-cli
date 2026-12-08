@@ -1981,20 +1981,30 @@ collision = "suffix"
 ```
 
 Select a named profile with `--profile ci`, and ignore every config file with
-`--no-config`. Discovery checks `./rich.toml`, then
-`$HOME/.config/rich/config.toml` (falling back to `USERPROFILE` when needed),
-or `$XDG_CONFIG_HOME/rich/config.toml` when `XDG_CONFIG_HOME` is an absolute
-path (a relative one is ignored). Micro assets' user layer,
+`--no-config`. Two files are read, and layered: your own,
+`$HOME/.config/rich/config.toml` (falling back to `USERPROFILE` when needed, on
+every platform), or `$XDG_CONFIG_HOME/rich/config.toml` when `XDG_CONFIG_HOME`
+is an absolute path (a relative one is ignored); then a project's
+`./rich.toml` on top of it. A project's file changes display settings, and the
+keys it may not set (below) come from your file instead of nowhere, so your
+`sanitize = true`, plugins and themes stay in every directory. `--config PATH`
+reads that one file instead of both. Micro assets' user layer,
 `rich/micro/`, moves with it. When `XDG_CONFIG_HOME` points elsewhere, the
 old directory holds files and the new one does not exist yet, `rich` reads
 the old one once, says so, and creates the new one: move the files there.
 Both `[profiles.NAME]` and `[profile.NAME]` are accepted; the default selected
 name is `default`.
 
-Full TOML syntax is parsed against a strict schema: unknown keys, invalid types
-and invalid values fail validation even in inactive profiles. Missing requested
-profiles also fail. Defaults are merged first, then the selected profile,
-regardless of table order. Explicit CLI values win, and an explicit subcommand
+Full TOML syntax is parsed against the schema (`version = 1`). A key, table
+or value this `rich` does not know (one a later 1.x added, a typo, a wrong
+type) is ignored with one warning per file, so a file written for a later
+release still loads; `rich config validate` is strict and fails on it, even in
+inactive profiles. `version = 2` or higher is refused: it needs a newer
+`rich`. A project's `./rich.toml` that cannot be read or parsed is ignored
+with a warning, so a project never stops `rich` from running there; your own
+file's errors fail. A file is read up to 1 MiB. Missing requested profiles
+fail. Each file's defaults are merged first (yours, then the project's), then
+the selected profile's tables from both, regardless of table order. Explicit CLI values win, and an explicit subcommand
 (`rich json file.json`) outranks configured `mode`. Profile `false` values cancel
 inherited `true`. Inverse CLI flags such as `--no-watch`, `--no-overwrite`,
 `--no-batch`, `--no-continue-on-error`, `--no-sanitize` and `--color` override
@@ -2049,8 +2059,10 @@ rich config reference
 ```
 
 `explain` tables every key across the layers the binary applies, lowest first:
-built-in defaults, `NO_COLOR`, the config file's `[defaults]`, the selected
-profile, then the command line. With a KEY it prints that key's chain.
+built-in defaults, `NO_COLOR`, each config file's `[defaults]` (yours, then
+the project's), the selected profile, then the command line. `config show`
+names the files in `sources`, lowest first, and lists ignored keys in
+`warnings`. With a KEY it prints that key's chain.
 
 A config `no_color = false` overrides `NO_COLOR`, as the
 [NO_COLOR convention](https://no-color.org/) allows for user configuration, but
