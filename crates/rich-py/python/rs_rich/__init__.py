@@ -1,11 +1,12 @@
 """Rich-compatible terminal rendering, backed by the rs-rich Rust port.
 
 Every class here is implemented in Rust (``rs_rich._native``); these modules
-only re-export them under Rich's module paths, so a program can move from
-``rich`` by changing its imports. See the supported surface in the README.
+only re-export them under Rich's module paths, so a program that uses the
+covered surface (the Compatibility page of the documentation) can move from
+``rich`` by changing its imports. ``rs_rich._native`` itself is private.
 """
 
-from typing import IO, Any, Optional
+from typing import IO, Any
 
 from . import _native
 from ._native import __version__
@@ -13,7 +14,7 @@ from .console import Console
 
 __all__ = ["Console", "__version__", "get_console", "inspect", "print", "print_json", "reconfigure"]
 
-_console: Optional[Console] = None
+_console: Console | None = None
 
 
 def get_console() -> Console:
@@ -38,7 +39,7 @@ def print(  # noqa: A001
     *objects: Any,
     sep: str = " ",
     end: str = "\n",
-    file: Optional[IO[str]] = None,
+    file: IO[str] | None = None,
     flush: bool = False,
 ) -> None:
     """``rich.print``: print objects to the global console (or to ``file``)."""
@@ -46,15 +47,12 @@ def print(  # noqa: A001
     write_console.print(*objects, sep=sep, end=end)
 
 
-def print_json(json: Optional[str] = None, *, data: Any = None, **kwargs: Any) -> None:
+def print_json(json: str | None = None, *, data: Any = None, **kwargs: Any) -> None:
     """``rich.print_json``: pretty-print JSON on the global console."""
     get_console().print_json(json, data=data, **kwargs)
 
 
 def inspect(obj: Any, **kwargs: Any) -> None:
-    """``rich.inspect``: provided by ``_native.inspect`` once the code area adds it."""
-    implementation = getattr(_native, "inspect", None)
-    if implementation is None:
-        raise NotImplementedError("rs_rich.inspect is not implemented yet")
+    """``rich.inspect``: inspect any Python object, on the global console."""
     kwargs.setdefault("console", get_console())
-    implementation(obj, **kwargs)
+    _native.inspect(obj, **kwargs)

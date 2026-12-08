@@ -51,7 +51,7 @@ fn path(value: &str) -> PyResult<Path> {
 /// A Python `DataError` for a parse failure, with `format`, `line`,
 /// `column` and, when the source is known, a `diagnostic` underlining it.
 fn data_error(py: Python<'_>, error: &CoreDataError, source: Option<(&str, &str)>) -> PyErr {
-    let err = DataError::new_err(error.to_string());
+    let err = crate::errors::port::<DataError>(error.to_string());
     let value = err.value(py);
     let _ = value.setattr("format", format_name(error.format));
     let _ = value.setattr("reason", error.message.clone());
@@ -411,8 +411,9 @@ fn parse_data(
 ) -> PyResult<DataNode> {
     let format = match format {
         Some(format) => self::format(format)?,
-        None => Format::detect(content, name)
-            .ok_or_else(|| DataError::new_err("cannot detect the format; pass format="))?,
+        None => Format::detect(content, name).ok_or_else(|| {
+            crate::errors::port::<DataError>("cannot detect the format; pass format=")
+        })?,
     };
     core::parse(format, content)
         .map(wrap)
@@ -929,7 +930,7 @@ impl SearchResults {
 }
 
 fn select_error(error: core::SelectError) -> PyErr {
-    let err = SelectError::new_err(error.to_string());
+    let err = crate::errors::port::<SelectError>(error.to_string());
     Python::attach(|py| {
         let _ = err.value(py).setattr("column", error.column);
     });
@@ -1137,7 +1138,8 @@ pub(crate) struct DataJson {
 
 impl AsRenderable for DataJson {
     fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
-        let json = rich::Json::new(&self.text).map_err(|e| DataError::new_err(e.to_string()))?;
+        let json = rich::Json::new(&self.text)
+            .map_err(|e| crate::errors::port::<DataError>(e.to_string()))?;
         Ok(Box::new(json))
     }
 }
@@ -1235,7 +1237,7 @@ fn document_arg(value: &Bound<'_, PyAny>) -> PyResult<CoreDocument> {
 }
 
 fn transform_error(error: rich_ext::transform::TransformError) -> PyErr {
-    TransformError::new_err(error.message().to_string())
+    crate::errors::port::<TransformError>(error.message().to_string())
 }
 
 /// Apply a `rich-ext` document transform to a Python document argument.

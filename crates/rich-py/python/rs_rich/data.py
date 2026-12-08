@@ -1,4 +1,4 @@
-"""``rs_rich.data``: tabular data, profiles and data views (``rs-rich-data``; no Rich counterpart).
+"""``rs_rich.data`` (provisional): tabular data, profiles and data views (``rs-rich-data``; no Rich counterpart).
 
 Rows come from CSV, TSV or JSON Lines (``read_csv``, ``read_tsv``,
 ``read_jsonl``, ``read_file``) or from Python (``Rows``). ``infer`` types
@@ -11,6 +11,9 @@ The schema views read a format-neutral ``Schema`` (from JSON Schema or SQL
 DDL): ``SchemaTree``, ``SchemaDiff``, ``SchemaTimeline`` and ``ErDiagram``.
 ``ConflictView`` shows a file's merge conflicts and ``RecordView`` one record
 as a table of fields.
+
+Provisional: this module may change in a minor release (see the
+Stability page of the documentation).
 """
 
 from ._native import (
@@ -50,6 +53,10 @@ from ._native import (
 DataError = DataSourceError
 not_null = check_not_null
 unique = check_unique
+
+# A provisional module: it may change in a minor release
+# (rs_rich._stability; docs/python/stability.md).
+__stability__ = "provisional"
 
 __all__ = [
     "CheckResult",

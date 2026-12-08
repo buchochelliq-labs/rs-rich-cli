@@ -17,7 +17,7 @@
 //!
 //! | Module | Area |
 //! |---|---|
-//! | `errors`, `limits`, `convert`, `renderable`, `protocol`, `segment`, `console`, `terminal_theme`, `boxes`, `table`, `panel` | foundation |
+//! | `errors`, `functions`, `limits`, `convert`, `renderable`, `protocol`, `segment`, `console`, `terminal_theme`, `boxes`, `table`, `panel` | foundation |
 //! | `text`, `style`, `theme`, `color` | text, style, colour, emoji, themes |
 //! | `renderables` | static renderables |
 //! | `code` | Markdown, Syntax, JSON, Pretty, inspect, Traceback, highlighters |
@@ -47,6 +47,7 @@ mod data;
 mod diagram;
 mod errors;
 mod ext;
+mod functions;
 mod interact;
 mod limits;
 mod live;
@@ -64,12 +65,18 @@ mod text;
 mod theme;
 mod tui;
 
-#[pymodule]
+// Safe without the GIL (#965 item 7): what Python objects share is behind
+// `Mutex`es or PyO3's borrow flags, a `Console` serialises its prints, and
+// the classes bound to one thread (`rs_rich.tui`, `ext.surface`) are
+// `unsendable`. The free-threaded CI job (python.yml, `free-threaded`) runs
+// the whole suite on 3.14t; docs/python/threads.md states the rules.
+#[pymodule(gil_used = false)]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     m.add("escape", pyo3::wrap_pyfunction!(escape, m)?)?;
     // Foundation.
     errors::register(m)?;
+    functions::register(m)?;
     protocol::register(m)?;
     segment::register(m)?;
     boxes::register(m)?;

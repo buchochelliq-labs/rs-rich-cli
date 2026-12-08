@@ -9,6 +9,26 @@ import pytest
 
 from rs_rich.console import Console
 
+# Rich, the reference, on a modern terminal on every platform. On Windows,
+# Rich 15.0.0 asks the console handle for virtual terminal processing and,
+# without it (a pipe, a CI runner), runs in legacy-Windows mode: square
+# boxes for rounded and heavy ones, ASCII progress bars, no hyperlinks or
+# alternate screen, and one column less. The port never detects that console
+# (docs/DIVERGENCES.md §6 and §38), so the tests compare it with Rich on a
+# terminal that has VT processing and truecolor, as Windows 10 and later do.
+# Rich caches what it detected in `rich.console._windows_console_features`;
+# setting the cache is the one switch. A test that runs Rich in a child
+# process puts this source at the top of the child's program.
+RICH_ON_A_MODERN_TERMINAL = (
+    "import sys\n"
+    "if sys.platform == 'win32':\n"
+    "    import rich._windows, rich.console\n"
+    "    rich.console._windows_console_features = rich._windows.WindowsConsoleFeatures(\n"
+    "        vt=True, truecolor=True\n"
+    "    )\n"
+)
+exec(RICH_ON_A_MODERN_TERMINAL)
+
 
 @pytest.fixture(autouse=True)
 def _no_ambient_terminal_settings(monkeypatch):

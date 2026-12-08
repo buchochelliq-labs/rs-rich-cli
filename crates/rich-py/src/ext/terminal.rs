@@ -1096,7 +1096,7 @@ fn decode_text(data: &[u8], encoding: &str) -> PyResult<String> {
             })?;
     encoding
         .decode(data)
-        .map_err(|e| EncodingError::new_err(e.to_string()))
+        .map_err(|e| crate::errors::port::<EncodingError>(e.to_string()))
 }
 
 /// `has_utf16_bom(data)`: whether `data` starts with a UTF-16 BOM.

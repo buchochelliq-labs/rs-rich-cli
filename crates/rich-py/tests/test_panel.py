@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gc
 import io
+import os
 import subprocess
 import sys
 import time
@@ -213,9 +214,14 @@ def test_the_depth_estimate_looks_only_where_rich_does():
     result = subprocess.run(
         [sys.executable, "-c", program], capture_output=True, timeout=120
     )
-    assert result.stdout == b"printed\n", result.stderr
+    assert result.stdout == b"printed" + os.linesep.encode(), result.stderr
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="threading.stack_size sets a Windows thread's initial commit, not its size: "
+    "the thread gets python.exe's 2 MB reservation, so its stack is not small",
+)
 def test_a_small_thread_stack_raises_instead_of_crashing():
     # Core renders each level on the calling thread's native stack; a thread
     # with a small one refuses deep nesting with RecursionError.

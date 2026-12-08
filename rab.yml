@@ -177,25 +177,74 @@ packages:
       - "crates/rich-micro/builtin/**"
       - "crates/rich-web/assets/**"
     artifacts:
-      # the old pypi-release.yml's targets and runners. The wheels are abi3 (3.9+);
-      # each is installed and imported where its runner can run it, and the
-      # linux x86_64 one also runs the compatibility suite against rich 15.0.0
-      # and the stub check, as the old pypi-release.yml's `test` job did.
+      # The abi3 wheels (CPython 3.11+, #965 item 6), one per target: the old
+      # pypi-release.yml's five, plus musllinux and Windows arm64 (#965 item
+      # 23). The musllinux aarch64 one is cross-built, as python.yml does.
+      # Each is installed and imported where its runner can run it (a
+      # musllinux wheel in an Alpine container), and the linux x86_64 one
+      # also runs the compatibility suite against rich 15.0.0, the stub check
+      # and the API diff against the last python-v release (#965 item 9), as
+      # the old pypi-release.yml's `test` job did.
       - kind: maturin
         targets:
           - x86_64-unknown-linux-gnu
           - aarch64-unknown-linux-gnu
+          - x86_64-unknown-linux-musl
+          - {target: aarch64-unknown-linux-musl, runner: ubuntu-latest}
           - aarch64-apple-darwin
           - {target: x86_64-apple-darwin, runner: macos-15-intel}
           - x86_64-pc-windows-msvc
+          - aarch64-pc-windows-msvc
         test: |
           set -euo pipefail
-          python crates/rich-py/tests/smoke.py "$DIST"
+          case "$TARGET" in
+            aarch64-unknown-linux-musl) echo "cross-built: smoke-tested by python.yml on an arm runner" ;;
+            *-linux-musl) docker run --rm -v "$PWD:/io" -w /io python:3.11-alpine python crates/rich-py/tests/smoke.py "/io/$(realpath --relative-to="$PWD" "$DIST")" ;;
+            *) python crates/rich-py/tests/smoke.py "$DIST" ;;
+          esac
           if [ "$TARGET" = x86_64-unknown-linux-gnu ]; then
             python -m pip install "$DIST"/rs_rich-*.whl "rich==15.0.0" pytest pillow "mypy==2.4.0"
             python -m pytest -q crates/rich-py/tests
             python scripts/check_python_stubs.py
+            git fetch --quiet --tags origin 'refs/tags/python-v*:refs/tags/python-v*' || true
+            python scripts/python_api_diff.py
           fi
+      # The free-threaded wheels (cp314t, #965 item 7): abi3 does not cover a
+      # free-threaded interpreter, and rab's maturin artifacts build abi3
+      # only, so each is a command artifact running
+      # scripts/build_free_threaded_wheel.py (python.yml runs it too), tested
+      # on 3.14t on the runner that built it. The script reads rab's $OUT and
+      # $DIST itself, so the commands are the same under cmd.exe.
+      - kind: command
+        os: ubuntu-latest
+        run: python3 scripts/build_free_threaded_wheel.py build
+        outputs: "dist/rs_rich-*-cp314t-*.whl"
+        test: python3 scripts/build_free_threaded_wheel.py smoke
+      - kind: command
+        os: ubuntu-24.04-arm
+        run: python3 scripts/build_free_threaded_wheel.py build
+        outputs: "dist/rs_rich-*-cp314t-*.whl"
+        test: python3 scripts/build_free_threaded_wheel.py smoke
+      - kind: command
+        os: macos-latest
+        run: python3 scripts/build_free_threaded_wheel.py build
+        outputs: "dist/rs_rich-*-cp314t-*.whl"
+        test: python3 scripts/build_free_threaded_wheel.py smoke
+      - kind: command
+        os: macos-15-intel
+        run: python3 scripts/build_free_threaded_wheel.py build
+        outputs: "dist/rs_rich-*-cp314t-*.whl"
+        test: python3 scripts/build_free_threaded_wheel.py smoke
+      - kind: command
+        os: windows-latest
+        run: python scripts/build_free_threaded_wheel.py build
+        outputs: "dist/rs_rich-*-cp314t-*.whl"
+        test: python scripts/build_free_threaded_wheel.py smoke
+      - kind: command
+        os: windows-11-arm
+        run: python scripts/build_free_threaded_wheel.py build
+        outputs: "dist/rs_rich-*-cp314t-*.whl"
+        test: python scripts/build_free_threaded_wheel.py smoke
 
 # The documentation site (docs/BRANCHING.md, "The documentation site"):
 # deployed by .github/workflows/docs.yml with rab's deploy-site action, which

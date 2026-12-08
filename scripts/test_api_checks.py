@@ -8,6 +8,7 @@ import tomllib
 import unittest
 
 import public_api
+import python_api_diff
 import release
 import semver_check
 
@@ -179,6 +180,85 @@ class PublicApi(unittest.TestCase):
     def test_the_snapshots_cover_the_release_crates(self):
         snapshots = {path.stem for path in (ROOT / "api").glob("*.txt")}
         self.assertEqual(snapshots, set(release.CRATES))
+
+
+class PythonApiDiffTests(unittest.TestCase):
+    """scripts/python_api_diff.py: the Python package's stub diff at release
+    (#965 item 9), on in-memory trees."""
+
+    STUBS = "crates/rich-py/python/rs_rich/_native.pyi"
+    STABILITY = "crates/rich-py/python/rs_rich/_stability.py"
+
+    def tree(self, version, stubs, modules):
+        files = {
+            python_api_diff.PYPROJECT: f'[project]\nversion = "{version}"\n',
+            self.STUBS: stubs,
+            self.STABILITY: 'PROVISIONAL: dict = {"rs_rich.data": None, "rs_rich.tui": ("serve",)}\n',
+        }
+        for name, exported in modules.items():
+            files[f"crates/rich-py/python/rs_rich/{name}.py"] = f"__all__ = {exported!r}\n"
+        return files
+
+    def test_an_addition_is_never_a_break(self):
+        old = self.tree("1.0.0", "def f(a: int) -> None: ...\n", {"console": ["f"]})
+        new = self.tree("1.1.0", "def f(a: int, *, b: int = 1) -> None: ...\ndef g() -> None: ...\n",
+                        {"console": ["f", "g"]})
+        added, removed, changed, breaks = python_api_diff.compare(old, new)
+        self.assertIn("rs_rich.console.g", added)
+        self.assertEqual((removed, changed, breaks), ([], [], []))
+
+    def test_a_removed_stable_name_needs_a_major(self):
+        old = self.tree("1.0.0", "def f(a: int) -> None: ...\n", {"console": ["f"]})
+        new = self.tree("1.1.0", "", {"console": []})
+        *_, breaks = python_api_diff.compare(old, new)
+        self.assertEqual(breaks, ["_native:f", "rs_rich.console.f"])
+        self.assertFalse(python_api_diff.breaking_allowed((1, 0, 0), (1, 1, 0)))
+        self.assertTrue(python_api_diff.breaking_allowed((1, 0, 0), (2, 0, 0)))
+        self.assertTrue(python_api_diff.breaking_allowed((0, 1, 0), (0, 2, 0)))
+        self.assertFalse(python_api_diff.breaking_allowed((0, 1, 0), (0, 1, 1)))
+
+    def test_a_removed_parameter_is_a_change(self):
+        old = self.tree("1.0.0", "def f(a: int, b: int = 0) -> None: ...\n", {"console": ["f"]})
+        new = self.tree("1.1.0", "def f(a: int) -> None: ...\n", {"console": ["f"]})
+        _, _, changed, breaks = python_api_diff.compare(old, new)
+        self.assertEqual(changed, ["_native:f"])
+        self.assertEqual(breaks, ["_native:f"])
+
+    def test_calls_that_stop_working_are_changes(self):
+        # Each pair: an old and a new stub of a stable `f`, and whether
+        # every old call still works and binds the same way.
+        cases = [
+            ("a", "a, b", False),                 # a new required parameter
+            ("a, b", "b, a", False),              # reordered positionals
+            ("a, b=1", "a, b", False),            # optional becomes required
+            ("a, *, b", "a, b", True),            # keyword-only may become positional
+            ("a, b", "a, *, b", False),           # ... not the reverse
+            ("a", "a, b=1", True),                # a new optional positional
+            ("a", "a, *, b", False),              # a new required keyword-only
+            ("a, *args", "a, b=1, *args", False),  # binds a call's extra argument
+            ("a, **kw", "a", False),              # **kwargs dropped
+            ("a, b", "a, b=1", True),             # required becomes optional
+        ]
+        for before, after, ok in cases:
+            with self.subTest(before=before, after=after):
+                old = self.tree("1.0.0", f"def f({before}) -> None: ...\n", {"console": ["f"]})
+                new = self.tree("1.1.0", f"def f({after}) -> None: ...\n", {"console": ["f"]})
+                _, _, changed, breaks = python_api_diff.compare(old, new)
+                self.assertEqual(changed, [] if ok else ["_native:f"])
+                self.assertEqual(breaks, changed)
+
+    def test_provisional_and_private_names_may_go_in_a_minor(self):
+        old = self.tree("1.0.0", "class Rows: ...\ndef serve() -> None: ...\ndef TuiThing() -> None: ...\n",
+                        {"data": ["Rows"], "tui": ["serve"]})
+        new = self.tree("1.1.0", "", {"data": [], "tui": []})
+        _, removed, _, breaks = python_api_diff.compare(old, new)
+        self.assertIn("rs_rich.data.Rows", removed)
+        self.assertEqual(breaks, [])
+
+    def test_the_working_tree_reads(self):
+        api = python_api_diff.snapshot(python_api_diff.read_tree(None))
+        self.assertIn("rs_rich.console.Console", api)
+        self.assertIn("_native:Console", api)
 
 
 if __name__ == "__main__":

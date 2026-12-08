@@ -15,6 +15,7 @@ import sys
 import textwrap
 
 import pytest
+from conftest import RICH_ON_A_MODERN_TERMINAL
 
 TIMEOUT = 30.0
 
@@ -22,8 +23,11 @@ TIMEOUT = 30.0
 def run_program(source: str, package: str) -> subprocess.CompletedProcess:
     env = dict(os.environ, TERM="xterm-256color")
     env.pop("NO_COLOR", None)
+    program = textwrap.dedent(source).replace("PKG", package)
+    if package == "rich":
+        program = RICH_ON_A_MODERN_TERMINAL + program
     return subprocess.run(
-        [sys.executable, "-c", textwrap.dedent(source).replace("PKG", package)],
+        [sys.executable, "-c", program],
         capture_output=True,
         timeout=TIMEOUT,
         check=False,
@@ -59,6 +63,7 @@ def test_live_on_a_default_console_prints_through_the_proxy():
     assert actual.stdout == expected.stdout
 
 
+@pytest.mark.skipif(not hasattr(os, "openpty"), reason="needs a pseudo-terminal (the pty module)")
 def test_track_on_the_default_console_with_print_inside():
     # In a real terminal (a pty), the global console is a terminal.
     program = """

@@ -283,6 +283,7 @@ def test_tokenize_is_linear():
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX byte paths")
+@pytest.mark.skipif(sys.platform == "darwin", reason="macOS file systems refuse non-UTF-8 file names")
 def test_non_utf8_path_argument_opens_the_file(tmp_path):
     name = os.fsdecode(b"\xff.txt")
     (tmp_path / name).write_text("hello-from-latin1-name\n")
@@ -299,6 +300,7 @@ def test_non_utf8_path_argument_opens_the_file(tmp_path):
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX byte paths")
+@pytest.mark.skipif(sys.platform == "darwin", reason="macOS file systems refuse non-UTF-8 file names")
 def test_binary_does_not_panic_on_non_utf8_argument(tmp_path):
     if not RICH_BIN.exists():
         pytest.skip("rich binary not built")

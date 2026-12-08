@@ -19,7 +19,7 @@ pub(crate) mod markup;
 use std::ffi::CString;
 
 use pyo3::create_exception;
-use pyo3::exceptions::{PyException, PyValueError};
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyDict, PyTuple, PyType};
@@ -28,7 +28,7 @@ use rich::color::{Color as CoreColor, ColorSystem as CoreSystem, ColorTriplet, C
 
 pub(crate) use emoji::emoji_replace;
 
-create_exception!(_native, ColorParseError, PyException);
+create_exception!(_native, ColorParseError, crate::errors::RichError);
 
 /// The value types, as Rich declares them. `_native` is this extension
 /// module; the methods call its private `_color_*` functions.

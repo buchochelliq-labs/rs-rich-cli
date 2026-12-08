@@ -29,7 +29,7 @@ use std::time::Duration;
 
 use pyo3::create_exception;
 use pyo3::exceptions::{
-    PyException, PyKeyboardInterrupt, PyOSError, PyRecursionError, PyTypeError, PyValueError,
+    PyKeyboardInterrupt, PyOSError, PyRecursionError, PyTypeError, PyValueError,
 };
 use pyo3::prelude::*;
 use pyo3::types::{PyList, PyString};
@@ -57,7 +57,7 @@ use crate::ext::common::scoped;
 use crate::limits::{INTERACT_STACK_PER_RUN, INTERACT_STACK_RESERVE, MAX_INTERACT_NESTING};
 use crate::renderable;
 
-create_exception!(_native, InteractError, PyException);
+create_exception!(_native, InteractError, crate::errors::RichError);
 create_exception!(_native, Cancelled, InteractError);
 create_exception!(_native, NotInteractive, InteractError);
 
@@ -337,7 +337,11 @@ impl Outcome {
     /// interrupted.
     fn unwrap(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         match self.kind {
-            "cancelled" => Err(Cancelled::new_err("cancelled")),
+            "cancelled" => Err(crate::errors::kinded::<Cancelled>(
+                py,
+                "cancelled",
+                "cancelled",
+            )),
             "interrupted" => Err(PyKeyboardInterrupt::new_err(())),
             _ => Ok(self.value(py)),
         }
@@ -712,7 +716,9 @@ fn run_error(error: RunError) -> PyErr {
                 }
                 _ => None,
             };
-            let err = NotInteractive::new_err(error.to_string());
+            let err = Python::attach(|py| {
+                crate::errors::kinded::<NotInteractive>(py, &error, "not_interactive")
+            });
             Python::attach(|py| {
                 let _ = err.value(py).setattr("reason", reason);
             });
@@ -814,9 +820,9 @@ fn interact_run(
         )
         .paint(paint);
     let record = components::drive(py, component, Mode::Terminal(options))?;
-    record
-        .outcome
-        .ok_or_else(|| InteractError::new_err("the component did not finish"))
+    record.outcome.ok_or_else(|| {
+        crate::errors::kinded::<InteractError>(py, "the component did not finish", "unfinished")
+    })
 }
 
 /// `ask(component, **options)`: `run`, then the answer: the value when

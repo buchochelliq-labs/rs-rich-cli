@@ -337,34 +337,7 @@ impl Renderable for RawSegments {
     }
 }
 
-/// A renderable in `Console.log`'s message cell. Core's log table takes
-/// `Send + Sync` cells; this one is built, rendered and dropped by one call
-/// on one thread, holding the GIL, and never leaves it.
-struct ThreadBound(Box<dyn Renderable>);
-
-// SAFETY: see above: the table owning a `ThreadBound` is local to
-// `Console.log` and is never moved to or shared with another thread.
-unsafe impl Send for ThreadBound {}
-// SAFETY: as for `Send`.
-unsafe impl Sync for ThreadBound {}
-
-impl Renderable for ThreadBound {
-    fn rich_render(&self, console: &CoreConsole, options: &CoreOptions) -> Vec<CoreSegment> {
-        self.0.rich_render(console, options)
-    }
-
-    fn measure(&self, console: &CoreConsole, options: &CoreOptions) -> rich::measure::Measurement {
-        self.0.measure(console, options)
-    }
-}
-
 impl Item {
-    /// Whether the item holds only thread-safe data (no core renderable),
-    /// so a render hook's list can hand it to any thread.
-    fn is_portable(&self) -> bool {
-        !matches!(self, Item::Core(_) | Item::Inline(_))
-    }
-
     /// Convert a `Native` or `Pretty` item into the core item it renders as.
     fn resolve(&self, py: Python<'_>) -> PyResult<Option<Item>> {
         Ok(match self {
@@ -454,83 +427,19 @@ pub(crate) struct PrintItem {
 }
 
 /// An item shared between a hook's list and the print that collected it.
-/// Portable items (Python objects, text, segments) go anywhere; an item
-/// holding a core renderable, which need not be thread-safe, is used only
-/// on the thread that collected it, and dropped there.
+/// Every item is `Send + Sync` (core's `Renderable` is), so a hook's list
+/// can hand it to any thread, which prints it as the collecting thread would.
 struct Shared {
-    home: std::thread::ThreadId,
-    item: Option<Item>,
-}
-
-// SAFETY: `get` hands out a non-portable item only on its home thread, and
-// `Drop` sends one dropped elsewhere back to its home thread (`ORPHANS`).
-// Portable items hold only `Send + Sync` data (`Py`, core `Text`, segments).
-unsafe impl Send for Shared {}
-// SAFETY: as for `Send`.
-unsafe impl Sync for Shared {}
-
-/// Non-portable items dropped away from home, freed by their home thread's
-/// next print.
-struct Orphan {
-    home: std::thread::ThreadId,
-    _item: Item,
-}
-// SAFETY: an orphan's item is only moved here, never used, and is dropped
-// by `drain_orphans` on its home thread.
-unsafe impl Send for Orphan {}
-
-static ORPHANS: Mutex<Vec<Orphan>> = Mutex::new(Vec::new());
-
-/// Drop the orphaned items that belong to this thread.
-fn drain_orphans() {
-    let me = std::thread::current().id();
-    let mine: Vec<Orphan> = {
-        let mut orphans = lock(&ORPHANS);
-        if orphans.is_empty() {
-            return;
-        }
-        let (mine, others) = std::mem::take(&mut *orphans)
-            .into_iter()
-            .partition(|orphan| orphan.home == me);
-        *orphans = others;
-        mine
-    };
-    // Dropped with no lock held: an item can hold Python objects.
-    drop(mine);
+    item: Item,
 }
 
 impl Shared {
     fn new(item: Item) -> Arc<Shared> {
-        Arc::new(Shared {
-            home: std::thread::current().id(),
-            item: Some(item),
-        })
+        Arc::new(Shared { item })
     }
 
-    fn get(&self) -> PyResult<&Item> {
-        let item = self.item.as_ref().expect("taken only on drop");
-        if item.is_portable() || std::thread::current().id() == self.home {
-            Ok(item)
-        } else {
-            Err(PyRuntimeError::new_err(
-                "this renderable was collected by a print on another thread and can only be \
-                 rendered on that thread",
-            ))
-        }
-    }
-}
-
-impl Drop for Shared {
-    fn drop(&mut self) {
-        if let Some(item) = self.item.take()
-            && !item.is_portable()
-            && std::thread::current().id() != self.home
-        {
-            lock(&ORPHANS).push(Orphan {
-                home: self.home,
-                _item: item,
-            });
-        }
+    fn get(&self) -> &Item {
+        &self.item
     }
 }
 
@@ -538,24 +447,9 @@ impl Drop for Shared {
 /// or put in a container).
 struct ItemRef(Arc<Shared>);
 
-impl ItemRef {
-    /// The item, or `None` after reporting why it cannot render here.
-    fn item(&self) -> Option<&Item> {
-        match self.0.get() {
-            Ok(item) => Some(item),
-            Err(error) => {
-                Python::attach(|py| renderable::report_error(py, error));
-                None
-            }
-        }
-    }
-}
-
 impl Renderable for ItemRef {
     fn rich_render(&self, console: &CoreConsole, options: &CoreOptions) -> Vec<CoreSegment> {
-        let Some(item) = self.item() else {
-            return Vec::new();
-        };
+        let item = self.0.get();
         let resolved = match Python::attach(|py| item.resolve(py)) {
             Ok(resolved) => resolved,
             Err(error) => {
@@ -583,9 +477,7 @@ impl Renderable for ItemRef {
     }
 
     fn measure(&self, console: &CoreConsole, options: &CoreOptions) -> rich::measure::Measurement {
-        let Some(item) = self.item() else {
-            return rich::measure::Measurement::new(0, options.max_width);
-        };
+        let item = self.0.get();
         let resolved = match Python::attach(|py| item.resolve(py)) {
             Ok(resolved) => resolved,
             Err(error) => {
@@ -609,7 +501,6 @@ impl Renderable for ItemRef {
 
 impl renderable::AsRenderable for PrintItem {
     fn to_renderable(&self, _py: Python<'_>) -> PyResult<Box<dyn Renderable>> {
-        self.item.get()?;
         Ok(Box::new(ItemRef(Arc::clone(&self.item))))
     }
 }
@@ -623,7 +514,6 @@ fn apply_hooks(
     items: Vec<Item>,
     switches: &Switches,
 ) -> PyResult<Vec<Arc<Shared>>> {
-    drain_orphans();
     let mut items: Vec<Arc<Shared>> = items.into_iter().map(Shared::new).collect();
     for hook in hooks {
         let list = PyList::empty(py);
@@ -1039,7 +929,7 @@ impl Console {
                 .transpose()?;
             let mut segments = Vec::new();
             for item in &items {
-                let mut rendered = item.get()?.render(py, &core, &options)?;
+                let mut rendered = item.get().render(py, &core, &options)?;
                 if let Some(console_style) = &console_style {
                     rendered = CoreSegment::apply_style(&rendered, console_style);
                 }
@@ -1960,7 +1850,7 @@ impl Console {
                             )),
                             (item, None) => item.into_box(py)?,
                         };
-                        message.push(Arc::new(ThreadBound(renderable)));
+                        message.push(Arc::from(renderable));
                     }
                     if let Some(scope) = &locals {
                         message.push(crate::code::render_scope(
@@ -1988,7 +1878,7 @@ impl Console {
             )?;
             let mut segments = Vec::new();
             for item in &items {
-                segments.extend(item.get()?.render(py, &core, &core.options())?);
+                segments.extend(item.get().render(py, &core, &core.options())?);
             }
             Ok(CoreSegment::crop_lines(&segments, core.width()))
         })?;
@@ -2699,7 +2589,7 @@ impl Console {
                 .transpose()?;
             let mut segments = Vec::new();
             for item in &items {
-                let mut rendered = item.get()?.render(py, &core, &options)?;
+                let mut rendered = item.get().render(py, &core, &options)?;
                 if let Some(style) = &console_style {
                     rendered = CoreSegment::apply_style(&rendered, style);
                 }

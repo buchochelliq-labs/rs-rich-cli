@@ -53,9 +53,24 @@ Your own classes render through `__rich__`, `__rich_console__` and
 
 The `lumis` (tree-sitter) code highlighter is a separate build
 (`maturin build --features lumis`), and Mermaid's `mmdc` backend needs
-`--features mmdc` and Mermaid's own CLI.
+`--features mmdc` and Mermaid's own CLI. Both are in source builds only, and
+provisional.
 
-## Versions
+## Versions and support
 
-The package has its own version (0.0.4) and is released from `python-v…`
-tags. It bundles the rs-rich Rust crate from the same commit.
+- **CPython 3.11 and later**, including free-threaded 3.14t (a wheel of its
+  own). PyPy and GraalPy are not supported.
+- **Wheels** for Linux (x86-64 and arm64, glibc and musl), macOS (arm64 and
+  x86-64) and Windows (x86-64 and arm64); elsewhere pip builds the sdist,
+  which needs Rust 1.90 or later.
+- **SemVer on the Python API.** The package has its own version and is
+  released from `python-v…` tags; it bundles the rs-rich Rust crates from
+  the same commit. `rs_rich.data`, `rs_rich.diagram`, `rs_rich.mermaid`,
+  lumis and `rs_rich.tui`'s serving names are provisional and may change in
+  a minor release; everything else changes only in a major release, after a
+  `DeprecationWarning`. See
+  [Stability](https://buchochelliq-labs.github.io/rs-rich-cli/python/stability/).
+- Every exception derives from `rs_rich.errors.RichError`
+  ([Exceptions](https://buchochelliq-labs.github.io/rs-rich-cli/python/errors/)).
+- The wheel carries the MIT licence and `THIRD_PARTY.md`, the notices of
+  everything compiled into it.

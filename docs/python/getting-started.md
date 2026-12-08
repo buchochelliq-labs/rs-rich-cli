@@ -10,11 +10,12 @@ Rich. Every example below runs in the test suite, and its output is checked.
 pip install rs-rich
 ```
 
-- **Python** 3.9 or later (CPython). One wheel per platform covers every
-  version.
-- **Platforms with wheels:** Linux (x86-64, arm64), macOS (arm64, x86-64) and
-  Windows (x86-64). Elsewhere pip builds from the source distribution, which
-  needs a Rust toolchain.
+- **Python** 3.11 or later (CPython). One wheel per platform covers every
+  version; free-threaded 3.14t has a wheel of its own. PyPy and GraalPy are
+  not supported.
+- **Platforms with wheels:** Linux (x86-64, arm64; glibc and musl), macOS
+  (arm64, x86-64) and Windows (x86-64, arm64). Elsewhere pip builds from the
+  source distribution, which needs Rust 1.90 or later.
 - **No dependencies.** Pillow is optional: install it if you want to pass
   Pillow images to `rs_rich.art`.
 - **Next to Rich.** The package imports as `rs_rich` and never touches the

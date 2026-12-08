@@ -150,5 +150,8 @@ nav:
   - Plugins: plugins.md
   - The command line: cli.md
   - Compatibility: compatibility.md
+  - Stability: stability.md
+  - Exceptions: errors.md
+  - Threads: threads.md
   - API reference: api/index.md
   - Rust port docs: https://buchochelliq-labs.github.io/rs-rich-cli/

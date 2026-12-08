@@ -12,7 +12,7 @@
 use std::sync::Arc;
 
 use pyo3::create_exception;
-use pyo3::exceptions::{PyException, PyKeyError, PyNotImplementedError};
+use pyo3::exceptions::{PyKeyError, PyNotImplementedError};
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyDict, PyList, PyString, PyTuple, PyType};
@@ -35,7 +35,12 @@ use super::align::{AlignRender, Horizontal, Vertical};
 use super::constrain::StyledRender;
 use super::{screen_height, text_markup};
 
-create_exception!(_native, LayoutError, PyException, "Layout related error.");
+create_exception!(
+    _native,
+    LayoutError,
+    crate::errors::RichError,
+    "Layout related error."
+);
 create_exception!(
     _native,
     NoSplitter,

@@ -10,7 +10,8 @@ set's public APIs. Nothing here changes an API; the review decides.
 The stable set is the sixteen packages in
 [What 1.0.0 covers](../plans/1.0.0.md#what-100-covers). Fifteen are Rust
 crates in the workspace; the sixteenth, `rs-rich` on PyPI, has no Rust API
-of its own and is not counted here.
+of its own and is not counted here: its review is
+[The Python package](#the-python-package-965) below.
 
 ## Missing documentation
 
@@ -595,3 +596,64 @@ SemVer section says. rs-rich-marketplace (taken with a caret requirement,
 not the workspace's exact pin), rs-rich-ext, serde_json, toml, toml_edit and
 pulldown-cmark are private; `tests/dependencies.rs` classifies every
 dependency.
+
+## The Python package (#965)
+
+**Decided (2026-12-08, #965; every recommendation accepted except item 7,
+which the maintainer changed):** the `rs-rich` wheel (`crates/rich-py`)
+gets its own promises, written down in `docs/python/stability.md`,
+`errors.md` and `threads.md`.
+
+- **Stable and provisional (items 1 to 3).** A name is stable when every
+  crate it exposes is stable. `rs_rich.data`, `rs_rich.diagram`,
+  `rs_rich.mermaid`, lumis and `rs_rich.tui`'s five serving names are
+  provisional: one table, `rs_rich._stability.PROVISIONAL`, a module-level
+  `__stability__ = "provisional"`, the first docstring line, and a badge on
+  each API reference page, held equal by `tests/test_stability.py`. No
+  warning is raised. `rs_rich._native` is private.
+- **Rich's surface (items 4, 5).** `tests/test_rich_surface.py` walks the
+  real Rich 15.0.0's modules and checks every public name and its
+  parameters at the same `rs_rich` path; the 60 differences are in
+  `rich-surface-allowlist.txt`, each with its reason, and the test fails
+  on an entry no longer needed. `rs_rich.cells`, `filesize`, `ansi`,
+  `protocol`, `abc`, `color_triplet` and `region` were added (core already
+  had them); `control`, `default_styles`, `diagnose`, `file_proxy`,
+  `jupyter`, `palette`, `repr`, `scope` and `themes` are listed under
+  compatibility.md's "Not covered".
+- **Pythons (items 6, 7, 12 to 14).** CPython 3.11 is the minimum
+  (`abi3-py311`); 3.14t is supported: `#[pymodule(gil_used = false)]`,
+  a `cp314t` wheel per platform (rab `command` artifacts running
+  `scripts/build_free_threaded_wheel.py`, since rab's maturin artifacts
+  build abi3 only) and the whole suite on 3.14t in CI. The stubs use
+  `X | None` and builtin generics; classifiers list each version.
+- **Threads (items 8, 15 to 17).** `ThreadBound`, `Shared`'s home thread,
+  `Orphan`/`ORPHANS` and `Host`'s `unsafe impl`s are gone (core's
+  `Renderable` and rich-ext's registry are `Send + Sync` since #977), so a
+  render hook's item prints on any thread; `AssertSend` stays.
+  `tests/test_threads.py` pins each row of the threads page.
+- **SemVer and deprecation (item 9).** `DeprecationWarning` for a minor
+  and six months; `scripts/python_api_diff.py` compares the stubs and every
+  `__all__` with the last `python-v…` tag at release (rab.yml's Linux
+  x86-64 test), failing a stable removal outside a major bump. The first
+  deprecation: `MicroRegistry(trust_project=)` for `project_trusted=`.
+- **Exceptions (items 10, 18).** `RichError` is the base of all 55 classes
+  (the two `ValueError`s derive from both); `kind` on `MicroError`,
+  `DotError`, `DiagramLayoutError`, `DataSourceError`, `InteractError` and
+  `FigletFontError`; a Rust `source()` chain in `__notes__`, an
+  `OSError` as `__cause__` for I/O. The port's own messages show terminal
+  and bidi controls as escapes. `tests/test_errors.py` holds the classes,
+  bases and kinds equal to `docs/python/errors.md`.
+- **Packaging (items 11, 21 to 23).** No extras; lumis and mmdc in source
+  builds only. PEP 639 `license`/`license-files` with `LICENSE` and a
+  generated `THIRD_PARTY.md` (`scripts/gen_python_notices.py`, checked in
+  CI). The 0.x crates carry `version = "0.1"` beside their path. Wheels for
+  musllinux x86-64 and aarch64 and Windows arm64; a CI job builds from the
+  sdist.
+- **Tests (item 24).** The suite runs on Linux with 3.11 and 3.15, on
+  macOS and Windows with 3.15, and on 3.14t; stubtest on 3.11 and 3.15.
+- **Cleanups (item 20).** `rs_rich.inspect`'s dead fallback, redact's
+  "experimental", `FigletFont.from_path` through rs-rich-art's
+  `from_bytes` (and a 4 MiB cap, `kind="too_large"`), a Pillow image's
+  size checked before it is copied, `MicroRegistry.rejected` as
+  `MicroRejected` records.
+

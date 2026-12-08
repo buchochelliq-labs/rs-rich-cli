@@ -592,4 +592,4 @@ Each area has its page in [the guide](guide/ext/index.md).
 |---|---|:---:|---|
 | the core | `rs_rich`'s console, text, styles, tables, panels, live displays, protocol | 🟢 | `test_console.py`, `test_text*.py`, `test_style.py`, `test_table.py`, `test_panel.py`, `test_live.py`, `test_protocol.py`, `test_compat.py` |
 | the extensions | ext, art, micro, diagrams, data, plugins, the CLI | 🟢 | `test_ext*.py`, `test_art.py`, `test_micro.py`, `test_diagram.py`, `test_data.py`, `test_plugins.py`, `test_cli.py` |
-| apps | `rs_rich.interact` and `rs_rich.tui` | 🟡 `rs_rich.tui` and the other wrappers of 0.x crates stay provisional, outside the promise ([the plan](plans/1.0.0.md#what-100-covers)) | `test_interact*.py`, `test_tui*.py` |
+| apps | `rs_rich.interact` and `rs_rich.tui` | 🟢 stable, except `rs_rich.tui`'s serving names (`Server`, `ServerHandle`, `serve`, `XTERM_VERSION`, `DEFAULT_MAX_SESSIONS`, rs-rich-web); `rs_rich.data`, `rs_rich.diagram`, `rs_rich.mermaid` and lumis are provisional (#965 items 1 to 3, `rs_rich._stability`) | `test_interact*.py`, `test_tui*.py`, `test_stability.py` |

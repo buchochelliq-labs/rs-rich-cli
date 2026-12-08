@@ -1,7 +1,7 @@
 //! `rich.emoji`: `Emoji`, `NoEmoji` and emoji-code replacement.
 
 use pyo3::create_exception;
-use pyo3::exceptions::{PyException, PyValueError};
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyType;
 
@@ -14,7 +14,7 @@ use rich::segment::Segment as CoreSegment;
 
 use crate::renderable::{self, AsRenderable};
 
-create_exception!(_native, NoEmoji, PyException);
+create_exception!(_native, NoEmoji, crate::errors::RichError);
 
 /// Rich's `EmojiVariant` from its name; `None` is no variant.
 pub(crate) fn variant(name: Option<&str>) -> PyResult<Option<EmojiVariant>> {

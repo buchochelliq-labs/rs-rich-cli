@@ -35,8 +35,9 @@ def rich_bin() -> str:
     if cargo is None:
         pytest.skip("no cargo to build the rich binary (set RS_RICH_CLI_BIN)")
     # The wheel's CLI features (crates/rich-py/Cargo.toml: the defaults
-    # without `record`), so `rich doctor` reports the same build.
-    features = "fetch,art,mermaid,interact"
+    # without `record`, plus `wasm-plugins`), so `rich doctor` reports the
+    # same build (python.yml builds it the same way).
+    features = "fetch,art,mermaid,png,interact,wasm-plugins"
     built = subprocess.run(
         [cargo, "build", "-p", "rs-rich-cli", "--bin", "rich", "--no-default-features",
          "--features", features, "--message-format=json"],
@@ -220,7 +221,8 @@ def test_main_with_argv_runs_the_same_command_line(rich_bin, workdir):
     )
     first = subprocess.run([rich_bin, "--json", "data.json"], cwd=workdir, capture_output=True, env=environment(workdir))
     second = subprocess.run([rich_bin, "--no-such-option"], cwd=workdir, capture_output=True, env=environment(workdir))
-    expected = first.stdout + second.stdout + f"codes {first.returncode} {second.returncode}\n".encode()
+    # Python's own print ends its line as the platform does (text mode).
+    expected = first.stdout + second.stdout + f"codes {first.returncode} {second.returncode}{os.linesep}".encode()
     assert python.stdout == expected
     assert python.stderr == first.stderr + second.stderr
     assert python.returncode == 0
@@ -239,7 +241,10 @@ def test_python_output_interleaves_in_order(workdir):
     result = subprocess.run(
         [sys.executable, "-c", program], cwd=workdir, capture_output=True, env=environment(workdir)
     )
-    assert result.stdout == b"before\nmiddle\nafter 0\n"
+    # The command writes `\n`; Python's text stdout ends its lines as the
+    # platform does.
+    newline = os.linesep.encode()
+    assert result.stdout == b"before" + newline + b"middle\nafter 0" + newline
     assert result.returncode == 0
 
 
@@ -259,7 +264,7 @@ def test_in_process_run_restores_python_signal_handling(workdir):
     result = subprocess.run(
         [sys.executable, "-c", program], cwd=workdir, capture_output=True, env=environment(workdir)
     )
-    assert result.stdout == b"x\ninterrupted\n", result.stderr
+    assert result.stdout == b"x\ninterrupted" + os.linesep.encode(), result.stderr
     assert result.returncode == 0
 
 

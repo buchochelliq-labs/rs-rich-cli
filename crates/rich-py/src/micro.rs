@@ -21,7 +21,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use pyo3::create_exception;
-use pyo3::exceptions::{PyException, PyTypeError};
+use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 
 use rich::console::{Console as CoreConsole, ConsoleOptions as CoreOptions};
@@ -39,10 +39,37 @@ use crate::art::{bad_choice, buffer_bytes, path_arg, read_file};
 use crate::renderable::{self, AsRenderable};
 use crate::text::Text;
 
-create_exception!(_native, MicroError, PyException);
+create_exception!(_native, MicroError, crate::errors::RichError);
 
+/// The `kind` of a `MicroError`, one per Rust variant (#965 item 10).
+fn micro_kind(error: &CoreError) -> &'static str {
+    match error {
+        CoreError::InvalidName(_) => "invalid_name",
+        CoreError::InvalidSize(_) => "invalid_size",
+        CoreError::InvalidAlt(_) => "invalid_alt",
+        CoreError::InvalidFallback(_) => "invalid_fallback",
+        CoreError::Manifest { .. } => "manifest",
+        CoreError::UnsupportedSchema { .. } => "unsupported_schema",
+        CoreError::NeedsNewerReader { .. } => "needs_newer_reader",
+        CoreError::Limit { .. } => "limit",
+        CoreError::UnsafePath { .. } => "unsafe_path",
+        CoreError::Image { .. } => "image",
+        CoreError::UnknownAsset(_) => "unknown_asset",
+        CoreError::Io { .. } => "io",
+        _ => "other",
+    }
+}
+
+/// A Python `MicroError` with its `kind`; an I/O error's `OSError` is its
+/// `__cause__`, and the Rust source chain its notes.
 fn micro_error(error: CoreError) -> PyErr {
-    MicroError::new_err(error.to_string())
+    Python::attach(|py| {
+        let raised = crate::errors::kinded::<MicroError>(py, &error, micro_kind(&error));
+        if let CoreError::Io { path, source, .. } = &error {
+            raised.set_cause(py, Some(crate::errors::os_error(py, source, Some(path))));
+        }
+        crate::errors::with_source_notes(py, raised, &error)
+    })
 }
 
 fn preference(name: &str) -> PyResult<FallbackPreference> {
@@ -233,12 +260,48 @@ impl MicroAsset {
     }
 }
 
+/// What a `MicroRegistry` did not load, and why (`rich_micro::Rejected`,
+/// #965 item 20). `str()` is the whole line, as before; the fields keep the
+/// raw path and package, the text shows their control characters.
+#[pyclass(name = "MicroRejected", module = "rs_rich.micro", frozen)]
+pub(crate) struct MicroRejected {
+    /// The layer it was to load into: `built-in`, `user` or `project`.
+    #[pyo3(get)]
+    layer: &'static str,
+    /// Where it is.
+    #[pyo3(get)]
+    path: PathBuf,
+    /// The package's path within its pack, for a package in a pack.
+    #[pyo3(get)]
+    package: Option<String>,
+    /// Why: a `MicroError` kind, or `untrusted_project` for a project
+    /// directory left out because it is not trusted.
+    #[pyo3(get)]
+    kind: &'static str,
+    /// What went wrong, without the path (control characters shown).
+    #[pyo3(get)]
+    message: String,
+    /// The whole line, for `str()`.
+    text: String,
+}
+
+#[pymethods]
+impl MicroRejected {
+    fn __str__(&self) -> String {
+        self.text.clone()
+    }
+
+    fn __repr__(&self) -> String {
+        format!("<MicroRejected {} {:?}>", self.kind, self.text)
+    }
+}
+
 /// Assets by name in four layers: built-in < user < trusted project <
-/// inline. The project's assets load only when `trust_project` is true.
+/// inline. The project's assets load only when `project_trusted` is true.
 #[pyclass(name = "MicroRegistry", module = "rs_rich.micro", frozen)]
 pub(crate) struct MicroRegistry {
     inner: std::sync::RwLock<Arc<CoreRegistry>>,
-    rejected: Vec<String>,
+    rejected: Vec<Py<MicroRejected>>,
 }
 
 impl MicroRegistry {
@@ -251,23 +314,44 @@ impl MicroRegistry {
 impl MicroRegistry {
     /// `builtin`: the built-in library. `user` and `project`: directories
     /// of packages and packs (`~/.config/rich/micro`, `.rich/micro`);
-    /// `project` loads only with `trust_project=True`. `packs`: installed
+    /// `project` loads only with `project_trusted=True` (rs-rich-micro's
+    /// name; `trust_project=` is its deprecated alias). `packs`: installed
     /// packs loaded into the user layer after `user`, such as
     /// `micro_installed_packs()`.
     #[new]
-    #[pyo3(signature = (*, builtin=true, user=None, project=None, trust_project=false, packs=None))]
+    #[pyo3(signature = (*, builtin=true, user=None, project=None, project_trusted=false, packs=None, trust_project=None))]
     fn new(
+        py: Python<'_>,
         builtin: bool,
         user: Option<&Bound<'_, PyAny>>,
         project: Option<&Bound<'_, PyAny>>,
-        trust_project: bool,
+        project_trusted: bool,
         packs: Option<Vec<Bound<'_, PyAny>>>,
+        trust_project: Option<bool>,
     ) -> PyResult<Self> {
+        let project_trusted = match trust_project {
+            None => project_trusted,
+            Some(_) if project_trusted => {
+                return Err(PyTypeError::new_err(
+                    "pass project_trusted only (trust_project is its deprecated name)",
+                ));
+            }
+            Some(trusted) => {
+                // Kept for one minor release at least (#965 item 9).
+                PyErr::warn(
+                    py,
+                    &py.get_type::<pyo3::exceptions::PyDeprecationWarning>(),
+                    c"MicroRegistry(trust_project=...) is deprecated; use project_trusted=...",
+                    1,
+                )?;
+                trusted
+            }
+        };
         let mut roots = MicroRoots::default()
             .builtin_set(builtin)
             .user(optional_path(user)?)
             .project(optional_path(project)?)
-            .project_trusted(trust_project);
+            .project_trusted(project_trusted);
         for pack in packs.unwrap_or_default() {
             roots.packs.push(
                 optional_path(Some(&pack))?
@@ -275,29 +359,50 @@ impl MicroRegistry {
             );
         }
         let (registry, report) = CoreRegistry::load(&roots, &PackageLimits::default());
-        let mut rejected: Vec<String> = report
-            .rejected
-            .iter()
+        let mut rejected = Vec::new();
+        for r in &report.rejected {
             // `Rejected`'s text: file names and pack entries are untrusted,
             // so their control and format characters are shown, not kept.
-            .map(|r| r.to_string())
-            .collect();
-        rejected.extend(report.untrusted_project.map(|dir| {
-            format!(
-                "{}: not loaded, the project is not trusted",
+            rejected.push(Py::new(
+                py,
+                MicroRejected {
+                    layer: r.layer.as_str(),
+                    path: r.path.clone(),
+                    package: r.package.clone(),
+                    kind: micro_kind(&r.error),
+                    message: crate::errors::port_message(&r.error),
+                    text: r.to_string(),
+                },
+            )?);
+        }
+        if let Some(dir) = report.untrusted_project {
+            let message = "not loaded, the project is not trusted".to_string();
+            let text = format!(
+                "{}: {message}",
                 rich_ext::sanitize::sanitize_single_line(&dir.display().to_string())
-            )
-        }));
+            );
+            rejected.push(Py::new(
+                py,
+                MicroRejected {
+                    layer: Layer::Project.as_str(),
+                    path: dir,
+                    package: None,
+                    kind: "untrusted_project",
+                    message,
+                    text,
+                },
+            )?);
+        }
         Ok(MicroRegistry {
             inner: std::sync::RwLock::new(Arc::new(registry)),
             rejected,
         })
     }
 
-    /// What did not load, and why.
+    /// What did not load, and why: one `MicroRejected` each.
     #[getter]
-    fn rejected(&self) -> Vec<String> {
-        self.rejected.clone()
+    fn rejected(&self, py: Python<'_>) -> Vec<Py<MicroRejected>> {
+        self.rejected.iter().map(|r| r.clone_ref(py)).collect()
     }
 
     /// Every effective asset name, sorted.
@@ -588,8 +693,15 @@ fn micro_installed_packs() -> PyResult<Vec<PathBuf>> {
     let Some(dir) = rich_marketplace::InstallDir::from_env() else {
         return Ok(Vec::new());
     };
-    dir.micro_packs()
-        .map_err(|e| MicroError::new_err(rich_ext::sanitize::sanitize_single_line(&e.to_string())))
+    dir.micro_packs().map_err(|e| {
+        Python::attach(|py| {
+            crate::errors::kinded::<MicroError>(
+                py,
+                rich_ext::sanitize::sanitize_single_line(&e.to_string()),
+                "lockfile",
+            )
+        })
+    })
 }
 
 /// How micro assets would be drawn on this process's terminal: `(mode,
@@ -609,6 +721,7 @@ pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     renderable::add_renderable_class::<MicroAsset>(m)?;
     renderable::add_renderable_class::<MicroMarkup>(m)?;
     m.add_class::<MicroRegistry>()?;
+    m.add_class::<MicroRejected>()?;
     m.add_function(pyo3::wrap_pyfunction!(micro_markup, m)?)?;
     m.add_function(pyo3::wrap_pyfunction!(micro_load_package, m)?)?;
     m.add_function(pyo3::wrap_pyfunction!(micro_create_package, m)?)?;
