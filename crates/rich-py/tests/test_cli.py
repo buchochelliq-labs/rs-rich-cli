@@ -35,8 +35,9 @@ def rich_bin() -> str:
     if cargo is None:
         pytest.skip("no cargo to build the rich binary (set RS_RICH_CLI_BIN)")
     # The wheel's CLI features (crates/rich-py/Cargo.toml: the defaults
-    # without `record`), so `rich doctor` reports the same build.
-    features = "fetch,art,mermaid,interact"
+    # without `record`, plus `wasm-plugins`), so `rich doctor` reports the
+    # same build (python.yml builds it the same way).
+    features = "fetch,art,mermaid,png,interact,wasm-plugins"
     built = subprocess.run(
         [cargo, "build", "-p", "rs-rich-cli", "--bin", "rich", "--no-default-features",
          "--features", features, "--message-format=json"],

@@ -729,6 +729,14 @@ impl<'py> Walker<'_, 'py> {
         if let Some(depth) = self.repr_error_depth {
             return Ok(depth);
         }
+        // From CPython 3.14 a C function's recursion check (`repr` of a
+        // deep list, where upstream's `<repr-error>` comes from) measures the
+        // native stack, not the recursion limit, so upstream's walk prints
+        // every level the stack allows: only the cap applies.
+        if self.py.version_info() >= (3, 14) {
+            self.repr_error_depth = Some(MAX_PRETTY_DEPTH);
+            return Ok(MAX_PRETTY_DEPTH);
+        }
         let left = crate::renderable::python_frames_left(self.py)?;
         // `probe` and `down(0)` take two frames, and the failing call one;
         // `frames` are upstream's.

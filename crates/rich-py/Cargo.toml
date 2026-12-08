@@ -19,6 +19,10 @@ name = "rs_rich_native"
 crate-type = ["cdylib"]
 
 [dependencies]
+# The crates behind provisional Python names (#965 items 1 to 3, 22) carry a
+# version requirement as well as their path: a workspace bump of one to a
+# new minor (0.2, a breaking release for 0.x) fails this build until someone
+# decides what changes for Python. The stable set gets `version = "1"` at 1.0.
 rich = { package = "rs-rich", path = "../rich" }
 # Everything the Rust crates expose is exposed to Python (0.0.12 workstream 8);
 # `sql` is `rs_rich.ext.sql`, the SQL highlighter (0.0.21).
@@ -28,13 +32,13 @@ rich-art = { package = "rs-rich-art", path = "../rich-art", features = ["image",
 # rs-rich-art's `Raster` through its `image-interop` feature. The workspace's
 # version and decoders.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
-rich-mermaid = { package = "rs-rich-mermaid", path = "../rich-mermaid" }
+rich-mermaid = { package = "rs-rich-mermaid", version = "0.1", path = "../rich-mermaid" }
 # `rs_rich.diagram`: graphs, their layered layout and DOT (0.0.15
 # workstream 5).
-rich-diagram = { package = "rs-rich-diagram", path = "../rich-diagram" }
+rich-diagram = { package = "rs-rich-diagram", version = "0.1", path = "../rich-diagram" }
 # `rs_rich.data`: row sources, inference, statistics, profiles, quality
 # reports, SQL result sets and ER diagrams (0.0.16 workstream 7).
-rich-data = { package = "rs-rich-data", path = "../rich-data", features = ["er"] }
+rich-data = { package = "rs-rich-data", version = "0.1", path = "../rich-data", features = ["er"] }
 # `rs_rich.micro`: micro assets, their registry, markup and pipeline
 # (0.0.14 workstream 7).
 rich-micro = { package = "rs-rich-micro", path = "../rich-micro" }
@@ -49,7 +53,7 @@ rich-interact = { package = "rs-rich-interact", path = "../rich-interact", featu
 # (rs-rich-web) and the terminal pane and web view (rs-rich-embed) (0.0.18
 # workstream 8).
 rich-intuituive = { package = "rs-rich-intuituive", path = "../rich-intuituive" }
-rich-web = { package = "rs-rich-web", path = "../rich-web" }
+rich-web = { package = "rs-rich-web", version = "0.1", path = "../rich-web" }
 rich-embed = { package = "rs-rich-embed", path = "../rich-embed" }
 # The `rich` command line, run in-process by `python -m rs_rich`: the default
 # features except `record`, whose PTY recorder runs the `rich` binaries beside
@@ -58,12 +62,15 @@ rich-embed = { package = "rs-rich-embed", path = "../rich-embed" }
 # here as they do in the `rich` binary (#963 item 19).
 rich-cli = { package = "rs-rich-cli", path = "../rich-cli", default-features = false, features = ["fetch", "art", "mermaid", "png", "interact", "wasm-plugins"] }
 # The tree-sitter highlighter: a separate, much larger wheel.
-rich-lumis = { package = "rs-rich-lumis", path = "../rich-lumis", optional = true }
+rich-lumis = { package = "rs-rich-lumis", version = "0.1", path = "../rich-lumis", optional = true }
 # rich-ext's reports and assertions, as its `testing` feature serialises them.
 serde = "1"
 serde_json = "1"
-# One abi3 wheel per platform covers CPython 3.9 and later.
-pyo3 = { version = "0.29", features = ["abi3-py39"] }
+# One abi3 wheel per platform covers CPython 3.11 and later (#965 item 6);
+# a free-threaded interpreter (3.14t), which abi3 does not cover, gets a
+# version-specific wheel of its own (item 7). PyO3 leaves `abi3` out by
+# itself when it builds for one.
+pyo3 = { version = "0.29", features = ["abi3-py311"] }
 # How much native stack is left on the calling thread (read only; nothing
 # switches stacks, which CPython's own stack checks would not follow).
 stacker = "0.1"

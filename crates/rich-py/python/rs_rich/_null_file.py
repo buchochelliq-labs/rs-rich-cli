@@ -7,7 +7,8 @@ here instead.
 from __future__ import annotations
 
 from types import TracebackType
-from typing import IO, Iterable, Iterator, List, Optional, Type
+from collections.abc import Iterable, Iterator
+from typing import IO
 
 
 class NullFile(IO[str]):
@@ -26,7 +27,7 @@ class NullFile(IO[str]):
     def readline(self, limit: int = 1, /) -> str:
         return ""
 
-    def readlines(self, hint: int = 1, /) -> List[str]:
+    def readlines(self, hint: int = 1, /) -> list[str]:
         return []
 
     def seek(self, offset: int, whence: int = 1, /) -> int:
@@ -38,7 +39,7 @@ class NullFile(IO[str]):
     def tell(self) -> int:
         return 0
 
-    def truncate(self, size: Optional[int] = 1, /) -> int:
+    def truncate(self, size: int | None = 1, /) -> int:
         return 0
 
     def writable(self) -> bool:
@@ -58,9 +59,9 @@ class NullFile(IO[str]):
 
     def __exit__(
         self,
-        __t: Optional[Type[BaseException]],
-        __value: Optional[BaseException],
-        __traceback: Optional[TracebackType],
+        __t: type[BaseException] | None,
+        __value: BaseException | None,
+        __traceback: TracebackType | None,
     ) -> None:
         pass
 

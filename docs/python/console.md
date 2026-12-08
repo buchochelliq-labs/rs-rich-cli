@@ -447,8 +447,8 @@ True
 
 ## Threads
 
-A `Console`, and every other `rs_rich` object, can be used from any thread,
-including `rs_rich.print` from a worker thread. Each print writes all its
+A `Console` can be used from any thread, including `rs_rich.print` from a
+worker thread ([Threads](threads.md) has the rules for every other object). Each print writes all its
 output before another thread's print on the same console writes, so lines
 from different threads never interleave. A thread waiting for its turn
 releases the GIL.

@@ -18,7 +18,7 @@ import signal
 import subprocess
 import sys
 import threading
-from typing import Optional, Sequence
+from collections.abc import Sequence
 
 from ._native import cli_main as _cli_main
 
@@ -89,7 +89,7 @@ def _run_child(argv: Sequence[str]) -> int:
     return 128 - status if status < 0 else status
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     """Run the ``rich`` command line and return its exit status.
 
     With ``argv=None`` (``python -m rs_rich`` and ``rich-rs``) the arguments
