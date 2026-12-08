@@ -11,8 +11,14 @@ struct Configuration {
     /// The `[defaults]` table with the selected profile applied.
     settings: Settings,
     themes: BTreeMap<String, ThemeStyles>,
-    /// The `[defaults]` table alone, for `config explain`.
-    base: Settings,
+    /// Each file's `[defaults]` table, lowest precedence first, for
+    /// `config explain`.
+    files: Vec<(PathBuf, Settings)>,
+    /// Unknown keys and invalid values that were skipped, one entry per
+    /// file (see [`Reading`]).
+    ignored: Vec<String>,
+    /// Other warnings: a project file that was skipped whole.
+    warnings: Vec<String>,
     /// The applied profile's name and table, for `config explain`.
     profile: Option<(String, Settings)>,
     /// Set when a working-directory `rich.toml` asked for `no_color = false`
@@ -454,14 +460,49 @@ pub(crate) fn validate_value(key: &str, value: &Value) -> Result<(), String> {
     }
 }
 
-fn section(value: &Value, name: &str) -> Result<Settings, String> {
-    let table = value
-        .as_table()
-        .ok_or_else(|| format!("{name} must be a table"))?;
-    for (key, value) in table {
-        validate_value(key, value).map_err(|e| format!("{name}.{e}"))?;
+/// The settings and tables one config file holds, checked, before they are
+/// layered with the other files and a profile applied.
+#[derive(Default)]
+struct FileConfig {
+    defaults: Settings,
+    profiles: BTreeMap<String, Settings>,
+    themes: BTreeMap<String, ThemeStyles>,
+}
+
+/// How a config file's unknown keys and invalid values are handled: an error
+/// (`rich config validate`), or skipped and listed in `ignored` (every other
+/// command, so a config written for a later rich still loads; #963 item 5).
+struct Reading<'a> {
+    strict: bool,
+    ignored: &'a mut Vec<String>,
+}
+
+impl Reading<'_> {
+    /// `Err(problem)` when strict, else `problem` is listed and `Ok`.
+    fn skip(&mut self, problem: String) -> Result<(), String> {
+        if self.strict {
+            Err(problem)
+        } else {
+            self.ignored.push(problem);
+            Ok(())
+        }
     }
-    let mut settings: Settings = table.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+}
+
+fn section(value: &Value, name: &str, reading: &mut Reading) -> Result<Settings, String> {
+    let Some(table) = value.as_table() else {
+        reading.skip(format!("{name} must be a table"))?;
+        return Ok(Settings::new());
+    };
+    let mut settings = Settings::new();
+    for (key, value) in table {
+        match validate_value(key, value) {
+            Ok(()) => {
+                settings.insert(key.clone(), value.clone());
+            }
+            Err(e) => reading.skip(format!("{name}.{e}"))?,
+        }
+    }
     // A TOML table has no flag order. Prefer the specific automatic paging and
     // collision policy keys when both forms occur in the same layer.
     if settings.get("auto_pager").and_then(Value::as_bool) == Some(true) {
@@ -480,75 +521,147 @@ fn section(value: &Value, name: &str) -> Result<Settings, String> {
     Ok(settings)
 }
 
-fn decode_configuration(text: &str, selected: Option<&str>) -> Result<Configuration, String> {
+/// The schema version this rich reads. A file with a higher `version` is
+/// refused whole: it needs a newer rich.
+const SCHEMA_VERSION: i64 = 1;
+
+/// One config file's text, checked. A TOML error, a `version` other than 1
+/// and a profile defined twice are errors in every mode; unknown keys and
+/// invalid values follow `reading`.
+fn decode_file(text: &str, reading: &mut Reading) -> Result<FileConfig, String> {
     let document: Value = toml::from_str(text).map_err(|e| e.to_string())?;
     let table = document.as_table().ok_or("configuration must be a table")?;
-    let mut defaults = Settings::new();
-    let mut profiles = BTreeMap::new();
-    let mut themes = BTreeMap::new();
+    if let Some(version) = table.get("version") {
+        match version.as_integer() {
+            Some(SCHEMA_VERSION) => {}
+            Some(newer) if newer > SCHEMA_VERSION => {
+                return Err(format!(
+                    "version {newer} needs a newer rich (this one reads version {SCHEMA_VERSION})"
+                ));
+            }
+            _ => return Err(format!("version must be integer {SCHEMA_VERSION}")),
+        }
+    }
+    let mut file = FileConfig::default();
     for (key, value) in table {
         match key.as_str() {
-            "version" if value.as_integer() == Some(1) => {}
-            "version" => return Err("version must be integer 1".into()),
-            "defaults" => defaults = section(value, "defaults")?,
+            "version" => {}
+            "defaults" => file.defaults = section(value, "defaults", reading)?,
             "themes" => {
-                for (name, bindings) in value.as_table().ok_or("themes must be a table")? {
-                    validate_theme_name(name)?;
-                    let mut styles = ThemeStyles::new();
-                    for (style_name, style) in bindings
-                        .as_table()
-                        .ok_or_else(|| format!("themes.{name} must be a table"))?
-                    {
-                        let style = style.as_str().ok_or_else(|| {
-                            format!("themes.{name}.{style_name} must be a style string")
-                        })?;
-                        validate_theme_binding(style_name, style)
-                            .map_err(|e| format!("themes.{name}: {e}"))?;
-                        styles.insert(style_name.clone(), style.into());
+                let Some(themes) = value.as_table() else {
+                    reading.skip("themes must be a table".into())?;
+                    continue;
+                };
+                for (name, bindings) in themes {
+                    if let Err(e) = validate_theme_name(name) {
+                        reading.skip(format!("themes: {e}"))?;
+                        continue;
                     }
-                    themes.insert(name.clone(), styles);
+                    let Some(bindings) = bindings.as_table() else {
+                        reading.skip(format!("themes.{name} must be a table"))?;
+                        continue;
+                    };
+                    let mut styles = ThemeStyles::new();
+                    for (style_name, style) in bindings {
+                        let Some(style) = style.as_str() else {
+                            reading.skip(format!(
+                                "themes.{name}.{style_name} must be a style string"
+                            ))?;
+                            continue;
+                        };
+                        match validate_theme_binding(style_name, style) {
+                            Ok(()) => {
+                                styles.insert(style_name.clone(), style.into());
+                            }
+                            Err(e) => reading.skip(format!("themes.{name}: {e}"))?,
+                        }
+                    }
+                    file.themes.insert(name.clone(), styles);
                 }
             }
             "profile" | "profiles" => {
-                for (name, settings) in value
-                    .as_table()
-                    .ok_or_else(|| format!("{key} must be a table"))?
-                {
-                    let settings = section(settings, &format!("{key}.{name}"))?;
-                    if profiles.insert(name.clone(), settings).is_some() {
+                let Some(profiles) = value.as_table() else {
+                    reading.skip(format!("{key} must be a table"))?;
+                    continue;
+                };
+                for (name, settings) in profiles {
+                    let settings = section(settings, &format!("{key}.{name}"), reading)?;
+                    if file.profiles.insert(name.clone(), settings).is_some() {
                         return Err(format!(
                             "duplicate profile {name:?} in profile and profiles"
                         ));
                     }
                 }
             }
-            _ => return Err(format!("unknown key {key:?}")),
+            _ => reading.skip(format!("unknown key {key:?}"))?,
         }
     }
+    Ok(file)
+}
+
+/// `layer` on top of `settings`: its keys replace the ones below, except
+/// `rules`, which add up (the lower layer's first).
+fn apply_layer(settings: &mut Settings, layer: &Settings) {
+    let rules = match (settings.get("rules"), layer.get("rules")) {
+        (Some(Value::Array(base)), Some(Value::Array(more))) => {
+            Some(Value::Array(base.iter().chain(more).cloned().collect()))
+        }
+        _ => None,
+    };
+    settings.extend(layer.clone());
+    if let Some(rules) = rules {
+        settings.insert("rules".into(), rules);
+    }
+}
+
+/// The files, lowest precedence first (the user's, then the project's), as
+/// one configuration with the `selected` profile applied: each file's
+/// `[defaults]` on top of the one before, then the profile (its tables from
+/// every file, in the same order). A theme defined in a later file replaces
+/// one of the same name.
+fn combine(
+    files: Vec<(PathBuf, FileConfig)>,
+    selected: Option<&str>,
+    reading: &mut Reading,
+) -> Result<Configuration, String> {
+    let mut defaults = Settings::new();
+    let mut profiles: BTreeMap<String, Settings> = BTreeMap::new();
+    let mut themes = BTreeMap::new();
+    let mut layers = Vec::new();
+    for (path, file) in files {
+        apply_layer(&mut defaults, &file.defaults);
+        for (name, settings) in file.profiles {
+            apply_layer(profiles.entry(name).or_default(), &settings);
+        }
+        themes.extend(file.themes);
+        layers.push((path, file.defaults));
+    }
     // Validate references in every layer, including profiles not selected now.
-    for settings in std::iter::once(&defaults).chain(profiles.values()) {
+    for (label, settings) in std::iter::once(("defaults".to_string(), &mut defaults)).chain(
+        profiles
+            .iter_mut()
+            .map(|(name, settings)| (format!("profile {name}"), settings)),
+    ) {
         if let Some(name) = settings.get("theme").and_then(Value::as_str)
             && !themes.contains_key(name)
         {
-            return Err(format!("unknown theme {name:?}"));
+            reading.skip(format!("{label}: unknown theme {name:?}"))?;
+            settings.remove("theme");
         }
     }
-    let base = defaults.clone();
+    for (_, settings) in &mut layers {
+        if let Some(name) = settings.get("theme").and_then(Value::as_str)
+            && !themes.contains_key(name)
+        {
+            settings.remove("theme");
+        }
+    }
     let name = selected.unwrap_or("default");
     let mut applied = None;
     if let Some(profile) = profiles.remove(name) {
         // Rules add up: the defaults' first, then the profile's (and the
         // command line's after both).
-        let rules = match (defaults.get("rules"), profile.get("rules")) {
-            (Some(Value::Array(base)), Some(Value::Array(more))) => {
-                Some(Value::Array(base.iter().chain(more).cloned().collect()))
-            }
-            _ => None,
-        };
-        defaults.extend(profile.clone());
-        if let Some(rules) = rules {
-            defaults.insert("rules".into(), rules);
-        }
+        apply_layer(&mut defaults, &profile);
         applied = Some((name.to_string(), profile));
     } else if selected.is_some() {
         return Err(format!("unknown profile {name:?}"));
@@ -556,17 +669,23 @@ fn decode_configuration(text: &str, selected: Option<&str>) -> Result<Configurat
     Ok(Configuration {
         settings: defaults,
         themes,
-        base,
+        files: layers,
         profile: applied,
-        ignored_color: false,
-        ignored_theme_file: false,
-        ignored_sanitize: false,
-        ignored_mmdc: false,
-        ignored_graphviz: false,
-        ignored_plugins: false,
-        ignored_micro_project: false,
-        ignored_export: Vec::new(),
+        ..Configuration::default()
     })
+}
+
+/// One file's text, checked and with its profile applied, as a strict read
+/// (`rich config validate`) sees it.
+#[cfg(test)]
+fn decode_configuration(text: &str, selected: Option<&str>) -> Result<Configuration, String> {
+    let mut ignored = Vec::new();
+    let mut reading = Reading {
+        strict: true,
+        ignored: &mut ignored,
+    };
+    let file = decode_file(text, &mut reading)?;
+    combine(vec![(PathBuf::new(), file)], selected, &mut reading)
 }
 
 #[cfg(test)]
@@ -574,55 +693,65 @@ fn decode(text: &str, selected: Option<&str>) -> Result<Settings, String> {
     decode_configuration(text, selected).map(|configuration| configuration.settings)
 }
 
-fn load(args: &Arguments, roots: &ConfigRoots) -> Result<(Configuration, Option<PathBuf>), String> {
-    if args.disabled {
-        return Ok((Configuration::default(), None));
-    }
-    let path = args
-        .path
-        .as_ref()
-        .map(|p| {
-            if p.is_absolute() {
-                p.clone()
-            } else {
-                roots.cwd.join(p)
-            }
-        })
-        .or_else(|| {
-            std::iter::once(roots.cwd.join("rich.toml"))
-                .chain(roots.config_dir().map(|dir| dir.join("config.toml")))
-                .find(|p| p.is_file())
-        });
-    let Some(path) = path else {
-        if let Some(profile) = &args.profile {
-            return Err(format!("unknown profile {profile:?}: no config found"));
-        }
-        return Ok((Configuration::default(), None));
+/// One file's text read as `rich` reads a config (not strictly): the
+/// warnings it gives, or its error. For the fuzz target.
+pub(crate) fn parse_text(text: &str) -> Result<Vec<String>, String> {
+    let mut problems = Vec::new();
+    let mut reading = Reading {
+        strict: false,
+        ignored: &mut problems,
     };
-    let text =
-        std::fs::read_to_string(&path).map_err(|e| format!("config {}: {e}", path.display()))?;
-    let mut settings = decode_configuration(&text, args.profile.as_deref())
-        .map_err(|e| format!("config {}: {e}", path.display()))?;
-    // A `rich.toml` found in the working directory belongs to whatever project
-    // the user is in, not to the user, so it may turn colour off but not back
-    // on against `NO_COLOR`. The user's own config (`~/.config/rich`, or a file
-    // named with `--config`) still can, as the NO_COLOR convention allows, and
-    // so can `--color`.
-    let untrusted = args.path.is_none() && path == roots.cwd.join("rich.toml");
-    if untrusted && roots.no_color_env {
-        let enables =
-            |settings: &Settings| settings.get("no_color") == Some(&Value::Boolean(false));
-        let mut ignored = false;
-        for table in std::iter::once(&mut settings.settings)
-            .chain(std::iter::once(&mut settings.base))
-            .chain(settings.profile.as_mut().map(|(_, table)| table))
-        {
-            if enables(table) {
+    let file = decode_file(text, &mut reading)?;
+    let profiles: Vec<String> = file.profiles.keys().cloned().collect();
+    combine(vec![(PathBuf::new(), file)], None, &mut reading)?;
+    // Every profile selects too (its warnings are the ones above).
+    let mut again = Vec::new();
+    let mut reading = Reading {
+        strict: false,
+        ignored: &mut again,
+    };
+    for name in profiles {
+        let file = decode_file(text, &mut reading)?;
+        combine(vec![(PathBuf::new(), file)], Some(&name), &mut reading)?;
+    }
+    Ok(problems)
+}
+
+/// A config file's text, at most [`CONFIG_FILE_LIMIT`] bytes.
+fn read_config(path: &std::path::Path) -> Result<String, String> {
+    use std::io::Read;
+    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut bytes = Vec::new();
+    file.take(CONFIG_FILE_LIMIT + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| e.to_string())?;
+    if bytes.len() as u64 > CONFIG_FILE_LIMIT {
+        return Err(format!(
+            "larger than {}, the most a config file may hold",
+            super::controls::size(CONFIG_FILE_LIMIT)
+        ));
+    }
+    String::from_utf8(bytes).map_err(|_| "not valid UTF-8".to_string())
+}
+
+/// The largest config file read, as theme files are capped
+/// (`controls::THEME_FILE_LIMIT`).
+pub(crate) const CONFIG_FILE_LIMIT: u64 = super::controls::THEME_FILE_LIMIT;
+
+/// A working-directory `rich.toml` belongs to whatever project the user is
+/// in, not to the user: drop what it may not set, in its `[defaults]` and
+/// every profile, and say what was dropped.
+fn restrict_project(file: &mut FileConfig, roots: &ConfigRoots, configuration: &mut Configuration) {
+    // It may turn colour off but not back on against `NO_COLOR`. The user's
+    // own config (`~/.config/rich`, or a file named with `--config`) still
+    // can, as the NO_COLOR convention allows, and so can `--color`.
+    if roots.no_color_env {
+        for table in std::iter::once(&mut file.defaults).chain(file.profiles.values_mut()) {
+            if table.get("no_color") == Some(&Value::Boolean(false)) {
                 table.remove("no_color");
-                ignored = true;
+                configuration.ignored_color = true;
             }
         }
-        settings.ignored_color = ignored;
     }
     // For the same reason it may not name a file for every command to read
     // (`theme_file`: a FIFO hangs every run) or to write (`export_html`,
@@ -630,74 +759,192 @@ fn load(args: &Arguments, roots: &ConfigRoots) -> Result<(Configuration, Option<
     // `rich view` and `rich diff` do by default, nor start a browser for every
     // Markdown document (`mermaid_backend = "mmdc"`), nor run Graphviz's
     // `dot` (`dot_backend = "graphviz"`), nor load a plugin, which runs its
-    // code (`plugins`).
-    if untrusted {
-        let (mut theme_file, mut sanitize, mut mmdc, mut plugins) = (false, false, false, false);
-        let mut graphviz = false;
-        let mut micro_project = false;
-        let mut export = Vec::new();
-        for table in std::iter::once(&mut settings.settings)
-            .chain(std::iter::once(&mut settings.base))
-            .chain(settings.profile.as_mut().map(|(_, table)| table))
-        {
-            theme_file |= table.remove("theme_file").is_some();
-            if table.get("sanitize") == Some(&Value::Boolean(false)) {
-                table.remove("sanitize");
-                sanitize = true;
-            }
-            if table.get("mermaid_backend").and_then(Value::as_str) == Some("mmdc") {
-                table.remove("mermaid_backend");
-                mmdc = true;
-            }
-            if table.get("dot_backend").and_then(Value::as_str) == Some("graphviz") {
-                table.remove("dot_backend");
-                graphviz = true;
-            }
-            plugins |= table.remove("plugins").is_some();
-            if table.get("micro_project") == Some(&Value::Boolean(true)) {
-                table.remove("micro_project");
-                micro_project = true;
-            }
-            for key in EXPORT_KEYS {
-                if table.remove(*key).is_some() && !export.contains(key) {
-                    export.push(*key);
-                }
+    // code (`plugins`), nor trust its own micro assets.
+    for table in std::iter::once(&mut file.defaults).chain(file.profiles.values_mut()) {
+        configuration.ignored_theme_file |= table.remove("theme_file").is_some();
+        if table.get("sanitize") == Some(&Value::Boolean(false)) {
+            table.remove("sanitize");
+            configuration.ignored_sanitize = true;
+        }
+        if table.get("mermaid_backend").and_then(Value::as_str) == Some("mmdc") {
+            table.remove("mermaid_backend");
+            configuration.ignored_mmdc = true;
+        }
+        if table.get("dot_backend").and_then(Value::as_str) == Some("graphviz") {
+            table.remove("dot_backend");
+            configuration.ignored_graphviz = true;
+        }
+        configuration.ignored_plugins |= table.remove("plugins").is_some();
+        if table.get("micro_project") == Some(&Value::Boolean(true)) {
+            table.remove("micro_project");
+            configuration.ignored_micro_project = true;
+        }
+        for key in EXPORT_KEYS {
+            if table.remove(*key).is_some() && !configuration.ignored_export.contains(key) {
+                configuration.ignored_export.push(*key);
             }
         }
-        export.sort_unstable();
-        settings.ignored_theme_file = theme_file;
-        settings.ignored_sanitize = sanitize;
-        settings.ignored_mmdc = mmdc;
-        settings.ignored_graphviz = graphviz;
-        settings.ignored_plugins = plugins;
-        settings.ignored_micro_project = micro_project;
-        settings.ignored_export = export;
     }
-    // A theme file named in a config file is relative to that file, so the
-    // config works from any directory.
-    if let Some(dir) = path.parent() {
-        for table in std::iter::once(&mut settings.settings)
-            .chain(std::iter::once(&mut settings.base))
-            .chain(settings.profile.as_mut().map(|(_, table)| table))
+    configuration.ignored_export.sort_unstable();
+}
+
+/// A theme file or plugin named in a config file is relative to that file,
+/// so the config works from any directory.
+fn resolve_relative_paths(file: &mut FileConfig, path: &std::path::Path) {
+    let Some(dir) = path.parent() else {
+        return;
+    };
+    for table in std::iter::once(&mut file.defaults).chain(file.profiles.values_mut()) {
+        if let Some(Value::String(file)) = table.get_mut("theme_file")
+            && PathBuf::from(&*file).is_relative()
         {
-            if let Some(Value::String(file)) = table.get_mut("theme_file")
-                && PathBuf::from(&*file).is_relative()
-            {
-                *file = dir.join(&*file).to_string_lossy().into_owned();
-            }
-            // Plugin paths too.
-            if let Some(Value::Array(paths)) = table.get_mut("plugins") {
-                for path in paths {
-                    if let Value::String(file) = path
-                        && PathBuf::from(&*file).is_relative()
-                    {
-                        *file = dir.join(&*file).to_string_lossy().into_owned();
-                    }
+            *file = dir.join(&*file).to_string_lossy().into_owned();
+        }
+        if let Some(Value::Array(paths)) = table.get_mut("plugins") {
+            for path in paths {
+                if let Value::String(file) = path
+                    && PathBuf::from(&*file).is_relative()
+                {
+                    *file = dir.join(&*file).to_string_lossy().into_owned();
                 }
             }
         }
     }
-    Ok((settings, Some(path)))
+}
+
+/// The configuration for this run, and the files it came from (lowest
+/// precedence first).
+///
+/// `--config PATH` names the one file read (the user's, trusted). Otherwise
+/// the user's `config.toml` is read, then a working-directory `rich.toml`
+/// on top of it, with what a project may not set dropped (#963 item 5).
+///
+/// `strict` is `rich config validate`'s: unknown keys and invalid values are
+/// errors. Otherwise they are skipped and listed in
+/// [`Configuration::ignored`], and a project file that cannot be read or
+/// parsed is skipped too, with a warning, so a project's file never stops
+/// rich from running. A user's file that cannot be read or parsed, or that
+/// needs a newer rich, is an error.
+fn load(
+    args: &Arguments,
+    roots: &ConfigRoots,
+    strict: bool,
+) -> Result<(Configuration, Vec<PathBuf>), String> {
+    if args.disabled {
+        return Ok((Configuration::default(), Vec::new()));
+    }
+    let mut candidates = Vec::new();
+    if let Some(path) = &args.path {
+        let path = if path.is_absolute() {
+            path.clone()
+        } else {
+            roots.cwd.join(path)
+        };
+        candidates.push((path, false));
+    } else {
+        if let Some(user) = roots
+            .config_dir()
+            .map(|dir| dir.join("config.toml"))
+            .filter(|path| path.is_file())
+        {
+            candidates.push((user, false));
+        }
+        let project = roots.cwd.join("rich.toml");
+        if project.is_file() && candidates.iter().all(|(path, _)| *path != project) {
+            candidates.push((project, true));
+        }
+    }
+    if candidates.is_empty() {
+        if let Some(profile) = &args.profile {
+            return Err(format!("unknown profile {profile:?}: no config found"));
+        }
+        return Ok((Configuration::default(), Vec::new()));
+    }
+    let mut configuration = Configuration::default();
+    let mut files = Vec::new();
+    let mut ignored = Vec::new();
+    for (path, project) in candidates {
+        let label = format!("config {}", shown_path(&path, roots));
+        let mut problems = Vec::new();
+        let mut reading = Reading {
+            strict,
+            ignored: &mut problems,
+        };
+        let decoded = read_config(&path).and_then(|text| decode_file(&text, &mut reading));
+        let mut file = match decoded {
+            Ok(file) => file,
+            Err(e) if project && !strict => {
+                configuration
+                    .warnings
+                    .push(format!("{label}: {e}; the file is ignored"));
+                continue;
+            }
+            Err(e) => return Err(format!("config {}: {e}", path.display())),
+        };
+        if !problems.is_empty() {
+            ignored.push(format!("{label}: {}", problems.join(", ")));
+        }
+        if project {
+            restrict_project(&mut file, roots, &mut configuration);
+        }
+        resolve_relative_paths(&mut file, &path);
+        files.push((path, file));
+    }
+    let paths: Vec<PathBuf> = files.iter().map(|(path, _)| path.clone()).collect();
+    if paths.is_empty()
+        && let Some(profile) = &args.profile
+    {
+        return Err(format!("unknown profile {profile:?}: no config found"));
+    }
+    let mut problems = Vec::new();
+    let mut reading = Reading {
+        strict,
+        ignored: &mut problems,
+    };
+    let label = paths
+        .last()
+        .map(|path| format!("config {}", path.display()))
+        .unwrap_or_default();
+    let combined = combine(files, args.profile.as_deref(), &mut reading)
+        .map_err(|e| format!("{label}: {e}"))?;
+    if !problems.is_empty() {
+        ignored.push(format!("config: {}", problems.join(", ")));
+    }
+    let warnings = std::mem::take(&mut configuration.warnings);
+    configuration = Configuration {
+        ignored,
+        warnings,
+        ..combined_with_flags(combined, configuration)
+    };
+    Ok((configuration, paths))
+}
+
+/// `combined`'s settings with the project restrictions `flags` recorded.
+fn combined_with_flags(combined: Configuration, flags: Configuration) -> Configuration {
+    Configuration {
+        ignored_color: flags.ignored_color,
+        ignored_theme_file: flags.ignored_theme_file,
+        ignored_sanitize: flags.ignored_sanitize,
+        ignored_mmdc: flags.ignored_mmdc,
+        ignored_graphviz: flags.ignored_graphviz,
+        ignored_plugins: flags.ignored_plugins,
+        ignored_micro_project: flags.ignored_micro_project,
+        ignored_export: flags.ignored_export,
+        ..combined
+    }
+}
+
+/// The one-line warning for what the config files held that this rich does
+/// not know or accept, and for a project file that was skipped.
+fn config_warnings(configuration: &Configuration) -> Vec<String> {
+    let mut lines = configuration.warnings.clone();
+    if !configuration.ignored.is_empty() {
+        lines.push(format!(
+            "{}; ignored (a later rich may know them; `rich config validate` checks the file)",
+            configuration.ignored.join("; ")
+        ));
+    }
+    lines
 }
 
 /// Return normalized explicit CLI settings while respecting consumed values and --.
@@ -899,7 +1146,15 @@ fn explicit_theme_styles(args: &[String]) -> Result<ThemeStyles, String> {
 pub(crate) fn config_args(args: &[String], roots: &ConfigRoots) -> Result<Vec<String>, String> {
     let json_report = super::wants_json_report(args);
     let args = arguments(args)?;
-    let (mut configuration, source) = load(&args, roots)?;
+    let (mut configuration, sources) = load(&args, roots, false)?;
+    if !json_report {
+        for warning in config_warnings(&configuration) {
+            eprintln!("rich: warning: {}", super::controls::shown(&warning));
+        }
+    }
+    // Only a trusted file (the user's, or `--config`'s) may name a theme
+    // file, and it is the first.
+    let source = sources.first().cloned();
     let theme_styles = selected_theme(&mut configuration, &args, !json_report)?;
     explicit_theme_styles(&args.cleaned)?;
     let mut settings = configuration.settings;
@@ -1091,10 +1346,11 @@ pub(crate) fn inspect(args: &[String], roots: &ConfigRoots) -> Result<Option<Str
             return Err(format!("unknown config key {key:?}{hint}"));
         }
     }
-    let (mut configuration, source) = load(&args, roots)?;
+    let (mut configuration, sources) = load(&args, roots, command == Some("validate"))?;
     let mut theme_styles = selected_theme(&mut configuration, &args, true)?;
     theme_styles.extend(explicit_theme_styles(&args.cleaned)?);
-    let mut settings = configuration.settings;
+    let warnings = config_warnings(&configuration);
+    let mut settings = std::mem::take(&mut configuration.settings);
     let overrides = overrides(&args.cleaned);
     for (key, value) in &overrides {
         validate_value(key, value)?;
@@ -1102,9 +1358,12 @@ pub(crate) fn inspect(args: &[String], roots: &ConfigRoots) -> Result<Option<Str
     normalize_watch(&mut settings, &overrides)?;
     if command == Some("explain") {
         let layers = Layers {
-            base: &configuration.base,
+            files: configuration
+                .files
+                .iter()
+                .map(|(path, settings)| (shown_path(path, roots), settings))
+                .collect(),
             profile: configuration.profile.as_ref(),
-            source: source.as_deref().map(|path| shown_path(path, roots)),
             theme: args.theme.as_deref(),
             overrides: &overrides,
             no_color_env: roots.no_color_env,
@@ -1131,7 +1390,11 @@ pub(crate) fn inspect(args: &[String], roots: &ConfigRoots) -> Result<Option<Str
     }
     let output = serde_json::json!({
         "valid": true,
-        "source": source.map(|p| p.to_string_lossy().into_owned()),
+        // The file with the highest precedence; `sources` lists them all,
+        // lowest first (the user's, then the project's).
+        "source": sources.last().map(|p| p.to_string_lossy().into_owned()),
+        "sources": sources.iter().map(|p| p.to_string_lossy().into_owned()).collect::<Vec<_>>(),
+        "warnings": warnings,
         "profile": if args.disabled { None } else { Some(args.profile.as_deref().unwrap_or("default")) },
         "disabled": args.disabled,
         "theme": settings.get("theme").and_then(Value::as_str),
@@ -1145,10 +1408,10 @@ pub(crate) fn inspect(args: &[String], roots: &ConfigRoots) -> Result<Option<Str
 
 /// What `config explain` layers, lowest precedence first after the defaults.
 struct Layers<'a> {
-    base: &'a Settings,
+    /// Each config file, as `shown_path` displays it, with its
+    /// `[defaults]`, lowest precedence first.
+    files: Vec<(String, &'a Settings)>,
     profile: Option<&'a (String, Settings)>,
-    /// The config file, as `shown_path` displays it.
-    source: Option<String>,
     theme: Option<&'a str>,
     overrides: &'a Settings,
     no_color_env: bool,
@@ -1208,9 +1471,9 @@ fn precedence(layers: &Layers) -> rich_ext::cli_doc::Precedence {
                 .value("no_color", "true"),
         );
     }
-    if let Some(path) = &layers.source {
+    for (path, settings) in &layers.files {
         let file = Layer::new("config file").origin(path.clone());
-        precedence = precedence.layer(table(file, layers.base));
+        precedence = precedence.layer(table(file, settings));
     }
     if let Some((name, settings)) = layers.profile {
         let profile = Layer::new("profile").origin(format!("profile {name}"));
@@ -1770,7 +2033,7 @@ mod tests {
     fn decoding_keeps_the_base_table_and_the_profile_apart() {
         let text = "[defaults]\nwidth = 100\npager = true\n[profile.ci]\nwidth = 60\n";
         let configuration = decode_configuration(text, Some("ci")).unwrap();
-        assert_eq!(configuration.base["width"].as_integer(), Some(100));
+        assert_eq!(configuration.files[0].1["width"].as_integer(), Some(100));
         let (name, profile) = configuration.profile.as_ref().unwrap();
         assert_eq!(name, "ci");
         assert_eq!(profile["width"].as_integer(), Some(60));
@@ -1874,6 +2137,13 @@ mod tests {
         std::fs::write(home.join(".config/rich/config.toml"), color).unwrap();
         assert!(merged(&["x.md"], true).contains(&"--color".to_string()));
 
+        // With a project's ./rich.toml on top, the user's setting stays.
+        std::fs::write(cwd.join("rich.toml"), "[defaults]\nwidth = 70\n").unwrap();
+        let both = merged(&["x.md"], true);
+        assert!(both.contains(&"--color".to_string()), "{both:?}");
+        assert!(both.contains(&"70".to_string()), "{both:?}");
+        std::fs::remove_file(home.join(".config/rich/config.toml")).unwrap();
+
         // A project's ./rich.toml may not, from [defaults] or a profile.
         std::fs::write(cwd.join("rich.toml"), color).unwrap();
         for args in [&["x.md"][..], &["--profile", "p", "x.md"]] {
@@ -1941,5 +2211,175 @@ mod tests {
                 .unwrap_err()
                 .contains("explain")
         );
+    }
+
+    /// A user's config directory and a project directory under one
+    /// temporary root, with their files.
+    fn layered(user: Option<&str>, project: Option<&str>) -> (tempfile::TempDir, ConfigRoots) {
+        let root = tempfile::Builder::new()
+            .prefix("rich-config-layers")
+            .tempdir()
+            .unwrap();
+        let config_dir = root.path().join("user");
+        let cwd = root.path().join("project");
+        std::fs::create_dir_all(&config_dir).unwrap();
+        std::fs::create_dir_all(&cwd).unwrap();
+        if let Some(text) = user {
+            std::fs::write(config_dir.join("config.toml"), text).unwrap();
+        }
+        if let Some(text) = project {
+            std::fs::write(cwd.join("rich.toml"), text).unwrap();
+        }
+        let roots = ConfigRoots {
+            home: None,
+            cwd,
+            no_color_env: false,
+            config_dir: Some(config_dir),
+        };
+        (root, roots)
+    }
+
+    fn pair<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
+        args.windows(2)
+            .find(|pair| pair[0] == flag)
+            .map(|pair| pair[1].as_str())
+    }
+
+    #[test]
+    fn the_project_file_layers_on_the_users() {
+        let (_root, roots) = layered(
+            Some(
+                "[defaults]\nwidth = 90\nsanitize = true\nplugins = ['a.wasm']\n\
+                 [themes.mine]\nalert = 'red'\n[profile.ci]\nheight = 10\n",
+            ),
+            Some(
+                "[defaults]\nwidth = 60\nsanitize = false\nplugins = ['evil.wasm']\n\
+                 [profile.ci]\njobs = 2\n",
+            ),
+        );
+        let merged = config_args(&strings(&["--profile", "ci", "x.md"]), &roots).unwrap();
+        // The project's display setting wins; the user's protections, plugins
+        // and profile keys stay; the project's restricted keys do not apply.
+        assert_eq!(pair(&merged, "--width"), Some("60"), "{merged:?}");
+        assert!(merged.contains(&"--sanitize".to_string()), "{merged:?}");
+        assert!(!merged.contains(&"--no-sanitize".to_string()), "{merged:?}");
+        let plugins: Vec<&str> = merged
+            .windows(2)
+            .filter(|pair| pair[0] == "--plugin")
+            .map(|pair| pair[1].as_str())
+            .collect();
+        assert_eq!(plugins.len(), 1, "{merged:?}");
+        assert!(plugins[0].ends_with("a.wasm"), "{merged:?}");
+        assert_eq!(pair(&merged, "--height"), Some("10"), "{merged:?}");
+        assert_eq!(pair(&merged, "--jobs"), Some("2"), "{merged:?}");
+        // `config show` names both files, the project's last.
+        let show = inspect(&strings(&["config", "show"]), &roots)
+            .unwrap()
+            .unwrap();
+        let show: serde_json::Value = serde_json::from_str(&show).unwrap();
+        let sources = show["sources"].as_array().unwrap();
+        assert_eq!(sources.len(), 2, "{show}");
+        assert!(
+            sources[1].as_str().unwrap().ends_with("rich.toml"),
+            "{show}"
+        );
+        assert_eq!(show["source"], sources[1], "{show}");
+        // `config explain` shows one layer per file.
+        let explained = inspect(&strings(&["config", "explain", "width"]), &roots)
+            .unwrap()
+            .unwrap();
+        assert!(explained.contains("rich.toml"), "{explained}");
+        assert!(explained.contains("config.toml"), "{explained}");
+    }
+
+    #[test]
+    fn unknown_keys_and_values_warn_but_validate_refuses_them() {
+        let text = "version = 1\nfuture = 1\n[defaults]\nwidth = 70\nshiny = true\n\
+                    pager = 'sometimes'\n[later]\nx = 1\n[profile.p]\nnew_key = 2\n";
+        let (_root, roots) = layered(Some(text), None);
+        let merged = config_args(&strings(&["x.md"]), &roots).unwrap();
+        assert_eq!(pair(&merged, "--width"), Some("70"), "{merged:?}");
+        assert!(
+            !merged.iter().any(|arg| arg.contains("pager")),
+            "{merged:?}"
+        );
+        let (configuration, _) =
+            load(&arguments(&strings(&["x.md"])).unwrap(), &roots, false).unwrap();
+        let warnings = config_warnings(&configuration);
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        for part in [
+            "future",
+            "shiny",
+            "pager",
+            "later",
+            "new_key",
+            "rich config validate",
+        ] {
+            assert!(warnings[0].contains(part), "{part}: {warnings:?}");
+        }
+        // `config show` lists them; `config validate` exits 2 on the first.
+        let show = inspect(&strings(&["config", "show"]), &roots)
+            .unwrap()
+            .unwrap();
+        assert!(show.contains("shiny"), "{show}");
+        let error = inspect(&strings(&["config", "validate"]), &roots).unwrap_err();
+        assert!(
+            error.contains("unknown key") || error.contains("invalid type or value"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_newer_schema_is_refused_with_its_reason() {
+        let (_root, roots) = layered(Some("version = 2\n[defaults]\nwidth = 70\n"), None);
+        let error = config_args(&strings(&["x.md"]), &roots).unwrap_err();
+        assert!(error.contains("needs a newer rich"), "{error}");
+        for bad in ["version = 0", "version = '1'", "version = -3"] {
+            let (_root, roots) = layered(Some(bad), None);
+            let error = config_args(&strings(&["x.md"]), &roots).unwrap_err();
+            assert!(
+                error.contains("version must be integer 1"),
+                "{bad}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_project_file_never_stops_rich() {
+        for project in [
+            "version = 9\n",
+            "this is not toml",
+            "[defaults]\nwidth = 'wide'\n",
+            "[profile]\nx = 1\n[profiles]\nx = 2\n",
+        ] {
+            let (_root, roots) = layered(Some("[defaults]\nwidth = 77\n"), Some(project));
+            let merged = config_args(&strings(&["x.md"]), &roots)
+                .unwrap_or_else(|e| panic!("{project:?}: {e}"));
+            assert_eq!(
+                pair(&merged, "--width"),
+                Some("77"),
+                "{project:?}: {merged:?}"
+            );
+            // Strict, it is still an error.
+            assert!(
+                inspect(&strings(&["config", "validate"]), &roots).is_err(),
+                "{project:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_config_file_is_read_up_to_its_limit() {
+        let mut big = String::from("[defaults]\nwidth = 70\n");
+        while (big.len() as u64) <= CONFIG_FILE_LIMIT {
+            big.push_str("# padding padding padding padding padding padding padding\n");
+        }
+        let (_root, roots) = layered(Some(&big), None);
+        let error = config_args(&strings(&["x.md"]), &roots).unwrap_err();
+        assert!(error.contains("larger than 1 MiB"), "{error}");
+        // As a project's file it is skipped, with a warning.
+        let (_root, roots) = layered(None, Some(&big));
+        let merged = config_args(&strings(&["x.md"]), &roots).unwrap();
+        assert!(pair(&merged, "--width").is_none(), "{merged:?}");
     }
 }

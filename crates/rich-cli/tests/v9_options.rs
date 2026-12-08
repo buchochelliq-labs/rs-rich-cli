@@ -72,7 +72,7 @@ fn image_processing_emits_indexed_color_and_default_output_is_unchanged() {
         Command::new(env!("CARGO_BIN_EXE_rich"))
             .env_remove("NO_COLOR")
             .env("RICH_SIXEL", "0")
-            .env("RS_RICH_BATCH_TERMINAL", "1")
+            .env("RS_RICH_INTERNAL_BATCH_TERMINAL", "1")
             .env("TERM", "xterm-256color")
             .env("COLORTERM", "truecolor")
             .args(["--no-config", "image"])

@@ -33,7 +33,7 @@ on passes `cargo clippy --all-targets --all-features -- -D warnings`
 | `rs-rich-plugin-api` | 58 | 58 | 0 | `warn` |
 | `rs-rich-macros` | 0 | 0 | 0 | `warn` |
 | `rs-rich-ext` | 746 | 1,153 | 1,153 | not yet |
-| `rs-rich-cli` | 0 | 0 | 0 | `warn` (its library's public items are `run` and `run_embedded`) |
+| `rs-rich-cli` | 0 | 0 | 0 | `deny` since 0.1.0 (#963); no supported Rust API: `run` and `run_embedded` are the hidden `__private`'s |
 | `rs-rich-marketplace` | 103 | 103 | 0 | `warn` |
 | `rs-rich-art` | 5 | 63 | 0 | `warn` |
 | `rs-rich-micro` | 100 | 100 | 0 | `warn` |
@@ -339,7 +339,18 @@ DIVERGENCES §55.
 
 #### rs-rich-cli
 
-No foreign type.
+No foreign type. **Decided (2026-12-06, #963 items 1 and 20):** rs-rich-cli
+has no supported Rust API. Its contract is the `rich` command line (#964),
+its files (`docs/formats/rich-config.md`,
+`docs/formats/rich-marketplace-state.md`) and its environment table
+(`cli_spec::ENVIRONMENT`). `run` and `run_embedded` are
+`rich_cli::__private::{run, run_embedded}`, hidden and outside SemVer, for
+the `rich` binary and rs-rich-py (released from the same commit); the public
+API snapshot is empty. No public type, so no `non_exhaustive`, auto-trait
+or sealed-trait items apply. Its Cargo features are the promise instead:
+one table (README, `docs/cli.md#features`), `rich doctor`'s list checked
+against `Cargo.toml`, `json-escape-safe` removed (item 4), `mmdc` no longer
+changing the default backend (item 3).
 
 #### rs-rich-marketplace
 

@@ -737,7 +737,7 @@ fn mode_options() -> Vec<ArgSpec> {
             MODE_OPTIONS,
             "How Mermaid diagrams (`rich mermaid`, ```mermaid fences in Markdown) are drawn: text \
              draws flowcharts, sequence and ER diagrams as text, mmdc uses Mermaid's own CLI (a build with the mmdc \
-             feature; `rich mermaid` tries it first there), off leaves fences as code",
+             feature; text stays the default there), off leaves fences as code",
         )
         .choices(["text", "mmdc", "off"])
         .config_key("mermaid_backend"),
@@ -2024,18 +2024,7 @@ pub(crate) fn spec() -> CommandSpec {
                  [--no-color]",
             ),
     )
-    .section(
-        "Environment",
-        "- NO_COLOR: any non-empty value disables colour\n\
-         - COLUMNS: console width (default 80 when unavailable)\n\
-         - MANPAGER, PAGER: pager command; fallback is less (Unix), more.com (Windows)\n\
-         - FORCE_COLOR: not supported; redirected stdout stays plain\n\
-         - RICH_GRAPHICS: sixel forces Sixel on; none (or kitty, iterm) rules it out\n\
-         - RICH_SIXEL: 0/1 overrides Sixel detection when RICH_GRAPHICS is unset\n\
-         - RICH_MICRO: kitty, iterm, sixel, blocks or text: how micro assets are drawn on a \
-         terminal (never off one)\n\
-         - RICH_CELL_PIXELS: WxH, the cell size in pixels micro assets are fitted to",
-    )
+    .section("Environment", environment_section())
     .section(
         "",
         "With no RESOURCE and no mode flag, a capability demo is shown. Layout, style, \
@@ -2055,6 +2044,280 @@ pub(crate) fn spec() -> CommandSpec {
     )
 }
 
+/// Where a command or option comes from (#963 item 16): what mirrors
+/// rich-cli 1.8.1 and what is this port's own, the boundary
+/// `docs/PORTING.md`'s CLI section writes down. Shown beside #964's
+/// stable/experimental mark when that lands; until then only its test reads
+/// it.
+#[cfg_attr(not(test), allow(dead_code))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Origin {
+    /// One of rich-cli 1.8.1's options (its meaning may differ, as
+    /// DIVERGENCES records).
+    Upstream,
+    /// This port's own.
+    Ours,
+}
+
+/// rich-cli 1.8.1's options, by long name: its `--help`, read from its
+/// `rich_cli/__main__.py`. rich-cli has no subcommands.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) const UPSTREAM_OPTIONS: &[&str] = &[
+    "print",
+    "rule",
+    "json",
+    "markdown",
+    "rst",
+    "csv",
+    "ipynb",
+    "syntax",
+    "inspect",
+    "head",
+    "tail",
+    "emoji",
+    "left",
+    "right",
+    "center",
+    "text-left",
+    "text-right",
+    "text-center",
+    "text-full",
+    "soft",
+    "expand",
+    "width",
+    "max-width",
+    "style",
+    "rule-style",
+    "rule-char",
+    "padding",
+    "panel",
+    "panel-style",
+    "theme",
+    "line-numbers",
+    "guides",
+    "lexer",
+    "hyperlinks",
+    "no-wrap",
+    "title",
+    "caption",
+    "force-terminal",
+    "export-html",
+    "export-svg",
+    "pager",
+    "version",
+];
+
+/// Where the root option with long name `long` comes from.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn option_origin(long: &str) -> Origin {
+    if UPSTREAM_OPTIONS.contains(&long) {
+        Origin::Upstream
+    } else {
+        Origin::Ours
+    }
+}
+
+/// Where a subcommand comes from: rich-cli 1.8.1 has none, so every one is
+/// this port's (the render-mode words are aliases of upstream's flags).
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn command_origin(_name: &str) -> Origin {
+    Origin::Ours
+}
+
+/// How long an environment variable's name, meaning and accepted values
+/// hold (#963 item 6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum EnvStatus {
+    /// Held for every 1.x: values may be added, none removed or changed.
+    Promised,
+    /// Reaches a 0.x crate, so it may change in a minor. No variable does
+    /// today.
+    #[allow(dead_code)]
+    Experimental,
+    /// The binary's own plumbing, under the reserved `RS_RICH_INTERNAL_`
+    /// prefix: it may change in any release.
+    Internal,
+}
+
+/// One row of the environment table: the variables (read together), how
+/// long they hold, and what they do.
+#[derive(Debug)]
+pub(crate) struct EnvVar {
+    pub names: &'static [&'static str],
+    pub status: EnvStatus,
+    pub meaning: &'static str,
+}
+
+const fn env(names: &'static [&'static str], meaning: &'static str) -> EnvVar {
+    EnvVar {
+        names,
+        status: EnvStatus::Promised,
+        meaning,
+    }
+}
+
+/// Every environment variable the `rich` binary honours, its own and the
+/// libraries' it calls, in the order `--help` lists them. A test scans the
+/// crate's source for every variable it reads and finds each one here.
+pub(crate) const ENVIRONMENT: &[EnvVar] = &[
+    env(&["NO_COLOR"], "any non-empty value disables colour"),
+    env(&["COLUMNS"], "console width (default 80 when unavailable)"),
+    env(&["LINES"], "console height (default 25 when unavailable)"),
+    env(
+        &["MANPAGER", "PAGER"],
+        "pager command; fallback is less (Unix), more.com (Windows)",
+    ),
+    env(
+        &["FORCE_COLOR"],
+        "not supported; redirected stdout stays plain",
+    ),
+    env(
+        &[
+            "RICH_WIDTH",
+            "RICH_HEIGHT",
+            "RICH_COLOR",
+            "RICH_UNICODE",
+            "RICH_HYPERLINKS",
+        ],
+        "not read: rs-rich-ext's detector honours them for library users, but rich's own \
+         consoles do not, and rich doctor leaves them out",
+    ),
+    env(
+        &["TERM"],
+        "names the terminal in Sixel messages and rich doctor",
+    ),
+    env(
+        &["TMUX", "STY"],
+        "inside tmux or screen, Kitty and iTerm2 images warn that the multiplexer may drop \
+         them",
+    ),
+    env(
+        &["RICH_GRAPHICS"],
+        "sixel forces Sixel on; none (or kitty, iterm) rules it out",
+    ),
+    env(
+        &["RICH_SIXEL"],
+        "0/1 overrides Sixel detection when RICH_GRAPHICS is unset",
+    ),
+    env(
+        &["RICH_KITTY_ANIMATION", "RICH_KITTY_PLACEHOLDERS"],
+        "0/1: Kitty animation frames and Unicode placeholders, over detection",
+    ),
+    env(
+        &["RICH_MICRO"],
+        "kitty, iterm, sixel, blocks or text: how micro assets are drawn on a terminal \
+         (never off one)",
+    ),
+    env(
+        &["RICH_CELL_PIXELS"],
+        "WxH, the cell size in pixels micro assets are fitted to",
+    ),
+    env(
+        &["RICH_A11Y"],
+        "a comma list (screen-reader, reduced-motion, no-animation, high-contrast, compact, \
+         monochrome, ascii-symbols, word-symbols) the interactive commands, spin, banner and \
+         rich shell follow",
+    ),
+    env(
+        &["RICH_ANIMATION"],
+        "0 stops spinners and animations (spin, banner, the interactive commands)",
+    ),
+    env(
+        &["RICH_SYNC_OUTPUT", "RICH_PIXEL_MOUSE"],
+        "0/1: synchronized output and pixel mouse reports for the interactive commands, \
+         over detection",
+    ),
+    env(
+        &["TZ", "TZDIR"],
+        "rich date's local zone (a POSIX rule, :name or a zone name) and zoneinfo directory",
+    ),
+    env(
+        &["HOME", "USERPROFILE"],
+        "the home directory: ~/.config/rich (config.toml, micro assets) and ~/.cache",
+    ),
+    env(
+        &["XDG_CONFIG_HOME"],
+        "when absolute, $XDG_CONFIG_HOME/rich replaces ~/.config/rich (announced once)",
+    ),
+    env(
+        &["XDG_DATA_HOME", "LOCALAPPDATA"],
+        "where rich plugin installs: $XDG_DATA_HOME/rich/plugins (absolute), \
+         %LOCALAPPDATA%\\rich\\plugins on Windows",
+    ),
+    env(
+        &["XDG_CACHE_HOME", "RICH_CACHE_DIR"],
+        "micro assets' disk cache: RICH_CACHE_DIR, else $XDG_CACHE_HOME/rich/micro \
+         (absolute), %LOCALAPPDATA% on Windows, ~/.cache/rich/micro",
+    ),
+    env(
+        &["XDG_STATE_HOME"],
+        "rich console's socket: under $XDG_STATE_HOME/intuituive (absolute), else \
+         ~/.local/state (Library/Application Support on macOS, %LOCALAPPDATA% on Windows)",
+    ),
+    env(
+        &["RICH_PLUGIN_DIR"],
+        "the plugin directory rich plugin installs to and loads from",
+    ),
+    env(
+        &["RICH_MARKETPLACE"],
+        "the plugin marketplace's index URL, for rich plugin",
+    ),
+    env(
+        &["RICH_MARKETPLACE_KEYS"],
+        "a file of trusted marketplace keys (a root other than the official one is \
+         announced on every run)",
+    ),
+    env(
+        &["SSL_CERT_FILE", "SSL_CERT_DIR"],
+        "on Linux, the system certificate store HTTPS (rich URL, rich plugin) trusts first",
+    ),
+    env(
+        &["RICH_SHELL_COMMAND"],
+        "rich shell status's command line, when --command is not given (its shell hooks \
+         set it)",
+    ),
+    env(
+        &["PWD"],
+        "rich shell link shows the working directory as the shell spells it",
+    ),
+    env(
+        &["FIGLET_FONTDIR"],
+        "another directory rich banner searches for fonts",
+    ),
+    env(
+        &["CARGO"],
+        "the cargo rich deps runs for cargo metadata (else cargo on PATH)",
+    ),
+    env(
+        &["RICH_RECORD_AUDIO"],
+        "set by rich record for the program a tape runs: where its audio is written",
+    ),
+    EnvVar {
+        names: &["RS_RICH_INTERNAL_BATCH_TERMINAL"],
+        status: EnvStatus::Internal,
+        meaning: "set by --batch for its workers: whether the parent's output is a terminal",
+    },
+];
+
+/// The `Environment` section of `rich --help` and the CLI reference: one
+/// line per row of [`ENVIRONMENT`].
+fn environment_section() -> String {
+    let mut lines = vec![
+        "Each variable's name, meaning and accepted values hold for every 1.x (values may be \
+         added) unless marked experimental or internal.\n"
+            .to_string(),
+    ];
+    for var in ENVIRONMENT {
+        let mark = match var.status {
+            EnvStatus::Promised => "",
+            EnvStatus::Experimental => " [experimental]",
+            EnvStatus::Internal => " [internal]",
+        };
+        lines.push(format!("- {}: {}{mark}", var.names.join(", "), var.meaning));
+    }
+    lines.join("\n")
+}
+
 /// The configuration reference: every source, lowest precedence first, and
 /// every key.
 pub(crate) fn config_reference() -> ConfigReference {
@@ -2062,7 +2325,12 @@ pub(crate) fn config_reference() -> ConfigReference {
         .description(
             "Settings are TOML: `version = 1`, a `[defaults]` table, optional \
              `[profile.NAME]` tables and `[themes.NAME]` style tables. `rich config explain` \
-             shows where each effective value comes from.",
+             shows where each effective value comes from.\n\n\
+             Compatibility: a file that rich 1.0 reads is read by every 1.x. Keys and values \
+             are only added. A key, table or value this rich does not know is ignored, with \
+             one warning per file and run, so a file written for a later 1.x still loads; \
+             `rich config validate` is strict and exits 2 on it. `version = 2` or higher is \
+             refused with \"needs a newer rich\". A file is read up to 1 MiB.",
         )
         .source("defaults", "", "Built-in defaults")
         .source(
@@ -2073,15 +2341,23 @@ pub(crate) fn config_reference() -> ConfigReference {
         )
         .source(
             "config file",
-            "./rich.toml, else ~/.config/rich/config.toml",
-            "The [defaults] table. Only the first file found is read; --config PATH reads \
-             that file instead and --no-config reads none",
+            "~/.config/rich/config.toml ($XDG_CONFIG_HOME/rich when set and absolute)",
+            "The user's [defaults] table. --config PATH reads that file instead of both \
+             files, and --no-config reads none",
+        )
+        .source(
+            "config file",
+            "./rich.toml",
+            "A project's [defaults] table, on top of the user's. It may not name files to \
+             read or write, load plugins, turn sanitizing off, start mmdc or Graphviz, trust \
+             project micro assets, or undo NO_COLOR: those keys are ignored with a warning, \
+             and the user's stay. A project file that cannot be read is ignored with a warning",
         )
         .source(
             "profile",
             "[profile.NAME]",
-            "The profile selected with --profile (default: default) overrides the [defaults] \
-             table",
+            "The profile selected with --profile (default: default), its tables from both files \
+             (the project's on top), overrides the [defaults] tables",
         )
         .source(
             "command line",
@@ -2476,6 +2752,108 @@ mod tests {
             "a capability demo is shown",
         ] {
             assert!(flat.contains(phrase), "missing {phrase:?}:\n{out}");
+        }
+    }
+
+    /// Every variable the crate's source reads (`var("NAME")`,
+    /// `var_os("NAME")`, `var(&env, "NAME")`), by a scan of `src/`.
+    fn variables_read() -> std::collections::BTreeSet<String> {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut names = std::collections::BTreeSet::new();
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_none_or(|ext| ext != "rs") {
+                continue;
+            }
+            let source = std::fs::read_to_string(&path).unwrap();
+            for call in ["var(", "var_os("] {
+                for (at, _) in source.match_indices(call) {
+                    let line_start = source[..at].rfind('\n').map_or(0, |i| i + 1);
+                    if source[line_start..at].trim_start().starts_with("//") {
+                        continue;
+                    }
+                    let before = source[..at].chars().next_back();
+                    if before.is_some_and(|c| c.is_alphanumeric() || c == '_') {
+                        continue;
+                    }
+                    let mut rest = &source[at + call.len()..];
+                    // `Environment::var(&env, "NAME")`.
+                    if let Some(after) = rest.strip_prefix('&')
+                        && let Some((_, tail)) = after.split_once(", ")
+                    {
+                        rest = tail;
+                    }
+                    let Some(rest) = rest.strip_prefix('"') else {
+                        continue;
+                    };
+                    let name: String = rest
+                        .chars()
+                        .take_while(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == '_')
+                        .collect();
+                    if !name.is_empty() && rest[name.len()..].starts_with('"') {
+                        names.insert(name);
+                    }
+                }
+            }
+        }
+        names
+    }
+
+    #[test]
+    fn every_variable_read_is_in_the_environment_table() {
+        let listed: std::collections::BTreeSet<&str> = super::ENVIRONMENT
+            .iter()
+            .flat_map(|var| var.names.iter().copied())
+            .collect();
+        let read = variables_read();
+        // The scan finds the common ones, so it is looking.
+        for name in ["NO_COLOR", "HOME", "XDG_CONFIG_HOME", "CARGO"] {
+            assert!(read.contains(name), "{name} not found by the scan");
+        }
+        let missing: Vec<&String> = read
+            .iter()
+            .filter(|name| !listed.contains(name.as_str()))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "not in cli_spec::ENVIRONMENT: {missing:?}"
+        );
+        // Internal ones carry the reserved prefix, and only they do.
+        for var in super::ENVIRONMENT {
+            for name in var.names {
+                assert_eq!(
+                    name.starts_with("RS_RICH_INTERNAL_"),
+                    var.status == super::EnvStatus::Internal,
+                    "{name}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_upstream_option_is_one_of_ours_marked_upstream() {
+        let spec = super::spec();
+        let longs: Vec<String> = super::root_args()
+            .into_iter()
+            .filter_map(|arg| arg.long)
+            .collect();
+        // rich-cli 1.8.1's 41 options and `--version` (its `--help` aside).
+        assert_eq!(super::UPSTREAM_OPTIONS.len(), 42);
+        for name in super::UPSTREAM_OPTIONS {
+            assert!(
+                longs.iter().any(|long| long == name) || *name == "version",
+                "rich-cli's --{name} is not a root option"
+            );
+            assert_eq!(super::option_origin(name), super::Origin::Upstream);
+        }
+        let ours = longs
+            .iter()
+            .filter(|long| super::option_origin(long) == super::Origin::Ours)
+            .count();
+        assert!(ours > 50, "{ours} options of our own");
+        assert_eq!(super::option_origin("batch"), super::Origin::Ours);
+        for command in &spec.subcommands {
+            assert_eq!(super::command_origin(&command.name), super::Origin::Ours);
         }
     }
 }

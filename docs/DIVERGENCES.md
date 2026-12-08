@@ -1072,10 +1072,9 @@ behind rs-rich-ext's off-by-default `json-escape-safe` feature (it was
 rs-rich's own feature, and `Json::escape_safe`, until 0.1.0; #949 moved it
 out, built on `Json`'s public API with no new core hook). rs-rich's `Json`
 always keeps Python rich 15.0.0 folding and cropping, including boundaries
-inside escapes. rs-rich-cli's off-by-default `json-escape-safe` feature
-forwards to rs-rich-ext's, and then wraps `rich -j` documents in
-`EscapeSafeJson`: `cargo build -p rs-rich-cli --features json-escape-safe`.
-Library callers opt in by wrapping a document:
+inside escapes. rs-rich-cli had a `json-escape-safe` feature that wrapped
+`rich -j` documents in `EscapeSafeJson`; 0.1.0 removed it (#963 item 4), so
+every `rich` binary prints `--json` alike. Library callers opt in by wrapping a document:
 `EscapeSafeJson::new(Json::new(input)?)`.
 
 Opted-in rendering groups short escapes and `\uXXXX` when they fit the available

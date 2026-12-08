@@ -1844,3 +1844,21 @@ version = "0.1.0"
 lint = "pub_module_level_const_missing"
 items = ["*"]
 why = "#962 items 1 and 17: CANCEL_GRACE, KNOWN_AGENTS, MAX_SESSIONS and PTY_SIZE are crate-private; the bounds are the crate docs' Limits, not constants of the API"
+
+# rs-rich-cli 0.1.0: the API review (#963), the maintainer's decisions of
+# 2026-12-06, from cargo-semver-checks 0.51 against main (29d37e26). The
+# crate has no supported Rust API: its contract is the `rich` command line.
+
+[[break]]
+crate = "rs-rich-cli"
+version = "0.1.0"
+lint = "function_missing"
+items = ["function rich_cli::run", "function rich_cli::run_embedded"]
+why = "#963 items 1 and 20: rs-rich-cli has no supported Rust API; the two entry points are `rich_cli::__private::{run, run_embedded}`, hidden and outside SemVer, for the `rich` binary and rs-rich-py (released from the same commit)"
+
+[[break]]
+crate = "rs-rich-cli"
+version = "0.1.0"
+lint = "feature_missing"
+items = ["feature json-escape-safe in the package's Cargo.toml"]
+why = "#963 item 4: the only feature that changed what an existing flag prints; rs-rich-ext keeps `json-escape-safe` and `EscapeSafeJson` for library users, and every `rich` binary prints `--json` alike"

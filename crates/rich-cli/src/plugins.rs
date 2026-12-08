@@ -337,7 +337,7 @@ impl Entry {
         for (key, value) in rows {
             table.add_row(&[
                 &format!("[bold]{key}[/]"),
-                &rich::markup::escape(&rich_ext::sanitize::sanitize_terminal_controls(&value)),
+                &rich::markup::escape(&crate::controls::visible(&value)),
             ]);
         }
         let title = format!("[bold]{}[/]\n", rich::markup::escape(&self.id));
@@ -362,7 +362,7 @@ fn list(entries: &[&Entry], no_color: bool) -> String {
             entry.capabilities.join(", "),
         ]
         .iter()
-        .map(|cell| rich::markup::escape(&rich_ext::sanitize::sanitize_single_line(cell)))
+        .map(|cell| rich::markup::escape(&crate::controls::visible_line(cell)))
         .collect();
         let cells: Vec<&str> = cells.iter().map(String::as_str).collect();
         table.add_row(&cells);

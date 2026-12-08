@@ -1,0 +1,73 @@
+# rich's config.toml as rs-rich-cli 0.1 reads it: every key, in a form
+# every 1.x must load with no warning (docs/formats/rich-config.md).
+version = 1
+
+[defaults]
+mode = "markdown"
+theme = "night"
+width = 100
+height = 40
+jobs = 4
+pager = false
+auto_pager = true
+no_color = false
+sanitize = true
+progress = true
+batch = false
+batch_preserve_dirs = false
+batch_input_root = "docs"
+batch_name_template = "{stem}.html"
+continue_on_error = false
+overwrite = false
+collision = "suffix"
+watch = false
+watch_cache = false
+watch_poll = false
+watch_exit_on_error = false
+watch_interval = 2
+watch_debounce = 0.25
+export_html = "out.html"
+export_svg = "out.svg"
+panel = "rounded"
+padding = "1,2"
+image_rotate = 90
+image_flip_horizontal = false
+image_flip_vertical = false
+image_grayscale = false
+image_fit = "contain"
+image_anchor = "top-left"
+image_background = "#1e1e1e"
+image_color = "ansi256"
+image_dither = "floyd-steinberg"
+image_color_distance = "oklab"
+image_max_width = 80
+image_max_height = 30
+image_brightness = 1.1
+image_contrast = 0.9
+image_gamma = 1.0
+log_presentation = "rich"
+format = "auto"
+theme_file = "theme.ini"
+mermaid_backend = "text"
+dot_backend = "text"
+highlighter = "syntect"
+code_theme = "ansi_dark"
+plugins = ["plugins/shout.wasm"]
+micro_project = false
+
+[[defaults.rules]]
+column = "latency"
+op = ">"
+value = 500
+style = "bold red"
+
+[profile.ci]
+no_color = true
+pager = false
+
+[profiles.tables]
+width = 120
+
+[themes.night]
+notice = "bold cyan"
+warning = "yellow"

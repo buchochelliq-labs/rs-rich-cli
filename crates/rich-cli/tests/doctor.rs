@@ -257,3 +257,31 @@ fn doctor_reports_the_micro_asset_renderer() {
     let text = String::from_utf8(text.stdout).unwrap();
     assert!(text.contains("Micro assets: "), "{text}");
 }
+
+/// Doctor reports only what rendering reads: rich's consoles do not read
+/// the `RICH_WIDTH` family, so doctor does not show it as configured
+/// (#963 item 6).
+#[test]
+fn doctor_leaves_out_overrides_rendering_does_not_read() {
+    let output = Command::new(env!("CARGO_BIN_EXE_rich"))
+        .args(["doctor", "--no-config", "--report", "json"])
+        .env("RICH_WIDTH", "33")
+        .env("RICH_HEIGHT", "7")
+        .env("RICH_COLOR", "truecolor")
+        .env("RICH_UNICODE", "0")
+        .env("RICH_HYPERLINKS", "1")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    for name in [
+        "RICH_WIDTH",
+        "RICH_HEIGHT",
+        "RICH_COLOR",
+        "RICH_UNICODE",
+        "RICH_HYPERLINKS",
+    ] {
+        assert!(!text.contains(name), "{name} reported:\n{text}");
+    }
+    assert!(!text.contains("\"width\": 33"), "{text}");
+}

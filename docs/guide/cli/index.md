@@ -32,11 +32,10 @@ features can be turned off for a smaller, network-free binary:
 | `interact` | the interactive commands (`rich choose`, `filter`, `input`, `confirm`, `pager`, `write`, `file`, `color`, `asset`, `explore`, `date`) |
 
 `rich chart`, `rich dot`, `rich deps` and `rich schema` are in every build.
-`lumis`, `mmdc`, `arrow`, `dylib-plugins`, `syntax-cache`,
-`onig`, `json-escape-safe` and `serve` (`rich
-serve`, a program in a web browser) are off by default; the
-[crate README](https://github.com/buchochelliq-labs/rs-rich-cli/tree/main/crates/rich-cli#features)
-lists what each adds.
+`lumis`, `mmdc`, `avif`, `arrow`, `dylib-plugins`, `syntax-cache`,
+`onig` and `serve` (`rich serve`, a program in a web browser) are off by
+default; the [features table](../../cli.md#features) lists what each adds
+and pulls in.
 
 ```bash
 cargo install rs-rich-cli --no-default-features   # text only, no network
@@ -62,8 +61,9 @@ rich  [MODE]  RESOURCE  [decoration and export options]  [--config/--profile]
    `--width`, `--left/--center/--right`, `--panel`, `--padding`, `--title`,
    `--caption`, `--style`, and `--export-html` / `--export-svg` to also write the
    output to a file.
-4. **Configuration** — defaults from a `rich.toml` in the current directory or
-   `~/.config/rich/config.toml`, a named `--profile`, and named `--theme`s.
+4. **Configuration** — defaults from `~/.config/rich/config.toml`, with a
+   project's `rich.toml` in the current directory layered on top, a named
+   `--profile`, and named `--theme`s.
    Explicit flags always win.
 
 Rendered output goes to stdout and diagnostics to stderr, so pipes and

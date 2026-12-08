@@ -95,6 +95,32 @@ def requirement(name, version):
     return f"={version}" if name in EXACT else version
 
 
+# A requirement held to one minor of a 0.x crate: a caret (`0.1.0`, `^0.1`)
+# or an exact one (`=0.1.0`). Caret on 0.x never crosses a minor, so these
+# stay within one; `>=`, `<`, `*`, wildcards and lists could cross one.
+ONE_MINOR = re.compile(r"(\^|=)?0\.\d+(\.\d+)?(-[0-9A-Za-z.-]+)?")
+
+
+def wide_zero_requirements(root):
+    """The workspace requirements on our own 0.x crates that could reach
+    more than one minor (#963 item 18): a crate of the stable set that
+    depends on a 0.x crate must hold it to one minor, so the 0.x crate's
+    breaking minor cannot reach the stable crate's users unannounced."""
+    wide = []
+    for key, dependency in root["workspace"]["dependencies"].items():
+        if not isinstance(dependency, dict):
+            continue
+        package, version = dependency.get("package", key), dependency.get("version")
+        if not package.startswith("rs-rich") or not isinstance(version, str):
+            continue
+        lowest = version.lstrip("=^~>< ")
+        reaches_zero = lowest.startswith("0.") or "*" in version
+        if reaches_zero and not ONE_MINOR.fullmatch(version.strip()):
+            wide.append(f"workspace dependency {key}: {version!r} may reach more than one minor of "
+                        f"0.x crate {package}; use a caret (0.Y.Z) or =0.Y.Z")
+    return wide
+
+
 def select(tag, metadata, root, wanted=None, releases=None):
     """The {crate: version} a tag publishes, checked against the manifests and
     the internal requirements. A release tag publishes `wanted` (the gate's
@@ -151,6 +177,7 @@ def select(tag, metadata, root, wanted=None, releases=None):
         expected = requirement(name, packages[name]["version"])
         if dependency.get("package") != name or dependency.get("version") != expected:
             errors.append(f"workspace dependency {key}: expected package {name}, version {expected}")
+    errors.extend(wide_zero_requirements(root))
     if errors:
         raise ValueError("\n".join(errors))
     return planned

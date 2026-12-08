@@ -871,7 +871,7 @@ fn lift_continuation(record: &mut Record) {
 /// A continuation line as a record's would be: sanitized, then redacted.
 fn clean_line(line: &str, sanitize: bool, redactor: Option<&Redactor>) -> String {
     let line = if sanitize {
-        rich_ext::sanitize::sanitize_terminal_controls(line)
+        crate::controls::visible(line)
     } else {
         line.to_string()
     };

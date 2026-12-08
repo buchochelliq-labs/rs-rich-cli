@@ -46,10 +46,12 @@ def _self_program() -> list:
 def _run_in_process(argv: Sequence[str]) -> int:
     """Run the command line in this process, with the GIL released.
 
-    The process belongs to the command line here, so Ctrl-C does what it does
-    to the ``rich`` binary: SIGINT gets its default action for the run (the
-    batch, watch and demo modes install their own handler, as in the binary),
-    and Python's handler is put back afterwards.
+    The process belongs to the command line here, so SIGINT gets its default
+    action for the run: Ctrl-C ends the process, as it ends the ``rich``
+    binary. Run in-process, the command line installs no handler of its own
+    (the binary's ``--batch``, ``--watch``, ``log -f``, ``spin`` and demo
+    handlers are its own process's), so nothing outlives the run; Python's
+    handler is put back afterwards.
     """
     previous = None
     main_thread = threading.current_thread() is threading.main_thread()
@@ -97,12 +99,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     With an explicit ``argv`` (a list of argument strings, without the
     program name) the command line runs in a child ``python -m rs_rich``
-    process that shares this one's standard streams. The command line keeps
-    process-wide state no library call should leave behind: its ``--batch``,
-    ``--watch`` and demo modes install a Ctrl-C handler that replaces
-    Python's and can be installed only once per process (and a config file
-    can turn those modes on without any flag), and a few error paths end the
-    process. The output and exit status are the same either way.
+    process that shares this one's standard streams, so a running program
+    keeps its own Ctrl-C handling: in-process, Ctrl-C has its default action
+    (ending the process) for the run. The output and exit status are the
+    same either way.
     """
     if argv is None:
         return _run_in_process(sys.argv[1:])

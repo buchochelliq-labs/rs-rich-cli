@@ -105,5 +105,15 @@ class CheckMsrvTest(unittest.TestCase):
         self.assertRegex(value, r"^\d+\.\d+$")
 
 
+class CliFeatureTests(unittest.TestCase):
+    def test_every_cli_feature_but_lumis_is_checked_on_the_msrv(self):
+        root = Path(__file__).resolve().parent.parent
+        features = check_msrv.cli_features(root)
+        self.assertNotIn("lumis", features)
+        self.assertNotIn("default", features)
+        for name in ("fetch", "art", "avif", "mmdc", "serve", "arrow", "onig"):
+            self.assertIn(name, features)
+
+
 if __name__ == "__main__":
     unittest.main()

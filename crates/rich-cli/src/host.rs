@@ -4,11 +4,20 @@
 
 /// Run `handler` on Ctrl+C. Under WASI there are no signals: the page that
 /// runs the module stops it by terminating its worker, so this does nothing.
+///
+/// Inside a host process (`run_embedded`, the Python wheel) this installs
+/// nothing either: a handler would replace the host's own SIGINT handling
+/// for the rest of the process (the interpreter's `KeyboardInterrupt`), so
+/// the host's handling stands and the command runs to its end.
 #[cfg(not(target_os = "wasi"))]
 pub(crate) fn on_interrupt<F>(handler: F) -> Result<(), ctrlc::Error>
 where
     F: FnMut() + Send + 'static,
 {
+    if crate::in_host() {
+        drop(handler);
+        return Ok(());
+    }
     ctrlc::set_handler(handler)
 }
 

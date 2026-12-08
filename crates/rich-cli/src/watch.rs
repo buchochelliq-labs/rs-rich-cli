@@ -17,7 +17,6 @@ use rich::rule::Rule;
 use rich::{Segment, Style};
 use rich_ext::environment::{RenderEnvironment, TargetCapabilities};
 use rich_ext::live::{LiveCoordinator, RegionId};
-use rich_ext::sanitize::sanitize_terminal_controls;
 use rich_ext::target::{RenderTarget, TargetKind};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -439,7 +438,7 @@ impl Regions {
         let mut caps = self.caps();
         caps.width = caps.width.saturating_sub(1).max(1);
         let target = RenderTarget::new(TargetKind::Terminal, caps, self.target_theme());
-        let title = rich::markup::escape(&sanitize_terminal_controls(resource));
+        let title = rich::markup::escape(&crate::controls::visible(resource));
         let rule = Rule::new(title).align(rich::align::HorizontalAlign::Left);
         let mut segments = target.segments(&rule);
         segments.retain(|segment| !segment.control);
@@ -455,7 +454,7 @@ impl Regions {
             Some(message) => {
                 let mut body = vec![
                     Segment::new(
-                        format!("rich: {}", sanitize_terminal_controls(message)),
+                        format!("rich: {}", crate::controls::visible(message)),
                         Style::parse("bold red").ok(),
                     ),
                     Segment::line(),
@@ -474,7 +473,7 @@ impl Regions {
                 .into_iter()
                 .filter(|segment| !segment.control)
                 .map(|mut segment| {
-                    segment.text = sanitize_terminal_controls(&segment.text).into();
+                    segment.text = crate::controls::visible(&segment.text).into();
                     segment
                 })
                 .collect(),

@@ -45,6 +45,8 @@ noctiluca = { path = "../crates/noctiluca" }
 # an agent sends (#962), through its `__private` module; nothing that starts
 # an agent.
 cornacai = { path = "../crates/cornacai" }
+# The `rich` binary's readers, through its `__private::testing`.
+rich-cli = { package = "rs-rich-cli", path = "../crates/rich-cli", default-features = false }
 # Only the input decoder: no server, so no PTYs or sockets.
 rich-web = { package = "rs-rich-web", path = "../crates/rich-web", default-features = false }
 rich-marketplace = { package = "rs-rich-marketplace", path = "../crates/rich-marketplace", default-features = false }
@@ -357,6 +359,13 @@ bench = false
 [[bin]]
 name = "interact_zone"
 path = "fuzz_targets/interact_zone.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cli_files"
+path = "fuzz_targets/cli_files.rs"
 test = false
 doc = false
 bench = false

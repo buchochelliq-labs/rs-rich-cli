@@ -778,6 +778,43 @@ fn install_list_disable_enable_and_remove_a_theme() {
 }
 
 #[test]
+fn a_newer_state_schema_is_refused_before_anything_changes() {
+    let w = world();
+    assert_code(&w.plugin(&["install", "solarized", "--yes"]), 0);
+    let state = w.plugins.join("marketplace.state.json");
+    std::fs::write(&state, r#"{"schema_version": 2, "elsewhere": true}"#).unwrap();
+    let lock = std::fs::read(w.plugins.join("marketplace.lock.json")).unwrap();
+    let artifact = w.plugins.join("solarized/solarized-1.2.0.ini");
+    for args in [
+        &["remove", "solarized"][..],
+        &["disable", "solarized"],
+        &["install", "echo-agent", "--yes"],
+        &["update", "--yes"],
+    ] {
+        let out = w.plugin(args);
+        assert_code(&out, 3);
+        assert!(
+            text(&out.stderr).contains("needs a newer rich"),
+            "{args:?}: {}",
+            text(&out.stderr)
+        );
+        assert_eq!(
+            std::fs::read(w.plugins.join("marketplace.lock.json")).unwrap(),
+            lock,
+            "{args:?}"
+        );
+        assert_eq!(std::fs::read(&artifact).unwrap(), THEME, "{args:?}");
+        assert!(
+            std::fs::read_to_string(&state)
+                .unwrap()
+                .contains("elsewhere")
+        );
+    }
+    // Reading still works.
+    assert_code(&w.plugin(&["list"]), 0);
+}
+
+#[test]
 fn a_bad_hash_is_refused_and_nothing_is_written() {
     let w = world();
     let out = w.plugin(&["install", "broken", "--yes", "--report", "json"]);
@@ -1698,10 +1735,11 @@ fn an_installed_theme_is_selected_by_theme_until_disabled_or_changed() {
         page.contains("color: #000080") && !page.contains(MAGENTA),
         "{page}"
     );
-    // A config's own `theme = "..."` names only a config theme.
+    // A config's own `theme = "..."` names only a config theme: an unknown
+    // one is ignored, with a warning (#963 item 5).
     std::fs::write(w.root.join("rich.toml"), "[defaults]\ntheme = 'dusk'\n").unwrap();
     let (out, page) = render(&w, &[]);
-    assert_code(&out, 2);
+    assert_code(&out, 0);
     assert!(!page.contains(MAGENTA), "{page}");
     assert!(
         text(&out.stderr).contains("unknown theme \"dusk\""),

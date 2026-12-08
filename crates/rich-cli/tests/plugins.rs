@@ -289,9 +289,17 @@ fn a_project_config_cannot_list_plugins() {
         text(&out.stdout)
     );
 
-    // A list of anything but paths is a config error.
+    // A list of anything but paths is an invalid value: ignored with a
+    // warning, and refused by `config validate` (#963 item 5).
     std::fs::write(work.join("rich.toml"), "[defaults]\nplugins = \"x.wasm\"\n").unwrap();
     let out = rich(&work, &home, &["-p", "hi"]);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    assert!(
+        text(&out.stderr).contains("plugins"),
+        "{}",
+        text(&out.stderr)
+    );
+    let out = rich(&work, &home, &["config", "validate"]);
     assert_eq!(out.status.code(), Some(2), "{}", text(&out.stderr));
 }
 
@@ -312,7 +320,7 @@ mod wasm {
             let mut all: Vec<std::ffi::OsString> = vec!["--no-config".into()];
             all.extend(args.iter().map(Into::into));
             all.extend(["-o".into(), out.clone().into_os_string()]);
-            rich_cli::run_embedded(Vec::new(), all)
+            rich_cli::__private::run_embedded(Vec::new(), all)
         };
         let first = run(&["--plugin", plugin, "--transform", "upper", "-p", "hi"]);
         assert_eq!(first, ExitCode::SUCCESS);
@@ -336,7 +344,7 @@ mod wasm {
             let mut all: Vec<std::ffi::OsString> = vec!["--no-config".into()];
             all.extend(args.iter().map(Into::into));
             all.extend(["-o".into(), work.join(name).into_os_string()]);
-            rich_cli::run_embedded(Vec::new(), all)
+            rich_cli::__private::run_embedded(Vec::new(), all)
         };
         let plugin = plugin.to_str().unwrap();
         std::thread::scope(|scope| {

@@ -54,7 +54,9 @@ rich-embed = { package = "rs-rich-embed", path = "../rich-embed" }
 # The `rich` command line, run in-process by `python -m rs_rich`: the default
 # features except `record`, whose PTY recorder runs the `rich` binaries beside
 # the running executable (here, Python) and has no place in a wheel.
-rich-cli = { package = "rs-rich-cli", path = "../rich-cli", default-features = false, features = ["fetch", "art", "mermaid", "png", "interact"] }
+# `wasm-plugins` is in, so plugins installed with `rich plugin install` load
+# here as they do in the `rich` binary (#963 item 19).
+rich-cli = { package = "rs-rich-cli", path = "../rich-cli", default-features = false, features = ["fetch", "art", "mermaid", "png", "interact", "wasm-plugins"] }
 # The tree-sitter highlighter: a separate, much larger wheel.
 rich-lumis = { package = "rs-rich-lumis", path = "../rich-lumis", optional = true }
 # rich-ext's reports and assertions, as its `testing` feature serialises them.
@@ -69,8 +71,9 @@ stacker = "0.1"
 [features]
 # maturin turns this on for wheels; plain `cargo check` leaves it off.
 extension-module = ["pyo3/extension-module"]
-# Mermaid's `mmdc` backend (needs Mermaid's CLI installed separately).
-mmdc = ["rich-mermaid/mmdc"]
+# Mermaid's `mmdc` backend (needs Mermaid's CLI installed separately), for
+# `rs_rich.mermaid` and for the command line's `--mermaid-backend mmdc`.
+mmdc = ["rich-mermaid/mmdc", "rich-cli/mmdc"]
 # `lumis` as a code highlighter; built as its own wheel.
 lumis = ["dep:rich-lumis", "rich-cli/lumis"]
 
