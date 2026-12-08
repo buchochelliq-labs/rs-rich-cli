@@ -286,6 +286,17 @@ fn the_machine_json_alias_and_inline_values_are_the_same_report() {
         let document: Value = serde_json::from_slice(&output.stdout).unwrap();
         assert!(document.get("features").is_some(), "{args:?}");
     }
+    // A flag the tokenizer refuses still reports as JSON when asked
+    // inline, as with the split spelling.
+    for args in [
+        &["--report=json", "--pager=yes", "a.md"][..],
+        &["--report", "json", "--pager=yes", "a.md"],
+    ] {
+        let output = run_in(&dir, args);
+        assert_eq!(output.status.code(), Some(2), "{args:?}: {output:?}");
+        let value = envelope(&output.stderr, false);
+        assert_eq!(value["code"], "usage", "{args:?}: {value}");
+    }
     // `rich plugins` takes `--report human` too.
     let output = run_in(&dir, &["plugins", "--report", "human"]);
     assert!(output.status.success(), "{:?}", output.stderr);
@@ -405,6 +416,8 @@ fn every_row_of_the_exit_code_table() {
         (&["spin", "--", "/nonexistent/program"], 127, "command"),
         (&["spin", "--", &script], 126, "command"),
         (&["spin", "--", "sh", "-c", "exit 7"], 7, "command"),
+        // A child's 1 to 5 are its own, not the CLI's classes.
+        (&["spin", "--", "sh", "-c", "exit 2"], 2, "command"),
         (&["capture", "--", "sh", "-c", "exit 7"], 7, "command"),
         (
             &["capture", "--", "sh", "-c", "kill -TERM $$"],

@@ -100,19 +100,22 @@ impl Envelope {
     /// The envelope for an exit status no command reported, as its class
     /// says: 0 success, 1 cancelled, 2 usage, 3 input, 4 data, 5 gate, 130
     /// interrupted; `spin`'s and `capture`'s other statuses (the child's,
-    /// 126, 127) are `command`, and any other status above 128 a signal.
+    /// 1 to 5 included, and 126, 127) are `command`, and any other status
+    /// above 128 a signal.
     pub(crate) fn from_status(status: u8, command: &str) -> Self {
         if status == 0 {
             return Envelope::success(Value::Object(Map::new()));
         }
+        // `spin` and `capture` record their own failures, so a status they
+        // leave unreported is the child's, even 1 to 5.
         let (code, message) = match (status, command) {
+            (130, _) => ("interrupted", "interrupted".to_string()),
+            (_, "spin" | "capture") => ("command", format!("the command exited {status}")),
             (1, _) => ("cancelled", "cancelled".to_string()),
             (2, _) => ("usage", "usage error".to_string()),
             (3, _) => ("input", "input error".to_string()),
             (4, _) => ("data", "data error".to_string()),
             (5, _) => ("gate", "a check failed".to_string()),
-            (130, _) => ("interrupted", "interrupted".to_string()),
-            (_, "spin" | "capture") => ("command", format!("the command exited {status}")),
             (129.., _) => ("interrupted", format!("stopped by signal {}", status - 128)),
             _ => ("command", format!("exited {status}")),
         };
@@ -371,6 +374,9 @@ mod tests {
         assert_eq!(class(130, "log"), "interrupted");
         assert_eq!(class(127, "spin"), "command");
         assert_eq!(class(7, "capture"), "command");
+        assert_eq!(class(2, "spin"), "command");
+        assert_eq!(class(1, "capture"), "command");
+        assert_eq!(class(130, "spin"), "interrupted");
         assert_eq!(class(143, "serve"), "interrupted");
         assert!(Envelope::from_status(4, "").message.is_some());
     }

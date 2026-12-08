@@ -2007,7 +2007,13 @@ fn wants_json_report(args: &[String]) -> bool {
                 let _ = format.apply_option("--machine-json", None);
             }
             "--" => break,
-            _ => {}
+            // The inline spelling, seen before the tokenizer splits it (a
+            // tokenizer error reports with the original arguments).
+            other => {
+                if let Some(value) = other.strip_prefix("--report=") {
+                    let _ = format.apply_option("--report", Some(value));
+                }
+            }
         }
     }
     format == ReportFormat::Json
