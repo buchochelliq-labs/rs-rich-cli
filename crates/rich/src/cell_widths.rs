@@ -1,7 +1,7 @@
 //! Vendored character-width data from upstream `rich`.
 //!
 //! Generated from `rich._unicode_data`, shipped with rich 15.0.0. Do not edit by
-//! hand; regenerate with `scripts/gen_cell_widths.py` when syncing upstream.
+//! hand; regenerate with [`scripts/gen_cell_widths.py`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-v0.1.0/scripts/gen_cell_widths.py) when syncing upstream.
 //!
 //! We previously delegated to the `unicode-width` crate. It disagrees with
 //! upstream on 348 code points in a 21,500-point sweep — spacing marks (Mc),

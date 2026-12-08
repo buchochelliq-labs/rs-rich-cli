@@ -1,7 +1,7 @@
 //! `rich plugin`: find, install, update and check packages from the plugin
-//! marketplace, on rs-rich-marketplace (docs/design/marketplace.md).
+//! marketplace, on rs-rich-marketplace ([docs/design/marketplace.md](https://buchochelliq-labs.github.io/rs-rich-cli/design/marketplace/)).
 //!
-//! A binary-boundary convenience (docs/PORTING.md): the crate verifies,
+//! A binary-boundary convenience ([docs/PORTING.md](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/)): the crate verifies,
 //! resolves and installs; this module prompts, prints and decides. Nothing
 //! here changes how a render behaves, apart from what is installed and
 //! enabled being used, each after its file is checked against the lockfile:

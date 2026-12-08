@@ -78,7 +78,7 @@ use crate::is_valid_name;
 /// It is the first number of a WASM plugin's manifest line
 /// (`rich-plugin-abi 1.0`) and of a native plugin's descriptor, and the
 /// number a marketplace listing's `requires.abi` names (see
-/// docs/design/marketplace.md). It is separate from
+/// [docs/design/marketplace.md](https://buchochelliq-labs.github.io/rs-rich-cli/design/marketplace/)). It is separate from
 /// [`PLUGIN_API_VERSION`](crate::PLUGIN_API_VERSION), which versions the Rust
 /// traits. [`is_supported`] is the check every loader makes.
 ///

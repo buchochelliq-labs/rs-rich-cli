@@ -10,7 +10,7 @@
 //! methods' signatures and doc comments ([`InspectMethods`]). The report is
 //! core renderables: a fitted [`Panel`] titled with the type, the doc
 //! comment, the value in a green panel, and a grid [`Table`] of `name =
-//! value` rows. DIVERGENCES §19 lists what differs from upstream.
+//! value` rows. [DIVERGENCES §19](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#19-python-object-modules-are-reimagined-for-rust) lists what differs from upstream.
 //!
 //! ```
 //! # #[cfg(feature = "macros")] {

@@ -1502,7 +1502,7 @@ impl<W: std::io::Write + Send + 'static> LiveProgress<W> {
     /// Log `objects` above the display with the time and the caller. Port
     /// of `Progress.log`, which upstream binds to `console.log`: the log goes
     /// through the live display's render hook, so it lands above the tasks.
-    /// The caller is found with `#[track_caller]` (DIVERGENCES §47); a
+    /// The caller is found with `#[track_caller]` ([DIVERGENCES §47](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#47-consolelog-utc-times-and-the-caller-from-track_caller)); a
     /// disabled display logs straight to its sink.
     #[track_caller]
     pub fn log(

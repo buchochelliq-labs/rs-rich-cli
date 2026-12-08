@@ -23,8 +23,8 @@
 //! [asks]: https://buchochelliq-labs.github.io/rs-rich-cli/guide/cornacai/#what-the-agent-asks
 //! [privacy]: https://buchochelliq-labs.github.io/rs-rich-cli/guide/cornacai/#privacy
 //! [library]: https://buchochelliq-labs.github.io/rs-rich-cli/guide/cornacai/#as-a-library
-//! [formats]: https://github.com/buchochelliq-labs/rs-rich-cli/tree/main/docs/formats
-//! [design]: https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/design/cornacai.md
+//! [formats]: https://github.com/buchochelliq-labs/rs-rich-cli/tree/cornacai-v0.1.0/docs/formats
+//! [design]: https://buchochelliq-labs.github.io/rs-rich-cli/design/cornacai/
 //!
 //! # A conversation with a recorded agent
 //!
@@ -71,10 +71,10 @@
 //!   `log.show`, `app.quit`, `activity.show`, `tool.inspect`,
 //!   `agent.restart`, `prompt.queue`, `queue.show`, `transcript.latest`,
 //!   `mode.next`, `mode.choose`, `turn.cancel`): none renamed or removed.
-//! - **`config.toml`** (`docs/formats/cornacai-config.md`): the keys listed
+//! - **`config.toml`** ([`docs/formats/cornacai-config.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/cornacai-config/)): the keys listed
 //!   there keep their meaning. An unknown key warns and is ignored; a known
 //!   key whose value does not read is an error.
-//! - **`sessions.jsonl`** (`docs/formats/cornacai-sessions.md`, `"schema":
+//! - **`sessions.jsonl`** ([`docs/formats/cornacai-sessions.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/cornacai-sessions/), `"schema":
 //!   1`): read by every 1.x, and fields a newer version adds are kept when
 //!   an older one rewrites a line.
 //! - **The permission model** ([what the agent asks][asks]): every write
@@ -141,7 +141,7 @@
 //! rs-rich-embed's `TerminalPane`: a major of rs-rich-intuituive,
 //! rs-rich-acp or rs-rich-embed is a major of this crate.
 //! rs-rich-marketplace, rs-rich-ext, serde_json, toml, toml_edit and
-//! pulldown-cmark are private. `tests/dependencies.rs` pins the set.
+//! pulldown-cmark are private. [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/cornacai-v0.1.0/crates/cornacai/tests/dependencies.rs) pins the set.
 //!
 //! # Environment
 //!

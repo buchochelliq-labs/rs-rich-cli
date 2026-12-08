@@ -1598,7 +1598,7 @@ impl LineForms {
 }
 
 /// Parse a tape. The grammar, each command and setting, the defaults and
-/// the limits are in `docs/formats/tape.md`; what this recorder passes over
+/// the limits are in [`docs/formats/tape.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/tape/); what this recorder passes over
 /// is in [`Tape::warnings`].
 pub fn parse(source: &str) -> Result<Tape, ParseError> {
     let mut tape = Tape::default();

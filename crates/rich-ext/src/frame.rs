@@ -15,7 +15,7 @@
 //! - [`Frame::diff`] lists the cells that changed against a previous frame.
 //!
 //! Control segments are dropped: a frame holds content, and whatever paints
-//! it owns cursor movement. See `docs/design/render-tree.md`. Terminal
+//! it owns cursor movement. See [`docs/design/render-tree.md`](https://buchochelliq-labs.github.io/rs-rich-cli/design/render-tree/). Terminal
 //! graphics travel beside the cells as [`Placement`]s (see [`PlacementSource`]).
 //!
 //! A frame can also carry semantic [`Region`]s (see [`RegionRecorder`]) and export

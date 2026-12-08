@@ -445,7 +445,7 @@ pub fn handle(
 }
 
 /// The control socket protocol's version, which `info` says
-/// (`docs/formats/noctiluca-control.md`).
+/// ([`docs/formats/noctiluca-control.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/noctiluca-control/)).
 pub const PROTOCOL: u64 = 1;
 
 /// The schemes the control socket's `open` takes with no `[agent] schemes`.

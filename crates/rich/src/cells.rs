@@ -1,7 +1,7 @@
 //! Terminal cell measurement.
 //!
 //! Port of upstream `rich/cells.py`. The width data is upstream's own, vendored
-//! into `cell_widths` by `scripts/gen_cell_widths.py` —
+//! into `cell_widths` by [`scripts/gen_cell_widths.py`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-v0.1.0/scripts/gen_cell_widths.py) —
 //! all 21 Unicode versions `rich._unicode_data` ships, selected at runtime by
 //! `UNICODE_VERSION` exactly as upstream's `load()` does.
 //!
@@ -118,7 +118,7 @@ pub fn cell_len(text: &str) -> usize {
 /// either, so only the cluster pass can measure it. Upstream's own fast
 /// path, taken in one pass: it measures as it looks for the two
 /// characters, rather than searching for each and then measuring
-/// (docs/PORTING.md, "Performance notes").
+/// ([docs/PORTING.md](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/#performance-notes), "Performance notes").
 ///
 /// ASCII text is one cell for each printable character, none for the
 /// controls (NUL and DEL included), in every table. Upstream's shortcut is
@@ -327,7 +327,7 @@ pub fn char_cell_width(c: char) -> usize {
 /// blocks and Braille (one cell), CJK ideographs and Hangul syllables
 /// (two). `None` for anything
 /// else, which [`width_in`] looks up. A fast path beside
-/// `get_character_cell_size`'s lookup (docs/PORTING.md, "Performance
+/// `get_character_cell_size`'s lookup ([docs/PORTING.md](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/), "Performance
 /// notes"); `common_widths_match_every_table` checks every character it
 /// answers against all 21 tables.
 #[inline]

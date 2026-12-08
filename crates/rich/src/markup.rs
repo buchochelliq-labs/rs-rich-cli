@@ -130,7 +130,7 @@ struct TagMatch {
 /// Leftmost-first, as the regex is: a match can only start at a backslash
 /// run that leads to its `[`, so the first `[` that opens a tag starts the
 /// next match. Two to three times cheaper than the regex engine on every
-/// markup string (docs/PORTING.md, "Performance notes").
+/// markup string ([docs/PORTING.md](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/#performance-notes), "Performance notes").
 fn tag_matches(markup: &str) -> Vec<TagMatch> {
     let bytes = markup.as_bytes();
     let mut matches = Vec::new();

@@ -1,6 +1,6 @@
 //! `rich chart`: a chart from CSV, JSON or stdin (0.0.15 workstream 5). Not
 //! upstream: a binary-boundary convenience that composes `rich_ext::chart`;
-//! see `docs/PORTING.md`.
+//! see [`docs/PORTING.md`](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/).
 //!
 //! Reading the data into columns lives here rather than in `rich-ext`: CSV
 //! goes through `rs-rich-data`'s port of Python's `csv` sniffer and reader

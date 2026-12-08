@@ -1,7 +1,7 @@
 //! `rich spin [--title TEXT] [--spinner NAME] -- COMMAND [ARG]...` (0.0.21,
 //! after `gum spin`): run a command with a spinner and a title until it
 //! exits, and exit with its status. Not upstream: a binary-boundary
-//! convenience (see `docs/PORTING.md`) that composes core's public `Status`
+//! convenience (see [`docs/PORTING.md`](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/)) that composes core's public `Status`
 //! and spinner table only.
 //!
 //! - On a terminal (stderr, where the spinner draws), the command's output

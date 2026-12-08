@@ -6,6 +6,8 @@ GIFs, and a perceptual image diff. Everything it draws is an ordinary `rich`
 renderable, so it can sit in a `Panel` or a `Table`, take a style, and be
 exported to HTML or SVG like any other output.
 
+The API reference is [rs-rich-art on docs.rs](https://docs.rs/rs-rich-art).
+
 Use it when you want:
 
 - a big text banner at the top of a tool's output;

@@ -5,9 +5,13 @@
 //! features, pictures as ASCII, Braille, half-blocks, quadrants, Sixel,
 //! Kitty's or iTerm2's graphics, animations, and perceptual image diffs.
 //!
+//! **Guide:** [the guide's rich-art
+//! section](https://buchochelliq-labs.github.io/rs-rich-cli/guide/art/) on the
+//! rs-rich site shows it in use; these pages are the API reference.
+//!
 //! This crate is **not** a port of anything upstream. `rich` itself has no
 //! banner support, so this is a local feature and lives outside the faithful
-//! mirror (see `AGENTS.md`).
+//! mirror (see [`AGENTS.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-art-v0.1.0/AGENTS.md)).
 //!
 //! ```
 //! use rich::Console;
@@ -52,9 +56,9 @@
 //! Noctiluca, whose APIs name its types. `image`, `icy_sixel` and `flate2`
 //! are private: none of their types is in the API (but for `image-interop`'s
 //! conversions, which follow `image` 0.25; a later `image` major gets a
-//! feature of its own beside it). `tests/dependencies.rs` pins the list.
+//! feature of its own beside it). [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-art-v0.1.0/crates/rich-art/tests/dependencies.rs) pins the list.
 //!
-//! Every public type is `Send + Sync` (`tests/auto_traits.rs`), but for
+//! Every public type is `Send + Sync` ([`tests/auto_traits.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-art-v0.1.0/crates/rich-art/tests/auto_traits.rs)), but for
 //! [`graphics::Frames`]: an iterator over a decoder that borrows the bytes
 //! it reads, used on the thread that made it, as `image`'s own frame
 //! iterators are. No public trait is defined here.
@@ -115,7 +119,7 @@
 //!   1.0 parses in 1.x; support for an ignored field or a new container may
 //!   come in a minor. Banner output for the bundled font is pinned to
 //!   pyfiglet 1.0.4's by `tests/golden/figlet.tsv` (captured with
-//!   `scripts/capture_figlet.py`) and changes only to fix a parity bug.
+//!   [`scripts/capture_figlet.py`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-art-v0.1.0/scripts/capture_figlet.py)) and changes only to fix a parity bug.
 //!   [`STANDARD_FONT`] stays; more bundled fonts may come in a minor.
 //! - **Rendered pictures** are this crate's own output, not upstream's: the
 //!   cells or pixels a picture renders to may change in any minor release
@@ -124,8 +128,8 @@
 //!   [`ImageColorMode`]'s palette rules, [`Dither`]'s kernels, the
 //!   [`ImageFit`] and [`ImageAnchor`] geometry, and the limits above.
 //! - **Image diffs** have no written format: [`DiffReport`]'s fields keep
-//!   their meaning in 1.x, and `tests/imagediff_parity.rs` checks the numbers
-//!   against the Python oracle, `scripts/image_diff.py`. A JSON report, if
+//!   their meaning in 1.x, and [`tests/imagediff_parity.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-art-v0.1.0/crates/rich-art/tests/imagediff_parity.rs) checks the numbers
+//!   against the Python oracle, [`scripts/image_diff.py`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-art-v0.1.0/scripts/image_diff.py). A JSON report, if
 //!   one is added, will carry a schema version.
 //! - **Terminal graphics** ([`kitty`], [`iterm`], [`sixel`]) promise their
 //!   protocol and its documented keys, not exact bytes.

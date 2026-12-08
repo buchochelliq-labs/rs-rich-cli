@@ -2,7 +2,7 @@
 //!
 //! The core's [`Theme::default_theme`] is a faithful port of upstream's
 //! `DEFAULT_STYLES` and holds *only* those 154 entries. Semantic conveniences
-//! like `[error]` are **our** additions, so they live here — see `AGENTS.md`.
+//! like `[error]` are **our** additions, so they live here — see [`AGENTS.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-ext-v0.1.0/AGENTS.md).
 
 use rich::style::Style;
 use rich::theme::Theme;

@@ -1,6 +1,6 @@
 //! The `noctiluca` binary: its command line, the way out and the engine it
 //! starts. `src/main.rs` only calls [`main`]. See `noctiluca --help` and
-//! `docs/design/browser.md`.
+//! [`docs/design/browser.md`](https://buchochelliq-labs.github.io/rs-rich-cli/design/browser/).
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;

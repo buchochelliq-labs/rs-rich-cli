@@ -14,7 +14,7 @@
 //! [`Pretty::new`] and [`Pretty::compact`] are the older Rust-native form: they
 //! format any value with its [`Debug`] implementation (`{:#?}` / `{:?}`) and
 //! colour that with the [`ReprHighlighter`]. Debug spellings differ from
-//! Python's repr (`true`, `"a"`), so that form is not parity (DIVERGENCES
+//! Python's repr (`true`, `"a"`), so that form is not parity ([DIVERGENCES](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/)
 //! §19).
 
 use std::fmt::Debug;

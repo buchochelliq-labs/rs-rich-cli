@@ -29,7 +29,7 @@
 //! ```
 //!
 //! The format, and what 1.x promises about it, is written down in
-//! [`docs/formats/richmicro.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/formats/richmicro.md).
+//! [`docs/formats/richmicro.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/richmicro/).
 //! In short: a reader reads the schemas in [`SCHEMA_VERSIONS`]; within a
 //! schema it ignores keys it does not know (and reports them:
 //! [`MicroAsset::ignored_keys`](crate::MicroAsset::ignored_keys),

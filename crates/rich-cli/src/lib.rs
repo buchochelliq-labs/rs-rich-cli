@@ -24,7 +24,7 @@
 //! demo — i.e. the whole common rich-cli surface.
 //!
 //! On top of that it has documented binary-boundary conveniences that upstream
-//! lacks (see `docs/PORTING.md`): Org, AsciiDoc and man pages (`--org`,
+//! lacks (see [`docs/PORTING.md`](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/)): Org, AsciiDoc and man pages (`--org`,
 //! `--asciidoc`, `--man`, detected by extension and content), JSONL/log
 //! streaming, images and GIFs (behind
 //! the default `art` feature), `--watch`, `--batch`, config profiles and
@@ -420,7 +420,7 @@ impl ReportFormat {
     }
 }
 
-/// The exit classes of the contract's table (`docs/cli-contract.md`, #964
+/// The exit classes of the contract's table ([`docs/cli-contract.md`](https://buchochelliq-labs.github.io/rs-rich-cli/cli-contract/), #964
 /// item 5): each number keeps its meaning for 1.x, and a failure never
 /// moves to another class in a minor release. `spin` and `capture` also
 /// exit with their command's status (class `command`), and `serve` with
@@ -6343,7 +6343,7 @@ fn image_graphics(
 /// This function only opens the file and maps CLI flags onto the facade's
 /// builder; picking a backend, sizing and colour handling all stay inside
 /// [`rich_art::ImageArt`]; nothing here reimplements that logic (see
-/// AGENTS.md's mirror/ext boundary).
+/// [AGENTS.md](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-cli-v0.1.0/AGENTS.md)'s mirror/ext boundary).
 #[cfg(feature = "art")]
 fn run_image(cli: &Cli, console: &Console, export: &Export) -> ExitCode {
     use rich_art::ImageArt;

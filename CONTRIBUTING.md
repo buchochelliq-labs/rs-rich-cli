@@ -73,6 +73,42 @@ so:
   the change is made either way: one rule for every builder. A caller
   that only wants the change writes `let _ = transport.tick(d);`.
 
+**Documentation.** Every public item of a stable crate (the fifteen in
+[`api/stable.toml`](api/stable.toml)) is documented, and every public type
+is `Debug`: each of their `lib.rs` denies `missing_docs` and
+`missing_debug_implementations` (#967). An item that genuinely cannot be
+documented on its own takes a group doc on its type (as core's `Box`
+glyph fields do) or an item-level
+`#[expect(missing_docs, reason = "…")]`; never `allow`, never a module- or
+crate-level attribute, and never `#[doc(hidden)]` to dodge the lint.
+`doc(hidden)` is for macro support and a crate's own binaries, tests and
+fuzz targets, outside SemVer. `python3 scripts/check_docs_policy.py` (run in
+CI's `release-tests`) lists every exception and hidden item and fails on one
+that [`api/docs-exceptions.toml`](api/docs-exceptions.toml) does not list
+with its reason, so a new one shows in the pull request and is reviewed like
+an API snapshot change. Rustdoc is the reference for the Rust API; the site
+is the reference for guides, the CLI, the Python API and parity, and the two
+link each other:
+
+- A README's Rust blocks are compiled as doctests
+  (`#[cfg(doctest)] #[doc = include_str!("../README.md")]`). No `ignore`:
+  tag a block that is not Rust `text`, `toml` or `sh`. `no_run` only where
+  running needs a terminal, a network, a browser or an agent.
+- Write examples that run: to a `Console` that captures or records, or a
+  `Vec<u8>`, not to the terminal.
+- A repository path in rustdoc is a link: a page under `docs/` links its
+  page on the site (`https://buchochelliq-labs.github.io/rs-rich-cli/<page>/`);
+  any other file links GitHub at the crate's record tag,
+  `https://github.com/buchochelliq-labs/rs-rich-cli/blob/<crate>-v<version>/<path>`.
+  `python3 scripts/gen_versions.py` moves those links when a version
+  changes (`--check` in CI fails while one is stale).
+- CI's `docs` job builds each stable crate's rustdoc as docs.rs does: the
+  pinned nightly of `api/tools.toml`, `RUSTDOCFLAGS="-D warnings --cfg
+  docsrs"` and the features of its `[package.metadata.docs.rs]`
+  (`python3 scripts/check_docs_policy.py --doc-args <crate>` prints them),
+  with the rustdoc lints of `[workspace.lints.rustdoc]`. A crate with
+  features has that table and `#![cfg_attr(docsrs, feature(doc_cfg))]`.
+
 ## Before every PR
 
 ```bash

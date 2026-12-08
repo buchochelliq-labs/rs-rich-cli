@@ -1,7 +1,7 @@
 //! `rich profile`: a profile of CSV, TSV or JSON Lines (0.0.16 workstream 3,
 //! #343-#346; nested JSON Lines paths in 0.0.19, #705). Not upstream: a
 //! binary-boundary convenience that composes `rs-rich-data`'s `profile`; see
-//! `docs/PORTING.md`.
+//! [`docs/PORTING.md`](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/).
 //!
 //! This file is command routing: choosing the reader (by extension, else by
 //! the first character, as `rich chart` chooses), streaming a file or stdin

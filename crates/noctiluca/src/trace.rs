@@ -6,7 +6,7 @@
 //! `{"t": ms, "k": kind, …}`, `t` counted from the first event. Unset,
 //! nothing is measured and nothing is written: each site pays one cached
 //! check. Counts and timings only, never an address or a page's text.
-//! `docs/design/noctiluca-youtube-perf.md` reads these.
+//! [`docs/design/noctiluca-youtube-perf.md`](https://buchochelliq-labs.github.io/rs-rich-cli/design/noctiluca-youtube-perf/) reads these.
 //!
 //! The media path's stages (`{"k": "media", "stage": …}`: model reads,
 //! delivery and prepared queues, encoder and inline-resource work) go here

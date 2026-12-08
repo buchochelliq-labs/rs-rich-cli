@@ -803,7 +803,7 @@ impl<W: Write> Live<W> {
     /// Log `objects` above the display, as `console.log` does while
     /// upstream's Live is running (through its render hook). Port of the
     /// `log` upstream's `Progress` binds to its console: the time, the
-    /// message and the caller found with `#[track_caller]` (DIVERGENCES §47).
+    /// message and the caller found with `#[track_caller]` ([DIVERGENCES §47](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#47-consolelog-utc-times-and-the-caller-from-track_caller)).
     #[track_caller]
     pub fn log(
         &mut self,

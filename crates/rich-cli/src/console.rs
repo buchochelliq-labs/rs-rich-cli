@@ -5,7 +5,7 @@
 //! `intuituive::log::install_console()` and runs with
 //! `INTUITUIVE_CONSOLE=1`), so a full-screen app is debugged from a second
 //! terminal. Not upstream: a binary-boundary convenience (see
-//! `docs/PORTING.md`) that reads the JSON lines `rich log` reads and shows
+//! [`docs/PORTING.md`](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/)) that reads the JSON lines `rich log` reads and shows
 //! them with rs-rich-ext's event presentation.
 //!
 //! - The socket is only ever the user's: its directory must be the user's

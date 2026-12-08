@@ -98,7 +98,7 @@ pub const DEFAULT_TERMINAL_THEME: TerminalTheme = TerminalTheme {
 
 /// The theme rich uses for SVG export (a dark terminal). Mirrors
 /// `rich.terminal_theme.SVG_EXPORT_THEME` — the foundation for `export_svg`
-/// (DIVERGENCES #15).
+/// ([DIVERGENCES #15](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#15-exports-done-html-both-forms-svg-svg-needs-an-explicit-unique_id)).
 pub const SVG_EXPORT_THEME: TerminalTheme = TerminalTheme {
     background: ColorTriplet::new(41, 41, 41),
     foreground: ColorTriplet::new(197, 200, 198),

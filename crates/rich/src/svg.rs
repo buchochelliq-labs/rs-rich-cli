@@ -7,7 +7,7 @@
 //!
 //! **Divergence:** upstream's *default* `unique_id` is `adler32` over Python's
 //! `repr()` of each segment, which Rust can't reproduce. So byte-parity holds
-//! only when an explicit `unique_id` is passed (see docs/DIVERGENCES.md #15) —
+//! only when an explicit `unique_id` is passed (see [docs/DIVERGENCES.md](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#15-exports-done-html-both-forms-svg-svg-needs-an-explicit-unique_id) #15) —
 //! the same shape as the OSC 8 `id=` deviation (#20).
 
 use crate::cells::cell_len;

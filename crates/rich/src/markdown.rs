@@ -357,7 +357,7 @@ impl Markdown {
 
     /// The theme for code blocks. Port of `Markdown(code_theme=…)`. Names are
     /// the highlighter's own: with the default, `syntect` theme names plus
-    /// upstream's `ansi_dark` and `ansi_light` (see DIVERGENCES #18).
+    /// upstream's `ansi_dark` and `ansi_light` (see [DIVERGENCES #18](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#18-syntax-highlighting-uses-syntect-not-pygments-non-byte-parity)).
     pub fn code_theme(mut self, theme: impl Into<String>) -> Self {
         self.options.code_theme = Some(theme.into());
         self.reparse()
@@ -677,7 +677,7 @@ struct Delimiter {
     /// Innermost emphasis/strong span containing the delimiter. markdown-it
     /// pairs `*`/`_` and `~` in one pass, and a matched pair's jump hides every
     /// delimiter inside it from later closers; tildes are never paired across
-    /// an emphasis span here for the same reason (see DIVERGENCES §21).
+    /// an emphasis span here for the same reason (see [DIVERGENCES §21](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#21-strikethrough-across-emphasis-narrowed-in-0010)).
     emphasis: usize,
 }
 
@@ -776,7 +776,7 @@ enum Rejected {
 /// destination, so the refused ones are turned back into their source here.
 ///
 /// A refused *reference definition* (`[1]: javascript:x`) is not recovered
-/// (DIVERGENCES #24): pulldown-cmark consumes the definition line, which
+/// ([DIVERGENCES #24](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#24-a-refused-markdown-reference-definition-is-not-printed-resolved-in-0022)): pulldown-cmark consumes the definition line, which
 /// upstream prints as a paragraph. The link using it does print as literal text.
 fn reject_invalid_links<'a>(
     source: &'a str,
@@ -3278,7 +3278,7 @@ yet-another-package --upgrade --no-cache-dir\n```\n";
 
 /// `Markdown(hyperlinks=…)`. Every expectation here was captured verbatim from
 /// real rich 15.0.0 (with its random OSC 8 `id=` field removed, which we
-/// deliberately do not reproduce — see docs/DIVERGENCES.md).
+/// deliberately do not reproduce — see [docs/DIVERGENCES.md](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/)).
 #[cfg(test)]
 mod hyperlink_tests {
     use super::*;
@@ -3470,7 +3470,7 @@ mod hyperlink_tests {
         assert!(out.contains("a ~~~x~~~ b"), "{out:?}");
     }
 
-    /// DIVERGENCES §21: when a tilde pair would cross an emphasis span whose
+    /// [DIVERGENCES §21](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#21-strikethrough-across-emphasis-narrowed-in-0010): when a tilde pair would cross an emphasis span whose
     /// opener comes after the tilde opener, upstream dissolves the emphasis
     /// (`~~a *b~~ c*` strikes `a *b`); this port keeps pulldown-cmark's emphasis
     /// and leaves the tildes literal. Pinned so a fix shows up here.

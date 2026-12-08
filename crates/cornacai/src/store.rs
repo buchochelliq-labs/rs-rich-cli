@@ -1,7 +1,7 @@
 //! The session store: the sessions Cornacai has opened, so one can be
 //! reopened later with `session/load`, in Cornacai's state directory
 //! (`cornacai/sessions.jsonl`; see `config::sessions_path`). Its format
-//! is `docs/formats/cornacai-sessions.md`.
+//! is [`docs/formats/cornacai-sessions.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/cornacai-sessions/).
 //!
 //! Only what reopening needs is kept, one JSON object a line: the format's
 //! version (`"schema": 1`), the session's id, the agent (its launch

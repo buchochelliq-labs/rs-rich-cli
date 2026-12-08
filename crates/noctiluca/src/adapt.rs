@@ -1,5 +1,5 @@
 //! Terminal adaptations: named, generic rules about constructs and cells,
-//! applied to every page alike (`docs/design/browser.md`, "Terminal
+//! applied to every page alike ([`docs/design/browser.md`](https://buchochelliq-labs.github.io/rs-rich-cli/design/browser/), "Terminal
 //! adaptations"). None of them knows a site: each reads only what the
 //! [model](crate::model) has from the snapshot and the accessibility tree.
 //!

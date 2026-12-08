@@ -8,6 +8,7 @@ import textwrap
 import unittest
 
 import check_docs_policy as policy
+import gen_versions
 
 
 def write(directory, name, text):
@@ -150,6 +151,27 @@ class DocArgs(unittest.TestCase):
         self.assertEqual(len(stable), 15)
         self.assertEqual(policy.doc_args(stable["rs-rich"]), ["--features", "syntax,markdown"])
         self.assertEqual(policy.doc_args(stable["rs-rich-cli"]), ["--no-default-features"])
+
+
+class PinnedLinks(unittest.TestCase):
+    def test_doc_links_move_to_the_record_tag(self):
+        with tempfile.TemporaryDirectory(prefix="docs-policy-pin-") as directory:
+            write(directory, "api/stable.toml", '[crates]\nrs-rich-x = "crates/x"\n')
+            write(directory, "crates/x/Cargo.toml", '[package]\nname = "rs-rich-x"\nversion = "1.2.3"\n')
+            blob = "https://github.com/buchochelliq-labs/rs-rich-cli/blob/"
+            lib = write(directory, "crates/x/src/lib.rs", f"""\
+                //! See [`AGENTS.md`]({blob}main/AGENTS.md).
+                /// Old: [t]({blob}rs-rich-x-v1.2.2/crates/x/tests/t.rs).
+                const URL: &str = "{blob}main/AGENTS.md";
+                """)
+            root = Path(directory)
+            self.assertEqual(gen_versions.pin_links(root, check=True), ["crates/x/src/lib.rs"])
+            self.assertEqual(gen_versions.pin_links(root), ["crates/x/src/lib.rs"])
+            text = lib.read_text(encoding="utf-8")
+            self.assertIn(f"{blob}rs-rich-x-v1.2.3/AGENTS.md", text)
+            self.assertIn(f"{blob}rs-rich-x-v1.2.3/crates/x/tests/t.rs", text)
+            self.assertIn(f'"{blob}main/AGENTS.md"', text)
+            self.assertEqual(gen_versions.pin_links(root, check=True), [])
 
 
 class Repository(unittest.TestCase):

@@ -24,8 +24,8 @@
 //! [config]: https://buchochelliq-labs.github.io/rs-rich-cli/guide/noctiluca/config/
 //! [privacy]: https://buchochelliq-labs.github.io/rs-rich-cli/guide/noctiluca/privacy/
 //! [library]: https://buchochelliq-labs.github.io/rs-rich-cli/guide/noctiluca/library/
-//! [formats]: https://github.com/buchochelliq-labs/rs-rich-cli/tree/main/docs/formats
-//! [design]: https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/design/browser.md
+//! [formats]: https://github.com/buchochelliq-labs/rs-rich-cli/tree/noctiluca-v0.1.0/docs/formats
+//! [design]: https://buchochelliq-labs.github.io/rs-rich-cli/design/browser/
 //!
 //! # The library
 //!
@@ -109,9 +109,9 @@
 //!   the crate's `config.sample.toml` and a bookmarks fixture load with no
 //!   warning in every 1.x. An unknown key, table or value warns and keeps
 //!   the default; it never fails;
-//! - **the control socket's protocol** (`docs/formats/noctiluca-control.md`,
+//! - **the control socket's protocol** ([`docs/formats/noctiluca-control.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/noctiluca-control/),
 //!   `"protocol": 1`);
-//! - **`--dump json`'s keys** (`docs/formats/noctiluca-dump.md`,
+//! - **`--dump json`'s keys** ([`docs/formats/noctiluca-dump.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/noctiluca-dump/),
 //!   `"schema": 1`). `--dump text` is the page's text, not its layout;
 //! - **action ids** (`[keys]`, `[site."…".keys]`, `noctiluca action`) and
 //!   **adaptation rule names** (`[adapt]`, `--adapt`): none renamed or
@@ -148,7 +148,7 @@
 //! is the browser underneath ([`ChromeBackend`](cdp::ChromeBackend)): an
 //! embed major is a major here too. serde_json, image, toml, toml_edit,
 //! rs-rich, rs-rich-art, rs-rich-ext and libc are private.
-//! `tests/dependencies.rs` pins the set.
+//! [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/noctiluca-v0.1.0/crates/noctiluca/tests/dependencies.rs) pins the set.
 //!
 //! # Lifecycle
 //!

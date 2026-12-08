@@ -7,6 +7,8 @@ pages inside an intuiTUIve app:
   editor, a terminal browser;
 - **`web_view(url)`** shows a web page in a pane, with an address bar.
 
+The API reference is [rs-rich-embed on docs.rs](https://docs.rs/rs-rich-embed).
+
 Each sits on a trait, the way intuiTUIve's terminals sit on `Backend`:
 `PtyHost` behind the pane, `WebEngine` behind the web view. What runs
 behind them can be swapped, including for one your app writes itself.

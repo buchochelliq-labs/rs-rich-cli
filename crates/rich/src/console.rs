@@ -4,7 +4,7 @@
 //! detection, markup and highlighting, printing and logging, capture,
 //! recording and export, render hooks, the alternate screen and paging.
 //! What reads Python objects (file objects, Jupyter, `print_exception`,
-//! `log_locals`) is not ported (docs/DIVERGENCES.md §43).
+//! `log_locals`) is not ported ([docs/DIVERGENCES.md](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#43-console-features-tied-to-python-objects-or-jupyter) §43).
 
 use std::io::{IsTerminal, Write};
 
@@ -973,7 +973,7 @@ impl Console {
         &self.base_style
     }
 
-    /// Register a highlighter. **The core plugin seam** — see docs/PLUGINS.md.
+    /// Register a highlighter. **The core plugin seam** — see [docs/PLUGINS.md](https://buchochelliq-labs.github.io/rs-rich-cli/PLUGINS/).
     /// [`Highlighter`] is `Send + Sync`, so the console (and its clones,
     /// which share it) can be used from other threads, an auto-refreshing
     /// [`Live`](crate::live::Live) among them, without a lock around it.
@@ -1822,7 +1822,7 @@ impl Console {
     /// `unique_id` prefixes every generated id/class. Upstream's auto-computed
     /// default hashes Python `repr()` output (not reproducible in Rust), so this
     /// port takes an explicit id; output is byte-parity with
-    /// `export_svg(title=…, unique_id=…)` (see docs/DIVERGENCES.md #15).
+    /// `export_svg(title=…, unique_id=…)` (see [docs/DIVERGENCES.md](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#15-exports-done-html-both-forms-svg-svg-needs-an-explicit-unique_id) #15).
     ///
     /// [`SVG_EXPORT_THEME`]: crate::terminal_theme::SVG_EXPORT_THEME
     pub fn export_svg(&self, title: &str, unique_id: &str, f: impl FnOnce(&Console)) -> String {
@@ -2189,7 +2189,7 @@ impl Console {
     /// which `Table` cells, `Tree` labels and `Columns` items go through.
     ///
     /// Malformed markup falls back to the literal text, as
-    /// [`build_text`](Console::build_text) does (docs/DIVERGENCES.md §2).
+    /// [`build_text`](Console::build_text) does ([docs/DIVERGENCES.md](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#2-markup-the-lenient-print-path-is-opt-out-not-opt-in) §2).
     pub fn render_str(&self, content: &str, highlight: Option<bool>) -> Text {
         let highlight = highlight.unwrap_or(self.highlight);
         // `markup.render` returns the (emoji-replaced) string untouched when it
@@ -2615,7 +2615,7 @@ pub struct ExportSvgOptions<'a> {
     /// default hashes Python's `repr()` of the segments, which Rust cannot
     /// reproduce ([DIVERGENCES §15]); the default here is `"terminal"`.
     ///
-    /// [DIVERGENCES §15]: https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/DIVERGENCES.md#15-exports-done-html-both-forms--svg-svg-needs-an-explicit-unique_id
+    /// [DIVERGENCES §15]: https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#15-exports-done-html-both-forms-svg-svg-needs-an-explicit-unique_id
     pub unique_id: &'a str,
 }
 
@@ -3061,7 +3061,7 @@ fn term_colors(colors: &str) -> Option<ColorSystem> {
 ///
 /// Upstream `rich` special-cases Windows for the same reason. It reaches the
 /// platform APIs directly; we ask `anstyle-query`, which avoids hand-written
-/// `unsafe` FFI for a console handle (see `docs/DIVERGENCES.md`).
+/// `unsafe` FFI for a console handle (see [`docs/DIVERGENCES.md`](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/)).
 #[cfg_attr(windows, allow(unused_variables))]
 fn detect_color_system(environ: Option<&Environ>) -> ColorSystem {
     // Windows. This function is only reached when stdout is a terminal (see
@@ -3260,7 +3260,7 @@ impl std::fmt::Debug for LogObject<'_> {
 /// The keyword arguments of upstream's `Console.log`, after defaults.
 /// `log_locals` is not ported ([DIVERGENCES §43]).
 ///
-/// [DIVERGENCES §43]: https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/DIVERGENCES.md#43-console-features-tied-to-python-objects-or-jupyter
+/// [DIVERGENCES §43]: https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#43-console-features-tied-to-python-objects-or-jupyter
 #[derive(Clone, Debug)]
 pub struct LogOptions<'a> {
     /// String to write between log data (`sep`, default `" "`).

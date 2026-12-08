@@ -67,7 +67,7 @@ impl ColorTriplet {
     ///
     /// Upstream is `f"#{red:02x}{green:02x}{blue:02x}"`. Written digit by
     /// digit rather than through `format!`, which was half of a frame that
-    /// builds a colour per cell (docs/PORTING.md, "Performance notes");
+    /// builds a colour per cell ([docs/PORTING.md](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/#performance-notes), "Performance notes");
     /// `hex_matches_format` pins it to the formatted string.
     pub fn hex(&self) -> String {
         self.hex_name().into()

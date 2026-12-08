@@ -1,7 +1,7 @@
 //! `rich micro` (#568, #582): list, show, preview, add, remove and create
 //! micro assets, and install, uninstall and list packs.
 //!
-//! A binary-boundary convenience (docs/PORTING.md) over rs-rich-micro: the
+//! A binary-boundary convenience ([docs/PORTING.md](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/)) over rs-rich-micro: the
 //! registry, the package reader and writer, the pipeline and the drawing
 //! are the library's; this module only routes arguments, picks layer
 //! directories and reports.

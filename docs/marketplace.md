@@ -7,6 +7,8 @@ holds, and gives the command that installs each package. In a terminal,
 ([In the terminal](#mkt-terminal)). The marketplace also has its own site:
 [marketplace.buchochelliq-labs.com](https://marketplace.buchochelliq-labs.com/).
 
+The API reference is [rs-rich-marketplace on docs.rs](https://docs.rs/rs-rich-marketplace).
+
 <div id="mkt-app" class="mkt" data-base="https://raw.githubusercontent.com/buchochelliq-labs/rs-rich-marketplace/main/" data-stats="https://raw.githubusercontent.com/buchochelliq-labs/rs-rich-marketplace/stats/stats.json" data-tiers="design/marketplace/#tiers" markdown>
 
 <noscript>

@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 pub(crate) const MAX_DOCUMENT_BYTES: usize = 1 << 20;
 
 /// A JSON value read with the marketplace's rules: duplicate keys and
-/// non-finite numbers are refused, as `scripts/validate_marketplace.py`
+/// non-finite numbers are refused, as [`scripts/validate_marketplace.py`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-marketplace-v0.1.0/scripts/validate_marketplace.py)
 /// refuses them, so every reader agrees on what signed bytes mean.
 struct Strict(Value);
 

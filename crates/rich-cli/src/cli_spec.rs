@@ -3,7 +3,7 @@
 //! --help`, shell completions, Markdown and man pages, and the configuration
 //! reference.
 //!
-//! This is a binary-boundary convenience (see `docs/PORTING.md`): upstream
+//! This is a binary-boundary convenience (see [`docs/PORTING.md`](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/)): upstream
 //! `rich-cli` prints click's help. The spec composes public `rich-ext` APIs
 //! only, and the drift test below keeps it and the hand-written parser in
 //! step.
@@ -2057,12 +2057,12 @@ pub(crate) fn spec() -> CommandSpec {
 
 /// Where a command or option comes from (#963 item 16): what mirrors
 /// rich-cli 1.8.1 and what is this port's own, the boundary
-/// `docs/PORTING.md`'s CLI section writes down. `--help` and the reference
+/// [`docs/PORTING.md`](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/)'s CLI section writes down. `--help` and the reference
 /// show it as [`UPSTREAM_LABEL`] on rich-cli's options.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Origin {
     /// One of rich-cli 1.8.1's options (its meaning may differ, as
-    /// DIVERGENCES records).
+    /// [DIVERGENCES](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/) records).
     Upstream,
     /// This port's own.
     Ours,

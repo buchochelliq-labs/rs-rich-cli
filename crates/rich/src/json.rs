@@ -41,7 +41,7 @@
 
 use std::collections::HashMap;
 
-/// The deepest nesting [`Json::new`] accepts (DIVERGENCES #25). Deeper
+/// The deepest nesting [`Json::new`] accepts ([DIVERGENCES #25](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#25-json-nesting-stops-at-exactly-10-000-levels)). Deeper
 /// documents fail with the error CPython's `json.loads` raises
 /// (`RecursionError`); see the module docs.
 pub const MAX_DEPTH: usize = 10_000;
@@ -620,7 +620,7 @@ impl Renderable for Json {
 /// Serialize a string as a JSON string literal (quoted + escaped).
 /// `json.dumps` of a [`PyStr`]. A lone surrogate is `\udXXX` under
 /// `ensure_ascii`; otherwise Python emits the surrogate itself, which a Rust
-/// string cannot hold, so it becomes U+FFFD (see docs/DIVERGENCES.md).
+/// string cannot hold, so it becomes U+FFFD (see [docs/DIVERGENCES.md](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/)).
 fn quote_py(string: &[u8], ensure_ascii: bool) -> String {
     let escape = |run: &str| -> String {
         let quoted = quote(run);

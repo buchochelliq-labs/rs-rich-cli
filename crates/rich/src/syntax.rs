@@ -18,7 +18,7 @@
 //!
 //! **Divergence:** upstream uses Pygments; `syntect` ships different grammars
 //! and themes. So the *coloring is functional, not byte-identical* to Python
-//! rich — see docs/DIVERGENCES.md. Everything else (the renderable protocol,
+//! rich — see [docs/DIVERGENCES.md](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/). Everything else (the renderable protocol,
 //! width handling) matches the port's conventions.
 
 use std::collections::BTreeSet;

@@ -20,7 +20,7 @@
 //! | 14..16 | reserved: zero |
 //! | 16..24 | when the first sample played, nanoseconds since the Unix epoch (`u64` LE) |
 //!
-//! The format is written down, with golden files, in `docs/formats/rraudio.md`.
+//! The format is written down, with golden files, in [`docs/formats/rraudio.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/rraudio/).
 //! The recorder reads version 1 (the magic's last byte): a stream of another
 //! version, or one whose header is out of range, is skipped with a
 //! warning, and so is a file that would take the sound past
@@ -649,7 +649,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// The golden streams of `docs/formats/rraudio.md`, read as written
+    /// The golden streams of [`docs/formats/rraudio.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/rraudio/), read as written
     /// down: these files must read the same in every release of 1.x.
     #[test]
     fn the_golden_streams_read_as_written_down() {

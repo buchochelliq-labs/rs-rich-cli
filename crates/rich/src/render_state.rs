@@ -5,7 +5,7 @@
 //! `Send + Sync`, so state a renderable writes through `&self` cannot sit in
 //! a `Cell`. These keep `Cell`'s `get`/`set` shape over atomics (an `f64` as
 //! its bits), so the ported code around them reads as before and a render
-//! takes no lock. See docs/PORTING.md's "Performance notes": an upstream
+//! takes no lock. See [docs/PORTING.md](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/#performance-notes)'s "Performance notes": an upstream
 //! sync must not turn them back into `Cell`s.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};

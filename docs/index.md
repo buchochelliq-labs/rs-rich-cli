@@ -208,7 +208,7 @@ library targets keep the short names, so you write `use rich::Console`.
 | | crate | newest version | docs | what it is |
 |---|---|---|---|---|
 | ![](assets/intuituive/mascot/crates/rs-rich.svg){ width="56" } | [`rs-rich`](https://crates.io/crates/rs-rich) | [on crates.io](https://crates.io/crates/rs-rich) | [docs.rs](https://docs.rs/rs-rich) | the library — `use rich::…` |
-| ![](assets/intuituive/mascot/crates/rs-rich-cli.svg){ width="56" } | [`rs-rich-cli`](https://crates.io/crates/rs-rich-cli) | [on crates.io](https://crates.io/crates/rs-rich-cli) | — | the `rich` command |
+| ![](assets/intuituive/mascot/crates/rs-rich-cli.svg){ width="56" } | [`rs-rich-cli`](https://crates.io/crates/rs-rich-cli) | [on crates.io](https://crates.io/crates/rs-rich-cli) | [CLI reference](cli-reference.md) | the `rich` command (no supported Rust API) |
 | ![](assets/intuituive/mascot/crates/rs-rich-ext.svg){ width="56" } | [`rs-rich-ext`](https://crates.io/crates/rs-rich-ext) | [on crates.io](https://crates.io/crates/rs-rich-ext) | [docs.rs](https://docs.rs/rs-rich-ext) | extensions + plugin registry |
 | ![](assets/intuituive/mascot/crates/rs-rich-macros.svg){ width="56" } | [`rs-rich-macros`](https://crates.io/crates/rs-rich-macros) | [on crates.io](https://crates.io/crates/rs-rich-macros) | [docs.rs](https://docs.rs/rs-rich-macros) | checked markup and derive macros, used through `rs-rich-ext` |
 | ![](assets/intuituive/mascot/crates/rs-rich-art.svg){ width="56" } | [`rs-rich-art`](https://crates.io/crates/rs-rich-art) | [on crates.io](https://crates.io/crates/rs-rich-art) | [docs.rs](https://docs.rs/rs-rich-art) | FIGlet text, image→ASCII, GIFs |
@@ -224,6 +224,10 @@ library targets keep the short names, so you write `use rich::Console`.
 | ![](assets/intuituive/mascot/crates/rs-rich-intuituive.svg){ width="56" } | [`rs-rich-intuituive`](https://crates.io/crates/rs-rich-intuituive) | [on crates.io](https://crates.io/crates/rs-rich-intuituive) | [docs.rs](https://docs.rs/rs-rich-intuituive) | intuiTUIve: a reactive, retained TUI framework (new in 0.0.17) |
 | ![](assets/intuituive/mascot/crates/rs-rich-web.svg){ width="56" } | [`rs-rich-web`](https://crates.io/crates/rs-rich-web) | [on crates.io](https://crates.io/crates/rs-rich-web) | [docs.rs](https://docs.rs/rs-rich-web) | serving intuiTUIve apps and terminal programs to a browser (new in 0.0.18) |
 | ![](assets/intuituive/mascot/crates/rs-rich-embed.svg){ width="56" } | [`rs-rich-embed`](https://crates.io/crates/rs-rich-embed) | [on crates.io](https://crates.io/crates/rs-rich-embed) | [docs.rs](https://docs.rs/rs-rich-embed) | a terminal pane and a web view for intuiTUIve apps (new in 0.0.18) |
+| ![](assets/intuituive/mascot/crates/rs-rich-marketplace.svg){ width="56" } | [`rs-rich-marketplace`](https://crates.io/crates/rs-rich-marketplace) | [on crates.io](https://crates.io/crates/rs-rich-marketplace) | [docs.rs](https://docs.rs/rs-rich-marketplace) | the plugin marketplace client: signed index, resolution, verified installs |
+| | [`rs-rich-acp`](https://crates.io/crates/rs-rich-acp) | [on crates.io](https://crates.io/crates/rs-rich-acp) | [docs.rs](https://docs.rs/rs-rich-acp) | an Agent Client Protocol client: JSON-RPC over stdio, typed messages, a sandboxed workspace |
+| ![](assets/noctiluca/lanternfish-32.svg){ width="56" } | [`noctiluca`](https://crates.io/crates/noctiluca) | [on crates.io](https://crates.io/crates/noctiluca) | [docs.rs](https://docs.rs/noctiluca) · [guide](guide/noctiluca.md) | Noctiluca, a terminal web browser on intuiTUIve |
+| | [`cornacai`](https://crates.io/crates/cornacai) | [on crates.io](https://crates.io/crates/cornacai) | [docs.rs](https://docs.rs/cornacai) · [guide](guide/cornacai.md) | Cornacai, a terminal client for coding agents |
 
 <a id="versions-prepared-in-this-checkout"></a>
 <a id="versions-in-this-checkout"></a>

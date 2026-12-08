@@ -4,7 +4,7 @@
 //! zero-width characters, tags) are revealed where the user decides on
 //! something: commands, paths, titles, option names.
 //!
-//! [the design note]: https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/design/cornacai.md
+//! [the design note]: https://buchochelliq-labs.github.io/rs-rich-cli/design/cornacai/
 
 use rich_intuituive::rich::markup::escape;
 

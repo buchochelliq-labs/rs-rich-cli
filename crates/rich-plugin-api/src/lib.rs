@@ -1,5 +1,9 @@
 //! The plugin contract for the `rich` Rust port.
 //!
+//! **Guide:** [Write a
+//! plugin](https://buchochelliq-labs.github.io/rs-rich-cli/guide/write-a-plugin/)
+//! on the rs-rich site shows it in use; these pages are the API reference.
+//!
 //! A plugin implements [`Plugin`]: it describes itself with [`PluginMetadata`]
 //! and adds capabilities through a [`PluginRegistrar`]. A host (`rs-rich-ext`'s
 //! `ExtensionRegistry`) calls [`Plugin::register`], checks the result, and then
@@ -36,7 +40,7 @@
 //! collection with [`export_plugin!`], so that depending on it is enough
 //! ([`linked_plugins`]). And a plugin can be built as a native library or a
 //! WASM module and loaded at run time, through the text-only ABI in [`abi`].
-//! See docs/design/plugin-loading.md. Interactive [`component`]s are
+//! See [docs/design/plugin-loading.md](https://buchochelliq-labs.github.io/rs-rich-cli/design/plugin-loading/). Interactive [`component`]s are
 //! stateful Rust values, so only the first two ways carry them: the runtime
 //! ABI has no component kind.
 //!
@@ -80,7 +84,7 @@
 //! another while it renders). [`PluginRegistrar`] needs
 //! neither: it is borrowed as `&mut dyn` for one `register` call. Every value
 //! type is `Send + Sync`, except the `#[repr(C)]` ABI structs that carry raw
-//! pointers. `tests/auto_traits.rs` asserts this at compile time.
+//! pointers. [`tests/auto_traits.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-plugin-api-v0.1.0/crates/rich-plugin-api/tests/auto_traits.rs) asserts this at compile time.
 
 // A builder method that returns `Self` is `#[must_use]`: dropping its
 // result drops the value (CONTRIBUTING.md, "API conventions").
@@ -139,7 +143,7 @@ use rich::{CodeHighlighter, FenceRenderer, Highlighter, Renderable, Text, Theme}
 /// runtime plugin is versioned by the ABI instead ([`abi::ABI_MAJOR`],
 /// [`abi::ABI_MINOR`]). A marketplace listing of a Cargo crate names it as
 /// `requires.plugin_api` in listing schema 1; schema 2 names the crate
-/// versions instead, as a Cargo requirement (see docs/design/marketplace.md).
+/// versions instead, as a Cargo requirement (see [docs/design/marketplace.md](https://buchochelliq-labs.github.io/rs-rich-cli/design/marketplace/)).
 ///
 /// ```
 /// use rich_plugin_api::{is_supported_api_version, PluginMetadata, PLUGIN_API_VERSION};

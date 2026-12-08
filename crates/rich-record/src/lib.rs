@@ -1,5 +1,9 @@
 //! Record scripted terminal sessions: tapes (#599).
 //!
+//! **Guide:** [Terminal
+//! recordings](https://buchochelliq-labs.github.io/rs-rich-cli/recordings/) on
+//! the rs-rich site shows it in use; these pages are the API reference.
+//!
 //! A tape scripts a session: type, press keys, wait for text on the screen,
 //! take screenshots. [`record::record`] runs it in its shell on a real PTY
 //! with a pinned environment, follows the screen with a VT emulator, and
@@ -105,14 +109,14 @@
 //! rs-rich-embed. Every other dependency is private: vt100 behind
 //! [`terminal::Screen`], fancy-regex behind `tape::Pattern` and
 //! `tape::Mask`, portable-pty, png, gif, flate2, fontdue, ttf-parser,
-//! color_quant and serde_json. `tests/dependencies.rs` pins the list.
+//! color_quant and serde_json. [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-record-v0.1.0/crates/rich-record/tests/dependencies.rs) pins the list.
 //!
-//! Every public type is `Send + Sync` (`tests/auto_traits.rs`). No public
+//! Every public type is `Send + Sync` ([`tests/auto_traits.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-record-v0.1.0/crates/rich-record/tests/auto_traits.rs)). No public
 //! trait is defined here.
 //!
 //! # What is promised
 //!
-//! - **The tape language** (`docs/formats/tape.md`): its grammar, commands,
+//! - **The tape language** ([`docs/formats/tape.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/tape/)): its grammar, commands,
 //!   settings, defaults and limits hold for 1.x, and every docs tape is a
 //!   golden fixture that parses to the same steps. A tape may say which
 //!   version it needs (`Set TapeVersion`); an unknown setting is ignored with
@@ -129,8 +133,8 @@
 //!   their names and that each is valid in its format, not pixels or bytes:
 //!   fonts, rasteriser and encoders may change in a minor. The MP4 is H.264
 //!   (FFmpeg's `libx264`), with AAC sound.
-//! - **`provenance.json`** (`docs/formats/provenance.md`) and the **sound
-//!   format** (`docs/formats/rraudio.md`) are written down, with golden
+//! - **`provenance.json`** ([`docs/formats/provenance.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/provenance/)) and the **sound
+//!   format** ([`docs/formats/rraudio.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/rraudio/)) are written down, with golden
 //!   files.
 //!
 //! # Trust, the environment and limits
@@ -164,7 +168,7 @@
 //! a `check` problem and of a `Wait` that timed out) shows control and
 //! format characters visibly; the typed fields keep the raw text. The
 //! shell runs in a fresh workspace readable by its owner alone, removed
-//! afterwards, with only the environment `docs/formats/tape.md` lists, so
+//! afterwards, with only the environment [`docs/formats/tape.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/tape/) lists, so
 //! no token or secret in the caller's environment reaches a recording. The
 //! variables and their values are promised: one is added in a minor, and
 //! removed or changed only in a major.
@@ -274,7 +278,7 @@ pub mod render {
 pub mod tape {
     //! The tape language: one step per line. The grammar, every command and
     //! setting with the version it appeared in, the defaults and the limits
-    //! are written down in `docs/formats/tape.md`, a promise for 1.x.
+    //! are written down in [`docs/formats/tape.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/tape/), a promise for 1.x.
     //!
     //! ```text
     //! # A comment.
@@ -410,7 +414,7 @@ pub mod audio {
     //! them. A stream of another version (`RRAUDIO2`), one out of range, or
     //! one past [`MAX_SOUND_BYTES`] is skipped with a
     //! [`Warning::SoundSkipped`](crate::Warning::SoundSkipped). The format
-    //! is written down, with golden files, in `docs/formats/rraudio.md`.
+    //! is written down, with golden files, in [`docs/formats/rraudio.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/rraudio/).
 
     pub use crate::sound::{
         Audio, ENV, HEADER, MAGIC, MAX_CHANNELS, MAX_SOUND_BYTES, MAX_TRACK_SAMPLES, SAMPLE_RATES,

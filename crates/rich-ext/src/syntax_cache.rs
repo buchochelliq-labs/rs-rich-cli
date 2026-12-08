@@ -1,4 +1,4 @@
-//! Parse reuse for syntect: [`CachingSyntectHighlighter`] (DIVERGENCES §23).
+//! Parse reuse for syntect: [`CachingSyntectHighlighter`] ([DIVERGENCES §23](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#23-optional-syntax-parse-reuse-syntax-cache)).
 //!
 //! Not part of upstream `rich`. Until 0.1.0 this was rs-rich's off-by-default
 //! `syntax-cache` feature; it moved here, behind rs-rich-ext's

@@ -14,8 +14,8 @@
 //! Loading is behind Cargo features, both off by default:
 //! `dylib-plugins` ([`load_native`]) and `wasm-plugins` ([`load_wasm`]).
 //! A native plugin runs arbitrary code in this process, so load one only from
-//! a path the user chose. See docs/design/plugin-loading.md and the threat
-//! model in docs/PLUGINS.md.
+//! a path the user chose. See [docs/design/plugin-loading.md](https://buchochelliq-labs.github.io/rs-rich-cli/design/plugin-loading/) and the threat
+//! model in [docs/PLUGINS.md](https://buchochelliq-labs.github.io/rs-rich-cli/PLUGINS/).
 //!
 //! [`sanitize_ansi_for_decoder`]: crate::sanitize::sanitize_ansi_for_decoder
 

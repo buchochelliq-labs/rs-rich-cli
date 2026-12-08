@@ -4,7 +4,7 @@
 //! interface. **These traits are the sanctioned extension points of the port.**
 //! Extensions in `rich-ext` (and, later, third-party plugins) implement them;
 //! the faithful core only ever ships upstream's built-in implementations. See
-//! docs/PLUGINS.md.
+//! [docs/PLUGINS.md](https://buchochelliq-labs.github.io/rs-rich-cli/PLUGINS/).
 
 use crate::console::{Console, ConsoleOptions};
 use crate::measure::Measurement;
@@ -33,7 +33,7 @@ mod sealed {
 ///
 /// It is `Send + Sync`, so every renderable, and every box or `Arc` of one,
 /// can cross threads (a [`Live`](crate::live::Live) refresh thread, a shared
-/// layout). Upstream's protocol has no such bound; see docs/DIVERGENCES.md.
+/// layout). Upstream's protocol has no such bound; see [docs/DIVERGENCES.md](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/).
 pub trait Renderable: Send + Sync {
     /// Render to segments that fit `options.max_width`. Port of
     /// `__rich_console__`.

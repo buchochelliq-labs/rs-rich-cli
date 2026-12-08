@@ -5,6 +5,8 @@ This page takes you from nothing to a plugin anyone can install with
 built, tried with the `rich` command, then listed on the
 [marketplace](../marketplace.md).
 
+The API reference is [rs-rich-plugin-api on docs.rs](https://docs.rs/rs-rich-plugin-api).
+
 **No one outside the project has written one yet.** If you do, yours is the
 first community plugin: open a listing pull request (step 6) and say so on
 the issue tracker. A plugin that is small, useful and well tested is the

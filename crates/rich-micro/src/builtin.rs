@@ -1,6 +1,6 @@
 //! The built-in library (#581), compiled in: the packs under
 //! `crates/rich-micro/builtin/`, drawn for this project by
-//! `examples/gen_builtin.rs` and read through the same package reader, under
+//! [`examples/gen_builtin.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-micro-v0.1.0/crates/rich-micro/examples/gen_builtin.rs) and read through the same package reader, under
 //! the same [`PackageLimits`] as any other pack.
 //!
 //! | Pack | Assets |

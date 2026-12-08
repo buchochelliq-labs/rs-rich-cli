@@ -1,7 +1,7 @@
 //! `--style-rule` and `--rules`: conditional styles for the data tables the
 //! CLI draws from a file (0.0.19 workstream 15, #701). Not upstream: a
 //! binary-boundary convenience that composes `rs-rich-ext`'s
-//! `table::rules`; see `docs/PORTING.md`.
+//! `table::rules`; see [`docs/PORTING.md`](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/).
 //!
 //! A rule is read here and applied by whatever draws the table: `--csv`
 //! (and a `.csv` or `.tsv` drawn automatically), `rich profile`'s table of

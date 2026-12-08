@@ -3,10 +3,14 @@
 //! A **faithful** Rust port of the Python [`rich`](https://github.com/Textualize/rich)
 //! terminal-rendering library. This crate mirrors upstream module-for-module.
 //! Its version is independent SemVer; the upstream release it reflects
-//! (currently `rich` 15.0.0) is recorded in `UPSTREAM.toml`.
+//! (currently `rich` 15.0.0) is recorded in [`UPSTREAM.toml`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-v0.1.0/UPSTREAM.toml).
+//!
+//! **Guide:** [the guide's core
+//! section](https://buchochelliq-labs.github.io/rs-rich-cli/guide/core/) on the
+//! rs-rich site shows it in use; these pages are the API reference.
 //!
 //! Local features and the plugin registry live in the separate `rich-ext` crate
-//! — do **not** add non-upstream behavior here. See `AGENTS.md`.
+//! — do **not** add non-upstream behavior here. See [`AGENTS.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-v0.1.0/AGENTS.md).
 //!
 //! ## Example
 //!
@@ -64,7 +68,7 @@
 //!   `default-features = false, features = ["code", "markdown"]` to keep
 //!   `Syntax` and `Markdown` without syntect and its dependencies.
 //! - `onig`: Oniguruma (C) as syntect's regex engine, an opt-in divergence
-//!   (`docs/DIVERGENCES.md` §26). The parse cache and escape-safe JSON that
+//!   ([`docs/DIVERGENCES.md`](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#26-optional-oniguruma-regex-engine-onig) §26). The parse cache and escape-safe JSON that
 //!   were core features before 0.1.0 are rs-rich-ext's now.
 //!
 //! ## Public dependencies
@@ -95,11 +99,11 @@
 //! [`Spinner`]), whose render-time state is atomic or behind a lock.
 //! [`Console`], [`Style`], [`Color`] and [`Theme`] are `Send` and `Sync`
 //! too; [`LogRender`] is `Send` only.
-//! `tests/auto_traits.rs` asserts this at compile time, so losing either
+//! [`tests/auto_traits.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-v0.1.0/crates/rich/tests/auto_traits.rs) asserts this at compile time, so losing either
 //! trait on a type is caught as a breaking change.
 //!
 //! Most modules are partial ports of their upstream counterpart; the per-module
-//! status and parity evidence are in `docs/PORTING.md`.
+//! status and parity evidence are in [`docs/PORTING.md`](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/).
 
 #![deny(missing_docs)]
 #![deny(missing_debug_implementations)]

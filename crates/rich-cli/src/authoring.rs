@@ -1,6 +1,6 @@
 //! `rich completions` and `rich docs`: shell completion scripts, Markdown and
 //! man pages generated from [`cli_spec::spec`]. A binary-boundary convenience
-//! (see `docs/PORTING.md`); `rich config explain|reference` live in
+//! (see [`docs/PORTING.md`](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/)); `rich config explain|reference` live in
 //! `config.rs` next to `config show|validate`.
 
 use super::cli_spec;

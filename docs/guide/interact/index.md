@@ -5,6 +5,8 @@ TUI framework: small interactive components that take the terminal, get an
 answer, and give the terminal back. `rich` has no interactive components, so
 this crate is an rs-rich addition, not a port.
 
+The API reference is [rs-rich-interact on docs.rs](https://docs.rs/rs-rich-interact).
+
 ## Components
 
 A component is a state machine. It handles one `Event` (a key, the mouse, a

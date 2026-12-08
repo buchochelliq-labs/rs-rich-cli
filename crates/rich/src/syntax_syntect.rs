@@ -2,7 +2,7 @@
 //! themes, plus upstream's two ANSI themes.
 //!
 //! Upstream highlights with Pygments, so the token colours are functional, not
-//! byte-identical (DIVERGENCES #18). This module is the whole of the port's
+//! byte-identical ([DIVERGENCES #18](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#18-syntax-highlighting-uses-syntect-not-pygments-non-byte-parity)). This module is the whole of the port's
 //! dependency on `syntect`; everything else talks to the [`CodeHighlighter`]
 //! trait.
 

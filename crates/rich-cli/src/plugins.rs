@@ -2,7 +2,7 @@
 //! info NAME`, and the runtime plugins `--plugin PATH` (or a trusted config's
 //! `plugins`) loads for a render.
 //!
-//! A binary-boundary convenience (docs/PORTING.md): it composes rs-rich-ext's
+//! A binary-boundary convenience ([docs/PORTING.md](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/)): it composes rs-rich-ext's
 //! registry and loaders. Nothing loads unless the user asks: a runtime plugin
 //! needs a path on the command line or in the user's own config, or an
 //! approved `rich plugin install`. WASM loading (`wasm-plugins`) is a default

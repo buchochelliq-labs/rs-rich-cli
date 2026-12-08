@@ -20,7 +20,7 @@
 //!
 //! The first line may name the format, `{"transcript": 1}`, so that a newer
 //! format is refused up front. The format is a promise, written down in
-//! [`docs/formats/acp-transcript.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/formats/acp-transcript.md),
+//! [`docs/formats/acp-transcript.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/acp-transcript/),
 //! and the crate's recorded fixtures must replay in every 1.x release.
 //! Reading is strict: an unknown step is an error at
 //! [`Transcript::parse`], naming the step, rather than a step skipped (a

@@ -27,7 +27,7 @@
 //! A query is at most [`MAX_QUERY_LEN`] bytes, and its parentheses and
 //! `not`s nest at most [`MAX_NESTING`] deep; past either, [`parse`] is an
 //! error. The syntax above is a promise for 1.x: what parses keeps its
-//! meaning, and new modifiers come in minors (`docs/formats/intuituive.md`).
+//! meaning, and new modifiers come in minors ([`docs/formats/intuituive.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/intuituive/)).
 //!
 //! ```
 //! use intuituive::query::{self, Grammar, Kind, Record, Value};

@@ -1,5 +1,9 @@
 //! Compile-time checked markup and derive macros for the `rich` Rust port.
 //!
+//! **Guide:** [the guide's macros
+//! page](https://buchochelliq-labs.github.io/rs-rich-cli/guide/ext/macros/) on
+//! the rs-rich site shows it in use; these pages are the API reference.
+//!
 //! Markup and styles are checked with the core's own parsers, so a literal the
 //! macros accept is one the runtime accepts, with one deliberate addition: the
 //! macros also reject unknown style names and unclosed tags, which the runtime

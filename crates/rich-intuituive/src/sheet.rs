@@ -492,7 +492,7 @@ impl Stylesheet {
     /// its at-rule, and the rest of the sheet applies. Each is in
     /// [`warnings`](Self::warnings). A mistake in what this version knows
     /// (a bad value, an unclosed block, a malformed selector) is an error.
-    /// The grammar is written down in `docs/formats/stylesheet.md`.
+    /// The grammar is written down in [`docs/formats/stylesheet.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/stylesheet/).
     ///
     /// Nesting and variables are bounded, so a stylesheet parses in time
     /// linear in its length: rules nest at most 32 deep, and the text they

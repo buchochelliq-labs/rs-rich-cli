@@ -1,6 +1,6 @@
 //! `--gif` animation controls: `--speed`, `--fps`, `--max-frames` and
 //! `--max-duration`, next to the existing `--loop` (0.0.19, #708). Not
-//! upstream: a binary-boundary convenience (see `docs/PORTING.md`) over
+//! upstream: a binary-boundary convenience (see [`docs/PORTING.md`](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/)) over
 //! rs-rich-art's public `AnimatedArt` and `Stage`, which stay as they are.
 //!
 //! Without `--speed` or `--max-frames`, playback is rs-rich-art's `Stage`

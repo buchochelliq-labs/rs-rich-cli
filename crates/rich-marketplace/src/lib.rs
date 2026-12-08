@@ -1,9 +1,13 @@
 //! The client side of the rs-rich plugin marketplace.
 //!
+//! **Guide:** [the marketplace
+//! page](https://buchochelliq-labs.github.io/rs-rich-cli/marketplace/) on the
+//! rs-rich site shows it in use; these pages are the API reference.
+//!
 //! The marketplace (`buchochelliq-labs/rs-rich-marketplace`) stores where each
 //! artifact is and what it hashes to, never the artifact. This crate reads it
 //! and installs from it, following the contract in
-//! [docs/design/marketplace.md](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/design/marketplace.md):
+//! [docs/design/marketplace.md](https://buchochelliq-labs.github.io/rs-rich-cli/design/marketplace/):
 //!
 //! 1. **Keys** ([`KeySet`]): the trusted generation of the main and backup
 //!    keys, and [`KeySet::walk`] to accept later generations one at a time.
@@ -61,7 +65,7 @@
 //! |---|---|---|---|
 //! | `index.json` | `schema_version` [`INDEX_SCHEMA_VERSION`] | the marketplace's `build_index.py` | this crate |
 //! | `index.json.minisig` | none: minisign `ED`, trusted comment [`INDEX_COMMENT_PREFIX`]`N` | the marketplace's signing workflow | this crate |
-//! | `packages/<id>.json` | `schema_version` [`LISTING_SCHEMA_VERSIONS`] | listing authors (`rich plugin publish`, `add_crate_version.py`), checked by `scripts/validate_marketplace.py` | this crate, the validator |
+//! | `packages/<id>.json` | `schema_version` [`LISTING_SCHEMA_VERSIONS`] | listing authors (`rich plugin publish`, `add_crate_version.py`), checked by [`scripts/validate_marketplace.py`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-marketplace-v0.1.0/scripts/validate_marketplace.py) | this crate, the validator |
 //! | `keys/keys-N.json` and its `.main.minisig`/`.backup.minisig` | `schema_version` [`KEYS_SCHEMA_VERSION`]; trusted comment [`KEYS_COMMENT_PREFIX`]`N` | the maintainer | this crate |
 //! | `marketplace.lock.json` | `schema_version` [`LOCKFILE_SCHEMA_VERSION`] | this crate | this crate |
 //! | `agents.json` | `schema_version` [`AGENTS_SCHEMA_VERSION`] | this crate | this crate, Cornacai |
@@ -104,7 +108,7 @@
 //!   and the disabled packages. That state is the host's format, not a
 //!   promise of this crate; another host keeps its own.
 //! - **The formats' specification** lives in rs-rich-cli's repository:
-//!   `schemas/marketplace/*.schema.json`, `scripts/validate_marketplace.py`
+//!   `schemas/marketplace/*.schema.json`, [`scripts/validate_marketplace.py`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-marketplace-v0.1.0/scripts/validate_marketplace.py)
 //!   and the shared `schemas/marketplace/examples/`, which this crate's tests
 //!   and the validator both run over. A format change is one change to all
 //!   four. The marketplace repository runs that validator, pinned, and its
@@ -119,7 +123,7 @@
 //! incompatible `semver` major would be a major of this crate. The hidden
 //! `__private` module (behind `http`), which names `ureq` types, is outside
 //! SemVer; rs-rich-cli, its one user, requires this crate at its exact
-//! version. Every public type is `Send + Sync` (`tests/auto_traits.rs`), and
+//! version. Every public type is `Send + Sync` ([`tests/auto_traits.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-marketplace-v0.1.0/crates/rich-marketplace/tests/auto_traits.rs)), and
 //! the two traits a host implements, [`Transport`] and [`ArtifactChecker`],
 //! stay open: a method added later has a default body.
 //!

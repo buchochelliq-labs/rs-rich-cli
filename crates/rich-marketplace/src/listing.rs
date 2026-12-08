@@ -1,7 +1,7 @@
 //! A listing, `packages/<id>.json`: one package and every version of it.
 //!
 //! [`Listing::parse`] makes the checks of `schemas/marketplace/listing.schema.json`
-//! and the rules beyond it that `scripts/validate_marketplace.py` makes, so
+//! and the rules beyond it that [`scripts/validate_marketplace.py`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-marketplace-v0.1.0/scripts/validate_marketplace.py) makes, so
 //! the client refuses what the marketplace's CI refuses. As the design says,
 //! within a schema version it reads, a client ignores keys it does not know.
 //! One deliberate difference: a value a newer release may add within

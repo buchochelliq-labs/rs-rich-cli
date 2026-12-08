@@ -826,7 +826,7 @@ fn exec(
 
 /// Run `tape`, named `stem`, and record it: in its shell on a real PTY,
 /// with a pinned environment (only the variables in
-/// `docs/formats/tape.md`, so nothing secret is inherited), in a fresh
+/// [`docs/formats/tape.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/tape/), so nothing secret is inherited), in a fresh
 /// private workspace that is removed afterwards.
 ///
 /// ```no_run
@@ -1400,7 +1400,7 @@ fn fingerprint(bytes: &[u8]) -> String {
 
 /// What `provenance.json` says about where a recording came from, as its
 /// caller knows it: the library runs no program to find out. The file's
-/// schema is in `docs/formats/provenance.md`.
+/// schema is in [`docs/formats/provenance.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/provenance/).
 ///
 /// ```
 /// use rich_record::Provenance;
@@ -2359,7 +2359,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// `provenance.json` as `docs/formats/provenance.md` writes it down:
+    /// `provenance.json` as [`docs/formats/provenance.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/provenance/) writes it down:
     /// schema 1 is written byte for byte as the golden file (but for the
     /// recorder's own version), and the `screenshots` of every schema, the
     /// one before `schema` too, are read back, names that would leave the
