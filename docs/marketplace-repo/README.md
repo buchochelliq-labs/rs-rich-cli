@@ -208,13 +208,14 @@ after it, with no secret:
      `MARKETPLACE_DEPLOY_KEY`.
    - Delete the deploy key's private half from the password manager.
 
-5. **Pin the validator.** Set the repository variable `RS_RICH_CLI_REF` to
-   the rs-rich-cli release whose `scripts/validate_marketplace.py` and
-   `schemas/marketplace` apply: its tag (`release-X.Y.Z`, say
-   `release-0.0.23`) or, better, that tag's commit, which cannot be moved.
-   Move the variable with each release. Without it, the workflows use the
-   commit written in them (`release-0.0.23`'s), never rs-rich-cli's `main`.
-   The pull request check builds `rich` at the same ref.
+5. **The validator is pinned in the workflows.** `RS_RICH_CLI_REF` in
+   `sign-index.yml` and `check-listings.yml` is the rs-rich-cli commit
+   whose `scripts/validate_marketplace.py` and `schemas/marketplace` apply,
+   never rs-rich-cli's `main`. The pull request check builds `rich` at the
+   same commit. Move it with each release the marketplace serves, by a
+   reviewed change to both files. There is no repository variable for it:
+   a hand-set one once drifted from the pin and overrode it, so delete
+   `RS_RICH_CLI_REF` from the repository's Actions variables if it exists.
 
    The signing workflow's own supply chain is pinned the same way: its
    actions by full commit SHA (the tag in a comment), and `jsonschema` and

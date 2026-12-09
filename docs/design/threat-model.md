@@ -698,8 +698,9 @@ says, not in a public issue.
 - [ ] Load: every run checks the lockfile; micro packs read after the
       check.
 - [ ] The signing workflow: actions pinned by commit, Python packages
-      pinned by hash, `RS_RICH_CLI_REF` set to a tag, the environment's
-      required reviewer and branch rule, and the GitHub App's permissions.
+      pinned by hash, `RS_RICH_CLI_REF` a commit written in the workflows
+      (no variable override), the environment's required reviewer and
+      branch rule, and the GitHub App's permissions.
 - [ ] Listing checks: reserved names, tier and recommendation labels,
       `pull_request` only.
 - [ ] A warning when the trust root is not the compiled-in one.
