@@ -9,12 +9,48 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-### Versions: 0.1.0 opened
+## 0.1.0 — to be published (planned about 2026-12-16)
 
-- Every package moves to 0.1.0 after 0.0.28's publication, as the plan to
-  1.0.0's stage 3 says: the internal requirements are written `"0.1.0"`
-  (Cargo's caret holds them to `>=0.1.0, <0.2.0`), and `rs-rich` on PyPI
-  is 0.1.0. `rab.yml` names the release 0.1.0.
+To be published from `main` by one `release.yml` run on rab v2.4.5 (tag
+`release-0.1.0`): every crate at 0.1.0 (core / macros / plugin API / art /
+diagram / mermaid / lumis / ext / micro / record / interact / ratatui /
+intuituive / embed / web / data / marketplace / acp / noctiluca / cornacai /
+CLI), and `rs-rich` 0.1.0 on PyPI (`python-v0.1.0`, same commit). Stage 3
+of [the plan to 1.0.0](docs/plans/1.0.0.md): the API review of the sixteen
+packages of the stable set (fifteen crates and `rs-rich` on PyPI, tracked
+in #968), each reviewed item by item against the Rust API guidelines with
+the maintainer's decisions (#949 to #967). The core still tracks upstream
+`rich` 15.0.0 and the CLI `rich-cli` 1.8.1 (`UPSTREAM.toml`); rendered
+output is unchanged, and no golden fixture changed. The six 0.x crates
+(diagram, mermaid, lumis, data, ratatui, web) move to 0.1.0 without a
+review. Every internal requirement is written `"0.1.0"` (Cargo's caret:
+`>=0.1.0, <0.2.0`), except rs-rich-macros's and rs-rich-marketplace's, which
+are exact (`=0.1.0`). The breaks `cargo-semver-checks` reports are listed
+with their reasons in `api/semver-breaks.toml` (248 entries). See
+[the release notes](docs/releases/0.1.0.md).
+
+### Python: what changed since `rs-rich` 0.0.16
+
+`scripts/python_api_diff.py` against `python-v0.0.16`: 40 names added,
+none removed, so no stable name is lost.
+
+- **Added:** `rs_rich.errors.RichError`; the new Rich-shaped modules
+  `rs_rich.cells` (`cell_len`, `chop_cells`, `set_cell_size`,
+  `split_graphemes`, `split_text`), `rs_rich.filesize` (`decimal`,
+  `pick_unit_and_suffix`), `rs_rich.ansi.AnsiDecoder`,
+  `rs_rich.protocol` (`is_renderable`, `rich_cast`),
+  `rs_rich.abc.RichRenderable`, `rs_rich.color_triplet.ColorTriplet` and
+  `rs_rich.region.Region`; `rs_rich.micro.MicroRejected` and
+  `micro_installed_packs`; and `kind` on `DataSourceError`,
+  `DiagramLayoutError`, `DotError`, `FigletFontError`, `InteractError` and
+  `MicroError`.
+- **Deprecated:** `MicroRegistry(trust_project=...)`, for
+  `project_trusted=`; it may be removed in 0.2.0 at the earliest.
+- **Provisional** (may change in a minor): `rs_rich.data`,
+  `rs_rich.diagram`, `rs_rich.mermaid`, lumis and `rs_rich.tui`'s serving
+  names, marked by `__stability__` (#965, below).
+- **Minimum Python:** CPython 3.11 (was 3.9), with free-threaded 3.14t
+  wheels.
 
 ### Documentation across the stable set: the 0.1.0 review (#967)
 
