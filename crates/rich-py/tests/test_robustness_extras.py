@@ -239,7 +239,11 @@ def test_task_tree_add_is_not_quadratic():
                 p = t.add("x", p)
             return time.perf_counter() - s
         build(200)
-        a, b = build(1000), build(4000)
+        # The fastest of a few runs each: one build of a few milliseconds is
+        # at the mercy of a shared runner's scheduler (a macOS run once
+        # measured 18x with nothing quadratic in it).
+        a = min(build(1000) for _ in range(5))
+        b = min(build(4000) for _ in range(5))
         print("RATIO", b / a)
         """,
         timeout=120,
