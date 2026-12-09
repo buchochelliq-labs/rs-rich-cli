@@ -25,8 +25,8 @@ output is unchanged, and no golden fixture changed. The six 0.x crates
 (diagram, mermaid, lumis, data, ratatui, web) move to 0.1.0 without a
 review. Every internal requirement is written `"0.1.0"` (Cargo's caret:
 `>=0.1.0, <0.2.0`), except rs-rich-macros's and rs-rich-marketplace's, which
-are exact (`=0.1.0`). The breaks `cargo-semver-checks` reports are listed
-with their reasons in `api/semver-breaks.toml` (248 entries). See
+are exact (`=0.1.0`). Every break is on record with the decision behind it
+in `api/semver-breaks.toml` (248 entries). See
 [the release notes](docs/releases/0.1.0.md).
 
 ### Python: what changed since `rs-rich` 0.0.16
