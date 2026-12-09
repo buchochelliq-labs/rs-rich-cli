@@ -3,7 +3,7 @@
 //! Parses the FIGfont (`.flf`) format and lays characters out with FIGlet's
 //! kerning/smushing rules — the algorithm shared by `figlet(6)` and `pyfiglet`.
 //! Output is byte-parity with `pyfiglet` for the bundled font (see
-//! `tests/figlet_parity.rs`).
+//! [`tests/figlet_parity.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-art-v0.1.0/crates/rich-art/tests/figlet_parity.rs)).
 
 use std::collections::HashMap;
 use std::fmt;

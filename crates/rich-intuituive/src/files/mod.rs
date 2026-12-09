@@ -1,6 +1,6 @@
 //! A file manager's components, behind the off-by-default `files` feature:
 //! what rebuilding [Yazi](https://github.com/sxyazi/yazi) by hand
-//! (`examples/files.rs`) took a few hundred lines each to write. A plugin:
+//! ([`examples/files.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-intuituive-v0.1.0/crates/rich-intuituive/examples/files.rs)) took a few hundred lines each to write. A plugin:
 //! each component with a generic shape underneath is that core component
 //! with a file system plugged in ([`miller`] on
 //! [`miller_of`](crate::miller::miller_of), [`tasks`] on [`jobs`](crate::jobs),

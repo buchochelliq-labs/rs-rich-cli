@@ -17,7 +17,7 @@
 //! **Ids and default keys are a promise.** A binding's id is
 //! `context.action` (`select.down`, `pager.search`): an id leaves only in a
 //! major, new ids come in minors, and a built-in's default keys are only
-//! added to in a minor (losing one is a major). `tests/keymap_ids.rs` pins
+//! added to in a minor (losing one is a major). [`tests/keymap_ids.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-interact-v0.1.0/crates/rich-interact/tests/keymap_ids.rs) pins
 //! every built-in id with its default keys. The overrides format is
 //! [`Overrides::parse`]'s, written down there.
 //!

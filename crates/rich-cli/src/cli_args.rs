@@ -1,5 +1,5 @@
 //! The shared tokenizer every `rich` parser reads its arguments through
-//! (#964 items 10 and 11; `docs/cli-contract.md`, "Flags").
+//! (#964 items 10 and 11; [`docs/cli-contract.md`](https://buchochelliq-labs.github.io/rs-rich-cli/cli-contract/#flags), "Flags").
 //!
 //! [`tokenize`] runs once, before any parser sees the command line:
 //!

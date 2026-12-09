@@ -1,10 +1,10 @@
 //! Perceptual image diffing — CIELAB ΔE, denoised, reported as ranked regions.
 //!
 //! **Not a port.** `rich` has no image diffing; this is our own feature (see
-//! `AGENTS.md`). The reference implementation is `scripts/image_diff.py`
+//! [`AGENTS.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-art-v0.1.0/AGENTS.md)). The reference implementation is [`scripts/image_diff.py`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-art-v0.1.0/scripts/image_diff.py)
 //! (Pillow, NumPy and SciPy; not run in CI), the oracle
 //! `tests/fixtures/halo-expected.json` was made with — the same role
-//! `scripts/capture_golden.py` plays for render parity.
+//! [`scripts/capture_golden.py`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-art-v0.1.0/scripts/capture_golden.py) plays for render parity.
 //!
 //! There is no written format: a [`DiffReport`]'s fields keep their meaning
 //! in 1.x, and a JSON report, if one is added, will carry a schema version

@@ -76,9 +76,13 @@ pub struct VideoFrame {
 /// and whether the view shows it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Region {
+    /// The video's node.
     pub node: NodeId,
+    /// Where it is, in CSS pixels of the document.
     pub rect: Rect,
+    /// Whether it plays.
     pub playing: bool,
+    /// Whether the view shows it.
     pub on_screen: bool,
     /// How long the app's pacing wants between two of its frames; never
     /// less than [`MIN_INTERVAL`].
@@ -441,12 +445,13 @@ pub fn screencast_area(regions: &[Region], view: Option<Rect>) -> Option<Rect> {
 ///   screen get no frames (the tab sends none).
 /// - The newest frame is offered first; one that is not due is dropped.
 /// - What a frame cost is what the painter counted for its picture
-///   ([`picture_bytes`]), taken when the next frame comes: a frame not
+///   (`picture_bytes`), taken when the next frame comes: a frame not
 ///   yet painted is counted at the pacer's estimate.
 /// - When the share allows fewer than the budget's floor of frames a
 ///   second, the region steps down: Kitty, iTerm2, Sixel, then cells.
 pub struct Pacing {
     formats: PixelFormats,
+    /// The bytes a second the moving regions may cost in all.
     pub budget: ByteBudget,
     /// The protocol a new region starts at.
     pub start: Pixels,
@@ -454,6 +459,18 @@ pub struct Pacing {
     pub others: usize,
     regions: HashMap<NodeId, Paced>,
     cell: rich_art::graphics::CellPixels,
+}
+
+impl std::fmt::Debug for Pacing {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Pacing")
+            .field("formats", &self.formats)
+            .field("budget", &self.budget)
+            .field("start", &self.start)
+            .field("others", &self.others)
+            .field("cell", &self.cell)
+            .finish_non_exhaustive()
+    }
 }
 
 /// One region's pacing.
@@ -679,10 +696,15 @@ pub fn take_every(paced: Duration, encode: Option<Duration>) -> Duration {
 /// is drawn in.
 #[derive(Clone, Debug)]
 pub struct Job {
+    /// The region's node.
     pub node: NodeId,
+    /// The frame.
     pub picture: Picture,
+    /// The protocol it is drawn with.
     pub pixels: Pixels,
+    /// Its width in cells.
     pub cols: usize,
+    /// Its height in cells.
     pub rows: usize,
 }
 

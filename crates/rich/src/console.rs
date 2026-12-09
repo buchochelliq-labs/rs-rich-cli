@@ -4,7 +4,7 @@
 //! detection, markup and highlighting, printing and logging, capture,
 //! recording and export, render hooks, the alternate screen and paging.
 //! What reads Python objects (file objects, Jupyter, `print_exception`,
-//! `log_locals`) is not ported (docs/DIVERGENCES.md §43).
+//! `log_locals`) is not ported ([docs/DIVERGENCES.md](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#43-console-features-tied-to-python-objects-or-jupyter) §43).
 
 use std::io::{IsTerminal, Write};
 
@@ -314,6 +314,19 @@ pub struct RenderStrOptions<'a> {
     pub highlighter: Option<&'a dyn Highlighter>,
 }
 
+impl<'a> std::fmt::Debug for RenderStrOptions<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RenderStrOptions")
+            .field("style", &self.style)
+            .field("justify", &self.justify)
+            .field("overflow", &self.overflow)
+            .field("emoji", &self.emoji)
+            .field("markup", &self.markup)
+            .field("highlight", &self.highlight)
+            .finish_non_exhaustive()
+    }
+}
+
 /// An environment to detect the terminal from, in place of the process's:
 /// upstream's `Console(_environ=…)`. See [`ConsoleBuilder::environ`].
 pub type Environ = std::collections::HashMap<String, String>;
@@ -418,6 +431,19 @@ fn current_capture(captures: &mut CaptureStacks) -> Option<&mut Vec<Segment>> {
 
 /// The high-level interface for rendering to a terminal. Mirrors
 /// `rich.console.Console`.
+///
+/// A console that records what it prints, as upstream's
+/// `Console(record=True)`, read back with
+/// [`export_text_recorded`](Self::export_text_recorded):
+///
+/// ```
+/// use rich::Console;
+///
+/// let console = Console::builder().record(true).width(40).build();
+/// console.print_str("Where there is a [bold cyan]Will[/bold cyan] there [u]is[/u] a [i]way[/i].");
+/// let text = console.export_text_recorded(true, false).unwrap();
+/// assert_eq!(text, "Where there is a Will there is a way.\n");
+/// ```
 pub struct Console {
     /// Values extensions keep on the console, one per type (see
     /// `ConsoleExtensions`); none by default. Core never reads them.
@@ -508,6 +534,37 @@ pub struct Console {
     live_stack: LiveStack,
 }
 
+impl std::fmt::Debug for Console {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Console")
+            .field("code_highlighting", &self.code_highlighting)
+            .field("color_system", &self.color_system)
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("terminal_size", &self.terminal_size)
+            .field("environ", &self.environ)
+            .field("is_terminal", &self.is_terminal)
+            .field("no_color", &self.no_color)
+            .field("quiet", &self.quiet)
+            .field("soft_wrap", &self.soft_wrap)
+            .field("style", &self.style)
+            .field("emoji", &self.emoji)
+            .field("highlight", &self.highlight)
+            .field("legacy_windows", &self.legacy_windows)
+            .field("safe_box", &self.safe_box)
+            .field("ascii_only", &self.ascii_only)
+            .field("base_style", &self.base_style)
+            .field("markup", &self.markup)
+            .field("emoji_variant", &self.emoji_variant)
+            .field("tab_size", &self.tab_size)
+            .field("is_alt_screen", &self.is_alt_screen)
+            .field("record", &self.record)
+            .field("log_time", &self.log_time)
+            .field("log_path", &self.log_path)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A console's live stack, shared by its clones.
 type LiveStack =
     std::sync::Arc<std::sync::Mutex<Vec<std::sync::Arc<dyn std::any::Any + Send + Sync>>>>;
@@ -521,6 +578,7 @@ fn no_alt_screen() -> crate::errors::RichError {
 
 /// Rendered lines placed at an offset on the screen: each line is preceded
 /// by a cursor move to its row. Port of `rich.console.ScreenUpdate`.
+#[derive(Debug)]
 pub struct ScreenUpdate {
     lines: Vec<Vec<Segment>>,
     x: usize,
@@ -603,6 +661,7 @@ impl Clone for Console {
 
 /// A theme in use on a [`Console`] until this guard drops. Returned by
 /// [`Console::use_theme`]; upstream's `ThemeContext`.
+#[derive(Debug)]
 pub struct ThemeContext<'a> {
     console: &'a mut Console,
 }
@@ -631,6 +690,7 @@ impl Drop for ThemeContext<'_> {
 
 /// The alternate screen in use on a [`Console`] until this guard drops.
 /// Returned by [`Console::screen`]; upstream's `ScreenContext`.
+#[derive(Debug)]
 pub struct ScreenContext<'a> {
     console: &'a Console,
     hide_cursor: bool,
@@ -913,7 +973,7 @@ impl Console {
         &self.base_style
     }
 
-    /// Register a highlighter. **The core plugin seam** — see docs/PLUGINS.md.
+    /// Register a highlighter. **The core plugin seam** — see [docs/PLUGINS.md](https://buchochelliq-labs.github.io/rs-rich-cli/PLUGINS/).
     /// [`Highlighter`] is `Send + Sync`, so the console (and its clones,
     /// which share it) can be used from other threads, an auto-refreshing
     /// [`Live`](crate::live::Live) among them, without a lock around it.
@@ -1762,7 +1822,7 @@ impl Console {
     /// `unique_id` prefixes every generated id/class. Upstream's auto-computed
     /// default hashes Python `repr()` output (not reproducible in Rust), so this
     /// port takes an explicit id; output is byte-parity with
-    /// `export_svg(title=…, unique_id=…)` (see docs/DIVERGENCES.md #15).
+    /// `export_svg(title=…, unique_id=…)` (see [docs/DIVERGENCES.md](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#15-exports-done-html-both-forms-svg-svg-needs-an-explicit-unique_id) #15).
     ///
     /// [`SVG_EXPORT_THEME`]: crate::terminal_theme::SVG_EXPORT_THEME
     pub fn export_svg(&self, title: &str, unique_id: &str, f: impl FnOnce(&Console)) -> String {
@@ -2129,7 +2189,7 @@ impl Console {
     /// which `Table` cells, `Tree` labels and `Columns` items go through.
     ///
     /// Malformed markup falls back to the literal text, as
-    /// [`build_text`](Console::build_text) does (docs/DIVERGENCES.md §2).
+    /// [`build_text`](Console::build_text) does ([docs/DIVERGENCES.md](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#2-markup-the-lenient-print-path-is-opt-out-not-opt-in) §2).
     pub fn render_str(&self, content: &str, highlight: Option<bool>) -> Text {
         let highlight = highlight.unwrap_or(self.highlight);
         // `markup.render` returns the (emoji-replaced) string untouched when it
@@ -2509,7 +2569,7 @@ impl Renderable for Text {
 
 /// The keyword arguments of upstream's `Console.export_html` and
 /// `save_html`, for [`Console::export_html_recorded`].
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct ExportHtmlOptions<'a> {
     /// `theme=`: the palette, or `None` for
     /// [`DEFAULT_TERMINAL_THEME`](crate::terminal_theme::DEFAULT_TERMINAL_THEME).
@@ -2537,7 +2597,7 @@ impl Default for ExportHtmlOptions<'_> {
 
 /// The keyword arguments of upstream's `Console.export_svg` and `save_svg`,
 /// for [`Console::export_svg_recorded`].
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct ExportSvgOptions<'a> {
     /// `title=`: the window title (default `"Rich"`).
     pub title: &'a str,
@@ -2555,7 +2615,7 @@ pub struct ExportSvgOptions<'a> {
     /// default hashes Python's `repr()` of the segments, which Rust cannot
     /// reproduce ([DIVERGENCES §15]); the default here is `"terminal"`.
     ///
-    /// [DIVERGENCES §15]: https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/DIVERGENCES.md#15-exports-done-html-both-forms--svg-svg-needs-an-explicit-unique_id
+    /// [DIVERGENCES §15]: https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#15-exports-done-html-both-forms-svg-svg-needs-an-explicit-unique_id
     pub unique_id: &'a str,
 }
 
@@ -2600,6 +2660,35 @@ pub struct ConsoleBuilder {
     log_path: bool,
     log_time_format: Option<LogTimeFormat>,
     get_datetime: Option<GetDateTime>,
+}
+
+impl std::fmt::Debug for ConsoleBuilder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ConsoleBuilder")
+            .field("force_terminal", &self.force_terminal)
+            .field("color_system", &self.color_system)
+            .field("color_system_set", &self.color_system_set)
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("no_color", &self.no_color)
+            .field("emoji", &self.emoji)
+            .field("highlight", &self.highlight)
+            .field("legacy_windows", &self.legacy_windows)
+            .field("safe_box", &self.safe_box)
+            .field("ascii_only", &self.ascii_only)
+            .field("theme", &self.theme)
+            .field("markup", &self.markup)
+            .field("emoji_variant", &self.emoji_variant)
+            .field("tab_size", &self.tab_size)
+            .field("environ", &self.environ)
+            .field("quiet", &self.quiet)
+            .field("soft_wrap", &self.soft_wrap)
+            .field("style", &self.style)
+            .field("record", &self.record)
+            .field("log_time", &self.log_time)
+            .field("log_path", &self.log_path)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ConsoleBuilder {
@@ -2972,7 +3061,7 @@ fn term_colors(colors: &str) -> Option<ColorSystem> {
 ///
 /// Upstream `rich` special-cases Windows for the same reason. It reaches the
 /// platform APIs directly; we ask `anstyle-query`, which avoids hand-written
-/// `unsafe` FFI for a console handle (see `docs/DIVERGENCES.md`).
+/// `unsafe` FFI for a console handle (see [`docs/DIVERGENCES.md`](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/)).
 #[cfg_attr(windows, allow(unused_variables))]
 fn detect_color_system(environ: Option<&Environ>) -> ColorSystem {
     // Windows. This function is only reached when stdout is a terminal (see
@@ -3076,8 +3165,18 @@ pub enum PrintObject<'a> {
     Renderable(&'a dyn Renderable),
 }
 
+impl std::fmt::Debug for PrintObject<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            PrintObject::Str(s) => f.debug_tuple("Str").field(s).finish(),
+            PrintObject::Text(t) => f.debug_tuple("Text").field(t).finish(),
+            PrintObject::Renderable(_) => f.debug_tuple("Renderable").finish_non_exhaustive(),
+        }
+    }
+}
+
 /// The keyword arguments of upstream's `Console.print`, after defaults.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct PrintOptions<'a> {
     /// String to write between print data (`sep`, default `" "`).
     pub sep: &'a str,
@@ -3148,11 +3247,21 @@ pub enum LogObject<'a> {
     Renderable(std::sync::Arc<dyn Renderable>),
 }
 
+impl std::fmt::Debug for LogObject<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            LogObject::Str(s) => f.debug_tuple("Str").field(s).finish(),
+            LogObject::Text(t) => f.debug_tuple("Text").field(t).finish(),
+            LogObject::Renderable(_) => f.debug_tuple("Renderable").finish_non_exhaustive(),
+        }
+    }
+}
+
 /// The keyword arguments of upstream's `Console.log`, after defaults.
 /// `log_locals` is not ported ([DIVERGENCES §43]).
 ///
-/// [DIVERGENCES §43]: https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/DIVERGENCES.md#43-console-features-tied-to-python-objects-or-jupyter
-#[derive(Clone)]
+/// [DIVERGENCES §43]: https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#43-console-features-tied-to-python-objects-or-jupyter
+#[derive(Clone, Debug)]
 pub struct LogOptions<'a> {
     /// String to write between log data (`sep`, default `" "`).
     pub sep: &'a str,

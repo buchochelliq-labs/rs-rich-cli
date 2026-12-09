@@ -6,6 +6,8 @@ emoji-sized inline images and animations, written `Deploying :micro:rocket:`.
 port, and core is unchanged: `:micro:name:` is not an emoji code, so it
 passes through core as plain text.
 
+The API reference is [rs-rich-micro on docs.rs](https://docs.rs/rs-rich-micro).
+
 Version 0.0.1 holds the model, the `.richmicro` package format, the layered
 registry, the markup, the drawing (Kitty, iTerm2 or Sixel images where the
 terminal supports them, half-block cells or the emoji or text fallback

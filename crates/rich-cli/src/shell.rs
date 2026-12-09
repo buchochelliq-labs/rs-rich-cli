@@ -1,5 +1,5 @@
 //! `rich shell init|status|link`: shell integration helpers (0.0.19, #715).
-//! Not upstream: a binary-boundary convenience (see `docs/PORTING.md`) that
+//! Not upstream: a binary-boundary convenience (see [`docs/PORTING.md`](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/)) that
 //! composes public rs-rich-ext APIs only — `cli_doc::generate` for the
 //! completions, `workflow::CommandRecord`/`CommandView` for the status line
 //! and `hyperlink::Hyperlinker` for OSC 8 file links.

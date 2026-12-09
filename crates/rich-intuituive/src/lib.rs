@@ -1,5 +1,9 @@
 //! intuiTUIve: a reactive, retained terminal UI framework built on rs-rich.
 //!
+//! **Guide:** [the intuiTUIve
+//! guide](https://buchochelliq-labs.github.io/rs-rich-cli/guide/intuituive/) on
+//! the rs-rich site shows it in use; these pages are the API reference.
+//!
 //! You describe the screen once, as a tree of nodes, and keep your state in
 //! [signals](signal). When a signal changes, the nodes that read it draw
 //! again, and only the cells that changed are sent to the terminal. There
@@ -102,7 +106,7 @@
 //!   with a snapshot (see [`testing`]).
 //!
 //! The design, and how it compares with ratatui, is in
-//! `docs/design/intuituive.md`.
+//! [`docs/design/intuituive.md`](https://buchochelliq-labs.github.io/rs-rich-cli/design/intuituive/).
 //!
 //! # Features
 //!
@@ -116,7 +120,7 @@
 //! | `art` | | `image`, `image_graphics`, `big_text`, `banner`, `sprite_sheet`: pictures in cells or a graphics protocol (rs-rich-art's types are public under it) | rs-rich-art |
 //! | `micro` | | `micro_sprite`: rs-rich-micro's assets as sprites (its types public under it); turns on `art` | rs-rich-micro |
 //! | `pcm` | | `audio`: raw PCM a buffer at a time, playback timing and a simulated capture; no dependency | |
-//! | `audio` | | capture and playback on a sound card (`audio::input`, `audio::output`, `audio::devices`); not built on docs.rs | cpal, alsa-sys (Linux) |
+//! | `audio` | | capture and playback on a sound card (`audio::input`, `audio::output`, `audio::devices`) | cpal, alsa-sys (Linux) |
 //! | `pulse` | | `audio::Host::Pulse`: PulseAudio and PipeWire sources; turns on `audio` | cpal's PulseAudio client |
 //! | `wav` | | `audio::wav`, `audio::wav_writer`, `audio::record` | hound |
 //! | `viz` | | `meter`, `sparkline`, `spectrogram`, `bar_spectrum` and their `_with` forms, `Node::hold` | |
@@ -158,7 +162,7 @@
 //! and tracing-subscriber (`tracing`; its install error is wrapped in
 //! `log::InstallError`). Downstream, rs-rich-embed, rs-rich-web,
 //! Noctiluca and Cornacai name this crate's types, so a major here is a
-//! major of each. `tests/dependencies.rs` pins the list and checks the API
+//! major of each. [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-intuituive-v0.1.0/crates/rich-intuituive/tests/dependencies.rs) pins the list and checks the API
 //! snapshot for private crates.
 //!
 //! # What is promised
@@ -175,10 +179,10 @@
 //!   …) that stylesheets select by.
 //! - **Layout arithmetic**: what [`Size`], the alignments and
 //!   [`Solver::Native`] give, as documented.
-//! - **The formats it reads**: stylesheets (`docs/formats/stylesheet.md`,
+//! - **The formats it reads**: stylesheets ([`docs/formats/stylesheet.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/stylesheet/),
 //!   where what a newer minor adds is skipped with a warning), keymap and
 //!   theme files, the [`query`] language, the [`state`] files and the log
-//!   console's lines (`docs/formats/intuituive.md`), and the environment
+//!   console's lines ([`docs/formats/intuituive.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/intuituive/)), and the environment
 //!   variables below.
 //!
 //! **What widgets look like is not promised.** The cells a built-in draws
@@ -189,9 +193,9 @@
 //! (signals, [`Ctx::quit_with`] values, a row's text) where you can.
 //!
 //! **Performance is not a SemVer promise.** CI gates it
-//! (`tests/versus_ratatui.rs`: no slower than ratatui on a tick or a
+//! ([`tests/versus_ratatui.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-intuituive-v0.1.0/crates/rich-intuituive/tests/versus_ratatui.rs): no slower than ratatui on a tick or a
 //! selection move, within 1.5× on a log append, never more bytes;
-//! `tests/paint_bench.rs`: the `best` paint strategy within 5% of the best
+//! [`tests/paint_bench.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-intuituive-v0.1.0/crates/rich-intuituive/tests/paint_bench.rs): the `best` paint strategy within 5% of the best
 //! fixed one), and a regression past those bars is a bug fixed in a
 //! patch. [`FrameStats`] and [`screen::PaintStats`] are informational.
 //!
@@ -245,14 +249,14 @@
 //!   [`finder::ItemFeed`], [`finder::FuzzySource`]) is `Send`, moved to it
 //!   rather than shared.
 //!
-//! `tests/auto_traits.rs` pins the table: a type that loses or gains
+//! [`tests/auto_traits.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-intuituive-v0.1.0/crates/rich-intuituive/tests/auto_traits.rs) pins the table: a type that loses or gains
 //! `Send` or `Sync` fails it.
 //!
 //! # Environment
 //!
 //! The names and the values listed hold for 1.x; new values may be added;
 //! a value not listed is ignored. The full table is in
-//! `docs/formats/intuituive.md`.
+//! [`docs/formats/intuituive.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/intuituive/).
 //!
 //! | variable | values |
 //! |---|---|
@@ -335,7 +339,7 @@
 
 #![deny(missing_docs)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
-#![warn(missing_debug_implementations)]
+#![deny(missing_debug_implementations)]
 // A builder method that returns `Self` is `#[must_use]`: dropping its
 // result drops the value (CONTRIBUTING.md, "API conventions").
 #![warn(clippy::return_self_not_must_use)]
@@ -613,6 +617,12 @@ pub use viz::{
 pub use watch::{
     ChangeKind, PathChange, PathEvent, PathWatch, WatchOptions, watch_path, watch_path_with,
 };
+
+/// The README's example, compiled as a doctest (#967 D7); `no_run`, as it
+/// needs a terminal.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+pub struct ReadmeDoctests;
 
 /// The crate's insides, for its fuzz targets (`fuzz/`). Outside SemVer:
 /// any of it may change or go in any release.

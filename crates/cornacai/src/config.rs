@@ -1,7 +1,7 @@
 //! The configuration file, `cornacai/config.toml` in the user's config
 //! directory, and the agents Cornacai knows how to start: built in, and
 //! recorded from the marketplace's `agent` listings (`rich plugin install
-//! ID`). The format is `docs/formats/cornacai-config.md`:
+//! ID`). The format is [`docs/formats/cornacai-config.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/cornacai-config/):
 //!
 //! ```toml
 //! # The agent's launch command: the program and its arguments (a string

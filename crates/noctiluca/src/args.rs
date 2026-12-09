@@ -11,17 +11,25 @@ use crate::dump::Format as Dump;
 pub struct Args {
     /// An address, a file, or a keyword and its words.
     pub target: Vec<String>,
+    /// `--view NAME`: the view to open in.
     pub view: Option<View>,
     /// `--audio`: sound on, over SSH too.
     pub audio: bool,
     /// `--mute` (or `--no-audio`): sound off, here too.
     pub mute: bool,
+    /// `--profile NAME`: the Chrome profile to use, kept between runs.
     pub profile: Option<String>,
+    /// `--chrome PATH`: the Chrome (or Chromium) program to start.
     pub chrome: Option<PathBuf>,
+    /// `--images MODE`: how pictures are drawn.
     pub images: Option<Images>,
+    /// `--fps N`: the most frames a second a moving region is drawn at.
     pub fps: Option<u32>,
+    /// `--dump FORMAT`: print the page once in this format and exit.
     pub dump: Option<Dump>,
+    /// `--no-js`: JavaScript off.
     pub no_js: bool,
+    /// `--config PATH`: the config file to read in place of the default.
     pub config: Option<PathBuf>,
     /// `--adapt LIST`: rules switched off (`-name`) or on (`+name`).
     pub adapt: Option<String>,
@@ -34,7 +42,7 @@ pub struct Args {
     /// own shows.
     pub transparent: bool,
     /// `--ssh HOST`: Chrome runs here, its network goes through HOST
-    /// ([`crate::ssh`]).
+    /// (the crate's `ssh` module).
     pub ssh: Option<String>,
     /// `--ssh-arg ARG`, repeatable: the user's own options for that ssh.
     pub ssh_args: Vec<String>,
@@ -42,7 +50,7 @@ pub struct Args {
     /// (`right`, `left`, `up`, `down`), and return.
     pub split: Option<crate::host::Direction>,
     /// `--control`: listen on the control socket, for `noctiluca action`
-    /// ([`crate::control`]).
+    /// (the crate's `control` module).
     pub control: bool,
     /// `--read-only`: listen, and refuse every verb that changes anything.
     pub read_only: bool,
@@ -51,24 +59,31 @@ pub struct Args {
 /// What the command line asks for.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Run {
+    /// Open a browser on these switches.
     Browse(Args),
     /// `noctiluca keys [--site HOST]`: the keys, and a site's.
     Keys {
+        /// `--site HOST`: the site whose keys to list too.
         site: Option<String>,
+        /// `--config PATH`: the config file to read the keys from.
         config: Option<PathBuf>,
     },
     /// `noctiluca ls [--json]`: the sessions listening.
     Ls {
+        /// `--json`: print the sessions as JSON.
         json: bool,
     },
     /// `noctiluca action …`: one verb to a running session.
     Action(crate::control::ActionArgs),
     /// `noctiluca ls --help` or `noctiluca action --help`.
     ControlHelp,
+    /// `--help`: print [`USAGE`].
     Help,
+    /// `--version`: print the version.
     Version,
 }
 
+/// The text `noctiluca --help` prints.
 pub const USAGE: &str = "\
 noctiluca: a terminal web browser
 
@@ -299,6 +314,8 @@ pub fn sound_on(args: &Args, config_audio: bool, over_ssh: bool) -> bool {
     args.audio || config_audio || !over_ssh
 }
 
+/// The adaptation rules to use: `configured` changed by `--adapt`, or none
+/// under `--no-adapt`; an error names a rule `--adapt` does not know.
 pub fn adapt_of(
     args: &Args,
     configured: crate::adapt::Adapt,

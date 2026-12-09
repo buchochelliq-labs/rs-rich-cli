@@ -31,6 +31,17 @@ pub struct Status {
     refresh_per_second: f64,
 }
 
+impl std::fmt::Debug for Status {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Status")
+            .field("spinner_style", &self.spinner_style)
+            .field("speed", &self.speed)
+            .field("spinner", &self.spinner)
+            .field("refresh_per_second", &self.refresh_per_second)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Status {
     /// A status showing `message` with the default `dots` spinner, styled
     /// `status.spinner` (green in the default theme).
@@ -207,6 +218,7 @@ impl Status {
 }
 
 /// A running [`Status`] display, returned by [`Status::start`].
+#[derive(Debug)]
 pub struct LiveStatus<W: Write + Send + 'static> {
     status: Arc<Mutex<Status>>,
     live: AutoLive<W>,

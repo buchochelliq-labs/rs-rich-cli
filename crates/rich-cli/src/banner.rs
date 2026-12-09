@@ -1,6 +1,6 @@
 //! `rich banner TEXT`: a FIGlet banner, with a font, a style or colour
 //! gradient, alignment and width fitting (0.0.19, #708). Not upstream: a
-//! binary-boundary convenience (see `docs/PORTING.md`) over rs-rich-art's
+//! binary-boundary convenience (see [`docs/PORTING.md`](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/)) over rs-rich-art's
 //! public FIGlet API (`FigletFont`, `FigletFont::render`) and rs-rich-ext's
 //! `palette::gradient`, behind the CLI's `art` feature.
 //!

@@ -11,7 +11,7 @@
 //!   in brackets;
 //! - an image is a link to its source, by the same rules.
 //!
-//! [the design note]: https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/design/cornacai.md
+//! [the design note]: https://buchochelliq-labs.github.io/rs-rich-cli/design/cornacai/
 
 use std::ops::Range;
 

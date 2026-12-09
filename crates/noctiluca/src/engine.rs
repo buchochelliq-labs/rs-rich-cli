@@ -1,5 +1,5 @@
 //! The [`Engine`] trait: what Noctiluca needs from a browser, so the
-//! browser behind it can change (decision 1 of `docs/design/browser.md`).
+//! browser behind it can change (decision 1 of [`docs/design/browser.md`](https://buchochelliq-labs.github.io/rs-rich-cli/design/browser/)).
 //! Its backend is [`ChromeBackend`](crate::cdp::ChromeBackend), over
 //! rs-rich-embed's `ChromeEngine`.
 //!

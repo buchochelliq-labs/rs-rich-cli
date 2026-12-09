@@ -5,7 +5,7 @@
 //! and a named pipe on Windows, behind the same API.
 //!
 //! The program names its [`Verb`]s, says which of them change anything
-//! ([`Verb::mutates`]), binds a [`ControlServer`] and [`serve`]s it with a
+//! ([`Verb::mutates`]), binds a [`ControlServer`] and [`serve`](ControlServer::serve)s it with a
 //! handler; a client [`call`]s it. The protocol:
 //!
 //! - **A request** is `{"verb": "open", "args": {…}}` and a newline.
@@ -107,11 +107,14 @@ impl Verb {
 /// A request: a verb and its arguments (an object, or null).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Request {
+    /// The verb to run.
     pub verb: String,
+    /// Its arguments: an object, or null.
     pub args: Value,
 }
 
 impl Request {
+    /// A request for `verb` with `args`.
     pub fn new(verb: impl Into<String>, args: Value) -> Request {
         Request {
             verb: verb.into(),
@@ -311,14 +314,17 @@ impl ControlServer {
         self
     }
 
+    /// The socket file's path.
     pub fn path(&self) -> &Path {
         &self.path
     }
 
+    /// Whether every verb that changes anything is refused.
     pub fn is_read_only(&self) -> bool {
         self.read_only
     }
 
+    /// The verbs the server answers.
     pub fn verbs(&self) -> &[Verb] {
         &self.verbs
     }
@@ -406,6 +412,8 @@ pub struct Closer {
 }
 
 impl Closer {
+    /// Stop the server and remove its socket file. Calling it again does
+    /// nothing.
     pub fn close(&self) {
         if !self.closed.swap(true, Ordering::SeqCst) {
             // Wake the accept, which then sees it is closed.
@@ -419,6 +427,7 @@ impl Closer {
         local_socket::remove_endpoint(&self.path);
     }
 
+    /// The socket file's path.
     pub fn path(&self) -> &Path {
         &self.path
     }

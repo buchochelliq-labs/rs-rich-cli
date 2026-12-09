@@ -99,13 +99,15 @@ pub fn view(pixels: Pixels) -> ImageView {
 /// with (it may have stepped down from the page's).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Live {
+    /// The frame shown now.
     pub picture: Picture,
+    /// The protocol it is drawn with.
     pub pixels: Pixels,
 }
 
 /// The pictures' cells, made once per frame, size and protocol, shared by
 /// the rows that show them.
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub struct Cells {
     presentation: Option<rich_intuituive::ImagePresentation>,
     made: RefCell<HashMap<CellsKey, Rc<Vec<Vec<Segment>>>>>,
@@ -296,6 +298,20 @@ pub struct Motion {
     cell: rich_art::graphics::CellPixels,
 }
 
+impl std::fmt::Debug for Motion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Motion")
+            .field("budget", &self.budget)
+            .field("native_animation", &self.native_animation)
+            .field("formats", &self.formats)
+            .field("others", &self.others)
+            .field("moving", &self.moving)
+            .field("stills", &self.stills)
+            .field("cell", &self.cell)
+            .finish_non_exhaustive()
+    }
+}
+
 struct Moving {
     /// The animation it plays: a new one (a new page) starts again.
     of: Picture,
@@ -315,6 +331,7 @@ impl Default for Motion {
 }
 
 impl Motion {
+    /// No moving picture yet, sharing `budget`.
     pub fn new(budget: ByteBudget) -> Motion {
         Motion {
             budget,

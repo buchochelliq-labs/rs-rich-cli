@@ -67,7 +67,7 @@ impl ColorTriplet {
     ///
     /// Upstream is `f"#{red:02x}{green:02x}{blue:02x}"`. Written digit by
     /// digit rather than through `format!`, which was half of a frame that
-    /// builds a colour per cell (docs/PORTING.md, "Performance notes");
+    /// builds a colour per cell ([docs/PORTING.md](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/#performance-notes), "Performance notes");
     /// `hex_matches_format` pins it to the formatted string.
     pub fn hex(&self) -> String {
         self.hex_name().into()
@@ -107,7 +107,7 @@ impl ColorTriplet {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Color {
     /// The original name/spec the color was created from: a
-    /// [`CompactString`](crate::CompactString), kept inline up to 24 bytes,
+    /// [`CompactString`], kept inline up to 24 bytes,
     /// so a colour's name (`#rrggbb`, `bright_red`) allocates nothing.
     pub name: crate::CompactString,
     /// The type of the color.

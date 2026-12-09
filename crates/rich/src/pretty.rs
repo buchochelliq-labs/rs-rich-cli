@@ -14,7 +14,7 @@
 //! [`Pretty::new`] and [`Pretty::compact`] are the older Rust-native form: they
 //! format any value with its [`Debug`] implementation (`{:#?}` / `{:?}`) and
 //! colour that with the [`ReprHighlighter`]. Debug spellings differ from
-//! Python's repr (`true`, `"a"`), so that form is not parity (DIVERGENCES
+//! Python's repr (`true`, `"a"`), so that form is not parity ([DIVERGENCES](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/)
 //! §19).
 
 use std::fmt::Debug;
@@ -721,6 +721,22 @@ pub struct Pretty {
     expand_all: bool,
     margin: usize,
     insert_line: bool,
+}
+
+impl std::fmt::Debug for Pretty {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Pretty")
+            .field("indent_size", &self.indent_size)
+            .field("justify", &self.justify)
+            .field("overflow", &self.overflow)
+            .field("no_wrap", &self.no_wrap)
+            .field("indent_guides", &self.indent_guides)
+            .field("limits", &self.limits)
+            .field("expand_all", &self.expand_all)
+            .field("margin", &self.margin)
+            .field("insert_line", &self.insert_line)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Pretty {

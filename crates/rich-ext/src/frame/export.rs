@@ -3,7 +3,7 @@
 //! Both follow core's exporters (`rich::export`, `rich::svg`, ports of
 //! upstream's `Console.export_html` and `export_svg`) and use their
 //! templates, so a frame without regions exports as core does, with these
-//! differences (docs/DIVERGENCES.md, "Frame export"):
+//! differences ([docs/DIVERGENCES.md](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/), "Frame export"):
 //!
 //! - links are kept: `<a href>` in HTML, as core writes them, and `<a>`
 //!   around the text in SVG, which core drops; the URL is escaped for the

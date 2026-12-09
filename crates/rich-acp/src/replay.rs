@@ -5,7 +5,7 @@
 //!
 //! - `{"agent": {...}}`: the agent writes this message;
 //! - `{"client": {...}}`: the client must send a message that
-//!   [`matches`] this one (every field given must be equal; fields left
+//!   [`matches()`] this one (every field given must be equal; fields left
 //!   out are not checked);
 //! - `{"raw": "..."}`: the agent writes this text as a line, as is (for
 //!   messages that are not JSON);
@@ -20,7 +20,7 @@
 //!
 //! The first line may name the format, `{"transcript": 1}`, so that a newer
 //! format is refused up front. The format is a promise, written down in
-//! [`docs/formats/acp-transcript.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/formats/acp-transcript.md),
+//! [`docs/formats/acp-transcript.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/acp-transcript/),
 //! and the crate's recorded fixtures must replay in every 1.x release.
 //! Reading is strict: an unknown step is an error at
 //! [`Transcript::parse`], naming the step, rather than a step skipped (a
@@ -299,6 +299,14 @@ type Replayed = (Result<(), ReplayError>, Option<Box<dyn Write + Send>>);
 /// stays open after the last step until it is finished or dropped.
 pub struct FakeAgent {
     replay: JoinHandle<Replayed>,
+}
+
+impl std::fmt::Debug for FakeAgent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FakeAgent")
+            .field("finished", &self.replay.is_finished())
+            .finish_non_exhaustive()
+    }
 }
 
 impl FakeAgent {

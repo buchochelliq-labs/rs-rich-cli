@@ -24,8 +24,8 @@
 //! [config]: https://buchochelliq-labs.github.io/rs-rich-cli/guide/noctiluca/config/
 //! [privacy]: https://buchochelliq-labs.github.io/rs-rich-cli/guide/noctiluca/privacy/
 //! [library]: https://buchochelliq-labs.github.io/rs-rich-cli/guide/noctiluca/library/
-//! [formats]: https://github.com/buchochelliq-labs/rs-rich-cli/tree/main/docs/formats
-//! [design]: https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/design/browser.md
+//! [formats]: https://github.com/buchochelliq-labs/rs-rich-cli/tree/noctiluca-v0.1.0/docs/formats
+//! [design]: https://buchochelliq-labs.github.io/rs-rich-cli/design/browser/
 //!
 //! # The library
 //!
@@ -109,9 +109,9 @@
 //!   the crate's `config.sample.toml` and a bookmarks fixture load with no
 //!   warning in every 1.x. An unknown key, table or value warns and keeps
 //!   the default; it never fails;
-//! - **the control socket's protocol** (`docs/formats/noctiluca-control.md`,
+//! - **the control socket's protocol** ([`docs/formats/noctiluca-control.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/noctiluca-control/),
 //!   `"protocol": 1`);
-//! - **`--dump json`'s keys** (`docs/formats/noctiluca-dump.md`,
+//! - **`--dump json`'s keys** ([`docs/formats/noctiluca-dump.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/noctiluca-dump/),
 //!   `"schema": 1`). `--dump text` is the page's text, not its layout;
 //! - **action ids** (`[keys]`, `[site."…".keys]`, `noctiluca action`) and
 //!   **adaptation rule names** (`[adapt]`, `--adapt`): none renamed or
@@ -148,7 +148,7 @@
 //! is the browser underneath ([`ChromeBackend`](cdp::ChromeBackend)): an
 //! embed major is a major here too. serde_json, image, toml, toml_edit,
 //! rs-rich, rs-rich-art, rs-rich-ext and libc are private.
-//! `tests/dependencies.rs` pins the set.
+//! [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/noctiluca-v0.1.0/crates/noctiluca/tests/dependencies.rs) pins the set.
 //!
 //! # Lifecycle
 //!
@@ -221,7 +221,7 @@
 //!   is refused when there is none; an existing profile folder others can
 //!   enter is refused (rs-rich-embed).
 #![deny(missing_docs)]
-#![warn(missing_debug_implementations)]
+#![deny(missing_debug_implementations)]
 #![warn(clippy::return_self_not_must_use)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
@@ -233,59 +233,33 @@ pub mod dump;
 mod error;
 pub mod model;
 
-#[allow(missing_docs, missing_debug_implementations)]
 mod about;
-#[allow(missing_docs, missing_debug_implementations)]
 mod actions;
-#[allow(missing_docs, missing_debug_implementations)]
 mod adapt;
-#[allow(missing_docs, missing_debug_implementations)]
 mod args;
-#[allow(missing_docs, missing_debug_implementations)]
 mod bars;
-#[allow(missing_docs, missing_debug_implementations)]
 mod clean;
-#[allow(missing_docs, missing_debug_implementations)]
 mod cli;
-#[allow(missing_docs, missing_debug_implementations)]
 mod control;
-#[allow(missing_docs, missing_debug_implementations)]
 mod delivery;
-#[allow(missing_docs, missing_debug_implementations)]
 mod draft;
 mod engine;
 #[cfg(not(target_arch = "wasm32"))]
-#[allow(missing_docs, missing_debug_implementations)]
 mod host;
-#[allow(missing_docs, missing_debug_implementations)]
 mod indicator;
-#[allow(missing_docs, missing_debug_implementations)]
 mod inline_resources;
-#[allow(missing_docs, missing_debug_implementations)]
 mod layout;
-#[allow(missing_docs, missing_debug_implementations)]
 mod pictures;
-#[allow(missing_docs, missing_debug_implementations)]
 mod pixel_view;
-#[allow(missing_docs, missing_debug_implementations)]
 mod presentation;
-#[allow(missing_docs, missing_debug_implementations)]
 mod shelf;
-#[allow(missing_docs, missing_debug_implementations)]
 mod ssh;
-#[allow(missing_docs, missing_debug_implementations)]
 mod start;
-#[allow(missing_docs, missing_debug_implementations)]
 mod tab;
-#[allow(missing_docs, missing_debug_implementations)]
 mod testing;
-#[allow(missing_docs, missing_debug_implementations)]
 mod trace;
-#[allow(missing_docs, missing_debug_implementations)]
 mod url;
-#[allow(missing_docs, missing_debug_implementations)]
 mod video;
-#[allow(missing_docs, missing_debug_implementations)]
 mod widgets;
 
 pub use engine::Engine;
@@ -306,7 +280,6 @@ pub fn stop_all(timeout: std::time::Duration) {
 /// The crate's insides, for its own binary and tests. Outside SemVer: any
 /// of it may change or go in any release.
 #[doc(hidden)]
-#[allow(missing_docs)]
 pub mod __private {
     pub use crate::cli::main;
     pub use crate::engine::sealed::Sealed;

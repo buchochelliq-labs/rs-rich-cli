@@ -1,7 +1,7 @@
 //! Console markup parsing.
 //!
 //! Port of upstream `rich/markup.py`. Turns `"[bold]Hello[/] [red]World[/]"`
-//! into a [`Text`] with spans. Tags are resolved against a [`Theme`] first (so
+//! into a [`Text`] with spans. Tags are resolved against a [`Theme`](crate::theme::Theme) first (so
 //! named styles like `[warning]` work) and otherwise parsed as inline style
 //! definitions via [`Style::parse`].
 //!
@@ -130,7 +130,7 @@ struct TagMatch {
 /// Leftmost-first, as the regex is: a match can only start at a backslash
 /// run that leads to its `[`, so the first `[` that opens a tag starts the
 /// next match. Two to three times cheaper than the regex engine on every
-/// markup string (docs/PORTING.md, "Performance notes").
+/// markup string ([docs/PORTING.md](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/#performance-notes), "Performance notes").
 fn tag_matches(markup: &str) -> Vec<TagMatch> {
     let bytes = markup.as_bytes();
     let mut matches = Vec::new();

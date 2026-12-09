@@ -826,7 +826,7 @@ fn exec(
 
 /// Run `tape`, named `stem`, and record it: in its shell on a real PTY,
 /// with a pinned environment (only the variables in
-/// `docs/formats/tape.md`, so nothing secret is inherited), in a fresh
+/// [`docs/formats/tape.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/tape/), so nothing secret is inherited), in a fresh
 /// private workspace that is removed afterwards.
 ///
 /// ```no_run
@@ -1120,7 +1120,7 @@ fn chosen_formats(outputs: Option<&[Output]>, requested: Option<Formats>) -> For
     }
 }
 
-/// Which files [`write`] produces: a set of [`Format`]s. Text grids are
+/// Which files [`write()`] produces: a set of [`Format`]s. Text grids are
 /// always written: `--check` needs them.
 ///
 /// ```
@@ -1202,7 +1202,7 @@ impl FromIterator<Format> for Formats {
     }
 }
 
-/// The screenshots [`write`] last wrote into `dir`, from the `screenshots`
+/// The screenshots [`write()`] last wrote into `dir`, from the `screenshots`
 /// list in its `provenance.json` (any schema; the rest is ignored).
 fn manifest(dir: &Path) -> BTreeSet<String> {
     let Ok(text) = std::fs::read_to_string(dir.join("provenance.json")) else {
@@ -1223,7 +1223,7 @@ fn manifest(dir: &Path) -> BTreeSet<String> {
 }
 
 /// Names of committed screenshots the recording no longer takes: those the
-/// last [`write`] listed in `provenance.json` and this recording does not
+/// last [`write()`] listed in `provenance.json` and this recording does not
 /// take. Other files in the directory are never counted, or removed, however
 /// they are named.
 fn orphans(recording: &Recording, dir: &Path) -> Vec<String> {
@@ -1400,7 +1400,7 @@ fn fingerprint(bytes: &[u8]) -> String {
 
 /// What `provenance.json` says about where a recording came from, as its
 /// caller knows it: the library runs no program to find out. The file's
-/// schema is in `docs/formats/provenance.md`.
+/// schema is in [`docs/formats/provenance.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/provenance/).
 ///
 /// ```
 /// use rich_record::Provenance;
@@ -1451,7 +1451,7 @@ impl Provenance {
     }
 }
 
-/// How [`write`] writes a recording.
+/// How [`write()`] writes a recording.
 #[derive(Clone, Debug, Default)]
 #[non_exhaustive]
 pub struct WriteOptions {
@@ -1513,7 +1513,7 @@ impl WriteOptions {
     }
 }
 
-/// What [`write`] produced.
+/// What [`write()`] produced.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Written {
@@ -1533,7 +1533,7 @@ impl Written {
     }
 }
 
-/// Why [`write`] could not make a file.
+/// Why [`write()`] could not make a file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum SkipReason {
@@ -1552,7 +1552,7 @@ impl fmt::Display for SkipReason {
     }
 }
 
-/// A file [`write`] could not make, and why.
+/// A file [`write()`] could not make, and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Skipped {
@@ -1564,7 +1564,7 @@ pub struct Skipped {
     pub reason: SkipReason,
 }
 
-/// Why [`write`] wrote nothing, or stopped.
+/// Why [`write()`] wrote nothing, or stopped.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum WriteError {
@@ -2359,7 +2359,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// `provenance.json` as `docs/formats/provenance.md` writes it down:
+    /// `provenance.json` as [`docs/formats/provenance.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/provenance/) writes it down:
     /// schema 1 is written byte for byte as the golden file (but for the
     /// recorder's own version), and the `screenshots` of every schema, the
     /// one before `schema` too, are read back, names that would leave the

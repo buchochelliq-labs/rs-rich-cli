@@ -7,7 +7,7 @@
 //! ([`ExtensionRegistry::add_linked_plugins`]) and runtime plugins loaded from
 //! a path ([`crate::plugin_loading`]). Plugins implement the contract in
 //! [`rich_plugin_api`], which depends only on core; this module is the host.
-//! See docs/PLUGINS.md and docs/design/plugin-loading.md.
+//! See [docs/PLUGINS.md](https://buchochelliq-labs.github.io/rs-rich-cli/PLUGINS/) and [docs/design/plugin-loading.md](https://buchochelliq-labs.github.io/rs-rich-cli/design/plugin-loading/).
 
 use std::collections::BTreeMap;
 use std::fmt;

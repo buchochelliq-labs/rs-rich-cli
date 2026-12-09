@@ -18,7 +18,7 @@
 //!
 //! **Divergence:** upstream uses Pygments; `syntect` ships different grammars
 //! and themes. So the *coloring is functional, not byte-identical* to Python
-//! rich — see docs/DIVERGENCES.md. Everything else (the renderable protocol,
+//! rich — see [docs/DIVERGENCES.md](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/). Everything else (the renderable protocol,
 //! width handling) matches the port's conventions.
 
 use std::collections::BTreeSet;
@@ -63,6 +63,18 @@ const DEFAULT_TAB_SIZE: usize = 4;
 /// let out = console.render_to_string(&Syntax::new("SELECT 1", "sql").padding(1));
 /// assert!(out.contains(" SELECT 1"));
 /// ```
+///
+/// From upstream's "Syntax" page: line numbers and a theme.
+///
+/// ```
+/// use rich::{Console, Syntax};
+///
+/// let code = "def hello():\n    print('Hello, World!')\n";
+/// let syntax = Syntax::new(code, "python").theme("monokai").line_numbers(true);
+/// let console = Console::builder().width(40).build();
+/// let text = console.export_text(|c| c.print(&syntax));
+/// assert!(text.contains("1 def hello():"));
+/// ```
 pub struct Syntax {
     code: String,
     language: Option<String>,
@@ -83,6 +95,28 @@ pub struct Syntax {
     background_color: Option<String>,
     indent_guides: bool,
     stylized_ranges: Vec<StylizedRange>,
+}
+
+impl std::fmt::Debug for Syntax {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Syntax")
+            .field("code", &self.code)
+            .field("language", &self.language)
+            .field("theme", &self.theme)
+            .field("word_wrap", &self.word_wrap)
+            .field("padding", &self.padding)
+            .field("tab_size", &self.tab_size)
+            .field("dedent", &self.dedent)
+            .field("line_numbers", &self.line_numbers)
+            .field("start_line", &self.start_line)
+            .field("line_range", &self.line_range)
+            .field("highlight_lines", &self.highlight_lines)
+            .field("code_width", &self.code_width)
+            .field("background_color", &self.background_color)
+            .field("indent_guides", &self.indent_guides)
+            .field("stylized_ranges", &self.stylized_ranges)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A `(line, column)` position in the code: 1-based line, 0-based column.
@@ -539,7 +573,7 @@ impl Syntax {
             .map_or_else(Style::new, |color| Style::new().with_bgcolor(color))
     }
 
-    /// Highlight the code into a [`Text`](crate::text::Text) rather than a padded block. Port of
+    /// Highlight the code into a [`Text`] rather than a padded block. Port of
     /// `Syntax.highlight`: the theme background is the text's base style and
     /// every token carries its own style. Tabs are expanded first, as
     /// `_process_code` does. Used by `Markdown(inline_code_lexer=…)`.

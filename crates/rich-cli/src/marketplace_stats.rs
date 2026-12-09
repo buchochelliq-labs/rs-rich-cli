@@ -1,6 +1,6 @@
 //! The marketplace's `stats.json`: download counts and ratings per package,
 //! shown by `rich plugin info` and used by `rich plugin search --sort
-//! downloads` (docs/design/marketplace.md, "Stats").
+//! downloads` ([docs/design/marketplace.md](https://buchochelliq-labs.github.io/rs-rich-cli/design/marketplace/#stats), "Stats").
 //!
 //! The file is written nightly by the marketplace repository's `stats.yml`
 //! to its `stats` branch: for the official marketplace,

@@ -42,7 +42,7 @@
 //! would need a new registrar method in `rich-plugin-api`); it can register a
 //! `SourceRenderer` with `renderer(name, …)`, and a host wraps that in a
 //! [`SourceRendererFormat`] (adding the extensions it claims) to put it in a
-//! registry. See `docs/PLUGINS.md`.
+//! registry. See [`docs/PLUGINS.md`](https://buchochelliq-labs.github.io/rs-rich-cli/PLUGINS/).
 
 pub mod asciidoc;
 pub mod man;

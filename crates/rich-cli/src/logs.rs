@@ -38,7 +38,7 @@ pub(crate) enum LogOutput {
 /// The `--parser` names, as `rich log --help` lists them.
 const PARSERS: &[&str] = &["auto", "logfmt", "level", "timestamp", "access", "text"];
 
-/// `rich log`'s options. See `docs/cli.md`.
+/// `rich log`'s options. See [`docs/cli.md`](https://buchochelliq-labs.github.io/rs-rich-cli/cli/).
 #[derive(Clone, Debug, Default)]
 pub(crate) struct LogOptions {
     levels: Option<LevelFilter>,

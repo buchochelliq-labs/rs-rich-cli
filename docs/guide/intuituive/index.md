@@ -10,6 +10,8 @@ read it draw again, and only the cells that changed are sent to the
 terminal. You never write a draw loop, a layout pass, or "what changed"
 bookkeeping.
 
+The API reference is [rs-rich-intuituive on docs.rs](https://docs.rs/rs-rich-intuituive).
+
 It builds on `rs-rich-interact`, so its sessions, its headless test driver
 and its components (inputs, selectors, forms, pagers) all work inside an
 app. Any rich renderable (tables, Markdown, syntax, charts) is a node.

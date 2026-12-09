@@ -44,6 +44,8 @@ pub struct SshOptions {
 }
 
 impl SshOptions {
+    /// Options for an ssh to `host`, with no options of the user's and `ssh` on
+    /// `PATH`.
     pub fn new(host: impl Into<String>) -> SshOptions {
         SshOptions {
             host: host.into(),
@@ -192,6 +194,7 @@ impl Tunnel {
         self.port
     }
 
+    /// The host the tunnel goes to, as given.
     pub fn host(&self) -> &str {
         &self.options.host
     }
@@ -375,18 +378,22 @@ impl Drop for Tunnel {
 pub struct TunnelLink(pub Arc<Mutex<Tunnel>>);
 
 impl TunnelLink {
+    /// Share `tunnel`.
     pub fn new(tunnel: Tunnel) -> TunnelLink {
         TunnelLink(Arc::new(Mutex::new(tunnel)))
     }
 
+    /// The host the tunnel goes to.
     pub fn host(&self) -> String {
         self.lock().host().to_string()
     }
 
+    /// Whether the tunnel still runs ([`Tunnel::check`]).
     pub fn check(&self) -> TunnelState {
         self.lock().check()
     }
 
+    /// Start the tunnel again ([`Tunnel::reconnect`]).
     pub fn reconnect(&self) -> io::Result<()> {
         self.lock().reconnect()
     }

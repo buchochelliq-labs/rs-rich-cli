@@ -103,6 +103,8 @@ impl ControlLink {
         self.path.as_deref()
     }
 
+    /// Whether the server refuses every verb that changes anything
+    /// (`--read-only`).
     pub fn is_read_only(&self) -> bool {
         self.read_only
     }
@@ -443,7 +445,7 @@ pub fn handle(
 }
 
 /// The control socket protocol's version, which `info` says
-/// (`docs/formats/noctiluca-control.md`).
+/// ([`docs/formats/noctiluca-control.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/noctiluca-control/)).
 pub const PROTOCOL: u64 = 1;
 
 /// The schemes the control socket's `open` takes with no `[agent] schemes`.
@@ -493,7 +495,9 @@ pub fn visible_json(value: Value) -> Value {
 pub struct ActionArgs {
     /// `--session PID`; else the only session running.
     pub session: Option<String>,
+    /// The verb to run (`click`, `open`, ...).
     pub verb: String,
+    /// The verb's arguments, as an object (null: none).
     pub args: Value,
     /// `--json`: print the reply as JSON.
     pub json: bool,

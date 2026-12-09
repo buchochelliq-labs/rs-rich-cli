@@ -90,6 +90,7 @@ pub type Opener = Rc<dyn Fn(String, &mut Ctx)>;
 pub struct StartPage {
     /// The keymap, for the hints line.
     pub keymap: Keymap,
+    /// The bookmarks the page lists.
     pub bookmarks: Signal<Bookmarks>,
     /// Open an address.
     pub open: Opener,
@@ -97,6 +98,16 @@ pub struct StartPage {
     pub about: Rc<dyn Fn(&mut Ctx)>,
     /// Rows the browser's own bars take, under the terminal's.
     pub chrome_rows: u16,
+}
+
+impl std::fmt::Debug for StartPage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StartPage")
+            .field("keymap", &self.keymap)
+            .field("bookmarks", &self.bookmarks)
+            .field("chrome_rows", &self.chrome_rows)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Where the fish goes, for a page of `width` x `height` cells and a

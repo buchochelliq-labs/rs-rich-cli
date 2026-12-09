@@ -15,7 +15,7 @@ use crate::cells::{cell_len, chop_cells};
 ///
 /// The word is a slice of `text` and the scan walks it once, rather than
 /// collecting its characters and each word into new strings
-/// (docs/PORTING.md, "Performance notes").
+/// ([docs/PORTING.md](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/#performance-notes), "Performance notes").
 fn words(text: &str) -> Vec<(usize, usize, &str)> {
     // Step past a run of whitespace (`space`) or of anything else, counting
     // the characters into `index`.

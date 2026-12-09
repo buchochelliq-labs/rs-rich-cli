@@ -1,7 +1,7 @@
 //! The world's coastlines, for [`CanvasPainter::map`](super::CanvasPainter::map).
 //!
 //! Made with Natural Earth (<https://www.naturalearthdata.com>), whose data
-//! is in the public domain. `scripts/world_map.py` makes the two files from
+//! is in the public domain. [`scripts/world_map.py`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-ext-v0.1.0/scripts/world_map.py) makes the two files from
 //! Natural Earth's 1:110m and 1:50m coastlines (release 5.1.2): it
 //! simplifies each line to a budget of points (Ramer–Douglas–Peucker),
 //! drops lines smaller than the tolerance, and rounds what is left to a

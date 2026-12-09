@@ -30,15 +30,15 @@ on passes `cargo clippy --all-targets --all-features -- -D warnings`
 
 | crate | default features | all features | after 0.0.25 | lint |
 |---|---:|---:|---:|---|
-| `rs-rich` | 222 | 222 | 222 | not on: see below |
-| `rs-rich-plugin-api` | 58 | 58 | 0 | `warn` |
-| `rs-rich-macros` | 0 | 0 | 0 | `warn` |
-| `rs-rich-ext` | 746 | 1,153 | 1,153 | not yet |
+| `rs-rich` | 222 | 222 | 222 | `deny` since 0.1.0 (#949, #967) |
+| `rs-rich-plugin-api` | 58 | 58 | 0 | `deny` since 0.1.0 (#950) |
+| `rs-rich-macros` | 0 | 0 | 0 | `deny` since 0.1.0 (#951) |
+| `rs-rich-ext` | 746 | 1,153 | 1,153 | `deny` since 0.1.0 (#952) |
 | `rs-rich-cli` | 0 | 0 | 0 | `deny` since 0.1.0 (#963); no supported Rust API: `run` and `run_embedded` are the hidden `__private`'s |
-| `rs-rich-marketplace` | 103 | 103 | 0 | `warn` |
-| `rs-rich-art` | 5 | 63 | 0 | `warn` |
-| `rs-rich-micro` | 100 | 100 | 0 | `warn` |
-| `rs-rich-record` | 152 | 152 | 0 | `warn` |
+| `rs-rich-marketplace` | 103 | 103 | 0 | `deny` since 0.1.0 (#953) |
+| `rs-rich-art` | 5 | 63 | 0 | `deny` since 0.1.0 (#954) |
+| `rs-rich-micro` | 100 | 100 | 0 | `deny` since 0.1.0 (#955) |
+| `rs-rich-record` | 152 | 152 | 0 | `deny` since 0.1.0 (#956) |
 | `rs-rich-interact` | 323 | 361 | 361 | `deny` since 0.1.0 (#957) |
 | `rs-rich-intuituive` | 316 | 337 | 337 | `deny` since 0.1.0 (#958) |
 | `rs-rich-embed` | 28 | 33 | 0 | `deny` since 0.1.0 (#959) |
@@ -147,6 +147,19 @@ root, `Client`, `Connection`, `ConnectionOptions`, `Workspace`,
 driven by the fake agent instead of `no_run`; the README is compiled as
 doctests. The crate docs carry Stability, Limits and "What this crate
 enforces" sections.
+
+**Decided (2026-12-08, #967; the documentation PR):** all fifteen deny
+`missing_docs` and `missing_debug_implementations`, listed as data in
+[`api/stable.toml`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/api/stable.toml). The
+only exception is core's `Box` (an `expect` with a reason); noctiluca's
+and cornacai's module-level allows went, and the 157 items they hid from
+the lint are documented. Core gained `Debug` on 63 types. Every exception
+and `#[doc(hidden)]` item is listed with its reason in
+`api/docs-exceptions.toml`, which `scripts/check_docs_policy.py` checks
+both ways; the rustdoc lints are `[workspace.lints.rustdoc]`, and CI's
+`docs` job builds each crate's docs.rs configuration with `-D warnings`.
+
+The paragraph below is the groundwork's.
 
 Ten of the fifteen are at zero with the lint on. For 0.1.0, the order
 that costs least: noctiluca, rs-rich-intuituive and rs-rich-interact

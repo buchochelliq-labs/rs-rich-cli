@@ -3,10 +3,43 @@
 //! A **faithful** Rust port of the Python [`rich`](https://github.com/Textualize/rich)
 //! terminal-rendering library. This crate mirrors upstream module-for-module.
 //! Its version is independent SemVer; the upstream release it reflects
-//! (currently `rich` 15.0.0) is recorded in `UPSTREAM.toml`.
+//! (currently `rich` 15.0.0) is recorded in [`UPSTREAM.toml`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-v0.1.0/UPSTREAM.toml).
+//!
+//! **Guide:** [the guide's core
+//! section](https://buchochelliq-labs.github.io/rs-rich-cli/guide/core/) on the
+//! rs-rich site shows it in use; these pages are the API reference.
 //!
 //! Local features and the plugin registry live in the separate `rich-ext` crate
-//! — do **not** add non-upstream behavior here. See `AGENTS.md`.
+//! — do **not** add non-upstream behavior here. See [`AGENTS.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-v0.1.0/AGENTS.md).
+//!
+//! ## Example
+//!
+//! A [`Console`] prints console markup and any renderable, such as a
+//! [`Table`]. This one captures its output as plain text, 50 columns wide,
+//! so the example can check it; `Console::builder().build()` writes to the
+//! terminal.
+//!
+//! ```
+//! use rich::{Console, Table};
+//!
+//! let console = Console::builder().width(50).build();
+//! let text = console.export_text(|console| {
+//!     console.print_str("Hello, [bold magenta]World[/bold magenta]!");
+//!
+//!     let mut table = Table::new().title("Star Wars Movies");
+//!     table.add_column("Released");
+//!     table.add_column("Title");
+//!     table.add_row(&["May 25, 1977", "Star Wars Ep. IV: A New Hope"]);
+//!     console.print(&table);
+//! });
+//! assert!(text.starts_with("Hello, World!\n"));
+//! assert!(text.contains("│ May 25, 1977 │ Star Wars Ep. IV: A New Hope │"));
+//! ```
+//!
+//! Each main type has an example of its own, taken from upstream's docs
+//! where it has one: [`Console`], [`Text`], [`Table`], [`Panel`], [`Tree`],
+//! [`Progress`], [`Syntax`], [`Markdown`](markdown::Markdown), [`Columns`],
+//! [`Layout`] and [`Live`].
 //!
 //! ## What is ported
 //!
@@ -35,7 +68,7 @@
 //!   `default-features = false, features = ["code", "markdown"]` to keep
 //!   `Syntax` and `Markdown` without syntect and its dependencies.
 //! - `onig`: Oniguruma (C) as syntect's regex engine, an opt-in divergence
-//!   (`docs/DIVERGENCES.md` §26). The parse cache and escape-safe JSON that
+//!   ([`docs/DIVERGENCES.md`](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#26-optional-oniguruma-regex-engine-onig) §26). The parse cache and escape-safe JSON that
 //!   were core features before 0.1.0 are rs-rich-ext's now.
 //!
 //! ## Public dependencies
@@ -66,13 +99,16 @@
 //! [`Spinner`]), whose render-time state is atomic or behind a lock.
 //! [`Console`], [`Style`], [`Color`] and [`Theme`] are `Send` and `Sync`
 //! too; [`LogRender`] is `Send` only.
-//! `tests/auto_traits.rs` asserts this at compile time, so losing either
+//! [`tests/auto_traits.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-v0.1.0/crates/rich/tests/auto_traits.rs) asserts this at compile time, so losing either
 //! trait on a type is caught as a breaking change.
 //!
 //! Most modules are partial ports of their upstream counterpart; the per-module
-//! status and parity evidence are in `docs/PORTING.md`.
+//! status and parity evidence are in [`docs/PORTING.md`](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/).
 
 #![deny(missing_docs)]
+#![deny(missing_debug_implementations)]
+// docs.rs badges each feature-gated item with the feature it needs.
+#![cfg_attr(docsrs, feature(doc_cfg))]
 
 pub mod align;
 pub mod ansi;
@@ -208,3 +244,8 @@ pub use crate::terminal_theme::{
 pub use crate::text::Text;
 pub use crate::theme::Theme;
 pub use crate::tree::Tree;
+
+/// The README's example, compiled and run as a doctest (#967 D7).
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+pub struct ReadmeDoctests;

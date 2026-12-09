@@ -9,7 +9,7 @@
 //! fully handled, as are **OSC 8 hyperlinks** (`\x1b]8;<params>;<url>\x1b\`): the
 //! URL is attached to the running [`Style`] (and cleared by the empty closing
 //! sequence). Re-rendering reproduces upstream byte-for-byte except the random
-//! `id=` field upstream adds, which we omit for determinism (docs/DIVERGENCES.md
+//! `id=` field upstream adds, which we omit for determinism ([docs/DIVERGENCES.md](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/)
 //! #20).
 
 use fancy_regex::Regex;
@@ -153,7 +153,7 @@ fn tokenize(line: &str) -> Vec<Token> {
 ///
 /// The decoder is stateful: a style set on one line persists to the next, just
 /// like a real terminal (and like upstream).
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub struct AnsiDecoder {
     style: Style,
 }

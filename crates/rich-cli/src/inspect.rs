@@ -505,7 +505,7 @@ mod tests {
         Ok(options)
     }
 
-    /// The pipeline order is fixed and documented (docs/cli.md, "Transforms"),
+    /// The pipeline order is fixed and documented ([docs/cli.md](https://buchochelliq-labs.github.io/rs-rich-cli/cli/), "Transforms"),
     /// whatever order the flags are given in.
     #[test]
     fn transforms_run_in_the_documented_order() {

@@ -2,7 +2,7 @@
 //! Every string in it comes from the model, so it is cleaned already.
 //!
 //! `--dump json`'s keys are a promise, written down in
-//! `docs/formats/noctiluca-dump.md`: its `"schema"` is 1; keys may be added
+//! [`docs/formats/noctiluca-dump.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/noctiluca-dump/): its `"schema"` is 1; keys may be added
 //! in a minor, none removed. `--dump text` is the page's text, not its
 //! layout; `--dump ax` one control per line.
 

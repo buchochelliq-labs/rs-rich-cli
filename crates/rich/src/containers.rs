@@ -21,6 +21,12 @@ pub struct Renderables {
     renderables: Vec<Arc<dyn Renderable>>,
 }
 
+impl std::fmt::Debug for Renderables {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Renderables").finish_non_exhaustive()
+    }
+}
+
 impl Renderables {
     /// A container of `renderables`, rendered in order.
     pub fn new(renderables: Vec<Arc<dyn Renderable>>) -> Self {

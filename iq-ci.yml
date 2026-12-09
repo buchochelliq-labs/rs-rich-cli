@@ -111,6 +111,10 @@ jobs:
       - scripts/test_test_failures.py
       - scripts/test_failures.py
       - scripts/test_api_checks.py
+      - scripts/check_docs_policy.py
+      - scripts/test_check_docs_policy.py
+      - api/stable.toml
+      - api/docs-exceptions.toml
       - scripts/check_msrv.py
       - scripts/test_check_msrv.py
       - scripts/validate_marketplace.py
@@ -307,3 +311,27 @@ jobs:
   api:
     packages: all
     paths: [api/**, scripts/public_api.py, scripts/semver_check.py]
+  # Each stable crate's rustdoc on the pinned nightly, `-D warnings --cfg
+  # docsrs`, with its docs.rs features (#967 D4): an entry runs when its
+  # crate is affected, as `features`' do. A pull request that moves the
+  # nightly pin (api/tools.toml, `api`'s path) should carry the `ci-full`
+  # label, so every entry builds on the new nightly.
+  docs:
+    matrix:
+      key: crate
+      include:
+        - { crate: rs-rich }
+        - { crate: rs-rich-plugin-api }
+        - { crate: rs-rich-macros }
+        - { crate: rs-rich-ext }
+        - { crate: rs-rich-cli }
+        - { crate: rs-rich-marketplace }
+        - { crate: rs-rich-art }
+        - { crate: rs-rich-micro }
+        - { crate: rs-rich-record }
+        - { crate: rs-rich-interact }
+        - { crate: rs-rich-intuituive }
+        - { crate: rs-rich-embed }
+        - { crate: rs-rich-acp }
+        - { crate: noctiluca }
+        - { crate: cornacai }

@@ -258,7 +258,7 @@ impl Options {
     }
 
     /// Keep the sessions opened in the file at `path` (its format is
-    /// `docs/formats/cornacai-sessions.md`), so one can be reopened
+    /// [`docs/formats/cornacai-sessions.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/cornacai-sessions/)), so one can be reopened
     /// (Ctrl+O). By default nothing is kept.
     pub fn session_file(mut self, path: impl Into<PathBuf>) -> Options {
         self.store = Some(SessionStore::new(path));

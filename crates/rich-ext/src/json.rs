@@ -1,4 +1,4 @@
-//! Escape-safe JSON presentation: [`EscapeSafeJson`] (DIVERGENCES §22).
+//! Escape-safe JSON presentation: [`EscapeSafeJson`] ([DIVERGENCES §22](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#22-escape-safe-json-presentation-json-escape-safe)).
 //!
 //! Not part of upstream `rich`. Until 0.1.0 this was rs-rich's
 //! off-by-default `json-escape-safe` feature (`Json::escape_safe`); it moved

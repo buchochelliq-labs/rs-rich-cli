@@ -1,5 +1,5 @@
 //! Choosing a version for the running host
-//! ([design: Resolving a version](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/design/marketplace.md#resolving-a-version)).
+//! ([design: Resolving a version](https://buchochelliq-labs.github.io/rs-rich-cli/design/marketplace/#resolving-a-version)).
 
 use semver::Version;
 

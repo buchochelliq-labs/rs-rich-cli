@@ -78,7 +78,7 @@ use crate::is_valid_name;
 /// It is the first number of a WASM plugin's manifest line
 /// (`rich-plugin-abi 1.0`) and of a native plugin's descriptor, and the
 /// number a marketplace listing's `requires.abi` names (see
-/// docs/design/marketplace.md). It is separate from
+/// [docs/design/marketplace.md](https://buchochelliq-labs.github.io/rs-rich-cli/design/marketplace/)). It is separate from
 /// [`PLUGIN_API_VERSION`](crate::PLUGIN_API_VERSION), which versions the Rust
 /// traits. [`is_supported`] is the check every loader makes.
 ///
@@ -864,6 +864,14 @@ pub(crate) mod exported {
     unsafe impl Send for Exported {}
     // SAFETY: as above; shared access is read-only.
     unsafe impl Sync for Exported {}
+
+    impl std::fmt::Debug for Exported {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.debug_struct("Exported")
+                .field("exports", &self.exports)
+                .finish_non_exhaustive()
+        }
+    }
 
     impl Exported {
         pub fn new(exports: Exports, call: AbiCallFn) -> Self {

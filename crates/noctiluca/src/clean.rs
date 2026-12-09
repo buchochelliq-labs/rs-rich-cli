@@ -22,7 +22,7 @@ const TAG_BASE: char = '\u{1f3f4}';
 /// word joiner, invisible operators, byte order mark, soft hyphen,
 /// annotation marks, the Mongolian vowel separator), which could hide text
 /// or make one name pass for another. Tag characters are decided by
-/// [`Filter`], since one in a flag stays.
+/// `Filter`, since one in a flag stays.
 pub fn is_unsafe(c: char) -> bool {
     c.is_control() || rich_ext::surface::control_picture(c).is_some() || c == '\u{180e}'
 }

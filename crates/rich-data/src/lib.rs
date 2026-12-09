@@ -8,7 +8,7 @@
 //! - [`RowSource`]: column names, an optional [`Schema`] (`rich_ext`'s
 //!   format-neutral model) and rows of [`Value`]s, one at a time. [`Rows`]
 //!   holds them in memory and renders through `rich_ext`'s
-//!   [`TableData`](rich_ext::table::TableData).
+//!   [`TableData`].
 //! - Adapters: [`csv`] (CSV and TSV through the port of Python's `csv`
 //!   sniffer and reader that `rich --csv` uses), [`jsonl`] (JSON Lines),
 //!   [`serialize`] (any `serde::Serialize` rows), `arrow` (Arrow

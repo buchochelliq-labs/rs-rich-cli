@@ -29,7 +29,10 @@ pub struct Action {
     /// set's keys that `sequence` marks is a sequence (`g t`), else it
     /// separates alternatives.
     pub vim: &'static str,
+    /// The keys in the plain set (`vim`'s twin).
     pub plain: &'static str,
+    /// Whether a space in `vim` or `plain` separates the keys of a sequence (`g
+    /// t`) rather than alternatives.
     pub sequence: bool,
 }
 

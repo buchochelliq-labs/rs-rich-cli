@@ -5,7 +5,7 @@
 //!
 //! This crate is an rs-rich addition, not a port: Python `rich` has no
 //! agents. It is Cornacai's protocol layer
-//! ([the design note](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/design/cornacai.md)),
+//! ([the design note](https://buchochelliq-labs.github.io/rs-rich-cli/design/cornacai/)),
 //! written clean-room from the public specification, and it has no terminal
 //! code: the app draws, prompts and decides.
 //!
@@ -112,7 +112,7 @@
 //!   of rs-rich-acp. `serde_json` is taken without `preserve_order`, so
 //!   depending on this crate changes no other code's `Map` order.
 //! - **Transcripts** ([`replay`]) are a written format
-//!   (`docs/formats/acp-transcript.md`), strict, and the recorded fixtures
+//!   ([`docs/formats/acp-transcript.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/acp-transcript/)), strict, and the recorded fixtures
 //!   replay in every 1.x release.
 //! - **Threads.** [`Connection`], [`Terminals`], [`Workspace`], the
 //!   errors and every message type are `Send` and `Sync`; [`Pending`] is
@@ -160,6 +160,8 @@
 //! show control characters visibly).
 
 #![deny(missing_docs)]
+#![deny(missing_debug_implementations)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
 
 mod client;
 mod connection;

@@ -19,7 +19,10 @@ pub enum DraftState<T> {
     /// Sent; waiting for the page.
     Pending,
     /// The page changed the value under the edit: this is the page's.
-    Conflict { remote: T },
+    Conflict {
+        /// The page's value.
+        remote: T,
+    },
     /// The page refused the commit.
     Failed(String),
 }
@@ -38,8 +41,11 @@ pub struct DraftField<T> {
 /// A commit to send: the value, and the confirmed value it replaces.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Commit<T> {
+    /// The value to set.
     pub value: T,
+    /// The confirmed value it replaces: the page must still hold it.
     pub base: T,
+    /// The page's revision the commit was made against.
     pub revision: u32,
 }
 
@@ -56,18 +62,22 @@ impl<T: Clone + PartialEq> DraftField<T> {
         }
     }
 
+    /// Where the draft is.
     pub fn state(&self) -> &DraftState<T> {
         &self.state
     }
 
+    /// The value as edited here.
     pub fn draft(&self) -> &T {
         &self.draft
     }
 
+    /// The page's value, as last confirmed.
     pub fn confirmed(&self) -> &T {
         &self.confirmed
     }
 
+    /// Whether the draft differs from the confirmed value.
     pub fn is_dirty(&self) -> bool {
         self.draft != self.confirmed
     }

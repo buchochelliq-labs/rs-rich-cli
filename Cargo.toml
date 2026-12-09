@@ -103,6 +103,21 @@ notify = "8"
 [workspace.lints.rust]
 unsafe_code = "deny"
 
+# Rustdoc's own lints, for every crate (a broken link is a bug in a 0.x crate
+# too). They act only when rustdoc runs: CI's `docs` job builds each stable
+# crate's docs with `-D warnings` (#967 D1). `missing_docs` and
+# `missing_debug_implementations` stay attributes in each stable crate's
+# lib.rs, where they mark the stable set (scripts/check_docs_policy.py).
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+invalid_codeblock_attributes = "deny"
+invalid_rust_codeblocks = "deny"
+invalid_html_tags = "deny"
+bare_urls = "deny"
+missing_crate_level_docs = "deny"
+redundant_explicit_links = "warn"
+
 [workspace.lints.clippy]
 # Keep the core faithful and readable; deny sloppy stuff in CI.
 all = { level = "warn", priority = -1 }

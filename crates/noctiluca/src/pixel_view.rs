@@ -59,6 +59,7 @@ pub struct ScreenStats {
 pub struct Screen {
     tiler: Tiler,
     pacer: Pacer,
+    /// What the tiles cost so far.
     pub stats: ScreenStats,
 }
 
@@ -69,6 +70,7 @@ impl Default for Screen {
 }
 
 impl Screen {
+    /// A screen with nothing sent yet.
     pub fn new() -> Screen {
         Screen {
             tiler: Tiler::default(),

@@ -1,5 +1,9 @@
 //! Other programs and web pages inside an intuiTUIve app.
 //!
+//! **Guide:** [the intuiTUIve guide's embedding
+//! page](https://buchochelliq-labs.github.io/rs-rich-cli/guide/intuituive/embed/)
+//! on the rs-rich site shows it in use; these pages are the API reference.
+//!
 //! - [`terminal`] runs any program in a pane of the app: a shell, `htop`,
 //!   an editor, a terminal browser. Keys, the mouse, pastes and resizes go
 //!   to the program; its screen is followed by rs-rich-record's VT
@@ -74,7 +78,7 @@
 //! is in the API, so a major of any of them is not a major here.
 //! Downstream, Noctiluca and Cornacai name this crate's types in their own
 //! APIs, so a major here is a major of each, and a breaking release of
-//! rs-rich-web. `tests/dependencies.rs` pins the list.
+//! rs-rich-web. [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-embed-v0.1.0/crates/rich-embed/tests/dependencies.rs) pins the list.
 //!
 //! # Lifecycle
 //!
@@ -152,7 +156,7 @@
 //! [`ReplayHost`], [`ReplayHandle`], [`WebHandle`], `DevTools`, [`Command`],
 //! [`ExitStatus`] and the data types are `Send` and `Sync`. The panes
 //! ([`TerminalPane`], [`WebView`]) and [`ProgramEngine`] are neither: they
-//! live on the app's thread. `tests/auto_traits.rs` pins this.
+//! live on the app's thread. [`tests/auto_traits.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-embed-v0.1.0/crates/rich-embed/tests/auto_traits.rs) pins this.
 //!
 //! # Environment
 //!
@@ -166,7 +170,7 @@
 //!   `TERM=xterm-256color` and its [`Command`]'s variables on top.
 
 #![deny(missing_docs)]
-#![warn(missing_debug_implementations)]
+#![deny(missing_debug_implementations)]
 // A builder method that returns `Self` is `#[must_use]`: dropping its
 // result drops the value (CONTRIBUTING.md, "API conventions").
 #![warn(clippy::return_self_not_must_use)]

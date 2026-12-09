@@ -22,6 +22,7 @@ const END_BLOCK_ELEMENTS: [&str; 8] = [
 ];
 
 /// A horizontal bar spanning `[begin, end]` within `[0, size]`. Mirrors `rich.bar.Bar`.
+#[derive(Debug)]
 pub struct Bar {
     size: f64,
     begin: f64,

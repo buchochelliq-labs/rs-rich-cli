@@ -1,6 +1,10 @@
 //! Micro assets for rs-rich (#565): emoji-sized inline images and
 //! animations, written `Deploying :micro:rocket:`.
 //!
+//! **Guide:** [the guide's micro assets
+//! section](https://buchochelliq-labs.github.io/rs-rich-cli/guide/micro/) on
+//! the rs-rich site shows it in use; these pages are the API reference.
+//!
 //! Not a port of anything upstream: an rs-rich addition, outside core. Core
 //! is unchanged: `:micro:name:` is not an emoji code, so it passes through
 //! core untouched, and every seam here goes through core's public API (style
@@ -88,7 +92,7 @@
 //! `micro` features. Everything else (`image` for pixel work, `serde_json`,
 //! `pulldown-cmark`, `zip`, `flate2`, `sha2`, `libc`) is private:
 //! [`PackageSpec::manifest`](create::PackageSpec::manifest) gives the
-//! manifest's bytes. `tests/dependencies.rs` keeps the list. It turns on
+//! manifest's bytes. [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-micro-v0.1.0/crates/rich-micro/tests/dependencies.rs) keeps the list. It turns on
 //! rs-rich-art's `image`, `image-interop`, `animation`, `sixel`, `kitty` and
 //! `iterm` features, which Cargo adds to a program's own rs-rich-art.
 //!
@@ -102,7 +106,7 @@
 //! # Types and traits
 //!
 //! Every public type is `Send + Sync` (`MicroView<R>`, `MarkdownView<R>` and
-//! `MicroRows<R>` when `R` is), and `tests/auto_traits.rs` keeps it so.
+//! `MicroRows<R>` when `R` is), and [`tests/auto_traits.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-micro-v0.1.0/crates/rich-micro/tests/auto_traits.rs) keeps it so.
 //! Every enum is `#[non_exhaustive]`: a `match` needs a `_` arm. Option
 //! structs ([`PackageLimits`], [`MicroRoots`],
 //! [`Pipeline`](pipeline::Pipeline), [`FallbackRenderer`]) have `Default` and
@@ -125,7 +129,7 @@
 //! known key holds a value it does not know
 //! ([`MicroError::NeedsNewerReader`]). `frames` gives its still images no
 //! times. What 1.x promises about the format is written down in
-//! [`docs/formats/richmicro.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/formats/richmicro.md),
+//! [`docs/formats/richmicro.md`](https://buchochelliq-labs.github.io/rs-rich-cli/formats/richmicro/),
 //! with fixtures that must load in every 1.x release.
 //!
 //! # Limits
@@ -384,6 +388,7 @@
 // A builder method that returns `Self` is `#[must_use]`: dropping its
 // result drops the value (CONTRIBUTING.md, "API conventions").
 #![deny(missing_docs)]
+#![deny(missing_debug_implementations)]
 #![warn(clippy::return_self_not_must_use)]
 
 mod api;

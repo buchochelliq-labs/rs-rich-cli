@@ -31,6 +31,7 @@ pub trait InputSource {
 }
 
 /// Reads from standard input — the default for [`Prompt::ask`].
+#[derive(Debug)]
 pub struct StdinInput;
 
 impl InputSource for StdinInput {
@@ -161,6 +162,7 @@ mod hidden {
 }
 
 /// A canned list of answers. Handy for tests and for scripted runs.
+#[derive(Debug)]
 pub struct ScriptedInput {
     lines: std::vec::IntoIter<String>,
 }

@@ -2,7 +2,7 @@
 //! names `--format` takes, and detection by extension and content.
 //!
 //! Not upstream: rich-cli renders Markdown and reStructuredText only. This is
-//! a binary-boundary convenience (see `docs/PORTING.md`): it routes input to
+//! a binary-boundary convenience (see [`docs/PORTING.md`](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/)): it routes input to
 //! `rich_ext::document`'s public renderers and nothing else. A file with one
 //! of these extensions that upstream highlighted as source (`notes.org`,
 //! `ls.1`) still is with `--syntax` (or `rich syntax FILE`), as is any file

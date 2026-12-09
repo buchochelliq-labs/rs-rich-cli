@@ -1,5 +1,5 @@
 //! The `--report json` envelope, schema version 1, and the notices that go
-//! in it (#964 items 7, 15 and 16; `docs/cli-contract.md`).
+//! in it (#964 items 7, 15 and 16; [`docs/cli-contract.md`](https://buchochelliq-labs.github.io/rs-rich-cli/cli-contract/)).
 //!
 //! A run with `--report json` writes **exactly one** envelope to standard
 //! error, whatever way it ends: [`begin`] starts the run, the commands

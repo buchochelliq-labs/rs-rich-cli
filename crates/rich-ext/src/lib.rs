@@ -5,7 +5,7 @@
 //! belongs here**, so the core stays a clean, easily-synced mirror.
 //!
 //! This crate carries its own independent SemVer (it does not track any upstream
-//! version). See `AGENTS.md` → Versioning and `docs/PLUGINS.md`.
+//! version). See [`AGENTS.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-ext-v0.1.0/AGENTS.md) → Versioning and [`docs/PLUGINS.md`](https://buchochelliq-labs.github.io/rs-rich-cli/PLUGINS/).
 //!
 //! ## Modules
 //!
@@ -164,7 +164,7 @@
 //!
 //! Some features put another crate's types in this API. Each follows that
 //! crate's major version: an incompatible major of any of them is a major
-//! release of rs-rich-ext, and tests/dependencies.rs pins the list.
+//! release of rs-rich-ext, and [tests/dependencies.rs](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-ext-v0.1.0/crates/rich-ext/tests/dependencies.rs) pins the list.
 //!
 //! | feature | types | follows |
 //! |---|---|---|
@@ -203,6 +203,7 @@
 
 // Every public item is documented (#952 item 23).
 #![deny(missing_docs)]
+#![deny(missing_debug_implementations)]
 // docs.rs shows which feature each gated item needs.
 #![cfg_attr(docsrs, feature(doc_cfg))]
 // A builder method that returns `Self` is `#[must_use]`: dropping its
@@ -386,6 +387,12 @@ pub use inspect::{Inspect, Inspectable, inspect};
 #[cfg(feature = "macros")]
 #[cfg_attr(docsrs, doc(cfg(feature = "macros")))]
 pub use rich_macros::{Inspectable, inspect};
+
+/// The README's examples, compiled and run as doctests (#967 D7). The
+/// second is `data`'s.
+#[cfg(all(doctest, feature = "data"))]
+#[doc = include_str!("../README.md")]
+pub struct ReadmeDoctests;
 
 /// Paths the macros expand to. Not a public API.
 #[doc(hidden)]

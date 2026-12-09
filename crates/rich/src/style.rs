@@ -410,7 +410,7 @@ impl Style {
 
     /// A style carrying only `meta`. Port of `Style.from_meta` (null when
     /// `meta` is empty). Upstream also gives it a random `link_id`, which
-    /// this port does not model (see DIVERGENCES #20).
+    /// this port does not model (see [DIVERGENCES #20](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#20-hyperlinks-omit-upstreams-random-id-field)).
     pub fn from_meta(meta: Meta) -> Style {
         Style::new().with_meta(meta)
     }
@@ -870,7 +870,7 @@ impl Style {
     ///
     /// **Divergence:** upstream tags each hyperlink with a random `id=` field (to
     /// group multi-segment links for hover); we omit it so output is
-    /// deterministic. See docs/DIVERGENCES.md.
+    /// deterministic. See [docs/DIVERGENCES.md](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/).
     pub fn render(&self, text: &str, system: Option<ColorSystem>) -> String {
         let Some(system) = system else {
             return text.to_string();

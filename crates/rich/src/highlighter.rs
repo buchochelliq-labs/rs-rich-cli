@@ -88,6 +88,7 @@ fn run_highlighter(text: &mut Text, base_style: &str, patterns: &[Regex]) {
 ///
 /// Because the names are resolved late, a console with a custom theme restyles
 /// highlighter output without the highlighter knowing anything about it.
+#[derive(Debug)]
 pub struct RegexHighlighter {
     base_style: String,
     patterns: Vec<Regex>,
@@ -113,7 +114,7 @@ impl Highlighter for RegexHighlighter {
 
 /// Highlights repr-style output — numbers, strings, bools, `None`, paths, URLs,
 /// braces, calls, IP/UUID/EUI, and tags. Mirrors `rich.highlighter.ReprHighlighter`.
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub struct ReprHighlighter;
 
 impl ReprHighlighter {
@@ -136,7 +137,7 @@ impl Highlighter for ReprHighlighter {
 
 /// Highlights ISO 8601 date/time strings (`iso8601.date`/`time`/`timezone`).
 /// Mirrors `rich.highlighter.ISO8601Highlighter` for standard extended formats.
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub struct ISO8601Highlighter;
 
 impl ISO8601Highlighter {

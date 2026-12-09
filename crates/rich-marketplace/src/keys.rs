@@ -1,5 +1,5 @@
 //! The trust root: minisign keys, their ids, the key chain and signature
-//! checks ([design: Signing](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/design/marketplace.md#signing)).
+//! checks ([design: Signing](https://buchochelliq-labs.github.io/rs-rich-cli/design/marketplace/#signing)).
 //!
 //! A generation is a main key, which signs indexes, and a backup key, which
 //! signs nothing but the next generation. `keys/keys-N.json` in the

@@ -42,6 +42,15 @@ pub struct LiveRender {
     shape: AtomicShape,
 }
 
+impl std::fmt::Debug for LiveRender {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LiveRender")
+            .field("style", &self.style)
+            .field("vertical_overflow", &self.vertical_overflow)
+            .finish_non_exhaustive()
+    }
+}
+
 impl LiveRender {
     /// Render `renderable` live, cropping a frame taller than the screen with an
     /// ellipsis (upstream's default `vertical_overflow`).

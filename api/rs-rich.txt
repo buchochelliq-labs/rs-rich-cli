@@ -56,6 +56,8 @@ pub fn rich::align::Align::vertical(self, rich::align::VerticalAlign) -> Self
 pub fn rich::align::Align::width(self, usize) -> Self
 impl rich::align::Align
 pub fn rich::align::Align::render_child(&dyn rich::protocol::Renderable, rich::align::HorizontalAlign, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
+impl core::fmt::Debug for rich::align::Align
+pub fn rich::align::Align::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::align::Align
 pub fn rich::align::Align::fit_to_measurement(&self) -> bool
 pub fn rich::align::Align::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -73,6 +75,8 @@ pub struct rich::align::VerticalCenter
 impl rich::align::VerticalCenter
 pub fn rich::align::VerticalCenter::new(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
 pub fn rich::align::VerticalCenter::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
+impl core::fmt::Debug for rich::align::VerticalCenter
+pub fn rich::align::VerticalCenter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::align::VerticalCenter
 pub fn rich::align::VerticalCenter::fit_to_measurement(&self) -> bool
 pub fn rich::align::VerticalCenter::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -95,6 +99,8 @@ pub fn rich::ansi::AnsiDecoder::decode_split_newlines(&mut self, &str) -> alloc:
 pub fn rich::ansi::AnsiDecoder::new() -> Self
 impl core::default::Default for rich::ansi::AnsiDecoder
 pub fn rich::ansi::AnsiDecoder::default() -> rich::ansi::AnsiDecoder
+impl core::fmt::Debug for rich::ansi::AnsiDecoder
+pub fn rich::ansi::AnsiDecoder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for rich::ansi::AnsiDecoder
 impl core::marker::Send for rich::ansi::AnsiDecoder
 impl core::marker::Sync for rich::ansi::AnsiDecoder
@@ -109,6 +115,8 @@ pub fn rich::bar::Bar::bgcolor(self, rich::color::Color) -> Self
 pub fn rich::bar::Bar::color(self, rich::color::Color) -> Self
 pub fn rich::bar::Bar::new(f64, f64, f64) -> Self
 pub fn rich::bar::Bar::width(self, usize) -> Self
+impl core::fmt::Debug for rich::bar::Bar
+pub fn rich::bar::Bar::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::bar::Bar
 pub fn rich::bar::Bar::fit_to_measurement(&self) -> bool
 pub fn rich::bar::Bar::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -400,6 +408,8 @@ pub fn rich::columns::Columns::padding(self, (usize, usize, usize, usize)) -> Se
 pub fn rich::columns::Columns::right_to_left(self, bool) -> Self
 pub fn rich::columns::Columns::title(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich::columns::Columns::width(self, usize) -> Self
+impl core::fmt::Debug for rich::columns::Columns
+pub fn rich::columns::Columns::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::columns::Columns
 pub fn rich::columns::Columns::fit_to_measurement(&self) -> bool
 pub fn rich::columns::Columns::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -442,6 +452,8 @@ pub enum rich::console::LogObject<'a>
 pub rich::console::LogObject::Renderable(alloc::sync::Arc<dyn rich::protocol::Renderable>)
 pub rich::console::LogObject::Str(&'a str)
 pub rich::console::LogObject::Text(&'a rich::text::Text)
+impl core::fmt::Debug for rich::console::LogObject<'_>
+pub fn rich::console::LogObject<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::clone::Clone for rich::console::LogObject<'a>
 pub fn rich::console::LogObject<'a>::clone(&self) -> rich::console::LogObject<'a>
 impl<'a> core::marker::Freeze for rich::console::LogObject<'a>
@@ -478,6 +490,8 @@ pub enum rich::console::PrintObject<'a>
 pub rich::console::PrintObject::Renderable(&'a dyn rich::protocol::Renderable)
 pub rich::console::PrintObject::Str(&'a str)
 pub rich::console::PrintObject::Text(&'a rich::text::Text)
+impl core::fmt::Debug for rich::console::PrintObject<'_>
+pub fn rich::console::PrintObject<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Freeze for rich::console::PrintObject<'a>
 impl<'a> core::marker::Send for rich::console::PrintObject<'a>
 impl<'a> core::marker::Sync for rich::console::PrintObject<'a>
@@ -607,6 +621,8 @@ impl core::clone::Clone for rich::console::Console
 pub fn rich::console::Console::clone(&self) -> Self
 impl core::default::Default for rich::console::Console
 pub fn rich::console::Console::default() -> Self
+impl core::fmt::Debug for rich::console::Console
+pub fn rich::console::Console::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::ConsoleCodeHighlighting for rich::console::Console
 pub fn rich::console::Console::code_highlighting(&self) -> core::option::Option<&rich::protocol::CodeHighlighting>
 pub fn rich::console::Console::set_code_highlighting(&mut self, core::option::Option<rich::protocol::CodeHighlighting>)
@@ -652,6 +668,8 @@ pub fn rich::console::ConsoleBuilder::style(self, impl core::convert::Into<rich:
 pub fn rich::console::ConsoleBuilder::tab_size(self, usize) -> Self
 pub fn rich::console::ConsoleBuilder::theme(self, rich::theme::Theme) -> Self
 pub fn rich::console::ConsoleBuilder::width(self, usize) -> Self
+impl core::fmt::Debug for rich::console::ConsoleBuilder
+pub fn rich::console::ConsoleBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for rich::console::ConsoleBuilder
 impl core::marker::Send for rich::console::ConsoleBuilder
 impl core::marker::Sync for rich::console::ConsoleBuilder
@@ -736,6 +754,8 @@ impl core::default::Default for rich::console::ExportHtmlOptions<'_>
 pub fn rich::console::ExportHtmlOptions<'_>::default() -> Self
 impl<'a> core::clone::Clone for rich::console::ExportHtmlOptions<'a>
 pub fn rich::console::ExportHtmlOptions<'a>::clone(&self) -> rich::console::ExportHtmlOptions<'a>
+impl<'a> core::fmt::Debug for rich::console::ExportHtmlOptions<'a>
+pub fn rich::console::ExportHtmlOptions<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Copy for rich::console::ExportHtmlOptions<'a>
 impl<'a> core::marker::Freeze for rich::console::ExportHtmlOptions<'a>
 impl<'a> core::marker::Send for rich::console::ExportHtmlOptions<'a>
@@ -755,6 +775,8 @@ impl core::default::Default for rich::console::ExportSvgOptions<'_>
 pub fn rich::console::ExportSvgOptions<'_>::default() -> Self
 impl<'a> core::clone::Clone for rich::console::ExportSvgOptions<'a>
 pub fn rich::console::ExportSvgOptions<'a>::clone(&self) -> rich::console::ExportSvgOptions<'a>
+impl<'a> core::fmt::Debug for rich::console::ExportSvgOptions<'a>
+pub fn rich::console::ExportSvgOptions<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Copy for rich::console::ExportSvgOptions<'a>
 impl<'a> core::marker::Freeze for rich::console::ExportSvgOptions<'a>
 impl<'a> core::marker::Send for rich::console::ExportSvgOptions<'a>
@@ -775,6 +797,8 @@ impl core::default::Default for rich::console::LogOptions<'_>
 pub fn rich::console::LogOptions<'_>::default() -> Self
 impl<'a> core::clone::Clone for rich::console::LogOptions<'a>
 pub fn rich::console::LogOptions<'a>::clone(&self) -> rich::console::LogOptions<'a>
+impl<'a> core::fmt::Debug for rich::console::LogOptions<'a>
+pub fn rich::console::LogOptions<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Freeze for rich::console::LogOptions<'a>
 impl<'a> core::marker::Send for rich::console::LogOptions<'a>
 impl<'a> core::marker::Sync for rich::console::LogOptions<'a>
@@ -801,6 +825,8 @@ impl core::default::Default for rich::console::PrintOptions<'_>
 pub fn rich::console::PrintOptions<'_>::default() -> Self
 impl<'a> core::clone::Clone for rich::console::PrintOptions<'a>
 pub fn rich::console::PrintOptions<'a>::clone(&self) -> rich::console::PrintOptions<'a>
+impl<'a> core::fmt::Debug for rich::console::PrintOptions<'a>
+pub fn rich::console::PrintOptions<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Freeze for rich::console::PrintOptions<'a>
 impl<'a> core::marker::Send for rich::console::PrintOptions<'a>
 impl<'a> core::marker::Sync for rich::console::PrintOptions<'a>
@@ -820,6 +846,8 @@ impl<'a> core::clone::Clone for rich::console::RenderStrOptions<'a>
 pub fn rich::console::RenderStrOptions<'a>::clone(&self) -> rich::console::RenderStrOptions<'a>
 impl<'a> core::default::Default for rich::console::RenderStrOptions<'a>
 pub fn rich::console::RenderStrOptions<'a>::default() -> rich::console::RenderStrOptions<'a>
+impl<'a> core::fmt::Debug for rich::console::RenderStrOptions<'a>
+pub fn rich::console::RenderStrOptions<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Freeze for rich::console::RenderStrOptions<'a>
 impl<'a> core::marker::Send for rich::console::RenderStrOptions<'a>
 impl<'a> core::marker::Sync for rich::console::RenderStrOptions<'a>
@@ -833,6 +861,8 @@ pub fn rich::console::ScreenContext<'_>::console(&self) -> &rich::console::Conso
 pub fn rich::console::ScreenContext<'_>::update(&mut self, alloc::vec::Vec<alloc::boxed::Box<dyn rich::protocol::Renderable>>, core::option::Option<rich::style::StyleType>)
 impl core::ops::drop::Drop for rich::console::ScreenContext<'_>
 pub fn rich::console::ScreenContext<'_>::drop(&mut self)
+impl<'a> core::fmt::Debug for rich::console::ScreenContext<'a>
+pub fn rich::console::ScreenContext<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Freeze for rich::console::ScreenContext<'a>
 impl<'a> core::marker::Send for rich::console::ScreenContext<'a>
 impl<'a> core::marker::Sync for rich::console::ScreenContext<'a>
@@ -843,6 +873,8 @@ impl<'a> !core::panic::unwind_safe::UnwindSafe for rich::console::ScreenContext<
 pub struct rich::console::ScreenUpdate
 impl rich::console::ScreenUpdate
 pub fn rich::console::ScreenUpdate::new(alloc::vec::Vec<alloc::vec::Vec<rich::segment::Segment>>, usize, usize) -> Self
+impl core::fmt::Debug for rich::console::ScreenUpdate
+pub fn rich::console::ScreenUpdate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::console::ScreenUpdate
 pub fn rich::console::ScreenUpdate::fit_to_measurement(&self) -> bool
 pub fn rich::console::ScreenUpdate::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -864,6 +896,8 @@ impl core::ops::deref::DerefMut for rich::console::ThemeContext<'_>
 pub fn rich::console::ThemeContext<'_>::deref_mut(&mut self) -> &mut rich::console::Console
 impl core::ops::drop::Drop for rich::console::ThemeContext<'_>
 pub fn rich::console::ThemeContext<'_>::drop(&mut self)
+impl<'a> core::fmt::Debug for rich::console::ThemeContext<'a>
+pub fn rich::console::ThemeContext<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Freeze for rich::console::ThemeContext<'a>
 impl<'a> core::marker::Send for rich::console::ThemeContext<'a>
 impl<'a> core::marker::Sync for rich::console::ThemeContext<'a>
@@ -879,6 +913,8 @@ pub mod rich::constrain
 pub struct rich::constrain::Constrain
 impl rich::constrain::Constrain
 pub fn rich::constrain::Constrain::new(alloc::boxed::Box<dyn rich::protocol::Renderable>, core::option::Option<usize>) -> Self
+impl core::fmt::Debug for rich::constrain::Constrain
+pub fn rich::constrain::Constrain::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::constrain::Constrain
 pub fn rich::constrain::Constrain::fit_to_measurement(&self) -> bool
 pub fn rich::constrain::Constrain::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -945,6 +981,8 @@ impl core::clone::Clone for rich::containers::Renderables
 pub fn rich::containers::Renderables::clone(&self) -> rich::containers::Renderables
 impl core::default::Default for rich::containers::Renderables
 pub fn rich::containers::Renderables::default() -> rich::containers::Renderables
+impl core::fmt::Debug for rich::containers::Renderables
+pub fn rich::containers::Renderables::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::containers::Renderables
 pub fn rich::containers::Renderables::fit_to_measurement(&self) -> bool
 pub fn rich::containers::Renderables::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -1004,6 +1042,8 @@ pub fn rich::control::Control::move_to_column(u32, i32) -> Self
 pub fn rich::control::Control::new(&[rich::control::ControlType]) -> Self
 pub fn rich::control::Control::show_cursor(bool) -> Self
 pub fn rich::control::Control::title(&str) -> Self
+impl core::fmt::Debug for rich::control::Control
+pub fn rich::control::Control::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::control::Control
 pub fn rich::control::Control::fit_to_measurement(&self) -> bool
 pub fn rich::control::Control::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -1179,6 +1219,8 @@ pub fn rich::file_proxy::FileProxy<T, F>::into_inner(self) -> F
 pub fn rich::file_proxy::FileProxy<T, F>::new(T, rich::file_proxy::ProxyStream, F) -> Self
 pub fn rich::file_proxy::FileProxy<T, F>::rich_proxied_file(&self) -> &F
 pub fn rich::file_proxy::FileProxy<T, F>::stream(&self) -> rich::file_proxy::ProxyStream
+impl<T: core::fmt::Debug + rich::file_proxy::ProxyTarget, F: core::fmt::Debug + std::io::Write> core::fmt::Debug for rich::file_proxy::FileProxy<T, F>
+pub fn rich::file_proxy::FileProxy<T, F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T: rich::file_proxy::ProxyTarget, F: std::io::Write> std::io::Write for rich::file_proxy::FileProxy<T, F>
 pub fn rich::file_proxy::FileProxy<T, F>::flush(&mut self) -> std::io::error::Result<()>
 pub fn rich::file_proxy::FileProxy<T, F>::write(&mut self, &[u8]) -> std::io::error::Result<usize>
@@ -1210,6 +1252,8 @@ impl rich::highlighter::ISO8601Highlighter
 pub fn rich::highlighter::ISO8601Highlighter::new() -> Self
 impl core::default::Default for rich::highlighter::ISO8601Highlighter
 pub fn rich::highlighter::ISO8601Highlighter::default() -> rich::highlighter::ISO8601Highlighter
+impl core::fmt::Debug for rich::highlighter::ISO8601Highlighter
+pub fn rich::highlighter::ISO8601Highlighter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Highlighter for rich::highlighter::ISO8601Highlighter
 pub fn rich::highlighter::ISO8601Highlighter::highlight(&self, &mut rich::text::Text)
 pub fn rich::highlighter::ISO8601Highlighter::highlighted(&self, &rich::text::Text) -> rich::text::Text
@@ -1263,6 +1307,8 @@ impl core::panic::unwind_safe::UnwindSafe for rich::highlighter::NullHighlighter
 pub struct rich::highlighter::RegexHighlighter
 impl rich::highlighter::RegexHighlighter
 pub fn rich::highlighter::RegexHighlighter::new(impl core::convert::Into<alloc::string::String>, &[&str]) -> Self
+impl core::fmt::Debug for rich::highlighter::RegexHighlighter
+pub fn rich::highlighter::RegexHighlighter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Highlighter for rich::highlighter::RegexHighlighter
 pub fn rich::highlighter::RegexHighlighter::highlight(&self, &mut rich::text::Text)
 pub fn rich::highlighter::RegexHighlighter::highlighted(&self, &rich::text::Text) -> rich::text::Text
@@ -1278,6 +1324,8 @@ impl rich::highlighter::ReprHighlighter
 pub fn rich::highlighter::ReprHighlighter::new() -> Self
 impl core::default::Default for rich::highlighter::ReprHighlighter
 pub fn rich::highlighter::ReprHighlighter::default() -> rich::highlighter::ReprHighlighter
+impl core::fmt::Debug for rich::highlighter::ReprHighlighter
+pub fn rich::highlighter::ReprHighlighter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Highlighter for rich::highlighter::ReprHighlighter
 pub fn rich::highlighter::ReprHighlighter::highlight(&self, &mut rich::text::Text)
 pub fn rich::highlighter::ReprHighlighter::highlighted(&self, &rich::text::Text) -> rich::text::Text
@@ -1296,6 +1344,8 @@ pub fn rich::json::Json::new(&str) -> rich::errors::Result<Self>
 pub fn rich::json::Json::no_wrap(self, bool) -> Self
 pub fn rich::json::Json::text(&self) -> rich::text::Text
 pub fn rich::json::Json::with_options(&str, &rich::json::JsonOptions) -> rich::errors::Result<Self>
+impl core::fmt::Debug for rich::json::Json
+pub fn rich::json::Json::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::json::Json
 pub fn rich::json::Json::fit_to_measurement(&self) -> bool
 pub fn rich::json::Json::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -1411,6 +1461,8 @@ pub fn rich::layout::Layout::visible(self, bool) -> Self
 pub fn rich::layout::Layout::with_renderable(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
 impl core::default::Default for rich::layout::Layout
 pub fn rich::layout::Layout::default() -> Self
+impl core::fmt::Debug for rich::layout::Layout
+pub fn rich::layout::Layout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::ops::index::Index<&str> for rich::layout::Layout
 pub type rich::layout::Layout::Output = rich::layout::Layout
 pub fn rich::layout::Layout::index(&self, &str) -> &rich::layout::Layout
@@ -1463,6 +1515,8 @@ pub fn rich::live::AutoLive<W>::stdout(&self) -> rich::file_proxy::FileProxy<ric
 pub fn rich::live::AutoLive<W>::stop(self) -> W
 pub fn rich::live::AutoLive<W>::try_stop(self) -> core::result::Result<W, rich::live::LivePanic<W>>
 pub fn rich::live::AutoLive<W>::update(&self, alloc::boxed::Box<dyn rich::protocol::Renderable>)
+impl<W: core::fmt::Debug + std::io::Write + core::marker::Send + 'static> core::fmt::Debug for rich::live::AutoLive<W>
+pub fn rich::live::AutoLive<W>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<W: std::io::Write + core::marker::Send + 'static> core::ops::drop::Drop for rich::live::AutoLive<W>
 pub fn rich::live::AutoLive<W>::drop(&mut self)
 impl<W> core::marker::Freeze for rich::live::AutoLive<W>
@@ -1504,6 +1558,8 @@ pub fn rich::live::Live<W>::update(&mut self, alloc::boxed::Box<dyn rich::protoc
 pub fn rich::live::Live<W>::update_with(&mut self, alloc::boxed::Box<dyn rich::protocol::Renderable>, bool)
 pub fn rich::live::Live<W>::vertical_overflow(self, rich::live_render::VerticalOverflow) -> Self
 pub fn rich::live::Live<W>::writer(&self) -> &W
+impl<W: std::io::Write> core::fmt::Debug for rich::live::Live<W>
+pub fn rich::live::Live<W>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<W: std::io::Write> rich::file_proxy::ProxyTarget for &mut rich::live::Live<W>
 pub fn &mut rich::live::Live<W>::proxy_flush(&mut self, rich::file_proxy::ProxyStream) -> bool
 pub fn &mut rich::live::Live<W>::proxy_write(&mut self, rich::file_proxy::ProxyStream, &[u8]) -> bool
@@ -1521,6 +1577,8 @@ pub fn rich::live::LiveHandle<W>::log(&self, &[rich::console::LogObject<'_>], &r
 pub fn rich::live::LiveHandle<W>::log_at(&self, &[rich::console::LogObject<'_>], &rich::console::LogOptions<'_>, &str, u32) -> rich::errors::Result<()>
 pub fn rich::live::LiveHandle<W>::print(&self, alloc::boxed::Box<dyn rich::protocol::Renderable>)
 pub fn rich::live::LiveHandle<W>::print_str(&self, impl core::convert::Into<alloc::string::String>)
+impl<W: core::fmt::Debug + std::io::Write> core::fmt::Debug for rich::live::LiveHandle<W>
+pub fn rich::live::LiveHandle<W>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<W: std::io::Write + core::marker::Send + 'static> rich::file_proxy::ProxyTarget for rich::live::LiveHandle<W>
 pub fn rich::live::LiveHandle<W>::proxy_flush(&mut self, rich::file_proxy::ProxyStream) -> bool
 pub fn rich::live::LiveHandle<W>::proxy_write(&mut self, rich::file_proxy::ProxyStream, &[u8]) -> bool
@@ -1610,6 +1668,8 @@ pub fn rich::live_render::LiveRender::set_renderable(&mut self, alloc::boxed::Bo
 pub fn rich::live_render::LiveRender::set_vertical_overflow(&mut self, rich::live_render::VerticalOverflow)
 pub fn rich::live_render::LiveRender::style(self, rich::style::Style) -> Self
 pub fn rich::live_render::LiveRender::vertical_overflow(self, rich::live_render::VerticalOverflow) -> Self
+impl core::fmt::Debug for rich::live_render::LiveRender
+pub fn rich::live_render::LiveRender::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::live_render::LiveRender
 pub fn rich::live_render::LiveRender::fit_to_measurement(&self) -> bool
 pub fn rich::live_render::LiveRender::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -1655,6 +1715,8 @@ pub fn rich::log_render::LogRecord::line(self, u32) -> Self
 pub fn rich::log_render::LogRecord::new(rich::log_render::LogLevel, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich::log_render::LogRecord::path(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich::log_render::LogRecord::time(self, impl core::convert::Into<alloc::string::String>) -> Self
+impl core::fmt::Debug for rich::log_render::LogRecord
+pub fn rich::log_render::LogRecord::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::log_render::LogRecord
 pub fn rich::log_render::LogRecord::fit_to_measurement(&self) -> bool
 pub fn rich::log_render::LogRecord::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -1680,6 +1742,8 @@ pub fn rich::log_render::LogRender::show_path(self, bool) -> Self
 pub fn rich::log_render::LogRender::show_time(self, bool) -> Self
 impl core::default::Default for rich::log_render::LogRender
 pub fn rich::log_render::LogRender::default() -> Self
+impl core::fmt::Debug for rich::log_render::LogRender
+pub fn rich::log_render::LogRender::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl !core::marker::Freeze for rich::log_render::LogRender
 impl core::marker::Send for rich::log_render::LogRender
 impl !core::marker::Sync for rich::log_render::LogRender
@@ -1701,6 +1765,8 @@ pub fn rich::markdown::Markdown::justify(self, rich::console::Justify) -> Self
 pub fn rich::markdown::Markdown::markup(&self) -> &str
 pub fn rich::markdown::Markdown::new(&str) -> Self
 pub fn rich::markdown::Markdown::style(self, rich::style::Style) -> Self
+impl core::fmt::Debug for rich::markdown::Markdown
+pub fn rich::markdown::Markdown::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::markdown::Markdown
 pub fn rich::markdown::Markdown::fit_to_measurement(&self) -> bool
 pub fn rich::markdown::Markdown::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -1781,6 +1847,8 @@ pub fn rich::padding::Padding::style(self, impl core::convert::Into<rich::style:
 pub fn rich::padding::Padding::symmetric(alloc::boxed::Box<dyn rich::protocol::Renderable>, usize, usize) -> Self
 pub fn rich::padding::Padding::uniform(alloc::boxed::Box<dyn rich::protocol::Renderable>, usize) -> Self
 pub fn rich::padding::Padding::unpack(&[usize]) -> core::option::Option<(usize, usize, usize, usize)>
+impl core::fmt::Debug for rich::padding::Padding
+pub fn rich::padding::Padding::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::padding::Padding
 pub fn rich::padding::Padding::fit_to_measurement(&self) -> bool
 pub fn rich::padding::Padding::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -1842,6 +1910,8 @@ pub fn rich::panel::Panel::get_subtitle_align(&self) -> rich::align::HorizontalA
 pub fn rich::panel::Panel::get_title(&self) -> core::option::Option<rich::table::Cell>
 pub fn rich::panel::Panel::get_title_align(&self) -> rich::align::HorizontalAlign
 pub fn rich::panel::Panel::renderable(&self) -> &dyn rich::protocol::Renderable
+impl core::fmt::Debug for rich::panel::Panel
+pub fn rich::panel::Panel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::panel::Panel
 pub fn rich::panel::Panel::fit_to_measurement(&self) -> bool
 pub fn rich::panel::Panel::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -1957,6 +2027,8 @@ pub fn rich::pretty::Pretty::max_string(self, core::option::Option<usize>) -> Se
 pub fn rich::pretty::Pretty::new(&impl core::fmt::Debug) -> Self
 pub fn rich::pretty::Pretty::no_wrap(self, core::option::Option<bool>) -> Self
 pub fn rich::pretty::Pretty::overflow(self, core::option::Option<rich::console::Overflow>) -> Self
+impl core::fmt::Debug for rich::pretty::Pretty
+pub fn rich::pretty::Pretty::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::pretty::Pretty
 pub fn rich::pretty::Pretty::fit_to_measurement(&self) -> bool
 pub fn rich::pretty::Pretty::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -2086,6 +2158,8 @@ pub fn rich::progress::ProgressColumn::table_cell(&self, &rich::progress::Task) 
 pub fn rich::progress::ProgressColumn::table_column(&self) -> rich::table::ColumnOptions
 pub fn rich::progress::ProgressColumn::time_remaining() -> Self
 pub fn rich::progress::ProgressColumn::with_table_column(self, rich::table::ColumnOptions) -> Self
+impl core::fmt::Debug for rich::progress::ProgressColumn
+pub fn rich::progress::ProgressColumn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl !core::marker::Freeze for rich::progress::ProgressColumn
 impl core::marker::Send for rich::progress::ProgressColumn
 impl core::marker::Sync for rich::progress::ProgressColumn
@@ -2118,6 +2192,8 @@ pub struct rich::progress::CustomColumn
 impl rich::progress::CustomColumn
 pub fn rich::progress::CustomColumn::column(&self) -> &alloc::sync::Arc<dyn rich::progress::CustomProgressColumn>
 pub fn rich::progress::CustomColumn::new(alloc::sync::Arc<dyn rich::progress::CustomProgressColumn>) -> Self
+impl core::fmt::Debug for rich::progress::CustomColumn
+pub fn rich::progress::CustomColumn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl !core::marker::Freeze for rich::progress::CustomColumn
 impl core::marker::Send for rich::progress::CustomColumn
 impl core::marker::Sync for rich::progress::CustomColumn
@@ -2145,6 +2221,8 @@ pub fn rich::progress::LiveProgress<W>::track_with<I: core::iter::traits::collec
 pub fn rich::progress::LiveProgress<W>::update(&self, rich::progress::TaskId, rich::progress::TaskUpdate)
 pub fn rich::progress::LiveProgress<W>::with<R>(&self, impl core::ops::function::FnOnce(&mut rich::progress::Progress) -> R) -> R
 pub fn rich::progress::LiveProgress<W>::wrap_read<R: std::io::Read>(&self, R, core::option::Option<u64>, core::option::Option<rich::progress::TaskId>, impl core::convert::Into<alloc::string::String>) -> std::io::error::Result<rich::progress::ProgressReader<'_, R, W>>
+impl<W: core::fmt::Debug + std::io::Write + core::marker::Send + 'static> core::fmt::Debug for rich::progress::LiveProgress<W>
+pub fn rich::progress::LiveProgress<W>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<W> !core::marker::Freeze for rich::progress::LiveProgress<W>
 impl<W> core::marker::Send for rich::progress::LiveProgress<W>
 impl<W> core::marker::Sync for rich::progress::LiveProgress<W>
@@ -2182,6 +2260,8 @@ impl rich::progress::Progress
 pub fn rich::progress::Progress::start<W: std::io::Write + core::marker::Send + 'static>(self, rich::console::Console, W, f64) -> rich::progress::LiveProgress<W>
 impl core::default::Default for rich::progress::Progress
 pub fn rich::progress::Progress::default() -> Self
+impl core::fmt::Debug for rich::progress::Progress
+pub fn rich::progress::Progress::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::progress::Progress
 pub fn rich::progress::Progress::fit_to_measurement(&self) -> bool
 pub fn rich::progress::Progress::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -2199,6 +2279,8 @@ pub struct rich::progress::ProgressReader<'a, R, W: std::io::Write + core::marke
 impl<R, W: std::io::Write + core::marker::Send + 'static> rich::progress::ProgressReader<'_, R, W>
 pub fn rich::progress::ProgressReader<'_, R, W>::into_inner(self) -> R
 pub fn rich::progress::ProgressReader<'_, R, W>::task(&self) -> rich::progress::TaskId
+impl<'a, R: core::fmt::Debug, W: core::fmt::Debug + std::io::Write + core::marker::Send + 'static> core::fmt::Debug for rich::progress::ProgressReader<'a, R, W>
+pub fn rich::progress::ProgressReader<'a, R, W>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<R: std::io::BufRead, W: std::io::Write + core::marker::Send + 'static> std::io::BufRead for rich::progress::ProgressReader<'_, R, W>
 pub fn rich::progress::ProgressReader<'_, R, W>::consume(&mut self, usize)
 pub fn rich::progress::ProgressReader<'_, R, W>::fill_buf(&mut self) -> std::io::error::Result<&[u8]>
@@ -2216,6 +2298,8 @@ impl rich::progress::SpinnerColumn
 pub fn rich::progress::SpinnerColumn::new(&str, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich::progress::SpinnerColumn::speed(self, f64) -> Self
 pub fn rich::progress::SpinnerColumn::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
+impl core::fmt::Debug for rich::progress::SpinnerColumn
+pub fn rich::progress::SpinnerColumn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl !core::marker::Freeze for rich::progress::SpinnerColumn
 impl core::marker::Send for rich::progress::SpinnerColumn
 impl core::marker::Sync for rich::progress::SpinnerColumn
@@ -2240,6 +2324,8 @@ pub fn rich::progress::Task::started(&self) -> bool
 pub fn rich::progress::Task::time_remaining(&self) -> core::option::Option<f64>
 pub fn rich::progress::Task::total(&self) -> core::option::Option<f64>
 pub fn rich::progress::Task::visible(&self) -> bool
+impl core::fmt::Debug for rich::progress::Task
+pub fn rich::progress::Task::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for rich::progress::Task
 impl core::marker::Send for rich::progress::Task
 impl core::marker::Sync for rich::progress::Task
@@ -2305,6 +2391,8 @@ pub fn rich::progress::TextColumn::justify(self, rich::console::Justify) -> Self
 pub fn rich::progress::TextColumn::markup(self, bool) -> Self
 pub fn rich::progress::TextColumn::new(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich::progress::TextColumn::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
+impl core::fmt::Debug for rich::progress::TextColumn
+pub fn rich::progress::TextColumn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for rich::progress::TextColumn
 impl core::marker::Send for rich::progress::TextColumn
 impl core::marker::Sync for rich::progress::TextColumn
@@ -2315,6 +2403,8 @@ impl core::panic::unwind_safe::UnwindSafe for rich::progress::TextColumn
 pub struct rich::progress::TimeRemainingColumn
 impl rich::progress::TimeRemainingColumn
 pub fn rich::progress::TimeRemainingColumn::new(bool, bool) -> Self
+impl core::fmt::Debug for rich::progress::TimeRemainingColumn
+pub fn rich::progress::TimeRemainingColumn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl !core::marker::Freeze for rich::progress::TimeRemainingColumn
 impl core::marker::Send for rich::progress::TimeRemainingColumn
 impl core::marker::Sync for rich::progress::TimeRemainingColumn
@@ -2325,6 +2415,8 @@ impl core::panic::unwind_safe::UnwindSafe for rich::progress::TimeRemainingColum
 pub struct rich::progress::Track<'a, I: core::iter::traits::iterator::Iterator, W: std::io::Write + core::marker::Send + 'static>
 impl<I: core::iter::traits::iterator::Iterator, W: std::io::Write + core::marker::Send + 'static> rich::progress::Track<'_, I, W>
 pub fn rich::progress::Track<'_, I, W>::task(&self) -> rich::progress::TaskId
+impl<'a, I: core::iter::traits::iterator::Iterator, W: std::io::Write + core::marker::Send + 'static> core::fmt::Debug for rich::progress::Track<'a, I, W>
+pub fn rich::progress::Track<'a, I, W>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<I: core::iter::traits::iterator::Iterator, W: std::io::Write + core::marker::Send + 'static> core::iter::traits::iterator::Iterator for rich::progress::Track<'_, I, W>
 pub type rich::progress::Track<'_, I, W>::Item = <I as core::iter::traits::iterator::Iterator>::Item
 pub fn rich::progress::Track<'_, I, W>::next(&mut self) -> core::option::Option<<I as core::iter::traits::iterator::Iterator>::Item>
@@ -2339,6 +2431,8 @@ impl<'a, I, W> core::marker::UnsafeUnpin for rich::progress::Track<'a, I, W> whe
 impl<'a, I, W> !core::panic::unwind_safe::RefUnwindSafe for rich::progress::Track<'a, I, W>
 impl<'a, I, W> !core::panic::unwind_safe::UnwindSafe for rich::progress::Track<'a, I, W>
 pub struct rich::progress::TrackStdout<I: core::iter::traits::iterator::Iterator>
+impl<I: core::iter::traits::iterator::Iterator> core::fmt::Debug for rich::progress::TrackStdout<I>
+pub fn rich::progress::TrackStdout<I>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<I: core::iter::traits::iterator::Iterator> core::iter::traits::iterator::Iterator for rich::progress::TrackStdout<I>
 pub type rich::progress::TrackStdout<I>::Item = <I as core::iter::traits::iterator::Iterator>::Item
 pub fn rich::progress::TrackStdout<I>::next(&mut self) -> core::option::Option<<I as core::iter::traits::iterator::Iterator>::Item>
@@ -2369,6 +2463,8 @@ pub fn rich::progress_bar::ProgressBar::pulse(self, bool) -> Self
 pub fn rich::progress_bar::ProgressBar::pulse_style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
 pub fn rich::progress_bar::ProgressBar::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
 pub fn rich::progress_bar::ProgressBar::width(self, usize) -> Self
+impl core::fmt::Debug for rich::progress_bar::ProgressBar
+pub fn rich::progress_bar::ProgressBar::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::progress_bar::ProgressBar
 pub fn rich::progress_bar::ProgressBar::fit_to_measurement(&self) -> bool
 pub fn rich::progress_bar::ProgressBar::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -2487,6 +2583,8 @@ impl !core::panic::unwind_safe::UnwindSafe for rich::prompt::Prompt
 pub struct rich::prompt::ScriptedInput
 impl rich::prompt::ScriptedInput
 pub fn rich::prompt::ScriptedInput::new(impl core::iter::traits::collect::IntoIterator<Item = impl core::convert::Into<alloc::string::String>>) -> Self
+impl core::fmt::Debug for rich::prompt::ScriptedInput
+pub fn rich::prompt::ScriptedInput::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::prompt::InputSource for rich::prompt::ScriptedInput
 pub fn rich::prompt::ScriptedInput::read_hidden(&mut self) -> std::io::error::Result<core::option::Option<alloc::string::String>>
 pub fn rich::prompt::ScriptedInput::read_line(&mut self) -> std::io::error::Result<core::option::Option<alloc::string::String>>
@@ -2498,6 +2596,8 @@ impl core::marker::UnsafeUnpin for rich::prompt::ScriptedInput
 impl core::panic::unwind_safe::RefUnwindSafe for rich::prompt::ScriptedInput
 impl core::panic::unwind_safe::UnwindSafe for rich::prompt::ScriptedInput
 pub struct rich::prompt::StdinInput
+impl core::fmt::Debug for rich::prompt::StdinInput
+pub fn rich::prompt::StdinInput::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::prompt::InputSource for rich::prompt::StdinInput
 pub fn rich::prompt::StdinInput::read_hidden(&mut self) -> std::io::error::Result<core::option::Option<alloc::string::String>>
 pub fn rich::prompt::StdinInput::read_line(&mut self) -> std::io::error::Result<core::option::Option<alloc::string::String>>
@@ -2653,6 +2753,8 @@ pub fn rich::protocol::RegionGuard<'_>::id(&self) -> rich::protocol::RegionId
 pub fn rich::protocol::RegionGuard<'_>::tag(&self, &mut [rich::segment::Segment])
 impl core::ops::drop::Drop for rich::protocol::RegionGuard<'_>
 pub fn rich::protocol::RegionGuard<'_>::drop(&mut self)
+impl<'a> core::fmt::Debug for rich::protocol::RegionGuard<'a>
+pub fn rich::protocol::RegionGuard<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Freeze for rich::protocol::RegionGuard<'a>
 impl<'a> core::marker::Send for rich::protocol::RegionGuard<'a>
 impl<'a> core::marker::Sync for rich::protocol::RegionGuard<'a>
@@ -3049,6 +3151,8 @@ pub fn rich::rule::Rule::get_align(&self) -> rich::align::HorizontalAlign
 pub fn rich::rule::Rule::get_title(&self) -> core::option::Option<rich::table::Cell>
 impl core::default::Default for rich::rule::Rule
 pub fn rich::rule::Rule::default() -> Self
+impl core::fmt::Debug for rich::rule::Rule
+pub fn rich::rule::Rule::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::rule::Rule
 pub fn rich::rule::Rule::fit_to_measurement(&self) -> bool
 pub fn rich::rule::Rule::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -3105,6 +3209,8 @@ pub fn rich::screen::Screen::empty() -> Self
 pub fn rich::screen::Screen::from_renderables(alloc::vec::Vec<alloc::boxed::Box<dyn rich::protocol::Renderable>>) -> Self
 pub fn rich::screen::Screen::new(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
 pub fn rich::screen::Screen::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
+impl core::fmt::Debug for rich::screen::Screen
+pub fn rich::screen::Screen::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::screen::Screen
 pub fn rich::screen::Screen::fit_to_measurement(&self) -> bool
 pub fn rich::screen::Screen::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -3230,6 +3336,8 @@ pub fn rich::spinner::Spinner::text(self, impl core::convert::Into<alloc::string
 pub fn rich::spinner::Spinner::try_new(&str) -> core::option::Option<Self>
 pub fn rich::spinner::Spinner::update(&mut self, core::option::Option<&str>, core::option::Option<rich::style::StyleType>, core::option::Option<f64>)
 pub fn rich::spinner::Spinner::with_text(self, rich::text::Text) -> Self
+impl core::fmt::Debug for rich::spinner::Spinner
+pub fn rich::spinner::Spinner::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::spinner::Spinner
 pub fn rich::spinner::Spinner::fit_to_measurement(&self) -> bool
 pub fn rich::spinner::Spinner::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -3257,6 +3365,8 @@ pub fn rich::status::LiveStatus<W>::stdout(&self) -> rich::file_proxy::FileProxy
 pub fn rich::status::LiveStatus<W>::stop(self) -> W
 pub fn rich::status::LiveStatus<W>::update(&self, core::option::Option<&str>, core::option::Option<&str>, core::option::Option<rich::style::StyleType>, core::option::Option<f64>)
 pub fn rich::status::LiveStatus<W>::with<R>(&self, impl core::ops::function::FnOnce(&mut rich::status::Status) -> R) -> R
+impl<W: core::fmt::Debug + std::io::Write + core::marker::Send + 'static> core::fmt::Debug for rich::status::LiveStatus<W>
+pub fn rich::status::LiveStatus<W>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<W> core::marker::Freeze for rich::status::LiveStatus<W>
 impl<W> core::marker::Send for rich::status::LiveStatus<W>
 impl<W> core::marker::Sync for rich::status::LiveStatus<W>
@@ -3279,6 +3389,8 @@ pub fn rich::status::Status::update_renderable(&mut self, alloc::boxed::Box<dyn 
 pub fn rich::status::Status::update_text(&mut self, rich::text::Text)
 impl rich::status::Status
 pub fn rich::status::Status::start<W: std::io::Write + core::marker::Send + 'static>(self, rich::console::Console, W) -> rich::status::LiveStatus<W>
+impl core::fmt::Debug for rich::status::Status
+pub fn rich::status::Status::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::status::Status
 pub fn rich::status::Status::fit_to_measurement(&self) -> bool
 pub fn rich::status::Status::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -3471,6 +3583,8 @@ pub mod rich::styled
 pub struct rich::styled::Styled
 impl rich::styled::Styled
 pub fn rich::styled::Styled::new(alloc::boxed::Box<dyn rich::protocol::Renderable>, rich::style::Style) -> Self
+impl core::fmt::Debug for rich::styled::Styled
+pub fn rich::styled::Styled::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::styled::Styled
 pub fn rich::styled::Styled::fit_to_measurement(&self) -> bool
 pub fn rich::styled::Styled::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -3513,6 +3627,8 @@ impl rich::syntax::Syntax
 pub fn rich::syntax::Syntax::highlight(&self) -> rich::text::Text
 pub fn rich::syntax::Syntax::highlight_for(&self, &rich::console::Console) -> rich::text::Text
 pub fn rich::syntax::Syntax::highlight_range(&self, core::option::Option<(core::option::Option<i64>, core::option::Option<i64>)>, core::option::Option<&rich::console::Console>) -> rich::text::Text
+impl core::fmt::Debug for rich::syntax::Syntax
+pub fn rich::syntax::Syntax::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::syntax::Syntax
 pub fn rich::syntax::Syntax::fit_to_measurement(&self) -> bool
 pub fn rich::syntax::Syntax::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -3569,6 +3685,8 @@ impl core::convert::From<rich::text::Text> for rich::table::Cell
 pub fn rich::table::Cell::from(rich::text::Text) -> Self
 impl core::default::Default for rich::table::Cell
 pub fn rich::table::Cell::default() -> Self
+impl core::fmt::Debug for rich::table::Cell
+pub fn rich::table::Cell::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for rich::table::Cell
 impl core::marker::Send for rich::table::Cell
 impl core::marker::Sync for rich::table::Cell
@@ -3584,6 +3702,8 @@ pub fn rich::table::Column::header(&self) -> &rich::table::Cell
 pub fn rich::table::Column::header_style(&self) -> core::option::Option<&rich::style::Style>
 pub fn rich::table::Column::justify(&self) -> rich::console::Justify
 pub fn rich::table::Column::style(&self) -> &rich::style::Style
+impl core::fmt::Debug for rich::table::Column
+pub fn rich::table::Column::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for rich::table::Column
 impl core::marker::Send for rich::table::Column
 impl core::marker::Sync for rich::table::Column
@@ -3627,6 +3747,8 @@ impl rich::table::Row
 pub fn rich::table::Row::cells(&self) -> &[rich::table::Cell]
 pub fn rich::table::Row::end_section(&self) -> bool
 pub fn rich::table::Row::style(&self) -> core::option::Option<&rich::style::StyleType>
+impl core::fmt::Debug for rich::table::Row
+pub fn rich::table::Row::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for rich::table::Row
 impl core::marker::Send for rich::table::Row
 impl core::marker::Sync for rich::table::Row
@@ -3705,6 +3827,8 @@ pub fn rich::table::Table::width(self, core::option::Option<usize>) -> Self
 pub fn rich::table::Table::without_box(self) -> Self
 impl core::default::Default for rich::table::Table
 pub fn rich::table::Table::default() -> Self
+impl core::fmt::Debug for rich::table::Table
+pub fn rich::table::Table::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::LineRenderable for rich::table::Table
 pub fn rich::table::Table::try_for_each_line<E>(&self, &rich::console::Console, &rich::console::ConsoleOptions, impl core::ops::function::FnMut(alloc::vec::Vec<rich::segment::Segment>) -> core::result::Result<(), E>) -> core::result::Result<(), E>
 impl rich::protocol::Renderable for rich::table::Table
@@ -3963,6 +4087,8 @@ pub fn rich::tree::Tree::set_highlight(&mut self, bool) -> &mut Self
 pub fn rich::tree::Tree::set_label(&mut self, impl core::convert::Into<rich::table::Cell>) -> &mut Self
 pub fn rich::tree::Tree::set_style(&mut self, impl core::convert::Into<rich::style::StyleType>) -> &mut Self
 pub fn rich::tree::Tree::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
+impl core::fmt::Debug for rich::tree::Tree
+pub fn rich::tree::Tree::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::ops::drop::Drop for rich::tree::Tree
 pub fn rich::tree::Tree::drop(&mut self)
 impl rich::protocol::Renderable for rich::tree::Tree
@@ -3998,6 +4124,8 @@ impl core::convert::From<rich::text::Text> for rich::table::Cell
 pub fn rich::table::Cell::from(rich::text::Text) -> Self
 impl core::default::Default for rich::table::Cell
 pub fn rich::table::Cell::default() -> Self
+impl core::fmt::Debug for rich::table::Cell
+pub fn rich::table::Cell::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for rich::table::Cell
 impl core::marker::Send for rich::table::Cell
 impl core::marker::Sync for rich::table::Cell
@@ -4182,6 +4310,8 @@ pub enum rich::LogObject<'a>
 pub rich::LogObject::Renderable(alloc::sync::Arc<dyn rich::protocol::Renderable>)
 pub rich::LogObject::Str(&'a str)
 pub rich::LogObject::Text(&'a rich::text::Text)
+impl core::fmt::Debug for rich::console::LogObject<'_>
+pub fn rich::console::LogObject<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::clone::Clone for rich::console::LogObject<'a>
 pub fn rich::console::LogObject<'a>::clone(&self) -> rich::console::LogObject<'a>
 impl<'a> core::marker::Freeze for rich::console::LogObject<'a>
@@ -4298,6 +4428,8 @@ pub fn rich::progress::ProgressColumn::table_cell(&self, &rich::progress::Task) 
 pub fn rich::progress::ProgressColumn::table_column(&self) -> rich::table::ColumnOptions
 pub fn rich::progress::ProgressColumn::time_remaining() -> Self
 pub fn rich::progress::ProgressColumn::with_table_column(self, rich::table::ColumnOptions) -> Self
+impl core::fmt::Debug for rich::progress::ProgressColumn
+pub fn rich::progress::ProgressColumn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl !core::marker::Freeze for rich::progress::ProgressColumn
 impl core::marker::Send for rich::progress::ProgressColumn
 impl core::marker::Sync for rich::progress::ProgressColumn
@@ -4473,6 +4605,8 @@ pub fn rich::align::Align::vertical(self, rich::align::VerticalAlign) -> Self
 pub fn rich::align::Align::width(self, usize) -> Self
 impl rich::align::Align
 pub fn rich::align::Align::render_child(&dyn rich::protocol::Renderable, rich::align::HorizontalAlign, &rich::console::Console, &rich::console::ConsoleOptions) -> alloc::vec::Vec<rich::segment::Segment>
+impl core::fmt::Debug for rich::align::Align
+pub fn rich::align::Align::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::align::Align
 pub fn rich::align::Align::fit_to_measurement(&self) -> bool
 pub fn rich::align::Align::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -4494,6 +4628,8 @@ pub fn rich::ansi::AnsiDecoder::decode_split_newlines(&mut self, &str) -> alloc:
 pub fn rich::ansi::AnsiDecoder::new() -> Self
 impl core::default::Default for rich::ansi::AnsiDecoder
 pub fn rich::ansi::AnsiDecoder::default() -> rich::ansi::AnsiDecoder
+impl core::fmt::Debug for rich::ansi::AnsiDecoder
+pub fn rich::ansi::AnsiDecoder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for rich::ansi::AnsiDecoder
 impl core::marker::Send for rich::ansi::AnsiDecoder
 impl core::marker::Sync for rich::ansi::AnsiDecoder
@@ -4515,6 +4651,8 @@ pub fn rich::live::AutoLive<W>::stdout(&self) -> rich::file_proxy::FileProxy<ric
 pub fn rich::live::AutoLive<W>::stop(self) -> W
 pub fn rich::live::AutoLive<W>::try_stop(self) -> core::result::Result<W, rich::live::LivePanic<W>>
 pub fn rich::live::AutoLive<W>::update(&self, alloc::boxed::Box<dyn rich::protocol::Renderable>)
+impl<W: core::fmt::Debug + std::io::Write + core::marker::Send + 'static> core::fmt::Debug for rich::live::AutoLive<W>
+pub fn rich::live::AutoLive<W>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<W: std::io::Write + core::marker::Send + 'static> core::ops::drop::Drop for rich::live::AutoLive<W>
 pub fn rich::live::AutoLive<W>::drop(&mut self)
 impl<W> core::marker::Freeze for rich::live::AutoLive<W>
@@ -4530,6 +4668,8 @@ pub fn rich::bar::Bar::bgcolor(self, rich::color::Color) -> Self
 pub fn rich::bar::Bar::color(self, rich::color::Color) -> Self
 pub fn rich::bar::Bar::new(f64, f64, f64) -> Self
 pub fn rich::bar::Bar::width(self, usize) -> Self
+impl core::fmt::Debug for rich::bar::Bar
+pub fn rich::bar::Bar::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::bar::Bar
 pub fn rich::bar::Bar::fit_to_measurement(&self) -> bool
 pub fn rich::bar::Bar::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -4691,6 +4831,8 @@ pub fn rich::columns::Columns::padding(self, (usize, usize, usize, usize)) -> Se
 pub fn rich::columns::Columns::right_to_left(self, bool) -> Self
 pub fn rich::columns::Columns::title(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich::columns::Columns::width(self, usize) -> Self
+impl core::fmt::Debug for rich::columns::Columns
+pub fn rich::columns::Columns::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::columns::Columns
 pub fn rich::columns::Columns::fit_to_measurement(&self) -> bool
 pub fn rich::columns::Columns::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -4826,6 +4968,8 @@ impl core::clone::Clone for rich::console::Console
 pub fn rich::console::Console::clone(&self) -> Self
 impl core::default::Default for rich::console::Console
 pub fn rich::console::Console::default() -> Self
+impl core::fmt::Debug for rich::console::Console
+pub fn rich::console::Console::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::ConsoleCodeHighlighting for rich::console::Console
 pub fn rich::console::Console::code_highlighting(&self) -> core::option::Option<&rich::protocol::CodeHighlighting>
 pub fn rich::console::Console::set_code_highlighting(&mut self, core::option::Option<rich::protocol::CodeHighlighting>)
@@ -4913,6 +5057,8 @@ impl core::panic::unwind_safe::UnwindSafe for rich::console::ConsoleOptions
 pub struct rich::Constrain
 impl rich::constrain::Constrain
 pub fn rich::constrain::Constrain::new(alloc::boxed::Box<dyn rich::protocol::Renderable>, core::option::Option<usize>) -> Self
+impl core::fmt::Debug for rich::constrain::Constrain
+pub fn rich::constrain::Constrain::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::constrain::Constrain
 pub fn rich::constrain::Constrain::fit_to_measurement(&self) -> bool
 pub fn rich::constrain::Constrain::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -4939,6 +5085,8 @@ pub fn rich::control::Control::move_to_column(u32, i32) -> Self
 pub fn rich::control::Control::new(&[rich::control::ControlType]) -> Self
 pub fn rich::control::Control::show_cursor(bool) -> Self
 pub fn rich::control::Control::title(&str) -> Self
+impl core::fmt::Debug for rich::control::Control
+pub fn rich::control::Control::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::control::Control
 pub fn rich::control::Control::fit_to_measurement(&self) -> bool
 pub fn rich::control::Control::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -4956,6 +5104,8 @@ pub struct rich::CustomColumn
 impl rich::progress::CustomColumn
 pub fn rich::progress::CustomColumn::column(&self) -> &alloc::sync::Arc<dyn rich::progress::CustomProgressColumn>
 pub fn rich::progress::CustomColumn::new(alloc::sync::Arc<dyn rich::progress::CustomProgressColumn>) -> Self
+impl core::fmt::Debug for rich::progress::CustomColumn
+pub fn rich::progress::CustomColumn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl !core::marker::Freeze for rich::progress::CustomColumn
 impl core::marker::Send for rich::progress::CustomColumn
 impl core::marker::Sync for rich::progress::CustomColumn
@@ -4972,6 +5122,8 @@ impl core::default::Default for rich::console::ExportHtmlOptions<'_>
 pub fn rich::console::ExportHtmlOptions<'_>::default() -> Self
 impl<'a> core::clone::Clone for rich::console::ExportHtmlOptions<'a>
 pub fn rich::console::ExportHtmlOptions<'a>::clone(&self) -> rich::console::ExportHtmlOptions<'a>
+impl<'a> core::fmt::Debug for rich::console::ExportHtmlOptions<'a>
+pub fn rich::console::ExportHtmlOptions<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Copy for rich::console::ExportHtmlOptions<'a>
 impl<'a> core::marker::Freeze for rich::console::ExportHtmlOptions<'a>
 impl<'a> core::marker::Send for rich::console::ExportHtmlOptions<'a>
@@ -4991,6 +5143,8 @@ impl core::default::Default for rich::console::ExportSvgOptions<'_>
 pub fn rich::console::ExportSvgOptions<'_>::default() -> Self
 impl<'a> core::clone::Clone for rich::console::ExportSvgOptions<'a>
 pub fn rich::console::ExportSvgOptions<'a>::clone(&self) -> rich::console::ExportSvgOptions<'a>
+impl<'a> core::fmt::Debug for rich::console::ExportSvgOptions<'a>
+pub fn rich::console::ExportSvgOptions<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Copy for rich::console::ExportSvgOptions<'a>
 impl<'a> core::marker::Freeze for rich::console::ExportSvgOptions<'a>
 impl<'a> core::marker::Send for rich::console::ExportSvgOptions<'a>
@@ -5005,6 +5159,8 @@ pub fn rich::file_proxy::FileProxy<T, F>::into_inner(self) -> F
 pub fn rich::file_proxy::FileProxy<T, F>::new(T, rich::file_proxy::ProxyStream, F) -> Self
 pub fn rich::file_proxy::FileProxy<T, F>::rich_proxied_file(&self) -> &F
 pub fn rich::file_proxy::FileProxy<T, F>::stream(&self) -> rich::file_proxy::ProxyStream
+impl<T: core::fmt::Debug + rich::file_proxy::ProxyTarget, F: core::fmt::Debug + std::io::Write> core::fmt::Debug for rich::file_proxy::FileProxy<T, F>
+pub fn rich::file_proxy::FileProxy<T, F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T: rich::file_proxy::ProxyTarget, F: std::io::Write> std::io::Write for rich::file_proxy::FileProxy<T, F>
 pub fn rich::file_proxy::FileProxy<T, F>::flush(&mut self) -> std::io::error::Result<()>
 pub fn rich::file_proxy::FileProxy<T, F>::write(&mut self, &[u8]) -> std::io::error::Result<usize>
@@ -5083,6 +5239,8 @@ impl rich::highlighter::ISO8601Highlighter
 pub fn rich::highlighter::ISO8601Highlighter::new() -> Self
 impl core::default::Default for rich::highlighter::ISO8601Highlighter
 pub fn rich::highlighter::ISO8601Highlighter::default() -> rich::highlighter::ISO8601Highlighter
+impl core::fmt::Debug for rich::highlighter::ISO8601Highlighter
+pub fn rich::highlighter::ISO8601Highlighter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Highlighter for rich::highlighter::ISO8601Highlighter
 pub fn rich::highlighter::ISO8601Highlighter::highlight(&self, &mut rich::text::Text)
 pub fn rich::highlighter::ISO8601Highlighter::highlighted(&self, &rich::text::Text) -> rich::text::Text
@@ -5120,6 +5278,8 @@ pub fn rich::json::Json::new(&str) -> rich::errors::Result<Self>
 pub fn rich::json::Json::no_wrap(self, bool) -> Self
 pub fn rich::json::Json::text(&self) -> rich::text::Text
 pub fn rich::json::Json::with_options(&str, &rich::json::JsonOptions) -> rich::errors::Result<Self>
+impl core::fmt::Debug for rich::json::Json
+pub fn rich::json::Json::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::json::Json
 pub fn rich::json::Json::fit_to_measurement(&self) -> bool
 pub fn rich::json::Json::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -5173,6 +5333,8 @@ pub fn rich::layout::Layout::visible(self, bool) -> Self
 pub fn rich::layout::Layout::with_renderable(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
 impl core::default::Default for rich::layout::Layout
 pub fn rich::layout::Layout::default() -> Self
+impl core::fmt::Debug for rich::layout::Layout
+pub fn rich::layout::Layout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::ops::index::Index<&str> for rich::layout::Layout
 pub type rich::layout::Layout::Output = rich::layout::Layout
 pub fn rich::layout::Layout::index(&self, &str) -> &rich::layout::Layout
@@ -5242,6 +5404,8 @@ pub fn rich::live::Live<W>::update(&mut self, alloc::boxed::Box<dyn rich::protoc
 pub fn rich::live::Live<W>::update_with(&mut self, alloc::boxed::Box<dyn rich::protocol::Renderable>, bool)
 pub fn rich::live::Live<W>::vertical_overflow(self, rich::live_render::VerticalOverflow) -> Self
 pub fn rich::live::Live<W>::writer(&self) -> &W
+impl<W: std::io::Write> core::fmt::Debug for rich::live::Live<W>
+pub fn rich::live::Live<W>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<W: std::io::Write> rich::file_proxy::ProxyTarget for &mut rich::live::Live<W>
 pub fn &mut rich::live::Live<W>::proxy_flush(&mut self, rich::file_proxy::ProxyStream) -> bool
 pub fn &mut rich::live::Live<W>::proxy_write(&mut self, rich::file_proxy::ProxyStream, &[u8]) -> bool
@@ -5259,6 +5423,8 @@ pub fn rich::live::LiveHandle<W>::log(&self, &[rich::console::LogObject<'_>], &r
 pub fn rich::live::LiveHandle<W>::log_at(&self, &[rich::console::LogObject<'_>], &rich::console::LogOptions<'_>, &str, u32) -> rich::errors::Result<()>
 pub fn rich::live::LiveHandle<W>::print(&self, alloc::boxed::Box<dyn rich::protocol::Renderable>)
 pub fn rich::live::LiveHandle<W>::print_str(&self, impl core::convert::Into<alloc::string::String>)
+impl<W: core::fmt::Debug + std::io::Write> core::fmt::Debug for rich::live::LiveHandle<W>
+pub fn rich::live::LiveHandle<W>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<W: std::io::Write + core::marker::Send + 'static> rich::file_proxy::ProxyTarget for rich::live::LiveHandle<W>
 pub fn rich::live::LiveHandle<W>::proxy_flush(&mut self, rich::file_proxy::ProxyStream) -> bool
 pub fn rich::live::LiveHandle<W>::proxy_write(&mut self, rich::file_proxy::ProxyStream, &[u8]) -> bool
@@ -5334,6 +5500,8 @@ pub fn rich::progress::LiveProgress<W>::track_with<I: core::iter::traits::collec
 pub fn rich::progress::LiveProgress<W>::update(&self, rich::progress::TaskId, rich::progress::TaskUpdate)
 pub fn rich::progress::LiveProgress<W>::with<R>(&self, impl core::ops::function::FnOnce(&mut rich::progress::Progress) -> R) -> R
 pub fn rich::progress::LiveProgress<W>::wrap_read<R: std::io::Read>(&self, R, core::option::Option<u64>, core::option::Option<rich::progress::TaskId>, impl core::convert::Into<alloc::string::String>) -> std::io::error::Result<rich::progress::ProgressReader<'_, R, W>>
+impl<W: core::fmt::Debug + std::io::Write + core::marker::Send + 'static> core::fmt::Debug for rich::progress::LiveProgress<W>
+pub fn rich::progress::LiveProgress<W>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<W> !core::marker::Freeze for rich::progress::LiveProgress<W>
 impl<W> core::marker::Send for rich::progress::LiveProgress<W>
 impl<W> core::marker::Sync for rich::progress::LiveProgress<W>
@@ -5352,6 +5520,8 @@ pub fn rich::live_render::LiveRender::set_renderable(&mut self, alloc::boxed::Bo
 pub fn rich::live_render::LiveRender::set_vertical_overflow(&mut self, rich::live_render::VerticalOverflow)
 pub fn rich::live_render::LiveRender::style(self, rich::style::Style) -> Self
 pub fn rich::live_render::LiveRender::vertical_overflow(self, rich::live_render::VerticalOverflow) -> Self
+impl core::fmt::Debug for rich::live_render::LiveRender
+pub fn rich::live_render::LiveRender::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::live_render::LiveRender
 pub fn rich::live_render::LiveRender::fit_to_measurement(&self) -> bool
 pub fn rich::live_render::LiveRender::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -5376,6 +5546,8 @@ pub fn rich::status::LiveStatus<W>::stdout(&self) -> rich::file_proxy::FileProxy
 pub fn rich::status::LiveStatus<W>::stop(self) -> W
 pub fn rich::status::LiveStatus<W>::update(&self, core::option::Option<&str>, core::option::Option<&str>, core::option::Option<rich::style::StyleType>, core::option::Option<f64>)
 pub fn rich::status::LiveStatus<W>::with<R>(&self, impl core::ops::function::FnOnce(&mut rich::status::Status) -> R) -> R
+impl<W: core::fmt::Debug + std::io::Write + core::marker::Send + 'static> core::fmt::Debug for rich::status::LiveStatus<W>
+pub fn rich::status::LiveStatus<W>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<W> core::marker::Freeze for rich::status::LiveStatus<W>
 impl<W> core::marker::Send for rich::status::LiveStatus<W>
 impl<W> core::marker::Sync for rich::status::LiveStatus<W>
@@ -5395,6 +5567,8 @@ impl core::default::Default for rich::console::LogOptions<'_>
 pub fn rich::console::LogOptions<'_>::default() -> Self
 impl<'a> core::clone::Clone for rich::console::LogOptions<'a>
 pub fn rich::console::LogOptions<'a>::clone(&self) -> rich::console::LogOptions<'a>
+impl<'a> core::fmt::Debug for rich::console::LogOptions<'a>
+pub fn rich::console::LogOptions<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Freeze for rich::console::LogOptions<'a>
 impl<'a> core::marker::Send for rich::console::LogOptions<'a>
 impl<'a> core::marker::Sync for rich::console::LogOptions<'a>
@@ -5408,6 +5582,8 @@ pub fn rich::log_render::LogRecord::line(self, u32) -> Self
 pub fn rich::log_render::LogRecord::new(rich::log_render::LogLevel, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich::log_render::LogRecord::path(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich::log_render::LogRecord::time(self, impl core::convert::Into<alloc::string::String>) -> Self
+impl core::fmt::Debug for rich::log_render::LogRecord
+pub fn rich::log_render::LogRecord::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::log_render::LogRecord
 pub fn rich::log_render::LogRecord::fit_to_measurement(&self) -> bool
 pub fn rich::log_render::LogRecord::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -5433,6 +5609,8 @@ pub fn rich::log_render::LogRender::show_path(self, bool) -> Self
 pub fn rich::log_render::LogRender::show_time(self, bool) -> Self
 impl core::default::Default for rich::log_render::LogRender
 pub fn rich::log_render::LogRender::default() -> Self
+impl core::fmt::Debug for rich::log_render::LogRender
+pub fn rich::log_render::LogRender::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl !core::marker::Freeze for rich::log_render::LogRender
 impl core::marker::Send for rich::log_render::LogRender
 impl !core::marker::Sync for rich::log_render::LogRender
@@ -5500,6 +5678,8 @@ pub fn rich::padding::Padding::style(self, impl core::convert::Into<rich::style:
 pub fn rich::padding::Padding::symmetric(alloc::boxed::Box<dyn rich::protocol::Renderable>, usize, usize) -> Self
 pub fn rich::padding::Padding::uniform(alloc::boxed::Box<dyn rich::protocol::Renderable>, usize) -> Self
 pub fn rich::padding::Padding::unpack(&[usize]) -> core::option::Option<(usize, usize, usize, usize)>
+impl core::fmt::Debug for rich::padding::Padding
+pub fn rich::padding::Padding::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::padding::Padding
 pub fn rich::padding::Padding::fit_to_measurement(&self) -> bool
 pub fn rich::padding::Padding::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -5538,6 +5718,8 @@ pub fn rich::panel::Panel::get_subtitle_align(&self) -> rich::align::HorizontalA
 pub fn rich::panel::Panel::get_title(&self) -> core::option::Option<rich::table::Cell>
 pub fn rich::panel::Panel::get_title_align(&self) -> rich::align::HorizontalAlign
 pub fn rich::panel::Panel::renderable(&self) -> &dyn rich::protocol::Renderable
+impl core::fmt::Debug for rich::panel::Panel
+pub fn rich::panel::Panel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::panel::Panel
 pub fn rich::panel::Panel::fit_to_measurement(&self) -> bool
 pub fn rich::panel::Panel::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -5568,6 +5750,8 @@ pub fn rich::pretty::Pretty::max_string(self, core::option::Option<usize>) -> Se
 pub fn rich::pretty::Pretty::new(&impl core::fmt::Debug) -> Self
 pub fn rich::pretty::Pretty::no_wrap(self, core::option::Option<bool>) -> Self
 pub fn rich::pretty::Pretty::overflow(self, core::option::Option<rich::console::Overflow>) -> Self
+impl core::fmt::Debug for rich::pretty::Pretty
+pub fn rich::pretty::Pretty::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::pretty::Pretty
 pub fn rich::pretty::Pretty::fit_to_measurement(&self) -> bool
 pub fn rich::pretty::Pretty::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -5611,6 +5795,8 @@ impl rich::progress::Progress
 pub fn rich::progress::Progress::start<W: std::io::Write + core::marker::Send + 'static>(self, rich::console::Console, W, f64) -> rich::progress::LiveProgress<W>
 impl core::default::Default for rich::progress::Progress
 pub fn rich::progress::Progress::default() -> Self
+impl core::fmt::Debug for rich::progress::Progress
+pub fn rich::progress::Progress::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::progress::Progress
 pub fn rich::progress::Progress::fit_to_measurement(&self) -> bool
 pub fn rich::progress::Progress::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -5635,6 +5821,8 @@ pub fn rich::progress_bar::ProgressBar::pulse(self, bool) -> Self
 pub fn rich::progress_bar::ProgressBar::pulse_style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
 pub fn rich::progress_bar::ProgressBar::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
 pub fn rich::progress_bar::ProgressBar::width(self, usize) -> Self
+impl core::fmt::Debug for rich::progress_bar::ProgressBar
+pub fn rich::progress_bar::ProgressBar::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::progress_bar::ProgressBar
 pub fn rich::progress_bar::ProgressBar::fit_to_measurement(&self) -> bool
 pub fn rich::progress_bar::ProgressBar::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -5652,6 +5840,8 @@ pub struct rich::ProgressReader<'a, R, W: std::io::Write + core::marker::Send + 
 impl<R, W: std::io::Write + core::marker::Send + 'static> rich::progress::ProgressReader<'_, R, W>
 pub fn rich::progress::ProgressReader<'_, R, W>::into_inner(self) -> R
 pub fn rich::progress::ProgressReader<'_, R, W>::task(&self) -> rich::progress::TaskId
+impl<'a, R: core::fmt::Debug, W: core::fmt::Debug + std::io::Write + core::marker::Send + 'static> core::fmt::Debug for rich::progress::ProgressReader<'a, R, W>
+pub fn rich::progress::ProgressReader<'a, R, W>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<R: std::io::BufRead, W: std::io::Write + core::marker::Send + 'static> std::io::BufRead for rich::progress::ProgressReader<'_, R, W>
 pub fn rich::progress::ProgressReader<'_, R, W>::consume(&mut self, usize)
 pub fn rich::progress::ProgressReader<'_, R, W>::fill_buf(&mut self) -> std::io::error::Result<&[u8]>
@@ -5667,6 +5857,8 @@ impl<'a, R, W> !core::panic::unwind_safe::UnwindSafe for rich::progress::Progres
 pub struct rich::RegexHighlighter
 impl rich::highlighter::RegexHighlighter
 pub fn rich::highlighter::RegexHighlighter::new(impl core::convert::Into<alloc::string::String>, &[&str]) -> Self
+impl core::fmt::Debug for rich::highlighter::RegexHighlighter
+pub fn rich::highlighter::RegexHighlighter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Highlighter for rich::highlighter::RegexHighlighter
 pub fn rich::highlighter::RegexHighlighter::highlight(&self, &mut rich::text::Text)
 pub fn rich::highlighter::RegexHighlighter::highlighted(&self, &rich::text::Text) -> rich::text::Text
@@ -5720,6 +5912,8 @@ impl<'a> core::clone::Clone for rich::console::RenderStrOptions<'a>
 pub fn rich::console::RenderStrOptions<'a>::clone(&self) -> rich::console::RenderStrOptions<'a>
 impl<'a> core::default::Default for rich::console::RenderStrOptions<'a>
 pub fn rich::console::RenderStrOptions<'a>::default() -> rich::console::RenderStrOptions<'a>
+impl<'a> core::fmt::Debug for rich::console::RenderStrOptions<'a>
+pub fn rich::console::RenderStrOptions<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Freeze for rich::console::RenderStrOptions<'a>
 impl<'a> core::marker::Send for rich::console::RenderStrOptions<'a>
 impl<'a> core::marker::Sync for rich::console::RenderStrOptions<'a>
@@ -5732,6 +5926,8 @@ impl rich::highlighter::ReprHighlighter
 pub fn rich::highlighter::ReprHighlighter::new() -> Self
 impl core::default::Default for rich::highlighter::ReprHighlighter
 pub fn rich::highlighter::ReprHighlighter::default() -> rich::highlighter::ReprHighlighter
+impl core::fmt::Debug for rich::highlighter::ReprHighlighter
+pub fn rich::highlighter::ReprHighlighter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Highlighter for rich::highlighter::ReprHighlighter
 pub fn rich::highlighter::ReprHighlighter::highlight(&self, &mut rich::text::Text)
 pub fn rich::highlighter::ReprHighlighter::highlighted(&self, &rich::text::Text) -> rich::text::Text
@@ -5756,6 +5952,8 @@ pub fn rich::rule::Rule::get_align(&self) -> rich::align::HorizontalAlign
 pub fn rich::rule::Rule::get_title(&self) -> core::option::Option<rich::table::Cell>
 impl core::default::Default for rich::rule::Rule
 pub fn rich::rule::Rule::default() -> Self
+impl core::fmt::Debug for rich::rule::Rule
+pub fn rich::rule::Rule::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::rule::Rule
 pub fn rich::rule::Rule::fit_to_measurement(&self) -> bool
 pub fn rich::rule::Rule::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -5776,6 +5974,8 @@ pub fn rich::screen::Screen::empty() -> Self
 pub fn rich::screen::Screen::from_renderables(alloc::vec::Vec<alloc::boxed::Box<dyn rich::protocol::Renderable>>) -> Self
 pub fn rich::screen::Screen::new(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
 pub fn rich::screen::Screen::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
+impl core::fmt::Debug for rich::screen::Screen
+pub fn rich::screen::Screen::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::screen::Screen
 pub fn rich::screen::Screen::fit_to_measurement(&self) -> bool
 pub fn rich::screen::Screen::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -5795,6 +5995,8 @@ pub fn rich::console::ScreenContext<'_>::console(&self) -> &rich::console::Conso
 pub fn rich::console::ScreenContext<'_>::update(&mut self, alloc::vec::Vec<alloc::boxed::Box<dyn rich::protocol::Renderable>>, core::option::Option<rich::style::StyleType>)
 impl core::ops::drop::Drop for rich::console::ScreenContext<'_>
 pub fn rich::console::ScreenContext<'_>::drop(&mut self)
+impl<'a> core::fmt::Debug for rich::console::ScreenContext<'a>
+pub fn rich::console::ScreenContext<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Freeze for rich::console::ScreenContext<'a>
 impl<'a> core::marker::Send for rich::console::ScreenContext<'a>
 impl<'a> core::marker::Sync for rich::console::ScreenContext<'a>
@@ -5805,6 +6007,8 @@ impl<'a> !core::panic::unwind_safe::UnwindSafe for rich::console::ScreenContext<
 pub struct rich::ScreenUpdate
 impl rich::console::ScreenUpdate
 pub fn rich::console::ScreenUpdate::new(alloc::vec::Vec<alloc::vec::Vec<rich::segment::Segment>>, usize, usize) -> Self
+impl core::fmt::Debug for rich::console::ScreenUpdate
+pub fn rich::console::ScreenUpdate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::console::ScreenUpdate
 pub fn rich::console::ScreenUpdate::fit_to_measurement(&self) -> bool
 pub fn rich::console::ScreenUpdate::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -5880,6 +6084,8 @@ pub fn rich::spinner::Spinner::text(self, impl core::convert::Into<alloc::string
 pub fn rich::spinner::Spinner::try_new(&str) -> core::option::Option<Self>
 pub fn rich::spinner::Spinner::update(&mut self, core::option::Option<&str>, core::option::Option<rich::style::StyleType>, core::option::Option<f64>)
 pub fn rich::spinner::Spinner::with_text(self, rich::text::Text) -> Self
+impl core::fmt::Debug for rich::spinner::Spinner
+pub fn rich::spinner::Spinner::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::spinner::Spinner
 pub fn rich::spinner::Spinner::fit_to_measurement(&self) -> bool
 pub fn rich::spinner::Spinner::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -5898,6 +6104,8 @@ impl rich::progress::SpinnerColumn
 pub fn rich::progress::SpinnerColumn::new(&str, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich::progress::SpinnerColumn::speed(self, f64) -> Self
 pub fn rich::progress::SpinnerColumn::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
+impl core::fmt::Debug for rich::progress::SpinnerColumn
+pub fn rich::progress::SpinnerColumn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl !core::marker::Freeze for rich::progress::SpinnerColumn
 impl core::marker::Send for rich::progress::SpinnerColumn
 impl core::marker::Sync for rich::progress::SpinnerColumn
@@ -5920,6 +6128,8 @@ pub fn rich::status::Status::update_renderable(&mut self, alloc::boxed::Box<dyn 
 pub fn rich::status::Status::update_text(&mut self, rich::text::Text)
 impl rich::status::Status
 pub fn rich::status::Status::start<W: std::io::Write + core::marker::Send + 'static>(self, rich::console::Console, W) -> rich::status::LiveStatus<W>
+impl core::fmt::Debug for rich::status::Status
+pub fn rich::status::Status::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::status::Status
 pub fn rich::status::Status::fit_to_measurement(&self) -> bool
 pub fn rich::status::Status::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -6006,6 +6216,8 @@ impl core::panic::unwind_safe::UnwindSafe for rich::style::Style
 pub struct rich::Styled
 impl rich::styled::Styled
 pub fn rich::styled::Styled::new(alloc::boxed::Box<dyn rich::protocol::Renderable>, rich::style::Style) -> Self
+impl core::fmt::Debug for rich::styled::Styled
+pub fn rich::styled::Styled::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::styled::Styled
 pub fn rich::styled::Styled::fit_to_measurement(&self) -> bool
 pub fn rich::styled::Styled::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -6043,6 +6255,8 @@ impl rich::syntax::Syntax
 pub fn rich::syntax::Syntax::highlight(&self) -> rich::text::Text
 pub fn rich::syntax::Syntax::highlight_for(&self, &rich::console::Console) -> rich::text::Text
 pub fn rich::syntax::Syntax::highlight_range(&self, core::option::Option<(core::option::Option<i64>, core::option::Option<i64>)>, core::option::Option<&rich::console::Console>) -> rich::text::Text
+impl core::fmt::Debug for rich::syntax::Syntax
+pub fn rich::syntax::Syntax::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::syntax::Syntax
 pub fn rich::syntax::Syntax::fit_to_measurement(&self) -> bool
 pub fn rich::syntax::Syntax::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement
@@ -6169,6 +6383,8 @@ pub fn rich::table::Table::width(self, core::option::Option<usize>) -> Self
 pub fn rich::table::Table::without_box(self) -> Self
 impl core::default::Default for rich::table::Table
 pub fn rich::table::Table::default() -> Self
+impl core::fmt::Debug for rich::table::Table
+pub fn rich::table::Table::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::LineRenderable for rich::table::Table
 pub fn rich::table::Table::try_for_each_line<E>(&self, &rich::console::Console, &rich::console::ConsoleOptions, impl core::ops::function::FnMut(alloc::vec::Vec<rich::segment::Segment>) -> core::result::Result<(), E>) -> core::result::Result<(), E>
 impl rich::protocol::Renderable for rich::table::Table
@@ -6201,6 +6417,8 @@ pub fn rich::progress::Task::started(&self) -> bool
 pub fn rich::progress::Task::time_remaining(&self) -> core::option::Option<f64>
 pub fn rich::progress::Task::total(&self) -> core::option::Option<f64>
 pub fn rich::progress::Task::visible(&self) -> bool
+impl core::fmt::Debug for rich::progress::Task
+pub fn rich::progress::Task::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for rich::progress::Task
 impl core::marker::Send for rich::progress::Task
 impl core::marker::Sync for rich::progress::Task
@@ -6395,6 +6613,8 @@ pub fn rich::progress::TextColumn::justify(self, rich::console::Justify) -> Self
 pub fn rich::progress::TextColumn::markup(self, bool) -> Self
 pub fn rich::progress::TextColumn::new(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn rich::progress::TextColumn::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
+impl core::fmt::Debug for rich::progress::TextColumn
+pub fn rich::progress::TextColumn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Freeze for rich::progress::TextColumn
 impl core::marker::Send for rich::progress::TextColumn
 impl core::marker::Sync for rich::progress::TextColumn
@@ -6440,6 +6660,8 @@ impl core::ops::deref::DerefMut for rich::console::ThemeContext<'_>
 pub fn rich::console::ThemeContext<'_>::deref_mut(&mut self) -> &mut rich::console::Console
 impl core::ops::drop::Drop for rich::console::ThemeContext<'_>
 pub fn rich::console::ThemeContext<'_>::drop(&mut self)
+impl<'a> core::fmt::Debug for rich::console::ThemeContext<'a>
+pub fn rich::console::ThemeContext<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Freeze for rich::console::ThemeContext<'a>
 impl<'a> core::marker::Send for rich::console::ThemeContext<'a>
 impl<'a> core::marker::Sync for rich::console::ThemeContext<'a>
@@ -6450,6 +6672,8 @@ impl<'a> !core::panic::unwind_safe::UnwindSafe for rich::console::ThemeContext<'
 pub struct rich::TimeRemainingColumn
 impl rich::progress::TimeRemainingColumn
 pub fn rich::progress::TimeRemainingColumn::new(bool, bool) -> Self
+impl core::fmt::Debug for rich::progress::TimeRemainingColumn
+pub fn rich::progress::TimeRemainingColumn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl !core::marker::Freeze for rich::progress::TimeRemainingColumn
 impl core::marker::Send for rich::progress::TimeRemainingColumn
 impl core::marker::Sync for rich::progress::TimeRemainingColumn
@@ -6460,6 +6684,8 @@ impl core::panic::unwind_safe::UnwindSafe for rich::progress::TimeRemainingColum
 pub struct rich::Track<'a, I: core::iter::traits::iterator::Iterator, W: std::io::Write + core::marker::Send + 'static>
 impl<I: core::iter::traits::iterator::Iterator, W: std::io::Write + core::marker::Send + 'static> rich::progress::Track<'_, I, W>
 pub fn rich::progress::Track<'_, I, W>::task(&self) -> rich::progress::TaskId
+impl<'a, I: core::iter::traits::iterator::Iterator, W: std::io::Write + core::marker::Send + 'static> core::fmt::Debug for rich::progress::Track<'a, I, W>
+pub fn rich::progress::Track<'a, I, W>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<I: core::iter::traits::iterator::Iterator, W: std::io::Write + core::marker::Send + 'static> core::iter::traits::iterator::Iterator for rich::progress::Track<'_, I, W>
 pub type rich::progress::Track<'_, I, W>::Item = <I as core::iter::traits::iterator::Iterator>::Item
 pub fn rich::progress::Track<'_, I, W>::next(&mut self) -> core::option::Option<<I as core::iter::traits::iterator::Iterator>::Item>
@@ -6474,6 +6700,8 @@ impl<'a, I, W> core::marker::UnsafeUnpin for rich::progress::Track<'a, I, W> whe
 impl<'a, I, W> !core::panic::unwind_safe::RefUnwindSafe for rich::progress::Track<'a, I, W>
 impl<'a, I, W> !core::panic::unwind_safe::UnwindSafe for rich::progress::Track<'a, I, W>
 pub struct rich::TrackStdout<I: core::iter::traits::iterator::Iterator>
+impl<I: core::iter::traits::iterator::Iterator> core::fmt::Debug for rich::progress::TrackStdout<I>
+pub fn rich::progress::TrackStdout<I>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<I: core::iter::traits::iterator::Iterator> core::iter::traits::iterator::Iterator for rich::progress::TrackStdout<I>
 pub type rich::progress::TrackStdout<I>::Item = <I as core::iter::traits::iterator::Iterator>::Item
 pub fn rich::progress::TrackStdout<I>::next(&mut self) -> core::option::Option<<I as core::iter::traits::iterator::Iterator>::Item>
@@ -6510,6 +6738,8 @@ pub fn rich::tree::Tree::set_highlight(&mut self, bool) -> &mut Self
 pub fn rich::tree::Tree::set_label(&mut self, impl core::convert::Into<rich::table::Cell>) -> &mut Self
 pub fn rich::tree::Tree::set_style(&mut self, impl core::convert::Into<rich::style::StyleType>) -> &mut Self
 pub fn rich::tree::Tree::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
+impl core::fmt::Debug for rich::tree::Tree
+pub fn rich::tree::Tree::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::ops::drop::Drop for rich::tree::Tree
 pub fn rich::tree::Tree::drop(&mut self)
 impl rich::protocol::Renderable for rich::tree::Tree
@@ -6529,6 +6759,8 @@ pub struct rich::VerticalCenter
 impl rich::align::VerticalCenter
 pub fn rich::align::VerticalCenter::new(alloc::boxed::Box<dyn rich::protocol::Renderable>) -> Self
 pub fn rich::align::VerticalCenter::style(self, impl core::convert::Into<rich::style::StyleType>) -> Self
+impl core::fmt::Debug for rich::align::VerticalCenter
+pub fn rich::align::VerticalCenter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl rich::protocol::Renderable for rich::align::VerticalCenter
 pub fn rich::align::VerticalCenter::fit_to_measurement(&self) -> bool
 pub fn rich::align::VerticalCenter::measure(&self, &rich::console::Console, &rich::console::ConsoleOptions) -> rich::measure::Measurement

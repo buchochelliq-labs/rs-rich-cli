@@ -109,6 +109,21 @@ pub struct LayoutRender {
 }
 
 /// A node in a layout tree. Mirrors `rich.layout.Layout`.
+///
+/// From upstream's "Layout" page: split the screen, then split a part of it
+/// by name.
+///
+/// ```
+/// use rich::{Console, Layout};
+///
+/// let mut layout = Layout::new();
+/// layout.split_column(vec![Layout::new().name("upper"), Layout::new().name("lower")]);
+/// layout["lower"].split_row(vec![Layout::new().name("left"), Layout::new().name("right")]);
+/// let console = Console::builder().width(40).height(10).build();
+/// let text = console.export_text(|c| c.print(&layout));
+/// assert_eq!(text.lines().count(), 10);
+/// assert!(text.contains("'left'"));
+/// ```
 pub struct Layout {
     renderable: Option<Box<dyn Renderable>>,
     name: Option<String>,
@@ -123,6 +138,21 @@ pub struct Layout {
     minimum_size: usize,
     /// The last render (upstream `_render_map`).
     render_map: Mutex<Vec<LayoutRender>>,
+}
+
+impl std::fmt::Debug for Layout {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Layout")
+            .field("name", &self.name)
+            .field("visible", &self.visible)
+            .field("children", &self.children)
+            .field("splitter", &self.splitter)
+            .field("size", &self.size)
+            .field("ratio", &self.ratio)
+            .field("minimum_size", &self.minimum_size)
+            .field("render_map", &self.render_map)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Default for Layout {

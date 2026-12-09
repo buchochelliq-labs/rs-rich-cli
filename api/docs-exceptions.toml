@@ -1,0 +1,285 @@
+# Every `missing_docs`/`missing_debug_implementations` exception and every
+# `#[doc(hidden)]` item in the stable set (#967 D2), checked both ways by
+# scripts/check_docs_policy.py: an exception or a hidden item missing here,
+# or listed here but gone from the source, fails. A new one shows in the pull
+# request's diff of this file and is reviewed like an API snapshot change.
+#
+# - `[[expect]]`: an item-level `#[expect(<lint>, reason = "...")]`. Its
+#   reason is the source's; no `allow`, no module- or crate-level attribute.
+# - `[[hidden]]`: the hidden items of one file, by name (an `impl` by its
+#   header, a field or variant by its name), and why they are hidden.
+#   `doc(hidden)` is for macro support and a crate's own binaries, tests
+#   and fuzz targets, outside SemVer; never to dodge `missing_docs`.
+
+[[expect]]
+file = "crates/rich/src/box.rs"
+item = "Box"
+lint = "missing_docs"
+
+[[hidden]]
+file = "crates/cornacai/src/lib.rs"
+items = ["__main", "__private"]
+reason = "`__main` is what the `cornacai` binary runs, and `__private` what its tests and fuzz targets use; outside SemVer, the command line being the promise (#962)."
+
+[[hidden]]
+file = "crates/noctiluca/src/app.rs"
+items = [
+    "Browser",
+    "CHROME_ROWS",
+    "Entry",
+    "Hints",
+    "LOCAL_CEILING",
+    "OutputRate",
+    "agent_text",
+    "app_with_presentation",
+    "availability",
+    "byte_budget",
+    "control",
+    "current_log",
+    "current_media",
+    "current_shelf",
+    "measured_budget",
+    "overlay_actions",
+    "run",
+    "tunnel",
+]
+reason = "Noctiluca's own binary, tests and fuzz targets use it from a public module; outside SemVer, as the crate docs' Stability section says (#961)."
+
+[[hidden]]
+file = "crates/noctiluca/src/bookmarks.rs"
+items = [
+    "default_path",
+    "items",
+    "parse",
+    "path",
+]
+reason = "Noctiluca's own binary, tests and fuzz targets use it from a public module; outside SemVer, as the crate docs' Stability section says (#961)."
+
+[[hidden]]
+file = "crates/noctiluca/src/cdp.rs"
+items = [
+    "BINDING",
+    "CAN_PLAY_SCRIPT",
+    "CELL",
+    "LIVE_READ",
+    "PERIODIC",
+    "PING_SCRIPT",
+    "READING",
+    "SEEK_SCRIPT",
+    "SNAPSHOT_STYLES",
+    "WORLD",
+    "base64_decode",
+]
+reason = "Noctiluca's own binary, tests and fuzz targets use it from a public module; outside SemVer, as the crate docs' Stability section says (#961)."
+
+[[hidden]]
+file = "crates/noctiluca/src/config.rs"
+items = [
+    "Agent",
+    "DEFAULT_SEARCH",
+    "Shortcut",
+    "Site",
+    "SiteKey",
+    "adapt",
+    "builtin_shortcuts",
+    "config_dir",
+    "data_dir",
+    "default_path",
+    "remove_site_key",
+    "save_site_key",
+    "site",
+    "site_match",
+    "with_adapt",
+    "with_bandwidth",
+    "with_fps",
+    "with_transparent",
+]
+reason = "Noctiluca's own binary, tests and fuzz targets use it from a public module; outside SemVer, as the crate docs' Stability section says (#961)."
+
+[[hidden]]
+file = "crates/noctiluca/src/dump.rs"
+items = ["json_of"]
+reason = "Noctiluca's own binary, tests and fuzz targets use it from a public module; outside SemVer, as the crate docs' Stability section says (#961)."
+
+[[hidden]]
+file = "crates/noctiluca/src/engine.rs"
+items = [
+    "EngineEvent",
+    "Format",
+    "Frame",
+    "HistoryStep",
+    "LiveRead",
+    "MediaOp",
+    "Metrics",
+    "NodeId",
+    "PageAction",
+    "PageReader",
+    "PageSnapshot",
+    "Playback",
+    "Rect",
+    "ResourceReader",
+    "TabId",
+    "act",
+    "adopt_read",
+    "appended",
+    "begin_read",
+    "can_play",
+    "capture",
+    "capture_model",
+    "close_tab",
+    "events",
+    "history",
+    "image_ready",
+    "metrics",
+    "new_tab",
+    "open",
+    "optional_resources",
+    "playback",
+    "product",
+    "read_live",
+    "reader",
+    "resize",
+    "resource",
+    "screencast_frame",
+    "set_screencast",
+    "set_screencast_area",
+    "set_screencast_scale",
+    "snapshot",
+    "state",
+]
+reason = "Noctiluca's own binary, tests and fuzz targets use it from a public module; outside SemVer, as the crate docs' Stability section says (#961)."
+
+[[hidden]]
+file = "crates/noctiluca/src/lib.rs"
+items = ["__private"]
+reason = "`__private`: the crate's insides for its own binary, tests and fuzz targets; outside SemVer (#961)."
+
+[[hidden]]
+file = "crates/noctiluca/src/model.rs"
+items = [
+    "Binding",
+    "Block",
+    "BlockKind",
+    "Cell",
+    "Entry",
+    "Grid",
+    "Indicator",
+    "IndicatorKind",
+    "Layer",
+    "Log",
+    "LogKind",
+    "MAX_BLOCKS",
+    "MAX_ENTRIES",
+    "Media",
+    "MediaKind",
+    "Picture",
+    "Place",
+    "Region",
+    "RegionKind",
+    "Revisions",
+    "Role",
+    "Run",
+    "Shelf",
+    "SourceOverlay",
+    "SourcePage",
+    "Stack",
+    "Table",
+    "Twin",
+    "background",
+    "binding",
+    "blocks",
+    "build",
+    "build_source",
+    "build_source_with",
+    "build_with",
+    "check",
+    "control",
+    "controls",
+    "dialogs",
+    "document",
+    "from_ax",
+    "glyph",
+    "grids",
+    "group",
+    "has_ax",
+    "height",
+    "hover_only",
+    "icon_only",
+    "indicators",
+    "inline_pictures",
+    "key",
+    "layers",
+    "live_runs",
+    "logs",
+    "max",
+    "media",
+    "min",
+    "node",
+    "number_text",
+    "overlays",
+    "pages_by_name",
+    "plain",
+    "rating_of",
+    "readonly",
+    "rect",
+    "regions",
+    "revision",
+    "role",
+    "scroll_y",
+    "shelves",
+    "state_revision",
+    "step",
+    "view_height",
+    "width",
+]
+reason = "Noctiluca's own binary, tests and fuzz targets use it from a public module; outside SemVer, as the crate docs' Stability section says (#961)."
+
+[[hidden]]
+file = "crates/rich-cli/src/lib.rs"
+items = ["__private"]
+reason = "`__private`: `run` and `run_embedded`, the entry points of the `rich` binary and the Python wheel; rs-rich-cli has no supported Rust API (#963)."
+
+[[hidden]]
+file = "crates/rich-ext/src/lib.rs"
+items = ["__private"]
+reason = "`__private`: the paths rs-rich-ext's macros expand to, outside SemVer (#952)."
+
+[[hidden]]
+file = "crates/rich-intuituive/src/lib.rs"
+items = ["__private"]
+reason = "`__private`: what the fuzz targets (`fuzz/`) call, outside SemVer (#958)."
+
+[[hidden]]
+file = "crates/rich-intuituive/src/widget.rs"
+items = ["sized_by"]
+reason = "A sizing hook for `switch`, the crate's own; a third-party widget has no use for it, and it may change in any release (#958)."
+
+[[hidden]]
+file = "crates/rich-marketplace/src/lib.rs"
+items = ["__private"]
+reason = "`__private`: the redirect and TLS policy rs-rich-cli's other HTTPS clients share with `HttpsTransport`; it names `ureq` types, so it is outside SemVer, and the CLI pins this crate exactly (#953)."
+
+[[hidden]]
+file = "crates/rich-plugin-api/src/abi.rs"
+items = ["Exported", "__RICH_PLUGIN_EXPORTED", "__rich_plugin_call"]
+reason = "What `export_dylib_plugin!` expands to (the C entry point and its static): macro support, outside SemVer, as the crate docs' Stability section says (#950)."
+
+[[hidden]]
+file = "crates/rich-plugin-api/src/lib.rs"
+items = ["__private"]
+reason = "`__private`: the paths the macros expand to, outside SemVer (#950)."
+
+[[hidden]]
+file = "crates/rich-plugin-api/src/linked.rs"
+items = ["new"]
+reason = "What `export_plugin!` expands to; not called directly (#950)."
+
+[[hidden]]
+file = "crates/rich/src/lib.rs"
+items = ["float_repr"]
+reason = "A port helper (Python's `repr(float)`) that `Json` and `Pretty` share with rs-rich-ext's ports; not part of the public API (#949)."
+
+[[hidden]]
+file = "crates/rich/src/protocol.rs"
+items = ["printed_text"]
+reason = "A hook for `Text` alone, standing for upstream's isinstance check in `Console._collect_renderables`; no other renderable overrides it (#949)."

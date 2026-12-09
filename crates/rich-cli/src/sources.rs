@@ -4,7 +4,7 @@
 //! Not upstream: binary-boundary conveniences that compose rs-rich-diagram
 //! (the DOT parser, the layout), rs-rich-ext (the dependency and schema
 //! trees) and rs-rich-data (Arrow schemas, ER diagrams); see
-//! `docs/PORTING.md`.
+//! [`docs/PORTING.md`](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/).
 use super::*;
 
 use rich::containers::Renderables;

@@ -1,6 +1,10 @@
 //! Interactive terminal components for rs-rich (#451): the layer between
 //! printing and a full TUI framework.
 //!
+//! **Guide:** [the guide's interactive components
+//! section](https://buchochelliq-labs.github.io/rs-rich-cli/guide/interact/) on
+//! the rs-rich site shows it in use; these pages are the API reference.
+//!
 //! A [`Component`] is a state machine: it handles one [`Event`] and renders
 //! one [`View`]. Two drivers run it:
 //!
@@ -121,7 +125,7 @@
 //! [`headless`]), so a major that changes those is a major of
 //! rs-rich-intuituive, and through it of rs-rich-embed and Noctiluca; one
 //! that changes only the built-in components is not.
-//! `tests/dependencies.rs` pins both.
+//! [`tests/dependencies.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-interact-v0.1.0/crates/rich-interact/tests/dependencies.rs) pins both.
 //!
 //! # What is promised
 //!
@@ -206,7 +210,7 @@
 //! | [`edit::Buffer`] | an optional character limit |
 //!
 //! Filtering is incremental (a query that extends the last searches only
-//! what matched it), on the event loop's thread; `tests/filter_scale.rs`
+//! what matched it), on the event loop's thread; [`tests/filter_scale.rs`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/rs-rich-interact-v0.1.0/crates/rich-interact/tests/filter_scale.rs)
 //! gates a keystroke over a million lines. Filtering in slices between
 //! events, and a pager that renders lazily, come before 1.0. The other
 //! pickers take any number of items, and a [`Pager`] renders its whole
@@ -259,7 +263,7 @@
 // result drops the value (CONTRIBUTING.md, "API conventions").
 #![warn(clippy::return_self_not_must_use)]
 #![deny(missing_docs)]
-#![warn(missing_debug_implementations)]
+#![deny(missing_debug_implementations)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 pub mod caret;

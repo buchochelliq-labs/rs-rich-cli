@@ -115,15 +115,24 @@ class ReadinessTests(unittest.TestCase):
                 (root / name).mkdir()
                 (root / name / "Cargo.toml").write_text(
                     f'[package]\nname = "{name}"\nversion = "{version}"\n')
+            # The stable set (api/stable.toml), whose crates' rustdoc links
+            # into the repository are pinned to each crate's record tag.
+            (root / "api").mkdir()
+            (root / "api/stable.toml").write_text('[crates]\ncore = "core"\n')
+            (root / "core/src").mkdir()
+            link = "https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/x.md"
+            (root / "core/src/lib.rs").write_text(f"//! See <{link}>.\n")
             (root / "docs").mkdir()
             for doc in ["README.md", "docs/index.md"]:
                 (root / doc).write_text(gen_versions.START + "\nstale\n" + gen_versions.END)
             self.assertEqual(gen_versions.update(root, check=True), 1)
+            self.assertIn("/blob/main/", (root / "core/src/lib.rs").read_text())
             self.assertIn("stale", (root / "README.md").read_text())
             self.assertEqual(gen_versions.update(root), 0)
             self.assertEqual(gen_versions.update(root, check=True), 0)
             self.assertIn("`0.0.2`", (root / "README.md").read_text())
             self.assertIn("`0.0.3-rc.1`", (root / "README.md").read_text())
+            self.assertIn("/blob/core-v0.0.2/docs/x.md", (root / "core/src/lib.rs").read_text())
             (root / "docs/index.md").write_text("missing markers")
             with self.assertRaises(ValueError):
                 gen_versions.update(root, check=True)

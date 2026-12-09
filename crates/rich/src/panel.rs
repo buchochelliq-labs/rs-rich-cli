@@ -17,6 +17,21 @@ use crate::style::{Style, StyleType};
 use crate::text::{DEFAULT_TAB_SIZE, Text};
 
 /// A bordered box around a renderable. Mirrors `rich.panel.Panel`.
+///
+/// From upstream's "Panel" page: a panel with a title and a subtitle, fitted
+/// to its content.
+///
+/// ```
+/// use rich::{Console, Panel, Text};
+///
+/// let panel = Panel::fit(Box::new(Text::from_markup("Hello, [red]World!").unwrap()))
+///     .title("Welcome")
+///     .subtitle("Thank you");
+/// let console = Console::builder().width(40).build();
+/// let text = console.export_text(|c| c.print(&panel));
+/// assert_eq!(text.lines().nth(1), Some("│ Hello, World! │"));
+/// assert!(text.starts_with("╭"));
+/// ```
 pub struct Panel {
     child: Box<dyn Renderable>,
     box_set: BoxSet,
@@ -37,6 +52,28 @@ pub struct Panel {
     width: Option<usize>,
     height: Option<usize>,
     highlight: bool,
+}
+
+impl std::fmt::Debug for Panel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Panel")
+            .field("box_set", &self.box_set)
+            .field("title", &self.title)
+            .field("title_value", &self.title_value)
+            .field("title_align", &self.title_align)
+            .field("subtitle", &self.subtitle)
+            .field("subtitle_value", &self.subtitle_value)
+            .field("subtitle_align", &self.subtitle_align)
+            .field("safe_box", &self.safe_box)
+            .field("padding", &self.padding)
+            .field("border_style", &self.border_style)
+            .field("style", &self.style)
+            .field("expand", &self.expand)
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("highlight", &self.highlight)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Panel {

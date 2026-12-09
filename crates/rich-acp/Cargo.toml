@@ -23,6 +23,12 @@ keywords = ["acp", "agent", "json-rpc", "llm", "client"]
 categories = ["development-tools", "api-bindings"]
 include = ["src/**/*", "README.md", "LICENSE", "Cargo.toml"]
 
+# Every API on docs.rs, an `unstable` item badged with its feature (`doc(cfg)`
+# under `--cfg docsrs`); `unstable` adds none at schema 1.15.0.
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
 [lib]
 name = "rich_acp"
 

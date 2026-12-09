@@ -156,7 +156,7 @@ impl Segment {
 
     /// [`split_lines`](Self::split_lines) of segments the caller is done
     /// with: each is moved into its line rather than cloned, which a render
-    /// does once for every segment it makes (docs/PORTING.md, "Performance
+    /// does once for every segment it makes ([docs/PORTING.md](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/), "Performance
     /// notes"). `split_lines_owned_matches_split_lines` holds the two together.
     pub(crate) fn split_lines_owned(segments: Vec<Segment>) -> Vec<Vec<Segment>> {
         let mut lines: Vec<Vec<Segment>> = Vec::new();

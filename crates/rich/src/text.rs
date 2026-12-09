@@ -140,6 +140,18 @@ impl<S: Into<StyleType>> From<(&str, S)> for TextPart {
 }
 
 /// Styled text. Mirrors `rich.text.Text`.
+///
+/// From upstream's "Rich Text" page: style part of a string.
+///
+/// ```
+/// use rich::{Console, Text};
+///
+/// let mut text = Text::new("Hello, World!");
+/// text.stylize("bold magenta", 0, 6);
+/// let console = Console::builder().width(20).build();
+/// assert_eq!(console.export_text(|c| c.print(&text)), "Hello, World!\n");
+/// assert!(console.export_text_styled(|c| c.print(&text)).contains("\x1b[1;35mHello,\x1b[0m"));
+/// ```
 #[derive(Debug, Clone, Default)]
 pub struct Text {
     plain: String,
@@ -207,7 +219,7 @@ impl Text {
 
     /// [`strip_control_codes`](Self::strip_control_codes) of a string the
     /// caller owns: handed back as it is when it has none, rather than
-    /// copied (docs/PORTING.md, "Performance notes").
+    /// copied ([docs/PORTING.md](https://buchochelliq-labs.github.io/rs-rich-cli/PORTING/#performance-notes), "Performance notes").
     fn strip_control_codes_owned(text: String) -> String {
         if has_control_code(&text) {
             Text::strip_control_codes(&text)
@@ -1123,7 +1135,7 @@ impl Text {
 
     /// What a printed `Text` ends with: a newline unless set otherwise.
     /// Upstream's `Text.end`. Containers in this port always break lines
-    /// between renderables (DIVERGENCES §29), so only callers that join
+    /// between renderables ([DIVERGENCES §29](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#29-renderables-cannot-end-without-a-newline-when-printed-resolved)), so only callers that join
     /// texts themselves see it.
     pub fn get_end(&self) -> &str {
         self.end.as_deref().unwrap_or("\n")

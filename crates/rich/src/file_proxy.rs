@@ -55,6 +55,7 @@ pub trait ProxyTarget {
 /// `rich.file_proxy.FileProxy`; the line buffer lives in the display, so a
 /// partial line survives from one proxy to the next, as it does on the one
 /// `sys.stdout` upstream.
+#[derive(Debug)]
 pub struct FileProxy<T: ProxyTarget, F: Write> {
     target: T,
     stream: ProxyStream,

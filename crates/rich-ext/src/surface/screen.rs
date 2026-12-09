@@ -1661,7 +1661,7 @@ struct Shift {
 /// Every strategy draws the same screen; they differ in the bytes they
 /// send and the time they take to find them. The benchmark in
 /// rs-rich-intuituive's `tests/paint_bench.rs` measures each on a set of
-/// scenes, and `docs/design/render-performance.md` keeps its table.
+/// scenes, and [`docs/design/render-performance.md`](https://buchochelliq-labs.github.io/rs-rich-cli/design/render-performance/) keeps its table.
 ///
 /// ```
 /// use rich_ext::surface::PaintStrategy;

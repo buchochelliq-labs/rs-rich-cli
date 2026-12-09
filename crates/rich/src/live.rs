@@ -1,9 +1,10 @@
 //! Live (in-place updating) displays.
 //!
-//! Port of `rich/live.py`. A [`Live`] drives a [`LiveRender`], writing the
-//! control codes to redraw a renderable in place as it changes: `start` hides
-//! the cursor (and, with [`screen`](Live::screen), switches to the alternate
-//! screen) and draws, `update`/`refresh` reposition the cursor and redraw,
+//! Port of `rich/live.py`. A [`Live`] drives a
+//! [`LiveRender`](crate::live_render::LiveRender), writing the control codes
+//! to redraw a renderable in place as it changes: `start` hides the cursor
+//! (and, with [`screen`](Live::screen), switches to the alternate screen)
+//! and draws, `update`/`refresh` reposition the cursor and redraw,
 //! and `stop` commits the final render and restores the cursor.
 //!
 //! The manual-refresh path is byte-parity with upstream's `auto_refresh=False`
@@ -414,6 +415,24 @@ fn render_frame(
 /// draws its renderable below its own. A refresh of a nested display draws
 /// the first display's frame to the nested display's sink, so displays that
 /// nest should write to one terminal.
+///
+/// Drawing into a byte buffer (upstream's `with Live(table) as live:`), with
+/// an update in between. The console is a terminal, so each frame redraws
+/// the last in place; off a terminal only the last frame is written, as
+/// upstream's.
+///
+/// ```
+/// use rich::{Console, Live, Text};
+///
+/// let console = Console::builder().width(40).force_terminal(true).build();
+/// let mut live = Live::new(Box::new(Text::new("working...")), console, Vec::new());
+/// live.start();
+/// live.update(Box::new(Text::new("done")));
+/// live.stop();
+/// let written = String::from_utf8(live.into_writer()).unwrap();
+/// assert!(written.contains("working..."));
+/// assert!(written.ends_with("done\n\u{1b}[?25h"));
+/// ```
 pub struct Live<W: Write> {
     console: Console,
     writer: W,
@@ -443,6 +462,23 @@ pub struct Live<W: Write> {
     /// Upstream's `_renderable` after an `update`: the live render takes it
     /// at the next refresh.
     pending: Option<Box<dyn Renderable>>,
+}
+
+impl<W: Write> std::fmt::Debug for Live<W> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Live")
+            .field("console", &self.console)
+            .field("started", &self.started)
+            .field("hooked", &self.hooked)
+            .field("nested", &self.nested)
+            .field("transient", &self.transient)
+            .field("screen", &self.screen)
+            .field("alt_screen", &self.alt_screen)
+            .field("redirect_stdout", &self.redirect_stdout)
+            .field("redirect_stderr", &self.redirect_stderr)
+            .field("vertical_overflow", &self.vertical_overflow)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Upstream's `get_renderable` callable.
@@ -767,7 +803,7 @@ impl<W: Write> Live<W> {
     /// Log `objects` above the display, as `console.log` does while
     /// upstream's Live is running (through its render hook). Port of the
     /// `log` upstream's `Progress` binds to its console: the time, the
-    /// message and the caller found with `#[track_caller]` (DIVERGENCES §47).
+    /// message and the caller found with `#[track_caller]` ([DIVERGENCES §47](https://buchochelliq-labs.github.io/rs-rich-cli/DIVERGENCES/#47-consolelog-utc-times-and-the-caller-from-track_caller)).
     #[track_caller]
     pub fn log(
         &mut self,
@@ -1199,6 +1235,7 @@ impl<W: Write + Send + 'static> Live<W> {
 /// the [`FileProxy`] writers it hands out. Once the display has stopped,
 /// proxies built on it write to their files, as upstream's restored
 /// `sys.stdout` does.
+#[derive(Debug)]
 pub struct LiveHandle<W: Write> {
     sender: Option<mpsc::Sender<LiveMessage<W>>>,
     redirect_stdout: bool,
@@ -1284,7 +1321,7 @@ impl<W: Write + Send + 'static> LiveHandle<W> {
     }
 
     /// [`Live::log`] on the refresh thread. A log queued from the thread
-    /// holding the renderable's lock (see [`run`](Self::run)) reports no
+    /// holding the renderable's lock (see `run`) reports no
     /// error.
     #[track_caller]
     pub fn log(
@@ -1355,6 +1392,7 @@ impl<W: Write + Send + 'static> ProxyTarget for LiveHandle<W> {
 
 /// A handle to an auto-refreshing [`Live`] running on a background thread.
 /// Dropping the handle (or calling [`stop`](Self::stop)) finalizes the display.
+#[derive(Debug)]
 pub struct AutoLive<W: Write + Send + 'static> {
     handle: LiveHandle<W>,
     thread: Option<JoinHandle<(W, Option<String>)>>,
