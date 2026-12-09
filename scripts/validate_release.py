@@ -18,7 +18,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def cli_binary() -> str:
-    return str(Path("target") / "debug" / ("rich.exe" if os.name == "nt" else "rich"))
+    # Cargo's own rule: CARGO_TARGET_DIR when set, else the workspace's target/.
+    target = Path(os.environ.get("CARGO_TARGET_DIR") or "target")
+    return str(target / "debug" / ("rich.exe" if os.name == "nt" else "rich"))
 
 
 def commands(tag: str) -> list[list[str]]:
@@ -43,8 +45,12 @@ def commands(tag: str) -> list[list[str]]:
         [python, "-m", "unittest", "discover", "-s", "scripts", "-p", "test_api_checks.py", "-v"],
         [python, "scripts/gen_versions.py", "--check"],
         [python, ".github/rab/scripts/release.py", "check"],
-        ["cargo", "build", "-p", "rs-rich-cli", "--locked"],
+        # As CI's CLI reference check: the reference is generated from a
+        # `serve` build, so `rich serve` has its section; the default build is
+        # put back after it.
+        ["cargo", "build", "-p", "rs-rich-cli", "--features", "serve", "--locked"],
         [python, "scripts/gen_cli_reference.py", "--binary", cli_binary(), "--check"],
+        ["cargo", "build", "-p", "rs-rich-cli", "--locked"],
         ["cargo", "check", "--workspace", "--locked"],
         [python, "scripts/check_packages.py"],
         # As release.yml runs it: the bump must fit each crate's change.
