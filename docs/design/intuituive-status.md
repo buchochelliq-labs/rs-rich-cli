@@ -3,7 +3,24 @@
 Status: handoff note, updated when a session ends mid-round. The loop and its
 rules are in [the demo gaps](intuituive-demo-gaps.md).
 
-## Where things stand (2026-12-04)
+## Where things stand (2026-12-09)
+
+- **0.1.0's API review is done** (#949 to #967 merged and closed, tracked
+  in #968; [the plan to 1.0.0](../plans/1.0.0.md), stage 3).
+- **0.1.0 is in release.** The release PR, on `claude/release-0.1.0`,
+  keeps every package at 0.1.0 (already open since 0.0.28's publication)
+  and adds [the release notes](../releases/0.1.0.md), the CHANGELOG's
+  heading and stage 3 marked done.
+- **Before the tag**, for the maintainer: walk Noctiluca's real-site
+  checklist and record it in the notes, and the Cornacai run with a real
+  agent (both open in the notes).
+- **After the merge:** `python3 .github/rab/scripts/release.py tag` on
+  `main`, with the maintainer's go-ahead; then the publication notes, 0.1.0's
+  line in `docs-versions.toml`, the spent `api/semver-breaks.toml` entries
+  removed, and the commit that opens the next versions. Then 0.1.1
+  (stage 4) and `1.0.0-rc.1` about 23 December.
+
+## Where things stood (2026-12-04)
 
 - **0.0.28 is published** (21 crates and `rs-rich` 0.0.16 on PyPI from
   `main` at `d0d212cc`, `release-0.0.28`, on 2026-12-03, by one run on

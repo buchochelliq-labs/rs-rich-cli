@@ -224,6 +224,11 @@ class ReadinessTests(unittest.TestCase):
             steps.index(["cargo", "test", "--all"]),
             steps.index(["cargo", "build", "-p", "rs-rich-cli", "--locked"]),
         )
+        # The CLI reference is checked against a `serve` build, as CI does.
+        serve_build = ["cargo", "build", "-p", "rs-rich-cli", "--features", "serve", "--locked"]
+        reference = [step for step in steps if "scripts/gen_cli_reference.py" in step]
+        self.assertEqual(len(reference), 1)
+        self.assertEqual(steps[steps.index(reference[0]) - 1], serve_build)
         self.assertTrue(validate_release.cli_binary().endswith(".exe") if os.name == "nt" else True)
 
     def test_release_handoff_gate_catches_release_file_only_prs(self):

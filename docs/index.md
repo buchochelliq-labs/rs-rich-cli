@@ -50,25 +50,24 @@ topic and a widget index.
 
 </div>
 
-## New in 0.0.28
+## New in 0.1.0
 
 ![Memo, intuiTUIve's elephant, in the cartoon look](assets/intuituive/mascot/memo-cartoon.svg){ .tui-mascot width="128" }
-0.0.28, published on 2026-12-03 ([release notes](releases/0.0.28.md)), is
-one more point release before 0.1.0's API review, for what merged after
-0.0.27.
+0.1.0 ([release notes](releases/0.1.0.md)), to be published, is the API
+review of the sixteen packages of the stable set: the release that makes
+1.0 possible.
 
-- **Cornacai** works with Claude's adapter: terminal sign-in, permission
-  prompts that say what will happen and why, changes reviewed as diffs,
-  modes, queued follow-ups and recovery you can see.
-- **Pictures in real pixels:** Kitty and iTerm2 images in rs-rich-art and
-  `rich image`.
-- **Core:** hidden input and your own checks in prompts (upstream parity).
-- **intuiTUIve:** a board, charts with a cursor, a colour picker and
-  `text-opacity`. **Interact:** show more, table columns and several files
-  from one picker. Also copy as Markdown, HTML or text, Polars
-  DataFrames, and Noctiluca's busy live pages.
+- **Cargo's rules hold from here:** 0.1.x releases are compatible with
+  0.1.0, and a breaking change needs 0.2.0.
+- **Reviewed item by item:** enums and options that can grow, sealed and
+  open traits, errors with their causes, `Send` and `Sync` stated, every
+  public item documented, and the file formats written down.
+- **[The command-line contract](cli-contract.md)**, and Python 3.11 or
+  later with free-threaded 3.14t wheels.
+- **[Migration](releases/0.1.0.md#migration)** lists what changes for your
+  code.
 
-Earlier releases are under [Releases](releases/0.0.28.md) in the
+Earlier releases are under [Releases](releases/0.1.0.md) in the
 navigation; the [roadmap](ROADMAP.md) says what comes next.
 
 ### Which version are these docs for?
@@ -285,6 +284,6 @@ published or not. Each crate versions independently; see
 | ![](assets/rs-rich/troubleshooting.svg){ .rs-icon width="20" } [Troubleshooting](troubleshooting.md) | When the output is not what you expected |
 | ![](assets/rs-rich/known-issues.svg){ .rs-icon width="20" } [Known issues](known-issues.md) | What is known not to work yet |
 | ![](assets/rs-rich/plans.svg){ .rs-icon width="20" } [Development plans](plans/1.0.0.md) | What each release sets out to do |
-| ![](assets/rs-rich/releases.svg){ .rs-icon width="20" } [Releases](releases/0.0.28.md) | What each release shipped |
+| ![](assets/rs-rich/releases.svg){ .rs-icon width="20" } [Releases](releases/0.1.0.md) | What each release shipped |
 | ![](assets/rs-rich/parity.svg){ .rs-icon width="20" } [Parity with Python rich](parity.md) | What matches upstream, and how it is proven |
 | ![](assets/rs-rich/contributing.svg){ .rs-icon width="20" } [Contributing](BRANCHING.md) | Branches, architecture and design notes |

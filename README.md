@@ -53,23 +53,25 @@ console.print_str("[bold red]Hello[/] [green]World[/] — 42");
 [Getting started](docs/getting-started.md) has a complete program; the
 [tutorial](docs/tutorial/index.md) builds up from there.
 
-## New in 0.0.28
+## New in 0.1.0
 
-Published on 2026-12-03 ([release notes](docs/releases/0.0.28.md)), one more
-point release before 0.1.0's API review:
+To be published ([release notes](docs/releases/0.1.0.md)): the API review
+of the sixteen packages of the stable set, the release that makes 1.0
+possible.
 
-- **[Cornacai](docs/guide/cornacai.md) works with Claude's adapter**
-  (`claude-agent-acp`): signing in from a terminal, permission prompts
-  that say what will happen and why, changes reviewed as diffs, modes,
-  queued follow-ups, and cancellation and restarts you can see.
-- **Pictures in real pixels:** Kitty and iTerm2 images in rs-rich-art and
-  `rich image --image-mode kitty|iterm` (#707).
-- **Core:** hidden input and your own checks in prompts, as upstream's
-  `password=True` and `process_response` (#912, #913).
-- **intuiTUIve and Interact:** a board, charts with a cursor, a colour
-  picker, `text-opacity`; show more, table columns and several files from
-  one picker. Also copy as Markdown, HTML or text (#370), Polars
-  DataFrames (#700), and Noctiluca's busy live pages without pauses.
+- **Cargo's rules hold from here:** 0.1.x releases are compatible with
+  0.1.0, and a breaking change needs 0.2.0. Every package is at 0.1.0.
+- **Reviewed item by item** (#949 to #967): enums and options that can
+  grow, sealed and open traits, errors with their causes, `Send` and
+  `Sync` stated, one path per type, every public item documented, and the
+  file formats written down as promises.
+- **`Renderable` and `Highlighter` are `Send + Sync`**, with output
+  unchanged.
+- **[The command-line contract](docs/cli-contract.md):** stable and
+  experimental commands, frozen exit codes and a versioned JSON report.
+- **Python:** CPython 3.11 or later, free-threaded 3.14t wheels, and
+  provisional modules marked. [Migration](docs/releases/0.1.0.md#migration)
+  lists what changes for your code.
 
 The [changelog](CHANGELOG.md) lists every change.
 
