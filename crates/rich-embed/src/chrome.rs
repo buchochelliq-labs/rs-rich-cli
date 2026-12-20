@@ -3047,6 +3047,25 @@ impl Session {
                 return Ok(());
             }
         }
+        // The engine has asked for another page in front and this thread
+        // has not taken the change yet: the engine has already put away
+        // what it knew of this page, so its frames and what it says of
+        // its address and loading are not kept (they would be read as the
+        // new front page's), and its events reach no listener, as a
+        // background page's do not. That it crashed or went is still
+        // heard: it stays true of the page when it comes back.
+        if message.get("sessionId").is_some()
+            && self.wanted.load(Ordering::SeqCst) != self.front
+            && !matches!(
+                method,
+                "Inspector.targetCrashed" | "Inspector.detached" | "Target.detachedFromTarget"
+            )
+        {
+            if let ("Page.screencastFrame", Some(ack)) = (method, params["sessionId"].as_i64()) {
+                self.page("Page.screencastFrameAck", json!({"sessionId": ack}))?;
+            }
+            return Ok(());
+        }
         // Retire the previous document's buffers before a listener can publish
         // the new document. A pending raw frame owns at most one outstanding ACK.
         if method == "Page.frameNavigated" && params["frame"].get("parentId").is_none() {
@@ -3952,6 +3971,69 @@ mod tests {
         assert_eq!(lock(&shared).applied_viewport, Some(revision));
     }
 
+    #[test]
+    fn what_the_page_left_says_before_it_is_parked_is_not_the_new_fronts() {
+        // The engine has asked for another page in front, and put away
+        // the frame and the state it had. Until this thread takes the
+        // change, the page left still sends a frame and a navigation:
+        // neither is kept, and no listener hears them. The same two, with
+        // no change of page asked for, are kept and heard.
+        for leaving in [true, false] {
+            let (mut session, shared, wanted) = scripted();
+            session.on_demand = true;
+            let heard = {
+                let (send, heard) = mpsc::sync_channel(8);
+                session
+                    .listeners
+                    .listeners
+                    .lock()
+                    .unwrap()
+                    .push((vec!["Page.frameNavigated".into()], send));
+                heard
+            };
+            if leaving {
+                wanted.store(1, Ordering::SeqCst);
+            }
+            let meta = json!({"deviceWidth": 640, "deviceHeight": 432, "pageScaleFactor": 1,
+                              "offsetTop": 0, "scrollOffsetX": 0, "scrollOffsetY": 0});
+            {
+                let mut state = lock(&shared);
+                state.raw = None;
+                state.expected_viewport = None;
+                state.state.url = String::new();
+            }
+            session
+                .message(
+                    &json!({"sessionId": "S0", "method": "Page.frameNavigated",
+                            "params": {"frame": {"id": "main", "url": "https://left.test/"}}})
+                    .to_string(),
+                    &shared,
+                )
+                .unwrap();
+            session
+                .message(
+                    &json!({"sessionId": "S0", "method": "Page.screencastFrame",
+                            "params": {"data": encode(&jpeg(1, 1, [255, 0, 0])),
+                                       "sessionId": 7, "metadata": meta}})
+                    .to_string(),
+                    &shared,
+                )
+                .unwrap();
+            let state = lock(&shared);
+            assert_eq!(state.raw.is_none(), leaving, "the frame");
+            assert_eq!(heard.try_recv().is_err(), leaving, "the listener");
+            // The frame is acknowledged either way: Chrome sends no more
+            // until it is.
+            let Transport::Script(sent) = &session.transport else {
+                unreachable!()
+            };
+            assert!(
+                sent.iter().any(|m| m.contains("Page.screencastFrameAck")),
+                "{sent:#?}"
+            );
+        }
+    }
+
     #[cfg(unix)]
     fn pending_session() -> (ChromeEngine, Session, io::PipeReader, Receiver<Request>) {
         let (read, write) = io::pipe().unwrap();
@@ -3990,7 +4072,7 @@ mod tests {
             restarting: None,
             parked: Vec::new(),
             front: 0,
-            wanted: Arc::default(),
+            wanted: Arc::clone(&engine.wanted),
             newest: 0,
         };
         session.screencast().unwrap();
