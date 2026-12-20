@@ -225,6 +225,9 @@ pub struct Config {
     pub(crate) keys: Vec<(String, String)>,
     pub(crate) home: Option<String>,
     pub(crate) view: View,
+    /// Whether `[startup] view` was written: else the first view is the
+    /// terminal's best ([`crate::pixel_view::is_default`]).
+    pub(crate) view_set: bool,
     pub(crate) audio: bool,
     /// The most frames a second a moving picture shows.
     pub(crate) fps: u32,
@@ -366,6 +369,7 @@ impl Default for Config {
             keys: Vec::new(),
             home: None,
             view: View::Projection,
+            view_set: false,
             audio: false,
             fps: 30,
             images: Images::Auto,
@@ -653,6 +657,7 @@ impl Config {
         let mut preset = Preset::Vim;
         let mut keys = Vec::new();
         let (mut home, mut view) = (None, View::Projection);
+        let mut view_set = false;
         let mut transparent = false;
         let (mut audio, mut fps, mut images) = (false, 30u32, Images::Auto);
         let mut bandwidth = None;
@@ -757,7 +762,10 @@ impl Config {
                         match (key.as_str(), value.as_str()) {
                             ("home", Some(h)) => home = Some(h.to_string()),
                             ("view", Some(v)) => match View::parse(v) {
-                                Some(v) => view = v,
+                                Some(v) => {
+                                    view = v;
+                                    view_set = true;
+                                }
                                 None => warn(format!(
                                     "startup.view: {v:?} is not projection, reader, pixels or raster"
                                 )),
@@ -856,6 +864,7 @@ impl Config {
         config.keys = keys;
         config.home = home;
         config.view = view;
+        config.view_set = view_set;
         config.audio = audio;
         config.fps = fps;
         config.images = images;

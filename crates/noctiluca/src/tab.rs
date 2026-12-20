@@ -2007,10 +2007,16 @@ impl Worker<'_> {
             // The pixel view shows the whole viewport.
             self.set_area(None);
             let _ = self.engine.set_screencast_scale(TabId(0), 1.0);
+            // Every pixel as painted: the view sends only the rows that
+            // changed, and JPEG's blocks differ once the page scrolls.
+            let _ = self.engine.set_screencast_lossless(TabId(0), true);
             self.pixels_cast = self.engine.set_screencast(TabId(0), true).is_ok();
             self.scale_given = 1.0;
             self.screen_at = None;
         } else {
+            // The views that draw pictures from the model want their stills.
+            self.stills_pending = true;
+            let _ = self.engine.set_screencast_lossless(TabId(0), false);
             if self.pixels_cast {
                 let _ = self.engine.set_screencast(TabId(0), false);
             }
@@ -2729,8 +2735,17 @@ fn run_with_source(
                 );
                 let result = worker.run_command(command).map_err(|r| worker.explain(r));
                 update(Update::Done(id, result));
-                // An action of ours reads again at once.
-                read_now |= acts;
+                // An action of ours reads again at once. Not in the pixel
+                // view, whose frames show the page meanwhile: there the
+                // reading is due as a page's own change is, and goes to
+                // the reader's thread, so a scroll or a key typed is not
+                // held for the hundreds of milliseconds a large page's
+                // snapshot takes.
+                if acts && worker.pixels && worker.page.is_some() {
+                    worker.dirty.get_or_insert_with(Instant::now);
+                } else {
+                    read_now |= acts;
+                }
             }
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
@@ -2826,6 +2841,10 @@ fn run_with_source(
             && worker.dirty.is_none()
             && worker.page.is_some()
             && !(worker.frames.on && worker.aside.out.is_some())
+            // The pixel view draws Chrome's own frames: it needs no still,
+            // and a still's capture would hold its frames (and move the
+            // visible area under them).
+            && !worker.pixels
             && (worker.stills_pending || worker.still_retry_due(Instant::now()))
         {
             worker.capture_stills();

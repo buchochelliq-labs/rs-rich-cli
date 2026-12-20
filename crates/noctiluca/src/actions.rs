@@ -124,7 +124,7 @@ pub const ACTIONS: &[Action] = &[
     ),
     action(
         "view.pixels",
-        "Pixel view on or off: Chrome's own pixels (Kitty graphics)",
+        "Pixel view or projection: the page as pixels, or as terminal text",
         "view",
         "alt+x",
         "alt+x",

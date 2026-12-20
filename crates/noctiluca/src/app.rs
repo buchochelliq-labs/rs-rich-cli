@@ -247,6 +247,25 @@ pub struct Browser {
     /// Why pictures are in cells though the terminal answered: what it
     /// said it lacks. Empty when a protocol is in use or nothing is known.
     pub graphics_why: Signal<String>,
+    /// How far down the document the pixel view's frame was taken, in CSS
+    /// pixels: where its labels are measured from.
+    pub screen_at: Signal<f64>,
+    /// Where the pixel view is to scroll next, while a scroll is under
+    /// way ([`crate::pixel_view::scroll_to`]).
+    pub(crate) pixel_target: Signal<Option<f64>>,
+    /// Whether a scroll of the pixel view is under way.
+    pub(crate) pixel_scrolling: Signal<bool>,
+    /// The pixel view's drag over the page's text.
+    pub selection: Signal<Option<crate::pixel_view::Selection>>,
+    /// Whether the page has the keyboard in the pixel view: a text field
+    /// was picked, and keys go to it until Esc.
+    pub page_keys: Signal<bool>,
+    /// What a hint or a click last used in the pixel view, as the status
+    /// row says it.
+    pub pixel_focus: Signal<Option<String>>,
+    /// The view the reader toggles back to: the pixel view or the
+    /// projection.
+    pub(crate) home_view: Signal<View>,
 }
 
 impl std::fmt::Debug for Browser {
@@ -277,7 +296,11 @@ impl Browser {
         });
     }
 
-    fn after(&self, id: u64, then: impl FnOnce(Result<(), Refusal>, &mut Ctx) + 'static) {
+    pub(crate) fn after(
+        &self,
+        id: u64,
+        then: impl FnOnce(Result<(), Refusal>, &mut Ctx) + 'static,
+    ) {
         self.waiting.update(|w| {
             w.insert(id, Box::new(then));
         });
@@ -681,7 +704,7 @@ pub fn availability(b: Browser, id: &str) -> Result<(), String> {
             Err("No live log on this page.".into())
         }
         "view.pixels" if !crate::pixel_view::available(b) => {
-            Err(crate::pixel_view::NEEDS_KITTY.into())
+            Err(crate::pixel_view::NEEDS_GRAPHICS.into())
         }
         "agent.send"
             if !b.page.with(|p| {
@@ -742,6 +765,7 @@ pub fn run(b: Browser, id: &str, cx: &mut Ctx) {
         return;
     }
     let rows = b.viewport.get_untracked().1.saturating_sub(4).max(1) as u64;
+    let pixels = b.view.get_untracked() == View::Pixels;
     match id {
         "open" => open_prompt(b, String::new(), cx),
         "address" => open_prompt(b, b.url(), cx),
@@ -758,10 +782,18 @@ pub fn run(b: Browser, id: &str, cx: &mut Ctx) {
                     View::Pixels
                 }
             });
+            b.home_view.set(b.view.get_untracked());
+            b.page_keys.set(false);
+            b.hints.set(None);
             b.say(format!(
-                "{} view · {} leaves",
+                "{} view · {} for the {}",
                 b.view.get_untracked().name(),
-                markup(&keys_label_of(b, "view.pixels"))
+                markup(&keys_label_of(b, "view.pixels")),
+                if b.view.get_untracked() == View::Pixels {
+                    "projection"
+                } else {
+                    "pixels"
+                }
             ));
         }
         "back" => drop(b.send(Command::History(HistoryStep::Back))),
@@ -783,6 +815,16 @@ pub fn run(b: Browser, id: &str, cx: &mut Ctx) {
             });
         }
         "find" => find_prompt(b, cx),
+        "find.next" | "find.previous" if pixels => {
+            crate::pixel_view::find_step(b, id == "find.next", cx);
+        }
+        // The pixel view scrolls Chrome itself, by whole rows.
+        "scroll.down" if pixels => crate::pixel_view::scroll_by(b, crate::pixel_view::LINE_ROWS),
+        "scroll.up" if pixels => crate::pixel_view::scroll_by(b, -crate::pixel_view::LINE_ROWS),
+        "page.down" if pixels => crate::pixel_view::scroll_by(b, rows as i64),
+        "page.up" if pixels => crate::pixel_view::scroll_by(b, -(rows as i64)),
+        "top" if pixels => crate::pixel_view::scroll_to(b, 0.0),
+        "bottom" if pixels => crate::pixel_view::scroll_to(b, f64::MAX),
         "find.next" | "find.previous" => {
             let found = find_rows(b);
             if found.is_empty() {
@@ -808,13 +850,15 @@ pub fn run(b: Browser, id: &str, cx: &mut Ctx) {
         "top" => b.scroll.set(0),
         "bottom" => b.scroll.set(u64::MAX),
         "reader" => {
+            let home = b.home_view.get_untracked();
             b.view.update(|v| {
                 *v = if *v == View::Reader {
-                    View::Projection
+                    home
                 } else {
                     View::Reader
                 }
             });
+            b.page_keys.set(false);
             b.scroll.set(0);
             b.say(format!("{} view", b.view.get_untracked().name()));
         }
@@ -1499,6 +1543,14 @@ fn run_target(b: Browser, target: &Target, cx: &mut Ctx) {
 }
 
 fn start_hints(b: Browser) {
+    let in_pixel_view = (b.view.get_untracked() == View::Pixels).then(|| {
+        let (cols, rows) = b.viewport.get_untracked();
+        (
+            b.screen_at.get_untracked(),
+            usize::from(cols),
+            usize::from(rows.saturating_sub(CHROME_ROWS)),
+        )
+    });
     let hintable: Vec<usize> = b.page.with_untracked(|p| {
         p.as_ref()
             .map(|p| {
@@ -1507,6 +1559,14 @@ fn start_hints(b: Browser) {
                     .enumerate()
                     // A hover-only control is not drawn: no label for it.
                     .filter(|(_, c)| !c.disabled && !c.hover_only)
+                    // The pixel view labels what it shows, so its labels
+                    // stay short.
+                    .filter(|(_, c)| {
+                        in_pixel_view.is_none_or(|(top, cols, rows)| {
+                            !c.rect.is_empty()
+                                && crate::pixel_view::cell_of(p, &c.rect, top, cols, rows).is_some()
+                        })
+                    })
                     .map(|(i, _)| i)
                     .collect()
             })
@@ -1541,7 +1601,13 @@ fn activate(b: Browser, index: usize, cx: &mut Ctx) {
             | Role::Tab
             | Role::MenuItem
     );
-    if clicks {
+    // In the pixel view the page is drawn as it is: a text field is
+    // clicked too, and takes the keyboard until Esc.
+    let in_pixels = b.view.get_untracked() == View::Pixels;
+    if in_pixels {
+        crate::pixel_view::used(b, &control);
+    }
+    if clicks || (in_pixels && control.role.is_text()) {
         b.act(control.binding(&page), Intent::Click, move |result, cx| {
             if let Err(refusal) = result {
                 b.refused(&refusal, cx);
@@ -2275,6 +2341,9 @@ fn apply_site(b: Browser, url: &str) {
         .filter(|v| *v != View::Pixels || crate::pixel_view::available(b))
     {
         b.view.set(view);
+        if view != View::Reader {
+            b.home_view.set(view);
+        }
     }
 }
 
@@ -2388,6 +2457,10 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
                 b.scroll.set(0);
                 b.hints.set(None);
                 b.find_at.set(usize::MAX);
+                b.page_keys.set(false);
+                b.pixel_focus.set(None);
+                b.pixel_target.set(None);
+                b.screen_at.set(0.0);
             }
             let url = page.url.clone();
             // A site whose config says `audio = false` keeps its media
@@ -2454,7 +2527,13 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
             b.notice(&state);
             b.state.set(state);
         }
-        Update::Metrics(metrics) => b.chrome_y.set(metrics.scroll_y),
+        // While the pixel view scrolls, its own target is newer than what
+        // an earlier scroll read back.
+        Update::Metrics(metrics) => {
+            if !b.pixel_scrolling.get_untracked() {
+                b.chrome_y.set(metrics.scroll_y)
+            }
+        }
         Update::Done(id, result) => {
             let mut then = None;
             b.waiting.update(|w| then = w.remove(&id));
@@ -3568,6 +3647,10 @@ fn video_pacing(
     )
 }
 
+/// How often a pixel view's frame that waits for the byte budget is tried
+/// again.
+const PIXEL_RETRY: Duration = Duration::from_millis(30);
+
 /// How often the app looks at `--ssh`'s tunnel.
 const TUNNEL_LOOK: Duration = Duration::from_millis(500);
 /// The first wait before a dropped tunnel is reconnected, doubled after
@@ -3714,7 +3797,6 @@ pub fn app_with_presentation(
     let start = url
         .or_else(|| config.home.clone())
         .unwrap_or_else(|| "about:blank".into());
-    let first_view = view.unwrap_or(config.view);
     let images = images.unwrap_or(config.images);
     let configured_adapt = config.adapt;
     let media_presentation = if images == Images::Auto {
@@ -3722,6 +3804,19 @@ pub fn app_with_presentation(
     } else {
         media_presentation.asserted(pictures::pixels(images))
     };
+    // Where nothing says which view, lead with pixels where the terminal
+    // moves pictures with its text (Kitty's placeholders); else the
+    // projection.
+    let first_view = view
+        .or(config.view_set.then_some(config.view))
+        .unwrap_or_else(|| {
+            if images != Images::None && crate::pixel_view::is_default(media_presentation.pixels())
+            {
+                View::Pixels
+            } else {
+                View::Projection
+            }
+        });
     let app = App::new(move || {
         let (keymap, warnings) = actions::keymap(config.preset, &config.keys);
         let mut warnings = [config.warnings.clone(), warnings].concat();
@@ -3871,6 +3966,13 @@ pub fn app_with_presentation(
             screen_tiles: signal(Vec::new()),
             screen_stats: signal(crate::pixel_view::ScreenStats::default()),
             stop_told: signal(false),
+            screen_at: signal(0.0),
+            pixel_target: signal(None),
+            pixel_scrolling: signal(false),
+            selection: signal(None),
+            page_keys: signal(false),
+            pixel_focus: signal(None),
+            home_view: signal(if first_view == View::Pixels { View::Pixels } else { View::Projection }),
             graphics_why: signal(
                 graphics_why
                     .clone()
@@ -3884,8 +3986,11 @@ pub fn app_with_presentation(
         // the projection shows.
         if b.view.get_untracked() == View::Pixels && !crate::pixel_view::available(b) {
             b.view.set(View::Projection);
-            b.say(format!("[yellow]{}[/]", crate::pixel_view::NEEDS_KITTY));
+            b.home_view.set(View::Projection);
+            b.say(format!("[yellow]{}[/]", crate::pixel_view::NEEDS_GRAPHICS));
         }
+        // A frame the byte budget had no room for is shown once it has.
+        every(PIXEL_RETRY, move |_| crate::pixel_view::retry(b));
         watch(
             move || b.view.get() == View::Projection,
             move |projection, _| {
@@ -3998,11 +4103,40 @@ pub fn app_with_presentation(
                 if b.hints.with_untracked(Option::is_some) {
                     return hint_key(b, key, cx);
                 }
-                // The pixel view passes keys to the page, but for those
-                // with Ctrl or Alt and the F keys.
-                if b.view.with_untracked(|v| *v == View::Pixels) && crate::pixel_view::passes(key) {
-                    b.send(Command::Key(key));
-                    return true;
+                // In the pixel view a text field that was picked has the
+                // keyboard: every key goes to the page, but for those with
+                // Ctrl or Alt and the F keys. Esc goes to it too, and
+                // gives the keyboard back.
+                if b.view.with_untracked(|v| *v == View::Pixels) {
+                    if b.page_keys.get_untracked() && crate::pixel_view::passes(key) {
+                        if key.code == KeyCode::Escape {
+                            b.page_keys.set(false);
+                        }
+                        b.send(Command::Key(key));
+                        return true;
+                    }
+                    // Esc clears what is over the pixels: a selection,
+                    // find's label, what was last used.
+                    if key.code == KeyCode::Escape
+                        && !key.modifiers.ctrl
+                        && !key.modifiers.alt
+                        && (b.selection.with_untracked(Option::is_some)
+                            || b.find_at.get_untracked() != usize::MAX
+                            || b.pixel_focus.with_untracked(Option::is_some))
+                    {
+                        b.selection.set(None);
+                        b.find_at.set(usize::MAX);
+                        b.pixel_focus.set(None);
+                        return true;
+                    }
+                    // Tab and Enter move and use the page's own focus.
+                    if matches!(key.code, KeyCode::Tab | KeyCode::Enter)
+                        && !key.modifiers.ctrl
+                        && !key.modifiers.alt
+                    {
+                        b.send(Command::Key(key));
+                        return true;
+                    }
                 }
                 if key.code == KeyCode::Escape && b.label_details.with_untracked(Option::is_some) {
                     b.label_details.set(None);
@@ -4087,6 +4221,7 @@ mod tests {
                 images: Some(Images::None),
                 tunnel: None,
                 control: None,
+                graphics_why: None,
             },
         );
         let proxy = application.proxy();
@@ -4236,6 +4371,7 @@ mod tests {
                 images: Some(Images::Ansi),
                 tunnel: None,
                 control: None,
+                graphics_why: None,
             },
         )
         .driver(100, 60);
@@ -4387,6 +4523,7 @@ mod tests {
                 images: Some(Images::None),
                 tunnel: None,
                 control: None,
+                graphics_why: None,
             },
         );
         let proxy = app.proxy();
@@ -4515,6 +4652,7 @@ mod tests {
                 images: Some(Images::None),
                 tunnel: None,
                 control: None,
+                graphics_why: None,
             },
         );
         let mut driver = app.driver(120, 40);
@@ -4733,6 +4871,7 @@ mod tests {
             bookmarks: Bookmarks::default(),
             tunnel: None,
             control: None,
+            graphics_why: None,
         };
         let app = app_with_presentation(Box::new(engine), options, policy);
         let mut driver = app.driver(120, 40);
@@ -5222,6 +5361,7 @@ mod update_measurements {
             images: Some(images),
             tunnel: None,
             control: None,
+            graphics_why: None,
         };
         let app = app(Box::new(engine), options);
         let proxy = app.proxy();

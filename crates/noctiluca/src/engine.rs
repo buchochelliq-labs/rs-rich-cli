@@ -416,6 +416,12 @@ pub trait Engine: Send + sealed::Sealed {
     fn set_screencast_scale(&mut self, _tab: TabId, _scale: f64) -> io::Result<()> {
         Ok(())
     }
+    /// Ask for screencast frames with every pixel as painted (PNG), for
+    /// the pixel view, or the usual JPEG. Backends that cannot ignore it.
+    #[doc(hidden)]
+    fn set_screencast_lossless(&mut self, _tab: TabId, _lossless: bool) -> io::Result<()> {
+        Ok(())
+    }
     /// Screencast only `area` of the document (`None`: the viewport), when
     /// one region is all the frames are for: the browser encodes that
     /// region's pixels rather than the viewport's, and each frame says

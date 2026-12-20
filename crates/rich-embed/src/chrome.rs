@@ -128,6 +128,8 @@ enum Request {
     ScreencastScale(f64),
     /// Frames of this part of the document only, or of the viewport.
     ScreencastArea(Option<ScreencastArea>),
+    /// Frames as PNG (every pixel as painted), or as JPEG.
+    ScreencastLossless(bool),
     /// Acknowledge the screencast frame with this session id: Chrome sends
     /// the next one only after it.
     Ack(i64),
@@ -761,6 +763,8 @@ pub struct ChromeEngine {
     on_demand: bool,
     /// The screencast's frames as a fraction of the viewport's size.
     scale: f64,
+    /// Whether the screencast's frames are PNG, not JPEG.
+    lossless: bool,
     /// The part of the document the screencast shows, if not the viewport.
     area: Option<ScreencastArea>,
     /// The app accepts DevTools on a port (Windows).
@@ -812,6 +816,7 @@ impl ChromeEngine {
             screencast: true,
             on_demand: false,
             scale: 1.0,
+            lossless: false,
             area: None,
             debugging_port: false,
             _not_sync: crate::NotSync::default(),
@@ -1030,6 +1035,34 @@ impl ChromeEngine {
             self.send(Request::Ack(ack))?;
         }
         self.send(Request::ScreencastScale(scale))
+    }
+
+    /// The screencast's frames as PNG (`true`: every pixel as Chrome
+    /// painted it) or as JPEG (`false`, the default: fewer bytes from the
+    /// browser, with JPEG's blur around text and its blocks, which also
+    /// make two frames of the same pixels differ once the page scrolled).
+    /// An app that draws the page itself as pixels, and compares frames
+    /// to send only what changed, asks for PNG; one that crops a playing
+    /// video keeps JPEG. Taking effect restarts the screencast, as a new
+    /// [scale](Self::set_screencast_scale) does.
+    pub fn set_screencast_lossless(&mut self, lossless: bool) -> io::Result<()> {
+        if lossless == self.lossless {
+            return Ok(());
+        }
+        self.lossless = lossless;
+        if self.commands.is_none() {
+            return Ok(());
+        }
+        let ack = {
+            let mut shared = lock(&self.shared);
+            shared.frame = None;
+            shared.restarts_asked += 1;
+            shared.raw.take().and_then(|(_, _, ack)| ack)
+        };
+        if let Some(ack) = ack {
+            self.send(Request::Ack(ack))?;
+        }
+        self.send(Request::ScreencastLossless(lossless))
     }
 
     /// Screencast only `area` of the document (`None`: the viewport), where
@@ -1369,6 +1402,7 @@ impl ChromeEngine {
             screencast: self.screencast,
             on_demand: self.on_demand,
             scale: self.scale,
+            lossless: self.lossless,
             area: self.area,
             start_timeout: self.start_timeout,
         };
@@ -2023,8 +2057,9 @@ fn whole(pixels: &RgbFrame, expect: Option<(u32, u32)>) -> bool {
     })
 }
 
-/// A screencast frame (base64 JPEG) as RGB pixels, if it is a JPEG of at
-/// most `limit` pixels each way (with a pixel to spare for rounding).
+/// A screencast frame (base64 JPEG, or PNG when lossless frames were
+/// asked for) as RGB pixels, if it is an image of at most `limit` pixels
+/// each way (with a pixel to spare for rounding).
 fn decode_frame(data: &str, limit: (u32, u32)) -> Option<RgbFrame> {
     use image::ImageDecoder;
     let bytes = base64_decode(data)?;
@@ -2036,13 +2071,23 @@ fn decode_frame(data: &str, limit: (u32, u32)) -> Option<RgbFrame> {
     limits.max_image_width = Some(width);
     limits.max_image_height = Some(height);
     limits.max_alloc = Some((u64::from(width) * u64::from(height) * 4).min(MAX_FRAME_BYTES));
-    let mut decoder = image::codecs::jpeg::JpegDecoder::new(io::Cursor::new(bytes)).ok()?;
-    decoder.set_limits(limits).ok()?;
-    let (w, h) = decoder.dimensions();
-    if w > width || h > height {
-        return None;
-    }
-    let image = image::DynamicImage::from_decoder(decoder).ok()?.to_rgb8();
+    let image = if bytes.starts_with(b"\x89PNG") {
+        let mut decoder = image::codecs::png::PngDecoder::new(io::Cursor::new(bytes)).ok()?;
+        decoder.set_limits(limits).ok()?;
+        let (w, h) = decoder.dimensions();
+        if w > width || h > height {
+            return None;
+        }
+        image::DynamicImage::from_decoder(decoder).ok()?.to_rgb8()
+    } else {
+        let mut decoder = image::codecs::jpeg::JpegDecoder::new(io::Cursor::new(bytes)).ok()?;
+        decoder.set_limits(limits).ok()?;
+        let (w, h) = decoder.dimensions();
+        if w > width || h > height {
+            return None;
+        }
+        image::DynamicImage::from_decoder(decoder).ok()?.to_rgb8()
+    };
     RgbFrame::new(image.width(), image.height(), image.into_raw())
 }
 
@@ -2292,6 +2337,8 @@ struct Session {
     on_demand: bool,
     /// The frames as a fraction of the viewport's size.
     scale: f64,
+    /// Whether the frames are PNG, not JPEG.
+    lossless: bool,
     /// The part of the document the screencast shows, if not the viewport.
     area: Option<ScreencastArea>,
     /// The area's changes, counted, and the one whose restart Chrome has
@@ -2309,6 +2356,7 @@ struct Wiring {
     screencast: bool,
     on_demand: bool,
     scale: f64,
+    lossless: bool,
     area: Option<ScreencastArea>,
     start_timeout: Duration,
 }
@@ -2387,8 +2435,13 @@ impl Session {
         }
         let shown = self.area.map_or((width, height), |a| (a.width, a.height));
         let (max_width, max_height) = scaled(shown, self.scale);
-        let params = json!({"format": "jpeg", "quality": 70, "maxWidth": max_width,
-                            "maxHeight": max_height, "everyNthFrame": 1});
+        let params = if self.lossless {
+            json!({"format": "png", "maxWidth": max_width,
+                   "maxHeight": max_height, "everyNthFrame": 1})
+        } else {
+            json!({"format": "jpeg", "quality": 70, "maxWidth": max_width,
+                   "maxHeight": max_height, "everyNthFrame": 1})
+        };
         match self.restarting {
             Some(restart) => self.send(
                 "Page.startScreencast",
@@ -2499,6 +2552,12 @@ impl Session {
             }
             Request::ScreencastArea(area) => {
                 self.area = area;
+                self.restarts += 1;
+                self.restarting = Some(self.restarts);
+                self.screencast()
+            }
+            Request::ScreencastLossless(lossless) => {
+                self.lossless = lossless;
                 self.restarts += 1;
                 self.restarting = Some(self.restarts);
                 self.screencast()
@@ -2903,6 +2962,7 @@ fn run(
         screencast: wiring.screencast,
         on_demand: wiring.on_demand,
         scale: wiring.scale,
+        lossless: wiring.lossless,
         area: wiring.area,
         restarts: 0,
         restarting: None,
@@ -3472,6 +3532,7 @@ mod tests {
             screencast: true,
             on_demand: true,
             scale: 1.0,
+            lossless: false,
             area: None,
             restarts: 0,
             restarting: None,

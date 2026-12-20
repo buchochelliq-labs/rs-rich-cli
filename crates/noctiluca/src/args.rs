@@ -515,7 +515,7 @@ mod tests {
         assert!(
             parse(&["--images", "png"])
                 .unwrap_err()
-                .contains("ansi, kitty")
+                .contains("blocks, kitty")
         );
         assert!(parse(&["--fps", "0"]).is_err());
         assert!(parse(&["--profile", "../x"]).is_err());

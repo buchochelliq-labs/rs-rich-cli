@@ -1196,7 +1196,9 @@ impl Engine for ChromeBackend {
                 };
                 self.call(
                     "Runtime.evaluate",
-                    json!({"expression": format!("window.scrollTo(0, {y})"),
+                    // A jump, whatever `scroll-behavior` the page sets: an
+                    // animated scroll paints frames between two rows.
+                    json!({"expression": format!("window.scrollTo({{top: {y}, behavior: 'instant'}})"),
                            "contextId": context}),
                 )
                 .map(drop)
@@ -1409,6 +1411,10 @@ impl Engine for ChromeBackend {
 
     fn set_screencast_scale(&mut self, _tab: TabId, scale: f64) -> io::Result<()> {
         self.engine.set_screencast_scale(scale)
+    }
+
+    fn set_screencast_lossless(&mut self, _tab: TabId, lossless: bool) -> io::Result<()> {
+        self.engine.set_screencast_lossless(lossless)
     }
 
     fn set_screencast_area(&mut self, _tab: TabId, area: Option<Rect>) -> io::Result<()> {

@@ -175,6 +175,14 @@ pub fn status(b: Browser) -> Node {
                 markup(&keys_for("find.previous"))
             );
         }
+        if b.view.get() == crate::config::View::Pixels {
+            let mut parts = vec![crate::pixel_view::status(b)];
+            if let Some((node, playback)) = current_media(b) {
+                let stalled = crate::app::picture_stalled(b, node);
+                parts.push(markup(&media_state_shown(&playback, stalled)));
+            }
+            return format!(" {}", parts.join(" | "));
+        }
         let mut parts = vec![b.view.get().name().to_string()];
         // `--ssh`: where the network goes, and a dropped tunnel.
         if let Some(tunnel) = b.tunnel.get() {
