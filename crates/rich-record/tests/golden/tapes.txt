@@ -3880,28 +3880,29 @@ video fps=None kitty=false repeat=None audio=false
 31: Key { key: Enter, count: 1 }
 32: Wait { pattern: Pattern::regex("hello from the harbour"), timeout: None }
 35: Wait { pattern: Pattern::regex("▀{30}"), timeout: None }
-36: Sleep(1s)
-37: Screenshot("stream")
-38: Type("{")
-39: Wait { pattern: Pattern::regex("paused"), timeout: None }
-40: Sleep(600ms)
-41: Screenshot("paused")
-42: Type("}")
-43: Wait { pattern: Pattern::regex("following"), timeout: None }
-44: Sleep(400ms)
-45: Type("?")
-46: Wait { pattern: Pattern::regex("About Noctiluca"), timeout: None }
-47: Sleep(800ms)
-48: Screenshot("about")
-49: Key { key: Escape, count: 1 }
-50: Sleep(300ms)
-51: Type("a")
-52: Wait { pattern: Pattern::regex("faithful"), timeout: None }
-56: Wait { pattern: Pattern::regex("▀{30}[▀ ]*Chat"), timeout: None }
-57: Sleep(800ms)
-58: Screenshot("faithful")
-59: Type("q")
-60: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
+38: Wait { pattern: Pattern::regex("bea:\\s+#5"), timeout: None }
+39: Sleep(1s)
+40: Screenshot("stream")
+41: Type("{")
+42: Wait { pattern: Pattern::regex("paused"), timeout: None }
+43: Sleep(600ms)
+44: Screenshot("paused")
+45: Type("}")
+46: Wait { pattern: Pattern::regex("following"), timeout: None }
+47: Sleep(400ms)
+48: Type("?")
+49: Wait { pattern: Pattern::regex("About Noctiluca"), timeout: None }
+50: Sleep(800ms)
+51: Screenshot("about")
+52: Key { key: Escape, count: 1 }
+53: Sleep(300ms)
+54: Type("a")
+55: Wait { pattern: Pattern::regex("faithful"), timeout: None }
+59: Wait { pattern: Pattern::regex("▀{30}[▀ ]*Chat"), timeout: None }
+60: Sleep(800ms)
+61: Screenshot("faithful")
+62: Type("q")
+63: Wait { pattern: Pattern::regex("❯\\s*$"), timeout: None }
 == stylesheet.tape
 size 90x20
 title Some("intuiTUIve · a stylesheet, reloaded live")

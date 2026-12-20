@@ -725,18 +725,19 @@ impl Held {
 
 /// Wait until the screen shows `pattern` (each screen shown since the
 /// step before tested once, as it comes), for at most `limit`.
-thread_local! { static WAIT_DEBUG: std::cell::Cell<Option<(usize, u64)>> = const { std::cell::Cell::new(None) }; }
-
 fn wait_for(
     session: &mut Session,
     held: &mut Held,
     pattern: &Pattern,
     limit: Duration,
     line: usize,
-) -> Result<(), RecordError> {
+    from: Option<u64>,
+) -> Result<u64, RecordError> {
     let io = |source| RecordError::Io { line, source };
     let end = Instant::now() + limit;
-    let mut last = None;
+    // After a `Wait`, from the screen it matched on; else every screen
+    // since the last mark.
+    let mut last = from.and_then(|matched| matched.checked_sub(1));
     loop {
         for (id, screen) in session.seen_after(last) {
             last = Some(id);
@@ -744,17 +745,7 @@ fn wait_for(
                 .is_match(&screen)
                 .map_err(|source| RecordError::Pattern { line, source })?
             {
-                // TEMP-DEBUG
-                WAIT_DEBUG.with(|d| {
-                    let prev = d.get();
-                    if let Some((pline, pid)) = prev {
-                        if id < pid && std::env::var_os("RICH_RECORD_WAIT_DEBUG").is_some() {
-                            eprintln!("WAITDEBUG line {line}: matched screen {id}, before line {pline}'s match {pid}");
-                        }
-                    }
-                    d.set(Some((line, id)));
-                });
-                return Ok(());
+                return Ok(id);
             }
         }
         failed(session, line)?;
@@ -900,20 +891,23 @@ pub fn record(tape: &Tape, stem: &str, options: &Options) -> Result<Recording, R
         }
     };
     // Start hidden, on a cleared screen at the prompt.
-    wait_for(&mut session, &mut held, &prompt, left(timeout), 0)?;
+    wait_for(&mut session, &mut held, &prompt, left(timeout), 0, None)?;
     session.send("clear\r", None).map_err(io(0))?;
     std::thread::sleep(Duration::from_millis(200));
-    wait_for(&mut session, &mut held, &prompt, left(timeout), 0)?;
+    wait_for(&mut session, &mut held, &prompt, left(timeout), 0, None)?;
     session.show();
+    // The screen the last `Wait` matched on, while only `Wait`s follow it.
+    let mut waited: Option<u64> = None;
     for (line, step) in &tape.steps {
         in_time()?;
         let line = *line;
         let io = io(line);
         // A `Wait` matches anything shown since the step before it began, so
-        // fast output that scrolls past between polls is not missed.
+        // fast output that scrolls past between polls is not missed; one
+        // after another `Wait`, anything since the screen that one matched.
         if !matches!(step, Step::Wait { .. }) {
             session.mark();
-            WAIT_DEBUG.with(|d| d.set(None)); // TEMP-DEBUG
+            waited = None;
         }
         match step {
             Step::TypingDelay(delay) => typing = *delay,
@@ -992,13 +986,19 @@ pub fn record(tape: &Tape, stem: &str, options: &Options) -> Result<Recording, R
             Step::Wait {
                 pattern,
                 timeout: limit,
-            } => wait_for(
-                &mut session,
-                &mut held,
-                pattern,
-                left(limit.unwrap_or(timeout)),
-                line,
-            )?,
+            } => {
+                // A `Wait` right after another goes on from the screen that
+                // one matched on: the two are a sequence, and the second
+                // cannot match what was shown before the first did.
+                waited = Some(wait_for(
+                    &mut session,
+                    &mut held,
+                    pattern,
+                    left(limit.unwrap_or(timeout)),
+                    line,
+                    waited,
+                )?);
+            }
             Step::Screenshot(name) => {
                 if !crate::tapes::is_valid_screenshot_name(name)
                     || shots.iter().any(|(taken, _)| taken == name)
