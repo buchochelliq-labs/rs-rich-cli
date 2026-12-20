@@ -898,7 +898,7 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
             }
             BlockKind::Media(index)
                 if marks.adapt.on(Rule::DecorativeImages)
-                    && crate::adapt::decorative(&page.media[*index]) => {}
+                    && crate::adapt::decoration(page, *index) => {}
             BlockKind::Media(index) if crate::indicator::instead(page, *index, marks.adapt) => {}
             BlockKind::Indicator(index) => {
                 if let Some(lines) =
@@ -1746,7 +1746,7 @@ fn project_part(
         })
         .filter(|&m| {
             let media = &page.media[m];
-            !(adapt.on(Rule::DecorativeImages) && crate::adapt::decorative(media))
+            !(adapt.on(Rule::DecorativeImages) && crate::adapt::decoration(page, m))
                 && !(adapt.on(Rule::TextOverPictures)
                     && crate::adapt::picture_of_text(media, cell.1.max(1.0)))
         })
@@ -2114,8 +2114,7 @@ fn project_part(
                 });
             }
             BlockKind::Media(index)
-                if adapt.on(Rule::DecorativeImages)
-                    && crate::adapt::decorative(&page.media[*index]) => {}
+                if adapt.on(Rule::DecorativeImages) && crate::adapt::decoration(page, *index) => {}
             BlockKind::Media(index) if crate::indicator::instead(page, *index, adapt) => {}
             BlockKind::Indicator(index) => {
                 // A piece of its own, placed as Chrome placed the box: one

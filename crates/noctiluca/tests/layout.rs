@@ -2964,3 +2964,66 @@ fn a_box_with_nothing_to_show_takes_no_row() {
     assert_eq!(title - at("Above the cards"), 2, "{lines:#?}");
     assert_eq!(at("Beside the card"), title, "{lines:#?}");
 }
+
+#[test]
+fn a_nameless_icon_beside_its_own_words_takes_no_cells() {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    // A side menu's entries: each a link with a drawing (no name, an
+    // icon's size) above its word. The drawing says nothing the word does
+    // not, so it takes no cells and the words follow each other. A link
+    // that is only a drawing keeps it: there it is all there is.
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/icons.html",
+        "Icons",
+        320.0,
+        600.0,
+    );
+    let body = p.body();
+    for (row, word) in ["Home", "Shorts", "Library"].iter().enumerate() {
+        let y = 72.0 * row as f64;
+        let link = p.element(
+            body,
+            "A",
+            &[("href", "/somewhere")],
+            &[],
+            Some(Rect::new(0.0, y, 72.0, 72.0)),
+        );
+        p.element(
+            link,
+            "svg",
+            &[],
+            &[],
+            Some(Rect::new(24.0, y + 8.0, 24.0, 24.0)),
+        );
+        p.text(link, word, Rect::new(16.0, y + 40.0, 40.0, 18.0));
+    }
+    let alone = p.element(
+        body,
+        "A",
+        &[("href", "/elsewhere")],
+        &[],
+        Some(Rect::new(160.0, 0.0, 24.0, 24.0)),
+    );
+    p.element(
+        alone,
+        "svg",
+        &[],
+        &[],
+        Some(Rect::new(160.0, 0.0, 24.0, 24.0)),
+    );
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    assert_eq!(page.word_icons, vec![0, 1, 2], "{:#?}", page.media);
+    let lines: Vec<String> = projection(&page, 40, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect();
+    // No placeholder in the menu's columns; the words are all there.
+    for word in ["Home", "Shorts", "Library"] {
+        assert!(lines.iter().any(|l| l.contains(word)), "{lines:#?}");
+    }
+    assert!(
+        lines.iter().all(|l| !l.chars().take(9).any(|c| c == '░')),
+        "{lines:#?}"
+    );
+}
