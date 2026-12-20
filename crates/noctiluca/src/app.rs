@@ -251,8 +251,9 @@ pub struct Browser {
     pub pixels: Memo<Pixels>,
     /// Whether moving pictures are held still (`media.freeze`).
     pub frozen: Signal<bool>,
-    /// The video or audio the media keys last worked on.
-    media_target: Signal<Option<NodeId>>,
+    /// The video or audio the media keys last worked on, or that was
+    /// seen playing.
+    pub(crate) media_target: Signal<Option<NodeId>>,
     /// The frame each moving picture in view shows now, by node: an
     /// animated GIF's, stepped within the byte budget.
     pub live: Signal<Rc<HashMap<NodeId, Live>>>,

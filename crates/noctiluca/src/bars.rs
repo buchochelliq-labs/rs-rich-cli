@@ -7,7 +7,8 @@
 //!   back, forward and reload, the address, and at the right edge a quiet
 //!   chip with the view and how pictures reach the terminal;
 //! - the status bar's first row: a message, else the view, the media
-//!   state (`media PLAYING 0:03 / 0:05`), the row in view and the sound;
+//!   state once it has played (`media PLAYING 0:03 / 0:05`), the row in
+//!   view and the sound;
 //!   its second row the main keys, as key hints (the key in the theme's
 //!   `key_hints.key`, what it does in `key_hints.desc`).
 //!
@@ -25,7 +26,7 @@ use crate::actions::keys_label;
 use crate::app::{Browser, current_media, run};
 use crate::clean::{markup, truncate};
 use crate::config::Images;
-use crate::engine::Playback;
+use crate::engine::{NodeId, Playback};
 
 /// The chrome's rows: a surface, a step off the page.
 const BAR: &str = "elevation.surface";
@@ -69,6 +70,20 @@ pub(crate) fn media_state_shown(playback: &Playback, stalled: bool) -> String {
     let time = format!("{} / {}", clock(playback.time), playback.length());
     let muted = if playback.muted { " muted" } else { "" };
     format!("media {label} {time}{muted}")
+}
+
+/// The media the status row names: the media keys' (as
+/// [`current_media`] picks it) once it plays or has played (its time is
+/// past its start, or it ended), or the user worked it or focused it. A
+/// video on the page nobody started is not news, and is not named; its
+/// keys are in the key row all the same.
+fn named_media(b: Browser) -> Option<(NodeId, Playback)> {
+    let (node, playback) = current_media(b)?;
+    let started = !playback.paused || playback.time > 0.0 || playback.ended;
+    let used = b.media_target.get() == Some(node)
+        || b.pixel_focus
+            .with(|focus| focus.as_ref().is_some_and(|(at, _)| *at == node));
+    (started || used).then_some((node, playback))
 }
 
 /// Seconds as `m:ss`.
@@ -297,7 +312,7 @@ pub fn status(b: Browser) -> Node {
         }
         if b.view.get() == crate::config::View::Pixels {
             let mut parts = vec![crate::pixel_view::status(b)];
-            if let Some((node, playback)) = current_media(b) {
+            if let Some((node, playback)) = named_media(b) {
                 let stalled = crate::app::picture_stalled(b, node);
                 parts.push(markup(&media_state_shown(&playback, stalled)));
             }
@@ -327,7 +342,7 @@ pub fn status(b: Browser) -> Node {
         if b.page.with(|p| p.as_ref().is_some_and(|p| p.truncated)) {
             parts.push("[warning]page cut: too long to read whole[/]".into());
         }
-        if let Some((node, playback)) = current_media(b) {
+        if let Some((node, playback)) = named_media(b) {
             let stalled = crate::app::picture_stalled(b, node);
             parts.push(markup(&media_state_shown(&playback, stalled)));
             if !b.config.with(|c| c.audio) {
