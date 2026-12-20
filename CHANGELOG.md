@@ -497,7 +497,9 @@ fields, and the new rules are additions.
   pictures that included a carousel's card scrolled out to the left was
   cut from the wrong place (a near-white box where a portrait was). A
   box wholly off the page is taken later; one partly off it is taken as
-  far as it is on the page.
+  far as it is on the page. A box under a fixed layer (a bar fixed to
+  the top of the screen), as Chrome is scrolled now, is not taken from
+  Chrome's pixels, which would be the layer's, and is asked again later.
 - **`captions` is off by default.** A picture's alt text stands in its
   box until the picture is drawn over it. The rule still adds
   the `Image: …` line when switched on.

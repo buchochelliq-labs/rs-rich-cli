@@ -1932,6 +1932,22 @@ impl Worker<'_> {
         for (_, _, rect) in &mut shots {
             *rect = on_page(rect).unwrap_or(*rect);
         }
+        // A fixed or sticky layer is painted where it is on screen: a box
+        // under it, as Chrome is scrolled now, would be taken as the
+        // layer's pixels (an advert's empty slot for a portrait). It is
+        // asked again later, when the layer may have moved off it.
+        if let Some(page) = self.page.clone() {
+            let scroll = self.metrics.map_or(page.scroll_y, |m| m.scroll_y);
+            shots.retain_mut(|(key, state, rect)| {
+                if !under_a_layer(&page, scroll, key.0, rect) {
+                    return true;
+                }
+                let mut state = std::mem::replace(state, StillRecovery::new(state.kind));
+                state.screenshot_due = Some(now + retry_delay(&mut state.screenshot_failures));
+                out.push((key.clone(), state, None));
+                false
+            });
+        }
         shots.sort_by(|a, b| a.2.y.total_cmp(&b.2.y));
         let mut shots = shots.into_iter().peekable();
         let mut captured_any = false;
@@ -3096,6 +3112,48 @@ const WAKE_WITHIN: f64 = 2400.0;
 /// in CSS pixels: about two views.
 const SHOT_BAND: f64 = 1600.0;
 
+/// Whether the box `rect` of the picture `node` lies under a fixed or
+/// sticky layer of `page` that it is not in, as the layer is painted with
+/// Chrome scrolled to `scroll`: a fixed layer keeps its place on screen;
+/// a sticky one keeps to the top of the screen once scrolled past (its
+/// containing block, which may end it sooner, is not known here).
+fn under_a_layer(page: &Page, scroll: f64, node: NodeId, rect: &Rect) -> bool {
+    use crate::model::Place;
+    let read = page.media.iter().find(|m| m.node == node).map(|m| m.rect);
+    let layered = page.blocks.iter().any(|b| {
+        b.node == node || matches!(b.kind, BlockKind::Media(i) if page.media[i].node == node)
+    } && b.stack.layer.is_some());
+    page.layers.iter().any(|layer| {
+        // (A layer as tall as the screen is the page's own shell or a
+        // dialog's backdrop, often transparent: not taken to hide all.)
+        let tall = page.view_height > 0.0 && layer.rect.height >= 0.9 * page.view_height;
+        if layer.place == Place::Off || tall || layer.rect.width <= 0.0 || layer.rect.height <= 0.0
+        {
+            return false;
+        }
+        // A picture in the layer is part of what it paints.
+        let within = |r: &Rect| {
+            r.x >= layer.rect.x - 1.0
+                && r.y >= layer.rect.y - 1.0
+                && r.right() <= layer.rect.right() + 1.0
+                && r.bottom() <= layer.rect.bottom() + 1.0
+        };
+        if layered && read.is_some_and(|r| within(&r)) {
+            return false;
+        }
+        let top = if layer.fixed {
+            layer.rect.y - page.scroll_y + scroll
+        } else {
+            layer.rect.y.max(scroll)
+        };
+        let painted = Rect::new(layer.rect.x, top, layer.rect.width, layer.rect.height);
+        painted.x < rect.right()
+            && rect.x < painted.right()
+            && painted.y < rect.bottom()
+            && rect.y < painted.bottom()
+    })
+}
+
 /// The part of `rect` on the page, right of and below its origin, where
 /// Chrome can capture it; `None` when none of it is.
 fn on_page(rect: &Rect) -> Option<Rect> {
@@ -4090,6 +4148,73 @@ mod tests {
                 .all(|m| m.picture.is_some())
         );
         assert!(!worker.stills_pending);
+    }
+
+    #[test]
+    fn a_picture_under_a_fixed_layer_is_not_taken_from_its_pixels() {
+        // A bar fixed at the top of the viewport (an advert's slot) is
+        // painted where it is on screen: Chrome's pixels of a picture
+        // under it, as the page is scrolled now, are the bar's. They are
+        // not the picture's, and are not taken; a picture clear of it is.
+        use crate::testing::PageBuilder;
+        let engine = FakeEngine::from_dir(std::path::Path::new("tests/fixtures")).unwrap();
+        let state = engine.state.clone();
+        let mut builder = PageBuilder::new("https://example.test/bar", "bar", 400.0, 800.0);
+        let body = builder.body();
+        let bar = builder.element(
+            body,
+            "DIV",
+            &[],
+            &[
+                ("position", "fixed"),
+                ("background-color", "rgb(237, 237, 237)"),
+            ],
+            Some(Rect::new(0.0, 0.0, 400.0, 100.0)),
+        );
+        builder.text(bar, "Advertisement", Rect::new(10.0, 4.0, 90.0, 14.0));
+        for (n, y) in [(0, 40.0), (1, 2400.0)] {
+            builder.image(
+                body,
+                &format!("https://example.test/{n}.png"),
+                "image",
+                Rect::new(40.0, y, 98.0, 98.0),
+            );
+        }
+        {
+            let mut state = state.lock().unwrap();
+            state.pages.insert("bar".into(), builder.snapshot());
+            state.current = Some("bar".into());
+        }
+        let update = |_: Update| {};
+        let (mut worker, jobs, done) = recovery_worker(engine, &update);
+        worker.read().unwrap();
+        assert_eq!(worker.page.as_ref().unwrap().layers.len(), 1);
+        let now = Instant::now();
+        worker.capture_stills_at(now);
+        let captures = state.lock().unwrap().captures.clone();
+        assert!(!captures.is_empty());
+        assert!(
+            captures.iter().all(|r| r.y >= 100.0),
+            "nothing under the bar is captured: {captures:?}"
+        );
+        while jobs
+            .try_recv()
+            .map(|(id, bytes)| {
+                done.send((id, Picture::decode_animated(&bytes).ok()))
+                    .unwrap();
+            })
+            .is_ok()
+        {}
+        worker.take_decoded_at(now);
+        let shown: Vec<bool> = worker
+            .page
+            .as_ref()
+            .unwrap()
+            .media
+            .iter()
+            .map(|m| m.picture.is_some())
+            .collect();
+        assert_eq!(shown, [false, true]);
     }
 
     #[test]
