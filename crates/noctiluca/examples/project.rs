@@ -68,6 +68,7 @@ fn main() -> std::io::Result<()> {
         for float in &page.floats {
             println!("float {float:?}");
         }
+        println!("grounds {:?}", page.grounds);
         return Ok(());
     }
     let mut marks = Marks::default();

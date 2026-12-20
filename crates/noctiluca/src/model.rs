@@ -989,6 +989,12 @@ pub struct Page {
     /// Its floated boxes that text runs beside ([`Float`]).
     pub floats: Vec<Float>,
     #[doc(hidden)]
+    /// The grounds the page paints under its blocks, by the block's node:
+    /// the saturated background colour of a bar, a button or a badge (a
+    /// box at most [`MAX_GROUND_HEIGHT`] tall) the block is in, as red,
+    /// green and blue. A block not here stands on the page's own ground.
+    pub grounds: HashMap<NodeId, [u8; 3]>,
+    #[doc(hidden)]
     /// Its fixed and sticky boxes ([`Stack::layer`]).
     pub layers: Vec<Layer>,
     #[doc(hidden)]
@@ -1665,6 +1671,51 @@ fn page_background(dom: &Dom) -> Option<String> {
         .map(|i| dom.style(i, 3).trim().to_ascii_lowercase())
         .find(|css| opaque(css))
         .map(|css| truncate(&clean(&css), 64))
+}
+
+/// A ground is a box at most this many CSS pixels tall (six rows): a bar,
+/// a button, a badge. A taller coloured box is a panel or the page, whose
+/// colour the terminal's own ground stands for.
+pub const MAX_GROUND_HEIGHT: f64 = 108.0;
+
+/// Each block's [ground](Page::grounds): the nearest box around it (itself
+/// first) that paints an opaque background. A saturated colour on a short
+/// box is its ground; any other opaque box (a white card in a coloured
+/// band, the page) ends the search with none.
+fn grounds(dom: &Dom, page: &mut Page) {
+    let index: HashMap<NodeId, usize> = dom
+        .backend
+        .iter()
+        .enumerate()
+        .map(|(i, &node)| (node, i))
+        .collect();
+    let mut found = HashMap::new();
+    for block in &page.blocks {
+        let Some(&start) = index.get(&block.node) else {
+            continue;
+        };
+        let mut at = Some(start);
+        // A few boxes up: a bar's cell, its row, the bar.
+        for _ in 0..8 {
+            let Some(i) = at else { break };
+            if dom.is_element(i) && dom.layout[i].is_some() {
+                let css = dom.style(i, 3).trim().to_ascii_lowercase();
+                if fully_opaque_color(&css) {
+                    if let Some((r, g, b)) = crate::adapt::rgb_of(&css)
+                        && (r.max(g).max(b) - r.min(g).min(b)) / 255.0 >= crate::adapt::MIN_CHROMA
+                        && dom
+                            .rect(i)
+                            .is_some_and(|rect| rect.height <= MAX_GROUND_HEIGHT)
+                    {
+                        found.insert(block.node, [r as u8, g as u8, b as u8]);
+                    }
+                    break;
+                }
+            }
+            at = usize::try_from(dom.parent[i]).ok();
+        }
+    }
+    page.grounds = found;
 }
 
 /// Whether a computed colour paints anything: not `transparent`, not an
@@ -4651,6 +4702,7 @@ fn build_parts(
     walker.flush(&top);
     let mut page = walker.page;
     stack(&dom, &ax, &mut page);
+    grounds(&dom, &mut page);
     // A landmark with a field or a live log in it is not only links: it
     // never collapses.
     for block in &page.blocks {

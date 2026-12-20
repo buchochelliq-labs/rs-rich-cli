@@ -62,8 +62,10 @@ pub enum Rule {
     /// The page's text colours, for the terminal: saturated colours stay
     /// (a red "LIVE", an author's name), greys and colours near the
     /// foreground follow the terminal's own, and every kept colour is
-    /// made readable on the terminal's background. Off, text has no page
-    /// colour at all.
+    /// made readable on the terminal's background. A bar, a button or a
+    /// badge the page paints in a saturated colour keeps that ground (a
+    /// news site's orange bar, a red Subscribe), its text black or white
+    /// on it, whichever reads.
     PageColors,
     /// Rows that are blank in every column (the place of a box that draws
     /// nothing: an empty ad slot, a hidden menu, a spacer) collapse to one
@@ -550,7 +552,7 @@ pub fn page_color(css: &str, background: Background) -> Option<String> {
 
 /// The parts of a CSS colour (`rgb(…)`, `rgba(…)`): red, green and blue,
 /// 0 to 255; `None` for another form or a transparent one.
-fn rgb_of(css: &str) -> Option<(f64, f64, f64)> {
+pub(crate) fn rgb_of(css: &str) -> Option<(f64, f64, f64)> {
     let css = css.trim();
     let inner = css
         .strip_prefix("rgba(")
@@ -570,6 +572,49 @@ fn rgb_of(css: &str) -> Option<(f64, f64, f64)> {
         parts[1].clamp(0.0, 255.0),
         parts[2].clamp(0.0, 255.0),
     ))
+}
+
+/// The style of text on a ground the page paints (`rgb`: a bar's orange,
+/// a button's red), for the terminal: the ground as the page has it, and
+/// black or white text on it, whichever reads (a contrast of 4.5 to 1 at
+/// least against any ground). `attributes` (`bold underline`) are kept;
+/// the text's own colour is not, since it was chosen for the page's
+/// ground at the page's lightness.
+pub fn on_ground(attributes: &str, rgb: [u8; 3]) -> String {
+    let channel = |c: u8| {
+        let c = f64::from(c) / 255.0;
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let luminance = 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
+    // Black's contrast against it is (L + 0.05) / 0.05, white's
+    // 1.05 / (L + 0.05): the larger wins.
+    // (As colours, not the terminal's `black` and `white`: a palette's
+    // black is often a grey, and bold black a lighter one.)
+    let ink = if (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) {
+        "rgb(0,0,0)"
+    } else {
+        "rgb(255,255,255)"
+    };
+    let kept: Vec<&str> = attributes
+        .split_whitespace()
+        .filter(|word| {
+            matches!(
+                *word,
+                "bold" | "italic" | "underline" | "strike" | "dim" | "reverse"
+            )
+        })
+        .filter(|word| *word != "reverse" && *word != "dim")
+        .collect();
+    let mut style = kept.join(" ");
+    if !style.is_empty() {
+        style.push(' ');
+    }
+    style.push_str(&format!("{ink} on rgb({},{},{})", rgb[0], rgb[1], rgb[2]));
+    style
 }
 
 /// A page's CSS colour as it is, with the [page colours](Rule::PageColors)
@@ -717,6 +762,50 @@ mod tests {
         let (l, a, b) = oklab(12.0, 200.0, 99.0);
         let back = from_oklab(l, a, b);
         assert!((back.0 - 12.0).abs() < 0.5 && (back.1 - 200.0).abs() < 0.5);
+    }
+
+    #[test]
+    fn text_on_a_pages_ground_is_black_or_white_whichever_reads() {
+        // An orange bar: black reads (7 to 1), white does not (3 to 1).
+        assert_eq!(
+            on_ground("bold underline bright_blue", [255, 102, 0]),
+            "bold underline rgb(0,0,0) on rgb(255,102,0)"
+        );
+        // A dark red button: white.
+        assert_eq!(
+            on_ground("", [140, 0, 0]),
+            "rgb(255,255,255) on rgb(140,0,0)"
+        );
+        // Whatever the ground, the ink's contrast is 4.5 to 1 or more.
+        let channel = |c: u8| {
+            let c = f64::from(c) / 255.0;
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        for r in (0..=255).step_by(15) {
+            for g in (0..=255).step_by(15) {
+                for b in (0..=255).step_by(15) {
+                    let rgb = [r as u8, g as u8, b as u8];
+                    let l = 0.2126 * channel(rgb[0])
+                        + 0.7152 * channel(rgb[1])
+                        + 0.0722 * channel(rgb[2]);
+                    let contrast = if on_ground("", rgb).starts_with("rgb(0,0,0)") {
+                        (l + 0.05) / 0.05
+                    } else {
+                        1.05 / (l + 0.05)
+                    };
+                    assert!(contrast >= 4.5, "{rgb:?}: {contrast}");
+                }
+            }
+        }
+        // Dim and reverse would undo it: dropped.
+        assert_eq!(
+            on_ground("dim reverse italic", [0, 0, 200]),
+            "italic rgb(255,255,255) on rgb(0,0,200)"
+        );
     }
 
     #[test]

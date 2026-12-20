@@ -2624,3 +2624,71 @@ fn a_picture_in_a_table_is_drawn_as_a_picture() {
         .expect("its region");
     assert!(region.rows >= 6 && region.cols >= 24, "{region:?}");
 }
+
+/// The style of the span that holds `text` in `page`'s projection.
+fn style_of(page: &Page, text: &str) -> String {
+    projection(page, 100, (8.0, 18.0), &Marks::default())
+        .iter()
+        .flat_map(|line| &line.spans)
+        .find(|span| span.text.contains(text))
+        .unwrap_or_else(|| panic!("no span with {text:?}"))
+        .style
+        .clone()
+}
+
+#[test]
+fn a_link_is_underlined_in_running_text_and_not_when_it_is_its_whole_block() {
+    // In a sentence: the terminal's link colour, underlined.
+    let inline = style_of(&page("reader"), "open sea");
+    assert!(
+        inline.contains("underline") && inline.contains("bright_blue"),
+        "{inline}"
+    );
+    // A card's headline that is one link: bold, as the heading it is, with
+    // no underline and no link colour (a front page of them read as one
+    // blue, underlined block).
+    let headline = style_of(&page("news"), "Storms expected");
+    assert!(headline.contains("bold"), "{headline}");
+    assert!(
+        !headline.contains("underline") && !headline.contains("blue"),
+        "{headline}"
+    );
+    // It is still the link: a click and a hint reach it.
+    let news = page("news");
+    let linked = projection(&news, 100, (8.0, 18.0), &Marks::default())
+        .iter()
+        .flat_map(|line| line.spans.clone())
+        .find(|span| span.text.contains("Storms expected"))
+        .unwrap();
+    assert!(linked.control.is_some());
+}
+
+#[test]
+fn a_block_in_a_bar_the_page_paints_stands_on_the_bars_colour() {
+    // infobox.html has no coloured bar: nothing is grounded there.
+    assert!(page("infobox").grounds.is_empty());
+    // A page of ours with one: a saturated, short box under a block.
+    let mut page = page("news");
+    let node = page
+        .blocks
+        .iter()
+        .find(|b| b.runs.iter().any(|r| r.text.contains("Fixture News")))
+        .expect("the masthead")
+        .node;
+    page.grounds.insert(node, [255, 102, 0]);
+    let style = style_of(&page, "Fixture News");
+    assert!(style.ends_with("rgb(0,0,0) on rgb(255,102,0)"), "{style}");
+    // With the page colours rule off, the page's own colours are used
+    // as they are: no ground of ours.
+    use noctiluca::__private::adapt::{Adapt, Rule};
+    let marks = Marks {
+        adapt: Adapt::default().with(Rule::PageColors, false),
+        ..Marks::default()
+    };
+    let plain = projection(&page, 100, (8.0, 18.0), &marks)
+        .iter()
+        .flat_map(|line| line.spans.clone())
+        .find(|span| span.text.contains("Fixture News"))
+        .unwrap();
+    assert!(!plain.style.contains("255,102,0"), "{}", plain.style);
+}

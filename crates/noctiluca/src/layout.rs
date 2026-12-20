@@ -295,8 +295,12 @@ pub fn matches(line: &str, query: &str) -> Vec<(usize, usize)> {
     out
 }
 
-/// The style of a run in a block.
-fn run_style(run: &Run, base: &str, page: &Page, adapt: Adapt) -> String {
+/// The style of a run in a block. `inline` says the block is running
+/// text: a link in it is underlined, as links in a sentence are. A link
+/// that is its whole block (a card's headline, a menu's entry, a story's
+/// title) is not: a page of them underlined and blue reads as one link,
+/// and no browser draws them so. It keeps the page's colour instead.
+fn run_style(run: &Run, base: &str, page: &Page, adapt: Adapt, inline: bool) -> String {
     let mut parts: Vec<&str> = Vec::new();
     if !base.is_empty() {
         parts.push(base);
@@ -310,14 +314,20 @@ fn run_style(run: &Run, base: &str, page: &Page, adapt: Adapt) -> String {
     if run.code {
         parts.push("cyan");
     }
+    let link = run
+        .control
+        .and_then(|i| page.controls.get(i))
+        .is_some_and(|control| control.role == Role::Link);
     let background = crate::adapt::background();
     // Adapted, saturated colours stay, made readable; off, the page's own
-    // colours, lightness inverted on a dark terminal.
+    // colours, lightness inverted on a dark terminal. A link in running
+    // text is the terminal's link colour; any other text keeps the
+    // page's (an author's name in a chat, a red kicker).
     let raw = !adapt.on(Rule::PageColors);
     let color = run.color.as_deref().and_then(|css| {
         if raw {
             crate::adapt::raw_color(css, background)
-        } else if run.control.is_none() {
+        } else if !(link && inline) {
             crate::adapt::page_color(css, background)
         } else {
             None
@@ -329,9 +339,7 @@ fn run_style(run: &Run, base: &str, page: &Page, adapt: Adapt) -> String {
     if run.picture.is_some() {
         parts.push("italic bright_black");
     }
-    if let Some(control) = run.control.and_then(|i| page.controls.get(i))
-        && control.role == Role::Link
-    {
+    if link && inline {
         parts.push(if raw && color.is_some() {
             "underline"
         } else {
@@ -341,10 +349,26 @@ fn run_style(run: &Run, base: &str, page: &Page, adapt: Adapt) -> String {
     parts.join(" ")
 }
 
+/// Whether `runs` are running text with links in it, not links alone:
+/// some of their words (a letter or a digit, not the bars and dots
+/// between a menu's entries) belong to no link.
+fn running_text(runs: &[Run], page: &Page) -> bool {
+    runs.iter().any(|run| {
+        run.picture.is_none()
+            && run.twin != Some(crate::model::Twin::Shown)
+            && !run
+                .control
+                .and_then(|i| page.controls.get(i))
+                .is_some_and(|control| control.role == Role::Link)
+            && run.text.chars().any(char::is_alphanumeric)
+    })
+}
+
 /// The spans of `runs`, a hint label in front of each control's first run.
 fn spans(runs: &[Run], base: &str, page: &Page, marks: &Marks) -> Vec<Span> {
     let mut out = Vec::new();
     let mut last = None;
+    let inline = running_text(runs, page);
     for run in runs {
         // Of a pair of screen-reader twins, one is drawn: the spoken one,
         // adapted; the shown parts, faithful.
@@ -393,7 +417,7 @@ fn spans(runs: &[Run], base: &str, page: &Page, marks: &Marks) -> Vec<Span> {
         {
             out.push(Span {
                 text: alt,
-                style: format!("{} dim", run_style(run, base, page, marks.adapt))
+                style: format!("{} dim", run_style(run, base, page, marks.adapt, inline))
                     .trim()
                     .to_string(),
                 control: run.control,
@@ -406,7 +430,7 @@ fn spans(runs: &[Run], base: &str, page: &Page, marks: &Marks) -> Vec<Span> {
                 Some(p) => inline_cells(&p.alt, p.width),
                 None => run.text.clone(),
             },
-            style: run_style(run, base, page, marks.adapt),
+            style: run_style(run, base, page, marks.adapt, inline),
             control: run.control,
             picture: picture.map(|p| p.src.clone()),
         });
@@ -1863,7 +1887,21 @@ fn project_part(
                             if rect.bottom() < 0.0 || rect.right() < 0.0 {
                                 continue;
                             }
-                            let spans = spans(&group.runs, base, page, marks);
+                            let mut spans = spans(&group.runs, base, page, marks);
+                            // A table the page paints as a bar (a news
+                            // site's orange header row): its cells' text on
+                            // the bar's ground.
+                            if let Some(rgb) = page
+                                .grounds
+                                .get(&block.node)
+                                .filter(|_| adapt.on(Rule::PageColors))
+                            {
+                                for span in &mut spans {
+                                    if span.picture.is_none() && !span.style.contains(" on ") {
+                                        span.style = crate::adapt::on_ground(&span.style, *rgb);
+                                    }
+                                }
+                            }
                             if spans.iter().all(|s| s.text.trim().is_empty()) {
                                 continue;
                             }
@@ -2094,7 +2132,18 @@ fn project_part(
                         picture: None,
                     });
                 }
-                let style = if control.disabled { "dim" } else { "reverse" };
+                // Its face: on the ground the page paints it (a red
+                // Subscribe), else reversed.
+                let ground = page
+                    .grounds
+                    .get(&control.node)
+                    .filter(|_| adapt.on(Rule::PageColors) && !control.disabled)
+                    .map(|rgb| crate::adapt::on_ground("bold", *rgb));
+                let style = match &ground {
+                    Some(style) => style.as_str(),
+                    None if control.disabled => "dim",
+                    None => "reverse",
+                };
                 // Adaptive action names wrap; compact faces retain their density.
                 // Source-positioned bars/foreground retain compact spatial faces.
                 let action_adapt = if part == Part::Flow {
@@ -2180,6 +2229,23 @@ fn project_part(
                 {
                     first.push(Span::new(format!("{marker} "), "bright_black"));
                 }
+                // Text in a bar the page paints stands on the bar's
+                // ground, in ink that reads on it.
+                let ground = page
+                    .grounds
+                    .get(&block.node)
+                    .filter(|_| adapt.on(Rule::PageColors))
+                    .copied();
+                let grounded = |mut content: Vec<Span>| {
+                    if let Some(rgb) = ground {
+                        for span in &mut content {
+                            if span.picture.is_none() && !span.style.contains(" on ") {
+                                span.style = crate::adapt::on_ground(&span.style, rgb);
+                            }
+                        }
+                    }
+                    content
+                };
                 if let Some(source) = source {
                     for group in source::text_groups(source, block_index, marks) {
                         let (rect, l, r) = match group.rect {
@@ -2189,7 +2255,7 @@ fn project_part(
                         if rect.bottom() < 0.0 || rect.right() < 0.0 {
                             continue;
                         }
-                        let content = spans(&group.runs, base, page, marks);
+                        let content = grounded(spans(&group.runs, base, page, marks));
                         if content.iter().all(|s| s.text.is_empty()) {
                             continue;
                         }
@@ -2204,7 +2270,7 @@ fn project_part(
                         block.rect,
                         left,
                         right,
-                        spans(&block.runs, base, page, marks),
+                        grounded(spans(&block.runs, base, page, marks)),
                         first,
                     ));
                 }

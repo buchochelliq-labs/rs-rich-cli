@@ -76,6 +76,15 @@ pub const SNAPSHOT_STYLES: &[&str] = &[
     "float",
 ];
 
+/// The `prefers-color-scheme` a page is asked for on a terminal with this
+/// background.
+pub(crate) fn color_scheme(background: crate::adapt::Background) -> &'static str {
+    match background {
+        crate::adapt::Background::Dark => "dark",
+        crate::adapt::Background::Light => "light",
+    }
+}
+
 /// The script of the isolated world. It reports only that something
 /// changed, at most every 50 ms, and never what: `''` for any change,
 /// `'live'` when every change was inside a live log the tab has read
@@ -605,6 +614,19 @@ impl ChromeBackend {
                 CALL,
             )?;
         }
+        // The page is asked for the scheme the terminal has
+        // (`prefers-color-scheme`): a site with a dark theme gives it on a
+        // dark terminal, so its pictures and its pixels match what is
+        // around them, and its text colours are chosen for a dark ground.
+        // A Chrome that refuses is left as it is: the page still reads.
+        let _ = devtools.call(
+            "Emulation.setEmulatedMedia",
+            json!({"features": [{
+                "name": "prefers-color-scheme",
+                "value": color_scheme(crate::adapt::background()),
+            }]}),
+            CALL,
+        );
         Ok(())
     }
 
