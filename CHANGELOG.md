@@ -486,8 +486,14 @@ fields, and the new rules are additions.
 - **Links a flex column stacks keep to rows of their own.** A channel's
   name and its category, block links one under another, no longer run
   together as one word.
+- **A picture's alt text is one row in its box, not a paragraph.** While
+  a picture of three rows or more loads, or after its load ended with
+  nothing to show, its alt text is one dim row in the box, cut with `…`
+  to the box's columns, no longer wrapped into lines that read as the
+  page's prose. A small picture's name, which is the picture, still
+  takes the rows it has.
 - **`captions` is off by default.** A picture's alt text stands in its
-  box, wrapped, until the picture is drawn over it. The rule still adds
+  box until the picture is drawn over it. The rule still adds
   the `Image: …` line when switched on.
 - **Links.** Only a link in running text is underlined; a link that is
   its whole block keeps its block's weight and the page's colour. A box

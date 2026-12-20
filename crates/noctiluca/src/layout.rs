@@ -1288,21 +1288,21 @@ fn picture_lines(
     control: Option<usize>,
 ) -> Vec<Line> {
     // Its alt text stands in the box until the picture is drawn over it,
-    // and where none is (pictures off, one that never loads): wrapped to
-    // the box and centred in its rows, as much of it as fits, never
-    // outside it.
-    let alt: Vec<String> = if captioned || media.alt.is_empty() || width < 4 {
+    // and where none is (pictures off, one that never loads): one row,
+    // centred in the box's rows and cut with `…` to its columns. Never a
+    // paragraph wrapped over the box, which reads as the page's prose; and
+    // never a word broken inside over rows (`CoolC` / `atStr`).
+    let alt: Vec<String> = if captioned || media.alt.trim().is_empty() || width < 4 {
         Vec::new()
-    } else if media
-        .alt
-        .split_whitespace()
-        .any(|word| cell_len(word) > width)
+    } else if rows >= NAMED_PICTURE_ROWS
+        || media
+            .alt
+            .split_whitespace()
+            .any(|word| cell_len(word) > width)
     {
-        // A word wider than the box (a channel's name in an avatar): one
-        // row, cut with `…`, not broken inside the word over the box's
-        // rows (`CoolC` / `atStr`), which reads as two words.
         vec![crate::clean::truncate(media.alt.trim(), width)]
     } else {
+        // A small picture's name is the picture: as much as its rows hold.
         let mut alt: Vec<String> = wrap(&[Span::new(media.alt.clone(), "")], width, &[], &[])
             .iter()
             .map(Line::plain)
@@ -1310,10 +1310,7 @@ fn picture_lines(
         if alt.len() > rows {
             alt.truncate(rows);
             if let Some(last) = alt.last_mut() {
-                *last = crate::clean::truncate(&format!("{last} …"), width);
-                if !last.ends_with('…') {
-                    *last = crate::clean::truncate(&format!("{last}…"), width);
-                }
+                *last = crate::clean::truncate(&format!("{last}…"), width);
             }
         }
         alt
@@ -1337,7 +1334,9 @@ fn picture_lines(
                 spans: vec![
                     Span {
                         control,
-                        ..Span::new(label, "italic")
+                        // Named, the words are the picture; otherwise they
+                        // only stand in for it, dim.
+                        ..Span::new(label, if named { "italic" } else { "italic dim" })
                     },
                     Span {
                         control,
@@ -2269,23 +2268,38 @@ fn project_part(
                 let media = &page.media[*index];
                 let mut rect = media.rect;
                 rect.height = ch;
-                items.push(text_item(
+                // A picture of words is those words, wrapped like them, and
+                // so is a small one's name (a logo's, an icon's): it is the
+                // picture. A large picture that never came is described as
+                // its box would have been: one row, dim, cut with `…` to the
+                // box's columns, not a paragraph of prose.
+                let gone = crate::adapt::nothing_to_show(media)
+                    && (media.rect.height / ch).round() as usize >= NAMED_PICTURE_ROWS;
+                let (n0, n1) = snap(media.rect.x, media.rect.right());
+                let text = if gone {
+                    crate::clean::truncate(media.alt.trim(), (n1 - n0).max(1))
+                } else {
+                    media.alt.clone()
+                };
+                let mut item = text_item(
                     media.node,
                     rect,
                     media.rect.x,
                     media.rect.right(),
                     vec![Span::new(
-                        media.alt.clone(),
-                        // A picture of words is those words; one that
-                        // never came is named, as its box would have been.
-                        if crate::adapt::nothing_to_show(media) {
+                        text,
+                        if gone {
+                            "italic dim"
+                        } else if crate::adapt::nothing_to_show(media) {
                             "italic"
                         } else {
                             "bold"
                         },
                     )],
                     Vec::new(),
-                ));
+                );
+                item.one_line = gone;
+                items.push(item);
                 let (t0, t1) = snap(media.rect.x, media.rect.right());
                 shrunk.push((items.len() - 1, media.rect.height, t0, t1));
             }

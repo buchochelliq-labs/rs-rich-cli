@@ -3945,3 +3945,79 @@ fn links_a_column_stacks_one_under_another_do_not_run_together() {
     assert!(at("HarbourLights") < at("Night swims"), "{text}");
     assert!(at("Night swims") < at("8.6K viewers"), "{text}");
 }
+
+/// A carousel card: a heading over a picture whose load is pending (or,
+/// `empty`, ended with nothing to show),
+/// with an alt text longer than the picture's box is wide.
+fn card_with_unloaded_picture(empty: bool) -> Vec<String> {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    let mut p = PageBuilder::new("file:///noctiluca/fixtures/card.html", "Card", 960.0, 400.0);
+    let body = p.body();
+    let heading = p.element(
+        body,
+        "H3",
+        &[],
+        &[],
+        Some(Rect::new(40.0, 40.0, 360.0, 18.0)),
+    );
+    p.text(
+        heading,
+        "The other sister: a costume drama",
+        Rect::new(40.0, 40.0, 270.0, 18.0),
+    );
+    p.image(
+        body,
+        "/still.jpg",
+        "Two people, in period costume, smile while cutting their wedding cake at a long table",
+        Rect::new(40.0, 70.0, 360.0, 180.0),
+    );
+    let after = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(40.0, 260.0, 360.0, 18.0)),
+    );
+    p.text(
+        after,
+        "This is belting TV",
+        Rect::new(40.0, 260.0, 150.0, 18.0),
+    );
+    let mut page = build(&p.snapshot(), &mut Revisions::new());
+    for media in &mut page.media {
+        media.empty = empty;
+    }
+    projection(&page, 120, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect()
+}
+
+#[test]
+fn a_pictures_alt_text_is_one_cut_row_in_its_box_not_a_paragraph() {
+    // The picture's box is 45 columns; its alt text is longer. Pending or
+    // ended with nothing to show, the alt text is one row, cut with `…`,
+    // inside the box's columns: never wrapped into a paragraph of prose.
+    for empty in [false, true] {
+        let lines = card_with_unloaded_picture(empty);
+        let alt: Vec<&String> = lines
+            .iter()
+            .filter(|l| l.contains("period") || l.contains("wedding") || l.contains("table"))
+            .collect();
+        assert_eq!(alt.len(), 1, "empty={empty}: {lines:#?}");
+        assert!(alt[0].contains("Two people"), "{lines:#?}");
+        assert!(alt[0].trim_end().ends_with('…'), "{lines:#?}");
+        let start = alt[0].find("Two").unwrap();
+        assert!(start >= 5, "the alt text starts in the box: {lines:#?}");
+        assert!(
+            unicode_width(alt[0].trim_end()) <= 5 + 45,
+            "the alt text keeps to the box's columns: {lines:#?}"
+        );
+        assert!(lines.iter().any(|l| l.contains("belting")));
+    }
+}
+
+fn unicode_width(s: &str) -> usize {
+    s.chars().count()
+}
