@@ -2358,6 +2358,13 @@ fn union(a: Option<Rect>, b: Rect) -> Rect {
 }
 
 /// What the walk carries down the tree.
+/// What holds an icon ([`Page::word_icons`]): a control, or a heading.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Holder {
+    Control(usize),
+    Heading(NodeId),
+}
+
 #[derive(Clone, Debug)]
 struct Context {
     kind: BlockKind,
@@ -2412,7 +2419,7 @@ struct Walker<'a> {
     appended: &'a HashSet<NodeId>,
     /// Each drawing with no name, of icon size, that is inside a control:
     /// its index in the page's media, and the control's.
-    icons: Vec<(usize, usize)>,
+    icons: Vec<(usize, Holder)>,
 }
 
 impl Walker<'_> {
@@ -3175,12 +3182,24 @@ impl Walker<'_> {
         let index = self.page.media.len();
         let role = dom.attr(i, "role").unwrap_or_default().to_ascii_lowercase();
         let rect = dom.rect(i).unwrap_or_default();
-        if let (MediaKind::Svg, Some(control), true) =
-            (kind, context.control, alt.is_empty() && text.is_empty())
+        // A small drawing with no words drawn in it, in a link, a button
+        // or a heading: an icon, decoration if what holds it has words of
+        // its own. Its name (a `<title>`: "double quotation mark" before
+        // a quoted headline) names the glyph, not the words beside it.
+        if kind == MediaKind::Svg
+            && text.is_empty()
             && rect.width <= crate::adapt::WORD_ICON_PX
             && rect.height <= crate::adapt::WORD_ICON_PX
         {
-            self.icons.push((index, control));
+            match context.control {
+                Some(control) if alt.is_empty() => {
+                    self.icons.push((index, Holder::Control(control)))
+                }
+                None if matches!(context.kind, BlockKind::Heading(_)) => {
+                    self.icons.push((index, Holder::Heading(context.node)));
+                }
+                _ => {}
+            }
         }
         self.page.media.push(Media {
             node: backend,
@@ -5126,16 +5145,26 @@ fn build_parts(
     let mut page = walker.page;
     // An icon inside a link or a button that has words of its own (text
     // of the page, beside the icon or under it) is decoration.
-    let worded: HashSet<usize> = page
+    // So is a drawing in a heading that has words of its own.
+    let worded: HashSet<Holder> = page
         .blocks
         .iter()
-        .flat_map(|b| &b.runs)
-        .filter(|r| r.picture.is_none() && !r.text.trim().is_empty())
-        .filter_map(|r| r.control)
+        .flat_map(|b| {
+            let heading = matches!(b.kind, BlockKind::Heading(_)).then_some(b.node);
+            b.runs.iter().map(move |r| (heading, r))
+        })
+        .filter(|(_, r)| r.picture.is_none() && !r.text.trim().is_empty())
+        .flat_map(|(heading, r)| {
+            [
+                r.control.map(Holder::Control),
+                heading.filter(|_| r.control.is_none()).map(Holder::Heading),
+            ]
+        })
+        .flatten()
         .collect();
     page.word_icons = icons
         .into_iter()
-        .filter(|(_, control)| worded.contains(control))
+        .filter(|(_, holder)| worded.contains(holder))
         .map(|(media, _)| media)
         .collect();
     stack(&dom, &ax, &mut page);

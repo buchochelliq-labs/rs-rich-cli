@@ -3747,3 +3747,83 @@ fn a_small_picture_sits_on_the_row_of_the_text_beside_it() {
         );
     }
 }
+
+/// A heading holding a drawing named by its `<title>` (`icon_name`,
+/// `width` by `height` pixels) and then `words` of its own, if any. The
+/// drawing's still came back one flat colour (a glyph drawn in one
+/// colour), as the tab finds it.
+fn titled_icon_heading(icon_name: &str, size: (f64, f64), words: Option<&str>) -> String {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/quote-card.html",
+        "Quote",
+        960.0,
+        400.0,
+    );
+    let body = p.body();
+    let heading = p.element(
+        body,
+        "H3",
+        &[],
+        &[],
+        Some(Rect::new(40.0, 40.0, 300.0, 60.0)),
+    );
+    let (width, height) = size;
+    let svg = p.element(
+        heading,
+        "svg",
+        &[("viewBox", "0 0 22 14")],
+        &[("display", "inline")],
+        Some(Rect::new(40.0, 44.0, width, height)),
+    );
+    let title = p.element(svg, "title", &[], &[], None);
+    p.text(title, icon_name, Rect::new(0.0, 0.0, 0.0, 0.0));
+    if let Some(words) = words {
+        p.text(
+            heading,
+            words,
+            Rect::new(40.0 + width + 4.0, 40.0, 250.0, 60.0),
+        );
+    }
+    let after = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(40.0, 120.0, 400.0, 18.0)),
+    );
+    p.text(
+        after,
+        "The story's first line.",
+        Rect::new(40.0, 120.0, 200.0, 18.0),
+    );
+    let mut page = build(&p.snapshot(), &mut Revisions::new());
+    for media in &mut page.media {
+        media.empty = true;
+    }
+    projection(&page, 120, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn an_icons_name_beside_a_headings_own_words_is_not_drawn_as_text() {
+    // A quotation mark drawn before a quoted headline: its name is not a
+    // line of the card ("double quotation mark" over or under the
+    // headline). The headline reads as it is.
+    let text = titled_icon_heading(
+        "double quotation mark",
+        (19.0, 12.0),
+        Some("Pizza-throwing rivalry has gone cold but a revival offers a blueprint"),
+    );
+    assert!(text.contains("Pizza-throwing rivalry"), "{text}");
+    assert!(!text.contains("quotation"), "{text}");
+    assert!(!text.contains("double"), "{text}");
+    // A drawing that is all of its heading (a logo drawn with its name as
+    // its title) still reads as its name.
+    let text = titled_icon_heading("Harbour Gazette", (24.0, 24.0), None);
+    assert!(text.contains("Harbour Gazette"), "{text}");
+}
