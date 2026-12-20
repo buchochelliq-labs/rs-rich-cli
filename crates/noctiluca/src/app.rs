@@ -273,7 +273,10 @@ pub struct Browser {
     pub page_keys: Signal<bool>,
     /// What a hint or a click last used in the pixel view, as the status
     /// row says it.
-    pub pixel_focus: Signal<Option<String>>,
+    pub pixel_focus: Signal<Option<(NodeId, String)>>,
+    /// Where find's text is as the browser laid it out, and the text it
+    /// was asked for: the pixel view marks the word where it is painted.
+    pub painted: Signal<(String, Vec<(crate::engine::Rect, String)>)>,
     /// The view the reader toggles back to: the pixel view or the
     /// projection.
     pub(crate) home_view: Signal<View>,
@@ -1907,6 +1910,7 @@ fn find_prompt(b: Browser, cx: &mut Ctx) {
     prompt(b, "Find in page", initial, cx, move |query, cx| {
         b.find.set((!query.is_empty()).then_some(query));
         b.find_at.set(usize::MAX);
+        crate::pixel_view::ask_found(b);
         if b.find.get_untracked().is_some() {
             run(b, "find.next", cx);
         }
@@ -2593,6 +2597,8 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
             });
             b.reads.update(|n| *n += 1);
             b.refresh_controls();
+            // The page moved: so may have the words find marks.
+            crate::pixel_view::ask_found(b);
             if new_document {
                 apply_site(b, &url);
             }
@@ -2601,6 +2607,7 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
             b.notice(&state);
             b.state.set(state);
         }
+        Update::Found { query, places } => b.painted.set((query, places)),
         // While the pixel view scrolls, its own target is newer than what
         // an earlier scroll read back.
         Update::Metrics(metrics) => {
@@ -4134,6 +4141,7 @@ pub fn app_with_presentation(
             page_keys: signal(false),
             theatre: signal(None),
             pixel_focus: signal(None),
+            painted: signal((String::new(), Vec::new())),
             home_view: signal(if first_view == View::Pixels { View::Pixels } else { View::Projection }),
             graphics_why: signal(
                 graphics_why

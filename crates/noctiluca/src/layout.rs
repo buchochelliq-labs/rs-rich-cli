@@ -2122,10 +2122,13 @@ fn project_part(
                 if lines.len() == 1 {
                     one_row.push(items.len());
                     indicator_items.push(items.len());
+                    let mut rect = indicator.rect;
+                    rect.x = labelled_start(page, indicator, cw);
+                    rect.width = indicator.rect.right() - rect.x;
                     let mut item = text_item(
                         indicator.node,
-                        indicator.rect,
-                        indicator.rect.x,
+                        rect,
+                        rect.x,
                         indicator.rect.right(),
                         lines.remove(0).spans,
                         Vec::new(),
@@ -2289,14 +2292,19 @@ fn project_part(
                 }
                 // Its face: on the ground the page paints it (a red
                 // Subscribe), else reversed.
+                // A disabled one keeps a face, dimmed, as the theme's
+                // disabled button does: it is still there, and says so.
                 let ground = page
                     .grounds
                     .get(&control.node)
-                    .filter(|_| adapt.on(Rule::PageColors) && !control.disabled)
-                    .map(|rgb| crate::adapt::on_ground("bold", *rgb));
+                    .filter(|_| adapt.on(Rule::PageColors))
+                    .map(|rgb| {
+                        let weight = if control.disabled { "dim" } else { "bold" };
+                        crate::adapt::on_ground(weight, *rgb)
+                    });
                 let style = match &ground {
                     Some(style) => style.as_str(),
-                    None if control.disabled => "dim",
+                    None if control.disabled => "dim reverse",
                     None => "reverse",
                 };
                 // Adaptive action names wrap; compact faces retain their density.
@@ -2476,6 +2484,9 @@ fn project_part(
     }
     if adapt.on(Rule::FoldLabels) {
         fold_labels(&mut items, &texts, (cw, ch));
+    }
+    if !adapt.is_none() {
+        close_tall_lines(&mut items, &texts, (cw, ch));
     }
     let mut stacked_grids = Vec::new();
     // The boxes of each float: what Chrome laid out inside it.
@@ -4254,6 +4265,73 @@ fn fold_labels(items: &mut [Item], texts: &[(usize, bool, Option<usize>)], cell:
         }
         item.top = top;
     }
+}
+
+/// A line of text set larger than a cell (a figure, `287.4`, two rows
+/// tall on the page) is one row of terminal text: the line right under
+/// it at its left edge (its unit, `Mbps`) moves up to it, as close as the
+/// page has them, and the rows saved stay under that line. Only that
+/// line moves; nothing else on the page does.
+fn close_tall_lines(items: &mut [Item], texts: &[(usize, bool, Option<usize>)], cell: (f64, f64)) {
+    let (cw, ch) = cell;
+    let rows = |px: f64| (px / ch).round();
+    // Its text fits its columns: one line when wrapped.
+    let one_line = |item: &Item| {
+        item.wrap.as_ref().is_some_and(|(spans, first)| {
+            let cells: usize = spans.iter().chain(first).map(|s| cell_len(&s.text)).sum();
+            cells <= item.x1.saturating_sub(item.x0) && !spans.iter().any(|s| s.text.contains('\n'))
+        })
+    };
+    for (k, &(tall, _, layer)) in texts.iter().enumerate() {
+        let item = &items[tall];
+        let saved = rows(item.bottom - item.top) - 1.0;
+        if saved < 1.0 || item.media.is_some() || !one_line(item) {
+            continue;
+        }
+        let (left, top, bottom) = (item.left, item.top, item.bottom);
+        let Some(&(under, _, _)) = texts[k + 1..].first().filter(|&&(n, _, l)| {
+            let b = &items[n];
+            l == layer
+                && (b.left - left).abs() <= cw
+                && b.top >= bottom - 0.5
+                && b.top - bottom <= 0.6 * ch
+        }) else {
+            continue;
+        };
+        items[tall].bottom = top + ch;
+        items[under].top -= saved * ch;
+        items[under].bottom -= saved * ch;
+    }
+}
+
+/// Where a one-row indicator's line starts, in CSS pixels: its box's left
+/// edge, or, when it is drawn with its label in front (the page's own
+/// label, before it on its line, is not text any more), as far left as
+/// the label needs, though never left of the page's text. So the bar
+/// stays near where the page has it and the label is not indented by
+/// the label it replaced.
+fn labelled_start(page: &Page, indicator: &crate::model::Indicator, cw: f64) -> f64 {
+    let x = indicator.rect.x;
+    // (A rating is its stars: it draws no label.)
+    if indicator.label.is_empty()
+        || indicator.label_in_text
+        || indicator.after_text
+        || indicator.kind == crate::model::IndicatorKind::Rating
+    {
+        return x;
+    }
+    let page_left = page
+        .blocks
+        .iter()
+        .filter(|block| !block.rect.is_empty())
+        .map(|block| block.rect.x)
+        .fold(f64::INFINITY, f64::min);
+    let floor = if page_left.is_finite() {
+        page_left.min(x)
+    } else {
+        x
+    };
+    (x - (cell_len(&indicator.label) + 1) as f64 * cw).max(floor)
 }
 
 fn snap_grid<T>(

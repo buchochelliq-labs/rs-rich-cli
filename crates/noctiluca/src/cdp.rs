@@ -1053,6 +1053,32 @@ pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
 
 // The same check surrounds synchronous screenshot work: an event can arrive
 // while DevTools is answering even when no invalidation was pending at entry.
+/// The places a query is in the page's text nodes, each as `[x, y,
+/// width, height, words]` in CSS pixels of the document: the first box of
+/// the range over it, when it is drawn. At most 500. A read: it leaves
+/// the page, its selection and its scroll as they were.
+const FIND_SCRIPT: &str = r"q => {
+  const out = [], needle = q.toLowerCase(), range = document.createRange();
+  const walker = document.createTreeWalker(document.body || document.documentElement,
+                                           NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode()) && out.length < 500) {
+    const text = node.data, lower = text.toLowerCase();
+    if (lower.length !== text.length) continue;
+    let at = 0;
+    while ((at = lower.indexOf(needle, at)) >= 0 && out.length < 500) {
+      range.setStart(node, at);
+      range.setEnd(node, at + needle.length);
+      const box = range.getClientRects()[0];
+      if (box && box.width > 0 && box.height > 0)
+        out.push([box.x + scrollX, box.y + scrollY, box.width, box.height,
+                  text.substr(at, needle.length)]);
+      at += needle.length;
+    }
+  }
+  return out;
+}";
+
 fn capture_when_current<T>(
     current: impl Fn() -> bool,
     capture: impl FnOnce() -> io::Result<T>,
@@ -1354,6 +1380,31 @@ impl Engine for ChromeBackend {
             first_shown: key(&value["first"]),
             interactive: value["interactive"].as_bool().unwrap_or(false),
         })
+    }
+
+    fn find_text(&mut self, _tab: TabId, query: &str) -> io::Result<Vec<(Rect, String)>> {
+        let _wait = self.waiting(PERIODIC);
+        if query.is_empty() {
+            return Ok(Vec::new());
+        }
+        let expression = format!("({FIND_SCRIPT})({})", json!(query));
+        let found = self.call(
+            "Runtime.evaluate",
+            json!({"expression": expression, "returnByValue": true}),
+        )?;
+        let places = found["result"]["value"]
+            .as_array()
+            .ok_or_else(|| io::Error::other("no places"))?;
+        Ok(places
+            .iter()
+            .filter_map(|place| {
+                let number = |k: usize| place.get(k)?.as_f64();
+                Some((
+                    Rect::new(number(0)?, number(1)?, number(2)?, number(3)?),
+                    place.get(4)?.as_str()?.to_string(),
+                ))
+            })
+            .collect())
     }
 
     fn appended(&mut self, _tab: TabId) -> io::Result<Vec<i64>> {

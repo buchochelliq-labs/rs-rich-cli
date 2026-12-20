@@ -634,24 +634,99 @@ pub fn matches(page: &Page, query: &str) -> Vec<(Rect, String)> {
     if needle.is_empty() {
         return Vec::new();
     }
-    let mut found: Vec<(Rect, String)> = text_boxes(page)
-        .into_iter()
-        .filter_map(|block| {
-            let text = block.text();
-            let lower = text.to_lowercase();
-            let at = lower.find(&needle)?;
-            // The same place in the text as written, where lower-casing
-            // kept its length; else the whole text.
-            let from = if lower.len() == text.len() && text.is_char_boundary(at) {
-                at
-            } else {
-                0
-            };
-            Some((block.rect, text[from..].trim().to_string()))
-        })
-        .collect();
+    let mut found: Vec<(Rect, String)> = Vec::new();
+    for block in text_boxes(page) {
+        let text = block.text();
+        let lower = text.to_lowercase();
+        // The same place in the text as written, where lower-casing
+        // kept its length; else the box's start, once.
+        let same = lower.len() == text.len();
+        let total = text.chars().count();
+        let mut from = 0;
+        while let Some(at) = lower[from..].find(&needle).map(|at| at + from) {
+            from = at + needle.len();
+            if !same || !text.is_char_boundary(at) || !text.is_char_boundary(from) {
+                found.push((block.rect, text.trim().to_string()));
+                break;
+            }
+            let before = text[..at].chars().count();
+            let word = &text[at..from];
+            found.push((
+                word_box(&block.rect, total, before, word.chars().count()),
+                word.to_string(),
+            ));
+        }
+    }
     found.sort_by(reading_order);
     found
+}
+
+/// Where in `rect`, a box of `total` characters of text, the `len`
+/// characters after the first `before` are, about: the model has a box's
+/// text and its rectangle, not each word's. One line of text is as tall
+/// as its box and its characters 5/12 of that wide; more lines share the
+/// box's height evenly and fill its width, as wrapped text nearly does.
+pub fn word_box(rect: &Rect, total: usize, before: usize, len: usize) -> Rect {
+    /// A line's height over a character's width, for text as pages set
+    /// it: 1.2 em over half an em.
+    const LINE_OVER_CHARACTER: f64 = 2.4;
+    if total == 0 || rect.width <= 0.0 || rect.height <= 0.0 {
+        return *rect;
+    }
+    let n = total as f64;
+    // Text that fills its box: its characters' area is the box's.
+    let character = (rect.width * rect.height / (LINE_OVER_CHARACTER * n)).sqrt();
+    let lines = ((rect.height / (LINE_OVER_CHARACTER * character)).round() as usize).max(1);
+    if lines == 1 {
+        let character = (rect.height / LINE_OVER_CHARACTER).min(rect.width / n);
+        let x = (before as f64 * character).min((rect.width - character).max(0.0));
+        return Rect::new(
+            rect.x + x,
+            rect.y,
+            (len as f64 * character).min(rect.width - x).max(1.0),
+            rect.height,
+        );
+    }
+    let per = total.div_ceil(lines).max(1);
+    let (line, along) = ((before / per).min(lines - 1), before % per);
+    let (character, height) = (rect.width / per as f64, rect.height / lines as f64);
+    let x = along as f64 * character;
+    Rect::new(
+        rect.x + x,
+        rect.y + line as f64 * height,
+        (len as f64 * character).min(rect.width - x).max(1.0),
+        height,
+    )
+}
+
+/// Ask the browser where find's text is, while the pixel view shows the
+/// page: [`places`] then has each word where it is painted.
+pub(crate) fn ask_found(b: Browser) {
+    if b.view.get_untracked() != crate::config::View::Pixels {
+        return;
+    }
+    match b.find.get_untracked() {
+        Some(query) => {
+            b.send(Command::FindText(query));
+        }
+        None => b.painted.set((String::new(), Vec::new())),
+    }
+}
+
+/// Where `query` is in `page`: as the browser laid it out when it has
+/// said (`found`, the answer to `Command::FindText`), else by the model's boxes
+/// ([`matches`]), in reading order.
+pub fn places(
+    page: &Page,
+    query: &str,
+    found: &(String, Vec<(Rect, String)>),
+) -> Vec<(Rect, String)> {
+    if !query.is_empty() && found.0 == query && !found.1.is_empty() {
+        let mut places = found.1.clone();
+        places.sort_by(reading_order);
+        return places;
+    }
+    matches(page, query)
 }
 
 /// Go to find's next match (or the one before): scroll it into view,
@@ -659,7 +734,9 @@ pub fn matches(page: &Page, query: &str) -> Vec<(Rect, String)> {
 pub fn find_step(b: Browser, forward: bool, cx: &mut Ctx) {
     let found = b.page.with_untracked(|p| {
         let query = b.find.get_untracked().unwrap_or_default();
-        p.as_ref().map(|p| matches(p, &query)).unwrap_or_default()
+        p.as_ref()
+            .map(|p| b.painted.with_untracked(|found| places(p, &query, found)))
+            .unwrap_or_default()
     });
     if found.is_empty() {
         cx.toast("[yellow]No matches.[/]");
@@ -755,6 +832,8 @@ pub struct Marks<'a> {
     pub hints: Option<&'a crate::app::Hints>,
     /// Find's query and which match is current.
     pub find: Option<(&'a str, usize)>,
+    /// Where the browser said find's text is, if it has: see [`places`].
+    pub found: Option<&'a (String, Vec<(Rect, String)>)>,
     /// The drag's selection.
     pub selection: Option<Selection>,
 }
@@ -793,12 +872,33 @@ pub fn labels(page: &Page, marks: &Marks<'_>, top: f64, cols: usize, rows: usize
         }
     }
     if let Some((query, at)) = marks.find.filter(|(_, at)| *at != usize::MAX) {
-        let found = matches(page, query);
+        let found = match marks.found {
+            Some(said) => places(page, query, said),
+            None => matches(page, query),
+        };
+        // The row that holds the middle of the word's line: a line drawn
+        // across two rows is marked on the one with more of it.
+        let ch = f64::from(CELL.1);
         if let Some((rect, text)) = found.get(at % found.len().max(1))
-            && let Some((column, row)) = cell_of(page, rect, top, cols, rows)
+            && let Some((column, row)) = cell_of(
+                page,
+                &Rect::new(
+                    rect.x,
+                    rect.y + rect.height.min(2.0 * ch) / 2.0,
+                    rect.width,
+                    ch,
+                ),
+                top,
+                cols,
+                rows,
+            )
         {
             let room = cols.saturating_sub(column).max(1);
             let shown: String = text.chars().take(query.chars().count().max(1)).collect();
+            // The word's own cell, not its box's corner.
+            let column = ((rect.x / f64::from(CELL.0)).round().max(0.0) as usize)
+                .max(column)
+                .min(cols.saturating_sub(1));
             out.push(Label {
                 row,
                 column,
@@ -1393,6 +1493,11 @@ pub fn text_layer(
     // boxes on one row as Chrome has them. No line is written over
     // another; a line pushed off the view shows after a scroll.
     let mut skyline = vec![0usize; cols];
+    // Where a box that left rows of its own unused ends, by column: text
+    // set larger than a cell (a figure two rows tall) is one row of
+    // terminal text, and the line right under its box moves up to it, as
+    // close as the page has them.
+    let mut slack_end = vec![0usize; cols];
     let mut order: Vec<usize> = (0..boxes.len()).collect();
     order.sort_by(|x, y| {
         boxes[*x]
@@ -1424,6 +1529,25 @@ pub fn text_layer(
                 under.saturating_sub(b.row)
             })
             .max()
+            .unwrap_or(0);
+        // The rows the line may move up: each of its boxes starts where a
+        // box with unused rows ends, and nothing is written in between.
+        let lift = together
+            .iter()
+            .map(|&i| {
+                let b = &boxes[i];
+                if push > 0 || b.lines.len() != 1 {
+                    return 0;
+                }
+                let across = b.column.min(cols)..(b.column + b.width.max(1)).min(cols);
+                let ends = slack_end[across.clone()].iter().copied().max().unwrap_or(0);
+                if ends == 0 || ends != b.row {
+                    return 0;
+                }
+                let under = skyline[across].iter().copied().max().unwrap_or(0);
+                b.row.saturating_sub(under)
+            })
+            .min()
             .unwrap_or(0);
         for &index in together {
             let b = &boxes[index];
@@ -1500,7 +1624,7 @@ pub fn text_layer(
                     .take(span)
                     .all(|c| *c == FREE)
             };
-            let first_row = b.row + push;
+            let first_row = b.row + push - lift;
             let mut row = first_row;
             let mut lines = b.lines.iter().peekable();
             while let Some(line) = lines.next() {
@@ -1576,6 +1700,13 @@ pub fn text_layer(
                     break;
                 }
                 row += 1;
+            }
+            // Rows of its box it did not write.
+            let bottom = first_row + b.height;
+            if row < bottom && lift == 0 {
+                for end in slack_end.iter_mut().skip(b.column).take(span) {
+                    *end = bottom;
+                }
             }
         }
     }
@@ -1837,14 +1968,14 @@ pub fn status(b: Browser) -> String {
         );
     }
     if b.page_keys.get() {
-        let what = b.pixel_focus.get().unwrap_or_else(|| "the page".into());
+        let what = focus_name(b).unwrap_or_else(|| "the page".into());
         return format!(
             "[bold black on green] page keys [/] {} has the keyboard · [dim]Esc gives it back[/]",
             crate::clean::markup(&crate::clean::truncate(&what, 60))
         );
     }
     let mut parts = vec!["pixels".to_string()];
-    if let Some(focus) = b.pixel_focus.get() {
+    if let Some(focus) = focus_name(b) {
         parts.push(crate::clean::markup(&crate::clean::truncate(&focus, 60)));
     }
     parts.push(format!(
@@ -1852,6 +1983,61 @@ pub fn status(b: Browser) -> String {
         crate::clean::markup(&leave)
     ));
     parts.join(" | ")
+}
+
+/// The occurrence of `query` in the text `written` in cells (each a row,
+/// a column and its words) nearest `label`, within two rows of it: its
+/// row, its column and the word as written.
+fn written_word(
+    written: &[(usize, usize, String)],
+    query: &str,
+    label: &Label,
+) -> Option<(usize, usize, String)> {
+    let needle = query.to_lowercase();
+    if needle.is_empty() {
+        return None;
+    }
+    let mut best: Option<(usize, (usize, usize, String))> = None;
+    for (row, column, text) in written {
+        if row.abs_diff(label.row) > 2 {
+            continue;
+        }
+        let lower = text.to_lowercase();
+        if lower.len() != text.len() {
+            continue;
+        }
+        let mut from = 0;
+        while let Some(at) = lower[from..].find(&needle).map(|at| at + from) {
+            from = at + needle.len();
+            if !text.is_char_boundary(at) || !text.is_char_boundary(from) {
+                break;
+            }
+            let at_column = column + cell_len(&text[..at]);
+            let far = row.abs_diff(label.row) * 8 + at_column.abs_diff(label.column);
+            if best.as_ref().is_none_or(|(least, _)| far < *least) {
+                best = Some((far, (*row, at_column, text[at..from].to_string())));
+            }
+        }
+    }
+    best.map(|(_, word)| word)
+}
+
+/// What the element last used is, as the page has it now: a button the
+/// page renamed since (`GO`, then `AGAIN`) is said by its new name. One
+/// the page no longer has keeps the words it had.
+fn focus_name(b: Browser) -> Option<String> {
+    let (node, was) = b.pixel_focus.get()?;
+    Some(
+        b.page
+            .with(|page| {
+                page.as_ref()?
+                    .controls
+                    .iter()
+                    .find(|control| control.node == node)
+                    .map(crate::tab::describe)
+            })
+            .unwrap_or(was),
+    )
 }
 
 /// The control of `page` at the document point `x`, `y`: the smallest one
@@ -1884,7 +2070,8 @@ pub fn typed_into(control: &crate::model::Control) -> bool {
 /// which, and a text field takes the keyboard.
 pub(crate) fn used(b: Browser, control: &crate::model::Control) {
     b.page_keys.set(typed_into(control));
-    b.pixel_focus.set(Some(crate::tab::describe(control)));
+    b.pixel_focus
+        .set(Some((control.node, crate::tab::describe(control))));
 }
 
 /// A click at the viewport point `x`, `y` (CSS pixels): it goes to the
@@ -1945,6 +2132,8 @@ pub fn view(b: Browser) -> Node {
         drawn.retain(|id, _| tiles.iter().any(|t| t.picture.id() == *id));
         let mut rows: Vec<Vec<Segment>> = vec![Vec::new(); height];
         let mut filled = vec![0usize; height];
+        // The page's text as written in cells: where find's word is.
+        let mut written: Vec<(usize, usize, String)> = Vec::new();
         if pixels == Pixels::Cells {
             // Block characters from the frame, and the page's text over
             // them as text.
@@ -1967,6 +2156,7 @@ pub fn view(b: Browser) -> Node {
                     .unwrap_or_default()
             });
             for run in runs {
+                written.push((run.row, run.column, run.text.clone()));
                 let Some(row) = rows.get_mut(run.row) else {
                     continue;
                 };
@@ -2041,9 +2231,11 @@ pub fn view(b: Browser) -> Node {
         let hints = b.hints.get();
         let find = b.find.get();
         let find_at = b.find_at.get();
+        let said = b.painted.get();
         let marks = Marks {
             hints: hints.as_ref(),
             find: find.as_deref().map(|q| (q, find_at)),
+            found: Some(&said),
             selection: b.selection.get(),
         };
         let over = b.page.with(|page| {
@@ -2052,7 +2244,16 @@ pub fn view(b: Browser) -> Node {
                 .map(|page| labels(page, &marks, top, width, height))
                 .unwrap_or_default()
         });
-        for label in over {
+        for mut label in over {
+            // In cells the text is written where the terminal's cells
+            // put it, not where Chrome's pixels had it: find's word is
+            // marked where it is written.
+            if label.style == FOUND
+                && let Some(query) = find.as_deref()
+                && let Some((row, column, word)) = written_word(&written, query, &label)
+            {
+                (label.row, label.column, label.text) = (row, column, word);
+            }
             let Some(row) = rows.get_mut(label.row) else {
                 continue;
             };
@@ -2165,6 +2366,67 @@ mod tests {
             glyphs: CellGlyphs::Quadrants,
             encoding: None,
         }
+    }
+
+    #[test]
+    fn a_word_in_a_box_is_placed_by_its_line_and_its_place_in_it() {
+        // One line, 18 pixels tall: characters 7.5 pixels wide.
+        let line = Rect::new(100.0, 40.0, 600.0, 18.0);
+        let word = word_box(&line, 40, 10, 5);
+        assert_eq!((word.x, word.y, word.height), (175.0, 40.0, 18.0));
+        assert_eq!(word.width, 37.5);
+        // Four lines of 50 characters fill a 400 by 80 box: the 120th
+        // character is the 20th of the third line.
+        let block = Rect::new(0.0, 0.0, 400.0, 80.0);
+        let word = word_box(&block, 200, 120, 4);
+        assert_eq!((word.x, word.y, word.height), (160.0, 40.0, 20.0));
+        // Nothing to place it by: the box itself.
+        assert_eq!(word_box(&block, 0, 0, 0), block);
+    }
+
+    #[test]
+    fn where_the_browser_said_the_words_are_wins_over_the_estimate() {
+        let page = Page::default();
+        let said = (
+            "glow".to_string(),
+            vec![
+                (Rect::new(300.0, 90.0, 30.0, 18.0), "Glow".to_string()),
+                (Rect::new(10.0, 20.0, 30.0, 18.0), "glow".to_string()),
+            ],
+        );
+        // In reading order, and only for the text it was asked for.
+        let found = places(&page, "glow", &said);
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].1, "glow");
+        assert_eq!(found[1].0.x, 300.0);
+        assert!(places(&page, "bloom", &said).is_empty());
+    }
+
+    #[test]
+    fn in_cells_a_found_word_is_marked_where_it_is_written() {
+        let written = vec![
+            (4, 2, "Every wave left a line of light.".to_string()),
+            (6, 2, "The light lasts a week.".to_string()),
+            (20, 0, "light".to_string()),
+        ];
+        let label = |row: usize, column: usize| Label {
+            row,
+            column,
+            text: "light".into(),
+            style: FOUND,
+        };
+        // The nearest occurrence, as written.
+        assert_eq!(
+            written_word(&written, "LIGHT", &label(4, 20)),
+            Some((4, 28, "light".to_string()))
+        );
+        assert_eq!(
+            written_word(&written, "light", &label(5, 3)),
+            Some((6, 6, "light".to_string()))
+        );
+        // None within two rows: the label stays where it was.
+        assert_eq!(written_word(&written, "light", &label(12, 0)), None);
+        assert_eq!(written_word(&written, "", &label(4, 0)), None);
     }
 
     #[test]

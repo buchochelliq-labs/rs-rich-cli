@@ -268,6 +268,9 @@ pub enum Command {
     /// ([`crate::cdp::CELL`]), so its pictures and the pixel view are
     /// drawn in the terminal's own pixels, not stretched to them.
     Density(f64),
+    /// Find this text in the page as the browser laid it out, for the
+    /// pixel view: answered with [`Update::Found`].
+    FindText(String),
     /// A left click at `x`, `y` CSS pixels of the viewport
     /// ([`PageAction::ClickPoint`]): the pixel view's pointer.
     Point {
@@ -357,6 +360,14 @@ pub enum Update {
     Frame(Arc<VideoFrame>),
     /// The region stopped moving: paused, ended, gone or off screen.
     Still(NodeId),
+    /// Where the text asked for with [`Command::FindText`] is, as the
+    /// browser laid it out. Not sent when the engine cannot say.
+    Found {
+        /// The text asked for.
+        query: String,
+        /// Each place's box in the document, and the words there.
+        places: Vec<(Rect, String)>,
+    },
     /// A frame of the whole viewport, for the pixel view.
     Screen(Arc<rich_embed::ScreencastFrame>),
     /// The about page was asked for ([`crate::about::ADDRESS`]): the
@@ -2579,6 +2590,13 @@ impl Worker<'_> {
                 .engine
                 .set_device_scale(TabId(0), scale)
                 .map_err(failed),
+            Command::FindText(query) => {
+                // An engine that cannot say leaves the model's estimate.
+                if let Ok(places) = self.engine.find_text(TabId(0), &query) {
+                    (self.update)(Update::Found { query, places });
+                }
+                Ok(())
+            }
             Command::Theatre(area) => {
                 self.theatre = area;
                 if self.pixels {

@@ -78,6 +78,20 @@ detection. Now:
 - **Pictures in block characters are quadrants**, two by two pixels a
   cell, where they were half blocks (`[media] blocks = "half"` keeps
   those; a picture in a line of text is half blocks always).
+- **Find marks the word.** In the pixel view the browser is asked where
+  it painted each match, and the label is on the word (it was at the
+  start of the word's block); in block characters it is where the
+  terminal's text has the word.
+- **Names follow the page.** The status row's name of the element last
+  used is read from the page as it is now: a button the page renames
+  (`GO`, then `AGAIN`) is said by its new name.
+- **A figure and its unit stay together.** A line set larger than a cell
+  (`287.4` two rows tall) is one row of text, and the line right under
+  it moves up to it, in the projection and in the pixel view's block
+  characters. A bar under a line of text that says its name (`Progress`
+  over a bar named `Run progress`) is drawn without the name a second
+  time; a bar drawn with its label starts where the page's text does;
+  a disabled button keeps a dimmed face.
 - The live tapes that show the projection with Kitty pictures now name
   `--projection`.
 

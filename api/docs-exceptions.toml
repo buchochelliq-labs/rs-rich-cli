@@ -130,6 +130,7 @@ items = [
     "capture_model",
     "close_tab",
     "events",
+    "find_text",
     "history",
     "image_ready",
     "metrics",
