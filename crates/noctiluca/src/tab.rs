@@ -2034,7 +2034,18 @@ impl Worker<'_> {
                 continue;
             }
             let (_, _, bytes) = state.pending.take().unwrap();
-            if let Some(picture) = picture {
+            if picture.as_ref().is_some_and(|picture| {
+                origin == StillOrigin::Screenshot
+                    && state.kind == MediaKind::Image
+                    && unpainted_box(&key)
+                    && state.screenshot_failures < UNPAINTED_TRIES
+                    && blank(picture)
+            }) {
+                // Chrome's pixels of a box whose picture has not painted
+                // yet are the page's ground there, not the picture: taken
+                // again later, and only after the last try said empty.
+                state.screenshot_due = Some(now + retry_delay(&mut state.screenshot_failures));
+            } else if let Some(picture) = picture {
                 if state.kind == MediaKind::Svg {
                     self.svg_accepted.insert(
                         key.0,
@@ -2045,7 +2056,11 @@ impl Worker<'_> {
                         },
                     );
                 }
-                state.empty = flat(&picture);
+                state.empty = flat(&picture)
+                    || (origin == StillOrigin::Screenshot
+                        && state.kind == MediaKind::Image
+                        && unpainted_box(&key)
+                        && blank(&picture));
                 self.stills.insert(key.clone(), bytes);
                 state.screenshot_due = None;
                 if origin == StillOrigin::Original {
@@ -3039,6 +3054,46 @@ struct StillRecovery {
 
 /// Whether `picture` shows nothing: every pixel transparent, or every
 /// pixel the same colour. An animation is taken to show something.
+/// How many times Chrome's pixels of a box that are only its ground
+/// ([`blank`]) are taken again before the box is said to have nothing to
+/// show (about ten seconds, by [`retry_delay`]).
+const UNPAINTED_TRIES: u8 = 3;
+
+/// The smallest box, in CSS pixels each way, whose capture is judged
+/// [`blank`]: a picture's (three rows and more), not an icon's or a
+/// swatch's, which may be one colour.
+const UNPAINTED_SIDE: u64 = 48;
+
+/// Whether the box of `key`'s still is large enough to be judged
+/// [`blank`] ([`UNPAINTED_SIDE`]).
+fn unpainted_box(key: &StillKey) -> bool {
+    key.2 >= UNPAINTED_SIDE && key.3 >= UNPAINTED_SIDE
+}
+
+/// The most a [`blank`] picture's pixels differ in any channel.
+const BLANK_SPREAD: u8 = 16;
+
+/// Whether `picture` is a box's ground and nothing more: all of it
+/// transparent, or every pixel within [`BLANK_SPREAD`] levels of every
+/// other in each channel (one colour but for a slightly lighter band or
+/// edge, as Chrome paints a box before its picture is drawn in it).
+fn blank(picture: &Picture) -> bool {
+    if picture.frames().is_some_and(|frames| frames.len() > 1) {
+        return false;
+    }
+    let rgba = picture.image().rgba();
+    let pixels = rgba.as_chunks::<4>().0;
+    if pixels.iter().all(|p| p[3] == 0) {
+        return true;
+    }
+    (0..4).all(|c| {
+        let (lo, hi) = pixels.iter().fold((u8::MAX, u8::MIN), |(lo, hi), p| {
+            (lo.min(p[c]), hi.max(p[c]))
+        });
+        hi - lo <= BLANK_SPREAD
+    })
+}
+
 fn flat(picture: &Picture) -> bool {
     if picture.frames().is_some_and(|frames| frames.len() > 1) {
         return false;
@@ -3539,6 +3594,11 @@ mod tests {
     }
 
     fn recovery_engine(count: usize) -> FakeEngine {
+        recovery_engine_of(count, 16.0)
+    }
+
+    /// [`recovery_engine`] with pictures `side` CSS pixels square.
+    fn recovery_engine_of(count: usize, side: f64) -> FakeEngine {
         use crate::testing::PageBuilder;
         let engine = FakeEngine::from_dir(std::path::Path::new("tests/fixtures")).unwrap();
         let mut builder =
@@ -3548,7 +3608,7 @@ mod tests {
                 builder.body(),
                 &format!("https://example.test/{n}.png"),
                 "image",
-                Rect::new(0.0, n as f64 * 20.0, 16.0, 16.0),
+                Rect::new(0.0, n as f64 * (side + 4.0), side, side),
             );
         }
         {
@@ -3880,6 +3940,106 @@ mod tests {
         worker.capture_stills_at(now + Duration::from_secs(1000));
         assert_eq!(state.lock().unwrap().resource_reads.len(), 1);
         assert_eq!(state.lock().unwrap().captures.len(), 4);
+    }
+
+    #[test]
+    fn chromes_pixels_of_a_box_not_yet_painted_are_taken_again() {
+        // Chrome's pixels of a picture's box, taken before the picture
+        // painted: the page's ground, one colour but for a lighter band
+        // at the top. That is not the picture: it is not shown, and the
+        // box is taken again; the picture, once painted, is shown.
+        let png = |pixel: &dyn Fn(u32, u32) -> [u8; 4]| {
+            let mut bytes = Vec::new();
+            image::RgbaImage::from_fn(10, 10, |x, y| image::Rgba(pixel(x, y)))
+                .write_to(
+                    &mut std::io::Cursor::new(&mut bytes),
+                    image::ImageFormat::Png,
+                )
+                .unwrap();
+            bytes
+        };
+        let ground = png(&|_, y| {
+            if y < 2 {
+                [246, 246, 246, 255]
+            } else {
+                [237, 237, 237, 255]
+            }
+        });
+        let face = png(&|x, y| [(x * 25) as u8, (y * 25) as u8, 90, 255]);
+        let engine = recovery_engine_of(1, 98.0);
+        let state = engine.state.clone();
+        {
+            let mut state = state.lock().unwrap();
+            // Its file cannot be read: Chrome's pixels stand in.
+            state
+                .resources
+                .insert("https://example.test/0.png".into(), b"<svg/>".to_vec());
+            state.capture_steps = [Some(ground.clone()), Some(face)].into();
+        }
+        let update = |_: Update| {};
+        let (mut worker, jobs, done) = recovery_worker(engine, &update);
+        worker.read().unwrap();
+        let now = Instant::now();
+        let shown = |worker: &Worker| {
+            let media = &worker.page.as_ref().unwrap().media[0];
+            (media.picture.is_some(), media.empty)
+        };
+        worker.capture_stills_at(now);
+        complete_recovery(&jobs, &done);
+        worker.take_decoded_at(now);
+        assert_eq!(
+            shown(&worker),
+            (false, false),
+            "the ground is not the picture"
+        );
+        let due = worker.recovery.values().next().unwrap().screenshot_due;
+        assert!(
+            due.is_some_and(|due| due > now),
+            "taken again later: {due:?}"
+        );
+        worker.capture_stills_at(due.unwrap());
+        assert_eq!(state.lock().unwrap().captures.len(), 2);
+        complete_recovery(&jobs, &done);
+        worker.take_decoded_at(due.unwrap());
+        assert_eq!(
+            shown(&worker),
+            (true, false),
+            "the painted picture is shown"
+        );
+
+        // A box that stays its ground is, in the end, a picture with
+        // nothing to show.
+        let engine = recovery_engine_of(1, 98.0);
+        let state = engine.state.clone();
+        {
+            let mut state = state.lock().unwrap();
+            state
+                .resources
+                .insert("https://example.test/0.png".into(), b"<svg/>".to_vec());
+            state.capture_steps = std::iter::repeat_n(Some(ground), 8).collect();
+        }
+        let (mut worker, jobs, done) = recovery_worker(engine, &update);
+        worker.read().unwrap();
+        let mut now = Instant::now();
+        for _ in 0..8 {
+            worker.capture_stills_at(now);
+            if jobs
+                .try_recv()
+                .map(|(id, bytes)| {
+                    done.send((id, Picture::decode_animated(&bytes).ok()))
+                        .unwrap();
+                })
+                .is_ok()
+            {
+                worker.take_decoded_at(now);
+            }
+            now += Duration::from_secs(60);
+        }
+        assert!(shown(&worker).1, "it ended with nothing to show");
+        assert!(
+            state.lock().unwrap().captures.len() < 8,
+            "it is not taken for ever"
+        );
     }
 
     #[test]
@@ -5141,9 +5301,9 @@ mod tests {
                         .as_chunks::<3>()
                         .0
                         .iter()
-                        // (The fake's capture has one pixel a shade off.)
-                        .all(|p| [p[0], p[1], p[2] | 1]
-                            == [expected[0], expected[1], expected[2] | 1]),
+                        // (The fake's capture has one pixel another colour.)
+                        .all(|p| [p[0], p[1], p[2] & !0x40]
+                            == [expected[0], expected[1], expected[2] & !0x40]),
                     "{name}"
                 );
             }
@@ -5552,11 +5712,11 @@ mod tests {
         assert!(page.media[0].still.is_none());
         worker.capture_stills();
         let (new_key, _) = jobs.try_recv().unwrap();
-        let old = Picture::from_rgba(1, 1, vec![255, 0, 0, 255]).unwrap();
+        let old = Picture::from_rgba(2, 1, vec![255, 0, 0, 255, 0, 0, 255, 255]).unwrap();
         done.send((old_key, Some(old))).unwrap();
         worker.take_decoded();
         assert!(worker.page.as_ref().unwrap().media[0].picture.is_none());
-        let new = Picture::from_rgba(1, 1, vec![0, 255, 0, 255]).unwrap();
+        let new = Picture::from_rgba(2, 1, vec![0, 255, 0, 255, 0, 0, 255, 255]).unwrap();
         done.send((new_key, Some(new.clone()))).unwrap();
         worker.take_decoded();
         assert_eq!(
@@ -5659,8 +5819,8 @@ mod tests {
             worker.capture_stills();
             let (key_two, _) = jobs.try_recv().unwrap();
             assert_ne!(key_one, key_two);
-            let one = Picture::from_rgba(1, 1, vec![255, 0, 0, 255]).unwrap();
-            let two = Picture::from_rgba(1, 1, vec![0, 255, 0, 255]).unwrap();
+            let one = Picture::from_rgba(2, 1, vec![255, 0, 0, 255, 0, 0, 255, 255]).unwrap();
+            let two = Picture::from_rgba(2, 1, vec![0, 255, 0, 255, 0, 0, 255, 255]).unwrap();
             if newest_first {
                 done.send((key_two, Some(two.clone()))).unwrap();
                 worker.take_decoded();
