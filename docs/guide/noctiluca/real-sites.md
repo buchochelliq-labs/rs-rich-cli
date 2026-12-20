@@ -251,13 +251,13 @@ is the audit's verdict for 0.1.0's projection at 120 columns.
 |---|---|---|---|---|
 | Hacker News front | W | W | W | The orange bar; titles plain, only the subtext's links underlined; nothing cut at 80 columns; the reader reads as lines, not a ruled grid |
 | Hacker News thread | F | F | W | The reader reads as lines. A comment's header and text still share a line in the projection |
-| BBC News front | F | W | n/a (no article) | The lead as Chrome arranges it; no `Image:` lines; headlines bold, no underlined cards |
+| BBC News front | F | W | n/a (no article) | The lead as Chrome arranges it, its three parts side by side; blocks packed upwards (357 rows of page became 274 at 120 columns) and rows of cards level; no `Image:` lines; headlines bold, no underlined cards; the masthead logo as its name |
 | BBC article | W | W | W | The reader shows the article alone, headline first |
 | Guardian front | B | F | n/a (no article) | Highlights and the lead slideshow are cards with a pager; kickers keep a space from headlines. The slideshow's caption still stands apart from it |
 | Guardian article | F | F | W | The reader shows the article alone, headline first, at 80 cells |
 | Wikipedia article | B | W on a fixture | not checked | Text runs beside the infobox and every heading keeps its text. Wikipedia rate-limited the address this was checked from, so this is the crate's own encyclopedia fixture |
 | MDN reference | F | F | W | The reader finds the article. The ad is still drawn first in the projection |
-| YouTube search | F | F | n/a | The search box is a field; `Subscriptions` and channel names are whole; nothing cut at the right |
+| YouTube search | F | F | n/a | The search box is a field and Enter in it searches; `Subscriptions` and channel names are whole; nothing cut at the right. A result's long chapter list still wraps to many rows, and a thumbnail not yet loaded is an empty box |
 | YouTube home, Twitch home | F | F | n/a | Whole words; no `Image:` lines |
 | Twitch channel | F | not checked | not checked | The snapshot taken held no stream |
 | Reddit, Google, Speedtest | n/a | n/a | n/a | Not reachable from where this was checked |
