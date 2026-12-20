@@ -51,6 +51,9 @@ detection. Now:
   the frame's.
 - **Theatre mode** (`F`, `media.theatre`): the playing video fills the
   page area, in any of those; the status rows show the media keys.
+- **The row of keys never cuts a key.** Where the terminal is too narrow
+  for all of them, whole keys leave (theatre first, then mute, seek,
+  reader, open, play/pause, hints); the actions list and quit stay.
 - **Meters and progress bars in block characters** are native bars with
   their label, value and range, and a range that is no share reads as
   its value and its ends (`8 of 10`) in the projection too (it read

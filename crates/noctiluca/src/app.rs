@@ -4298,8 +4298,9 @@ pub fn app_with_presentation(
                 // In the pixel view a text field that was picked has the
                 // keyboard: every key goes to the page, but for those with
                 // Ctrl or Alt and the F keys. Esc goes to it too, and
-                // gives the keyboard back.
-                if b.view.with_untracked(|v| *v == View::Pixels) {
+                // gives the keyboard back. (Not on the start page: no
+                // page's pixels are up, and its own list has the keys.)
+                if b.view.with_untracked(|v| *v == View::Pixels) && !b.start.get_untracked() {
                     if b.page_keys.get_untracked() && crate::pixel_view::passes(key) {
                         if key.code == KeyCode::Escape {
                             b.page_keys.set(false);
