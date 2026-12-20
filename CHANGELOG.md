@@ -51,6 +51,15 @@ detection. Now:
   the frame's.
 - **Theatre mode** (`F`, `media.theatre`): the playing video fills the
   page area, in any of those; the status rows show the media keys.
+- **Meters and progress bars in block characters** are native bars with
+  their label, value and range, and a range that is no share reads as
+  its value and its ends (`8 of 10`) in the projection too (it read
+  `80%`). A single line of text Chrome drew across two rows no longer
+  leaves half of its picture under the words.
+- A stand-in for a speed-test page (`speed-standin.html`: a canvas gauge,
+  figures that change ten times a second, a GO button, a progress bar and
+  a meter) with tests of its model, both drawings and, in a real browser,
+  a run started by a click and by Enter.
 - The live tapes that show the projection with Kitty pictures now name
   `--projection`.
 

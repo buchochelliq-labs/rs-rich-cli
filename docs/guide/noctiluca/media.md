@@ -271,6 +271,15 @@ what a screen reader reads.
   where Chrome drew it, in its own colour on the colour the frame has
   under it. Lines closer together than a cell is tall are kept apart, so
   none is lost.
+- **In block characters, a meter is a bar.** What the page states as a
+  value in a range (`<meter>`, `<progress>`, `role=meter` or
+  `role=progressbar` with its values) is drawn as a bar of cells on its
+  row: its label where its line starts, the bar lit to its value, then
+  what it reads, the page's own words for it, a share for a range of 0
+  to 1 or 0 to 100 (`36%`), and otherwise its value and its range
+  (`8 of 10`, `40 (20 to 80)`). A `<meter>` is green, yellow or red by
+  its bands, as a browser draws it. It follows the page as it moves. A
+  canvas stays a picture, in cells, redrawn as it changes.
 
 ### Theatre mode
 

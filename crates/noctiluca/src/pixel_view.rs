@@ -1351,7 +1351,7 @@ pub fn text_layer(
             None => (len / 4).max(1),
         };
         let room = cols - (column + len);
-        let mut readout = format!(" {}", one_line(&range_readout(indicator)));
+        let mut readout = format!(" {}", one_line(&indicator.readout()));
         if cell_len(&readout) > room {
             readout = cut_cells(&readout, room);
         }
@@ -1478,25 +1478,17 @@ pub fn text_layer(
             if let Some(row) = b.also {
                 let cells = b.lines.first().map_or(0, |l| cell_len(l));
                 let width = span.min(2 * cells + 2);
-                let mut from = None;
-                for column in b.column..=(b.column + width).min(cols) {
-                    let mine = column < (b.column + width).min(cols) && claim[row][column] == FREE;
-                    match (mine, from) {
-                        (true, None) => from = Some(column),
-                        (false, Some(start)) => {
-                            out.push(TextRun {
-                                row,
-                                column: start,
-                                text: " ".repeat(column - start),
-                                fg,
-                                bg: ground,
-                                bold: false,
-                                italic: false,
-                            });
-                            from = None;
-                        }
-                        _ => {}
-                    }
+                let end = (b.column + width).min(cols);
+                for (start, end) in stretches(b.column, end, |c| claim[row][c] == FREE) {
+                    out.push(TextRun {
+                        row,
+                        column: start,
+                        text: " ".repeat(end - start),
+                        fg,
+                        bg: ground,
+                        bold: false,
+                        italic: false,
+                    });
                 }
             }
             // The rows it may write: its own, then rows under it that no
@@ -1600,8 +1592,8 @@ pub fn text_layer(
             (bar.wipe, (end - bar.wipe).min(cols - bar.wipe))
         };
         let ground = ground(cells, (beside.0, bar.row), (beside.1, 1), None)
-        .or_else(|| page.background.as_deref().and_then(css_rgb))
-        .unwrap_or([255, 255, 255]);
+            .or_else(|| page.background.as_deref().and_then(css_rgb))
+            .unwrap_or([255, 255, 255]);
         let ink = readable(None, ground);
         let mix = |a: [u8; 3], b: [u8; 3], part: u16| {
             [0, 1, 2].map(|c| ((u16::from(a[c]) * part + u16::from(b[c]) * (4 - part)) / 4) as u8)
@@ -1627,20 +1619,12 @@ pub fn text_layer(
             bar.from + cell_len(&bar.label) + 1
         };
         let last = (bar_at + bar.len + cell_len(&bar.readout)).min(cols);
-        for row in bar.rows.0..bar.rows.1 {
-            let mut from = None;
-            for column in bar.wipe..=last {
-                let mine = column < last
-                    && (row == bar.row || claim[row][column] == FREE)
-                    && (row == bar.row || column >= bar.origin.min(bar_at));
-                match (mine, from) {
-                    (true, None) => from = Some(column),
-                    (false, Some(start)) => {
-                        run(row, start, " ".repeat(column - start), ink, false);
-                        from = None;
-                    }
-                    _ => {}
-                }
+        for (row, owners) in claim.iter().enumerate().take(bar.rows.1).skip(bar.rows.0) {
+            let mine = |column: usize| {
+                row == bar.row || (owners[column] == FREE && column >= bar.origin.min(bar_at))
+            };
+            for (start, end) in stretches(bar.wipe, last, mine) {
+                run(row, start, " ".repeat(end - start), ink, false);
             }
         }
         run(bar.row, bar.from, bar.label.clone(), ink, true);
@@ -1663,28 +1647,25 @@ pub fn text_layer(
     out
 }
 
-/// What a meter or a progress bar says after its bar: the page's words
-/// for its value, else its share for a range of 0 to 1 or 0 to 100, else
-/// its value and its range (`8 of 10`, `40 (20 to 80)`).
-pub fn range_readout(indicator: &crate::model::Indicator) -> String {
-    let worded = indicator.text.as_deref().is_some_and(|t| !t.trim().is_empty());
-    let share_like = indicator.min == 0.0 && (indicator.max == 1.0 || indicator.max == 100.0);
-    match indicator.value {
-        Some(value) if !worded && !share_like => {
-            let number = crate::model::number_text;
-            if indicator.min == 0.0 {
-                format!("{} of {}", number(value), number(indicator.max))
-            } else {
-                format!(
-                    "{} ({} to {})",
-                    number(value),
-                    number(indicator.min),
-                    number(indicator.max)
-                )
+/// The stretches of the columns `from..to` that `mine` accepts, each as
+/// its first column and the one after its last.
+fn stretches(from: usize, to: usize, mine: impl Fn(usize) -> bool) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut start = None;
+    for column in from..to {
+        match (mine(column), start) {
+            (true, None) => start = Some(column),
+            (false, Some(first)) => {
+                out.push((first, column));
+                start = None;
             }
+            _ => {}
         }
-        _ => indicator.readout(),
     }
+    if let Some(first) = start {
+        out.push((first, to));
+    }
+    out
 }
 
 /// The other row the ink of a single line is on: a line whose box starts
