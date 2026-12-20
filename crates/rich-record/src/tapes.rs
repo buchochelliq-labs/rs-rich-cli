@@ -1154,6 +1154,30 @@ impl PartialEq for Mask {
 
 impl Eq for Mask {}
 
+/// A `Paste` step's text: `\\n` is a line break, `\\t` a tab and `\\\\` a
+/// backslash, so a paste of several lines fits on the tape's one line.
+fn unescape_paste(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('n') => out.push('\n'),
+            Some('t') => out.push('\t'),
+            Some('\\') => out.push('\\'),
+            Some(other) => {
+                out.push('\\');
+                out.push(other);
+            }
+            None => out.push('\\'),
+        }
+    }
+    out
+}
+
 /// One step of a tape.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -1164,6 +1188,9 @@ pub enum Step {
     Timeout(Duration),
     /// `Type`: text typed, a character at a time.
     Type(String),
+    /// `Paste`: text pasted at once: between the bracketed-paste marks
+    /// when the program asked for them (mode 2004), else as it is.
+    Paste(String),
     /// A key pressed, `count` times.
     Key {
         /// The key.
@@ -1807,6 +1834,7 @@ pub fn parse(source: &str) -> Result<Tape, ParseError> {
                 }
             }
             "Type" => Step::Type(args.join(" ")),
+            "Paste" => Step::Paste(unescape_paste(&args.join(" "))),
             "Sleep" => Step::Sleep(duration(arg(0)?)?),
             "Wait" => Step::Wait {
                 pattern: Pattern::text(arg(0)?),

@@ -1,0 +1,40 @@
+ 1 tools please …
+                                                                                                                       │
+ def fib(n: int) -> int:                                                                                               │
+     return n if n < 2 else fib(n - 1) + fib(n - 2)                                                                    │
+                                                                                                                       │
+                                                                                                                       │
+                                                                                                                       │
+ {"name": "cornacai", "features": ["sessions", "diffs"], "stable": false}                                              │
+                                                                                                                       │
+                                                                                                                       │
+                                                                                                                       │
+ -    println!("Hello");                                                                                               │
+ +    println!("Hello, {name}!");                                                                                      │
+                                                                                                                       │
+                                                                                                                       │
+----------------------------------------------------------------------------------------------------                   │
+                                                                                                                       │
+Term : A definition-ish line.                                                                                          │
+                                                                                                                       │
+Final paragraph with a bare URL                                                                                        │
+                                                                                                                       ┃
+❯ slow                                                                                                                 ┃
+▸ Run Long computation                                                                                                ⠋┃
+                                                                                                                       ┃
+working on step 0… working on step 1… working on step 2… working on step 3… working on step 4…                         ┃
+working on step 5… working on step 6… working on step 7… working on step 8… working on step 9…                         ┃
+working on step 10… working on step 11… working on step 12… working on step 13… working on step 14…                    ┃
+Plan 3/5 · Fetch the upstream docs · F6 folds it
+ ✓ Find the entry point
+ ✓ Read the configuration
+ ✓ Search for callers
+ ▸ Fetch the upstream docs
+ ○ Run the build
+Queued (sent one at a time; F5 edits)
+  1. and then this
+╭─ the agent is working (Esc cancels · Enter queues) ──────────────────────────────────────────────────────────────────╮
+│Ask the agent…   @ a file   / a command   ? the keys                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ~/project  mode Ask                                             Scripted Agent 0.9.1  24% context   48k of 200k  $0.42
+Enter send · Alt+Enter new line · Esc cancel · Shift+Tab mode · F1 help · Ctrl+Q quit · Ctrl+T shell

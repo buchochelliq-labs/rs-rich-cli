@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "tape": "docs/tapes/cornacai-sizes.tape",
+  "tape_fnv1a64": "a012f5aeba7e9458",
+  "recorder": "rs-rich-record 0.1.1",
+  "rich": "rich (rs-rich-cli) 0.1.1",
+  "commit": "7c8da5afc622aff1c07afc057f468105ca8aaf48",
+  "screenshots": [
+    "tools-80x24",
+    "shell-80x24",
+    "shell-zoomed",
+    "tabs-80x24",
+    "wide-200x60",
+    "too-small"
+  ],
+  "note": "Every frame is real output of the program under test on a PTY."
+}

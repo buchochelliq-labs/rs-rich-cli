@@ -1,0 +1,40 @@
+ 1 tools please
+ }                                                                                                                     │
+                                                                                                                       │
+                                                                                                                       │
+                                                                                                                       │
+ def fib(n: int) -> int:                                                                                               │
+     return n if n < 2 else fib(n - 1) + fib(n - 2)                                                                    │
+                                                                                                                       │
+                                                                                                                       │
+                                                                                                                       │
+ {"name": "cornacai", "features": ["sessions", "diffs"], "stable": false}                                              │
+                                                                                                                       │
+                                                                                                                       │
+                                                                                                                       │
+ -    println!("Hello");                                                                                               │
+ +    println!("Hello, {name}!");                                                                                      │
+                    ╭─ Quit Cornacai? ─────────────────────────────────────────────────────────────╮                   │
+                    │ Each conversation is kept: Ctrl+O reopens one the next time.                 │                   │
+--------------------│                                                                              │                   │
+                    │   y  Quit  Ctrl+C again does too                                             │                   │
+Term : A definition-│ ▌ n  Stay                                                                    │                   │
+                    │                                                                              │                   │
+Final paragraph with│ ↑↓ choose   enter confirm   esc deny                                         │                   │
+                    ╰──────────────────────────────────────────────────────────────────────────────╯                   ┃
+❯ slow                                                                                                                 ┃
+▸ Run Long computation                                                                                   0.0 s ✗ failed┃
+                                                                                                                       ┃
+working on step 0… working on step 1… working on step 2… working on step 3… working on step 4…                         ┃
+working on step 5… working on step 6… working on step 7… working on step 8… working on step 9…                         ┃
+working on step 10… working on step 11… working on step 12… working on step 13… working on step 14…                    ┃
+Cancelling…                                                                                                            ┃
+The turn was cancelled.                                                                                                ┃
+Plan 3/5 · Fetch the upstream docs · F6 opens it
+Queued, paused (the turn was cancelled; Alt+Q or r in F5 resumes)
+  1. and then this
+╭─ Prompt ─────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Ask the agent…   @ a file   / a command   ? the keys                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ~/project  mode Ask                                             Scripted Agent 0.9.1  24% context   48k of 200k  $0.42
+

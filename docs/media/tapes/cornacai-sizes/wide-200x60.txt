@@ -1,0 +1,60 @@
+ 1 tools please    2 Session 2    3 Session 3    4 Session 4    5 markdown
+                                                                                                                                                                                                       ┃
+❯ markdown                                                                                                                                                                                             ┃
+▸ Thinking                                                                                                                                                                                             ┃
+  The user wants a release checklist. I should look at the crates, summarise their state in a …                                                                                                        ┃
+                                                                                                                                                                                                       ┃
+                                         Release checklist                                                                                                                                             ┃
+                                                                                                                                                                                                       ┃
+Here is what I found in the workspace, with emphasis, both, struck text, inline code, and a link to                                                                                                    ┃
+the docs (https://example.com/docs/getting-started).                                                                                                                                                   ┃
+                                                                                                                                                                                                       ┃
+Summary table                                                                                                                                                                                          ┃
+                                                                                                                                                                                                       ┃
+                                                                                                                                                                                                       ┃
+                                                                                                                                                                                                       ┃
+ Crate        Version    Status    Notes                                                                                                                                                               ┃
+ ──────────────────────────────────────────────────────────────────────────────────────────────────                                                                                                    ┃
+ rs-rich        0.1.0   ✅ ready   Golden fixtures pass                                                                                                                                                ┃
+ rs-rich-ext    0.1.0  ⚠️ review   Two public items lack docs; the surface module needs a second                                                                                                       ┃
+                                   look before release                                                                                                                                                 ┃
+ cornacai       0.1.0  ❌ blocked  Never recorded against a real agent                                                                                                                                 ┃
+                                                                                                                                                                                                       ┃
+Steps                                                                                                                                                                                                  ┃
+                                                                                                                                                                                                       ┃
+                                                                                                                                                                                                       ┃
+ 1 Run the tests:                                                                                                                                                                                      ┃
+                                                                                                                                                                                                       ┃
+    cargo test --workspace --all-features                                                                                                                                                              ┃
+                                                                                                                                                                                                       ┃
+ 2 Check formatting                                                                                                                                                                                    ┃
+    • cargo fmt --all                                                                                                                                                                                  ┃
+    • cargo clippy --all-targets -- -D warnings                                                                                                                                                        ┃
+       • nested deeper: fix every warning, do not allow them                                                                                                                                           ┃
+ 3 Tag the release                                                                                                                                                                                     ┃
+                                                                                                                                                                                                       ┃
+                                                                                                                                                                                                       ┃
+ • [x] changelog written                                                                                                                                                                               ┃
+ • [ ] crates published                                                                                                                                                                                ┃
+ • [ ] docs deployed                                                                                                                                                                                   ┃
+                                                                                                                                                                                                       ┃
+                                                                                                                                                                                                       │
+▌ Note A quote that runs long enough to wrap at eighty columns so that we can see how continuation                                                                                                     │
+▌ lines of a block quote are drawn in the transcript.                                                                                                                                                  │
+                                                                                                                                                                                                       │
+Code                                                                                                                                                                                                   │
+                                                                                                                                                                                                       │
+                                                                                                                                                                                                       │
+ /// A long line follows to check how code blocks handle overflow in a narrow terminal window                                                                                                          │
+ without wrapping badly.                                                                                                                                                                               │
+ pub fn render<'a>(console: &'a Console, renderable: &dyn Renderable, options: &ConsoleOptions) ->                                                                                                     │
+ impl Iterator<Item = Segment> + 'a {                                                                                                                                                                  │
+     let mut out = Vec::new();                                                                                                                                                                         │
+     for (i, line) in renderable.lines(options).enumerate() {                                                                                                                                          │
+         if i % 2 == 0 { out.push(line); }                                                                                                                                                             │
+↑ reading back · End returns to the latest
+╭─ Prompt ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Ask the agent…   @ a file   / a command   ? the keys                                                                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ~/project  mode Ask                                                                                                                             Scripted Agent 0.9.1  24% context   48k of 200k  $0.42
+Enter send · Alt+Enter new line · Shift+Tab mode · F1 help · Ctrl+Q quit · Ctrl+T shell · Ctrl+N new session · Alt+N/P tab · Alt+W close tab · Ctrl+O reopen

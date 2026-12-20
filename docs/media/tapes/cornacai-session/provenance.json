@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "tape": "docs/tapes/cornacai-session.tape",
+  "tape_fnv1a64": "17df116f07af03d1",
+  "recorder": "rs-rich-record 0.1.1",
+  "rich": "rich (rs-rich-cli) 0.1.1",
+  "commit": "7c8da5afc622aff1c07afc057f468105ca8aaf48",
+  "screenshots": [
+    "welcome",
+    "tools",
+    "help",
+    "slash",
+    "paste",
+    "scrolled",
+    "queued",
+    "ctrl-c"
+  ],
+  "note": "Every frame is real output of the program under test on a PTY."
+}
