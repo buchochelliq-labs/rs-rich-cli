@@ -946,6 +946,66 @@ fn a_tab_in_the_background_keeps_its_text_and_its_scroll() {
 }
 
 #[test]
+fn two_tabs_at_one_address_are_two_documents() {
+    // The same address in two tabs: Chrome numbers each page's nodes
+    // from the same start, so the two documents have one address and one
+    // root node. They are still two documents: what is kept for one (a
+    // binding, a picture, a scroll position) is not used on the other.
+    let Some(binary) = chrome() else { return };
+    let mut live = Live::start(binary);
+    let name_of = |page: &Page| {
+        page.controls
+            .iter()
+            .find(|c| c.name == "Name")
+            .and_then(|c| c.value.clone())
+    };
+    let first = live.open_form("form.html");
+    let field = first.controls.iter().find(|c| c.name == "Name").unwrap();
+    let id = live.tab.send(Command::Act {
+        binding: field.binding(&first),
+        intent: Intent::SetValue {
+            value: "Grace Hopper".into(),
+            base: Some("Ada".into()),
+        },
+    });
+    assert_eq!(live.result(id), Ok(()));
+    let first = live.wait("the typed name", |p| {
+        name_of(p).as_deref() == Some("Grace Hopper")
+    });
+    let form = fixture("form.html");
+    live.tab.send(Command::TabShow {
+        from: 0,
+        tab: 1,
+        url: form.clone(),
+    });
+    let second = live.wait("the second tab's form", |p| {
+        p.url == form && name_of(p).as_deref() == Some("Ada")
+    });
+    assert_ne!(second.document, first.document);
+    // A binding made on the first tab's field does nothing to the
+    // second's: it is refused as stale.
+    let field = first.controls.iter().find(|c| c.name == "Name").unwrap();
+    let id = live.tab.send(Command::Act {
+        binding: field.binding(&first),
+        intent: Intent::SetValue {
+            value: "Mixed".into(),
+            base: Some("Grace Hopper".into()),
+        },
+    });
+    assert!(live.result(id).is_err(), "a stale binding was taken");
+    // Back on the first tab: its own text, and a document of its own.
+    live.tab.send(Command::TabShow {
+        from: 1,
+        tab: 0,
+        url: form.clone(),
+    });
+    let back = live.wait("the first tab's form", |p| {
+        p.url == form && name_of(p).as_deref() == Some("Grace Hopper")
+    });
+    assert_ne!(back.document, second.document);
+}
+
+#[test]
 fn a_new_tab_has_its_settings_before_its_page_loads() {
     // With scripts off, a page opened in a new tab runs none: the tab's
     // page is set up before it goes to the address, not while it loads.

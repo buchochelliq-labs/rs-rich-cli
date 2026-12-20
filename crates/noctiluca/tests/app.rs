@@ -1447,3 +1447,118 @@ fn a_tab_coming_back_shows_its_page_at_once_and_the_reading_follows() {
     assert_eq!(state.lock().unwrap().slow_reads, before);
     assert!(!screen(&driver).contains("A lamp that glows"));
 }
+
+/// Wait until the scripted engine's state holds `met`.
+fn wait_engine(
+    state: &std::sync::Arc<std::sync::Mutex<FakeState>>,
+    what: &str,
+    met: impl Fn(&FakeState) -> bool,
+) {
+    let start = Instant::now();
+    while !met(&state.lock().unwrap()) {
+        assert!(start.elapsed() < Duration::from_secs(10), "never: {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// Give the app `keys` without letting it look at what its tab sent
+/// meanwhile ([`Driver::press`] settles before each key).
+fn keys_unsettled(driver: &mut Driver, keys: &str) {
+    for key in rich_interact::keymap::keys(keys) {
+        driver.event(rich_intuituive::interact::Event::Key(key));
+    }
+}
+
+#[test]
+fn a_tab_with_no_page_read_yet_shows_nothing_of_the_tab_left() {
+    // A new tab's page takes time to come. Until it does, the tab shows
+    // an empty page, not the page of the tab left; and the page of the
+    // tab left is not kept as the new tab's when it is left in turn
+    // before its own page was read.
+    let options = options(Config::default(), "second.html").view(View::Projection);
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver = app(Box::new(engine), options).driver(100, 30);
+    wait_for(&mut driver, "You followed the link");
+    // From here on the browser gives no reading.
+    state.lock().unwrap().refusals = usize::MAX;
+    driver.press("O");
+    wait_for(&mut driver, "Open in a new tab");
+    driver.type_text("https://fixture.example/docs.html");
+    driver.press("enter");
+    wait_for(&mut driver, "tab 2/2");
+    wait_engine(&state, "the new page", |s| s.opened.len() == 2);
+    driver.settle();
+    let new = screen(&driver);
+    assert!(!new.contains("You followed the link"), "{new}");
+    // Back to the first tab: its page was kept.
+    driver.press("g t");
+    wait_for(&mut driver, "tab 1/2");
+    wait_for(&mut driver, "You followed the link");
+    // And to the second again, still not read: nothing of the first.
+    driver.press("g t");
+    wait_for(&mut driver, "tab 2/2");
+    driver.settle();
+    let again = screen(&driver);
+    assert!(!again.contains("You followed the link"), "{again}");
+    // Its own page, once the browser reads it.
+    state.lock().unwrap().refusals = 0;
+    wait_for(&mut driver, "A lamp that glows");
+    assert!(!screen(&driver).contains("You followed the link"));
+}
+
+#[test]
+fn a_reading_of_a_tab_passed_through_is_not_shown_for_the_tab_in_front() {
+    // Two changes of tab, the second asked for before the app has looked
+    // at the first one's answer: the browser read the tab passed through
+    // on its way, and that reading is not the page of the tab in front.
+    // With a reader's thread (as Chrome has) and without.
+    for with_reader in [true, false] {
+        let options = options(Config::default(), "second.html").view(View::Projection);
+        let engine = engine();
+        let state = engine.state.clone();
+        state.lock().unwrap().with_reader = with_reader;
+        let mut driver = app(Box::new(engine), options).driver(100, 30);
+        wait_for(&mut driver, "You followed the link");
+        driver.press("O");
+        wait_for(&mut driver, "Open in a new tab");
+        driver.type_text("https://fixture.example/docs.html");
+        driver.press("enter");
+        wait_for(&mut driver, "A lamp that glows");
+        wait_for(&mut driver, "tab 2/2");
+        driver.settle();
+        // To the first tab. The browser takes the change and reads the
+        // first tab's page; the app has not looked at its answers yet.
+        let front = state.lock().unwrap().front;
+        keys_unsettled(&mut driver, "g t");
+        wait_engine(&state, "the first tab in front", |s| s.front != front);
+        let reads = state.lock().unwrap().reads;
+        wait_engine(&state, "the first tab read", |s| s.reads > reads);
+        // From the next change on the browser gives no reading, so
+        // nothing puts right what the app shows.
+        state.lock().unwrap().refuse_after_switch = usize::MAX;
+        // And to the second again, at once.
+        keys_unsettled(&mut driver, "g t");
+        wait_engine(&state, "the second tab in front", |s| s.front == front);
+        wait_engine(&state, "a reading refused", |s| s.refusals < usize::MAX);
+        // Every answer of the browser's is in.
+        for _ in 0..20 {
+            driver.settle();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let shown = screen(&driver);
+        assert!(shown.contains("tab 2/2"), "{shown}");
+        assert!(
+            shown.contains("A lamp that glows"),
+            "{with_reader}: {shown}"
+        );
+        assert!(
+            !shown.contains("You followed the link"),
+            "{with_reader}: {shown}"
+        );
+        assert!(
+            shown.contains("fixture.example/docs.html"),
+            "{with_reader}: {shown}"
+        );
+    }
+}
