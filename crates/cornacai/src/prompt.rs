@@ -125,7 +125,7 @@ pub(crate) fn width(most: u16) -> Size {
 /// the prompt editor and the status rows below it clear.
 pub(crate) fn height(rows: usize) -> Size {
     let (_, screen) = crate::app::screen_size_untracked();
-    let most = screen.saturating_sub(8).max(screen.min(10));
+    let most = screen.saturating_sub(12).max(screen.min(10));
     Size::Fixed(rows.min(usize::from(most)).max(8) as u16)
 }
 

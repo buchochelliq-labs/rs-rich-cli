@@ -811,7 +811,7 @@ impl Ui {
             orphans: signal(Vec::new()),
             shell_open: signal(false),
             shell_zoom: signal(false),
-            shell_share: signal(40),
+            shell_share: signal(50),
             link: signal(Link::Starting),
             next_key: signal(1),
         }
@@ -1317,8 +1317,7 @@ impl Ui {
                         total,
                     } if total > 0 => format!("All {total} rejected: [b]y[/] refuses the write"),
                     Tally { accepted: 0, .. } => {
-                        "[dim]Nothing accepted yet:[/] [b]a[/] accepts the hunk under the \
-                         cursor, [b]A[/] all; [b]y[/] asks what to write"
+                        "[dim]Nothing accepted yet:[/] [b]a[/] accepts this hunk, [b]A[/] all"
                             .to_string()
                     }
                     Tally {
@@ -1333,9 +1332,8 @@ impl Ui {
                 "[b]y[/] [dim]write it whole[/]   [b]n[/] [dim]or[/] [b]esc[/] [dim]refuse the \
                  write[/]"
             } else {
-                "[b]\\[ ][/] [dim]hunk[/]   [b]a[/] [dim]accept[/]   [b]r[/] [dim]reject[/]   \
-                 [b]A R[/] [dim]all[/]   [b]y[/] [dim]write[/]   [b]n[/] [dim]or[/] [b]esc[/] \
-                 [dim]refuse the write[/]"
+"[b]\\[ ][/] [dim]hunk[/]  [b]a[/] [dim]accept[/]  [b]r[/] [dim]reject[/]  [b]A R[/] \
+                 [dim]all[/]  [b]y[/] [dim]write[/]  [b]n[/] [dim]refuse[/]"
             };
             let mut head = format!("[b]The agent wants to {what}[/] {shown}{place}{warning}");
             if several {
