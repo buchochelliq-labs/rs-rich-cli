@@ -214,9 +214,10 @@ fn small_pictures_in_a_logs_lines_are_drawn_in_their_cells() {
     // badge, two cells in front of the author, reads as its alt text.
     let mut driver = driver("stream-with-log.html", Images::Ansi, 120, 40);
     let (_, drawn) = run_until(&mut driver, Duration::from_secs(20), |_, screen| {
-        screen
-            .lines()
-            .any(|l| l.contains("the water is glowing") && l.contains('▀'))
+        // Two emotes in one message's line, each in its two cells. (Not
+        // any half block on a message's row of the screen: the video's
+        // picture is on the same rows.)
+        screen.lines().any(|l| l.contains("bea: ▀▀ ▀▀"))
     });
     let text = screen(&driver);
     assert!(drawn, "no small picture drawn:\n{text}");

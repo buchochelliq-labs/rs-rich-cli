@@ -326,6 +326,36 @@ fn escape_sequences_in_a_page_reach_nothing() {
     }
 }
 
+/// Find's places from the browser: a phrase is found where inline markup
+/// splits it between text nodes, and where the source breaks its line;
+/// not across two paragraphs.
+#[test]
+fn find_text_finds_a_phrase_that_markup_splits() {
+    use noctiluca::__private::engine::{Engine, TabId};
+    let Some(binary) = chrome() else { return };
+    let mut engine = ChromeBackend::start(ChromeOptions::new(100, 40).binary(binary)).unwrap();
+    engine.open(TabId(0), &fixture("find-split.html")).unwrap();
+    let start = Instant::now();
+    let places = loop {
+        let places = engine
+            .find_text(TabId(0), "Hello World")
+            .unwrap_or_default();
+        if places.len() >= 4 || start.elapsed() > Duration::from_secs(10) {
+            break places;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert_eq!(places.len(), 4, "{places:?}");
+    for (rect, text) in &places {
+        assert_eq!(text, "hello world");
+        assert!(rect.width > 0.0 && rect.height > 0.0, "{rect:?}");
+    }
+    // Top to bottom: one in each of the first two paragraphs, two in the
+    // third.
+    assert!(places[0].0.y < places[1].0.y && places[1].0.y < places[2].0.y);
+    assert!(places[3].0.x > places[2].0.x || places[3].0.y > places[2].0.y);
+}
+
 #[test]
 fn the_isolated_world_pings_when_the_page_changes() {
     use noctiluca::__private::engine::{Engine, EngineEvent, TabId};

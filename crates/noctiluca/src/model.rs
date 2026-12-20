@@ -3048,6 +3048,30 @@ impl Walker<'_> {
         self.block(BlockKind::Media(index), i, context);
     }
 
+    /// Whether the block just before indicator `i` says its label: a
+    /// line of text of its own right over it whose words end the label,
+    /// or are all of it (`Progress` over a bar the page names `Run
+    /// progress`). The page shows that line and not the name, so the
+    /// name beside the bar would say it twice.
+    fn headed_by_the_block_before(&self, label: &str, i: usize) -> bool {
+        let Some(block) = self.page.blocks.last() else {
+            return false;
+        };
+        let Some(rect) = self.dom.rect(i) else {
+            return false;
+        };
+        // Right over it: its bottom within two lines of the bar's top.
+        let near = block.rect.bottom() <= rect.y + 1.0 && rect.y - block.rect.bottom() <= 40.0;
+        let text = plain(&block.runs).trim().to_lowercase();
+        let label = label.trim().to_lowercase();
+        near && !text.is_empty()
+            && !text.contains('\n')
+            && (label == text
+                || label
+                    .strip_suffix(&text)
+                    .is_some_and(|rest| rest.ends_with(char::is_whitespace)))
+    }
+
     /// Whether a `<label for>` can name node `i`: a control, a meter or
     /// a progress bar.
     fn labelable(&self, i: usize) -> bool {
@@ -3211,7 +3235,9 @@ impl Walker<'_> {
             (low, high, optimum)
         });
         let before = plain(&self.runs).trim_end().to_lowercase();
-        let label_in_text = !label.is_empty() && before.ends_with(&label.to_lowercase());
+        let label_in_text = !label.is_empty()
+            && (before.ends_with(&label.to_lowercase())
+                || (before.is_empty() && self.headed_by_the_block_before(&label, i)));
         let after_text = !before.is_empty() && !before.ends_with('\n');
         self.flush(context);
         let index = self.page.indicators.len();

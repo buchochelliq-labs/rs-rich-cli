@@ -130,6 +130,7 @@ items = [
     "capture_model",
     "close_tab",
     "events",
+    "find_text",
     "history",
     "image_ready",
     "metrics",
@@ -154,6 +155,7 @@ items = [
     "tab_front",
     "tab_open",
     "tab_switch",
+    "wake_image",
 ]
 reason = "Noctiluca's own binary, tests and fuzz targets use it from a public module; outside SemVer, as the crate docs' Stability section says (#961)."
 
