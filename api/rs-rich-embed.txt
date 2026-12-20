@@ -2,6 +2,7 @@ pub mod rich_embed
 #[non_exhaustive] pub enum rich_embed::DevToolsError
 pub rich_embed::DevToolsError::Crashed
 pub rich_embed::DevToolsError::Gone
+pub rich_embed::DevToolsError::PageClosed
 pub rich_embed::DevToolsError::Protocol
 pub rich_embed::DevToolsError::Protocol::code: i64
 pub rich_embed::DevToolsError::Protocol::message: alloc::string::String
