@@ -7,7 +7,8 @@
      hidden (display: none); the editor types into a textarea of its own
      kept out of sight (in a box with no height, overflow hidden), behind
      its toolbar, and draws what was typed in lines of its own, which are
-     not editable. -->
+     not editable. A spam trap's textarea, off the page, is no editor's
+     input. -->
 <style>
   body { margin: 0; font: 16px sans-serif }
   main { margin-left: 16px; width: 640px }
@@ -32,8 +33,16 @@
       <div class="input"><textarea autocorrect="off" autocapitalize="off" spellcheck="false" tabindex="0"></textarea></div>
       <div class="lines"><div class="line"> </div></div>
     </div>
+    <textarea name="website" style="position: absolute; left: -9999px; opacity: 0"></textarea>
     <button type="submit">Comment</button>
   </form>
   <p>After the form.</p>
 </main>
+<script>
+  // What is typed is drawn in the editor's lines, as CodeMirror draws it.
+  const input = document.querySelector('.input textarea');
+  input.addEventListener('input', () => {
+    document.querySelector('.lines .line').textContent = input.value;
+  });
+</script>
 </html>

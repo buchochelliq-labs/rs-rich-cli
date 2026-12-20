@@ -1845,6 +1845,12 @@ fn find_and_the_address_box_show_the_last_text_selected_so_typing_replaces_it() 
     assert!(!screen(&driver).contains("glowsea"), "{}", screen(&driver));
     driver.press("esc");
     driver.settle();
+    // Esc closes the box at once, its text selected.
+    driver.press("/");
+    wait_for(&mut driver, "│glow");
+    driver.press("esc");
+    settle_for(&mut driver, Duration::from_millis(50));
+    assert!(!screen(&driver).contains("─ Find in page"), "{}", screen(&driver));
     // Enter alone finds the last query again.
     driver.press("/");
     wait_for(&mut driver, "│glow");
