@@ -3,6 +3,12 @@
 # moves on, `r` rejects the next, and `y` writes what was accepted. A
 # second edit shows `y` with nothing accepted: it asks, with going back
 # in focus, instead of refusing the write without a word.
+# A turn has ended when its tab's busy mark is gone: `1 edit the lib …`
+# while it runs, `1 edit the lib` once the agent has answered. The tape
+# waits on that, never on text that is on screen before the turn ends
+# (two `Wait` lines in a row look at every screen since the step before
+# the first, so the second cannot wait for a prompt box that was there
+# when Enter was pressed).
 Set Title "Cornacai · reviewing an edit hunk by hunk"
 Set Size 120x40
 Set TypingDelay 20ms
@@ -35,6 +41,7 @@ Sleep 300ms
 Screenshot partial
 Type "y"
 Wait /1 of 3 hunks/
+Wait /1 edit the lib\s[^…]/
 Sleep 500ms
 Screenshot written
 Type "edit again"
@@ -47,6 +54,7 @@ Sleep 900ms
 Screenshot nothing-accepted
 Type "n"
 Wait /Rejected the write/
+Wait /1 edit the lib\s[^…]/
 Sleep 300ms
 Ctrl+Q
 Wait /❯\s*$/

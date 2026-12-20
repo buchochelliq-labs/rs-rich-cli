@@ -92,6 +92,13 @@ compile is a parse error.
 and any screen shown since the step before it began, so fast output that
 scrolls past is not missed.
 
+Two `Wait`s in a row are a sequence: the second looks at the screen the
+first matched on and those after it, not at what was shown before. So
+`Wait /working/` then `Wait /done/` waits for a `done` that comes with or
+after `working`, and is not answered by a `done` that was on screen when
+the step before them began. A step between them (a `Sleep`, a key) starts
+the next `Wait` from the screen as it is then.
+
 A `Mask` replacement may name the pattern's groups: `$1` or `${1}` by
 number, `$name` or `${name}` by name (a name runs as far as letters, digits
 and `_` go, so write `${1}ms` where a letter follows), and `$$` is a `$`.

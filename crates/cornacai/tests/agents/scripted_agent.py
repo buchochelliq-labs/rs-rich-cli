@@ -287,12 +287,16 @@ def turn_read(sid, cwd):
 
 
 def turn_slow(sid):
+    # One line, then silence until it is cancelled: what is on screen does
+    # not depend on how long the turn has run, so a tape's screenshot of it
+    # is the same every time.
     tool(sid, "s1", "Long computation", "execute")
-    for i in range(400):
+    say(sid, "Working on something that takes a while…")
+    for _ in range(400):
         if sid in cancelled:
             tool_update(sid, "s1", status="failed")
             return "cancelled"
-        say(sid, f"working on step {i}… ", delay=0.05, size=100)
+        time.sleep(0.05)
     return "end_turn"
 
 
