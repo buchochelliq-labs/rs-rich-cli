@@ -12,6 +12,9 @@
      │   action reload  Reload                                                                │    ┃
      │   action tab.next  Next tab                                                            │    ┃
      │   action tab.previous  Previous tab                                                    │    ┃
+     │   action tab.close  Close this tab                                                     │    ┃
+     │   action tab.reopen  Reopen the tab closed last                                        │    ┃
+     │   action tabs  Tabs                                                                    │    ┃
      │   action find  Find in page                                                            │    ┃
      │   action find.next  Next match                                                         │    ┃
      │   action find.previous  Previous match                                                 │    ┃
@@ -19,9 +22,6 @@
      │   action scroll.up  Scroll up                                                          │    ┃
      │   action page.down  Page down                                                          │    ┃
      │   action page.up  Page up                                                              │    ┃
-     │   action top  To the top                                                               │    ┃
-     │   action bottom  To the bottom                                                         │    ┃
-     │   action reader  Reader mode on or off                                                 │    ┃
      │                                                                                        │    ┃
      │ Enter chooses · Esc closes                                                             │    ┃
      ╰────────────────────────────────────────────────────────────────────────────────────────╯    │

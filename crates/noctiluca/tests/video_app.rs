@@ -126,7 +126,7 @@ fn the_header_and_status_bar_say_the_mode_the_address_and_the_media() {
     // The header: the browser's mark and the title as a tab; then the
     // address row: the buttons, the address, and the view and the
     // pictures' protocol as a chip at the right edge.
-    assert!(lines[0].starts_with(" ◐  Video fixture "), "{}", lines[0]);
+    assert!(lines[0].starts_with(" ◐ ▌Video fixture "), "{}", lines[0]);
     assert!(
         lines[1].starts_with(&format!(" ◀ ▶ ↻  {URL} ")),
         "{}",
@@ -234,4 +234,39 @@ fn a_click_on_the_video_plays_and_pauses_it() {
     wait_for(&mut driver, "media PLAYING");
     driver.click(column, row);
     wait_for(&mut driver, "media PAUSED");
+}
+
+#[test]
+fn theatre_mode_ends_when_its_tab_leaves_the_front() {
+    // Theatre mode is of one page's video: another tab coming in front,
+    // the mode ends and the whole viewport is cast again (not the box of
+    // a video that is on another page).
+    let engine = engine();
+    let state = engine.state.clone();
+    let mut driver = app(Box::new(engine), options(View::Pixels)).driver(100, 30);
+    wait(&mut driver, "the video read", |d| {
+        screen(d).contains("media ")
+    });
+    driver.press("F");
+    wait(&mut driver, "theatre mode", |d| {
+        screen(d).contains("theatre") && state.lock().unwrap().screencast_area.is_some()
+    });
+    driver.press("O");
+    wait_for(&mut driver, "Open in a new tab");
+    driver.type_text("https://fixture.example/docs.html");
+    driver.press("enter");
+    wait(&mut driver, "the second tab, out of theatre mode", |d| {
+        let shown = screen(d);
+        shown.contains("pixels | tab 2/2")
+            && !shown.contains("theatre |")
+            && state.lock().unwrap().screencast_area.is_none()
+    });
+    // Back on the first tab, the page shows as a page, not as the video's
+    // box.
+    driver.press("g t");
+    wait(&mut driver, "the first tab, as a page", |d| {
+        let shown = screen(d);
+        shown.contains("pixels | tab 1/2") && !shown.contains("theatre |")
+    });
+    assert!(state.lock().unwrap().screencast_area.is_none());
 }

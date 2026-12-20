@@ -270,6 +270,11 @@ pub struct Config {
     pub(crate) theme: Option<String>,
     /// `[look] stylesheet`: a stylesheet over the theme, as written.
     pub(crate) stylesheet: Option<PathBuf>,
+    /// `[startup] history`: the pages visited are kept (on).
+    pub(crate) history: bool,
+    /// `[startup] restore`: the tabs of the last session come back when
+    /// no address is given (on).
+    pub(crate) restore: bool,
     /// `[agent]`: the control socket and "send to agent".
     pub(crate) agent: Agent,
     /// What was not understood, for the user.
@@ -408,6 +413,8 @@ impl Default for Config {
             transparent: false,
             theme: None,
             stylesheet: None,
+            history: true,
+            restore: true,
             agent: Agent::default(),
             warnings: Vec::new(),
             path: None,
@@ -628,6 +635,17 @@ impl Config {
         self.transparent
     }
 
+    /// `[startup] history`: whether the pages visited are kept.
+    pub fn history(&self) -> bool {
+        self.history
+    }
+
+    /// `[startup] restore`: whether the last session's tabs come back
+    /// when no address is given. Off with the history off.
+    pub fn restore(&self) -> bool {
+        self.restore && self.history
+    }
+
     /// `[media] audio`: whether pages may play sound.
     pub fn audio(&self) -> bool {
         self.audio
@@ -714,6 +732,7 @@ impl Config {
         let mut view_set = false;
         let mut transparent = false;
         let (mut theme, mut stylesheet) = (None, None);
+        let (mut history, mut restore) = (true, true);
         let (mut audio, mut fps, mut images) = (false, 30u32, Images::Auto);
         let mut blocks = rich_art::cells::CellGlyphs::Quadrants;
         let mut bandwidth = None;
@@ -812,6 +831,14 @@ impl Config {
                             match value.as_bool() {
                                 Some(on) => transparent = on,
                                 None => warn("startup.transparent: expected true or false".into()),
+                            }
+                            continue;
+                        }
+                        if key == "history" || key == "restore" {
+                            match value.as_bool() {
+                                Some(on) if key == "history" => history = on,
+                                Some(on) => restore = on,
+                                None => warn(format!("startup.{key}: expected true or false")),
                             }
                             continue;
                         }
@@ -961,6 +988,8 @@ impl Config {
         config.transparent = transparent;
         config.theme = theme;
         config.stylesheet = stylesheet;
+        config.history = history;
+        config.restore = restore;
         config.agent = agent;
         Ok(config)
     }

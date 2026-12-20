@@ -138,6 +138,33 @@ enum Request {
     /// The history of the browser before a restart: the addresses before
     /// the page the new one opens, and those after it.
     Inherit(Vec<String>, Vec<String>),
+    /// Another page (a target of its own) at this address, in front; the
+    /// page that was in front stays, in the background.
+    NewPage(u64, String),
+    /// Bring this background page in front.
+    Activate(u64),
+    /// Close this background page.
+    ClosePage(u64),
+}
+
+/// One of an engine's pages: from [`ChromeEngine::new_page`], or
+/// [`ChromeEngine::page`] for the one in front. An engine starts with one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct PageId(u64);
+
+/// What the engine's thread keeps of a page in the background: its
+/// target and session, and its history as the engine tracks it.
+struct Parked {
+    session: Option<String>,
+    target: Option<String>,
+    history: Vec<i64>,
+    urls: Vec<String>,
+    current: usize,
+    older: Vec<String>,
+    newer: Vec<String>,
+    crossing: Option<String>,
+    reset: u64,
+    crashed: bool,
 }
 
 /// Where a screencast frame was taken: `Page.screencastFrame`'s metadata,
@@ -439,12 +466,19 @@ type Listeners = Arc<ListenerList>;
 /// What a [`DevTools::call`] answers.
 type Answer = Result<Value, DevToolsError>;
 
-/// A command an app sends the page, and where its answer goes.
+/// A command an app sends a page, the page it was made for (the one in
+/// front when [`DevTools::call`] was called), and where its answer goes.
 struct Call {
     method: String,
     params: Value,
+    page: u64,
     answer: Sender<Answer>,
 }
+
+/// The id of the page the engine has in front, as its own thread last
+/// set it: a call is made for that page, and the browser's thread, which
+/// follows a moment behind, sends it there.
+type Front = Arc<AtomicU64>;
 
 /// Why a [`DevTools::call`] failed.
 ///
@@ -478,6 +512,9 @@ pub enum DevToolsError {
     /// The page's renderer crashed: it answers nothing but a navigation
     /// until it is reloaded.
     Crashed,
+    /// The page the call was made for (the one in front when it was
+    /// made) has been closed since.
+    PageClosed,
 }
 
 impl fmt::Display for DevToolsError {
@@ -492,6 +529,7 @@ impl fmt::Display for DevToolsError {
             DevToolsError::Gone => f.write_str("the browser has gone"),
             DevToolsError::TimedOut { method } => write!(f, "{method}: no answer in time"),
             DevToolsError::Crashed => f.write_str("the page crashed"),
+            DevToolsError::PageClosed => f.write_str("the page was closed"),
         }
     }
 }
@@ -506,6 +544,7 @@ impl From<DevToolsError> for io::Error {
             DevToolsError::Gone => ErrorKind::BrokenPipe,
             DevToolsError::TimedOut { .. } => ErrorKind::TimedOut,
             DevToolsError::Crashed => ErrorKind::ConnectionAborted,
+            DevToolsError::PageClosed => ErrorKind::NotFound,
         };
         io::Error::new(kind, error)
     }
@@ -574,6 +613,7 @@ pub(crate) const RESERVED: &[&str] = &[
 pub struct DevTools {
     calls: Calls,
     listeners: Listeners,
+    front: Front,
 }
 
 /// Where the app's calls go: the running browser's session, replaced when
@@ -603,6 +643,7 @@ impl DevTools {
         let call = Call {
             method: method.to_string(),
             params,
+            page: self.front.load(Ordering::SeqCst),
             answer,
         };
         let calls = self
@@ -785,6 +826,14 @@ pub struct ChromeEngine {
     area: Option<ScreencastArea>,
     /// The app accepts DevTools on a port (Windows).
     debugging_port: bool,
+    /// The pages of the running browser, oldest first, the one in front,
+    /// and the next id: ids are never used twice, across restarts too.
+    pages: Vec<u64>,
+    front: u64,
+    next_page: u64,
+    /// The page in front again, where a [`DevTools`] handle and the
+    /// browser's thread read it: each call is made for it.
+    wanted: Front,
     /// Driven from one thread: `Send`, not `Sync`.
     _not_sync: crate::NotSync,
 }
@@ -836,6 +885,10 @@ impl ChromeEngine {
             device_scale: 1.0,
             area: None,
             debugging_port: false,
+            pages: vec![0],
+            front: 0,
+            next_page: 1,
+            wanted: Arc::default(),
             _not_sync: crate::NotSync::default(),
         }
     }
@@ -1280,7 +1333,112 @@ impl ChromeEngine {
         Ok(DevTools {
             calls: Arc::clone(&self.calls),
             listeners: Arc::clone(&self.listeners),
+            front: Arc::clone(&self.wanted),
         })
+    }
+
+    /// The page in front: the one every other method of the engine is
+    /// about (navigation, input, frames, [`devtools`](Self::devtools)).
+    pub fn page(&self) -> PageId {
+        PageId(self.front)
+    }
+
+    /// The engine's pages, oldest first: the one in front and those in
+    /// the background.
+    pub fn pages(&self) -> Vec<PageId> {
+        self.pages.iter().copied().map(PageId).collect()
+    }
+
+    /// Open `url` in another page, which comes in front. The page that
+    /// was in front goes to the background and stays loaded: its
+    /// document, its scroll position, a form's text and what it plays are
+    /// kept, and [`activate_page`](Self::activate_page) brings it back as
+    /// it was. Only the page in front is cast: a background page sends no
+    /// frames, and its events reach no [`DevTools::listen`] listener.
+    ///
+    /// Each page is a Chrome target of its own, with its own renderer:
+    /// the app bounds how many it keeps. Scripts and bindings the app
+    /// added through [`devtools`](Self::devtools) are a page's own, so a
+    /// new page needs them added again. The browser must be running
+    /// (after the first [`open`](WebEngine::open)); a browser that goes
+    /// takes its background pages with it.
+    pub fn new_page(&mut self, url: &str) -> io::Result<PageId> {
+        if self.commands.is_none() || self.ended() {
+            return Err(gone());
+        }
+        let id = self.next_page;
+        self.post(Request::NewPage(id, url.to_string()))?;
+        self.left_front();
+        self.next_page += 1;
+        self.pages.push(id);
+        self.front = id;
+        self.wanted.store(id, Ordering::SeqCst);
+        Ok(PageId(id))
+    }
+
+    /// Bring the background page `page` in front, as it was left. The
+    /// page that was in front goes to the background. Nothing changes
+    /// when `page` is in front already; a page that is not this engine's
+    /// (closed, or of a browser that went) is `NotFound`.
+    pub fn activate_page(&mut self, page: PageId) -> io::Result<()> {
+        if page.0 == self.front {
+            return Ok(());
+        }
+        if !self.pages.contains(&page.0) {
+            return Err(io::Error::new(ErrorKind::NotFound, "no such page"));
+        }
+        self.post(Request::Activate(page.0))?;
+        self.left_front();
+        self.front = page.0;
+        self.wanted.store(page.0, Ordering::SeqCst);
+        Ok(())
+    }
+
+    /// What a browser's thread is set up with when it starts.
+    fn wiring(&self) -> Wiring {
+        Wiring {
+            downloads: self.downloads.clone(),
+            listeners: Arc::clone(&self.listeners),
+            screencast: self.screencast,
+            on_demand: self.on_demand,
+            scale: self.scale,
+            lossless: self.lossless,
+            device_scale: self.device_scale,
+            area: self.area,
+            start_timeout: self.start_timeout,
+            front: self.front,
+            wanted: Arc::clone(&self.wanted),
+        }
+    }
+
+    /// Another page is coming in front: from this call on, what was read
+    /// or cast of the page that was is not the front page's. A capture
+    /// scope taken before it is no longer current, and none is given
+    /// until the new front page's viewport is applied.
+    fn left_front(&mut self) {
+        let mut state = lock(&self.shared);
+        state.revision = state.revision.wrapping_add(1);
+        state.applied_viewport = None;
+        state.frame = None;
+        state.raw = None;
+    }
+
+    /// Close the background page `page`: its target ends. The page in
+    /// front cannot be closed (`InvalidInput`): bring another in front
+    /// first. A page that is not this engine's is `NotFound`.
+    pub fn close_page(&mut self, page: PageId) -> io::Result<()> {
+        if page.0 == self.front {
+            return Err(io::Error::new(
+                ErrorKind::InvalidInput,
+                "the page in front cannot be closed: activate another first",
+            ));
+        }
+        let Some(at) = self.pages.iter().position(|p| *p == page.0) else {
+            return Err(io::Error::new(ErrorKind::NotFound, "no such page"));
+        };
+        self.post(Request::ClosePage(page.0))?;
+        self.pages.remove(at);
+        Ok(())
     }
 
     /// Whether the browser this engine started has gone: its process
@@ -1445,21 +1603,14 @@ impl ChromeEngine {
         };
         let (sender, receiver) = mpsc::channel();
         self.commands = Some(sender);
+        // A browser that starts has one page, the one in front: the pages
+        // of a browser that went are gone with it.
+        self.pages = vec![self.front];
         let (calls, called) = mpsc::channel();
         *self.calls.lock().unwrap_or_else(PoisonError::into_inner) = Some(calls);
         let shared = Arc::clone(&self.shared);
         let cell = self.cell;
-        let wiring = Wiring {
-            downloads: self.downloads.clone(),
-            listeners: Arc::clone(&self.listeners),
-            screencast: self.screencast,
-            on_demand: self.on_demand,
-            scale: self.scale,
-            lossless: self.lossless,
-            device_scale: self.device_scale,
-            area: self.area,
-            start_timeout: self.start_timeout,
-        };
+        let wiring = self.wiring();
         thread::spawn(move || {
             if let Err(error) = run(connect, stderr, receiver, called, &shared, cell, wiring) {
                 thread_ended(&shared, generation, &error.to_string());
@@ -2212,6 +2363,10 @@ enum Transport {
         /// The browser's last line on standard error, once it ends.
         stderr: Receiver<String>,
     },
+    /// A test's: what was sent, kept to be looked at; nothing comes back
+    /// but what the test gives [`Session::message`] itself.
+    #[cfg(test)]
+    Script(Vec<String>),
 }
 
 impl Transport {
@@ -2270,6 +2425,11 @@ impl Transport {
                 io::Write::write_all(write, &bytes)?;
                 io::Write::flush(write)
             }
+            #[cfg(test)]
+            Transport::Script(sent) => {
+                sent.push(text.to_string());
+                Ok(())
+            }
         }
     }
 
@@ -2302,6 +2462,8 @@ impl Transport {
                     }))
                 }
             },
+            #[cfg(test)]
+            Transport::Script(_) => Ok(None),
         }
     }
 }
@@ -2404,6 +2566,18 @@ struct Session {
     /// the wrong place, so it is dropped.
     restarts: u64,
     restarting: Option<u64>,
+    /// The pages in the background, by id: each keeps its target, so its
+    /// document, its scroll position and what it plays stay as they are.
+    parked: Vec<(u64, Parked)>,
+    /// The id of the page in front.
+    front: u64,
+    /// The page the engine has in front, as its own thread last set it:
+    /// ahead of [`front`](Self::front) while a change of page waits in
+    /// the requests.
+    wanted: Front,
+    /// The highest page id this browser has had in front: a call for a
+    /// higher one is for a page still to come.
+    newest: u64,
 }
 
 /// What the engine's thread is set up with besides its channels.
@@ -2417,6 +2591,11 @@ struct Wiring {
     device_scale: f64,
     area: Option<ScreencastArea>,
     start_timeout: Duration,
+    /// The id of the page the browser starts with: the engine's page in
+    /// front, which keeps its id across a restart.
+    front: u64,
+    /// The page the engine has in front, as its own thread last set it.
+    wanted: Front,
 }
 
 /// The `Browser.setDownloadBehavior` parameters for `downloads`.
@@ -2432,6 +2611,44 @@ pub(crate) fn download_behavior(downloads: &Downloads) -> Value {
 }
 
 impl Session {
+    /// The session of a browser that just started: no page yet, and the
+    /// page it will open numbered as the engine numbers its front one.
+    fn new(transport: Transport, cell: (u32, u32), wiring: &Wiring) -> Session {
+        Session {
+            transport,
+            next: 0,
+            pending: Vec::new(),
+            session: None,
+            target: None,
+            history: Vec::new(),
+            urls: Vec::new(),
+            current: 0,
+            older: Vec::new(),
+            newer: Vec::new(),
+            crossing: None,
+            reset: 0,
+            crashed: false,
+            size: (80, 24),
+            viewport_revision: 0,
+            cell,
+            waiting: Vec::new(),
+            calls: Vec::new(),
+            listeners: Arc::clone(&wiring.listeners),
+            screencast: wiring.screencast,
+            on_demand: wiring.on_demand,
+            scale: wiring.scale,
+            lossless: wiring.lossless,
+            device_scale: wiring.device_scale,
+            area: wiring.area,
+            restarts: 0,
+            restarting: None,
+            parked: Vec::new(),
+            front: wiring.front,
+            wanted: Arc::clone(&wiring.wanted),
+            newest: wiring.front,
+        }
+    }
+
     fn send(&mut self, method: &str, params: Value, kind: Pending, page: bool) -> io::Result<()> {
         self.next += 1;
         let session = if page { self.session.clone() } else { None };
@@ -2444,10 +2661,46 @@ impl Session {
         self.send(method, params, Pending::Other, true)
     }
 
-    /// Send an app's call to the page, or keep it until there is one. A
-    /// crashed page answers nothing but a navigation, so anything else
-    /// fails at once.
+    /// Send an app's call to the page it was made for, or keep it until
+    /// that page is there. The engine's thread changes the page in front
+    /// before this thread hears of it, so a call can be for a page that
+    /// is not in front here yet: one in the background gets it on its own
+    /// session, one still to come gets it once it is attached, and one
+    /// closed since refuses it. It never goes to whatever page happens to
+    /// be in front. A crashed page answers nothing but a navigation, so
+    /// anything else fails at once.
     fn call(&mut self, call: Call) -> io::Result<()> {
+        if call.page != self.front {
+            let parked = self.parked.iter().find(|(id, _)| *id == call.page);
+            return match parked {
+                Some((_, page)) if page.crashed && !NAVIGATIONS.contains(&call.method.as_str()) => {
+                    let _ = call.answer.send(Err(DevToolsError::Crashed));
+                    Ok(())
+                }
+                Some((_, page)) => match page.session.clone() {
+                    Some(session) => {
+                        self.next += 1;
+                        let text = command(self.next, &call.method, call.params, Some(&session));
+                        self.pending.push((self.next, Pending::Call(call.answer)));
+                        self.transport.send(&text)
+                    }
+                    None => {
+                        let _ = call.answer.send(Err(DevToolsError::PageClosed));
+                        Ok(())
+                    }
+                },
+                // A page this browser has not had yet: its request is
+                // still on its way here.
+                None if call.page > self.newest => {
+                    self.calls.push(call);
+                    Ok(())
+                }
+                None => {
+                    let _ = call.answer.send(Err(DevToolsError::PageClosed));
+                    Ok(())
+                }
+            };
+        }
         if self.session.is_none() {
             self.calls.push(call);
             return Ok(());
@@ -2541,6 +2794,126 @@ impl Session {
         )
     }
 
+    /// The page in front goes to the background: its screencast stops
+    /// (frames are the front page's only), and answers still on their way
+    /// to it no longer set the engine's state.
+    fn park(&mut self, shared: &Mutex<Shared>) -> io::Result<()> {
+        if self.session.is_some() {
+            self.page("Page.stopScreencast", json!({}))?;
+        }
+        for (_, pending) in &mut self.pending {
+            if matches!(
+                pending,
+                Pending::History | Pending::Viewport(_) | Pending::Restarted(_)
+            ) {
+                *pending = Pending::Other;
+            }
+        }
+        if let Some(restart) = self.restarting.take() {
+            let mut state = lock(shared);
+            state.restarts_answered = state.restarts_answered.max(restart);
+        }
+        let parked = Parked {
+            session: self.session.take(),
+            target: self.target.take(),
+            history: std::mem::take(&mut self.history),
+            urls: std::mem::take(&mut self.urls),
+            current: std::mem::take(&mut self.current),
+            older: std::mem::take(&mut self.older),
+            newer: std::mem::take(&mut self.newer),
+            crossing: self.crossing.take(),
+            reset: self.reset,
+            crashed: std::mem::take(&mut self.crashed),
+        };
+        self.parked.push((self.front, parked));
+        // What is drawn and known is the old page's: none of it is the
+        // new front's.
+        // (The engine moved the revision on when it asked for the change,
+        // so a reading begun since is the new front's.)
+        let mut state = lock(shared);
+        state.frame = None;
+        state.raw = None;
+        state.applied_viewport = None;
+        state.state = PageState::default();
+        Ok(())
+    }
+
+    /// A request of the engine's: one about its pages, or one for the
+    /// page in front.
+    fn route(&mut self, command: Request, shared: &Mutex<Shared>) -> io::Result<()> {
+        if self.session.is_none() {
+            self.waiting.push(command);
+            return Ok(());
+        }
+        match command {
+            Request::NewPage(id, url) => {
+                self.park(shared)?;
+                self.front = id;
+                self.newest = self.newest.max(id);
+                lock(shared).state.loading = true;
+                self.send(
+                    "Target.createTarget",
+                    json!({"url": url}),
+                    Pending::CreateTarget,
+                    false,
+                )
+            }
+            Request::Activate(id) => {
+                let Some(at) = self.parked.iter().position(|(page, _)| *page == id) else {
+                    return Ok(());
+                };
+                self.park(shared)?;
+                let (_, page) = self.parked.remove(at);
+                self.front = id;
+                self.session = page.session;
+                self.target = page.target;
+                self.history = page.history;
+                self.urls = page.urls;
+                self.current = page.current;
+                self.older = page.older;
+                self.newer = page.newer;
+                self.crossing = page.crossing;
+                self.reset = page.reset;
+                self.crashed = page.crashed;
+                {
+                    let mut state = lock(shared);
+                    state.state.url = self.urls.get(self.current).cloned().unwrap_or_default();
+                    state.state.crashed = self.crashed;
+                }
+                if let Some(target) = self.target.clone() {
+                    self.send(
+                        "Target.activateTarget",
+                        json!({"targetId": target}),
+                        Pending::Other,
+                        false,
+                    )?;
+                }
+                // Its viewport as the pane is now, its frames again, and
+                // its history as Chrome has it.
+                self.screencast()?;
+                self.history()?;
+                notify(shared);
+                Ok(())
+            }
+            Request::ClosePage(id) => {
+                let Some(at) = self.parked.iter().position(|(page, _)| *page == id) else {
+                    return Ok(());
+                };
+                let (_, page) = self.parked.remove(at);
+                match page.target {
+                    Some(target) => self.send(
+                        "Target.closeTarget",
+                        json!({"targetId": target}),
+                        Pending::Other,
+                        false,
+                    ),
+                    None => Ok(()),
+                }
+            }
+            command => self.apply(command),
+        }
+    }
+
     fn apply(&mut self, command: Request) -> io::Result<()> {
         if self.session.is_none() {
             self.waiting.push(command);
@@ -2595,6 +2968,8 @@ impl Session {
                 self.cross(url, from)
             }
             Request::Back | Request::Forward => Ok(()),
+            // (The pages' own requests are [`route`](Self::route)'s.)
+            Request::NewPage(..) | Request::Activate(_) | Request::ClosePage(_) => Ok(()),
             Request::Inherit(older, newer) => {
                 self.older = older;
                 self.newer = newer;
@@ -2700,7 +3075,7 @@ impl Session {
                     self.page("Inspector.enable", json!({}))?;
                     self.screencast()?;
                     for command in std::mem::take(&mut self.waiting) {
-                        self.apply(command)?;
+                        self.route(command, shared)?;
                     }
                     for call in std::mem::take(&mut self.calls) {
                         self.call(call)?;
@@ -2762,8 +3137,14 @@ impl Session {
                     notify(shared);
                 }
                 Pending::Viewport(revision) => {
+                    // Not while the engine has asked for another page in
+                    // front and this thread has not taken the change yet:
+                    // the answer is the page left's, and a reading begun
+                    // on it would pass for the new page's.
                     let mut state = lock(shared);
-                    if state.viewport_revision == revision {
+                    if state.viewport_revision == revision
+                        && self.wanted.load(Ordering::SeqCst) == self.front
+                    {
                         state.applied_viewport = Some(revision);
                     }
                 }
@@ -2799,6 +3180,25 @@ impl Session {
             if !page {
                 return Ok(());
             }
+        }
+        // The engine has asked for another page in front and this thread
+        // has not taken the change yet: the engine has already put away
+        // what it knew of this page, so its frames and what it says of
+        // its address and loading are not kept (they would be read as the
+        // new front page's), and its events reach no listener, as a
+        // background page's do not. That it crashed or went is still
+        // heard: it stays true of the page when it comes back.
+        if message.get("sessionId").is_some()
+            && self.wanted.load(Ordering::SeqCst) != self.front
+            && !matches!(
+                method,
+                "Inspector.targetCrashed" | "Inspector.detached" | "Target.detachedFromTarget"
+            )
+        {
+            if let ("Page.screencastFrame", Some(ack)) = (method, params["sessionId"].as_i64()) {
+                self.page("Page.screencastFrameAck", json!({"sessionId": ack}))?;
+            }
+            return Ok(());
         }
         // Retire the previous document's buffers before a listener can publish
         // the new document. A pending raw frame owns at most one outstanding ACK.
@@ -3012,35 +3412,7 @@ fn run(
         #[cfg(unix)]
         Connect::Pipe(write, read) => Transport::pipe(write, read, stderr),
     };
-    let mut session = Session {
-        transport,
-        next: 0,
-        pending: Vec::new(),
-        session: None,
-        target: None,
-        history: Vec::new(),
-        urls: Vec::new(),
-        current: 0,
-        older: Vec::new(),
-        newer: Vec::new(),
-        crossing: None,
-        reset: 0,
-        crashed: false,
-        size: (80, 24),
-        viewport_revision: 0,
-        cell,
-        waiting: Vec::new(),
-        calls: Vec::new(),
-        listeners: wiring.listeners,
-        screencast: wiring.screencast,
-        on_demand: wiring.on_demand,
-        scale: wiring.scale,
-        lossless: wiring.lossless,
-        device_scale: wiring.device_scale,
-        area: wiring.area,
-        restarts: 0,
-        restarting: None,
-    };
+    let mut session = Session::new(transport, cell, &wiring);
     session.send(
         "Browser.setDownloadBehavior",
         download_behavior(&wiring.downloads),
@@ -3061,7 +3433,7 @@ fn run(
     loop {
         loop {
             match commands.try_recv() {
-                Ok(command) => session.apply(command)?,
+                Ok(command) => session.route(command, shared)?,
                 Err(mpsc::TryRecvError::Empty) => break,
                 // The engine went: close the browser.
                 Err(mpsc::TryRecvError::Disconnected) => {
@@ -3215,6 +3587,7 @@ mod tests {
         let devtools = DevTools {
             calls: Arc::default(),
             listeners: Arc::default(),
+            front: Arc::default(),
         };
         for method in RESERVED {
             assert_eq!(
@@ -3244,6 +3617,7 @@ mod tests {
         let devtools = DevTools {
             calls: Arc::default(),
             listeners: Arc::default(),
+            front: Arc::default(),
         };
         let events = devtools.listen(&["Page.loadEventFired"]);
         for _ in 0..LISTEN_CAPACITY + 10 {
@@ -3573,6 +3947,227 @@ mod tests {
         );
     }
 
+    /// A session over a scripted transport, its first page (id 0)
+    /// attached as `S0`, with the engine's shared state and the page the
+    /// engine's own thread has in front.
+    fn scripted() -> (Session, Arc<Mutex<Shared>>, Front) {
+        let engine = ChromeEngine::new();
+        let wanted: Front = Arc::default();
+        let wiring = Wiring {
+            wanted: Arc::clone(&wanted),
+            ..engine.wiring()
+        };
+        let mut session = Session::new(Transport::Script(Vec::new()), (8, 18), &wiring);
+        session
+            .send(
+                "Target.createTarget",
+                json!({}),
+                Pending::CreateTarget,
+                false,
+            )
+            .unwrap();
+        let shared = Arc::clone(&engine.shared);
+        attach(&mut session, &shared, 0);
+        (session, shared, wanted)
+    }
+
+    /// Answer the scripted session's waiting `Target.createTarget` and the
+    /// attach that follows it: the page in front is attached as `S<n>`.
+    fn attach(session: &mut Session, shared: &Mutex<Shared>, n: u64) {
+        let answer = |session: &mut Session, kind: fn(&Pending) -> bool, result: Value| {
+            let id = session
+                .pending
+                .iter()
+                .find(|(_, p)| kind(p))
+                .map(|(id, _)| *id)
+                .expect("the request is waiting");
+            session
+                .message(&json!({"id": id, "result": result}).to_string(), shared)
+                .unwrap();
+        };
+        answer(
+            session,
+            |p| matches!(p, Pending::CreateTarget),
+            json!({"targetId": format!("T{n}")}),
+        );
+        answer(
+            session,
+            |p| matches!(p, Pending::Attach),
+            json!({"sessionId": format!("S{n}")}),
+        );
+    }
+
+    /// What the scripted session sent last: its method and its session.
+    fn last_sent(session: &Session) -> (String, String) {
+        let Transport::Script(sent) = &session.transport else {
+            panic!("a scripted session");
+        };
+        let message: Value = serde_json::from_str(sent.last().expect("something sent")).unwrap();
+        let text = |key: &str| message[key].as_str().unwrap_or_default().to_string();
+        (text("method"), text("sessionId"))
+    }
+
+    /// An app's call made for `page`, and where its answer comes.
+    fn call_for(page: u64, method: &str) -> (Call, Receiver<Answer>) {
+        let (answer, wait) = mpsc::channel();
+        let call = Call {
+            method: method.to_string(),
+            params: json!({}),
+            page,
+            answer,
+        };
+        (call, wait)
+    }
+
+    #[test]
+    fn a_call_goes_to_the_page_it_was_made_for_whichever_is_in_front_here() {
+        // The engine's thread changes the page in front and makes a call
+        // for it; this thread can see the call before the change. The
+        // call still goes to the page it was made for.
+        let (mut session, shared, _wanted) = scripted();
+        session
+            .route(Request::NewPage(1, "about:blank".into()), &shared)
+            .unwrap();
+        attach(&mut session, &shared, 1);
+        assert_eq!(session.front, 1);
+        // Made for page 0 (the engine has asked for it in front again;
+        // the request is not here yet): page 0's session, not the front's.
+        let (call, _wait) = call_for(0, "DOMSnapshot.captureSnapshot");
+        session.call(call).unwrap();
+        assert_eq!(
+            last_sent(&session),
+            ("DOMSnapshot.captureSnapshot".into(), "S0".into())
+        );
+        // Made for the page in front: its own.
+        let (call, _wait) = call_for(1, "Accessibility.getFullAXTree");
+        session.call(call).unwrap();
+        assert_eq!(
+            last_sent(&session),
+            ("Accessibility.getFullAXTree".into(), "S1".into())
+        );
+        // Made for a page whose request is still on its way here: held,
+        // then sent to that page once it is attached.
+        let (call, wait) = call_for(2, "Runtime.evaluate");
+        session.call(call).unwrap();
+        assert_ne!(last_sent(&session).0, "Runtime.evaluate");
+        session
+            .route(Request::NewPage(2, "about:blank".into()), &shared)
+            .unwrap();
+        assert_ne!(last_sent(&session).0, "Runtime.evaluate");
+        attach(&mut session, &shared, 2);
+        assert_eq!(
+            last_sent(&session),
+            ("Runtime.evaluate".into(), "S2".into())
+        );
+        assert!(wait.try_recv().is_err(), "not answered yet");
+        // Made for a page closed since: refused, sent nowhere.
+        session.route(Request::ClosePage(0), &shared).unwrap();
+        let (call, wait) = call_for(0, "DOM.focus");
+        session.call(call).unwrap();
+        assert_eq!(wait.try_recv().unwrap(), Err(DevToolsError::PageClosed));
+        assert_ne!(last_sent(&session).0, "DOM.focus");
+    }
+
+    #[test]
+    fn a_viewport_answer_of_the_page_left_is_not_the_new_fronts() {
+        // The engine has asked for another page in front and cleared the
+        // applied viewport; the page left then answers a viewport change
+        // it was sent before. That answer must not make the viewport
+        // read as applied: a reading begun on it would be taken for the
+        // page that is coming.
+        let (mut session, shared, wanted) = scripted();
+        let viewport = |session: &Session| {
+            session
+                .pending
+                .iter()
+                .find(|(_, p)| matches!(p, Pending::Viewport(_)))
+                .map(|(id, _)| *id)
+                .expect("a viewport change is waiting")
+        };
+        let revision = lock(&shared).viewport_revision;
+        let id = viewport(&session);
+        // The engine's thread: another page is wanted in front.
+        wanted.store(1, Ordering::SeqCst);
+        lock(&shared).applied_viewport = None;
+        session
+            .message(&json!({"id": id, "result": {}}).to_string(), &shared)
+            .unwrap();
+        assert_eq!(lock(&shared).applied_viewport, None);
+        // The change taken here, the new front's own answer applies it.
+        session
+            .route(Request::NewPage(1, "about:blank".into()), &shared)
+            .unwrap();
+        attach(&mut session, &shared, 1);
+        let id = viewport(&session);
+        session
+            .message(&json!({"id": id, "result": {}}).to_string(), &shared)
+            .unwrap();
+        assert_eq!(lock(&shared).applied_viewport, Some(revision));
+    }
+
+    #[test]
+    fn what_the_page_left_says_before_it_is_parked_is_not_the_new_fronts() {
+        // The engine has asked for another page in front, and put away
+        // the frame and the state it had. Until this thread takes the
+        // change, the page left still sends a frame and a navigation:
+        // neither is kept, and no listener hears them. The same two, with
+        // no change of page asked for, are kept and heard.
+        for leaving in [true, false] {
+            let (mut session, shared, wanted) = scripted();
+            session.on_demand = true;
+            let heard = {
+                let (send, heard) = mpsc::sync_channel(8);
+                session
+                    .listeners
+                    .listeners
+                    .lock()
+                    .unwrap()
+                    .push((vec!["Page.frameNavigated".into()], send));
+                heard
+            };
+            if leaving {
+                wanted.store(1, Ordering::SeqCst);
+            }
+            let meta = json!({"deviceWidth": 640, "deviceHeight": 432, "pageScaleFactor": 1,
+                              "offsetTop": 0, "scrollOffsetX": 0, "scrollOffsetY": 0});
+            {
+                let mut state = lock(&shared);
+                state.raw = None;
+                state.expected_viewport = None;
+                state.state.url = String::new();
+            }
+            session
+                .message(
+                    &json!({"sessionId": "S0", "method": "Page.frameNavigated",
+                            "params": {"frame": {"id": "main", "url": "https://left.test/"}}})
+                    .to_string(),
+                    &shared,
+                )
+                .unwrap();
+            session
+                .message(
+                    &json!({"sessionId": "S0", "method": "Page.screencastFrame",
+                            "params": {"data": encode(&jpeg(1, 1, [255, 0, 0])),
+                                       "sessionId": 7, "metadata": meta}})
+                    .to_string(),
+                    &shared,
+                )
+                .unwrap();
+            let state = lock(&shared);
+            assert_eq!(state.raw.is_none(), leaving, "the frame");
+            assert_eq!(heard.try_recv().is_err(), leaving, "the listener");
+            // The frame is acknowledged either way: Chrome sends no more
+            // until it is.
+            let Transport::Script(sent) = &session.transport else {
+                unreachable!()
+            };
+            assert!(
+                sent.iter().any(|m| m.contains("Page.screencastFrameAck")),
+                "{sent:#?}"
+            );
+        }
+    }
+
     #[cfg(unix)]
     fn pending_session() -> (ChromeEngine, Session, io::PipeReader, Receiver<Request>) {
         let (read, write) = io::pipe().unwrap();
@@ -3611,6 +4206,10 @@ mod tests {
             area: None,
             restarts: 0,
             restarting: None,
+            parked: Vec::new(),
+            front: 0,
+            wanted: Arc::clone(&engine.wanted),
+            newest: 0,
         };
         session.screencast().unwrap();
         session
@@ -4460,6 +5059,7 @@ mod tests {
         let devtools = DevTools {
             calls: Arc::default(),
             listeners: Arc::clone(&listeners),
+            front: Arc::default(),
         };
         let pings = devtools.listen(&["Runtime.bindingCalled"]);
         let gone = devtools.listen(&["Runtime.bindingCalled"]);
@@ -4628,6 +5228,7 @@ mod tests {
             .call(Call {
                 method: method.into(),
                 params: json!({}),
+                page: session.front,
                 answer,
             })
             .unwrap();
@@ -4669,6 +5270,193 @@ mod tests {
         wire.split('\0')
             .filter_map(|m| serde_json::from_str(m).ok())
             .collect()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_page_in_the_background_keeps_its_target_and_only_the_front_one_is_cast() {
+        let (mut engine, mut session, output, requests) = pending_session();
+        let shared = Arc::clone(&engine.shared);
+        let shared = &*shared;
+        assert_eq!(engine.pages(), vec![engine.page()]);
+        let first = engine.page();
+        // The first page is somewhere, and scrolled events are its own.
+        let listened = engine.devtools().unwrap().listen(&["Page.loadEventFired"]);
+        session.history().unwrap();
+        let history = |session: &mut Session, id: u64, url: &str| {
+            let answer = json!({"id": id, "result": {"currentIndex": 0,
+                "entries": [{"id": 1, "url": url, "title": "T"}]}});
+            session.message(&answer.to_string(), shared).unwrap();
+        };
+        let asked = session.next;
+        history(&mut session, asked, "https://one.test/");
+        assert_eq!(lock(shared).state.url, "https://one.test/");
+        // Another page, in front: a target of its own. The first one's
+        // screencast stops; its target is not closed.
+        let second = engine.new_page("https://two.test/").unwrap();
+        assert_ne!(first, second);
+        assert_eq!(
+            (engine.page(), engine.pages()),
+            (second, vec![first, second])
+        );
+        session.route(requests.try_recv().unwrap(), shared).unwrap();
+        assert!(session.session.is_none(), "waiting for the new target");
+        assert_eq!(
+            lock(shared).state.url,
+            "",
+            "the old page's address is not the new one's"
+        );
+        let create = session.next;
+        session
+            .message(
+                &json!({"id": create, "result": {"targetId": "second"}}).to_string(),
+                shared,
+            )
+            .unwrap();
+        let attach = session.next;
+        session
+            .message(
+                &json!({"id": attach, "result": {"sessionId": "theirs"}}).to_string(),
+                shared,
+            )
+            .unwrap();
+        assert_eq!(session.session.as_deref(), Some("theirs"));
+        // The background page's events reach no listener and move no state.
+        session
+            .message(
+                &json!({"sessionId": "ours", "method": "Page.loadEventFired", "params": {}})
+                    .to_string(),
+                shared,
+            )
+            .unwrap();
+        assert!(listened.try_recv().is_err());
+        session
+            .message(
+                &json!({"sessionId": "theirs", "method": "Page.loadEventFired", "params": {}})
+                    .to_string(),
+                shared,
+            )
+            .unwrap();
+        assert!(listened.try_recv().is_ok());
+        // The front page cannot be closed; an unknown one is not found.
+        assert_eq!(
+            engine.close_page(second).unwrap_err().kind(),
+            ErrorKind::InvalidInput
+        );
+        assert_eq!(
+            engine.activate_page(PageId(99)).unwrap_err().kind(),
+            ErrorKind::NotFound
+        );
+        // A reading begun before a change of page is not the new front
+        // page's, from the moment the change is asked for: its scope is
+        // no longer current, and none is given until the page that comes
+        // in front has its viewport applied. (Else a reading that began
+        // just before the engine's thread took the request would be
+        // dropped as stale, and a page that sits still never read again.)
+        {
+            let mut state = lock(shared);
+            state.applied_viewport = Some(state.viewport_revision);
+        }
+        let before = engine.screencast_scope().expect("a scope");
+        assert!(engine.screencast_scope_is_current(&before));
+        // Back to the first: activated, cast again, its history asked for.
+        engine.activate_page(first).unwrap();
+        assert!(!engine.screencast_scope_is_current(&before));
+        assert!(engine.screencast_scope().is_none());
+        session.route(requests.try_recv().unwrap(), shared).unwrap();
+        assert_eq!(session.session.as_deref(), Some("ours"));
+        assert_eq!(lock(shared).state.url, "https://one.test/");
+        // The second, now in the background, is closed.
+        engine.close_page(second).unwrap();
+        assert_eq!(engine.pages(), vec![first]);
+        session.route(requests.try_recv().unwrap(), shared).unwrap();
+        let wire = sent(session, output);
+        let of = |method: &str| -> Vec<&Value> {
+            wire.iter().filter(|m| m["method"] == method).collect()
+        };
+        assert_eq!(of("Target.createTarget").len(), 1);
+        assert_eq!(
+            of("Target.createTarget")[0]["params"]["url"],
+            "https://two.test/"
+        );
+        assert_eq!(of("Target.activateTarget")[0]["params"]["targetId"], "main");
+        let closed = of("Target.closeTarget");
+        assert_eq!(closed.len(), 1);
+        assert_eq!(closed[0]["params"]["targetId"], "second");
+        // Each page's screencast was stopped as it left the front, in its
+        // own session, and started in the session that came in front.
+        let stops: Vec<&str> = of("Page.stopScreencast")
+            .iter()
+            .filter_map(|m| m["sessionId"].as_str())
+            .collect();
+        assert!(
+            stops.contains(&"ours") && stops.contains(&"theirs"),
+            "{stops:?}"
+        );
+        let last_start = of("Page.startScreencast").last().unwrap()["sessionId"].clone();
+        assert_eq!(last_start, "ours");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_browser_started_again_numbers_its_page_as_the_engine_does() {
+        // The engine's front page keeps its id across a restart: the new
+        // browser's thread must know its one page by that id, or a page
+        // opened after it would park it under another, and coming back to
+        // it would find nothing.
+        let (mut engine, session, _output, requests) = pending_session();
+        drop(session);
+        let second = engine.new_page("https://two.test/").unwrap();
+        let _ = requests.try_recv();
+        assert_eq!(engine.page(), second);
+        // The browser goes and another starts: its session, as `run`
+        // makes it.
+        let (read, write) = io::pipe().unwrap();
+        let transport = Transport::Pipe {
+            write,
+            read: mpsc::channel().1,
+            stderr: mpsc::channel().1,
+        };
+        let mut session = Session::new(transport, engine.cell, &engine.wiring());
+        assert_eq!(PageId(session.front), second);
+        // A browser that starts has that one page.
+        engine.pages = vec![engine.front];
+        session.session = Some("new".into());
+        session.target = Some("new-target".into());
+        let shared = Arc::clone(&engine.shared);
+        // A third page, then back to the one kept: found, and activated.
+        let third = engine.new_page("https://three.test/").unwrap();
+        session
+            .route(requests.try_recv().unwrap(), &shared)
+            .unwrap();
+        let create = session.next;
+        session
+            .message(
+                &json!({"id": create, "result": {"targetId": "third"}}).to_string(),
+                &shared,
+            )
+            .unwrap();
+        let attach = session.next;
+        session
+            .message(
+                &json!({"id": attach, "result": {"sessionId": "third-session"}}).to_string(),
+                &shared,
+            )
+            .unwrap();
+        assert_eq!(engine.pages(), vec![second, third]);
+        engine.activate_page(second).unwrap();
+        session
+            .route(requests.try_recv().unwrap(), &shared)
+            .unwrap();
+        assert_eq!(session.session.as_deref(), Some("new"));
+        assert_eq!(PageId(session.front), second);
+        let wire = sent(session, read);
+        let activated: Vec<&Value> = wire
+            .iter()
+            .filter(|m| m["method"] == "Target.activateTarget")
+            .collect();
+        assert_eq!(activated.len(), 1);
+        assert_eq!(activated[0]["params"]["targetId"], "new-target");
     }
 
     #[cfg(unix)]

@@ -323,6 +323,17 @@ fn browse(args: Args) -> std::io::Result<()> {
     config.transparent |= args.transparent;
     config.adapt = crate::args::adapt_of(&args, config.adapt)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
+    // The history and the session's tabs, unless the config turns them
+    // off: then nothing is read and nothing is written.
+    let history = match crate::history::default_path() {
+        Some(path) if config.history() => crate::history::History::load(&path),
+        _ => crate::history::History::default(),
+    };
+    let tabs = match crate::history::session_path() {
+        Some(path) if config.restore() => crate::history::Tabs::load(&path),
+        Some(path) if config.history() => crate::history::Tabs::fresh(&path),
+        _ => crate::history::Tabs::default(),
+    };
     let marks = bookmarks::default_path()
         .map(|p| Bookmarks::load(&p))
         .transpose()
@@ -386,6 +397,8 @@ fn browse(args: Args) -> std::io::Result<()> {
     let mut options = crate::app::Options::default()
         .config(config)
         .bookmarks(marks)
+        .history(history)
+        .tabs(tabs)
         .tunnel(tunnel)
         .control(control);
     if let Some(url) = url {

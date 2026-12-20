@@ -240,6 +240,9 @@ keys with a space (`g g`) is a sequence: press one, then the other.
 | `reload` | Reload | `R` | `ctrl+r`, `f5` |
 | `tab.next` | Next tab | `g t` | `ctrl+pagedown` |
 | `tab.previous` | Previous tab | `g T` | `ctrl+pageup` |
+| `tab.close` | Close this tab | `g x` | `ctrl+w` |
+| `tab.reopen` | Reopen the tab closed last | `g u` | `alt+u` |
+| `tabs` | Tabs | `g l` | `alt+t` |
 | `find` | Find in page | `/` | `ctrl+f` |
 | `find.next` | Next match | `n` | `f3` |
 | `find.previous` | Previous match | `N` | `shift+f3` |
@@ -266,6 +269,7 @@ keys with a space (`g g`) is a sequence: press one, then the other.
 | `media.freeze` | Freeze or resume moving pictures | `f4` | `f4` |
 | `bookmark` | Bookmark this page | `m` | `ctrl+d` |
 | `bookmarks` | Bookmarks | `M` | `ctrl+b` |
+| `history` | History: search the pages visited | `g h` | `ctrl+y` |
 | `site.bind` | Bind a key on this site… | `ctrl+k` | `ctrl+k` |
 | `site.keys` | Site shortcuts… | `K` | `ctrl+shift+k` |
 | `agent.send` | Send an element to the agent: pick it with a hint | `ctrl+g` | `ctrl+g` |
@@ -273,6 +277,6 @@ keys with a space (`g g`) is a sequence: press one, then the other.
 | `about` | About: the version, the adaptations and which are on, and the codecs (`about:noctiluca`) | `?` | `alt+i` |
 | `quit` | Quit | `q` | `ctrl+q` |
 
-The tab actions are listed, and say "One tab for now" when you run them.
-Inside a list (bookmarks, site keys, the bind picker), `↑` and `↓` (or
-`k` and `j`) move, Enter chooses and Esc closes.
+Inside a list (bookmarks, tabs, site keys, the bind picker), `↑` and `↓`
+(or `k` and `j`) move, Enter chooses and Esc closes. The history's list
+is searched as you type, so there only the arrows move.

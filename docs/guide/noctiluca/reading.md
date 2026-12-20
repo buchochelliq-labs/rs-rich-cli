@@ -248,9 +248,63 @@ in its address, the words after it fill it in.
 
 ## Tabs
 
-There is one tab for now. The tab actions (`O`, `g t`, `g T`) are in the
-list, but say "One tab for now" when you run them. Tabs need several pages
-in rs-rich-embed, which is still to come.
+`O` asks for an address and opens it in a new tab, after the one in
+front. `g t` and `g T` go to the next and the previous tab, round the
+ends; `g x` closes the tab in front (the last tab stays: `q` quits), and
+`g u` opens the tab closed last again, up to 25 of them. `g l` lists the
+tabs: Enter goes to one, `d` closes it.
+
+With more than one tab open, the header's title gives way to the tabs,
+each with its number and its name, the one in front bold. When they do
+not all fit, the tab in front and the neighbours that fit are shown, with
+the count of the tabs hidden at each end (`‹3`, `2›`). The status row
+says `tab 2/5`.
+
+**A tab in the background stays loaded.** Each tab is a page of its own
+in Chrome: come back to it and its document, where it was scrolled and
+the text typed in its fields are as you left them. Its page goes on
+running in Chrome meanwhile, and what can be heard plays on: music, or a
+video with its sound on. Chrome holds a video that makes no sound (one
+with no sound track, or muted) while its tab is behind, and it picks up
+where it stopped when the tab is in front again. None of a background
+tab's frames are drawn.
+
+In [the pixel view](media.md#the-pixel-view) the pixels on screen are the
+tab in front's: on a switch they go, and the new tab's come with its
+page's next frame. Theatre mode ends when its tab leaves the front, and a
+field that had the keyboard gives it back.
+
+A switch shows the tab at once, as it was last read, at the row you left
+it on. Noctiluca then reads the page from Chrome again (a second or
+more on a heavy page) and shows what changed while it was behind.
+Back and forward are each tab's own. Only the tab in front is drawn and
+read, so a background tab costs Chrome's memory and nothing of the
+terminal's.
+
+Eight pages are kept loaded. With more tabs than that, the page longest
+in the background ends and its tab becomes its address: the tabs list
+marks it `not loaded`, and going to it opens the address again (a form's
+text in it is gone). A tab closed and opened again, and the tabs of a
+restored session other than the one in front, start that way too.
+
+## History and the session
+
+Every page you open is a visit, kept in `history.tsv` in the data
+directory (one line a visit: the time, the address, the title; the
+newest 5,000). `g h` opens the history with a search line: type words,
+and the list keeps the pages that hold every word in their address or
+title, newest first, each address once. Enter opens the row, `Ctrl+D`
+forgets every visit to its address.
+
+The tabs open are kept in `session.tsv` beside it. Start Noctiluca with
+no address and they come back, the tab that was in front first; each of
+the others loads when you go to it. Start it with an address and that
+opens in a tab of its own, in front of them. A session is restored by
+its addresses: a page's state from the last run is not kept.
+
+Both can be turned off in [the config](config.md#startup):
+`restore = false` starts with one tab every time, and `history = false`
+keeps neither file.
 
 ## The F1 overlay
 

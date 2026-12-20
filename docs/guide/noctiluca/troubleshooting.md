@@ -50,8 +50,9 @@ field while you were editing it. Your text is kept. `Ctrl+R` in the field
 takes the page's value; then edit and press Enter again. See
 [Typing in a field](forms.md#typing-in-a-field).
 
-**`O` or `g t` says "One tab for now".** Tabs need several pages in
-rs-rich-embed, which is still to come.
+**A tab reloads when I come back to it.** Eight tabs stay loaded; with
+more, the one longest in the background is kept as its address (the tabs
+list marks it `not loaded`). See [Tabs](reading.md#tabs).
 
 ## Pictures and sound
 
@@ -88,7 +89,7 @@ one is). #890, a live stream's overlay frame hiding its video, is fixed
 in 0.0.27.
 
 **Blocky pictures.** Noctiluca asks your terminal what it can show, and
-falls back to block characters. The header's first row names what it
+falls back to block characters. The header's address row names what it
 uses (`KITTY`, `ITERM2`, `SIXEL` or `CELLS`), and says why where the
 terminal has pixels it cannot use. In a terminal with Kitty graphics,
 Sixel or iTerm2 images that did not answer (some multiplexers swallow

@@ -326,6 +326,26 @@ pub(crate) fn invalidate(b: Browser) {
     b.selection.set(None);
 }
 
+/// Another tab is coming in front: what the view holds is the tab
+/// left's. Its tiles go (the new tab's pixels are never drawn over
+/// them, nor they under its page), the keyboard comes back from the
+/// page, and theatre mode ends, back in the view it was entered from.
+pub(crate) fn left_tab(b: Browser) {
+    invalidate(b);
+    b.page_keys.set(false);
+    b.pixel_focus.set(None);
+    b.pixel_target.set(None);
+    b.pixel_scrolling.set(false);
+    b.screen_at.set(0.0);
+    if let Some((_, from)) = b.theatre.get_untracked() {
+        b.theatre.set(None);
+        b.send(Command::Theatre(None));
+        if from != crate::config::View::Pixels {
+            b.view.set(from);
+        }
+    }
+}
+
 /// The terminal's cell size, as the tiles are cut for it: what it
 /// reported, else the conventional guess.
 fn cell_pixels() -> CellPixels {
@@ -1859,6 +1879,11 @@ pub fn status(b: Browser) -> String {
         );
     }
     let mut parts = vec!["pixels".to_string()];
+    // With more than one tab, which is in front.
+    let (at, tabs) = b.tabs.with(|t| (t.active() + 1, t.tabs().len()));
+    if tabs > 1 {
+        parts.push(format!("tab {at}/{tabs}"));
+    }
     if let Some(focus) = b.pixel_focus.get() {
         parts.push(crate::clean::markup(&crate::clean::truncate(&focus, 60)));
     }

@@ -1143,6 +1143,13 @@ impl Revisions {
         self.generation
     }
 
+    /// Forget the document: the next snapshot is a new one, whatever its
+    /// address and root (another page of the browser came in front).
+    pub(crate) fn forget(&mut self) {
+        self.document = None;
+        self.seen.clear();
+    }
+
     fn revise(&mut self, node: NodeId, meaning: u64, state: u64) -> (u32, u32) {
         let seen = self.seen.entry(node).or_insert(Seen {
             meaning,

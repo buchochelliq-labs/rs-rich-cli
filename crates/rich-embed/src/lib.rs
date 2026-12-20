@@ -195,8 +195,8 @@ pub use browsh::BrowshEngine;
 #[cfg(feature = "chrome")]
 #[cfg_attr(docsrs, doc(cfg(feature = "chrome")))]
 pub use chrome::{
-    ChromeEngine, DevTools, DevToolsError, DevToolsEvent, Downloads, FrameMeta, ScreencastArea,
-    ScreencastFrame, ScreencastScope,
+    ChromeEngine, DevTools, DevToolsError, DevToolsEvent, Downloads, FrameMeta, PageId,
+    ScreencastArea, ScreencastFrame, ScreencastScope,
 };
 pub use host::{Command, ExitStatus, LocalPty, Notify, PtyHost, ReplayHandle, ReplayHost};
 pub use pane::{DEFAULT_SCROLLBACK, TerminalPane, terminal, terminal_with};

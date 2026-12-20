@@ -130,6 +130,15 @@ impl WebControl {
         if control.role.is_text() {
             let value = control.value.clone().unwrap_or_default();
             let mut draft = self.draft.borrow_mut();
+            // What was typed since the draft last heard of the field (its
+            // `on_write` runs after the keys, and a reading can come
+            // between the two) is the draft's first: without it the draft
+            // reads as clean, and the field is put back to the page's
+            // value, the keys just typed lost.
+            let typed = self.text.get_untracked();
+            if *draft.draft() != typed {
+                let _ = draft.set(typed);
+            }
             draft.observe(value, control.state_revision);
             if *draft.state() == DraftState::Clean && self.text.get_untracked() != *draft.draft() {
                 self.text.set(draft.draft().clone());
