@@ -227,7 +227,8 @@ fn keys_row(more: &str) -> Node {
         if ready.get() {
             keys.clone()
         } else {
-            "[muted]Keys in a moment: what was typed before this opened is not taken.[/]".to_string()
+            "[muted]Keys in a moment: what was typed before this opened is not taken.[/]"
+                .to_string()
         }
     })
 }

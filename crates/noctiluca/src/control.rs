@@ -298,7 +298,12 @@ pub fn handle(
     use crate::tab::{Command, Intent};
     let page = b.page.get_untracked();
     let reads = b.reads.get_untracked();
-    let say = |what: String| b.say(format!("[primary]agent:[/] {}", crate::clean::markup(&what)));
+    let say = |what: String| {
+        b.say(format!(
+            "[primary]agent:[/] {}",
+            crate::clean::markup(&what)
+        ))
+    };
     let sent = || Ok(json!({"sent": true, "reads": reads}));
     let need_page = || page.clone().ok_or_else(|| "no page yet".to_string());
     match verb {

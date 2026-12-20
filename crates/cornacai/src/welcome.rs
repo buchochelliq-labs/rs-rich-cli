@@ -38,9 +38,12 @@ pub(crate) fn empty_state(
             .collect::<Vec<_>>()
             .join("\n")
     });
-    let wait = row([spinner("dots").fixed(2), label("[muted]one moment[/]").auto()])
-        .fixed(1)
-        .shown_when(busy);
+    let wait = row([
+        spinner("dots").fixed(2),
+        label("[muted]one moment[/]").auto(),
+    ])
+    .fixed(1)
+    .shown_when(busy);
     let block = column([text(head).auto(), wait, label("").fixed(1), keys.auto()]).auto();
     column([row([block.auto()]).justify(Justify::Center).auto()]).justify(Justify::Center)
 }
@@ -60,7 +63,8 @@ pub(crate) fn welcome(ui: Ui, s: Session, cwd: &Path) -> Node {
             Link::Starting => "[muted]starting the agent…[/]".to_string(),
             Link::Restarting => "[muted]restarting the agent…[/]".to_string(),
             Link::Lost(_) => {
-                "[b][error]the agent is not connected[/][/] [muted]· Ctrl+R starts it again[/]".to_string()
+                "[b][error]the agent is not connected[/][/] [muted]· Ctrl+R starts it again[/]"
+                    .to_string()
             }
             Link::Ready if s.id.with(Option::is_none) => {
                 format!("{} [muted]· opening a session…[/]", markup(&ui.agent.get()))

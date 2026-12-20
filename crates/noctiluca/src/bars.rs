@@ -23,10 +23,10 @@ use crate::clean::{markup, truncate};
 use crate::config::Images;
 use crate::engine::Playback;
 
-/// The header's band.
-const BAND: &str = "white on rgb(53,31,83)";
-/// The address's and the status bar's band.
-const DARK: &str = "rgb(200,203,215) on rgb(24,26,35)";
+/// The header's band: the theme's bar.
+const BAND: &str = "header";
+/// The address's and the status bar's band: a surface.
+const DARK: &str = "elevation.surface";
 
 /// How the view's pictures reach the terminal, as the header says it:
 /// the protocol in use (`auto` resolved to what the terminal speaks), or
@@ -96,7 +96,11 @@ pub fn header(b: Browser) -> Node {
         } else {
             "[muted]▶[/]"
         };
-        let loading = if state.loading { " [warning]…[/]" } else { "" };
+        let loading = if state.loading {
+            " [warning]…[/]"
+        } else {
+            ""
+        };
         let title = b
             .page
             .with(|p| p.as_ref().map(|p| p.title.clone()))

@@ -187,7 +187,7 @@ fn status_of(state: &DraftState<String>) -> String {
         DraftState::Dirty => "[muted]● edited · Enter applies[/]".into(),
         DraftState::Pending => "[muted]… applying[/]".into(),
         DraftState::Conflict { remote } => format!(
-            "[bold yellow]⚠ the page changed it to {:?} · Ctrl+R takes it[/]",
+            "[b][warning]⚠ the page changed it to {:?} · Ctrl+R takes it[/][/]",
             markup(&crate::clean::truncate(remote, 30))
         ),
         DraftState::Failed(why) => format!("[error]✗ {}[/]", markup(why)),

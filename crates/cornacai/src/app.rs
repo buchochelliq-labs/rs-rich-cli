@@ -184,7 +184,8 @@ fn keys_row(keys: &str) -> Node {
         if ready.get() {
             keys.clone()
         } else {
-            "[muted]Keys in a moment: what was typed before this opened is not taken.[/]".to_string()
+            "[muted]Keys in a moment: what was typed before this opened is not taken.[/]"
+                .to_string()
         }
     })
 }
@@ -2306,7 +2307,8 @@ fn watch_for_an_answer(hub: &Arc<Hub>, proxy: &Proxy, ui: Ui, generation: u64) {
                 ANSWER_WAIT.as_secs()
             ));
             on_current(&hub, &proxy, generation, move || {
-                ui.current().notice(format!("[warning]{}[/]", markup(&what)))
+                ui.current()
+                    .notice(format!("[warning]{}[/]", markup(&what)))
             });
         });
 }
@@ -2878,7 +2880,7 @@ fn status_row(ui: Ui, cwd: &Path) -> Node {
     .style_with(move || {
         let s = shown(ui);
         match s.mode.get() {
-            Some(id) if !s.usual_mode(&id) => "b yellow".to_string(),
+            Some(id) if !s.usual_mode(&id) => "warning".to_string(),
             _ => String::new(),
         }
     });
@@ -3119,10 +3121,6 @@ fn view(ui: Ui, hub: Arc<Hub>, shell: Option<ShellPane>) -> Node {
     )
     .divider("")
     .fit()
-    .theme_styles([
-        ("tabs.selected", "reverse"),
-        ("tabs.selected.blur", "reverse"),
-    ])
     .no_focus()
     .on_select({
         let focus_prompt = focus_prompt.clone();
@@ -3573,8 +3571,12 @@ fn session_view(
     // Away from the end: what has arrived below, and the way back.
     let below = text(move || match s.unseen() {
         0 => "[muted]↑ reading back · End returns to the latest[/]".to_string(),
-        1 => "[b][warning]↓ 1 new entry below[/][/] [muted]· End jumps to the latest[/]".to_string(),
-        n => format!("[b][warning]↓ {n} new entries below[/][/] [muted]· End jumps to the latest[/]"),
+        1 => {
+            "[b][warning]↓ 1 new entry below[/][/] [muted]· End jumps to the latest[/]".to_string()
+        }
+        n => {
+            format!("[b][warning]↓ {n} new entries below[/][/] [muted]· End jumps to the latest[/]")
+        }
     })
     .fixed(1)
     .shown_when(move || !s.follow.get());
@@ -3771,9 +3773,11 @@ fn prompt_status(link: Link, s: Session) -> String {
         (Some(_), Turn::Cancelling, _) => {
             "[warning]cancelling…[/] [muted](until the agent ends the turn)[/]".to_string()
         }
-        (Some(_), Turn::Stalled, _) => "[b][error]the agent has not stopped[/][/] [muted](Esc asks \
+        (Some(_), Turn::Stalled, _) => {
+            "[b][error]the agent has not stopped[/][/] [muted](Esc asks \
                                         again · Ctrl+R restarts it)[/]"
-            .to_string(),
+                .to_string()
+        }
         (Some(_), Turn::Idle, true) => "[muted]opening…[/]".to_string(),
         (Some(_), Turn::Idle, false) => "Prompt".to_string(),
     }
@@ -4500,7 +4504,8 @@ fn activity(cx: &mut Ctx, s: Session) {
         let mut root = column([
             filters.fixed(1),
             rows,
-            label("[muted]1–4 or Tab filter · Enter go to it · i inspect it · Esc close[/]").fixed(1),
+            label("[muted]1–4 or Tab filter · Enter go to it · i inspect it · Esc close[/]")
+                .fixed(1),
         ])
         .padding(0, 1)
         .panel(&title)
@@ -5028,7 +5033,7 @@ fn tool_view(s: Session, i: usize, call: Signal<ToolCall>, open: Signal<bool>) -
     collapsible_with(
         move || {
             let mark = if s.selected.get() == Some(i) {
-                "[b reverse]▶[/] "
+                "[b][primary]▶[/][/] "
             } else {
                 ""
             };

@@ -4755,6 +4755,7 @@ pub fn intuituive::testing::assert_snapshot(impl core::convert::AsRef<std::path:
 pub fn intuituive::testing::assert_svg_snapshot(&std::path::Path, &str, &impl intuituive::testing::StyledRows)
 pub fn intuituive::testing::check_snapshot(impl core::convert::AsRef<std::path::Path>, &str) -> core::result::Result<(), alloc::string::String>
 pub fn intuituive::testing::check_svg_snapshot(&std::path::Path, &str, &impl intuituive::testing::StyledRows) -> core::result::Result<(), alloc::string::String>
+pub fn intuituive::testing::colour_literals(&std::path::Path, &[&str], bool) -> alloc::vec::Vec<alloc::string::String>
 pub fn intuituive::testing::plain(&impl intuituive::testing::ScreenRows) -> alloc::string::String
 pub fn intuituive::testing::report_dir() -> std::path::PathBuf
 pub fn intuituive::testing::styled(&impl intuituive::testing::StyledRows) -> alloc::string::String

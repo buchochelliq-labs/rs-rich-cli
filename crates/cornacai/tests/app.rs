@@ -312,10 +312,7 @@ fn modes_show_by_name_and_change_with_shift_tab_or_the_picker() {
     assert!(screen(&driver).contains("Now in Accept edits mode."));
     // A mode other than the first and plan mode shows as a warning.
     let styled = rich_intuituive::testing::styled(&driver);
-    assert!(
-        styled.contains("[bold yellow] Accept edits [/]"),
-        "{styled}"
-    );
+    assert!(styled.contains("[yellow] Accept edits [/]"), "{styled}");
     // Picked once, it is in Shift+Tab's round: the next is plan mode.
     driver.press("shift+tab");
     wait_for(&mut driver, "mode Plan", WAIT);
@@ -928,7 +925,7 @@ fn the_tab_line_and_hints_row_are_intuituives_tabs_and_key_hints() {
     };
     let shown = rows(&driver);
     assert!(
-        shown[0].starts_with("[reverse] 1 Session 1   [/]"),
+        shown[0].starts_with("[bold underline] 1 Session 1   [/]"),
         "{}",
         shown[0]
     );
@@ -947,7 +944,7 @@ fn the_tab_line_and_hints_row_are_intuituives_tabs_and_key_hints() {
     wait_for(&mut driver, "2 Session 2", WAIT);
     wait_for(&mut driver, "Prompt", WAIT);
     assert!(
-        rows(&driver)[0].starts_with(" 1 Session 1   [reverse] 2 Session 2   [/]"),
+        rows(&driver)[0].starts_with(" 1 Session 1   [bold underline] 2 Session 2   [/]"),
         "{}",
         rows(&driver)[0]
     );
@@ -957,7 +954,7 @@ fn the_tab_line_and_hints_row_are_intuituives_tabs_and_key_hints() {
     assert!(driver.click_text("1 Session 1"));
     driver.settle();
     assert!(!screen(&driver).contains("Answer from two."));
-    assert!(rows(&driver)[0].starts_with("[reverse] 1 Session 1   [/]"));
+    assert!(rows(&driver)[0].starts_with("[bold underline] 1 Session 1   [/]"));
     send(&mut driver, "First");
     wait_for(&mut driver, "Answer from one.", WAIT);
     finish(&mut driver, &handle);
@@ -2031,10 +2028,10 @@ fn a_tab_keeps_its_width_while_its_turn_runs() {
             .to_string()
     };
     // The busy mark has its cell whether it shows or not.
-    assert!(styled(&driver).starts_with("[reverse] 1 Session 1   [/]"));
+    assert!(styled(&driver).starts_with("[bold underline] 1 Session 1   [/]"));
     send(&mut driver, "First");
     wait_for(&mut driver, "the agent is working", WAIT);
-    assert!(styled(&driver).starts_with("[reverse] 1 Session 1 … [/]"));
+    assert!(styled(&driver).starts_with("[bold underline] 1 Session 1 … [/]"));
 }
 
 #[test]

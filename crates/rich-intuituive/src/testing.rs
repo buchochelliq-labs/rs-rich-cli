@@ -414,6 +414,141 @@ macro_rules! assert_screen_svg {
     }};
 }
 
+/// The string literals in the Rust sources under `src` that name a
+/// colour (`"red"`, `"[bright_black]…"`, `"on grey30"`, `"#5cb6ff"`), and
+/// with `reverse` those that ask for reverse video: what a component or an
+/// app that draws in the theme's [roles](crate::design::Role) should not
+/// hold. Each is `src/<file>:<line>: <the line>`. A test asserts the list
+/// is empty, to keep colours out of code that should name roles.
+///
+/// Not looked at: comments; a file's unit tests (from its `#[cfg(test)]`
+/// on); files whose path under `src` starts with one of `exempt` (tables
+/// of colours, content that is not chrome); the six lines after a
+/// `// roles-guard: allow (why)` comment; and the lines between
+/// `// roles-guard: begin (why)` and `// roles-guard: end`.
+pub fn colour_literals(src: &Path, exempt: &[&str], reverse: bool) -> Vec<String> {
+    use std::path::PathBuf;
+    const NAMES: [&str; 14] = [
+        "red", "green", "blue", "yellow", "cyan", "magenta", "white", "black", "grey", "gray",
+        "orange", "purple", "pink", "gold",
+    ];
+    fn colour_in(text: &str, reverse: bool) -> bool {
+        let lower = text.to_ascii_lowercase();
+        if reverse
+            && lower
+                .split(|c: char| !c.is_ascii_alphabetic())
+                .any(|word| word == "reverse")
+        {
+            return true;
+        }
+        let bytes = lower.as_bytes();
+        let word = |at: usize, len: usize| {
+            let before = at == 0
+                || !(bytes[at - 1].is_ascii_alphanumeric()
+                    || bytes[at - 1] == b'.'
+                    || bytes[at - 1] == b'-');
+            let mut end = at + len;
+            while end < bytes.len() && bytes[end].is_ascii_digit() {
+                end += 1;
+            }
+            let after = end == bytes.len()
+                || !(bytes[end].is_ascii_alphanumeric()
+                    || bytes[end] == b'.'
+                    || bytes[end] == b'-');
+            before && after
+        };
+        for name in NAMES {
+            let mut from = 0;
+            while let Some(found) = lower[from..].find(name) {
+                let at = from + found;
+                if word(at, name.len()) {
+                    return true;
+                }
+                from = at + name.len();
+            }
+        }
+        if lower.contains("bright_") || lower.contains("dark_") || lower.contains("color(") {
+            return true;
+        }
+        // `#rrggbb`.
+        bytes
+            .windows(7)
+            .any(|w| w[0] == b'#' && w[1..].iter().all(u8::is_ascii_hexdigit))
+    }
+    fn files(dir: &Path, out: &mut Vec<PathBuf>) {
+        for entry in std::fs::read_dir(dir).expect("a source directory") {
+            let path = entry.expect("an entry").path();
+            if path.is_dir() {
+                files(&path, out);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                out.push(path);
+            }
+        }
+    }
+    let mut sources = Vec::new();
+    files(src, &mut sources);
+    sources.sort();
+    let mut found = Vec::new();
+    for path in sources {
+        let rel = path
+            .strip_prefix(src)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        if exempt.iter().any(|table| rel.starts_with(table)) {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).expect("a source file");
+        let (mut allowed, mut region) = (0usize, false);
+        for (n, line) in text.lines().enumerate() {
+            let code = line.trim_start();
+            // Unit tests sit at the end of a file.
+            if code.starts_with("#[cfg(test)]") {
+                break;
+            }
+            if code.starts_with("// roles-guard: begin") {
+                region = true;
+            } else if code.starts_with("// roles-guard: end") {
+                region = false;
+            } else if code.starts_with("// roles-guard: allow") {
+                allowed = 6;
+            }
+            if code.starts_with("//") {
+                continue;
+            }
+            let was_allowed = allowed > 0;
+            allowed = allowed.saturating_sub(1);
+            if region || was_allowed {
+                continue;
+            }
+            // The string literals of the line.
+            let mut rest = code;
+            while let Some(start) = rest.find('"') {
+                let after = &rest[start + 1..];
+                let mut end = None;
+                let mut escaped = false;
+                for (i, c) in after.char_indices() {
+                    match c {
+                        '\\' if !escaped => escaped = true,
+                        '"' if !escaped => {
+                            end = Some(i);
+                            break;
+                        }
+                        _ => escaped = false,
+                    }
+                }
+                let Some(end) = end else { break };
+                if colour_in(&after[..end], reverse) {
+                    found.push(format!("src/{rel}:{}: {}", n + 1, code));
+                    break;
+                }
+                rest = &after[end + 1..];
+            }
+        }
+    }
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
