@@ -1722,7 +1722,8 @@ fn a_select_shows_the_option_the_arrows_reach_and_applies_it_only_on_enter() {
         }
     });
     let state = engine.state.clone();
-    let mut driver = app(Box::new(engine), projection(Config::default(), "form.html")).driver(100, 40);
+    let mut driver =
+        app(Box::new(engine), projection(Config::default(), "form.html")).driver(100, 40);
     wait_for(&mut driver, "First mirror");
     driver.press("f");
     wait_for(&mut driver, "hints");
@@ -1743,7 +1744,11 @@ fn a_select_shows_the_option_the_arrows_reach_and_applies_it_only_on_enter() {
             .any(|a| matches!(a, PageAction::SelectOption { .. }))
     };
     assert!(!sent(&state), "Down applied the option");
-    assert!(screen(&driver).contains("Enter applies"), "{}", screen(&driver));
+    assert!(
+        screen(&driver).contains("Enter applies"),
+        "{}",
+        screen(&driver)
+    );
     // Esc puts back the page's own value; the box stays.
     driver.press("esc");
     settle_for(&mut driver, Duration::from_millis(100));
@@ -1850,7 +1855,11 @@ fn find_and_the_address_box_show_the_last_text_selected_so_typing_replaces_it() 
     wait_for(&mut driver, "│glow");
     driver.press("esc");
     settle_for(&mut driver, Duration::from_millis(50));
-    assert!(!screen(&driver).contains("─ Find in page"), "{}", screen(&driver));
+    assert!(
+        !screen(&driver).contains("─ Find in page"),
+        "{}",
+        screen(&driver)
+    );
     // Enter alone finds the last query again.
     driver.press("/");
     wait_for(&mut driver, "│glow");
@@ -1877,8 +1886,7 @@ fn a_rich_text_editor_is_a_field_to_type_a_draft_in_that_never_posts() {
     for page in ["rich-editor.html", "hidden-textarea.html"] {
         let engine = engine();
         let state = engine.state.clone();
-        let mut driver =
-            app(Box::new(engine), projection(Config::default(), page)).driver(100, 40);
+        let mut driver = app(Box::new(engine), projection(Config::default(), page)).driver(100, 40);
         wait_for(&mut driver, "After the form");
         driver.press("f");
         wait_for(&mut driver, "hints");
@@ -1890,9 +1898,12 @@ fn a_rich_text_editor_is_a_field_to_type_a_draft_in_that_never_posts() {
         driver.type_text("Use --nocapture");
         wait_for(&mut driver, "Use --nocapture");
         driver.press("enter");
-        let set = wait_action(&state, "draft", &mut driver, |a| {
-            matches!(a, PageAction::SetValue { value, .. } if value == "Use --nocapture")
-        });
+        let set = wait_action(
+            &state,
+            "draft",
+            &mut driver,
+            |a| matches!(a, PageAction::SetValue { value, .. } if value == "Use --nocapture"),
+        );
         settle_for(&mut driver, Duration::from_millis(200));
         let actions = state.lock().unwrap().actions.clone();
         assert!(

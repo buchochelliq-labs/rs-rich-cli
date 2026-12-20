@@ -1170,7 +1170,11 @@ fn a_rich_text_editors_box_is_a_text_field() {
         .map(|c| (c.name.as_str(), c.value.as_deref()))
         .collect();
     assert_eq!(fields, [("", Some("")), ("Name", Some(""))], "{fields:?}");
-    let editor = page.controls.iter().position(|c| c.name.is_empty()).unwrap();
+    let editor = page
+        .controls
+        .iter()
+        .position(|c| c.name.is_empty())
+        .unwrap();
     assert!(
         page.blocks
             .iter()

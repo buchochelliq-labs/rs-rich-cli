@@ -254,8 +254,11 @@ fn show_option(web: &WebControl, key: Option<NodeId>, applied: Option<NodeId>) {
     }
     let choosing = key != applied;
     web.choosing.set(choosing);
-    web.status
-        .set(if choosing { CHOOSING.into() } else { String::new() });
+    web.status.set(if choosing {
+        CHOOSING.into()
+    } else {
+        String::new()
+    });
 }
 
 /// A key on a select (`node`), before the select has it: whether it was
@@ -302,12 +305,7 @@ fn choose_key(
             let count = options.len();
             let from = at.map_or(0, |a| a + 1);
             let found = (0..count).map(|k| (from + k) % count).find(|&i| {
-                !options[i].disabled
-                    && options[i]
-                        .label
-                        .trim_start()
-                        .to_lowercase()
-                        .starts_with(&c)
+                !options[i].disabled && options[i].label.trim_start().to_lowercase().starts_with(&c)
             });
             match found {
                 Some(to) => {

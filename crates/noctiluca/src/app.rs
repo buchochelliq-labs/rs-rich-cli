@@ -1903,8 +1903,7 @@ fn hint_rest_key(b: Browser, key: Key) -> bool {
     };
     match key.code {
         KeyCode::Char(c) if !key.modifiers.ctrl && !key.modifiers.alt && letters.contains(c) => {
-            b.hint_rest
-                .set((rest > 1).then_some((letters, rest - 1)));
+            b.hint_rest.set((rest > 1).then_some((letters, rest - 1)));
             true
         }
         _ => {
