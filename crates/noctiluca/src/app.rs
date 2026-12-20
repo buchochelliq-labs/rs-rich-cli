@@ -1548,11 +1548,18 @@ fn activate(b: Browser, index: usize, cx: &mut Ctx) {
     } else {
         Size::Fixed(3 + 2)
     };
-    cx.modal(Size::Percent(70), height, move || {
+    crate::widgets::FIELD_POPUP.with(|open| open.set(control.role.is_text()));
+    // Over a dimmed page, so the box reads as one thing: the page's own
+    // words beside its edges do not run into it.
+    let look = rich_intuituive::ModalOptions::new().backdrop("dim");
+    cx.modal_with(Size::Percent(70), height, look, move || {
         leaving_keys(
             b,
             web_widget(b, vec![node])
-                .on_key("esc", |cx| cx.pop())
+                .on_key("esc", |cx| {
+                    crate::widgets::FIELD_POPUP.with(|open| open.set(false));
+                    cx.pop()
+                })
                 .panel(&title),
         )
     });
@@ -1572,6 +1579,7 @@ fn leaving_keys(b: Browser, node: Node) -> Node {
         match action.as_deref() {
             Some("quit") => cx.quit(),
             Some(id @ ("address" | "open")) => {
+                crate::widgets::FIELD_POPUP.with(|open| open.set(false));
                 cx.pop();
                 run(b, id, cx);
             }
@@ -1759,7 +1767,8 @@ fn prompt(
 ) {
     let title = title.to_string();
     let text = signal(initial);
-    cx.modal(Size::Percent(80), Size::Fixed(3), move || {
+    let look = rich_intuituive::ModalOptions::new().backdrop("dim");
+    cx.modal_with(Size::Percent(80), Size::Fixed(3), look, move || {
         leaving_keys(
             b,
             input(text)

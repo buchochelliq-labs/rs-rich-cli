@@ -53,6 +53,22 @@ fields, and the new rules are additions.
 - **Spacing.** A box the page set apart from the one above it keeps a
   blank row when the rows above it grew; what is under a capped picture
   moves up across the page, by rows.
+- **Blocks pack upwards.** `collapse-gaps` no longer carries Chrome's
+  pixels over as blank rows: under the box above it a box starts on the
+  next row, one blank row on when the page set it apart, two when it
+  starts a band of its own. A card whose summary sits at its bottom
+  beside a tall picture had eight blank rows in it; a column whose
+  neighbour ended sooner started fifteen rows down.
+- **Rows stay level.** Boxes the page started at one height, side by
+  side (a grid's row of cards, a lead's headline and its picture, a
+  sidebar and the paragraph beside it), start on one row, under the
+  lowest of what is above their columns.
+- **A search box searches.** Enter in a search box sets its value and
+  presses Enter in the page, for a box a script submits and not a form.
+  A field's editor opens over a dimmed page.
+- **Reader pictures.** In reader mode a picture's name stands under it,
+  as a caption. The status row offers reader mode only on a page with an
+  article: three paragraphs of prose or more.
 - **`captions` is off by default.** A picture's alt text stands in its
   box, wrapped, until the picture is drawn over it. The rule still adds
   the `Image: …` line when switched on.

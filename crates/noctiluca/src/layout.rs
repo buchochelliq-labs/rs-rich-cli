@@ -775,7 +775,7 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
     };
     let article = end - b < page.blocks.len();
     // Its headline first: a page that puts the lead picture before the
-    // `<h1>` in its source (The Guardian) still opens on the headline.
+    // `<h1>` in its source still opens on the headline.
     let headline = (b..end.min(b + 8))
         .find(|&i| matches!(page.blocks[i].kind, BlockKind::Heading(1)))
         .filter(|&i| article && i > b);
@@ -917,6 +917,16 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
                 if previous.is_some() {
                     text.push(Line::default());
                 }
+                flush(&mut text, &mut pieces);
+                // A video's region shows its poster, then its frames while
+                // it plays, over its controls. What it is called goes
+                // under the picture, as a caption does.
+                if matches!(media.kind, MediaKind::Image | MediaKind::Video) {
+                    pieces.push(Piece::Media {
+                        index: *index,
+                        rows: media_rows(media.rect.height),
+                    });
+                }
                 text.extend(wrap(
                     &[Span::new(alt, "italic bright_black")],
                     width,
@@ -933,14 +943,6 @@ pub fn reader(page: &Page, width: u16, marks: &Marks) -> Vec<Piece> {
                     ));
                 }
                 flush(&mut text, &mut pieces);
-                // A video's region shows its poster, then its frames while
-                // it plays, over its controls.
-                if matches!(media.kind, MediaKind::Image | MediaKind::Video) {
-                    pieces.push(Piece::Media {
-                        index: *index,
-                        rows: media_rows(media.rect.height),
-                    });
-                }
                 if matches!(media.kind, MediaKind::Video | MediaKind::Audio) {
                     pieces.push(Piece::Player(*index));
                 }
@@ -1300,6 +1302,14 @@ fn narrow_placeholder(line: &mut Line, cells: usize) {
         last.text.pop();
     }
 }
+
+/// How far apart, in pixels, the tops of two boxes side by side may be
+/// for them to be one row (a headline's first line and the picture beside
+/// it are a pixel or two apart).
+const LEVEL_PIXELS: f64 = 2.5;
+
+/// The widest gutter, in cells, between two boxes of one row.
+const LEVEL_GUTTER_CELLS: usize = 6;
 
 /// One-row boxes on one line at most this many cells apart start on one
 /// row (a label and its value).
@@ -2521,6 +2531,56 @@ fn project_part(
             );
         }
     }
+    // The items of one row of a grid start level: the first box of each
+    // (a card's picture, or its headline) is placed under the lowest of
+    // what is above the row's columns, as a table row's cells are. Packed
+    // upwards column by column, a row of cards under columns of unequal
+    // length would start each card on a row of its own. Not a grid whose
+    // items were given new places (they flow), and not inside a float.
+    let mut lines_of: Vec<Vec<(usize, usize)>> = Vec::new();
+    if part == Part::Flow && adapt.on(Rule::CollapseGaps) {
+        for grid in &page.grids {
+            let mut rows: Vec<Vec<usize>> = Vec::new();
+            for (n, rect) in grid.items.iter().enumerate() {
+                match rows.last_mut() {
+                    Some(row) if (grid.items[row[0]].y - rect.y).abs() < ch / 2.0 => row.push(n),
+                    _ => rows.push(vec![n]),
+                }
+            }
+            for row in rows.into_iter().filter(|row| row.len() > 1) {
+                let ranges: Vec<(usize, usize)> = row
+                    .iter()
+                    .map(|&n| snap(grid.items[n].x, grid.items[n].right()))
+                    .collect();
+                let mut members = Vec::new();
+                for (i, item) in items.iter().enumerate() {
+                    if item.float.is_some()
+                        || item.row.is_some()
+                        || item.allocation.is_some()
+                        || item.line.is_some()
+                    {
+                        continue;
+                    }
+                    let first = row.iter().any(|&n| {
+                        let r = &grid.items[n];
+                        item.top >= r.y - 1.0
+                            && item.top < r.y + ch
+                            && item.left >= r.x - 1.0
+                            && item.left < r.right()
+                    });
+                    if first {
+                        members.push(i);
+                    }
+                }
+                if members.len() > 1 {
+                    lines_of.push(ranges);
+                    for i in members {
+                        items[i].line = Some(lines_of.len() - 1);
+                    }
+                }
+            }
+        }
+    }
     // What shrank moves what is under it up by the rows it saved; top to
     // bottom, so the moves add up.
     shrunk.sort_by(|a, b| items[a.0].top.total_cmp(&items[b.0].top));
@@ -3034,7 +3094,17 @@ fn project_part(
     // Terminal glyphs are not Chrome's: a box whose text needs more cells
     // than it has grows to the right, into cells no box beside it (on the
     // rows it spans) claims, before its text wraps.
-    let snapshot: Vec<(f64, f64, usize)> = items.iter().map(|i| (i.top, i.bottom, i.x0)).collect();
+    // (A picture beside a text keeps the rows Chrome gave it, for this:
+    // capped to fewer, it would leave the text free to grow under where it
+    // was, across the next column.)
+    let chrome_bottom = |i: &Item| match i.media {
+        Some((index, _, _)) => i.bottom.max(i.top + page.media[index].rect.height),
+        None => i.bottom,
+    };
+    let snapshot: Vec<(f64, f64, usize)> = items
+        .iter()
+        .map(|i| (i.top, chrome_bottom(i), i.x0))
+        .collect();
     for (n, item) in items.iter_mut().enumerate() {
         let Some((spans, first)) = &item.wrap else {
             continue;
@@ -3241,6 +3311,75 @@ fn project_part(
         source::stack_grids(source, &mut items, &stacked_grids, columns, (cw, ch));
         source::stack_figures(source, &mut items, columns, (cw, ch), marks);
     }
+    // Boxes Chrome started at one height, side by side, are a row (a row
+    // of cards, a lead's headline and its picture, a sidebar's first
+    // entry and the paragraph beside it): they start level, under the
+    // lowest of what is above all their columns. Packed upwards one by
+    // one, the box whose own columns happen to be free further up would
+    // leave the row.
+    // (Before the tops of one line's boxes are evened out, below: a time
+    // four pixels under another column's is not in its row.)
+    if part == Part::Flow && adapt.on(Rule::CollapseGaps) {
+        let mut order: Vec<usize> = (0..items.len())
+            .filter(|&i| {
+                let item = &items[i];
+                item.row.is_none()
+                    && item.float.is_none()
+                    && item.line.is_none()
+                    && item.x1 > item.x0
+            })
+            .collect();
+        order.sort_by(|&a, &b| items[a].top.total_cmp(&items[b].top));
+        let mut at = 0;
+        while at < order.len() {
+            let top = items[order[at]].top;
+            let mut end = at + 1;
+            while end < order.len() && items[order[end]].top - top < LEVEL_PIXELS {
+                end += 1;
+            }
+            // (Side by side, a gutter apart at most: boxes level with
+            // one another across the page, with other things between
+            // them, are level by chance. And not what follows another box
+            // on its line, a time's section: that one goes with the box
+            // it follows.)
+            let one_row = |k: usize| items[k].bottom - items[k].top <= 1.5 * ch;
+            let mut window: Vec<usize> = order[at..end]
+                .iter()
+                .copied()
+                .filter(|&i| {
+                    !(one_row(i)
+                        && order.iter().any(|&k| {
+                            k != i
+                                && one_row(k)
+                                && (items[k].top - items[i].top).abs() < ch / 3.0
+                                && items[k].x1 <= items[i].x0
+                                && items[i].x0 <= items[k].x1 + LINE_GAP_CELLS
+                        }))
+                })
+                .collect();
+            window.sort_by_key(|&i| items[i].x0);
+            let mut group: Vec<usize> = Vec::new();
+            let mut groups: Vec<Vec<usize>> = Vec::new();
+            for i in window {
+                match group.last() {
+                    Some(&g) if items[i].x0 < items[g].x1 => continue,
+                    Some(&g) if items[i].x0 > items[g].x1 + LEVEL_GUTTER_CELLS => {
+                        groups.push(std::mem::take(&mut group));
+                    }
+                    _ => {}
+                }
+                group.push(i);
+            }
+            groups.push(group);
+            for group in groups.into_iter().filter(|g| g.len() > 1) {
+                lines_of.push(group.iter().map(|&g| (items[g].x0, items[g].x1)).collect());
+                for &g in &group {
+                    items[g].line = Some(lines_of.len() - 1);
+                }
+            }
+            at = end;
+        }
+    }
     // Reading order: top, then left. A table's rows keep their order, even
     // where rounding puts a row and the one under it (Hacker News's subtext
     // and the next story) on the same terminal row: each table row sorts at
@@ -3252,8 +3391,7 @@ fn project_part(
     // one by one they can land on two rows, the count above its stars.
     // One-row boxes whose tops are within a third of a row share the top
     // of the highest of them, so they round together.
-    // Each group of boxes on one line: its boxes' columns.
-    let mut lines_of: Vec<Vec<(usize, usize)>> = Vec::new();
+    // Each group of boxes on one line too: its boxes' columns.
     {
         let mut order: Vec<usize> = (0..items.len())
             .filter(|&i| items[i].row.is_none() && items[i].bottom - items[i].top <= 1.5 * ch)
@@ -3388,6 +3526,11 @@ fn project_part(
     let mut line_tops: HashMap<usize, usize> = HashMap::new();
     // The last box placed of each of Chrome's rows: its row and its end.
     let mut line_last: HashMap<i64, (usize, usize)> = HashMap::new();
+    // Chrome's extent of each box placed: its top and bottom, in pixels,
+    // and its columns.
+    let mut extents: Vec<(f64, f64, usize, usize)> = Vec::new();
+    // The highest row a box of each of Chrome's rows got.
+    let mut level_tops: HashMap<i64, usize> = HashMap::new();
     let mut boxes: std::collections::VecDeque<Placed> = items
         .into_iter()
         .map(|i| {
@@ -3589,36 +3732,100 @@ fn project_part(
             if sky == 0 || !collapse || !edge.is_finite() {
                 return sky.max(y0);
             }
-            // (A table's padding, a third of a row or so, is not a
-            // margin; a paragraph's, most of a row, is.)
+            // Blocks pack upwards. Chrome's pixels are not rows: a card
+            // whose headline is at its top and whose summary is at its
+            // bottom, beside a tall picture, has eight blank rows in it
+            // when its pixels are carried over, and a column whose
+            // neighbour ended sooner starts fifteen rows down. Under the
+            // box above it, a box starts on the next row, or one blank row
+            // on when Chrome set it apart (a margin, most of a row or
+            // more); two, when it also starts a band of its own, with
+            // nothing beside it reaching lower (a new section). Never
+            // more.
             let gap = top - edge;
-            if gap >= 0.8 * ch {
-                y0.max(sky + 1)
+            let band = skyline.iter().copied().max().unwrap_or(0) <= sky;
+            if gap >= 2.5 * ch && band {
+                y0.clamp(sky + 1, sky + 2)
+            } else if gap >= 0.8 * ch {
+                sky + 1
             } else if gap > -2.0 && float.is_some() {
                 sky
             } else {
-                sky.max(y0)
+                // (Or, where the rows above it took more than Chrome's
+                // pixels and it now starts over the box above it, right
+                // under that box.)
+                y0.clamp(sky, sky + 1)
             }
         };
         // What follows a box on its line (a time and the section after
         // it, a rank and its headline: Chrome's row, a few cells on) starts
         // on the row that box got, not on one counted again from what is
         // above its own columns: the two would part.
+        // Whether the box is the next thing in its column: Chrome put it
+        // right under the one above it in its columns, or further down
+        // (at a card's bottom) while a taller box beside them ran past
+        // that one's end to its own top (the card's picture).
+        let follows = {
+            let (mut sky, mut edge) = (0usize, f64::NEG_INFINITY);
+            for c in x0..x1 {
+                if skyline[c] > sky {
+                    (sky, edge) = (skyline[c], under[c]);
+                } else if skyline[c] == sky {
+                    edge = edge.max(under[c]);
+                }
+            }
+            sky > 0
+                && top - edge > -2.0
+                && (top - edge < 2.5 * ch
+                    || extents.iter().any(|&(t, b, c0, c1)| {
+                        (c1 <= x0 || c0 >= x1) && t <= edge && b > edge && b > top - 2.5 * ch
+                    }))
+        };
         let chrome_row = (top / ch).round() as i64;
         let mate = line_last
             .get(&chrome_row)
             .filter(|(_, end)| float.is_none() && x0 >= *end && x0 <= end + LINE_GAP_CELLS)
             .map(|&(row, _)| row);
         let mut y = match mate {
-            Some(row) => skyline[x0..x1]
-                .iter()
-                .copied()
-                .max()
-                .unwrap_or(0)
-                .max(y0)
-                .max(row),
+            Some(row) => {
+                let sky = skyline[x0..x1].iter().copied().max().unwrap_or(0);
+                if collapse {
+                    sky.max(row)
+                } else {
+                    sky.max(y0).max(row)
+                }
+            }
             None => settle(&[(x0, x1)], &skyline, &under),
         };
+        // A box follows the box Chrome put right above its text, though
+        // its own box is wider than its text and something taller stands
+        // in the rest of it: a card's last line (a time, a byline) spans
+        // the card under a picture taller than the card's text, and it
+        // belongs under that text, not a picture's height further down.
+        let used = lines
+            .iter()
+            .map(|l| l.spans.iter().map(|s| cell_len(&s.text)).sum::<usize>())
+            .max()
+            .unwrap_or(0)
+            .max(1);
+        if collapse && float.is_none() && mate.is_none() && media.is_none() && x0 + used < x1 {
+            let (mut sky, mut edge) = (0usize, f64::NEG_INFINITY);
+            for c in x0..x0 + used {
+                if skyline[c] > sky {
+                    (sky, edge) = (skyline[c], under[c]);
+                } else if skyline[c] == sky {
+                    edge = edge.max(under[c]);
+                }
+            }
+            let gap = top - edge;
+            if sky > 0 && gap > -2.0 && gap < 2.5 * ch {
+                y = y.min(if gap >= 0.8 * ch {
+                    sky + 1
+                } else {
+                    y0.clamp(sky, sky + 1)
+                });
+            }
+        }
         // A table row's cells start together: a cell that wrapped onto two
         // rows pushes the next row's cells down, all of them, not only the
         // ones in its column.
@@ -3627,7 +3834,7 @@ fn project_part(
                 .entry(key)
                 .or_insert_with(|| settle(&table_rows[&key], &skyline, &under));
             y = y.max(row_y);
-        } else if let Some(line) = line.filter(|_| lines.len() == 1) {
+        } else if let Some(line) = line {
             // So do the boxes of one line that stand together.
             let row_y = line_tops
                 .entry(line)
@@ -3636,6 +3843,23 @@ fn project_part(
             // follow it.)
             y = y.max(*row_y);
             *row_y = y;
+        }
+        // Packing never lifts a box over its row: where Chrome put two
+        // boxes on one row (a sidebar's first entry and the paragraph
+        // beside it), the second starts no higher than the first did,
+        // though its own columns are free further up. (A box that follows
+        // the one above it in its column stays with that one.)
+        if collapse && float.is_none() {
+            if y < y0
+                && !follows
+                && let Some(&level) = level_tops.get(&chrome_row)
+            {
+                y = y.max(level.min(y0));
+            }
+            level_tops
+                .entry(chrome_row)
+                .and_modify(|row| *row = (*row).min(y))
+                .or_insert(y);
         }
         let rectangle = Region {
             row: y,
@@ -3723,16 +3947,21 @@ fn project_part(
                 }
             }
         }
-        for slot in &mut skyline[x0..x1] {
-            *slot = y + lines.len();
+        // (Never lowered: a box that followed its text up beside a taller
+        // neighbour leaves that neighbour's rows as they are.)
+        if float.is_none() && !lines.is_empty() {
+            extents.push((top, bottom, x0, x1));
         }
-        if !lines.is_empty() {
-            for slot in &mut under[x0..x1] {
-                *slot = bottom;
+        for c in x0..x1 {
+            if y + lines.len() >= skyline[c] {
+                skyline[c] = y + lines.len();
+                if !lines.is_empty() {
+                    under[c] = bottom;
+                }
             }
-            if table_row.is_none() {
-                line_last.insert(chrome_row, (y, x1));
-            }
+        }
+        if !lines.is_empty() && table_row.is_none() {
+            line_last.insert(chrome_row, (y, x1));
         }
         if let Some(f) = float {
             let (c0, c1) = snap(page.floats[f].rect.x, page.floats[f].rect.right());

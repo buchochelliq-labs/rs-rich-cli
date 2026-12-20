@@ -1706,6 +1706,9 @@ fn prose(page: &Page, block: &Block) -> usize {
 /// An article says at least this much (characters of prose): two or three
 /// paragraphs. A front page's cards say less each.
 const MIN_ARTICLE_PROSE: usize = 600;
+/// One of an article's paragraphs says at least this much; an article has
+/// three such or more.
+const MIN_PARAGRAPH_PROSE: usize = 180;
 
 /// The page's article, for the reader ([`Page::article`]): the `<article>`
 /// (or `role=article`) that says the most, when it is an article's worth
@@ -1726,10 +1729,20 @@ fn article(page: &Page, contents: &[(usize, usize, bool)]) -> Option<(usize, usi
             .map(|run| run.text.chars().count())
             .sum()
     };
+    // An article has paragraphs: a few blocks of some length each. A
+    // page of results (a title and two lines of description apiece) says
+    // as much in all, in pieces.
+    let paragraphs = |from: usize, end: usize| -> usize {
+        page.blocks[from..end]
+            .iter()
+            .filter(|b| prose(page, b) >= MIN_PARAGRAPH_PROSE)
+            .count()
+    };
     let best = |main: bool| {
         contents
             .iter()
             .filter(|c| c.2 == main)
+            .filter(|&&(from, end, _)| paragraphs(from, end) >= 3)
             .map(|&(from, end, _)| (said(from, end), from, end))
             .max()
     };
@@ -2219,6 +2232,17 @@ impl Walker<'_> {
     /// it too, [`Walker::gap`]).
     fn apart(&mut self, mark: (usize, usize)) -> bool {
         let (count, bytes) = mark;
+        // A block inside the box ended the text gathered before it (the
+        // runs were flushed into a block, and what is here now is new):
+        // nothing in this line to keep apart from.
+        if self.runs.len() < count
+            || count
+                .checked_sub(1)
+                .and_then(|last| self.runs.get(last))
+                .is_some_and(|r| r.text.len() < bytes || !r.text.is_char_boundary(bytes))
+        {
+            return false;
+        }
         // Where the added text starts: in the run that was last, or in
         // the first run after it.
         let (run, at) = match count.checked_sub(1) {
@@ -4137,10 +4161,12 @@ fn settle_role(dom: &Dom, i: usize, role: Role) -> Option<Role> {
             // What the element is: a text box, or a search box when it
             // says so (its type, or a `search` landmark around it).
             match dom_role(dom, i)? {
-                Role::TextBox if in_search(dom, i) => Some(Role::SearchBox),
+                Role::TextBox if searches(dom, i) => Some(Role::SearchBox),
                 other => Some(other),
             }
         }
+        // A plain text box in a search form is a search box too.
+        Role::TextBox if name == "INPUT" && in_search(dom, i) => Some(Role::SearchBox),
         Role::ComboBox if editable(dom, i) => Some(Role::TextBox),
         Role::ComboBox => Some(Role::Button),
         Role::ListBox => None,
@@ -4152,6 +4178,21 @@ fn settle_role(dom: &Dom, i: usize, role: Role) -> Option<Role> {
 fn editable(dom: &Dom, i: usize) -> bool {
     dom.attr(i, "contenteditable")
         .is_some_and(|v| !v.eq_ignore_ascii_case("false"))
+}
+
+/// Whether the combo box on input `i` is a search box: it is in a search
+/// form, or it says so by its name (`q`, `search`, `search_query`) or by
+/// its label or placeholder (`Search`, `Search the site`).
+fn searches(dom: &Dom, i: usize) -> bool {
+    let named = dom.attr(i, "name").is_some_and(|name| {
+        let name = name.to_ascii_lowercase();
+        name == "q" || name.contains("search") || name.contains("query")
+    });
+    let labelled = ["aria-label", "placeholder", "title"].iter().any(|a| {
+        dom.attr(i, a)
+            .is_some_and(|v| v.trim().to_ascii_lowercase().starts_with("search"))
+    });
+    in_search(dom, i) || named || labelled
 }
 
 /// Whether element `i` is inside a search form (`role="search"`, or a
@@ -5100,6 +5141,52 @@ mod tests {
         page.controls.iter().map(|c| c.role.clone()).collect()
     }
 
+    /// A block's text, its runs joined.
+    fn texts(runs: &[Run]) -> String {
+        runs.iter().map(|r| r.text.as_str()).collect()
+    }
+
+    #[test]
+    fn a_box_in_a_line_keeps_a_space_and_a_block_inside_one_is_no_trouble() {
+        // A kicker set as a box in the line, right against the headline.
+        let mut f = Fake::new();
+        let html = f.el(0, "HTML", &[], "block");
+        let body = f.el(html, "BODY", &[], "block");
+        let heading = f.el(body, "H3", &[], "block");
+        let kicker = f.el(heading, "DIV", &[], "inline-block");
+        f.text(kicker, "War briefing");
+        let title = f.el(heading, "SPAN", &[], "inline");
+        f.text(title, "Talks resume");
+        let page = f.page(Value::Null);
+        assert_eq!(texts(&page.blocks[0].runs), "War briefing Talks resume");
+        // Letters set one a box are a word, not letters apart.
+        let mut f = Fake::new();
+        let html = f.el(0, "HTML", &[], "block");
+        let body = f.el(html, "BODY", &[], "block");
+        let p = f.el(body, "P", &[], "block");
+        for letter in ["G", "l", "o", "w"] {
+            let span = f.el(p, "SPAN", &[], "inline-block");
+            f.text(span, letter);
+        }
+        assert_eq!(texts(&f.page(Value::Null).blocks[0].runs), "Glow");
+        // A block inside such a box ends the line gathered before it: the
+        // text before is a block of its own, and nothing is indexed past
+        // it (a real page of this shape stopped the reader's thread).
+        let mut f = Fake::new();
+        let html = f.el(0, "HTML", &[], "block");
+        let body = f.el(html, "BODY", &[], "block");
+        let p = f.el(body, "DIV", &[], "block");
+        f.text(p, "Before the box");
+        let inline = f.el(p, "SPAN", &[], "inline-block");
+        let inner = f.el(inline, "DIV", &[], "block");
+        f.text(inner, "A block in it");
+        f.text(inline, "and after");
+        let page = f.page(Value::Null);
+        let all: Vec<String> = page.blocks.iter().map(|b| texts(&b.runs)).collect();
+        assert_eq!(all.concat().matches("A block in it").count(), 1, "{all:?}");
+        assert!(all.iter().any(|t| t.contains("Before the box")), "{all:?}");
+    }
+
     #[test]
     fn a_combo_box_is_what_its_element_is_used_as() {
         // An autocomplete search box (YouTube's, MDN's, every site
@@ -5128,6 +5215,30 @@ mod tests {
         );
         assert_eq!(
             settled("INPUT", &[], "combobox", Some(("SEARCH", &[]))),
+            [Role::SearchBox]
+        );
+        // … or its name or its placeholder does (YouTube's `search_query`).
+        assert_eq!(
+            settled("INPUT", &[("name", "search_query")], "combobox", None),
+            [Role::SearchBox]
+        );
+        assert_eq!(
+            settled(
+                "INPUT",
+                &[("placeholder", "Search the docs")],
+                "combobox",
+                None
+            ),
+            [Role::SearchBox]
+        );
+        // A plain text box in a search form is one as well.
+        assert_eq!(
+            settled(
+                "INPUT",
+                &[],
+                "textbox",
+                Some(("FORM", &[("role", "search")]))
+            ),
             [Role::SearchBox]
         );
         assert_eq!(settled("TEXTAREA", &[], "combobox", None), [Role::TextBox]);

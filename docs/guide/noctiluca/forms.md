@@ -111,6 +111,10 @@ nothing is sent, and the field shows the conflict. **What you typed is
 never overwritten, and the page's value is never overwritten either.**
 `Ctrl+R` in the field drops your draft and takes the page's value.
 
+In a search box, Enter also searches: once the value is applied,
+Noctiluca presses Enter in the page's field and closes the editor, so a
+search that a script runs (with no form to submit) starts too.
+
 Keys you type in a focused field go to the field, even the ones that are
 actions elsewhere. Esc does not leave a field: `Tab` moves on to the next
 widget, and the page's keys work again from there.

@@ -66,9 +66,10 @@ fn reader_mode_reads_an_article_with_its_image_inline() {
             .position(|l| l.contains(text))
             .unwrap_or_else(|| panic!("{text}: {lines:#?}"))
     };
-    assert!(at("The glowing coast") < at("image: Blue waves at night"));
-    assert!(at("image: Blue waves at night") < at("<media 0"));
-    assert!(at("<media 0") < at("Last night the bay lit up blue"));
+    // The picture, then its name under it as a caption.
+    assert!(at("The glowing coast") < at("<media 0"));
+    assert_eq!(at("image: Blue waves at night"), at("<media 0") + 1);
+    assert!(at("image: Blue waves at night") < at("Last night the bay lit up blue"));
 }
 
 #[test]
@@ -632,7 +633,11 @@ fn rows_blank_in_every_column_collapse_and_rows_beside_a_sidebar_stay() {
     );
     // The paragraph beside the sidebar stays on the sidebar's first row,
     // and the sidebar keeps its six rows, though only one has main text.
-    assert_eq!(at(&lines, "Beside the sidebar"), at(&lines, "One"));
+    assert_eq!(
+        at(&lines, "Beside the sidebar"),
+        at(&lines, "One"),
+        "{lines:#?}"
+    );
     assert_eq!(at(&lines, "Six"), at(&lines, "One") + 5);
     // Off, the rows stay where Chrome put them.
     let faithful = lines_with(&Marks {
@@ -745,12 +750,14 @@ fn rows_blank_beside_a_sticky_sidebar_collapse() {
         "{lines:#?}"
     );
     assert!(lines.iter().any(|l| l.contains("One")), "{lines:#?}");
-    // A sidebar in the flow keeps its rows beside the main column.
+    // Beside a sidebar in the flow too: the main column's blocks pack
+    // upwards, and the sidebar keeps its own rows.
     let lines = lines_of(&beside_a_sidebar("static"));
     assert!(
-        at(&lines, "After the code") >= at(&lines, "a + b") + 4,
+        at(&lines, "After the code") <= at(&lines, "a + b") + 2,
         "{lines:#?}"
     );
+    assert_eq!(at(&lines, "Four"), at(&lines, "One") + 3, "{lines:#?}");
 }
 
 #[test]
@@ -2546,9 +2553,19 @@ fn text_runs_beside_a_float_and_every_heading_keeps_its_body() {
         }
         // The lead runs beside the infobox: its first line holds the
         // box's title too, and the box is to its right.
-        let lead = &lines[at("is a free-living marine")];
-        let title = lead.rfind("Sea sparkle").unwrap();
-        assert!(title > lead.find("is a free-living").unwrap(), "{lead}");
+        // The box (its picture's rows) is to the lead's right, and the
+        // box's title is at its top, no lower than the lead's first row.
+        let first = at("is a free-living marine");
+        let lead = &lines[first];
+        assert!(
+            lead.rfind('░').unwrap() > lead.find("is a free-living").unwrap(),
+            "{lead}"
+        );
+        let title = lines
+            .iter()
+            .rposition(|l| l.trim_end().ends_with("Sea sparkle") && l.starts_with("  "))
+            .unwrap();
+        assert!(title + 2 >= first && title <= first, "{lines:#?}");
         // The box is one box: its rows follow one another, a label and its
         // value on one row, with no text of the article among them.
         let rows = [
@@ -2691,4 +2708,89 @@ fn a_block_in_a_bar_the_page_paints_stands_on_the_bars_colour() {
         .find(|span| span.text.contains("Fixture News"))
         .unwrap();
     assert!(!plain.style.contains("255,102,0"), "{}", plain.style);
+}
+
+/// front.html, a news front page: a lead of three parts of unequal width
+/// (a text card with its headline at its top and its summary at its
+/// bottom, a tall picture, a side column of two stories) over a row of
+/// three cards.
+fn front(columns: u16) -> Vec<String> {
+    projection(&page("front"), columns, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect()
+}
+
+#[test]
+fn a_front_page_keeps_its_columns_and_packs_its_blocks_upwards() {
+    let lines = front(120);
+    let row = |text: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(text))
+            .unwrap_or_else(|| panic!("{text:?}: {lines:#?}"))
+    };
+    let column = |text: &str| lines[row(text)].find(text).unwrap();
+    // The lead's three parts stand side by side, as Chrome arranged them:
+    // the headline, the picture and the side story start on one row, and
+    // together they take the width (the side column starts past two
+    // thirds of it).
+    let top = row("Harbour lights up");
+    assert!(lines[top].contains('░'), "{lines:#?}");
+    assert!(lines[top].rfind('░').unwrap() > lines[top].len() * 2 / 3);
+    assert!(row("Watch: why the sea glows") < top + 14, "{lines:#?}");
+    assert!(column("Watch: why the sea glows") > 75, "{lines:#?}");
+    // Blocks pack upwards. The card's summary follows its headline with
+    // one blank row at most, though Chrome put it at the card's bottom,
+    // 250 pixels down beside the picture.
+    let headline_end = row("bloom returns");
+    let summary = row("Thousands came");
+    assert!(
+        summary > headline_end && summary <= headline_end + 2,
+        "{lines:#?}"
+    );
+    // The side column's second story follows its first, though Chrome
+    // left three rows between them.
+    let first_end = row("6 hrs ago");
+    let second = row("Ferry timetable");
+    assert!(second > first_end && second <= first_end + 2, "{lines:#?}");
+    // In each part's own columns, no run of blank rows is longer than
+    // one between its first and its last row of text.
+    for (from, to) in [(0, 30), (88, 120)] {
+        let cut = |l: &String| -> String {
+            l.chars()
+                .skip(from)
+                .take(to - from)
+                .collect::<String>()
+                .trim()
+                .to_string()
+        };
+        let rows: Vec<String> = lines[top..row("26 mins ago").max(row("Just now")) + 1]
+            .iter()
+            .map(cut)
+            .collect();
+        let last = rows.iter().rposition(|r| !r.is_empty()).unwrap();
+        let mut run = 0;
+        for r in &rows[..=last] {
+            run = if r.is_empty() { run + 1 } else { 0 };
+            assert!(run <= 1, "a blank run in columns {from}..{to}: {rows:#?}");
+        }
+    }
+    // Across the page, never more than two blank rows together.
+    let mut run = 0;
+    for l in &lines {
+        run = if l.is_empty() { run + 1 } else { 0 };
+        assert!(run <= 2, "{lines:#?}");
+    }
+    // The row of cards under the lead starts level, whatever the lead's
+    // columns' lengths: the three pictures' first rows are one row.
+    let cards = row("Fishing boats tied up") - 3;
+    let level = lines[cards..]
+        .iter()
+        .position(|l| l.matches("░░░░░░░░░░ ").count() + usize::from(l.ends_with('░')) >= 3)
+        .map(|at| cards + at);
+    assert!(level.is_some_and(|at| at <= cards + 1), "{lines:#?}");
+    // And the three headlines under them are on one row.
+    assert_eq!(row("Boats stay in"), row("Council asks visitors"));
+    assert_eq!(row("Boats stay in"), row("Lighthouse opens"));
 }

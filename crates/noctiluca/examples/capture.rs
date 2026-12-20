@@ -8,7 +8,7 @@
 //! A page may be an `http(s)://` address too (a real site's snapshot, to
 //! work on its layout offline): `--wait SECS` then gives its scripts time,
 //! and the file is named after `NAME=` before the address
-//! (`bbc=https://www.bbc.com/news`), else after its host.
+//! (`news=https://news.example/`), else after its host.
 //! `--frames OUT_DIR PAGE.html` records instead the frames of the page's
 //! first video as Chrome paints them, cut to its box:
 //! `OUT_DIR/STEM-NN.jpg`, STEM the video file's name without its
