@@ -143,6 +143,7 @@ impl Dom {
 
     fn frame(&mut self, driver: &Driver) -> Option<Value> {
         let screen = driver.screen();
+        let ground = driver.ground();
         let area = screen.area();
         let size = (area.width, area.height);
         if size != self.size {
@@ -178,7 +179,14 @@ impl Dom {
                     continue;
                 }
                 let id = *known.entry(cell.style).or_insert_with(|| {
-                    let css = screen.style(cell.style).map(css).unwrap_or_default();
+                    // The theme's page and text colours go under each
+                    // cell's own, as the terminal output has them.
+                    let css = match (screen.style(cell.style), &ground) {
+                        (Some(style), Some(ground)) => css(&ground.combine(style)),
+                        (None, Some(ground)) => css(ground),
+                        (Some(style), None) => css(style),
+                        (None, None) => String::new(),
+                    };
                     self.style_number(css, &mut new_styles)
                 });
                 if cell.width >= 2 {

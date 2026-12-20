@@ -16,9 +16,9 @@ Tags                     beta                          rust ×   tui ×
 ▾ Display
 Theme: dark
 ▸ Keys
+                                                        ╭─ Saved ───────────╮
+                                                        │ notes.md is saved │
+                                                        │  Undo             │
+                                                        ╰───────────────────╯
 
-
-                                                          ╭─ Saved ───────────╮
-                                                          │ notes.md is saved │
-                                                          │  Undo             │
-Results                ‹ 1 of 5 ›   Price               ──╰───────────────────╯─
+Results                ‹ 1 of 5 ›   Price               ─────●━━━━━━━━━━━━●─────

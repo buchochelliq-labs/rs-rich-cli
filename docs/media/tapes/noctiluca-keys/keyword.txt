@@ -12,7 +12,7 @@
          • Copepods                                                                                ┃
          1. Bloom                                                                                  ┃
          2╭─ Open: an address, a keyword, or words to search ────────────────────────────╮         ┃
-          │lamp shine                                                                    │         ┃
+          │ lamp shine                                                                   │         ┃
          │╰──────────────────────────────────────────────────────────────────────────────╯         ┃
                                                                                                    ┃
          ▏glow = touch * 0.1                                                                       ┃

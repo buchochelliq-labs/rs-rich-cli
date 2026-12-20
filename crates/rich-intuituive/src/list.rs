@@ -1098,7 +1098,11 @@ impl List {
         let options = self.options.borrow();
         let symbol = match &options.symbol {
             Some(symbol) if options.spacing.keeps(selected) => crate::widget::markup_width(symbol),
-            _ => 0,
+            Some(_) => 0,
+            // No symbol of its own: the column the theme keeps for the
+            // selection's bar, selection or none, so rows do not shift.
+            None if options.spacing == HighlightSpacing::Never || marker > 0 => 0,
+            None => crate::design::look().gutter,
         };
         let gutter = u16::from(options.marker.is_some() || options.marks.is_some());
         (gutter, marker, symbol)
@@ -1262,7 +1266,7 @@ impl Widget for List {
             .map(|(a, s)| a.min(s)..=a.max(s));
         let range_style = range
             .as_ref()
-            .map(|_| cx.style("selected.range", "on grey30"));
+            .map(|_| cx.style("selected.range", "selection-blur"));
         let symbol_lines = options
             .symbol
             .as_ref()
@@ -1446,6 +1450,15 @@ impl Widget for List {
         map.extend(rows.iter().map(|(item, _)| *item));
         *self.shown.borrow_mut() = map;
         let lines: Vec<Vec<Segment>> = rows.into_iter().map(|(_, line)| line).collect();
+        // The selection's bar, at the left edge of the selected item's
+        // rows, in the column the theme keeps for it.
+        let edge = options
+            .symbol
+            .is_none()
+            .then(|| crate::widget::selection_bar(console))
+            .flatten()
+            .filter(|_| symbol > 0)
+            .zip(cursor);
         match bar_rect {
             None => canvas.lines(&lines),
             Some(at) => {
@@ -1459,6 +1472,13 @@ impl Widget for List {
         }
         if bar_rect.is_none() {
             self.bar_at.set(None);
+        }
+        if let Some((style, (top, count))) = edge {
+            let style = crate::widget::bar_on(&style, &highlight);
+            let rows = count.min(lines.len().saturating_sub(top));
+            for row in top..top + rows {
+                canvas.print(area.x + gutter, area.y + row as u16, "▌", Some(&style));
+            }
         }
         drop(options);
     }

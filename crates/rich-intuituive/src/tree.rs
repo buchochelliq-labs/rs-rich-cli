@@ -563,10 +563,12 @@ impl Tree {
     /// symbol's column and its prefix.
     fn lead(&self, row: &Row) -> u16 {
         let marker = if crate::a11y::text_mode() { 2 } else { 0 };
-        let symbol = self
-            .symbol
-            .as_deref()
-            .map_or(0, crate::widget::markup_width);
+        let symbol = match (self.symbol.as_deref(), marker) {
+            (Some(symbol), _) => crate::widget::markup_width(symbol),
+            // The column the theme keeps for the selection's bar.
+            (None, 0) => crate::design::look().gutter,
+            (None, _) => 0,
+        };
         marker + symbol + crate::widget::markup_width(&row.prefix)
     }
 
@@ -716,6 +718,15 @@ impl Widget for Tree {
             .symbol
             .as_deref()
             .map(|markup| (markup, crate::widget::markup_width(markup)));
+        // Without a symbol of its own: the column the theme keeps for the
+        // selection's bar, drawn while the tree has the focus.
+        let gutter = match (symbol, crate::a11y::text_mode()) {
+            (None, false) => crate::design::look().gutter,
+            _ => 0,
+        };
+        let edge = (gutter > 0 && cx.focused())
+            .then(|| crate::widget::selection_bar(console))
+            .flatten();
         for (i, row) in rows.iter().enumerate().skip(first).take(height) {
             let marker = match (row.parent, self.is_expanded(row)) {
                 (false, _) => "  ",
@@ -733,6 +744,9 @@ impl Widget for Tree {
                     false => line.push(Segment::new(" ".repeat(cells as usize), None)),
                 }
             }
+            if gutter > 0 {
+                line.push(Segment::new(" ".repeat(gutter as usize), None));
+            }
             if !row.prefix.is_empty() {
                 let cells = crate::widget::markup_width(&row.prefix);
                 line.extend(crate::widget::markup_line(console, &row.prefix, cells));
@@ -746,6 +760,10 @@ impl Widget for Tree {
                 line = over(line, &highlight);
             }
             canvas.lines_at(left, (i - first) as u16, width, 1, &[line]);
+            if let (true, Some(style)) = (i == selected, &edge) {
+                let style = crate::widget::bar_on(style, &highlight);
+                canvas.print(left, (i - first) as u16, "▌", Some(&style));
+            }
         }
         match (look, bar) {
             (Some(look), Some(at)) => {

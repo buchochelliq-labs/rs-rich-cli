@@ -1,7 +1,7 @@
 ╭─ Shell ──────────────────────────────────────────────────────────────────────╮
-│$ echo hello from the shell                                                   │
-│hello from the shell                                                          │
-│$                                                                             │
+│ $ echo hello from the shell                                                  │
+│ hello from the shell                                                         │
+│ $                                                                            │
 │                                                                              │
 │                                                                              │
 │                                                                              │

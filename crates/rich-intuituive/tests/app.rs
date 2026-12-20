@@ -170,7 +170,7 @@ fn the_focused_panel_is_highlighted_and_moving_focus_redraws_only_borders() {
         .on_key("q", |cx| cx.quit())
     })
     .theme(
-        Theme::default()
+        Theme::dark()
             .border(rich::Style::parse("blue").unwrap())
             .border_focused(rich::Style::parse("red").unwrap()),
     );

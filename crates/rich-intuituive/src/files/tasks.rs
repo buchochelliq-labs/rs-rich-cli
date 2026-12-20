@@ -334,13 +334,13 @@ mod tests {
         let line = job_line(&job);
         assert!(line.contains(" 50% 1/2  Copy a to b"), "{line}");
         assert!(
-            line.starts_with("[green]━━━━━━━━[/][bright_black]━━━━━━━━[/]"),
+            line.starts_with("[success]━━━━━━━━[/][muted]━━━━━━━━[/]"),
             "{line}"
         );
         job.state = JobState::Failed(vec!["a: denied".into(), "b: denied".into()]);
         assert_eq!(
             job_line(&job),
-            "[red]failed[/]  Copy a to b: a: denied (and 1 more)"
+            "[error]failed[/]  Copy a to b: a: denied (and 1 more)"
         );
     }
 }

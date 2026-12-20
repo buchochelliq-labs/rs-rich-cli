@@ -47,26 +47,26 @@ fn special_files_are_described_not_opened() {
         let start = Instant::now();
         let shown = preview_of(&fifo);
         assert!(start.elapsed() < Duration::from_secs(2));
-        assert_eq!(shown, Preview::Note("[yellow]a named pipe (FIFO)".into()));
+        assert_eq!(shown, Preview::Note("[warning]a named pipe (FIFO)".into()));
         // A link to it is the same.
         let link = root.join("to-pipe");
         std::os::unix::fs::symlink(&fifo, &link).unwrap();
         assert_eq!(
             preview_of(&link),
-            Preview::Note("[yellow]a named pipe (FIFO)".into())
+            Preview::Note("[warning]a named pipe (FIFO)".into())
         );
     }
     let socket = root.join("sock");
     let _listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
     assert_eq!(
         preview_of(&socket),
-        Preview::Note("[yellow]a socket".into())
+        Preview::Note("[warning]a socket".into())
     );
     let zero = Path::new("/dev/zero");
     if zero.exists() {
         assert_eq!(
             preview_of(zero),
-            Preview::Note("[yellow]a character device".into())
+            Preview::Note("[warning]a character device".into())
         );
     }
     // A previewer is not asked about one either.

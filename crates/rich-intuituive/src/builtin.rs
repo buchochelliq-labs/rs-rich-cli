@@ -295,11 +295,10 @@ impl Collapse {
             .collect();
         for (i, rect) in &self.boxes {
             let Some(titles) = children[*i].widget_ref(|panel: &Panel| {
-                let title_style = panel
-                    .code
-                    .title_style
-                    .as_ref()
-                    .map_or_else(|| cx.theme().title.clone(), |name| cx.style(name, ""));
+                let title_style = panel.code.title_style.as_ref().map_or_else(
+                    || cx.theme().title_style(Some(*i) == lit),
+                    |name| cx.style(name, ""),
+                );
                 (panel.titles(), title_style, panel.code.flush)
             }) else {
                 continue;
@@ -887,6 +886,9 @@ pub(crate) struct PanelLook {
     pub sides: Option<Sides>,
     /// Inside the border: top, right, bottom, left.
     pub padding: [u16; 4],
+    /// Whether the stylesheet set the padding; without it the theme's
+    /// default applies.
+    pub padded: bool,
 }
 
 /// What code set on a [`Panel`]: [`Node::title_align`] and the rest.
@@ -1046,6 +1048,39 @@ impl Panel {
 
     /// The cells its frame takes, top, right, bottom and left, as it
     /// measures: a collapsed panel counts the lines it shares.
+    /// The padding inside its border: a stylesheet's, else the theme's
+    /// default for a panel (the design language's: one cell either side),
+    /// where there is a border to stand off from and the content does not
+    /// keep its own inset (a list's gutter, a scroll bar at the edge, a
+    /// [`padding`](Node::padding) from code).
+    fn padding(&self) -> [u16; 4] {
+        if self.look.padded || self.collapsed || self.kind().is_none() {
+            return self.look.padding;
+        }
+        const OWN_INSET: [&str; 12] = [
+            "list",
+            "table",
+            "tree",
+            "scroll",
+            "virtual",
+            "text_area",
+            "padding",
+            "log",
+            "source",
+            "image",
+            "pixels",
+            "hosted",
+        ];
+        if OWN_INSET
+            .iter()
+            .any(|kind| self.child.what.starts_with(kind))
+        {
+            return self.look.padding;
+        }
+        let (down, across) = crate::design::look().panel;
+        [down, across, down, across]
+    }
+
     fn insets(&self) -> [u16; 4] {
         if self.collapsed {
             return [1; 4];
@@ -1109,7 +1144,7 @@ impl Widget for Panel {
     }
 
     fn measure(&mut self, cx: &MeasureCx, axis: Axis, width: u16, height: u16) -> u16 {
-        let [top, right, bottom, left] = self.look.padding;
+        let [top, right, bottom, left] = self.padding();
         let [frame_top, frame_right, frame_bottom, frame_left] = self.insets();
         let shadow = self.shadow();
         let across = left
@@ -1147,7 +1182,7 @@ impl Widget for Panel {
             true => [0; 4],
             false => self.insets(),
         };
-        let [top, right, bottom, left] = self.look.padding;
+        let [top, right, bottom, left] = self.padding();
         vec![rect.inset(
             top.saturating_add(frame_top),
             right.saturating_add(frame_right),
@@ -1183,7 +1218,7 @@ impl Widget for Panel {
                         .unwrap_or_else(|| cx.theme().title.clone())
                 }
                 Some(name) => cx.style(name, ""),
-                None => cx.theme().title.clone(),
+                None => cx.theme().title_style(focused),
             };
             let title_style = style.combine(&title);
             let frame = crate::border::Frame {
@@ -1226,7 +1261,7 @@ impl Widget for Panel {
         }
         let [_, right, _, left] = self.insets();
         // Through the panel's own padding (a stylesheet's), to its frame.
-        let [_, pad_right, _, pad_left] = self.look.padding;
+        let [_, pad_right, _, pad_left] = self.padding();
         let inside = cx.rect.inset(0, right + self.shadow(), 0, left);
         crate::rule::reach(&mut rules, inside, pad_left, pad_right);
         let sides = self.sides();
