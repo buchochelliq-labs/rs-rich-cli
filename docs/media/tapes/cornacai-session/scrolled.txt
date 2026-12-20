@@ -1,0 +1,40 @@
+ 1 tools please
+                                                                                                                       ┃
+❯ tools please                                                                                                         ┃
+▸ Thinking                                                                                                             ┃
+  First I need to find where the program starts. Then read its configuration and search for ca…                        ┃
+                                                                                                                       ┃
+I'll look around the workspace first.                                                                                  ┃
+▸ Read src/main.rs                                                                                            3 lines ✓┃
+▸ Search for println! in src/                                                                               3 matches ✓┃
+▸ Fetch https://doc.rust-lang.org/std/env/fn.args.html                                                  1 line ✗ failed┃
+▸ Run cargo build --release                                                                          61 lines · 0.0 s ✓┃
+▸ Delete build/tmp                                                                            stopped: the turn ended ■┃
+▸ Move notes.md to docs/notes.md                                                                                      ✓│
+▸ Think Consider the options                                                                                          ✓│
+▸ Tool mcp__github__create_pull_request                                                       stopped: the turn ended ■│
+▸ Edit A tool with a very long title that goes on and on describing every argu…                                       ✓│
+                                                                                                                       │
+The build passes; the docs fetch failed, so I used what I know.                                                        │
+                                                                                                                       │
+❯ markdown                                                                                                             │
+▸ Thinking                                                                                                             │
+  The user wants a release checklist. I should look at the crates, summarise their state in a …                        │
+                                                                                                                       │
+                                         Release checklist                                                             │
+                                                                                                                       │
+Here is what I found in the workspace, with emphasis, both, struck text, inline code, and a link to                    │
+the docs (https://example.com/docs/getting-started).                                                                   │
+                                                                                                                       │
+Summary table                                                                                                          │
+                                                                                                                       │
+                                                                                                                       │
+                                                                                                                       │
+ Crate        Version    Status    Notes                                                                               │
+↑ reading back · End returns to the latest
+Plan 3/5 · Fetch the upstream docs · F6 opens it
+╭─ Prompt ─────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Ask the agent…   @ a file   / a command   ? the keys                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ~/project  mode Ask                                             Scripted Agent 0.9.1  24% context   48k of 200k  $0.42
+Enter send · Alt+Enter new line · Shift+Tab mode · F1 help · Ctrl+Q quit · Ctrl+T shell · Ctrl+N new session

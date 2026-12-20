@@ -40,3 +40,31 @@ One JSON object a line, the most recently used first:
 
 `tests/formats/sessions-1.jsonl` in the crate is a file as Cornacai 0.1
 writes it; every 1.x reads it.
+
+## Kept conversations
+
+Only with `sessions.keep_conversations = true` (or `--keep-conversations`);
+by default neither directory is made.
+
+- `conversations/<name>.jsonl`, beside `sessions.jsonl`: one session's
+  conversation. `<name>` is 16 hexadecimal digits, the 64-bit FNV-1a hash
+  of the agent's command, a zero byte and the session id. One JSON object
+  a line, in the order of the conversation:
+
+  ```json
+  {"v": 1, "kind": "user", "text": "What does main do?"}
+  {"v": 1, "kind": "agent", "text": "It prints a greeting."}
+  {"v": 1, "kind": "tool", "text": "Read src/main.rs"}
+  ```
+
+  `kind` is `user` (a prompt), `agent` (an answer, as Markdown),
+  `thought` or `tool` (the call's line: its verb and what it acted on).
+  A reader skips a line it cannot read and shows a `kind` it does not
+  know as a plain line. The file is replaced whole at each turn's end
+  and on quitting; past 4 MiB of text its start is dropped.
+- `history/<name>.txt`: the prompts typed in one workspace, one a line,
+  the newest last, 500 at most. `<name>` is the same hash of the
+  workspace's path.
+
+Both are readable by the user alone on Unix (`0600`, in a `0700`
+directory), as `sessions.jsonl` is.

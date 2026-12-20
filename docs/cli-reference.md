@@ -2550,6 +2550,7 @@ rich record [--check] [--output DIR] [--bin-dir DIR] [--format png,svg,cast,gif,
 - Set FontSize N: the text size of video frames, in pixels (16)
 - KeyDown KEY, KeyUp KEY: hold a key (Up, Ctrl+F, or one character) down, let it go; it autorepeats meanwhile (Set KeyRepeat DELAY INTERVAL, 200ms 33ms)
 - Hold KEY DURATION: KeyDown, wait, KeyUp
+- Paste TEXT: paste the text at once, bracketed when the program asked for it; \n is a line break
 - Set KittyKeyboard on: report the kitty keyboard protocol, so a program can turn it on and hear releases
 - Output gif png: write only these formats; without an Output line, every format but the APNG
 - Output apng (or --format apng, or all): an animated PNG beside (or instead of) the GIF; it is written only when asked

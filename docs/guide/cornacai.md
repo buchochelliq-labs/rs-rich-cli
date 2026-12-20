@@ -24,6 +24,16 @@ command, and the finished turn.
 
 [Tape](../tapes/cornacai.tape) · [Cast](../media/tapes/cornacai/cornacai.cast) · [GIF](../media/tapes/cornacai/cornacai.gif)
 
+More of it, against a scripted agent
+([`scripted_agent.py`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/crates/cornacai/tests/agents/scripted_agent.py),
+which answers by a keyword in the prompt):
+
+| A new session | Tool calls, the plan, the status bar | The help | At 80 columns |
+|---|---|---|---|
+| ![An empty session: Cornacai's version, the agent, the workspace, and the first keys to press](../media/tapes/cornacai-session/welcome.png) | ![Nine tool calls, one line each with what came of them, the plan on one line, and the status bar with the context in use and the cost](../media/tapes/cornacai-session/tools.png) | ![The help: every key and what it does](../media/tapes/cornacai-session/help.png) | ![The same session at 80 by 24: the hints row keeps send, help and quit](../media/tapes/cornacai-sizes/tools-80x24.png) |
+
+[Session tape](../tapes/cornacai-session.tape) · [Prompts tape](../tapes/cornacai-prompts.tape) · [Review tape](../tapes/cornacai-review.tape) · [Sizes tape](../tapes/cornacai-sizes.tape)
+
 ## Install and start
 
 ```sh
@@ -84,76 +94,126 @@ Cornacai are kept inside.
 ## The screen
 
 - **The tabs,** at the top: one per session, titled by the agent when it
-  names the session, with `…` while a turn runs; then the agent's name and
-  version as it reports them, or that it has disconnected.
+  names the session (24 characters of it), with `…` while a turn runs. The
+  mark has its cell whether it shows or not, so the strip does not move
+  when a turn starts. When the tabs do not fit, their titles are cut to
+  share the row, each ending in `…`.
 - **The conversation.** Your prompts, the agent's answers as Markdown,
-  streaming in, and its thoughts folded under **Thinking**. The view
-  follows the end while the agent writes; scroll up and it stays where you
-  are, however the answers above or below it grow, and a line under it
-  counts what has arrived since (`↓ 3 new entries below`: messages, tool
-  calls and notices, not each streamed word). Alt+L, or scrolling back to
-  the end, follows again. Each tab keeps its own place, and its cards
-  stay folded or open as you left them. Only the entries near the view
-  are built, so a long conversation costs a screenful.
-- **Tool calls** are folded cards: the kind and the agent's title, a
-  status at the right (pending, a spinner while it runs, `✓` or
-  `✗ failed`), and a one-line summary while folded: the file and the size
-  of its change (`diff src/main.rs (+3 −1)`), or the output's last line.
-  Enter or a click unfolds one: its command, its output (its last 40
-  lines), its diffs and its terminals' output. The summary describes what
-  the agent sent; only the status says whether it succeeded.
-- **The plan,** when the agent has one, above the prompt: `✓` done, `▸`
-  under way, `○` to do. Each plan update replaces it whole.
-- **The prompt,** which grows to six rows, then scrolls; its title says
+  streaming in, and its thoughts folded under **Thinking**. Prose is kept
+  to about 100 columns, however wide the terminal. The view follows the
+  end while the agent writes; scroll up and it stays where you are,
+  however the answers above or below it grow, and a line under it counts
+  what has arrived since (`↓ 3 new entries below`: messages, tool calls
+  and notices, not each streamed word). End, or scrolling back to the
+  end, follows again. Each tab keeps its own place, and its cards stay
+  folded or open as you left them. Only the entries near the view are
+  built, so a long conversation costs a screenful.
+- **An empty session** says what it is connected to (Cornacai's version,
+  the agent, the mode, the workspace) and the first keys to press, with a
+  spinner while the agent starts.
+- **Tool calls** are one line each: a verb and what it acts on (`Read
+  src/main.rs`, `Run cargo test`), then, at the right, what came of it and
+  its status (pending, a spinner while it runs, `✓` or `✗ failed`). What
+  came of it is the result, by kind: a read's lines, a search's matches, a
+  command's exit status (when the agent reports one), its lines of output
+  and how long it took, an edit's size counted from its hunks (`+3 −1`).
+  A call still open when its turn ends, is cancelled, or the agent goes
+  stops there: `■`, and why. Enter or a click unfolds a card: its command,
+  its output (its last 40 lines), its diffs and its terminals' output.
+  The line describes what the agent sent; only the status says whether it
+  succeeded.
+- **The plan,** when the agent has one, above the prompt, on one line:
+  how far it is and the step in hand (`Plan 3/5 · Fetch the docs`). F6 or
+  a turn running in a terminal of 30 rows or more opens it step by step
+  (`✓` done, `▸` under way, `○` to do; eight rows at most); a finished
+  plan folds back to its line. Each plan update replaces it whole.
+- **The prompt,** which grows to eight rows, then scrolls; its title says
   whether the agent is working, cancelling, has not stopped, or has
-  disconnected, and the session's mode, by the name the agent gives it,
-  with the keys that change it.
+  disconnected.
+- **The status bar,** under the prompt: the workspace and the session's
+  mode, by the name the agent gives it (in the warning style for a mode
+  that may stop the agent asking), then the agent's name and version as it
+  reports them, the share of its context in use, the tokens (`48k of
+  200k`) and the cost so far. The last three are the agent's own
+  `usage_update`; an agent that sends none shows none.
+- **The hints,** on the last row: the keys that work now. When they do
+  not all fit, sending, cancelling, help and quitting keep their place.
+
+A terminal smaller than 50 columns by 12 rows gets a notice instead of a
+broken screen. With `NO_COLOR` set to anything but the empty string, or
+`--no-color`, Cornacai draws with attributes only (bold, dim, reverse,
+underline) and sends no colour sequence.
 
 ## Keys
 
 | Key | What it does |
 |---|---|
-| Enter | Send the prompt (takes the completion while its list is open) |
-| Alt+Enter, Shift+Enter | A new line in the prompt |
-| Up, Down on the prompt's first or last line | Earlier prompts, this session's |
+| Enter | Send the prompt; while the agent works, queue it (takes the completion while its list is open) |
+| Alt+Enter, Shift+Enter, Ctrl+J | A new line in the prompt |
+| Up, Down on the prompt's first or last line | Earlier prompts typed in this workspace |
 | `@` | Complete a file or directory of the workspace |
+| `/` | Complete one of the agent's commands, with what each does |
+| `?` in an empty prompt, F1 | The help: every key that works now |
+| Ctrl+A, Ctrl+E | The start, the end of the line |
+| Ctrl+K, Ctrl+U | Delete to the line's end, to its start (Ctrl+Y puts it back) |
+| Ctrl+W, Alt+D | Delete the word before, after the caret |
+| Alt+B, Alt+F, Ctrl+Left, Ctrl+Right | A word back, forward |
+| PageUp, PageDown | Scroll the conversation, the prompt keeping the focus |
+| Ctrl+Home, Ctrl+End | The start of the conversation; its end, following it again (Alt+L too) |
+| Home, End, Ctrl+U, Ctrl+D with nothing typed | The start, the end, half a page up, half a page down |
 | Esc | Ask the agent to cancel the running turn (again, if it has not stopped) |
+| Ctrl+C | Cancel the running turn; with none running, ask before quitting |
 | Alt+Q | Queue the prompt as a follow-up; with none typed, resume a paused queue |
 | F5 | The session's queued follow-ups: reorder, remove, edit, resume |
+| F6 | Open or fold the plan |
 | Shift+Tab | The next of the modes this session uses (its first, plan mode, those picked) |
 | Alt+M | Choose any of the session's modes from a list, with what each does |
 | Ctrl+N | A new session |
 | Ctrl+O | Reopen an earlier session of this agent in this workspace |
 | Alt+N, Alt+P, Alt+1 … Alt+9 | The next, the previous, or the numbered session |
+| Alt+W | Close the tab (the last one stays; a running turn is asked about) |
 | Ctrl+T | Open or close the shell pane (and move into or out of it) |
+| Alt+Z | Give the open shell pane the whole screen, and back |
+| Alt+=, Alt+- | Widen, narrow the shell pane |
 | F2 | The agent's log (what it wrote to its standard error) |
 | F3 | The session's activity: its tool calls, by status |
 | F4 | Inspect a tool call whole: the one chosen in F3, else the last |
-| Alt+L | Back to the latest, following the end again |
 | Ctrl+R | Restart the agent, for every tab; at once when it has disconnected |
 | Ctrl+Q | Quit |
 
 A click on a tab opens its session too. The row of hints at the bottom
 lists the keys that work now, from the bindings themselves, so it follows
-a keys file. `cornacai/keys.toml`, beside `config.toml`, remaps them by
-id, one `id = "keys"` a line (`none` unbinds), and is read again when it
-changes:
+a keys file; so does the help. `cornacai/keys.toml`, beside `config.toml`,
+remaps them by id, one `id = "keys"` a line (`none` unbinds), and is read
+again when it changes:
 
 ```toml
 # cornacai/keys.toml
-session.new = "ctrl+j"
+session.new = "ctrl+g"
 session.reopen = "ctrl+o"
 tab.next = "alt+n"
 tab.previous = "alt+p"
+tab.close = "alt+w"
 shell.toggle = "ctrl+t"
+shell.zoom = "alt+z"
+shell.widen = "alt+="
+shell.narrow = "alt+-"
+help.show = "f1"
 log.show = "f2"
 app.quit = "ctrl+q"
+app.interrupt = "ctrl+c"
 agent.restart = "ctrl+r"
 activity.show = "f3"
 prompt.queue = "alt+q"
 queue.show = "f5"
+plan.toggle = "f6"
 tool.inspect = "f4"
-transcript.latest = "alt+l"
+transcript.page_up = "pageup"
+transcript.page_down = "pagedown"
+transcript.half_up = "ctrl+u"
+transcript.half_down = "ctrl+d"
+transcript.start = "ctrl+home home"
+transcript.latest = "ctrl+end end alt+l"
 mode.next = "shift+tab"
 mode.choose = "alt+m"
 turn.cancel = "escape"
@@ -161,8 +221,17 @@ turn.cancel = "escape"
 
 These ids are promised for 1.x: none is renamed or removed.
 
-Enter and Alt+Enter are the prompt's own keys and are not remapped
-there.
+Enter, the new-line keys and the editing keys are the prompt's own and
+are not remapped there.
+
+## Slash commands
+
+Type `/` and the prompt lists the commands the agent advertised
+(`available_commands_update`), each with what it does; typing narrows the
+list (a name that starts with what you typed, then one that holds it,
+then one that holds its letters in order), Enter takes one. A command is
+sent as the prompt's text, as the protocol has it. An agent that
+advertises none lists none.
 
 ## `@` file mentions
 
@@ -204,54 +273,87 @@ This is the model, promised for 1.x:
   scoped to one kind of request and the workspace, and never matched on
   the agent's title or option names.
 
+**One prompt for every question.** A permission, a command, a read of a
+secret-looking file, a write with nothing accepted, a sign-in, a restart
+and quitting all ask the same way: what is asked, then the options as a
+list, each with its key and what it does, then the keys, once.
+
+| Key | What it does |
+|---|---|
+| `y` | Allow once |
+| `a` | Allow always (an option of the agent's, where it offers one) |
+| `n`, Esc | Deny |
+| Up, Down, then Enter | Choose the option under the bar |
+| `1` to `9` | The option at that place in the list |
+
+**The safe choice has the focus.** When a prompt opens, the bar is on the
+option that grants nothing (the refusal, "not now", "go back"), so Enter
+never allows a command, a read or a change by default. An agent that
+offers no way to refuse gets one from Cornacai: *Answer nothing*, which
+ends the request unanswered.
+
 **Prompts take no typed-ahead keys.** You can type while the agent works,
-so a prompt may pop up under your fingers. Every prompt for the agent (a
-permission, a write, a command, a read, a sign-in) takes no key for half
-a second after it opens, nor before it is drawn: what you were typing for
-the prompt editor is dropped, not taken as an answer. Its hint row reads
-*Keys in a moment* until it takes them.
+so a prompt may pop up under your fingers. Every prompt takes no key for
+half a second after it opens, nor before it is drawn: what you were
+typing for the prompt editor is dropped, not taken as an answer. Its key
+row reads *Keys in a moment* until it takes them. The screen behind a
+prompt is dimmed.
+
+| A permission prompt | A change to accept or reject | A secret-looking file | A command |
+|---|---|---|---|
+| ![The agent wants to run a command: where, the command, why in its words, and four options with the refusal in focus](../media/tapes/cornacai-prompts/permission.png) | ![The agent wants to change a file: the diff, and the same list of options](../media/tapes/cornacai-prompts/permission-diff.png) | ![The agent wants to read .env: let it read, or refuse, with refuse in focus](../media/tapes/cornacai-prompts/secret-read.png) | ![The agent wants to run a command through Cornacai: run it, or refuse](../media/tapes/cornacai-prompts/command.png) |
 
 - **Permission prompts.** Every `session/request_permission` opens a
-  prompt. It leads with what will happen, in words: "Edit src/app.rs: 12
-  lines added, 3 removed", "Run `cargo test` in the workspace", "Read notes.md",
-  "Fetch URL". Then why, in the agent's own words: the last paragraph or
-  two it wrote in this turn before the tool call (or, when it wrote
-  nothing, a `description` its tool's input carries). Then one button per
-  option the agent offers, numbered 1 to 9, each listed with what it
-  means: once (it asks again next time), always (it stops asking for
-  this; the agent keeps the choice, usually for the session), or refuse.
-  Last, dimmed, the technical detail: the agent's title for the call, the
-  files (a link's target after `→`, and *outside the workspace* for a
-  path that is) and the command in full. Esc rejects once.
+  prompt. It leads with what will happen: for a command, the directory it
+  runs in and the command itself, set apart; else in words ("Edit
+  src/app.rs: 12 lines added, 3 removed", "Read notes.md", "Fetch URL").
+  Then why, in the agent's own words: the last paragraph or two it wrote
+  in this turn before the tool call (or, when it wrote nothing, a
+  `description` its tool's input carries). Then, dimmed, the technical
+  detail: the agent's title for the call and the files (a link's target
+  after `→`, and *outside the workspace* for a path that is). Then the
+  agent's options, each with what it means: once (it asks again next
+  time), always (it stops asking for this; the agent keeps the choice,
+  usually for the session), or refuse.
 - **Changes in a permission prompt.** Some agents (Claude's adapter is
   one) apply their edits themselves, after asking; the request then
   carries the change as a diff, which the prompt shows, to be taken or
-  left whole: `y` accepts the change (the agent's allow-once option), `x`
-  or Esc rejects it, and the numbers pick any of the agent's options
-  ("allow all edits during this session", say). `n` and `p` move between
-  its hunks. A permission is all or nothing, so `a`, `r`, `A` and `R` only
-  say so; an edit the agent writes through Cornacai (below) is reviewed
-  hunk by hunk. For a file in the workspace the diff is made against the
-  file as it is on disk, not the agent's copy of it, and says so when the
-  two differ.
+  left whole, with the same keys: `y` accepts the change (the agent's
+  allow-once option), `a` its "allow all edits" option, `n` or Esc
+  rejects it. Tab moves to the diff, where the arrows scroll it and `]`
+  and `[` step through its hunks. A permission is all or nothing; an edit
+  the agent writes through Cornacai (below) is reviewed hunk by hunk. For
+  a file in the workspace the diff is made against the file as it is on
+  disk, not the agent's copy of it, and says so when the two differ.
 - **Changes made without asking.** In a mode that accepts edits, or once
   you chose an "always" option, the agent asks nothing and its change
   shows only in the conversation. Its card then says so: "applied
   without asking, in Accept edits mode", or "applied without asking: you
   chose “Yes, allow all edits during this session” earlier".
 - **Edits.** Every `fs/write_text_file` opens the file's text and the
-  agent's as a diff. `n` and `p` move between hunks, `a` and `r` accept or
-  reject the one under the cursor, `A` and `R` all of them; `y` writes
-  what you accepted (undecided hunks keep the old lines), and deciding
-  the last hunk writes nothing by itself. `x` or Esc refuses the write. A
-  write refused whole is answered with an error, so the agent knows; a
-  partial one is written and noted in the conversation (the agent is told
-  the write succeeded). Files that control what runs (`.git/`, editor and
-  agent settings, MCP configuration) are flagged, and a path through a
-  symbolic link shows where the write lands (`→ target`). A file that is
-  not text (not UTF-8) is not written, and the notice says why. A write
-  of more than 4 MiB is shown as its size and lines added and removed,
-  to accept or reject whole.
+  agent's as a diff, each hunk headed as a panel (`── Hunk 2 · lines
+  21-22 ──`), with the first hunk under the cursor. `a` and `r` accept or
+  reject the hunk under the cursor, `]` and `[` move between hunks, `A`
+  and `R` decide all of them; `y` writes what you accepted (undecided
+  hunks keep the old lines), and deciding the last hunk writes nothing by
+  itself. The line above the keys says what `y` would do now (`y writes 2
+  of 3 hunks`). With nothing accepted, `y` asks instead of refusing
+  without a word: write every hunk, go back (in focus), or refuse; with
+  every hunk rejected by hand it refuses. `n` or Esc refuses the write.
+  The title's size (`+3 −2`) is counted from the hunks. A write refused
+  whole is answered with an error, so the agent knows; a partial one is
+  written and noted in the conversation (the agent is told the write
+  succeeded). Files that control what runs (`.git/`, editor and agent
+  settings, MCP configuration) are flagged, and a path through a symbolic
+  link shows where the write lands (`→ target`). A file that is not text
+  (not UTF-8) is not written, and the notice says why. A write of more
+  than 4 MiB is shown as its size and lines added and removed, to accept
+  or reject whole.
+
+  | The review opens on a hunk | Accepted, rejected, undecided | Nothing accepted |
+  |---|---|---|
+  | ![The review of an edit: three hunks headed as panels, the first under the cursor](../media/tapes/cornacai-review/open.png) | ![Hunk 1 accepted, hunk 2 rejected, and what y will write](../media/tapes/cornacai-review/partial.png) | ![y with nothing accepted asks: write every hunk, go back, or refuse](../media/tapes/cornacai-review/nothing-accepted.png) |
+
 - **What a diff could hide.** A line cut at the diff's edge ends in `›`,
   and Left and Right (`h`, `l`) move the lines sideways. Characters that
   hide or reorder text (bidirectional controls, zero-width and other
@@ -322,9 +424,11 @@ agent's options (to start in which mode, or to keep planning).
 Ctrl+T opens a shell beside the conversation: your `$SHELL` (or `--shell
 CMD`, or `shell` in the config, else `sh`) on a real terminal, started in
 the workspace with Cornacai's environment, which lives as long as Cornacai
-does, so `cd` and environment changes stick. While it has the focus every
-key goes to the shell except Ctrl+T (back to the prompt), Ctrl+Q, Alt+N
-and Alt+P. Promised for 1.x:
+does, so `cd` and environment changes stick. It takes half the width;
+Alt+= and Alt+- widen and narrow it (20% to 80%), and Alt+Z gives it the
+whole screen, and back. While it has the focus every key goes to the
+shell except Ctrl+T (back to the prompt), Ctrl+Q, Alt+N, Alt+P, Alt+Z,
+Alt+=, Alt+- and F1. Promised for 1.x:
 
 - it runs your shell, on a terminal of its own (rs-rich-embed's), in the
   workspace, with Cornacai's environment;
@@ -338,8 +442,10 @@ and Alt+P. Promised for 1.x:
 Ctrl+N opens another session on the same agent connection; each has its
 own conversation, plan, prompt and history, and its tab. All tabs share
 one agent process: a restart (Ctrl+R) restarts it for every tab. Tabs are
-not limited in number. A permission prompt or an edit from a session in
-the background still opens at once, naming its session.
+not limited in number. Alt+W closes the one in front (never the last);
+its session stays the agent's, and can be reopened. A permission prompt
+or an edit from a session in the background still opens at once, naming
+its tab.
 
 ### Reopening a session
 
@@ -365,12 +471,23 @@ there. `cornacai --resume ID` starts with one, and `cornacai --sessions`
 lists them all. An agent without `session/load` says so, and `--resume`
 opens a new session instead.
 
+**Keeping conversations (off by default).** With `keep_conversations =
+true` under `[sessions]` in the config, or `--keep-conversations`,
+Cornacai keeps each session's conversation (your prompts, the agent's
+answers and thoughts, and each tool call's line; the last 4 MiB of it) in
+`cornacai/conversations/` beside `sessions.jsonl`, and the prompts typed
+in each workspace in `cornacai/history/`, both readable by you alone.
+Ctrl+O then reopens a session even when the agent cannot replay it: its
+conversation is shown from Cornacai's own record, over a new session,
+and says so (the agent does not remember it). The prompt's history then
+outlasts the run. Without the setting nothing of a conversation is
+written, and the history lasts while Cornacai runs.
+
 ## Follow-ups
 
-While the agent works, Enter does not send: it says the agent is still
-working and keeps your draft. **Alt+Q** queues the draft as a follow-up of
-this session instead, shown above the prompt, and you can write the next.
-With nothing running or queued, Alt+Q just sends.
+While the agent works, Enter queues what you typed as a follow-up of this
+session, shown above the prompt, and you can write the next. **Alt+Q**
+queues too, at any time: with nothing running or queued, it just sends.
 
 Queued prompts go to the session they were queued in, whichever tab is
 in front, one at a time: the next goes only when the turn before it has
@@ -541,11 +658,12 @@ Promised for 1.x:
 - Cornacai opens no network connection of its own: the agent talks to its
   provider, and Cornacai only to the agent, over its standard streams.
 - It sends no telemetry.
-- It writes no conversation to disk: the conversations, the agent log and
-  the queued follow-ups live in memory, and go when Cornacai quits. On
-  disk are `config.toml` (when it saves the agent) and `sessions.jsonl`
-  (ids, titles, workspaces; see above). A conversation store, if one is
-  ever added, will be opt-in.
+- It writes no conversation to disk unless you ask it to: the
+  conversations, the prompt's history, the agent log and the queued
+  follow-ups live in memory, and go when Cornacai quits. On disk are
+  `config.toml` (when it saves the agent) and `sessions.jsonl` (ids,
+  titles, workspaces; see above). Keeping conversations is opt-in
+  (`keep_conversations`, [above](#reopening-a-session)).
 
 What you send the agent, and what it reads, goes to the agent and from it
 to its provider, under the agent's own terms.
@@ -608,6 +726,12 @@ rs-rich-acp and rs-rich-embed, whose majors are Cornacai's) are on
 - An agent terminal shown live as a terminal in its card: on a PTY its
   output is read as plain text.
 - Sending a selection from the shell pane to the agent.
+- Switching the model, and listing or closing the agent's own sessions:
+  they need protocol support in rs-rich-acp first.
+- Checkpoints (undoing an edit), images in prompts and answers, and
+  managing MCP servers.
+- Copying a code block or an answer, searching the conversation,
+  exporting it, and a notification when a turn ends or a prompt waits.
 
 The design, its security model and its open questions are in
 [the design note](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/design/cornacai.md).

@@ -1979,6 +1979,8 @@ pub(crate) fn spec() -> CommandSpec {
                  - KeyDown KEY, KeyUp KEY: hold a key (Up, Ctrl+F, or one character) down, let \
                  it go; it autorepeats meanwhile (Set KeyRepeat DELAY INTERVAL, 200ms 33ms)\n\
                  - Hold KEY DURATION: KeyDown, wait, KeyUp\n\
+                 - Paste TEXT: paste the text at once, bracketed when the program asked for \
+                 it; \\n is a line break\n\
                  - Set KittyKeyboard on: report the kitty keyboard protocol, so a program can \
                  turn it on and hear releases\n\
                  - Output gif png: write only these formats; without an Output line, every \

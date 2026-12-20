@@ -641,6 +641,11 @@ impl Session {
         self.lock().terminal.keyboard_flags()
     }
 
+    /// Whether the program asked for pastes to be bracketed (mode 2004).
+    pub(crate) fn bracketed_paste(&self) -> bool {
+        self.lock().terminal.bracketed_paste()
+    }
+
     /// Why the session failed (the terminal emulator panicked), if it did.
     pub(crate) fn error(&self) -> Option<String> {
         self.lock().error.clone()

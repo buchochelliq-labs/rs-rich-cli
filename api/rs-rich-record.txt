@@ -666,6 +666,7 @@ pub rich_record::tape::Step::Key::key: rich_record::tape::Key
 pub rich_record::tape::Step::KeyDown(rich_record::keyboard::Press)
 pub rich_record::tape::Step::KeyUp(rich_record::keyboard::Press)
 pub rich_record::tape::Step::Mouse(rich_record::tape::Mouse)
+pub rich_record::tape::Step::Paste(alloc::string::String)
 pub rich_record::tape::Step::Resize
 pub rich_record::tape::Step::Resize::columns: u16
 pub rich_record::tape::Step::Resize::rows: u16

@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "tape": "docs/tapes/cornacai-prompts.tape",
+  "tape_fnv1a64": "8f4f6c009ff9bfc1",
+  "recorder": "rs-rich-record 0.1.1",
+  "rich": "rich (rs-rich-cli) 0.1.1",
+  "commit": "ee70fb8525e527a68808bf8d42596a69b4d796df",
+  "screenshots": [
+    "permission",
+    "permission-diff",
+    "secret-read",
+    "command",
+    "refused"
+  ],
+  "note": "Every frame is real output of the program under test on a PTY."
+}
