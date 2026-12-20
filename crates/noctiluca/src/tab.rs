@@ -1915,8 +1915,24 @@ impl Worker<'_> {
         until: Option<Instant>,
     ) -> Vec<(StillKey, StillRecovery, Option<Vec<u8>>)> {
         let over = || until.is_some_and(|until| Instant::now() >= until);
-        shots.sort_by(|a, b| a.2.y.total_cmp(&b.2.y));
         let mut out = Vec::new();
+        // Chrome captures nothing left of or above the page's origin: a
+        // box wholly there (a carousel's card scrolled out of its box)
+        // has no pixels to take now, and is asked again later; one partly
+        // there is taken as far as it is on the page ([`on_page`]).
+        shots.retain_mut(|(key, state, rect)| {
+            if on_page(rect).is_some() {
+                return true;
+            }
+            let mut state = std::mem::replace(state, StillRecovery::new(state.kind));
+            state.screenshot_due = Some(now + retry_delay(&mut state.screenshot_failures));
+            out.push((key.clone(), state, None));
+            false
+        });
+        for (_, _, rect) in &mut shots {
+            *rect = on_page(rect).unwrap_or(*rect);
+        }
+        shots.sort_by(|a, b| a.2.y.total_cmp(&b.2.y));
         let mut shots = shots.into_iter().peekable();
         let mut captured_any = false;
         // A box put off to another turn: no failure, due at once.
@@ -3135,6 +3151,14 @@ const WAKE_WITHIN: f64 = 2400.0;
 /// in CSS pixels: about two views.
 const SHOT_BAND: f64 = 1600.0;
 
+/// The part of `rect` on the page, right of and below its origin, where
+/// Chrome can capture it; `None` when none of it is.
+fn on_page(rect: &Rect) -> Option<Rect> {
+    let (x, y) = (rect.x.max(0.0), rect.y.max(0.0));
+    let (width, height) = (rect.right() - x, rect.bottom() - y);
+    (width > 0.0 && height > 0.0).then(|| Rect::new(x, y, width, height))
+}
+
 /// The smallest box that holds both.
 fn union_of(a: &Rect, b: &Rect) -> Rect {
     let (x, y) = (a.x.min(b.x), a.y.min(b.y));
@@ -4226,6 +4250,62 @@ mod tests {
                 .all(|m| m.picture.is_some())
         );
         assert!(!worker.stills_pending);
+    }
+
+    #[test]
+    fn no_capture_reaches_left_of_or_above_the_page() {
+        // A carousel's cards to the left of the page (scrolled out of its
+        // box) are in the same row as the ones shown. Chrome captures
+        // nothing left of or above the page's origin: asked for a band
+        // starting there, it starts its picture at the origin instead,
+        // and every box cut from it would be cut from the wrong place.
+        use crate::testing::PageBuilder;
+        let engine = FakeEngine::from_dir(std::path::Path::new("tests/fixtures")).unwrap();
+        let state = engine.state.clone();
+        let mut builder = PageBuilder::new("https://example.test/row", "row", 400.0, 800.0);
+        for (n, x) in [(0, -300.0), (1, 40.0), (2, 140.0)] {
+            builder.image(
+                builder.body(),
+                &format!("https://example.test/{n}.png"),
+                "image",
+                Rect::new(x, 10.0, 16.0, 16.0),
+            );
+        }
+        {
+            let mut state = state.lock().unwrap();
+            state.pages.insert("row".into(), builder.snapshot());
+            state.current = Some("row".into());
+        }
+        let update = |_: Update| {};
+        let (mut worker, jobs, done) = recovery_worker(engine, &update);
+        worker.read().unwrap();
+        assert_eq!(worker.page.as_ref().unwrap().media.len(), 3);
+        let now = Instant::now();
+        worker.capture_stills_at(now);
+        let captures = state.lock().unwrap().captures.clone();
+        assert!(!captures.is_empty());
+        assert!(
+            captures.iter().all(|r| r.x >= 0.0 && r.y >= 0.0),
+            "{captures:?}"
+        );
+        while jobs
+            .try_recv()
+            .map(|(id, bytes)| {
+                done.send((id, Picture::decode_animated(&bytes).ok()))
+                    .unwrap();
+            })
+            .is_ok()
+        {}
+        worker.take_decoded_at(now);
+        let shown: Vec<bool> = worker
+            .page
+            .as_ref()
+            .unwrap()
+            .media
+            .iter()
+            .map(|m| m.picture.is_some())
+            .collect();
+        assert_eq!(shown, [false, true, true]);
     }
 
     #[test]
