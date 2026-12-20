@@ -1266,7 +1266,7 @@ impl Transport for ArtifactTransport {
 /// listing's `requires.plugin_api` is matched against. The crate exports no
 /// constant for it, so it is restated; a test checks it against the
 /// manifest.
-pub(crate) const PLUGIN_API_CRATE_VERSION: &str = "0.1.0";
+pub(crate) const PLUGIN_API_CRATE_VERSION: &str = "0.1.1";
 
 /// This build as the marketplace sees it: rs-rich-plugin-api's version,
 /// its runtime ABI and the WASM capability kinds that ABI knows, passed to
