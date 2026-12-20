@@ -353,6 +353,84 @@ fn a_search_box_with_suggestions_is_typed_in_and_enter_searches() {
 }
 
 #[test]
+fn a_fields_box_has_the_keyboard_from_the_key_that_opens_it() {
+    // What is typed right after the key that opens a field's box goes
+    // into the field: no frame need pass between the two, so nothing a
+    // user types as the box appears is lost.
+    let mut driver = app(
+        Box::new(engine()),
+        projection(Config::default(), "search-results-scrolled.html"),
+    )
+    .driver(100, 40);
+    wait_for(&mut driver, "Search [tide tables_]");
+    driver.press("f");
+    wait_for(&mut driver, "hints");
+    let text = screen(&driver);
+    let before = text.split("Search [tide tables_]").next().unwrap();
+    let label = before
+        .rsplit('[')
+        .next()
+        .and_then(|l| l.split(']').next())
+        .unwrap()
+        .to_string();
+    // The hint's last letter opens the box; the keys after it come
+    // before the box is ever drawn.
+    for key in label.chars() {
+        driver.press(&key.to_string());
+    }
+    driver.press("end");
+    driver.type_text(" today");
+    wait_for(&mut driver, "The \"Search\" field");
+    wait_for(&mut driver, "tide tables today");
+}
+
+#[test]
+fn a_box_that_opens_has_the_keyboard_at_once() {
+    // The address box, find and the history's search take what is typed
+    // right after the key that opens them, with no frame between.
+    let mut driver = app(
+        Box::new(engine()),
+        projection(Config::default(), "search-results-scrolled.html"),
+    )
+    .driver(100, 40);
+    wait_for(&mut driver, "Search [tide tables_]");
+    driver.press("o");
+    driver.type_text("harbour");
+    wait_for(&mut driver, "harbour");
+    assert!(
+        screen(&driver).contains("an address"),
+        "{}",
+        screen(&driver)
+    );
+    driver.press("esc");
+    driver.settle();
+    driver.press("/");
+    driver.type_text("almanac");
+    wait_for(&mut driver, "│almanac");
+    assert!(
+        screen(&driver).contains("Find in page"),
+        "{}",
+        screen(&driver)
+    );
+    driver.press("esc");
+    driver.settle();
+    driver.press("g h");
+    driver.type_text("fixture");
+    wait_for(&mut driver, "search: fixture");
+    driver.press("esc");
+    driver.settle();
+    // The tabs list: the key after the one that opens it is the list's.
+    driver.press("g l");
+    driver.press("esc");
+    driver.settle();
+    assert!(
+        !screen(&driver).contains("Enter goes to it"),
+        "{}",
+        screen(&driver)
+    );
+}
+
+#[test]
 fn a_popup_keeps_the_keys_that_leave_it() {
     // In a field's box every letter is the field's, but the chord bound
     // to the address bar still opens it, from inside the box.

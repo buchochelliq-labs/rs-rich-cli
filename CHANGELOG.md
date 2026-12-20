@@ -94,6 +94,12 @@ Kitty's shared-memory transmission for cheaper video frames.
     (`7777777777775775771y`). Every step is now checked. A duration that
     leaves the years 1 to 9999, which is what a `Date` holds, is now a
     `DateError` (`20000y` gave the year 22026 before).
+  - **noctiluca:** keys typed into a page's text field could be lost. The
+    field's draft heard of them a moment after the keys, and a reading
+    of the page applied between the two found the draft clean and put
+    the field back to the page's value. The reading now takes what is
+    in the field as the draft first. (It was the cause of a test of the
+    search box failing about once in a hundred runs on a busy machine.)
   - **noctiluca:** a page snapshot with no nodes (JSON that is not a
     snapshot) made the page model index out of bounds. It is an empty
     page. A node whose parent index is not before it (a later node, one

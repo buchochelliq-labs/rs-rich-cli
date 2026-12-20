@@ -5989,6 +5989,39 @@ mod update_measurements {
         (driver, b, page, proxy)
     }
     #[test]
+    fn a_reading_of_the_page_keeps_what_was_typed_before_the_draft_heard_of_it() {
+        // Keys typed into a field change its text at once; its draft
+        // hears of them a moment later. A reading of the page that is
+        // applied between the two is of the page before the keys: the
+        // text stays as typed, and the draft is an edit, not clean.
+        let (mut driver, b, _, proxy) = setup();
+        let seen = Arc::new(std::sync::Mutex::new(None));
+        proxy.run_with({
+            let seen = seen.clone();
+            move |_| {
+                let page = b.page.with_untracked(Clone::clone).unwrap();
+                let control = page
+                    .controls
+                    .iter()
+                    .find(|c| c.role.is_text())
+                    .cloned()
+                    .expect("the fixture's message field");
+                let web = b.web_control(&control);
+                let was = web.text.get_untracked();
+                web.text.set(format!("{was} typed"));
+                // (The reading, before any `on_write` of the field ran.)
+                b.refresh_controls();
+                let dirty = web.draft.borrow().is_dirty();
+                *seen.lock().unwrap() = Some((was, web.text.get_untracked(), dirty));
+            }
+        });
+        driver.settle();
+        let (was, now, dirty) = seen.lock().unwrap().clone().expect("the closure ran");
+        assert_eq!(now, format!("{was} typed"));
+        assert!(dirty, "the draft is an edit");
+    }
+
+    #[test]
     fn source_pair_is_atomic_and_external_legacy_replacement_cannot_reuse_it() {
         let (mut driver, b, _, proxy) = setup();
         let mut builder =
