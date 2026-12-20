@@ -1192,6 +1192,9 @@ struct Dom {
     /// This node alone is proven outside an ordinary overflow clip.
     /// Never inherited: positioned descendants can escape that clip.
     overflow_clipped: Vec<bool>,
+    /// Moved under the page from the right of the window
+    /// ([`stack_right_of_window`]).
+    stacked: Vec<bool>,
     /// The [screen-reader twins](Twin): each element of a pair.
     twins: HashMap<usize, (Twin, usize)>,
     /// Elements by their `id`, the first of each.
@@ -1385,6 +1388,7 @@ impl Dom {
             faded: Vec::new(),
             veiled: Vec::new(),
             overflow_clipped: Vec::new(),
+            stacked: vec![false; n],
             twins: HashMap::new(),
             ids: HashMap::new(),
             paint: ints(&layout_tree["paintOrders"]),
@@ -1404,6 +1408,7 @@ impl Dom {
         dom.faded = faded;
         dom.veiled = veiled;
         dom.overflow_clipped = (0..n).map(|i| overflow_clipped(&dom, i)).collect();
+        stack_right_of_window(&mut dom);
         for i in 0..n {
             if let Some(id) = dom.attr(i, "id").filter(|id| !id.is_empty()) {
                 dom.ids.entry(id.to_string()).or_insert(i);
@@ -1588,12 +1593,102 @@ fn veils(dom: &Dom, i: usize) -> bool {
     false
 }
 
+/// The gap, in CSS pixels, between the part of the page that fits the
+/// window and what is stacked under it ([`stack_right_of_window`]).
+const STACKED_GAP: f64 = 24.0;
+
+/// What Chrome lays out wholly to the right of the window, in the page's
+/// flow, is stacked under what fits: a side column of a page wider than
+/// the window (a chat beside a player that keeps its own least width)
+/// drops below the main one, at the left edge with the width Chrome gave
+/// it, rather than being squeezed into the window's last column a letter
+/// a row. Each window's width further right is one more band, under the
+/// one before it.
+///
+/// Not moved: a box that straddles the window's edge, and the lines of
+/// its text past the edge (they are cut there, as before), what is inside a box that scrolls sideways (a shelf pages
+/// it), what is in a fixed box (it has its own layer), and what is
+/// concealed or clipped away.
+fn stack_right_of_window(dom: &mut Dom) {
+    let Some(view) = dom.rect(0).map(|r| r.width).filter(|w| *w > 0.0) else {
+        return;
+    };
+    let n = dom.parent.len();
+    let beyond = |r: Rect| r.x.is_finite() && r.x >= view - 0.5;
+    // Inside a fixed box, or inside a box in the window that scrolls
+    // sideways: not the page's own overflow.
+    let mut held = vec![false; n];
+    for i in 0..n {
+        let Some(p) = usize::try_from(dom.parent[i]).ok().filter(|&p| p < i) else {
+            continue;
+        };
+        held[i] = held[p]
+            || (dom.is_element(i) && dom.style(i, 14) == "fixed")
+            || (dom.is_element(p)
+                && matches!(dom.style(p, SNAPSHOT_OVERFLOW_X), "auto" | "scroll")
+                && dom.rect(p).is_some_and(|r| !beyond(r)));
+    }
+    let shown = |dom: &Dom, i: usize| {
+        !dom.concealed[i] && !dom.overflow_clipped[i] && dom.rect(i).is_some_and(|r| !r.is_empty())
+    };
+    // A box moves whole: a text, or an inline box, only with the box it
+    // is in (a line of a box that straddles the edge is not split off).
+    let mut moves = vec![false; n];
+    for i in 0..n {
+        if held[i] || !dom.rect(i).is_some_and(beyond) {
+            continue;
+        }
+        let with_parent = usize::try_from(dom.parent[i])
+            .ok()
+            .filter(|&p| p < i)
+            .is_some_and(|p| moves[p]);
+        let block = dom.is_element(i) && !matches!(dom.style(i, 0), "inline" | "contents" | "");
+        moves[i] = with_parent || block;
+    }
+    let moved: Vec<usize> = (0..n).filter(|&i| moves[i]).collect();
+    // Something of it must show: a text, or an element with no children
+    // (a picture, a field).
+    let leaf = |dom: &Dom, i: usize| !dom.is_element(i) || dom.children[i].is_empty();
+    let mut top = f64::INFINITY;
+    let mut depth = 0.0f64;
+    for &i in &moved {
+        if shown(dom, i) && leaf(dom, i) {
+            let r = dom.rect(i).unwrap_or_default();
+            top = top.min(r.y);
+            depth = depth.max(r.bottom());
+        }
+    }
+    if !top.is_finite() {
+        return;
+    }
+    let is_moved: HashSet<usize> = moved.iter().copied().collect();
+    let bottom = (0..n)
+        .filter(|i| !is_moved.contains(i) && shown(dom, *i) && leaf(dom, *i))
+        .filter_map(|i| dom.rect(i))
+        .filter(|r| r.right() > 0.0 && r.bottom().is_finite())
+        .map(|r| r.bottom())
+        .fold(0.0, f64::max);
+    let band = depth - top + STACKED_GAP;
+    for i in moved {
+        dom.stacked[i] = true;
+        let Some(k) = dom.layout_of(i) else { continue };
+        let Some(r) = dom.bounds.get_mut(k) else {
+            continue;
+        };
+        let nth = ((r.x + 0.5) / view).floor().max(1.0);
+        r.x -= nth * view;
+        r.y += bottom + STACKED_GAP - top + (nth - 1.0) * band;
+    }
+}
+
 /// Reject only a whole source box outside a known clipped axis. Snapshot
 /// bounds already include scrolling. The outer border box is conservative
 /// for hidden overflow, or clip overflow with a captured zero clip margin.
 /// Missing/unknown or nonzero margins cannot prove that border-box edge.
-/// Containing blocks and transforms are not captured, so stop at a nonstatic
-/// positioned chain rather than guessing whether it escapes an older clip.
+/// An absolute box is clipped from its containing block upwards: the
+/// nearest positioned ancestor stands for it (a transformed ancestor, not
+/// captured, could only be nearer, and what clips the further one clips
+/// then too). A fixed box is not judged: a transform may or may not hold it.
 /// Explicit veils keep their existing semantic-twin/name-only policy.
 fn overflow_clipped(dom: &Dom, i: usize) -> bool {
     let valid = |r: Rect| {
@@ -1605,15 +1700,44 @@ fn overflow_clipped(dom: &Dom, i: usize) -> bool {
     let Some(rect) = dom.rect(i).filter(|&r| valid(r)) else {
         return false;
     };
+    let parent_of = |c: usize| usize::try_from(dom.parent[c]).ok().filter(|&p| p < c);
+    let positioned =
+        |c: usize| dom.is_element(c) && dom.layout[c].is_some() && dom.style(c, 14) != "static";
     let mut child = i;
-    while let Some(parent) = usize::try_from(dom.parent[child])
-        .ok()
-        .filter(|&p| p < child)
-    {
-        if dom.is_element(child) && dom.layout[child].is_some() && dom.style(child, 14) != "static"
-        {
-            return false;
+    // Whether `child` was reached as the box under an absolute box's
+    // containing block: its own position was dealt with.
+    let mut placed = false;
+    // The axes (x, y) a box passed on the way up scrolls on.
+    let mut free = (false, false);
+    while let Some(parent) = parent_of(child) {
+        if !placed && positioned(child) {
+            match dom.style(child, 14) {
+                // Still in the flow: what clips its parent clips it.
+                "relative" | "sticky" => {}
+                // Placed in its nearest positioned ancestor (or in a
+                // nearer transformed one, never a further one): the boxes
+                // between do not clip it, that ancestor and those above
+                // it do. With none, it is placed in the page.
+                "absolute" => {
+                    let mut under = child;
+                    loop {
+                        let Some(up) = parent_of(under) else {
+                            return false;
+                        };
+                        if positioned(up) {
+                            break;
+                        }
+                        under = up;
+                    }
+                    child = under;
+                    placed = true;
+                    continue;
+                }
+                // Fixed: in the window, unless a transform holds it.
+                _ => return false,
+            }
         }
+        placed = false;
         let display = dom.style(parent, 0);
         let clips = |axis| match dom.style(parent, axis) {
             "hidden" => true,
@@ -1637,10 +1761,18 @@ fn overflow_clipped(dom: &Dom, i: usize) -> bool {
                     | "inline-grid"
             )
             && let Some(clip) = dom.rect(parent).filter(|&r| valid(r))
-            && ((clips(SNAPSHOT_OVERFLOW_X) && (rect.x >= clip.right() || rect.right() <= clip.x))
-                || (clips(10) && (rect.y >= clip.bottom() || rect.bottom() <= clip.y)))
+            && ((!free.0
+                && clips(SNAPSHOT_OVERFLOW_X)
+                && (rect.x >= clip.right() || rect.right() <= clip.x))
+                || (!free.1 && clips(10) && (rect.y >= clip.bottom() || rect.bottom() <= clip.y)))
         {
             return true;
+        }
+        // Inside a box that scrolls, what is past a further box's edge
+        // can be scrolled into it: that edge is no proof on that axis.
+        if dom.is_element(parent) {
+            free.0 |= matches!(dom.style(parent, SNAPSHOT_OVERFLOW_X), "auto" | "scroll");
+            free.1 |= matches!(dom.style(parent, 10), "auto" | "scroll");
         }
         child = parent;
     }
@@ -4768,7 +4900,7 @@ fn shell_bars(dom: &Dom) -> HashSet<usize> {
         .filter(|&p| p < on_chain)
     {
         for &c in &dom.children[up] {
-            if c == on_chain || !dom.is_element(c) {
+            if c == on_chain || !dom.is_element(c) || dom.stacked[c] {
                 continue;
             }
             if let Some(b) = dom.rect(c)
@@ -5204,8 +5336,13 @@ mod tests {
                     self.s("1"),
                 ];
                 self.styles.push(style);
-                self.bounds
-                    .push(vec![0.0, index as f64 * 20.0, 100.0, 18.0]);
+                // The document's own box is the window, as in a snapshot of
+                // Chrome's: the size `snapshot` gives as the content's.
+                self.bounds.push(if index == 0 {
+                    vec![0.0, 0.0, 1000.0, 800.0]
+                } else {
+                    vec![0.0, index as f64 * 20.0, 100.0, 18.0]
+                });
                 let t = if kind == 3 { v } else { -1 };
                 self.text.push(t);
             }
@@ -5868,7 +6005,11 @@ mod tests {
 
     #[test]
     fn overflow_clipped_static_ancestor_preserves_positioned_descendant_actions() {
-        for position in ["fixed", "absolute", "relative", ""] {
+        // A fixed box, and an absolute one with no positioned box between
+        // it and the clip, are not placed in the clipping box: they
+        // escape it. (A relative one stays in the flow and is clipped
+        // with it: the test after this one.)
+        for position in ["fixed", "absolute", ""] {
             for ancestor_is_link in [false, true] {
                 let mut f = Fake::new();
                 let strip = f.el(0, "DIV", &[], "block");
@@ -5921,6 +6062,46 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_clip_holds_what_is_placed_inside_it_and_not_what_is_placed_outside() {
+        // A strip that hides its overflow, a holder past its edge, and in
+        // the holder a box with a link. `holder` and `inner` are the
+        // positions of the two.
+        let shows = |strip_position: &str, holder: &str, inner: &str| {
+            let mut f = Fake::new();
+            let strip = f.el(0, "DIV", &[], "block");
+            clip_bounds(&mut f, strip, [20.0, 30.0, 100.0, 60.0]);
+            clip_style(&mut f, strip, 15, "hidden");
+            clip_style(&mut f, strip, 14, strip_position);
+            let outer = f.el(strip, "DIV", &[], "block");
+            clip_bounds(&mut f, outer, [200.0, 30.0, 100.0, 60.0]);
+            clip_style(&mut f, outer, 14, holder);
+            let positioned = f.el(outer, "DIV", &[], "block");
+            clip_bounds(&mut f, positioned, [240.0, 40.0, 60.0, 40.0]);
+            clip_style(&mut f, positioned, 14, inner);
+            let (link, _) = clip_link(
+                &mut f,
+                positioned,
+                "Past the edge",
+                [240.0, 40.0, 60.0, 18.0],
+            );
+            let page = f.page(json!({"nodes": []}));
+            page.controls.iter().any(|c| c.node == link)
+        };
+        // In the flow of the strip: clipped with it.
+        assert!(!shows("static", "static", "relative"));
+        assert!(!shows("static", "static", "sticky"));
+        // Absolute, placed in a box that is itself inside the strip (the
+        // strip, or a relative holder in it): the strip clips it.
+        assert!(!shows("relative", "static", "absolute"));
+        assert!(!shows("static", "relative", "absolute"));
+        assert!(!shows("relative", "relative", "absolute"));
+        // Absolute with nothing positioned up to the strip: placed in
+        // the page, it escapes. Fixed: not judged.
+        assert!(shows("static", "static", "absolute"));
+        assert!(shows("relative", "static", "fixed"));
     }
 
     #[test]

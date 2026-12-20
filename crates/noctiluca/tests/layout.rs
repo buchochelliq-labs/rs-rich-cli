@@ -3093,3 +3093,128 @@ fn a_long_label_after_a_short_text_does_not_move_its_row_to_the_left_edge() {
     assert!(label_column >= 70 && label_row >= row, "{lines:#?}");
     assert!(lines.iter().all(|l| l.chars().count() <= 120), "{lines:#?}");
 }
+
+/// A page 480 pixels wide (60 cells) whose side column Chrome laid out
+/// at `side_x`, with `in_scroller` putting that column inside a box that
+/// scrolls sideways.
+fn with_a_side_column(side_x: f64, in_scroller: bool) -> Vec<String> {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/side-column.html",
+        "Side column",
+        480.0,
+        600.0,
+    );
+    let body = p.body();
+    let main = p.element(
+        body,
+        "DIV",
+        &[],
+        &[],
+        Some(Rect::new(0.0, 0.0, 480.0, 90.0)),
+    );
+    for (n, text) in ["The player is here.", "Under it, the channel's name."]
+        .iter()
+        .enumerate()
+    {
+        let y = 36.0 * n as f64;
+        let para = p.element(main, "P", &[], &[], Some(Rect::new(0.0, y, 480.0, 18.0)));
+        p.text(para, text, Rect::new(0.0, y, 240.0, 18.0));
+    }
+    let holder = if in_scroller {
+        let strip = p.element(
+            body,
+            "DIV",
+            &[],
+            &[],
+            Some(Rect::new(0.0, 0.0, 480.0, 90.0)),
+        );
+        p.set_style(strip, "overflow-x", "auto");
+        strip
+    } else {
+        body
+    };
+    let side = p.element(
+        holder,
+        "DIV",
+        &[],
+        &[],
+        Some(Rect::new(side_x, 0.0, 240.0, 90.0)),
+    );
+    let head = p.element(
+        side,
+        "H4",
+        &[],
+        &[],
+        Some(Rect::new(side_x + 16.0, 0.0, 200.0, 18.0)),
+    );
+    p.text(
+        head,
+        "Stream chat",
+        Rect::new(side_x + 16.0, 0.0, 90.0, 18.0),
+    );
+    let said = p.element(
+        side,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(side_x + 16.0, 36.0, 200.0, 36.0)),
+    );
+    p.text(
+        said,
+        "Welcome to the chat room, everyone here says hello.",
+        Rect::new(side_x + 16.0, 36.0, 200.0, 36.0),
+    );
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    projection(&page, 60, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect()
+}
+
+#[test]
+fn a_side_column_right_of_the_window_drops_under_the_main_one() {
+    // A page that keeps its own least width puts its side column (a chat
+    // beside a player) where the window ends. It is stacked under what
+    // fits, at the left, as wide as Chrome made it: its words whole, in
+    // order. It used to be squeezed into the last column, a letter a row.
+    let lines = with_a_side_column(480.0, false);
+    let at = |t: &str| {
+        lines
+            .iter()
+            .position(|l| l.contains(t))
+            .unwrap_or_else(|| panic!("{t}: {lines:#?}"))
+    };
+    let (main, head, said) = (
+        at("Under it, the channel's name."),
+        at("Stream chat"),
+        at("Welcome to the chat room,"),
+    );
+    assert!(main < head && head < said, "{lines:#?}");
+    assert!(lines[head].starts_with("  Stream chat"), "{lines:#?}");
+    assert!(
+        lines[said..].iter().any(|l| l.contains("says hello.")),
+        "{lines:#?}"
+    );
+    // Nothing of it is left in the window's last columns.
+    assert!(
+        lines[..=main].iter().all(|l| l.chars().count() < 40),
+        "{lines:#?}"
+    );
+    // A column that fits stays beside the main one.
+    let beside = with_a_side_column(240.0, false);
+    let row = |t: &str| beside.iter().position(|l| l.contains(t));
+    assert_eq!(
+        row("Stream chat"),
+        row("The player is here."),
+        "{beside:#?}"
+    );
+    // What a sideways scroller holds past the window is its own to page:
+    // it is not moved under the page.
+    let held = with_a_side_column(480.0, true);
+    assert!(
+        !held.iter().any(|l| l.starts_with("  Stream chat")),
+        "{held:#?}"
+    );
+}
