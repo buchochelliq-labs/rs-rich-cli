@@ -35,9 +35,11 @@ pub enum Rule {
     /// known icon's is drawn as its glyph (`[⋯]` for "More actions",
     /// `[✕]` for "Close").
     IconButtons,
-    /// A grid's or a wrapping flex row's items are snapped to equal cell
-    /// widths that tile it, with fewer columns when a column would be
-    /// narrower than [`MIN_GRID_CELLS`].
+    /// A grid's or a wrapping flex row's alike cards, when Chrome gave
+    /// them fewer than [`FITTED_GRID_CELLS`] cells each, flow into fewer
+    /// columns of at least [`MIN_GRID_CELLS`]. A grid Chrome fitted, and
+    /// one whose items differ in width (a designed arrangement), stays as
+    /// Chrome arranged it.
     SnapGrids,
     /// On a terminal narrower than [`NARROW_COLUMNS`], a navigation or
     /// complementary landmark (with no field and no live log in it)
@@ -374,6 +376,9 @@ pub const MAX_PICTURE_ROWS: usize = 14;
 pub const NARROW_COLUMNS: u16 = 100;
 /// A grid card is at least this many cells wide when grids snap.
 pub const MIN_GRID_CELLS: usize = 32;
+/// A grid whose cards Chrome gave at least this many cells each is left
+/// as Chrome arranged it: grids snap only when a card is narrower.
+pub const FITTED_GRID_CELLS: usize = 24;
 /// A picture of text is a banner at least this many times wider than
 /// tall.
 pub const BANNER_RATIO: f64 = 4.0;

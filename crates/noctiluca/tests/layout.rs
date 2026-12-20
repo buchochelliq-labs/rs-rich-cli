@@ -836,11 +836,11 @@ fn a_sticky_header_read_while_scrolled_is_pinned_not_mid_page() {
     // reported where it is stuck, 327 pixels down, under the first result.
     let (lines, pinned, _) = strips("search-results-scrolled", 100);
     assert!(
-        pinned.iter().any(|l| l.contains("Search ‹tide tables ▾›")),
+        pinned.iter().any(|l| l.contains("Search [tide tables_]")),
         "{pinned:#?}"
     );
     assert!(
-        !lines.iter().any(|l| l.contains("tide tables ▾")),
+        !lines.iter().any(|l| l.contains("tide tables_")),
         "{lines:#?}"
     );
     // The page starts with what is under the header: the result tabs.

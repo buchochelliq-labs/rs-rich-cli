@@ -296,7 +296,9 @@ pub enum Role {
     CheckBox,
     Switch,
     Radio,
-    /// A select, or any combo box.
+    /// A `<select>`. A combo box the user types in is a [`Role::TextBox`]
+    /// or a [`Role::SearchBox`], and one the page draws itself a
+    /// [`Role::Button`] ([`settle_role`]).
     ComboBox,
     ListBox,
     Slider,
@@ -318,6 +320,10 @@ impl Role {
             "radio" | "menuitemradio" => Role::Radio,
             "combobox" | "comboBoxMenuButton" | "comboBoxSelect" => Role::ComboBox,
             "listbox" => Role::ListBox,
+            // A suggestion under an editable combo box, an item of a
+            // page-made list: chosen with a click, as a menu's item is.
+            // (A `<select>`'s own options are never walked.)
+            "option" => Role::MenuItem,
             "slider" => Role::Slider,
             "spinbutton" => Role::SpinButton,
             "tab" => Role::Tab,
@@ -2296,7 +2302,11 @@ impl Walker<'_> {
             self.media(i, MediaKind::Image, context);
         }
         // Controls: an interactive role in the AX tree, or a form element.
-        let role = self.ax.role(backend).or_else(|| dom_role(dom, i));
+        let role = self
+            .ax
+            .role(backend)
+            .or_else(|| dom_role(dom, i))
+            .and_then(|role| settle_role(dom, i, role));
         // Past the controls' limit, an element is read as what it holds.
         if let Some(role) = role.filter(|_| self.room_for_control(backend)) {
             // Transparent until hovered: on the page's lists, not drawn.
@@ -3760,6 +3770,58 @@ fn words_of(text: &str) -> Vec<String> {
     words
 }
 
+/// The role a control is used through, from the one the accessibility
+/// tree gives it and the element it is on.
+///
+/// The tree says `combobox` for three different things: a `<select>`, a
+/// text box with suggestions (`<input role="combobox">`: every
+/// autocomplete search box), and a button the page opens a list of its own
+/// from. Only the first has options to choose among here; the second is
+/// typed in, the third clicked. A `listbox` that is not a `<select>` is
+/// the page's own list: `None`, so it is read as what it holds, its
+/// options controls of their own.
+fn settle_role(dom: &Dom, i: usize, role: Role) -> Option<Role> {
+    let name = dom.name[i].as_str();
+    match role {
+        Role::ComboBox | Role::ListBox if name == "SELECT" => Some(role),
+        Role::ComboBox if matches!(name, "INPUT" | "TEXTAREA") => {
+            // What the element is: a text box, or a search box when it
+            // says so (its type, or a `search` landmark around it).
+            match dom_role(dom, i)? {
+                Role::TextBox if in_search(dom, i) => Some(Role::SearchBox),
+                other => Some(other),
+            }
+        }
+        Role::ComboBox if editable(dom, i) => Some(Role::TextBox),
+        Role::ComboBox => Some(Role::Button),
+        Role::ListBox => None,
+        other => Some(other),
+    }
+}
+
+/// Whether the user can type in element `i` (`contenteditable`).
+fn editable(dom: &Dom, i: usize) -> bool {
+    dom.attr(i, "contenteditable")
+        .is_some_and(|v| !v.eq_ignore_ascii_case("false"))
+}
+
+/// Whether element `i` is inside a search form (`role="search"`, or a
+/// `<search>` element).
+fn in_search(dom: &Dom, i: usize) -> bool {
+    let mut at = dom.parent[i];
+    while let Ok(p) = usize::try_from(at) {
+        if dom.name[p] == "SEARCH"
+            || dom
+                .attr(p, "role")
+                .is_some_and(|r| r.eq_ignore_ascii_case("search"))
+        {
+            return true;
+        }
+        at = dom.parent[p];
+    }
+    false
+}
+
 /// A form element's role when the AX tree has none for it.
 fn dom_role(dom: &Dom, i: usize) -> Option<Role> {
     match dom.name[i].as_str() {
@@ -4654,6 +4716,108 @@ mod tests {
             };
             build(&snapshot, &mut Revisions::new())
         }
+    }
+
+    /// The role of the one element `name` with `attrs` that the
+    /// accessibility tree calls `ax_role`, inside `around` (an element's
+    /// name and attributes) when given.
+    fn settled(
+        name: &str,
+        attrs: &[(&str, &str)],
+        ax_role: &str,
+        around: Option<(&str, &[(&str, &str)])>,
+    ) -> Vec<Role> {
+        let mut f = Fake::new();
+        let html = f.el(0, "HTML", &[], "block");
+        let body = f.el(html, "BODY", &[], "block");
+        let parent = match around {
+            Some((name, attrs)) => f.el(body, name, attrs, "block"),
+            None => body,
+        };
+        let node = f.el(parent, name, attrs, "inline-block");
+        if !matches!(name, "INPUT" | "TEXTAREA" | "SELECT") {
+            f.text(node, "Sort by");
+        }
+        let page = f.page(json!({"nodes": [{
+            "backendDOMNodeId": 100 + node,
+            "role": {"value": ax_role},
+            "name": {"value": "Search"},
+        }]}));
+        page.controls.iter().map(|c| c.role.clone()).collect()
+    }
+
+    #[test]
+    fn a_combo_box_is_what_its_element_is_used_as() {
+        // An autocomplete search box (YouTube's, MDN's, every site
+        // search): a text box with suggestions, typed in.
+        assert_eq!(
+            settled("INPUT", &[("role", "combobox")], "combobox", None),
+            [Role::TextBox]
+        );
+        assert_eq!(
+            settled("INPUT", &[("type", "text")], "combobox", None),
+            [Role::TextBox]
+        );
+        // … a search box when its type or its form says so.
+        assert_eq!(
+            settled("INPUT", &[("type", "search")], "combobox", None),
+            [Role::SearchBox]
+        );
+        assert_eq!(
+            settled(
+                "INPUT",
+                &[("name", "q")],
+                "combobox",
+                Some(("FORM", &[("role", "search")]))
+            ),
+            [Role::SearchBox]
+        );
+        assert_eq!(
+            settled("INPUT", &[], "combobox", Some(("SEARCH", &[]))),
+            [Role::SearchBox]
+        );
+        assert_eq!(settled("TEXTAREA", &[], "combobox", None), [Role::TextBox]);
+        // An editable box the page made its combo box.
+        assert_eq!(
+            settled("DIV", &[("contenteditable", "true")], "combobox", None),
+            [Role::TextBox]
+        );
+        // A button that opens the page's own list: clicked.
+        assert_eq!(
+            settled("DIV", &[("role", "combobox")], "combobox", None),
+            [Role::Button]
+        );
+        assert_eq!(
+            settled("BUTTON", &[], "comboBoxMenuButton", None),
+            [Role::Button]
+        );
+        // A real select keeps its options.
+        assert_eq!(settled("SELECT", &[], "combobox", None), [Role::ComboBox]);
+        assert_eq!(
+            settled("SELECT", &[], "comboBoxSelect", None),
+            [Role::ComboBox]
+        );
+        assert_eq!(
+            settled("SELECT", &[("multiple", "")], "listbox", None),
+            [Role::ListBox]
+        );
+        // The page's own list is read as what it holds; each of its
+        // options (a suggestion) is chosen with a click.
+        assert_eq!(settled("UL", &[("role", "listbox")], "listbox", None), []);
+        assert_eq!(
+            settled("LI", &[("role", "option")], "option", None),
+            [Role::MenuItem]
+        );
+        // The plain roles are unchanged.
+        assert_eq!(settled("INPUT", &[], "textbox", None), [Role::TextBox]);
+        assert_eq!(
+            settled("INPUT", &[("type", "search")], "searchbox", None),
+            [Role::SearchBox]
+        );
+        assert_eq!(
+            settled("INPUT", &[("type", "password")], "textbox", None),
+            [Role::Password]
+        );
     }
 
     fn clip_style(f: &mut Fake, node: i64, at: usize, value: &str) {

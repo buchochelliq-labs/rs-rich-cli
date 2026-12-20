@@ -1549,10 +1549,36 @@ fn activate(b: Browser, index: usize, cx: &mut Ctx) {
         Size::Fixed(3 + 2)
     };
     cx.modal(Size::Percent(70), height, move || {
-        web_widget(b, vec![node])
-            .on_key("esc", |cx| cx.pop())
-            .panel(&title)
+        leaving_keys(
+            b,
+            web_widget(b, vec![node])
+                .on_key("esc", |cx| cx.pop())
+                .panel(&title),
+        )
     });
+}
+
+/// A popup's node with the keys that leave it: whatever it holds (a text
+/// box takes every letter), the chords bound to quitting and to the
+/// address bar still run (`Ctrl+Q`, `Ctrl+L`, `F6`), seen before the
+/// popup's own widgets. Plain keys stay the popup's; Esc is each popup's
+/// own binding.
+fn leaving_keys(b: Browser, node: Node) -> Node {
+    node.previews_keys().on_any_key(move |cx, key| {
+        if crate::pixel_view::passes(key) {
+            return false;
+        }
+        let action = b.keymap.with_untracked(|k| actions::action_for(k, key));
+        match action.as_deref() {
+            Some("quit") => cx.quit(),
+            Some(id @ ("address" | "open")) => {
+                cx.pop();
+                run(b, id, cx);
+            }
+            _ => return false,
+        }
+        true
+    })
 }
 
 #[doc(hidden)]
@@ -1724,24 +1750,34 @@ fn site_key(b: Browser, key: Key) -> Option<Target> {
 }
 
 /// A text box in a box: Enter gives its text to `submit`.
-fn prompt(title: &str, initial: String, cx: &mut Ctx, submit: impl Fn(String, &mut Ctx) + 'static) {
+fn prompt(
+    b: Browser,
+    title: &str,
+    initial: String,
+    cx: &mut Ctx,
+    submit: impl Fn(String, &mut Ctx) + 'static,
+) {
     let title = title.to_string();
     let text = signal(initial);
     cx.modal(Size::Percent(80), Size::Fixed(3), move || {
-        input(text)
-            .on_submit(move |value, cx| {
-                let value = value.to_string();
-                cx.pop();
-                submit(value, cx);
-            })
-            .on_key("esc", |cx| cx.pop())
-            .autofocus()
-            .panel(&title)
+        leaving_keys(
+            b,
+            input(text)
+                .on_submit(move |value, cx| {
+                    let value = value.to_string();
+                    cx.pop();
+                    submit(value, cx);
+                })
+                .on_key("esc", |cx| cx.pop())
+                .autofocus()
+                .panel(&title),
+        )
     });
 }
 
 fn open_prompt(b: Browser, initial: String, cx: &mut Ctx) {
     prompt(
+        b,
         "Open: an address, a keyword, or words to search",
         initial,
         cx,
@@ -1759,7 +1795,7 @@ fn open_prompt(b: Browser, initial: String, cx: &mut Ctx) {
 
 fn find_prompt(b: Browser, cx: &mut Ctx) {
     let initial = b.find.get_untracked().unwrap_or_default();
-    prompt("Find in page", initial, cx, move |query, cx| {
+    prompt(b, "Find in page", initial, cx, move |query, cx| {
         b.find.set((!query.is_empty()).then_some(query));
         b.find_at.set(usize::MAX);
         if b.find.get_untracked().is_some() {

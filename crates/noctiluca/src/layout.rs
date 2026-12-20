@@ -2224,10 +2224,13 @@ fn project_part(
                     .items
                     .iter()
                     .any(|r| page.logs.iter().any(|l| inside(r, &l.rect)));
-            let minimum = if paired {
-                32
+            let (minimum, fits) = if paired {
+                (32, 32)
             } else {
-                crate::adapt::MIN_GRID_CELLS
+                (
+                    crate::adapt::MIN_GRID_CELLS,
+                    crate::adapt::FITTED_GRID_CELLS,
+                )
             };
             snap_grid(
                 grid,
@@ -2236,6 +2239,7 @@ fn project_part(
                 (cw, ch),
                 &snap,
                 minimum,
+                fits,
                 |item| {
                     (
                         &mut item.top,
@@ -3346,6 +3350,7 @@ fn snap_grid<T>(
     cell: (f64, f64),
     snap: &dyn Fn(f64, f64) -> (usize, usize),
     minimum: usize,
+    fits: usize,
     parts: impl Fn(
         &mut T,
     ) -> (
@@ -3376,6 +3381,29 @@ fn snap_grid<T>(
         .iter()
         .all(|r| r.height <= 1.5 * ch && r.width / cw < minimum as f64 / 2.0);
     if count < 2 || width < 2 || columns == 0 || pieces {
+        return;
+    }
+    // A grid Chrome fitted stays as Chrome arranged it: the rule is for
+    // cards too narrow to read in cells, never a second opinion on a
+    // layout that works. Items of unequal widths are a designed
+    // arrangement (a lead story's headline, picture and side column over
+    // a twelve-column grid), not cards: equal widths would move the
+    // picture under the headline and the side column down the page. And
+    // alike cards that each have `fits` cells need nothing.
+    let side_by_side: Vec<&crate::engine::Rect> = chrome_rows
+        .iter()
+        .filter(|row| row.len() > 1)
+        .flat_map(|row| row.iter().map(|&n| &grid.items[n]))
+        .collect();
+    let narrowest = side_by_side
+        .iter()
+        .map(|r| r.width)
+        .fold(f64::MAX, f64::min);
+    let widest = side_by_side.iter().map(|r| r.width).fold(0.0, f64::max);
+    let alike = widest - narrowest <= (2.0 * cw).max(0.1 * widest);
+    // (One that runs past the screen's edge is not fitted: it flows.)
+    let in_room = grid.rect.right() <= columns as f64 * cw + 1.0;
+    if in_room && (!alike || narrowest / cw >= fits as f64) {
         return;
     }
     let fit = rich_intuituive::layout::adaptive_columns(

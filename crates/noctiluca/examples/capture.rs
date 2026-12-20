@@ -5,6 +5,10 @@
 //! `{"dom": …, "ax": …}`. With `--cost`, prints instead what each reading
 //! costs: the median of five snapshots and five AX trees, and their sizes.
 //! `--columns N` lays the pages out N cells wide (100 by default).
+//! A page may be an `http(s)://` address too (a real site's snapshot, to
+//! work on its layout offline): `--wait SECS` then gives its scripts time,
+//! and the file is named after `NAME=` before the address
+//! (`bbc=https://www.bbc.com/news`), else after its host.
 //! `--frames OUT_DIR PAGE.html` records instead the frames of the page's
 //! first video as Chrome paints them, cut to its box:
 //! `OUT_DIR/STEM-NN.jpg`, STEM the video file's name without its
@@ -146,6 +150,11 @@ fn main() -> std::io::Result<()> {
         args.remove(0);
         columns = args.remove(0).parse().unwrap_or(100);
     }
+    let mut wait = Duration::from_millis(300);
+    if args.first().is_some_and(|a| a == "--wait") {
+        args.remove(0);
+        wait = Duration::from_secs_f64(args.remove(0).parse().unwrap_or(0.3));
+    }
     let out = PathBuf::from(if cost {
         ".".to_string()
     } else {
@@ -158,8 +167,20 @@ fn main() -> std::io::Result<()> {
         );
     }
     for page in args {
-        let page = PathBuf::from(page);
-        let url = file_url(&page)?;
+        // `NAME=https://…`, `https://…` or a file.
+        let (named, address) = match page.split_once('=') {
+            Some((name, rest)) if rest.starts_with("http") && !name.contains('/') => {
+                (Some(name.to_string()), rest.to_string())
+            }
+            _ => (None, page.clone()),
+        };
+        let remote = address.starts_with("http://") || address.starts_with("https://");
+        let page = PathBuf::from(&address);
+        let url = if remote {
+            address.clone()
+        } else {
+            file_url(&page)?
+        };
         engine.open(TabId(0), &url)?;
         let start = Instant::now();
         let snapshot = loop {
@@ -168,7 +189,17 @@ fn main() -> std::io::Result<()> {
                 let at = snapshot.dom["documents"][0]["documentURL"]
                     .as_u64()
                     .unwrap_or(0);
-                if !engine.state(TabId(0)).loading && strings[at as usize] == url.as_str() {
+                // A real site may redirect: any document but the blank one.
+                let there = if remote {
+                    strings[at as usize]
+                        .as_str()
+                        .is_some_and(|s| s.starts_with("http"))
+                } else {
+                    strings[at as usize] == url.as_str()
+                };
+                // (One that never stops loading, a stream, is read anyway.)
+                let patient = remote && start.elapsed() > Duration::from_secs(25);
+                if (!engine.state(TabId(0)).loading || patient) && there {
                     break snapshot;
                 }
             }
@@ -178,12 +209,17 @@ fn main() -> std::io::Result<()> {
             std::thread::sleep(Duration::from_millis(50));
         };
         // Let the page's own script finish.
-        std::thread::sleep(Duration::from_millis(300));
-        let name = page
-            .file_stem()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .to_string();
+        std::thread::sleep(wait);
+        let name = named.unwrap_or_else(|| {
+            if remote {
+                noctiluca::__private::url::host(&url).unwrap_or_else(|| "page".into())
+            } else {
+                page.file_stem()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string()
+            }
+        });
         if !cost {
             let snapshot = engine.snapshot(TabId(0))?;
             let all = json!({"dom": snapshot.dom, "ax": snapshot.ax});
