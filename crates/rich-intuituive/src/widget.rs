@@ -900,6 +900,14 @@ pub(crate) fn named_style(console: &Console, name: &str) -> Option<Style> {
         .ok()
 }
 
+/// The style of the bar at the left edge of a selected row, in a theme
+/// that draws one (the design language's): its `selection.bar`.
+pub(crate) fn selection_bar(console: &Console) -> Option<Style> {
+    (crate::design::look().gutter > 0)
+        .then(|| named_style(console, "selection.bar"))
+        .flatten()
+}
+
 /// A theme style by name, or `fallback` parsed.
 pub(crate) fn theme_style(console: &Console, name: &str, fallback: &str) -> Style {
     console

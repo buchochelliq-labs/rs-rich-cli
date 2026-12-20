@@ -519,6 +519,105 @@ impl Palette {
         self.primary.is_system_defined()
     }
 
+    /// The palette whose base colours are `roles`': what the design
+    /// language's themes generate their shades from.
+    pub(crate) fn of_roles(roles: &crate::design::Roles, dark: bool) -> Palette {
+        let color = |spec: &str| Color::parse(spec).expect("a role's colour parses");
+        let hex = |spec: &str| {
+            let rgb = color(spec).get_truecolor().expect("a colour");
+            format!("#{:02x}{:02x}{:02x}", rgb.red, rgb.green, rgb.blue)
+        };
+        let solid = |spec: &str| color(&hex(spec));
+        Palette::new(solid(&roles.primary))
+            .secondary(solid(&roles.solid))
+            .accent(solid(&roles.accent))
+            .success(solid(&roles.success))
+            .warning(solid(&roles.warning))
+            .error(solid(&roles.error))
+            .foreground(solid(&roles.text))
+            .background(solid(&roles.background))
+            .surface(solid(&roles.surface))
+            .panel(solid(&roles.panel))
+            .dark(dark)
+            .variable("boost", &hex(&roles.boost))
+            .variable("text", &hex(&roles.text))
+            .variable("text-muted", &hex(&roles.muted))
+            .variable("text-disabled", &hex(&roles.faint))
+            .variable("foreground-muted", &hex(&roles.muted))
+            .variable("foreground-disabled", &hex(&roles.border))
+            .variable("block-cursor-background", &hex(&roles.selection))
+    }
+
+    /// The design language's dark (`true`) or light palette, "Tide":
+    /// what [`Theme::tide_dark`](crate::Theme::tide_dark) and
+    /// [`Theme::tide_light`](crate::Theme::tide_light) generate their
+    /// shades from.
+    ///
+    /// ```
+    /// use intuituive::Palette;
+    ///
+    /// let colors = Palette::tide(true).colors();
+    /// let get = |name: &str| colors.iter().find(|(n, _)| n == name).unwrap().1.clone();
+    /// assert_eq!(get("background"), "#0F131A");
+    /// assert_eq!(get("surface"), "#171D28");
+    /// ```
+    pub fn tide(dark: bool) -> Palette {
+        Palette::of_roles(&crate::design::Roles::tide(dark), dark)
+    }
+
+    /// The roles a theme of this palette draws in, from its generated
+    /// colours; `None` for a palette of terminal colours, which has no
+    /// shades to step the grounds with.
+    pub(crate) fn roles(&self) -> Option<crate::design::Roles> {
+        if self.is_ansi() {
+            return None;
+        }
+        let solid = self.solid();
+        let get = |name: &str| -> String {
+            solid
+                .iter()
+                .find(|(n, _, _)| n == name)
+                .map(|(_, c, _)| c.to_lowercase())
+                .expect("a generated colour")
+        };
+        let rgba = |name: &str| Rgba::parse(&get(name)).expect("a generated colour");
+        let hex = |c: Rgba| c.hex().to_lowercase();
+        let dark = self.dark;
+        let (background, surface, primary) = (rgba("background"), rgba("surface"), rgba("primary"));
+        // The steps above the panel and below the page.
+        let boost = if dark {
+            rgba("panel").lighten(0.07)
+        } else {
+            rgba("panel").darken(0.06)
+        };
+        let down = |amount: f64| background.blend(BLACK, amount, Some(1.0));
+        let on_solid = contrast_on(&get("primary")).to_lowercase();
+        Some(crate::design::Roles {
+            background: get("background"),
+            surface: get("surface"),
+            panel: get("panel"),
+            boost: hex(boost),
+            selection: hex(surface.blend(primary, 0.22, Some(1.0))),
+            selection_blur: hex(boost),
+            backdrop: hex(down(if dark { 0.4 } else { 0.2 })),
+            shadow: hex(down(if dark { 0.65 } else { 0.32 })),
+            border: get("foreground-disabled"),
+            text: get("text"),
+            muted: get("text-muted"),
+            faint: get("text-disabled"),
+            primary: get("border"),
+            solid: get("primary"),
+            on_solid,
+            accent: get("accent"),
+            success: get("text-success"),
+            warning: get("text-warning"),
+            error: get("text-error"),
+            link: get("text-primary"),
+            diff_added: get("success-muted"),
+            diff_removed: get("error-muted"),
+        })
+    }
+
     /// The colours it generates, by Textual's names, as CSS: `#RRGGBB`,
     /// `#RRGGBBAA` where Textual gives an alpha (`boost`, `text`), or a
     /// terminal colour's name in an ANSI palette (`blue 50%` faded).

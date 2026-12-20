@@ -41,6 +41,7 @@ use rich_interact::{
     SessionOptions,
 };
 
+use crate::design::Role;
 use crate::inspect::{Handled, Inspector, Names, NodeTiming, Probe, TraceEntry, Traced};
 use crate::node::{Axis, FrameState, Node, with_node};
 use crate::notify::{Corner, Level, Note};
@@ -1637,12 +1638,22 @@ impl std::error::Error for ThemeError {
 /// The app's look: the styles of the parts the framework draws (borders,
 /// the focused border, panel titles), and named styles for markup.
 ///
-/// Every named style works in console markup: `[accent]…[/]`. The presets
-/// define `accent`, `muted`, `good`, `warn`, `bad` and `selected` (a
-/// [`list`](crate::list)'s selected row), and the framework's
-/// own as `border`, `border.focused` and `title` (and `tooltip` and
-/// `drop.target`, reverse unless a theme sets them), so an app restyles by
-/// name and switches themes at run time with [`Ctx::set_theme`].
+/// The default is the design language's dark theme
+/// ([`tide_dark`](Self::tide_dark)); [`tide_light`](Self::tide_light) is
+/// its light one, and each has a form for 256 colours, for 16 and for
+/// none, which the app picks by what its console shows
+/// ([`for_colors`](Self::for_colors)).
+///
+/// Every named style works in console markup: `[accent]…[/]`. Every
+/// built-in theme defines the [roles](crate::design::Role) (`primary`,
+/// `muted`, `success`, `surface`, `selection`, …), which is what app code
+/// names. The older names stay as other names for them: `good` is
+/// `success`, `warn` is `warning`, `bad` is `error` in bold and
+/// `selected` is `selection` (a [`list`](crate::list)'s selected row).
+/// The framework's own are `border`, `border.focused` and `title`, and one
+/// per component part (`button.primary`, `tabs.selected`, `tooltip`, …),
+/// so an app restyles by name and switches themes at run time with
+/// [`Ctx::set_theme`].
 ///
 /// ```
 /// use intuituive::prelude::*;
@@ -1663,13 +1674,40 @@ pub struct Theme {
     pub title: Style,
     /// Named styles for markup, in addition to rich's defaults.
     pub styles: Vec<(String, Style)>,
+    /// What it sets besides styles: the painted ground, the selection's
+    /// bar, the default paddings.
+    pub(crate) look: crate::design::Look,
+    /// Its forms for consoles of fewer colours.
+    forms: Option<std::sync::Arc<Forms>>,
+}
+
+/// A theme's forms for consoles that show fewer colours than it is
+/// written in.
+#[derive(Debug)]
+struct Forms {
+    /// For 256 colours.
+    eight_bit: Theme,
+    /// For the terminal's 16.
+    standard: Theme,
+    /// For none.
+    none: Theme,
 }
 
 impl Default for Theme {
+    /// The design language's dark theme: [`Theme::tide_dark`].
     fn default() -> Self {
-        Theme::dark()
+        Theme::tide_dark()
     }
 }
+
+/// The environment variable naming the theme a headless
+/// [`driver`](App::driver) draws an app in when its code sets none: a
+/// [built-in theme's name](Theme::named). A test suite written against
+/// one look pins it with this (`INTUITUIVE_TEST_THEME=dark` is the
+/// 16-colour preset every release before 0.1.1 drew in), and keeps its
+/// expectations when the default look changes. An app run on a terminal
+/// never reads it.
+pub const TEST_THEME_VAR: &str = "INTUITUIVE_TEST_THEME";
 
 fn style(definition: &str) -> Style {
     Style::parse(definition).expect("a built-in style parses")
@@ -1714,10 +1752,209 @@ impl Theme {
                 .iter()
                 .map(|(name, definition)| (name.to_string(), style(definition)))
                 .collect(),
+            look: crate::design::Look::CLASSIC,
+            forms: None,
         }
     }
 
-    /// For dark terminals (the default).
+    /// The styles of `roles` this theme does not name yet, added: the
+    /// presets' way to the roles, their own faces kept (a selected row
+    /// stays as `selected` has it).
+    fn with_roles_under(mut self, roles: &crate::design::Roles) -> Theme {
+        let own = |theme: &Theme, name: &str| {
+            theme
+                .styles
+                .iter()
+                .find(|(n, _)| n == name)
+                .map(|(_, style)| style.clone())
+        };
+        for (role, older) in [
+            (Role::Selection, "selected"),
+            (Role::SelectionBlur, "selected"),
+            (Role::Success, "good"),
+            (Role::Warning, "warn"),
+            (Role::Error, "bad"),
+        ] {
+            if let Some(style) = own(&self, older) {
+                self.styles.push((role.name().to_string(), style));
+            }
+        }
+        for role in Role::ALL {
+            if own(&self, role.name()).is_none() {
+                let style = match role {
+                    Role::Border => self.border.clone(),
+                    Role::Focus => self.border_focused.clone(),
+                    _ => style(&roles.definition(role)),
+                };
+                self.styles.push((role.name().to_string(), style));
+            }
+        }
+        self
+    }
+
+    /// The design language's dark theme, "Tide": the default. Grounds
+    /// that step up from the page (`background`, `surface`, `panel`,
+    /// `boost`), blue for the focus, links and the one main action, amber
+    /// for keys, and a selection that is a tinted ground under a bar,
+    /// never reverse video. A full-screen app paints its `background`
+    /// under everything ([`ground`](Self::ground) turns that off).
+    ///
+    /// It has a form for each colour depth, and the app draws in the one
+    /// its console shows ([`for_colors`](Self::for_colors)): the 256
+    /// colours of an xterm palette, each role an entry chosen for it; the
+    /// terminal's 16, where the grounds are the terminal's own; and none,
+    /// which is [`mono`](Self::mono).
+    ///
+    /// ```
+    /// use intuituive::design::{Role, contrast};
+    /// use intuituive::Theme;
+    ///
+    /// let theme = Theme::tide_dark();
+    /// let text = theme.role(Role::Text);
+    /// let page = theme.role(Role::Background);
+    /// let ratio = contrast(text.color().unwrap(), page.bgcolor().unwrap()).unwrap();
+    /// assert!(ratio > 7.0);
+    /// ```
+    pub fn tide_dark() -> Theme {
+        Theme::tide(true)
+    }
+
+    /// The design language's light theme: the same roles as
+    /// [`tide_dark`](Self::tide_dark), designed for a light ground rather
+    /// than inverted, with its own forms for 256 and 16 colours.
+    pub fn tide_light() -> Theme {
+        Theme::tide(false)
+    }
+
+    fn tide(dark: bool) -> Theme {
+        use crate::design::{Look, Roles};
+        let look = Look {
+            dark: Some(dark),
+            ansi: Some(false),
+            ..Look::TIDE
+        };
+        let build = |roles: &Roles| {
+            Theme::from_palette_only(&crate::Palette::of_roles(roles, dark)).with_roles(roles, look)
+        };
+        let mut theme = build(&Roles::tide(dark));
+        let mut eight_bit = build(&Roles::tide_256(dark));
+        for (_, style) in &mut eight_bit.styles {
+            *style = crate::design::style_256(style);
+        }
+        eight_bit.border = crate::design::style_256(&eight_bit.border);
+        eight_bit.border_focused = crate::design::style_256(&eight_bit.border_focused);
+        // In 16 colours there is no ground to paint: the terminal's own.
+        let sixteen = Look {
+            ground: false,
+            ansi: Some(true),
+            ..look
+        };
+        let ansi = crate::Palette::named(if dark { "ansi-dark" } else { "ansi-light" })
+            .expect("a built-in palette");
+        let standard = Theme::from_palette_only(&ansi).with_roles(&Roles::tide_16(dark), sixteen);
+        let mut none = Theme::mono();
+        none.look = Look {
+            dark: Some(dark),
+            ..none.look
+        };
+        theme.forms = Some(std::sync::Arc::new(Forms {
+            eight_bit,
+            standard,
+            none,
+        }));
+        theme
+    }
+
+    /// The styles of `roles` over this theme's, and its borders from
+    /// them.
+    fn with_roles(mut self, roles: &crate::design::Roles, look: crate::design::Look) -> Theme {
+        for (name, definition) in roles.styles() {
+            self.styles.retain(|(n, _)| *n != name);
+            self.styles.push((name, style(&definition)));
+        }
+        self.border = style(&roles.definition(Role::Border));
+        self.border_focused = style(&roles.definition(Role::Focus));
+        self.title = style("bold");
+        self.look = look;
+        self
+    }
+
+    /// The form of this theme for a console that shows `colors`: itself
+    /// for true colour, or where it has no other form (a theme
+    /// [from a palette](Self::from_palette), a preset); for the design
+    /// language's themes, their 256-colour form, their 16-colour form, or
+    /// [`mono`](Self::mono) for a console without colour. An app picks
+    /// the form itself, from its [console](App::console).
+    ///
+    /// ```
+    /// use intuituive::design::Role;
+    /// use intuituive::Theme;
+    /// use rich::ColorSystem;
+    ///
+    /// let theme = Theme::tide_dark();
+    /// let page = |theme: &Theme| theme.role(Role::Background).bgcolor().cloned();
+    /// assert_eq!(page(&theme).unwrap().name, "#0f131a");
+    /// let low = theme.for_colors(Some(ColorSystem::EightBit));
+    /// assert_eq!(page(&low).unwrap().name, "color(233)");
+    /// // In 16 colours the page is the terminal's own background.
+    /// assert!(page(&theme.for_colors(Some(ColorSystem::Standard))).is_none());
+    /// ```
+    #[must_use]
+    pub fn for_colors(&self, colors: Option<ColorSystem>) -> Theme {
+        let Some(forms) = &self.forms else {
+            return self.clone();
+        };
+        match colors {
+            Some(ColorSystem::EightBit) => forms.eight_bit.clone(),
+            Some(ColorSystem::Standard | ColorSystem::Windows) => forms.standard.clone(),
+            None => forms.none.clone(),
+            // True colour, and whatever a later rich adds above it.
+            Some(_) => self.clone(),
+        }
+    }
+
+    /// The style of `role`: the theme's style of the role's
+    /// [name](crate::design::Role::name) (none set, in a theme made by
+    /// hand that leaves it out).
+    pub fn role(&self, role: Role) -> Style {
+        match role {
+            Role::Border if !self.styles.iter().any(|(n, _)| n == "border") => self.border.clone(),
+            _ => self.named_style(role.name(), "none"),
+        }
+    }
+
+    /// This theme painting its `screen` style's colours under every cell
+    /// of a full-screen app (`true`), or leaving the terminal's own
+    /// (`false`). The design language's themes and the themes
+    /// [from a palette](Self::from_palette) paint; the presets and the
+    /// 16-colour forms do not. An [inline](App::inline) app never does.
+    #[must_use]
+    pub fn ground(mut self, paint: bool) -> Theme {
+        self.look.ground = paint;
+        if let Some(forms) = &mut self.forms {
+            let mut changed = Forms {
+                eight_bit: forms.eight_bit.clone(),
+                standard: forms.standard.clone(),
+                none: forms.none.clone(),
+            };
+            changed.eight_bit.look.ground = paint;
+            *forms = std::sync::Arc::new(changed);
+        }
+        self
+    }
+
+    /// The colours painted under every cell: the `screen` style's, when
+    /// the theme paints its ground.
+    pub(crate) fn painted_ground(&self) -> Option<Style> {
+        if !self.look.ground {
+            return None;
+        }
+        let screen = self.styles.iter().find(|(n, _)| n == "screen")?.1.clone();
+        (screen.color().is_some() || screen.bgcolor().is_some()).then_some(screen)
+    }
+
+    /// For dark terminals: the 16-colour preset, the default before the
+    /// design language's ([`tide_dark`](Self::tide_dark)).
     pub fn dark() -> Theme {
         Theme::preset(
             "blue",
@@ -1738,12 +1975,16 @@ impl Theme {
                 ("button.warning", "black on yellow"),
             ],
         )
+        .with_roles_under(&crate::design::Roles::tide_16(true))
     }
 
     /// Whether its colours are all the terminal's own (none truecolour),
     /// as a stylesheet's `:ansi` reads it: the dark, light and mono
     /// presets, and a palette's theme from terminal colours.
     pub(crate) fn is_ansi(&self) -> bool {
+        if let Some(ansi) = self.look.ansi {
+            return ansi;
+        }
         let ansi = |color: Option<&rich::Color>| {
             color.is_none_or(|c| c.kind != rich::color::ColorType::Truecolor)
         };
@@ -1758,6 +1999,9 @@ impl Theme {
     /// [from a palette](Self::from_palette)) or its `button` style gives,
     /// dark when neither says.
     pub(crate) fn is_dark(&self) -> bool {
+        if let Some(dark) = self.look.dark {
+            return dark;
+        }
         let ground = |name: &str| {
             self.styles
                 .iter()
@@ -1795,6 +2039,7 @@ impl Theme {
                 ("button.warning", "black on dark_orange"),
             ],
         )
+        .with_roles_under(&crate::design::Roles::tide_16(false))
     }
 
     /// Without colour: emphasis only.
@@ -1817,6 +2062,7 @@ impl Theme {
                 ("button.warning", "bold reverse"),
             ],
         )
+        .with_roles_under(&crate::design::Roles::mono())
     }
 
     /// A theme generated from `palette`'s semantic colours, as Textual's
@@ -1854,6 +2100,31 @@ impl Theme {
     /// assert!(styled.contains("[#0c304c]hi[/]"), "{styled}");
     /// ```
     pub fn from_palette(palette: crate::Palette) -> Theme {
+        let theme = Theme::from_palette_only(&palette);
+        let dark = palette.is_dark();
+        match palette.roles() {
+            // The design language's look, in the palette's colours.
+            Some(roles) => theme.with_roles(
+                &roles,
+                crate::design::Look {
+                    dark: Some(dark),
+                    ansi: Some(false),
+                    ..crate::design::Look::TIDE
+                },
+            ),
+            // Terminal colours have no shades to step the grounds with:
+            // the presets' look.
+            None => {
+                let mut theme = theme.with_roles_under(&crate::design::Roles::tide_16(dark));
+                theme.look.dark = Some(dark);
+                theme
+            }
+        }
+    }
+
+    /// The palette's generated colours as styles, with the presets' names
+    /// from them.
+    fn from_palette_only(palette: &crate::Palette) -> Theme {
         let solid = palette.solid();
         let color = |name: &str| -> String {
             solid
@@ -1942,6 +2213,8 @@ impl Theme {
             border_focused: style(&color("border")),
             title: style("bold"),
             styles: Vec::new(),
+            look: crate::design::Look::CLASSIC,
+            forms: None,
         };
         for (name, definition) in named {
             styles.retain(|(n, _)| *n != name);
@@ -1951,20 +2224,27 @@ impl Theme {
         theme
     }
 
-    /// The built-in theme `name`: `dark`, `light` or `mono` (the presets),
-    /// or one of Textual's themes made [from its palette](Self::from_palette)
-    /// (`textual-dark`, `nord`, `gruvbox`, `dracula`, `tokyo-night`, …;
-    /// see [`Palette::named`](crate::Palette::named)).
+    /// The built-in theme `name`: `tide-dark` or `tide-light` (the design
+    /// language's, the default and its light one), `dark`, `light` or
+    /// `mono` (the 16-colour presets), or one of Textual's themes made
+    /// [from its palette](Self::from_palette) (`textual-dark`, `nord`,
+    /// `gruvbox`, `dracula`, `tokyo-night`, …; see
+    /// [`Palette::named`](crate::Palette::named)).
     ///
     /// ```
     /// use intuituive::Theme;
     ///
     /// assert!(Theme::named("nord").is_some());
     /// assert!(Theme::named("no-such-theme").is_none());
-    /// assert_eq!(Theme::builtin_names()[..3], ["dark", "light", "mono"]);
+    /// assert_eq!(
+    ///     Theme::builtin_names()[..5],
+    ///     ["tide-dark", "tide-light", "dark", "light", "mono"]
+    /// );
     /// ```
     pub fn named(name: &str) -> Option<Theme> {
         match name {
+            "tide-dark" => Some(Theme::tide_dark()),
+            "tide-light" => Some(Theme::tide_light()),
             "dark" => Some(Theme::dark()),
             "light" => Some(Theme::light()),
             "mono" => Some(Theme::mono()),
@@ -1972,10 +2252,10 @@ impl Theme {
         }
     }
 
-    /// The names [`named`](Self::named) knows: the presets, then Textual's
-    /// themes in Textual's order.
+    /// The names [`named`](Self::named) knows: the design language's
+    /// themes, the presets, then Textual's themes in Textual's order.
     pub fn builtin_names() -> Vec<&'static str> {
-        let mut names = vec!["dark", "light", "mono"];
+        let mut names = vec!["tide-dark", "tide-light", "dark", "light", "mono"];
         names.extend(crate::Palette::names());
         names
     }
@@ -2850,6 +3130,8 @@ pub struct App {
     inspector: Option<Inspector>,
     /// The theme set in code, before any theme file's styles.
     theme_base: Theme,
+    /// Whether code chose the theme ([`App::theme`]).
+    theme_set: bool,
     theme_file: Option<ThemeFile>,
     /// The user keymap ([`App::keymap`], [`App::keymap_file`]).
     keymap: keymap::KeymapState,
@@ -3199,6 +3481,7 @@ impl App {
             error: None,
             printed: Vec::new(),
             theme: Theme::default(),
+            theme_set: false,
             console: None,
             last_console: None,
             stats: StatsHandle::default(),
@@ -3643,17 +3926,66 @@ impl App {
     /// Use `theme` (see [`Theme`]).
     #[must_use]
     pub fn theme(mut self, theme: Theme) -> App {
-        self.theme_base = theme.clone();
-        self.theme = theme;
+        self.theme_base = theme;
+        self.theme_set = true;
+        self.retheme_now();
         self
     }
 
     /// Render with `console` (its colour system and options) instead of
-    /// one detected from the terminal.
+    /// one detected from the terminal. A theme with a form for the
+    /// console's colours ([`Theme::for_colors`]) draws in that form.
     #[must_use]
     pub fn console(mut self, console: Console) -> App {
         self.console = Some(console);
+        self.retheme_now();
         self
+    }
+
+    /// The colours the app's console shows: its own console's, else true
+    /// colour.
+    fn color_system(&self) -> Option<ColorSystem> {
+        match &self.console {
+            Some(console) if console.no_color() => None,
+            Some(console) => console.color_system(),
+            None => Some(ColorSystem::Truecolor),
+        }
+    }
+
+    /// The theme the app draws in: the theme in code, in the form for the
+    /// console's colours, with the theme file's last good styles over it.
+    fn retheme_now(&mut self) {
+        let base = self.theme_base.for_colors(self.color_system());
+        let good = self.theme_file.as_ref().and_then(|file| file.good.clone());
+        self.theme = match good {
+            Some(text) => base.clone().with_config(&text).unwrap_or(base),
+            None => base,
+        };
+        self.runtime.look.set(self.theme.look);
+    }
+
+    /// A headless driver's theme, when code set none and
+    /// [`TEST_THEME_VAR`] names one.
+    fn pin_test_theme(&mut self) {
+        if self.theme_set {
+            return;
+        }
+        if let Some(theme) = std::env::var(TEST_THEME_VAR)
+            .ok()
+            .and_then(|name| Theme::named(name.trim()))
+        {
+            self.theme_base = theme;
+            self.retheme_now();
+        }
+    }
+
+    /// The colours painted under every cell of the app: the theme's
+    /// ground, for a full-screen app that draws cells.
+    fn painted_ground(&self) -> Option<Style> {
+        if self.inline.is_some() || self.text_mode() {
+            return None;
+        }
+        self.theme.painted_ground()
     }
 
     /// Whether to hand each frame's plain text to the backend, as the
@@ -4279,7 +4611,8 @@ impl App {
     /// let mut backend = Headless::new(Script::new().keys("y"), 10, 1);
     /// assert_eq!(app.run_on_for::<&str>(&mut backend).unwrap(), Some("yes"));
     /// ```
-    pub fn run_on_for<T: 'static>(self, backend: &mut impl Backend) -> io::Result<Option<T>> {
+    pub fn run_on_for<T: 'static>(mut self, backend: &mut impl Backend) -> io::Result<Option<T>> {
+        self.pin_test_theme();
         let ended = self.run_loop(backend, true);
         let exit = ended.result?;
         Ok(exit.and_then(|value| value.downcast::<T>().ok().map(|value| *value)))
@@ -4296,7 +4629,7 @@ impl App {
         let linear = self.linear;
         let frame_time = self.frame_time;
         let mut last_frame: Option<Duration> = None;
-        let mut driver = self.driver(width, height);
+        let mut driver = self.driver_on(width, height);
         driver.set_cell_pixels(backend.cell_pixels());
         driver.set_clipboard(backend.clipboard().is_ok());
         driver.set_releases(backend.releases_reported());
@@ -4562,7 +4895,14 @@ impl App {
     /// assert!(out.contains("count"));
     /// ```
     pub fn driver(mut self, width: u16, height: u16) -> Driver {
+        self.pin_test_theme();
+        self.driver_on(width, height)
+    }
+
+    /// [`driver`](Self::driver), in the theme the app has.
+    fn driver_on(mut self, width: u16, height: u16) -> Driver {
         self.sync_tracer();
+        self.retheme_now();
         let console = self.console_for(self.columns(width));
         self.last_console = Some(console.clone());
         let mut painter = Painter::new(None);
@@ -4588,6 +4928,7 @@ impl App {
         } else {
             console.color_system()
         });
+        painter.set_ground(self.painted_ground().as_ref());
         let screen = Screen::new(self.columns(width), self.region(height));
         self.set_viewport(screen.area(), height);
         // Focus what can be focused before the first frame (keyed children
@@ -6349,15 +6690,7 @@ impl App {
         if let Some(source) = &mut self.sheet {
             source.generation = sheet_generation();
         }
-        let good = self.theme_file.as_ref().and_then(|file| file.good.clone());
-        self.theme = match good {
-            Some(text) => self
-                .theme_base
-                .clone()
-                .with_config(&text)
-                .unwrap_or_else(|_| self.theme_base.clone()),
-            None => self.theme_base.clone(),
-        };
+        self.retheme_now();
         self.restyled = true;
     }
 
@@ -8295,6 +8628,7 @@ impl Driver {
         }
         if app.restyled {
             app.restyled = false;
+            self.painter.set_ground(app.painted_ground().as_ref());
             self.console = app.console_for(self.screen.area().width);
             app.last_console = Some(self.console.clone());
             self.first = true;
