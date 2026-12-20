@@ -7391,16 +7391,19 @@ impl core::panic::unwind_safe::RefUnwindSafe for intuituive::Holds
 impl core::panic::unwind_safe::UnwindSafe for intuituive::Holds
 pub struct intuituive::ImagePresentation
 impl intuituive::ImagePresentation
+pub fn intuituive::ImagePresentation::asserted(self, rich_art::picture::Pixels) -> Self
 pub fn intuituive::ImagePresentation::detect() -> Self
 pub fn intuituive::ImagePresentation::encoding(self, rich_plugin_api::environment::CellPixels) -> rich_art::picture::PictureEncoding
 pub fn intuituive::ImagePresentation::formats(self) -> rich_art::picture::PixelFormats
 pub fn intuituive::ImagePresentation::from_environment(&dyn rich_ext::capabilities::Environment) -> Self
+pub fn intuituive::ImagePresentation::from_reply(&dyn rich_ext::capabilities::Environment, core::option::Option<&rich_ext::graphics::GraphicsReply>) -> (Self, alloc::string::String)
 pub fn intuituive::ImagePresentation::graphics(self) -> alloc::sync::Arc<dyn rich_ext::frame::graphics::PlacementSource>
 pub fn intuituive::ImagePresentation::kitty_features(self) -> rich_ext::capabilities::KittyFeatures
 pub fn intuituive::ImagePresentation::native_kitty_animation(self) -> bool
 pub fn intuituive::ImagePresentation::new(rich_art::picture::Pixels, rich_ext::capabilities::KittyFeatures, rich_art::picture::PixelFormats) -> Self
 pub fn intuituive::ImagePresentation::picture(self, &rich_art::picture::Picture) -> rich_art::picture::Picture
 pub fn intuituive::ImagePresentation::pixels(self) -> rich_art::picture::Pixels
+pub fn intuituive::ImagePresentation::probe(core::time::Duration) -> (Self, alloc::string::String)
 pub fn intuituive::ImagePresentation::with_native_kitty_animation(self, bool) -> Self
 pub fn intuituive::ImagePresentation::with_pixels(self, rich_art::picture::Pixels) -> Self
 impl core::clone::Clone for intuituive::ImagePresentation

@@ -253,3 +253,36 @@ fn a_new_tab_asked_for_on_the_start_page_opens_there_and_leaves_it() {
         screen(&driver)
     );
 }
+
+#[test]
+fn the_start_page_keeps_its_keys_when_the_pixel_view_is_chosen() {
+    // The pixel view is the choice (a terminal with graphics), but the
+    // start page is what is up: Enter opens the bookmark under the
+    // cursor; it does not go to the engine's blank page.
+    rich_intuituive::a11y::set_motion(Some(true));
+    let engine = engine();
+    let state = engine.state.clone();
+    let options = Options::default()
+        .config(Config::default())
+        .bookmarks(marks())
+        .view(noctiluca::config::View::Pixels)
+        .images(noctiluca::config::Images::Ansi);
+    let mut driver = app(Box::new(engine), options).driver(100, 30);
+    driver.settle();
+    wait_for(&mut driver, "Plankton");
+    driver.press("enter");
+    let start = Instant::now();
+    loop {
+        driver.settle();
+        let opened = state.lock().unwrap().opened.clone();
+        if opened.iter().any(|url| url.contains("reader.html")) {
+            break;
+        }
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "Enter did not open the bookmark: {opened:?}\n{}",
+            screen(&driver)
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}

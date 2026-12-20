@@ -8,19 +8,19 @@
                     │ ? Action ›                                               │                   ┃
          • Dinoflage│ ❯  link "the second page" [site fixture.example]      n  │                   ┃
            ◦ Noctilu│    Open an address, a keyword or a search             o  │                   ┃
-           ◦ Pyrocys│    Open in a new tab                                  O  │                   ┃
+           ◦ Pyrocys│    Open in a new tab (One tab for now: tabs come wit… O  │                   ┃
          • Copepods │    Edit this page's address                      ctrl+l  │                   ┃
          1. Bloom   │    Link hints: follow a link or use a control         f  │                   ┃
          2. Glow    │    Back (Nothing to go back to.)                      H  │                   ┃
                     │    Forward                                            L  │                   ┃
          │ The sea w│    Reload                                             R  │                   ┃
-                    │    Next tab (One tab is open.)                      g/t  │                   ┃
-         ▏glow = tou│    Previous tab (One tab is open.)                  g/T  │                   ┃
-         ▏sleep()   │    Close this tab (One tab is open.)                g/x  │                   ┃
-                    │    Reopen the tab closed last (No tab was closed.)  g/u  │                   ┃
-         Sizes      │    Tabs                                             g/l  │                   ┃
-         Name      ││    Find in page                                       /  │                   ┃
-         ──────────┼│   46/46 · ↑↓ move · enter run · esc close                │                   ┃
+                    │    Next tab (One tab for now: tabs come with rs-ri… g/t  │                   ┃
+         ▏glow = tou│    Previous tab (One tab for now: tabs come with r… g/T  │                   ┃
+         ▏sleep()   │    Find in page                                       /  │                   ┃
+                    │    Next match (Find something first.)                 n  │                   ┃
+         Sizes      │    Previous match (Find something first.)             N  │                   ┃
+         Name      ││    Scroll down                                      j/↓  │                   ┃
+         ──────────┼│   43/43 · ↑↓ move · enter run · esc close                │                   ┃
          Noctiluca │╰──────────────────────────────────────────────────────────╯                   ┃
          Copepod   │ 2 mm                                                                          ┃
          ▀▀▀▀▀                                                                                     ┃

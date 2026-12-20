@@ -146,6 +146,58 @@ impl core::panic::unwind_safe::UnwindSafe for rich_art::animate::BannerPalette
 pub const rich_art::animate::DEFAULT_DURATION: core::time::Duration
 pub fn rich_art::animate::mix(rich_art::animate::Rgb, rich_art::animate::Rgb, f64) -> rich_art::animate::Rgb
 pub type rich_art::animate::Rgb = [u8; 3]
+pub mod rich_art::cells
+#[non_exhaustive] pub enum rich_art::cells::CellGlyphs
+pub rich_art::cells::CellGlyphs::Half
+pub rich_art::cells::CellGlyphs::Quadrants
+pub rich_art::cells::CellGlyphs::Sextants
+impl rich_art::cells::CellGlyphs
+pub fn rich_art::cells::CellGlyphs::name(self) -> &'static str
+pub fn rich_art::cells::CellGlyphs::parse(&str) -> core::option::Option<rich_art::cells::CellGlyphs>
+pub fn rich_art::cells::CellGlyphs::pixels(self) -> (usize, usize)
+impl core::clone::Clone for rich_art::cells::CellGlyphs
+pub fn rich_art::cells::CellGlyphs::clone(&self) -> rich_art::cells::CellGlyphs
+impl core::cmp::Eq for rich_art::cells::CellGlyphs
+impl core::cmp::PartialEq for rich_art::cells::CellGlyphs
+pub fn rich_art::cells::CellGlyphs::eq(&self, &rich_art::cells::CellGlyphs) -> bool
+impl core::default::Default for rich_art::cells::CellGlyphs
+pub fn rich_art::cells::CellGlyphs::default() -> rich_art::cells::CellGlyphs
+impl core::fmt::Debug for rich_art::cells::CellGlyphs
+pub fn rich_art::cells::CellGlyphs::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_art::cells::CellGlyphs
+pub fn rich_art::cells::CellGlyphs::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for rich_art::cells::CellGlyphs
+impl core::marker::StructuralPartialEq for rich_art::cells::CellGlyphs
+impl core::marker::Freeze for rich_art::cells::CellGlyphs
+impl core::marker::Send for rich_art::cells::CellGlyphs
+impl core::marker::Sync for rich_art::cells::CellGlyphs
+impl core::marker::Unpin for rich_art::cells::CellGlyphs
+impl core::marker::UnsafeUnpin for rich_art::cells::CellGlyphs
+impl core::panic::unwind_safe::RefUnwindSafe for rich_art::cells::CellGlyphs
+impl core::panic::unwind_safe::UnwindSafe for rich_art::cells::CellGlyphs
+pub struct rich_art::cells::ColorCell
+pub rich_art::cells::ColorCell::bg: [u8; 3]
+pub rich_art::cells::ColorCell::fg: [u8; 3]
+pub rich_art::cells::ColorCell::glyph: char
+impl core::clone::Clone for rich_art::cells::ColorCell
+pub fn rich_art::cells::ColorCell::clone(&self) -> rich_art::cells::ColorCell
+impl core::cmp::Eq for rich_art::cells::ColorCell
+impl core::cmp::PartialEq for rich_art::cells::ColorCell
+pub fn rich_art::cells::ColorCell::eq(&self, &rich_art::cells::ColorCell) -> bool
+impl core::fmt::Debug for rich_art::cells::ColorCell
+pub fn rich_art::cells::ColorCell::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for rich_art::cells::ColorCell
+pub fn rich_art::cells::ColorCell::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for rich_art::cells::ColorCell
+impl core::marker::StructuralPartialEq for rich_art::cells::ColorCell
+impl core::marker::Freeze for rich_art::cells::ColorCell
+impl core::marker::Send for rich_art::cells::ColorCell
+impl core::marker::Sync for rich_art::cells::ColorCell
+impl core::marker::Unpin for rich_art::cells::ColorCell
+impl core::marker::UnsafeUnpin for rich_art::cells::ColorCell
+impl core::panic::unwind_safe::RefUnwindSafe for rich_art::cells::ColorCell
+impl core::panic::unwind_safe::UnwindSafe for rich_art::cells::ColorCell
+pub fn rich_art::cells::color_cells(&rich_art::Raster, usize, usize, rich_art::cells::CellGlyphs) -> alloc::vec::Vec<alloc::vec::Vec<rich_art::cells::ColorCell>>
 pub mod rich_art::decode
 #[non_exhaustive] pub enum rich_art::decode::DecodeError
 pub rich_art::decode::DecodeError::Format(alloc::sync::Arc<(dyn core::error::Error + core::marker::Send + core::marker::Sync)>)
@@ -551,6 +603,7 @@ pub fn rich_art::picture::Picture::next_rgba(&self, u32, u32, alloc::vec::Vec<u8
 pub fn rich_art::picture::Picture::prepare(&self, rich_art::picture::ImageView, usize, usize) -> bool
 pub fn rich_art::picture::Picture::prepare_with_context(&self, rich_art::picture::ImageView, usize, usize, rich_art::picture::PictureEncoding) -> bool
 pub fn rich_art::picture::Picture::prepare_with_metrics(&self, rich_art::picture::ImageView, usize, usize, rich_plugin_api::environment::CellPixels) -> bool
+pub fn rich_art::picture::Picture::prepared_len_with_context(&self, rich_art::picture::ImageView, usize, usize, rich_art::picture::PictureEncoding) -> core::option::Option<usize>
 pub fn rich_art::picture::Picture::release(u32) -> alloc::string::String
 pub fn rich_art::picture::Picture::still(&self) -> rich_art::picture::Picture
 pub fn rich_art::picture::Picture::version(&self) -> u32
@@ -693,6 +746,24 @@ pub fn rich_art::sixel::encode_palette(&[core::option::Option<u8>], &[[u8; 3]], 
 pub fn rich_art::sixel::encode_rgba(&[u8], usize, usize, u16) -> core::option::Option<alloc::string::String>
 pub fn rich_art::sixel::index_exact(&[[u8; 4]]) -> core::option::Option<(alloc::vec::Vec<core::option::Option<u8>>, alloc::vec::Vec<[u8; 3]>)>
 pub mod rich_art::tiles
+pub struct rich_art::tiles::ScrollTiler
+impl rich_art::tiles::ScrollTiler
+pub fn rich_art::tiles::ScrollTiler::clear(&mut self)
+pub fn rich_art::tiles::ScrollTiler::estimate(&self, &[usize], rich_art::picture::Pixels, rich_plugin_api::environment::CellPixels) -> u64
+pub fn rich_art::tiles::ScrollTiler::new(usize) -> rich_art::tiles::ScrollTiler
+pub fn rich_art::tiles::ScrollTiler::tiles(&self) -> &[rich_art::tiles::Tile]
+pub fn rich_art::tiles::ScrollTiler::update(&mut self, &rich_art::Raster, usize, usize, rich_plugin_api::environment::CellPixels, i64, u32) -> alloc::vec::Vec<usize>
+impl core::clone::Clone for rich_art::tiles::ScrollTiler
+pub fn rich_art::tiles::ScrollTiler::clone(&self) -> rich_art::tiles::ScrollTiler
+impl core::fmt::Debug for rich_art::tiles::ScrollTiler
+pub fn rich_art::tiles::ScrollTiler::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for rich_art::tiles::ScrollTiler
+impl core::marker::Send for rich_art::tiles::ScrollTiler
+impl core::marker::Sync for rich_art::tiles::ScrollTiler
+impl core::marker::Unpin for rich_art::tiles::ScrollTiler
+impl core::marker::UnsafeUnpin for rich_art::tiles::ScrollTiler
+impl core::panic::unwind_safe::RefUnwindSafe for rich_art::tiles::ScrollTiler
+impl core::panic::unwind_safe::UnwindSafe for rich_art::tiles::ScrollTiler
 pub struct rich_art::tiles::Tile
 pub rich_art::tiles::Tile::col: usize
 pub rich_art::tiles::Tile::cols: usize

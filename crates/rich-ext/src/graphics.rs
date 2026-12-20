@@ -275,6 +275,217 @@ fn exchange(tty: &rustix::fd::OwnedFd, timeout: Duration) -> (Option<CellPixels>
     (cell, stray)
 }
 
+/// What a terminal answered when asked about its graphics
+/// ([`query_graphics`]): asked, not inferred from environment variables,
+/// so it is right in a terminal the variables do not name, over SSH and
+/// inside a multiplexer that passes (or does not pass) a protocol through.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct GraphicsReply {
+    /// The Kitty graphics query (`a=q`) was answered with `OK`.
+    pub kitty: bool,
+    /// The device attributes list Sixel (attribute 4).
+    pub sixel: bool,
+    /// The terminal's name and version, as `XTVERSION` gave it
+    /// (`kitty(0.36.1)`, `WezTerm 20240203`, `tmux 3.4`).
+    pub terminal: Option<String>,
+    /// The size of one cell in pixels (`CSI 16 t`).
+    pub cell_pixels: Option<CellPixels>,
+    /// The device-attributes reply came: the terminal answered, and what
+    /// it did not answer it does not have.
+    pub answered: bool,
+}
+
+impl GraphicsReply {
+    /// The terminal's name from `XTVERSION`, lower case, without its
+    /// version: `kitty`, `ghostty`, `wezterm`, `iterm2`, `tmux`.
+    pub fn terminal_name(&self) -> Option<String> {
+        let text = self.terminal.as_deref()?.trim();
+        let end = text
+            .find(|c: char| c == '(' || c == ' ' || c == '-' || c.is_ascii_digit())
+            .unwrap_or(text.len());
+        let name = text[..end].trim().to_ascii_lowercase();
+        (!name.is_empty()).then_some(name)
+    }
+
+    /// Whether Kitty's Unicode placeholders can be relied on: the terminal
+    /// answered the Kitty query and names itself as one that has them
+    /// (kitty, Ghostty). The protocol has no query for placeholders
+    /// themselves.
+    pub fn unicode_placeholders(&self) -> bool {
+        self.kitty && matches!(self.terminal_name().as_deref(), Some("kitty" | "ghostty"))
+    }
+
+    /// Whether the terminal names itself as one with iTerm2's inline
+    /// images (iTerm2, WezTerm).
+    pub fn iterm(&self) -> bool {
+        matches!(
+            self.terminal_name().as_deref(),
+            Some("iterm" | "iterm2" | "wezterm")
+        )
+    }
+
+    /// The best protocol the answers establish, and why, for people: Kitty
+    /// where its placeholders are known, then iTerm2's inline images, then
+    /// Sixel, else none. `None` when the terminal did not answer at all.
+    pub fn graphics(&self) -> Option<Field<Graphics>> {
+        if !self.answered {
+            return None;
+        }
+        let name = self
+            .terminal
+            .clone()
+            .unwrap_or_else(|| "the terminal".into());
+        let field = |value, reason: String| Field::new(value, Origin::Observed, reason);
+        Some(if self.unicode_placeholders() {
+            field(
+                Graphics::Kitty,
+                format!("{name} answered the Kitty graphics query"),
+            )
+        } else if self.iterm() {
+            field(Graphics::Iterm, format!("{name} has inline images"))
+        } else if self.sixel {
+            field(
+                Graphics::Sixel,
+                format!("{name}'s device attributes list Sixel"),
+            )
+        } else if self.kitty {
+            field(
+                Graphics::None,
+                format!("{name}: Kitty graphics without Unicode placeholders, no Sixel"),
+            )
+        } else {
+            field(Graphics::None, format!("{name}: no graphics protocol"))
+        })
+    }
+}
+
+/// The bytes [`query_graphics`] writes: a Kitty graphics query for a one
+/// pixel image (`a=q`: nothing is stored or drawn), `XTVERSION`, the cell
+/// size, then the device attributes, which every terminal answers and
+/// which so end the wait.
+pub const GRAPHICS_QUERY: &[u8] =
+    b"\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\\x1b[>q\x1b[16t\x1b[c";
+
+/// Read a terminal's replies to [`GRAPHICS_QUERY`] out of `bytes`.
+pub fn parse_graphics_replies(bytes: &[u8]) -> GraphicsReply {
+    let text = String::from_utf8_lossy(bytes);
+    let mut reply = GraphicsReply {
+        cell_pixels: parse_cell_pixels_reply(bytes),
+        ..GraphicsReply::default()
+    };
+    // Kitty: ESC _ G i=31 ; OK ESC \ (an error names an errno instead).
+    if let Some(start) = text.find("\x1b_Gi=31") {
+        let body = &text[start..];
+        let end = body.find("\x1b\\").unwrap_or(body.len());
+        reply.kitty = body[..end]
+            .split_once(';')
+            .is_some_and(|(_, answer)| answer.starts_with("OK"));
+    }
+    // XTVERSION: DCS > | name ST.
+    if let Some(start) = text.find("\x1bP>|") {
+        let body = &text[start + 4..];
+        let end = body.find("\x1b\\").unwrap_or(body.len());
+        let name: String = body[..end].chars().filter(|c| !c.is_control()).collect();
+        if !name.trim().is_empty() {
+            reply.terminal = Some(name.trim().to_owned());
+        }
+    }
+    // Device attributes: ESC [ ? 62 ; 4 ; … c.
+    if let Some((start, end)) = attributes_reply(bytes) {
+        reply.answered = true;
+        reply.sixel = text[start..end].split(';').any(|p| p == "4");
+    }
+    reply
+}
+
+/// Where the parameters of a complete device-attributes reply
+/// (`ESC [ ? … c`) are in `bytes`.
+fn attributes_reply(bytes: &[u8]) -> Option<(usize, usize)> {
+    let mut from = 0;
+    while let Some(at) = bytes[from..].windows(3).position(|w| w == b"\x1b[?") {
+        let start = from + at + 3;
+        let len = bytes[start..]
+            .iter()
+            .take_while(|b| b.is_ascii_digit() || **b == b';')
+            .count();
+        if bytes.get(start + len) == Some(&b'c') {
+            return Some((start, start + len));
+        }
+        from = start;
+    }
+    None
+}
+
+/// Ask the controlling terminal what graphics it has ([`GRAPHICS_QUERY`]),
+/// waiting at most `timeout` for its answers; the device-attributes reply
+/// ends the wait at once. The same care as [`query_cell_pixels`]: only
+/// from the foreground, never when input is waiting, the terminal in raw
+/// mode for the exchange and restored after. `None` where it cannot ask
+/// (no controlling terminal, Windows, a background job, typeahead).
+///
+/// Call it before the program takes the terminal over, and only when it
+/// is interactive.
+pub fn query_graphics(timeout: Duration) -> Option<GraphicsReply> {
+    #[cfg(unix)]
+    {
+        with_raw_tty(|tty| {
+            use std::time::Instant;
+            rustix::io::write(tty, GRAPHICS_QUERY).ok()?;
+            let deadline = Instant::now() + timeout;
+            let mut bytes: Vec<u8> = Vec::new();
+            while let Some(left) = deadline.checked_duration_since(Instant::now()) {
+                if readable(tty, left) != Some(true) {
+                    break;
+                }
+                let mut chunk = [0u8; 256];
+                match rustix::io::read(tty, &mut chunk) {
+                    Ok(n) if n > 0 => bytes.extend_from_slice(&chunk[..n]),
+                    _ => break,
+                }
+                if attributes_reply(&bytes).is_some() || bytes.len() > 4096 {
+                    break;
+                }
+            }
+            Some(parse_graphics_replies(&bytes))
+        })
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = timeout;
+        None
+    }
+}
+
+/// Run `ask` with the controlling terminal in raw mode, from the
+/// foreground and with no input waiting; restore it after.
+#[cfg(unix)]
+fn with_raw_tty<T>(ask: impl FnOnce(&rustix::fd::OwnedFd) -> Option<T>) -> Option<T> {
+    use rustix::fs::{Mode, OFlags, open};
+    use rustix::termios::{OptionalActions, tcgetattr, tcsetattr};
+
+    let tty = open(
+        "/dev/tty",
+        OFlags::RDWR | OFlags::NOCTTY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .ok()?;
+    if !in_foreground(&tty) {
+        return None;
+    }
+    let _blocked = JobSignals::block()?;
+    if !in_foreground(&tty) {
+        return None;
+    }
+    let saved = tcgetattr(&tty).ok()?;
+    let mut raw = saved.clone();
+    raw.make_raw();
+    tcsetattr(&tty, OptionalActions::Now, &raw).ok()?;
+    let answer = if input_waiting(&tty) { None } else { ask(&tty) };
+    let _ = tcsetattr(&tty, OptionalActions::Now, &saved);
+    answer
+}
+
 /// The window size stdout's terminal reports, as `(columns, rows)` and
 /// `(x pixels, y pixels)`, when it is a terminal that says.
 pub(crate) fn stdout_window() -> Option<((u16, u16), (u16, u16))> {
@@ -385,6 +596,54 @@ impl GraphicsEnvironment {
 mod tests {
     use super::*;
     use crate::capabilities::MapEnvironment;
+
+    #[test]
+    fn reads_what_a_kitty_terminal_answers() {
+        let reply = parse_graphics_replies(
+            b"\x1b_Gi=31;OK\x1b\\\x1bP>|kitty(0.36.1)\x1b\\\x1b[6;20;10t\x1b[?62;c",
+        );
+        assert!(reply.kitty && reply.answered && !reply.sixel);
+        assert_eq!(reply.terminal_name().as_deref(), Some("kitty"));
+        assert_eq!(reply.cell_pixels, Some(CellPixels::new(10, 20)));
+        assert!(reply.unicode_placeholders());
+        assert_eq!(reply.graphics().unwrap().value, Graphics::Kitty);
+    }
+
+    #[test]
+    fn steps_down_by_what_was_answered_and_says_why() {
+        // WezTerm: Kitty graphics, but no placeholders; inline images.
+        let wezterm = parse_graphics_replies(
+            b"\x1b_Gi=31;OK\x1b\\\x1bP>|WezTerm 20240203-110809-5046fc22\x1b\\\x1b[?65;4;6;18;22c",
+        );
+        assert!(wezterm.kitty && wezterm.sixel && !wezterm.unicode_placeholders());
+        assert_eq!(wezterm.graphics().unwrap().value, Graphics::Iterm);
+        // tmux built with Sixel: no Kitty answer.
+        let tmux = parse_graphics_replies(b"\x1bP>|tmux 3.4\x1b\\\x1b[?1;2;4c");
+        let field = tmux.graphics().unwrap();
+        assert_eq!(field.value, Graphics::Sixel);
+        assert!(field.reason.contains("tmux 3.4"), "{}", field.reason);
+        // Kitty graphics, no placeholders, no Sixel: cells, and why.
+        let konsole =
+            parse_graphics_replies(b"\x1b_Gi=31;OK\x1b\\\x1bP>|Konsole 24.02\x1b\\\x1b[?62;1c");
+        let field = konsole.graphics().unwrap();
+        assert_eq!(field.value, Graphics::None);
+        assert!(
+            field.reason.contains("without Unicode placeholders"),
+            "{}",
+            field.reason
+        );
+        // A Kitty error is not support; a plain terminal has nothing.
+        let plain = parse_graphics_replies(b"\x1b_Gi=31;ENOTSUP:no\x1b\\\x1b[?6c");
+        assert!(!plain.kitty && plain.answered);
+        assert_eq!(plain.graphics().unwrap().value, Graphics::None);
+        // No device attributes: nothing is known.
+        assert_eq!(parse_graphics_replies(b"abc").graphics(), None);
+        // A `?` sequence that is not the attributes does not end the wait.
+        assert_eq!(
+            attributes_reply(b"\x1b[?2026;2$y\x1b[?62;4c"),
+            Some((14, 18))
+        );
+    }
 
     #[test]
     fn parses_cell_sizes() {

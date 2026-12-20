@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Line check (stand-in) fixture</title>
+<!-- Written for Noctiluca's corpus: a stand-in for a web app that measures
+     a connection, with no look and no name taken from any site, and no
+     request to anywhere: every value is computed from the clock. A <canvas>
+     gauge whose needle a script sweeps and redraws at every animation
+     frame; three figures (ping, download, upload) whose text changes about
+     ten times a second; a GO button that starts a run of about eight
+     seconds; a progress bar that is a plain <div role=progressbar> with
+     aria-valuenow; and one <meter> for the line's quality. What Noctiluca
+     should show: the gauge moving, the figures changing without flicker,
+     the bar and the meter as native bars with their value and range, and
+     the run starting by a hint, a click or Enter on the button.
+     `?run` starts a run at once; `window.runState()` says where it is. -->
+<style>
+  body { font: 16px sans-serif; margin: 0 16px; background: #f4f1ea; color: #1c2430; }
+  h1 { font-size: 24px; margin: 12px 0; }
+  .top { display: flex; gap: 32px; align-items: center; }
+  .figures { display: flex; gap: 32px; margin: 12px 0; }
+  .figures div { min-width: 120px; }
+  .figures b { display: block; font-size: 28px; font-variant-numeric: tabular-nums; }
+  button { font: bold 20px sans-serif; padding: 12px 32px; border: 2px solid #1c2430;
+           border-radius: 8px; background: #2f6f4f; color: #fff; }
+  button:disabled { background: #8a8f96; }
+  .bar { width: 480px; height: 12px; background: #d5d0c4; border-radius: 6px; }
+  .bar > div { height: 12px; width: 0; background: #2f6f4f; border-radius: 6px; }
+  #state { margin: 8px 0; }
+</style>
+<h1>Line check</h1>
+<div class="top">
+  <canvas id="gauge" width="320" height="220"></canvas>
+  <div>
+    <button id="go" type="button">GO</button>
+    <p id="state" aria-live="polite">Ready</p>
+  </div>
+</div>
+<div class="figures">
+  <div>Ping <b id="ping">0</b> ms</div>
+  <div>Download <b id="down">0.0</b> Mbps</div>
+  <div>Upload <b id="up">0.0</b> Mbps</div>
+</div>
+<p>Progress</p>
+<div id="progress" class="bar" role="progressbar" aria-label="Run progress"
+     aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
+<p><label for="quality">Line quality</label>
+   <meter id="quality" min="0" max="10" low="4" high="7" optimum="9" value="0">0 of 10</meter></p>
+<script>
+  const RUN = 8000, TOP = 400;
+  const $ = (id) => document.getElementById(id);
+  let started = null, phase = 'ready', needle = 0, shown = 0;
+
+  function draw(value) {
+    const c = $('gauge'), g = c.getContext('2d');
+    const from = 0.8 * Math.PI, sweep = 1.4 * Math.PI, share = Math.min(value / TOP, 1);
+    g.clearRect(0, 0, c.width, c.height);
+    g.lineCap = 'round';
+    g.lineWidth = 18;
+    g.strokeStyle = '#d5d0c4';
+    g.beginPath(); g.arc(160, 150, 110, from, from + sweep); g.stroke();
+    if (share > 0.005) {
+      g.strokeStyle = '#2f6f4f';
+      g.beginPath(); g.arc(160, 150, 110, from, from + sweep * share); g.stroke();
+    }
+    const a = from + sweep * share;
+    g.lineWidth = 5;
+    g.strokeStyle = '#b3402a';
+    g.beginPath(); g.moveTo(160, 150);
+    g.lineTo(160 + 92 * Math.cos(a), 150 + 92 * Math.sin(a)); g.stroke();
+    g.fillStyle = '#1c2430';
+    g.beginPath(); g.arc(160, 150, 9, 0, 2 * Math.PI); g.fill();
+    g.font = '14px sans-serif';
+    g.textAlign = 'center';
+    g.fillText('0', 62, 216);
+    g.fillText(String(TOP), 258, 216);
+  }
+
+  // The figure a run reads `t` milliseconds in: a ramp with a wobble, from
+  // the clock alone.
+  function ramp(t, length, top) {
+    const share = Math.min(Math.max(t / length, 0), 1);
+    return top * (1 - Math.pow(1 - share, 3)) * (1 + 0.04 * Math.sin(t / 90));
+  }
+
+  function tick(now) {
+    if (started === null) return;
+    const t = now - started;
+    let target = 0;
+    if (t < 1000) {
+      phase = 'ping';
+      $('ping').textContent = String(Math.round(40 - 22 * (t / 1000)));
+    } else if (t < 4500) {
+      phase = 'download';
+      $('ping').textContent = '18';
+      target = ramp(t - 1000, 3500, 287.4);
+      $('down').textContent = target.toFixed(1);
+    } else if (t < RUN) {
+      phase = 'upload';
+      $('down').textContent = '287.4';
+      target = ramp(t - 4500, 3500, 95.8);
+      $('up').textContent = target.toFixed(1);
+    } else {
+      phase = 'done';
+      started = null;
+      $('up').textContent = '95.8';
+      $('quality').value = 8;
+      $('quality').textContent = '8 of 10';
+      $('state').textContent = 'Done';
+      $('go').disabled = false;
+      $('go').textContent = 'AGAIN';
+      target = 0;
+    }
+    const share = Math.min(t / RUN, 1);
+    $('progress').setAttribute('aria-valuenow', String(Math.round(share * 100)));
+    $('progress').firstElementChild.style.width = (share * 100) + '%';
+    if (phase !== 'done') $('state').textContent = 'Measuring ' + phase;
+    needle = target;
+  }
+
+  // The figures change about ten times a second; the gauge is redrawn at
+  // every animation frame, easing to the figure, and holds still when the
+  // needle has arrived.
+  setInterval(() => tick(performance.now()), 100);
+  function frame() {
+    if (Math.abs(needle - shown) > 0.05) {
+      shown += (needle - shown) * 0.2;
+      draw(shown);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function go() {
+    if (started !== null) return;
+    started = performance.now();
+    $('go').disabled = true;
+    $('quality').value = 0;
+    $('quality').textContent = '0 of 10';
+    $('down').textContent = '0.0';
+    $('up').textContent = '0.0';
+  }
+  window.runState = () => phase;
+  $('go').addEventListener('click', go);
+  draw(0);
+  requestAnimationFrame(frame);
+  if (location.search.includes('run')) go();
+</script>
