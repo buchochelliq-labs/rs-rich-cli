@@ -2633,12 +2633,40 @@ fn project_part(
         // there keeps its place after it when the rows are filled.
         // By rows, as they are drawn: boxes Chrome put a pixel apart
         // around its bottom edge are on one row, and move together.
+        // And never past what comes before it in its own columns: a box
+        // that stays (it is beside the picture, above its old bottom) is
+        // read before a box that moves, as on the page. The box that
+        // moves stops under it, by whole rows, and what follows that box
+        // stops under it in turn.
         let _ = (x0, x1);
         let under = rows(from + 0.5);
-        for (n, item) in items.iter_mut().enumerate() {
-            if n != at && rows(item.top) >= under {
-                item.top -= saved;
-                item.bottom -= saved;
+        let mut floor = vec![f64::NEG_INFINITY; columns + 1];
+        for (n, item) in items.iter().enumerate() {
+            if n != at && rows(item.top) < under && item.bottom > under * ch - saved {
+                for slot in &mut floor[item.x0.min(columns)..item.x1.min(columns)] {
+                    *slot = slot.max(item.bottom);
+                }
+            }
+        }
+        let mut moving: Vec<usize> = (0..items.len())
+            .filter(|&n| n != at && rows(items[n].top) >= under)
+            .collect();
+        moving.sort_by(|&a, &b| items[a].top.total_cmp(&items[b].top));
+        for n in moving {
+            let item = &mut items[n];
+            let (c0, c1) = (item.x0.min(columns), item.x1.min(columns));
+            let above = floor[c0..c1]
+                .iter()
+                .copied()
+                .fold(f64::NEG_INFINITY, f64::max);
+            let room = ((item.top - above) / ch).floor().max(0.0) * ch;
+            let by = saved.min(room);
+            item.top -= by;
+            item.bottom -= by;
+            if by < saved {
+                for slot in &mut floor[c0..c1] {
+                    *slot = slot.max(item.bottom);
+                }
             }
         }
     }

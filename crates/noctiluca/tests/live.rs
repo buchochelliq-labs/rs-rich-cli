@@ -616,7 +616,7 @@ fn a_sticky_header_is_pinned_and_a_fixed_banner_docked() {
     assert!(
         pinned
             .as_deref()
-            .is_some_and(|p| p.contains("tide tables ▾")),
+            .is_some_and(|p| p.contains("Search [tide tables_]")),
         "{pinned:?}"
     );
     assert!(!plain(&projection.lines).contains("tide tables ▾"));
