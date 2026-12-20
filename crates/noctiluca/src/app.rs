@@ -1914,16 +1914,16 @@ fn chooser(
             let first = at.saturating_sub(room.saturating_sub(2));
             let mut out = Vec::new();
             for (i, entry) in all.iter().enumerate().skip(first).take(room) {
-                let mark = if i == at { "[reverse]▸" } else { " " };
+                let mark = if i == at { "[selection]▸" } else { " " };
                 let end = if i == at { "[/]" } else { "" };
                 let body = match &entry.unavailable {
                     None => entry.text.clone(),
-                    Some(why) => format!("[dim]{}  — {}[/]", entry.text, markup(why)),
+                    Some(why) => format!("[muted]{}  — {}[/]", entry.text, markup(why)),
                 };
                 out.push(format!("{mark} {body}{end}"));
             }
             if out.is_empty() {
-                out.push("[dim]Nothing here yet.[/]".into());
+                out.push("[muted]Nothing here yet.[/]".into());
             }
             out.join("\n")
         })
@@ -2473,7 +2473,7 @@ fn tabs_list(b: Browser, cx: &mut Ctx) {
                 .enumerate()
                 .map(|(i, tab)| Entry {
                     text: format!(
-                        "{}{}  [dim]{}{}[/]",
+                        "{}{}  [muted]{}{}[/]",
                         if i == t.active() {
                             "[bold]● [/]"
                         } else {
@@ -2550,7 +2550,7 @@ fn history_list(b: Browser, cx: &mut Ctx) {
                     .take(room)
                     .map(|(i, (url, title))| {
                         let (mark, end) = if i == at {
-                            ("[reverse]▸", "[/]")
+                            ("[selection]▸", "[/]")
                         } else {
                             (" ", "")
                         };
@@ -2560,14 +2560,14 @@ fn history_list(b: Browser, cx: &mut Ctx) {
                         let name = crate::clean::truncate(name, wide * 6 / 10);
                         let rest = wide.saturating_sub(rich::cells::cell_len(&name) + 2);
                         let url = crate::clean::truncate(url, rest.max(8));
-                        format!("{mark} {}  [dim]{}[/]{end}", markup(&name), markup(&url))
+                        format!("{mark} {}  [muted]{}[/]{end}", markup(&name), markup(&url))
                     })
                     .collect();
                 if out.is_empty() {
                     out.push(if query.with(String::is_empty) {
-                        "[dim]No page visited yet.[/]".into()
+                        "[muted]No page visited yet.[/]".into()
                     } else {
-                        "[dim]No page matches.[/]".into()
+                        "[muted]No page matches.[/]".into()
                     });
                 }
                 out.join("\n")
@@ -2577,7 +2577,7 @@ fn history_list(b: Browser, cx: &mut Ctx) {
             column([
                 line.fixed(1),
                 list.flex(1),
-                label("[dim]type to search · Enter opens · Ctrl+D forgets · Esc closes[/]")
+                label("[muted]type to search · Enter opens · Ctrl+D forgets · Esc closes[/]")
                     .fixed(1),
             ])
             .focusable()
