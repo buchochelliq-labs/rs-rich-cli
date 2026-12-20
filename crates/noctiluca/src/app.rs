@@ -1713,7 +1713,9 @@ fn activate(b: Browser, index: usize, cx: &mut Ctx) {
     } else {
         Size::Fixed(3 + 2)
     };
-    crate::widgets::FIELD_POPUP.with(|open| open.set(control.role.is_text()));
+    let text = control.role.is_text();
+    crate::widgets::FIELD_POPUP.with(|open| open.set(text));
+    crate::widgets::CHOICE_POPUP.with(|open| open.set(!text));
     // Over a dimmed page, so the box reads as one thing: the page's own
     // words beside its edges do not run into it.
     let look = rich_intuituive::ModalOptions::new().backdrop("dim");
@@ -1725,6 +1727,7 @@ fn activate(b: Browser, index: usize, cx: &mut Ctx) {
                     crate::widgets::FIELD_POPUP.with(|open| open.set(false));
                     cx.pop()
                 })
+                .on_unmount(|| crate::widgets::CHOICE_POPUP.with(|open| open.set(false)))
                 .panel(&title),
         )
     });
@@ -2935,6 +2938,12 @@ fn apply_pair(b: Browser, update: Update, source: Option<crate::model::SourcePag
                 b.media_target.set(None);
                 b.scroll.set(0);
                 end_hints_for_new_page(b);
+                // A select's or a slider's box was for a control of the
+                // page that went: it closes. (A field's box stays, with
+                // what was typed in it.)
+                if crate::widgets::CHOICE_POPUP.with(|open| open.replace(false)) {
+                    cx.pop();
+                }
                 b.find_at.set(usize::MAX);
                 // Where the browser said the words are was of the document
                 // left (another tab's, at a switch): asked again for this.
