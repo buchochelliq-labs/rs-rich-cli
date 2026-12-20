@@ -345,23 +345,24 @@ pub fn tuner(reading: impl Fn() -> Option<Reading> + 'static) -> Node {
     let colour = |r: &Reading| {
         let off = r.cents.abs();
         if off <= IN_TUNE {
-            "green"
+            "success"
         } else if off <= 3.0 * IN_TUNE {
-            "yellow"
+            "warning"
         } else {
-            "red"
+            "error"
         }
     };
     column([
         digits(move || match note() {
             Some(r) => format!("[{}]{}", colour(&r), r.name()),
-            None => "[bright_black]--".to_string(),
+            None => "[muted]--".to_string(),
         })
         .fixed(3),
-        leaf(move |_, width, _| vec![needle_row(needle().as_ref(), width, colour)]).fixed(1),
+        leaf(move |console, width, _| vec![needle_row(console, needle().as_ref(), width, colour)])
+            .fixed(1),
         text(move || match readout() {
             Some(r) => format!("{:.1} Hz  [{}]{:+.1} cents", r.hz, colour(&r), r.cents),
-            None => "[bright_black]no signal".to_string(),
+            None => "[muted]no signal".to_string(),
         })
         .fixed(1),
     ])
@@ -372,6 +373,7 @@ pub fn tuner(reading: impl Fn() -> Option<Reading> + 'static) -> Node {
 /// the right, the note's mark in the middle, and the needle where the
 /// cents put it.
 fn needle_row(
+    console: &rich::Console,
     reading: Option<&Reading>,
     width: u16,
     colour: fn(&Reading) -> &'static str,
@@ -400,7 +402,11 @@ fn needle_row(
         let before: String = cells[..at].iter().collect();
         let after: String = cells[at + 1..].iter().collect();
         out.push(Segment::new(before, None));
-        out.push(Segment::new("●", Style::parse(colour(reading)).ok()));
+        let role = colour(reading);
+        out.push(Segment::new(
+            "●",
+            Some(crate::widget::theme_style(console, role, role)),
+        ));
         out.push(Segment::new(after, None));
     } else {
         out.push(Segment::new(cells.into_iter().collect::<String>(), None));

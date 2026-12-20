@@ -73,7 +73,7 @@ pub fn spot_facts(path: &Path) -> Vec<(String, String)> {
     if let Some(to) = &entry.link {
         let to = escape(&to.display().to_string());
         let note = if entry.orphan {
-            " [red](missing)[/]"
+            " [error](missing)[/]"
         } else {
             ""
         };

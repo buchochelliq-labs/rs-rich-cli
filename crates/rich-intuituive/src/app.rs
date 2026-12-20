@@ -2023,6 +2023,7 @@ impl Theme {
         (screen.color().is_some() || screen.bgcolor().is_some()).then_some(screen)
     }
 
+    // roles-guard: begin (the 16-colour presets are tables of colours)
     /// For dark terminals: the 16-colour preset, the default before the
     /// design language's ([`tide_dark`](Self::tide_dark)).
     pub fn dark() -> Theme {
@@ -2134,6 +2135,7 @@ impl Theme {
         )
         .with_roles_under(&crate::design::Roles::mono())
     }
+    // roles-guard: end
 
     /// A theme generated from `palette`'s semantic colours, as Textual's
     /// `ColorSystem` generates them (see [`Palette`](crate::Palette)).

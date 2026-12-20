@@ -605,10 +605,13 @@ impl Palette {
             text: get("text"),
             muted: get("text-muted"),
             faint: get("text-disabled"),
-            primary: get("border"),
+            primary: get("primary"),
+            focus: get("border"),
             solid: get("primary"),
             on_solid,
             accent: get("accent"),
+            // As text: the palette's colours tinted to read on its
+            // background, as `good`, `warn` and `bad` have always been.
             success: get("text-success"),
             warning: get("text-warning"),
             error: get("text-error"),

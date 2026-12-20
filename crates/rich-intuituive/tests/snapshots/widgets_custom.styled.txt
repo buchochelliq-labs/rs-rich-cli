@@ -1,4 +1,4 @@
- Block  Text  List  Table  Tabs  Scrollbar  Calendar  Popup  Borders [bold black on cyan] Custom [/]
+ Block  Text  List  Table  Tabs  Scrollbar  Calendar  Popup  Borders [bold underline] Custom [/]
 
   Three stock buttons, each with a look of its own from theme styles: a face,
   a lit top edge and a shaded bottom one, picked while it has the focus or the

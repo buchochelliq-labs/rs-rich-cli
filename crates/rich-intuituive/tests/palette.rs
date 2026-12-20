@@ -151,7 +151,8 @@ fn shades_work_in_markup_and_stylesheets() {
         "{styled}"
     );
     assert!(
-        styled.contains(&format!("[{} on {}]c", get("error"), get("surface"))),
+        // `error` is the role: the palette's error colour as text.
+        styled.contains(&format!("[{} on {}]c", get("text-error"), get("surface"))),
         "{styled}"
     );
 }

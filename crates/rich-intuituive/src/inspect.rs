@@ -2059,7 +2059,7 @@ fn boxed(console: &Console, lines: &[String], width: u16, height: u16) -> Vec<Ve
     options.no_wrap = Some(true);
     options.overflow = Some(rich::Overflow::Ellipsis);
     let body = console.render_lines(&text, &options, true);
-    let edge = Some(Style::parse("magenta").expect("a built-in style parses"));
+    let edge = Some(crate::widget::theme_style(console, "accent", "accent"));
     let mut out = Vec::with_capacity(height as usize);
     out.push(vec![Segment::new(
         format!("╭{}╮", "─".repeat(inner)),
