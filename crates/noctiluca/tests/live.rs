@@ -860,10 +860,7 @@ impl noctiluca::__private::engine::Engine for Watched {
     ) -> std::io::Result<noctiluca::__private::engine::PageSnapshot> {
         self.inner.snapshot(tab)
     }
-    fn reader(
-        &mut self,
-        tab: TabId,
-    ) -> Option<Box<dyn noctiluca::__private::engine::PageReader>> {
+    fn reader(&mut self, tab: TabId) -> Option<Box<dyn noctiluca::__private::engine::PageReader>> {
         let inner = self.inner.reader(tab)?;
         Some(Box::new(WatchedReader {
             inner,
