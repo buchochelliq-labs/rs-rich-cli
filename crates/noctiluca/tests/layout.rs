@@ -3827,3 +3827,51 @@ fn an_icons_name_beside_a_headings_own_words_is_not_drawn_as_text() {
     let text = titled_icon_heading("Harbour Gazette", (24.0, 24.0), None);
     assert!(text.contains("Harbour Gazette"), "{text}");
 }
+
+#[test]
+fn a_pictures_name_too_long_for_its_box_is_cut_on_one_row_not_broken_over_rows() {
+    use noctiluca::__private::engine::Rect;
+    use noctiluca::__private::testing::PageBuilder;
+    // A side strip's 40 px avatar, five cells by two rows, its picture
+    // not drawn yet: its name stands in on one row, cut with `…`, never
+    // broken inside a word over the box's rows (`CoolC` / `atStr`).
+    let mut p = PageBuilder::new(
+        "file:///noctiluca/fixtures/side-strip.html",
+        "Side strip",
+        960.0,
+        400.0,
+    );
+    let body = p.body();
+    let link = p.element(
+        body,
+        "A",
+        &[("href", "/coolcat")],
+        &[],
+        Some(Rect::new(8.0, 100.0, 40.0, 40.0)),
+    );
+    p.image(
+        link,
+        "coolcat.png",
+        "CoolCatStreams",
+        Rect::new(8.0, 100.0, 40.0, 40.0),
+    );
+    let name = p.element(
+        body,
+        "P",
+        &[],
+        &[],
+        Some(Rect::new(56.0, 102.0, 180.0, 18.0)),
+    );
+    p.text(name, "Just Chatting", Rect::new(56.0, 102.0, 96.0, 18.0));
+    let page = build(&p.snapshot(), &mut Revisions::new());
+    let lines: Vec<String> = projection(&page, 120, (8.0, 18.0), &Marks::default())
+        .iter()
+        .map(|l| l.plain().trim_end().to_string())
+        .collect();
+    let text = lines.join("\n");
+    let named: Vec<&String> = lines.iter().filter(|l| l.contains("Cool")).collect();
+    assert_eq!(named.len(), 1, "{text}");
+    assert!(named[0].contains("Cool…"), "{text}");
+    assert!(!text.contains("Streams"), "{text}");
+    assert!(!text.contains("atStr"), "{text}");
+}

@@ -1293,6 +1293,15 @@ fn picture_lines(
     // outside it.
     let alt: Vec<String> = if captioned || media.alt.is_empty() || width < 4 {
         Vec::new()
+    } else if media
+        .alt
+        .split_whitespace()
+        .any(|word| cell_len(word) > width)
+    {
+        // A word wider than the box (a channel's name in an avatar): one
+        // row, cut with `…`, not broken inside the word over the box's
+        // rows (`CoolC` / `atStr`), which reads as two words.
+        vec![crate::clean::truncate(media.alt.trim(), width)]
     } else {
         let mut alt: Vec<String> = wrap(&[Span::new(media.alt.clone(), "")], width, &[], &[])
             .iter()
