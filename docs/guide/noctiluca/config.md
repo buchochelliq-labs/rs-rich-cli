@@ -78,6 +78,13 @@ The command line wins over the file: `--reader` over `[startup] view`,
 | `view` | `"projection"`, `"reader"`, `"pixels"` or `"raster"` | `"projection"` | The first view. `pixels` is [the pixel view](media.md#the-pixel-view) where the terminal has Kitty graphics, else the projection; `raster` starts the debugging view |
 | `transparent` | boolean | `false` | Where a page sets no background of its own, let the terminal's background show: in the faithful projection (a page with a background keeps it), and in Chrome's pixels, whose transparency Kitty keeps. `--transparent` sets it for one run |
 
+## `[look]`
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `theme` | `"auto"`, `"tide-dark"`, `"tide-light"`, `"dark"`, `"light"`, `"mono"`, or a palette theme's name (`"nord"`, `"gruvbox"`, `"dracula"`, …) | `"auto"` | The theme of Noctiluca's own rows, dialogs and form widgets, from intuiTUIve's [design language](../intuituive/design.md). `auto` is `tide-light` when the terminal says its background is light (the `COLORFGBG` variable), `tide-dark` otherwise. A page's own colours stay the page's. `--theme NAME` sets it for one run |
+| `stylesheet` | string | none | A [stylesheet](../../formats/stylesheet.md) over the theme, read again when it changes. A relative path starts at the config file's directory, `~/` is the home directory. `--stylesheet FILE` names one for a run |
+
 ## `[search]`
 
 | Key | Type | Default | Meaning |

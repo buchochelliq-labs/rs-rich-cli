@@ -609,7 +609,25 @@ pty = true        # the agent's commands on a terminal (default: pipes)
 
 [turn]
 cancel_grace = 10 # seconds after Esc before "the agent has not stopped"
+
+[look]
+theme = "auto"              # or tide-dark, tide-light, nord, …
+stylesheet = "cornacai.css" # a stylesheet over the theme
 ```
+
+### The look
+
+Cornacai draws in intuiTUIve's [design language](intuituive/design.md):
+no colour is written in its code, so a theme changes all of it.
+`look.theme` (or `--theme NAME`) names one: `tide-dark`, `tide-light`,
+the 16-colour `dark`, `light` and `mono`, or a palette theme (`nord`,
+`gruvbox`, `dracula`, `tokyo-night`, …). `auto`, the default, is
+`tide-light` when the terminal says its background is light (the
+`COLORFGBG` variable some terminals set), and `tide-dark` otherwise.
+`look.stylesheet` (or `--stylesheet FILE`) is a
+[stylesheet](../formats/stylesheet.md) over the theme, read again when
+you save it; a relative path in the file starts at the configuration's
+directory.
 
 Every key, its type and its default are written down in
 [`docs/formats/cornacai-config.md`](https://github.com/buchochelliq-labs/rs-rich-cli/blob/main/docs/formats/cornacai-config.md).

@@ -33,6 +33,13 @@
 //! # stays open until the agent ends it.
 //! [turn]
 //! cancel_grace = 10
+//!
+//! # The look: a theme by name (auto, tide-dark, tide-light, or one of
+//! # intuiTUIve's palette themes such as nord), and a stylesheet over it
+//! # (a path, from this file's directory when it is relative).
+//! [look]
+//! theme = "tide-light"
+//! stylesheet = "cornacai.css"
 //! ```
 //!
 //! An unknown key is ignored with a warning in the first tab (a louder one
@@ -172,6 +179,11 @@ pub(crate) struct Config {
     pub keep_conversations: bool,
     /// How long after a cancel the agent is said not to have stopped.
     pub cancel_grace: std::time::Duration,
+    /// The theme's name (`look.theme`), one `Theme::chosen` knows; `None`
+    /// is the default look.
+    pub theme: Option<String>,
+    /// The user's stylesheet (`look.stylesheet`), as written.
+    pub stylesheet: Option<PathBuf>,
     warnings: Vec<Warning>,
 }
 
@@ -188,6 +200,8 @@ impl Default for Config {
             pty: false,
             keep_conversations: false,
             cancel_grace: crate::app::CANCEL_GRACE,
+            theme: None,
+            stylesheet: None,
             warnings: Vec::new(),
         }
     }
@@ -201,7 +215,31 @@ const TOP_KEYS: &[&str] = &[
     "terminal",
     "sessions",
     "turn",
+    "look",
 ];
+
+/// What a theme's name may be, for an error: the first names, and where
+/// the rest are.
+pub(crate) fn theme_names() -> String {
+    "a theme's name: auto, tide-dark, tide-light, dark, light, mono, or a palette theme \
+     (textual-dark, nord, gruvbox, dracula, tokyo-night, …)"
+        .to_string()
+}
+
+/// A stylesheet's path as the user wrote it: `~/` is the home directory,
+/// and a relative path starts at `base` (the configuration's directory
+/// for the file's key, the current one for the flag).
+pub(crate) fn sheet_path(written: &Path, base: Option<&Path>) -> PathBuf {
+    if let Ok(rest) = written.strip_prefix("~")
+        && let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))
+    {
+        return PathBuf::from(home).join(rest);
+    }
+    match base {
+        Some(base) => base.join(written),
+        None => written.to_path_buf(),
+    }
+}
 
 impl Config {
     /// Reads a configuration: unknown keys warn ([`Config::warnings`]), a
@@ -332,6 +370,28 @@ impl Config {
                     ));
                 }
                 config.cancel_grace = std::time::Duration::from_secs_f64(seconds);
+            }
+        }
+        if let Some(look) = section("look")? {
+            for key in look
+                .keys()
+                .filter(|k| !["theme", "stylesheet"].contains(&k.as_str()))
+            {
+                config.warn(format!("unknown key `look.{key}`: ignored"), false);
+            }
+            if let Some(value) = look.get("theme") {
+                let name = value
+                    .as_str()
+                    .filter(|name| rich_intuituive::Theme::chosen(name).is_some())
+                    .ok_or_else(|| ConfigError::invalid("look.theme", &theme_names()))?;
+                config.theme = Some(name.trim().to_string());
+            }
+            if let Some(value) = look.get("stylesheet") {
+                let path = value
+                    .as_str()
+                    .filter(|path| !path.trim().is_empty())
+                    .ok_or_else(|| ConfigError::invalid("look.stylesheet", "a file's path"))?;
+                config.stylesheet = Some(PathBuf::from(path));
             }
         }
         Ok(config)
@@ -1014,6 +1074,32 @@ mod tests {
             "{error:?}"
         );
         assert!(Config::parse("capabilities = 1\n").is_err());
+        // The look: a theme that exists, and a stylesheet's path.
+        let config =
+            Config::parse("[look]\ntheme = \"tide-light\"\nstylesheet = \"my.css\"\n").unwrap();
+        assert_eq!(config.theme.as_deref(), Some("tide-light"));
+        assert_eq!(
+            sheet_path(config.stylesheet.as_deref().unwrap(), Some(Path::new("/c"))),
+            Path::new("/c/my.css")
+        );
+        assert_eq!(
+            sheet_path(Path::new("/a/b.css"), Some(Path::new("/c"))),
+            Path::new("/a/b.css")
+        );
+        assert!(Config::parse("[look]\ntheme = \"auto\"\n").is_ok());
+        let error = Config::parse("[look]\ntheme = \"no-such\"\n").unwrap_err();
+        assert!(
+            error.to_string().contains("`look.theme`: a theme's name"),
+            "{error}"
+        );
+        assert!(Config::parse("[look]\nstylesheet = 1\n").is_err());
+        assert_eq!(
+            Config::parse("[look]\nthem = 1\n")
+                .unwrap()
+                .warnings()
+                .len(),
+            1
+        );
         assert!(Config::parse("agent = { listing = \"\" }\n").is_err());
         let error = Config::load(Path::new("/")).unwrap_err();
         assert!(std::error::Error::source(&error).is_some(), "{error}");

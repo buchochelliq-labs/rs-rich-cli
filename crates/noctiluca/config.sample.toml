@@ -15,6 +15,17 @@ view = "projection"
 # transparency. --transparent sets it for one run.
 transparent = false
 
+[look]
+# The chrome's theme: auto (tide-light when the terminal says its
+# background is light, tide-dark otherwise), tide-dark, tide-light, dark,
+# light, mono, or one of intuiTUIve's palette themes (nord, gruvbox,
+# dracula, tokyo-night, …). --theme sets it for one run. A page's own
+# colours are the page's, whatever the theme.
+theme = "auto"
+# A stylesheet over the theme (a relative path starts at this file's
+# directory). --stylesheet names one for a run.
+# stylesheet = "noctiluca.css"
+
 [search]
 # The search engine for words the address bar does not know. {} is the
 # query, escaped. No tracking parameters are added.

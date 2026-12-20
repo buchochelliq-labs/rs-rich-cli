@@ -369,6 +369,20 @@ fn browse(args: Args) -> std::io::Result<()> {
     }
     let engine = engine(&args, &config, &switches)?;
     let control = listen(&args, &config)?;
+    // The look: the flag's theme, else the file's; with neither, the
+    // light theme on a terminal that says its background is light, and
+    // otherwise intuiTUIve's default. Then the user's stylesheet.
+    let theme = match args.theme.as_deref().or(config.theme()) {
+        Some(name) => rich_intuituive::Theme::chosen(name),
+        None if rich_intuituive::Theme::terminal_is_dark() == Some(false) => {
+            Some(rich_intuituive::Theme::tide_light())
+        }
+        None => None,
+    };
+    let sheet = match &args.stylesheet {
+        Some(given) => Some(crate::config::sheet_path(given, None)),
+        None => config.stylesheet(),
+    };
     let mut options = crate::app::Options::default()
         .config(config)
         .bookmarks(marks)
@@ -383,7 +397,14 @@ fn browse(args: Args) -> std::io::Result<()> {
     if let Some(images) = args.images {
         options = options.images(images);
     }
-    crate::app::app(engine, options)
+    let mut app = crate::app::app(engine, options);
+    if let Some(theme) = theme {
+        app = app.theme(theme);
+    }
+    if let Some(sheet) = sheet {
+        app = app.stylesheet_file(sheet);
+    }
+    app
         // `--no-mouse`: never captured; else captured full-screen, intuiTUIve's
         // rule (a drag over text still selects and copies it).
         .mouse(args.no_mouse.then_some(false))

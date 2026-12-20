@@ -1798,6 +1798,18 @@ fn style(definition: &str) -> Style {
     Style::parse(definition).expect("a built-in style parses")
 }
 
+/// Whether a `COLORFGBG` value (`fg;bg` or `fg;default;bg`, colour
+/// numbers of the 16) names a dark background: white (7) and the bright
+/// colours but bright black are light.
+fn dark_of_colorfgbg(value: &str) -> Option<bool> {
+    let background: u8 = value.rsplit(';').next()?.trim().parse().ok()?;
+    match background {
+        0..=6 | 8 => Some(true),
+        7 | 9..=15 => Some(false),
+        _ => None,
+    }
+}
+
 impl Theme {
     /// This theme with borders drawn in `style`.
     #[must_use]
@@ -2427,6 +2439,38 @@ impl Theme {
             "mono" => Some(Theme::mono()),
             _ => crate::Palette::named(name).map(Theme::from_palette),
         }
+    }
+
+    /// The theme a user asked for by `name` in a setting or a flag: a
+    /// [built-in theme's name](Self::named), or `auto`, the design
+    /// language's theme for the terminal's background
+    /// ([`terminal_is_dark`](Self::terminal_is_dark): `tide-light` on a
+    /// light one, `tide-dark` otherwise). `None` for a name no theme has.
+    ///
+    /// ```
+    /// use intuituive::Theme;
+    ///
+    /// assert!(Theme::chosen("auto").is_some());
+    /// assert!(Theme::chosen("tide-light").is_some());
+    /// assert!(Theme::chosen("no-such-theme").is_none());
+    /// ```
+    pub fn chosen(name: &str) -> Option<Theme> {
+        match name.trim() {
+            "auto" => Some(if Theme::terminal_is_dark() == Some(false) {
+                Theme::tide_light()
+            } else {
+                Theme::tide_dark()
+            }),
+            name => Theme::named(name),
+        }
+    }
+
+    /// Whether the terminal's background is dark, where the terminal says:
+    /// the `COLORFGBG` variable some terminals set (`15;0`, the text's and
+    /// the background's colour numbers). `None` when it is not set or does
+    /// not read; the terminal is not asked.
+    pub fn terminal_is_dark() -> Option<bool> {
+        dark_of_colorfgbg(&std::env::var("COLORFGBG").ok()?)
     }
 
     /// The names [`named`](Self::named) knows: the design language's
@@ -10968,6 +11012,18 @@ mod tests {
 
     use crate::prelude::*;
     use crate::widget::{Canvas, DrawCx, Widget, widget};
+
+    #[test]
+    fn colorfgbg_says_whether_the_background_is_dark() {
+        use super::dark_of_colorfgbg as dark;
+        assert_eq!(dark("15;0"), Some(true));
+        assert_eq!(dark("0;15"), Some(false));
+        assert_eq!(dark("0;default;7"), Some(false));
+        assert_eq!(dark("7;default;8"), Some(true));
+        assert_eq!(dark("15;default"), None);
+        assert_eq!(dark(""), None);
+        assert_eq!(dark("0;99"), None);
+    }
 
     #[cfg(feature = "art")]
     struct TransitionBackend {
