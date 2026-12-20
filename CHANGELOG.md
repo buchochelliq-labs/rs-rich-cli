@@ -65,6 +65,7 @@ frames are decoded only after they were asked for). All additions.
 Not done here, from the audit's list: lazy pictures and stills in the
 projection, half-block dithering, a poster for an unstarted player, and
 Kitty's shared-memory transmission for cheaper video frames.
+
 ### Fixed
 
 - **The findings of the nightly fuzzing**, which had failed every night
