@@ -725,6 +725,8 @@ impl Held {
 
 /// Wait until the screen shows `pattern` (each screen shown since the
 /// step before tested once, as it comes), for at most `limit`.
+thread_local! { static WAIT_DEBUG: std::cell::Cell<Option<(usize, u64)>> = const { std::cell::Cell::new(None) }; }
+
 fn wait_for(
     session: &mut Session,
     held: &mut Held,
@@ -742,6 +744,16 @@ fn wait_for(
                 .is_match(&screen)
                 .map_err(|source| RecordError::Pattern { line, source })?
             {
+                // TEMP-DEBUG
+                WAIT_DEBUG.with(|d| {
+                    let prev = d.get();
+                    if let Some((pline, pid)) = prev {
+                        if id < pid && std::env::var_os("RICH_RECORD_WAIT_DEBUG").is_some() {
+                            eprintln!("WAITDEBUG line {line}: matched screen {id}, before line {pline}'s match {pid}");
+                        }
+                    }
+                    d.set(Some((line, id)));
+                });
                 return Ok(());
             }
         }
@@ -901,6 +913,7 @@ pub fn record(tape: &Tape, stem: &str, options: &Options) -> Result<Recording, R
         // fast output that scrolls past between polls is not missed.
         if !matches!(step, Step::Wait { .. }) {
             session.mark();
+            WAIT_DEBUG.with(|d| d.set(None)); // TEMP-DEBUG
         }
         match step {
             Step::TypingDelay(delay) => typing = *delay,
