@@ -9,7 +9,6 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-<<<<<<< HEAD
 ### Noctiluca leads with pixels (0.1.1)
 
 The audit of 20 December found that the one view which looks like the
@@ -66,7 +65,6 @@ frames are decoded only after they were asked for). All additions.
 Not done here, from the audit's list: lazy pictures and stills in the
 projection, half-block dithering, a poster for an unstarted player, and
 Kitty's shared-memory transmission for cheaper video frames.
-=======
 ### Fixed
 
 - **The findings of the nightly fuzzing**, which had failed every night
@@ -94,7 +92,6 @@ Kitty's shared-memory transmission for cheaper video frames.
     than a `u32` holds overflowed an addition (a panic with overflow
     checks). The hue wraps, as an angle does; every other colour is
     unchanged.
->>>>>>> origin/main
 
 ### Versions: 0.1.1 opened
 
