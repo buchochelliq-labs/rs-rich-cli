@@ -161,7 +161,7 @@ pub const RULES: &[RuleInfo] = &[
     RuleInfo {
         rule: Rule::Captions,
         name: "captions",
-        what: "an Image: line under a picture with alt text (off: no browser shows one)",
+        what: "an Image: line under a picture with alt text; browsers show none",
         default: false,
     },
     RuleInfo {
