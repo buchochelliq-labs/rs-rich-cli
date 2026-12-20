@@ -6,7 +6,7 @@
 # Independent SemVer from 0.0.1.
 [package]
 name = "cornacai"
-version = "0.1.0"
+version = "0.1.1"
 description = "A terminal client for coding agents over the Agent Client Protocol: streamed answers, permission prompts, reviewed edits and a shell beside them"
 edition.workspace = true
 license.workspace = true
@@ -52,7 +52,7 @@ rich-embed.workspace = true
 # HTTP: Cornacai never fetches the index itself.
 # A caret requirement, not the workspace's exact pin: that is for
 # rs-rich-cli's use of its `__private` modules, and Cornacai uses none.
-rich-marketplace = { package = "rs-rich-marketplace", path = "../rich-marketplace", version = "0.1.0", default-features = false }
+rich-marketplace = { package = "rs-rich-marketplace", path = "../rich-marketplace", version = "0.1.1", default-features = false }
 serde_json.workspace = true
 # The configuration: read with toml, and the agent saved with toml_edit, so
 # the user's comments and layout stay.
