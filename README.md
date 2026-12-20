@@ -55,7 +55,7 @@ console.print_str("[bold red]Hello[/] [green]World[/] — 42");
 
 ## New in 0.1.0
 
-To be published ([release notes](docs/releases/0.1.0.md)): the API review
+Published on 2026-12-09 ([release notes](docs/releases/0.1.0.md)): the API review
 of the sixteen packages of the stable set, the release that makes 1.0
 possible.
 
@@ -95,27 +95,27 @@ in the release notes; the crates.io links show available packages.
 <!-- BEGIN MANIFEST VERSIONS -->
 | Package | Manifest version |
 |---|---|
-| [`rs-rich`](https://crates.io/crates/rs-rich) | `0.1.0` |
-| [`rs-rich-plugin-api`](https://crates.io/crates/rs-rich-plugin-api) | `0.1.0` |
-| [`rs-rich-macros`](https://crates.io/crates/rs-rich-macros) | `0.1.0` |
-| [`rs-rich-ext`](https://crates.io/crates/rs-rich-ext) | `0.1.0` |
-| [`rs-rich-cli`](https://crates.io/crates/rs-rich-cli) | `0.1.0` |
-| [`rs-rich-art`](https://crates.io/crates/rs-rich-art) | `0.1.0` |
-| [`rs-rich-mermaid`](https://crates.io/crates/rs-rich-mermaid) | `0.1.0` |
-| [`rs-rich-lumis`](https://crates.io/crates/rs-rich-lumis) | `0.1.0` |
-| [`rs-rich-record`](https://crates.io/crates/rs-rich-record) | `0.1.0` |
-| [`rs-rich-interact`](https://crates.io/crates/rs-rich-interact) | `0.1.0` |
-| [`rs-rich-micro`](https://crates.io/crates/rs-rich-micro) | `0.1.0` |
-| [`rs-rich-diagram`](https://crates.io/crates/rs-rich-diagram) | `0.1.0` |
-| [`rs-rich-data`](https://crates.io/crates/rs-rich-data) | `0.1.0` |
-| [`rs-rich-ratatui`](https://crates.io/crates/rs-rich-ratatui) | `0.1.0` |
-| [`rs-rich-intuituive`](https://crates.io/crates/rs-rich-intuituive) | `0.1.0` |
-| [`rs-rich-web`](https://crates.io/crates/rs-rich-web) | `0.1.0` |
-| [`rs-rich-embed`](https://crates.io/crates/rs-rich-embed) | `0.1.0` |
-| [`rs-rich-marketplace`](https://crates.io/crates/rs-rich-marketplace) | `0.1.0` |
-| [`rs-rich-acp`](https://crates.io/crates/rs-rich-acp) | `0.1.0` |
-| [`noctiluca`](https://crates.io/crates/noctiluca) | `0.1.0` |
-| [`cornacai`](https://crates.io/crates/cornacai) | `0.1.0` |
+| [`rs-rich`](https://crates.io/crates/rs-rich) | `0.1.1` |
+| [`rs-rich-plugin-api`](https://crates.io/crates/rs-rich-plugin-api) | `0.1.1` |
+| [`rs-rich-macros`](https://crates.io/crates/rs-rich-macros) | `0.1.1` |
+| [`rs-rich-ext`](https://crates.io/crates/rs-rich-ext) | `0.1.1` |
+| [`rs-rich-cli`](https://crates.io/crates/rs-rich-cli) | `0.1.1` |
+| [`rs-rich-art`](https://crates.io/crates/rs-rich-art) | `0.1.1` |
+| [`rs-rich-mermaid`](https://crates.io/crates/rs-rich-mermaid) | `0.1.1` |
+| [`rs-rich-lumis`](https://crates.io/crates/rs-rich-lumis) | `0.1.1` |
+| [`rs-rich-record`](https://crates.io/crates/rs-rich-record) | `0.1.1` |
+| [`rs-rich-interact`](https://crates.io/crates/rs-rich-interact) | `0.1.1` |
+| [`rs-rich-micro`](https://crates.io/crates/rs-rich-micro) | `0.1.1` |
+| [`rs-rich-diagram`](https://crates.io/crates/rs-rich-diagram) | `0.1.1` |
+| [`rs-rich-data`](https://crates.io/crates/rs-rich-data) | `0.1.1` |
+| [`rs-rich-ratatui`](https://crates.io/crates/rs-rich-ratatui) | `0.1.1` |
+| [`rs-rich-intuituive`](https://crates.io/crates/rs-rich-intuituive) | `0.1.1` |
+| [`rs-rich-web`](https://crates.io/crates/rs-rich-web) | `0.1.1` |
+| [`rs-rich-embed`](https://crates.io/crates/rs-rich-embed) | `0.1.1` |
+| [`rs-rich-marketplace`](https://crates.io/crates/rs-rich-marketplace) | `0.1.1` |
+| [`rs-rich-acp`](https://crates.io/crates/rs-rich-acp) | `0.1.1` |
+| [`noctiluca`](https://crates.io/crates/noctiluca) | `0.1.1` |
+| [`cornacai`](https://crates.io/crates/cornacai) | `0.1.1` |
 <!-- END MANIFEST VERSIONS -->
 
 | | Package | Role | Import / installed name |
@@ -186,10 +186,11 @@ why, is in [docs/ROADMAP.md](docs/ROADMAP.md); the tracking epic is
 ## Releases
 
 Each release has notes in [`docs/releases/`](docs/releases/) (the newest
-published one is [0.0.28](docs/releases/0.0.28.md)), and
+published one is [0.1.0](docs/releases/0.1.0.md)), and
 [`CHANGELOG.md`](CHANGELOG.md) lists every change. What comes next is in the
-[roadmap](docs/ROADMAP.md) and the [plan to 1.0.0](docs/plans/1.0.0.md),
-whose stage 3 is 0.1.0. The
+[roadmap](docs/ROADMAP.md) and the [plan to 1.0.0](docs/plans/1.0.0.md):
+0.1.1, an overhaul of Noctiluca and Cornacai, then 0.1.2's hardening and
+the release candidate. The
 manifest table above describes this checkout; crates.io is the source for
 published versions.
 
@@ -200,8 +201,8 @@ published versions.
 syntect, its bincode 1.x and a second `fancy-regex` from your build:
 
 ```toml
-rs-rich = { version = "0.0.18", default-features = false }
-rs-rich-ext = { version = "0.0.25", default-features = false }  # if you use it
+rs-rich = { version = "0.1.0", default-features = false }
+rs-rich-ext = { version = "0.1.0", default-features = false }  # if you use it
 ```
 
 ## The `rich` command

@@ -39,3 +39,7 @@
 # versions open. The tags are on d0d212cc, #933's merge; the notes came
 # after.
 "0.0.28" = "6aa279a141867f7f8acacf811d288406ade35281"
+# 0.1.0's notes (the publication), the last commit before the 0.1.1
+# versions open. The tags are on 778433b1, the release PR's (#1007) merge;
+# the notes came after.
+"0.1.0" = "4a86d220f41ac3737f9593542d33125a2fde9cfc"
