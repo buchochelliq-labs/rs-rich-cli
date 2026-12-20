@@ -23,7 +23,9 @@ and gives each the stock widget for it:
 | A check box | A check box with the page's three states: off, on and mixed |
 | A switch | A switch |
 | Radio buttons of one group | One radio widget, its choices kept apart by their own element |
-| A select, a combo box, a list box | A select whose choices are the page's options |
+| A select (`<select>`) | A select whose choices are the page's options |
+| A combo box you type in (a search box with suggestions: `<input role="combobox">`) | A one-line text field. Each suggestion the page lists under it is a control of its own, chosen with a hint or a click |
+| A combo box the page draws itself (a button that opens its own list) | A button: using it opens the page's list |
 | A slider (a range input) | A slider with the page's minimum, maximum and step, and its number |
 | A text field, a search box, a password field, a number field | A one-line text field |
 

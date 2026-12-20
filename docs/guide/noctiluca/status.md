@@ -3,7 +3,41 @@
 Noctiluca grows in phases, each unlocked by what people use a browser in a
 terminal for. The phases and their tests are in
 [the design note](../../design/browser.md#phases). This page says what the
-0.0.22 to 0.0.27 releases have, what 0.1.0 adds, and what comes next.
+0.0.22 to 0.0.27 releases have, what 0.1.0 and 0.1.1 add, and what comes
+next.
+
+## In 0.1.1 (Noctiluca 0.1.1): the projection overhaul
+
+From an audit of 0.1.0 on real sites. Checked on snapshots of the live
+pages (BBC News front page and an article, The Guardian's front page and
+an article, Hacker News, MDN, YouTube search, Twitch's front page) taken
+on 20 December 2026 and replayed with no browser, at 80, 120 and 200
+columns, and on a fixture for Wikipedia's layout.
+
+| Works | Notes |
+|---|---|
+| Search boxes with suggestions | A combo box you type in (YouTube's search box, any autocomplete) is a text field, not a select with no options. Done |
+| Popups | The keys that quit and that open the address bar work inside every popup, whatever it holds. Done |
+| Front pages | A grid Chrome fitted stays as Chrome arranged it (BBC News's lead at 120 columns); a carousel is cards with a pager, not run-on text (The Guardian's highlights and its lead slideshow); no `Image:` line under each picture. Done |
+| Right edge | The page's text has every column but the scroll bar's: no letter is lost under the bar. Done |
+| Whole words | A word is not broken over rows while the screen has room (`Subscriptions`, a channel's name). Done |
+| Floats | Text runs beside an infobox or a thumbnail and goes on under it; every section heading keeps its text; the infobox's picture is a picture. Done, on a fixture: Wikipedia itself was not reachable |
+| Links and colours | Only links in running text are underlined; a bar or a button keeps the page's own saturated ground (Hacker News's orange bar); pages are asked for the terminal's colour scheme. Done |
+| Reader mode | Shows the article alone, headline first, in an 80-cell column; the status row says when a page has one. Hacker News reads as lines, not a ruled grid. Done |
+
+### Known limits in 0.1.1
+
+- **Not yet done from the audit:** tabs, history search and session
+  restore; a three-row chrome with a tab row; opening article pages in
+  reader mode by default; a heading hierarchy beyond an underlined `h1`
+  and bold for the rest; Twitch chat's badges as single glyphs.
+- **Grounds** colour the text's cells, not the whole bar: the gaps
+  between a bar's boxes keep the terminal's ground.
+- **Inside a line of text**, a badge's own ground is not carried.
+- **A float declared after its paragraph starts** is placed under that
+  paragraph, in rows of its own.
+- **Reddit, Google and Speedtest** were not reachable where this was
+  checked, and have no new fixture.
 
 ## In 0.1.0 (Noctiluca 0.1.0): busy pages
 

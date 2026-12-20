@@ -20,8 +20,11 @@ the files it loaded.
   decodes AVIF from the page's own files too; it links the C library
   libdav1d, which must be installed first (`apt install libdav1d-dev`,
   `brew install dav1d`, vcpkg's `dav1d` on Windows). A
-  picture with alt text and no caption of the page's gets an
-  `Image: …` line under it.
+  picture's alt text stands in its box, wrapped, until the picture is
+  drawn over it, and where none is drawn (`--images none`, a picture that
+  never loads). With the `captions` adaptation on, a picture with alt
+  text and no caption of the page's gets an `Image: …` line under it
+  instead.
 - **Small pictures in a line** (a chat's badges and emotes, an icon) are
   drawn in their line.
 - **Animated GIFs and WebPs** move. Kitty plays them itself, for no further bytes;

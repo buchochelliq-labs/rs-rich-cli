@@ -236,6 +236,35 @@ Still open after the second pass:
 - **Moved to 0.1.0 or later:** recording the pictures above again, and a
   live look at YouTube's and Twitch's rows with the shelves.
 
+## The projection overhaul: 0.1.1
+
+An audit of 0.1.0 on 20 December 2026 found the default view poor on
+most front pages. 0.1.1 was checked against snapshots of the same live
+pages taken that day (Chrome's layout and accessibility tree, saved with
+the crate's `capture` example and replayed with no browser), at 80, 120
+and 200 columns. The pictures above are still the earlier recordings.
+
+W works, F usable with flaws, n/a could not be checked. The first column
+is the audit's verdict for 0.1.0's projection at 120 columns.
+
+| Site | 0.1.0 | 0.1.1 projection | 0.1.1 reader | What changed |
+|---|---|---|---|---|
+| Hacker News front | W | W | W | The orange bar; titles plain, only the subtext's links underlined; nothing cut at 80 columns; the reader reads as lines, not a ruled grid |
+| Hacker News thread | F | F | W | The reader reads as lines. A comment's header and text still share a line in the projection |
+| BBC News front | F | W | n/a (no article) | The lead as Chrome arranges it; no `Image:` lines; headlines bold, no underlined cards |
+| BBC article | W | W | W | The reader shows the article alone, headline first |
+| Guardian front | B | F | n/a (no article) | Highlights and the lead slideshow are cards with a pager; kickers keep a space from headlines. The slideshow's caption still stands apart from it |
+| Guardian article | F | F | W | The reader shows the article alone, headline first, at 80 cells |
+| Wikipedia article | B | W on a fixture | not checked | Text runs beside the infobox and every heading keeps its text. Wikipedia rate-limited the address this was checked from, so this is the crate's own encyclopedia fixture |
+| MDN reference | F | F | W | The reader finds the article. The ad is still drawn first in the projection |
+| YouTube search | F | F | n/a | The search box is a field; `Subscriptions` and channel names are whole; nothing cut at the right |
+| YouTube home, Twitch home | F | F | n/a | Whole words; no `Image:` lines |
+| Twitch channel | F | not checked | not checked | The snapshot taken held no stream |
+| Reddit, Google, Speedtest | n/a | n/a | n/a | Not reachable from where this was checked |
+
+Not checked again on the live sites with a browser: typing in each
+site's search box and submitting it, and the dark colour scheme request.
+
 ## Recording them again
 
 Build the release binaries, then run each tape as a normal user (Chrome's
