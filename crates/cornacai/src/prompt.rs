@@ -185,8 +185,8 @@ pub(crate) fn prompt(spec: Prompt, pick: impl Fn(&mut Ctx, Option<usize>) + 'sta
     };
     let count = choices.len();
     let options = list(move || rows.clone(), selected)
-        // The bar of the design language, in its colour.
-        .symbol("[primary]▌[/] ")
+        // The bar of the design language: the theme gives it its colour.
+        .symbol("▌ ")
         .name("prompt.options")
         .autofocus()
         .fixed(count.max(1) as u16);

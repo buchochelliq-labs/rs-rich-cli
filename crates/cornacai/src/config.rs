@@ -382,7 +382,7 @@ impl Config {
             if let Some(value) = look.get("theme") {
                 let name = value
                     .as_str()
-                    .filter(|name| rich_intuituive::Theme::chosen(name).is_some())
+                    .filter(|name| rich_intuituive::Theme::is_choice(name))
                     .ok_or_else(|| ConfigError::invalid("look.theme", &theme_names()))?;
                 config.theme = Some(name.trim().to_string());
             }

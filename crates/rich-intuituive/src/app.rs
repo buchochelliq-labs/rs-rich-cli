@@ -1798,6 +1798,21 @@ fn style(definition: &str) -> Style {
     Style::parse(definition).expect("a built-in style parses")
 }
 
+/// Whether the background is dark: by the colour the terminal answered
+/// (`asked`) when it did, else by `COLORFGBG`'s value, else unknown.
+fn dark_from(asked: Option<(u8, u8, u8)>, colorfgbg: Option<&str>) -> Option<bool> {
+    match asked {
+        Some(colour) => Some(dark_colour(colour)),
+        None => colorfgbg.and_then(dark_of_colorfgbg),
+    }
+}
+
+/// Whether an 8-bit colour is darker than mid grey, by its luma.
+fn dark_colour((r, g, b): (u8, u8, u8)) -> bool {
+    let luma = 0.2126 * f64::from(r) + 0.7152 * f64::from(g) + 0.0722 * f64::from(b);
+    luma < 127.5
+}
+
 /// Whether a `COLORFGBG` value (`fg;bg` or `fg;default;bg`, colour
 /// numbers of the 16) names a dark background: white (7) and the bright
 /// colours but bright black are light.
@@ -2456,21 +2471,43 @@ impl Theme {
     /// ```
     pub fn chosen(name: &str) -> Option<Theme> {
         match name.trim() {
-            "auto" => Some(if Theme::terminal_is_dark() == Some(false) {
-                Theme::tide_light()
-            } else {
-                Theme::tide_dark()
-            }),
+            "auto" => Some(Theme::auto_for(Theme::terminal_is_dark())),
             name => Theme::named(name),
         }
     }
 
-    /// Whether the terminal's background is dark, where the terminal says:
-    /// the `COLORFGBG` variable some terminals set (`15;0`, the text's and
-    /// the background's colour numbers). `None` when it is not set or does
-    /// not read; the terminal is not asked.
+    /// Whether [`chosen`](Self::chosen) knows `name`, without asking the
+    /// terminal anything: for checking a setting as it is read.
+    pub fn is_choice(name: &str) -> bool {
+        name.trim() == "auto" || Theme::named(name.trim()).is_some()
+    }
+
+    /// `auto`'s theme for a background that is dark, light or unknown:
+    /// the light theme only on a background known to be light.
+    fn auto_for(dark: Option<bool>) -> Theme {
+        if dark == Some(false) {
+            Theme::tide_light()
+        } else {
+            Theme::tide_dark()
+        }
+    }
+
+    /// Whether the terminal's background is dark, where the terminal says.
+    /// For an app that owns the terminal, before it runs:
+    ///
+    /// 1. the terminal is asked for its background colour (`OSC 11`,
+    ///    through [`rich_interact::terminal_background`]) when standard
+    ///    input and output are a terminal, and given a fifth of a second
+    ///    to answer; a colour darker than mid grey is dark;
+    /// 2. else the `COLORFGBG` variable some terminals set (`15;0`, the
+    ///    text's and the background's colour numbers);
+    /// 3. else `None`: nothing says, and [`chosen`](Self::chosen)'s `auto`
+    ///    then takes the dark theme.
     pub fn terminal_is_dark() -> Option<bool> {
-        dark_of_colorfgbg(&std::env::var("COLORFGBG").ok()?)
+        dark_from(
+            rich_interact::terminal_background(),
+            std::env::var("COLORFGBG").ok().as_deref(),
+        )
     }
 
     /// The names [`named`](Self::named) knows: the design language's
@@ -11023,6 +11060,35 @@ mod tests {
         assert_eq!(dark("15;default"), None);
         assert_eq!(dark(""), None);
         assert_eq!(dark("0;99"), None);
+    }
+
+    #[test]
+    fn the_background_is_the_terminals_answer_then_colorfgbg_then_unknown() {
+        use super::{Theme, dark_colour, dark_from};
+        // The terminal's own answer wins over the variable.
+        assert_eq!(dark_from(Some((246, 247, 249)), Some("15;0")), Some(false));
+        assert_eq!(dark_from(Some((15, 19, 26)), Some("0;15")), Some(true));
+        // No answer: the variable.
+        assert_eq!(dark_from(None, Some("0;15")), Some(false));
+        assert_eq!(dark_from(None, Some("15;0")), Some(true));
+        // Neither, or a variable that does not read: unknown, which
+        // `auto` takes as dark.
+        assert_eq!(dark_from(None, None), None);
+        assert_eq!(dark_from(None, Some("nonsense")), None);
+        let ground = |theme: Theme| theme.role(crate::design::Role::Background);
+        let dark = ground(Theme::tide_dark());
+        assert_eq!(ground(Theme::auto_for(None)), dark);
+        assert_eq!(ground(Theme::auto_for(Some(true))), dark);
+        assert_eq!(
+            ground(Theme::auto_for(Some(false))),
+            ground(Theme::tide_light())
+        );
+        assert_ne!(ground(Theme::tide_light()), dark);
+        assert!(Theme::is_choice("auto") && Theme::is_choice("nord"));
+        assert!(!Theme::is_choice("no-such-theme"));
+        // Mid grey is the line; a saturated blue is dark, yellow light.
+        assert!(dark_colour((127, 127, 127)) && !dark_colour((128, 128, 128)));
+        assert!(dark_colour((0, 0, 255)) && !dark_colour((255, 255, 0)));
     }
 
     #[cfg(feature = "art")]

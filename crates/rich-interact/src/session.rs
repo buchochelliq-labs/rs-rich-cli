@@ -1022,6 +1022,12 @@ struct Asked {
 /// the reader; `None` only when the terminal cannot be opened or asked.
 #[cfg(unix)]
 fn ask_terminal(query: &str, done: impl Fn(&[u8]) -> bool) -> Option<Asked> {
+    ask_terminal_for(query, ANSWER_WAIT, done)
+}
+
+/// [`ask_terminal`], waiting `wait` at most.
+#[cfg(unix)]
+fn ask_terminal_for(query: &str, wait: Duration, done: impl Fn(&[u8]) -> bool) -> Option<Asked> {
     use std::io::Read;
     use std::os::unix::io::AsRawFd;
     let mut tty = std::fs::OpenOptions::new()
@@ -1033,7 +1039,7 @@ fn ask_terminal(query: &str, done: impl Fn(&[u8]) -> bool) -> Option<Asked> {
     tty.flush().ok()?;
     // Failing that, reads wait, as before.
     let _ = read_without_waiting(&tty);
-    let mut end = Instant::now() + ANSWER_WAIT;
+    let mut end = Instant::now() + wait;
     let mut typing = false;
     let mut bytes = Vec::new();
     loop {
@@ -1081,6 +1087,101 @@ fn ask_terminal(query: &str, done: impl Fn(&[u8]) -> bool) -> Option<Asked> {
         bytes,
         answered: false,
     })
+}
+
+/// How long [`terminal_background`] waits for an answer: a terminal that
+/// answers does so in a few milliseconds, and a program's start should
+/// not be held longer by one that never will.
+#[cfg(unix)]
+const BACKGROUND_WAIT: Duration = Duration::from_millis(200);
+
+/// The background colour in a terminal's answer to `OSC 11 ; ?`
+/// (`ESC ] 11 ; rgb:RRRR/GGGG/BBBB` ended by `BEL` or `ESC \`), as 8-bit
+/// red, green and blue. Each channel is one to four hex digits, scaled to
+/// its width; `rgba:` (its alpha passed over) and `#RRGGBB` read too.
+/// `None` when `bytes` holds no complete answer, or one that does not
+/// read. Anything else in `bytes` (keys, other answers) is passed over.
+#[cfg(any(unix, test))]
+fn background_report(bytes: &[u8]) -> Option<(u8, u8, u8)> {
+    let start = bytes.windows(5).position(|w| w == b"\x1b]11;")? + 5;
+    let rest = &bytes[start..];
+    let end = rest.iter().position(|b| *b == 0x07 || *b == 0x1b)?;
+    // `ESC` ends it only as `ESC \`.
+    if rest[end] == 0x1b && rest.get(end + 1) != Some(&b'\\') {
+        return None;
+    }
+    let text = std::str::from_utf8(&rest[..end]).ok()?.trim();
+    let channel = |hex: &str| -> Option<u8> {
+        if hex.is_empty() || hex.len() > 4 {
+            return None;
+        }
+        let value = u32::from_str_radix(hex, 16).ok()?;
+        let top = (1u32 << (4 * hex.len())) - 1;
+        Some(((value * 255 + top / 2) / top) as u8)
+    };
+    if let Some(hex) = text.strip_prefix('#') {
+        if hex.len() != 6 || !hex.is_ascii() {
+            return None;
+        }
+        return Some((
+            channel(&hex[0..2])?,
+            channel(&hex[2..4])?,
+            channel(&hex[4..6])?,
+        ));
+    }
+    let values = text
+        .strip_prefix("rgba:")
+        .or_else(|| text.strip_prefix("rgb:"))?;
+    let mut parts = values.split('/');
+    let colour = (
+        channel(parts.next()?)?,
+        channel(parts.next()?)?,
+        channel(parts.next()?)?,
+    );
+    Some(colour)
+}
+
+/// The terminal's background colour, asked of the terminal itself
+/// (`OSC 11 ; ?`): 8-bit red, green and blue. For a program that owns the
+/// terminal and is about to draw on it, to choose a light or a dark look.
+///
+/// `None` when standard input or output is not a terminal, when the
+/// terminal does not answer within a fifth of a second (many do not know
+/// the question; the device attributes asked with it end the wait at
+/// once on those), or on a system without `/dev/tty`. Call it before the
+/// session starts: it puts the terminal in raw mode for the question and
+/// restores it, and keys typed in that moment are not kept. The answer is
+/// asked for once in a process and remembered.
+pub fn terminal_background() -> Option<(u8, u8, u8)> {
+    static ASKED: std::sync::OnceLock<Option<(u8, u8, u8)>> = std::sync::OnceLock::new();
+    *ASKED.get_or_init(ask_background)
+}
+
+#[cfg(unix)]
+fn ask_background() -> Option<(u8, u8, u8)> {
+    use std::io::IsTerminal;
+    if !(io::stdin().is_terminal() && io::stdout().is_terminal()) {
+        return None;
+    }
+    let was_raw = crossterm::terminal::is_raw_mode_enabled().unwrap_or(false);
+    if !was_raw {
+        crossterm::terminal::enable_raw_mode().ok()?;
+    }
+    // The device attributes, which every terminal answers, come after
+    // the colour: a terminal that does not know the question still ends
+    // the wait.
+    let asked = ask_terminal_for("\x1b]11;?\x1b\\\x1b[c", BACKGROUND_WAIT, |bytes| {
+        private_answers(bytes).any(|a| a.last == b'c' && a.intermediates.is_empty())
+    });
+    if !was_raw {
+        let _ = crossterm::terminal::disable_raw_mode();
+    }
+    background_report(&asked?.bytes)
+}
+
+#[cfg(not(unix))]
+fn ask_background() -> Option<(u8, u8, u8)> {
+    None
 }
 
 /// `bytes` without the private answers in it (see [`private_answers`]),
@@ -2633,6 +2734,48 @@ mod tests {
             assert!(out.starts_with("\x1b[?1016l\x1b[?1006l"), "{kind}: {out:?}");
             assert!(!undo(RAW | MOUSE, *kind).contains("1016"));
         }
+    }
+
+    #[test]
+    fn a_background_report_reads_in_each_of_its_forms() {
+        // xterm's form, ended by ST or by BEL; 16 bits a channel.
+        assert_eq!(
+            background_report(b"\x1b]11;rgb:ffff/ffff/ffff\x1b\\"),
+            Some((255, 255, 255))
+        );
+        assert_eq!(
+            background_report(b"\x1b]11;rgb:0f0f/1313/1a1a\x07"),
+            Some((15, 19, 26))
+        );
+        // Fewer digits scale to the channel's width.
+        assert_eq!(
+            background_report(b"\x1b]11;rgb:f/0/8\x07"),
+            Some((255, 0, 136))
+        );
+        assert_eq!(
+            background_report(b"\x1b]11;rgb:ff/80/00\x07"),
+            Some((255, 128, 0))
+        );
+        assert_eq!(
+            background_report(b"\x1b]11;rgba:0000/0000/0000/ffff\x07"),
+            Some((0, 0, 0))
+        );
+        assert_eq!(
+            background_report(b"\x1b]11;#f6f7f9\x07"),
+            Some((246, 247, 249))
+        );
+        // Among keys typed and the device attributes that follow it.
+        assert_eq!(
+            background_report(b"q\x1b]11;rgb:1111/2222/3333\x1b\\\x1b[?62;4c"),
+            Some((17, 34, 51))
+        );
+        // No answer, one cut short, or one that does not read.
+        assert_eq!(background_report(b"\x1b[?62;4c"), None);
+        assert_eq!(background_report(b"\x1b]11;rgb:ffff/ffff"), None);
+        assert_eq!(background_report(b"\x1b]11;rgb:ffff/ffff\x07"), None);
+        assert_eq!(background_report(b"\x1b]11;rgb:fffff/0/0\x07"), None);
+        assert_eq!(background_report(b"\x1b]11;blue\x07"), None);
+        assert_eq!(background_report(b"\x1b]11;rgb:00/00/00\x1bX"), None);
     }
 
     #[test]

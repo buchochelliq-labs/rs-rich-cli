@@ -886,7 +886,7 @@ impl Config {
                     for (key, value) in body {
                         match (key.as_str(), value.as_str()) {
                             ("theme", Some(name)) => {
-                                if rich_intuituive::Theme::chosen(name).is_some() {
+                                if rich_intuituive::Theme::is_choice(name) {
                                     theme = Some(name.trim().to_string());
                                 } else {
                                     warn(format!("look.theme: {name:?} is not {THEME_NAMES}"));

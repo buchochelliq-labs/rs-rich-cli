@@ -40,7 +40,7 @@ stylesheet = "cornacai.css"
 | `terminal.pty` | boolean | `false` | run the agent's commands on a terminal of their own (pipes when one cannot be opened) |
 | `sessions.keep_conversations` | boolean | `false` | keep each conversation and the prompts typed on disk, beside `sessions.jsonl` ([its format](cornacai-sessions.md#kept-conversations)); off, nothing of a conversation is written |
 | `turn.cancel_grace` | a number of seconds, more than 0 and at most 3600 | `10` | how long after Esc asks the agent to cancel before Cornacai says it has not stopped |
-| `look.theme` | a theme's name: `auto`, `tide-dark`, `tide-light`, `dark`, `light`, `mono`, or one of intuiTUIve's palette themes (`nord`, `gruvbox`, `dracula`, …) | `auto` | the theme. `auto` is `tide-light` when the terminal says its background is light (the `COLORFGBG` variable), and `tide-dark` otherwise |
+| `look.theme` | a theme's name: `auto`, `tide-dark`, `tide-light`, `dark`, `light`, `mono`, or one of intuiTUIve's palette themes (`nord`, `gruvbox`, `dracula`, …) | `auto` | the theme. `auto` is `tide-light` when the terminal's background is light, and `tide-dark` otherwise: the terminal is asked for its background colour (`OSC 11`, a fifth of a second at most), then the `COLORFGBG` variable is read, and with neither it is dark |
 | `look.stylesheet` | a file's path; a relative one starts at the configuration's directory, `~/` is the home directory | none | a [stylesheet](stylesheet.md) over the theme, read again when it changes |
 
 The command-line flags win over the file: `--agent` and `--` over `agent`,

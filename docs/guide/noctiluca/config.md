@@ -82,7 +82,7 @@ The command line wins over the file: `--reader` over `[startup] view`,
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `theme` | `"auto"`, `"tide-dark"`, `"tide-light"`, `"dark"`, `"light"`, `"mono"`, or a palette theme's name (`"nord"`, `"gruvbox"`, `"dracula"`, …) | `"auto"` | The theme of Noctiluca's own rows, dialogs and form widgets, from intuiTUIve's [design language](../intuituive/design.md). `auto` is `tide-light` when the terminal says its background is light (the `COLORFGBG` variable), `tide-dark` otherwise. A page's own colours stay the page's. `--theme NAME` sets it for one run |
+| `theme` | `"auto"`, `"tide-dark"`, `"tide-light"`, `"dark"`, `"light"`, `"mono"`, or a palette theme's name (`"nord"`, `"gruvbox"`, `"dracula"`, …) | `"auto"` | The theme of Noctiluca's own rows, dialogs and form widgets, from intuiTUIve's [design language](../intuituive/design.md). `auto` is `tide-light` when the terminal's background is light, `tide-dark` otherwise: the terminal is asked for its background colour (`OSC 11`, a fifth of a second at most), then the `COLORFGBG` variable is read, and with neither it is dark. A page's own colours stay the page's. `--theme NAME` sets it for one run |
 | `stylesheet` | string | none | A [stylesheet](../../formats/stylesheet.md) over the theme, read again when it changes. A relative path starts at the config file's directory, `~/` is the home directory. `--stylesheet FILE` names one for a run |
 
 ## `[search]`

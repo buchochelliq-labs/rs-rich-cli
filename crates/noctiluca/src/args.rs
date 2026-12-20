@@ -227,7 +227,7 @@ pub fn parse_args(args: &[String]) -> Result<Run, String> {
             "--transparent" => parsed.transparent = true,
             "--theme" => {
                 let value = value_of(name, inline, &mut rest)?;
-                if rich_intuituive::Theme::chosen(&value).is_none() {
+                if !rich_intuituive::Theme::is_choice(&value) {
                     return Err(format!(
                         "--theme takes {}, not {value:?}",
                         crate::config::THEME_NAMES

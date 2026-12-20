@@ -106,7 +106,7 @@ fn parse(args: &[String]) -> Result<Run, String> {
             "--no-color" => parsed.no_color = true,
             "--theme" => {
                 let name = value("--theme")?;
-                if rich_intuituive::Theme::chosen(&name).is_none() {
+                if !rich_intuituive::Theme::is_choice(&name) {
                     return Err(format!(
                         "--theme `{name}`: {}",
                         crate::config::theme_names()

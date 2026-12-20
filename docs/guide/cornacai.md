@@ -623,8 +623,11 @@ no colour is written in its code, so a theme changes all of it.
 `look.theme` (or `--theme NAME`) names one: `tide-dark`, `tide-light`,
 the 16-colour `dark`, `light` and `mono`, or a palette theme (`nord`,
 `gruvbox`, `dracula`, `tokyo-night`, …). `auto`, the default, is
-`tide-light` when the terminal says its background is light (the
-`COLORFGBG` variable some terminals set), and `tide-dark` otherwise.
+`tide-light` when the terminal's background is light, and `tide-dark`
+otherwise: Cornacai asks the terminal for its background colour as it
+starts (`OSC 11`, waiting a fifth of a second at most), reads the
+`COLORFGBG` variable some terminals set when there is no answer, and
+takes the dark theme when neither says.
 `look.stylesheet` (or `--stylesheet FILE`) is a
 [stylesheet](../formats/stylesheet.md) over the theme, read again when
 you save it; a relative path in the file starts at the configuration's

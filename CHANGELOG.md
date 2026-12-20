@@ -61,9 +61,11 @@ page's.
   `noctiluca/config.toml`, `--theme NAME` and `--stylesheet FILE` on both
   command lines. A theme is `auto` (the default), `tide-dark`,
   `tide-light`, `dark`, `light`, `mono`, or a palette theme (`nord`,
-  `gruvbox`, …). `auto` is `tide-light` where the terminal says its
-  background is light (the `COLORFGBG` variable) and `tide-dark`
-  otherwise; the terminal is not asked.
+  `gruvbox`, …). `auto` is `tide-light` where the terminal's background is
+  light and `tide-dark` otherwise: the terminal is asked for its
+  background colour (`OSC 11`, a fifth of a second at most, only when the
+  app owns the terminal), then the `COLORFGBG` variable is read, and with
+  neither the theme is dark.
 - **Cornacai.** The session tabs are the theme's tabs: the selected one a
   tinted ground under a bar, where it was a reverse-video block. The
   review of an edit draws each hunk as a panel with its border all round,
@@ -73,13 +75,17 @@ page's.
 - **Noctiluca.** The header is a tab strip (the browser's mark and the
   page's title as the tab in front) over an address row: back, forward
   and reload, the address, and at the right edge a quiet chip with the
-  view and how pictures reach the terminal. The buttons moved to the
+  view and how pictures reach the terminal. The start page's keys moved
+  from a line of its own to the key row, as on every page. The buttons moved to the
   address row with them. The status row's parts are `·` apart, and the
   key row is key hints in the accent. In the reader, a form's labels keep
   one column and each field starts right after its label, where a label
   and its field stood a third of the width apart.
+- **rs-rich-interact** (additive): `terminal_background()`, the
+  terminal's background colour as it answers `OSC 11`.
 - **rs-rich-intuituive** (additive): `Theme::chosen` (a theme by the name
-  a user gave, `auto` included), `Theme::terminal_is_dark`,
+  a user gave, `auto` included), `Theme::is_choice`,
+  `Theme::terminal_is_dark`,
   `DiffOptions::hunk_panels`, and `testing::colour_literals` (the colour
   guard's scan, for an app's own guard). A selected tab has the selection
   bar in a theme that draws one, in the first cell of its padding. The

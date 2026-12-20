@@ -380,6 +380,17 @@ fn a_selected_row_is_the_selection_ground_under_a_bar() {
     assert!(tree_rows.starts_with(BAR), "{tree_rows}");
     assert!(tree_rows.contains(SELECTED), "{tree_rows}");
     assert!(!list_rows.contains("reverse") && !tree_rows.contains("reverse"));
+    // An app's own bar symbol takes the theme's bar colour.
+    let own = shown(
+        || {
+            let selected = signal(0usize);
+            list(|| vec!["Yes".into(), "No".into()], selected).symbol("▌ ")
+        },
+        "",
+        8,
+        2,
+    );
+    assert!(own.starts_with(BAR), "{own}");
 }
 
 #[test]

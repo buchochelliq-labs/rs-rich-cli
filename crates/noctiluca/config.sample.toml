@@ -16,8 +16,8 @@ view = "projection"
 transparent = false
 
 [look]
-# The chrome's theme: auto (tide-light when the terminal says its
-# background is light, tide-dark otherwise), tide-dark, tide-light, dark,
+# The chrome's theme: auto (tide-light when the terminal's background is
+# light, by its answer to OSC 11 or COLORFGBG; tide-dark otherwise), tide-dark, tide-light, dark,
 # light, mono, or one of intuiTUIve's palette themes (nord, gruvbox,
 # dracula, tokyo-night, …). --theme sets it for one run. A page's own
 # colours are the page's, whatever the theme.

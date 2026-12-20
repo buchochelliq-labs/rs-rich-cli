@@ -250,6 +250,16 @@ pub fn status(b: Browser) -> Node {
 /// forward seek.
 fn key_parts(b: Browser) -> Vec<(String, &'static str, &'static str)> {
     let keys_for = move |id: &str| b.keymap.with(|k| keys_label(k, id));
+    // The start page has its own: what opens a page, and its mascot.
+    if b.start.get() {
+        let mut parts: Vec<_> = crate::start::KEYS
+            .iter()
+            .map(|(id, what)| (keys_for(id), *what, *id))
+            .filter(|(keys, _, _)| !keys.is_empty())
+            .collect();
+        parts.push(("Tab".to_string(), "the lanternfish", ""));
+        return parts;
+    }
     let mut parts = vec![
         (keys_for("actions"), "actions", "actions"),
         (keys_for("hints"), "hints", "hints"),
@@ -285,7 +295,8 @@ fn key_at(b: Browser, column: usize) -> Option<&'static str> {
         let width = cell_len(&keys) + 1 + cell_len(what);
         let hit = (at..at + width).contains(&column);
         at += width + 3;
-        hit.then_some(id)
+        // (A key with no action of its own, `Tab`, takes no click.)
+        (hit && !id.is_empty()).then_some(id)
     })
 }
 
