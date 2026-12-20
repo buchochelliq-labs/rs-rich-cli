@@ -1,4 +1,4 @@
-[bold #e3e4e6 on #535c6f] Block [/][#abadb2] Text  List  Table  Tabs  Scrollbar  Calendar  Popup  Borders  Custom [/]
+[#88c0d0 on #535c6f]▌[/][bold #e3e4e6 on #535c6f]Block [/][#abadb2] Text  List  Table  Tabs  Scrollbar  Calendar  Popup  Borders  Custom [/]
 [#6e7480]┌─[/][bold #e3e4e6] Bordered [/][#6e7480]─────────────┐[/][bold italic #6e7480 on black]╭─[/][bold italic #e3e4e6 on black] Styled [/][bold italic #6e7480 on black]───────────────╮[/][red]╭─[/][bold #e3e4e6] Rounded red [/][red]────────────╮[/]
 [#6e7480]│[/] A plain border, all    [#6e7480]│[/][bold italic #6e7480 on black]│[/][bold italic blue on black] Bold italic blue on    [/][bold italic #6e7480 on black]│[/][red]│[/] A rounded border in red, [red]│[/]
 [#6e7480]│[/] four sides.            [#6e7480]│[/][bold italic #6e7480 on black]│[/][bold italic blue on black] black, the border and  [/][bold italic #6e7480 on black]│[/][red]│[/] its title in bold.       [red]│[/]

@@ -1352,7 +1352,8 @@ impl Ui {
                         total,
                     } if total > 0 => format!("All {total} rejected: [b]y[/] refuses the write"),
                     Tally { accepted: 0, .. } => {
-                        "[muted]Nothing accepted yet:[/] [b]a[/] accepts this hunk, [b]A[/] all"
+                        "[muted]Nothing accepted yet:[/] [key_hints.key]a[/] accepts this hunk, \
+                         [key_hints.key]A[/] all"
                             .to_string()
                     }
                     Tally {
@@ -2932,6 +2933,8 @@ fn status_row(ui: Ui, cwd: &Path) -> Node {
         [seg(move || format!(" {workspace} ")), mode],
         [agent, context, used, cost],
     )
+    // A bar: a surface, a step off the page.
+    .style("elevation.surface")
     .name("status")
 }
 

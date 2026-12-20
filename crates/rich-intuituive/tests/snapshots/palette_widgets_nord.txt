@@ -1,4 +1,4 @@
- Block  Text  List  Table  Tabs  Scrollbar  Calendar  Popup  Borders  Custom
+▌Block  Text  List  Table  Tabs  Scrollbar  Calendar  Popup  Borders  Custom
 ┌─ Bordered ─────────────┐╭─ Styled ───────────────╮╭─ Rounded red ────────────╮
 │ A plain border, all    ││ Bold italic blue on    ││ A rounded border in red, │
 │ four sides.            ││ black, the border and  ││ its title in bold.       │
