@@ -197,6 +197,7 @@ mod cli;
 mod config;
 mod links;
 mod mention;
+mod prompt;
 mod session;
 mod store;
 mod terminals;

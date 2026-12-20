@@ -32,14 +32,15 @@ use rich_intuituive::widgets::{
     Decision, DiffOptions, KeyHintsOptions, accepted_text, diff_view_with, key_hints_with, tabs,
 };
 use rich_intuituive::{
-    Driver, ModalOptions, Origin, Status, StepState, button, collapsible_with, markdown,
-    scroll_virtual_with, steps, switch,
+    Driver, Origin, Status, StepState, collapsible_with, markdown, scroll_virtual_with, steps,
+    switch,
 };
 
 use crate::ask;
 use crate::bridge::{Bridge, Review, display, where_it_is};
 use crate::clean::{clean, markup, reveal, reveal_line};
 use crate::mention::prompt_request;
+use crate::prompt::{self, Choice, Prompt};
 use crate::session::{Entry, Queued, Session, Turn};
 use crate::store::{SessionStore, StoredSession, ago, now};
 use crate::terminals::AgentTerminals;
@@ -168,18 +169,12 @@ const MAX_ORPHANS: usize = 1000;
 /// a larger write is shown as statistics, to accept or reject whole.
 const REVIEW_BYTES: usize = 4 << 20;
 
-/// A prompt for the agent: it takes no key for [`PROMPT_GUARD`], nor
-/// before it is drawn.
-fn guarded() -> ModalOptions {
-    ModalOptions::new().input_guard(PROMPT_GUARD)
-}
-
-/// A prompt's hint row: until the prompt takes keys, that it does not yet;
-/// then `keys`.
-fn hint_row(keys: &str) -> Node {
+/// A review's key row: until it takes keys, that it does not yet; then
+/// `keys` (console markup).
+fn keys_row(keys: &str) -> Node {
     let ready = signal(false);
     let _ = rich_intuituive::after(PROMPT_GUARD, move |_| ready.set(true));
-    let keys = format!("[dim]{keys}[/]");
+    let keys = keys.to_string();
     text(move || {
         if ready.get() {
             keys.clone()
@@ -187,6 +182,131 @@ fn hint_row(keys: &str) -> Node {
             "[dim]Keys in a moment: what was typed before this opened is not taken.[/]".to_string()
         }
     })
+}
+
+/// How a review's hunks stand.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Tally {
+    accepted: usize,
+    pending: usize,
+    total: usize,
+}
+
+/// The tally of `decisions`.
+fn review_of(decisions: &[Decision]) -> Tally {
+    Tally {
+        accepted: decisions
+            .iter()
+            .filter(|d| **d == Decision::Accepted)
+            .count(),
+        pending: decisions
+            .iter()
+            .filter(|d| **d == Decision::Pending)
+            .count(),
+        total: decisions.len(),
+    }
+}
+
+/// What the user chose when `y` was pressed with nothing accepted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Unaccepted {
+    /// Write the agent's text whole.
+    WriteAll,
+    /// Back to the review.
+    Back,
+    /// Refuse the write.
+    Refuse,
+}
+
+/// `y` with no hunk accepted: asked, not refused silently. Going back has
+/// the focus.
+fn ask_nothing_accepted(cx: &mut Ctx, then: impl Fn(&mut Ctx, Unaccepted) + 'static) {
+    cx.modal_with(prompt::width(80), Size::Auto, prompt::modal(), move || {
+        prompt::prompt(
+            Prompt {
+                title: "Nothing is accepted yet".to_string(),
+                body: vec![
+                    label(
+                        "No hunk of this edit is accepted, so there is nothing to write. \
+                         What should happen to it?",
+                    )
+                    .auto(),
+                ],
+                fills: false,
+                choices: vec![
+                    Choice::grant("y", "Write every hunk", "the agent's text, whole"),
+                    Choice::safe("b", "Go back", "to the review, to decide hunk by hunk"),
+                    Choice::safe("n", "Refuse the write", "the agent is told"),
+                ],
+                more_keys: String::new(),
+            },
+            move |cx, choice| {
+                cx.pop();
+                then(
+                    cx,
+                    match choice {
+                        Some(0) => Unaccepted::WriteAll,
+                        Some(2) => Unaccepted::Refuse,
+                        _ => Unaccepted::Back,
+                    },
+                )
+            },
+        )
+    });
+}
+
+/// One blank row between a prompt's sections.
+fn gap() -> Node {
+    label("").fixed(1)
+}
+
+/// About how many rows a diff of `old` against `new` takes with three
+/// lines of context: its changed lines, the context around each run of
+/// them and the headers. An estimate, for a box's height.
+fn diff_rows(old: &str, new: &str) -> usize {
+    if old.len() + new.len() > SIZED_BYTES {
+        return usize::MAX / 4;
+    }
+    let (added, removed) = diff_size(old, new);
+    let lines = old.lines().count().max(new.lines().count());
+    // Each run of changes brings its header, its context and a fold.
+    let runs = (added + removed).clamp(1, 12);
+    (added + removed + runs * 8).min(lines + added + removed + 4) + 1
+}
+
+/// A command set apart as a block: `$` and the line, in full.
+fn command_block(line: &str) -> Node {
+    label(format!("[b]$[/] [b]{}[/]", markup(line)))
+        .padding(1, 2)
+        .auto()
+}
+
+/// The command a tool call would run and the directory it runs in, when
+/// its input names one: for a permission prompt.
+fn command_of(call: &ToolCall, cwd: &Path) -> Option<(String, String)> {
+    if call.kind != ToolKind::Execute {
+        return None;
+    }
+    let input = call.raw_input.as_ref()?;
+    let command = input
+        .get("command")?
+        .as_str()
+        .filter(|c| !c.trim().is_empty())?;
+    let dir = input
+        .get("cwd")
+        .and_then(|d| d.as_str())
+        .map(|d| display(Path::new(d), cwd))
+        .filter(|d| !d.is_empty() && d != ".")
+        .unwrap_or_else(|| "the workspace".to_string());
+    Some((clean(command), clean(&dir)))
+}
+
+/// "this file" or "3 files".
+fn files_word(n: usize) -> String {
+    match n {
+        1 => "a file".to_string(),
+        n => format!("{n} files"),
+    }
 }
 
 /// How long a control call (initialise, sign in, open, reopen, change the
@@ -780,16 +900,6 @@ impl Ui {
             },
         );
         let options = request.options.clone();
-        let reject = options
-            .iter()
-            .find(|o| o.kind == PermissionOptionKind::RejectOnce)
-            .or_else(|| options.iter().find(|o| !o.kind.allows()))
-            .map(|o| o.option_id.clone());
-        let accept = options
-            .iter()
-            .find(|o| o.kind == PermissionOptionKind::AllowOnce)
-            .or_else(|| options.iter().find(|o| o.kind.allows()))
-            .map(|o| o.option_id.clone());
         let cwd = self.cwd_of();
         let title = session.map(|s| s.title.get_untracked()).unwrap_or_default();
         let mode = session.and_then(|s| {
@@ -813,72 +923,78 @@ impl Ui {
             _ => None,
         };
         let change = !changes.is_empty();
-        let height = if change || plan.is_some() {
-            Size::Percent(85)
+        let fills = change || plan.is_some();
+        let height = if change {
+            // As tall as the change needs, and no taller than leaves the
+            // prompt box below it clear.
+            let rows: usize = changes
+                .iter()
+                .map(|d| diff_rows(d.old_text.as_deref().unwrap_or(""), &d.new_text) + 2)
+                .sum();
+            prompt::height(rows + options.len() + 12)
+        } else if plan.is_some() {
+            prompt::height(usize::MAX)
         } else {
             Size::Auto
         };
-        let width = if change {
-            Size::Percent(90)
-        } else {
-            Size::Percent(80)
-        };
-        cx.modal_with(width, height, guarded(), move || {
+        let width = prompt::width(if change { 140 } else { 96 });
+        let several = self.sessions.with_untracked(Vec::len) > 1;
+        cx.modal_with(width, height, prompt::modal(), move || {
+            let mut choices =
+                prompt::permission_choices(&options, |kind| ask::meaning(kind, change));
+            // An agent that offers no way to refuse: Esc and the choice
+            // with the focus answer nothing.
+            if choices.iter().all(|c| c.grants) {
+                choices.push(Choice::safe(
+                    "n",
+                    "Answer nothing",
+                    "the request ends unanswered; the agent decides what that means",
+                ));
+            }
             let pick = {
                 let answer = answer.clone();
                 let options = options.clone();
                 let kind = call.kind.clone();
-                move |cx: &mut Ctx, response: RequestPermissionResponse| {
+                move |cx: &mut Ctx, choice: Option<usize>| {
                     if gone.get_untracked().is_some() {
                         return cx.pop();
                     }
                     close_dialog(dialog);
-                    if let Some(session) = session
-                        && let rich_acp::RequestPermissionOutcome::Selected { option_id } =
-                            &response.outcome
-                        && let Some(option) = options.iter().find(|o| &o.option_id == option_id)
-                        && option.kind == PermissionOptionKind::AllowAlways
-                    {
-                        let chosen = (kind.clone(), option.name.clone());
-                        session.asks.update(|a| a.always.push(chosen));
-                    }
+                    let response = match choice.and_then(|i| options.get(i)) {
+                        Some(option) => {
+                            if let Some(session) = session
+                                && option.kind == PermissionOptionKind::AllowAlways
+                            {
+                                let chosen = (kind.clone(), option.name.clone());
+                                session.asks.update(|a| a.always.push(chosen));
+                            }
+                            RequestPermissionResponse::selected(option.option_id.clone())
+                        }
+                        None => RequestPermissionResponse::cancelled(),
+                    };
                     if let Some(tx) = answer.borrow_mut().take() {
                         let _ = tx.send(response);
                     }
                     cx.pop();
                 }
             };
-            let buttons: Vec<Node> = options
-                .iter()
-                .enumerate()
-                .map(|(i, option)| {
-                    let id = option.option_id.clone();
-                    let pick = pick.clone();
-                    let face = format!("{} {}", i + 1, markup(&option.name));
-                    let node = button(face, move |cx| {
-                        pick(cx, RequestPermissionResponse::selected(id.clone()))
-                    });
-                    match option.kind {
-                        PermissionOptionKind::AllowOnce | PermissionOptionKind::AllowAlways => {
-                            node.variant(rich_intuituive::ButtonVariant::Primary)
-                        }
-                        _ => node.variant(rich_intuituive::ButtonVariant::Danger),
-                    }
-                })
-                .collect();
-            let meanings: Vec<String> = options
-                .iter()
-                .enumerate()
-                .map(|(i, option)| {
-                    format!(
-                        "[b]{}[/] {} [dim]· {}[/]",
-                        i + 1,
-                        markup(&option.name),
-                        ask::meaning(&option.kind, change)
-                    )
-                })
-                .collect();
-            let mut parts = vec![gone_line(gone), label(format!("[b]{intent}[/]")).auto()];
+            let mut parts = vec![gone_line(gone)];
+            if several {
+                parts.push(label(format!("[dim]In the tab[/] {}", markup(&title))).auto());
+            }
+            // A command: where it runs, then the command itself, set apart
+            // as a block.
+            let command = command_of(&call, &cwd).filter(|_| !change);
+            match &command {
+                Some((line, dir)) => {
+                    parts.push(label(format!("[dim]In[/] {}", markup(dir))).auto());
+                    parts.push(command_block(line));
+                }
+                None => {
+                    parts.push(label(format!("[b]{intent}[/]")).auto());
+                    parts.push(gap());
+                }
+            }
             if let Some(reason) = &reason {
                 let quoted: Vec<String> = reason
                     .lines()
@@ -891,9 +1007,8 @@ impl Ui {
                     ))
                     .auto(),
                 );
+                parts.push(gap());
             }
-            // Shown for keys a diff would take hunk by hunk.
-            let whole = signal(String::new());
             for diff in &changes {
                 // The file as it is, when it is in the workspace: what the
                 // change is made to, whatever the agent says it holds.
@@ -913,9 +1028,12 @@ impl Ui {
                     diff_view_with(
                         signal(old),
                         signal(diff.new_text.clone()),
-                        DiffOptions::new().context(3).reveal_with(reveal_line),
+                        DiffOptions::new()
+                            .context(3)
+                            .cursor(signal(Some(0)))
+                            .step_keys("]", "[")
+                            .reveal_with(reveal_line),
                     )
-                    .autofocus()
                     .flex(1),
                 );
             }
@@ -927,91 +1045,55 @@ impl Ui {
                             .source_filter(crate::links::safe_links)
                             .auto(),
                     )
-                    .autofocus()
                     .flex(1),
                 );
             }
-            parts.push(label(meanings.join("\n")).auto());
-            parts.push(row(buttons).fixed(3));
-            // The technical detail, last and dimmed.
-            let mut detail = vec![
-                label(format!(
-                    "\u{201c}{}\u{201d} (the agent's words)",
-                    markup(&call.title)
-                ))
-                .auto(),
-            ];
-            detail.extend(describe(&call, &cwd).map(Node::auto));
-            parts.push(column(detail).auto().style("dim"));
-            if change {
-                parts.push(
-                    text(move || whole.get())
-                        .auto()
-                        .shown_when(move || !whole.with(String::is_empty)),
+            // The technical detail, dimmed: the agent's own title, the
+            // paths and the command in full.
+            let mut detail = Vec::new();
+            // The agent's own title, unless it is the command already shown.
+            if command
+                .as_ref()
+                .is_none_or(|(line, _)| *line != clean(&call.title))
+            {
+                detail.push(
+                    label(format!(
+                        "\u{201c}{}\u{201d} (the agent's words)",
+                        markup(&call.title)
+                    ))
+                    .auto(),
                 );
-                parts.push(
-                    hint_row(
-                        "y accept the change · x or Esc reject it · 1–9 choose · n/p next or \
-                         previous hunk · ←→ long lines",
-                    )
-                    .fixed(1),
-                );
-            } else {
-                parts.push(hint_row("1–9 choose · Esc rejects once").fixed(1));
             }
-            let panel = format!(
-                "{}The agent asks to {} · {}",
-                if change { "Review the change · " } else { "" },
-                kind_word(&call.kind),
-                markup(&title)
-            );
-            let column = column(parts).padding(0, 1);
-            let column = if change || plan.is_some() {
-                column
+            detail.extend(describe(&call, &cwd, command.is_none()).map(Node::auto));
+            if !detail.is_empty() {
+                parts.push(column(detail).auto().style("dim"));
+            }
+            let more_keys = if change {
+                format!(
+                    "{}   {}",
+                    prompt::key_hint("tab", "the diff"),
+                    prompt::key_hint("\\[ ]", "its hunks")
+                )
+            } else if plan.is_some() {
+                prompt::key_hint("tab", "the plan")
             } else {
-                column.auto()
+                String::new()
             };
-            let mut root = column.panel(&panel).on_key("escape", {
-                let pick = pick.clone();
-                let reject = reject.clone();
-                move |cx| {
-                    let response = match &reject {
-                        Some(id) => RequestPermissionResponse::selected(id.clone()),
-                        None => RequestPermissionResponse::cancelled(),
-                    };
-                    pick(cx, response)
-                }
-            });
-            if change {
-                if let Some(id) = accept.clone() {
-                    let pick = pick.clone();
-                    root = root.bind("y", "Accept the change", move |cx| {
-                        pick(cx, RequestPermissionResponse::selected(id.clone()))
-                    });
-                }
-                if let Some(id) = reject.clone() {
-                    let pick = pick.clone();
-                    root = root.bind("x", "Reject the change", move |cx| {
-                        pick(cx, RequestPermissionResponse::selected(id.clone()))
-                    });
-                }
-                root = root.on_key("a r A R", move |_| {
-                    whole.set(
-                        "[yellow]This change is taken or left whole:[/] the agent applies it \
-                         itself once allowed, so it cannot be split by hunk. y accepts it, x \
-                         rejects it."
-                            .to_string(),
-                    )
-                });
-            }
-            for (i, option) in options.iter().enumerate().take(9) {
-                let id = option.option_id.clone();
-                let pick = pick.clone();
-                root = root.on_key(&(i + 1).to_string(), move |cx| {
-                    pick(cx, RequestPermissionResponse::selected(id.clone()))
-                });
-            }
-            root
+            let panel = if change {
+                format!("The agent wants to change {}", files_word(changes.len()))
+            } else {
+                format!("The agent wants to {}", kind_word(&call.kind))
+            };
+            prompt::prompt(
+                Prompt {
+                    title: panel,
+                    body: parts,
+                    fills,
+                    choices,
+                    more_keys,
+                },
+                pick,
+            )
         });
     }
 
@@ -1055,42 +1137,25 @@ impl Ui {
         let place = where_it_is(written, &cwd);
         let answer = Rc::new(RefCell::new(Some(tx)));
         let (dialog, gone) = open_dialog(generation, session, &asking, &answer, || {});
-        cx.modal_with(Size::Percent(90), Size::Percent(85), guarded(), move || {
+        let several = self.sessions.with_untracked(Vec::len) > 1;
+        let width = prompt::width(140);
+        let height = if whole {
+            prompt::height(8)
+        } else {
+            prompt::height(diff_rows(&old, &new) + 7)
+        };
+        cx.modal_with(width, height, prompt::modal(), move || {
             let decisions = signal(Vec::<Decision>::new());
+            // The first hunk is under the cursor from the start: `a` and
+            // `r` decide it at once.
+            let cursor = signal(Some(0usize));
             let finish = {
-                let (answer, old, new) = (answer.clone(), old.clone(), new.clone());
-                move |cx: &mut Ctx, decided: Option<Vec<Decision>>| {
+                let answer = answer.clone();
+                move |cx: &mut Ctx, review: Review| {
                     if gone.get_untracked().is_some() {
                         return cx.pop();
                     }
                     close_dialog(dialog);
-                    let review = match decided {
-                        None => Review::Reject,
-                        // Too large for hunks: `y` takes it whole.
-                        Some(_) if whole => Review::Write {
-                            text: new.clone(),
-                            accepted: (1, 1),
-                        },
-                        // No decision at all: only a diff with no hunks
-                        // (the texts are the same) is written; otherwise
-                        // nothing was accepted.
-                        Some(d) if d.is_empty() && old == new => Review::Write {
-                            text: new.clone(),
-                            accepted: (0, 0),
-                        },
-                        Some(d) if d.is_empty() => Review::Reject,
-                        Some(d) => {
-                            let accepted = d.iter().filter(|d| **d == Decision::Accepted).count();
-                            if accepted == 0 {
-                                Review::Reject
-                            } else {
-                                Review::Write {
-                                    text: accepted_text(&old, &new, &d),
-                                    accepted: (accepted, d.len()),
-                                }
-                            }
-                        }
-                    };
                     if let Some(tx) = answer.borrow_mut().take() {
                         let _ = tx.send(review);
                     }
@@ -1103,51 +1168,144 @@ impl Ui {
                 ""
             };
             let what = if fresh { "create" } else { "change" };
-            let (body, keys) = if whole {
-                let (added, removed) = diff_size(&old, &new);
+            let (added, removed) = if whole {
+                rough_size(&old, &new)
+            } else {
+                diff_size(&old, &new)
+            };
+            let body = if whole {
                 let size = |n: usize| format!("{:.1} MiB", n as f64 / (1 << 20) as f64);
-                let body = label(format!(
+                label(format!(
                     "[b yellow]Too large to review line by line[/] ({} now, {} after): \
                      {added} lines added, {removed} removed. It is taken or left whole.",
                     size(old.len()),
                     size(new.len())
                 ))
-                .flex(1);
-                (body, "y write it whole · x or Esc reject the write")
+                .flex(1)
             } else {
                 // Deciding the last hunk writes nothing: `y` does.
                 let options = DiffOptions::new()
                     .context(3)
                     .decide(decisions)
+                    .cursor(cursor)
+                    .hunk_titles(true)
+                    // `n` refuses, here as in every prompt.
+                    .step_keys("]", "[")
                     .reveal_with(reveal_line);
-                let body = diff_view_with(signal(old.clone()), signal(new.clone()), options)
+                diff_view_with(signal(old.clone()), signal(new.clone()), options)
+                    .name("review.diff")
                     .autofocus()
-                    .flex(1);
-                (
-                    body,
-                    "n/p next or previous hunk · a/r accept or reject it · A/R all of them · \
-                     ←→ long lines · y write what is accepted · x or Esc reject the write",
-                )
+                    .flex(1)
+            };
+            // What `y` would do now, said before it is pressed.
+            let same = old == new;
+            let outcome = text(move || {
+                if whole {
+                    return "[b]y[/] writes it whole".to_string();
+                }
+                if same {
+                    return "[dim]The file already holds this text:[/] [b]y[/] writes it as it is"
+                        .to_string();
+                }
+                match decisions.with(|d| review_of(d)) {
+                    Tally {
+                        accepted: 0,
+                        pending: 0,
+                        total,
+                    } if total > 0 => format!("All {total} rejected: [b]y[/] refuses the write"),
+                    Tally { accepted: 0, .. } => {
+                        "[dim]Nothing accepted yet:[/] [b]a[/] accepts the hunk under the \
+                         cursor, [b]A[/] all; [b]y[/] asks what to write"
+                            .to_string()
+                    }
+                    Tally {
+                        accepted, total, ..
+                    } => format!(
+                        "[b]y[/] writes {accepted} of {total} {}; the rest stays as it is",
+                        if total == 1 { "hunk" } else { "hunks" }
+                    ),
+                }
+            });
+            let keys = if whole {
+                "[b]y[/] [dim]write it whole[/]   [b]n[/] [dim]or[/] [b]esc[/] [dim]refuse the \
+                 write[/]"
+            } else {
+                "[b]\\[ ][/] [dim]hunk[/]   [b]a[/] [dim]accept[/]   [b]r[/] [dim]reject[/]   \
+                 [b]A R[/] [dim]all[/]   [b]y[/] [dim]write[/]   [b]n[/] [dim]or[/] [b]esc[/] \
+                 [dim]refuse the write[/]"
+            };
+            let mut head = format!("[b]The agent wants to {what}[/] {shown}{place}{warning}");
+            if several {
+                head.push_str(&format!(" [dim]· in the tab {}[/]", markup(&title)));
+            }
+            let write = {
+                let (finish, old, new) = (finish.clone(), old.clone(), new.clone());
+                move |cx: &mut Ctx| {
+                    if gone.get_untracked().is_some() {
+                        return cx.pop();
+                    }
+                    if whole {
+                        return finish(
+                            cx,
+                            Review::Write {
+                                text: new.clone(),
+                                accepted: (1, 1),
+                            },
+                        );
+                    }
+                    let d = decisions.get_untracked();
+                    let tally = review_of(&d);
+                    if same {
+                        return finish(
+                            cx,
+                            Review::Write {
+                                text: new.clone(),
+                                accepted: (0, 0),
+                            },
+                        );
+                    }
+                    if tally.accepted > 0 {
+                        return finish(
+                            cx,
+                            Review::Write {
+                                text: accepted_text(&old, &new, &d),
+                                accepted: (tally.accepted, tally.total),
+                            },
+                        );
+                    }
+                    if tally.total > 0 && tally.pending == 0 {
+                        // Every hunk was rejected by hand: a refusal.
+                        return finish(cx, Review::Reject);
+                    }
+                    // Nothing accepted, and not everything rejected: ask,
+                    // rather than refuse the edit without a word.
+                    let (finish, new) = (finish.clone(), new.clone());
+                    ask_nothing_accepted(cx, move |cx, choice| match choice {
+                        Unaccepted::WriteAll => finish(
+                            cx,
+                            Review::Write {
+                                text: new.clone(),
+                                accepted: (1, 1),
+                            },
+                        ),
+                        Unaccepted::Refuse => finish(cx, Review::Reject),
+                        Unaccepted::Back => {}
+                    });
+                }
             };
             column([
                 gone_line(gone),
-                label(format!(
-                    "[b]The agent wants to {what}[/] {shown}{place}{warning} [dim]· {}[/]",
-                    markup(&title)
-                ))
-                .auto(),
+                label(head).auto(),
                 body,
-                hint_row(keys).auto(),
+                outcome.fixed(1),
+                keys_row(keys).fixed(1),
             ])
             .padding(0, 1)
-            .panel("Review the edit")
-            .on_key("y", {
+            .panel(&format!("Review the edit · +{added} −{removed}"))
+            .on_key("y", write)
+            .on_key("n x escape", {
                 let finish = finish.clone();
-                move |cx| finish(cx, Some(decisions.get_untracked()))
-            })
-            .on_key("x escape", {
-                let finish = finish.clone();
-                move |cx| finish(cx, None)
+                move |cx| finish(cx, Review::Reject)
             })
         });
     }
@@ -1167,7 +1325,8 @@ impl Ui {
             .cwd
             .as_deref()
             .map(|d| display(d, &cwd))
-            .unwrap_or_else(|| ".".into());
+            .filter(|d| !d.is_empty() && d != ".")
+            .unwrap_or_else(|| "the workspace".into());
         // In full: every variable the agent sets, and each argument quoted,
         // so `["rm", "a b"]` and `["rm", "a", "b"]` read differently.
         let line = request.command_line();
@@ -1205,55 +1364,48 @@ impl Ui {
         let warning = (!warnings.is_empty()).then(|| warnings.join("\n"));
         let answer = Rc::new(RefCell::new(Some(tx)));
         let (dialog, gone) = open_dialog(generation, &request.session_id, &asking, &answer, || {});
-        cx.modal_with(Size::Percent(80), Size::Auto, guarded(), move || {
+        let several = self.sessions.with_untracked(Vec::len) > 1;
+        let title = self
+            .session(&request.session_id)
+            .map(|s| s.title.get_untracked())
+            .unwrap_or_default();
+        cx.modal_with(prompt::width(96), Size::Auto, prompt::modal(), move || {
             let say = {
                 let answer = answer.clone();
-                move |cx: &mut Ctx, yes: bool| {
+                move |cx: &mut Ctx, choice: Option<usize>| {
                     if gone.get_untracked().is_some() {
                         return cx.pop();
                     }
                     close_dialog(dialog);
                     if let Some(tx) = answer.borrow_mut().take() {
-                        let _ = tx.send(yes);
+                        let _ = tx.send(choice == Some(0));
                     }
                     cx.pop();
                 }
             };
-            column([
-                gone_line(gone),
-                label("[b]The agent wants to run a command[/]").auto(),
-                label(format!("[b]$[/] {}", markup(&line))).auto(),
-                label(format!("[dim]in[/] {} [dim]· {limit}[/]", markup(&dir))).auto(),
-                label(warning.clone().unwrap_or_default())
-                    .auto()
-                    .shown_when({
-                        let shown = warning.is_some();
-                        move || shown
-                    }),
-                row([
-                    button("y Run", {
-                        let say = say.clone();
-                        move |cx| say(cx, true)
-                    }),
-                    button("n Refuse", {
-                        let say = say.clone();
-                        move |cx| say(cx, false)
-                    }),
-                ])
-                .fixed(3),
-                hint_row("y run it · n or Esc refuse").fixed(1),
-            ])
-            .auto()
-            .padding(0, 1)
-            .panel("Command")
-            .on_key("y", {
-                let say = say.clone();
-                move |cx| say(cx, true)
-            })
-            .on_key("n escape", {
-                let say = say.clone();
-                move |cx| say(cx, false)
-            })
+            let mut body = vec![gone_line(gone)];
+            if several {
+                body.push(label(format!("[dim]In the tab[/] {}", markup(&title))).auto());
+            }
+            body.push(label(format!("[dim]In[/] {}", markup(&dir))).auto());
+            body.push(command_block(&line));
+            if let Some(warning) = &warning {
+                body.push(label(warning.clone()).auto());
+            }
+            body.push(label(format!("[dim]{}[/]", capitalised(&limit))).auto());
+            prompt::prompt(
+                Prompt {
+                    title: "The agent wants to run a command".to_string(),
+                    body,
+                    fills: false,
+                    choices: vec![
+                        Choice::grant("y", "Run it", "this once; the agent asks again next time"),
+                        Choice::safe("n", "Refuse", "the agent is told, and may try another way"),
+                    ],
+                    more_keys: String::new(),
+                },
+                say,
+            )
         });
     }
 
@@ -1296,52 +1448,42 @@ impl Ui {
         let shown = markup(&display(path, &self.cwd_of()));
         let answer = Rc::new(RefCell::new(Some(tx)));
         let (dialog, gone) = open_dialog(generation, session, &asking, &answer, || {});
-        cx.modal_with(Size::Percent(70), Size::Auto, guarded(), move || {
+        cx.modal_with(prompt::width(96), Size::Auto, prompt::modal(), move || {
             let say = {
                 let answer = answer.clone();
-                move |cx: &mut Ctx, yes: bool| {
+                move |cx: &mut Ctx, choice: Option<usize>| {
                     if gone.get_untracked().is_some() {
                         return cx.pop();
                     }
                     close_dialog(dialog);
                     if let Some(tx) = answer.borrow_mut().take() {
-                        let _ = tx.send(yes);
+                        let _ = tx.send(choice == Some(0));
                     }
                     cx.pop();
                 }
             };
-            column([
-                gone_line(gone),
-                label(format!("[b]The agent wants to read[/] {shown}")).auto(),
-                label(
-                    "[yellow]Files of this name usually hold secrets[/] (keys, tokens, \
-                     passwords). What it reads goes to the agent, and from it to its provider.",
-                )
-                .auto(),
-                row([
-                    button("y Let it read", {
-                        let say = say.clone();
-                        move |cx| say(cx, true)
-                    }),
-                    button("n Refuse", {
-                        let say = say.clone();
-                        move |cx| say(cx, false)
-                    }),
-                ])
-                .fixed(3),
-                hint_row("y let it read · n or Esc refuse").fixed(1),
-            ])
-            .auto()
-            .padding(0, 1)
-            .panel("Read a secret-looking file")
-            .on_key("y", {
-                let say = say.clone();
-                move |cx| say(cx, true)
-            })
-            .on_key("n escape", {
-                let say = say.clone();
-                move |cx| say(cx, false)
-            })
+            prompt::prompt(
+                Prompt {
+                    title: "The agent wants to read a secret-looking file".to_string(),
+                    body: vec![
+                        gone_line(gone),
+                        label(format!("[b]Read[/] {shown}")).auto(),
+                        label(
+                            "[yellow]Files of this name usually hold secrets[/] (keys, tokens, \
+                             passwords). What it reads goes to the agent, and from it to its \
+                             provider.",
+                        )
+                        .auto(),
+                    ],
+                    fills: false,
+                    choices: vec![
+                        Choice::grant("y", "Let it read", "this once"),
+                        Choice::safe("n", "Refuse", "the agent is told the read was refused"),
+                    ],
+                    more_keys: String::new(),
+                },
+                say,
+            )
         });
     }
 
@@ -1537,17 +1679,17 @@ fn on_disk(diff: &rich_acp::Diff, cwd: &Path) -> (String, Option<String>) {
     }
 }
 
-/// The words for a tool's kind, after "The agent asks to".
+/// The words for a tool's kind, after "The agent wants to".
 fn kind_word(kind: &ToolKind) -> &str {
     match kind {
-        ToolKind::Read => "read",
-        ToolKind::Edit => "edit",
-        ToolKind::Delete => "delete",
-        ToolKind::Move => "move",
+        ToolKind::Read => "read a file",
+        ToolKind::Edit => "edit a file",
+        ToolKind::Delete => "delete a file",
+        ToolKind::Move => "move a file",
         ToolKind::Search => "search",
-        ToolKind::Execute => "run",
+        ToolKind::Execute => "run a command",
         ToolKind::Think => "think",
-        ToolKind::Fetch => "fetch",
+        ToolKind::Fetch => "fetch a page",
         ToolKind::SwitchMode => "switch mode",
         _ => "use a tool",
     }
@@ -1555,7 +1697,7 @@ fn kind_word(kind: &ToolKind) -> &str {
 
 /// What a tool call touches, for a prompt: its paths and command in full,
 /// hidden characters revealed, and a diff's size; nothing when it names none.
-fn describe(call: &ToolCall, cwd: &Path) -> Option<Node> {
+fn describe(call: &ToolCall, cwd: &Path, with_command: bool) -> Option<Node> {
     let mut lines = Vec::new();
     for location in &call.locations {
         let mut line = format!(
@@ -1573,6 +1715,7 @@ fn describe(call: &ToolCall, cwd: &Path) -> Option<Node> {
         .as_ref()
         .and_then(|input| input.get("command"))
         .and_then(|c| c.as_str())
+        .filter(|_| with_command)
     {
         lines.push(format!("[b]$[/] {}", markup(command)));
     }
@@ -1908,9 +2051,29 @@ fn restart(cx: &mut Ctx, hub: &Arc<Hub>, ui: Ui) {
                 }
             );
             let hub = hub.clone();
-            let size = rich_intuituive::ConfirmOptions::new().size(Size::Percent(70), Size::Auto);
-            cx.confirm_with("Restart the agent?", body, tabs, size, move |cx| {
-                restart_now(cx, &hub, ui)
+            cx.modal_with(prompt::width(96), Size::Auto, prompt::modal(), move || {
+                let parts = vec![
+                    label(body.clone()).auto(),
+                    label(markup(&tabs.join("\n"))).auto(),
+                ];
+                prompt::prompt(
+                    Prompt {
+                        title: "Restart the agent?".to_string(),
+                        body: parts,
+                        fills: false,
+                        choices: vec![
+                            Choice::grant("y", "Restart it", "a running turn is interrupted"),
+                            Choice::safe("n", "Keep it running", ""),
+                        ],
+                        more_keys: String::new(),
+                    },
+                    move |cx, choice| {
+                        cx.pop();
+                        if choice == Some(0) {
+                            restart_now(cx, &hub, ui);
+                        }
+                    },
+                )
             });
         }
     }
@@ -2373,62 +2536,60 @@ fn ask_sign_in(
     tx: Sender<Option<AuthMethod>>,
 ) {
     let answer = Rc::new(RefCell::new(Some(tx)));
-    cx.modal_with(Size::Percent(70), Size::Auto, guarded(), move || {
+    cx.modal_with(prompt::width(96), Size::Auto, prompt::modal(), move || {
         let pick = {
-            let answer = answer.clone();
-            move |cx: &mut Ctx, method: Option<AuthMethod>| {
+            let (answer, methods) = (answer.clone(), methods.clone());
+            move |cx: &mut Ctx, choice: Option<usize>| {
                 if let Some(tx) = answer.borrow_mut().take() {
-                    let _ = tx.send(method);
+                    let _ = tx.send(choice.and_then(|i| methods.get(i).cloned()));
                 }
                 cx.pop();
             }
         };
-        let mut lines = Vec::new();
+        let mut body = Vec::new();
+        let mut choices = Vec::new();
         for (i, method) in methods.iter().enumerate() {
-            let mut line = format!("[b]{}[/] {}", i + 1, markup(&clean(&method.name)));
-            if let Some(about) = &method.description {
-                line.push_str(&format!(" [dim]· {}[/]", markup(&clean(about))));
-            }
+            let mut note = method
+                .description
+                .as_deref()
+                .map(|about| markup(&clean(about)))
+                .unwrap_or_default();
             if method.in_terminal() {
-                line.push_str(" [dim](in this terminal; Cornacai comes back after)[/]");
+                if !note.is_empty() {
+                    note.push_str(" · ");
+                }
+                note.push_str("in this terminal; Cornacai comes back after");
                 if let Some(argv) = &command {
                     let runs =
                         crate::clean::shell_line(&[argv.clone(), method.args.clone()].concat());
-                    line.push_str(&format!("\n    [dim]runs[/] [b]$[/] {}", markup(&runs)));
+                    body.push(
+                        label(format!(
+                            "[dim]{} runs[/] [b]$[/] {}",
+                            markup(&clean(&method.name)),
+                            markup(&runs)
+                        ))
+                        .auto(),
+                    );
                 }
             }
-            lines.push(line);
+            choices.push(Choice::grant(
+                &(i + 1).to_string(),
+                markup(&clean(&method.name)),
+                note,
+            ));
         }
-        let buttons: Vec<Node> = methods
-            .iter()
-            .enumerate()
-            .map(|(i, method)| {
-                let (pick, method) = (pick.clone(), method.clone());
-                let face = format!("{} {}", i + 1, markup(&clean(&method.name)));
-                button(face, move |cx| pick(cx, Some(method.clone())))
-                    .variant(rich_intuituive::ButtonVariant::Primary)
-            })
-            .collect();
-        let mut root = column([
-            label("[b]The agent asks you to sign in[/]").auto(),
-            label(lines.join("\n")).auto(),
-            row(buttons).fixed(3),
-            hint_row("1–9 choose · Esc not now").fixed(1),
-        ])
-        .auto()
-        .padding(0, 1)
-        .panel("Sign in")
-        .on_key("escape", {
-            let pick = pick.clone();
-            move |cx| pick(cx, None)
-        });
-        for (i, method) in methods.iter().enumerate().take(9) {
-            let (pick, method) = (pick.clone(), method.clone());
-            root = root.on_key(&(i + 1).to_string(), move |cx| {
-                pick(cx, Some(method.clone()))
-            });
-        }
-        root
+        choices.truncate(9);
+        choices.push(Choice::safe("n", "Not now", "the session stays closed"));
+        prompt::prompt(
+            Prompt {
+                title: "The agent asks you to sign in".to_string(),
+                body,
+                fills: false,
+                choices,
+                more_keys: String::new(),
+            },
+            pick,
+        )
     });
 }
 
@@ -2914,12 +3075,12 @@ fn cancel(hub: &Arc<Hub>, ui: Ui, s: Session, cx: &mut Ctx) {
         }
         s.turn.set(Turn::Stalled);
         let tabs = match ui.sessions.with_untracked(Vec::len) {
-            1 => "this tab".to_string(),
-            n => format!("all {n} tabs"),
+            1 => "this tab uses".to_string(),
+            n => format!("all {n} tabs use"),
         };
         s.notice(format!(
             "[yellow]The agent has not stopped[/] {} s after the cancel. The turn stays open \
-             until it ends it: wait, Esc asks again, or Ctrl+R restarts the agent ({tabs} use \
+             until it ends it: wait, Esc asks again, or Ctrl+R restarts the agent ({tabs} \
              it; nothing is sent again).",
             grace.as_secs_f32()
         ));
@@ -3977,9 +4138,22 @@ fn fingerprint(call: &ToolCall) -> Vec<(u8, usize)> {
         .collect()
 }
 
-/// The lines a diff adds and removes, counted line by line from its
-/// texts' differing middle: a summary's size, not the hunks.
+/// The largest pair of texts whose size is counted from its hunks.
+const SIZED_BYTES: usize = 1 << 20;
+
+/// The lines a change adds and removes, counted from its hunks (the line
+/// diff the review draws): three lines changed in a long file are three,
+/// wherever they are. A pair too large to diff cheaply is counted roughly.
 fn diff_size(old: &str, new: &str) -> (usize, usize) {
+    if old.len() + new.len() > SIZED_BYTES {
+        return rough_size(old, new);
+    }
+    rich_ext::diff::engine::TextDiff::new(old, new).stats()
+}
+
+/// A rough size for texts too large to diff: the lines between their
+/// common head and tail.
+fn rough_size(old: &str, new: &str) -> (usize, usize) {
     let (old, new): (Vec<&str>, Vec<&str>) = (old.lines().collect(), new.lines().collect());
     let head = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
     let tail = old[head..]
